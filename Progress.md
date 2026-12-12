@@ -607,3 +607,7 @@ GitHub 이슈 "Windup Step NN"(#94~)으로 진행하는 새 게임. 잊힌 양�
 - 앞으로 새 게임의 완료 범위에는 Godot 구현, Web export, GitHub push, HeyDive 게임 등록 및 실행 확인을 모두 포함한다.
 - Web 배포는 고정 runner와 해시 PCK를 사용한다. GitHub Contents API는 게임 로딩 경로에서 제거했다(비인증 시간당 60회 제한으로 403이 나면 게임이 아예 열리지 않는다).
 - Motorio는 push 직전에 patch 버전을 0.0.1 올리며, minor/major는 사용자 요청이 있을 때만 변경한다.
+
+## quadrillion-corn (Foundation Step 01~07)
+
+- **Step 01 (2026-12-12)**: 설계 계약과 Motorio 구조 감사. `quadrillion-corn/design/`에 VISION·CORE_LOOP·ARCHITECTURE(재사용 표 포함)·ART_DIRECTION·AUDIO_DIRECTION·PROGRESSION·CURRENT_STATE. 확정/초안/질문을 태그로 분리. 튜토리얼 소프트락(용량 10, 판매처 없음, HP3)에 대한 auto-bank + HP1 초안 제안. 레퍼런스 이미지는 `~/Workspace/download`에 없음 — CURRENT_STATE에 누락 기록. 검증: 문서·diff(게임 코드 없음). 다음: Step 02 독립 Godot 프로젝트.
