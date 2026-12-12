@@ -611,3 +611,5 @@ GitHub 이슈 "Windup Step NN"(#94~)으로 진행하는 새 게임. 잊힌 양�
 ## quadrillion-corn (Foundation Step 01~07)
 
 - **Step 01 (2026-12-12)**: 설계 계약과 Motorio 구조 감사. `quadrillion-corn/design/`에 VISION·CORE_LOOP·ARCHITECTURE(재사용 표 포함)·ART_DIRECTION·AUDIO_DIRECTION·PROGRESSION·CURRENT_STATE. 확정/초안/질문을 태그로 분리. 튜토리얼 소프트락(용량 10, 판매처 없음, HP3)에 대한 auto-bank + HP1 초안 제안. 레퍼런스 이미지는 `~/Workspace/download`에 없음 — CURRENT_STATE에 누락 기록. 검증: 문서·diff(게임 코드 없음). 다음: Step 02 독립 Godot 프로젝트.
+- **Step 02 (2026-12-12)**: 독립 Godot 프로젝트 `quadrillion-corn/`(960×540 가로, Main/Sim/Defs), 종료 코드를 믿지 않는 테스트 러너(`tests/run.sh`, 자기 검사 포함), 5개 가로 뷰포트 브라우저 스모크(32/32, 공개 URL 포함), 사이트 등록. HeyDive 미등록(승인 필요).
+- **Step 03 (2026-12-12)**: 제공 이미지 6장을 내용으로 식별(`art_src/`), 아트 파이프라인(`tools/art/`, 단일 원본 `spec.json`): 종이 키잉(04·05는 RGBA인데 투명 없음), 길 타일 출구 정렬(27px→4px), 균일 배율 + 발 앵커 정규화, 접촉 시트, 검증 게이트 18개, 서브픽셀 흔들림 측정(nearest 대조군 포함). 카메라를 레퍼런스에 맞춰 고도 30°/요 40°(이슈의 '가파른'보다 낮음 → 질문). placeholder: 풀·흙. 없는 것: 문·열쇠·울타리·도구·팝콘 기계·8방향.

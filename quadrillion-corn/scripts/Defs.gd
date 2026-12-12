@@ -46,3 +46,7 @@ const START_CAPACITY := 10
 # --- Web bridge ---------------------------------------------------------------
 ## window.<name> carries a JSON snapshot for the browser tests (read only).
 const BRIDGE := "__qc"
+## Development builds let the browser tests ask for a dev scene (window.__qc_art).
+## Must be false in any release candidate; tests/unit/test_project.gd checks it
+## agrees with BUILD_STAGE.
+const DEV_BRIDGE := true

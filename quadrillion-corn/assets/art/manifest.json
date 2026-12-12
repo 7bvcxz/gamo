@@ -1,0 +1,991 @@
+{
+  "_ground_atlas_cols": 3,
+  "animations": {
+    "char/idle": {
+      "fps": 3.0,
+      "frames": [
+        "char/idle_0",
+        "char/idle_1",
+        "char/idle_2",
+        "char/idle_3"
+      ],
+      "loop": true
+    },
+    "char/sickle": {
+      "fps": 8.0,
+      "frames": [
+        "char/sickle_0",
+        "char/sickle_1",
+        "char/sickle_2",
+        "char/sickle_3"
+      ],
+      "loop": true
+    },
+    "char/walk_a": {
+      "fps": 8.0,
+      "frames": [
+        "char/walk_a_0",
+        "char/walk_a_1",
+        "char/walk_a_2",
+        "char/walk_a_3"
+      ],
+      "loop": true
+    },
+    "char/walk_b": {
+      "fps": 8.0,
+      "frames": [
+        "char/walk_b_0",
+        "char/walk_b_1",
+        "char/walk_b_2",
+        "char/walk_b_3"
+      ],
+      "loop": true
+    }
+  },
+  "atlases": {
+    "character": {
+      "file": "assets/art/character.png",
+      "filter": "linear_mipmap",
+      "mipmaps": true,
+      "size": [
+        1024,
+        1024
+      ]
+    },
+    "corn": {
+      "file": "assets/art/corn.png",
+      "filter": "linear_mipmap",
+      "mipmaps": true,
+      "size": [
+        384,
+        256
+      ]
+    },
+    "ground": {
+      "file": "assets/art/ground.png",
+      "filter": "linear_mipmap",
+      "mipmaps": true,
+      "padding": 2,
+      "size": [
+        396,
+        396
+      ]
+    },
+    "props": {
+      "file": "assets/art/props.png",
+      "filter": "linear_mipmap",
+      "mipmaps": true,
+      "size": [
+        1024,
+        857
+      ]
+    }
+  },
+  "notes": [
+    "Sprites with status 'placeholder' are NOT supplied art.",
+    "Characters face one direction only (three-quarter, right). No eight-way art exists.",
+    "The carried basket with corn is part of the character body in the supplied art."
+  ],
+  "runtime": {
+    "camera": {
+      "_why": "Orthographic. Ground is authored top-down and projected at draw time: rotate by yaw, squash vertically by sin(elevation). FITTED to reference gameplay-03 with tools/art/overlay.gd: the projected grid at elevation 28 / yaw 40 runs along the fence lines of the rectangular fields (x-axis slope 0.39, y-axis slope 0.56); at elevation 40 it visibly crosses them (evidence/step03/overlay-ref3-e28-y40.jpg vs -e40-y40.jpg). 30 is rounded from the fit. NOTE: this is a LOWER angle than the word 'steeper' in the brief suggests; the supplied reference is what is matched, and the difference is recorded as an open question in design/ART_DIRECTION.md.",
+      "elevation_deg": 30.0,
+      "projection": "orthographic",
+      "slopes": {
+        "x_axis": 0.38,
+        "y_axis": 0.54
+      },
+      "status": "draft",
+      "yaw_deg": 40.0
+    },
+    "density": 2.0,
+    "draw_scale": 0.5,
+    "ground": {
+      "_why": "Top-down square, one world unit. 2 px of edge extrusion on every side so bilinear sampling and mipmaps never pull in a neighbour.",
+      "_world_units": "One ground tile covers 4x4 world units (one corn plant ~ 1 unit); the path is ~2 units wide, like the reference. Step 04 chooses the screen scale.",
+      "padding": 2.0,
+      "size": [
+        128.0,
+        128.0
+      ],
+      "world_units": 4.0
+    },
+    "palette": {
+      "_why": "Sampled from the reference (tools/art/overlay.gd --palette). The HUD and procedural placeholders use these.",
+      "accent_green": "#5bb12f",
+      "corn": "#f4b400",
+      "grass": "#7a9a2e",
+      "panel": "#f1e2c1",
+      "panel_edge": "#b58b52",
+      "path": "#d9a066",
+      "roof": "#c2542d",
+      "soil": "#6b4423",
+      "wood": "#9c6a3a"
+    }
+  },
+  "source_report": {
+    "character": {
+      "duplicate_poses": [
+        [
+          "char/idle_0",
+          "char/idle_2",
+          0.979
+        ]
+      ],
+      "idle_median_height_src": 249.0,
+      "scale": 0.8273
+    },
+    "corn": {
+      "plant_median_height_src": 354.0,
+      "scale": 0.2825
+    },
+    "ground": {
+      "canonical_exit_centre": 62.0,
+      "canonical_exit_width": 46.0,
+      "exits": 15
+    }
+  },
+  "spec_version": 1.0,
+  "sprites": {
+    "char/idle_0": {
+      "anchor": [
+        128,
+        232
+      ],
+      "atlas": "character",
+      "content": [
+        35,
+        26,
+        153,
+        206
+      ],
+      "dropped_parts": 0,
+      "rect": [
+        0,
+        0,
+        256,
+        256
+      ],
+      "source": "art_src/raw/character-sheet.png",
+      "src_height_vs_idle": 1.0,
+      "status": "supplied"
+    },
+    "char/idle_1": {
+      "anchor": [
+        128,
+        232
+      ],
+      "atlas": "character",
+      "content": [
+        295,
+        25,
+        149,
+        207
+      ],
+      "dropped_parts": 0,
+      "rect": [
+        256,
+        0,
+        256,
+        256
+      ],
+      "source": "art_src/raw/character-sheet.png",
+      "src_height_vs_idle": 1.004,
+      "status": "supplied"
+    },
+    "char/idle_2": {
+      "anchor": [
+        128,
+        232
+      ],
+      "atlas": "character",
+      "content": [
+        549,
+        28,
+        151,
+        204
+      ],
+      "dropped_parts": 0,
+      "rect": [
+        512,
+        0,
+        256,
+        256
+      ],
+      "source": "art_src/raw/character-sheet.png",
+      "src_height_vs_idle": 0.992,
+      "status": "supplied"
+    },
+    "char/idle_3": {
+      "anchor": [
+        128,
+        232
+      ],
+      "atlas": "character",
+      "content": [
+        803,
+        29,
+        153,
+        203
+      ],
+      "dropped_parts": 0,
+      "rect": [
+        768,
+        0,
+        256,
+        256
+      ],
+      "source": "art_src/raw/character-sheet.png",
+      "src_height_vs_idle": 0.984,
+      "status": "supplied"
+    },
+    "char/sickle_0": {
+      "anchor": [
+        128,
+        232
+      ],
+      "atlas": "character",
+      "content": [
+        30,
+        541,
+        164,
+        204
+      ],
+      "dropped_parts": 0,
+      "rect": [
+        0,
+        512,
+        256,
+        256
+      ],
+      "source": "art_src/raw/character-sheet.png",
+      "src_height_vs_idle": 0.988,
+      "status": "supplied"
+    },
+    "char/sickle_1": {
+      "anchor": [
+        128,
+        232
+      ],
+      "atlas": "character",
+      "content": [
+        289,
+        540,
+        164,
+        204
+      ],
+      "dropped_parts": 3,
+      "rect": [
+        256,
+        512,
+        256,
+        256
+      ],
+      "source": "art_src/raw/character-sheet.png",
+      "src_height_vs_idle": 0.992,
+      "status": "supplied"
+    },
+    "char/sickle_2": {
+      "anchor": [
+        128,
+        232
+      ],
+      "atlas": "character",
+      "content": [
+        532,
+        557,
+        181,
+        187
+      ],
+      "dropped_parts": 5,
+      "rect": [
+        512,
+        512,
+        256,
+        256
+      ],
+      "source": "art_src/raw/character-sheet.png",
+      "src_height_vs_idle": 0.908,
+      "status": "supplied"
+    },
+    "char/sickle_3": {
+      "anchor": [
+        128,
+        232
+      ],
+      "atlas": "character",
+      "content": [
+        796,
+        540,
+        163,
+        204
+      ],
+      "dropped_parts": 0,
+      "rect": [
+        768,
+        512,
+        256,
+        256
+      ],
+      "source": "art_src/raw/character-sheet.png",
+      "src_height_vs_idle": 0.992,
+      "status": "supplied"
+    },
+    "char/walk_a_0": {
+      "anchor": [
+        128,
+        232
+      ],
+      "atlas": "character",
+      "content": [
+        35,
+        286,
+        151,
+        203
+      ],
+      "dropped_parts": 0,
+      "rect": [
+        0,
+        256,
+        256,
+        256
+      ],
+      "source": "art_src/raw/character-sheet.png",
+      "src_height_vs_idle": 0.984,
+      "status": "supplied"
+    },
+    "char/walk_a_1": {
+      "anchor": [
+        128,
+        232
+      ],
+      "atlas": "character",
+      "content": [
+        289,
+        285,
+        154,
+        204
+      ],
+      "dropped_parts": 0,
+      "rect": [
+        256,
+        256,
+        256,
+        256
+      ],
+      "source": "art_src/raw/character-sheet.png",
+      "src_height_vs_idle": 0.988,
+      "status": "supplied"
+    },
+    "char/walk_a_2": {
+      "anchor": [
+        128,
+        232
+      ],
+      "atlas": "character",
+      "content": [
+        547,
+        288,
+        153,
+        199
+      ],
+      "dropped_parts": 0,
+      "rect": [
+        512,
+        256,
+        256,
+        256
+      ],
+      "source": "art_src/raw/character-sheet.png",
+      "src_height_vs_idle": 0.968,
+      "status": "supplied"
+    },
+    "char/walk_a_3": {
+      "anchor": [
+        128,
+        232
+      ],
+      "atlas": "character",
+      "content": [
+        801,
+        286,
+        154,
+        202
+      ],
+      "dropped_parts": 0,
+      "rect": [
+        768,
+        256,
+        256,
+        256
+      ],
+      "source": "art_src/raw/character-sheet.png",
+      "src_height_vs_idle": 0.98,
+      "status": "supplied"
+    },
+    "char/walk_b_0": {
+      "anchor": [
+        128,
+        232
+      ],
+      "atlas": "character",
+      "content": [
+        32,
+        802,
+        157,
+        198
+      ],
+      "dropped_parts": 0,
+      "rect": [
+        0,
+        768,
+        256,
+        256
+      ],
+      "source": "art_src/raw/character-sheet.png",
+      "src_height_vs_idle": 0.96,
+      "status": "supplied"
+    },
+    "char/walk_b_1": {
+      "anchor": [
+        128,
+        232
+      ],
+      "atlas": "character",
+      "content": [
+        289,
+        799,
+        155,
+        201
+      ],
+      "dropped_parts": 0,
+      "rect": [
+        256,
+        768,
+        256,
+        256
+      ],
+      "source": "art_src/raw/character-sheet.png",
+      "src_height_vs_idle": 0.976,
+      "status": "supplied"
+    },
+    "char/walk_b_2": {
+      "anchor": [
+        128,
+        232
+      ],
+      "atlas": "character",
+      "content": [
+        547,
+        801,
+        154,
+        199
+      ],
+      "dropped_parts": 0,
+      "rect": [
+        512,
+        768,
+        256,
+        256
+      ],
+      "source": "art_src/raw/character-sheet.png",
+      "src_height_vs_idle": 0.964,
+      "status": "supplied"
+    },
+    "char/walk_b_3": {
+      "anchor": [
+        128,
+        232
+      ],
+      "atlas": "character",
+      "content": [
+        800,
+        800,
+        156,
+        200
+      ],
+      "dropped_parts": 0,
+      "rect": [
+        768,
+        768,
+        256,
+        256
+      ],
+      "source": "art_src/raw/character-sheet.png",
+      "src_height_vs_idle": 0.972,
+      "status": "supplied"
+    },
+    "corn/drop": {
+      "anchor": [
+        48,
+        118
+      ],
+      "atlas": "corn",
+      "content": [
+        317,
+        202,
+        49,
+        44
+      ],
+      "dropped_parts": 0,
+      "rect": [
+        288,
+        128,
+        96,
+        128
+      ],
+      "source": "art_src/raw/corn-sheet.png",
+      "status": "supplied"
+    },
+    "corn/hit_1": {
+      "anchor": [
+        48,
+        118
+      ],
+      "atlas": "corn",
+      "content": [
+        302,
+        21,
+        67,
+        97
+      ],
+      "dropped_parts": 5,
+      "rect": [
+        288,
+        0,
+        96,
+        128
+      ],
+      "source": "art_src/raw/corn-sheet.png",
+      "status": "supplied"
+    },
+    "corn/hit_2": {
+      "anchor": [
+        48,
+        118
+      ],
+      "atlas": "corn",
+      "content": [
+        11,
+        151,
+        75,
+        95
+      ],
+      "dropped_parts": 10,
+      "rect": [
+        0,
+        128,
+        96,
+        128
+      ],
+      "source": "art_src/raw/corn-sheet.png",
+      "status": "supplied"
+    },
+    "corn/idle_a": {
+      "anchor": [
+        48,
+        118
+      ],
+      "atlas": "corn",
+      "content": [
+        13,
+        18,
+        70,
+        100
+      ],
+      "dropped_parts": 0,
+      "rect": [
+        0,
+        0,
+        96,
+        128
+      ],
+      "source": "art_src/raw/corn-sheet.png",
+      "status": "supplied"
+    },
+    "corn/idle_b": {
+      "anchor": [
+        48,
+        118
+      ],
+      "atlas": "corn",
+      "content": [
+        109,
+        21,
+        68,
+        97
+      ],
+      "dropped_parts": 0,
+      "rect": [
+        96,
+        0,
+        96,
+        128
+      ],
+      "source": "art_src/raw/corn-sheet.png",
+      "status": "supplied"
+    },
+    "corn/idle_c": {
+      "anchor": [
+        48,
+        118
+      ],
+      "atlas": "corn",
+      "content": [
+        205,
+        18,
+        71,
+        100
+      ],
+      "dropped_parts": 0,
+      "rect": [
+        192,
+        0,
+        96,
+        128
+      ],
+      "source": "art_src/raw/corn-sheet.png",
+      "status": "supplied"
+    },
+    "corn/pop": {
+      "anchor": [
+        48,
+        118
+      ],
+      "atlas": "corn",
+      "content": [
+        109,
+        179,
+        68,
+        67
+      ],
+      "dropped_parts": 8,
+      "rect": [
+        96,
+        128,
+        96,
+        128
+      ],
+      "source": "art_src/raw/corn-sheet.png",
+      "status": "supplied"
+    },
+    "corn/stump": {
+      "anchor": [
+        48,
+        118
+      ],
+      "atlas": "corn",
+      "content": [
+        209,
+        195,
+        65,
+        51
+      ],
+      "dropped_parts": 0,
+      "rect": [
+        192,
+        128,
+        96,
+        128
+      ],
+      "source": "art_src/raw/corn-sheet.png",
+      "status": "supplied"
+    },
+    "ground/grass": {
+      "anchor": [
+        64,
+        64
+      ],
+      "atlas": "ground",
+      "note": "procedural periodic noise; the supplied sheets have no plain grass tile",
+      "rect": [
+        134,
+        266,
+        128,
+        128
+      ],
+      "status": "placeholder"
+    },
+    "ground/path_blob": {
+      "anchor": [
+        64,
+        64
+      ],
+      "atlas": "ground",
+      "exits_before_alignment": {},
+      "note": "path exits aligned to a common centre and width (tools/art/tilelib.gd)",
+      "rect": [
+        2,
+        2,
+        128,
+        128
+      ],
+      "solid_inset_px": 15,
+      "source": "art_src/raw/props-tiles-sheet.png",
+      "source_square_px": "(177, 177)",
+      "status": "supplied"
+    },
+    "ground/path_corner": {
+      "anchor": [
+        64,
+        64
+      ],
+      "atlas": "ground",
+      "exits_before_alignment": {
+        "S": [
+          58,
+          103
+        ],
+        "W": [
+          33,
+          86
+        ]
+      },
+      "note": "path exits aligned to a common centre and width (tools/art/tilelib.gd)",
+      "rect": [
+        2,
+        134,
+        128,
+        128
+      ],
+      "solid_inset_px": 14,
+      "source": "art_src/raw/props-tiles-sheet.png",
+      "source_square_px": "(176, 176)",
+      "status": "supplied"
+    },
+    "ground/path_corner2": {
+      "anchor": [
+        64,
+        64
+      ],
+      "atlas": "ground",
+      "exits_before_alignment": {
+        "E": [
+          43,
+          89
+        ],
+        "N": [
+          32,
+          75
+        ]
+      },
+      "note": "path exits aligned to a common centre and width (tools/art/tilelib.gd)",
+      "rect": [
+        134,
+        134,
+        128,
+        128
+      ],
+      "solid_inset_px": 13,
+      "source": "art_src/raw/props-tiles-sheet.png",
+      "source_square_px": "(175, 175)",
+      "status": "supplied"
+    },
+    "ground/path_cross": {
+      "anchor": [
+        64,
+        64
+      ],
+      "atlas": "ground",
+      "exits_before_alignment": {
+        "E": [
+          40,
+          84
+        ],
+        "N": [
+          33,
+          87
+        ],
+        "S": [
+          40,
+          84
+        ],
+        "W": [
+          41,
+          81
+        ]
+      },
+      "note": "path exits aligned to a common centre and width (tools/art/tilelib.gd)",
+      "rect": [
+        2,
+        266,
+        128,
+        128
+      ],
+      "solid_inset_px": 12,
+      "source": "art_src/raw/props-tiles-sheet.png",
+      "source_square_px": "(181, 181)",
+      "status": "supplied"
+    },
+    "ground/path_h": {
+      "anchor": [
+        64,
+        64
+      ],
+      "atlas": "ground",
+      "exits_before_alignment": {
+        "E": [
+          40,
+          90
+        ],
+        "W": [
+          41,
+          90
+        ]
+      },
+      "note": "path exits aligned to a common centre and width (tools/art/tilelib.gd)",
+      "rect": [
+        266,
+        2,
+        128,
+        128
+      ],
+      "solid_inset_px": 14,
+      "source": "art_src/raw/props-tiles-sheet.png",
+      "source_square_px": "(172, 172)",
+      "status": "supplied"
+    },
+    "ground/path_t": {
+      "anchor": [
+        64,
+        64
+      ],
+      "atlas": "ground",
+      "exits_before_alignment": {
+        "E": [
+          35,
+          77
+        ],
+        "S": [
+          45,
+          86
+        ],
+        "W": [
+          35,
+          80
+        ]
+      },
+      "note": "path exits aligned to a common centre and width (tools/art/tilelib.gd)",
+      "rect": [
+        266,
+        134,
+        128,
+        128
+      ],
+      "solid_inset_px": 12,
+      "source": "art_src/raw/props-tiles-sheet.png",
+      "source_square_px": "(179, 179)",
+      "status": "supplied"
+    },
+    "ground/path_v": {
+      "anchor": [
+        64,
+        64
+      ],
+      "atlas": "ground",
+      "exits_before_alignment": {
+        "N": [
+          37,
+          85
+        ],
+        "S": [
+          39,
+          87
+        ]
+      },
+      "note": "path exits aligned to a common centre and width (tools/art/tilelib.gd)",
+      "rect": [
+        134,
+        2,
+        128,
+        128
+      ],
+      "solid_inset_px": 12,
+      "source": "art_src/raw/props-tiles-sheet.png",
+      "source_square_px": "(179, 179)",
+      "status": "supplied"
+    },
+    "ground/soil": {
+      "anchor": [
+        64,
+        64
+      ],
+      "atlas": "ground",
+      "note": "procedural periodic noise; the supplied sheets have no plain soil tile",
+      "rect": [
+        266,
+        266,
+        128,
+        128
+      ],
+      "status": "placeholder"
+    },
+    "prop/crate": {
+      "anchor": [
+        139,
+        252
+      ],
+      "atlas": "props",
+      "content": [
+        546,
+        2,
+        279,
+        258
+      ],
+      "note": "a small grass island is baked under the object; judged against the field in Step 04",
+      "rect": [
+        546,
+        2,
+        279,
+        258
+      ],
+      "source": "art_src/raw/props-tiles-sheet.png",
+      "status": "supplied"
+    },
+    "prop/house": {
+      "anchor": [
+        271,
+        443
+      ],
+      "atlas": "props",
+      "content": [
+        2,
+        2,
+        542,
+        449
+      ],
+      "note": "a small grass island is baked under the object; judged against the field in Step 04",
+      "rect": [
+        2,
+        2,
+        542,
+        449
+      ],
+      "source": "art_src/raw/props-tiles-sheet.png",
+      "status": "supplied"
+    },
+    "prop/tree": {
+      "anchor": [
+        183,
+        396
+      ],
+      "atlas": "props",
+      "content": [
+        2,
+        453,
+        366,
+        402
+      ],
+      "note": "a small grass island is baked under the object; judged against the field in Step 04",
+      "rect": [
+        2,
+        453,
+        366,
+        402
+      ],
+      "source": "art_src/raw/props-tiles-sheet.png",
+      "status": "supplied"
+    }
+  },
+  "version": 1
+}

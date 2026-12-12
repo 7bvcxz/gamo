@@ -1,0 +1,224 @@
+{
+  "_why": [
+    "The single source of truth for what a sprite in this game is. The slicer, the",
+    "validator, the in-game scale check and the docs all read this file; nothing",
+    "below is copied into another file. Values marked draft are measured from the",
+    "supplied reference and are meant to be changed here and re-run, not edited in",
+    "the output.",
+    "",
+    "Density rule (kept from Motorio's sprite spec): stored resolution is about",
+    "what the screen shows. The game is laid out at 960x540; a phone draws that at",
+    "roughly 1.4-2.6 physical pixels per game pixel, so art is stored at density 2",
+    "texels per game pixel and drawn at scale 0.5. Anything drawn smaller than it",
+    "is stored gets mipmaps + linear filtering; nearest is for 1:1 only."
+  ],
+  "version": 1,
+  "status": "draft",
+  "density": 2,
+  "draw_scale": 0.5,
+  "camera": {
+    "_why": "Orthographic. Ground is authored top-down and projected at draw time: rotate by yaw, squash vertically by sin(elevation). FITTED to reference gameplay-03 with tools/art/overlay.gd: the projected grid at elevation 28 / yaw 40 runs along the fence lines of the rectangular fields (x-axis slope 0.39, y-axis slope 0.56); at elevation 40 it visibly crosses them (evidence/step03/overlay-ref3-e28-y40.jpg vs -e40-y40.jpg). 30 is rounded from the fit. NOTE: this is a LOWER angle than the word 'steeper' in the brief suggests; the supplied reference is what is matched, and the difference is recorded as an open question in design/ART_DIRECTION.md.",
+    "projection": "orthographic",
+    "elevation_deg": 30.0,
+    "yaw_deg": 40.0,
+    "status": "draft",
+    "slopes": {
+      "x_axis": 0.38,
+      "y_axis": 0.54
+    }
+  },
+  "light": {
+    "direction": "from the upper left, low autumn sun; one source for every sprite",
+    "shadow": "drawn in-engine, never baked into a sprite"
+  },
+  "palette": {
+    "_why": "Sampled from the reference (tools/art/overlay.gd --palette). The HUD and procedural placeholders use these.",
+    "grass": "#7a9a2e",
+    "soil": "#6b4423",
+    "corn": "#f4b400",
+    "path": "#d9a066",
+    "wood": "#9c6a3a",
+    "roof": "#c2542d",
+    "panel": "#f1e2c1",
+    "panel_edge": "#b58b52",
+    "accent_green": "#5bb12f"
+  },
+  "cells": {
+    "character": {
+      "size": [
+        256,
+        256
+      ],
+      "anchor": [
+        128,
+        232
+      ],
+      "body_height": 206,
+      "_why": "Reference 01: the farmer stands about 180 px of 941, i.e. about 103 game px of 540. At density 2 that is 206 texels. The cell leaves headroom for a raised sickle and room under the feet for the engine's shadow."
+    },
+    "corn": {
+      "size": [
+        96,
+        128
+      ],
+      "anchor": [
+        48,
+        118
+      ],
+      "body_height": 100,
+      "_why": "Reference: a plant is about 40-55 game px tall -> 100 texels at density 2. The suggested 64x128 cell cannot hold it: the leaves are 0.8 as wide as the plant is tall, so the cell is 96 wide."
+    },
+    "ground": {
+      "size": [
+        128,
+        128
+      ],
+      "padding": 2,
+      "_why": "Top-down square, one world unit. 2 px of edge extrusion on every side so bilinear sampling and mipmaps never pull in a neighbour.",
+      "world_units": 4,
+      "_world_units": "One ground tile covers 4x4 world units (one corn plant ~ 1 unit); the path is ~2 units wide, like the reference. Step 04 chooses the screen scale."
+    },
+    "prop_padding": 2
+  },
+  "sources": {
+    "character": {
+      "file": "art_src/raw/character-sheet.png",
+      "sha256": "61b172cdd8b2641fb8c0a4ce67f74b59789f1eda17c4a3f0a3873d5bd34e034c",
+      "grid": {
+        "cols": 4,
+        "rows": 4,
+        "lines_x": [
+          0,
+          313,
+          626.5,
+          940,
+          1253
+        ],
+        "lines_y": [
+          0,
+          313,
+          626.5,
+          940,
+          1253
+        ],
+        "inset": 8
+      },
+      "directions": "ONE direction only (three-quarter, facing right). Eight-way art does not exist.",
+      "animations": {
+        "idle": {
+          "row": 0,
+          "frames": 4,
+          "fps": 3
+        },
+        "walk_a": {
+          "row": 1,
+          "frames": 4,
+          "fps": 8
+        },
+        "sickle": {
+          "row": 2,
+          "frames": 4,
+          "fps": 8
+        },
+        "walk_b": {
+          "row": 3,
+          "frames": 4,
+          "fps": 8
+        }
+      },
+      "scale_from": "idle",
+      "min_part_share": 0.04,
+      "height_exempt": [
+        "char/sickle_2"
+      ],
+      "_height_exempt": "sickle_2 is the bowing swing: the head is lowered by the pose, so its height differs by design, not by drift."
+    },
+    "corn": {
+      "file": "art_src/raw/corn-sheet.png",
+      "sha256": "9051583898f40baf24646cd527f78a1e287816664a0fb6ab913d9ddfe257ce70",
+      "grid": {
+        "cols": 4,
+        "rows": 2,
+        "lines_x": [
+          0,
+          443,
+          886.5,
+          1330,
+          1773
+        ],
+        "lines_y": [
+          0,
+          443,
+          886
+        ],
+        "inset": 8
+      },
+      "frames": [
+        "idle_a",
+        "idle_b",
+        "idle_c",
+        "hit_1",
+        "hit_2",
+        "pop",
+        "stump",
+        "drop"
+      ],
+      "scale_from": [
+        "idle_a",
+        "idle_b",
+        "idle_c"
+      ],
+      "min_part_share": 0.04,
+      "largest_only": [
+        "pop"
+      ],
+      "_largest_only": "The flying ear in 'pop' is the drop sprite; the engine flies it. The frame keeps the stalk."
+    },
+    "props": {
+      "file": "art_src/raw/props-tiles-sheet.png",
+      "sha256": "21b005edaa2ee483136a45a91e9a4638b7106f8fcaf65604dee47bec20b35566",
+      "real_alpha": true,
+      "prop_scale": {
+        "house": 0.78,
+        "crate": 0.78,
+        "tree": 0.78
+      },
+      "min_alpha": 110,
+      "split_y": 610,
+      "tiles": [
+        "path_blob",
+        "path_v",
+        "path_h",
+        "path_corner",
+        "path_corner2",
+        "path_t",
+        "path_cross"
+      ],
+      "tile_edges": {
+        "path_blob": "",
+        "path_v": "NS",
+        "path_h": "EW",
+        "path_corner": "WS",
+        "path_corner2": "NE",
+        "path_t": "WES",
+        "path_cross": "NESW"
+      },
+      "_tile_edges": "Which sides of each top-down tile the path leaves through. The seam test only joins sides of the same kind (path with path, grass with grass)."
+    }
+  },
+  "placeholders": {
+    "_why": "The supplied sheets have no plain grass or tilled-soil tile, no fence, no gate, no key. These are procedural stand-ins, labelled in the manifest as placeholder and never counted as final art.",
+    "ground": [
+      "grass",
+      "soil"
+    ]
+  },
+  "gates": {
+    "max_height_deviation": 0.06,
+    "min_transparent_margin": 2,
+    "max_edge_fringe": 0.04,
+    "tile_seam_max_delta": 28,
+    "path_center_max_px": 6,
+    "path_width_max_px": 10
+  }
+}

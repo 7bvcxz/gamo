@@ -1,18 +1,18 @@
 # CURRENT_STATE — 지금 무엇이 있는가
 
-갱신: 2026-12-12 · Step 01 (설계·감사만)
+갱신: 2026-12-12 · Step 03 직후
 
 ## 있는 것
-- 이 폴더의 설계 문서 7개 + `ARCHITECTURE.md`의 재사용 표.
-- 게임 코드·Godot 프로젝트 **없음**. 웹 export 없음(Step 02에서 생김).
+- 설계 문서(VISION·CORE_LOOP·ARCHITECTURE·ART_DIRECTION·ART_PIPELINE·AUDIO_DIRECTION·PROGRESSION).
+- 독립 Godot 프로젝트(Main/Sim/Defs), 엄격한 테스트 러너, 브라우저 스모크(Step 02).
+- 아트 파이프라인과 처리된 아틀라스(Step 03): 캐릭터 16프레임, 옥수수 8, 소품 3, 바닥 타일 7 + placeholder 2. 개발용 아트 점검 장면(`window.__qc_art`, 개발 빌드 전용).
+- 게임플레이: **없음.**
 
-## 레퍼런스 에셋 `[누락]`
-이슈가 말한 "여섯 장의 제공 이미지와 승인된 기준 레퍼런스"는 `~/Workspace/download`에 없다.
+## 레퍼런스 에셋
+Step 01 시점에는 `~/Workspace/download`에 이미지가 없었고, **Step 02 중에** `mouv-launcher-showcase-25/final-v12/quad-corn-01~06.png` 여섯 장이 나타났다(파일 시각 2026-12-12 04:08). 내용으로 식별해 `art_src/`로 복사했다(원본 무수정, sha256은 `art_src/inventory.json`). Step 01 보고의 "이미지 없음"은 그 시점에는 맞았고 지금은 틀렸다. 상세: `ART_PIPELINE.md`.
 
-- 확인: 디렉터리 전체 목록(50개 항목), 이름(`corn|quad|autumn|farm|ref`), 12월 이후 수정된 PNG/JPG/WebP 전체 검색(`/` 아래 한 파일시스템). 관련 이미지 없음.
-  기존 `momonium_farm.png`(10월), 무관한 `mouv-*`·`cat.png`만 있다. 이름만 보고 옥수수 게임 레퍼런스로 취급하지 않는다.
-- 영향: Step 03(규격 보정)·Step 04(구도 비교)·ART_DIRECTION의 모든 수치. 이미지 없이 만든 것은 `placeholder`로 표시하고, 도착하면 Step 03 도구로 다시 보정한다.
-- 필요한 사용자 작업: 이미지를 `~/Workspace/download`(또는 알려 준 경로)에 넣기.
+## 알려진 아트 문제
+`ART_PIPELINE.md`의 '발견'과 '없는 것'. 요약: 한 방향뿐, 바구니가 몸에 구워짐, 풀/흙은 placeholder, 문·열쇠·울타리·도구·팝콘 기계 에셋 없음, 길 타일은 변위로 정렬한 것.
 
 ## 열린 `[질문]`
-VISION.md 목록 6개. 구현 중 답이 필요해지면 그 단계에서 멈추고 묻는다.
+VISION.md 6개 + (Step 03) 카메라 고도: 레퍼런스에 맞춘 30°를 쓸지, '더 가파른' 각도로 갈지.

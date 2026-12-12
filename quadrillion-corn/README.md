@@ -7,3 +7,4 @@
 - 구조: `scripts/Main.gd`(얇은 조율) · `scripts/Sim.gd`(권위 상태, 고정 스텝) · `scripts/Defs.gd`(모든 수치·이름)
 - 실행: `godot --path quadrillion-corn`. 웹: 저장소 루트에서 `./deploy-web.sh quadrillion-corn` → `docs/quadrillion-corn/`.
 - Motorio 코드는 런타임에 import하지 않는다. 가져온 패턴은 파일 머리에 출처를 적는다.
+- 아트: `design/ART_PIPELINE.md` (제공 시트 → `assets/art/`, 단일 원본 `tools/art/spec.json`)

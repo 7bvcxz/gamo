@@ -8,6 +8,7 @@ extends Node2D
 
 const Defs = preload("res://scripts/Defs.gd")
 const Sim = preload("res://scripts/Sim.gd")
+const ArtCheck = preload("res://scripts/ArtCheck.gd")
 
 var sim: Sim = Sim.new()
 var _acc: float = 0.0
@@ -20,6 +21,8 @@ var frames: int = 0
 var touches: int = 0
 var last_touch: Vector2 = Vector2(-1.0, -1.0)
 var _publish_t: float = 0.0
+var art: Node2D = null
+var _art_json: String = ""
 
 
 func _ready() -> void:
@@ -43,6 +46,7 @@ func _process(_delta: float) -> void:
 		dropped_ticks += int(_acc / Defs.TICK)
 		_acc = fmod(_acc, Defs.TICK)
 	frames += 1
+	_poll_dev()
 	_publish_t += _delta
 	if _publish_t >= 0.1:
 		_publish_t = 0.0
@@ -90,7 +94,29 @@ func snapshot() -> Dictionary:
 		"viewport": [size.x, size.y],
 		"version": ProjectSettings.get_setting("application/config/version"),
 		"stage": Defs.BUILD_STAGE,
+		"art": art != null,
 	}
+
+
+## Dev bridge (development builds only): the browser tests can ask for the art
+## check scene. Not reachable from the game UI.
+func _poll_dev() -> void:
+	if not (Defs.DEV_BRIDGE and OS.has_feature("web")):
+		return
+	var raw: Variant = JavaScriptBridge.eval("window.__qc_art || ''", true)
+	var json: String = str(raw)
+	if json == _art_json:
+		return
+	_art_json = json
+	if json == "":
+		if art != null:
+			art.queue_free()
+			art = null
+		return
+	if art == null:
+		art = ArtCheck.new()
+		add_child(art)
+	art.apply(JSON.parse_string(json))
 
 
 func _publish() -> void:

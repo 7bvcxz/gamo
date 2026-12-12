@@ -1,0 +1,158 @@
+[
+  {
+    "alpha_hist_sampled": {
+      "0": 0,
+      "1-239": 0,
+      "240-254": 0,
+      "255": 314671
+    },
+    "alpha_max": 255,
+    "alpha_min": 255,
+    "file": "art_src/reference/gameplay-01-early-farm.png",
+    "has_real_transparency": false,
+    "role": "gameplay reference",
+    "sha256": "120b69f954c542aed0f1e68d0a30555c4ba73a411ec26cf02a6e646d31853617",
+    "size": [
+      1672,
+      941
+    ]
+  },
+  {
+    "alpha_hist_sampled": {
+      "0": 0,
+      "1-239": 0,
+      "240-254": 0,
+      "255": 314671
+    },
+    "alpha_max": 255,
+    "alpha_min": 255,
+    "file": "art_src/reference/gameplay-02-mid-farm.png",
+    "has_real_transparency": false,
+    "role": "gameplay reference",
+    "sha256": "4c9b20373c40a990ed1d423adff3690dfaf4742eb98129b8737462b3cf610f24",
+    "size": [
+      1672,
+      941
+    ]
+  },
+  {
+    "alpha_hist_sampled": {
+      "0": 0,
+      "1-239": 0,
+      "240-254": 0,
+      "255": 314671
+    },
+    "alpha_max": 255,
+    "alpha_min": 255,
+    "file": "art_src/reference/gameplay-03-late-popcorn.png",
+    "has_real_transparency": false,
+    "role": "gameplay reference",
+    "sha256": "5005cc6684acf4019749e87169b7229c4781d29d327bb555a21b18c3cf95d076",
+    "size": [
+      1672,
+      941
+    ]
+  },
+  {
+    "alpha_hist_sampled": {
+      "0": 0,
+      "1-239": 11,
+      "240-254": 314493,
+      "255": 0
+    },
+    "alpha_max": 251,
+    "alpha_min": 238,
+    "file": "art_src/raw/character-sheet.png",
+    "grid": {
+      "horizontal_lines": [
+        0.0,
+        313.0,
+        626.5,
+        940.0,
+        1253.0
+      ],
+      "vertical_lines": [
+        0.0,
+        313.0,
+        626.5,
+        940.0,
+        1253.0
+      ]
+    },
+    "has_real_transparency": false,
+    "role": "sheet",
+    "sha256": "61b172cdd8b2641fb8c0a4ce67f74b59789f1eda17c4a3f0a3873d5bd34e034c",
+    "size": [
+      1254,
+      1254
+    ]
+  },
+  {
+    "alpha_hist_sampled": {
+      "0": 0,
+      "1-239": 3081,
+      "240-254": 311627,
+      "255": 0
+    },
+    "alpha_max": 250,
+    "alpha_min": 234,
+    "file": "art_src/raw/corn-sheet.png",
+    "grid": {
+      "horizontal_lines": [
+        0.0,
+        443.0,
+        886.0
+      ],
+      "vertical_lines": [
+        0.0,
+        443.0,
+        886.5,
+        1330.0,
+        1773.0
+      ]
+    },
+    "has_real_transparency": false,
+    "role": "sheet",
+    "sha256": "9051583898f40baf24646cd527f78a1e287816664a0fb6ab913d9ddfe257ce70",
+    "size": [
+      1774,
+      887
+    ]
+  },
+  {
+    "alpha_hist_sampled": {
+      "0": 144476,
+      "1-239": 26456,
+      "240-254": 143659,
+      "255": 117
+    },
+    "alpha_max": 255,
+    "alpha_min": 0,
+    "file": "art_src/raw/props-tiles-sheet.png",
+    "grid": {
+      "horizontal_lines": [
+        40.0,
+        597.0,
+        863.5
+      ],
+      "vertical_lines": [
+        32.5,
+        766.0,
+        774.0,
+        776.0,
+        778.0,
+        780.0,
+        1244.5,
+        1265.5,
+        1742.0
+      ]
+    },
+    "has_real_transparency": true,
+    "role": "sheet",
+    "sha256": "21b005edaa2ee483136a45a91e9a4638b7106f8fcaf65604dee47bec20b35566",
+    "size": [
+      1774,
+      887
+    ]
+  }
+]
