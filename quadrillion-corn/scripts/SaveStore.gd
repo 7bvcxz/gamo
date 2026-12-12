@@ -43,6 +43,7 @@ static func payload(sim) -> Dictionary:
 	return {
 		"banked": Num.to_s(sim.banked), "hp": hp,
 		"key": {"awarded": sim.key_awarded, "held": sim.has_key}, "gates_open": sim.gates_open.keys(), "completed": sim.completed.keys(),
+		"tools": {"owned": sim.owned.keys(), "equipped": sim.equipped.duplicate()},
 		"tick": Num.to_s(sim.tick), "area": sim.area,
 		"pos": [int(round(sim.pos.x * 1000.0)), int(round(sim.pos.y * 1000.0))],
 		"money": Num.to_s(sim.money), "carried": sim.carried, "sold": Num.to_s(sim.sold),
@@ -146,6 +147,19 @@ static func _stage(p: Dictionary, schema: int = 2) -> Dictionary:
 	r = _int(p, "next_drop_id", 1, 9_000_000_000_000_000_000)
 	if not r["ok"]: return _err(r["why"])
 	sim.next_drop_id = int(r["v"])
+	if schema >= 4:
+		var tl: Variant = p.get("tools")
+		if typeof(tl) != TYPE_DICTIONARY or typeof(tl.get("owned")) != TYPE_ARRAY or typeof(tl.get("equipped")) != TYPE_DICTIONARY or (tl["owned"] as Array).size() > 32:
+			return _err("bad tools record")
+		for id in tl["owned"]:
+			if typeof(id) != TYPE_STRING or sim.tool_index(id) < 0:
+				return _err("owned names an unknown tool")
+			sim.owned[id] = true
+		for slot in Defs.TOOL_SLOTS:
+			var eq: Variant = tl["equipped"].get(slot, "hand")
+			if typeof(eq) != TYPE_STRING:
+				return _err("bad equipped tool")
+			sim.equipped[slot] = eq
 	if schema >= 3:
 		if typeof(p.get("key")) != TYPE_DICTIONARY or typeof(p["key"].get("awarded")) != TYPE_BOOL or typeof(p["key"].get("held")) != TYPE_BOOL:
 			return _err("bad key record")
@@ -252,6 +266,7 @@ static func _stage(p: Dictionary, schema: int = 2) -> Dictionary:
 	if schema < 3:
 		sim.key_awarded = int(sim.picked.get("tutorial", 0)) >= int(Defs.AREAS["tutorial"]["count"])
 		sim.has_key = sim.key_awarded
+	sim._apply_levels()             # modifiers follow the equipped tools
 	var bad: Array = sim.check_invariants()
 	if not bad.is_empty():
 		return _err("inconsistent state: " + "; ".join(bad))

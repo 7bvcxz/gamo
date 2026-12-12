@@ -124,6 +124,7 @@ class GroundNode extends Node2D:
 
 class ActorNode extends Node2D:
 	var atlas
+	var view_ref = null              # the WorldView (the hand reads which tool is equipped)
 	var frame: String = "char/idle_0"
 	var flip: bool = false
 	var tint: Color = Color.WHITE
@@ -133,6 +134,7 @@ class ActorNode extends Node2D:
 	var reach_dir: Vector2 = Vector2.ZERO
 	func _ready() -> void:
 		_hand = HandNode.new()
+		_hand.view = view_ref
 		_hand.z_index = 100
 		add_child(_hand)
 	func set_pose(r: float, dir: Vector2) -> void:
@@ -170,16 +172,52 @@ class ActorNode extends Node2D:
 ## The reaching arm lives on its own child node with a higher z, so it is drawn over the
 ## corn standing in front of the player (a plant south of her would otherwise hide the hand).
 class HandNode extends Node2D:
+	var view
 	func _draw() -> void:
 		var a: Node2D = get_parent()
 		if a.reach <= 0.0:
 			return
 		var side: float = 1.0 if a.reach_dir.x >= 0.0 else -1.0
 		var tint_a: float = a.tint.a
+		var tool_id: String = String(view.sim.equipped["harvest"]) if view != null else "hand"
+		# a tool with more reach puts the hand further out: the picture says how far it will cut
+		var extra: float = (float(view.sim.stat("harvest_range")) - Defs.HARVEST_RANGE) * 16.0 if view != null else 0.0
 		var shoulder := Vector2(side * 5.0, -36.0)
-		var hand: Vector2 = shoulder + a.reach_dir * (8.0 + 24.0 * a.reach) + a.reach_dir * 5.0 * a.reach
+		var dir: Vector2 = a.reach_dir
+		var hand: Vector2 = shoulder + dir * (8.0 + (24.0 + extra) * a.reach) + dir * 5.0 * a.reach
 		draw_line(shoulder, hand, Color(0.32, 0.2, 0.1, 0.85 * tint_a), 8.0)         # a dark edge so the arm reads over corn
 		draw_line(shoulder, hand, Color(0.96, 0.93, 0.85, tint_a), 5.6)
+		var normal: Vector2 = Vector2(-dir.y, dir.x)
+		var t: float = float(Time.get_ticks_msec()) * 0.001
+		match tool_id:
+			"sickle":
+				# a wooden handle and a curved steel blade swept across the swing
+				draw_line(hand - dir * 4.0, hand + dir * 8.0, Color(0.45, 0.28, 0.12, tint_a), 4.0)
+				draw_arc(hand + dir * 10.0 + normal * 2.0, 13.0, dir.angle() - 1.9, dir.angle() + 1.9, 18, Color(0.45, 0.5, 0.56, tint_a), 5.0)
+				draw_arc(hand + dir * 10.0 + normal * 2.0, 13.0, dir.angle() - 1.9, dir.angle() + 1.9, 18, Color(0.88, 0.92, 0.96, tint_a), 2.4)
+			"power_cutter":
+				# an orange motor body and a toothed disc that spins
+				draw_line(hand - dir * 6.0, hand + dir * 10.0, Color(0.9, 0.45, 0.1, tint_a), 9.0)
+				var c: Vector2 = hand + dir * 16.0
+				var pts := PackedVector2Array()
+				for i in 16:
+					var ang: float = t * 18.0 + float(i) / 16.0 * TAU
+					var rr: float = 13.0 if i % 2 == 0 else 9.0
+					pts.append(c + Vector2(cos(ang), sin(ang)) * rr)
+				draw_colored_polygon(pts, Color(0.78, 0.8, 0.84, tint_a))
+				draw_circle(c, 3.5, Color(0.25, 0.25, 0.28, tint_a))
+			"combine":
+				# a wide red header with a spinning reel: the biggest picture, the longest reach
+				var c2: Vector2 = hand + dir * 14.0
+				var hw: Vector2 = normal * 20.0
+				draw_colored_polygon(PackedVector2Array([c2 - hw - dir * 6.0, c2 + hw - dir * 6.0, c2 + hw + dir * 8.0, c2 - hw + dir * 8.0]), Color(0.78, 0.16, 0.12, tint_a))
+				draw_line(c2 - hw + dir * 8.0, c2 + hw + dir * 8.0, Color(0.95, 0.8, 0.2, tint_a), 3.0)
+				for i in 5:
+					var off: float = (float(i) / 4.0 - 0.5) * 2.0
+					var bob: float = sin(t * 14.0 + float(i) * 1.3) * 5.0
+					draw_line(c2 + hw * off + dir * 2.0, c2 + hw * off + dir * (10.0 + bob), Color(0.95, 0.8, 0.2, tint_a), 2.5)
+			_:
+				pass
 		draw_circle(hand, 6.8, Color(0.32, 0.2, 0.1, 0.9 * tint_a))
 		draw_circle(hand, 5.6, Color(0.99, 0.82, 0.67, tint_a))
 
@@ -193,6 +231,7 @@ func setup(sim_: Object) -> void:
 	add_child(_ground)
 	_player = ActorNode.new()
 	_player.atlas = atlas
+	_player.view_ref = self
 	add_child(_player)
 	_ghost = ActorNode.new()
 	_ghost.atlas = atlas

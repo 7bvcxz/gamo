@@ -18,6 +18,8 @@ static func index_of(id: String) -> int:
 
 ## The raw value of stat `id` at `level` (no modifiers): int for the integer stats, float for the speeds.
 static func raw(id: String, level: int) -> Variant:
+	if Defs.EXTRA_STATS.has(id):
+		return float(Defs.EXTRA_STATS[id])               # reach: no upgrade level, only equipment
 	var u: Dictionary = Defs.UPGRADES[index_of(id)]
 	var lv: int = clampi(level, 0, int(u["max_level"]))
 	if typeof(u["base"]) == TYPE_INT:
@@ -32,11 +34,33 @@ static func value(id: String, level: int, mods: Dictionary = {}) -> Variant:
 		v = v + mods[id]
 	if id == "move_speed":
 		return clampf(float(v), 0.5, Defs.MOVE_SPEED_MAX)
+	if Defs.EXTRA_STATS.has(id):
+		return clampf(float(v), 0.3, 6.0)
 	if typeof(v) == TYPE_INT:
 		return maxi(int(v), 1)
 	if id == "harvest_speed" or id == "pickup_speed":
 		return clampf(float(v), 0.05, float(Defs.TICK_RATE) / float(Defs.MIN_ACTION_TICKS))    # the rate the period can actually deliver
 	return maxf(float(v), 0.05)
+
+
+## The tool with this id (a Defs.TOOLS row) or {}.
+static func tool_of(id: String) -> Dictionary:
+	for t: Dictionary in Defs.TOOLS:
+		if t["id"] == id:
+			return t
+	return {}
+
+
+## The summed modifiers of a set of equipped tool ids ("hand" and unknown ids add nothing).
+static func mods_of(equipped_ids: Array) -> Dictionary:
+	var out: Dictionary = {}
+	for id in equipped_ids:
+		var t: Dictionary = tool_of(String(id))
+		if t.is_empty():
+			continue
+		for stat in t["mods"]:
+			out[stat] = out.get(stat, 0) + t["mods"][stat]
+	return out
 
 
 ## An action rate (per second) as a whole number of ticks between actions: never below MIN_ACTION_TICKS, never zero.

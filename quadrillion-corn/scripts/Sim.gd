@@ -63,7 +63,9 @@ var whiffs: int = 0
 var pickups_auto: int = 0
 var _drop_cells: Dictionary = {}        # Vector2i cell -> Array of drop ids lying in it: pickup never scans every ear
 var levels: Array = [0, 0, 0, 0, 0, 0, 0, 0]   # one per Defs.UPGRADES entry (Stats.gd turns a level into a value)
-var mods: Dictionary = {}               # stat id -> additive modifier from equipment/talents (Steps 12, 15); empty until then
+var mods: Dictionary = {}               # stat id -> additive modifier from equipped tools (and, Step 15, talents): rebuilt by _apply_levels
+var owned: Dictionary = {}              # tool id -> true: every tool ever bought (never lost by equipping another)
+var equipped: Dictionary = {"harvest": "hand", "pickup": "hand"}   # slot -> tool id or "hand"
 var purchases: int = 0                  # upgrades bought this session (debug/metrics)
 var wasted_damage: int = 0              # damage beyond a plant's HP: discarded on purpose, never banked (debug/metrics)
 var _move: Vector2 = Vector2.ZERO
@@ -163,7 +165,7 @@ func pick_up(drop_id: int) -> bool:
 	carried += 1
 	idle_ticks = 0
 	picked[d["area"]] = int(picked.get(d["area"], 0)) + 1   # credited to the area it grew in, once
-	emit({"t": "pickup", "pos": d["pos"], "n": 1, "id": drop_id, "area": d["area"]})
+	emit({"t": "pickup", "pos": d["pos"], "n": 1, "id": drop_id, "area": d["area"], "tool": String(equipped["pickup"]), "from": pos})
 	_check_key()
 	return true
 
@@ -179,7 +181,7 @@ func bank(drop_id: int) -> bool:
 	banked += 1
 	idle_ticks = 0
 	picked[d["area"]] = int(picked.get(d["area"], 0)) + 1
-	emit({"t": "pickup", "pos": d["pos"], "n": 1, "id": drop_id, "area": d["area"], "banked": true})
+	emit({"t": "pickup", "pos": d["pos"], "n": 1, "id": drop_id, "area": d["area"], "banked": true, "tool": String(equipped["pickup"]), "from": pos})
 	_check_key()
 	return true
 
@@ -362,14 +364,14 @@ func _run_harvest() -> void:
 	for t: Dictionary in targets:
 		ts.append({"i": int(t["i"]), "uid": int(t["uid"]), "pos": t["pos"], "variant": int(t["variant"])})
 	_swing = {"targets": ts, "due": tick + Defs.HARVEST_HIT_DELAY_TICKS}
-	emit({"t": "swing", "pos": targets[0]["pos"], "uid": int(targets[0]["uid"]), "from": pos, "n": ts.size()})
+	emit({"t": "swing", "pos": targets[0]["pos"], "uid": int(targets[0]["uid"]), "from": pos, "n": ts.size(), "tool": String(equipped["harvest"])})
 
 
 ## Up to `n` standing plants for one action: the plant already being worked on first (so a target is not changed
 ## mid-plant), then the nearest others (plants_near is nearest first, then by id: the choice is stable).
 func _choose_plants(n: int) -> Array:
 	var out: Array = []
-	var near: Array = world.plants_near(area, pos, Defs.HARVEST_RANGE)
+	var near: Array = world.plants_near(area, pos, float(stat("harvest_range")))
 	for p: Dictionary in near:
 		if not p["cut"] and int(p["i"]) == harvest_target:
 			out.append(p)
@@ -392,7 +394,7 @@ func _land_hit() -> void:
 		var uid: int = int(t["uid"])
 		var i: int = int(t["i"])
 		var at: Vector2 = t["pos"]
-		if pos.distance_to(at) > Defs.HARVEST_RANGE + Defs.HARVEST_REACH_SLACK or world.is_cut(area, AreaGen.cell_of_plant(world.info(area), i)):
+		if pos.distance_to(at) > float(stat("harvest_range")) + Defs.HARVEST_REACH_SLACK or world.is_cut(area, AreaGen.cell_of_plant(world.info(area), i)):
 			continue
 		landed += 1
 		hits += 1
@@ -421,7 +423,8 @@ func _run_pickup() -> void:
 	if pickup_cd > 0:
 		pickup_cd -= 1
 		return
-	var d0: Dictionary = nearest_drop(pos, Defs.PICKUP_RANGE)
+	var reach: float = float(stat("pickup_range"))
+	var d0: Dictionary = nearest_drop(pos, reach)
 	if d0.is_empty():
 		pickup_target = -1
 		basket_blocked = false
@@ -432,7 +435,7 @@ func _run_pickup() -> void:
 	var took: int = 0
 	var want: int = int(stat("pickup_amount"))
 	while took < want:
-		var d: Dictionary = nearest_drop(pos, Defs.PICKUP_RANGE)
+		var d: Dictionary = nearest_drop(pos, reach)
 		if d.is_empty():
 			break
 		if not bank_here and carried >= capacity:
@@ -514,7 +517,65 @@ func buy(i: int) -> bool:
 
 ## Derived state that lives on the sim: the basket's size follows Carry Capacity.
 func _apply_levels() -> void:
+	mods = Stats.mods_of([equipped["harvest"], equipped["pickup"]])
 	capacity = int(stat("carry_capacity"))
+
+
+# --- player equipment (two independent slots) ---------------------------------------------------------------
+func tool_index(id: String) -> int:
+	for i in Defs.TOOLS.size():
+		if Defs.TOOLS[i]["id"] == id:
+			return i
+	return -1
+
+
+func can_buy_tool(id: String) -> bool:
+	var i: int = tool_index(id)
+	return i >= 0 and not owned.has(id) and money >= int(Defs.TOOLS[i]["price"])
+
+
+## Buys a tool: all or nothing (the wallet pays exactly its price, the tool is owned for good). It is equipped at once if
+## it is a higher tier than what its slot holds (the old tool stays owned). It never touches the OTHER slot.
+func buy_tool(id: String) -> bool:
+	if not can_buy_tool(id):
+		return false
+	var t: Dictionary = Defs.TOOLS[tool_index(id)]
+	money -= int(t["price"])
+	owned[id] = true
+	var cur: Dictionary = Stats.tool_of(String(equipped[t["slot"]]))
+	var equip_now: bool = cur.is_empty() or int(t["tier"]) > int(cur["tier"])
+	if equip_now:
+		equipped[t["slot"]] = id
+	_apply_levels()
+	idle_ticks = 0
+	emit({"t": "tool", "id": id, "slot": t["slot"], "price": int(t["price"]), "equipped": equip_now})
+	return true
+
+
+## Equips an OWNED tool into its own slot ("hand" unequips). Nothing else changes.
+func equip(id: String) -> bool:
+	if id == "hand":
+		return false
+	var i: int = tool_index(id)
+	if i < 0 or not owned.has(id):
+		return false
+	var slot: String = Defs.TOOLS[i]["slot"]
+	if equipped[slot] == id:
+		return false
+	equipped[slot] = id
+	_apply_levels()
+	emit({"t": "equip", "id": id, "slot": slot})
+	return true
+
+
+## Puts the hand back in a slot (the tool stays owned).
+func unequip(slot: String) -> bool:
+	if not equipped.has(slot) or equipped[slot] == "hand":
+		return false
+	equipped[slot] = "hand"
+	_apply_levels()
+	emit({"t": "equip", "id": "hand", "slot": slot})
+	return true
 
 
 ## The one place an area sells (world position), or the player's feet if the area has none.
@@ -582,6 +643,15 @@ func check_invariants() -> Array:
 	for i in Defs.UPGRADES.size():
 		if int(levels[i]) < 0 or int(levels[i]) > int(Defs.UPGRADES[i]["max_level"]):
 			bad.append("upgrade %s at level %d outside 0..%d" % [Defs.UPGRADES[i]["id"], int(levels[i]), int(Defs.UPGRADES[i]["max_level"])])
+	for slot in Defs.TOOL_SLOTS:
+		var eq: String = String(equipped.get(slot, "hand"))
+		if eq != "hand":
+			var t: Dictionary = Stats.tool_of(eq)
+			if t.is_empty() or t["slot"] != slot or not owned.has(eq):
+				bad.append("slot %s holds %s which is not an owned %s tool" % [slot, eq, slot])
+	for id in owned:
+		if Stats.tool_of(String(id)).is_empty():
+			bad.append("owned tool %s does not exist" % id)
 	var tut_total: int = int(Defs.AREAS["tutorial"]["count"])
 	if key_awarded != (int(picked.get("tutorial", 0)) >= tut_total):
 		bad.append("key: awarded=%s but %d of %d tutorial corn picked" % [key_awarded, int(picked.get("tutorial", 0)), tut_total])
@@ -636,7 +706,8 @@ func adopt(other: Object) -> void:
 	basket_blocked = false
 	_rebuild_drop_index()
 	levels = other.levels
-	mods = other.mods
+	owned = other.owned
+	equipped = other.equipped
 	_apply_levels()
 	_since_step = 0.0
 	_events.clear()
@@ -689,4 +760,4 @@ func drain_events() -> Array:
 ## A fingerprint of everything that matters, for determinism tests. Floats are
 ## quantised first so the number means "same state", not "same bit pattern".
 func state_hash() -> int:
-	return hash([tick, area, int(round(pos.x * 1000.0)), int(round(pos.y * 1000.0)), money, carried, sold, banked, picked, drops.size(), world.cut_count, levels, hp_left, key_awarded, has_key, gates_open, completed])
+	return hash([tick, area, int(round(pos.x * 1000.0)), int(round(pos.y * 1000.0)), money, carried, sold, banked, picked, drops.size(), world.cut_count, levels, hp_left, key_awarded, has_key, gates_open, completed, owned, equipped])

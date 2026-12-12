@@ -51,6 +51,7 @@ func clear() -> void:
 	flights.clear()
 	bounces.clear()
 	pops.clear()
+	pulls.clear()
 	wobbles.clear()
 	keys.clear()
 	gates.clear()
@@ -58,7 +59,7 @@ func clear() -> void:
 
 
 func alive() -> int:
-	return popups.size() + flights.size() + bounces.size() + wobbles.size() + keys.size() + gates.size() + pops.size()
+	return popups.size() + flights.size() + bounces.size() + wobbles.size() + keys.size() + gates.size() + pops.size() + pulls.size()
 
 
 # --- events -> effects ------------------------------------------------------------------------
@@ -80,6 +81,8 @@ func handle(ev: Dictionary) -> void:
 		"full":
 			_popup("FULL", view.player_view() + Vector2(0.0, -86.0), "full")
 		"pickup":
+			if String(ev.get("tool", "hand")) != "hand" and ev.has("from"):
+				_pull(String(ev["tool"]), view.player_view() + Vector2(0.0, -26.0), at)
 			_flight(at, "pickup", "corn/drop")
 			_popup("+%d" % int(ev.get("n", 1)), view.player_view() + Vector2(0.0, -86.0), "corn")
 		"sale":
@@ -137,6 +140,15 @@ func _bounce(at: Vector2, to: Vector2, id: int) -> void:
 
 
 var pops: Array = []              # {at, t, dur}: the plant that was cut, for a moment
+var pulls: Array = []             # {tool, from, to, t, dur}: a rake dragging an ear in / a vacuum's stream (bounded)
+
+
+func _pull(tool: String, from: Vector2, to: Vector2) -> void:
+	if pulls.size() >= 6:
+		stats["dropped"] += 1
+		return
+	pulls.append({"tool": tool, "from": from, "to": to, "t": 0.0, "dur": 0.32 if tool == "rake" else 0.4})
+	stats["started"] += 1
 
 
 func _pop(at: Vector2) -> void:
@@ -264,6 +276,9 @@ func update(dt: float) -> void:
 	for pp: Dictionary in pops:
 		pp["t"] = float(pp["t"]) + dt / float(pp["dur"])
 	pops = pops.filter(func(pp): return float(pp["t"]) < 1.0)
+	for pl: Dictionary in pulls:
+		pl["t"] = float(pl["t"]) + dt / float(pl["dur"])
+	pulls = pulls.filter(func(pl): return float(pl["t"]) < 1.0)
 	for w: Dictionary in wobbles:
 		w["t"] = float(w["t"]) + dt / float(w["dur"])
 		var n: Node2D = w["node"]
@@ -306,6 +321,30 @@ func _draw() -> void:
 		var at: Vector2 = ground + Vector2(0.0, -4.0 - h * 30.0)
 		_shadow(ground, 7.0 - h * 3.0, 0.22 - h * 0.1)
 		atlas.draw(self, b["sprite"], at, false, Color(1, 1, 1, Anim.envelope(u, 0.0, 0.15)))
+	for pl: Dictionary in pulls:
+		var u3: float = float(pl["t"])
+		var fr: Vector2 = pl["from"]
+		var to: Vector2 = pl["to"]
+		var dirv: Vector2 = (to - fr).normalized()
+		var nrm := Vector2(-dirv.y, dirv.x)
+		if pl["tool"] == "rake":
+			# the rake reaches out to the ear, then drags it back: a long handle and a row of tines
+			var head: Vector2 = fr.lerp(to, 1.0 - absf(1.0 - 2.0 * u3))
+			draw_line(fr, head, Color(0.45, 0.28, 0.12, 0.95), 4.0)
+			draw_line(head - nrm * 9.0, head + nrm * 9.0, Color(0.55, 0.55, 0.6, 0.95), 4.0)
+			for q in 4:
+				var o: float = (float(q) / 3.0 - 0.5) * 16.0
+				draw_line(head + nrm * o, head + nrm * o + dirv * 6.0, Color(0.85, 0.88, 0.92, 0.95), 2.0)
+		else:
+			# the vacuum: a wide nozzle, a cone of suction, and ears streaming into it
+			var nozzle: Vector2 = fr + dirv * 16.0
+			var tip: Vector2 = fr.lerp(to, 0.8)
+			draw_colored_polygon(PackedVector2Array([nozzle + nrm * 7.0, nozzle - nrm * 7.0, tip - nrm * 22.0, tip + nrm * 22.0]), Color(0.4, 0.75, 0.95, 0.30 * (1.0 - u3)))
+			draw_line(fr, nozzle, Color(0.35, 0.37, 0.42, 0.95), 11.0)
+			for q in 7:
+				var phase: float = fposmod(u3 * 3.0 + float(q) / 7.0, 1.0)
+				var ptn: Vector2 = tip.lerp(nozzle, phase) + nrm * (float(q % 3) - 1.0) * 9.0 * (1.0 - phase)
+				draw_circle(ptn, 2.6, Color(1.0, 0.9, 0.35, 0.85))
 	for pp: Dictionary in pops:
 		var pu: float = float(pp["t"])
 		_sprite_scaled("corn/pop", pp["at"], 1.0 + 0.25 * pu, Color(1, 1, 1, 1.0 - pu))

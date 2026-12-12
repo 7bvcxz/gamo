@@ -49,7 +49,7 @@ var load_status: String = "none"
 var load_error: String = ""
 var _saved_area: String = ""
 ## What each simulation event sounds like (the speakers answer events, never state).
-const EVENT_SOUND := {"step": "step", "hit": "hit", "swing": "swing", "drop": "drop", "pickup": "pickup", "sale": "sale", "key": "key", "gate_open": "gate", "upgrade": "upgrade", "process": "pop"}
+const EVENT_SOUND := {"step": "step", "hit": "hit", "swing": "swing", "drop": "drop", "pickup": "pickup", "sale": "sale", "key": "key", "gate_open": "gate", "upgrade": "upgrade", "tool": "upgrade", "equip": "ui_tap", "process": "pop"}
 var _dev_rng := RandomNumberGenerator.new()
 var hud: CanvasLayer
 var _cancel_seen: int = 0
@@ -93,6 +93,7 @@ func _ready() -> void:
 	view.fx.landed.connect(_on_landed)
 	hud.reset_confirmed.connect(_reset_game)
 	hud.buy_requested.connect(_on_buy)
+	hud.tool_requested.connect(_on_tool)
 	# The development marker: small, bottom-left, on the HUD's own layer
 	_label = Label.new()
 	_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.75, 0.85))
@@ -203,6 +204,20 @@ func _audio() -> Node:
 func _on_buy(index: int) -> void:
 	if sim.buy(index):
 		dbg.note("buy", {"id": Defs.UPGRADES[index]["id"], "level": int(sim.levels[index])})
+		hud.pulse_money()
+
+
+## A tap on a tool card: an unowned tool is bought (and auto-equipped if it is a higher tier), an owned one is equipped,
+## an equipped one gives its slot back to the hand. The sim decides; the UI never changes the wallet or a slot itself.
+func _on_tool(id: String) -> void:
+	var done: bool = false
+	if sim.owned.has(id):
+		var slot: String = String(Defs.TOOLS[sim.tool_index(id)]["slot"])
+		done = sim.unequip(slot) if sim.equipped[slot] == id else sim.equip(id)
+	else:
+		done = sim.buy_tool(id)
+	if done:
+		dbg.note("tool", {"id": id})
 		hud.pulse_money()
 
 
@@ -482,6 +497,12 @@ func _apply_dev(json: String) -> void:
 		fb.close()
 	if d.get("reload_game", false):
 		_load_game()
+	if d.has("levels"):                                  # fixture only: {"carry_capacity": 20} sets upgrade levels
+		for id in d["levels"]:
+			var li: int = Stats_index(String(id))
+			if li >= 0:
+				sim.levels[li] = int(d["levels"][id])
+		sim._apply_levels()
 	if d.has("auto"):
 		sim.set_auto_work(bool(d["auto"]))          # fixture only: a quiet world for suites that test something else
 	if d.has("interp"):
@@ -497,6 +518,13 @@ func _apply_dev(json: String) -> void:
 		_dev_move = Vector2(float(d["move"][0]), float(d["move"][1]))
 	else:
 		_dev_move = null
+
+
+func Stats_index(id: String) -> int:
+	for i in Defs.UPGRADES.size():
+		if Defs.UPGRADES[i]["id"] == id:
+			return i
+	return -1
 
 
 ## A dev event: `near` takes its place, uid and variant from the plant nearest the

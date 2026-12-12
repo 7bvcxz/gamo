@@ -1,0 +1,191 @@
+{
+ "files": 26,
+ "failures": [],
+ "report": {
+  "drop_1": {
+   "peak_dbfs": -3.1,
+   "dc": 0.0,
+   "clipped": 0,
+   "seconds": 0.12,
+   "rms_dbfs": -14.29
+  },
+  "drop_2": {
+   "peak_dbfs": -3.1,
+   "dc": 0.0,
+   "clipped": 0,
+   "seconds": 0.12,
+   "rms_dbfs": -14.07
+  },
+  "gate": {
+   "peak_dbfs": -3.08,
+   "dc": 0.0,
+   "clipped": 0,
+   "seconds": 0.45,
+   "rms_dbfs": -14.44
+  },
+  "hit_1": {
+   "peak_dbfs": -3.12,
+   "dc": 0.0,
+   "clipped": 0,
+   "seconds": 0.11,
+   "rms_dbfs": -15.08
+  },
+  "hit_2": {
+   "peak_dbfs": -3.11,
+   "dc": -0.0,
+   "clipped": 0,
+   "seconds": 0.11,
+   "rms_dbfs": -14.83
+  },
+  "hit_3": {
+   "peak_dbfs": -3.09,
+   "dc": -0.0,
+   "clipped": 0,
+   "seconds": 0.11,
+   "rms_dbfs": -14.48
+  },
+  "key": {
+   "peak_dbfs": -3.1,
+   "dc": -0.0,
+   "clipped": 0,
+   "seconds": 0.805,
+   "rms_dbfs": -16.01
+  },
+  "leaf_1": {
+   "peak_dbfs": -9.12,
+   "dc": 0.0,
+   "clipped": 0,
+   "seconds": 0.5,
+   "rms_dbfs": -31.22
+  },
+  "leaf_2": {
+   "peak_dbfs": -9.12,
+   "dc": -1e-05,
+   "clipped": 0,
+   "seconds": 0.5,
+   "rms_dbfs": -29.9
+  },
+  "pickup_1": {
+   "peak_dbfs": -3.1,
+   "dc": 0.0,
+   "clipped": 0,
+   "seconds": 0.17,
+   "rms_dbfs": -13.26
+  },
+  "pickup_2": {
+   "peak_dbfs": -3.1,
+   "dc": -0.0,
+   "clipped": 0,
+   "seconds": 0.17,
+   "rms_dbfs": -13.33
+  },
+  "pickup_3": {
+   "peak_dbfs": -3.1,
+   "dc": 0.0,
+   "clipped": 0,
+   "seconds": 0.17,
+   "rms_dbfs": -13.39
+  },
+  "pop_1": {
+   "peak_dbfs": -3.1,
+   "dc": 0.0,
+   "clipped": 0,
+   "seconds": 0.06,
+   "rms_dbfs": -16.67
+  },
+  "pop_2": {
+   "peak_dbfs": -3.1,
+   "dc": 0.0,
+   "clipped": 0,
+   "seconds": 0.06,
+   "rms_dbfs": -16.28
+  },
+  "sale_1": {
+   "peak_dbfs": -3.1,
+   "dc": -0.0,
+   "clipped": 0,
+   "seconds": 0.52,
+   "rms_dbfs": -18.44
+  },
+  "sale_2": {
+   "peak_dbfs": -3.1,
+   "dc": 0.0,
+   "clipped": 0,
+   "seconds": 0.52,
+   "rms_dbfs": -19.28
+  },
+  "step_1": {
+   "peak_dbfs": -7.04,
+   "dc": 0.0,
+   "clipped": 0,
+   "seconds": 0.085,
+   "rms_dbfs": -21.85
+  },
+  "step_2": {
+   "peak_dbfs": -7.13,
+   "dc": 0.0,
+   "clipped": 0,
+   "seconds": 0.085,
+   "rms_dbfs": -22.89
+  },
+  "step_3": {
+   "peak_dbfs": -6.86,
+   "dc": 0.0,
+   "clipped": 0,
+   "seconds": 0.085,
+   "rms_dbfs": -23.05
+  },
+  "swing_1": {
+   "peak_dbfs": -6.02,
+   "dc": -0.0,
+   "clipped": 0,
+   "seconds": 0.16,
+   "rms_dbfs": -19.84
+  },
+  "swing_2": {
+   "peak_dbfs": -6.02,
+   "dc": 0.0,
+   "clipped": 0,
+   "seconds": 0.16,
+   "rms_dbfs": -20.31
+  },
+  "ui_close": {
+   "peak_dbfs": -6.02,
+   "dc": -0.0,
+   "clipped": 0,
+   "seconds": 0.07,
+   "rms_dbfs": -16.96
+  },
+  "ui_open": {
+   "peak_dbfs": -6.02,
+   "dc": -0.0,
+   "clipped": 0,
+   "seconds": 0.07,
+   "rms_dbfs": -17.21
+  },
+  "ui_tap": {
+   "peak_dbfs": -6.02,
+   "dc": -0.0,
+   "clipped": 0,
+   "seconds": 0.07,
+   "rms_dbfs": -17.17
+  },
+  "upgrade": {
+   "peak_dbfs": -3.1,
+   "dc": -0.0,
+   "clipped": 0,
+   "seconds": 0.63,
+   "rms_dbfs": -17.31
+  },
+  "wind_loop": {
+   "peak_dbfs": -18.44,
+   "dc": -0.0,
+   "clipped": 0,
+   "seconds": 9.0,
+   "rms_dbfs": -33.0,
+   "loop_seam": 0.00339,
+   "loop_slope_jump_vs_typical": 1.48,
+   "below_150hz_share": 0.23
+  }
+ }
+}

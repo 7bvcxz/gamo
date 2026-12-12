@@ -16,6 +16,7 @@ const StickLib = preload("res://scripts/Stick.gd")
 signal upgrade_toggled(open: bool)
 signal reset_confirmed
 signal buy_requested(index: int)
+signal tool_requested(id: String)
 
 var stick: StickLib = StickLib.new()
 var panel_open: bool = false
@@ -150,6 +151,17 @@ func layout() -> void:
 		var rc := Rect2(cx, cy, cw, row_h)
 		r_cards.append(rc)
 		r_card_hits.append(rc)            # the card IS the button: it already fills its cell
+	r_tab_up = Rect2(r_panel.position.x + HudStyle.PAD, r_panel.position.y + 4.0, 104.0, 26.0)
+	r_tab_tools = Rect2(r_tab_up.end.x + 6.0, r_tab_up.position.y, 84.0, 26.0)
+	r_tab_up_hit = _hit_pad(r_tab_up)
+	r_tab_tools_hit = _hit_pad(r_tab_tools)
+	r_tool_cards.clear()
+	var col_n: Dictionary = {"harvest": 0, "pickup": 0}
+	for t: Dictionary in Defs.TOOLS:
+		var ccol: int = 0 if t["slot"] == "harvest" else 1
+		var crow: int = int(col_n[t["slot"]])
+		col_n[t["slot"]] = crow + 1
+		r_tool_cards.append(Rect2(r_panel.position.x + HudStyle.PAD + float(ccol) * (cw + HudStyle.PAD), r_panel.position.y + head + HudStyle.PAD + float(crow) * (row_h + HudStyle.PAD), cw, row_h))
 	_dirty = true
 	if _canvas != null:
 		_canvas.queue_redraw()
@@ -159,6 +171,13 @@ var _row_h: float = 24.0
 var r_cards: Array = []             # Rect2 per Defs.UPGRADES entry (the card, which is also its hit area)
 var r_card_hits: Array = []
 var _card_flash: Dictionary = {}    # upgrade index -> time it was bought (a short flash)
+var panel_tab: int = 0              # 0 = Upgrades, 1 = Tools
+var r_tab_up: Rect2
+var r_tab_tools: Rect2
+var r_tab_up_hit: Rect2
+var r_tab_tools_hit: Rect2
+var r_tool_cards: Array = []        # Rect2 per Defs.TOOLS entry (harvest column left, pickup column right)
+var _tool_flash: Dictionary = {}
 
 
 func _counts_text() -> String:
@@ -249,7 +268,7 @@ func refresh(player_screen: Vector2) -> void:
 	if _reset_armed_msec > 0 and not reset_armed():
 		_reset_armed_msec = -1
 		_redraw()
-	var sig: int = hash([sim.area_picked(), sim.area_total(), sim.money, sim.carried, sim.capacity, panel_open, stick.finger, stick.knob, stick_visible, int(player_screen.x / 2.0), int(player_screen.y / 2.0), sim.area, sim.has_key, int(Time.get_ticks_msec() / 40) if sim.has_key else 0, sim.levels, int(Time.get_ticks_msec() / 60) if not _card_flash.is_empty() else 0])
+	var sig: int = hash([sim.area_picked(), sim.area_total(), sim.money, sim.carried, sim.capacity, panel_open, stick.finger, stick.knob, stick_visible, int(player_screen.x / 2.0), int(player_screen.y / 2.0), sim.area, sim.has_key, int(Time.get_ticks_msec() / 40) if sim.has_key else 0, sim.levels, int(Time.get_ticks_msec() / 60) if (not _card_flash.is_empty() or not _tool_flash.is_empty()) else 0, panel_tab, sim.owned, sim.equipped])
 	carry_at = player_screen
 	if sig != _sig:
 		_sig = sig
@@ -329,10 +348,22 @@ func _press(index: int, pos: Vector2) -> bool:
 		if r_sound_hit.has_point(pos):
 			_owned[index] = "sound"
 			return true
-		for k in r_card_hits.size():
-			if (r_card_hits[k] as Rect2).has_point(pos):
-				_owned[index] = "card:%d" % k
-				return true
+		if r_tab_up_hit.has_point(pos):
+			_owned[index] = "tab:0"
+			return true
+		if r_tab_tools_hit.has_point(pos):
+			_owned[index] = "tab:1"
+			return true
+		if panel_tab == 0:
+			for k in r_card_hits.size():
+				if (r_card_hits[k] as Rect2).has_point(pos):
+					_owned[index] = "card:%d" % k
+					return true
+		else:
+			for k in r_tool_cards.size():
+				if (r_tool_cards[k] as Rect2).has_point(pos):
+					_owned[index] = "tool:%d" % k
+					return true
 		# the panel is modal: its close button, or a tap outside it, closes it;
 		# a tap on the panel itself is swallowed
 		if r_close_hit.has_point(pos) or not r_panel.has_point(pos):
@@ -368,6 +399,18 @@ func _release(index: int, pos: Vector2) -> bool:
 			if au != null:
 				au.set_muted(not au.muted)
 				_sfx("ui_tap")
+			_redraw()
+		elif what.begins_with("tab:"):
+			var tabn: int = int(what.substr(4))
+			if (r_tab_up_hit if tabn == 0 else r_tab_tools_hit).has_point(pos):
+				panel_tab = tabn
+				_sfx("ui_tap")
+			_redraw()
+		elif what.begins_with("tool:"):
+			var tk: int = int(what.substr(5))
+			if tk >= 0 and tk < r_tool_cards.size() and (r_tool_cards[tk] as Rect2).has_point(pos):
+				tool_requested.emit(String(Defs.TOOLS[tk]["id"]))      # buy / equip / put the hand back: the sim decides
+				_tool_flash[tk] = Time.get_ticks_msec()
 			_redraw()
 		elif what.begins_with("card:"):
 			var k: int = int(what.substr(5))
@@ -464,7 +507,10 @@ func _paint_carry(c: Node2D) -> void:
 func _paint_panel(c: Node2D) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, view_size), HudStyle.SCRIM)
 	HudStyle.draw_box(c, r_panel)
-	HudStyle.draw_text(c, _font, Vector2(r_panel.position.x + HudStyle.PAD + 2.0, r_panel.position.y + 25.0), "Upgrades", HudStyle.FONT_TITLE, HudStyle.INK)
+	HudStyle.draw_box(c, r_tab_up, HudStyle.BUTTON_BOX if panel_tab == 0 else HudStyle.BUTTON_OFF_BOX)
+	HudStyle.draw_text(c, _font, Vector2(r_tab_up.position.x, r_tab_up.position.y + 19.0), "Upgrades", HudStyle.FONT_SMALL, Color.WHITE if panel_tab == 0 else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_tab_up.size.x)
+	HudStyle.draw_box(c, r_tab_tools, HudStyle.BUTTON_BOX if panel_tab == 1 else HudStyle.BUTTON_OFF_BOX)
+	HudStyle.draw_text(c, _font, Vector2(r_tab_tools.position.x, r_tab_tools.position.y + 19.0), "Tools", HudStyle.FONT_SMALL, Color.WHITE if panel_tab == 1 else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_tab_tools.size.x)
 	var au: Node = _audio_node()
 	var is_muted: bool = au != null and au.muted
 	var armed: bool = reset_armed()
@@ -474,8 +520,54 @@ func _paint_panel(c: Node2D) -> void:
 	HudStyle.draw_text(c, _font, Vector2(r_sound.position.x, r_sound.position.y + 19.0), "Sound: Off" if is_muted else "Sound: On", HudStyle.FONT_SMALL, HudStyle.INK if is_muted else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r_sound.size.x)
 	HudStyle.draw_box(c, r_close, HudStyle.BUTTON_OFF_BOX)
 	HudStyle.draw_text(c, _font, Vector2(r_close.position.x, r_close.position.y + 19.0), "X", HudStyle.FONT_NORMAL, HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_close.size.x)
-	for k in Defs.UPGRADES.size():
-		_paint_card(c, k)
+	if panel_tab == 0:
+		for k in Defs.UPGRADES.size():
+			_paint_card(c, k)
+	else:
+		for k in Defs.TOOLS.size():
+			_paint_tool(c, k)
+
+
+## What a tool does, from its own data ("reach +0.45  speed +0.25/s  +1 target").
+func _tool_text(t: Dictionary) -> String:
+	var parts: PackedStringArray = []
+	var m: Dictionary = t["mods"]
+	var pre: String = String(t["slot"])
+	if m.has(pre + "_range"):
+		parts.append("reach +%.2f" % float(m[pre + "_range"]))
+	if m.has(pre + "_speed"):
+		parts.append("+%.2f/s" % float(m[pre + "_speed"]))
+	if m.has(pre + "_amount"):
+		parts.append("+%d %s" % [int(m[pre + "_amount"]), "plants" if pre == "harvest" else "ears"])
+	if m.has(pre + "_damage"):
+		parts.append("+%d dmg" % int(m[pre + "_damage"]))
+	return "  ".join(parts)
+
+
+## One tool: its name and slot, what it adds, and its state -- the price while it can be bought (green outline when the wallet
+## can pay), OWNED (tap to equip), or EQUIPPED (tap to put the hand back).
+func _paint_tool(c: Node2D, k: int) -> void:
+	var t: Dictionary = Defs.TOOLS[k]
+	var r: Rect2 = r_tool_cards[k]
+	var owned: bool = sim.owned.has(t["id"])
+	var on: bool = sim.equipped[t["slot"]] == t["id"]
+	var can: bool = sim.can_buy_tool(t["id"])
+	var flash: float = 0.0
+	if _tool_flash.has(k):
+		flash = clampf(1.0 - float(Time.get_ticks_msec() - int(_tool_flash[k])) / 450.0, 0.0, 1.0)
+	HudStyle.draw_box(c, r.grow(2.0 * flash), HudStyle.BUTTON_BOX if on else (HudStyle.BUTTON_OFF_BOX if owned else HudStyle.PANEL_BOX))
+	var ink: Color = Color.WHITE if on else HudStyle.INK
+	var dim: Color = Color(1, 1, 1, 0.85) if on else HudStyle.INK_DIM
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 9.0, r.position.y + 17.0), t["name"], HudStyle.FONT_SMALL, ink)
+	HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + 17.0), String(t["slot"]).to_upper(), HudStyle.FONT_SMALL - 2, dim, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 9.0)
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 9.0, r.position.y + r.size.y * 0.5 + 7.0), _tool_text(t), HudStyle.FONT_SMALL, ink)
+	var status: String = "EQUIPPED" if on else ("OWNED  tap to equip" if owned else Fmt.money(int(t["price"])))
+	var col: Color = ink if (on or owned) else (Color("#2a7a12") if can else Color("#a03a1a"))
+	HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + r.size.y - 9.0), status, HudStyle.FONT_SMALL, col, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 9.0)
+	if can and not owned:
+		c.draw_rect(r.grow(-1.0), HudStyle.FILL, false, 3.0)
+	if on:
+		c.draw_rect(Rect2(r.position.x + 9.0, r.end.y - 14.0, 8.0, 4.0), Color("#ffd23f"))
 
 
 ## One upgrade: its name and level, what it is now and what it will be, and the price. Green and tappable when the
@@ -516,4 +608,5 @@ func rects() -> Dictionary:
 		"stick_zone": n.call(stick.zone), "stick": [stick.home.x / view_size.x, stick.home.y / view_size.y, stick.radius / view_size.x],
 		"panel": n.call(r_panel), "close": n.call(r_close_hit), "sound": n.call(r_sound_hit), "reset": n.call(r_reset_hit), "reset_armed": reset_armed(), "notice": _notice, "stick_visible": stick_visible or forced, "panel_open": panel_open,
 		"stick_vec": [stick.vector.x, stick.vector.y], "stick_active": stick.active(), "css_per_px": css_per_px,
-		"cards": r_cards.map(func(r: Rect2) -> Array: return n.call(r))}
+		"cards": r_cards.map(func(r: Rect2) -> Array: return n.call(r)), "tool_cards": r_tool_cards.map(func(r: Rect2) -> Array: return n.call(r)),
+		"tab_up": n.call(r_tab_up_hit), "tab_tools": n.call(r_tab_tools_hit), "panel_tab": panel_tab}

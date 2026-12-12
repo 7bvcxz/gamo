@@ -1,0 +1,276 @@
+{
+ "env": {
+  "cpu": "AMD Ryzen 7 H 255 w/ Radeon 780M Graphics",
+  "cores": 16,
+  "load": [
+   14.04,
+   13.64,
+   12.19
+  ],
+  "renderer": "headless Chromium software GL",
+  "phone": false
+ },
+ "fixture": true,
+ "base": "http://localhost:8861/quadrillion-corn/",
+ "report": {
+  "tools": {
+   "hand+hand": {
+    "patch_plants": 4,
+    "seconds_to_cut": 11.428,
+    "seconds_to_collect_all": 11.428,
+    "sec_per_plant_cut": 2.86,
+    "sec_per_plant_collect": 2.86,
+    "hits": 12,
+    "pickups": 4,
+    "harvest_range": 1.15,
+    "pickup_range": 1.5
+   },
+   "sickle+hand": {
+    "patch_plants": 4,
+    "seconds_to_cut": 4.371,
+    "seconds_to_collect_all": 5.455,
+    "sec_per_plant_cut": 1.09,
+    "sec_per_plant_collect": 1.36,
+    "hits": 14,
+    "pickups": 4,
+    "harvest_range": 1.6,
+    "pickup_range": 1.5
+   },
+   "hand+rake": {
+    "patch_plants": 4,
+    "seconds_to_cut": 11.331,
+    "seconds_to_collect_all": 11.331,
+    "sec_per_plant_cut": 2.83,
+    "sec_per_plant_collect": 2.83,
+    "hits": 12,
+    "pickups": 4,
+    "harvest_range": 1.15,
+    "pickup_range": 2.3
+   },
+   "power_cutter+rake": {
+    "patch_plants": 4,
+    "seconds_to_cut": 2.534,
+    "seconds_to_collect_all": 6.385,
+    "sec_per_plant_cut": 0.63,
+    "sec_per_plant_collect": 1.6,
+    "hits": 24,
+    "pickups": 12,
+    "harvest_range": 1.85,
+    "pickup_range": 2.3
+   },
+   "power_cutter+corn_vacuum": {
+    "patch_plants": 4,
+    "seconds_to_cut": 2.015,
+    "seconds_to_collect_all": 2.015,
+    "sec_per_plant_cut": 0.5,
+    "sec_per_plant_collect": 0.5,
+    "hits": 12,
+    "pickups": 6,
+    "harvest_range": 1.85,
+    "pickup_range": 3
+   },
+   "combine+corn_vacuum": {
+    "patch_plants": 4,
+    "seconds_to_cut": 0.427,
+    "seconds_to_collect_all": 0.427,
+    "sec_per_plant_cut": 0.11,
+    "sec_per_plant_collect": 0.11,
+    "hits": 5,
+    "pickups": 5,
+    "harvest_range": 2.25,
+    "pickup_range": 3
+   }
+  },
+  "bottleneck": {
+   "on_ground": 14,
+   "ears_drawn": 14
+  }
+ },
+ "results": [
+  {
+   "ok": true,
+   "what": "[fixture] start: the hand in both slots, no tools owned",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "baseline: the hand harvests and collects by itself",
+   "detail": "{\"patch_plants\":4,\"seconds_to_cut\":11.428,\"seconds_to_collect_all\":11.428,\"sec_per_plant_cut\":2.86,\"sec_per_plant_collect\":2.86,\"hits\":12,\"pickups\":4,\"harvest_range\":1.15,\"pickup_range\":1.5}"
+  },
+  {
+   "ok": true,
+   "what": "the Upgrade button opens the panel",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the Tools tab shows five tool cards",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "tapping the Sickle card paid exactly $400",
+   "detail": "2000000 -> 1960000"
+  },
+  {
+   "ok": true,
+   "what": "the Sickle is equipped in the harvest slot; pickup is still the hand",
+   "detail": "{\"harvest\":\"sickle\",\"pickup\":\"hand\"}"
+  },
+  {
+   "ok": true,
+   "what": "harvest reach grew; pickup reach did not",
+   "detail": "1.15 -> 1.6; pickup 1.5"
+  },
+  {
+   "ok": true,
+   "what": "tapping the Rake card paid exactly $700",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the Rake went to the pickup slot and left the Sickle where it was",
+   "detail": "{\"harvest\":\"sickle\",\"pickup\":\"rake\"}"
+  },
+  {
+   "ok": true,
+   "what": "the Power Cutter auto-equipped over the Sickle, which is still owned",
+   "detail": "{\"equipped\":{\"harvest\":\"power_cutter\",\"pickup\":\"rake\"},\"mods\":{\"harvest_amount\":2,\"harvest_damage\":1,\"harvest_range\":0.7,\"harvest_speed\":0.75,\"pickup_amount\":1,\"pickup_range\":0.8,\"pickup_speed\":0.25},\"owned\":[\"sickle\",\"rake\",\"power_cutter\"],\"tools\":[{\"can_buy\":false,\"id\":\"sickle\",\"owned\":true,\"price\":40000,\"slot\":\"harvest\"},{\"can_buy\":false,\"id\":\"rake\",\"owned\":true,\"price\":70000,\"slot\":\"pickup\"},{\"can_buy\":false,\"id\":\"power_cutter\",\"owned\":true,\"price\":150000,\"slot\":\"harvest\"},{\"can_buy\":true,\"id\":\"corn_vacuum\",\"owned\":false,\"price\":500000,\"slot\":\"pickup\"},{\"can_buy\":true,\"id\":\"combine\",\"owned\":false,\"price\":900000,\"slot\":\"harvest\"}]}"
+  },
+  {
+   "ok": true,
+   "what": "tapping an owned tool equips it",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "tapping the equipped tool puts the hand back (the tool stays owned)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "tapping the owned Power Cutter equips it again",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the Corn Vacuum auto-equipped over the Rake",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the Combine took the HARVEST slot only; the collection slot (Vacuum) is intact",
+   "detail": "{\"harvest\":\"combine\",\"pickup\":\"corn_vacuum\"}"
+  },
+  {
+   "ok": true,
+   "what": "tapping owned tools never charges the wallet",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the panel closes",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "slots set through the UI: harvest sickle, pickup hand",
+   "detail": "{\"harvest\":\"sickle\",\"pickup\":\"hand\"}"
+  },
+  {
+   "ok": true,
+   "what": "slots set through the UI: harvest hand, pickup rake",
+   "detail": "{\"harvest\":\"hand\",\"pickup\":\"rake\"}"
+  },
+  {
+   "ok": true,
+   "what": "slots set through the UI: harvest power_cutter, pickup rake",
+   "detail": "{\"harvest\":\"power_cutter\",\"pickup\":\"rake\"}"
+  },
+  {
+   "ok": true,
+   "what": "slots set through the UI: harvest power_cutter, pickup corn_vacuum",
+   "detail": "{\"harvest\":\"power_cutter\",\"pickup\":\"corn_vacuum\"}"
+  },
+  {
+   "ok": true,
+   "what": "slots set through the UI: harvest combine, pickup corn_vacuum",
+   "detail": "{\"harvest\":\"combine\",\"pickup\":\"corn_vacuum\"}"
+  },
+  {
+   "ok": true,
+   "what": "Sickle: more harvest reach, same pickup reach",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "Rake: more pickup reach, same harvest reach",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "Power Cutter clears a plant in at most half the time the hand needs (per plant, patches differ in size)",
+   "detail": "0.63 s vs 2.86 s per plant"
+  },
+  {
+   "ok": true,
+   "what": "the Combine clears at least as fast as the Power Cutter",
+   "detail": "0.11 s vs 0.5 s per plant"
+  },
+  {
+   "ok": true,
+   "what": "Power Cutter + Vacuum clear AND collect a plant in at most half the hand's time",
+   "detail": "0.5 s vs 2.86 s per plant"
+  },
+  {
+   "ok": true,
+   "what": "the Sickle clears a plant clearly faster than the hand",
+   "detail": "1.09 s vs 2.86 s per plant"
+  },
+  {
+   "ok": true,
+   "what": "Combine + hand: collection is the bottleneck, and the ears waiting on the ground are all drawn",
+   "detail": "{\"on_ground\":14,\"ears_drawn\":14}"
+  },
+  {
+   "ok": true,
+   "what": "captured a swing burst for the sickle",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "captured a swing burst for the power_cutter",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "captured a swing burst for the combine",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "captured a pickup burst for the rake",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "captured a pickup burst for the corn_vacuum",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "after a reload: every owned tool and both slots are exactly as saved",
+   "detail": "{\"harvest\":\"power_cutter\",\"pickup\":\"rake\"} -> {\"harvest\":\"power_cutter\",\"pickup\":\"rake\"}"
+  },
+  {
+   "ok": true,
+   "what": "ledger invariants hold",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "no console/page errors",
+   "detail": ""
+  }
+ ]
+}

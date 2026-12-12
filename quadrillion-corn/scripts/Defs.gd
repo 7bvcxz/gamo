@@ -188,6 +188,32 @@ const UPGRADES := [
 	{"id": "carry_capacity", "name": "Carry Capacity", "base": START_CAPACITY, "step": 5, "max_level": 30, "unit": "", "cost": 1000, "growth": 1.4},
 	{"id": "move_speed", "name": "Move Speed", "base": PLAYER_SPEED, "step": 0.2, "max_level": 12, "unit": "", "cost": 1400, "growth": 1.5},
 ]
+## Player equipment (Step 12): TWO independent slots, harvest and pickup, each holding at most one tool; the hand is always
+## the fallback. A tool only adds modifiers to stats (`mods`, additive, applied in Stats.value after the upgrade level and
+## before the clamp); it never touches the other slot and a harvest tool never collects (the Combine is harvest-only).
+## Prices are the user's [confirmed]; names, modifiers and looks are [draft] reversible defaults. Cents.
+## `tier` orders tools within a slot: buying a higher tier than the one equipped equips it (without losing the old one).
+## Reach rule of thumb: an ear lands up to ~0.28 beyond its plant, so a pickup reach that is at least the harvest reach + 0.3 collects
+## everything a standing player harvests. The Power Cutter (1.85) needs the Rake (2.3) or better; the Combine (2.25) needs the Vacuum
+## (3.0); the Sickle (1.6) with the bare hand (1.5) leaves some ears for the player to walk to -- that mismatch IS the bottleneck the
+## player sees (waiting ears on the ground), never a lock (the ears are drawn and reachable by walking).
+const TOOL_SLOTS := ["harvest", "pickup"]
+const TOOLS := [
+	{"id": "sickle", "name": "Sickle", "slot": "harvest", "tier": 1, "price": 40000, "look": "sickle",
+		"mods": {"harvest_range": 0.45, "harvest_speed": 0.25, "harvest_amount": 1}},
+	{"id": "rake", "name": "Rake", "slot": "pickup", "tier": 1, "price": 70000, "look": "rake",
+		"mods": {"pickup_range": 0.8, "pickup_speed": 0.25, "pickup_amount": 1}},
+	{"id": "power_cutter", "name": "Power Cutter", "slot": "harvest", "tier": 2, "price": 150000, "look": "cutter",
+		"mods": {"harvest_range": 0.7, "harvest_speed": 0.75, "harvest_amount": 2, "harvest_damage": 1}},
+	{"id": "corn_vacuum", "name": "Corn Vacuum", "slot": "pickup", "tier": 2, "price": 500000, "look": "vacuum",
+		"mods": {"pickup_range": 1.5, "pickup_speed": 1.0, "pickup_amount": 4}},
+	# The Combine is a HARVEST-slot tool (never the collection slot) until an integrated vehicle proves necessary. [draft]
+	{"id": "combine", "name": "Combine", "slot": "harvest", "tier": 3, "price": 900000, "look": "combine",
+		"mods": {"harvest_range": 1.1, "harvest_speed": 1.0, "harvest_amount": 4, "harvest_damage": 2}},
+]
+## Stats that are not upgrades but equipment can still modify (their base lives here: one source).
+const EXTRA_STATS := {"harvest_range": HARVEST_RANGE, "pickup_range": PICKUP_RANGE}
+
 ## Hard bounds on what a stat may become, whatever the levels or (later) equipment and talents add. [draft]
 ## Movement is clamped so the camera stays readable and a step never overshoots a wall or a gate; cooldowns can
 ## never reach zero (a period is at least MIN_ACTION_TICKS ticks).
@@ -215,7 +241,7 @@ const MONEY_MAX := 4_000_000_000_000_000_000
 ## changes when the world generator would place plants differently (a saved
 ## game from another generator would put stumps on the wrong plants, so it is
 ## refused rather than guessed at).
-const SAVE_SCHEMA := 3           # 2 = partial plant HP + the tutorial bank (Step 08); 3 = key + gate + completed areas (Step 09). Older files migrate on load
+const SAVE_SCHEMA := 4           # 2 = partial plant HP + the tutorial bank (Step 08); 3 = key + gate + completed areas (Step 09); 4 = owned/equipped tools (Step 12). Older files migrate on load
 const GENERATOR_VERSION := 1
 const SAVE_FILE := "user://quadrillion_corn_save.json"
 const AUTOSAVE_SECONDS := 30.0

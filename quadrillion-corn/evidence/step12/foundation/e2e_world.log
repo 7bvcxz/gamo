@@ -1,0 +1,93 @@
+environment: AMD Ryzen 7 H 255 w/ Radeon 780M Graphics x16 | load 11.4 12.2 11.9 | headless Chromium, software GL (NOT a phone)
+ok    phone_640x360: the tutorial clearing draws corn and ground  corn 2.4% grass 57.5%
+ok    phone_640x360: all 100 tutorial plants are in view  100
+ok    phone_640x360: tutorial scene node count stays small  123 nodes
+ok    phone_640x360: 3000 plants are not 3000 nodes  416 nodes, 377 bands, 2003 plants built for the view
+ok    phone_640x360: walking the plot never leaves the fence
+ok    phone_640x360: the player actually walked (farthest 16.1 units from the start)
+ok    phone_640x360: the view rebuilt 30 times in 1 walk(s) of 9 s (< 80 per walk (< 80: only when a chunk enters or leaves the view)
+ok    phone_640x360: 4 chunk builds while walking (< 80 per walk)
+ok    phone_640x360: node count after walking  428
+ok    phone_640x360: draw calls and objects stay bounded  155 calls, 2568 objects
+ok    phone_640x360: the slowest steady-state view rebuild stayed under 16 ms (one frame at 60 fps)  3.3 ms; slowest rebuild that also generated chunks (area entry / new chunks): 27.8 ms
+ok    phone_640x360: Godot process time p95 under 25 ms (provisional)  p50 7 p95 8.6 ms
+ok    phone_640x360: no console/page errors
+ok    phone_844x390: the tutorial clearing draws corn and ground  corn 2.1% grass 64.7%
+ok    phone_844x390: all 100 tutorial plants are in view  100
+ok    phone_844x390: tutorial scene node count stays small  123 nodes
+ok    phone_844x390: 3000 plants are not 3000 nodes  416 nodes, 377 bands, 2127 plants built for the view
+ok    phone_844x390: walking the plot never leaves the fence
+ok    phone_844x390: the player actually walked (farthest 16.2 units from the start)
+ok    phone_844x390: the view rebuilt 33 times in 1 walk(s) of 9 s (< 80 per walk (< 80: only when a chunk enters or leaves the view)
+ok    phone_844x390: 5 chunk builds while walking (< 80 per walk)
+ok    phone_844x390: node count after walking  428
+ok    phone_844x390: draw calls and objects stay bounded  155 calls, 2737 objects
+ok    phone_844x390: the slowest steady-state view rebuild stayed under 16 ms (one frame at 60 fps)  3.2 ms; slowest rebuild that also generated chunks (area entry / new chunks): 29.5 ms
+ok    phone_844x390: Godot process time p95 under 25 ms (provisional)  p50 7.4 p95 8.5 ms
+ok    phone_844x390: no console/page errors
+ok    phone_915x412: the tutorial clearing draws corn and ground  corn 2.1% grass 65.6%
+ok    phone_915x412: all 100 tutorial plants are in view  100
+ok    phone_915x412: tutorial scene node count stays small  123 nodes
+ok    phone_915x412: 3000 plants are not 3000 nodes  416 nodes, 377 bands, 2251 plants built for the view
+ok    phone_915x412: walking the plot never leaves the fence
+ok    phone_915x412: the player actually walked (farthest 18.4 units from the start)
+ok    phone_915x412: the view rebuilt 35 times in 1 walk(s) of 9 s (< 80 per walk (< 80: only when a chunk enters or leaves the view)
+ok    phone_915x412: 4 chunk builds while walking (< 80 per walk)
+ok    phone_915x412: node count after walking  428
+ok    phone_915x412: draw calls and objects stay bounded  153 calls, 2838 objects
+ok    phone_915x412: the slowest steady-state view rebuild stayed under 16 ms (one frame at 60 fps)  2.4 ms; slowest rebuild that also generated chunks (area entry / new chunks): 29.7 ms
+ok    phone_915x412: Godot process time p95 under 25 ms (provisional)  p50 7.4 p95 8.9 ms
+ok    phone_915x412: no console/page errors
+ok    ultrawide_1260x540: the tutorial clearing draws corn and ground  corn 2.0% grass 67.3%
+ok    ultrawide_1260x540: all 100 tutorial plants are in view  100
+ok    ultrawide_1260x540: tutorial scene node count stays small  123 nodes
+ok    ultrawide_1260x540: 3000 plants are not 3000 nodes  416 nodes, 377 bands, 2251 plants built for the view
+ok    ultrawide_1260x540: walking the plot never leaves the fence
+ok    ultrawide_1260x540: the player actually walked (farthest 19.6 units from the start)
+ok    ultrawide_1260x540: the view rebuilt 36 times in 1 walk(s) of 9 s (< 80 per walk (< 80: only when a chunk enters or leaves the view)
+ok    ultrawide_1260x540: 4 chunk builds while walking (< 80 per walk)
+ok    ultrawide_1260x540: node count after walking  428
+ok    ultrawide_1260x540: draw calls and objects stay bounded  157 calls, 2854 objects
+ok    ultrawide_1260x540: the slowest steady-state view rebuild stayed under 16 ms (one frame at 60 fps)  2.5 ms; slowest rebuild that also generated chunks (area entry / new chunks): 29.2 ms
+ok    ultrawide_1260x540: Godot process time p95 under 25 ms (provisional)  p50 7.3 p95 8 ms
+ok    ultrawide_1260x540: no console/page errors
+ok    tablet_1024x768: the tutorial clearing draws corn and ground  corn 2.2% grass 66.3%
+ok    tablet_1024x768: all 100 tutorial plants are in view  100
+ok    tablet_1024x768: tutorial scene node count stays small  123 nodes
+ok    tablet_1024x768: 3000 plants are not 3000 nodes  430 nodes, 391 bands, 2127 plants built for the view
+ok    tablet_1024x768: walking the plot never leaves the fence
+ok    tablet_1024x768: the player actually walked (farthest 17.1 units from the start)
+ok    tablet_1024x768: the view rebuilt 27 times in 1 walk(s) of 9 s (< 80 per walk (< 80: only when a chunk enters or leaves the view)
+ok    tablet_1024x768: 5 chunk builds while walking (< 80 per walk)
+ok    tablet_1024x768: node count after walking  442
+ok    tablet_1024x768: draw calls and objects stay bounded  194 calls, 3222 objects
+ok    tablet_1024x768: the slowest steady-state view rebuild stayed under 16 ms (one frame at 60 fps)  2.5 ms; slowest rebuild that also generated chunks (area entry / new chunks): 28.3 ms
+ok    tablet_1024x768: Godot process time p95 under 25 ms (provisional)  p50 7.9 p95 9.7 ms
+ok    tablet_1024x768: no console/page errors
+ok    desktop_1280x720: the tutorial clearing draws corn and ground  corn 2.4% grass 57.7%
+ok    desktop_1280x720: all 100 tutorial plants are in view  100
+ok    desktop_1280x720: tutorial scene node count stays small  123 nodes
+ok    desktop_1280x720: 3000 plants are not 3000 nodes  416 nodes, 377 bands, 2003 plants built for the view
+ok    desktop_1280x720: walking the plot never leaves the fence
+ok    desktop_1280x720: the player actually walked (farthest 19.3 units from the start)
+ok    desktop_1280x720: the view rebuilt 34 times in 1 walk(s) of 9 s (< 80 per walk (< 80: only when a chunk enters or leaves the view)
+ok    desktop_1280x720: 6 chunk builds while walking (< 80 per walk)
+ok    desktop_1280x720: node count after walking  428
+ok    desktop_1280x720: draw calls and objects stay bounded  155 calls, 2568 objects
+ok    desktop_1280x720: the slowest steady-state view rebuild stayed under 16 ms (one frame at 60 fps)  2.6 ms; slowest rebuild that also generated chunks (area entry / new chunks): 28.9 ms
+ok    desktop_1280x720: Godot process time p95 under 25 ms (provisional)  p50 7.3 p95 8.6 ms
+ok    desktop_1280x720: no console/page errors
+
+benchmark (3000-plant plot, walking):
+┌────────────────────┬──────────────┬──────────────────┬─────────────┬─────────────┬────────────────┬───────┬────────────┬─────────┬────────────────┬─────────────┐
+│ (index)            │ attempts     │ frame_p95_ms     │ process_p50 │ process_p95 │ rebuild_max_ms │ nodes │ draw_calls │ objects │ texture_mem_MB │ built_items │
+├────────────────────┼──────────────┼──────────────────┼─────────────┼─────────────┼────────────────┼───────┼────────────┼─────────┼────────────────┼─────────────┤
+│ phone_640x360      │ [ [Object] ] │ 45.0989990234375 │ 7           │ 8.6         │ 3.3            │ 428   │ 155        │ 2568    │ 18.8           │ 2003        │
+│ phone_844x390      │ [ [Object] ] │ 60.0999984741211 │ 7.4         │ 8.5         │ 3.2            │ 428   │ 155        │ 2737    │ 21.8           │ 2127        │
+│ phone_915x412      │ [ [Object] ] │ 67               │ 7.4         │ 8.9         │ 2.4            │ 428   │ 153        │ 2838    │ 23.2           │ 2251        │
+│ ultrawide_1260x540 │ [ [Object] ] │ 106              │ 7.3         │ 8           │ 2.5            │ 428   │ 157        │ 2854    │ 32.9           │ 2251        │
+│ tablet_1024x768    │ [ [Object] ] │ 120.400001525879 │ 7.9         │ 9.7         │ 2.5            │ 442   │ 194        │ 3222    │ 36.5           │ 2189        │
+│ desktop_1280x720   │ [ [Object] ] │ 137.901000976562 │ 7.3         │ 8.6         │ 2.6            │ 428   │ 155        │ 2568    │ 41             │ 2003        │
+└────────────────────┴──────────────┴──────────────────┴─────────────┴─────────────┴────────────────┴───────┴────────────┴─────────┴────────────────┴─────────────┘
+
+78/78 passed  (http://localhost:8861/quadrillion-corn/)
