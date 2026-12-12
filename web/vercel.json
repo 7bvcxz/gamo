@@ -50,6 +50,16 @@
       "permanent": false
     },
     {
+      "source": "/quadrillion-corn",
+      "destination": "https://7bvcxz.github.io/gamo/quadrillion-corn/",
+      "permanent": false
+    },
+    {
+      "source": "/quadrillion-corn/",
+      "destination": "https://7bvcxz.github.io/gamo/quadrillion-corn/",
+      "permanent": false
+    },
+    {
       "source": "/gunslinger",
       "destination": "https://7bvcxz.github.io/gamo/gunslinger/",
       "permanent": false

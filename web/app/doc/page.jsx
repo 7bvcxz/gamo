@@ -35,6 +35,7 @@ const NAV = [
       { href: site('/snowball-relay/doc/'), label: 'Snowball Relay →' },
       { href: site('/bubble-wrap-empire/doc/'), label: 'Bubble Wrap Empire →' },
       { href: site('/gunslinger/doc/'), label: 'Gunslinger →' },
+      { href: site('/quadrillion-corn/doc/'), label: 'quadrillion corn →' },
       { href: site('/looproom/doc/'), label: 'looproom →' },
     ],
   },

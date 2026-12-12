@@ -51,6 +51,13 @@ const GAMES = [
     extra: [{ href: site('/bubble-wrap-empire/doc/'), label: '문서' }],
   },
   {
+    name: 'quadrillion corn',
+    path: game('/quadrillion-corn/'),
+    blurb:
+      '가을 옥수수밭에서 걸어 다니며 총 1조 개의 옥수수를 거두는 가로 화면 증분 게임. 지금은 기반 공사 중인 개발 빌드(게임플레이 없음). 이름은 임시입니다.',
+    extra: [{ href: site('/quadrillion-corn/doc/'), label: '문서' }],
+  },
+  {
     name: 'Gunslinger',
     path: game('/gunslinger/'),
     blurb:

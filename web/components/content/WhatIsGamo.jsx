@@ -62,6 +62,13 @@ export function WhatIsGamo() {
             느낌이 재미있는지 확인하려고 만든 증분 게임 프로토타입입니다(Snowball Relay와 짝).
           </span>
         </a>
+        <a className="card" href={game('/quadrillion-corn/')}>
+          <b>quadrillion corn</b>
+          <span>
+            가을 옥수수밭을 걸으며 총 1조 개의 옥수수를 거두는 가로 화면 증분 게임(작업명). 지금은
+            게임플레이 전의 기반 공사 단계이고, 이름은 임시입니다.
+          </span>
+        </a>
         <a className="card" href={game('/gunslinger/')}>
           <b>Gunslinger</b>
           <span>
