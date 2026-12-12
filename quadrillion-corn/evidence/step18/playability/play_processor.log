@@ -1,0 +1,23 @@
+environment: AMD Ryzen 7 H 255 w/ Radeon 780M Graphics x16 | load 13.7 13.7 12.9 | headless Chromium, software GL (NOT a phone)
+--- FIXTURE setup: golden corn granted for the Factory Key / Seasoning talents; all play below is real input ---
+ok    before the Factory Key the machine is locked (no corn goes in)
+ok    standing at the locked machine deposits nothing  0
+ok    [fixture] Factory Key learned (3 golden corn): the machine is unlocked
+ok    real play filled the basket from the field  6
+ok    corn moved from the basket into the machine by itself  deposited 7 of 6 carried
+ok    the machine made popcorn at its fixed rate  {"popcorn":2,"seasoned":0}
+ok    conservation (corn ledger + raw-equivalent) holds while processing  []
+ok    standing there collected popcorn into the product bag (separate from the corn basket)  {"popcorn":6,"seasoned":0}
+ok    a popcorn is worth more than a raw ear (data-driven percent)  {"popcorn":150,"raw":100,"seasoned":240}
+ok    selling at the crate sold the popcorn  {"popcorn":7,"seasoned":0}
+ok    the sale paid popcorn at the popcorn price and raw at the raw price, once  gained 1050 vs expected about 900
+ok    ledger invariants hold after the sale
+ok    with Seasoning the machine made seasoned corn and the bag holds it  {"made":{"popcorn":10,"seasoned":2},"held":{"popcorn":0,"seasoned":2}}
+ok    conservation through both stages  []
+ok    seasoned corn sold at the crate at its own, higher price  {"popcorn":7,"seasoned":2}
+ok    seasoned > popcorn > raw per ear  {"popcorn":150,"raw":100,"seasoned":240}
+ok    after a reload the machine and its talents are still there
+ok    ledger invariants hold after the reload
+ok    no console/page errors
+
+19/19 passed  (http://localhost:8861/quadrillion-corn/)

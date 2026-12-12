@@ -1,0 +1,41 @@
+ok    phone_640x360: simulation clock runs  3 -> 55
+ok    phone_640x360: dev-build marker present  FOUNDATION DEV BUILD
+ok    phone_640x360: the world draws (corn and ground colours present)  corn 2.4% grass 57.5%
+ok    phone_640x360: touch lands where the finger is  want 0.8,0.7 got 0.800,0.700
+ok    phone_640x360: touch lands where the finger is  want 0.2,0.3 got 0.200,0.300
+ok    phone_640x360: two taps are exactly two touches (no synthetic mouse double)  2
+ok    phone_640x360: no console/page errors
+ok    phone_844x390: simulation clock runs  3 -> 51
+ok    phone_844x390: dev-build marker present  FOUNDATION DEV BUILD
+ok    phone_844x390: the world draws (corn and ground colours present)  corn 2.1% grass 64.7%
+ok    phone_844x390: touch lands where the finger is  want 0.8,0.7 got 0.800,0.700
+ok    phone_844x390: touch lands where the finger is  want 0.2,0.3 got 0.200,0.300
+ok    phone_844x390: two taps are exactly two touches (no synthetic mouse double)  2
+ok    phone_844x390: no console/page errors
+ok    phone_915x412: simulation clock runs  3 -> 55
+ok    phone_915x412: dev-build marker present  FOUNDATION DEV BUILD
+ok    phone_915x412: the world draws (corn and ground colours present)  corn 2.1% grass 65.6%
+ok    phone_915x412: touch lands where the finger is  want 0.8,0.7 got 0.800,0.700
+ok    phone_915x412: touch lands where the finger is  want 0.2,0.3 got 0.200,0.300
+ok    phone_915x412: two taps are exactly two touches (no synthetic mouse double)  2
+ok    phone_915x412: no console/page errors
+ok    ultrawide_1260x540: simulation clock runs  3 -> 56
+ok    ultrawide_1260x540: dev-build marker present  FOUNDATION DEV BUILD
+ok    ultrawide_1260x540: the world draws (corn and ground colours present)  corn 2.0% grass 67.3%
+ok    ultrawide_1260x540: touch lands where the finger is  want 0.8,0.7 got 0.800,0.700
+ok    ultrawide_1260x540: touch lands where the finger is  want 0.2,0.3 got 0.200,0.300
+ok    ultrawide_1260x540: two taps are exactly two touches (no synthetic mouse double)  2
+ok    ultrawide_1260x540: no console/page errors
+ok    tablet_1024x768: simulation clock runs  3 -> 55
+ok    tablet_1024x768: dev-build marker present  FOUNDATION DEV BUILD
+ok    tablet_1024x768: the world draws (corn and ground colours present)  corn 2.2% grass 66.3%
+ok    tablet_1024x768: touch lands where the finger is  want 0.8,0.7 got 0.800,0.700
+ok    tablet_1024x768: touch lands where the finger is  want 0.2,0.3 got 0.200,0.300
+ok    tablet_1024x768: two taps are exactly two touches (no synthetic mouse double)  2
+ok    tablet_1024x768: no console/page errors
+ok    desktop_1280x720: simulation clock runs  3 -> 56
+ok    desktop_1280x720: dev-build marker present  FOUNDATION DEV BUILD
+ok    desktop_1280x720: the world draws (corn and ground colours present)  corn 2.4% grass 57.7%
+ok    desktop_1280x720: no console/page errors
+
+39/39 passed  (http://localhost:8861/quadrillion-corn/)

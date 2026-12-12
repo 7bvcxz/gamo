@@ -1,0 +1,24 @@
+environment: AMD Ryzen 7 H 255 w/ Radeon 780M Graphics x16 | load 13.8 13.6 12.6 | headless Chromium, software GL (NOT a phone)
+--- FIXTURE setup: the first farm marked cleared + money; the World tab, purchases and the running pipeline are real ---
+ok    the Frontier starts locked: no crews
+ok    the World tab opens in the upgrade panel (and only there)
+ok    tapping Crews bought one crew for exactly its price  30000
+ok    tapping Fleet bought level 1 (x4) for exactly its price  500000
+ok    four crews and fleet level 3 bought through the tab  4/3
+ frontier 90 s: measured 52.2 ears/s, formula 52.398
+ok    on every sample cut = ground + picked and picked = carried + sold, and the world invariants hold
+ok    the measured throughput matches the formula the World tab shows  52.2 vs 52.398
+ok    the first catalog region cleared by the running pipeline  1 regions, 14368 ears picked
+ok    its golden reward was paid once, provenance area:r5  ["area:r5"]
+ok    no reward is paid twice while the pipeline keeps running
+ok    after a reload the crews, fleet, counters and regions are back  24484 -> 27279
+ok    [fixture] 60,000 ears from the end of the world: not complete  999999940742 of 1000000000000
+ok    the real simulation collected the last ear and the world completed  61 s
+ok    every one of the 10^12 ears was picked up; the carried remainder was sold; nothing stranded  {"picked":"1000000000000","carried":"0","sold":"999999979400"}
+ok    completion happened exactly once (the completion tick never changes)
+ok    a reload after completion stays complete (no second completion, no forced prestige)
+ok    and no second completion event fires after the reload  0
+ frame ms {"max":117.801002502441,"n":48,"p50":28.798999786377,"p95":73.1999969482422} nodes 345
+ok    no console/page errors
+
+18/18 passed  (http://localhost:8861/quadrillion-corn/)

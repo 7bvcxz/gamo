@@ -1,0 +1,59 @@
+environment: AMD Ryzen 7 H 255 w/ Radeon 780M Graphics x16 | load 13.2 10.7 10.5 | headless Chromium, software GL (NOT a phone)
+--- FIXTURE run: ?qa=fixture sets the wallet and the place only; all UI and play below is real input ---
+ok    [fixture] start: the hand in both slots, no tools owned
+  hand+hand: {"patch_plants":4,"seconds_to_cut":11.495,"seconds_to_collect_all":11.495,"sec_per_plant_cut":2.87,"sec_per_plant_collect":2.87,"hits":12,"pickups":4,"harvest_range":1.15,"pickup_range":1.5}
+ok    baseline: the hand harvests and collects by itself  {"patch_plants":4,"seconds_to_cut":11.495,"seconds_to_collect_all":11.495,"sec_per_plant_cut":2.87,"sec_per_plant_collect":2.87,"hits":12,"pickups":4,"harvest_range":1.15,"pickup_range":1.5}
+ok    the Upgrade button opens the panel
+ok    the Tools tab shows five tool cards
+ok    tapping the Sickle card paid exactly $400  2000000 -> 1960000
+ok    the Sickle is equipped in the harvest slot; pickup is still the hand  {"harvest":"sickle","pickup":"hand"}
+ok    harvest reach grew; pickup reach did not  1.15 -> 1.6; pickup 1.5
+ok    tapping the Rake card paid exactly $700
+ok    the Rake went to the pickup slot and left the Sickle where it was  {"harvest":"sickle","pickup":"rake"}
+ok    the Power Cutter auto-equipped over the Sickle, which is still owned  {"equipped":{"harvest":"power_cutter","pickup":"rake"},"mods":{"harvest_amount":2,"harvest_damage":1,"harvest_range":0.7,"harvest_speed":0.75,"pickup_amount":1,"pickup_range":0.8,"pickup_speed":0.25},"owned":["sickle","rake","power_cutter"],"tools":[{"can_buy":false,"id":"sickle","owned":true,"price":40000,"slot":"harvest"},{"can_buy":false,"id":"rake","owned":true,"price":70000,"slot":"pickup"},{"can_buy":false,"id":"power_cutter","owned":true,"price":150000,"slot":"harvest"},{"can_buy":true,"id":"corn_vacuum","owned":false,"price":500000,"slot":"pickup"},{"can_buy":true,"id":"combine","owned":false,"price":900000,"slot":"harvest"}]}
+ok    tapping an owned tool equips it
+ok    tapping the equipped tool puts the hand back (the tool stays owned)
+ok    tapping the owned Power Cutter equips it again
+ok    the Corn Vacuum auto-equipped over the Rake
+ok    the Combine took the HARVEST slot only; the collection slot (Vacuum) is intact  {"harvest":"combine","pickup":"corn_vacuum"}
+ok    tapping owned tools never charges the wallet
+ok    the panel closes
+ok    slots set through the UI: harvest sickle, pickup hand  {"harvest":"sickle","pickup":"hand"}
+  sickle+hand: {"patch_plants":4,"seconds_to_cut":4.302,"seconds_to_collect_all":5.327,"sec_per_plant_cut":1.08,"sec_per_plant_collect":1.33,"hits":14,"pickups":4,"harvest_range":1.6,"pickup_range":1.5}
+ok    slots set through the UI: harvest hand, pickup rake  {"harvest":"hand","pickup":"rake"}
+  hand+rake: {"patch_plants":4,"seconds_to_cut":11.278,"seconds_to_collect_all":11.278,"sec_per_plant_cut":2.82,"sec_per_plant_collect":2.82,"hits":12,"pickups":4,"harvest_range":1.15,"pickup_range":2.3}
+ok    slots set through the UI: harvest power_cutter, pickup rake  {"harvest":"power_cutter","pickup":"rake"}
+  power_cutter+rake: {"patch_plants":4,"seconds_to_cut":2.556,"seconds_to_collect_all":4.692,"sec_per_plant_cut":0.64,"sec_per_plant_collect":1.17,"hits":21,"pickups":9,"harvest_range":1.85,"pickup_range":2.3}
+ok    slots set through the UI: harvest power_cutter, pickup corn_vacuum  {"harvest":"power_cutter","pickup":"corn_vacuum"}
+  power_cutter+corn_vacuum: {"patch_plants":4,"seconds_to_cut":1.969,"seconds_to_collect_all":1.969,"sec_per_plant_cut":0.49,"sec_per_plant_collect":0.49,"hits":12,"pickups":6,"harvest_range":1.85,"pickup_range":3}
+ok    slots set through the UI: harvest combine, pickup corn_vacuum  {"harvest":"combine","pickup":"corn_vacuum"}
+  combine+corn_vacuum: {"patch_plants":4,"seconds_to_cut":0.458,"seconds_to_collect_all":0.458,"sec_per_plant_cut":0.11,"sec_per_plant_collect":0.11,"hits":5,"pickups":5,"harvest_range":2.25,"pickup_range":3}
+ok    Sickle: more harvest reach, same pickup reach
+ok    Rake: more pickup reach, same harvest reach
+ok    Power Cutter clears a plant in at most half the time the hand needs (per plant, patches differ in size)  0.64 s vs 2.87 s per plant
+ok    the Combine clears at least as fast as the Power Cutter  0.11 s vs 0.49 s per plant
+ok    Power Cutter + Vacuum clear AND collect a plant in at most half the hand's time  0.49 s vs 2.87 s per plant
+ok    the Sickle clears a plant clearly faster than the hand  1.08 s vs 2.87 s per plant
+ok    Combine + hand: collection is the bottleneck, and the ears waiting on the ground are all drawn  {"on_ground":14,"ears_drawn":14}
+ok    captured a swing burst for the sickle
+ok    captured a swing burst for the power_cutter
+ok    captured a swing burst for the combine
+ok    captured a pickup burst for the rake
+ok    captured a pickup burst for the corn_vacuum
+ok    after a reload: every owned tool and both slots are exactly as saved  {"harvest":"power_cutter","pickup":"rake"} -> {"harvest":"power_cutter","pickup":"rake"}
+ok    ledger invariants hold
+ok    no console/page errors
+
+seconds to clear (and collect) the same patch of corn, standing still (FIXTURE run):
+┌──────────────────────────┬──────────────┬────────────────┬────────────────────────┬───────────────────┬───────────────────────┬──────┬─────────┬───────────────┬──────────────┐
+│ (index)                  │ patch_plants │ seconds_to_cut │ seconds_to_collect_all │ sec_per_plant_cut │ sec_per_plant_collect │ hits │ pickups │ harvest_range │ pickup_range │
+├──────────────────────────┼──────────────┼────────────────┼────────────────────────┼───────────────────┼───────────────────────┼──────┼─────────┼───────────────┼──────────────┤
+│ hand+hand                │ 4            │ 11.495         │ 11.495                 │ 2.87              │ 2.87                  │ 12   │ 4       │ 1.15          │ 1.5          │
+│ sickle+hand              │ 4            │ 4.302          │ 5.327                  │ 1.08              │ 1.33                  │ 14   │ 4       │ 1.6           │ 1.5          │
+│ hand+rake                │ 4            │ 11.278         │ 11.278                 │ 2.82              │ 2.82                  │ 12   │ 4       │ 1.15          │ 2.3          │
+│ power_cutter+rake        │ 4            │ 2.556          │ 4.692                  │ 0.64              │ 1.17                  │ 21   │ 9       │ 1.85          │ 2.3          │
+│ power_cutter+corn_vacuum │ 4            │ 1.969          │ 1.969                  │ 0.49              │ 0.49                  │ 12   │ 6       │ 1.85          │ 3            │
+│ combine+corn_vacuum      │ 4            │ 0.458          │ 0.458                  │ 0.11              │ 0.11                  │ 5    │ 5       │ 2.25          │ 3            │
+└──────────────────────────┴──────────────┴────────────────┴────────────────────────┴───────────────────┴───────────────────────┴──────┴─────────┴───────────────┴──────────────┘
+
+37/37 passed  (http://localhost:8861/quadrillion-corn/)

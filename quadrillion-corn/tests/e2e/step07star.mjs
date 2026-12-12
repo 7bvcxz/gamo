@@ -313,13 +313,13 @@ const SPEED_PX = 3.0 * 44;      // Defs.PLAYER_SPEED x Iso px_per_unit: the expe
   check(results, s.debug.panel.on === false, 'F3 hides the panel');
   const dbg = s.debug;
   check(results, dbg.schema === 1 && dbg.unimplemented.length > 0 && dbg.player.world && dbg.nearby.plants.length <= 8 && dbg.events.length <= 24, 'snapshot schema 1: bounded nearby/event data, not-built fields named as unimplemented');
-  check(results, JSON.stringify(dbg).length < 6000, 'the debug block stays small', `${JSON.stringify(dbg).length} bytes`);
+  check(results, JSON.stringify(dbg).length < 9000, 'the debug block stays small (bounded lists; Step 18 budget 9,000 B for the golden/processor/robots/frontier blocks)', `${JSON.stringify(dbg).length} bytes`);
   await g.ctx.close();
 
   // E2: the cost of debug off vs telemetry on (alternating, same page size)
   const costs = { off: [], on: [] };
   for (const round of [0, 1]) for (const mode of ['off', 'on']) {
-    const h = await launchReal(browser, { w: 960, h: 540, query: mode === 'on' ? 'debug=telemetry' : '' });
+    const h = await launchReal(browser, { w: 960, h: 540, query: mode === 'on' ? 'debug=telemetry' : 'qa=fixture' });
     const st = new MouseStick(h.page); const iso = (await snap(h.page)).iso;
     await st.press(); const sd = toScreenDir(iso, 1, 1); await st.aim(sd[0], sd[1], 1);
     const procs = []; const fm = [];

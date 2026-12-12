@@ -490,6 +490,10 @@ func _hauler(b: Dictionary) -> void:
 	var P: Dictionary = Defs.PROCESSOR
 	match String(b["st"]):
 		"idle", "seek":
+			if int(b["inv"]) + int(b["pop"]) + int(b["sea"]) > 0:
+				b["st"] = "to_sell"                     # a hauler that still holds goods (a refused sale) goes back to sell them: never idle with a load
+				b["why"] = ""
+				return
 			var dp: Dictionary = depot_of(an)
 			var q: Dictionary = sim.processor_of(an)
 			var products: int = int(q["sea"]) + (int(q["pop"]) if (not sim.talents.has("seasoning") or int(q["pop"]) >= int(P["cap_pop"])) else 0)

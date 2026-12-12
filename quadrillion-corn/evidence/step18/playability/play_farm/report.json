@@ -1,0 +1,193 @@
+{
+ "env": {
+  "cpu": "AMD Ryzen 7 H 255 w/ Radeon 780M Graphics",
+  "cores": 16,
+  "load": [
+   13.75,
+   13.59,
+   12.56
+  ],
+  "renderer": "headless Chromium software GL",
+  "phone": false
+ },
+ "base": "http://localhost:8861/quadrillion-corn/",
+ "report": {
+  "tutorial_s": 116.6,
+  "first_sale_farm_s": 33.4,
+  "first_sale_session_s": 150,
+  "farm_walking_share": 0.079,
+  "farm_productive_share": 0.921,
+  "farm_idle_or_waiting_share": 0,
+  "inputs_total": 2022,
+  "session_s": 717,
+  "metrics": {
+   "m3": {
+    "session_s": 180,
+    "farm_s": 64,
+    "money": 10,
+    "sold": 10,
+    "picked": 19,
+    "sales": 1
+   },
+   "end": {
+    "session_s": 717,
+    "farm_s": 600,
+    "money": 170,
+    "sold": 170,
+    "picked": 178,
+    "sales": 13
+   }
+  },
+  "sales": 17,
+  "max_seconds_in_range_before_sold": 0
+ },
+ "results": [
+  {
+   "ok": true,
+   "what": "reload in the farm: money, sold, basket, ears on the ground, cut and picked counts come back exactly",
+   "detail": "{\"money\":\"4000\",\"sold\":\"40\",\"carried\":9,\"ground\":0,\"cut\":49,\"picked\":49,\"area\":\"farm_1\"} -> {\"money\":\"4000\",\"sold\":\"40\",\"carried\":9,\"ground\":0,\"cut\":49,\"picked\":49,\"area\":\"farm_1\"}"
+  },
+  {
+   "ok": true,
+   "what": "the tutorial was completed and the farm reached with the stick alone",
+   "detail": "tutorial 116.6 s"
+  },
+  {
+   "ok": true,
+   "what": "a first sale happened",
+   "detail": "33.4 s after entering the farm"
+  },
+  {
+   "ok": true,
+   "what": "money = sold x $1 exactly (no duplicate or missing payment)",
+   "detail": "17000 cents, 170 sold"
+  },
+  {
+   "ok": true,
+   "what": "several sales happened",
+   "detail": "17"
+  },
+  {
+   "ok": true,
+   "what": "no two sales on the same tick",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "all input was the on-screen stick",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the player stayed inside the farm (boundary collision held for the whole session)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "a full basket is sold within 0.7 s of reaching the sell point (no button, no waiting)",
+   "detail": "0.00 s"
+  },
+  {
+   "ok": true,
+   "what": "ledger invariants hold at the end",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "capacity stayed 10",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "no console/page errors",
+   "detail": ""
+  }
+ ],
+ "sales": [
+  {
+   "tick": 4525,
+   "n": 10,
+   "cents": 1000
+  },
+  {
+   "tick": 5488,
+   "n": 10,
+   "cents": 1000
+  },
+  {
+   "tick": 6405,
+   "n": 10,
+   "cents": 1000
+  },
+  {
+   "tick": 7299,
+   "n": 10,
+   "cents": 1000
+  },
+  {
+   "tick": 8212,
+   "n": 10,
+   "cents": 1000
+  },
+  {
+   "tick": 9196,
+   "n": 10,
+   "cents": 1000
+  },
+  {
+   "tick": 10196,
+   "n": 10,
+   "cents": 1000
+  },
+  {
+   "tick": 11245,
+   "n": 10,
+   "cents": 1000
+  },
+  {
+   "tick": 12248,
+   "n": 10,
+   "cents": 1000
+  },
+  {
+   "tick": 13328,
+   "n": 10,
+   "cents": 1000
+  },
+  {
+   "tick": 14425,
+   "n": 10,
+   "cents": 1000
+  },
+  {
+   "tick": 15453,
+   "n": 10,
+   "cents": 1000
+  },
+  {
+   "tick": 16604,
+   "n": 10,
+   "cents": 1000
+  },
+  {
+   "tick": 17676,
+   "n": 10,
+   "cents": 1000
+  },
+  {
+   "tick": 18635,
+   "n": 10,
+   "cents": 1000
+  },
+  {
+   "tick": 19692,
+   "n": 10,
+   "cents": 1000
+  },
+  {
+   "tick": 20680,
+   "n": 10,
+   "cents": 1000
+  }
+ ]
+}

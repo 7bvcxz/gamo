@@ -1,0 +1,24 @@
+environment: AMD Ryzen 7 H 255 w/ Radeon 780M Graphics x16 | load 13.0 13.4 12.9 | headless Chromium, software GL (NOT a phone)
+--- FIXTURE setup: the first farm is pre-collected except for its last 3 corn; the rest is real input ---
+ok    [fixture] the first farm starts uncleared
+ok    both forward pads are LOCKED before the area is cleared (previews show their rewards)  [{"to":"farm_2","open":false,"reward":"tool"},{"to":"farm_3","open":false,"reward":"bonus"}]
+ok    each pad previews the reward its destination will give  [{"id":"rake","kind":"tool"},{"amount":0.5,"kind":"bonus","scope":"local","stat":"harvest_speed"}]
+ok    walking onto a locked pad does not travel: the boundary holds  {"ok":true,"pos":[213.0082,52.599],"steps":5} area farm_1
+ok    [fixture] 2,997 / 3,000 collected: NOT cleared  2997
+ok    the debug last-item query points at the remaining corn  {"kind":"plant","pos":[251.6863,1.5198]}
+ok    the pads are still locked at 2,997
+ok    real play collected the last corn: 3,000 / 3,000 and the area is CLEARED  5 rounds, picked 3000
+ok    exactly one clearing event
+ok    the reward (a GLOBAL +$0.10 price bonus) is in effect once  110
+ok    both pads are now OPEN  [true,true]
+ok    ledger invariants hold
+ok    after a reload: still cleared and the bonus is 110, not 120  ["farm_1"]
+ok    walking onto the open pad travels to the third farm  {"ok":true,"changed_area":"farm_3","pos":[470.2953,70.4383],"steps":18} area farm_3
+ok    the HUD source counts are the ACTIVE area's: 0 / 5,500 (no global counter)  {"left":{"ears":0,"standing":5500,"total":5500},"name":"farm_3","picked":0,"total":5500}
+ok    the player is at the new farm's start  [470.4429,70.5575]
+ok    arrival does not bounce back through the pad
+ok    a reload in the new area keeps the area and the cleared farm  farm_3 ["farm_1"]
+ok    the back pad returns to the first farm: still 3,000 / 3,000 and cleared  farm_1 3000
+ok    no console/page errors
+
+20/20 passed  (http://localhost:8861/quadrillion-corn/)

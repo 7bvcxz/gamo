@@ -1,0 +1,109 @@
+environment: AMD Ryzen 7 H 255 w/ Radeon 780M Graphics x16 | load 3.8 6.6 9.5 | headless Chromium, software GL (NOT a phone)
+A/B 640x360 interpolation OFF: {"interp":false,"outliers":109,"frames":117,"fps_median":40.5,"dt_p95_ms":29.5,"ratio_p5":0,"ratio_p50":1.23,"ratio_p95":1.42,"ratio_max":1.49,"ratio_min":0}
+A/B 640x360 interpolation ON : {"interp":true,"outliers":0,"frames":118,"fps_median":40.8,"dt_p95_ms":29.8,"ratio_p5":0.99,"ratio_p50":1,"ratio_p95":1.01,"ratio_max":1.01,"ratio_min":0.99}
+ok    640x360: enough moving frames were traced  118
+ok    640x360: with interpolation the frames move the expected distance for their elapsed time (p5 0.99 p95 1.01, 0 of 118 frames outside 0.85..1.15 -- a host hiccup can cost a frame or two)
+ok    640x360: the control (interpolation off) is visibly uneven (ratio 0..1.49) -- the defect is real and measurable
+ok    640x360: no console/page errors in the A/B run
+A/B 1280x720 interpolation OFF: {"interp":false,"outliers":52,"frames":73,"fps_median":24.6,"dt_p95_ms":48.2,"ratio_p5":0.71,"ratio_p50":0.85,"ratio_p95":1.68,"ratio_max":1.81,"ratio_min":0.57}
+A/B 1280x720 interpolation ON : {"interp":true,"outliers":0,"frames":73,"fps_median":24.4,"dt_p95_ms":47,"ratio_p5":1,"ratio_p50":1,"ratio_p95":1,"ratio_max":1.01,"ratio_min":0.99}
+ok    1280x720: enough moving frames were traced  73
+ok    1280x720: with interpolation the frames move the expected distance for their elapsed time (p5 1 p95 1, 0 of 73 frames outside 0.85..1.15 -- a host hiccup can cost a frame or two)
+ok    1280x720: the control (interpolation off) is visibly uneven (ratio 0.57..1.81) -- the defect is real and measurable
+ok    1280x720: no console/page errors in the A/B run
+ok    real play: fixture bridge is OFF, read-only telemetry is on
+ok    real play: the game starts in the tutorial enclosure
+ok    tutorial: a 12x12 plant grid with a 3-unit yard in front of the gate (pen 12x15)  [0,-3,12,15]
+ok    tutorial: exactly one gate and it is locked  {"edge":"north","locked":true,"present":true,"rect":[5,-3,2,0]}
+ok    tutorial: 100 plants; any plant already cut is the game's own automatic harvest (cut == hits), nothing injected  cut 1, hits 1
+ok    keyboard: Up walks  moved 7.40 u
+ok    keyboard: reversing returns close to where it began (sim stays continuous)  drift 0.00 u
+ok    keyboard: releasing every key stops the player  speed 0
+ok    keyboard: per-frame displacement stays within 0.8x..1.25x of speed x elapsed through start, reversal, diagonal and stop  p5 0.98 max 1.04
+ok    north wall: pushed against for 6 s the player stops inside the fence  pos 3.51,-2.70
+ok    north wall: no jitter or creeping while held against the wall  0.0000 u in 0.9 s
+ok    north wall: the player can walk back out to the middle
+ok    east wall: pushed against for 6 s the player stops inside the fence  pos 11.64,6.24
+ok    east wall: no jitter or creeping while held against the wall  0.0000 u in 0.9 s
+ok    east wall: the player can walk back out to the middle
+ok    south wall: pushed against for 6 s the player stops inside the fence  pos 6.11,11.66
+ok    south wall: no jitter or creeping while held against the wall  0.0000 u in 0.9 s
+ok    south wall: the player can walk back out to the middle
+ok    west wall: pushed against for 6 s the player stops inside the fence  pos 0.42,5.57
+ok    west wall: no jitter or creeping while held against the wall  0.0000 u in 0.9 s
+ok    west wall: the player can walk back out to the middle
+ok    wall contact was actually detected by the collision (corrections counted)  795
+ok    NW corner: held diagonally into the corner the player stays inside  pos 0.36,-2.57
+ok    NE corner: held diagonally into the corner the player stays inside  pos 11.69,-2.64
+ok    SE corner: held diagonally into the corner the player stays inside  pos 11.63,11.64
+ok    SW corner: held diagonally into the corner the player stays inside  pos 0.37,11.68
+ok    gate: the player walks up to the locked gate
+ok    gate: pushing into the locked gate does not pass it  pos 6.00,-2.63
+ok    focus loss: a held stick is released and the player stops  held true -> false, speed 0
+ok    stall: a ~700 ms main-thread stall really happened in the trace  731.199 ms
+ok    stall: across a 700 ms stall the drawn player never jumps farther than the tick cap allows (34.8 <= 43.6 px in one frame); the rest of the stall is dropped, not replayed
+ok    stall: dropped ticks are counted
+ok    resize: resizing while walking does not move the player discontinuously  1.26, 1.45 u in 0.3 s
+ok    stick route across the pen reaches its target without teleporting
+ok    stick route: per-frame displacement is smooth  {"ok":true,"frames":88,"fps":32.8,"ratio_p5":0.87,"ratio_p95":1.02,"ratio_max":1.26}
+ok    stick route: the camera never lurches (max camera step 4.3 px)
+ok    ledger invariants hold after all of it
+ok    real play: no console/page errors
+ok    touch 844x390: the ring is shown
+ok    touch: a CDP touch drag on the ring walks the player (owner reported)  moved 5.61 u
+ok    touch: lifting the finger stops the player
+ok    touch: no console/page errors
+ok    640x360: landscape gameplay  viewport 960,540
+ok    640x360: no page overflow or scroll  {"sw":640,"sh":360,"iw":640,"ih":360,"sx":0,"sy":0}
+ok    640x360: the canvas fills the window  640x360
+ok    640x360: the pointer lands on the ring (pointer transform is right)  vec 0.77,-0.00
+ok    640x360: no console/page errors
+ok    844x390: landscape gameplay  viewport 1168,540
+ok    844x390: no page overflow or scroll  {"sw":844,"sh":390,"iw":844,"ih":390,"sx":0,"sy":0}
+ok    844x390: the canvas fills the window  844x390
+ok    844x390: the pointer lands on the ring (pointer transform is right)  vec 0.77,0.00
+ok    844x390: no console/page errors
+ok    915x412: landscape gameplay  viewport 1199,540
+ok    915x412: no page overflow or scroll  {"sw":915,"sh":412,"iw":915,"ih":412,"sx":0,"sy":0}
+ok    915x412: the canvas fills the window  915x412
+ok    915x412: the pointer lands on the ring (pointer transform is right)  vec 0.77,0.00
+ok    915x412: no console/page errors
+ok    1280x720: landscape gameplay  viewport 960,540
+ok    1280x720: no page overflow or scroll  {"sw":1280,"sh":720,"iw":1280,"ih":720,"sx":0,"sy":0}
+ok    1280x720: the canvas fills the window  1280x720
+ok    1280x720: the pointer lands on the ring (pointer transform is right)  vec 0.77,-0.00
+ok    1280x720: no console/page errors
+ok    1024x768: landscape gameplay  viewport 960,720
+ok    1024x768: no page overflow or scroll  {"sw":1024,"sh":768,"iw":1024,"ih":768,"sx":0,"sy":0}
+ok    1024x768: the canvas fills the window  1024x768
+ok    1024x768: the pointer lands on the ring (pointer transform is right)  vec 0.77,0.00
+ok    1024x768: no console/page errors
+ok    portrait 390x844: the rotate-device card holds the game  portrait=true
+ok    portrait: the simulation clock does not run  ticks 0 -> 0
+ok    portrait: a touch does not start the stick
+ok    rotating to landscape resumes the game
+ok    rotation: the player did not move or jump
+ok    landscape after rotation: the clock runs again  31 -> 60
+ok    landscape -> portrait holds again
+ok    portrait transitions: no console/page errors
+ok    ?debug=1 opens the panel and telemetry
+ok    without ?qa=fixture the test bridge does nothing: no teleport, no money, no corn  pos 6,10.6, money 0
+ok    F4 shows the world overlay
+ok    the panel can be dragged by its header  8,64,260,209 -> 108,124,260,209
+ok    dragging the panel does not start the stick underneath
+ok    F6 exports a versioned JSON (schema 1, trace, snapshot)  129 trace frames
+ok    F3 hides the panel
+ok    snapshot schema 1: bounded nearby/event data, not-built fields named as unimplemented
+FAIL  the debug block stays small  6122 bytes
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+page.waitForFunction: Timeout 90000ms exceeded.
+    at launchReal (/home/merti/Workspace/gamo-qc/quadrillion-corn/tests/e2e/play.mjs:18:14)
+    at async file:///home/merti/Workspace/gamo-qc/quadrillion-corn/tests/e2e/step07star.mjs:322:15 {
+  log: [],
+  name: 'TimeoutError'
+}
+
+Node.js v24.20.0

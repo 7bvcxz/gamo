@@ -1,0 +1,26 @@
+environment: AMD Ryzen 7 H 255 w/ Radeon 780M Graphics x16 | load 11.7 13.0 12.6 | headless Chromium, software GL (NOT a phone)
+--- FIXTURE setup: player placed near a golden plant; harvest-damage level set; all play and UI below is real ---
+ok    the first farm holds exactly 10 golden plants (one per block of 300, a guaranteed count)  10
+ok    a fresh game holds no golden corn
+ok    a golden plant was found by probing (its place is stable: the same plant every run)  {"d":6.43,"pos":[220.4109,5.5111],"uid":"1099511630459"}
+ok    real play harvested the golden plant and collected its golden ear  4 s
+ok    one golden drop and exactly one golden pickup  1 / 1
+ok    golden corn: 1 held, provenance recorded as plant:<uid>  ["plant:1099511630459"]
+ok    the ledger is untouched by the bonus (cut/picked/ground/carried still balance)
+ok    screenshot: the golden corn chip (star x 1) under the Area Corn panel
+ok    the Talents tab shows five talent cards
+ok    tapping Overkill learned it for exactly 1 golden corn  {"earned":1,"golden_plants_in_area":10,"held":0,"milestone_every":100,"nearby_golden":[],"on_ground":0,"recent_sources":["plant:1099511630459"],"sales":0,"sources":1,"spent_on_talents":1,"talents":["overkill"]}
+ok    tapping an active talent unlearns it and refunds the golden (reversible)
+ok    and learning it again works
+  {"label":"with_overkill","hits":3,"cut":5,"damaged":6,"spills":6,"wasted":0}
+ok    with Overkill the harvest spilled excess damage onto neighbours (spill hits in the event log)  {"label":"with_overkill","hits":3,"cut":5,"damaged":6,"spills":6,"wasted":0}
+  {"label":"without_overkill","hits":4,"cut":4,"damaged":6,"spills":6,"wasted":8}
+ok    without the talent nothing spills and the excess is discarded and counted  {"label":"without_overkill","hits":4,"cut":4,"damaged":6,"spills":6,"wasted":8}
+ok    ledger invariants hold through the spills
+ok    picking up the corn that crosses 100 paid the milestone golden, with provenance milestone:<area>:<k>  ["plant:1099511630459","milestone:farm_1:1"]
+ok    after a reload: golden held/earned and every provenance id are exactly as they were (no reroll, no double grant)  {"held":2,"earned":2,"src":2,"talents":[]} -> 2/2/2
+ok    standing there after the reload grants nothing more  2
+ok    ledger invariants hold after the reload
+ok    no console/page errors
+
+20/20 passed  (http://localhost:8861/quadrillion-corn/)

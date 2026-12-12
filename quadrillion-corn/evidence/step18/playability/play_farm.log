@@ -1,0 +1,44 @@
+environment: AMD Ryzen 7 H 255 w/ Radeon 780M Graphics x16 | load 13.5 11.5 10.8 | headless Chromium, software GL (NOT a phone)
+ok    reload in the farm: money, sold, basket, ears on the ground, cut and picked counts come back exactly  {"money":"4000","sold":"40","carried":9,"ground":0,"cut":49,"picked":49,"area":"farm_1"} -> {"money":"4000","sold":"40","carried":9,"ground":0,"cut":49,"picked":49,"area":"farm_1"}
+{
+ "tutorial_s": 116.6,
+ "first_sale_farm_s": 33.4,
+ "first_sale_session_s": 150,
+ "farm_walking_share": 0.079,
+ "farm_productive_share": 0.921,
+ "farm_idle_or_waiting_share": 0,
+ "inputs_total": 2022,
+ "session_s": 717,
+ "metrics": {
+  "m3": {
+   "session_s": 180,
+   "farm_s": 64,
+   "money": 10,
+   "sold": 10,
+   "picked": 19,
+   "sales": 1
+  },
+  "end": {
+   "session_s": 717,
+   "farm_s": 600,
+   "money": 170,
+   "sold": 170,
+   "picked": 178,
+   "sales": 13
+  }
+ },
+ "sales": 17
+}
+ok    the tutorial was completed and the farm reached with the stick alone  tutorial 116.6 s
+ok    a first sale happened  33.4 s after entering the farm
+ok    money = sold x $1 exactly (no duplicate or missing payment)  17000 cents, 170 sold
+ok    several sales happened  17
+ok    no two sales on the same tick
+ok    all input was the on-screen stick
+ok    the player stayed inside the farm (boundary collision held for the whole session)
+ok    a full basket is sold within 0.7 s of reaching the sell point (no button, no waiting)  0.00 s
+ok    ledger invariants hold at the end
+ok    capacity stayed 10
+ok    no console/page errors
+
+12/12 passed  (http://localhost:8861/quadrillion-corn/)

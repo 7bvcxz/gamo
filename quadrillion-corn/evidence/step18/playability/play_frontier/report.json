@@ -1,0 +1,251 @@
+{
+ "env": {
+  "cpu": "AMD Ryzen 7 H 255 w/ Radeon 780M Graphics",
+  "cores": 16,
+  "load": [
+   11.71,
+   12.99,
+   12.56
+  ],
+  "renderer": "headless Chromium software GL",
+  "phone": false
+ },
+ "fixture": "first farm cleared + money; the end-of-world position (phase C)",
+ "base": "http://localhost:8861/quadrillion-corn/",
+ "report": {
+  "pipeline": {
+   "seconds": 90.36,
+   "measured_per_s": 52.23550243470562,
+   "formula_per_s": 52.398,
+   "samples": [
+    {
+     "t": 5.021,
+     "picked": "308",
+     "sold": "240",
+     "regions": "0",
+     "rate": 52.398
+    },
+    {
+     "t": 10.053,
+     "picked": "575",
+     "sold": "560",
+     "regions": "0",
+     "rate": 52.398
+    },
+    {
+     "t": 15.076,
+     "picked": "837",
+     "sold": "800",
+     "regions": "0",
+     "rate": 52.398
+    },
+    {
+     "t": 20.096,
+     "picked": "1099",
+     "sold": "1040",
+     "regions": "0",
+     "rate": 52.398
+    },
+    {
+     "t": 25.112,
+     "picked": "1361",
+     "sold": "1280",
+     "regions": "0",
+     "rate": 52.398
+    },
+    {
+     "t": 30.114,
+     "picked": "1623",
+     "sold": "1600",
+     "regions": "0",
+     "rate": 52.398
+    },
+    {
+     "t": 35.128,
+     "picked": "1888",
+     "sold": "1840",
+     "regions": "0",
+     "rate": 52.398
+    },
+    {
+     "t": 40.146,
+     "picked": "2149",
+     "sold": "2080",
+     "regions": "0",
+     "rate": 52.398
+    },
+    {
+     "t": 45.172,
+     "picked": "2416",
+     "sold": "2400",
+     "regions": "0",
+     "rate": 52.398
+    },
+    {
+     "t": 50.205,
+     "picked": "2678",
+     "sold": "2640",
+     "regions": "0",
+     "rate": 52.398
+    },
+    {
+     "t": 55.211,
+     "picked": "2939",
+     "sold": "2880",
+     "regions": "0",
+     "rate": 52.398
+    },
+    {
+     "t": 60.242,
+     "picked": "3205",
+     "sold": "3200",
+     "regions": "0",
+     "rate": 52.398
+    },
+    {
+     "t": 65.248,
+     "picked": "3467",
+     "sold": "3440",
+     "regions": "0",
+     "rate": 52.398
+    },
+    {
+     "t": 70.259,
+     "picked": "3727",
+     "sold": "3680",
+     "regions": "0",
+     "rate": 52.398
+    },
+    {
+     "t": 75.275,
+     "picked": "3991",
+     "sold": "3920",
+     "regions": "0",
+     "rate": 52.398
+    },
+    {
+     "t": 80.303,
+     "picked": "4256",
+     "sold": "4240",
+     "regions": "0",
+     "rate": 52.398
+    },
+    {
+     "t": 85.312,
+     "picked": "4518",
+     "sold": "4480",
+     "regions": "0",
+     "rate": 52.398
+    },
+    {
+     "t": 90.331,
+     "picked": "4778",
+     "sold": "4720",
+     "regions": "0",
+     "rate": 52.398
+    }
+   ]
+  },
+  "perf": {
+   "frame_ms": {
+    "max": 117.801002502441,
+    "n": 48,
+    "p50": 28.798999786377,
+    "p95": 73.1999969482422
+   },
+   "nodes": 345
+  }
+ },
+ "results": [
+  {
+   "ok": true,
+   "what": "the Frontier starts locked: no crews",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the World tab opens in the upgrade panel (and only there)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "tapping Crews bought one crew for exactly its price",
+   "detail": "30000"
+  },
+  {
+   "ok": true,
+   "what": "tapping Fleet bought level 1 (x4) for exactly its price",
+   "detail": "500000"
+  },
+  {
+   "ok": true,
+   "what": "four crews and fleet level 3 bought through the tab",
+   "detail": "4/3"
+  },
+  {
+   "ok": true,
+   "what": "on every sample cut = ground + picked and picked = carried + sold, and the world invariants hold",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the measured throughput matches the formula the World tab shows",
+   "detail": "52.2 vs 52.398"
+  },
+  {
+   "ok": true,
+   "what": "the first catalog region cleared by the running pipeline",
+   "detail": "1 regions, 14368 ears picked"
+  },
+  {
+   "ok": true,
+   "what": "its golden reward was paid once, provenance area:r5",
+   "detail": "[\"area:r5\"]"
+  },
+  {
+   "ok": true,
+   "what": "no reward is paid twice while the pipeline keeps running",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "after a reload the crews, fleet, counters and regions are back",
+   "detail": "24484 -> 27279"
+  },
+  {
+   "ok": true,
+   "what": "[fixture] 60,000 ears from the end of the world: not complete",
+   "detail": "999999940742 of 1000000000000"
+  },
+  {
+   "ok": true,
+   "what": "the real simulation collected the last ear and the world completed",
+   "detail": "61 s"
+  },
+  {
+   "ok": true,
+   "what": "every one of the 10^12 ears was picked up; the carried remainder was sold; nothing stranded",
+   "detail": "{\"picked\":\"1000000000000\",\"carried\":\"0\",\"sold\":\"999999979400\"}"
+  },
+  {
+   "ok": true,
+   "what": "completion happened exactly once (the completion tick never changes)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "a reload after completion stays complete (no second completion, no forced prestige)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "and no second completion event fires after the reload",
+   "detail": "0"
+  },
+  {
+   "ok": true,
+   "what": "no console/page errors",
+   "detail": ""
+  }
+ ]
+}

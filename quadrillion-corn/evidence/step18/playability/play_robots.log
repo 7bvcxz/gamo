@@ -1,0 +1,25 @@
+environment: AMD Ryzen 7 H 255 w/ Radeon 780M Graphics x16 | load 12.7 13.1 12.9 | headless Chromium, software GL (NOT a phone)
+--- PHASE A natural earning; PHASE B grants money (fixture) for the later hires; hiring and everything else is real UI/play ---
+ok    no robots yet; the first harvester costs $40 (data)  4000
+ok    real play earned enough money for the first harvester by hand  40.00 dollars in 272 s, 4 sell trips
+ok    the Robots tab shows 3 hire cards and 12 upgrade cards  15
+ok    tapping Hire bought one harvester for exactly its price  4000 paid
+ok    the harvester walked to plants and cut them by itself in 25 s  5 cut; state swing
+ok    ledger invariants hold with a harvester  []
+ok    sharing a field with the robot: no two agents ever shared a target  0
+ok    [fixture money] the collector and hauler were hired and an independent upgrade bought through the UI  {"collector.storage":1}
+ unattended 120 s: {"cut":27,"collected":29,"crates":3,"delivered":24,"income_cents":2400}
+ok    with no input the harvester kept cutting  27
+ok    the collector gathered ears into the depot  29
+ok    counted crates were packed at the depot  3
+ok    the hauler delivered corn to the sell crate: money rose with the player idle  24 delivered, +2400 cents
+ok    ledger invariants hold after the unattended run  []
+ robot states seen: harvester:swing, collector:pick, hauler:idle/no_input, collector:move, collector:seek, collector:to_depot, hauler:load, harvester:seek, hauler:to_sell, harvester:move
+ok    robots in farm 1 kept cutting while the player was in farm 2  41 -> 45
+ok    farm 2 has its own team: none hired there, the first costs the base price
+ok    after a reload the same three robots, the depot and the counters are back  1:harvester,2:collector,3:hauler
+ok    the reloaded robots carry on working
+ok    ledger invariants hold after the reload  []
+ok    no console/page errors
+
+19/19 passed  (http://localhost:8861/quadrillion-corn/)

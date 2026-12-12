@@ -1,0 +1,63 @@
+environment: AMD Ryzen 7 H 255 w/ Radeon 780M Graphics x16 | load 14.5 13.9 13.4 | headless Chromium, software GL (NOT a phone)
+ok    the Upgrade button opens the panel
+ok    tapping the pickup_speed card buys exactly one level of it  level 0 -> 1
+ok    the wallet paid exactly the price shown (1000 cents)  1000 -> 0
+ok    the panel closes again
+ok    the Upgrade button opens the panel
+ok    tapping the carry_capacity card buys exactly one level of it  level 0 -> 1
+ok    the wallet paid exactly the price shown (1000 cents)  1000 -> 0
+ok    the basket really got bigger  10 -> 15
+ok    the panel closes again
+ok    the Upgrade button opens the panel
+ok    tapping the harvest_speed card buys exactly one level of it  level 0 -> 1
+ok    the wallet paid exactly the price shown (1200 cents)  1500 -> 300
+ok    the panel closes again
+ok    the Upgrade button opens the panel
+ok    tapping the carry_capacity card buys exactly one level of it  level 1 -> 2
+ok    the wallet paid exactly the price shown (1400 cents)  1800 -> 400
+ok    the basket really got bigger  15 -> 20
+ok    the panel closes again
+{
+ "tutorial_s": 108.1,
+ "first_sale_farm_s": 31.6,
+ "first_sale_session_s": 139.6,
+ "farm_walking_share": 0.708,
+ "farm_productive_share": 0.289,
+ "farm_idle_or_waiting_share": 0.003,
+ "inputs_total": 1722,
+ "session_s": 588,
+ "metrics": {
+  "m3": {
+   "session_s": 180,
+   "farm_s": 72,
+   "money": 0,
+   "sold": 20,
+   "picked": 20,
+   "sales": 2
+  },
+  "end": {
+   "session_s": 588,
+   "farm_s": 480,
+   "money": 4,
+   "sold": 50,
+   "picked": 50,
+   "sales": 4
+  }
+ },
+ "sales": 4
+}
+ok    the tutorial was completed and the farm reached with the stick alone  tutorial 108.1 s
+ok    a first sale happened  31.6 s after entering the farm
+ok    at least three upgrades were bought with money earned from sales, through the panel  ["pickup_speed@140s $10","carry_capacity@176s $10","harvest_speed@225s $12","carry_capacity@264s $14"]
+ok    every cent is accounted for: money = sum of sales - sum of prices paid  400 = 5000 - 4600
+ok    every purchase took exactly its price from the wallet
+ok    several sales happened  4
+ok    no two sales on the same tick
+ok    all input was the on-screen stick
+ok    the player stayed inside the farm (boundary collision held for the whole session)
+ok    a full basket is sold within 0.7 s of reaching the sell point (no button, no waiting)  0.00 s
+ok    ledger invariants hold at the end
+ok    capacity = 10 + 5 per Carry Capacity level, and the basket never exceeded it  20
+ok    no console/page errors
+
+31/31 passed  (http://localhost:8861/quadrillion-corn/)
