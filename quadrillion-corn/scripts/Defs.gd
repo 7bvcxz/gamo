@@ -114,6 +114,9 @@ const AREAS := {
 	"farm_1": {"id": 1, "origin": Vector2i(200, 0), "size": Vector2i(64, 48), "count": 3000, "seed": 7003,
 		"enclosed": true, "start": Vector2(231.0, 54.2), "yard_south": 8,
 		"hp": NORMAL_CORN_HP, "auto_bank": false,
+		# Travel pads (Step 13): stepping on an UNLOCKED pad (its destination's `requires` met) travels there. A cleared area's pads
+		# open its neighbours; the way back is always open. Two forward pads = the player chooses the route.
+		"pads": [{"pos": Vector2(213.0, 52.6), "range": 1.7, "to": "farm_2"}, {"pos": Vector2(258.5, 52.6), "range": 1.7, "to": "farm_3"}],
 		# The sell point (Step 10): the player standing within `range` of `pos` with corn in the basket sells it all, $1 a
 		# unit, by itself. It sits in the yard in front of the cottage, a few steps from where the player arrives, so the
 		# first sale comes quickly. [draft] position and range.
@@ -121,7 +124,20 @@ const AREAS := {
 	"test_plot": {"id": 90, "origin": Vector2i(40, 0), "size": Vector2i(64, 48), "count": 3000, "seed": 7002,
 		"enclosed": true, "start": Vector2(72.0, 46.0),
 		"hp": NORMAL_CORN_HP, "auto_bank": false},
+	"farm_2": {"id": 2, "origin": Vector2i(300, 0), "size": Vector2i(80, 64), "count": 5000, "seed": 7004,
+		"enclosed": true, "start": Vector2(341.0, 70.2), "yard_south": 8, "hp": NORMAL_CORN_HP, "auto_bank": false,
+		"pads": [{"pos": Vector2(306.5, 69.8), "range": 1.7, "to": "farm_1", "back": true}, {"pos": Vector2(373.5, 69.8), "range": 1.7, "to": "farm_4"}],
+		"sell": {"pos": Vector2(346.5, 67.4), "range": 2.7}},
+	"farm_3": {"id": 3, "origin": Vector2i(420, 0), "size": Vector2i(90, 64), "count": 5500, "seed": 7005,
+		"enclosed": true, "start": Vector2(470.0, 70.2), "yard_south": 8, "hp": NORMAL_CORN_HP, "auto_bank": false,
+		"pads": [{"pos": Vector2(426.5, 69.8), "range": 1.7, "to": "farm_1", "back": true}, {"pos": Vector2(503.5, 69.8), "range": 1.7, "to": "farm_4"}],
+		"sell": {"pos": Vector2(462.0, 67.4), "range": 2.7}},
+	"farm_4": {"id": 4, "origin": Vector2i(560, 0), "size": Vector2i(100, 74), "count": 7000, "seed": 7006,
+		"enclosed": true, "start": Vector2(612.0, 80.2), "yard_south": 8, "hp": NORMAL_CORN_HP, "auto_bank": false,
+		"pads": [{"pos": Vector2(566.5, 79.8), "range": 1.7, "to": "farm_2", "back": true}, {"pos": Vector2(653.5, 79.8), "range": 1.7, "to": "farm_3", "back": true}],
+		"sell": {"pos": Vector2(618.5, 77.4), "range": 2.7}},
 }
+const _FARMS_NOTE := "farm_2..farm_4: three more hand-made regions with their own size, seed, cottage, seller and pads"
 ## Static props: name in the art manifest, world position (ground contact),
 ## collision footprint in world units (centre-anchored). Footprints are the
 ## player's problem, not the art's.
@@ -134,6 +150,12 @@ const PROPS := [
 	# the first farm: the cottage and the sell crate, in the yard south of the corn
 	{"sprite": "prop/house", "pos": Vector2(247.0, 53.0), "foot": Vector2(7.0, 3.0), "area": "farm_1"},
 	{"sprite": "prop/crate", "pos": Vector2(236.5, 50.6), "foot": Vector2(3.0, 1.2), "area": "farm_1"},
+	{"sprite": "prop/house", "pos": Vector2(326.0, 68.0), "foot": Vector2(7.0, 3.0), "area": "farm_2"},
+	{"sprite": "prop/crate", "pos": Vector2(346.5, 66.6), "foot": Vector2(3.0, 1.2), "area": "farm_2"},
+	{"sprite": "prop/house", "pos": Vector2(486.0, 69.0), "foot": Vector2(7.0, 3.0), "area": "farm_3"},
+	{"sprite": "prop/crate", "pos": Vector2(462.0, 66.6), "foot": Vector2(3.0, 1.2), "area": "farm_3"},
+	{"sprite": "prop/house", "pos": Vector2(591.0, 78.0), "foot": Vector2(7.0, 3.0), "area": "farm_4"},
+	{"sprite": "prop/crate", "pos": Vector2(618.5, 76.6), "foot": Vector2(3.0, 1.2), "area": "farm_4"},
 ]
 ## Ground paths as (tile column, tile row, tile name); a tile is 4x4 world units.
 const PATHS := [
@@ -153,6 +175,9 @@ const HUD_BY_AREA := {
 	"tutorial": {"money": false, "upgrade": false},
 	"test_plot": {"money": true, "upgrade": true},
 	"farm_1": {"money": true, "upgrade": true},
+	"farm_2": {"money": true, "upgrade": true},
+	"farm_3": {"money": true, "upgrade": true},
+	"farm_4": {"money": true, "upgrade": true},
 }
 ## "fixed": a ring drawn in the bottom-right corner. "floating": the ring appears
 ## where the thumb lands inside the same zone. [draft] configurable; fixed matches
@@ -241,7 +266,7 @@ const MONEY_MAX := 4_000_000_000_000_000_000
 ## changes when the world generator would place plants differently (a saved
 ## game from another generator would put stumps on the wrong plants, so it is
 ## refused rather than guessed at).
-const SAVE_SCHEMA := 4           # 2 = partial plant HP + the tutorial bank (Step 08); 3 = key + gate + completed areas (Step 09); 4 = owned/equipped tools (Step 12). Older files migrate on load
+const SAVE_SCHEMA := 5           # 2 = partial plant HP + the tutorial bank (Step 08); 3 = key + gate + completed areas (Step 09); 4 = owned/equipped tools (Step 12); 5 = cleared areas (Step 13). Older files migrate on load
 const GENERATOR_VERSION := 1
 const SAVE_FILE := "user://quadrillion_corn_save.json"
 const AUTOSAVE_SECONDS := 30.0

@@ -15,6 +15,7 @@ extends Node2D
 
 const Defs = preload("res://scripts/Defs.gd")
 const Anim = preload("res://scripts/Anim.gd")
+const Areas = preload("res://scripts/Areas.gd")
 const Iso = preload("res://scripts/Iso.gd")
 const AtlasLib = preload("res://scripts/Atlas.gd")
 const CameraRig = preload("res://scripts/CameraRig.gd")
@@ -475,9 +476,10 @@ func player_view() -> Vector2:
 ## same list from Main): a swing plays the sickle frames once.
 func on_event(ev: Dictionary) -> void:
 	match ev["t"]:
-		"gate_open":
-			_static_cache.erase(sim.area)           # the gate is drawn open from now on
+		"gate_open", "area_cleared":
+			_static_cache.erase(sim.area)           # the gate / the pads are drawn in their new state from now on
 			_static_ver += 1
+			_window_chunks = []
 			_window_chunks = []
 		"swing":
 			_swing_left = SWING_SECONDS
@@ -596,6 +598,7 @@ func _static_bands(area: String) -> Dictionary:
 		var at2: Vector2 = _to_view(pr["pos"])
 		add.call(at2.y, {"t": 0, "tex": atlas.texture(pr["sprite"]), "src": atlas.src(pr["sprite"]), "dst": atlas.dst(pr["sprite"], at2)})
 	_sell_pad(area, add)
+	_travel_pads(area, add)
 	_fence(area, add)
 	_static_cache[area] = out
 	return out
@@ -621,6 +624,68 @@ func _sell_pad(area: String, add: Callable) -> void:
 		top = minf(top, po.y)
 	add.call(top - 2.0, {"t": 2, "pts": outer, "col": Color(0.95, 0.78, 0.22, 0.55)})
 	add.call(top - 1.9, {"t": 2, "pts": inner, "col": Color(0.30, 0.20, 0.10, 0.92)})
+
+
+## Travel pads (Step 13): a ring on the ground at each exit. Open: a green ring with an arrow toward where it leads and the
+## REWARD that clearing the destination will give shown as a small badge above it (the preview). Locked: a grey ring with a
+## padlock, because the destination is not open yet. The way back is always open and shows no reward. Primitives (placeholder art).
+func _travel_pads(area: String, add: Callable) -> void:
+	var a: Dictionary = Defs.AREAS[area]
+	if not a.has("pads"):
+		return
+	for pd: Dictionary in a["pads"]:
+		var c: Vector2 = pd["pos"]
+		var r: float = float(pd["range"])
+		var open: bool = sim.pad_open(pd)
+		var back: bool = bool(pd.get("back", false))
+		var ring := PackedVector2Array()
+		var core := PackedVector2Array()
+		var top: float = INF
+		for i in 28:
+			var ang: float = float(i) / 28.0 * TAU
+			var po: Vector2 = _to_view(c + Vector2(cos(ang), sin(ang)) * r)
+			ring.append(po)
+			core.append(_to_view(c + Vector2(cos(ang), sin(ang)) * (r - 0.3)))
+			top = minf(top, po.y)
+		add.call(top - 2.0, {"t": 2, "pts": ring, "col": Color(0.35, 0.8, 0.3, 0.75) if open else Color(0.5, 0.5, 0.5, 0.7)})
+		add.call(top - 1.9, {"t": 2, "pts": core, "col": Color(0.14, 0.32, 0.12, 0.85) if open else Color(0.22, 0.22, 0.22, 0.85)})
+		var mid: Vector2 = _to_view(c)
+		var dx: float = 1.0 if float(pd["pos"].x) > float(a["start"].x) else -1.0
+		if open:
+			var tip: Vector2 = mid + Vector2(dx * 14.0, 0.0)
+			add.call(mid.y + 0.5, {"t": 2, "pts": PackedVector2Array([tip, mid + Vector2(dx * 2.0, -9.0), mid + Vector2(dx * 2.0, 9.0)]), "col": Color(0.9, 1.0, 0.6, 0.95)})
+			if not back:
+				_reward_badge(Areas.reward_of(String(pd["to"])), mid + Vector2(0.0, -34.0), mid.y + 0.6, add)
+		else:
+			add.call(mid.y + 0.5, {"t": 4, "at": mid + Vector2(0.0, -9.0), "r": 6.0, "col": Color(0.8, 0.65, 0.2)})
+			add.call(mid.y + 0.51, {"t": 4, "at": mid + Vector2(0.0, -9.0), "r": 3.2, "col": Color(0.22, 0.22, 0.22)})
+			add.call(mid.y + 0.52, {"t": 2, "pts": PackedVector2Array([mid + Vector2(-8, -6), mid + Vector2(8, -6), mid + Vector2(8, 6), mid + Vector2(-8, 6)]), "col": Color(0.9, 0.72, 0.2)})
+			if not back:
+				_reward_badge(Areas.reward_of(String(pd["to"])), mid + Vector2(0.0, -34.0), mid.y + 0.6, add)
+
+
+## A small icon for a reward kind (the preview over a pad): star = permanent bonus, square = tool, circle = golden corn, key shape = key.
+func _reward_badge(rw: Dictionary, at: Vector2, y: float, add: Callable) -> void:
+	var kind: String = String(rw.get("kind", ""))
+	add.call(y, {"t": 4, "at": at, "r": 11.0, "col": Color(0.1, 0.1, 0.1, 0.55)})
+	match kind:
+		"bonus":
+			var pts := PackedVector2Array()
+			for i in 10:
+				var ang: float = -PI / 2.0 + float(i) / 10.0 * TAU
+				pts.append(at + Vector2(cos(ang), sin(ang)) * (9.0 if i % 2 == 0 else 4.0))
+			add.call(y + 0.01, {"t": 2, "pts": pts, "col": Color(1.0, 0.85, 0.25) if rw.get("scope", "") == "global" else Color(0.55, 0.85, 1.0)})
+		"tool":
+			add.call(y + 0.01, {"t": 2, "pts": PackedVector2Array([at + Vector2(-7, -3), at + Vector2(7, -3), at + Vector2(7, 3), at + Vector2(-7, 3)]), "col": Color(0.75, 0.78, 0.85)})
+			add.call(y + 0.02, {"t": 1, "a": at + Vector2(-7, -3), "b": at + Vector2(-7, -9), "col": Color(0.75, 0.78, 0.85), "w": 3.0})
+		"golden":
+			add.call(y + 0.01, {"t": 4, "at": at, "r": 8.0, "col": Color(1.0, 0.8, 0.1)})
+			add.call(y + 0.02, {"t": 4, "at": at + Vector2(-2, -2), "r": 3.0, "col": Color(1.0, 0.97, 0.7)})
+		"key", "robot":
+			add.call(y + 0.01, {"t": 4, "at": at + Vector2(-3, 0), "r": 4.5, "col": Color(1.0, 0.85, 0.25)})
+			add.call(y + 0.02, {"t": 1, "a": at + Vector2(0, 0), "b": at + Vector2(8, 0), "col": Color(1.0, 0.85, 0.25), "w": 3.0})
+		_:
+			pass
 
 
 ## The wall round an enclosed area: plank boards between posts, standing on the

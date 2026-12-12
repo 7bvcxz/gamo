@@ -87,9 +87,11 @@ export async function walkTo(g, target, { stick = 'mouse', tol = 0.35, timeout =
   await st.press();
   const t0 = Date.now();
   let last = null; let lastMoveAt = Date.now(); let stuck = 0; let steps = 0;
+  const area0 = (await snap(g.page)).area;
   try {
     for (;;) {
       const s = await snap(g.page);
+      if (s.area !== area0) return { ok: true, changed_area: s.area, pos: s.debug ? s.debug.player.world : s.player, steps };   // crossed into another area (a pad): stop steering toward the old coordinates
       const [px, py] = s.debug ? s.debug.player.world : s.player;
       const dx = target[0] - px; const dy = target[1] - py;
       const dist = Math.hypot(dx, dy);

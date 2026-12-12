@@ -18,6 +18,7 @@ extends CanvasLayer
 
 const Defs = preload("res://scripts/Defs.gd")
 const Iso = preload("res://scripts/Iso.gd")
+const Areas = preload("res://scripts/Areas.gd")
 const AreaGen = preload("res://scripts/AreaGen.gd")
 const SCHEMA := 1
 const NEARBY_RADIUS := 3.5
@@ -192,6 +193,10 @@ func block() -> Dictionary:
 			"gate_open": bool(sim.gates_open.get("tutorial", false)), "completed": bool(sim.completed.get("tutorial", false)), "idle_s": snappedf(float(sim.idle_ticks) * Defs.TICK, 0.1),
 			"hint": (sim.hint().get("kind", null) if not sim.hint().is_empty() else null)},
 		"upgrades": _upgrades_block(sim),
+		"areas": {"here": {"name": sim.area, "picked": sim.area_picked(), "total": sim.area_total(), "left": sim.remaining(sim.area)},
+			"cleared": sim.cleared.keys(), "keys": sim.keys, "unlocks": sim.unlocks.duplicate(),
+			"pads": (Defs.AREAS[sim.area].get("pads", []) as Array).map(func(pd: Dictionary) -> Dictionary: return {"to": pd["to"], "open": sim.pad_open(pd), "back": bool(pd.get("back", false)), "pos": _v(pd["pos"]), "dist": snappedf(sim.pos.distance_to(pd["pos"]), 0.01), "reward": Areas.reward_of(String(pd["to"])) if not bool(pd.get("back", false)) else {}}),
+			"last_item": _last_item(sim)},
 		"equipment": {"equipped": sim.equipped.duplicate(), "owned": sim.owned.keys(), "mods": sim.mods.duplicate(),
 			"tools": Defs.TOOLS.map(func(t: Dictionary) -> Dictionary: return {"id": t["id"], "slot": t["slot"], "price": t["price"], "owned": sim.owned.has(t["id"]), "can_buy": sim.can_buy_tool(t["id"])})},
 		"pickup": {"range": sim.stat("pickup_range"), "period_ticks": Defs.PICKUP_PERIOD_TICKS, "cooldown_ticks": sim.pickup_cd, "target_drop": sim.pickup_target, "basket_blocked": sim.basket_blocked,
@@ -209,6 +214,13 @@ func block() -> Dictionary:
 		"events": ev_log.slice(maxi(0, ev_log.size() - 24)),
 		"unimplemented": UNIMPLEMENTED,
 	}
+
+
+func _last_item(sim) -> Variant:
+	if int(sim.remaining(sim.area)["total"]) > 12:
+		return null                       # only when a handful is left: the question is about the LAST corn
+	var li: Dictionary = sim.last_item(sim.area)
+	return null if li.is_empty() else {"kind": li["kind"], "pos": _v(li["pos"])}
 
 
 func _upgrades_block(sim) -> Array:

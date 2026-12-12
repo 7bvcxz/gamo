@@ -93,6 +93,9 @@ func handle(ev: Dictionary) -> void:
 			for i in n:
 				_flight(view.player_view() + Vector2(20.0, -44.0), "sale", "corn/drop", to_at + Vector2(0.0, -16.0), 0.05 * float(i))
 			_popup("+" + str(ev.get("text", "$")), to_at + Vector2(0.0, -58.0), "money")
+		"area_cleared":
+			_gate(view.player_view())              # the same expanding ring as a gate opening, at the player: this area is DONE
+			_popup("CLEARED", view.player_view() + Vector2(0.0, -86.0), "corn")
 		"key":
 			_key()
 		"gate_open":

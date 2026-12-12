@@ -44,6 +44,7 @@ static func payload(sim) -> Dictionary:
 		"banked": Num.to_s(sim.banked), "hp": hp,
 		"key": {"awarded": sim.key_awarded, "held": sim.has_key}, "gates_open": sim.gates_open.keys(), "completed": sim.completed.keys(),
 		"tools": {"owned": sim.owned.keys(), "equipped": sim.equipped.duplicate()},
+		"cleared": sim.cleared.keys(), "keys": sim.keys, "unlocks": sim.unlocks.duplicate(),
 		"tick": Num.to_s(sim.tick), "area": sim.area,
 		"pos": [int(round(sim.pos.x * 1000.0)), int(round(sim.pos.y * 1000.0))],
 		"money": Num.to_s(sim.money), "carried": sim.carried, "sold": Num.to_s(sim.sold),
@@ -147,6 +148,22 @@ static func _stage(p: Dictionary, schema: int = 2) -> Dictionary:
 	r = _int(p, "next_drop_id", 1, 9_000_000_000_000_000_000)
 	if not r["ok"]: return _err(r["why"])
 	sim.next_drop_id = int(r["v"])
+	if schema >= 5:
+		if typeof(p.get("cleared")) != TYPE_ARRAY or typeof(p.get("unlocks")) != TYPE_DICTIONARY or (p["cleared"] as Array).size() > 64:
+			return _err("bad cleared record")
+		for nm in p["cleared"]:
+			if typeof(nm) != TYPE_STRING or not Defs.AREAS.has(nm):
+				return _err("cleared names an unknown area")
+			sim.cleared[nm] = true
+		var kk: Dictionary = Num.from_json_number(p.get("keys", 0))
+		if not kk["ok"] or int(kk["v"]) < 0 or int(kk["v"]) > 1000:
+			return _err("bad keys")
+		sim.keys = int(kk["v"])
+		for uk in p["unlocks"]:
+			var uv: Dictionary = Num.from_json_number(p["unlocks"][uk])
+			if typeof(uk) != TYPE_STRING or not uv["ok"] or int(uv["v"]) < 0:
+				return _err("bad unlock")
+			sim.unlocks[uk] = int(uv["v"])
 	if schema >= 4:
 		var tl: Variant = p.get("tools")
 		if typeof(tl) != TYPE_DICTIONARY or typeof(tl.get("owned")) != TYPE_ARRAY or typeof(tl.get("equipped")) != TYPE_DICTIONARY or (tl["owned"] as Array).size() > 32:
@@ -263,6 +280,12 @@ static func _stage(p: Dictionary, schema: int = 2) -> Dictionary:
 		var plant: int = int(uid["v"]) & ((1 << 40) - 1)
 		if (int(uid["v"]) >> 40) != int(inf2["id"]) or plant >= int(inf2["count"]) or not sim.world.is_cut(row[1], AreaGen.cell_of_plant(inf2, plant)):
 			return _err("a drop on the ground names a plant that was never cut")
+	if schema < 5:
+		# schema 4 -> 5: cleared areas did not exist. Derive them from what was done: an area with ALL its corn picked up is cleared
+		# (its reward is NOT re-granted in a migration: the bonus/tool effects of old saves are the player's, never doubled).
+		for an in Defs.AREAS:
+			if an != "test_plot" and int(sim.picked.get(an, 0)) >= int(Defs.AREAS[an]["count"]):
+				sim.cleared[an] = true
 	if schema < 3:
 		sim.key_awarded = int(sim.picked.get("tutorial", 0)) >= int(Defs.AREAS["tutorial"]["count"])
 		sim.has_key = sim.key_awarded

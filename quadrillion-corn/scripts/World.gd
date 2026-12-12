@@ -19,6 +19,9 @@ var cut_count: Dictionary = {}     # area -> how many plants are cut
 var chunks_built: int = 0          # how many chunk builds, ever (tests and the benchmark read it)
 
 
+var _extra: Dictionary = {}
+
+
 func _init() -> void:
 	for name in Defs.AREAS:
 		_infos[name] = AreaGen.area_info(Defs.AREAS[name])
@@ -28,9 +31,37 @@ func info(area: String) -> Dictionary:
 	return _infos[area]
 
 
+## Makes an area that is not in Defs.AREAS (a region the catalog describes by index) known to this World. Nothing else changes:
+## chunks of it are generated lazily like any other.
+func _a(area: String) -> Dictionary:
+	return _extra[area] if _extra.has(area) else Defs.AREAS[area]
+
+
+func register_area(name: String, area: Dictionary) -> void:
+	_infos[name] = AreaGen.area_info(area)
+	_extra[name] = area
+
+
+## The first still-standing plant of an area in chunk order, or {}. Reads whole chunks only until one has a standing plant,
+## so the LAST corn of an area is found without looking at plants that were cleared long ago.
+func first_uncut(area: String) -> Dictionary:
+	var inf: Dictionary = _infos[area]
+	var cw: int = (int(inf["w"]) + Defs.CHUNK - 1) / Defs.CHUNK
+	var ch: int = (int(inf["h"]) + Defs.CHUNK - 1) / Defs.CHUNK
+	for cy in ch:
+		for cx in cw:
+			var key: String = _ckey(area, cx, cy)
+			if cut.get(key, null) is bool:
+				continue                          # a fully cut chunk: nothing standing
+			for p: Dictionary in chunk(area, cx, cy):
+				if not p["cut"]:
+					return p
+	return {}
+
+
 ## World-space rectangle of an area (cells -> units).
 func bounds(area: String) -> Rect2:
-	var a: Dictionary = Defs.AREAS[area]
+	var a: Dictionary = _a(area)
 	# `yard_north`: cells of bare ground between the last row of plants and the north fence
 	# (the gate's apron). The plants still live in `size`; the fence and the collision
 	# enclose the yard as well.
@@ -70,7 +101,7 @@ func chunk(area: String, cx: int, cy: int) -> Array:
 
 ## Chunk coordinate ranges (inclusive) of an area that overlap a world rectangle.
 func chunk_range(area: String, rect: Rect2) -> Rect2i:
-	var a: Dictionary = Defs.AREAS[area]
+	var a: Dictionary = _a(area)
 	var inf: Dictionary = _infos[area]
 	var lx0: int = int(floor(rect.position.x - float(a["origin"].x)))
 	var ly0: int = int(floor(rect.position.y - float(a["origin"].y)))
@@ -199,7 +230,7 @@ func count_cut(area: String) -> int:
 ## Is a disc at `pos` inside the area and clear of every prop footprint?
 ## Plants are not solid: the player walks among them and cuts them.
 func is_free(area: String, pos: Vector2, radius: float, gate_open: bool = false) -> bool:
-	if Defs.AREAS[area]["enclosed"]:
+	if _a(area)["enclosed"]:
 		var b: Rect2 = bounds(area)
 		if pos.x - radius < b.position.x or pos.y - radius < b.position.y or pos.x + radius > b.end.x or pos.y + radius > b.end.y:
 			# outside the walls only through an OPEN gate: the passage is a corridor the width of the gate
@@ -236,7 +267,7 @@ func slide(area: String, pos: Vector2, delta: Vector2, radius: float, gate_open:
 
 ## The corridor an open gate leads into, outside the wall (world units). Empty if the area has no gate.
 func gate_passage(area: String) -> Rect2:
-	var a: Dictionary = Defs.AREAS[area]
+	var a: Dictionary = _a(area)
 	if not a.has("gate"):
 		return Rect2()
 	var b: Rect2 = bounds(area)
@@ -251,7 +282,7 @@ func gate_passage(area: String) -> Rect2:
 
 ## The middle of the gate, on the wall line.
 func gate_centre(area: String) -> Vector2:
-	var a: Dictionary = Defs.AREAS[area]
+	var a: Dictionary = _a(area)
 	var b: Rect2 = bounds(area)
 	var g: Dictionary = a["gate"]
 	var m: float = (float(g["from"]) + float(g["to"])) * 0.5
@@ -264,7 +295,7 @@ func gate_centre(area: String) -> Vector2:
 
 ## Has the player gone out through the gate far enough to be in the next area?
 func beyond_gate(area: String, pos: Vector2) -> bool:
-	var a: Dictionary = Defs.AREAS[area]
+	var a: Dictionary = _a(area)
 	if not a.has("gate"):
 		return false
 	var b: Rect2 = bounds(area)

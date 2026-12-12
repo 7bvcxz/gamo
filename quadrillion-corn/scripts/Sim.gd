@@ -13,6 +13,7 @@ const Iso = preload("res://scripts/Iso.gd")
 const Num = preload("res://scripts/Num.gd")
 const Fmt = preload("res://scripts/Fmt.gd")
 const Stats = preload("res://scripts/Stats.gd")
+const Areas = preload("res://scripts/Areas.gd")
 
 var tick: int = 0
 var world: World = World.new()
@@ -45,6 +46,10 @@ var completed: Dictionary = {}          # area -> true once the player has left 
 var sell_cd: int = 0                    # ticks until the sell point may sell again (never saved)
 var sales: int = 0                      # sale transactions this session (debug/metrics)
 var blocked_ticks: int = 0              # ticks the basket has been full with an ear in reach (drives the sell hint)
+var cleared: Dictionary = {}            # area -> true once ALL its corn was picked up; its reward was granted then, exactly once
+var keys: int = 0                       # keys granted by area rewards (the tutorial's own key is has_key)
+var unlocks: Dictionary = {}            # golden / robot / ... reward ids granted (later steps read them)
+var pad_cd: int = 0                     # ticks before a travel pad may fire again (never saved)
 var idle_ticks: int = 0                 # ticks without progress (a hit, a pickup, a gate): drives the 20 s hint (never saved)
 var hp_left: Dictionary = {}            # plant uid -> HP left, ONLY for plants that were hit but not yet cut (sparse, saved)
 ## Transient scheduler state (never saved: a load starts both schedulers fresh).
@@ -86,6 +91,8 @@ func enter_area(name: String) -> void:
 	_swing = {}
 	harvest_target = -1
 	pickup_target = -1
+	pad_cd = 30                   # arriving never bounces straight back through a pad
+	_apply_levels()               # a local bonus follows the area the player is in
 
 
 ## `dir` is a screen direction; its length is the analog strength, clamped to 1
@@ -120,6 +127,7 @@ func step() -> void:
 	_run_harvest()
 	_run_pickup()
 	_run_gate()
+	_run_pads()
 	_run_sell()
 	idle_ticks += 1
 	blocked_ticks = blocked_ticks + 1 if basket_blocked else 0
@@ -167,6 +175,7 @@ func pick_up(drop_id: int) -> bool:
 	picked[d["area"]] = int(picked.get(d["area"], 0)) + 1   # credited to the area it grew in, once
 	emit({"t": "pickup", "pos": d["pos"], "n": 1, "id": drop_id, "area": d["area"], "tool": String(equipped["pickup"]), "from": pos})
 	_check_key()
+	_check_cleared(String(d["area"]))
 	return true
 
 
@@ -183,6 +192,7 @@ func bank(drop_id: int) -> bool:
 	picked[d["area"]] = int(picked.get(d["area"], 0)) + 1
 	emit({"t": "pickup", "pos": d["pos"], "n": 1, "id": drop_id, "area": d["area"], "banked": true, "tool": String(equipped["pickup"]), "from": pos})
 	_check_key()
+	_check_cleared(String(d["area"]))
 	return true
 
 
@@ -281,6 +291,107 @@ func _check_key() -> void:
 		has_key = true
 		idle_ticks = 0
 		emit({"t": "key", "pos": pos})
+		cleared["tutorial"] = true
+
+
+## An area is CLEARED when every one of its corn has been PICKED UP (not merely harvested, not merely sold). Clearing records
+## it and grants its reward EXACTLY ONCE (`cleared` is saved and is the only record: re-entering, reloading or re-picking can
+## never grant it again). The tutorial's own reward is its key (_check_key); here it only counts as cleared so farm_1 unlocks.
+func _check_cleared(name: String) -> void:
+	if cleared.has(name):
+		return
+	if int(picked.get(name, 0)) < int(Defs.AREAS[name]["count"]):
+		return
+	cleared[name] = true
+	idle_ticks = 0
+	var rw: Dictionary = Areas.reward_of(name)
+	if name != "tutorial":
+		_grant(rw)
+	_apply_levels()
+	emit({"t": "area_cleared", "area": name, "reward": rw, "pos": pos})
+
+
+func _grant(rw: Dictionary) -> void:
+	match String(rw.get("kind", "")):
+		"key":
+			keys += int(rw.get("n", 1))
+		"tool":
+			var id: String = String(rw["id"])
+			if tool_index(id) >= 0 and not owned.has(id):
+				owned[id] = true                    # a gift: owned, and equipped if it beats what its slot holds
+				var t: Dictionary = Defs.TOOLS[tool_index(id)]
+				var cur: Dictionary = Stats.tool_of(String(equipped[t["slot"]]))
+				if cur.is_empty() or int(t["tier"]) > int(cur["tier"]):
+					equipped[t["slot"]] = id
+		"golden", "robot":
+			unlocks[String(rw["kind"])] = int(unlocks.get(String(rw["kind"]), 0)) + int(rw.get("n", 1))
+		_:
+			pass                                    # "bonus" is applied by _apply_levels from `cleared`
+
+
+## Standing on an unlocked travel pad takes the player to its destination (the way back is always open). Arrival puts the
+## player at the destination's start; there is no teleport anywhere else.
+func _run_pads() -> void:
+	if pad_cd > 0:
+		pad_cd -= 1
+		return
+	var inf: Dictionary = Defs.AREAS[area]
+	if not inf.has("pads"):
+		return
+	for pd: Dictionary in inf["pads"]:
+		if pos.distance_to(pd["pos"]) <= float(pd["range"]) and pad_open(pd):
+			var from: String = area
+			enter_area(String(pd["to"]))
+			idle_ticks = 0
+			emit({"t": "area_change", "from": from, "to": area, "pad": true})
+			return
+
+
+func pad_open(pd: Dictionary) -> bool:
+	return bool(pd.get("back", false)) or Areas.unlocked(String(pd["to"]), cleared)
+
+
+## What is left of an area: standing plants, ears on the ground, and the first of them to go and get. Used for the "last
+## corn" check and its recovery: if anything is left, this finds it.
+func remaining(name: String) -> Dictionary:
+	var left_plants: int = int(Defs.AREAS[name]["count"]) - int(world.cut_count.get(name, 0))
+	var ears: int = 0
+	for d: Dictionary in drops:
+		if d["area"] == name:
+			ears += 1
+	return {"standing": left_plants, "ears": ears, "total": left_plants + ears}
+
+
+func last_item(name: String) -> Dictionary:
+	var best: Dictionary = {}
+	var bd: float = INF
+	for d: Dictionary in drops:
+		if d["area"] == name:
+			var dist: float = (d["pos"] as Vector2).distance_to(pos)
+			if dist < bd:
+				bd = dist
+				best = {"kind": "ear", "pos": d["pos"], "id": d["id"]}
+	if not best.is_empty():
+		return best
+	var p: Dictionary = world.first_uncut(name)
+	return {} if p.is_empty() else {"kind": "plant", "pos": p["pos"], "uid": p["uid"]}
+
+
+## FIXTURE ONLY (reached only through the ?qa=fixture bridge): marks all but `leave` plants of an area as harvested, collected and
+## sold through the REAL ledger operations, so a test can play the last few corn of a 3,000-plant area for real.
+func fixture_clear(name: String, leave: int) -> void:
+	var inf: Dictionary = world.info(name)
+	var n: int = int(inf["count"]) - leave
+	var was: String = area
+	area = name
+	for i in n:
+		if world.cut_plant(name, i):
+			var uid: int = (int(inf["id"]) << 40) | i
+			hp_left.erase(uid)
+			sold += 1
+			picked[name] = int(picked.get(name, 0)) + 1
+	area = was
+	_check_cleared(name)
 
 
 ## The gate answers the key and the player's feet, nothing else: holding the key and standing within reach of a locked
@@ -518,6 +629,10 @@ func buy(i: int) -> bool:
 ## Derived state that lives on the sim: the basket's size follows Carry Capacity.
 func _apply_levels() -> void:
 	mods = Stats.mods_of([equipped["harvest"], equipped["pickup"]])
+	for a in cleared:                                   # permanent bonuses of cleared areas: global ones always, local ones only there
+		var rw: Dictionary = Areas.reward_of(a)
+		if rw.get("kind", "") == "bonus" and (rw["scope"] == "global" or a == area):
+			mods[rw["stat"]] = mods.get(rw["stat"], 0) + rw["amount"]
 	capacity = int(stat("carry_capacity"))
 
 
@@ -652,6 +767,12 @@ func check_invariants() -> Array:
 	for id in owned:
 		if Stats.tool_of(String(id)).is_empty():
 			bad.append("owned tool %s does not exist" % id)
+	for a in cleared:
+		if not Defs.AREAS.has(a) or int(picked.get(a, 0)) < int(Defs.AREAS[a]["count"]):
+			bad.append("area %s is marked cleared but not all its corn was picked up" % a)
+	for a in Defs.AREAS:
+		if a != "test_plot" and int(picked.get(a, 0)) >= int(Defs.AREAS[a]["count"]) and not cleared.has(a):
+			bad.append("area %s has all its corn picked up but is not cleared" % a)
 	var tut_total: int = int(Defs.AREAS["tutorial"]["count"])
 	if key_awarded != (int(picked.get("tutorial", 0)) >= tut_total):
 		bad.append("key: awarded=%s but %d of %d tutorial corn picked" % [key_awarded, int(picked.get("tutorial", 0)), tut_total])
@@ -708,6 +829,10 @@ func adopt(other: Object) -> void:
 	levels = other.levels
 	owned = other.owned
 	equipped = other.equipped
+	cleared = other.cleared
+	keys = other.keys
+	unlocks = other.unlocks
+	pad_cd = 30
 	_apply_levels()
 	_since_step = 0.0
 	_events.clear()
@@ -760,4 +885,4 @@ func drain_events() -> Array:
 ## A fingerprint of everything that matters, for determinism tests. Floats are
 ## quantised first so the number means "same state", not "same bit pattern".
 func state_hash() -> int:
-	return hash([tick, area, int(round(pos.x * 1000.0)), int(round(pos.y * 1000.0)), money, carried, sold, banked, picked, drops.size(), world.cut_count, levels, hp_left, key_awarded, has_key, gates_open, completed, owned, equipped])
+	return hash([tick, area, int(round(pos.x * 1000.0)), int(round(pos.y * 1000.0)), money, carried, sold, banked, picked, drops.size(), world.cut_count, levels, hp_left, key_awarded, has_key, gates_open, completed, owned, equipped, cleared, keys, unlocks])

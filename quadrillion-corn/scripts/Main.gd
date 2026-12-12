@@ -49,7 +49,7 @@ var load_status: String = "none"
 var load_error: String = ""
 var _saved_area: String = ""
 ## What each simulation event sounds like (the speakers answer events, never state).
-const EVENT_SOUND := {"step": "step", "hit": "hit", "swing": "swing", "drop": "drop", "pickup": "pickup", "sale": "sale", "key": "key", "gate_open": "gate", "upgrade": "upgrade", "tool": "upgrade", "equip": "ui_tap", "process": "pop"}
+const EVENT_SOUND := {"step": "step", "hit": "hit", "swing": "swing", "drop": "drop", "pickup": "pickup", "sale": "sale", "key": "key", "gate_open": "gate", "upgrade": "upgrade", "area_cleared": "gate", "tool": "upgrade", "equip": "ui_tap", "process": "pop"}
 var _dev_rng := RandomNumberGenerator.new()
 var hud: CanvasLayer
 var _cancel_seen: int = 0
@@ -170,7 +170,7 @@ func _dispatch(events: Array) -> void:
 		if dbg.telemetry and ev["t"] != "step":
 			var detail: Dictionary = {"pos": [snappedf(ev["pos"].x, 0.01), snappedf(ev["pos"].y, 0.01)]} if ev.has("pos") else {}
 			detail["tick"] = int(ev["tick"])
-			for key in ["hp", "max", "id", "banked", "n", "cents", "unit", "cost", "level", "dmg"]:
+			for key in ["hp", "max", "id", "banked", "n", "cents", "unit", "cost", "level", "dmg", "area", "from", "to"]:
 				if ev.has(key):
 					detail[key] = ev[key]
 			if ev.has("uid"):
@@ -182,6 +182,8 @@ func _dispatch(events: Array) -> void:
 			_saved_area = ""                          # save now: the area changed
 		if ev["t"] == "full":
 			hud.pulse_carry()                         # the basket says it is full (the world also shows FULL)
+		if ev["t"] == "area_cleared":
+			_save_t = Defs.AUTOSAVE_SECONDS           # an area was finished (and its reward granted): save now
 		if ev["t"] == "gate_open":
 			_save_t = Defs.AUTOSAVE_SECONDS           # the key was spent: save now
 		if ev["t"] == "key":
@@ -497,6 +499,9 @@ func _apply_dev(json: String) -> void:
 		fb.close()
 	if d.get("reload_game", false):
 		_load_game()
+	if d.has("clear_area"):                              # fixture only: {"area": "farm_1", "leave": 3}
+		sim.fixture_clear(String(d["clear_area"]["area"]), int(d["clear_area"]["leave"]))
+		view.enter_area(sim.area)                     # the fixture changed the world behind the view's back: rebuild it from the sim
 	if d.has("levels"):                                  # fixture only: {"carry_capacity": 20} sets upgrade levels
 		for id in d["levels"]:
 			var li: int = Stats_index(String(id))

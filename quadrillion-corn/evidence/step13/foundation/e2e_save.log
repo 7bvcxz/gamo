@@ -1,0 +1,24 @@
+ok    a first visit starts without trouble  none
+ok    the ledger is what we made: 20 cut, 10 sold ($10), 10 carried, none left on the ground  {"bad":[],"carried":10,"drops":0,"money":1000,"sold":10}
+ok    and it is consistent (the invariants hold in the browser too)
+ok    it saved  652 bytes
+ok    after a reload the save is loaded  ok
+ok    every ledger number is exactly as it was (money, carried, sold, picked per area, cut per area, ears on the ground)
+ok    the player is where they were  72.00,24.00 in test_plot
+ok    only this game's files are in its user directory  quadrillion_corn_save.json, quadrillion_corn_save.json.bak
+ok    the player is told the game was loaded  Game loaded
+ok    going to the background saves (a checkpoint): 5 more cut plants survived  25
+ok    the 30-second autosave kept 3 more cut plants with no explicit save  28
+ok    a damaged save is refused, not loaded  corrupt: not a JSON object
+ok    and the player is TOLD (no silent reset)  Save could not be read - a copy was kept; new game
+ok    a fresh, consistent game starts
+ok    the damaged file was kept beside it  quadrillion_corn_save.json, quadrillion_corn_save.json.bak, quadrillion_corn_save.json.corrupt-1797081380
+ok    the damaged load made no console errors
+ok    the first tap on Reset only arms it (the game is untouched)
+ok    the armed state times out
+ok    the second tap erases: a new game
+ok    and the panel closes
+ok    after the reset and a reload there is no old save to come back  none
+ok    no console errors anywhere in the run
+
+22/22 passed  (http://localhost:8861/quadrillion-corn/)
