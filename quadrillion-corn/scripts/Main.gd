@@ -92,6 +92,7 @@ func _ready() -> void:
 	add_child(fl)
 	view.fx.landed.connect(_on_landed)
 	hud.reset_confirmed.connect(_reset_game)
+	hud.buy_requested.connect(_on_buy)
 	# The development marker: small, bottom-left, on the HUD's own layer
 	_label = Label.new()
 	_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.75, 0.85))
@@ -168,7 +169,7 @@ func _dispatch(events: Array) -> void:
 		if dbg.telemetry and ev["t"] != "step":
 			var detail: Dictionary = {"pos": [snappedf(ev["pos"].x, 0.01), snappedf(ev["pos"].y, 0.01)]} if ev.has("pos") else {}
 			detail["tick"] = int(ev["tick"])
-			for key in ["hp", "max", "id", "banked", "n"]:
+			for key in ["hp", "max", "id", "banked", "n", "cents", "unit", "cost", "level", "dmg"]:
 				if ev.has(key):
 					detail[key] = ev[key]
 			if ev.has("uid"):
@@ -196,6 +197,13 @@ func _dispatch(events: Array) -> void:
 
 func _audio() -> Node:
 	return get_node_or_null("/root/Audio")
+
+
+## A tap on an upgrade card. The sim decides (affordable? maxed?); the UI never changes the wallet itself.
+func _on_buy(index: int) -> void:
+	if sim.buy(index):
+		dbg.note("buy", {"id": Defs.UPGRADES[index]["id"], "level": int(sim.levels[index])})
+		hud.pulse_money()
 
 
 func _on_landed(kind: String) -> void:

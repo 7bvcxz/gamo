@@ -1,0 +1,176 @@
+{
+  "corn_per_minute": [
+    10,
+    25,
+    15,
+    20,
+    40,
+    20,
+    25,
+    25,
+    50,
+    25,
+    60,
+    30,
+    30,
+    70,
+    70,
+    70,
+    115,
+    80,
+    80,
+    85,
+    90,
+    90,
+    95,
+    100,
+    100,
+    100,
+    100,
+    105,
+    55,
+    110
+  ],
+  "first_buys": [
+    [
+      942,
+      "pickup_speed",
+      1,
+      1000
+    ],
+    [
+      1842,
+      "carry_capacity",
+      1,
+      1000
+    ],
+    [
+      3223,
+      "harvest_speed",
+      1,
+      1200
+    ],
+    [
+      4344,
+      "carry_capacity",
+      2,
+      1400
+    ],
+    [
+      5895,
+      "move_speed",
+      1,
+      1400
+    ],
+    [
+      7360,
+      "pickup_speed",
+      2,
+      1460
+    ],
+    [
+      7361,
+      "corn_price",
+      1,
+      1500
+    ],
+    [
+      8859,
+      "harvest_speed",
+      2,
+      1780
+    ],
+    [
+      10159,
+      "carry_capacity",
+      3,
+      1960
+    ],
+    [
+      11781,
+      "move_speed",
+      2,
+      2100
+    ],
+    [
+      13340,
+      "corn_price",
+      2,
+      2130
+    ],
+    [
+      13341,
+      "pickup_speed",
+      3,
+      2130
+    ]
+  ],
+  "snapshots": [
+    {
+      "basket_blocked_share": 0.0,
+      "first_purchase_s": 31.4,
+      "harvest_share": 0.896,
+      "invariants": [],
+      "levels": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        2,
+        0
+      ],
+      "minutes": 3,
+      "money_now_cents": 400,
+      "purchases": 4,
+      "sold": 50,
+      "walk_share": 0.104,
+      "wasted_damage": 0
+    },
+    {
+      "basket_blocked_share": 0.0,
+      "first_purchase_s": 31.4,
+      "harvest_share": 0.863,
+      "invariants": [],
+      "levels": [
+        3,
+        0,
+        1,
+        2,
+        3,
+        0,
+        4,
+        2
+      ],
+      "minutes": 10,
+      "money_now_cents": 1450,
+      "purchases": 15,
+      "sold": 255,
+      "walk_share": 0.137,
+      "wasted_damage": 74
+    },
+    {
+      "basket_blocked_share": 0.006,
+      "first_purchase_s": 31.4,
+      "harvest_share": 0.636,
+      "invariants": [],
+      "levels": [
+        7,
+        3,
+        4,
+        7,
+        8,
+        3,
+        9,
+        7
+      ],
+      "minutes": 30,
+      "money_now_cents": 12290,
+      "purchases": 48,
+      "sold": 1890,
+      "walk_share": 0.364,
+      "wasted_damage": 2153
+    }
+  ]
+}

@@ -131,8 +131,19 @@ func _run() -> void:
 		k.ok(hud.r_panel.encloses(hud.r_reset) and not hud.r_reset.intersects(hud.r_sound) and not hud.r_reset.intersects(hud.r_close), "%s: the Reset chip sits in the header between the title and Sound" % wname)
 		k.ok(hud.r_reset.position.x > hud.r_panel.position.x + 140.0, "%s: Reset clears the 'Upgrades' title" % wname)
 		k.ok(hud.r_sound_hit.size.x * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01 and hud.r_sound_hit.size.y * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01, "%s: the Sound chip's hit area is >= %d css px" % [wname, int(Defs.MIN_TOUCH_CSS_PX)])
-		var rows_end: float = hud.r_panel.position.y + 34.0 + HudStyleLib_pad() + hud._row_h * float(Defs.UPGRADES.size())
-		k.ok(rows_end <= hud.r_panel.end.y + 0.01, "%s: all %d upgrade rows fit inside the panel" % [wname, Defs.UPGRADES.size()])
+		var cards_ok: bool = hud.r_cards.size() == Defs.UPGRADES.size()
+		var smallest: float = 9999.0
+		var overlap: bool = false
+		for ci in hud.r_cards.size():
+			var rc: Rect2 = hud.r_cards[ci]
+			if not hud.r_panel.encloses(rc):
+				cards_ok = false
+			smallest = minf(smallest, minf(rc.size.x, rc.size.y) * cps)
+			for cj in range(ci + 1, hud.r_cards.size()):
+				if rc.intersects(hud.r_cards[cj]):
+					overlap = true
+		k.ok(cards_ok and not overlap, "%s: all %d upgrade cards sit inside the panel and none overlaps another" % [wname, Defs.UPGRADES.size()])
+		k.ok(smallest >= Defs.MIN_TOUCH_CSS_PX - 0.01, "%s: every upgrade card is a hit area >= %d css px (smallest side %.0f)" % [wname, int(Defs.MIN_TOUCH_CSS_PX), smallest])
 		k.ok(hud.r_area.end.y < hud.stick.zone.position.y and hud.r_upgrade.end.y < hud.stick.zone.position.y, "%s: the top panels never reach the thumb zone" % wname)
 	# the HUD shows the area's own counts: picked of the initial total, never a global
 	sim.enter_area("tutorial")

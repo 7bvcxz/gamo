@@ -45,6 +45,23 @@ func _initialize() -> void:
 		if not f.world.is_free("farm_1", stand, Defs.PLAYER_RADIUS):
 			blocked += 1
 	k.eq(blocked, 0, "sampled plants of the farm all have a free place to stand within reach (props do not cover plants)")
+	# the seller reaches a player standing against ANY side or corner of the crate (the crate is solid: the nearest the
+	# player's centre can get is the crate's footprint grown by the player's radius). A headless 30-minute run found
+	# corner positions 2.4 from the crate's middle that a range of 2.1 did not cover: the bot stood there forever.
+	var crate: Dictionary = {}
+	for pr: Dictionary in Defs.PROPS:
+		if pr.get("area", "") == "farm_1" and pr["sprite"] == "prop/crate":
+			crate = pr
+	var half: Vector2 = (crate["foot"] as Vector2) * 0.5 + Vector2(Defs.PLAYER_RADIUS, Defs.PLAYER_RADIUS)
+	var worst_reach: float = 0.0
+	for q in 64:
+		var ang: float = float(q) / 64.0 * TAU
+		var dir := Vector2(cos(ang), sin(ang))
+		var scl: float = 1.0 / maxf(absf(dir.x) / half.x, absf(dir.y) / half.y)
+		var stand: Vector2 = (crate["pos"] as Vector2) + dir * scl + dir * 0.02
+		if f.world.is_free("farm_1", stand, Defs.PLAYER_RADIUS):
+			worst_reach = maxf(worst_reach, stand.distance_to(spos))
+	k.ok(worst_reach <= float(sp["range"]), "every standing place against the crate (corners too) is within the sell range (farthest %.2f <= %.2f)" % [worst_reach, float(sp["range"])])
 	# ---- the sale: only at the sell point, only normal corn, $1 each, atomic
 	var s := _farm()
 	s.carried = 10

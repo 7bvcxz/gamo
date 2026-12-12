@@ -1,0 +1,513 @@
+{
+ "env": {
+  "cpu": "AMD Ryzen 7 H 255 w/ Radeon 780M Graphics",
+  "cores": 16,
+  "load": [
+   15.52,
+   13.15,
+   10.37
+  ],
+  "renderer": "headless Chromium software GL",
+  "phone": false
+ },
+ "base": "http://localhost:8861/quadrillion-corn/",
+ "report": {
+  "tutorial_s": 120.1,
+  "first_sale_farm_s": 33.6,
+  "first_sale_session_s": 153.6,
+  "speed_smoothness": {
+   "move_speed": 3.2,
+   "walking_frames": 91,
+   "ratio_p5": 0.98,
+   "ratio_p95": 1.01,
+   "ratio_max": 1.02,
+   "max_camera_step_px": 5.7
+  },
+  "farm_walking_share": 0.058,
+  "farm_productive_share": 0.935,
+  "farm_idle_or_waiting_share": 0.007,
+  "inputs_total": 1670,
+  "session_s": 600,
+  "metrics": {
+   "m3": {
+    "session_s": 180,
+    "farm_s": 60,
+    "money": 0,
+    "sold": 10,
+    "picked": 18,
+    "sales": 1
+   },
+   "end": {
+    "session_s": 600,
+    "farm_s": 480,
+    "money": 14.8,
+    "sold": 155,
+    "picked": 180,
+    "sales": 9
+   }
+  },
+  "sales": 9,
+  "purchases": [
+   {
+    "at_s": 154,
+    "id": "pickup_speed",
+    "level": 1,
+    "cost": 1000,
+    "money_before": 1000,
+    "money_after": 0,
+    "cap_before": 10,
+    "cap_after": 10,
+    "value_before": 1,
+    "value_after": 1.25
+   },
+   {
+    "at_s": 187,
+    "id": "carry_capacity",
+    "level": 1,
+    "cost": 1000,
+    "money_before": 1000,
+    "money_after": 0,
+    "cap_before": 10,
+    "cap_after": 15,
+    "value_before": 10,
+    "value_after": 15
+   },
+   {
+    "at_s": 233,
+    "id": "harvest_speed",
+    "level": 1,
+    "cost": 1200,
+    "money_before": 1500,
+    "money_after": 300,
+    "cap_before": 15,
+    "cap_after": 15,
+    "value_before": 1,
+    "value_after": 1.25
+   },
+   {
+    "at_s": 273,
+    "id": "carry_capacity",
+    "level": 2,
+    "cost": 1400,
+    "money_before": 1800,
+    "money_after": 400,
+    "cap_before": 15,
+    "cap_after": 20,
+    "value_before": 15,
+    "value_after": 20
+   },
+   {
+    "at_s": 327,
+    "id": "move_speed",
+    "level": 1,
+    "cost": 1400,
+    "money_before": 2400,
+    "money_after": 1000,
+    "cap_before": 20,
+    "cap_after": 20,
+    "value_before": 3,
+    "value_after": 3.2
+   },
+   {
+    "at_s": 382,
+    "id": "pickup_speed",
+    "level": 2,
+    "cost": 1460,
+    "money_before": 3000,
+    "money_after": 1540,
+    "cap_before": 20,
+    "cap_after": 20,
+    "value_before": 1.25,
+    "value_after": 1.5
+   },
+   {
+    "at_s": 388,
+    "id": "corn_price",
+    "level": 1,
+    "cost": 1500,
+    "money_before": 1540,
+    "money_after": 40,
+    "cap_before": 20,
+    "cap_after": 20,
+    "value_before": 100,
+    "value_after": 112
+   },
+   {
+    "at_s": 440,
+    "id": "harvest_speed",
+    "level": 2,
+    "cost": 1780,
+    "money_before": 2280,
+    "money_after": 500,
+    "cap_before": 20,
+    "cap_after": 20,
+    "value_before": 1.25,
+    "value_after": 1.5
+   },
+   {
+    "at_s": 487,
+    "id": "carry_capacity",
+    "level": 3,
+    "cost": 1960,
+    "money_before": 2740,
+    "money_after": 780,
+    "cap_before": 20,
+    "cap_after": 25,
+    "value_before": 20,
+    "value_after": 25
+   },
+   {
+    "at_s": 546,
+    "id": "move_speed",
+    "level": 2,
+    "cost": 2100,
+    "money_before": 3580,
+    "money_after": 1480,
+    "cap_before": 25,
+    "cap_after": 25,
+    "value_before": 3.2,
+    "value_after": 3.4
+   }
+  ],
+  "max_seconds_in_range_before_sold": 0
+ },
+ "results": [
+  {
+   "ok": true,
+   "what": "the Upgrade button opens the panel",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "tapping the pickup_speed card buys exactly one level of it",
+   "detail": "level 0 -> 1"
+  },
+  {
+   "ok": true,
+   "what": "the wallet paid exactly the price shown (1000 cents)",
+   "detail": "1000 -> 0"
+  },
+  {
+   "ok": true,
+   "what": "the panel closes again",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the Upgrade button opens the panel",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "tapping the carry_capacity card buys exactly one level of it",
+   "detail": "level 0 -> 1"
+  },
+  {
+   "ok": true,
+   "what": "the wallet paid exactly the price shown (1000 cents)",
+   "detail": "1000 -> 0"
+  },
+  {
+   "ok": true,
+   "what": "the basket really got bigger",
+   "detail": "10 -> 15"
+  },
+  {
+   "ok": true,
+   "what": "the panel closes again",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the Upgrade button opens the panel",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "tapping the harvest_speed card buys exactly one level of it",
+   "detail": "level 0 -> 1"
+  },
+  {
+   "ok": true,
+   "what": "the wallet paid exactly the price shown (1200 cents)",
+   "detail": "1500 -> 300"
+  },
+  {
+   "ok": true,
+   "what": "the panel closes again",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the Upgrade button opens the panel",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "tapping the carry_capacity card buys exactly one level of it",
+   "detail": "level 1 -> 2"
+  },
+  {
+   "ok": true,
+   "what": "the wallet paid exactly the price shown (1400 cents)",
+   "detail": "1800 -> 400"
+  },
+  {
+   "ok": true,
+   "what": "the basket really got bigger",
+   "detail": "15 -> 20"
+  },
+  {
+   "ok": true,
+   "what": "the panel closes again",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the Upgrade button opens the panel",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "tapping the move_speed card buys exactly one level of it",
+   "detail": "level 0 -> 1"
+  },
+  {
+   "ok": true,
+   "what": "the wallet paid exactly the price shown (1400 cents)",
+   "detail": "2400 -> 1000"
+  },
+  {
+   "ok": true,
+   "what": "the panel closes again",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "after the Move Speed upgrade (3.2) walking is still smooth: per-frame distance stays at the new speed x elapsed time",
+   "detail": "{\"move_speed\":3.2,\"walking_frames\":91,\"ratio_p5\":0.98,\"ratio_p95\":1.01,\"ratio_max\":1.02,\"max_camera_step_px\":5.7}"
+  },
+  {
+   "ok": true,
+   "what": "and the camera does not lurch at the new speed",
+   "detail": "max camera step 5.7 px"
+  },
+  {
+   "ok": true,
+   "what": "the Upgrade button opens the panel",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "tapping the pickup_speed card buys exactly one level of it",
+   "detail": "level 1 -> 2"
+  },
+  {
+   "ok": true,
+   "what": "the wallet paid exactly the price shown (1460 cents)",
+   "detail": "3000 -> 1540"
+  },
+  {
+   "ok": true,
+   "what": "the panel closes again",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the Upgrade button opens the panel",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "tapping the corn_price card buys exactly one level of it",
+   "detail": "level 0 -> 1"
+  },
+  {
+   "ok": true,
+   "what": "the wallet paid exactly the price shown (1500 cents)",
+   "detail": "1540 -> 40"
+  },
+  {
+   "ok": true,
+   "what": "the panel closes again",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the Upgrade button opens the panel",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "tapping the harvest_speed card buys exactly one level of it",
+   "detail": "level 1 -> 2"
+  },
+  {
+   "ok": true,
+   "what": "the wallet paid exactly the price shown (1780 cents)",
+   "detail": "2280 -> 500"
+  },
+  {
+   "ok": true,
+   "what": "the panel closes again",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the Upgrade button opens the panel",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "tapping the carry_capacity card buys exactly one level of it",
+   "detail": "level 2 -> 3"
+  },
+  {
+   "ok": true,
+   "what": "the wallet paid exactly the price shown (1960 cents)",
+   "detail": "2740 -> 780"
+  },
+  {
+   "ok": true,
+   "what": "the basket really got bigger",
+   "detail": "20 -> 25"
+  },
+  {
+   "ok": true,
+   "what": "the panel closes again",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the Upgrade button opens the panel",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "tapping the move_speed card buys exactly one level of it",
+   "detail": "level 1 -> 2"
+  },
+  {
+   "ok": true,
+   "what": "the wallet paid exactly the price shown (2100 cents)",
+   "detail": "3580 -> 1480"
+  },
+  {
+   "ok": true,
+   "what": "the panel closes again",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the tutorial was completed and the farm reached with the stick alone",
+   "detail": "tutorial 120.1 s"
+  },
+  {
+   "ok": true,
+   "what": "a first sale happened",
+   "detail": "33.6 s after entering the farm"
+  },
+  {
+   "ok": true,
+   "what": "at least three upgrades were bought with money earned from sales, through the panel",
+   "detail": "[\"pickup_speed@154s $10\",\"carry_capacity@187s $10\",\"harvest_speed@233s $12\",\"carry_capacity@273s $14\",\"move_speed@327s $14\",\"pickup_speed@382s $14.6\",\"corn_price@388s $15\",\"harvest_speed@440s $17.8\",\"carry_capacity@487s $19.6\",\"move_speed@546s $21\"]"
+  },
+  {
+   "ok": true,
+   "what": "every cent is accounted for: money = sum of sales - sum of prices paid",
+   "detail": "1480 = 16280 - 14800"
+  },
+  {
+   "ok": true,
+   "what": "every purchase took exactly its price from the wallet",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "several sales happened",
+   "detail": "9"
+  },
+  {
+   "ok": true,
+   "what": "no two sales on the same tick",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "all input was the on-screen stick",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the player stayed inside the farm (boundary collision held for the whole session)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "a full basket is sold within 0.7 s of reaching the sell point (no button, no waiting)",
+   "detail": "0.00 s"
+  },
+  {
+   "ok": true,
+   "what": "ledger invariants hold at the end",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "capacity stayed 10",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "no console/page errors",
+   "detail": ""
+  }
+ ],
+ "sales": [
+  {
+   "tick": 4630,
+   "n": 10,
+   "cents": 1000
+  },
+  {
+   "tick": 5639,
+   "n": 10,
+   "cents": 1000
+  },
+  {
+   "tick": 7011,
+   "n": 15,
+   "cents": 1500
+  },
+  {
+   "tick": 8202,
+   "n": 15,
+   "cents": 1500
+  },
+  {
+   "tick": 9818,
+   "n": 20,
+   "cents": 2000
+  },
+  {
+   "tick": 11474,
+   "n": 20,
+   "cents": 2000
+  },
+  {
+   "tick": 13214,
+   "n": 20,
+   "cents": 2240
+  },
+  {
+   "tick": 14640,
+   "n": 20,
+   "cents": 2240
+  },
+  {
+   "tick": 16392,
+   "n": 25,
+   "cents": 2800
+  }
+ ]
+}

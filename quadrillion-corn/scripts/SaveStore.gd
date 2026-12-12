@@ -140,9 +140,6 @@ static func _stage(p: Dictionary, schema: int = 2) -> Dictionary:
 	r = _int(p, "money", 0, Defs.MONEY_MAX)
 	if not r["ok"]: return _err(r["why"])
 	sim.money = int(r["v"])
-	r = _int(p, "carried", 0, sim.capacity)
-	if not r["ok"]: return _err(r["why"])
-	sim.carried = int(r["v"])
 	r = _int(p, "sold", 0, Defs.TOTAL_CORN)
 	if not r["ok"]: return _err(r["why"])
 	sim.sold = int(r["v"])
@@ -181,9 +178,13 @@ static func _stage(p: Dictionary, schema: int = 2) -> Dictionary:
 		return _err("levels do not match the %d upgrades" % Defs.UPGRADES.size())
 	for i in Defs.UPGRADES.size():
 		var lv: Dictionary = Num.from_json_number(p["levels"][i])
-		if not lv["ok"] or int(lv["v"]) < 0 or int(lv["v"]) > 1000:
+		if not lv["ok"] or int(lv["v"]) < 0 or int(lv["v"]) > int(Defs.UPGRADES[i]["max_level"]):
 			return _err("bad upgrade level")
 		sim.levels[i] = int(lv["v"])
+	sim._apply_levels()             # the basket's size follows Carry Capacity: known before "carried" is checked
+	r = _int(p, "carried", 0, sim.capacity)
+	if not r["ok"]: return _err(r["why"])
+	sim.carried = int(r["v"])
 	# picked per area
 	if typeof(p.get("picked")) != TYPE_DICTIONARY:
 		return _err("bad picked")

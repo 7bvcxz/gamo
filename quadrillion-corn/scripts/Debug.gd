@@ -191,6 +191,7 @@ func block() -> Dictionary:
 		"tutorial": {"picked": int(sim.picked.get("tutorial", 0)), "total": int(Defs.AREAS["tutorial"]["count"]), "key_awarded": sim.key_awarded, "has_key": sim.has_key,
 			"gate_open": bool(sim.gates_open.get("tutorial", false)), "completed": bool(sim.completed.get("tutorial", false)), "idle_s": snappedf(float(sim.idle_ticks) * Defs.TICK, 0.1),
 			"hint": (sim.hint().get("kind", null) if not sim.hint().is_empty() else null)},
+		"upgrades": _upgrades_block(sim),
 		"pickup": {"range": Defs.PICKUP_RANGE, "period_ticks": Defs.PICKUP_PERIOD_TICKS, "cooldown_ticks": sim.pickup_cd, "target_drop": sim.pickup_target, "basket_blocked": sim.basket_blocked,
 			"auto_bank": bool(Defs.AREAS[sim.area]["auto_bank"]), "pickups": sim.pickups_auto, "ears_drawn": view.ears_drawn},
 		"collision": {"inside_bounds": inside, "last_correction": snappedf(sim.last_correction, 0.0001), "corrections": sim.corrections, "player_radius": Defs.PLAYER_RADIUS},
@@ -206,6 +207,15 @@ func block() -> Dictionary:
 		"events": ev_log.slice(maxi(0, ev_log.size() - 24)),
 		"unimplemented": UNIMPLEMENTED,
 	}
+
+
+func _upgrades_block(sim) -> Array:
+	var out: Array = []
+	for i in Defs.UPGRADES.size():
+		var id: String = Defs.UPGRADES[i]["id"]
+		out.append({"id": id, "level": int(sim.levels[i]), "value": sim.stat(id), "next_cost": sim.upgrade_cost(i), "can_buy": sim.can_buy(i)})
+	out.append({"wasted_damage": sim.wasted_damage, "purchases": sim.purchases})
+	return out
 
 
 func _v(a: Vector2) -> Array:

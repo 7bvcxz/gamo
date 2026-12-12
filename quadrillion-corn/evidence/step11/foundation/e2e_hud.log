@@ -1,0 +1,134 @@
+ok    phone_640x360: the ring is shown on a touch device
+ok    phone_640x360: the tutorial HUD shows neither wallet nor Upgrade
+ok    phone_640x360: Area Corn and the stick zone are on the screen
+ok    phone_640x360: the ring is a comfortable thumb (56 css px radius)
+ok    phone_640x360: pushing the ring right walks right on screen  moved 132,0 px
+ok    phone_640x360: pushing up walks up the screen  moved -0,-121 px
+ok    phone_640x360: a 37-degree push walks about 37 degrees (analog 360), got 37
+ok    phone_640x360: lifting the thumb stops the player  0.00 px drift
+ok    phone_640x360: a half push is slower than a full push  55 vs 114 px
+ok    phone_640x360: a touch cancel lets the stick go and the player stops  active before true, after false, drift 0.00
+ok    phone_640x360: window blur (focus loss) lets the stick go and the player stops  active before true, after false, drift 0.00
+ok    phone_640x360: the tab going to the background lets the stick go and the player stops  active before true, after false, drift 0.00
+ok    phone_640x360: a resize mid-hold keeps the stick held  vec -1.00,0.04
+ok    phone_640x360: after the resize the HUD is still on screen
+ok    phone_640x360: the farm HUD shows the wallet and Upgrade
+ok    phone_640x360: the Upgrade hit area is a comfortable 64 x 44 css px
+ok    phone_640x360: Upgrade sits directly under the wallet
+ok    phone_640x360: with the stick held the player is walking
+ok    phone_640x360: tapping Upgrade with the second finger opens the panel
+ok    phone_640x360: while the panel is open the held thumb does not walk the player  0.00 px
+ok    phone_640x360: a tap outside the panel closes it
+ok    phone_640x360: a stick drag that crosses Upgrade does not press it (finger ownership)
+ok    phone_640x360: no console/page errors
+ok    phone_844x390: the ring is shown on a touch device
+ok    phone_844x390: the tutorial HUD shows neither wallet nor Upgrade
+ok    phone_844x390: Area Corn and the stick zone are on the screen
+ok    phone_844x390: the ring is a comfortable thumb (56 css px radius)
+ok    phone_844x390: pushing the ring right walks right on screen  moved 123,0 px
+ok    phone_844x390: pushing up walks up the screen  moved 0,-131 px
+ok    phone_844x390: a 37-degree push walks about 37 degrees (analog 360), got 37
+ok    phone_844x390: lifting the thumb stops the player  0.00 px drift
+ok    phone_844x390: a half push is slower than a full push  57 vs 113 px
+ok    phone_844x390: a touch cancel lets the stick go and the player stops  active before true, after false, drift 0.00
+ok    phone_844x390: window blur (focus loss) lets the stick go and the player stops  active before true, after false, drift 0.00
+ok    phone_844x390: the tab going to the background lets the stick go and the player stops  active before true, after false, drift 0.00
+ok    phone_844x390: a resize mid-hold keeps the stick held  vec -1.00,0.04
+ok    phone_844x390: after the resize the HUD is still on screen
+ok    phone_844x390: the farm HUD shows the wallet and Upgrade
+ok    phone_844x390: the Upgrade hit area is a comfortable 69 x 44 css px
+ok    phone_844x390: Upgrade sits directly under the wallet
+ok    phone_844x390: with the stick held the player is walking
+ok    phone_844x390: tapping Upgrade with the second finger opens the panel
+ok    phone_844x390: while the panel is open the held thumb does not walk the player  0.00 px
+ok    phone_844x390: a tap outside the panel closes it
+ok    phone_844x390: a stick drag that crosses Upgrade does not press it (finger ownership)
+ok    phone_844x390: no console/page errors
+ok    phone_915x412: the ring is shown on a touch device
+ok    phone_915x412: the tutorial HUD shows neither wallet nor Upgrade
+ok    phone_915x412: Area Corn and the stick zone are on the screen
+ok    phone_915x412: the ring is a comfortable thumb (56 css px radius)
+ok    phone_915x412: pushing the ring right walks right on screen  moved 125,0 px
+ok    phone_915x412: pushing up walks up the screen  moved -0,-128 px
+ok    phone_915x412: a 37-degree push walks about 37 degrees (analog 360), got 37
+ok    phone_915x412: lifting the thumb stops the player  0.00 px drift
+ok    phone_915x412: a half push is slower than a full push  57 vs 113 px
+ok    phone_915x412: a touch cancel lets the stick go and the player stops  active before true, after false, drift 0.00
+ok    phone_915x412: window blur (focus loss) lets the stick go and the player stops  active before true, after false, drift 0.00
+ok    phone_915x412: the tab going to the background lets the stick go and the player stops  active before true, after false, drift 0.00
+ok    phone_915x412: a resize mid-hold keeps the stick held  vec -1.00,0.03
+ok    phone_915x412: after the resize the HUD is still on screen
+ok    phone_915x412: the farm HUD shows the wallet and Upgrade
+ok    phone_915x412: the Upgrade hit area is a comfortable 73 x 44 css px
+ok    phone_915x412: Upgrade sits directly under the wallet
+ok    phone_915x412: with the stick held the player is walking
+ok    phone_915x412: tapping Upgrade with the second finger opens the panel
+ok    phone_915x412: while the panel is open the held thumb does not walk the player  0.00 px
+ok    phone_915x412: a tap outside the panel closes it
+ok    phone_915x412: a stick drag that crosses Upgrade does not press it (finger ownership)
+ok    phone_915x412: no console/page errors
+ok    ultrawide_1260x540: the ring is shown on a touch device
+ok    ultrawide_1260x540: the tutorial HUD shows neither wallet nor Upgrade
+ok    ultrawide_1260x540: Area Corn and the stick zone are on the screen
+ok    ultrawide_1260x540: the ring is a comfortable thumb (56 css px radius)
+ok    ultrawide_1260x540: pushing the ring right walks right on screen  moved 152,0 px
+ok    ultrawide_1260x540: pushing up walks up the screen  moved 0,-145 px
+ok    ultrawide_1260x540: a 37-degree push walks about 37 degrees (analog 360), got 37
+ok    ultrawide_1260x540: lifting the thumb stops the player  0.00 px drift
+ok    ultrawide_1260x540: a half push is slower than a full push  66 vs 135 px
+ok    ultrawide_1260x540: a touch cancel lets the stick go and the player stops  active before true, after false, drift 0.00
+ok    ultrawide_1260x540: window blur (focus loss) lets the stick go and the player stops  active before true, after false, drift 0.00
+ok    ultrawide_1260x540: the tab going to the background lets the stick go and the player stops  active before true, after false, drift 0.00
+ok    ultrawide_1260x540: a resize mid-hold keeps the stick held  vec -1.00,0.03
+ok    ultrawide_1260x540: after the resize the HUD is still on screen
+ok    ultrawide_1260x540: the farm HUD shows the wallet and Upgrade
+ok    ultrawide_1260x540: the Upgrade hit area is a comfortable 96 x 44 css px
+ok    ultrawide_1260x540: Upgrade sits directly under the wallet
+ok    ultrawide_1260x540: with the stick held the player is walking
+ok    ultrawide_1260x540: tapping Upgrade with the second finger opens the panel
+ok    ultrawide_1260x540: while the panel is open the held thumb does not walk the player  0.00 px
+ok    ultrawide_1260x540: a tap outside the panel closes it
+ok    ultrawide_1260x540: a stick drag that crosses Upgrade does not press it (finger ownership)
+ok    ultrawide_1260x540: no console/page errors
+ok    tablet_1024x768: the ring is shown on a touch device
+ok    tablet_1024x768: the tutorial HUD shows neither wallet nor Upgrade
+ok    tablet_1024x768: Area Corn and the stick zone are on the screen
+ok    tablet_1024x768: the ring is a comfortable thumb (58 css px radius)
+ok    tablet_1024x768: pushing the ring right walks right on screen  moved 164,-0 px
+ok    tablet_1024x768: pushing up walks up the screen  moved -0,-159 px
+ok    tablet_1024x768: a 37-degree push walks about 37 degrees (analog 360), got 37
+ok    tablet_1024x768: lifting the thumb stops the player  0.00 px drift
+ok    tablet_1024x768: a half push is slower than a full push  71 vs 147 px
+ok    tablet_1024x768: a touch cancel lets the stick go and the player stops  active before true, after false, drift 0.00
+ok    tablet_1024x768: window blur (focus loss) lets the stick go and the player stops  active before true, after false, drift 0.00
+ok    tablet_1024x768: the tab going to the background lets the stick go and the player stops  active before true, after false, drift 0.00
+ok    tablet_1024x768: a resize mid-hold keeps the stick held  vec 0.53,0.85
+ok    tablet_1024x768: after the resize the HUD is still on screen
+ok    tablet_1024x768: the farm HUD shows the wallet and Upgrade
+ok    tablet_1024x768: the Upgrade hit area is a comfortable 102 x 44 css px
+ok    tablet_1024x768: Upgrade sits directly under the wallet
+ok    tablet_1024x768: with the stick held the player is walking
+ok    tablet_1024x768: tapping Upgrade with the second finger opens the panel
+ok    tablet_1024x768: while the panel is open the held thumb does not walk the player  0.00 px
+ok    tablet_1024x768: a tap outside the panel closes it
+ok    tablet_1024x768: a stick drag that crosses Upgrade does not press it (finger ownership)
+ok    tablet_1024x768: no console/page errors
+ok    portrait 390x844: the rotate-device card holds the game
+ok    portrait: no console errors
+ok    desktop: the ring is shown (a mouse player can use it)
+ok    desktop: the arrow keys walk the player  123 px
+ok    desktop: WASD diagonal works
+ok    desktop: no console errors
+
+measured touch targets:
+┌────────────────────┬─────────────────┬─────────────────┬─────────────────┐
+│ (index)            │ ring_radius_css │ upgrade_hit_css │ css_per_game_px │
+├────────────────────┼─────────────────┼─────────────────┼─────────────────┤
+│ phone_640x360      │ 56              │ '64x44'         │ 0.667           │
+│ phone_844x390      │ 56              │ '69x44'         │ 0.723           │
+│ phone_915x412      │ 56              │ '73x44'         │ 0.763           │
+│ ultrawide_1260x540 │ 56              │ '96x44'         │ 1               │
+│ tablet_1024x768    │ 58              │ '102x44'        │ 1.067           │
+└────────────────────┴─────────────────┴─────────────────┴─────────────────┘
+
+121/121 passed  (http://localhost:8861/quadrillion-corn/)

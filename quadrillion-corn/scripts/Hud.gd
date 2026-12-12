@@ -9,11 +9,13 @@ extends CanvasLayer
 
 const Defs = preload("res://scripts/Defs.gd")
 const Fmt = preload("res://scripts/Fmt.gd")
+const Stats = preload("res://scripts/Stats.gd")
 const HudStyle = preload("res://scripts/HudStyle.gd")
 const StickLib = preload("res://scripts/Stick.gd")
 
 signal upgrade_toggled(open: bool)
 signal reset_confirmed
+signal buy_requested(index: int)
 
 var stick: StickLib = StickLib.new()
 var panel_open: bool = false
@@ -122,12 +124,15 @@ func layout() -> void:
 	var min_r: float = 56.0 / maxf(css_per_px, 0.01)
 	stick.layout(view_size, insets, min_r)
 	# the panel: centred, rows sized to fit the shorter screens
-	var rows: int = Defs.UPGRADES.size()
+	# the upgrades are a grid of tappable cards, two columns: every card is a button big enough for a thumb
+	var cols: int = 2
+	var rows: int = int(ceil(float(Defs.UPGRADES.size()) / float(cols)))
 	var head: float = 34.0
 	var avail: float = view_size.y - (mt + insets.z + m) - 4.0
-	var row_h: float = clampf((avail - head - HudStyle.PAD * 2.0) / float(rows), 18.0, 30.0)
-	var ph: float = head + row_h * float(rows) + HudStyle.PAD * 2.0
-	var pw: float = minf(view_size.x - ml - mr, 440.0)
+	var min_card: float = Defs.MIN_TOUCH_CSS_PX / maxf(css_per_px, 0.01)        # a card is a button: at least a thumb tall
+	var row_h: float = clampf((avail - head - HudStyle.PAD * (float(rows) + 1.0)) / float(rows), min_card, maxf(66.0, min_card))
+	var ph: float = head + (row_h + HudStyle.PAD) * float(rows) + HudStyle.PAD
+	var pw: float = minf(view_size.x - ml - mr, 560.0)
 	r_panel = Rect2((view_size.x - pw) * 0.5, maxf(mt, (view_size.y - ph) * 0.5), pw, ph)
 	r_close = Rect2(r_panel.end.x - 30.0, r_panel.position.y + 4.0, 26.0, 26.0)
 	r_close_hit = _hit_pad(r_close)
@@ -136,12 +141,24 @@ func layout() -> void:
 	r_reset = Rect2(r_sound.position.x - 100.0, r_sound.position.y, 94.0, 26.0)
 	r_reset_hit = _hit_pad(r_reset)
 	_row_h = row_h
+	r_cards.clear()
+	r_card_hits.clear()
+	var cw: float = (pw - HudStyle.PAD * float(cols + 1)) / float(cols)
+	for k in Defs.UPGRADES.size():
+		var cx: float = r_panel.position.x + HudStyle.PAD + float(k % cols) * (cw + HudStyle.PAD)
+		var cy: float = r_panel.position.y + head + HudStyle.PAD + float(k / cols) * (row_h + HudStyle.PAD)
+		var rc := Rect2(cx, cy, cw, row_h)
+		r_cards.append(rc)
+		r_card_hits.append(rc)            # the card IS the button: it already fills its cell
 	_dirty = true
 	if _canvas != null:
 		_canvas.queue_redraw()
 
 
 var _row_h: float = 24.0
+var r_cards: Array = []             # Rect2 per Defs.UPGRADES entry (the card, which is also its hit area)
+var r_card_hits: Array = []
+var _card_flash: Dictionary = {}    # upgrade index -> time it was bought (a short flash)
 
 
 func _counts_text() -> String:
@@ -232,7 +249,7 @@ func refresh(player_screen: Vector2) -> void:
 	if _reset_armed_msec > 0 and not reset_armed():
 		_reset_armed_msec = -1
 		_redraw()
-	var sig: int = hash([sim.area_picked(), sim.area_total(), sim.money, sim.carried, sim.capacity, panel_open, stick.finger, stick.knob, stick_visible, int(player_screen.x / 2.0), int(player_screen.y / 2.0), sim.area, sim.has_key, int(Time.get_ticks_msec() / 40) if sim.has_key else 0])
+	var sig: int = hash([sim.area_picked(), sim.area_total(), sim.money, sim.carried, sim.capacity, panel_open, stick.finger, stick.knob, stick_visible, int(player_screen.x / 2.0), int(player_screen.y / 2.0), sim.area, sim.has_key, int(Time.get_ticks_msec() / 40) if sim.has_key else 0, sim.levels, int(Time.get_ticks_msec() / 60) if not _card_flash.is_empty() else 0])
 	carry_at = player_screen
 	if sig != _sig:
 		_sig = sig
@@ -312,6 +329,10 @@ func _press(index: int, pos: Vector2) -> bool:
 		if r_sound_hit.has_point(pos):
 			_owned[index] = "sound"
 			return true
+		for k in r_card_hits.size():
+			if (r_card_hits[k] as Rect2).has_point(pos):
+				_owned[index] = "card:%d" % k
+				return true
 		# the panel is modal: its close button, or a tap outside it, closes it;
 		# a tap on the panel itself is swallowed
 		if r_close_hit.has_point(pos) or not r_panel.has_point(pos):
@@ -347,6 +368,12 @@ func _release(index: int, pos: Vector2) -> bool:
 			if au != null:
 				au.set_muted(not au.muted)
 				_sfx("ui_tap")
+			_redraw()
+		elif what.begins_with("card:"):
+			var k: int = int(what.substr(5))
+			if k >= 0 and k < r_card_hits.size() and (r_card_hits[k] as Rect2).has_point(pos):
+				buy_requested.emit(k)             # a press and a release on the same card: one purchase, no confirmation
+				_card_flash[k] = Time.get_ticks_msec()
 			_redraw()
 		elif what == "upgrade" and r_upgrade_hit.has_point(pos):
 			set_panel(true)
@@ -447,29 +474,38 @@ func _paint_panel(c: Node2D) -> void:
 	HudStyle.draw_text(c, _font, Vector2(r_sound.position.x, r_sound.position.y + 19.0), "Sound: Off" if is_muted else "Sound: On", HudStyle.FONT_SMALL, HudStyle.INK if is_muted else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r_sound.size.x)
 	HudStyle.draw_box(c, r_close, HudStyle.BUTTON_OFF_BOX)
 	HudStyle.draw_text(c, _font, Vector2(r_close.position.x, r_close.position.y + 19.0), "X", HudStyle.FONT_NORMAL, HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_close.size.x)
-	var y: float = r_panel.position.y + 34.0 + HudStyle.PAD
-	var i: int = 0
-	for u: Dictionary in Defs.UPGRADES:
-		var row := Rect2(r_panel.position.x + HudStyle.PAD, y, r_panel.size.x - HudStyle.PAD * 2.0, _row_h)
-		if i % 2 == 0:
-			c.draw_rect(row, Color(HudStyle.TRACK.r, HudStyle.TRACK.g, HudStyle.TRACK.b, 0.45))
-		HudStyle.draw_text(c, _font, Vector2(row.position.x + 6.0, row.position.y + _row_h * 0.5 + 5.0), u["name"], HudStyle.FONT_SMALL + 1, HudStyle.INK)
-		HudStyle.draw_text(c, _font, Vector2(row.position.x, row.position.y + _row_h * 0.5 + 5.0), _value_text(u), HudStyle.FONT_SMALL + 1, HudStyle.INK_DIM, HORIZONTAL_ALIGNMENT_RIGHT, row.size.x - 6.0)
-		y += _row_h
-		i += 1
+	for k in Defs.UPGRADES.size():
+		_paint_card(c, k)
 
 
-## The stat's current value, from the data table. Levels are all 0 until Step 11.
-func _value_text(u: Dictionary) -> String:
-	var v: Variant = u["base"]
-	match u["id"]:
-		"corn_price":
-			return Fmt.money(int(v))
-		"harvest_speed", "pickup_speed":
-			return "%.1f/s" % float(v)
-		"move_speed":
-			return "%.1f" % float(v)
-	return Fmt.commas(int(v))
+## One upgrade: its name and level, what it is now and what it will be, and the price. Green and tappable when the
+## wallet can pay, grey when it cannot, "MAX" when there is nothing left to buy. A bought card flashes for a moment.
+func _paint_card(c: Node2D, k: int) -> void:
+	var u: Dictionary = Defs.UPGRADES[k]
+	var r: Rect2 = r_cards[k]
+	var lv: int = int(sim.levels[k])
+	var cost: int = sim.upgrade_cost(k)
+	var affordable: bool = sim.can_buy(k)
+	var maxed: bool = cost < 0
+	var flash: float = 0.0
+	if _card_flash.has(k):
+		flash = clampf(1.0 - float(Time.get_ticks_msec() - int(_card_flash[k])) / 450.0, 0.0, 1.0)
+	HudStyle.draw_box(c, r.grow(2.0 * flash), HudStyle.BUTTON_BOX if affordable else HudStyle.PANEL_BOX)
+	var ink: Color = Color.WHITE if affordable else HudStyle.INK
+	var dim: Color = Color(1, 1, 1, 0.85) if affordable else HudStyle.INK_DIM
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 9.0, r.position.y + 17.0), u["name"], HudStyle.FONT_SMALL, ink)
+	HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + 17.0), "Lv %d" % lv, HudStyle.FONT_SMALL - 1, dim, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 9.0)
+	var now_t: String = Stats.text(u["id"], lv)
+	var line: String = now_t if maxed else "%s  >  %s" % [now_t, Stats.text(u["id"], lv + 1)]
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 9.0, r.position.y + r.size.y * 0.5 + 9.0), line, HudStyle.FONT_NORMAL, ink)
+	var price: String = "MAX" if maxed else Fmt.money(cost)
+	HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + r.size.y - 9.0), price, HudStyle.FONT_SMALL, ink if (affordable or maxed) else Color("#a03a1a"), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 9.0)
+	# level pips along the bottom edge: how far this upgrade is from its maximum
+	var pips: int = int(u["max_level"])
+	var pw: float = (r.size.x - 18.0 - 70.0) / float(pips)
+	for q in pips:
+		var pr := Rect2(r.position.x + 9.0 + float(q) * pw, r.end.y - 11.0, maxf(pw - 1.5, 1.0), 3.0)
+		c.draw_rect(pr, (Color(1, 1, 1, 0.95) if affordable else HudStyle.FILL) if q < lv else Color(0, 0, 0, 0.15))
 
 
 ## Normalised rectangles for the browser tests (fractions of the view).
@@ -479,4 +515,5 @@ func rects() -> Dictionary:
 		"upgrade_visual": n.call(r_upgrade) if show_upgrade else null,
 		"stick_zone": n.call(stick.zone), "stick": [stick.home.x / view_size.x, stick.home.y / view_size.y, stick.radius / view_size.x],
 		"panel": n.call(r_panel), "close": n.call(r_close_hit), "sound": n.call(r_sound_hit), "reset": n.call(r_reset_hit), "reset_armed": reset_armed(), "notice": _notice, "stick_visible": stick_visible or forced, "panel_open": panel_open,
-		"stick_vec": [stick.vector.x, stick.vector.y], "stick_active": stick.active(), "css_per_px": css_per_px}
+		"stick_vec": [stick.vector.x, stick.vector.y], "stick_active": stick.active(), "css_per_px": css_per_px,
+		"cards": r_cards.map(func(r: Rect2) -> Array: return n.call(r))}

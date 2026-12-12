@@ -12,6 +12,7 @@ const AreaGen = preload("res://scripts/AreaGen.gd")
 const Iso = preload("res://scripts/Iso.gd")
 const Num = preload("res://scripts/Num.gd")
 const Fmt = preload("res://scripts/Fmt.gd")
+const Stats = preload("res://scripts/Stats.gd")
 
 var tick: int = 0
 var world: World = World.new()
@@ -61,7 +62,10 @@ var swings: int = 0
 var whiffs: int = 0
 var pickups_auto: int = 0
 var _drop_cells: Dictionary = {}        # Vector2i cell -> Array of drop ids lying in it: pickup never scans every ear
-var levels: Array = [0, 0, 0, 0, 0, 0, 0, 0]   # one per Defs.UPGRADES entry; prices/effects are Step 11
+var levels: Array = [0, 0, 0, 0, 0, 0, 0, 0]   # one per Defs.UPGRADES entry (Stats.gd turns a level into a value)
+var mods: Dictionary = {}               # stat id -> additive modifier from equipment/talents (Steps 12, 15); empty until then
+var purchases: int = 0                  # upgrades bought this session (debug/metrics)
+var wasted_damage: int = 0              # damage beyond a plant's HP: discarded on purpose, never banked (debug/metrics)
 var _move: Vector2 = Vector2.ZERO
 var _events: Array = []
 var _since_step: float = 0.0
@@ -97,7 +101,7 @@ func step() -> void:
 		# cover the same number of pixels per second. The step is turned into world
 		# units through the camera's inverse (the world is rotated and squashed).
 		Iso.load_spec()
-		var step: Vector2 = Iso.to_world(_move * (Defs.PLAYER_SPEED * Iso.px_per_unit * Defs.TICK))
+		var step: Vector2 = Iso.to_world(_move * (float(stat("move_speed")) * Iso.px_per_unit * Defs.TICK))
 		var before: Vector2 = pos
 		pos = world.slide(area, pos, step, Defs.PLAYER_RADIUS, bool(gates_open.get(area, false)))
 		var moved: float = pos.distance_to(before)
@@ -347,50 +351,66 @@ func _run_harvest() -> void:
 		return
 	if harvest_cd > 0:
 		return
-	var target: Dictionary = _choose_plant()
-	if target.is_empty():
+	var targets: Array = _choose_plants(int(stat("harvest_amount")))
+	if targets.is_empty():
 		harvest_target = -1
 		return
-	harvest_target = int(target["i"])
-	harvest_cd = Defs.HARVEST_PERIOD_TICKS
+	harvest_target = int(targets[0]["i"])
+	harvest_cd = Stats.period_ticks(float(stat("harvest_speed")))
 	swings += 1
-	_swing = {"i": int(target["i"]), "uid": int(target["uid"]), "due": tick + Defs.HARVEST_HIT_DELAY_TICKS, "pos": target["pos"], "variant": int(target["variant"])}
-	emit({"t": "swing", "pos": target["pos"], "uid": int(target["uid"]), "from": pos})
+	var ts: Array = []
+	for t: Dictionary in targets:
+		ts.append({"i": int(t["i"]), "uid": int(t["uid"]), "pos": t["pos"], "variant": int(t["variant"])})
+	_swing = {"targets": ts, "due": tick + Defs.HARVEST_HIT_DELAY_TICKS}
+	emit({"t": "swing", "pos": targets[0]["pos"], "uid": int(targets[0]["uid"]), "from": pos, "n": ts.size()})
 
 
-func _choose_plant() -> Dictionary:
+## Up to `n` standing plants for one action: the plant already being worked on first (so a target is not changed
+## mid-plant), then the nearest others (plants_near is nearest first, then by id: the choice is stable).
+func _choose_plants(n: int) -> Array:
+	var out: Array = []
 	var near: Array = world.plants_near(area, pos, Defs.HARVEST_RANGE)
-	var first: Dictionary = {}
 	for p: Dictionary in near:
-		if p["cut"]:
+		if not p["cut"] and int(p["i"]) == harvest_target:
+			out.append(p)
+			break
+	for p: Dictionary in near:
+		if out.size() >= n:
+			break
+		if p["cut"] or (not out.is_empty() and int(p["i"]) == int(out[0]["i"])):
 			continue
-		if int(p["i"]) == harvest_target:
-			return p              # keep the plant we were already working on
-		if first.is_empty():
-			first = p             # plants_near is nearest first, then id
-	return first
+		out.append(p)
+	return out
 
 
 func _land_hit() -> void:
 	var sw: Dictionary = _swing
 	_swing = {}
-	var uid: int = int(sw["uid"])
-	var i: int = int(sw["i"])
-	var at: Vector2 = sw["pos"]
-	if pos.distance_to(at) > Defs.HARVEST_RANGE + Defs.HARVEST_REACH_SLACK or world.is_cut(area, AreaGen.cell_of_plant(world.info(area), i)):
+	var dmg: int = int(stat("harvest_damage"))
+	var landed: int = 0
+	for t: Dictionary in sw["targets"]:
+		var uid: int = int(t["uid"])
+		var i: int = int(t["i"])
+		var at: Vector2 = t["pos"]
+		if pos.distance_to(at) > Defs.HARVEST_RANGE + Defs.HARVEST_REACH_SLACK or world.is_cut(area, AreaGen.cell_of_plant(world.info(area), i)):
+			continue
+		landed += 1
+		hits += 1
+		idle_ticks = 0
+		var hp: int = hp_of(uid)
+		var left: int = hp - dmg
+		if left < 0:
+			wasted_damage += -left          # damage beyond the plant's HP is discarded: no hidden bonus (design/PROGRESSION.md)
+		emit({"t": "hit", "pos": at, "uid": uid, "variant": int(t["variant"]), "hp": maxi(left, 0), "max": int(Defs.AREAS[area]["hp"]), "dmg": dmg})
+		if left > 0:
+			hp_left[uid] = left
+		else:
+			hp_left.erase(uid)
+			cut_plant(i)
+	if landed == 0:
 		whiffs += 1
 		harvest_cd = mini(harvest_cd, 3)     # nothing was hit: look for a new target almost at once
-		emit({"t": "whiff", "pos": at, "uid": uid})
-		return
-	hits += 1
-	idle_ticks = 0
-	var left: int = hp_of(uid) - Defs.HARVEST_DAMAGE
-	emit({"t": "hit", "pos": at, "uid": uid, "variant": int(sw["variant"]), "hp": maxi(left, 0), "max": int(Defs.AREAS[area]["hp"])})
-	if left > 0:
-		hp_left[uid] = left
-		return
-	hp_left.erase(uid)
-	cut_plant(i)
+		emit({"t": "whiff", "pos": sw["targets"][0]["pos"], "uid": int(sw["targets"][0]["uid"])})
 
 
 ## Pickup: every PICKUP_PERIOD_TICKS, take the nearest ear in reach. Independent of harvest.
@@ -401,34 +421,42 @@ func _run_pickup() -> void:
 	if pickup_cd > 0:
 		pickup_cd -= 1
 		return
-	var d: Dictionary = nearest_drop(pos, Defs.PICKUP_RANGE)
-	if d.is_empty():
+	var d0: Dictionary = nearest_drop(pos, Defs.PICKUP_RANGE)
+	if d0.is_empty():
 		pickup_target = -1
 		basket_blocked = false
 		return
-	pickup_target = int(d["id"])
-	if bool(Defs.AREAS[area]["auto_bank"]):
-		if bank(int(d["id"])):
-			pickup_cd = Defs.PICKUP_PERIOD_TICKS
-			pickups_auto += 1
-		return
-	if carried >= capacity:
-		basket_blocked = true
-		if tick >= _full_notice:
-			_full_notice = tick + Defs.FULL_NOTICE_TICKS
-			emit({"t": "full", "pos": pos})
-		return
-	basket_blocked = false
-	if pick_up(int(d["id"])):
-		pickup_cd = Defs.PICKUP_PERIOD_TICKS
+	pickup_target = int(d0["id"])
+	var bank_here: bool = bool(Defs.AREAS[area]["auto_bank"])
+	# one ACTION takes up to `pickup_amount` ears (each its own atomic transfer, nearest first), stopping at a full basket
+	var took: int = 0
+	var want: int = int(stat("pickup_amount"))
+	while took < want:
+		var d: Dictionary = nearest_drop(pos, Defs.PICKUP_RANGE)
+		if d.is_empty():
+			break
+		if not bank_here and carried >= capacity:
+			basket_blocked = true
+			if took == 0 and tick >= _full_notice:
+				_full_notice = tick + Defs.FULL_NOTICE_TICKS
+				emit({"t": "full", "pos": pos})
+			break
+		basket_blocked = false
+		if not (bank(int(d["id"])) if bank_here else pick_up(int(d["id"]))):
+			break
+		took += 1
 		pickups_auto += 1
+	if took > 0:
+		pickup_cd = Stats.period_ticks(float(stat("pickup_speed")))
 
 
 ## Sells everything carried at `unit_cents` each. Returns the cents earned, or -1
 ## and changes nothing if the wallet could not hold it.
-func sell(unit_cents: int = Defs.CORN_UNIT_CENTS) -> int:
+func sell(unit_cents: int = -1) -> int:
 	if carried <= 0:
 		return 0
+	if unit_cents < 0:
+		unit_cents = int(stat("corn_price"))            # the price paid for one ear: Corn Price level (+ modifiers)
 	var value: Dictionary = Num.mul(carried, unit_cents, Defs.MONEY_MAX)
 	if not value["ok"]:
 		return -1
@@ -444,8 +472,49 @@ func sell(unit_cents: int = Defs.CORN_UNIT_CENTS) -> int:
 	carried = 0
 	idle_ticks = 0
 	blocked_ticks = 0
-	emit({"t": "sale", "pos": pos, "text": Fmt.money(int(value["v"])), "n": n_sold, "cents": int(value["v"]), "to": sell_point(area)})
+	emit({"t": "sale", "pos": pos, "text": Fmt.money(int(value["v"])), "n": n_sold, "cents": int(value["v"]), "unit": unit_cents, "to": sell_point(area)})
 	return int(value["v"])
+
+
+# --- the upgrades ---------------------------------------------------------------------------------
+## The value of a stat right now: its level's value plus any modifiers, clamped (Stats.gd).
+func stat(id: String) -> Variant:
+	return Stats.value(id, int(levels[Stats.index_of(id)]), mods)
+
+
+func level_of(id: String) -> int:
+	return int(levels[Stats.index_of(id)])
+
+
+func upgrade_cost(i: int) -> int:
+	return Stats.cost(Defs.UPGRADES[i]["id"], int(levels[i]))
+
+
+func can_buy(i: int) -> bool:
+	if i < 0 or i >= levels.size():
+		return false
+	var c: int = upgrade_cost(i)
+	return c >= 0 and money >= c
+
+
+## Buys one level of upgrade `i`. All or nothing: the wallet pays exactly the price and the level rises by one, or
+## nothing changes. No confirmation (an ordinary purchase is never destructive). Maxed or unaffordable -> false.
+func buy(i: int) -> bool:
+	if not can_buy(i):
+		return false
+	var c: int = upgrade_cost(i)
+	money -= c
+	levels[i] = int(levels[i]) + 1
+	purchases += 1
+	_apply_levels()
+	idle_ticks = 0
+	emit({"t": "upgrade", "i": i, "id": Defs.UPGRADES[i]["id"], "level": int(levels[i]), "cost": c})
+	return true
+
+
+## Derived state that lives on the sim: the basket's size follows Carry Capacity.
+func _apply_levels() -> void:
+	capacity = int(stat("carry_capacity"))
 
 
 ## The one place an area sells (world position), or the player's feet if the area has none.
@@ -466,7 +535,7 @@ func _run_sell() -> void:
 		return
 	if pos.distance_to(inf["sell"]["pos"]) > float(inf["sell"]["range"]):
 		return
-	var cents: int = sell(Defs.CORN_UNIT_CENTS)
+	var cents: int = sell()
 	if cents > 0:
 		sales += 1
 		sell_cd = Defs.SELL_COOLDOWN_TICKS
@@ -510,6 +579,9 @@ func check_invariants() -> Array:
 			bad.append("hp record for plant %d which is cut or does not exist" % int(uid))
 		elif int(hp_left[uid]) < 1 or int(hp_left[uid]) >= int(Defs.AREAS[an]["hp"]):
 			bad.append("hp record %d for plant %d is not a damaged plant" % [int(hp_left[uid]), int(uid)])
+	for i in Defs.UPGRADES.size():
+		if int(levels[i]) < 0 or int(levels[i]) > int(Defs.UPGRADES[i]["max_level"]):
+			bad.append("upgrade %s at level %d outside 0..%d" % [Defs.UPGRADES[i]["id"], int(levels[i]), int(Defs.UPGRADES[i]["max_level"])])
 	var tut_total: int = int(Defs.AREAS["tutorial"]["count"])
 	if key_awarded != (int(picked.get("tutorial", 0)) >= tut_total):
 		bad.append("key: awarded=%s but %d of %d tutorial corn picked" % [key_awarded, int(picked.get("tutorial", 0)), tut_total])
@@ -564,6 +636,8 @@ func adopt(other: Object) -> void:
 	basket_blocked = false
 	_rebuild_drop_index()
 	levels = other.levels
+	mods = other.mods
+	_apply_levels()
 	_since_step = 0.0
 	_events.clear()
 

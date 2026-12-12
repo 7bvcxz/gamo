@@ -117,7 +117,7 @@ const AREAS := {
 		# The sell point (Step 10): the player standing within `range` of `pos` with corn in the basket sells it all, $1 a
 		# unit, by itself. It sits in the yard in front of the cottage, a few steps from where the player arrives, so the
 		# first sale comes quickly. [draft] position and range.
-		"sell": {"pos": Vector2(236.5, 51.4), "range": 2.1}},
+		"sell": {"pos": Vector2(236.5, 51.4), "range": 2.7}},
 	"test_plot": {"id": 90, "origin": Vector2i(40, 0), "size": Vector2i(64, 48), "count": 3000, "seed": 7002,
 		"enclosed": true, "start": Vector2(72.0, 46.0),
 		"hp": NORMAL_CORN_HP, "auto_bank": false},
@@ -179,15 +179,20 @@ const MIN_TOUCH_CSS_PX := 44.0
 ## earlier steps' confirmed numbers; prices and curves arrive in Step 11 and are
 ## NOT here. `unit` is only for display.
 const UPGRADES := [
-	{"id": "harvest_speed", "name": "Harvest Speed", "base": 1.0, "unit": "/s"},
-	{"id": "harvest_amount", "name": "Harvest Amount", "base": 1, "unit": ""},
-	{"id": "harvest_damage", "name": "Harvest Damage", "base": 1, "unit": ""},
-	{"id": "corn_price", "name": "Corn Price", "base": 100, "unit": "$"},     # cents: $1
-	{"id": "pickup_speed", "name": "Pickup Speed", "base": 1.0, "unit": "/s"},
-	{"id": "pickup_amount", "name": "Pickup Amount", "base": 1, "unit": ""},
-	{"id": "carry_capacity", "name": "Carry Capacity", "base": 10, "unit": ""},
-	{"id": "move_speed", "name": "Move Speed", "base": 3.0, "unit": ""},
+	{"id": "harvest_speed", "name": "Harvest Speed", "base": float(TICK_RATE) / float(HARVEST_PERIOD_TICKS), "step": 0.25, "max_level": 16, "unit": "/s", "cost": 1200, "growth": 1.48},
+	{"id": "harvest_amount", "name": "Harvest Amount", "base": 1, "step": 1, "max_level": 9, "unit": "", "cost": 4000, "growth": 1.95},
+	{"id": "harvest_damage", "name": "Harvest Damage", "base": 1, "step": 1, "max_level": 12, "unit": "", "cost": 2500, "growth": 1.62},
+	{"id": "corn_price", "name": "Corn Price", "base": CORN_UNIT_CENTS, "step": 12, "max_level": 30, "unit": "$", "cost": 1500, "growth": 1.42},     # cents: base $1, +12 cents a level
+	{"id": "pickup_speed", "name": "Pickup Speed", "base": float(TICK_RATE) / float(PICKUP_PERIOD_TICKS), "step": 0.25, "max_level": 16, "unit": "/s", "cost": 1000, "growth": 1.46},
+	{"id": "pickup_amount", "name": "Pickup Amount", "base": 1, "step": 1, "max_level": 9, "unit": "", "cost": 3500, "growth": 1.9},
+	{"id": "carry_capacity", "name": "Carry Capacity", "base": START_CAPACITY, "step": 5, "max_level": 30, "unit": "", "cost": 1000, "growth": 1.4},
+	{"id": "move_speed", "name": "Move Speed", "base": PLAYER_SPEED, "step": 0.2, "max_level": 12, "unit": "", "cost": 1400, "growth": 1.5},
 ]
+## Hard bounds on what a stat may become, whatever the levels or (later) equipment and talents add. [draft]
+## Movement is clamped so the camera stays readable and a step never overshoots a wall or a gate; cooldowns can
+## never reach zero (a period is at least MIN_ACTION_TICKS ticks).
+const MOVE_SPEED_MAX := 6.0
+const MIN_ACTION_TICKS := 6          # 5 actions a second at most; a swing needs HARVEST_HIT_DELAY_TICKS (5) to land
 
 # --- Feedback ------------------------------------------------------------------------
 ## World units between two footfalls (two per walk cycle of four frames).

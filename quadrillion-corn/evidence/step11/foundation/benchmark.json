@@ -1,0 +1,123 @@
+{
+ "env": {
+  "cpu": "AMD Ryzen 7 H 255 w/ Radeon 780M Graphics",
+  "cores": 16,
+  "load": [
+   11.81,
+   12.69,
+   11.83
+  ],
+  "renderer": "headless Chromium software GL",
+  "phone": false
+ },
+ "bench": {
+  "phone_640x360": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "process_p50": 6.5,
+     "process_p95": 7.7
+    }
+   ],
+   "frame_p95_ms": 44.0999984741211,
+   "process_p50": 6.5,
+   "process_p95": 7.7,
+   "rebuild_max_ms": 2.3,
+   "nodes": 428,
+   "draw_calls": 153,
+   "objects": 2561,
+   "texture_mem_MB": 18.8,
+   "built_items": 2003
+  },
+  "phone_844x390": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "process_p50": 7.2,
+     "process_p95": 7.7
+    }
+   ],
+   "frame_p95_ms": 59.101001739502,
+   "process_p50": 7.2,
+   "process_p95": 7.7,
+   "rebuild_max_ms": 2.3,
+   "nodes": 428,
+   "draw_calls": 155,
+   "objects": 2725,
+   "texture_mem_MB": 21.8,
+   "built_items": 2127
+  },
+  "phone_915x412": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "process_p50": 7.3,
+     "process_p95": 10.3
+    }
+   ],
+   "frame_p95_ms": 68.4000015258789,
+   "process_p50": 7.3,
+   "process_p95": 10.3,
+   "rebuild_max_ms": 2.9,
+   "nodes": 428,
+   "draw_calls": 153,
+   "objects": 2774,
+   "texture_mem_MB": 23.2,
+   "built_items": 2189
+  },
+  "ultrawide_1260x540": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "process_p50": 7.3,
+     "process_p95": 8.4
+    }
+   ],
+   "frame_p95_ms": 107.099998474121,
+   "process_p50": 7.3,
+   "process_p95": 8.4,
+   "rebuild_max_ms": 2.7,
+   "nodes": 428,
+   "draw_calls": 155,
+   "objects": 2782,
+   "texture_mem_MB": 32.9,
+   "built_items": 2251
+  },
+  "tablet_1024x768": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "process_p50": 7.9,
+     "process_p95": 9.7
+    }
+   ],
+   "frame_p95_ms": 122.400001525879,
+   "process_p50": 7.9,
+   "process_p95": 9.7,
+   "rebuild_max_ms": 2.6,
+   "nodes": 442,
+   "draw_calls": 194,
+   "objects": 3232,
+   "texture_mem_MB": 36.5,
+   "built_items": 2127
+  },
+  "desktop_1280x720": {
+   "attempts": [
+    {
+     "attempt": 1,
+     "process_p50": 7.3,
+     "process_p95": 8.6
+    }
+   ],
+   "frame_p95_ms": 136.600006103516,
+   "process_p50": 7.3,
+   "process_p95": 8.6,
+   "rebuild_max_ms": 2.7,
+   "nodes": 428,
+   "draw_calls": 153,
+   "objects": 2555,
+   "texture_mem_MB": 41,
+   "built_items": 2003
+  }
+ }
+}
