@@ -24,6 +24,7 @@ var carried: int = 0
 var capacity: int = Defs.START_CAPACITY
 var _move: Vector2 = Vector2.ZERO
 var _events: Array = []
+var _since_step: float = 0.0
 
 
 func _init() -> void:
@@ -54,7 +55,12 @@ func step() -> void:
 		var step: Vector2 = Iso.to_world(_move * (Defs.PLAYER_SPEED * Iso.px_per_unit * Defs.TICK))
 		var before: Vector2 = pos
 		pos = world.slide(area, pos, step, Defs.PLAYER_RADIUS)
-		walked += pos.distance_to(before)
+		var moved: float = pos.distance_to(before)
+		walked += moved
+		_since_step += moved
+		if _since_step >= Defs.FOOTFALL_UNITS:
+			_since_step -= Defs.FOOTFALL_UNITS      # keep the remainder: no distance is lost
+			emit({"t": "step", "pos": pos})
 		if absf(_move.x) > 0.05:
 			facing_right = _move.x > 0.0
 
@@ -70,6 +76,15 @@ func area_picked(name: String = "") -> int:
 
 func seconds() -> float:
 	return float(tick) * Defs.TICK
+
+
+## The one way anything happens that the views and the speakers should answer:
+## an event with a type `t` and, where it has a place, `pos` (world units). Events
+## are facts about what the simulation already did; presentation reads them once
+## and never writes back (Step 06: it never delays or duplicates state).
+func emit(ev: Dictionary) -> void:
+	ev["tick"] = tick
+	_events.append(ev)
 
 
 func drain_events() -> Array:

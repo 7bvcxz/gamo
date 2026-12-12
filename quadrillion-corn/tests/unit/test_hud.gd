@@ -127,6 +127,8 @@ func _run() -> void:
 		k.ok(hud.r_upgrade_hit.size.x * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01 and hud.r_upgrade_hit.size.y * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01, "%s: the Upgrade hit area is >= %d css px (%.0f x %.0f)" % [wname, int(Defs.MIN_TOUCH_CSS_PX), hud.r_upgrade_hit.size.x * cps, hud.r_upgrade_hit.size.y * cps])
 		k.ok(hud.r_close_hit.size.x * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01, "%s: the panel's close hit area is >= %d css px" % [wname, int(Defs.MIN_TOUCH_CSS_PX)])
 		k.ok(screen.encloses(hud.r_panel), "%s: the Upgrade panel fits the screen (%s in %s)" % [wname, hud.r_panel, v2])
+		k.ok(hud.r_panel.encloses(hud.r_sound) and not hud.r_sound.intersects(hud.r_close), "%s: the Sound chip sits inside the panel header, clear of the close button" % wname)
+		k.ok(hud.r_sound_hit.size.x * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01 and hud.r_sound_hit.size.y * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01, "%s: the Sound chip's hit area is >= %d css px" % [wname, int(Defs.MIN_TOUCH_CSS_PX)])
 		var rows_end: float = hud.r_panel.position.y + 34.0 + HudStyleLib_pad() + hud._row_h * float(Defs.UPGRADES.size())
 		k.ok(rows_end <= hud.r_panel.end.y + 0.01, "%s: all %d upgrade rows fit inside the panel" % [wname, Defs.UPGRADES.size()])
 		k.ok(hud.r_area.end.y < hud.stick.zone.position.y and hud.r_upgrade.end.y < hud.stick.zone.position.y, "%s: the top panels never reach the thumb zone" % wname)
@@ -214,6 +216,22 @@ func _run() -> void:
 	mb.pressed = false
 	hud.handle(mb)
 	k.ok(not hud.stick.active(), "the mouse release lets go")
+	# --- the Sound chip: a tap inside the open panel toggles mute -------------------------------
+	var au: Node = root.get_node_or_null("Audio")
+	if au != null:
+		var was: bool = au.muted
+		hud.set_panel(true)
+		var chip: Vector2 = hud.r_sound_hit.get_center()
+		hud.handle(_touch(11, chip, true))
+		hud.handle(_touch(11, chip, false))
+		k.ok(au.muted != was, "tapping the Sound chip toggles mute")
+		hud.handle(_touch(12, chip, true))
+		hud.handle(_touch(12, chip, false))
+		k.eq(au.muted, was, "and tapping it again restores it")
+		k.ok(hud.panel_open, "the Sound chip does not close the panel")
+		hud.set_panel(false)
+		au.set_muted(was)
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(au.SETTINGS_PATH))
 	# --- the carry bubble ------------------------------------------------------------------------
 	sim.carried = 0
 	k.ok(not hud.carry_visible(), "nothing carried: no bubble by the player")

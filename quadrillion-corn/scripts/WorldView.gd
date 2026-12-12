@@ -26,6 +26,9 @@ var built_items: int = 0
 var rebuilds: int = 0
 var occluded: bool = false
 var band_nodes: int = 0
+var suppressed: Dictionary = {}   # shared with every band: uid -> true
+var fx: Node2D = null
+var _swing_left: float = 0.0
 var rebuild_usec_max: int = 0
 var load_usec_max: int = 0
 var rebuild_recent: Array = []     # the last 12 rebuild durations (usec): steady state, without the area's first build
@@ -40,6 +43,7 @@ var _window_area: String = ""
 var _frame: String = "char/idle_0"
 var _flip: bool = false
 var _time: float = 0.0
+var _dt: float = 0.0
 var _ground_rect: Rect2i = Rect2i(0, 0, 0, 0)
 var _item_cache: Dictionary = {}
 var _static_cache: Dictionary = {}
@@ -53,6 +57,7 @@ var _built_size: Vector2 = Vector2.ZERO
 ## Items farther than this beyond the view are not built; the view is rebuilt
 ## once the camera has moved half of it.
 const CULL_MARGIN := 80.0
+const SWING_SECONDS := 0.5
 ## Band updates applied per frame after a rebuild.
 const BANDS_PER_FRAME := 40
 
@@ -63,6 +68,7 @@ const BANDS_PER_FRAME := 40
 class BandNode extends Node2D:
 	var parts: Array = []
 	var sig: String = ""
+	var suppress: Dictionary = {}     # uid -> true: plants drawn elsewhere right now (a wobble)
 	func set_parts(list: Array, signature: String) -> void:
 		parts = list
 		sig = signature
@@ -71,6 +77,8 @@ class BandNode extends Node2D:
 		for part: Array in parts:
 			for it: Dictionary in part:
 				if it["t"] == 0:
+					if not suppress.is_empty() and it.has("uid") and suppress.has(it["uid"]):
+						continue
 					draw_texture_rect_region(it["tex"], it["dst"], it["src"])
 				else:
 					draw_line(it["a"], it["b"], it["col"], it["w"])
@@ -97,12 +105,20 @@ class ActorNode extends Node2D:
 	var frame: String = "char/idle_0"
 	var flip: bool = false
 	var tint: Color = Color.WHITE
+	var shadow: bool = true
 	func set_frame(f: String, fl: bool) -> void:
 		if f != frame or fl != flip:
 			frame = f
 			flip = fl
 			queue_redraw()
 	func _draw() -> void:
+		# the ground shadow is the engine's, never baked into a sprite (spec.json "light")
+		if shadow:
+			var pts := PackedVector2Array()
+			for i in 16:
+				var a: float = float(i) / 16.0 * TAU
+				pts.append(Vector2(cos(a) * 17.0, 1.0 + sin(a) * 6.5))
+			draw_colored_polygon(pts, Color(0, 0, 0, 0.20 * tint.a))
 		atlas.draw(self, frame, Vector2.ZERO, flip, tint)
 
 
@@ -119,9 +135,13 @@ func setup(sim_: Object) -> void:
 	_ghost = ActorNode.new()
 	_ghost.atlas = atlas
 	_ghost.tint = Color(1.0, 1.0, 1.0, 0.34)
+	_ghost.shadow = false
 	_ghost.z_index = 4000
 	_ghost.visible = false
 	add_child(_ghost)
+	fx = load("res://scripts/FxLayer.gd").new()
+	add_child(fx)
+	fx.setup(self)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	enter_area(sim.area)
 
@@ -138,6 +158,8 @@ func enter_area(area: String) -> void:
 	_window_chunks = []
 	_chunk_rects.clear()
 	_window_area = ""
+	if fx != null:
+		fx.clear()
 	_item_cache.clear()
 	_static_cache.clear()
 	_pending.clear()
@@ -165,6 +187,7 @@ func _camera_bounds(area: String) -> Rect2:
 
 
 func update(dt: float, view_size: Vector2) -> void:
+	_dt = dt
 	_time += dt
 	var area: String = sim.area
 	_view_size = view_size
@@ -192,6 +215,7 @@ func update(dt: float, view_size: Vector2) -> void:
 		_rebuild(area, aabb)
 	_apply_pending()
 	_update_player()
+	fx.update(dt)
 
 
 ## The draw items of one chunk, built once per (area, chunk) and bucketed by band:
@@ -209,7 +233,7 @@ func _chunk_bands(area: String, cx: int, cy: int) -> Dictionary:
 		var at: Vector2 = _to_view(p["pos"])
 		var sname: String = "corn/idle_" + ["a", "b", "c"][p["variant"]]
 		var bi: int = clampi(int(floor(at.y / bpx)), -4000, 4000)
-		var it := {"t": 0, "tex": atlas.texture(sname), "src": atlas.src(sname), "dst": atlas.dst(sname, at)}
+		var it := {"t": 0, "tex": atlas.texture(sname), "src": atlas.src(sname), "dst": atlas.dst(sname, at), "uid": p["uid"]}
 		if out.has(bi):
 			out[bi].append(it)
 		else:
@@ -240,6 +264,29 @@ func _chunk_view_rect(area: String, cx: int, cy: int) -> Rect2:
 	return r
 
 
+## A plant is drawn by something else for a while (a wobble): the band skips it and
+## redraws. Only the one band it is in is touched.
+func set_suppressed(uid: int, band: int, on: bool) -> void:
+	if on:
+		suppressed[uid] = true
+	else:
+		suppressed.erase(uid)
+	if _bands.has(band):
+		(_bands[band] as BandNode).queue_redraw()
+
+
+## The player's feet in view space (stable under the camera).
+func player_view() -> Vector2:
+	return _to_view(sim.pos)
+
+
+## Simulation events the view answers itself (the fx layer and the speakers get the
+## same list from Main): a swing plays the sickle frames once.
+func on_event(ev: Dictionary) -> void:
+	if ev["t"] == "swing":
+		_swing_left = SWING_SECONDS
+
+
 ## Where the player's feet are on screen (this node's position is the camera).
 func player_screen() -> Vector2:
 	return position + _player.position
@@ -252,6 +299,7 @@ func _band_of(view_y: float) -> int:
 func _band(i: int) -> BandNode:
 	if not _bands.has(i):
 		var b := BandNode.new()
+		b.suppress = suppressed
 		b.z_index = i
 		add_child(b)
 		_bands[i] = b
@@ -415,7 +463,10 @@ func _update_player() -> void:
 	var moving: bool = sim.walked != _prev_walked
 	_prev_walked = sim.walked
 	var frame: String
-	if moving:
+	if _swing_left > 0.0:
+		_swing_left = maxf(_swing_left - _dt, 0.0)
+		frame = "char/sickle_%d" % mini(3, int((1.0 - _swing_left / SWING_SECONDS) * 4.0))
+	elif moving:
 		_idle_since = _time
 		frame = "char/walk_a_%d" % (int(sim.walked / Defs.STRIDE_UNITS) % 4)
 	else:

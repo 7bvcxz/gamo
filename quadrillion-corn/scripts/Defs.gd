@@ -135,3 +135,15 @@ const UPGRADES := [
 	{"id": "carry_capacity", "name": "Carry Capacity", "base": 10, "unit": ""},
 	{"id": "move_speed", "name": "Move Speed", "base": 3.0, "unit": ""},
 ]
+
+# --- Feedback ------------------------------------------------------------------------
+## World units between two footfalls (two per walk cycle of four frames).
+const FOOTFALL_UNITS := 0.84
+## Presentation budgets: what the feedback layer may have alive at once. Past a
+## budget, effects are merged or dropped, never queued without bound.
+const FX_MAX_POPUPS := 10
+const FX_MAX_FLIGHTS := 24
+const FX_MAX_WOBBLES := 8
+## A popup within this many seconds and this many view px of a live one adds to it.
+const FX_COALESCE_SEC := 0.30
+const FX_COALESCE_PX := 40.0

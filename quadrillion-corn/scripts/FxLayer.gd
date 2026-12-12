@@ -1,0 +1,315 @@
+extends Node2D
+## World-space feedback: +N popups, bouncing drops, pickup flights, plant wobbles,
+## the key's pop-hover-absorb, the gate's pulse. Adapted from Motorio's FxLayer
+## (pooled, bounded) and WorldProgress (the world says it, not a banner).
+##
+## Presentation only, and it follows the simulation: effects are started by EVENTS
+## the Sim already emitted. Nothing here writes sim state, delays it, or answers an
+## event twice. Budgets (Defs.FX_MAX_*) cap what is alive; past a budget popups are
+## MERGED into a live neighbour and the rest are dropped and counted -- an effect
+## queue that can grow is a leak with a delay.
+##
+## Everything is in view space (the same space as the bands), so it moves with the
+## camera for free.
+
+const Defs = preload("res://scripts/Defs.gd")
+const Iso = preload("res://scripts/Iso.gd")
+const Anim = preload("res://scripts/Anim.gd")
+const HudStyle = preload("res://scripts/HudStyle.gd")
+
+signal landed(kind: String)         # an item reached the basket / the player
+
+var view                            # WorldView: _to_view, player_view, atlas, suppress API
+var atlas
+var _font: Font = ThemeDB.fallback_font
+var popups: Array = []              # {text, at, t, dur, count, kind}
+var flights: Array = []             # {sprite, from, t, dur, lift, kind, tint}
+var bounces: Array = []             # {sprite, at, t, dur}
+var wobbles: Array = []             # {uid, band, sprite, at, t, dur, node}
+var keys: Array = []                # {t, dur}
+var gates: Array = []               # {at, t, dur}
+var stats: Dictionary = {"merged": 0, "dropped": 0, "started": 0, "landed": 0}
+var _wobble_nodes: Array = []       # pooled Node2D, fixed after first use
+
+
+## A sprite of the supplied art, or a LABELLED placeholder drawn from primitives
+## where the supplied sheets have none (there is no key and no gate in them).
+const PLACEHOLDER_KEY := "placeholder: key (no supplied art)"
+
+
+func setup(view_: Object) -> void:
+	view = view_
+	atlas = view.atlas
+	z_index = 4050
+
+
+func clear() -> void:
+	for w: Dictionary in wobbles:
+		_end_wobble(w)
+	popups.clear()
+	flights.clear()
+	bounces.clear()
+	wobbles.clear()
+	keys.clear()
+	gates.clear()
+	queue_redraw()
+
+
+func alive() -> int:
+	return popups.size() + flights.size() + bounces.size() + wobbles.size() + keys.size() + gates.size()
+
+
+# --- events -> effects ------------------------------------------------------------------------
+
+## One simulation event. Events the feedback has no effect for are ignored here
+## (sound and the player's own animation answer them elsewhere).
+func handle(ev: Dictionary) -> void:
+	var at: Vector2 = Vector2.ZERO
+	if ev.has("pos"):
+		at = view._to_view(ev["pos"])
+	match ev["t"]:
+		"hit":
+			_wobble(ev, at)
+		"drop":
+			_bounce(at)
+		"pickup":
+			_flight(at, "pickup", "corn/drop")
+			_popup("+%d" % int(ev.get("n", 1)), view.player_view() + Vector2(0.0, -86.0), "corn")
+		"sale":
+			_popup("+" + str(ev.get("text", "$")), at + Vector2(0.0, -40.0), "money")
+		"key":
+			_key()
+		"gate_open":
+			_gate(at)
+
+
+func _popup(text: String, at: Vector2, kind: String) -> void:
+	# batching: a popup of the same kind near a live young one adds to it
+	for p: Dictionary in popups:
+		if p["kind"] == kind and float(p["t"]) < Defs.FX_COALESCE_SEC and (p["at"] as Vector2).distance_to(at) < Defs.FX_COALESCE_PX:
+			p["count"] = int(p["count"]) + 1
+			if kind == "corn":
+				p["text"] = "+%d" % (int(p["count"]) + (int(p["base"]) - 1))
+			p["t"] = 0.0
+			stats["merged"] += 1
+			return
+	if popups.size() >= Defs.FX_MAX_POPUPS:
+		stats["dropped"] += 1
+		return
+	var base: int = 1
+	if kind == "corn" and text.begins_with("+"):
+		base = int(text.substr(1))
+	popups.append({"text": text, "at": at, "t": 0.0, "dur": 0.85, "count": 1, "kind": kind, "base": base})
+	stats["started"] += 1
+
+
+func _flight(from: Vector2, kind: String, sprite: String) -> void:
+	if flights.size() >= Defs.FX_MAX_FLIGHTS:
+		stats["dropped"] += 1
+		return
+	flights.append({"sprite": sprite, "from": from, "t": 0.0, "dur": 0.38, "lift": 46.0, "kind": kind})
+	stats["started"] += 1
+
+
+func _bounce(at: Vector2) -> void:
+	if bounces.size() >= Defs.FX_MAX_FLIGHTS:
+		stats["dropped"] += 1
+		return
+	bounces.append({"sprite": "corn/drop", "at": at, "t": 0.0, "dur": 0.62})
+	stats["started"] += 1
+
+
+func _wobble(ev: Dictionary, at: Vector2) -> void:
+	var uid: int = int(ev.get("uid", -1))
+	for w: Dictionary in wobbles:
+		if int(w["uid"]) == uid:
+			w["t"] = 0.0             # hit again while swaying: restart the sway, keep the node
+			return
+	if wobbles.size() >= Defs.FX_MAX_WOBBLES or uid < 0:
+		stats["dropped"] += 1
+		return
+	var sprite: String = "corn/idle_" + ["a", "b", "c"][int(ev.get("variant", 0)) % 3]
+	var band: int = view._band_of(at.y)
+	var node: Node2D = _take_node()
+	node.z_index = band
+	node.position = at
+	node.set_meta("sprite", sprite)
+	node.set_meta("angle", 0.0)
+	node.visible = true
+	view.set_suppressed(uid, band, true)
+	wobbles.append({"uid": uid, "band": band, "sprite": sprite, "at": at, "t": 0.0, "dur": 0.55, "node": node})
+	stats["started"] += 1
+
+
+func _key() -> void:
+	if keys.size() >= 1:
+		return
+	keys.append({"t": 0.0, "dur": 0.9})
+	stats["started"] += 1
+
+
+func _gate(at: Vector2) -> void:
+	if gates.size() >= 2:
+		stats["dropped"] += 1
+		return
+	gates.append({"at": at, "t": 0.0, "dur": 0.6})
+	stats["started"] += 1
+
+
+# --- the pooled wobble nodes (a fixed few, reused) -----------------------------------------------
+
+class WobbleNode extends Node2D:
+	var atlas
+	func _draw() -> void:
+		var sname: String = get_meta("sprite", "corn/idle_a")
+		var ang: float = float(get_meta("angle", 0.0))
+		var squash: float = 1.0 - absf(ang) * 0.35
+		# sway about the foot: the transform pivots on the anchor, which is the origin here
+		draw_set_transform(Vector2.ZERO, ang, Vector2(1.0 + absf(ang) * 0.3, squash))
+		atlas.draw(self, sname, Vector2.ZERO)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _take_node() -> Node2D:
+	for n: Node2D in _wobble_nodes:
+		if not n.visible:
+			return n
+	var n := WobbleNode.new()
+	n.atlas = atlas
+	n.visible = false
+	view.add_child(n)
+	_wobble_nodes.append(n)
+	return n
+
+
+func _end_wobble(w: Dictionary) -> void:
+	view.set_suppressed(int(w["uid"]), int(w["band"]), false)
+	var n: Node2D = w["node"]
+	n.visible = false
+
+
+# --- time ----------------------------------------------------------------------------------------
+
+func update(dt: float) -> void:
+	if alive() == 0:
+		return
+	for p: Dictionary in popups:
+		p["t"] = float(p["t"]) + dt / float(p["dur"])
+	popups = popups.filter(func(p): return float(p["t"]) < 1.0)
+	var arrived: Array = []
+	for f: Dictionary in flights:
+		f["t"] = float(f["t"]) + dt / float(f["dur"])
+		if float(f["t"]) >= 1.0:
+			arrived.append(f["kind"])
+	flights = flights.filter(func(f): return float(f["t"]) < 1.0)
+	for kind in arrived:
+		stats["landed"] += 1
+		landed.emit(kind)
+	for b: Dictionary in bounces:
+		b["t"] = float(b["t"]) + dt / float(b["dur"])
+	bounces = bounces.filter(func(b): return float(b["t"]) < 1.0)
+	for w: Dictionary in wobbles:
+		w["t"] = float(w["t"]) + dt / float(w["dur"])
+		var n: Node2D = w["node"]
+		n.set_meta("angle", Anim.wobble(float(w["t"])) * deg_to_rad(7.0))
+		n.queue_redraw()
+	var done: Array = wobbles.filter(func(w): return float(w["t"]) >= 1.0)
+	for w: Dictionary in done:
+		_end_wobble(w)
+	wobbles = wobbles.filter(func(w): return float(w["t"]) < 1.0)
+	for k: Dictionary in keys:
+		k["t"] = float(k["t"]) + dt / float(k["dur"])
+		if float(k["t"]) >= 1.0:
+			stats["landed"] += 1
+			landed.emit("key")
+	keys = keys.filter(func(k): return float(k["t"]) < 1.0)
+	for g: Dictionary in gates:
+		g["t"] = float(g["t"]) + dt / float(g["dur"])
+	gates = gates.filter(func(g): return float(g["t"]) < 1.0)
+	queue_redraw()
+
+
+# --- drawing ---------------------------------------------------------------------------------------
+
+func _draw() -> void:
+	if view == null:
+		return
+	var basket: Vector2 = view.player_view() + Vector2(20.0, -44.0)
+	for b: Dictionary in bounces:
+		var u: float = float(b["t"])
+		var h: float = Anim.bounce_height(u)
+		var at: Vector2 = (b["at"] as Vector2) + Vector2(0.0, -4.0 - h * 30.0)
+		_shadow(b["at"], 7.0 - h * 3.0, 0.22 - h * 0.1)
+		atlas.draw(self, b["sprite"], at, false, Color(1, 1, 1, Anim.envelope(u, 0.0, 0.15)))
+	for f: Dictionary in flights:
+		var u2: float = Anim.ease_in_out(float(f["t"]))
+		var p: Vector2 = Anim.arc(f["from"], basket, float(f["lift"]), u2)
+		var sc: float = lerpf(1.0, 0.55, u2)
+		_sprite_scaled(f["sprite"], p, sc, Color(1, 1, 1, Anim.envelope(float(f["t"]), 0.0, 0.2)))
+	for g: Dictionary in gates:
+		var gu: float = float(g["t"])
+		var r: float = 14.0 + Anim.ease_out_cubic(gu) * 46.0
+		draw_arc(g["at"] + Vector2(0, -10), r, 0.0, TAU, 40, Color(1.0, 0.85, 0.35, 1.0 - gu), 3.0, true)
+		for k in 6:
+			var a: float = float(k) / 6.0 * TAU + gu
+			draw_line(g["at"] + Vector2(0, -10) + Vector2.from_angle(a) * (r + 4.0), g["at"] + Vector2(0, -10) + Vector2.from_angle(a) * (r + 10.0 + 8.0 * gu), Color(1, 0.95, 0.6, 1.0 - gu), 2.0)
+	for k: Dictionary in keys:
+		_draw_key(float(k["t"]), basket)
+	for p: Dictionary in popups:
+		var pu: float = float(p["t"])
+		var rise: float = Anim.ease_out_cubic(pu) * 30.0
+		var col: Color = Color("#fff3c4") if p["kind"] == "corn" else Color("#d8f5a0")
+		var a2: float = Anim.envelope(pu, 0.1, 0.4)
+		var pos: Vector2 = (p["at"] as Vector2) + Vector2(0.0, -rise)
+		var pop: float = Anim.ease_out_back(minf(pu * 4.0, 1.0))
+		var size: int = int(round(15.0 * (0.7 + 0.3 * pop)))
+		draw_string_outline(_font, pos, p["text"], HORIZONTAL_ALIGNMENT_CENTER, -1.0, size, 4, Color(0.25, 0.14, 0.04, a2))
+		draw_string(_font, pos, p["text"], HORIZONTAL_ALIGNMENT_CENTER, -1.0, size, Color(col.r, col.g, col.b, a2))
+
+
+func _shadow(at: Vector2, rx: float, alpha: float) -> void:
+	var pts := PackedVector2Array()
+	for i in 14:
+		var a: float = float(i) / 14.0 * TAU
+		pts.append(at + Vector2(cos(a) * rx, sin(a) * rx * 0.38))
+	draw_colored_polygon(pts, Color(0, 0, 0, clampf(alpha, 0.0, 0.5)))
+
+
+func _sprite_scaled(sname: String, at: Vector2, sc: float, mod: Color) -> void:
+	var d: Rect2 = atlas.dst(sname, Vector2.ZERO)
+	draw_set_transform(at, 0.0, Vector2(sc, sc))
+	draw_texture_rect_region(atlas.texture(sname), d, atlas.src(sname), mod)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## The key: a LABELLED PLACEHOLDER drawn with primitives (the supplied sheets have
+## no key). pop -> hover -> absorb: rises from the feet with a back-ease, bobs over
+## the head, then shrinks into the basket.
+func _draw_key(t: float, basket: Vector2) -> void:
+	var feet: Vector2 = view.player_view()
+	var head: Vector2 = feet + Vector2(0.0, -118.0)
+	var at: Vector2
+	var sc: float = 1.0
+	if t < 0.33:
+		var u: float = Anim.ease_out_back(t / 0.33)
+		at = feet.lerp(head, u)
+		sc = 0.4 + 0.6 * u
+	elif t < 0.62:
+		at = head + Vector2(0.0, sin((t - 0.33) / 0.29 * TAU) * 3.0)
+	else:
+		var u2: float = Anim.ease_in_cubic((t - 0.62) / 0.38)
+		at = head.lerp(basket, u2)
+		sc = 1.0 - 0.7 * u2
+	var gold := Color("#ffd23f")
+	var edge := Color("#9a6a12")
+	draw_set_transform(at, 0.0, Vector2(sc, sc))
+	draw_circle(Vector2(-7, 0), 6.0, edge)
+	draw_circle(Vector2(-7, 0), 4.2, gold)
+	draw_circle(Vector2(-7, 0), 1.6, edge)
+	draw_rect(Rect2(-2, -1.6, 15, 3.2), edge)
+	draw_rect(Rect2(-1.5, -0.9, 14, 1.8), gold)
+	draw_rect(Rect2(8, 0, 2.6, 5), edge)
+	draw_rect(Rect2(8.6, 0.6, 1.4, 3.6), gold)
+	draw_rect(Rect2(4, 0, 2.6, 4), edge)
+	draw_rect(Rect2(4.6, 0.6, 1.4, 2.6), gold)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)

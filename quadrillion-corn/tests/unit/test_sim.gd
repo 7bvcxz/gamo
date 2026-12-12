@@ -82,5 +82,25 @@ func _initialize() -> void:
 	k.eq(a.state_hash(), c.state_hash(), "replaying the same input gives the same state hash")
 	seq[150] = Vector2.ZERO
 	k.ok(_run_inputs(seq).state_hash() != a.state_hash(), "a different input gives a different state hash")
-	k.eq(a.drain_events().size(), 0, "no events yet")
+	var evs: Array = a.drain_events()
+	var only_steps: bool = true
+	for e: Dictionary in evs:
+		if e["t"] != "step":
+			only_steps = false
+	k.ok(evs.size() > 0 and only_steps, "walking emits footfall events and nothing else (%d)" % evs.size())
+	k.eq(a.drain_events().size(), 0, "events are drained exactly once")
+	# footfalls follow the distance walked: two per walk cycle of 4 frames
+	var fs := Sim.new()
+	fs.enter_area("test_plot")
+	fs.pos = Vector2(72.0, 24.0)
+	fs.set_move(Vector2.RIGHT)
+	for i in Defs.TICK_RATE * 6:
+		fs.step()
+	var steps: int = fs.drain_events().size()
+	var expect: float = fs.walked / Defs.FOOTFALL_UNITS
+	k.ok(absf(float(steps) - expect) <= 1.0, "one footfall per FOOTFALL_UNITS walked (%d steps for %.1f units)" % [steps, fs.walked])
+	var still := Sim.new()
+	for i in 90:
+		still.step()
+	k.eq(still.drain_events().size(), 0, "standing still makes no footfalls")
 	quit(k.finish())

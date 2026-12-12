@@ -22,6 +22,10 @@ window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=0
 
+[autoload]
+
+Audio="*res://scripts/Audio.gd"
+
 [input_devices]
 
 ; Off: a finger would otherwise arrive as a touch AND a synthetic mouse event.

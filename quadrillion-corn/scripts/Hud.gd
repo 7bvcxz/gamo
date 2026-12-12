@@ -37,7 +37,10 @@ var show_upgrade: bool = false
 
 var _canvas: Node2D
 var _font: Font = ThemeDB.fallback_font
-var _owned: Dictionary = {}                # touch index -> "upgrade" | "close"
+var _owned: Dictionary = {}
+var r_sound: Rect2
+var r_sound_hit: Rect2
+var _pulse: float = 0.0                # touch index -> "upgrade" | "close"
 var _dirty: bool = true
 
 
@@ -121,6 +124,8 @@ func layout() -> void:
 	r_panel = Rect2((view_size.x - pw) * 0.5, maxf(mt, (view_size.y - ph) * 0.5), pw, ph)
 	r_close = Rect2(r_panel.end.x - 30.0, r_panel.position.y + 4.0, 26.0, 26.0)
 	r_close_hit = _hit_pad(r_close)
+	r_sound = Rect2(r_close.position.x - 100.0, r_close.position.y, 94.0, 26.0)
+	r_sound_hit = _hit_pad(r_sound)
 	_row_h = row_h
 	_dirty = true
 	if _canvas != null:
@@ -136,12 +141,29 @@ func _counts_text() -> String:
 	return "%s / %s" % [Fmt.commas(sim.area_picked()), Fmt.commas(sim.area_total())]
 
 
+func _audio_node() -> Node:
+	return get_node_or_null("/root/Audio") if is_inside_tree() else null
+
+
+func _sfx(event: String) -> void:
+	var a: Node = _audio_node()
+	if a != null:
+		a.play(event)
+
+
+## The basket chip jumps when something lands in it.
+func pulse_carry() -> void:
+	_pulse = 1.0
+	_redraw()
+
+
 # --- state --------------------------------------------------------------------------
 
 func set_panel(open: bool) -> void:
 	if open == panel_open:
 		return
 	panel_open = open
+	_sfx("ui_open" if open else "ui_close")
 	if open:
 		stick.cancel()           # a held thumb does not walk the player under a menu
 		_owned.clear()
@@ -172,6 +194,9 @@ func _notification(what: int) -> void:
 
 ## Called every frame; redraws only when what is shown has changed.
 func refresh(player_screen: Vector2) -> void:
+	if _pulse > 0.0:
+		_pulse = maxf(_pulse - get_process_delta_time() * 4.0, 0.0)
+		_redraw()
 	var sig: int = hash([sim.area_picked(), sim.area_total(), sim.money, sim.carried, sim.capacity, panel_open, stick.finger, stick.knob, stick_visible, int(player_screen.x / 2.0), int(player_screen.y / 2.0), sim.area])
 	carry_at = player_screen
 	if sig != _sig:
@@ -248,6 +273,9 @@ func handle(event: InputEvent) -> bool:
 
 func _press(index: int, pos: Vector2) -> bool:
 	if panel_open:
+		if r_sound_hit.has_point(pos):
+			_owned[index] = "sound"
+			return true
 		# the panel is modal: its close button, or a tap outside it, closes it;
 		# a tap on the panel itself is swallowed
 		if r_close_hit.has_point(pos) or not r_panel.has_point(pos):
@@ -267,7 +295,13 @@ func _release(index: int, pos: Vector2) -> bool:
 	if _owned.has(index):
 		var what: String = _owned[index]
 		_owned.erase(index)
-		if what == "upgrade" and r_upgrade_hit.has_point(pos):
+		if what == "sound" and r_sound_hit.has_point(pos):
+			var au: Node = _audio_node()
+			if au != null:
+				au.set_muted(not au.muted)
+				_sfx("ui_tap")
+			_redraw()
+		elif what == "upgrade" and r_upgrade_hit.has_point(pos):
 			set_panel(true)
 		elif what == "close" and (r_close_hit.has_point(pos) or not r_panel.has_point(pos)):
 			set_panel(false)
@@ -321,7 +355,7 @@ func _paint_carry(c: Node2D) -> void:
 		return
 	var text: String = "%d/%d" % [sim.carried, sim.capacity]
 	var w: float = HudStyle.text_width(_font, text, HudStyle.FONT_SMALL) + 16.0
-	var r := Rect2(carry_at.x - w * 0.5 + 34.0, carry_at.y - 112.0, w, 22.0)
+	var r := Rect2(carry_at.x - w * 0.5 + 34.0, carry_at.y - 112.0, w, 22.0).grow(3.0 * _pulse)
 	HudStyle.draw_box(c, r, HudStyle.CHIP_BOX)
 	var full: bool = sim.carried >= sim.capacity
 	HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + 16.0), text, HudStyle.FONT_SMALL, Color("#a03a1a") if full else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
@@ -331,6 +365,10 @@ func _paint_panel(c: Node2D) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, view_size), HudStyle.SCRIM)
 	HudStyle.draw_box(c, r_panel)
 	HudStyle.draw_text(c, _font, Vector2(r_panel.position.x + HudStyle.PAD + 2.0, r_panel.position.y + 25.0), "Upgrades", HudStyle.FONT_TITLE, HudStyle.INK)
+	var au: Node = _audio_node()
+	var is_muted: bool = au != null and au.muted
+	HudStyle.draw_box(c, r_sound, HudStyle.BUTTON_OFF_BOX if is_muted else HudStyle.BUTTON_BOX)
+	HudStyle.draw_text(c, _font, Vector2(r_sound.position.x, r_sound.position.y + 19.0), "Sound: Off" if is_muted else "Sound: On", HudStyle.FONT_SMALL, HudStyle.INK if is_muted else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r_sound.size.x)
 	HudStyle.draw_box(c, r_close, HudStyle.BUTTON_OFF_BOX)
 	HudStyle.draw_text(c, _font, Vector2(r_close.position.x, r_close.position.y + 19.0), "X", HudStyle.FONT_NORMAL, HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_close.size.x)
 	var y: float = r_panel.position.y + 34.0 + HudStyle.PAD
@@ -364,5 +402,5 @@ func rects() -> Dictionary:
 	return {"area": n.call(r_area), "money": n.call(r_money) if show_money else null, "upgrade": n.call(r_upgrade_hit) if show_upgrade else null,
 		"upgrade_visual": n.call(r_upgrade) if show_upgrade else null,
 		"stick_zone": n.call(stick.zone), "stick": [stick.home.x / view_size.x, stick.home.y / view_size.y, stick.radius / view_size.x],
-		"panel": n.call(r_panel), "close": n.call(r_close_hit), "stick_visible": stick_visible or forced, "panel_open": panel_open,
+		"panel": n.call(r_panel), "close": n.call(r_close_hit), "sound": n.call(r_sound_hit), "stick_visible": stick_visible or forced, "panel_open": panel_open,
 		"stick_vec": [stick.vector.x, stick.vector.y], "stick_active": stick.active(), "css_per_px": css_per_px}

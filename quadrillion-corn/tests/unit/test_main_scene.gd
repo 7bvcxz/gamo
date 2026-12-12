@@ -38,4 +38,11 @@ func _run() -> void:
 	for key in ["tick", "hash", "viewport", "version", "stage", "touches"]:
 		k.ok(snap.has(key), "snapshot has " + key)
 	k.eq(snap["stage"], Defs.BUILD_STAGE, "dev build marker in the snapshot")
+	# a touch above started the autoload's wind bed: let it go before the engine exits
+	var au: Node = root.get_node_or_null("Audio")
+	if au != null:
+		au._exit_tree()
+	main.queue_free()
+	await create_timer(0.35).timeout
+	await process_frame
 	quit(k.finish())

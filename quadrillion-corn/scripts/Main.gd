@@ -32,6 +32,9 @@ var _dev_move: Variant = null     # dev bridge: a fixed stick vector for the bro
 var _frame_ms: PackedFloat32Array = PackedFloat32Array()
 var _last_frame_usec: int = 0
 var _label: Label
+## What each simulation event sounds like (the speakers answer events, never state).
+const EVENT_SOUND := {"step": "step", "hit": "hit", "swing": "swing", "drop": "drop", "pickup": "pickup", "sale": "sale", "key": "key", "gate_open": "gate", "upgrade": "upgrade", "process": "pop"}
+var _dev_rng := RandomNumberGenerator.new()
 var hud: CanvasLayer
 var _cancel_seen: int = 0
 var _metrics_t: float = 0.0
@@ -45,6 +48,7 @@ func _ready() -> void:
 	hud = HudLib.new()
 	add_child(hud)
 	hud.bind(sim)
+	view.fx.landed.connect(_on_landed)
 	# The development marker: small, bottom-left, on the HUD's own layer
 	_label = Label.new()
 	_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.75, 0.85))
@@ -71,6 +75,7 @@ func _process(_delta: float) -> void:
 		sim.set_move(_command())
 		sim.step()
 		ticks += 1
+	_dispatch(sim.drain_events())
 	if _acc >= Defs.TICK:
 		dropped_ticks += int(_acc / Defs.TICK)
 		_acc = fmod(_acc, Defs.TICK)
@@ -93,6 +98,32 @@ func _process(_delta: float) -> void:
 
 ## The stick's command, else the keys; zero under an open panel. A held stick
 ## wins over the keys (a hand on the glass is what the player is doing).
+## Every simulation event goes to the view (the player's swing), the feedback layer
+## (what the world shows) and the speakers -- once. Presentation reads; it never
+## writes the sim and never holds an event back.
+func _dispatch(events: Array) -> void:
+	var audio: Node = _audio()
+	if audio != null:
+		audio.listener = sim.pos
+	for ev: Dictionary in events:
+		view.on_event(ev)
+		view.fx.handle(ev)
+		var sname: String = EVENT_SOUND.get(ev["t"], "")
+		if sname != "" and audio != null:
+			if ev.has("pos"):
+				audio.play_at(sname, ev["pos"])
+			else:
+				audio.play(sname)
+
+
+func _audio() -> Node:
+	return get_node_or_null("/root/Audio")
+
+
+func _on_landed(kind: String) -> void:
+	hud.pulse_carry()
+
+
 func _command() -> Vector2:
 	if _dev_move != null:
 		return _dev_move
@@ -112,6 +143,10 @@ func _input(event: InputEvent) -> void:
 		var size: Vector2 = get_viewport_rect().size
 		touches += 1
 		last_touch = event.position / size
+	if (event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.pressed) or (event is InputEventKey and event.pressed):
+		var a: Node = _audio()
+		if a != null:
+			a.gesture()          # the first real gesture unlocks the browser's audio
 	hud.handle(event)
 
 
@@ -130,6 +165,9 @@ func snapshot() -> Dictionary:
 		"viewport": [size.x, size.y],
 		"area": sim.area,
 		"hud": hud.rects(),
+		"player_screen": [view.player_screen().x, view.player_screen().y],
+		"audio": _audio_stats(),
+		"fx": {"alive": view.fx.alive(), "stats": view.fx.stats, "suppressed": view.suppressed.size()},
 		"player": [sim.pos.x, sim.pos.y],
 		"player_view": [view._to_view(sim.pos).x, view._to_view(sim.pos).y],
 		"camera": [view.camera.centre.x, view.camera.centre.y],
@@ -243,6 +281,15 @@ func _apply_dev(json: String) -> void:
 		sim.picked[sim.area] = int(d["picked"])
 	if d.has("panel"):
 		hud.set_panel(bool(d["panel"]))
+	if d.has("events"):
+		for e: Dictionary in d["events"]:
+			sim.emit(_resolve_event(e))
+	if d.has("stress"):
+		_stress(int(d["stress"]))
+	if d.has("mute"):
+		var au: Node = _audio()
+		if au != null:
+			au.set_muted(bool(d["mute"]))
 	if d.has("pos") and d["pos"] != null:
 		sim.pos = Vector2(float(d["pos"][0]), float(d["pos"][1]))
 	if d.has("move") and d["move"] != null:
@@ -251,10 +298,50 @@ func _apply_dev(json: String) -> void:
 		_dev_move = null
 
 
+## A dev event: `near` takes its place, uid and variant from the plant nearest the
+## player; `at_player` and `pos` give a place.
+func _resolve_event(e: Dictionary) -> Dictionary:
+	var out: Dictionary = e.duplicate()
+	if e.get("near", false):
+		var near: Array = sim.world.plants_near(sim.area, sim.pos, 5.0)
+		if not near.is_empty():
+			out["pos"] = near[0]["pos"]
+			out["uid"] = near[0]["uid"]
+			out["variant"] = near[0]["variant"]
+	elif e.get("at_player", false):
+		out["pos"] = sim.pos
+	elif e.has("pos"):
+		out["pos"] = Vector2(float(e["pos"][0]), float(e["pos"][1]))
+	return out
+
+
+## n random events around the player in one frame, to prove the budgets hold.
+func _stress(n: int) -> void:
+	_dev_rng.seed = 99
+	var near: Array = sim.world.plants_near(sim.area, sim.pos, 6.0)
+	var kinds: Array = ["hit", "drop", "pickup", "sale", "step", "swing"]
+	for i in n:
+		var k: String = kinds[_dev_rng.randi() % kinds.size()]
+		var ev := {"t": k, "pos": sim.pos + Vector2(_dev_rng.randf_range(-6.0, 6.0), _dev_rng.randf_range(-6.0, 6.0)), "n": 1, "text": "$1"}
+		if k == "hit" and not near.is_empty():
+			var p: Dictionary = near[_dev_rng.randi() % near.size()]
+			ev["pos"] = p["pos"]
+			ev["uid"] = p["uid"]
+			ev["variant"] = p["variant"]
+		sim.emit(ev)
+
+
 func _percentile(sorted: Array, q: float) -> float:
 	if sorted.is_empty():
 		return 0.0
 	return float(sorted[mini(sorted.size() - 1, int(float(sorted.size()) * q))])
+
+
+func _audio_stats() -> Dictionary:
+	var a: Node = _audio()
+	if a == null:
+		return {}
+	return {"unlocked": a.unlocked, "started": a.started, "muted": a.muted, "volume": a.volume, "active": a.active(), "plays": a.plays, "rejected": a.rejected, "pool": a.POOL, "buses": AudioServer.bus_count}
 
 
 func _frame_stats() -> Dictionary:
