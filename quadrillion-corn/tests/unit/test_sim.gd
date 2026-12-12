@@ -84,10 +84,13 @@ func _initialize() -> void:
 	k.ok(_run_inputs(seq).state_hash() != a.state_hash(), "a different input gives a different state hash")
 	var evs: Array = a.drain_events()
 	var only_steps: bool = true
+	var step_events: int = 0
 	for e: Dictionary in evs:
-		if e["t"] != "step":
-			only_steps = false
-	k.ok(evs.size() > 0 and only_steps, "walking emits footfall events and nothing else (%d)" % evs.size())
+		if e["t"] == "step":
+			step_events += 1
+		elif not ["swing", "hit", "whiff", "drop", "pickup", "full"].has(e["t"]):
+			only_steps = false         # the automatic harvest and pickup (Step 08) are the only other things that happen
+	k.ok(step_events > 0 and only_steps, "walking emits footfall events, and nothing but harvest/pickup events besides (%d steps of %d events)" % [step_events, evs.size()])
 	k.eq(a.drain_events().size(), 0, "events are drained exactly once")
 	# footfalls follow the distance walked: two per walk cycle of 4 frames
 	var fs := Sim.new()
@@ -96,11 +99,18 @@ func _initialize() -> void:
 	fs.set_move(Vector2.RIGHT)
 	for i in Defs.TICK_RATE * 6:
 		fs.step()
-	var steps: int = fs.drain_events().size()
+	var steps: int = 0
+	for e: Dictionary in fs.drain_events():
+		if e["t"] == "step":
+			steps += 1
 	var expect: float = fs.walked / Defs.FOOTFALL_UNITS
 	k.ok(absf(float(steps) - expect) <= 1.0, "one footfall per FOOTFALL_UNITS walked (%d steps for %.1f units)" % [steps, fs.walked])
 	var still := Sim.new()
 	for i in 90:
 		still.step()
-	k.eq(still.drain_events().size(), 0, "standing still makes no footfalls")
+	var still_steps: int = 0
+	for e: Dictionary in still.drain_events():
+		if e["t"] == "step":
+			still_steps += 1
+	k.eq(still_steps, 0, "standing still makes no footfalls")
 	quit(k.finish())

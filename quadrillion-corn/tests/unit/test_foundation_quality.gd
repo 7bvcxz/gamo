@@ -130,8 +130,8 @@ func _run() -> void:
 	k.eq(d["schema"], 1, "debug schema is versioned")
 	for key in ["player", "input", "camera", "area", "counts", "nearby", "collision", "economy", "save", "perf", "events", "unimplemented", "panel"]:
 		k.ok(d.has(key), "debug block has " + key)
-	k.ok(d["unimplemented"].has("hp") and d["unimplemented"].has("interaction"), "fields not built yet are named, never faked as 0")
-	k.ok(not d["counts"].has("hp") and not d.has("hp"), "no made-up hp field")
+	k.ok(d["unimplemented"].has("talents") and d["unimplemented"].has("machines") and not d["unimplemented"].has("hp"), "fields not built yet are named, never faked as 0; built ones (hp, harvest, pickup) are real")
+	k.ok(d.has("harvest") and d.has("pickup"), "harvest and pickup telemetry exist now")
 	k.eq(d["area"]["gate"]["present"], true, "the debug block reports the gate")
 	k.ok(d["nearby"]["plants"].size() <= 8, "nearby data is bounded")
 	for i in 200:

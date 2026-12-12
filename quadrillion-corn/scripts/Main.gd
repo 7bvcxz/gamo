@@ -151,9 +151,16 @@ func _dispatch(events: Array) -> void:
 		audio.listener = sim.pos
 	for ev: Dictionary in events:
 		if dbg.telemetry and ev["t"] != "step":
-			dbg.note("event:" + str(ev["t"]), {"pos": [snappedf(ev["pos"].x, 0.01), snappedf(ev["pos"].y, 0.01)]} if ev.has("pos") else {})
-		if ev["t"] == "drop" and ev.has("uid"):
-			view.on_plant_cut(int(ev["uid"]))
+			var detail: Dictionary = {"pos": [snappedf(ev["pos"].x, 0.01), snappedf(ev["pos"].y, 0.01)]} if ev.has("pos") else {}
+			detail["tick"] = int(ev["tick"])
+			for key in ["hp", "max", "id", "banked", "n"]:
+				if ev.has(key):
+					detail[key] = ev[key]
+			if ev.has("uid"):
+				detail["uid"] = str(ev["uid"])
+			dbg.note("event:" + str(ev["t"]), detail)
+		if ev["t"] == "full":
+			hud.pulse_carry()                         # the basket says it is full (the world also shows FULL)
 		if ev["t"] == "key":
 			_save_t = Defs.AUTOSAVE_SECONDS          # an important thing happened: save now
 		view.on_event(ev)
@@ -443,6 +450,8 @@ func _apply_dev(json: String) -> void:
 		fb.close()
 	if d.get("reload_game", false):
 		_load_game()
+	if d.has("auto"):
+		sim.set_auto_work(bool(d["auto"]))          # fixture only: a quiet world for suites that test something else
 	if d.has("interp"):
 		view.interpolate = bool(d["interp"])
 	if d.has("mute"):

@@ -19,6 +19,7 @@ const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 await page.addInitScript(AUDIO_TAP);
+await page.addInitScript(() => { window.__qc_dev = JSON.stringify({ auto: false }); });   // fixture: the automatic harvest would make sounds of its own
 await page.goto(BASE + '?qa=fixture&debug=telemetry');   // fixture suite: the test bridge is opt-in (Step 07*)
 await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 });
 const cdp = await ctx.newCDPSession(page);

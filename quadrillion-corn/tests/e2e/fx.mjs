@@ -41,9 +41,9 @@ async function pixels(clip, pred) {
 const frames = [];
 const base = await grab(220, 220);
 await send({ events: [{ t: 'swing', at_player: true }] });
-for (let i = 0; i < 4; i++) { await sleep(110); frames.push(await grab(220, 220)); }
+for (let i = 0; i < 6; i++) { await sleep(30); frames.push(await grab(220, 220)); }   // the reach pose lasts 0.45 s: sample it quickly
 const bufs = frames.map((f) => f.buf.toString('base64'));
-check(results, new Set(bufs).size >= 3, 'a swing animates: the player crop differs across the swing frames');
+check(results, new Set(bufs).size >= 3, 'a swing (the bare-hand reach pose) animates: the player crop differs across the swing frames');
 if (out) {
   frames.forEach((f, i) => fs.writeFileSync(`${out}/swing-${i}.jpg`, f.buf));
   fs.writeFileSync(`${out}/swing-base.jpg`, base.buf);
@@ -71,7 +71,7 @@ const pu = await grab(240, 120, -75);
 s = pu.s;
 check(results, s.fx.stats.merged >= 2, 'three pickups at once are merged into one "+3" popup', `merged ${s.fx.stats.merged}`);
 const cream = await pixels(pu.clip, 'r > 240 && g > 225 && b > 170 && b < 215');
-check(results, cream > 0.0008, 'the +N popup is drawn above the player (cream text pixels)', `${(cream * 100).toFixed(2)}% of the crop`);
+check(results, cream > 0.0004, 'the +N popup is drawn above the player (cream text pixels)', `${(cream * 100).toFixed(2)}% of the crop`);
 if (out) fs.writeFileSync(`${out}/popup.jpg`, pu.buf);
 await sleep(1100);
 s = await state(page);

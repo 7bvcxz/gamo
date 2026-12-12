@@ -54,7 +54,7 @@ const SPEED_PX = 3.0 * 44;      // Defs.PLAYER_SPEED x Iso px_per_unit: the expe
   const b0 = s.debug.area.bounds;
   check(results, JSON.stringify(b0) === JSON.stringify([0, -3, 12, 15]), 'tutorial: a 12x12 plant grid with a 3-unit yard in front of the gate (pen 12x15)', JSON.stringify(b0));
   check(results, s.debug.area.gate.present && s.debug.area.gate.locked === true, 'tutorial: exactly one gate and it is locked', JSON.stringify(s.debug.area.gate));
-  check(results, s.debug.counts.planted_in_area === 100 && s.debug.counts.cut_in_area === 0, 'tutorial: 100 plants, none cut, no harvest events passed as play');
+  check(results, s.debug.counts.planted_in_area === 100 && s.debug.counts.cut_in_area === s.debug.harvest.hits && s.debug.counts.cut_in_area <= 3, 'tutorial: 100 plants; any plant already cut is the game\'s own automatic harvest (cut == hits), nothing injected', `cut ${s.debug.counts.cut_in_area}, hits ${s.debug.harvest.hits}`);
   await shot(page, 'tutorial-start-1280x720');
 
   // keyboard: walk, reverse, diagonal, stop
@@ -307,7 +307,7 @@ const SPEED_PX = 3.0 * 44;      // Defs.PLAYER_SPEED x Iso px_per_unit: the expe
   const dl = g.page.waitForEvent('download', { timeout: 5000 });
   await g.page.keyboard.press('F6');
   const d = await dl; const file = await d.path(); const ex = JSON.parse(fs.readFileSync(file, 'utf8'));
-  check(results, ex.schema === 1 && Array.isArray(ex.trace) && ex.snapshot.unimplemented.includes('hp'), 'F6 exports a versioned JSON (schema 1, trace, snapshot)', `${ex.trace.length} trace frames`);
+  check(results, ex.schema === 1 && Array.isArray(ex.trace) && ex.snapshot.unimplemented.includes('talents'), 'F6 exports a versioned JSON (schema 1, trace, snapshot)', `${ex.trace.length} trace frames`);
   if (out) fs.copyFileSync(file, `${out}/debug-export-sample.json`);
   await g.page.keyboard.press('F3'); await sleep(400); s = await fresh(g.page);
   check(results, s.debug.panel.on === false, 'F3 hides the panel');

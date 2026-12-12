@@ -49,6 +49,7 @@ func clear() -> void:
 	popups.clear()
 	flights.clear()
 	bounces.clear()
+	pops.clear()
 	wobbles.clear()
 	keys.clear()
 	gates.clear()
@@ -56,7 +57,7 @@ func clear() -> void:
 
 
 func alive() -> int:
-	return popups.size() + flights.size() + bounces.size() + wobbles.size() + keys.size() + gates.size()
+	return popups.size() + flights.size() + bounces.size() + wobbles.size() + keys.size() + gates.size() + pops.size()
 
 
 # --- events -> effects ------------------------------------------------------------------------
@@ -69,9 +70,14 @@ func handle(ev: Dictionary) -> void:
 		at = view._to_view(ev["pos"])
 	match ev["t"]:
 		"hit":
-			_wobble(ev, at)
+			if int(ev.get("hp", 1)) > 0:
+				_wobble(ev, at)          # a damaged plant sways; the plant that was just cut pops instead
+			else:
+				_pop(at)
 		"drop":
-			_bounce(at)
+			_bounce(at, view._to_view(ev.get("ear", ev.get("pos", Vector2.ZERO))), int(ev.get("id", -1)))
+		"full":
+			_popup("FULL", view.player_view() + Vector2(0.0, -86.0), "full")
 		"pickup":
 			_flight(at, "pickup", "corn/drop")
 			_popup("+%d" % int(ev.get("n", 1)), view.player_view() + Vector2(0.0, -86.0), "corn")
@@ -111,11 +117,26 @@ func _flight(from: Vector2, kind: String, sprite: String) -> void:
 	stats["started"] += 1
 
 
-func _bounce(at: Vector2) -> void:
+## The ear leaves the plant and bounces to where it will lie; only then does the ear that stays
+## on the ground become visible (view.reveal_ear), so there is one ear, never two.
+func _bounce(at: Vector2, to: Vector2, id: int) -> void:
 	if bounces.size() >= Defs.FX_MAX_FLIGHTS:
 		stats["dropped"] += 1
+		if id >= 0:
+			view.reveal_ear(id)
 		return
-	bounces.append({"sprite": "corn/drop", "at": at, "t": 0.0, "dur": 0.62})
+	bounces.append({"sprite": "corn/drop", "at": at + Vector2(0.0, -30.0), "to": to, "id": id, "t": 0.0, "dur": 0.62})
+	stats["started"] += 1
+
+
+var pops: Array = []              # {at, t, dur}: the plant that was cut, for a moment
+
+
+func _pop(at: Vector2) -> void:
+	if pops.size() >= 6:
+		stats["dropped"] += 1
+		return
+	pops.append({"at": at, "t": 0.0, "dur": 0.22})
 	stats["started"] += 1
 
 
@@ -128,7 +149,8 @@ func _wobble(ev: Dictionary, at: Vector2) -> void:
 	if wobbles.size() >= Defs.FX_MAX_WOBBLES or uid < 0:
 		stats["dropped"] += 1
 		return
-	var sprite: String = "corn/idle_" + ["a", "b", "c"][int(ev.get("variant", 0)) % 3]
+	var lost: int = clampi(int(ev.get("max", 3)) - int(ev.get("hp", 3)), 0, 2)
+	var sprite: String = ("corn/hit_%d" % lost) if lost > 0 else "corn/idle_" + ["a", "b", "c"][int(ev.get("variant", 0)) % 3]
 	var band: int = view._band_of(at.y)
 	var node: Node2D = _take_node()
 	node.z_index = band
@@ -207,7 +229,12 @@ func update(dt: float) -> void:
 		landed.emit(kind)
 	for b: Dictionary in bounces:
 		b["t"] = float(b["t"]) + dt / float(b["dur"])
+		if float(b["t"]) >= 1.0 and int(b["id"]) >= 0:
+			view.reveal_ear(int(b["id"]))
 	bounces = bounces.filter(func(b): return float(b["t"]) < 1.0)
+	for pp: Dictionary in pops:
+		pp["t"] = float(pp["t"]) + dt / float(pp["dur"])
+	pops = pops.filter(func(pp): return float(pp["t"]) < 1.0)
 	for w: Dictionary in wobbles:
 		w["t"] = float(w["t"]) + dt / float(w["dur"])
 		var n: Node2D = w["node"]
@@ -238,9 +265,13 @@ func _draw() -> void:
 	for b: Dictionary in bounces:
 		var u: float = float(b["t"])
 		var h: float = Anim.bounce_height(u)
-		var at: Vector2 = (b["at"] as Vector2) + Vector2(0.0, -4.0 - h * 30.0)
-		_shadow(b["at"], 7.0 - h * 3.0, 0.22 - h * 0.1)
+		var ground: Vector2 = (b["at"] as Vector2 + Vector2(0.0, 30.0)).lerp(b["to"], Anim.ease_out_cubic(minf(u * 1.6, 1.0)))
+		var at: Vector2 = ground + Vector2(0.0, -4.0 - h * 30.0)
+		_shadow(ground, 7.0 - h * 3.0, 0.22 - h * 0.1)
 		atlas.draw(self, b["sprite"], at, false, Color(1, 1, 1, Anim.envelope(u, 0.0, 0.15)))
+	for pp: Dictionary in pops:
+		var pu: float = float(pp["t"])
+		_sprite_scaled("corn/pop", pp["at"], 1.0 + 0.25 * pu, Color(1, 1, 1, 1.0 - pu))
 	for f: Dictionary in flights:
 		var u2: float = Anim.ease_in_out(float(f["t"]))
 		var p: Vector2 = Anim.arc(f["from"], basket, float(f["lift"]), u2)

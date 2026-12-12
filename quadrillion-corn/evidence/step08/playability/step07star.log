@@ -1,0 +1,103 @@
+environment: AMD Ryzen 7 H 255 w/ Radeon 780M Graphics x16 | load 6.2 7.9 8.6 | headless Chromium, software GL (NOT a phone)
+A/B 640x360 interpolation OFF: {"interp":false,"outliers":127,"frames":127,"fps_median":42.9,"dt_p95_ms":26.3,"ratio_p5":0,"ratio_p50":1.38,"ratio_p95":1.5,"ratio_max":1.55,"ratio_min":0}
+A/B 640x360 interpolation ON : {"interp":true,"outliers":0,"frames":131,"fps_median":42.7,"dt_p95_ms":26,"ratio_p5":0.99,"ratio_p50":1,"ratio_p95":1.01,"ratio_max":1.02,"ratio_min":0.97}
+ok    640x360: enough moving frames were traced  131
+ok    640x360: with interpolation the frames move the expected distance for their elapsed time (p5 0.99 p95 1.01, 0 of 131 frames outside 0.85..1.15 -- a host hiccup can cost a frame or two)
+ok    640x360: the control (interpolation off) is visibly uneven (ratio 0..1.55) -- the defect is real and measurable
+ok    640x360: no console/page errors in the A/B run
+A/B 1280x720 interpolation OFF: {"interp":false,"outliers":14,"frames":82,"fps_median":27.6,"dt_p95_ms":39.9,"ratio_p5":0.84,"ratio_p50":0.93,"ratio_p95":1.75,"ratio_max":1.9,"ratio_min":0.79}
+A/B 1280x720 interpolation ON : {"interp":true,"outliers":0,"frames":83,"fps_median":27.2,"dt_p95_ms":40.3,"ratio_p5":1,"ratio_p50":1,"ratio_p95":1,"ratio_max":1.01,"ratio_min":0.99}
+ok    1280x720: enough moving frames were traced  83
+ok    1280x720: with interpolation the frames move the expected distance for their elapsed time (p5 1 p95 1, 0 of 83 frames outside 0.85..1.15 -- a host hiccup can cost a frame or two)
+ok    1280x720: the control (interpolation off) is visibly uneven (ratio 0.79..1.9) -- the defect is real and measurable
+ok    1280x720: no console/page errors in the A/B run
+ok    real play: fixture bridge is OFF, read-only telemetry is on
+ok    real play: the game starts in the tutorial enclosure
+ok    tutorial: a 12x12 plant grid with a 3-unit yard in front of the gate (pen 12x15)  [0,-3,12,15]
+ok    tutorial: exactly one gate and it is locked  {"edge":"north","locked":true,"present":true,"rect":[5,-3,2,0]}
+FAIL  tutorial: 100 plants, none cut, no harvest events passed as play
+ok    keyboard: Up walks  moved 7.20 u
+ok    keyboard: reversing returns close to where it began (sim stays continuous)  drift 0.20 u
+ok    keyboard: releasing every key stops the player  speed 0
+ok    keyboard: per-frame displacement stays within 0.8x..1.25x of speed x elapsed through start, reversal, diagonal and stop  p5 0.97 max 1.04
+ok    north wall: pushed against for 6 s the player stops inside the fence  pos 3.80,-2.61
+ok    north wall: no jitter or creeping while held against the wall  0.0000 u in 0.9 s
+ok    north wall: the player can walk back out to the middle
+ok    east wall: pushed against for 6 s the player stops inside the fence  pos 11.65,6.05
+ok    east wall: no jitter or creeping while held against the wall  0.0000 u in 0.9 s
+ok    east wall: the player can walk back out to the middle
+ok    south wall: pushed against for 6 s the player stops inside the fence  pos 6.18,11.65
+ok    south wall: no jitter or creeping while held against the wall  0.0000 u in 0.9 s
+ok    south wall: the player can walk back out to the middle
+ok    west wall: pushed against for 6 s the player stops inside the fence  pos 0.36,5.94
+ok    west wall: no jitter or creeping while held against the wall  0.0000 u in 0.9 s
+ok    west wall: the player can walk back out to the middle
+ok    wall contact was actually detected by the collision (corrections counted)  792
+ok    NW corner: held diagonally into the corner the player stays inside  pos 0.40,-2.65
+ok    NE corner: held diagonally into the corner the player stays inside  pos 11.65,-2.69
+ok    SE corner: held diagonally into the corner the player stays inside  pos 11.68,11.69
+ok    SW corner: held diagonally into the corner the player stays inside  pos 0.36,11.68
+ok    gate: the player walks up to the locked gate
+ok    gate: pushing into the locked gate does not pass it  pos 6.00,-2.62
+ok    focus loss: a held stick is released and the player stops  held true -> false, speed 0
+ok    stall: a ~700 ms main-thread stall really happened in the trace  726.401 ms
+ok    stall: across a 700 ms stall the drawn player never jumps farther than the tick cap allows (34.2 <= 43.6 px in one frame); the rest of the stall is dropped, not replayed
+ok    stall: dropped ticks are counted
+ok    resize: resizing while walking does not move the player discontinuously  1.53, 1.26 u in 0.3 s
+ok    stick route across the pen reaches its target without teleporting
+ok    stick route: per-frame displacement is smooth  {"ok":true,"frames":99,"fps":37.5,"ratio_p5":0.96,"ratio_p95":1.01,"ratio_max":1.04}
+ok    stick route: the camera never lurches (max camera step 3.8 px)
+ok    ledger invariants hold after all of it
+ok    real play: no console/page errors
+ok    touch 844x390: the ring is shown
+ok    touch: a CDP touch drag on the ring walks the player (owner reported)  moved 5.21 u
+ok    touch: lifting the finger stops the player
+ok    touch: no console/page errors
+ok    640x360: landscape gameplay  viewport 960,540
+ok    640x360: no page overflow or scroll  {"sw":640,"sh":360,"iw":640,"ih":360,"sx":0,"sy":0}
+ok    640x360: the canvas fills the window  640x360
+ok    640x360: the pointer lands on the ring (pointer transform is right)  vec 0.77,-0.00
+ok    640x360: no console/page errors
+ok    844x390: landscape gameplay  viewport 1168,540
+ok    844x390: no page overflow or scroll  {"sw":844,"sh":390,"iw":844,"ih":390,"sx":0,"sy":0}
+ok    844x390: the canvas fills the window  844x390
+ok    844x390: the pointer lands on the ring (pointer transform is right)  vec 0.77,0.00
+ok    844x390: no console/page errors
+ok    915x412: landscape gameplay  viewport 1199,540
+ok    915x412: no page overflow or scroll  {"sw":915,"sh":412,"iw":915,"ih":412,"sx":0,"sy":0}
+ok    915x412: the canvas fills the window  915x412
+ok    915x412: the pointer lands on the ring (pointer transform is right)  vec 0.77,0.00
+ok    915x412: no console/page errors
+ok    1280x720: landscape gameplay  viewport 960,540
+ok    1280x720: no page overflow or scroll  {"sw":1280,"sh":720,"iw":1280,"ih":720,"sx":0,"sy":0}
+ok    1280x720: the canvas fills the window  1280x720
+ok    1280x720: the pointer lands on the ring (pointer transform is right)  vec 0.77,-0.00
+ok    1280x720: no console/page errors
+ok    1024x768: landscape gameplay  viewport 960,720
+ok    1024x768: no page overflow or scroll  {"sw":1024,"sh":768,"iw":1024,"ih":768,"sx":0,"sy":0}
+ok    1024x768: the canvas fills the window  1024x768
+ok    1024x768: the pointer lands on the ring (pointer transform is right)  vec 0.77,0.00
+ok    1024x768: no console/page errors
+ok    portrait 390x844: the rotate-device card holds the game  portrait=true
+ok    portrait: the simulation clock does not run  ticks 0 -> 0
+ok    portrait: a touch does not start the stick
+ok    rotating to landscape resumes the game
+ok    rotation: the player did not move or jump
+ok    landscape after rotation: the clock runs again  29 -> 58
+ok    landscape -> portrait holds again
+ok    portrait transitions: no console/page errors
+ok    ?debug=1 opens the panel and telemetry
+ok    without ?qa=fixture the test bridge does nothing: no teleport, no money, no corn  pos 6,10.6, money 0
+ok    F4 shows the world overlay
+ok    the panel can be dragged by its header  8,64,260,225 -> 108,124,260,225
+ok    dragging the panel does not start the stick underneath
+ok    F6 exports a versioned JSON (schema 1, trace, snapshot)  143 trace frames
+ok    F3 hides the panel
+ok    snapshot schema 1: bounded nearby/event data, not-built fields named as unimplemented
+ok    the debug block stays small  3110 bytes
+ok    debug off: no debug block is built, no telemetry
+ok    debug off: no debug block is built, no telemetry
+debug cost: {"off_process_ms":9.42,"on_process_ms":10.14,"off_frame_p50":18.5,"on_frame_p50":18.3}
+ok    debug telemetry on costs under 1.5 ms of Godot process time per frame vs off  {"off_process_ms":9.42,"on_process_ms":10.14,"off_frame_p50":18.5,"on_frame_p50":18.3}
+
+94/95 passed  (http://localhost:8861/quadrillion-corn/)

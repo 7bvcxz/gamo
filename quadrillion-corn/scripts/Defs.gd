@@ -44,6 +44,22 @@ const TUTORIAL := {
 const NORMAL_CORN_HP := 3
 const START_CAPACITY := 10
 
+# --- Harvest and pickup (Step 08) ----------------------------------------------------
+## Two INDEPENDENT automatic schedulers; there is no action button. Each works on one
+## target per action, keeps working while the player stands still, and does a bounded
+## amount of work per tick. Ranges are world units from the player's feet.
+## [confirmed] hand harvest: 1 action per second, damage 1, one target. HP 3 (HP 1 in the tutorial).
+## [draft] the ranges, the contact delay, and pickup at 1 per second ("provisional" in #174).
+const HARVEST_RANGE := 1.15
+const HARVEST_PERIOD_TICKS := 30          # 1 action / second at 30 Hz
+const HARVEST_HIT_DELAY_TICKS := 5        # the swing's contact moment, 0.17 s after it starts
+const HARVEST_DAMAGE := 1
+## A swing whose target walked out of reach before contact whiffs (no damage, cooldown kept).
+const HARVEST_REACH_SLACK := 0.6
+const PICKUP_RANGE := 1.5
+const PICKUP_PERIOD_TICKS := 30
+## A full basket tells the player at most this often (ticks) while an ear lies in reach.
+const FULL_NOTICE_TICKS := 45
 
 # --- Web bridge ---------------------------------------------------------------
 ## window.<name> carries a JSON snapshot for the browser tests (read only).
@@ -78,9 +94,11 @@ const JITTER := 0.3
 const AREAS := {
 	"tutorial": {"id": 0, "origin": Vector2i(0, 0), "size": Vector2i(12, 12), "count": 100, "seed": 7001,
 		"enclosed": true, "start": Vector2(6.0, 10.6),
-		"yard_north": 3, "gate": {"edge": "north", "from": 5.0, "to": 7.0}},
+		"yard_north": 3, "gate": {"edge": "north", "from": 5.0, "to": 7.0},
+		"hp": TUTORIAL["corn_hp"], "auto_bank": TUTORIAL["auto_bank"]},
 	"test_plot": {"id": 90, "origin": Vector2i(40, 0), "size": Vector2i(64, 48), "count": 3000, "seed": 7002,
-		"enclosed": true, "start": Vector2(72.0, 46.0)},
+		"enclosed": true, "start": Vector2(72.0, 46.0),
+		"hp": NORMAL_CORN_HP, "auto_bank": false},
 }
 ## Static props: name in the art manifest, world position (ground contact),
 ## collision footprint in world units (centre-anchored). Footprints are the
@@ -166,10 +184,18 @@ const MONEY_MAX := 4_000_000_000_000_000_000
 ## changes when the world generator would place plants differently (a saved
 ## game from another generator would put stumps on the wrong plants, so it is
 ## refused rather than guessed at).
-const SAVE_SCHEMA := 1
+const SAVE_SCHEMA := 2           # 2 = partial plant HP + the tutorial bank (Step 08); schema 1 files are migrated on load
 const GENERATOR_VERSION := 1
 const SAVE_FILE := "user://quadrillion_corn_save.json"
 const AUTOSAVE_SECONDS := 30.0
 ## Seconds the "tap again to erase" confirmation stays armed.
 const RESET_CONFIRM_SECONDS := 3.0
 
+
+## The area an `area << 40 | i` plant uid belongs to ("" if none).
+static func area_name_of_uid(uid: int) -> String:
+	var id: int = uid >> 40
+	for name in AREAS:
+		if int(AREAS[name]["id"]) == id:
+			return name
+	return ""

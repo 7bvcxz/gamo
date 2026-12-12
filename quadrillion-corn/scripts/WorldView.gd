@@ -14,6 +14,7 @@ extends Node2D
 ## The camera is this node's position; moving it never redraws a retained layer.
 
 const Defs = preload("res://scripts/Defs.gd")
+const Anim = preload("res://scripts/Anim.gd")
 const Iso = preload("res://scripts/Iso.gd")
 const AtlasLib = preload("res://scripts/Atlas.gd")
 const CameraRig = preload("res://scripts/CameraRig.gd")
@@ -28,6 +29,12 @@ var rebuilds: int = 0
 var occluded: bool = false
 var band_nodes: int = 0
 var suppressed: Dictionary = {}   # shared with every band: uid -> true
+var _ears: Dictionary = {}        # band -> Array of ear items (the lists the bands draw)
+var _ear_band: Dictionary = {}    # drop id -> band
+var hidden_ears: Dictionary = {}  # drop id -> true: still bouncing in, shown when it lands (shared with every band)
+var reach: float = 0.0            # 0..1 how far the bare hand is out (derived from the swing's phase, never stored)
+var _reach_dir: Vector2 = Vector2.ZERO
+var ears_drawn: int = 0
 var fx: Node2D = null
 var _swing_left: float = 0.0
 var rebuild_usec_max: int = 0
@@ -58,7 +65,8 @@ var _built_size: Vector2 = Vector2.ZERO
 ## Items farther than this beyond the view are not built; the view is rebuilt
 ## once the camera has moved half of it.
 const CULL_MARGIN := 80.0
-const SWING_SECONDS := 0.5
+## One bare-hand reach: out to the plant by the contact moment (Defs.HARVEST_HIT_DELAY_TICKS), then pulled back.
+const SWING_SECONDS := 0.45
 ## Band updates applied per frame after a rebuild.
 const BANDS_PER_FRAME := 40
 
@@ -70,11 +78,16 @@ class BandNode extends Node2D:
 	var parts: Array = []
 	var sig: String = ""
 	var suppress: Dictionary = {}     # uid -> true: plants drawn elsewhere right now (a wobble)
+	var ears: Array = []              # ears lying on the ground in this band (the view owns the list)
+	var hidden_ears: Dictionary = {}  # drop id -> true while its landing bounce is still playing
 	func set_parts(list: Array, signature: String) -> void:
 		parts = list
 		sig = signature
 		queue_redraw()
 	func _draw() -> void:
+		for it: Dictionary in ears:
+			if not hidden_ears.has(it["id"]):
+				draw_texture_rect_region(it["tex"], it["dst"], it["src"])
 		for part: Array in parts:
 			for it: Dictionary in part:
 				if it["t"] == 0:
@@ -113,6 +126,20 @@ class ActorNode extends Node2D:
 	var flip: bool = false
 	var tint: Color = Color.WHITE
 	var shadow: bool = true
+	var _hand: Node2D = null
+	var reach: float = 0.0
+	var reach_dir: Vector2 = Vector2.ZERO
+	func _ready() -> void:
+		_hand = HandNode.new()
+		_hand.z_index = 100
+		add_child(_hand)
+	func set_pose(r: float, dir: Vector2) -> void:
+		if r != reach or (r > 0.0 and dir != reach_dir):
+			reach = r
+			reach_dir = dir
+			queue_redraw()
+			if _hand != null:
+				_hand.queue_redraw()
 	func set_frame(f: String, fl: bool) -> void:
 		if f != frame or fl != flip:
 			frame = f
@@ -126,7 +153,33 @@ class ActorNode extends Node2D:
 				var a: float = float(i) / 16.0 * TAU
 				pts.append(Vector2(cos(a) * 17.0, 1.0 + sin(a) * 6.5))
 			draw_colored_polygon(pts, Color(0, 0, 0, 0.20 * tint.a))
+		if reach <= 0.0:
+			atlas.draw(self, frame, Vector2.ZERO, flip, tint)
+			return
+		# bare-hand reach: the frame leans about the feet toward the plant and a hand goes out to it
+		var side: float = 1.0 if reach_dir.x >= 0.0 else -1.0
+		draw_set_transform(reach_dir * 5.0 * reach, deg_to_rad(9.0) * reach * side, Vector2(1.0, 1.0 - 0.05 * reach))
 		atlas.draw(self, frame, Vector2.ZERO, flip, tint)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if _hand != null:
+			_hand.queue_redraw()
+
+
+## The reaching arm lives on its own child node with a higher z, so it is drawn over the
+## corn standing in front of the player (a plant south of her would otherwise hide the hand).
+class HandNode extends Node2D:
+	func _draw() -> void:
+		var a: Node2D = get_parent()
+		if a.reach <= 0.0:
+			return
+		var side: float = 1.0 if a.reach_dir.x >= 0.0 else -1.0
+		var tint_a: float = a.tint.a
+		var shoulder := Vector2(side * 5.0, -36.0)
+		var hand: Vector2 = shoulder + a.reach_dir * (8.0 + 24.0 * a.reach) + a.reach_dir * 5.0 * a.reach
+		draw_line(shoulder, hand, Color(0.32, 0.2, 0.1, 0.85 * tint_a), 8.0)         # a dark edge so the arm reads over corn
+		draw_line(shoulder, hand, Color(0.96, 0.93, 0.85, tint_a), 5.6)
+		draw_circle(hand, 6.8, Color(0.32, 0.2, 0.1, 0.9 * tint_a))
+		draw_circle(hand, 5.6, Color(0.99, 0.82, 0.67, tint_a))
 
 
 func setup(sim_: Object) -> void:
@@ -176,6 +229,7 @@ func enter_area(area: String) -> void:
 		b.queue_free()
 	_bands.clear()
 	render_pos = sim.pos
+	sync_ears()
 	camera.snap(_to_view(sim.pos), Vector2(960, 540), _camera_bounds(area))
 
 
@@ -247,7 +301,7 @@ func _chunk_bands(area: String, cx: int, cy: int) -> Dictionary:
 	var bpx: float = Defs.BAND_PX
 	for p: Dictionary in sim.world.chunk(area, cx, cy):
 		var at: Vector2 = _to_view(p["pos"])
-		var sname: String = "corn/stump" if p["cut"] else "corn/idle_" + ["a", "b", "c"][p["variant"]]
+		var sname: String = "corn/stump" if p["cut"] else _plant_sprite(int(p["uid"]), int(p["variant"]))
 		var bi: int = clampi(int(floor(at.y / bpx)), -4000, 4000)
 		var it := {"t": 0, "tex": atlas.texture(sname), "src": atlas.src(sname), "dst": atlas.dst(sname, at), "uid": p["uid"]}
 		if out.has(bi):
@@ -256,6 +310,75 @@ func _chunk_bands(area: String, cx: int, cy: int) -> Dictionary:
 			out[bi] = [it]
 	_item_cache[key] = out
 	return out
+
+
+## A standing plant's sprite: its idle pose, or one of the two hit-damaged poses once it has lost HP.
+func _plant_sprite(uid: int, variant: int) -> String:
+	if sim.hp_left.has(uid):
+		var mx: int = int(Defs.AREAS[sim.area]["hp"])
+		var lost: int = clampi(mx - int(sim.hp_left[uid]), 1, 2)
+		return "corn/hit_%d" % lost
+	return "corn/idle_" + ["a", "b", "c"][variant % 3]
+
+
+# --- the ears lying on the ground ---------------------------------------------------------------
+func _ears_of(band: int) -> Array:
+	if not _ears.has(band):
+		_ears[band] = []
+	return _ears[band]
+
+
+## Rebuilds the ear lists from the simulation (area entry, load, reset).
+func sync_ears() -> void:
+	for b: Node in _bands.values():
+		(b as BandNode).ears = []
+	_ears.clear()
+	_ear_band.clear()
+	hidden_ears.clear()
+	ears_drawn = 0
+	for d: Dictionary in sim.drops:
+		if d["area"] == sim.area and ears_drawn < 4000:
+			add_ear(int(d["id"]), d["pos"], false)
+	for b: int in _bands:
+		(_bands[b] as BandNode).ears = _ears_of(b)
+		(_bands[b] as BandNode).queue_redraw()
+
+
+func add_ear(id: int, world_pos: Vector2, bouncing: bool) -> void:
+	if _ear_band.has(id):
+		return
+	var at: Vector2 = _to_view(world_pos)
+	var band: int = _band_of(at.y)
+	_ears_of(band).append({"id": id, "tex": atlas.texture("corn/drop"), "src": atlas.src("corn/drop"), "dst": atlas.dst("corn/drop", at)})
+	_ear_band[id] = band
+	ears_drawn += 1
+	if bouncing:
+		hidden_ears[id] = true
+	if _bands.has(band):
+		(_bands[band] as BandNode).ears = _ears_of(band)
+		(_bands[band] as BandNode).queue_redraw()
+
+
+func remove_ear(id: int) -> void:
+	if not _ear_band.has(id):
+		return
+	var band: int = _ear_band[id]
+	var list: Array = _ears_of(band)
+	for k in list.size():
+		if int(list[k]["id"]) == id:
+			list.remove_at(k)
+			break
+	_ear_band.erase(id)
+	hidden_ears.erase(id)
+	ears_drawn -= 1
+	if _bands.has(band):
+		(_bands[band] as BandNode).queue_redraw()
+
+
+## Its landing bounce is over: the ear on the ground becomes visible.
+func reveal_ear(id: int) -> void:
+	if hidden_ears.erase(id) and _ear_band.has(id) and _bands.has(_ear_band[id]):
+		(_bands[_ear_band[id]] as BandNode).queue_redraw()
 
 
 ## The rectangle a chunk covers on screen (view space), cached.
@@ -308,8 +431,21 @@ func player_view() -> Vector2:
 ## Simulation events the view answers itself (the fx layer and the speakers get the
 ## same list from Main): a swing plays the sickle frames once.
 func on_event(ev: Dictionary) -> void:
-	if ev["t"] == "swing":
-		_swing_left = SWING_SECONDS
+	match ev["t"]:
+		"swing":
+			_swing_left = SWING_SECONDS
+			var to: Vector2 = (_to_view(ev["pos"]) - _to_view(ev["from"])) if ev.has("pos") and ev.has("from") else Vector2.ZERO
+			_reach_dir = to.normalized() if to.length() > 0.5 else Vector2(1.0 if sim.facing_right else -1.0, 0.0)
+		"hit":
+			if int(ev.get("hp", 0)) > 0 and ev.has("uid"):
+				on_plant_cut(int(ev["uid"]))        # the damaged sprite replaces the idle one (hp > 0), the chunk redraws
+		"drop":
+			if ev.has("uid"):
+				on_plant_cut(int(ev["uid"]))        # a stump now
+			if ev.has("id") and ev.has("ear"):
+				add_ear(int(ev["id"]), ev["ear"], true)
+		"pickup":
+			remove_ear(int(ev.get("id", -1)))
 
 
 ## Where the player's feet are on screen (this node's position is the camera).
@@ -325,6 +461,8 @@ func _band(i: int) -> BandNode:
 	if not _bands.has(i):
 		var b := BandNode.new()
 		b.suppress = suppressed
+		b.hidden_ears = hidden_ears
+		b.ears = _ears_of(i)
 		b.z_index = i
 		add_child(b)
 		_bands[i] = b
@@ -570,10 +708,21 @@ func _update_player() -> void:
 	_prev_walked = sim.walked
 	var frame: String
 	anim_state = "idle"
+	reach = 0.0
 	if _swing_left > 0.0:
 		_swing_left = maxf(_swing_left - _dt, 0.0)
-		anim_state = "swing"
-		frame = "char/sickle_%d" % mini(3, int((1.0 - _swing_left / SWING_SECONDS) * 4.0))
+		# The supplied sheet has one facing and a sickle; bare-handed harvest is this reversible
+		# POSE instead (design/ART_PIPELINE.md): the current idle/walk frame leans toward the plant
+		# while a hand reaches out to it, contact at HARVEST_HIT_DELAY_TICKS, then pulls back.
+		var ph: float = 1.0 - _swing_left / SWING_SECONDS
+		var contact: float = float(Defs.HARVEST_HIT_DELAY_TICKS) * Defs.TICK / SWING_SECONDS
+		reach = Anim.ease_out_cubic(ph / contact) if ph < contact else 1.0 - Anim.ease_in_out((ph - contact) / (1.0 - contact))
+		anim_state = "reach"
+		if moving:
+			_idle_since = _time
+			frame = "char/walk_a_%d" % (int(sim.walked / Defs.STRIDE_UNITS) % 4)
+		else:
+			frame = "char/idle_%d" % (int((_time - _idle_since) * 3.0) % 4)
 	elif moving:
 		_idle_since = _time
 		anim_state = "walk"
@@ -581,7 +730,11 @@ func _update_player() -> void:
 	else:
 		frame = "char/idle_%d" % (int((_time - _idle_since) * 3.0) % 4)
 	_flip = not sim.facing_right
+	if reach > 0.0 and absf(_reach_dir.x) > 0.2:
+		_flip = _reach_dir.x < 0.0          # face the plant being worked on
 	anim_frame = frame
+	(_player as ActorNode).set_pose(reach, _reach_dir)
+	(_ghost as ActorNode).set_pose(reach, _reach_dir)
 	(_player as ActorNode).set_frame(frame, _flip)
 	(_ghost as ActorNode).set_frame(frame, _flip)
 	# silhouette: is anything nearer the camera than the player's feet drawn over them?

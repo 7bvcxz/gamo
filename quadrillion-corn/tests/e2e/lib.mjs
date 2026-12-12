@@ -24,15 +24,18 @@ export const VIEWPORTS = {
 
 // The fixture suites use the TEST bridge (state injection), which exists only behind ?qa=fixture.
 // Real play (tests/e2e/play.mjs) never adds that flag.
-export async function open(browser, { w = 844, h = 390, touch = true, dpr = 2, query = 'qa=fixture&debug=telemetry' } = {}) {
+export async function open(browser, { w = 844, h = 390, touch = true, dpr = 2, query = 'qa=fixture&debug=telemetry', auto = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: touch, isMobile: touch });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+  if (query.includes('qa=fixture') && !auto) await page.addInitScript(() => { window.__qc_dev = JSON.stringify({ auto: false }); });   // quiet world from the first frame
   await page.goto(BASE + (query ? '?' + query : ''));
   await page.waitForFunction((k) => !!window[k], STATE, { timeout: 90000 });
   const cdp = await ctx.newCDPSession(page);
+  // fixture suites test other things (art, audio levels, fx, saves): the automatic harvest/pickup (Step 08) is switched off
+  // for them unless a suite asks for it (auto: true). Real-play suites never touch this.
   return { ctx, page, cdp, errors };
 }
 

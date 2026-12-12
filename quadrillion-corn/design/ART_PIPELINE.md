@@ -72,3 +72,7 @@ godot --headless --path quadrillion-corn --script res://tools/art/validate_cli.g
 godot --headless --path quadrillion-corn --script res://tools/art/contact.gd        # evidence/step03/contact-*.png
 godot --headless --path quadrillion-corn --script res://tools/art/overlay.gd -- --ref 3 --elev 30 --yaw 40 --scale 80 --origin 700,262
 ```
+
+
+## 맨손 수확 포즈 (Step 08, 임시·되돌릴 수 있음)
+제공된 캐릭터 시트에는 **한 방향**과 **낫**이 든 `sickle_0..3` 프레임뿐이다. 이슈는 맨손 수확을 요구하므로 낫 프레임은 쓰지 않고, 현재 idle/walk 프레임을 식물 쪽으로 기울이며(`WorldView.ActorNode`: 발을 축으로 최대 9°, 5 px 이동, 살짝 눌림) 어깨에서 손을 내민다(팔 + 손, 접촉 시점에 최대, 이후 당김). 접촉 시점은 `Defs.HARVEST_HIT_DELAY_TICKS`에서 유도한다. 식물을 바라보게 좌우를 뒤집는다. **8방향 에셋이나 전용 수확 애니메이션이 있다고 주장하지 않는다.** 전용 아트가 생기면 `set_pose` 한 곳을 바꾼다.

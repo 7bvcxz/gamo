@@ -1,0 +1,21 @@
+Godot Engine v4.7.stable.official.5b4e0cb0f - https://godotengine.org
+
+ok    atlas character size matches manifest
+ok    atlas corn size matches manifest
+ok    atlas ground size matches manifest
+ok    atlas props size matches manifest
+ok    24 character/corn cells keep a 2 px transparent margin (no clipping)
+ok    feet sit on the anchor line in every cell (+-2 px)
+ok    frame heights stay within 6% of their animation's median (worst 2.0% char/walk_a_2)
+ok    every animation is the same size as idle (worst 2.9% walk_b)
+ok    character: light-neutral (paper-like) share of 25805 edge pixels is 1.8% (limit 4%)
+ok    corn: light-neutral (paper-like) share of 7371 edge pixels is 0.0% (limit 4%)
+ok    props: light-neutral (paper-like) share of 12311 edge pixels is 0.0% (limit 4%)
+ok    path tiles: declared exits match the pixels (every path side has one path run)
+ok    path centre lines meet across 28 tile joins (worst 4.0 px, limit 6)
+ok    path widths agree across the same joins (worst 4.0 px, limit 10)
+ok    ground joins: worst mean colour step across a grass/soil seam 21.5/255 (grass|path_cross), limit 28
+ok    grass tiles seamlessly against itself (wrap step 1.03 vs interior step 1.20)
+ok    soil tiles seamlessly against itself (wrap step 1.23 vs interior step 1.28)
+ok    every sprite is labelled supplied or placeholder (2 placeholders)
+art validate: 18 gates, 0 failed

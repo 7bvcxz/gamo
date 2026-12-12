@@ -1,0 +1,23 @@
+ok    before any gesture the manager is locked and has started nothing
+ok    before any gesture the output is silent  -180 dBFS
+ok    a sound asked for before the gesture is refused ("locked"), not queued
+ok    the first tap unlocks audio and starts the bed
+ok    the bed is audible (not silent)  -44.0 dBFS rms
+ok    the bed is QUIET: rms under -36 dBFS, peak under 0.12  rms -44.0 dBFS, peak 0.020
+ok    more taps do not restart the bed or add buses
+ok    one-shots are clearly louder than the bed  peak 0.634 vs bed 0.020
+ok    a one-shot never clips  peak 0.634
+ok    2400 events in six bursts: never more than 14 voices  worst 4
+ok    the burst never clips  peak 0.457 (-6.8 dBFS)
+ok    the burst created no bus
+ok    the excess was refused and counted  {"cooldown":991,"headroom":1394,"locked":4}
+ok    and the visual effects stayed within their budgets  0 alive
+ok    tapping the Sound chip mutes
+ok    muted: the output is silent  -99 dBFS
+ok    mute survives a reload (persisted in the game's own user dir)
+ok    the same chip unmutes
+ok    unmuted: sound is back  -44.0 dBFS (the bed restarts with the next gesture after a reload)
+ok    a suspended context is running again after the next tap / focus  suspended -> running
+ok    no console/page errors
+
+21/21 passed  (http://localhost:8861/quadrillion-corn/)

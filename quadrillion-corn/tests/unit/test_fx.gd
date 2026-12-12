@@ -91,11 +91,11 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var f: String = (view._player as Node2D).frame
-	k.ok(f.begins_with("char/sickle_"), "a swing plays the sickle frames (%s)" % f)
+	k.ok(view.reach > 0.0 and view.anim_state == "reach" and not f.begins_with("char/sickle_"), "a swing is the bare-hand reach pose over the idle/walk frame, not the sickle (%s, reach %.2f)" % [f, view.reach])
 	await create_timer(0.8).timeout
 	for i in 3:
 		await process_frame
-	k.ok(not (view._player as Node2D).frame.begins_with("char/sickle_"), "and returns to idle/walk when the swing is over")
+	k.ok(view.reach == 0.0 and view.anim_state != "reach", "and the pose returns to idle/walk when the swing is over")
 	# --- every lifetime is bounded ------------------------------------------------------------------------
 	main._stress(400)
 	await process_frame

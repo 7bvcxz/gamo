@@ -36,6 +36,23 @@ var capacity: int = Defs.START_CAPACITY
 var sold: int = 0                       # corn units sold, ever
 var drops: Array = []                   # corn lying on the ground: {id, area, uid, pos}
 var next_drop_id: int = 1
+var banked: int = 0                     # tutorial only: corn that went straight into the bank (no basket, no money)
+var hp_left: Dictionary = {}            # plant uid -> HP left, ONLY for plants that were hit but not yet cut (sparse, saved)
+## Transient scheduler state (never saved: a load starts both schedulers fresh).
+var auto_work: bool = true             # the two schedulers run; only a labelled test fixture turns this off (never saved)
+var harvest_cd: int = 0
+var pickup_cd: int = 0
+var _swing: Dictionary = {}             # a swing in flight: {i, uid, due, pos}
+var harvest_target: int = -1            # plant id the swing/next swing aims at (stable while valid)
+var pickup_target: int = -1             # drop id
+var basket_blocked: bool = false        # an ear is in reach but the basket is full
+var _full_notice: int = 0
+## Counters for the debug window and the tests (observation only).
+var hits: int = 0
+var swings: int = 0
+var whiffs: int = 0
+var pickups_auto: int = 0
+var _drop_cells: Dictionary = {}        # Vector2i cell -> Array of drop ids lying in it: pickup never scans every ear
 var levels: Array = [0, 0, 0, 0, 0, 0, 0, 0]   # one per Defs.UPGRADES entry; prices/effects are Step 11
 var _move: Vector2 = Vector2.ZERO
 var _events: Array = []
@@ -83,6 +100,8 @@ func step() -> void:
 			emit({"t": "step", "pos": pos})
 		if absf(_move.x) > 0.05:
 			facing_right = _move.x > 0.0
+	_run_harvest()
+	_run_pickup()
 
 
 # --- the ledger: planted -> dropped -> held -> sold ---------------------------------------------
@@ -99,6 +118,7 @@ func cut_plant(i: int) -> bool:
 	var inf: Dictionary = world.info(area)
 	var at: Vector2 = AreaGen.plant_pos(inf, i)
 	var uid: int = AreaGen.uid(int(inf["id"]), i)
+	hp_left.erase(uid)             # a cut plant has no HP record (whoever cut it)
 	# The ear lands beside its plant, but never where the player cannot stand: a plant
 	# at the edge of a fenced area would otherwise drop its ear in or behind the fence,
 	# and the last corn of an area must always be recoverable (#185). The ear is the same
@@ -107,9 +127,9 @@ func cut_plant(i: int) -> bool:
 	var lo: Vector2 = b.position + Vector2(Defs.PLAYER_RADIUS + 0.001, Defs.PLAYER_RADIUS + 0.001)
 	var hi: Vector2 = b.end - Vector2(Defs.PLAYER_RADIUS + 0.001, Defs.PLAYER_RADIUS + 0.001)
 	var landed := Vector2(clampf(at.x + 0.18, lo.x, hi.x), clampf(at.y + 0.22, lo.y, hi.y))
-	drops.append({"id": next_drop_id, "area": area, "uid": uid, "pos": landed})
+	_add_drop({"id": next_drop_id, "area": area, "uid": uid, "pos": landed})
 	next_drop_id += 1
-	emit({"t": "drop", "pos": at, "uid": uid})
+	emit({"t": "drop", "pos": at, "uid": uid, "id": next_drop_id - 1, "ear": landed, "area": area})
 	return true
 
 
@@ -118,15 +138,208 @@ func cut_plant(i: int) -> bool:
 func pick_up(drop_id: int) -> bool:
 	if carried >= capacity:
 		return false
+	var d: Dictionary = _take_drop(drop_id)
+	if d.is_empty():
+		return false
+	carried += 1
+	picked[d["area"]] = int(picked.get(d["area"], 0)) + 1   # credited to the area it grew in, once
+	emit({"t": "pickup", "pos": d["pos"], "n": 1, "id": drop_id, "area": d["area"]})
+	return true
+
+
+## The tutorial's version of picking up (Defs.TUTORIAL "auto_bank", a reversible draft
+## answer to the 10-capacity / no-house softlock): the ear is banked at once. It still
+## counts as picked up for its area exactly once, it never uses basket room and it never
+## becomes money.
+func bank(drop_id: int) -> bool:
+	var d: Dictionary = _take_drop(drop_id)
+	if d.is_empty():
+		return false
+	banked += 1
+	picked[d["area"]] = int(picked.get(d["area"], 0)) + 1
+	emit({"t": "pickup", "pos": d["pos"], "n": 1, "id": drop_id, "area": d["area"], "banked": true})
+	return true
+
+
+func _add_drop(d: Dictionary) -> void:
+	drops.append(d)
+	var c: Vector2i = _cell_of(d["pos"])
+	if _drop_cells.has(c):
+		_drop_cells[c].append(int(d["id"]))
+	else:
+		_drop_cells[c] = [int(d["id"])]
+
+
+## Removes an ear from the ground (and the spatial index) and returns it, or {}.
+func _take_drop(drop_id: int) -> Dictionary:
 	for k in drops.size():
 		if int(drops[k]["id"]) == drop_id:
 			var d: Dictionary = drops[k]
 			drops.remove_at(k)
-			carried += 1
-			picked[d["area"]] = int(picked.get(d["area"], 0)) + 1   # credited to the area it grew in, once
-			emit({"t": "pickup", "pos": d["pos"], "n": 1})
-			return true
-	return false
+			var c: Vector2i = _cell_of(d["pos"])
+			if _drop_cells.has(c):
+				_drop_cells[c].erase(drop_id)
+				if (_drop_cells[c] as Array).is_empty():
+					_drop_cells.erase(c)
+			return d
+	return {}
+
+
+func _cell_of(p: Vector2) -> Vector2i:
+	return Vector2i(int(floor(p.x)), int(floor(p.y)))
+
+
+func _rebuild_drop_index() -> void:
+	_drop_cells.clear()
+	for d: Dictionary in drops:
+		var c: Vector2i = _cell_of(d["pos"])
+		if _drop_cells.has(c):
+			_drop_cells[c].append(int(d["id"]))
+		else:
+			_drop_cells[c] = [int(d["id"])]
+
+
+## The ear a pickup would take: the nearest in reach (ties: lowest id), in the current
+## area. Looks only at the cells the reach circle touches.
+func nearest_drop(centre: Vector2, radius: float) -> Dictionary:
+	var best: Dictionary = {}
+	var best_d: float = INF
+	var lo: Vector2i = _cell_of(centre - Vector2(radius, radius))
+	var hi: Vector2i = _cell_of(centre + Vector2(radius, radius))
+	for cy in range(lo.y, hi.y + 1):
+		for cx in range(lo.x, hi.x + 1):
+			if not _drop_cells.has(Vector2i(cx, cy)):
+				continue
+			for id: int in _drop_cells[Vector2i(cx, cy)]:
+				var d: Dictionary = drop_by_id(id)
+				if d.is_empty() or d["area"] != area:
+					continue
+				var dist: float = (d["pos"] as Vector2).distance_to(centre)
+				if dist <= radius and (dist < best_d - 0.000001 or (absf(dist - best_d) <= 0.000001 and int(d["id"]) < int(best["id"]))):
+					best = d
+					best_d = dist
+	return best
+
+
+func drop_by_id(id: int) -> Dictionary:
+	# drops are appended in id order, so a binary search is exact
+	var lo: int = 0
+	var hi: int = drops.size() - 1
+	while lo <= hi:
+		var mid: int = (lo + hi) / 2
+		var v: int = int(drops[mid]["id"])
+		if v == id:
+			return drops[mid]
+		if v < id:
+			lo = mid + 1
+		else:
+			hi = mid - 1
+	return {}
+
+
+# --- the two schedulers ---------------------------------------------------------------------------
+## Harvest: every HARVEST_PERIOD_TICKS, if an uncut plant is within reach, start a swing
+## at the nearest (a target that stays valid is kept, so it is not changed mid-plant). The
+## hit lands HARVEST_HIT_DELAY_TICKS later -- the contact moment the animation and the
+## sound are tied to. Damage 1; at 0 the plant is cut and one real ear lands.
+func hp_of(uid: int) -> int:
+	return int(hp_left.get(uid, int(Defs.AREAS[area]["hp"])))
+
+
+## Fixture switch: off cancels a swing in flight too, so a quiet world is really quiet.
+func set_auto_work(on: bool) -> void:
+	auto_work = on
+	if not on:
+		_swing = {}
+		harvest_target = -1
+		pickup_target = -1
+
+
+func _run_harvest() -> void:
+	if not auto_work:
+		return
+	if harvest_cd > 0:
+		harvest_cd -= 1
+	if not _swing.is_empty():
+		if tick >= int(_swing["due"]):
+			_land_hit()
+		return
+	if harvest_cd > 0:
+		return
+	var target: Dictionary = _choose_plant()
+	if target.is_empty():
+		harvest_target = -1
+		return
+	harvest_target = int(target["i"])
+	harvest_cd = Defs.HARVEST_PERIOD_TICKS
+	swings += 1
+	_swing = {"i": int(target["i"]), "uid": int(target["uid"]), "due": tick + Defs.HARVEST_HIT_DELAY_TICKS, "pos": target["pos"], "variant": int(target["variant"])}
+	emit({"t": "swing", "pos": target["pos"], "uid": int(target["uid"]), "from": pos})
+
+
+func _choose_plant() -> Dictionary:
+	var near: Array = world.plants_near(area, pos, Defs.HARVEST_RANGE)
+	var first: Dictionary = {}
+	for p: Dictionary in near:
+		if p["cut"]:
+			continue
+		if int(p["i"]) == harvest_target:
+			return p              # keep the plant we were already working on
+		if first.is_empty():
+			first = p             # plants_near is nearest first, then id
+	return first
+
+
+func _land_hit() -> void:
+	var sw: Dictionary = _swing
+	_swing = {}
+	var uid: int = int(sw["uid"])
+	var i: int = int(sw["i"])
+	var at: Vector2 = sw["pos"]
+	if pos.distance_to(at) > Defs.HARVEST_RANGE + Defs.HARVEST_REACH_SLACK or world.is_cut(area, AreaGen.cell_of_plant(world.info(area), i)):
+		whiffs += 1
+		harvest_cd = mini(harvest_cd, 3)     # nothing was hit: look for a new target almost at once
+		emit({"t": "whiff", "pos": at, "uid": uid})
+		return
+	hits += 1
+	var left: int = hp_of(uid) - Defs.HARVEST_DAMAGE
+	emit({"t": "hit", "pos": at, "uid": uid, "variant": int(sw["variant"]), "hp": maxi(left, 0), "max": int(Defs.AREAS[area]["hp"])})
+	if left > 0:
+		hp_left[uid] = left
+		return
+	hp_left.erase(uid)
+	cut_plant(i)
+
+
+## Pickup: every PICKUP_PERIOD_TICKS, take the nearest ear in reach. Independent of harvest.
+## A full basket leaves the ear exactly where it is.
+func _run_pickup() -> void:
+	if not auto_work:
+		return
+	if pickup_cd > 0:
+		pickup_cd -= 1
+		return
+	var d: Dictionary = nearest_drop(pos, Defs.PICKUP_RANGE)
+	if d.is_empty():
+		pickup_target = -1
+		basket_blocked = false
+		return
+	pickup_target = int(d["id"])
+	if bool(Defs.AREAS[area]["auto_bank"]):
+		if bank(int(d["id"])):
+			pickup_cd = Defs.PICKUP_PERIOD_TICKS
+			pickups_auto += 1
+		return
+	if carried >= capacity:
+		basket_blocked = true
+		if tick >= _full_notice:
+			_full_notice = tick + Defs.FULL_NOTICE_TICKS
+			emit({"t": "full", "pos": pos})
+		return
+	basket_blocked = false
+	if pick_up(int(d["id"])):
+		pickup_cd = Defs.PICKUP_PERIOD_TICKS
+		pickups_auto += 1
 
 
 ## Sells everything carried at `unit_cents` each. Returns the cents earned, or -1
@@ -173,10 +386,19 @@ func check_invariants() -> Array:
 		picked_total += p
 		if p > n_cut:
 			bad.append("%s: picked %d > cut %d" % [name, p, n_cut])
-	if cut_total != drops.size() + carried + sold:
-		bad.append("conservation: cut %d != on ground %d + carried %d + sold %d" % [cut_total, drops.size(), carried, sold])
-	if picked_total != carried + sold:
-		bad.append("conservation: picked %d != carried %d + sold %d" % [picked_total, carried, sold])
+	if banked < 0:
+		bad.append("banked %d is negative" % banked)
+	if cut_total != drops.size() + carried + sold + banked:
+		bad.append("conservation: cut %d != on ground %d + carried %d + sold %d + banked %d" % [cut_total, drops.size(), carried, sold, banked])
+	if picked_total != carried + sold + banked:
+		bad.append("conservation: picked %d != carried %d + sold %d + banked %d" % [picked_total, carried, sold, banked])
+	for uid in hp_left:
+		var idx: int = int(uid) & ((1 << 40) - 1)
+		var an: String = Defs.area_name_of_uid(int(uid))
+		if an == "" or idx >= int(Defs.AREAS[an]["count"]) or world.is_cut(an, AreaGen.cell_of_plant(world.info(an), idx)):
+			bad.append("hp record for plant %d which is cut or does not exist" % int(uid))
+		elif int(hp_left[uid]) < 1 or int(hp_left[uid]) >= int(Defs.AREAS[an]["hp"]):
+			bad.append("hp record %d for plant %d is not a damaged plant" % [int(hp_left[uid]), int(uid)])
 	var ids := {}
 	for d: Dictionary in drops:
 		if ids.has(d["id"]):
@@ -205,6 +427,15 @@ func adopt(other: Object) -> void:
 	sold = other.sold
 	drops = other.drops
 	next_drop_id = other.next_drop_id
+	banked = other.banked
+	hp_left = other.hp_left
+	harvest_cd = 0
+	pickup_cd = 0
+	_swing = {}
+	harvest_target = -1
+	pickup_target = -1
+	basket_blocked = false
+	_rebuild_drop_index()
 	levels = other.levels
 	_since_step = 0.0
 	_events.clear()
@@ -257,4 +488,4 @@ func drain_events() -> Array:
 ## A fingerprint of everything that matters, for determinism tests. Floats are
 ## quantised first so the number means "same state", not "same bit pattern".
 func state_hash() -> int:
-	return hash([tick, area, int(round(pos.x * 1000.0)), int(round(pos.y * 1000.0)), money, carried, sold, picked, drops.size(), world.cut_count, levels])
+	return hash([tick, area, int(round(pos.x * 1000.0)), int(round(pos.y * 1000.0)), money, carried, sold, banked, picked, drops.size(), world.cut_count, levels, hp_left])

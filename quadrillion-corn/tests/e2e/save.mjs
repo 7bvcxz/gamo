@@ -11,6 +11,7 @@ const results = [];
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 const page = await ctx.newPage();
+await page.addInitScript(() => { window.__qc_dev = JSON.stringify({ auto: false }); });   // fixture: the automatic harvest is off (this suite cuts plants by hand)
 const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });

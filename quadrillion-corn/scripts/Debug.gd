@@ -18,6 +18,7 @@ extends CanvasLayer
 
 const Defs = preload("res://scripts/Defs.gd")
 const Iso = preload("res://scripts/Iso.gd")
+const AreaGen = preload("res://scripts/AreaGen.gd")
 const SCHEMA := 1
 const NEARBY_RADIUS := 3.5
 const NEARBY_MAX := 8
@@ -25,7 +26,7 @@ const LOG_MAX := 64
 const TRACE_MAX := 900
 
 ## What a later step will fill in. Named here so "not built yet" is never read as 0.
-const UNIMPLEMENTED := ["hp", "interaction", "equipment", "talents", "machines", "automation", "key", "gate_state"]
+const UNIMPLEMENTED := ["equipment", "talents", "machines", "automation", "key", "gate_state"]
 
 var main: Node
 var telemetry: bool = false
@@ -180,8 +181,13 @@ func block() -> Dictionary:
 		"camera": {"centre": _v(view.camera.centre), "origin": _v(view.origin)},
 		"area": {"name": sim.area, "bounds": [b.position.x, b.position.y, b.size.x, b.size.y], "enclosed": bool(Defs.AREAS[sim.area]["enclosed"]), "gate": view.gate_info(sim.area)},
 		"counts": {"planted_in_area": sim.area_total(), "cut_in_area": int(sim.world.cut_count.get(sim.area, 0)), "on_ground": sim.drops.size(),
-			"picked_in_area": sim.area_picked(), "carried": sim.carried, "capacity": sim.capacity, "sold": str(sim.sold)},
+			"picked_in_area": sim.area_picked(), "banked": sim.banked, "carried": sim.carried, "capacity": sim.capacity, "sold": str(sim.sold)},
 		"nearby": {"radius": NEARBY_RADIUS, "plants": plants, "drops": drops},
+		"harvest": {"range": Defs.HARVEST_RANGE, "period_ticks": Defs.HARVEST_PERIOD_TICKS, "cooldown_ticks": sim.harvest_cd, "target_plant": sim.harvest_target, "swing_pending": not sim._swing.is_empty(),
+			"damage": Defs.HARVEST_DAMAGE, "hp_max": int(Defs.AREAS[sim.area]["hp"]), "hp_target": (sim.hp_of(AreaGen.uid(int(sim.world.info(sim.area)["id"]), sim.harvest_target)) if sim.harvest_target >= 0 else null),
+			"swings": sim.swings, "hits": sim.hits, "whiffs": sim.whiffs, "damaged_plants": sim.hp_left.size(), "reach": snappedf(view.reach, 0.001)},
+		"pickup": {"range": Defs.PICKUP_RANGE, "period_ticks": Defs.PICKUP_PERIOD_TICKS, "cooldown_ticks": sim.pickup_cd, "target_drop": sim.pickup_target, "basket_blocked": sim.basket_blocked,
+			"auto_bank": bool(Defs.AREAS[sim.area]["auto_bank"]), "pickups": sim.pickups_auto, "ears_drawn": view.ears_drawn},
 		"collision": {"inside_bounds": inside, "last_correction": snappedf(sim.last_correction, 0.0001), "corrections": sim.corrections, "player_radius": Defs.PLAYER_RADIUS},
 		"economy": {"money_cents": str(sim.money), "ledger_bad": sim.check_invariants()},
 		"save": {"saves": main.saves, "ok": main.save_ok, "load": main.load_status, "bytes": main.save_bytes},
@@ -204,7 +210,8 @@ func note(kind: String, detail: Dictionary = {}) -> void:
 	var e: Dictionary = detail.duplicate()
 	e["k"] = kind
 	e["ms"] = Time.get_ticks_msec()
-	e["tick"] = main.sim.tick
+	if not e.has("tick"):
+		e["tick"] = main.sim.tick      # events carry the simulation tick they happened on (not the frame's)
 	ev_log.append(e)
 	if ev_log.size() > LOG_MAX:
 		ev_log.remove_at(0)

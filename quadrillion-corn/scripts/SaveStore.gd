@@ -37,7 +37,11 @@ static func payload(sim) -> Dictionary:
 	var drops: Array = []
 	for d: Dictionary in sim.drops:
 		drops.append([Num.to_s(int(d["id"])), d["area"], Num.to_s(int(d["uid"])), int(round(float(d["pos"].x) * 1000.0)), int(round(float(d["pos"].y) * 1000.0))])
+	var hp: Dictionary = {}
+	for uid in sim.hp_left:
+		hp[Num.to_s(int(uid))] = int(sim.hp_left[uid])
 	return {
+		"banked": Num.to_s(sim.banked), "hp": hp,
 		"tick": Num.to_s(sim.tick), "area": sim.area,
 		"pos": [int(round(sim.pos.x * 1000.0)), int(round(sim.pos.y * 1000.0))],
 		"money": Num.to_s(sim.money), "carried": sim.carried, "sold": Num.to_s(sim.sold),
@@ -86,8 +90,10 @@ static func decode(text: String) -> Dictionary:
 		return _err("bad schema")
 	if int(schema["v"]) > Defs.SAVE_SCHEMA:
 		return _err("saved by a newer version (schema %d)" % int(schema["v"]))
-	if int(schema["v"]) < Defs.SAVE_SCHEMA:
-		return _err("schema %d is older than %d and no migration exists" % [int(schema["v"]), Defs.SAVE_SCHEMA])
+	# schema 1 -> 2 migration: version 1 had no partial-HP records and no tutorial bank, so both
+	# start empty (every field they replace was implied: nothing was ever damaged or banked).
+	if int(schema["v"]) < 1:
+		return _err("schema %d is older than 1 and no migration exists" % int(schema["v"]))
 	var gen: Dictionary = Num.from_json_number(f["generator"])
 	if not gen["ok"] or int(gen["v"]) != Defs.GENERATOR_VERSION:
 		return _err("made with another world generator: its stumps would land on the wrong plants")
@@ -99,7 +105,7 @@ static func decode(text: String) -> Dictionary:
 	var p: Variant = _parse(body)
 	if typeof(p) != TYPE_DICTIONARY:
 		return _err("payload is not an object")
-	return _stage(p)
+	return _stage(p, int(schema["v"]))
 
 
 static func _int(d: Dictionary, key: String, lo: int, hi: int) -> Dictionary:
@@ -113,7 +119,7 @@ static func _int(d: Dictionary, key: String, lo: int, hi: int) -> Dictionary:
 	return r
 
 
-static func _stage(p: Dictionary) -> Dictionary:
+static func _stage(p: Dictionary, schema: int = 2) -> Dictionary:
 	var sim = SimLib.new()
 	var r: Dictionary
 	r = _int(p, "tick", 0, 4_000_000_000_000)
@@ -141,6 +147,18 @@ static func _stage(p: Dictionary) -> Dictionary:
 	r = _int(p, "next_drop_id", 1, 9_000_000_000_000_000_000)
 	if not r["ok"]: return _err(r["why"])
 	sim.next_drop_id = int(r["v"])
+	if schema >= 2:
+		r = _int(p, "banked", 0, Defs.TOTAL_CORN)
+		if not r["ok"]: return _err(r["why"])
+		sim.banked = int(r["v"])
+		if typeof(p.get("hp")) != TYPE_DICTIONARY or (p["hp"] as Dictionary).size() > 4096:
+			return _err("bad hp records")
+		for key: String in p["hp"]:
+			var hu: Dictionary = Num.from_s(key)
+			var hv: Dictionary = Num.from_json_number(p["hp"][key])
+			if not hu["ok"] or not hv["ok"] or int(hv["v"]) < 1 or int(hv["v"]) > 1000:
+				return _err("bad hp record")
+			sim.hp_left[int(hu["v"])] = int(hv["v"])
 	# upgrade levels
 	if typeof(p.get("levels")) != TYPE_ARRAY or (p["levels"] as Array).size() != Defs.UPGRADES.size():
 		return _err("levels do not match the %d upgrades" % Defs.UPGRADES.size())
