@@ -1,0 +1,15 @@
+environment: AMD Ryzen 7 H 255 w/ Radeon 780M Graphics x16, headless Chromium software GL -- phone measured: false
+┌─────────┬──────────────────────┬────────────────┬────────────────┬────────────┬───────┬────────────┬─────────┬────────────┬─────────────────────────┬─────────────────┐
+│ (index) │ viewport             │ process_p50_ms │ process_p95_ms │ rebuild_ms │ nodes │ draw_calls │ objects │ texture_MB │ frame_p95_ms_softwareGL │ verdict         │
+├─────────┼──────────────────────┼────────────────┼────────────────┼────────────┼───────┼────────────┼─────────┼────────────┼─────────────────────────┼─────────────────┤
+│ 0       │ 'phone_640x360'      │ 5.5            │ 6.6            │ 2.6        │ 399   │ 97         │ 1686    │ 18.8       │ 40                      │ 'within budget' │
+│ 1       │ 'phone_844x390'      │ 6.3            │ 7.4            │ 2.4        │ 399   │ 96         │ 1844    │ 21.8       │ 52                      │ 'within budget' │
+│ 2       │ 'phone_915x412'      │ 6.1            │ 7.8            │ 2.2        │ 399   │ 96         │ 1968    │ 23.2       │ 57                      │ 'within budget' │
+│ 3       │ 'ultrawide_1260x540' │ 5.7            │ 6.9            │ 2.2        │ 399   │ 97         │ 2002    │ 32.9       │ 90                      │ 'within budget' │
+│ 4       │ 'tablet_1024x768'    │ 5.8            │ 7.4            │ 2.2        │ 421   │ 116        │ 2073    │ 36.5       │ 108                     │ 'within budget' │
+│ 5       │ 'desktop_1280x720'   │ 6.5            │ 7              │ 2.5        │ 399   │ 92         │ 1683    │ 41         │ 119                     │ 'within budget' │
+└─────────┴──────────────────────┴────────────────┴────────────────┴────────────┴───────┴────────────┴─────────┴────────────┴─────────────────────────┴─────────────────┘
+soak 150s: growth first->last third  nodes 0.0%  objects 2.0%  resources 0.0%  texture 0.0%  (limit 10%)
+cold start 1923 ms (local server), game pack 2315 KB
+
+all measured numbers are within perf/budgets.json
