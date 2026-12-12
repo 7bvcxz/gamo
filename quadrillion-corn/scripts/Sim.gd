@@ -16,6 +16,12 @@ var area: String = "tutorial"
 var pos: Vector2 = Vector2.ZERO
 var facing_right: bool = true
 var walked: float = 0.0   # world units travelled, drives the walk cycle
+## Ledger fields the HUD reads. Nothing writes them until Step 08; they exist so the
+## HUD binds to the simulation now and not to a stub of its own.
+var money: int = 0                      # integer cents
+var picked: Dictionary = {}             # area name -> corn picked up from it (credited once)
+var carried: int = 0
+var capacity: int = Defs.START_CAPACITY
 var _move: Vector2 = Vector2.ZERO
 var _events: Array = []
 
@@ -51,6 +57,15 @@ func step() -> void:
 		walked += pos.distance_to(before)
 		if absf(_move.x) > 0.05:
 			facing_right = _move.x > 0.0
+
+
+## Plants an area started with (the HUD's total).
+func area_total(name: String = "") -> int:
+	return int(Defs.AREAS[area if name == "" else name]["count"])
+
+
+func area_picked(name: String = "") -> int:
+	return int(picked.get(area if name == "" else name, 0))
 
 
 func seconds() -> float:

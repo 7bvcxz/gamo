@@ -1,0 +1,368 @@
+extends CanvasLayer
+## The whole HUD: top-left Area Corn, top-right wallet with Upgrade under it,
+## the stick bottom-right, an optional carry bubble by the player, and the
+## Upgrade panel. Screen space; nothing here writes the simulation.
+##
+## Layout is computed in `layout()` from the view size and the safe-area insets;
+## every rectangle that can be touched is kept (and published to the browser
+## tests), and each hit rectangle is padded up to a comfortable touch size.
+
+const Defs = preload("res://scripts/Defs.gd")
+const Fmt = preload("res://scripts/Fmt.gd")
+const HudStyle = preload("res://scripts/HudStyle.gd")
+const StickLib = preload("res://scripts/Stick.gd")
+
+signal upgrade_toggled(open: bool)
+
+var stick: StickLib = StickLib.new()
+var panel_open: bool = false
+var sim
+var view_size: Vector2 = Vector2(960, 540)
+var insets: Vector4 = Vector4.ZERO         # top, right, bottom, left (view px)
+var css_per_px: float = 1.0                # CSS pixels per view pixel (web), 1 elsewhere
+var stick_visible: bool = false            # touch device, or a finger has been down
+var forced: bool = false                   # the browser tests / a tester showed it by hand
+var last_touch_msec: int = -100000
+var carry_at: Vector2 = Vector2(-1000, -1000)
+
+var r_area: Rect2
+var r_money: Rect2
+var r_upgrade: Rect2
+var r_upgrade_hit: Rect2
+var r_panel: Rect2
+var r_close: Rect2
+var r_close_hit: Rect2
+var show_money: bool = false
+var show_upgrade: bool = false
+
+var _canvas: Node2D
+var _font: Font = ThemeDB.fallback_font
+var _owned: Dictionary = {}                # touch index -> "upgrade" | "close"
+var _dirty: bool = true
+
+
+class HudCanvas extends Node2D:
+	var hud
+	func _draw() -> void:
+		hud.paint(self)
+
+
+func _ready() -> void:
+	layer = 10
+	_font = ThemeDB.fallback_font
+	_canvas = HudCanvas.new()
+	_canvas.hud = self
+	add_child(_canvas)
+	get_viewport().size_changed.connect(_on_resize)
+	layout()
+	stick_visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
+
+
+func bind(sim_: Object) -> void:
+	sim = sim_
+	_on_resize()
+
+
+# --- layout --------------------------------------------------------------------------
+
+func _on_resize() -> void:
+	if is_inside_tree():
+		view_size = get_viewport().get_visible_rect().size
+	layout()
+
+
+## `css_per_px` lets "comfortable touch size" be stated in CSS px; on the web it is
+## the canvas's CSS width over the view width.
+func set_metrics(css_per_px_: float, insets_: Vector4) -> void:
+	if absf(css_per_px_ - css_per_px) > 0.001 or insets_ != insets:
+		css_per_px = css_per_px_
+		insets = insets_
+		layout()
+
+
+func _hit_pad(r: Rect2) -> Rect2:
+	var min_px: float = Defs.MIN_TOUCH_CSS_PX / maxf(css_per_px, 0.01)
+	var w: float = maxf(r.size.x, min_px)
+	var h: float = maxf(r.size.y, min_px)
+	return Rect2(r.position - Vector2((w - r.size.x) * 0.5, (h - r.size.y) * 0.5), Vector2(w, h))
+
+
+func layout() -> void:
+	if sim == null:
+		return
+	var m: float = HudStyle.MARGIN
+	var ml: float = m + insets.w
+	var mt: float = m + insets.x
+	var mr: float = m + insets.y
+	var cfg: Dictionary = Defs.HUD_BY_AREA[sim.area]
+	show_money = bool(cfg["money"])
+	show_upgrade = bool(cfg["upgrade"])
+	# Area Corn: title and the small "n / total" on ONE row, a thin bar under them
+	var title_w: float = HudStyle.text_width(_font, "Area Corn", HudStyle.FONT_NORMAL)
+	var count_w: float = HudStyle.text_width(_font, _counts_text(), HudStyle.FONT_SMALL)
+	var w: float = maxf(title_w + 18.0 + count_w + HudStyle.PAD * 2.0, 156.0)
+	r_area = Rect2(ml, mt, w, 40.0)
+	# wallet and Upgrade
+	var money_w: float = maxf(HudStyle.text_width(_font, Fmt.money(sim.money), HudStyle.FONT_TITLE) + HudStyle.PAD * 2.0, 84.0)
+	var bw: float = maxf(money_w, 96.0)
+	r_money = Rect2(view_size.x - mr - bw, mt, bw, 32.0)
+	r_upgrade = Rect2(view_size.x - mr - bw, mt + 32.0 + HudStyle.GAP, bw, 30.0)
+	r_upgrade_hit = _hit_pad(r_upgrade)
+	# the stick
+	var min_r: float = 56.0 / maxf(css_per_px, 0.01)
+	stick.layout(view_size, insets, min_r)
+	# the panel: centred, rows sized to fit the shorter screens
+	var rows: int = Defs.UPGRADES.size()
+	var head: float = 34.0
+	var avail: float = view_size.y - (mt + insets.z + m) - 4.0
+	var row_h: float = clampf((avail - head - HudStyle.PAD * 2.0) / float(rows), 18.0, 30.0)
+	var ph: float = head + row_h * float(rows) + HudStyle.PAD * 2.0
+	var pw: float = minf(view_size.x - ml - mr, 440.0)
+	r_panel = Rect2((view_size.x - pw) * 0.5, maxf(mt, (view_size.y - ph) * 0.5), pw, ph)
+	r_close = Rect2(r_panel.end.x - 30.0, r_panel.position.y + 4.0, 26.0, 26.0)
+	r_close_hit = _hit_pad(r_close)
+	_row_h = row_h
+	_dirty = true
+	if _canvas != null:
+		_canvas.queue_redraw()
+
+
+var _row_h: float = 24.0
+
+
+func _counts_text() -> String:
+	if sim == null:
+		return "0 / 0"
+	return "%s / %s" % [Fmt.commas(sim.area_picked()), Fmt.commas(sim.area_total())]
+
+
+# --- state --------------------------------------------------------------------------
+
+func set_panel(open: bool) -> void:
+	if open == panel_open:
+		return
+	panel_open = open
+	if open:
+		stick.cancel()           # a held thumb does not walk the player under a menu
+		_owned.clear()
+	upgrade_toggled.emit(open)
+	if _canvas != null:
+		_canvas.queue_redraw()
+
+
+## The stick's command, or zero while the panel is open.
+func move_vector() -> Vector2:
+	if panel_open:
+		return Vector2.ZERO
+	return stick.vector
+
+
+## Focus loss, touch-cancel, a tab going to the background: everything lets go.
+func cancel_all() -> void:
+	stick.cancel()
+	_owned.clear()
+	if _canvas != null:
+		_canvas.queue_redraw()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		cancel_all()
+
+
+## Called every frame; redraws only when what is shown has changed.
+func refresh(player_screen: Vector2) -> void:
+	var sig: int = hash([sim.area_picked(), sim.area_total(), sim.money, sim.carried, sim.capacity, panel_open, stick.finger, stick.knob, stick_visible, int(player_screen.x / 2.0), int(player_screen.y / 2.0), sim.area])
+	carry_at = player_screen
+	if sig != _sig:
+		_sig = sig
+		if _area_key != sim.area or _counts_key != _counts_text() or _money_key != sim.money:
+			layout()
+		_area_key = sim.area
+		_counts_key = _counts_text()
+		_money_key = sim.money
+		_canvas.queue_redraw()
+
+
+var _sig: int = 0
+var _area_key: String = ""
+var _counts_key: String = ""
+var _money_key: int = -1
+
+
+func _redraw() -> void:
+	if _canvas != null:
+		_canvas.queue_redraw()
+
+
+# --- input --------------------------------------------------------------------------
+
+## True if the HUD took the event (it must not reach anything else).
+func handle(event: InputEvent) -> bool:
+	if event is InputEventScreenTouch:
+		var t := event as InputEventScreenTouch
+		last_touch_msec = Time.get_ticks_msec()
+		stick_visible = true
+		if t.pressed:
+			return _press(t.index, t.position)
+		return _release(t.index, t.position)
+	if event is InputEventScreenDrag:
+		var d := event as InputEventScreenDrag
+		last_touch_msec = Time.get_ticks_msec()
+		if stick.drag(d.index, d.position):
+			_redraw()
+			return true
+		return _owned.has(d.index)
+	# mouse: ignored for a moment after any touch (a browser may synthesise one)
+	if event is InputEventMouseButton:
+		var mb := event as InputEventMouseButton
+		if Time.get_ticks_msec() - last_touch_msec < Defs.SYNTHETIC_MOUSE_GUARD_MSEC:
+			return false
+		if mb.button_index != MOUSE_BUTTON_LEFT:
+			return false
+		if mb.pressed:
+			return _press(StickLib.MOUSE, mb.position)
+		return _release(StickLib.MOUSE, mb.position)
+	if event is InputEventMouseMotion:
+		var mm := event as InputEventMouseMotion
+		if Time.get_ticks_msec() - last_touch_msec < Defs.SYNTHETIC_MOUSE_GUARD_MSEC:
+			return false
+		if stick.drag(StickLib.MOUSE, mm.position):
+			_redraw()
+			return true
+		return false
+	if event is InputEventKey:
+		var k := event as InputEventKey
+		if k.pressed and not k.echo:
+			if k.keycode == KEY_ESCAPE and panel_open:
+				set_panel(false)
+				return true
+			if k.keycode == KEY_U and show_upgrade:
+				set_panel(not panel_open)
+				return true
+			if not (DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")) and not forced and stick_visible:
+				stick_visible = false     # a keyboard player does not need the ring
+				cancel_all()
+	return false
+
+
+func _press(index: int, pos: Vector2) -> bool:
+	if panel_open:
+		# the panel is modal: its close button, or a tap outside it, closes it;
+		# a tap on the panel itself is swallowed
+		if r_close_hit.has_point(pos) or not r_panel.has_point(pos):
+			_owned[index] = "close"
+		return true
+	if show_upgrade and r_upgrade_hit.has_point(pos):
+		_owned[index] = "upgrade"
+		return true
+	if stick_visible or forced:
+		if stick.press(index, pos):
+			_redraw()
+			return true
+	return false
+
+
+func _release(index: int, pos: Vector2) -> bool:
+	if _owned.has(index):
+		var what: String = _owned[index]
+		_owned.erase(index)
+		if what == "upgrade" and r_upgrade_hit.has_point(pos):
+			set_panel(true)
+		elif what == "close" and (r_close_hit.has_point(pos) or not r_panel.has_point(pos)):
+			set_panel(false)
+		return true
+	if stick.release(index):
+		_redraw()
+		return true
+	return panel_open
+
+
+# --- drawing ------------------------------------------------------------------------
+
+func paint(c: Node2D) -> void:
+	if sim == null:
+		return
+	_paint_area(c)
+	if show_money:
+		HudStyle.draw_box(c, r_money)
+		HudStyle.draw_text(c, _font, Vector2(r_money.position.x, r_money.position.y + 23.0), Fmt.money(sim.money), HudStyle.FONT_TITLE, HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_money.size.x)
+	if show_upgrade:
+		HudStyle.draw_box(c, r_upgrade, HudStyle.BUTTON_BOX)
+		HudStyle.draw_text(c, _font, Vector2(r_upgrade.position.x, r_upgrade.position.y + 21.0), "Upgrade", HudStyle.FONT_NORMAL, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r_upgrade.size.x)
+	_paint_carry(c)
+	if stick_visible or forced:
+		c.draw_circle(stick.center, stick.radius, Color(1, 1, 1, 0.10))
+		c.draw_arc(stick.center, stick.radius, 0.0, TAU, 48, HudStyle.STICK_RING, 2.0, true)
+		c.draw_circle(stick.knob, Defs.STICK_KNOB, HudStyle.STICK_KNOB_FILL)
+	if panel_open:
+		_paint_panel(c)
+
+
+func _paint_area(c: Node2D) -> void:
+	HudStyle.draw_box(c, r_area)
+	var ix: float = r_area.position.x + HudStyle.PAD
+	HudStyle.draw_text(c, _font, Vector2(ix, r_area.position.y + 19.0), "Area Corn", HudStyle.FONT_NORMAL, HudStyle.INK)
+	HudStyle.draw_text(c, _font, Vector2(ix, r_area.position.y + 19.0), _counts_text(), HudStyle.FONT_SMALL, HudStyle.INK_DIM, HORIZONTAL_ALIGNMENT_RIGHT, r_area.size.x - HudStyle.PAD * 2.0)
+	var bar := Rect2(ix, r_area.position.y + 26.0, r_area.size.x - HudStyle.PAD * 2.0, 7.0)
+	c.draw_rect(bar, HudStyle.TRACK)
+	var frac: float = float(sim.area_picked()) / float(maxi(sim.area_total(), 1))
+	if frac > 0.0:
+		c.draw_rect(Rect2(bar.position, Vector2(maxf(bar.size.x * frac, 3.0), bar.size.y)), HudStyle.FILL)
+
+
+## The carry count, near the player, only when there is something carried.
+func carry_visible() -> bool:
+	return sim != null and sim.carried > 0
+
+
+func _paint_carry(c: Node2D) -> void:
+	if not carry_visible():
+		return
+	var text: String = "%d/%d" % [sim.carried, sim.capacity]
+	var w: float = HudStyle.text_width(_font, text, HudStyle.FONT_SMALL) + 16.0
+	var r := Rect2(carry_at.x - w * 0.5 + 34.0, carry_at.y - 112.0, w, 22.0)
+	HudStyle.draw_box(c, r, HudStyle.CHIP_BOX)
+	var full: bool = sim.carried >= sim.capacity
+	HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + 16.0), text, HudStyle.FONT_SMALL, Color("#a03a1a") if full else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r.size.x)
+
+
+func _paint_panel(c: Node2D) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, view_size), HudStyle.SCRIM)
+	HudStyle.draw_box(c, r_panel)
+	HudStyle.draw_text(c, _font, Vector2(r_panel.position.x + HudStyle.PAD + 2.0, r_panel.position.y + 25.0), "Upgrades", HudStyle.FONT_TITLE, HudStyle.INK)
+	HudStyle.draw_box(c, r_close, HudStyle.BUTTON_OFF_BOX)
+	HudStyle.draw_text(c, _font, Vector2(r_close.position.x, r_close.position.y + 19.0), "X", HudStyle.FONT_NORMAL, HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_close.size.x)
+	var y: float = r_panel.position.y + 34.0 + HudStyle.PAD
+	var i: int = 0
+	for u: Dictionary in Defs.UPGRADES:
+		var row := Rect2(r_panel.position.x + HudStyle.PAD, y, r_panel.size.x - HudStyle.PAD * 2.0, _row_h)
+		if i % 2 == 0:
+			c.draw_rect(row, Color(HudStyle.TRACK.r, HudStyle.TRACK.g, HudStyle.TRACK.b, 0.45))
+		HudStyle.draw_text(c, _font, Vector2(row.position.x + 6.0, row.position.y + _row_h * 0.5 + 5.0), u["name"], HudStyle.FONT_SMALL + 1, HudStyle.INK)
+		HudStyle.draw_text(c, _font, Vector2(row.position.x, row.position.y + _row_h * 0.5 + 5.0), _value_text(u), HudStyle.FONT_SMALL + 1, HudStyle.INK_DIM, HORIZONTAL_ALIGNMENT_RIGHT, row.size.x - 6.0)
+		y += _row_h
+		i += 1
+
+
+## The stat's current value, from the data table. Levels are all 0 until Step 11.
+func _value_text(u: Dictionary) -> String:
+	var v: Variant = u["base"]
+	match u["id"]:
+		"corn_price":
+			return Fmt.money(int(v))
+		"harvest_speed", "pickup_speed":
+			return "%.1f/s" % float(v)
+		"move_speed":
+			return "%.1f" % float(v)
+	return Fmt.commas(int(v))
+
+
+## Normalised rectangles for the browser tests (fractions of the view).
+func rects() -> Dictionary:
+	var n := func(r: Rect2) -> Array: return [r.position.x / view_size.x, r.position.y / view_size.y, r.size.x / view_size.x, r.size.y / view_size.y]
+	return {"area": n.call(r_area), "money": n.call(r_money) if show_money else null, "upgrade": n.call(r_upgrade_hit) if show_upgrade else null,
+		"upgrade_visual": n.call(r_upgrade) if show_upgrade else null,
+		"stick_zone": n.call(stick.zone), "stick": [stick.home.x / view_size.x, stick.home.y / view_size.y, stick.radius / view_size.x],
+		"panel": n.call(r_panel), "close": n.call(r_close_hit), "stick_visible": stick_visible or forced, "panel_open": panel_open,
+		"stick_vec": [stick.vector.x, stick.vector.y], "stick_active": stick.active(), "css_per_px": css_per_px}

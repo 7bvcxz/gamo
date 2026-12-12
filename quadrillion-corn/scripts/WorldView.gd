@@ -240,6 +240,11 @@ func _chunk_view_rect(area: String, cx: int, cy: int) -> Rect2:
 	return r
 
 
+## Where the player's feet are on screen (this node's position is the camera).
+func player_screen() -> Vector2:
+	return position + _player.position
+
+
 func _band_of(view_y: float) -> int:
 	return clampi(int(floor(view_y / Defs.BAND_PX)), -4000, 4000)
 

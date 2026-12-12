@@ -10,6 +10,7 @@ const Defs = preload("res://scripts/Defs.gd")
 const Sim = preload("res://scripts/Sim.gd")
 const ArtCheck = preload("res://scripts/ArtCheck.gd")
 const WorldView = preload("res://scripts/WorldView.gd")
+const HudLib = preload("res://scripts/Hud.gd")
 
 var sim: Sim = Sim.new()
 var _acc: float = 0.0
@@ -31,6 +32,9 @@ var _dev_move: Variant = null     # dev bridge: a fixed stick vector for the bro
 var _frame_ms: PackedFloat32Array = PackedFloat32Array()
 var _last_frame_usec: int = 0
 var _label: Label
+var hud: CanvasLayer
+var _cancel_seen: int = 0
+var _metrics_t: float = 0.0
 
 
 func _ready() -> void:
@@ -38,16 +42,19 @@ func _ready() -> void:
 	view = WorldView.new()
 	add_child(view)
 	view.setup(sim)
-	# The development marker lives on its own canvas layer: HUD, not world.
-	var hud := CanvasLayer.new()
-	hud.layer = 10
+	hud = HudLib.new()
 	add_child(hud)
+	hud.bind(sim)
+	# The development marker: small, bottom-left, on the HUD's own layer
 	_label = Label.new()
-	_label.position = Vector2(10, 6)
-	_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
-	_label.add_theme_font_size_override("font_size", 14)
+	_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.75, 0.85))
+	_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.6))
+	_label.add_theme_font_size_override("font_size", 11)
 	_label.text = "%s  v%s" % [Defs.BUILD_STAGE, ProjectSettings.get_setting("application/config/version")]
 	hud.add_child(_label)
+	get_viewport().size_changed.connect(_place_label)
+	_place_label()
+	_install_web_hooks()
 
 
 func _process(_delta: float) -> void:
@@ -57,9 +64,11 @@ func _process(_delta: float) -> void:
 	_acc += float(now - _last_usec) / 1_000_000.0
 	_last_usec = now
 	var ticks: int = 0
+	if hud.panel_open and Defs.UPGRADE_PANEL_PAUSES:
+		_acc = 0.0                   # a paused clock does not bank time
 	while _acc >= Defs.TICK and ticks < Defs.MAX_TICKS_PER_FRAME:
 		_acc -= Defs.TICK
-		sim.set_move(_dev_move if _dev_move != null else Input.get_vector("move_left", "move_right", "move_up", "move_down"))
+		sim.set_move(_command())
 		sim.step()
 		ticks += 1
 	if _acc >= Defs.TICK:
@@ -73,6 +82,8 @@ func _process(_delta: float) -> void:
 			_frame_ms.remove_at(0)
 	_last_frame_usec = now_f
 	view.update(_delta, get_viewport_rect().size)
+	hud.refresh(view.player_screen())
+	_poll_web(_delta)
 	_poll_dev()
 	_publish_t += _delta
 	if _publish_t >= 0.1:
@@ -80,11 +91,28 @@ func _process(_delta: float) -> void:
 		_publish()
 
 
+## The stick's command, else the keys; zero under an open panel. A held stick
+## wins over the keys (a hand on the glass is what the player is doing).
+func _command() -> Vector2:
+	if _dev_move != null:
+		return _dev_move
+	if hud.panel_open:
+		return Vector2.ZERO
+	if hud.stick.active():
+		return hud.move_vector()
+	return Input.get_vector("move_left", "move_right", "move_up", "move_down")
+
+
+func _place_label() -> void:
+	_label.position = Vector2(10.0, get_viewport_rect().size.y - 20.0)
+
+
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch and event.pressed:
 		var size: Vector2 = get_viewport_rect().size
 		touches += 1
 		last_touch = event.position / size
+	hud.handle(event)
 
 
 ## Read-only snapshot for the browser tests.
@@ -101,7 +129,9 @@ func snapshot() -> Dictionary:
 		"last_touch": [last_touch.x, last_touch.y],
 		"viewport": [size.x, size.y],
 		"area": sim.area,
+		"hud": hud.rects(),
 		"player": [sim.pos.x, sim.pos.y],
+		"player_view": [view._to_view(sim.pos).x, view._to_view(sim.pos).y],
 		"camera": [view.camera.centre.x, view.camera.centre.y],
 		"occluded": view.occluded,
 		"built_items": view.built_items,
@@ -126,6 +156,43 @@ func snapshot() -> Dictionary:
 
 ## Dev bridge (development builds only): the browser tests can ask for the art
 ## check scene. Not reachable from the game UI.
+## Browser hooks: touch-cancel, window blur and the tab going to the background
+## each count up window.__qc_cancel (the stick lets go when it changes), and a
+## hidden probe reads the safe-area insets. Godot delivers a touchcancel as a plain
+## release, which is why the explicit counter exists for the other two.
+func _install_web_hooks() -> void:
+	if not OS.has_feature("web"):
+		return
+	JavaScriptBridge.eval("""(function(){ if (window.__qc_init) return; window.__qc_init = 1; window.__qc_cancel = 0;
+	const bump = () => { window.__qc_cancel++; };
+	window.addEventListener('blur', bump);
+	document.addEventListener('visibilitychange', () => { if (document.hidden) bump(); });
+	window.addEventListener('touchcancel', bump, { capture: true, passive: true });
+	const p = document.createElement('div');
+	p.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+	document.body.appendChild(p); window.__qc_probe = p; })();""", true)
+
+
+func _poll_web(delta: float) -> void:
+	if not OS.has_feature("web"):
+		return
+	var cancel: int = int(JavaScriptBridge.eval("window.__qc_cancel || 0", true))
+	if cancel != _cancel_seen:
+		_cancel_seen = cancel
+		hud.cancel_all()
+	_metrics_t += delta
+	if _metrics_t < 0.25:
+		return
+	_metrics_t = 0.0
+	var m: Variant = JSON.parse_string(str(JavaScriptBridge.eval("""(function(){ const c = document.querySelector('canvas'); const p = window.__qc_probe;
+	if (!c || !p) return ''; const s = getComputedStyle(p);
+	return JSON.stringify({w: c.clientWidth, t: parseFloat(s.paddingTop) || 0, r: parseFloat(s.paddingRight) || 0, b: parseFloat(s.paddingBottom) || 0, l: parseFloat(s.paddingLeft) || 0}); })()""", true)))
+	if typeof(m) == TYPE_DICTIONARY and float(m["w"]) > 0.0:
+		var css_per_px: float = float(m["w"]) / get_viewport_rect().size.x
+		# insets are CSS px; the HUD works in view px
+		hud.set_metrics(css_per_px, Vector4(float(m["t"]), float(m["r"]), float(m["b"]), float(m["l"])) / css_per_px)
+
+
 func _poll_dev() -> void:
 	if not (Defs.DEV_BRIDGE and OS.has_feature("web")):
 		return
@@ -165,6 +232,17 @@ func _apply_dev(json: String) -> void:
 		return
 	if d.has("area") and Defs.AREAS.has(d["area"]) and d["area"] != sim.area:
 		sim.enter_area(d["area"])
+	if d.get("stick", false):
+		hud.forced = true
+		hud.stick_visible = true
+	if d.has("carried"):
+		sim.carried = int(d["carried"])
+	if d.has("money"):
+		sim.money = int(d["money"])
+	if d.has("picked"):
+		sim.picked[sim.area] = int(d["picked"])
+	if d.has("panel"):
+		hud.set_panel(bool(d["panel"]))
 	if d.has("pos") and d["pos"] != null:
 		sim.pos = Vector2(float(d["pos"][0]), float(d["pos"][1]))
 	if d.has("move") and d["move"] != null:

@@ -92,3 +92,46 @@ const BAND_PX := 4.0
 ## The player-sprite frame rate while walking is driven by distance, not time:
 ## world units per walk-cycle frame (Motorio lesson: a time-driven foot slides).
 const STRIDE_UNITS := 0.42
+
+# --- HUD and input -----------------------------------------------------------------
+## What the HUD shows in each area. The tutorial has no house, no sale and no
+## money, so it shows neither the wallet nor the Upgrade button (nothing the player
+## cannot use yet). [confirmed] no unusable options in the tutorial.
+const HUD_BY_AREA := {
+	"tutorial": {"money": false, "upgrade": false},
+	"test_plot": {"money": true, "upgrade": true},
+}
+## "fixed": a ring drawn in the bottom-right corner. "floating": the ring appears
+## where the thumb lands inside the same zone. [draft] configurable; fixed matches
+## the reference.
+const JOYSTICK_MODE := "fixed"
+## The reachable zone for the stick, as a fraction of the screen: the right
+## `ZONE_W` and the bottom `ZONE_H`.
+const STICK_ZONE_W := 0.40
+const STICK_ZONE_H := 0.62
+## Stick geometry in game px (scaled with the screen, clamped to it).
+const STICK_RADIUS := 54.0
+const STICK_KNOB := 24.0
+## Below this fraction of the radius the stick reads as zero.
+const STICK_DEADZONE := 0.12
+## Touch-synthesised mouse events are ignored this long after a touch.
+const SYNTHETIC_MOUSE_GUARD_MSEC := 750
+## While the Upgrade panel is open the world keeps running (the player does not
+## move: the stick is ignored). [draft] true would stop the clock instead.
+const UPGRADE_PANEL_PAUSES := false
+## Smallest comfortable touch target, in CSS px (design guidance: ~44).
+const MIN_TOUCH_CSS_PX := 44.0
+
+## The eight upgradable stats. `base` is the value at level 0, taken from the
+## earlier steps' confirmed numbers; prices and curves arrive in Step 11 and are
+## NOT here. `unit` is only for display.
+const UPGRADES := [
+	{"id": "harvest_speed", "name": "Harvest Speed", "base": 1.0, "unit": "/s"},
+	{"id": "harvest_amount", "name": "Harvest Amount", "base": 1, "unit": ""},
+	{"id": "harvest_damage", "name": "Harvest Damage", "base": 1, "unit": ""},
+	{"id": "corn_price", "name": "Corn Price", "base": 100, "unit": "$"},     # cents: $1
+	{"id": "pickup_speed", "name": "Pickup Speed", "base": 1.0, "unit": "/s"},
+	{"id": "pickup_amount", "name": "Pickup Amount", "base": 1, "unit": ""},
+	{"id": "carry_capacity", "name": "Carry Capacity", "base": 10, "unit": ""},
+	{"id": "move_speed", "name": "Move Speed", "base": 3.0, "unit": ""},
+]
