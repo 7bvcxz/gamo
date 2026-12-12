@@ -12,6 +12,9 @@
 - 상태·저장(Step 07): 정수 원장(cut → drop → pick up → sell, 보존 불변식), 희소 청크 비트셋, 버전·체크섬·원자적 쓰기·`.bak` 복구·**손상은 거부하고 보관하고 알림**, 자동 저장·배경 체크포인트·2탭 Reset, 성능 예산(`perf/budgets.json`)과 soak, **Foundation Gate** 스크립트.
 - 게임플레이: **없음**(수확·줍기 자동화·판매 지점·튜토리얼 문/열쇠는 Step 08~09).
 
+## 자동화 설계 계약 (#185)
+`AUTOMATION_CONTRACT.md`가 Step 05~18의 정본이다(구현 아님). 기반 호환성 검토 결과 인터페이스는 충분했고, 증거가 요구한 작은 수정 하나(드롭이 항상 도달 가능한 자리에 떨어지게 구역 안으로 한정)만 했다.
+
 ## 레퍼런스 에셋
 Step 01 시점에는 `~/Workspace/download`에 이미지가 없었고, **Step 02 중에** `mouv-launcher-showcase-25/final-v12/quad-corn-01~06.png` 여섯 장이 나타났다(파일 시각 2026-12-12 04:08). 내용으로 식별해 `art_src/`로 복사했다(원본 무수정, sha256은 `art_src/inventory.json`). Step 01 보고의 "이미지 없음"은 그 시점에는 맞았고 지금은 틀렸다. 상세: `ART_PIPELINE.md`.
 

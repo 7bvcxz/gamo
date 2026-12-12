@@ -86,7 +86,15 @@ func cut_plant(i: int) -> bool:
 	var inf: Dictionary = world.info(area)
 	var at: Vector2 = AreaGen.plant_pos(inf, i)
 	var uid: int = AreaGen.uid(int(inf["id"]), i)
-	drops.append({"id": next_drop_id, "area": area, "uid": uid, "pos": at + Vector2(0.18, 0.22)})
+	# The ear lands beside its plant, but never where the player cannot stand: a plant
+	# at the edge of a fenced area would otherwise drop its ear in or behind the fence,
+	# and the last corn of an area must always be recoverable (#185). The ear is the same
+	# real ear, nothing is created or lost by moving it.
+	var b: Rect2 = world.bounds(area)
+	var lo: Vector2 = b.position + Vector2(Defs.PLAYER_RADIUS + 0.001, Defs.PLAYER_RADIUS + 0.001)
+	var hi: Vector2 = b.end - Vector2(Defs.PLAYER_RADIUS + 0.001, Defs.PLAYER_RADIUS + 0.001)
+	var landed := Vector2(clampf(at.x + 0.18, lo.x, hi.x), clampf(at.y + 0.22, lo.y, hi.y))
+	drops.append({"id": next_drop_id, "area": area, "uid": uid, "pos": landed})
 	next_drop_id += 1
 	emit({"t": "drop", "pos": at, "uid": uid})
 	return true

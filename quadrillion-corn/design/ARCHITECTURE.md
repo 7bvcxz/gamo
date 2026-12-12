@@ -16,7 +16,7 @@ Main (얇은 조율: 입력 모으기 → Sim.step → 이벤트 분배 → 뷰 
  ├─ Sim            RefCounted. 고정 스텝 권위 상태. 명령 in / 이벤트 out / 스냅샷 read
  │   ├─ Ledger     옥수수·돈·인벤토리 정수 원장 + 불변식
  │   ├─ World      구역 카탈로그, 청크 생성(시드), 희소 변경(delta)
- │   └─ Agents     자동 수확·줍기·기계 스케줄러 (플레이어와 같은 API)
+ │   └─ Agents     자동 수확·줍기·기계 스케줄러 (플레이어와 같은 원장 API; 계약은 AUTOMATION_CONTRACT.md)
  ├─ Defs           const 데이터: 구역·업그레이드·장비·가공·경제 (단일 원본)
  ├─ Views (읽기만)  GroundLayer · CropLayer · ActorLayer(깊이 정렬) · FxLayer
  ├─ HUD            화면 공간. HudStyle(한 곳의 색·간격·글꼴) + Touch(조이스틱)

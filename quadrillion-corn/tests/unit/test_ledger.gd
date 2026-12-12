@@ -85,6 +85,20 @@ func _initialize() -> void:
 				if p["cut"]:
 					cut_seen += 1
 	k.eq(cut_seen, 3000, "the chunk generator reports every plant as cut")
+	# --- every ear can be reached (#185: the last corn must always be recoverable) ------------------------
+	var unreachable: int = 0
+	for d: Dictionary in s2.drops:
+		if not s2.world.is_free("test_plot", d["pos"], Defs.PLAYER_RADIUS):
+			unreachable += 1
+	k.eq(unreachable, 0, "all 3000 ears land where the player can stand to pick them up (none outside the fence)")
+	var s4 := Sim.new()
+	for i in 100:
+		s4.cut_plant(i)
+	var unreachable_tut: int = 0
+	for d: Dictionary in s4.drops:
+		if not s4.world.is_free("tutorial", d["pos"], Defs.PLAYER_RADIUS):
+			unreachable_tut += 1
+	k.eq(unreachable_tut, 0, "and all 100 tutorial ears")
 	# --- conservation under random play, and deterministic replay -----------------------------------------------------
 	var h1: int = _play(k, 4242, 3000)
 	var h2: int = _play(k, 4242, 3000)
