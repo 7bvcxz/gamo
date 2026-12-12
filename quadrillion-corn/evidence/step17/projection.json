@@ -1,0 +1,157 @@
+{
+  "complete": true,
+  "final_rate_per_s": "139M",
+  "first_purchases": [
+    [
+      0.000277777777777778,
+      "team",
+      1,
+      0
+    ],
+    [
+      0.00972222222222222,
+      "harvester.move",
+      1,
+      0
+    ],
+    [
+      0.01,
+      "harvester.damage",
+      1,
+      0
+    ],
+    [
+      0.0155555555555556,
+      "collector.move",
+      1,
+      0
+    ],
+    [
+      0.0158333333333333,
+      "harvester.speed",
+      1,
+      0
+    ],
+    [
+      0.0172222222222222,
+      "collector.speed",
+      1,
+      0
+    ],
+    [
+      0.0186111111111111,
+      "harvester.speed",
+      1,
+      0
+    ],
+    [
+      0.0186111111111111,
+      "collector.move",
+      1,
+      0
+    ],
+    [
+      0.0205555555555556,
+      "harvester.move",
+      1,
+      0
+    ],
+    [
+      0.0216666666666667,
+      "collector.storage",
+      1,
+      0
+    ],
+    [
+      0.0230555555555556,
+      "harvester.move",
+      1,
+      0
+    ],
+    [
+      0.0280555555555556,
+      "harvester.amount",
+      1,
+      0
+    ]
+  ],
+  "fleet": 12,
+  "game_hours": 8.42,
+  "invariants": [],
+  "note": "DRAFT projection: a greedy bot spends all money on the best throughput per cent with the real Sim; game-running hours, not a human estimate; excludes the time to clear the first farm",
+  "purchases": 78,
+  "robot_levels": {
+    "collector.amount": 3,
+    "collector.move": 8,
+    "collector.range": 0,
+    "collector.speed": 8,
+    "collector.storage": 6,
+    "harvester.amount": 3,
+    "harvester.damage": 3,
+    "harvester.move": 8,
+    "harvester.speed": 8,
+    "hauler.capacity": 3,
+    "hauler.loading": 4,
+    "hauler.move": 4
+  },
+  "teams": 8,
+  "ticks": 909605,
+  "timeline": [
+    {
+      "fleet": 7,
+      "fraction": 0.0001,
+      "hours": 1.12,
+      "money": "$12.3M",
+      "rate_per_s": "257K",
+      "teams": 8
+    },
+    {
+      "fleet": 8,
+      "fraction": 0.001,
+      "hours": 2.05,
+      "money": "$611M",
+      "rate_per_s": "545K",
+      "teams": 8
+    },
+    {
+      "fleet": 9,
+      "fraction": 0.01,
+      "hours": 3.67,
+      "money": "$8.5B",
+      "rate_per_s": "2.1M",
+      "teams": 8
+    },
+    {
+      "fleet": 11,
+      "fraction": 0.1,
+      "hours": 5.57,
+      "money": "$48.9B",
+      "rate_per_s": "34.9M",
+      "teams": 8
+    },
+    {
+      "fleet": 12,
+      "fraction": 0.5,
+      "hours": 7.43,
+      "money": "$244B",
+      "rate_per_s": "139M",
+      "teams": 8
+    },
+    {
+      "fleet": 12,
+      "fraction": 0.9,
+      "hours": 8.22,
+      "money": "$684B",
+      "rate_per_s": "139M",
+      "teams": 8
+    },
+    {
+      "fleet": 12,
+      "fraction": 1.0,
+      "hours": 8.42,
+      "money": "$794B",
+      "rate_per_s": "139M",
+      "teams": 8
+    }
+  ]
+}

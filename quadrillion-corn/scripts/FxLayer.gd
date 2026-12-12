@@ -100,6 +100,8 @@ func handle(ev: Dictionary) -> void:
 			_flight(view.player_view() + Vector2(20.0, -44.0), "pickup", "corn/drop", view._to_view(ev["pos"]) + Vector2(0.0, -40.0))
 		"proc_out":
 			_flight(view._to_view(ev["pos"]) + Vector2(0.0, -40.0), "pickup", "corn/drop", view.player_view() + Vector2(20.0, -44.0))
+		"world_complete":
+			_popup("ALL CORN COLLECTED", view.player_view() + Vector2(0.0, -110.0), "golden")
 		"proc_pop":
 			pass            # the machine shows its own popping (live kernels) and the speaker plays "pop"; no text
 		"golden_milestone":
@@ -482,7 +484,7 @@ func _draw_automation() -> void:
 		var dot: Color = Color(0.3, 0.9, 0.35)
 		match String(b["st"]):
 			"idle":
-				dot = Color(0.85, 0.15, 0.12) if b["why"] in ["depot_full"] else (Color(0.95, 0.75, 0.2) if b["why"] in ["wallet_full"] else Color(0.6, 0.6, 0.62))
+				dot = Color(0.85, 0.15, 0.12) if b["why"] in ["depot_full"] else (Color(0.95, 0.75, 0.2) if b["why"] in ["wallet_full", "ground_full"] else Color(0.6, 0.6, 0.62))
 			"load":
 				dot = Color(0.95, 0.75, 0.2)
 		draw_circle(Vector2(p.x, p.y - 32.0 + bob), 4.2, Color(0.08, 0.08, 0.08, 0.8))

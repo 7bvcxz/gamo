@@ -49,7 +49,7 @@ var load_status: String = "none"
 var load_error: String = ""
 var _saved_area: String = ""
 ## What each simulation event sounds like (the speakers answer events, never state).
-const EVENT_SOUND := {"step": "step", "hit": "hit", "swing": "swing", "drop": "drop", "pickup": "pickup", "sale": "sale", "key": "key", "gate_open": "gate", "upgrade": "upgrade", "area_cleared": "gate", "golden_pickup": "key", "robot_hired": "upgrade", "robot_upgrade": "upgrade", "crate": "drop", "robot_swing": "swing", "robot_pick": "pickup", "robot_unload": "drop", "proc_in": "pickup", "proc_out": "pickup", "proc_pop": "pop", "golden_milestone": "key", "talent": "upgrade", "tool": "upgrade", "equip": "ui_tap", "process": "pop"}
+const EVENT_SOUND := {"step": "step", "hit": "hit", "swing": "swing", "drop": "drop", "pickup": "pickup", "sale": "sale", "key": "key", "gate_open": "gate", "upgrade": "upgrade", "area_cleared": "gate", "golden_pickup": "key", "robot_hired": "upgrade", "frontier_team": "upgrade", "frontier_fleet": "upgrade", "world_complete": "gate", "robot_upgrade": "upgrade", "crate": "drop", "robot_swing": "swing", "robot_pick": "pickup", "robot_unload": "drop", "proc_in": "pickup", "proc_out": "pickup", "proc_pop": "pop", "golden_milestone": "key", "talent": "upgrade", "tool": "upgrade", "equip": "ui_tap", "process": "pop"}
 var _dev_rng := RandomNumberGenerator.new()
 var hud: CanvasLayer
 var _cancel_seen: int = 0
@@ -96,6 +96,7 @@ func _ready() -> void:
 	hud.tool_requested.connect(_on_tool)
 	hud.talent_requested.connect(_on_talent)
 	hud.robot_requested.connect(_on_robot)
+	hud.frontier_requested.connect(_on_frontier)
 	# The development marker: small, bottom-left, on the HUD's own layer
 	_label = Label.new()
 	_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.75, 0.85))
@@ -234,6 +235,14 @@ func _on_robot(role: String, id: String) -> void:
 		hud.pulse_money()
 
 
+## A tap on a Frontier card in the World tab: one more crew, or one more fleet level.
+func _on_frontier(kind: String) -> void:
+	var done: bool = sim.frontier.buy_team() if kind == "team" else sim.frontier.buy_fleet()
+	if done:
+		dbg.note("frontier", {"kind": kind})
+		hud.pulse_money()
+
+
 func _on_talent(id: String) -> void:
 	var done: bool = sim.forget(id) if sim.talents.has(id) else sim.learn(id)
 	if done:
@@ -354,7 +363,7 @@ func snapshot() -> Dictionary:
 		"player_screen": [view.player_screen().x, view.player_screen().y],
 		"audio": _audio_stats(),
 		"save": {"saves": saves, "ok": save_ok, "bytes": save_bytes, "load": load_status, "load_error": load_error, "file": FileAccess.file_exists(Defs.SAVE_FILE), "files": _user_files()},
-		"ledger": {"money": sim.money, "carried": sim.carried, "sold": sim.sold, "picked": sim.picked, "cut": sim.world.cut_count, "drops": sim.drops.size(), "bad": sim.check_invariants()},
+		"ledger": {"money": sim.money, "carried": sim.carried, "sold": sim.sold, "picked": sim.picked, "cut": sim.world.cut_count, "drops": sim.drops.size(), "bad": sim.invariants_cached()},
 		"fx": {"alive": view.fx.alive(), "stats": view.fx.stats, "suppressed": view.suppressed.size()},
 		"player": [sim.pos.x, sim.pos.y],
 		"player_view": [view._to_view(sim.pos).x, view._to_view(sim.pos).y],
@@ -520,6 +529,22 @@ func _apply_dev(json: String) -> void:
 	if d.has("clear_area"):                              # fixture only: {"area": "farm_1", "leave": 3}
 		sim.fixture_clear(String(d["clear_area"]["area"]), int(d["clear_area"]["leave"]))
 		view.enter_area(sim.area)                     # the fixture changed the world behind the view's back: rebuild it from the sim
+	if d.has("frontier"):                                # fixture only: {"unlock": true, "money": cents, "teams": n, "fleet": n, "sold_to": n, "finish_world": true}
+		var fx: Dictionary = d["frontier"]
+		if fx.get("unlock", false) and not sim.cleared.has("farm_1"):
+			sim.fixture_clear("farm_1", 0)
+		if fx.get("finish_world", false):
+			for nm in ["tutorial", "farm_2", "farm_3", "farm_4"]:
+				sim.fixture_clear(nm, 0)
+			sim.key_awarded = true
+		if fx.has("money"):
+			sim.money += int(fx["money"])
+		if fx.has("teams"):
+			sim.frontier.teams = int(fx["teams"])
+		if fx.has("fleet"):
+			sim.frontier.fleet = int(fx["fleet"])
+		if fx.has("sold_to"):
+			sim.fixture_frontier(int(fx["sold_to"]))
 	if d.has("robots"):                                  # fixture only: {"hire": ["harvester", ...], "money": cents} hires robots here through the ledger
 		var rb: Dictionary = d["robots"]
 		if rb.has("money"):

@@ -31,3 +31,18 @@ static func money(cents: int) -> String:
 	var whole: int = dollars / int(chosen[1])
 	var tenth: int = (dollars % int(chosen[1])) * 10 / int(chosen[1])
 	return "$%d%s%s" % [whole, ("" if tenth == 0 or whole >= 100 else ".%d" % tenth), chosen[0]]
+
+
+## A count with a short suffix, integers only: 999 -> "999", 12_345 -> "12.3K", 1_500_000 -> "1.5M", 2e12 -> "2T". Used for the 10^12 goal
+## and the aggregate rates; below 10,000 the exact number (with commas) is shown.
+static func compact(n: int) -> String:
+	if n < 10000:
+		return commas(n)
+	var units := [["K", 1000], ["M", 1_000_000], ["B", 1_000_000_000], ["T", 1_000_000_000_000], ["Qa", 1_000_000_000_000_000]]
+	var chosen: Array = units[0]
+	for u: Array in units:
+		if n >= int(u[1]):
+			chosen = u
+	var whole: int = n / int(chosen[1])
+	var tenth: int = (n % int(chosen[1])) * 10 / int(chosen[1])
+	return "%d%s%s" % [whole, ("" if tenth == 0 or whole >= 100 else ".%d" % tenth), chosen[0]]

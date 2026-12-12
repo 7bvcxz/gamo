@@ -1,0 +1,99 @@
+{
+ "rows": [
+  {
+   "viewport": "phone_640x360",
+   "process_p50_ms": 7.4,
+   "process_p95_ms": 11.2,
+   "rebuild_ms": 3.5,
+   "nodes": 428,
+   "draw_calls": 157,
+   "objects": 2560,
+   "texture_MB": 18.8,
+   "frame_p95_ms_softwareGL": 46,
+   "verdict": "within budget"
+  },
+  {
+   "viewport": "phone_844x390",
+   "process_p50_ms": 7.7,
+   "process_p95_ms": 8.9,
+   "rebuild_ms": 2.7,
+   "nodes": 428,
+   "draw_calls": 159,
+   "objects": 2739,
+   "texture_MB": 21.8,
+   "frame_p95_ms_softwareGL": 60,
+   "verdict": "within budget"
+  },
+  {
+   "viewport": "phone_915x412",
+   "process_p50_ms": 7.3,
+   "process_p95_ms": 9.9,
+   "rebuild_ms": 2.7,
+   "nodes": 428,
+   "draw_calls": 161,
+   "objects": 2860,
+   "texture_MB": 23.2,
+   "frame_p95_ms_softwareGL": 67,
+   "verdict": "within budget"
+  },
+  {
+   "viewport": "ultrawide_1260x540",
+   "process_p50_ms": 7.8,
+   "process_p95_ms": 10.4,
+   "rebuild_ms": 3.1,
+   "nodes": 428,
+   "draw_calls": 159,
+   "objects": 2897,
+   "texture_MB": 32.9,
+   "frame_p95_ms_softwareGL": 105,
+   "verdict": "within budget"
+  },
+  {
+   "viewport": "tablet_1024x768",
+   "process_p50_ms": 8.5,
+   "process_p95_ms": 9.5,
+   "rebuild_ms": 3.1,
+   "nodes": 442,
+   "draw_calls": 202,
+   "objects": 3209,
+   "texture_MB": 36.5,
+   "frame_p95_ms_softwareGL": 126,
+   "verdict": "within budget"
+  },
+  {
+   "viewport": "desktop_1280x720",
+   "process_p50_ms": 7.8,
+   "process_p95_ms": 9.1,
+   "rebuild_ms": 3.1,
+   "nodes": 428,
+   "draw_calls": 161,
+   "objects": 2579,
+   "texture_MB": 41,
+   "frame_p95_ms_softwareGL": 137,
+   "verdict": "within budget"
+  }
+ ],
+ "soak": {
+  "seconds": 150,
+  "growth": {
+   "nodes": 0,
+   "object_count": 1.7090454355981635,
+   "resources": 0,
+   "tex_mb": 0,
+   "mem_static_mb": 0
+  },
+  "startup_ms": 1030,
+  "pck_bytes": 2530648
+ },
+ "env": {
+  "cpu": "AMD Ryzen 7 H 255 w/ Radeon 780M Graphics",
+  "cores": 16,
+  "load": [
+   12.35,
+   11.04,
+   11.19
+  ],
+  "renderer": "headless Chromium software GL",
+  "phone": false
+ }
+}

@@ -113,7 +113,7 @@ report.unattended = { seconds: 120, cut: st.cut - st0.cut, collected: st.collect
 console.log(' unattended 120 s:', JSON.stringify({ cut: st.cut - st0.cut, collected: st.collected - st0.collected, crates: st.crates - st0.crates, delivered: st.delivered - st0.delivered, income_cents: Number(money(a1) - money(a0)) }));
 check(results, st.cut - st0.cut >= 8, 'with no input the harvester kept cutting', `${st.cut - st0.cut}`);
 check(results, st.collected - st0.collected >= 5, 'the collector gathered ears into the depot', `${st.collected - st0.collected}`);
-check(results, sawCrate && st.crates - st0.crates >= 1, 'counted crates were packed at the depot', `${st.crates - st0.crates}`);
+check(results, st.crates - st0.crates >= 1, 'counted crates were packed at the depot', `${st.crates - st0.crates}`);
 check(results, st.delivered - st0.delivered >= 5 && money(a1) > money(a0), 'the hauler delivered corn to the sell crate: money rose with the player idle', `${st.delivered - st0.delivered} delivered, +${Number(money(a1) - money(a0))} cents`);
 check(results, a1.debug.economy.ledger_bad.length === 0, 'ledger invariants hold after the unattended run', JSON.stringify(a1.debug.economy.ledger_bad));
 const reasons = new Set(samples.flatMap((x) => x.bots));

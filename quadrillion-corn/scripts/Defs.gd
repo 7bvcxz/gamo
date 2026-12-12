@@ -285,6 +285,12 @@ const ROBOTS := {
 		{"id": "loading", "name": "Loading", "base": 0.8, "step": 0.4, "max_level": 6, "cost": 900, "growth": 1.5}]},
 }
 const ROBOT_COLORS := {"harvester": Color(0.25, 0.5, 0.95), "collector": Color(0.3, 0.75, 0.35), "hauler": Color(0.95, 0.6, 0.15)}
+## The Frontier (Step 17) [draft]: the aggregated late game. `teams` crews (each = one harvester + collector + hauler at the robots' own
+## upgrade levels) x 4^fleet robots per crew, in aggregate. team/fleet price = cost x growth^n (cents). `batch` = one pallet = one sale
+## transaction. `trip_tiles` / `travel_per_plant` are the individual robots' measured distances, so the aggregate matches them.
+const FRONTIER := {"unlock_area": "farm_1", "teams_max": 8, "team_cost": 30000, "team_growth": 1.7,
+	"fleet_max": 16, "fleet_base": 4, "fleet_cost": 500000, "fleet_growth": 5.0,
+	"batch": 80, "buf_per_team": 200, "trip_tiles": 14.0, "travel_per_plant": 1.2, "reward_regions": 100}
 const CRATE_SIZE := 8                    # a full crate; a PARTIAL crate is packed after PARTIAL_WAIT_TICKS without new corn
 const PARTIAL_WAIT_TICKS := 60
 const DEPOT_MAX_CRATES := 10
@@ -294,6 +300,8 @@ const ROBOT_RADIUS := 0.25
 const ROBOT_REACH := 0.9
 const ROBOT_SEARCH := 8.0
 const ROBOT_STUCK_TICKS := 45
+const ROBOT_GROUND_CAP := 60             # harvesters pause when this many loose ears already lie in their area (backpressure: no unbounded piles, no unbounded save)
+const ROBOT_SKIP_TICKS := 900            # a target a robot gave up on is not picked again by it for 30 s
 const HAULER_FETCH_MIN := 4              # the hauler fetches products from an otherwise idle machine once this many are waiting
 const HAULER_BAG := 40
 static func robot_period(_role: String, rate_per_s: float) -> int:
@@ -340,7 +348,7 @@ const MONEY_MAX := 4_000_000_000_000_000_000
 ## changes when the world generator would place plants differently (a saved
 ## game from another generator would put stumps on the wrong plants, so it is
 ## refused rather than guessed at).
-const SAVE_SCHEMA := 8           # 2 = partial plant HP + the tutorial bank (Step 08); 3 = key + gate + completed areas (Step 09); 4 = owned/equipped tools (Step 12); 5 = cleared areas (Step 13); 6 = golden corn + talents (Step 14); 7 = popcorn processors (Step 15); 8 = robots, depots and crates (Step 16). Older files migrate on load
+const SAVE_SCHEMA := 9           # 2 = partial plant HP + the tutorial bank (Step 08); 3 = key + gate + completed areas (Step 09); 4 = owned/equipped tools (Step 12); 5 = cleared areas (Step 13); 6 = golden corn + talents (Step 14); 7 = popcorn processors (Step 15); 8 = robots, depots and crates (Step 16); 9 = the Frontier (Step 17). Older files migrate on load
 const GENERATOR_VERSION := 1
 const SAVE_FILE := "user://quadrillion_corn_save.json"
 const AUTOSAVE_SECONDS := 30.0

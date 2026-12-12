@@ -15,6 +15,7 @@ const Fmt = preload("res://scripts/Fmt.gd")
 const Stats = preload("res://scripts/Stats.gd")
 const Areas = preload("res://scripts/Areas.gd")
 const Robots = preload("res://scripts/Robots.gd")
+const Frontier = preload("res://scripts/Frontier.gd")
 
 var tick: int = 0
 var world: World = World.new()
@@ -64,6 +65,7 @@ var coll_sea: int = 0
 var sold_pop: int = 0
 var sold_sea: int = 0
 var proc_cd: int = 0
+var frontier: Frontier = Frontier.new(self)   # the aggregated late game (Step 17): integer counters, never per-corn objects
 var robots: Robots = Robots.new(self)    # the automation (Step 16): harvesters, collectors, haulers, depots (a RefCounted, not a node)
 var cleared: Dictionary = {}            # area -> true once ALL its corn was picked up; its reward was granted then, exactly once
 var keys: int = 0                       # keys granted by area rewards (the tutorial's own key is has_key)
@@ -149,6 +151,7 @@ func step() -> void:
 	_run_magnet()
 	_run_processors()
 	robots.step()
+	frontier.step()
 	_run_gate()
 	_run_pads()
 	_run_sell()
@@ -673,6 +676,16 @@ func fixture_clear(name: String, leave: int) -> void:
 	_check_cleared(name)
 
 
+## FIXTURE ONLY (labelled): the Frontier as if `n` catalog ears had already been harvested, collected and SOLD (through the same counters:
+## cut = picked = sold_units = n, and the world's `sold`), so a late-game state can be tested without 10^9 simulated seconds.
+func fixture_frontier(n: int) -> void:
+	frontier.cut = n
+	frontier.picked = n
+	sold += n - frontier.sold_units
+	frontier.sold_units = n
+	frontier._regions()
+
+
 ## The gate answers the key and the player's feet, nothing else: holding the key and standing within reach of a locked
 ## gate opens it (and spends the key); an open gate with the player beyond its wall is the next area.
 func _run_gate() -> void:
@@ -887,6 +900,34 @@ func sell(unit_cents: int = -1) -> int:
 	return cents
 
 
+## `q` whole sale transactions of `batch` raw ears each, paid in O(1) with EXACTLY the money q single `pay()` calls would give: the same
+## unit price, and the critical sale (talent) on every 5th transaction counted by arithmetic. All-or-nothing (false and nothing changes if
+## the wallet or the counters cannot hold it). The Frontier uses this; its equivalence to q real sales is a unit test.
+func pay_batches(q: int, batch: int) -> bool:
+	if q <= 0 or batch <= 0:
+		return false
+	var unit: int = int(stat("corn_price"))
+	var crit_n: int = ((sale_count + q) / Defs.CRIT_EVERY - sale_count / Defs.CRIT_EVERY) if talents.has("critical") else 0
+	var units: Dictionary = Num.mul(q, batch, Defs.TOTAL_CORN)
+	if not units["ok"]:
+		return false
+	var base: Dictionary = Num.mul(int(units["v"]), unit, Defs.MONEY_MAX)
+	var bonus: Dictionary = Num.mul(Num.mul(crit_n, batch, Defs.TOTAL_CORN)["v"], unit * (Defs.CRIT_MULT - 1), Defs.MONEY_MAX)
+	if not base["ok"] or not bonus["ok"]:
+		return false
+	var gain: Dictionary = Num.add(int(base["v"]), int(bonus["v"]), Defs.MONEY_MAX)
+	if not gain["ok"]:
+		return false
+	var wallet: Dictionary = Num.add(money, int(gain["v"]), Defs.MONEY_MAX)
+	var total: Dictionary = Num.add(sold, int(units["v"]), Defs.TOTAL_CORN)
+	if not wallet["ok"] or not total["ok"]:
+		return false
+	money = int(wallet["v"])
+	sold = int(total["v"])
+	sale_count += q
+	return true
+
+
 ## Settles ONE sale transaction of `n_corn` raw ears, `n_pop` popcorn and `n_sea` seasoned at the sell crate of `an`: the player's sale
 ## and a hauler's delivery both come through here, so raw and processed goods, manual and automatic sales are priced identically and the
 ## critical sale (talent, every 5th transaction) multiplies the whole transaction exactly once. All-or-nothing: -1 and nothing changes if
@@ -1048,6 +1089,18 @@ func _run_sell() -> void:
 
 ## What must always be true. Empty means consistent. Tests run this after every
 ## operation and after every load.
+var _inv_cache: Array = []
+var _inv_tick: int = -1000
+
+## The telemetry's view of the invariants: the full check (which recounts every cut plant: ~3.5 ms on a cleared farm, several times that in
+## the browser) at most once a second, so observing the game does not slow it down. Tests and the sim's own checks call check_invariants().
+func invariants_cached() -> Array:
+	if tick - _inv_tick >= Defs.TICK_RATE or tick < _inv_tick:
+		_inv_cache = check_invariants()
+		_inv_tick = tick
+	return _inv_cache
+
+
 func check_invariants() -> Array:
 	var bad: Array = []
 	if money < 0 or money > Defs.MONEY_MAX:
@@ -1072,10 +1125,11 @@ func check_invariants() -> Array:
 	if banked < 0:
 		bad.append("banked %d is negative" % banked)
 	var rc: int = robots.corn_total()
-	if cut_total != drops.size() + carried + sold + banked + deposited + rc:
-		bad.append("conservation: cut %d != on ground %d + carried %d + sold %d + banked %d + deposited %d + in automation %d" % [cut_total, drops.size(), carried, sold, banked, deposited, rc])
-	if picked_total != carried + sold + banked + deposited + rc:
-		bad.append("conservation: picked %d != carried %d + sold %d + banked %d + deposited %d + in automation %d" % [picked_total, carried, sold, banked, deposited, rc])
+	var sold_named: int = sold - frontier.sold_units
+	if cut_total != drops.size() + carried + sold_named + banked + deposited + rc:
+		bad.append("conservation: cut %d != on ground %d + carried %d + sold %d + banked %d + deposited %d + in automation %d" % [cut_total, drops.size(), carried, sold_named, banked, deposited, rc])
+	if picked_total != carried + sold_named + banked + deposited + rc:
+		bad.append("conservation: picked %d != carried %d + sold %d + banked %d + deposited %d + in automation %d" % [picked_total, carried, sold_named, banked, deposited, rc])
 	# raw-equivalent conservation through the processors (1:1 ratios): nothing is created or destroyed, only moved between stages
 	var b_in: int = 0
 	var b_pop: int = 0
@@ -1095,6 +1149,19 @@ func check_invariants() -> Array:
 		bad.append("processors: seasoned made %d != buffered %d + collected %d" % [made_sea, b_sea, coll_sea])
 	if coll_pop != held_pop + sold_pop + robots.pop_total() or coll_sea != held_sea + sold_sea + robots.sea_total():
 		bad.append("processors: collected products != held + sold")
+	var fr: Frontier = frontier
+	if fr.picked < 0 or fr.cut < fr.picked or fr.cut > Frontier.catalog_total() or fr.sold_units < 0 or fr.sold_units > fr.picked:
+		bad.append("frontier: counters out of order (cut %d, picked %d, sold %d)" % [fr.cut, fr.picked, fr.sold_units])
+	if fr.teams < 0 or fr.teams > int(Defs.FRONTIER["teams_max"]) or fr.fleet < 0 or fr.fleet > int(Defs.FRONTIER["fleet_max"]):
+		bad.append("frontier: teams/fleet out of range")
+	if fr.sold_units > sold:
+		bad.append("frontier: sold more than the world sold")
+	if fr.cleared_regions < 0 or fr.cleared_regions > Areas.region_count() - Areas.named_count():
+		bad.append("frontier: impossible cleared region count")
+	if fr.complete and fr.global_picked() < Areas.TOTAL:
+		bad.append("frontier: marked complete before every ear was picked")
+	if fr.global_picked() > Areas.TOTAL:
+		bad.append("more corn picked than the world holds")
 	for rb: Dictionary in robots.bots:
 		if int(rb["inv"]) < 0 or int(rb["pop"]) < 0 or int(rb["sea"]) < 0 or not Defs.AREAS.has(rb["area"]):
 			bad.append("robot %d has an impossible load" % int(rb["id"]))
@@ -1200,6 +1267,8 @@ func adopt(other: Object) -> void:
 	cleared = other.cleared
 	keys = other.keys
 	golden = other.golden
+	frontier = other.frontier
+	frontier.sim = self
 	robots = other.robots
 	robots.sim = self
 	deposited = other.deposited
@@ -1271,4 +1340,4 @@ func drain_events() -> Array:
 ## A fingerprint of everything that matters, for determinism tests. Floats are
 ## quantised first so the number means "same state", not "same bit pattern".
 func state_hash() -> int:
-	return hash([tick, area, int(round(pos.x * 1000.0)), int(round(pos.y * 1000.0)), money, carried, sold, banked, picked, drops.size(), world.cut_count, levels, hp_left, key_awarded, has_key, gates_open, completed, owned, equipped, cleared, keys, unlocks, golden, golden_earned, talents, sale_count, golden_drops.size(), deposited, proc, held_pop, held_sea, made_pop, made_sea, coll_pop, coll_sea, sold_pop, sold_sea, robots.signature()])
+	return hash([tick, area, int(round(pos.x * 1000.0)), int(round(pos.y * 1000.0)), money, carried, sold, banked, picked, drops.size(), world.cut_count, levels, hp_left, key_awarded, has_key, gates_open, completed, owned, equipped, cleared, keys, unlocks, golden, golden_earned, talents, sale_count, golden_drops.size(), deposited, proc, held_pop, held_sea, made_pop, made_sea, coll_pop, coll_sea, sold_pop, sold_sea, robots.signature(), frontier.signature()])

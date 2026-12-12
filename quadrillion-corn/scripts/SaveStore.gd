@@ -45,8 +45,10 @@ static func payload(sim) -> Dictionary:
 		"key": {"awarded": sim.key_awarded, "held": sim.has_key}, "gates_open": sim.gates_open.keys(), "completed": sim.completed.keys(),
 		"tools": {"owned": sim.owned.keys(), "equipped": sim.equipped.duplicate()},
 		"cleared": sim.cleared.keys(), "keys": sim.keys, "unlocks": sim.unlocks.duplicate(),
+		"frontier": {"teams": sim.frontier.teams, "fleet": sim.frontier.fleet, "cut": Num.to_s(sim.frontier.cut), "picked": Num.to_s(sim.frontier.picked), "sold": Num.to_s(sim.frontier.sold_units),
+			"acc": [Num.to_s(sim.frontier.acc_h), Num.to_s(sim.frontier.acc_c), Num.to_s(sim.frontier.acc_t)], "regions": sim.frontier.cleared_regions, "complete": sim.frontier.complete, "batches": Num.to_s(sim.frontier.batches)},
 		"robots": {"next": sim.robots.next_id, "levels": sim.robots.levels.duplicate(),
-			"bots": sim.robots.bots.map(func(b: Dictionary) -> Array: return [b["id"], b["role"], b["area"], int(round(float(b["pos"].x) * 1000.0)), int(round(float(b["pos"].y) * 1000.0)), b["st"], b["why"], Num.to_s(int(b["tgt"])), b["tgt_i"], b["inv"], b["pop"], b["sea"], (b["crates"] as Array).duplicate(), b["cd"], b["prog"], b["wait"]]),
+			"bots": sim.robots.bots.map(func(b: Dictionary) -> Array: return [b["id"], b["role"], b["area"], int(round(float(b["pos"].x) * 1000.0)), int(round(float(b["pos"].y) * 1000.0)), b["st"], b["why"], Num.to_s(int(b["tgt"])), b["tgt_i"], b["inv"], b["pop"], b["sea"], (b["crates"] as Array).duplicate(), b["cd"], b["prog"], b["wait"], (b["skip"] as Dictionary).keys().map(func(k) -> Array: return [Num.to_s(int(k)), (b["skip"] as Dictionary)[k] - sim.tick])]),
 			"depots": sim.robots.depot.keys().map(func(an: String) -> Array: return [an, sim.robots.depot[an]["loose"], (sim.robots.depot[an]["crates"] as Array).duplicate(), sim.tick - int(sim.robots.depot[an]["last"])]),
 			"stats": sim.robots.stats.duplicate(true)},
 		"processors": {"deposited": sim.deposited, "held": [sim.held_pop, sim.held_sea], "counts": [sim.made_pop, sim.made_sea, sim.coll_pop, sim.coll_sea, sim.sold_pop, sim.sold_sea],
@@ -163,6 +165,38 @@ static func _stage(p: Dictionary, schema: int = 2) -> Dictionary:
 	r = _int(p, "next_drop_id", 1, 9_000_000_000_000_000_000)
 	if not r["ok"]: return _err(r["why"])
 	sim.next_drop_id = int(r["v"])
+	if schema >= 9:
+		var fr: Variant = p.get("frontier")
+		if typeof(fr) != TYPE_DICTIONARY or typeof(fr.get("acc")) != TYPE_ARRAY or (fr["acc"] as Array).size() != 3 or typeof(fr.get("complete")) != TYPE_BOOL:
+			return _err("bad frontier record")
+		var fnums: Array = []
+		for key in ["cut", "picked", "sold", "batches"]:
+			var fv: Dictionary = Num.from_s(fr.get(key, "-1")) if typeof(fr.get(key)) == TYPE_STRING else {"ok": false, "v": 0}
+			if not fv["ok"] or int(fv["v"]) < 0 or int(fv["v"]) > Defs.TOTAL_CORN * 10:
+				return _err("bad frontier count")
+			fnums.append(int(fv["v"]))
+		var facc: Array = []
+		for a in fr["acc"]:
+			var av: Dictionary = Num.from_s(a) if typeof(a) == TYPE_STRING else {"ok": false, "v": 0}
+			if not av["ok"] or int(av["v"]) < 0 or int(av["v"]) > 4_000_000_000_000_000_000:
+				return _err("bad frontier accumulator")
+			facc.append(int(av["v"]))
+		var ft: Dictionary = Num.from_json_number(fr.get("teams", -1))
+		var ff: Dictionary = Num.from_json_number(fr.get("fleet", -1))
+		var frg: Dictionary = Num.from_json_number(fr.get("regions", -1))
+		if not ft["ok"] or not ff["ok"] or not frg["ok"] or int(ft["v"]) < 0 or int(ft["v"]) > int(Defs.FRONTIER["teams_max"]) or int(ff["v"]) < 0 or int(ff["v"]) > int(Defs.FRONTIER["fleet_max"]) or int(frg["v"]) < 0:
+			return _err("bad frontier levels")
+		sim.frontier.cut = fnums[0]
+		sim.frontier.picked = fnums[1]
+		sim.frontier.sold_units = fnums[2]
+		sim.frontier.batches = fnums[3]
+		sim.frontier.acc_h = facc[0]
+		sim.frontier.acc_c = facc[1]
+		sim.frontier.acc_t = facc[2]
+		sim.frontier.teams = int(ft["v"])
+		sim.frontier.fleet = int(ff["v"])
+		sim.frontier.cleared_regions = int(frg["v"])
+		sim.frontier.complete = bool(fr["complete"])
 	if schema >= 8:
 		var rr: Variant = p.get("robots")
 		if typeof(rr) != TYPE_DICTIONARY or typeof(rr.get("bots")) != TYPE_ARRAY or typeof(rr.get("depots")) != TYPE_ARRAY or typeof(rr.get("levels")) != TYPE_DICTIONARY or typeof(rr.get("stats")) != TYPE_DICTIONARY:
@@ -187,7 +221,7 @@ static func _stage(p: Dictionary, schema: int = 2) -> Dictionary:
 			sim.robots.levels[key] = int(lv["v"])
 		var states: Array = ["idle", "seek", "move", "swing", "pick", "to_depot", "load", "to_machine", "to_sell"]
 		for row in rr["bots"]:
-			if typeof(row) != TYPE_ARRAY or (row as Array).size() != 16:
+			if typeof(row) != TYPE_ARRAY or (row as Array).size() != 17 or typeof(row[16]) != TYPE_ARRAY or (row[16] as Array).size() > 64:
 				return _err("bad robot row")
 			var nums: Array = []
 			for k in [0, 3, 4, 8, 9, 10, 11, 13, 14, 15]:
@@ -204,8 +238,17 @@ static func _stage(p: Dictionary, schema: int = 2) -> Dictionary:
 				if not cn["ok"] or int(cn["v"]) < 0 or int(cn["v"]) > Defs.CRATE_SIZE:
 					return _err("bad robot crate")
 				cr.append(int(cn["v"]))
+			var skp := {}
+			for kv in row[16]:
+				if typeof(kv) != TYPE_ARRAY or (kv as Array).size() != 2:
+					return _err("bad robot skip entry")
+				var sk0: Dictionary = Num.from_s(kv[0])
+				var sk1: Dictionary = Num.from_json_number(kv[1])
+				if not sk0["ok"] or not sk1["ok"] or int(sk1["v"]) > Defs.ROBOT_SKIP_TICKS:
+					return _err("bad robot skip value")
+				skp[int(sk0["v"])] = sim.tick + int(sk1["v"])
 			sim.robots.bots.append({"id": nums[0], "role": row[1], "area": row[2], "pos": Vector2(float(nums[1]) / 1000.0, float(nums[2]) / 1000.0), "prev": Vector2(float(nums[1]) / 1000.0, float(nums[2]) / 1000.0),
-				"st": row[5], "why": row[6], "tgt": int(tg["v"]), "tgt_i": nums[3], "inv": nums[4], "pop": nums[5], "sea": nums[6], "crates": cr, "cd": nums[7], "prog": nums[8], "stuck": 0, "age": 0, "wait": nums[9]})
+				"st": row[5], "why": row[6], "tgt": int(tg["v"]), "tgt_i": nums[3], "inv": nums[4], "pop": nums[5], "sea": nums[6], "crates": cr, "cd": nums[7], "prog": nums[8], "stuck": 0, "age": 0, "wait": nums[9], "skip": skp})
 		for row in rr["depots"]:
 			if typeof(row) != TYPE_ARRAY or (row as Array).size() != 4 or typeof(row[0]) != TYPE_STRING or not Defs.AREAS.has(row[0]) or typeof(row[2]) != TYPE_ARRAY or (row[2] as Array).size() > Defs.DEPOT_MAX_CRATES:
 				return _err("bad depot row")

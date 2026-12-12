@@ -234,6 +234,19 @@ func _initialize() -> void:
 	_run(ld, 30 * 30)
 	k.eq(ld.robots.signature(), sv.robots.signature(), "after 30 more seconds the reloaded run is IDENTICAL to the uninterrupted one")
 	k.eq([ld.money, ld.sold, ld.picked, ld.drops.size()], [sv.money, sv.sold, sv.picked, sv.drops.size()], "money, sold, picked and the ground agree")
+	# ---- a whole farm by robots alone: no livelock around the crate or the cottage (a 3-hour soak found two collectors circling the crate)
+	var wf := Sim.new()
+	wf.auto_work = false
+	wf.money = 1_000_000
+	wf.enter_area("farm_2")
+	for role in ["harvester", "harvester", "collector", "collector", "hauler"]:
+		wf.robots.hire(role)
+	var ticks: int = 0
+	while not wf.cleared.has("farm_2") and ticks < 30 * 3600 * 14:
+		wf.step()
+		ticks += 1
+	k.ok(wf.cleared.has("farm_2"), "one robot team cleared the whole 5,000-ear second farm by itself in %.1f simulated hours (no livelock; limit 14)" % (float(ticks) / 108000.0))
+	k.eq(wf.check_invariants(), [], "invariants after a whole farm")
 	# ---- long soak: three robot types, 4 minutes, every invariant, every tick sampled
 	var sk := _farm()
 	sk.robots.hire("harvester")

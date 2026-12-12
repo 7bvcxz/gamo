@@ -5,8 +5,8 @@ extends RefCounted
 ##   HAULER     takes counted CRATES from the depot and delivers them: into the popcorn machine when it is unlocked and has room, the rest
 ##              (and any products it fetches from the machine) to the sell crate, as ONE sale transaction (critical sale: once).
 ## Corn is only ever MOVED between these places (ground -> collector -> depot loose -> crate -> hauler -> machine / sold); every move is an
-## integer transfer, and Sim.check_invariants() states the conservation. Fixed sites, straight-line travel inside the area (Sim.world.slide),
-## no construction system. All balance is data (Defs.ROBOTS).
+## integer transfer, and Sim.check_invariants() states the conservation. Fixed sites, straight-line HOVERING travel inside the fence (the area's
+## bounds; robots fly over props and plants), no construction system. All balance is data (Defs.ROBOTS).
 ##
 ## Reservations make competition deterministic: a plant or ear a robot has chosen is RESERVED (by robot id); other robots and the player
 ## skip it. A reservation is released when the target is cut/taken/invalid, when the robot gives up (stuck or timed out) and on a reload
@@ -105,7 +105,7 @@ func hire(role: String) -> bool:
 	var p: Vector2 = depot_site(sim.area) + Vector2(0.6 * float(count(role, sim.area)), -0.4)
 	p = Vector2(roundf(p.x * 1000.0) / 1000.0, roundf(p.y * 1000.0) / 1000.0)
 	bots.append({"id": next_id, "role": role, "area": sim.area, "pos": p, "prev": p, "st": "seek", "why": "", "tgt": -1, "tgt_i": -1,
-		"inv": 0, "pop": 0, "sea": 0, "crates": [], "cd": 0, "prog": 0, "stuck": 0, "age": 0, "wait": 0})
+		"inv": 0, "pop": 0, "sea": 0, "crates": [], "cd": 0, "prog": 0, "stuck": 0, "age": 0, "wait": 0, "skip": {}})
 	next_id += 1
 	sim.emit({"t": "robot_hired", "role": role, "pos": p})
 	return true
@@ -239,7 +239,13 @@ func _move(b: Dictionary, goal: Vector2, speed: float, reach: float) -> bool:
 		b["stuck"] = 0
 		return true
 	var stepv: Vector2 = (goal - p).normalized() * minf(speed * Defs.TICK, d)
-	var np: Vector2 = sim.world.slide(String(b["area"]), p, stepv, Defs.ROBOT_RADIUS, false)
+	# Robots hover: they are held by the FENCE (the area's bounds) but fly over props, plants and the crate. A straight-line walker that
+	# collides with the sell crate or the cottage never gets round it (a 3-hour soak caught two collectors circling the crate for hours),
+	# and a route planner is a construction system this game does not have.
+	var bnd: Rect2 = sim.world.bounds(String(b["area"]))
+	var lo: Vector2 = bnd.position + Vector2(Defs.ROBOT_RADIUS, Defs.ROBOT_RADIUS)
+	var hi: Vector2 = bnd.end - Vector2(Defs.ROBOT_RADIUS, Defs.ROBOT_RADIUS)
+	var np: Vector2 = Vector2(clampf(p.x + stepv.x, lo.x, hi.x), clampf(p.y + stepv.y, lo.y, hi.y))
 	np = Vector2(roundf(np.x * 1000.0) / 1000.0, roundf(np.y * 1000.0) / 1000.0)      # positions live on a 1 mm grid: exactly what a save stores, so a reload continues identically
 	var moved: float = np.distance_to(p)
 	b["pos"] = np
@@ -262,6 +268,9 @@ func _harvester(b: Dictionary) -> void:
 			return
 	match String(b["st"]):
 		"idle", "seek":
+			if _ground_count(an) >= Defs.ROBOT_GROUND_CAP:
+				_idle(b, "ground_full", 30)            # the collectors are behind: stop adding to the pile (resumes by itself as ears are taken)
+				return
 			var t: Dictionary = _pick_plant(b)
 			if t.is_empty():
 				_idle(b, "depleted", 30)
@@ -286,6 +295,7 @@ func _harvester(b: Dictionary) -> void:
 			elif int(b["stuck"]) >= Defs.ROBOT_STUCK_TICKS:
 				_st(an)["recoveries"] += 1
 				sim.emit({"t": "robot_recover", "role": "harvester", "pos": b["pos"], "why": "stuck"})
+				(b["skip"] as Dictionary)[int(b["tgt"])] = sim.tick + Defs.ROBOT_SKIP_TICKS      # do not pick the same unreachable plant again at once
 				_release(b)
 				b["st"] = "seek"
 		"swing":
@@ -294,12 +304,20 @@ func _harvester(b: Dictionary) -> void:
 			_swing(b)
 
 
+func _ground_count(an: String) -> int:
+	var n: int = 0
+	for d: Dictionary in sim.drops:
+		if d["area"] == an:
+			n += 1
+	return n
+
+
 func _pick_plant(b: Dictionary) -> Dictionary:
 	var an: String = String(b["area"])
 	var best: Dictionary = {}
 	var best_d: float = INF
 	for p: Dictionary in sim.world.plants_near(an, b["pos"], Defs.ROBOT_SEARCH):
-		if p["cut"] or res_plants.has(int(p["uid"])):
+		if p["cut"] or res_plants.has(int(p["uid"])) or _skipped(b, int(p["uid"])):
 			continue
 		var d: float = (p["pos"] as Vector2).distance_to(b["pos"])
 		if d < best_d - 0.000001 or (absf(d - best_d) <= 0.000001 and int(p["i"]) < int(best["i"])):
@@ -379,6 +397,7 @@ func _collector(b: Dictionary) -> void:
 			elif int(b["stuck"]) >= Defs.ROBOT_STUCK_TICKS:
 				_st(an)["recoveries"] += 1
 				sim.emit({"t": "robot_recover", "role": "collector", "pos": b["pos"], "why": "stuck"})
+				(b["skip"] as Dictionary)[int(b["tgt"])] = sim.tick + Defs.ROBOT_SKIP_TICKS
 				_release(b)
 				b["st"] = "seek"
 		"pick":
@@ -421,12 +440,23 @@ func _collector(b: Dictionary) -> void:
 				sim.emit({"t": "robot_recover", "role": "collector", "pos": b["pos"], "why": "stuck"})
 
 
+## Is `id` on this robot's recent give-up list? (expired entries are forgotten as they are met)
+func _skipped(b: Dictionary, id: int) -> bool:
+	var sk: Dictionary = b["skip"]
+	if not sk.has(id):
+		return false
+	if sim.tick >= int(sk[id]):
+		sk.erase(id)
+		return false
+	return true
+
+
 func _pick_drop(b: Dictionary) -> Dictionary:
 	var an: String = String(b["area"])
 	var best: Dictionary = {}
 	var best_d: float = INF
 	for d: Dictionary in sim.drops:
-		if d["area"] != an or res_drops.has(int(d["id"])):
+		if d["area"] != an or res_drops.has(int(d["id"])) or _skipped(b, int(d["id"])):
 			continue
 		var dist: float = (d["pos"] as Vector2).distance_to(b["pos"])
 		if dist < best_d - 0.000001:
@@ -553,7 +583,7 @@ func _machine_room(an: String) -> int:
 func signature() -> Array:
 	var out: Array = []
 	for b: Dictionary in bots:
-		out.append([b["id"], b["role"], b["st"], int(round(float((b["pos"] as Vector2).x) * 1000.0)), int(round(float((b["pos"] as Vector2).y) * 1000.0)), b["tgt"], b["inv"], b["pop"], b["sea"], b["crates"], b["cd"]])
+		out.append([b["id"], b["role"], b["st"], (b["skip"] as Dictionary).size(), int(round(float((b["pos"] as Vector2).x) * 1000.0)), int(round(float((b["pos"] as Vector2).y) * 1000.0)), b["tgt"], b["inv"], b["pop"], b["sea"], b["crates"], b["cd"]])
 	for an in depot:
 		out.append([an, depot[an]["loose"], depot[an]["crates"]])
 	out.append(levels)

@@ -9,6 +9,8 @@ extends CanvasLayer
 
 const Defs = preload("res://scripts/Defs.gd")
 const Fmt = preload("res://scripts/Fmt.gd")
+const Areas = preload("res://scripts/Areas.gd")
+const Frontier = preload("res://scripts/Frontier.gd")
 const Stats = preload("res://scripts/Stats.gd")
 const HudStyle = preload("res://scripts/HudStyle.gd")
 const StickLib = preload("res://scripts/Stick.gd")
@@ -19,6 +21,7 @@ signal buy_requested(index: int)
 signal tool_requested(id: String)
 signal talent_requested(id: String)
 signal robot_requested(role: String, id: String)
+signal frontier_requested(kind: String)
 
 var stick: StickLib = StickLib.new()
 var panel_open: bool = false
@@ -135,7 +138,7 @@ func layout() -> void:
 	var min_card: float = Defs.MIN_TOUCH_CSS_PX / maxf(css_per_px, 0.01)        # a card is a button: at least a thumb tall
 	var row_h: float = clampf((avail - head - HudStyle.PAD * (float(rows) + 1.0)) / float(rows), min_card, maxf(66.0, min_card))
 	var ph: float = head + (row_h + HudStyle.PAD) * float(rows) + HudStyle.PAD
-	var pw: float = minf(view_size.x - ml - mr, 560.0)
+	var pw: float = minf(view_size.x - ml - mr, 640.0)
 	r_panel = Rect2((view_size.x - pw) * 0.5, maxf(mt, (view_size.y - ph) * 0.5), pw, ph)
 	r_close = Rect2(r_panel.end.x - 30.0, r_panel.position.y + 4.0, 26.0, 26.0)
 	r_close_hit = _hit_pad(r_close)
@@ -153,12 +156,19 @@ func layout() -> void:
 		var rc := Rect2(cx, cy, cw, row_h)
 		r_cards.append(rc)
 		r_card_hits.append(rc)            # the card IS the button: it already fills its cell
-	r_tab_up = Rect2(r_panel.position.x + HudStyle.PAD, r_panel.position.y + 4.0, 86.0, 26.0)
-	r_tab_tools = Rect2(r_tab_up.end.x + 4.0, r_tab_up.position.y, 56.0, 26.0)
-	r_tab_talents = Rect2(r_tab_tools.end.x + 4.0, r_tab_up.position.y, 72.0, 26.0)
+	r_tab_up = Rect2(r_panel.position.x + HudStyle.PAD, r_panel.position.y + 4.0, 80.0, 26.0)
+	r_tab_tools = Rect2(r_tab_up.end.x + 4.0, r_tab_up.position.y, 52.0, 26.0)
+	r_tab_talents = Rect2(r_tab_tools.end.x + 4.0, r_tab_up.position.y, 66.0, 26.0)
 	r_tab_talents_hit = _hit_pad(r_tab_talents)
-	r_tab_robots = Rect2(r_tab_talents.end.x + 4.0, r_tab_up.position.y, 70.0, 26.0)
+	r_tab_robots = Rect2(r_tab_talents.end.x + 4.0, r_tab_up.position.y, 64.0, 26.0)
 	r_tab_robots_hit = _hit_pad(r_tab_robots)
+	r_tab_world = Rect2(r_tab_robots.end.x + 4.0, r_tab_up.position.y, 58.0, 26.0)
+	r_tab_world_hit = _hit_pad(r_tab_world)
+	# the World tab: two tappable cards (crews, fleet) on the second row; everything else is read-only
+	var wy: float = r_panel.position.y + head + HudStyle.PAD + 44.0
+	var wcw: float = (pw - HudStyle.PAD * 3.0) / 2.0
+	r_world_team = Rect2(r_panel.position.x + HudStyle.PAD, wy, wcw, 46.0)
+	r_world_fleet = Rect2(r_world_team.end.x + HudStyle.PAD, wy, wcw, 46.0)
 	# the Robots tab: three columns (harvester / collector / hauler); row 0 = hire, then that role's upgrades (at most 5)
 	r_robot_cards.clear()
 	var rcw: float = (pw - HudStyle.PAD * 4.0) / 3.0
@@ -194,7 +204,11 @@ var _row_h: float = 24.0
 var r_cards: Array = []             # Rect2 per Defs.UPGRADES entry (the card, which is also its hit area)
 var r_card_hits: Array = []
 var _card_flash: Dictionary = {}    # upgrade index -> time it was bought (a short flash)
-var panel_tab: int = 0              # 0 = Upgrades, 1 = Tools, 2 = Talents, 3 = Robots
+var panel_tab: int = 0              # 0 = Upgrades, 1 = Tools, 2 = Talents, 3 = Robots, 4 = World (the 10^12 progress and the Frontier)
+var r_tab_world: Rect2
+var r_tab_world_hit: Rect2
+var r_world_team: Rect2
+var r_world_fleet: Rect2
 var r_tab_robots: Rect2
 var r_tab_robots_hit: Rect2
 var r_robot_cards: Array = []       # {rect, role, id} (id "" = the hire card of the role)
@@ -297,7 +311,7 @@ func refresh(player_screen: Vector2) -> void:
 	if _reset_armed_msec > 0 and not reset_armed():
 		_reset_armed_msec = -1
 		_redraw()
-	var sig: int = hash([sim.area_picked(), sim.area_total(), sim.money, sim.carried, sim.capacity, panel_open, stick.finger, stick.knob, stick_visible, int(player_screen.x / 2.0), int(player_screen.y / 2.0), sim.area, sim.has_key, int(Time.get_ticks_msec() / 40) if sim.has_key else 0, sim.levels, int(Time.get_ticks_msec() / 60) if (not _card_flash.is_empty() or not _tool_flash.is_empty()) else 0, panel_tab, sim.owned, sim.equipped, sim.golden, sim.talents, sim.held_pop, sim.held_sea, sim.robots.levels, sim.robots.bots.size()])
+	var sig: int = hash([sim.area_picked(), sim.area_total(), sim.money, sim.carried, sim.capacity, panel_open, stick.finger, stick.knob, stick_visible, int(player_screen.x / 2.0), int(player_screen.y / 2.0), sim.area, sim.has_key, int(Time.get_ticks_msec() / 40) if sim.has_key else 0, sim.levels, int(Time.get_ticks_msec() / 60) if (not _card_flash.is_empty() or not _tool_flash.is_empty()) else 0, panel_tab, sim.owned, sim.equipped, sim.golden, sim.talents, sim.held_pop, sim.held_sea, sim.robots.levels, sim.robots.bots.size(), sim.frontier.signature() if panel_tab == 4 else 0, int(Time.get_ticks_msec() / 500) if panel_tab == 4 else 0])
 	carry_at = player_screen
 	if sig != _sig:
 		_sig = sig
@@ -389,6 +403,16 @@ func _press(index: int, pos: Vector2) -> bool:
 		if r_tab_robots_hit.has_point(pos):
 			_owned[index] = "tab:3"
 			return true
+		if r_tab_world_hit.has_point(pos):
+			_owned[index] = "tab:4"
+			return true
+		if panel_tab == 4:
+			if r_world_team.has_point(pos):
+				_owned[index] = "world:team"
+				return true
+			if r_world_fleet.has_point(pos):
+				_owned[index] = "world:fleet"
+				return true
 		if panel_tab == 3:
 			for k in r_robot_cards.size():
 				if (r_robot_cards[k]["rect"] as Rect2).has_point(pos):
@@ -447,9 +471,15 @@ func _release(index: int, pos: Vector2) -> bool:
 			_redraw()
 		elif what.begins_with("tab:"):
 			var tabn: int = int(what.substr(4))
-			if [r_tab_up_hit, r_tab_tools_hit, r_tab_talents_hit, r_tab_robots_hit][tabn].has_point(pos):
+			if [r_tab_up_hit, r_tab_tools_hit, r_tab_talents_hit, r_tab_robots_hit, r_tab_world_hit][tabn].has_point(pos):
 				panel_tab = tabn
 				_sfx("ui_tap")
+			_redraw()
+		elif what.begins_with("world:"):
+			var wk: String = what.substr(6)
+			if (wk == "team" and r_world_team.has_point(pos)) or (wk == "fleet" and r_world_fleet.has_point(pos)):
+				frontier_requested.emit(wk)
+				_tool_flash[300 if wk == "team" else 301] = Time.get_ticks_msec()
 			_redraw()
 		elif what.begins_with("robot:"):
 			var rk: int = int(what.substr(6))
@@ -573,6 +603,8 @@ func _paint_panel(c: Node2D) -> void:
 	HudStyle.draw_text(c, _font, Vector2(r_tab_talents.position.x, r_tab_talents.position.y + 19.0), "Talents", HudStyle.FONT_SMALL, Color.WHITE if panel_tab == 2 else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_tab_talents.size.x)
 	HudStyle.draw_box(c, r_tab_robots, HudStyle.BUTTON_BOX if panel_tab == 3 else HudStyle.BUTTON_OFF_BOX)
 	HudStyle.draw_text(c, _font, Vector2(r_tab_robots.position.x, r_tab_robots.position.y + 19.0), "Robots", HudStyle.FONT_SMALL, Color.WHITE if panel_tab == 3 else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_tab_robots.size.x)
+	HudStyle.draw_box(c, r_tab_world, HudStyle.BUTTON_BOX if panel_tab == 4 else HudStyle.BUTTON_OFF_BOX)
+	HudStyle.draw_text(c, _font, Vector2(r_tab_world.position.x, r_tab_world.position.y + 19.0), "World", HudStyle.FONT_SMALL, Color.WHITE if panel_tab == 4 else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_tab_world.size.x)
 	if panel_tab == 2:
 		# the golden corn you hold, bottom-left of the panel (the header is full)
 		var gy: float = r_panel.end.y - 18.0
@@ -596,9 +628,72 @@ func _paint_panel(c: Node2D) -> void:
 	elif panel_tab == 2:
 		for k in Defs.TALENTS.size():
 			_paint_talent(c, k)
-	else:
+	elif panel_tab == 3:
 		for k in r_robot_cards.size():
 			_paint_robot(c, k)
+	else:
+		_paint_world(c)
+
+
+## The World tab: the progress toward all 10^12 ears (the ONLY place it is shown -- never in the main HUD), the Frontier's two purchases, its
+## throughput and a plainly labelled DRAFT estimate, and the pipeline's three stocks. Compact numbers throughout (Fmt.compact).
+func _paint_world(c: Node2D) -> void:
+	var f = sim.frontier
+	var x0: float = r_panel.position.x + HudStyle.PAD
+	var wfull: float = r_panel.size.x - HudStyle.PAD * 2.0
+	var y0: float = r_panel.position.y + 34.0 + HudStyle.PAD
+	var gp: int = f.global_picked()
+	HudStyle.draw_text(c, _font, Vector2(x0, y0 + 14.0), "World corn", HudStyle.FONT_NORMAL, HudStyle.INK)
+	HudStyle.draw_text(c, _font, Vector2(x0, y0 + 14.0), "%s / %s" % [Fmt.compact(gp), Fmt.compact(Areas.TOTAL)], HudStyle.FONT_NORMAL, HudStyle.INK, HORIZONTAL_ALIGNMENT_RIGHT, wfull)
+	var bar := Rect2(x0, y0 + 22.0, wfull, 10.0)
+	c.draw_rect(bar, Color(0.1, 0.1, 0.1, 0.35))
+	var frac: float = float(gp) / float(Areas.TOTAL)
+	c.draw_rect(Rect2(bar.position, Vector2(maxf(bar.size.x * frac, 3.0 if gp > 0 else 0.0), bar.size.y)), Color("#4caf2a"))
+	if f.complete:
+		HudStyle.draw_text(c, _font, Vector2(x0 + 130.0, y0 + 14.0), "ALL CORN COLLECTED", HudStyle.FONT_SMALL, Color("#2a7a12"))
+	if not f.unlocked():
+		var lk := Rect2(x0, r_world_team.position.y, wfull, 46.0)
+		HudStyle.draw_box(c, lk, HudStyle.PANEL_BOX)
+		c.draw_circle(Vector2(lk.position.x + 24.0, lk.position.y + 23.0), 9.0, Color(0.8, 0.65, 0.2))
+		c.draw_rect(Rect2(lk.position.x + 15.0, lk.position.y + 24.0, 18.0, 13.0), Color(0.9, 0.72, 0.2))
+		HudStyle.draw_text(c, _font, Vector2(lk.position.x + 46.0, lk.position.y + 28.0), "Clear the first farm to open the Frontier", HudStyle.FONT_SMALL, HudStyle.INK)
+		return
+	for card in [["team", r_world_team], ["fleet", r_world_fleet]]:
+		var r: Rect2 = card[1]
+		var is_team: bool = card[0] == "team"
+		var cost: int = f.team_cost() if is_team else f.fleet_cost()
+		var can: bool = cost >= 0 and sim.money >= cost
+		var fl: float = 0.0
+		var fk: int = 300 if is_team else 301
+		if _tool_flash.has(fk):
+			fl = clampf(1.0 - float(Time.get_ticks_msec() - int(_tool_flash[fk])) / 450.0, 0.0, 1.0)
+		HudStyle.draw_box(c, r.grow(2.0 * fl), HudStyle.PANEL_BOX)
+		var title: String = ("Crews %d/%d" % [f.teams, int(Defs.FRONTIER["teams_max"])]) if is_team else ("Fleet Lv %d  x%s" % [f.fleet, Fmt.compact(f.fleet_mult())])
+		HudStyle.draw_text(c, _font, Vector2(r.position.x + 10.0, r.position.y + 20.0), title, HudStyle.FONT_NORMAL, HudStyle.INK)
+		var sub: String = "a crew = harvester + collector + hauler" if is_team else "x%d robots per crew, every level" % int(Defs.FRONTIER["fleet_base"])
+		HudStyle.draw_text(c, _font, Vector2(r.position.x + 10.0, r.position.y + 38.0), sub, HudStyle.FONT_SMALL - 2, HudStyle.INK_DIM)
+		var price: String = "FULL" if cost < 0 else Fmt.money(cost)
+		HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + 20.0), price, HudStyle.FONT_NORMAL, Color("#2a7a12") if can else (HudStyle.INK_DIM if cost < 0 else Color("#a03a1a")), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
+		if can:
+			c.draw_rect(r.grow(-1.0), HudStyle.FILL, false, 3.0)
+	var ry: float = r_world_team.end.y + HudStyle.PAD + 6.0
+	var rt: Dictionary = f.rates()
+	HudStyle.draw_text(c, _font, Vector2(x0, ry + 12.0), "%s ears/s" % ("0" if f.teams == 0 else Fmt.compact(int(rt["min"]))), HudStyle.FONT_NORMAL, HudStyle.INK)
+	var eta: int = f.eta_seconds()
+	var eta_text: String = "" if (eta < 0 or f.complete or f.picked >= Frontier.catalog_total()) else ("about %s h to the end (draft)" % Fmt.compact(maxi(eta / 3600, 1)))
+	HudStyle.draw_text(c, _font, Vector2(x0, ry + 12.0), eta_text, HudStyle.FONT_SMALL, HudStyle.INK_DIM, HORIZONTAL_ALIGNMENT_RIGHT, wfull)
+	HudStyle.draw_text(c, _font, Vector2(x0, ry + 32.0), "Regions cleared %s" % Fmt.compact(f.cleared_regions), HudStyle.FONT_SMALL, HudStyle.INK)
+	# the pipeline: standing -> ground -> carried -> sold (bars scale to the buffer; sold is a running total)
+	var by: float = ry + 44.0
+	var buf: float = float(maxi(f.buffer(), 1))
+	var stages: Array = [["ground", float(f.ground()) / buf, Color("#c9a227")], ["carried", float(f.carried()) / buf, Color("#d98b2b")]]
+	var bx: float = x0
+	for st: Array in stages:
+		c.draw_rect(Rect2(bx, by, 150.0, 10.0), Color(0.1, 0.1, 0.1, 0.35))
+		c.draw_rect(Rect2(bx, by, 150.0 * clampf(float(st[1]), 0.0, 1.0), 10.0), st[2] if float(st[1]) < 0.98 else Color(0.85, 0.15, 0.12))
+		HudStyle.draw_text(c, _font, Vector2(bx, by + 24.0), String(st[0]), HudStyle.FONT_SMALL - 2, HudStyle.INK_DIM)
+		bx += 170.0
+	HudStyle.draw_text(c, _font, Vector2(bx, by + 10.0), "sold %s" % Fmt.compact(f.sold_units), HudStyle.FONT_SMALL, HudStyle.INK)
 
 
 ## A robot card. Column header (id ""): the role, how many work in this area and the price of the next one. Others: one upgrade of that
@@ -777,4 +872,4 @@ func rects() -> Dictionary:
 		"panel": n.call(r_panel), "close": n.call(r_close_hit), "sound": n.call(r_sound_hit), "reset": n.call(r_reset_hit), "reset_armed": reset_armed(), "notice": _notice, "stick_visible": stick_visible or forced, "panel_open": panel_open,
 		"stick_vec": [stick.vector.x, stick.vector.y], "stick_active": stick.active(), "css_per_px": css_per_px,
 		"cards": r_cards.map(func(r: Rect2) -> Array: return n.call(r)), "tool_cards": r_tool_cards.map(func(r: Rect2) -> Array: return n.call(r)),
-		"tab_up": n.call(r_tab_up_hit), "tab_tools": n.call(r_tab_tools_hit), "tab_talents": n.call(r_tab_talents_hit), "tab_robots": n.call(r_tab_robots_hit), "robot_cards": r_robot_cards.map(func(rc: Dictionary) -> Dictionary: return {"role": rc["role"], "id": rc["id"], "rect": n.call(rc["rect"])}), "talent_cards": r_talent_cards.map(func(r: Rect2) -> Array: return n.call(r)), "panel_tab": panel_tab}
+		"tab_up": n.call(r_tab_up_hit), "tab_tools": n.call(r_tab_tools_hit), "tab_talents": n.call(r_tab_talents_hit), "tab_robots": n.call(r_tab_robots_hit), "tab_world": n.call(r_tab_world_hit), "world_team": n.call(r_world_team), "world_fleet": n.call(r_world_fleet), "robot_cards": r_robot_cards.map(func(rc: Dictionary) -> Dictionary: return {"role": rc["role"], "id": rc["id"], "rect": n.call(rc["rect"])}), "talent_cards": r_talent_cards.map(func(r: Rect2) -> Array: return n.call(r)), "panel_tab": panel_tab}

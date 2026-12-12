@@ -19,6 +19,7 @@ extends CanvasLayer
 const Defs = preload("res://scripts/Defs.gd")
 const Iso = preload("res://scripts/Iso.gd")
 const Areas = preload("res://scripts/Areas.gd")
+const Frontier = preload("res://scripts/Frontier.gd")
 const AreaGen = preload("res://scripts/AreaGen.gd")
 const SCHEMA := 1
 const NEARBY_RADIUS := 3.5
@@ -194,6 +195,7 @@ func block() -> Dictionary:
 			"hint": (sim.hint().get("kind", null) if not sim.hint().is_empty() else null)},
 		"upgrades": _upgrades_block(sim),
 		"robots": _robots_block(sim),
+		"frontier": _frontier_block(sim),
 		"processor": {"active": sim.processor_active(), "seasoning": sim.talents.has("seasoning"), "area": sim.processor_of(sim.area).duplicate() if sim.proc.has(sim.area) else {}, "site": _v(Defs.processor_site(sim.area)),
 			"range": Defs.PROCESSOR["range"], "caps": {"in": Defs.PROCESSOR["cap_in"], "pop": Defs.PROCESSOR["cap_pop"], "sea": Defs.PROCESSOR["cap_sea"], "bag": Defs.PROCESSOR["hold_cap"]},
 			"rates_ticks": {"pop": Defs.PROCESSOR["pop_ticks"], "sea": Defs.PROCESSOR["sea_ticks"], "xfer": Defs.PROCESSOR["xfer_ticks"]},
@@ -212,7 +214,7 @@ func block() -> Dictionary:
 		"pickup": {"range": sim.stat("pickup_range"), "period_ticks": Defs.PICKUP_PERIOD_TICKS, "cooldown_ticks": sim.pickup_cd, "target_drop": sim.pickup_target, "basket_blocked": sim.basket_blocked,
 			"auto_bank": bool(Defs.AREAS[sim.area]["auto_bank"]), "pickups": sim.pickups_auto, "ears_drawn": view.ears_drawn},
 		"collision": {"inside_bounds": inside, "last_correction": snappedf(sim.last_correction, 0.0001), "corrections": sim.corrections, "player_radius": Defs.PLAYER_RADIUS},
-		"economy": {"money_cents": str(sim.money), "ledger_bad": sim.check_invariants(), "sold": str(sim.sold), "sales": sim.sales, "unit_cents": Defs.CORN_UNIT_CENTS,
+		"economy": {"money_cents": str(sim.money), "ledger_bad": sim.invariants_cached(), "sold": str(sim.sold), "sales": sim.sales, "unit_cents": Defs.CORN_UNIT_CENTS,
 			"sell": ({"pos": _v(sim.sell_point()), "range": float(Defs.AREAS[sim.area]["sell"]["range"]), "dist": snappedf(sim.pos.distance_to(sim.sell_point()), 0.01),
 				"in_range": sim.pos.distance_to(sim.sell_point()) <= float(Defs.AREAS[sim.area]["sell"]["range"]), "cooldown_ticks": sim.sell_cd} if Defs.AREAS[sim.area].has("sell") else null),
 			"blocked_s": snappedf(float(sim.blocked_ticks) * Defs.TICK, 0.1)},
@@ -231,6 +233,18 @@ func _last_item(sim) -> Variant:
 		return null                       # only when a handful is left: the question is about the LAST corn
 	var li: Dictionary = sim.last_item(sim.area)
 	return null if li.is_empty() else {"kind": li["kind"], "pos": _v(li["pos"])}
+
+
+## The aggregated late game and the global progress toward 10^12 (every number a string: they exceed what a JSON double holds exactly).
+func _frontier_block(sim) -> Dictionary:
+	var f = sim.frontier
+	var r: Dictionary = f.rates()
+	var cr: Dictionary = f.crew_rates()
+	return {"unlocked": f.unlocked(), "teams": f.teams, "fleet": f.fleet, "fleet_mult": str(f.fleet_mult()), "cut": str(f.cut), "picked": str(f.picked), "sold_units": str(f.sold_units), "ground": str(f.ground()), "carried": str(f.carried()),
+		"regions_cleared": str(f.cleared_regions), "global_picked": str(f.global_picked()), "total": str(Areas.TOTAL), "catalog_total": str(Frontier.catalog_total()), "complete": f.complete,
+		"completed_at_tick": f.completed_at_tick, "batches": str(f.batches), "front_region": f.front_region(), "team_cost": f.team_cost(), "fleet_cost": f.fleet_cost(),
+		"rate_ears_per_s": {"h": snappedf(r["h"], 0.001), "c": snappedf(r["c"], 0.001), "t": snappedf(r["t"], 0.001), "min": snappedf(r["min"], 0.001), "per_crew": {"h": snappedf(cr["h"], 0.0001), "c": snappedf(cr["c"], 0.0001), "t": snappedf(cr["t"], 0.0001)}},
+		"eta_seconds": str(f.eta_seconds()), "buffer": str(f.buffer()), "batch": Defs.FRONTIER["batch"]}
 
 
 ## Robots: every robot's task, target, reservation, route and WHY it is waiting, the depot, and per-area counters (bounded: at most 64 robots).
