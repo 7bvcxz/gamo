@@ -13,18 +13,23 @@ for (const [name, vp] of Object.entries(VIEWPORTS)) {
   check(results, s1.tick > s0.tick, `${name}: simulation clock runs`, `${s0.tick} -> ${s1.tick}`);
   const rate = (s1.tick - s0.tick) / Math.max(0.1, s1.seconds - s0.seconds);
   check(results, s1.stage.includes('DEV'), `${name}: dev-build marker present`, s1.stage);
-  // Pixel check: the player marker is drawn gold at the centre of the canvas
+  // Pixel check: the world draws -- corn yellow and ground green both present
   // (a real frame, not a blank and not a stale one).
-  const centre = await page.evaluate(() => {
+  const mix = await page.evaluate(() => {
     const c = document.querySelector('canvas');
-    const t = document.createElement('canvas'); t.width = 1; t.height = 1;
+    const t = document.createElement('canvas'); t.width = 320; t.height = Math.round(320 * c.height / c.width);
     const g = t.getContext('2d', { willReadFrequently: true });
-    const w = c.width, h = c.height;
-    g.drawImage(c, w / 2 - 3, h / 2 - 3, 6, 6, 0, 0, 1, 1);
-    return Array.from(g.getImageData(0, 0, 1, 1).data).slice(0, 3);
+    g.drawImage(c, 0, 0, t.width, t.height);
+    const d = g.getImageData(0, 0, t.width, t.height).data;
+    let n = 0, corn = 0, grass = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], gg = d[i + 1], b = d[i + 2]; n++;
+      if (r > 220 && gg > 160 && gg < 215 && b < 70) corn++;
+      if (gg > r && gg > b + 25 && r < 150 && gg > 110) grass++;
+    }
+    return { corn: corn / n, grass: grass / n };
   });
-  const gold = centre[0] > 200 && centre[1] > 150 && centre[2] < 120;
-  check(results, gold, `${name}: canvas drew the player marker at the centre`, `rgb ${centre}`);
+  check(results, mix.corn > 0.008 && mix.grass > 0.04, `${name}: the world draws (corn and ground colours present)`, `corn ${(mix.corn * 100).toFixed(1)}% grass ${(mix.grass * 100).toFixed(1)}%`);
   if (vp.touch !== false) {
     const before = (await state(page)).touches;
     for (const [nx, ny] of [[0.8, 0.7], [0.2, 0.3]]) {

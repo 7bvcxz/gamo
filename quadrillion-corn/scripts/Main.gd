@@ -23,6 +23,7 @@ var touches: int = 0
 var last_touch: Vector2 = Vector2(-1.0, -1.0)
 var _publish_t: float = 0.0
 var art: Node2D = null
+var _art_layer: CanvasLayer = null
 var _art_json: String = ""
 var view: Node2D
 var _dev_json: String = ""
@@ -139,12 +140,17 @@ func _poll_dev() -> void:
 	_art_json = json
 	if json == "":
 		if art != null:
-			art.queue_free()
+			_art_layer.queue_free()
 			art = null
 		return
 	if art == null:
+		# its own canvas layer: it must sit above the whole world, whatever z the
+		# world's bands use
+		_art_layer = CanvasLayer.new()
+		_art_layer.layer = 5
+		add_child(_art_layer)
 		art = ArtCheck.new()
-		add_child(art)
+		_art_layer.add_child(art)
 	art.apply(JSON.parse_string(json))
 
 
