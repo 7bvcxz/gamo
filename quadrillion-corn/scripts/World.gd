@@ -31,7 +31,11 @@ func info(area: String) -> Dictionary:
 ## World-space rectangle of an area (cells -> units).
 func bounds(area: String) -> Rect2:
 	var a: Dictionary = Defs.AREAS[area]
-	return Rect2(Vector2(a["origin"]) * Defs.CELL, Vector2(a["size"]) * Defs.CELL)
+	# `yard_north`: cells of bare ground between the last row of plants and the north fence
+	# (the gate's apron). The plants still live in `size`; the fence and the collision
+	# enclose the yard as well.
+	var yard: float = float(a.get("yard_north", 0)) * Defs.CELL
+	return Rect2(Vector2(a["origin"]) * Defs.CELL - Vector2(0.0, yard), Vector2(a["size"]) * Defs.CELL + Vector2(0.0, yard))
 
 
 ## Plants of one chunk (cx, cy are chunk coordinates local to the area), each

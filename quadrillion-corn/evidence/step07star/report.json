@@ -1,0 +1,625 @@
+{
+ "env": {
+  "cpu": "AMD Ryzen 7 H 255 w/ Radeon 780M Graphics",
+  "cores": 16,
+  "load": [
+   12.68,
+   12.27,
+   10.73
+  ],
+  "renderer": "headless Chromium software GL",
+  "phone": false
+ },
+ "base": "http://localhost:8861/quadrillion-corn/",
+ "report": {
+  "ab": {
+   "640x360 interp=false": {
+    "interp": false,
+    "outliers": 133,
+    "frames": 133,
+    "fps_median": 43.7,
+    "dt_p95_ms": 25.699,
+    "ratio_p5": 0,
+    "ratio_p50": 1.4,
+    "ratio_p95": 1.53,
+    "ratio_max": 1.58,
+    "ratio_min": 0
+   },
+   "640x360 interp=true": {
+    "interp": true,
+    "outliers": 2,
+    "frames": 130,
+    "fps_median": 43.7,
+    "dt_p95_ms": 26.301,
+    "ratio_p5": 0.99,
+    "ratio_p50": 1,
+    "ratio_p95": 1.01,
+    "ratio_max": 1.34,
+    "ratio_min": 0.67
+   },
+   "1280x720 interp=false": {
+    "interp": false,
+    "outliers": 18,
+    "frames": 83,
+    "fps_median": 27.5,
+    "dt_p95_ms": 39.7,
+    "ratio_p5": 0.8,
+    "ratio_p50": 0.93,
+    "ratio_p95": 1.75,
+    "ratio_max": 1.94,
+    "ratio_min": 0.68
+   },
+   "1280x720 interp=true": {
+    "interp": true,
+    "outliers": 0,
+    "frames": 82,
+    "fps_median": 27.8,
+    "dt_p95_ms": 40.4,
+    "ratio_p5": 1,
+    "ratio_p50": 1,
+    "ratio_p95": 1,
+    "ratio_max": 1.01,
+    "ratio_min": 0.99
+   }
+  },
+  "keyboard": {
+   "frames": 136,
+   "ratio_p5": 0.9860050890585313,
+   "ratio_max": 1.031699982876867,
+   "fps": 37.31204059550017
+  },
+  "speeds": {
+   "straight_u": 3.1000086096654633,
+   "diag_u": 3.888353443297047
+  },
+  "stall": {
+   "longest_frame_ms": 727.099,
+   "biggest_drawn_step_px": 34.3,
+   "bound_px": 43.6,
+   "net_displacement_units": 2.0046999999999997
+  },
+  "stick_route": {
+   "ok": true,
+   "frames": 98,
+   "fps": 37.9,
+   "ratio_p5": 0.98,
+   "ratio_p95": 1.02,
+   "ratio_max": 1.02
+  },
+  "sizes": {
+   "640x360": {
+    "canvas": [
+     640,
+     360
+    ],
+    "viewport": [
+     960,
+     540
+    ]
+   },
+   "844x390": {
+    "canvas": [
+     844,
+     390
+    ],
+    "viewport": [
+     1168,
+     540
+    ]
+   },
+   "915x412": {
+    "canvas": [
+     915,
+     412
+    ],
+    "viewport": [
+     1199,
+     540
+    ]
+   },
+   "1280x720": {
+    "canvas": [
+     1280,
+     720
+    ],
+    "viewport": [
+     960,
+     540
+    ]
+   },
+   "1024x768": {
+    "canvas": [
+     1024,
+     768
+    ],
+    "viewport": [
+     960,
+     720
+    ]
+   }
+  },
+  "debug_cost": {
+   "off_process_ms": 8.91,
+   "on_process_ms": 9.35,
+   "off_frame_p50": 18.1,
+   "on_frame_p50": 18.2
+  }
+ },
+ "results": [
+  {
+   "ok": true,
+   "what": "640x360: enough moving frames were traced",
+   "detail": "130"
+  },
+  {
+   "ok": true,
+   "what": "640x360: with interpolation the frames move the expected distance for their elapsed time (p5 0.99 p95 1.01, 2 of 130 frames outside 0.85..1.15 -- a host hiccup can cost a frame or two)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "640x360: the control (interpolation off) is visibly uneven (ratio 0..1.58) -- the defect is real and measurable",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "640x360: no console/page errors in the A/B run",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "1280x720: enough moving frames were traced",
+   "detail": "82"
+  },
+  {
+   "ok": true,
+   "what": "1280x720: with interpolation the frames move the expected distance for their elapsed time (p5 1 p95 1, 0 of 82 frames outside 0.85..1.15 -- a host hiccup can cost a frame or two)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "1280x720: the control (interpolation off) is visibly uneven (ratio 0.68..1.94) -- the defect is real and measurable",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "1280x720: no console/page errors in the A/B run",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "real play: fixture bridge is OFF, read-only telemetry is on",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "real play: the game starts in the tutorial enclosure",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "tutorial: a 12x12 plant grid with a 3-unit yard in front of the gate (pen 12x15)",
+   "detail": "[0,-3,12,15]"
+  },
+  {
+   "ok": true,
+   "what": "tutorial: exactly one gate and it is locked",
+   "detail": "{\"edge\":\"north\",\"locked\":true,\"present\":true,\"rect\":[5,-3,2,0]}"
+  },
+  {
+   "ok": true,
+   "what": "tutorial: 100 plants, none cut, no harvest events passed as play",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "keyboard: Up walks",
+   "detail": "moved 7.40 u"
+  },
+  {
+   "ok": true,
+   "what": "keyboard: reversing returns close to where it began (sim stays continuous)",
+   "detail": "drift 0.00 u"
+  },
+  {
+   "ok": true,
+   "what": "keyboard: releasing every key stops the player",
+   "detail": "speed 0"
+  },
+  {
+   "ok": true,
+   "what": "keyboard: per-frame displacement stays within 0.8x..1.25x of speed x elapsed through start, reversal, diagonal and stop",
+   "detail": "p5 0.99 max 1.03"
+  },
+  {
+   "ok": true,
+   "what": "north wall: pushed against for 6 s the player stops inside the fence",
+   "detail": "pos 3.39,-2.65"
+  },
+  {
+   "ok": true,
+   "what": "north wall: no jitter or creeping while held against the wall",
+   "detail": "0.0001 u in 0.9 s"
+  },
+  {
+   "ok": true,
+   "what": "north wall: the player can walk back out to the middle",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "east wall: pushed against for 6 s the player stops inside the fence",
+   "detail": "pos 11.67,6.09"
+  },
+  {
+   "ok": true,
+   "what": "east wall: no jitter or creeping while held against the wall",
+   "detail": "0.0000 u in 0.9 s"
+  },
+  {
+   "ok": true,
+   "what": "east wall: the player can walk back out to the middle",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "south wall: pushed against for 6 s the player stops inside the fence",
+   "detail": "pos 6.12,11.65"
+  },
+  {
+   "ok": true,
+   "what": "south wall: no jitter or creeping while held against the wall",
+   "detail": "0.0000 u in 0.9 s"
+  },
+  {
+   "ok": true,
+   "what": "south wall: the player can walk back out to the middle",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "west wall: pushed against for 6 s the player stops inside the fence",
+   "detail": "pos 0.42,5.59"
+  },
+  {
+   "ok": true,
+   "what": "west wall: no jitter or creeping while held against the wall",
+   "detail": "0.0000 u in 0.9 s"
+  },
+  {
+   "ok": true,
+   "what": "west wall: the player can walk back out to the middle",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "wall contact was actually detected by the collision (corrections counted)",
+   "detail": "794"
+  },
+  {
+   "ok": true,
+   "what": "NW corner: held diagonally into the corner the player stays inside",
+   "detail": "pos 0.39,-2.65"
+  },
+  {
+   "ok": true,
+   "what": "NE corner: held diagonally into the corner the player stays inside",
+   "detail": "pos 11.64,-2.68"
+  },
+  {
+   "ok": true,
+   "what": "SE corner: held diagonally into the corner the player stays inside",
+   "detail": "pos 11.64,11.61"
+  },
+  {
+   "ok": true,
+   "what": "SW corner: held diagonally into the corner the player stays inside",
+   "detail": "pos 0.36,11.68"
+  },
+  {
+   "ok": true,
+   "what": "gate: the player walks up to the locked gate",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "gate: pushing into the locked gate does not pass it",
+   "detail": "pos 6.00,-2.63"
+  },
+  {
+   "ok": true,
+   "what": "focus loss: a held stick is released and the player stops",
+   "detail": "held true -> false, speed 0"
+  },
+  {
+   "ok": true,
+   "what": "stall: a ~700 ms main-thread stall really happened in the trace",
+   "detail": "727.099 ms"
+  },
+  {
+   "ok": true,
+   "what": "stall: across a 700 ms stall the drawn player never jumps farther than the tick cap allows (34.3 <= 43.6 px in one frame); the rest of the stall is dropped, not replayed",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "stall: dropped ticks are counted",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "resize: resizing while walking does not move the player discontinuously",
+   "detail": "1.48, 1.28 u in 0.3 s"
+  },
+  {
+   "ok": true,
+   "what": "stick route across the pen reaches its target without teleporting",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "stick route: per-frame displacement is smooth",
+   "detail": "{\"ok\":true,\"frames\":98,\"fps\":37.9,\"ratio_p5\":0.98,\"ratio_p95\":1.02,\"ratio_max\":1.02}"
+  },
+  {
+   "ok": true,
+   "what": "stick route: the camera never lurches (max camera step 3.8 px)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "ledger invariants hold after all of it",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "real play: no console/page errors",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "touch 844x390: the ring is shown",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "touch: a CDP touch drag on the ring walks the player (owner reported)",
+   "detail": "moved 5.61 u"
+  },
+  {
+   "ok": true,
+   "what": "touch: lifting the finger stops the player",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "touch: no console/page errors",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "640x360: landscape gameplay",
+   "detail": "viewport 960,540"
+  },
+  {
+   "ok": true,
+   "what": "640x360: no page overflow or scroll",
+   "detail": "{\"sw\":640,\"sh\":360,\"iw\":640,\"ih\":360,\"sx\":0,\"sy\":0}"
+  },
+  {
+   "ok": true,
+   "what": "640x360: the canvas fills the window",
+   "detail": "640x360"
+  },
+  {
+   "ok": true,
+   "what": "640x360: the pointer lands on the ring (pointer transform is right)",
+   "detail": "vec 0.77,-0.00"
+  },
+  {
+   "ok": true,
+   "what": "640x360: no console/page errors",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "844x390: landscape gameplay",
+   "detail": "viewport 1168,540"
+  },
+  {
+   "ok": true,
+   "what": "844x390: no page overflow or scroll",
+   "detail": "{\"sw\":844,\"sh\":390,\"iw\":844,\"ih\":390,\"sx\":0,\"sy\":0}"
+  },
+  {
+   "ok": true,
+   "what": "844x390: the canvas fills the window",
+   "detail": "844x390"
+  },
+  {
+   "ok": true,
+   "what": "844x390: the pointer lands on the ring (pointer transform is right)",
+   "detail": "vec 0.77,0.00"
+  },
+  {
+   "ok": true,
+   "what": "844x390: no console/page errors",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "915x412: landscape gameplay",
+   "detail": "viewport 1199,540"
+  },
+  {
+   "ok": true,
+   "what": "915x412: no page overflow or scroll",
+   "detail": "{\"sw\":915,\"sh\":412,\"iw\":915,\"ih\":412,\"sx\":0,\"sy\":0}"
+  },
+  {
+   "ok": true,
+   "what": "915x412: the canvas fills the window",
+   "detail": "915x412"
+  },
+  {
+   "ok": true,
+   "what": "915x412: the pointer lands on the ring (pointer transform is right)",
+   "detail": "vec 0.77,0.00"
+  },
+  {
+   "ok": true,
+   "what": "915x412: no console/page errors",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "1280x720: landscape gameplay",
+   "detail": "viewport 960,540"
+  },
+  {
+   "ok": true,
+   "what": "1280x720: no page overflow or scroll",
+   "detail": "{\"sw\":1280,\"sh\":720,\"iw\":1280,\"ih\":720,\"sx\":0,\"sy\":0}"
+  },
+  {
+   "ok": true,
+   "what": "1280x720: the canvas fills the window",
+   "detail": "1280x720"
+  },
+  {
+   "ok": true,
+   "what": "1280x720: the pointer lands on the ring (pointer transform is right)",
+   "detail": "vec 0.77,-0.00"
+  },
+  {
+   "ok": true,
+   "what": "1280x720: no console/page errors",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "1024x768: landscape gameplay",
+   "detail": "viewport 960,720"
+  },
+  {
+   "ok": true,
+   "what": "1024x768: no page overflow or scroll",
+   "detail": "{\"sw\":1024,\"sh\":768,\"iw\":1024,\"ih\":768,\"sx\":0,\"sy\":0}"
+  },
+  {
+   "ok": true,
+   "what": "1024x768: the canvas fills the window",
+   "detail": "1024x768"
+  },
+  {
+   "ok": true,
+   "what": "1024x768: the pointer lands on the ring (pointer transform is right)",
+   "detail": "vec 0.77,0.00"
+  },
+  {
+   "ok": true,
+   "what": "1024x768: no console/page errors",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "portrait 390x844: the rotate-device card holds the game",
+   "detail": "portrait=true"
+  },
+  {
+   "ok": true,
+   "what": "portrait: the simulation clock does not run",
+   "detail": "ticks 0 -> 0"
+  },
+  {
+   "ok": true,
+   "what": "portrait: a touch does not start the stick",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "rotating to landscape resumes the game",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "rotation: the player did not move or jump",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "landscape after rotation: the clock runs again",
+   "detail": "29 -> 58"
+  },
+  {
+   "ok": true,
+   "what": "landscape -> portrait holds again",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "portrait transitions: no console/page errors",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "?debug=1 opens the panel and telemetry",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "without ?qa=fixture the test bridge does nothing: no teleport, no money, no corn",
+   "detail": "pos 6,10.6, money 0"
+  },
+  {
+   "ok": true,
+   "what": "F4 shows the world overlay",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the panel can be dragged by its header",
+   "detail": "8,64,260,225 -> 108,124,260,225"
+  },
+  {
+   "ok": true,
+   "what": "dragging the panel does not start the stick underneath",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "F6 exports a versioned JSON (schema 1, trace, snapshot)",
+   "detail": "144 trace frames"
+  },
+  {
+   "ok": true,
+   "what": "F3 hides the panel",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "snapshot schema 1: bounded nearby/event data, not-built fields named as unimplemented",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the debug block stays small",
+   "detail": "2154 bytes"
+  },
+  {
+   "ok": true,
+   "what": "debug off: no debug block is built, no telemetry",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "debug off: no debug block is built, no telemetry",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "debug telemetry on costs under 1.5 ms of Godot process time per frame vs off",
+   "detail": "{\"off_process_ms\":8.91,\"on_process_ms\":9.35,\"off_frame_p50\":18.1,\"on_frame_p50\":18.2}"
+  }
+ ]
+}

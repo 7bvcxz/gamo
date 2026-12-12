@@ -81,8 +81,14 @@ class BandNode extends Node2D:
 					if not suppress.is_empty() and it.has("uid") and suppress.has(it["uid"]):
 						continue
 					draw_texture_rect_region(it["tex"], it["dst"], it["src"])
-				else:
+				elif it["t"] == 1:
 					draw_line(it["a"], it["b"], it["col"], it["w"])
+				elif it["t"] == 2:
+					draw_colored_polygon(it["pts"], it["col"])
+				elif it["t"] == 3:
+					draw_string(ThemeDB.fallback_font, it["at"], it["text"], HORIZONTAL_ALIGNMENT_CENTER, it["width"], it["size"], it["col"])
+				elif it["t"] == 4:
+					draw_circle(it["at"], it["r"], it["col"])
 
 
 class GroundNode extends Node2D:
@@ -169,6 +175,7 @@ func enter_area(area: String) -> void:
 	for b: Node in _bands.values():
 		b.queue_free()
 	_bands.clear()
+	render_pos = sim.pos
 	camera.snap(_to_view(sim.pos), Vector2(960, 540), _camera_bounds(area))
 
 
@@ -187,7 +194,15 @@ func _camera_bounds(area: String) -> Rect2:
 	return Rect2(lo, hi - lo)
 
 
-func update(dt: float, view_size: Vector2) -> void:
+## The player's position as drawn this frame: between the last two simulation ticks.
+var render_pos: Vector2 = Vector2.ZERO
+var anim_state: String = "idle"
+var anim_frame: String = ""
+var interpolate: bool = true      # false only so a test can measure the difference
+
+
+func update(dt: float, view_size: Vector2, alpha: float = 1.0) -> void:
+	render_pos = sim.render_pos(alpha) if interpolate else sim.pos
 	_dt = dt
 	_time += dt
 	var area: String = sim.area
@@ -195,7 +210,7 @@ func update(dt: float, view_size: Vector2) -> void:
 	if area != _window_area and _window_area != "":
 		enter_area(area)
 	var bounds: Rect2 = _camera_bounds(area)
-	camera.follow(_to_view(sim.pos), dt, view_size, bounds)
+	camera.follow(_to_view(render_pos), dt, view_size, bounds)
 	position = (view_size * 0.5 - camera.centre).round()
 	# the chunks that can be seen: the world-space box of the view is the coarse
 	# cut (a rotated view makes it far bigger than the screen), each chunk's
@@ -287,7 +302,7 @@ func set_suppressed(uid: int, band: int, on: bool) -> void:
 
 ## The player's feet in view space (stable under the camera).
 func player_view() -> Vector2:
-	return _to_view(sim.pos)
+	return _to_view(render_pos)
 
 
 ## Simulation events the view answers itself (the fx layer and the speakers get the
@@ -398,29 +413,110 @@ func _static_bands(area: String) -> Dictionary:
 	return out
 
 
-## A wooden fence round an enclosed area. PLACEHOLDER: the supplied art has no
-## fence (design/ART_PIPELINE.md), so rails and posts are drawn with lines.
+## The wall round an enclosed area: plank boards between posts, standing on the
+## boundary that the collision uses (World.is_free keeps the player's circle inside
+## it), so what is drawn is exactly where the player stops. If the area has a gate it
+## is a pair of heavy doors with a padlock and the word LOCKED, in the same
+## material: PLACEHOLDER art, labelled as such in design/ART_PIPELINE.md.
+const WALL_H := 30.0
+const PLANK_COLS := [Color(0.80, 0.58, 0.32), Color(0.70, 0.49, 0.26)]
+const POST_COL := Color(0.38, 0.24, 0.12)
+const POST_CAP := Color(0.90, 0.72, 0.45)
+const EDGE_DARK := Color(0.20, 0.12, 0.06)
+
+
+func gate_info(area: String) -> Dictionary:
+	var a: Dictionary = Defs.AREAS[area]
+	if not a.has("gate"):
+		return {"present": false}
+	var g: Dictionary = a["gate"]
+	var b: Rect2 = sim.world.bounds(area)
+	var r: Rect2
+	match g["edge"]:
+		"north": r = Rect2(b.position.x + float(g["from"]), b.position.y, float(g["to"]) - float(g["from"]), 0.0)
+		"south": r = Rect2(b.position.x + float(g["from"]), b.end.y, float(g["to"]) - float(g["from"]), 0.0)
+		"west": r = Rect2(b.position.x, b.position.y + float(g["from"]), 0.0, float(g["to"]) - float(g["from"]))
+		_: r = Rect2(b.end.x, b.position.y + float(g["from"]), 0.0, float(g["to"]) - float(g["from"]))
+	return {"present": true, "edge": g["edge"], "locked": sim.gate_locked(area), "rect": [r.position.x, r.position.y, r.size.x, r.size.y]}
+
+
+## Whether the boundary point at distance `t` along an edge belongs to the gate.
+func _in_gate(area: String, edge: String, t: float) -> bool:
+	var a: Dictionary = Defs.AREAS[area]
+	if not a.has("gate") or a["gate"]["edge"] != edge:
+		return false
+	return t >= float(a["gate"]["from"]) and t < float(a["gate"]["to"])
+
+
 func _fence(area: String, add: Callable) -> void:
 	if not Defs.AREAS[area]["enclosed"]:
 		return
 	var b: Rect2 = sim.world.bounds(area)
-	var corners: Array = [b.position, Vector2(b.end.x, b.position.y), b.end, Vector2(b.position.x, b.end.y)]
-	var rail := Color(0.62, 0.42, 0.22)
-	var post := Color(0.45, 0.29, 0.14)
-	for e in 4:
-		var a: Vector2 = corners[e]
-		var c: Vector2 = corners[(e + 1) % 4]
-		var len: float = a.distance_to(c)
-		var n: int = int(round(len / 2.0))
+	var edges: Array = [
+		["north", b.position, Vector2(b.end.x, b.position.y)],
+		["east", Vector2(b.end.x, b.position.y), b.end],
+		["south", b.end, Vector2(b.position.x, b.end.y)],
+		["west", Vector2(b.position.x, b.end.y), b.position]]
+	var gate_pts: Array = []
+	for e: Array in edges:
+		var a: Vector2 = e[1]
+		var c: Vector2 = e[2]
+		var n: int = int(round(a.distance_to(c)))
 		for k in n:
+			# distance along the edge, measured from the area's own corner order
+			var t0: float = float(k) if e[0] == "north" or e[0] == "east" else float(n - 1 - k)
 			var p0: Vector2 = a.lerp(c, float(k) / float(n))
 			var p1: Vector2 = a.lerp(c, float(k + 1) / float(n))
 			var s0: Vector2 = _to_view(p0)
 			var s1: Vector2 = _to_view(p1)
 			var y: float = maxf(s0.y, s1.y)
-			add.call(y, {"t": 1, "a": s0 + Vector2(0, -10), "b": s1 + Vector2(0, -10), "col": rail, "w": 2.0})
-			add.call(y, {"t": 1, "a": s0 + Vector2(0, -18), "b": s1 + Vector2(0, -18), "col": rail, "w": 2.0})
-			add.call(s0.y, {"t": 1, "a": s0, "b": s0 + Vector2(0, -22), "col": post, "w": 4.0})
+			if _in_gate(area, e[0], t0 + 0.5):
+				gate_pts.append([s0, s1, y])
+				continue
+			# planks: a wall face, five boards high. Wide LINES, not polygons: lines batch into a
+			# few draw calls however long the fence is (a polygon per plank cost 570 calls on the
+			# 3,000-plant plot; the budget is 400 and the line fence is ~120).
+			for r in 5:
+				var hc: float = (float(r) + 0.5) * (WALL_H / 5.0)
+				add.call(y, {"t": 1, "a": s0 + Vector2(0, -hc), "b": s1 + Vector2(0, -hc), "col": PLANK_COLS[(r + k) % 2], "w": WALL_H / 5.0 - 0.6})
+			add.call(y, {"t": 1, "a": s0 + Vector2(0, -WALL_H), "b": s1 + Vector2(0, -WALL_H), "col": EDGE_DARK, "w": 2.0})
+			if k % 2 == 0:
+				add.call(s0.y + 0.01, {"t": 1, "a": s0, "b": s0 + Vector2(0, -WALL_H - 5.0), "col": POST_COL, "w": 5.0})
+				add.call(s0.y + 0.02, {"t": 1, "a": s0 + Vector2(0, -WALL_H - 5.0), "b": s0 + Vector2(0, -WALL_H - 8.0), "col": POST_CAP, "w": 5.0})
+	_gate(area, gate_pts, add)
+
+
+## Two heavy doors, cross braces, an iron frame, a padlock and the word LOCKED.
+func _gate(area: String, segs: Array, add: Callable) -> void:
+	if segs.is_empty():
+		return
+	var first: Array = segs[0]
+	var last: Array = segs[segs.size() - 1]
+	var lo: Vector2 = first[0]
+	var hi: Vector2 = last[1]
+	if lo.x > hi.x or (is_equal_approx(lo.x, hi.x) and lo.y > hi.y):
+		var tmp: Vector2 = lo
+		lo = hi
+		hi = tmp
+	var y: float = maxf(lo.y, hi.y) + 0.05
+	var H: float = WALL_H + 6.0
+	var door := Color(0.58, 0.38, 0.20)
+	var iron := Color(0.14, 0.14, 0.16)
+	add.call(y, {"t": 2, "pts": PackedVector2Array([lo, hi, hi + Vector2(0, -H), lo + Vector2(0, -H)]), "col": door})
+	var mid: Vector2 = (lo + hi) * 0.5
+	add.call(y + 0.01, {"t": 1, "a": mid, "b": mid + Vector2(0, -H), "col": iron, "w": 3.0})           # where the two doors meet
+	add.call(y + 0.01, {"t": 1, "a": lo, "b": mid + Vector2(0, -H), "col": EDGE_DARK, "w": 3.0})         # cross braces
+	add.call(y + 0.01, {"t": 1, "a": hi, "b": mid + Vector2(0, -H), "col": EDGE_DARK, "w": 3.0})
+	add.call(y + 0.01, {"t": 1, "a": lo + Vector2(0, -H), "b": hi + Vector2(0, -H), "col": iron, "w": 4.0})
+	add.call(y + 0.01, {"t": 1, "a": lo, "b": lo + Vector2(0, -H - 4.0), "col": iron, "w": 5.0})
+	add.call(y + 0.01, {"t": 1, "a": hi, "b": hi + Vector2(0, -H - 4.0), "col": iron, "w": 5.0})
+	var lock: Vector2 = mid + Vector2(0, -H * 0.45)
+	add.call(y + 0.02, {"t": 4, "at": lock + Vector2(0, -7.0), "r": 6.5, "col": Color(0.85, 0.7, 0.2)})     # shackle
+	add.call(y + 0.021, {"t": 4, "at": lock + Vector2(0, -7.0), "r": 3.5, "col": door})
+	add.call(y + 0.03, {"t": 2, "pts": PackedVector2Array([lock + Vector2(-9, -5), lock + Vector2(9, -5), lock + Vector2(9, 9), lock + Vector2(-9, 9)]), "col": Color(0.95, 0.78, 0.22)})
+	add.call(y + 0.04, {"t": 4, "at": lock + Vector2(0, 2.0), "r": 2.2, "col": EDGE_DARK})
+	add.call(y + 0.05, {"t": 3, "at": mid + Vector2(-39, -H - 7.0), "width": 80.0, "text": "LOCKED", "size": 13, "col": Color(0, 0, 0, 0.9)})
+	add.call(y + 0.06, {"t": 3, "at": mid + Vector2(-40, -H - 8.0), "width": 80.0, "text": "LOCKED", "size": 13, "col": Color(1.0, 0.92, 0.55)})
 
 
 func _tile_window(aabb: Rect2) -> Rect2i:
@@ -466,22 +562,26 @@ func _build_ground(area: String, aabb: Rect2) -> void:
 
 
 func _update_player() -> void:
-	var at: Vector2 = _to_view(sim.pos)
+	var at: Vector2 = _to_view(render_pos)
 	_player.position = at
 	_ghost.position = at
 	_player.z_index = _band_of(at.y)
 	var moving: bool = sim.walked != _prev_walked
 	_prev_walked = sim.walked
 	var frame: String
+	anim_state = "idle"
 	if _swing_left > 0.0:
 		_swing_left = maxf(_swing_left - _dt, 0.0)
+		anim_state = "swing"
 		frame = "char/sickle_%d" % mini(3, int((1.0 - _swing_left / SWING_SECONDS) * 4.0))
 	elif moving:
 		_idle_since = _time
+		anim_state = "walk"
 		frame = "char/walk_a_%d" % (int(sim.walked / Defs.STRIDE_UNITS) % 4)
 	else:
 		frame = "char/idle_%d" % (int((_time - _idle_since) * 3.0) % 4)
 	_flip = not sim.facing_right
+	anim_frame = frame
 	(_player as ActorNode).set_frame(frame, _flip)
 	(_ghost as ActorNode).set_frame(frame, _flip)
 	# silhouette: is anything nearer the camera than the player's feet drawn over them?

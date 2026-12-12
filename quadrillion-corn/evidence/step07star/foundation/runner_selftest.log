@@ -1,0 +1,7 @@
+selftest ok: tests/fixtures/bad_engine_error.gd is rejected -- engine ERROR/WARNING line
+selftest ok: tests/fixtures/bad_fail.gd is rejected -- FAIL line
+tests/run.sh: line 31: 869771 Killed                  timeout -s KILL "$TIMEOUT" "$GODOT" --headless --path . --script "res://$f" > "$out" 2>&1
+selftest ok: tests/fixtures/bad_hang.gd is rejected -- timeout
+selftest ok: tests/fixtures/bad_no_verdict.gd is rejected -- no PASS verdict
+selftest ok: tests/fixtures/bad_script_error.gd is rejected -- SCRIPT ERROR
+selftest ok: good_fixture is accepted

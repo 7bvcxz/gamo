@@ -154,23 +154,22 @@ for (const [name, vp] of Object.entries(VIEWPORTS)) {
   await ctx.close();
 }
 
-// portrait: not a supported layout, but it must not break or hide the HUD
+// portrait: never gameplay (Step 07*): the rotate card holds the game, and nothing reaches the HUD
 {
   const { ctx, page, errors } = await open(browser, { w: 390, h: 844 });
-  await dev(page, { area: 'test_plot', move: null, stick: true }); await sleep(1200);
+  await sleep(1200);
   const s = await state(page);
-  const inView = (r) => r[0] >= 0 && r[1] >= 0 && r[0] + r[2] <= 1.0001 && r[1] + r[3] <= 1.0001;
-  check(results, inView(s.hud.area) && inView(s.hud.money) && inView(s.hud.upgrade) && inView(s.hud.stick_zone), 'portrait 390x844: every HUD element is still on screen (unsupported layout, not broken)');
+  check(results, s.portrait === true, 'portrait 390x844: the rotate-device card holds the game');
   check(results, errors.length === 0, 'portrait: no console errors');
   await ctx.close();
 }
 
-// desktop: keyboard, no ring
+// desktop: keyboard and mouse; the ring is available too (Step 07*)
 {
   const { ctx, page, errors } = await open(browser, VIEWPORTS.desktop_1280x720);
   await dev(page, { area: 'tutorial', move: null, pos: [6, 6] }); await sleep(800);
   const s0 = await state(page);
-  check(results, !s0.hud.stick_visible, 'desktop: no ring is shown for a keyboard-and-mouse player');
+  check(results, s0.hud.stick_visible, 'desktop: the ring is shown (a mouse player can use it)');
   await page.mouse.click(640, 360); await sleep(100);
   const p0 = s0.player_view;
   await page.keyboard.down('ArrowRight'); await sleep(900); await page.keyboard.up('ArrowRight'); await sleep(200);

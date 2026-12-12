@@ -1,0 +1,302 @@
+extends CanvasLayer
+## The developer's window onto the running game (Step 07*). READ-ONLY: it observes
+## Sim, the views and the HUD and writes none of them. Hidden by default.
+##
+##   F3   panel (compact, collapsible, draggable)      ?debug=1  starts with it open
+##   F4   world overlay (collision, range, nearby plants and drops, grid)
+##   F6   export the snapshot + frame trace as a JSON download
+##   ?debug=telemetry   the rich `debug` block in window.__qc without any panel
+##
+## One schema (SCHEMA), versioned, documented in design/QA_AND_DEBUG.md. A field a
+## feature step has not built yet is `null` and named in `unimplemented`; it is never
+## a made-up zero. Everything is bounded: nearby lists are capped, the event log and
+## the frame trace are ring buffers, and nothing here ever holds a per-plant array.
+##
+## With debug off, `telemetry` is false: no event is recorded, no trace is kept, no
+## nearby query runs and the panel node does not process. (tests/e2e/step07star.mjs
+## measures the difference.)
+
+const Defs = preload("res://scripts/Defs.gd")
+const Iso = preload("res://scripts/Iso.gd")
+const SCHEMA := 1
+const NEARBY_RADIUS := 3.5
+const NEARBY_MAX := 8
+const LOG_MAX := 64
+const TRACE_MAX := 900
+
+## What a later step will fill in. Named here so "not built yet" is never read as 0.
+const UNIMPLEMENTED := ["hp", "interaction", "equipment", "talents", "machines", "automation", "key", "gate_state"]
+
+var main: Node
+var telemetry: bool = false
+var panel_on: bool = false
+var overlay_on: bool = false
+var ev_log: Array = []
+var trace: Array = []
+var trace_on: bool = false
+var _text: Label
+var _box: PanelContainer
+var _body: VBoxContainer
+var _collapsed: bool = false
+var _t: float = 0.0
+var _drag: bool = false
+var _overlay: Node2D
+
+
+class Overlay extends Node2D:
+	var dbg
+	func _draw() -> void:
+		dbg.paint_overlay(self)
+
+
+func setup(main_: Node, telemetry_: bool, panel_: bool) -> void:
+	main = main_
+	layer = 90
+	telemetry = telemetry_
+	_build_panel()
+	set_panel(panel_)
+	trace_on = telemetry_
+	_overlay = Overlay.new()
+	_overlay.dbg = self
+	_overlay.z_index = 4090
+	_overlay.visible = false
+	main.view.add_child(_overlay)
+	set_process(false)
+
+
+func _build_panel() -> void:
+	_box = PanelContainer.new()
+	_box.position = Vector2(8, 64)
+	_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color(0.03, 0.05, 0.04, 0.82)
+	st.set_content_margin_all(5)
+	st.set_corner_radius_all(4)
+	_box.add_theme_stylebox_override("panel", st)
+	_body = VBoxContainer.new()
+	_box.add_child(_body)
+	var head := HBoxContainer.new()
+	var title := Label.new()
+	title.text = "DEBUG (F3)  drag here"
+	title.add_theme_font_size_override("font_size", 10)
+	title.add_theme_color_override("font_color", Color(0.7, 1.0, 0.8))
+	title.mouse_filter = Control.MOUSE_FILTER_STOP
+	title.gui_input.connect(_on_head_input)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.custom_minimum_size = Vector2(0, 20)
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	head.add_child(title)
+	var fold := Button.new()
+	fold.text = "-"
+	fold.focus_mode = Control.FOCUS_NONE
+	fold.custom_minimum_size = Vector2(22, 16)
+	fold.add_theme_font_size_override("font_size", 10)
+	fold.pressed.connect(_toggle_fold)
+	head.add_child(fold)
+	_body.add_child(head)
+	_text = Label.new()
+	_text.add_theme_font_size_override("font_size", 9)
+	_text.custom_minimum_size = Vector2(250, 0)
+	_text.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	_text.add_theme_color_override("font_color", Color(0.9, 1.0, 0.92))
+	_body.add_child(_text)
+	add_child(_box)
+
+
+func _on_head_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		_drag = e.pressed
+	elif e is InputEventMouseMotion and _drag:
+		_box.position += e.relative
+	elif e is InputEventScreenTouch:
+		_drag = e.pressed
+	elif e is InputEventScreenDrag and _drag:
+		_box.position += e.relative
+
+
+func _toggle_fold() -> void:
+	_collapsed = not _collapsed
+	_text.visible = not _collapsed
+	_box.size = Vector2.ZERO
+
+
+func set_panel(on: bool) -> void:
+	panel_on = on
+	_box.visible = on
+	if on:
+		telemetry = true
+		trace_on = true
+
+
+func toggle_panel() -> void:
+	set_panel(not panel_on)
+
+
+func toggle_overlay() -> void:
+	overlay_on = not overlay_on
+	_overlay.visible = overlay_on
+	if overlay_on:
+		telemetry = true
+
+
+## True if a screen point is on the panel (Main uses it to keep the stick from
+## starting underneath it).
+func covers(p: Vector2) -> bool:
+	return panel_on and Rect2(_box.global_position, _box.size).has_point(p)
+
+
+## Everything the panel and the snapshot show about the player and the world.
+func block() -> Dictionary:
+	var sim = main.sim
+	var view = main.view
+	var hud = main.hud
+	var b: Rect2 = sim.world.bounds(sim.area)
+	var v: Vector2 = (sim.pos - sim.prev_pos) / Defs.TICK
+	var plants: Array = []
+	for p: Dictionary in sim.world.plants_near(sim.area, sim.pos, NEARBY_RADIUS):
+		if plants.size() >= NEARBY_MAX:
+			break
+		plants.append({"uid": str(p["uid"]), "i": p["i"], "pos": _v(p["pos"]), "cut": p["cut"], "d": snappedf(sim.pos.distance_to(p["pos"]), 0.01)})
+	var drops: Array = []
+	for d: Dictionary in sim.drops:
+		if d["area"] == sim.area and sim.pos.distance_to(d["pos"]) <= NEARBY_RADIUS:
+			if drops.size() >= NEARBY_MAX:
+				break
+			drops.append({"id": d["id"], "uid": str(d["uid"]), "pos": _v(d["pos"]), "d": snappedf(sim.pos.distance_to(d["pos"]), 0.01)})
+	var inside: bool = sim.pos.x - Defs.PLAYER_RADIUS >= b.position.x - 0.0001 and sim.pos.y - Defs.PLAYER_RADIUS >= b.position.y - 0.0001 \
+		and sim.pos.x + Defs.PLAYER_RADIUS <= b.end.x + 0.0001 and sim.pos.y + Defs.PLAYER_RADIUS <= b.end.y + 0.0001
+	var src: String = "none"
+	if hud.stick.active():
+		src = "stick"
+	elif main.cmd_now != Vector2.ZERO:
+		src = "keys"
+	return {
+		"schema": SCHEMA,
+		"player": {"world": _v(sim.pos), "prev": _v(sim.prev_pos), "render": _v(view.render_pos), "screen": _v(view.player_screen()),
+			"velocity_units_s": _v(v), "speed_units_s": snappedf(v.length(), 0.001), "facing": "right" if sim.facing_right else "left",
+			"state": view.anim_state, "anim": view.anim_frame, "z_band": view._band_of(view._to_view(view.render_pos).y)},
+		"input": {"cmd": _v(main.cmd_now), "source": src, "stick_owner": hud.stick.finger, "stick_vec": _v(hud.stick.vector), "panel_open": hud.panel_open,
+			"portrait_paused": main.portrait},
+		"camera": {"centre": _v(view.camera.centre), "origin": _v(view.origin)},
+		"area": {"name": sim.area, "bounds": [b.position.x, b.position.y, b.size.x, b.size.y], "enclosed": bool(Defs.AREAS[sim.area]["enclosed"]), "gate": view.gate_info(sim.area)},
+		"counts": {"planted_in_area": sim.area_total(), "cut_in_area": int(sim.world.cut_count.get(sim.area, 0)), "on_ground": sim.drops.size(),
+			"picked_in_area": sim.area_picked(), "carried": sim.carried, "capacity": sim.capacity, "sold": str(sim.sold)},
+		"nearby": {"radius": NEARBY_RADIUS, "plants": plants, "drops": drops},
+		"collision": {"inside_bounds": inside, "last_correction": snappedf(sim.last_correction, 0.0001), "corrections": sim.corrections, "player_radius": Defs.PLAYER_RADIUS},
+		"economy": {"money_cents": str(sim.money), "ledger_bad": sim.check_invariants()},
+		"save": {"saves": main.saves, "ok": main.save_ok, "load": main.load_status, "bytes": main.save_bytes},
+		"perf": {"frame_ms": main._frame_stats(), "ticks": sim.tick, "dropped_ticks": main.dropped_ticks, "nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+			"draw_calls": int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)),
+			"mem_static_kb": int(Performance.get_monitor(Performance.MEMORY_STATIC)) / 1024, "process_ms": snappedf(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.01)},
+		"panel": {"on": panel_on, "overlay": overlay_on, "folded": _collapsed, "rect": [_box.global_position.x, _box.global_position.y, _box.size.x, _box.size.y]},
+		"events": ev_log.slice(maxi(0, ev_log.size() - 24)),
+		"unimplemented": UNIMPLEMENTED,
+	}
+
+
+func _v(a: Vector2) -> Array:
+	return [snappedf(a.x, 0.0001), snappedf(a.y, 0.0001)]
+
+
+func note(kind: String, detail: Dictionary = {}) -> void:
+	if not telemetry:
+		return
+	var e: Dictionary = detail.duplicate()
+	e["k"] = kind
+	e["ms"] = Time.get_ticks_msec()
+	e["tick"] = main.sim.tick
+	ev_log.append(e)
+	if ev_log.size() > LOG_MAX:
+		ev_log.remove_at(0)
+
+
+## One frame of the movement trace (only while tracing). Everything needed to tell a
+## stutter from a collision from a stall.
+func frame(wall_ms: float, ticks: int, alpha: float) -> void:
+	if not trace_on:
+		return
+	var sim = main.sim
+	var view = main.view
+	var rec: Array = [snappedf(Time.get_ticks_usec() / 1000.0, 0.001), snappedf(wall_ms, 0.001), ticks, snappedf(alpha, 0.0001),
+		snappedf(main.cmd_now.x, 0.001), snappedf(main.cmd_now.y, 0.001),
+		snappedf(sim.prev_pos.x, 0.0001), snappedf(sim.prev_pos.y, 0.0001), snappedf(sim.pos.x, 0.0001), snappedf(sim.pos.y, 0.0001),
+		snappedf(view.player_screen().x, 0.01), snappedf(view.player_screen().y, 0.01),
+		snappedf(view.camera.centre.x, 0.01), snappedf(view.camera.centre.y, 0.01),
+		snappedf(sim.last_correction, 0.0001), view.anim_frame, main.dropped_ticks, 1 if view.interpolate else 0]
+	trace.append(rec)
+	if trace.size() > TRACE_MAX:
+		trace.remove_at(0)
+
+
+const TRACE_FIELDS := ["t_ms", "dt_ms", "ticks", "alpha", "cmd_x", "cmd_y", "prev_x", "prev_y", "cur_x", "cur_y", "foot_sx", "foot_sy", "cam_x", "cam_y", "correction", "anim", "dropped", "interp"]
+
+
+func export_json() -> String:
+	return JSON.stringify({"schema": SCHEMA, "trace_fields": TRACE_FIELDS, "trace": trace, "snapshot": block(), "viewport": [main.get_viewport_rect().size.x, main.get_viewport_rect().size.y]})
+
+
+func tick_ui(delta: float) -> void:
+	if not (panel_on and not _collapsed):
+		return
+	_t += delta
+	if _t < 0.2:
+		return
+	_t = 0.0
+	var b: Dictionary = block()
+	var p: Dictionary = b["player"]
+	var c: Dictionary = b["counts"]
+	var fm: Dictionary = b["perf"]["frame_ms"]
+	var lines: PackedStringArray = [
+		"area %s  tick %d" % [b["area"]["name"], b["perf"]["ticks"]],
+		"pos %s  v %.2f u/s  %s" % [p["world"], p["speed_units_s"], p["facing"]],
+		"screen %s  cam %s" % [p["screen"], b["camera"]["centre"]],
+		"in %s %s  owner %d" % [b["input"]["source"], b["input"]["cmd"], b["input"]["stick_owner"]],
+		"anim %s  band %d" % [p["anim"], p["z_band"]],
+		"plants %d cut %d  ground %d  held %d/%d" % [c["planted_in_area"], c["cut_in_area"], c["on_ground"], c["carried"], c["capacity"]],
+		"near: %d plants %d drops" % [b["nearby"]["plants"].size(), b["nearby"]["drops"].size()],
+		"wall: inside %s  corr %d" % [b["collision"]["inside_bounds"], b["collision"]["corrections"]],
+		"money %s  ledger %s" % [b["economy"]["money_cents"], "OK" if b["economy"]["ledger_bad"].is_empty() else "BAD"],
+		"frame p50 %.1f p95 %.1f  nodes %d  dc %d" % [fm["p50"], fm["p95"], b["perf"]["nodes"], b["perf"]["draw_calls"]],
+		"not built: " + ", ".join(UNIMPLEMENTED),
+	]
+	_text.text = "\n".join(lines)
+
+
+func paint_overlay(c: Node2D) -> void:
+	var sim = main.sim
+	var view = main.view
+	var bnd: Rect2 = sim.world.bounds(sim.area)
+	var corners: Array = [bnd.position, Vector2(bnd.end.x, bnd.position.y), bnd.end, Vector2(bnd.position.x, bnd.end.y), bnd.position]
+	for i in 4:
+		c.draw_line(view._to_view(corners[i]), view._to_view(corners[i + 1]), Color(1, 0.2, 0.2, 0.9), 2.0)
+	# the walkable limit: the fence pulled in by the player's radius
+	var inner: Rect2 = bnd.grow(-Defs.PLAYER_RADIUS)
+	var ic: Array = [inner.position, Vector2(inner.end.x, inner.position.y), inner.end, Vector2(inner.position.x, inner.end.y), inner.position]
+	for i in 4:
+		c.draw_line(view._to_view(ic[i]), view._to_view(ic[i + 1]), Color(1, 0.8, 0.2, 0.8), 1.0)
+	# coordinate grid, one unit, around the player
+	var ctr := Vector2(round(sim.pos.x), round(sim.pos.y))
+	for k in range(-6, 7):
+		var a0: Vector2 = view._to_view(ctr + Vector2(k, -6))
+		var a1: Vector2 = view._to_view(ctr + Vector2(k, 6))
+		c.draw_line(a0, a1, Color(1, 1, 1, 0.10), 1.0)
+		var b0: Vector2 = view._to_view(ctr + Vector2(-6, k))
+		var b1: Vector2 = view._to_view(ctr + Vector2(6, k))
+		c.draw_line(b0, b1, Color(1, 1, 1, 0.10), 1.0)
+	# the player's collision circle, as the ellipse a circle on the ground becomes
+	_ellipse(c, view._to_view(view.render_pos), Defs.PLAYER_RADIUS, Color(0.3, 1, 0.5, 0.95))
+	for p: Dictionary in sim.world.plants_near(sim.area, sim.pos, NEARBY_RADIUS):
+		_ellipse(c, view._to_view(p["pos"]), 0.18, Color(0.6, 0.6, 0.6, 0.6) if p["cut"] else Color(1.0, 0.9, 0.2, 0.9))
+	for d: Dictionary in sim.drops:
+		if d["area"] == sim.area and sim.pos.distance_to(d["pos"]) <= NEARBY_RADIUS * 2.0:
+			_ellipse(c, view._to_view(d["pos"]), 0.12, Color(1, 0.5, 0.1, 0.95))
+
+
+func _ellipse(c: Node2D, centre: Vector2, r_units: float, col: Color) -> void:
+	# `centre` is a view-space point; a circle on the ground is an ellipse on screen
+	var w: Vector2 = Iso.to_world(centre) + main.view.origin
+	var pts := PackedVector2Array()
+	for k in 25:
+		var a: float = float(k) / 24.0 * TAU
+		pts.append(main.view._to_view(w + Vector2(cos(a), sin(a)) * r_units))
+	c.draw_polyline(pts, col, 1.5)

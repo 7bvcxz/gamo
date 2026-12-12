@@ -1,6 +1,6 @@
 # CURRENT_STATE — 지금 무엇이 있는가
 
-갱신: 2026-12-12 · Step 03 직후
+갱신: 2026-12-12 · Step 07* 직후 (연속 실행 승인됨 — `QA_AND_DEBUG.md` §5)
 
 ## 있는 것
 - 설계 문서(VISION·CORE_LOOP·ARCHITECTURE·ART_DIRECTION·ART_PIPELINE·AUDIO_DIRECTION·PROGRESSION).
@@ -10,6 +10,7 @@
 - 입력·HUD(Step 05): 오른쪽 아래 아날로그 조이스틱 하나(`Stick`), 통합 HUD(`Hud`: Area Corn · $ · Upgrade · 들고 있는 수), 모달 Upgrade 패널 껍데기(8스탯 데이터 바인딩, 구매 없음). 수확·줍기·판매는 아직 없음.
 - 오디오·피드백(Step 06): 선언된 버스 7개, 이벤트→소리 은행(변형·쿨다운·상한·우선순위·거리), **믹스 예산(클리핑 불가)**, 브라우저 제스처 잠금, 음소거·볼륨 영속, 원본 합성 효과음 25개 + 바람 베드, 월드 반응(흔들림·바운스·비행·팝업·키·문), 예산 있는 FxLayer. 시뮬레이션 이벤트는 개발용 `window.__qc_dev`로만 만든다.
 - 상태·저장(Step 07): 정수 원장(cut → drop → pick up → sell, 보존 불변식), 희소 청크 비트셋, 버전·체크섬·원자적 쓰기·`.bak` 복구·**손상은 거부하고 보관하고 알림**, 자동 저장·배경 체크포인트·2탭 Reset, 성능 예산(`perf/budgets.json`)과 soak, **Foundation Gate** 스크립트.
+- Foundation Quality Pass(Step 07*): **이동 보간**(30 Hz 시뮬레이션을 화면 주기에 맞춰 부드럽게 — `Sim.prev_pos`·`render_pos(alpha)`), 보이는 널판 울타리와 **잠긴 문 하나**가 있는 튜토리얼 펜(12×12 밭 + 문 앞 3칸 마당), 가로 전용(세로 창이면 회전 카드 + 시계 정지 + 입력 해제), 데스크톱에서도 조이스틱, **디버그 창**(F3/F4/F6, `?debug=1`)과 버전 있는 `debug` 스냅샷, 프레임 trace, **fixture 브리지는 `?qa=fixture`로만**, 실제 플레이 러너(`play.mjs`)와 Playability Gate. `QA_AND_DEBUG.md`.
 - 게임플레이: **없음**(수확·줍기 자동화·판매 지점·튜토리얼 문/열쇠는 Step 08~09).
 
 ## 자동화 설계 계약 (#185)

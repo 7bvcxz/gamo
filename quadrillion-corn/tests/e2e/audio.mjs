@@ -19,7 +19,7 @@ const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 await page.addInitScript(AUDIO_TAP);
-await page.goto(BASE);
+await page.goto(BASE + '?qa=fixture&debug=telemetry');   // fixture suite: the test bridge is opt-in (Step 07*)
 await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 });
 const cdp = await ctx.newCDPSession(page);
 const box = await canvasBox(page);
@@ -93,7 +93,7 @@ check(results, s.audio.muted, 'tapping the Sound chip mutes');
 const muted = await (await listen(page))(1500);
 check(results, db(muted.rms) < -70, 'muted: the output is silent', `${db(muted.rms).toFixed(0)} dBFS`);
 await sleep(1500);   // let the settings file reach IndexedDB before the page goes away
-await page.reload();
+await page.goto(BASE + '?qa=fixture&debug=telemetry');   // not page.reload(): the runner tidies the address bar, so a reload would drop ?qa=fixture
 await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 });
 await sleep(1500);
 s = await state(page);

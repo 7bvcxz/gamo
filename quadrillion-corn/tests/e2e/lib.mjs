@@ -22,13 +22,15 @@ export const VIEWPORTS = {
   desktop_1280x720: { w: 1280, h: 720, touch: false },
 };
 
-export async function open(browser, { w = 844, h = 390, touch = true, dpr = 2 } = {}) {
+// The fixture suites use the TEST bridge (state injection), which exists only behind ?qa=fixture.
+// Real play (tests/e2e/play.mjs) never adds that flag.
+export async function open(browser, { w = 844, h = 390, touch = true, dpr = 2, query = 'qa=fixture&debug=telemetry' } = {}) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: touch, isMobile: touch });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
-  await page.goto(BASE);
+  await page.goto(BASE + (query ? '?' + query : ''));
   await page.waitForFunction((k) => !!window[k], STATE, { timeout: 90000 });
   const cdp = await ctx.newCDPSession(page);
   return { ctx, page, cdp, errors };

@@ -64,7 +64,7 @@ func _ready() -> void:
 	add_child(_canvas)
 	get_viewport().size_changed.connect(_on_resize)
 	layout()
-	stick_visible = DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")
+	stick_visible = true          # also on a desktop: a mouse player can use the ring (keys never hide it)
 
 
 func bind(sim_: Object) -> void:
@@ -290,9 +290,7 @@ func handle(event: InputEvent) -> bool:
 			if k.keycode == KEY_U and show_upgrade:
 				set_panel(not panel_open)
 				return true
-			if not (DisplayServer.is_touchscreen_available() or OS.has_feature("mobile")) and not forced and stick_visible:
-				stick_visible = false     # a keyboard player does not need the ring
-				cancel_all()
+			pass
 	return false
 
 

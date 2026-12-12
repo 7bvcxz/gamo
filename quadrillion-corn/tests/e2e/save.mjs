@@ -17,7 +17,7 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + 
 let n = 0;
 const send = (cmd) => dev(page, { ...cmd, n: ++n });
 async function boot() {
-  await page.goto(BASE);
+  await page.goto(BASE + '?qa=fixture&debug=telemetry');   // fixture suite: the test bridge is opt-in (Step 07*)
   await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 });
   await sleep(1500);
   n = 0;
@@ -53,7 +53,7 @@ check(results, before.drops === 0 && before.carried === 10 && before.sold === 10
 check(results, before.bad.length === 0, 'and it is consistent (the invariants hold in the browser too)', before.bad.join('; '));
 check(results, s.save.ok && s.save.bytes > 100, 'it saved', `${s.save.bytes} bytes`);
 await sleep(1500);                       // let the user dir reach IndexedDB
-await page.reload();
+await page.goto(BASE + '?qa=fixture&debug=telemetry');   // not page.reload(): the runner tidies the address bar, so a reload would drop ?qa=fixture
 await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 });
 await sleep(2000);
 s = await state(page);
@@ -72,14 +72,14 @@ await sleep(400);
 const cutBefore = (await state(page)).ledger.cut.test_plot;
 await page.evaluate(() => window.dispatchEvent(new Event('blur')));
 await sleep(3000);            // the browser writes the user dir to IndexedDB a moment after the game does
-await page.reload();
+await page.goto(BASE + '?qa=fixture&debug=telemetry');   // not page.reload(): the runner tidies the address bar, so a reload would drop ?qa=fixture
 await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 });
 await sleep(2000);
 s = await state(page);
 check(results, s.ledger.cut.test_plot === cutBefore && cutBefore === 25, 'going to the background saves (a checkpoint): 5 more cut plants survived', `${s.ledger.cut.test_plot}`);
 await send({ cut_near: 3 });
 await sleep(33000);                      // the 30 s autosave
-await page.reload();
+await page.goto(BASE + '?qa=fixture&debug=telemetry');   // not page.reload(): the runner tidies the address bar, so a reload would drop ?qa=fixture
 await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 });
 await sleep(2000);
 s = await state(page);
@@ -88,7 +88,7 @@ check(results, s.ledger.cut.test_plot === 28, 'the 30-second autosave kept 3 mor
 // corruption
 await send({ corrupt_save: true });
 await sleep(3000);
-await page.reload();
+await page.goto(BASE + '?qa=fixture&debug=telemetry');   // not page.reload(): the runner tidies the address bar, so a reload would drop ?qa=fixture
 await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 });
 await sleep(2000);
 s = await state(page);
@@ -118,7 +118,7 @@ s = await state(page);
 check(results, s.save.load === 'reset' && Object.keys(s.ledger.cut).length === 0 && s.ledger.money === 0, 'the second tap erases: a new game');
 check(results, !s.hud.panel_open, 'and the panel closes');
 await sleep(1500);
-await page.reload();
+await page.goto(BASE + '?qa=fixture&debug=telemetry');   // not page.reload(): the runner tidies the address bar, so a reload would drop ?qa=fixture
 await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 });
 await sleep(2000);
 s = await state(page);

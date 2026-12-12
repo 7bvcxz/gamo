@@ -44,6 +44,7 @@ const TUTORIAL := {
 const NORMAL_CORN_HP := 3
 const START_CAPACITY := 10
 
+
 # --- Web bridge ---------------------------------------------------------------
 ## window.<name> carries a JSON snapshot for the browser tests (read only).
 const BRIDGE := "__qc"
@@ -51,6 +52,13 @@ const BRIDGE := "__qc"
 ## Must be false in any release candidate; tests/unit/test_project.gd checks it
 ## agrees with BUILD_STAGE.
 const DEV_BRIDGE := true
+## The TEST fixture bridge (window.__qc_dev / __qc_art: put the player somewhere, grant
+## corn, corrupt a save) works only when DEV_BRIDGE is on AND the page was opened with
+## ?qa=fixture. Ordinary play, real-play QA and the debug window never turn it on, and
+## the debug window cannot. Observation (window.__qc) is separate and read-only.
+const FIXTURE_FLAG := "qa=fixture"
+## ?debug=1 opens the debug window; ?debug=telemetry fills the debug block without it.
+const DEBUG_FLAG := "debug="
 
 # --- World ----------------------------------------------------------------------
 ## One grid cell is one world unit: about one corn plant. [draft]
@@ -69,7 +77,8 @@ const JITTER := 0.3
 ## `test_plot` is a benchmark fixture, not a game area.
 const AREAS := {
 	"tutorial": {"id": 0, "origin": Vector2i(0, 0), "size": Vector2i(12, 12), "count": 100, "seed": 7001,
-		"enclosed": true, "start": Vector2(6.0, 10.6)},
+		"enclosed": true, "start": Vector2(6.0, 10.6),
+		"yard_north": 3, "gate": {"edge": "north", "from": 5.0, "to": 7.0}},
 	"test_plot": {"id": 90, "origin": Vector2i(40, 0), "size": Vector2i(64, 48), "count": 3000, "seed": 7002,
 		"enclosed": true, "start": Vector2(72.0, 46.0)},
 }
@@ -163,3 +172,4 @@ const SAVE_FILE := "user://quadrillion_corn_save.json"
 const AUTOSAVE_SECONDS := 30.0
 ## Seconds the "tap again to erase" confirmation stays armed.
 const RESET_CONFIRM_SECONDS := 3.0
+

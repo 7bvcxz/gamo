@@ -21,7 +21,7 @@ const errors = [];
 page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
 const t0 = Date.now();
-await page.goto(BASE);
+await page.goto(BASE + '?qa=fixture&debug=telemetry');   // fixture suite (Step 07*)
 await page.waitForFunction(() => !!window.__qc, null, { timeout: 120000 });
 const startup = Date.now() - t0;
 let n = 0;

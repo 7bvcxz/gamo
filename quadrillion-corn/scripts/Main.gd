@@ -12,6 +12,8 @@ const ArtCheck = preload("res://scripts/ArtCheck.gd")
 const WorldView = preload("res://scripts/WorldView.gd")
 const HudLib = preload("res://scripts/Hud.gd")
 const Store = preload("res://scripts/SaveStore.gd")
+const DebugLib = preload("res://scripts/Debug.gd")
+const Iso = preload("res://scripts/Iso.gd")
 
 var sim: Sim = Sim.new()
 var _acc: float = 0.0
@@ -32,6 +34,7 @@ var _dev_json: String = ""
 var _dev_move: Variant = null     # dev bridge: a fixed stick vector for the browser tests
 var _frame_ms: PackedFloat32Array = PackedFloat32Array()
 var _last_frame_usec: int = 0
+var _last_frame_usec_prev: int = 0
 var _label: Label
 ## Persistence is on everywhere except under the test runner (QC_NO_SAVE), so a test
 ## never reads or leaves behind the developer's own save.
@@ -50,6 +53,14 @@ var _dev_rng := RandomNumberGenerator.new()
 var hud: CanvasLayer
 var _cancel_seen: int = 0
 var _metrics_t: float = 0.0
+var cmd_now: Vector2 = Vector2.ZERO      # the movement command given to the last tick
+var portrait: bool = false               # the window is taller than wide: gameplay is held, a rotate card is shown
+var fixture_mode: bool = false           # ?qa=fixture: the TEST bridge (state injection) is allowed
+var dbg: Node = null
+var _rotate: CanvasLayer = null
+var _url_flags: String = ""
+var _was_portrait: bool = false
+var _orient_tried: bool = false
 
 
 func _ready() -> void:
@@ -60,6 +71,13 @@ func _ready() -> void:
 	hud = HudLib.new()
 	add_child(hud)
 	hud.bind(sim)
+	_url_flags = _read_url_flags()
+	fixture_mode = Defs.DEV_BRIDGE and (_url_flags.contains(Defs.FIXTURE_FLAG) or OS.has_environment("QC_FIXTURE"))
+	dbg = DebugLib.new()
+	add_child(dbg)
+	var dflag: String = _flag_value("debug")
+	dbg.setup(self, dflag != "", dflag == "1")
+	_build_rotate_card()
 	view.fx.landed.connect(_on_landed)
 	hud.reset_confirmed.connect(_reset_game)
 	# The development marker: small, bottom-left, on the HUD's own layer
@@ -82,11 +100,13 @@ func _process(_delta: float) -> void:
 	_acc += float(now - _last_usec) / 1_000_000.0
 	_last_usec = now
 	var ticks: int = 0
-	if hud.panel_open and Defs.UPGRADE_PANEL_PAUSES:
+	_update_portrait()
+	if (hud.panel_open and Defs.UPGRADE_PANEL_PAUSES) or portrait:
 		_acc = 0.0                   # a paused clock does not bank time
 	while _acc >= Defs.TICK and ticks < Defs.MAX_TICKS_PER_FRAME:
 		_acc -= Defs.TICK
-		sim.set_move(_command())
+		cmd_now = _command()
+		sim.set_move(cmd_now)
 		sim.step()
 		ticks += 1
 	_dispatch(sim.drain_events())
@@ -100,7 +120,13 @@ func _process(_delta: float) -> void:
 		if _frame_ms.size() > 300:
 			_frame_ms.remove_at(0)
 	_last_frame_usec = now_f
-	view.update(_delta, get_viewport_rect().size)
+	# the part of a tick that has elapsed since the last one: the view draws the player
+	# that far between the two simulated positions, so a 30 Hz sim is smooth at 60+ fps
+	var alpha: float = clampf(_acc / Defs.TICK, 0.0, 1.0)
+	view.update(_delta, get_viewport_rect().size, alpha)
+	dbg.frame(float(now_f - _last_frame_usec_prev) / 1000.0 if _last_frame_usec_prev != 0 else 0.0, ticks, alpha)
+	_last_frame_usec_prev = now_f
+	dbg.tick_ui(_delta)
 	hud.refresh(view.player_screen())
 	_poll_web(_delta)
 	_save_t += _delta
@@ -124,6 +150,8 @@ func _dispatch(events: Array) -> void:
 	if audio != null:
 		audio.listener = sim.pos
 	for ev: Dictionary in events:
+		if dbg.telemetry and ev["t"] != "step":
+			dbg.note("event:" + str(ev["t"]), {"pos": [snappedf(ev["pos"].x, 0.01), snappedf(ev["pos"].y, 0.01)]} if ev.has("pos") else {})
 		if ev["t"] == "drop" and ev.has("uid"):
 			view.on_plant_cut(int(ev["uid"]))
 		if ev["t"] == "key":
@@ -207,6 +235,17 @@ func _place_label() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_F3:
+			dbg.toggle_panel()
+		elif event.keycode == KEY_F4:
+			dbg.toggle_overlay()
+		elif event.keycode == KEY_F6:
+			_export_debug()
+	if dbg.panel_on and (event is InputEventMouseButton or event is InputEventScreenTouch) and dbg.covers(event.position):
+		return                       # a press on the debug panel never starts the stick underneath
+	if portrait:
+		return                       # a portrait window holds the game: nothing reaches the HUD
 	if event is InputEventScreenTouch and event.pressed:
 		var size: Vector2 = get_viewport_rect().size
 		touches += 1
@@ -215,7 +254,12 @@ func _input(event: InputEvent) -> void:
 		var a: Node = _audio()
 		if a != null:
 			a.gesture()          # the first real gesture unlocks the browser's audio
+		if OS.has_feature("web") and not _orient_tried:
+			_orient_tried = true
+			JavaScriptBridge.eval("window.__qc_lockOrient && window.__qc_lockOrient()", true)   # best effort, after a gesture
 	hud.handle(event)
+	if dbg.telemetry:
+		_log_input(event)
 
 
 ## Read-only snapshot for the browser tests.
@@ -264,6 +308,14 @@ func snapshot() -> Dictionary:
 		"version": ProjectSettings.get_setting("application/config/version"),
 		"stage": Defs.BUILD_STAGE,
 		"art": art != null,
+		"fixture": fixture_mode,
+		"iso": [[Iso.ax.x, Iso.ax.y], [Iso.ay.x, Iso.ay.y], Iso.px_per_unit],
+		"portrait": portrait,
+		"debug_on": dbg.telemetry,
+		"interp": view.interpolate,
+		"corrections": sim.corrections,
+		"render": [view.render_pos.x, view.render_pos.y],
+		"debug": dbg.block() if dbg.telemetry else null,
 	}
 
 
@@ -277,6 +329,10 @@ func _install_web_hooks() -> void:
 	if not OS.has_feature("web"):
 		return
 	JavaScriptBridge.eval("""(function(){ if (window.__qc_init) return; window.__qc_init = 1; window.__qc_cancel = 0;
+	const css = document.createElement('style');
+	css.textContent = 'html,body{overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none}';
+	document.head.appendChild(css);
+	window.__qc_lockOrient = () => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) {} };
 	const bump = () => { window.__qc_cancel++; };
 	window.addEventListener('blur', bump);
 	document.addEventListener('visibilitychange', () => { if (document.hidden) bump(); });
@@ -291,6 +347,7 @@ func _poll_web(delta: float) -> void:
 		return
 	var cancel: int = int(JavaScriptBridge.eval("window.__qc_cancel || 0", true))
 	if cancel != _cancel_seen:
+		dbg.note("cancel", {"n": cancel})
 		_cancel_seen = cancel
 		hud.cancel_all()
 		save_now("background")          # the tab went away: checkpoint
@@ -308,7 +365,7 @@ func _poll_web(delta: float) -> void:
 
 
 func _poll_dev() -> void:
-	if not (Defs.DEV_BRIDGE and OS.has_feature("web")):
+	if not (fixture_mode and OS.has_feature("web")):
 		return
 	var dev: String = str(JavaScriptBridge.eval("window.__qc_dev || ''", true))
 	if dev != _dev_json:
@@ -386,12 +443,15 @@ func _apply_dev(json: String) -> void:
 		fb.close()
 	if d.get("reload_game", false):
 		_load_game()
+	if d.has("interp"):
+		view.interpolate = bool(d["interp"])
 	if d.has("mute"):
 		var au: Node = _audio()
 		if au != null:
 			au.set_muted(bool(d["mute"]))
 	if d.has("pos") and d["pos"] != null:
 		sim.pos = Vector2(float(d["pos"][0]), float(d["pos"][1]))
+		sim.prev_pos = sim.pos
 	if d.has("move") and d["move"] != null:
 		_dev_move = Vector2(float(d["move"][0]), float(d["move"][1]))
 	else:
@@ -460,5 +520,103 @@ func _frame_stats() -> Dictionary:
 
 
 func _publish() -> void:
+	if OS.has_feature("web") and dbg.trace_on:
+		# a test asks for the frame trace by raising window.__qc_trace_req (1 = send, 2 = clear)
+		var req: int = int(JavaScriptBridge.eval("window.__qc_trace_req || 0", true))
+		if req == 1:
+			JavaScriptBridge.eval("window.__qc_trace_data = %s; window.__qc_trace_req = 0;" % JSON.stringify(JSON.stringify({"fields": dbg.TRACE_FIELDS, "rows": dbg.trace})), true)
+		elif req == 2:
+			dbg.trace.clear()
+			JavaScriptBridge.eval("window.__qc_trace_req = 0;", true)
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.%s = %s;" % [Defs.BRIDGE, JSON.stringify(JSON.stringify(snapshot()))], true)
+
+
+# --- URL flags, orientation, debug export ---------------------------------------------------------
+## The address the page was opened with. The shared runner tidies the address bar as it
+## starts, so the original query is read from the navigation entry, which keeps it.
+func _read_url_flags() -> String:
+	if OS.has_feature("web"):
+		return str(JavaScriptBridge.eval("(function(){ const n = performance.getEntriesByType('navigation')[0]; return (n && n.name) || location.href; })()", true))
+	return " ".join(OS.get_cmdline_user_args())
+
+
+func _flag_value(key: String) -> String:
+	var q: String = _url_flags
+	var i: int = q.find("?")
+	if i >= 0:
+		q = q.substr(i + 1)
+	for part in q.replace("&", " ").replace("--", " ").split(" ", false):
+		if part.begins_with(key + "="):
+			return part.substr(key.length() + 1)
+	return ""
+
+
+class RotateCard extends Node2D:
+	var size: Vector2 = Vector2(960, 540)
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.07, 0.06, 1.0))
+		var c: Vector2 = size * 0.5 + Vector2(0, -size.y * 0.06)
+		var u: float = minf(size.x, size.y) * 0.16
+		# a phone turning from upright to sideways
+		var up := PackedVector2Array([c + Vector2(-u * 0.5, -u), c + Vector2(u * 0.5, -u), c + Vector2(u * 0.5, u), c + Vector2(-u * 0.5, u), c + Vector2(-u * 0.5, -u)])
+		var side := PackedVector2Array([c + Vector2(-u, -u * 0.5), c + Vector2(u, -u * 0.5), c + Vector2(u, u * 0.5), c + Vector2(-u, u * 0.5), c + Vector2(-u, -u * 0.5)])
+		draw_polyline(up, Color(0.55, 0.65, 0.6), 3.0)
+		draw_polyline(side, Color(1.0, 0.85, 0.3), 6.0)
+		draw_arc(c, u * 1.5, deg_to_rad(-70), deg_to_rad(-10), 24, Color(1.0, 0.85, 0.3), 4.0)
+		var font: Font = ThemeDB.fallback_font
+		var fs: int = int(maxf(20.0, size.x * 0.07))
+		draw_string(font, Vector2(0, c.y + u * 2.3), "Rotate your device", HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color(1, 0.95, 0.8))
+		draw_string(font, Vector2(0, c.y + u * 2.3 + fs * 1.3), "This game is played sideways", HORIZONTAL_ALIGNMENT_CENTER, size.x, int(fs * 0.6), Color(0.7, 0.8, 0.75))
+
+
+func _build_rotate_card() -> void:
+	_rotate = CanvasLayer.new()
+	_rotate.layer = 100
+	var card := RotateCard.new()
+	_rotate.add_child(card)
+	_rotate.visible = false
+	add_child(_rotate)
+	_update_portrait()
+
+
+## Portrait is never gameplay: the world and HUD stay hidden under an opaque card, the
+## clock stops banking time, every held input is released, and nothing reaches the HUD
+## until the window is wider than tall again.
+func _update_portrait() -> void:
+	var size: Vector2 = get_viewport_rect().size
+	portrait = size.y > size.x
+	if portrait != _was_portrait:
+		_was_portrait = portrait
+		_rotate.visible = portrait
+		(_rotate.get_child(0) as Node2D).set("size", size)
+		_rotate.get_child(0).queue_redraw()
+		if portrait:
+			hud.cancel_all()
+			dbg.note("portrait_hold")
+		else:
+			dbg.note("landscape_resume")
+			_last_usec = Time.get_ticks_usec()
+			_acc = 0.0
+	elif portrait:
+		var card: Node2D = _rotate.get_child(0)
+		if card.get("size") != size:
+			card.set("size", size)
+			card.queue_redraw()
+
+
+func _export_debug() -> void:
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("(function(j){ const b = new Blob([j], {type:'application/json'}); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'quadrillion-corn-debug.json'; document.body.appendChild(a); a.click(); a.remove(); })(%s)" % JSON.stringify(dbg.export_json()), true)
+	else:
+		var f := FileAccess.open("user://debug-export.json", FileAccess.WRITE)
+		f.store_string(dbg.export_json())
+
+
+func _log_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		dbg.note("touch_down" if event.pressed else "touch_up", {"index": event.index})
+	elif event is InputEventMouseButton:
+		dbg.note("mouse_down" if event.pressed else "mouse_up", {"button": event.button_index})
+	elif event is InputEventKey and not event.echo:
+		dbg.note("key_down" if event.pressed else "key_up", {"key": OS.get_keycode_string(event.keycode)})

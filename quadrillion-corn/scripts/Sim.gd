@@ -17,6 +17,14 @@ var tick: int = 0
 var world: World = World.new()
 var area: String = "tutorial"
 var pos: Vector2 = Vector2.ZERO
+## Where the player stood one tick ago. Presentation interpolates between this and
+## `pos` (Main passes the fraction of a tick that has elapsed), so a 30 Hz simulation
+## moves smoothly on a 60+ Hz display. Never part of a save or of the state hash.
+var prev_pos: Vector2 = Vector2.ZERO
+## Wall contact, for the debug window: the distance the collision took off the last
+## move, and how many moves it has shortened (observation only).
+var last_correction: float = 0.0
+var corrections: int = 0
 var facing_right: bool = true
 var walked: float = 0.0   # world units travelled, drives the walk cycle
 ## Ledger fields the HUD reads. Nothing writes them until Step 08; they exist so the
@@ -42,6 +50,7 @@ func _init() -> void:
 func enter_area(name: String) -> void:
 	area = name
 	pos = Defs.AREAS[name]["start"]
+	prev_pos = pos                # an explicit transition: no interpolation across it
 	_move = Vector2.ZERO
 
 
@@ -53,6 +62,7 @@ func set_move(dir: Vector2) -> void:
 
 func step() -> void:
 	tick += 1
+	prev_pos = pos
 	if _move != Vector2.ZERO:
 		# The stick is a SCREEN direction (up = away from the camera) and the speed
 		# is constant on screen, so a thumb pushed up and a thumb pushed right
@@ -63,6 +73,9 @@ func step() -> void:
 		var before: Vector2 = pos
 		pos = world.slide(area, pos, step, Defs.PLAYER_RADIUS)
 		var moved: float = pos.distance_to(before)
+		last_correction = step.length() - moved
+		if last_correction > 0.0005:
+			corrections += 1
 		walked += moved
 		_since_step += moved
 		if _since_step >= Defs.FOOTFALL_UNITS:
@@ -181,6 +194,7 @@ func adopt(other: Object) -> void:
 	world = other.world
 	area = other.area
 	pos = other.pos
+	prev_pos = pos                # load/reset is a discontinuity, never smoothed
 	_move = Vector2.ZERO
 	facing_right = other.facing_right
 	walked = other.walked
@@ -208,6 +222,17 @@ func area_total(name: String = "") -> int:
 
 func area_picked(name: String = "") -> int:
 	return int(picked.get(area if name == "" else name, 0))
+
+
+## The player's position `alpha` (0..1) of the way from the previous tick to this one.
+func render_pos(alpha: float) -> Vector2:
+	return prev_pos.lerp(pos, clampf(alpha, 0.0, 1.0))
+
+
+## The tutorial gate. Locked until the key exists (Step 09); there is no way to
+## unlock it yet, and nothing here pretends otherwise.
+func gate_locked(name: String = "") -> bool:
+	return Defs.AREAS[area if name == "" else name].has("gate")
 
 
 func seconds() -> float:
