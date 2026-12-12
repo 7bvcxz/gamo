@@ -14,6 +14,7 @@ const Num = preload("res://scripts/Num.gd")
 const Fmt = preload("res://scripts/Fmt.gd")
 const Stats = preload("res://scripts/Stats.gd")
 const Areas = preload("res://scripts/Areas.gd")
+const Robots = preload("res://scripts/Robots.gd")
 
 var tick: int = 0
 var world: World = World.new()
@@ -63,6 +64,7 @@ var coll_sea: int = 0
 var sold_pop: int = 0
 var sold_sea: int = 0
 var proc_cd: int = 0
+var robots: Robots = Robots.new(self)    # the automation (Step 16): harvesters, collectors, haulers, depots (a RefCounted, not a node)
 var cleared: Dictionary = {}            # area -> true once ALL its corn was picked up; its reward was granted then, exactly once
 var keys: int = 0                       # keys granted by area rewards (the tutorial's own key is has_key)
 var unlocks: Dictionary = {}            # golden / robot / ... reward ids granted (later steps read them)
@@ -146,6 +148,7 @@ func step() -> void:
 	_run_golden_pickup()
 	_run_magnet()
 	_run_processors()
+	robots.step()
 	_run_gate()
 	_run_pads()
 	_run_sell()
@@ -161,7 +164,8 @@ func step() -> void:
 
 ## Cuts plant `i` of the current area: it becomes a stump and one real ear lands on
 ## the ground. False if there is no such plant or it was already cut.
-func cut_plant(i: int) -> bool:
+func cut_plant(i: int, an: String = "") -> bool:
+	var area: String = self.area if an == "" else an      # robots cut plants in any area; the player's call means the current one
 	if not world.cut_plant(area, i):
 		return false
 	var inf: Dictionary = world.info(area)
@@ -200,6 +204,40 @@ func pick_up(drop_id: int) -> bool:
 	picked[d["area"]] = int(picked.get(d["area"], 0)) + 1   # credited to the area it grew in, once
 	emit({"t": "pickup", "pos": d["pos"], "n": 1, "id": drop_id, "area": d["area"], "tool": String(equipped["pickup"]), "from": pos})
 	_check_key()
+	_check_milestones(String(d["area"]))
+	_check_cleared(String(d["area"]))
+	return true
+
+
+## One robot swing's damage to ONE plant of area `an` (the same HP rules as the player's hit, no talents). True if the plant was cut.
+func damage_plant(an: String, i: int, dmg: int, who: String) -> bool:
+	var inf: Dictionary = world.info(an)
+	if world.is_cut(an, AreaGen.cell_of_plant(inf, i)):
+		return false
+	var uid: int = AreaGen.uid(int(inf["id"]), i)
+	var at: Vector2 = AreaGen.plant_pos(inf, i)
+	var left: int = hp_of(uid, an) - dmg
+	if left < 0:
+		wasted_damage += -left
+	if an == area:
+		emit({"t": "hit", "pos": at, "uid": uid, "variant": AreaGen.stable_hash(int(inf["seed"]), i + 77) % 3, "hp": maxi(left, 0), "max": int(Defs.AREAS[an]["hp"]), "dmg": dmg, "by": who})
+	if left > 0:
+		hp_left[uid] = left
+		return false
+	hp_left.erase(uid)
+	cut_plant(i, an)
+	return true
+
+
+## A robot collector takes an ear: the same ledger move as the player's pickup (the area's picked count rises once), but the ear goes
+## into the ROBOT's storage, which the caller increments. False if the ear is gone.
+func robot_take_drop(drop_id: int) -> bool:
+	var d: Dictionary = _take_drop(drop_id)
+	if d.is_empty():
+		return false
+	picked[d["area"]] = int(picked.get(d["area"], 0)) + 1
+	if d["area"] == area:
+		emit({"t": "pickup", "pos": d["pos"], "n": 1, "id": drop_id, "area": d["area"], "tool": "robot", "from": d["pos"]})
 	_check_milestones(String(d["area"]))
 	_check_cleared(String(d["area"]))
 	return true
@@ -274,7 +312,7 @@ func nearest_drop(centre: Vector2, radius: float) -> Dictionary:
 				continue
 			for id: int in _drop_cells[Vector2i(cx, cy)]:
 				var d: Dictionary = drop_by_id(id)
-				if d.is_empty() or d["area"] != area:
+				if d.is_empty() or d["area"] != area or robots.is_drop_reserved(id):
 					continue
 				var dist: float = (d["pos"] as Vector2).distance_to(centre)
 				if dist <= radius and (dist < best_d - 0.000001 or (absf(dist - best_d) <= 0.000001 and int(d["id"]) < int(best["id"]))):
@@ -304,8 +342,8 @@ func drop_by_id(id: int) -> Dictionary:
 ## at the nearest (a target that stays valid is kept, so it is not changed mid-plant). The
 ## hit lands HARVEST_HIT_DELAY_TICKS later -- the contact moment the animation and the
 ## sound are tied to. Damage 1; at 0 the plant is cut and one real ear lands.
-func hp_of(uid: int) -> int:
-	return int(hp_left.get(uid, int(Defs.AREAS[area]["hp"])))
+func hp_of(uid: int, an: String = "") -> int:
+	return int(hp_left.get(uid, int(Defs.AREAS[area if an == "" else an]["hp"])))
 
 
 ## Awards the tutorial key: exactly once, only when EVERY tutorial plant has been PICKED UP.
@@ -754,7 +792,7 @@ func _choose_plants(n: int) -> Array:
 	for p: Dictionary in near:
 		if out.size() >= n:
 			break
-		if p["cut"] or (not out.is_empty() and int(p["i"]) == int(out[0]["i"])):
+		if p["cut"] or robots.is_plant_reserved(int(p["uid"])) or (not out.is_empty() and int(p["i"]) == int(out[0]["i"])):
 			continue
 		out.append(p)
 	return out
@@ -836,14 +874,30 @@ func _run_pickup() -> void:
 func sell(unit_cents: int = -1) -> int:
 	if carried <= 0 and held_pop <= 0 and held_sea <= 0:
 		return 0
+	var cents: int = pay(carried, held_pop, held_sea, pos, area, unit_cents)
+	if cents < 0:
+		return -1
+	sold_pop += held_pop
+	sold_sea += held_sea
+	carried = 0
+	held_pop = 0
+	held_sea = 0
+	idle_ticks = 0
+	blocked_ticks = 0
+	return cents
+
+
+## Settles ONE sale transaction of `n_corn` raw ears, `n_pop` popcorn and `n_sea` seasoned at the sell crate of `an`: the player's sale
+## and a hauler's delivery both come through here, so raw and processed goods, manual and automatic sales are priced identically and the
+## critical sale (talent, every 5th transaction) multiplies the whole transaction exactly once. All-or-nothing: -1 and nothing changes if
+## the wallet cannot hold it. The CALLER removes the goods it passed (and counts sold_pop / sold_sea); this moves only money and `sold`.
+func pay(n_corn: int, n_pop: int, n_sea: int, at: Vector2, an: String, unit_cents: int = -1) -> int:
 	if unit_cents < 0:
-		unit_cents = int(stat("corn_price"))            # the price paid for one ear: Corn Price level (+ modifiers)
-	# ONE transaction for everything in the basket and the product bag; a critical sale (talent, every 5th transaction) multiplies the
-	# whole transaction once, so raw and processed goods are treated identically and the reload cannot change which sale is critical.
+		unit_cents = int(stat("corn_price"))
 	var crit: bool = talents.has("critical") and (sale_count + 1) % Defs.CRIT_EVERY == 0
 	var mult: int = Defs.CRIT_MULT if crit else 1
 	var value: Dictionary = {"ok": true, "v": 0}
-	for part: Array in [[carried, unit_cents], [held_pop, product_cents("popcorn", unit_cents)], [held_sea, product_cents("seasoned", unit_cents)]]:
+	for part: Array in [[n_corn, unit_cents], [n_pop, product_cents("popcorn", unit_cents)], [n_sea, product_cents("seasoned", unit_cents)]]:
 		var m: Dictionary = Num.mul(int(part[0]), int(part[1]) * mult, Defs.MONEY_MAX)
 		if not m["ok"]:
 			return -1
@@ -853,23 +907,13 @@ func sell(unit_cents: int = -1) -> int:
 	var wallet: Dictionary = Num.add(money, int(value["v"]), Defs.MONEY_MAX)
 	if not wallet["ok"]:
 		return -1
-	var total: Dictionary = Num.add(sold, carried, Defs.TOTAL_CORN)
+	var total: Dictionary = Num.add(sold, n_corn, Defs.TOTAL_CORN)
 	if not total["ok"]:
 		return -1
-	var n_sold: int = carried
-	var n_pop: int = held_pop
-	var n_sea: int = held_sea
 	sale_count += 1
 	money = int(wallet["v"])
 	sold = int(total["v"])
-	sold_pop += held_pop
-	sold_sea += held_sea
-	carried = 0
-	held_pop = 0
-	held_sea = 0
-	idle_ticks = 0
-	blocked_ticks = 0
-	emit({"t": "sale", "pos": pos, "text": Fmt.money(int(value["v"])), "n": n_sold, "pop": n_pop, "sea": n_sea, "cents": int(value["v"]), "unit": unit_cents, "crit": crit, "to": sell_point(area)})
+	emit({"t": "sale", "pos": at, "text": Fmt.money(int(value["v"])), "n": n_corn, "pop": n_pop, "sea": n_sea, "cents": int(value["v"]), "unit": unit_cents, "crit": crit, "to": sell_point(an), "area": an})
 	return int(value["v"])
 
 
@@ -1027,10 +1071,11 @@ func check_invariants() -> Array:
 			bad.append("%s: picked %d > cut %d" % [name, p, n_cut])
 	if banked < 0:
 		bad.append("banked %d is negative" % banked)
-	if cut_total != drops.size() + carried + sold + banked + deposited:
-		bad.append("conservation: cut %d != on ground %d + carried %d + sold %d + banked %d + deposited %d" % [cut_total, drops.size(), carried, sold, banked, deposited])
-	if picked_total != carried + sold + banked + deposited:
-		bad.append("conservation: picked %d != carried %d + sold %d + banked %d + deposited %d" % [picked_total, carried, sold, banked, deposited])
+	var rc: int = robots.corn_total()
+	if cut_total != drops.size() + carried + sold + banked + deposited + rc:
+		bad.append("conservation: cut %d != on ground %d + carried %d + sold %d + banked %d + deposited %d + in automation %d" % [cut_total, drops.size(), carried, sold, banked, deposited, rc])
+	if picked_total != carried + sold + banked + deposited + rc:
+		bad.append("conservation: picked %d != carried %d + sold %d + banked %d + deposited %d + in automation %d" % [picked_total, carried, sold, banked, deposited, rc])
 	# raw-equivalent conservation through the processors (1:1 ratios): nothing is created or destroyed, only moved between stages
 	var b_in: int = 0
 	var b_pop: int = 0
@@ -1048,8 +1093,19 @@ func check_invariants() -> Array:
 		bad.append("processors: popcorn made %d != buffered %d + collected %d + seasoned %d" % [made_pop, b_pop, coll_pop, made_sea])
 	if made_sea != b_sea + coll_sea:
 		bad.append("processors: seasoned made %d != buffered %d + collected %d" % [made_sea, b_sea, coll_sea])
-	if coll_pop != held_pop + sold_pop or coll_sea != held_sea + sold_sea:
+	if coll_pop != held_pop + sold_pop + robots.pop_total() or coll_sea != held_sea + sold_sea + robots.sea_total():
 		bad.append("processors: collected products != held + sold")
+	for rb: Dictionary in robots.bots:
+		if int(rb["inv"]) < 0 or int(rb["pop"]) < 0 or int(rb["sea"]) < 0 or not Defs.AREAS.has(rb["area"]):
+			bad.append("robot %d has an impossible load" % int(rb["id"]))
+		if rb["role"] == "collector" and int(rb["inv"]) > int(robots.value("collector", "storage")):
+			bad.append("collector %d carries more than its storage" % int(rb["id"]))
+		if int(rb["tgt"]) >= 0 and not (robots.res_plants.has(int(rb["tgt"])) or robots.res_drops.has(int(rb["tgt"]))):
+			bad.append("robot %d targets %d without a reservation" % [int(rb["id"]), int(rb["tgt"])])
+	for an2 in robots.depot:
+		var dd: Dictionary = robots.depot[an2]
+		if int(dd["loose"]) < 0 or int(dd["loose"]) > Defs.DEPOT_LOOSE_MAX or (dd["crates"] as Array).size() > Defs.DEPOT_MAX_CRATES:
+			bad.append("%s: depot outside its capacity" % an2)
 	if held_pop < 0 or held_sea < 0 or held_pop + held_sea > int(Defs.PROCESSOR["hold_cap"]):
 		bad.append("product bag outside 0..hold_cap")
 	for uid in hp_left:
@@ -1144,6 +1200,8 @@ func adopt(other: Object) -> void:
 	cleared = other.cleared
 	keys = other.keys
 	golden = other.golden
+	robots = other.robots
+	robots.sim = self
 	deposited = other.deposited
 	proc = other.proc
 	held_pop = other.held_pop
@@ -1213,4 +1271,4 @@ func drain_events() -> Array:
 ## A fingerprint of everything that matters, for determinism tests. Floats are
 ## quantised first so the number means "same state", not "same bit pattern".
 func state_hash() -> int:
-	return hash([tick, area, int(round(pos.x * 1000.0)), int(round(pos.y * 1000.0)), money, carried, sold, banked, picked, drops.size(), world.cut_count, levels, hp_left, key_awarded, has_key, gates_open, completed, owned, equipped, cleared, keys, unlocks, golden, golden_earned, talents, sale_count, golden_drops.size(), deposited, proc, held_pop, held_sea, made_pop, made_sea, coll_pop, coll_sea, sold_pop, sold_sea])
+	return hash([tick, area, int(round(pos.x * 1000.0)), int(round(pos.y * 1000.0)), money, carried, sold, banked, picked, drops.size(), world.cut_count, levels, hp_left, key_awarded, has_key, gates_open, completed, owned, equipped, cleared, keys, unlocks, golden, golden_earned, talents, sale_count, golden_drops.size(), deposited, proc, held_pop, held_sea, made_pop, made_sea, coll_pop, coll_sea, sold_pop, sold_sea, robots.signature()])

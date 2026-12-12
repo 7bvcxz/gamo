@@ -1,0 +1,29 @@
+soak 150s, 16 samples (AMD Ryzen 7 H 255 w/ Radeon 780M Graphics x16, headless Chromium software GL -- NOT a phone)
+┌─────────┬─────┬───────┬─────────┬──────────────┬───────────┬─────────┬───────────────────┬───────────────┬────┬─────────┬────────────┬─────┬─────┬───────┐
+│ (index) │ t   │ nodes │ objects │ object_count │ resources │ orphans │ tex_mb            │ mem_static_mb │ fx │ pending │ process_ms │ cut │ bad │ ticks │
+├─────────┼─────┼───────┼─────────┼──────────────┼───────────┼─────────┼───────────────────┼───────────────┼────┼─────────┼────────────┼─────┼─────┼───────┤
+│ 0       │ 9   │ 436   │ 2368    │ 1907         │ 53        │ 0       │ 22.41531276702881 │ 0             │ 1  │ 0       │ 11         │ 6   │ 0   │ 368   │
+│ 1       │ 27  │ 436   │ 2731    │ 1917         │ 53        │ 0       │ 22.41531276702881 │ 0             │ 1  │ 0       │ 13.4       │ 18  │ 0   │ 914   │
+│ 2       │ 46  │ 436   │ 2441    │ 1925         │ 53        │ 0       │ 22.41531276702881 │ 0             │ 0  │ 0       │ 11.4       │ 30  │ 0   │ 1465  │
+│ 3       │ 64  │ 436   │ 2656    │ 1935         │ 53        │ 0       │ 22.41531276702881 │ 0             │ 1  │ 0       │ 9.2        │ 43  │ 0   │ 2013  │
+│ 4       │ 82  │ 436   │ 2410    │ 1949         │ 53        │ 0       │ 22.41531276702881 │ 0             │ 1  │ 0       │ 11         │ 56  │ 0   │ 2566  │
+│ 5       │ 101 │ 436   │ 2690    │ 1949         │ 53        │ 0       │ 22.41531276702881 │ 0             │ 0  │ 0       │ 12.4       │ 70  │ 0   │ 3115  │
+│ 6       │ 119 │ 436   │ 2452    │ 1949         │ 53        │ 0       │ 22.41531276702881 │ 0             │ 3  │ 0       │ 13.1       │ 92  │ 0   │ 3663  │
+│ 7       │ 137 │ 436   │ 2672    │ 1949         │ 53        │ 0       │ 22.41531276702881 │ 0             │ 2  │ 0       │ 12.6       │ 113 │ 0   │ 4214  │
+│ 8       │ 146 │ 436   │ 2791    │ 1949         │ 53        │ 0       │ 22.41531276702881 │ 0             │ 1  │ 0       │ 11.5       │ 122 │ 0   │ 4487  │
+└─────────┴─────┴───────┴─────────┴──────────────┴───────────┴─────────┴───────────────────┴───────────────┴────┴─────────┴────────────┴─────┴─────┴───────┘
+ok    nodes: the last third has not grown past 10% over the first (0.0%)
+ok    object_count: the last third has not grown past 10% over the first (1.7%)
+ok    resources: the last third has not grown past 10% over the first (0.0%)
+ok    tex_mb: the last third has not grown past 10% over the first (0.0%)
+ok    mem_static_mb: the last third has not grown past 10% over the first (0.0%)
+ok    no orphan nodes accumulate  max 0
+ok    the simulation was consistent at every sample (invariants)
+ok    the simulation actually ran  4715 ticks
+ok    live effects are bounded  0
+ok    no bus was created and voices stayed within the pool
+ok    cold start to first state: 1016 ms (budget 20000 ms, local server)
+ok    the game pack is 2453 KB (budget 4096 KB; the shared engine is cached across games)
+ok    no console/page errors for the whole session
+
+13/13 passed  (http://localhost:8861/quadrillion-corn/)

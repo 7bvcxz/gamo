@@ -49,7 +49,7 @@ var load_status: String = "none"
 var load_error: String = ""
 var _saved_area: String = ""
 ## What each simulation event sounds like (the speakers answer events, never state).
-const EVENT_SOUND := {"step": "step", "hit": "hit", "swing": "swing", "drop": "drop", "pickup": "pickup", "sale": "sale", "key": "key", "gate_open": "gate", "upgrade": "upgrade", "area_cleared": "gate", "golden_pickup": "key", "proc_in": "pickup", "proc_out": "pickup", "proc_pop": "pop", "golden_milestone": "key", "talent": "upgrade", "tool": "upgrade", "equip": "ui_tap", "process": "pop"}
+const EVENT_SOUND := {"step": "step", "hit": "hit", "swing": "swing", "drop": "drop", "pickup": "pickup", "sale": "sale", "key": "key", "gate_open": "gate", "upgrade": "upgrade", "area_cleared": "gate", "golden_pickup": "key", "robot_hired": "upgrade", "robot_upgrade": "upgrade", "crate": "drop", "robot_swing": "swing", "robot_pick": "pickup", "robot_unload": "drop", "proc_in": "pickup", "proc_out": "pickup", "proc_pop": "pop", "golden_milestone": "key", "talent": "upgrade", "tool": "upgrade", "equip": "ui_tap", "process": "pop"}
 var _dev_rng := RandomNumberGenerator.new()
 var hud: CanvasLayer
 var _cancel_seen: int = 0
@@ -95,6 +95,7 @@ func _ready() -> void:
 	hud.buy_requested.connect(_on_buy)
 	hud.tool_requested.connect(_on_tool)
 	hud.talent_requested.connect(_on_talent)
+	hud.robot_requested.connect(_on_robot)
 	# The development marker: small, bottom-left, on the HUD's own layer
 	_label = Label.new()
 	_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.75, 0.85))
@@ -225,6 +226,14 @@ func _on_tool(id: String) -> void:
 
 
 ## A tap on a talent card: learn it (spends golden corn) or, if already learned, forget it (refunds the golden). Both reversible.
+## A tap on a robot card: hire one in this area (id "") or buy one upgrade of the role.
+func _on_robot(role: String, id: String) -> void:
+	var done: bool = sim.robots.hire(role) if id == "" else sim.robots.buy_upgrade(role, id)
+	if done:
+		dbg.note("robot", {"role": role, "id": id})
+		hud.pulse_money()
+
+
 func _on_talent(id: String) -> void:
 	var done: bool = sim.forget(id) if sim.talents.has(id) else sim.learn(id)
 	if done:
@@ -511,6 +520,13 @@ func _apply_dev(json: String) -> void:
 	if d.has("clear_area"):                              # fixture only: {"area": "farm_1", "leave": 3}
 		sim.fixture_clear(String(d["clear_area"]["area"]), int(d["clear_area"]["leave"]))
 		view.enter_area(sim.area)                     # the fixture changed the world behind the view's back: rebuild it from the sim
+	if d.has("robots"):                                  # fixture only: {"hire": ["harvester", ...], "money": cents} hires robots here through the ledger
+		var rb: Dictionary = d["robots"]
+		if rb.has("money"):
+			sim.money += int(rb["money"])
+		for role in rb.get("hire", []):
+			sim.money += maxi(sim.robots.hire_cost(String(role), sim.area), 0)
+			sim.robots.hire(String(role))
 	if d.has("talents"):                                 # fixture only: {"golden": 5, "learn": ["factory"]} grants golden corn (through the ledger) and learns talents
 		var tg: Dictionary = d["talents"]
 		if tg.has("golden"):

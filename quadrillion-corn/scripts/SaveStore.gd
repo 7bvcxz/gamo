@@ -45,6 +45,10 @@ static func payload(sim) -> Dictionary:
 		"key": {"awarded": sim.key_awarded, "held": sim.has_key}, "gates_open": sim.gates_open.keys(), "completed": sim.completed.keys(),
 		"tools": {"owned": sim.owned.keys(), "equipped": sim.equipped.duplicate()},
 		"cleared": sim.cleared.keys(), "keys": sim.keys, "unlocks": sim.unlocks.duplicate(),
+		"robots": {"next": sim.robots.next_id, "levels": sim.robots.levels.duplicate(),
+			"bots": sim.robots.bots.map(func(b: Dictionary) -> Array: return [b["id"], b["role"], b["area"], int(round(float(b["pos"].x) * 1000.0)), int(round(float(b["pos"].y) * 1000.0)), b["st"], b["why"], Num.to_s(int(b["tgt"])), b["tgt_i"], b["inv"], b["pop"], b["sea"], (b["crates"] as Array).duplicate(), b["cd"], b["prog"], b["wait"]]),
+			"depots": sim.robots.depot.keys().map(func(an: String) -> Array: return [an, sim.robots.depot[an]["loose"], (sim.robots.depot[an]["crates"] as Array).duplicate(), sim.tick - int(sim.robots.depot[an]["last"])]),
+			"stats": sim.robots.stats.duplicate(true)},
 		"processors": {"deposited": sim.deposited, "held": [sim.held_pop, sim.held_sea], "counts": [sim.made_pop, sim.made_sea, sim.coll_pop, sim.coll_sea, sim.sold_pop, sim.sold_sea],
 			"areas": sim.proc.keys().map(func(an: String) -> Array: return [an, sim.proc[an]["in"], sim.proc[an]["pop"], sim.proc[an]["sea"], sim.proc[an]["t1"], sim.proc[an]["t2"]])},
 		"golden": {"held": sim.golden, "earned": sim.golden_earned, "sources": sim.golden_sources.keys(), "talents": sim.talents.keys(), "sales": sim.sale_count,
@@ -76,6 +80,13 @@ static func _parse(text: String) -> Variant:
 	if j.parse(text) != OK:
 		return null
 	return j.data
+
+
+static func _robot_max(role: String, id: String) -> int:
+	for u: Dictionary in Defs.ROBOTS[role]["ups"]:
+		if u["id"] == id:
+			return int(u["max_level"])
+	return 0
 
 
 static func _err(msg: String) -> Dictionary:
@@ -152,6 +163,74 @@ static func _stage(p: Dictionary, schema: int = 2) -> Dictionary:
 	r = _int(p, "next_drop_id", 1, 9_000_000_000_000_000_000)
 	if not r["ok"]: return _err(r["why"])
 	sim.next_drop_id = int(r["v"])
+	if schema >= 8:
+		var rr: Variant = p.get("robots")
+		if typeof(rr) != TYPE_DICTIONARY or typeof(rr.get("bots")) != TYPE_ARRAY or typeof(rr.get("depots")) != TYPE_ARRAY or typeof(rr.get("levels")) != TYPE_DICTIONARY or typeof(rr.get("stats")) != TYPE_DICTIONARY:
+			return _err("bad robots record")
+		if (rr["bots"] as Array).size() > 64 or (rr["depots"] as Array).size() > 16:
+			return _err("too many robots")
+		var nx: Dictionary = Num.from_json_number(rr.get("next", -1))
+		if not nx["ok"] or int(nx["v"]) < 1 or int(nx["v"]) > 1_000_000:
+			return _err("bad robot counter")
+		sim.robots.next_id = int(nx["v"])
+		for key in rr["levels"]:
+			var role_id: PackedStringArray = String(key).split(".")
+			var lv: Dictionary = Num.from_json_number(rr["levels"][key])
+			if role_id.size() != 2 or not Defs.ROBOTS.has(role_id[0]) or not lv["ok"] or int(lv["v"]) < 0 or int(lv["v"]) > 64:
+				return _err("bad robot upgrade level")
+			var known: bool = false
+			for u: Dictionary in Defs.ROBOTS[role_id[0]]["ups"]:
+				if u["id"] == role_id[1]:
+					known = true
+			if not known or int(lv["v"]) > 0 and int(lv["v"]) > int(_robot_max(role_id[0], role_id[1])):
+				return _err("unknown robot upgrade")
+			sim.robots.levels[key] = int(lv["v"])
+		var states: Array = ["idle", "seek", "move", "swing", "pick", "to_depot", "load", "to_machine", "to_sell"]
+		for row in rr["bots"]:
+			if typeof(row) != TYPE_ARRAY or (row as Array).size() != 16:
+				return _err("bad robot row")
+			var nums: Array = []
+			for k in [0, 3, 4, 8, 9, 10, 11, 13, 14, 15]:
+				var nv: Dictionary = Num.from_json_number(row[k])
+				if not nv["ok"] or absi(int(nv["v"])) > 10_000_000:
+					return _err("bad robot number")
+				nums.append(int(nv["v"]))
+			var tg: Dictionary = Num.from_s(row[7])
+			if not tg["ok"] or typeof(row[1]) != TYPE_STRING or not Defs.ROBOTS.has(row[1]) or typeof(row[2]) != TYPE_STRING or not Defs.AREAS.has(row[2]) or typeof(row[5]) != TYPE_STRING or not states.has(row[5]) or typeof(row[6]) != TYPE_STRING or typeof(row[12]) != TYPE_ARRAY or (row[12] as Array).size() > 32:
+				return _err("bad robot values")
+			var cr: Array = []
+			for c in row[12]:
+				var cn: Dictionary = Num.from_json_number(c)
+				if not cn["ok"] or int(cn["v"]) < 0 or int(cn["v"]) > Defs.CRATE_SIZE:
+					return _err("bad robot crate")
+				cr.append(int(cn["v"]))
+			sim.robots.bots.append({"id": nums[0], "role": row[1], "area": row[2], "pos": Vector2(float(nums[1]) / 1000.0, float(nums[2]) / 1000.0), "prev": Vector2(float(nums[1]) / 1000.0, float(nums[2]) / 1000.0),
+				"st": row[5], "why": row[6], "tgt": int(tg["v"]), "tgt_i": nums[3], "inv": nums[4], "pop": nums[5], "sea": nums[6], "crates": cr, "cd": nums[7], "prog": nums[8], "stuck": 0, "age": 0, "wait": nums[9]})
+		for row in rr["depots"]:
+			if typeof(row) != TYPE_ARRAY or (row as Array).size() != 4 or typeof(row[0]) != TYPE_STRING or not Defs.AREAS.has(row[0]) or typeof(row[2]) != TYPE_ARRAY or (row[2] as Array).size() > Defs.DEPOT_MAX_CRATES:
+				return _err("bad depot row")
+			var lo: Dictionary = Num.from_json_number(row[1])
+			var ag: Dictionary = Num.from_json_number(row[3])
+			if not lo["ok"] or not ag["ok"] or int(lo["v"]) < 0 or int(lo["v"]) > Defs.DEPOT_LOOSE_MAX or int(ag["v"]) < 0:
+				return _err("bad depot numbers")
+			var dc: Array = []
+			for c in row[2]:
+				var cn2: Dictionary = Num.from_json_number(c)
+				if not cn2["ok"] or int(cn2["v"]) < 0 or int(cn2["v"]) > Defs.CRATE_SIZE:
+					return _err("bad depot crate")
+				dc.append(int(cn2["v"]))
+			sim.robots.depot[row[0]] = {"loose": int(lo["v"]), "crates": dc, "last": sim.tick - int(ag["v"])}
+		for an in rr["stats"]:
+			if not Defs.AREAS.has(an) or typeof(rr["stats"][an]) != TYPE_DICTIONARY:
+				return _err("bad robot stats")
+			var sd: Dictionary = {"cut": 0, "collected": 0, "crates": 0, "delivered": 0, "to_machine": 0, "sold_units": 0, "recoveries": 0}
+			for kk in sd:
+				var sv: Dictionary = Num.from_json_number(rr["stats"][an].get(kk, 0))
+				if not sv["ok"] or int(sv["v"]) < 0:
+					return _err("bad robot stat")
+				sd[kk] = int(sv["v"])
+			sim.robots.stats[an] = sd
+		sim.robots.rebuild_reservations()
 	if schema >= 7:
 		var pr: Variant = p.get("processors")
 		if typeof(pr) != TYPE_DICTIONARY or typeof(pr.get("held")) != TYPE_ARRAY or typeof(pr.get("counts")) != TYPE_ARRAY or typeof(pr.get("areas")) != TYPE_ARRAY:

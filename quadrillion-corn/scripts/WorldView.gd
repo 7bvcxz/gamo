@@ -37,6 +37,7 @@ var reach: float = 0.0            # 0..1 how far the bare hand is out (derived f
 var _reach_dir: Vector2 = Vector2.ZERO
 var ears_drawn: int = 0
 var _chunk_ver: Dictionary = {}   # chunk key -> how many times its draw list was invalidated (part of a band's signature)
+var robot_alpha: float = 1.0          # the robots' interpolation between ticks (the player's alpha)
 var _static_ver: int = 0          # same for the static scenery (the gate changes it)
 var fx: Node2D = null
 var _swing_left: float = 0.0
@@ -305,6 +306,7 @@ var interpolate: bool = true      # false only so a test can measure the differe
 
 
 func update(dt: float, view_size: Vector2, alpha: float = 1.0) -> void:
+	robot_alpha = alpha
 	render_pos = sim.render_pos(alpha) if interpolate else sim.pos
 	_dt = dt
 	_time += dt

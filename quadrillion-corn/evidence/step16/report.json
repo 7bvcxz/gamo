@@ -1,0 +1,673 @@
+{
+ "env": {
+  "cpu": "AMD Ryzen 7 H 255 w/ Radeon 780M Graphics",
+  "cores": 16,
+  "load": [
+   13.46,
+   12.84,
+   10.99
+  ],
+  "renderer": "headless Chromium software GL",
+  "phone": false
+ },
+ "fixture": "money for the collector/hauler and area placement only",
+ "base": "http://localhost:8861/quadrillion-corn/",
+ "report": {
+  "manual": {
+   "seconds": 279.853,
+   "cycles": 4,
+   "earned": 4000
+  },
+  "unattended": {
+   "seconds": 120,
+   "cut": 27,
+   "collected": 31,
+   "crates": 4,
+   "delivered": 24,
+   "money": 2400,
+   "samples": [
+    {
+     "t": 4.015,
+     "cut": 15,
+     "collected": 3,
+     "crates": 0,
+     "delivered": 0,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 0
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:pick",
+      "hauler:idle/no_input"
+     ],
+     "money": 4500
+    },
+    {
+     "t": 8.033,
+     "cut": 16,
+     "collected": 5,
+     "crates": 0,
+     "delivered": 0,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 0
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:move",
+      "hauler:idle/no_input"
+     ],
+     "money": 4500
+    },
+    {
+     "t": 12.075,
+     "cut": 17,
+     "collected": 7,
+     "crates": 0,
+     "delivered": 0,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 0
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:move",
+      "hauler:idle/no_input"
+     ],
+     "money": 4500
+    },
+    {
+     "t": 16.105,
+     "cut": 18,
+     "collected": 8,
+     "crates": 0,
+     "delivered": 0,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 0
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:move",
+      "hauler:idle/no_input"
+     ],
+     "money": 4500
+    },
+    {
+     "t": 20.13,
+     "cut": 19,
+     "collected": 8,
+     "crates": 0,
+     "delivered": 0,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 0
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:pick",
+      "hauler:idle/no_input"
+     ],
+     "money": 4500
+    },
+    {
+     "t": 24.147,
+     "cut": 20,
+     "collected": 10,
+     "crates": 0,
+     "delivered": 0,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 0
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:to_depot",
+      "hauler:idle/no_input"
+     ],
+     "money": 4500
+    },
+    {
+     "t": 28.174,
+     "cut": 21,
+     "collected": 10,
+     "crates": 1,
+     "delivered": 0,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 2
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:move",
+      "hauler:load"
+     ],
+     "money": 4500
+    },
+    {
+     "t": 32.213,
+     "cut": 22,
+     "collected": 11,
+     "crates": 1,
+     "delivered": 8,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 2
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:pick",
+      "hauler:idle/no_input"
+     ],
+     "money": 5300
+    },
+    {
+     "t": 36.457,
+     "cut": 23,
+     "collected": 13,
+     "crates": 1,
+     "delivered": 8,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 2
+     },
+     "bots": [
+      "harvester:move",
+      "collector:move",
+      "hauler:idle/no_input"
+     ],
+     "money": 5300
+    },
+    {
+     "t": 40.492,
+     "cut": 23,
+     "collected": 13,
+     "crates": 1,
+     "delivered": 8,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 2
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:move",
+      "hauler:idle/no_input"
+     ],
+     "money": 5300
+    },
+    {
+     "t": 44.513,
+     "cut": 24,
+     "collected": 14,
+     "crates": 1,
+     "delivered": 8,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 2
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:move",
+      "hauler:idle/no_input"
+     ],
+     "money": 5300
+    },
+    {
+     "t": 48.541,
+     "cut": 25,
+     "collected": 15,
+     "crates": 1,
+     "delivered": 8,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 2
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:move",
+      "hauler:idle/no_input"
+     ],
+     "money": 5300
+    },
+    {
+     "t": 52.569,
+     "cut": 26,
+     "collected": 15,
+     "crates": 1,
+     "delivered": 8,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 2
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:move",
+      "hauler:idle/no_input"
+     ],
+     "money": 5300
+    },
+    {
+     "t": 56.576,
+     "cut": 27,
+     "collected": 16,
+     "crates": 1,
+     "delivered": 8,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 2
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:move",
+      "hauler:idle/no_input"
+     ],
+     "money": 5300
+    },
+    {
+     "t": 60.6,
+     "cut": 28,
+     "collected": 18,
+     "crates": 1,
+     "delivered": 8,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 2
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:pick",
+      "hauler:idle/no_input"
+     ],
+     "money": 5300
+    },
+    {
+     "t": 64.637,
+     "cut": 29,
+     "collected": 20,
+     "crates": 1,
+     "delivered": 8,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 2
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:to_depot",
+      "hauler:idle/no_input"
+     ],
+     "money": 5300
+    },
+    {
+     "t": 68.642,
+     "cut": 30,
+     "collected": 20,
+     "crates": 2,
+     "delivered": 8,
+     "depot": {
+      "crate_sizes": [
+       8
+      ],
+      "crates": 1,
+      "loose": 4
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:move",
+      "hauler:idle/no_input"
+     ],
+     "money": 5300
+    },
+    {
+     "t": 72.672,
+     "cut": 30,
+     "collected": 20,
+     "crates": 2,
+     "delivered": 8,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 4
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:pick",
+      "hauler:to_sell"
+     ],
+     "money": 5300
+    },
+    {
+     "t": 76.684,
+     "cut": 31,
+     "collected": 22,
+     "crates": 2,
+     "delivered": 16,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 4
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:pick",
+      "hauler:idle/no_input"
+     ],
+     "money": 6100
+    },
+    {
+     "t": 80.723,
+     "cut": 32,
+     "collected": 25,
+     "crates": 2,
+     "delivered": 16,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 4
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:to_depot",
+      "hauler:idle/no_input"
+     ],
+     "money": 6100
+    },
+    {
+     "t": 84.743,
+     "cut": 33,
+     "collected": 25,
+     "crates": 2,
+     "delivered": 16,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 4
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:to_depot",
+      "hauler:idle/no_input"
+     ],
+     "money": 6100
+    },
+    {
+     "t": 88.752,
+     "cut": 34,
+     "collected": 25,
+     "crates": 3,
+     "delivered": 16,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 1
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:move",
+      "hauler:load"
+     ],
+     "money": 6100
+    },
+    {
+     "t": 92.788,
+     "cut": 35,
+     "collected": 26,
+     "crates": 3,
+     "delivered": 24,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 1
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:pick",
+      "hauler:idle/no_input"
+     ],
+     "money": 6900
+    },
+    {
+     "t": 96.826,
+     "cut": 36,
+     "collected": 28,
+     "crates": 3,
+     "delivered": 24,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 1
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:to_depot",
+      "hauler:idle/no_input"
+     ],
+     "money": 6900
+    },
+    {
+     "t": 100.839,
+     "cut": 37,
+     "collected": 28,
+     "crates": 3,
+     "delivered": 24,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 1
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:to_depot",
+      "hauler:idle/no_input"
+     ],
+     "money": 6900
+    },
+    {
+     "t": 104.862,
+     "cut": 37,
+     "collected": 28,
+     "crates": 3,
+     "delivered": 24,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 4
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:move",
+      "hauler:idle/no_input"
+     ],
+     "money": 6900
+    },
+    {
+     "t": 108.864,
+     "cut": 38,
+     "collected": 29,
+     "crates": 3,
+     "delivered": 24,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 4
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:pick",
+      "hauler:idle/no_input"
+     ],
+     "money": 6900
+    },
+    {
+     "t": 112.886,
+     "cut": 39,
+     "collected": 31,
+     "crates": 3,
+     "delivered": 24,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 4
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:pick",
+      "hauler:idle/no_input"
+     ],
+     "money": 6900
+    },
+    {
+     "t": 116.91,
+     "cut": 40,
+     "collected": 32,
+     "crates": 3,
+     "delivered": 24,
+     "depot": {
+      "crate_sizes": [],
+      "crates": 0,
+      "loose": 4
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:to_depot",
+      "hauler:idle/no_input"
+     ],
+     "money": 6900
+    },
+    {
+     "t": 120.926,
+     "cut": 41,
+     "collected": 32,
+     "crates": 4,
+     "delivered": 24,
+     "depot": {
+      "crate_sizes": [
+       8
+      ],
+      "crates": 1,
+      "loose": 0
+     },
+     "bots": [
+      "harvester:swing",
+      "collector:move",
+      "hauler:idle/no_input"
+     ],
+     "money": 6900
+    }
+   ]
+  }
+ },
+ "results": [
+  {
+   "ok": true,
+   "what": "no robots yet; the first harvester costs $40 (data)",
+   "detail": "4000"
+  },
+  {
+   "ok": true,
+   "what": "real play earned enough money for the first harvester by hand",
+   "detail": "40.00 dollars in 280 s, 4 sell trips"
+  },
+  {
+   "ok": true,
+   "what": "the Robots tab shows 3 hire cards and 12 upgrade cards",
+   "detail": "15"
+  },
+  {
+   "ok": true,
+   "what": "tapping Hire bought one harvester for exactly its price",
+   "detail": "4000 paid"
+  },
+  {
+   "ok": true,
+   "what": "the harvester walked to plants and cut them by itself in 25 s",
+   "detail": "5 cut; state swing"
+  },
+  {
+   "ok": true,
+   "what": "ledger invariants hold with a harvester",
+   "detail": "[]"
+  },
+  {
+   "ok": true,
+   "what": "sharing a field with the robot: no two agents ever shared a target",
+   "detail": "0"
+  },
+  {
+   "ok": true,
+   "what": "[fixture money] the collector and hauler were hired and an independent upgrade bought through the UI",
+   "detail": "{\"collector.storage\":1}"
+  },
+  {
+   "ok": true,
+   "what": "with no input the harvester kept cutting",
+   "detail": "27"
+  },
+  {
+   "ok": true,
+   "what": "the collector gathered ears into the depot",
+   "detail": "31"
+  },
+  {
+   "ok": true,
+   "what": "counted crates were packed at the depot",
+   "detail": "4"
+  },
+  {
+   "ok": true,
+   "what": "the hauler delivered corn to the sell crate: money rose with the player idle",
+   "detail": "24 delivered, +2400 cents"
+  },
+  {
+   "ok": true,
+   "what": "ledger invariants hold after the unattended run",
+   "detail": "[]"
+  },
+  {
+   "ok": true,
+   "what": "robots in farm 1 kept cutting while the player was in farm 2",
+   "detail": "41 -> 45"
+  },
+  {
+   "ok": true,
+   "what": "farm 2 has its own team: none hired there, the first costs the base price",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "after a reload the same three robots, the depot and the counters are back",
+   "detail": "1:harvester,2:collector,3:hauler"
+  },
+  {
+   "ok": true,
+   "what": "the reloaded robots carry on working",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "ledger invariants hold after the reload",
+   "detail": "[]"
+  },
+  {
+   "ok": true,
+   "what": "no console/page errors",
+   "detail": ""
+  }
+ ]
+}

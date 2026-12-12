@@ -255,7 +255,7 @@ var hints_shown: int = 0            # how many times a hint began to show (the 2
 
 func update(dt: float) -> void:
 	_mach_t += dt
-	if view != null and view.sim.processor_active():
+	if view != null and (view.sim.processor_active() or not view.sim.robots.bots.is_empty()):
 		queue_redraw()
 	# the 20 s hint: a pulsing ring on the next thing to do, wordless. Asked of the sim a few times a second.
 	_hint_t += dt
@@ -325,6 +325,7 @@ func _draw() -> void:
 	if view == null:
 		return
 	_draw_machine()
+	_draw_automation()
 	if hint_kind != "":
 		var pulse: float = 0.5 + 0.5 * sin(_hint_t * 5.0)
 		var rr: float = 20.0 + 8.0 * pulse
@@ -415,6 +416,78 @@ func _sprite_scaled(sname: String, at: Vector2, sc: float, mod: Color) -> void:
 ## no key). pop -> hover -> absorb: rises from the feet with a back-ease, bobs over
 ## the head, then shrinks into the basket.
 var _mach_t: float = 0.0
+const ROBOT_SCALE := 1.35
+
+## The depot (a pile of loose ears and a rack of counted crates) and the robots, drawn from the simulation every frame. A robot is a small
+## coloured body with a role mark (harvester: a blade that swings; collector: a basket; hauler: a cart with its crates), a shadow, and a
+## STATUS DOT over its head: green = working, grey = idle because there is nothing to do (depleted / no input), amber = waiting (loading /
+## wallet), red = blocked (depot full). The reason is in the debug window; the colour is the only cue the player needs.
+func _draw_automation() -> void:
+	var sim = view.sim
+	var an: String = sim.area
+	if not sim.robots.available(an):
+		return
+	var dp: Dictionary = sim.robots.depot_of(an)
+	var any: bool = not sim.robots.bots.is_empty() or int(dp["loose"]) > 0 or not (dp["crates"] as Array).is_empty()
+	if not any:
+		return
+	var site: Vector2 = view._to_view(sim.robots.depot_site(an))
+	draw_circle(site + Vector2(0.0, 4.0), 30.0, Color(0.25, 0.18, 0.1, 0.35))
+	var loose: int = int(dp["loose"])
+	for q in mini(loose, 24):
+		var a: float = float(q) * 2.4
+		draw_circle(site + Vector2(cos(a) * (3.0 + float(q % 5) * 2.0) - 14.0, sin(a) * 4.0 + 2.0 - float(q / 6) * 3.0), 3.2, Color(0.98, 0.82, 0.2))
+	var crates: Array = dp["crates"]
+	for q in crates.size():
+		var cx: float = site.x + 4.0 + float(q % 5) * 11.0
+		var cy: float = site.y - 2.0 - float(q / 5) * 10.0
+		draw_rect(Rect2(cx, cy, 10.0, 9.0), Color(0.62, 0.42, 0.2))
+		draw_rect(Rect2(cx, cy, 10.0, 9.0), Color(0.3, 0.18, 0.08), false, 1.0)
+		if int(crates[q]) < Defs.CRATE_SIZE:
+			draw_rect(Rect2(cx + 2.0, cy + 2.0, 6.0, 2.0), Color(0.9, 0.4, 0.2))           # a PARTIAL crate carries an orange stripe
+	if crates.size() >= Defs.DEPOT_MAX_CRATES:
+		draw_circle(site + Vector2(0.0, -26.0), 6.0, Color(0.85, 0.15, 0.12))
+	for b: Dictionary in sim.robots.bots:
+		if b["area"] != an:
+			continue
+		var wp: Vector2 = (b["prev"] as Vector2).lerp(b["pos"], view.robot_alpha)
+		var p: Vector2 = view._to_view(wp)
+		var role: String = b["role"]
+		var col: Color = Defs.ROBOT_COLORS[role]
+		draw_set_transform(p * (1.0 - ROBOT_SCALE), 0.0, Vector2(ROBOT_SCALE, ROBOT_SCALE))      # robots are drawn 1.35x so they read next to the farmer; undone below
+		var bob: float = 2.0 * sin(_mach_t * 9.0 + float(b["id"])) if b["st"] in ["move", "to_depot", "to_machine", "to_sell", "seek"] else 0.0
+		_shadow(p + Vector2(0.0, 4.0), 11.0, 0.3)
+		var body := Rect2(p.x - 9.0, p.y - 24.0 + bob, 18.0, 20.0)
+		draw_rect(body, col.darkened(0.25))
+		draw_rect(Rect2(body.position.x + 1.5, body.position.y + 1.5, body.size.x - 3.0, body.size.y - 3.0), col)
+		draw_rect(Rect2(p.x - 6.0, p.y - 20.0 + bob, 12.0, 6.0), Color(0.12, 0.12, 0.15))      # the visor
+		draw_circle(Vector2(p.x - 3.0, p.y - 17.0 + bob), 1.6, Color(0.7, 0.95, 1.0))
+		draw_circle(Vector2(p.x + 3.0, p.y - 17.0 + bob), 1.6, Color(0.7, 0.95, 1.0))
+		match role:
+			"harvester":
+				var sw: float = sin(_mach_t * 14.0) * 0.9 if b["st"] == "swing" else -0.6
+				var tip: Vector2 = Vector2(p.x + 8.0, p.y - 12.0 + bob) + Vector2(cos(sw), sin(sw)) * 14.0
+				draw_line(Vector2(p.x + 8.0, p.y - 12.0 + bob), tip, Color(0.85, 0.85, 0.9), 3.0)
+			"collector":
+				draw_rect(Rect2(p.x + 7.0, p.y - 14.0 + bob, 9.0, 8.0), Color(0.55, 0.36, 0.16))
+				for q in mini(int(b["inv"]), 5):
+					draw_circle(Vector2(p.x + 9.5 + float(q) * 1.4, p.y - 16.0 + bob - float(q % 2)), 2.0, Color(0.98, 0.82, 0.2))
+			"hauler":
+				draw_rect(Rect2(p.x - 14.0, p.y - 8.0, 28.0, 6.0), Color(0.4, 0.28, 0.12))
+				draw_circle(Vector2(p.x - 9.0, p.y - 1.0), 3.0, Color(0.15, 0.15, 0.15))
+				draw_circle(Vector2(p.x + 9.0, p.y - 1.0), 3.0, Color(0.15, 0.15, 0.15))
+				for q in mini((b["crates"] as Array).size(), 4):
+					draw_rect(Rect2(p.x - 12.0 + float(q) * 7.0, p.y - 17.0, 7.0, 8.0), Color(0.62, 0.42, 0.2))
+					draw_rect(Rect2(p.x - 12.0 + float(q) * 7.0, p.y - 17.0, 7.0, 8.0), Color(0.3, 0.18, 0.08), false, 1.0)
+		var dot: Color = Color(0.3, 0.9, 0.35)
+		match String(b["st"]):
+			"idle":
+				dot = Color(0.85, 0.15, 0.12) if b["why"] in ["depot_full"] else (Color(0.95, 0.75, 0.2) if b["why"] in ["wallet_full"] else Color(0.6, 0.6, 0.62))
+			"load":
+				dot = Color(0.95, 0.75, 0.2)
+		draw_circle(Vector2(p.x, p.y - 32.0 + bob), 4.2, Color(0.08, 0.08, 0.08, 0.8))
+		draw_circle(Vector2(p.x, p.y - 32.0 + bob), 3.0, dot)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 ## The machine's live parts: three small fill gauges (corn waiting / popcorn / seasoned), kernels popping out of the glass while it
 ## works, orange seasoning sparks, and a blinking red mark when its output is full (the machine is BLOCKED -- collect to resume). The

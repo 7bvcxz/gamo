@@ -265,6 +265,40 @@ const PROCESSOR := {
 	"corn_per_popcorn": 1, "popcorn_per_seasoned": 1,
 	"popcorn_pct": 150, "seasoned_pct": 240,
 }
+## Robots (Step 16) [draft]: three independent roles per area, each with its own data-driven upgrades (value = base + step x level).
+## cost / cost_growth: hiring the n-th robot of a role in an area costs cost x growth^n. Upgrades apply to every robot of the role.
+const ROBOTS := {
+	"harvester": {"name": "Harvester", "max": 2, "cost": 4000, "cost_growth": 2.0, "ups": [
+		{"id": "move", "name": "Move", "base": 2.0, "step": 0.4, "max_level": 8, "cost": 700, "growth": 1.5},
+		{"id": "speed", "name": "Swing", "base": 0.7, "step": 0.12, "max_level": 8, "cost": 900, "growth": 1.5},
+		{"id": "amount", "name": "Amount", "base": 1.0, "step": 1.0, "max_level": 3, "cost": 2500, "growth": 2.0},
+		{"id": "damage", "name": "Damage", "base": 1.0, "step": 1.0, "max_level": 3, "cost": 1500, "growth": 1.9}]},
+	"collector": {"name": "Collector", "max": 2, "cost": 3000, "cost_growth": 2.0, "ups": [
+		{"id": "move", "name": "Move", "base": 2.2, "step": 0.4, "max_level": 8, "cost": 600, "growth": 1.5},
+		{"id": "range", "name": "Range", "base": 0.9, "step": 0.2, "max_level": 6, "cost": 800, "growth": 1.5},
+		{"id": "speed", "name": "Pick", "base": 0.8, "step": 0.15, "max_level": 8, "cost": 800, "growth": 1.5},
+		{"id": "amount", "name": "Amount", "base": 1.0, "step": 1.0, "max_level": 3, "cost": 1800, "growth": 1.9},
+		{"id": "storage", "name": "Storage", "base": 6.0, "step": 4.0, "max_level": 6, "cost": 1000, "growth": 1.6}]},
+	"hauler": {"name": "Hauler", "max": 1, "cost": 3500, "cost_growth": 2.0, "ups": [
+		{"id": "move", "name": "Move", "base": 2.6, "step": 0.5, "max_level": 8, "cost": 700, "growth": 1.5},
+		{"id": "capacity", "name": "Crates", "base": 1.0, "step": 1.0, "max_level": 5, "cost": 1200, "growth": 1.7},
+		{"id": "loading", "name": "Loading", "base": 0.8, "step": 0.4, "max_level": 6, "cost": 900, "growth": 1.5}]},
+}
+const ROBOT_COLORS := {"harvester": Color(0.25, 0.5, 0.95), "collector": Color(0.3, 0.75, 0.35), "hauler": Color(0.95, 0.6, 0.15)}
+const CRATE_SIZE := 8                    # a full crate; a PARTIAL crate is packed after PARTIAL_WAIT_TICKS without new corn
+const PARTIAL_WAIT_TICKS := 60
+const DEPOT_MAX_CRATES := 10
+const DEPOT_LOOSE_MAX := 40
+const ROBOT_DEPOT_OFFSET := Vector2(0.0, 2.6)
+const ROBOT_RADIUS := 0.25
+const ROBOT_REACH := 0.9
+const ROBOT_SEARCH := 8.0
+const ROBOT_STUCK_TICKS := 45
+const HAULER_FETCH_MIN := 4              # the hauler fetches products from an otherwise idle machine once this many are waiting
+const HAULER_BAG := 40
+static func robot_period(_role: String, rate_per_s: float) -> int:
+	return maxi(MIN_ACTION_TICKS, int(round(float(TICK_RATE) / maxf(rate_per_s, 0.05))))
+
 const OVERKILL_MAX_TARGETS := 2
 const OVERKILL_RANGE := 1.25
 const MAGNET_RANGE := 2.9
@@ -306,7 +340,7 @@ const MONEY_MAX := 4_000_000_000_000_000_000
 ## changes when the world generator would place plants differently (a saved
 ## game from another generator would put stumps on the wrong plants, so it is
 ## refused rather than guessed at).
-const SAVE_SCHEMA := 7           # 2 = partial plant HP + the tutorial bank (Step 08); 3 = key + gate + completed areas (Step 09); 4 = owned/equipped tools (Step 12); 5 = cleared areas (Step 13); 6 = golden corn + talents (Step 14); 7 = popcorn processors (Step 15). Older files migrate on load
+const SAVE_SCHEMA := 8           # 2 = partial plant HP + the tutorial bank (Step 08); 3 = key + gate + completed areas (Step 09); 4 = owned/equipped tools (Step 12); 5 = cleared areas (Step 13); 6 = golden corn + talents (Step 14); 7 = popcorn processors (Step 15); 8 = robots, depots and crates (Step 16). Older files migrate on load
 const GENERATOR_VERSION := 1
 const SAVE_FILE := "user://quadrillion_corn_save.json"
 const AUTOSAVE_SECONDS := 30.0

@@ -193,6 +193,7 @@ func block() -> Dictionary:
 			"gate_open": bool(sim.gates_open.get("tutorial", false)), "completed": bool(sim.completed.get("tutorial", false)), "idle_s": snappedf(float(sim.idle_ticks) * Defs.TICK, 0.1),
 			"hint": (sim.hint().get("kind", null) if not sim.hint().is_empty() else null)},
 		"upgrades": _upgrades_block(sim),
+		"robots": _robots_block(sim),
 		"processor": {"active": sim.processor_active(), "seasoning": sim.talents.has("seasoning"), "area": sim.processor_of(sim.area).duplicate() if sim.proc.has(sim.area) else {}, "site": _v(Defs.processor_site(sim.area)),
 			"range": Defs.PROCESSOR["range"], "caps": {"in": Defs.PROCESSOR["cap_in"], "pop": Defs.PROCESSOR["cap_pop"], "sea": Defs.PROCESSOR["cap_sea"], "bag": Defs.PROCESSOR["hold_cap"]},
 			"rates_ticks": {"pop": Defs.PROCESSOR["pop_ticks"], "sea": Defs.PROCESSOR["sea_ticks"], "xfer": Defs.PROCESSOR["xfer_ticks"]},
@@ -230,6 +231,22 @@ func _last_item(sim) -> Variant:
 		return null                       # only when a handful is left: the question is about the LAST corn
 	var li: Dictionary = sim.last_item(sim.area)
 	return null if li.is_empty() else {"kind": li["kind"], "pos": _v(li["pos"])}
+
+
+## Robots: every robot's task, target, reservation, route and WHY it is waiting, the depot, and per-area counters (bounded: at most 64 robots).
+func _robots_block(sim) -> Dictionary:
+	var rows: Array = []
+	for b: Dictionary in sim.robots.bots.slice(0, 24):
+		rows.append({"id": b["id"], "role": b["role"], "area": b["area"], "state": b["st"], "why": b["why"], "target": str(b["tgt"]), "reserved": sim.robots.res_plants.has(int(b["tgt"])) or sim.robots.res_drops.has(int(b["tgt"])),
+			"pos": _v(b["pos"]), "inv": b["inv"], "pop": b["pop"], "sea": b["sea"], "crates": (b["crates"] as Array).size(), "cd": b["cd"], "stuck": b["stuck"]})
+	var dep: Dictionary = {}
+	for an in sim.robots.depot:
+		dep[an] = {"loose": sim.robots.depot[an]["loose"], "crates": (sim.robots.depot[an]["crates"] as Array).size(), "crate_sizes": (sim.robots.depot[an]["crates"] as Array).slice(0, 10)}
+	var hire: Dictionary = {}
+	for role in Defs.ROBOTS:
+		hire[role] = {"count_here": sim.robots.count(role, sim.area), "max": Defs.ROBOTS[role]["max"], "next_cost": sim.robots.hire_cost(role, sim.area)}
+	return {"count": sim.robots.bots.size(), "bots": rows, "depot": dep, "hire": hire, "levels": sim.robots.levels.duplicate(), "stats": sim.robots.stats.duplicate(true),
+		"corn_in_automation": sim.robots.corn_total(), "reserved_plants": sim.robots.res_plants.size(), "reserved_drops": sim.robots.res_drops.size(), "depot_site": _v(sim.robots.depot_site(sim.area)) if sim.robots.available(sim.area) else []}
 
 
 func _nearby_golden(sim) -> Array:

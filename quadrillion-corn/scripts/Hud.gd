@@ -18,6 +18,7 @@ signal reset_confirmed
 signal buy_requested(index: int)
 signal tool_requested(id: String)
 signal talent_requested(id: String)
+signal robot_requested(role: String, id: String)
 
 var stick: StickLib = StickLib.new()
 var panel_open: bool = false
@@ -152,10 +153,26 @@ func layout() -> void:
 		var rc := Rect2(cx, cy, cw, row_h)
 		r_cards.append(rc)
 		r_card_hits.append(rc)            # the card IS the button: it already fills its cell
-	r_tab_up = Rect2(r_panel.position.x + HudStyle.PAD, r_panel.position.y + 4.0, 104.0, 26.0)
-	r_tab_tools = Rect2(r_tab_up.end.x + 6.0, r_tab_up.position.y, 84.0, 26.0)
-	r_tab_talents = Rect2(r_tab_tools.end.x + 6.0, r_tab_up.position.y, 92.0, 26.0)
+	r_tab_up = Rect2(r_panel.position.x + HudStyle.PAD, r_panel.position.y + 4.0, 86.0, 26.0)
+	r_tab_tools = Rect2(r_tab_up.end.x + 4.0, r_tab_up.position.y, 56.0, 26.0)
+	r_tab_talents = Rect2(r_tab_tools.end.x + 4.0, r_tab_up.position.y, 72.0, 26.0)
 	r_tab_talents_hit = _hit_pad(r_tab_talents)
+	r_tab_robots = Rect2(r_tab_talents.end.x + 4.0, r_tab_up.position.y, 70.0, 26.0)
+	r_tab_robots_hit = _hit_pad(r_tab_robots)
+	# the Robots tab: three columns (harvester / collector / hauler); row 0 = hire, then that role's upgrades (at most 5)
+	r_robot_cards.clear()
+	var rcw: float = (pw - HudStyle.PAD * 4.0) / 3.0
+	var rrh: float = (ph - head - HudStyle.PAD * 7.0) / 6.0
+	var rcol: int = 0
+	for role in Defs.ROBOTS:
+		var rx: float = r_panel.position.x + HudStyle.PAD + float(rcol) * (rcw + HudStyle.PAD)
+		var ry: float = r_panel.position.y + head + HudStyle.PAD
+		r_robot_cards.append({"rect": Rect2(rx, ry, rcw, rrh), "role": role, "id": ""})
+		var rrow: int = 1
+		for u: Dictionary in Defs.ROBOTS[role]["ups"]:
+			r_robot_cards.append({"rect": Rect2(rx, ry + float(rrow) * (rrh + HudStyle.PAD), rcw, rrh), "role": role, "id": u["id"]})
+			rrow += 1
+		rcol += 1
 	r_talent_cards.clear()
 	for tk in Defs.TALENTS.size():
 		r_talent_cards.append(r_cards[tk])
@@ -177,7 +194,10 @@ var _row_h: float = 24.0
 var r_cards: Array = []             # Rect2 per Defs.UPGRADES entry (the card, which is also its hit area)
 var r_card_hits: Array = []
 var _card_flash: Dictionary = {}    # upgrade index -> time it was bought (a short flash)
-var panel_tab: int = 0              # 0 = Upgrades, 1 = Tools, 2 = Talents
+var panel_tab: int = 0              # 0 = Upgrades, 1 = Tools, 2 = Talents, 3 = Robots
+var r_tab_robots: Rect2
+var r_tab_robots_hit: Rect2
+var r_robot_cards: Array = []       # {rect, role, id} (id "" = the hire card of the role)
 var r_tab_talents: Rect2
 var r_tab_talents_hit: Rect2
 var r_talent_cards: Array = []
@@ -277,7 +297,7 @@ func refresh(player_screen: Vector2) -> void:
 	if _reset_armed_msec > 0 and not reset_armed():
 		_reset_armed_msec = -1
 		_redraw()
-	var sig: int = hash([sim.area_picked(), sim.area_total(), sim.money, sim.carried, sim.capacity, panel_open, stick.finger, stick.knob, stick_visible, int(player_screen.x / 2.0), int(player_screen.y / 2.0), sim.area, sim.has_key, int(Time.get_ticks_msec() / 40) if sim.has_key else 0, sim.levels, int(Time.get_ticks_msec() / 60) if (not _card_flash.is_empty() or not _tool_flash.is_empty()) else 0, panel_tab, sim.owned, sim.equipped, sim.golden, sim.talents, sim.held_pop, sim.held_sea])
+	var sig: int = hash([sim.area_picked(), sim.area_total(), sim.money, sim.carried, sim.capacity, panel_open, stick.finger, stick.knob, stick_visible, int(player_screen.x / 2.0), int(player_screen.y / 2.0), sim.area, sim.has_key, int(Time.get_ticks_msec() / 40) if sim.has_key else 0, sim.levels, int(Time.get_ticks_msec() / 60) if (not _card_flash.is_empty() or not _tool_flash.is_empty()) else 0, panel_tab, sim.owned, sim.equipped, sim.golden, sim.talents, sim.held_pop, sim.held_sea, sim.robots.levels, sim.robots.bots.size()])
 	carry_at = player_screen
 	if sig != _sig:
 		_sig = sig
@@ -366,6 +386,14 @@ func _press(index: int, pos: Vector2) -> bool:
 		if r_tab_talents_hit.has_point(pos):
 			_owned[index] = "tab:2"
 			return true
+		if r_tab_robots_hit.has_point(pos):
+			_owned[index] = "tab:3"
+			return true
+		if panel_tab == 3:
+			for k in r_robot_cards.size():
+				if (r_robot_cards[k]["rect"] as Rect2).has_point(pos):
+					_owned[index] = "robot:%d" % k
+					return true
 		if panel_tab == 0:
 			for k in r_card_hits.size():
 				if (r_card_hits[k] as Rect2).has_point(pos):
@@ -419,9 +447,15 @@ func _release(index: int, pos: Vector2) -> bool:
 			_redraw()
 		elif what.begins_with("tab:"):
 			var tabn: int = int(what.substr(4))
-			if [r_tab_up_hit, r_tab_tools_hit, r_tab_talents_hit][tabn].has_point(pos):
+			if [r_tab_up_hit, r_tab_tools_hit, r_tab_talents_hit, r_tab_robots_hit][tabn].has_point(pos):
 				panel_tab = tabn
 				_sfx("ui_tap")
+			_redraw()
+		elif what.begins_with("robot:"):
+			var rk: int = int(what.substr(6))
+			if rk >= 0 and rk < r_robot_cards.size() and (r_robot_cards[rk]["rect"] as Rect2).has_point(pos):
+				robot_requested.emit(String(r_robot_cards[rk]["role"]), String(r_robot_cards[rk]["id"]))
+				_tool_flash[200 + rk] = Time.get_ticks_msec()
 			_redraw()
 		elif what.begins_with("talent:"):
 			var tl: int = int(what.substr(7))
@@ -537,6 +571,8 @@ func _paint_panel(c: Node2D) -> void:
 	HudStyle.draw_text(c, _font, Vector2(r_tab_tools.position.x, r_tab_tools.position.y + 19.0), "Tools", HudStyle.FONT_SMALL, Color.WHITE if panel_tab == 1 else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_tab_tools.size.x)
 	HudStyle.draw_box(c, r_tab_talents, HudStyle.BUTTON_BOX if panel_tab == 2 else HudStyle.BUTTON_OFF_BOX)
 	HudStyle.draw_text(c, _font, Vector2(r_tab_talents.position.x, r_tab_talents.position.y + 19.0), "Talents", HudStyle.FONT_SMALL, Color.WHITE if panel_tab == 2 else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_tab_talents.size.x)
+	HudStyle.draw_box(c, r_tab_robots, HudStyle.BUTTON_BOX if panel_tab == 3 else HudStyle.BUTTON_OFF_BOX)
+	HudStyle.draw_text(c, _font, Vector2(r_tab_robots.position.x, r_tab_robots.position.y + 19.0), "Robots", HudStyle.FONT_SMALL, Color.WHITE if panel_tab == 3 else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_tab_robots.size.x)
 	if panel_tab == 2:
 		# the golden corn you hold, bottom-left of the panel (the header is full)
 		var gy: float = r_panel.end.y - 18.0
@@ -557,9 +593,49 @@ func _paint_panel(c: Node2D) -> void:
 	elif panel_tab == 1:
 		for k in Defs.TOOLS.size():
 			_paint_tool(c, k)
-	else:
+	elif panel_tab == 2:
 		for k in Defs.TALENTS.size():
 			_paint_talent(c, k)
+	else:
+		for k in r_robot_cards.size():
+			_paint_robot(c, k)
+
+
+## A robot card. Column header (id ""): the role, how many work in this area and the price of the next one. Others: one upgrade of that
+## role (name, level, price). Green outline = affordable; red price = not yet; MAX / FULL when nothing more can be bought.
+func _paint_robot(c: Node2D, k: int) -> void:
+	var cd: Dictionary = r_robot_cards[k]
+	var r: Rect2 = cd["rect"]
+	var role: String = cd["role"]
+	var id: String = cd["id"]
+	var flash: float = 0.0
+	if _tool_flash.has(200 + k):
+		flash = clampf(1.0 - float(Time.get_ticks_msec() - int(_tool_flash[200 + k])) / 450.0, 0.0, 1.0)
+	var cost: int = 0
+	var title: String = ""
+	var right: String = ""
+	var hire: bool = id == ""
+	if hire:
+		cost = sim.robots.hire_cost(role, sim.area)
+		title = "%s %d/%d" % [Defs.ROBOTS[role]["name"], sim.robots.count(role, sim.area), int(Defs.ROBOTS[role]["max"])]
+		right = "FULL" if cost < 0 else Fmt.money(cost)
+	else:
+		cost = sim.robots.upgrade_cost(role, id)
+		var nm: String = id
+		for u: Dictionary in Defs.ROBOTS[role]["ups"]:
+			if u["id"] == id:
+				nm = u["name"]
+		title = "%s Lv %d" % [nm, sim.robots.level(role, id)]
+		right = "MAX" if cost < 0 else Fmt.money(cost)
+	var can: bool = cost >= 0 and sim.money >= cost and (sim.robots.available(sim.area) if hire else sim.robots.has_role(role))
+	var tint: Color = Defs.ROBOT_COLORS[role]
+	HudStyle.draw_box(c, r.grow(2.0 * flash), HudStyle.PANEL_BOX)
+	if hire:
+		c.draw_rect(Rect2(r.position.x + 4.0, r.position.y + 4.0, 6.0, r.size.y - 8.0), tint)
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 14.0, r.position.y + r.size.y * 0.5 + 5.0), title, HudStyle.FONT_SMALL, HudStyle.INK)
+	HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + r.size.y * 0.5 + 5.0), right, HudStyle.FONT_SMALL, Color("#2a7a12") if can else (HudStyle.INK_DIM if cost < 0 else Color("#a03a1a")), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 8.0)
+	if can:
+		c.draw_rect(r.grow(-1.0), HudStyle.FILL, false, 3.0)
 
 
 ## A five-point gold star (the golden corn mark, also over golden plants in the world).
@@ -701,4 +777,4 @@ func rects() -> Dictionary:
 		"panel": n.call(r_panel), "close": n.call(r_close_hit), "sound": n.call(r_sound_hit), "reset": n.call(r_reset_hit), "reset_armed": reset_armed(), "notice": _notice, "stick_visible": stick_visible or forced, "panel_open": panel_open,
 		"stick_vec": [stick.vector.x, stick.vector.y], "stick_active": stick.active(), "css_per_px": css_per_px,
 		"cards": r_cards.map(func(r: Rect2) -> Array: return n.call(r)), "tool_cards": r_tool_cards.map(func(r: Rect2) -> Array: return n.call(r)),
-		"tab_up": n.call(r_tab_up_hit), "tab_tools": n.call(r_tab_tools_hit), "tab_talents": n.call(r_tab_talents_hit), "talent_cards": r_talent_cards.map(func(r: Rect2) -> Array: return n.call(r)), "panel_tab": panel_tab}
+		"tab_up": n.call(r_tab_up_hit), "tab_tools": n.call(r_tab_tools_hit), "tab_talents": n.call(r_tab_talents_hit), "tab_robots": n.call(r_tab_robots_hit), "robot_cards": r_robot_cards.map(func(rc: Dictionary) -> Dictionary: return {"role": rc["role"], "id": rc["id"], "rect": n.call(rc["rect"])}), "talent_cards": r_talent_cards.map(func(r: Rect2) -> Array: return n.call(r)), "panel_tab": panel_tab}
