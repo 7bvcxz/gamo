@@ -19,6 +19,8 @@ quadrillion-corn/tests/run.sh --selftest    # 러너 자신이 나쁜 입력을 
 | `tests/unit/test_sim.gd` | 고정 스텝(30틱=1초), 대각선이 더 빠른 것, 아날로그 세기, 입력 재생 결정성(같은 입력 → 같은 해시) |
 | `tests/unit/test_project.gd` | 프로젝트 계약을 **실제 설정에서** 읽음: 960×540, canvas_items/expand, 가로, 터치→마우스 에뮬레이션 꺼짐, GL Compatibility, 전용 user 디렉터리(웹 origin 공유), 단일 스레드 Web preset, export 제외 폴더, 총량 10^12 |
 | `tests/unit/test_art.gd` | 아트 파이프라인 계약: 제공 원본 sha256 불변, 검증 게이트 18개 전부, manifest 개수(16·8·3·9)와 placeholder 정확히 둘, 한 방향 명시, 애니메이션 프레임 존재, 밉맵·무손실 import, 키잉 단위(종이 제거·그림자 제거·조각 제거) |
+| `tests/unit/test_world.gd` | 변환 왕복·화면 AABB가 모서리를 덮음, **구역마다 정확히 count개·칸 중복 없음·uid 유일·구역 안**, 이웃 간격 ≥ 0.4, 두 월드가 같은 식물(위치·id), 청크가 이전 생성 순서와 무관, 반경 질의 = 브루트 포스 + 가까운 순, 작은 질의는 청크 ≤ 4, 캐시 상한, **10^12 구역에서도 O(1)·왕복 정확**, uid 40비트 분할, `mulmod` 정확성(10^12), 충돌(울타리·소품 발자국·미끄러짐) |
+| `tests/unit/test_view.gd` | 카메라(5개 종횡비에서 경계 밖 안 봄·좁은 축은 가운데·진동/오버슈트 없음·프레임율 독립), 띠 z = 띠 번호, **플레이어 z가 발을 따라감**(남쪽일수록 큼), 실루엣 규칙(밭 안 O / 열린 곳 X), 3000주가 3000노드가 되지 않음, 가만히 있으면 재구성 없음, 띠 갱신 분할, 아틀라스 뒤집기 거울 대칭·발이 앵커선에 |
 | `tests/unit/test_main_scene.gd` | 실제 Main 씬: 시계가 프레임과 함께 감, **긴 멈춤이 되감기지 않음**(상한 + dropped 기록), 터치 탐침이 한 번만 셈 |
 | 부팅 (러너 내장) | 실제 씬이 120프레임 도는 동안 로그에 오류·경고 0 |
 | `tests/fixtures/bad_*.gd` | **러너의 자기 검사**: SCRIPT ERROR인데 PASS, FAIL 줄, 멈춤, 판정 없음, 엔진 ERROR — 전부 거부되어야 하고 `good_fixture`는 통과해야 한다 |
@@ -36,6 +38,7 @@ BASE=http://localhost:8861/quadrillion-corn/ node quadrillion-corn/tests/e2e/smo
 |---|---|
 | `tests/e2e/smoke.mjs` | 가로 5개 크기(640×360, 844×390, 915×412, 1024×768, 데스크톱 1280×720)에서: 캔버스가 실제로 그려짐(중앙 마커 픽셀), 시뮬레이션 시계가 감, 개발 빌드 표시, **터치가 손가락 위치(뷰포트 비율)에 정확히 도착**, 탭 둘 = 터치 정확히 둘(합성 마우스 이중 입력 없음), 콘솔·페이지 오류 0 |
 
+| `tests/e2e/world.mjs` | 6개 가로 뷰포트(640×360 · 844×390 · 915×412 · 21:9 1260×540 · 1024×768 · 1280×720): 튜토리얼 빈터가 옥수수·바닥을 그림, 식물 100개 전부 시야, 노드 수 작음, 3000주 밭에서 노드 ~300(≠3000), **사방으로 걸어도 울타리 안**·실제로 걸음·재구성 횟수·청크 생성 횟수·draw call·objects·**정상 상태 재구성 < 16ms**·Godot process p95 < 25ms(잠정), 콘솔 오류 0. 벤치마크 표와 환경을 출력하고 `evidence/step04/benchmark.json`에 저장 |
 | `tests/e2e/art.mjs` | 개발 아트 장면(`window.__qc_art`): 모든 뷰포트에서 흰 상자 없음·길/옥수수/지붕 색 존재·콘솔 오류 0, **흔들림 없음**(서브픽셀 8위상에서 실루엣 에너지 cv ≤ 0.15%, nearest 대조군은 2배 이상 흔들려야 통과) |
 
 ## 아트 도구 (`tools/art/`, 설명은 `design/ART_PIPELINE.md`)
@@ -53,6 +56,7 @@ BASE=http://localhost:8861/quadrillion-corn/ node quadrillion-corn/tests/e2e/smo
 
 | 명령 | 하는 일 |
 |---|---|
+| `node tools/compare.mjs <레퍼런스> <우리 스크린샷> <출력>` | 레퍼런스와 나란히(구도 비교, 픽셀 diff 아님) |
 | `node tools/screenshot.mjs [출력 폴더] [뷰포트,...]` | 지원 뷰포트별 실제 캔버스 스크린샷. 파일 이름에 `emulated`가 붙는다 — 에뮬레이션은 실기기가 아니다 |
 
 ## 아직 없는 것 (후속 단계)

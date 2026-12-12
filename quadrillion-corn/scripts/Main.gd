@@ -9,6 +9,7 @@ extends Node2D
 const Defs = preload("res://scripts/Defs.gd")
 const Sim = preload("res://scripts/Sim.gd")
 const ArtCheck = preload("res://scripts/ArtCheck.gd")
+const WorldView = preload("res://scripts/WorldView.gd")
 
 var sim: Sim = Sim.new()
 var _acc: float = 0.0
@@ -23,11 +24,29 @@ var last_touch: Vector2 = Vector2(-1.0, -1.0)
 var _publish_t: float = 0.0
 var art: Node2D = null
 var _art_json: String = ""
+var view: Node2D
+var _dev_json: String = ""
+var _dev_move: Variant = null     # dev bridge: a fixed stick vector for the browser tests
+var _frame_ms: PackedFloat32Array = PackedFloat32Array()
+var _last_frame_usec: int = 0
+var _label: Label
 
 
 func _ready() -> void:
 	_last_usec = Time.get_ticks_usec()
-	get_viewport().size_changed.connect(queue_redraw)
+	view = WorldView.new()
+	add_child(view)
+	view.setup(sim)
+	# The development marker lives on its own canvas layer: HUD, not world.
+	var hud := CanvasLayer.new()
+	hud.layer = 10
+	add_child(hud)
+	_label = Label.new()
+	_label.position = Vector2(10, 6)
+	_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.4))
+	_label.add_theme_font_size_override("font_size", 14)
+	_label.text = "%s  v%s" % [Defs.BUILD_STAGE, ProjectSettings.get_setting("application/config/version")]
+	hud.add_child(_label)
 
 
 func _process(_delta: float) -> void:
@@ -39,19 +58,25 @@ func _process(_delta: float) -> void:
 	var ticks: int = 0
 	while _acc >= Defs.TICK and ticks < Defs.MAX_TICKS_PER_FRAME:
 		_acc -= Defs.TICK
-		sim.set_move(Input.get_vector("move_left", "move_right", "move_up", "move_down"))
+		sim.set_move(_dev_move if _dev_move != null else Input.get_vector("move_left", "move_right", "move_up", "move_down"))
 		sim.step()
 		ticks += 1
 	if _acc >= Defs.TICK:
 		dropped_ticks += int(_acc / Defs.TICK)
 		_acc = fmod(_acc, Defs.TICK)
 	frames += 1
+	var now_f: int = Time.get_ticks_usec()
+	if _last_frame_usec != 0:
+		_frame_ms.append(float(now_f - _last_frame_usec) / 1000.0)
+		if _frame_ms.size() > 300:
+			_frame_ms.remove_at(0)
+	_last_frame_usec = now_f
+	view.update(_delta, get_viewport_rect().size)
 	_poll_dev()
 	_publish_t += _delta
 	if _publish_t >= 0.1:
 		_publish_t = 0.0
 		_publish()
-	queue_redraw()
 
 
 func _input(event: InputEvent) -> void:
@@ -59,24 +84,6 @@ func _input(event: InputEvent) -> void:
 		var size: Vector2 = get_viewport_rect().size
 		touches += 1
 		last_touch = event.position / size
-
-
-func _draw() -> void:
-	var size: Vector2 = get_viewport_rect().size
-	var step: float = 64.0
-	var col := Color(0.25, 0.19, 0.11)
-	var x: float = 0.0
-	while x <= size.x:
-		draw_line(Vector2(x, 0.0), Vector2(x, size.y), col)
-		x += step
-	var y: float = 0.0
-	while y <= size.y:
-		draw_line(Vector2(0.0, y), Vector2(size.x, y), col)
-		y += step
-	var centre: Vector2 = size * 0.5 + sim.pos * step
-	draw_circle(centre, 14.0, Color(0.95, 0.78, 0.25))
-	var font: Font = ThemeDB.fallback_font
-	draw_string(font, Vector2(10.0, 22.0), "%s  v%s" % [Defs.BUILD_STAGE, ProjectSettings.get_setting("application/config/version")], HORIZONTAL_ALIGNMENT_LEFT, -1.0, 14, Color(1.0, 0.85, 0.4))
 
 
 ## Read-only snapshot for the browser tests.
@@ -92,6 +99,24 @@ func snapshot() -> Dictionary:
 		"touches": touches,
 		"last_touch": [last_touch.x, last_touch.y],
 		"viewport": [size.x, size.y],
+		"area": sim.area,
+		"player": [sim.pos.x, sim.pos.y],
+		"camera": [view.camera.centre.x, view.camera.centre.y],
+		"occluded": view.occluded,
+		"built_items": view.built_items,
+		"pending_bands": view._pending.size(),
+		"rebuilds": view.rebuilds,
+		"chunks_built": sim.world.chunks_built,
+		"band_nodes": view.band_nodes,
+		"nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+		"draw_calls": int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)),
+		"objects": int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)),
+		"texture_mem": int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)),
+		"frame_ms": _frame_stats(),
+		"process_ms": snappedf(Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, 0.01),
+		"rebuild_ms_first": snappedf(view.rebuild_usec_max / 1000.0, 0.01),
+		"chunk_load_ms_max": snappedf(view.load_usec_max / 1000.0, 0.01),
+		"rebuild_ms_recent_max": snappedf(float(view.rebuild_recent.max() if not view.rebuild_recent.is_empty() else 0) / 1000.0, 0.01),
 		"version": ProjectSettings.get_setting("application/config/version"),
 		"stage": Defs.BUILD_STAGE,
 		"art": art != null,
@@ -103,6 +128,10 @@ func snapshot() -> Dictionary:
 func _poll_dev() -> void:
 	if not (Defs.DEV_BRIDGE and OS.has_feature("web")):
 		return
+	var dev: String = str(JavaScriptBridge.eval("window.__qc_dev || ''", true))
+	if dev != _dev_json:
+		_dev_json = dev
+		_apply_dev(dev)
 	var raw: Variant = JavaScriptBridge.eval("window.__qc_art || ''", true)
 	var json: String = str(raw)
 	if json == _art_json:
@@ -117,6 +146,37 @@ func _poll_dev() -> void:
 		art = ArtCheck.new()
 		add_child(art)
 	art.apply(JSON.parse_string(json))
+
+
+## {"area": name, "move": [x, y] | null}: lets a browser test put the player in an
+## area and hold a stick direction (the commands the joystick will send in Step 05).
+func _apply_dev(json: String) -> void:
+	if json == "":
+		_dev_move = null
+		return
+	var d: Variant = JSON.parse_string(json)
+	if typeof(d) != TYPE_DICTIONARY:
+		return
+	if d.has("area") and Defs.AREAS.has(d["area"]) and d["area"] != sim.area:
+		sim.enter_area(d["area"])
+	if d.has("pos") and d["pos"] != null:
+		sim.pos = Vector2(float(d["pos"][0]), float(d["pos"][1]))
+	if d.has("move") and d["move"] != null:
+		_dev_move = Vector2(float(d["move"][0]), float(d["move"][1]))
+	else:
+		_dev_move = null
+
+
+func _percentile(sorted: Array, q: float) -> float:
+	if sorted.is_empty():
+		return 0.0
+	return float(sorted[mini(sorted.size() - 1, int(float(sorted.size()) * q))])
+
+
+func _frame_stats() -> Dictionary:
+	var arr: Array = Array(_frame_ms)
+	arr.sort()
+	return {"n": arr.size(), "p50": _percentile(arr, 0.5), "p95": _percentile(arr, 0.95), "max": float(arr[arr.size() - 1]) if arr.size() > 0 else 0.0}
 
 
 func _publish() -> void:

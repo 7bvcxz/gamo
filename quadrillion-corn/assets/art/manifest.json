@@ -121,6 +121,10 @@
       "roof": "#c2542d",
       "soil": "#6b4423",
       "wood": "#9c6a3a"
+    },
+    "world": {
+      "_why": "Game pixels per world unit along the projected axes. 32 packed the plants far denser than the reference (plants overlapped heavily, no soil showed between them); 44 puts the plants about a plant-width apart, like gameplay-02/03, at the corn sprite's 48 px width. Chosen by comparing evidence/step04/compare-*.jpg.",
+      "px_per_unit": 44.0
     }
   },
   "source_report": {

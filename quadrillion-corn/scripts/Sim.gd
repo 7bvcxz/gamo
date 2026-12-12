@@ -7,15 +7,32 @@ extends RefCounted
 ## file writes to it.
 
 const Defs = preload("res://scripts/Defs.gd")
+const World = preload("res://scripts/World.gd")
+const Iso = preload("res://scripts/Iso.gd")
 
 var tick: int = 0
+var world: World = World.new()
+var area: String = "tutorial"
 var pos: Vector2 = Vector2.ZERO
+var facing_right: bool = true
+var walked: float = 0.0   # world units travelled, drives the walk cycle
 var _move: Vector2 = Vector2.ZERO
 var _events: Array = []
 
 
-## `dir` is any vector; its length is the analog strength, clamped to 1 so a
-## diagonal is never faster than a straight line.
+func _init() -> void:
+	enter_area("tutorial")
+
+
+## Puts the player at an area's start. (Area transitions arrive in Step 13.)
+func enter_area(name: String) -> void:
+	area = name
+	pos = Defs.AREAS[name]["start"]
+	_move = Vector2.ZERO
+
+
+## `dir` is a screen direction; its length is the analog strength, clamped to 1
+## so a diagonal is never faster than a straight line.
 func set_move(dir: Vector2) -> void:
 	_move = dir.limit_length(1.0)
 
@@ -23,7 +40,17 @@ func set_move(dir: Vector2) -> void:
 func step() -> void:
 	tick += 1
 	if _move != Vector2.ZERO:
-		pos += _move * Defs.PLAYER_SPEED * Defs.TICK
+		# The stick is a SCREEN direction (up = away from the camera) and the speed
+		# is constant on screen, so a thumb pushed up and a thumb pushed right
+		# cover the same number of pixels per second. The step is turned into world
+		# units through the camera's inverse (the world is rotated and squashed).
+		Iso.load_spec()
+		var step: Vector2 = Iso.to_world(_move * (Defs.PLAYER_SPEED * Iso.px_per_unit * Defs.TICK))
+		var before: Vector2 = pos
+		pos = world.slide(area, pos, step, Defs.PLAYER_RADIUS)
+		walked += pos.distance_to(before)
+		if absf(_move.x) > 0.05:
+			facing_right = _move.x > 0.0
 
 
 func seconds() -> float:
@@ -39,4 +66,4 @@ func drain_events() -> Array:
 ## A fingerprint of everything that matters, for determinism tests. Floats are
 ## quantised first so the number means "same state", not "same bit pattern".
 func state_hash() -> int:
-	return hash([tick, int(round(pos.x * 1000.0)), int(round(pos.y * 1000.0))])
+	return hash([tick, area, int(round(pos.x * 1000.0)), int(round(pos.y * 1000.0))])

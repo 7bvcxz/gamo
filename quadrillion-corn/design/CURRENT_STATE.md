@@ -6,6 +6,7 @@
 - 설계 문서(VISION·CORE_LOOP·ARCHITECTURE·ART_DIRECTION·ART_PIPELINE·AUDIO_DIRECTION·PROGRESSION).
 - 독립 Godot 프로젝트(Main/Sim/Defs), 엄격한 테스트 러너, 브라우저 스모크(Step 02).
 - 아트 파이프라인과 처리된 아틀라스(Step 03): 캐릭터 16프레임, 옥수수 8, 소품 3, 바닥 타일 7 + placeholder 2. 개발용 아트 점검 장면(`window.__qc_art`, 개발 빌드 전용).
+- 월드 렌더링·카메라·공간 기반(Step 04): 쿼터뷰 월드, 결정적 식물 배치(튜토리얼 100 / 시험용 3000), 띠 기반 깊이 정렬, 실루엣 규칙, 자동 추적 카메라, 화면 방향 이동 + 충돌. **조이스틱·HUD 없음**(개발용 `window.__qc_dev`로만 이동).
 - 게임플레이: **없음.**
 
 ## 레퍼런스 에셋

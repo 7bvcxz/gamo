@@ -527,7 +527,7 @@ func _write_manifest() -> void:
 	manifest["spec_version"] = spec["version"]
 	# the runtime never reads tools/ (it is not exported): what it needs from the
 	# spec travels in the manifest, regenerated with every run
-	manifest["runtime"] = {"camera": spec["camera"], "density": spec["density"], "draw_scale": spec["draw_scale"], "ground": spec["cells"]["ground"], "palette": spec["palette"]}
+	manifest["runtime"] = {"camera": spec["camera"], "density": spec["density"], "draw_scale": spec["draw_scale"], "ground": spec["cells"]["ground"], "palette": spec["palette"], "world": spec["world"]}
 	var f := FileAccess.open(_abs("assets/art/manifest.json"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(manifest, "  "))
 	f.close()

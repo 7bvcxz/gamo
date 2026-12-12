@@ -17,6 +17,7 @@ export const VIEWPORTS = {
   phone_640x360: { w: 640, h: 360 },
   phone_844x390: { w: 844, h: 390 },
   phone_915x412: { w: 915, h: 412 },
+  ultrawide_1260x540: { w: 1260, h: 540 },
   tablet_1024x768: { w: 1024, h: 768 },
   desktop_1280x720: { w: 1280, h: 720, touch: false },
 };
@@ -56,4 +57,8 @@ export async function tap(cdp, p, hold = 60) {
 export function check(results, ok, what, detail = '') {
   results.push({ ok, what, detail });
   console.log((ok ? 'ok    ' : 'FAIL  ') + what + (detail ? '  ' + detail : ''));
+}
+
+export async function dev(page, cmd) {
+  await page.evaluate((c) => { window.__qc_dev = JSON.stringify(c); }, cmd);
 }

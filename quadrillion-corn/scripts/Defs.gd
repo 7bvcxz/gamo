@@ -28,8 +28,9 @@ const TICK := 1.0 / 30.0
 const MAX_TICKS_PER_FRAME := 8
 
 # --- Player -------------------------------------------------------------------
-## World units per second. [draft] The real base is measured in Step 05.
-const PLAYER_SPEED := 4.0
+## Player speed in world units per second of SCREEN-isotropic motion (x px_per_unit
+## = game px/s). [draft] The real base is measured in Step 05.
+const PLAYER_SPEED := 3.0
 
 # --- Tutorial area ------------------------------------------------------------
 ## [confirmed] 100 corn, one key, a gate. [draft] the two values below: a
@@ -50,3 +51,44 @@ const BRIDGE := "__qc"
 ## Must be false in any release candidate; tests/unit/test_project.gd checks it
 ## agrees with BUILD_STAGE.
 const DEV_BRIDGE := true
+
+# --- World ----------------------------------------------------------------------
+## One grid cell is one world unit: about one corn plant. [draft]
+const CELL := 1.0
+## Cells per chunk side. Chunks are generated when they come into view. [draft]
+const CHUNK := 8
+## Chunks the cache keeps (least recently used go first).
+const CHUNK_CACHE := 256
+## Player collision radius in world units. Independent of the art. [draft]
+const PLAYER_RADIUS := 0.3
+## A plant sits in its cell with this much jitter each way (cell half-width 0.5). [draft]
+const JITTER := 0.3
+
+## Areas. `origin`/`size` are in cells, `count` is the exact number of plants
+## (<= size.x * size.y). [confirmed] tutorial = 100, first farm = 3,000.
+## `test_plot` is a benchmark fixture, not a game area.
+const AREAS := {
+	"tutorial": {"id": 0, "origin": Vector2i(0, 0), "size": Vector2i(12, 12), "count": 100, "seed": 7001,
+		"enclosed": true, "start": Vector2(6.0, 10.6)},
+	"test_plot": {"id": 90, "origin": Vector2i(40, 0), "size": Vector2i(64, 48), "count": 3000, "seed": 7002,
+		"enclosed": true, "start": Vector2(72.0, 46.0)},
+}
+## Static props: name in the art manifest, world position (ground contact),
+## collision footprint in world units (centre-anchored). Footprints are the
+## player's problem, not the art's.
+const PROPS := [
+	{"sprite": "prop/tree", "pos": Vector2(-2.5, 3.0), "foot": Vector2(1.2, 1.0)},
+	{"sprite": "prop/tree", "pos": Vector2(15.0, 2.0), "foot": Vector2(1.2, 1.0)},
+	{"sprite": "prop/house", "pos": Vector2(112.0, 8.0), "foot": Vector2(7.0, 3.0)},
+	{"sprite": "prop/crate", "pos": Vector2(108.0, 30.0), "foot": Vector2(3.5, 1.5)},
+	{"sprite": "prop/tree", "pos": Vector2(38.0, 20.0), "foot": Vector2(1.2, 1.0)},
+]
+## Ground paths as (tile column, tile row, tile name); a tile is 4x4 world units.
+const PATHS := [
+	[2, 1, "path_v"], [2, 2, "path_v"], [2, 3, "path_corner2"], [3, 3, "path_h"],
+]
+## Game pixels per band the depth-sorted static layer is cut into.
+const BAND_PX := 4.0
+## The player-sprite frame rate while walking is driven by distance, not time:
+## world units per walk-cycle frame (Motorio lesson: a time-driven foot slides).
+const STRIDE_UNITS := 0.42
