@@ -3,21 +3,21 @@
   "cpu": "AMD Ryzen 7 H 255 w/ Radeon 780M Graphics",
   "cores": 16,
   "load": [
-   12.79,
-   12.22,
-   10.32
+   13.33,
+   12.33,
+   10.28
   ],
   "renderer": "headless Chromium software GL",
   "phone": false
  },
  "seconds": 150,
- "startup_ms": 1923,
- "pck_bytes": 2370856,
+ "startup_ms": 1914,
+ "pck_bytes": 2371096,
  "samples": [
   {
    "t": 9,
    "nodes": 407,
-   "objects": 1536,
+   "objects": 1487,
    "object_count": 1852,
    "resources": 49,
    "orphans": 0,
@@ -25,15 +25,15 @@
    "mem_static_mb": 0,
    "fx": 0,
    "pending": 0,
-   "process_ms": 9.6,
+   "process_ms": 10.5,
    "cut": 6,
    "bad": 0,
-   "ticks": 367
+   "ticks": 365
   },
   {
    "t": 18,
    "nodes": 407,
-   "objects": 1239,
+   "objects": 1280,
    "object_count": 1858,
    "resources": 49,
    "orphans": 0,
@@ -44,12 +44,12 @@
    "process_ms": 5.2,
    "cut": 12,
    "bad": 0,
-   "ticks": 642
+   "ticks": 638
   },
   {
    "t": 27,
    "nodes": 407,
-   "objects": 1826,
+   "objects": 1807,
    "object_count": 1862,
    "resources": 49,
    "orphans": 0,
@@ -60,12 +60,12 @@
    "process_ms": 6.2,
    "cut": 18,
    "bad": 0,
-   "ticks": 913
+   "ticks": 912
   },
   {
    "t": 36,
    "nodes": 407,
-   "objects": 1874,
+   "objects": 1900,
    "object_count": 1866,
    "resources": 49,
    "orphans": 0,
@@ -73,15 +73,15 @@
    "mem_static_mb": 0,
    "fx": 0,
    "pending": 0,
-   "process_ms": 6.4,
+   "process_ms": 5.8,
    "cut": 24,
    "bad": 0,
-   "ticks": 1187
+   "ticks": 1186
   },
   {
    "t": 46,
    "nodes": 407,
-   "objects": 1548,
+   "objects": 1581,
    "object_count": 1870,
    "resources": 49,
    "orphans": 0,
@@ -89,15 +89,15 @@
    "mem_static_mb": 0,
    "fx": 0,
    "pending": 0,
-   "process_ms": 5.9,
+   "process_ms": 5.7,
    "cut": 30,
    "bad": 0,
-   "ticks": 1462
+   "ticks": 1460
   },
   {
    "t": 55,
    "nodes": 407,
-   "objects": 1596,
+   "objects": 1613,
    "object_count": 1874,
    "resources": 49,
    "orphans": 0,
@@ -105,15 +105,15 @@
    "mem_static_mb": 0,
    "fx": 0,
    "pending": 0,
-   "process_ms": 6.4,
+   "process_ms": 5.7,
    "cut": 36,
    "bad": 0,
-   "ticks": 1734
+   "ticks": 1733
   },
   {
    "t": 64,
    "nodes": 407,
-   "objects": 1755,
+   "objects": 1712,
    "object_count": 1878,
    "resources": 49,
    "orphans": 0,
@@ -121,15 +121,15 @@
    "mem_static_mb": 0,
    "fx": 0,
    "pending": 0,
-   "process_ms": 5.8,
+   "process_ms": 6.3,
    "cut": 42,
    "bad": 0,
-   "ticks": 2007
+   "ticks": 2006
   },
   {
    "t": 73,
    "nodes": 407,
-   "objects": 1808,
+   "objects": 1885,
    "object_count": 1882,
    "resources": 49,
    "orphans": 0,
@@ -145,7 +145,7 @@
   {
    "t": 82,
    "nodes": 407,
-   "objects": 1521,
+   "objects": 1503,
    "object_count": 1886,
    "resources": 49,
    "orphans": 0,
@@ -153,15 +153,15 @@
    "mem_static_mb": 0,
    "fx": 0,
    "pending": 0,
-   "process_ms": 4.1,
+   "process_ms": 5.1,
    "cut": 54,
    "bad": 0,
-   "ticks": 2555
+   "ticks": 2553
   },
   {
    "t": 91,
    "nodes": 407,
-   "objects": 1240,
+   "objects": 1281,
    "object_count": 1890,
    "resources": 49,
    "orphans": 0,
@@ -169,15 +169,15 @@
    "mem_static_mb": 0,
    "fx": 0,
    "pending": 0,
-   "process_ms": 5.3,
+   "process_ms": 6,
    "cut": 60,
    "bad": 0,
-   "ticks": 2828
+   "ticks": 2827
   },
   {
    "t": 100,
    "nodes": 407,
-   "objects": 1826,
+   "objects": 1805,
    "object_count": 1894,
    "resources": 49,
    "orphans": 0,
@@ -185,15 +185,15 @@
    "mem_static_mb": 0,
    "fx": 0,
    "pending": 0,
-   "process_ms": 6.6,
+   "process_ms": 5.9,
    "cut": 66,
    "bad": 0,
-   "ticks": 3100
+   "ticks": 3101
   },
   {
    "t": 109,
    "nodes": 407,
-   "objects": 1863,
+   "objects": 1840,
    "object_count": 1898,
    "resources": 49,
    "orphans": 0,
@@ -201,23 +201,23 @@
    "mem_static_mb": 0,
    "fx": 0,
    "pending": 0,
-   "process_ms": 6.1,
+   "process_ms": 5.8,
    "cut": 72,
    "bad": 0,
-   "ticks": 3374
+   "ticks": 3373
   },
   {
    "t": 118,
    "nodes": 407,
-   "objects": 1549,
+   "objects": 1580,
    "object_count": 1899,
    "resources": 49,
    "orphans": 0,
    "tex_mb": 22.29031276702881,
    "mem_static_mb": 0,
    "fx": 0,
-   "pending": 35,
-   "process_ms": 5.4,
+   "pending": 0,
+   "process_ms": 6.4,
    "cut": 78,
    "bad": 0,
    "ticks": 3645
@@ -225,7 +225,7 @@
   {
    "t": 128,
    "nodes": 407,
-   "objects": 1613,
+   "objects": 1630,
    "object_count": 1899,
    "resources": 49,
    "orphans": 0,
@@ -233,15 +233,15 @@
    "mem_static_mb": 0,
    "fx": 0,
    "pending": 0,
-   "process_ms": 5.4,
+   "process_ms": 5.7,
    "cut": 84,
    "bad": 0,
-   "ticks": 3919
+   "ticks": 3920
   },
   {
    "t": 137,
    "nodes": 407,
-   "objects": 1777,
+   "objects": 1779,
    "object_count": 1899,
    "resources": 49,
    "orphans": 0,
@@ -249,15 +249,15 @@
    "mem_static_mb": 0,
    "fx": 0,
    "pending": 0,
-   "process_ms": 6.2,
+   "process_ms": 6.6,
    "cut": 90,
    "bad": 0,
-   "ticks": 4194
+   "ticks": 4193
   },
   {
    "t": 146,
    "nodes": 407,
-   "objects": 1877,
+   "objects": 1891,
    "object_count": 1899,
    "resources": 49,
    "orphans": 0,
@@ -265,10 +265,10 @@
    "mem_static_mb": 0,
    "fx": 0,
    "pending": 0,
-   "process_ms": 6.1,
+   "process_ms": 5.9,
    "cut": 96,
    "bad": 0,
-   "ticks": 4470
+   "ticks": 4465
   }
  ],
  "growth": {

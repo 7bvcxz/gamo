@@ -71,6 +71,6 @@
 7. HeyDive 미등록(승인 필요).
 
 ### 공개 URL에서 다시 돌린 정식 결과 (배포된 바이트 그대로)
-`GATE_OUT=evidence/step07-public tests/foundation_gate.sh https://7bvcxz.github.io/gamo/quadrillion-corn/` → **FOUNDATION GATE: PASS** (팩 `game-f5aa5e3ebe12`).
+`GATE_OUT=evidence/step07-public tests/foundation_gate.sh https://7bvcxz.github.io/gamo/quadrillion-corn/` → **FOUNDATION GATE: PASS** (최종 팩 `game-9259721b65c2` — #185 호환성 수정 뒤 재실행. 앞선 팩 `f5aa…`에서도 같은 결과).
 단위 16/16 · 러너 자기 검사 · 아트 검증 · 오디오 감사 · smoke 39/39 · art 36/36 · audio 21/21 · fx 13/13 · save 22/22 · world 78/78 · hud 121/121 · soak 13/13 · 예산 통과. 측정표는 위 로컬 결과와 같은 범위(process p95 6.6–7.8ms, 노드 399–421, draw call 92–116, 텍스처 18.8–41MB, 띠 재구성 2.2–2.6ms, soak 증가 ≤ 2.0%)이며, 콜드 스타트는 네트워크를 거쳐 1.9초. 증거: `evidence/step07-public/`.
 > 같은 변경 사이의 export는 해시가 달라질 수 있다(Godot가 매번 다른 바이트를 낼 때가 있음): 그래서 정식 결과는 **로컬 개발 실행이 아니라 배포된 빌드에 대한 이 실행**이다.

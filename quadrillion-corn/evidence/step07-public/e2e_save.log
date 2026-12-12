@@ -12,7 +12,7 @@ ok    the 30-second autosave kept 3 more cut plants with no explicit save  28
 ok    a damaged save is refused, not loaded  corrupt: not a JSON object
 ok    and the player is TOLD (no silent reset)  Save could not be read - a copy was kept; new game
 ok    a fresh, consistent game starts
-ok    the damaged file was kept beside it  quadrillion_corn_save.json, quadrillion_corn_save.json.bak, quadrillion_corn_save.json.corrupt-1797056431
+ok    the damaged file was kept beside it  quadrillion_corn_save.json, quadrillion_corn_save.json.bak, quadrillion_corn_save.json.corrupt-1797057404
 ok    the damaged load made no console errors
 ok    the first tap on Reset only arms it (the game is untouched)
 ok    the armed state times out
