@@ -199,7 +199,10 @@ func _audio() -> Node:
 
 
 func _on_landed(kind: String) -> void:
-	hud.pulse_carry()
+	if kind == "sale":
+		hud.pulse_money()
+	else:
+		hud.pulse_carry()
 
 
 ## Loads the save if there is one. A damaged file is REFUSED and kept (quarantined),
@@ -550,6 +553,10 @@ func _frame_stats() -> Dictionary:
 
 
 func _publish() -> void:
+	# Nobody reads the snapshot in an ordinary session, so an ordinary session does not build or hand over a ~10 KB string
+	# ten times a second: the observation API is published only when the page asked for it (?debug=... or ?qa=fixture).
+	if not (dbg.telemetry or fixture_mode):
+		return
 	if OS.has_feature("web") and dbg.trace_on:
 		# a test asks for the frame trace by raising window.__qc_trace_req (1 = send, 2 = clear)
 		var req: int = int(JavaScriptBridge.eval("window.__qc_trace_req || 0", true))

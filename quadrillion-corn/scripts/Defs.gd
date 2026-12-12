@@ -67,6 +67,10 @@ const GATE_PASSAGE_DEPTH := 1.8
 const GATE_EXIT_DEPTH := 1.3
 ## A hint (a pulsing ring on the next thing to do) appears only after this much genuine lack of progress. AGENTS: 20 s.
 const HINT_AFTER_TICKS := 600
+## What one ear of normal corn sells for, in cents. [confirmed] $1 per unit.
+const CORN_UNIT_CENTS := 100
+## After a sale the seller waits this many ticks before the next (it sells the whole basket at once).
+const SELL_COOLDOWN_TICKS := 8
 ## A full basket tells the player at most this often (ticks) while an ear lies in reach.
 const FULL_NOTICE_TICKS := 45
 
@@ -108,8 +112,12 @@ const AREAS := {
 		"next": "farm_1", "hints": true},
 	# The first farm (Step 09 stages it; Step 10 adds the cottage and the sale). 3,000 plants. [confirmed] count.
 	"farm_1": {"id": 1, "origin": Vector2i(200, 0), "size": Vector2i(64, 48), "count": 3000, "seed": 7003,
-		"enclosed": true, "start": Vector2(232.0, 46.0),
-		"hp": NORMAL_CORN_HP, "auto_bank": false},
+		"enclosed": true, "start": Vector2(231.0, 54.2), "yard_south": 8,
+		"hp": NORMAL_CORN_HP, "auto_bank": false,
+		# The sell point (Step 10): the player standing within `range` of `pos` with corn in the basket sells it all, $1 a
+		# unit, by itself. It sits in the yard in front of the cottage, a few steps from where the player arrives, so the
+		# first sale comes quickly. [draft] position and range.
+		"sell": {"pos": Vector2(236.5, 51.4), "range": 2.1}},
 	"test_plot": {"id": 90, "origin": Vector2i(40, 0), "size": Vector2i(64, 48), "count": 3000, "seed": 7002,
 		"enclosed": true, "start": Vector2(72.0, 46.0),
 		"hp": NORMAL_CORN_HP, "auto_bank": false},
@@ -118,11 +126,14 @@ const AREAS := {
 ## collision footprint in world units (centre-anchored). Footprints are the
 ## player's problem, not the art's.
 const PROPS := [
-	{"sprite": "prop/tree", "pos": Vector2(-2.5, 3.0), "foot": Vector2(1.2, 1.0)},
-	{"sprite": "prop/tree", "pos": Vector2(15.0, 2.0), "foot": Vector2(1.2, 1.0)},
-	{"sprite": "prop/house", "pos": Vector2(112.0, 8.0), "foot": Vector2(7.0, 3.0)},
-	{"sprite": "prop/crate", "pos": Vector2(108.0, 30.0), "foot": Vector2(3.5, 1.5)},
-	{"sprite": "prop/tree", "pos": Vector2(38.0, 20.0), "foot": Vector2(1.2, 1.0)},
+	{"sprite": "prop/tree", "pos": Vector2(-2.5, 3.0), "foot": Vector2(1.2, 1.0), "area": "tutorial"},
+	{"sprite": "prop/tree", "pos": Vector2(15.0, 2.0), "foot": Vector2(1.2, 1.0), "area": "tutorial"},
+	{"sprite": "prop/house", "pos": Vector2(112.0, 8.0), "foot": Vector2(7.0, 3.0), "area": "test_plot"},
+	{"sprite": "prop/crate", "pos": Vector2(108.0, 30.0), "foot": Vector2(3.5, 1.5), "area": "test_plot"},
+	{"sprite": "prop/tree", "pos": Vector2(38.0, 20.0), "foot": Vector2(1.2, 1.0), "area": "test_plot"},
+	# the first farm: the cottage and the sell crate, in the yard south of the corn
+	{"sprite": "prop/house", "pos": Vector2(247.0, 53.0), "foot": Vector2(7.0, 3.0), "area": "farm_1"},
+	{"sprite": "prop/crate", "pos": Vector2(236.5, 50.6), "foot": Vector2(3.0, 1.2), "area": "farm_1"},
 ]
 ## Ground paths as (tile column, tile row, tile name); a tile is 4x4 world units.
 const PATHS := [

@@ -38,7 +38,7 @@ const browser = await chromium.launch();
 console.log('environment:', os.cpus()[0].model.trim(), `x${os.cpus().length}`, '| load', os.loadavg().map((v) => v.toFixed(1)).join(' '), '| headless Chromium, software GL (NOT a phone)');
 
 for (const [name, vp] of Object.entries(VIEWPORTS)) {
-  const { ctx, page, errors } = await open(browser, vp);
+  const { ctx, page, errors } = await open(browser, { ...vp, query: 'qa=fixture' });   // no debug telemetry: the budget is the game as a player has it (the debug block costs a little on every 100 ms publish)
   await dev(page, { area: 'tutorial', move: null });
   await sleep(1500);
   const s = await state(page);

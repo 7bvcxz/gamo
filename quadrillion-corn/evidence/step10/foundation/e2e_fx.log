@@ -1,0 +1,15 @@
+ok    a swing (the bare-hand reach pose) animates: the player crop differs across the swing frames
+ok    a hit starts a wobble and hides the plant's static copy (never drawn twice)  1 alive, 1 suppressed
+ok    the wobble ends and the plant is drawn normally again
+ok    a drop bounces
+ok    three pickups at once are merged into one "+3" popup  merged 2
+ok    the +N popup is drawn above the player (cream text pixels)  0.07% of the crop
+ok    the popup and the flight are gone after their lifetime
+ok    the key hovers over the head (gold pixels)  6.10%
+ok    and is absorbed (nothing left)
+ok    the gate pulses
+ok    a burst of 500 events starts many effects and keeps them within the budgets  peak 66 alive; 306 dropped, 101 merged
+ok    and everything is gone a few seconds later (no queue left behind)
+ok    no console errors
+
+13/13 passed  (http://localhost:8861/quadrillion-corn/)

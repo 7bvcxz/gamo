@@ -157,6 +157,8 @@ func block() -> Dictionary:
 	for p: Dictionary in sim.world.plants_near(sim.area, sim.pos, NEARBY_RADIUS):
 		if plants.size() >= NEARBY_MAX:
 			break
+		if p["cut"]:
+			continue                  # the list is the plants still STANDING (harvestable): a field of stumps must not crowd it out
 		plants.append({"uid": str(p["uid"]), "i": p["i"], "pos": _v(p["pos"]), "cut": p["cut"], "d": snappedf(sim.pos.distance_to(p["pos"]), 0.01)})
 	var drops: Array = []
 	for d: Dictionary in sim.drops:
@@ -192,7 +194,10 @@ func block() -> Dictionary:
 		"pickup": {"range": Defs.PICKUP_RANGE, "period_ticks": Defs.PICKUP_PERIOD_TICKS, "cooldown_ticks": sim.pickup_cd, "target_drop": sim.pickup_target, "basket_blocked": sim.basket_blocked,
 			"auto_bank": bool(Defs.AREAS[sim.area]["auto_bank"]), "pickups": sim.pickups_auto, "ears_drawn": view.ears_drawn},
 		"collision": {"inside_bounds": inside, "last_correction": snappedf(sim.last_correction, 0.0001), "corrections": sim.corrections, "player_radius": Defs.PLAYER_RADIUS},
-		"economy": {"money_cents": str(sim.money), "ledger_bad": sim.check_invariants()},
+		"economy": {"money_cents": str(sim.money), "ledger_bad": sim.check_invariants(), "sold": str(sim.sold), "sales": sim.sales, "unit_cents": Defs.CORN_UNIT_CENTS,
+			"sell": ({"pos": _v(sim.sell_point()), "range": float(Defs.AREAS[sim.area]["sell"]["range"]), "dist": snappedf(sim.pos.distance_to(sim.sell_point()), 0.01),
+				"in_range": sim.pos.distance_to(sim.sell_point()) <= float(Defs.AREAS[sim.area]["sell"]["range"]), "cooldown_ticks": sim.sell_cd} if Defs.AREAS[sim.area].has("sell") else null),
+			"blocked_s": snappedf(float(sim.blocked_ticks) * Defs.TICK, 0.1)},
 		"save": {"saves": main.saves, "ok": main.save_ok, "load": main.load_status, "bytes": main.save_bytes},
 		"perf": {"frame_ms": main._frame_stats(), "ticks": sim.tick, "dropped_ticks": main.dropped_ticks, "nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
 			"draw_calls": int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)),

@@ -41,6 +41,9 @@ var key_awarded: bool = false           # the tutorial's key has been given (onc
 var has_key: bool = false               # held, not yet used on the gate
 var gates_open: Dictionary = {}         # area -> true once its gate was unlocked
 var completed: Dictionary = {}          # area -> true once the player has left it through its gate (never replayed)
+var sell_cd: int = 0                    # ticks until the sell point may sell again (never saved)
+var sales: int = 0                      # sale transactions this session (debug/metrics)
+var blocked_ticks: int = 0              # ticks the basket has been full with an ear in reach (drives the sell hint)
 var idle_ticks: int = 0                 # ticks without progress (a hit, a pickup, a gate): drives the 20 s hint (never saved)
 var hp_left: Dictionary = {}            # plant uid -> HP left, ONLY for plants that were hit but not yet cut (sparse, saved)
 ## Transient scheduler state (never saved: a load starts both schedulers fresh).
@@ -111,7 +114,9 @@ func step() -> void:
 	_run_harvest()
 	_run_pickup()
 	_run_gate()
+	_run_sell()
 	idle_ticks += 1
+	blocked_ticks = blocked_ticks + 1 if basket_blocked else 0
 
 
 # --- the ledger: planted -> dropped -> held -> sold ---------------------------------------------
@@ -296,7 +301,10 @@ func _run_gate() -> void:
 ## The next thing the player should do, only once they have gone HINT_AFTER_TICKS without progress. A ring in the world,
 ## no words. {} when no hint is due. Read-only (never changes the game).
 func hint() -> Dictionary:
-	if not bool(Defs.AREAS[area].get("hints", false)) or idle_ticks < Defs.HINT_AFTER_TICKS:
+	var inf: Dictionary = Defs.AREAS[area]
+	if inf.has("sell") and blocked_ticks >= Defs.HINT_AFTER_TICKS:
+		return {"kind": "sell", "pos": inf["sell"]["pos"]}       # a full basket for 20 s: the seller is where the corn goes
+	if not bool(inf.get("hints", false)) or idle_ticks < Defs.HINT_AFTER_TICKS:
 		return {}
 	if has_key and gate_locked(area):
 		return {"kind": "gate", "pos": world.gate_centre(area)}
@@ -418,7 +426,7 @@ func _run_pickup() -> void:
 
 ## Sells everything carried at `unit_cents` each. Returns the cents earned, or -1
 ## and changes nothing if the wallet could not hold it.
-func sell(unit_cents: int = 100) -> int:
+func sell(unit_cents: int = Defs.CORN_UNIT_CENTS) -> int:
 	if carried <= 0:
 		return 0
 	var value: Dictionary = Num.mul(carried, unit_cents, Defs.MONEY_MAX)
@@ -430,11 +438,40 @@ func sell(unit_cents: int = 100) -> int:
 	var total: Dictionary = Num.add(sold, carried, Defs.TOTAL_CORN)
 	if not total["ok"]:
 		return -1
+	var n_sold: int = carried
 	money = int(wallet["v"])
 	sold = int(total["v"])
 	carried = 0
-	emit({"t": "sale", "pos": pos, "text": Fmt.money(int(value["v"]))})
+	idle_ticks = 0
+	blocked_ticks = 0
+	emit({"t": "sale", "pos": pos, "text": Fmt.money(int(value["v"])), "n": n_sold, "cents": int(value["v"]), "to": sell_point(area)})
 	return int(value["v"])
+
+
+## The one place an area sells (world position), or the player's feet if the area has none.
+func sell_point(name: String = "") -> Vector2:
+	var inf: Dictionary = Defs.AREAS[area if name == "" else name]
+	return inf["sell"]["pos"] if inf.has("sell") else pos
+
+
+## The seller: standing within range of the sell point with corn in the basket sells ALL of it, as one transaction
+## (`sell`), at $1 a unit. Nothing else sells: not the tutorial's bank (it never enters the basket), not an empty basket.
+## A sale that the wallet cannot hold is refused (the corn stays) and not retried every tick.
+func _run_sell() -> void:
+	if sell_cd > 0:
+		sell_cd -= 1
+		return
+	var inf: Dictionary = Defs.AREAS[area]
+	if not inf.has("sell") or carried <= 0 or not auto_work:
+		return
+	if pos.distance_to(inf["sell"]["pos"]) > float(inf["sell"]["range"]):
+		return
+	var cents: int = sell(Defs.CORN_UNIT_CENTS)
+	if cents > 0:
+		sales += 1
+		sell_cd = Defs.SELL_COOLDOWN_TICKS
+	else:
+		sell_cd = 60
 
 
 ## What must always be true. Empty means consistent. Tests run this after every
@@ -519,6 +556,8 @@ func adopt(other: Object) -> void:
 	hp_left = other.hp_left
 	harvest_cd = 0
 	pickup_cd = 0
+	sell_cd = 0
+	blocked_ticks = 0
 	_swing = {}
 	harvest_target = -1
 	pickup_target = -1

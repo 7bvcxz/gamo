@@ -83,7 +83,13 @@ func handle(ev: Dictionary) -> void:
 			_flight(at, "pickup", "corn/drop")
 			_popup("+%d" % int(ev.get("n", 1)), view.player_view() + Vector2(0.0, -86.0), "corn")
 		"sale":
-			_popup("+" + str(ev.get("text", "$")), at + Vector2(0.0, -40.0), "money")
+			# the ears leave the basket one after another and fly to the sell point; the money appears there. Presentation only:
+			# the ledger paid the whole sale on the tick it happened, whatever happens (or does not) on screen.
+			var to_at: Vector2 = view._to_view(ev["to"]) if ev.has("to") else at
+			var n: int = mini(int(ev.get("n", 1)), 12)
+			for i in n:
+				_flight(view.player_view() + Vector2(20.0, -44.0), "sale", "corn/drop", to_at + Vector2(0.0, -16.0), 0.05 * float(i))
+			_popup("+" + str(ev.get("text", "$")), to_at + Vector2(0.0, -58.0), "money")
 		"key":
 			_key()
 		"gate_open":
@@ -110,11 +116,11 @@ func _popup(text: String, at: Vector2, kind: String) -> void:
 	stats["started"] += 1
 
 
-func _flight(from: Vector2, kind: String, sprite: String) -> void:
+func _flight(from: Vector2, kind: String, sprite: String, to: Variant = null, delay: float = 0.0) -> void:
 	if flights.size() >= Defs.FX_MAX_FLIGHTS:
 		stats["dropped"] += 1
 		return
-	flights.append({"sprite": sprite, "from": from, "t": 0.0, "dur": 0.38, "lift": 46.0, "kind": kind})
+	flights.append({"sprite": sprite, "from": from, "to": to, "delay": delay, "t": 0.0, "dur": 0.38 if to == null else 0.5, "lift": 46.0 if to == null else 60.0, "kind": kind})
 	stats["started"] += 1
 
 
@@ -240,6 +246,9 @@ func update(dt: float) -> void:
 	popups = popups.filter(func(p): return float(p["t"]) < 1.0)
 	var arrived: Array = []
 	for f: Dictionary in flights:
+		if float(f.get("delay", 0.0)) > 0.0:
+			f["delay"] = float(f["delay"]) - dt
+			continue
 		f["t"] = float(f["t"]) + dt / float(f["dur"])
 		if float(f["t"]) >= 1.0:
 			arrived.append(f["kind"])
@@ -301,8 +310,10 @@ func _draw() -> void:
 		var pu: float = float(pp["t"])
 		_sprite_scaled("corn/pop", pp["at"], 1.0 + 0.25 * pu, Color(1, 1, 1, 1.0 - pu))
 	for f: Dictionary in flights:
+		if float(f.get("delay", 0.0)) > 0.0:
+			continue
 		var u2: float = Anim.ease_in_out(float(f["t"]))
-		var p: Vector2 = Anim.arc(f["from"], basket, float(f["lift"]), u2)
+		var p: Vector2 = Anim.arc(f["from"], f["to"] if f["to"] != null else basket, float(f["lift"]), u2)
 		var sc: float = lerpf(1.0, 0.55, u2)
 		_sprite_scaled(f["sprite"], p, sc, Color(1, 1, 1, Anim.envelope(float(f["t"]), 0.0, 0.2)))
 	for g: Dictionary in gates:

@@ -552,11 +552,36 @@ func _static_bands(area: String) -> Dictionary:
 		else:
 			out[bi] = [item]
 	for pr: Dictionary in Defs.PROPS:
+		if pr.get("area", area) != area:
+			continue
 		var at2: Vector2 = _to_view(pr["pos"])
 		add.call(at2.y, {"t": 0, "tex": atlas.texture(pr["sprite"]), "src": atlas.src(pr["sprite"]), "dst": atlas.dst(pr["sprite"], at2)})
+	_sell_pad(area, add)
 	_fence(area, add)
 	_static_cache[area] = out
 	return out
+
+
+## The sell point's pad: a worn, dark "sell hole" ring on the ground round the crate, drawn flat and under everything
+## that stands on it (its band is the pad's northern edge). PLACEHOLDER art made of polygons (ART_PIPELINE.md).
+func _sell_pad(area: String, add: Callable) -> void:
+	var a: Dictionary = Defs.AREAS[area]
+	if not a.has("sell"):
+		return
+	var c: Vector2 = a["sell"]["pos"]
+	var r: float = float(a["sell"]["range"])
+	var outer := PackedVector2Array()
+	var inner := PackedVector2Array()
+	var top: float = INF
+	for i in 36:
+		var ang: float = float(i) / 36.0 * TAU
+		var po: Vector2 = _to_view(c + Vector2(cos(ang), sin(ang)) * r)
+		var pi: Vector2 = _to_view(c + Vector2(cos(ang), sin(ang)) * (r - 0.35))
+		outer.append(po)
+		inner.append(pi)
+		top = minf(top, po.y)
+	add.call(top - 2.0, {"t": 2, "pts": outer, "col": Color(0.95, 0.78, 0.22, 0.55)})
+	add.call(top - 1.9, {"t": 2, "pts": inner, "col": Color(0.30, 0.20, 0.10, 0.92)})
 
 
 ## The wall round an enclosed area: plank boards between posts, standing on the

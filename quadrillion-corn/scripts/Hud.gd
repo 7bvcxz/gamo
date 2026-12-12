@@ -46,6 +46,7 @@ var _reset_armed_msec: int = -1
 var _notice: String = ""
 var _notice_until_msec: int = 0
 var r_sound_hit: Rect2
+var _money_pulse: float = 0.0
 var _pulse: float = 0.0                # touch index -> "upgrade" | "close"
 var _dirty: bool = true
 
@@ -176,6 +177,12 @@ func pulse_carry() -> void:
 	_redraw()
 
 
+## The wallet swells for a moment when sold corn arrives at the sell point.
+func pulse_money() -> void:
+	_money_pulse = 1.0
+	_redraw()
+
+
 # --- state --------------------------------------------------------------------------
 
 func set_panel(open: bool) -> void:
@@ -213,6 +220,9 @@ func _notification(what: int) -> void:
 
 ## Called every frame; redraws only when what is shown has changed.
 func refresh(player_screen: Vector2) -> void:
+	if _money_pulse > 0.0:
+		_money_pulse = maxf(_money_pulse - get_process_delta_time() * 3.0, 0.0)
+		_redraw()
 	if _pulse > 0.0:
 		_pulse = maxf(_pulse - get_process_delta_time() * 4.0, 0.0)
 		_redraw()
@@ -357,7 +367,7 @@ func paint(c: Node2D) -> void:
 	_paint_area(c)
 	_paint_key(c)
 	if show_money:
-		HudStyle.draw_box(c, r_money)
+		HudStyle.draw_box(c, r_money.grow(4.0 * _money_pulse))
 		HudStyle.draw_text(c, _font, Vector2(r_money.position.x, r_money.position.y + 23.0), Fmt.money(sim.money), HudStyle.FONT_TITLE, HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_money.size.x)
 	if show_upgrade:
 		HudStyle.draw_box(c, r_upgrade, HudStyle.BUTTON_BOX)

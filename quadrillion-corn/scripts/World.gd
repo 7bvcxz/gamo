@@ -35,7 +35,8 @@ func bounds(area: String) -> Rect2:
 	# (the gate's apron). The plants still live in `size`; the fence and the collision
 	# enclose the yard as well.
 	var yard: float = float(a.get("yard_north", 0)) * Defs.CELL
-	return Rect2(Vector2(a["origin"]) * Defs.CELL - Vector2(0.0, yard), Vector2(a["size"]) * Defs.CELL + Vector2(0.0, yard))
+	var yard_s: float = float(a.get("yard_south", 0)) * Defs.CELL
+	return Rect2(Vector2(a["origin"]) * Defs.CELL - Vector2(0.0, yard), Vector2(a["size"]) * Defs.CELL + Vector2(0.0, yard + yard_s))
 
 
 ## Plants of one chunk (cx, cy are chunk coordinates local to the area), each
@@ -210,6 +211,8 @@ func is_free(area: String, pos: Vector2, radius: float, gate_open: bool = false)
 			if not (inside_x and inside_y):
 				return false
 	for p: Dictionary in Defs.PROPS:
+		if p.get("area", area) != area:
+			continue
 		var c: Vector2 = p["pos"]
 		var f: Vector2 = p["foot"]
 		var dx: float = maxf(absf(pos.x - c.x) - f.x * 0.5, 0.0)

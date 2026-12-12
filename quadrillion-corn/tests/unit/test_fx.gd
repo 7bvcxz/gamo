@@ -92,9 +92,11 @@ func _run() -> void:
 	await process_frame
 	var f: String = (view._player as Node2D).frame
 	k.ok(view.reach > 0.0 and view.anim_state == "reach" and not f.begins_with("char/sickle_"), "a swing is the bare-hand reach pose over the idle/walk frame, not the sickle (%s, reach %.2f)" % [f, view.reach])
-	await create_timer(0.8).timeout
-	for i in 3:
+	# the pose runs on frame time (delta is clamped per frame): wait for it by FRAMES, up to a generous bound, not by a wall-clock sleep
+	for i in 240:
 		await process_frame
+		if view.reach == 0.0 and view.anim_state != "reach":
+			break
 	k.ok(view.reach == 0.0 and view.anim_state != "reach", "and the pose returns to idle/walk when the swing is over")
 	# --- every lifetime is bounded ------------------------------------------------------------------------
 	main._stress(400)
