@@ -90,13 +90,20 @@ class BandNode extends Node2D:
 	func _draw() -> void:
 		for it: Dictionary in ears:
 			if not hidden_ears.has(it["id"]):
-				draw_texture_rect_region(it["tex"], it["dst"], it["src"])
+				draw_texture_rect_region(it["tex"], it["dst"], it["src"], it.get("mod", Color.WHITE))
+				if it.has("gold"):
+					var c: Vector2 = (it["dst"] as Rect2).get_center() + Vector2(0.0, -4.0 + 2.0 * sin(float(Time.get_ticks_msec()) * 0.005 + float(it["id"])))
+					var pts := PackedVector2Array()
+					for k in 10:
+						var ang: float = -PI / 2.0 + float(k) / 10.0 * TAU
+						pts.append(c + Vector2(cos(ang), sin(ang)) * (7.0 if k % 2 == 0 else 3.0) + Vector2(0.0, -12.0))
+					draw_colored_polygon(pts, Color(1.0, 0.92, 0.35, 0.95))
 		for part: Array in parts:
 			for it: Dictionary in part:
 				if it["t"] == 0:
 					if not suppress.is_empty() and it.has("uid") and suppress.has(it["uid"]):
 						continue
-					draw_texture_rect_region(it["tex"], it["dst"], it["src"])
+					draw_texture_rect_region(it["tex"], it["dst"], it["src"], it.get("mod", Color.WHITE))
 				elif it["t"] == 1:
 					draw_line(it["a"], it["b"], it["col"], it["w"])
 				elif it["t"] == 2:
@@ -346,10 +353,19 @@ func _chunk_bands(area: String, cx: int, cy: int) -> Dictionary:
 		var sname: String = "corn/stump" if p["cut"] else _plant_sprite(int(p["uid"]), int(p["variant"]))
 		var bi: int = clampi(int(floor(at.y / bpx)), -4000, 4000)
 		var it := {"t": 0, "tex": atlas.texture(sname), "src": atlas.src(sname), "dst": atlas.dst(sname, at), "uid": p["uid"]}
+		var gold: bool = not p["cut"] and AreaGen.is_golden(sim.world.info(area), int(p["i"]))
+		if gold:
+			it["mod"] = Color(1.0, 0.84, 0.3)              # a golden plant: gold-tinted, with a star above it (stable, discoverable)
 		if out.has(bi):
 			out[bi].append(it)
 		else:
 			out[bi] = [it]
+		if gold:
+			var star := PackedVector2Array()
+			for k in 10:
+				var ang: float = -PI / 2.0 + float(k) / 10.0 * TAU
+				star.append(at + Vector2(cos(ang), sin(ang)) * (8.0 if k % 2 == 0 else 3.5) + Vector2(0.0, -68.0))
+			out[bi].append({"t": 2, "pts": star, "col": Color(1.0, 0.92, 0.35, 0.95)})
 	_item_cache[key] = out
 	return out
 
@@ -381,17 +397,24 @@ func sync_ears() -> void:
 	for d: Dictionary in sim.drops:
 		if d["area"] == sim.area and ears_drawn < 4000:
 			add_ear(int(d["id"]), d["pos"], false)
+	for g: Dictionary in sim.golden_drops:
+		if g["area"] == sim.area:
+			add_ear(int(g["id"]), g["pos"], false, true)
 	for b: int in _bands:
 		(_bands[b] as BandNode).ears = _ears_of(b)
 		(_bands[b] as BandNode).queue_redraw()
 
 
-func add_ear(id: int, world_pos: Vector2, bouncing: bool) -> void:
+func add_ear(id: int, world_pos: Vector2, bouncing: bool, gold: bool = false) -> void:
 	if _ear_band.has(id):
 		return
 	var at: Vector2 = _to_view(world_pos)
 	var band: int = _band_of(at.y)
-	_ears_of(band).append({"id": id, "tex": atlas.texture("corn/drop"), "src": atlas.src("corn/drop"), "dst": atlas.dst("corn/drop", at)})
+	var item: Dictionary = {"id": id, "tex": atlas.texture("corn/drop"), "src": atlas.src("corn/drop"), "dst": atlas.dst("corn/drop", at)}
+	if gold:
+		item["mod"] = Color(1.0, 0.82, 0.25)
+		item["gold"] = true
+	_ears_of(band).append(item)
 	_ear_band[id] = band
 	ears_drawn += 1
 	if bouncing:
@@ -494,6 +517,11 @@ func on_event(ev: Dictionary) -> void:
 			if ev.has("id") and ev.has("ear"):
 				add_ear(int(ev["id"]), ev["ear"], true)
 		"pickup":
+			remove_ear(int(ev.get("id", -1)))
+		"golden_drop":
+			if ev.has("id") and ev.has("ear"):
+				add_ear(int(ev["id"]), ev["ear"], true, true)
+		"golden_pickup":
 			remove_ear(int(ev.get("id", -1)))
 
 

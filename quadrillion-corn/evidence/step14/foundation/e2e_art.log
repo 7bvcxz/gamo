@@ -1,0 +1,38 @@
+ok    phone_640x360: no white sprite boxes in the composite (0.01% near-white)
+ok    phone_640x360: path, corn and roof pixels present  path 4.0% corn 0.96% roof 1.41%
+ok    phone_640x360: no console errors in the art scene
+ok    phone_844x390: no white sprite boxes in the composite (0.01% near-white)
+ok    phone_844x390: path, corn and roof pixels present  path 3.3% corn 0.79% roof 1.14%
+ok    phone_844x390: no console errors in the art scene
+ok    phone_915x412: no white sprite boxes in the composite (0.01% near-white)
+ok    phone_915x412: path, corn and roof pixels present  path 3.2% corn 0.77% roof 1.10%
+ok    phone_915x412: no console errors in the art scene
+ok    ultrawide_1260x540: no white sprite boxes in the composite (0.02% near-white)
+ok    ultrawide_1260x540: path, corn and roof pixels present  path 3.0% corn 0.73% roof 1.02%
+ok    ultrawide_1260x540: no console errors in the art scene
+ok    tablet_1024x768: no white sprite boxes in the composite (0.02% near-white)
+ok    tablet_1024x768: path, corn and roof pixels present  path 2.9% corn 0.77% roof 1.01%
+ok    tablet_1024x768: no console errors in the art scene
+ok    desktop_1280x720: no white sprite boxes in the composite (0.03% near-white)
+ok    desktop_1280x720: path, corn and roof pixels present  path 3.7% corn 0.96% roof 1.34%
+ok    desktop_1280x720: no console errors in the art scene
+ok    phone_640x360 char/idle_0: silhouette energy constant over 8 sub-pixel phases with mipmaps (cv 0.01%, limit 0.15%)
+ok    phone_640x360 char/idle_0: the nearest-filter control shimmers at least 2x more (cv 0.05%), so the measurement can see shimmer
+ok    phone_640x360 char/walk_a_1: silhouette energy constant over 8 sub-pixel phases with mipmaps (cv 0.01%, limit 0.15%)
+ok    phone_640x360 char/walk_a_1: the nearest-filter control shimmers at least 2x more (cv 0.03%), so the measurement can see shimmer
+ok    phone_640x360 corn/idle_a: silhouette energy constant over 8 sub-pixel phases with mipmaps (cv 0.00%, limit 0.15%)
+ok    phone_640x360 corn/idle_a: the nearest-filter control shimmers at least 2x more (cv 0.01%), so the measurement can see shimmer
+ok    phone_844x390 char/idle_0: silhouette energy constant over 8 sub-pixel phases with mipmaps (cv 0.00%, limit 0.15%)
+ok    phone_844x390 char/idle_0: the nearest-filter control shimmers at least 2x more (cv 0.04%), so the measurement can see shimmer
+ok    phone_844x390 char/walk_a_1: silhouette energy constant over 8 sub-pixel phases with mipmaps (cv 0.00%, limit 0.15%)
+ok    phone_844x390 char/walk_a_1: the nearest-filter control shimmers at least 2x more (cv 0.02%), so the measurement can see shimmer
+ok    phone_844x390 corn/idle_a: silhouette energy constant over 8 sub-pixel phases with mipmaps (cv 0.00%, limit 0.15%)
+ok    phone_844x390 corn/idle_a: the nearest-filter control shimmers at least 2x more (cv 0.03%), so the measurement can see shimmer
+ok    phone_915x412 char/idle_0: silhouette energy constant over 8 sub-pixel phases with mipmaps (cv 0.00%, limit 0.15%)
+ok    phone_915x412 char/idle_0: the nearest-filter control shimmers at least 2x more (cv 0.04%), so the measurement can see shimmer
+ok    phone_915x412 char/walk_a_1: silhouette energy constant over 8 sub-pixel phases with mipmaps (cv 0.00%, limit 0.15%)
+ok    phone_915x412 char/walk_a_1: the nearest-filter control shimmers at least 2x more (cv 0.04%), so the measurement can see shimmer
+ok    phone_915x412 corn/idle_a: silhouette energy constant over 8 sub-pixel phases with mipmaps (cv 0.01%, limit 0.15%)
+ok    phone_915x412 corn/idle_a: the nearest-filter control shimmers at least 2x more (cv 0.03%), so the measurement can see shimmer
+
+36/36 passed  (http://localhost:8861/quadrillion-corn/)

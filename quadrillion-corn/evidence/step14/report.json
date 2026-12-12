@@ -1,0 +1,143 @@
+{
+ "env": {
+  "cpu": "AMD Ryzen 7 H 255 w/ Radeon 780M Graphics",
+  "cores": 16,
+  "load": [
+   14.88,
+   9.1,
+   9.14
+  ],
+  "renderer": "headless Chromium software GL",
+  "phone": false
+ },
+ "fixture": true,
+ "base": "http://localhost:8861/quadrillion-corn/",
+ "report": {
+  "golden_plant": {
+   "d": 6.43,
+   "pos": [
+    220.4109,
+    5.5111
+   ],
+   "uid": "1099511630459"
+  },
+  "with_overkill": {
+   "label": "with_overkill",
+   "hits": 3,
+   "cut": 5,
+   "damaged": 6,
+   "spills": 6,
+   "wasted": 0
+  },
+  "without_overkill": {
+   "label": "without_overkill",
+   "hits": 4,
+   "cut": 4,
+   "damaged": 6,
+   "spills": 6,
+   "wasted": 8
+  }
+ },
+ "results": [
+  {
+   "ok": true,
+   "what": "the first farm holds exactly 10 golden plants (one per block of 300, a guaranteed count)",
+   "detail": "10"
+  },
+  {
+   "ok": true,
+   "what": "a fresh game holds no golden corn",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "a golden plant was found by probing (its place is stable: the same plant every run)",
+   "detail": "{\"d\":6.43,\"pos\":[220.4109,5.5111],\"uid\":\"1099511630459\"}"
+  },
+  {
+   "ok": true,
+   "what": "real play harvested the golden plant and collected its golden ear",
+   "detail": "4 s"
+  },
+  {
+   "ok": true,
+   "what": "one golden drop and exactly one golden pickup",
+   "detail": "1 / 1"
+  },
+  {
+   "ok": true,
+   "what": "golden corn: 1 held, provenance recorded as plant:<uid>",
+   "detail": "[\"plant:1099511630459\"]"
+  },
+  {
+   "ok": true,
+   "what": "the ledger is untouched by the bonus (cut/picked/ground/carried still balance)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "screenshot: the golden corn chip (star x 1) under the Area Corn panel",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the Talents tab shows four talent cards",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "tapping Overkill learned it for exactly 1 golden corn",
+   "detail": "{\"earned\":1,\"golden_plants_in_area\":10,\"held\":0,\"milestone_every\":100,\"nearby_golden\":[],\"on_ground\":0,\"recent_sources\":[\"plant:1099511630459\"],\"sales\":0,\"sources\":1,\"spent_on_talents\":1,\"talents\":[\"overkill\"]}"
+  },
+  {
+   "ok": true,
+   "what": "tapping an active talent unlearns it and refunds the golden (reversible)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "and learning it again works",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "with Overkill the harvest spilled excess damage onto neighbours (spill hits in the event log)",
+   "detail": "{\"label\":\"with_overkill\",\"hits\":3,\"cut\":5,\"damaged\":6,\"spills\":6,\"wasted\":0}"
+  },
+  {
+   "ok": true,
+   "what": "without the talent nothing spills and the excess is discarded and counted",
+   "detail": "{\"label\":\"without_overkill\",\"hits\":4,\"cut\":4,\"damaged\":6,\"spills\":6,\"wasted\":8}"
+  },
+  {
+   "ok": true,
+   "what": "ledger invariants hold through the spills",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "picking up the corn that crosses 100 paid the milestone golden, with provenance milestone:<area>:<k>",
+   "detail": "[\"plant:1099511630459\",\"milestone:farm_1:1\"]"
+  },
+  {
+   "ok": true,
+   "what": "after a reload: golden held/earned and every provenance id are exactly as they were (no reroll, no double grant)",
+   "detail": "{\"held\":2,\"earned\":2,\"src\":2,\"talents\":[]} -> 2/2/2"
+  },
+  {
+   "ok": true,
+   "what": "standing there after the reload grants nothing more",
+   "detail": "2"
+  },
+  {
+   "ok": true,
+   "what": "ledger invariants hold after the reload",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "no console/page errors",
+   "detail": ""
+  }
+ ]
+}

@@ -49,7 +49,7 @@ var load_status: String = "none"
 var load_error: String = ""
 var _saved_area: String = ""
 ## What each simulation event sounds like (the speakers answer events, never state).
-const EVENT_SOUND := {"step": "step", "hit": "hit", "swing": "swing", "drop": "drop", "pickup": "pickup", "sale": "sale", "key": "key", "gate_open": "gate", "upgrade": "upgrade", "area_cleared": "gate", "tool": "upgrade", "equip": "ui_tap", "process": "pop"}
+const EVENT_SOUND := {"step": "step", "hit": "hit", "swing": "swing", "drop": "drop", "pickup": "pickup", "sale": "sale", "key": "key", "gate_open": "gate", "upgrade": "upgrade", "area_cleared": "gate", "golden_pickup": "key", "golden_milestone": "key", "talent": "upgrade", "tool": "upgrade", "equip": "ui_tap", "process": "pop"}
 var _dev_rng := RandomNumberGenerator.new()
 var hud: CanvasLayer
 var _cancel_seen: int = 0
@@ -94,6 +94,7 @@ func _ready() -> void:
 	hud.reset_confirmed.connect(_reset_game)
 	hud.buy_requested.connect(_on_buy)
 	hud.tool_requested.connect(_on_tool)
+	hud.talent_requested.connect(_on_talent)
 	# The development marker: small, bottom-left, on the HUD's own layer
 	_label = Label.new()
 	_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.75, 0.85))
@@ -170,7 +171,7 @@ func _dispatch(events: Array) -> void:
 		if dbg.telemetry and ev["t"] != "step":
 			var detail: Dictionary = {"pos": [snappedf(ev["pos"].x, 0.01), snappedf(ev["pos"].y, 0.01)]} if ev.has("pos") else {}
 			detail["tick"] = int(ev["tick"])
-			for key in ["hp", "max", "id", "banked", "n", "cents", "unit", "cost", "level", "dmg", "area", "from", "to"]:
+			for key in ["hp", "max", "id", "banked", "n", "cents", "unit", "cost", "level", "dmg", "area", "from", "to", "crit", "spill", "k", "on"]:
 				if ev.has(key):
 					detail[key] = ev[key]
 			if ev.has("uid"):
@@ -220,6 +221,14 @@ func _on_tool(id: String) -> void:
 		done = sim.buy_tool(id)
 	if done:
 		dbg.note("tool", {"id": id})
+		hud.pulse_money()
+
+
+## A tap on a talent card: learn it (spends golden corn) or, if already learned, forget it (refunds the golden). Both reversible.
+func _on_talent(id: String) -> void:
+	var done: bool = sim.forget(id) if sim.talents.has(id) else sim.learn(id)
+	if done:
+		dbg.note("talent", {"id": id})
 		hud.pulse_money()
 
 

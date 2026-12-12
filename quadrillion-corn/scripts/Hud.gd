@@ -17,6 +17,7 @@ signal upgrade_toggled(open: bool)
 signal reset_confirmed
 signal buy_requested(index: int)
 signal tool_requested(id: String)
+signal talent_requested(id: String)
 
 var stick: StickLib = StickLib.new()
 var panel_open: bool = false
@@ -153,6 +154,11 @@ func layout() -> void:
 		r_card_hits.append(rc)            # the card IS the button: it already fills its cell
 	r_tab_up = Rect2(r_panel.position.x + HudStyle.PAD, r_panel.position.y + 4.0, 104.0, 26.0)
 	r_tab_tools = Rect2(r_tab_up.end.x + 6.0, r_tab_up.position.y, 84.0, 26.0)
+	r_tab_talents = Rect2(r_tab_tools.end.x + 6.0, r_tab_up.position.y, 92.0, 26.0)
+	r_tab_talents_hit = _hit_pad(r_tab_talents)
+	r_talent_cards.clear()
+	for tk in Defs.TALENTS.size():
+		r_talent_cards.append(r_cards[tk])
 	r_tab_up_hit = _hit_pad(r_tab_up)
 	r_tab_tools_hit = _hit_pad(r_tab_tools)
 	r_tool_cards.clear()
@@ -171,7 +177,10 @@ var _row_h: float = 24.0
 var r_cards: Array = []             # Rect2 per Defs.UPGRADES entry (the card, which is also its hit area)
 var r_card_hits: Array = []
 var _card_flash: Dictionary = {}    # upgrade index -> time it was bought (a short flash)
-var panel_tab: int = 0              # 0 = Upgrades, 1 = Tools
+var panel_tab: int = 0              # 0 = Upgrades, 1 = Tools, 2 = Talents
+var r_tab_talents: Rect2
+var r_tab_talents_hit: Rect2
+var r_talent_cards: Array = []
 var r_tab_up: Rect2
 var r_tab_tools: Rect2
 var r_tab_up_hit: Rect2
@@ -268,7 +277,7 @@ func refresh(player_screen: Vector2) -> void:
 	if _reset_armed_msec > 0 and not reset_armed():
 		_reset_armed_msec = -1
 		_redraw()
-	var sig: int = hash([sim.area_picked(), sim.area_total(), sim.money, sim.carried, sim.capacity, panel_open, stick.finger, stick.knob, stick_visible, int(player_screen.x / 2.0), int(player_screen.y / 2.0), sim.area, sim.has_key, int(Time.get_ticks_msec() / 40) if sim.has_key else 0, sim.levels, int(Time.get_ticks_msec() / 60) if (not _card_flash.is_empty() or not _tool_flash.is_empty()) else 0, panel_tab, sim.owned, sim.equipped])
+	var sig: int = hash([sim.area_picked(), sim.area_total(), sim.money, sim.carried, sim.capacity, panel_open, stick.finger, stick.knob, stick_visible, int(player_screen.x / 2.0), int(player_screen.y / 2.0), sim.area, sim.has_key, int(Time.get_ticks_msec() / 40) if sim.has_key else 0, sim.levels, int(Time.get_ticks_msec() / 60) if (not _card_flash.is_empty() or not _tool_flash.is_empty()) else 0, panel_tab, sim.owned, sim.equipped, sim.golden, sim.talents])
 	carry_at = player_screen
 	if sig != _sig:
 		_sig = sig
@@ -354,15 +363,23 @@ func _press(index: int, pos: Vector2) -> bool:
 		if r_tab_tools_hit.has_point(pos):
 			_owned[index] = "tab:1"
 			return true
+		if r_tab_talents_hit.has_point(pos):
+			_owned[index] = "tab:2"
+			return true
 		if panel_tab == 0:
 			for k in r_card_hits.size():
 				if (r_card_hits[k] as Rect2).has_point(pos):
 					_owned[index] = "card:%d" % k
 					return true
-		else:
+		elif panel_tab == 1:
 			for k in r_tool_cards.size():
 				if (r_tool_cards[k] as Rect2).has_point(pos):
 					_owned[index] = "tool:%d" % k
+					return true
+		else:
+			for k in r_talent_cards.size():
+				if (r_talent_cards[k] as Rect2).has_point(pos):
+					_owned[index] = "talent:%d" % k
 					return true
 		# the panel is modal: its close button, or a tap outside it, closes it;
 		# a tap on the panel itself is swallowed
@@ -402,9 +419,15 @@ func _release(index: int, pos: Vector2) -> bool:
 			_redraw()
 		elif what.begins_with("tab:"):
 			var tabn: int = int(what.substr(4))
-			if (r_tab_up_hit if tabn == 0 else r_tab_tools_hit).has_point(pos):
+			if [r_tab_up_hit, r_tab_tools_hit, r_tab_talents_hit][tabn].has_point(pos):
 				panel_tab = tabn
 				_sfx("ui_tap")
+			_redraw()
+		elif what.begins_with("talent:"):
+			var tl: int = int(what.substr(7))
+			if tl >= 0 and tl < r_talent_cards.size() and (r_talent_cards[tl] as Rect2).has_point(pos):
+				talent_requested.emit(String(Defs.TALENTS[tl]["id"]))
+				_tool_flash[100 + tl] = Time.get_ticks_msec()
 			_redraw()
 		elif what.begins_with("tool:"):
 			var tk: int = int(what.substr(5))
@@ -436,6 +459,7 @@ func paint(c: Node2D) -> void:
 		return
 	_paint_area(c)
 	_paint_key(c)
+	_paint_golden(c)
 	if show_money:
 		HudStyle.draw_box(c, r_money.grow(4.0 * _money_pulse))
 		HudStyle.draw_text(c, _font, Vector2(r_money.position.x, r_money.position.y + 23.0), Fmt.money(sim.money), HudStyle.FONT_TITLE, HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_money.size.x)
@@ -511,6 +535,13 @@ func _paint_panel(c: Node2D) -> void:
 	HudStyle.draw_text(c, _font, Vector2(r_tab_up.position.x, r_tab_up.position.y + 19.0), "Upgrades", HudStyle.FONT_SMALL, Color.WHITE if panel_tab == 0 else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_tab_up.size.x)
 	HudStyle.draw_box(c, r_tab_tools, HudStyle.BUTTON_BOX if panel_tab == 1 else HudStyle.BUTTON_OFF_BOX)
 	HudStyle.draw_text(c, _font, Vector2(r_tab_tools.position.x, r_tab_tools.position.y + 19.0), "Tools", HudStyle.FONT_SMALL, Color.WHITE if panel_tab == 1 else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_tab_tools.size.x)
+	HudStyle.draw_box(c, r_tab_talents, HudStyle.BUTTON_BOX if panel_tab == 2 else HudStyle.BUTTON_OFF_BOX)
+	HudStyle.draw_text(c, _font, Vector2(r_tab_talents.position.x, r_tab_talents.position.y + 19.0), "Talents", HudStyle.FONT_SMALL, Color.WHITE if panel_tab == 2 else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_tab_talents.size.x)
+	if panel_tab == 2:
+		# the golden corn you hold, bottom-left of the panel (the header is full)
+		var gy: float = r_panel.end.y - 18.0
+		_paint_star(c, Vector2(r_panel.position.x + HudStyle.PAD + 12.0, gy), 9.0)
+		HudStyle.draw_text(c, _font, Vector2(r_panel.position.x + HudStyle.PAD + 26.0, gy + 5.0), "x %d" % sim.golden, HudStyle.FONT_NORMAL, HudStyle.INK)
 	var au: Node = _audio_node()
 	var is_muted: bool = au != null and au.muted
 	var armed: bool = reset_armed()
@@ -523,9 +554,53 @@ func _paint_panel(c: Node2D) -> void:
 	if panel_tab == 0:
 		for k in Defs.UPGRADES.size():
 			_paint_card(c, k)
-	else:
+	elif panel_tab == 1:
 		for k in Defs.TOOLS.size():
 			_paint_tool(c, k)
+	else:
+		for k in Defs.TALENTS.size():
+			_paint_talent(c, k)
+
+
+## A five-point gold star (the golden corn mark, also over golden plants in the world).
+func _paint_star(c: Node2D, at: Vector2, r: float) -> void:
+	var pts := PackedVector2Array()
+	for k in 10:
+		var ang: float = -PI / 2.0 + float(k) / 10.0 * TAU
+		pts.append(at + Vector2(cos(ang), sin(ang)) * (r if k % 2 == 0 else r * 0.45))
+	c.draw_colored_polygon(pts, Color("#ffd23f"))
+	c.draw_polyline(pts + PackedVector2Array([pts[0]]), Color("#9a6a12"), 1.5)
+
+
+## One talent: its name, what it changes, and what it costs in golden corn. Active (green) = learned, tap to unlearn and get the
+## golden back; green outline = affordable; red cost = not enough golden yet.
+func _paint_talent(c: Node2D, k: int) -> void:
+	var t: Dictionary = Defs.TALENTS[k]
+	var r: Rect2 = r_talent_cards[k]
+	var on: bool = sim.talents.has(t["id"])
+	var can: bool = not on and sim.golden >= int(t["cost"])
+	var flash: float = 0.0
+	if _tool_flash.has(100 + k):
+		flash = clampf(1.0 - float(Time.get_ticks_msec() - int(_tool_flash[100 + k])) / 450.0, 0.0, 1.0)
+	HudStyle.draw_box(c, r.grow(2.0 * flash), HudStyle.BUTTON_BOX if on else HudStyle.PANEL_BOX)
+	var ink: Color = Color.WHITE if on else HudStyle.INK
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 9.0, r.position.y + 17.0), t["name"], HudStyle.FONT_SMALL, ink)
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 9.0, r.position.y + r.size.y * 0.5 + 7.0), t["text"], HudStyle.FONT_SMALL - 1, ink)
+	if not on:
+		_paint_star(c, Vector2(r.end.x - 52.0, r.end.y - 14.0), 7.0)
+	var status: String = "ACTIVE  tap to undo" if on else "x %d" % int(t["cost"])
+	HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + r.size.y - 9.0), status, HudStyle.FONT_SMALL, ink if (on or can) else Color("#a03a1a"), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 9.0)
+	if can:
+		c.draw_rect(r.grow(-1.0), HudStyle.FILL, false, 3.0)
+
+
+## The golden corn count, beside the key while the player has any (or has ever had any).
+func _paint_golden(c: Node2D) -> void:
+	if sim == null or sim.golden_earned <= 0:
+		return
+	var at := Vector2(r_area.position.x + 72.0, r_area.end.y + 24.0)
+	_paint_star(c, at, 9.0)
+	HudStyle.draw_text(c, _font, Vector2(at.x + 13.0, at.y + 5.0), "x %d" % sim.golden, HudStyle.FONT_SMALL, Color("#ffd23f"))
 
 
 ## What a tool does, from its own data ("reach +0.45  speed +0.25/s  +1 target").
@@ -609,4 +684,4 @@ func rects() -> Dictionary:
 		"panel": n.call(r_panel), "close": n.call(r_close_hit), "sound": n.call(r_sound_hit), "reset": n.call(r_reset_hit), "reset_armed": reset_armed(), "notice": _notice, "stick_visible": stick_visible or forced, "panel_open": panel_open,
 		"stick_vec": [stick.vector.x, stick.vector.y], "stick_active": stick.active(), "css_per_px": css_per_px,
 		"cards": r_cards.map(func(r: Rect2) -> Array: return n.call(r)), "tool_cards": r_tool_cards.map(func(r: Rect2) -> Array: return n.call(r)),
-		"tab_up": n.call(r_tab_up_hit), "tab_tools": n.call(r_tab_tools_hit), "panel_tab": panel_tab}
+		"tab_up": n.call(r_tab_up_hit), "tab_tools": n.call(r_tab_tools_hit), "tab_talents": n.call(r_tab_talents_hit), "talent_cards": r_talent_cards.map(func(r: Rect2) -> Array: return n.call(r)), "panel_tab": panel_tab}

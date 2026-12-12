@@ -45,6 +45,8 @@ static func payload(sim) -> Dictionary:
 		"key": {"awarded": sim.key_awarded, "held": sim.has_key}, "gates_open": sim.gates_open.keys(), "completed": sim.completed.keys(),
 		"tools": {"owned": sim.owned.keys(), "equipped": sim.equipped.duplicate()},
 		"cleared": sim.cleared.keys(), "keys": sim.keys, "unlocks": sim.unlocks.duplicate(),
+		"golden": {"held": sim.golden, "earned": sim.golden_earned, "sources": sim.golden_sources.keys(), "talents": sim.talents.keys(), "sales": sim.sale_count,
+			"drops": sim.golden_drops.map(func(g: Dictionary) -> Array: return [Num.to_s(int(g["id"])), g["area"], Num.to_s(int(g["uid"])), int(round(float(g["pos"].x) * 1000.0)), int(round(float(g["pos"].y) * 1000.0))])},
 		"tick": Num.to_s(sim.tick), "area": sim.area,
 		"pos": [int(round(sim.pos.x * 1000.0)), int(round(sim.pos.y * 1000.0))],
 		"money": Num.to_s(sim.money), "carried": sim.carried, "sold": Num.to_s(sim.sold),
@@ -148,6 +150,38 @@ static func _stage(p: Dictionary, schema: int = 2) -> Dictionary:
 	r = _int(p, "next_drop_id", 1, 9_000_000_000_000_000_000)
 	if not r["ok"]: return _err(r["why"])
 	sim.next_drop_id = int(r["v"])
+	if schema >= 6:
+		var gd: Variant = p.get("golden")
+		if typeof(gd) != TYPE_DICTIONARY or typeof(gd.get("sources")) != TYPE_ARRAY or typeof(gd.get("talents")) != TYPE_ARRAY or typeof(gd.get("drops")) != TYPE_ARRAY:
+			return _err("bad golden record")
+		var gh: Dictionary = Num.from_json_number(gd.get("held", -1))
+		var ge: Dictionary = Num.from_json_number(gd.get("earned", -1))
+		var gs: Dictionary = Num.from_json_number(gd.get("sales", -1))
+		if not gh["ok"] or not ge["ok"] or not gs["ok"] or int(gh["v"]) < 0 or int(ge["v"]) < 0 or int(gs["v"]) < 0 or int(ge["v"]) > 1_000_000_000:
+			return _err("bad golden counts")
+		sim.golden = int(gh["v"])
+		sim.golden_earned = int(ge["v"])
+		sim.sale_count = int(gs["v"])
+		if (gd["sources"] as Array).size() > 1_000_000 or (gd["talents"] as Array).size() > 32 or (gd["drops"] as Array).size() > 100_000:
+			return _err("golden record too large")
+		for src in gd["sources"]:
+			if typeof(src) != TYPE_STRING:
+				return _err("bad golden source")
+			sim.golden_sources[src] = true
+		for tid in gd["talents"]:
+			if typeof(tid) != TYPE_STRING or sim._talent(tid).is_empty():
+				return _err("unknown talent")
+			sim.talents[tid] = true
+		for row in gd["drops"]:
+			if typeof(row) != TYPE_ARRAY or (row as Array).size() != 5:
+				return _err("bad golden drop")
+			var gid: Dictionary = Num.from_s(row[0])
+			var guid: Dictionary = Num.from_s(row[2])
+			var gx: Dictionary = Num.from_json_number(row[3])
+			var gy: Dictionary = Num.from_json_number(row[4])
+			if not gid["ok"] or not guid["ok"] or not gx["ok"] or not gy["ok"] or typeof(row[1]) != TYPE_STRING or not Defs.AREAS.has(row[1]):
+				return _err("bad golden drop values")
+			sim.golden_drops.append({"id": int(gid["v"]), "area": row[1], "uid": int(guid["v"]), "pos": Vector2(float(gx["v"]) / 1000.0, float(gy["v"]) / 1000.0)})
 	if schema >= 5:
 		if typeof(p.get("cleared")) != TYPE_ARRAY or typeof(p.get("unlocks")) != TYPE_DICTIONARY or (p["cleared"] as Array).size() > 64:
 			return _err("bad cleared record")
@@ -280,6 +314,12 @@ static func _stage(p: Dictionary, schema: int = 2) -> Dictionary:
 		var plant: int = int(uid["v"]) & ((1 << 40) - 1)
 		if (int(uid["v"]) >> 40) != int(inf2["id"]) or plant >= int(inf2["count"]) or not sim.world.is_cut(row[1], AreaGen.cell_of_plant(inf2, plant)):
 			return _err("a drop on the ground names a plant that was never cut")
+	if schema < 6:
+		# schema 5 -> 6: no golden corn or talents existed. Nothing to derive: the player starts with none. Milestone grants the old
+		# progress would have earned are granted NOW, once each (they are idempotent by id), so an old save is not behind.
+		for an in Defs.AREAS:
+			if an != "test_plot":
+				sim._check_milestones(an)
 	if schema < 5:
 		# schema 4 -> 5: cleared areas did not exist. Derive them from what was done: an area with ALL its corn picked up is cleared
 		# (its reward is NOT re-granted in a migration: the bonus/tool effects of old saves are the player's, never doubled).

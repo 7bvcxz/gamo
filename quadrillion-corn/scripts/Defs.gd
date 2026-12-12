@@ -239,6 +239,27 @@ const TOOLS := [
 ## Stats that are not upgrades but equipment can still modify (their base lives here: one source).
 const EXTRA_STATS := {"harvest_range": HARVEST_RANGE, "pickup_range": PICKUP_RANGE}
 
+## Golden Corn (Step 13/14): a BONUS on an existing crop, never a replacement. Exactly one plant in every block of `period` plant ids is
+## golden, at a position inside its block that depends only on (area seed, block): stable, discoverable (drawn gold), the same after
+## any reload, never random per play, and a guaranteed count (count / period) -- the safety net is the construction itself. Harvesting
+## it drops its normal ear (area accounting unchanged) AND one golden ear, which goes to a separate inventory (no capacity, no sale).
+## Every `milestone_every` corn picked in an area also grants one golden, exactly once per (area, k). [draft] all numbers.
+const GOLDEN := {"period": 300, "milestone_every": 100, "salt": 7717}
+## Talents: small, rule-changing, reversible (unlearning refunds the golden). Cost is in golden corn. [draft]
+const TALENTS := [
+	{"id": "overkill", "name": "Overkill", "cost": 1, "text": "extra damage spills onto neighbours"},
+	{"id": "magnet", "name": "Magnet", "cost": 2, "text": "ears drift toward you"},
+	{"id": "critical", "name": "Critical Sale", "cost": 2, "text": "every 5th sale pays double"},
+	{"id": "factory", "name": "Factory Key", "cost": 3, "text": "unlocks the factory"},
+]
+const OVERKILL_MAX_TARGETS := 2
+const OVERKILL_RANGE := 1.25
+const MAGNET_RANGE := 2.9
+const MAGNET_STEP := 0.2
+const MAGNET_MAX_PER_TICK := 6
+const CRIT_EVERY := 5
+const CRIT_MULT := 2
+
 ## Hard bounds on what a stat may become, whatever the levels or (later) equipment and talents add. [draft]
 ## Movement is clamped so the camera stays readable and a step never overshoots a wall or a gate; cooldowns can
 ## never reach zero (a period is at least MIN_ACTION_TICKS ticks).
@@ -266,7 +287,7 @@ const MONEY_MAX := 4_000_000_000_000_000_000
 ## changes when the world generator would place plants differently (a saved
 ## game from another generator would put stumps on the wrong plants, so it is
 ## refused rather than guessed at).
-const SAVE_SCHEMA := 5           # 2 = partial plant HP + the tutorial bank (Step 08); 3 = key + gate + completed areas (Step 09); 4 = owned/equipped tools (Step 12); 5 = cleared areas (Step 13). Older files migrate on load
+const SAVE_SCHEMA := 6           # 2 = partial plant HP + the tutorial bank (Step 08); 3 = key + gate + completed areas (Step 09); 4 = owned/equipped tools (Step 12); 5 = cleared areas (Step 13); 6 = golden corn + talents (Step 14). Older files migrate on load
 const GENERATOR_VERSION := 1
 const SAVE_FILE := "user://quadrillion_corn_save.json"
 const AUTOSAVE_SECONDS := 30.0

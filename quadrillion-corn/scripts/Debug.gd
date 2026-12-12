@@ -193,6 +193,9 @@ func block() -> Dictionary:
 			"gate_open": bool(sim.gates_open.get("tutorial", false)), "completed": bool(sim.completed.get("tutorial", false)), "idle_s": snappedf(float(sim.idle_ticks) * Defs.TICK, 0.1),
 			"hint": (sim.hint().get("kind", null) if not sim.hint().is_empty() else null)},
 		"upgrades": _upgrades_block(sim),
+		"golden": {"held": sim.golden, "earned": sim.golden_earned, "spent_on_talents": sim.talent_spent(), "talents": sim.talents.keys(), "sales": sim.sale_count,
+			"on_ground": sim.golden_drops.size(), "sources": sim.golden_sources.size(), "recent_sources": sim.golden_sources.keys().slice(maxi(0, sim.golden_sources.size() - 4)),
+			"golden_plants_in_area": AreaGen.golden_count(sim.world.info(sim.area)), "nearby_golden": _nearby_golden(sim), "milestone_every": Defs.GOLDEN["milestone_every"]},
 		"areas": {"here": {"name": sim.area, "picked": sim.area_picked(), "total": sim.area_total(), "left": sim.remaining(sim.area)},
 			"cleared": sim.cleared.keys(), "keys": sim.keys, "unlocks": sim.unlocks.duplicate(),
 			"pads": (Defs.AREAS[sim.area].get("pads", []) as Array).map(func(pd: Dictionary) -> Dictionary: return {"to": pd["to"], "open": sim.pad_open(pd), "back": bool(pd.get("back", false)), "pos": _v(pd["pos"]), "dist": snappedf(sim.pos.distance_to(pd["pos"]), 0.01), "reward": Areas.reward_of(String(pd["to"])) if not bool(pd.get("back", false)) else {}}),
@@ -221,6 +224,16 @@ func _last_item(sim) -> Variant:
 		return null                       # only when a handful is left: the question is about the LAST corn
 	var li: Dictionary = sim.last_item(sim.area)
 	return null if li.is_empty() else {"kind": li["kind"], "pos": _v(li["pos"])}
+
+
+func _nearby_golden(sim) -> Array:
+	var out: Array = []
+	for p: Dictionary in sim.world.plants_near(sim.area, sim.pos, 12.0):
+		if not p["cut"] and AreaGen.is_golden(sim.world.info(sim.area), int(p["i"])):
+			out.append({"uid": str(p["uid"]), "pos": _v(p["pos"]), "d": snappedf(sim.pos.distance_to(p["pos"]), 0.01)})
+			if out.size() >= 4:
+				break
+	return out
 
 
 func _upgrades_block(sim) -> Array:

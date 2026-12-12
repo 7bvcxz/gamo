@@ -93,6 +93,13 @@ func handle(ev: Dictionary) -> void:
 			for i in n:
 				_flight(view.player_view() + Vector2(20.0, -44.0), "sale", "corn/drop", to_at + Vector2(0.0, -16.0), 0.05 * float(i))
 			_popup("+" + str(ev.get("text", "$")), to_at + Vector2(0.0, -58.0), "money")
+		"golden_pickup":
+			_flight(at, "pickup", "corn/drop")
+			_popup("+1", view.player_view() + Vector2(0.0, -96.0), "golden")
+		"golden_milestone":
+			_popup("+1", view.player_view() + Vector2(0.0, -96.0), "golden")
+		"golden_drop":
+			_bounce(at, view._to_view(ev.get("ear", ev.get("pos", Vector2.ZERO))), int(ev.get("id", -1)))
 		"area_cleared":
 			_gate(view.player_view())              # the same expanding ring as a gate opening, at the player: this area is DONE
 			_popup("CLEARED", view.player_view() + Vector2(0.0, -86.0), "corn")
@@ -370,7 +377,7 @@ func _draw() -> void:
 	for p: Dictionary in popups:
 		var pu: float = float(p["t"])
 		var rise: float = Anim.ease_out_cubic(pu) * 30.0
-		var col: Color = Color("#fff3c4") if p["kind"] == "corn" else Color("#d8f5a0")
+		var col: Color = Color("#fff3c4") if p["kind"] == "corn" else (Color("#ffd23f") if p["kind"] == "golden" else Color("#d8f5a0"))
 		var a2: float = Anim.envelope(pu, 0.1, 0.4)
 		var pos: Vector2 = (p["at"] as Vector2) + Vector2(0.0, -rise)
 		var pop: float = Anim.ease_out_back(minf(pu * 4.0, 1.0))

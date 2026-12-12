@@ -107,6 +107,25 @@ static func plant_pos(info: Dictionary, i: int) -> Vector2:
 	return Vector2(float(info["origin"].x + cell.x) + 0.5 + jx, float(info["origin"].y + cell.y) + 0.5 + jy)
 
 
+## Is plant `i` this area's golden plant of its block? One per block of GOLDEN.period ids, at a stable hashed place in the block.
+static func is_golden(info: Dictionary, i: int) -> bool:
+	var period: int = int(Defs.GOLDEN["period"])
+	var block: int = i / period
+	return i % period == stable_hash(int(info["seed"]) ^ int(Defs.GOLDEN["salt"]), block) % period
+
+
+## How many golden plants an area holds: one per COMPLETE block, plus one if the last partial block's chosen id exists. Exact.
+static func golden_count(info: Dictionary) -> int:
+	var period: int = int(Defs.GOLDEN["period"])
+	var count: int = int(info["count"])
+	var full: int = count / period
+	var n: int = full
+	var rem: int = count % period
+	if rem > 0 and stable_hash(int(info["seed"]) ^ int(Defs.GOLDEN["salt"]), full) % period < rem:
+		n += 1
+	return n
+
+
 ## Stable global id for a plant: survives saves, chunking and area order.
 static func uid(area_id: int, i: int) -> int:
 	return (area_id << 40) | i

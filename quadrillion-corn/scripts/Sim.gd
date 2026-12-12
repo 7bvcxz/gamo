@@ -46,6 +46,12 @@ var completed: Dictionary = {}          # area -> true once the player has left 
 var sell_cd: int = 0                    # ticks until the sell point may sell again (never saved)
 var sales: int = 0                      # sale transactions this session (debug/metrics)
 var blocked_ticks: int = 0              # ticks the basket has been full with an ear in reach (drives the sell hint)
+var golden: int = 0                     # golden corn held: a SEPARATE inventory (no basket capacity, never sold, only spent on talents)
+var golden_earned: int = 0              # golden corn ever granted (held + spent on active talents == earned: an invariant)
+var golden_sources: Dictionary = {}     # provenance id -> true: "plant:<uid>", "milestone:<area>:<k>", "area:<name>" -- each pays exactly once
+var golden_drops: Array = []            # golden ears lying on the ground: {id, area, uid, pos}
+var talents: Dictionary = {}            # learned talent ids
+var sale_count: int = 0                 # sale transactions ever (the Critical Sale talent is counted on it: deterministic, no luck)
 var cleared: Dictionary = {}            # area -> true once ALL its corn was picked up; its reward was granted then, exactly once
 var keys: int = 0                       # keys granted by area rewards (the tutorial's own key is has_key)
 var unlocks: Dictionary = {}            # golden / robot / ... reward ids granted (later steps read them)
@@ -126,6 +132,8 @@ func step() -> void:
 			facing_right = _move.x > 0.0
 	_run_harvest()
 	_run_pickup()
+	_run_golden_pickup()
+	_run_magnet()
 	_run_gate()
 	_run_pads()
 	_run_sell()
@@ -158,6 +166,11 @@ func cut_plant(i: int) -> bool:
 	var landed := Vector2(clampf(at.x + 0.18, lo.x, hi.x), clampf(at.y + 0.22, lo.y, hi.y))
 	_add_drop({"id": next_drop_id, "area": area, "uid": uid, "pos": landed})
 	next_drop_id += 1
+	if AreaGen.is_golden(inf, i):
+		# the golden ear is a BONUS beside the normal one: area accounting (cut/picked/capacity) never sees it
+		golden_drops.append({"id": next_drop_id, "area": area, "uid": uid, "pos": landed + Vector2(-0.14, -0.12)})
+		emit({"t": "golden_drop", "pos": at, "uid": uid, "id": next_drop_id, "ear": landed + Vector2(-0.14, -0.12), "area": area})
+		next_drop_id += 1
 	emit({"t": "drop", "pos": at, "uid": uid, "id": next_drop_id - 1, "ear": landed, "area": area})
 	return true
 
@@ -175,6 +188,7 @@ func pick_up(drop_id: int) -> bool:
 	picked[d["area"]] = int(picked.get(d["area"], 0)) + 1   # credited to the area it grew in, once
 	emit({"t": "pickup", "pos": d["pos"], "n": 1, "id": drop_id, "area": d["area"], "tool": String(equipped["pickup"]), "from": pos})
 	_check_key()
+	_check_milestones(String(d["area"]))
 	_check_cleared(String(d["area"]))
 	return true
 
@@ -192,6 +206,7 @@ func bank(drop_id: int) -> bool:
 	picked[d["area"]] = int(picked.get(d["area"], 0)) + 1
 	emit({"t": "pickup", "pos": d["pos"], "n": 1, "id": drop_id, "area": d["area"], "banked": true, "tool": String(equipped["pickup"]), "from": pos})
 	_check_key()
+	_check_milestones(String(d["area"]))
 	_check_cleared(String(d["area"]))
 	return true
 
@@ -297,6 +312,129 @@ func _check_key() -> void:
 ## An area is CLEARED when every one of its corn has been PICKED UP (not merely harvested, not merely sold). Clearing records
 ## it and grants its reward EXACTLY ONCE (`cleared` is saved and is the only record: re-entering, reloading or re-picking can
 ## never grant it again). The tutorial's own reward is its key (_check_key); here it only counts as cleared so farm_1 unlocks.
+## Golden ears are collected the moment they are within pickup reach (they are rare; no cooldown, no capacity).
+func _run_golden_pickup() -> void:
+	if not auto_work or golden_drops.is_empty():
+		return
+	var reach: float = float(stat("pickup_range"))
+	for k in range(golden_drops.size() - 1, -1, -1):
+		var g: Dictionary = golden_drops[k]
+		if g["area"] == area and (g["pos"] as Vector2).distance_to(pos) <= reach:
+			golden_drops.remove_at(k)
+			_grant_golden("plant:%d" % int(g["uid"]), 1)
+			emit({"t": "golden_pickup", "pos": g["pos"], "id": g["id"], "uid": int(g["uid"]), "area": area})
+
+
+## Grants golden corn for a provenance id, EXACTLY ONCE per id (a reload, a revisit or a second collector can never pay it twice).
+func _grant_golden(source: String, n: int) -> bool:
+	if golden_sources.has(source):
+		return false
+	golden_sources[source] = true
+	golden += n
+	golden_earned += n
+	idle_ticks = 0
+	return true
+
+
+## A milestone grant for every `milestone_every` corn picked up in an area (retroactive if a pickup skipped one): a deterministic
+## safety net so progress never depends on finding a golden plant.
+func _check_milestones(name: String) -> void:
+	if name == "tutorial":
+		return
+	var k: int = int(picked.get(name, 0)) / int(Defs.GOLDEN["milestone_every"])
+	for j in range(1, k + 1):
+		if _grant_golden("milestone:%s:%d" % [name, j], 1):
+			emit({"t": "golden_milestone", "pos": pos, "area": name, "k": j})
+
+
+## Talents: learn (spends golden) and unlearn (refunds it) -- both reversible, both exact.
+func learn(id: String) -> bool:
+	var t: Dictionary = _talent(id)
+	if t.is_empty() or talents.has(id) or golden < int(t["cost"]):
+		return false
+	golden -= int(t["cost"])
+	talents[id] = true
+	if id == "factory":
+		unlocks["factory"] = 1
+	emit({"t": "talent", "id": id, "on": true})
+	return true
+
+
+func forget(id: String) -> bool:
+	var t: Dictionary = _talent(id)
+	if t.is_empty() or not talents.has(id):
+		return false
+	talents.erase(id)
+	golden += int(t["cost"])
+	if id == "factory":
+		unlocks.erase("factory")
+	emit({"t": "talent", "id": id, "on": false})
+	return true
+
+
+func _talent(id: String) -> Dictionary:
+	for t: Dictionary in Defs.TALENTS:
+		if t["id"] == id:
+			return t
+	return {}
+
+
+func talent_spent() -> int:
+	var n: int = 0
+	for id in talents:
+		n += int(_talent(String(id)).get("cost", 0))
+	return n
+
+
+## Magnet (talent): ears and golden ears near the player drift toward them. Bounded per tick; positions stay real (saved).
+func _run_magnet() -> void:
+	if not auto_work or not talents.has("magnet"):
+		return
+	var moved: int = 0
+	var lo: Vector2i = _cell_of(pos - Vector2(Defs.MAGNET_RANGE, Defs.MAGNET_RANGE))
+	var hi: Vector2i = _cell_of(pos + Vector2(Defs.MAGNET_RANGE, Defs.MAGNET_RANGE))
+	var todo: Array = []
+	for cy in range(lo.y, hi.y + 1):
+		for cx in range(lo.x, hi.x + 1):
+			if _drop_cells.has(Vector2i(cx, cy)):
+				for id: int in _drop_cells[Vector2i(cx, cy)]:
+					todo.append(id)
+	todo.sort()
+	for id: int in todo:
+		if moved >= Defs.MAGNET_MAX_PER_TICK:
+			break
+		var d: Dictionary = drop_by_id(id)
+		if d.is_empty() or d["area"] != area:
+			continue
+		var dist: float = (d["pos"] as Vector2).distance_to(pos)
+		if dist > Defs.MAGNET_RANGE or dist < 0.45:
+			continue
+		var np: Vector2 = (d["pos"] as Vector2).move_toward(pos, Defs.MAGNET_STEP)
+		_relocate_drop(d, np)
+		moved += 1
+	for g: Dictionary in golden_drops:
+		if moved >= Defs.MAGNET_MAX_PER_TICK:
+			break
+		if g["area"] == area and (g["pos"] as Vector2).distance_to(pos) <= Defs.MAGNET_RANGE and (g["pos"] as Vector2).distance_to(pos) > 0.45:
+			g["pos"] = (g["pos"] as Vector2).move_toward(pos, Defs.MAGNET_STEP)
+			moved += 1
+
+
+func _relocate_drop(d: Dictionary, np: Vector2) -> void:
+	var c0: Vector2i = _cell_of(d["pos"])
+	var c1: Vector2i = _cell_of(np)
+	d["pos"] = np
+	if c0 != c1:
+		if _drop_cells.has(c0):
+			_drop_cells[c0].erase(int(d["id"]))
+			if (_drop_cells[c0] as Array).is_empty():
+				_drop_cells.erase(c0)
+		if _drop_cells.has(c1):
+			_drop_cells[c1].append(int(d["id"]))
+		else:
+			_drop_cells[c1] = [int(d["id"])]
+
+
 func _check_cleared(name: String) -> void:
 	if cleared.has(name):
 		return
@@ -306,7 +444,9 @@ func _check_cleared(name: String) -> void:
 	idle_ticks = 0
 	var rw: Dictionary = Areas.reward_of(name)
 	if name != "tutorial":
-		_grant(rw)
+		var rw2: Dictionary = rw.duplicate()
+		rw2["_area"] = name
+		_grant(rw2)
 	_apply_levels()
 	emit({"t": "area_cleared", "area": name, "reward": rw, "pos": pos})
 
@@ -323,7 +463,9 @@ func _grant(rw: Dictionary) -> void:
 				var cur: Dictionary = Stats.tool_of(String(equipped[t["slot"]]))
 				if cur.is_empty() or int(t["tier"]) > int(cur["tier"]):
 					equipped[t["slot"]] = id
-		"golden", "robot":
+		"golden":
+			_grant_golden("area:%s" % String(rw.get("_area", "")), int(rw.get("n", 1)))
+		"robot":
 			unlocks[String(rw["kind"])] = int(unlocks.get(String(rw["kind"]), 0)) + int(rw.get("n", 1))
 		_:
 			pass                                    # "bonus" is applied by _apply_levels from `cleared`
@@ -480,6 +622,29 @@ func _run_harvest() -> void:
 
 ## Up to `n` standing plants for one action: the plant already being worked on first (so a target is not changed
 ## mid-plant), then the nearest others (plants_near is nearest first, then by id: the choice is stable).
+## Overkill: the excess damage hits up to OVERKILL_MAX_TARGETS standing plants within OVERKILL_RANGE of the cut one, each for the
+## whole excess. A plant it kills spills NOTHING further (one level only), so a chain can never run away; whatever does not find a
+## neighbour is discarded and counted like before.
+func _overkill(at: Vector2, excess: int, source_uid: int) -> void:
+	var hit: int = 0
+	for q: Dictionary in world.plants_near(area, at, Defs.OVERKILL_RANGE):
+		if hit >= Defs.OVERKILL_MAX_TARGETS:
+			break
+		if q["cut"] or int(q["uid"]) == source_uid:
+			continue
+		hit += 1
+		var qu: int = int(q["uid"])
+		var left: int = hp_of(qu) - excess
+		emit({"t": "hit", "pos": q["pos"], "uid": qu, "variant": int(q["variant"]), "hp": maxi(left, 0), "max": int(Defs.AREAS[area]["hp"]), "dmg": excess, "spill": true})
+		if left > 0:
+			hp_left[qu] = left
+		else:
+			hp_left.erase(qu)
+			cut_plant(int(q["i"]))
+	if hit == 0:
+		wasted_damage += excess
+
+
 func _choose_plants(n: int) -> Array:
 	var out: Array = []
 	var near: Array = world.plants_near(area, pos, float(stat("harvest_range")))
@@ -513,7 +678,10 @@ func _land_hit() -> void:
 		var hp: int = hp_of(uid)
 		var left: int = hp - dmg
 		if left < 0:
-			wasted_damage += -left          # damage beyond the plant's HP is discarded: no hidden bonus (design/PROGRESSION.md)
+			if talents.has("overkill"):
+				_overkill(at, -left, uid)        # the talent turns the excess into damage on the neighbours (never recurses further)
+			else:
+				wasted_damage += -left          # damage beyond the plant's HP is discarded: no hidden bonus (design/PROGRESSION.md)
 		emit({"t": "hit", "pos": at, "uid": uid, "variant": int(t["variant"]), "hp": maxi(left, 0), "max": int(Defs.AREAS[area]["hp"]), "dmg": dmg})
 		if left > 0:
 			hp_left[uid] = left
@@ -571,7 +739,8 @@ func sell(unit_cents: int = -1) -> int:
 		return 0
 	if unit_cents < 0:
 		unit_cents = int(stat("corn_price"))            # the price paid for one ear: Corn Price level (+ modifiers)
-	var value: Dictionary = Num.mul(carried, unit_cents, Defs.MONEY_MAX)
+	var crit: bool = talents.has("critical") and (sale_count + 1) % Defs.CRIT_EVERY == 0
+	var value: Dictionary = Num.mul(carried, unit_cents * (Defs.CRIT_MULT if crit else 1), Defs.MONEY_MAX)
 	if not value["ok"]:
 		return -1
 	var wallet: Dictionary = Num.add(money, int(value["v"]), Defs.MONEY_MAX)
@@ -581,12 +750,13 @@ func sell(unit_cents: int = -1) -> int:
 	if not total["ok"]:
 		return -1
 	var n_sold: int = carried
+	sale_count += 1
 	money = int(wallet["v"])
 	sold = int(total["v"])
 	carried = 0
 	idle_ticks = 0
 	blocked_ticks = 0
-	emit({"t": "sale", "pos": pos, "text": Fmt.money(int(value["v"])), "n": n_sold, "cents": int(value["v"]), "unit": unit_cents, "to": sell_point(area)})
+	emit({"t": "sale", "pos": pos, "text": Fmt.money(int(value["v"])), "n": n_sold, "cents": int(value["v"]), "unit": unit_cents, "crit": crit, "to": sell_point(area)})
 	return int(value["v"])
 
 
@@ -767,6 +937,14 @@ func check_invariants() -> Array:
 	for id in owned:
 		if Stats.tool_of(String(id)).is_empty():
 			bad.append("owned tool %s does not exist" % id)
+	if golden < 0 or golden_earned < 0 or golden + talent_spent() != golden_earned:
+		bad.append("golden corn: held %d + spent on talents %d != earned %d" % [golden, talent_spent(), golden_earned])
+	for tid in talents:
+		if _talent(String(tid)).is_empty():
+			bad.append("talent %s does not exist" % tid)
+	for g: Dictionary in golden_drops:
+		if golden_sources.has("plant:%d" % int(g["uid"])):
+			bad.append("a golden ear on the ground (plant %d) has already been paid" % int(g["uid"]))
 	for a in cleared:
 		if not Defs.AREAS.has(a) or int(picked.get(a, 0)) < int(Defs.AREAS[a]["count"]):
 			bad.append("area %s is marked cleared but not all its corn was picked up" % a)
@@ -831,6 +1009,12 @@ func adopt(other: Object) -> void:
 	equipped = other.equipped
 	cleared = other.cleared
 	keys = other.keys
+	golden = other.golden
+	golden_earned = other.golden_earned
+	golden_sources = other.golden_sources
+	golden_drops = other.golden_drops
+	talents = other.talents
+	sale_count = other.sale_count
 	unlocks = other.unlocks
 	pad_cd = 30
 	_apply_levels()
@@ -885,4 +1069,4 @@ func drain_events() -> Array:
 ## A fingerprint of everything that matters, for determinism tests. Floats are
 ## quantised first so the number means "same state", not "same bit pattern".
 func state_hash() -> int:
-	return hash([tick, area, int(round(pos.x * 1000.0)), int(round(pos.y * 1000.0)), money, carried, sold, banked, picked, drops.size(), world.cut_count, levels, hp_left, key_awarded, has_key, gates_open, completed, owned, equipped, cleared, keys, unlocks])
+	return hash([tick, area, int(round(pos.x * 1000.0)), int(round(pos.y * 1000.0)), money, carried, sold, banked, picked, drops.size(), world.cut_count, levels, hp_left, key_awarded, has_key, gates_open, completed, owned, equipped, cleared, keys, unlocks, golden, golden_earned, talents, sale_count, golden_drops.size()])
