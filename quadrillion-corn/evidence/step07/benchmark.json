@@ -1,0 +1,81 @@
+{
+ "env": {
+  "cpu": "AMD Ryzen 7 H 255 w/ Radeon 780M Graphics",
+  "cores": 16,
+  "load": [
+   14.71,
+   11.77,
+   8.5
+  ],
+  "renderer": "headless Chromium software GL",
+  "phone": false
+ },
+ "bench": {
+  "phone_640x360": {
+   "frame_p95_ms": 40.0989990234375,
+   "process_p50": 5.7,
+   "process_p95": 6.6,
+   "rebuild_max_ms": 2.4,
+   "nodes": 399,
+   "draw_calls": 96,
+   "objects": 1677,
+   "texture_mem_MB": 18.8,
+   "built_items": 2003
+  },
+  "phone_844x390": {
+   "frame_p95_ms": 51.5,
+   "process_p50": 6,
+   "process_p95": 9.5,
+   "rebuild_max_ms": 2.6,
+   "nodes": 399,
+   "draw_calls": 97,
+   "objects": 1824,
+   "texture_mem_MB": 21.8,
+   "built_items": 2127
+  },
+  "phone_915x412": {
+   "frame_p95_ms": 57.7000007629395,
+   "process_p50": 6,
+   "process_p95": 6.8,
+   "rebuild_max_ms": 2.2,
+   "nodes": 399,
+   "draw_calls": 97,
+   "objects": 1967,
+   "texture_mem_MB": 23.2,
+   "built_items": 2251
+  },
+  "ultrawide_1260x540": {
+   "frame_p95_ms": 92.5,
+   "process_p50": 5.8,
+   "process_p95": 7.6,
+   "rebuild_max_ms": 2.4,
+   "nodes": 399,
+   "draw_calls": 97,
+   "objects": 2002,
+   "texture_mem_MB": 32.9,
+   "built_items": 2314
+  },
+  "tablet_1024x768": {
+   "frame_p95_ms": 109.099998474121,
+   "process_p50": 6.2,
+   "process_p95": 7.4,
+   "rebuild_max_ms": 2.2,
+   "nodes": 421,
+   "draw_calls": 116,
+   "objects": 2085,
+   "texture_mem_MB": 36.5,
+   "built_items": 2127
+  },
+  "desktop_1280x720": {
+   "frame_p95_ms": 121.599998474121,
+   "process_p50": 5.9,
+   "process_p95": 6.9,
+   "rebuild_max_ms": 2.1,
+   "nodes": 399,
+   "draw_calls": 92,
+   "objects": 1681,
+   "texture_mem_MB": 41,
+   "built_items": 2003
+  }
+ }
+}

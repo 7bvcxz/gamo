@@ -11,6 +11,7 @@ const Sim = preload("res://scripts/Sim.gd")
 const ArtCheck = preload("res://scripts/ArtCheck.gd")
 const WorldView = preload("res://scripts/WorldView.gd")
 const HudLib = preload("res://scripts/Hud.gd")
+const Store = preload("res://scripts/SaveStore.gd")
 
 var sim: Sim = Sim.new()
 var _acc: float = 0.0
@@ -32,6 +33,17 @@ var _dev_move: Variant = null     # dev bridge: a fixed stick vector for the bro
 var _frame_ms: PackedFloat32Array = PackedFloat32Array()
 var _last_frame_usec: int = 0
 var _label: Label
+## Persistence is on everywhere except under the test runner (QC_NO_SAVE), so a test
+## never reads or leaves behind the developer's own save.
+var persist: bool = not OS.has_environment("QC_NO_SAVE")
+var _save_t: float = 0.0
+var _block_save: bool = false      # dev: after a deliberate corruption, nothing may overwrite the damaged file
+var saves: int = 0
+var save_ok: bool = true
+var save_bytes: int = 0
+var load_status: String = "none"
+var load_error: String = ""
+var _saved_area: String = ""
 ## What each simulation event sounds like (the speakers answer events, never state).
 const EVENT_SOUND := {"step": "step", "hit": "hit", "swing": "swing", "drop": "drop", "pickup": "pickup", "sale": "sale", "key": "key", "gate_open": "gate", "upgrade": "upgrade", "process": "pop"}
 var _dev_rng := RandomNumberGenerator.new()
@@ -49,6 +61,7 @@ func _ready() -> void:
 	add_child(hud)
 	hud.bind(sim)
 	view.fx.landed.connect(_on_landed)
+	hud.reset_confirmed.connect(_reset_game)
 	# The development marker: small, bottom-left, on the HUD's own layer
 	_label = Label.new()
 	_label.add_theme_color_override("font_color", Color(1.0, 0.95, 0.75, 0.85))
@@ -59,6 +72,7 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_place_label)
 	_place_label()
 	_install_web_hooks()
+	_load_game()
 
 
 func _process(_delta: float) -> void:
@@ -89,6 +103,10 @@ func _process(_delta: float) -> void:
 	view.update(_delta, get_viewport_rect().size)
 	hud.refresh(view.player_screen())
 	_poll_web(_delta)
+	_save_t += _delta
+	if _save_t >= Defs.AUTOSAVE_SECONDS or sim.area != _saved_area:
+		_saved_area = sim.area
+		save_now("autosave")
 	_poll_dev()
 	_publish_t += _delta
 	if _publish_t >= 0.1:
@@ -106,6 +124,10 @@ func _dispatch(events: Array) -> void:
 	if audio != null:
 		audio.listener = sim.pos
 	for ev: Dictionary in events:
+		if ev["t"] == "drop" and ev.has("uid"):
+			view.on_plant_cut(int(ev["uid"]))
+		if ev["t"] == "key":
+			_save_t = Defs.AUTOSAVE_SECONDS          # an important thing happened: save now
 		view.on_event(ev)
 		view.fx.handle(ev)
 		var sname: String = EVENT_SOUND.get(ev["t"], "")
@@ -122,6 +144,52 @@ func _audio() -> Node:
 
 func _on_landed(kind: String) -> void:
 	hud.pulse_carry()
+
+
+## Loads the save if there is one. A damaged file is REFUSED and kept (quarantined),
+## the player is told, and a fresh game starts: never a silent reset.
+func _load_game() -> void:
+	if not persist:
+		load_status = "disabled"
+		return
+	var r: Dictionary = Store.load_file()
+	load_status = r["status"]
+	load_error = r["error"]
+	match r["status"]:
+		"ok":
+			sim.adopt(r["sim"])
+			hud.notify("Game loaded")
+		"recovered":
+			sim.adopt(r["sim"])
+			hud.notify("Save was damaged - restored the previous one")
+		"corrupt":
+			Store.quarantine()
+			hud.notify("Save could not be read - a copy was kept; new game")
+	view.enter_area(sim.area)
+	hud.layout()
+	_saved_area = sim.area
+
+
+func save_now(_why: String = "") -> bool:
+	if not persist or _block_save:
+		return false
+	var text: String = Store.encode(sim)
+	save_ok = Store.write_atomic(Defs.SAVE_FILE, text)
+	save_bytes = text.length()
+	saves += 1
+	_save_t = 0.0
+	return save_ok
+
+
+func _reset_game() -> void:
+	if persist:
+		Store.erase()
+	sim.reset()
+	view.enter_area(sim.area)
+	hud.layout()
+	_saved_area = sim.area
+	hud.notify("New game")
+	load_status = "reset"
 
 
 func _command() -> Vector2:
@@ -167,6 +235,8 @@ func snapshot() -> Dictionary:
 		"hud": hud.rects(),
 		"player_screen": [view.player_screen().x, view.player_screen().y],
 		"audio": _audio_stats(),
+		"save": {"saves": saves, "ok": save_ok, "bytes": save_bytes, "load": load_status, "load_error": load_error, "file": FileAccess.file_exists(Defs.SAVE_FILE), "files": _user_files()},
+		"ledger": {"money": sim.money, "carried": sim.carried, "sold": sim.sold, "picked": sim.picked, "cut": sim.world.cut_count, "drops": sim.drops.size(), "bad": sim.check_invariants()},
 		"fx": {"alive": view.fx.alive(), "stats": view.fx.stats, "suppressed": view.suppressed.size()},
 		"player": [sim.pos.x, sim.pos.y],
 		"player_view": [view._to_view(sim.pos).x, view._to_view(sim.pos).y],
@@ -178,6 +248,11 @@ func snapshot() -> Dictionary:
 		"chunks_built": sim.world.chunks_built,
 		"band_nodes": view.band_nodes,
 		"nodes": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+		"mem_static": int(Performance.get_monitor(Performance.MEMORY_STATIC)),
+		"object_count": int(Performance.get_monitor(Performance.OBJECT_COUNT)),
+		"resource_count": int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)),
+		"orphans": int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),
+		"ticks": sim.tick,
 		"draw_calls": int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)),
 		"objects": int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)),
 		"texture_mem": int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)),
@@ -218,6 +293,7 @@ func _poll_web(delta: float) -> void:
 	if cancel != _cancel_seen:
 		_cancel_seen = cancel
 		hud.cancel_all()
+		save_now("background")          # the tab went away: checkpoint
 	_metrics_t += delta
 	if _metrics_t < 0.25:
 		return
@@ -286,6 +362,30 @@ func _apply_dev(json: String) -> void:
 			sim.emit(_resolve_event(e))
 	if d.has("stress"):
 		_stress(int(d["stress"]))
+	if d.has("cut_near"):
+		var made: int = 0
+		for p: Dictionary in sim.world.plants_near(sim.area, sim.pos, 12.0):
+			if made >= int(d["cut_near"]):
+				break
+			if not p["cut"] and sim.cut_plant(int(p["i"])):
+				made += 1
+	if d.get("pickup_all", false):
+		for dr: Dictionary in sim.drops.duplicate():
+			sim.pick_up(int(dr["id"]))
+	if d.get("sell", false):
+		sim.sell(100)
+	if d.get("save_now", false):
+		save_now("dev")
+	if d.get("corrupt_save", false):
+		_block_save = true
+		var fh := FileAccess.open(Defs.SAVE_FILE, FileAccess.WRITE)
+		fh.store_string("{\"schema\": 1, \"this was damaged")
+		fh.close()
+		var fb := FileAccess.open(Defs.SAVE_FILE + ".bak", FileAccess.WRITE)
+		fb.store_string("garbage")
+		fb.close()
+	if d.get("reload_game", false):
+		_load_game()
 	if d.has("mute"):
 		var au: Node = _audio()
 		if au != null:
@@ -335,6 +435,15 @@ func _percentile(sorted: Array, q: float) -> float:
 	if sorted.is_empty():
 		return 0.0
 	return float(sorted[mini(sorted.size() - 1, int(float(sorted.size()) * q))])
+
+
+func _user_files() -> Array:
+	var out: Array = []
+	var dir := DirAccess.open("user://")
+	if dir != null:
+		for f in dir.get_files():
+			out.append(f)
+	return out
 
 
 func _audio_stats() -> Dictionary:

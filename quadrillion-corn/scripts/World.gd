@@ -14,6 +14,8 @@ const AreaGen = preload("res://scripts/AreaGen.gd")
 var _infos: Dictionary = {}        # area name -> AreaGen.area_info
 var _cache: Dictionary = {}        # "area:cx:cy" -> Array of plant dicts
 var _lru: Array = []               # keys, oldest first
+var cut: Dictionary = {}           # "area:cx:cy" -> PackedByteArray bitset (1 = cut) | true when the whole chunk is cut
+var cut_count: Dictionary = {}     # area -> how many plants are cut
 var chunks_built: int = 0          # how many chunk builds, ever (tests and the benchmark read it)
 
 
@@ -50,7 +52,8 @@ func chunk(area: String, cx: int, cy: int) -> Array:
 			var i: int = AreaGen.plant_in_cell(inf, x, y)
 			if i >= 0:
 				out.append({"i": i, "uid": AreaGen.uid(int(inf["id"]), i), "cell": Vector2i(x, y),
-					"pos": AreaGen.plant_pos(inf, i), "variant": AreaGen.stable_hash(int(inf["seed"]), i + 77) % 3})
+					"pos": AreaGen.plant_pos(inf, i), "variant": AreaGen.stable_hash(int(inf["seed"]), i + 77) % 3,
+					"cut": is_cut(area, Vector2i(x, y))})
 	chunks_built += 1
 	_cache[key] = out
 	_lru.append(key)
@@ -93,6 +96,97 @@ func plants_near(area: String, centre: Vector2, radius: float) -> Array:
 	found.sort_custom(func(a, b): return (a["pos"] as Vector2).distance_squared_to(centre) < (b["pos"] as Vector2).distance_squared_to(centre) or \
 		((a["pos"] as Vector2).distance_squared_to(centre) == (b["pos"] as Vector2).distance_squared_to(centre) and a["i"] < b["i"]))
 	return found
+
+
+# --- what has been done to the plants (sparse) ----------------------------------------------
+## Plants are never stored; what happens to them is. A chunk that has seen a cut
+## keeps ONE BIT per cell (Defs.CHUNK^2 bits, 8 bytes at 8x8), nothing for a chunk
+## that has not, and a chunk whose every plant is cut is compacted to `true`. No
+## array of `count` anything exists at any scale.
+
+static func _ckey(area: String, cx: int, cy: int) -> String:
+	return "%s:%d:%d" % [area, cx, cy]
+
+
+func is_cut(area: String, cell: Vector2i) -> bool:
+	var key: String = _ckey(area, cell.x / Defs.CHUNK, cell.y / Defs.CHUNK)
+	if not cut.has(key):
+		return false
+	var v: Variant = cut[key]
+	if v is bool:
+		return true
+	var bit: int = (cell.y % Defs.CHUNK) * Defs.CHUNK + (cell.x % Defs.CHUNK)
+	return ((v as PackedByteArray)[bit >> 3] >> (bit & 7)) & 1 == 1
+
+
+## Marks the plant with this id cut. False if it does not exist or already is
+## (a plant is cut exactly once).
+func cut_plant(area: String, i: int) -> bool:
+	var inf: Dictionary = _infos[area]
+	if i < 0 or i >= int(inf["count"]):
+		return false
+	var cell: Vector2i = AreaGen.cell_of_plant(inf, i)
+	if is_cut(area, cell):
+		return false
+	var cx: int = cell.x / Defs.CHUNK
+	var cy: int = cell.y / Defs.CHUNK
+	var key: String = _ckey(area, cx, cy)
+	if not cut.has(key):
+		var bytes := PackedByteArray()
+		bytes.resize((Defs.CHUNK * Defs.CHUNK + 7) / 8)
+		cut[key] = bytes
+	var bits: PackedByteArray = cut[key]
+	var bit: int = (cell.y % Defs.CHUNK) * Defs.CHUNK + (cell.x % Defs.CHUNK)
+	bits[bit >> 3] = bits[bit >> 3] | (1 << (bit & 7))
+	cut[key] = bits
+	cut_count[area] = int(cut_count.get(area, 0)) + 1
+	_cache.erase(key)
+	_lru.erase(key)
+	_compact(area, cx, cy)
+	return true
+
+
+## Plants a chunk holds (how many the generator put in it).
+func chunk_plants(area: String, cx: int, cy: int) -> int:
+	var inf: Dictionary = _infos[area]
+	var n: int = 0
+	for y in range(cy * Defs.CHUNK, mini((cy + 1) * Defs.CHUNK, int(inf["h"]))):
+		for x in range(cx * Defs.CHUNK, mini((cx + 1) * Defs.CHUNK, int(inf["w"]))):
+			if AreaGen.plant_in_cell(inf, x, y) >= 0:
+				n += 1
+	return n
+
+
+func _compact(area: String, cx: int, cy: int) -> void:
+	var key: String = _ckey(area, cx, cy)
+	var v: Variant = cut[key]
+	if v is bool:
+		return
+	var set_bits: int = 0
+	for b: int in (v as PackedByteArray):
+		for k in 8:
+			set_bits += (b >> k) & 1
+	if set_bits >= chunk_plants(area, cx, cy):
+		cut[key] = true
+
+
+## Cut plants in an area, by counting the sparse structure (not a running tally,
+## so a loaded save can be checked against it).
+func count_cut(area: String) -> int:
+	var n: int = 0
+	var prefix: String = area + ":"
+	for key: String in cut:
+		if not key.begins_with(prefix):
+			continue
+		var parts: PackedStringArray = key.split(":")
+		var v: Variant = cut[key]
+		if v is bool:
+			n += chunk_plants(area, int(parts[1]), int(parts[2]))
+		else:
+			for b: int in (v as PackedByteArray):
+				for k in 8:
+					n += (b >> k) & 1
+	return n
 
 
 # --- collision --------------------------------------------------------------------

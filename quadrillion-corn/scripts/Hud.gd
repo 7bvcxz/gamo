@@ -13,6 +13,7 @@ const HudStyle = preload("res://scripts/HudStyle.gd")
 const StickLib = preload("res://scripts/Stick.gd")
 
 signal upgrade_toggled(open: bool)
+signal reset_confirmed
 
 var stick: StickLib = StickLib.new()
 var panel_open: bool = false
@@ -39,6 +40,11 @@ var _canvas: Node2D
 var _font: Font = ThemeDB.fallback_font
 var _owned: Dictionary = {}
 var r_sound: Rect2
+var r_reset: Rect2
+var r_reset_hit: Rect2
+var _reset_armed_msec: int = -1
+var _notice: String = ""
+var _notice_until_msec: int = 0
 var r_sound_hit: Rect2
 var _pulse: float = 0.0                # touch index -> "upgrade" | "close"
 var _dirty: bool = true
@@ -126,6 +132,8 @@ func layout() -> void:
 	r_close_hit = _hit_pad(r_close)
 	r_sound = Rect2(r_close.position.x - 100.0, r_close.position.y, 94.0, 26.0)
 	r_sound_hit = _hit_pad(r_sound)
+	r_reset = Rect2(r_sound.position.x - 100.0, r_sound.position.y, 94.0, 26.0)
+	r_reset_hit = _hit_pad(r_reset)
 	_row_h = row_h
 	_dirty = true
 	if _canvas != null:
@@ -152,6 +160,17 @@ func _sfx(event: String) -> void:
 
 
 ## The basket chip jumps when something lands in it.
+func reset_armed() -> bool:
+	return _reset_armed_msec > 0 and Time.get_ticks_msec() - _reset_armed_msec < int(Defs.RESET_CONFIRM_SECONDS * 1000.0)
+
+
+## A short line at the bottom of the screen (the save was loaded, was unreadable...).
+func notify(text: String, secs: float = 5.0) -> void:
+	_notice = text
+	_notice_until_msec = Time.get_ticks_msec() + int(secs * 1000.0)
+	_redraw()
+
+
 func pulse_carry() -> void:
 	_pulse = 1.0
 	_redraw()
@@ -196,6 +215,12 @@ func _notification(what: int) -> void:
 func refresh(player_screen: Vector2) -> void:
 	if _pulse > 0.0:
 		_pulse = maxf(_pulse - get_process_delta_time() * 4.0, 0.0)
+		_redraw()
+	if _notice != "" and Time.get_ticks_msec() > _notice_until_msec:
+		_notice = ""
+		_redraw()
+	if _reset_armed_msec > 0 and not reset_armed():
+		_reset_armed_msec = -1
 		_redraw()
 	var sig: int = hash([sim.area_picked(), sim.area_total(), sim.money, sim.carried, sim.capacity, panel_open, stick.finger, stick.knob, stick_visible, int(player_screen.x / 2.0), int(player_screen.y / 2.0), sim.area])
 	carry_at = player_screen
@@ -273,6 +298,9 @@ func handle(event: InputEvent) -> bool:
 
 func _press(index: int, pos: Vector2) -> bool:
 	if panel_open:
+		if r_reset_hit.has_point(pos):
+			_owned[index] = "reset"
+			return true
 		if r_sound_hit.has_point(pos):
 			_owned[index] = "sound"
 			return true
@@ -295,7 +323,18 @@ func _release(index: int, pos: Vector2) -> bool:
 	if _owned.has(index):
 		var what: String = _owned[index]
 		_owned.erase(index)
-		if what == "sound" and r_sound_hit.has_point(pos):
+		if what == "reset" and r_reset_hit.has_point(pos):
+			# two taps: the first only arms it (and says so), the second, within a few
+			# seconds, erases. A reset is the one thing here that cannot be undone by play.
+			if _reset_armed_msec > 0 and Time.get_ticks_msec() - _reset_armed_msec < int(Defs.RESET_CONFIRM_SECONDS * 1000.0):
+				_reset_armed_msec = -1
+				set_panel(false)
+				reset_confirmed.emit()
+			else:
+				_reset_armed_msec = Time.get_ticks_msec()
+				_sfx("ui_tap")
+			_redraw()
+		elif what == "sound" and r_sound_hit.has_point(pos):
 			var au: Node = _audio_node()
 			if au != null:
 				au.set_muted(not au.muted)
@@ -331,6 +370,11 @@ func paint(c: Node2D) -> void:
 		c.draw_circle(stick.knob, Defs.STICK_KNOB, HudStyle.STICK_KNOB_FILL)
 	if panel_open:
 		_paint_panel(c)
+	if _notice != "":
+		var nw: float = HudStyle.text_width(_font, _notice, HudStyle.FONT_SMALL) + 24.0
+		var nr := Rect2((view_size.x - nw) * 0.5, view_size.y - 56.0, nw, 26.0)
+		HudStyle.draw_box(c, nr, HudStyle.CHIP_BOX)
+		HudStyle.draw_text(c, _font, Vector2(nr.position.x, nr.position.y + 18.0), _notice, HudStyle.FONT_SMALL, HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, nr.size.x)
 
 
 func _paint_area(c: Node2D) -> void:
@@ -367,6 +411,9 @@ func _paint_panel(c: Node2D) -> void:
 	HudStyle.draw_text(c, _font, Vector2(r_panel.position.x + HudStyle.PAD + 2.0, r_panel.position.y + 25.0), "Upgrades", HudStyle.FONT_TITLE, HudStyle.INK)
 	var au: Node = _audio_node()
 	var is_muted: bool = au != null and au.muted
+	var armed: bool = reset_armed()
+	HudStyle.draw_box(c, r_reset, HudStyle.BUTTON_BOX if armed else HudStyle.BUTTON_OFF_BOX)
+	HudStyle.draw_text(c, _font, Vector2(r_reset.position.x, r_reset.position.y + 19.0), "Tap to erase" if armed else "Reset", HudStyle.FONT_SMALL, Color.WHITE if armed else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_reset.size.x)
 	HudStyle.draw_box(c, r_sound, HudStyle.BUTTON_OFF_BOX if is_muted else HudStyle.BUTTON_BOX)
 	HudStyle.draw_text(c, _font, Vector2(r_sound.position.x, r_sound.position.y + 19.0), "Sound: Off" if is_muted else "Sound: On", HudStyle.FONT_SMALL, HudStyle.INK if is_muted else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r_sound.size.x)
 	HudStyle.draw_box(c, r_close, HudStyle.BUTTON_OFF_BOX)
@@ -402,5 +449,5 @@ func rects() -> Dictionary:
 	return {"area": n.call(r_area), "money": n.call(r_money) if show_money else null, "upgrade": n.call(r_upgrade_hit) if show_upgrade else null,
 		"upgrade_visual": n.call(r_upgrade) if show_upgrade else null,
 		"stick_zone": n.call(stick.zone), "stick": [stick.home.x / view_size.x, stick.home.y / view_size.y, stick.radius / view_size.x],
-		"panel": n.call(r_panel), "close": n.call(r_close_hit), "sound": n.call(r_sound_hit), "stick_visible": stick_visible or forced, "panel_open": panel_open,
+		"panel": n.call(r_panel), "close": n.call(r_close_hit), "sound": n.call(r_sound_hit), "reset": n.call(r_reset_hit), "reset_armed": reset_armed(), "notice": _notice, "stick_visible": stick_visible or forced, "panel_open": panel_open,
 		"stick_vec": [stick.vector.x, stick.vector.y], "stick_active": stick.active(), "css_per_px": css_per_px}

@@ -8,7 +8,10 @@ extends RefCounted
 
 const Defs = preload("res://scripts/Defs.gd")
 const World = preload("res://scripts/World.gd")
+const AreaGen = preload("res://scripts/AreaGen.gd")
 const Iso = preload("res://scripts/Iso.gd")
+const Num = preload("res://scripts/Num.gd")
+const Fmt = preload("res://scripts/Fmt.gd")
 
 var tick: int = 0
 var world: World = World.new()
@@ -22,6 +25,10 @@ var money: int = 0                      # integer cents
 var picked: Dictionary = {}             # area name -> corn picked up from it (credited once)
 var carried: int = 0
 var capacity: int = Defs.START_CAPACITY
+var sold: int = 0                       # corn units sold, ever
+var drops: Array = []                   # corn lying on the ground: {id, area, uid, pos}
+var next_drop_id: int = 1
+var levels: Array = [0, 0, 0, 0, 0, 0, 0, 0]   # one per Defs.UPGRADES entry; prices/effects are Step 11
 var _move: Vector2 = Vector2.ZERO
 var _events: Array = []
 var _since_step: float = 0.0
@@ -65,6 +72,127 @@ func step() -> void:
 			facing_right = _move.x > 0.0
 
 
+# --- the ledger: planted -> dropped -> held -> sold ---------------------------------------------
+## Each corn is exactly one of: still planted, lying on the ground, in the basket,
+## or sold. These are the only operations that move it, each is integer-checked,
+## each happens once, and `check_invariants` states what must always be true.
+## (WHEN they happen -- the auto-harvest and auto-pickup schedulers -- is Step 08.)
+
+## Cuts plant `i` of the current area: it becomes a stump and one real ear lands on
+## the ground. False if there is no such plant or it was already cut.
+func cut_plant(i: int) -> bool:
+	if not world.cut_plant(area, i):
+		return false
+	var inf: Dictionary = world.info(area)
+	var at: Vector2 = AreaGen.plant_pos(inf, i)
+	var uid: int = AreaGen.uid(int(inf["id"]), i)
+	drops.append({"id": next_drop_id, "area": area, "uid": uid, "pos": at + Vector2(0.18, 0.22)})
+	next_drop_id += 1
+	emit({"t": "drop", "pos": at, "uid": uid})
+	return true
+
+
+## Picks the ear `drop_id` up. False (and the ear stays where it is) if there is no
+## such ear or the basket is full: nothing is deleted, nothing teleports.
+func pick_up(drop_id: int) -> bool:
+	if carried >= capacity:
+		return false
+	for k in drops.size():
+		if int(drops[k]["id"]) == drop_id:
+			var d: Dictionary = drops[k]
+			drops.remove_at(k)
+			carried += 1
+			picked[d["area"]] = int(picked.get(d["area"], 0)) + 1   # credited to the area it grew in, once
+			emit({"t": "pickup", "pos": d["pos"], "n": 1})
+			return true
+	return false
+
+
+## Sells everything carried at `unit_cents` each. Returns the cents earned, or -1
+## and changes nothing if the wallet could not hold it.
+func sell(unit_cents: int = 100) -> int:
+	if carried <= 0:
+		return 0
+	var value: Dictionary = Num.mul(carried, unit_cents, Defs.MONEY_MAX)
+	if not value["ok"]:
+		return -1
+	var wallet: Dictionary = Num.add(money, int(value["v"]), Defs.MONEY_MAX)
+	if not wallet["ok"]:
+		return -1
+	var total: Dictionary = Num.add(sold, carried, Defs.TOTAL_CORN)
+	if not total["ok"]:
+		return -1
+	money = int(wallet["v"])
+	sold = int(total["v"])
+	carried = 0
+	emit({"t": "sale", "pos": pos, "text": Fmt.money(int(value["v"]))})
+	return int(value["v"])
+
+
+## What must always be true. Empty means consistent. Tests run this after every
+## operation and after every load.
+func check_invariants() -> Array:
+	var bad: Array = []
+	if money < 0 or money > Defs.MONEY_MAX:
+		bad.append("money %d outside 0..MONEY_MAX" % money)
+	if carried < 0 or carried > capacity:
+		bad.append("carried %d outside 0..capacity %d" % [carried, capacity])
+	if sold < 0 or sold > Defs.TOTAL_CORN:
+		bad.append("sold %d outside 0..TOTAL_CORN" % sold)
+	var cut_total: int = 0
+	var picked_total: int = 0
+	for name in Defs.AREAS:
+		var n_cut: int = world.count_cut(name)
+		cut_total += n_cut
+		if n_cut != int(world.cut_count.get(name, 0)):
+			bad.append("%s: cut tally %d != structure %d" % [name, int(world.cut_count.get(name, 0)), n_cut])
+		if n_cut > int(Defs.AREAS[name]["count"]):
+			bad.append("%s: more plants cut (%d) than were planted" % [name, n_cut])
+		var p: int = int(picked.get(name, 0))
+		picked_total += p
+		if p > n_cut:
+			bad.append("%s: picked %d > cut %d" % [name, p, n_cut])
+	if cut_total != drops.size() + carried + sold:
+		bad.append("conservation: cut %d != on ground %d + carried %d + sold %d" % [cut_total, drops.size(), carried, sold])
+	if picked_total != carried + sold:
+		bad.append("conservation: picked %d != carried %d + sold %d" % [picked_total, carried, sold])
+	var ids := {}
+	for d: Dictionary in drops:
+		if ids.has(d["id"]):
+			bad.append("duplicate drop id %d" % d["id"])
+		ids[d["id"]] = true
+		if not Defs.AREAS.has(d["area"]):
+			bad.append("drop %d in unknown area" % d["id"])
+	return bad
+
+
+## Takes over every piece of state from `other` (a loaded save or a fresh game) while
+## this object stays the one everybody already holds.
+func adopt(other: Object) -> void:
+	tick = other.tick
+	world = other.world
+	area = other.area
+	pos = other.pos
+	_move = Vector2.ZERO
+	facing_right = other.facing_right
+	walked = other.walked
+	money = other.money
+	picked = other.picked
+	carried = other.carried
+	capacity = other.capacity
+	sold = other.sold
+	drops = other.drops
+	next_drop_id = other.next_drop_id
+	levels = other.levels
+	_since_step = 0.0
+	_events.clear()
+
+
+## A brand new game.
+func reset() -> void:
+	adopt(load("res://scripts/Sim.gd").new())
+
+
 ## Plants an area started with (the HUD's total).
 func area_total(name: String = "") -> int:
 	return int(Defs.AREAS[area if name == "" else name]["count"])
@@ -96,4 +224,4 @@ func drain_events() -> Array:
 ## A fingerprint of everything that matters, for determinism tests. Floats are
 ## quantised first so the number means "same state", not "same bit pattern".
 func state_hash() -> int:
-	return hash([tick, area, int(round(pos.x * 1000.0)), int(round(pos.y * 1000.0))])
+	return hash([tick, area, int(round(pos.x * 1000.0)), int(round(pos.y * 1000.0)), money, carried, sold, picked, drops.size(), world.cut_count, levels])

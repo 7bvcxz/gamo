@@ -11,6 +11,8 @@
 #   tests/run.sh --selftest   prove the runner itself fails on bad fixtures
 set -u
 cd "$(dirname "$0")/.."
+# tests never read or write the developer's save (Main.persist)
+export QC_NO_SAVE=1
 GODOT="${GODOT:-godot}"
 TIMEOUT="${TEST_TIMEOUT:-60}"
 RESULTS="${RESULTS:-test-results}"

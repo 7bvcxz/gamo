@@ -17,6 +17,7 @@ const Defs = preload("res://scripts/Defs.gd")
 const Iso = preload("res://scripts/Iso.gd")
 const AtlasLib = preload("res://scripts/Atlas.gd")
 const CameraRig = preload("res://scripts/CameraRig.gd")
+const AreaGen = preload("res://scripts/AreaGen.gd")
 
 var sim
 var atlas
@@ -231,7 +232,7 @@ func _chunk_bands(area: String, cx: int, cy: int) -> Dictionary:
 	var bpx: float = Defs.BAND_PX
 	for p: Dictionary in sim.world.chunk(area, cx, cy):
 		var at: Vector2 = _to_view(p["pos"])
-		var sname: String = "corn/idle_" + ["a", "b", "c"][p["variant"]]
+		var sname: String = "corn/stump" if p["cut"] else "corn/idle_" + ["a", "b", "c"][p["variant"]]
 		var bi: int = clampi(int(floor(at.y / bpx)), -4000, 4000)
 		var it := {"t": 0, "tex": atlas.texture(sname), "src": atlas.src(sname), "dst": atlas.dst(sname, at), "uid": p["uid"]}
 		if out.has(bi):
@@ -262,6 +263,15 @@ func _chunk_view_rect(area: String, cx: int, cy: int) -> Rect2:
 	var r := Rect2(lo - Vector2(0.0, 70.0), hi - lo + Vector2(0.0, 70.0))
 	_chunk_rects[key] = r
 	return r
+
+
+## A plant was cut (or a save was loaded): its chunk's draw lists are stale. Only that
+## chunk is rebuilt; the next update re-bands the view from the cached lists.
+func on_plant_cut(uid: int) -> void:
+	var inf: Dictionary = sim.world.info(sim.area)
+	var cell: Vector2i = AreaGen.cell_of_plant(inf, uid & ((1 << 40) - 1))
+	_item_cache.erase("%s:%d:%d" % [sim.area, cell.x / Defs.CHUNK, cell.y / Defs.CHUNK])
+	_window_chunks = []                  # forces the next update to re-band (cheap: cached lists)
 
 
 ## A plant is drawn by something else for a while (a wobble): the band skips it and

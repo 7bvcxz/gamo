@@ -1,0 +1,285 @@
+extends RefCounted
+## The save file: versioned, checksummed, written atomically, read strictly.
+##
+## What is saved is only what the Sim holds (design/ARCHITECTURE.md: no unused
+## future fields): where the player is, the ledger (money, carried, sold, picked per
+## area), the eight upgrade levels, ears lying on the ground, and WHAT HAS BEEN
+## CUT as sparse per-chunk bitsets (plants themselves are regenerated from the
+## area's seed, so a trillion-plant world is a few kilobytes of save).
+##
+## Numbers: counts and money are decimal STRINGS in the file (JSON numbers are
+## doubles and lose digits above 2^53); small counts are plain numbers and are
+## accepted only as exact integers. Every value is range-checked, the staged state
+## must pass `Sim.check_invariants`, and nothing touches the live game until it all
+## does. A file that fails is REFUSED and kept (quarantined), never silently
+## replaced with a fresh game.
+
+const Defs = preload("res://scripts/Defs.gd")
+const Num = preload("res://scripts/Num.gd")
+const SimLib = preload("res://scripts/Sim.gd")
+const AreaGen = preload("res://scripts/AreaGen.gd")
+
+
+# --- encode ---------------------------------------------------------------------------------
+
+static func payload(sim) -> Dictionary:
+	var cut: Dictionary = {}
+	for key: String in sim.world.cut:
+		var parts: PackedStringArray = key.split(":")
+		var area: String = parts[0]
+		if not cut.has(area):
+			cut[area] = {}
+		var v: Variant = sim.world.cut[key]
+		cut[area]["%s:%s" % [parts[1], parts[2]]] = "full" if v is bool else (v as PackedByteArray).hex_encode()
+	var picked: Dictionary = {}
+	for a: String in sim.picked:
+		picked[a] = Num.to_s(int(sim.picked[a]))
+	var drops: Array = []
+	for d: Dictionary in sim.drops:
+		drops.append([Num.to_s(int(d["id"])), d["area"], Num.to_s(int(d["uid"])), int(round(float(d["pos"].x) * 1000.0)), int(round(float(d["pos"].y) * 1000.0))])
+	return {
+		"tick": Num.to_s(sim.tick), "area": sim.area,
+		"pos": [int(round(sim.pos.x * 1000.0)), int(round(sim.pos.y * 1000.0))],
+		"money": Num.to_s(sim.money), "carried": sim.carried, "sold": Num.to_s(sim.sold),
+		"picked": picked, "levels": sim.levels.duplicate(), "drops": drops, "next_drop_id": Num.to_s(sim.next_drop_id), "cut": cut,
+	}
+
+
+## The whole file as text.
+static func encode(sim) -> String:
+	var body: String = JSON.stringify(payload(sim), "", true)
+	return JSON.stringify({
+		"schema": Defs.SAVE_SCHEMA, "generator": Defs.GENERATOR_VERSION,
+		"app": str(ProjectSettings.get_setting("application/config/version", "")),
+		"payload": body, "sha256": body.sha256_text(),
+	}, "", true)
+
+
+# --- decode --------------------------------------------------------------------------------------
+
+## A damaged file is an expected input here, not an engine error: `JSON.parse_string`
+## prints an ERROR line for every bad document, which would bury the real ones.
+## `JSON.new().parse` only returns the error code.
+static func _parse(text: String) -> Variant:
+	var j := JSON.new()
+	if j.parse(text) != OK:
+		return null
+	return j.data
+
+
+static func _err(msg: String) -> Dictionary:
+	return {"ok": false, "error": msg, "sim": null}
+
+
+## Parses and validates `text` and, only if all of it holds, returns {"ok": true,
+## "sim": a staged Sim carrying the saved state}. Otherwise {"ok": false, "error"}.
+static func decode(text: String) -> Dictionary:
+	var parsed: Variant = _parse(text)
+	if typeof(parsed) != TYPE_DICTIONARY:
+		return _err("not a JSON object")
+	var f: Dictionary = parsed
+	for key in ["schema", "generator", "payload", "sha256"]:
+		if not f.has(key):
+			return _err("missing '%s'" % key)
+	var schema: Dictionary = Num.from_json_number(f["schema"])
+	if not schema["ok"]:
+		return _err("bad schema")
+	if int(schema["v"]) > Defs.SAVE_SCHEMA:
+		return _err("saved by a newer version (schema %d)" % int(schema["v"]))
+	if int(schema["v"]) < Defs.SAVE_SCHEMA:
+		return _err("schema %d is older than %d and no migration exists" % [int(schema["v"]), Defs.SAVE_SCHEMA])
+	var gen: Dictionary = Num.from_json_number(f["generator"])
+	if not gen["ok"] or int(gen["v"]) != Defs.GENERATOR_VERSION:
+		return _err("made with another world generator: its stumps would land on the wrong plants")
+	if typeof(f["payload"]) != TYPE_STRING or typeof(f["sha256"]) != TYPE_STRING:
+		return _err("payload/sha256 are not text")
+	var body: String = f["payload"]
+	if body.sha256_text() != f["sha256"]:
+		return _err("checksum mismatch: the file was changed or damaged")
+	var p: Variant = _parse(body)
+	if typeof(p) != TYPE_DICTIONARY:
+		return _err("payload is not an object")
+	return _stage(p)
+
+
+static func _int(d: Dictionary, key: String, lo: int, hi: int) -> Dictionary:
+	if not d.has(key):
+		return {"ok": false, "v": 0, "why": "missing '%s'" % key}
+	var r: Dictionary = Num.from_s(d[key]) if typeof(d[key]) == TYPE_STRING else Num.from_json_number(d[key])
+	if not r["ok"]:
+		return {"ok": false, "v": 0, "why": "'%s' is not an exact integer" % key}
+	if int(r["v"]) < lo or int(r["v"]) > hi:
+		return {"ok": false, "v": 0, "why": "'%s' = %d is outside %d..%d" % [key, int(r["v"]), lo, hi]}
+	return r
+
+
+static func _stage(p: Dictionary) -> Dictionary:
+	var sim = SimLib.new()
+	var r: Dictionary
+	r = _int(p, "tick", 0, 4_000_000_000_000)
+	if not r["ok"]: return _err(r["why"])
+	sim.tick = int(r["v"])
+	if typeof(p.get("area")) != TYPE_STRING or not Defs.AREAS.has(p["area"]):
+		return _err("unknown area")
+	sim.area = p["area"]
+	if typeof(p.get("pos")) != TYPE_ARRAY or (p["pos"] as Array).size() != 2:
+		return _err("bad pos")
+	var px: Dictionary = Num.from_json_number(p["pos"][0])
+	var py: Dictionary = Num.from_json_number(p["pos"][1])
+	if not px["ok"] or not py["ok"] or absi(int(px["v"])) > 10_000_000_000 or absi(int(py["v"])) > 10_000_000_000:
+		return _err("bad pos value")
+	sim.pos = Vector2(float(px["v"]) / 1000.0, float(py["v"]) / 1000.0)
+	r = _int(p, "money", 0, Defs.MONEY_MAX)
+	if not r["ok"]: return _err(r["why"])
+	sim.money = int(r["v"])
+	r = _int(p, "carried", 0, sim.capacity)
+	if not r["ok"]: return _err(r["why"])
+	sim.carried = int(r["v"])
+	r = _int(p, "sold", 0, Defs.TOTAL_CORN)
+	if not r["ok"]: return _err(r["why"])
+	sim.sold = int(r["v"])
+	r = _int(p, "next_drop_id", 1, 9_000_000_000_000_000_000)
+	if not r["ok"]: return _err(r["why"])
+	sim.next_drop_id = int(r["v"])
+	# upgrade levels
+	if typeof(p.get("levels")) != TYPE_ARRAY or (p["levels"] as Array).size() != Defs.UPGRADES.size():
+		return _err("levels do not match the %d upgrades" % Defs.UPGRADES.size())
+	for i in Defs.UPGRADES.size():
+		var lv: Dictionary = Num.from_json_number(p["levels"][i])
+		if not lv["ok"] or int(lv["v"]) < 0 or int(lv["v"]) > 1000:
+			return _err("bad upgrade level")
+		sim.levels[i] = int(lv["v"])
+	# picked per area
+	if typeof(p.get("picked")) != TYPE_DICTIONARY:
+		return _err("bad picked")
+	for a: String in p["picked"]:
+		if not Defs.AREAS.has(a):
+			return _err("picked names unknown area '%s'" % a)
+		var pk: Dictionary = Num.from_s(p["picked"][a])
+		if not pk["ok"] or int(pk["v"]) < 0 or int(pk["v"]) > int(Defs.AREAS[a]["count"]):
+			return _err("picked[%s] is not a count within the area" % a)
+		sim.picked[a] = int(pk["v"])
+	# what has been cut
+	if typeof(p.get("cut")) != TYPE_DICTIONARY:
+		return _err("bad cut")
+	for a: String in p["cut"]:
+		if not Defs.AREAS.has(a):
+			return _err("cut names unknown area '%s'" % a)
+		var inf: Dictionary = sim.world.info(a)
+		var chunks_w: int = (int(inf["w"]) + Defs.CHUNK - 1) / Defs.CHUNK
+		var chunks_h: int = (int(inf["h"]) + Defs.CHUNK - 1) / Defs.CHUNK
+		if typeof(p["cut"][a]) != TYPE_DICTIONARY:
+			return _err("bad cut[%s]" % a)
+		for ck: String in p["cut"][a]:
+			var cp: PackedStringArray = ck.split(":")
+			if cp.size() != 2 or not cp[0].is_valid_int() or not cp[1].is_valid_int():
+				return _err("bad chunk key '%s'" % ck)
+			var cx: int = int(cp[0])
+			var cy: int = int(cp[1])
+			if cx < 0 or cy < 0 or cx >= chunks_w or cy >= chunks_h:
+				return _err("chunk %s is outside %s" % [ck, a])
+			var v: Variant = p["cut"][a][ck]
+			var key: String = "%s:%d:%d" % [a, cx, cy]
+			if typeof(v) != TYPE_STRING:
+				return _err("bad chunk value")
+			if v == "full":
+				sim.world.cut[key] = true
+			else:
+				var hex: String = v
+				var bytes: PackedByteArray = hex.hex_decode()
+				if hex.length() != ((Defs.CHUNK * Defs.CHUNK + 7) / 8) * 2 or bytes.size() != (Defs.CHUNK * Defs.CHUNK + 7) / 8:
+					return _err("a chunk bitset has the wrong size")
+				sim.world.cut[key] = bytes
+		sim.world.cut_count[a] = sim.world.count_cut(a)
+	# the ears on the ground
+	if typeof(p.get("drops")) != TYPE_ARRAY:
+		return _err("bad drops")
+	var seen := {}
+	for row in p["drops"]:
+		if typeof(row) != TYPE_ARRAY or (row as Array).size() != 5:
+			return _err("bad drop row")
+		var did: Dictionary = Num.from_s(row[0])
+		var uid: Dictionary = Num.from_s(row[2])
+		var dx: Dictionary = Num.from_json_number(row[3])
+		var dy: Dictionary = Num.from_json_number(row[4])
+		if not did["ok"] or not uid["ok"] or not dx["ok"] or not dy["ok"] or typeof(row[1]) != TYPE_STRING or not Defs.AREAS.has(row[1]):
+			return _err("bad drop values")
+		if int(did["v"]) < 1 or seen.has(int(did["v"])):
+			return _err("duplicate or bad drop id")
+		seen[int(did["v"])] = true
+		sim.drops.append({"id": int(did["v"]), "area": row[1], "uid": int(uid["v"]), "pos": Vector2(float(dx["v"]) / 1000.0, float(dy["v"]) / 1000.0)})
+		# the plant it came from must exist in that area and be cut
+		var inf2: Dictionary = sim.world.info(row[1])
+		var plant: int = int(uid["v"]) & ((1 << 40) - 1)
+		if (int(uid["v"]) >> 40) != int(inf2["id"]) or plant >= int(inf2["count"]) or not sim.world.is_cut(row[1], AreaGen.cell_of_plant(inf2, plant)):
+			return _err("a drop on the ground names a plant that was never cut")
+	var bad: Array = sim.check_invariants()
+	if not bad.is_empty():
+		return _err("inconsistent state: " + "; ".join(bad))
+	return {"ok": true, "error": "", "sim": sim}
+
+
+# --- the files ---------------------------------------------------------------------------------------
+
+static func _abs(path: String) -> String:
+	return ProjectSettings.globalize_path(path)
+
+
+static func write_atomic(path: String, text: String) -> bool:
+	var tmp: String = path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(text)
+	f.close()
+	# read it back: a write that did not land is found now, before it replaces anything
+	if FileAccess.get_file_as_string(tmp) != text:
+		DirAccess.remove_absolute(_abs(tmp))
+		return false
+	if FileAccess.file_exists(path):
+		DirAccess.copy_absolute(_abs(path), _abs(path + ".bak"))
+	return DirAccess.rename_absolute(_abs(tmp), _abs(path)) == OK
+
+
+static func save(sim, path: String = Defs.SAVE_FILE) -> bool:
+	return write_atomic(path, encode(sim))
+
+
+## {"status": "none" | "ok" | "recovered" | "corrupt", "sim", "error", "source"}.
+## "recovered" = the main file was refused but the previous one (.bak) was good.
+static func load_file(path: String = Defs.SAVE_FILE) -> Dictionary:
+	var had_main: bool = FileAccess.file_exists(path)
+	var had_bak: bool = FileAccess.file_exists(path + ".bak")
+	if not had_main and not had_bak:
+		return {"status": "none", "sim": null, "error": "", "source": ""}
+	var first_error: String = ""
+	if had_main:
+		var r: Dictionary = decode(FileAccess.get_file_as_string(path))
+		if r["ok"]:
+			return {"status": "ok", "sim": r["sim"], "error": "", "source": path}
+		first_error = r["error"]
+	if had_bak:
+		var b: Dictionary = decode(FileAccess.get_file_as_string(path + ".bak"))
+		if b["ok"]:
+			return {"status": "recovered", "sim": b["sim"], "error": first_error, "source": path + ".bak"}
+		if first_error == "":
+			first_error = b["error"]
+	return {"status": "corrupt", "sim": null, "error": first_error, "source": path}
+
+
+## Keeps a refused file instead of overwriting it: returns where it went.
+static func quarantine(path: String = Defs.SAVE_FILE) -> String:
+	if not FileAccess.file_exists(path):
+		return ""
+	var dest: String = "%s.corrupt-%d" % [path, int(Time.get_unix_time_from_system())]
+	DirAccess.copy_absolute(_abs(path), _abs(dest))
+	return dest
+
+
+## Erase = move aside (one level of undo), not delete.
+static func erase(path: String = Defs.SAVE_FILE) -> void:
+	if FileAccess.file_exists(path):
+		DirAccess.copy_absolute(_abs(path), _abs(path + ".erased"))
+		DirAccess.remove_absolute(_abs(path))
+	if FileAccess.file_exists(path + ".bak"):
+		DirAccess.remove_absolute(_abs(path + ".bak"))

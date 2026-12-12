@@ -8,3 +8,5 @@
 - 실행: `godot --path quadrillion-corn`. 웹: 저장소 루트에서 `./deploy-web.sh quadrillion-corn` → `docs/quadrillion-corn/`.
 - Motorio 코드는 런타임에 import하지 않는다. 가져온 패턴은 파일 머리에 출처를 적는다.
 - 아트: `design/ART_PIPELINE.md` (제공 시트 → `assets/art/`, 단일 원본 `tools/art/spec.json`)
+- 상태·저장: `design/SAVE_AND_STATE.md` · 오디오·피드백: `design/AUDIO_AND_FEEDBACK.md` · HUD·입력: `design/HUD_AND_INPUT.md` · 월드: `design/WORLD_RENDERING.md`
+- Foundation Gate: `tests/foundation_gate.sh` (결과 `design/FOUNDATION_GATE.md`), 성능 예산 `perf/budgets.json`

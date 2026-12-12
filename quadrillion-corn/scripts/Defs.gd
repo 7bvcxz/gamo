@@ -147,3 +147,19 @@ const FX_MAX_WOBBLES := 8
 ## A popup within this many seconds and this many view px of a live one adds to it.
 const FX_COALESCE_SEC := 0.30
 const FX_COALESCE_PX := 40.0
+
+# --- State, numbers and save -------------------------------------------------------------
+## Money is signed 64-bit integer CENTS. The ceiling leaves a 2x margin under int64
+## and is far above anything the economy can reach: one trillion units at $10,000
+## each is 10^18 cents. An add past it is refused, never wrapped. [draft]
+const MONEY_MAX := 4_000_000_000_000_000_000
+## The save format. SCHEMA changes when the shape of the file changes; GENERATOR
+## changes when the world generator would place plants differently (a saved
+## game from another generator would put stumps on the wrong plants, so it is
+## refused rather than guessed at).
+const SAVE_SCHEMA := 1
+const GENERATOR_VERSION := 1
+const SAVE_FILE := "user://quadrillion_corn_save.json"
+const AUTOSAVE_SECONDS := 30.0
+## Seconds the "tap again to erase" confirmation stays armed.
+const RESET_CONFIRM_SECONDS := 3.0

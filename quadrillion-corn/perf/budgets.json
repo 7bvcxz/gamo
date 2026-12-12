@@ -1,0 +1,23 @@
+{
+  "_why": [
+    "The performance budgets, in one file. Tests and the Foundation Gate read these;",
+    "nothing quotes them by hand. PROVISIONAL: the goal is 60 fps typical and a stable",
+    "30 fps on a low-end phone, but no phone was measured -- these gate the numbers",
+    "this repository CAN measure (CPU-side game time, node/draw/object counts, memory,",
+    "download size) on the stated environment, and the Gate report names the environment."
+  ],
+  "sim_step_us_mean": 90,
+  "sim_step_us_p99": 400,
+  "frame_process_ms_p95": 12,
+  "rebuild_ms_steady": 16,
+  "nodes_max": 700,
+  "draw_calls_max": 400,
+  "objects_max": 3500,
+  "texture_mem_mb_max": 64,
+  "pck_kb_max": 4096,
+  "startup_ms_max": 20000,
+  "soak_growth_pct_max": 10,
+  "save_bytes_max_full_plot": 6000,
+  "chunk_build_ms_max": 6,
+  "ledger_op_us_mean": 150
+}
