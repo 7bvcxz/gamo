@@ -1,0 +1,25 @@
+environment: AMD Ryzen 7 H 255 w/ Radeon 780M Graphics x16 | load 13.5 13.5 12.5 | headless Chromium, software GL (NOT a phone)
+ok    fresh tutorial, fixture bridge off
+ok    reload with the key held: still held, not awarded again, gate still shut  {"completed":false,"gate_open":false,"has_key":true,"hint":null,"idle_s":1.3,"key_awarded":true,"picked":100,"total":100}
+ok    reload: all 100 still counted  100
+elapsed 133 s wall, 130 s of game time, 100 pickups, key events 1
+ok    the player ended up in the first farm by walking through the gate  area farm_1
+ok    exactly one key event in the whole run (including across the reload)  1
+ok    no key or key flag at any sample before the 100th corn was picked up
+ok    the gate was never open before the key (99/100 and below: locked)
+ok    every pickup is banked and a different ear (no duplicate credit)  100 pickup events seen
+ok    the gate opened once and the area changed once  gate_open 1, area_change 1
+ok    the gate opened only after the key
+ok    all input was the on-screen stick
+ok    no teleport inside the tutorial: over every 0.2 s+ of game time the player never moved faster than walking  max 5.96 u/s (walking tops out at 6.0 u/s on the screen-isotropic axis: 3 u x 44 px / 22 px)
+ok    ledger invariants hold
+ok    the farm: 3,000 plants, nothing cut yet  {"banked":100,"capacity":10,"carried":0,"cut_in_area":0,"on_ground":0,"picked_in_area":0,"planted_in_area":3000,"sold":"0"}
+ok    the tutorial was done in under 9 minutes of real time (target about 2-3 min)  133 s
+ok    reload after the tutorial: in the farm, tutorial completed, no key to get again  {"completed":true,"gate_open":true,"has_key":false,"hint":null,"idle_s":0,"key_awarded":true,"picked":100,"total":100} area farm_1
+ok    no console/page errors
+ok    a player who stops making progress eventually gets a hint  {"idle":20,"at":20465}
+ok    the hint never appears before 20 s of no progress  first hint at idle 20 s
+ok    no sample shows a hint with less than 20 s of no progress
+ok    hint run: no errors
+
+21/21 passed  (http://localhost:8861/quadrillion-corn/)

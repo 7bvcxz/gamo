@@ -1,0 +1,15 @@
+environment: AMD Ryzen 7 H 255 w/ Radeon 780M Graphics x16, headless Chromium software GL -- phone measured: false
+┌─────────┬──────────────────────┬────────────────┬────────────────┬────────────┬───────┬────────────┬─────────┬────────────┬─────────────────────────┬─────────────────┐
+│ (index) │ viewport             │ process_p50_ms │ process_p95_ms │ rebuild_ms │ nodes │ draw_calls │ objects │ texture_MB │ frame_p95_ms_softwareGL │ verdict         │
+├─────────┼──────────────────────┼────────────────┼────────────────┼────────────┼───────┼────────────┼─────────┼────────────┼─────────────────────────┼─────────────────┤
+│ 0       │ 'phone_640x360'      │ 7.4            │ 9.1            │ 2.3        │ 430   │ 157        │ 2549    │ 18.8       │ 46                      │ 'within budget' │
+│ 1       │ 'phone_844x390'      │ 7.5            │ 8.3            │ 4.6        │ 430   │ 153        │ 2695    │ 21.8       │ 59                      │ 'within budget' │
+│ 2       │ 'phone_915x412'      │ 7.5            │ 9.5            │ 3.5        │ 430   │ 155        │ 2861    │ 23.2       │ 67                      │ 'within budget' │
+│ 3       │ 'ultrawide_1260x540' │ 7.5            │ 9.6            │ 3.5        │ 430   │ 155        │ 2863    │ 32.9       │ 107                     │ 'within budget' │
+│ 4       │ 'tablet_1024x768'    │ 8.8            │ 10.3           │ 3.1        │ 444   │ 194        │ 3222    │ 36.5       │ 121                     │ 'within budget' │
+│ 5       │ 'desktop_1280x720'   │ 7.6            │ 8.5            │ 2.7        │ 430   │ 153        │ 2555    │ 41         │ 140                     │ 'within budget' │
+└─────────┴──────────────────────┴────────────────┴────────────────┴────────────┴───────┴────────────┴─────────┴────────────┴─────────────────────────┴─────────────────┘
+soak 150s: growth first->last third  nodes 0.0%  objects 1.7%  resources 0.0%  texture 0.0%  (limit 10%)
+cold start 955 ms (local server), game pack 2360 KB
+
+all measured numbers are within perf/budgets.json

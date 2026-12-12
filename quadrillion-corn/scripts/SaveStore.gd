@@ -42,6 +42,7 @@ static func payload(sim) -> Dictionary:
 		hp[Num.to_s(int(uid))] = int(sim.hp_left[uid])
 	return {
 		"banked": Num.to_s(sim.banked), "hp": hp,
+		"key": {"awarded": sim.key_awarded, "held": sim.has_key}, "gates_open": sim.gates_open.keys(), "completed": sim.completed.keys(),
 		"tick": Num.to_s(sim.tick), "area": sim.area,
 		"pos": [int(round(sim.pos.x * 1000.0)), int(round(sim.pos.y * 1000.0))],
 		"money": Num.to_s(sim.money), "carried": sim.carried, "sold": Num.to_s(sim.sold),
@@ -90,8 +91,9 @@ static func decode(text: String) -> Dictionary:
 		return _err("bad schema")
 	if int(schema["v"]) > Defs.SAVE_SCHEMA:
 		return _err("saved by a newer version (schema %d)" % int(schema["v"]))
-	# schema 1 -> 2 migration: version 1 had no partial-HP records and no tutorial bank, so both
-	# start empty (every field they replace was implied: nothing was ever damaged or banked).
+	# Migrations. Schema 1 -> 2: version 1 had no partial-HP records and no tutorial bank, so both start empty
+	# (nothing was ever damaged or banked). Schema 2 -> 3: no key, gate or completed areas existed; the key is DERIVED from
+	# what the player did (all 100 tutorial corn picked = the key was earned and is held, the gate still shut).
 	if int(schema["v"]) < 1:
 		return _err("schema %d is older than 1 and no migration exists" % int(schema["v"]))
 	var gen: Dictionary = Num.from_json_number(f["generator"])
@@ -147,6 +149,21 @@ static func _stage(p: Dictionary, schema: int = 2) -> Dictionary:
 	r = _int(p, "next_drop_id", 1, 9_000_000_000_000_000_000)
 	if not r["ok"]: return _err(r["why"])
 	sim.next_drop_id = int(r["v"])
+	if schema >= 3:
+		if typeof(p.get("key")) != TYPE_DICTIONARY or typeof(p["key"].get("awarded")) != TYPE_BOOL or typeof(p["key"].get("held")) != TYPE_BOOL:
+			return _err("bad key record")
+		sim.key_awarded = bool(p["key"]["awarded"])
+		sim.has_key = bool(p["key"]["held"])
+		for field in ["gates_open", "completed"]:
+			if typeof(p.get(field)) != TYPE_ARRAY or (p[field] as Array).size() > 16:
+				return _err("bad %s" % field)
+			for nm in p[field]:
+				if typeof(nm) != TYPE_STRING or not Defs.AREAS.has(nm):
+					return _err("%s names an unknown area" % field)
+				if field == "gates_open":
+					sim.gates_open[nm] = true
+				else:
+					sim.completed[nm] = true
 	if schema >= 2:
 		r = _int(p, "banked", 0, Defs.TOTAL_CORN)
 		if not r["ok"]: return _err(r["why"])
@@ -231,6 +248,9 @@ static func _stage(p: Dictionary, schema: int = 2) -> Dictionary:
 		var plant: int = int(uid["v"]) & ((1 << 40) - 1)
 		if (int(uid["v"]) >> 40) != int(inf2["id"]) or plant >= int(inf2["count"]) or not sim.world.is_cut(row[1], AreaGen.cell_of_plant(inf2, plant)):
 			return _err("a drop on the ground names a plant that was never cut")
+	if schema < 3:
+		sim.key_awarded = int(sim.picked.get("tutorial", 0)) >= int(Defs.AREAS["tutorial"]["count"])
+		sim.has_key = sim.key_awarded
 	var bad: Array = sim.check_invariants()
 	if not bad.is_empty():
 		return _err("inconsistent state: " + "; ".join(bad))

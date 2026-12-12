@@ -149,7 +149,7 @@ const of = (evs, k) => evs.filter((e) => e.k === 'event:' + k);
 // ------------------------------------------------------------ C. FIXTURE (labelled): the normal field, HP 3 / capacity 10
 {
   console.log('--- FIXTURE block: ?qa=fixture puts the player in the normal field (the tutorial never has HP 3 / a full basket) ---');
-  const { ctx, page, errors } = await open(browser, { w: 1280, h: 720, touch: false, dpr: 1 });
+  const { ctx, page, errors } = await open(browser, { w: 1280, h: 720, touch: false, dpr: 1, auto: true });   // the automatic harvest is the thing under test
   await dev(page, { area: 'test_plot', pos: [72, 24], move: null }); await sleep(1200);
   const tap = new EventTap(page);
   let s = await snap(page);

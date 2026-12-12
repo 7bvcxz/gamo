@@ -14,6 +14,7 @@ const HudLib = preload("res://scripts/Hud.gd")
 const Store = preload("res://scripts/SaveStore.gd")
 const DebugLib = preload("res://scripts/Debug.gd")
 const Iso = preload("res://scripts/Iso.gd")
+const Anim = preload("res://scripts/Anim.gd")
 
 var sim: Sim = Sim.new()
 var _acc: float = 0.0
@@ -61,6 +62,9 @@ var _rotate: CanvasLayer = null
 var _url_flags: String = ""
 var _was_portrait: bool = false
 var _orient_tried: bool = false
+const FADE_SECONDS := 0.7
+var _fade_t: float = 0.0
+var _fade_rect: ColorRect = null
 
 
 func _ready() -> void:
@@ -78,6 +82,14 @@ func _ready() -> void:
 	var dflag: String = _flag_value("debug")
 	dbg.setup(self, dflag != "", dflag == "1")
 	_build_rotate_card()
+	var fl := CanvasLayer.new()
+	fl.layer = 9
+	_fade_rect = ColorRect.new()
+	_fade_rect.color = Color(0.03, 0.05, 0.04, 0.0)
+	_fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fade_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fl.add_child(_fade_rect)
+	add_child(fl)
 	view.fx.landed.connect(_on_landed)
 	hud.reset_confirmed.connect(_reset_game)
 	# The development marker: small, bottom-left, on the HUD's own layer
@@ -127,6 +139,9 @@ func _process(_delta: float) -> void:
 	dbg.frame(float(now_f - _last_frame_usec_prev) / 1000.0 if _last_frame_usec_prev != 0 else 0.0, ticks, alpha)
 	_last_frame_usec_prev = now_f
 	dbg.tick_ui(_delta)
+	if _fade_t > 0.0:
+		_fade_t = maxf(_fade_t - _delta, 0.0)
+		_fade_rect.color.a = Anim.ease_out_cubic(_fade_t / FADE_SECONDS) * 0.96
 	hud.refresh(view.player_screen())
 	_poll_web(_delta)
 	_save_t += _delta
@@ -159,8 +174,14 @@ func _dispatch(events: Array) -> void:
 			if ev.has("uid"):
 				detail["uid"] = str(ev["uid"])
 			dbg.note("event:" + str(ev["t"]), detail)
+		if ev["t"] == "area_change":
+			_fade_t = FADE_SECONDS                    # the next area fades in from black; the world is already the new one
+			hud.layout()                              # the HUD of the new area (wallet, Upgrade)
+			_saved_area = ""                          # save now: the area changed
 		if ev["t"] == "full":
 			hud.pulse_carry()                         # the basket says it is full (the world also shows FULL)
+		if ev["t"] == "gate_open":
+			_save_t = Defs.AUTOSAVE_SECONDS           # the key was spent: save now
 		if ev["t"] == "key":
 			_save_t = Defs.AUTOSAVE_SECONDS          # an important thing happened: save now
 		view.on_event(ev)

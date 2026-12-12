@@ -1,0 +1,8 @@
+ok    index.html names a content-addressed pack  game-0dce95ff9e1a.pck
+ok    that exact pack is served (200)  200
+ok    its size matches what index.html declares  2416452 vs 2416452
+ok    version.json's pack is served too (the runner's fallback)  game-0dce95ff9e1a.pck 200
+ok    version.json and index.html agree  game-0dce95ff9e1a.pck / game-0dce95ff9e1a.pck
+ok    the game page is served  game-0dce95ff9e1a.html
+ok    shared engine .js is served  200
+ok    shared engine .wasm is served  200

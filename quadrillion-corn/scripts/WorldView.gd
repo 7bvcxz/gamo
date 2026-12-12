@@ -35,6 +35,8 @@ var hidden_ears: Dictionary = {}  # drop id -> true: still bouncing in, shown wh
 var reach: float = 0.0            # 0..1 how far the bare hand is out (derived from the swing's phase, never stored)
 var _reach_dir: Vector2 = Vector2.ZERO
 var ears_drawn: int = 0
+var _chunk_ver: Dictionary = {}   # chunk key -> how many times its draw list was invalidated (part of a band's signature)
+var _static_ver: int = 0          # same for the static scenery (the gate changes it)
 var fx: Node2D = null
 var _swing_left: float = 0.0
 var rebuild_usec_max: int = 0
@@ -408,7 +410,9 @@ func _chunk_view_rect(area: String, cx: int, cy: int) -> Rect2:
 func on_plant_cut(uid: int) -> void:
 	var inf: Dictionary = sim.world.info(sim.area)
 	var cell: Vector2i = AreaGen.cell_of_plant(inf, uid & ((1 << 40) - 1))
-	_item_cache.erase("%s:%d:%d" % [sim.area, cell.x / Defs.CHUNK, cell.y / Defs.CHUNK])
+	var ck: String = "%s:%d:%d" % [sim.area, cell.x / Defs.CHUNK, cell.y / Defs.CHUNK]
+	_item_cache.erase(ck)
+	_chunk_ver[ck] = int(_chunk_ver.get(ck, 0)) + 1     # part of the band signature: a band whose chunk changed is redrawn
 	_window_chunks = []                  # forces the next update to re-band (cheap: cached lists)
 
 
@@ -432,6 +436,10 @@ func player_view() -> Vector2:
 ## same list from Main): a swing plays the sickle frames once.
 func on_event(ev: Dictionary) -> void:
 	match ev["t"]:
+		"gate_open":
+			_static_cache.erase(sim.area)           # the gate is drawn open from now on
+			_static_ver += 1
+			_window_chunks = []
 		"swing":
 			_swing_left = SWING_SECONDS
 			var to: Vector2 = (_to_view(ev["pos"]) - _to_view(ev["from"])) if ev.has("pos") and ev.has("from") else Vector2.ZERO
@@ -479,7 +487,7 @@ func _rebuild(area: String, aabb: Rect2) -> void:
 		var cx: int = c.x
 		var cy: int = c.y
 		if true:
-			var ckey: String = "%d:%d" % [cx, cy]
+			var ckey: String = "%d:%d.%d" % [cx, cy, int(_chunk_ver.get("%s:%d:%d" % [area, cx, cy], 0))]
 			var cb: Dictionary = _chunk_bands(area, cx, cy)
 			for bi: int in cb:
 				var list: Array = cb[bi]
@@ -494,9 +502,9 @@ func _rebuild(area: String, aabb: Rect2) -> void:
 	for bj: int in sb:
 		if per_band.has(bj):
 			per_band[bj][0].append(sb[bj])
-			per_band[bj][1].append("s")
+			per_band[bj][1].append("s%d" % _static_ver)
 		else:
-			per_band[bj] = [[sb[bj]], ["s"]]
+			per_band[bj] = [[sb[bj]], ["s%d" % _static_ver]]
 	# Queue the bands whose set of lists changed. Applying them a few per frame
 	# keeps the hitch off one frame; the window margin means nothing the player can
 	# see is waiting in the queue.
@@ -628,6 +636,9 @@ func _fence(area: String, add: Callable) -> void:
 func _gate(area: String, segs: Array, add: Callable) -> void:
 	if segs.is_empty():
 		return
+	if not sim.gate_locked(area):
+		_gate_open(area, add)
+		return
 	var first: Array = segs[0]
 	var last: Array = segs[segs.size() - 1]
 	var lo: Vector2 = first[0]
@@ -655,6 +666,35 @@ func _gate(area: String, segs: Array, add: Callable) -> void:
 	add.call(y + 0.04, {"t": 4, "at": lock + Vector2(0, 2.0), "r": 2.2, "col": EDGE_DARK})
 	add.call(y + 0.05, {"t": 3, "at": mid + Vector2(-39, -H - 7.0), "width": 80.0, "text": "LOCKED", "size": 13, "col": Color(0, 0, 0, 0.9)})
 	add.call(y + 0.06, {"t": 3, "at": mid + Vector2(-40, -H - 8.0), "width": 80.0, "text": "LOCKED", "size": 13, "col": Color(1.0, 0.92, 0.55)})
+
+
+## The gate once it has been unlocked: the opening, with each door leaf swung out along the way through
+## (wooden leaves, iron hinges), a worn path on the ground, and no padlock.
+func _gate_open(area: String, add: Callable) -> void:
+	var gi: Dictionary = gate_info(area)
+	var r: Array = gi["rect"]
+	var edge: String = gi["edge"]
+	var lo := Vector2(r[0], r[1])
+	var hi := Vector2(r[0] + r[2], r[1] + r[3])
+	var out: Vector2 = {"north": Vector2(0, -1), "south": Vector2(0, 1), "west": Vector2(-1, 0), "east": Vector2(1, 0)}[edge]
+	var H: float = WALL_H + 2.0
+	var door := Color(0.58, 0.38, 0.20)
+	var iron := Color(0.14, 0.14, 0.16)
+	# the way through: bare path ground between the posts and out along the corridor
+	var a0: Vector2 = _to_view(lo)
+	var a1: Vector2 = _to_view(hi)
+	var b0: Vector2 = _to_view(lo + out * Defs.GATE_PASSAGE_DEPTH)
+	var b1: Vector2 = _to_view(hi + out * Defs.GATE_PASSAGE_DEPTH)
+	var yg: float = minf(minf(a0.y, a1.y), minf(b0.y, b1.y)) - 1.0
+	add.call(yg, {"t": 2, "pts": PackedVector2Array([a0, a1, b1, b0]), "col": Color(0.74, 0.58, 0.36)})
+	for post in [lo, hi]:
+		var p0: Vector2 = _to_view(post)
+		var p1: Vector2 = _to_view(post + out * 0.95)
+		var y: float = maxf(p0.y, p1.y) + 0.05
+		add.call(y, {"t": 2, "pts": PackedVector2Array([p0, p1, p1 + Vector2(0, -H), p0 + Vector2(0, -H)]), "col": door})
+		add.call(y + 0.01, {"t": 1, "a": p0 + Vector2(0, -H * 0.25), "b": p1 + Vector2(0, -H * 0.25), "col": iron, "w": 3.0})
+		add.call(y + 0.01, {"t": 1, "a": p0 + Vector2(0, -H * 0.75), "b": p1 + Vector2(0, -H * 0.75), "col": iron, "w": 3.0})
+		add.call(y + 0.02, {"t": 1, "a": p0, "b": p0 + Vector2(0, -H - 5.0), "col": iron, "w": 5.0})
 
 
 func _tile_window(aabb: Rect2) -> Rect2i:

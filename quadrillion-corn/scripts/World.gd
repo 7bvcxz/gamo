@@ -197,11 +197,18 @@ func count_cut(area: String) -> int:
 
 ## Is a disc at `pos` inside the area and clear of every prop footprint?
 ## Plants are not solid: the player walks among them and cuts them.
-func is_free(area: String, pos: Vector2, radius: float) -> bool:
+func is_free(area: String, pos: Vector2, radius: float, gate_open: bool = false) -> bool:
 	if Defs.AREAS[area]["enclosed"]:
 		var b: Rect2 = bounds(area)
 		if pos.x - radius < b.position.x or pos.y - radius < b.position.y or pos.x + radius > b.end.x or pos.y + radius > b.end.y:
-			return false
+			# outside the walls only through an OPEN gate: the passage is a corridor the width of the gate
+			var pass_r: Rect2 = gate_passage(area) if gate_open else Rect2()
+			if pass_r.size == Vector2.ZERO:
+				return false
+			var inside_x: bool = pos.x - radius >= pass_r.position.x and pos.x + radius <= pass_r.end.x
+			var inside_y: bool = pos.y - radius >= pass_r.position.y and pos.y + radius <= b.end.y
+			if not (inside_x and inside_y):
+				return false
 	for p: Dictionary in Defs.PROPS:
 		var c: Vector2 = p["pos"]
 		var f: Vector2 = p["foot"]
@@ -213,12 +220,53 @@ func is_free(area: String, pos: Vector2, radius: float) -> bool:
 
 
 ## Moves a disc by `delta`, sliding along whatever blocks it (axis by axis).
-func slide(area: String, pos: Vector2, delta: Vector2, radius: float) -> Vector2:
+func slide(area: String, pos: Vector2, delta: Vector2, radius: float, gate_open: bool = false) -> Vector2:
 	var out: Vector2 = pos
 	var tx: Vector2 = Vector2(pos.x + delta.x, pos.y)
-	if is_free(area, tx, radius):
+	if is_free(area, tx, radius, gate_open):
 		out = tx
 	var ty: Vector2 = Vector2(out.x, pos.y + delta.y)
-	if is_free(area, ty, radius):
+	if is_free(area, ty, radius, gate_open):
 		out = ty
 	return out
+
+
+## The corridor an open gate leads into, outside the wall (world units). Empty if the area has no gate.
+func gate_passage(area: String) -> Rect2:
+	var a: Dictionary = Defs.AREAS[area]
+	if not a.has("gate"):
+		return Rect2()
+	var b: Rect2 = bounds(area)
+	var g: Dictionary = a["gate"]
+	var d: float = Defs.GATE_PASSAGE_DEPTH
+	match g["edge"]:
+		"north": return Rect2(b.position.x + float(g["from"]), b.position.y - d, float(g["to"]) - float(g["from"]), d + 2.0)
+		"south": return Rect2(b.position.x + float(g["from"]), b.end.y - 2.0, float(g["to"]) - float(g["from"]), d + 2.0)
+		"west": return Rect2(b.position.x - d, b.position.y + float(g["from"]), d + 2.0, float(g["to"]) - float(g["from"]))
+		_: return Rect2(b.end.x - 2.0, b.position.y + float(g["from"]), d + 2.0, float(g["to"]) - float(g["from"]))
+
+
+## The middle of the gate, on the wall line.
+func gate_centre(area: String) -> Vector2:
+	var a: Dictionary = Defs.AREAS[area]
+	var b: Rect2 = bounds(area)
+	var g: Dictionary = a["gate"]
+	var m: float = (float(g["from"]) + float(g["to"])) * 0.5
+	match g["edge"]:
+		"north": return Vector2(b.position.x + m, b.position.y)
+		"south": return Vector2(b.position.x + m, b.end.y)
+		"west": return Vector2(b.position.x, b.position.y + m)
+		_: return Vector2(b.end.x, b.position.y + m)
+
+
+## Has the player gone out through the gate far enough to be in the next area?
+func beyond_gate(area: String, pos: Vector2) -> bool:
+	var a: Dictionary = Defs.AREAS[area]
+	if not a.has("gate"):
+		return false
+	var b: Rect2 = bounds(area)
+	match a["gate"]["edge"]:
+		"north": return pos.y < b.position.y - Defs.GATE_EXIT_DEPTH
+		"south": return pos.y > b.end.y + Defs.GATE_EXIT_DEPTH
+		"west": return pos.x < b.position.x - Defs.GATE_EXIT_DEPTH
+		_: return pos.x > b.end.x + Defs.GATE_EXIT_DEPTH

@@ -44,6 +44,7 @@ func setup(view_: Object) -> void:
 
 
 func clear() -> void:
+	hint_kind = ""
 	for w: Dictionary in wobbles:
 		_end_wobble(w)
 	popups.clear()
@@ -212,7 +213,26 @@ func _end_wobble(w: Dictionary) -> void:
 
 # --- time ----------------------------------------------------------------------------------------
 
+var hint_pos: Vector2 = Vector2.ZERO
+var hint_kind: String = ""
+var _hint_t: float = 0.0
+var hints_shown: int = 0            # how many times a hint began to show (the 20 s rule: never for a player who is progressing)
+
+
 func update(dt: float) -> void:
+	# the 20 s hint: a pulsing ring on the next thing to do, wordless. Asked of the sim a few times a second.
+	_hint_t += dt
+	if Engine.get_process_frames() % 6 == 0:
+		var h: Dictionary = view.sim.hint()
+		if h.is_empty():
+			hint_kind = ""
+		else:
+			if hint_kind == "":
+				hints_shown += 1
+			hint_kind = String(h["kind"])
+			hint_pos = view._to_view(h["pos"])
+	if hint_kind != "":
+		queue_redraw()
 	if alive() == 0:
 		return
 	for p: Dictionary in popups:
@@ -261,6 +281,14 @@ func update(dt: float) -> void:
 func _draw() -> void:
 	if view == null:
 		return
+	if hint_kind != "":
+		var pulse: float = 0.5 + 0.5 * sin(_hint_t * 5.0)
+		var rr: float = 20.0 + 8.0 * pulse
+		draw_arc(hint_pos + Vector2(0, -6), rr, 0.0, TAU, 36, Color(1.0, 0.9, 0.3, 0.55 + 0.4 * pulse), 3.0, true)
+		draw_arc(hint_pos + Vector2(0, -6), rr * 0.6, 0.0, TAU, 28, Color(1.0, 0.95, 0.6, 0.35 + 0.3 * pulse), 2.0, true)
+		var bob: float = 6.0 * sin(_hint_t * 6.0)
+		var tip: Vector2 = hint_pos + Vector2(0, -42.0 + bob)
+		draw_colored_polygon(PackedVector2Array([tip + Vector2(0, 10), tip + Vector2(-8, -2), tip + Vector2(8, -2)]), Color(1.0, 0.9, 0.3, 0.9))
 	var basket: Vector2 = view.player_view() + Vector2(20.0, -44.0)
 	for b: Dictionary in bounces:
 		var u: float = float(b["t"])

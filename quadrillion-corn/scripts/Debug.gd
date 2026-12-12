@@ -26,7 +26,7 @@ const LOG_MAX := 64
 const TRACE_MAX := 900
 
 ## What a later step will fill in. Named here so "not built yet" is never read as 0.
-const UNIMPLEMENTED := ["equipment", "talents", "machines", "automation", "key", "gate_state"]
+const UNIMPLEMENTED := ["equipment", "talents", "machines", "automation"]
 
 var main: Node
 var telemetry: bool = false
@@ -186,6 +186,9 @@ func block() -> Dictionary:
 		"harvest": {"range": Defs.HARVEST_RANGE, "period_ticks": Defs.HARVEST_PERIOD_TICKS, "cooldown_ticks": sim.harvest_cd, "target_plant": sim.harvest_target, "swing_pending": not sim._swing.is_empty(),
 			"damage": Defs.HARVEST_DAMAGE, "hp_max": int(Defs.AREAS[sim.area]["hp"]), "hp_target": (sim.hp_of(AreaGen.uid(int(sim.world.info(sim.area)["id"]), sim.harvest_target)) if sim.harvest_target >= 0 else null),
 			"swings": sim.swings, "hits": sim.hits, "whiffs": sim.whiffs, "damaged_plants": sim.hp_left.size(), "reach": snappedf(view.reach, 0.001)},
+		"tutorial": {"picked": int(sim.picked.get("tutorial", 0)), "total": int(Defs.AREAS["tutorial"]["count"]), "key_awarded": sim.key_awarded, "has_key": sim.has_key,
+			"gate_open": bool(sim.gates_open.get("tutorial", false)), "completed": bool(sim.completed.get("tutorial", false)), "idle_s": snappedf(float(sim.idle_ticks) * Defs.TICK, 0.1),
+			"hint": (sim.hint().get("kind", null) if not sim.hint().is_empty() else null)},
 		"pickup": {"range": Defs.PICKUP_RANGE, "period_ticks": Defs.PICKUP_PERIOD_TICKS, "cooldown_ticks": sim.pickup_cd, "target_drop": sim.pickup_target, "basket_blocked": sim.basket_blocked,
 			"auto_bank": bool(Defs.AREAS[sim.area]["auto_bank"]), "pickups": sim.pickups_auto, "ears_drawn": view.ears_drawn},
 		"collision": {"inside_bounds": inside, "last_correction": snappedf(sim.last_correction, 0.0001), "corrections": sim.corrections, "player_radius": Defs.PLAYER_RADIUS},

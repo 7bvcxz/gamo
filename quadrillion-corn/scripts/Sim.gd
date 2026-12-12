@@ -37,6 +37,11 @@ var sold: int = 0                       # corn units sold, ever
 var drops: Array = []                   # corn lying on the ground: {id, area, uid, pos}
 var next_drop_id: int = 1
 var banked: int = 0                     # tutorial only: corn that went straight into the bank (no basket, no money)
+var key_awarded: bool = false           # the tutorial's key has been given (once, ever)
+var has_key: bool = false               # held, not yet used on the gate
+var gates_open: Dictionary = {}         # area -> true once its gate was unlocked
+var completed: Dictionary = {}          # area -> true once the player has left it through its gate (never replayed)
+var idle_ticks: int = 0                 # ticks without progress (a hit, a pickup, a gate): drives the 20 s hint (never saved)
 var hp_left: Dictionary = {}            # plant uid -> HP left, ONLY for plants that were hit but not yet cut (sparse, saved)
 ## Transient scheduler state (never saved: a load starts both schedulers fresh).
 var auto_work: bool = true             # the two schedulers run; only a labelled test fixture turns this off (never saved)
@@ -69,6 +74,9 @@ func enter_area(name: String) -> void:
 	pos = Defs.AREAS[name]["start"]
 	prev_pos = pos                # an explicit transition: no interpolation across it
 	_move = Vector2.ZERO
+	_swing = {}
+	harvest_target = -1
+	pickup_target = -1
 
 
 ## `dir` is a screen direction; its length is the analog strength, clamped to 1
@@ -88,7 +96,7 @@ func step() -> void:
 		Iso.load_spec()
 		var step: Vector2 = Iso.to_world(_move * (Defs.PLAYER_SPEED * Iso.px_per_unit * Defs.TICK))
 		var before: Vector2 = pos
-		pos = world.slide(area, pos, step, Defs.PLAYER_RADIUS)
+		pos = world.slide(area, pos, step, Defs.PLAYER_RADIUS, bool(gates_open.get(area, false)))
 		var moved: float = pos.distance_to(before)
 		last_correction = step.length() - moved
 		if last_correction > 0.0005:
@@ -102,6 +110,8 @@ func step() -> void:
 			facing_right = _move.x > 0.0
 	_run_harvest()
 	_run_pickup()
+	_run_gate()
+	idle_ticks += 1
 
 
 # --- the ledger: planted -> dropped -> held -> sold ---------------------------------------------
@@ -142,8 +152,10 @@ func pick_up(drop_id: int) -> bool:
 	if d.is_empty():
 		return false
 	carried += 1
+	idle_ticks = 0
 	picked[d["area"]] = int(picked.get(d["area"], 0)) + 1   # credited to the area it grew in, once
 	emit({"t": "pickup", "pos": d["pos"], "n": 1, "id": drop_id, "area": d["area"]})
+	_check_key()
 	return true
 
 
@@ -156,8 +168,10 @@ func bank(drop_id: int) -> bool:
 	if d.is_empty():
 		return false
 	banked += 1
+	idle_ticks = 0
 	picked[d["area"]] = int(picked.get(d["area"], 0)) + 1
 	emit({"t": "pickup", "pos": d["pos"], "n": 1, "id": drop_id, "area": d["area"], "banked": true})
+	_check_key()
 	return true
 
 
@@ -246,6 +260,65 @@ func hp_of(uid: int) -> int:
 	return int(hp_left.get(uid, int(Defs.AREAS[area]["hp"])))
 
 
+## Awards the tutorial key: exactly once, only when EVERY tutorial plant has been PICKED UP.
+func _check_key() -> void:
+	if key_awarded:
+		return
+	var inf: Dictionary = Defs.AREAS["tutorial"]
+	if int(picked.get("tutorial", 0)) >= int(inf["count"]):
+		key_awarded = true
+		has_key = true
+		idle_ticks = 0
+		emit({"t": "key", "pos": pos})
+
+
+## The gate answers the key and the player's feet, nothing else: holding the key and standing within reach of a locked
+## gate opens it (and spends the key); an open gate with the player beyond its wall is the next area.
+func _run_gate() -> void:
+	if not Defs.AREAS[area].has("gate"):
+		return
+	var centre: Vector2 = world.gate_centre(area)
+	if has_key and gate_locked(area) and pos.distance_to(centre) <= Defs.GATE_UNLOCK_RANGE:
+		has_key = false
+		gates_open[area] = true
+		idle_ticks = 0
+		emit({"t": "gate_open", "pos": centre, "area": area})
+	if bool(gates_open.get(area, false)) and world.beyond_gate(area, pos):
+		var to: String = String(Defs.AREAS[area].get("next", ""))
+		if to != "" and Defs.AREAS.has(to):
+			completed[area] = true
+			var from: String = area
+			enter_area(to)
+			idle_ticks = 0
+			emit({"t": "area_change", "from": from, "to": to})
+
+
+## The next thing the player should do, only once they have gone HINT_AFTER_TICKS without progress. A ring in the world,
+## no words. {} when no hint is due. Read-only (never changes the game).
+func hint() -> Dictionary:
+	if not bool(Defs.AREAS[area].get("hints", false)) or idle_ticks < Defs.HINT_AFTER_TICKS:
+		return {}
+	if has_key and gate_locked(area):
+		return {"kind": "gate", "pos": world.gate_centre(area)}
+	if has_key or bool(gates_open.get(area, false)):
+		return {"kind": "gate", "pos": world.gate_centre(area)}
+	var best: Dictionary = {}
+	var best_d: float = INF
+	for d: Dictionary in drops:                      # ears first: they are the key's last steps
+		if d["area"] == area:
+			var dist: float = (d["pos"] as Vector2).distance_to(pos)
+			if dist < best_d:
+				best = {"kind": "ear", "pos": d["pos"]}
+				best_d = dist
+	if not best.is_empty():
+		return best
+	for r in [3.0, 8.0, 40.0]:
+		for p: Dictionary in world.plants_near(area, pos, r):
+			if not p["cut"]:
+				return {"kind": "plant", "pos": p["pos"]}
+	return {}
+
+
 ## Fixture switch: off cancels a swing in flight too, so a quiet world is really quiet.
 func set_auto_work(on: bool) -> void:
 	auto_work = on
@@ -302,6 +375,7 @@ func _land_hit() -> void:
 		emit({"t": "whiff", "pos": at, "uid": uid})
 		return
 	hits += 1
+	idle_ticks = 0
 	var left: int = hp_of(uid) - Defs.HARVEST_DAMAGE
 	emit({"t": "hit", "pos": at, "uid": uid, "variant": int(sw["variant"]), "hp": maxi(left, 0), "max": int(Defs.AREAS[area]["hp"])})
 	if left > 0:
@@ -399,6 +473,15 @@ func check_invariants() -> Array:
 			bad.append("hp record for plant %d which is cut or does not exist" % int(uid))
 		elif int(hp_left[uid]) < 1 or int(hp_left[uid]) >= int(Defs.AREAS[an]["hp"]):
 			bad.append("hp record %d for plant %d is not a damaged plant" % [int(hp_left[uid]), int(uid)])
+	var tut_total: int = int(Defs.AREAS["tutorial"]["count"])
+	if key_awarded != (int(picked.get("tutorial", 0)) >= tut_total):
+		bad.append("key: awarded=%s but %d of %d tutorial corn picked" % [key_awarded, int(picked.get("tutorial", 0)), tut_total])
+	if has_key and (not key_awarded or bool(gates_open.get("tutorial", false))):
+		bad.append("key held although it was never awarded or was already used")
+	if bool(gates_open.get("tutorial", false)) and (not key_awarded or has_key):
+		bad.append("the tutorial gate is open without a spent key")
+	if bool(completed.get("tutorial", false)) and (not bool(gates_open.get("tutorial", false)) or area == "tutorial"):
+		bad.append("the tutorial is completed but its gate is shut or the player is back in it")
 	var ids := {}
 	for d: Dictionary in drops:
 		if ids.has(d["id"]):
@@ -428,6 +511,11 @@ func adopt(other: Object) -> void:
 	drops = other.drops
 	next_drop_id = other.next_drop_id
 	banked = other.banked
+	key_awarded = other.key_awarded
+	has_key = other.has_key
+	gates_open = other.gates_open
+	completed = other.completed
+	idle_ticks = 0
 	hp_left = other.hp_left
 	harvest_cd = 0
 	pickup_cd = 0
@@ -460,10 +548,10 @@ func render_pos(alpha: float) -> Vector2:
 	return prev_pos.lerp(pos, clampf(alpha, 0.0, 1.0))
 
 
-## The tutorial gate. Locked until the key exists (Step 09); there is no way to
-## unlock it yet, and nothing here pretends otherwise.
+## A gate is locked until its key has been used. Only the player's proximity with the key opens it.
 func gate_locked(name: String = "") -> bool:
-	return Defs.AREAS[area if name == "" else name].has("gate")
+	var n: String = area if name == "" else name
+	return Defs.AREAS[n].has("gate") and not bool(gates_open.get(n, false))
 
 
 func seconds() -> float:
@@ -488,4 +576,4 @@ func drain_events() -> Array:
 ## A fingerprint of everything that matters, for determinism tests. Floats are
 ## quantised first so the number means "same state", not "same bit pattern".
 func state_hash() -> int:
-	return hash([tick, area, int(round(pos.x * 1000.0)), int(round(pos.y * 1000.0)), money, carried, sold, banked, picked, drops.size(), world.cut_count, levels, hp_left])
+	return hash([tick, area, int(round(pos.x * 1000.0)), int(round(pos.y * 1000.0)), money, carried, sold, banked, picked, drops.size(), world.cut_count, levels, hp_left, key_awarded, has_key, gates_open, completed])

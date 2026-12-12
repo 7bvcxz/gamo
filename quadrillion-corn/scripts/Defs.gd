@@ -58,6 +58,15 @@ const HARVEST_DAMAGE := 1
 const HARVEST_REACH_SLACK := 0.6
 const PICKUP_RANGE := 1.5
 const PICKUP_PERIOD_TICKS := 30
+## The key and the gate (Step 09). The key appears when the LAST of the tutorial's corn has been
+## PICKED UP (not merely harvested). The locked gate opens when the player holding the key stands within
+## GATE_UNLOCK_RANGE of its middle; that spends the key. Through the open gate the way out is a short
+## corridor; past GATE_EXIT_DEPTH beyond the wall the player is in the next area.
+const GATE_UNLOCK_RANGE := 2.4
+const GATE_PASSAGE_DEPTH := 1.8
+const GATE_EXIT_DEPTH := 1.3
+## A hint (a pulsing ring on the next thing to do) appears only after this much genuine lack of progress. AGENTS: 20 s.
+const HINT_AFTER_TICKS := 600
 ## A full basket tells the player at most this often (ticks) while an ear lies in reach.
 const FULL_NOTICE_TICKS := 45
 
@@ -95,7 +104,12 @@ const AREAS := {
 	"tutorial": {"id": 0, "origin": Vector2i(0, 0), "size": Vector2i(12, 12), "count": 100, "seed": 7001,
 		"enclosed": true, "start": Vector2(6.0, 10.6),
 		"yard_north": 3, "gate": {"edge": "north", "from": 5.0, "to": 7.0},
-		"hp": TUTORIAL["corn_hp"], "auto_bank": TUTORIAL["auto_bank"]},
+		"hp": TUTORIAL["corn_hp"], "auto_bank": TUTORIAL["auto_bank"],
+		"next": "farm_1", "hints": true},
+	# The first farm (Step 09 stages it; Step 10 adds the cottage and the sale). 3,000 plants. [confirmed] count.
+	"farm_1": {"id": 1, "origin": Vector2i(200, 0), "size": Vector2i(64, 48), "count": 3000, "seed": 7003,
+		"enclosed": true, "start": Vector2(232.0, 46.0),
+		"hp": NORMAL_CORN_HP, "auto_bank": false},
 	"test_plot": {"id": 90, "origin": Vector2i(40, 0), "size": Vector2i(64, 48), "count": 3000, "seed": 7002,
 		"enclosed": true, "start": Vector2(72.0, 46.0),
 		"hp": NORMAL_CORN_HP, "auto_bank": false},
@@ -127,6 +141,7 @@ const STRIDE_UNITS := 0.42
 const HUD_BY_AREA := {
 	"tutorial": {"money": false, "upgrade": false},
 	"test_plot": {"money": true, "upgrade": true},
+	"farm_1": {"money": true, "upgrade": true},
 }
 ## "fixed": a ring drawn in the bottom-right corner. "floating": the ring appears
 ## where the thumb lands inside the same zone. [draft] configurable; fixed matches
@@ -184,7 +199,7 @@ const MONEY_MAX := 4_000_000_000_000_000_000
 ## changes when the world generator would place plants differently (a saved
 ## game from another generator would put stumps on the wrong plants, so it is
 ## refused rather than guessed at).
-const SAVE_SCHEMA := 2           # 2 = partial plant HP + the tutorial bank (Step 08); schema 1 files are migrated on load
+const SAVE_SCHEMA := 3           # 2 = partial plant HP + the tutorial bank (Step 08); 3 = key + gate + completed areas (Step 09). Older files migrate on load
 const GENERATOR_VERSION := 1
 const SAVE_FILE := "user://quadrillion_corn_save.json"
 const AUTOSAVE_SECONDS := 30.0

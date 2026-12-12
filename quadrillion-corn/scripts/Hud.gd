@@ -222,7 +222,7 @@ func refresh(player_screen: Vector2) -> void:
 	if _reset_armed_msec > 0 and not reset_armed():
 		_reset_armed_msec = -1
 		_redraw()
-	var sig: int = hash([sim.area_picked(), sim.area_total(), sim.money, sim.carried, sim.capacity, panel_open, stick.finger, stick.knob, stick_visible, int(player_screen.x / 2.0), int(player_screen.y / 2.0), sim.area])
+	var sig: int = hash([sim.area_picked(), sim.area_total(), sim.money, sim.carried, sim.capacity, panel_open, stick.finger, stick.knob, stick_visible, int(player_screen.x / 2.0), int(player_screen.y / 2.0), sim.area, sim.has_key, int(Time.get_ticks_msec() / 40) if sim.has_key else 0])
 	carry_at = player_screen
 	if sig != _sig:
 		_sig = sig
@@ -355,6 +355,7 @@ func paint(c: Node2D) -> void:
 	if sim == null:
 		return
 	_paint_area(c)
+	_paint_key(c)
 	if show_money:
 		HudStyle.draw_box(c, r_money)
 		HudStyle.draw_text(c, _font, Vector2(r_money.position.x, r_money.position.y + 23.0), Fmt.money(sim.money), HudStyle.FONT_TITLE, HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_money.size.x)
@@ -385,6 +386,26 @@ func _paint_area(c: Node2D) -> void:
 	var frac: float = float(sim.area_picked()) / float(maxi(sim.area_total(), 1))
 	if frac > 0.0:
 		c.draw_rect(Rect2(bar.position, Vector2(maxf(bar.size.x * frac, 3.0), bar.size.y)), HudStyle.FILL)
+
+
+## The key, held: a small gold key under the Area Corn panel while the player has it and the gate is still shut. A
+## LABELLED PLACEHOLDER drawn from primitives (the supplied sheets have no key; design/ART_PIPELINE.md).
+func _paint_key(c: Node2D) -> void:
+	if sim == null or not sim.has_key:
+		return
+	var at := Vector2(r_area.position.x + 22.0, r_area.end.y + 22.0 + 2.0 * sin(float(Time.get_ticks_msec()) * 0.006))
+	var gold := Color("#ffd23f")
+	var edge := Color("#7a4e0a")
+	c.draw_circle(at, 12.0, Color(0, 0, 0, 0.25))
+	c.draw_circle(at + Vector2(-5, 0), 6.5, edge)
+	c.draw_circle(at + Vector2(-5, 0), 4.6, gold)
+	c.draw_circle(at + Vector2(-5, 0), 1.7, edge)
+	c.draw_rect(Rect2(at + Vector2(0, -1.8), Vector2(15, 3.6)), edge)
+	c.draw_rect(Rect2(at + Vector2(0.4, -1.1), Vector2(14, 2.2)), gold)
+	c.draw_rect(Rect2(at + Vector2(9, 0), Vector2(2.8, 5.5)), edge)
+	c.draw_rect(Rect2(at + Vector2(9.5, 0.5), Vector2(1.8, 4.2)), gold)
+	c.draw_rect(Rect2(at + Vector2(5, 0), Vector2(2.8, 4.2)), edge)
+	c.draw_rect(Rect2(at + Vector2(5.5, 0.5), Vector2(1.8, 3.0)), gold)
 
 
 ## The carry count, near the player, only when there is something carried.

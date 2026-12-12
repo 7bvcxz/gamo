@@ -1,0 +1,44 @@
+environment: AMD Ryzen 7 H 255 w/ Radeon 780M Graphics x16 | load 13.4 13.6 12.4 | headless Chromium, software GL (NOT a phone)
+ok    real play: a fresh tutorial with the fixture bridge off (the start spot already has a plant in reach, so the first swings are the game's own)  cut 1, hits 1
+ok    walk into the corn with the stick
+ok    a burst of close-ups was captured across a swing  [{"reach":0.19,"state":"reach"},{"reach":0,"state":"idle"},{"reach":0,"state":"idle"},{"reach":0.83,"state":"reach"},{"reach":0,"state":"idle"},{"reach":0,"state":"idle"},{"reach":0.9,"state":"reach"},{"reach":0.32,"state":"reach"}]
+ok    the player is standing still (no input held)
+ok    standing still: plants in reach are harvested by themselves  hits 6, cut 6
+ok    standing still: ears are picked up by themselves  picked 5
+ok    harvesting never locks movement: the player walked on  {"ok":true,"pos":[2.6389,3.1037],"steps":4}
+ok    and harvesting continued while walking  6 -> 8 swings
+ok    contact lands exactly 5 ticks (167 ms) after each swing starts  10 swings checked: 5
+ok    at most one damaging action per second  smallest gap between hits 30 ticks over 9, 0 whiffs
+ok    every drop happens on a hit tick, for the plant that was hit (HP 1: one hit cuts)
+ok    every pickup is a different ear (no double collection)  9 pickups
+ok    tutorial pickups are banked (no basket, no money)
+ok    Area Corn = picked-up = banked in the tutorial  9
+ok    harvested and picked-up are different numbers and conserve: cut = picked + still on the ground  cut 10 = 9 + 1
+ok    tutorial: the basket and the wallet are untouched
+ok    ledger invariants hold
+ok    every ear that lies on the ground is drawn (persistent, none invisible)  1 drawn / 1 on the ground
+ok    the reach pose was seen on screen (state reach, hand out)  max reach 1.00
+ok    the pose plays both while standing and while walking
+ok    the harvest and pickup are heard (sound voices started)  42
+ok    reload: the save is loaded  ok
+ok    reload: harvested, picked-up, banked and on-the-ground counts come back exactly  {"cut":10,"picked":9,"ground":1,"banked":9} -> {"cut":10,"picked":9,"ground":1,"banked":9}
+ok    reload: the ears on the ground are drawn again  1
+ok    reload: ledger invariants hold
+ok    real play: no console/page errors
+ok    the slow run really is slow  median frame 93 ms (10.8 fps), 16x CPU throttle
+ok    low frame rate: the contact delay and the 1/s rhythm are unchanged in simulation ticks  delays 5, smallest gap 30, 5 swings
+ok    low frame rate: pickups happen and the ledger holds  picked 5
+ok    touch: ring shown, no errors
+--- FIXTURE block: ?qa=fixture puts the player in the normal field (the tutorial never has HP 3 / a full basket) ---
+ok    [fixture] normal field: HP 3, capacity 10, no auto-bank
+ok    [fixture] each plant takes exactly three hits: HP 2, 1, 0  14 plants took 3 hits
+ok    [fixture] one ear per cut plant  15 drops
+ok    [fixture] the basket fills to exactly 10 and then blocks  carried 10
+ok    [fixture] at capacity the ears stay on the ground (none deleted, none hidden in the basket): cut = carried + ground  14 = 10 + 4
+ok    [fixture] a full basket says so, but not every frame  7 notices
+ok    [fixture] every ear on the ground is drawn
+ok    [fixture] after a reload: damaged plants, ears on the ground, the basket and the cut count are exactly as saved  {"dam":3,"ground":4,"carried":10,"cut":14} -> {"dam":3,"ground":4,"carried":10,"cut":14}
+ok    [fixture] ledger holds after the reload
+ok    [fixture] no console/page errors
+
+40/40 passed  (http://localhost:8861/quadrillion-corn/)

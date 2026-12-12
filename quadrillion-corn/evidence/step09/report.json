@@ -1,0 +1,128 @@
+{
+ "env": {
+  "cpu": "AMD Ryzen 7 H 255 w/ Radeon 780M Graphics",
+  "cores": 16,
+  "load": [
+   12.07,
+   9.56,
+   9.48
+  ],
+  "renderer": "headless Chromium software GL",
+  "phone": false
+ },
+ "base": "http://localhost:8861/quadrillion-corn/",
+ "report": {
+  "elapsed_s": 130.8,
+  "game_s": 127.7,
+  "pickups": 100,
+  "max_world_speed_u_s": 7.34,
+  "hint_first_idle_s": 20.1
+ },
+ "results": [
+  {
+   "ok": true,
+   "what": "fresh tutorial, fixture bridge off",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "reload with the key held: still held, not awarded again, gate still shut",
+   "detail": "{\"completed\":false,\"gate_open\":false,\"has_key\":true,\"hint\":null,\"idle_s\":1.3,\"key_awarded\":true,\"picked\":100,\"total\":100}"
+  },
+  {
+   "ok": true,
+   "what": "reload: all 100 still counted",
+   "detail": "100"
+  },
+  {
+   "ok": true,
+   "what": "the player ended up in the first farm by walking through the gate",
+   "detail": "area farm_1"
+  },
+  {
+   "ok": true,
+   "what": "exactly one key event in the whole run (including across the reload)",
+   "detail": "1"
+  },
+  {
+   "ok": true,
+   "what": "no key or key flag at any sample before the 100th corn was picked up",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the gate was never open before the key (99/100 and below: locked)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "every pickup is banked and a different ear (no duplicate credit)",
+   "detail": "100 pickup events seen"
+  },
+  {
+   "ok": true,
+   "what": "the gate opened once and the area changed once",
+   "detail": "gate_open 1, area_change 1"
+  },
+  {
+   "ok": true,
+   "what": "the gate opened only after the key",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "all input was the on-screen stick",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "no teleport inside the tutorial: the player never moved faster than walking",
+   "detail": "max 7.34 u/s (walking maxes near 6 u/s on the screen-isotropic axis)"
+  },
+  {
+   "ok": true,
+   "what": "ledger invariants hold",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the farm: 3,000 plants, nothing cut yet",
+   "detail": "{\"banked\":100,\"capacity\":10,\"carried\":0,\"cut_in_area\":0,\"on_ground\":0,\"picked_in_area\":0,\"planted_in_area\":3000,\"sold\":\"0\"}"
+  },
+  {
+   "ok": true,
+   "what": "the tutorial was done in under 9 minutes of real time (target about 2-3 min)",
+   "detail": "131 s"
+  },
+  {
+   "ok": true,
+   "what": "reload after the tutorial: in the farm, tutorial completed, no key to get again",
+   "detail": "{\"completed\":true,\"gate_open\":true,\"has_key\":false,\"hint\":null,\"idle_s\":0.1,\"key_awarded\":true,\"picked\":100,\"total\":100} area farm_1"
+  },
+  {
+   "ok": true,
+   "what": "no console/page errors",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "a player who stops making progress eventually gets a hint",
+   "detail": "{\"idle\":20.1,\"at\":20539}"
+  },
+  {
+   "ok": true,
+   "what": "the hint never appears before 20 s of no progress",
+   "detail": "first hint at idle 20.1 s"
+  },
+  {
+   "ok": true,
+   "what": "no sample shows a hint with less than 20 s of no progress",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "hint run: no errors",
+   "detail": ""
+  }
+ ]
+}
