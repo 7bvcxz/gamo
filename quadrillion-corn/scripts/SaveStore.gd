@@ -45,6 +45,8 @@ static func payload(sim) -> Dictionary:
 		"key": {"awarded": sim.key_awarded, "held": sim.has_key}, "gates_open": sim.gates_open.keys(), "completed": sim.completed.keys(),
 		"tools": {"owned": sim.owned.keys(), "equipped": sim.equipped.duplicate()},
 		"cleared": sim.cleared.keys(), "keys": sim.keys, "unlocks": sim.unlocks.duplicate(),
+		"processors": {"deposited": sim.deposited, "held": [sim.held_pop, sim.held_sea], "counts": [sim.made_pop, sim.made_sea, sim.coll_pop, sim.coll_sea, sim.sold_pop, sim.sold_sea],
+			"areas": sim.proc.keys().map(func(an: String) -> Array: return [an, sim.proc[an]["in"], sim.proc[an]["pop"], sim.proc[an]["sea"], sim.proc[an]["t1"], sim.proc[an]["t2"]])},
 		"golden": {"held": sim.golden, "earned": sim.golden_earned, "sources": sim.golden_sources.keys(), "talents": sim.talents.keys(), "sales": sim.sale_count,
 			"drops": sim.golden_drops.map(func(g: Dictionary) -> Array: return [Num.to_s(int(g["id"])), g["area"], Num.to_s(int(g["uid"])), int(round(float(g["pos"].x) * 1000.0)), int(round(float(g["pos"].y) * 1000.0))])},
 		"tick": Num.to_s(sim.tick), "area": sim.area,
@@ -150,6 +152,40 @@ static func _stage(p: Dictionary, schema: int = 2) -> Dictionary:
 	r = _int(p, "next_drop_id", 1, 9_000_000_000_000_000_000)
 	if not r["ok"]: return _err(r["why"])
 	sim.next_drop_id = int(r["v"])
+	if schema >= 7:
+		var pr: Variant = p.get("processors")
+		if typeof(pr) != TYPE_DICTIONARY or typeof(pr.get("held")) != TYPE_ARRAY or typeof(pr.get("counts")) != TYPE_ARRAY or typeof(pr.get("areas")) != TYPE_ARRAY:
+			return _err("bad processors record")
+		if (pr["held"] as Array).size() != 2 or (pr["counts"] as Array).size() != 6 or (pr["areas"] as Array).size() > 16:
+			return _err("bad processors shape")
+		var dep: Dictionary = Num.from_json_number(pr.get("deposited", -1))
+		if not dep["ok"] or int(dep["v"]) < 0 or int(dep["v"]) > Defs.TOTAL_CORN:
+			return _err("bad deposited count")
+		sim.deposited = int(dep["v"])
+		var nums: Array = []
+		for v in (pr["held"] as Array) + (pr["counts"] as Array):
+			var nv: Dictionary = Num.from_json_number(v)
+			if not nv["ok"] or int(nv["v"]) < 0 or int(nv["v"]) > Defs.TOTAL_CORN:
+				return _err("bad processor count")
+			nums.append(int(nv["v"]))
+		sim.held_pop = nums[0]
+		sim.held_sea = nums[1]
+		sim.made_pop = nums[2]
+		sim.made_sea = nums[3]
+		sim.coll_pop = nums[4]
+		sim.coll_sea = nums[5]
+		sim.sold_pop = nums[6]
+		sim.sold_sea = nums[7]
+		for row in pr["areas"]:
+			if typeof(row) != TYPE_ARRAY or (row as Array).size() != 6 or typeof(row[0]) != TYPE_STRING or not Defs.AREAS.has(row[0]):
+				return _err("bad processor row")
+			var vals: Array = []
+			for k in range(1, 6):
+				var rv: Dictionary = Num.from_json_number(row[k])
+				if not rv["ok"] or int(rv["v"]) < 0 or int(rv["v"]) > 100000:
+					return _err("bad processor row value")
+				vals.append(int(rv["v"]))
+			sim.proc[row[0]] = {"in": vals[0], "pop": vals[1], "sea": vals[2], "t1": vals[3], "t2": vals[4]}
 	if schema >= 6:
 		var gd: Variant = p.get("golden")
 		if typeof(gd) != TYPE_DICTIONARY or typeof(gd.get("sources")) != TYPE_ARRAY or typeof(gd.get("talents")) != TYPE_ARRAY or typeof(gd.get("drops")) != TYPE_ARRAY:

@@ -49,7 +49,7 @@ var load_status: String = "none"
 var load_error: String = ""
 var _saved_area: String = ""
 ## What each simulation event sounds like (the speakers answer events, never state).
-const EVENT_SOUND := {"step": "step", "hit": "hit", "swing": "swing", "drop": "drop", "pickup": "pickup", "sale": "sale", "key": "key", "gate_open": "gate", "upgrade": "upgrade", "area_cleared": "gate", "golden_pickup": "key", "golden_milestone": "key", "talent": "upgrade", "tool": "upgrade", "equip": "ui_tap", "process": "pop"}
+const EVENT_SOUND := {"step": "step", "hit": "hit", "swing": "swing", "drop": "drop", "pickup": "pickup", "sale": "sale", "key": "key", "gate_open": "gate", "upgrade": "upgrade", "area_cleared": "gate", "golden_pickup": "key", "proc_in": "pickup", "proc_out": "pickup", "proc_pop": "pop", "golden_milestone": "key", "talent": "upgrade", "tool": "upgrade", "equip": "ui_tap", "process": "pop"}
 var _dev_rng := RandomNumberGenerator.new()
 var hud: CanvasLayer
 var _cancel_seen: int = 0
@@ -511,6 +511,13 @@ func _apply_dev(json: String) -> void:
 	if d.has("clear_area"):                              # fixture only: {"area": "farm_1", "leave": 3}
 		sim.fixture_clear(String(d["clear_area"]["area"]), int(d["clear_area"]["leave"]))
 		view.enter_area(sim.area)                     # the fixture changed the world behind the view's back: rebuild it from the sim
+	if d.has("talents"):                                 # fixture only: {"golden": 5, "learn": ["factory"]} grants golden corn (through the ledger) and learns talents
+		var tg: Dictionary = d["talents"]
+		if tg.has("golden"):
+			sim.golden += int(tg["golden"])
+			sim.golden_earned += int(tg["golden"])
+		for tid in tg.get("learn", []):
+			sim.learn(String(tid))
 	if d.has("levels"):                                  # fixture only: {"carry_capacity": 20} sets upgrade levels
 		for id in d["levels"]:
 			var li: int = Stats_index(String(id))

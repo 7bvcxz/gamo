@@ -277,7 +277,7 @@ func refresh(player_screen: Vector2) -> void:
 	if _reset_armed_msec > 0 and not reset_armed():
 		_reset_armed_msec = -1
 		_redraw()
-	var sig: int = hash([sim.area_picked(), sim.area_total(), sim.money, sim.carried, sim.capacity, panel_open, stick.finger, stick.knob, stick_visible, int(player_screen.x / 2.0), int(player_screen.y / 2.0), sim.area, sim.has_key, int(Time.get_ticks_msec() / 40) if sim.has_key else 0, sim.levels, int(Time.get_ticks_msec() / 60) if (not _card_flash.is_empty() or not _tool_flash.is_empty()) else 0, panel_tab, sim.owned, sim.equipped, sim.golden, sim.talents])
+	var sig: int = hash([sim.area_picked(), sim.area_total(), sim.money, sim.carried, sim.capacity, panel_open, stick.finger, stick.knob, stick_visible, int(player_screen.x / 2.0), int(player_screen.y / 2.0), sim.area, sim.has_key, int(Time.get_ticks_msec() / 40) if sim.has_key else 0, sim.levels, int(Time.get_ticks_msec() / 60) if (not _card_flash.is_empty() or not _tool_flash.is_empty()) else 0, panel_tab, sim.owned, sim.equipped, sim.golden, sim.talents, sim.held_pop, sim.held_sea])
 	carry_at = player_screen
 	if sig != _sig:
 		_sig = sig
@@ -595,7 +595,24 @@ func _paint_talent(c: Node2D, k: int) -> void:
 
 
 ## The golden corn count, beside the key while the player has any (or has ever had any).
+func _paint_products(c: Node2D) -> void:
+	if sim == null or not sim.processor_active():
+		return
+	var y: float = r_area.end.y + (46.0 if sim.golden_earned > 0 else 24.0)
+	var x: float = r_area.position.x + 8.0
+	# popcorn = a cream puff; seasoned = an orange one. Counts beside them; the bag is bounded, so a full bag turns red.
+	var full: bool = sim.held_pop + sim.held_sea >= int(Defs.PROCESSOR["hold_cap"])
+	c.draw_circle(Vector2(x + 6.0, y), 8.0, Color("#fff6d8"))
+	c.draw_circle(Vector2(x + 2.0, y - 3.0), 4.5, Color("#fffdf0"))
+	HudStyle.draw_text(c, _font, Vector2(x + 18.0, y + 5.0), "x %d" % sim.held_pop, HudStyle.FONT_SMALL, Color("#c0302a") if full else HudStyle.INK)
+	if sim.talents.has("seasoning"):
+		c.draw_circle(Vector2(x + 76.0, y), 8.0, Color("#f08c28"))
+		c.draw_circle(Vector2(x + 72.0, y - 3.0), 4.5, Color("#ffc070"))
+		HudStyle.draw_text(c, _font, Vector2(x + 88.0, y + 5.0), "x %d" % sim.held_sea, HudStyle.FONT_SMALL, Color("#c0302a") if full else HudStyle.INK)
+
+
 func _paint_golden(c: Node2D) -> void:
+	_paint_products(c)
 	if sim == null or sim.golden_earned <= 0:
 		return
 	var at := Vector2(r_area.position.x + 72.0, r_area.end.y + 24.0)

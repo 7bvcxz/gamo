@@ -96,6 +96,12 @@ func handle(ev: Dictionary) -> void:
 		"golden_pickup":
 			_flight(at, "pickup", "corn/drop")
 			_popup("+1", view.player_view() + Vector2(0.0, -96.0), "golden")
+		"proc_in":
+			_flight(view.player_view() + Vector2(20.0, -44.0), "pickup", "corn/drop", view._to_view(ev["pos"]) + Vector2(0.0, -40.0))
+		"proc_out":
+			_flight(view._to_view(ev["pos"]) + Vector2(0.0, -40.0), "pickup", "corn/drop", view.player_view() + Vector2(20.0, -44.0))
+		"proc_pop":
+			pass            # the machine shows its own popping (live kernels) and the speaker plays "pop"; no text
 		"golden_milestone":
 			_popup("+1", view.player_view() + Vector2(0.0, -96.0), "golden")
 		"golden_drop":
@@ -248,6 +254,9 @@ var hints_shown: int = 0            # how many times a hint began to show (the 2
 
 
 func update(dt: float) -> void:
+	_mach_t += dt
+	if view != null and view.sim.processor_active():
+		queue_redraw()
 	# the 20 s hint: a pulsing ring on the next thing to do, wordless. Asked of the sim a few times a second.
 	_hint_t += dt
 	if Engine.get_process_frames() % 6 == 0:
@@ -315,6 +324,7 @@ func update(dt: float) -> void:
 func _draw() -> void:
 	if view == null:
 		return
+	_draw_machine()
 	if hint_kind != "":
 		var pulse: float = 0.5 + 0.5 * sin(_hint_t * 5.0)
 		var rr: float = 20.0 + 8.0 * pulse
@@ -404,6 +414,48 @@ func _sprite_scaled(sname: String, at: Vector2, sc: float, mod: Color) -> void:
 ## The key: a LABELLED PLACEHOLDER drawn with primitives (the supplied sheets have
 ## no key). pop -> hover -> absorb: rises from the feet with a back-ease, bobs over
 ## the head, then shrinks into the basket.
+var _mach_t: float = 0.0
+
+## The machine's live parts: three small fill gauges (corn waiting / popcorn / seasoned), kernels popping out of the glass while it
+## works, orange seasoning sparks, and a blinking red mark when its output is full (the machine is BLOCKED -- collect to resume). The
+## gauges turn red when full. No text.
+func _draw_machine() -> void:
+	var sim = view.sim
+	if not sim.processor_active() or not Defs.AREAS[sim.area].has("sell") or sim.area == "tutorial" or sim.area == "test_plot":
+		return
+	var P: Dictionary = Defs.PROCESSOR
+	var pr: Dictionary = sim.processor_of(sim.area)
+	var c: Vector2 = view._to_view(Defs.processor_site(sim.area))
+	var gx: float = c.x - 30.0
+	var gy: float = c.y - 118.0
+	var specs: Array = [["in", "cap_in", Color(0.9, 0.78, 0.2)], ["pop", "cap_pop", Color(1.0, 0.97, 0.85)]]
+	if sim.talents.has("seasoning"):
+		specs.append(["sea", "cap_sea", Color(1.0, 0.55, 0.12)])
+	var blocked: bool = int(pr["pop"]) >= int(P["cap_pop"]) and int(pr["in"]) > 0
+	for k in specs.size():
+		var sp: Array = specs[k]
+		var frac: float = float(pr[sp[0]]) / float(P[sp[1]])
+		var x: float = gx + float(k) * 20.0
+		draw_rect(Rect2(x, gy, 14.0, 36.0), Color(0.1, 0.1, 0.1, 0.75))
+		var col: Color = Color(0.9, 0.2, 0.15) if frac >= 1.0 else sp[2]
+		draw_rect(Rect2(x + 2.0, gy + 34.0 - 32.0 * frac, 10.0, 32.0 * frac), col)
+	if int(pr["in"]) >= 1 and int(pr["pop"]) < int(P["cap_pop"]):
+		for q in 5:
+			var ph: float = fposmod(_mach_t * 1.6 + float(q) * 0.2, 1.0)
+			var kx: float = c.x - 16.0 + float(q) * 8.0 + sin(ph * 9.0 + float(q)) * 4.0
+			var ky: float = c.y - 52.0 - 38.0 * sin(ph * PI)
+			draw_circle(Vector2(kx, ky), 5.0, Color(1.0, 0.98, 0.88, 0.9 * (1.0 - ph * 0.5)))
+	if sim.talents.has("seasoning") and int(pr["t2"]) > 0:
+		for q in 4:
+			var ph2: float = fposmod(_mach_t * 2.0 + float(q) * 0.25, 1.0)
+			draw_circle(Vector2(c.x + 98.0 + sin(float(q) * 2.0) * 9.0, c.y - 30.0 - 30.0 * ph2), 3.4, Color(1.0, 0.55, 0.12, 1.0 - ph2))
+	if blocked and int(_mach_t * 2.5) % 2 == 0:
+		var m: Vector2 = Vector2(c.x + 10.0, c.y - 134.0)
+		draw_circle(m, 9.0, Color(0.85, 0.15, 0.12))
+		draw_rect(Rect2(m.x - 1.5, m.y - 5.0, 3.0, 6.0), Color.WHITE)
+		draw_rect(Rect2(m.x - 1.5, m.y + 2.5, 3.0, 2.5), Color.WHITE)
+
+
 func _draw_key(t: float, basket: Vector2) -> void:
 	var feet: Vector2 = view.player_view()
 	var head: Vector2 = feet + Vector2(0.0, -118.0)

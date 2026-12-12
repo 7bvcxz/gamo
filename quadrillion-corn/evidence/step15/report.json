@@ -1,0 +1,125 @@
+{
+ "env": {
+  "cpu": "AMD Ryzen 7 H 255 w/ Radeon 780M Graphics",
+  "cores": 16,
+  "load": [
+   12.93,
+   8.98,
+   8.46
+  ],
+  "renderer": "headless Chromium software GL",
+  "phone": false
+ },
+ "fixture": true,
+ "base": "http://localhost:8861/quadrillion-corn/",
+ "report": {
+  "sale": {
+   "bag": 6,
+   "carriedNow": 0,
+   "gained": 1050,
+   "expect": 900,
+   "prices": {
+    "popcorn": 150,
+    "raw": 100,
+    "seasoned": 240
+   }
+  }
+ },
+ "results": [
+  {
+   "ok": true,
+   "what": "before the Factory Key the machine is locked (no corn goes in)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "standing at the locked machine deposits nothing",
+   "detail": "0"
+  },
+  {
+   "ok": true,
+   "what": "[fixture] Factory Key learned (3 golden corn): the machine is unlocked",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "real play filled the basket from the field",
+   "detail": "6"
+  },
+  {
+   "ok": true,
+   "what": "corn moved from the basket into the machine by itself",
+   "detail": "deposited 7 of 6 carried"
+  },
+  {
+   "ok": true,
+   "what": "the machine made popcorn at its fixed rate",
+   "detail": "{\"popcorn\":2,\"seasoned\":0}"
+  },
+  {
+   "ok": true,
+   "what": "conservation (corn ledger + raw-equivalent) holds while processing",
+   "detail": "[]"
+  },
+  {
+   "ok": true,
+   "what": "standing there collected popcorn into the product bag (separate from the corn basket)",
+   "detail": "{\"popcorn\":6,\"seasoned\":0}"
+  },
+  {
+   "ok": true,
+   "what": "a popcorn is worth more than a raw ear (data-driven percent)",
+   "detail": "{\"popcorn\":150,\"raw\":100,\"seasoned\":240}"
+  },
+  {
+   "ok": true,
+   "what": "selling at the crate sold the popcorn",
+   "detail": "{\"popcorn\":7,\"seasoned\":0}"
+  },
+  {
+   "ok": true,
+   "what": "the sale paid popcorn at the popcorn price and raw at the raw price, once",
+   "detail": "gained 1050 vs expected about 900"
+  },
+  {
+   "ok": true,
+   "what": "ledger invariants hold after the sale",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "with Seasoning the machine made seasoned corn and the bag holds it",
+   "detail": "{\"made\":{\"popcorn\":10,\"seasoned\":2},\"held\":{\"popcorn\":0,\"seasoned\":2}}"
+  },
+  {
+   "ok": true,
+   "what": "conservation through both stages",
+   "detail": "[]"
+  },
+  {
+   "ok": true,
+   "what": "seasoned corn sold at the crate at its own, higher price",
+   "detail": "{\"popcorn\":7,\"seasoned\":2}"
+  },
+  {
+   "ok": true,
+   "what": "seasoned > popcorn > raw per ear",
+   "detail": "{\"popcorn\":150,\"raw\":100,\"seasoned\":240}"
+  },
+  {
+   "ok": true,
+   "what": "after a reload the machine and its talents are still there",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "ledger invariants hold after the reload",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "no console/page errors",
+   "detail": ""
+  }
+ ]
+}

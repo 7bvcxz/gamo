@@ -499,7 +499,7 @@ func player_view() -> Vector2:
 ## same list from Main): a swing plays the sickle frames once.
 func on_event(ev: Dictionary) -> void:
 	match ev["t"]:
-		"gate_open", "area_cleared":
+		"gate_open", "area_cleared", "talent":
 			_static_cache.erase(sim.area)           # the gate / the pads are drawn in their new state from now on
 			_static_ver += 1
 			_window_chunks = []
@@ -626,6 +626,7 @@ func _static_bands(area: String) -> Dictionary:
 		var at2: Vector2 = _to_view(pr["pos"])
 		add.call(at2.y, {"t": 0, "tex": atlas.texture(pr["sprite"]), "src": atlas.src(pr["sprite"]), "dst": atlas.dst(pr["sprite"], at2)})
 	_sell_pad(area, add)
+	_processor_body(area, add)
 	_travel_pads(area, add)
 	_fence(area, add)
 	_static_cache[area] = out
@@ -652,6 +653,59 @@ func _sell_pad(area: String, add: Callable) -> void:
 		top = minf(top, po.y)
 	add.call(top - 2.0, {"t": 2, "pts": outer, "col": Color(0.95, 0.78, 0.22, 0.55)})
 	add.call(top - 1.9, {"t": 2, "pts": inner, "col": Color(0.30, 0.20, 0.10, 0.92)})
+
+
+## A box on the ground: top face + two visible side faces, `h` pixels tall (placeholder art made of polygons).
+func _box(add: Callable, c: Vector2, half: float, h: float, top: Color, left: Color, right: Color, base: float = 0.0) -> void:
+	var n: Vector2 = _to_view(c + Vector2(-half, -half))
+	var e: Vector2 = _to_view(c + Vector2(half, -half))
+	var s: Vector2 = _to_view(c + Vector2(half, half))
+	var w: Vector2 = _to_view(c + Vector2(-half, half))
+	var lift := Vector2(0.0, -h)
+	var b0 := Vector2(0.0, -base)
+	n += b0
+	e += b0
+	s += b0
+	w += b0
+	add.call(s.y, {"t": 2, "pts": PackedVector2Array([w, s, s + lift, w + lift]), "col": left})
+	add.call(s.y + 0.01, {"t": 2, "pts": PackedVector2Array([s, e, e + lift, s + lift]), "col": right})
+	add.call(s.y + 0.02, {"t": 2, "pts": PackedVector2Array([n + lift, e + lift, s + lift, w + lift]), "col": top})
+
+
+## The popcorn machine (Step 15): a fixed site beside the sell crate. Locked (no Factory Key): a grey, padlocked box. Unlocked: a red
+## machine with a glass top, a GREEN arrow on its west side (corn goes IN) and an ORANGE arrow on its east side (products come OUT); with
+## the Seasoning talent a second, orange box stands on the output side. The buffers, the popping and the blocked cue are drawn live by
+## the fx layer; this is only the body, so it is cached and sorted with everything else.
+func _processor_body(area: String, add: Callable) -> void:
+	var a: Dictionary = Defs.AREAS[area]
+	if not a.has("sell") or area == "tutorial" or area == "test_plot":
+		return
+	var c: Vector2 = Defs.processor_site(area)
+	var r: float = float(Defs.PROCESSOR["range"])
+	var on: bool = sim.processor_active()
+	var ring := PackedVector2Array()
+	var top: float = INF
+	for i in 28:
+		var ang: float = float(i) / 28.0 * TAU
+		var po: Vector2 = _to_view(c + Vector2(cos(ang), sin(ang)) * r)
+		ring.append(po)
+		top = minf(top, po.y)
+	add.call(top - 2.0, {"t": 2, "pts": ring, "col": Color(0.35, 0.62, 0.9, 0.35) if on else Color(0.5, 0.5, 0.5, 0.25)})
+	var mid: Vector2 = _to_view(c)
+	if on:
+		_box(add, c, 0.85, 32.0, Color(0.86, 0.2, 0.16), Color(0.62, 0.12, 0.1), Color(0.74, 0.16, 0.13))
+		_box(add, c, 0.7, 34.0, Color(1.0, 0.97, 0.85, 0.55), Color(0.85, 0.93, 1.0, 0.45), Color(0.9, 0.96, 1.0, 0.45), 32.0)
+		if sim.talents.has("seasoning"):
+			_box(add, c + Vector2(1.9, 0.0), 0.55, 22.0, Color(0.96, 0.62, 0.2), Color(0.7, 0.4, 0.1), Color(0.82, 0.5, 0.14))
+		var wm: Vector2 = mid + Vector2(-62.0, -6.0)
+		add.call(mid.y + 0.5, {"t": 2, "pts": PackedVector2Array([wm + Vector2(22, 0), wm + Vector2(0, -14), wm + Vector2(0, 14)]), "col": Color(0.4, 0.85, 0.3, 0.95)})
+		var em: Vector2 = mid + Vector2(112.0 if sim.talents.has("seasoning") else 46.0, -6.0)
+		add.call(mid.y + 0.5, {"t": 2, "pts": PackedVector2Array([em + Vector2(22, 0), em + Vector2(0, -14), em + Vector2(0, 14)]), "col": Color(1.0, 0.6, 0.15, 0.95)})
+	else:
+		_box(add, c, 0.8, 30.0, Color(0.55, 0.55, 0.57), Color(0.38, 0.38, 0.4), Color(0.46, 0.46, 0.48))
+		add.call(mid.y + 0.5, {"t": 4, "at": mid + Vector2(0.0, -40.0), "r": 6.0, "col": Color(0.8, 0.65, 0.2)})
+		add.call(mid.y + 0.51, {"t": 4, "at": mid + Vector2(0.0, -40.0), "r": 3.2, "col": Color(0.22, 0.22, 0.22)})
+		add.call(mid.y + 0.52, {"t": 2, "pts": PackedVector2Array([mid + Vector2(-8, -36), mid + Vector2(8, -36), mid + Vector2(8, -24), mid + Vector2(-8, -24)]), "col": Color(0.9, 0.72, 0.2)})
 
 
 ## Travel pads (Step 13): a ring on the ground at each exit. Open: a green ring with an arrow toward where it leads and the

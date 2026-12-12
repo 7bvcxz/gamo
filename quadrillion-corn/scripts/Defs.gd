@@ -250,8 +250,21 @@ const TALENTS := [
 	{"id": "overkill", "name": "Overkill", "cost": 1, "text": "extra damage spills onto neighbours"},
 	{"id": "magnet", "name": "Magnet", "cost": 2, "text": "ears drift toward you"},
 	{"id": "critical", "name": "Critical Sale", "cost": 2, "text": "every 5th sale pays double"},
-	{"id": "factory", "name": "Factory Key", "cost": 3, "text": "unlocks the factory"},
+	{"id": "factory", "name": "Factory Key", "cost": 3, "text": "unlocks the popcorn machine"},
+	{"id": "seasoning", "name": "Seasoning", "cost": 2, "text": "adds the seasoning stage"},
 ]
+## The popcorn processor (Step 15): one fixed site beside each farm's sell crate, usable once the Factory Key talent is learned. Everything
+## here is balance DATA [draft]; nothing is hard-coded elsewhere. Quantities are integers; 1 corn -> 1 popcorn -> 1 seasoned (explicit
+## 1:1 ratios, so raw-equivalent conservation is exact: nothing is created or lost). Prices are a PERCENT of the current corn unit price,
+## so a better Corn Price upgrade lifts every route and the products stay worth more per ear but are limited by throughput (one ear per
+## `pop_ticks` / `sea_ticks`), which is what makes selling raw corn a real choice and not a mistake.
+const PROCESSOR := {
+	"offset": Vector2(-6.0, 0.6), "range": 2.3,
+	"cap_in": 20, "cap_pop": 20, "cap_sea": 20, "hold_cap": 60,
+	"pop_ticks": 45, "sea_ticks": 60, "xfer_ticks": 3,
+	"corn_per_popcorn": 1, "popcorn_per_seasoned": 1,
+	"popcorn_pct": 150, "seasoned_pct": 240,
+}
 const OVERKILL_MAX_TARGETS := 2
 const OVERKILL_RANGE := 1.25
 const MAGNET_RANGE := 2.9
@@ -259,6 +272,12 @@ const MAGNET_STEP := 0.2
 const MAGNET_MAX_PER_TICK := 6
 const CRIT_EVERY := 5
 const CRIT_MULT := 2
+
+## Where an area's processor stands (its sell crate plus the offset), or the zero vector for an area without a crate.
+static func processor_site(area: String) -> Vector2:
+	var a: Dictionary = AREAS[area]
+	return (a["sell"]["pos"] as Vector2) + (PROCESSOR["offset"] as Vector2) if a.has("sell") else Vector2.ZERO
+
 
 ## Hard bounds on what a stat may become, whatever the levels or (later) equipment and talents add. [draft]
 ## Movement is clamped so the camera stays readable and a step never overshoots a wall or a gate; cooldowns can
@@ -287,7 +306,7 @@ const MONEY_MAX := 4_000_000_000_000_000_000
 ## changes when the world generator would place plants differently (a saved
 ## game from another generator would put stumps on the wrong plants, so it is
 ## refused rather than guessed at).
-const SAVE_SCHEMA := 6           # 2 = partial plant HP + the tutorial bank (Step 08); 3 = key + gate + completed areas (Step 09); 4 = owned/equipped tools (Step 12); 5 = cleared areas (Step 13); 6 = golden corn + talents (Step 14). Older files migrate on load
+const SAVE_SCHEMA := 7           # 2 = partial plant HP + the tutorial bank (Step 08); 3 = key + gate + completed areas (Step 09); 4 = owned/equipped tools (Step 12); 5 = cleared areas (Step 13); 6 = golden corn + talents (Step 14); 7 = popcorn processors (Step 15). Older files migrate on load
 const GENERATOR_VERSION := 1
 const SAVE_FILE := "user://quadrillion_corn_save.json"
 const AUTOSAVE_SECONDS := 30.0

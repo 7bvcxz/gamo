@@ -52,6 +52,17 @@ var golden_sources: Dictionary = {}     # provenance id -> true: "plant:<uid>", 
 var golden_drops: Array = []            # golden ears lying on the ground: {id, area, uid, pos}
 var talents: Dictionary = {}            # learned talent ids
 var sale_count: int = 0                 # sale transactions ever (the Critical Sale talent is counted on it: deterministic, no luck)
+var deposited: int = 0                  # corn moved from the basket into processors (part of the corn ledger: picked = carried + sold + banked + deposited)
+var proc: Dictionary = {}               # area -> {in, pop, sea, t1, t2}: the processor's buffers and stage progress (integers)
+var held_pop: int = 0                   # popcorn / seasoned in the player's product bag (separate from the corn basket)
+var held_sea: int = 0
+var made_pop: int = 0                   # popcorn ever made / seasoned ever made / collected into the bag / sold (provenance counters)
+var made_sea: int = 0
+var coll_pop: int = 0
+var coll_sea: int = 0
+var sold_pop: int = 0
+var sold_sea: int = 0
+var proc_cd: int = 0
 var cleared: Dictionary = {}            # area -> true once ALL its corn was picked up; its reward was granted then, exactly once
 var keys: int = 0                       # keys granted by area rewards (the tutorial's own key is has_key)
 var unlocks: Dictionary = {}            # golden / robot / ... reward ids granted (later steps read them)
@@ -134,6 +145,7 @@ func step() -> void:
 	_run_pickup()
 	_run_golden_pickup()
 	_run_magnet()
+	_run_processors()
 	_run_gate()
 	_run_pads()
 	_run_sell()
@@ -433,6 +445,93 @@ func _relocate_drop(d: Dictionary, np: Vector2) -> void:
 			_drop_cells[c1].append(int(d["id"]))
 		else:
 			_drop_cells[c1] = [int(d["id"])]
+
+
+func processor_of(an: String) -> Dictionary:
+	if not proc.has(an):
+		proc[an] = {"in": 0, "pop": 0, "sea": 0, "t1": 0, "t2": 0}
+	return proc[an]
+
+
+func processor_active() -> bool:
+	return unlocks.has("factory")
+
+
+## The processors (Step 15). Stages run in EVERY area at a fixed rate whether or not the player is there (the work is cheap and
+## deterministic). Stage 1 turns one corn into one popcorn every `pop_ticks`; stage 2 (the Seasoning talent) turns one popcorn into one
+## seasoned every `sea_ticks`. A full output buffer BLOCKS its stage (the progress is kept, nothing is lost) and it resumes the moment
+## there is room: backpressure, not waste. The player interacts only by standing in range: corn goes in, products come out, one item
+## per `xfer_ticks` so every transfer is seen. Seasoned is always collected; popcorn is collected unless the seasoning stage wants it
+## (only the overflow when the popcorn buffer is full), so the seasoner gets first claim.
+func _run_processors() -> void:
+	if not processor_active():
+		return
+	var P: Dictionary = Defs.PROCESSOR
+	for an in Defs.AREAS:
+		if not Defs.AREAS[an].has("sell") or an == "tutorial" or an == "test_plot":
+			continue
+		var p: Dictionary = processor_of(an)
+		if int(p["in"]) >= int(Defs.PROCESSOR["corn_per_popcorn"]) and int(p["pop"]) < int(P["cap_pop"]):
+			p["t1"] = mini(int(p["t1"]) + 1, int(P["pop_ticks"]))
+			if int(p["t1"]) >= int(P["pop_ticks"]):
+				p["t1"] = 0
+				p["in"] = int(p["in"]) - int(P["corn_per_popcorn"])
+				p["pop"] = int(p["pop"]) + 1
+				made_pop += 1
+				if an == area:
+					emit({"t": "proc_pop", "pos": Defs.processor_site(an), "stage": 1})
+		elif int(p["in"]) < int(P["corn_per_popcorn"]):
+			p["t1"] = 0
+		if talents.has("seasoning"):
+			if int(p["pop"]) >= int(P["popcorn_per_seasoned"]) and int(p["sea"]) < int(P["cap_sea"]):
+				p["t2"] = mini(int(p["t2"]) + 1, int(P["sea_ticks"]))
+				if int(p["t2"]) >= int(P["sea_ticks"]):
+					p["t2"] = 0
+					p["pop"] = int(p["pop"]) - int(P["popcorn_per_seasoned"])
+					p["sea"] = int(p["sea"]) + 1
+					made_sea += 1
+					if an == area:
+						emit({"t": "proc_pop", "pos": Defs.processor_site(an), "stage": 2})
+			elif int(p["pop"]) < int(P["popcorn_per_seasoned"]):
+				p["t2"] = 0
+	if proc_cd > 0:
+		proc_cd -= 1
+		return
+	if not auto_work or not Defs.AREAS[area].has("sell") or area == "tutorial" or area == "test_plot":
+		return
+	var site: Vector2 = Defs.processor_site(area)
+	if pos.distance_to(site) > float(P["range"]):
+		return
+	var q: Dictionary = processor_of(area)
+	if carried > 0 and int(q["in"]) < int(P["cap_in"]):
+		carried -= 1
+		deposited += 1
+		q["in"] = int(q["in"]) + 1
+		idle_ticks = 0
+		blocked_ticks = 0
+		proc_cd = int(P["xfer_ticks"])
+		emit({"t": "proc_in", "pos": site, "from": pos})
+		return
+	if held_pop + held_sea >= int(P["hold_cap"]):
+		return
+	if int(q["sea"]) > 0:
+		q["sea"] = int(q["sea"]) - 1
+		held_sea += 1
+		coll_sea += 1
+		proc_cd = int(P["xfer_ticks"])
+		emit({"t": "proc_out", "pos": site, "kind": "seasoned"})
+		return
+	if int(q["pop"]) > 0 and (not talents.has("seasoning") or int(q["pop"]) >= int(P["cap_pop"])):
+		q["pop"] = int(q["pop"]) - 1
+		held_pop += 1
+		coll_pop += 1
+		proc_cd = int(P["xfer_ticks"])
+		emit({"t": "proc_out", "pos": site, "kind": "popcorn"})
+
+
+## The unit price of a product, in cents: a percent of the current corn price (integer, floored).
+func product_cents(kind: String, unit_cents: int) -> int:
+	return unit_cents * int(Defs.PROCESSOR["popcorn_pct" if kind == "popcorn" else "seasoned_pct"]) / 100
 
 
 func _check_cleared(name: String) -> void:
@@ -735,14 +834,22 @@ func _run_pickup() -> void:
 ## Sells everything carried at `unit_cents` each. Returns the cents earned, or -1
 ## and changes nothing if the wallet could not hold it.
 func sell(unit_cents: int = -1) -> int:
-	if carried <= 0:
+	if carried <= 0 and held_pop <= 0 and held_sea <= 0:
 		return 0
 	if unit_cents < 0:
 		unit_cents = int(stat("corn_price"))            # the price paid for one ear: Corn Price level (+ modifiers)
+	# ONE transaction for everything in the basket and the product bag; a critical sale (talent, every 5th transaction) multiplies the
+	# whole transaction once, so raw and processed goods are treated identically and the reload cannot change which sale is critical.
 	var crit: bool = talents.has("critical") and (sale_count + 1) % Defs.CRIT_EVERY == 0
-	var value: Dictionary = Num.mul(carried, unit_cents * (Defs.CRIT_MULT if crit else 1), Defs.MONEY_MAX)
-	if not value["ok"]:
-		return -1
+	var mult: int = Defs.CRIT_MULT if crit else 1
+	var value: Dictionary = {"ok": true, "v": 0}
+	for part: Array in [[carried, unit_cents], [held_pop, product_cents("popcorn", unit_cents)], [held_sea, product_cents("seasoned", unit_cents)]]:
+		var m: Dictionary = Num.mul(int(part[0]), int(part[1]) * mult, Defs.MONEY_MAX)
+		if not m["ok"]:
+			return -1
+		value = Num.add(int(value["v"]), int(m["v"]), Defs.MONEY_MAX)
+		if not value["ok"]:
+			return -1
 	var wallet: Dictionary = Num.add(money, int(value["v"]), Defs.MONEY_MAX)
 	if not wallet["ok"]:
 		return -1
@@ -750,13 +857,19 @@ func sell(unit_cents: int = -1) -> int:
 	if not total["ok"]:
 		return -1
 	var n_sold: int = carried
+	var n_pop: int = held_pop
+	var n_sea: int = held_sea
 	sale_count += 1
 	money = int(wallet["v"])
 	sold = int(total["v"])
+	sold_pop += held_pop
+	sold_sea += held_sea
 	carried = 0
+	held_pop = 0
+	held_sea = 0
 	idle_ticks = 0
 	blocked_ticks = 0
-	emit({"t": "sale", "pos": pos, "text": Fmt.money(int(value["v"])), "n": n_sold, "cents": int(value["v"]), "unit": unit_cents, "crit": crit, "to": sell_point(area)})
+	emit({"t": "sale", "pos": pos, "text": Fmt.money(int(value["v"])), "n": n_sold, "pop": n_pop, "sea": n_sea, "cents": int(value["v"]), "unit": unit_cents, "crit": crit, "to": sell_point(area)})
 	return int(value["v"])
 
 
@@ -877,7 +990,7 @@ func _run_sell() -> void:
 		sell_cd -= 1
 		return
 	var inf: Dictionary = Defs.AREAS[area]
-	if not inf.has("sell") or carried <= 0 or not auto_work:
+	if not inf.has("sell") or (carried <= 0 and held_pop <= 0 and held_sea <= 0) or not auto_work:
 		return
 	if pos.distance_to(inf["sell"]["pos"]) > float(inf["sell"]["range"]):
 		return
@@ -914,10 +1027,31 @@ func check_invariants() -> Array:
 			bad.append("%s: picked %d > cut %d" % [name, p, n_cut])
 	if banked < 0:
 		bad.append("banked %d is negative" % banked)
-	if cut_total != drops.size() + carried + sold + banked:
-		bad.append("conservation: cut %d != on ground %d + carried %d + sold %d + banked %d" % [cut_total, drops.size(), carried, sold, banked])
-	if picked_total != carried + sold + banked:
-		bad.append("conservation: picked %d != carried %d + sold %d + banked %d" % [picked_total, carried, sold, banked])
+	if cut_total != drops.size() + carried + sold + banked + deposited:
+		bad.append("conservation: cut %d != on ground %d + carried %d + sold %d + banked %d + deposited %d" % [cut_total, drops.size(), carried, sold, banked, deposited])
+	if picked_total != carried + sold + banked + deposited:
+		bad.append("conservation: picked %d != carried %d + sold %d + banked %d + deposited %d" % [picked_total, carried, sold, banked, deposited])
+	# raw-equivalent conservation through the processors (1:1 ratios): nothing is created or destroyed, only moved between stages
+	var b_in: int = 0
+	var b_pop: int = 0
+	var b_sea: int = 0
+	for an in proc:
+		var pr: Dictionary = proc[an]
+		b_in += int(pr["in"])
+		b_pop += int(pr["pop"])
+		b_sea += int(pr["sea"])
+		if int(pr["in"]) < 0 or int(pr["in"]) > int(Defs.PROCESSOR["cap_in"]) or int(pr["pop"]) < 0 or int(pr["pop"]) > int(Defs.PROCESSOR["cap_pop"]) or int(pr["sea"]) < 0 or int(pr["sea"]) > int(Defs.PROCESSOR["cap_sea"]):
+			bad.append("%s: processor buffer outside its capacity" % an)
+	if deposited != b_in + made_pop * int(Defs.PROCESSOR["corn_per_popcorn"]):
+		bad.append("processors: deposited %d != in-buffers %d + popcorn made %d x ratio" % [deposited, b_in, made_pop])
+	if made_pop != b_pop + coll_pop + made_sea * int(Defs.PROCESSOR["popcorn_per_seasoned"]):
+		bad.append("processors: popcorn made %d != buffered %d + collected %d + seasoned %d" % [made_pop, b_pop, coll_pop, made_sea])
+	if made_sea != b_sea + coll_sea:
+		bad.append("processors: seasoned made %d != buffered %d + collected %d" % [made_sea, b_sea, coll_sea])
+	if coll_pop != held_pop + sold_pop or coll_sea != held_sea + sold_sea:
+		bad.append("processors: collected products != held + sold")
+	if held_pop < 0 or held_sea < 0 or held_pop + held_sea > int(Defs.PROCESSOR["hold_cap"]):
+		bad.append("product bag outside 0..hold_cap")
 	for uid in hp_left:
 		var idx: int = int(uid) & ((1 << 40) - 1)
 		var an: String = Defs.area_name_of_uid(int(uid))
@@ -1010,6 +1144,16 @@ func adopt(other: Object) -> void:
 	cleared = other.cleared
 	keys = other.keys
 	golden = other.golden
+	deposited = other.deposited
+	proc = other.proc
+	held_pop = other.held_pop
+	held_sea = other.held_sea
+	made_pop = other.made_pop
+	made_sea = other.made_sea
+	coll_pop = other.coll_pop
+	coll_sea = other.coll_sea
+	sold_pop = other.sold_pop
+	sold_sea = other.sold_sea
 	golden_earned = other.golden_earned
 	golden_sources = other.golden_sources
 	golden_drops = other.golden_drops
@@ -1069,4 +1213,4 @@ func drain_events() -> Array:
 ## A fingerprint of everything that matters, for determinism tests. Floats are
 ## quantised first so the number means "same state", not "same bit pattern".
 func state_hash() -> int:
-	return hash([tick, area, int(round(pos.x * 1000.0)), int(round(pos.y * 1000.0)), money, carried, sold, banked, picked, drops.size(), world.cut_count, levels, hp_left, key_awarded, has_key, gates_open, completed, owned, equipped, cleared, keys, unlocks, golden, golden_earned, talents, sale_count, golden_drops.size()])
+	return hash([tick, area, int(round(pos.x * 1000.0)), int(round(pos.y * 1000.0)), money, carried, sold, banked, picked, drops.size(), world.cut_count, levels, hp_left, key_awarded, has_key, gates_open, completed, owned, equipped, cleared, keys, unlocks, golden, golden_earned, talents, sale_count, golden_drops.size(), deposited, proc, held_pop, held_sea, made_pop, made_sea, coll_pop, coll_sea, sold_pop, sold_sea])
