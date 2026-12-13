@@ -195,12 +195,26 @@ func layout() -> void:
 	r_tab_up_hit = _hit_pad(r_tab_up)
 	r_tab_tools_hit = _hit_pad(r_tab_tools)
 	r_tool_cards.clear()
-	var col_n: Dictionary = {"harvest": 0, "pickup": 0}
+	# Step 23: harvest tools fill two columns (4 rows), the collection tools the third column; the "active" card sits under them
+	var tcw3: float = (pw - HudStyle.PAD * 4.0) / 3.0
+	var thead: float = 16.0
+	var trow_h: float = (ph - head - HudStyle.PAD * 5.0 - thead) / 4.0
+	var n_h: int = 0
+	var n_p: int = 0
 	for t: Dictionary in Defs.TOOLS:
-		var ccol: int = 0 if t["slot"] == "harvest" else 1
-		var crow: int = int(col_n[t["slot"]])
-		col_n[t["slot"]] = crow + 1
-		r_tool_cards.append(Rect2(r_panel.position.x + HudStyle.PAD + float(ccol) * (cw + HudStyle.PAD), r_panel.position.y + head + HudStyle.PAD + float(crow) * (row_h + HudStyle.PAD), cw, row_h))
+		var ccol: int
+		var crow: int
+		if t["slot"] == "harvest":
+			ccol = n_h % 2
+			crow = n_h / 2
+			n_h += 1
+		else:
+			ccol = 2
+			crow = n_p
+			n_p += 1
+		r_tool_cards.append(Rect2(r_panel.position.x + HudStyle.PAD + float(ccol) * (tcw3 + HudStyle.PAD), r_panel.position.y + head + HudStyle.PAD + thead + float(crow) * (trow_h + HudStyle.PAD), tcw3, trow_h))
+	r_tool_active = Rect2(r_panel.position.x + HudStyle.PAD + 2.0 * (tcw3 + HudStyle.PAD), r_panel.position.y + head + HudStyle.PAD + thead + 2.0 * (trow_h + HudStyle.PAD), tcw3, trow_h * 2.0 + HudStyle.PAD)
+	r_tool_heads = [Rect2(r_panel.position.x + HudStyle.PAD, r_panel.position.y + head + HudStyle.PAD - 2.0, tcw3 * 2.0 + HudStyle.PAD, thead), Rect2(r_panel.position.x + HudStyle.PAD + 2.0 * (tcw3 + HudStyle.PAD), r_panel.position.y + head + HudStyle.PAD - 2.0, tcw3, thead)]
 	_dirty = true
 	if _canvas != null:
 		_canvas.queue_redraw()
@@ -227,6 +241,8 @@ var r_tab_up: Rect2
 var r_tab_tools: Rect2
 var r_tab_up_hit: Rect2
 var r_tab_tools_hit: Rect2
+var r_tool_active: Rect2
+var r_tool_heads: Array = []
 var r_tool_cards: Array = []        # Rect2 per Defs.TOOLS entry (harvest column left, pickup column right)
 var _tool_flash: Dictionary = {}
 
@@ -639,6 +655,7 @@ func _paint_panel(c: Node2D) -> void:
 		for k in Defs.UPGRADES.size():
 			_paint_card(c, k)
 	elif panel_tab == 1:
+		_paint_tool_heads(c)
 		for k in Defs.TOOLS.size():
 			_paint_tool(c, k)
 	elif panel_tab == 2:
@@ -850,6 +867,21 @@ func _paint_golden(c: Node2D) -> void:
 	HudStyle.draw_text(c, _font, Vector2(at.x + 13.0, at.y + 5.0), "x %d" % sim.golden, HudStyle.FONT_SMALL, Color("#ffd23f"))
 
 
+## Step 23: the two roles are labelled and the active tool of each slot is shown, so a collection tool is never read as a harvest one.
+func _paint_tool_heads(c: Node2D) -> void:
+	HudStyle.draw_text(c, _font, Vector2(r_tool_heads[0].position.x + 2.0, r_tool_heads[0].end.y - 3.0), "HARVEST  - cuts standing corn into drops", HudStyle.FONT_SMALL - 1, HudStyle.INK)
+	HudStyle.draw_text(c, _font, Vector2(r_tool_heads[1].position.x + 2.0, r_tool_heads[1].end.y - 3.0), "COLLECT  - picks drops up", HudStyle.FONT_SMALL - 1, HudStyle.INK)
+	var r: Rect2 = r_tool_active
+	HudStyle.draw_box(c, r, HudStyle.PANEL_BOX)
+	var hv: Dictionary = Stats.tool_of(String(sim.equipped["harvest"]))
+	var pk: Dictionary = Stats.tool_of(String(sim.equipped["pickup"]))
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 8.0, r.position.y + 16.0), "ACTIVE NOW", HudStyle.FONT_SMALL - 1, HudStyle.INK_DIM)
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 8.0, r.position.y + 34.0), "Harvest: %s" % hv.get("name", "Hand"), HudStyle.FONT_SMALL, HudStyle.INK)
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 8.0, r.position.y + 49.0), "%s, %d plants/action" % [String(hv.get("pattern", {}).get("kind", "tug")), int(sim.stat("harvest_amount"))], HudStyle.FONT_SMALL - 2, HudStyle.INK_DIM)
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 8.0, r.position.y + 68.0), "Collect: %s" % pk.get("name", "Hand"), HudStyle.FONT_SMALL, HudStyle.INK)
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 8.0, r.position.y + 83.0), "reach %.1f, %d ears/action" % [float(sim.stat("pickup_range")), int(sim.stat("pickup_amount"))], HudStyle.FONT_SMALL - 2, HudStyle.INK_DIM)
+
+
 ## What a tool does, from its own data ("reach +0.45  speed +0.25/s  +1 target").
 func _tool_text(t: Dictionary) -> String:
 	var parts: PackedStringArray = []
@@ -880,10 +912,13 @@ func _paint_tool(c: Node2D, k: int) -> void:
 	HudStyle.draw_box(c, r.grow(2.0 * flash), HudStyle.BUTTON_BOX if on else (HudStyle.BUTTON_OFF_BOX if owned else HudStyle.PANEL_BOX))
 	var ink: Color = Color.WHITE if on else HudStyle.INK
 	var dim: Color = Color(1, 1, 1, 0.85) if on else HudStyle.INK_DIM
-	HudStyle.draw_text(c, _font, Vector2(r.position.x + 9.0, r.position.y + 17.0), t["name"], HudStyle.FONT_SMALL, ink)
-	HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + 17.0), String(t["slot"]).to_upper(), HudStyle.FONT_SMALL - 2, dim, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 9.0)
-	HudStyle.draw_text(c, _font, Vector2(r.position.x + 9.0, r.position.y + r.size.y * 0.5 + 7.0), _tool_text(t), HudStyle.FONT_SMALL, ink)
-	var status: String = "EQUIPPED" if on else ("OWNED  tap to equip" if owned else Fmt.money(int(t["price"])))
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 9.0, r.position.y + 15.0), t["name"], HudStyle.FONT_SMALL - 1, ink)
+	HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + 15.0), String(t["pattern"]["kind"]), HudStyle.FONT_SMALL - 3, dim, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 9.0)
+	var tl: PackedStringArray = _tool_text(t).split("  ")
+	var half: int = (tl.size() + 1) / 2
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 9.0, r.position.y + 28.0), "  ".join(tl.slice(0, half)), HudStyle.FONT_SMALL - 2, ink)
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 9.0, r.position.y + 41.0), "  ".join(tl.slice(half)), HudStyle.FONT_SMALL - 2, ink)
+	var status: String = "EQUIPPED" if on else ("OWNED" if owned else Fmt.money(int(t["price"])))
 	var col: Color = ink if (on or owned) else (Color("#2a7a12") if can else Color("#a03a1a"))
 	HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + r.size.y - 9.0), status, HudStyle.FONT_SMALL, col, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 9.0)
 	if can and not owned:

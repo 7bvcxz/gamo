@@ -206,32 +206,48 @@ class HandNode extends Node2D:
 		var normal: Vector2 = Vector2(-dir.y, dir.x)
 		var t: float = float(Time.get_ticks_msec()) * 0.001
 		match tool_id:
-			"sickle":
-				# a wooden handle and a curved steel blade swept across the swing
-				draw_line(hand - dir * 4.0, hand + dir * 8.0, Color(0.45, 0.28, 0.12, tint_a), 4.0)
-				draw_arc(hand + dir * 10.0 + normal * 2.0, 13.0, dir.angle() - 1.9, dir.angle() + 1.9, 18, Color(0.45, 0.5, 0.56, tint_a), 5.0)
-				draw_arc(hand + dir * 10.0 + normal * 2.0, 13.0, dir.angle() - 1.9, dir.angle() + 1.9, 18, Color(0.88, 0.92, 0.96, tint_a), 2.4)
-			"power_cutter":
-				# an orange motor body and a toothed disc that spins
-				draw_line(hand - dir * 6.0, hand + dir * 10.0, Color(0.9, 0.45, 0.1, tint_a), 9.0)
-				var c: Vector2 = hand + dir * 16.0
-				var pts := PackedVector2Array()
-				for i in 16:
-					var ang: float = t * 18.0 + float(i) / 16.0 * TAU
-					var rr: float = 13.0 if i % 2 == 0 else 9.0
-					pts.append(c + Vector2(cos(ang), sin(ang)) * rr)
-				draw_colored_polygon(pts, Color(0.78, 0.8, 0.84, tint_a))
-				draw_circle(c, 3.5, Color(0.25, 0.25, 0.28, tint_a))
-			"combine":
-				# a wide red header with a spinning reel: the biggest picture, the longest reach
-				var c2: Vector2 = hand + dir * 14.0
-				var hw: Vector2 = normal * 20.0
-				draw_colored_polygon(PackedVector2Array([c2 - hw - dir * 6.0, c2 + hw - dir * 6.0, c2 + hw + dir * 8.0, c2 - hw + dir * 8.0]), Color(0.78, 0.16, 0.12, tint_a))
-				draw_line(c2 - hw + dir * 8.0, c2 + hw + dir * 8.0, Color(0.95, 0.8, 0.2, tint_a), 3.0)
-				for i in 5:
-					var off: float = (float(i) / 4.0 - 0.5) * 2.0
-					var bob: float = sin(t * 14.0 + float(i) * 1.3) * 5.0
-					draw_line(c2 + hw * off + dir * 2.0, c2 + hw * off + dir * (10.0 + bob), Color(0.95, 0.8, 0.2, tint_a), 2.5)
+			"pitchfork":
+				# a wooden shaft and three iron tines
+				draw_line(hand - dir * 6.0, hand + dir * 10.0, Color(0.45, 0.28, 0.12, tint_a), 4.0)
+				for q in 3:
+					var o: float = (float(q) - 1.0) * 6.0
+					draw_line(hand + dir * 10.0 + normal * o, hand + dir * 24.0 + normal * o, Color(0.78, 0.8, 0.84, tint_a), 2.6)
+				draw_line(hand + dir * 10.0 - normal * 6.0, hand + dir * 10.0 + normal * 6.0, Color(0.55, 0.57, 0.62, tint_a), 3.0)
+			"knife":
+				# a short wooden grip and a bright blade swept in a short arc
+				draw_line(hand - dir * 4.0, hand + dir * 5.0, Color(0.45, 0.28, 0.12, tint_a), 4.5)
+				draw_line(hand + dir * 5.0, hand + dir * 22.0 + normal * 3.0, Color(0.9, 0.93, 0.97, tint_a), 5.0)
+				draw_line(hand + dir * 5.0, hand + dir * 22.0 + normal * 3.0, Color(0.55, 0.6, 0.66, tint_a), 1.6)
+			"boomerang":
+				# a wooden crescent held out front
+				draw_arc(hand + dir * 14.0, 11.0, dir.angle() - 1.2, dir.angle() + 1.2, 14, Color(0.55, 0.35, 0.15, tint_a), 6.0)
+				draw_arc(hand + dir * 14.0, 11.0, dir.angle() - 1.2, dir.angle() + 1.2, 14, Color(0.88, 0.68, 0.38, tint_a), 2.4)
+			"grenade":
+				# a stubby brass launcher tube with a green cartoon orb
+				draw_line(hand - dir * 6.0, hand + dir * 18.0, Color(0.72, 0.52, 0.18, tint_a), 10.0)
+				draw_line(hand - dir * 6.0, hand + dir * 18.0, Color(0.95, 0.8, 0.4, tint_a), 3.0)
+				draw_circle(hand + dir * 21.0, 4.5, Color(0.3, 0.55, 0.25, tint_a))
+			"cannon":
+				# a fat dark barrel on a wooden block
+				draw_line(hand - dir * 8.0, hand + dir * 20.0, Color(0.2, 0.22, 0.26, tint_a), 15.0)
+				draw_line(hand + dir * 18.0, hand + dir * 24.0, Color(0.1, 0.1, 0.12, tint_a), 17.0)
+				draw_circle(hand - dir * 6.0, 7.0, Color(0.5, 0.33, 0.15, tint_a))
+			"laser":
+				# a silver emitter with a glowing red lens
+				draw_line(hand - dir * 6.0, hand + dir * 18.0, Color(0.75, 0.78, 0.84, tint_a), 9.0)
+				draw_circle(hand + dir * 19.0, 5.0, Color(1.0, 0.25, 0.3, tint_a))
+				draw_circle(hand + dir * 19.0, 2.4, Color(1.0, 0.9, 0.9, tint_a))
+			"airstrike":
+				# a little brass signal flare gun and a tiny red plane flag
+				draw_line(hand - dir * 4.0, hand + dir * 14.0, Color(0.55, 0.4, 0.2, tint_a), 7.0)
+				draw_line(hand + dir * 14.0, hand + dir * 14.0 + normal * 10.0 + Vector2(0, -6), Color(0.85, 0.2, 0.15, tint_a), 3.0)
+			"giant_bomb":
+				# a huge round seed-bomb held in both arms, fuse spark on top
+				var bc: Vector2 = hand + dir * 12.0
+				draw_circle(bc, 15.0, Color(0.18, 0.15, 0.12, tint_a))
+				draw_circle(bc + Vector2(-5, -5), 5.0, Color(0.5, 0.42, 0.3, tint_a))
+				draw_line(bc + Vector2(0, -15), bc + Vector2(4, -22), Color(0.8, 0.6, 0.3, tint_a), 2.0)
+				draw_circle(bc + Vector2(4, -23), 3.0 + sin(t * 20.0), Color(1.0, 0.75, 0.2, tint_a))
 			_:
 				pass
 		draw_circle(hand, 6.8, Color(0.32, 0.2, 0.1, 0.9 * tint_a))

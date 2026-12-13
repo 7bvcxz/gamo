@@ -62,51 +62,51 @@ H = (await snap(page)).hud;
 check(results, H.panel_open === true, 'the Upgrade button opens the panel');
 await click(H.tab_tools);
 H = (await snap(page)).hud;
-check(results, H.panel_tab === 1 && H.tool_cards.length === 5, 'the Tools tab shows five tool cards');
+check(results, H.panel_tab === 1 && H.tool_cards.length === 10, 'the Tools tab shows ten tool cards');
 await shot('30-tools-tab-before-buying');
-const idx = { sickle: 0, rake: 1, power_cutter: 2, corn_vacuum: 3, combine: 4 };
+const idx = { pitchfork: 0, rake: 1, knife: 2, boomerang: 3, vacuum: 4, grenade: 5, cannon: 6, laser: 7, airstrike: 8, giant_bomb: 9 };
 const money = async () => Number((await snap(page)).debug.economy.money_cents);
 const cardTap = async (id) => { const h = (await snap(page)).hud; await click(h.tool_cards[idx[id]]); return snap(page); };
-const prices = { sickle: 40000, rake: 70000, power_cutter: 150000, corn_vacuum: 500000, combine: 900000 };
+const prices = { pitchfork: 40000, rake: 70000, knife: 150000, vacuum: 500000, grenade: 900000 };
 
-// ---- 1. the Sickle: exact price, equipped at once, the pickup slot untouched
+// ---- 1. the Pitchfork: exact price, equipped at once, the pickup slot untouched
 let m0 = await money();
-s = await cardTap('sickle');
-check(results, m0 - Number(s.debug.economy.money_cents) === prices.sickle, 'tapping the Sickle card paid exactly $400', `${m0} -> ${s.debug.economy.money_cents}`);
-check(results, s.debug.equipment.equipped.harvest === 'sickle' && s.debug.equipment.equipped.pickup === 'hand', 'the Sickle is equipped in the harvest slot; pickup is still the hand', JSON.stringify(s.debug.equipment.equipped));
+s = await cardTap('pitchfork');
+check(results, m0 - Number(s.debug.economy.money_cents) === prices.pitchfork, 'tapping the Pitchfork card paid exactly $400', `${m0} -> ${s.debug.economy.money_cents}`);
+check(results, s.debug.equipment.equipped.harvest === 'pitchfork' && s.debug.equipment.equipped.pickup === 'hand', 'the Pitchfork is equipped in the harvest slot; pickup is still the hand', JSON.stringify(s.debug.equipment.equipped));
 check(results, s.debug.harvest.range > hand.harvest_range + 0.4 && s.debug.pickup.range === hand.pickup_range, 'harvest reach grew; pickup reach did not', `${hand.harvest_range} -> ${s.debug.harvest.range}; pickup ${s.debug.pickup.range}`);
-await shot('31-sickle-bought');
+await shot('31-pitchfork-bought');
 // ---- 2. the Rake: pickup slot only
 m0 = await money();
 s = await cardTap('rake');
 check(results, m0 - Number(s.debug.economy.money_cents) === prices.rake, 'tapping the Rake card paid exactly $700');
-check(results, s.debug.equipment.equipped.harvest === 'sickle' && s.debug.equipment.equipped.pickup === 'rake', 'the Rake went to the pickup slot and left the Sickle where it was', JSON.stringify(s.debug.equipment.equipped));
-// ---- 3. the Power Cutter: a higher harvest tier equips itself, the Sickle stays owned
-s = await cardTap('power_cutter');
-check(results, s.debug.equipment.equipped.harvest === 'power_cutter' && s.debug.equipment.owned.includes('sickle'), 'the Power Cutter auto-equipped over the Sickle, which is still owned', JSON.stringify(s.debug.equipment));
-// ---- manual swap: tap the owned Sickle to equip it, tap it again to give the slot back to the hand, then re-equip the cutter
-s = await cardTap('sickle');
-check(results, s.debug.equipment.equipped.harvest === 'sickle', 'tapping an owned tool equips it');
-s = await cardTap('sickle');
-check(results, s.debug.equipment.equipped.harvest === 'hand' && s.debug.equipment.owned.includes('sickle'), 'tapping the equipped tool puts the hand back (the tool stays owned)');
-s = await cardTap('power_cutter');
-check(results, s.debug.equipment.equipped.harvest === 'power_cutter', 'tapping the owned Power Cutter equips it again');
+check(results, s.debug.equipment.equipped.harvest === 'pitchfork' && s.debug.equipment.equipped.pickup === 'rake', 'the Rake went to the pickup slot and left the Pitchfork where it was', JSON.stringify(s.debug.equipment.equipped));
+// ---- 3. the Knife: a higher harvest tier equips itself, the Pitchfork stays owned
+s = await cardTap('knife');
+check(results, s.debug.equipment.equipped.harvest === 'knife' && s.debug.equipment.owned.includes('pitchfork'), 'the Knife auto-equipped over the Pitchfork, which is still owned', JSON.stringify(s.debug.equipment));
+// ---- manual swap: tap the owned Pitchfork to equip it, tap it again to give the slot back to the hand, then re-equip the cutter
+s = await cardTap('pitchfork');
+check(results, s.debug.equipment.equipped.harvest === 'pitchfork', 'tapping an owned tool equips it');
+s = await cardTap('pitchfork');
+check(results, s.debug.equipment.equipped.harvest === 'hand' && s.debug.equipment.owned.includes('pitchfork'), 'tapping the equipped tool puts the hand back (the tool stays owned)');
+s = await cardTap('knife');
+check(results, s.debug.equipment.equipped.harvest === 'knife', 'tapping the owned Knife equips it again');
 // ---- the rest
-s = await cardTap('corn_vacuum');
-check(results, s.debug.equipment.equipped.pickup === 'corn_vacuum' && s.debug.equipment.owned.includes('rake'), 'the Corn Vacuum auto-equipped over the Rake');
+s = await cardTap('vacuum');
+check(results, s.debug.equipment.equipped.pickup === 'vacuum' && s.debug.equipment.owned.includes('rake'), 'the Vacuum Cleaner auto-equipped over the Rake');
 const pickupBefore = { range: s.debug.pickup.range };
-s = await cardTap('combine');
-check(results, s.debug.equipment.equipped.harvest === 'combine' && s.debug.equipment.equipped.pickup === 'corn_vacuum' && s.debug.pickup.range === pickupBefore.range, 'the Combine took the HARVEST slot only; the collection slot (Vacuum) is intact', JSON.stringify(s.debug.equipment.equipped));
+s = await cardTap('grenade');
+check(results, s.debug.equipment.equipped.harvest === 'grenade' && s.debug.equipment.equipped.pickup === 'vacuum' && s.debug.pickup.range === pickupBefore.range, 'the Grenade Launcher took the HARVEST slot only; the collection slot (Vacuum) is intact', JSON.stringify(s.debug.equipment.equipped));
 await shot('32-all-tools-owned');
 // cannot rebuy: tapping an owned tool never charges
 m0 = await money();
-await cardTap('combine'); await cardTap('combine');
+await cardTap('grenade'); await cardTap('grenade');
 check(results, (await money()) === m0, 'tapping owned tools never charges the wallet');
 // close the panel with the X
 H = (await snap(page)).hud;
 await click(H.close);
 check(results, (await snap(page)).hud.panel_open === false, 'the panel closes');
-// a fresh wallet cannot buy: reset money to one cent short of the Combine in a new game? (the unit test proves every threshold exactly)
+// a fresh wallet cannot buy: reset money to one cent short of the Grenade Launcher in a new game? (the unit test proves every threshold exactly)
 
 // ---- play with each equipment combination: real standing play, same 10 s in fresh spots
 async function equipVia(id) { let h = (await snap(page)).hud; await click(h.upgrade); h = (await snap(page)).hud; if (h.panel_tab !== 1) await click(h.tab_tools); await cardTap(id); h = (await snap(page)).hud; await click(h.close); }
@@ -118,28 +118,28 @@ async function setSlots(harvest, pickup) {
     else await equipVia(want);
   }
 }
-const combos = [['sickle', 'hand'], ['hand', 'rake'], ['power_cutter', 'rake'], ['power_cutter', 'corn_vacuum'], ['combine', 'corn_vacuum']];
+const combos = [['pitchfork', 'hand'], ['hand', 'rake'], ['knife', 'rake'], ['knife', 'vacuum'], ['grenade', 'vacuum']];
 for (const [hv, pk] of combos) {
   await setSlots(hv, pk);
   const e = await eq();
   check(results, e.equipped.harvest === hv && e.equipped.pickup === pk, `slots set through the UI: harvest ${hv}, pickup ${pk}`, JSON.stringify(e.equipped));
   await measure(`${hv}+${pk}`, spots[spotN++]);
-  if (hv === 'power_cutter' && pk === 'corn_vacuum') await shot('33-cutter-vacuum-standing');
+  if (hv === 'knife' && pk === 'vacuum') await shot('33-cutter-vacuum-standing');
 }
 const R = report.tools;
-check(results, R['sickle+hand'].harvest_range > R['hand+hand'].harvest_range && R['sickle+hand'].pickup_range === R['hand+hand'].pickup_range, 'Sickle: more harvest reach, same pickup reach');
+check(results, R['pitchfork+hand'].harvest_range > R['hand+hand'].harvest_range && R['pitchfork+hand'].pickup_range === R['hand+hand'].pickup_range, 'Pitchfork: more harvest reach, same pickup reach');
 check(results, R['hand+rake'].pickup_range > R['hand+hand'].pickup_range && R['hand+rake'].harvest_range === R['hand+hand'].harvest_range, 'Rake: more pickup reach, same harvest reach');
-check(results, R['power_cutter+rake'].sec_per_plant_cut !== null && R['power_cutter+rake'].sec_per_plant_cut <= R['hand+hand'].sec_per_plant_cut * 0.5, 'Power Cutter clears a plant in at most half the time the hand needs (per plant, patches differ in size)', `${R['power_cutter+rake'].sec_per_plant_cut} s vs ${R['hand+hand'].sec_per_plant_cut} s per plant`);
-check(results, R['combine+corn_vacuum'].sec_per_plant_cut !== null && R['combine+corn_vacuum'].sec_per_plant_cut <= R['power_cutter+corn_vacuum'].sec_per_plant_cut + 0.15, 'the Combine clears at least as fast as the Power Cutter', `${R['combine+corn_vacuum'].sec_per_plant_cut} s vs ${R['power_cutter+corn_vacuum'].sec_per_plant_cut} s per plant`);
-check(results, R['power_cutter+corn_vacuum'].sec_per_plant_collect !== null && R['hand+hand'].sec_per_plant_collect !== null && R['power_cutter+corn_vacuum'].sec_per_plant_collect <= R['hand+hand'].sec_per_plant_collect * 0.5, 'Power Cutter + Vacuum clear AND collect a plant in at most half the hand\'s time', `${R['power_cutter+corn_vacuum'].sec_per_plant_collect} s vs ${R['hand+hand'].sec_per_plant_collect} s per plant`);
-check(results, R['sickle+hand'].sec_per_plant_cut <= R['hand+hand'].sec_per_plant_cut * 0.6, 'the Sickle clears a plant clearly faster than the hand', `${R['sickle+hand'].sec_per_plant_cut} s vs ${R['hand+hand'].sec_per_plant_cut} s per plant`);
+check(results, R['knife+rake'].sec_per_plant_cut !== null && R['knife+rake'].sec_per_plant_cut <= R['hand+hand'].sec_per_plant_cut * 0.5, 'Knife clears a plant in at most half the time the hand needs (per plant, patches differ in size)', `${R['knife+rake'].sec_per_plant_cut} s vs ${R['hand+hand'].sec_per_plant_cut} s per plant`);
+check(results, R['grenade+vacuum'].sec_per_plant_cut !== null && R['grenade+vacuum'].sec_per_plant_cut <= R['knife+vacuum'].sec_per_plant_cut + 0.15, 'the Grenade Launcher clears at least as fast as the Knife', `${R['grenade+vacuum'].sec_per_plant_cut} s vs ${R['knife+vacuum'].sec_per_plant_cut} s per plant`);
+check(results, R['knife+vacuum'].sec_per_plant_collect !== null && R['hand+hand'].sec_per_plant_collect !== null && R['knife+vacuum'].sec_per_plant_collect <= R['hand+hand'].sec_per_plant_collect * 0.5, 'Knife + Vacuum clear AND collect a plant in at most half the hand\'s time', `${R['knife+vacuum'].sec_per_plant_collect} s vs ${R['hand+hand'].sec_per_plant_collect} s per plant`);
+check(results, R['pitchfork+hand'].sec_per_plant_cut <= R['hand+hand'].sec_per_plant_cut * 0.6, 'the Pitchfork clears a plant clearly faster than the hand', `${R['pitchfork+hand'].sec_per_plant_cut} s vs ${R['hand+hand'].sec_per_plant_cut} s per plant`);
 // the bottleneck moves: with a strong harvester and a weak collector, ears stay on the ground (visible, not hidden)
-await setSlots('combine', 'hand');
+await setSlots('grenade', 'hand');
 await dev(page, { area: 'test_plot', pos: spots[spotN++], move: null, sell: true, levels: { carry_capacity: 20 } }); await sleep(9000);
 s = await snap(page);
 report.bottleneck = { on_ground: s.debug.counts.on_ground, ears_drawn: s.debug.pickup.ears_drawn };
-check(results, s.debug.counts.on_ground >= 3 && s.debug.pickup.ears_drawn === s.debug.counts.on_ground, 'Combine + hand: collection is the bottleneck, and the ears waiting on the ground are all drawn', JSON.stringify(report.bottleneck));
-await shot('34-combine-hand-ears-waiting');
+check(results, s.debug.counts.on_ground >= 3 && s.debug.pickup.ears_drawn === s.debug.counts.on_ground, 'Grenade Launcher + hand: collection is the bottleneck, and the ears waiting on the ground are all drawn', JSON.stringify(report.bottleneck));
+await shot('34-grenade-hand-ears-waiting');
 
 // ---- tool-specific visuals: a burst of close-ups while each harvest tool swings, and while each pickup tool pulls
 async function burst(name, trigger, frames = 8) {
@@ -156,14 +156,14 @@ async function burst(name, trigger, frames = 8) {
   if (out && got.length) { try { execFileSync('ffmpeg', ['-loglevel', 'error', '-y', ...got.flatMap((f) => ['-i', f]), '-filter_complex', `hstack=inputs=${got.length}`, `${out}/${name}-strip.jpg`]); } catch (e) { console.log('strip failed', e.message); } }
   return got.length;
 }
-for (const hv of ['sickle', 'power_cutter', 'combine']) {
+for (const hv of ['pitchfork', 'knife', 'grenade']) {
   await setSlots(hv, 'hand');
   await dev(page, { area: 'test_plot', pos: spots[spotN++], move: null }); await sleep(900);
   const n = await burst(`swing-${hv}`, (z) => z.debug.harvest.reach > 0.05);
   check(results, n === 8, `captured a swing burst for the ${hv}`);
 }
-for (const pk of ['rake', 'corn_vacuum']) {
-  await setSlots('combine', pk);
+for (const pk of ['rake', 'vacuum']) {
+  await setSlots('grenade', pk);
   await dev(page, { area: 'test_plot', pos: spots[spotN++], move: null }); await sleep(900);
   let last = (await snap(page)).debug.pickup.pickups;
   const n = await burst(`pull-${pk}`, (z) => { const v = z.debug.pickup.pickups > last; last = z.debug.pickup.pickups; return v; });
@@ -171,7 +171,7 @@ for (const pk of ['rake', 'corn_vacuum']) {
 }
 
 // ---- save and restore
-await setSlots('power_cutter', 'rake');
+await setSlots('knife', 'rake');
 const before = await eq();
 await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await sleep(1700);
 await page.goto(BASE + '?qa=fixture&debug=telemetry');

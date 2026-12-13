@@ -223,19 +223,38 @@ const UPGRADES := [
 ## (3.0); the Sickle (1.6) with the bare hand (1.5) leaves some ears for the player to walk to -- that mismatch IS the bottleneck the
 ## player sees (waiting ears on the ground), never a lock (the ears are drawn and reachable by walking).
 const TOOL_SLOTS := ["harvest", "pickup"]
+## Step 23 ladder (the owner's exact order): Hand -> Pitchfork -> Rake -> Knife -> Boomerang -> Vacuum Cleaner -> Grenade Launcher -> Cannon ->
+## Laser Cannon -> Airstrike -> Giant Bomb. ROLE CONTRACT [confirmed]: Rake and Vacuum are COLLECTION-only (slot "pickup": they only move existing
+## drops into the basket, never cut); every other tool is HARVEST-only (slot "harvest": cut standing plants into real drops, never pick up).
+## The hand does both through its two baseline schedulers. `tier` orders a slot; a newly bought tool auto-equips only its own slot.
+## `pattern` = the spatial footprint that picks the plants of one action (Sim._expand_pattern): bounded by the harvest_amount stat and
+## PATTERN_MAX_TARGETS, only real standing plants, stable order. Fictional farm gadgets only. All numbers [draft]; prices in cents. The first
+## four mapped prices equal the pre-ladder ones, so a migrated save keeps exactly the value it owned (see LEGACY_TOOLS).
 const TOOLS := [
-	{"id": "sickle", "name": "Sickle", "slot": "harvest", "tier": 1, "price": 40000, "look": "sickle",
-		"mods": {"harvest_range": 0.45, "harvest_speed": 0.25, "harvest_amount": 1}},
-	{"id": "rake", "name": "Rake", "slot": "pickup", "tier": 1, "price": 70000, "look": "rake",
+	{"id": "pitchfork", "name": "Pitchfork", "slot": "harvest", "tier": 1, "price": 40000, "look": "pitchfork", "pattern": {"kind": "poke"},
+		"mods": {"harvest_range": 0.45, "harvest_speed": 0.25, "harvest_amount": 2}},
+	{"id": "rake", "name": "Rake", "slot": "pickup", "tier": 1, "price": 70000, "look": "rake", "pattern": {"kind": "fan"},
 		"mods": {"pickup_range": 0.8, "pickup_speed": 0.25, "pickup_amount": 1}},
-	{"id": "power_cutter", "name": "Power Cutter", "slot": "harvest", "tier": 2, "price": 150000, "look": "cutter",
+	{"id": "knife", "name": "Knife", "slot": "harvest", "tier": 2, "price": 150000, "look": "knife", "pattern": {"kind": "arc"},
 		"mods": {"harvest_range": 0.7, "harvest_speed": 0.75, "harvest_amount": 2, "harvest_damage": 1}},
-	{"id": "corn_vacuum", "name": "Corn Vacuum", "slot": "pickup", "tier": 2, "price": 500000, "look": "vacuum",
+	{"id": "boomerang", "name": "Boomerang", "slot": "harvest", "tier": 3, "price": 300000, "look": "boomerang", "pattern": {"kind": "boomerang", "back_ticks": 9},
+		"mods": {"harvest_range": 1.0, "harvest_speed": 0.75, "harvest_amount": 3, "harvest_damage": 1}},
+	{"id": "vacuum", "name": "Vacuum Cleaner", "slot": "pickup", "tier": 2, "price": 500000, "look": "vacuum", "pattern": {"kind": "cone"},
 		"mods": {"pickup_range": 1.5, "pickup_speed": 1.0, "pickup_amount": 4}},
-	# The Combine is a HARVEST-slot tool (never the collection slot) until an integrated vehicle proves necessary. [draft]
-	{"id": "combine", "name": "Combine", "slot": "harvest", "tier": 3, "price": 900000, "look": "combine",
-		"mods": {"harvest_range": 1.1, "harvest_speed": 1.0, "harvest_amount": 4, "harvest_damage": 2}},
+	{"id": "grenade", "name": "Grenade Launcher", "slot": "harvest", "tier": 4, "price": 900000, "look": "grenade", "pattern": {"kind": "burst", "radius": 1.3},
+		"mods": {"harvest_range": 1.1, "harvest_speed": 0.8, "harvest_amount": 6, "harvest_damage": 2}},
+	{"id": "cannon", "name": "Cannon", "slot": "harvest", "tier": 5, "price": 1800000, "look": "cannon", "pattern": {"kind": "burst", "radius": 1.6},
+		"mods": {"harvest_range": 1.4, "harvest_speed": 0.5, "harvest_amount": 10, "harvest_damage": 3}},
+	{"id": "laser", "name": "Laser Cannon", "slot": "harvest", "tier": 6, "price": 4000000, "look": "laser", "pattern": {"kind": "line", "width": 0.5},
+		"mods": {"harvest_range": 2.0, "harvest_speed": 1.0, "harvest_amount": 14, "harvest_damage": 3}},
+	{"id": "airstrike", "name": "Airstrike", "slot": "harvest", "tier": 7, "price": 9000000, "look": "airstrike", "pattern": {"kind": "strike", "radius": 0.8, "spread": 1.5},
+		"mods": {"harvest_range": 2.6, "harvest_speed": 0.6, "harvest_amount": 22, "harvest_damage": 4}},
+	{"id": "giant_bomb", "name": "Giant Bomb", "slot": "harvest", "tier": 8, "price": 25000000, "look": "bomb", "pattern": {"kind": "wave", "radius": 3.0},
+		"mods": {"harvest_range": 3.2, "harvest_speed": 0.35, "harvest_amount": 36, "harvest_damage": 6}},
 ]
+## Pre-ladder tool ids -> the ladder tool of the same slot and the SAME price (owned value kept exactly; nothing is repurchased or refunded).
+const LEGACY_TOOLS := {"sickle": "pitchfork", "power_cutter": "knife", "corn_vacuum": "vacuum", "combine": "grenade"}
+const PATTERN_MAX_TARGETS := 48
 ## Stats that are not upgrades but equipment can still modify (their base lives here: one source).
 const EXTRA_STATS := {"harvest_range": HARVEST_RANGE, "pickup_range": PICKUP_RANGE}
 
@@ -368,7 +387,7 @@ const MONEY_MAX := 4_000_000_000_000_000_000
 ## changes when the world generator would place plants differently (a saved
 ## game from another generator would put stumps on the wrong plants, so it is
 ## refused rather than guessed at).
-const SAVE_SCHEMA := 11           # 2 = partial plant HP + the tutorial bank (Step 08); 3 = key + gate + completed areas (Step 09); 4 = owned/equipped tools (Step 12); 5 = cleared areas (Step 13); 6 = golden corn + talents (Step 14); 7 = popcorn processors (Step 15); 8 = robots, depots and crates (Step 16); 9 = the Frontier (Step 17); 10 = golden corn capped at 15 (Step 21); 11 = talent tree, the popcorn line is no longer a talent (Step 22). Older files migrate on load
+const SAVE_SCHEMA := 12           # 2 = partial plant HP + the tutorial bank (Step 08); 3 = key + gate + completed areas (Step 09); 4 = owned/equipped tools (Step 12); 5 = cleared areas (Step 13); 6 = golden corn + talents (Step 14); 7 = popcorn processors (Step 15); 8 = robots, depots and crates (Step 16); 9 = the Frontier (Step 17); 10 = golden corn capped at 15 (Step 21); 11 = talent tree, the popcorn line is no longer a talent (Step 22); 12 = the Step 23 tool ladder (old tool ids mapped). Older files migrate on load
 const GENERATOR_VERSION := 1
 const SAVE_FILE := "user://quadrillion_corn_save.json"
 const AUTOSAVE_SECONDS := 30.0

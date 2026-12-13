@@ -887,8 +887,10 @@ func _run_harvest() -> void:
 	var ts: Array = []
 	for t: Dictionary in targets:
 		ts.append({"i": int(t["i"]), "uid": int(t["uid"]), "pos": t["pos"], "variant": int(t["variant"])})
-	_swing = {"targets": ts, "due": tick + Defs.HARVEST_HIT_DELAY_TICKS}
-	emit({"t": "swing", "pos": targets[0]["pos"], "uid": int(targets[0]["uid"]), "from": pos, "n": ts.size(), "tool": String(equipped["harvest"])})
+	var pat: Dictionary = _pattern()
+	var extra: float = _pattern_extra(pat)
+	_swing = {"targets": ts, "due": tick + Defs.HARVEST_HIT_DELAY_TICKS, "extra": extra}
+	emit({"t": "swing", "pos": targets[0]["pos"], "uid": int(targets[0]["uid"]), "from": pos, "n": ts.size(), "tool": String(equipped["harvest"]), "pattern": String(pat.get("kind", "poke")), "radius": float(pat.get("radius", 0.0)), "extra": extra})
 
 
 ## Up to `n` standing plants for one action: the plant already being worked on first (so a target is not changed
@@ -953,7 +955,68 @@ func _extra_hits(at: Vector2, rng: float, max_n: int, dmg: int) -> int:
 	return hit
 
 
+## The equipped harvest tool's footprint ({} for the hand).
+func _pattern() -> Dictionary:
+	return Stats.tool_of(String(equipped["harvest"])).get("pattern", {})
+
+
+## How far beyond the player's harvest range a pattern may reach (the target check in _land_hit allows it).
+func _pattern_extra(pat: Dictionary) -> float:
+	match String(pat.get("kind", "")):
+		"burst", "wave":
+			return float(pat.get("radius", 0.0))
+		"strike":
+			return float(pat.get("spread", 0.0)) + float(pat.get("radius", 0.0))
+		"line":
+			return float(stat("harvest_range"))
+	return 0.0
+
+
+## Step 23: the plants of ONE action for the equipped tool. The first is always the plant being worked on (stable target); the rest are
+## chosen by the footprint (burst/wave: a circle around it; line: a strip from the player through it; strike: a plus of five circles),
+## real standing, unreserved plants only, each at most once, never more than `n` and PATTERN_MAX_TARGETS, in a stable order.
 func _choose_plants(n: int) -> Array:
+	var base: Array = _choose_nearest(n)
+	var pat: Dictionary = _pattern()
+	var kind: String = String(pat.get("kind", ""))
+	if base.is_empty() or not ["burst", "wave", "line", "strike"].has(kind):
+		return base
+	var cap: int = mini(n, Defs.PATTERN_MAX_TARGETS)
+	var prim: Dictionary = base[0]
+	var out: Array = [prim]
+	var seen: Dictionary = {int(prim["uid"]): true}
+	var pools: Array = []
+	match kind:
+		"burst", "wave":
+			pools.append(world.plants_near(area, prim["pos"], float(pat["radius"])))
+		"strike":
+			var sp: float = float(pat["spread"])
+			for off in [Vector2.ZERO, Vector2(sp, 0.0), Vector2(-sp, 0.0), Vector2(0.0, sp), Vector2(0.0, -sp)]:
+				pools.append(world.plants_near(area, (prim["pos"] as Vector2) + off, float(pat["radius"])))
+		"line":
+			var dir: Vector2 = ((prim["pos"] as Vector2) - pos)
+			dir = dir.normalized() if dir.length() > 0.001 else Vector2.RIGHT
+			var length: float = float(stat("harvest_range")) * 2.0
+			var strip: Array = []
+			for q: Dictionary in world.plants_near(area, pos, length):
+				var rel: Vector2 = (q["pos"] as Vector2) - pos
+				var along: float = rel.dot(dir)
+				if along >= 0.0 and absf(rel.cross(dir)) <= float(pat["width"]):
+					strip.append(q)
+			strip.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return ((a["pos"] as Vector2) - pos).dot(dir) < ((b["pos"] as Vector2) - pos).dot(dir) or (((a["pos"] as Vector2) - pos).dot(dir) == ((b["pos"] as Vector2) - pos).dot(dir) and int(a["i"]) < int(b["i"])))
+			pools.append(strip)
+	for pool: Array in pools:
+		for q: Dictionary in pool:
+			if out.size() >= cap:
+				return out
+			if q["cut"] or seen.has(int(q["uid"])) or robots.is_plant_reserved(int(q["uid"])):
+				continue
+			seen[int(q["uid"])] = true
+			out.append(q)
+	return out
+
+
+func _choose_nearest(n: int) -> Array:
 	var out: Array = []
 	var near: Array = world.plants_near(area, pos, float(stat("harvest_range")))
 	for p: Dictionary in near:
@@ -979,7 +1042,7 @@ func _land_hit() -> void:
 		var uid: int = int(t["uid"])
 		var i: int = int(t["i"])
 		var at: Vector2 = t["pos"]
-		if pos.distance_to(at) > float(stat("harvest_range")) + Defs.HARVEST_REACH_SLACK or world.is_cut(area, AreaGen.cell_of_plant(world.info(area), i)):
+		if pos.distance_to(at) > float(stat("harvest_range")) + Defs.HARVEST_REACH_SLACK + float(sw.get("extra", 0.0)) or world.is_cut(area, AreaGen.cell_of_plant(world.info(area), i)):
 			continue
 		landed += 1
 		hits += 1
@@ -998,9 +1061,14 @@ func _land_hit() -> void:
 			hp_left.erase(uid)
 			cut_plant(i)
 			cut_at.append(at)
-	if landed > 0:
+	if landed > 0 and not sw.has("ret"):
 		_talent_swing_fx(dmg, cut_at)
-	if landed == 0:
+	var pat: Dictionary = _pattern()
+	if landed > 0 and not sw.has("ret") and String(pat.get("kind", "")) == "boomerang":
+		# the return pass: the same targets (those still standing) are hit again a moment later on the way back; no new target is chosen
+		_swing = {"targets": sw["targets"], "due": tick + int(pat.get("back_ticks", 9)), "extra": float(sw.get("extra", 0.0)), "ret": true}
+		emit({"t": "boomerang_back", "pos": (sw["targets"][0]["pos"] as Vector2), "from": pos})
+	if landed == 0 and not sw.has("ret"):
 		whiffs += 1
 		harvest_cd = mini(harvest_cd, 3)     # nothing was hit: look for a new target almost at once
 		emit({"t": "whiff", "pos": sw["targets"][0]["pos"], "uid": int(sw["targets"][0]["uid"])})

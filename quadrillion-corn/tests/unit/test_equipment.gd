@@ -18,9 +18,13 @@ func _field(at: Vector2 = Vector2(72.0, 24.0)) -> Sim:
 func _initialize() -> void:
 	var k := Kit.new("test_equipment")
 	# ---- the table (user-specified prices; names/mods are drafts)
-	var price := {"sickle": 40000, "rake": 70000, "power_cutter": 150000, "corn_vacuum": 500000, "combine": 900000}
-	var slot := {"sickle": "harvest", "rake": "pickup", "power_cutter": "harvest", "corn_vacuum": "pickup", "combine": "harvest"}
-	k.eq(Defs.TOOLS.size(), 5, "five tools")
+	var price := {"pitchfork": 40000, "rake": 70000, "knife": 150000, "boomerang": 300000, "vacuum": 500000, "grenade": 900000, "cannon": 1800000, "laser": 4000000, "airstrike": 9000000, "giant_bomb": 25000000}
+	var slot := {"pitchfork": "harvest", "rake": "pickup", "knife": "harvest", "boomerang": "harvest", "vacuum": "pickup", "grenade": "harvest", "cannon": "harvest", "laser": "harvest", "airstrike": "harvest", "giant_bomb": "harvest"}
+	k.eq(Defs.TOOLS.size(), 10, "ten tools, in the owner's exact order")
+	var order: Array = []
+	for t0: Dictionary in Defs.TOOLS:
+		order.append(t0["id"])
+	k.eq(order, ["pitchfork", "rake", "knife", "boomerang", "vacuum", "grenade", "cannon", "laser", "airstrike", "giant_bomb"], "Pitchfork, Rake, Knife, Boomerang, Vacuum, Grenade, Cannon, Laser, Airstrike, Giant Bomb")
 	for t: Dictionary in Defs.TOOLS:
 		k.eq(int(t["price"]), int(price[t["id"]]), "%s costs exactly $%d" % [t["id"], int(price[t["id"]]) / 100])
 		k.eq(t["slot"], slot[t["id"]], "%s lives in the %s slot" % [t["id"], slot[t["id"]]])
@@ -32,7 +36,7 @@ func _initialize() -> void:
 			if not (Defs.EXTRA_STATS.has(stat) or Stats.index_of(stat) >= 0):
 				mine = false
 		k.ok(mine and not other, "%s only modifies %s stats that exist (a harvest tool never collects, a pickup tool never harvests)" % [t["id"], t["slot"]])
-	k.eq(Stats.tool_of("combine")["slot"], "harvest", "the Combine is a harvest-slot tool (never the collection slot)")
+	k.eq(Stats.tool_of("grenade")["slot"], "harvest", "the Grenade Launcher is a harvest-slot tool (never the collection slot)")
 	# ---- exact thresholds: one cent short cannot buy, exact price buys and pays exactly that
 	for id in price:
 		var poor := Sim.new()
@@ -54,45 +58,45 @@ func _initialize() -> void:
 	var a := Sim.new()
 	a.money = 1000000
 	var base_pick_range: float = float(a.stat("pickup_range"))
-	a.buy_tool("sickle")
-	k.eq(a.equipped["harvest"], "sickle", "buying the Sickle equips it (first tool of its slot)")
+	a.buy_tool("pitchfork")
+	k.eq(a.equipped["harvest"], "pitchfork", "buying the Pitchfork equips it (first tool of its slot)")
 	k.eq(a.equipped["pickup"], "hand", "...and the pickup slot is untouched")
 	k.near(float(a.stat("pickup_range")), base_pick_range, 0.0001, "pickup stats did not move when a harvest tool was bought")
 	var harvest_after_sickle: float = float(a.stat("harvest_range"))
 	a.buy_tool("rake")
-	k.eq(a.equipped["harvest"], "sickle", "buying the Rake leaves the harvest slot alone")
+	k.eq(a.equipped["harvest"], "pitchfork", "buying the Rake leaves the harvest slot alone")
 	k.near(float(a.stat("harvest_range")), harvest_after_sickle, 0.0001, "harvest stats did not move when a pickup tool was bought")
 	k.ok(float(a.stat("pickup_range")) > base_pick_range, "the Rake made the pickup reach larger")
 	# ---- tiers: a higher tier equips itself; a lower tier bought later does not
 	var b := Sim.new()
 	b.money = 10000000
-	b.buy_tool("power_cutter")
-	b.buy_tool("sickle")
-	k.eq(b.equipped["harvest"], "power_cutter", "buying a lower tier after a higher one does not downgrade")
-	k.ok(b.owned.has("sickle"), "...but it is owned")
-	b.buy_tool("combine")
-	k.eq(b.equipped["harvest"], "combine", "a higher tier equips itself")
-	k.ok(b.owned.has("power_cutter") and b.owned.has("sickle"), "no owned tool is ever lost")
-	k.ok(b.equip("sickle") and b.equipped["harvest"] == "sickle", "an owned tool can be equipped by hand")
+	b.buy_tool("knife")
+	b.buy_tool("pitchfork")
+	k.eq(b.equipped["harvest"], "knife", "buying a lower tier after a higher one does not downgrade")
+	k.ok(b.owned.has("pitchfork"), "...but it is owned")
+	b.buy_tool("grenade")
+	k.eq(b.equipped["harvest"], "grenade", "a higher tier equips itself")
+	k.ok(b.owned.has("knife") and b.owned.has("pitchfork"), "no owned tool is ever lost")
+	k.ok(b.equip("pitchfork") and b.equipped["harvest"] == "pitchfork", "an owned tool can be equipped by hand")
 	k.ok(not b.equip("rake") and not b.equip("hand"), "an unowned tool cannot be equipped, nor can 'hand' be 'equipped'")
 	k.ok(b.unequip("harvest") and b.equipped["harvest"] == "hand", "the hand can be put back")
 	k.near(float(b.stat("harvest_range")), Defs.HARVEST_RANGE, 0.0001, "...and the stats return to the base")
-	b.equip("combine")
-	k.near(float(b.stat("pickup_range")), Defs.PICKUP_RANGE, 0.0001, "the harvest-only Combine adds nothing to pickup")
+	b.equip("grenade")
+	k.near(float(b.stat("pickup_range")), Defs.PICKUP_RANGE, 0.0001, "the harvest-only Grenade Launcher adds nothing to pickup")
 	k.eq(int(b.stat("pickup_amount")), 1, "...nor to the number of ears taken")
 	# ---- data-driven and combined with upgrades; the clamps still hold
 	var c := Sim.new()
 	c.money = 100000000
 	c.levels[Stats.index_of("harvest_speed")] = 16
-	c.buy_tool("combine")
-	k.ok(float(c.stat("harvest_speed")) <= float(Defs.TICK_RATE) / float(Defs.MIN_ACTION_TICKS) + 0.0001, "maximum upgrade + the Combine never exceeds the rate a period can deliver")
+	c.buy_tool("grenade")
+	k.ok(float(c.stat("harvest_speed")) <= float(Defs.TICK_RATE) / float(Defs.MIN_ACTION_TICKS) + 0.0001, "maximum upgrade + the Grenade Launcher never exceeds the rate a period can deliver")
 	var d := Sim.new()
 	d.money = 100000000
 	d.levels[Stats.index_of("harvest_amount")] = 2
-	d.buy_tool("power_cutter")
+	d.buy_tool("knife")
 	k.eq(int(d.stat("harvest_amount")), 1 + 2 + 2, "upgrade level (+2) and tool (+2) add: 5 targets")
 	# ---- the reach rule: the intended pairings collect everything they harvest (an ear lands up to ~0.28 beyond its plant)
-	for pair in [["hand", "hand"], ["power_cutter", "rake"], ["combine", "corn_vacuum"], ["sickle", "rake"], ["power_cutter", "corn_vacuum"]]:
+	for pair in [["hand", "hand"], ["knife", "rake"], ["grenade", "vacuum"], ["pitchfork", "rake"], ["knife", "vacuum"]]:
 		var pr := Sim.new()
 		pr.money = 100000000
 		for tid in pair:
@@ -101,7 +105,7 @@ func _initialize() -> void:
 				pr.equip(tid)
 		k.ok(float(pr.stat("pickup_range")) >= float(pr.stat("harvest_range")) + 0.28, "%s + %s: the pickup reach (%.2f) covers where the harvested ears land (harvest reach %.2f + 0.28)" % [pair[0], pair[1], float(pr.stat("pickup_range")), float(pr.stat("harvest_range"))])
 	# ---- effects in the simulation
-	# reach: a plant 1.5 away is harvested with the Sickle (reach 1.6) and not by hand (1.15)
+	# reach: a plant 1.5 away is harvested with the Pitchfork (reach 1.6) and not by hand (1.15)
 	var far_hand := _field()
 	var p0: Dictionary = far_hand.world.plants_near("test_plot", far_hand.pos, 3.0)[0]
 	var gap: Vector2 = Vector2(1.4, 0.0)
@@ -121,13 +125,13 @@ func _initialize() -> void:
 		k.eq(n_hand, 0, "by hand a plant 1.4 away is out of reach")
 	var near_edge := _field(Vector2(72.0, 24.0))
 	near_edge.money = 100000
-	near_edge.buy_tool("sickle")
+	near_edge.buy_tool("pitchfork")
 	var reach_s: float = float(near_edge.stat("harvest_range"))
-	k.ok(reach_s > Defs.HARVEST_RANGE + 0.4, "the Sickle's reach is longer than the hand's (%.2f vs %.2f)" % [reach_s, Defs.HARVEST_RANGE])
-	# amount: the Power Cutter hits three plants in one action; the Vacuum takes five ears in one action
+	k.ok(reach_s > Defs.HARVEST_RANGE + 0.4, "the Pitchfork's reach is longer than the hand's (%.2f vs %.2f)" % [reach_s, Defs.HARVEST_RANGE])
+	# amount: the Knife hits three plants in one action; the Vacuum Cleaner takes five ears in one action
 	var pc := _field()
 	pc.money = 1000000
-	pc.buy_tool("power_cutter")
+	pc.buy_tool("knife")
 	pc.pos = pc.world.plants_near("test_plot", pc.pos, 3.0)[0]["pos"]
 	pc.prev_pos = pc.pos
 	var evs: Array = []
@@ -144,12 +148,12 @@ func _initialize() -> void:
 		if e["t"] == "hit":
 			hits += 1
 	k.eq(swings, 1, "one action")
-	k.ok(hits >= 3, "the Power Cutter hit at least 3 plants in one action (%d)" % hits)
-	k.eq(tool_name, "power_cutter", "the swing event names the tool (the presentation draws it)")
+	k.ok(hits >= 3, "the Knife hit at least 3 plants in one action (%d)" % hits)
+	k.eq(tool_name, "knife", "the swing event names the tool (the presentation draws it)")
 	var vac := _field()
 	vac.money = 1000000
-	vac.buy_tool("corn_vacuum")
-	k.eq(vac.equipped["pickup"], "corn_vacuum", "the Vacuum is in the pickup slot")
+	vac.buy_tool("vacuum")
+	k.eq(vac.equipped["pickup"], "vacuum", "the Vacuum Cleaner is in the pickup slot")
 	var made: int = 0
 	for q: Dictionary in vac.world.plants_near("test_plot", vac.pos, 6.0):
 		if made >= 7:
@@ -164,21 +168,21 @@ func _initialize() -> void:
 		vac.drops[j]["pos"] = vac.pos + Vector2(0.4 + 0.05 * j, 0.2)
 	vac._rebuild_drop_index()
 	vac.step()
-	k.eq(vac.carried, 5, "the Vacuum takes 5 ears in one action (1 + 4)")
+	k.eq(vac.carried, 5, "the Vacuum Cleaner takes 5 ears in one action (1 + 4)")
 	var vev: Array = vac.drain_events()
 	var tool_seen: bool = false
 	for e: Dictionary in vev:
-		if e["t"] == "pickup" and e["tool"] == "corn_vacuum":
+		if e["t"] == "pickup" and e["tool"] == "vacuum":
 			tool_seen = true
-	k.ok(tool_seen, "the pickup events name the Vacuum")
+	k.ok(tool_seen, "the pickup events name the Vacuum Cleaner")
 	# ---- throughput: the same plants, cleared and collected, take far fewer ticks with the tools than with the hand
 	var times: Array = []
 	for with_tools in [false, true]:
 		var q := _field()
 		q.money = 10000000
 		if with_tools:
-			q.buy_tool("power_cutter")
-			q.buy_tool("corn_vacuum")
+			q.buy_tool("knife")
+			q.buy_tool("vacuum")
 		q.pos = q.world.plants_near("test_plot", q.pos, 3.0)[0]["pos"]
 		q.prev_pos = q.pos
 		var goal: Array = []                               # the plants in the HAND's reach: both runs must clear exactly these
@@ -197,14 +201,14 @@ func _initialize() -> void:
 				break
 		times.append(done_at)
 		k.eq(q.check_invariants(), [], "%s run invariants" % ("tool" if with_tools else "hand"))
-	k.ok(times[0] > 0 and times[1] > 0 and times[1] * 2 <= times[0], "Power Cutter + Vacuum clear and collect the same plants in at most half the ticks (%d vs %d)" % [times[1], times[0]])
+	k.ok(times[0] > 0 and times[1] > 0 and times[1] * 2 <= times[0], "Knife + Vacuum Cleaner clear and collect the same plants in at most half the ticks (%d vs %d)" % [times[1], times[0]])
 	# ---- save and restore
 	var sv := Sim.new()
 	sv.money = 10000000
-	sv.buy_tool("sickle")
-	sv.buy_tool("power_cutter")
+	sv.buy_tool("pitchfork")
+	sv.buy_tool("knife")
 	sv.buy_tool("rake")
-	sv.equip("sickle")
+	sv.equip("pitchfork")
 	var r: Dictionary = Store.decode(Store.encode(sv))
 	k.ok(r["ok"], "tools save and load (%s)" % str(r["error"]))
 	if r["ok"]:
@@ -215,7 +219,7 @@ func _initialize() -> void:
 		k.eq(ld.state_hash(), sv.state_hash(), "the state hash round-trips")
 	var forged: Dictionary = JSON.parse_string(Store.encode(Sim.new()))
 	var pl: Dictionary = JSON.parse_string(forged["payload"])
-	pl["tools"]["equipped"]["harvest"] = "combine"             # equipped but never bought
+	pl["tools"]["equipped"]["harvest"] = "grenade"             # equipped but never bought
 	forged["payload"] = JSON.stringify(pl, "", true)
 	forged["sha256"] = String(forged["payload"]).sha256_text()
 	k.ok(not Store.decode(JSON.stringify(forged))["ok"], "an equipped tool that was never bought is refused")

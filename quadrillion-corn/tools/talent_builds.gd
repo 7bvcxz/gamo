@@ -21,7 +21,7 @@ func _initialize() -> void:
 		var s := Sim.new()
 		s.enter_area("farm_1")
 		s.money = 1_000_000_000
-		s.buy_tool("combine")
+		s.buy_tool("grenade")
 		for q in 15:
 			s.golden_sources["plant:b%d" % q] = true
 		s.golden = 15

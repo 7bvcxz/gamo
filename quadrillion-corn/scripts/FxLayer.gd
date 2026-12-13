@@ -52,6 +52,7 @@ func clear() -> void:
 	bounces.clear()
 	pops.clear()
 	pulls.clear()
+	shots.clear()
 	wobbles.clear()
 	keys.clear()
 	gates.clear()
@@ -59,7 +60,7 @@ func clear() -> void:
 
 
 func alive() -> int:
-	return popups.size() + flights.size() + bounces.size() + wobbles.size() + keys.size() + gates.size() + pops.size() + pulls.size()
+	return popups.size() + flights.size() + bounces.size() + wobbles.size() + keys.size() + gates.size() + pops.size() + pulls.size() + shots.size()
 
 
 # --- events -> effects ------------------------------------------------------------------------
@@ -106,6 +107,13 @@ func handle(ev: Dictionary) -> void:
 			pass            # the machine shows its own popping (live kernels) and the speaker plays "pop"; no text
 		"golden_found_by_robot":
 			_popup("Golden corn found! +1", view.player_view() + Vector2(0.0, -96.0), "golden")
+		"swing":
+			var pk: String = String(ev.get("pattern", ""))
+			var tl: String = String(ev.get("tool", "hand"))
+			if ["burst", "wave", "line", "strike", "boomerang"].has(pk):
+				_shot(tl, pk, ev["from"], ev["pos"], float(ev.get("radius", 0.0)), {"burst": 0.5, "wave": 0.9, "line": 0.35, "strike": 0.8, "boomerang": 0.5}[pk])
+		"boomerang_back":
+			_shot("boomerang", "back", ev["pos"], ev["from"], 0.0, 0.3)
 		"talent_fx":
 			var kn: String = String(ev.get("kind", ""))
 			_gate(view._to_view(ev["pos"]))             # the expanding ring of a gate, at the swing: seen as a pulse across the reach
@@ -165,6 +173,17 @@ func _bounce(at: Vector2, to: Vector2, id: int) -> void:
 
 var pops: Array = []              # {at, t, dur}: the plant that was cut, for a moment
 var pulls: Array = []             # {tool, from, to, t, dur}: a rake dragging an ear in / a vacuum's stream (bounded)
+var shots: Array = []             # Step 23 harvest-tool shapes: {tool, kind, from (world), to (world), r, t, dur} (at most 4 alive)
+
+
+## A harvest tool's visible action, drawn from the swing event (world positions; the draw projects them). Presentation only: the plants
+## were chosen and are cut by the simulation.
+func _shot(tool: String, kind: String, from: Vector2, to: Vector2, r: float, dur: float) -> void:
+	if shots.size() >= 4:
+		stats["dropped"] += 1
+		return
+	shots.append({"tool": tool, "kind": kind, "from": from, "to": to, "r": r, "t": 0.0, "dur": dur})
+	stats["started"] += 1
 
 
 func _pull(tool: String, from: Vector2, to: Vector2) -> void:
@@ -306,6 +325,9 @@ func update(dt: float) -> void:
 	for pl: Dictionary in pulls:
 		pl["t"] = float(pl["t"]) + dt / float(pl["dur"])
 	pulls = pulls.filter(func(pl): return float(pl["t"]) < 1.0)
+	for sh: Dictionary in shots:
+		sh["t"] = float(sh["t"]) + dt / float(sh["dur"])
+	shots = shots.filter(func(sh): return float(sh["t"]) < 1.0)
 	for w: Dictionary in wobbles:
 		w["t"] = float(w["t"]) + dt / float(w["dur"])
 		var n: Node2D = w["node"]
@@ -350,6 +372,8 @@ func _draw() -> void:
 		var at: Vector2 = ground + Vector2(0.0, -4.0 - h * 30.0)
 		_shadow(ground, 7.0 - h * 3.0, 0.22 - h * 0.1)
 		atlas.draw(self, b["sprite"], at, false, Color(1, 1, 1, Anim.envelope(u, 0.0, 0.15)))
+	for sh: Dictionary in shots:
+		_draw_shot(sh)
 	for pl: Dictionary in pulls:
 		var u3: float = float(pl["t"])
 		var fr: Vector2 = pl["from"]
@@ -403,6 +427,80 @@ func _draw() -> void:
 		var size: int = int(round(15.0 * (0.7 + 0.3 * pop)))
 		draw_string_outline(_font, pos, p["text"], HORIZONTAL_ALIGNMENT_CENTER, -1.0, size, 4, Color(0.25, 0.14, 0.04, a2))
 		draw_string(_font, pos, p["text"], HORIZONTAL_ALIGNMENT_CENTER, -1.0, size, Color(col.r, col.g, col.b, a2))
+
+
+## A circle on the ground (world radius) projected through the view, as an outline: the footprint of a burst, a wave or a strike.
+func _ground_ring(centre: Vector2, r_world: float, col: Color, width: float) -> void:
+	var pts := PackedVector2Array()
+	for i in 25:
+		var a: float = float(i) / 24.0 * TAU
+		pts.append(view._to_view(centre + Vector2(cos(a), sin(a)) * r_world))
+	var fill := Color(col.r, col.g, col.b, col.a * 0.22)
+	draw_colored_polygon(pts, fill)
+	draw_polyline(pts, Color(0.25, 0.14, 0.04, minf(col.a * 1.4, 0.9)), width + 3.0, true)       # a dark edge so the ring reads over the corn
+	draw_polyline(pts, Color(col.r, col.g, col.b, minf(col.a * 1.5, 1.0)), width, true)
+
+
+func _draw_shot(sh: Dictionary) -> void:
+	var u: float = float(sh["t"])
+	var a: float = clampf(1.3 - u, 0.0, 1.0)
+	var from: Vector2 = view._to_view(sh["from"]) + Vector2(0.0, -30.0)
+	var to: Vector2 = view._to_view(sh["to"])
+	var kind: String = String(sh["kind"])
+	var orange := Color(1.0, 0.62, 0.2, a)
+	var gold := Color(1.0, 0.86, 0.35, a)
+	match kind:
+		"boomerang":
+			# out along a curve, a spinning wooden crescent
+			var p: Vector2 = Anim.arc(from, to + Vector2(0.0, -10.0), 26.0, Anim.ease_out_cubic(u))
+			draw_arc(p, 9.0, u * 22.0, u * 22.0 + 2.6, 10, Color(0.62, 0.4, 0.18, 1.0), 5.0, true)
+			draw_arc(p, 9.0, u * 22.0, u * 22.0 + 2.6, 10, Color(0.9, 0.7, 0.4, 1.0), 2.0, true)
+		"back":
+			var p2: Vector2 = Anim.arc(view._to_view(sh["from"]) + Vector2(0.0, -10.0), view._to_view(sh["to"]) + Vector2(0.0, -30.0), -22.0, u)
+			draw_arc(p2, 9.0, -u * 22.0, -u * 22.0 + 2.6, 10, Color(0.62, 0.4, 0.18, 1.0), 5.0, true)
+			draw_arc(p2, 9.0, -u * 22.0, -u * 22.0 + 2.6, 10, Color(0.9, 0.7, 0.4, 1.0), 2.0, true)
+		"burst":
+			var big: bool = String(sh["tool"]) == "cannon"
+			var flight: float = minf(u * 2.0, 1.0)
+			if u < 0.5:
+				# the orb (grenade) / oversized ball (cannon) arcs in, a cartoon bounce
+				var bp: Vector2 = Anim.arc(from, to, 38.0 if not big else 56.0, Anim.ease_in_out(flight))
+				draw_circle(bp, 6.0 if not big else 11.0, Color(0.25, 0.3, 0.2, 1.0))
+				draw_circle(bp + Vector2(-1.5, -2.0), 2.5 if not big else 4.0, Color(0.7, 0.85, 0.55, 1.0))
+			else:
+				var k: float = (u - 0.5) * 2.0
+				_ground_ring(sh["to"], float(sh["r"]) * Anim.ease_out_cubic(k), gold, 4.0)
+				_ground_ring(sh["to"], float(sh["r"]) * 0.6 * Anim.ease_out_cubic(k), orange, 3.0)
+		"line":
+			var beam_to: Vector2 = view._to_view((sh["from"] as Vector2) + ((sh["to"] as Vector2) - (sh["from"] as Vector2)).normalized() * 6.0)
+			var w: float = 8.0 * Anim.envelope(u, 0.1, 0.5)
+			draw_line(from, beam_to, Color(1.0, 0.2, 0.3, 0.35 * a), w + 6.0, true)
+			draw_line(from, beam_to, Color(1.0, 0.55, 0.6, 0.9 * a), w, true)
+			draw_line(from, beam_to, Color(1.0, 1.0, 1.0, a), maxf(w * 0.35, 1.0), true)
+		"strike":
+			var sp: float = 1.5
+			for off in [Vector2.ZERO, Vector2(sp, 0.0), Vector2(-sp, 0.0), Vector2(0.0, sp), Vector2(0.0, -sp)]:
+				var c0: Vector2 = (sh["to"] as Vector2) + off
+				if u < 0.45:
+					# the tiny farm plane passes over; its shadow runs along the ground
+					var sx: float = lerpf(-1.0, 1.0, u / 0.45)
+					var sp2: Vector2 = view._to_view(c0 + Vector2(sx * 2.4, 0.0))
+					_shadow(sp2, 9.0, 0.3)
+					if off == Vector2.ZERO:
+						draw_colored_polygon(PackedVector2Array([sp2 + Vector2(-14, -52), sp2 + Vector2(12, -52), sp2 + Vector2(18, -46), sp2 + Vector2(-14, -46)]), Color(0.85, 0.2, 0.15, 1.0))
+						draw_line(sp2 + Vector2(-4, -52), sp2 + Vector2(-4, -60), Color(0.3, 0.3, 0.35, 1.0), 3.0)
+				else:
+					_ground_ring(c0, float(sh["r"]) * Anim.ease_out_cubic((u - 0.45) / 0.55), orange, 3.0)
+		"wave":
+			if u < 0.3:
+				# a huge cartoon seed drops in, with a wind-up wobble before it lands
+				var sp3: Vector2 = view._to_view(sh["to"]) + Vector2(0.0, -150.0 * (1.0 - Anim.ease_in_out(u / 0.3)))
+				draw_circle(sp3, 20.0, Color(0.55, 0.35, 0.15, 1.0))
+				draw_circle(sp3 + Vector2(-5, -6), 7.0, Color(0.85, 0.65, 0.35, 1.0))
+			else:
+				var k2: float = (u - 0.3) / 0.7
+				for q in 3:
+					_ground_ring(sh["to"], float(sh["r"]) * clampf(k2 * (1.0 - 0.18 * q), 0.0, 1.0), Color(1.0, 0.75 - 0.15 * q, 0.25, a), 5.0 - q)
 
 
 func _shadow(at: Vector2, rx: float, alpha: float) -> void:

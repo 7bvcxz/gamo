@@ -1,3 +1,12 @@
+## Step 23 — 수확 도구 사다리 (v0.1.7)
+- 순서(확정): Hand → Pitchfork → Rake → Knife → Boomerang → Vacuum Cleaner → Grenade Launcher → Cannon → Laser Cannon → Airstrike → Giant Bomb. 역할(확정): **Rake·Vacuum = 수집 전용**(slot pickup, 베지 않음), **나머지 8개 = 수확 전용**(slot harvest, 줍지 않음), Hand = 두 슬롯 모두(기본 스케줄러 둘). 새로 산 도구는 자기 슬롯만 자동 장착.
+- 가격 [초안] 40k/70k/150k/300k/500k/900k/1.8M/4M/9M/25M cents. 옛 ID 매핑(`Defs.LEGACY_TOOLS`): sickle→pitchfork, power_cutter→knife, corn_vacuum→vacuum, combine→grenade — **가격이 같아** 보유 가치가 그대로(재구매·환불 없음). 스키마 12가 저장의 보유/장착 ID를 매핑한다.
+- 발자국(`pattern`, `Sim._choose_plants`): poke/arc = 가장 가까운 N그루, boomerang = 같은 대상에 되돌아오는 2차 타격(`boomerang_back`), burst = 첫 대상 주변 원(grenade 1.3, cannon 1.6), line = 플레이어에서 대상 방향 폭 0.5 띠, strike = 5개 원(십자), wave = 반경 3.0. 모두 실제 서 있는 식물만, 안정 순서, `harvest_amount`와 `PATTERN_MAX_TARGETS`(48)로 제한. 타격은 기존 HP/컷/드롭 원장 그대로, 판매에 직접 영향 없음.
+- 표시: Tools 탭이 HARVEST(2열)와 COLLECT(1열)로 나뉘고 "ACTIVE NOW"가 두 슬롯의 활성 도구와 대상 수를 보여 준다. 손에 든 그림 8종 + 효과(부메랑 곡선·유탄/대포 궤적과 지면 원·레이저 빔·공습 그림자와 원 5개·대형폭탄 씨앗과 확장 파동)는 절차적 임시 아트(완성 아트 아님). 시뮬레이션은 타격을 `HARVEST_HIT_DELAY`에 한 번에 적용하고, 파동의 확장은 표시만 한다.
+- 증거 도구: `tests/e2e/capture_fx_demo.mjs`(**fixture `fx_demo`** 로 모양을 재생, 시뮬레이션 변경 없음, 18프레임 연속), `capture_tool_fx.mjs`.
+- 테스트: `tests/unit/test_tool_ladder.gd`(110), `test_equipment.gd`(137), `tests/e2e/play_tools.mjs`(62), `play_equipment.mjs`(37).
+- 한계: Boomerang 되돌림은 2차 타격만(화면의 곡선은 표시), 효과음 재사용, 드라이브 에셋 팩은 Step 25에서 통합, 도구별 속도·가격은 초안(측정 표는 보고서).
+
 ## Step 22 — 재능 트리 (v0.1.6)
 - 노드 10개, 비용 1–4, 총 26 > 평생 15점 [초안 전부]. 열: 물류(Corn Magnet 2 → Deep Basket 3), 경제(Critical Sale 2 → Pop Mastery 3 → Parallel Pans 3), 수동(Overkill 1 → Chain Harvest 2 → Shockwave 3), 자동화(Overclock 3; Grand Finale 4는 Shockwave + Overclock 필요). `Defs.TALENTS`의 `req`가 선행 조건, 순서는 선행 먼저.
 - 효과(모두 실제 식물에만, 1단계만, 스윙당 상한): Chain = 컷 뒤 1그루 추가 타격, Shockwave = 8번째 스윙마다 사거리 내 최대 8그루, Finale = 20번째 스윙마다 1.5배 사거리 최대 12그루 2배 피해(같은 스윙이면 Finale만), Deep Basket = 용량 +60, Pop Mastery = 팝콘/시즈닝 가격 ×130%(옥수수는 안 만듦), Parallel Pans = 가공 단계 ×60% 시간, Overclock = 로봇 move/speed/loading ×125%(수확량·가격은 그대로). 황금 옥수수를 늘리는 효과는 없다.

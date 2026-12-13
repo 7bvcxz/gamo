@@ -360,7 +360,8 @@ static func _stage(p: Dictionary, schema: int = 2) -> Dictionary:
 		var tl: Variant = p.get("tools")
 		if typeof(tl) != TYPE_DICTIONARY or typeof(tl.get("owned")) != TYPE_ARRAY or typeof(tl.get("equipped")) != TYPE_DICTIONARY or (tl["owned"] as Array).size() > 32:
 			return _err("bad tools record")
-		for id in tl["owned"]:
+		for id0 in tl["owned"]:
+			var id: Variant = Defs.LEGACY_TOOLS.get(id0, id0) if (schema < 12 and typeof(id0) == TYPE_STRING) else id0     # Step 23: old tool ids keep their owned value
 			if typeof(id) != TYPE_STRING or sim.tool_index(id) < 0:
 				return _err("owned names an unknown tool")
 			sim.owned[id] = true
@@ -368,6 +369,8 @@ static func _stage(p: Dictionary, schema: int = 2) -> Dictionary:
 			var eq: Variant = tl["equipped"].get(slot, "hand")
 			if typeof(eq) != TYPE_STRING:
 				return _err("bad equipped tool")
+			if schema < 12:
+				eq = Defs.LEGACY_TOOLS.get(eq, eq)
 			sim.equipped[slot] = eq
 	if schema >= 3:
 		if typeof(p.get("key")) != TYPE_DICTIONARY or typeof(p["key"].get("awarded")) != TYPE_BOOL or typeof(p["key"].get("held")) != TYPE_BOOL:

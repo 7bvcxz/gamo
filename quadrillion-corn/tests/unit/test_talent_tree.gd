@@ -140,7 +140,7 @@ func _initialize() -> void:
 	# ---- Chain / Shockwave / Finale: bounded extra hits on real plants
 	var base := _farm()
 	base.money = 1_000_000_000
-	var tool_ok: bool = base.buy_tool("combine")
+	var tool_ok: bool = base.buy_tool("grenade")
 	k.ok(tool_ok, "fixture: a Combine so one swing reaches several plants")
 	_give(base, 15)
 	_learn_all(base, ["overkill", "chain", "shockwave", "overclock", "finale"])
@@ -170,7 +170,7 @@ func _initialize() -> void:
 	# the same field without the talents clears fewer plants in the same time (the rule changed the result)
 	var plain := _farm()
 	plain.money = 1_000_000_000
-	plain.buy_tool("combine")
+	plain.buy_tool("grenade")
 	for i in 30 * 60:
 		if i % 20 == 0:
 			plain.pos = AreaGen.plant_pos(plain.world.info("farm_1"), 40 + (i / 20) * 9)

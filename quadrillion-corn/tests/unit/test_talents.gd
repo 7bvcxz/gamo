@@ -83,7 +83,7 @@ func _initialize() -> void:
 	# bounded: a Combine + max damage + Overkill over 20 s in the dense field never explodes (no runaway chain)
 	var big := _field()
 	big.money = 100000000
-	big.buy_tool("combine")
+	big.buy_tool("grenade")
 	for i in Defs.UPGRADES.size():
 		big.levels[i] = int(Defs.UPGRADES[i]["max_level"]) / 2
 	big._apply_levels()
@@ -199,7 +199,7 @@ func _initialize() -> void:
 	# ---- talents + equipment + areas coexist; the golden books stay balanced
 	var all := Sim.new()
 	all.money = 100000000
-	all.buy_tool("sickle")
+	all.buy_tool("pitchfork")
 	all.buy_tool("rake")
 	all.fixture_clear("farm_1", 0)
 	_give(all, 6)

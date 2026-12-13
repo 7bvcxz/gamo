@@ -173,7 +173,7 @@ func _dispatch(events: Array) -> void:
 		if dbg.telemetry and ev["t"] != "step":
 			var detail: Dictionary = {"pos": [snappedf(ev["pos"].x, 0.01), snappedf(ev["pos"].y, 0.01)]} if ev.has("pos") else {}
 			detail["tick"] = int(ev["tick"])
-			for key in ["hp", "max", "id", "banked", "n", "cents", "unit", "cost", "level", "dmg", "area", "from", "to", "crit", "spill", "k", "on", "kind", "refunded"]:
+			for key in ["hp", "max", "id", "banked", "n", "cents", "unit", "cost", "level", "dmg", "area", "from", "to", "crit", "spill", "k", "on", "kind", "refunded", "tool", "pattern", "radius", "slot"]:
 				if ev.has(key):
 					detail[key] = ev[key]
 			if ev.has("uid"):
@@ -568,6 +568,9 @@ func _apply_dev(json: String) -> void:
 			if li >= 0:
 				sim.levels[li] = int(d["levels"][id])
 		sim._apply_levels()
+	if d.has("fx_demo"):                                 # fixture only: {"tool": "cannon", "kind": "burst", "r": 1.6, "dur": 0.5} plays one tool shape at the player's feet (visual evidence; changes no simulation state)
+		var fd: Dictionary = d["fx_demo"]
+		view.fx._shot(String(fd["tool"]), String(fd["kind"]), sim.pos, sim.pos + Vector2(2.2, 0.4), float(fd.get("r", 1.0)), float(fd.get("dur", 0.5)))
 	if d.has("auto"):
 		sim.set_auto_work(bool(d["auto"]))          # fixture only: a quiet world for suites that test something else
 	if d.has("interp"):

@@ -640,3 +640,6 @@ GitHub 이슈 "Windup Step NN"(#94~)으로 진행하는 새 게임. 잊힌 양�
 
 ## quadrillion-corn Step 22 (#190) — v0.1.6
 재능 트리 10노드(총 26점, 선행 조건, 무료 Respec, 평생 Found x/15 표시). Factory/Seasoning은 진행도로 열림(스키마 11). 효과: Chain/Shockwave/Finale/Deep Basket/Pop Mastery/Parallel Pans/Overclock + 기존 3개. 미구현: Boomerang, Remote Sale.
+
+## quadrillion-corn Step 23 (#191) — v0.1.7
+도구 사다리 10종(수확 전용 8 + 수집 전용 2) + 손, 발자국(poke/arc/boomerang/burst/line/strike/wave), 옛 도구 ID 가격 동일 매핑(스키마 12), 두 역할 UI와 임시 아트 효과.
