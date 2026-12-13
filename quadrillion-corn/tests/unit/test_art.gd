@@ -107,4 +107,21 @@ func _initialize() -> void:
 	rgba[(17 * 20 + 17) * 4 + 3] = 255
 	var kept: Dictionary = Keying.keep_bodies(rgba, 20, 20, 0.05)
 	k.eq(int(kept["kept"]), 1, "the speck is dropped, the body is kept")
+	# Step 20: the v02 pack atlas (robots, machines): provenance, bounds, anchors, and that the runtime Atlas serves them
+	var p2: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/pack2.json"))
+	var p2img := Image.load_from_file(ProjectSettings.globalize_path("res://" + String(p2["atlas"]["file"])))
+	k.ok(p2img != null and p2img.get_width() == int(p2["atlas"]["size"][0]) and p2img.get_height() == int(p2["atlas"]["size"][1]), "pack2 atlas file matches its declared size")
+	k.ok((p2["sprites"] as Dictionary).size() >= 10, "pack2 lists the robots and machines (%d)" % (p2["sprites"] as Dictionary).size())
+	var at: RefCounted = load("res://scripts/Atlas.gd").new()
+	for sn: String in p2["sprites"]:
+		var sp: Dictionary = p2["sprites"][sn]
+		var r: Array = sp["rect"]
+		var an: Array = sp["anchor"]
+		k.ok(int(r[0]) >= 0 and int(r[1]) >= 0 and int(r[0]) + int(r[2]) <= p2img.get_width() and int(r[1]) + int(r[3]) <= p2img.get_height(), sn + ": cell inside the atlas")
+		k.ok(int(an[0]) >= 0 and int(an[0]) < int(r[2]) and int(an[1]) > 0 and int(an[1]) <= int(r[3]), sn + ": anchor inside the cell")
+		k.ok(String(sp["source"]["sha256"]).length() == 64 and sp["source"].has("cell"), sn + ": source sheet hash and cell id recorded")
+		k.ok(at.has(sn), sn + ": served by the runtime Atlas")
+		# opaque content really is in the cell (not an empty cut)
+		var used: Rect2i = p2img.get_region(Rect2i(int(r[0]), int(r[1]), int(r[2]), int(r[3]))).get_used_rect()
+		k.ok(used.size.x > 30 and used.size.y > 30, sn + ": has opaque content (%dx%d)" % [used.size.x, used.size.y])
 	quit(k.finish())

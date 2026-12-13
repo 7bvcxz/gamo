@@ -20,6 +20,13 @@ func _init() -> void:
 	scale = float(manifest["runtime"]["draw_scale"])
 	for aname in manifest["atlases"]:
 		_tex[aname] = load("res://" + manifest["atlases"][aname]["file"])
+	# Step 20: the v02 pack sprites (robots, machines) live in their own atlas, built by tools/art/pack2.gd; merged here so the
+	# character/corn/ground manifest (and its validated bytes) stays untouched.
+	var p2: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/pack2.json"))
+	if p2 is Dictionary:
+		_tex["pack2"] = load("res://" + String(p2["atlas"]["file"]))
+		for sname: String in p2["sprites"]:
+			manifest["sprites"][sname] = p2["sprites"][sname]
 
 
 func has(sname: String) -> bool:

@@ -91,3 +91,10 @@ godot --headless --path quadrillion-corn --script res://tools/art/overlay.gd -- 
 
 ## 도구 그림 (Step 12, 임시)
 공급된 시트에는 도구가 낫 하나(캐릭터가 든 것)뿐이고 그것도 한 방향이다. 다섯 도구는 모두 **프리미티브로 그린 라벨 붙은 임시 아트**다: 낫(손잡이 + 곡선 강철 날), 파워 커터(주황 몸통 + 도는 톱니 원판), 콤바인(넓은 빨간 헤더 + 도는 릴), 갈퀴(긴 자루 + 쇠살 줄이 귀를 끌어옴), 진공(노즐 + 흡입 원뿔 + 귀가 줄지어 빨려 듦). 도달 거리가 큰 도구는 손이 더 멀리 나가 그림이 곧 도달 거리를 말한다. 그림은 `WorldView.HandNode`(수확)와 `FxLayer._pull`(줍기) 두 곳이며, 전용 아트가 생기면 그 두 곳만 바꾼다. 소리는 도구마다 다르지 않다(공통 효과음) — 도구별 소리는 하지 않았다.
+
+## Step 20 — Google Drive 에셋 통합 (v0.1.4)
+- 출처: Drive `QC_AssetPack_v02_A.png` (sha256 d148fbb3…a963, 로컬 `art_src/new_pack_v02/`는 git 제외). `rclone` 읽기 전용 복사, Drive 원본 미변경.
+- 파이프라인: `tools/art/pack_cells.gd`(합성 시트 → 80셀, 잉크 마스크·외곽 flood fill) → `tools/art/pack2.gd`(선택 10개 → `assets/art/pack2.png`/`pack2.json`, 스프라이트별 출처·셀 번호 기록). `Atlas.gd`가 pack2.json을 병합.
+- 통합: 로봇 3역할 × 빈/적재(FxLayer, 실제 적재 상태·이동 방향 반전), 팝콘 기계 대기/가동, 시즈닝 기계(재능 보유 시). 프리미티브는 폴백.
+- 유지/보류(추적 중인 공백): 울타리·문(충돌 정렬 선 벽), 4방향 농부(Step 19 유지), 도구·바구니·나무·장식·지면(등각 사전 투영 타일은 탑다운에 부적합). 가동 프레임이 FxLayer에서 그려져 플레이어를 가릴 수 있음. 10프레임 연속 검증은 아직 없음.
+- 검증: test_art 153, Playability Gate 전체 PASS(v0.1.4), 스크린샷 `evidence/step20/`.

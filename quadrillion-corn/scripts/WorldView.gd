@@ -712,10 +712,17 @@ func _processor_body(area: String, add: Callable) -> void:
 	add.call(top - 2.0, {"t": 2, "pts": ring, "col": Color(0.35, 0.62, 0.9, 0.35) if on else Color(0.5, 0.5, 0.5, 0.25)})
 	var mid: Vector2 = _to_view(c)
 	if on:
-		_box(add, c, 0.85, 32.0, Color(0.86, 0.2, 0.16), Color(0.62, 0.12, 0.1), Color(0.74, 0.16, 0.13))
-		_box(add, c, 0.7, 34.0, Color(1.0, 0.97, 0.85, 0.55), Color(0.85, 0.93, 1.0, 0.45), Color(0.9, 0.96, 1.0, 0.45), 32.0)
-		if sim.talents.has("seasoning"):
-			_box(add, c + Vector2(1.9, 0.0), 0.55, 22.0, Color(0.96, 0.62, 0.2), Color(0.7, 0.4, 0.1), Color(0.82, 0.5, 0.14))
+		if atlas.has("machine/popcorn"):
+			# Step 20: the v02 pack machine (the "working" frame is overlaid live by the fx layer while corn is inside)
+			add.call(mid.y + 0.3, {"t": 0, "tex": atlas.texture("machine/popcorn"), "dst": atlas.dst("machine/popcorn", mid), "src": atlas.src("machine/popcorn")})
+			if sim.talents.has("seasoning"):
+				var sm: Vector2 = _to_view(c + Vector2(1.9, 0.0))
+				add.call(sm.y + 0.3, {"t": 0, "tex": atlas.texture("machine/seasoner"), "dst": atlas.dst("machine/seasoner", sm), "src": atlas.src("machine/seasoner")})
+		else:
+			_box(add, c, 0.85, 32.0, Color(0.86, 0.2, 0.16), Color(0.62, 0.12, 0.1), Color(0.74, 0.16, 0.13))
+			_box(add, c, 0.7, 34.0, Color(1.0, 0.97, 0.85, 0.55), Color(0.85, 0.93, 1.0, 0.45), Color(0.9, 0.96, 1.0, 0.45), 32.0)
+			if sim.talents.has("seasoning"):
+				_box(add, c + Vector2(1.9, 0.0), 0.55, 22.0, Color(0.96, 0.62, 0.2), Color(0.7, 0.4, 0.1), Color(0.82, 0.5, 0.14))
 		var wm: Vector2 = mid + Vector2(-62.0, -6.0)
 		add.call(mid.y + 0.5, {"t": 2, "pts": PackedVector2Array([wm + Vector2(22, 0), wm + Vector2(0, -14), wm + Vector2(0, 14)]), "col": Color(0.4, 0.85, 0.3, 0.95)})
 		var em: Vector2 = mid + Vector2(112.0 if sim.talents.has("seasoning") else 46.0, -6.0)

@@ -419,6 +419,7 @@ func _sprite_scaled(sname: String, at: Vector2, sc: float, mod: Color) -> void:
 ## the head, then shrinks into the basket.
 var _mach_t: float = 0.0
 const ROBOT_SCALE := 1.35
+var flip_of: Dictionary = {}       # robot id -> last facing (sprite mirrored = moving right; the pack art faces left), so a stopped robot keeps its facing
 
 ## The depot (a pile of loose ears and a rack of counted crates) and the robots, drawn from the simulation every frame. A robot is a small
 ## coloured body with a role mark (harvester: a blade that swings; collector: a basket; hauler: a cart with its crates), a shadow, and a
@@ -456,39 +457,50 @@ func _draw_automation() -> void:
 		var p: Vector2 = view._to_view(wp)
 		var role: String = b["role"]
 		var col: Color = Defs.ROBOT_COLORS[role]
-		draw_set_transform(p * (1.0 - ROBOT_SCALE), 0.0, Vector2(ROBOT_SCALE, ROBOT_SCALE))      # robots are drawn 1.35x so they read next to the farmer; undone below
+		var loaded: bool = (role == "harvester" and b["st"] == "swing") or (role == "collector" and int(b["inv"]) > 0) or (role == "hauler" and not (b["crates"] as Array).is_empty())
+		var spr: String = "robot/%s%s" % [role, "_load" if loaded else ""]
+		var use_sprite: bool = view.atlas.has(spr)      # Step 20: the v02 pack art; the primitive body below is the fallback only
+		var rs: float = 1.0 if use_sprite else ROBOT_SCALE
+		draw_set_transform(p * (1.0 - rs), 0.0, Vector2(rs, rs))      # primitive robots are drawn 1.35x so they read next to the farmer; undone below
 		var bob: float = 2.0 * sin(_mach_t * 9.0 + float(b["id"])) if b["st"] in ["move", "to_depot", "to_machine", "to_sell", "seek"] else 0.0
-		_shadow(p + Vector2(0.0, 4.0), 11.0, 0.3)
-		var body := Rect2(p.x - 9.0, p.y - 24.0 + bob, 18.0, 20.0)
-		draw_rect(body, col.darkened(0.25))
-		draw_rect(Rect2(body.position.x + 1.5, body.position.y + 1.5, body.size.x - 3.0, body.size.y - 3.0), col)
-		draw_rect(Rect2(p.x - 6.0, p.y - 20.0 + bob, 12.0, 6.0), Color(0.12, 0.12, 0.15))      # the visor
-		draw_circle(Vector2(p.x - 3.0, p.y - 17.0 + bob), 1.6, Color(0.7, 0.95, 1.0))
-		draw_circle(Vector2(p.x + 3.0, p.y - 17.0 + bob), 1.6, Color(0.7, 0.95, 1.0))
-		match role:
-			"harvester":
-				var sw: float = sin(_mach_t * 14.0) * 0.9 if b["st"] == "swing" else -0.6
-				var tip: Vector2 = Vector2(p.x + 8.0, p.y - 12.0 + bob) + Vector2(cos(sw), sin(sw)) * 14.0
-				draw_line(Vector2(p.x + 8.0, p.y - 12.0 + bob), tip, Color(0.85, 0.85, 0.9), 3.0)
-			"collector":
-				draw_rect(Rect2(p.x + 7.0, p.y - 14.0 + bob, 9.0, 8.0), Color(0.55, 0.36, 0.16))
-				for q in mini(int(b["inv"]), 5):
-					draw_circle(Vector2(p.x + 9.5 + float(q) * 1.4, p.y - 16.0 + bob - float(q % 2)), 2.0, Color(0.98, 0.82, 0.2))
-			"hauler":
-				draw_rect(Rect2(p.x - 14.0, p.y - 8.0, 28.0, 6.0), Color(0.4, 0.28, 0.12))
-				draw_circle(Vector2(p.x - 9.0, p.y - 1.0), 3.0, Color(0.15, 0.15, 0.15))
-				draw_circle(Vector2(p.x + 9.0, p.y - 1.0), 3.0, Color(0.15, 0.15, 0.15))
-				for q in mini((b["crates"] as Array).size(), 4):
-					draw_rect(Rect2(p.x - 12.0 + float(q) * 7.0, p.y - 17.0, 7.0, 8.0), Color(0.62, 0.42, 0.2))
-					draw_rect(Rect2(p.x - 12.0 + float(q) * 7.0, p.y - 17.0, 7.0, 8.0), Color(0.3, 0.18, 0.08), false, 1.0)
+		_shadow(p + Vector2(0.0, 4.0), 13.0 if use_sprite else 11.0, 0.3)
+		if use_sprite:
+			var dxr: float = (b["pos"] as Vector2).x - (b["prev"] as Vector2).x
+			var flip: bool = dxr > 0.0005 or (dxr >= -0.0005 and bool(flip_of.get(int(b["id"]), false)))
+			flip_of[int(b["id"])] = flip
+			view.atlas.draw(self, spr, p + Vector2(0.0, bob), flip)
+		else:
+			var body := Rect2(p.x - 9.0, p.y - 24.0 + bob, 18.0, 20.0)
+			draw_rect(body, col.darkened(0.25))
+			draw_rect(Rect2(body.position.x + 1.5, body.position.y + 1.5, body.size.x - 3.0, body.size.y - 3.0), col)
+			draw_rect(Rect2(p.x - 6.0, p.y - 20.0 + bob, 12.0, 6.0), Color(0.12, 0.12, 0.15))      # the visor
+			draw_circle(Vector2(p.x - 3.0, p.y - 17.0 + bob), 1.6, Color(0.7, 0.95, 1.0))
+			draw_circle(Vector2(p.x + 3.0, p.y - 17.0 + bob), 1.6, Color(0.7, 0.95, 1.0))
+			match role:
+				"harvester":
+					var sw: float = sin(_mach_t * 14.0) * 0.9 if b["st"] == "swing" else -0.6
+					var tip: Vector2 = Vector2(p.x + 8.0, p.y - 12.0 + bob) + Vector2(cos(sw), sin(sw)) * 14.0
+					draw_line(Vector2(p.x + 8.0, p.y - 12.0 + bob), tip, Color(0.85, 0.85, 0.9), 3.0)
+				"collector":
+					draw_rect(Rect2(p.x + 7.0, p.y - 14.0 + bob, 9.0, 8.0), Color(0.55, 0.36, 0.16))
+					for q in mini(int(b["inv"]), 5):
+						draw_circle(Vector2(p.x + 9.5 + float(q) * 1.4, p.y - 16.0 + bob - float(q % 2)), 2.0, Color(0.98, 0.82, 0.2))
+				"hauler":
+					draw_rect(Rect2(p.x - 14.0, p.y - 8.0, 28.0, 6.0), Color(0.4, 0.28, 0.12))
+					draw_circle(Vector2(p.x - 9.0, p.y - 1.0), 3.0, Color(0.15, 0.15, 0.15))
+					draw_circle(Vector2(p.x + 9.0, p.y - 1.0), 3.0, Color(0.15, 0.15, 0.15))
+					for q in mini((b["crates"] as Array).size(), 4):
+						draw_rect(Rect2(p.x - 12.0 + float(q) * 7.0, p.y - 17.0, 7.0, 8.0), Color(0.62, 0.42, 0.2))
+						draw_rect(Rect2(p.x - 12.0 + float(q) * 7.0, p.y - 17.0, 7.0, 8.0), Color(0.3, 0.18, 0.08), false, 1.0)
 		var dot: Color = Color(0.3, 0.9, 0.35)
 		match String(b["st"]):
 			"idle":
 				dot = Color(0.85, 0.15, 0.12) if b["why"] in ["depot_full"] else (Color(0.95, 0.75, 0.2) if b["why"] in ["wallet_full", "ground_full"] else Color(0.6, 0.6, 0.62))
 			"load":
 				dot = Color(0.95, 0.75, 0.2)
-		draw_circle(Vector2(p.x, p.y - 32.0 + bob), 4.2, Color(0.08, 0.08, 0.08, 0.8))
-		draw_circle(Vector2(p.x, p.y - 32.0 + bob), 3.0, dot)
+		var dot_y: float = (-58.0 if use_sprite else -32.0)
+		draw_circle(Vector2(p.x, p.y + dot_y + bob), 4.2, Color(0.08, 0.08, 0.08, 0.8))
+		draw_circle(Vector2(p.x, p.y + dot_y + bob), 3.0, dot)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 ## The machine's live parts: three small fill gauges (corn waiting / popcorn / seasoned), kernels popping out of the glass while it
@@ -514,6 +526,8 @@ func _draw_machine() -> void:
 		draw_rect(Rect2(x, gy, 14.0, 36.0), Color(0.1, 0.1, 0.1, 0.75))
 		var col: Color = Color(0.9, 0.2, 0.15) if frac >= 1.0 else sp[2]
 		draw_rect(Rect2(x + 2.0, gy + 34.0 - 32.0 * frac, 10.0, 32.0 * frac), col)
+	if int(pr["in"]) >= 1 and int(pr["pop"]) < int(P["cap_pop"]) and atlas.has("machine/popcorn_on"):
+		atlas.draw(self, "machine/popcorn_on", c)      # Step 20: the working frame over the static body
 	if int(pr["in"]) >= 1 and int(pr["pop"]) < int(P["cap_pop"]):
 		for q in 5:
 			var ph: float = fposmod(_mach_t * 1.6 + float(q) * 0.2, 1.0)

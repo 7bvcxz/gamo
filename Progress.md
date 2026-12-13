@@ -631,3 +631,6 @@ GitHub 이슈 "Windup Step NN"(#94~)으로 진행하는 새 게임. 잊힌 양�
 - **Step 17 (#183, 2026-12-12, v0.1.1)**: 후반 확장. 집계 Frontier(크루×Fleet, 정수 보존 파이프라인, O(1) 배치 판매·접두합 구역), World 탭(10^12 진행은 여기에만), 세계 완료 정확히 1회, 투영 8.4 h(초안), 로봇 호버링(라이브락 수정), 저장 스키마 9. 검증: `test_frontier`(89)·`test_robots`(57) + 전체 30/30, `play_frontier` 18/18, `soak17` 30분. 다음: Step 18(#184 통합 QA).
 - **Step 18 (#184, 2026-12-12, v0.1.2)**: 통합 QA·핸드오프. 깨끗한 체크아웃 단위 30/30(엄격 로그), Playability Gate 전 스위트(play_* 10개 + step07star 95/95 — 낡은 디버그-끈-모드/블록 크기 테스트를 고침), Foundation Gate PASS, 적대적 단위 `test_adversarial`(21, **환불 불가 지갑에서 운반 로봇이 짐을 든 채 영원히 쉬는 실제 결함 발견·수정**), 결정적 다지역 방치 스트레스 `tools/qa/stress18.gd`(시뮬레이션 2시간 = 벽시계 50초, 불변식 실패 0·정체 0·큐 상한 내), `design/HANDOFF.md`. 한계: 실기기 미측정, 아트 플레이스홀더, HeyDive 미등록.
 - **Step 19 (#187, 2026-12-13, v0.1.3)**: 캐릭터 앵커·방향 애니메이션·10프레임 QA. 10연속 렌더 프레임 하네스(`tests/e2e/visual_lib.mjs`·`visual_test.mjs`, 프레임 id 연속 검증, NCC 포켓 매칭). 원인: 시트는 왼쪽을 보는데 오른쪽으로 문서화/코딩됨, `Atlas.dst` 반전 시 64px 어긋남, 걷기/대기 틱 기반 판정 깜빡임. 고침: 가슴 주머니 앵커(물리 루트 불변), 이동거리 기반 gait, 전환 블렌드, 튜토리얼 HUD(지갑·Upgrade) 첫 프레임부터. 검증: 단위 31/31, visual_fixture 71/71, visual_phone 77/77, visual_natural 39/39. 한계: 위/아래 전용 아트 없음(옆 포즈 유지, 임시), 실기기 미측정.
+
+## quadrillion-corn Step 20 (#188) — v0.1.4
+팩 A에서 로봇 6종·팝콘/시즈닝 기계를 pack2 아틀라스로 통합. Gate 전체 PASS. 울타리·농부·도구·지면 등은 보류(ART_PIPELINE.md 참고).

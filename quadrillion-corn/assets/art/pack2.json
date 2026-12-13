@@ -1,0 +1,261 @@
+{
+  "atlas": {
+    "file": "assets/art/pack2.png",
+    "size": [
+      1024,
+      512
+    ]
+  },
+  "sprites": {
+    "machine/popcorn": {
+      "anchor": [
+        67,
+        179
+      ],
+      "atlas": "pack2",
+      "content": [
+        701,
+        4,
+        133,
+        181
+      ],
+      "rect": [
+        700,
+        3,
+        135,
+        183
+      ],
+      "source": {
+        "cell": 54,
+        "resize": 1.25,
+        "sha256": "d148fbb3fad3e7ddeb03aadfd08963327191f477038b656aea22fd617d25a963",
+        "sheet": "QC_AssetPack_v02_A.png"
+      }
+    },
+    "machine/popcorn_on": {
+      "anchor": [
+        67,
+        154
+      ],
+      "atlas": "pack2",
+      "content": [
+        839,
+        4,
+        132,
+        156
+      ],
+      "rect": [
+        838,
+        3,
+        134,
+        158
+      ],
+      "source": {
+        "cell": 55,
+        "resize": 1.25,
+        "sha256": "d148fbb3fad3e7ddeb03aadfd08963327191f477038b656aea22fd617d25a963",
+        "sheet": "QC_AssetPack_v02_A.png"
+      }
+    },
+    "machine/seasoner": {
+      "anchor": [
+        67,
+        151
+      ],
+      "atlas": "pack2",
+      "content": [
+        4,
+        190,
+        132,
+        153
+      ],
+      "rect": [
+        3,
+        189,
+        134,
+        155
+      ],
+      "source": {
+        "cell": 56,
+        "resize": 1.25,
+        "sha256": "d148fbb3fad3e7ddeb03aadfd08963327191f477038b656aea22fd617d25a963",
+        "sheet": "QC_AssetPack_v02_A.png"
+      }
+    },
+    "machine/seasoner_on": {
+      "anchor": [
+        70,
+        160
+      ],
+      "atlas": "pack2",
+      "content": [
+        141,
+        190,
+        138,
+        162
+      ],
+      "rect": [
+        140,
+        189,
+        140,
+        164
+      ],
+      "source": {
+        "cell": 57,
+        "resize": 1.25,
+        "sha256": "d148fbb3fad3e7ddeb03aadfd08963327191f477038b656aea22fd617d25a963",
+        "sheet": "QC_AssetPack_v02_A.png"
+      }
+    },
+    "robot/collector": {
+      "anchor": [
+        56,
+        92
+      ],
+      "atlas": "pack2",
+      "content": [
+        225,
+        3,
+        112,
+        95
+      ],
+      "rect": [
+        225,
+        3,
+        113,
+        96
+      ],
+      "source": {
+        "cell": 52,
+        "resize": 0.8,
+        "sha256": "d148fbb3fad3e7ddeb03aadfd08963327191f477038b656aea22fd617d25a963",
+        "sheet": "QC_AssetPack_v02_A.png"
+      }
+    },
+    "robot/collector_load": {
+      "anchor": [
+        57,
+        92
+      ],
+      "atlas": "pack2",
+      "content": [
+        341,
+        3,
+        114,
+        95
+      ],
+      "rect": [
+        341,
+        3,
+        115,
+        96
+      ],
+      "source": {
+        "cell": 63,
+        "resize": 0.8,
+        "sha256": "d148fbb3fad3e7ddeb03aadfd08963327191f477038b656aea22fd617d25a963",
+        "sheet": "QC_AssetPack_v02_A.png"
+      }
+    },
+    "robot/harvester": {
+      "anchor": [
+        53,
+        92
+      ],
+      "atlas": "pack2",
+      "content": [
+        3,
+        3,
+        106,
+        95
+      ],
+      "rect": [
+        3,
+        3,
+        107,
+        96
+      ],
+      "source": {
+        "cell": 51,
+        "resize": 0.8,
+        "sha256": "d148fbb3fad3e7ddeb03aadfd08963327191f477038b656aea22fd617d25a963",
+        "sheet": "QC_AssetPack_v02_A.png"
+      }
+    },
+    "robot/harvester_load": {
+      "anchor": [
+        54,
+        93
+      ],
+      "atlas": "pack2",
+      "content": [
+        113,
+        3,
+        108,
+        96
+      ],
+      "rect": [
+        113,
+        3,
+        109,
+        97
+      ],
+      "source": {
+        "cell": 62,
+        "resize": 0.8,
+        "sha256": "d148fbb3fad3e7ddeb03aadfd08963327191f477038b656aea22fd617d25a963",
+        "sheet": "QC_AssetPack_v02_A.png"
+      }
+    },
+    "robot/hauler": {
+      "anchor": [
+        58,
+        95
+      ],
+      "atlas": "pack2",
+      "content": [
+        459,
+        3,
+        116,
+        98
+      ],
+      "rect": [
+        459,
+        3,
+        117,
+        99
+      ],
+      "source": {
+        "cell": 53,
+        "resize": 0.8,
+        "sha256": "d148fbb3fad3e7ddeb03aadfd08963327191f477038b656aea22fd617d25a963",
+        "sheet": "QC_AssetPack_v02_A.png"
+      }
+    },
+    "robot/hauler_load": {
+      "anchor": [
+        59,
+        94
+      ],
+      "atlas": "pack2",
+      "content": [
+        579,
+        3,
+        117,
+        97
+      ],
+      "rect": [
+        579,
+        3,
+        118,
+        98
+      ],
+      "source": {
+        "cell": 64,
+        "resize": 0.8,
+        "sha256": "d148fbb3fad3e7ddeb03aadfd08963327191f477038b656aea22fd617d25a963",
+        "sheet": "QC_AssetPack_v02_A.png"
+      }
+    }
+  }
+}
