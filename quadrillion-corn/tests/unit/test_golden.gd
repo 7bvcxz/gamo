@@ -147,19 +147,19 @@ func _initialize() -> void:
 	var m2 := Sim.new()
 	m2.fixture_clear("farm_1", 2900)
 	k.eq(m2.golden, 0, "100 / 2900 corn picked pay no milestone golden")
-	# ---- legacy migration: an old over-cap save is bounded, talents refunded within the cap, factory kept
+	# ---- legacy migration: an old over-cap save is bounded and talents are refunded within the cap
 	var lg := Sim.new()
 	lg.golden_sources = {"milestone:farm_1:1": true, "area:farm_4": true}
 	for q in 38:
 		lg.golden_sources["milestone:x:%d" % q] = true
 	lg.golden_earned = 40
-	lg.talents = {"factory": true, "overkill": true, "magnet": true, "critical": true, "seasoning": true}
+	lg.talents = {"overkill": true, "magnet": true, "critical": true, "chain": true, "overclock": true}
 	lg.golden = 40 - lg.talent_spent()
 	lg.cap_golden()
 	k.eq(lg.golden_earned, 15, "legacy earned 40 is bounded to the cap 15")
 	k.eq(lg.golden_sources.size(), 15, "mapped onto 15 unique catalog slots")
 	k.eq(lg.golden + lg.talent_spent(), 15, "held + spent == earned after the migration")
-	k.ok(lg.talents.has("factory"), "an existing Factory Key (and its processors) is kept")
+	k.eq(lg.check_invariants(), [], "the migrated state keeps every invariant (talent prerequisites included)")
 	var lg2 := Sim.new()
 	lg2.golden_sources = {"milestone:farm_1:1": true}
 	lg2.golden_earned = 1

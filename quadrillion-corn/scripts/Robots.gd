@@ -39,7 +39,10 @@ func _init(s = null) -> void:
 func value(role: String, id: String) -> float:
 	for u: Dictionary in Defs.ROBOTS[role]["ups"]:
 		if u["id"] == id:
-			return float(u["base"]) + float(u["step"]) * float(int(levels.get("%s.%s" % [role, id], 0)))
+			var v: float = float(u["base"]) + float(u["step"]) * float(int(levels.get("%s.%s" % [role, id], 0)))
+			if sim.talents.has("overclock") and (id == "move" or id == "speed" or id == "loading"):
+				v = v * float(Defs.OVERCLOCK_PCT) / 100.0           # Step 22 Overclock: the robots' pace, never what they carry or earn
+			return v
 	return 0.0
 
 
@@ -496,7 +499,7 @@ func _hauler(b: Dictionary) -> void:
 				return
 			var dp: Dictionary = depot_of(an)
 			var q: Dictionary = sim.processor_of(an)
-			var products: int = int(q["sea"]) + (int(q["pop"]) if (not sim.talents.has("seasoning") or int(q["pop"]) >= int(P["cap_pop"])) else 0)
+			var products: int = int(q["sea"]) + (int(q["pop"]) if (not sim.seasoning_on() or int(q["pop"]) >= int(P["cap_pop"])) else 0)
 			if (dp["crates"] as Array).is_empty():
 				if sim.processor_active() and products >= Defs.HAULER_FETCH_MIN:
 					b["st"] = "to_machine"                  # nothing to carry, but the machine has products waiting: fetch them
@@ -544,7 +547,7 @@ func _hauler(b: Dictionary) -> void:
 					b["sea"] = int(b["sea"]) + 1
 					sim.coll_sea += 1
 					bag -= 1
-				while bag > 0 and int(q2["pop"]) > 0 and (not sim.talents.has("seasoning") or int(q2["pop"]) >= int(P["cap_pop"])):
+				while bag > 0 and int(q2["pop"]) > 0 and (not sim.seasoning_on() or int(q2["pop"]) >= int(P["cap_pop"])):
 					q2["pop"] = int(q2["pop"]) - 1
 					b["pop"] = int(b["pop"]) + 1
 					sim.coll_pop += 1

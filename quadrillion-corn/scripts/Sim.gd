@@ -54,6 +54,7 @@ var golden_sources: Dictionary = {}     # provenance id -> true: "plant:<uid>", 
 var migration_note: Dictionary = {}    # what the schema-10 golden migration did (empty if none)
 var golden_robot_notes: int = 0        # golden units a robot found (bounded: a notice, never sound spam)
 var golden_drops: Array = []            # golden ears lying on the ground: {id, area, uid, pos}
+var legacy_converted: Array = []        # old talents turned into progression unlocks on load (Step 22 migration; disclosed in Debug)
 var talents: Dictionary = {}            # learned talent ids
 var sale_count: int = 0                 # sale transactions ever (the Critical Sale talent is counted on it: deterministic, no luck)
 var deposited: int = 0                  # corn moved from the basket into processors (part of the corn ledger: picked = carried + sold + banked + deposited)
@@ -424,8 +425,6 @@ func cap_golden() -> void:
 		if cat.has(s):
 			keep[s] = true
 	var target: int = mini(old_earned, int(Defs.GOLDEN["cap"]))
-	if talents.has("factory"):
-		target = maxi(target, int(_talent("factory")["cost"]))
 	for s in cat:
 		if keep.size() >= target:
 			break
@@ -433,7 +432,7 @@ func cap_golden() -> void:
 	var refunded: Array = []
 	golden_sources = keep
 	golden_earned = keep.size()
-	var order: Array = ["critical", "magnet", "seasoning", "overkill"]
+	var order: Array = ["finale", "parallel", "shockwave", "pop_mastery", "bottomless", "overclock", "chain", "critical", "magnet", "overkill"]
 	while talent_spent() > golden_earned and not order.is_empty():
 		var tid: String = order.pop_front()
 		if talents.has(tid):
@@ -448,29 +447,86 @@ func cap_golden() -> void:
 	migration_note = {"earned_before": old_earned, "held_before": old_held, "earned_after": golden_earned, "held_after": golden, "talents_refunded": refunded}
 
 
-## Talents: learn (spends golden) and unlearn (refunds it) -- both reversible, both exact.
-func learn(id: String) -> bool:
+## Talents: learn (spends golden, needs every prerequisite) and forget (refunds exactly what was paid; refused while another learned talent
+## needs it, or while the basket would hold more than the smaller capacity). `respec()` forgets ALL of them at once for free: the golden
+## corn comes back to the held count, never more than was paid (held + spent == earned always).
+## "factory" / "seasoning" are the popcorn line, no longer talents: learn() on them is the free legacy/fixture entry (no golden spent).
+func can_learn(id: String) -> bool:
 	var t: Dictionary = _talent(id)
 	if t.is_empty() or talents.has(id) or golden < int(t["cost"]):
 		return false
-	golden -= int(t["cost"])
+	for r in t["req"]:
+		if not talents.has(String(r)):
+			return false
+	return true
+
+
+func missing_req(id: String) -> Array:
+	var out: Array = []
+	for r in _talent(id).get("req", []):
+		if not talents.has(String(r)):
+			out.append(String(r))
+	return out
+
+
+func learn(id: String) -> bool:
+	if id == "factory" or id == "seasoning":
+		unlocks[id] = 1
+		return true
+	if not can_learn(id):
+		return false
+	golden -= int(_talent(id)["cost"])
 	talents[id] = true
-	if id == "factory":
-		unlocks["factory"] = 1
+	_apply_levels()
 	emit({"t": "talent", "id": id, "on": true})
 	return true
 
 
+func dependents_of(id: String) -> Array:
+	var out: Array = []
+	for t: Dictionary in Defs.TALENTS:
+		if talents.has(t["id"]) and (t["req"] as Array).has(id):
+			out.append(String(t["id"]))
+	return out
+
+
+func _basket_fits_without(ids: Array) -> bool:
+	var keep: Dictionary = talents.duplicate()
+	for i in ids:
+		keep.erase(i)
+	var old: Dictionary = talents
+	talents = keep
+	var cap: int = int(stat("carry_capacity")) + (Defs.DEEP_BASKET_BONUS if talents.has("bottomless") else 0)
+	talents = old
+	return carried <= cap
+
+
 func forget(id: String) -> bool:
 	var t: Dictionary = _talent(id)
-	if t.is_empty() or not talents.has(id):
+	if t.is_empty() or not talents.has(id) or not dependents_of(id).is_empty():
+		return false
+	if not _basket_fits_without([id]):
+		emit({"t": "talent_blocked", "id": id})
 		return false
 	talents.erase(id)
 	golden += int(t["cost"])
-	if id == "factory":
-		unlocks.erase("factory")
+	_apply_levels()
 	emit({"t": "talent", "id": id, "on": false})
 	return true
+
+
+func respec() -> int:
+	if talents.is_empty():
+		return 0
+	if not _basket_fits_without(talents.keys()):
+		emit({"t": "talent_blocked", "id": "respec"})
+		return -1
+	var n: int = talent_spent()
+	talents.clear()
+	golden = golden_earned
+	_apply_levels()
+	emit({"t": "respec", "refunded": n})
+	return n
 
 
 func _talent(id: String) -> Dictionary:
@@ -536,14 +592,28 @@ func _relocate_drop(d: Dictionary, np: Vector2) -> void:
 			_drop_cells[c1] = [int(d["id"])]
 
 
+## One stage's time in ticks: the data value, x60% with Parallel Pans (never below 2 ticks).
+func _stage_ticks(key: String) -> int:
+	var n: int = int(Defs.PROCESSOR[key])
+	if talents.has("parallel"):
+		n = maxi(2, n * Defs.PARALLEL_PCT / 100)
+	return n
+
+
 func processor_of(an: String) -> Dictionary:
 	if not proc.has(an):
 		proc[an] = {"in": 0, "pop": 0, "sea": 0, "t1": 0, "t2": 0}
 	return proc[an]
 
 
+## The popcorn line opens with progression (Step 22), not golden corn: the factory once the first farm is left, the seasoning stage once the
+## second one is. Saves that already owned them (the old Factory Key / Seasoning talents) keep them through `unlocks`.
 func processor_active() -> bool:
-	return unlocks.has("factory")
+	return unlocks.has("factory") or bool(completed.get("farm_1", false))
+
+
+func seasoning_on() -> bool:
+	return unlocks.has("seasoning") or bool(completed.get("farm_2", false))
 
 
 ## The processors (Step 15). Stages run in EVERY area at a fixed rate whether or not the player is there (the work is cheap and
@@ -561,8 +631,8 @@ func _run_processors() -> void:
 			continue
 		var p: Dictionary = processor_of(an)
 		if int(p["in"]) >= int(Defs.PROCESSOR["corn_per_popcorn"]) and int(p["pop"]) < int(P["cap_pop"]):
-			p["t1"] = mini(int(p["t1"]) + 1, int(P["pop_ticks"]))
-			if int(p["t1"]) >= int(P["pop_ticks"]):
+			p["t1"] = mini(int(p["t1"]) + 1, _stage_ticks("pop_ticks"))
+			if int(p["t1"]) >= _stage_ticks("pop_ticks"):
 				p["t1"] = 0
 				p["in"] = int(p["in"]) - int(P["corn_per_popcorn"])
 				p["pop"] = int(p["pop"]) + 1
@@ -571,10 +641,10 @@ func _run_processors() -> void:
 					emit({"t": "proc_pop", "pos": Defs.processor_site(an), "stage": 1})
 		elif int(p["in"]) < int(P["corn_per_popcorn"]):
 			p["t1"] = 0
-		if talents.has("seasoning"):
+		if seasoning_on():
 			if int(p["pop"]) >= int(P["popcorn_per_seasoned"]) and int(p["sea"]) < int(P["cap_sea"]):
-				p["t2"] = mini(int(p["t2"]) + 1, int(P["sea_ticks"]))
-				if int(p["t2"]) >= int(P["sea_ticks"]):
+				p["t2"] = mini(int(p["t2"]) + 1, _stage_ticks("sea_ticks"))
+				if int(p["t2"]) >= _stage_ticks("sea_ticks"):
 					p["t2"] = 0
 					p["pop"] = int(p["pop"]) - int(P["popcorn_per_seasoned"])
 					p["sea"] = int(p["sea"]) + 1
@@ -610,7 +680,7 @@ func _run_processors() -> void:
 		proc_cd = int(P["xfer_ticks"])
 		emit({"t": "proc_out", "pos": site, "kind": "seasoned"})
 		return
-	if int(q["pop"]) > 0 and (not talents.has("seasoning") or int(q["pop"]) >= int(P["cap_pop"])):
+	if int(q["pop"]) > 0 and (not seasoning_on() or int(q["pop"]) >= int(P["cap_pop"])):
 		q["pop"] = int(q["pop"]) - 1
 		held_pop += 1
 		coll_pop += 1
@@ -620,7 +690,10 @@ func _run_processors() -> void:
 
 ## The unit price of a product, in cents: a percent of the current corn price (integer, floored).
 func product_cents(kind: String, unit_cents: int) -> int:
-	return unit_cents * int(Defs.PROCESSOR["popcorn_pct" if kind == "popcorn" else "seasoned_pct"]) / 100
+	var pct: int = int(Defs.PROCESSOR["popcorn_pct" if kind == "popcorn" else "seasoned_pct"])
+	if talents.has("pop_mastery"):
+		pct = pct * Defs.POP_MASTERY_PCT / 100
+	return unit_cents * pct / 100
 
 
 func _check_cleared(name: String) -> void:
@@ -843,6 +916,43 @@ func _overkill(at: Vector2, excess: int, source_uid: int) -> void:
 		wasted_damage += excess
 
 
+## Step 22: the manual-power talents, run once per landed swing. Each extra hit is a plain hit on a REAL standing plant (same HP rules,
+## real ears), one level only (a plant killed here spills nothing further), at most a fixed number per swing: no chain can run away.
+## Finale (every 20th swing) replaces Shockwave (every 8th) on a swing that is both.
+func _talent_swing_fx(dmg: int, cut_at: Array) -> void:
+	if talents.has("chain") and not cut_at.is_empty():
+		var n: int = _extra_hits(cut_at[cut_at.size() - 1], Defs.CHAIN_RANGE, 1, dmg)
+		if n > 0:
+			emit({"t": "talent_fx", "kind": "chain", "pos": cut_at[cut_at.size() - 1], "n": n})
+	if talents.has("finale") and swings % Defs.FINALE_EVERY == 0:
+		var nf: int = _extra_hits(pos, float(stat("harvest_range")) * 1.5, Defs.FINALE_MAX_TARGETS, dmg * 2)
+		emit({"t": "talent_fx", "kind": "finale", "pos": pos, "n": nf})
+	elif talents.has("shockwave") and swings % Defs.SHOCK_EVERY == 0:
+		var ns: int = _extra_hits(pos, float(stat("harvest_range")), Defs.SHOCK_MAX_TARGETS, dmg)
+		emit({"t": "talent_fx", "kind": "shockwave", "pos": pos, "n": ns})
+
+
+func _extra_hits(at: Vector2, rng: float, max_n: int, dmg: int) -> int:
+	var hit: int = 0
+	for q: Dictionary in world.plants_near(area, at, rng):
+		if hit >= max_n:
+			break
+		if q["cut"] or robots.is_plant_reserved(int(q["uid"])):
+			continue
+		hit += 1
+		var qu: int = int(q["uid"])
+		var left: int = hp_of(qu) - dmg
+		emit({"t": "hit", "pos": q["pos"], "uid": qu, "variant": int(q["variant"]), "hp": maxi(left, 0), "max": int(Defs.AREAS[area]["hp"]), "dmg": dmg, "spill": true})
+		if left > 0:
+			hp_left[qu] = left
+		else:
+			if left < 0:
+				wasted_damage += -left
+			hp_left.erase(qu)
+			cut_plant(int(q["i"]))
+	return hit
+
+
 func _choose_plants(n: int) -> Array:
 	var out: Array = []
 	var near: Array = world.plants_near(area, pos, float(stat("harvest_range")))
@@ -864,6 +974,7 @@ func _land_hit() -> void:
 	_swing = {}
 	var dmg: int = int(stat("harvest_damage"))
 	var landed: int = 0
+	var cut_at: Array = []                                   # where this swing cut a plant (Chain Harvest continues from the last one)
 	for t: Dictionary in sw["targets"]:
 		var uid: int = int(t["uid"])
 		var i: int = int(t["i"])
@@ -886,6 +997,9 @@ func _land_hit() -> void:
 		else:
 			hp_left.erase(uid)
 			cut_plant(i)
+			cut_at.append(at)
+	if landed > 0:
+		_talent_swing_fx(dmg, cut_at)
 	if landed == 0:
 		whiffs += 1
 		harvest_cd = mini(harvest_cd, 3)     # nothing was hit: look for a new target almost at once
@@ -1049,7 +1163,7 @@ func _apply_levels() -> void:
 		var rw: Dictionary = Areas.reward_of(a)
 		if rw.get("kind", "") == "bonus" and (rw["scope"] == "global" or a == area):
 			mods[rw["stat"]] = mods.get(rw["stat"], 0) + rw["amount"]
-	capacity = int(stat("carry_capacity"))
+	capacity = int(stat("carry_capacity")) + (Defs.DEEP_BASKET_BONUS if talents.has("bottomless") else 0)
 
 
 # --- player equipment (two independent slots) ---------------------------------------------------------------
@@ -1247,6 +1361,10 @@ func check_invariants() -> Array:
 	for tid in talents:
 		if _talent(String(tid)).is_empty():
 			bad.append("talent %s does not exist" % tid)
+		else:
+			for r in _talent(String(tid))["req"]:
+				if not talents.has(String(r)):
+					bad.append("talent %s is learned without its prerequisite %s" % [tid, r])
 	for g: Dictionary in golden_drops:
 		if golden_sources.has("plant:%d" % int(g["uid"])):
 			bad.append("a golden ear on the ground (plant %d) has already been paid" % int(g["uid"]))

@@ -65,7 +65,7 @@ check(results, true, 'screenshot: the golden corn chip (star x 1) under the Area
 let H = (await snap(page)).hud;
 await click(H.upgrade); H = (await snap(page)).hud;
 await click(H.tab_talents); H = (await snap(page)).hud;
-check(results, H.panel_open && H.panel_tab === 2 && H.talent_cards.length === 5, 'the Talents tab shows five talent cards');
+check(results, H.panel_open && H.panel_tab === 2 && H.talent_cards.length === 10, 'the Talents tab shows the ten talent cards');
 await shot('52-talents-tab-before');
 await click(H.talent_cards[0]);
 s = await snap(page);

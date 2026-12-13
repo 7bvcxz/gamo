@@ -327,7 +327,7 @@ static func _stage(p: Dictionary, schema: int = 2) -> Dictionary:
 				return _err("bad golden source")
 			sim.golden_sources[src] = true
 		for tid in gd["talents"]:
-			if typeof(tid) != TYPE_STRING or sim._talent(tid).is_empty():
+			if typeof(tid) != TYPE_STRING or (sim._talent(tid).is_empty() and not ["factory", "seasoning"].has(tid)):
 				return _err("unknown talent")
 			sim.talents[tid] = true
 		for row in gd["drops"]:
@@ -472,6 +472,15 @@ static func _stage(p: Dictionary, schema: int = 2) -> Dictionary:
 		var plant: int = int(uid["v"]) & ((1 << 40) - 1)
 		if (int(uid["v"]) >> 40) != int(inf2["id"]) or plant >= int(inf2["count"]) or not sim.world.is_cut(row[1], AreaGen.cell_of_plant(inf2, plant)):
 			return _err("a drop on the ground names a plant that was never cut")
+	if schema < 11:
+		# schema 10 -> 11 (Step 22): the Factory Key and Seasoning talents became progression unlocks. A save that learned them keeps the
+		# processors (through `unlocks`) and gets those golden points back (held + spent == earned stays exact).
+		for lid in ["factory", "seasoning"]:
+			if sim.talents.has(lid):
+				sim.talents.erase(lid)
+				sim.unlocks[lid] = 1
+				sim.legacy_converted.append(lid)
+		sim.golden = sim.golden_earned - sim.talent_spent()
 	if schema < 10:
 		# schema 9 -> 10 (Step 21): the old abundant golden corn becomes a bounded allocation of at most 15 catalog slots (see Sim.cap_golden).
 		# Older saves (< 6) had none and start with none. Money, crops, tools, products and robots are never touched.

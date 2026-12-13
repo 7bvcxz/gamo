@@ -637,3 +637,6 @@ GitHub 이슈 "Windup Step NN"(#94~)으로 진행하는 새 게임. 잊힌 양�
 
 ## quadrillion-corn Step 21 (#189) — v0.1.5
 황금 옥수수를 평생 15개(농장 10 + Frontier 5)로 제한. 기존 마일스톤/영역 보상 제거, 스키마 10 마이그레이션. 게이트: play_upgrades 1회 실패(부하 시 이동 부드러움 표본) 후 단독 재실행 1회 실패·1회 58/58 — 기록 참조.
+
+## quadrillion-corn Step 22 (#190) — v0.1.6
+재능 트리 10노드(총 26점, 선행 조건, 무료 Respec, 평생 Found x/15 표시). Factory/Seasoning은 진행도로 열림(스키마 11). 효과: Chain/Shockwave/Finale/Deep Basket/Pop Mastery/Parallel Pans/Overclock + 기존 3개. 미구현: Boomerang, Remote Sale.

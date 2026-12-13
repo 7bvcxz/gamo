@@ -183,9 +183,15 @@ func layout() -> void:
 			r_robot_cards.append({"rect": Rect2(rx, ry + float(rrow) * (rrh + HudStyle.PAD), rcw, rrh), "role": role, "id": u["id"]})
 			rrow += 1
 		rcol += 1
+	# the talent tree: 4 branch columns x 3 tiers of cards, a footer line (counts) and the Respec button
 	r_talent_cards.clear()
-	for tk in Defs.TALENTS.size():
-		r_talent_cards.append(r_cards[tk])
+	var t_foot: float = 30.0
+	var tcw: float = (pw - HudStyle.PAD * 5.0) / 4.0
+	var tch: float = (ph - head - t_foot - HudStyle.PAD * 3.0) / 3.0
+	for td: Dictionary in Defs.TALENTS:
+		r_talent_cards.append(Rect2(r_panel.position.x + HudStyle.PAD + float(int(td["col"])) * (tcw + HudStyle.PAD), r_panel.position.y + head + HudStyle.PAD * 0.5 + float(int(td["row"])) * (tch + HudStyle.PAD * 0.5), tcw, tch))
+	r_respec = Rect2(r_panel.end.x - HudStyle.PAD - 120.0, r_panel.end.y - t_foot - 2.0, 120.0, 26.0)
+	r_respec_hit = _hit_pad(r_respec)
 	r_tab_up_hit = _hit_pad(r_tab_up)
 	r_tab_tools_hit = _hit_pad(r_tab_tools)
 	r_tool_cards.clear()
@@ -215,6 +221,8 @@ var r_robot_cards: Array = []       # {rect, role, id} (id "" = the hire card of
 var r_tab_talents: Rect2
 var r_tab_talents_hit: Rect2
 var r_talent_cards: Array = []
+var r_respec: Rect2
+var r_respec_hit: Rect2
 var r_tab_up: Rect2
 var r_tab_tools: Rect2
 var r_tab_up_hit: Rect2
@@ -429,6 +437,9 @@ func _press(index: int, pos: Vector2) -> bool:
 					_owned[index] = "tool:%d" % k
 					return true
 		else:
+			if panel_tab == 2 and r_respec_hit.has_point(pos):
+				_owned[index] = "talent:respec"
+				return true
 			for k in r_talent_cards.size():
 				if (r_talent_cards[k] as Rect2).has_point(pos):
 					_owned[index] = "talent:%d" % k
@@ -486,6 +497,11 @@ func _release(index: int, pos: Vector2) -> bool:
 			if rk >= 0 and rk < r_robot_cards.size() and (r_robot_cards[rk]["rect"] as Rect2).has_point(pos):
 				robot_requested.emit(String(r_robot_cards[rk]["role"]), String(r_robot_cards[rk]["id"]))
 				_tool_flash[200 + rk] = Time.get_ticks_msec()
+			_redraw()
+		elif what == "talent:respec":
+			if panel_tab == 2 and r_respec_hit.has_point(pos):
+				talent_requested.emit("respec")
+				_tool_flash[199] = Time.get_ticks_msec()
 			_redraw()
 		elif what.begins_with("talent:"):
 			var tl: int = int(what.substr(7))
@@ -626,6 +642,8 @@ func _paint_panel(c: Node2D) -> void:
 		for k in Defs.TOOLS.size():
 			_paint_tool(c, k)
 	elif panel_tab == 2:
+		# the links first (they run card centre to card centre, so the cards painted over them hide the middle of each line)
+		_paint_tree_extras(c)
 		for k in Defs.TALENTS.size():
 			_paint_talent(c, k)
 	elif panel_tab == 3:
@@ -743,26 +761,67 @@ func _paint_star(c: Node2D, at: Vector2, r: float) -> void:
 	c.draw_polyline(pts + PackedVector2Array([pts[0]]), Color("#9a6a12"), 1.5)
 
 
-## One talent: its name, what it changes, and what it costs in golden corn. Active (green) = learned, tap to unlearn and get the
-## golden back; green outline = affordable; red cost = not enough golden yet.
+## One talent card of the tree. Learned = filled green (tap to forget, refunds its cost); available = green outline; locked = dimmed with
+## the missing prerequisite named; a red cost = not enough golden yet. The text is split over two lines to fit the narrow card.
 func _paint_talent(c: Node2D, k: int) -> void:
 	var t: Dictionary = Defs.TALENTS[k]
 	var r: Rect2 = r_talent_cards[k]
 	var on: bool = sim.talents.has(t["id"])
-	var can: bool = not on and sim.golden >= int(t["cost"])
+	var miss: Array = [] if on else sim.missing_req(String(t["id"]))
+	var locked: bool = not miss.is_empty()
+	var can: bool = sim.can_learn(String(t["id"]))
 	var flash: float = 0.0
 	if _tool_flash.has(100 + k):
 		flash = clampf(1.0 - float(Time.get_ticks_msec() - int(_tool_flash[100 + k])) / 450.0, 0.0, 1.0)
 	HudStyle.draw_box(c, r.grow(2.0 * flash), HudStyle.BUTTON_BOX if on else HudStyle.PANEL_BOX)
-	var ink: Color = Color.WHITE if on else HudStyle.INK
-	HudStyle.draw_text(c, _font, Vector2(r.position.x + 9.0, r.position.y + 17.0), t["name"], HudStyle.FONT_SMALL, ink)
-	HudStyle.draw_text(c, _font, Vector2(r.position.x + 9.0, r.position.y + r.size.y * 0.5 + 7.0), t["text"], HudStyle.FONT_SMALL - 1, ink)
-	if not on:
-		_paint_star(c, Vector2(r.end.x - 52.0, r.end.y - 14.0), 7.0)
-	var status: String = "ACTIVE  tap to undo" if on else "x %d" % int(t["cost"])
-	HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + r.size.y - 9.0), status, HudStyle.FONT_SMALL, ink if (on or can) else Color("#a03a1a"), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 9.0)
+	var ink: Color = Color.WHITE if on else (Color(HudStyle.INK, 0.45) if locked else HudStyle.INK)
+	var fs: int = HudStyle.FONT_SMALL - 2
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 6.0, r.position.y + 14.0), t["name"], HudStyle.FONT_SMALL - 1, ink)
+	var words: PackedStringArray = String(t["text"]).split(" ")
+	var l1: String = ""
+	var l2: String = ""
+	var half: int = String(t["text"]).length() / 2
+	for w in words:
+		if l1.length() < half:
+			l1 += ("" if l1 == "" else " ") + w
+		else:
+			l2 += ("" if l2 == "" else " ") + w
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 6.0, r.position.y + 28.0), l1, fs, ink)
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 6.0, r.position.y + 40.0), l2, fs, ink)
+	var status: String
+	if on:
+		status = "ACTIVE - tap to undo"
+	elif locked:
+		var need: String = String(sim._talent(String(miss[0]))["name"])
+		status = "needs " + need
+	else:
+		status = "tap to learn"
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 6.0, r.end.y - 6.0), status, fs, ink if (on or locked or can) else Color("#a03a1a"))
+	_paint_star(c, Vector2(r.end.x - 30.0, r.position.y + 10.0), 6.0)
+	HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + 14.0), "%d" % int(t["cost"]), HudStyle.FONT_SMALL, ink if (on or can) else Color("#a03a1a"), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 6.0)
 	if can:
 		c.draw_rect(r.grow(-1.0), HudStyle.FILL, false, 3.0)
+
+
+## Prerequisite links between the cards (drawn under them), the lifetime count (found / 15) kept apart from the unspent points, and Respec.
+func _paint_tree_extras(c: Node2D) -> void:
+	for k in Defs.TALENTS.size():
+		for rq in Defs.TALENTS[k]["req"]:
+			var j: int = -1
+			for q in Defs.TALENTS.size():
+				if Defs.TALENTS[q]["id"] == rq:
+					j = q
+			var a: Rect2 = r_talent_cards[j]
+			var b: Rect2 = r_talent_cards[k]
+			var col: Color = Color("#3c8f3a") if sim.talents.has(rq) else Color("#8a6a3a")
+			var p0: Vector2 = a.get_center()
+			var p1: Vector2 = b.get_center()
+			c.draw_line(p0, p1, col, 3.0)
+	var foot_y: float = r_respec.position.y + 18.0
+	HudStyle.draw_text(c, _font, Vector2(r_panel.position.x + HudStyle.PAD, foot_y), "Found %d/%d    Unspent %d    Spent %d" % [sim.golden_earned, int(Defs.GOLDEN["cap"]), sim.golden, sim.talent_spent()], HudStyle.FONT_SMALL, HudStyle.INK)
+	var any: bool = not sim.talents.is_empty()
+	HudStyle.draw_box(c, r_respec, HudStyle.BUTTON_BOX if any else HudStyle.BUTTON_OFF_BOX)
+	HudStyle.draw_text(c, _font, Vector2(r_respec.position.x, r_respec.position.y + 18.0), "Respec (free)", HudStyle.FONT_SMALL, Color.WHITE if any else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_respec.size.x)
 
 
 ## The golden corn count, beside the key while the player has any (or has ever had any).
@@ -776,7 +835,7 @@ func _paint_products(c: Node2D) -> void:
 	c.draw_circle(Vector2(x + 6.0, y), 8.0, Color("#fff6d8"))
 	c.draw_circle(Vector2(x + 2.0, y - 3.0), 4.5, Color("#fffdf0"))
 	HudStyle.draw_text(c, _font, Vector2(x + 18.0, y + 5.0), "x %d" % sim.held_pop, HudStyle.FONT_SMALL, Color("#c0302a") if full else HudStyle.INK)
-	if sim.talents.has("seasoning"):
+	if sim.seasoning_on():
 		c.draw_circle(Vector2(x + 76.0, y), 8.0, Color("#f08c28"))
 		c.draw_circle(Vector2(x + 72.0, y - 3.0), 4.5, Color("#ffc070"))
 		HudStyle.draw_text(c, _font, Vector2(x + 88.0, y + 5.0), "x %d" % sim.held_sea, HudStyle.FONT_SMALL, Color("#c0302a") if full else HudStyle.INK)
@@ -784,7 +843,7 @@ func _paint_products(c: Node2D) -> void:
 
 func _paint_golden(c: Node2D) -> void:
 	_paint_products(c)
-	if sim == null or sim.golden_earned <= 0:
+	if sim == null or sim.golden_earned <= 0 or panel_open:         # the open Talents tab already shows the counts (the chip would sit on its footer)
 		return
 	var at := Vector2(r_area.position.x + 72.0, r_area.end.y + 24.0)
 	_paint_star(c, at, 9.0)
@@ -872,4 +931,4 @@ func rects() -> Dictionary:
 		"panel": n.call(r_panel), "close": n.call(r_close_hit), "sound": n.call(r_sound_hit), "reset": n.call(r_reset_hit), "reset_armed": reset_armed(), "notice": _notice, "stick_visible": stick_visible or forced, "panel_open": panel_open,
 		"stick_vec": [stick.vector.x, stick.vector.y], "stick_active": stick.active(), "css_per_px": css_per_px,
 		"cards": r_cards.map(func(r: Rect2) -> Array: return n.call(r)), "tool_cards": r_tool_cards.map(func(r: Rect2) -> Array: return n.call(r)),
-		"tab_up": n.call(r_tab_up_hit), "tab_tools": n.call(r_tab_tools_hit), "tab_talents": n.call(r_tab_talents_hit), "tab_robots": n.call(r_tab_robots_hit), "tab_world": n.call(r_tab_world_hit), "world_team": n.call(r_world_team), "world_fleet": n.call(r_world_fleet), "robot_cards": r_robot_cards.map(func(rc: Dictionary) -> Dictionary: return {"role": rc["role"], "id": rc["id"], "rect": n.call(rc["rect"])}), "talent_cards": r_talent_cards.map(func(r: Rect2) -> Array: return n.call(r)), "panel_tab": panel_tab}
+		"tab_up": n.call(r_tab_up_hit), "tab_tools": n.call(r_tab_tools_hit), "tab_talents": n.call(r_tab_talents_hit), "tab_robots": n.call(r_tab_robots_hit), "tab_world": n.call(r_tab_world_hit), "world_team": n.call(r_world_team), "world_fleet": n.call(r_world_fleet), "robot_cards": r_robot_cards.map(func(rc: Dictionary) -> Dictionary: return {"role": rc["role"], "id": rc["id"], "rect": n.call(rc["rect"])}), "talent_cards": r_talent_cards.map(func(r: Rect2) -> Array: return n.call(r)), "respec": n.call(r_respec), "panel_tab": panel_tab}

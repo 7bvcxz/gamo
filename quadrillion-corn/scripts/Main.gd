@@ -49,7 +49,7 @@ var load_status: String = "none"
 var load_error: String = ""
 var _saved_area: String = ""
 ## What each simulation event sounds like (the speakers answer events, never state).
-const EVENT_SOUND := {"step": "step", "hit": "hit", "swing": "swing", "drop": "drop", "pickup": "pickup", "sale": "sale", "key": "key", "gate_open": "gate", "upgrade": "upgrade", "area_cleared": "gate", "golden_pickup": "key", "robot_hired": "upgrade", "frontier_team": "upgrade", "frontier_fleet": "upgrade", "world_complete": "gate", "robot_upgrade": "upgrade", "crate": "drop", "robot_swing": "swing", "robot_pick": "pickup", "robot_unload": "drop", "proc_in": "pickup", "proc_out": "pickup", "proc_pop": "pop", "golden_drop": "upgrade", "golden_found_by_robot": "key", "talent": "upgrade", "tool": "upgrade", "equip": "ui_tap", "process": "pop"}
+const EVENT_SOUND := {"step": "step", "hit": "hit", "swing": "swing", "drop": "drop", "pickup": "pickup", "sale": "sale", "key": "key", "gate_open": "gate", "upgrade": "upgrade", "area_cleared": "gate", "golden_pickup": "key", "robot_hired": "upgrade", "frontier_team": "upgrade", "frontier_fleet": "upgrade", "world_complete": "gate", "robot_upgrade": "upgrade", "crate": "drop", "robot_swing": "swing", "robot_pick": "pickup", "robot_unload": "drop", "proc_in": "pickup", "proc_out": "pickup", "proc_pop": "pop", "golden_drop": "upgrade", "golden_found_by_robot": "key", "talent": "upgrade", "respec": "ui_tap", "talent_fx": "pop", "tool": "upgrade", "equip": "ui_tap", "process": "pop"}
 var _dev_rng := RandomNumberGenerator.new()
 var hud: CanvasLayer
 var _cancel_seen: int = 0
@@ -173,7 +173,7 @@ func _dispatch(events: Array) -> void:
 		if dbg.telemetry and ev["t"] != "step":
 			var detail: Dictionary = {"pos": [snappedf(ev["pos"].x, 0.01), snappedf(ev["pos"].y, 0.01)]} if ev.has("pos") else {}
 			detail["tick"] = int(ev["tick"])
-			for key in ["hp", "max", "id", "banked", "n", "cents", "unit", "cost", "level", "dmg", "area", "from", "to", "crit", "spill", "k", "on"]:
+			for key in ["hp", "max", "id", "banked", "n", "cents", "unit", "cost", "level", "dmg", "area", "from", "to", "crit", "spill", "k", "on", "kind", "refunded"]:
 				if ev.has(key):
 					detail[key] = ev[key]
 			if ev.has("uid"):
@@ -244,7 +244,7 @@ func _on_frontier(kind: String) -> void:
 
 
 func _on_talent(id: String) -> void:
-	var done: bool = sim.forget(id) if sim.talents.has(id) else sim.learn(id)
+	var done: bool = (sim.respec() > 0) if id == "respec" else (sim.forget(id) if sim.talents.has(id) else sim.learn(id))
 	if done:
 		dbg.note("talent", {"id": id})
 		hud.pulse_money()

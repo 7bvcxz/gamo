@@ -33,7 +33,7 @@ check(results, s.debug.processor.deposited === 0, 'standing at the locked machin
 // ---- the fixture: the Factory Key
 await dev(page, { talents: { golden: 3, learn: ['factory'] }, move: null }); await sleep(900);
 s = await snap(page);
-check(results, s.debug.processor.active === true && s.debug.golden.held === 0, '[fixture] Factory Key learned (3 golden corn): the machine is unlocked');
+check(results, s.debug.processor.active === true && s.debug.golden.held === 3, '[fixture] the popcorn machine is unlocked through the progression flag (Step 22: no golden spent, 3 still held)');
 await dev(page, { area: 'farm_1', pos: [site[0] + 4, site[1] + 3], move: null, auto: false }); await sleep(1200);
 await shot('61-machine-unlocked-in-out-arrows'); await dev(page, { auto: true });
 

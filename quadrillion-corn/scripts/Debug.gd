@@ -199,15 +199,15 @@ func block() -> Dictionary:
 		"upgrades": _upgrades_block(sim),
 		"robots": _robots_block(sim),
 		"frontier": _frontier_block(sim),
-		"processor": {"active": sim.processor_active(), "seasoning": sim.talents.has("seasoning"), "area": sim.processor_of(sim.area).duplicate() if sim.proc.has(sim.area) else {}, "site": _v(Defs.processor_site(sim.area)),
+		"processor": {"active": sim.processor_active(), "seasoning": sim.seasoning_on(), "area": sim.processor_of(sim.area).duplicate() if sim.proc.has(sim.area) else {}, "site": _v(Defs.processor_site(sim.area)),
 			"range": Defs.PROCESSOR["range"], "caps": {"in": Defs.PROCESSOR["cap_in"], "pop": Defs.PROCESSOR["cap_pop"], "sea": Defs.PROCESSOR["cap_sea"], "bag": Defs.PROCESSOR["hold_cap"]},
-			"rates_ticks": {"pop": Defs.PROCESSOR["pop_ticks"], "sea": Defs.PROCESSOR["sea_ticks"], "xfer": Defs.PROCESSOR["xfer_ticks"]},
+			"rates_ticks": {"pop": sim._stage_ticks("pop_ticks"), "sea": sim._stage_ticks("sea_ticks"), "xfer": Defs.PROCESSOR["xfer_ticks"]},
 			"deposited": sim.deposited, "made": {"popcorn": sim.made_pop, "seasoned": sim.made_sea}, "collected": {"popcorn": sim.coll_pop, "seasoned": sim.coll_sea},
 			"held": {"popcorn": sim.held_pop, "seasoned": sim.held_sea}, "sold": {"popcorn": sim.sold_pop, "seasoned": sim.sold_sea},
 			"prices_cents": {"raw": int(sim.stat("corn_price")), "popcorn": sim.product_cents("popcorn", int(sim.stat("corn_price"))), "seasoned": sim.product_cents("seasoned", int(sim.stat("corn_price")))}},
 		"golden": {"held": sim.golden, "earned": sim.golden_earned, "spent_on_talents": sim.talent_spent(), "talents": sim.talents.keys(), "sales": sim.sale_count,
 			"on_ground": sim.golden_drops.size(), "sources": sim.golden_sources.size(), "recent_sources": sim.golden_sources.keys().slice(maxi(0, sim.golden_sources.size() - 4)),
-			"golden_plants_in_area": AreaGen.golden_count(sim.world.info(sim.area)), "nearby_golden": _nearby_golden(sim), "cap": Defs.GOLDEN["cap"], "migration": sim.migration_note, "area_sources": _area_sources(sim), "robot_notes": sim.golden_robot_notes},
+			"golden_plants_in_area": AreaGen.golden_count(sim.world.info(sim.area)), "nearby_golden": _nearby_golden(sim), "cap": Defs.GOLDEN["cap"], "migration": sim.migration_note, "legacy_converted": sim.legacy_converted, "capacity": sim.capacity, "tree": _tree_block(sim), "total_tree_cost": Defs.TALENTS.reduce(func(a: int, t: Dictionary) -> int: return a + int(t["cost"]), 0), "area_sources": _area_sources(sim), "robot_notes": sim.golden_robot_notes},
 		"areas": {"here": {"name": sim.area, "picked": sim.area_picked(), "total": sim.area_total(), "left": sim.remaining(sim.area)},
 			"cleared": sim.cleared.keys(), "keys": sim.keys, "unlocks": sim.unlocks.duplicate(),
 			"pads": (Defs.AREAS[sim.area].get("pads", []) as Array).map(func(pd: Dictionary) -> Dictionary: return {"to": pd["to"], "open": sim.pad_open(pd), "back": bool(pd.get("back", false)), "pos": _v(pd["pos"]), "dist": snappedf(sim.pos.distance_to(pd["pos"]), 0.01), "reward": Areas.reward_of(String(pd["to"])) if not bool(pd.get("back", false)) else {}}),
@@ -267,6 +267,13 @@ func _robots_block(sim) -> Dictionary:
 
 
 ## Debug only: this area's catalog source plants (<= 3) -- uid, position, and whether still standing. Never shown to the player.
+func _tree_block(sim) -> Dictionary:
+	var out: Dictionary = {}
+	for t: Dictionary in Defs.TALENTS:
+		out[t["id"]] = {"cost": t["cost"], "learned": sim.talents.has(t["id"]), "can_learn": sim.can_learn(String(t["id"])), "missing": sim.missing_req(String(t["id"]))}
+	return out
+
+
 func _area_sources(sim) -> Array:
 	var out: Array = []
 	var inf: Dictionary = sim.world.info(sim.area)

@@ -248,14 +248,31 @@ const EXTRA_STATS := {"harvest_range": HARVEST_RANGE, "pickup_range": PICKUP_RAN
 ## farm_2 2, farm_3 2, farm_4 3 (hand-made farms, one source plant each, spread over thirds of the area's plant ids so the first is early
 ## and the last late), the Frontier 5 (aggregate harvest crossing fixed corn indices). 3+2+2+3+5 = 15. Keyed by area id.
 const GOLDEN := {"cap": 15, "salt": 7717, "slots": {1: 3, 2: 2, 3: 2, 4: 3}, "frontier": 5}
-## Talents: small, rule-changing, reversible (unlearning refunds the golden). Cost is in golden corn. [draft]
+## Talent tree (Step 22) [draft all numbers]: 10 rule-changing nodes, costs 1-4, total 26 > the 15 lifetime golden corn, so no build buys all of it.
+## `req` = prerequisites (all must be learned first); col/row place the card (columns: logistics 0, economy 1, manual power 2, automation 3).
+## None of them creates, duplicates or raises golden corn, and the popcorn line (Factory Key / Seasoning) is no longer a talent: it opens with
+## progression (see Sim.processor_active / seasoning_on). Every effect is bounded per tick and never recurses.
 const TALENTS := [
-	{"id": "overkill", "name": "Overkill", "cost": 1, "text": "extra damage spills onto neighbours"},
-	{"id": "magnet", "name": "Magnet", "cost": 2, "text": "ears drift toward you"},
-	{"id": "critical", "name": "Critical Sale", "cost": 2, "text": "every 5th sale pays double"},
-	{"id": "factory", "name": "Factory Key", "cost": 3, "text": "unlocks the popcorn machine"},
-	{"id": "seasoning", "name": "Seasoning", "cost": 2, "text": "adds the seasoning stage"},
+	{"id": "overkill", "name": "Overkill", "cost": 1, "col": 2, "row": 0, "req": [], "text": "excess damage spills on 2 neighbours"},
+	{"id": "chain", "name": "Chain Harvest", "cost": 2, "col": 2, "row": 1, "req": ["overkill"], "text": "each cut also hits 1 more plant"},
+	{"id": "shockwave", "name": "Shockwave", "cost": 3, "col": 2, "row": 2, "req": ["chain"], "text": "every 8th swing hits all in reach"},
+	{"id": "magnet", "name": "Corn Magnet", "cost": 2, "col": 0, "row": 0, "req": [], "text": "ears drift toward you"},
+	{"id": "bottomless", "name": "Deep Basket", "cost": 3, "col": 0, "row": 1, "req": ["magnet"], "text": "basket holds +60 ears"},
+	{"id": "critical", "name": "Critical Sale", "cost": 2, "col": 1, "row": 0, "req": [], "text": "every 5th sale pays double"},
+	{"id": "pop_mastery", "name": "Pop Mastery", "cost": 3, "col": 1, "row": 1, "req": ["critical"], "text": "popcorn pays +30% (no extra corn)"},
+	{"id": "parallel", "name": "Parallel Pans", "cost": 3, "col": 1, "row": 2, "req": ["pop_mastery"], "text": "popcorn stages run 40% faster"},
+	{"id": "overclock", "name": "Overclock", "cost": 3, "col": 3, "row": 0, "req": [], "text": "robots swing, pick and walk 25% faster"},
+	{"id": "finale", "name": "Grand Finale", "cost": 4, "col": 3, "row": 2, "req": ["shockwave", "overclock"], "text": "every 20th swing: double hit on 12 plants"},
 ]
+const CHAIN_RANGE := 1.6
+const SHOCK_EVERY := 8
+const SHOCK_MAX_TARGETS := 8
+const FINALE_EVERY := 20
+const FINALE_MAX_TARGETS := 12
+const DEEP_BASKET_BONUS := 60
+const POP_MASTERY_PCT := 130            # the processor's product prices x130% (applied to the PRICE only: never creates corn)
+const PARALLEL_PCT := 60                # processor stage time x60%
+const OVERCLOCK_PCT := 125              # robot rates x125%
 ## The popcorn processor (Step 15): one fixed site beside each farm's sell crate, usable once the Factory Key talent is learned. Everything
 ## here is balance DATA [draft]; nothing is hard-coded elsewhere. Quantities are integers; 1 corn -> 1 popcorn -> 1 seasoned (explicit
 ## 1:1 ratios, so raw-equivalent conservation is exact: nothing is created or lost). Prices are a PERCENT of the current corn unit price,
@@ -351,7 +368,7 @@ const MONEY_MAX := 4_000_000_000_000_000_000
 ## changes when the world generator would place plants differently (a saved
 ## game from another generator would put stumps on the wrong plants, so it is
 ## refused rather than guessed at).
-const SAVE_SCHEMA := 10           # 2 = partial plant HP + the tutorial bank (Step 08); 3 = key + gate + completed areas (Step 09); 4 = owned/equipped tools (Step 12); 5 = cleared areas (Step 13); 6 = golden corn + talents (Step 14); 7 = popcorn processors (Step 15); 8 = robots, depots and crates (Step 16); 9 = the Frontier (Step 17); 10 = golden corn capped at 15 (Step 21). Older files migrate on load
+const SAVE_SCHEMA := 11           # 2 = partial plant HP + the tutorial bank (Step 08); 3 = key + gate + completed areas (Step 09); 4 = owned/equipped tools (Step 12); 5 = cleared areas (Step 13); 6 = golden corn + talents (Step 14); 7 = popcorn processors (Step 15); 8 = robots, depots and crates (Step 16); 9 = the Frontier (Step 17); 10 = golden corn capped at 15 (Step 21); 11 = talent tree, the popcorn line is no longer a talent (Step 22). Older files migrate on load
 const GENERATOR_VERSION := 1
 const SAVE_FILE := "user://quadrillion_corn_save.json"
 const AUTOSAVE_SECONDS := 30.0

@@ -47,14 +47,11 @@ func _initialize() -> void:
 	k.eq(s.golden, 3, "...and refunds the golden exactly")
 	k.ok(not s.forget("overkill"), "forgetting twice is refused")
 	k.eq(s.check_invariants(), [], "invariants")
-	_give(s, 10)
+	_give(s, 30)
 	for t: Dictionary in Defs.TALENTS:
 		s.learn(t["id"])
-	k.eq(s.talents.size(), Defs.TALENTS.size(), "every talent can be learned with enough golden corn")
+	k.eq(s.talents.size(), Defs.TALENTS.size(), "every talent can be learned with enough golden corn (the tree is listed prerequisites-first)")
 	k.eq(s.golden + s.talent_spent(), s.golden_earned, "still balanced")
-	k.ok(s.unlocks.has("factory"), "Factory Key unlocks the factory flag")
-	s.forget("factory")
-	k.ok(not s.unlocks.has("factory"), "...and unlearning takes it away again")
 	# ---- Overkill: excess damage spills onto neighbours, bounded
 	var base := _field()
 	base.levels[Stats.index_of("harvest_damage")] = 4        # damage 5 against HP 3: 2 excess per kill

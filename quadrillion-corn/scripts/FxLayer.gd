@@ -106,6 +106,12 @@ func handle(ev: Dictionary) -> void:
 			pass            # the machine shows its own popping (live kernels) and the speaker plays "pop"; no text
 		"golden_found_by_robot":
 			_popup("Golden corn found! +1", view.player_view() + Vector2(0.0, -96.0), "golden")
+		"talent_fx":
+			var kn: String = String(ev.get("kind", ""))
+			_gate(view._to_view(ev["pos"]))             # the expanding ring of a gate, at the swing: seen as a pulse across the reach
+			_popup({"chain": "Chain!", "shockwave": "Shockwave!", "finale": "GRAND FINALE!"}.get(kn, "Talent"), view.player_view() + Vector2(0.0, -70.0), "corn")
+		"respec":
+			_popup("Talents refunded", view.player_view() + Vector2(0.0, -86.0), "golden")
 		"golden_drop":
 			_bounce(at, view._to_view(ev.get("ear", ev.get("pos", Vector2.ZERO))), int(ev.get("id", -1)))
 		"area_cleared":
@@ -516,7 +522,7 @@ func _draw_machine() -> void:
 	var gx: float = c.x - 30.0
 	var gy: float = c.y - 118.0
 	var specs: Array = [["in", "cap_in", Color(0.9, 0.78, 0.2)], ["pop", "cap_pop", Color(1.0, 0.97, 0.85)]]
-	if sim.talents.has("seasoning"):
+	if sim.seasoning_on():
 		specs.append(["sea", "cap_sea", Color(1.0, 0.55, 0.12)])
 	var blocked: bool = int(pr["pop"]) >= int(P["cap_pop"]) and int(pr["in"]) > 0
 	for k in specs.size():
@@ -534,7 +540,7 @@ func _draw_machine() -> void:
 			var kx: float = c.x - 16.0 + float(q) * 8.0 + sin(ph * 9.0 + float(q)) * 4.0
 			var ky: float = c.y - 52.0 - 38.0 * sin(ph * PI)
 			draw_circle(Vector2(kx, ky), 5.0, Color(1.0, 0.98, 0.88, 0.9 * (1.0 - ph * 0.5)))
-	if sim.talents.has("seasoning") and int(pr["t2"]) > 0:
+	if sim.seasoning_on() and int(pr["t2"]) > 0:
 		for q in 4:
 			var ph2: float = fposmod(_mach_t * 2.0 + float(q) * 0.25, 1.0)
 			draw_circle(Vector2(c.x + 98.0 + sin(float(q) * 2.0) * 9.0, c.y - 30.0 - 30.0 * ph2), 3.4, Color(1.0, 0.55, 0.12, 1.0 - ph2))
