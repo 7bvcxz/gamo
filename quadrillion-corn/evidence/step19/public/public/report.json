@@ -1,0 +1,4931 @@
+{
+ "env": {
+  "cpu": "AMD Ryzen 7 H 255 w/ Radeon 780M Graphics",
+  "load": [
+   13.66,
+   9.06,
+   6.17
+  ],
+  "renderer": "headless Chromium software GL",
+  "phone": false
+ },
+ "label": "public",
+ "fixture": true,
+ "base": "https://7bvcxz.github.io/gamo/quadrillion-corn/",
+ "viewport": [
+  1280,
+  720
+ ],
+ "sequences": {
+  "idle": {
+   "frames": 36,
+   "consecutive": true,
+   "gaps": [],
+   "ids": [
+    96,
+    131
+   ],
+   "fps_est": 21.6,
+   "measured": 36,
+   "pocket_rel_root_resid_game_px": {
+    "rms": 0.035,
+    "max": 0.053
+   },
+   "pocket_vs_expected_game_px": {
+    "rms": 0.037,
+    "max": 0.05
+   },
+   "reach_frames_excluded": 0,
+   "state_changes": 0,
+   "flip_changes": 0,
+   "states": [
+    "idle"
+   ],
+   "anims": [
+    "char/idle_3",
+    "char/idle_0",
+    "char/idle_1",
+    "char/idle_2"
+   ],
+   "flip_frames": 36,
+   "pixels_show_mirrored": 36,
+   "pixels_show_unmirrored": 0,
+   "per_frame": [
+    {
+     "frame_id": 96,
+     "state": "idle",
+     "anim": "char/idle_3",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.07,
+      232.85
+     ],
+     "ncc": 0.831,
+     "pixel_flip": true,
+     "dt_ms": 41.8,
+     "ticks": 1,
+     "alpha": 0.924,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 97,
+     "state": "idle",
+     "anim": "char/idle_3",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.07,
+      232.85
+     ],
+     "ncc": 0.831,
+     "pixel_flip": true,
+     "dt_ms": 48.1,
+     "ticks": 2,
+     "alpha": 0.367,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 98,
+     "state": "idle",
+     "anim": "char/idle_3",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.07,
+      232.85
+     ],
+     "ncc": 0.831,
+     "pixel_flip": true,
+     "dt_ms": 47.7,
+     "ticks": 1,
+     "alpha": 0.795,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 99,
+     "state": "idle",
+     "anim": "char/idle_3",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.07,
+      232.85
+     ],
+     "ncc": 0.831,
+     "pixel_flip": true,
+     "dt_ms": 46,
+     "ticks": 2,
+     "alpha": 0.175,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 100,
+     "state": "idle",
+     "anim": "char/idle_3",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.07,
+      232.85
+     ],
+     "ncc": 0.831,
+     "pixel_flip": true,
+     "dt_ms": 42.6,
+     "ticks": 1,
+     "alpha": 0.453,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 101,
+     "state": "idle",
+     "anim": "char/idle_3",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.07,
+      232.85
+     ],
+     "ncc": 0.831,
+     "pixel_flip": true,
+     "dt_ms": 48.3,
+     "ticks": 1,
+     "alpha": 0.905,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 102,
+     "state": "idle",
+     "anim": "char/idle_3",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.07,
+      232.85
+     ],
+     "ncc": 0.831,
+     "pixel_flip": true,
+     "dt_ms": 42.3,
+     "ticks": 2,
+     "alpha": 0.168,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 103,
+     "state": "idle",
+     "anim": "char/idle_0",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.13,
+      232.84
+     ],
+     "ncc": 0.869,
+     "pixel_flip": true,
+     "dt_ms": 41.7,
+     "ticks": 1,
+     "alpha": 0.425,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 104,
+     "state": "idle",
+     "anim": "char/idle_0",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.13,
+      232.84
+     ],
+     "ncc": 0.869,
+     "pixel_flip": true,
+     "dt_ms": 45.8,
+     "ticks": 1,
+     "alpha": 0.796,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 105,
+     "state": "idle",
+     "anim": "char/idle_0",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.13,
+      232.84
+     ],
+     "ncc": 0.869,
+     "pixel_flip": true,
+     "dt_ms": 42.8,
+     "ticks": 2,
+     "alpha": 0.083,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 106,
+     "state": "idle",
+     "anim": "char/idle_0",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.13,
+      232.84
+     ],
+     "ncc": 0.869,
+     "pixel_flip": true,
+     "dt_ms": 41.2,
+     "ticks": 1,
+     "alpha": 0.316,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 107,
+     "state": "idle",
+     "anim": "char/idle_0",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.13,
+      232.84
+     ],
+     "ncc": 0.869,
+     "pixel_flip": true,
+     "dt_ms": 52.5,
+     "ticks": 1,
+     "alpha": 0.891,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 108,
+     "state": "idle",
+     "anim": "char/idle_0",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.13,
+      232.84
+     ],
+     "ncc": 0.869,
+     "pixel_flip": true,
+     "dt_ms": 54.4,
+     "ticks": 2,
+     "alpha": 0.52,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 109,
+     "state": "idle",
+     "anim": "char/idle_0",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.13,
+      232.84
+     ],
+     "ncc": 0.869,
+     "pixel_flip": true,
+     "dt_ms": 42.5,
+     "ticks": 1,
+     "alpha": 0.801,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 110,
+     "state": "idle",
+     "anim": "char/idle_1",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.13,
+      232.85
+     ],
+     "ncc": 0.858,
+     "pixel_flip": true,
+     "dt_ms": 49.7,
+     "ticks": 2,
+     "alpha": 0.289,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 111,
+     "state": "idle",
+     "anim": "char/idle_1",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.13,
+      232.85
+     ],
+     "ncc": 0.858,
+     "pixel_flip": true,
+     "dt_ms": 46.9,
+     "ticks": 1,
+     "alpha": 0.693,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 112,
+     "state": "idle",
+     "anim": "char/idle_1",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.13,
+      232.85
+     ],
+     "ncc": 0.858,
+     "pixel_flip": true,
+     "dt_ms": 42.1,
+     "ticks": 1,
+     "alpha": 0.962,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 113,
+     "state": "idle",
+     "anim": "char/idle_1",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.13,
+      232.85
+     ],
+     "ncc": 0.858,
+     "pixel_flip": true,
+     "dt_ms": 46.3,
+     "ticks": 2,
+     "alpha": 0.348,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 114,
+     "state": "idle",
+     "anim": "char/idle_1",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.13,
+      232.85
+     ],
+     "ncc": 0.858,
+     "pixel_flip": true,
+     "dt_ms": 43.8,
+     "ticks": 1,
+     "alpha": 0.662,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 115,
+     "state": "idle",
+     "anim": "char/idle_1",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.13,
+      232.85
+     ],
+     "ncc": 0.858,
+     "pixel_flip": true,
+     "dt_ms": 43.5,
+     "ticks": 1,
+     "alpha": 0.967,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 116,
+     "state": "idle",
+     "anim": "char/idle_1",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.13,
+      232.85
+     ],
+     "ncc": 0.858,
+     "pixel_flip": true,
+     "dt_ms": 45.9,
+     "ticks": 2,
+     "alpha": 0.344,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 117,
+     "state": "idle",
+     "anim": "char/idle_2",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.12,
+      232.85
+     ],
+     "ncc": 0.868,
+     "pixel_flip": true,
+     "dt_ms": 44.4,
+     "ticks": 1,
+     "alpha": 0.673,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 118,
+     "state": "idle",
+     "anim": "char/idle_2",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.12,
+      232.85
+     ],
+     "ncc": 0.868,
+     "pixel_flip": true,
+     "dt_ms": 46.2,
+     "ticks": 2,
+     "alpha": 0.062,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 119,
+     "state": "idle",
+     "anim": "char/idle_2",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.12,
+      232.85
+     ],
+     "ncc": 0.868,
+     "pixel_flip": true,
+     "dt_ms": 57.9,
+     "ticks": 1,
+     "alpha": 0.802,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 120,
+     "state": "idle",
+     "anim": "char/idle_2",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.12,
+      232.85
+     ],
+     "ncc": 0.868,
+     "pixel_flip": true,
+     "dt_ms": 42.2,
+     "ticks": 2,
+     "alpha": 0.065,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 121,
+     "state": "idle",
+     "anim": "char/idle_2",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.12,
+      232.85
+     ],
+     "ncc": 0.868,
+     "pixel_flip": true,
+     "dt_ms": 43.2,
+     "ticks": 1,
+     "alpha": 0.358,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 122,
+     "state": "idle",
+     "anim": "char/idle_2",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.12,
+      232.85
+     ],
+     "ncc": 0.868,
+     "pixel_flip": true,
+     "dt_ms": 46.7,
+     "ticks": 1,
+     "alpha": 0.762,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 123,
+     "state": "idle",
+     "anim": "char/idle_2",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.12,
+      232.85
+     ],
+     "ncc": 0.868,
+     "pixel_flip": true,
+     "dt_ms": 43.4,
+     "ticks": 2,
+     "alpha": 0.064,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 124,
+     "state": "idle",
+     "anim": "char/idle_3",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.07,
+      232.85
+     ],
+     "ncc": 0.831,
+     "pixel_flip": true,
+     "dt_ms": 43.1,
+     "ticks": 1,
+     "alpha": 0.357,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 125,
+     "state": "idle",
+     "anim": "char/idle_3",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.07,
+      232.85
+     ],
+     "ncc": 0.831,
+     "pixel_flip": true,
+     "dt_ms": 49.2,
+     "ticks": 1,
+     "alpha": 0.833,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 126,
+     "state": "idle",
+     "anim": "char/idle_3",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.07,
+      232.85
+     ],
+     "ncc": 0.831,
+     "pixel_flip": true,
+     "dt_ms": 48.6,
+     "ticks": 2,
+     "alpha": 0.291,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 127,
+     "state": "idle",
+     "anim": "char/idle_3",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.07,
+      232.85
+     ],
+     "ncc": 0.831,
+     "pixel_flip": true,
+     "dt_ms": 47.7,
+     "ticks": 1,
+     "alpha": 0.722,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 128,
+     "state": "idle",
+     "anim": "char/idle_3",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.07,
+      232.85
+     ],
+     "ncc": 0.831,
+     "pixel_flip": true,
+     "dt_ms": 50,
+     "ticks": 2,
+     "alpha": 0.222,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 129,
+     "state": "idle",
+     "anim": "char/idle_3",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.07,
+      232.85
+     ],
+     "ncc": 0.831,
+     "pixel_flip": true,
+     "dt_ms": 46.1,
+     "ticks": 1,
+     "alpha": 0.605,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 130,
+     "state": "idle",
+     "anim": "char/idle_3",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.07,
+      232.85
+     ],
+     "ncc": 0.831,
+     "pixel_flip": true,
+     "dt_ms": 45.1,
+     "ticks": 1,
+     "alpha": 0.955,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 131,
+     "state": "idle",
+     "anim": "char/idle_3",
+     "flip": 1,
+     "foot": [
+      480.08,
+      269.84
+     ],
+     "chest_expected": [
+      494.08,
+      232.84
+     ],
+     "chest_pixels": [
+      494.07,
+      232.85
+     ],
+     "ncc": 0.831,
+     "pixel_flip": true,
+     "dt_ms": 57.6,
+     "ticks": 2,
+     "alpha": 0.689,
+     "cam": [
+      213.08,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  "walk_right_arrow": {
+   "frames": 36,
+   "consecutive": true,
+   "gaps": [],
+   "ids": [
+    1331,
+    1366
+   ],
+   "fps_est": 21.1,
+   "measured": 34,
+   "pocket_rel_root_resid_game_px": {
+    "rms": 0.118,
+    "max": 0.206
+   },
+   "pocket_vs_expected_game_px": {
+    "rms": 0.118,
+    "max": 0.232
+   },
+   "reach_frames_excluded": 0,
+   "state_changes": 0,
+   "flip_changes": 0,
+   "states": [
+    "walk"
+   ],
+   "anims": [
+    "char/walk_a_1",
+    "char/walk_a_2",
+    "char/walk_a_3",
+    "char/walk_a_0"
+   ],
+   "flip_frames": 36,
+   "pixels_show_mirrored": 34,
+   "pixels_show_unmirrored": 0,
+   "per_frame": [
+    {
+     "frame_id": 1331,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 1,
+     "foot": [
+      496.46,
+      269.83
+     ],
+     "chest_expected": [
+      510.46,
+      232.83
+     ],
+     "chest_pixels": [
+      510.61,
+      232.7
+     ],
+     "ncc": 0.841,
+     "pixel_flip": true,
+     "dt_ms": 39.9,
+     "ticks": 2,
+     "alpha": 0.132,
+     "cam": [
+      293.82,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1332,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 1,
+     "foot": [
+      496.99,
+      269.83
+     ],
+     "chest_expected": [
+      510.99,
+      232.83
+     ],
+     "chest_pixels": [
+      510.93,
+      232.98
+     ],
+     "ncc": 0.818,
+     "pixel_flip": true,
+     "dt_ms": 49.5,
+     "ticks": 1,
+     "alpha": 0.617,
+     "cam": [
+      299.83,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1333,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 1,
+     "foot": [
+      496.16,
+      269.83
+     ],
+     "chest_expected": [
+      510.16,
+      232.83
+     ],
+     "chest_pixels": [
+      510.05,
+      232.89
+     ],
+     "ncc": 0.898,
+     "pixel_flip": true,
+     "dt_ms": 54.8,
+     "ticks": 2,
+     "alpha": 0.246,
+     "cam": [
+      308.47,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1334,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 1,
+     "foot": [
+      495.74,
+      269.83
+     ],
+     "chest_expected": [
+      509.74,
+      232.83
+     ],
+     "chest_pixels": [
+      509.78,
+      232.77
+     ],
+     "ncc": 0.85,
+     "pixel_flip": true,
+     "dt_ms": 56.7,
+     "ticks": 1,
+     "alpha": 0.968,
+     "cam": [
+      316.17,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1335,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 1,
+     "foot": [
+      495.05,
+      269.83
+     ],
+     "chest_expected": [
+      509.05,
+      232.83
+     ],
+     "chest_pixels": [
+      509.09,
+      232.78
+     ],
+     "ncc": 0.883,
+     "pixel_flip": true,
+     "dt_ms": 47.9,
+     "ticks": 2,
+     "alpha": 0.402,
+     "cam": [
+      322.53,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1336,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 1,
+     "foot": [
+      495.22,
+      269.83
+     ],
+     "chest_expected": [
+      509.22,
+      232.83
+     ],
+     "chest_pixels": [
+      509.2,
+      232.84
+     ],
+     "ncc": 0.946,
+     "pixel_flip": true,
+     "dt_ms": 46.8,
+     "ticks": 1,
+     "alpha": 0.806,
+     "cam": [
+      329.34,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1337,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 1,
+     "foot": [
+      495.02,
+      269.83
+     ],
+     "chest_expected": [
+      509.02,
+      232.83
+     ],
+     "chest_pixels": [
+      509.1,
+      232.93
+     ],
+     "ncc": 0.908,
+     "pixel_flip": true,
+     "dt_ms": 51.7,
+     "ticks": 2,
+     "alpha": 0.351,
+     "cam": [
+      335.91,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1338,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 1,
+     "foot": [
+      495.56,
+      269.83
+     ],
+     "chest_expected": [
+      509.56,
+      232.83
+     ],
+     "chest_pixels": [
+      509.47,
+      232.76
+     ],
+     "ncc": 0.898,
+     "pixel_flip": true,
+     "dt_ms": 49.3,
+     "ticks": 1,
+     "alpha": 0.836,
+     "cam": [
+      342.23,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1339,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 1,
+     "foot": [
+      495.88,
+      269.83
+     ],
+     "chest_expected": [
+      509.88,
+      232.83
+     ],
+     "chest_pixels": [
+      509.99,
+      232.75
+     ],
+     "ncc": 0.9,
+     "pixel_flip": true,
+     "dt_ms": 48.3,
+     "ticks": 2,
+     "alpha": 0.273,
+     "cam": [
+      348.41,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1340,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 1,
+     "foot": [
+      495.87,
+      269.83
+     ],
+     "chest_expected": [
+      509.87,
+      232.83
+     ],
+     "chest_pixels": [
+      509.99,
+      232.75
+     ],
+     "ncc": 0.9,
+     "pixel_flip": true,
+     "dt_ms": 45,
+     "ticks": 1,
+     "alpha": 0.635,
+     "cam": [
+      354.25,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1341,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 1,
+     "foot": [
+      495.8,
+      269.83
+     ],
+     "chest_expected": [
+      509.8,
+      232.83
+     ],
+     "chest_pixels": [
+      509.93,
+      232.71
+     ],
+     "ncc": 0.861,
+     "pixel_flip": true,
+     "dt_ms": 52.6,
+     "ticks": 2,
+     "alpha": 0.21,
+     "cam": [
+      360.91,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1342,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 1,
+     "foot": [
+      495.33,
+      269.83
+     ],
+     "chest_expected": [
+      509.33,
+      232.83
+     ],
+     "chest_pixels": [
+      509.31,
+      232.91
+     ],
+     "ncc": 0.885,
+     "pixel_flip": true,
+     "dt_ms": 49.5,
+     "ticks": 1,
+     "alpha": 0.695,
+     "cam": [
+      367.53,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1343,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 1,
+     "foot": [
+      495.84,
+      269.83
+     ],
+     "chest_expected": [
+      509.84,
+      232.83
+     ],
+     "chest_pixels": [
+      509.96,
+      232.78
+     ],
+     "ncc": 0.89,
+     "pixel_flip": true,
+     "dt_ms": 49.3,
+     "ticks": 2,
+     "alpha": 0.174,
+     "cam": [
+      374.12,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1344,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 1,
+     "foot": [
+      496.11,
+      269.83
+     ],
+     "chest_expected": [
+      510.11,
+      232.83
+     ],
+     "chest_pixels": [
+      510.07,
+      232.91
+     ],
+     "ncc": 0.881,
+     "pixel_flip": true,
+     "dt_ms": 47.5,
+     "ticks": 1,
+     "alpha": 0.599,
+     "cam": [
+      380.48,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1345,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 1,
+     "foot": [
+      496.1,
+      269.83
+     ],
+     "chest_expected": [
+      510.1,
+      232.83
+     ],
+     "chest_pixels": [
+      510.01,
+      232.88
+     ],
+     "ncc": 0.907,
+     "pixel_flip": true,
+     "dt_ms": 45.8,
+     "ticks": 1,
+     "alpha": 0.961,
+     "cam": [
+      386.37,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1346,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 1,
+     "foot": [
+      496.16,
+      269.83
+     ],
+     "chest_expected": [
+      510.16,
+      232.83
+     ],
+     "chest_pixels": [
+      510.05,
+      232.89
+     ],
+     "ncc": 0.898,
+     "pixel_flip": true,
+     "dt_ms": 45.4,
+     "ticks": 2,
+     "alpha": 0.338,
+     "cam": [
+      392.35,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1347,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 1,
+     "foot": [
+      495.92,
+      269.83
+     ],
+     "chest_expected": [
+      509.92,
+      232.83
+     ],
+     "chest_pixels": [
+      509.93,
+      232.8
+     ],
+     "ncc": 0.919,
+     "pixel_flip": true,
+     "dt_ms": 51.2,
+     "ticks": 1,
+     "alpha": 0.874,
+     "cam": [
+      398.86,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1348,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 1,
+     "foot": [
+      496.38,
+      269.83
+     ],
+     "chest_expected": [
+      510.38,
+      232.83
+     ],
+     "chest_pixels": [
+      510.31,
+      232.74
+     ],
+     "ncc": 0.874,
+     "pixel_flip": true,
+     "dt_ms": 49,
+     "ticks": 2,
+     "alpha": 0.341,
+     "cam": [
+      405.35,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1349,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 1,
+     "foot": [
+      495.22,
+      269.83
+     ],
+     "chest_expected": [
+      509.22,
+      232.83
+     ],
+     "chest_pixels": [
+      509.2,
+      232.84
+     ],
+     "ncc": 0.948,
+     "pixel_flip": true,
+     "dt_ms": 44.2,
+     "ticks": 1,
+     "alpha": 0.67,
+     "cam": [
+      411.51,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1350,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 1,
+     "foot": [
+      495.36,
+      269.83
+     ],
+     "chest_expected": [
+      509.36,
+      232.83
+     ],
+     "chest_pixels": [
+      509.3,
+      232.8
+     ],
+     "ncc": 0.949,
+     "pixel_flip": true,
+     "dt_ms": 47,
+     "ticks": 2,
+     "alpha": 0.065,
+     "cam": [
+      417.58,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1351,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 1,
+     "foot": [
+      496.02,
+      269.83
+     ],
+     "chest_expected": [
+      510.02,
+      232.83
+     ],
+     "chest_pixels": [
+      510.06,
+      232.81
+     ],
+     "ncc": 0.921,
+     "pixel_flip": true,
+     "dt_ms": 42.5,
+     "ticks": 1,
+     "alpha": 0.352,
+     "cam": [
+      423.16,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1352,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 1,
+     "foot": [
+      495.62,
+      269.83
+     ],
+     "chest_expected": [
+      509.62,
+      232.83
+     ],
+     "chest_pixels": [
+      509.71,
+      232.67
+     ],
+     "ncc": 0.735,
+     "pixel_flip": true,
+     "dt_ms": 42.4,
+     "ticks": 1,
+     "alpha": 0.624,
+     "cam": [
+      428.66,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1353,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 1,
+     "foot": [
+      495.88,
+      269.83
+     ],
+     "chest_expected": [
+      509.88,
+      232.83
+     ],
+     "chest_pixels": [
+      509.99,
+      232.75
+     ],
+     "ncc": 0.901,
+     "pixel_flip": true,
+     "dt_ms": 47.5,
+     "ticks": 2,
+     "alpha": 0.046,
+     "cam": [
+      434.76,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1354,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 1,
+     "foot": [
+      495.53,
+      269.83
+     ],
+     "chest_expected": [
+      509.53,
+      232.83
+     ],
+     "chest_pixels": [
+      509.46,
+      232.99
+     ],
+     "ncc": 0.797,
+     "pixel_flip": true,
+     "dt_ms": 42.6,
+     "ticks": 1,
+     "alpha": 0.33,
+     "cam": [
+      440.57,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1355,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 1,
+     "foot": [
+      496.25,
+      269.83
+     ],
+     "chest_expected": [
+      510.25,
+      232.83
+     ],
+     "chest_pixels": [
+      510.18,
+      232.98
+     ],
+     "ncc": 0.819,
+     "pixel_flip": true,
+     "dt_ms": 43.4,
+     "ticks": 1,
+     "alpha": 0.632,
+     "cam": [
+      446.25,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1356,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 1,
+     "foot": [
+      496.32,
+      269.83
+     ],
+     "chest_expected": [
+      510.32,
+      232.83
+     ],
+     "chest_pixels": [
+      510.44,
+      232.63
+     ],
+     "ncc": 0.76,
+     "pixel_flip": true,
+     "dt_ms": 53.9,
+     "ticks": 2,
+     "alpha": 0.237,
+     "cam": [
+      452.5,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1357,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 1,
+     "foot": [
+      496.59,
+      269.83
+     ],
+     "chest_expected": [
+      510.59,
+      232.83
+     ],
+     "chest_pixels": [
+      510.62,
+      232.79
+     ],
+     "ncc": 0.897,
+     "pixel_flip": true,
+     "dt_ms": 47.1,
+     "ticks": 1,
+     "alpha": 0.662,
+     "cam": [
+      458.77,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1358,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 1,
+     "foot": [
+      496.9,
+      269.83
+     ],
+     "chest_expected": [
+      510.9,
+      232.83
+     ],
+     "chest_pixels": [
+      510.8,
+      232.89
+     ],
+     "ncc": 0.9,
+     "pixel_flip": true,
+     "dt_ms": 47.7,
+     "ticks": 2,
+     "alpha": 0.096,
+     "cam": [
+      465.04,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1359,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 1,
+     "foot": [
+      497.22,
+      269.83
+     ],
+     "chest_expected": [
+      511.22,
+      232.83
+     ],
+     "chest_pixels": [
+      511.28,
+      232.77
+     ],
+     "ncc": 0.852,
+     "pixel_flip": true,
+     "dt_ms": 48.1,
+     "ticks": 1,
+     "alpha": 0.533,
+     "cam": [
+      471.33,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1360,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 1,
+     "foot": [
+      496.93,
+      269.83
+     ],
+     "chest_expected": [
+      510.93,
+      232.83
+     ],
+     "chest_pixels": [
+      510.85,
+      232.78
+     ],
+     "ncc": 0.937,
+     "pixel_flip": true,
+     "dt_ms": 43.2,
+     "ticks": 1,
+     "alpha": 0.832,
+     "cam": [
+      477.47,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1361,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 1,
+     "foot": [
+      496.57,
+      269.83
+     ],
+     "chest_expected": [
+      510.57,
+      232.83
+     ],
+     "chest_pixels": [
+      510.65,
+      232.89
+     ],
+     "ncc": 0.92,
+     "pixel_flip": true,
+     "dt_ms": 42.8,
+     "ticks": 2,
+     "alpha": 0.113,
+     "cam": [
+      483.47,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1362,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 1,
+     "foot": [
+      496.67,
+      269.83
+     ],
+     "chest_expected": [
+      510.67,
+      232.83
+     ],
+     "chest_pixels": [
+      510.66,
+      232.84
+     ],
+     "ncc": 0.947,
+     "pixel_flip": true,
+     "dt_ms": 46.1,
+     "ticks": 1,
+     "alpha": 0.499,
+     "cam": [
+      489.49,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1363,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 1,
+     "foot": [
+      496.41,
+      269.83
+     ],
+     "chest_expected": [
+      510.41,
+      232.83
+     ],
+     "chest_pixels": [
+      510.49,
+      232.69
+     ],
+     "ncc": 0.748,
+     "pixel_flip": true,
+     "dt_ms": 44,
+     "ticks": 1,
+     "alpha": 0.804,
+     "cam": [
+      495.44,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1364,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 1,
+     "foot": [
+      496.6,
+      269.83
+     ],
+     "chest_expected": [
+      510.6,
+      232.83
+     ],
+     "chest_pixels": [
+      510.71,
+      232.74
+     ],
+     "ncc": 0.887,
+     "pixel_flip": true,
+     "dt_ms": 46.4,
+     "ticks": 2,
+     "alpha": 0.211,
+     "cam": [
+      501.46,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1365,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 1,
+     "foot": [
+      496.11,
+      269.83
+     ],
+     "chest_expected": [
+      510.11,
+      232.83
+     ],
+     "chest_pixels": [
+      510.11,
+      232.85
+     ],
+     "ncc": 0.909,
+     "pixel_flip": true,
+     "dt_ms": 49.3,
+     "ticks": 1,
+     "alpha": 0.69,
+     "cam": [
+      507.6,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 1366,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 1,
+     "foot": [
+      495.86,
+      269.83
+     ],
+     "chest_expected": [
+      509.86,
+      232.83
+     ],
+     "chest_pixels": [
+      509.96,
+      232.78
+     ],
+     "ncc": 0.89,
+     "pixel_flip": true,
+     "dt_ms": 43.7,
+     "ticks": 1,
+     "alpha": 0.998,
+     "cam": [
+      513.65,
+      146.83
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    }
+   ],
+   "world_travel_units": 4.9
+  },
+  "walk_left_arrow": {
+   "frames": 36,
+   "consecutive": true,
+   "gaps": [],
+   "ids": [
+    2575,
+    2610
+   ],
+   "fps_est": 21.3,
+   "measured": 33,
+   "pocket_rel_root_resid_game_px": {
+    "rms": 0.275,
+    "max": 0.733
+   },
+   "pocket_vs_expected_game_px": {
+    "rms": 0.119,
+    "max": 0.239
+   },
+   "reach_frames_excluded": 0,
+   "state_changes": 0,
+   "flip_changes": 0,
+   "states": [
+    "walk"
+   ],
+   "anims": [
+    "char/walk_a_3",
+    "char/walk_a_0",
+    "char/walk_a_1",
+    "char/walk_a_2"
+   ],
+   "flip_frames": 0,
+   "pixels_show_mirrored": 0,
+   "pixels_show_unmirrored": 33,
+   "per_frame": [
+    {
+     "frame_id": 2575,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 0,
+     "foot": [
+      463.34,
+      269.83
+     ],
+     "chest_expected": [
+      450.27,
+      232.83
+     ],
+     "chest_pixels": [
+      450.17,
+      232.94
+     ],
+     "ncc": 0.903,
+     "pixel_flip": false,
+     "dt_ms": 51.2,
+     "ticks": 2,
+     "alpha": 0.258,
+     "cam": [
+      453.35,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2576,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 0,
+     "foot": [
+      463.29,
+      269.83
+     ],
+     "chest_expected": [
+      450.05,
+      232.83
+     ],
+     "chest_pixels": [
+      450.07,
+      232.85
+     ],
+     "ncc": 0.944,
+     "pixel_flip": false,
+     "dt_ms": 45.8,
+     "ticks": 1,
+     "alpha": 0.632,
+     "cam": [
+      447.02,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2577,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 0,
+     "foot": [
+      463.26,
+      269.83
+     ],
+     "chest_expected": [
+      449.88,
+      232.83
+     ],
+     "chest_pixels": [
+      449.96,
+      232.79
+     ],
+     "ncc": 0.949,
+     "pixel_flip": false,
+     "dt_ms": 45.9,
+     "ticks": 2,
+     "alpha": 0.003,
+     "cam": [
+      440.8,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2578,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 0,
+     "foot": [
+      464,
+      269.83
+     ],
+     "chest_expected": [
+      450.51,
+      232.83
+     ],
+     "chest_pixels": [
+      450.6,
+      232.95
+     ],
+     "ncc": 0.85,
+     "pixel_flip": false,
+     "dt_ms": 47.1,
+     "ticks": 1,
+     "alpha": 0.425,
+     "cam": [
+      434.36,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2579,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 0,
+     "foot": [
+      464.11,
+      269.83
+     ],
+     "chest_expected": [
+      450.52,
+      232.83
+     ],
+     "chest_pixels": [
+      450.59,
+      232.95
+     ],
+     "ncc": 0.85,
+     "pixel_flip": false,
+     "dt_ms": 44.8,
+     "ticks": 1,
+     "alpha": 0.766,
+     "cam": [
+      428.32,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2580,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 0,
+     "foot": [
+      464.1,
+      269.83
+     ],
+     "chest_expected": [
+      450.44,
+      232.83
+     ],
+     "chest_pixels": [
+      450.54,
+      232.99
+     ],
+     "ncc": 0.795,
+     "pixel_flip": false,
+     "dt_ms": 45.5,
+     "ticks": 2,
+     "alpha": 0.131,
+     "cam": [
+      422.29,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2581,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 0,
+     "foot": [
+      463.91,
+      269.83
+     ],
+     "chest_expected": [
+      450.18,
+      232.83
+     ],
+     "chest_pixels": [
+      450.07,
+      232.76
+     ],
+     "ncc": 0.878,
+     "pixel_flip": false,
+     "dt_ms": 46.8,
+     "ticks": 1,
+     "alpha": 0.538,
+     "cam": [
+      416.06,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2582,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 0,
+     "foot": [
+      464.3,
+      269.83
+     ],
+     "chest_expected": [
+      450.52,
+      232.83
+     ],
+     "chest_pixels": [
+      450.59,
+      232.97
+     ],
+     "ncc": 0.829,
+     "pixel_flip": false,
+     "dt_ms": 42.5,
+     "ticks": 1,
+     "alpha": 0.813,
+     "cam": [
+      410.18,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2583,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 0,
+     "foot": [
+      463.61,
+      269.83
+     ],
+     "chest_expected": [
+      449.8,
+      232.83
+     ],
+     "chest_pixels": [
+      449.86,
+      232.96
+     ],
+     "ncc": 0.846,
+     "pixel_flip": false,
+     "dt_ms": 43.1,
+     "ticks": 2,
+     "alpha": 0.106,
+     "cam": [
+      404.53,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2584,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 0,
+     "foot": [
+      463.35,
+      269.83
+     ],
+     "chest_expected": [
+      449.51,
+      232.83
+     ],
+     "chest_pixels": [
+      449.45,
+      232.77
+     ],
+     "ncc": 0.86,
+     "pixel_flip": false,
+     "dt_ms": 47.7,
+     "ticks": 1,
+     "alpha": 0.528,
+     "cam": [
+      398.58,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2585,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 0,
+     "foot": [
+      463.7,
+      269.83
+     ],
+     "chest_expected": [
+      449.83,
+      232.83
+     ],
+     "chest_pixels": [
+      449.94,
+      232.9
+     ],
+     "ncc": 0.894,
+     "pixel_flip": false,
+     "dt_ms": 42.6,
+     "ticks": 1,
+     "alpha": 0.812,
+     "cam": [
+      392.67,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2586,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 0,
+     "foot": [
+      463.96,
+      269.83
+     ],
+     "chest_expected": [
+      450.07,
+      232.83
+     ],
+     "chest_pixels": [
+      450.06,
+      232.81
+     ],
+     "ncc": 0.92,
+     "pixel_flip": false,
+     "dt_ms": 43.5,
+     "ticks": 2,
+     "alpha": 0.117,
+     "cam": [
+      386.94,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2587,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 0,
+     "foot": [
+      463.63,
+      269.83
+     ],
+     "chest_expected": [
+      449.71,
+      232.83
+     ],
+     "chest_pixels": [
+      449.78,
+      232.75
+     ],
+     "ncc": 0.899,
+     "pixel_flip": false,
+     "dt_ms": 48,
+     "ticks": 1,
+     "alpha": 0.557,
+     "cam": [
+      380.84,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2588,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 0,
+     "foot": [
+      463.86,
+      269.83
+     ],
+     "chest_expected": [
+      449.93,
+      232.83
+     ],
+     "chest_pixels": [
+      449.98,
+      232.81
+     ],
+     "ncc": 0.95,
+     "pixel_flip": false,
+     "dt_ms": 43.7,
+     "ticks": 1,
+     "alpha": 0.868,
+     "cam": [
+      374.9,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2589,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 0,
+     "foot": [
+      463.98,
+      269.83
+     ],
+     "chest_expected": [
+      450.04,
+      232.83
+     ],
+     "chest_pixels": [
+      450.09,
+      232.84
+     ],
+     "ncc": 0.948,
+     "pixel_flip": false,
+     "dt_ms": 44.5,
+     "ticks": 2,
+     "alpha": 0.203,
+     "cam": [
+      368.98,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2590,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 0,
+     "foot": [
+      463.56,
+      269.83
+     ],
+     "chest_expected": [
+      449.6,
+      232.83
+     ],
+     "chest_pixels": [
+      449.54,
+      232.67
+     ],
+     "ncc": 0.734,
+     "pixel_flip": false,
+     "dt_ms": 49,
+     "ticks": 1,
+     "alpha": 0.664,
+     "cam": [
+      362.71,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2591,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 0,
+     "foot": [
+      464.35,
+      269.83
+     ],
+     "chest_expected": [
+      450.39,
+      232.83
+     ],
+     "chest_pixels": [
+      450.47,
+      233.01
+     ],
+     "ncc": 0.739,
+     "pixel_flip": false,
+     "dt_ms": 46.6,
+     "ticks": 2,
+     "alpha": 0.074,
+     "cam": [
+      356.44,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2592,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 0,
+     "foot": [
+      464.25,
+      269.83
+     ],
+     "chest_expected": [
+      450.28,
+      232.83
+     ],
+     "chest_pixels": [
+      450.14,
+      232.69
+     ],
+     "ncc": 0.816,
+     "pixel_flip": false,
+     "dt_ms": 46.3,
+     "ticks": 1,
+     "alpha": 0.46,
+     "cam": [
+      350.31,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2593,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 0,
+     "foot": [
+      463.83,
+      269.83
+     ],
+     "chest_expected": [
+      449.85,
+      232.83
+     ],
+     "chest_pixels": [
+      449.9,
+      232.94
+     ],
+     "ncc": 0.867,
+     "pixel_flip": false,
+     "dt_ms": 48.7,
+     "ticks": 1,
+     "alpha": 0.921,
+     "cam": [
+      343.81,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2594,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 0,
+     "foot": [
+      464.5,
+      269.83
+     ],
+     "chest_expected": [
+      450.51,
+      232.83
+     ],
+     "chest_pixels": [
+      450.59,
+      232.97
+     ],
+     "ncc": 0.829,
+     "pixel_flip": false,
+     "dt_ms": 63.1,
+     "ticks": 2,
+     "alpha": 0.814,
+     "cam": [
+      335.14,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2595,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 0,
+     "foot": [
+      463.94,
+      269.83
+     ],
+     "chest_expected": [
+      449.95,
+      232.83
+     ],
+     "chest_pixels": [
+      449.91,
+      232.87
+     ],
+     "ncc": 0.889,
+     "pixel_flip": false,
+     "dt_ms": 49.6,
+     "ticks": 2,
+     "alpha": 0.305,
+     "cam": [
+      328.58,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2596,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 0,
+     "foot": [
+      464.61,
+      269.83
+     ],
+     "chest_expected": [
+      450.63,
+      232.83
+     ],
+     "chest_pixels": [
+      450.72,
+      232.88
+     ],
+     "ncc": 0.904,
+     "pixel_flip": false,
+     "dt_ms": 48.5,
+     "ticks": 1,
+     "alpha": 0.742,
+     "cam": [
+      322.09,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2597,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 0,
+     "foot": [
+      464.83,
+      269.83
+     ],
+     "chest_expected": [
+      450.84,
+      232.83
+     ],
+     "chest_pixels": [
+      450.82,
+      232.81
+     ],
+     "ncc": 0.921,
+     "pixel_flip": false,
+     "dt_ms": 58.5,
+     "ticks": 2,
+     "alpha": 0.512,
+     "cam": [
+      314.48,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2598,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 0,
+     "foot": [
+      464.93,
+      269.83
+     ],
+     "chest_expected": [
+      450.93,
+      232.83
+     ],
+     "chest_pixels": [
+      450.88,
+      232.78
+     ],
+     "ncc": 0.897,
+     "pixel_flip": false,
+     "dt_ms": 44.7,
+     "ticks": 1,
+     "alpha": 0.853,
+     "cam": [
+      308.12,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2599,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 0,
+     "foot": [
+      464.59,
+      269.84
+     ],
+     "chest_expected": [
+      450.6,
+      232.84
+     ],
+     "chest_pixels": [
+      450.66,
+      232.79
+     ],
+     "ncc": 0.939,
+     "pixel_flip": false,
+     "dt_ms": 48,
+     "ticks": 2,
+     "alpha": 0.293,
+     "cam": [
+      301.76,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2600,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 0,
+     "foot": [
+      464.91,
+      269.84
+     ],
+     "chest_expected": [
+      450.92,
+      232.84
+     ],
+     "chest_pixels": [
+      450.91,
+      232.87
+     ],
+     "ncc": 0.926,
+     "pixel_flip": false,
+     "dt_ms": 42.9,
+     "ticks": 1,
+     "alpha": 0.583,
+     "cam": [
+      295.6,
+      146.83
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2601,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 0,
+     "foot": [
+      464.76,
+      269.84
+     ],
+     "chest_expected": [
+      450.77,
+      232.84
+     ],
+     "chest_pixels": [
+      450.8,
+      232.83
+     ],
+     "ncc": 0.95,
+     "pixel_flip": false,
+     "dt_ms": 46.6,
+     "ticks": 1,
+     "alpha": 0.981,
+     "cam": [
+      289.56,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2602,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 0,
+     "foot": [
+      465.1,
+      269.84
+     ],
+     "chest_expected": [
+      451.1,
+      232.84
+     ],
+     "chest_pixels": [
+      451.04,
+      232.67
+     ],
+     "ncc": 0.735,
+     "pixel_flip": false,
+     "dt_ms": 43.4,
+     "ticks": 2,
+     "alpha": 0.268,
+     "cam": [
+      284.24,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2603,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 0,
+     "foot": [
+      464.9,
+      269.84
+     ],
+     "chest_expected": [
+      450.9,
+      232.84
+     ],
+     "chest_pixels": [
+      450.78,
+      232.74
+     ],
+     "ncc": 0.888,
+     "pixel_flip": false,
+     "dt_ms": 46.4,
+     "ticks": 1,
+     "alpha": 0.678,
+     "cam": [
+      278.27,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2604,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 0,
+     "foot": [
+      464.8,
+      269.84
+     ],
+     "chest_expected": [
+      450.8,
+      232.84
+     ],
+     "chest_pixels": [
+      450.72,
+      232.78
+     ],
+     "ncc": 0.92,
+     "pixel_flip": false,
+     "dt_ms": 46.4,
+     "ticks": 2,
+     "alpha": 0.064,
+     "cam": [
+      272.32,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2605,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 0,
+     "foot": [
+      464.57,
+      269.84
+     ],
+     "chest_expected": [
+      450.57,
+      232.84
+     ],
+     "chest_pixels": [
+      450.63,
+      232.95
+     ],
+     "ncc": 0.854,
+     "pixel_flip": false,
+     "dt_ms": 47,
+     "ticks": 1,
+     "alpha": 0.48,
+     "cam": [
+      266.21,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2606,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 0,
+     "foot": [
+      464.03,
+      269.84
+     ],
+     "chest_expected": [
+      450.03,
+      232.84
+     ],
+     "chest_pixels": [
+      449.97,
+      232.83
+     ],
+     "ncc": 0.9,
+     "pixel_flip": false,
+     "dt_ms": 42.1,
+     "ticks": 1,
+     "alpha": 0.74,
+     "cam": [
+      260.83,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2607,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 0,
+     "foot": [
+      464.44,
+      269.84
+     ],
+     "chest_expected": [
+      450.44,
+      232.84
+     ],
+     "chest_pixels": [
+      450.31,
+      232.64
+     ],
+     "ncc": 0.76,
+     "pixel_flip": false,
+     "dt_ms": 50.3,
+     "ticks": 2,
+     "alpha": 0.237,
+     "cam": [
+      254.37,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2608,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 0,
+     "foot": [
+      463.88,
+      269.84
+     ],
+     "chest_expected": [
+      449.88,
+      232.84
+     ],
+     "chest_pixels": [
+      449.97,
+      232.93
+     ],
+     "ncc": 0.915,
+     "pixel_flip": false,
+     "dt_ms": 41.7,
+     "ticks": 1,
+     "alpha": 0.5,
+     "cam": [
+      248.73,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2609,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 0,
+     "foot": [
+      463.8,
+      269.84
+     ],
+     "chest_expected": [
+      449.8,
+      232.84
+     ],
+     "chest_pixels": [
+      449.92,
+      232.95
+     ],
+     "ncc": 0.893,
+     "pixel_flip": false,
+     "dt_ms": 46.2,
+     "ticks": 1,
+     "alpha": 0.883,
+     "cam": [
+      242.67,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 2610,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 0,
+     "foot": [
+      464.18,
+      269.84
+     ],
+     "chest_expected": [
+      450.18,
+      232.84
+     ],
+     "chest_pixels": [
+      450.13,
+      232.83
+     ],
+     "ncc": 0.885,
+     "pixel_flip": false,
+     "dt_ms": 50.1,
+     "ticks": 2,
+     "alpha": 0.386,
+     "cam": [
+      236.34,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    }
+   ],
+   "world_travel_units": 4.9
+  },
+  "reversal_right_to_left": {
+   "frames": 40,
+   "consecutive": true,
+   "gaps": [],
+   "ids": [
+    3806,
+    3845
+   ],
+   "fps_est": 21.4,
+   "measured": 39,
+   "pocket_rel_root_resid_game_px": {
+    "rms": 5.813,
+    "max": 21.437
+   },
+   "pocket_vs_expected_game_px": {
+    "rms": 0.135,
+    "max": 0.225
+   },
+   "reach_frames_excluded": 0,
+   "state_changes": 0,
+   "flip_changes": 1,
+   "states": [
+    "walk"
+   ],
+   "anims": [
+    "char/walk_a_2",
+    "char/walk_a_3",
+    "char/walk_a_0",
+    "char/walk_a_1"
+   ],
+   "flip_frames": 7,
+   "pixels_show_mirrored": 7,
+   "pixels_show_unmirrored": 32,
+   "per_frame": [
+    {
+     "frame_id": 3806,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 1,
+     "foot": [
+      494.79,
+      269.84
+     ],
+     "chest_expected": [
+      505.67,
+      232.84
+     ],
+     "chest_pixels": [
+      505.56,
+      232.89
+     ],
+     "ncc": 0.894,
+     "pixel_flip": true,
+     "dt_ms": 39.1,
+     "ticks": 2,
+     "alpha": 0.115,
+     "cam": [
+      255.55,
+      146.84
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3807,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 1,
+     "foot": [
+      495.82,
+      269.84
+     ],
+     "chest_expected": [
+      507.26,
+      232.84
+     ],
+     "chest_pixels": [
+      507.17,
+      232.76
+     ],
+     "ncc": 0.92,
+     "pixel_flip": true,
+     "dt_ms": 45.6,
+     "ticks": 1,
+     "alpha": 0.486,
+     "cam": [
+      261.24,
+      146.84
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3808,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 1,
+     "foot": [
+      496.1,
+      269.84
+     ],
+     "chest_expected": [
+      508,
+      232.84
+     ],
+     "chest_pixels": [
+      507.92,
+      232.75
+     ],
+     "ncc": 0.923,
+     "pixel_flip": true,
+     "dt_ms": 47.6,
+     "ticks": 1,
+     "alpha": 0.914,
+     "cam": [
+      267.08,
+      146.84
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3809,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 1,
+     "foot": [
+      495.95,
+      269.84
+     ],
+     "chest_expected": [
+      508.22,
+      232.84
+     ],
+     "chest_pixels": [
+      508.29,
+      232.93
+     ],
+     "ncc": 0.893,
+     "pixel_flip": true,
+     "dt_ms": 44.4,
+     "ticks": 2,
+     "alpha": 0.243,
+     "cam": [
+      272.93,
+      146.84
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3810,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 1,
+     "foot": [
+      495.66,
+      269.83
+     ],
+     "chest_expected": [
+      508.24,
+      232.83
+     ],
+     "chest_pixels": [
+      508.36,
+      232.69
+     ],
+     "ncc": 0.816,
+     "pixel_flip": true,
+     "dt_ms": 43.6,
+     "ticks": 1,
+     "alpha": 0.542,
+     "cam": [
+      278.74,
+      146.84
+     ],
+     "cmd": [
+      1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3811,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 1,
+     "foot": [
+      492.68,
+      269.83
+     ],
+     "chest_expected": [
+      505.51,
+      232.83
+     ],
+     "chest_pixels": [
+      505.56,
+      232.79
+     ],
+     "ncc": 0.924,
+     "pixel_flip": true,
+     "dt_ms": 50.6,
+     "ticks": 2,
+     "alpha": 0.072,
+     "cam": [
+      283.54,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 3812,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 1,
+     "foot": [
+      489.68,
+      269.83
+     ],
+     "chest_expected": [
+      502.72,
+      232.83
+     ],
+     "chest_pixels": [
+      502.63,
+      232.91
+     ],
+     "ncc": 0.866,
+     "pixel_flip": true,
+     "dt_ms": 43,
+     "ticks": 1,
+     "alpha": 0.362,
+     "cam": [
+      287.05,
+      146.84
+     ],
+     "cmd": [
+      0,
+      0
+     ]
+    },
+    {
+     "frame_id": 3813,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 0,
+     "foot": [
+      483.7,
+      269.84
+     ],
+     "chest_expected": [
+      491.93,
+      232.84
+     ],
+     "chest_pixels": [
+      491.92,
+      232.82
+     ],
+     "ncc": 0.919,
+     "pixel_flip": false,
+     "dt_ms": 51.5,
+     "ticks": 1,
+     "alpha": 0.904,
+     "cam": [
+      288.56,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3814,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 0,
+     "foot": [
+      478.31,
+      269.84
+     ],
+     "chest_expected": [
+      482.38,
+      232.84
+     ],
+     "chest_pixels": [
+      482.26,
+      232.74
+     ],
+     "ncc": 0.902,
+     "pixel_flip": false,
+     "dt_ms": 48.2,
+     "ticks": 2,
+     "alpha": 0.356,
+     "cam": [
+      287.93,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3815,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 0,
+     "foot": [
+      474.51,
+      269.84
+     ],
+     "chest_expected": [
+      475.36,
+      232.84
+     ],
+     "chest_pixels": [
+      475.41,
+      232.93
+     ],
+     "ncc": 0.874,
+     "pixel_flip": false,
+     "dt_ms": 44.2,
+     "ticks": 1,
+     "alpha": 0.676,
+     "cam": [
+      285.95,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3816,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 0,
+     "foot": [
+      471.79,
+      269.84
+     ],
+     "chest_expected": [
+      470,
+      232.84
+     ],
+     "chest_pixels": [
+      470.07,
+      232.98
+     ],
+     "ncc": 0.819,
+     "pixel_flip": false,
+     "dt_ms": 43.2,
+     "ticks": 1,
+     "alpha": 0.975,
+     "cam": [
+      282.96,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3817,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 0,
+     "foot": [
+      469.36,
+      269.84
+     ],
+     "chest_expected": [
+      465.26,
+      232.84
+     ],
+     "chest_pixels": [
+      465.13,
+      232.71
+     ],
+     "ncc": 0.849,
+     "pixel_flip": false,
+     "dt_ms": 48.8,
+     "ticks": 2,
+     "alpha": 0.436,
+     "cam": [
+      278.85,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3818,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 0,
+     "foot": [
+      468.48,
+      269.84
+     ],
+     "chest_expected": [
+      462.6,
+      232.84
+     ],
+     "chest_pixels": [
+      462.7,
+      232.89
+     ],
+     "ncc": 0.898,
+     "pixel_flip": false,
+     "dt_ms": 44.9,
+     "ticks": 1,
+     "alpha": 0.774,
+     "cam": [
+      274.42,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3819,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 0,
+     "foot": [
+      466.76,
+      269.84
+     ],
+     "chest_expected": [
+      459.42,
+      232.84
+     ],
+     "chest_pixels": [
+      459.53,
+      232.95
+     ],
+     "ncc": 0.818,
+     "pixel_flip": false,
+     "dt_ms": 43,
+     "ticks": 2,
+     "alpha": 0.073,
+     "cam": [
+      269.65,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3820,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 0,
+     "foot": [
+      466.07,
+      269.84
+     ],
+     "chest_expected": [
+      457.43,
+      232.84
+     ],
+     "chest_pixels": [
+      457.49,
+      232.85
+     ],
+     "ncc": 0.917,
+     "pixel_flip": false,
+     "dt_ms": 50.6,
+     "ticks": 1,
+     "alpha": 0.594,
+     "cam": [
+      264.01,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3821,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 0,
+     "foot": [
+      465.97,
+      269.84
+     ],
+     "chest_expected": [
+      456.34,
+      232.84
+     ],
+     "chest_pixels": [
+      456.29,
+      232.98
+     ],
+     "ncc": 0.87,
+     "pixel_flip": false,
+     "dt_ms": 46.3,
+     "ticks": 1,
+     "alpha": 0.98,
+     "cam": [
+      258.46,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3822,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 0,
+     "foot": [
+      465.24,
+      269.84
+     ],
+     "chest_expected": [
+      454.82,
+      232.84
+     ],
+     "chest_pixels": [
+      454.73,
+      233.02
+     ],
+     "ncc": 0.891,
+     "pixel_flip": false,
+     "dt_ms": 43.4,
+     "ticks": 2,
+     "alpha": 0.282,
+     "cam": [
+      252.95,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3823,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 0,
+     "foot": [
+      465.01,
+      269.84
+     ],
+     "chest_expected": [
+      453.93,
+      232.84
+     ],
+     "chest_pixels": [
+      453.86,
+      232.95
+     ],
+     "ncc": 0.924,
+     "pixel_flip": false,
+     "dt_ms": 47.2,
+     "ticks": 1,
+     "alpha": 0.698,
+     "cam": [
+      247.21,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3824,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 0,
+     "foot": [
+      465.35,
+      269.84
+     ],
+     "chest_expected": [
+      453.73,
+      232.84
+     ],
+     "chest_pixels": [
+      453.69,
+      232.8
+     ],
+     "ncc": 0.922,
+     "pixel_flip": false,
+     "dt_ms": 43.2,
+     "ticks": 1,
+     "alpha": 0.985,
+     "cam": [
+      241.48,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3825,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 0,
+     "foot": [
+      464.66,
+      269.84
+     ],
+     "chest_expected": [
+      452.61,
+      232.84
+     ],
+     "chest_pixels": [
+      452.54,
+      232.69
+     ],
+     "ncc": 0.732,
+     "pixel_flip": false,
+     "dt_ms": 42.8,
+     "ticks": 2,
+     "alpha": 0.278,
+     "cam": [
+      235.77,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3826,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 0,
+     "foot": [
+      464.33,
+      269.84
+     ],
+     "chest_expected": [
+      451.9,
+      232.84
+     ],
+     "chest_pixels": [
+      452,
+      233.01
+     ],
+     "ncc": 0.759,
+     "pixel_flip": false,
+     "dt_ms": 55.4,
+     "ticks": 1,
+     "alpha": 0.943,
+     "cam": [
+      229.25,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3827,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 0,
+     "foot": [
+      463.84,
+      269.84
+     ],
+     "chest_expected": [
+      451.1,
+      232.84
+     ],
+     "chest_pixels": [
+      450.94,
+      232.68
+     ],
+     "ncc": 0.819,
+     "pixel_flip": false,
+     "dt_ms": 49.3,
+     "ticks": 2,
+     "alpha": 0.419,
+     "cam": [
+      222.71,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3828,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 0,
+     "foot": [
+      463.93,
+      269.84
+     ],
+     "chest_expected": [
+      450.95,
+      232.84
+     ],
+     "chest_pixels": [
+      450.82,
+      232.76
+     ],
+     "ncc": 0.878,
+     "pixel_flip": false,
+     "dt_ms": 44.7,
+     "ticks": 1,
+     "alpha": 0.763,
+     "cam": [
+      216.64,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3829,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 0,
+     "foot": [
+      464.25,
+      269.84
+     ],
+     "chest_expected": [
+      451.07,
+      232.84
+     ],
+     "chest_pixels": [
+      450.92,
+      232.69
+     ],
+     "ncc": 0.827,
+     "pixel_flip": false,
+     "dt_ms": 50.6,
+     "ticks": 2,
+     "alpha": 0.281,
+     "cam": [
+      210.18,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3830,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 0,
+     "foot": [
+      464.47,
+      269.84
+     ],
+     "chest_expected": [
+      451.13,
+      232.84
+     ],
+     "chest_pixels": [
+      451.25,
+      232.99
+     ],
+     "ncc": 0.815,
+     "pixel_flip": false,
+     "dt_ms": 44.1,
+     "ticks": 1,
+     "alpha": 0.595,
+     "cam": [
+      204.09,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3831,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 0,
+     "foot": [
+      464.5,
+      269.84
+     ],
+     "chest_expected": [
+      451.03,
+      232.84
+     ],
+     "chest_pixels": [
+      450.97,
+      232.81
+     ],
+     "ncc": 0.841,
+     "pixel_flip": false,
+     "dt_ms": 45,
+     "ticks": 1,
+     "alpha": 0.951,
+     "cam": [
+      197.72,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3832,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 0,
+     "foot": [
+      465.18,
+      269.84
+     ],
+     "chest_expected": [
+      451.6,
+      232.84
+     ],
+     "chest_pixels": [
+      451.59,
+      232.84
+     ],
+     "ncc": 0.904,
+     "pixel_flip": false,
+     "dt_ms": 47.8,
+     "ticks": 2,
+     "alpha": 0.388,
+     "cam": [
+      191.36,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3833,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 0,
+     "foot": [
+      465.37,
+      269.84
+     ],
+     "chest_expected": [
+      451.71,
+      232.84
+     ],
+     "chest_pixels": [
+      451.62,
+      232.97
+     ],
+     "ncc": 0.92,
+     "pixel_flip": false,
+     "dt_ms": 44,
+     "ticks": 1,
+     "alpha": 0.708,
+     "cam": [
+      185.16,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3834,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 0,
+     "foot": [
+      465.17,
+      269.84
+     ],
+     "chest_expected": [
+      451.44,
+      232.84
+     ],
+     "chest_pixels": [
+      451.5,
+      232.83
+     ],
+     "ncc": 0.949,
+     "pixel_flip": false,
+     "dt_ms": 47.1,
+     "ticks": 2,
+     "alpha": 0.118,
+     "cam": [
+      179.31,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3835,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 0,
+     "foot": [
+      464.95,
+      269.84
+     ],
+     "chest_expected": [
+      451.17,
+      232.84
+     ],
+     "chest_pixels": [
+      451.26,
+      232.78
+     ],
+     "ncc": 0.887,
+     "pixel_flip": false,
+     "dt_ms": 47,
+     "ticks": 1,
+     "alpha": 0.531,
+     "cam": [
+      173.36,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3836,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 0,
+     "foot": [
+      464.86,
+      269.84
+     ],
+     "chest_expected": [
+      451.05,
+      232.84
+     ],
+     "chest_pixels": [
+      450.94,
+      232.71
+     ],
+     "ncc": 0.789,
+     "pixel_flip": false,
+     "dt_ms": 46.5,
+     "ticks": 1,
+     "alpha": 0.914,
+     "cam": [
+      167.37,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3837,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 0,
+     "foot": [
+      464.01,
+      269.84
+     ],
+     "chest_expected": [
+      450.16,
+      232.84
+     ],
+     "chest_pixels": [
+      450.03,
+      232.74
+     ],
+     "ncc": 0.887,
+     "pixel_flip": false,
+     "dt_ms": 51.5,
+     "ticks": 2,
+     "alpha": 0.471,
+     "cam": [
+      161.14,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3838,
+     "state": "walk",
+     "anim": "char/walk_a_0",
+     "flip": 0,
+     "foot": [
+      463.77,
+      269.84
+     ],
+     "chest_expected": [
+      449.89,
+      232.84
+     ],
+     "chest_pixels": [
+      449.89,
+      232.84
+     ],
+     "ncc": 0.91,
+     "pixel_flip": false,
+     "dt_ms": 47.3,
+     "ticks": 1,
+     "alpha": 0.89,
+     "cam": [
+      154.9,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3839,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 0,
+     "foot": [
+      463.86,
+      269.84
+     ],
+     "chest_expected": [
+      449.95,
+      232.84
+     ],
+     "chest_pixels": [
+      449.91,
+      232.87
+     ],
+     "ncc": 0.889,
+     "pixel_flip": false,
+     "dt_ms": 44.9,
+     "ticks": 2,
+     "alpha": 0.234,
+     "cam": [
+      148.8,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3840,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 0,
+     "foot": [
+      464.08,
+      269.84
+     ],
+     "chest_expected": [
+      450.16,
+      232.84
+     ],
+     "chest_pixels": [
+      450.06,
+      232.76
+     ],
+     "ncc": 0.882,
+     "pixel_flip": false,
+     "dt_ms": 51.2,
+     "ticks": 1,
+     "alpha": 0.773,
+     "cam": [
+      142.47,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3841,
+     "state": "walk",
+     "anim": "char/walk_a_1",
+     "flip": 0,
+     "foot": [
+      463.85,
+      269.84
+     ],
+     "chest_expected": [
+      449.92,
+      232.84
+     ],
+     "chest_pixels": [
+      449.94,
+      232.91
+     ],
+     "ncc": 0.885,
+     "pixel_flip": false,
+     "dt_ms": 47.2,
+     "ticks": 2,
+     "alpha": 0.189,
+     "cam": [
+      136.17,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3842,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 0,
+     "foot": [
+      463.86,
+      269.84
+     ],
+     "chest_expected": [
+      449.91,
+      232.84
+     ],
+     "chest_pixels": [
+      450,
+      232.91
+     ],
+     "ncc": 0.916,
+     "pixel_flip": false,
+     "dt_ms": 45.7,
+     "ticks": 1,
+     "alpha": 0.551,
+     "cam": [
+      129.95,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3843,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 0,
+     "foot": [
+      463.74,
+      269.84
+     ],
+     "chest_expected": [
+      449.78,
+      232.84
+     ],
+     "chest_pixels": [
+      449.9,
+      232.96
+     ],
+     "ncc": 0.888,
+     "pixel_flip": false,
+     "dt_ms": 46.1,
+     "ticks": 1,
+     "alpha": 0.943,
+     "cam": [
+      123.72,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3844,
+     "state": "walk",
+     "anim": "char/walk_a_2",
+     "flip": 0,
+     "foot": [
+      463.92,
+      269.84
+     ],
+     "chest_expected": [
+      449.95,
+      232.84
+     ],
+     "chest_pixels": [
+      450.01,
+      232.9
+     ],
+     "ncc": 0.917,
+     "pixel_flip": false,
+     "dt_ms": 44.1,
+     "ticks": 2,
+     "alpha": 0.266,
+     "cam": [
+      117.68,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    },
+    {
+     "frame_id": 3845,
+     "state": "walk",
+     "anim": "char/walk_a_3",
+     "flip": 0,
+     "foot": [
+      464.15,
+      269.84
+     ],
+     "chest_expected": [
+      450.18,
+      232.84
+     ],
+     "chest_pixels": [
+      450.09,
+      232.92
+     ],
+     "ncc": 0.932,
+     "pixel_flip": false,
+     "dt_ms": 43.8,
+     "ticks": 1,
+     "alpha": 0.577,
+     "cam": [
+      111.72,
+      146.84
+     ],
+     "cmd": [
+      -1,
+      0
+     ]
+    }
+   ],
+   "pocket_step_vs_root_game_px": {
+    "rms": 1.42,
+    "max": 4.74,
+    "worst_ratio_to_allowed": 0.55
+   }
+  },
+  "mouse_stick_right": {
+   "consecutive": true,
+   "resid_rms": 0.158,
+   "resid_max": 0.27,
+   "flips": [
+    1
+   ],
+   "states": [
+    "walk"
+   ]
+  },
+  "mouse_stick_left": {
+   "consecutive": true,
+   "resid_rms": 0.149,
+   "resid_max": 0.231,
+   "flips": [
+    0
+   ],
+   "states": [
+    "walk"
+   ]
+  }
+ },
+ "first_state": {
+  "area": "farm_1",
+  "view": [
+   960,
+   540
+  ]
+ },
+ "results": [
+  {
+   "ok": true,
+   "what": "idle: 36 genuinely consecutive rendered frames (ids 96..131)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "idle: the pocket was found on the rendered pixels in 36/36 frames",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "idle: pocket-to-root residual RMS 0.03 / max 0.05 game px (<= 1.0 / 2.0)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "idle: no key -> idle",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_right_arrow: 36 genuinely consecutive rendered frames (ids 1331..1366)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_right_arrow: the pocket was found on the rendered pixels in 34/36 frames",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_right_arrow: pocket-to-root residual RMS 0.12 / max 0.21 game px (<= 1.0 / 2.0)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_right_arrow: steady movement stays 'walk' (state changes 0, travelled 4.9 units)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_right_arrow: the sprite is mirrored (character faces right)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_right_arrow: the RENDERED PIXELS show the character facing right (34 mirrored / 0 unmirrored frames; the art faces left, so right = mirrored)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_left_arrow: 36 genuinely consecutive rendered frames (ids 2575..2610)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_left_arrow: the pocket was found on the rendered pixels in 33/36 frames",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_left_arrow: pocket-to-root residual RMS 0.27 / max 0.73 game px (<= 1.0 / 2.0)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_left_arrow: steady movement stays 'walk' (state changes 0, travelled 4.9 units)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_left_arrow: the sprite is unmirrored (character faces left)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_left_arrow: the RENDERED PIXELS show the character facing left (0 mirrored / 33 unmirrored frames; the art faces left, so right = mirrored)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "reversal_right_to_left: 40 genuinely consecutive rendered frames (ids 3806..3845)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "reversal_right_to_left: the pocket was found on the rendered pixels in 39/40 frames",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "reversal_right_to_left: the turn happened (1 flip)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "reversal_right_to_left: the pocket glides across the turn (max frame step 4.74 game px; worst ratio to the allowed step for that frame's duration 0.55 <= 1; an unblended mirror jump would be ~28 px in one frame)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "mouse_stick_right: consecutive rendered frames",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "mouse_stick_right: facing right, steady 'walk'",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "mouse_stick_right: pocket residual RMS 0.16 / max 0.27 game px",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "mouse_stick_left: consecutive rendered frames",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "mouse_stick_left: facing left, steady 'walk'",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "mouse_stick_left: pocket residual RMS 0.15 / max 0.23 game px",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "HUD: wallet and Upgrade are visible top-right in the tutorial (area farm_1)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "no console/page errors",
+   "detail": ""
+  }
+ ]
+}
