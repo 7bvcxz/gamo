@@ -646,3 +646,6 @@ GitHub 이슈 "Windup Step NN"(#94~)으로 진행하는 새 게임. 잊힌 양�
 
 ## quadrillion-corn Step 24 (#192) — v0.1.8
 처리량 곡선 측정 도구와 재가격(초반 회수 5~15분), 후반 도구 위력 상향, 적대적 대형 공격 시험 35개. 한계: 후반 회수 시간·카메라 흔들림·전용 효과음 미완.
+
+## quadrillion-corn Step 25 (#193, partial) — v0.1.9
+GridPack v03에서 도구 아이콘(02_tool_icons) 10종을 Tools 탭에 통합(해시·셀 검증 PASS). 월드 스프라이트·캐릭터·건물 등 나머지는 미통합(문서에 이유).

@@ -98,3 +98,11 @@ godot --headless --path quadrillion-corn --script res://tools/art/overlay.gd -- 
 - 통합: 로봇 3역할 × 빈/적재(FxLayer, 실제 적재 상태·이동 방향 반전), 팝콘 기계 대기/가동, 시즈닝 기계(재능 보유 시). 프리미티브는 폴백.
 - 유지/보류(추적 중인 공백): 울타리·문(충돌 정렬 선 벽), 4방향 농부(Step 19 유지), 도구·바구니·나무·장식·지면(등각 사전 투영 타일은 탑다운에 부적합). 가동 프레임이 FxLayer에서 그려져 플레이어를 가릴 수 있음. 10프레임 연속 검증은 아직 없음.
 - 검증: test_art 153, Playability Gate 전체 PASS(v0.1.4), 스크린샷 `evidence/step20/`.
+
+## Step 25 (art) — GridPack v03 도구 아이콘 통합 (v0.1.9)
+- 출처: Drive `06_Gamo/01_QuadrillionCorn/QC_GridPack_v03.zip`(7,497,815 B), manifest v03 "normalized candidates; in-engine validation pending". rclone(`gdrive:`)으로 내려받음(공개 링크는 로그인 페이지만 반환).
+- **채택**: `02_tool_icons.png`(512x384, 셀 128x128, 11개) → `assets/art/gridpack/` + 매니페스트 발췌 `tool_icons.json`(출처·해시·콘텐츠 사각형). Tools 탭 카드의 아이콘으로 사용(손 제외 10개; Hand는 카드가 없음). 도구 ID→아이콘 ID 매핑은 `Hud.ICON_ID`. 그려진 픽셀 영역(content_rect)만 비율 유지로 맞춰 그림(늘리지 않음), 128→약 44px 축소이므로 mipmaps + LINEAR_WITH_MIPMAPS(HUD 캔버스). 살 수 없는 도구는 투명도 55%.
+- 검증: `tools/art/check_gridpack.gd` — 파일 SHA-256, 아틀라스 크기, 셀별 콘텐츠 경계=매니페스트(1~2px 허용; giant_bomb 1px 차이), 투명 여백 ≥ 7, 셀 밖으로 번짐 없음 → PASS(11/11).
+- **미채택(보류) 및 이유**: `03_handheld_tools`/`04_large_tools`(월드 스프라이트) — 손 잡는 지점(grip)·방향·구운 효과 주석이 없고 Step 19 가슴 앵커와 맞춰야 하므로 이번에는 기존 절차적 손 그림/효과 유지(Step 23). `01_character_*`(포즈 후보, 바구니 구움·방향 미검증), `05_crop_states`(흙 구움), `11_projected_tiles_REFERENCE`(참고 전용), `12_robots`, `13~16`(공장/물류/건물/소품), `17_fx`, `06`~`10`, `07` — 이번 단계에서 통합·검증하지 않음(현재 더 나은/검증된 에셋 유지).
+- 한계: 실기기 시험 없음. 월드 스케일(960x540 논리 해상도에서 카테고리별 크기) 검증은 아이콘(UI)에 한정. 팩 전체 통합은 미완.
+

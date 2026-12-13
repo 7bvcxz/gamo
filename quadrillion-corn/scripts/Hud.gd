@@ -70,6 +70,7 @@ func _ready() -> void:
 	_font = ThemeDB.fallback_font
 	_canvas = HudCanvas.new()
 	_canvas.hud = self
+	_canvas.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS      # the tool icons are stored at 2 texels per game pixel and drawn smaller
 	add_child(_canvas)
 	get_viewport().size_changed.connect(_on_resize)
 	layout()
@@ -898,6 +899,24 @@ func _tool_text(t: Dictionary) -> String:
 	return "  ".join(parts)
 
 
+## Step 25: the tool icons come from the GridPack atlas (assets/art/gridpack, verified by tools/art/check_gridpack.gd). tool id -> manifest sprite id.
+const ICON_ID := {"pitchfork": "pitchfork", "rake": "rake", "knife": "knife", "boomerang": "boomerang", "vacuum": "vacuum_cleaner", "grenade": "grenade_launcher",
+	"cannon": "cannon", "laser": "laser_cannon", "airstrike": "airstrike", "giant_bomb": "giant_bomb"}
+var _icon_tex: Texture2D = null
+var _icon_rects: Dictionary = {}
+
+
+func _icon_of(tool_id: String) -> Rect2:
+	if _icon_tex == null:
+		_icon_tex = load("res://assets/art/gridpack/02_tool_icons.png")
+		var man: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/gridpack/tool_icons.json"))
+		if typeof(man) == TYPE_DICTIONARY:
+			for s: Dictionary in man["sprites"]:
+				var cr: Array = s["content_rect"]
+				_icon_rects[String(s["id"])] = Rect2(float(cr[0]), float(cr[1]), float(cr[2]), float(cr[3]))     # the drawn pixels only (the cell's margin is skipped)
+	return _icon_rects.get(String(ICON_ID.get(tool_id, "")), Rect2())
+
+
 ## One tool: its name and slot, what it adds, and its state -- the price while it can be bought (green outline when the wallet
 ## can pay), OWNED (tap to equip), or EQUIPPED (tap to put the hand back).
 func _paint_tool(c: Node2D, k: int) -> void:
@@ -912,12 +931,20 @@ func _paint_tool(c: Node2D, k: int) -> void:
 	HudStyle.draw_box(c, r.grow(2.0 * flash), HudStyle.BUTTON_BOX if on else (HudStyle.BUTTON_OFF_BOX if owned else HudStyle.PANEL_BOX))
 	var ink: Color = Color.WHITE if on else HudStyle.INK
 	var dim: Color = Color(1, 1, 1, 0.85) if on else HudStyle.INK_DIM
-	HudStyle.draw_text(c, _font, Vector2(r.position.x + 9.0, r.position.y + 15.0), t["name"], HudStyle.FONT_SMALL - 1, ink)
+	var isz: float = minf(r.size.y - 10.0, 44.0)
+	var icon: Rect2 = _icon_of(String(t["id"]))
+	if icon.size.x > 0.0 and _icon_tex != null:
+		# fit the drawn pixels into an isz square, keeping the aspect (never stretched), centred
+		var sc: float = isz / maxf(icon.size.x, icon.size.y)
+		var dst := Rect2(r.position.x + 6.0 + (isz - icon.size.x * sc) * 0.5, r.position.y + 5.0 + (isz - icon.size.y * sc) * 0.5, icon.size.x * sc, icon.size.y * sc)
+		c.draw_texture_rect_region(_icon_tex, dst, icon, Color(1, 1, 1, 1.0 if (owned or can) else 0.55))
+	var tx: float = r.position.x + 12.0 + isz
+	HudStyle.draw_text(c, _font, Vector2(tx, r.position.y + 15.0), t["name"], HudStyle.FONT_SMALL - 1, ink)
 	HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + 15.0), String(t["pattern"]["kind"]), HudStyle.FONT_SMALL - 3, dim, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 9.0)
 	var tl: PackedStringArray = _tool_text(t).split("  ")
 	var half: int = (tl.size() + 1) / 2
-	HudStyle.draw_text(c, _font, Vector2(r.position.x + 9.0, r.position.y + 28.0), "  ".join(tl.slice(0, half)), HudStyle.FONT_SMALL - 2, ink)
-	HudStyle.draw_text(c, _font, Vector2(r.position.x + 9.0, r.position.y + 41.0), "  ".join(tl.slice(half)), HudStyle.FONT_SMALL - 2, ink)
+	HudStyle.draw_text(c, _font, Vector2(tx, r.position.y + 28.0), "  ".join(tl.slice(0, half)), HudStyle.FONT_SMALL - 2, ink)
+	HudStyle.draw_text(c, _font, Vector2(tx, r.position.y + 41.0), "  ".join(tl.slice(half)), HudStyle.FONT_SMALL - 2, ink)
 	var status: String = "EQUIPPED" if on else ("OWNED" if owned else Fmt.money(int(t["price"])))
 	var col: Color = ink if (on or owned) else (Color("#2a7a12") if can else Color("#a03a1a"))
 	HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + r.size.y - 9.0), status, HudStyle.FONT_SMALL, col, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 9.0)

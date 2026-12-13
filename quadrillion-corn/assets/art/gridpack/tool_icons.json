@@ -1,0 +1,386 @@
+{
+ "source": "QC_GridPack_v03.zip (Drive 06_Gamo/01_QuadrillionCorn/QC_GridPack_v03), file 02_tool_icons.png",
+ "zip_bytes": 7497815,
+ "manifest_version": "03",
+ "status": "normalized candidates; in-engine validation pending",
+ "density": 2,
+ "draw_scale": 0.5,
+ "file": "02_tool_icons.png",
+ "sha256": "a34da34856b695def5cc9f81d560c357eacd2b1433c5c486caa6b0fea2f8a1d6",
+ "cell_size": [
+  128,
+  128
+ ],
+ "atlas_size": [
+  512,
+  384
+ ],
+ "columns": 4,
+ "rows": 3,
+ "min_transparent_margin": 7,
+ "sprites": [
+  {
+   "id": "hand",
+   "cell": [
+    0,
+    0
+   ],
+   "rect": [
+    0,
+    0,
+    128,
+    128
+   ],
+   "content_rect": [
+    8,
+    10,
+    112,
+    107
+   ],
+   "anchor_texels": [
+    64,
+    64
+   ],
+   "source_components": [
+    5
+   ],
+   "source_rect": [
+    95,
+    99,
+    241,
+    230
+   ],
+   "scale": 0.46473
+  },
+  {
+   "id": "pitchfork",
+   "cell": [
+    1,
+    0
+   ],
+   "rect": [
+    128,
+    0,
+    128,
+    128
+   ],
+   "content_rect": [
+    144,
+    8,
+    95,
+    112
+   ],
+   "anchor_texels": [
+    64,
+    64
+   ],
+   "source_components": [
+    1
+   ],
+   "source_rect": [
+    430,
+    14,
+    280,
+    331
+   ],
+   "scale": 0.33837
+  },
+  {
+   "id": "rake",
+   "cell": [
+    2,
+    0
+   ],
+   "rect": [
+    256,
+    0,
+    128,
+    128
+   ],
+   "content_rect": [
+    280,
+    8,
+    80,
+    112
+   ],
+   "anchor_texels": [
+    64,
+    64
+   ],
+   "source_components": [
+    12
+   ],
+   "source_rect": [
+    869,
+    692,
+    246,
+    343
+   ],
+   "scale": 0.32653
+  },
+  {
+   "id": "knife",
+   "cell": [
+    3,
+    0
+   ],
+   "rect": [
+    384,
+    0,
+    128,
+    128
+   ],
+   "content_rect": [
+    392,
+    8,
+    112,
+    111
+   ],
+   "anchor_texels": [
+    64,
+    64
+   ],
+   "source_components": [
+    3
+   ],
+   "source_rect": [
+    731,
+    65,
+    258,
+    256
+   ],
+   "scale": 0.43411
+  },
+  {
+   "id": "boomerang",
+   "cell": [
+    0,
+    1
+   ],
+   "rect": [
+    0,
+    128,
+    128,
+    128
+   ],
+   "content_rect": [
+    8,
+    158,
+    112,
+    68
+   ],
+   "anchor_texels": [
+    64,
+    64
+   ],
+   "source_components": [
+    4
+   ],
+   "source_rect": [
+    1026,
+    79,
+    332,
+    203
+   ],
+   "scale": 0.33735
+  },
+  {
+   "id": "vacuum_cleaner",
+   "cell": [
+    1,
+    1
+   ],
+   "rect": [
+    128,
+    128,
+    128,
+    128
+   ],
+   "content_rect": [
+    137,
+    136,
+    110,
+    112
+   ],
+   "anchor_texels": [
+    64,
+    64
+   ],
+   "source_components": [
+    13
+   ],
+   "source_rect": [
+    1082,
+    694,
+    348,
+    354
+   ],
+   "scale": 0.31638
+  },
+  {
+   "id": "grenade_launcher",
+   "cell": [
+    2,
+    1
+   ],
+   "rect": [
+    256,
+    128,
+    128,
+    128
+   ],
+   "content_rect": [
+    264,
+    144,
+    112,
+    95
+   ],
+   "anchor_texels": [
+    64,
+    64
+   ],
+   "source_components": [
+    9
+   ],
+   "source_rect": [
+    102,
+    359,
+    329,
+    280
+   ],
+   "scale": 0.34043
+  },
+  {
+   "id": "cannon",
+   "cell": [
+    3,
+    1
+   ],
+   "rect": [
+    384,
+    128,
+    128,
+    128
+   ],
+   "content_rect": [
+    392,
+    147,
+    112,
+    90
+   ],
+   "anchor_texels": [
+    64,
+    64
+   ],
+   "source_components": [
+    8
+   ],
+   "source_rect": [
+    530,
+    348,
+    390,
+    315
+   ],
+   "scale": 0.28718
+  },
+  {
+   "id": "laser_cannon",
+   "cell": [
+    0,
+    2
+   ],
+   "rect": [
+    0,
+    256,
+    128,
+    128
+   ],
+   "content_rect": [
+    8,
+    269,
+    112,
+    102
+   ],
+   "anchor_texels": [
+    64,
+    64
+   ],
+   "source_components": [
+    7
+   ],
+   "source_rect": [
+    985,
+    322,
+    367,
+    334
+   ],
+   "scale": 0.30518
+  },
+  {
+   "id": "airstrike",
+   "cell": [
+    1,
+    2
+   ],
+   "rect": [
+    128,
+    256,
+    128,
+    128
+   ],
+   "content_rect": [
+    141,
+    264,
+    103,
+    112
+   ],
+   "anchor_texels": [
+    64,
+    64
+   ],
+   "source_components": [
+    11
+   ],
+   "source_rect": [
+    36,
+    676,
+    292,
+    313
+   ],
+   "scale": 0.35783
+  },
+  {
+   "id": "giant_bomb",
+   "cell": [
+    2,
+    2
+   ],
+   "rect": [
+    256,
+    256,
+    128,
+    128
+   ],
+   "content_rect": [
+    271,
+    264,
+    97,
+    112
+   ],
+   "anchor_texels": [
+    64,
+    64
+   ],
+   "source_components": [
+    10
+   ],
+   "source_rect": [
+    514,
+    669,
+    327,
+    378
+   ],
+   "scale": 0.2963
+  }
+ ]
+}
