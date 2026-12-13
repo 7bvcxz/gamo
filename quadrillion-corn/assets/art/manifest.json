@@ -98,6 +98,10 @@
       "status": "draft",
       "yaw_deg": 40.0
     },
+    "chest_canonical": [
+      100.0,
+      158.0
+    ],
     "density": 2.0,
     "draw_scale": 0.5,
     "ground": {
@@ -157,6 +161,10 @@
         232
       ],
       "atlas": "character",
+      "chest": [
+        100.0,
+        158.0
+      ],
       "content": [
         35,
         26,
@@ -180,6 +188,10 @@
         232
       ],
       "atlas": "character",
+      "chest": [
+        99.0,
+        157.0
+      ],
       "content": [
         295,
         25,
@@ -203,6 +215,10 @@
         232
       ],
       "atlas": "character",
+      "chest": [
+        100.0,
+        158.0
+      ],
       "content": [
         549,
         28,
@@ -226,6 +242,10 @@
         232
       ],
       "atlas": "character",
+      "chest": [
+        100.0,
+        157.0
+      ],
       "content": [
         803,
         29,
@@ -341,6 +361,10 @@
         232
       ],
       "atlas": "character",
+      "chest": [
+        98.5,
+        165.0
+      ],
       "content": [
         35,
         286,
@@ -364,6 +388,10 @@
         232
       ],
       "atlas": "character",
+      "chest": [
+        96.0,
+        165.0
+      ],
       "content": [
         289,
         285,
@@ -387,6 +415,10 @@
         232
       ],
       "atlas": "character",
+      "chest": [
+        97.0,
+        164.0
+      ],
       "content": [
         547,
         288,
@@ -410,6 +442,10 @@
         232
       ],
       "atlas": "character",
+      "chest": [
+        95.0,
+        164.0
+      ],
       "content": [
         801,
         286,

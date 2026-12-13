@@ -103,7 +103,15 @@
         ],
         "inset": 8
       },
-      "directions": "ONE direction only (three-quarter, facing right). Eight-way art does not exist.",
+      "directions": "ONE direction only: a three-quarter view FACING LEFT (the basket is on the character's back, on the right of the picture, and the leading boot is on the left). Step 19 corrected this: it was documented as 'facing right', which is why the game drew left and right reversed. There is no front (down) or back (up) view and no eight-way art; that is a known art gap.",
+      "chest_landmarks": {
+        "_why": "Step 19 (#187). The visual anchor is the CENTRE OF THE BIB POCKET on the chest, in cell texels (256x256 cell, y down). Annotated by eye on the 5x zoomed processed frames (evidence/step19/landmarks/); idle_0 and idle_2 agree with a template match of the pocket outline (NCC 1.0 and 0.95). Uncertainty is about +-2 texels (+-1 game px). Only the frames the game draws are annotated (idle, walk_a); walk_b and sickle are not used by the game.",
+        "canonical": [100, 158],
+        "frames": {
+          "char/idle_0": [100, 158], "char/idle_1": [99, 157], "char/idle_2": [100, 158], "char/idle_3": [100, 157],
+          "char/walk_a_0": [98.5, 165], "char/walk_a_1": [96, 165], "char/walk_a_2": [97, 164], "char/walk_a_3": [95, 164]
+        }
+      },
       "animations": {
         "idle": {
           "row": 0,

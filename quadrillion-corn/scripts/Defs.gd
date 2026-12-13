@@ -168,11 +168,11 @@ const BAND_PX := 4.0
 const STRIDE_UNITS := 0.42
 
 # --- HUD and input -----------------------------------------------------------------
-## What the HUD shows in each area. The tutorial has no house, no sale and no
-## money, so it shows neither the wallet nor the Upgrade button (nothing the player
-## cannot use yet). [confirmed] no unusable options in the tutorial.
+## What the HUD shows in each area. Step 19 (#187): the owner asked for the wallet and Upgrade from the very
+## first frame, tutorial included (this overrides the earlier "nothing unusable in the tutorial" choice).
+## The wallet shows the real $0; Upgrade shows its real affordable/locked state. [confirmed]
 const HUD_BY_AREA := {
-	"tutorial": {"money": false, "upgrade": false},
+	"tutorial": {"money": true, "upgrade": true},
 	"test_plot": {"money": true, "upgrade": true},
 	"farm_1": {"money": true, "upgrade": true},
 	"farm_2": {"money": true, "upgrade": true},

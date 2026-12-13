@@ -42,7 +42,10 @@ func dst(sname: String, at: Vector2, flip: bool = false) -> Rect2:
 	var r: Array = sp["rect"]
 	var a: Array = sp["anchor"]
 	if flip:
-		return Rect2(at + Vector2(float(a[0]), -float(a[1])) * scale, Vector2(-float(r[2]), float(r[3])) * scale)
+		# Godot draws a rect with a NEGATIVE width mirrored but keeps `position` as its LEFT edge, so the left edge of the
+		# mirrored cell is anchor-mirrored: at.x + (anchor.x - width) * scale. (Step 19: this used `at.x + anchor.x * scale`, which
+		# drew every mirrored sprite 128 texels = 64 game px to the right of the character's feet; found by the 10-frame visual test.)
+		return Rect2(at + Vector2((float(a[0]) - float(r[2])) * scale, -float(a[1]) * scale), Vector2(-float(r[2]), float(r[3])) * scale)
 	return Rect2(at - Vector2(float(a[0]), float(a[1])) * scale, Vector2(float(r[2]), float(r[3])) * scale)
 
 
@@ -50,6 +53,32 @@ func draw(canvas: CanvasItem, sname: String, at: Vector2, flip: bool = false, mo
 	var d: Rect2 = dst(sname, at, flip)
 	var s: Rect2 = src(sname)
 	canvas.draw_texture_rect_region(texture(sname), d, s, modulate)
+
+
+## Step 19: the chest-pocket landmark. `chest_offset` is the sprite-only shift (game px) that puts this frame's pocket on the
+## canonical pocket position, so the pocket does not move relative to the feet's root when the art frame changes. It is mirrored
+## with the sprite. The physical root (collision, shadow, sort, camera) is never moved by it.
+func chest_offset(sname: String, flip: bool) -> Vector2:
+	var sp: Dictionary = manifest["sprites"].get(sname, {})
+	if not sp.has("chest"):
+		return Vector2.ZERO
+	var c: Array = sp["chest"]
+	var k: Array = manifest["runtime"]["chest_canonical"]
+	var d: Vector2 = Vector2(float(k[0]) - float(c[0]), float(k[1]) - float(c[1])) * scale
+	if flip:
+		d.x = -d.x
+	return d
+
+
+## Where the registered pocket is drawn (game px, view space) for a sprite drawn at `at` with sprite-only offset `off`.
+func chest_point(sname: String, at: Vector2, flip: bool, off: Vector2) -> Vector2:
+	var sp: Dictionary = manifest["sprites"][sname]
+	var a: Array = sp["anchor"]
+	var c: Array = sp.get("chest", manifest["runtime"]["chest_canonical"])
+	var rel: Vector2 = Vector2(float(c[0]) - float(a[0]), float(c[1]) - float(a[1])) * scale
+	if flip:
+		rel.x = -rel.x
+	return at + rel + off
 
 
 ## Rectangle of the drawn cell in game px (for overlap tests).

@@ -24,6 +24,10 @@ suite() { local name="$1"; shift; local t0=$SECONDS
 suite unit        tests/run.sh
 suite deploy      node tests/e2e/deploy_check.mjs
 suite step07star  node tests/e2e/step07star.mjs "$OUT/step07star"
+# Step 19: the visual test (10 consecutive rendered frames, chest pocket measured on pixels): fixture field for the registration numbers, natural start for facing/HUD
+suite visual_fixture node tests/e2e/visual_test.mjs "$OUT/visual" --label fixture --fixture
+suite visual_phone   node tests/e2e/visual_test.mjs "$OUT/visual" --label phone --fixture --viewport 844x390
+suite visual_natural node tests/e2e/visual_test.mjs "$OUT/visual" --label natural
 for f in tests/e2e/play_*.mjs; do [ -e "$f" ] || continue; n=$(basename "$f" .mjs); suite "$n" node "$f" "$OUT/$n"; done
 [ -n "$SERVER_PID" ] && kill "$SERVER_PID" 2>/dev/null
 echo "----"

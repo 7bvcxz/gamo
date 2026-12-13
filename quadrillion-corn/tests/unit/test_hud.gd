@@ -157,11 +157,15 @@ func _run() -> void:
 	# tutorial hides what it cannot use
 	sim.enter_area("tutorial")
 	hud.layout()
-	k.ok(not hud.show_money and not hud.show_upgrade, "the tutorial shows neither wallet nor Upgrade")
+	k.ok(hud.show_money and hud.show_upgrade, "Step 19: the tutorial shows the wallet and Upgrade from the first frame")
+	k.eq(Fmt.money(sim.money), "$0", "the tutorial wallet is the real $0")
 	hud.stick_visible = true
-	hud.handle(_touch(1, Vector2(960 - 60, 60), true))
-	hud.handle(_touch(1, Vector2(960 - 60, 60), false))
-	k.ok(not hud.panel_open, "a tap where Upgrade would be does nothing in the tutorial")
+	var up0: Vector2 = hud.r_upgrade_hit.get_center()
+	hud.handle(_touch(1, up0, true))
+	hud.handle(_touch(1, up0, false))
+	k.ok(hud.panel_open, "a tap on Upgrade opens the panel in the tutorial")
+	hud.set_panel(false)
+	k.ok(not hud.panel_open, "and closing it works")
 	# --- the stick through the HUD, panel modality, ownership -------------------------------
 	sim.enter_area("test_plot")
 	hud.layout()

@@ -140,7 +140,8 @@ func _run() -> void:
 	for i in 40:
 		await process_frame
 	k.ok(main.dbg.trace.size() > 10 and main.dbg.trace.size() <= main.dbg.TRACE_MAX, "frames are traced into a bounded buffer (%d)" % main.dbg.trace.size())
-	k.ok(JSON.stringify(main.dbg.block()).length() < 6000, "the block is small")
+	var blen: int = JSON.stringify(main.dbg.block()).length()
+	k.ok(blen < 6500, "the block is small (%d; Step 19 added the chest-pocket and viewport fields, budget 6000 -> 6500)" % blen)
 	# portrait: the rotate card holds the game
 	var t0: int = main.sim.tick
 	root.size = Vector2i(400, 900)

@@ -155,6 +155,10 @@ func _character() -> void:
 			"status": "supplied", "source": src["file"], "src_height_vs_idle": snappedf(ratio, 0.001),
 			"dropped_parts": (c["dropped"] as Array).size(),
 		}
+		# Step 19: the chest-pocket landmark (cell texels) the view registers every frame on
+		var lm: Dictionary = (src.get("chest_landmarks", {}) as Dictionary).get("frames", {})
+		if lm.has(c["name"]):
+			manifest["sprites"][c["name"]]["chest"] = [float(lm[c["name"]][0]), float(lm[c["name"]][1])]
 		if rect.position.x < 2 or rect.position.y < 2 or rect.end.x > size.x - 2 or rect.end.y > size.y - 2:
 			_fail("%s: content %s touches the cell edge (cell %s)" % [c["name"], rect, size])
 		# the drawn content must be inside the cell where it was placed
@@ -527,7 +531,8 @@ func _write_manifest() -> void:
 	manifest["spec_version"] = spec["version"]
 	# the runtime never reads tools/ (it is not exported): what it needs from the
 	# spec travels in the manifest, regenerated with every run
-	manifest["runtime"] = {"camera": spec["camera"], "density": spec["density"], "draw_scale": spec["draw_scale"], "ground": spec["cells"]["ground"], "palette": spec["palette"], "world": spec["world"]}
+	manifest["runtime"] = {"camera": spec["camera"], "density": spec["density"], "draw_scale": spec["draw_scale"], "ground": spec["cells"]["ground"], "palette": spec["palette"], "world": spec["world"],
+		"chest_canonical": spec["sources"]["character"]["chest_landmarks"]["canonical"]}
 	var f := FileAccess.open(_abs("assets/art/manifest.json"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(manifest, "  "))
 	f.close()

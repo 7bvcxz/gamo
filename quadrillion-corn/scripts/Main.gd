@@ -656,6 +656,9 @@ func _publish() -> void:
 	if not (dbg.telemetry or fixture_mode):
 		return
 	if OS.has_feature("web") and dbg.trace_on:
+		dbg.cap_on = bool(JavaScriptBridge.eval("!!window.__qc_cap", true))
+		if dbg.cap_on and dbg._win == null:
+			dbg._win = JavaScriptBridge.get_interface("window")
 		# a test asks for the frame trace by raising window.__qc_trace_req (1 = send, 2 = clear)
 		var req: int = int(JavaScriptBridge.eval("window.__qc_trace_req || 0", true))
 		if req == 1:

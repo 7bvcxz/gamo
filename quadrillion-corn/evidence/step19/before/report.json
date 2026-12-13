@@ -1,0 +1,866 @@
+{
+ "env": {
+  "cpu": "AMD Ryzen 7 H 255 w/ Radeon 780M Graphics",
+  "load": [
+   14.79,
+   13.31,
+   11.76
+  ],
+  "renderer": "headless Chromium software GL",
+  "phone": false
+ },
+ "label": "before",
+ "base": "http://localhost:8862/quadrillion-corn/",
+ "viewport": [
+  1280,
+  720
+ ],
+ "sequences": {
+  "idle": {
+   "frames": 36,
+   "consecutive": true,
+   "gaps": [],
+   "ids": [
+    69,
+    104
+   ],
+   "fps_est": 30.1,
+   "measured": 36,
+   "pocket_rel_root_resid_game_px": {
+    "rms": 0.571,
+    "max": 0.706
+   },
+   "pocket_vs_expected_game_px": {
+    "rms": 0.161,
+    "max": 0.226
+   },
+   "reach_frames_excluded": 0,
+   "state_changes": 0,
+   "flip_changes": 0,
+   "states": [
+    "idle"
+   ],
+   "anims": [
+    "char/idle_3",
+    "char/idle_0",
+    "char/idle_1",
+    "char/idle_2"
+   ],
+   "flip_frames": 0,
+   "pixels_show_mirrored": 0,
+   "pixels_show_unmirrored": 36
+  },
+  "walk_right_arrow": {
+   "frames": 36,
+   "consecutive": true,
+   "gaps": [],
+   "ids": [
+    1652,
+    1687
+   ],
+   "fps_est": 28.9,
+   "measured": 11,
+   "pocket_rel_root_resid_game_px": {
+    "rms": 0.542,
+    "max": 0.639
+   },
+   "pocket_vs_expected_game_px": {
+    "rms": 0.113,
+    "max": 0.158
+   },
+   "reach_frames_excluded": 18,
+   "state_changes": 0,
+   "flip_changes": 0,
+   "states": [
+    "walk"
+   ],
+   "anims": [
+    "char/walk_a_2",
+    "char/walk_a_3",
+    "char/walk_a_0",
+    "char/walk_a_1"
+   ],
+   "flip_frames": 0,
+   "pixels_show_mirrored": 0,
+   "pixels_show_unmirrored": 11
+  },
+  "walk_left_arrow": {
+   "frames": 36,
+   "consecutive": true,
+   "gaps": [],
+   "ids": [
+    3231,
+    3266
+   ],
+   "fps_est": 28.8,
+   "measured": 0,
+   "pocket_rel_root_resid_game_px": {
+    "rms": null,
+    "max": null
+   },
+   "pocket_vs_expected_game_px": {
+    "rms": null,
+    "max": null
+   },
+   "reach_frames_excluded": 13,
+   "state_changes": 0,
+   "flip_changes": 0,
+   "states": [
+    "walk"
+   ],
+   "anims": [
+    "char/walk_a_1",
+    "char/walk_a_2",
+    "char/walk_a_3",
+    "char/walk_a_0"
+   ],
+   "flip_frames": 23,
+   "pixels_show_mirrored": 0,
+   "pixels_show_unmirrored": 0
+  },
+  "walk_up_arrow": {
+   "frames": 36,
+   "consecutive": true,
+   "gaps": [],
+   "ids": [
+    4815,
+    4850
+   ],
+   "fps_est": 29.6,
+   "measured": 0,
+   "pocket_rel_root_resid_game_px": {
+    "rms": null,
+    "max": null
+   },
+   "pocket_vs_expected_game_px": {
+    "rms": null,
+    "max": null
+   },
+   "reach_frames_excluded": 18,
+   "state_changes": 0,
+   "flip_changes": 0,
+   "states": [
+    "walk"
+   ],
+   "anims": [
+    "char/walk_a_0",
+    "char/walk_a_1",
+    "char/walk_a_2",
+    "char/walk_a_3"
+   ],
+   "flip_frames": 18,
+   "pixels_show_mirrored": 0,
+   "pixels_show_unmirrored": 0
+  },
+  "walk_down_arrow": {
+   "frames": 36,
+   "consecutive": true,
+   "gaps": [],
+   "ids": [
+    6401,
+    6436
+   ],
+   "fps_est": 28.9,
+   "measured": 2,
+   "pocket_rel_root_resid_game_px": {
+    "rms": null,
+    "max": null
+   },
+   "pocket_vs_expected_game_px": {
+    "rms": 8.513,
+    "max": 9.311
+   },
+   "reach_frames_excluded": 19,
+   "state_changes": 0,
+   "flip_changes": 0,
+   "states": [
+    "walk"
+   ],
+   "anims": [
+    "char/walk_a_2",
+    "char/walk_a_3",
+    "char/walk_a_0",
+    "char/walk_a_1"
+   ],
+   "flip_frames": 17,
+   "pixels_show_mirrored": 2,
+   "pixels_show_unmirrored": 0
+  },
+  "walk_right_wasd_d": {
+   "frames": 36,
+   "consecutive": true,
+   "gaps": [],
+   "ids": [
+    7987,
+    8022
+   ],
+   "fps_est": 27.2,
+   "measured": 13,
+   "pocket_rel_root_resid_game_px": {
+    "rms": 0.664,
+    "max": 1.212
+   },
+   "pocket_vs_expected_game_px": {
+    "rms": 0.165,
+    "max": 0.472
+   },
+   "reach_frames_excluded": 18,
+   "state_changes": 0,
+   "flip_changes": 0,
+   "states": [
+    "walk"
+   ],
+   "anims": [
+    "char/walk_a_3",
+    "char/walk_a_0",
+    "char/walk_a_1",
+    "char/walk_a_2"
+   ],
+   "flip_frames": 0,
+   "pixels_show_mirrored": 0,
+   "pixels_show_unmirrored": 13
+  },
+  "walk_left_wasd_a": {
+   "frames": 36,
+   "consecutive": true,
+   "gaps": [],
+   "ids": [
+    9569,
+    9604
+   ],
+   "fps_est": 28.7,
+   "measured": 2,
+   "pocket_rel_root_resid_game_px": {
+    "rms": null,
+    "max": null
+   },
+   "pocket_vs_expected_game_px": {
+    "rms": 9.605,
+    "max": 10.007
+   },
+   "reach_frames_excluded": 14,
+   "state_changes": 0,
+   "flip_changes": 0,
+   "states": [
+    "walk"
+   ],
+   "anims": [
+    "char/walk_a_3",
+    "char/walk_a_0",
+    "char/walk_a_1",
+    "char/walk_a_2"
+   ],
+   "flip_frames": 22,
+   "pixels_show_mirrored": 1,
+   "pixels_show_unmirrored": 1
+  },
+  "walk_up_wasd_w": {
+   "frames": 36,
+   "consecutive": true,
+   "gaps": [],
+   "ids": [
+    11154,
+    11189
+   ],
+   "fps_est": 29,
+   "measured": 4,
+   "pocket_rel_root_resid_game_px": {
+    "rms": 2.962,
+    "max": 4.754
+   },
+   "pocket_vs_expected_game_px": {
+    "rms": 4.509,
+    "max": 7.032
+   },
+   "reach_frames_excluded": 21,
+   "state_changes": 0,
+   "flip_changes": 0,
+   "states": [
+    "walk"
+   ],
+   "anims": [
+    "char/walk_a_0",
+    "char/walk_a_1",
+    "char/walk_a_2",
+    "char/walk_a_3"
+   ],
+   "flip_frames": 15,
+   "pixels_show_mirrored": 4,
+   "pixels_show_unmirrored": 0
+  },
+  "walk_down_wasd_s": {
+   "frames": 36,
+   "consecutive": true,
+   "gaps": [],
+   "ids": [
+    12737,
+    12772
+   ],
+   "fps_est": 29.2,
+   "measured": 4,
+   "pocket_rel_root_resid_game_px": {
+    "rms": 7.225,
+    "max": 13.853
+   },
+   "pocket_vs_expected_game_px": {
+    "rms": 7.431,
+    "max": 9.503
+   },
+   "reach_frames_excluded": 20,
+   "state_changes": 0,
+   "flip_changes": 0,
+   "states": [
+    "walk"
+   ],
+   "anims": [
+    "char/walk_a_3",
+    "char/walk_a_0",
+    "char/walk_a_1",
+    "char/walk_a_2"
+   ],
+   "flip_frames": 16,
+   "pixels_show_mirrored": 4,
+   "pixels_show_unmirrored": 0
+  },
+  "walk_diag_right_down": {
+   "frames": 36,
+   "consecutive": true,
+   "gaps": [],
+   "ids": [
+    14330,
+    14365
+   ],
+   "fps_est": 29,
+   "measured": 10,
+   "pocket_rel_root_resid_game_px": {
+    "rms": 1.282,
+    "max": 3.394
+   },
+   "pocket_vs_expected_game_px": {
+    "rms": 0.112,
+    "max": 0.187
+   },
+   "reach_frames_excluded": 21,
+   "state_changes": 1,
+   "flip_changes": 0,
+   "states": [
+    "walk",
+    "idle"
+   ],
+   "anims": [
+    "char/walk_a_0",
+    "char/walk_a_1",
+    "char/walk_a_2",
+    "char/walk_a_3",
+    "char/idle_0",
+    "char/idle_1"
+   ],
+   "flip_frames": 0,
+   "pixels_show_mirrored": 0,
+   "pixels_show_unmirrored": 10
+  },
+  "walk_diag_left_up": {
+   "frames": 36,
+   "consecutive": true,
+   "gaps": [],
+   "ids": [
+    15925,
+    15960
+   ],
+   "fps_est": 28.5,
+   "measured": 0,
+   "pocket_rel_root_resid_game_px": {
+    "rms": null,
+    "max": null
+   },
+   "pocket_vs_expected_game_px": {
+    "rms": null,
+    "max": null
+   },
+   "reach_frames_excluded": 11,
+   "state_changes": 0,
+   "flip_changes": 0,
+   "states": [
+    "walk"
+   ],
+   "anims": [
+    "char/walk_a_1",
+    "char/walk_a_2",
+    "char/walk_a_3",
+    "char/walk_a_0"
+   ],
+   "flip_frames": 25,
+   "pixels_show_mirrored": 0,
+   "pixels_show_unmirrored": 0
+  },
+  "start_stop": {
+   "frames": 40,
+   "consecutive": true,
+   "gaps": [],
+   "ids": [
+    17505,
+    17544
+   ],
+   "fps_est": 29.6,
+   "measured": 17,
+   "pocket_rel_root_resid_game_px": {
+    "rms": 1.602,
+    "max": 3.741
+   },
+   "pocket_vs_expected_game_px": {
+    "rms": 0.075,
+    "max": 0.188
+   },
+   "reach_frames_excluded": 14,
+   "state_changes": 2,
+   "flip_changes": 1,
+   "states": [
+    "idle",
+    "walk"
+   ],
+   "anims": [
+    "char/idle_3",
+    "char/idle_0",
+    "char/walk_a_0",
+    "char/walk_a_1",
+    "char/walk_a_2",
+    "char/walk_a_3",
+    "char/idle_1"
+   ],
+   "flip_frames": 9,
+   "pixels_show_mirrored": 0,
+   "pixels_show_unmirrored": 17,
+   "pocket_step_vs_root_game_px": {
+    "rms": 1.65,
+    "max": 4.97
+   }
+  },
+  "reversal_right_to_left": {
+   "frames": 40,
+   "consecutive": true,
+   "gaps": [],
+   "ids": [
+    19247,
+    19286
+   ],
+   "fps_est": 29,
+   "measured": 10,
+   "pocket_rel_root_resid_game_px": {
+    "rms": 4.218,
+    "max": 8.443
+   },
+   "pocket_vs_expected_game_px": {
+    "rms": 4.81,
+    "max": 9.052
+   },
+   "reach_frames_excluded": 18,
+   "state_changes": 2,
+   "flip_changes": 1,
+   "states": [
+    "walk",
+    "idle"
+   ],
+   "anims": [
+    "char/walk_a_2",
+    "char/walk_a_3",
+    "char/walk_a_0",
+    "char/idle_0",
+    "char/walk_a_1"
+   ],
+   "flip_frames": 17,
+   "pixels_show_mirrored": 5,
+   "pixels_show_unmirrored": 5,
+   "pocket_step_vs_root_game_px": {
+    "rms": 3.69,
+    "max": 8.7
+   }
+  },
+  "mouse_stick_right": {
+   "consecutive": true,
+   "resid_rms": 0.693,
+   "resid_max": 1.326,
+   "flips": [
+    0
+   ],
+   "states": [
+    "walk"
+   ]
+  },
+  "mouse_stick_left": {
+   "consecutive": true,
+   "resid_rms": null,
+   "resid_max": null,
+   "flips": [
+    1
+   ],
+   "states": [
+    "idle",
+    "walk"
+   ]
+  }
+ },
+ "first_state": {
+  "area": "tutorial",
+  "view": [
+   960,
+   540
+  ]
+ },
+ "results": [
+  {
+   "ok": true,
+   "what": "idle: 36 genuinely consecutive rendered frames (ids 69..104)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "idle: the pocket was found on the rendered pixels in 36/36 frames",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "idle: pocket-to-root residual RMS 0.57 / max 0.71 game px (<= 1.0 / 2.0)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "idle: no key -> idle",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_right_arrow: 36 genuinely consecutive rendered frames (ids 1652..1687)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_right_arrow: the pocket was found on the rendered pixels in 11/36 frames",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_right_arrow: pocket-to-root residual RMS 0.54 / max 0.64 game px (<= 1.0 / 2.0)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_right_arrow: steady movement stays 'walk' (state changes 0)",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_right_arrow: the sprite is mirrored (character faces right)",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_right_arrow: the RENDERED PIXELS show the character facing right (0 mirrored / 11 unmirrored frames; the art faces left, so right = mirrored)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_left_arrow: 36 genuinely consecutive rendered frames (ids 3231..3266)",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_left_arrow: the pocket was found on the rendered pixels in 0/36 frames",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_left_arrow: pocket-to-root residual RMS NaN / max NaN game px (<= 1.0 / 2.0)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_left_arrow: steady movement stays 'walk' (state changes 0)",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_left_arrow: the sprite is unmirrored (character faces left)",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_left_arrow: the RENDERED PIXELS show the character facing left (0 mirrored / 0 unmirrored frames; the art faces left, so right = mirrored)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_up_arrow: 36 genuinely consecutive rendered frames (ids 4815..4850)",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_up_arrow: the pocket was found on the rendered pixels in 0/36 frames",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_up_arrow: pocket-to-root residual RMS NaN / max NaN game px (<= 1.0 / 2.0)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_up_arrow: steady movement stays 'walk' (state changes 0)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_down_arrow: 36 genuinely consecutive rendered frames (ids 6401..6436)",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_down_arrow: the pocket was found on the rendered pixels in 2/36 frames",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_down_arrow: pocket-to-root residual RMS NaN / max NaN game px (<= 1.0 / 2.0)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_down_arrow: steady movement stays 'walk' (state changes 0)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_right_wasd_d: 36 genuinely consecutive rendered frames (ids 7987..8022)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_right_wasd_d: the pocket was found on the rendered pixels in 13/36 frames",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_right_wasd_d: pocket-to-root residual RMS 0.66 / max 1.21 game px (<= 1.0 / 2.0)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_right_wasd_d: steady movement stays 'walk' (state changes 0)",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_right_wasd_d: the sprite is mirrored (character faces right)",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_right_wasd_d: the RENDERED PIXELS show the character facing right (0 mirrored / 13 unmirrored frames; the art faces left, so right = mirrored)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_left_wasd_a: 36 genuinely consecutive rendered frames (ids 9569..9604)",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_left_wasd_a: the pocket was found on the rendered pixels in 2/36 frames",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_left_wasd_a: pocket-to-root residual RMS NaN / max NaN game px (<= 1.0 / 2.0)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_left_wasd_a: steady movement stays 'walk' (state changes 0)",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_left_wasd_a: the sprite is unmirrored (character faces left)",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_left_wasd_a: the RENDERED PIXELS show the character facing left (1 mirrored / 1 unmirrored frames; the art faces left, so right = mirrored)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_up_wasd_w: 36 genuinely consecutive rendered frames (ids 11154..11189)",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_up_wasd_w: the pocket was found on the rendered pixels in 4/36 frames",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_up_wasd_w: pocket-to-root residual RMS 2.96 / max 4.75 game px (<= 1.0 / 2.0)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_up_wasd_w: steady movement stays 'walk' (state changes 0)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_down_wasd_s: 36 genuinely consecutive rendered frames (ids 12737..12772)",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_down_wasd_s: the pocket was found on the rendered pixels in 4/36 frames",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_down_wasd_s: pocket-to-root residual RMS 7.23 / max 13.85 game px (<= 1.0 / 2.0)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_down_wasd_s: steady movement stays 'walk' (state changes 0)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_diag_right_down: 36 genuinely consecutive rendered frames (ids 14330..14365)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_diag_right_down: the pocket was found on the rendered pixels in 10/36 frames",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_diag_right_down: pocket-to-root residual RMS 1.28 / max 3.39 game px (<= 1.0 / 2.0)",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_diag_right_down: steady movement stays 'walk' (state changes 1)",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_diag_right_down: the sprite is mirrored (character faces right)",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_diag_right_down: the RENDERED PIXELS show the character facing right (0 mirrored / 10 unmirrored frames; the art faces left, so right = mirrored)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_diag_left_up: 36 genuinely consecutive rendered frames (ids 15925..15960)",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_diag_left_up: the pocket was found on the rendered pixels in 0/36 frames",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_diag_left_up: pocket-to-root residual RMS NaN / max NaN game px (<= 1.0 / 2.0)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "walk_diag_left_up: steady movement stays 'walk' (state changes 0)",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_diag_left_up: the sprite is unmirrored (character faces left)",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "walk_diag_left_up: the RENDERED PIXELS show the character facing left (0 mirrored / 0 unmirrored frames; the art faces left, so right = mirrored)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "start_stop: 40 genuinely consecutive rendered frames (ids 17505..17544)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "start_stop: the pocket was found on the rendered pixels in 17/40 frames",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "start_stop: the pocket does not jump relative to the root (max frame step 4.97 game px <= 6; an unblended mirror jump would be ~28)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "reversal_right_to_left: 40 genuinely consecutive rendered frames (ids 19247..19286)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "reversal_right_to_left: the pocket was found on the rendered pixels in 10/40 frames",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "reversal_right_to_left: the turn happened (1 flip)",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "reversal_right_to_left: the pocket does not jump relative to the root (max frame step 8.70 game px <= 6; an unblended mirror jump would be ~28)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "mouse_stick_right: consecutive rendered frames",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "mouse_stick_right: facing right, steady 'walk'",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "mouse_stick_right: pocket residual RMS 0.69 / max 1.33 game px",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "mouse_stick_left: consecutive rendered frames",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "mouse_stick_left: facing left, steady 'walk'",
+   "detail": ""
+  },
+  {
+   "ok": false,
+   "what": "mouse_stick_left: pocket residual RMS NaN / max NaN game px",
+   "detail": ""
+  },
+  {
+   "ok": null,
+   "what": "HUD: wallet and Upgrade are visible top-right in the tutorial (area tutorial)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "no console/page errors",
+   "detail": ""
+  }
+ ]
+}

@@ -30,7 +30,8 @@ for (const [name, vp] of Object.entries(VIEWPORTS)) {
 
   // --- layout in the real page ---------------------------------------------------
   check(results, h.stick_visible, `${name}: the ring is shown on a touch device`);
-  check(results, h.money === null && h.upgrade === null, `${name}: the tutorial HUD shows neither wallet nor Upgrade`);
+  const inViewR = (r) => r[0] >= 0 && r[1] >= 0 && r[0] + r[2] <= 1.0001 && r[1] + r[3] <= 1.0001;
+  check(results, h.money !== null && h.upgrade !== null && inViewR(h.money) && inViewR(h.upgrade), `${name}: Step 19 -- the tutorial HUD shows the wallet and Upgrade (top right, on screen)`);
   const inView = (r) => r[0] >= 0 && r[1] >= 0 && r[0] + r[2] <= 1.0001 && r[1] + r[3] <= 1.0001;
   check(results, inView(h.area) && inView(h.stick_zone), `${name}: Area Corn and the stick zone are on the screen`);
   const stickRadiusCss = h.stick[2] * box.w;

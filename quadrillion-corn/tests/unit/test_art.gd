@@ -39,6 +39,28 @@ func _initialize() -> void:
 	var notes: String = " ".join(manifest["notes"])
 	k.ok(notes.contains("one direction only"), "manifest says one direction only")
 	k.ok(manifest["runtime"].has("camera"), "the runtime contract (camera) travels in the manifest, not in tools/")
+	# Step 19: a mirrored sprite is drawn mirrored ABOUT ITS ANCHOR. Godot keeps `position` as the left edge of a negative-width rect, so a
+	# mirror that kept anchor.x as the left edge drew every mirrored sprite 64 game px to the right of the feet.
+	var at_lib = load("res://scripts/Atlas.gd").new()
+	for sn in ["char/idle_0", "char/walk_a_2", "corn/idle_a"]:
+		var at := Vector2(100.0, 50.0)
+		var sp0: Dictionary = manifest["sprites"][sn]
+		var a0: Array = sp0["anchor"]
+		var plain: Rect2 = at_lib.dst(sn, at, false)
+		var mraw: Rect2 = at_lib.dst(sn, at, true)
+		var mir := Rect2(mraw.position, Vector2(absf(mraw.size.x), mraw.size.y))      # Godot: position is the left edge, the negative width only mirrors
+		k.near(mir.size.x, plain.size.x, 0.001, sn + ": mirrored cell has the same width")
+		# the anchor column maps to at.x in both: mirrored left edge = at.x + (anchor.x - width) * s
+		k.near(mir.position.x, at.x + (float(a0[0]) - plain.size.x / at_lib.scale) * at_lib.scale, 0.001, sn + ": the mirrored cell is mirrored about the anchor (left edge)")
+		var cr: Rect2 = at_lib.content_rect(sn, at, true)
+		k.ok(mir.grow(0.5).encloses(cr), sn + ": the mirrored content rect lies inside the mirrored cell (drawn where the occlusion test thinks it is)")
+	# the chest landmarks exist for every frame the game draws, inside the cell
+	for sn in ["char/idle_0", "char/idle_1", "char/idle_2", "char/idle_3", "char/walk_a_0", "char/walk_a_1", "char/walk_a_2", "char/walk_a_3"]:
+		var ch: Array = manifest["sprites"][sn].get("chest", [])
+		k.ok(ch.size() == 2 and float(ch[0]) > 40.0 and float(ch[0]) < 216.0 and float(ch[1]) > 100.0 and float(ch[1]) < 200.0, sn + ": has a chest-pocket landmark inside the cell")
+		k.near(float(at_lib.chest_offset(sn, false).x) + (float(ch[0]) - 128.0) * at_lib.scale, (float(manifest["runtime"]["chest_canonical"][0]) - 128.0) * at_lib.scale, 0.001, sn + ": registered pocket = canonical pocket relative to the root")
+		k.near(at_lib.chest_point(sn, Vector2.ZERO, true, at_lib.chest_offset(sn, true)).x, -at_lib.chest_point(sn, Vector2.ZERO, false, at_lib.chest_offset(sn, false)).x, 0.001, sn + ": mirroring puts the pocket on the other side of the root, same distance")
+		k.near(at_lib.chest_point(sn, Vector2.ZERO, true, at_lib.chest_offset(sn, true)).y, at_lib.chest_point(sn, Vector2.ZERO, false, at_lib.chest_offset(sn, false)).y, 0.001, sn + ": mirroring does not change the pocket height")
 	# 4. every animation points at frames that exist
 	for aname in manifest["animations"]:
 		for f in manifest["animations"][aname]["frames"]:

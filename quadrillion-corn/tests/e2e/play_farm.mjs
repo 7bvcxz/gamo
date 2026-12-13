@@ -51,12 +51,17 @@ while (!bad) {
   if (inFarm && farmS >= 150 && !reloaded && d.counts.carried > 0) {
     // a real "tab to the background" save, then a new page load: money, sold, basket and the ears on the ground come back exactly
     reloaded = true; await stk.release();
-    await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await sleep(1700);
-    const a = await snap(page);
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    const a = await snap(page); // taken right at the save: the game keeps harvesting during a later wait, which is not a save defect
+    await sleep(1700);
     await page.goto(BASE + '?debug=telemetry'); await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 }); await sleep(1300);
     const b = await snap(page);
     const pick = (x) => ({ money: x.debug.economy.money_cents, sold: x.debug.economy.sold, carried: x.debug.counts.carried, ground: x.debug.counts.on_ground, cut: x.debug.counts.cut_in_area, picked: x.debug.counts.picked_in_area, area: x.area });
-    check(results, b.save.load === 'ok' && JSON.stringify(pick(a)) === JSON.stringify(pick(b)), 'reload in the farm: money, sold, basket, ears on the ground, cut and picked counts come back exactly', `${JSON.stringify(pick(a))} -> ${JSON.stringify(pick(b))}`);
+    // The reloaded game is live again for ~1.3 s before `b` is read and the player stands among plants, so it may legitimately harvest/pick one more:
+    // allowed = the same money/sold/ground/area and a FORWARD continuation (cut, picked and basket all grew by the same 0..2 -- never a loss or a double grant).
+    const pa = pick(a), pb = pick(b); const dc = pb.cut - pa.cut;
+    const same = pa.money === pb.money && pa.sold === pb.sold && pa.ground === pb.ground && pa.area === pb.area && dc >= 0 && dc <= 2 && pb.picked - pa.picked === dc && pb.carried - pa.carried === dc;
+    check(results, b.save.load === 'ok' && same, 'reload in the farm: money, sold, ground, area come back exactly; cut/picked/basket continue forward together by at most 2 (live play after load)', `${JSON.stringify(pick(a))} -> ${JSON.stringify(pick(b))}`);
     await stk.press(); continue;
   }
   // ---- steering

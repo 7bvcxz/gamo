@@ -4,7 +4,7 @@
 
 ## 플레이 링크와 버전
 - 공개 플레이: https://7bvcxz.github.io/gamo/quadrillion-corn/index.html (내용 해시 빌드, 고정 `index.html`이 `version.json`의 PCK로 넘김)
-- 버전: `project.godot`의 `config/version` — 푸시할 때마다 0.0.1씩 올린다(Step 17 = 0.1.1, Step 18 = 0.1.2). 화면 좌하단 'FOUNDATION DEV BUILD v…'.
+- 버전: `project.godot`의 `config/version` — 푸시할 때마다 0.0.1씩 올린다(Step 17 = 0.1.1, Step 18 = 0.1.2, Step 19 = 0.1.3). 화면 좌하단 'FOUNDATION DEV BUILD v…'.
 - 디버그: `?debug=telemetry`(읽기 전용 관측 창·`window.__qc`), 테스트 전용 fixture는 `?qa=fixture`(일반 플레이에서는 아무것도 하지 않음).
 
 ## 지금 되는 것 (Step 01–18)

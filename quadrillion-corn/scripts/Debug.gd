@@ -37,6 +37,8 @@ var overlay_on: bool = false
 var ev_log: Array = []
 var trace: Array = []
 var trace_on: bool = false
+var cap_on: bool = false                  # the visual test asked for per-frame ids (window.__qc_cap); telemetry builds only
+var _win: JavaScriptObject = null
 var _text: Label
 var _box: PanelContainer
 var _body: VBoxContainer
@@ -179,7 +181,8 @@ func block() -> Dictionary:
 		"schema": SCHEMA,
 		"player": {"world": _v(sim.pos), "prev": _v(sim.prev_pos), "render": _v(view.render_pos), "screen": _v(view.player_screen()),
 			"velocity_units_s": _v(v), "speed_units_s": snappedf(v.length(), 0.001), "facing": "right" if sim.facing_right else "left",
-			"state": view.anim_state, "anim": view.anim_frame, "z_band": view._band_of(view._to_view(view.render_pos).y)},
+			"state": view.anim_state, "anim": view.anim_frame, "flip": view.player_flip(), "chest": _v(view.chest_screen()), "vis_off": _v(view.vis_offset), "gait": snappedf(view._gait, 0.001), "move_hold": snappedf(view._move_hold, 0.001), "z_band": view._band_of(view._to_view(view.render_pos).y)},
+		"viewport": _v(main.get_viewport_rect().size),
 		"input": {"cmd": _v(main.cmd_now), "source": src, "stick_owner": hud.stick.finger, "stick_vec": _v(hud.stick.vector), "panel_open": hud.panel_open,
 			"portrait_paused": main.portrait},
 		"camera": {"centre": _v(view.camera.centre), "origin": _v(view.origin)},
@@ -311,13 +314,17 @@ func frame(wall_ms: float, ticks: int, alpha: float) -> void:
 		snappedf(sim.prev_pos.x, 0.0001), snappedf(sim.prev_pos.y, 0.0001), snappedf(sim.pos.x, 0.0001), snappedf(sim.pos.y, 0.0001),
 		snappedf(view.player_screen().x, 0.01), snappedf(view.player_screen().y, 0.01),
 		snappedf(view.camera.centre.x, 0.01), snappedf(view.camera.centre.y, 0.01),
-		snappedf(sim.last_correction, 0.0001), view.anim_frame, main.dropped_ticks, 1 if view.interpolate else 0]
+		snappedf(sim.last_correction, 0.0001), view.anim_frame, main.dropped_ticks, 1 if view.interpolate else 0,
+		Engine.get_frames_drawn(), 1 if view.player_flip() else 0, snappedf(view.chest_screen().x, 0.01), snappedf(view.chest_screen().y, 0.01), view.anim_state]
 	trace.append(rec)
+	if cap_on and _win != null:
+		# the visual test's capture hook reads this in the SAME requestAnimationFrame callback that rendered the frame
+		_win.__qc_frame = Engine.get_frames_drawn()
 	if trace.size() > TRACE_MAX:
 		trace.remove_at(0)
 
 
-const TRACE_FIELDS := ["t_ms", "dt_ms", "ticks", "alpha", "cmd_x", "cmd_y", "prev_x", "prev_y", "cur_x", "cur_y", "foot_sx", "foot_sy", "cam_x", "cam_y", "correction", "anim", "dropped", "interp"]
+const TRACE_FIELDS := ["t_ms", "dt_ms", "ticks", "alpha", "cmd_x", "cmd_y", "prev_x", "prev_y", "cur_x", "cur_y", "foot_sx", "foot_sy", "cam_x", "cam_y", "correction", "anim", "dropped", "interp", "frame_id", "flip", "chest_sx", "chest_sy", "state"]
 
 
 func export_json() -> String:

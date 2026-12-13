@@ -8,7 +8,7 @@ config_version=5
 config/name="Quadrillion Corn"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
-config/version="0.1.2"
+config/version="0.1.3"
 ; Web storage is per origin and every gamo game shares one origin, so the save
 ; directory carries this game's own name instead of the shared default.
 config/use_custom_user_dir=true

@@ -2,6 +2,12 @@
 
 상태: `[초안]` · 2026-12-12 · Step 03 · 단일 원본: `tools/art/spec.json`
 
+## Step 19: 방향과 가슴 주머니 기준 (2026-12-13)
+- **소스 시트는 왼쪽을 본다.** 바구니가 등(그림의 오른쪽)에 있고 앞발이 왼쪽으로 나간다. 예전 문서는 "오른쪽을 본다"고 적었고 코드가 그 가정으로 뒤집었다. 지금은 오른쪽으로 갈 때 **거울**로 그린다(`WorldView._flip = sim.facing_right`). 앞/뒤 시트는 **없다**: 위·아래 이동은 마지막 좌우 방향의 같은 측면 그림을 쓴다(알려진 아트 공백, 임시).
+- 거울은 **앵커를 기준으로** 한다. Godot는 음수 폭 사각형에서 `position`을 왼쪽 모서리로 쓰므로 `Atlas.dst`의 왼쪽 모서리는 `at.x + (anchor.x - width) * scale`이다. 예전 `at.x + anchor.x * scale`은 거울 스프라이트를 발에서 64 game px 오른쪽에 그렸다(10프레임 시각 검사가 처음 잡았다; `test_art`가 고정한다).
+- 시각 기준점은 **가슴 주머니 중심**(`tools/art/spec.json` `chest_landmarks`, 셀 텍셀). 사용되는 8프레임(idle 4, walk_a 4)을 5배 확대본에서 눈으로 주석했고 ±2 텍셀(±1 game px) 불확실하다(idle_0·idle_2는 템플릿 매칭과 일치). `process.gd`가 `manifest sprites[...].chest`와 `runtime.chest_canonical`로 내보낸다(아틀라스 바이트는 그대로). 렌더링은 스프라이트 전용 오프셋 `canonical - landmark`를 더해 주머니를 루트 대비 고정 위치에 둔다. 충돌·그림자·정렬·카메라·저장 위치의 **물리 루트는 그대로**다. 방향을 바꿀 때 주머니가 28 px 점프하지 않도록 차이를 `TURN_SECONDS`(0.25 s) 동안 줄여 나간다. 수확 reach 기울기는 주머니를 피벗으로 한다.
+- 걷기/대기는 30 Hz tick이 아니라 **렌더된 이동 거리**(`_gait`)와 `MOVE_HOLD_SECONDS`(0.12 s) 유지로 판정한다(예전 `sim.walked != _prev_walked`는 tick이 없는 60 Hz 프레임마다 idle로 깜빡일 수 있었다).
+
 ## 한 줄
 `art_src/`의 제공 이미지 6장 → `tools/art/process.gd`(키잉·분리·정규화·패킹) → `assets/art/*.png + manifest.json` → `tools/art/validate_cli.gd`가 실제 픽셀로 검사. 같은 입력이면 **바이트가 같은 출력**(두 번 돌려 sha256 동일 확인).
 

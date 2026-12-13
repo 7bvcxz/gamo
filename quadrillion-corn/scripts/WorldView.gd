@@ -136,6 +136,7 @@ class ActorNode extends Node2D:
 	var view_ref = null              # the WorldView (the hand reads which tool is equipped)
 	var frame: String = "char/idle_0"
 	var flip: bool = false
+	var vis_off: Vector2 = Vector2.ZERO     # sprite-only chest registration (+ turn blend); the node position stays the physical root
 	var tint: Color = Color.WHITE
 	var shadow: bool = true
 	var _hand: Node2D = null
@@ -153,10 +154,11 @@ class ActorNode extends Node2D:
 			queue_redraw()
 			if _hand != null:
 				_hand.queue_redraw()
-	func set_frame(f: String, fl: bool) -> void:
-		if f != frame or fl != flip:
+	func set_frame(f: String, fl: bool, off: Vector2 = Vector2.ZERO) -> void:
+		if f != frame or fl != flip or off != vis_off:
 			frame = f
 			flip = fl
+			vis_off = off
 			queue_redraw()
 	func _draw() -> void:
 		# the ground shadow is the engine's, never baked into a sprite (spec.json "light")
@@ -167,12 +169,17 @@ class ActorNode extends Node2D:
 				pts.append(Vector2(cos(a) * 17.0, 1.0 + sin(a) * 6.5))
 			draw_colored_polygon(pts, Color(0, 0, 0, 0.20 * tint.a))
 		if reach <= 0.0:
-			atlas.draw(self, frame, Vector2.ZERO, flip, tint)
+			atlas.draw(self, frame, vis_off, flip, tint)
 			return
-		# bare-hand reach: the frame leans about the feet toward the plant and a hand goes out to it
+		# bare-hand reach: the frame leans toward the plant and a hand goes out to it. The lean pivots at the CHEST POCKET
+		# (Step 19), so the pocket stays where it is while the body tips around it.
 		var side: float = 1.0 if reach_dir.x >= 0.0 else -1.0
-		draw_set_transform(reach_dir * 5.0 * reach, deg_to_rad(9.0) * reach * side, Vector2(1.0, 1.0 - 0.05 * reach))
-		atlas.draw(self, frame, Vector2.ZERO, flip, tint)
+		var pivot: Vector2 = atlas.chest_point(frame, Vector2.ZERO, flip, vis_off)
+		var ang: float = deg_to_rad(9.0) * reach * side
+		var sc := Vector2(1.0, 1.0 - 0.05 * reach)
+		var lean: Transform2D = Transform2D(ang, sc, 0.0, Vector2.ZERO)
+		draw_set_transform(pivot - lean.basis_xform(pivot) + reach_dir * 5.0 * reach * 0.0, ang, sc)
+		atlas.draw(self, frame, vis_off, flip, tint)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		if _hand != null:
 			_hand.queue_redraw()
@@ -530,6 +537,16 @@ func on_event(ev: Dictionary) -> void:
 ## Where the player's feet are on screen (this node's position is the camera).
 func player_screen() -> Vector2:
 	return position + _player.position
+
+
+## Step 19 telemetry: where the registered chest pocket is drawn (game px, screen).
+func chest_screen() -> Vector2:
+	var a: ActorNode = _player as ActorNode
+	return position + atlas.chest_point(a.frame, _player.position, a.flip, a.vis_off)
+
+
+func player_flip() -> bool:
+	return (_player as ActorNode).flip
 
 
 func _band_of(view_y: float) -> int:
@@ -957,8 +974,21 @@ func _update_player() -> void:
 	_player.position = at
 	_ghost.position = at
 	_player.z_index = _band_of(at.y)
-	var moving: bool = sim.walked != _prev_walked
-	_prev_walked = sim.walked
+	# Step 19: movement is read from the RENDERED travel, not from "did a 30 Hz tick move this frame" (which alternated
+	# idle/walk on every 60 Hz frame that had no tick). The gait phase is continuous distance; "moving" is held for
+	# MOVE_HOLD_SECONDS after the last real travel so a frame without a tick cannot flicker to idle.
+	var step_d: float = render_pos.distance_to(_last_render_pos) if _have_last_pos else 0.0
+	_last_render_pos = render_pos
+	_have_last_pos = true
+	if step_d > 1.0:
+		step_d = 0.0                       # a teleport/area change is not walking
+	if step_d > 0.0005:
+		_gait += step_d
+		_move_hold = MOVE_HOLD_SECONDS
+	else:
+		_move_hold = maxf(_move_hold - _dt, 0.0)
+	var moving: bool = _move_hold > 0.0
+	var walk_frame: String = "char/walk_a_%d" % (int(_gait / Defs.STRIDE_UNITS) % 4)
 	var frame: String
 	anim_state = "idle"
 	reach = 0.0
@@ -971,25 +1001,35 @@ func _update_player() -> void:
 		var contact: float = float(Defs.HARVEST_HIT_DELAY_TICKS) * Defs.TICK / SWING_SECONDS
 		reach = Anim.ease_out_cubic(ph / contact) if ph < contact else 1.0 - Anim.ease_in_out((ph - contact) / (1.0 - contact))
 		anim_state = "reach"
-		if moving:
-			_idle_since = _time
-			frame = "char/walk_a_%d" % (int(sim.walked / Defs.STRIDE_UNITS) % 4)
-		else:
-			frame = "char/idle_%d" % (int((_time - _idle_since) * 3.0) % 4)
 	elif moving:
-		_idle_since = _time
 		anim_state = "walk"
-		frame = "char/walk_a_%d" % (int(sim.walked / Defs.STRIDE_UNITS) % 4)
+	if moving:
+		_idle_since = _time
+		frame = walk_frame
 	else:
 		frame = "char/idle_%d" % (int((_time - _idle_since) * 3.0) % 4)
-	_flip = not sim.facing_right
+	# The art FACES LEFT (basket on the right of the picture, leading boot on the left; spec.json): it is mirrored when the
+	# character faces right. Facing comes from the commanded screen direction (Sim.facing_right), kept at idle.
+	_flip = sim.facing_right
 	if reach > 0.0 and absf(_reach_dir.x) > 0.2:
-		_flip = _reach_dir.x < 0.0          # face the plant being worked on
+		_flip = _reach_dir.x > 0.0          # face the plant being worked on
+	# a turn mirrors the sprite at once but the chest pocket must not jump: the difference is blended out over TURN_SECONDS
+	var reg: Vector2 = atlas.chest_offset(frame, _flip)
+	var rel_x: float = atlas.chest_point(frame, Vector2.ZERO, _flip, reg).x      # the registered pocket, relative to the root
+	if _have_flip and _flip != _prev_flip:
+		_turn_comp.x = clampf(_turn_comp.x + _prev_rel_x - rel_x, -40.0, 40.0)
+	_prev_flip = _flip
+	_prev_rel_x = rel_x
+	_have_flip = true
+	if _turn_comp.x != 0.0:
+		_turn_comp.x = move_toward(_turn_comp.x, 0.0, absf(_turn_comp.x) / maxf(TURN_SECONDS, 0.001) * _dt + 0.0001)
+	var vis: Vector2 = reg + _turn_comp
+	vis_offset = vis
 	anim_frame = frame
 	(_player as ActorNode).set_pose(reach, _reach_dir)
 	(_ghost as ActorNode).set_pose(reach, _reach_dir)
-	(_player as ActorNode).set_frame(frame, _flip)
-	(_ghost as ActorNode).set_frame(frame, _flip)
+	(_player as ActorNode).set_frame(frame, _flip, vis)
+	(_ghost as ActorNode).set_frame(frame, _flip, vis)
 	# silhouette: is anything nearer the camera than the player's feet drawn over them?
 	# the body (the drawn pixels), not the whole cell: a plant beside her that
 	# merely falls inside the transparent corners of the cell is not covering her
@@ -1004,5 +1044,15 @@ func _update_player() -> void:
 	_ghost.visible = cover
 
 
-var _prev_walked: float = 0.0
+const MOVE_HOLD_SECONDS := 0.12
+const TURN_SECONDS := 0.25
+var _last_render_pos: Vector2 = Vector2.ZERO
+var _have_last_pos: bool = false
+var _gait: float = 0.0
+var _move_hold: float = 0.0
+var _prev_flip: bool = false
+var _have_flip: bool = false
+var _prev_rel_x: float = 0.0
+var _turn_comp: Vector2 = Vector2.ZERO
+var vis_offset: Vector2 = Vector2.ZERO      # telemetry: the sprite-only chest registration + turn blend
 var _idle_since: float = 0.0
