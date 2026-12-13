@@ -431,6 +431,8 @@ func _draw() -> void:
 
 ## A circle on the ground (world radius) projected through the view, as an outline: the footprint of a burst, a wave or a strike.
 func _ground_ring(centre: Vector2, r_world: float, col: Color, width: float) -> void:
+	if r_world < 0.12:
+		return                       # a ring this small is a degenerate polygon (the engine cannot triangulate it)
 	var pts := PackedVector2Array()
 	for i in 25:
 		var a: float = float(i) / 24.0 * TAU
