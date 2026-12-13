@@ -228,31 +228,31 @@ const TOOL_SLOTS := ["harvest", "pickup"]
 ## drops into the basket, never cut); every other tool is HARVEST-only (slot "harvest": cut standing plants into real drops, never pick up).
 ## The hand does both through its two baseline schedulers. `tier` orders a slot; a newly bought tool auto-equips only its own slot.
 ## `pattern` = the spatial footprint that picks the plants of one action (Sim._expand_pattern): bounded by the harvest_amount stat and
-## PATTERN_MAX_TARGETS, only real standing plants, stable order. Fictional farm gadgets only. All numbers [draft]; prices in cents. The first
-## four mapped prices equal the pre-ladder ones, so a migrated save keeps exactly the value it owned (see LEGACY_TOOLS).
+## PATTERN_MAX_TARGETS, only real standing plants, stable order. Fictional farm gadgets only. All numbers [draft]; prices in cents. Step 24 re-priced the ladder from
+## measured throughput (tools/throughput_curve.gd): a migrated save keeps every tool it owned (it paid the OLD, higher price; see LEGACY_TOOLS).
 const TOOLS := [
-	{"id": "pitchfork", "name": "Pitchfork", "slot": "harvest", "tier": 1, "price": 40000, "look": "pitchfork", "pattern": {"kind": "poke"},
+	{"id": "pitchfork", "name": "Pitchfork", "slot": "harvest", "tier": 1, "price": 15000, "look": "pitchfork", "pattern": {"kind": "poke"},
 		"mods": {"harvest_range": 0.45, "harvest_speed": 0.25, "harvest_amount": 2}},
-	{"id": "rake", "name": "Rake", "slot": "pickup", "tier": 1, "price": 70000, "look": "rake", "pattern": {"kind": "fan"},
+	{"id": "rake", "name": "Rake", "slot": "pickup", "tier": 1, "price": 20000, "look": "rake", "pattern": {"kind": "fan"},
 		"mods": {"pickup_range": 0.8, "pickup_speed": 0.25, "pickup_amount": 1}},
-	{"id": "knife", "name": "Knife", "slot": "harvest", "tier": 2, "price": 150000, "look": "knife", "pattern": {"kind": "arc"},
+	{"id": "knife", "name": "Knife", "slot": "harvest", "tier": 2, "price": 60000, "look": "knife", "pattern": {"kind": "arc"},
 		"mods": {"harvest_range": 0.7, "harvest_speed": 0.75, "harvest_amount": 2, "harvest_damage": 1}},
-	{"id": "boomerang", "name": "Boomerang", "slot": "harvest", "tier": 3, "price": 300000, "look": "boomerang", "pattern": {"kind": "boomerang", "back_ticks": 9},
+	{"id": "boomerang", "name": "Boomerang", "slot": "harvest", "tier": 3, "price": 100000, "look": "boomerang", "pattern": {"kind": "boomerang", "back_ticks": 9},
 		"mods": {"harvest_range": 1.0, "harvest_speed": 0.75, "harvest_amount": 3, "harvest_damage": 1}},
-	{"id": "vacuum", "name": "Vacuum Cleaner", "slot": "pickup", "tier": 2, "price": 500000, "look": "vacuum", "pattern": {"kind": "cone"},
-		"mods": {"pickup_range": 1.5, "pickup_speed": 1.0, "pickup_amount": 4}},
-	{"id": "grenade", "name": "Grenade Launcher", "slot": "harvest", "tier": 4, "price": 900000, "look": "grenade", "pattern": {"kind": "burst", "radius": 1.3},
-		"mods": {"harvest_range": 1.1, "harvest_speed": 0.8, "harvest_amount": 6, "harvest_damage": 2}},
-	{"id": "cannon", "name": "Cannon", "slot": "harvest", "tier": 5, "price": 1800000, "look": "cannon", "pattern": {"kind": "burst", "radius": 1.6},
-		"mods": {"harvest_range": 1.4, "harvest_speed": 0.5, "harvest_amount": 10, "harvest_damage": 3}},
-	{"id": "laser", "name": "Laser Cannon", "slot": "harvest", "tier": 6, "price": 4000000, "look": "laser", "pattern": {"kind": "line", "width": 0.5},
-		"mods": {"harvest_range": 2.0, "harvest_speed": 1.0, "harvest_amount": 14, "harvest_damage": 3}},
-	{"id": "airstrike", "name": "Airstrike", "slot": "harvest", "tier": 7, "price": 9000000, "look": "airstrike", "pattern": {"kind": "strike", "radius": 0.8, "spread": 1.5},
-		"mods": {"harvest_range": 2.6, "harvest_speed": 0.6, "harvest_amount": 22, "harvest_damage": 4}},
-	{"id": "giant_bomb", "name": "Giant Bomb", "slot": "harvest", "tier": 8, "price": 25000000, "look": "bomb", "pattern": {"kind": "wave", "radius": 3.0},
-		"mods": {"harvest_range": 3.2, "harvest_speed": 0.35, "harvest_amount": 36, "harvest_damage": 6}},
+	{"id": "vacuum", "name": "Vacuum Cleaner", "slot": "pickup", "tier": 2, "price": 250000, "look": "vacuum", "pattern": {"kind": "cone"},
+		"mods": {"pickup_range": 1.5, "pickup_speed": 1.5, "pickup_amount": 8}},
+	{"id": "grenade", "name": "Grenade Launcher", "slot": "harvest", "tier": 4, "price": 600000, "look": "grenade", "pattern": {"kind": "burst", "radius": 1.6},
+		"mods": {"harvest_range": 1.1, "harvest_speed": 1.0, "harvest_amount": 8, "harvest_damage": 2}},
+	{"id": "cannon", "name": "Cannon", "slot": "harvest", "tier": 5, "price": 1500000, "look": "cannon", "pattern": {"kind": "burst", "radius": 2.2},
+		"mods": {"harvest_range": 1.4, "harvest_speed": 1.0, "harvest_amount": 14, "harvest_damage": 3}},
+	{"id": "laser", "name": "Laser Cannon", "slot": "harvest", "tier": 6, "price": 2500000, "look": "laser", "pattern": {"kind": "line", "width": 0.8},
+		"mods": {"harvest_range": 2.0, "harvest_speed": 2.0, "harvest_amount": 32, "harvest_damage": 3}},
+	{"id": "airstrike", "name": "Airstrike", "slot": "harvest", "tier": 7, "price": 5000000, "look": "airstrike", "pattern": {"kind": "strike", "radius": 1.1, "spread": 2.0},
+		"mods": {"harvest_range": 2.6, "harvest_speed": 1.5, "harvest_amount": 40, "harvest_damage": 4}},
+	{"id": "giant_bomb", "name": "Giant Bomb", "slot": "harvest", "tier": 8, "price": 12000000, "look": "bomb", "pattern": {"kind": "wave", "radius": 4.0},
+		"mods": {"harvest_range": 3.2, "harvest_speed": 1.0, "harvest_amount": 46, "harvest_damage": 6}},
 ]
-## Pre-ladder tool ids -> the ladder tool of the same slot and the SAME price (owned value kept exactly; nothing is repurchased or refunded).
+## Pre-ladder tool ids -> the ladder tool of the same slot (the tool and its slot are kept; nothing is repurchased; the old price paid is at least the new one).
 const LEGACY_TOOLS := {"sickle": "pitchfork", "power_cutter": "knife", "corn_vacuum": "vacuum", "combine": "grenade"}
 const PATTERN_MAX_TARGETS := 48
 ## Stats that are not upgrades but equipment can still modify (their base lives here: one source).

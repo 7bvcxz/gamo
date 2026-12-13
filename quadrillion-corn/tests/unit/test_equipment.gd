@@ -18,7 +18,7 @@ func _field(at: Vector2 = Vector2(72.0, 24.0)) -> Sim:
 func _initialize() -> void:
 	var k := Kit.new("test_equipment")
 	# ---- the table (user-specified prices; names/mods are drafts)
-	var price := {"pitchfork": 40000, "rake": 70000, "knife": 150000, "boomerang": 300000, "vacuum": 500000, "grenade": 900000, "cannon": 1800000, "laser": 4000000, "airstrike": 9000000, "giant_bomb": 25000000}
+	var price := {"pitchfork": 15000, "rake": 20000, "knife": 60000, "boomerang": 100000, "vacuum": 250000, "grenade": 600000, "cannon": 1500000, "laser": 2500000, "airstrike": 5000000, "giant_bomb": 12000000}
 	var slot := {"pitchfork": "harvest", "rake": "pickup", "knife": "harvest", "boomerang": "harvest", "vacuum": "pickup", "grenade": "harvest", "cannon": "harvest", "laser": "harvest", "airstrike": "harvest", "giant_bomb": "harvest"}
 	k.eq(Defs.TOOLS.size(), 10, "ten tools, in the owner's exact order")
 	var order: Array = []
@@ -168,7 +168,7 @@ func _initialize() -> void:
 		vac.drops[j]["pos"] = vac.pos + Vector2(0.4 + 0.05 * j, 0.2)
 	vac._rebuild_drop_index()
 	vac.step()
-	k.eq(vac.carried, 5, "the Vacuum Cleaner takes 5 ears in one action (1 + 4)")
+	k.eq(vac.carried, mini(9, 7), "the Vacuum Cleaner takes every ear within reach up to its amount (1 + 8 = 9) in one action (7 were lying there)")
 	var vev: Array = vac.drain_events()
 	var tool_seen: bool = false
 	for e: Dictionary in vev:

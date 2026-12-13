@@ -1,3 +1,26 @@
+## Step 24 — 밸런스·적대적 시험·성능 게이트 (v0.1.8)
+- 처리량 곡선(`tools/throughput_curve.gd`, 농장 1 밀집 구역 60초, 업그레이드 레벨 0, 옥수수 $1, 순간이동 이동 시간은 청구하지 않음; 초안):
+
+| harvest | collect | cut/min | ears/min | $/min (corn $1) | cost to reach (cents, cumulative) | payback of last purchase (min) |
+|---|---|---|---|---|---|---|
+| hand | hand | 20 | 20 | 20 | 0 | - |
+| pitchfork | hand | 54 | 53 | 53 | 15000 | 4.5 |
+| pitchfork | rake | 66 | 66 | 66 | 35000 | 15.4 |
+| knife | rake | 122 | 122 | 122 | 95000 | 10.7 |
+| boomerang | rake | 140 | 137 | 137 | 195000 | 66.7 |
+| boomerang | vacuum | 379 | 379 | 379 | 445000 | 10.3 |
+| grenade | vacuum | 600 | 584 | 584 | 1045000 | 29.3 |
+| cannon | vacuum | 819 | 792 | 792 | 2545000 | 72.1 |
+| laser | vacuum | 927 | 622 | 622 | 5045000 | - |
+| airstrike | vacuum | 989 | 659 | 659 | 10045000 | 1351.4 |
+| giant_bomb | vacuum | 1507 | 993 | 993 | 22045000 | 359.3 |
+
+- 재가격(초안, 센트): pitchfork 15000, rake 20000, knife 60000, boomerang 100000, vacuum 250000, grenade 600000, cannon 1.5M, laser 2.5M, airstrike 5M, giant bomb 12M. Step 23 대비: 초반 회수를 5~15분대로 낮췄고 후반 도구 위력(반경·수량·속도)을 올렸다. Vacuum은 줍기 병목을 줄이도록 +8개·+1.5/s. 옛 도구 ID는 도구를 그대로 가진 채 이관(옛 가격이 더 비쌌음).
+- 한계(정직): 후반(laser 이후) 도구의 회수 시간은 업그레이드 0 기준으로 여전히 수백 분이다(Corn Price 레벨·로봇·Frontier가 곱해지는 것을 이 표는 포함하지 않는다). 줍기 병목 때문에 도구를 올려도 ears/min이 선형으로 늘지 않는다.
+- 실제 새 플레이(play_farm): 튜토리얼 106초, 첫 판매 139초, 농장 10분 동안 $160(손만) → 첫 업그레이드(~$12)는 약 3분, 피치포크($150)는 손만으로 약 9~10분 지점. 황금 첫 발견 시간은 이번에 측정하지 않았다.
+- 적대적 시험 `tests/unit/test_tool_adversarial.gd`(35): 청크 경계를 가로지르는 대형 공격(중복 대상 없음·상한 48), 플레이어+수확 로봇+수집 로봇+Chain+폭탄 동시, 마지막 작물, 가득 찬 바구니(드롭 유지·여유가 생기면 수거), 스윙 중간 저장→로드, 동일 설정 두 번 실행 시 같은 상태 해시, 폭탄 1분 이동 중 틱당 이벤트 상한.
+- 미구현: 선택적 카메라 흔들림/모션 감소, 도구별 전용 효과음(기존 소리 재사용), 황금 발견 전용 VFX 재검토, 실기기 시험.
+
 ## Step 23 — 수확 도구 사다리 (v0.1.7)
 - 순서(확정): Hand → Pitchfork → Rake → Knife → Boomerang → Vacuum Cleaner → Grenade Launcher → Cannon → Laser Cannon → Airstrike → Giant Bomb. 역할(확정): **Rake·Vacuum = 수집 전용**(slot pickup, 베지 않음), **나머지 8개 = 수확 전용**(slot harvest, 줍지 않음), Hand = 두 슬롯 모두(기본 스케줄러 둘). 새로 산 도구는 자기 슬롯만 자동 장착.
 - 가격 [초안] 40k/70k/150k/300k/500k/900k/1.8M/4M/9M/25M cents. 옛 ID 매핑(`Defs.LEGACY_TOOLS`): sickle→pitchfork, power_cutter→knife, corn_vacuum→vacuum, combine→grenade — **가격이 같아** 보유 가치가 그대로(재구매·환불 없음). 스키마 12가 저장의 보유/장착 ID를 매핑한다.

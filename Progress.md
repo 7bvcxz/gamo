@@ -643,3 +643,6 @@ GitHub 이슈 "Windup Step NN"(#94~)으로 진행하는 새 게임. 잊힌 양�
 
 ## quadrillion-corn Step 23 (#191) — v0.1.7
 도구 사다리 10종(수확 전용 8 + 수집 전용 2) + 손, 발자국(poke/arc/boomerang/burst/line/strike/wave), 옛 도구 ID 가격 동일 매핑(스키마 12), 두 역할 UI와 임시 아트 효과.
+
+## quadrillion-corn Step 24 (#192) — v0.1.8
+처리량 곡선 측정 도구와 재가격(초반 회수 5~15분), 후반 도구 위력 상향, 적대적 대형 공격 시험 35개. 한계: 후반 회수 시간·카메라 흔들림·전용 효과음 미완.

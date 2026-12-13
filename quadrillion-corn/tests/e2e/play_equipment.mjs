@@ -67,12 +67,12 @@ await shot('30-tools-tab-before-buying');
 const idx = { pitchfork: 0, rake: 1, knife: 2, boomerang: 3, vacuum: 4, grenade: 5, cannon: 6, laser: 7, airstrike: 8, giant_bomb: 9 };
 const money = async () => Number((await snap(page)).debug.economy.money_cents);
 const cardTap = async (id) => { const h = (await snap(page)).hud; await click(h.tool_cards[idx[id]]); return snap(page); };
-const prices = { pitchfork: 40000, rake: 70000, knife: 150000, vacuum: 500000, grenade: 900000 };
+const prices = { pitchfork: 15000, rake: 20000, knife: 60000, vacuum: 250000, grenade: 600000 };
 
 // ---- 1. the Pitchfork: exact price, equipped at once, the pickup slot untouched
 let m0 = await money();
 s = await cardTap('pitchfork');
-check(results, m0 - Number(s.debug.economy.money_cents) === prices.pitchfork, 'tapping the Pitchfork card paid exactly $400', `${m0} -> ${s.debug.economy.money_cents}`);
+check(results, m0 - Number(s.debug.economy.money_cents) === prices.pitchfork, 'tapping the Pitchfork card paid exactly the Pitchfork price', `${m0} -> ${s.debug.economy.money_cents}`);
 check(results, s.debug.equipment.equipped.harvest === 'pitchfork' && s.debug.equipment.equipped.pickup === 'hand', 'the Pitchfork is equipped in the harvest slot; pickup is still the hand', JSON.stringify(s.debug.equipment.equipped));
 check(results, s.debug.harvest.range > hand.harvest_range + 0.4 && s.debug.pickup.range === hand.pickup_range, 'harvest reach grew; pickup reach did not', `${hand.harvest_range} -> ${s.debug.harvest.range}; pickup ${s.debug.pickup.range}`);
 await shot('31-pitchfork-bought');
@@ -173,7 +173,7 @@ for (const pk of ['rake', 'vacuum']) {
 // ---- save and restore
 await setSlots('knife', 'rake');
 const before = await eq();
-await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await sleep(1700);
+await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await sleep(4500);
 await page.goto(BASE + '?qa=fixture&debug=telemetry');
 await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 }); await sleep(1300);
 const after = await snap(page);

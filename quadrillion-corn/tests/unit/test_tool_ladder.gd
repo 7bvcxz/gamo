@@ -89,7 +89,7 @@ func _initialize() -> void:
 	# burst footprint: every target lies within the burst radius of the first
 	var g := _farm(); g.buy_tool("cannon")
 	var act: Dictionary = _one_action(g)
-	k.ok(float(act["swing"].get("radius", 0.0)) == 1.6 and String(act["swing"].get("pattern", "")) == "burst", "the cannon's swing event describes its circle")
+	k.ok(float(act["swing"].get("radius", 0.0)) == 2.2 and String(act["swing"].get("pattern", "")) == "burst", "the cannon's swing event describes its circle")
 	# line footprint: all targets within the strip
 	var lz := _farm(); lz.buy_tool("laser")
 	var tg: Array = lz._choose_plants(int(lz.stat("harvest_amount")))
@@ -97,7 +97,7 @@ func _initialize() -> void:
 	var worst: float = 0.0
 	for q: Dictionary in tg:
 		worst = maxf(worst, absf(((q["pos"] as Vector2) - lz.pos).cross(dirv)))
-	k.ok(worst <= 0.5 + 0.001, "every laser target is inside its 0.5-wide strip (max offset %.2f)" % worst)
+	k.ok(worst <= 0.8 + 0.001, "every laser target is inside its 0.8-wide strip (max offset %.2f)" % worst)
 	# airstrike: five circles -> a wider spread than the grenade's single circle
 	var ast := _farm(); ast.buy_tool("airstrike")
 	var tg2: Array = ast._choose_plants(int(ast.stat("harvest_amount")))
@@ -157,5 +157,5 @@ func _initialize() -> void:
 	for oldid in Defs.LEGACY_TOOLS:
 		var nt: Dictionary = Stats.tool_of(Defs.LEGACY_TOOLS[oldid])
 		k.ok(not nt.is_empty(), "%s -> %s exists" % [oldid, nt.get("id", "?")])
-	k.eq(Defs.TOOLS[0]["price"], 40000, "the pitchfork keeps the old sickle's price")
+	k.eq(Defs.TOOLS[0]["price"], 15000, "the pitchfork is the cheapest step (Step 24 draft price)")
 	quit(k.finish())
