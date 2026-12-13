@@ -1,0 +1,159 @@
+{
+ "env": {
+  "cpu": "AMD Ryzen 7 H 255 w/ Radeon 780M Graphics",
+  "cores": 16,
+  "load": [
+   11.11,
+   8.16,
+   10.67
+  ],
+  "renderer": "headless Chromium software GL",
+  "phone": false
+ },
+ "fixture": true,
+ "base": "http://localhost:8861/quadrillion-corn/",
+ "report": {
+  "golden_plant": {
+   "cut": false,
+   "i": 628,
+   "pos": [
+    225.2957,
+    21.4613
+   ],
+   "uid": "1099511628404"
+  },
+  "with_overkill": {
+   "label": "with_overkill",
+   "hits": 2,
+   "cut": 4,
+   "damaged": 2,
+   "spills": 4,
+   "wasted": 0
+  },
+  "without_overkill": {
+   "label": "without_overkill",
+   "hits": 4,
+   "cut": 4,
+   "damaged": 2,
+   "spills": 4,
+   "wasted": 8
+  }
+ },
+ "results": [
+  {
+   "ok": true,
+   "what": "the first farm holds exactly 3 catalog golden plants; the lifetime cap is 15",
+   "detail": "3/15"
+  },
+  {
+   "ok": true,
+   "what": "a fresh game holds no golden corn",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "a catalog source plant is reported (debug only; the player sees nothing)",
+   "detail": "{\"cut\":false,\"i\":628,\"pos\":[225.2957,21.4613],\"uid\":\"1099511628404\"}"
+  },
+  {
+   "ok": true,
+   "what": "screenshot: the source plant is drawn exactly like its neighbours (no tint, no star)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "real play harvested the source plant and collected its golden ear",
+   "detail": "3 s"
+  },
+  {
+   "ok": true,
+   "what": "40 genuinely consecutive rendered frames recorded during the approach (ids 125..164)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "one golden drop and exactly one golden pickup",
+   "detail": "1 / 1"
+  },
+  {
+   "ok": true,
+   "what": "golden corn: 1 held, provenance recorded as plant:<uid>",
+   "detail": "[\"plant:1099511628404\"]"
+  },
+  {
+   "ok": true,
+   "what": "the ledger is untouched by the bonus (cut/picked/ground/carried still balance)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "screenshot: the golden corn chip (star x 1) under the Area Corn panel",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "the Talents tab shows five talent cards",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "tapping Overkill learned it for exactly 1 golden corn",
+   "detail": "{\"area_sources\":[{\"cut\":true,\"i\":628,\"pos\":[225.2957,21.4613],\"uid\":\"1099511628404\"},{\"cut\":false,\"i\":1778,\"pos\":[263.6815,3.2693],\"uid\":\"1099511629554\"},{\"cut\":false,\"i\":2025,\"pos\":[242.7148,44.2255],\"uid\":\"1099511629801\"}],\"cap\":15,\"earned\":1,\"golden_plants_in_area\":3,\"held\":0,\"migration\":{},\"nearby_golden\":[],\"on_ground\":0,\"recent_sources\":[\"plant:1099511628404\"],\"robot_notes\":0,\"sales\":0,\"sources\":1,\"spent_on_talents\":1,\"talents\":[\"overkill\"]}"
+  },
+  {
+   "ok": true,
+   "what": "tapping an active talent unlearns it and refunds the golden (reversible)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "and learning it again works",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "with Overkill the harvest spilled excess damage onto neighbours (spill hits in the event log)",
+   "detail": "{\"label\":\"with_overkill\",\"hits\":2,\"cut\":4,\"damaged\":2,\"spills\":4,\"wasted\":0}"
+  },
+  {
+   "ok": true,
+   "what": "without the talent nothing spills and the excess is discarded and counted",
+   "detail": "{\"label\":\"without_overkill\",\"hits\":4,\"cut\":4,\"damaged\":2,\"spills\":4,\"wasted\":8}"
+  },
+  {
+   "ok": true,
+   "what": "ledger invariants hold through the spills",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "100+ ears picked in the first farm pay no milestone golden",
+   "detail": "earned 1 -> 1"
+  },
+  {
+   "ok": true,
+   "what": "every provenance id is a catalog id",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "after a reload: golden held/earned and every provenance id are exactly as they were (no reroll, no double grant)",
+   "detail": "{\"held\":1,\"earned\":1,\"src\":1,\"talents\":[]} -> 1/1/1"
+  },
+  {
+   "ok": true,
+   "what": "standing there after the reload grants nothing more",
+   "detail": "1"
+  },
+  {
+   "ok": true,
+   "what": "ledger invariants hold after the reload",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "what": "no console/page errors",
+   "detail": ""
+  }
+ ]
+}

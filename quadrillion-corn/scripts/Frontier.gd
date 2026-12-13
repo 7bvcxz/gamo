@@ -19,6 +19,7 @@ extends RefCounted
 
 const Defs = preload("res://scripts/Defs.gd")
 const Areas = preload("res://scripts/Areas.gd")
+const AreaGen = preload("res://scripts/AreaGen.gd")
 
 var _ref: WeakRef = null
 var sim:
@@ -201,6 +202,7 @@ func step() -> void:
 		cut += n_h
 		acc_h -= n_h * 1000
 	_regions()
+	_golden_slots()
 	_finish_check()
 
 
@@ -210,10 +212,24 @@ func _regions() -> void:
 	var now: int = (i - Areas.named_count()) if i >= 0 else (Areas.region_count() - Areas.named_count())
 	if now <= cleared_regions:
 		return
-	for j in range(cleared_regions, mini(now, int(Defs.FRONTIER["reward_regions"]))):
-		sim._grant_golden("area:r%d" % (Areas.named_count() + j), 1)
 	sim.emit({"t": "frontier_regions", "from": cleared_regions, "to": now})
 	cleared_regions = now
+
+
+## Step 21: the Frontier's golden units are fixed corn indices (slot k in the k-th equal part of the catalog corn). The ear with that
+## index being picked up (the aggregate pickup count crossing it) pays frontier:<k> EXACTLY ONCE (idempotent by id, so a reload or a
+## second crossing never repeats it; the grant is capped by the lifetime cap).
+func golden_index(k: int) -> int:
+	var n: int = int(Defs.GOLDEN["frontier"])
+	var span: int = Areas.TOTAL - Areas.named_total()
+	var lo: int = span / n * k
+	return lo + AreaGen.stable_hash(int(Defs.GOLDEN["salt"]) + 99, k) % (span / n)
+
+
+func _golden_slots() -> void:
+	for k in range(int(Defs.GOLDEN["frontier"])):
+		if picked > golden_index(k) and sim._grant_golden("frontier:%d" % k, 1):
+			sim.emit({"t": "golden_pickup", "pos": sim.pos, "id": -1 - k, "uid": -1 - k, "area": "frontier", "frontier": k})
 
 
 ## The world is complete when EVERY ear -- the hand-made farms and the catalog -- has been picked up. Exactly once; the carried

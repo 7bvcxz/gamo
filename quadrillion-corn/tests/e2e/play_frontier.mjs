@@ -77,7 +77,7 @@ const tR = Date.now(); let reg = false;
 while (Date.now() - tR < 150000) { s = await snap(page); if (big(F(s).regions_cleared) >= 1n) { reg = true; break; } await sleep(3000); }
 s = await snap(page);
 check(results, reg, 'the first catalog region cleared by the running pipeline', `${F(s).regions_cleared} regions, ${F(s).picked} ears picked`);
-check(results, s.debug.golden.recent_sources.some((x) => x === 'area:r5'), 'its golden reward was paid once, provenance area:r5', JSON.stringify(s.debug.golden.recent_sources));
+check(results, !s.debug.golden.recent_sources.some((x) => x.startsWith('area:')), 'Step 21: clearing a region pays no golden corn (only fixed catalog corn indices do)', JSON.stringify(s.debug.golden.recent_sources));
 const gearn = s.debug.golden.earned;
 await sleep(6000);
 check(results, (await snap(page)).debug.golden.earned >= gearn, 'no reward is paid twice while the pipeline keeps running');

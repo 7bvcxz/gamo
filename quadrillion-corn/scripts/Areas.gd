@@ -34,7 +34,7 @@ const NAMED := [
 	{"name": "farm_1", "requires": [], "requires_any": ["tutorial"], "reward": {"kind": "bonus", "scope": "global", "stat": "corn_price", "amount": 10}},
 	{"name": "farm_2", "requires": [], "requires_any": ["farm_1"], "reward": {"kind": "tool", "id": "rake"}},
 	{"name": "farm_3", "requires": [], "requires_any": ["farm_1"], "reward": {"kind": "bonus", "scope": "local", "stat": "harvest_speed", "amount": 0.5}},
-	{"name": "farm_4", "requires": [], "requires_any": ["farm_2", "farm_3"], "reward": {"kind": "golden", "n": 3}},
+	{"name": "farm_4", "requires": [], "requires_any": ["farm_2", "farm_3"], "reward": {"kind": "bonus", "scope": "global", "stat": "corn_price", "amount": 5}},
 ]
 
 

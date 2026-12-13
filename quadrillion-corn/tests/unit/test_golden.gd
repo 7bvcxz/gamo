@@ -1,6 +1,6 @@
 extends SceneTree
-## Step 14: Golden Corn -- stable seeded placement, a BONUS on an existing crop (accounting untouched), a separate inventory,
-## each source paid exactly once, a deterministic milestone safety net, no reroll by reloading.
+## Step 21: Legendary Golden Corn -- exactly 15 finite catalog sources (plant slots + Frontier crossings), looks like ordinary corn until cut,
+## a BONUS beside the normal ear, a separate inventory, exactly-once by provenance, a hard lifetime cap, robots collect, legacy saves migrate.
 const Kit = preload("res://tests/kit.gd")
 const Defs = preload("res://scripts/Defs.gd")
 const Sim = preload("res://scripts/Sim.gd")
@@ -26,39 +26,40 @@ func _golden_plant(s: Sim, area: String) -> Dictionary:
 func _initialize() -> void:
 	var k := Kit.new("test_golden")
 	var w := Sim.new().world
-	# ---- placement: exactly one per block, a guaranteed count, deterministic
-	for nm in ["farm_1", "farm_2", "farm_3", "farm_4"]:
+	# ---- the catalog: 3+2+2+3 plants in the farms (tutorial 0), 5 in the Frontier = exactly 15, stable and distinct
+	var total: int = 0
+	var want := {"tutorial": 0, "farm_1": 3, "farm_2": 2, "farm_3": 2, "farm_4": 3}
+	for nm in want:
 		var inf: Dictionary = w.info(nm)
-		var per_block := {}
-		var total: int = 0
+		var ids: Array = AreaGen.golden_ids(inf)
+		k.eq(ids.size(), int(want[nm]), "%s holds exactly %d golden source plants" % [nm, int(want[nm])])
+		k.eq(AreaGen.golden_ids(inf), ids, "%s: the same plants every time it is asked (no reroll)" % nm)
+		var uniq := {}
+		for i in ids:
+			uniq[i] = true
+			k.ok(int(i) >= 0 and int(i) < int(inf["count"]), "%s: source plant %d exists" % [nm, int(i)])
+		k.eq(uniq.size(), ids.size(), "%s: the source plants are distinct" % nm)
+		var n_is: int = 0
 		for i in int(inf["count"]):
 			if AreaGen.is_golden(inf, i):
-				total += 1
-				per_block[i / int(Defs.GOLDEN["period"])] = int(per_block.get(i / int(Defs.GOLDEN["period"]), 0)) + 1
-		k.eq(total, AreaGen.golden_count(inf), "%s: %d golden plants, exactly the count the formula guarantees" % [nm, total])
-		var one_each: bool = true
-		for b in per_block:
-			if int(per_block[b]) != 1:
-				one_each = false
-		k.ok(one_each and per_block.size() >= int(inf["count"]) / int(Defs.GOLDEN["period"]), "%s: one golden plant in every block of %d (no luck, no empty stretch)" % [nm, int(Defs.GOLDEN["period"])])
-	var a1: Dictionary = w.info("farm_1")
-	var again: Array = []
-	for i in 3000:
-		if AreaGen.is_golden(a1, i):
-			again.append(i)
-	var again2: Array = []
-	for i in 3000:
-		if AreaGen.is_golden(a1, i):
-			again2.append(i)
-	k.eq(again, again2, "the placement is the same every time it is asked (stable under reload)")
-	k.ok(AreaGen.golden_count(a1) == 10, "farm_1 holds exactly 10 golden plants")
-	var other: Array = []
-	for i in 3000:
-		if AreaGen.is_golden(w.info("farm_2"), i):
-			other.append(i)
-	k.ok(other != again.slice(0, other.size()), "another area's golden plants are elsewhere (seeded per area)")
-	var big: Dictionary = Areas.build(Areas.region_count() - 4)
-	k.ok(AreaGen.golden_count(big) >= int(big["count"]) / int(Defs.GOLDEN["period"]), "a late catalog region's golden count is computed in O(1) (%d)" % AreaGen.golden_count(big))
+				n_is += 1
+		k.eq(n_is, ids.size(), "%s: is_golden agrees with the catalog" % nm)
+		total += ids.size()
+	k.eq(total + int(Defs.GOLDEN["frontier"]), int(Defs.GOLDEN["cap"]), "farms %d + Frontier %d == the hard cap %d" % [total, int(Defs.GOLDEN["frontier"]), int(Defs.GOLDEN["cap"])])
+	k.eq(int(Defs.GOLDEN["cap"]), 15, "the cap is 15")
+	var cat: Array = Sim.new().catalog_ids()
+	var cu := {}
+	for c in cat:
+		cu[c] = true
+	k.eq(cat.size(), 15, "the catalog has 15 provenance ids")
+	k.eq(cu.size(), 15, "...all unique")
+	# ---- the Frontier's five indices are inside the catalog corn, one per fifth, increasing
+	var fr := Sim.new().frontier
+	var last: int = -1
+	for j in 5:
+		var gi: int = fr.golden_index(j)
+		k.ok(gi > last and gi < Areas.TOTAL - Areas.named_total(), "frontier slot %d index %d is inside the catalog corn and later than the previous" % [j, gi])
+		last = gi
 	# ---- harvesting a golden plant: a BONUS beside the normal ear
 	var s := Sim.new()
 	s.enter_area("farm_1")
@@ -74,31 +75,23 @@ func _initialize() -> void:
 	k.eq(int(s.world.cut_count["farm_1"]), cut_before + 1, "area accounting counts the plant once (cut +1)")
 	k.eq(s.drops.size(), 1, "the normal ear is the only thing in the normal drop list")
 	k.eq(s.golden_drops.size(), 1, "the golden ear is separate")
-	k.eq(s.check_invariants(), [], "ledger invariants hold (golden is outside cut = ground + carried + sold + banked)")
-	# collected through the real pickup, with a FULL basket: golden uses no capacity
+	k.eq(s.check_invariants(), [], "ledger invariants hold")
 	s.carried = s.capacity
 	s.picked["farm_1"] = s.capacity
 	s.world.cut_count["farm_1"] = cut_before + 1 + s.capacity
 	s.sold = 0
-	# make the books balance for the capacity we pretend to carry: cut = ground(1) + carried + sold
 	s.pickup_cd = 9999
-	var pos0: Vector2 = s.pos
 	for i in 5:
 		s.step()
 	k.eq(s.golden, 1, "the golden ear was collected although the basket is full (separate inventory)")
 	k.eq(s.carried, s.capacity, "the basket did not change")
-	var ev2: Array = s.drain_events()
-	k.eq(_count(ev2, "golden_pickup"), 1, "one golden pickup event")
-	k.ok(s.golden_sources.has("plant:%d" % int(gp["uid"])), "its provenance is recorded: plant:<uid>")
-	k.eq(s.golden_earned, 1, "earned 1")
+	k.eq(_count(s.drain_events(), "golden_pickup"), 1, "one golden pickup event")
+	k.ok(s.golden_sources.has("plant:%d" % int(gp["uid"])), "provenance plant:<uid>")
 	k.ok(not s._grant_golden("plant:%d" % int(gp["uid"]), 1), "the same source can never pay twice")
+	# non-catalog sources are refused (milestones / area rewards / anything invented)
+	k.ok(not s._grant_golden("milestone:farm_1:1", 1) and not s._grant_golden("area:farm_4", 1), "old-style sources pay nothing")
 	k.eq(s.golden, 1, "still 1")
-	# never sold
-	var money0: int = s.money
-	s.pos = s.sell_point() + Vector2(0.0, 1.2)
-	s.prev_pos = s.pos
-	k.ok(s.golden == 1, "golden corn is not part of the sale")
-	# ---- no reroll: save/reload around the harvest never changes the outcome
+	# ---- no reroll across a reload
 	var r1 := Sim.new()
 	r1.enter_area("farm_1")
 	r1.pos = (gp["pos"] as Vector2) + Vector2(0.4, 0.3)
@@ -109,8 +102,7 @@ func _initialize() -> void:
 	k.ok(saved["ok"], "a golden ear on the ground saves and loads (%s)" % str(saved["error"]))
 	var ld: Sim = saved["sim"]
 	k.eq(ld.golden_drops.size(), 1, "the golden ear is still on the ground after the reload")
-	k.eq(ld.golden_drops[0]["id"], r1.golden_drops[0]["id"], "...the same ear (same id)")
-	k.ok(not ld.cut_plant(int(gp["i"])), "the plant cannot be harvested again after a reload: no second golden")
+	k.ok(not ld.cut_plant(int(gp["i"])), "the plant cannot be harvested again: no second golden")
 	ld.auto_work = true
 	ld.pos = ld.golden_drops[0]["pos"]
 	ld.prev_pos = ld.pos
@@ -118,43 +110,65 @@ func _initialize() -> void:
 		ld.step()
 	k.eq(ld.golden, 1, "collected once after the reload")
 	var again_load: Dictionary = Store.decode(Store.encode(ld))
-	k.ok(again_load["ok"] and again_load["sim"].golden == 1 and again_load["sim"].golden_drops.is_empty(), "a second reload keeps 1 and no ear (no reroll, no duplicate)")
-	k.eq(ld.check_invariants(), [], "invariants")
-	# ---- milestones: a deterministic safety net, once per (area, k)
-	var m := Sim.new()
-	m.enter_area("farm_1")
-	m.picked["farm_1"] = 99
-	m._check_milestones("farm_1")
-	k.eq(m.golden, 0, "99 corn picked: no milestone yet")
-	m.picked["farm_1"] = 100
-	m._check_milestones("farm_1")
-	k.eq(m.golden, 1, "100 corn picked: the first milestone pays 1")
-	m._check_milestones("farm_1")
-	k.eq(m.golden, 1, "asking again pays nothing")
-	m.picked["farm_1"] = 350
-	m._check_milestones("farm_1")
-	k.eq(m.golden, 3, "350 picked: milestones 2 and 3 are caught up (retroactive, once each)")
-	k.ok(m.golden_sources.has("milestone:farm_1:3"), "provenance milestone:<area>:<k>")
-	var m2 := Sim.new()
-	m2.fixture_clear("farm_1", 2900)                       # a consistent save: exactly 100 picked, through the real ledger
-	m2._check_milestones("farm_1")
-	k.eq(m2.golden, 1, "100 picked (consistent ledger): milestone 1")
-	var mr_r: Dictionary = Store.decode(Store.encode(m2))
-	k.ok(mr_r["ok"], "that state saves and loads (%s)" % str(mr_r["error"]))
-	var mr: Sim = mr_r["sim"]
-	mr._check_milestones("farm_1")
-	k.eq(mr.golden, 1, "a reload cannot pay a milestone again")
-	# the tutorial pays no milestone
-	var t := Sim.new()
-	t.picked["tutorial"] = 100
-	t._check_milestones("tutorial")
-	k.eq(t.golden, 0, "the tutorial has no milestone grants")
-	# ---- an area's reward in golden corn, once
+	k.ok(again_load["ok"] and again_load["sim"].golden == 1 and again_load["sim"].golden_drops.is_empty(), "a second reload keeps 1, no ear")
+	# ---- a robot cutting a golden plant (in any area) collects the same single unit at once, and only once
+	var rb := Sim.new()
+	rb.enter_area("farm_1")
+	var rg: Dictionary = _golden_plant(rb, "farm_1")
+	k.ok(rb.damage_plant("farm_1", int(rg["i"]), 99, "robot"), "a robot cut the golden plant")
+	k.eq(rb.golden, 1, "the robot's cut credited the golden unit at once")
+	k.eq(rb.golden_drops.size(), 0, "nothing is left lying around to be lost off screen")
+	k.eq(_count(rb.drain_events(), "golden_found_by_robot"), 1, "one bounded notice")
+	k.ok(not rb._grant_golden("plant:%d" % int(rg["uid"]), 1), "a competing collector cannot pay it again")
+	# ---- the hard cap: all 15 are granted, the 16th is refused
+	var cp := Sim.new()
+	var granted: int = 0
+	for id in cp.catalog_ids():
+		if cp._grant_golden(id, 1):
+			granted += 1
+	k.eq(granted, 15, "all 15 catalog sources can be granted")
+	k.ok(not cp._grant_golden("plant:123456", 1) and not cp._grant_golden("frontier:9", 1), "a 16th unit is rejected")
+	k.eq(cp.golden_earned, 15, "earned stays at 15")
+	k.eq(cp.golden + cp.talent_spent(), cp.golden_earned, "held + spent == earned")
+	# ---- the Frontier: crossing a slot's index pays it once (and a reload cannot repeat it)
+	var fs := Sim.new()
+	fs.frontier.picked = fs.frontier.golden_index(0) + 1
+	fs.frontier._golden_slots()
+	k.eq(fs.golden, 1, "the first Frontier slot paid on crossing")
+	fs.frontier._golden_slots()
+	k.eq(fs.golden, 1, "asking again pays nothing")
+	fs.frontier.picked = Areas.TOTAL
+	fs.frontier._golden_slots()
+	k.eq(fs.golden, 5, "all five Frontier slots, never more")
+	# ---- an area reward no longer pays golden; the milestone grants are gone
 	var ar := Sim.new()
 	ar.fixture_clear("farm_4", 0)
-	k.ok(ar.golden_sources.has("area:farm_4"), "clearing farm_4 granted its golden reward with provenance area:farm_4")
-	var before: int = ar.golden
-	ar._check_cleared("farm_4")
-	k.eq(ar.golden, before, "clearing is idempotent: no second grant")
-	k.eq(ar.golden + ar.talent_spent(), ar.golden_earned, "held + spent == earned")
+	k.eq(ar.golden, 0, "clearing farm_4 grants no golden corn (it pays a normal bonus now)")
+	var m2 := Sim.new()
+	m2.fixture_clear("farm_1", 2900)
+	k.eq(m2.golden, 0, "100 / 2900 corn picked pay no milestone golden")
+	# ---- legacy migration: an old over-cap save is bounded, talents refunded within the cap, factory kept
+	var lg := Sim.new()
+	lg.golden_sources = {"milestone:farm_1:1": true, "area:farm_4": true}
+	for q in 38:
+		lg.golden_sources["milestone:x:%d" % q] = true
+	lg.golden_earned = 40
+	lg.talents = {"factory": true, "overkill": true, "magnet": true, "critical": true, "seasoning": true}
+	lg.golden = 40 - lg.talent_spent()
+	lg.cap_golden()
+	k.eq(lg.golden_earned, 15, "legacy earned 40 is bounded to the cap 15")
+	k.eq(lg.golden_sources.size(), 15, "mapped onto 15 unique catalog slots")
+	k.eq(lg.golden + lg.talent_spent(), 15, "held + spent == earned after the migration")
+	k.ok(lg.talents.has("factory"), "an existing Factory Key (and its processors) is kept")
+	var lg2 := Sim.new()
+	lg2.golden_sources = {"milestone:farm_1:1": true}
+	lg2.golden_earned = 1
+	lg2.golden = 1
+	lg2.cap_golden()
+	k.eq(lg2.golden_earned, 1, "a small legacy balance is preserved, not inflated")
+	k.eq(lg2.golden, 1, "...and still spendable")
+	k.eq(lg2.golden_sources.size(), 1, "...on one catalog slot")
+	# a migrated sim saves and loads cleanly
+	var rl: Dictionary = Store.decode(Store.encode(lg))
+	k.ok(rl["ok"] and rl["sim"].golden_earned == 15, "the migrated state round-trips (%s)" % str(rl["error"]))
 	quit(k.finish())

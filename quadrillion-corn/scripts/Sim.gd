@@ -51,6 +51,8 @@ var blocked_ticks: int = 0              # ticks the basket has been full with an
 var golden: int = 0                     # golden corn held: a SEPARATE inventory (no basket capacity, never sold, only spent on talents)
 var golden_earned: int = 0              # golden corn ever granted (held + spent on active talents == earned: an invariant)
 var golden_sources: Dictionary = {}     # provenance id -> true: "plant:<uid>", "milestone:<area>:<k>", "area:<name>" -- each pays exactly once
+var migration_note: Dictionary = {}    # what the schema-10 golden migration did (empty if none)
+var golden_robot_notes: int = 0        # golden units a robot found (bounded: a notice, never sound spam)
 var golden_drops: Array = []            # golden ears lying on the ground: {id, area, uid, pos}
 var talents: Dictionary = {}            # learned talent ids
 var sale_count: int = 0                 # sale transactions ever (the Critical Sale talent is counted on it: deterministic, no luck)
@@ -185,9 +187,17 @@ func cut_plant(i: int, an: String = "") -> bool:
 	var landed := Vector2(clampf(at.x + 0.18, lo.x, hi.x), clampf(at.y + 0.22, lo.y, hi.y))
 	_add_drop({"id": next_drop_id, "area": area, "uid": uid, "pos": landed})
 	next_drop_id += 1
-	if AreaGen.is_golden(inf, i):
+	if AreaGen.is_golden(inf, i) and not golden_sources.has("plant:%d" % uid):
 		# the golden ear is a BONUS beside the normal one: area accounting (cut/picked/capacity) never sees it
 		golden_drops.append({"id": next_drop_id, "area": area, "uid": uid, "pos": landed + Vector2(-0.14, -0.12)})
+		if an != "":
+			# a robot cut it: the robot collects the same single unit at once (it is never lost off screen); one bounded notice
+			golden_drops.pop_back()
+			if _grant_golden("plant:%d" % uid, 1):
+				golden_robot_notes = mini(golden_robot_notes + 1, 15)
+				emit({"t": "golden_found_by_robot", "area": area, "uid": uid})
+			emit({"t": "drop", "pos": at, "uid": uid, "id": next_drop_id - 1, "ear": landed, "area": area})
+			return true
 		emit({"t": "golden_drop", "pos": at, "uid": uid, "id": next_drop_id, "ear": landed + Vector2(-0.14, -0.12), "area": area})
 		next_drop_id += 1
 	emit({"t": "drop", "pos": at, "uid": uid, "id": next_drop_id - 1, "ear": landed, "area": area})
@@ -207,7 +217,6 @@ func pick_up(drop_id: int) -> bool:
 	picked[d["area"]] = int(picked.get(d["area"], 0)) + 1   # credited to the area it grew in, once
 	emit({"t": "pickup", "pos": d["pos"], "n": 1, "id": drop_id, "area": d["area"], "tool": String(equipped["pickup"]), "from": pos})
 	_check_key()
-	_check_milestones(String(d["area"]))
 	_check_cleared(String(d["area"]))
 	return true
 
@@ -241,7 +250,6 @@ func robot_take_drop(drop_id: int) -> bool:
 	picked[d["area"]] = int(picked.get(d["area"], 0)) + 1
 	if d["area"] == area:
 		emit({"t": "pickup", "pos": d["pos"], "n": 1, "id": drop_id, "area": d["area"], "tool": "robot", "from": d["pos"]})
-	_check_milestones(String(d["area"]))
 	_check_cleared(String(d["area"]))
 	return true
 
@@ -259,7 +267,6 @@ func bank(drop_id: int) -> bool:
 	picked[d["area"]] = int(picked.get(d["area"], 0)) + 1
 	emit({"t": "pickup", "pos": d["pos"], "n": 1, "id": drop_id, "area": d["area"], "banked": true, "tool": String(equipped["pickup"]), "from": pos})
 	_check_key()
-	_check_milestones(String(d["area"]))
 	_check_cleared(String(d["area"]))
 	return true
 
@@ -380,7 +387,8 @@ func _run_golden_pickup() -> void:
 
 ## Grants golden corn for a provenance id, EXACTLY ONCE per id (a reload, a revisit or a second collector can never pay it twice).
 func _grant_golden(source: String, n: int) -> bool:
-	if golden_sources.has(source):
+	# Step 21: only catalog sources ("plant:<uid>" of a catalog plant, "frontier:<k>") and never more than the lifetime cap
+	if golden_sources.has(source) or golden_sources.size() + n > int(Defs.GOLDEN["cap"]) or not (source.begins_with("plant:") or source.begins_with("frontier:")):
 		return false
 	golden_sources[source] = true
 	golden += n
@@ -389,15 +397,55 @@ func _grant_golden(source: String, n: int) -> bool:
 	return true
 
 
-## A milestone grant for every `milestone_every` corn picked up in an area (retroactive if a pickup skipped one): a deterministic
-## safety net so progress never depends on finding a golden plant.
-func _check_milestones(name: String) -> void:
-	if name == "tutorial":
-		return
-	var k: int = int(picked.get(name, 0)) / int(Defs.GOLDEN["milestone_every"])
-	for j in range(1, k + 1):
-		if _grant_golden("milestone:%s:%d" % [name, j], 1):
-			emit({"t": "golden_milestone", "pos": pos, "area": name, "k": j})
+## Every catalog source id, in a fixed order (farm plants by area id, then the Frontier slots).
+func catalog_ids() -> Array:
+	var out: Array = []
+	for aid in [1, 2, 3, 4]:
+		for an in Defs.AREAS:
+			if int(Defs.AREAS[an]["id"]) == aid:
+				var inf: Dictionary = world.info(an)
+				for i in AreaGen.golden_ids(inf):
+					out.append("plant:%d" % AreaGen.uid(aid, int(i)))
+	for k in range(int(Defs.GOLDEN["frontier"])):
+		out.append("frontier:%d" % k)
+	return out
+
+
+## Schema 9 -> 10 migration: keep the credits the player had earned, but at most the lifetime cap, mapped DETERMINISTICALLY onto unique
+## catalog slots (genuinely found catalog sources first, then the rest in catalog order). Talents are refunded -- never the Factory Key
+## while it is learned (existing processors stay unlocked) -- until held >= 0. Surplus golden ears lying on the ground are dropped.
+## `migration_note` states what happened (disclosed in Debug; the HUD shows the new count).
+func cap_golden() -> void:
+	var cat: Array = catalog_ids()
+	var old_earned: int = golden_earned
+	var old_held: int = golden
+	var keep: Dictionary = {}
+	for s in golden_sources.keys():
+		if cat.has(s):
+			keep[s] = true
+	var target: int = mini(old_earned, int(Defs.GOLDEN["cap"]))
+	if talents.has("factory"):
+		target = maxi(target, int(_talent("factory")["cost"]))
+	for s in cat:
+		if keep.size() >= target:
+			break
+		keep[s] = true
+	var refunded: Array = []
+	golden_sources = keep
+	golden_earned = keep.size()
+	var order: Array = ["critical", "magnet", "seasoning", "overkill"]
+	while talent_spent() > golden_earned and not order.is_empty():
+		var tid: String = order.pop_front()
+		if talents.has(tid):
+			talents.erase(tid)
+			refunded.append(tid)
+	golden = golden_earned - talent_spent()
+	var kept_drops: Array = []
+	for g: Dictionary in golden_drops:
+		if cat.has("plant:%d" % int(g["uid"])) and not golden_sources.has("plant:%d" % int(g["uid"])):
+			kept_drops.append(g)
+	golden_drops = kept_drops
+	migration_note = {"earned_before": old_earned, "held_before": old_held, "earned_after": golden_earned, "held_after": golden, "talents_refunded": refunded}
 
 
 ## Talents: learn (spends golden) and unlearn (refunds it) -- both reversible, both exact.
@@ -604,7 +652,7 @@ func _grant(rw: Dictionary) -> void:
 				if cur.is_empty() or int(t["tier"]) > int(cur["tier"]):
 					equipped[t["slot"]] = id
 		"golden":
-			_grant_golden("area:%s" % String(rw.get("_area", "")), int(rw.get("n", 1)))
+			pass                                    # Step 21: no area reward pays golden corn any more (legacy data kind is inert)
 		"robot":
 			unlocks[String(rw["kind"])] = int(unlocks.get(String(rw["kind"]), 0)) + int(rw.get("n", 1))
 		_:

@@ -109,21 +109,25 @@ static func plant_pos(info: Dictionary, i: int) -> Vector2:
 
 ## Is plant `i` this area's golden plant of its block? One per block of GOLDEN.period ids, at a stable hashed place in the block.
 static func is_golden(info: Dictionary, i: int) -> bool:
-	var period: int = int(Defs.GOLDEN["period"])
-	var block: int = i / period
-	return i % period == stable_hash(int(info["seed"]) ^ int(Defs.GOLDEN["salt"]), block) % period
+	return golden_ids(info).has(i)
 
 
-## How many golden plants an area holds: one per COMPLETE block, plus one if the last partial block's chosen id exists. Exact.
-static func golden_count(info: Dictionary) -> int:
-	var period: int = int(Defs.GOLDEN["period"])
+## The area's golden source plants (Step 21): slot k lies in the k-th equal part of the plant ids, at a stable hashed place; nothing
+## is rerolled and no plant looks different. Compact: at most 3 ids per area, no per-plant chance.
+static func golden_ids(info: Dictionary) -> Array:
+	var n: int = int(Defs.GOLDEN["slots"].get(int(info["id"]), 0))
+	var out: Array = []
 	var count: int = int(info["count"])
-	var full: int = count / period
-	var n: int = full
-	var rem: int = count % period
-	if rem > 0 and stable_hash(int(info["seed"]) ^ int(Defs.GOLDEN["salt"]), full) % period < rem:
-		n += 1
-	return n
+	for k in range(n):
+		var lo: int = count * k / n
+		var hi: int = count * (k + 1) / n
+		out.append(lo + stable_hash(int(info["seed"]) ^ int(Defs.GOLDEN["salt"]), k) % maxi(hi - lo, 1))
+	return out
+
+
+## How many golden plants an area holds (its catalog slots).
+static func golden_count(info: Dictionary) -> int:
+	return int(Defs.GOLDEN["slots"].get(int(info["id"]), 0))
 
 
 ## Stable global id for a plant: survives saves, chunking and area order.

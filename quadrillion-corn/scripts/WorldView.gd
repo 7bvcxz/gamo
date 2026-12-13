@@ -362,19 +362,10 @@ func _chunk_bands(area: String, cx: int, cy: int) -> Dictionary:
 		var sname: String = "corn/stump" if p["cut"] else _plant_sprite(int(p["uid"]), int(p["variant"]))
 		var bi: int = clampi(int(floor(at.y / bpx)), -4000, 4000)
 		var it := {"t": 0, "tex": atlas.texture(sname), "src": atlas.src(sname), "dst": atlas.dst(sname, at), "uid": p["uid"]}
-		var gold: bool = not p["cut"] and AreaGen.is_golden(sim.world.info(area), int(p["i"]))
-		if gold:
-			it["mod"] = Color(1.0, 0.84, 0.3)              # a golden plant: gold-tinted, with a star above it (stable, discoverable)
 		if out.has(bi):
 			out[bi].append(it)
 		else:
-			out[bi] = [it]
-		if gold:
-			var star := PackedVector2Array()
-			for k in 10:
-				var ang: float = -PI / 2.0 + float(k) / 10.0 * TAU
-				star.append(at + Vector2(cos(ang), sin(ang)) * (8.0 if k % 2 == 0 else 3.5) + Vector2(0.0, -68.0))
-			out[bi].append({"t": 2, "pts": star, "col": Color(1.0, 0.92, 0.35, 0.95)})
+			out[bi] = [it]       # Step 21: a golden source plant looks exactly like any other (no tint, no star) until it is cut
 	_item_cache[key] = out
 	return out
 

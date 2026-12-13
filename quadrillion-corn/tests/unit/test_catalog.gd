@@ -117,7 +117,7 @@ func _initialize() -> void:
 			k.ok(["local", "global"].has(rw["scope"]) and Stats_has(rw["stat"]) and rw["amount"] > 0, "%s: a bonus names its scope, a real stat and a positive amount" % Areas.name_of(i))
 		if rw["kind"] == "tool":
 			k.ok(Stats_tool(rw["id"]), "%s: a tool reward names a real tool" % Areas.name_of(i))
-	k.ok(kinds.has("bonus") and kinds.has("tool") and kinds.has("golden") and kinds.has("key"), "rewards of several kinds (bonus, tool, golden corn, key) are described as data")
+	k.ok(kinds.has("bonus") and kinds.has("tool") and kinds.has("key"), "rewards of several kinds (bonus, tool, key; golden corn is a finite catalog, not an area reward) are described as data")
 	var scopes := {}
 	for i in Areas.named_count():
 		if Areas.NAMED[i]["reward"]["kind"] == "bonus":

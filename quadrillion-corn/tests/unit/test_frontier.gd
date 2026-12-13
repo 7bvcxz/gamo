@@ -134,7 +134,7 @@ func _initialize() -> void:
 	k.eq(rg.frontier.cleared_regions, 0, "9,999 ears: region 5 (10,000) is not cleared")
 	rg.fixture_frontier(10_000)
 	k.eq(rg.frontier.cleared_regions, 1, "10,000 ears: exactly the first catalog region is cleared")
-	k.ok(rg.golden_sources.has("area:r5"), "its golden reward was paid once, with provenance area:r5")
+	k.eq(rg.golden, 0, "Step 21: clearing a catalog region pays no golden corn (only fixed catalog corn indices do)")
 	var g1: int = rg.golden
 	rg.frontier._regions()
 	k.eq(rg.golden, g1, "asking again pays nothing")

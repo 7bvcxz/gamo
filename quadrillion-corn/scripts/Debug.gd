@@ -207,7 +207,7 @@ func block() -> Dictionary:
 			"prices_cents": {"raw": int(sim.stat("corn_price")), "popcorn": sim.product_cents("popcorn", int(sim.stat("corn_price"))), "seasoned": sim.product_cents("seasoned", int(sim.stat("corn_price")))}},
 		"golden": {"held": sim.golden, "earned": sim.golden_earned, "spent_on_talents": sim.talent_spent(), "talents": sim.talents.keys(), "sales": sim.sale_count,
 			"on_ground": sim.golden_drops.size(), "sources": sim.golden_sources.size(), "recent_sources": sim.golden_sources.keys().slice(maxi(0, sim.golden_sources.size() - 4)),
-			"golden_plants_in_area": AreaGen.golden_count(sim.world.info(sim.area)), "nearby_golden": _nearby_golden(sim), "milestone_every": Defs.GOLDEN["milestone_every"]},
+			"golden_plants_in_area": AreaGen.golden_count(sim.world.info(sim.area)), "nearby_golden": _nearby_golden(sim), "cap": Defs.GOLDEN["cap"], "migration": sim.migration_note, "area_sources": _area_sources(sim), "robot_notes": sim.golden_robot_notes},
 		"areas": {"here": {"name": sim.area, "picked": sim.area_picked(), "total": sim.area_total(), "left": sim.remaining(sim.area)},
 			"cleared": sim.cleared.keys(), "keys": sim.keys, "unlocks": sim.unlocks.duplicate(),
 			"pads": (Defs.AREAS[sim.area].get("pads", []) as Array).map(func(pd: Dictionary) -> Dictionary: return {"to": pd["to"], "open": sim.pad_open(pd), "back": bool(pd.get("back", false)), "pos": _v(pd["pos"]), "dist": snappedf(sim.pos.distance_to(pd["pos"]), 0.01), "reward": Areas.reward_of(String(pd["to"])) if not bool(pd.get("back", false)) else {}}),
@@ -264,6 +264,15 @@ func _robots_block(sim) -> Dictionary:
 		hire[role] = {"count_here": sim.robots.count(role, sim.area), "max": Defs.ROBOTS[role]["max"], "next_cost": sim.robots.hire_cost(role, sim.area)}
 	return {"count": sim.robots.bots.size(), "bots": rows, "depot": dep, "hire": hire, "levels": sim.robots.levels.duplicate(), "stats": sim.robots.stats.duplicate(true),
 		"corn_in_automation": sim.robots.corn_total(), "reserved_plants": sim.robots.res_plants.size(), "reserved_drops": sim.robots.res_drops.size(), "depot_site": _v(sim.robots.depot_site(sim.area)) if sim.robots.available(sim.area) else []}
+
+
+## Debug only: this area's catalog source plants (<= 3) -- uid, position, and whether still standing. Never shown to the player.
+func _area_sources(sim) -> Array:
+	var out: Array = []
+	var inf: Dictionary = sim.world.info(sim.area)
+	for i in AreaGen.golden_ids(inf):
+		out.append({"i": int(i), "uid": str(AreaGen.uid(int(inf["id"]), int(i))), "pos": _v(AreaGen.plant_pos(inf, int(i))), "cut": sim.world.is_cut(sim.area, AreaGen.cell_of_plant(inf, int(i)))})
+	return out
 
 
 func _nearby_golden(sim) -> Array:

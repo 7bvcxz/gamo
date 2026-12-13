@@ -244,7 +244,10 @@ const EXTRA_STATS := {"harvest_range": HARVEST_RANGE, "pickup_range": PICKUP_RAN
 ## any reload, never random per play, and a guaranteed count (count / period) -- the safety net is the construction itself. Harvesting
 ## it drops its normal ear (area accounting unchanged) AND one golden ear, which goes to a separate inventory (no capacity, no sale).
 ## Every `milestone_every` corn picked in an area also grants one golden, exactly once per (area, k). [draft] all numbers.
-const GOLDEN := {"period": 300, "milestone_every": 100, "salt": 7717}
+## Legendary Golden Corn (Step 21): EXACTLY `cap` units in a whole playthrough, never respawning. [draft] allocation: tutorial 0, farm_1 3,
+## farm_2 2, farm_3 2, farm_4 3 (hand-made farms, one source plant each, spread over thirds of the area's plant ids so the first is early
+## and the last late), the Frontier 5 (aggregate harvest crossing fixed corn indices). 3+2+2+3+5 = 15. Keyed by area id.
+const GOLDEN := {"cap": 15, "salt": 7717, "slots": {1: 3, 2: 2, 3: 2, 4: 3}, "frontier": 5}
 ## Talents: small, rule-changing, reversible (unlearning refunds the golden). Cost is in golden corn. [draft]
 const TALENTS := [
 	{"id": "overkill", "name": "Overkill", "cost": 1, "text": "extra damage spills onto neighbours"},
@@ -348,7 +351,7 @@ const MONEY_MAX := 4_000_000_000_000_000_000
 ## changes when the world generator would place plants differently (a saved
 ## game from another generator would put stumps on the wrong plants, so it is
 ## refused rather than guessed at).
-const SAVE_SCHEMA := 9           # 2 = partial plant HP + the tutorial bank (Step 08); 3 = key + gate + completed areas (Step 09); 4 = owned/equipped tools (Step 12); 5 = cleared areas (Step 13); 6 = golden corn + talents (Step 14); 7 = popcorn processors (Step 15); 8 = robots, depots and crates (Step 16); 9 = the Frontier (Step 17). Older files migrate on load
+const SAVE_SCHEMA := 10           # 2 = partial plant HP + the tutorial bank (Step 08); 3 = key + gate + completed areas (Step 09); 4 = owned/equipped tools (Step 12); 5 = cleared areas (Step 13); 6 = golden corn + talents (Step 14); 7 = popcorn processors (Step 15); 8 = robots, depots and crates (Step 16); 9 = the Frontier (Step 17); 10 = golden corn capped at 15 (Step 21). Older files migrate on load
 const GENERATOR_VERSION := 1
 const SAVE_FILE := "user://quadrillion_corn_save.json"
 const AUTOSAVE_SECONDS := 30.0

@@ -104,8 +104,8 @@ func handle(ev: Dictionary) -> void:
 			_popup("ALL CORN COLLECTED", view.player_view() + Vector2(0.0, -110.0), "golden")
 		"proc_pop":
 			pass            # the machine shows its own popping (live kernels) and the speaker plays "pop"; no text
-		"golden_milestone":
-			_popup("+1", view.player_view() + Vector2(0.0, -96.0), "golden")
+		"golden_found_by_robot":
+			_popup("Golden corn found! +1", view.player_view() + Vector2(0.0, -96.0), "golden")
 		"golden_drop":
 			_bounce(at, view._to_view(ev.get("ear", ev.get("pos", Vector2.ZERO))), int(ev.get("id", -1)))
 		"area_cleared":

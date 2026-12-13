@@ -49,7 +49,7 @@ var load_status: String = "none"
 var load_error: String = ""
 var _saved_area: String = ""
 ## What each simulation event sounds like (the speakers answer events, never state).
-const EVENT_SOUND := {"step": "step", "hit": "hit", "swing": "swing", "drop": "drop", "pickup": "pickup", "sale": "sale", "key": "key", "gate_open": "gate", "upgrade": "upgrade", "area_cleared": "gate", "golden_pickup": "key", "robot_hired": "upgrade", "frontier_team": "upgrade", "frontier_fleet": "upgrade", "world_complete": "gate", "robot_upgrade": "upgrade", "crate": "drop", "robot_swing": "swing", "robot_pick": "pickup", "robot_unload": "drop", "proc_in": "pickup", "proc_out": "pickup", "proc_pop": "pop", "golden_milestone": "key", "talent": "upgrade", "tool": "upgrade", "equip": "ui_tap", "process": "pop"}
+const EVENT_SOUND := {"step": "step", "hit": "hit", "swing": "swing", "drop": "drop", "pickup": "pickup", "sale": "sale", "key": "key", "gate_open": "gate", "upgrade": "upgrade", "area_cleared": "gate", "golden_pickup": "key", "robot_hired": "upgrade", "frontier_team": "upgrade", "frontier_fleet": "upgrade", "world_complete": "gate", "robot_upgrade": "upgrade", "crate": "drop", "robot_swing": "swing", "robot_pick": "pickup", "robot_unload": "drop", "proc_in": "pickup", "proc_out": "pickup", "proc_pop": "pop", "golden_drop": "upgrade", "golden_found_by_robot": "key", "talent": "upgrade", "tool": "upgrade", "equip": "ui_tap", "process": "pop"}
 var _dev_rng := RandomNumberGenerator.new()
 var hud: CanvasLayer
 var _cancel_seen: int = 0
@@ -555,8 +555,11 @@ func _apply_dev(json: String) -> void:
 	if d.has("talents"):                                 # fixture only: {"golden": 5, "learn": ["factory"]} grants golden corn (through the ledger) and learns talents
 		var tg: Dictionary = d["talents"]
 		if tg.has("golden"):
-			sim.golden += int(tg["golden"])
-			sim.golden_earned += int(tg["golden"])
+			var g_add: int = mini(int(tg["golden"]), int(Defs.GOLDEN["cap"]) - sim.golden_earned)     # fixture only, and still capped at 15
+			for q in range(maxi(g_add, 0)):
+				sim.golden_sources["plant:fixture%d" % (sim.golden_sources.size())] = true
+				sim.golden += 1
+				sim.golden_earned += 1
 		for tid in tg.get("learn", []):
 			sim.learn(String(tid))
 	if d.has("levels"):                                  # fixture only: {"carry_capacity": 20} sets upgrade levels

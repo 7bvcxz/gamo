@@ -472,12 +472,10 @@ static func _stage(p: Dictionary, schema: int = 2) -> Dictionary:
 		var plant: int = int(uid["v"]) & ((1 << 40) - 1)
 		if (int(uid["v"]) >> 40) != int(inf2["id"]) or plant >= int(inf2["count"]) or not sim.world.is_cut(row[1], AreaGen.cell_of_plant(inf2, plant)):
 			return _err("a drop on the ground names a plant that was never cut")
-	if schema < 6:
-		# schema 5 -> 6: no golden corn or talents existed. Nothing to derive: the player starts with none. Milestone grants the old
-		# progress would have earned are granted NOW, once each (they are idempotent by id), so an old save is not behind.
-		for an in Defs.AREAS:
-			if an != "test_plot":
-				sim._check_milestones(an)
+	if schema < 10:
+		# schema 9 -> 10 (Step 21): the old abundant golden corn becomes a bounded allocation of at most 15 catalog slots (see Sim.cap_golden).
+		# Older saves (< 6) had none and start with none. Money, crops, tools, products and robots are never touched.
+		sim.cap_golden()
 	if schema < 5:
 		# schema 4 -> 5: cleared areas did not exist. Derive them from what was done: an area with ALL its corn picked up is cleared
 		# (its reward is NOT re-granted in a migration: the bonus/tool effects of old saves are the player's, never doubled).
@@ -512,6 +510,10 @@ static func write_atomic(path: String, text: String) -> bool:
 		DirAccess.remove_absolute(_abs(tmp))
 		return false
 	if FileAccess.file_exists(path):
+		# Step 21: a pre-cap (schema < 10) save is kept ONCE, untouched, beside the new file before it is replaced
+		var old: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if typeof(old) == TYPE_DICTIONARY and int(old.get("schema", 99)) < 10 and not FileAccess.file_exists(path + ".legacy.bak"):
+			DirAccess.copy_absolute(_abs(path), _abs(path + ".legacy.bak"))
 		DirAccess.copy_absolute(_abs(path), _abs(path + ".bak"))
 	return DirAccess.rename_absolute(_abs(tmp), _abs(path)) == OK
 
