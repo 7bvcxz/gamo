@@ -19,8 +19,8 @@ Phases: **A** design · **B** foundation (workspace, registry, gateway, CLI, SDK
 | Step | Issue | Title | Phase | Depends on (as written in the issue) | State |
 |---|---|---|---|---|---|
 | 00 | [#196](https://github.com/7bvcxz/gamo/issues/196) | Master Roadmap, Repository Audit and Evidence-Based Baseline | A | — | closed `a9fff4c7` (2026-12-14) |
-| 01 | [#197](https://github.com/7bvcxz/gamo/issues/197) | Master Architecture, Capability Model and ADRs | A | 00 | **in review** |
-| 02 | [#198](https://github.com/7bvcxz/gamo/issues/198) | Independent Architecture Challenge and Design Freeze Gate | A | 01 | open |
+| 01 | [#197](https://github.com/7bvcxz/gamo/issues/197) | Master Architecture, Capability Model and ADRs | A | 00 | closed at the freeze commit (2026-12-14) |
+| 02 | [#198](https://github.com/7bvcxz/gamo/issues/198) | Independent Architecture Challenge and Design Freeze Gate | A | 01 | closed at the freeze commit (2026-12-14); G-DESIGN passed |
 | 03 | [#199](https://github.com/7bvcxz/gamo/issues/199) | Studio Workspace, Toolchain, Project Discovery and Isolation | B | 02 | open |
 | 04 | [#200](https://github.com/7bvcxz/gamo/issues/200) | Typed Command Registry, Schemas and Capability Discovery | B | 03 | open |
 | 05 | [#201](https://github.com/7bvcxz/gamo/issues/201) | Command Gateway, Runtime Sessions and Secure Job Control | B | 04 | open |
@@ -113,7 +113,8 @@ need; a metric is never assigned to a step whose mechanism is built later.
 07 SDK + reference slice (needs 03–06): attach before first frame, scheduler core implementing
    CLOCK_CONTRACT §2–§5 (provisional; 08/09 harden), adapter conformance (T-ADP-ATTACH,
    T-ADP-REATTACH, T-ADP-NAMES, T-ADP-DRIFT), reference game with ≥3 frame-loop rules, a hold, a
-   rule-triggered scene change, RNG, autosave and (if engine physics is in scope) engine-fixed-step,
+   rule-triggered scene change, RNG, autosave and engine physics in engine-fixed-step mode (decided
+   at the freeze: the reference uses engine physics),
    T-LOOP-EQUIV v2 with provisional canonical hash and applied-input recording; native first, Web as
    07b with an in-engine capture spike first
 → 08 clock domains (presentation mechanisms) → 09 scheduler/physics hardening (I/O cadence, stop
@@ -126,7 +127,7 @@ need; a metric is never assigned to a step whose mechanism is built later.
 | 04 | strict schema compile; T-REG-INT64 incl. range and `"-0"`; T-ARCH-IMPORTS; the envelope carries the run id and the environment (load, memory, renderer); manifest schema has `hold_reasons`, `user_dirs`, `frame_loop_inventory`, rational quantum; replay header requires engine, rational quantum, `launch`, `display` |
 | 05 | T-GW-ORPHAN (kill -9 of the gateway); lease-based admission across two gateways; child env allowlist test; native round trip p95 ≤ 20 ms; Web execution point is the runner's `_process` |
 | 06 | generated help equals the registry; exit codes per ADR-0011 |
-| 07 | T-ADP-ATTACH (incl. one game scene on Web, the two seeded start-up games); T-ADP-REATTACH; T-ADP-NAMES; T-ADP-CENSUS; T-ADP-DRIFT; T-RUN-EXIT; T-CLK-HOLD (`ticks_while_held = 0`, input-ends-hold); T-CLK-BARRIER; T-INPUT-GESTURE-AT-TICK; T-CLK-UNTIL; T-CLK-NODROP (game counter); T-PHY-STEP and T-EFS-LINT (the reference uses engine physics); T-LOOP-EQUIV v2 with a failing control per inventoried rule **and per hold**; 10 consecutive frames with IDs; 0 orphans; 0 real-dir writes. Native required; Web (07b) passes — incl. Web round trip p95 ≤ 80 ms and T-WEB-CAPTURE — or is reported as an open gate, never as passed |
+| 07 | T-ADP-ATTACH (incl. one game scene on Web, the two seeded start-up games); T-ADP-REATTACH; T-ADP-NAMES; T-ADP-CENSUS; T-ADP-DRIFT; T-ADP-SYMBOLS; T-RUN-EXIT; T-CLK-HOLD (`ticks_while_held = 0`, input-ends-hold); T-CLK-BARRIER; T-INPUT-GESTURE-AT-TICK; T-CLK-UNTIL; T-CLK-NODROP (game counter); T-PHY-STEP and T-EFS-LINT (the reference uses engine physics); T-LOOP-EQUIV v2 with a failing control per inventoried rule **and per hold**; 10 consecutive frames with IDs; 0 orphans; 0 real-dir writes. Native required; Web (07b) passes — incl. Web round trip p95 ≤ 80 ms, T-WEB-CAPTURE, T-WEB-PACKDIFF and T-WEB-CACHE — or is reported as an open gate, never as passed |
 
 The vertical-slice metrics in ARCHITECTURE §10 that need later mechanisms are assigned here: the
 hard 20x target and T-CLK-RATE hardening → Step 09; native-vs-Web hash equality → Step 19;
@@ -214,3 +215,4 @@ of editor surface.
 | Date | Step | Commit | Result |
 |---|---|---|---|
 | 2026-12-14 | 00 | `a9fff4c7` | Audit, baselines, capability matrix, lessons, risks, roadmap; reviewed twice by a separate agent context (pass 1: 2 blocker, 12 major, 12 minor; pass 2: acceptance met with non-blocking residuals, 1 major and 13 minor new). Resolution status per finding, including what stays partly or open: `REVIEW_STEP00.md` |
+| 2026-12-14 | 01–02 | freeze commit | Architecture, 14 ADRs, clock and adapter contracts, spikes; Step 01 review (1 blocker), Step 02 challenge (7 blockers, 9 high), re-review (2 blockers), delta re-check: freeze may proceed |

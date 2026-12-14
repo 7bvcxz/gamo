@@ -16,7 +16,7 @@ would claim an equivalence nobody measured).
 
 **Reversibility.** High per game.
 
-**Status.** proposed.
+**Status.** accepted (Step 02 freeze, 2026-12-14).
 
 **Consequences.** Each adoption is its own step with its own rollback; Studio data formats need a
 reader for the previous major; old replays become evidence of their time, not inputs to new runs.

@@ -70,6 +70,7 @@
         "den",
         "unit"
       ],
+      "additionalProperties": false,
       "properties": {
         "num": {
           "type": "integer",
@@ -81,12 +82,13 @@
         },
         "unit": {
           "enum": [
-            "s",
+            "tick",
             "ms",
-            "tick"
+            "dt"
           ]
         }
-      }
+      },
+      "description": "the adapter manifest's quantum, copied: unit and value as in contracts/studio-manifest.schema.json"
     },
     "platform": {
       "enum": [

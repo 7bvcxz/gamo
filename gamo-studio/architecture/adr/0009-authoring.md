@@ -23,4 +23,4 @@ exact revert. Step 17 builds it.
 
 **Reversibility.** Medium.
 
-**Status.** proposed.
+**Status.** accepted (Step 02 freeze, 2026-12-14).

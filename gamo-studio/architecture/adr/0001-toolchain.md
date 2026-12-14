@@ -23,4 +23,4 @@ existing workflows.
 **Reversibility.** High for the core language (the wire protocol and the registry are
 language-neutral JSON); the SDK is GDScript by necessity.
 
-**Status.** proposed.
+**Status.** accepted (Step 02 freeze, 2026-12-14).

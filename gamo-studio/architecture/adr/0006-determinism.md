@@ -36,7 +36,7 @@ unmeasured (Step 19).
 Godot 4.7 does not expose a script-level `PhysicsServer2D.step()` that this design relies on
 (the first draft listed it as an option without checking; it is removed).
 
-**Status.** proposed.
+**Status.** accepted with conditions (Step 02 freeze, 2026-12-14; conditions in DECISIONS.md).
 
 **Consequences.** Adapters must declare a level per subsystem; a replay is only comparable to runs
 with an equal header (`contracts/replay-header.schema.json`); cross-platform claims wait for Step 19.

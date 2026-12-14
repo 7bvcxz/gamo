@@ -22,4 +22,4 @@ step mode, where every tick is drawn. Retention needs a size budget (Step 14).
 
 **Reversibility.** High (storage layout and capture call are internal).
 
-**Status.** proposed.
+**Status.** accepted with conditions (Step 02 freeze, 2026-12-14; conditions in DECISIONS.md).

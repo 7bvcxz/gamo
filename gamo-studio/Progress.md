@@ -3,7 +3,32 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
-## Step 01 — Master Architecture, Capability Model and ADRs (#197) — 2026-12-14 (in review)
+## Step 02 — Independent Architecture Challenge and Design Freeze Gate (#198) — 2026-12-14
+
+**Done**
+- Challenge by a separate context with the original requirements, audit, design and spike archive;
+  it re-ran four spikes itself (all numbers reproduced): 7 BLOCKER, 9 HIGH, 12 MEDIUM, 3 LOW.
+- Resolutions written as two normative contracts — `architecture/CLOCK_CONTRACT.md` (attach point,
+  holds with `ticks_while_held`, anchor/debt, batches and barriers, gesture flush and edges,
+  engine-fixed-step with its measured leaks and eligibility lint, presentation mechanisms and alpha,
+  I/O cadence, environment inputs, "no silent loss") and `architecture/ADAPTER_CONTRACT.md`
+  (lifecycle, mechanical census, T-LOOP-EQUIV v2 with a failing control per rule and per hold,
+  naming, drift, project manifest, build identity) — plus `DECISIONS.md` (decision log, design
+  baseline, finding → resolution), the Steps 03–07 dependency graph and exit criteria (ROADMAP §2),
+  strict contract schemas, ADR addenda, threat and risk updates.
+- Re-review by a fresh separate context (2 BLOCKER: the attach mechanism was false; hold controls
+  could never fail — both measured), corrected; delta re-check: freeze may proceed; closure
+  corrections applied. ADRs frozen: 6 accepted, 8 accepted with conditions.
+- Spike archive completed with commands; two wrong spike claims corrected; S2a found to have run
+  two game instances.
+
+**Open owner decision**: C-15 — who approves deploying a seam commit to a game while that game's own
+issues are open (deadline: before Step 27). Until then seams stay on a branch.
+
+**Next**: Step 03 (#199). The pre-gate Step 03/04 drafts in the worktree are reviewed as new work.
+
+
+## Step 01 — Master Architecture, Capability Model and ADRs (#197) — 2026-12-14 (closed with Step 02)
 
 **Done**
 - `architecture/ARCHITECTURE.md`: principles, package layout incl. "simulation", import-level

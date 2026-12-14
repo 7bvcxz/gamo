@@ -12,7 +12,7 @@ calls it. It is pinned to the game state it was verified against (§6).
 ## 2. Lifecycle
 
 - `attach(scene, ctx)` at the attach point of CLOCK_CONTRACT §2 (the runner's first `MainLoop`
-  callback after `_ready`; natively the runner instances the main scene, in a Web QA build it adopts
+  callback after `_ready`; natively the runner instances the main scene in its `_initialize`, in a Web QA build it adopts
   the `current_scene` the engine created); again after every
   `SceneTree.scene_changed` (re-attach). While no adapter is attached, time commands answer
   `E_SESSION` (`reattaching`). Test **T-ADP-REATTACH**: a game-initiated scene change at 20x is

@@ -2,8 +2,8 @@
 
 - **Part A** — author's resolution: see `DECISIONS.md` ("Findings of the Step 02 challenge →
   resolution"), which maps every finding C-1…C-31 to the document and test that resolves it.
-- **Part B** — the re-review of the BLOCKER and HIGH resolutions by a fresh separate context
-  (added when it is done; until then the resolutions are **not verified**).
+- **Part B** — the re-review of the resolutions by a fresh separate context, and its delta re-check
+  of the corrections (both unedited).
 - **Part C** — the challenger's report, unedited (SHA-256 of the original `cd288ebbf17c525b7749aaef4bd414bd2e99578b36ecad538a1d867d210d5708`).
 
 The challenger was a separate agent context (same model family, launched and briefed by the author
@@ -11,9 +11,477 @@ session with the original requirements, the audit, the design and the spike arch
 four spikes itself. Verdict: "Freeze may proceed after BLOCKERs are fixed" (7 BLOCKER, 9 HIGH,
 12 MEDIUM, 3 LOW); "no finding requires abandoning the chosen architecture".
 
-## Part B — Re-review
+## Part B — Re-review and delta re-check (unedited)
 
-*(pending)*
+A fresh separate context (same model family, launched by the designer's session) reviewed the
+resolutions of C-1…C-16: verdict "freeze may not proceed" (2 BLOCKER, 3 HIGH, 9 MEDIUM, 2 LOW new
+findings N-1…N-16, two of them measured with its own Godot probes). After the corrections in
+`dc82a133` the same context re-checked only the changed paragraphs: verdict "freeze may proceed
+after listed non-blocking corrections", applied in the closure commit (DECISIONS.md, last section).
+
+### B.1 Re-review report (SHA-256 `a7068e33364b7af2ec283269da00e40ad2b37443b7163ba0ad89d9147792600d`)
+
+# GAMO Studio Step 02 — Re-review of the challenge resolutions (Part B candidate)
+
+Design under review: `gamo-studio/architecture/` at **HEAD `508a8ba0`** (branch `studio-work`,
+worktree `/home/merti/Workspace/gamo-studio-wt`), diff `0416b5ab..508a8ba0`. Yardstick:
+`REVIEW_STEP02.md` Part C §6 (C-1…C-16) and §7 (E1–E10). Date 2026-12-14.
+
+## 0. Reviewer statement
+
+- **Who.** A fresh agent context, same model family (Claude Opus 5.5) as the designer and the
+  challenger. The designer's session launched it, with a brief naming the files to read. It is a
+  separate context, not an independent party; blind spots shared with both are likely.
+- **What I read.** `REVIEW_STEP02.md` (Part C in full), `DECISIONS.md`, `CLOCK_CONTRACT.md`,
+  `ADAPTER_CONTRACT.md`, the full diff `0416b5ab..508a8ba0` (ARCHITECTURE, ADR addenda 0002/0003/
+  0005/0006/0008/0010/0014, ROADMAP §1–§2, SPIKES, RISKS, THREAT_MODEL, CAPABILITY_MATRIX §3,
+  TRACEABILITY, envelope schema), ARCH §6.2/§8/§10, ADR README/0005 body, TESTS.md, issue #198 (`gh`,
+  read-only). Game source for fact checks: Corn `Main.gd`, `Hud.gd`, `Defs.gd`; Momonium
+  `src/app/main.gd`; Windup `src/app/main.gd`; Popcorn `app/main.gd`, `app/frame.gd`;
+  `deploy-web.sh`. Archive: every text file in `step01/spike01/`, `step02/` and
+  `step02/review02_runs/`, two S2b PNGs.
+- **What I ran** (all in `…/scratchpad/review02b/probes/`, every Godot process with
+  `XDG_DATA_HOME/CONFIG/CACHE` inside scratch; one job at a time; load 0.4–1.1, 19 GB available,
+  swap full as during the challenge). Outputs and scripts hashed in `probes/SHA256SUMS`.
+  1. `sha256sum -c` of all three archive lists: 9 + 96 + 70 entries OK.
+  2. **S2c re-run from `step02/physics/` alone** (README commands): digests `8f26bb0a…/435a59ba…/
+     4dfc790b…` identical in fixed-fps ×2, fixed-fps + stall, realtime (`s2c_rerun.txt`).
+  3. **Attach probe** (`attach_out.txt`): SceneTree runner adds a main scene with
+     `PROCESS_MODE_DISABLED`; counts what still runs.
+  4. **Web-path probe** (`webpath_out.txt`): `run/main_loop_type` set, no `--script` (the startup
+     path of an exported QA build), with and without an S2a-style runner adding its own scene.
+  5. **Engine-fixed-step gating probe** (`efs_gating_out.txt`): `--fixed-fps 60`, SceneTree runner
+     gating `paused` from `_process` or `_physics_process`; a rule split across `_process` and
+     `_physics_process`, a `PROCESS_MODE_ALWAYS` node, default and pausable `SceneTreeTimer`s.
+  6. **Barrier probe** (`barrier_out.txt`): a rule calls `reload_current_scene.call_deferred()`
+     inside a batch; frames until `scene_changed`.
+  7. **API probe** (`api_out.txt`): ClassDB check of every engine API named in CLOCK §7.
+- **What I could not verify.** S1, S1f, S2a and S2b were not re-run (Corn/Momonium imports and
+  Xvfb/Playwright runs; numbers checked against archived outputs only). Nothing on the Web was
+  run: the Web-path finding (N-5) is measured natively on the same engine startup path and
+  inferred for Web. Rendered (non-headless) `--fixed-fps` pacing, shader `TIME` and AudioServer
+  behaviour under gating are inferred from engine design, not measured. Android, MCP: not touched.
+- **What I modified.** Nothing outside `…/scratchpad/review02b/`. No git, GitHub or artifact write.
+- **Worktree state.** HEAD is what I reviewed. The worktree also holds **uncommitted** edits to
+  `contracts/*.schema.json` (+658 lines), `adr/0004`, `README.md`, `.gitignore`, and untracked
+  Step 03/04 code, some modified 14:09–14:13 UTC — after the resolution commit `ecdbc71f`
+  (14:08:41). None of that is reviewed here (see N-11).
+
+## 1. Summary
+
+The designer did most of what the challenger asked, and two new normative files make the clock
+and adapter semantics far more precise. But two BLOCKER resolutions are themselves wrong, and
+probes found new defects in mechanisms nobody had measured:
+
+- **C-3's attach mechanism is false as written** (measured): `PROCESS_MODE_DISABLED` on the main
+  scene does not stop explicitly-moded nodes, a game that sets its own mode in `_ready` (Popcorn
+  does, `popcorn-glory/app/main.gd:48`), deferred calls, `await` continuations or default
+  `SceneTreeTimer`s; and on the Web QA path the engine, not the runner, adds the main scene.
+- **T-LOOP-EQUIV v2 requires a failing control per hold that cannot fail** under its own pass rule
+  (equal observations at equal ticks; tick-addressed environment inputs), and the challenger's
+  `ticks_while_held` counter, which would make it observable, was dropped.
+- **Engine-fixed-step pause gating leaks** (measured): `PROCESS_MODE_ALWAYS` nodes and default
+  `SceneTreeTimer`s advance on gated frames, so CLOCK §7's "all engine-time consumers are bound
+  automatically" is false and the eligibility lint is incomplete.
+- **Spike S2a ran two game instances** (measured on the same startup path): its "take_clock
+  disabled Corn's driver" holds for one of them only.
+
+Counts: C-1…C-16 → RESOLVED 5, RESOLVED-BUT-WRONG 3, PARTLY 8, NOT RESOLVED 0. E1–E10 → met 3
+(E5, E9, E10 literally), partly/not met 7. New findings: 2 BLOCKER, 3 HIGH, 9 MEDIUM, 2 LOW.
+
+**Verdict: freeze may not proceed** — the corrections are text-level and none requires changing
+the architecture, but E1 fails (a BLOCKER fix is wrong, another is unsatisfiable). §6 lists
+exactly what unblocks.
+
+## 2. Findings C-1 … C-16
+
+| # | Verdict | Evidence (what is there / what is missing or wrong) |
+|---|---|---|
+| C-1 holds, anchor, debt | **PARTLY** | Present: `hold()` before each tick (CLOCK §3); manifest must list hold reasons (§3 text); re-basing on resume/speed change and voiding of debt with `debt_rebased_ticks` (§4); T-CLK-HOLD incl. seeded adapter and Corn portrait [07]/[28]; Step 07 exit row has T-CLK-HOLD. Missing: (a) `ticks_while_held: 0` from the required `held: {reasons, ticks_while_held}` was dropped — §3 reports `held: {reasons}` only (this is what breaks N-2); (b) `hold_reasons` is not in the committed `studio-manifest.schema.json` at HEAD (only in an uncommitted worktree edit); (c) ADR-0005:21 "Debt is never forgiven", ARCH §6.2 "carried, never discarded", ADR README title "debt never forgiven", TRACEABILITY U-05 "never forgiven … count = requested span" still state the rule C-1 said was wrong (precedence clause only); (d) input-vs-hold order undefined (N-7). |
+| C-2 batches, barriers, flush, NODROP | **RESOLVED** (follow-ups N-6, N-8) | Split at input ticks + `Input.flush_buffered_events()` (§5, matches `gesture_buffer_probe.txt`); `step(n) -> {executed, barrier}` with the three barriers; adapter declares deferred paths (Momonium `main.gd:1160-1173`, verified); NODROP against the game's own counter and event stamps with seeded skip (§4). "One engine frame" is enough for a deferred reload: `scene_changed` fired in the same frame (`barrier_out.txt`). Tests T-CLK-BARRIER, T-INPUT-GESTURE-AT-TICK [07] and in Step 07 exit. Gaps: frame-scoped `just_pressed` inside a batch (N-8); barrier re-basing voids debt (N-6). |
+| C-3 attach point | **RESOLVED-BUT-WRONG** | Refusal `clock_moved_before_attach`, post-`_ready` hash and T-ADP-ATTACH (5 launches, native+Web, seeded frame-5 runner) are right and in Step 07 exit. The mechanism is wrong (N-1, measured): DISABLED does not stop explicitly `PAUSABLE`/`ALWAYS` nodes (child processed 1,2,3), a game that sets its own mode in `_ready` (Popcorn pattern: main `_process` ran), deferred calls, `await process_frame` continuations, default `SceneTreeTimer`s (all ran by frame 2); "restores the scene's process mode" would overwrite a game's own mode; on the Web QA path the engine adds the main scene before `_initialize` (N-5). |
+| C-4 engine-fixed-step | **PARTLY** | All seven semantics items present (CLOCK §6): eligibility lint, pause-gate pacing, `time.step n`, speed/pause through the gate, input at frame = tick, debt reporting, no mode switch; "adapter-stepped exact cannot step physics" stated; ADR-0006 updated; T-PHY-STEP, T-EFS-LINT tagged. Wrong/missing: gating leaks to `ALWAYS` nodes and default `SceneTreeTimer`s (measured, N-3) not covered by the lint or T-PHY-STEP; "the runner itself runs with `PROCESS_MODE_ALWAYS`" is a category error (the runner is a `SceneTree`; its `_process` runs regardless of pause — measured; the challenger's probe used a Node controller, `scripts/engine_fixed_step_controller.gd:13`); the reference-physics decision is left conditional ("if engine physics is in scope") although ROADMAP's own scope note says Step 09 physics can only be proven on the reference; THREAT T-08 still says "(`--fixed-fps` or adapter)". |
+| C-5 T-LOOP-EQUIV v2 | **PARTLY** | Inventory with classes (ADAPTER §4), coverage, one control per rule, side-effect observations, dt-game substitute with stated gap or `unsupported` — all present. But: per-hold controls cannot fail (N-2, BLOCKER); the inventory is filtered to statements "that can affect state" and nothing checks the inventory against the code (N-4); the dt-game reference is called `realtime` though `--fixed-fps` runs unpaced (~170x, `engine_fixed_step_probe.txt`) (N-16). |
+| C-6 Steps 03–07 graph | **PARTLY** | ROADMAP §2 graph and exit table adopted; ARCH §10 got a preface reassigning 20x → 09, native-vs-Web → 19. But the §10 body still says "≥ 20x, **hard** … missing it fails the slice", "on **both** runtimes", "its seeded-bypass control" (singular, v1), and p95 ≤ 20 ms is assigned to no step's exit (N-9). Step 07 row omits tests the contracts tag [07] (T-ADP-REATTACH/NAMES/DRIFT, T-RUN-EXIT, T-ADP-ACTION-UI, T-CLK-RATE provisional); CLOCK §5 tags T-CLK-UNTIL [07] while ROADMAP puts stop granularity in 09. |
+| C-7 spike archive and claims | **PARTLY** | S2c project complete; **re-run by me from the archive alone: identical digests** (`s2c_rerun.txt`); S2b HUD claim withdrawn; S2c finding 3 corrected; challenger runs archived with hashes (70/70 OK). Missing: S1 `runner.gd:9` loads `sdk/helper.gd` but the archive is flat (not runnable as archived — flagged by the challenger, unfixed); no archived command record for S1f, S2b, S2a or the CCD control (commands live only in REVIEW §4 prose; CCD control has no project/command); SPIKES says the challenger re-ran "from the archived scripts" — it ran before `main.tscn` was archived and reconstructed it, so C-7's test (separate re-run of the *completed* archive) was not done until this review, and only for S2c; a third wrong claim found in S2a (N-5); wording issues (N-15). |
+| C-8 provenance (HIGH) | **PARTLY** | ADAPTER §8 tuple covers every element the challenger listed; commit-sourced copy; skipped entries listed; manifest outside `res://`; T-PROV-002 [03, 05] in Step 03 exit. Missing: the replay-header changes (engine required, rational quantum, `launch`, `display`) are neither in the committed schema nor in any step's exit criteria; equal identity across worktrees needs argv/path normalisation that is not stated; identity lacks SDK/runner content hash, browser version (Web), rendering driver/display server (N-10). |
+| C-9 project manifest, isolation (HIGH) | **RESOLVED** | ADAPTER §7 fields (user dirs incl. custom dir, presets/filters, deploy command, env knobs, Engine-meta keys), scan of every game's real dirs (fail only own game), private `HOME`, read-only templates; T-ISO-CROSS/HOME/TPL in Step 03 exit. |
+| C-10 presentation (HIGH) | **RESOLVED-BUT-WRONG** (narrow) | Mechanisms per consumer, honest "verified in Step 10 or replaced", wall remainder declared `unsupported`, alpha defined, R-04 and CAPABILITY_MATRIX §3 superseded, T-PRES-PHASE/T-EVD-ALPHA [10]. Wrong: "`Tween` … `set_process_mode` manual" does not exist (`TweenProcessMode` = PHYSICS, IDLE — `api_out.txt`); "In engine-fixed-step mode all engine-time consumers are bound automatically" is false (measured, N-3); alpha formula is wrong under debt and undefined in `step` mode, where T-EVD-ALPHA runs (N-12); binding game-created tweens/timers needs game seams, unstated. Step mismatch: CLOCK §7/D-05 say Step 10, ROADMAP graph "08 clock domains (presentation mechanisms)". |
+| C-11 environment inputs (HIGH) | **RESOLVED** | CLOCK §9: environment-input class with ticks, suppression or recording, replay re-injection, T-RPL-ENV [13]; ROADMAP graph "13 replay incl. environment inputs". Ordering against holds: N-7. |
+| C-12 Web binding (HIGH) | **RESOLVED-BUT-WRONG** (narrow) | ADR-0003 addendum: enqueue-only callback, execution in `_process`, string ids, batched inputs, Web p95 ≤ 80 ms, capture spike before 07b, QA-vs-shipped check; Step 05 exit has the execution point. Wrong: T-WEB-PACKDIFF's allowed difference set cannot hold — Corn's shipped pack contains `.godot/global_script_class_cache.cfg` and `.godot/uid_cache.bin`, which adding `class_name GamoStudioRunner` and studio scripts must change (N-9b). T-WEB-PACKDIFF/CAPTURE are in no ROADMAP exit row. |
+| C-13 gateway topology (HIGH) | **RESOLVED** (note) | One host lease for in-process and daemon, 10 s watchdog, PID-identity reaping, lease-owned browsers/HTTP, T-GW-ORPHAN (15 s, recycled PID) and two-gateway admission in Step 05 exit. Note: "aware of other Claude sessions" reduced to ADR-0008's memory check; non-Studio heavy jobs stay invisible to admission — state it. |
+| C-14 drift (HIGH) | **PARTLY** | Pre-session check, `conformance: stale`/`NOT-MEASURED`, T-ADP-DRIFT [07] (in graph, not in the exit row). Missing: only replays and verdicts are labelled; ordinary `exact`/engine-fixed-step sessions (state, metrics, captures) on a stale adapter are not — the challenger required exact, replay and verdict commands. THREAT T-04 still "warning or refusal by policy". |
+| C-15 release authority (HIGH) | **RESOLVED** | Open owner decision with deadline (before Step 27) and an interim rule (no seam pushes) in DECISIONS; R-41. Minor: ARCH §8 table still calls the record an "authorization"; T-REL-001 absent from TRACEABILITY. |
+| C-16 pre-freeze Step 03 code (HIGH) | **PARTLY** | Not committed (E10 literally met). But Step 03 code kept being written after the resolution commit (`sessioncopy.mjs`, `lease.mjs`, `home.mjs`, isolation tests at 14:09–14:13 UTC), DECISIONS itself says "session copy rewritten to ADAPTER_CONTRACT §8" and cites "run size budget already in Step 03 tooling" for C-20, and 658 lines of uncommitted contract edits sit in the worktree. That is Step 03/04 work before the gate — what C-16 asked to stop (N-11). |
+
+## 3. Exit criteria E1–E10
+
+| # | Status | Reason |
+|---|---|---|
+| E1 C-1…C-7 fixed, test IDs, separate re-review | **NOT MET** | C-3 resolved-but-wrong; C-1, C-4, C-5, C-6, C-7 partly. TRACEABILITY rows C-14/C-15 added, but U-05 and C-12 still carry the v1 wording. This review is the re-review; the author did not self-verify (Part B "pending"). |
+| E2 clock contract covers 8 items | **MET in form, 2 wrong** | Each item has a sentence and a test ID (holds §3, anchor/debt §4, splitting §5, flush §5, attach §2, engine-fixed-step §6, alpha §7, stop granularity §5). Attach (N-1) and alpha (N-12) are wrong; debt (N-6) is inconsistent. |
+| E3 T-LOOP-EQUIV v2 | **PARTLY** | All five parts written; per-hold controls unsatisfiable (N-2); inventory completeness unchecked (N-4). |
+| E4 archive complete, re-runnable, corrected | **PARTLY** | S2c yes (re-run). S1 not runnable as archived; S1f/S2b/S2a/CCD commands not archived; S2a claim wrong (N-5). |
+| E5 build identity + project manifest | **MET** (gaps N-10) | ADAPTER §7–§8. |
+| E6 ROADMAP graph; §10 metrics assigned | **PARTLY** | Graph and table present; §10 body contradicts them (N-9). |
+| E7 ADR statuses | **NOT MET (in the files)** | Every ADR and the ADR README still say `proposed`; README has no `accepted with conditions` value and titles 0005 "debt never forgiven". DECISIONS records the intended statuses (matching E7, plus 0004/0007); D-06 "accepted" should carry conditions (CCD on reference, wasm in 19). Acceptable only if flipped in the closure commit. |
+| E8 RISKS/THREAT updated; R-04, CAP §3 superseded | **PARTLY** | R-04, CAP §3, R-41–R-43, T-02, T-13 done. THREAT adopts §3 by reference, but T-08 is stale and §3 rows 3 (TOCTOU race), 16 (adapters calling private symbols) and 19 (per-session export cost) have no owner or test anywhere; DECISIONS maps findings, not threat rows. |
+| E9 C-15 open owner decision, deadline Step 27 | **MET** | DECISIONS "Open owner decision (C-15)". |
+| E10 Step 03 code uncommitted | **MET literally** | Untracked; spirit not met (C-16, N-11). |
+
+## 4. Answers to the brief's specific questions
+
+- **CLOCK §2 — does DISABLED keep `_ready` and prevent ticks before attach?** `_ready` runs (yes).
+  It does not prevent: explicitly moded nodes; a game that sets its own mode in `_ready`; deferred
+  calls; `await` continuations on `SceneTree` signals; default `SceneTreeTimer`s
+  (`process_always=true` by default — `api_out.txt`); autoloads (siblings, outside the scene).
+  Physics bodies under DISABLED are removed from the space by `CollisionObject2D`'s default
+  `DISABLE_MODE_REMOVE` and re-added on restore (engine design, not measured) — an insertion-order
+  perturbation ADR-0006 lists as a determinism condition. What *is* clean (measured, both with and
+  without the game overriding its mode): the runner's first `_process` callback after `_ready` —
+  every counter (node process/physics, deferred, await, timer, autoload) was still 0 there.
+- **CLOCK §4 — debt re-basing vs "no silent loss".** In game-time terms consistent (no tick ID is
+  skipped; NODROP uses the game counter). In reporting terms not: re-basing on every barrier and
+  re-attach (the challenger asked only for hold/pause/speed change) voids debt repeatedly, so the
+  `fail` overrun policy can never trip in a barrier-heavy run and T-CLK-RATE's "target" is
+  undefined across re-bases; §10.2 "No due tick is discarded" contradicts §4 literally; "Debt =
+  due − executed" subtracts executed twice given §4's `due` definition (N-6).
+- **CLOCK §5 — barriers.** Sound; one frame suffices for a deferred reload (measured). Add: a tick
+  with a gesture input must end its engine frame (N-8); inputs applied before the hold query (N-7);
+  `await` chains may need more than one frame — "until the barrier clears, bounded" is safer.
+- **CLOCK §6 — pause gating from a PROCESS_MODE_ALWAYS runner.** Functionally consistent with the
+  challenger's probe and with mine: a `SceneTree` runner gating from either callback kept the
+  `_process`/`_physics_process` interleaving and state identical to ungated (`state=16095`,
+  `seq40` equal). The wording is a category error, and gating leaks (N-3). `Engine.max_fps` claim:
+  the evidence is `engine_fixed_step_probe.txt`, not `fixedfps_cap_probe.txt` as cited, and it is
+  headless-only.
+- **CLOCK §7 — APIs real? honest?** Real in 4.7: `AnimationMixer` manual callback + `advance`,
+  `Tween.custom_step`, particle `speed_scale`/`preprocess`, `RenderingServer.
+  global_shader_parameter_set` (ClassDB). Not real: a manual `Tween` process mode. The text is
+  honest that the mechanisms are unverified (Step 10) — except the unqualified engine-fixed-step
+  sentence, which is false.
+- **ADAPTER §4 — can v2 fail for each inventoried rule? dt-substitute honest?** For per-tick and
+  dispatch rules yes, if the scenario triggers them (a failing control proves coverage). For holds
+  no (N-2). For rules missing from the inventory nothing can fail (N-4). The dt substitute states
+  its gap honestly; it is mislabelled `realtime` and, for engine-fixed-step games, it compares two
+  runs of the same code path, so it detects gating artefacts and wall reads, not adapter bypass.
+- **ADAPTER §8 — build identity complete and implementable?** Complete against the challenger's
+  list; see N-10 for the three missing items and the normalisation needed for T-PROV-002.
+- **SPIKES corrections vs archive.** S2b HUD claim withdrawn — matches (`s2b_probe.log`
+  `sim_area_picked=2`; probe frame 631 shows "2 / 100"; designer frame 612 shows "0 / 100"). But
+  "not on the bypass" is unsupported: the designer's run never recorded the sim value, so its
+  frames cannot say either way. S2c CCD correction matches `S2c_ccd_control.txt` (3,000 px/s: modes
+  0 and 2 pass, 1 stops; 200 and 1,000: none pass) — "200–1,000 px/s" generalises from two speeds.
+  S2c re-runs from `step02/physics/` alone: yes.
+
+## 5. Fact-check log
+
+| # | Claim (where) | Checked against | Result |
+|---|---|---|---|
+| 1 | Momonium sale hands off a new `Simulation` and calls `reload_current_scene.call_deferred()`, `main.gd:1160-1173` (CLOCK §5) | `momonium/src/app/main.gd:1160-1173` | correct |
+| 2 | Corn frame loop runs input gating and dispatch, `Main.gd:123-170` (SPIKES) | `quadrillion-corn/scripts/Main.gd:123-172` | correct |
+| 3 | Corn pause gate `Main.gd:130-132`, `UPGRADE_PANEL_PAUSES` false `Defs.gd:199` | source | correct (130-131; 199) |
+| 4 | Corn focus-out `cancel_all()` `Hud.gd:438-440` | source | correct (437-439) |
+| 5 | Windup focus hold; Popcorn pause reasons (CLOCK §3) | `windup/src/app/main.gd:101-102,170-176`; `popcorn-glory/app/main.gd:121,538,634` | correct; Windup's press *ends* the focus hold (→ N-7) |
+| 6 | Gesture invisible until `flush_buffered_events()` (CLOCK §5) | `gesture_buffer_probe.txt` | correct; also shows `just_pressed=true` for the rest of the frame (→ N-8) |
+| 7 | `Engine.max_fps` does not pace engine-fixed-step, ≈170x, cited `fixedfps_cap_probe.txt` (CLOCK §6) | archive | numbers correct (174.27x/171.79x) but in `engine_fixed_step_probe.txt`; headless only |
+| 8 | Pause gating preserves physics digests (CLOCK §6) | `engine_fixed_step_probe.txt`; my `efs_gating_out.txt` | correct, and also for a `SceneTree` runner and a mixed `_process`/`_physics_process` rule |
+| 9 | "All engine-time consumers are bound automatically" in engine-fixed-step (CLOCK §7) | `efs_gating_out.txt` | **false**: default `SceneTreeTimer` fired at physics tick 19 gated vs 31 ungated; `ALWAYS` node 197 vs 119 `_process` calls |
+| 10 | DISABLED main scene: "`_ready` runs but no node processes" (CLOCK §2) | `attach_out.txt` | **false**: pausable child 1,2,3; timer, deferred, await by frame 2; with `_ready` setting ALWAYS, main `_process` 1,2,3 |
+| 11 | `SceneTree.scene_changed` exists in 4.7 (SPIKES S1f, ADAPTER §2) | `S1f_output.txt`; `barrier_out.txt`; ClassDB | correct |
+| 12 | One engine frame resolves a deferred scene change (CLOCK §5) | `barrier_out.txt` | correct (same frame) |
+| 13 | Named presentation APIs exist (CLOCK §7) | `api_out.txt` | correct except "Tween manual process mode" (no such mode) |
+| 14 | S2c re-runnable from archive alone (SPIKES) | `s2c_rerun.txt` | correct, identical digests |
+| 15 | Challenger re-ran S2c "from the archived scripts" (SPIKES) | REVIEW §4 ("archive cannot run as is … I recreated `main.tscn`") | **inaccurate**: ran from an incomplete archive plus a reconstruction |
+| 16 | S2a: "`take_clock` disabled Corn's driver" (SPIKES S2a) | `webpath_out.txt` + `step02/web/runner.gd:10-12` | **false for one of two instances**: the engine adds the main scene itself when `main_loop_type` is set; the S2a runner added a second |
+| 17 | S2b reproduction 9.78x/3,068 vs 9.79x/3,066; HUD "2/100" | `S2b_repro_output.txt`, `s2b_probe.log`, PNG f631 | correct |
+| 18 | Corn's driver ran 10–11 ticks, dropping 5, before takeover | `S2b_takeover_start.txt` | correct |
+| 19 | CCD: `CAST_SHAPE` passes, `CAST_RAY` stops at 3,000 px/s | `S2c_ccd_control.txt` | correct |
+| 20 | QA pack differs from shipped only under `res://studio/**` and `run/main_loop_type` (ADR-0003) | `strings docs/quadrillion-corn/game-*.pck` | **cannot hold**: pack carries `.godot/global_script_class_cache.cfg`, `.godot/uid_cache.bin` |
+| 21 | Popcorn is a candidate for engine-fixed-step "when no hitch" (SPIKES S2c 2) | `popcorn-glory/app/main.gd:48,358-366` | **no**: its main is `ALWAYS` (gating cannot stop it) and its driver reads wall time |
+| 22 | Archive hash lists verify | `sha256sum -c` | 9/9, 96/96, 70/70 OK |
+
+## 6. New findings
+
+Severity: BLOCKER = fix in the documents before the freeze; HIGH = fix now or defer explicitly to
+the named step before #198 closes (#198: "fix critical/high before gate"); MEDIUM/LOW = owning step.
+
+**N-1 — BLOCKER. CLOCK §2's attach mechanism is false, and it would change a game's own process
+mode.** Evidence: `attach_out.txt` (fact-check 10); `popcorn-glory/app/main.gd:48`; `webpath_out.txt`.
+Correction: replace §2's mechanism with: "The adapter attaches in the runner's first `MainLoop`
+callback (`_physics_process` or `_process`, whichever comes first) after the main scene's `_ready`.
+At that point no node `_process`/`_physics_process`, deferred call, `await` continuation,
+`SceneTreeTimer` or autoload `_process` has run (measured). The runner never changes the game's
+`process_mode`. On a Web QA build the engine has already added the main scene before
+`_initialize`; the runner adopts `current_scene` instead of instancing its own." Keep the refusal
+and T-ADP-ATTACH, and add two seeded games to it: one that sets `PROCESS_MODE_ALWAYS` in `_ready`,
+one whose `_ready` awaits `process_frame` before starting its clock. Both must either attach
+cleanly or be refused, never tick unobserved.
+
+**N-2 — BLOCKER. T-LOOP-EQUIV v2 cannot fail its per-hold controls, and the counter that could
+detect them was dropped.** No ticks run while a game is held, so a hold's start and end are
+recorded at the same tick. Replays apply both before that tick, the hold lasts zero ticks, and a
+bypassing adapter yields equal observations at equal ticks. ADAPTER §4.4 ("per inventoried rule and
+hold … every control must fail") is therefore unsatisfiable on a reference that must carry a hold.
+ROADMAP's Step 07 row says only "per rule". Correction, either way:
+- (a) restore `held: {reasons, ticks_while_held}` in every time response (C-1), add
+  `ticks_while_held` (must be 0) to the T-LOOP-EQUIV observation set, and let a replayed hold last a
+  declared number of rendered frames (an environment/hold input carries `frames`);
+- (b) or remove holds from T-LOOP-EQUIV's control set and state that hold bypass is detected by
+  T-CLK-HOLD, whose seeded adapter is judged in wall time.
+
+Make ADAPTER §4 and ROADMAP §2 say the same.
+
+**N-3 — HIGH (Step 07 if the reference uses engine physics, else 09; the §7 sentence now). Pause
+gating leaks.** Evidence: `efs_gating_out.txt` (fact-check 9). Inferred from engine design, not
+measured: shader `TIME` and AudioServer also advance per gated frame. Under `--fixed-fps` the gated
+frames spin unpaced, so at 1x roughly a hundred gated frames pass per tick. Every one of them
+advances these consumers and costs CPU on a host already in swap. A game that pauses the tree
+itself is unpaused by the gate. Corrections:
+- Delete "all engine-time consumers are bound automatically" from §7.
+- Extend the §6 eligibility lint to refuse, in rule paths: nodes with `PROCESS_MODE_ALWAYS` or
+  `WHEN_PAUSED`; `create_timer` without `process_always=false`; tweens with `TWEEN_PAUSE_PROCESS`;
+  game writes to `SceneTree.paused` (or treat them as a hold reason the gate never overrides).
+- Have the runner sleep between due frames instead of spinning.
+- Add a default `SceneTreeTimer` and an `ALWAYS` node to T-PHY-STEP as seeded controls that must
+  fail.
+- Fix the §6 wording ("the runner is the main loop; its callbacks run regardless of pause").
+- Remove Popcorn from SPIKES S2c finding 2's candidates (`main.gd:48`, wall read at `:362-366`).
+- Decide now that the reference uses engine physics (ROADMAP scope note), so T-PHY-STEP is [07].
+
+**N-4 — HIGH (Step 07 mechanism; each adoption). Nothing checks that the frame-loop inventory is
+complete, so an omitted rule is an undetectable bypass.** ADAPTER §4 inventories statements "that
+can affect state", and its scope is not fixed. It does not say whether the inventory covers
+autoloads, `_gui_input`/UI signal handlers, timer and tween callbacks, `await` continuations or
+`call_deferred` targets. Each control covers only an inventoried rule. DECISIONS maps C-22's
+"census-based lint" to this section, which contains none. Correction: a mechanical census, a static
+scan over all game scripts including autoloads, lists every frame-loop callback, per-frame poll,
+timer/tween/deferred/await target and `Time.*` read with file:line. Conformance fails if a census
+site is unclassified. Add T-ADP-CENSUS: a rule planted in the reference outside the inventory fails
+conformance.
+
+**N-5 — HIGH (correct SPIKES now; Web runner in 05/07b). Spike S2a ran two game instances.** With
+`run/main_loop_type` set, the engine adds `run/main_scene` before `_initialize`. The S2a runner
+(`step02/web/runner.gd:10-12`) instanced a second one, and `take_clock` stopped only that one.
+Measured natively on the same startup path (`webpath_out.txt`); Web inferred. The S2a timings were
+taken with two Corn instances running, both installing Web hooks and autosaving. Correction:
+- In SPIKES S2a, mark "`take_clock` disabled Corn's driver" as true for the runner's instance only,
+  and label the timings.
+- In ADAPTER §2 and CLOCK §2, say the Web runner adopts `current_scene` (N-1).
+- Add to T-ADP-ATTACH (Web): exactly one game scene exists after attach.
+
+**N-6 — MEDIUM (text now; tests 07/09). Debt re-basing.** Corrections:
+- Re-base only on resume from a hold or pause and on a speed change. A barrier frame and a
+  re-attach count toward wall time and debt.
+- Keep a cumulative `debt_rebased_ticks_total`.
+- Define effective speed as executed ticks ÷ wall time outside holds and pauses, over the session.
+- Make `fail` judge the cumulative deficit.
+- Define `target(t)`; `due = target − executed_since_anchor`; `debt` = `due` left after the frame.
+- Reword §10.2 to "no tick ID is skipped; wall-pacing debt is voided only at the §4 events and
+  reported".
+- Update ADR-0005:21, ARCH §6.2, the ADR README title and TRACEABILITY U-05.
+
+**N-7 — MEDIUM (07). The order of input application and hold query is undefined.** Windup's press
+ends its focus hold (`windup/src/app/main.gd:170-176`). If `hold()` is asked before the inputs for
+tick T are applied, such a replay deadlocks. Correction: for each tick, apply the inputs and
+environment inputs addressed to T (flush), then ask `hold()`; a held tick keeps its applied
+inputs. Add a seeded input-ends-hold case to T-CLK-HOLD.
+
+**N-8 — MEDIUM (07). Frame-scoped edge input inside a batch.** `is_action_just_pressed` and
+`is_action_just_released` stay true for the rest of the engine frame (`gesture_buffer_probe.txt`).
+Every later tick in the same batch therefore sees the edge again. Correction: a tick that carries a
+gesture input is the last tick of its engine frame. T-INPUT-GESTURE-AT-TICK's reference rule uses
+`just_pressed` and asserts exactly one effect.
+
+**N-9 — MEDIUM (text now; 05/07). Contradictions left in place.**
+- (a) ARCH §10 body versus its preface and ROADMAP §2 (C-6). Rewrite the table as "Step 07 slice
+  (native)" plus "later gates" with step numbers. Assign the round-trip targets (native 20 ms, Web
+  80 ms) to a step's exit criteria.
+- (b) T-WEB-PACKDIFF's allowed set (fact-check 20). Also allow exactly one added
+  `GamoStudioRunner` entry in `global_script_class_cache.cfg` and only `res://studio/` entries in
+  `uid_cache.bin`, compared semantically.
+- (c) A QA page that uses the deploy shell falls back to `raw.githubusercontent` and `version.json`
+  (`deploy-web.sh:112-113`, resolution at `:134-151`). Block non-loopback requests in QA contexts
+  and record the hash of the pack actually loaded.
+
+**N-10 — MEDIUM (03/04/13). Build identity and replay header.**
+- Add the SDK and runner content hash, the browser name and version (Web), and the rendering
+  driver/method and display server.
+- Normalise session paths out of the `launch` argv for T-PROV-002.
+- Assign the replay-header changes (engine required, rational quantum, `launch`, `display`) to
+  Step 04's exit row, or to Step 13's.
+
+**N-11 — MEDIUM (process, before the closure commit). Pre-gate implementation and unreviewed
+contract edits.** The freeze baseline must be HEAD plus only reviewed changes. Either drop the
+uncommitted schema and ADR-0004 edits from the closure commit, or put them through the delta
+re-check. Stop Step 03/04 coding until the gate passes, or record it as throwaway to be re-derived,
+as C-16 required. Drop "session copy rewritten" and "already in Step 03 tooling" from DECISIONS as
+evidence of resolution.
+
+**N-12 — MEDIUM (10). The alpha definition.** "In exact mode alpha = `clamp(target_real −
+executed, 0, 1)` (1 when behind); in step mode alpha comes from the virtual frame clock of the
+step sequence." Replace "Tween manual process mode" with "tweens paused and driven by
+`custom_step`". State that binding game-created tweens, timers and players needs a seam per
+consumer, listed in the adoption.
+
+**N-13 — MEDIUM (07). Drift labelling.** Every result of an `exact` or engine-fixed-step session on
+a stale adapter carries `conformance: stale`, not only replays and verdicts. Put T-ADP-DRIFT in the
+Step 07 exit row. Align THREAT T-04 with this.
+
+**N-14 — MEDIUM (text). Threat rows without an owner.** Adopt REVIEW §3 rows 3 (TOCTOU: no-follow
+open plus dev/ino check, T-SEC-PATH race case), 16 (adapters call only manifest-listed seam
+symbols; conformance lists the symbols called) and 19 (export cost per session) with owner steps
+and test IDs. Update T-08 ("engine-fixed-step only").
+
+**N-15 — LOW. SPIKES wording and archive hygiene.**
+- S2b: say "cannot be attributed to the bypass from these frames", not "not on the bypass".
+- S2c: "at 200 and 1,000 px/s".
+- Fix S1 `runner.gd:9`'s path, or archive `sdk/helper.gd`.
+- Add a commands README for S1f, S2b, S2a and the CCD control, with its project.
+- Correct "re-ran from the archived scripts".
+- CLOCK §6: cite `engine_fixed_step_probe.txt` and say "headless".
+
+**N-16 — LOW. Labels and status lines.**
+- Name the dt-game reference `realtime-fixed`, not `realtime` (it is an unpaced `--fixed-fps` run).
+- At closure, flip ADR statuses in the files and the README, and add the `accepted with conditions`
+  value.
+- Give D-06 its conditions.
+- Align TESTS.md (T-CLK-NODROP "Step 09", T-PHY-PACE vs T-PHY-STEP).
+
+## 7. Final verdict
+
+**Freeze may not proceed.**
+
+No finding requires changing the architecture. Every correction below is a text change to the
+contracts, SPIKES or ROADMAP. The freeze would, however, fix normative text that this review
+measured to be wrong (N-1) and an exit criterion that cannot be met (N-2). That fails E1 and #198's
+"clock semantics unambiguous".
+
+The gate unblocks when all of these hold:
+1. N-1 and N-2 are corrected.
+2. The C-1 items are restored: `ticks_while_held`; `hold_reasons` in the committed schema or
+   explicitly in Step 04's exit row; the stale "never forgiven" and "count = span" texts.
+3. The C-6 ARCH §10 body is reconciled (N-9a).
+4. The C-7 archive items and the S2a correction are done (N-5, N-15).
+5. N-3 and N-4 are either written into the contracts or explicitly deferred with their owning
+   steps (07/09 and 07/27), as #198 requires for HIGH findings.
+6. N-11 is settled for the closure commit.
+7. A separate context re-checks only the changed paragraphs: CLOCK §2–§4, ADAPTER §4, SPIKES
+   S2a/S2c, ARCH §10. This is a delta check, not a new challenge.
+
+The MEDIUM and LOW items (N-6 to N-10, N-12 to N-16) may be recorded against their steps.
+
+### B.2 Delta re-check report (SHA-256 `d02b74b9053baaa3393a43129e5bfae01a7002f5ee859d03db2d231b0fffdf79`)
+
+# GAMO Studio Step 02 — Delta re-check of the freeze candidate (`508a8ba0..dc82a133`)
+
+Reviewer: the same fresh separate context that wrote `REVIEW.md` (same model family, launched by
+the designer's session).
+
+## Scope
+
+**Checked (scope as the coordinator set it):**
+- CLOCK_CONTRACT §2–§7 and §10
+- ADAPTER_CONTRACT §2, §4 and §6
+- SPIKES S2a, S2b, S2c and the archive section
+- ARCH §6.2 and §10
+- ROADMAP §2: rows 04, 05 and 07, plus the graph text around them
+- ADR-0005 and the ADR README
+- TRACEABILITY U-05
+- the three contract schemas, compiled from `git show dc82a133:` into scratch
+- the ADR-0004 error list
+- THREAT_MODEL T-21…T-23
+- the N-table in DECISIONS
+- the archive additions
+
+**Ran:**
+- `sha256sum -c` on the archive: spike01 13/13 OK; step02 29/29 OK, and the list covers every file outside the two sub-archives; `review02b_probes` 13/13 OK.
+- An Ajv 2020 strict compile plus edge cases (`delta/check.mjs` → `delta/check_out.txt`).
+- No Godot this time.
+
+**Not re-checked:** ADR statuses (they flip at closure, per the coordinator) and sections outside the scope above.
+
+## 1. Findings N-1 … N-16
+
+| # | Verdict | Evidence |
+|---|---|---|
+| N-1 attach | **RESOLVED** | CLOCK §2 now:<br>• attaches in the first `MainLoop` callback after `_ready`;<br>• never changes the game's `process_mode`;<br>• on the Web, adopts `current_scene` and never instances a second scene;<br>• keeps the refusal;<br>• extends T-ADP-ATTACH with "exactly one game scene" and the two seeded start-up games.<br>ADAPTER §2 and ROADMAP row 07 agree. LOW leftover: say that natively the runner instances the scene in `_initialize` (D-8). |
+| N-2 hold controls | **RESOLVED** (D-1 open, MEDIUM) | • `held: {reasons, ticks_while_held}` is restored and defined on the game's own clock (CLOCK §3).<br>• Replayed holds carry `frames`.<br>• ADAPTER §4 adds `ticks_while_held` to the observation set and makes per-hold controls fail through it.<br>• ROADMAP row 07 says "per rule **and per hold**".<br>The controls can now fail. |
+| N-3 gating leaks | **RESOLVED** (one LOW citation) | CLOCK §6:<br>• states the measured leaks;<br>• extends the lint (ALWAYS/WHEN_PAUSED nodes, `process_always` timers, `TWEEN_PAUSE_PROCESS`, tree-pause writes);<br>• has the runner sleep between due frames;<br>• adds seeded controls to T-PHY-STEP;<br>• decides that the reference uses engine physics, so [07].<br>§7 drops "bound automatically". SPIKES drops Popcorn from the candidates.<br>Leftover: §6 still cites `fixedfps_cap_probe.txt` for the `max_fps` numbers; they are in `engine_fixed_step_probe.txt`. |
+| N-4 inventory completeness | **RESOLVED** | ADAPTER §4:<br>• a mechanical census over all shipped scripts, autoloads included (callbacks, polls, timers, tweens, deferred/await targets, UI handlers, clock reads);<br>• conformance fails on any unclassified site;<br>• T-ADP-CENSUS [07], also in row 07;<br>• `gamo-studio/tools/audit/census.sh` exists.<br>§10.4 "complete by census" says more than a static census can show (D-7, LOW). |
+| N-5 S2a two instances | **RESOLVED** | • SPIKES S2a row: claim narrowed, timings labelled, measured-natively/inferred-for-Web stated.<br>• `step02/web/README.md` carries the correction.<br>• CLOCK §2 and ADAPTER §2 adopt `current_scene`. |
+| N-6 debt re-basing | **RESOLVED** | CLOCK §4:<br>• defines target, due and debt consistently;<br>• re-bases only on resume and speed change;<br>• barrier frames and re-attach count toward debt;<br>• adds a cumulative `debt_rebased_ticks_total`;<br>• measures effective speed outside holds;<br>• has `fail` judge the cumulative deficit.<br>§10.2 is reworded. ADR-0005, ADR README, ARCH §6.2 and U-05 are aligned. |
+| N-7 input/hold order | **RESOLVED** | CLOCK §3 order: apply inputs, then ask `hold()`; a held tick keeps its inputs. T-CLK-HOLD has the input-ends-hold case. The sequencing of several inputs on one tick is open (D-1). |
+| N-8 edge input | **RESOLVED** | CLOCK §5: a gesture tick ends its engine frame. T-INPUT-GESTURE-AT-TICK uses `just_pressed` and requires exactly one effect. |
+| N-9 contradictions | **PARTLY** | (a) ARCH §10 is rewritten per step and agrees with ROADMAP rows 05 and 07.<br>(b) and (c) are recorded only in DECISIONS. ADR-0003:45-46 still states the old T-WEB-PACKDIFF rule ("only under `res://studio/**` and `run/main_loop_type`"), so the normative ADR contradicts its own resolution. Fix the sentence. |
+| N-10 identity, header | **RESOLVED (as recorded)** | • Identity additions and argv normalisation are recorded in DECISIONS for Steps 03/04/13; ADAPTER §8 is unchanged.<br>• ROADMAP row 04 requires header engine, rational quantum, `launch` and `display`.<br>• The committed schema already requires them (verified). |
+| N-11 pre-gate work | **RESOLVED** (note) | • The schema and ADR-0004 edits are committed and checked here.<br>• DECISIONS C-16 and C-20 are reworded ("throwaway draft, re-derived after the freeze").<br>• Note: `src/workspace/sessioncopy.mjs` and its test were still edited at 14:32 UTC. That is acceptable only if the post-freeze Step 03 commit is reviewed as new work (C-16's test). |
+| N-12 alpha, tween | **RESOLVED** | • `alpha = clamp(target_real − executed, 0, 1)`; step mode uses the virtual frame clock.<br>• "Tweens paused and driven by `custom_step`".<br>• Game-created consumers need seams.<br>LOW: write `executed_since_anchor`. |
+| N-13 drift | **RESOLVED** | • ADAPTER §6: every result of a stale exact or engine-fixed-step session is labelled.<br>• T-ADP-DRIFT is in row 07.<br>THREAT T-04 still says "warning or refusal by policy" (LOW). |
+| N-14 threat rows | **RESOLVED** (LOW leftovers) | • T-21 (no-follow + dev/ino), T-22 (seam symbols) and T-23 (export cost) are added.<br>• T-08 is superseded by an appended note, but the row text itself still says "or adapter".<br>• T-ADP-SYMBOLS and T-WEB-CACHE appear in no ROADMAP row and in no contract test list. |
+| N-15 SPIKES and archive | **PARTLY** (LOW) | Done:<br>• S2b wording fixed;<br>• S2c "200 and 1,000";<br>• "re-ran from the archived scripts" corrected;<br>• `sdk/helper.gd` archived (identical to `helper.gd`);<br>• READMEs with commands for S1, S1f, S2b, S2a and S2c.<br>Not done:<br>• the CCD control still has no command; `physics/README.md` points to the wrong scripts (`engine_fixed_step_*`; the CCD control is `s2c_ccd_control_main.gd`, driven by `B_SPEED`/`B_CCD`) and still says "200–1,000";<br>• the CLOCK §6 citation (see N-3). |
+| N-16 labels | **RESOLVED** | • `realtime-fixed` label.<br>• D-06 conditions.<br>• TESTS.md aligned (T-PHY-STEP; NODROP 07/09).<br>• ADR statuses deferred to closure, as instructed. |
+
+Tally: **13 RESOLVED, 2 PARTLY (N-9, N-15), 0 NOT RESOLVED, 0 RESOLVED-BUT-WRONG.**
+
+## 2. The seven unblocking conditions of REVIEW.md §7
+
+| # | Condition | Holds? |
+|---|---|---|
+| 1 | N-1 and N-2 corrected | **yes** |
+| 2 | C-1 items restored | **yes**:<br>• `ticks_while_held` restored;<br>• `hold_reasons` required in the committed schema (a manifest without it is INVALID);<br>• the stale "never forgiven" and "count = span" texts are gone from ADR-0005, the README, ARCH §6.2 and U-05. |
+| 3 | ARCH §10 reconciled | **yes** |
+| 4 | C-7 archive items and S2a correction | **yes, except LOW items**: S2a corrected, S1 runnable, READMEs present; the CCD-control command and README pointer are still wrong (N-15). |
+| 5 | N-3 and N-4 in the contracts or deferred | **yes**, written into CLOCK §6/§7 and ADAPTER §4 |
+| 6 | N-11 settled | **yes** |
+| 7 | Delta re-check of the changed paragraphs | **done** (this file) |
+
+## 3. Contract schemas and ADR-0004
+
+| Check | Result |
+|---|---|
+| Strict compile, `validateFormats: false` | envelope, hello, replay-header and manifest all compile |
+| Strict compile with format validation | the envelope fails with **unknown format "int64"** unless the registry registers `int64` (and `date-time`) |
+| int64 pattern | rejects `-0`, `007` and `1.0` |
+| int64 range | not enforced by the pattern: it accepts `9223372036854775808`, `9999999999999999999` and `-9223372036854775809`. With the `int64` format registered as a BigInt range check, all three are INVALID and the int64 min and max are VALID. The schema says so ("range checked by the int64 format"), and ROADMAP row 04 requires T-REG-INT64 with range. So Step 04 must register the format; the schema alone does not enforce it (D-3). |
+| Envelope | `E_CHECK_FAILED` is in both the schema and ADR-0004's list (consistent); `ok:false` without error and `ok:true` with error are both INVALID; `registry_version` and `env` are required. |
+| Manifest | `hold_reasons`, `user_dirs` and `frame_loop_inventory` are required; quantum is an integer `num/den`; a float `dt` and a bogus `sdk_range` are INVALID |
+| Replay header | `engine`, `launch`, `display` and `identity_sha256` are required; `quantum: {}` and an empty data-home hash are INVALID |
+| Quantum vocabularies (inconsistent) | The manifest quantum's `unit` is `tick\|ms\|dt`, with a value "in seconds or in the unit". The header's is `s\|ms\|tick`, so a manifest quantum cannot be copied into a header (`unit: "dt"` is INVALID there) (D-2). |
+
+## 4. New defects introduced or exposed by the corrections
+
+All are non-blocking.
+
+**D-1 — MEDIUM (07/13).** CLOCK §3 step (1) applies all inputs addressed to tick T at once, but a replayed hold "lasts `frames`". A recorded sequence on one tick (focus-out, then the Windup press that ends the hold) would end the hold at once. Also, `ticks_while_held` must be measured over the recorded or declared interval, not over the adapter's own `hold()` report; otherwise a bypassing adapter reports no hold and scores 0. Fix: "Inputs on the same tick are applied in `seq` order; after an input that carries `frames`, the rest of that tick's inputs wait that many rendered frames. In replays and tests, `ticks_while_held` is measured over the recorded interval."
+
+**D-2 — LOW (04).** Unify the quantum type between the manifest and the replay header.
+
+**D-3 — LOW (04).** Step 04's "strict schema compile" must register the `int64` (BigInt range) and `date-time` formats; T-REG-INT64 tests above max, below min and `-0`.
+
+**D-4 — LOW.** ADR-0003:45-46 still has the old PACKDIFF set (see N-9).
+
+**D-5 — LOW.** ROADMAP §2 graph text still says "(if engine physics is in scope)" and "scheduler core implementing CLOCK_CONTRACT §2–§5". CLOCK §6 now decides physics, and row 07 includes T-PHY-STEP. Align the graph text.
+
+**D-6 — LOW (archive).**
+- Fix the `physics/README.md` CCD pointer and add the CCD-control command.
+- The `review02b_probes` copy includes editor caches, logs and a generated `debug.keystore`. They are unneeded, and the probe project files are not covered by the hash list.
+
+**D-7 — LOW.** CLOCK §10.4 "the inventory … is complete by census" overstates what a static census can show. ADAPTER §4 is accurate ("whether a classification is right is what the review checks"). Many call targets are strings (`call("…")`, `Callable(self, "…")`: Motorio has 188 sites), so the census must resolve them. Say "every census site is classified".
+
+**D-8 — LOW.** CLOCK §2: say that the native runner instances the main scene in `_initialize`. If it does so later, the game's `_process` may run in the same frame before attach.
+
+## 5. Verdict
+
+**Freeze may proceed after the listed non-blocking corrections.**
+
+Both BLOCKERs and all three HIGHs are resolved in the normative text, and the seven unblocking conditions hold, apart from LOW archive items. The corrections that remain are:
+- D-1 (MEDIUM): sequencing of inputs on one tick against `frames`, and the interval over which `ticks_while_held` is measured.
+- N-9 / D-4: fix ADR-0003's T-WEB-PACKDIFF sentence.
+- N-15 / D-6: fix the CLOCK §6 citation, the CCD-control README and its command.
+- D-2, D-3, D-5, D-7, D-8 and the remaining LOW items (T-08 row text, T-04, the ROADMAP test IDs for T-ADP-SYMBOLS and T-WEB-CACHE).
+
+D-1, N-9 and the citation are one-sentence edits that can go into the closure commit. No further review round is needed for them.
 
 ## Part C — The challenger's report (unedited)
 

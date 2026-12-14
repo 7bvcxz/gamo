@@ -99,3 +99,20 @@ answers, Studio does not push seam commits for any game; it prepares them on a b
 | N-14 threat rows without owners | MEDIUM | THREAT_MODEL rows T-21…T-23 |
 | N-15 SPIKES wording and archive hygiene | LOW | SPIKES corrected; READMEs with commands in every spike folder; S1's `sdk/helper.gd` archived where the runner looks for it |
 | N-16 labels and statuses | LOW | `realtime-fixed` label; ADR statuses flipped at the freeze commit; D-06 conditions; TESTS.md aligned |
+
+## Delta re-check (same fresh context) → closure corrections
+
+Verdict of the delta re-check: **"freeze may proceed after listed non-blocking corrections"** (13 of
+N-1…N-16 resolved, N-9 and N-15 partly; all seven unblocking conditions hold). Applied in the closure
+commit without another review round, as the re-checker allowed:
+
+| Item | Correction |
+|---|---|
+| D-1 replayed holds cut short | CLOCK_CONTRACT §3: same-tick inputs applied in `seq` order, `frames: k` runs k frames before the next input; `ticks_while_held` measured by the game's own clock over the recorded interval |
+| N-9 / D-4 old pack-difference rule in ADR-0003 | ADR-0003 T-WEB-PACKDIFF text aligned with the N-9 resolution; QA contexts block non-loopback requests and record the loaded pack hash |
+| N-15 citation and archive pointers | CLOCK_CONTRACT §6 cites `engine_fixed_step_probe.txt` for the `max_fps` rows; `step02/physics/README.md` names the CCD control script and its command, "200 and 1,000" |
+| LOW | replay-header quantum vocabulary = manifest's; ROADMAP graph text states the physics decision; CLOCK §10.4 no longer overclaims; native runner instances the main scene in `_initialize`; THREAT T-04/T-08 superseded notes; T-ADP-SYMBOLS, T-WEB-PACKDIFF, T-WEB-CACHE placed in the Step 07/07b row |
+| Not changed | the archived copy of the re-reviewer's probes contains a Godot-generated `debug.keystore` and editor caches; it stays as copied (outside the repository) so its hash list still verifies |
+
+ADR statuses were flipped in this commit: 0001, 0009, 0011–0014 `accepted`; 0002–0008 and 0010
+`accepted with conditions` (conditions in the decision log above).

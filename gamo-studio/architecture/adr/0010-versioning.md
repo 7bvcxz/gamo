@@ -28,7 +28,7 @@ path-filtered to their own folder, so nothing re-tests an adapter when its game 
 
 **Reversibility.** High.
 
-**Status.** proposed.
+**Status.** accepted with conditions (Step 02 freeze, 2026-12-14; conditions in DECISIONS.md).
 
 **Drift policy (Step 02 freeze, C-14).** When the session's source-tree hash differs from the
 adapter's verified one, replays and QA verdicts answer `conformance: stale` / `NOT-MEASURED` until

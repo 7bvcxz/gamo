@@ -64,8 +64,13 @@ unobserved.
   of the **game's own clock** during held intervals and must be 0. It is the observation that makes a
   hold bypass visible: a hold starts and ends at the same tick, so comparing states at equal ticks
   alone cannot see an adapter that ignores it.
-- A hold or environment input in a replay carries `frames`: how many rendered frames it lasts, so a
-  replayed hold is a real interval in which a bypassing adapter would advance the game clock.
+- A hold or environment input in a replay carries `frames`: how many rendered frames it lasts.
+  Inputs addressed to one tick are applied in `seq` order, and after an input with `frames: k` the
+  scheduler runs `k` rendered frames (with the tick not advancing if the game is held) before it
+  applies the next input of that tick — so a recorded hold start and hold end at the same tick become
+  a real interval in which a bypassing adapter would advance the game clock (delta re-check D-1).
+  `ticks_while_held` is measured by the game's own clock over that recorded interval, independently
+  of what the adapter's `hold()` reports.
 - The manifest lists every `hold_reason` (`contracts/studio-manifest.schema.json`), and the
   frame-loop inventory (ADAPTER_CONTRACT §4) contains each of them.
 - Tests: **T-CLK-HOLD** [07] on the reference (which carries a hold rule): entering the hold at 1x,
@@ -126,8 +131,8 @@ unobserved.
   gates the scene tree with `get_tree().paused`: it unpauses for exactly the frames that are due (§4)
   and pauses otherwise, and it **sleeps** between due frames instead of spinning (under
   `--fixed-fps` an ungated loop runs as fast as it can). `Engine.max_fps` does not pace this mode
-  (measured headless ≈170x at 600 and 1,200, `review02_runs/fixedfps_cap_probe.txt`); pause gating
-  preserves physics digests (`review02_runs/engine_fixed_step_probe.txt`, headless).
+  (measured headless ≈170x at `max_fps` 600 and 1,200, `review02_runs/engine_fixed_step_probe.txt`);
+  pause gating preserves physics digests (same file, headless).
 - **What pause gating does not stop** (measured, `review02b/probes/efs_gating_out.txt`): a default
   `SceneTreeTimer` (process_always) fired at physics tick 19 instead of 31, and a
   `PROCESS_MODE_ALWAYS` node got 197 process calls instead of 119. Inferred, not measured: shader
@@ -196,8 +201,9 @@ equal hashes; an unrecorded one injected during replay is the first divergence a
 2. Wall-pacing debt is voided only at the re-base events of §4, and every voiding is reported.
 3. Holds stop game time exactly as in play, observed as `ticks_while_held = 0` (T-CLK-HOLD,
    T-LOOP-EQUIV v2).
-4. Every rule the game runs per tick or per frame runs under Studio, and the inventory of those
-   rules is complete by census (ADAPTER_CONTRACT §4).
+4. Every rule the game runs per tick or per frame runs under Studio; every census site of the game
+   is classified (ADAPTER_CONTRACT §4) — the census guarantees no site is left unclassified, the
+   adoption review checks that the classification is right.
 5. `realtime` mode may drop ticks (it is the game's production driver); its runs are labelled
    `realtime` and are never used as evidence of equivalence except as the T-LOOP-EQUIV reference,
    where the recorded applied-input ticks make the comparison exact.

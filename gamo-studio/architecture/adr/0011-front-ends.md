@@ -22,4 +22,4 @@ issued through CLI, Editor and MCP (T-PARITY-*).
 
 **Reversibility.** High for the Editor and MCP; the CLI surface is a contract.
 
-**Status.** proposed.
+**Status.** accepted (Step 02 freeze, 2026-12-14).

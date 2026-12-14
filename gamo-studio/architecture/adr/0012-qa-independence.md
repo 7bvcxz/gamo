@@ -20,4 +20,4 @@ table; corrections after the last review pass are labelled "not re-reviewed".
 
 **Reversibility.** High.
 
-**Status.** proposed (practised in Steps 00 and 01).
+**Status.** accepted (Step 02 freeze, 2026-12-14).

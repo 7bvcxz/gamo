@@ -44,5 +44,7 @@ as part of this threat model. Where a row there names a gap in a row here, the r
 | T-22 | **Adapter reaches private game internals that change** | adapters call only seam symbols listed in the manifest; conformance lists the symbols actually called; drift policy (ADAPTER_CONTRACT §6) | T-ADP-SYMBOLS, T-ADP-DRIFT | 07 | M |
 | T-23 | **Export cost per session** — a QA export per session (Web) exhausts time or disk | QA builds cached by build identity; budget per run | T-WEB-CACHE | 07b | L |
 
-Row T-08 (high-speed physics) now reads, per CLOCK_CONTRACT §6: Godot physics is stepped only in
-engine-fixed-step mode, never by an adapter.
+Row T-08 (high-speed physics) is superseded by CLOCK_CONTRACT §6: Godot physics is stepped only in
+engine-fixed-step mode, never by an adapter; its test is T-PHY-STEP. Row T-04 (stale build) is
+superseded by ADAPTER_CONTRACT §6 and §8: every result of a session on a stale adapter carries
+`conformance: stale`, and build identity is the §8 tuple.

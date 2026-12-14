@@ -43,7 +43,7 @@ vendored copy under `tools/` would not trip them — C stays a viable fallback.
 **Reversibility.** High: option C can be generated from the same SDK sources if D fails for a
 game; option B remains available per game where allowed.
 
-**Status.** proposed. Web path unproven until the Step 02 spike.
+**Status.** accepted with conditions (Step 02 freeze, 2026-12-14; conditions in DECISIONS.md).
 
 **Normative detail (Step 02 freeze).** `ADAPTER_CONTRACT.md`: lifecycle (attach before the first
 frame, re-attach, hold/step/present), the frame-loop rule inventory and T-LOOP-EQUIV v2 with one

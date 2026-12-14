@@ -26,4 +26,4 @@ class and are never "input".
 
 **Reversibility.** Medium.
 
-**Status.** proposed.
+**Status.** accepted (Step 02 freeze, 2026-12-14).

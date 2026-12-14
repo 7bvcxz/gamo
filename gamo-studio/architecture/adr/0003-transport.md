@@ -35,7 +35,7 @@ lifecycle commands (`daemon start/stop/status`) and stale-socket handling.
 
 **Reversibility.** High; the protocol is transport-neutral.
 
-**Status.** proposed.
+**Status.** accepted with conditions (Step 02 freeze, 2026-12-14; conditions in DECISIONS.md).
 
 **Web binding, precisely (Step 02 freeze, C-12).** The JavaScript callback only enqueues; commands
 execute in the runner's `_process`, the same execution point as native. Ids travel as strings
@@ -43,8 +43,12 @@ execute in the runner's `_process`, the same execution point as native. Ids trav
 one round trip schedules many ticks. Latency targets: native p95 ≤ 20 ms; Web p95 ≤ 80 ms (spike
 S2a measured 34–55 ms per `page.evaluate`), to be measured in Step 05/07. QA-vs-shipped check
 (T-WEB-PACKDIFF): the QA pack differs from a pack exported from the same session copy without
-Studio only under `res://studio/**` and in the `run/main_loop_type` setting; the page shell is the
-game's own deploy shell where the game has one.
+Studio only under `res://studio/**`, in the `run/main_loop_type` setting, by exactly one added
+`GamoStudioRunner` entry in `.godot/global_script_class_cache.cfg` and by `res://studio/` entries in
+`.godot/uid_cache.bin` — compared semantically, not by bytes (re-review N-9). The page shell is the
+game's own deploy shell where the game has one; QA contexts block non-loopback requests (the deploy
+loader would otherwise fall back to `raw.githubusercontent.com` and `version.json`) and record the
+hash of the pack actually loaded.
 
 **Gateway topology (C-13).** One host-wide lease file under `$GAMO_STUDIO_HOME` holds the session
 registry and heavy-job slots for the in-process gateway and the daemon alike; the SDK runner exits

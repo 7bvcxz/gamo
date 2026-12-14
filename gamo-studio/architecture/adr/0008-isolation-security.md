@@ -37,7 +37,7 @@ and does the post-session check; nothing else may spawn Godot.
 
 **Reversibility.** Medium (the launcher is the single place to change).
 
-**Status.** proposed.
+**Status.** accepted with conditions (Step 02 freeze, 2026-12-14; conditions in DECISIONS.md).
 
 **Step 02 freeze additions.** Private `HOME` as well as `XDG_*` (C-9); export templates by explicit
 read-only path, not a writable symlink (C-9); after every session the real user dirs of **every**

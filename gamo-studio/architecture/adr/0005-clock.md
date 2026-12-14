@@ -42,7 +42,7 @@ taken at 1x or in step mode. Corn needs a seam in its own `Main.gd` (`run_ticks`
 **Reversibility.** Low once games are adopted (replays depend on quanta); quanta are therefore
 frozen per adapter version and recorded in every replay header.
 
-**Status.** proposed.
+**Status.** accepted with conditions (Step 02 freeze, 2026-12-14; conditions in DECISIONS.md).
 
 **Normative detail (Step 02 freeze).** `CLOCK_CONTRACT.md` defines the attach point, holds and
 pauses, anchor re-basing and debt reporting, batch splitting and barriers, gesture flushing,

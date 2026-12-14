@@ -34,4 +34,4 @@ schema, and that every front-end action maps to a registry id (coverage).
 **Reversibility.** Medium: definitions are data; the envelope is a contract — changes are
 versioned.
 
-**Status.** proposed.
+**Status.** accepted with conditions (Step 02 freeze, 2026-12-14; conditions in DECISIONS.md).
