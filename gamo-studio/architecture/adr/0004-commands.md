@@ -35,3 +35,48 @@ schema, and that every front-end action maps to a registry id (coverage).
 versioned.
 
 **Status.** accepted with conditions (Step 02 freeze, 2026-12-14; conditions in DECISIONS.md).
+
+## Addendum — Step 04 implementation rules (2026-12-14)
+
+Implemented in `src/registry/registry.mjs`, `src/core/{wirejson,artifacts,int64,errors}.mjs`,
+`src/gateway/compose.mjs`. Each rule has a test in `tests/unit/registry04.test.mjs`.
+
+- **Definition fields.** Every definition names its `capability` (a Studio capability from
+  `STUDIO_CAPABILITIES`, or `game:<id>`); `capabilities.get` lists the commands of each.
+- **Conformance at registration** (`lintDefinition`): the input is a closed object at every level
+  that lists properties (unknown keys are rejected); every number in input and output carries a unit
+  (`x-unit`, an annotation keyword, or a unit suffix in its name: `_ms`, `_bytes`, `_mb`, `_days`,
+  `_ticks`, `_frames`, …); `authoring` commands are `revisioned`, require `expected_revision` and
+  list `E_REVISION`; session-bound commands list `E_SESSION`; commands allowed more than 30 s state
+  `cancellable`. A definition that breaks a rule is refused, so the registry cannot hold one.
+- **Wire JSON.** Inputs given as JSON text are parsed by `parseWire`, which reads each number's
+  source text and refuses an integer literal beyond ±(2^53−1) (instead of rounding it) and a literal
+  that is not finite (`1e400`). Outputs are checked by `assertWireSafe`; a non-finite or unsafe
+  number in a result is `E_INTERNAL` (a Studio defect), never a silent `null`. `int64` values are
+  decimal strings matching `^(0|-?[1-9][0-9]{0,18})$` and range-checked by the `int64` format.
+- **Compatibility policy.** A client may name the registry version it was built for. Compatible =
+  same major; in 0.x also the same minor (0.x minors may break); from 1.0 the registry's minor must
+  be ≥ the client's (minors only add). Patch versions never matter. Anything else is `E_VERSION`
+  (CLI exit 2) with the policy in `details`. Each command also carries its own semver `version`.
+- **Cancellation and timeout.** A timeout always ends the wait (`E_TIMEOUT`, with
+  `details.handler_stopped` = `signalled` for cancellable commands, `false` otherwise). A cancel
+  request stops only commands declared `cancellable: true` (their handler gets the abort signal);
+  for any other command the cancel is refused and the result carries a warning — a command is never
+  reported cancelled while its work goes on.
+- **Artifacts.** A command that writes files returns descriptors `{id: "sha256:<hex>", kind,
+  sha256, bytes, media_type, run, path}` with `path` relative to the run folder, and the envelope
+  names the run. Artifacts are written once (`wx`); `verifyArtifact` re-hashes on read.
+- **Exit codes.** Every error code has an explicit exit code (ADR-0011 classes): `E_VERSION`,
+  `E_PATH`, `E_TICK_PAST` → 2; `E_REVISION`, `E_CANCELLED`, `E_CHECK_FAILED` → 1;
+  `E_CLOCK_OVERRUN` → 5.
+- **Game commands.** A valid `adapters/<id>/studio.json` registers its commands as
+  `game.<id>.<name>` (capability `game:<id>`, `session: required`, the manifest's schemas closed at
+  the top level). An invalid manifest registers nothing and is reported as `manifest_error` by
+  `capabilities.get`. Until a session runtime exists (Steps 05/07) a game command fails `E_SESSION`;
+  it is never answered with a made-up result.
+- **Coverage.** Front ends import only `gateway`, `registry` and `core` (T-ARCH-IMPORTS); every
+  `features/*/commands.mjs` exports only `register`, and every command it registers is in the
+  composed registry; every CLI alias names a registered id (T-REG-COV). There is no Editor or MCP
+  yet; when they come they are held to the same import rule, so a GUI-only action cannot exist.
+- **Not yet:** the envelope's `env.renderer` is set by session commands (Step 05); commands without
+  a runtime carry load and memory only.

@@ -63,9 +63,24 @@ checkout by `tools/acceptance/clean_checkout.sh <commit> <out-dir>`.
 | `tools/acceptance/clean_checkout.sh` | the step from a clean checkout: `bootstrap.sh` (npm ci from the lockfile + doctor), unit, integration, the inventory twice (**compared**), run commands incl. a `destructive` command refused without `--allow`, and a content-hash snapshot of every real user folder before and after | a step exits non-zero, the inventories differ, or the real folders changed |
 | review fixes (`~/Workspace/gamo-studio-artifacts/step03/fix_mutations/revert_mutations.py`) | each Step 03 review fix has a test that fails when that fix alone is reverted (14 of 14) | a revert passes its test |
 
-The registry kernel these commands run through (Step 04 subject) has its own unit tests
-(`unit/registry`, `unit/imports`); they are listed under Step 04 when that step is accepted.
+## Step 04 — typed command registry, schemas and capability discovery
+
+Run with the unit suite (`npm --prefix gamo-studio test`). Rules: ADR-0004 and its Step 04 addendum.
+
+| Test (file) | Protects | Fails when |
+|---|---|---|
+| T-REG-SCHEMA (unit/registry04, unit/registry) | every definition is well-formed and its examples validate; `lintDefinition` refuses open inputs, numbers without units, unrevisioned authoring, session commands without `E_SESSION`, long commands silent on cancellation; malformed definitions, bad examples, duplicates and unknown error codes are refused at registration | a bad definition registers |
+| T-REG-COV (unit/registry04, unit/imports) | front ends import only gateway/registry/core (T-ARCH-IMPORTS, no cycles); every feature module exports only `register` and is wired; every command has a declared capability and every capability a command; every CLI alias resolves | an action exists outside the registry |
+| T-REG-VERSION (unit/registry04) | the compatibility matrix (same major; 0.x same minor; ≥1.0 registry minor ≥ client minor); mismatches are `E_VERSION`, CLI exit 2 | a mismatch is accepted or a compatible client refused |
+| T-REG-INT64 (unit/registry04, unit/registry) | int64 at both limits round-trips in-process and through the real CLI process; overflow, `-0`, leading zeros, JSON numbers are refused; an unsafe integer literal or `1e400` in `--json` is `E_SCHEMA`, never rounded; contracts compile in Ajv strict mode with the int64 range enforced | a value changes on the wire or is silently rounded |
+| wire safety (unit/registry04) | a result holding a non-finite or unsafe number is `E_INTERNAL` | it is emitted as `null` or a rounded number |
+| errors and exit codes (unit/registry04, unit/registry) | every failure is an envelope with a stable code; every code has an explicit exit code | a code without an exit code, or a non-envelope failure |
+| cancellation (unit/registry04, unit/registry) | cancellable commands stop with `E_CANCELLED`; others refuse the cancel with a warning; timeouts state whether the handler was stopped | a command is reported cancelled while it runs on |
+| game support (unit/registry04) | adapter manifests (fixture) are validated; adopted games list `game.<id>.*` commands, session-bound, with closed schemas and the default ceiling; an invalid manifest registers nothing and is reported; no real game is adopted yet | a command from a bad manifest, an unbounded game command, or a faked game result |
+| structured CLI output (unit/registry04) | every CLI outcome — success, unknown command, schema error, unknown flag, permission, unsupported — is one JSON envelope on stdout carrying the environment, with the ADR-0011 exit code | anything else on stdout or a wrong exit code |
+| artifacts (unit/registry04) | `workspace.snapshot` writes hashed, write-once artifacts into a run, descriptors validate against the envelope, the envelope names the run, a changed artifact no longer verifies | an artifact can be overwritten or changed unnoticed |
+| frozen contract fields (unit/registry04) | the manifest requires `hold_reasons`, `user_dirs`, `frame_loop_inventory`, a rational quantum; the replay header requires engine, quantum, launch, display | a frozen field is dropped |
 
 ## Not yet built
-Everything from Step 04 onward (registry conformance, gateway, CLI command set, SDK, clock, …).
+Everything from Step 05 onward (gateway, sessions, artifact retrieval, CLI docs, SDK, clock, …).
 See `architecture/ROADMAP.md`.

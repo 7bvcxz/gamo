@@ -9,6 +9,7 @@ import { SIDE_EFFECTS, DEFAULT_CEILING, REGISTRY_VERSION } from '../registry/reg
 import fs from 'node:fs';
 import path from 'node:path';
 import { STUDIO_ROOT } from '../core/paths.mjs';
+import { parseWire, WireError } from '../core/wirejson.mjs';
 
 export const ALIASES = Object.freeze({ doctor: 'doctor.run', inventory: 'workspace.inventory', commands: 'registry.list', describe: 'registry.describe' });
 
@@ -32,7 +33,7 @@ export function parseArgs(argv, reg) {
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i];
     if (a === '--help' || a === '-h') { out.help = true; continue; }
-    if (a === '--json') { Object.assign(out.input, JSON.parse(rest[++i])); continue; }
+    if (a === '--json') { Object.assign(out.input, parseWire(rest[++i])); continue; }   // refuses unsafe integers (send int64 as strings)
     if (a === '--allow') { out.allow.push(...rest[++i].split(',')); continue; }
     if (a === '--registry-version') { out.registryVersion = rest[++i]; continue; }
     if (a.startsWith('--')) {
@@ -61,7 +62,13 @@ export async function main(argv, { stdout = process.stdout, stderr = process.std
       `  default ceiling: ${DEFAULT_CEILING.join(', ')}; side effects: ${SIDE_EFFECTS.join(', ')}\n`);
     return argv.length === 0 ? 2 : 0;
   }
-  const args = parseArgs(argv, reg);
+  let args;
+  try { args = parseArgs(argv, reg); }
+  catch (e) {
+    if (!(e instanceof WireError)) throw e;
+    const env = { ok: false, command: ALIASES[argv[0]] ?? argv[0], request_id: 'cli-parse', registry_version: REGISTRY_VERSION, error: { code: 'E_SCHEMA', message: e.message, details: e.details }, timing: { started: new Date().toISOString(), wall_ms: 0 }, env: (await import('../core/envsnap.mjs')).envSnapshot() };
+    stdout.write(JSON.stringify(env, null, 1) + '\n'); return exitCodeFor(env);
+  }
   if (args.help) { const e = await reg.invoke('registry.describe', { id: args.id }); stdout.write(JSON.stringify(e, null, 1) + '\n'); return exitCodeFor(e); }
   const bad = args.allow.filter((c) => !SIDE_EFFECTS.includes(c));
   if (bad.length) { stderr.write(`--allow: unknown side-effect class ${bad.join(',')}\n`); return 2; }

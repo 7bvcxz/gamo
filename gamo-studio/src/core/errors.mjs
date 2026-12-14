@@ -17,7 +17,13 @@ export const ERROR_CODES = Object.freeze({
   E_INTERNAL: 'a Studio defect',
 });
 // Exit codes per ADR-0011.
-export const EXIT_CODES = Object.freeze({ ok: 0, failed: 1, E_CHECK_FAILED: 1, E_SCHEMA: 2, E_UNKNOWN_COMMAND: 2, E_UNSUPPORTED: 3, E_PERMISSION: 4, E_SESSION: 5, E_RUNTIME: 5, E_TIMEOUT: 6, E_INTERNAL: 10 });
+// Every error code has an explicit exit code (a test checks the two tables match).
+export const EXIT_CODES = Object.freeze({ ok: 0, failed: 1,
+  E_CHECK_FAILED: 1, E_REVISION: 1, E_CANCELLED: 1,
+  E_SCHEMA: 2, E_UNKNOWN_COMMAND: 2, E_VERSION: 2, E_PATH: 2, E_TICK_PAST: 2,
+  E_UNSUPPORTED: 3, E_PERMISSION: 4,
+  E_SESSION: 5, E_RUNTIME: 5, E_CLOCK_OVERRUN: 5,
+  E_TIMEOUT: 6, E_INTERNAL: 10 });
 
 export class StudioError extends Error {
   constructor(code, message, details) {

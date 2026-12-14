@@ -1,0 +1,22 @@
+{
+  "schema": "gamo-studio.adapter/1",
+  "game": "demo",
+  "adapter_version": "0.1.0",
+  "sdk_range": "^0.1.0",
+  "verified_game_commit": "0000000",
+  "quantum": { "unit": "tick", "value": { "num": 1, "den": 30 } },
+  "modes": ["realtime", "exact", "step"],
+  "speeds": ["1", "10", "20", "max"],
+  "capabilities": { "replay": { "level": "exact" }, "presentation": { "level": "unsupported", "reason": "fixture" } },
+  "clock_domains": [{ "consumer": "sim", "domain": "game" }],
+  "commands": [
+    { "id": "press", "level": "action", "side_effect": "input", "summary": "Press the demo button once (fixture adapter)", "ui_equivalent": "tap the button",
+      "input": { "properties": { "times": { "type": "integer", "minimum": 1, "x-unit": "presses" } } }, "examples": [{ "input": { "times": 1 } }] },
+    { "id": "rename", "level": "authoring", "side_effect": "authoring", "summary": "Rename the demo level (fixture adapter)",
+      "input": { "required": ["expected_revision", "name"], "properties": { "expected_revision": { "type": "string" }, "name": { "type": "string" } } },
+      "examples": [{ "input": { "expected_revision": "r1", "name": "x" } }] }
+  ],
+  "hold_reasons": ["portrait"],
+  "user_dirs": ["demo"],
+  "frame_loop_inventory": [{ "where": "main.gd:10", "class": "rule" }]
+}

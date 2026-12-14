@@ -6,8 +6,8 @@ import { parseInt64, formatInt64 } from '../../src/core/int64.mjs';
 import { exitCodeFor } from '../../src/core/errors.mjs';
 import { parseArgs, ALIASES } from '../../src/cli/main.mjs';
 
-const def = (over = {}) => ({ id: 'test.echo', version: '1.0.0', summary: 'echo the input back for tests', side_effect: 'read', timeout_ms: 1000,
-  input: { type: 'object', additionalProperties: false, properties: { n: { type: 'string', pattern: '^-?(0|[1-9][0-9]{0,18})$' }, wait: { type: 'integer' } } },
+const def = (over = {}) => ({ id: 'test.echo', version: '1.0.0', capability: 'test', summary: 'echo the input back for tests', side_effect: 'read', timeout_ms: 1000, cancellable: true,
+  input: { type: 'object', additionalProperties: false, properties: { n: { type: 'string', pattern: '^-?(0|[1-9][0-9]{0,18})$' }, wait: { type: 'integer', 'x-unit': 'ms' } } },
   output: { type: 'object', additionalProperties: false, required: ['n'], properties: { n: { type: 'string' } } },
   examples: [{ input: { n: '1' }, output: { n: '1' } }], ...over });
 
@@ -52,7 +52,7 @@ test('every failure is an envelope with a stable code', async () => {
 
 test('int64 round-trips at the limits and refuses everything else', () => {
   for (const s of ['0', '-1', '9223372036854775807', '-9223372036854775808', '1000000000000000000']) assert.equal(formatInt64(parseInt64(s)), s);
-  for (const s of ['9223372036854775808', '01', '1.5', '', ' 1', '1e3', '-0x1']) assert.throws(() => parseInt64(s));
+  for (const s of ['9223372036854775808', '01', '1.5', '', ' 1', '1e3', '-0x1', '-0']) assert.throws(() => parseInt64(s), s);
   assert.throws(() => formatInt64(2 ** 53 + 2));
   assert.equal(formatInt64(2n ** 62n), '4611686018427387904');
 });

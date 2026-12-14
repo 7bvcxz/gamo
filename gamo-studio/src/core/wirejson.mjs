@@ -1,0 +1,39 @@
+// The wire form of command input and output (ADR-0004): JSON whose numbers are finite and whose
+// integers are exactly representable. JSON.parse would silently round 9007199254740993 to
+// 9007199254740992; parseWire reads each number's source text and refuses an integer literal
+// outside ±(2^53−1) (send it as an int64 decimal string) and any number literal that does not
+// survive the round trip (e.g. 1e400 → Infinity). assertWireSafe checks values going out.
+export class WireError extends Error {
+  constructor(message, details) { super(message); this.code = 'E_SCHEMA'; this.details = details; }
+}
+
+export function parseWire(text) {
+  let parsed;
+  try {
+    parsed = JSON.parse(text, function (key, value, context) {
+      if (typeof value === 'number') {
+        const src = context?.source;
+        if (!Number.isFinite(value)) throw new WireError(`number ${src} is not finite`, { key, source: src });
+        if (src !== undefined && /^-?\d+$/.test(src) && !Number.isSafeInteger(value)) throw new WireError(`integer ${src} exceeds 2^53−1; send it as a decimal string (int64)`, { key, source: src });
+      }
+      return value;
+    });
+  } catch (e) {
+    if (e instanceof WireError) throw e;
+    throw new WireError(`not valid JSON: ${e.message}`);
+  }
+  return parsed;
+}
+
+/** Throws WireError at the first value that cannot travel as JSON unchanged. Returns the path list checked. */
+export function assertWireSafe(value, at = '$') {
+  if (value === null || typeof value === 'boolean' || typeof value === 'string') return;
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new WireError(`non-finite number at ${at}`, { at, value: String(value) });
+    if (Number.isInteger(value) && !Number.isSafeInteger(value)) throw new WireError(`unsafe integer at ${at}; use an int64 string`, { at, value: String(value) });
+    return;
+  }
+  if (Array.isArray(value)) { value.forEach((v, i) => assertWireSafe(v, `${at}[${i}]`)); return; }
+  if (typeof value === 'object') { for (const [k, v] of Object.entries(value)) if (v !== undefined) assertWireSafe(v, `${at}.${k}`); return; }
+  throw new WireError(`${typeof value} cannot travel as JSON (at ${at})`, { at });
+}
