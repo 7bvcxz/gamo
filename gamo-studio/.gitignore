@@ -1,0 +1,9 @@
+# Studio-owned Godot projects (reference, fixtures) live at depth 3 below this folder; their
+# caches never belong in git. The root .gitignore covers neither of these.
+**/.godot/
+**/node_modules/
+# Run outputs. Evidence that must be reviewable is copied, small and named, under
+# architecture/baseline-data or a step's evidence folder; bulk artifacts stay outside the repo.
+/.runs/
+/artifacts/
+*.log

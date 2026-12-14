@@ -1,0 +1,5 @@
+clean        exit=0  (must be 0)       == done -> baseline_selftest/clean/summary.tsv  (verdict: PASS)
+real_delete  exit=1  (must be non-0)   == done -> baseline_selftest/real_delete/summary.tsv  (verdict: FAIL)   listed: fake_real_real_delete/godot/app_userdata/Selftest 
+real_write   exit=1  (must be non-0)   == done -> baseline_selftest/real_write/summary.tsv  (verdict: FAIL)   listed: fake_real_real_write/godot/app_userdata/Selftest/save.cfg 
+bad_name     exit=1  (must be non-0)   == done -> baseline_selftest/bad_name/summary.tsv  (verdict: FAIL)
+SELFTEST PASS

@@ -1,0 +1,179 @@
+# GAMO Studio — Roadmap
+
+Single source for the order, dependencies and checkpoint state of the Studio program.
+Updated at the end of every step. Issue bodies are re-read at the start of each step
+(they have been rewritten mid-run in this repository before); when a body changes, the
+row here changes in the same commit.
+
+- Repository: `7bvcxz/gamo` · Studio root: `gamo-studio/` · Roadmap issues: #196–#228
+- Baseline commit for the audit: `427335f8` (2026-12-14)
+- State legend: `open` · `in progress` · `in review` · `blocked (reason)` · `closed <sha>`
+
+## 1. Steps
+
+Phases: **A** design · **B** foundation (workspace, registry, gateway, CLI, SDK) · **C** time ·
+**D** observation, snapshot, replay, evidence · **E** authoring (assets, animation, data) ·
+**F** scenario and QA · **G** surfaces and release (editor, MCP, build) · **H** pilots ·
+**I** adoption · **J** final audit.
+
+| Step | Issue | Title | Phase | Depends on (as written in the issue) | State |
+|---|---|---|---|---|---|
+| 00 | [#196](https://github.com/7bvcxz/gamo/issues/196) | Master Roadmap, Repository Audit and Evidence-Based Baseline | A | — | **in review** (this step) |
+| 01 | [#197](https://github.com/7bvcxz/gamo/issues/197) | Master Architecture, Capability Model and ADRs | A | 00 | open |
+| 02 | [#198](https://github.com/7bvcxz/gamo/issues/198) | Independent Architecture Challenge and Design Freeze Gate | A | 01 | open |
+| 03 | [#199](https://github.com/7bvcxz/gamo/issues/199) | Studio Workspace, Toolchain, Project Discovery and Isolation | B | 02 | open |
+| 04 | [#200](https://github.com/7bvcxz/gamo/issues/200) | Typed Command Registry, Schemas and Capability Discovery | B | 03 | open |
+| 05 | [#201](https://github.com/7bvcxz/gamo/issues/201) | Command Gateway, Runtime Sessions and Secure Job Control | B | 04 | open |
+| 06 | [#202](https://github.com/7bvcxz/gamo/issues/202) | CLI First - Complete Machine-Readable Control Surface | B | 04–05 | open |
+| 07 | [#203](https://github.com/7bvcxz/gamo/issues/203) | Godot Runtime SDK, Adapters and Reference Vertical Slice | B | 03–06 | open |
+| 08 | [#204](https://github.com/7bvcxz/gamo/issues/204) | Universal Game Clock and Explicit Time Domains | C | 01–02, 07 | open |
+| 09 | [#205](https://github.com/7bvcxz/gamo/issues/205) | Fixed-Tick Scheduler, Physics, Input Timing and No-Loss Acceleration | C | 07–08 | open |
+| 10 | [#206](https://github.com/7bvcxz/gamo/issues/206) | Time-Aware Animation, FX, Audio, UI and Background Systems | C | 08–09 | open |
+| 11 | [#207](https://github.com/7bvcxz/gamo/issues/207) | State Inspection, Telemetry and Event Observability | D | 05, 07–10 | open |
+| 12 | [#208](https://github.com/7bvcxz/gamo/issues/208) | Snapshot, Checkpoint, Save Migration and Safe Restoration | D | 08–11 | open |
+| 13 | [#209](https://github.com/7bvcxz/gamo/issues/209) | Deterministic Replay, Input Recording and Divergence Diagnostics | D | 09, 11–12 | open |
+| 14 | [#210](https://github.com/7bvcxz/gamo/issues/210) | Capture and Evidence Pipeline - Screenshots, Frames, Video, Trace | D | 10–13 | open |
+| 15 | [#211](https://github.com/7bvcxz/gamo/issues/211) | Asset Studio - Fixed Grid, Atlas, Import and Provenance | E | 04, 06, 14 | open |
+| 16 | [#212](https://github.com/7bvcxz/gamo/issues/212) | Animation Studio - Direction, Anchors, Grip and Frame QA | E | 10, 14–15 | open |
+| 17 | [#213](https://github.com/7bvcxz/gamo/issues/213) | Game Data, Transactional Config and Content Authoring | E | 04–07, 11–12, 15–16 | open |
+| 18 | [#214](https://github.com/7bvcxz/gamo/issues/214) | Scenario Lab - Fixtures, Legal Input and Reproducible Runs | F | 09, 11–14, 17 | open |
+| 19 | [#215](https://github.com/7bvcxz/gamo/issues/215) | Time Scale Equivalence Lab and Accelerated Test Matrix | F | 08–14, 18 | open |
+| 20 | [#216](https://github.com/7bvcxz/gamo/issues/216) | AI Development Team, Independent QA Roles and Orchestration | F | 02, 04–06, 14, 18–19 | open |
+| 21 | [#217](https://github.com/7bvcxz/gamo/issues/217) | Quality Gate, Regression, Performance, Audio and Defect Lifecycle | F | 14, 16, 18–20 | open |
+| 22 | [#218](https://github.com/7bvcxz/gamo/issues/218) | Gameplay QA, Autonomous Legal Play and Balance Studio | F | 17–21 | open |
+| 23 | [#219](https://github.com/7bvcxz/gamo/issues/219) | Web Editor Shell - Command Parity and Actual Runtime Preview | G | 05–07, 11, 14, 17–18, 21 | open |
+| 24 | [#220](https://github.com/7bvcxz/gamo/issues/220) | Editor Modules - Assets, Animation, World, Tools, Balance, Audio and FX | G | 15–18, 22–23 | open |
+| 25 | [#221](https://github.com/7bvcxz/gamo/issues/221) | MCP Adapter, Automation Contracts and Agent Developer Experience | G | 04–06, 20–24 | open |
+| 26 | [#222](https://github.com/7bvcxz/gamo/issues/222) | Build, CI, Release Gates and Standalone Game Compatibility | G | 03–07, 19–21, 25 | open |
+| 27 | [#223](https://github.com/7bvcxz/gamo/issues/223) | Quadrillion Corn Pilot - Baseline, Adapter and Command Coverage | H | 00, 07–26 + Corn blockers | open |
+| 28 | [#224](https://github.com/7bvcxz/gamo/issues/224) | Quadrillion Corn Pilot - Universal Clock, 20x Play and Independent QA | H | 27, 19–22, 26 | open |
+| 29 | [#225](https://github.com/7bvcxz/gamo/issues/225) | Motorio Pilot - Physics, Survival, Automation and Cross-Game Proof | H | 28, 19–26 | open |
+| 30 | [#226](https://github.com/7bvcxz/gamo/issues/226) | Remaining Games - Inventory-Driven Sequential Adoption | I | 28–29 | open |
+| 31 | [#227](https://github.com/7bvcxz/gamo/issues/227) | New Game Template, SDK Documentation and Adoption Workflow | I | 28–30, 26 | open |
+| 32 | [#228](https://github.com/7bvcxz/gamo/issues/228) | Final Independent Studio Audit, Performance and Release Readiness | J | 00–31 | open |
+
+The numeric order is a valid topological order of the dependency lists above (checked:
+every dependency number is lower than the step that names it), so the default execution
+order is 00 → 32. Issue creation time is not used for ordering.
+
+## 2. Dependency shape
+
+```
+A  00 ─ 01 ─ 02  (design freeze gate: nothing below starts before 02 passes)
+B            └─ 03 ─ 04 ─ 05 ─ 06 ─ 07  (reference vertical slice: CLI drives a real runtime)
+C                                 └─ 08 ─ 09 ─ 10         (clock, scheduler, presentation time)
+D                                           └─ 11 ─ 12 ─ 13 ─ 14   (state, snapshot, replay, evidence)
+E                                                          ├─ 15 ─ 16      (assets, animation)
+E                                                          └────────┴─ 17  (data/config)
+F                                                                      └─ 18 ─ 19 ─ 20 ─ 21 ─ 22
+G                                                                                      └─ 23 ─ 24 ─ 25 ─ 26
+H   Corn blockers (#188/#192/#193 rechecked) ──────────────────────────────────────────────── 27 ─ 28 ─ 29
+I                                                                                                   └─ 30 ─ 31
+J                                                                                                        └─ 32
+```
+
+Hard gates (a later step may not start until the gate has verified technical acceptance):
+
+| Gate | After | What must be true |
+|---|---|---|
+| G-DESIGN | 02 | Independent review findings resolved or explicitly deferred; clock and command semantics unambiguous; risk spikes reproducible |
+| G-SLICE | 07 | CLI starts the Studio reference game, sends legal input, reads state, captures a real rendered frame; no game file changed |
+| G-TIME | 10 | Exact tick counts at 1x/10x/20x on the reference; no silent tick loss; presentation phase parity at matched ticks |
+| G-REPLAY | 14 | Checkpoint + tick-indexed input replays to an equal canonical state; first-divergence report works; ≥10 consecutive real frames with frame IDs |
+| G-QA | 22 | Seeded bugs (timing, save, anchor, balance) fail the applicable gate; independent QA context is real, not self-review |
+| G-RELEASE | 26 | Clean-clone reference export; existing game discovery, deploy and site build unchanged |
+| G-CORN | 28 | Corn passes its own regression at 1x and exact parity at supported speeds; no production save touched |
+| G-CROSS | 29 | Motorio passes with the same SDK version; Corn still passes |
+
+Scope notes from the audit (they do not change the steps, they say where each can be proven):
+
+- **Step 09 (physics), Step 10 (AnimationPlayer, particles, shader time):** no existing game has a
+  physics body, an `AnimationPlayer`, a particle node or a shader that reads `TIME`
+  (`AUDIT.md` F1). These capabilities can be built and proven only on the Studio reference
+  project (Step 07); for the existing games the capability manifest will say "not applicable".
+- **Step 29 (Motorio "physics"):** Motorio's collision and transport are hand-written grid code
+  with one `_physics_process` callback; the step's physics profile reduces to "exact at a pinned
+  `dt`, tolerance across `dt`", and its 20x question to tick multiplication, not engine physics.
+
+## 3. Blocked-work rule
+
+If a step is blocked: the issue stays open, the blocker and its evidence are recorded in the
+issue and in the State column here, and only work that cannot invalidate the blocked gate
+proceeds (for example Studio-only tooling while a game pilot waits). Nothing is reported as
+complete on the strength of a later step.
+
+## 4. Quadrillion Corn migration blockers (rechecked at Step 00, to be rechecked at Step 27)
+
+These three issues were OPEN at planning time and are still OPEN at `427335f8`. They are not
+inherited as passed. Detail and source quotes: `architecture/audit/quadrillion-corn.md` §13.
+
+| Issue | State at Step 00 | Blocks Studio migration? |
+|---|---|---|
+| [#188](https://github.com/7bvcxz/gamo/issues/188) Step 20 — asset integration / art quality | open, partial | See AUDIT §6 — assessed per gap, not per issue |
+| [#192](https://github.com/7bvcxz/gamo/issues/192) Step 24 — spectacle, balance, visual gate | open, partial | idem |
+| [#193](https://github.com/7bvcxz/gamo/issues/193) Step 25 — fixed-grid asset pack | open, partial | idem |
+
+Studio-only steps (00–26) do not depend on them. Steps 27–28 do: before migration each
+remaining acceptance item is either completed under its own issue or recorded as a
+limitation that is independent of the adapter, clock and save work.
+
+## 5. Measurable goals (baseline → target)
+
+Baselines come from `BASELINES.md` and carry its labels (measured in Step 00, or historical);
+targets are commitments to measure, and a target that the hardware cannot sustain is reported as
+a limitation, never as met.
+
+| # | Area | Baseline at Step 00 | Target | Verified in |
+|---|---|---|---|---|
+| S1 | Speed | Corn full playability gate: **7,156 s (119 min)** wall for 20 entries (headless unit run, deploy check, 18 browser runs), everything at 1x. *Historical*: run 2026-12-14 04:23 UTC on the pre-commit tree, not isolated, load 8.7 at start. To be re-measured isolated at Step 27 | Logic/progression suites driven at exact-tick ≥10x effective on the same hardware; visual suites stay at 1x/step. Report requested vs effective speed | 19, 28 |
+| S2 | Speed | A 30 Hz game at 20x needs 600 ticks/s; Corn's frame loop caps at 8 ticks/frame and drops the rest (audit) | 600 ticks/s measured on the reference with 0 dropped QA ticks, or an explicit measured limit | 09, 19 |
+| S3 | Speed | Reproducing a defect = re-running a 2–17 min browser suite and hoping for the same timing | One command replays a recorded run to the failing tick | 13, 21 |
+| Q1 | Quality | Visual claims are checked by per-game ad-hoc frame recorders (Corn `visual_lib.mjs`, Momonium anchors) | Every visual claim cites ≥10 consecutive real frames with run/tick/frame IDs and hashes | 14, 16 |
+| Q2 | Quality | At least one shipped check validated a result with the function that produced it (LESSONS L-10) | Landmark/anchor checks are independent of placement code; seeded misregistration fails | 16, 21 |
+| R1 | Reliability | 3 Corn suites reported failing under load and passing alone (`play_equipment`, `play_upgrades`, `step07star`: #191, #192, #193); Fun Lab checkpoint 125 pass / 7 fail / 39 skip → the 7 pass on rerun (#124) | In Studio-owned suites: 0 assertions on a wall-time band where the claim is about game time; every quarantined test has an owner and an expiry; a rerun is reported beside the first result, 0 silent retries | 19, 21 |
+| R2 | Reliability | Game tests write to the real `user://` of the developer unless each suite remembers to isolate | 0 writes outside a per-run namespace (enforced, not remembered) | 03, 05, 12 |
+| A1 | Autonomy | Capabilities are reachable only through per-game surfaces of four kinds: 3 call-shaped Web bridges (Momonium, Popcorn, Windup; `dev_*` gated), 3 state-string publishers (Corn with a `?qa=fixture` command string, Bubble, Snowball), debug keys (Motorio F-keys), and tool scripts | 100% of public Studio actions map to a registry command (coverage check fails otherwise); CLI/Editor/MCP parity | 04, 06, 23, 25 |
+| A2 | Autonomy | Independent review depends on the developer remembering to ask | Developers cannot approve their own gate; reviewer identity/context recorded | 20 |
+| M1 | Maintenance | No shared code between games: the headless runner framework exists as 4 copies plus 2 other styles; Playwright is resolved 4 different ways (`AUDIT.md` F10) | Exactly 1 SDK version pinned per adopted game; no shared gameplay base class; each adopted game still exports with no Studio service running and an unchanged pack hash for unchanged source | 07, 26, 27–30 |
+| M2 | Maintenance | Deploy discovery = "top-level folder with project.godot" | Unchanged; Studio never adds a top-level `project.godot`; verified by test | 03, 26 |
+
+Priority order when goals conflict: correctness of evidence → no regression in existing games
+(saves, exports, 1x behaviour) → determinism and exact ticks → developer/agent speed → breadth
+of editor surface.
+
+## 6. Global contract (applies to every step; source: #196)
+
+1. **Command First.** Every supported action and setting is a typed registry command with
+   input/output schema, structured result and retrievable artifacts. CLI, Web Editor and MCP
+   call the same gateway. No GUI-only action.
+2. **Explicit time domains.** Game time (integer ticks), presentation time, wall/operational
+   time. `Engine.time_scale` alone is never the answer.
+3. **Exact ticks in QA.** Accelerated QA never silently drops ticks or bypasses gameplay
+   rules; it reports requested and effective speed, debt and drops.
+4. **1x/10x/20x equivalence** is measured at matched ticks, with exact equality for discrete
+   authoritative state and declared tolerances elsewhere.
+5. **Capability-based adapters.** A game declares what it supports; unsupported is an honest
+   answer; no game is forced into a generic gameplay engine.
+6. **Immutable evidence and independent QA.** Real runtime, real frames, hashes; self-review
+   is never called independent.
+7. **Scoped writes and isolated saves.** No production save touched; no external deployment,
+   spending, credential exposure or HeyDive registration without authorization.
+8. **Root rules apply** (`AGENTS.md`): relevant files only, no force-push, verify before push,
+   Korean completion report on the exact issue, close only when acceptance is verified.
+9. **Autonomy with a record.** Reversible decisions need no routine human approval; each is
+   logged as a draft or an ADR. Unresolved `[질문]` items in a game's design documents,
+   irreversible actions and safety blockers are honoured, not decided.
+10. **Test-first, with negatives.** Real runtime or browser evidence; a test that must fail for
+    every gate; "unsupported" reported honestly instead of approximated.
+11. **Independent review before closing.** A reviewer in a separate context gets the
+    requirements and the artifacts, not the author's conclusions. If no separate reviewer is
+    available the gate is reported unmet. Self-review is never called independent.
+12. **Bounded work.** No huge unbounded tasks, no unrelated refactors, no Studio public release
+    and no HeyDive registration by default. `Progress.md`, `TESTS.md` and this file are updated
+    in the step's own commit.
+
+## 7. Checkpoint log
+
+| Date | Step | Commit | Result |
+|---|---|---|---|
+| 2026-12-14 | 00 | (see Progress.md) | Audit, baselines, capability matrix, lessons, risks, roadmap; reviewed twice by a separate agent context (pass 1: 2 blocker, 12 major, 12 minor; pass 2: acceptance met with non-blocking residuals, 1 major and 13 minor new). Resolution status per finding, including what stays partly or open: `REVIEW_STEP00.md` |

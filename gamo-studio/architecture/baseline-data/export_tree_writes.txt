@@ -1,0 +1,4 @@
+ M gunslinger/.godot/editor/filesystem_cache10
+ M gunslinger/.godot/exported/133200997/file_cache
+ M looproom/.godot/editor/filesystem_cache10
+ M looproom/.godot/exported/133200997/file_cache

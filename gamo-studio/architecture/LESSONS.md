@@ -1,0 +1,71 @@
+# GAMO Studio — Lessons the repository already paid for
+
+Source: `audit/defect-history.md` (70 catalogued cases `H-001…H-070` with dates, numbers and
+evidence pointers; 13 counter-examples `D-1…D-13`), compiled from all 228 issues and the
+"실수와 교훈" section of the root `AGENTS.md`. This file is the distilled form: what Studio must
+do because of that history, and what it must not do.
+
+The single most important observation: **writing a lesson down did not stop it recurring.**
+`pkill -f` killed its own shell four times; the "keep the latest two packs" rule deleted a public
+pack again after the lesson was in `AGENTS.md`; `.gdignore`, the chroma reference, cd-relative
+paths and `set_process(false)` before entering the tree each repeated (history C.2). Studio's
+answer is mechanism — typed commands, gates with negative controls, lints — not more prose.
+
+## 1. Requirements the history imposes (ranked)
+
+Each line: the requirement, the failures behind it, and the step that owns it. Where a
+requirement comes from the roadmap's contract and the history only supports part of it, the
+"Because of" column says so; nothing here is presented as historical evidence that is not.
+
+| # | Requirement | Because of | Owner |
+|---|---|---|---|
+| L-01 | **Render-synchronised capture addressed by tick and frame ID**: strictly consecutive sequences (≥10) with gap/duplicate detection, frame hold/step, triggers relative to an input event ("N ms after release") | H-001, H-007, H-008, H-009, H-010, H-011, H-012 | 14 |
+| L-02 | **Anchor and direction verified in rendered pixels by something other than the code that placed the sprite**, with per-game landmark definitions and a must-fail fixture | H-001…H-006 | 16 |
+| L-03 | **A private storage namespace per run** (user files, backups, settings, browser storage); no test or tool can reach developer or player data | H-013, H-014, H-015; measured again in this step (`BASELINES.md` §2: an unisolated gate wrote to the real Corn user dir, the isolated baseline did not) | 03, 05, 12 |
+| L-04 | **Explicit time domains** — game ticks, presentation, wall — with one rounding rule and documented long-frame, hidden-tab and pause behaviour | H-021, H-022, H-023, H-026, H-027, H-028 | 08 |
+| L-05 | **Equivalence across frame slicing and across speed** by state hash at matched ticks; waits, caps and budgets expressed in ticks, not seconds or event counts | Slicing, rounding and tick-denominated budgets: H-020, H-023, H-024, H-025. Equivalence *under a speed multiplier* is a requirement of #196; no historical case records such a divergence (no game has run that way yet) | 09, 19 |
+| L-06 | **Signal-level oracles with a mandatory negative control**: pixels, audio output samples, post-GC memory; every gate proven to fail on a known-bad build | H-002, H-043, H-061, H-062, H-064 | 14, 21 |
+| L-07 | **Environment envelope and tri-state verdicts**: load, memory, renderer with every result; PASS / FAIL / NOT-MEASURED(reason); first attempt preserved; no silent retry, no silent skip | H-029, H-031, H-032, H-033, H-046 | 21 |
+| L-08 | **Suite integrity**: engine/script/console errors fail the run; leak warnings are counted and a new one fails; test inventories are discovered, not hand-listed; removed or skipped checks are reported; CI state is read | Errors and inventories: H-058, H-059, H-060, H-070. Leaks: root `AGENTS.md` lessons of 2026-07-21 ("leak 경고도 실패와 동일하게 처리한다") and 2026-11-01 (a suite failed on 343 leaked ObjectDB instances), not in the H-catalogue. At this baseline 84–87 Motorio test logs already leak, a different set per run (`BASELINES.md` §2), so the rule can only be "no new ones" until the game fixes them | 21, 26 |
+| L-09 | **Safe reset, snapshot and migration**: write-gate before erase, storage-settled confirmation, fresh-state hash equality, in-memory state cleared on a new game, world-generation fingerprint tied to the schema | H-016, H-017, H-018, H-019, H-020. Kill-and-reopen tests are required by #208, not by a recorded case | 12 |
+| L-10 | **A check must not validate a result with the function that produced it** (the general form of L-02 and L-06); the independent QA role does not reuse the implementer's helper | H-002, H-061, H-062 | 16, 20, 21 |
+| L-11 | **Asset ingestion gate with provenance**: alpha histogram, background/chroma, cell bounds vs manifest, bleed, seams, baked layers, scale class, blend mode; pack audit (contents, size delta, font coverage) | H-034…H-040 | 15 |
+| L-12 | **Render and memory telemetry per layer**, with single-feature A/B: calls *and* objects, redraw counts, GL id creations, heap including backing stores | H-041…H-045 | 11, 21 |
+| L-13 | **Release gate on the shipped artifact**: cold open from the bare entry point, `version.json` → pack bytes exist, pack built from the tagged source, "not yet propagated" told apart from "wrong" | H-047…H-051 | 26 |
+| L-14 | **Gesture-complete legal input**: a finger is touch + emulated mouse, press + release, sometimes cancel; one gesture must produce one action; both event and polling paths observed; never a direct handler call as proof | H-052…H-057 | 07, 18 |
+| L-15 | **Seeded scenarios, seed sweeps and long-horizon legal play**, with the bot's observations verified before its measurements are believed | H-018, H-030, H-032, H-063 | 18, 22 |
+| L-16 | **Typed job control and transactional tooling**: PID-scoped kill, per-run log files, exit codes preserved, edits that report their match count, explicit commit scopes | H-065…H-069 | 05, 06 |
+| L-17 | **Measurement must not change the thing measured**: capture and telemetry are accounted for, switchable, and never inside a timed input; observation cost is not carried by the product | H-045, D-4 | 11, 14 |
+
+## 2. What the history says not to generalise
+
+| # | Counter-lesson | Source |
+|---|---|---|
+| N-01 | A forced common sprite normalisation made art worse; scale by category, not one rule for every pose | D-1 |
+| N-02 | Problems that look alike need different answers (three terrains, three tiling solutions): count before abstracting | D-2 |
+| N-03 | "Technically better" art was reverted on the owner's word; automated scores cannot approve replacing established art — show comparisons first | D-3 |
+| N-04 | Time policy is a per-game design decision (no offline progress in three games; Popcorn's hold follows the finger). A universal clock hosts policies; it does not impose one, and it never rescales a human-timed window | D-6 |
+| N-05 | A schema bump is right in one game and wrong in another (CDN can serve an old build for ten minutes) | D-7 |
+| N-06 | Anchors differ by game and by frame, with documented legitimate motion; one landmark definition does not fit all | D-8 |
+| N-07 | Filters and thresholds are contextual (NEAREST for tiles, mipmapped linear for minified characters; budgets grow with content) | D-9 |
+| N-08 | Neither "retry" nor "skip under load" is a safe blanket policy; both fixed-state and long-session measurements are needed | D-10 |
+| N-09 | "Fair" generic scheduling cost −42% sales; order can be part of a game's economy | D-5 |
+| N-10 | One function answering two questions broke both; sometimes the same check belongs in two places | D-11 |
+| N-11 | Some properties cannot be shown by real play and belong to simulation tests; some traps are only found by a bot that buys like a player. Record which layer proves which property | D-12 |
+| N-12 | The shared engine and loader cannot be patched per game (Web audio buffers, bus limits); games mitigate individually | D-13 |
+
+## 3. In-repository precedents worth absorbing rather than reinventing
+
+| Precedent | Where | Use in Studio |
+|---|---|---|
+| Chunk-independence tests (same world whether time is cut at 16/17/1000/95000 ms) | Momonium `tests/unit/sim/test_simulation.gd`; Popcorn `test_negative46`, `test_factory_rules.gd` | The shape of the Step 19 equivalence suite |
+| Strict judge with must-fail fixtures (`--selftest`) | `quadrillion-corn/tests/run.sh` | Every Studio gate ships its negative control |
+| Consecutive-frame recorder keyed by `Engine.get_frames_drawn()` in the render task | `quadrillion-corn/tests/e2e/visual_lib.mjs` | Core of the Step 14 capture pipeline |
+| Interpolation on/off A/B kept as a permanent fixture | Corn Step 07\* | "The control must be visibly bad" pattern |
+| Audio output tap in an AudioWorklet; onset timing via `getOutputTimestamp()` | Momonium `tests/e2e/lib/audio_tap.mjs`, Fun Lab `onset.mjs` | Step 21 audio gate |
+| Events carry their own tick | Corn (H-028 fix) | Step 11 event stream contract |
+| Pause reasons as a set ("hidden", "focus", "manual") | Popcorn `PopClock`, Windup `GameClock` | Step 08 clock: add a `studio` reason instead of overloading one flag |
+| Verdict vocabulary `OK / FAILED / BLOCKED / TIMEOUT / INVALID` | `motorio/tools/agent/body.gd` | Step 04 status envelope |
+| Bench hash with the rule "write why the hash changed beside the new hash" | Momonium `tools/bench`, `budgets.json` | Step 19/21 baseline policy |
+| Blind play with an independent rater in a sandbox | Windup `tools/blind` | Step 20 role separation, Step 22 |
+| Deploy wrappers' guards (publish pack retained, nothing outside the game's folder changed, pack free of `tests/`) | Momonium, Windup, Popcorn `tools/deploy.sh` | Step 26 release gate |

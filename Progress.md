@@ -655,3 +655,12 @@ GridPack v03에서 도구 아이콘(02_tool_icons) 10종을 Tools 탭에 통합(
 
 ## quadrillion-corn Step 27 (#195) — v0.1.12
 설정 모달 맨 아래로 옮긴 Reset Game(Upgrade 패널의 Reset 삭제)과 별도 확인 모달(취소가 안전한 기본값, 확인 모달의 Reset 버튼만 확인), 이 게임의 모든 복구 세대 삭제 + 기존 `Sim.reset()` 수명주기 + 저장 게이트(대기 중 자동 저장이 옛 게임을 되쓰지 못함) + 웹 IndexedDB 삭제가 끝난 뒤에만 성공 알림(실패 시 현지화된 알림) + 다른 탭 stale 쓰기 차단. 언어·소리·다른 게임 데이터는 보존. 검증: `tests/run.sh`(`test_reset`), `play_reset.mjs`(진짜 터치/마우스 × EN/KO, 영속 프로필, 후반 fixture, 센티널, 저장소 실패, 두 탭). 한계: 실기기 없음, 한국어 문구는 사람 검수 전.
+
+## GAMO Studio
+
+게임 전체를 위한 개발·시뮬레이션·QA 플랫폼. 산출물은 전부 `gamo-studio/` 아래에 있고(그 최상위에는
+`project.godot`을 두지 않는다 — 배포 스크립트와 사이트 빌드가 게임으로 인식한다), 단계별 기록은
+`gamo-studio/Progress.md`, 순서와 게이트는 `gamo-studio/architecture/ROADMAP.md`(이슈 #196–#228)에 있다.
+
+- 2026-12-14 Step 00(#196): 저장소 감사와 기준선. 게임·`docs/`·배포는 바꾸지 않았다. 요약은
+  `gamo-studio/architecture/SUMMARY_KO.md`.

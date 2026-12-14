@@ -1,0 +1,11 @@
+date_utc: 2026-12-14T10:01:34Z
+checkout: /home/merti/Workspace/gamo-studio-baseline
+commit: 427335f8b2c2e1a64b88c78c92c386a4c1d4e0c5
+godot: 4.7.stable.official.5b4e0cb0f
+kernel: Linux 6.8.0-138-generic x86_64
+cpu: AMD Ryzen 7 H 255 w/ Radeon 780M Graphics x16
+uptime:  10:01:34 up 109 days, 17:42,  3 users,  load average: 1.56, 1.08, 1.04
+mem:                total        used        free      shared  buff/cache   available
+mem: Mem:           58017       38886         727        1026       20100       19130
+mem: Swap:           8191        7632         559
+uptime_end:  10:27:33 up 109 days, 18:08,  3 users,  load average: 1.78, 2.09, 1.93

@@ -1,0 +1,6 @@
+good              exit=0  (must be 0)   ok    nowhere                  engine 323 ms  paint 956 ms  colours 90  files 6 = 39828866 B  console 0  pageerr 0  external 0
+broken_pack       exit=1  (must be 1)   FAIL  nowhere                  engine - ms  paint - ms  colours 0  files 6 = 39821702 B  console 5  pageerr 0  external 0  <- engine never started; 5 console error(s)
+no_engine         exit=1  (must be 1)   FAIL  nowhere                  engine - ms  paint - ms  colours 0  files 3 = 32448 B  console 1  pageerr 1  external 0  <- engine never started; 1 console error(s); 1 page error(s)
+console_error     exit=1  (must be 1, engine running, reason: console error)   FAIL  nowhere                  engine 275 ms  paint 893 ms  colours 90  files 6 = 39829002 B  console 2  pageerr 0  external 0  <- 2 console error(s)
+external_request  exit=1  (must be 1, reason: off-machine request)   FAIL  nowhere                  engine 288 ms  paint 916 ms  colours 90  files 6 = 39829004 B  console 1  pageerr 0  external 1  <- 1 console error(s); 1 off-machine request(s)
+SELFTEST PASS
