@@ -164,7 +164,7 @@ test('T-CLK-COMMIT: a re-base (speed change) right after a tick was committed ne
   assert.deepEqual(got, taps, `${n} re-bases: dashes at ${got}`);
 });
 
-test('T-CLK-DOMAIN and T-CLK-SYSTIME: the wall-guard toast lasts 1.5 s of wall time at 1x, at 20x and while paused; the dash cooldown is 30 ticks at both; the game sees the host\'s clock', async () => {
+test('T-CLK-DOMAIN and T-CLK-SYSTIME: the wall-guard toast lasts 1.5 s of wall time at 1x, at 20x and while paused; the dash cooldown is 30 ticks at both; the engine\'s system clock in the game process is the host\'s', async () => {
   const rows = [];
   for (const speed of ['1', '20']) {
     const sid = await start({ mode: 'engine-fixed-step' });
@@ -254,4 +254,92 @@ test('L-1, L-2, L-6: a past-tick input is E_TICK_PAST natively; an until on a mi
   const ev = ok(await g.invoke('events.since', { session: sid, seq: 0 })).events;
   assert.deepEqual(ev.filter((e) => ['dash', 'menu'].includes(e.kind)).map((e) => [e.kind, e.tick]), [['dash', 30], ['menu', 40], ['menu', 50]], 'nothing from the refused batch');
   await stop(sid);
+});
+
+// ---- added after the Step 08 review (architecture/REVIEW_STEP08.md); each fails on the reviewed code
+test('Step 08 review H-1: an advance from a running clock (at max) runs exactly its N ticks after the request — 25 times', async () => {
+  const sid = await start({ mode: 'engine-fixed-step' });
+  ok(await g.invoke('time.set', { session: sid, speed: 'max' }));
+  const short = [];
+  for (let i = 0; i < 25; i++) {
+    ok(await g.invoke('time.resume', { session: sid })); await sleep(5);
+    const r = ok(await g.invoke('time.advance', { session: sid, ticks: 10 }));
+    const ran = BigInt(r.tick) - BigInt(r.request.from_tick);
+    if (ran !== 10n || r.executed_in_request !== '10') short.push({ from: r.request.from_tick, tick: r.tick, executed: r.executed_in_request });
+  }
+  assert.deepEqual(short, [], 'advances that did not run exactly 10 ticks after the request');
+  await stop(sid);
+});
+
+test('Step 08 review H-2: hidden game time is counted while running at 20x and across the level reload; the verdict fails', async () => {
+  const sid = await start({ mode: 'engine-fixed-step', fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, FIX);
+  ok(await g.invoke('time.set', { session: sid, speed: '20' })); ok(await g.invoke('time.resume', { session: sid }));
+  for (let i = 0; i < 10; i++) { ok(await g.invoke('control.seed', { session: sid, rule: 'hidden_tick' }, FIX)); await sleep(15); }
+  ok(await g.invoke('time.pause', { session: sid }));
+  const st = await T(sid);
+  assert.equal(st.hidden_ticks, 10, `10 seeded hidden ticks while running: ${JSON.stringify({ hidden: st.hidden_ticks, mism: st.clock_mismatches, tick: st.tick, gc: st.game_clock })}`);
+  assert.equal(BigInt(st.game_clock) - BigInt(st.tick), 10n);
+  const v = ok(await g.invoke('session.verdict', { session: sid })); assert.equal(v.verdict === 'FAIL' || v.verdict === 'NOT-MEASURED', true); assert.match(v.reasons.join(), /hidden|moved/);
+  await stop(sid);
+  // a game whose clock jumps across the reload (seeded in the adapter's re-attach)
+  const r = await start({ fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, FIX); await send(r, LEVEL1);
+  ok(await g.invoke('control.seed', { session: r, rule: 'reload_jump' }, FIX));
+  ok(await g.invoke('time.set', { session: r, mode: 'engine-fixed-step', speed: '20' }));
+  ok(await g.invoke('time.advance', { session: r, until: { path: 'tick', op: '>=', value: 400 }, max_ticks: 3000 }));
+  const rs = await T(r);
+  assert.deepEqual([rs.reattach_jumps, rs.hidden_ticks], [1, 3], JSON.stringify({ jumps: rs.reattach_jumps, hidden: rs.hidden_ticks, tick: rs.tick, gc: rs.game_clock }));
+  assert.ok(rs.clock_mismatches >= 1);
+  await stop(r);
+});
+
+test('Step 08 review M-1: a game changing Engine.time_scale during an advance stops the clock at that tick (EFS and step); free-running, the clock pauses at the boundary', async () => {
+  for (const mode of ['engine-fixed-step', 'step']) {
+    const sid = await start({ fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, FIX);
+    if (mode === 'engine-fixed-step') ok(await g.invoke('time.set', { session: sid, mode, speed: '20' }));
+    ok(await g.invoke('control.seed', { session: sid, rule: 'time_scale', value: 2, tick: 30 }, FIX));
+    const r = await g.invoke('time.advance', { session: sid, ticks: 100 });
+    assert.equal(r.error?.code, 'E_CLOCK_GUARD', mode); assert.match(r.error.message, /tick 30/);
+    await sleep(300); const st = await T(sid);
+    assert.equal(st.tick, '30', `${mode}: no tick after the one the change was seen at`); assert.equal(st.game_clock, '30');
+    if (mode === 'engine-fixed-step') assert.deepEqual([st.paused, st.paused_at_tick], [true, '30']);
+    await stop(sid);
+  }
+  const sid = await start({ mode: 'engine-fixed-step', fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, FIX);
+  ok(await g.invoke('time.set', { session: sid, speed: '20' })); ok(await g.invoke('time.resume', { session: sid })); await sleep(200);
+  ok(await g.invoke('control.seed', { session: sid, rule: 'time_scale', value: 2 }, FIX)); await sleep(300);
+  const a = await T(sid); await sleep(300); const b = await T(sid);
+  assert.deepEqual([a.paused, a.tick], [true, b.tick], 'a free-running clock pauses when a knob is off');
+  assert.equal(a.paused_at_tick, a.tick);
+  await stop(sid);
+});
+
+test('Step 08 review M-2: a same-speed time.set does not re-base, and a speed change keeps the partial tick — a storm of time.set at 1x still runs ~60 ticks a second', async (t) => {
+  const rows = {};
+  for (const alt of [['1'], ['1', '0.99']]) {
+    const sid = await start({ mode: 'engine-fixed-step' });
+    ok(await g.invoke('time.set', { session: sid, speed: '1' })); ok(await g.invoke('time.resume', { session: sid }));
+    const a = await T(sid); const t0 = Date.now(); let n = 0;
+    while (Date.now() - t0 < 2000) { ok(await g.invoke('time.set', { session: sid, speed: alt[n % alt.length] })); n++; await sleep(5); }
+    const b = await T(sid); const perS = Number(BigInt(b.tick) - BigInt(a.tick)) / ((Date.now() - t0) / 1000);
+    rows[alt.join('/')] = { sets: n, ticks_per_s: +perS.toFixed(1) };
+    await stop(sid);
+  }
+  t.diagnostic(JSON.stringify(rows));
+  for (const [k, r] of Object.entries(rows)) assert.ok(r.ticks_per_s > 50 && r.ticks_per_s < 66 && r.sets > 100, `${k}: ${JSON.stringify(r)} (~60 ticks/s at 1x: neither dropped nor doubled)`);
+});
+
+test('Step 08 review M-3: effective speed counts running time only — segment, window and session hold after a pause; step-mode idle is not running', async () => {
+  const sid = await start({ mode: 'engine-fixed-step' });
+  ok(await g.invoke('time.set', { session: sid, speed: '20' }));
+  const r = ok(await g.invoke('time.advance', { session: sid, ticks: 1800 }));
+  await sleep(1500);
+  const st = await T(sid);
+  for (const k of ['effective_speed', 'effective_speed_window', 'effective_speed_session']) assert.ok(st[k] > 17 && st[k] < 21, `${k} = ${st[k]} after a 20x advance and a 1.5 s pause (answer: ${r[k]})`);
+  const w = st.wall; assert.ok(Math.abs(Number(w.since_attach_ms) - (Number(w.running_ms) + Number(w.paused_ms) + Number(w.held_ms) + Number(w.idle_ms))) < 50, JSON.stringify(w));
+  await stop(sid);
+  const s2 = await start(); await sleep(2000);
+  ok(await g.invoke('time.advance', { session: s2, ticks: 600 }));
+  const t2 = await T(s2);
+  assert.ok(Number(t2.wall.idle_ms) > 1800, `idle ${t2.wall.idle_ms}`); assert.ok(t2.effective_speed_session > 20, `step mode at max pace: session ${t2.effective_speed_session}x (idle used to count as running)`);
+  await stop(s2);
 });

@@ -10,6 +10,7 @@
 // Step 07 review H-1/H-2/L-3: the first version read only top-level functions of .gd files.
 import fs from 'node:fs';
 import path from 'node:path';
+import { WALL_READ, PROCESS_ALWAYS } from './timepatterns.mjs';
 
 function walkFiles(dir, exts) {
   const out = [];
@@ -36,6 +37,9 @@ export function functions(text) {
     const cm = /^\s*class\s+([A-Za-z_][A-Za-z0-9_]*)\b[^:]*:/.exec(l);
     if (cm) { while (classes.length && classes.at(-1).indent >= ind) classes.pop(); classes.push({ name: cm[1], indent: ind }); }
     const m = /^\s*(?:static\s+)?func\s+([A-Za-z_][A-Za-z0-9_]*)/.exec(l);
+    // a declaration at column 0 (var, const, signal, @export…) ends the function above it: class-level
+    // code belongs to <top>, not to the preceding function (Step 08 review M-4)
+    if (!m && !cm && /^[A-Za-z_@]/.test(l) && cur.name !== '<top>') { fns.push(cur); cur = { name: '<top>', start: i + 1, lines: [] }; }
     if (m) {
       while (classes.length && classes.at(-1).indent >= ind) classes.pop();
       const prefix = classes.map((c) => c.name).join('.');
@@ -68,7 +72,10 @@ function projectFunctions(dir) {
         for (const m of l.matchAll(/(?:^|[^.\w])([A-Za-z_]\w*)\s*\(/g)) if (!KEYWORDS.has(m[1])) calls.add(m[1]);
         for (const m of l.matchAll(/\.([A-Za-z_]\w*)\s*\(/g)) calls.add(m[1]);
         for (const m of l.matchAll(/\.connect\(\s*(?:self\.)?([A-Za-z_]\w*)\s*(?:[,).]|$)/g)) if (m[1] !== 'func' && m[1] !== 'Callable') handlers.add(m[1]);
-        for (const m of l.matchAll(/Callable\(\s*self\s*,\s*["&]*"?([A-Za-z_]\w*)"/g)) handlers.add(m[1]);
+        for (const m of l.matchAll(/Callable\(\s*[A-Za-z_][\w.]*(?:\(\))?\s*,\s*["&]*"?([A-Za-z_]\w*)"/g)) handlers.add(m[1]);   // Callable(self or another object, "m")
+        for (const m of l.matchAll(/\.connect\(\s*["&]*"[A-Za-z_]\w*"\s*,\s*(?:self\.)?([A-Za-z_]\w*)/g)) if (m[1] !== 'func' && m[1] !== 'Callable') handlers.add(m[1]);   // connect("signal", handler)
+        for (const m of l.matchAll(/(?:^|[^.\w])call\(\s*["&]*"([A-Za-z_]\w*)"/g)) handlers.add(m[1]);   // call("m")
+        for (const m of l.matchAll(/tween_callback\(\s*(?:self\.)?([A-Za-z_]\w*)/g)) if (m[1] !== 'func' && m[1] !== 'Callable') handlers.add(m[1]);
         for (const m of l.matchAll(/(?:^|[^.\w])([A-Za-z_]\w*)\.call_deferred\(/g)) handlers.add(m[1]);
         for (const m of l.matchAll(/call_deferred\(\s*"([A-Za-z_]\w*)"/g)) handlers.add(m[1]);
       }
@@ -129,10 +136,10 @@ export function unclassified(sites, inventory) {
   return byFn.filter((w) => !covered.has(w)).map((w) => ({ where: w, kinds: sites.filter((s) => s.where === w).map((s) => `${s.kind}@${s.line}`) }));
 }
 
-const WALL = /Time\.get_ticks_|Time\.get_unix_time|OS\.get_ticks_|OS\.get_unix_time|OS\.get_system_time|Time\.get_(datetime|date|time)_[a-z_]*from_system/;
+const WALL = WALL_READ;
 const LINT = [
   ['wall-clock read', WALL],
-  ['process mode ALWAYS / WHEN_PAUSED', /PROCESS_MODE_ALWAYS|PROCESS_MODE_WHEN_PAUSED|process_mode\s*=\s*[23]\b|set_process_mode\(\s*[23]\s*\)/],
+  ['process mode ALWAYS / WHEN_PAUSED', PROCESS_ALWAYS],
   ['create_timer without process_always=false', /create_timer\((?![^)]*,\s*false)/],
   ['tween that runs while paused', /TWEEN_PAUSE_PROCESS|set_pause_mode\(\s*Tween\.TWEEN_PAUSE_PROCESS/],
   ['the game pauses the tree', /get_tree\(\)\.paused\s*=(?!=)|\bpaused\s*=\s*(true|false)\b|\.set_pause\(|(?:^|[^.\w])set_pause\(/],

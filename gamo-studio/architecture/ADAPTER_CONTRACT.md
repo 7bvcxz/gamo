@@ -92,7 +92,11 @@ any of these (a per-tick helper), and the sites inside them. The inventory class
 Each declared hold reason must be named by an inventory site of class `hold` or `environment`
 (`hold_reasons`), and each reason a site names must be declared. `T-ADP-SYMBOLS` follows aliases of
 `game` and reports node paths (`get_node("p")` → `node:p`); a member of a declared seam object is
-covered by that seam (the seam names an object the adapter may read).
+covered by that seam (the seam names an object the adapter may read). Also followed (Step 07 delta):
+`connect("signal", f)`, `Callable(other, "f")`, `call("f")`, `tween_callback(f)`. **Stated limit:** the
+census is function-granular — a lambda rule written inside an already-inventoried function inherits
+that function's class, so a later change inside a classified function is caught only by drift
+(`conformance: stale`) and the adoption review, not by the census.
 
 ## 5. Naming inside QA builds (C-28)
 

@@ -40,11 +40,11 @@ export const importProject = (run, dir, opts = {}) => heavy('import', (track) =>
 export const editorLoad = (run, dir) => godot(run, 'editor_load', ['--headless', '--path', dir, '--editor', '--quit']);
 export const runHeadless = (run, dir, { frames = 120, name = 'run_headless', script = null, extraEnv = {} } = {}) =>
   godot(run, name, ['--headless', '--path', dir, '--quit-after', String(frames), ...(script ? ['--script', script] : [])], { extraEnv });
-export async function exportWeb(run, dir, outDir, { preset = 'Web', release = true, heavy: h } = {}) {
+export async function exportWeb(run, dir, outDir, { preset = 'Web', release = true, heavy: h, signal = null, onSpawn = null } = {}) {
   const tpl = verifyRunTemplates(run);            // immediately before the export (review F-B1)
   if (!tpl.ok) return { step: 'export_web', ok: false, templates: tpl, first_error: tpl.reason };
   fs.mkdirSync(outDir, { recursive: true });
-  const r = await heavy('export', () => godot(run, 'export_web', ['--headless', '--path', dir, release ? '--export-release' : '--export-debug', preset, path.join(outDir, 'index.html')]), { heavy: h });
+  const r = await heavy('export', (track) => godot(run, 'export_web', ['--headless', '--path', dir, release ? '--export-release' : '--export-debug', preset, path.join(outDir, 'index.html')], { signal, onSpawn: onSpawn ?? track }), { heavy: h });
   const pck = path.join(outDir, 'index.pck');
   return { ...r, ok: r.ok && fs.existsSync(pck), pck: fs.existsSync(pck) ? pck : null, pck_bytes: fs.existsSync(pck) ? fs.statSync(pck).size : null };
 }

@@ -111,6 +111,7 @@ export class Gateway {
       get: (id) => this.view(this.#session(id)),
       request: (id, cmd, args, opts) => this.request(id, cmd, args, opts),
       checkMode: (id, mode) => this.checkMode(this.#session(id), mode),
+      speeds: (id) => this.#session(id).adapter?.manifest?.speeds ?? null,
       setMode: (id, mode) => { this.#session(id).mode = mode; },
       runDir: (id) => this.#session(id).run.dir,
     };
@@ -180,7 +181,7 @@ export class Gateway {
       if (runtime === 'web') {
         // the Web QA build: the session copy + res://studio/ + main_loop_type; cached by identity (T-WEB-CACHE)
         progress('qa-build', {});
-        try { s.build = await qaBuild({ home: this.home, run, copyDir, sourceTreeSha256: s.copy.source_tree_sha256, runnerFile: RUNNER, adapterFile: adapter?.script ?? null, engine: engineIdentity(), signal }); }
+        try { s.build = await qaBuild({ home: this.home, run, copyDir, sourceTreeSha256: s.copy.source_tree_sha256, runnerFile: RUNNER, adapterFile: adapter?.script ?? null, engine: engineIdentity(), signal, progress }); }
         catch (e) { throw new StudioError('E_RUNTIME', `Web QA build failed: ${e.message}`, e.details); }
         signal.throwIfAborted();
         const extra = Object.keys(fixture_env);

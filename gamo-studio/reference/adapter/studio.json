@@ -177,6 +177,11 @@
       "file": "scripts/main.gd",
       "symbol": "shots",
       "purpose": "projection: shots fired"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "marks",
+      "purpose": "projection: event-driven marks"
     }
   ],
   "hold_reasons": [
@@ -320,6 +325,11 @@
       "where": "scripts/main.gd:_on_target_hit",
       "class": "rule",
       "note": "Area2D target strip: a hit at the tick the bullet overlaps it"
+    },
+    {
+      "where": "scripts/main.gd:_unhandled_input",
+      "class": "rule",
+      "note": "an event-driven input rule: a mark per press (input callbacks, not polling)"
     }
   ]
 }

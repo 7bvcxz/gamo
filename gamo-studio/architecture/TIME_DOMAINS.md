@@ -103,15 +103,18 @@ reads or drives time and checks it against the adapter manifest:
 | Rule | Finds | Needs |
 |---|---|---|
 | `wall_read` | `Time.get_ticks_*`, `Time.get_unix_time_from_system`, `Time.get_*_from_system`, `OS.get_ticks_*` | a wall or presentation-free domain |
-| `time_scale_write` | `Engine.time_scale =`, `Engine.set_time_scale(` | forbidden (exception only) |
+| `time_scale_write` | `….time_scale =` (also through an alias of `Engine`), `Engine.set_time_scale(`, `set("time_scale", …)` | forbidden (exception only) |
+| `frame_counter` | `Engine.get_physics_frames()`, `get_process_frames()`, `get_frames_drawn()`, `get_tree().get_frame()` (they keep counting while Studio pauses game time) | a presentation or wall domain |
 | `engine_rate_write` | writes to `Engine.physics_ticks_per_second`, `max_physics_steps_per_frame`, `max_fps` | forbidden (exception only) |
 | `os_delay` | `OS.delay_msec/usec` | forbidden (exception only) |
-| `scene_timer`, `timer_node`, `tween`, `animation`, `audio`, `frame_await` | SceneTreeTimers, Timer nodes (scripts and scenes), tweens, AnimationPlayer/Tree/AnimatedSprite, AudioStreamPlayer and `pitch_scale`, frame and timeout awaits | a declared domain |
-| `particles`, `shader_time` | GPU/CPU particles, `TIME` in shaders | a presentation or wall domain |
-| `process_always` | `PROCESS_MODE_ALWAYS` / `WHEN_PAUSED`, `process_mode = 2/3` in scenes | a presentation or wall domain (never game) |
+| `scene_timer`, `timer_node`, `tween`, `animation`, `audio`, `frame_await` | SceneTreeTimers, Timer nodes (scripts and scenes), tweens, AnimationPlayer/Tree/AnimatedSprite, AudioStreamPlayer and `pitch_scale`, frame, `RenderingServer.frame_*_draw` and timeout awaits | a declared domain |
+| `particles`, `shader_time`, `video` | GPU/CPU particles, `TIME` in shaders (also a shader written inline in a scene), VideoStreamPlayer | a presentation or wall domain |
+| `process_always` | `PROCESS_MODE_ALWAYS` / `WHEN_PAUSED`, `process_mode = 2/3` and `set("process_mode", 3)` in scripts and scenes | a presentation or wall domain (never game) |
 | `tree_pause` | `get_tree().paused =` | `game` (it is a hold) |
 
-Declarations live in the adapter manifest: `clock_domains` maps a site (`file:function`,
+Comments are stripped outside strings only (a `"#"` in a string is not a comment); class-level lines
+belong to `file:<top>`, not to the function above them. The time lint and the eligibility lint share
+one pattern list (`src/workspace/timepatterns.mjs`). Declarations live in the adapter manifest: `clock_domains` maps a site (`file:function`,
 `file:*` or a scene's `file:NodeName`) to a domain; `time_exceptions` lists a site, a rule and a
 reason of at least 20 characters. A site with a forbidden use, an undeclared site, a site declared
 in a domain its use does not allow (a wall read declared `game`), or an exception that matches no
@@ -128,6 +131,10 @@ Under Studio's clock the engine's time knobs belong to Studio. Every iteration t
 `Engine.time_scale` (must be 1), `Engine.physics_ticks_per_second` (must be the session rate) and
 `Engine.max_physics_steps_per_frame` (must be its value at launch) with what the scheduler runs at.
 Every change is recorded with the tick it was seen at (`guards.violations`, `guards.last`, a `guard`
-event). While a knob is off, `time.advance` and `time.step` are refused, and a running one fails,
-with `E_CLOCK_GUARD`; in engine-fixed-step the clock pauses at the next boundary. In realtime mode
-(the game's own driver) the change is recorded but nothing is refused.
+event); the knobs are read before any game code runs, so a change in the game's `_ready` is recorded
+too. While a knob is off, under Studio's clock (engine-fixed-step and step): time stops at that
+boundary — the committed tick does not run, a running `time.advance`/`time.step` fails with
+`E_CLOCK_GUARD`, an engine-fixed-step clock pauses (`paused_at_tick` = the tick it was seen at, also
+when it was free-running), and new advances are refused. In realtime mode (the game's own driver) the
+change is recorded but nothing is refused. `Engine.max_fps` is not guarded: under `--fixed-fps` it does
+not pace engine-fixed-step (measured: 600 ticks at 20x in 501 ms with `max_fps` 10; Step 08 review).

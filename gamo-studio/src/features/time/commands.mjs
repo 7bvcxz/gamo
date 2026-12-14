@@ -15,7 +15,7 @@ import { discover } from '../../workspace/discover.mjs';
 const MS = { type: 'string', format: 'int64', pattern: '^(0|-?[1-9][0-9]{0,18})$', 'x-unit': 'ms' };
 const SPEED_X = { type: 'number', 'x-unit': 'x realtime' };
 const CLOCK = { type: 'object', required: ['mode', 'tick', 'held'], properties: {
-  mode: { type: 'string' }, speed: { type: 'string', description: 'the requested speed, reduced (1, 20, 1/4, max)' }, requested_speed: { type: 'string' }, rate_hz: { type: 'integer', 'x-unit': 'hz' }, tick: TICK, game_clock: { type: ['string', 'null'] },
+  mode: { type: 'string' }, speed: { type: 'string', description: 'the requested speed, reduced (1, 20, 1/4, max)' }, speed_verified: { type: 'boolean', description: 'the speed is among the adapter manifest speeds' }, requested_speed: { type: 'string' }, rate_hz: { type: 'integer', 'x-unit': 'hz' }, tick: TICK, game_clock: { type: ['string', 'null'] },
   paused: { type: 'boolean', description: 'a Studio pause (time.pause), distinct from a game hold' }, paused_at_tick: { type: ['string', 'null'] },
   held: { type: 'object', properties: { reasons: { type: 'array' }, frames: { type: 'integer', 'x-unit': 'frames' }, ticks_while_held: { type: 'integer', 'x-unit': 'ticks' } } },
   debt_ticks: { type: 'string' }, debt_rebased_ticks_total: { type: 'string' },
@@ -24,7 +24,8 @@ const CLOCK = { type: 'object', required: ['mode', 'tick', 'held'], properties: 
   effective_speed_window: { ...SPEED_X, description: 'over the last second' },
   target_ticks_since_anchor: { type: ['string', 'null'] }, executed_since_anchor: { type: 'string' },
   simulated: { type: 'object', properties: { ticks: TICK, seconds: { type: 'string', description: 'game seconds as a reduced rational (ticks / rate)' } } },
-  wall: { type: 'object', properties: { since_attach_ms: MS, running_ms: MS, paused_ms: MS, held_ms: MS, unix_ms: MS } },
+  wall: { type: 'object', properties: { since_attach_ms: MS, running_ms: MS, paused_ms: MS, held_ms: MS, idle_ms: MS, unix_ms: MS } },
+  reattach_jumps: { type: 'integer', 'x-unit': 'attaches' }, game_clock_at_attach: { type: 'string' },
   guards: { type: 'object', properties: { violations: { type: 'integer', 'x-unit': 'changes' }, last: { type: ['object', 'null'] }, time_scale: { type: 'number', 'x-unit': 'ratio' } } },
   clock_mismatches: { type: 'integer', 'x-unit': 'ticks' }, hidden_ticks: { type: 'integer', 'x-unit': 'ticks' }, uncommitted: { type: 'integer', 'x-unit': 'ticks' }, late_inputs: { type: 'integer', 'x-unit': 'inputs' },
   overrun: { type: 'object', description: 'the overrun policy (degrade | fail with a debt bound) and where it tripped', properties: { policy: { enum: ['degrade', 'fail'] }, debt_bound_ticks: { type: 'integer', 'x-unit': 'ticks' }, tripped_at_tick: { type: ['string', 'null'] }, load_us: { type: 'integer', 'x-unit': 'us' } } },
@@ -67,9 +68,16 @@ export function register(reg) {
     }
     const port = sessionPort(ctx);
     if (inp.mode) port.checkMode?.(inp.session, inp.mode);   // the adapter's modes and the eligibility lint hold for mode changes too (review H-1)
+    // "max" is a capability the adapter declares (manifest speeds); other speeds run, marked verified or not (Step 08 review L-4)
+    const declared = port.speeds?.(inp.session) ?? null;
+    if (speed === 'max' && declared && !declared.includes('max')) throw new StudioError('E_UNSUPPORTED', `the adapter does not offer speed max (manifest speeds: ${declared.join(', ')})`, { speeds: declared });
     const r = (await port.request(inp.session, 'clock.set', { mode: inp.mode, speed, overrun: inp.overrun, debt_bound_ticks: inp.debt_bound_ticks, draw_hz: inp.draw_hz }, { mutation: true })).result;
     if (inp.mode) port.setMode?.(inp.session, inp.mode);
-    return withMeta(r, sessionMeta(ctx, inp.session));
+    const verified = !declared || declared.includes(r.speed);
+    const view = port.get(inp.session);
+    const notes = [...(verified ? [] : [`speed ${r.speed} is not among the adapter's verified speeds (${declared.join(', ')}): it runs, its results are not conformance-verified`]),
+      ...(view.runtime === 'web' && r.speed !== '1' ? ['on the Web at most one tick runs per browser frame: the effective speed is reported, never the requested one (SCHEDULER.md)'] : [])];
+    return withMeta({ ...r, speed_verified: verified }, { ...sessionMeta(ctx, inp.session), ...(notes.length ? { warnings: [...(sessionMeta(ctx, inp.session).warnings ?? []), ...notes] } : {}) });
   });
 
   reg.register({ ...common, id: 'time.pause', version: '1.0.0', summary: 'Pause game time at the next tick boundary (a Studio pause: holds no game state, keeps the speed); answers with the tick it stopped after',

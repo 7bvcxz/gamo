@@ -43,7 +43,7 @@ function fileHashes(dir) {
  * tampered index.html or engine file was served on a hit); otherwise it is rebuilt. A build is made in
  * a private folder and renamed into place, so two concurrent misses never delete each other's tree.
  */
-export async function qaBuild({ home, run, copyDir, sourceTreeSha256, runnerFile, adapterFile, engine, signal, onSpawn }) {
+export async function qaBuild({ home, run, copyDir, sourceTreeSha256, runnerFile, adapterFile, engine, signal, onSpawn, progress = () => {} }) {
   const key = qaKey({ sourceTreeSha256, runnerFile, adapterFile, engine });
   const root = path.join(home, 'qa-builds', key); const manifest = path.join(root, 'build.json');
   let cache = 'miss';
@@ -60,9 +60,14 @@ export async function qaBuild({ home, run, copyDir, sourceTreeSha256, runnerFile
   try {
     const qa = path.join(stage, 'project'); const web = path.join(stage, 'web');
     const { adapter } = makeQaProject(copyDir, qa, { runnerFile, adapterFile });
+    progress('qa-import', {});
     const imp = await importProject(run, qa, { signal, onSpawn });
     if (!imp.ok) throw Object.assign(new Error(`QA import failed: ${imp.first_error ?? imp.exit_code}`), { details: imp });
-    const exp = await exportWeb(run, qa, web);
+    if (signal?.aborted) throw signal.reason ?? new Error('aborted');
+    progress('qa-export', {});
+    const exp = await exportWeb(run, qa, web, { signal });   // a stop during a cold build kills the export (Step 07 delta N-2)
+    progress('qa-exported', {});
+    if (signal?.aborted) throw signal.reason ?? new Error('aborted');
     if (!exp.ok) throw Object.assign(new Error(`QA export failed: ${exp.first_error ?? exp.exit_code}`), { details: exp });
     // the page decides the engine args (e.g. --fixed-fps) at load time
     const html = path.join(web, 'index.html'); const t = fs.readFileSync(html, 'utf8');

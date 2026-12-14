@@ -86,6 +86,23 @@ test('H-4: stopping a Web session while it starts (at once, at 300 ms, at 700 ms
       assert.ok(!st.ok && ['E_CANCELLED', 'E_SESSION'].includes(st.error.code) || st.ok, JSON.stringify(st.error));
       const w = gw.sessions.get(sid).native; assert.ok(!w?.browser || !w.browser.isConnected(), `${delay} ms: a browser is still connected`);
     }
+    // a cold QA build: the stop lands while the Web export runs and must not wait for it (Step 07 delta
+    // N-2: the export ignored the stop; 13 s on a loaded host). First measure a whole cold export here.
+    const coldStart = async (onStage) => { const gwc = new Gateway({ registry: buildRegistry(), home: tmp('gs-webstop-cold-'), webHelloTimeoutMs: 12000 }); return { gwc, starting: gwc.invoke('session.start', { project: REF, runtime: 'web', mode: 'step', include_dirty: true }, { progress: (stage) => onStage(stage, Date.now()) }) }; };
+    const marks = {}; const a = await coldStart((stage, at) => { marks[stage] = at; });
+    const full = await a.starting; if (full.ok) await a.gwc.invoke('session.stop', { session: full.result.session }); await a.gwc.close();
+    const exportMs = marks['qa-exported'] - marks['qa-export']; assert.ok(exportMs > 800, `a cold export took ${exportMs} ms: too short to tell a killed export from a finished one`);
+    let inExport = 0; const b = await coldStart((stage, at) => { if (stage === 'qa-export') inExport = at; });
+    try {
+      const t1 = Date.now(); while (!inExport && Date.now() - t1 < 60000) await new Promise((r) => setTimeout(r, 5));
+      assert.ok(inExport, 'the cold QA export started');
+      await new Promise((r) => setTimeout(r, 150));
+      const sid = [...b.gwc.sessions.values()].find((x) => x.state === 'starting')?.id; assert.ok(sid);
+      const ts = Date.now(); const stopped = await b.gwc.invoke('session.stop', { session: sid }); const stopMs = Date.now() - ts;
+      const st = await b.starting;
+      assert.ok(stopMs < 0.6 * (exportMs - 150), `a stop 150 ms into a ${exportMs} ms export took ${stopMs} ms: it waited for the export`);
+      assert.ok(!st.ok, 'the start did not complete'); assert.ok(stopped.ok || stopped.error.code !== 'E_TIMEOUT');
+    } finally { await b.gwc.close(); }
     await new Promise((r) => setTimeout(r, 13000));   // past the (shortened) hello timer
     assert.deepEqual(unhandled, [], 'a late failure became an unhandled rejection');
     const { withHeavySlot } = await import('../../src/workspace/lease.mjs');

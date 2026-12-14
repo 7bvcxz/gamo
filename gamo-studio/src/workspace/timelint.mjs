@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { gdFiles, functions } from './gdscan.mjs';
+import { WALL_READ, PROCESS_ALWAYS, TIME_SCALE_WRITE, FRAME_COUNTER, FRAME_AWAIT, stripComment } from './timepatterns.mjs';
 
 const WALL = ['wall-guard', 'wall-operational', 'presentation-free'];
 const PRESENTATION_OR_WALL = ['presentation-game', 'presentation-free', 'wall-guard', 'wall-operational'];
@@ -13,8 +14,9 @@ const ANY = ['game', ...PRESENTATION_OR_WALL];
 
 // [rule, regex, need, allowed domains, why]
 export const GD_RULES = [
-  ['wall_read', /Time\.get_ticks_(msec|usec)|Time\.get_unix_time_from_system|Time\.get_(datetime|date|time)_[a-z_]*from_system|OS\.get_ticks_(msec|usec)|OS\.get_unix_time|OS\.get_system_time/, 'classify', WALL, 'a wall clock read: never game time'],
-  ['time_scale_write', /Engine\.time_scale\s*[-+*/]?=(?!=)|Engine\.set_time_scale\(/, 'forbid', [], 'Engine.time_scale scales delta, not ticks: it is not acceleration and breaks Studio\'s clock'],
+  ['wall_read', WALL_READ, 'classify', WALL, 'a wall clock read: never game time'],
+  ['frame_counter', FRAME_COUNTER, 'classify', PRESENTATION_OR_WALL, 'an engine frame counter keeps advancing while Studio pauses game time: never game time'],
+  ['time_scale_write', TIME_SCALE_WRITE, 'forbid', [], 'Engine.time_scale scales delta, not ticks: it is not acceleration and breaks Studio\'s clock'],
   ['engine_rate_write', /Engine\.(physics_ticks_per_second|max_physics_steps_per_frame|max_fps)\s*=(?!=)|Engine\.set_(physics_ticks_per_second|max_physics_steps_per_frame|max_fps)\(/, 'forbid', [], 'changes the engine\'s tick or frame pacing behind the scheduler'],
   ['os_delay', /OS\.delay_(msec|usec)\(/, 'forbid', [], 'blocks the frame in wall time'],
   ['scene_timer', /create_timer\(/, 'classify', ANY, 'a SceneTreeTimer counts frame delta; with process_always (the default) it runs while paused'],
@@ -23,8 +25,9 @@ export const GD_RULES = [
   ['animation', /AnimationPlayer|AnimationTree|AnimatedSprite[23]D/, 'classify', ANY, 'animation runs on frame time unless bound (Step 10)'],
   ['particles', /GPUParticles[23]D|CPUParticles[23]D/, 'classify', PRESENTATION_OR_WALL, 'particles run on frame time'],
   ['audio', /AudioStreamPlayer|pitch_scale/, 'classify', ANY, 'audio playback runs in wall time; triggers belong to game time'],
-  ['frame_await', /await\s+get_tree\(\)\.(process_frame|physics_frame)|await\s+[^#\n]*\.timeout\b/, 'classify', ANY, 'an await resumes on a frame, not a tick'],
-  ['process_always', /PROCESS_MODE_ALWAYS|PROCESS_MODE_WHEN_PAUSED/, 'classify', PRESENTATION_OR_WALL, 'runs while the tree is paused: it cannot be game time'],
+  ['frame_await', FRAME_AWAIT, 'classify', ANY, 'an await resumes on a frame, not a tick'],
+  ['process_always', PROCESS_ALWAYS, 'classify', PRESENTATION_OR_WALL, 'runs while the tree is paused: it cannot be game time'],
+  ['video', /VideoStreamPlayer/, 'classify', PRESENTATION_OR_WALL, 'video plays in wall time'],
   ['tree_pause', /get_tree\(\)\.paused\s*=(?!=)/, 'classify', ['game'], 'the game pauses the tree: a hold, declared with hold_reasons'],
 ];
 const TSCN_RULES = [
@@ -32,7 +35,8 @@ const TSCN_RULES = [
   ['animation', /\[node [^\]]*type="(AnimationPlayer|AnimationTree|AnimatedSprite[23]D)"/, 'classify', ANY, 'animation runs on frame time unless bound'],
   ['particles', /\[node [^\]]*type="(GPU|CPU)Particles[23]D"/, 'classify', PRESENTATION_OR_WALL, 'particles run on frame time'],
   ['audio', /\[node [^\]]*type="AudioStreamPlayer(2D|3D)?"/, 'classify', ANY, 'audio playback runs in wall time'],
-  ['process_always', /process_mode\s*=\s*3|process_mode\s*=\s*2/, 'classify', PRESENTATION_OR_WALL, 'runs while the tree is paused'],
+  ['process_always', /^\s*process_mode\s*=\s*[23]\b/, 'classify', PRESENTATION_OR_WALL, 'runs while the tree is paused'],
+  ['video', /\[node [^\]]*type="VideoStreamPlayer"/, 'classify', PRESENTATION_OR_WALL, 'video plays in wall time'],
 ];
 const SHADER_RULES = [['shader_time', /\bTIME\b/, 'classify', ['presentation-free', 'presentation-game'], 'shader TIME is engine time']];
 
@@ -56,7 +60,7 @@ export const scopeOf = (f) => (/^(tests?|tools|addons|experiments?)\//.test(f) ?
 /** Every time-relevant site of a project: [{rule, where, line, text, need, allowed, why}]. */
 export function timeSites(dir) {
   const out = [];
-  const strip = (l) => l.replace(/#.*$/, '');
+  const strip = stripComment;
   for (const f of gdFiles(dir)) {
     for (const fn of functions(fs.readFileSync(path.join(dir, f), 'utf8'))) {
       for (const [n, l] of fn.lines) {
@@ -66,9 +70,12 @@ export function timeSites(dir) {
     }
   }
   for (const f of files(dir, ['.tscn', '.tres'])) {
-    let node = '<root>';
+    let node = '<root>'; let shader = false;
     fs.readFileSync(path.join(dir, f), 'utf8').split('\n').forEach((l, i) => {
       const nm = /^\[node name="([^"]+)"/.exec(l); if (nm) node = nm[1];
+      if (/^\[/.test(l)) shader = /^\[sub_resource [^\]]*type="Shader"/.test(l);
+      // a shader written inline in a scene: its TIME is engine time like a .gdshader's
+      if (shader && /\bTIME\b/.test(l.replace(/\/\/.*$/, ''))) out.push({ rule: 'shader_time', where: `${f}:Shader`, line: i + 1, text: l.trim().slice(0, 160), need: 'classify', allowed: ['presentation-free', 'presentation-game'], why: 'shader TIME is engine time', scope: scopeOf(f) });
       for (const [rule, re, need, allowed, why] of TSCN_RULES) if (re.test(l)) out.push({ rule, where: `${f}:${node}`, line: i + 1, text: l.trim().slice(0, 160), need, allowed, why, scope: scopeOf(f) });
     });
   }

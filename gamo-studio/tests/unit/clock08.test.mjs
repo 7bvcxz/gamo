@@ -54,8 +54,11 @@ function seededGame() {
     'extends Node', 'func _physics_process(_d):', '\tvar w = Time.get_ticks_msec()', '\tEngine.time_scale = 2.0', '\tEngine.physics_ticks_per_second = 30', '\tOS.delay_msec(5)',
     'func timers():', '\tget_tree().create_timer(1.0).timeout.connect(func(): pass)', '\tvar t = Timer.new()', '\tvar tw = create_tween()', '\tvar ap = AnimationPlayer.new()', '\tvar p = GPUParticles2D.new()',
     '\tvar a = AudioStreamPlayer.new()', '\tawait get_tree().process_frame', '\tprocess_mode = Node.PROCESS_MODE_ALWAYS', '\tget_tree().paused = true', '\t# Time.get_ticks_usec() in a comment is not a site', '\tvar ok = Engine.time_scale == 1.0',
+    'func more():', '\tvar f = Engine.get_physics_frames()', '\tEngine.set("time_scale", 3.0)', '\tawait RenderingServer.frame_post_draw', '\tvar v = VideoStreamPlayer.new()',
+    'var at_load := Time.get_ticks_usec()',
   ].join('\n'));
-  write(d, 'scene.tscn', '[gd_scene format=3]\n[node name="Root" type="Node2D"]\n[node name="Blink" type="Timer" parent="."]\n[node name="Spark" type="CPUParticles2D" parent="."]\n[node name="Menu" type="Control" parent="."]\nprocess_mode = 3\n');
+  write(d, 'alias.gd', ['extends Node', 'func f():', '\tvar e = Engine', '\te.time_scale = 2.0', '\tprocess_mode = 3', '\tvar label = "#" + str(Time.get_ticks_msec())'].join('\n'));
+  write(d, 'scene.tscn', '[gd_scene format=3]\n[sub_resource type="Shader" id="1"]\ncode = "shader_type canvas_item; void fragment() { COLOR.r = sin(TIME); }"\n[node name="Root" type="Node2D"]\n[node name="Blink" type="Timer" parent="."]\n[node name="Spark" type="CPUParticles2D" parent="."]\n[node name="Menu" type="Control" parent="."]\nprocess_mode = 3\n[node name="Film" type="VideoStreamPlayer" parent="."]\n');
   write(d, 'fx.gdshader', 'shader_type canvas_item;\nvoid fragment() { COLOR.a = sin(TIME); } // TIME\n');
   return d;
 }
@@ -64,9 +67,18 @@ test('T-CLK-LINT: every rule finds its seeded site (and nothing in comments or c
   const d = seededGame(); const sites = timeSites(d);
   const rules = new Set(sites.map((s) => s.rule));
   for (const [rule] of GD_RULES) assert.ok(rules.has(rule), `rule ${rule} found nothing`);
-  for (const r of ['timer_node', 'particles', 'process_always', 'shader_time']) assert.ok(sites.some((s) => s.rule === r && /\.(tscn|gdshader)/.test(s.where)), `${r} in a scene or shader`);
-  assert.equal(sites.filter((s) => s.rule === 'wall_read').length, 1, 'the commented read is not a site');
-  assert.equal(sites.filter((s) => s.rule === 'time_scale_write').length, 1, 'a comparison is not a write');
+  for (const r of ['timer_node', 'particles', 'process_always', 'shader_time', 'video']) assert.ok(sites.some((s) => s.rule === r && /\.(tscn|gdshader)/.test(s.where)), `${r} in a scene or shader`);
+  assert.ok(sites.some((s) => s.rule === 'shader_time' && s.where === 'scene.tscn:Shader'), 'a shader written inline in a scene');
+  // the forms the Step 08 review found missing (M-4)
+  assert.ok(sites.some((s) => s.rule === 'frame_counter' && s.where === 'rules.gd:more'), 'an engine frame counter');
+  assert.ok(sites.some((s) => s.rule === 'time_scale_write' && s.text.includes('Engine.set(')), 'Engine.set("time_scale")');
+  assert.ok(sites.some((s) => s.rule === 'time_scale_write' && s.where === 'alias.gd:f'), 'a time_scale write through an alias');
+  assert.ok(sites.some((s) => s.rule === 'frame_await' && s.text.includes('frame_post_draw')), 'await RenderingServer.frame_post_draw');
+  assert.ok(sites.some((s) => s.rule === 'process_always' && s.where === 'alias.gd:f'), 'process_mode = 3 in a script');
+  assert.ok(sites.some((s) => s.rule === 'wall_read' && s.where === 'alias.gd:f'), 'a wall read after a "#" inside a string');
+  assert.ok(sites.some((s) => s.rule === 'wall_read' && s.where === 'rules.gd:<top>'), 'a class-level wall read belongs to <top>, not to the function above it');
+  assert.equal(sites.filter((s) => s.rule === 'wall_read' && s.where === 'rules.gd:_physics_process').length, 1, 'the commented read is not a site');
+  assert.equal(sites.filter((s) => s.rule === 'time_scale_write' && s.where === 'rules.gd:_physics_process').length, 1, 'a comparison is not a write');
   const audit = timeLint(d); assert.equal(audit.mode, 'audit'); assert.equal(audit.ok, null); assert.equal(audit.problems.length, 0);
 });
 
@@ -81,18 +93,27 @@ test('T-CLK-LINT: undeclared, misdeclared and forbidden sites fail; declarations
   assert.ok(asGame.problems.some((p) => p.rule === 'wall_read' && p.status === 'misclassified'), 'a wall read declared as game time');
   const full = {
     clock_domains: [{ consumer: 'a', where: 'rules.gd:_physics_process', domain: 'wall-operational' }, { consumer: 'b', where: 'rules.gd:timers', domain: 'presentation-free' },
-      { consumer: 'c', where: 'scene.tscn:*', domain: 'presentation-free' }, { consumer: 'd', where: 'fx.gdshader:*', domain: 'presentation-free' }],
+      { consumer: 'c', where: 'scene.tscn:*', domain: 'presentation-free' }, { consumer: 'd', where: 'fx.gdshader:*', domain: 'presentation-free' },
+      { consumer: 'e', where: 'rules.gd:more', domain: 'presentation-free' }, { consumer: 'f', where: 'rules.gd:<top>', domain: 'wall-operational' }, { consumer: 'g', where: 'alias.gd:f', domain: 'wall-operational' }],
     time_exceptions: [{ where: 'rules.gd:_physics_process', rule: 'time_scale_write', reason: 'seeded fixture: proves an exception is honoured' },
       { where: 'rules.gd:_physics_process', rule: 'engine_rate_write', reason: 'seeded fixture: proves an exception is honoured' },
       { where: 'rules.gd:_physics_process', rule: 'os_delay', reason: 'seeded fixture: proves an exception is honoured' },
-      { where: 'rules.gd:timers', rule: 'tree_pause', reason: 'seeded fixture: a tree pause outside game declarations' }] };
+      { where: 'rules.gd:timers', rule: 'tree_pause', reason: 'seeded fixture: a tree pause outside game declarations' },
+      { where: 'rules.gd:more', rule: 'time_scale_write', reason: 'seeded fixture: proves an exception is honoured' },
+      { where: 'alias.gd:f', rule: 'time_scale_write', reason: 'seeded fixture: proves an exception is honoured' }] };
   const r = lint(full); assert.deepEqual(r.problems, []); assert.equal(r.ok, true, JSON.stringify(r.unused_exceptions));
   const stale = structuredClone(full); stale.time_exceptions.push({ where: 'gone.gd:f', rule: 'os_delay', reason: 'a site that no longer exists anywhere' });
   assert.equal(lint(stale).ok, false, 'an exception matching no site fails');
 });
 
-test('the reference adapter passes the time lint with its declarations; the manifest schema accepts them', () => {
+test('the reference adapter passes the time lint with its declarations; the manifest schema accepts them', async () => {
   const m = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'reference', 'adapter', 'studio.json'), 'utf8'));
+  const { default: Ajv2020 } = await import('ajv/dist/2020.js');
+  const ajv = new Ajv2020({ strict: true, strictRequired: true, allowUnionTypes: true }); ajv.addFormat('date-time', /./); ajv.addFormat('int64', /./);
+  const validate = ajv.compile(JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'architecture', 'contracts', 'studio-manifest.schema.json'), 'utf8')));
+  assert.equal(validate(m), true, JSON.stringify(validate.errors?.slice(0, 3)));
+  const bad = structuredClone(m); bad.time_exceptions = [{ where: 'x.gd:f', rule: 'wall_read', reason: 'short' }];
+  assert.equal(validate(bad), false, 'an exception needs a reason of at least 20 characters');
   const r = timeLint(path.join(STUDIO_ROOT, 'reference', 'sandbox'), m);
   assert.equal(r.ok, true, JSON.stringify(r.problems)); assert.ok(r.findings.some((f) => f.where === 'scripts/toast.gd:show_toast' && f.domain === 'wall-guard'));
 });

@@ -41,6 +41,7 @@ var autosaves := 0
 var focus_events := 0
 var hits := 0
 var shots := 0
+var marks := 0
 
 func _ready() -> void:
 	_ensure_actions()
@@ -55,6 +56,9 @@ func _ready() -> void:
 		autosaves = int(hand["autosaves"])
 		hits = int(hand["hits"])
 		shots = int(hand["shots"])
+		marks = int(hand["marks"])
+		for e: Dictionary in hand["events"]:
+			events.append(e)
 		rng.seed = int(hand["rng_seed"])
 		rng.state = int(hand["rng_state"])
 		Engine.remove_meta("studio_ref_handoff")
@@ -65,7 +69,7 @@ func _ready() -> void:
 		_begin_banner()
 
 func _ensure_actions() -> void:
-	var keys := {"move_left": KEY_LEFT, "move_right": KEY_RIGHT, "move_up": KEY_UP, "move_down": KEY_DOWN, "dash": KEY_SPACE, "menu": KEY_ESCAPE, "fire": KEY_F}
+	var keys := {"move_left": KEY_LEFT, "move_right": KEY_RIGHT, "move_up": KEY_UP, "move_down": KEY_DOWN, "dash": KEY_SPACE, "menu": KEY_ESCAPE, "fire": KEY_F, "mark": KEY_M}
 	for action: String in keys:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action, 0.2)
@@ -182,6 +186,13 @@ func _notification(what: int) -> void:
 		focus_events += 1
 		_event("focus", {"held": false})
 
+## An event-driven rule (most gamo games handle input in callbacks, not by polling): each "mark"
+## press counts once, stamped with the game tick it arrived at (Step 07 delta N-1).
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("mark") and not event.is_echo():
+		marks += 1
+		_event("mark", {"marks": marks})
+
 ## The level banner holds game time in wall time: the game pauses its tree, the banner (which runs
 ## while paused) ends the hold. A declared hold (studio.json hold_reasons "banner").
 func _begin_banner() -> void:
@@ -232,7 +243,8 @@ func _on_exit(_body: Node2D) -> void:
 	_save()
 	_event("exit", {"level": level})
 	Engine.set_meta("studio_ref_handoff", {"tick": tick, "coins": coins, "dashes": player.dashes, "saves": saves, "event_count": event_count,
-		"sparkles": sparkles, "autosaves": autosaves, "rng_seed": rng.seed, "rng_state": rng.state, "hits": hits, "shots": shots})
+		"sparkles": sparkles, "autosaves": autosaves, "rng_seed": rng.seed, "rng_state": rng.state, "hits": hits, "shots": shots, "marks": marks,
+		"events": events.duplicate(true)})     # the event history continues across the reload (evidence spans scenes)
 	get_tree().change_scene_to_file.call_deferred("res://level2.tscn" if level == 1 else "res://main.tscn")
 
 ## The player fired: a bullet starts at the player and flies right (a rule: a projectile is game state).

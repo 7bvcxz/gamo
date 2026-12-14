@@ -165,6 +165,10 @@ Run: unit (`unit/sdk07`) and `node --test --test-concurrency=1 tests/integration
 | unsupported / headless vs Web (web) | headless `capture.frames`, Web `capture.frame`, `exact` mode, Web 20x reported as measured, the Web late-attach knob honoured | M-8 |
 | session cap per home, restart breach (gateway) | 4 + 1 sessions across two gateways → the fifth refused; restart after an own-game write → `E_CHECK_FAILED` | H-05-2, M-10 |
 | L-1, L-2, L-6 (clock) | past tick → `E_TICK_PAST` natively; `until` on a missing field → `E_SCHEMA`; `input.batch` all or none | — |
+| **Added after the Step 07 delta re-check** (mutations `step08/mutations_delta07.txt`) | | |
+| T-INPUT-EVENT-HANDLERS (slice) | a game handling input in `_unhandled_input` receives each press once, at the same game tick, in its own driver, step, 1x, 20x (events continue across the reload) | inputs parsed while the tree is paused (N-1: 0/8 at EFS 1x) |
+| N-3 (slice) | 20 switches out of realtime: no tick after the reply | the driver's commit kept |
+| H-4 cold export (web) | a stop 150 ms into a measured cold export takes < 60 % of the rest of it | the export ignoring the stop (N-2) |
 
 
 ## Step 08 — Universal game clock and explicit time domains
@@ -189,6 +193,12 @@ Run: unit (`unit/clock08`) and `node --test --test-concurrency=1 tests/integrati
 | T-CLK-TIMESCALE | `Engine.time_scale = 20` keeps ~60 game ticks per wall second and moves 20× per tick: a different outcome than exact 20x (x 292 vs 150) | time_scale gives the exact outcome (then TIME_DOMAINS.md §1 rule 3 is wrong) |
 | T-CLK-GUARD | a time_scale change under engine-fixed-step is recorded with its tick and refuses/fails the advance (`E_CLOCK_GUARD`); undone, the run continues; an unseeded run records none | the guard switched off (mutation) |
 | restart | a restarted session starts at tick 0 = game clock 0, attached once | a tick before attach |
+| **Added after the Step 08 review** (`architecture/REVIEW_STEP08.md`; mutations `step08/mutations_fix08.txt`) | | |
+| Step 08 review H-1 | 25 advances from a running clock at max: `tick − from_tick = executed_in_request = 10` | a tick before the request counted |
+| Step 08 review H-2 | 10 hidden ticks while running at 20x are all counted; a 3-tick clock jump across the reload → `reattach_jumps 1, hidden 3`; the verdict fails | hidden time absorbed by a tick or a re-attach |
+| Step 08 review M-1 | a game-side `time_scale` change after tick 30 during an advance → `E_CLOCK_GUARD`, clock at 30 (EFS and step); a free-running clock pauses | the guard acting only before an advance |
+| Step 08 review M-2 | storms of `time.set` at 1x (same speed; 1 ↔ 0.99) still run 50–66 ticks/s | a dropped or doubled partial tick |
+| Step 08 review M-3 | segment, window and session effective speed hold after a pause; step idle counted apart; the wall buckets add up | decaying or inflated figures |
 
 ## Step 09 — Fixed-tick scheduler, physics, input timing and no-loss acceleration
 

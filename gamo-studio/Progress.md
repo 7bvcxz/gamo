@@ -3,6 +3,19 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Steps 07 and 08 — review corrections — 2026-12-14
+
+- Step 08 review (`architecture/REVIEW_STEP08.md`): met after listed non-blocking corrections (2 high,
+  4 medium, 5 low) — all applied: an advance counts only its own ticks, hidden time is caught before
+  and inside ticks and across a reload, the guard stops a running clock, `time.set` keeps the partial
+  tick, effective speed counts running time only, the lint covers frame counters, aliases, inline
+  shaders and more.
+- Step 07 delta re-check (`architecture/REVIEW_STEP07.md`): Step 07 and Step 05 met after listed
+  non-blocking corrections — all applied: event-driven input handlers now get every input (N-1),
+  leaving realtime runs no extra tick (N-3), a stop during a cold Web export kills it (N-2).
+- Each fix has a test that fails when the fix is reverted (mutation logs in
+  `~/Workspace/gamo-studio-artifacts/step08/mutations_fix08.txt` and `mutations_delta07.txt`).
+
 ## Step 09 — Fixed-tick scheduler, physics, input timing and no-loss acceleration (#205) — 2026-12-14
 
 - Built: overrun policy (`degrade` / `fail` with a debt bound, `E_CLOCK_OVERRUN` at a tick boundary,
@@ -49,7 +62,9 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
   (Motorio's debug speed is `Engine.time_scale`); the SDK guard (`E_CLOCK_GUARD`).
 - The reference gained a wall-guard toast (1.5 s of wall time: ~90 ticks at 1x, ~1,800 at 20x).
 - Verified: unit 110, integration clock 9 + slice 10 (+ web 4 earlier in the day) on this host;
-  7 mutations each caught (`~/Workspace/gamo-studio-artifacts/step08/mutations.txt`).
+  mutations: 5 of 7 caught — corrected after the Step 08 review: the first COMMIT mutation was not
+  faithful (redone, caught) and "no guard on advance" was not caught (a real gap, fixed as review M-1)
+  (`~/Workspace/gamo-studio-artifacts/step08/mutations.txt`).
   `Engine.time_scale = 20` measured: 60.8 game ticks per wall second, a different outcome.
 - Next: independent review of Steps 07 and 08, then Step 09 (scheduler hardening).
 

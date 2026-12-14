@@ -264,8 +264,30 @@ game clock are in `TIME_DOMAINS.md`.
   possible and recorded as an `input_late` event with the tick it was addressed to and the tick it
   was applied for (`late_inputs` in the clock view) — never silently. Step and engine-fixed-step
   have no late inputs.
-- **Hidden ticks** (Step 07 review M-3): any motion of the game's own clock in an iteration that ran no
-  scheduled tick (and is not held) is counted (`hidden_ticks`) and is a clock mismatch.
+- **Hidden ticks** (Step 07 review M-3, Step 08 review H-2): motion of the game's own clock that no
+  scheduled tick explains is counted (`hidden_ticks`) and is a clock mismatch — in an iteration that
+  ran no tick, before a tick (since the end of the last iteration), inside a tick (more than one), and
+  across a re-attach (`reattach_jumps`: the new scene's clock must be where the scheduler left it —
+  the last clock seen under Studio's clock; under the game's own driver, the clock at attach plus the
+  counted ticks, because the old scene ticks once more in the barrier frame and its hand-off drops
+  that tick, measured by the full regression).
+  `session.verdict` also fails when the game's clock moved by a different amount than the scheduled
+  ticks since attach.
+- **An advance counts only its own ticks** (Step 08 review H-1): a tick that ran in the iteration
+  before the request was read is not the request's; `tick − request.from_tick = executed_in_request`.
+- **A same-mode, same-speed `time.set` does not re-base** (it is idempotent); a speed change carries the
+  partial tick in progress to the new speed instead of dropping it (Step 08 review M-2: a storm of
+  `time.set` at 1x ran 1 tick in 2 s before; now ~60 a second).
+- **Effective speed counts running time only** (Step 08 review M-3): the segment and the one-second
+  window are measured over running wall time, so a pause or hold neither counts nor decays them; step
+  mode with nothing to run is `idle` (`wall.idle_ms`), not running. `running + paused + held + idle` is
+  the attached time.
+- **Event-driven input** (Step 07 delta N-1): the tree is unpaused before a committed tick's inputs are
+  parsed and paused before an undo parses its inverse events, so `_input`/`_unhandled_input` handlers
+  receive exactly what polling sees. Leaving realtime drops the commit the game's driver made (N-3).
+- **`max` is a capability** the adapter declares in its manifest `speeds`; other speeds run and are
+  marked `speed_verified: false` when the adapter was not verified at them; on the Web the answer
+  warns that at most one tick runs per browser frame.
 - Tests (all on the reference, `tests/integration/clock.test.mjs`): **T-CLK-ACCUM**, **T-CLK-RATE**
   (exact counts at 1/4, 1, 2, 5, 10, 20x and max; effective speed within 10 %), **T-CLK-PAUSE**,
   **T-CLK-TRANSITION** and **T-CLK-ORDER** (speed changes and pauses mid-action give the step-mode

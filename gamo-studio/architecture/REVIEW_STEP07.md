@@ -64,7 +64,24 @@ guards cover it; making the H-4 test stop the start while its page loads then ex
 the request-route handler threw "Request context disposed" after a stop (fixed: the handler never
 throws, routes are removed before the browser closes).
 
-A delta re-check by the same reviewer follows; its report is appended below this one when it exists.
+## Delta re-check (same reviewer, at `de9d15b0`)
+
+Verdicts: **Step 07 met after listed non-blocking corrections; Step 05 met after listed non-blocking
+corrections.** B-1, H-1, H-3 (polling games), H-5 and all ten mediums resolved (5/5 of the reviewer's
+mutations now caught). Archive (81 files, verified 81/81): `~/Workspace/gamo-studio-artifacts/step07/delta/`.
+The delta report is appended unedited after the first report. Its new findings and residuals:
+
+| Finding | Fix | Test (mutation log `step08/mutations_delta07.txt`) |
+|---|---|---|
+| **N-1 (high)** event-driven `_input`/`_unhandled_input` handlers got Studio's inputs only when the tree happened to be unpaused (0/8 at engine-fixed-step 1x; 9 of 10 games use such handlers) | the tree is unpaused before a committed tick's inputs are parsed and paused before an undo parses its inverse events; the reference gains an event-driven rule (`mark`); the reference also hands its event history across the reload | slice `T-INPUT-EVENT-HANDLERS` (4 presses, the same 4 game ticks in the game's own driver, step, 1x and 20x) — the mutation gives `[]` at EFS 1x |
+| **N-2 (medium)** a stop during a cold QA build waited for the Web export (13 s on a loaded host; the designer's H-4 test failed there 2/2) | the export gets the abort signal (its process group is killed); the build reports `qa-import`/`qa-export`/`qa-exported` | web `H-4` now measures a cold export first and stops 150 ms into one: the stop must take < 60 % of the remaining export (mutation: 2,166 ms of a 2,285 ms export → fails) |
+| **N-3 (medium)** leaving realtime ran one more tick after the reply | the commit the game's driver made is undone when the mode leaves realtime | slice `N-3` (20 switches) — the mutation fails |
+| H-2 residual (M-D1): `connect("sig", f)`, `Callable(other, "m")`, `call("m")`, `tween_callback(f)` | followed by the census; the lambda limit is stated in ADAPTER_CONTRACT §4.1 | (census code; the six-shape unit test stays) |
+| L-D1 token residuals; the runner can be driven behind the gateway | stated in THREAT_MODEL; `session.verdict` reads the runner's own mode and reports a disagreement | — |
+| L-D2 `get_process_frames()`, `set("process_mode", 3)` | linted (frame_counter, process_always) | unit `T-CLK-LINT` |
+| L-D3 realtime late inputs merge | by design, reported (`input_late`); stated in CLOCK §11 | — |
+
+The first report follows, then the delta report.
 
 ---
 
@@ -340,3 +357,177 @@ contract's observation can fail.
 
 `SHA256SUMS` covers `REVIEW.md`, `probes/`, `evidence/`, `logs/`. The worktree, run homes and temp
 folders were removed after recording.
+
+
+---
+
+## Appended: the delta re-check report (unedited)
+
+SHA-256 of the report file: `42f7e8452a100f88460302315256120140f71fa9ff0c90cb127656b8108c0c96`
+
+# Delta re-check — GAMO Studio Step 07 (#203) fixes, and the Step 05 rows
+
+Reviewer: the same agent context that wrote the Step 07 review (`REVIEW_STEP07.md`, appended
+there). Reviewed tree: `de9d15b0` (fixes), on top of `59c61366` (Step 08). My own detached worktree
+`step07-delta/wt` was removed at the end. I re-ran my own probes and mutations; I did not take the
+resolution table or the designer's mutation log on trust. Line numbers are in `gamo-studio/` at
+`de9d15b0`.
+
+## Verdicts
+
+| Step | Verdict |
+|---|---|
+| **07** (#203) | **met after listed non-blocking corrections.** The blocker B-1 is resolved. H-1, H-3 (polling games), H-5 and all ten mediums are resolved, shown by probes and by 5/5 mutations that are now caught. Three things must be fixed before closing: (a) the designer's own `H-4` Web test **fails on this host, 2 of 2 runs**, because a stop during a cold-cache QA build waits for the export (13 s); (b) **N-1** (high): Studio's inputs reach event-driven game handlers only by chance in gated modes, and 9 of 10 gamo games use such handlers; (c) **N-3**: switching out of realtime runs one more tick after the reply. H-2 is only partly resolved. |
+| **05** (#201) | **met after listed non-blocking corrections.** B-05-1, H-05-2 and H-05-3 are resolved (H-05-3 now also on restart). H-05-1 is resolved natively and on a warm Web cache. A stop during a cold-cache Web QA build still blocks for the export (no leak, no crash). |
+
+## Commands and load
+
+| When (UTC) | Command | Result | Load / memory |
+|---|---|---|---|
+| 19:07 | `bootstrap.sh`; `npm test` | doctor pass (19); **unit 111/111** | load 0.8–2.7; 15–17 GB available; swap 8191/8191 full |
+| 19:10–19:23 | `node --test --test-concurrency=1 tests/integration/slice.test.mjs tests/integration/web.test.mjs tests/integration/gateway.test.mjs` | **35 pass, 1 fail**: `H-4: stopping a Web session while it starts…` → "stop took 7693 ms". Native rates: 0.998x / 9.908x / 19.705x. Web: p95 16.9 ms, 1x = 0.75x | load 2.2 → 2.8; 16.0 GB |
+| 19:23 | rerun of that test only (`--test-name-pattern "H-4"`) | **fails again**: "stop took 14951 ms" | load 3.2; 15.6 GB |
+| 19:23–19:37 | probes P1b–P11 and Web probes P4, P4d, P4e, P5; then 5 mutations; `clock.test.mjs` `T-CLK-PAUSE` and `L-1, L-2, L-6` | below; clock tests 2/2 | load 1.3–2.8; 15–16 GB |
+
+The other reviewer (Step 08) was active on this host at the same time. Only one of my Web sessions
+ran at a time; none of my Web runs was refused for "one browser at a time". No process I started is
+left running: the descendants of my daemons were checked by pid and start time, and every probe
+process exited. The worktree was clean (`git status`) after every probe that patched it.
+
+## Finding → status
+
+| Finding | Status | Evidence | Can it fail? |
+|---|---|---|---|
+| **B-1** efs never stopped at `until`; stop tick depended on timing | **RESOLVED** | P2c: stop tick 338 with no gap and with a 1 s gap. Game tick right after the reply: 338; 300 ms later: 338. The test now has the 1 s gap and the halted check | yes: D_B1 (efs runs on its own) → T-CLK-UNTIL fails (stop tick 337 at 10x) |
+| **H-1** lint blind to scenes/forms; `time.set` bypass; vacuous rate | **RESOLVED** (small residual) | P1b-A: 5/5 lint plants caught. P2a: the ALWAYS fixture can no longer be switched into step (`E_UNSUPPORTED`). The rate is now the adapter's quantum. Residual (L-D2): `Engine.get_process_frames()` in a rule and `set("process_mode", 3)` are not linted | the designer's H-1 mutation is logged; T-ADP-ELIGIBLE passed for me |
+| **H-2** census blind to handlers/helpers/inner classes/scene connections; tautological hold check | **PARTLY** | P1b-A: all 4 of my shapes and the hold-reason plant are caught. P1b-B shows **4 common Godot idioms still escape** (M-D1). One more is caught only by accident: with `player.update_rule()` and a same-named function in `main.gd`, the census reports `main.gd:update_rule`, not the callee | only for the covered shapes |
+| **H-3** tap at the first tick after a scene change lost | **RESOLVED for polling games**; **not for event handlers** (N-1) | P6: in step and efs, a tap at 338 → menu at 338; taps at 339/340 exact. In realtime: menu at 339 plus `input_late [[338,339]]` (reported, as designed) | yes: D_H3 (no undo) → menu at 339 instead of 338, caught |
+| **H-4** Web stop-while-starting: timeout, leak, crash at +90 s | **PARTLY** | Warm cache: P4d stops at 0/300/700 ms take 80–108 ms, no browser connected, no unhandled rejection; P4e (stop while the browser launches, default 90 s timer) survives 100 s. **Cold cache: the stop waits for the QA export, 12,989 ms** (P10). The export has no abort signal (`webqa.mjs:65`, `godot.mjs:43-47`). The designer's H-4 test fails here 2 of 2 | the designer's test fails on unmodified code here |
+| **H-5** three tests could not fail | **RESOLVED** | M1 → drift test fails (`'verified'` ≠ `'stale'`). M2 → the banner hold catches it (`ticks_while_held 633`). M6 → `clock_moved_before_attach (game clock 0 after _ready, 1 at attach)` | yes, all three (`evidence/mutations2.txt`) |
+| M-1 no drift verdict | RESOLVED | `session.verdict` PASS / NOT-MEASURED / FAIL in the drift test (private repo) | M1 caught |
+| M-2 conform without re-check, non-atomic | RESOLVED | revision re-checked before a temp + rename write (`features/adapters/commands.mjs:57-59`) | read |
+| M-3 hidden game-clock motion | RESOLVED | `hidden_ticks` counted as a mismatch in gated modes; the drift test seeds one and gets FAIL. Not counted in realtime, by design | designer mutation logged; test passed for me |
+| M-4 token/forgery | **MOSTLY RESOLVED** | Web: the token is not in a page global; the one-shot getter returns `null` a second time; `post` is frozen. A wrapping attempt did not answer `state.hash`. My probe's "b" defect line is a **false positive**: the hash changed because the d2 step had switched the game to realtime; a forged reply would be 64 zeros. Native: `get_tree()._token` and env are empty in `_ready`. Residual L-D1 | web test M-4 passes |
+| M-5 cache checked only the pack | RESOLVED | P4c: poisoned `index.html` → `rebuilt (cached files changed)`, not served. The hash record sits next to the files it checks (protects against corruption, not tampering) | test passes |
+| M-6 SDK pin | RESOLVED | `^0.1.0` → `E_VERSION` (drift test); the reference pins `^0.2.0`; README documents vendoring | test |
+| M-7 identical frames | RESOLVED | 10/10 distinct native and 10/10 Web (`evidence/frames/*.sha256`); walls, exit and coins drawn | test asserts ≥ 5 distinct |
+| M-8 unsupported/headless-vs-Web untested | RESOLVED | web `M-8` passes (Web 20x reported as effective 1x) | test |
+| M-9 (H-05-2) per-gateway cap; browsers outside a slot | RESOLVED | P7a: gateway A 4 sessions, gateway B → `E_SESSION`. Browser slot is host-wide. After kill -9 of a daemon in a Web session: 0 orphans in 290 ms, and the next Web start succeeds (slot not stuck, P5) | gateway test |
+| M-10 restart dropped the breach | RESOLVED | P7b: restart → `E_CHECK_FAILED` with the isolation report | test |
+| L-1 E_TICK_PAST natively | RESOLVED | P2b | clock test |
+| L-2 until on a missing field | RESOLVED | P2d: `E_SCHEMA` up front | clock test |
+| L-3 seams | RESOLVED | P1b-A: alias and `node:Player` reported | unit |
+| L-4 shutdown frames | RESOLVED | `runner.gd:1156` `paused = true` | read |
+| L-5 RNG, autosave | RESOLVED | seeded RNG (`sparkles`) and a 600-tick autosave, both in the hashed projection | T-LOOP-EQUIV |
+| L-6 batched inputs | RESOLVED | `input.batch` | clock test passed |
+| L-7 Progress/TESTS | RESOLVED | both updated; the old T-ADP-DRIFT row with "—" remains next to the new one (cosmetic) | — |
+| L-8 non-zero start clock | RESOLVED | `attach_nonzero` attaches at 4200 | slice test |
+| L-9 double edge hidden by the cooldown | RESOLVED | the gesture test also taps the menu | test |
+| **Step 05** B-05-1 | RESOLVED | web execution-point test passes (M8 was caught in the review) | yes |
+| Step 05 H-05-1 | **PARTLY** | native resolved. Web warm-cache resolved (P4d/P4e). Cold-cache stop blocks 13 s (P10); no leak or crash | — |
+| Step 05 H-05-2 | RESOLVED | P7a, gateway test | yes |
+| Step 05 H-05-3 | RESOLVED | gateway test; restart too (P7b) | yes |
+
+## New findings (introduced or exposed by the fixes)
+
+### HIGH
+
+**N-1 [07, pre-existing; the H-3 fix does not cover it] Event-driven input handlers receive
+Studio's tick-addressed inputs only when the tree happens to be unpaused at the moment they are
+parsed.** `_predecide` applies inputs (`runner.gd:368-371`) before it sets `paused = not will`
+(`:373`). Godot skips `_input`/`_unhandled_input` for paused nodes. `_uncommit` parses its inverse
+events (`:465-482`) before `_decide_tick` re-pauses (`:411-414, :420-423, :432-435`).
+
+P9 patches the reference with an `_unhandled_input` that logs `menu` events, then taps at ticks
+1/10/100/345. Events the handler received, out of 8:
+
+| Driver | Handler received | Polled menu toggles (all modes) |
+|---|---|---|
+| game's own driver (realtime) | **8/8** | 1, 10, 100, 345 |
+| step | **7/8** (the first press is lost) | same |
+| engine-fixed-step 1x | **0/8** | same |
+
+P9b (taps at 338/345): in step and efs 20x the handler sees `[338, false]` — a release with no press
+— while the polled toggle lands at 338.
+
+A survey of the repo finds `_input`/`_unhandled_input` handlers in 9 of the 10 games, and 4 games
+have no polling at all. T-LOOP-EQUIV and every Step 07 input test use the polling reference, so they
+cannot see this.
+
+**Fix:** unpause before parsing (set `paused = false` when `will`, then apply), and pause before
+`_uncommit` parses. Add an event-driven input rule to the reference and a test that counts handler
+events per mode against the game's own driver.
+
+### MEDIUM
+
+- **N-2 [05/07] A stop during a cold-cache Web QA build waits for the export.**
+  - `exportWeb` gets no abort signal (`webqa.mjs:65`), so the stop takes 12,989 ms (P10).
+  - The same start on a warm cache stops in 309 ms.
+  - The designer's H-4 test (bound 6 s) failed in the full run (7,693 ms) and in a rerun of that
+    test alone (14,951 ms). The designer's logs show it passing on another run. On this host it
+    depends on where the stop lands.
+
+  **Fix:** pass the signal to the export (`runProcess` kills the group). Make the test either always
+  hit the export phase or never.
+- **N-3 [07, from the B-1/Step 08 pause rules] Switching a realtime session into step or
+  engine-fixed-step can run one more tick after the reply that reported where the clock stopped.**
+  - Realtime commits the next tick at the end of every iteration (`_predecide`, `runner.gd:333-337`).
+  - When `clock.set` is handled in the physics callback, `_decide_tick` still runs that committed
+    tick (`run = _committed`, `:441`).
+  - P11: 5/12 (step) and 6/12 (efs) switches. Example: reply `paused_at_tick 40425`, then the clock
+    reads 40426. No mismatch is reported.
+
+  **Fix:** `_uncommit()` (or drop the commit) when leaving realtime; test with repeated switches.
+- **M-D1 [07, H-2 residual] The census still misses common handler and call idioms** (P1b-B):
+  - `connect("body_exited", _h)`;
+  - `connect(Callable(other_node, "m"))`;
+  - `call("m")`;
+  - `tween_callback(m)`.
+
+  A lambda rule inside an already-inventoried function inherits that function's class, so a rule
+  added there after adoption passes `adapter.conform` (function granularity, by design but unstated
+  as a limit).
+
+### LOW
+
+- **L-D1 (M-4 residual; THREAT_MODEL T-02)**
+  - An autoload's `_init` runs before the runner and reads the native token from the environment
+    (P3b; after the hello the token is single-use).
+  - A page script or game code can still *drive* the runner through the frozen `post`. P4-d2: it
+    switched the session to realtime behind the gateway; the gateway's view still said `step` and its
+    eligibility check never ran.
+  - Natively the same is possible through `get_tree()._request`.
+- **L-D2 (H-1 residual)** `Engine.get_process_frames()` (it advances on gated frames) and
+  `set("process_mode", 3)` are not linted.
+- **L-D3** In realtime, an input applied late merges with the next tick's input. A tap at 338 plus
+  one at 339 give one toggle; it is reported as `input_late`, and the test accepts it. Reported,
+  not silent; any T-LOOP-EQUIV scenario with inputs at a game-ended hold will diverge by design.
+
+## Mutations (mine, at de9d15b0; `evidence/mutations2.txt`)
+
+| Mutation | Test | Result |
+|---|---|---|
+| M1 every session `verified` | T-ADP-DRIFT | **caught**: `'verified'` ≠ `'stale'` |
+| M2 no hold gate | T-CLK-HOLD / T-LOOP-EQUIV | **caught**: banner `while_held 633` |
+| M6 attach in `_process` | T-ADP-ATTACH | **caught**: `clock_moved_before_attach (… 1 at attach)` |
+| D_H3 no undo of an aborted commit | T-INPUT-GESTURE-AT-BARRIER | **caught**: menu at 339, not 338 |
+| D_B1 efs starts/switches running | T-CLK-UNTIL | **caught**: stop tick 337 at 10x |
+
+These agree with the designer's `mutations_fix07.txt` for H-3, B-1 and H-5. That log also records,
+honestly, H-4 mutation runs voided by a then-failing unmutated test. Its H-4 lines are "caught"
+after the route-handler fix. On this host, though, the unmutated H-4 test fails, so H-4 is not
+verified here.
+
+## Kept files
+
+`probes/` contains:
+- the probes: `p1b_static.mjs`, `p2_native_clock.mjs`, `p3b_token.mjs` + `p3b_proj/`,
+  `p4_web.mjs`, `p4d_web_stop_starting.mjs`, `p4e_web_stop_crash.mjs`, `p5_web_orphans.sh`,
+  `p6_gesture_barrier.mjs`, `p7_step05_recheck.mjs`, `p9_event_input.mjs`,
+  `p10_web_stop_build.mjs`, `p11_switch_from_realtime.mjs`;
+- the harness: `mutate2.py`, `run_mutations2.sh`, `run_integ.sh`, `run_native_probes.sh`,
+  `run_web_probes.sh`.
+
+`evidence/` holds each probe's output and load, the mutation logs and the frame hashes. `logs/`
+holds bootstrap, unit and integration logs with load. `SHA256SUMS` covers `DELTA.md`, `probes/`,
+`evidence/` and `logs/`. The run homes and temp folders were removed.

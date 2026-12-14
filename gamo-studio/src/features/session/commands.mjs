@@ -85,15 +85,20 @@ export function register(reg) {
   }, async (inp, ctx) => {
     const p = ctx.sessions; if (!p) throw new StudioError('E_SESSION', 'sessions live in the gateway daemon: start it with `gstudio daemon.start`');
     const v = p.get(inp.session); const reasons = [];
-    if (v.conformance !== 'verified') reasons.push(v.conformance === 'stale' ? 'conformance: stale — the adapter was not verified on this source tree (gstudio adapter.conform)' : 'no adapter: only the game\'s own driver runs');
-    if ((v.mode ?? 'realtime') === 'realtime') reasons.push('realtime: the game\'s own driver owns time; its runs are not clock evidence (CLOCK_CONTRACT §10.5)');
     const c = await p.request(inp.session, 'clock.state');
+    const mode = c.mode ?? v.mode ?? 'realtime';   // the runner's own mode: a page script that switched it behind the gateway is seen (Step 07 delta L-D1)
+    if (v.conformance !== 'verified') reasons.push(v.conformance === 'stale' ? 'conformance: stale — the adapter was not verified on this source tree (gstudio adapter.conform)' : 'no adapter: only the game\'s own driver runs');
+    if (mode === 'realtime') reasons.push('realtime: the game\'s own driver owns time; its runs are not clock evidence (CLOCK_CONTRACT §10.5)');
+    if (mode !== (v.mode ?? 'realtime')) reasons.push(`the runner runs ${mode} while the gateway recorded ${v.mode}: switched outside time.set`);
     const fail = [];
     if (c.clock_mismatches > 0) fail.push(`${c.clock_mismatches} clock mismatches (${c.hidden_ticks ?? 0} hidden ticks)`);
     if (c.held?.ticks_while_held > 0) fail.push(`${c.held.ticks_while_held} ticks while held`);
-    if ((v.mode ?? 'realtime') !== 'realtime' && c.guards?.violations > 0) fail.push(`${c.guards.violations} engine time knob changes (${c.guards.last?.knob})`);
+    if (mode !== 'realtime' && c.guards?.violations > 0) fail.push(`${c.guards.violations} engine time knob changes (${c.guards.last?.knob})`);
     if (c.attach_refused) fail.push(`attach refused: ${c.attach_refused}`);
+    if (c.game_clock !== null && c.game_clock_at_attach !== undefined && BigInt(c.game_clock) - BigInt(c.game_clock_at_attach) !== BigInt(c.tick) && mode !== 'realtime')
+      fail.push(`the game's clock moved ${BigInt(c.game_clock) - BigInt(c.game_clock_at_attach)} ticks for ${c.tick} scheduled ticks`);
+    if (c.reattach_jumps > 0) fail.push(`${c.reattach_jumps} re-attaches found the game's clock elsewhere`);
     const verdict = reasons.length ? 'NOT-MEASURED' : fail.length ? 'FAIL' : 'PASS';
-    return withMeta({ verdict, reasons: [...reasons, ...fail], conformance: v.conformance, mode: v.mode ?? 'realtime', tick: c.tick }, { session: inp.session });
+    return withMeta({ verdict, reasons: [...reasons, ...fail], conformance: v.conformance, mode, tick: c.tick }, { session: inp.session });
   });
 }

@@ -197,6 +197,35 @@ test('T-INPUT-GESTURE-AT-BARRIER: a tap addressed to the first tick after a rule
   }
 });
 
+test('T-INPUT-EVENT-HANDLERS (Step 07 delta N-1): a game that handles input in _unhandled_input gets every tick-addressed press once, stamped at the same game tick, in its own driver, step, 1x and 20x', async () => {
+  const g = gateway(); const got = {};
+  for (const [mode, speed] of [['realtime', null], ['step', '1'], ['engine-fixed-step', '1'], ['engine-fixed-step', '20']]) {
+    const s = await start(g, { fixed_fps: true }); await send(g, s.session, LEVEL1);
+    for (const tk of [1, 10, 100, 345]) await tap(g, s.session, 'mark', tk);
+    if (mode === 'realtime') { ok(await g.invoke('time.set', { session: s.session, mode: 'realtime' })); assert.ok(await until(async () => Number(ok(await g.invoke('time.state', { session: s.session })).tick) >= 360, 30000)); }
+    else { if (mode !== 'step') ok(await g.invoke('time.set', { session: s.session, mode, speed })); ok(await g.invoke('time.advance', { session: s.session, until: { path: 'tick', op: '>=', value: 360 }, max_ticks: 3000 })); }
+    got[`${mode} ${speed ?? ''}`] = ok(await g.invoke('events.since', { session: s.session, seq: 0 })).events.filter((e) => e.kind === 'mark').map((e) => e.tick);
+    ok(await g.invoke('session.stop', { session: s.session }));
+  }
+  const want = got['realtime ']; assert.equal(want.length, 4, `the game's own driver: ${JSON.stringify(got)}`);
+  for (const [k, v] of Object.entries(got)) assert.deepEqual(v, want, `${k}: ${JSON.stringify(got)}`);
+});
+
+test('N-3: switching out of realtime never runs a tick after the reply — 20 switches into step and engine-fixed-step', async () => {
+  const g = gateway(); const bad = [];
+  const s = await start(g, { fixed_fps: true });
+  for (let i = 0; i < 20; i++) {
+    ok(await g.invoke('time.set', { session: s.session, mode: 'realtime' })); await new Promise((r) => setTimeout(r, 30 + (i % 5) * 7));
+    const target = i % 2 ? 'step' : 'engine-fixed-step';
+    const r = ok(await g.invoke('time.set', { session: s.session, mode: target }));
+    await new Promise((r2) => setTimeout(r2, 150));
+    const after = ok(await g.invoke('time.state', { session: s.session }));
+    if (after.tick !== r.tick) bad.push({ target, reply: r.tick, after: after.tick });
+  }
+  ok(await g.invoke('session.stop', { session: s.session }));
+  assert.deepEqual(bad, [], 'a tick ran after the reply that said where the clock stopped');
+});
+
 test('T-CLK-HOLD: a focus hold of 120 frames stops game time at 1x, 10x and 20x (ticks_while_held = 0); input ends the hold without deadlock; ignoring the hold is caught', async () => {
   const g = gateway();
   for (const speed of ['1', '10', '20']) {
