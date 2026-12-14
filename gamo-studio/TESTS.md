@@ -213,6 +213,13 @@ Xvfb). Normative: `CLOCK_CONTRACT.md` §12; measured limits and the support matr
 | T-PHY-PROJECTILE | a 720 px/s bullet hits the 8 px target at the same tick in step, 1x, 10x, 20x, max (61 at 60 Hz) and at 30 Hz (41, step = 20x); time_scale 20 tunnels through it | a different hit tick, or time_scale hitting |
 | T-SCHED-RESPONSIVE | `time.state` answered during a 150,000-tick max advance (p95 measured < 100 ms); no script-level physics step in Godot 4.7 | reads blocked by an advance |
 | T-IO-CADENCE | autosaves per game hour equal at 1x and 20x; ~20x the writes per wall second | a wall-time cadence |
+| **Added after the Step 09 review** (`architecture/REVIEW_STEP09.md`) | | |
+| Step 09 review B-1, H-1, M-2 | degrade keeps the debt within the bound and runs 1,199 ticks/s right after a 2.5 s overload at 20x (no burst); a tripped fail refuses resume; fail without a bound trips at the default | a catch-up burst (15,187 ticks/s before) |
+| Step 09 review H-3 | 10,000 inputs in one batch answered in 41 ms; reads answered; the session runs on | O(n² log n) scheduling (minutes) |
+| Step 09 review M-1 | during a 20x advance `time.set` (2 ms) and `time.pause` (8 ms) act at a tick boundary; the advance continues at 1x, then stops `paused` | controls queued behind the advance |
+| Step 09 review M-3 | fire, dash and bullet hits under a 15 ms load at 20x (degrade, fail) equal step mode with the hash | an overload-only change of outcome |
+| Step 09 review L-1 | the 30 Hz bullet tunnels at one of four firing positions; step = 20x for each | — |
+| Step 09 review L-4 | Godot's catch-up under the game's driver: 8.00 steps a frame (cap 8), the rest dropped; the probe returns capability levels | — |
 
 ## Step 10 — Time-aware animation, FX, audio, UI and background systems
 

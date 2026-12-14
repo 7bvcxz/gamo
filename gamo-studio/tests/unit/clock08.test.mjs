@@ -57,7 +57,7 @@ function seededGame() {
     'func more():', '\tvar f = Engine.get_physics_frames()', '\tEngine.set("time_scale", 3.0)', '\tawait RenderingServer.frame_post_draw', '\tvar v = VideoStreamPlayer.new()',
     'var at_load := Time.get_ticks_usec()',
   ].join('\n'));
-  write(d, 'alias.gd', ['extends Node', 'func f():', '\tvar e = Engine', '\te.time_scale = 2.0', '\tprocess_mode = 3', '\tvar label = "#" + str(Time.get_ticks_msec())'].join('\n'));
+  write(d, 'alias.gd', ['extends Node', 'func f():', '\tvar e = Engine', '\te.time_scale = 2.0', '\tprocess_mode = 3', '\tvar label = "#" + str(Time.get_ticks_msec())', 'func g():', '\tvar n = Engine.get_process_frames()', '\tset("process_mode", 3)'].join('\n'));
   write(d, 'scene.tscn', '[gd_scene format=3]\n[sub_resource type="Shader" id="1"]\ncode = "shader_type canvas_item; void fragment() { COLOR.r = sin(TIME); }"\n[node name="Root" type="Node2D"]\n[node name="Blink" type="Timer" parent="."]\n[node name="Spark" type="CPUParticles2D" parent="."]\n[node name="Menu" type="Control" parent="."]\nprocess_mode = 3\n[node name="Film" type="VideoStreamPlayer" parent="."]\n');
   write(d, 'fx.gdshader', 'shader_type canvas_item;\nvoid fragment() { COLOR.a = sin(TIME); } // TIME\n');
   return d;
@@ -77,6 +77,8 @@ test('T-CLK-LINT: every rule finds its seeded site (and nothing in comments or c
   assert.ok(sites.some((s) => s.rule === 'process_always' && s.where === 'alias.gd:f'), 'process_mode = 3 in a script');
   assert.ok(sites.some((s) => s.rule === 'wall_read' && s.where === 'alias.gd:f'), 'a wall read after a "#" inside a string');
   assert.ok(sites.some((s) => s.rule === 'wall_read' && s.where === 'rules.gd:<top>'), 'a class-level wall read belongs to <top>, not to the function above it');
+  assert.ok(sites.some((s) => s.rule === 'frame_counter' && s.where === 'alias.gd:g'), 'Engine.get_process_frames() (Step 07 delta L-D2)');
+  assert.ok(sites.some((s) => s.rule === 'process_always' && s.where === 'alias.gd:g'), 'set("process_mode", 3) (Step 07 delta L-D2)');
   assert.equal(sites.filter((s) => s.rule === 'wall_read' && s.where === 'rules.gd:_physics_process').length, 1, 'the commented read is not a site');
   assert.equal(sites.filter((s) => s.rule === 'time_scale_write' && s.where === 'rules.gd:_physics_process').length, 1, 'a comparison is not a write');
   const audit = timeLint(d); assert.equal(audit.mode, 'audit'); assert.equal(audit.ok, null); assert.equal(audit.problems.length, 0);
@@ -94,7 +96,7 @@ test('T-CLK-LINT: undeclared, misdeclared and forbidden sites fail; declarations
   const full = {
     clock_domains: [{ consumer: 'a', where: 'rules.gd:_physics_process', domain: 'wall-operational' }, { consumer: 'b', where: 'rules.gd:timers', domain: 'presentation-free' },
       { consumer: 'c', where: 'scene.tscn:*', domain: 'presentation-free' }, { consumer: 'd', where: 'fx.gdshader:*', domain: 'presentation-free' },
-      { consumer: 'e', where: 'rules.gd:more', domain: 'presentation-free' }, { consumer: 'f', where: 'rules.gd:<top>', domain: 'wall-operational' }, { consumer: 'g', where: 'alias.gd:f', domain: 'wall-operational' }],
+      { consumer: 'e', where: 'rules.gd:more', domain: 'presentation-free' }, { consumer: 'f', where: 'rules.gd:<top>', domain: 'wall-operational' }, { consumer: 'g', where: 'alias.gd:f', domain: 'wall-operational' }, { consumer: 'h', where: 'alias.gd:g', domain: 'presentation-free' }],
     time_exceptions: [{ where: 'rules.gd:_physics_process', rule: 'time_scale_write', reason: 'seeded fixture: proves an exception is honoured' },
       { where: 'rules.gd:_physics_process', rule: 'engine_rate_write', reason: 'seeded fixture: proves an exception is honoured' },
       { where: 'rules.gd:_physics_process', rule: 'os_delay', reason: 'seeded fixture: proves an exception is honoured' },

@@ -28,6 +28,9 @@ test('T-ADP-CENSUS: rules planted outside the inventory are caught in every real
     ['an inner class with its own _process', (d) => fs.appendFileSync(path.join(d, 'scripts', 'main.gd'), '\nclass Ticker:\n\textends Node\n\tfunc _process(_d: float) -> void:\n\t\tpass\n'), 'scripts/main.gd:Ticker._process'],
     ['a [connection] in a scene with its handler', (d) => { fs.appendFileSync(path.join(d, 'main.tscn'), '\n[connection signal="ready" from="." to="." method="_on_scene_ready"]\n'); fs.appendFileSync(path.join(d, 'scripts', 'main.gd'), '\nfunc _on_scene_ready() -> void:\n\tcoins = 5\n'); }, 'scripts/main.gd:_on_scene_ready'],
     ['a deferred-call target', (d) => { const f = path.join(d, 'scripts', 'main.gd'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('\t_save()\n', '\t_save()\n\t_late.call_deferred()\n') + '\nfunc _late() -> void:\n\tcoins += 1\n'); }, 'scripts/main.gd:_late'],
+    // the idioms the Step 07 delta re-check found missing (M-D1), each planted on its own
+    ...[['connect("signal", handler)', '\texit.connect("body_exited", _idiom_a)', '_idiom_a'], ['Callable(other, "m")', '\texit.body_exited.connect(Callable(self, "_idiom_b"))', '_idiom_b'],
+      ['call("m")', '\tcall("_idiom_c")', '_idiom_c'], ['tween_callback(m)', '\tcreate_tween().tween_callback(_idiom_d)', '_idiom_d']].map(([what, line, fn]) => [what, (d) => { const f = path.join(d, 'scripts', 'main.gd'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('\texit.body_entered.connect(_on_exit)', `\texit.body_entered.connect(_on_exit)\n${line}`) + `\nfunc ${fn}(_x = null) -> void:\n\tcoins += 1\n`); }, `scripts/main.gd:${fn}`]),
   ];
   for (const [what, plant, where] of plants) {
     const d = copyRef(); plant(d);

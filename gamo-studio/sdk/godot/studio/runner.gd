@@ -89,25 +89,27 @@ var _guard_violations := 0           # Engine.time_scale / physics rate changed 
 var _guard_last: Dictionary = {}
 var _guard_base: Dictionary = {}
 var _last_clock := 0                 # the game's clock at the end of the last iteration
-var _hidden_ticks := 0
+var _hidden_ticks := 0               # game clock motion no scheduled tick explains (Step 07 review M-3, Step 08 review H-2)
 var _reattach_jumps := 0             # re-attaches where the game's clock was not where the scheduler left it
 var _seg_run_us := 0                 # running wall time since the anchor (effective_speed: the segment)
 var _run_total_us := 0               # running wall time, cumulative (the window samples it, not the wall clock)
 var _wall_idle_us := 0               # step mode with nothing to run: idle, not running (Step 08 review M-3)
 var _seed_ts_at: Dictionary = {}     # test hook: the game changes Engine.time_scale after a given tick
-var _uncommitted := 0
-var _late_inputs := 0
+var _seed_rebase_window := false     # test hook: re-base between every commit and its tick (the window of the Step 08 commit bug)
+var _uncommitted := 0                # committed ticks a barrier or hold stopped (their inputs re-queued)
+var _late_inputs := 0                # realtime only: inputs applied after their tick had run (reported as input_late)
 # --- Step 09: overrun policy, seeded workload, rendered acceleration
 var _overrun := "degrade"            # degrade: run at the achievable rate and report; fail: stop past the bound (CLOCK §4)
 var _debt_bound := 0                 # ticks of cumulative deficit (current debt + re-based) that "fail" allows; 0 = none
 var _overrun_tripped := -1           # the tick at which the bound was passed
 var _overrun_base := 0               # debt_rebased_ticks_total when the policy was set: the bound counts from there
+var _degraded := 0                   # times degrade dropped a backlog past the bound
 var _load_us := 0                    # test hook: wall time each tick costs (a seeded overload)
 var _draw_hz := 0                    # rendered sessions: draw at most this many frames per wall second (0 = every iteration)
 var _last_draw_us := 0
 var _frames_skipped := 0
 var _audio_policy := "auto"          # auto: mute the master bus above 1x (no voice storm, no pitch-shifted claim); mute; play
-var _audio_muted := false                # realtime only: inputs applied after the tick they were addressed to had run                # committed ticks a barrier or hold stopped (their inputs re-queued)               # game clock motion in iterations that ran no scheduled tick (review M-3)
+var _audio_muted := false
 var _step_budget := 0                # step mode: ticks still to run for the current advance
 var _advance: Dictionary = {}        # pending time.advance {id, until, max, start, done_ticks}
 var _inputs: Array = []              # [{tick, seq, kind, action, pressed, value, frames}]
@@ -258,6 +260,8 @@ func _physics_process(_delta: float) -> bool:
 	if _adapter == null or _attached_scene == null:
 		return false
 	_check_guards()
+	if _seed_rebase_window and _committed and _mode == "engine-fixed-step":
+		_rebase(Time.get_ticks_usec())   # as if a speed change arrived right after the commit (deterministic T-CLK-COMMIT)
 	_decide_tick()
 	return false
 
@@ -550,20 +554,21 @@ func _adapter_before_tick() -> void:
 ## clock at a tick boundary and fails a running advance with E_CLOCK_OVERRUN; "degrade" keeps running
 ## at the achievable rate. Ticks are never dropped either way — the deficit is wall pacing.
 func _check_overrun() -> void:
-	if _overrun != "fail" or _debt_bound <= 0 or _overrun_tripped >= 0 or _mode != "engine-fixed-step" or _speed_max:
+	if _overrun != "fail" or _overrun_tripped >= 0 or _mode != "engine-fixed-step" or _speed_max:
 		return
 	if _studio_paused and not bool(_advance.get("paced", false)):
 		return                           # a stopped clock owes nothing: only a running clock can fall behind
+	_due(Time.get_ticks_usec())          # the current debt, not the previous iteration's (Step 09 review L-3)
 	var cum := _debt + _debt_rebased_total - _overrun_base
-	if cum <= _debt_bound:
+	if cum <= _bound():
 		return
 	_overrun_tripped = _executed
-	_event("overrun", {"tick": str(_executed), "debt_ticks": str(_debt), "debt_rebased_ticks_total": str(_debt_rebased_total), "bound": _debt_bound})
+	_event("overrun", {"tick": str(_executed), "debt_ticks": str(_debt), "debt_rebased_ticks_total": str(_debt_rebased_total), "bound": _bound()})
 	if not _advance.is_empty() and not _advance.has("finish"):
 		var id: String = _advance["id"]
 		_advance = {}
 		_step_budget = 0
-		_err(id, "E_CLOCK_OVERRUN", "the clock fell %d ticks behind at tick %d (bound %d, policy fail): effective speed %.3fx — nothing was dropped" % [cum, _executed, _debt_bound, float(_exec_since_anchor) / maxf(0.001, float(Time.get_ticks_usec() - _anchor_us) / 1000000.0) / _rate])
+		_err(id, "E_CLOCK_OVERRUN", "the clock fell %d ticks behind at tick %d (bound %d, policy fail): effective speed %.3fx — nothing was dropped" % [cum, _executed, _bound(), float(_exec_since_anchor) / maxf(0.001, float(Time.get_ticks_usec() - _anchor_us) / 1000000.0) / _rate])
 	_studio_paused = true                # stopped here, whatever was running
 	_paused_at_tick = _executed
 	_pause_us = Time.get_ticks_usec()
@@ -609,7 +614,21 @@ func _due(now: int) -> int:
 	var target := target_ticks(now - _anchor_us, _rate, _speed_num, _speed_den)
 	var due := target - _exec_since_anchor
 	_debt = max(0, due - 1)
+	if _overrun == "degrade" and _debt > _bound():
+		# backpressure (Step 09 review B-1): past the bound the backlog of wall pacing is dropped and
+		# reported, so the clock runs at the achievable rate and never repays a long overload in a burst
+		# above the requested speed. No tick is dropped: ticks still run one after another.
+		_rebase(now)
+		_degraded += 1
+		return 1 if not _committed else 0
 	return due
+
+## The debt bound in ticks: the one set with time.set, else 100 ms of ticks at the requested speed (at
+## least 2) — so "fail" always has a bound and "degrade" never catches up more than 100 ms in a burst.
+func _bound() -> int:
+	if _debt_bound > 0:
+		return _debt_bound
+	return maxi(2, int(ceil(float(_rate * _speed_num) / float(_speed_den) * 0.1)))
 
 func _advance_active() -> bool:
 	return not _advance.is_empty()
@@ -763,7 +782,7 @@ func _clock_view() -> Dictionary:
 		"held": {"reasons": _held_reasons, "frames": _held_frames_total, "ticks_while_held": _ticks_while_held},
 		"debt_ticks": str(_debt), "debt_rebased_ticks_total": str(_debt_rebased_total), "effective_speed": snappedf(eff, 0.001),
 		"clock_mismatches": _mismatches, "hidden_ticks": _hidden_ticks, "reattach_jumps": _reattach_jumps, "game_clock_at_attach": str(_game_clock0), "uncommitted": _uncommitted, "late_inputs": _late_inputs,
-		"overrun": {"policy": _overrun, "debt_bound_ticks": _debt_bound, "tripped_at_tick": str(_overrun_tripped) if _overrun_tripped >= 0 else null, "load_us": _load_us},
+		"overrun": {"policy": _overrun, "debt_bound_ticks": _bound(), "bound_set": _debt_bound > 0, "degraded": _degraded, "tripped_at_tick": str(_overrun_tripped) if _overrun_tripped >= 0 else null, "load_us": _load_us},
 		"audio": {"policy": _audio_policy, "master_muted": _audio_muted},
 		"render": {"draw_hz": _draw_hz, "frames_drawn": str(Engine.get_frames_drawn()), "frames_skipped": _frames_skipped, "iterations": str(_frames)}, "barriers": _barriers, "attached": _attached_scene != null, "attach_count": _attach_count,
 		"attach_refused": _attach_refused, "scene": current_scene.scene_file_path if current_scene else "",
@@ -813,11 +832,21 @@ func _apply_inputs(tick: int, held := false) -> void:
 				root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_IN if bool(e["value"]) else NOTIFICATION_APPLICATION_FOCUS_OUT)
 				_env_frames_left = int(e.get("frames", 0))
 
+## Insert in (tick, seq) order by binary search: a batch of 10,000 inputs used to cost O(n² log n) and
+## block the runner for minutes (Step 09 review H-3).
 func _schedule(e: Dictionary) -> void:
 	_input_seq += 1
 	e["seq"] = _input_seq
-	_inputs.append(e)
-	_inputs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["tick"]) < int(b["tick"]) or (int(a["tick"]) == int(b["tick"]) and int(a["seq"]) < int(b["seq"])))
+	var t := int(e["tick"])
+	var lo := 0
+	var hi := _inputs.size()
+	while lo < hi:
+		var mid := (lo + hi) >> 1
+		if int(_inputs[mid]["tick"]) <= t:   # seq only grows, so equal ticks go after the ones already queued
+			lo = mid + 1
+		else:
+			hi = mid
+	_inputs.insert(lo, e)
 
 # ------------------------------------------------------------------ capture (frames read inside the engine after frame_post_draw)
 
@@ -909,6 +938,7 @@ func _read_lines() -> void:
 		_buf = _buf.substr(i + 1)
 		if line.strip_edges() != "":
 			_handle(line)
+			_last_link_ms = Time.get_ticks_msec()   # the watchdog counts inbound silence, not the time spent answering
 
 func _handle(line: String) -> void:
 	var msg: Variant = JSON.parse_string(line)
@@ -968,14 +998,19 @@ func _request(m: Dictionary) -> void:
 			if _need_adapter(id):
 				if _mode == "realtime":
 					_err(id, "E_UNSUPPORTED", "pause needs engine-fixed-step or step mode: in realtime the game's own driver owns time")
-				elif _studio_paused:
+				elif _studio_paused and (_advance.is_empty() or _advance.has("finish")):
 					_ok(id, _clock_view())
 				else:
+					if not _advance.is_empty() and not _advance.has("finish"):
+						_finish_advance("paused")   # a pause during an advance ends it at this boundary (Step 09 review M-1)
 					_studio_paused = true
 					_pause_us = Time.get_ticks_usec()
 					_pending_pause.append(id)   # answered at the end of this iteration, at a final tick boundary
 		"clock.resume":
 			if _need_adapter(id):
+				if _overrun == "fail" and _overrun_tripped >= 0:
+					_err(id, "E_CLOCK_OVERRUN", "the overrun bound was passed at tick %d: time.set --overrun (fail or degrade) resets it before the clock runs again" % _overrun_tripped)
+					return
 				if _studio_paused:
 					_studio_paused = false
 					_paused_at_tick = -1
@@ -1272,6 +1307,11 @@ func _seed(id: String, args: Dictionary) -> void:
 			_ignore_barrier = on
 		"skip_tick":
 			_seed_skip_tick = int(args.get("tick", -1)) if on else -1
+		"rebase_window":
+			if not _test_hooks:
+				_err(id, "E_UNSUPPORTED", "rebase_window is a test control (test hooks are off)")
+				return
+			_seed_rebase_window = on
 		"load":
 			if not _test_hooks:
 				_err(id, "E_UNSUPPORTED", "load is a test control (test hooks are off)")

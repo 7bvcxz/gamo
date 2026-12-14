@@ -73,24 +73,25 @@ export function register(reg) {
     // "max" is a capability the adapter declares (manifest speeds); other speeds run, marked verified or not (Step 08 review L-4)
     const declared = port.speeds?.(inp.session) ?? null;
     if (speed === 'max' && declared && !declared.includes('max')) throw new StudioError('E_UNSUPPORTED', `the adapter does not offer speed max (manifest speeds: ${declared.join(', ')})`, { speeds: declared });
-    const r = (await port.request(inp.session, 'clock.set', { mode: inp.mode, speed, overrun: inp.overrun, debt_bound_ticks: inp.debt_bound_ticks, draw_hz: inp.draw_hz, audio: inp.audio }, { mutation: true })).result;
+    const r = (await port.request(inp.session, 'clock.set', { mode: inp.mode, speed, overrun: inp.overrun, debt_bound_ticks: inp.debt_bound_ticks, draw_hz: inp.draw_hz, audio: inp.audio }, { mutation: true, control: true })).result;
     if (inp.mode) port.setMode?.(inp.session, inp.mode);
     const verified = !declared || declared.includes(r.speed);
     const view = port.get(inp.session);
     const notes = [...(verified ? [] : [`speed ${r.speed} is not among the adapter's verified speeds (${declared.join(', ')}): it runs, its results are not conformance-verified`]),
-      ...(view.runtime === 'web' && r.speed !== '1' ? ['on the Web at most one tick runs per browser frame: the effective speed is reported, never the requested one (SCHEDULER.md)'] : [])];
+      ...(view.runtime === 'web' && r.speed !== '1' ? ['on the Web at most one tick runs per browser frame: the effective speed is reported, never the requested one (SCHEDULER.md)'] : []),
+      ...(inp.draw_hz !== undefined && view.runtime !== 'native-rendered' ? [`draw_hz has no effect on ${view.runtime}: ${view.runtime === 'web' ? 'the browser draws every frame' : 'nothing is drawn'}`] : [])];
     return withMeta({ ...r, speed_verified: verified }, { ...sessionMeta(ctx, inp.session), ...(notes.length ? { warnings: [...(sessionMeta(ctx, inp.session).warnings ?? []), ...notes] } : {}) });
   });
 
   reg.register({ ...common, id: 'time.pause', version: '1.0.0', summary: 'Pause game time at the next tick boundary (a Studio pause: holds no game state, keeps the speed); answers with the tick it stopped after',
     side_effect: 'control', timeout_ms: 10000, idempotent: true,
     input: obj({ session: SID }, ['session']), output: CLOCK, examples: [{ input: { session: EX }, cli: 'gstudio time.pause <session>' }], cli: { positional: ['session'] },
-  }, async (inp, ctx) => withMeta((await sessionPort(ctx).request(inp.session, 'clock.pause', {}, { mutation: true })).result, sessionMeta(ctx, inp.session)));
+  }, async (inp, ctx) => withMeta((await sessionPort(ctx).request(inp.session, 'clock.pause', {}, { mutation: true, control: true })).result, sessionMeta(ctx, inp.session)));
 
   reg.register({ ...common, id: 'time.resume', version: '1.0.0', summary: 'Resume game time at the session speed; re-bases the anchor so the paused interval is never caught up',
-    side_effect: 'control', timeout_ms: 10000, idempotent: true,
+    side_effect: 'control', timeout_ms: 10000, idempotent: true, errors: [...common.errors, 'E_CLOCK_OVERRUN'],
     input: obj({ session: SID }, ['session']), output: CLOCK, examples: [{ input: { session: EX }, cli: 'gstudio time.resume <session>' }], cli: { positional: ['session'] },
-  }, async (inp, ctx) => withMeta((await sessionPort(ctx).request(inp.session, 'clock.resume', {}, { mutation: true })).result, sessionMeta(ctx, inp.session)));
+  }, async (inp, ctx) => withMeta((await sessionPort(ctx).request(inp.session, 'clock.resume', {}, { mutation: true, control: true })).result, sessionMeta(ctx, inp.session)));
 
   reg.register({ ...common, id: 'time.step', version: '1.0.0', summary: 'Run exactly N ticks (default 1) from a paused clock or in step mode, as fast as the engine can, then stay paused',
     side_effect: 'control', timeout_ms: 600000, cancellable: true, idempotent: false, errors: [...common.errors, 'E_SCHEMA', 'E_CANCELLED', 'E_CLOCK_GUARD', 'E_CLOCK_OVERRUN'],

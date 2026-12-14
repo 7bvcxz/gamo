@@ -313,10 +313,18 @@ Added at Step 09 (#205). Measured numbers live in `architecture/SCHEDULER.md`.
 - **Overload.** When the engine cannot run the due ticks (a slow tick, a loaded host), the ticks
   still run one after another — none is dropped — and the deficit is wall pacing: `debt_ticks`,
   `debt_rebased_ticks_total`, effective speed (segment, window, session, per request). The policy is
-  set with `time.set --overrun degrade|fail --debt-bound-ticks N`: `degrade` (default) keeps going at
-  the achievable rate and reports it; `fail` stops the clock at a tick boundary when the cumulative
-  deficit passes the bound and fails the running advance with `E_CLOCK_OVERRUN` ("nothing was
-  dropped"), recording `overrun.tripped_at_tick` = `paused_at_tick`.
+  set with `time.set --overrun degrade|fail --debt-bound-ticks N`; a bound always exists (default:
+  100 ms of ticks at the requested speed, at least 2). `degrade` (default) keeps the debt within the
+  bound by dropping the backlog of wall pacing past it (counted in `debt_rebased_ticks_total` and
+  `overrun.degraded`): the clock runs at the achievable rate and never repays an overload in a burst
+  above the requested speed (Step 09 review B-1). `fail` stops the clock at a tick boundary when the
+  cumulative deficit since the policy was set passes the bound and fails the running advance with
+  `E_CLOCK_OVERRUN` ("nothing was dropped"), recording `overrun.tripped_at_tick` = `paused_at_tick`;
+  `time.advance`, `time.step` and `time.resume` are then refused until `time.set --overrun` resets it.
+- **Controls during an advance.** `time.set`, `time.pause` and `time.resume` do not wait behind a
+  running advance: they act at the next tick boundary (a speed change applies to the running advance;
+  a pause ends it with `stopped_by: paused`). Reads are answered between ticks, so a read waits at most
+  one tick (a 200 ms tick delays a read by up to 200 ms).
 - **Production lag policy is different and is not QA.** The game's own driver (realtime) lets Godot
   run at most `max_physics_steps_per_frame` (8) physics steps a frame and drops the rest of the
   elapsed time: under load, game time falls behind wall time for good (measured in T-SCHED-OVERLOAD).

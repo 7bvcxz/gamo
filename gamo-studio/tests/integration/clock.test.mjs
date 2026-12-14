@@ -156,12 +156,22 @@ test('T-CLK-COMMIT: a re-base (speed change) right after a tick was committed ne
   const sid = await start({ mode: 'engine-fixed-step' }); for (const tk of taps) await tap(sid, 'dash', tk);
   ok(await g.invoke('time.set', { session: sid, speed: '5' })); ok(await g.invoke('time.resume', { session: sid }));
   let n = 0; const t0 = Date.now();
-  while (BigInt((await T(sid)).tick) < 440n && Date.now() - t0 < 60000) { ok(await g.invoke('time.set', { session: sid, speed: '5' })); n++; await sleep(4); }
+  // alternate two speeds so every time.set re-bases (a same-speed set no longer does; Step 09 review M-5)
+  while (BigInt((await T(sid)).tick) < 440n && Date.now() - t0 < 60000) { ok(await g.invoke('time.set', { session: sid, speed: n % 2 ? '4.99' : '5' })); n++; await sleep(4); }
   ok(await g.invoke('time.pause', { session: sid }));
   const got = ok(await g.invoke('events.since', { session: sid, seq: 0 })).events.filter((e) => e.kind === 'dash' && e.tick <= 440).map((e) => e.tick);
   await stop(sid);
   assert.ok(n > 50, `only ${n} re-bases`);
   assert.deepEqual(got, taps, `${n} re-bases: dashes at ${got}`);
+  // deterministic: a re-base between EVERY commit and its tick (the storm above depends on timing; Step 09 review M-5)
+  const d = await start({ mode: 'engine-fixed-step', fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, FIX); for (const tk of taps) await tap(d, 'dash', tk);
+  ok(await g.invoke('control.seed', { session: d, rule: 'rebase_window' }, FIX));
+  ok(await g.invoke('time.set', { session: d, speed: '5' })); ok(await g.invoke('time.resume', { session: d }));
+  const t1 = Date.now(); while (BigInt((await T(d)).tick) < 440n && Date.now() - t1 < 30000) await sleep(100);
+  ok(await g.invoke('time.pause', { session: d }));
+  const got2 = ok(await g.invoke('events.since', { session: d, seq: 0 })).events.filter((e) => e.kind === 'dash' && e.tick <= 440).map((e) => e.tick);
+  await stop(d);
+  assert.deepEqual(got2, taps, `a re-base after every commit: dashes at ${got2}`);
 });
 
 test('T-CLK-DOMAIN and T-CLK-SYSTIME: the wall-guard toast lasts 1.5 s of wall time at 1x, at 20x and while paused; the dash cooldown is 30 ticks at both; the engine\'s system clock in the game process is the host\'s', async () => {

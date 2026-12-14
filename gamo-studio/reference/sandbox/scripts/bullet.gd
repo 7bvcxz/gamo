@@ -1,8 +1,9 @@
 extends Area2D
 ## A fast projectile (Step 09): 720 px/s along +x, moved per physics tick by `delta` like game code
-## usually does — 12 px a tick at 60 Hz, 24 at 30 Hz. The target strip is 8 px wide and the bullet
-## 8 px, so at the engine's fixed dt it cannot pass the strip without overlapping it; a scaled dt
-## (Engine.time_scale) moves it 20 times as far per tick and tunnels (T-PHY-TUNNEL).
+## usually does — 12 px a tick at 60 Hz, 24 at 30 Hz. The overlap window with the 8 px target is 16 px:
+## at 60 Hz the bullet cannot skip it; at 30 Hz it can, depending on where it was fired (measured,
+## Step 09 review L-1) — Studio's claim is that the result is the same at every speed, not that a game
+## cannot tunnel. A scaled dt (Engine.time_scale 20) moves it 240 px a tick and tunnels at 60 Hz too.
 
 const SPEED := 720.0
 

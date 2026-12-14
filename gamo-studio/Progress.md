@@ -3,6 +3,16 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 09 review corrections (#205) — 2026-12-14
+
+- Review: not met (B-1 unbounded degrade debt repaid in a 15,187 ticks/s burst; H-1 resume bypassed a
+  tripped fail; H-3 large input batches blocked the runner; 5 medium, 5 low) and the Step 07/08
+  corrections verified with gaps. All fixed: a debt bound always exists (degrade drops the backlog past
+  it, fail stops at it), resume refused after a trip, inputs inserted by binary search, clock controls
+  act during an advance, overload outcome test, phase sweep at 30 Hz, Godot substeps measured,
+  capability levels in the probe, the commit storm re-bases again. `architecture/REVIEW_STEP09.md`.
+- Next: delta re-check of Step 09 by the same reviewer; the Step 10 review is running.
+
 ## Step 10 — Time-aware animation, FX, audio, UI and background systems (#206) — 2026-12-14
 
 - Built: the reference gains fixed-seed particles, a game-time shader pulse (uniform from the tick), a

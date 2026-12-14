@@ -730,7 +730,7 @@ side effect **control** · timeout 10000 ms · idempotent · runs in the daemon 
 |---|---|---|---|
 | `--session` | string | yes |  |
 
-Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_CLOCK_OVERRUN`.
 
 ```
 gstudio time.resume <session>

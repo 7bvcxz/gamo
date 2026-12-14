@@ -143,3 +143,105 @@ test('T-IO-CADENCE: the autosave is game-time cadence — the same writes per ga
   assert.equal(rows[0].per_game_hour, rows[1].per_game_hour, 'the same writes per game hour');
   assert.ok(rows[1].per_wall_s / rows[0].per_wall_s > 15, 'about 20x the writes per wall second at 20x');
 });
+
+// ---- added after the Step 09 review (architecture/REVIEW_STEP09.md)
+test('Step 09 review B-1, H-1, M-2: degrade keeps a bounded debt — no catch-up burst above the requested speed when a load ends; a tripped fail refuses resume; fail without a bound uses the default bound', async (t) => {
+  const s = ok(await g.invoke('session.start', { project: REF, mode: 'engine-fixed-step', include_dirty: true, fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, FIX));
+  ok(await g.invoke('time.set', { session: s.session, speed: '20' })); ok(await g.invoke('time.resume', { session: s.session }));
+  ok(await g.invoke('control.seed', { session: s.session, rule: 'load', value: 25 }, FIX)); await sleep(2500);
+  const loaded = ok(await g.invoke('time.state', { session: s.session }));
+  assert.ok(Number(loaded.debt_ticks) <= loaded.overrun.debt_bound_ticks + 2, `debt ${loaded.debt_ticks} over the bound ${loaded.overrun.debt_bound_ticks}`);
+  assert.ok(loaded.overrun.degraded > 0, 'the backlog past the bound was dropped and counted');
+  ok(await g.invoke('control.seed', { session: s.session, rule: 'load', on: false }, FIX));
+  const a = ok(await g.invoke('time.state', { session: s.session })); const t0 = Date.now(); await sleep(400);
+  const b = ok(await g.invoke('time.state', { session: s.session })); const perS = Number(BigInt(b.tick) - BigInt(a.tick)) / ((Date.now() - t0) / 1000);
+  t.diagnostic(`after the load: ${perS.toFixed(0)} ticks/s for 400 ms (20x = 1,200; the reviewed code ran 15,187)`);
+  assert.ok(perS < 1200 * 1.6, `a catch-up burst: ${perS} ticks/s`);
+  // a fail policy with no bound set uses the default bound and trips
+  ok(await g.invoke('time.pause', { session: s.session }));
+  ok(await g.invoke('control.seed', { session: s.session, rule: 'load', value: 25 }, FIX));
+  ok(await g.invoke('time.set', { session: s.session, speed: '20', overrun: 'fail' }));
+  const f = await g.invoke('time.advance', { session: s.session, ticks: 5000 });
+  assert.equal(f.error?.code, 'E_CLOCK_OVERRUN', 'fail without --debt-bound-ticks trips at the default bound');
+  const r = await g.invoke('time.resume', { session: s.session }); assert.equal(r.error?.code, 'E_CLOCK_OVERRUN', 'resume after a trip is refused');
+  ok(await g.invoke('session.stop', { session: s.session }));
+});
+
+test('Step 09 review H-3: an input batch of 10,000 entries is scheduled at once — the batch answers quickly, reads stay answered, the session lives', async (t) => {
+  const s = ok(await g.invoke('session.start', { project: REF, mode: 'step', include_dirty: true }));
+  const inputs = Array.from({ length: 5000 }, (_, i) => ({ action: 'dash', kind: 'tap', tick: String(10 + i * 2) }));
+  const reads = []; let done = false;
+  const reader = (async () => { while (!done) { const t1 = performance.now(); await g.invoke('time.state', { session: s.session }); reads.push(performance.now() - t1); await sleep(20); } })();
+  const t0 = Date.now(); const b = ok(await g.invoke('input.batch', { session: s.session, inputs })); const ms = Date.now() - t0;
+  done = true; await reader; reads.sort((x, y) => x - y);
+  t.diagnostic(`10,000 inputs scheduled in ${ms} ms; reads during it p95 ${reads[Math.floor(reads.length * 0.95)]?.toFixed(1)} ms over ${reads.length}`);
+  assert.equal(b.accepted, 5000); assert.equal(b.pending, 10000); assert.ok(ms < 3000, `${ms} ms`);
+  assert.ok(reads[Math.floor(reads.length * 0.95)] < 1000);
+  const a = ok(await g.invoke('time.advance', { session: s.session, ticks: 100 })); assert.equal(a.tick, '100', 'the session lives and runs');
+  ok(await g.invoke('session.stop', { session: s.session }));
+});
+
+test('Step 09 review M-1: during a running advance, time.set changes the speed and time.pause ends the advance at a tick boundary — neither waits behind it', async (t) => {
+  const s = ok(await g.invoke('session.start', { project: REF, mode: 'engine-fixed-step', include_dirty: true }));
+  ok(await g.invoke('time.set', { session: s.session, speed: '20' }));
+  const adv = g.invoke('time.advance', { session: s.session, ticks: 18000 });
+  await sleep(500);
+  let t0 = Date.now(); ok(await g.invoke('time.set', { session: s.session, speed: '1' })); const setMs = Date.now() - t0;
+  const a = ok(await g.invoke('time.state', { session: s.session })); await sleep(500); const b = ok(await g.invoke('time.state', { session: s.session }));
+  const slowPerS = Number(BigInt(b.tick) - BigInt(a.tick)) / 0.5;
+  t0 = Date.now(); const p = ok(await g.invoke('time.pause', { session: s.session })); const pauseMs = Date.now() - t0;
+  const r = await adv;
+  t.diagnostic(`time.set answered in ${setMs} ms, then ${slowPerS} ticks/s; time.pause in ${pauseMs} ms; the advance: ${r.ok ? r.result.stopped_by : r.error.code}`);
+  assert.ok(setMs < 1000 && pauseMs < 1000, 'controls do not wait behind the advance');
+  assert.ok(slowPerS > 40 && slowPerS < 80, `the advance went on at 1x: ${slowPerS}`);
+  assert.equal(r.ok, true); assert.equal(r.result.stopped_by, 'paused'); assert.equal(r.result.tick, p.paused_at_tick); assert.equal(r.result.tick, r.result.game_clock);
+  await sleep(300); assert.equal(ok(await g.invoke('time.state', { session: s.session })).tick, p.paused_at_tick);
+  ok(await g.invoke('session.stop', { session: s.session }));
+});
+
+test('Step 09 review M-3: actions and collisions under overload land at the same ticks as in step mode (degrade and fail)', async () => {
+  const run = async (mode, load, overrun) => {
+    const s = ok(await g.invoke('session.start', { project: REF, mode: 'step', include_dirty: true, fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, FIX));
+    for (const tk of [20, 60]) ok(await g.invoke('input.send', { session: s.session, action: 'fire', kind: 'tap', tick: String(tk) }));
+    ok(await g.invoke('input.send', { session: s.session, action: 'dash', kind: 'tap', tick: '40' }));
+    if (load) ok(await g.invoke('control.seed', { session: s.session, rule: 'load', value: load }, FIX));
+    if (mode !== 'step') ok(await g.invoke('time.set', { session: s.session, mode, speed: '20', ...(overrun ? { overrun, debt_bound_ticks: 1000000 } : {}) }));
+    ok(await g.invoke('time.advance', { session: s.session, ticks: 130 }));
+    const ev = ok(await g.invoke('events.since', { session: s.session, seq: 0 })).events.filter((e) => ['fire', 'hit', 'dash'].includes(e.kind)).map((e) => [e.tick, e.kind]);
+    const h = ok(await g.invoke('state.hash', { session: s.session })).sha256;
+    ok(await g.invoke('session.stop', { session: s.session })); return { ev, h };
+  };
+  const want = await run('step', 0);
+  assert.ok(want.ev.filter((e) => e[1] === 'hit').length === 2, JSON.stringify(want.ev));
+  for (const [load, overrun] of [[15, 'degrade'], [15, 'fail']]) assert.deepEqual(await run('engine-fixed-step', load, overrun), want, `${overrun} under ${load} ms a tick`);
+});
+
+test('Step 09 review L-1: at 30 Hz the bullet (24 px a tick) tunnels through the 8 px target for some firing positions — the result is the same in step and at 20x for every position', async (t) => {
+  const g30 = variant(30); const rows = {};
+  for (const k of [0, 1, 2, 3]) {
+    const out = [];
+    for (const [mode, speed] of [['step', '1'], ['engine-fixed-step', '20']]) {
+      const s = ok(await g30.invoke('session.start', { project: REF, mode: 'step' }));
+      if (k) ok(await g30.invoke('input.send', { session: s.session, action: 'move_right', kind: 'hold', hold_ticks: k, tick: '1' }));
+      ok(await g30.invoke('input.send', { session: s.session, action: 'fire', kind: 'tap', tick: '20' }));
+      if (mode !== 'step') ok(await g30.invoke('time.set', { session: s.session, mode, speed }));
+      ok(await g30.invoke('time.advance', { session: s.session, ticks: 80 }));
+      out.push(ok(await g30.invoke('events.since', { session: s.session, seq: 0 })).events.filter((e) => e.kind === 'hit').map((e) => e.tick));
+      ok(await g30.invoke('session.stop', { session: s.session }));
+    }
+    rows[k] = out; assert.deepEqual(out[1], out[0], `position ${k}: step and 20x differ`);
+  }
+  t.diagnostic(`30 Hz hits by start offset: ${JSON.stringify(rows)}`);
+  assert.ok(Object.values(rows).some((o) => o[0].length === 0), 'some firing position tunnels at 30 Hz (24 px a tick against a 16 px window)');
+});
+
+test('Step 09 review L-4: Godot\'s own catch-up (substeps) measured — under the game\'s own driver at 50 ms a tick, physics steps per frame stay within max_physics_steps_per_frame and the rest of the time is dropped', async (t) => {
+  const rt = ok(await g.invoke('session.start', { project: REF, mode: 'realtime', include_dirty: true, fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, FIX));
+  ok(await g.invoke('control.seed', { session: rt.session, rule: 'load', value: 50 }, FIX)); await sleep(500);
+  const a = ok(await g.invoke('session.probe', { session: rt.session })); await sleep(2000); const b = ok(await g.invoke('session.probe', { session: rt.session }));
+  const frames = Number(BigInt(b.frames) - BigInt(a.frames)); const steps = Number(BigInt(b.physics_frames) - BigInt(a.physics_frames));
+  t.diagnostic(`2 s at 50 ms a step: ${steps} physics steps in ${frames} frames (${(steps / Math.max(1, frames)).toFixed(2)} a frame, cap ${a.max_physics_steps_per_frame}); 120 steps were due`);
+  assert.ok(steps / Math.max(1, frames) <= a.max_physics_steps_per_frame); assert.ok(steps < 60, 'the time the steps could not catch up was dropped');
+  assert.ok(a.capability_levels && a.capability_levels.exact_step?.level === 'unsupported', 'the adapter declares adapter-stepped physics unsupported');
+  ok(await g.invoke('session.stop', { session: rt.session }));
+});

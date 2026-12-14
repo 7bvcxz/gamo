@@ -112,6 +112,7 @@ export class Gateway {
       request: (id, cmd, args, opts) => this.request(id, cmd, args, opts),
       checkMode: (id, mode) => this.checkMode(this.#session(id), mode),
       speeds: (id) => this.#session(id).adapter?.manifest?.speeds ?? null,
+      capabilities: (id) => this.#session(id).adapter?.manifest?.capabilities ?? null,
       setMode: (id, mode) => { this.#session(id).mode = mode; },
       runDir: (id) => this.#session(id).run.dir,
     };
@@ -258,10 +259,13 @@ export class Gateway {
   }
 
   /** One request to the runner. Mutations are serialized per session through a bounded queue and bump the revision. */
-  request(id, cmd, args = {}, { mutation = false, expectedRevision, timeoutMs = 10000 } = {}) {
+  request(id, cmd, args = {}, { mutation = false, control = false, expectedRevision, timeoutMs = 10000 } = {}) {
     const s = this.#session(id);
     if (!s.native || s.native.state !== 'ready') return Promise.reject(new StudioError('E_SESSION', `session ${id} is ${s.native?.state ?? s.state}`, this.view(s)));
     if (!mutation) return s.native.request(cmd, args, { timeoutMs });
+    // clock controls (pause, resume, speed) act at the next tick boundary even while an advance runs: they
+    // do not wait behind it in the mutation queue (Step 09 review M-1); they still count as a revision
+    if (control && expectedRevision === undefined) return s.native.request(cmd, args, { timeoutMs }).then((r) => { s.revision += 1n; return { result: r, revision: String(s.revision) }; });
     if (s.queueLength >= MAX_QUEUE) return Promise.reject(new StudioError('E_SESSION', `session ${id} has ${MAX_QUEUE} mutations queued; try again later`, { queue: s.queueLength }));
     s.queueLength++;
     const run = async () => {

@@ -58,7 +58,12 @@ export function register(reg) {
   reg.register({ ...common, id: 'session.probe', version: '1.0.0', summary: 'Runtime facts from inside the game process: frames, scene, display server, renderer, user folder',
     side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ session: SID }, ['session']), output: { type: 'object', required: ['frames', 'scene', 'display_server'], properties: { frames: { type: 'string', format: 'int64' }, physics_frames: { type: 'string', format: 'int64' }, scene: { type: 'string' }, display_server: { type: 'string' }, rendering_driver: { type: 'string' }, user_data_dir: { type: 'string' }, node_count: { type: 'integer', 'x-unit': 'nodes' }, fps: { type: 'number', 'x-unit': 'fps' }, requests: { type: 'integer', 'x-unit': 'requests' }, malformed: { type: 'integer', 'x-unit': 'messages' }, physics_ticks_per_second: { type: 'integer', 'x-unit': 'hz' }, engine: { type: 'string' } } },
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef' } }], cli: { positional: ['session'] },
-  }, async (inp, ctx) => withMeta(await port(ctx).request(inp.session, 'probe'), { session: inp.session, renderer: port(ctx).get(inp.session).renderer }));
+  }, async (inp, ctx) => {
+    const r = await port(ctx).request(inp.session, 'probe');
+    // the adapter's declared capability levels (exact deterministic / tolerance-limited / unsupported; Step 09 review L-4)
+    const caps = port(ctx).capabilities?.(inp.session) ?? null;
+    return withMeta({ ...r, capability_levels: caps }, { session: inp.session, renderer: port(ctx).get(inp.session).renderer });
+  });
 
   reg.register({ ...common, id: 'capture.frame', version: '1.0.0', summary: 'Capture the next drawn frame inside the engine into the session run as a hashed PNG artifact',
     side_effect: 'capture', timeout_ms: 20000, idempotent: false, artifacts: ['frame'], errors: ['E_SESSION', 'E_UNSUPPORTED', 'E_RUNTIME'], input: obj({ session: SID }, ['session']),
