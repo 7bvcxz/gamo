@@ -18,7 +18,7 @@ Phases: **A** design · **B** foundation (workspace, registry, gateway, CLI, SDK
 
 | Step | Issue | Title | Phase | Depends on (as written in the issue) | State |
 |---|---|---|---|---|---|
-| 00 | [#196](https://github.com/7bvcxz/gamo/issues/196) | Master Roadmap, Repository Audit and Evidence-Based Baseline | A | — | **in review** (this step) |
+| 00 | [#196](https://github.com/7bvcxz/gamo/issues/196) | Master Roadmap, Repository Audit and Evidence-Based Baseline | A | — | closed `a9fff4c7` (2026-12-14) |
 | 01 | [#197](https://github.com/7bvcxz/gamo/issues/197) | Master Architecture, Capability Model and ADRs | A | 00 | open |
 | 02 | [#198](https://github.com/7bvcxz/gamo/issues/198) | Independent Architecture Challenge and Design Freeze Gate | A | 01 | open |
 | 03 | [#199](https://github.com/7bvcxz/gamo/issues/199) | Studio Workspace, Toolchain, Project Discovery and Isolation | B | 02 | open |
@@ -176,4 +176,4 @@ of editor surface.
 
 | Date | Step | Commit | Result |
 |---|---|---|---|
-| 2026-12-14 | 00 | (see Progress.md) | Audit, baselines, capability matrix, lessons, risks, roadmap; reviewed twice by a separate agent context (pass 1: 2 blocker, 12 major, 12 minor; pass 2: acceptance met with non-blocking residuals, 1 major and 13 minor new). Resolution status per finding, including what stays partly or open: `REVIEW_STEP00.md` |
+| 2026-12-14 | 00 | `a9fff4c7` | Audit, baselines, capability matrix, lessons, risks, roadmap; reviewed twice by a separate agent context (pass 1: 2 blocker, 12 major, 12 minor; pass 2: acceptance met with non-blocking residuals, 1 major and 13 minor new). Resolution status per finding, including what stays partly or open: `REVIEW_STEP00.md` |

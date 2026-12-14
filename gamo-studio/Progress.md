@@ -5,6 +5,8 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
 
 ## Step 00 — Master Roadmap, Repository Audit and Evidence-Based Baseline (#196) — 2026-12-14
 
+Closed with commit `a9fff4c7`; report: https://github.com/7bvcxz/gamo/issues/196#issuecomment-7699384950
+
 **Done**
 - Inventory of every Godot project in the checkout (11) and the two document-only folders.
 - Six read-only audits: `architecture/audit/` (Corn, Motorio, Momonium + Fun Lab, Popcorn + Windup,
