@@ -129,3 +129,14 @@ consumer outside Studio existed yet, so nothing depended on the looser form:
 | `studio-manifest.schema.json` | semver `adapter_version`; command items closed, `id` pattern, `summary` and `examples` required, `timeout_ms`/`dry_run`/`idempotent` declared; `level` fixes the minimum `side_effect` | Step 04 H1, H4 |
 | `replay-header.schema.json` `quantum` | the manifest's shape `{unit, value: {num, den}}` | Step 04 L8 |
 
+
+## Step 08 decisions (2026-12-14)
+
+| Decision | Why |
+|---|---|
+| An engine-fixed-step `time.advance` ends paused at its last tick; `time.resume` runs free | an advance is an exact amount of game time; before, the clock kept running after the answer, so a state read after an advance raced the clock |
+| Speeds are reduced rationals ≤ 10,000/10,000 within 1/1000x–1000x; 0 is `time.pause` | exact arithmetic with no int64 overflow (CLOCK §11); a pause keeps the speed for resume |
+| The manifest's `clock_domains[].where` is `file:function`, `file:*` or `file:NodeName`; new `time_exceptions` (where, rule, reason ≥ 20 chars) | the time-domain lint needs sites, not prose; exceptions must say why |
+| The engine-fixed-step lint accepts a wall read or an ALWAYS node at a site declared outside game time | a wall-guard toast is legitimate; the same code in a rule is not (TIME_DOMAINS.md §5) |
+| `E_CLOCK_GUARD` (exit 5) | a game changing engine time knobs makes the run not evidence; distinct from a runtime failure (ADR-0004 Addendum 3) |
+| The reference slice gains one wall-guard consumer (the coin toast) | the domain separation needs something real to measure; it is outside the state hash |

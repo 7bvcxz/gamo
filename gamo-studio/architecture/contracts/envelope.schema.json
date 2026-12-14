@@ -53,7 +53,7 @@
             "E_CANCELLED",
             "E_REVISION",
             "E_TICK_PAST",
-            "E_CLOCK_OVERRUN",
+            "E_CLOCK_OVERRUN", "E_CLOCK_GUARD",
             "E_VERSION",
             "E_PATH",
             "E_RUNTIME",

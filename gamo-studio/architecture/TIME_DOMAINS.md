@@ -1,0 +1,129 @@
+# GAMO Studio — Time domains (normative, Step 08)
+
+Every time-dependent thing a game does reads exactly one of three clocks. This file says which,
+how each behaves under a Studio pause, at speed N and in step mode, and how Studio checks it.
+`CLOCK_CONTRACT.md` defines the game clock itself; this file defines everything around it. The
+machine-readable form is `src/features/time/domains.mjs`, served by `gstudio time.domains` (a test
+checks that every domain and consumer named there appears here).
+
+## 1. The domains
+
+| Domain | Meaning | Pause | Speed N | Step |
+|---|---|---|---|---|
+| `game` | Advances only when a tick runs. Read as the tick count or the game's own counter, never from a wall clock. | stops | N× ticks per wall second, same `dt` | exactly the stepped ticks |
+| `presentation-game` | Presentation sampled from game time: its phase at tick T equals the 1x phase at T; at high speed frames may skip phases, never shift them. Bound in Step 10. | frozen at the tick's phase | phase follows ticks | phase per tick |
+| `presentation-free` | Presentation on engine frame time, not bound to ticks: frame-rate dependent, paused with the tree. Never evidence of game time; Step 10 binds it or declares it unsupported. | frozen with the tree | engine frame time | one frame per iteration |
+| `wall-guard` | Wall time that protects people or the process: accessibility and confirmation timers, watchdogs, QA timeouts. | keeps running | never scaled | wall |
+| `wall-operational` | Wall time for operations: metrics, logs, file durability, audio playback, networking, timestamps. Never read by a rule. | n/a | never scaled | wall |
+
+Three rules follow:
+
+1. **A rule reads only game time.** A wall clock read in a rule is a defect: at 20x the rule sees
+   1/20 of the game time it expects, and in step mode it sees none.
+2. **Studio never changes the system clock** or the time the game reads from the system. Only
+   game time is scheduled. A game reading `Time.get_unix_time_from_system()` sees the host's wall
+   time at every speed (T-CLK-SYSTIME).
+3. **`Engine.time_scale` alone is not acceleration.** It scales `delta` but not the number of
+   physics ticks: at `time_scale = 20` the engine still runs 60 ticks a wall second, each with
+   `dt` = 1/3 s — the game's own tick counter stays at 1x and every tick moves 20 times as far, so
+   collisions and outcomes differ from exact 20x (measured: 60.8 game ticks per wall second, the
+   player at x = 292 instead of 150; T-CLK-TIMESCALE). Studio never uses it; its guard fails a run
+   that changes it (§6).
+
+## 2. Which clock each consumer uses
+
+| Consumer | Domain | Pause | Speed N | Mechanism | Test |
+|---|---|---|---|---|---|
+| simulation rules | game | stops | per tick | the scheduler runs ticks (exact / engine-fixed-step) | T-CLK-RATE, T-LOOP-EQUIV |
+| physics | game | stops | same fixed `dt`, more steps per second | `--fixed-fps R` with pause gating; never `Engine.time_scale` | T-PHY-STEP, T-CLK-TIMESCALE |
+| AI and pathing | game | stops | per tick | runs inside the tick | T-LOOP-EQUIV |
+| cooldowns | game | stops | counted in ticks | tick counters, not `create_timer` | T-CLK-DOMAIN |
+| gameplay timers | game | stops | counted in ticks | tick counters, or Timer nodes under the paused tree; never a SceneTreeTimer with `process_always` | T-CLK-LINT |
+| RNG and event ordering | game | no draws | per tick, ordered by (tick, seq) | seeded per run; events stamped with the tick | T-CLK-ORDER |
+| input timing | game | queued for their tick | applied at their tick | tick-addressed input queue (CLOCK §5) | T-INPUT-GESTURE-AT-TICK |
+| animation (gameplay-relevant phase) | presentation-game | frozen at the phase | phase follows ticks | AnimationPlayer manual callback + `advance(dt)` per tick | T-PRES-PHASE (Step 10) |
+| animation (cosmetic) | presentation-free | frozen with the tree | frame time | engine default | declared per adapter |
+| FX: particles and shader time | presentation-free | frozen with the tree | frame time (Step 10: `speed_scale`, a game-time shader global) | engine default until bound | T-PRES-PHASE (Step 10) |
+| camera and render interpolation | presentation-game | holds the last tick | alpha from the exact target | CLOCK §7 alpha | T-EVD-ALPHA (Step 10) |
+| audio triggers (which sound, at which tick) | game | none fire | fire at their tick | a game event at the tick | T-CLK-ORDER |
+| audio playback (pitch, time stretch, voices) | wall-operational | playing sounds may finish | never pitch-shifted or time-stretched (§4) | playback policy | T-PRES-AUDIO (Step 10) |
+| UI modal (the game's own pause or menu) | game | is a hold reason | at its tick | adapter `hold()` (CLOCK §3) | T-CLK-HOLD |
+| UI accessibility and confirmation timers | wall-guard | keep running | never scaled | a wall read in a node that runs while paused, declared `wall-guard` | T-CLK-DOMAIN |
+| autosave cadence | game | no saves | N× the writes per wall second (or a declared wall cadence) | the adapter classifies each periodic write (CLOCK §8) | T-IO-CADENCE (Step 09) |
+| save durability (flush, fsync, file timestamps) | wall-operational | — | wall | the write path | Step 12 |
+| QA timeouts and watchdogs | wall-guard | keep running | never scaled | gateway request timeouts, runner watchdog | T-RUN-EXIT, T-GW-SERIAL |
+| metrics and logs | wall-operational | — | wall | monotonic clock | T-CLK-RATE |
+| networking | wall-operational | — | wall | not used by any game today; a networked rule would need its own contract | — |
+| background jobs (loading, threads) | wall-operational | may continue | wall | a rule that waits for one is a barrier (CLOCK §5) | T-CLK-BARRIER |
+
+## 3. What the clock commands report
+
+`time.state` (and every `time.*` answer) carries all three clocks:
+
+- **game**: `tick` (the scheduler), `game_clock` (the game's own counter; they must be equal —
+  T-CLK-NODROP), `simulated.seconds` (ticks ÷ rate as a reduced rational, e.g. `401/10`);
+- **requested and effective speed**: `speed` (reduced: `20`, `1/4`, `max`), `effective_speed` over
+  the current segment (since the last speed change, resume or hold end), `effective_speed_window`
+  (last second of running time), `effective_speed_session` (all ticks ÷ wall time outside pauses
+  and holds; ticks run by `time.step` count, so it can exceed the requested speed);
+  `target_ticks_since_anchor` and `executed_since_anchor` (their difference is the due tick plus
+  debt, CLOCK §4); `debt_ticks`, `debt_rebased_ticks_total`;
+- **wall**: `wall.since_attach_ms`, `running_ms`, `paused_ms`, `held_ms` (the three add up to the
+  attached time), `unix_ms` (the host's clock, as the game sees it);
+- `paused` / `paused_at_tick` (a Studio pause) — distinct from `held` (the game's own hold);
+- `guards` (§6).
+
+An answer to `time.advance` or `time.step` adds `request`: its ticks, the tick it started from,
+its wall milliseconds and its own effective speed.
+
+## 4. Audio playback and accessibility policies
+
+- **Audio**: which sound plays, and at which tick, is game time; the sound itself plays in wall
+  time. Studio never pitch-shifts or time-stretches audio to match a speed, and makes no claim of
+  pitch-correct audio at 20x. At speed N a game triggers up to N times as many sounds per wall
+  second; Step 10 caps voices per sound so this never becomes a voice storm, and reports dropped
+  triggers. A trace of trigger events (tick, sound) is the evidence; recorded audio at speed ≠ 1 is
+  not.
+- **Accessibility and confirmation**: a message that must be readable stays up for its wall
+  duration at any speed and while game time is paused; a confirmation never accepts or times out
+  on game time. Such a node reads the monotonic wall clock, runs while the tree is paused, never
+  changes game state, and is declared `wall-guard`. The reference slice has one: the coin toast
+  (`reference/sandbox/scripts/toast.gd`): 1.5 s of wall time is ~90 game ticks at 1x and ~1800 at
+  20x, and it still hides on time while game time is paused (T-CLK-DOMAIN).
+
+## 5. The time-domain lint (T-CLK-LINT) and documented exceptions
+
+`gstudio time.lint --project <id>` (also part of `adapter.conformance`) finds every place a game
+reads or drives time and checks it against the adapter manifest:
+
+| Rule | Finds | Needs |
+|---|---|---|
+| `wall_read` | `Time.get_ticks_*`, `Time.get_unix_time_from_system`, `Time.get_*_from_system`, `OS.get_ticks_*` | a wall or presentation-free domain |
+| `time_scale_write` | `Engine.time_scale =`, `Engine.set_time_scale(` | forbidden (exception only) |
+| `engine_rate_write` | writes to `Engine.physics_ticks_per_second`, `max_physics_steps_per_frame`, `max_fps` | forbidden (exception only) |
+| `os_delay` | `OS.delay_msec/usec` | forbidden (exception only) |
+| `scene_timer`, `timer_node`, `tween`, `animation`, `audio`, `frame_await` | SceneTreeTimers, Timer nodes (scripts and scenes), tweens, AnimationPlayer/Tree/AnimatedSprite, AudioStreamPlayer and `pitch_scale`, frame and timeout awaits | a declared domain |
+| `particles`, `shader_time` | GPU/CPU particles, `TIME` in shaders | a presentation or wall domain |
+| `process_always` | `PROCESS_MODE_ALWAYS` / `WHEN_PAUSED`, `process_mode = 2/3` in scenes | a presentation or wall domain (never game) |
+| `tree_pause` | `get_tree().paused =` | `game` (it is a hold) |
+
+Declarations live in the adapter manifest: `clock_domains` maps a site (`file:function`,
+`file:*` or a scene's `file:NodeName`) to a domain; `time_exceptions` lists a site, a rule and a
+reason of at least 20 characters. A site with a forbidden use, an undeclared site, a site declared
+in a domain its use does not allow (a wall read declared `game`), or an exception that matches no
+site fails the lint. The engine-fixed-step eligibility lint (CLOCK §6) accepts a wall read or an
+`ALWAYS` node only at a site declared outside game time — so a wall-guard toast is eligible and the
+same code in a rule is not.
+
+`gstudio time.lint --all` runs the same scan as an audit over every game (no adapter: findings and
+counts only). The snapshot at the time of Step 08 is `architecture/audit/time-domains.md`.
+
+## 6. The SDK guard (T-CLK-GUARD)
+
+Under Studio's clock the engine's time knobs belong to Studio. Every iteration the runner compares
+`Engine.time_scale` (must be 1), `Engine.physics_ticks_per_second` (must be the session rate) and
+`Engine.max_physics_steps_per_frame` (must be its value at launch) with what the scheduler runs at.
+Every change is recorded with the tick it was seen at (`guards.violations`, `guards.last`, a `guard`
+event). While a knob is off, `time.advance` and `time.step` are refused, and a running one fails,
+with `E_CLOCK_GUARD`; in engine-fixed-step the clock pauses at the next boundary. In realtime mode
+(the game's own driver) the change is recorded but nothing is refused.

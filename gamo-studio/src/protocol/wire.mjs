@@ -54,3 +54,6 @@ export function inRange(v, range) {
   if (op === '^') return ge && x[0] === base[0] && (base[0] !== 0 || x[1] === base[1]);
   return x.join('.') === base.join('.');
 }
+
+/** Error codes a runner may answer with; anything else becomes E_RUNTIME (one list for native and Web). */
+export const RUNNER_ERRORS = Object.freeze(new Set(['E_SCHEMA', 'E_UNKNOWN_COMMAND', 'E_UNSUPPORTED', 'E_SESSION', 'E_RUNTIME', 'E_PATH', 'E_TIMEOUT', 'E_TICK_PAST', 'E_CLOCK_GUARD', 'E_CLOCK_OVERRUN']));

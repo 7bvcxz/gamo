@@ -117,3 +117,13 @@ Details and the finding behind each rule: `REVIEW_STEP04.md`. Tests: `tests/unit
   a command's `level` fixes its side effect exactly (fixture → fixture, authoring → authoring,
   read → read, action/gesture → input or control).
 
+
+## Addendum 3 (Step 08): `E_CLOCK_GUARD`
+
+`E_CLOCK_GUARD` (exit code 5, the session class): the game changed an engine time knob
+(`Engine.time_scale`, the physics rate, `max_physics_steps_per_frame`) under Studio's clock, so an
+advance cannot keep the clock contract (TIME_DOMAINS.md §6). It is distinct from `E_RUNTIME` (the
+runtime failed) and `E_CLOCK_OVERRUN` (the clock fell behind): the game did something the clock
+forbids, and the run is not evidence. Runners may answer with it; one list of runner error codes
+(`RUNNER_ERRORS`, `src/protocol/wire.mjs`) now serves native and Web — before Step 08 the native
+list lacked `E_TICK_PAST`, so a past-tick input surfaced as `E_RUNTIME` natively (fixed, tested).

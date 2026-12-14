@@ -20,10 +20,11 @@ export function register(reg) {
     output: ACK, examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', kind: 'focus', value: false, frames: 120 } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => withMeta((await sessionPort(ctx).request(inp.session, 'env.send', { kind: inp.kind, value: inp.value, tick: inp.tick !== undefined ? Number(inp.tick) : undefined, frames: inp.frames ?? 0 }, { mutation: true })).result, sessionMeta(ctx, inp.session)));
 
-  reg.register({ ...common, id: 'control.seed', version: '1.0.0', summary: 'Test-only: switch a seeded bypass (skip one rule, ignore holds or barriers, skip a tick) so a must-fail control can be shown to fail',
+  reg.register({ ...common, id: 'control.seed', version: '1.0.0', summary: 'Test-only: switch a seeded bypass (skip one rule, ignore holds or barriers, skip a tick, plant an Engine.time_scale) so a must-fail control can be shown to fail',
     side_effect: 'fixture', timeout_ms: 10000, idempotent: true,
-    input: obj({ session: SID, rule: { type: 'string', pattern: '^[a-z_]{1,32}$' }, on: { type: 'boolean' }, tick: { type: 'integer', minimum: 1, 'x-unit': 'ticks' } }, ['session', 'rule']),
+    input: obj({ session: SID, rule: { type: 'string', pattern: '^[a-z_]{1,32}$' }, on: { type: 'boolean' }, tick: { type: 'integer', minimum: 1, 'x-unit': 'ticks' },
+      value: { type: 'number', minimum: 0.001, maximum: 1000, 'x-unit': 'as the rule', description: 'time_scale: the Engine.time_scale to plant (test hooks only; T-CLK-TIMESCALE, T-CLK-GUARD)' } }, ['session', 'rule']),
     output: { type: 'object', required: ['rule', 'on'], properties: { rule: { type: 'string' }, on: { type: 'boolean' } } },
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', rule: 'modal', on: true } }], cli: { positional: ['session'] },
-  }, async (inp, ctx) => withMeta((await sessionPort(ctx).request(inp.session, 'control.seed', { rule: inp.rule, on: inp.on ?? true, tick: inp.tick }, { mutation: true })).result, sessionMeta(ctx, inp.session)));
+  }, async (inp, ctx) => withMeta((await sessionPort(ctx).request(inp.session, 'control.seed', { rule: inp.rule, on: inp.on ?? true, tick: inp.tick, value: inp.value }, { mutation: true })).result, sessionMeta(ctx, inp.session)));
 }

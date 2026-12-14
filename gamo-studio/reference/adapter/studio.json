@@ -28,7 +28,7 @@
     },
     "exact_step": {
       "level": "unsupported",
-      "reason": "engine physics: Godot has no script-level physics step (CLOCK_CONTRACT \u00a76)"
+      "reason": "engine physics: Godot has no script-level physics step (CLOCK_CONTRACT §6)"
     },
     "presentation_binding": {
       "level": "unsupported",
@@ -42,18 +42,23 @@
   "clock_domains": [
     {
       "consumer": "main.tick",
-      "where": "scripts/main.gd _physics_process",
+      "where": "scripts/main.gd:_physics_process",
       "domain": "game"
     },
     {
       "consumer": "player.cooldown, dash_left",
-      "where": "scripts/player.gd _physics_process",
+      "where": "scripts/player.gd:_physics_process",
       "domain": "game"
     },
     {
       "consumer": "coin spin AnimationPlayer",
-      "where": "scripts/main.gd _spin_player",
+      "where": "scripts/main.gd:_spin_player",
       "domain": "presentation-free"
+    },
+    {
+      "consumer": "coin toast (confirmation readable at any speed)",
+      "where": "scripts/toast.gd:*",
+      "domain": "wall-guard"
     }
   ],
   "commands": [],
@@ -117,6 +122,11 @@
       "file": "scripts/main.gd",
       "symbol": "saves",
       "purpose": "projection (I/O counter)"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "toast",
+      "purpose": "the wall-time toast (read-only, outside the state hash)"
     }
   ],
   "hold_reasons": [
@@ -165,6 +175,16 @@
       "where": "scripts/player.gd:_physics_process",
       "class": "rule",
       "note": "modal input gate; dash gesture with a cooldown in game ticks; move_and_slide"
+    },
+    {
+      "where": "scripts/toast.gd:_process",
+      "class": "presentation",
+      "note": "wall-guard toast: hides after 1.5 s of wall time, runs while paused, never changes game state"
+    },
+    {
+      "where": "scripts/toast.gd:show_toast",
+      "class": "presentation",
+      "note": "wall-guard toast: reads the monotonic wall clock when shown"
     }
   ]
 }

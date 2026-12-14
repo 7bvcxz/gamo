@@ -51,6 +51,17 @@ awaits, timers, tweens, clock reads, I/O) must be classified in `frame_loop_inve
 eligibility lint (no wall-clock reads in rules, no `PROCESS_MODE_ALWAYS`, no tree pausing, …;
 T-EFS-LINT). `gstudio adapter.conformance --project <id>` runs the static checks.
 
+## Declaring time (Step 08)
+
+Every place the game reads or drives time must sit in one of the domains of
+`architecture/TIME_DOMAINS.md`. The manifest's `clock_domains` maps sites (`file:function`,
+`file:*`, a scene's `file:NodeName`) to `game`, `presentation-game`, `presentation-free`,
+`wall-guard` or `wall-operational`; `time_exceptions` keeps a forbidden use (for example a debug
+`Engine.time_scale`) with a reason. `gstudio time.lint --project <id>` checks them (it is part of
+`adapter.conformance`); `gstudio time.lint --all` audits every game. Under Studio's clock the runner
+guards `Engine.time_scale` and the physics rate (`E_CLOCK_GUARD`). The reference's coin toast
+(`reference/sandbox/scripts/toast.gd`) is the worked example of a wall-guard consumer.
+
 ## What is not there yet (capability gaps, stated)
 
 - **Adapter-stepped exact mode** (games whose time is a counter Studio steps through a seam, e.g.

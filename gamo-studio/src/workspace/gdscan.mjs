@@ -23,7 +23,7 @@ export function gdFiles(dir) {
 }
 
 /** Split a GDScript file into functions: [{name, start, lines}] (top-level `func` only). */
-function functions(text) {
+export function functions(text) {
   const lines = text.split('\n'); const fns = []; let cur = { name: '<top>', start: 1, lines: [] };
   lines.forEach((l, i) => {
     const m = /^(?:static\s+)?func\s+([A-Za-z_][A-Za-z0-9_]*)/.exec(l);
@@ -72,13 +72,24 @@ const LINT = [
 ];
 
 /** Engine-fixed-step eligibility (CLOCK_CONTRACT §6). `rate` = the --fixed-fps Studio will launch with. */
-export function efsLint(dir, { rate = 60 } = {}) {
+// Rules a site may meet if the adapter declares it outside game time (TIME_DOMAINS.md §5):
+// a wall-guard toast may read the wall clock and run while paused; a game rule may not.
+const NON_GAME_OK = new Set(['wall-clock read', 'process mode ALWAYS / WHEN_PAUSED', 'create_timer without process_always=false', 'tween that runs while paused']);
+
+export function efsLint(dir, { rate = 60, domainOf = null } = {}) {
   const findings = [];
   for (const f of gdFiles(dir)) {
-    fs.readFileSync(path.join(dir, f), 'utf8').split('\n').forEach((l, i) => {
-      if (/^\s*#/.test(l)) return;
-      for (const [rule, re] of LINT) if (re.test(l)) findings.push({ rule, where: `${f}:${i + 1}`, line: l.trim().slice(0, 160) });
-    });
+    for (const fn of functions(fs.readFileSync(path.join(dir, f), 'utf8'))) {
+      for (const [n, l] of fn.lines) {
+        if (/^\s*#/.test(l)) continue;
+        for (const [rule, re] of LINT) {
+          if (!re.test(l)) continue;
+          const d = domainOf ? domainOf(`${f}:${fn.name}`) : null;
+          if (d && d !== 'game' && NON_GAME_OK.has(rule)) continue;   // declared outside game time: the time lint checks it
+          findings.push({ rule, where: `${f}:${n}`, site: `${f}:${fn.name}`, line: l.trim().slice(0, 160) });
+        }
+      }
+    }
   }
   const proj = fs.existsSync(path.join(dir, 'project.godot')) ? fs.readFileSync(path.join(dir, 'project.godot'), 'utf8') : '';
   const tps = Number(/common\/physics_ticks_per_second=(\d+)/.exec(proj)?.[1] ?? 60);

@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { StudioError } from '../core/errors.mjs';
 import { REPO_ROOT, STUDIO_ROOT } from '../core/paths.mjs';
 import { census, unclassified, efsLint, adapterSymbols, namesCheck, ENGINE_API } from './gdscan.mjs';
+import { timeLint, domainOf } from './timelint.mjs';
 
 export function adapterPaths(project) {
   const dir = project.kind === 'studio' ? path.join(REPO_ROOT, path.dirname(project.path), 'adapter') : path.join(STUDIO_ROOT, 'adapters', project.id);
@@ -29,9 +30,11 @@ export function staticConformance(project) {
   const holds = new Set((m.frame_loop_inventory ?? []).filter((e) => e.class === 'hold' || e.class === 'environment').length ? m.hold_reasons : []);
   add('hold reasons are declared with an inventory site', (m.hold_reasons ?? []).every((r) => holds.has(r)), { hold_reasons: m.hold_reasons });
   if ((m.modes ?? []).some((x) => x === 'engine-fixed-step' || x === 'step')) {
-    const lint = efsLint(gameDir, { rate: project.physics_ticks_per_second });
+    const lint = efsLint(gameDir, { rate: project.physics_ticks_per_second, domainOf: (w) => domainOf(m, w) });
     add('T-EFS-LINT the game is eligible for engine-fixed-step', lint.length === 0, { findings: lint });
   }
+  const tl = timeLint(gameDir, m);
+  add('T-CLK-LINT every time site is declared in a time domain (or a documented exception)', tl.ok, { sites: tl.sites, counts: tl.counts, problems: tl.problems, unused_exceptions: tl.unused_exceptions });
   return { project: project.id, manifest: path.relative(REPO_ROOT, a.manifest), manifest_sha256: crypto.createHash('sha256').update(manifestText).digest('hex'),
     verified_source_tree_sha256: m.verified_source_tree_sha256 ?? null, checks, ok: checks.every((c) => c.ok) };
 }

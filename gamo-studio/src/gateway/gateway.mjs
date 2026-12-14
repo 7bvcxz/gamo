@@ -9,6 +9,7 @@ import { studioHome, createRun, finishRun, realUserDirs, watchRealDirs, watchCha
 import { discover } from '../workspace/discover.mjs';
 import { makeSessionCopy, buildIdentity, normaliseLaunch } from '../workspace/sessioncopy.mjs';
 import { efsLint } from '../workspace/gdscan.mjs';
+import { domainOf } from '../workspace/timelint.mjs';
 import { engineIdentity } from '../workspace/engine.mjs';
 import { Lease, processStart, withHeavySlot, HeavyBusy, reapHostLease } from '../workspace/lease.mjs';
 import { newRunId } from '../core/ids.mjs';
@@ -159,7 +160,7 @@ export class Gateway {
       progress('launch', { runtime });
       const adapter = adapterFor(project, this.repo);
       if (mode !== 'realtime') {
-        const lint = efsLint(copyDir, { rate: project.physics_ticks_per_second });
+        const lint = efsLint(copyDir, { rate: project.physics_ticks_per_second, domainOf: (w) => domainOf(adapter?.manifest, w) });   // a declared wall-guard site is not a game rule (TIME_DOMAINS.md §5)
         if (lint.length) throw new StudioError('E_UNSUPPORTED', `${pid} is not eligible for ${mode} (CLOCK_CONTRACT §6): ${lint.map((f) => `${f.rule} at ${f.where}`).join('; ')}`, { findings: lint });
       }
       if (mode !== 'realtime' && !adapter) throw new StudioError('E_UNSUPPORTED', `${pid} has no adapter, so only realtime sessions are possible (adoption: Steps 27–30)`, { project: pid, mode });

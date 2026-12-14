@@ -181,7 +181,7 @@ gstudio daemon.stop
 
 ### `control.seed` (v1.0.0)
 
-Test-only: switch a seeded bypass (skip one rule, ignore holds or barriers, skip a tick) so a must-fail control can be shown to fail.
+Test-only: switch a seeded bypass (skip one rule, ignore holds or barriers, skip a tick, plant an Engine.time_scale) so a must-fail control can be shown to fail.
 
 side effect **fixture** · timeout 10000 ms · idempotent · runs in the daemon · session required
 
@@ -191,6 +191,7 @@ side effect **fixture** · timeout 10000 ms · idempotent · runs in the daemon 
 | `--rule` | string | yes |  |
 | `--on` | boolean |  |  |
 | `--tick` | integer [ticks] |  |  |
+| `--value` | number [as the rule] |  | time_scale: the Engine.time_scale to plant (test hooks only; T-CLK-TIMESCALE, T-CLK-GUARD) |
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_TICK_PAST`, `E_SCHEMA`.
 
@@ -620,9 +621,9 @@ Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
 
 ## time
 
-### `time.advance` (v1.0.0)
+### `time.advance` (v1.1.0)
 
-Advance the session by N ticks, or until a state field meets a condition (checked after every tick), with a tick bound.
+Advance the session by N ticks, or until a state field meets a condition (checked after every tick), with a tick bound; at the session speed, or as fast as possible when paused or in step mode.
 
 side effect **control** · timeout 600000 ms · cancellable · runs in the daemon · session required
 
@@ -633,15 +634,82 @@ side effect **control** · timeout 600000 ms · cancellable · runs in the daemo
 | `--until` | object |  |  |
 | `--max-ticks` | integer [ticks] |  |  |
 
-Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_CANCELLED`.
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_CANCELLED`, `E_CLOCK_GUARD`.
 
 ```
 gstudio time.advance <session> --ticks 600
 ```
 
-### `time.set` (v1.0.0)
+### `time.domains` (v1.0.0)
 
-Set the clock mode (realtime, engine-fixed-step, step) and the speed (num/den or max); re-bases the anchor.
+The time domains (game, presentation, wall) and which one each consumer uses; with a project, the adapter's declarations and the time lint.
+
+side effect **read** · timeout 30000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string |  | project id from workspace.inventory |
+
+Errors: `E_SCHEMA`, `E_UNSUPPORTED`.
+
+```
+gstudio time.domains
+```
+
+### `time.lint` (v1.0.0)
+
+Time-domain lint (a project with an adapter) or audit (any project, or all with --all): wall clock reads, Engine.time_scale, timers, tweens, animation, audio, frame awaits.
+
+side effect **read** · timeout 30000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string |  | project id from workspace.inventory |
+| `--all` | boolean |  | audit every game in the workspace |
+| `--findings` | boolean |  | include every finding, not only problems |
+
+Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
+
+```
+gstudio time.lint --project gamo-studio-reference-sandbox
+gstudio time.lint --all
+```
+
+### `time.pause` (v1.0.0)
+
+Pause game time at the next tick boundary (a Studio pause: holds no game state, keeps the speed); answers with the tick it stopped after.
+
+side effect **control** · timeout 10000 ms · idempotent · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
+
+```
+gstudio time.pause <session>
+```
+
+### `time.resume` (v1.0.0)
+
+Resume game time at the session speed; re-bases the anchor so the paused interval is never caught up.
+
+side effect **control** · timeout 10000 ms · idempotent · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
+
+```
+gstudio time.resume <session>
+```
+
+### `time.set` (v1.1.0)
+
+Set the clock mode (realtime, engine-fixed-step, step) and the speed (a rational: 1, 20, 1/4, 0.5 — or max); re-bases the anchor.
 
 side effect **control** · timeout 10000 ms · idempotent · runs in the daemon · session required
 
@@ -649,7 +717,7 @@ side effect **control** · timeout 10000 ms · idempotent · runs in the daemon 
 |---|---|---|---|
 | `--session` | string | yes |  |
 | `--mode` | "realtime" \| "engine-fixed-step" \| "step" |  |  |
-| `--speed` | string |  | a positive rational (1, 10, 20, 1/2) or max |
+| `--speed` | string |  | N, N/D or a decimal, reduced; numerator and denominator ≤ 10000; 1/1000x … 1000x; or max. 0 is a pause: use time.pause |
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`.
 
@@ -657,9 +725,9 @@ Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`.
 gstudio time.set <session> --mode engine-fixed-step --speed 20
 ```
 
-### `time.state` (v1.0.0)
+### `time.state` (v1.1.0)
 
-The session clock: mode, speed, tick, the game's own clock, holds, debt and effective speed.
+The session clock: mode, requested and effective speed, tick, the game's own clock, pause and holds, debt, simulated and wall elapsed, guards.
 
 side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · session required
 
@@ -668,6 +736,23 @@ side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · 
 | `--session` | string | yes |  |
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
+
+### `time.step` (v1.0.0)
+
+Run exactly N ticks (default 1) from a paused clock or in step mode, as fast as the engine can, then stay paused.
+
+side effect **control** · timeout 600000 ms · cancellable · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--ticks` | integer [ticks] |  |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_CANCELLED`, `E_CLOCK_GUARD`.
+
+```
+gstudio time.step <session> --ticks 1
+```
 
 ## workspace
 

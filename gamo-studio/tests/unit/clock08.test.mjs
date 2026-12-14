@@ -1,0 +1,104 @@
+// Step 08 (#204): the clock's exact arithmetic, the speed grammar, the reference scheduler model,
+// the time-domain lint and the time-domain table (TIME_DOMAINS.md, CLOCK_CONTRACT.md §4, §11).
+import { tmp } from '../helpers/tmp.mjs';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs'; import path from 'node:path';
+import { parseSpeed, targetTicks, targetTicksSplit, simulate, gameSeconds } from '../../src/core/clock.mjs';
+import { timeLint, timeSites, GD_RULES } from '../../src/workspace/timelint.mjs';
+import { DOMAINS, CONSUMERS } from '../../src/features/time/domains.mjs';
+import { STUDIO_ROOT } from '../../src/core/paths.mjs';
+
+test('speed grammar: rationals, decimals, max and pause are parsed exactly and reduced; out-of-range and malformed speeds are refused', () => {
+  const ok = { '1': '1', '20': '20', '1/4': '1/4', '0.25': '1/4', '2.5': '5/2', '3/9': '1/3', '10000/10': '1000', '1/1000': '1/1000', '1000': '1000', '7/3': '7/3', '10.0': '10' };
+  for (const [s, want] of Object.entries(ok)) assert.equal(parseSpeed(s).text, want, s);
+  assert.deepEqual(parseSpeed('max'), { max: true, text: 'max' }); assert.equal(parseSpeed('0').pause, true); assert.equal(parseSpeed('pause').pause, true);
+  for (const bad of ['1001', '1/1001', '20000', '-1', '1/0', '0.00001', 'abc', '', '1/2/3', '1e3', ' ']) assert.throws(() => parseSpeed(bad), RangeError, bad);
+});
+
+test('exact target: the split int64 formula equals BigInt wherever the result fits int64, and the float formula does not', () => {
+  let x = 7n; const rnd = (n) => { x = (x * 6364136223846793005n + 1442695040888963407n) & ((1n << 64n) - 1n); return x % n; };
+  let floatWrong = 0;
+  for (let i = 0; i < 20000; i++) {
+    const e = rnd(1n << 52n); const rate = 1n + rnd(10000n); const num = 1n + rnd(10000n); const den = 1n + rnd(10000n);
+    const exact = targetTicks(e, rate, num, den);
+    if (exact > (1n << 63n) - 1n) continue;
+    assert.equal(targetTicksSplit(e, rate, num, den), exact);
+    if (BigInt(Math.floor(Number(e) * Number(rate) * Number(num) / (Number(den) * 1e6))) !== exact) floatWrong++;
+  }
+  assert.ok(floatWrong > 0, 'float arithmetic is exact on every vector: the control proves nothing');
+  // one third of a second is never rounded into or out of a tick
+  assert.equal(targetTicks(1000000, 60, 1, 3), 20n); assert.equal(targetTicks(999999, 60, 1, 3), 19n); assert.equal(targetTicks(16667, 60, 1, 1), 1n); assert.equal(targetTicks(16666, 60, 1, 1), 0n);
+});
+
+test('reference scheduler: no drift over a simulated day at 1/3 and 20x; a pause runs and owes nothing; resume and speed changes never catch up', () => {
+  const frames = (from, to, step) => { const out = []; for (let t = from; t < to; t += step) out.push({ at_us: t, kind: 'frame' }); return out; };
+  const day = 86400e6; const third = simulate(frames(0, day, 33333), { speed: '1/3' });   // 30 frames a second, 20 ticks due a second
+  assert.equal(third.executed, String(targetTicks(Math.floor((day - 1) / 33333) * 33333, 60, 1, 3)), 'every due tick ran by the last frame of the day, none early');
+  // 20x with an engine faster than due ticks: one tick per frame, never ahead of the target
+  const r = simulate(frames(0, 10e6, 500), { speed: '20' }); assert.equal(r.executed, String(targetTicks(10e6 - 500, 60, 20, 1)));
+  const ev = [...frames(0, 1e6, 1000), { at_us: 1e6, kind: 'pause' }, ...frames(1e6 + 1, 3e6, 1000), { at_us: 3e6, kind: 'resume' }, ...frames(3e6, 4e6, 1000)];
+  const p = simulate(ev, { speed: '1' });
+  const during = p.frames.filter((f) => BigInt(f.at_us) > 1000000n && BigInt(f.at_us) < 3000000n);
+  assert.ok(during.every((f) => !f.ran), 'no tick while paused');
+  assert.equal(p.executed, String(targetTicks(999000, 60, 1, 1) * 2n), 'one second before, one after, no catch-up for the two paused seconds');
+  const s = simulate([...frames(0, 1e6, 1000), { at_us: 1e6, kind: 'speed', speed: '20' }, ...frames(1e6, 2e6, 1000)], { speed: '1' });
+  assert.ok(Number(s.executed) <= 60 + 1200, s.executed);
+  assert.deepEqual(gameSeconds(2406, 60), { num: '401', den: '10', text: '401/10' }); assert.equal(gameSeconds(120, 60).text, '2');
+});
+
+const write = (dir, rel, text) => { fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true }); fs.writeFileSync(path.join(dir, rel), text); };
+function seededGame() {
+  const d = tmp('gs-tl-'); write(d, 'project.godot', 'config_version=5\n');
+  write(d, 'rules.gd', [
+    'extends Node', 'func _physics_process(_d):', '\tvar w = Time.get_ticks_msec()', '\tEngine.time_scale = 2.0', '\tEngine.physics_ticks_per_second = 30', '\tOS.delay_msec(5)',
+    'func timers():', '\tget_tree().create_timer(1.0).timeout.connect(func(): pass)', '\tvar t = Timer.new()', '\tvar tw = create_tween()', '\tvar ap = AnimationPlayer.new()', '\tvar p = GPUParticles2D.new()',
+    '\tvar a = AudioStreamPlayer.new()', '\tawait get_tree().process_frame', '\tprocess_mode = Node.PROCESS_MODE_ALWAYS', '\tget_tree().paused = true', '\t# Time.get_ticks_usec() in a comment is not a site', '\tvar ok = Engine.time_scale == 1.0',
+  ].join('\n'));
+  write(d, 'scene.tscn', '[gd_scene format=3]\n[node name="Root" type="Node2D"]\n[node name="Blink" type="Timer" parent="."]\n[node name="Spark" type="CPUParticles2D" parent="."]\n[node name="Menu" type="Control" parent="."]\nprocess_mode = 3\n');
+  write(d, 'fx.gdshader', 'shader_type canvas_item;\nvoid fragment() { COLOR.a = sin(TIME); } // TIME\n');
+  return d;
+}
+
+test('T-CLK-LINT: every rule finds its seeded site (and nothing in comments or comparisons); in audit mode nothing is judged', () => {
+  const d = seededGame(); const sites = timeSites(d);
+  const rules = new Set(sites.map((s) => s.rule));
+  for (const [rule] of GD_RULES) assert.ok(rules.has(rule), `rule ${rule} found nothing`);
+  for (const r of ['timer_node', 'particles', 'process_always', 'shader_time']) assert.ok(sites.some((s) => s.rule === r && /\.(tscn|gdshader)/.test(s.where)), `${r} in a scene or shader`);
+  assert.equal(sites.filter((s) => s.rule === 'wall_read').length, 1, 'the commented read is not a site');
+  assert.equal(sites.filter((s) => s.rule === 'time_scale_write').length, 1, 'a comparison is not a write');
+  const audit = timeLint(d); assert.equal(audit.mode, 'audit'); assert.equal(audit.ok, null); assert.equal(audit.problems.length, 0);
+});
+
+test('T-CLK-LINT: undeclared, misdeclared and forbidden sites fail; declarations and reasoned exceptions pass; an exception that matches nothing fails', () => {
+  const d = seededGame();
+  const lint = (m) => timeLint(d, m);
+  const none = lint({ clock_domains: [] });
+  assert.equal(none.ok, false);
+  assert.ok(none.problems.some((p) => p.rule === 'wall_read' && p.status === 'unclassified'));
+  assert.ok(none.problems.some((p) => p.rule === 'time_scale_write' && p.status === 'forbidden'));
+  const asGame = lint({ clock_domains: [{ consumer: 'x', where: 'rules.gd:_physics_process', domain: 'game' }] });
+  assert.ok(asGame.problems.some((p) => p.rule === 'wall_read' && p.status === 'misclassified'), 'a wall read declared as game time');
+  const full = {
+    clock_domains: [{ consumer: 'a', where: 'rules.gd:_physics_process', domain: 'wall-operational' }, { consumer: 'b', where: 'rules.gd:timers', domain: 'presentation-free' },
+      { consumer: 'c', where: 'scene.tscn:*', domain: 'presentation-free' }, { consumer: 'd', where: 'fx.gdshader:*', domain: 'presentation-free' }],
+    time_exceptions: [{ where: 'rules.gd:_physics_process', rule: 'time_scale_write', reason: 'seeded fixture: proves an exception is honoured' },
+      { where: 'rules.gd:_physics_process', rule: 'engine_rate_write', reason: 'seeded fixture: proves an exception is honoured' },
+      { where: 'rules.gd:_physics_process', rule: 'os_delay', reason: 'seeded fixture: proves an exception is honoured' },
+      { where: 'rules.gd:timers', rule: 'tree_pause', reason: 'seeded fixture: a tree pause outside game declarations' }] };
+  const r = lint(full); assert.deepEqual(r.problems, []); assert.equal(r.ok, true, JSON.stringify(r.unused_exceptions));
+  const stale = structuredClone(full); stale.time_exceptions.push({ where: 'gone.gd:f', rule: 'os_delay', reason: 'a site that no longer exists anywhere' });
+  assert.equal(lint(stale).ok, false, 'an exception matching no site fails');
+});
+
+test('the reference adapter passes the time lint with its declarations; the manifest schema accepts them', () => {
+  const m = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'reference', 'adapter', 'studio.json'), 'utf8'));
+  const r = timeLint(path.join(STUDIO_ROOT, 'reference', 'sandbox'), m);
+  assert.equal(r.ok, true, JSON.stringify(r.problems)); assert.ok(r.findings.some((f) => f.where === 'scripts/toast.gd:show_toast' && f.domain === 'wall-guard'));
+});
+
+test('TIME_DOMAINS.md names every domain and every consumer of the machine-readable table', () => {
+  const doc = fs.readFileSync(path.join(STUDIO_ROOT, 'architecture', 'TIME_DOMAINS.md'), 'utf8');
+  for (const d of Object.keys(DOMAINS)) assert.ok(doc.includes(`\`${d}\``), d);
+  for (const c of CONSUMERS) { assert.ok(doc.includes(`| ${c.consumer} | ${c.domain} |`), c.consumer); assert.ok(Object.hasOwn(DOMAINS, c.domain), c.domain); }
+});

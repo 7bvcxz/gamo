@@ -207,3 +207,49 @@ equal hashes; an unrecorded one injected during replay is the first divergence a
 5. `realtime` mode may drop ticks (it is the game's production driver); its runs are labelled
    `realtime` and are never used as evidence of equivalence except as the T-LOOP-EQUIV reference,
    where the recorded applied-input ticks make the comparison exact.
+
+## 11. Step 08 hardening: the commands, exact arithmetic and the committed tick
+
+Added at Step 08 (#204); where §4–§6 said less, this section is normative. Time domains around the
+game clock are in `TIME_DOMAINS.md`.
+
+- **Commands.** `time.state` (inspect), `time.set` (mode and speed), `time.pause`, `time.resume`,
+  `time.step` and `time.advance`; every answer carries the tick, the game's own clock, requested and
+  effective speed (segment, window, session), debt, simulated time (game seconds as a reduced
+  rational) and wall time (running, paused, held), and the guard state (TIME_DOMAINS.md §3).
+- **Speed** is a reduced rational `num/den` with numerator and denominator ≤ 10,000, between 1/1000x
+  and 1000x, written `N`, `N/D` or as a decimal (`0.25` = 1/4); or `max` (one tick per engine
+  iteration, as fast as the engine runs). Speed 0 is not a speed: it is `time.pause`. The gateway
+  (`src/core/clock.mjs` `parseSpeed`) and the runner (`parse_speed`) accept exactly the same
+  grammar (T-CLK-ACCUM compares them).
+- **Exact target.** `target = floor(elapsed_us × rate × num / (den × 10^6))` is computed in integers
+  (`target_ticks`: `(e / D) × R + ((e mod D) × R) / D` with `R = rate·num`, `D = den·10^6`), exact
+  wherever the result fits int64 — a session of decades. Floating point is wrong on ~4.6 % of random
+  vectors (T-CLK-ACCUM: 139 of 3011), so it is never used.
+- **The committed tick.** At the end of iteration N the runner decides whether iteration N+1 runs a
+  tick, and if so applies that tick's inputs (CLOCK §5, the gesture probe). That decision is final:
+  iteration N+1 runs the committed tick even if a re-base (a speed change, a resume) happens in
+  between — the re-base makes it the new anchor's first tick. Before Step 08 a re-base between the
+  two discarded the decision and the tick ran later, after its just-pressed edge had passed: under a
+  storm of `time.set` every dash was lost (T-CLK-COMMIT, revert-proven).
+- **Pause** (`time.pause`) is a Studio pause, not a hold: it takes effect at the next tick boundary
+  (a tick already committed still runs) and is answered at the end of that iteration with
+  `paused_at_tick`, which is final. While paused no tick runs and no debt accrues; the engine keeps
+  iterating (wall-guard nodes such as an accessibility toast keep their wall time). Pause is offered
+  in engine-fixed-step and step modes; in realtime the game's own driver owns time (`E_UNSUPPORTED`).
+- **Resume** re-bases the anchor: the paused interval is never caught up (T-CLK-PAUSE; without the
+  re-base 1,875 ticks ran in the first 252 ms).
+- **Advance** (`time.advance N | until`) runs at the session speed and **ends paused at exactly its
+  last tick** in engine-fixed-step (`paused_at_tick` = `tick`), answered at the end of the iteration
+  of its last tick; an advance started from a paused clock re-bases first. In step mode it runs as
+  fast as the engine can. `until` that already holds is answered at once with `until_met_at_tick`.
+  **Step** (`time.step N`) runs exactly N ticks as fast as the engine can and stays paused; it needs
+  a paused clock or step mode (`E_SESSION` otherwise). A free-running clock is `time.resume`.
+- **Guard.** `Engine.time_scale`, the physics rate and `max_physics_steps_per_frame` belong to
+  Studio under its clock (TIME_DOMAINS.md §6, `E_CLOCK_GUARD`).
+- Tests (all on the reference, `tests/integration/clock.test.mjs`): **T-CLK-ACCUM**, **T-CLK-RATE**
+  (exact counts at 1/4, 1, 2, 5, 10, 20x and max; effective speed within 10 %), **T-CLK-PAUSE**,
+  **T-CLK-TRANSITION** and **T-CLK-ORDER** (speed changes and pauses mid-action give the step-mode
+  hash and the same (tick, seq) events), **T-CLK-COMMIT**, **T-CLK-DOMAIN**, **T-CLK-SYSTIME**,
+  **T-CLK-TIMESCALE**, **T-CLK-GUARD**, restart from tick 0; unit: the speed grammar, the BigInt
+  model (`simulate`: no drift over a simulated day at 1/3x), T-CLK-LINT.

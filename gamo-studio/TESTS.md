@@ -153,6 +153,28 @@ Run: unit (`unit/sdk07`) and `node --test --test-concurrency=1 tests/integration
 | Web execution point (integration/web; Step 05 BLOCKER) | `window.__gamoStudioRunner.post` returns without answering: the JavaScript callback only enqueues, the runner answers from its own frame | an answer inside the JavaScript call |
 
 
+## Step 08 — Universal game clock and explicit time domains
+
+Run: unit (`unit/clock08`) and `node --test --test-concurrency=1 tests/integration/clock.test.mjs`
+(real Godot sessions of the reference; about 2 minutes). Normative: `architecture/TIME_DOMAINS.md`,
+`architecture/CLOCK_CONTRACT.md` §11. Mutations that each of these catches:
+`~/Workspace/gamo-studio-artifacts/step08/mutations.txt`.
+
+| Test | Protects | Fails when |
+|---|---|---|
+| speed grammar (unit/clock08) | N, N/D, decimals, max, pause; reduced; ≤ 10,000; 1/1000x–1000x | a malformed or out-of-range speed is accepted |
+| exact target, reference scheduler (unit/clock08) | the split int64 formula = BigInt wherever it fits int64 (float is not); no drift over a simulated day at 1/3x; pause runs and owes nothing; resume and speed changes never catch up | any difference |
+| T-CLK-LINT (unit/clock08) | every lint rule finds its seeded site (scripts, scenes, shaders; not comments or comparisons); undeclared, misdeclared and forbidden sites fail; reasoned exceptions pass; an exception that matches nothing fails; the reference passes | a planted defect passes |
+| TIME_DOMAINS.md (unit/clock08) | the document names every domain and consumer of `time.domains` | the two drift apart |
+| T-CLK-ACCUM (integration/clock) | the runner's own `target_ticks` and `parse_speed` equal `clock.mjs` on 3,000 vectors incl. int64 extremes; the float formula is wrong on some (control) | the float formula (mutation: 139 of 3011 differ) |
+| T-CLK-RATE | exact tick counts (scheduler and the game's own counter) at 1/4, 1, 2, 5, 10, 20x and max; effective speed within 10 %; an advance ends paused at its last tick; the §4 identity at 20x | an advance that keeps running (mutation) |
+| T-CLK-PAUSE | pause at a final boundary; no tick and no debt while paused while the engine keeps iterating; step runs exact ticks and stays paused; resume never catches up; no pause in realtime; no step while running | resume without re-base (mutation: 1,875 ticks in 252 ms) |
+| T-CLK-TRANSITION, T-CLK-ORDER | speed changes (1, 20, 1/2, 10, 5) and pauses during holds and dashes give the step-mode hash and the same (tick, seq) events at tick 400 | any difference |
+| T-CLK-COMMIT | a re-base right after a committed tick never drops its input edge: 10 dashes under hundreds of `time.set` | the pre-Step-08 decision (mutation: no dash at all) |
+| T-CLK-DOMAIN, T-CLK-SYSTIME | the wall-guard toast lasts 1.5 s of wall time at 1x (≈90 ticks) and 20x (≈1,800 ticks) and hides while paused at the paused tick; the dash cooldown is 30 ticks at both; the game's system clock is the host's | the toast or the cooldown follows the wrong clock |
+| T-CLK-TIMESCALE | `Engine.time_scale = 20` keeps ~60 game ticks per wall second and moves 20× per tick: a different outcome than exact 20x (x 292 vs 150) | time_scale gives the exact outcome (then TIME_DOMAINS.md §1 rule 3 is wrong) |
+| T-CLK-GUARD | a time_scale change under engine-fixed-step is recorded with its tick and refuses/fails the advance (`E_CLOCK_GUARD`); undone, the run continues; an unseeded run records none | the guard switched off (mutation) |
+| restart | a restarted session starts at tick 0 = game clock 0, attached once | a tick before attach |
+
 ## Not yet built
-Everything from Step 07 onward (SDK clock and adapters, reference vertical slice, …).
-See `architecture/ROADMAP.md`.
+Steps 09 onward. See `architecture/ROADMAP.md`.

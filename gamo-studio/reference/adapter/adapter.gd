@@ -48,6 +48,15 @@ func project(select: String) -> Dictionary:
 	}
 	if select == "" or select == "all":
 		return all
+	if select == "wall" or select.begins_with("wall."):
+		# wall-domain presentation (TIME_DOMAINS.md): readable, never part of the state hash
+		var t: Label = game.toast
+		var wall := {"toast_visible": t.visible, "toasts_shown": t.shown, "last_shown_ms": t.last_shown_ms, "last_hidden_ms": t.last_hidden_ms,
+			"last_shown_tick": t.last_shown_tick, "last_hidden_tick": t.last_hidden_tick}
+		if select == "wall":
+			return {"value": wall}
+		var k := select.substr(5)
+		return {"value": wall[k]} if wall.has(k) else {"error": "no field %s" % select}
 	var cur: Variant = all
 	for part in select.split("."):
 		if cur is Dictionary and (cur as Dictionary).has(part):

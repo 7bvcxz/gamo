@@ -3,6 +3,25 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 08 — Universal game clock and explicit time domains (#204) — 2026-12-14
+
+- Built: exact rational speeds (1/1000x–1000x, decimals, `max`; 0 is a pause) with integer target
+  arithmetic shared by gateway and runner; `time.pause`/`resume`/`step` (pause at a final tick
+  boundary, resume re-bases, step runs exact ticks and stays paused); an engine-fixed-step advance
+  ends paused at its last tick; the committed-tick rule (a re-base never drops a committed tick's
+  input edge — a Step 07 defect found while building this); every clock answer reports game,
+  requested/effective (segment, window, session) and wall time, debt and guards.
+- Time domains: `architecture/TIME_DOMAINS.md` (game, presentation-game, presentation-free,
+  wall-guard, wall-operational; 21 consumers incl. audio playback and accessibility policy),
+  `gstudio time.domains`; the time-domain lint `gstudio time.lint` (part of adapter conformance)
+  with documented exceptions; the audit of every game `architecture/audit/time-domains.md`
+  (Motorio's debug speed is `Engine.time_scale`); the SDK guard (`E_CLOCK_GUARD`).
+- The reference gained a wall-guard toast (1.5 s of wall time: ~90 ticks at 1x, ~1,800 at 20x).
+- Verified: unit 110, integration clock 9 + slice 10 (+ web 4 earlier in the day) on this host;
+  7 mutations each caught (`~/Workspace/gamo-studio-artifacts/step08/mutations.txt`).
+  `Engine.time_scale = 20` measured: 60.8 game ticks per wall second, a different outcome.
+- Next: independent review of Steps 07 and 08, then Step 09 (scheduler hardening).
+
 ## Steps 04–07 — 2026-12-14 (status at this commit)
 
 - **Step 04 (#200) typed command registry** — closed with this commit. Review: met after

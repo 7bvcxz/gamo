@@ -63,3 +63,4 @@ superseded by ADAPTER_CONTRACT §6 and §8: every result of a session on a stale
 | T-GW-ADMIT | gateway `heavy-job admission is host-wide …`, unit protocol (memory floor) |
 | T-ART-IMMUT | unit review04 `M6/L5` (write-once, read-only), gateway (tampered artifact refused) |
 | T-CLK-NODROP, T-CLK-HOLD, T-PHY-STEP | `tests/integration/slice.test.mjs` |
+| T-CLK-EFF, T-CLK-DOMAIN (T-05) | `tests/integration/clock.test.mjs` (T-CLK-RATE: effective speed from executed ticks over wall; T-CLK-DOMAIN, T-CLK-SYSTIME, T-CLK-TIMESCALE, T-CLK-GUARD), `tests/unit/clock08.test.mjs` (T-CLK-LINT) |

@@ -6,10 +6,9 @@ import { EventEmitter } from 'node:events';
 import crypto from 'node:crypto';
 import { chromium } from 'playwright';
 import { StudioError } from '../core/errors.mjs';
-import { checkHello, PROTOCOL_VERSION } from '../protocol/wire.mjs';
+import { checkHello, PROTOCOL_VERSION, RUNNER_ERRORS } from '../protocol/wire.mjs';
 import { serveDir } from './web.mjs';
 
-const ERRS = new Set(['E_SCHEMA', 'E_UNKNOWN_COMMAND', 'E_UNSUPPORTED', 'E_SESSION', 'E_RUNTIME', 'E_PATH', 'E_TIMEOUT', 'E_TICK_PAST']);
 
 export class WebSession extends EventEmitter {
   constructor({ id, build, mode = 'realtime', fixedFps = null, viewport = '640x360', testHooks = false, gameCommit = '', helloTimeoutMs = 90000 }) {
@@ -61,7 +60,7 @@ export class WebSession extends EventEmitter {
     if (m.type === 'res') {
       const p = this.pending.get(m.id); if (!p) return;
       this.pending.delete(m.id); clearTimeout(p.timer);
-      if (m.ok) p.ok(m.result); else p.no(new StudioError(ERRS.has(m.error?.code) ? m.error.code : 'E_RUNTIME', `runner: ${m.error?.message}`, { runner_error: m.error }));
+      if (m.ok) p.ok(m.result); else p.no(new StudioError(RUNNER_ERRORS.has(m.error?.code) ? m.error.code : 'E_RUNTIME', `runner: ${m.error?.message}`, { runner_error: m.error }));
     }
   }
 

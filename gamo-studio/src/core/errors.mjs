@@ -10,6 +10,7 @@ export const ERROR_CODES = Object.freeze({
   E_REVISION: 'the target changed since the revision the caller named',
   E_TICK_PAST: 'an input was addressed to a tick that has already run',
   E_CLOCK_OVERRUN: 'the clock fell behind further than the session policy allows',
+  E_CLOCK_GUARD: 'the game changed an engine time knob (Engine.time_scale, the physics rate) under Studio\'s clock',
   E_VERSION: 'incompatible registry, protocol, SDK or adapter version',
   E_PATH: 'a path is outside the allowed roots',
   E_RUNTIME: 'the game runtime failed',
@@ -22,7 +23,7 @@ export const EXIT_CODES = Object.freeze({ ok: 0, failed: 1,
   E_CHECK_FAILED: 1, E_REVISION: 1, E_CANCELLED: 1,
   E_SCHEMA: 2, E_UNKNOWN_COMMAND: 2, E_VERSION: 2, E_PATH: 2, E_TICK_PAST: 2,
   E_UNSUPPORTED: 3, E_PERMISSION: 4,
-  E_SESSION: 5, E_RUNTIME: 5, E_CLOCK_OVERRUN: 5,
+  E_SESSION: 5, E_RUNTIME: 5, E_CLOCK_OVERRUN: 5, E_CLOCK_GUARD: 5,
   E_TIMEOUT: 6, E_INTERNAL: 10 });
 
 export class StudioError extends Error {

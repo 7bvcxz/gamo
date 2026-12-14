@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { EventEmitter } from 'node:events';
 import { gameEnv, killGroup } from '../core/proc.mjs';
 import { StudioError } from '../core/errors.mjs';
-import { encode, LineDecoder, checkHello, PROTOCOL_VERSION } from '../protocol/wire.mjs';
+import { encode, LineDecoder, checkHello, PROTOCOL_VERSION, RUNNER_ERRORS } from '../protocol/wire.mjs';
 import { scanLog } from './godot.mjs';
 
 export const RUNNER = fileURLToPath(new URL('../../sdk/godot/studio/runner.gd', import.meta.url));
@@ -92,7 +92,7 @@ export class NativeSession extends EventEmitter {
       if (m.id === null || m.id === undefined) { this.malformed++; this.emit('malformed', { reason: 'runner reported a malformed message', error: m.error }); return; }
       const p = this.pending.get(m.id); if (!p) return;
       this.pending.delete(m.id); clearTimeout(p.timer);
-      if (m.ok) p.ok(m.result); else p.no(new StudioError(m.error?.code in ERRS ? m.error.code : 'E_RUNTIME', `runner: ${m.error?.message}`, { runner_error: m.error }));
+      if (m.ok) p.ok(m.result); else p.no(new StudioError(RUNNER_ERRORS.has(m.error?.code) ? m.error.code : 'E_RUNTIME', `runner: ${m.error?.message}`, { runner_error: m.error }));
     }
   }
 
@@ -145,4 +145,3 @@ export class NativeSession extends EventEmitter {
     return this.exit;
   }
 }
-const ERRS = { E_SCHEMA: 1, E_UNKNOWN_COMMAND: 1, E_UNSUPPORTED: 1, E_SESSION: 1, E_RUNTIME: 1, E_PATH: 1, E_TIMEOUT: 1 };

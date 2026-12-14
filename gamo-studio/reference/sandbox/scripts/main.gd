@@ -4,7 +4,9 @@ extends Node2D
 ## pause, no RNG (CLOCK_CONTRACT §6 eligibility). Rules (the frame-loop inventory in
 ## reference/adapter/studio.json): menu toggle (gesture), modal input gate (player), dash with a
 ## cooldown (gesture + game-tick timer), coin pickup (Area2D signal -> event -> HUD), focus hold
-## (environment), level exit (save + deferred scene change), coin spin (AnimationPlayer, presentation).
+## (environment), level exit (save + deferred scene change), coin spin (AnimationPlayer, presentation),
+## a coin toast that lasts 1.5 s of WALL time (wall-guard; scripts/toast.gd). The toast is the one
+## wall-clock read, declared outside game time.
 
 @export var level := 1
 
@@ -28,6 +30,7 @@ var saves := 0
 var dashes_before := 0
 var player: CharacterBody2D
 var hud: Label
+var toast: Label
 
 func _ready() -> void:
 	_ensure_actions()
@@ -95,6 +98,11 @@ func _build() -> void:
 	hud = Label.new()
 	hud.position = Vector2(14, 12)
 	layer.add_child(hud)
+	toast = preload("res://scripts/toast.gd").new()
+	toast.name = "Toast"
+	toast.main = self
+	toast.position = Vector2(14, 36)
+	layer.add_child(toast)
 	add_child(layer)
 	_refresh_hud()
 
@@ -145,6 +153,7 @@ func _on_coin(_body: Node2D, coin: Area2D) -> void:
 	_event("coin", {"name": String(coin.name), "coins": coins})
 	coin.queue_free()
 	_refresh_hud()
+	toast.show_toast("+1 coin")
 
 func _on_exit(_body: Node2D) -> void:
 	if changing or coins < _coins_needed():

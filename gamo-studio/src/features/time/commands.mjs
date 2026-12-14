@@ -1,42 +1,132 @@
-// time.* (Step 07; hardened in 08–09): the session clock — CLOCK_CONTRACT.md is normative.
+// time.* (Steps 07–08): the session clock and the time domains — CLOCK_CONTRACT.md and
+// TIME_DOMAINS.md are normative.
+import fs from 'node:fs';
+import path from 'node:path';
 import { withMeta } from '../../registry/registry.mjs';
+import { StudioError } from '../../core/errors.mjs';
 import { SID, TICK, obj, sessionPort, sessionMeta } from '../../core/sessionargs.mjs';
+import { parseSpeed } from '../../core/clock.mjs';
+import { DOMAINS, CONSUMERS, SYSTEM_TIME, TIME_SCALE } from './domains.mjs';
+import { timeLint } from '../../workspace/timelint.mjs';
+import { adapterPaths } from '../../workspace/conformance.mjs';
+import { REPO_ROOT } from '../../core/paths.mjs';
+import { discover } from '../../workspace/discover.mjs';
 
+const MS = { type: 'string', format: 'int64', pattern: '^(0|-?[1-9][0-9]{0,18})$', 'x-unit': 'ms' };
+const SPEED_X = { type: 'number', 'x-unit': 'x realtime' };
 const CLOCK = { type: 'object', required: ['mode', 'tick', 'held'], properties: {
-  mode: { type: 'string' }, speed: { type: 'string' }, rate_hz: { type: 'integer', 'x-unit': 'hz' }, tick: TICK, game_clock: { type: ['string', 'null'] },
+  mode: { type: 'string' }, speed: { type: 'string', description: 'the requested speed, reduced (1, 20, 1/4, max)' }, requested_speed: { type: 'string' }, rate_hz: { type: 'integer', 'x-unit': 'hz' }, tick: TICK, game_clock: { type: ['string', 'null'] },
+  paused: { type: 'boolean', description: 'a Studio pause (time.pause), distinct from a game hold' }, paused_at_tick: { type: ['string', 'null'] },
   held: { type: 'object', properties: { reasons: { type: 'array' }, frames: { type: 'integer', 'x-unit': 'frames' }, ticks_while_held: { type: 'integer', 'x-unit': 'ticks' } } },
-  debt_ticks: { type: 'string' }, debt_rebased_ticks_total: { type: 'string' }, effective_speed: { type: 'number', 'x-unit': 'x realtime' }, clock_mismatches: { type: 'integer', 'x-unit': 'ticks' },
+  debt_ticks: { type: 'string' }, debt_rebased_ticks_total: { type: 'string' },
+  effective_speed: { ...SPEED_X, description: 'executed ticks since the anchor (the last speed change, resume or hold end) / wall time / rate' },
+  effective_speed_session: { ...SPEED_X, description: 'all executed ticks / wall time outside pauses and holds / rate' },
+  effective_speed_window: { ...SPEED_X, description: 'over the last second' },
+  target_ticks_since_anchor: { type: ['string', 'null'] }, executed_since_anchor: { type: 'string' },
+  simulated: { type: 'object', properties: { ticks: TICK, seconds: { type: 'string', description: 'game seconds as a reduced rational (ticks / rate)' } } },
+  wall: { type: 'object', properties: { since_attach_ms: MS, running_ms: MS, paused_ms: MS, held_ms: MS, unix_ms: MS } },
+  guards: { type: 'object', properties: { violations: { type: 'integer', 'x-unit': 'changes' }, last: { type: ['object', 'null'] }, time_scale: { type: 'number', 'x-unit': 'ratio' } } },
+  clock_mismatches: { type: 'integer', 'x-unit': 'ticks' },
   barriers: { type: 'integer', 'x-unit': 'frames' }, attach_count: { type: 'integer', 'x-unit': 'attaches' }, pending_inputs: { type: 'integer', 'x-unit': 'inputs' },
-  executed_in_request: { type: 'string' }, stopped_by: { type: 'string' } } };
+  executed_in_request: { type: 'string' }, stopped_by: { type: 'string' },
+  request: { type: 'object', properties: { ticks: TICK, from_tick: TICK, wall_ms: { type: 'number', 'x-unit': 'ms' }, effective_speed: SPEED_X } } } };
 const common = { capability: 'time', stateful: true, session: 'required', errors: ['E_SESSION', 'E_RUNTIME', 'E_UNSUPPORTED'] };
+const EX = 'session-20261214T000000000Z-abcdef';
+
+async function advance(inp, ctx, extra) {
+  const p = sessionPort(ctx);
+  const stop = () => p.request(inp.session, 'clock.stop').catch(() => {});
+  ctx.signal?.addEventListener('abort', stop, { once: true });
+  try {
+    const r = await p.request(inp.session, 'clock.advance', { ticks: inp.ticks, until: inp.until, max_ticks: inp.max_ticks, ...extra }, { mutation: true, timeoutMs: 590000 });
+    return withMeta(r.result, sessionMeta(ctx, inp.session, { tick: r.result.tick }));
+  } finally { ctx.signal?.removeEventListener('abort', stop); }
+}
 
 export function register(reg) {
-  reg.register({ ...common, id: 'time.state', version: '1.0.0', summary: 'The session clock: mode, speed, tick, the game\'s own clock, holds, debt and effective speed',
+  reg.register({ ...common, id: 'time.state', version: '1.1.0', summary: 'The session clock: mode, requested and effective speed, tick, the game\'s own clock, pause and holds, debt, simulated and wall elapsed, guards',
     side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ session: SID }, ['session']), output: CLOCK,
-    examples: [{ input: { session: 'session-20261214T000000000Z-abcdef' } }], cli: { positional: ['session'] },
+    examples: [{ input: { session: EX } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => withMeta(await sessionPort(ctx).request(inp.session, 'clock.state'), sessionMeta(ctx, inp.session)));
 
-  reg.register({ ...common, id: 'time.set', version: '1.0.0', summary: 'Set the clock mode (realtime, engine-fixed-step, step) and the speed (num/den or max); re-bases the anchor',
+  reg.register({ ...common, id: 'time.set', version: '1.1.0', summary: 'Set the clock mode (realtime, engine-fixed-step, step) and the speed (a rational: 1, 20, 1/4, 0.5 — or max); re-bases the anchor',
     side_effect: 'control', timeout_ms: 10000, idempotent: true, errors: [...common.errors, 'E_SCHEMA'],
-    input: obj({ session: SID, mode: { enum: ['realtime', 'engine-fixed-step', 'step'] }, speed: { type: 'string', pattern: '^([1-9][0-9]{0,4}(/[1-9][0-9]{0,4})?|max)$', description: 'a positive rational (1, 10, 20, 1/2) or max' } }, ['session']),
-    output: CLOCK, examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', mode: 'engine-fixed-step', speed: '20' }, cli: 'gstudio time.set <session> --mode engine-fixed-step --speed 20' }], cli: { positional: ['session'] },
-  }, async (inp, ctx) => withMeta((await sessionPort(ctx).request(inp.session, 'clock.set', { mode: inp.mode, speed: inp.speed }, { mutation: true })).result, sessionMeta(ctx, inp.session)));
+    input: obj({ session: SID, mode: { enum: ['realtime', 'engine-fixed-step', 'step'] }, speed: { type: 'string', pattern: '^([0-9]{1,10}(/[1-9][0-9]{0,9})?|[0-9]{1,6}\\.[0-9]{1,4}|max)$', description: 'N, N/D or a decimal, reduced; numerator and denominator ≤ 10000; 1/1000x … 1000x; or max. 0 is a pause: use time.pause' } }, ['session']),
+    output: CLOCK, examples: [{ input: { session: EX, mode: 'engine-fixed-step', speed: '20' }, cli: 'gstudio time.set <session> --mode engine-fixed-step --speed 20' }, { input: { session: EX, speed: '1/4' } }], cli: { positional: ['session'] },
+  }, async (inp, ctx) => {
+    let speed = inp.speed;
+    if (speed !== undefined) {
+      let sp; try { sp = parseSpeed(speed); } catch (e) { throw new StudioError('E_SCHEMA', e.message, { speed }); }
+      if (sp.pause) throw new StudioError('E_SCHEMA', 'speed 0 is a pause: use time.pause (it keeps the speed for time.resume)', { hint: 'gstudio time.pause <session>' });
+      speed = sp.text;
+    }
+    return withMeta((await sessionPort(ctx).request(inp.session, 'clock.set', { mode: inp.mode, speed }, { mutation: true })).result, sessionMeta(ctx, inp.session));
+  });
 
-  reg.register({ ...common, id: 'time.advance', version: '1.0.0', summary: 'Advance the session by N ticks, or until a state field meets a condition (checked after every tick), with a tick bound',
-    side_effect: 'control', timeout_ms: 600000, cancellable: true, idempotent: false, errors: [...common.errors, 'E_SCHEMA', 'E_CANCELLED'],
+  reg.register({ ...common, id: 'time.pause', version: '1.0.0', summary: 'Pause game time at the next tick boundary (a Studio pause: holds no game state, keeps the speed); answers with the tick it stopped after',
+    side_effect: 'control', timeout_ms: 10000, idempotent: true,
+    input: obj({ session: SID }, ['session']), output: CLOCK, examples: [{ input: { session: EX }, cli: 'gstudio time.pause <session>' }], cli: { positional: ['session'] },
+  }, async (inp, ctx) => withMeta((await sessionPort(ctx).request(inp.session, 'clock.pause', {}, { mutation: true })).result, sessionMeta(ctx, inp.session)));
+
+  reg.register({ ...common, id: 'time.resume', version: '1.0.0', summary: 'Resume game time at the session speed; re-bases the anchor so the paused interval is never caught up',
+    side_effect: 'control', timeout_ms: 10000, idempotent: true,
+    input: obj({ session: SID }, ['session']), output: CLOCK, examples: [{ input: { session: EX }, cli: 'gstudio time.resume <session>' }], cli: { positional: ['session'] },
+  }, async (inp, ctx) => withMeta((await sessionPort(ctx).request(inp.session, 'clock.resume', {}, { mutation: true })).result, sessionMeta(ctx, inp.session)));
+
+  reg.register({ ...common, id: 'time.step', version: '1.0.0', summary: 'Run exactly N ticks (default 1) from a paused clock or in step mode, as fast as the engine can, then stay paused',
+    side_effect: 'control', timeout_ms: 600000, cancellable: true, idempotent: false, errors: [...common.errors, 'E_SCHEMA', 'E_CANCELLED', 'E_CLOCK_GUARD'],
+    input: obj({ session: SID, ticks: { type: 'integer', minimum: 1, maximum: 10000000, default: 1, 'x-unit': 'ticks' } }, ['session']), output: CLOCK,
+    examples: [{ input: { session: EX, ticks: 1 }, cli: 'gstudio time.step <session> --ticks 1' }], cli: { positional: ['session'] },
+  }, async (inp, ctx) => advance({ ...inp, ticks: inp.ticks ?? 1 }, ctx, { step: true }));
+
+  reg.register({ ...common, id: 'time.advance', version: '1.1.0', summary: 'Advance the session by N ticks, or until a state field meets a condition (checked after every tick), with a tick bound; at the session speed, or as fast as possible when paused or in step mode',
+    side_effect: 'control', timeout_ms: 600000, cancellable: true, idempotent: false, errors: [...common.errors, 'E_SCHEMA', 'E_CANCELLED', 'E_CLOCK_GUARD'],
     input: obj({ session: SID, ticks: { type: 'integer', minimum: 1, maximum: 10000000, 'x-unit': 'ticks' },
       until: obj({ path: { type: 'string', pattern: '^[a-z_][a-z0-9_.]*$' }, op: { enum: ['==', '!=', '>=', '<=', '>', '<'] }, value: { type: ['number', 'string', 'boolean'], 'x-unit': 'as the field' } }, ['path', 'op', 'value']),
       max_ticks: { type: 'integer', minimum: 1, maximum: 10000000, 'x-unit': 'ticks' } }, ['session']),
     output: CLOCK,
-    examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', ticks: 600 }, cli: 'gstudio time.advance <session> --ticks 600' },
-      { input: { session: 'session-20261214T000000000Z-abcdef', until: { path: 'coins', op: '>=', value: 1 }, max_ticks: 3600 } }], cli: { positional: ['session'] },
+    examples: [{ input: { session: EX, ticks: 600 }, cli: 'gstudio time.advance <session> --ticks 600' },
+      { input: { session: EX, until: { path: 'coins', op: '>=', value: 1 }, max_ticks: 3600 } }], cli: { positional: ['session'] },
+  }, async (inp, ctx) => advance(inp, ctx, {}));
+
+  reg.register({ capability: 'time', id: 'time.domains', version: '1.0.0', summary: 'The time domains (game, presentation, wall) and which one each consumer uses; with a project, the adapter\'s declarations and the time lint',
+    side_effect: 'read', timeout_ms: 30000, idempotent: true, stateful: false, errors: ['E_SCHEMA', 'E_UNSUPPORTED'],
+    input: obj({ project: { type: 'string', description: 'project id from workspace.inventory' } }),
+    output: { type: 'object', required: ['domains', 'consumers'], properties: { domains: { type: 'object' }, consumers: { type: 'array' }, system_time: { type: 'string' }, time_scale: { type: 'string' }, project: { type: ['object', 'null'] } } },
+    examples: [{ input: {}, cli: 'gstudio time.domains' }, { input: { project: 'gamo-studio-reference-sandbox' } }],
   }, async (inp, ctx) => {
-    const p = sessionPort(ctx);
-    const stop = () => p.request(inp.session, 'clock.stop').catch(() => {});
-    ctx.signal?.addEventListener('abort', stop, { once: true });
-    try {
-      const r = await p.request(inp.session, 'clock.advance', { ticks: inp.ticks, until: inp.until, max_ticks: inp.max_ticks }, { mutation: true, timeoutMs: 590000 });
-      return withMeta(r.result, sessionMeta(ctx, inp.session, { tick: r.result.tick }));
-    } finally { ctx.signal?.removeEventListener('abort', stop); }
+    let project = null;
+    if (inp.project) {
+      const pr = projectOf(ctx, inp.project); const a = adapterPaths(pr);
+      const m = fs.existsSync(a.manifest) ? JSON.parse(fs.readFileSync(a.manifest, 'utf8')) : null;
+      const lint = timeLint(path.join(REPO_ROOT, pr.path), m);
+      project = { id: pr.id, adapter: !!m, clock_domains: m?.clock_domains ?? [], time_exceptions: m?.time_exceptions ?? [], lint: { mode: lint.mode, ok: lint.ok, sites: lint.sites, counts: lint.counts, problems: lint.problems } };
+    }
+    return { domains: DOMAINS, consumers: CONSUMERS, system_time: SYSTEM_TIME, time_scale: TIME_SCALE, project };
   });
+
+  reg.register({ capability: 'time', id: 'time.lint', version: '1.0.0', summary: 'Time-domain lint (a project with an adapter) or audit (any project, or all with --all): wall clock reads, Engine.time_scale, timers, tweens, animation, audio, frame awaits',
+    side_effect: 'read', timeout_ms: 30000, idempotent: true, stateful: false, errors: ['E_SCHEMA', 'E_UNSUPPORTED', 'E_CHECK_FAILED'],
+    input: obj({ project: { type: 'string', description: 'project id from workspace.inventory' }, all: { type: 'boolean', description: 'audit every game in the workspace' }, findings: { type: 'boolean', default: false, description: 'include every finding, not only problems' } }),
+    output: { type: 'object', required: ['results'], properties: { results: { type: 'array' } } },
+    examples: [{ input: { project: 'gamo-studio-reference-sandbox' }, cli: 'gstudio time.lint --project gamo-studio-reference-sandbox' }, { input: { all: true }, cli: 'gstudio time.lint --all' }],
+  }, async (inp, ctx) => {
+    if (!inp.project && !inp.all) throw new StudioError('E_SCHEMA', 'time.lint needs --project <id> or --all');
+    const projects = inp.all ? inventory().filter((p) => !p.path.includes('/tests/fixtures/')) : [projectOf(ctx, inp.project)];
+    const results = projects.map((pr) => {
+      const a = adapterPaths(pr); const m = fs.existsSync(a.manifest) ? JSON.parse(fs.readFileSync(a.manifest, 'utf8')) : null;
+      const l = timeLint(path.join(REPO_ROOT, pr.path), m);
+      return { project: pr.id, path: pr.path, mode: l.mode, ok: l.ok, sites: l.sites, counts: l.counts, counts_game: l.counts_game, problems: l.problems, unused_exceptions: l.unused_exceptions, ...(inp.findings ? { findings: l.findings } : {}) };
+    });
+    const failed = results.filter((r) => r.ok === false);
+    if (failed.length) throw new StudioError('E_CHECK_FAILED', `time lint failed for ${failed.map((r) => r.project).join(', ')}`, { results });
+    return { results };
+  });
+}
+
+function inventory() { return discover(REPO_ROOT).projects; }
+function projectOf(_ctx, id) {
+  const p = inventory().find((x) => x.id === id);
+  if (!p) throw new StudioError('E_UNSUPPORTED', `no project ${id} (see gstudio workspace.inventory)`, { project: id });
+  return p;
 }

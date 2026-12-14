@@ -73,8 +73,20 @@ var _tick_ran := false
 var _clock_before := 0
 var _mismatches := 0
 var _barriers := 0
-var _wall_running_us := 0
+var _wall_running_us := 0           # wall time outside Studio pauses and holds (TIME_DOMAINS.md: wall-operational)
+var _wall_paused_us := 0
+var _wall_held_us := 0
 var _last_iter_us := 0
+var _attach_us := 0
+var _studio_paused := false          # a Studio-owned pause (time.pause), distinct from a game hold (CLOCK §3)
+var _paused_at_tick := -1
+var _pause_us := 0                   # when the current Studio pause began (effective speed excludes it)
+var _pending_pause: Array[String] = []   # pause requests answered at the end of the iteration, once the tick boundary is final
+var _committed := false              # the next iteration runs a tick: decided (and its inputs applied) in _predecide
+var _window: Array = []              # [[usec, executed]] samples of the last second (effective_speed_window)
+var _guard_violations := 0           # Engine.time_scale / physics rate changed under Studio (SDK guard, Step 08)
+var _guard_last: Dictionary = {}
+var _guard_base: Dictionary = {}
 var _step_budget := 0                # step mode: ticks still to run for the current advance
 var _advance: Dictionary = {}        # pending time.advance {id, until, max, start, done_ticks}
 var _inputs: Array = []              # [{tick, seq, kind, action, pressed, value, frames}]
@@ -181,12 +193,69 @@ func _load_adapter(path: String) -> void:
 func _physics_process(_delta: float) -> bool:
 	_physics_frames += 1
 	_tick_ran = false
+	_account_wall()
 	_link()
 	_attach_if_needed()
 	if _adapter == null or _attached_scene == null:
 		return false
+	_check_guards()
 	_decide_tick()
 	return false
+
+## Wall time per iteration, split by what the clock was doing (TIME_DOMAINS.md: the wall domain is
+## never scaled; game time is ticks). Paused and held intervals are excluded from effective speed.
+func _account_wall() -> void:
+	var now := Time.get_ticks_usec()
+	var dt := now - _last_iter_us
+	_last_iter_us = now
+	if _attach_count == 0:
+		return
+	if _studio_paused and _advance.is_empty():
+		_wall_paused_us += dt
+	elif not _held_reasons.is_empty():
+		_wall_held_us += dt
+	else:
+		_wall_running_us += dt
+	if _studio_paused or not _held_reasons.is_empty():
+		return                           # the window measures running time only (cleared on resume and on a hold's end)
+	if _window.is_empty() or now - int(_window[-1][0]) >= 10000:
+		_window.append([now, _executed])
+		while _window.size() > 2 and now - int(_window[1][0]) >= 1000000:
+			_window.pop_front()
+
+## SDK guard (Step 08): under Studio's clock the engine's time knobs belong to Studio. A game that
+## changes Engine.time_scale or the physics rate would scale or re-pace every rule behind the
+## scheduler's back; it is recorded with the tick, and fails a running advance (E_CLOCK_GUARD).
+func _check_guards() -> void:
+	var now := {"time_scale": Engine.time_scale, "physics_ticks_per_second": Engine.physics_ticks_per_second, "max_physics_steps_per_frame": Engine.max_physics_steps_per_frame}
+	if _guard_base.is_empty():
+		_guard_base = now.duplicate()
+		_guard_base["max_steps_at_launch"] = Engine.max_physics_steps_per_frame
+	for k: String in now:
+		if now[k] != _guard_base[k]:
+			_guard_violations += 1           # every change is recorded, with the tick it was seen at
+			_guard_last = {"knob": k, "was": _guard_base[k], "now": now[k], "tick": str(_executed), "mode": _mode}
+			_guard_base[k] = now[k]
+			_event("guard", _guard_last)
+	var off := _guard_off()
+	if off != "" and _mode != "realtime" and not _advance.is_empty() and not _advance.has("finish"):
+		var id: String = _advance["id"]
+		_advance = {}
+		_step_budget = 0
+		if _mode == "engine-fixed-step" and not _studio_paused:
+			_studio_paused = true            # stop at the next boundary: nothing after a guard failure is evidence
+			_pause_us = Time.get_ticks_usec()
+		_err(id, "E_CLOCK_GUARD", "Engine.%s is not what Studio's clock runs at (seen at tick %d): the run is not evidence (TIME_DOMAINS.md)" % [off, _executed])
+
+## The first engine time knob that differs from what the scheduler runs at, or "".
+func _guard_off() -> String:
+	if Engine.time_scale != 1.0:
+		return "time_scale"
+	if Engine.physics_ticks_per_second != _rate:
+		return "physics_ticks_per_second"
+	if not _guard_base.is_empty() and Engine.max_physics_steps_per_frame != int(_guard_base["max_steps_at_launch"]):
+		return "max_physics_steps_per_frame"
+	return ""
 
 func _process(_delta: float) -> bool:
 	_frames += 1
@@ -223,15 +292,26 @@ func _predecide() -> void:
 	if _mode == "realtime":
 		_apply_inputs(_executed + 1)
 		return
+	if not _pending_pause.is_empty():
+		_paused_at_tick = _executed        # the boundary is final: no tick is committed after this point
+		for pid in _pending_pause:
+			_ok(pid, _clock_view())
+		_pending_pause.clear()
+	if not _advance.is_empty() and _advance.has("finish"):
+		_complete_advance()                # answered here, at a final tick boundary, before anything is committed
 	var will := false
 	if _env_frames_left == 0 and _held_reasons.is_empty():
-		match _mode:
-			"engine-fixed-step":
-				will = _speed_max or _due(Time.get_ticks_usec()) > 0
-			"step":
-				will = _step_budget > 0
+		if _mode == "step":
+			will = _step_budget > 0
+		elif not _advance.is_empty() and bool(_advance.get("paced", false)):
+			will = _speed_max or _due(Time.get_ticks_usec()) > 0   # time.advance: at the session speed, paused or not
+		elif _studio_paused:
+			will = _step_budget > 0       # paused: only time.step runs ticks, as fast as the engine can
+		elif _mode == "engine-fixed-step":
+			will = _speed_max or _due(Time.get_ticks_usec()) > 0
 	if will or not _held_reasons.is_empty():
 		_apply_inputs(_executed + 1)      # while held, inputs addressed to the held tick (e.g. the one that ends the hold) still arrive
+	_committed = will
 	paused = not will
 
 # ------------------------------------------------------------------ attach (CLOCK_CONTRACT §2, ADAPTER_CONTRACT §2)
@@ -252,6 +332,8 @@ func _attach_if_needed() -> void:
 	_attached_scene = scene
 	_attach_count += 1
 	if first:
+		_attach_us = Time.get_ticks_usec()
+		_last_iter_us = _attach_us
 		_game_clock0 = _adapter.clock()
 		if _game_clock0 != 0:
 			# the game ticked before Studio observed it: refuse time commands (CLOCK_CONTRACT §2)
@@ -280,6 +362,7 @@ func _decide_tick() -> void:
 	if not _held_reasons.is_empty():
 		_held_reasons = []
 		_hold_clock = -1
+		_window.clear()
 		_rebase(now)                     # resume from a hold re-bases the anchor (CLOCK §4)
 	var b: String = _adapter.barrier()
 	if b != "" and not _ignore_barrier:
@@ -288,21 +371,19 @@ func _decide_tick() -> void:
 			paused = true
 		return
 	var run := false
-	match _mode:
-		"realtime":
-			run = true
-		"engine-fixed-step":
-			run = _due(now) > 0
-		"step":
-			run = _step_budget > 0
+	if _mode == "realtime":
+		run = true
+	else:
+		run = _committed                 # decided at the end of the previous iteration, inputs applied there
+	_committed = false
 	if run and _mode != "realtime" and _applied_through < _executed + 1:
-		run = false                      # the inputs for this tick are applied at the end of this iteration; it runs in the next
+		run = false                      # never run a tick whose inputs were not applied (cannot happen: _predecide applies them)
 	if run:
 		_adapter_before_tick()
 		_clock_before = _adapter.clock()
 		_executed += 1
 		_exec_since_anchor += 1
-		if _mode == "step":
+		if _step_budget > 0 and (_mode == "step" or _studio_paused):
 			_step_budget -= 1
 		_tick_ran = true
 		if _seed_skip_tick == _executed and _mode != "realtime":
@@ -322,11 +403,19 @@ func _count_held(reasons: Array) -> void:
 	_held_frames += 1
 	_held_frames_total += 1
 
+## floor(elapsed_us × rate × num / (den × 10^6)) in int64, split so no product overflows (rate ≤ 10^4,
+## num, den ≤ 10^4: the largest product is < 10^17). Cross-checked against BigInt (T-CLK-ACCUM).
+static func target_ticks(elapsed_us: int, rate: int, num: int, den: int) -> int:
+	if elapsed_us <= 0:
+		return 0
+	var r := rate * num
+	var d := den * 1000000
+	return (elapsed_us / d) * r + ((elapsed_us % d) * r) / d
+
 func _due(now: int) -> int:
 	if _speed_max:
 		return 1
-	var elapsed := now - _anchor_us
-	var target := int(floor(float(elapsed) * _rate * _speed_num / (_speed_den * 1000000.0)))
+	var target := target_ticks(now - _anchor_us, _rate, _speed_num, _speed_den)
 	var due := target - _exec_since_anchor
 	_debt = max(0, due - 1)
 	return due
@@ -339,7 +428,9 @@ func _rebase(now: int) -> void:
 		_debt_rebased_total += _debt
 	_debt = 0
 	_anchor_us = now
-	_exec_since_anchor = 0
+	# a tick already committed for the next iteration still runs (its inputs are applied): it is the
+	# new anchor's tick 0, so a re-base never drops or delays a committed tick (Step 08)
+	_exec_since_anchor = -1 if _committed else 0
 
 func _after_tick() -> void:
 	if not _held_reasons.is_empty() and _hold_clock >= 0:
@@ -354,11 +445,11 @@ func _after_tick() -> void:
 		if not _trace.is_empty() and _executed % int(_trace["every"]) == 0:
 			_trace["rows"].append({"tick": str(_executed), "game_clock": str(after), "sha256": _adapter.state_hash(),
 				"held_frames": _held_frames_total, "ticks_while_held": _ticks_while_held, "mismatches": _mismatches, "attach_count": _attach_count})
-		if not _advance.is_empty():
+		if not _advance.is_empty() and not _advance.has("finish"):
 			_advance["done"] = int(_advance["done"]) + 1
 			if _until_met() or int(_advance["done"]) >= int(_advance["max"]):
 				_finish_advance("until" if _until_met() else "ticks")
-	elif not _advance.is_empty() and _mode == "step" and _step_budget <= 0 and _held_reasons.is_empty():
+	elif not _advance.is_empty() and not _advance.has("finish") and not bool(_advance.get("paced", false)) and (_mode == "step" or _studio_paused) and _step_budget <= 0 and _held_reasons.is_empty():
 		_finish_advance("ticks")
 
 func _until_met() -> bool:
@@ -379,36 +470,90 @@ func _until_met() -> bool:
 		"<": return float(v) < float(want)
 	return false
 
+## An advance ends at a tick boundary: the reason is recorded now, the answer is sent at the end of
+## the iteration (_predecide) once no tick can be in flight. In engine-fixed-step the clock then
+## stays paused at exactly the last tick of the request (Step 08: an advance is an exact amount of
+## game time; time.resume lets it run free again).
 func _finish_advance(reason: String) -> void:
+	_advance["finish"] = reason
+	if reason == "until":
+		_advance["until_met_at_tick"] = _executed
+	_step_budget = 0
+	if _mode == "engine-fixed-step" and not _studio_paused:
+		_studio_paused = true
+		_pause_us = Time.get_ticks_usec()
+
+func _complete_advance() -> void:
+	var reason: String = _advance["finish"]
 	var id: String = _advance["id"]
+	if _studio_paused:
+		_paused_at_tick = _executed
 	var res := _clock_view()
 	res["executed_in_request"] = str(_advance["done"])
 	res["stopped_by"] = reason
+	var req_us := Time.get_ticks_usec() - int(_advance.get("start_us", Time.get_ticks_usec()))
+	res["request"] = {"ticks": str(_advance["done"]), "wall_ms": snappedf(float(req_us) / 1000.0, 0.01), "from_tick": str(_advance.get("start_tick", 0)),
+		"effective_speed": snappedf(float(_advance["done"]) / (float(req_us) / 1000000.0) / _rate, 0.001) if req_us > 0 else 0.0}
+	if _advance.has("until_met_at_tick"):
+		res["until_met_at_tick"] = str(_advance["until_met_at_tick"])
 	_advance = {}
 	_step_budget = 0
 	_ok(id, res)
 
 func _pace() -> void:
 	# engine-fixed-step runs as fast as the engine can: wait for the next due tick instead of spinning
-	if _mode == "engine-fixed-step" and not _speed_max and _adapter != null and _held_reasons.is_empty() and _capture.is_empty():
+	if _mode == "engine-fixed-step" and (not _studio_paused or bool(_advance.get("paced", false))) and not _speed_max and _adapter != null and _held_reasons.is_empty() and _capture.is_empty():
 		var now := Time.get_ticks_usec()
 		var next_due_us := _anchor_us + int(ceil(float(_exec_since_anchor + 1) * _speed_den * 1000000.0 / (_rate * _speed_num)))
 		var wait := next_due_us - now
 		if wait > 0:
 			OS.delay_usec(mini(wait, 4000))
-	elif _mode == "step" and _advance.is_empty() and _capture.is_empty():
+	elif (_mode == "step" or _studio_paused) and _advance.is_empty() and _capture.is_empty():
 		OS.delay_usec(2000)
 	elif _mode != "realtime" and not _held_reasons.is_empty() and _env_frames_left == 0:
 		OS.delay_usec(1000)
 
+func _speed_text() -> String:
+	if _speed_max:
+		return "max"
+	return str(_speed_num) if _speed_den == 1 else "%d/%d" % [_speed_num, _speed_den]
+
+## Game seconds for the executed ticks as a reduced rational "num/den" (TIME_DOMAINS.md: game time is ticks).
+func _game_seconds() -> String:
+	var a := _executed
+	var b := _rate
+	while b != 0:
+		var t := a % b
+		a = b
+		b = t
+	var g := maxi(a, 1)
+	return str(_executed / g) if _rate / g == 1 else "%d/%d" % [_executed / g, _rate / g]
+
 func _clock_view() -> Dictionary:
 	var now := Time.get_ticks_usec()
-	var wall_s := float(now - _anchor_us) / 1000000.0
+	var seg_end := _pause_us if _studio_paused and _pause_us > _anchor_us else now   # a pause stops the segment's wall clock
+	var wall_s := float(seg_end - _anchor_us) / 1000000.0
 	var eff := 0.0
 	if wall_s > 0.0:
-		eff = float(_exec_since_anchor) / wall_s / _rate
+		eff = float(maxi(_exec_since_anchor, 0)) / wall_s / _rate
+	var eff_session := 0.0
+	if _wall_running_us > 0:
+		eff_session = float(_executed) / (float(_wall_running_us) / 1000000.0) / _rate
+	var eff_window := 0.0
+	if _window.size() >= 2 and now - int(_window[0][0]) > 0:
+		eff_window = float(_executed - int(_window[0][1])) / (float(now - int(_window[0][0])) / 1000000.0) / _rate
+	var target := -1
+	if _mode == "engine-fixed-step" and not _speed_max and not _studio_paused:
+		target = target_ticks(now - _anchor_us, _rate, _speed_num, _speed_den)
 	return {
-		"mode": _mode, "speed": "max" if _speed_max else "%d/%d" % [_speed_num, _speed_den], "rate_hz": _rate,
+		"mode": _mode, "speed": _speed_text(), "requested_speed": _speed_text(), "rate_hz": _rate,
+		"paused": _studio_paused, "paused_at_tick": str(_paused_at_tick) if _studio_paused else null,
+		"target_ticks_since_anchor": str(target) if target >= 0 else null, "executed_since_anchor": str(maxi(_exec_since_anchor, 0)),
+		"effective_speed_session": snappedf(eff_session, 0.001), "effective_speed_window": snappedf(eff_window, 0.001),
+		"simulated": {"ticks": str(_executed), "seconds": _game_seconds()},
+		"wall": {"since_attach_ms": str((now - _attach_us) / 1000) if _attach_count > 0 else "0", "running_ms": str(_wall_running_us / 1000),
+			"paused_ms": str(_wall_paused_us / 1000), "held_ms": str(_wall_held_us / 1000), "unix_ms": str(int(Time.get_unix_time_from_system() * 1000.0))},
+		"guards": {"violations": _guard_violations, "last": _guard_last if not _guard_last.is_empty() else null, "time_scale": Engine.time_scale, "off": _guard_off() if _guard_off() != "" else null},
 		"tick": str(_executed), "game_clock": str(_adapter.clock()) if _attached_scene else null,
 		"held": {"reasons": _held_reasons, "frames": _held_frames_total, "ticks_while_held": _ticks_while_held},
 		"debt_ticks": str(_debt), "debt_rebased_ticks_total": str(_debt_rebased_total), "effective_speed": snappedf(eff, 0.001),
@@ -588,6 +733,24 @@ func _request(m: Dictionary) -> void:
 			if _need_adapter(id): _ok(id, _clock_view())
 		"clock.set":
 			if _need_adapter(id): _clock_set(id, args)
+		"clock.pause":
+			if _need_adapter(id):
+				if _mode == "realtime":
+					_err(id, "E_UNSUPPORTED", "pause needs engine-fixed-step or step mode: in realtime the game's own driver owns time")
+				elif _studio_paused:
+					_ok(id, _clock_view())
+				else:
+					_studio_paused = true
+					_pause_us = Time.get_ticks_usec()
+					_pending_pause.append(id)   # answered at the end of this iteration, at a final tick boundary
+		"clock.resume":
+			if _need_adapter(id):
+				if _studio_paused:
+					_studio_paused = false
+					_paused_at_tick = -1
+					_window.clear()
+					_rebase(Time.get_ticks_usec())   # resume re-bases: no catch-up burst for the paused interval (CLOCK §4)
+				_ok(id, _clock_view())
 		"clock.advance":
 			if _need_adapter(id): _clock_advance(id, args)
 		"input.send":
@@ -609,7 +772,7 @@ func _request(m: Dictionary) -> void:
 		"trace.get":
 			if _need_adapter(id): _ok(id, {"rows": _trace.get("rows", []), "tick": str(_executed)})
 		"clock.stop":
-			if not _advance.is_empty():
+			if not _advance.is_empty() and not _advance.has("finish"):
 				_finish_advance("stopped")
 			_ok(id, {"stopped": true})
 		"quit":
@@ -634,19 +797,17 @@ func _clock_set(id: String, args: Dictionary) -> void:
 	if mode != "realtime" and Engine.get_physics_frames() > 0 and not _fixed_fps():
 		_err(id, "E_UNSUPPORTED", "%s needs the session to be launched with --fixed-fps %d" % [mode, _rate])
 		return
-	var speed := String(args.get("speed", "1"))
+	var speed := String(args.get("speed", _speed_text()))
 	if speed == "max":
 		_speed_max = true
 	else:
-		var parts := speed.split("/")
-		var num := int(parts[0])
-		var den := int(parts[1]) if parts.size() > 1 else 1
-		if num <= 0 or den <= 0:
-			_err(id, "E_SCHEMA", "speed must be a positive rational num/den or max")
+		var parsed := parse_speed(speed)
+		if parsed.has("error"):
+			_err(id, "E_SCHEMA", String(parsed["error"]))
 			return
 		_speed_max = false
-		_speed_num = num
-		_speed_den = den
+		_speed_num = int(parsed["num"])
+		_speed_den = int(parsed["den"])
 	if mode == "realtime" and _mode != "realtime":
 		_pending_realtime = true          # switch at the end of this iteration, after this tick's inputs are applied (_predecide)
 		_rebase(Time.get_ticks_usec())
@@ -655,6 +816,44 @@ func _clock_set(id: String, args: Dictionary) -> void:
 	_mode = mode
 	_rebase(Time.get_ticks_usec())       # a speed or mode change re-bases the anchor (CLOCK §4)
 	_ok(id, _clock_view())
+
+## The same grammar and bounds as src/core/clock.mjs parseSpeed: N, N/D or a decimal, reduced,
+## numerator and denominator ≤ 10000, between 1/1000x and 1000x. "0" is a pause, not a speed.
+static func parse_speed(text: String) -> Dictionary:
+	if text == "0" or text == "0/1" or text == "pause":
+		return {"error": "speed 0 is a pause: use time.pause"}
+	var num := 0
+	var den := 1
+	var re_frac := RegEx.create_from_string("^([1-9][0-9]{0,9})(?:/([1-9][0-9]{0,9}))?$")
+	var re_dec := RegEx.create_from_string("^([0-9]{1,6})\\.([0-9]{1,4})$")
+	var m := re_frac.search(text)
+	if m != null:
+		num = int(m.get_string(1))
+		den = int(m.get_string(2)) if m.get_string(2) != "" else 1
+	else:
+		m = re_dec.search(text)
+		if m == null:
+			return {"error": "speed %s is not a rational (N, N/D, a decimal) or max" % text}
+		var frac := m.get_string(2)
+		den = int(pow(10, frac.length()))
+		num = int(m.get_string(1)) * den + int(frac)
+	if num == 0:
+		return {"error": "speed 0 is a pause: use time.pause"}
+	var a := num
+	var b := den
+	while b != 0:
+		var t := a % b
+		a = b
+		b = t
+	num /= a
+	den /= a
+	if num > 10000 or den > 10000:
+		return {"error": "speed %s = %d/%d: numerator and denominator must be <= 10000 once reduced" % [text, num, den]}
+	if num * 1000 < den:
+		return {"error": "speed %s is below 1/1000x" % text}
+	if num > den * 1000:
+		return {"error": "speed %s is above 1000x" % text}
+	return {"num": num, "den": den}
 
 func _fixed_fps() -> bool:
 	return OS.get_cmdline_args().has("--fixed-fps") or OS.get_environment("GAMO_STUDIO_FIXED_FPS") != "" or bool(_web_cfg.get("fixed_fps", false))
@@ -672,12 +871,21 @@ func _clock_advance(id: String, args: Dictionary) -> void:
 	if _mode == "realtime":
 		_err(id, "E_UNSUPPORTED", "advance needs step or engine-fixed-step mode (the game's own driver owns time in realtime)")
 		return
-	_advance = {"id": id, "until": until, "max": max_ticks if until.is_empty() else max_ticks, "done": 0}
+	if _guard_off() != "":
+		_err(id, "E_CLOCK_GUARD", "Engine.%s is not what Studio's clock runs at: refusing to advance (TIME_DOMAINS.md)" % _guard_off())
+		return
+	if bool(args.get("step", false)) and _mode != "step" and not _studio_paused:
+		_err(id, "E_SESSION", "time.step needs step mode or a paused clock (time.pause); use time.advance to advance at the session speed")
+		return
+	var stepping := bool(args.get("step", false)) or _mode == "step"
+	_advance = {"id": id, "until": until, "max": max_ticks, "done": 0, "start_us": Time.get_ticks_usec(), "start_tick": _executed, "paced": not stepping}
+	if not stepping and _studio_paused:
+		_rebase(Time.get_ticks_usec())    # a paced advance from a paused clock starts its anchor now (no catch-up)
 	if not until.is_empty() and _until_met():
 		_finish_advance("until")
 		return
-	if _mode == "step":
-		_step_budget = max_ticks
+	if stepping:
+		_step_budget = max_ticks        # step mode or time.step: ticks run as fast as the engine can, then stop
 
 func _input_send(id: String, args: Dictionary) -> void:
 	var action := String(args.get("action", ""))
@@ -725,6 +933,12 @@ func _seed(id: String, args: Dictionary) -> void:
 			_ignore_barrier = on
 		"skip_tick":
 			_seed_skip_tick = int(args.get("tick", -1)) if on else -1
+		"time_scale":
+			# test hooks only: proves the guard fires and that Engine.time_scale alone is not acceleration
+			if not _test_hooks:
+				_err(id, "E_UNSUPPORTED", "time_scale is a test control (test hooks are off)")
+				return
+			Engine.time_scale = float(args.get("value", 1.0)) if on else 1.0
 		_:
 			if _adapter.has_method("seed_bypass"):
 				_adapter.seed_bypass(rule, on)
