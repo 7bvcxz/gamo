@@ -249,5 +249,25 @@ sessions of the reference; about 3 minutes; needs Xvfb). Normative: `architectur
 | `L-1`, `L-4` | `presentation` readable at tick 0; a capture of 601 frames refused | an empty projection at tick 0; an unenforced budget |
 | T-CLK-LINT (Step 10 review M-3, unit) | shader `TIME` in GDScript strings (also triple-quoted) is a site; `game_time`, a "TIME LEFT" label, a comment are not | a string shader's engine time missed by the lint |
 
+## Step 11 — State inspection, telemetry and event observability
+
+Run: `node --test --test-concurrency=1 tests/integration/observe11.test.mjs` (headless sessions of the
+reference; about 2 minutes) and `node --test tests/unit/observe11.test.mjs`. Normative:
+`architecture/OBSERVABILITY.md`. Mutations: `~/Workspace/gamo-studio-artifacts/step11/mutations.txt`.
+
+| Test | Protects | Fails when |
+|---|---|---|
+| T-OBS-INPUT | a move and a dash on the reference change `player.x` and `player.dashes` (state.diff from a kept read), a `dash` event at tick 10, and the player entity agrees with state.get | reads that do not reflect input |
+| T-OBS-DECLARED | undeclared paths refused (`E_UNSUPPORTED`); a declared-but-absent path is `present: false`; class, type, unit stated; the canonical leaves of `all` equal the declared canonical fields | absent read as zero; a projection that drifts from the game |
+| T-OBS-REDACT | the save path and the user folder are masked with a 12-hex hash; nothing of `$HOME` leaks | a private value in an answer |
+| T-OBS-ENTITY | stable ids and totals (6 at start); pages; a collected coin `found: false`; a bullet with `vx` 720; undeclared kind and limit 1,001 refused | unstable ids, unbounded pages |
+| T-OBS-EVENTS | the 256-event ring: `lost` = events no longer held; pages of 50 cover the window once in order; kind filter; tail | silent truncation, gaps or repeats |
+| T-OBS-SUBSCRIBE | a long poll answered by the runtime within 3 s of the event; empty at its deadline; cursor continues; another session's cursor refused; events never cross sessions | polling-only delivery; cross-session leaks |
+| T-OBS-TORN | 400 reads at `max`, 0 torn: the idle-phase coin spin and the physics-phase shader uniform match the tick of every read (161 reads deferred to the next boundary) | a read answered between a tick's physics and idle phases |
+| T-OBS-READONLY | 600 reads of every kind at a paused tick: hash, tick and game clock unchanged; static check of the adapter's read functions (unit) | mutation through a read endpoint |
+| T-OBS-COST | observation work per tick: idle 0/6,000, a 50 Hz reader 0, a trace 6,000, a subscription counted; throughput idle 49,112, reader 50,117, trace 26,546, subscription 49,427 ticks/s | per-tick debug cost when nothing observes |
+| T-OBS-LIMITS | selector depth 9 refused; `max_bytes` 64 → the summary, `truncated: true`; 63 refused; a kept read of another session cannot be diffed (`E_PATH`) | unbounded answers; cross-session artifacts |
+| unit T-OBS-DECLARED / T-OBS-REDACT / T-OBS-READONLY | the projection rules and the static read-only check (aliases, node references, copies) | — |
+
 ## Not yet built
-Steps 11 onward. See `architecture/ROADMAP.md`.
+Steps 12 onward. See `architecture/ROADMAP.md`.

@@ -113,6 +113,7 @@ export class Gateway {
       checkMode: (id, mode) => this.checkMode(this.#session(id), mode),
       speeds: (id) => this.#session(id).adapter?.manifest?.speeds ?? null,
       capabilities: (id) => this.#session(id).adapter?.manifest?.capabilities ?? null,
+      projection: (id) => this.#session(id).adapter?.manifest?.projection ?? null,
       setMode: (id, mode) => { this.#session(id).mode = mode; },
       runDir: (id) => this.#session(id).run.dir,
     };

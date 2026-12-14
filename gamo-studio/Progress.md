@@ -3,6 +3,18 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 11 — State inspection, telemetry and event observability (#207) — 2026-12-14
+
+- Built: a typed, versioned projection declared by the adapter (`studio.json` → `projection`: fields
+  with type, unit and class canonical/presentation/wall/diagnostic, redaction, entity kinds, event
+  kinds); `state.get` 1.1 (declared paths only, present: false for absent, summary, max_bytes, keep),
+  `state.schema`, `state.diff`, `entity.list`/`entity.inspect` (stable ids, pages, totals),
+  `events.since` 1.1 (pages, kinds, lost), `events.tail`, `events.subscribe` (a long poll answered by
+  the runtime), `runtime.inspect`; reads deferred to the tick boundary (no torn reads); static
+  read-only check of the adapter's read functions; `architecture/OBSERVABILITY.md`.
+- Verified: `tests/integration/observe11.test.mjs` 10/10, unit 116 (see TESTS.md). Next: independent
+  review.
+
 ## Step 09 delta re-check (#205) — 2026-12-14
 
 - Same reviewer on 56326820: **met after listed non-blocking corrections**. Corrected: D-1 a mode change

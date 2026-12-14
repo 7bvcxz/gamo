@@ -257,6 +257,26 @@
       "file": "scripts/main.gd",
       "symbol": "last_load_polls",
       "purpose": "the previous level's threaded-load polls (wall projection)"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "_coins_needed",
+      "purpose": "whether the exit is open (entity.inspect exit)"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "SAVE_PATH",
+      "purpose": "where the save is (diagnostic projection, redacted)"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "node:Exit",
+      "purpose": "the exit area (entity.inspect exit)"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "node:Target",
+      "purpose": "the target strip (entity.inspect target)"
     }
   ],
   "hold_reasons": [
@@ -436,5 +456,231 @@
       "class": "presentation",
       "note": "the shader-TIME control (presentation-free)"
     }
-  ]
+  ],
+  "projection": {
+    "version": "1.0.0",
+    "note": "state.get reads only declared paths (absent is not zero); 'all' is the canonical projection and the input of state.hash",
+    "fields": [
+      {
+        "path": "level",
+        "type": "integer",
+        "class": "canonical"
+      },
+      {
+        "path": "tick",
+        "type": "integer",
+        "unit": "ticks",
+        "class": "canonical"
+      },
+      {
+        "path": "coins",
+        "type": "integer",
+        "class": "canonical"
+      },
+      {
+        "path": "coins_total",
+        "type": "integer",
+        "class": "canonical"
+      },
+      {
+        "path": "menu_open",
+        "type": "boolean",
+        "class": "canonical"
+      },
+      {
+        "path": "focus_held",
+        "type": "boolean",
+        "class": "canonical"
+      },
+      {
+        "path": "changing",
+        "type": "boolean",
+        "class": "canonical"
+      },
+      {
+        "path": "player.x",
+        "type": "number",
+        "unit": "px",
+        "class": "canonical"
+      },
+      {
+        "path": "player.y",
+        "type": "number",
+        "unit": "px",
+        "class": "canonical"
+      },
+      {
+        "path": "player.vx",
+        "type": "number",
+        "unit": "px/s",
+        "class": "canonical"
+      },
+      {
+        "path": "player.vy",
+        "type": "number",
+        "unit": "px/s",
+        "class": "canonical"
+      },
+      {
+        "path": "player.dash_left",
+        "type": "integer",
+        "unit": "ticks",
+        "class": "canonical"
+      },
+      {
+        "path": "player.cooldown",
+        "type": "integer",
+        "unit": "ticks",
+        "class": "canonical"
+      },
+      {
+        "path": "player.dashes",
+        "type": "integer",
+        "class": "canonical"
+      },
+      {
+        "path": "event_count",
+        "type": "integer",
+        "class": "canonical"
+      },
+      {
+        "path": "hud_refreshes",
+        "type": "integer",
+        "class": "canonical"
+      },
+      {
+        "path": "saves",
+        "type": "integer",
+        "class": "canonical"
+      },
+      {
+        "path": "sparkles",
+        "type": "integer",
+        "class": "canonical"
+      },
+      {
+        "path": "autosaves",
+        "type": "integer",
+        "class": "canonical"
+      },
+      {
+        "path": "focus_events",
+        "type": "integer",
+        "class": "canonical"
+      },
+      {
+        "path": "hits",
+        "type": "integer",
+        "class": "canonical"
+      },
+      {
+        "path": "shots",
+        "type": "integer",
+        "class": "canonical"
+      },
+      {
+        "path": "marks",
+        "type": "integer",
+        "class": "canonical"
+      },
+      {
+        "path": "bullets",
+        "type": "integer",
+        "class": "canonical"
+      },
+      {
+        "path": "presentation.*",
+        "type": "object",
+        "class": "presentation"
+      },
+      {
+        "path": "wall.*",
+        "type": "object",
+        "class": "wall"
+      },
+      {
+        "path": "diagnostic.save_file",
+        "type": "string",
+        "class": "diagnostic",
+        "redact": true
+      },
+      {
+        "path": "diagnostic.user_dir",
+        "type": "string",
+        "class": "diagnostic",
+        "redact": true
+      },
+      {
+        "path": "diagnostic.save_exists",
+        "type": "boolean",
+        "class": "diagnostic"
+      }
+    ],
+    "entities": [
+      {
+        "kind": "player",
+        "id_pattern": "player",
+        "fields": [
+          "x",
+          "y",
+          "vx",
+          "vy",
+          "dash_left",
+          "cooldown",
+          "dashes"
+        ]
+      },
+      {
+        "kind": "exit",
+        "id_pattern": "exit",
+        "fields": [
+          "x",
+          "y",
+          "open"
+        ]
+      },
+      {
+        "kind": "target",
+        "id_pattern": "target",
+        "fields": [
+          "x",
+          "y",
+          "hits"
+        ]
+      },
+      {
+        "kind": "coin",
+        "id_pattern": "coin:Coin<n>",
+        "fields": [
+          "x",
+          "y"
+        ]
+      },
+      {
+        "kind": "bullet",
+        "id_pattern": "bullet:Bullet<n>",
+        "fields": [
+          "x",
+          "y",
+          "vx"
+        ]
+      }
+    ],
+    "events": {
+      "ring": 256,
+      "kinds": [
+        "banner",
+        "coin",
+        "dash",
+        "exit",
+        "fire",
+        "focus",
+        "hit",
+        "mark",
+        "menu",
+        "sfx",
+        "sparkle"
+      ]
+    }
+  }
 }

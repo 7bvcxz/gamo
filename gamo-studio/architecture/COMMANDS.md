@@ -565,9 +565,37 @@ Errors: `E_SESSION`, `E_RUNTIME`, `E_CHECK_FAILED`.
 
 ## state
 
-### `events.since` (v1.0.0)
+### `entity.inspect` (v1.0.0)
 
-Game events after a sequence number, each stamped with the game tick it happened at.
+One entity's state by its stable id; found: false when it does not exist (a collected coin, a bullet gone) — never an empty object taken for zero.
+
+side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--id` | string | yes |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
+
+### `entity.list` (v1.0.0)
+
+One page of the game's entities with stable ids (kind, offset, limit ≤ 1000) and the total; the adapter builds the page, nothing walks every entity.
+
+side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--kind` | string |  |  |
+| `--offset` | integer [items] |  |  |
+| `--limit` | integer [items] |  |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
+
+### `events.since` (v1.1.0)
+
+Game events after a sequence number, each stamped with the game tick it happened at; paged (limit, next_seq), filtered by kind, with the bounded buffer's window and lost events stated.
 
 side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · session required
 
@@ -575,19 +603,81 @@ side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · 
 |---|---|---|---|
 | `--session` | string | yes |  |
 | `--seq` | integer [seq] |  |  |
+| `--limit` | integer [items] |  |  |
+| `--kinds` | array |  | only these event kinds |
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
 
-### `state.get` (v1.0.0)
+### `events.subscribe` (v1.0.0)
 
-Read the game state through the adapter projection (all, or a dotted field such as player.x).
+Wait for game events after a cursor (a long poll answered by the runtime when an event arrives or at wait_ms); the cursor belongs to its session.
+
+side effect **read** · timeout 30000 ms · idempotent · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--cursor` | string |  | from the previous answer; omitted: from now |
+| `--kinds` | array |  | only these event kinds |
+| `--limit` | integer [items] |  |  |
+| `--wait-ms` | integer [ms] |  |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`.
+
+### `events.tail` (v1.0.0)
+
+The most recent game events (at most limit), optionally of some kinds.
 
 side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · session required
 
 | Input | Type | Required | Description |
 |---|---|---|---|
 | `--session` | string | yes |  |
-| `--select` | string |  |  |
+| `--limit` | integer [items] |  |  |
+| `--kinds` | array |  | only these event kinds |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
+
+### `runtime.inspect` (v1.0.0)
+
+The runtime counters (requests, reads, deferred reads, bytes, events, subscriptions, trace, observation work, memory) and the session view: wall and diagnostic data, never game state.
+
+side effect **read** · timeout 5000 ms · idempotent · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
+
+### `state.diff` (v1.0.0)
+
+What changed between a kept state read (state.get --keep) and another kept read or the state now: changed leaves with before and after.
+
+side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--from` | string | yes | the kept artifact path (artifacts/state/…) |
+| `--to` | string |  | another kept artifact; default: read the same selector now |
+| `--limit` | integer [items] |  |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_PATH`, `E_SCHEMA`.
+
+### `state.get` (v1.1.0)
+
+Read the game state through the adapter's typed projection: all (canonical), or a declared dotted path; undeclared paths are refused, declared-but-absent ones say present: false.
+
+side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--select` | string |  | all, or a dotted path declared by the adapter projection (at most 8 levels) |
+| `--detail` | "full" \| "summary" |  | summary: nested objects and arrays reduced to their size |
+| `--max-bytes` | integer [bytes] |  | a larger value is returned as its summary, truncated: true |
+| `--keep` | boolean |  | also write the read as a state artifact (for state.diff) |
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
 
@@ -600,6 +690,18 @@ gstudio state.get <session> --select player
 Canonical SHA-256 of the game state projection at the current tick, with the game's own clock.
 
 side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
+
+### `state.schema` (v1.0.0)
+
+The adapter's typed, versioned projection: every readable path with its type, unit and class (canonical, presentation, wall, diagnostic), the entity kinds and the event kinds.
+
+side effect **read** · timeout 5000 ms · idempotent · runs in the daemon · session required
 
 | Input | Type | Required | Description |
 |---|---|---|---|

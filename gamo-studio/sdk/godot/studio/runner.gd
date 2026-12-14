@@ -112,6 +112,17 @@ var _audio_policy := "auto"          # auto: mute the master bus above 1x (no vo
 var _audio_muted := false            # Studio holds the master bus muted (its own state, not the game's)
 var _audio_game_mute := false        # the game's master-bus mute when Studio muted it
 var _audible_unpaced := 0            # ticks run with sound on while not at real time (Step 10 review H-1: stays 0 under auto)
+var _in_process_phase := false       # between the runner's _process and the next _physics_process (Step 11)
+var _deferred_reads: Array = []      # reads that arrived after a tick's physics phase and before its idle phase
+var _subs: Array = []                # events.subscribe long-polls [{id, seq, kinds, limit, deadline_us}]
+var _bytes_in := 0
+var _bytes_out := 0
+var _reads := 0
+var _reads_deferred := 0
+var _events_delivered := 0
+var _obs_work_ticks := 0             # ticks on which observation did work (trace rows, subscription checks); 0 when nothing observes
+const READS := ["state.get", "state.hash", "events.since", "events.tail", "events.subscribe", "entity.list", "entity.inspect"]
+const PAGE_MAX := 1000
 var _src_tick := -1                  # the tick the last drawn frame showed, and the first drawn frame that showed it
 var _src_frame := -1                 # (source frame id of every captured frame; Step 10 review M-5)
 var _pres_cond := {}                 # conditions of the by-construction presentation claim (Step 10 review M-1, M-2)
@@ -259,10 +270,18 @@ func _load_adapter(path: String) -> void:
 
 func _physics_process(_delta: float) -> bool:
 	_physics_frames += 1
+	_in_process_phase = false
 	_tick_ran = false
 	_account_wall()
 	_link()
 	_attach_if_needed()
+	if not _deferred_reads.is_empty():
+		# reads that arrived between the last tick's physics and idle phases, answered now: every consumer of
+		# that tick (physics and idle) has run and the next tick has not started (Step 11: no torn reads)
+		var reads := _deferred_reads
+		_deferred_reads = []
+		for m in reads:
+			_request(m)
 	if _adapter == null or _attached_scene == null:
 		return false
 	_check_guards()
@@ -341,6 +360,7 @@ func _guard_off() -> String:
 
 func _process(_delta: float) -> bool:
 	_frames += 1
+	_in_process_phase = true
 	if _quit_at_frame >= 0 and _frames >= _quit_at_frame and Time.get_ticks_usec() >= _quit_after_us:
 		quit(0)
 		return true
@@ -349,6 +369,8 @@ func _process(_delta: float) -> bool:
 	_link()
 	if _adapter != null and _attached_scene != null:
 		_after_tick()
+		if not _subs.is_empty():
+			_check_subs()
 	if _watchdog():
 		return true
 	_pace()
@@ -729,6 +751,7 @@ func _after_tick() -> void:
 			if after > _clock_before + 1 and _mode != "realtime":
 				_hidden_ticks += after - _clock_before - 1   # the tick moved the clock by more than one
 		if not _trace.is_empty() and _executed % int(_trace["every"]) == 0:
+			_obs_work_ticks += 1
 			_trace["rows"].append({"tick": str(_executed), "game_clock": str(after), "sha256": _adapter.state_hash(),
 				"held_frames": _held_frames_total, "ticks_while_held": _ticks_while_held, "mismatches": _mismatches, "attach_count": _attach_count})
 		if not _advance.is_empty() and not _advance.has("finish") and _executed > int(_advance.get("start_tick", -1)):
@@ -999,6 +1022,7 @@ func _read_lines() -> void:
 	if n > 0:
 		var got := _tcp.get_data(n)
 		if got[0] == OK:
+			_bytes_in += (got[1] as PackedByteArray).size()
 			_buf += (got[1] as PackedByteArray).get_string_from_utf8()
 	while true:
 		var i := _buf.find("\n")
@@ -1050,7 +1074,16 @@ func _request(m: Dictionary) -> void:
 		_send({"type": "res", "id": id, "ok": false, "error": {"code": "E_SCHEMA" if typeof(id) != TYPE_STRING else "E_SESSION", "message": "request id must be a string" if typeof(id) != TYPE_STRING else "not ready"}})
 		return
 	var args: Dictionary = m.get("args", {}) if typeof(m.get("args", {})) == TYPE_DICTIONARY else {}
-	match String(m.get("cmd", "")):
+	var cmd := String(m.get("cmd", ""))
+	if cmd in READS:
+		if _in_process_phase and _tick_ran:
+			# a tick ran in this iteration and its idle phase (animation, tweens, particles) has not: answered at
+			# the start of the next iteration, before the next tick (Step 11, snapshot consistency)
+			_deferred_reads.append(m)
+			_reads_deferred += 1
+			return
+		_reads += 1
+	match cmd:
 		"ping":
 			_ok(id, {"frame": str(_frames), "physics_frame": str(_physics_frames), "msec": str(Time.get_ticks_msec())})
 		"probe":
@@ -1103,11 +1136,43 @@ func _request(m: Dictionary) -> void:
 		"env.send":
 			if _need_adapter(id): _env_send(id, args)
 		"state.get":
-			if _need_adapter(id): _ok(id, {"tick": str(_executed), "state": _adapter.project(String(args.get("select", "all")))})
+			if _need_adapter(id): _ok(id, {"tick": str(_executed), "game_clock": str(_adapter.clock()), "game_seconds": _game_seconds(),
+				"presentation_tick": str(_executed) if _mode != "realtime" else null, "mode": _mode, "state": _adapter.project(String(args.get("select", "all")))})
 		"state.hash":
 			if _need_adapter(id): _ok(id, {"tick": str(_executed), "game_clock": str(_adapter.clock()), "sha256": _adapter.state_hash()})
 		"events.since":
-			if _need_adapter(id): _ok(id, {"events": _adapter.events_since(int(args.get("seq", 0))) if _adapter.has_method("events_since") else []})
+			if _need_adapter(id): _ok(id, _events_page(int(args.get("seq", 0)), args.get("kinds", []), clampi(int(args.get("limit", PAGE_MAX)), 1, PAGE_MAX)))
+		"events.tail":
+			if _need_adapter(id): _ok(id, _events_tail(args.get("kinds", []), clampi(int(args.get("limit", 100)), 1, PAGE_MAX)))
+		"events.subscribe":
+			if _need_adapter(id):
+				var sub := {"id": id, "seq": int(args.get("seq", 0)), "kinds": args.get("kinds", []), "limit": clampi(int(args.get("limit", 100)), 1, PAGE_MAX),
+					"deadline_us": Time.get_ticks_usec() + clampi(int(args.get("wait_ms", 0)), 0, 25000) * 1000}
+				if not _answer_sub(sub, false):
+					_subs.append(sub)        # answered when an event arrives or at the deadline (no polling)
+		"entity.list":
+			if _need_adapter(id):
+				if not _adapter.has_method("entities"):
+					_err(id, "E_UNSUPPORTED", "the adapter lists no entities")
+					return
+				var off := maxi(0, int(args.get("offset", 0)))
+				var lim := clampi(int(args.get("limit", 100)), 1, PAGE_MAX)
+				var page: Dictionary = _adapter.entities(String(args.get("kind", "")), off, lim)
+				var items: Array = page.get("items", [])
+				if items.size() > lim:
+					items = items.slice(0, lim)   # an adapter that returns more than a page is cut, and says so
+				var total := int(page.get("total", items.size()))
+				_ok(id, {"tick": str(_executed), "items": items, "offset": off, "limit": lim, "total": str(total), "truncated": off + items.size() < total})
+		"entity.inspect":
+			if _need_adapter(id):
+				if not _adapter.has_method("entity"):
+					_err(id, "E_UNSUPPORTED", "the adapter inspects no entities")
+					return
+				var eid := String(args.get("id", ""))
+				var e: Dictionary = _adapter.entity(eid)
+				_ok(id, {"tick": str(_executed), "id": eid, "found": not e.is_empty(), "state": e})
+		"runtime.inspect":
+			_ok(id, _runtime_view())
 		"control.seed":
 			if _need_adapter(id): _seed(id, args)
 		"trace.start":
@@ -1479,6 +1544,77 @@ func _plant(rule: String, on: bool) -> void:
 		current_scene.get_node("StudioPlanted_" + rule).free()
 	_scan_presentation()
 
+func _event_window() -> Dictionary:
+	return _adapter.event_window() if _adapter.has_method("event_window") else {}
+
+## A page of the game's events after `seq` (Step 11): filtered by kind, at most `limit`, with the ring's
+## window — `lost` counts events after `seq` that the game's bounded buffer no longer holds.
+func _events_page(seq: int, kinds: Variant, limit: int) -> Dictionary:
+	var all: Array = _adapter.events_since(seq) if _adapter.has_method("events_since") else []
+	var w := _event_window()
+	var ks: Array = kinds if kinds is Array else []
+	var out: Array = []
+	var next := seq
+	var truncated := false
+	for e in all:
+		if not ks.is_empty() and not ks.has(String(e.get("kind", ""))):
+			next = int(e["seq"])
+			continue
+		if out.size() >= limit:
+			truncated = true
+			break
+		out.append(e)
+		next = int(e["seq"])
+	var oldest := int(w.get("oldest", seq + 1))
+	return {"tick": str(_executed), "events": out, "next_seq": next, "last_seq": int(w.get("last", next)), "oldest_seq": oldest,
+		"truncated": truncated, "lost": maxi(0, oldest - seq - 1)}
+
+func _events_tail(kinds: Variant, limit: int) -> Dictionary:
+	var w := _event_window()
+	var all: Array = _adapter.events_since(maxi(0, int(w.get("oldest", 1)) - 1)) if _adapter.has_method("events_since") else []
+	var ks: Array = kinds if kinds is Array else []
+	var picked: Array = all.filter(func(e: Dictionary) -> bool: return ks.is_empty() or ks.has(String(e.get("kind", ""))))
+	return {"tick": str(_executed), "events": picked.slice(maxi(0, picked.size() - limit)), "last_seq": int(w.get("last", 0)), "oldest_seq": int(w.get("oldest", 1)),
+		"truncated": picked.size() > limit}
+
+func _answer_sub(sub: Dictionary, final: bool) -> bool:
+	var page := _events_page(int(sub["seq"]), sub["kinds"], int(sub["limit"]))
+	if (page["events"] as Array).is_empty() and int(page["lost"]) == 0 and not final:
+		sub["seq"] = int(page["next_seq"])   # events of other kinds are passed once, not scanned again every iteration
+		return false
+	page["timed_out"] = (page["events"] as Array).is_empty()
+	page["cursor"] = page["next_seq"]
+	_events_delivered += (page["events"] as Array).size()
+	_ok(String(sub["id"]), page)
+	return true
+
+## Pending subscriptions are checked once per iteration, and read the game only when its last event
+## sequence passed theirs; with no subscription this costs nothing.
+func _check_subs() -> void:
+	var now := Time.get_ticks_usec()
+	var last := int(_event_window().get("last", -1))
+	var keep: Array = []
+	if _tick_ran:
+		_obs_work_ticks += 1
+	for sub in _subs:
+		var due := now >= int(sub["deadline_us"])
+		if (last > int(sub["seq"]) or last < 0) and _answer_sub(sub, due):
+			continue
+		if due:
+			_answer_sub(sub, true)
+			continue
+		keep.append(sub)
+	_subs = keep
+
+func _runtime_view() -> Dictionary:
+	return {"tick": str(_executed), "mode": _mode, "speed": _speed_text(), "frames": str(_frames), "physics_frames": str(_physics_frames),
+		"requests": _requests, "malformed": _malformed, "reads": _reads, "reads_deferred": _reads_deferred, "bytes_in": str(_bytes_in), "bytes_out": str(_bytes_out),
+		"events_delivered": _events_delivered, "subscriptions": _subs.size(), "deferred_reads_pending": _deferred_reads.size(),
+		"trace": {"on": not _trace.is_empty(), "every": int(_trace.get("every", 0)), "rows": (_trace.get("rows", []) as Array).size()},
+		"observation_work_ticks": _obs_work_ticks, "pending_inputs": _inputs.size(), "capture_active": not _capture.is_empty(),
+		"node_count": get_node_count(), "static_memory_bytes": str(OS.get_static_memory_usage()), "fps": Engine.get_frames_per_second(),
+		"event_window": _event_window() if _adapter != null and _attached_scene != null else {}, "attached": _attached_scene != null, "web": _web}
+
 func _probe() -> Dictionary:
 	return {
 		"frames": str(_frames), "physics_frames": str(_physics_frames), "scene": current_scene.scene_file_path if current_scene else "",
@@ -1546,4 +1682,6 @@ func _send(msg: Dictionary) -> void:
 		return
 	if _tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 		return
-	_tcp.put_data((JSON.stringify(msg) + "\n").to_utf8_buffer())
+	var buf := (JSON.stringify(msg) + "\n").to_utf8_buffer()
+	_bytes_out += buf.size()
+	_tcp.put_data(buf)
