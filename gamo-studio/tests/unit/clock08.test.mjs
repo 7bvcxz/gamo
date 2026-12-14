@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path';
 import { parseSpeed, targetTicks, targetTicksSplit, simulate, gameSeconds } from '../../src/core/clock.mjs';
+import { functions } from '../../src/workspace/gdscan.mjs';
 import { timeLint, timeSites, GD_RULES } from '../../src/workspace/timelint.mjs';
 import { DOMAINS, CONSUMERS } from '../../src/features/time/domains.mjs';
 import { STUDIO_ROOT } from '../../src/core/paths.mjs';
@@ -130,11 +131,22 @@ test('T-CLK-LINT (Step 10 review M-3): shader TIME written in GDScript strings i
   const d = tmp('gs-tl3-'); write(d, 'project.godot', 'config_version=5\n');
   write(d, 'glow.gd', ['extends Node2D', 'func build():', '\tvar sh := Shader.new()', '\tsh.code = "shader_type canvas_item;\\nvoid fragment() { COLOR.a = sin(TIME); }"',
     'func pulse():', '\tvar sh := Shader.new()', '\tsh.code = "shader_type canvas_item; uniform float game_time; void fragment() { COLOR.a = sin(game_time); }"  # TIME here is a comment',
-    'func hud():', '\t$Label.text = "TIME LEFT"', 'func block():', '\tvar code := """', 'shader_type canvas_item;', 'void fragment() { COLOR.r = TIME; }', '"""'].join('\n'));
+    'func hud():', '\t$Label.text = "TIME LEFT"', 'func block():', '\tvar code := """', 'shader_type canvas_item;', 'void fragment() { COLOR.r = TIME; }', '"""',
+    // Step 10 delta N-5: a helper returning shader text is found; a "TIME LEFT" label inside a shader-building function is not
+    'func helper() -> String:', '\treturn "COLOR.a = sin(TIME * 2.0);"', 'func label_time():', '\tvar sh := Shader.new()', '\t$Label.text = "TIME LEFT"'].join('\n'));
   const sites = timeLint(d).findings.filter((f) => f.rule === 'shader_time').map((f) => f.where);
-  assert.deepEqual(sites, ['glow.gd:build', 'glow.gd:block'], 'a string shader in a function that builds a Shader, and one in a triple-quoted block');
-  const m = { clock_domains: [{ where: 'glow.gd:build', domain: 'presentation-free' }, { where: 'glow.gd:block', domain: 'presentation-free' }] };
+  assert.deepEqual(sites, ['glow.gd:build', 'glow.gd:block', 'glow.gd:helper'], 'string shaders in a shader-building function, a triple-quoted block and a helper; not a label');
+  const m = { clock_domains: [{ where: 'glow.gd:build', domain: 'presentation-free' }, { where: 'glow.gd:block', domain: 'presentation-free' }, { where: 'glow.gd:helper', domain: 'presentation-free' }] };
   assert.equal(timeLint(d, m).problems.filter((p) => p.rule === 'shader_time').length, 0);
   assert.equal(timeLint(d, { clock_domains: [{ where: 'glow.gd:build', domain: 'game' }] }).problems.find((p) => p.rule === 'shader_time').status, 'misclassified');
   assert.equal(timeLint(d, { clock_domains: [] }).problems.find((p) => p.rule === 'shader_time').status, 'unclassified');
+});
+
+test('Step 10 delta N-1: \'"""\' in an ordinary string or a comment opens no triple-quoted block — functions stay apart and a wall read in the next function is attributed to it', () => {
+  for (const opener of ['\tvar s := \'"""\'', '\t# docs use """ blocks', '\tvar t := "it\'s """ here"']) {
+    const text = ['extends Node', 'func a():', opener, '\tpass', 'func b():', '\tvar w = Time.get_ticks_msec()', 'func c():', '\tvar code := """', 'func not_a_function():', '"""', '\tpass'].join('\n');
+    assert.deepEqual(functions(text).map((f) => f.name), ['<top>', 'a', 'b', 'c'], opener);
+    const d = tmp('gs-n1-'); write(d, 'project.godot', 'config_version=5\n'); write(d, 'g.gd', text);
+    assert.deepEqual(timeLint(d).findings.filter((f) => f.rule === 'wall_read').map((f) => f.where), ['g.gd:b'], opener);
+  }
 });

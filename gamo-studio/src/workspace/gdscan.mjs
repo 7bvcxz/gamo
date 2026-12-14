@@ -29,14 +29,31 @@ export const gdFiles = (dir) => walkFiles(dir, ['.gd']);
 export const sceneFiles = (dir) => walkFiles(dir, ['.tscn', '.tres']);
 
 /** Functions of a GDScript file, inner classes included (`Inner.func`): [{name, start, lines}]. */
+/**
+ * The triple-quote state after one GDScript line, given the state before it (null, '"""' or "'''").
+ * Ordinary strings and comments are skipped, so a '"""' inside them opens nothing.
+ */
+export function tripleAfter(l, triple) {
+  let q = null;
+  for (let i = 0; i < l.length; i++) {
+    if (triple) { if (l.startsWith(triple, i)) { triple = null; i += 2; } continue; }
+    const c = l[i];
+    if (q) { if (c === '\\') { i++; continue; } if (c === q) q = null; continue; }
+    if (c === '#') break;
+    if (l.startsWith('"""', i) || l.startsWith("'''", i)) { triple = l.slice(i, i + 3); i += 2; continue; }
+    if (c === '"' || c === "'") q = c;
+  }
+  return triple;
+}
+
 export function functions(text) {
   const lines = text.split('\n'); const fns = []; let cur = { name: '<top>', start: 1, lines: [] }; const classes = [];
   const indentOf = (l) => /^(\s*)/.exec(l)[1].replace(/\t/g, '    ').length;
-  let triple = false;   // inside a triple-quoted string: its lines (column 0 or "func …" included) are text of the function
+  let triple = null;   // inside a triple-quoted string: its lines (column 0 or "func …" included) are text of the function
   lines.forEach((l, i) => {
-    const toggles = (l.match(/"""|'''/g) ?? []).length % 2 === 1;
-    if (triple) { cur.lines.push([i + 1, l]); if (toggles) triple = false; return; }
-    if (toggles) triple = true;
+    const inside = triple !== null;
+    triple = tripleAfter(l, triple);   // a quote state machine: '"""' in an ordinary string or a comment opens nothing (Step 10 delta N-1)
+    if (inside) { cur.lines.push([i + 1, l]); return; }
     const ind = indentOf(l);
     const cm = /^\s*class\s+([A-Za-z_][A-Za-z0-9_]*)\b[^:]*:/.exec(l);
     if (cm) { while (classes.length && classes.at(-1).indent >= ind) classes.pop(); classes.push({ name: cm[1], indent: ind }); }

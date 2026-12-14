@@ -247,7 +247,12 @@ sessions of the reference; about 3 minutes; needs Xvfb). Normative: `architectur
 | T-PRES-MUTE (`M-6`) | the game's own master-bus mute survives Studio's 20x → 1x; realtime gets the sound back | Studio overwriting the game's mute, or a mute left on in realtime |
 | T-PRES-JOB (`M-7`) | level 2 is loaded on a worker thread; exit at 337 and level 2 attached in step, 1x, 20x; realtime without clock jumps | ticks run while the barrier should hold (no `deferred_rule_effect`) |
 | `L-1`, `L-4` | `presentation` readable at tick 0; a capture of 601 frames refused | an empty projection at tick 0; an unenforced budget |
-| T-CLK-LINT (Step 10 review M-3, unit) | shader `TIME` in GDScript strings (also triple-quoted) is a site; `game_time`, a "TIME LEFT" label, a comment are not | a string shader's engine time missed by the lint |
+| T-CLK-LINT (Step 10 review M-3, unit) | shader `TIME` in GDScript strings (also triple-quoted) is a site; `game_time`, a "TIME LEFT" label, a comment are not; a helper returning shader text is a site; a "TIME LEFT" label in a shader-building function is not | a string shader's engine time missed by the lint |
+| **Added after the Step 10 delta re-check** | | |
+| Step 10 delta N-1 (unit) | `'"""'` in an ordinary string or comment opens no block: functions stay apart, a wall read is attributed to its own function | merged functions hiding a game-rule wall read |
+| Step 10 delta N-2 | while Studio holds the sound off, the game's unmute and a 6 dB volume at 20x: 0 audible ticks, −80 dB held, 6 dB recorded; a mute at 20x is the game's at 1x | the game's mute overwritten or lost |
+| Step 10 delta N-3 | a GPU emitter planted mid-run under `draw_hz` 30, with no scan: the capture reports `gpu_particles_skipped_draws` | an emitter between scans called exact |
+| Step 10 delta N-4 | the first capture of a paused tick is its evidence frame (`first_capture_of_tick`); a second capture is not | a paused tick with no evidence frame |
 
 ## Step 11 — State inspection, telemetry and event observability
 

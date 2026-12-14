@@ -88,8 +88,10 @@ its wall milliseconds and its own effective speed.
   stop and resume). Studio does not cap voices or drop triggers: nothing is heard where a storm could
   form, and `audio.audible_unpaced_ticks` counts ticks run with sound on away from real time (0 under
   `auto`). `play` keeps sound at every speed (overlapping, chopped below 1x) and `mute` mutes at 1x
-  too. Studio's mute keeps the game's own master-bus mute and gives it back when it unmutes or leaves
-  for realtime. At 1x every iteration runs a tick (the scheduler sleeps until the next one), so loops
+  too. Studio silences with the master volume (−80 dB) and never writes the game's own mute: a mute or
+  unmute the game makes at any speed stays the game's, a volume change the game makes while Studio
+  holds the bus is kept for the release and silenced again, and the counter reads what the bus lets
+  through, not Studio's intent (Step 10 delta N-2). Leaving for realtime gives the game its volume back. At 1x every iteration runs a tick (the scheduler sleeps until the next one), so loops
   and music play continuously: playback position over wall time 0.9–1.1, as under the game's own
   driver. A trace of trigger events (tick, sound) is the evidence; recorded audio at speed ≠ 1 is
   not.

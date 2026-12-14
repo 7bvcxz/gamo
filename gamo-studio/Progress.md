@@ -3,6 +3,14 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 10 delta re-check (#206) — 2026-12-14
+
+- Same reviewer on cadfec38: Step 10 **met after listed non-blocking corrections**; Step 09 delta
+  corrections **verified** (#205 closed). Corrected: N-1 triple quotes in strings/comments (gdscan),
+  N-2 Studio silences with the volume and never writes the game's mute, N-3 particles tracked as they
+  enter the tree, N-4 the first capture of a tick is its evidence, N-5 shader text by syntax, N-6 the
+  dead watchdog call removed. `architecture/REVIEW_STEP10.md`.
+
 ## Step 11 — State inspection, telemetry and event observability (#207) — 2026-12-14
 
 - Built: a typed, versioned projection declared by the adapter (`studio.json` → `projection`: fields

@@ -109,8 +109,10 @@ var _draw_hz := 0                    # rendered sessions: draw at most this many
 var _last_draw_us := 0
 var _frames_skipped := 0
 var _audio_policy := "auto"          # auto: mute the master bus above 1x (no voice storm, no pitch-shifted claim); mute; play
-var _audio_muted := false            # Studio holds the master bus muted (its own state, not the game's)
-var _audio_game_mute := false        # the game's master-bus mute when Studio muted it
+var _audio_muted := false            # Studio holds the master bus silent (its own state, not the game's)
+var _audio_game_db := 0.0            # the game's master volume while Studio holds it silent (restored on release)
+var _audio_game_changes := 0         # volume changes the game made while Studio held the bus (kept, re-silenced)
+const STUDIO_SILENT_DB := -80.0      # Studio silences with the master volume and never touches the game's mute (Step 10 delta N-2)
 var _audible_unpaced := 0            # ticks run with sound on while not at real time (Step 10 review H-1: stays 0 under auto)
 var _in_process_phase := false       # between the runner's _process and the next _physics_process (Step 11)
 var _deferred_reads: Array = []      # reads that arrived after a tick's physics phase and before its idle phase
@@ -124,6 +126,7 @@ var _obs_work_ticks := 0             # ticks on which observation did work (trac
 const READS := ["state.get", "state.hash", "events.since", "events.tail", "events.subscribe", "entity.list", "entity.inspect"]
 const PAGE_MAX := 1000
 var _src_tick := -1                  # the tick the last drawn frame showed, and the first drawn frame that showed it
+var _last_captured_tick := -1      # the newest tick a capture of this session has shown (first capture of a tick = evidence)
 var _src_frame := -1                 # (source frame id of every captured frame; Step 10 review M-5)
 var _pres_cond := {}                 # conditions of the by-construction presentation claim (Step 10 review M-1, M-2)
 var _gpu_draw_skipped := 0           # frames not drawn while GPU particles existed: they advance on drawn frames
@@ -210,6 +213,8 @@ func _initialize() -> void:
 		_studio_paused = true            # an engine-fixed-step clock starts paused at tick 0: time.advance or time.resume runs it (review B-1)
 		_paused_at_tick = 0
 	RenderingServer.frame_post_draw.connect(_on_post_draw)
+	node_added.connect(_on_node_added)
+	node_removed.connect(_on_node_removed)
 	_last_link_ms = Time.get_ticks_msec()
 	_anchor_us = Time.get_ticks_usec()
 	_last_iter_us = _anchor_us
@@ -508,23 +513,49 @@ func _attach_if_needed() -> void:
 ## cap or skipped frames move them off their tick). Scanned at attach and before each capture; a game that
 ## breaks a condition is told (session.verdict, capture.frames) instead of being trusted (review M-1, M-2).
 func _scan_presentation() -> void:
-	var unseeded: Array = []
-	var gpu := 0
+	# once at attach: particles already in the tree join the live set (later ones arrive through node_added)
 	var stack: Array = [root]
 	while not stack.is_empty():
 		var n: Node = stack.pop_back()
-		if n is GPUParticles2D or n is GPUParticles3D:
-			gpu += 1
-			if not bool(n.get("use_fixed_seed")):
-				unseeded.append(str(root.get_path_to(n)))
-		elif n is CPUParticles2D or n is CPUParticles3D:
-			if not bool(n.get("use_fixed_seed")):
-				unseeded.append(str(root.get_path_to(n)))
+		_on_node_added(n)
 		for c in n.get_children():
 			stack.append(c)
-	_pres_cond = {"unseeded_particles": unseeded, "gpu_particles": gpu, "physics_interpolation": bool(physics_interpolation)}
+	_pres_cond = _live_conditions()
+
+## Particles enter and leave the tree at any time (an emitter spawned at a dash): they are tracked as they
+## come and go, so a skipped draw is counted the moment a GPU emitter exists and the report reads the
+## live set (Step 10 delta N-3: a scan at attach and capture missed an emitter spawned in between).
+var _particles: Dictionary = {}      # instance id -> node
+
+func _has_gpu_particles() -> bool:
+	for n in _particles.values():
+		if is_instance_valid(n) and (n is GPUParticles2D or n is GPUParticles3D):
+			return true
+	return false
+
+func _on_node_added(n: Node) -> void:
+	if n is GPUParticles2D or n is GPUParticles3D or n is CPUParticles2D or n is CPUParticles3D:
+		_particles[n.get_instance_id()] = n
+
+func _on_node_removed(n: Node) -> void:
+	_particles.erase(n.get_instance_id())
+
+func _live_conditions() -> Dictionary:
+	var unseeded: Array = []
+	var gpu := 0
+	for k in _particles.keys():
+		var n: Node = _particles[k]
+		if not is_instance_valid(n):
+			_particles.erase(k)
+			continue
+		if n is GPUParticles2D or n is GPUParticles3D:
+			gpu += 1
+		if not bool(n.get("use_fixed_seed")):
+			unseeded.append(str(root.get_path_to(n)) if n.is_inside_tree() else str(n.name))
+	return {"unseeded_particles": unseeded, "gpu_particles": gpu, "physics_interpolation": bool(physics_interpolation)}
 
 func _presentation_exact() -> Dictionary:
+	_pres_cond = _live_conditions()
 	var reasons: Array = []
 	if not (_pres_cond.get("unseeded_particles", []) as Array).is_empty():
 		reasons.append("unseeded_particles")
@@ -592,7 +623,8 @@ func _decide_tick() -> void:
 		if _step_budget > 0 and (_mode == "step" or _studio_paused):
 			_step_budget -= 1
 		_tick_ran = true
-		if not _audio_muted and not _real_time():
+		_hold_silence()
+		if not _real_time() and _bus_audible():
 			_audible_unpaced += 1
 		if _seed_skip_tick == _executed and _mode != "realtime":
 			paused = true                # NODROP control: count the tick but do not run it
@@ -674,8 +706,8 @@ func _gate_draw() -> void:
 		_last_draw_us = now
 	else:
 		_frames_skipped += 1
-		if int(_pres_cond.get("gpu_particles", 0)) > 0:
-			_gpu_draw_skipped += 1
+		if _tick_ran and _has_gpu_particles():
+			_gpu_draw_skipped += 1           # a tick whose frame is not drawn: GPU particles skip its step (paused frames do not count)
 
 func _count_held(reasons: Array) -> void:
 	if _held_reasons.is_empty():
@@ -873,7 +905,8 @@ func _clock_view() -> Dictionary:
 		"debt_ticks": str(_debt), "debt_rebased_ticks_total": str(_debt_rebased_total), "effective_speed": snappedf(eff, 0.001),
 		"clock_mismatches": _mismatches, "hidden_ticks": _hidden_ticks, "reattach_jumps": _reattach_jumps, "game_clock_at_attach": str(_game_clock0), "uncommitted": _uncommitted, "late_inputs": _late_inputs,
 		"overrun": {"policy": _overrun, "debt_bound_ticks": _bound(), "bound_set": _debt_bound > 0, "degraded": _degraded, "tripped_at_tick": str(_overrun_tripped) if _overrun_tripped >= 0 else null, "load_us": _load_us},
-		"audio": {"policy": _audio_policy, "master_muted": _audio_muted, "bus_muted": AudioServer.is_bus_mute(0), "audible_unpaced_ticks": _audible_unpaced},
+		"audio": {"policy": _audio_policy, "master_muted": _audio_muted, "bus_muted": AudioServer.is_bus_mute(0), "bus_volume_db": snappedf(AudioServer.get_bus_volume_db(0), 0.01),
+			"game_volume_db": snappedf(_audio_game_db if _audio_muted else AudioServer.get_bus_volume_db(0), 0.01), "game_changes_while_silenced": _audio_game_changes, "audible_unpaced_ticks": _audible_unpaced},
 		"presentation": _presentation_exact(),
 		"render": {"draw_hz": _draw_hz, "frames_drawn": str(Engine.get_frames_drawn()), "frames_skipped": _frames_skipped, "iterations": str(_frames)}, "barriers": _barriers, "attached": _attached_scene != null, "attach_count": _attach_count,
 		"attach_refused": _attach_refused, "scene": current_scene.scene_file_path if current_scene else "",
@@ -941,6 +974,11 @@ func _schedule(e: Dictionary) -> void:
 
 # ------------------------------------------------------------------ capture (frames read inside the engine after frame_post_draw)
 
+func _first_capture() -> bool:
+	var first := _executed != _last_captured_tick
+	_last_captured_tick = _executed
+	return first
+
 func _on_post_draw() -> void:
 	var frame := Engine.get_frames_drawn()
 	if _executed != _src_tick:
@@ -955,7 +993,7 @@ func _on_post_draw() -> void:
 		var hc := HashingContext.new()
 		hc.start(HashingContext.HASH_SHA256)
 		hc.update(png)
-		_capture["got"].append({"png_base64": Marshalls.raw_to_base64(png), "sha256": hc.finish().hex_encode(), "frame": str(frame), "source_frame": str(_src_frame), "tick": str(_executed), "game_clock": str(_adapter.clock()) if _attached_scene else null, "width": img.get_width(), "height": img.get_height()})
+		_capture["got"].append({"png_base64": Marshalls.raw_to_base64(png), "sha256": hc.finish().hex_encode(), "frame": str(frame), "source_frame": str(_src_frame), "first_capture_of_tick": _first_capture(), "tick": str(_executed), "game_clock": str(_adapter.clock()) if _attached_scene else null, "width": img.get_width(), "height": img.get_height()})
 		if _capture["got"].size() >= int(_capture["count"]):
 			var wid: String = _capture["id"]
 			var wgot: Array = _capture["got"]
@@ -968,7 +1006,7 @@ func _on_post_draw() -> void:
 		_capture = {}
 		_err(id0, "E_RUNTIME", "could not read or save the frame")
 		return
-	_capture["got"].append({"path": path, "sha256": FileAccess.get_sha256(path), "frame": str(frame), "source_frame": str(_src_frame), "tick": str(_executed), "game_clock": str(_adapter.clock()) if _attached_scene else null, "width": img.get_width(), "height": img.get_height()})
+	_capture["got"].append({"path": path, "sha256": FileAccess.get_sha256(path), "frame": str(frame), "source_frame": str(_src_frame), "first_capture_of_tick": _first_capture(), "tick": str(_executed), "game_clock": str(_adapter.clock()) if _attached_scene else null, "width": img.get_width(), "height": img.get_height()})
 	if _capture["got"].size() >= int(_capture["count"]):
 		var id: String = _capture["id"]
 		var got: Array = _capture["got"]
@@ -999,11 +1037,10 @@ func _link() -> void:
 	_tcp.poll()
 	var status := _tcp.get_status()
 	if status == StreamPeerTCP.STATUS_CONNECTED:
-		# the watchdog measures a lost link: stamped while connected and after every request handled, and checked
-		# right after reading, so a request that blocks longer than the watchdog is judged at once (delta D-6)
+		# the watchdog measures a lost link: stamped while connected and again after every request handled, so
+		# the time spent answering a long request is not taken for a lost link (Step 09 delta D-6)
 		_last_link_ms = Time.get_ticks_msec()
 		_read_lines()
-		_watchdog()
 	elif status != StreamPeerTCP.STATUS_CONNECTING and (_state == "ready" or _state == "hello_sent"):
 		print("STUDIO runner: gateway link closed")
 		_state = "lost"
@@ -1096,7 +1133,6 @@ func _request(m: Dictionary) -> void:
 			elif not _capture.is_empty():
 				_err(id, "E_SESSION", "a capture is already running")
 			else:
-				_scan_presentation()   # a node added since attach (a spawned emitter) is part of the claim too
 				_capture = {"id": id, "dir": String(args.get("dir", "")), "count": clampi(int(args.get("count", 10)), 1, 600), "got": []}
 		"clock.state":
 			if _need_adapter(id): _ok(id, _clock_view())
@@ -1291,11 +1327,27 @@ func _apply_audio_policy() -> void:
 	if mute == _audio_muted:
 		return
 	if mute:
-		_audio_game_mute = AudioServer.is_bus_mute(0)   # the game's own setting, restored on unmute (review M-6)
-		AudioServer.set_bus_mute(0, true)
+		_audio_game_db = AudioServer.get_bus_volume_db(0)   # the game's own setting, restored on release (review M-6)
+		AudioServer.set_bus_volume_db(0, STUDIO_SILENT_DB)
 	else:
-		AudioServer.set_bus_mute(0, _audio_game_mute)
+		AudioServer.set_bus_volume_db(0, _audio_game_db)
 	_audio_muted = mute
+
+## While Studio holds the bus silent, a volume change by the game is its new setting: kept for the release
+## and silenced again. The game's own mute is never written by Studio, so a mute or unmute the game makes
+## at any speed stays the game's (Step 10 delta N-2).
+func _hold_silence() -> void:
+	if not _audio_muted:
+		return
+	var v := AudioServer.get_bus_volume_db(0)
+	if absf(v - STUDIO_SILENT_DB) > 0.001:
+		_audio_game_db = v
+		_audio_game_changes += 1
+		AudioServer.set_bus_volume_db(0, STUDIO_SILENT_DB)
+
+## What the master bus would let through right now (not what Studio intends).
+func _bus_audible() -> bool:
+	return not AudioServer.is_bus_mute(0) and AudioServer.get_bus_volume_db(0) > -60.0
 
 ## Progress toward the next due tick, in [0, 1): only for a running engine-fixed-step clock.
 func _phase(now: int) -> float:
@@ -1477,6 +1529,11 @@ func _seed(id: String, args: Dictionary) -> void:
 				_err(id, "E_UNSUPPORTED", "game_mute is a test control (test hooks are off)")
 				return
 			AudioServer.set_bus_mute(0, on)
+		"game_volume":
+			if not _test_hooks:
+				_err(id, "E_UNSUPPORTED", "game_volume is a test control (test hooks are off)")
+				return
+			AudioServer.set_bus_volume_db(0, float(args.get("value", 0.0)) if on else 0.0)   # the game's settings slider
 		"gpu_particles", "unseeded_particles", "physics_interpolation":
 			# test hooks only: plant what breaks the by-construction claim, to prove Studio says so (review M-1, M-2)
 			if not _test_hooks:
@@ -1542,7 +1599,7 @@ func _plant(rule: String, on: bool) -> void:
 		current_scene.add_child(p)
 	elif current_scene != null and current_scene.has_node("StudioPlanted_" + rule):
 		current_scene.get_node("StudioPlanted_" + rule).free()
-	_scan_presentation()
+	# no scan here: a game spawning an emitter triggers none either (the live set follows the tree)
 
 func _event_window() -> Dictionary:
 	return _adapter.event_window() if _adapter.has_method("event_window") else {}

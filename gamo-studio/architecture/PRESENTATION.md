@@ -27,7 +27,9 @@ of its tick (T-PRES-RUNNING).
 The claim has conditions, and Studio checks them at attach and before every capture instead of
 trusting them: particles have a fixed seed (`use_fixed_seed`); Godot's physics interpolation is off;
 GPU particles, which advance in the renderer on drawn frames, are drawn every tick (no `draw_hz` cap,
-no skipped frame). `time.state`, `capture.frames` and `session.verdict` report `presentation.exact`
+no skipped frame). Particle nodes are tracked as they enter and leave the tree (an emitter the game
+spawns at a dash counts from that moment), and every report reads the live set (Step 10 delta N-3).
+`time.state`, `capture.frames` and `session.verdict` report `presentation.exact`
 with the reasons (`unseeded_particles`, `physics_interpolation`, `gpu_particles_skipped_draws`,
 `realtime`), and `time.set` warns (T-PRES-CONDITIONS). This was the CLOCK §7 open item
 ("verified on the reference in Step 10"): measured — the coin spin is at 25/60 of its loop at tick 25
@@ -63,7 +65,10 @@ seams at its adoption.
   iterations between ticks at a speed the engine can outrun, slow motion) are repeats
   (`repeat_of_previous_tick`, frame ≠ source frame) — also across separate capture requests — and show
   the picture of their source frame; `capture.frames` reports `distinct_ticks`, `repeated_frames` and
-  `fresh_frames`; a repeat is never new evidence. A capture never skips a tick between two frames (it
+  `fresh_frames`. **The evidence of a tick is its first captured frame** (`first_capture_of_tick`,
+  session-wide): advancing to tick T and capturing once gives one evidence frame of T, although the
+  advance drew T first (that drawn frame is its `source_frame`); a later capture of T is a repeat and is
+  never new evidence (Step 10 delta N-4). A capture never skips a tick between two frames (it
   draws every iteration, and an iteration runs at most one tick).
 - Frames captured while the clock runs are pictures of their tick: each fresh frame equals the paused
   picture of its tick, and each repeat equals it too (T-PRES-RUNNING at 1x, 20x and `max`).

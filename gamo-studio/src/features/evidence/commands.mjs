@@ -16,7 +16,7 @@ export function register(reg) {
     output: { type: 'object', required: ['frames', 'consecutive'], properties: { frames: { type: 'array', items: { type: 'object' } }, consecutive: { type: 'boolean', description: 'frame ids are consecutive' },
       ticks_consecutive: { type: 'boolean', description: 'each frame shows the tick after the previous frame\'s (a running clock, one tick per drawn frame)' }, distinct_ticks: { type: 'integer', 'x-unit': 'ticks' },
       repeated_frames: { type: 'integer', 'x-unit': 'frames', description: 'frames whose tick was already drawn in an earlier frame of the session (source_frame is that frame): never counted as new evidence' },
-      fresh_frames: { type: 'integer', 'x-unit': 'frames', description: 'frames that are the first drawn picture of their tick' },
+      fresh_frames: { type: 'integer', 'x-unit': 'frames', description: 'frames that are the first captured picture of their tick in the session: the evidence of that tick' },
       presentation: { type: 'object', description: 'whether the frames are presentation by construction (PRESENTATION.md §1): exact, reasons (unseeded_particles, physics_interpolation, gpu_particles_skipped_draws, realtime), conditions' },
       dir: { type: 'string' } } },
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', count: 10 }, cli: 'gstudio capture.frames <session> --count 10' }], cli: { positional: ['session'] },
@@ -34,12 +34,14 @@ export function register(reg) {
       // that first frame (source_frame, across captures of the session) and the frame is a repeat, never
       // new evidence (Step 10; review M-5: marking used to restart with every request)
       const repeat = f.source_frame != null ? f.source_frame !== f.frame : frames.length > 0 && frames.at(-1).tick === f.tick;
-      frames.push({ frame: f.frame, source_frame: f.source_frame ?? null, tick: f.tick, game_clock: f.game_clock, repeat_of_previous_tick: repeat, path: a.path, sha256: a.sha256, width_px: f.width, height_px: f.height });
+      // evidence of a tick is its first captured frame (first_capture_of_tick, session-wide): a paused tick captured
+      // once is evidence even though the advance drew it first (Step 10 delta N-4)
+      frames.push({ frame: f.frame, source_frame: f.source_frame ?? null, tick: f.tick, game_clock: f.game_clock, repeat_of_previous_tick: repeat, first_capture_of_tick: f.first_capture_of_tick ?? !repeat, path: a.path, sha256: a.sha256, width_px: f.width, height_px: f.height });
     }
     const consecutive = frames.every((f, i) => i === 0 || BigInt(f.frame) === BigInt(frames[i - 1].frame) + 1n);
     const ticksConsecutive = frames.every((f, i) => i === 0 || BigInt(f.tick) === BigInt(frames[i - 1].tick) + 1n);
     const distinctTicks = new Set(frames.map((f) => f.tick)).size;
     const repeated = frames.filter((f) => f.repeat_of_previous_tick).length;
-    return withMeta({ frames, consecutive, ticks_consecutive: ticksConsecutive, distinct_ticks: distinctTicks, repeated_frames: repeated, fresh_frames: frames.length - repeated, presentation: r.presentation ?? null, dir: rel.split(path.sep).join('/') }, sessionMeta(ctx, inp.session, { run, artifacts }));
+    return withMeta({ frames, consecutive, ticks_consecutive: ticksConsecutive, distinct_ticks: distinctTicks, repeated_frames: repeated, fresh_frames: frames.filter((f) => f.first_capture_of_tick).length, presentation: r.presentation ?? null, dir: rel.split(path.sep).join('/') }, sessionMeta(ctx, inp.session, { run, artifacts }));
   });
 }

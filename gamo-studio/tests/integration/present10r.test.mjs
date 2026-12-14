@@ -129,14 +129,54 @@ test('H-2: at 1x the music plays in wall time (playback position over wall time 
 
 test('M-6: Studio\'s mute keeps the game\'s own master-bus mute, and leaving for realtime gives the sound back', async () => {
   const sid = await start({ mode: 'engine-fixed-step', ...HOOKS }, FIX);
-  ok(await g.invoke('time.set', { session: sid, speed: '20' })); assert.equal((await T(sid)).audio.bus_muted, true);
+  ok(await g.invoke('time.set', { session: sid, speed: '20' })); assert.deepEqual([(await T(sid)).audio.master_muted, (await T(sid)).audio.bus_volume_db], [true, -80], 'Studio silences with the volume, not the game\'s mute');
   ok(await g.invoke('time.set', { session: sid, speed: '1' })); assert.deepEqual([(await T(sid)).audio.master_muted, (await T(sid)).audio.bus_muted], [false, false]);
   ok(await g.invoke('control.seed', { session: sid, rule: 'game_mute', on: true }, FIX));   // the game mutes its own master bus (a settings toggle)
   ok(await g.invoke('time.set', { session: sid, speed: '20' })); ok(await g.invoke('time.set', { session: sid, speed: '1' }));
   assert.equal((await T(sid)).audio.bus_muted, true, 'the game\'s own mute survives Studio\'s 20x -> 1x');
   ok(await g.invoke('control.seed', { session: sid, rule: 'game_mute', on: false }, FIX));
   ok(await g.invoke('time.set', { session: sid, speed: '20' })); ok(await g.invoke('time.set', { session: sid, mode: 'realtime' })); await sleep(300);
-  const s = await T(sid); assert.deepEqual([s.mode, s.audio.master_muted, s.audio.bus_muted], ['realtime', false, false], 'realtime: the game\'s own driver gets its sound back');
+  const s = await T(sid); assert.deepEqual([s.mode, s.audio.master_muted, s.audio.bus_muted, s.audio.bus_volume_db], ['realtime', false, false, 0], 'realtime: the game\'s own driver gets its sound back');
+  await stop(sid);
+});
+
+test('Step 10 delta N-2: while Studio holds the sound off, the game\'s own mute, unmute and volume changes are the game\'s — nothing plays, nothing is lost', async () => {
+  const sid = await start({ mode: 'engine-fixed-step', ...HOOKS }, FIX); await tap(sid, 'dash', 3);
+  ok(await g.invoke('time.set', { session: sid, speed: '20' }));
+  ok(await g.invoke('control.seed', { session: sid, rule: 'game_mute', on: false }, FIX));         // the game unmutes at 20x (a settings load)
+  ok(await g.invoke('control.seed', { session: sid, rule: 'game_volume', on: true, value: 6 }, FIX)); // and sets its volume slider
+  const r = ok(await g.invoke('time.advance', { session: sid, ticks: 120 }));
+  assert.deepEqual([r.audio.audible_unpaced_ticks, r.audio.bus_volume_db, r.audio.game_volume_db, r.audio.game_changes_while_silenced], [0, -80, 6, 1], JSON.stringify(r.audio));
+  ok(await g.invoke('control.seed', { session: sid, rule: 'game_mute', on: true }, FIX));          // the game mutes itself at 20x
+  ok(await g.invoke('time.set', { session: sid, speed: '1' }));
+  const s = (await T(sid)).audio; assert.deepEqual([s.master_muted, s.bus_muted, s.bus_volume_db], [false, true, 6], 'back at 1x the game has its own mute and volume');
+  await stop(sid);
+});
+
+test('Step 10 delta N-3: a GPU emitter the game spawns while drawing is capped is tracked from the moment it enters the tree — the capture is not called exact', async (t) => {
+  const sid = await start({ mode: 'engine-fixed-step', ...R, ...HOOKS }, FIX);
+  ok(await g.invoke('time.set', { session: sid, speed: '20', draw_hz: 30 }));
+  ok(await g.invoke('time.advance', { session: sid, ticks: 20 }));
+  ok(await g.invoke('control.seed', { session: sid, rule: 'gpu_particles', on: true }, FIX));     // spawned mid-run; nothing rescans
+  ok(await g.invoke('time.advance', { session: sid, ticks: 100 }));
+  const c = ok(await g.invoke('capture.frames', { session: sid, count: 1 }));
+  t.diagnostic(JSON.stringify(c.presentation));
+  assert.deepEqual(c.presentation.reasons, ['gpu_particles_skipped_draws']);
+  assert.ok(c.presentation.gpu_draw_skipped >= 50, `every undrawn tick since the emitter appeared is counted (about 97 of 100 at 20x with draw_hz 30): ${c.presentation.gpu_draw_skipped}`);
+  // an unseeded emitter spawned mid-run is reported by the next time.state, with no capture in between
+  const before = (await T(sid)).presentation.gpu_draw_skipped; await sleep(500);
+  assert.equal((await T(sid)).presentation.gpu_draw_skipped, before, 'paused: drawing skipped without a tick is not drift');
+  ok(await g.invoke('control.seed', { session: sid, rule: 'unseeded_particles', on: true }, FIX));
+  ok(await g.invoke('time.advance', { session: sid, ticks: 5 }));
+  assert.ok((await T(sid)).presentation.reasons.includes('unseeded_particles'));
+  await stop(sid);
+});
+
+test('Step 10 delta N-4: the first capture of a paused tick is its evidence frame (first_capture_of_tick), though the advance drew the tick first; a second capture of it is not', async () => {
+  const sid = await start(R); await tap(sid, 'dash', 5);
+  ok(await g.invoke('time.advance', { session: sid, ticks: 30 }));
+  const a = ok(await g.invoke('capture.frames', { session: sid, count: 2 })); const b = ok(await g.invoke('capture.frames', { session: sid, count: 1 }));
+  assert.deepEqual([a.frames[0].repeat_of_previous_tick, a.frames[0].first_capture_of_tick, a.frames[1].first_capture_of_tick, a.fresh_frames, b.fresh_frames], [true, true, false, 1, 0]);
   await stop(sid);
 });
 

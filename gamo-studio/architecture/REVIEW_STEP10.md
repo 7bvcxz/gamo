@@ -42,6 +42,27 @@ Overhead after the fixes (present10, one run, load ≈ 2): headless max 52,859 t
 trace 27,284, rendered `draw_hz` 60 11,811, rendered every frame 960 (reviewer on `d2560f93`: 54,083 /
 26,202 / 12,565 / 965) — the gate costs no measurable throughput.
 
+## Delta re-check (same reviewer, on cadfec38)
+
+Verdicts: **Step 10 met after listed non-blocking corrections**; the Step 09 delta corrections
+**verified**. Archive (59 files, verified 59/59): `~/Workspace/gamo-studio-artifacts/step10/delta/`. The
+reviewer re-ran unit 112/112, present10 + present10r + sched09 29/29, slice + clock 30/30, and probed the
+Web path (the threaded load and source frames work there). B-1, H-1, H-2, H-3, M-2, M-3, M-4, M-5, M-7 and
+L-1..L-5 resolved (L-4 accepted as partly); M-1 and M-6 partly, because of N-3 and N-2. Corrections:
+
+| Finding | Fix | Test |
+|---|---|---|
+| **N-1 (MEDIUM)** `'"""'` in an ordinary string or comment opened a triple-quoted block in `gdscan.functions()`, merged the following functions and hid a game-rule wall read from the eligibility lint | `tripleAfter()`: a quote state machine that skips ordinary strings and comments | unit `Step 10 delta N-1` (three openers; functions stay apart; the wall read is attributed to its function) |
+| **N-2 (MEDIUM)** a mute or unmute the game made while Studio held the bus was lost; the audible counter read Studio's intent | Studio silences with the master volume (−80 dB) and never writes the game's mute; a volume change the game makes while silenced is kept and silenced again; the counter reads what the bus lets through | present10r `Step 10 delta N-2` (unmute and a volume of 6 dB at 20x: 0 audible ticks, −80 dB, the game's 6 dB recorded; a mute at 20x is the game's at 1x) |
+| **N-3 (MEDIUM)** particles scanned only at attach and capture: a GPU emitter spawned between drifted under `draw_hz` while the capture said exact | particle nodes are tracked through `node_added`/`node_removed`; skipped draws count from the moment a GPU emitter exists; reports read the live set | present10r `Step 10 delta N-3` (an emitter planted mid-run without any scan: `gpu_particles_skipped_draws`) |
+| N-4 (LOW) the only capture of a paused tick counted as a repeat (no evidence frame) | `first_capture_of_tick` (session-wide); `fresh_frames` counts first captures; PRESENTATION §3 | present10r `Step 10 delta N-4`; present10 T-EVD-CONSEC |
+| N-5 (LOW) TIME in a helper returning shader text missed; a "TIME LEFT" label flagged | shader text is recognised by shader syntax around TIME, in any function | unit `T-CLK-LINT (Step 10 review M-3)` extended |
+| N-6 (LOW) the post-read watchdog call never fired | removed; the comment says what happens | (D-6 test) |
+
+Mutations of these fixes: `~/Workspace/gamo-studio-artifacts/step10/mutations_nfix.txt`.
+
+The delta report is appended unedited after the review report (SHA-256 `a8d96d733813b8695d019962bd8e25c1a264b2a1f62d2a1ec915dbd80159030c`).
+
 ---
 
 ## Appended: the reviewer's report (unedited)
@@ -257,3 +278,185 @@ normative frame-evidence claims, with no test able to see it; H-1..H-3 leave "no
 `probes/` (scripts, JSON results, logs, `probe-tree.patch`, `png.mjs`), `evidence/` (3 PNGs for B-1),
 `mutations/` (script, logs, results), `integ1.log`, `unit.log`, `overhead_alone.log`, `bootstrap.log`;
 hashes in `SHA256SUMS`.
+
+---
+
+## Appended: the delta re-check report (unedited)
+
+SHA-256 of the report file: `a8d96d733813b8695d019962bd8e25c1a264b2a1f62d2a1ec915dbd80159030c` (archive copy `~/Workspace/gamo-studio-artifacts/step10/delta/DELTA.md`)
+
+# Delta re-check — Step 10 review corrections (04809b0a) and Step 09 delta corrections, at cadfec38
+
+Reviewer: the Step 10 reviewer (same context as `step10/REVIEW.md`), 2026-12-14 22:45–23:20 UTC.
+Clean checkout `step10-delta/wt` (detached cadfec38) for the tests, the pristine probes and the
+mutations. A second checkout, `step10-delta/probe-wt`, holds my planted consumers
+(`probes/probe-tree.patch`). Both checkouts are removed at the end; GAMO_STUDIO_HOME and
+GAMO_STUDIO_TEST_TMP pointed under this folder. I ran one rendered or browser job at a time, killed
+no process and touched no real save folder. Another session's `gs-clock` tests (under
+`~/Workspace/gamo-studio-home/test-tmp`) were running on the host part of the time.
+
+**Prior-work checks:**
+- My report is appended to `REVIEW_STEP10.md` byte-identical (SHA-256 706bb2c9…, `diff` empty).
+- The archive copy verifies 51/51.
+
+## Commands and load
+
+| Run | Result | Load (1-min), swap |
+|---|---|---|
+| `bootstrap.sh`, `npm test` | doctor pass; **112/112** (`unit.log`) | ~1.2; swap 8191/8191 MB full all session, ~19 GB available |
+| `node --test --test-concurrency=1 tests/integration/present10.test.mjs present10r.test.mjs sched09.test.mjs` | **29/29** (`integ1.log`, 22:47–22:54) | 1.74 → 1.61 |
+| `slice.test.mjs` + `clock.test.mjs` (my addition: the new gate touches input, barrier and hold paths) | **30/30** (`integ2_slice_clock.log`, 23:02–23:13) | 1.89 → 1.51 |
+| probes `probes/p*.mjs` (rendered and Web one at a time; headless in between) | JSON + log each | 1.3–4.0 (pR 4.0, pF/pG 3.2) |
+| mutations `mutations/` (each restored, tree clean after) | 2/2 caught | ~1.6 |
+
+Overhead after the fixes, in my suite run: 52,641 / 26,331 / 12,756 / 1,044 ticks/s. Before the
+fixes it was 54,083 / 26,202 / 12,565 / 965. The gate costs no throughput.
+
+No timing test failed, so none needed a solo rerun.
+
+**Designer's logs, verified (not trusted):**
+- `fix10_run1` shows H-2 failing (6/7). `fix10_run2` shows M-7 failing (14/15: the loader made 0 polls).
+- `regress_fix10.log` is 87/88: T-ADP-DRIFT failed on the verdict shape. `regress_fix10_slice2.log` is
+  15/15 after that assertion was updated.
+- `dfix_run1` 29/29, `dfix_regress` 62/62.
+- No designer log shows present10 + present10r at 15/15 in one run, as the commit message states.
+  `regress_fix10` covers all 15 tests, and my run passed them.
+
+## Step 10 findings → status
+
+| Finding | Status | Evidence |
+|---|---|---|
+| **B-1** running frames mixed two ticks | **RESOLVED** | See the B-1 notes below. |
+| **H-1** `auto` keyed on the configured speed | **RESOLVED** | Step mode: 600 ticks at 224x, 20 triggers (447/s), `master_muted: true`. `time.step` at 1x: 185x, muted (pF). present10r H-1: 0 audible unpaced ticks. Residual: N-2. |
+| **H-2** sound 0.36 of wall time at 1x | **RESOLVED** | Playback / wall time: realtime 1.001, 1x 1.009 (`playing` true in 7/7 samples), 1/4x muted, paused 0 (pF); 0.993 in present10r. Cost: see the 1x pace note below. |
+| **H-3** contract items dropped | **RESOLVED** | CLOCK §7 amended with a DECISIONS record (sub-tick alpha moves to the first exact-mode adoption). The reference has idle and physics tweens checked by T-PRES-PHASE (`notice_alpha`, `pulse_rotation`). Frames carry `source_frame`. |
+| M-1 GPU particles under a draw cap | **PARTLY** | Emitter present at attach (pB2): picture differs, and Studio says so — `exact: false`, `gpu_particles_skipped_draws`, 96 skipped draws, verdict and `time.set` warning. Emitter the game spawns after attach: **not reported** (N-3). |
+| M-2 unseeded particles, physics interpolation | **RESOLVED** (same gap as N-3 for later nodes) | Planted by the game at `_ready` (not via the hook), each is reported in the capture and the verdict (pB2). |
+| M-3 shader TIME in GDScript invisible to the lint | **RESOLVED** for the reference; new defects | `time.lint` on the reference: one `shader_time` site, classified, ok (pH). The fix introduced N-1; the helper case is missed (N-5). |
+| M-4 TIME_DOMAINS / `time.domains` stale | **RESOLVED** | No stale phrase is left (voice cap, `advance(dt)`, "until bound", T-EVD-ALPHA). PRESENTATION §6 states that voice capping is not built. |
+| M-5 repeat marking per request | **RESOLVED** | Two captures at one paused tick share `source_frame`, native (pH) and Web (pW: frames 445–449 → source 441). Residual semantics: N-4. |
+| M-6 Studio's bus mute leaked | **PARTLY** | A game mute set before Studio mutes survives 20x→1x. Leaving for realtime unmutes (pF). A mute the game changes while Studio holds the bus is lost (N-2). |
+| M-7 background jobs only documented | **RESOLVED** | Threaded load of level 2 behind `deferred_rule_effect`. Natively: exit 337 and attach 2 in step, 1x and 20x, with level-2 presentation parity at ticks 400/460 in step, 1x, 10x, 20x (twice) and max (pG); realtime: 2 attaches, no hidden tick, no jump. **Web** (nothreads build, pW): exit 337, attach 2, 1 barrier, 1 poll, hidden 0, jumps 0. |
+| L-1 `presentation` empty at tick 0 | **RESOLVED** | Tick 0 reads `pulse_game_time` 0; `until presentation.*` at tick 0 is accepted (pH). |
+| L-2 garbled comment | **RESOLVED** | `runner.gd:110` rewritten. |
+| L-3 mutation caught by the lint | **RESOLVED** (noted) | — |
+| L-4 overhead is throughput only; no budget at its limit | **PARTLY** (accepted) | Overhead re-measured. Only the capture count limit is driven, as a schema refusal. |
+| L-5 no slow-motion section | **RESOLVED** | PRESENTATION §5. |
+
+**B-1 notes:**
+- pA2 (max): running frames equal the paused picture of their tick, 0 px different. The old 12–14 px in
+  the coins and sparks are gone.
+- pA3, fresh running frames equal to their tick's paused picture: 1x 9/9, 10x 20/20, 20x 20/20, max
+  20/20. Before the fix: 10/10, 1/19, 0/20, 0/20.
+- pA3, 1x: 0 of 11 repeats changed picture (before: 9 of 10).
+- pA4: idle tween, idle AnimationPlayer, physics tween and physics-callback AnimationPlayer all show
+  tick T (20x and max).
+- My mutation (gate reverted to `paused = not will`) fails present10r B-1.
+
+**1x pace note (H-2):** read latency at 1x is now p50 16.7 ms / p95 16.8 ms (one tick; ≤ 4 ms
+before), 20.4 ms at 1/10x, 2.2 ms paused, 0.8 ms at 20x. It runs 59.8 ticks/s with 0 degraded and
+0 re-based (pT). CLOCK §12 declares "a read waits at most one tick". On the Web at 1x there is no
+regression: 60 ticks/s, 60 drawn frames/s, ping the same as paused (pW).
+
+**The new gate** (`_gate`, `runner.gd:436`; questions from the request):
+- Inputs to event handlers and Area2D flush timing match step mode at step, 1/2x, 1x, 20x and max:
+  the same `[tick, kind]` for coins (Area2D), `mark` (`_unhandled_input`) and dash; game clock =
+  tick; hidden 0 (pE).
+- slice + clock pass 30/30: T-INPUT-EVENT-HANDLERS, T-INPUT-GESTURE-AT-TICK and -AT-BARRIER,
+  T-CLK-BARRIER, T-CLK-HOLD, T-LOOP-EQUIV.
+- Holds and barriers: one uncommit in every mode; level 2 at the same phase in every mode (pG).
+- Realtime: M-7 row; T-LOOP-EQUIV.
+- I found no defect in the gate.
+
+## Step 09 delta corrections → status
+
+| Finding | Status | Evidence |
+|---|---|---|
+| D-1 mode change during an advance | **RESOLVED** | pS: during a paced 1x advance, `--mode step` and `--mode realtime` give `E_SESSION`; a same-mode speed change is accepted; the advance completes 240/240. During a step-mode 200,000-tick advance, `--mode engine-fixed-step` gives `E_SESSION` and the advance completes. The reverse order (realtime pending, then an advance) was tried 25 times: always `E_UNSUPPORTED`, never left unanswered (pR). |
+| D-2 pause counted one tick short | **RESOLVED** | pS: 36/36 pauses at 20x, 1/2x and max end an advance with `tick − from_tick = executed_in_request` and `paused_at_tick = tick =` the pause reply. Game clock = tick, hidden 0. |
+| D-3 equal-tick order untested | **RESOLVED** | The test exists and passes. The designer's X8 mutation is caught (log). I did not rerun it. |
+| D-4 queued advances after a pause | **RESOLVED** | CLOCK §12: "Controls overtake queued requests …". |
+| D-5 `debt_bound_ticks` docs and schema | **RESOLVED** | `time/commands.mjs:61` and `COMMANDS.md:751` say "0 = the default, 100 ms …"; `bound_set` and `degraded` are in the output schema. |
+| D-6 watchdog untested | **RESOLVED** (LOW note N-6) | The 12 s block test passes. The designer's mutation without the post-request stamp crashes the session (log). |
+| G-2 `Callable(other, "m")` untested | **RESOLVED** | My mutation: the census regex restricted to `Callable(self, …)` → T-ADP-CENSUS fails: "scripts/player.gd:_idiom_e not reported". |
+
+## New findings (introduced by the fixes, or left by them)
+
+### MEDIUM
+
+**N-1. The new triple-quote tracking in `gdscan.functions()` merges functions when `"""` appears in an
+ordinary string or a comment. This hides wall-clock reads from the eligibility lint.**
+- Where: `src/workspace/gdscan.mjs:35-39` counts `"""`/`'''` on the raw line, with no string or
+  comment awareness.
+- pL: `var s := '"""'` or `# docs use """ blocks` in `a()` folds every later function into `a`, so a
+  wall read in `b()` is reported in `a`.
+- pL2: with `a()` declared `wall-guard`, `efsLint` misses a game-rule `Time.get_ticks_msec()` in the
+  next function: **[] findings**. The control, a plain string, gives `wall-clock read@g.gd:rule_cooldown`.
+- Not a problem before the fix: the old `functions()` ignored quotes.
+- Fix: track triple quotes with the same string/comment state machine as `timelint.stringsByLine`.
+  Test the two cases above.
+
+**N-2. While Studio holds the master bus muted, a change the game makes to its own mute is lost. The
+H-1 counter cannot see it.**
+- Where: `runner.gd:1221-1233`. The game's mute is recorded only at the moment Studio mutes.
+  `_audible_unpaced` (`runner.gd:574`) counts Studio's intent, not the bus.
+- pF2 (a): at 20x the game unmutes (test hook `game_mute` off). The bus plays at 20x
+  (`bus_muted: false`, one sfx triggered), yet `master_muted: true` and **`audible_unpaced_ticks: 0`**.
+- pF2 (b): the game mutes itself at 20x; back at 1x Studio restores its stale record and **unmutes
+  the game** (`bus_muted` false).
+- A game that applies saved audio settings on a level load at 20x hits (a).
+- Fix: each iteration Studio holds the mute, if the bus was unmuted, record the game's new wish and
+  re-mute. Count audible ticks from `AudioServer.is_bus_mute(0)`.
+
+**N-3. Conditions are scanned only at attach and at the start of a capture. A GPU emitter the game
+spawns later drifts under `draw_hz`, and the capture still answers `exact: true`.**
+- Where: `runner.gd:488`, `:656`, `:1066`. Skipped draws count only while `gpu_particles > 0` from the
+  last scan.
+- pB2: the game adds a fixed-seed GPUParticles2D at its first dash (tick 20) and runs at 20x with
+  `draw_hz` 60. The frame at tick 100 differs from step (`fbf78f15…` vs `b111dd63…`).
+- Yet `capture.frames` reports `exact: true`, reasons `[]`, `gpu_draw_skipped: 0`. A later
+  `session.verdict` turns false only because draws were skipped after the capture's scan.
+- The same blind spot holds for unseeded particles that are spawned and freed between scans (not
+  probed).
+- Fix: follow `SceneTree.node_added`/`node_removed` for particle nodes (cheap) instead of point scans.
+  Count every skipped draw and decide at report time.
+
+### LOW
+
+- **N-4.** The only captured picture of a paused tick is a "repeat" (`fresh_frames: 0`): its source is
+  the uncaptured frame the advance drew (pH: both frames of both captures are repeats). PRESENTATION
+  §3 says "a repeat is never new evidence", so the main evidence pattern (advance to T, capture)
+  yields no evidence frame by that rule. present10 now asserts this behaviour. Suggest defining
+  "fresh" as the first *captured* frame of a tick, or saying in §3 that a repeat of an uncaptured
+  source is the evidence of its tick.
+- **N-5.** Lint edges (pL):
+  - TIME in a helper that returns shader text without `shader_type` or `Shader.new()` in that function
+    is not found: `helper_time` → no site.
+  - A UI string "TIME LEFT" in a shader-building function is flagged as `shader_time` (`label_time`).
+- **N-6.** The new `_watchdog()` call right after `_read_lines()` (`runner.gd:983`) is effectively a
+  no-op: `_last_link_ms` is stamped just before reading and again after every handled request. The
+  comment's "a request that blocks longer than the watchdog is judged at once" is therefore not what
+  happens. The 12 s test passes because of the post-request stamp. Reword the comment or remove the
+  call.
+
+## Mutations (mine; each restored; `git status` clean after)
+
+| Mutation | Test | Result |
+|---|---|---|
+| `_gate`: `paused = not will` (the reviewed form) | present10r B-1 | FAILS (caught): "1: a repeat differs from the picture of its tick" |
+| census `Callable(...)` only for `self` | unit T-ADP-CENSUS | FAILS (caught): `scripts/player.gd:_idiom_e not reported` |
+
+## Verdicts
+
+- **Step 10: met after listed non-blocking corrections**
+  - B-1, H-1, H-2 and H-3 are resolved and covered by tests that fail without the fix.
+  - N-1, N-2 and N-3 (MEDIUM) and N-4..N-6 (LOW) remain.
+- **Step 09 delta corrections: verified**
+  - D-1..D-6 and G-2 are resolved, with independent probes (pS, pR) or my own mutation (G-2).
+  - N-6 is a comment-level note.
+
+## Kept files
+
+`probes/` (scripts, JSON, logs, `probe-tree.patch`, `png.mjs`), `mutations/` (scripts, logs,
+results), `integ1.log`, `integ2_slice_clock.log`, `unit.log`, `bootstrap.log`; hashes in
+`SHA256SUMS`.

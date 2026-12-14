@@ -69,11 +69,13 @@ test('T-PRES-FRAME-AT-TICK: rendered, the frame at tick 30 and at tick 100 is pi
 test('T-EVD-CONSEC: a capture never skips a tick between frames — at max every frame is the next tick (ten distinct pictures); at 10x frames drawn between ticks are marked repeats; while paused all repeat', async () => {
   const sid = await start({ runtime: 'native-rendered', viewport: '640x360' });
   await send(sid, [['move_right', 300]], 1);
+  let lastCaptured = null;
   for (const speed of ['max', '10']) {
     ok(await g.invoke('time.set', { session: sid, mode: 'engine-fixed-step', speed }));
     ok(await g.invoke('time.advance', { session: sid, ticks: 20 })); ok(await g.invoke('time.resume', { session: sid }));
     const c = ok(await g.invoke('capture.frames', { session: sid, count: 10 }));
-    ok(await g.invoke('time.pause', { session: sid }));
+    ok(await g.invoke('time.pause', { session: sid })); lastCaptured = c.frames.at(-1).tick;
+    assert.equal(c.fresh_frames, c.distinct_ticks, 'each tick captured for the first time is one evidence frame');
     const ticks = c.frames.map((f) => BigInt(f.tick));
     assert.equal(c.consecutive, true);
     assert.ok(ticks.every((tk, i) => i === 0 || tk === ticks[i - 1] || tk === ticks[i - 1] + 1n), `${speed}: a tick was skipped between frames: ${ticks}`);
@@ -84,7 +86,8 @@ test('T-EVD-CONSEC: a capture never skips a tick between frames — at max every
     else assert.ok(c.distinct_ticks >= 5, `10x: ${c.distinct_ticks} distinct ticks in 10 frames`);
   }
   const p = ok(await g.invoke('capture.frames', { session: sid, count: 3 }));
-  assert.deepEqual([p.distinct_ticks, p.repeated_frames, p.fresh_frames, p.ticks_consecutive], [1, 3, 0, false], 'paused: every frame repeats the tick the clock stopped on, drawn before the capture');
+  // paused: every frame repeats the tick the clock stopped on (drawn before the capture); its first capture is the evidence of that tick (Step 10 delta N-4)
+  assert.deepEqual([p.distinct_ticks, p.repeated_frames, p.fresh_frames, p.ticks_consecutive], [1, 3, p.frames[0].tick === lastCaptured ? 0 : 1, false]);
   await stop(sid);
 });
 
