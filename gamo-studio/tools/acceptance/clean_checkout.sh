@@ -12,7 +12,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"; REPO="$(git -C "$HERE" rev-parse --show-t
 : "${GAMO_STUDIO_HOME:?set GAMO_STUDIO_HOME (on this host: a folder on ~/Workspace)}"
 export GAMO_STUDIO_HOME
 WT="$(mktemp -d "$GAMO_STUDIO_HOME/clean-XXXXXX")"
-cleanup() { git -C "$REPO" worktree remove --force "$WT/gamo" >/dev/null 2>&1; rm -rf "$WT"; }
+cleanup() { git -C "$REPO" worktree remove --force "$WT/gamo" >/dev/null 2>&1; chmod -R u+w "$WT" 2>/dev/null; rm -rf "$WT"; }   # provisioned templates are 0555/0444
 trap cleanup EXIT
 step() { local name="$1"; shift; local t0=$(date +%s.%N); "$@" > "$OUT/$name.out" 2>&1; local rc=$?; printf '%-22s exit %-3s %6.1fs\n' "$name" "$rc" "$(echo "$(date +%s.%N) - $t0" | bc)" | tee -a "$OUT/steps.txt"; return 0; }
 { date -u +%FT%TZ; uptime; free -m; } > "$OUT/machine.txt"
@@ -30,12 +30,16 @@ step inventory_1 node "$S/bin/gstudio" inventory --invariants
 step inventory_2 node "$S/bin/gstudio" inventory --invariants
 step run_create node "$S/bin/gstudio" run.create --kind acceptance
 step run_list node "$S/bin/gstudio" run.list
-step run_clean_denied node "$S/bin/gstudio" run.clean --keep-last 50 --dry-run
+step run_clean_denied node "$S/bin/gstudio" run.clean --keep-last 50 --dry-run    # must exit 4 (E_PERMISSION): destructive needs --allow
 step run_clean_dry node "$S/bin/gstudio" run.clean --keep-last 50 --dry-run --allow destructive
 # keep the integration evidence (sandbox screenshot, logs) before the worktree goes
 find "$WT/test-tmp" -name 'sandbox_web.png' -exec cp {} "$OUT/" \; 2>/dev/null
-find "$WT/test-tmp" -path '*/logs/*.log' -newer "$OUT/machine.txt" -exec sh -c 'cp "$1" "$2/log_$(basename "$(dirname "$(dirname "$1")")")_$(basename "$1")"' _ {} "$OUT" \; 2>/dev/null
+find "$WT/test-tmp" -path '*/runs/*/logs/*.log' -newer "$OUT/machine.txt" -exec sh -c 'cp "$1" "$2/log_$(basename "$(dirname "$(dirname "$1")")")_$(basename "$1")"' _ {} "$OUT" \; 2>/dev/null
 node "$HERE/realdirs.mjs" > "$OUT/realdirs_after.txt"
 if diff -u "$OUT/realdirs_before.txt" "$OUT/realdirs_after.txt" > "$OUT/realdirs.diff"; then echo "real user folders: unchanged ($(wc -l < "$OUT/realdirs_before.txt") files)" >> "$OUT/steps.txt"; else echo "real user folders: CHANGED (see realdirs.diff)" >> "$OUT/steps.txt"; fi
 { uptime; free -m; } >> "$OUT/machine.txt"
-(cd "$OUT" && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS)
+(cd "$OUT" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+grep -qE "^run_clean_denied +exit 4 " "$OUT/steps.txt" || exit 1
+grep -vE "^run_clean_denied" "$OUT/steps.txt" | grep -qE "exit [1-9]" && exit 1
+grep -q "real user folders: unchanged" "$OUT/steps.txt" || exit 1
+exit 0
