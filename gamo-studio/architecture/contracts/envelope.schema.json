@@ -15,7 +15,7 @@
     "error": {
       "type": "object", "required": ["code", "message"], "additionalProperties": false,
       "properties": {
-        "code": { "enum": ["E_SCHEMA", "E_UNKNOWN_COMMAND", "E_UNSUPPORTED", "E_PERMISSION", "E_SESSION", "E_TIMEOUT", "E_CANCELLED", "E_REVISION", "E_TICK_PAST", "E_CLOCK_OVERRUN", "E_VERSION", "E_PATH", "E_RUNTIME", "E_INTERNAL"] },
+        "code": { "enum": ["E_SCHEMA", "E_UNKNOWN_COMMAND", "E_UNSUPPORTED", "E_PERMISSION", "E_SESSION", "E_TIMEOUT", "E_CANCELLED", "E_REVISION", "E_TICK_PAST", "E_CLOCK_OVERRUN", "E_VERSION", "E_PATH", "E_RUNTIME", "E_CHECK_FAILED", "E_INTERNAL"] },
         "message": { "type": "string" },
         "details": {}
       }

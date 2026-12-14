@@ -58,6 +58,12 @@ unless marked *measured*; the appendices were corrected after review (their Erra
 
 ## 3. Expected level under a Studio adapter
 
+> Superseded in part (Step 02 freeze, C-10): the "Presentation equivalence when accelerated"
+> column reflects the Step 00 view. The requirement is now CLOCK_CONTRACT §7 — presentation bound to
+> game time must have equal logical state at equal ticks at every speed (T-PRES-PHASE), with the
+> unsupported remainder declared per adapter. The cells below are the *current* expectation before
+> that work, not the target.
+
 Levels as defined by the roadmap: **exact** (deterministic, same build and platform) ·
 **tolerance** (measured tolerance, reasons stated) · **unsupported** (honest refusal). These are
 expectations derived from reading code; Steps 19 and 27–30 replace them with measurements.

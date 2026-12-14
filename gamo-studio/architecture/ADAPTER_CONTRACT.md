@@ -1,0 +1,120 @@
+# GAMO Studio — Adapter contract, project manifest and build identity (normative)
+
+Companion to `CLOCK_CONTRACT.md`. Written for the Step 02 freeze after `REVIEW_STEP02.md`
+(C-3, C-5, C-8, C-9, C-14, C-28, C-30, C-31). Test IDs name the step that creates them.
+
+## 1. What an adapter is
+
+A GDScript class under `gamo-studio/adapters/<game>/`, loaded by the SDK runner by absolute path
+(native) or from `res://studio/` of a QA build (Web). It may call into the game; the game never
+calls it. It is pinned to the game state it was verified against (§6).
+
+## 2. Lifecycle
+
+- `attach(scene, ctx)` at the attach point of CLOCK_CONTRACT §2; again after every
+  `SceneTree.scene_changed` (re-attach). While no adapter is attached, time commands answer
+  `E_SESSION` (`reattaching`). Test **T-ADP-REATTACH**: a game-initiated scene change at 20x is
+  followed by re-attach before the next tick; the new scene's own driver never advances game time
+  [07; Momonium 30].
+- `hold() -> Array[String]`, `step(n) -> {executed, barrier}`, `present(dt, alpha)`:
+  CLOCK_CONTRACT §3–§5, §7. `step` runs the game's **own** per-tick code path (the same statements
+  its frame loop runs per tick); `present` its own per-frame path.
+- `observe_events()` taps the game's event stream; it never drains a queue the game reads.
+- `project(selector)`, `snapshot()`, `restore()`: Steps 11–12.
+- Runner shutdown frees the scene and waits a few frames before quitting, so exit logs no leaks
+  (spike S1f logged "10 resources still in use at exit" every run; review C-31). Test
+  **T-RUN-EXIT**: 4 consecutive sessions exit with 0 engine errors [07].
+
+## 3. Commands
+
+Declared once in the manifest (`contracts/studio-manifest.schema.json`), implemented by
+`commands()`; levels `action` (calls the function the player's UI handler calls), `gesture`
+(InputEvents at a tick, flushed — CLOCK_CONTRACT §5), `fixture` (state injection, separately
+permitted), `read`, `authoring`. Conformance: implemented set = declared set; **T-ADP-ACTION-UI**:
+each action command and its UI equivalent produce the same state [07 reference; each adoption].
+
+## 4. Frame-loop rule inventory and T-LOOP-EQUIV v2 (C-5)
+
+The adapter carries an **inventory of the game's frame loop**: every statement in the game's
+`_process`, `_physics_process`, `_input`/`_unhandled_input`, `_notification` and per-frame polls
+that can affect state, each classified as **rule** (changes game state per tick or frame: input
+gating under a modal, event dispatch with consequences), **hold** (CLOCK_CONTRACT §3),
+**presentation**, **wall guard** (confirm/double-tap guards), **environment** (focus, visibility,
+resize, locale — CLOCK_CONTRACT §9) or **I/O** (autosave). The inventory cites file:line and is
+re-checked whenever the pinned game state changes (§6).
+
+T-LOOP-EQUIV v2:
+1. **Reference run** in `realtime` mode (the game's own driver) of a scenario that exercises every
+   inventoried rule and hold (coverage is checked against the inventory). Studio records the tick
+   at which each input was applied and observes side effects.
+2. **Replays** of the same inputs at the recorded ticks in `exact` (or `engine-fixed-step`) mode at
+   1x, 10x and 20x.
+3. **Observation set**: the game's own clock, the canonical state hash, and the declared side-effect
+   counters (events dispatched per consumer, saves and bytes written, HUD/UI refreshes).
+4. Pass = equal observations at equal ticks. **One seeded-bypass control per inventoried rule and
+   hold**, each skipping exactly that rule; every control must fail. (The first version had one
+   control and the challenger showed it matched the real driver on all 300 ticks of a scenario that
+   never opened the panel.)
+5. Games whose rules integrate a variable frame time (Motorio, Windup, the incremental POCs) have no
+   exact realtime reference: their reference run is `realtime` under `--fixed-fps <rate>` (so the
+   frame time is the quantum), and the manifest states the remaining gap — production play uses
+   variable frame times that this reference does not reproduce. If even that is not possible,
+   bypass detection is declared `unsupported` in the manifest; the test never silently not-applies.
+
+Tests: **T-LOOP-EQUIV** on the reference, which carries at least three frame-loop rules (a modal
+input gate, a hold, a dispatch-dependent side effect), each with its failing control [07]; on Corn,
+controls for modal-zero-move, portrait hold and dispatch starvation [27/28].
+
+## 5. Naming inside QA builds (C-28)
+
+A Web QA build puts the SDK and adapter into the game's own global class namespace. The SDK
+declares exactly one `class_name`, `GamoStudioRunner`; nothing else in the SDK or adapters
+declares a `class_name`. Conformance check before export: the game declares no
+`GamoStudioRunner` and no file under `res://studio/` (**T-ADP-NAMES**) [07].
+
+## 6. Drift (C-14)
+
+The manifest pins `verified_source_tree_sha256` (and the game commit). At session start the
+launcher compares the session copy's source-tree hash with it. If they differ, the session still
+starts, but `exact`/`engine-fixed-step` replays and QA verdict commands answer with
+`conformance: stale` and their verdicts are `NOT-MEASURED` until the conformance suite is re-run on
+that source and recorded (`adapter.conform`). Test **T-ADP-DRIFT**: one changed line in an adopted
+reference game makes a verdict command return `NOT-MEASURED` until conformance re-runs [07].
+
+## 7. Project manifest (C-9)
+
+`workspace.inventory` produces, per discovered project, the facts the launcher needs; adopted
+games may add to them in `adapters/<game>/studio.json`:
+`id`, `path`, `kind`, `config/name`, `use_custom_user_dir` + `custom_user_dir_name` → the real
+user-dir path(s), export presets with their exclude filters, the deploy command
+(`./deploy-web.sh <game>` or the game's wrapper), environment knobs the game reads
+(`QC_NO_SAVE`, `QC_FIXTURE`, `QC_LOCALE`, `MOMONIUM_E2E`…; the launcher never sets fixture knobs
+unless the session is a fixture session — C-23), and Engine-meta keys used across scene changes
+(`momonium_handoff`…). After every session the launcher scans **every** discovered game's real user
+dirs (not only the session game's) and reports changes as `isolation suspect`, failing the session
+only for its own game's dirs (others may belong to another session on this shared host). The child
+process gets a private `HOME` as well as private `XDG_*`; export templates are provided by an
+explicit, read-only path (a copy or a bind), not by a writable symlink into the real data home.
+Tests **T-ISO-CROSS** (a seeded write into another game's real dir is reported), **T-ISO-HOME**
+(a seeded write via `$HOME` lands in the private home), **T-ISO-TPL** (templates cannot be modified
+through the private home) [03, 05].
+
+## 8. Build identity (C-8)
+
+A session's identity is the tuple:
+- **source**: a named commit materialised with `git archive` (or `git worktree add --detach`), plus
+  an explicit dirty patch if the caller asks for uncommitted changes — never a live worktree;
+- **source-tree hash**: SHA-256 over sorted `sha256  path` lines of the copied files;
+- **import cache policy**: `reimport` (default; the copy imports from scratch) or `cache-hashed`
+  (the cache is copied and hashed as part of identity);
+- **engine**: Godot version string and SHA-256 of the binary; for Web also the export-template file
+  hashes;
+- **SDK version**, **adapter manifest hash**;
+- **launch**: argv and the allowlisted environment; **display**: viewport size, stretch mode,
+  locale, OS feature set;
+- for Web: the QA pack SHA-256 and the page shell used.
+Files modified while the copy is being made abort the copy. Skipped entries (symlinks, unreadable
+files) are listed, not silent. The source manifest is written next to the copy, outside its
+`res://`. Tests **T-PROV-002** (two copies of one commit from different worktrees have equal
+identity; a touched cache, a different binary, a fixture knob or a portrait viewport each changes
+it; a file changed during the copy aborts it) [03, 05].

@@ -89,9 +89,17 @@ robots and areas), and other games.
 Re-run after review with output kept and 10 Studio-driven frames captured at 20x
 (`step02/sched/S2b_output.txt`, `frames_20x/`): same pattern (1x/10x/20x exact; overload 9.79x,
 debt 3,066, 0 dropped); frames 612–621 consecutive, ticks 1,806 → 2,533 (about 80 ticks per drawn
-frame while PNGs were being written). **These frames also demonstrate review R-1**: the runner
-called only `sim.step()` and `view.update()`, so Corn's HUD — refreshed in `Main._process` — still
-reads "Area Corn 0/100" after 2,533 ticks. The correct adapter runs the game's own per-frame path.
+frame while PNGs were being written).
+
+**Correction (Step 02 challenge, C-7).** An earlier version of this paragraph said these frames
+demonstrate review R-1 because Corn's HUD reads "0/100" after 2,533 bypassed ticks. That does not
+reproduce: in the challenger's re-run the HUD showed the true game value (2), so the "0/100" in our
+frames depended on start-up timing (how many ticks ran before the takeover; see C-3), not on the
+bypass. The evidence for R-1 is the code (`Main.gd:123-170` runs input gating and event dispatch in
+the frame loop) and the challenger's loop-equivalence experiment (`review02_runs/loopeq/`), which
+diverged at tick 90 when the scenario opened the panel. The challenger also measured that Corn's
+own driver ran 10–11 ticks (dropping 5) before this runner took the clock at frame 5
+(`review02_runs/S2b_takeover_start.txt`) — the attach-point defect fixed in CLOCK_CONTRACT §2.
 
 ## S2c — Godot physics determinism at a fixed step (answers Q5)
 
@@ -119,9 +127,26 @@ Findings:
    adapter. For `_process(delta)`-driven games (Motorio, Windup, Bubble, Snowball, Momonium's
    frame driver, Popcorn's driver when no hitch is detected) it is a candidate exact mode that
    needs no adapter stepping — to be verified per game at adoption.
-3. The fast bullet passed the 4 px wall in **every** run, including realtime 1x: tunnelling is a
-   property of the step and the shapes, not of the speed. Exact mode keeps the step, so it
-   neither creates nor removes tunnelling — the reason ADR-0005 forbids enlarging the quantum.
+3. The fast bullet passed the 4 px wall in every run, including realtime 1x. **Correction (C-7):**
+   the first version attributed this to the step alone. The challenger's control
+   (`review02_runs/S2c_ccd_control.txt`) shows the cause is the CCD mode the spike chose:
+   `CCD_MODE_CAST_SHAPE` (2) does not stop a 3 px bullet at 3,000 px/s against a 4 px wall,
+   `CCD_MODE_CAST_RAY` (1) does, and at 200–1,000 px/s no mode tunnels. What stands: at a fixed
+   step the outcome is identical across frame pacing, so exact acceleration neither creates nor
+   removes tunnelling; which CCD mode a game needs is a game decision, verified on the reference
+   (ADR-0006 conditions).
+
+## Archive and independent reproduction (C-7)
+
+Every spike can now be re-run from the archive: S2c's project is complete (`step02/physics/`:
+`project.godot`, `main.tscn`, `main.gd`, `README.md` with commands, `S2c_output.txt`); S1 and S2b
+outputs are saved; S2a's export and run logs are in the challenger's reproduction
+(`step02/review02_runs/S2a_*`, `s2a_*`). The Step 02 challenger, a separate context, re-ran S2c, S2b,
+S1f and S2a from the archived scripts and reproduced every number (S2c digests identical; S2b
+1x/10x/20x exact, overload 9.78x / 3,068 debt vs 9.79x / 3,066; S1f as published; S2a ready
+1.19 s, 34–55 ms round trips, 600 ticks in 17.9 ms). Its raw outputs and probe scripts are kept in
+`step02/review02_runs/` with their own `SHA256SUMS` (verified after copying). The two qualitative
+claims corrected above did not reproduce.
 
 ## Consequences for the design (input to the Step 02 freeze)
 

@@ -29,3 +29,11 @@ path-filtered to their own folder, so nothing re-tests an adapter when its game 
 **Reversibility.** High.
 
 **Status.** proposed.
+
+**Drift policy (Step 02 freeze, C-14).** When the session's source-tree hash differs from the
+adapter's verified one, replays and QA verdicts answer `conformance: stale` / `NOT-MEASURED` until
+the conformance suite is re-run on that source (ADAPTER_CONTRACT §6) — a warning alone is not
+enough, because no Studio CI exists yet and `main` is unprotected.
+
+**Conditions (accepted with conditions):** the pre-session drift check exists from Step 07; the
+Studio CI trigger from Step 26.

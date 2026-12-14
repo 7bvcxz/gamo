@@ -36,3 +36,21 @@ lifecycle commands (`daemon start/stop/status`) and stale-socket handling.
 **Reversibility.** High; the protocol is transport-neutral.
 
 **Status.** proposed.
+
+**Web binding, precisely (Step 02 freeze, C-12).** The JavaScript callback only enqueues; commands
+execute in the runner's `_process`, the same execution point as native. Ids travel as strings
+(numbers came back as floats in spike S2a). A command may carry a batch of tick-addressed inputs so
+one round trip schedules many ticks. Latency targets: native p95 ≤ 20 ms; Web p95 ≤ 80 ms (spike
+S2a measured 34–55 ms per `page.evaluate`), to be measured in Step 05/07. QA-vs-shipped check
+(T-WEB-PACKDIFF): the QA pack differs from a pack exported from the same session copy without
+Studio only under `res://studio/**` and in the `run/main_loop_type` setting; the page shell is the
+game's own deploy shell where the game has one.
+
+**Gateway topology (C-13).** One host-wide lease file under `$GAMO_STUDIO_HOME` holds the session
+registry and heavy-job slots for the in-process gateway and the daemon alike; the SDK runner exits
+when its gateway link is lost for 10 s (watchdog); reaping checks process identity (start time and
+command line) before killing; Playwright browsers and the QA HTTP server are owned by the session
+lease. Test T-GW-ORPHAN: SIGKILL the gateway during a 20x session; within 15 s no Godot, Xvfb or
+Chromium process of that session remains; a recycled PID is not killed.
+
+**Conditions (accepted with conditions):** C-12 and C-13 are implemented and tested in Step 05.

@@ -42,3 +42,12 @@ taken at 1x or in step mode. Corn needs a seam in its own `Main.gd` (`run_ticks`
 frozen per adapter version and recorded in every replay header.
 
 **Status.** proposed.
+
+**Normative detail (Step 02 freeze).** `CLOCK_CONTRACT.md` defines the attach point, holds and
+pauses, anchor re-basing and debt reporting, batch splitting and barriers, gesture flushing,
+engine-fixed-step pacing and eligibility, presentation mechanisms and exact-mode `alpha`, I/O
+cadence, environment inputs and the precise meaning of "no silent loss", each with its test. Where
+this ADR and that file differ, the file wins.
+
+**Conditions (accepted with conditions):** the presentation mechanisms of CLOCK_CONTRACT §7 are
+verified on the reference in Step 10 (C-10).

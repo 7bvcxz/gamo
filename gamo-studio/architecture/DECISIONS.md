@@ -1,0 +1,80 @@
+# GAMO Studio — Decision log and design baseline (Step 02)
+
+The design baseline is the set of documents below, at the commit that closes Step 02. A change to
+it after the freeze needs a new ADR (or a contract revision) that names what it supersedes.
+
+| Baseline document | Role |
+|---|---|
+| `ARCHITECTURE.md` | overview, layering, runtime, trust, migration |
+| `CLOCK_CONTRACT.md` | normative time semantics (wins over ARCHITECTURE §6 and ADR-0005) |
+| `ADAPTER_CONTRACT.md` | normative adapter lifecycle, T-LOOP-EQUIV v2, project manifest, build identity |
+| `adr/0001…0014` | decisions with their options and conditions |
+| `contracts/*.schema.json` | draft wire/data contracts (made final in Step 04) |
+| `TRACEABILITY.md`, `THREAT_MODEL.md`, `RISKS.md` | requirement → test, threats, risks |
+| `ROADMAP.md` §2 | Steps 03–07 dependency graph and exit criteria |
+
+## Decision log
+
+| # | Decision | Where | Status at freeze | Conditions / owner step |
+|---|---|---|---|---|
+| D-01 | Node.js toolchain + GDScript SDK | ADR-0001 | accepted | — |
+| D-02 | Attach from outside via a session copy; drive the game through its own code; seams only | ADR-0002, ADAPTER_CONTRACT | accepted with conditions | build identity (03); Web execution point and capture (05/07) |
+| D-03 | Transports: TCP loopback / JS bridge to games; in-process, socket, HTTP/WS, stdio to clients; one host lease | ADR-0003 | accepted with conditions | C-12, C-13 in Step 05 |
+| D-04 | One typed registry, envelope, side-effect classes, int64 strings | ADR-0004 | accepted with conditions | contract defects C-26 fixed in Step 04 |
+| D-05 | Clock: integer ticks, quantum = the game's own unit, modes incl. engine-fixed-step, holds, barriers, debt re-basing | ADR-0005, CLOCK_CONTRACT | accepted with conditions | presentation mechanisms verified in Step 10 |
+| D-06 | Determinism scope, canonical state, replay = checkpoint + log; physics only in engine-fixed-step | ADR-0006 | accepted | — |
+| D-07 | Evidence captured in-engine after `frame_post_draw`, content-addressed | ADR-0007 | accepted with conditions | Web in-engine capture spiked before Step 07 (C-12) |
+| D-08 | Isolation and security (private homes incl. HOME, real-dir scan of all games, allowlists, lints) | ADR-0008, ADAPTER_CONTRACT §7 | accepted with conditions | Steps 03, 05 |
+| D-09 | Game source authoritative; authoring by plans in a worktree | ADR-0009 | accepted | — |
+| D-10 | Versioning, manifests, drift policy, release builds only by the game's own command | ADR-0010 | accepted with conditions | drift check (07), Studio CI (26) |
+| D-11 | CLI reference front end; Editor and MCP thin | ADR-0011 | accepted | — |
+| D-12 | QA independence with honest labelling | ADR-0012 | accepted | — |
+| D-13 | Input levels: action / gesture / fixture | ADR-0013 | accepted | — |
+| D-14 | Migration strategy | ADR-0014 | accepted | — |
+
+## Open owner decision (C-15) — deadline: before Step 27 starts
+
+**Question for the owner.** Release authority for *games* is today the root rules: verified changes
+are pushed to `main` and GitHub Pages serves `docs/` (root `AGENTS.md`). Studio's `release` ceiling
+can only cover deploy commands Studio itself invokes, and any record an agent can write can also be
+forged by an agent, so it is not an authorization. When an adoption adds a seam to a game (Corn's
+`Main.gd`, Step 27/28), that is a game change: under Corn's rules it needs a version bump, browser
+verification and a push that deploys it — while Corn's own issues #188, #192 and #193 are still
+open. Who approves that push, and may it happen before those issues close? Until the owner
+answers, Studio does not push seam commits for any game; it prepares them on a branch and reports.
+
+## Findings of the Step 02 challenge → resolution
+
+| Finding | Rank | Resolution |
+|---|---|---|
+| C-1 holds/pauses, anchor and debt | BLOCKER | CLOCK_CONTRACT §3–§4; T-CLK-HOLD |
+| C-2 batches, barriers, gesture flush, NODROP producer-check | BLOCKER | CLOCK_CONTRACT §4–§5; T-CLK-BARRIER, T-INPUT-GESTURE-AT-TICK, T-CLK-NODROP (game counter) |
+| C-3 attach point | BLOCKER | CLOCK_CONTRACT §2; T-ADP-ATTACH |
+| C-4 engine-fixed-step semantics; physics stepping | BLOCKER | CLOCK_CONTRACT §6; ADR-0006; T-PHY-STEP, T-EFS-LINT |
+| C-5 T-LOOP-EQUIV cannot reliably fail | BLOCKER | ADAPTER_CONTRACT §4 (v2: inventory, coverage, one failing control per rule, side-effect observations, dt-game substitute) |
+| C-6 no Steps 03–07 graph / exit criteria | BLOCKER | ROADMAP §2 graph and table; §10 metrics reassigned |
+| C-7 spike archive incomplete; two wrong claims | BLOCKER | SPIKES.md corrections and archive section; S2c re-run with all files; challenger runs archived with hashes |
+| C-8 provenance unit | HIGH | ADAPTER_CONTRACT §8; ADR-0002 condition; Step 03 |
+| C-9 project manifest, cross-game writes, HOME, templates | HIGH | ADAPTER_CONTRACT §7; ADR-0008; Steps 03/05 |
+| C-10 presentation mechanisms, alpha, R-04 contradiction | HIGH | CLOCK_CONTRACT §7; RISKS R-04 superseded; CAPABILITY_MATRIX §3 note; Step 10 |
+| C-11 environment inputs | HIGH | CLOCK_CONTRACT §9; Step 13 |
+| C-12 Web binding differences | HIGH | ADR-0003 addendum; Steps 05/07 |
+| C-13 gateway topology, orphans, admission | HIGH | ADR-0003 addendum; Step 05 |
+| C-14 drift only a warning | HIGH | ADAPTER_CONTRACT §6; ADR-0010 addendum; Step 07 |
+| C-15 release authority vs push-to-deploy | HIGH | open owner decision above (deadline Step 27) |
+| C-16 Step 03 code before the freeze | HIGH | not committed; re-derived from the frozen contracts as Step 03 work (session copy rewritten to ADAPTER_CONTRACT §8) |
+| C-17 I/O cadence at speed | MEDIUM | CLOCK_CONTRACT §8; Steps 09/28 |
+| C-18 code execution and secrets | MEDIUM | ADR-0008 addendum; Step 05 |
+| C-19 untrusted text reaching agents | MEDIUM | recorded for Steps 20/25: game-originated strings are typed data; QA verdicts from structured checks only |
+| C-20 storage growth | MEDIUM | recorded for Steps 05/14: budgets and manifest-rooted GC (run size budget already in Step 03 tooling) |
+| C-21 stop granularity | MEDIUM | CLOCK_CONTRACT §5 (per-tick predicates); T-CLK-UNTIL |
+| C-22 wall-time consumers and audio | MEDIUM | census-based lint per adoption (CLOCK_CONTRACT §6 eligibility, ADAPTER_CONTRACT §4 inventory); audio evidence plan in Step 21 |
+| C-23 game-owned side channels | MEDIUM | ADAPTER_CONTRACT §7; ADR-0008 addendum |
+| C-24 multi-client sessions, re-entrancy | MEDIUM | recorded for Steps 05/23: session owner, observers, serialized mutations, call-depth guard |
+| C-25 scene-change state in snapshots | MEDIUM | recorded for Steps 12/13: Engine-meta handoff in snapshots; reloads as log events |
+| C-26 contract defects | MEDIUM | Step 04 (int64 range, `-0`, error list, run id, environment, strict compile) |
+| C-27 threat model defects | MEDIUM | THREAT_MODEL adopts REVIEW_STEP02 §3 |
+| C-28 SDK class names | MEDIUM | ADAPTER_CONTRACT §5 |
+| C-29 document hygiene | LOW | fixed in this revision (ADR sections, §5 rationale, registry wording) |
+| C-30 session copy details | LOW | ADAPTER_CONTRACT §8 (skipped entries listed; manifest outside `res://`); Step 03 |
+| C-31 runner exit leaks | LOW | ADAPTER_CONTRACT §2, T-RUN-EXIT; Step 07 |

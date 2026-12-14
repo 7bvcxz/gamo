@@ -95,6 +95,43 @@ Scope notes from the audit (they do not change the steps, they say where each ca
   with one `_physics_process` callback; the step's physics profile reduces to "exact at a pinned
   `dt`, tolerance across `dt`", and its 20x question to tick multiplication, not engine physics.
 
+### Steps 03–07: implementation dependency graph and exit criteria (Step 02 freeze, C-6)
+
+Adopted from the Step 02 challenge (`REVIEW_STEP02.md` §7). Each step builds what its exit criteria
+need; a metric is never assigned to a step whose mechanism is built later.
+
+```
+03 Workspace: project manifest + build identity + session copy from a commit (ADAPTER_CONTRACT §7–8),
+   private homes incl. HOME, read-only template provisioning, real-dir scan of all games,
+   host lease file (used by 05), discovery invariants
+04 Registry  (needs 03 for project ids): definition schema, envelope v1 (C-26), int64 range,
+   error list, coverage + import-graph tests, call-depth guard spec
+05 Gateway + runtime (needs 03, 04): one admission lease for in-process and daemon, SDK watchdog,
+   PID-identity reaping, child env allowlist, protocol hello/version, Web binding (enqueue-only
+   callback, string ids, batched inputs)
+06 CLI (needs 04, 05)
+07 SDK + reference slice (needs 03–06): attach before first frame, scheduler core implementing
+   CLOCK_CONTRACT §2–§5 (provisional; 08/09 harden), adapter conformance (T-ADP-ATTACH,
+   T-ADP-REATTACH, T-ADP-NAMES, T-ADP-DRIFT), reference game with ≥3 frame-loop rules, a hold, a
+   rule-triggered scene change, RNG, autosave and (if engine physics is in scope) engine-fixed-step,
+   T-LOOP-EQUIV v2 with provisional canonical hash and applied-input recording; native first, Web as
+   07b with an in-engine capture spike first
+→ 08 clock domains (presentation mechanisms) → 09 scheduler/physics hardening (I/O cadence, stop
+  granularity, 20x hard target) → 11 state/hash (hardened) → 13 replay incl. environment inputs
+```
+
+| Step | Exit criteria (in addition to the issue's Acceptance) |
+|---|---|
+| 03 | T-PROV-002; T-ISO-CROSS; T-ISO-HOME; T-ISO-TPL; discovery invariants unchanged; `doctor` reports the Godot binary hash, templates and the Playwright pin |
+| 04 | strict schema compile; T-REG-INT64 incl. range and `"-0"`; T-ARCH-IMPORTS; the envelope carries the run id and the environment (load, memory, renderer) |
+| 05 | T-GW-ORPHAN (kill -9 of the gateway); lease-based admission across two gateways; child env allowlist test; Web execution point is the runner's `_process` |
+| 06 | generated help equals the registry; exit codes per ADR-0011 |
+| 07 | T-ADP-ATTACH; T-CLK-HOLD; T-CLK-BARRIER; T-INPUT-GESTURE-AT-TICK; T-CLK-NODROP (game counter); T-LOOP-EQUIV v2 with a failing control per rule; 10 consecutive frames with IDs; 0 orphans; 0 real-dir writes. Native required; Web passes or is reported as an open 07b gate, never as passed |
+
+The vertical-slice metrics in ARCHITECTURE §10 that need later mechanisms are assigned here: the
+hard 20x target and T-CLK-RATE hardening → Step 09; native-vs-Web hash equality → Step 19;
+replay-based equivalence beyond T-LOOP-EQUIV → Step 13.
+
 ## 3. Blocked-work rule
 
 If a step is blocked: the issue stays open, the blocker and its evidence are recorded in the

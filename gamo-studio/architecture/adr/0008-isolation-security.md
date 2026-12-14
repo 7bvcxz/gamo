@@ -38,3 +38,14 @@ and does the post-session check; nothing else may spawn Godot.
 **Reversibility.** Medium (the launcher is the single place to change).
 
 **Status.** proposed.
+
+**Step 02 freeze additions.** Private `HOME` as well as `XDG_*` (C-9); export templates by explicit
+read-only path, not a writable symlink (C-9); after every session the real user dirs of **every**
+discovered game are scanned and changes reported (`isolation suspect`), failing the session only for
+its own game (ADAPTER_CONTRACT §7); child environment allowlist with no credential variables, and a
+lint forbidding `OS.execute`, `OS.create_process`, `OS.shell_open` and absolute-path `FileAccess`
+in the SDK and adapters (C-18) — game code itself stays unsandboxed GDScript, which is stated, not
+solved; `page.evaluate` only with structured arguments; the launcher never sets a game's fixture
+knobs outside fixture sessions and asserts `Engine.time_scale == 1.0` every frame (C-23).
+
+**Conditions (accepted with conditions):** implemented and tested in Steps 03 and 05.

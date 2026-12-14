@@ -44,3 +44,12 @@ vendored copy under `tools/` would not trip them — C stays a viable fallback.
 game; option B remains available per game where allowed.
 
 **Status.** proposed. Web path unproven until the Step 02 spike.
+
+**Normative detail (Step 02 freeze).** `ADAPTER_CONTRACT.md`: lifecycle (attach before the first
+frame, re-attach, hold/step/present), the frame-loop rule inventory and T-LOOP-EQUIV v2 with one
+failing control per rule, naming inside QA builds, drift policy, the project manifest and build
+identity (session copy from a named commit, never a live worktree).
+
+**Conditions (accepted with conditions):** build identity and the session copy are implemented to
+ADAPTER_CONTRACT §8 in Step 03 (C-8); the Web binding executes commands in the runner's `_process`
+and its in-engine capture is spiked before Step 07 (C-12).

@@ -45,7 +45,8 @@ gamo-studio/
   package.json + lockfile     pinned Node dependencies (Step 03)
   src/
     core/        ids, errors, envelope, canonical JSON, int64 wire format, sha256, artifact store, logging
-    registry/    command definitions, JSON Schema validation, capability model, coverage checks
+    registry/    command definitions, JSON Schema validation, capability model (coverage and
+                 import-graph checks live in tests/)
     workspace/   project discovery (manifests), toolchain doctor, run directories, isolation, limits
     runtime/     session launchers: native (godot --script), rendered (xvfb), web (Playwright); supervision
     protocol/    Studio <-> SDK wire protocol (JSON lines over TCP; JS bridge on Web); versions
@@ -139,6 +140,9 @@ fails on any edge not allowed above; it is the proof of "no cycle", the diagram 
 | Decisions | `architecture/adr/` (Studio), root `server/` Decisions API (games, unchanged) | — |
 
 ## 4. Runtime model
+
+Normative detail: `ADAPTER_CONTRACT.md` (lifecycle, rule inventory, T-LOOP-EQUIV v2, drift,
+project manifest, build identity). Where this section and that file differ, the file wins.
 
 ### 4.1 Session
 
@@ -240,8 +244,9 @@ token; MCP uses stdio. No listener on a non-loopback interface, ever.
   `release`. A session is created with a ceiling; a call above it is refused (`E_PERMISSION`).
 - Envelope (every result, every front end):
   `{ok, command, request_id, session?, tick?, result | error{code, message, details}, artifacts[], warnings[], timing{started, wall_ms}}`.
-- Integers that can exceed 2^53 (ticks, ledgers — Corn counts to 10^12+) travel as decimal
-  strings in fields typed `int64`; schemas mark them; the CLI prints them unchanged.
+- Integers that can exceed 2^53 travel as decimal strings in fields typed `int64` (ticks are int64
+  by contract; Corn already keeps ledger values beyond 2^53 in its own number type,
+  `quadrillion-corn/scripts/Num.gd:3-9`); schemas mark them; the CLI prints them unchanged.
 - Units are explicit in field names or schema (`_ms`, `_ticks`, `_px`); non-finite numbers are
   rejected.
 - Discovery: `registry.list`, `registry.describe <id>` (schemas, examples), `capabilities`
@@ -249,6 +254,10 @@ token; MCP uses stdio. No listener on a non-loopback interface, ever.
 - Coverage: a test fails if any Studio action in any front end is not a registry command.
 
 ## 6. Time model (ADR-0005)
+
+Normative detail: `CLOCK_CONTRACT.md` (attach point, holds, anchor and debt, batches and barriers,
+engine-fixed-step, presentation mechanisms, I/O cadence, environment inputs). Where this section
+and that file differ, the file wins.
 
 ### 6.1 Domains
 
@@ -386,6 +395,10 @@ mechanics; no automatic approval of replacing established art; no Studio public 
 registration or external spending by default.
 
 ## 10. Earliest vertical slice and acceptance metrics
+
+Which step builds and gates each metric below is fixed in ROADMAP §2 (Step 02 freeze): Step 07
+must meet its exit criteria there; the hard 20x target is hardened in Step 09, native-vs-Web hash
+equality is Step 19.
 
 The first end-to-end slice (Step 07) proves the architecture on the reference game before any
 real game is touched — on **both** runtimes, native and Web, since the Web path differs in
