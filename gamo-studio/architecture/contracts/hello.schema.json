@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gamo-studio/protocol/hello/1",
+  "title": "First message from the SDK runner to the gateway",
+  "type": "object",
+  "required": ["type", "protocol", "sdk", "token", "adapter", "runtime"],
+  "additionalProperties": false,
+  "properties": {
+    "type": { "const": "hello" },
+    "protocol": { "type": "string", "pattern": "^1\\.[0-9]+$" },
+    "sdk": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "token": { "type": "string", "minLength": 32 },
+    "adapter": {
+      "type": "object", "required": ["id", "version", "game_commit"], "additionalProperties": false,
+      "properties": { "id": { "type": "string" }, "version": { "type": "string" }, "game_commit": { "type": "string" } }
+    },
+    "runtime": { "enum": ["native-headless", "native-rendered", "web"] },
+    "engine": { "type": "string" },
+    "capabilities": { "type": "array", "items": { "type": "string" } }
+  }
+}

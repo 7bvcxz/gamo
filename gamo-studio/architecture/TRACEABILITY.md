@@ -10,11 +10,11 @@ without a test is a gap and is listed in §3. Status column: `planned` → `impl
 
 | ID | Requirement (owner's words, condensed) | Component | Test(s) | Step | Status |
 |---|---|---|---|---|---|
-| U-01 | Command First: every feature, operation and detailed configuration is accessible through commands | `registry`, every `features/*` registers commands; adapters register game commands | T-REG-COV (every front-end action and every Studio feature maps to a command), T-REG-SCHEMA | 04, 06, all | planned |
+| U-01 | Command First: every feature, operation and detailed configuration is accessible through commands | `registry`, every `features/*` registers commands; adapters register game commands incl. game settings | T-REG-COV (every front-end action and every Studio feature maps to a command), T-REG-SCHEMA, T-CFG-COV-<game> (every setting the game's own settings UI offers has a game command; Step 27+) | 04, 06, all | planned |
 | U-02 | Every command provides discoverable schemas, structured results and retrievable artifacts | `registry` definitions, envelope, `core/artifacts` | T-REG-SCHEMA (examples validate), T-ENV-001 (every result is an envelope), T-ART-001 (artifact hash on retrieve) | 04, 05 | planned |
 | U-03 | CLI, Web Editor and MCP use the same authoritative command architecture | `gateway` composition root; `cli`, `editor`, `mcp` thin | T-PARITY-CLI-EDITOR, T-PARITY-CLI-MCP (same command → same envelope and state hash) | 06, 23, 25 | planned |
 | U-04 | Time-dependent systems support accelerated execution incl. 10x and 20x | clock (ADR-0005), SDK scheduler, adapters | T-CLK-RATE (exact tick counts at 1/10/20x), T-CLK-EFF (effective speed measured), T-TL-MATRIX | 08, 09, 19, 28, 29 | planned |
-| U-05 | Accelerated QA never silently discards ticks or bypasses gameplay rules | scheduler debt accounting; legal-input commands only in non-fixture sessions | T-CLK-NODROP (overloaded run: dropped = 0, debt reported), T-CLK-OVERRUN (explicit failure), T-SCN-PROVENANCE (fixture never counted as earned) | 09, 18 | planned |
+| U-05 | Accelerated QA never silently discards ticks or bypasses gameplay rules | scheduler (debt carried, never forgiven); adapter runs the game's own per-tick code; action-level input through the player's handlers | T-CLK-NODROP (executed tick IDs strictly consecutive, count = requested span; fault-injected skip must fail), T-CLK-OVERRUN, T-LOOP-EQUIV (+ bypass control), T-SCN-PROVENANCE (fixture never counted as earned) | 07, 09, 18 | planned |
 | U-06 | Deterministic input replay | `replay`, command log, adapters' `step` | T-RPL-EQUAL (record/replay equal hash at 1/10/20 and headless), T-RPL-DIVERGE (altered input → first divergence tick) | 13 | planned |
 | U-07 | Snapshots | `snapshot`, adapter `snapshot/restore` | T-SNP-CONT (snapshot → restore → N ticks = straight run), T-SNP-CORRUPT (refuse truncated/mismatched) | 12 | planned |
 | U-08 | State inspection | `state`, adapter `project` | T-STA-001 (input changes inspectable state), T-STA-LIMIT (bounded queries), T-STA-OFF (no cost when disabled) | 11 | planned |
@@ -26,7 +26,7 @@ without a test is a gap and is listed in §3. Status column: `planned` → `impl
 | U-14 | Preserve save compatibility | saves never touched; old-save loads in isolated copies | T-SAVE-OLD-<game> | 12, 27–30 | planned |
 | U-15 | Preserve standalone exports | release builds only from the game's own command; pack unchanged | T-PACK-UNCHANGED-<game> (export before/after adoption; rule from BASELINES §3b), T-PACK-NOSDK | 26, 27–30 | planned |
 | U-16 | All existing and future games adopt the validated architecture | adapters + template | T-ADOPT-<game> status table; T-TPL-001 (generated game passes the full flow) | 27–31 | planned |
-| U-17 | Highest engineering standard; never fabricate success | negative controls, tri-state verdicts, independent review | T-*-SELFTEST for every gate; review files per step | all | practised from Step 00 |
+| U-17 | "Use the highest engineering standards"; "Use actual runtime execution, browser testing, visual evidence, deterministic comparisons, and independent QA. Never fabricate success." (owner's execution instructions 6 and closing paragraph) | negative controls, tri-state verdicts, separate-context review | T-*-SELFTEST for every gate; review files per step | all | practised from Step 00 |
 
 ## 2. Global contract (#196) and per-step acceptance
 
@@ -42,6 +42,10 @@ without a test is a gap and is listed in §3. Status column: `planned` → `impl
 | C-08 | Honour `[질문]`, irreversible actions, safety blockers | process | review | all |
 | C-09 | Test-first, real runtime/browser evidence, negative tests | every step | per step | all |
 | C-10 | Review before closing; self-review never called independent | ADR-0012 | review files | all |
+| A-01 | Step 01: every user requirement mapped to component/test; no dependency cycle; no game forced into a generic gameplay engine; unresolved choices and mitigations documented | architecture | this file §1–§2; T-ARCH-IMPORTS (import-graph test of ARCHITECTURE §3.1, Step 04); T-ARCH-NOBASE (no adapter extends or instantiates a Studio gameplay class — the SDK exposes none; Step 07); ARCHITECTURE §13; RISKS | 01 |
+| C-11 | Source provenance: every run and replay names its game commit, dirty flag, source-tree hash (and pack hash for Web) | launcher, run manifest, replay header | T-PROV-001 (Step 05: manifest fields present and recomputable from the session copy) | 03, 05 |
+| C-12 | Studio drives the game through its own per-tick/per-frame code; bypass is detectable | adapter contract (ARCHITECTURE §4.3) | T-LOOP-EQUIV (+ seeded-bypass control), T-ADP-REATTACH (scene change), T-ADP-ACTION-UI (action command ≡ UI path) | 07, 27–30 |
+| C-13 | Presentation correct at speed | SDK presentation clock, adapters | T-PRES-PHASE (logical presentation state at a tick equals 1x) | 10, 28 |
 | A-02 | Step 02: traceable resolution of blocking findings; unambiguous clock/command semantics; reproducible risk spikes | design freeze | REVIEW_STEP02, spike evidence | 02 |
 | A-03 | Step 03: one-command setup and doctor; deterministic inventory; reference builds independently; legacy discovery unaffected; no real save touched | `workspace` | T-WS-DOCTOR, T-WS-INVENTORY, T-WS-DISCOVERY (keptDirs and deploy loop unchanged), T-ISO-REALDIR | 03 |
 | A-04 | Step 04: discovery; clear failures for invalid/unsupported/unauthorized; large-int round trip; version mismatch | `registry` | T-REG-SCHEMA, T-REG-INT64, T-REG-VERSION, T-REG-PERM | 04 |

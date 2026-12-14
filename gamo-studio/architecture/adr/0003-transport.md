@@ -13,13 +13,21 @@ requires no public control server, explicit handshake, bounded queues, no orphan
 | E. HTTP polling | yes | yes | latency, more moving parts |
 
 **Decision.** B for native, D for Web, behind one message protocol (`hello/welcome/req/res/evt`,
-newline-delimited JSON, ids, versions). Binary payloads go to files in the session run directory,
-referenced by path and SHA-256.
+newline-delimited JSON, ids, versions — ARCHITECTURE §14). Binary payloads: native SDK writes files
+into the session run directory and sends path + SHA-256; the Web SDK cannot write host files, so it
+sends bounded base64 chunks and the gateway writes and hashes them. Frames are always read inside
+the engine after `frame_post_draw` (never a CDP page screenshot, history H-007).
+
+**Trade-off accepted with D.** Web sessions live in a Playwright-owned browser. A Step 23 "live
+preview" of a Web session in the owner's own browser is therefore a view of that page (screencast
+or frames), not the owner's browser running the game; option C (WebSocket from the game) would
+allow the latter at the cost of a network client in QA builds. Revisit at Step 23 if needed.
 
 **Client ↔ gateway decision.** One-shot CLI commands run the gateway in-process (no daemon needed
 for stateless work or for a scripted batch in one process). Long-lived sessions use a daemon on a
 Unix domain socket (mode 0600) under the Studio run root, JSON-RPC 2.0. The Editor uses HTTP + WS
-on 127.0.0.1 with a per-launch token and an origin check. MCP uses stdio. No non-loopback
+on 127.0.0.1 with a per-launch token, a `Host` header check (127.0.0.1/localhost:<port> only,
+against DNS rebinding) and an `Origin` check on both HTTP and the WebSocket upgrade. MCP uses stdio. No non-loopback
 listener exists in any mode.
 
 **Consequences.** Two runtime bindings to test (conformance suite runs both). The daemon needs

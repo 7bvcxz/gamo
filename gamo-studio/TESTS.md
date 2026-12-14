@@ -26,6 +26,14 @@ Rules for these and every later check
 - Exit code is the verdict; nothing is retried silently; "not measured" is written with its reason.
 - What each tool cannot see is listed in `tools/audit/README.md`.
 
+## Step 01–02 — design spikes (throwaway, not checks)
+
+The spikes in `architecture/SPIKES.md` are experiments, not regression checks: they ran once (S1
+twice, after the review found its outputs unrecorded), their scripts and outputs are kept with
+SHA-256 lists in `~/Workspace/gamo-studio-artifacts/step01/spike01/` and `…/step02/`, and nothing
+re-runs them. What they established becomes tests in the steps that build it: T-LOOP-EQUIV and
+T-ADP-REATTACH (Step 07), T-CLK-NODROP (Step 09), T-PHY-PACE (Step 09, on the reference project).
+
 ## Not yet built
 Everything from Step 03 onward (workspace doctor, discovery invariants, registry conformance,
 gateway, CLI, reference project, clock, scheduler, …). See `architecture/ROADMAP.md`.
