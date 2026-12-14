@@ -19,7 +19,7 @@ Phases: **A** design · **B** foundation (workspace, registry, gateway, CLI, SDK
 | Step | Issue | Title | Phase | Depends on (as written in the issue) | State |
 |---|---|---|---|---|---|
 | 00 | [#196](https://github.com/7bvcxz/gamo/issues/196) | Master Roadmap, Repository Audit and Evidence-Based Baseline | A | — | closed `a9fff4c7` (2026-12-14) |
-| 01 | [#197](https://github.com/7bvcxz/gamo/issues/197) | Master Architecture, Capability Model and ADRs | A | 00 | open |
+| 01 | [#197](https://github.com/7bvcxz/gamo/issues/197) | Master Architecture, Capability Model and ADRs | A | 00 | **in review** |
 | 02 | [#198](https://github.com/7bvcxz/gamo/issues/198) | Independent Architecture Challenge and Design Freeze Gate | A | 01 | open |
 | 03 | [#199](https://github.com/7bvcxz/gamo/issues/199) | Studio Workspace, Toolchain, Project Discovery and Isolation | B | 02 | open |
 | 04 | [#200](https://github.com/7bvcxz/gamo/issues/200) | Typed Command Registry, Schemas and Capability Discovery | B | 03 | open |

@@ -3,6 +3,28 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 01 — Master Architecture, Capability Model and ADRs (#197) — 2026-12-14
+
+**Done**
+- `architecture/ARCHITECTURE.md`: principles traced to audit findings, package layout, dependency
+  DAG, data ownership, runtime and adapter contract, wire protocol, command model, time model
+  (domains, speeds, modes, inputs/events, determinism limits), trust boundaries, non-goals,
+  earliest vertical slice with metrics, spikes, a command sequence, unresolved choices Q1–Q8.
+- `architecture/adr/0001…0012` (status `proposed`; frozen by the Step 02 gate).
+- `architecture/TRACEABILITY.md`: 17 owner requirements and the global contract mapped to
+  components and reserved test IDs; gaps listed.
+
+**Verified (spike S1, throwaway, evidence in `~/Workspace/gamo-studio-artifacts/step01/spike01/`)**
+- An unmodified game runs with a Studio runner script outside the project as its main loop;
+  outside scripts load by absolute path; the game's autoload and main scene come up; TCP loopback
+  to a Node server works; the runner disabled Corn's driver and stepped 600 ticks in 10.7 ms
+  headless / 11.5 ms rendered; three consecutive rendered frames were captured under Xvfb.
+
+**Not verified**: the Web QA path (Q1), scheduler behaviour under a slow renderer (Q3), physics
+determinism (Q5), shadow copy cost (Q6) — Step 02 spikes.
+
+**Next**: Step 02 (#198) independent architecture challenge and design-freeze gate.
+
 ## Step 00 — Master Roadmap, Repository Audit and Evidence-Based Baseline (#196) — 2026-12-14
 
 Closed with commit `a9fff4c7`; report: https://github.com/7bvcxz/gamo/issues/196#issuecomment-7699384950
