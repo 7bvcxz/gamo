@@ -36,7 +36,7 @@ const STICK_KNOB_FILL := Color(1.0, 1.0, 1.0, 0.62)
 
 static var _boxes: Dictionary = {}
 
-enum { PANEL_BOX, BUTTON_BOX, BUTTON_OFF_BOX, CHIP_BOX }
+enum { PANEL_BOX, BUTTON_BOX, BUTTON_OFF_BOX, CHIP_BOX, DANGER_BOX }
 
 
 ## The shapes, built once: a StyleBoxFlat already draws a rounded, bordered,
@@ -60,6 +60,9 @@ static func box(kind: int) -> StyleBoxFlat:
 		BUTTON_OFF_BOX:
 			b.bg_color = BUTTON_OFF
 			b.border_color = PANEL_EDGE
+		DANGER_BOX:
+			b.bg_color = Color("#b3412f")
+			b.border_color = Color("#7d2518")
 		CHIP_BOX:
 			b.set_corner_radius_all(RADIUS + 4)
 			b.shadow_size = 2

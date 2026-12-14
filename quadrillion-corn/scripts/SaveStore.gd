@@ -572,3 +572,24 @@ static func erase(path: String = Defs.SAVE_FILE) -> void:
 		DirAccess.remove_absolute(_abs(path))
 	if FileAccess.file_exists(path + ".bak"):
 		DirAccess.remove_absolute(_abs(path + ".bak"))
+
+
+## Every file of THIS game's save that could bring the progress back: the save, its previous generation (.bak, which
+## load_file falls back to), a half-written .tmp, the one-time pre-cap copy (.legacy.bak) and the old move-aside (.erased).
+## Quarantined `.corrupt-<time>` evidence is NOT here: nothing ever loads it. Other games' files are never named.
+const RECOVERY_SUFFIXES := ["", ".bak", ".tmp", ".legacy.bak", ".erased"]
+
+
+static func recovery_files(path: String = Defs.SAVE_FILE) -> Array:
+	var out: Array = []
+	for suffix in RECOVERY_SUFFIXES:
+		if FileAccess.file_exists(path + suffix):
+			out.append(path + suffix)
+	return out
+
+
+## The reset: really deletes (no undo) every recovery file of this game. Returns the files that are STILL there (empty = done).
+static func erase_all(path: String = Defs.SAVE_FILE) -> Array:
+	for f in recovery_files(path):
+		DirAccess.remove_absolute(_abs(f))
+	return recovery_files(path)

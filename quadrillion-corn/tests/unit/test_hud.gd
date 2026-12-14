@@ -127,8 +127,6 @@ func _run() -> void:
 		k.ok(hud.r_upgrade_hit.size.x * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01 and hud.r_upgrade_hit.size.y * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01, "%s: the Upgrade hit area is >= %d css px (%.0f x %.0f)" % [wname, int(Defs.MIN_TOUCH_CSS_PX), hud.r_upgrade_hit.size.x * cps, hud.r_upgrade_hit.size.y * cps])
 		k.ok(hud.r_close_hit.size.x * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01, "%s: the panel's close hit area is >= %d css px" % [wname, int(Defs.MIN_TOUCH_CSS_PX)])
 		k.ok(screen.encloses(hud.r_panel), "%s: the Upgrade panel fits the screen (%s in %s)" % [wname, hud.r_panel, v2])
-		k.ok(hud.r_panel.encloses(hud.r_reset) and not hud.r_reset.intersects(hud.r_close) and not hud.r_reset.intersects(hud.r_tab_world), "%s: the Reset chip sits in the panel header, clear of the tabs and the close button" % wname)
-		k.ok(hud.r_reset.position.x > hud.r_panel.position.x + 140.0, "%s: Reset clears the 'Upgrades' title" % wname)
 		k.ok(hud.r_set_sound_hit.size.x * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01 and hud.r_set_sound_hit.size.y * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01, "%s: the Sound toggle's hit area (now in Settings) is >= %d css px" % [wname, int(Defs.MIN_TOUCH_CSS_PX)])
 		var cards_ok: bool = hud.r_cards.size() == Defs.UPGRADES.size()
 		var smallest: float = 9999.0
@@ -232,24 +230,10 @@ func _run() -> void:
 	mb.pressed = false
 	hud.handle(mb)
 	k.ok(not hud.stick.active(), "the mouse release lets go")
-	# --- Reset needs two taps; the first only arms it ---------------------------------------------
-	var resets: Array = []
-	hud.reset_confirmed.connect(func(): resets.append(1))
+	# --- Reset lives in Settings now (Step 27): no reset in the Upgrade panel; tests/unit/test_reset.gd covers the flow ----------
 	hud.set_panel(true)
-	var rc: Vector2 = hud.r_reset_hit.get_center()
-	hud.handle(_touch(21, rc, true))
-	hud.handle(_touch(21, rc, false))
-	k.ok(hud.reset_armed() and resets.is_empty(), "the first tap on Reset only arms it (nothing erased)")
-	k.ok(hud.panel_open, "and the panel stays open")
-	hud._reset_armed_msec = Time.get_ticks_msec() - int(Defs.RESET_CONFIRM_SECONDS * 1000.0) - 100
-	k.ok(not hud.reset_armed(), "the armed state times out")
-	hud.handle(_touch(22, rc, true))
-	hud.handle(_touch(22, rc, false))
-	k.ok(hud.reset_armed() and resets.is_empty(), "after the timeout a tap only arms it again")
-	hud.handle(_touch(23, rc, true))
-	hud.handle(_touch(23, rc, false))
-	k.eq(resets.size(), 1, "the second tap within the window confirms (exactly once)")
-	k.ok(not hud.reset_armed() and not hud.panel_open, "and disarms and closes the panel")
+	k.ok(not hud.rects().has("reset") and not hud.rects().has("reset_armed"), "the Upgrade panel has no reset entry any more")
+	hud.set_panel(false)
 	hud.notify("hello", 1.0)
 	k.eq(hud._notice, "hello", "a notice can be shown")
 	# --- the Sound toggle (in the Settings modal): a tap toggles mute -------------------------------

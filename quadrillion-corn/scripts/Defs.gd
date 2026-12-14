@@ -391,8 +391,6 @@ const SAVE_SCHEMA := 12           # 2 = partial plant HP + the tutorial bank (St
 const GENERATOR_VERSION := 1
 const SAVE_FILE := "user://quadrillion_corn_save.json"
 const AUTOSAVE_SECONDS := 30.0
-## Seconds the "tap again to erase" confirmation stays armed.
-const RESET_CONFIRM_SECONDS := 3.0
 
 
 ## The area an `area << 40 | i` plant uid belongs to ("" if none).

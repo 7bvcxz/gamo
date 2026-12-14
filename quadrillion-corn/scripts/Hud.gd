@@ -58,14 +58,24 @@ var r_set_sound: Rect2
 var r_set_sound_hit: Rect2
 var r_set_done: Rect2
 var r_set_done_hit: Rect2
+var r_set_reset: Rect2              # Step 27: "Reset Game", the last row of Settings, below a rule
+var r_set_reset_hit: Rect2
+var r_set_rule: float = 0.0         # y of the rule that separates it from the ordinary controls
+# the reset confirmation: its own modal on top of Settings. It is confirmed ONLY by a press and release on its Reset button.
+var confirm_open: bool = false
+var r_conf: Rect2
+var r_conf_cancel: Rect2
+var r_conf_cancel_hit: Rect2
+var r_conf_reset: Rect2
+var r_conf_reset_hit: Rect2
+var _conf_text_pos: Vector2
+var _conf_text_w: float = 100.0
+var _conf_opened_msec: int = -100000
 var _notice_key: String = ""
 
 var _canvas: Node2D
 var _font: Font = ThemeDB.fallback_font
 var _owned: Dictionary = {}
-var r_reset: Rect2
-var r_reset_hit: Rect2
-var _reset_armed_msec: int = -1
 var _notice: String = ""
 var _notice_until_msec: int = 0
 var _money_pulse: float = 0.0
@@ -169,10 +179,6 @@ func layout() -> void:
 	r_panel = Rect2((view_size.x - pw) * 0.5, maxf(mt, (view_size.y - ph) * 0.5), pw, ph)
 	r_close = Rect2(r_panel.end.x - 30.0, r_panel.position.y + 4.0, 26.0, 26.0)
 	r_close_hit = _hit_pad(r_close)
-	# Reset sits left of the close button (Sound moved into the Settings modal); wide enough for its armed text
-	var reset_w: float = maxf(94.0, maxf(HudStyle.text_width(_font, Loc.t("reset.armed"), HudStyle.FONT_SMALL), HudStyle.text_width(_font, Loc.t("reset.label"), HudStyle.FONT_SMALL)) + 18.0)
-	r_reset = Rect2(r_close.position.x - reset_w - 6.0, r_close.position.y, reset_w, 26.0)
-	r_reset_hit = _hit_pad(r_reset)
 	_layout_settings()
 	_row_h = row_h
 	r_cards.clear()
@@ -261,7 +267,8 @@ func _layout_settings() -> void:
 	var row_h: float = hh + 6.0
 	var head: float = 40.0
 	var w: float = minf(view_size.x - HudStyle.MARGIN * 2.0, 400.0)
-	var h: float = head + row_h * 2.0 + hh * 0.5 + 10.0 + hh + 6.0
+	var rule_gap: float = 16.0
+	var h: float = head + row_h * 2.0 + hh * 0.5 + 10.0 + hh + 6.0 + rule_gap + hh + 8.0
 	r_set = Rect2((view_size.x - w) * 0.5, maxf(HudStyle.MARGIN + insets.x, (view_size.y - h) * 0.5), w, h)
 	var bw: float = 104.0
 	var c1: float = r_set.position.y + head + row_h * 0.5
@@ -271,10 +278,36 @@ func _layout_settings() -> void:
 	r_set_en = Rect2(r_set_ko.position.x - 8.0 - bw, c1 - 18.0, bw, 36.0)
 	r_set_sound = Rect2(r_set.end.x - 14.0 - bw, c2 - 18.0, bw, 36.0)
 	r_set_done = Rect2(r_set.position.x + (w - 140.0) * 0.5, c3 - 18.0, 140.0, 36.0)
+	# Reset Game: the last row, under a rule, with a clear gap to the ordinary controls above it
+	r_set_rule = r_set_done_hit_bottom(c3, hh) + rule_gap * 0.5
+	var c4: float = c3 + hh * 0.5 + rule_gap + hh * 0.5
+	r_set_reset = Rect2(r_set.position.x + (w - 200.0) * 0.5, c4 - 18.0, 200.0, 36.0)
+	r_set_reset_hit = _hit_pad(r_set_reset)
+	_layout_confirm(hh)
 	r_set_en_hit = _hit_pad(r_set_en)
 	r_set_ko_hit = _hit_pad(r_set_ko)
 	r_set_sound_hit = _hit_pad(r_set_sound)
 	r_set_done_hit = _hit_pad(r_set_done)
+
+
+func r_set_done_hit_bottom(c3: float, hh: float) -> float:
+	return c3 + hh * 0.5
+
+
+## The confirmation: a short question (wrapped to its width), then Cancel (left, the default) and Reset (right) with a wide gap.
+func _layout_confirm(hh: float) -> void:
+	var w: float = minf(view_size.x - HudStyle.MARGIN * 2.0, 380.0)
+	_conf_text_w = w - 32.0
+	var text_h: float = _font.get_multiline_string_size(Loc.t("reset.question"), HORIZONTAL_ALIGNMENT_LEFT, _conf_text_w, HudStyle.FONT_NORMAL).y
+	var h: float = 18.0 + text_h + 18.0 + hh + 16.0
+	r_conf = Rect2((view_size.x - w) * 0.5, maxf(HudStyle.MARGIN + insets.x, (view_size.y - h) * 0.5), w, h)
+	_conf_text_pos = Vector2(r_conf.position.x + 16.0, r_conf.position.y + 18.0 + float(HudStyle.FONT_NORMAL))
+	var by: float = r_conf.end.y - 16.0 - hh * 0.5
+	var bw: float = minf(130.0, (w - 48.0) * 0.5)
+	r_conf_cancel = Rect2(r_conf.position.x + 16.0, by - 18.0, bw, 36.0)
+	r_conf_reset = Rect2(r_conf.end.x - 16.0 - bw, by - 18.0, bw, 36.0)
+	r_conf_cancel_hit = _hit_pad(r_conf_cancel)
+	r_conf_reset_hit = _hit_pad(r_conf_reset)
 
 
 var _row_h: float = 24.0
@@ -318,11 +351,6 @@ func _sfx(event: String) -> void:
 	var a: Node = _audio_node()
 	if a != null:
 		a.play(event)
-
-
-## The basket chip jumps when something lands in it.
-func reset_armed() -> bool:
-	return _reset_armed_msec > 0 and Time.get_ticks_msec() - _reset_armed_msec < int(Defs.RESET_CONFIRM_SECONDS * 1000.0)
 
 
 ## A short line at the bottom of the screen (the save was loaded, was unreadable...).
@@ -373,7 +401,8 @@ func set_settings(open: bool) -> void:
 	stick.cancel()
 	_release_moves()
 	_owned.clear()
-	_reset_armed_msec = -1
+	if not open:
+		confirm_open = false
 	if _canvas != null:
 		_canvas.queue_redraw()
 
@@ -422,10 +451,7 @@ func refresh(player_screen: Vector2) -> void:
 	if _notice != "" and Time.get_ticks_msec() > _notice_until_msec:
 		_notice = ""
 		_redraw()
-	if _reset_armed_msec > 0 and not reset_armed():
-		_reset_armed_msec = -1
-		_redraw()
-	var sig: int = hash([sim.area_picked(), sim.area_total(), sim.money, sim.carried, sim.capacity, panel_open, stick.finger, stick.knob, stick_visible, int(player_screen.x / 2.0), int(player_screen.y / 2.0), sim.area, sim.has_key, int(Time.get_ticks_msec() / 40) if sim.has_key else 0, sim.levels, int(Time.get_ticks_msec() / 60) if (not _card_flash.is_empty() or not _tool_flash.is_empty()) else 0, panel_tab, sim.owned, sim.equipped, sim.golden, sim.talents, settings_open, Loc.locale, sim.held_pop, sim.held_sea, sim.robots.levels, sim.robots.bots.size(), sim.frontier.signature() if panel_tab == 4 else 0, int(Time.get_ticks_msec() / 500) if panel_tab == 4 else 0])
+	var sig: int = hash([sim.area_picked(), sim.area_total(), sim.money, sim.carried, sim.capacity, panel_open, stick.finger, stick.knob, stick_visible, int(player_screen.x / 2.0), int(player_screen.y / 2.0), sim.area, sim.has_key, int(Time.get_ticks_msec() / 40) if sim.has_key else 0, sim.levels, int(Time.get_ticks_msec() / 60) if (not _card_flash.is_empty() or not _tool_flash.is_empty()) else 0, panel_tab, sim.owned, sim.equipped, sim.golden, sim.talents, settings_open, confirm_open, Loc.locale, sim.held_pop, sim.held_sea, sim.robots.levels, sim.robots.bots.size(), sim.frontier.signature() if panel_tab == 4 else 0, int(Time.get_ticks_msec() / 500) if panel_tab == 4 else 0])
 	carry_at = player_screen
 	if sig != _sig:
 		_sig = sig
@@ -487,6 +513,11 @@ func handle(event: InputEvent) -> bool:
 	if event is InputEventKey:
 		var k := event as InputEventKey
 		if k.pressed and not k.echo:
+			if confirm_open:
+				# Escape and Enter/Space both mean the SAFE answer (Cancel); nothing on the keyboard can confirm a reset
+				if k.keycode == KEY_ESCAPE or k.keycode == KEY_ENTER or k.keycode == KEY_KP_ENTER or k.keycode == KEY_SPACE:
+					close_confirm()
+				return true
 			if k.keycode == KEY_ESCAPE and settings_open:
 				set_settings(false)
 				return true
@@ -501,6 +532,14 @@ func handle(event: InputEvent) -> bool:
 
 
 func _press(index: int, pos: Vector2) -> bool:
+	if confirm_open:
+		# the confirmation owns every pointer: only its two buttons act, an outside tap does nothing (it never cancels
+		# and never confirms), and a Reset press during the first moments after it opened is not taken (a double tap)
+		if r_conf_cancel_hit.has_point(pos):
+			_owned[index] = "cf:cancel"
+		elif r_conf_reset_hit.has_point(pos) and Time.get_ticks_msec() - _conf_opened_msec >= CONFIRM_ARM_MSEC:
+			_owned[index] = "cf:reset"
+		return true
 	if settings_open:
 		# modal: only its own controls act; a tap outside closes it; everything else is swallowed (no click-through)
 		if r_set_done_hit.has_point(pos):
@@ -511,13 +550,12 @@ func _press(index: int, pos: Vector2) -> bool:
 			_owned[index] = "set:ko"
 		elif r_set_sound_hit.has_point(pos):
 			_owned[index] = "set:sound"
+		elif r_set_reset_hit.has_point(pos):
+			_owned[index] = "set:reset"
 		elif not r_set.has_point(pos):
 			_owned[index] = "set:outside"
 		return true
 	if panel_open:
-		if r_reset_hit.has_point(pos):
-			_owned[index] = "reset"
-			return true
 		if r_tab_up_hit.has_point(pos):
 			_owned[index] = "tab:0"
 			return true
@@ -592,17 +630,8 @@ func _release(index: int, pos: Vector2) -> bool:
 			if r_gear_hit.has_point(pos):
 				set_settings(true)
 			return true
-		if what == "reset" and r_reset_hit.has_point(pos):
-			# two taps: the first only arms it (and says so), the second, within a few
-			# seconds, erases. A reset is the one thing here that cannot be undone by play.
-			if _reset_armed_msec > 0 and Time.get_ticks_msec() - _reset_armed_msec < int(Defs.RESET_CONFIRM_SECONDS * 1000.0):
-				_reset_armed_msec = -1
-				set_panel(false)
-				reset_confirmed.emit()
-			else:
-				_reset_armed_msec = Time.get_ticks_msec()
-				_sfx("ui_tap")
-			_redraw()
+		if what.begins_with("cf:"):
+			_release_confirm(what.substr(3), pos)
 		elif what.begins_with("tab:"):
 			var tabn: int = int(what.substr(4))
 			if [r_tab_up_hit, r_tab_tools_hit, r_tab_talents_hit, r_tab_robots_hit, r_tab_world_hit][tabn].has_point(pos):
@@ -655,6 +684,69 @@ func _release(index: int, pos: Vector2) -> bool:
 	return modal_open()
 
 
+const CONFIRM_ARM_MSEC := 450          # a Reset press this soon after the confirmation opened is ignored
+
+
+## Opens the confirmation on top of Settings. Anything held lets go first, so no stale touch can reach its buttons.
+func open_confirm() -> void:
+	if confirm_open or not settings_open:
+		return
+	_owned.clear()
+	stick.cancel()
+	_release_moves()
+	confirm_open = true
+	_conf_opened_msec = Time.get_ticks_msec()
+	_sfx("ui_open")
+	_redraw()
+
+
+## Cancel: closes ONLY the confirmation. Settings, the game and every counter stay exactly as they were.
+func close_confirm() -> void:
+	if not confirm_open:
+		return
+	confirm_open = false
+	_owned.clear()
+	_sfx("ui_close")
+	_redraw()
+
+
+## Everything a reset must not leave open or half-pressed (Main calls this before it resets the world).
+func reset_view_state() -> void:
+	confirm_open = false
+	settings_open = false
+	panel_open = false
+	panel_tab = 0
+	_owned.clear()
+	_card_flash.clear()
+	_tool_flash.clear()
+	_pulse = 0.0
+	_money_pulse = 0.0
+	stick.cancel()
+	_release_moves()
+	_notice = ""
+	_notice_key = ""
+	_sig = -1
+	layout()
+	_redraw()
+
+
+func _release_confirm(what: String, pos: Vector2) -> void:
+	if not confirm_open:
+		return                              # the modal went away under the finger: nothing happens
+	if what == "cancel":
+		if r_conf_cancel_hit.has_point(pos):
+			close_confirm()
+	elif what == "reset":
+		if r_conf_reset_hit.has_point(pos):
+			confirm_open = false
+			settings_open = false
+			_owned.clear()
+			_sfx("ui_close")
+			_redraw()
+			reset_confirmed.emit()          # the ONLY place this is emitted
+	_redraw()
+
+
 func _release_settings(what: String, pos: Vector2) -> void:
 	match what:
 		"close":
@@ -667,6 +759,9 @@ func _release_settings(what: String, pos: Vector2) -> void:
 			if (what == "en" and r_set_en_hit.has_point(pos)) or (what == "ko" and r_set_ko_hit.has_point(pos)):
 				_sfx("ui_tap")
 				Loc.set_locale(what)              # emits changed -> _on_locale rebuilds every width at once
+		"reset":
+			if r_set_reset_hit.has_point(pos):
+				open_confirm()
 		"sound":
 			if r_set_sound_hit.has_point(pos):
 				var au: Node = _audio_node()
@@ -700,6 +795,8 @@ func paint(c: Node2D) -> void:
 		_paint_panel(c)
 	if settings_open:
 		_paint_settings(c)
+	if confirm_open:
+		_paint_confirm(c)
 	if _notice != "":
 		var nw: float = HudStyle.text_width(_font, _notice, HudStyle.FONT_SMALL) + 24.0
 		var nr := Rect2((view_size.x - nw) * 0.5, view_size.y - 56.0, nw, 26.0)
@@ -737,6 +834,21 @@ func _paint_settings(c: Node2D) -> void:
 	HudStyle.draw_text(c, _font, Vector2(r_set_sound.position.x, r_set_sound.position.y + 24.0), Loc.t("settings.off") if is_muted else Loc.t("settings.on"), HudStyle.FONT_NORMAL, HudStyle.INK if is_muted else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r_set_sound.size.x)
 	HudStyle.draw_box(c, r_set_done, HudStyle.BUTTON_BOX)
 	HudStyle.draw_text(c, _font, Vector2(r_set_done.position.x, r_set_done.position.y + 24.0), Loc.t("settings.close"), HudStyle.FONT_NORMAL, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r_set_done.size.x)
+	c.draw_line(Vector2(x0, r_set_rule), Vector2(r_set.end.x - 14.0, r_set_rule), HudStyle.PANEL_EDGE, 2.0)
+	HudStyle.draw_box(c, r_set_reset, HudStyle.DANGER_BOX)
+	HudStyle.draw_text(c, _font, Vector2(r_set_reset.position.x, r_set_reset.position.y + 24.0), Loc.t("settings.reset"), HudStyle.FONT_NORMAL, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r_set_reset.size.x)
+
+
+func _paint_confirm(c: Node2D) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, view_size), HudStyle.SCRIM)
+	HudStyle.draw_box(c, r_conf)
+	c.draw_multiline_string(_font, _conf_text_pos, Loc.t("reset.question"), HORIZONTAL_ALIGNMENT_LEFT, _conf_text_w, HudStyle.FONT_NORMAL, -1, HudStyle.INK)
+	# Cancel is the default: the filled green button with a focus ring; Reset is the destructive red one
+	c.draw_rect(r_conf_cancel.grow(4.0), HudStyle.INK, false, 2.0)
+	HudStyle.draw_box(c, r_conf_cancel, HudStyle.BUTTON_BOX)
+	HudStyle.draw_text(c, _font, Vector2(r_conf_cancel.position.x, r_conf_cancel.position.y + 24.0), Loc.t("reset.cancel"), HudStyle.FONT_NORMAL, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r_conf_cancel.size.x)
+	HudStyle.draw_box(c, r_conf_reset, HudStyle.DANGER_BOX)
+	HudStyle.draw_text(c, _font, Vector2(r_conf_reset.position.x, r_conf_reset.position.y + 24.0), Loc.t("reset.confirm"), HudStyle.FONT_NORMAL, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r_conf_reset.size.x)
 
 
 func _paint_area(c: Node2D) -> void:
@@ -805,9 +917,6 @@ func _paint_panel(c: Node2D) -> void:
 		var gy: float = r_panel.end.y - 18.0
 		_paint_star(c, Vector2(r_panel.position.x + HudStyle.PAD + 12.0, gy), 9.0)
 		HudStyle.draw_text(c, _font, Vector2(r_panel.position.x + HudStyle.PAD + 26.0, gy + 5.0), "x %d" % sim.golden, HudStyle.FONT_NORMAL, HudStyle.INK)
-	var armed: bool = reset_armed()
-	HudStyle.draw_box(c, r_reset, HudStyle.BUTTON_BOX if armed else HudStyle.BUTTON_OFF_BOX)
-	HudStyle.draw_text(c, _font, Vector2(r_reset.position.x, r_reset.position.y + 19.0), Loc.t("reset.armed") if armed else Loc.t("reset.label"), HudStyle.FONT_SMALL, Color.WHITE if armed else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_reset.size.x)
 	HudStyle.draw_box(c, r_close, HudStyle.BUTTON_OFF_BOX)
 	HudStyle.draw_text(c, _font, Vector2(r_close.position.x, r_close.position.y + 19.0), "X", HudStyle.FONT_NORMAL, HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_close.size.x)
 	if panel_tab == 0:
@@ -1160,7 +1269,7 @@ func rects() -> Dictionary:
 	return {"area": n.call(r_area), "money": n.call(r_money) if show_money else null, "upgrade": n.call(r_upgrade_hit) if show_upgrade else null,
 		"upgrade_visual": n.call(r_upgrade) if show_upgrade else null,
 		"stick_zone": n.call(stick.zone), "stick": [stick.home.x / view_size.x, stick.home.y / view_size.y, stick.radius / view_size.x],
-		"panel": n.call(r_panel), "close": n.call(r_close_hit), "gear": n.call(r_gear_hit), "gear_visual": n.call(r_gear), "settings_open": settings_open, "locale": Loc.locale, "set_panel": n.call(r_set), "set_close": n.call(r_set_done_hit), "set_en": n.call(r_set_en_hit), "set_ko": n.call(r_set_ko_hit), "sound": n.call(r_set_sound_hit), "reset": n.call(r_reset_hit), "reset_armed": reset_armed(), "notice": _notice, "stick_visible": stick_visible or forced, "panel_open": panel_open,
+		"panel": n.call(r_panel), "close": n.call(r_close_hit), "gear": n.call(r_gear_hit), "gear_visual": n.call(r_gear), "settings_open": settings_open, "locale": Loc.locale, "set_panel": n.call(r_set), "set_close": n.call(r_set_done_hit), "set_en": n.call(r_set_en_hit), "set_ko": n.call(r_set_ko_hit), "sound": n.call(r_set_sound_hit), "set_reset": n.call(r_set_reset_hit), "set_reset_visual": n.call(r_set_reset), "confirm_open": confirm_open, "conf": n.call(r_conf), "conf_cancel": n.call(r_conf_cancel_hit), "conf_reset": n.call(r_conf_reset_hit), "notice": _notice, "stick_visible": stick_visible or forced, "panel_open": panel_open,
 		"stick_vec": [stick.vector.x, stick.vector.y], "stick_active": stick.active(), "css_per_px": css_per_px,
 		"cards": r_cards.map(func(r: Rect2) -> Array: return n.call(r)), "tool_cards": r_tool_cards.map(func(r: Rect2) -> Array: return n.call(r)),
 		"tab_up": n.call(r_tab_up_hit), "tab_tools": n.call(r_tab_tools_hit), "tab_talents": n.call(r_tab_talents_hit), "tab_robots": n.call(r_tab_robots_hit), "tab_world": n.call(r_tab_world_hit), "world_team": n.call(r_world_team), "world_fleet": n.call(r_world_fleet), "robot_cards": r_robot_cards.map(func(rc: Dictionary) -> Dictionary: return {"role": rc["role"], "id": rc["id"], "rect": n.call(rc["rect"])}), "talent_cards": r_talent_cards.map(func(r: Rect2) -> Array: return n.call(r)), "respec": n.call(r_respec), "panel_tab": panel_tab}

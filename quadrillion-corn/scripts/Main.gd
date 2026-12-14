@@ -42,6 +42,14 @@ var _label: Label
 ## never reads or leaves behind the developer's own save.
 var persist: bool = not OS.has_environment("QC_NO_SAVE")
 var _save_t: float = 0.0
+var save_path: String = Defs.SAVE_FILE   # a test points this at a scratch file
+var _reset_gate: bool = false      # Step 27: from a confirmed reset until its erase is durable, NOTHING may be written
+var stale_tab: bool = false        # another tab reset the game: this tab's state is old and must never be written back
+var reset_state: String = "idle"   # idle | flushing | ok | failed
+var resets: int = 0
+var _reset_t: float = 0.0
+var _reset_poll_t: float = 0.0
+var _stale_seen: int = 0
 var _block_save: bool = false      # dev: after a deliberate corruption, nothing may overwrite the damaged file
 var saves: int = 0
 var save_ok: bool = true
@@ -151,6 +159,7 @@ func _process(_delta: float) -> void:
 		_fade_rect.color.a = Anim.ease_out_cubic(_fade_t / FADE_SECONDS) * 0.96
 	hud.refresh(view.player_screen())
 	_poll_web(_delta)
+	_poll_reset(_delta)
 	_save_t += _delta
 	if _save_t >= Defs.AUTOSAVE_SECONDS or sim.area != _saved_area:
 		_saved_area = sim.area
@@ -265,7 +274,7 @@ func _load_game() -> void:
 	if not persist:
 		load_status = "disabled"
 		return
-	var r: Dictionary = Store.load_file()
+	var r: Dictionary = Store.load_file(save_path)
 	load_status = r["status"]
 	load_error = r["error"]
 	match r["status"]:
@@ -276,7 +285,7 @@ func _load_game() -> void:
 			sim.adopt(r["sim"])
 			hud.notify_key("notice.recovered")
 		"corrupt":
-			Store.quarantine()
+			Store.quarantine(save_path)
 			hud.notify_key("notice.corrupt")
 	view.enter_area(sim.area)
 	hud.layout()
@@ -284,25 +293,103 @@ func _load_game() -> void:
 
 
 func save_now(_why: String = "") -> bool:
-	if not persist or _block_save:
+	if not persist or _block_save or _reset_gate or stale_tab:
 		return false
 	var text: String = Store.encode(sim)
-	save_ok = Store.write_atomic(Defs.SAVE_FILE, text)
+	save_ok = Store.write_atomic(save_path, text)
 	save_bytes = text.length()
 	saves += 1
 	_save_t = 0.0
 	return save_ok
 
 
+## A confirmed reset (the Settings modal's Reset button is the only caller). Order matters:
+##  1. the save gate closes, so no autosave / background save can write the old game back;
+##  2. every recovery file of THIS game is deleted (not just the save: .bak would bring it back);
+##  3. the simulation, view and HUD are rebuilt through the same lifecycle as a new game;
+##  4. on the web the IndexedDB transaction is awaited, and only then is "New game" claimed.
 func _reset_game() -> void:
+	if _reset_gate:
+		return                                  # a second confirmation while one is in flight is ignored
+	_reset_gate = true
+	_block_save = false                         # a fixture's deliberate corruption belongs to the old game
+	_save_t = 0.0
+	hud.reset_view_state()
+	var left: Array = []
 	if persist:
-		Store.erase()
+		left = Store.erase_all(save_path)
 	sim.reset()
+	_acc = 0.0
+	_fade_t = 0.0
+	_fade_rect.color.a = 0.0
+	_dev_move = null
 	view.enter_area(sim.area)
 	hud.layout()
 	_saved_area = sim.area
-	hud.notify_key("notice.new")
+	var a: Node = _audio()
+	if a != null:
+		a.stop_voices()
 	load_status = "reset"
+	resets += 1
+	if persist and OS.has_feature("web"):
+		_broadcast_reset()
+		reset_state = "flushing"
+		_reset_t = 0.0
+		_reset_poll_t = 0.0
+		hud.notify_key("notice.resetting", 8.0)
+		JavaScriptBridge.eval(_flush_js(), true)
+	else:
+		_reset_done(left.is_empty())
+
+
+func _reset_done(ok: bool) -> void:
+	reset_state = "ok" if ok else "failed"
+	_reset_gate = false
+	_save_t = 0.0
+	hud.notify_key("notice.new" if ok else "notice.reset_failed", 5.0 if ok else 12.0)
+
+
+## JS that waits until none of this game's recovery files is left in the persistent store (the engine's IndexedDB,
+## database "/userfs", store FILE_DATA). window.__qc_flush becomes "ok" or "fail:<why>".
+func _flush_js() -> String:
+	var keys: Array = []
+	for f in Store.RECOVERY_SUFFIXES:
+		keys.append(ProjectSettings.globalize_path(save_path + f))
+	return """(function(){ const keys = %s; window.__qc_flush = 'pending'; const t0 = Date.now();
+	const look = () => new Promise((res, rej) => { const q = indexedDB.open('/userfs'); q.onerror = () => rej('open'); q.onsuccess = () => { const db = q.result;
+	  try { const st = db.transaction('FILE_DATA').objectStore('FILE_DATA'); const left = []; let n = keys.length;
+	    keys.forEach((k) => { const g = st.count(k); g.onsuccess = () => { if (g.result > 0) left.push(k); if (--n === 0) { db.close(); res(left); } }; g.onerror = () => { db.close(); rej('read'); }; });
+	  } catch (e) { db.close(); rej('tx'); } }; });
+	(async () => { for (;;) { try { const left = await look(); if (left.length === 0) { window.__qc_flush = 'ok'; return; } } catch (e) { window.__qc_flush = 'fail:' + e; return; }
+	  if (Date.now() - t0 > 6000) { window.__qc_flush = 'fail:timeout'; return; } await new Promise((r) => setTimeout(r, 60)); } })(); })();""" % JSON.stringify(keys)
+
+
+func _poll_reset(delta: float) -> void:
+	if reset_state != "flushing":
+		return
+	_reset_t += delta
+	_reset_poll_t += delta
+	if _reset_poll_t < 0.05:
+		return
+	_reset_poll_t = 0.0
+	var r: String = str(JavaScriptBridge.eval("window.__qc_flush || 'pending'", true))
+	if r == "ok":
+		_reset_done(true)
+	elif r.begins_with("fail") or _reset_t > 10.0:
+		_reset_done(false)
+
+
+## Other tabs of this game share the one IndexedDB. A tab that did not reset still holds the OLD game in memory and its
+## next autosave would bring it back, so the resetting tab tells the others (BroadcastChannel) and they stop writing.
+func _broadcast_reset() -> void:
+	JavaScriptBridge.eval("window.__qc_bc && window.__qc_bc.postMessage({from: window.__qc_tab, t: 'reset'})", true)
+
+
+func _on_other_tab_reset() -> void:
+	stale_tab = true
+	if persist:
+		Store.erase_all(save_path)                       # this tab's memory copy of the files must not be synced back either
+	hud.notify_key("notice.other_tab", 3600.0)
 
 
 func _command() -> Vector2:
@@ -364,7 +451,7 @@ func snapshot() -> Dictionary:
 		"hud": hud.rects(),
 		"player_screen": [view.player_screen().x, view.player_screen().y],
 		"audio": _audio_stats(),
-		"save": {"saves": saves, "ok": save_ok, "bytes": save_bytes, "load": load_status, "load_error": load_error, "file": FileAccess.file_exists(Defs.SAVE_FILE), "files": _user_files()},
+		"save": {"saves": saves, "ok": save_ok, "bytes": save_bytes, "load": load_status, "load_error": load_error, "file": FileAccess.file_exists(save_path), "files": _user_files(), "reset": {"state": reset_state, "count": resets, "gate": _reset_gate, "stale_tab": stale_tab, "t": snappedf(_reset_t, 0.01), "recovery": Store.recovery_files(save_path)}},
 		"ledger": {"money": sim.money, "carried": sim.carried, "sold": sim.sold, "picked": sim.picked, "cut": sim.world.cut_count, "drops": sim.drops.size(), "bad": sim.invariants_cached()},
 		"fx": {"alive": view.fx.alive(), "stats": view.fx.stats, "suppressed": view.suppressed.size()},
 		"player": [sim.pos.x, sim.pos.y],
@@ -418,6 +505,8 @@ func _install_web_hooks() -> void:
 	css.textContent = 'html,body{overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none}';
 	document.head.appendChild(css);
 	window.__qc_lockOrient = () => { try { const o = screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); } catch (e) {} };
+	window.__qc_tab = Math.random().toString(36).slice(2); window.__qc_stale = 0;
+	try { window.__qc_bc = new BroadcastChannel('quadrillion_corn'); window.__qc_bc.onmessage = (e) => { if (e.data && e.data.t === 'reset' && e.data.from !== window.__qc_tab) window.__qc_stale++; }; } catch (e) {}
 	const bump = () => { window.__qc_cancel++; };
 	window.addEventListener('blur', bump);
 	document.addEventListener('visibilitychange', () => { if (document.hidden) bump(); });
@@ -436,6 +525,10 @@ func _poll_web(delta: float) -> void:
 		_cancel_seen = cancel
 		hud.cancel_all()
 		save_now("background")          # the tab went away: checkpoint
+	var stale: int = int(JavaScriptBridge.eval("window.__qc_stale || 0", true))
+	if stale != _stale_seen:
+		_stale_seen = stale
+		_on_other_tab_reset()
 	_metrics_t += delta
 	if _metrics_t < 0.25:
 		return
@@ -522,10 +615,10 @@ func _apply_dev(json: String) -> void:
 		save_now("dev")
 	if d.get("corrupt_save", false):
 		_block_save = true
-		var fh := FileAccess.open(Defs.SAVE_FILE, FileAccess.WRITE)
+		var fh := FileAccess.open(save_path, FileAccess.WRITE)
 		fh.store_string("{\"schema\": 1, \"this was damaged")
 		fh.close()
-		var fb := FileAccess.open(Defs.SAVE_FILE + ".bak", FileAccess.WRITE)
+		var fb := FileAccess.open(save_path + ".bak", FileAccess.WRITE)
 		fb.store_string("garbage")
 		fb.close()
 	if d.get("reload_game", false):
@@ -575,6 +668,21 @@ func _apply_dev(json: String) -> void:
 	if d.has("fx_demo"):                                 # fixture only: {"tool": "cannon", "kind": "burst", "r": 1.6, "dur": 0.5} plays one tool shape at the player's feet (visual evidence; changes no simulation state)
 		var fd: Dictionary = d["fx_demo"]
 		view.fx._shot(String(fd["tool"]), String(fd["kind"]), sim.pos, sim.pos + Vector2(2.2, 0.4), float(fd.get("r", 1.0)), float(fd.get("dur", 0.5)))
+	if d.has("tools"):                                   # fixture only: {"own": ["pitchfork", ...], "equip": {"harvest": "pitchfork", "pickup": "rake"}} puts owned/equipped tools in place (no payment)
+		var tl: Dictionary = d["tools"]
+		for tid in tl.get("own", []):
+			if Defs.TOOLS.any(func(t: Dictionary) -> bool: return t["id"] == tid):
+				sim.owned[String(tid)] = true
+		for slot in tl.get("equip", {}):
+			sim.equipped[String(slot)] = String(tl["equip"][slot])
+		sim._apply_levels()
+	if d.get("recovery_files", false):                   # fixture only: leaves a stand-in for every OTHER recovery generation next to the save
+		for suffix in [".legacy.bak", ".tmp", ".erased"]:
+			var rf := FileAccess.open(save_path + suffix, FileAccess.WRITE)
+			rf.store_string("{\"schema\": 9, \"fixture_stand_in\": true}")
+			rf.close()
+	if d.get("pending_save", false):                     # fixture only: an autosave is due right now (the next frame would write)
+		_save_t = Defs.AUTOSAVE_SECONDS
 	if d.has("auto"):
 		sim.set_auto_work(bool(d["auto"]))          # fixture only: a quiet world for suites that test something else
 	if d.has("interp"):

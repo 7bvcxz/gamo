@@ -231,8 +231,9 @@ func _run() -> void:
 			k.ok(hud.r_gear_hit.size.x * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01 and hud.r_gear_hit.size.y * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01, "%s: the gear's hit area is >= %d css px (%.0f x %.0f)" % [tag, int(Defs.MIN_TOUCH_CSS_PX), hud.r_gear_hit.size.x * cps, hud.r_gear_hit.size.y * cps])
 			k.ok(not hud.r_gear_hit.intersects(hud.r_money) and not hud.r_gear_hit.intersects(hud.r_upgrade_hit), "%s: the gear's hit area does not overlap the wallet or the Upgrade button" % tag)
 			k.ok(screen.encloses(hud.r_set) and screen.encloses(hud.r_set_en_hit) and screen.encloses(hud.r_set_done_hit), "%s: the Settings modal fits the screen" % tag)
-			var btns: Array = [hud.r_set_en_hit, hud.r_set_ko_hit, hud.r_set_sound_hit, hud.r_set_done_hit]
+			var btns: Array = [hud.r_set_en_hit, hud.r_set_ko_hit, hud.r_set_sound_hit, hud.r_set_done_hit, hud.r_set_reset_hit, hud.r_conf_cancel_hit, hud.r_conf_reset_hit]
 			var clash: Array = []
+			btns.remove_at(5); btns.remove_at(5)      # the confirmation is a different modal on top: test_reset checks its buttons
 			for i in btns.size():
 				for j in range(i + 1, btns.size()):
 					if (btns[i] as Rect2).intersects(btns[j]):
@@ -240,15 +241,15 @@ func _run() -> void:
 			k.eq(clash, [], "%s: no two Settings hit areas overlap" % tag)
 			for b: Rect2 in btns:
 				k.ok(b.size.x * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01 and b.size.y * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01, "%s: a Settings hit area is >= 44 css px (%.0f x %.0f)" % [tag, b.size.x * cps, b.size.y * cps])
-			# the panel header: tabs, Reset and X never overlap, in either language
-			var header: Array = [hud.r_tab_up, hud.r_tab_tools, hud.r_tab_talents, hud.r_tab_robots, hud.r_tab_world, hud.r_reset, hud.r_close]
+			# the panel header: tabs and X never overlap, in either language
+			var header: Array = [hud.r_tab_up, hud.r_tab_tools, hud.r_tab_talents, hud.r_tab_robots, hud.r_tab_world, hud.r_close]
 			var hclash: Array = []
 			for i in header.size():
 				k.ok(hud.r_panel.encloses(header[i]), "%s: header item %d is inside the panel" % [tag, i])
 				for j in range(i + 1, header.size()):
 					if (header[i] as Rect2).intersects(header[j]):
 						hclash.append("%d/%d" % [i, j])
-			k.eq(hclash, [], "%s: tabs, Reset and X do not overlap" % tag)
+			k.eq(hclash, [], "%s: tabs and X do not overlap" % tag)
 			k.ok(hud.r_panel.encloses(hud.r_respec), "%s: Respec is inside the panel" % tag)
 			var area_w: float = hud.r_area.size.x - HudLib_PAD() * 2.0
 			var title_w: float = ThemeDB.fallback_font.get_string_size(Loc.t("hud.area"), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 16).x
@@ -282,7 +283,7 @@ func _run() -> void:
 	k.eq(Input.get_action_strength("move_left"), 0.0, "closing released it too")
 	hud.set_settings(true)
 	# no click-through: a tap on where the Upgrade button / a card are does nothing underneath
-	_tap(hud, hud.r_upgrade_hit.get_center() if hud.r_set.has_point(hud.r_upgrade_hit.get_center()) else hud.r_set.get_center())
+	_tap(hud, hud.r_set.position + Vector2(20.0, 8.0))     # an empty spot of the modal (its title row)
 	k.ok(hud.settings_open and not hud.panel_open, "a tap inside the modal does not open the Upgrade panel")
 	k.eq(buys, [], "nothing was bought")
 	hud.set_panel(true)
@@ -321,9 +322,9 @@ func _run() -> void:
 	k.eq(hud._notice, "새 게임", "a showing notice follows the language")
 	Loc.set_locale("en", false)
 	k.eq(hud._notice, "New game", "both ways")
-	# Reset stays reachable in the panel (exactly one reset entry)
+	# Reset lives in Settings (exactly one reset entry, none in the Upgrade panel)
 	hud.set_panel(true)
-	k.ok(hud.r_reset_hit.size.x > 0.0 and hud.panel_open, "the Upgrade panel still has the single Reset entry")
+	k.ok(hud.panel_open and not hud.rects().has("reset"), "the Upgrade panel has no Reset entry")
 	hud.set_panel(false)
 	Loc.disconnect_changed(on_changed)
 	au = root.get_node_or_null("Audio")

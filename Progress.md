@@ -652,3 +652,6 @@ GridPack v03에서 도구 아이콘(02_tool_icons) 10종을 Tools 탭에 통합(
 
 ## quadrillion-corn Step 26 (#194) — v0.1.11
 영어/한국어 현지화(`Loc.gd` 132키·자리표시자 일치 시험)와 톱니 설정 모달(언어·소리·닫기), 설정 파일 병합 쓰기(`Settings.gd`), Noto Sans KR 부분 글꼴(약 100 KB) 번들, 만/억/조 표기. 검증: `tests/run.sh`(35/35), `play_settings.mjs`(4개 크기×2개 언어 스크린샷·연속 프레임·소리/언어 리로드). Sound 칩은 Upgrade 패널에서 설정 창으로 옮김, Reset은 Step 27까지 그대로. 한계: 한국어 문구 사람 검수 전, 실기기 시험 없음.
+
+## quadrillion-corn Step 27 (#195) — v0.1.12
+설정 모달 맨 아래로 옮긴 Reset Game(Upgrade 패널의 Reset 삭제)과 별도 확인 모달(취소가 안전한 기본값, 확인 모달의 Reset 버튼만 확인), 이 게임의 모든 복구 세대 삭제 + 기존 `Sim.reset()` 수명주기 + 저장 게이트(대기 중 자동 저장이 옛 게임을 되쓰지 못함) + 웹 IndexedDB 삭제가 끝난 뒤에만 성공 알림(실패 시 현지화된 알림) + 다른 탭 stale 쓰기 차단. 언어·소리·다른 게임 데이터는 보존. 검증: `tests/run.sh`(`test_reset`), `play_reset.mjs`(진짜 터치/마우스 × EN/KO, 영속 프로필, 후반 fixture, 센티널, 저장소 실패, 두 탭). 한계: 실기기 없음, 한국어 문구는 사람 검수 전.

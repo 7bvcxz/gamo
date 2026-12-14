@@ -275,6 +275,15 @@ func active(event: String = "") -> int:
 	return n
 
 
+## A new game: every sounding one-shot stops and the duck eases back. Mute, volume and the settings file are not touched.
+func stop_voices() -> void:
+	for i in POOL:
+		if _voices[i].playing:
+			_voices[i].stop()
+	for bus in _duck.keys():
+		_duck[bus] = {"db": 0.0, "rate": 60.0}
+
+
 # --- mix, mute, volume ------------------------------------------------------------------------
 
 ## Ease a bus down (or back) by `db` over `secs`: the menu ducks the world.

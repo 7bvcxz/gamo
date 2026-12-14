@@ -2,7 +2,7 @@
 //  - the ledger and the cut plants come back exactly after a reload; the HUD shows them;
 //  - the periodic autosave and the "tab went to the background" checkpoint work;
 //  - a damaged save is REFUSED and kept: the player is told, a fresh game starts, nothing crashes;
-//  - Reset needs two taps (the first only arms it), erases, and survives a reload as "no save";
+//  - Reset Game (Settings) needs the confirmation, erases, and survives a reload as "no save";
 //  - only this game's files are in its user dir (the web origin is shared with every gamo game).
 // BASE=http://localhost:8861/quadrillion-corn/ node tests/e2e/save.mjs
 import { chromium, open, state, sleep, canvasBox, check, dev, BASE } from './lib.mjs';
@@ -99,31 +99,37 @@ check(results, s.ledger.money === 0 && s.ledger.sold === 0 && s.ledger.bad.lengt
 check(results, s.save.files.some((f) => f.includes('.corrupt-')), 'the damaged file was kept beside it', s.save.files.join(', '));
 check(results, errors.length === 0, 'the damaged load made no console errors', errors.join(' | '));
 
-// reset: two taps
+// reset: Settings -> Reset Game -> confirmation (Step 27 moved it out of the Upgrade panel; tests/e2e/play_reset.mjs is the full suite)
 await send({ area: 'test_plot', pos: [72, 24], cut_near: 4 });
 await sleep(400);
-await send({ save_now: true, panel: true, n: 500 });
+await send({ save_now: true, n: 500 });
 await sleep(1200);
 s = await state(page);
-const r = center(s.hud.reset);
-await tapAt(r[0], r[1]);
-await sleep(500);
+let r = center(s.hud.gear);
+await tapAt(r[0], r[1]); await sleep(500);
 s = await state(page);
-check(results, s.hud.reset_armed && s.ledger.cut.test_plot === 4, 'the first tap on Reset only arms it (the game is untouched)');
-await sleep(3600);
+r = center(s.hud.set_reset);
+await tapAt(r[0], r[1]); await sleep(700);
 s = await state(page);
-check(results, !s.hud.reset_armed, 'the armed state times out');
-await tapAt(r[0], r[1]); await sleep(300);
-await tapAt(r[0], r[1]); await sleep(900);
+check(results, s.hud.confirm_open && s.ledger.cut.test_plot === 4 && s.save.reset.count === 0, 'the first tap on Reset Game only opens the confirmation (the game is untouched)');
+r = center(s.hud.conf_cancel);
+await tapAt(r[0], r[1]); await sleep(500);
 s = await state(page);
-check(results, s.save.load === 'reset' && Object.keys(s.ledger.cut).length === 0 && s.ledger.money === 0, 'the second tap erases: a new game');
-check(results, !s.hud.panel_open, 'and the panel closes');
+check(results, !s.hud.confirm_open && s.ledger.cut.test_plot === 4 && s.save.reset.count === 0, 'Cancel keeps the game exactly');
+r = center(s.hud.set_reset);
+await tapAt(r[0], r[1]); await sleep(800);
+s = await state(page);
+r = center(s.hud.conf_reset);
+await tapAt(r[0], r[1]); await sleep(1800);
+s = await state(page);
+check(results, s.save.load === 'reset' && s.save.reset.state === 'ok' && s.ledger.cut.test_plot === undefined && s.area === 'tutorial' && s.ledger.money === 0, 'confirming erases: a new game (the old plot is gone; the fresh tutorial may already have had a plant cut by the hand)');
+check(results, !s.hud.panel_open && !s.hud.settings_open, 'and the modals close');
 await sleep(1500);
 await page.goto(BASE + '?qa=fixture&debug=telemetry');   // not page.reload(): the runner tidies the address bar, so a reload would drop ?qa=fixture
 await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 });
 await sleep(2000);
 s = await state(page);
-check(results, s.save.load === 'none' || (s.save.load === 'ok' && Object.keys(s.ledger.cut).length === 0), 'after the reset and a reload there is no old save to come back', s.save.load);
+check(results, s.save.load === 'none' || (s.save.load === 'ok' && s.ledger.cut.test_plot === undefined), 'after the reset and a reload there is no old save to come back', s.save.load);
 check(results, errors.length === 0, 'no console errors anywhere in the run', errors.join(' | '));
 await browser.close();
 const bad = results.filter((x) => !x.ok).length;
