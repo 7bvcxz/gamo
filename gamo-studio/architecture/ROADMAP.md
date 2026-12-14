@@ -25,9 +25,9 @@ Phases: **A** design · **B** foundation (workspace, registry, gateway, CLI, SDK
 | 04 | [#200](https://github.com/7bvcxz/gamo/issues/200) | Typed Command Registry, Schemas and Capability Discovery | B | 03 | closed (2026-12-14) |
 | 05 | [#201](https://github.com/7bvcxz/gamo/issues/201) | Command Gateway, Runtime Sessions and Secure Job Control | B | 04 | open |
 | 06 | [#202](https://github.com/7bvcxz/gamo/issues/202) | CLI First - Complete Machine-Readable Control Surface | B | 04–05 | closed (2026-12-14) |
-| 07 | [#203](https://github.com/7bvcxz/gamo/issues/203) | Godot Runtime SDK, Adapters and Reference Vertical Slice | B | 03–06 | open |
+| 07 | [#203](https://github.com/7bvcxz/gamo/issues/203) | Godot Runtime SDK, Adapters and Reference Vertical Slice | B | 03–06 | open (review fixes de9d15b0; delta re-check pending) |
 | 08 | [#204](https://github.com/7bvcxz/gamo/issues/204) | Universal Game Clock and Explicit Time Domains | C | 01–02, 07 | open (built; independent review pending) |
-| 09 | [#205](https://github.com/7bvcxz/gamo/issues/205) | Fixed-Tick Scheduler, Physics, Input Timing and No-Loss Acceleration | C | 07–08 | open |
+| 09 | [#205](https://github.com/7bvcxz/gamo/issues/205) | Fixed-Tick Scheduler, Physics, Input Timing and No-Loss Acceleration | C | 07–08 | open (built; review pending) |
 | 10 | [#206](https://github.com/7bvcxz/gamo/issues/206) | Time-Aware Animation, FX, Audio, UI and Background Systems | C | 08–09 | open |
 | 11 | [#207](https://github.com/7bvcxz/gamo/issues/207) | State Inspection, Telemetry and Event Observability | D | 05, 07–10 | open |
 | 12 | [#208](https://github.com/7bvcxz/gamo/issues/208) | Snapshot, Checkpoint, Save Migration and Safe Restoration | D | 08–11 | open |

@@ -190,5 +190,19 @@ Run: unit (`unit/clock08`) and `node --test --test-concurrency=1 tests/integrati
 | T-CLK-GUARD | a time_scale change under engine-fixed-step is recorded with its tick and refuses/fails the advance (`E_CLOCK_GUARD`); undone, the run continues; an unseeded run records none | the guard switched off (mutation) |
 | restart | a restarted session starts at tick 0 = game clock 0, attached once | a tick before attach |
 
+## Step 09 — Fixed-tick scheduler, physics, input timing and no-loss acceleration
+
+Run: `node --test --test-concurrency=1 tests/integration/sched09.test.mjs` (real Godot sessions of the
+reference and of a 30 Hz variant made in a private repository; about 3 minutes; the rendered case needs
+Xvfb). Normative: `CLOCK_CONTRACT.md` §12; measured limits and the support matrix: `architecture/SCHEDULER.md`.
+
+| Test | Protects | Fails when |
+|---|---|---|
+| T-SCHED-30HZ-20X | the 30 Hz reference at 20x: 600 ticks a wall second headless and rendered; rendered draws ~60 frames a second (~10 ticks a drawn frame); every tick the game's own (0 mismatches, 0 hidden) | ticks/s < 540, drawing every iteration, a skipped tick |
+| T-SCHED-OVERLOAD | a seeded 25 ms tick: degrade runs every tick and reports ~0.65x; fail trips at a boundary with `E_CLOCK_OVERRUN` ("nothing was dropped"), counts only the deficit after the policy was set, refuses the next advance until reset; realtime under load loses time (19.9 ticks/s) | a dropped tick, a fail that does not stop, a stale deficit counted |
+| T-PHY-PROJECTILE | a 720 px/s bullet hits the 8 px target at the same tick in step, 1x, 10x, 20x, max (61 at 60 Hz) and at 30 Hz (41, step = 20x); time_scale 20 tunnels through it | a different hit tick, or time_scale hitting |
+| T-SCHED-RESPONSIVE | `time.state` answered during a 150,000-tick max advance (p95 measured < 100 ms); no script-level physics step in Godot 4.7 | reads blocked by an advance |
+| T-IO-CADENCE | autosaves per game hour equal at 1x and 20x; ~20x the writes per wall second | a wall-time cadence |
+
 ## Not yet built
-Steps 09 onward. See `architecture/ROADMAP.md`.
+Steps 10 onward. See `architecture/ROADMAP.md`.

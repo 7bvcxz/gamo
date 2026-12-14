@@ -17,6 +17,7 @@ const ARENA := Rect2(0, 0, 640, 360)
 const COINS := {1: [Vector2(200, 100), Vector2(320, 260), Vector2(440, 100)], 2: [Vector2(160, 260), Vector2(480, 260)]}
 const BLOCKS := {1: [Rect2(300, 140, 40, 80)], 2: [Rect2(220, 60, 200, 30), Rect2(220, 270, 200, 30)]}
 const EXIT_AT := Vector2(600, 180)
+const TARGET_AT := Vector2(560, 180)
 const START_AT := Vector2(60, 180)
 
 var tick := 0
@@ -38,6 +39,8 @@ var rng := RandomNumberGenerator.new()
 var sparkles := 0
 var autosaves := 0
 var focus_events := 0
+var hits := 0
+var shots := 0
 
 func _ready() -> void:
 	_ensure_actions()
@@ -50,6 +53,8 @@ func _ready() -> void:
 		event_count = int(hand["event_count"])
 		sparkles = int(hand["sparkles"])
 		autosaves = int(hand["autosaves"])
+		hits = int(hand["hits"])
+		shots = int(hand["shots"])
 		rng.seed = int(hand["rng_seed"])
 		rng.state = int(hand["rng_state"])
 		Engine.remove_meta("studio_ref_handoff")
@@ -60,7 +65,7 @@ func _ready() -> void:
 		_begin_banner()
 
 func _ensure_actions() -> void:
-	var keys := {"move_left": KEY_LEFT, "move_right": KEY_RIGHT, "move_up": KEY_UP, "move_down": KEY_DOWN, "dash": KEY_SPACE, "menu": KEY_ESCAPE}
+	var keys := {"move_left": KEY_LEFT, "move_right": KEY_RIGHT, "move_up": KEY_UP, "move_down": KEY_DOWN, "dash": KEY_SPACE, "menu": KEY_ESCAPE, "fire": KEY_F}
 	for action: String in keys:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action, 0.2)
@@ -97,6 +102,18 @@ func _build() -> void:
 		coin.add_child(_spin_player())
 		add_child(coin)
 		coins_total += 1
+	var target := Area2D.new()          # a thin strip only bullets hit (Step 09: fast projectiles)
+	target.name = "Target"
+	target.position = TARGET_AT
+	target.collision_layer = 0
+	target.collision_mask = 2
+	var ts := CollisionShape2D.new()
+	var tr := RectangleShape2D.new()
+	tr.size = Vector2(8, 340)
+	ts.shape = tr
+	target.add_child(ts)
+	target.area_entered.connect(_on_target_hit)
+	add_child(target)
 	var exit := Area2D.new()
 	exit.name = "Exit"
 	exit.position = EXIT_AT
@@ -153,6 +170,7 @@ func _draw() -> void:
 	for r: Rect2 in walls:
 		draw_rect(r, Color(0.3, 0.45, 0.7))
 	draw_rect(Rect2(EXIT_AT - Vector2(10, 30), Vector2(20, 60)), Color(0.3, 0.8, 0.4))
+	draw_rect(Rect2(TARGET_AT - Vector2(4, 170), Vector2(8, 340)), Color(0.8, 0.3, 0.3, 0.6))
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
@@ -214,8 +232,24 @@ func _on_exit(_body: Node2D) -> void:
 	_save()
 	_event("exit", {"level": level})
 	Engine.set_meta("studio_ref_handoff", {"tick": tick, "coins": coins, "dashes": player.dashes, "saves": saves, "event_count": event_count,
-		"sparkles": sparkles, "autosaves": autosaves, "rng_seed": rng.seed, "rng_state": rng.state})
+		"sparkles": sparkles, "autosaves": autosaves, "rng_seed": rng.seed, "rng_state": rng.state, "hits": hits, "shots": shots})
 	get_tree().change_scene_to_file.call_deferred("res://level2.tscn" if level == 1 else "res://main.tscn")
+
+## The player fired: a bullet starts at the player and flies right (a rule: a projectile is game state).
+func fire(at: Vector2) -> void:
+	shots += 1
+	var b := preload("res://scripts/bullet.gd").new()
+	b.name = "Bullet%d" % shots
+	b.position = at
+	add_child(b)
+	_event("fire", {"shots": shots, "x": snappedf(at.x, 0.01)})
+
+func _on_target_hit(area: Area2D) -> void:
+	if not is_instance_valid(area) or area.is_queued_for_deletion():
+		return
+	hits += 1
+	_event("hit", {"hits": hits, "x": snappedf(area.position.x, 0.01)})
+	area.queue_free()
 
 func _coins_needed() -> int:
 	var before := 0

@@ -91,7 +91,16 @@ var _guard_base: Dictionary = {}
 var _last_clock := 0                 # the game's clock at the end of the last iteration
 var _hidden_ticks := 0
 var _uncommitted := 0
-var _late_inputs := 0                # realtime only: inputs applied after the tick they were addressed to had run                # committed ticks a barrier or hold stopped (their inputs re-queued)               # game clock motion in iterations that ran no scheduled tick (review M-3)
+var _late_inputs := 0
+# --- Step 09: overrun policy, seeded workload, rendered acceleration
+var _overrun := "degrade"            # degrade: run at the achievable rate and report; fail: stop past the bound (CLOCK §4)
+var _debt_bound := 0                 # ticks of cumulative deficit (current debt + re-based) that "fail" allows; 0 = none
+var _overrun_tripped := -1           # the tick at which the bound was passed
+var _overrun_base := 0               # debt_rebased_ticks_total when the policy was set: the bound counts from there
+var _load_us := 0                    # test hook: wall time each tick costs (a seeded overload)
+var _draw_hz := 0                    # rendered sessions: draw at most this many frames per wall second (0 = every iteration)
+var _last_draw_us := 0
+var _frames_skipped := 0                # realtime only: inputs applied after the tick they were addressed to had run                # committed ticks a barrier or hold stopped (their inputs re-queued)               # game clock motion in iterations that ran no scheduled tick (review M-3)
 var _step_budget := 0                # step mode: ticks still to run for the current advance
 var _advance: Dictionary = {}        # pending time.advance {id, until, max, start, done_ticks}
 var _inputs: Array = []              # [{tick, seq, kind, action, pressed, value, frames}]
@@ -282,8 +291,9 @@ func _check_guards() -> void:
 		var id: String = _advance["id"]
 		_advance = {}
 		_step_budget = 0
-		if _mode == "engine-fixed-step" and not _studio_paused:
+		if _mode == "engine-fixed-step":
 			_studio_paused = true            # stop at the next boundary: nothing after a guard failure is evidence
+			_paused_at_tick = _executed
 			_pause_us = Time.get_ticks_usec()
 		_err(id, "E_CLOCK_GUARD", "Engine.%s is not what Studio's clock runs at (seen at tick %d): the run is not evidence (TIME_DOMAINS.md)" % [off, _executed])
 
@@ -309,6 +319,7 @@ func _process(_delta: float) -> bool:
 		return true
 	_pace()
 	_predecide()
+	_gate_draw()
 	return false
 
 ## Decide at the END of an iteration whether the next one runs a tick, so the physics server is
@@ -343,6 +354,8 @@ func _predecide() -> void:
 		_pending_pause.clear()
 	if not _advance.is_empty() and _advance.has("finish"):
 		_complete_advance()                # answered here, at a final tick boundary, before anything is committed
+	if _mode == "engine-fixed-step":
+		_check_overrun()                   # before anything is committed: a tripped bound stops the clock at this boundary
 	if not _adapter.attached():
 		paused = _mode != "realtime"       # between scenes: nothing is committed until the next scene is attached
 		_committed = false
@@ -482,8 +495,51 @@ func _uncommit() -> void:
 	_uncommitted += 1
 
 func _adapter_before_tick() -> void:
+	if _load_us > 0:
+		OS.delay_usec(_load_us)          # the seeded workload: this tick costs _load_us of wall time
 	if _adapter.has_method("before_tick"):
 		_adapter.before_tick()
+
+## Overrun policy (CLOCK §4): with "fail" and a bound, a cumulative deficit past the bound stops the
+## clock at a tick boundary and fails a running advance with E_CLOCK_OVERRUN; "degrade" keeps running
+## at the achievable rate. Ticks are never dropped either way — the deficit is wall pacing.
+func _check_overrun() -> void:
+	if _overrun != "fail" or _debt_bound <= 0 or _overrun_tripped >= 0 or _mode != "engine-fixed-step" or _speed_max:
+		return
+	if _studio_paused and not bool(_advance.get("paced", false)):
+		return                           # a stopped clock owes nothing: only a running clock can fall behind
+	var cum := _debt + _debt_rebased_total - _overrun_base
+	if cum <= _debt_bound:
+		return
+	_overrun_tripped = _executed
+	_event("overrun", {"tick": str(_executed), "debt_ticks": str(_debt), "debt_rebased_ticks_total": str(_debt_rebased_total), "bound": _debt_bound})
+	if not _advance.is_empty() and not _advance.has("finish"):
+		var id: String = _advance["id"]
+		_advance = {}
+		_step_budget = 0
+		_err(id, "E_CLOCK_OVERRUN", "the clock fell %d ticks behind at tick %d (bound %d, policy fail): effective speed %.3fx — nothing was dropped" % [cum, _executed, _debt_bound, float(_exec_since_anchor) / maxf(0.001, float(Time.get_ticks_usec() - _anchor_us) / 1000000.0) / _rate])
+	_studio_paused = true                # stopped here, whatever was running
+	_paused_at_tick = _executed
+	_pause_us = Time.get_ticks_usec()
+
+## Rendered acceleration: at a speed above the draw rate the engine still runs one tick per
+## iteration but draws only `_draw_hz` frames per wall second (RenderingServer.render_loop_enabled),
+## so simulation steps and rendered frames are distinct and both are reported. A capture draws every
+## iteration (its frames are consecutive); headless and the Web draw as they do.
+func _gate_draw() -> void:
+	if _web or DisplayServer.get_name() == "headless":
+		return
+	if _draw_hz <= 0 or not _capture.is_empty() or _mode == "realtime":
+		if not RenderingServer.render_loop_enabled:
+			RenderingServer.render_loop_enabled = true
+		return
+	var now := Time.get_ticks_usec()
+	var draw := now - _last_draw_us >= 1000000 / _draw_hz
+	RenderingServer.render_loop_enabled = draw
+	if draw:
+		_last_draw_us = now
+	else:
+		_frames_skipped += 1
 
 func _count_held(reasons: Array) -> void:
 	if _held_reasons.is_empty():
@@ -653,7 +709,9 @@ func _clock_view() -> Dictionary:
 		"tick": str(_executed), "game_clock": str(_adapter.clock()) if _attached_scene else null,
 		"held": {"reasons": _held_reasons, "frames": _held_frames_total, "ticks_while_held": _ticks_while_held},
 		"debt_ticks": str(_debt), "debt_rebased_ticks_total": str(_debt_rebased_total), "effective_speed": snappedf(eff, 0.001),
-		"clock_mismatches": _mismatches, "hidden_ticks": _hidden_ticks, "uncommitted": _uncommitted, "late_inputs": _late_inputs, "barriers": _barriers, "attached": _attached_scene != null, "attach_count": _attach_count,
+		"clock_mismatches": _mismatches, "hidden_ticks": _hidden_ticks, "uncommitted": _uncommitted, "late_inputs": _late_inputs,
+		"overrun": {"policy": _overrun, "debt_bound_ticks": _debt_bound, "tripped_at_tick": str(_overrun_tripped) if _overrun_tripped >= 0 else null, "load_us": _load_us},
+		"render": {"draw_hz": _draw_hz, "frames_drawn": str(Engine.get_frames_drawn()), "frames_skipped": _frames_skipped, "iterations": str(_frames)}, "barriers": _barriers, "attached": _attached_scene != null, "attach_count": _attach_count,
 		"attach_refused": _attach_refused, "scene": current_scene.scene_file_path if current_scene else "",
 		"pending_inputs": _inputs.size(),
 	}
@@ -918,6 +976,18 @@ func _clock_set(id: String, args: Dictionary) -> void:
 	if mode != "realtime" and Engine.get_physics_frames() > 0 and not _fixed_fps():
 		_err(id, "E_UNSUPPORTED", "%s needs the session to be launched with --fixed-fps %d" % [mode, _rate])
 		return
+	if args.has("overrun"):
+		var ov := String(args.get("overrun"))
+		if not ov in ["degrade", "fail"]:
+			_err(id, "E_SCHEMA", "overrun must be degrade or fail")
+			return
+		_overrun = ov
+		_overrun_tripped = -1
+		_overrun_base = _debt_rebased_total + _debt   # a deficit from before the policy was set is not counted
+	if args.has("debt_bound_ticks") and args.get("debt_bound_ticks") != null:
+		_debt_bound = maxi(0, int(args.get("debt_bound_ticks")))
+	if args.has("draw_hz") and args.get("draw_hz") != null:
+		_draw_hz = clampi(int(args.get("draw_hz")), 0, 1000)
 	var speed := String(args.get("speed", _speed_text()))
 	if speed == "max":
 		_speed_max = true
@@ -1005,6 +1075,9 @@ func _clock_advance(id: String, args: Dictionary) -> void:
 	if _guard_off() != "":
 		_err(id, "E_CLOCK_GUARD", "Engine.%s is not what Studio's clock runs at: refusing to advance (TIME_DOMAINS.md)" % _guard_off())
 		return
+	if _overrun == "fail" and _overrun_tripped >= 0:
+		_err(id, "E_CLOCK_OVERRUN", "the overrun bound was passed at tick %d: time.set --overrun (fail or degrade) resets it before the next advance" % _overrun_tripped)
+		return
 	if bool(args.get("step", false)) and _mode != "step" and not _studio_paused:
 		_err(id, "E_SESSION", "time.step needs step mode or a paused clock (time.pause); use time.advance to advance at the session speed")
 		return
@@ -1014,7 +1087,9 @@ func _clock_advance(id: String, args: Dictionary) -> void:
 	var stepping := bool(args.get("step", false)) or _mode == "step"
 	_advance = {"id": id, "until": until, "max": max_ticks, "done": 0, "start_us": Time.get_ticks_usec(), "start_tick": _executed, "paced": not stepping}
 	if not stepping and _studio_paused:
-		_rebase(Time.get_ticks_usec())    # a paced advance from a paused clock starts its anchor now (no catch-up)
+		_studio_paused = false            # a paced advance runs the clock (it is not paused while it runs) and pauses again at its end
+		_paused_at_tick = -1
+		_rebase(Time.get_ticks_usec())    # its anchor starts now (no catch-up)
 	if not until.is_empty() and _until_met():
 		_finish_advance("until")
 		return
@@ -1101,6 +1176,11 @@ func _seed(id: String, args: Dictionary) -> void:
 			_ignore_barrier = on
 		"skip_tick":
 			_seed_skip_tick = int(args.get("tick", -1)) if on else -1
+		"load":
+			if not _test_hooks:
+				_err(id, "E_UNSUPPORTED", "load is a test control (test hooks are off)")
+				return
+			_load_us = clampi(int(float(args.get("value", 0.0)) * 1000.0), 0, 1000000) if on else 0
 		"time_scale":
 			# test hooks only: proves the guard fires and that Engine.time_scale alone is not acceleration
 			if not _test_hooks:
@@ -1124,6 +1204,8 @@ func _probe() -> Dictionary:
 		"user_data_dir": OS.get_user_data_dir(), "requests": _requests, "malformed": _malformed,
 		"physics_ticks_per_second": Engine.physics_ticks_per_second, "adapter": _adapter != null, "adapter_error": _adapter_error,
 		"mode": _mode, "fixed_fps": _fixed_fps(), "web": _web, "token_held": _token != "",
+		"physics_step_api": ClassDB.class_has_method("PhysicsServer2D", "step") or ClassDB.class_has_method("PhysicsServer3D", "step"),
+		"max_physics_steps_per_frame": Engine.max_physics_steps_per_frame,
 		"hold_actions": _hold_actions,
 		"game_scenes": root.get_children().filter(func(n: Node) -> bool: return n.scene_file_path != "").size(),
 	}

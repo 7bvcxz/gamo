@@ -663,7 +663,7 @@ side effect **control** · timeout 600000 ms · cancellable · runs in the daemo
 | `--until` | object |  |  |
 | `--max-ticks` | integer [ticks] |  |  |
 
-Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_CANCELLED`, `E_CLOCK_GUARD`.
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_CANCELLED`, `E_CLOCK_GUARD`, `E_CLOCK_OVERRUN`.
 
 ```
 gstudio time.advance <session> --ticks 600
@@ -747,6 +747,9 @@ side effect **control** · timeout 10000 ms · idempotent · runs in the daemon 
 | `--session` | string | yes |  |
 | `--mode` | "realtime" \| "engine-fixed-step" \| "step" |  |  |
 | `--speed` | string |  | N, N/D or a decimal, reduced; numerator and denominator ≤ 10000; 1/1000x … 1000x; or max. 0 is a pause: use time.pause |
+| `--overrun` | "degrade" \| "fail" |  | degrade: keep running at the achievable rate (reported); fail: stop with E_CLOCK_OVERRUN past debt_bound_ticks (CLOCK §4) |
+| `--debt-bound-ticks` | integer [ticks] |  | the cumulative deficit "fail" allows (0 = none) |
+| `--draw-hz` | integer [hz] |  | rendered sessions: draw at most this many frames per wall second (0 = every iteration); captures always draw |
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`.
 
@@ -777,7 +780,7 @@ side effect **control** · timeout 600000 ms · cancellable · runs in the daemo
 | `--session` | string | yes |  |
 | `--ticks` | integer [ticks] |  |  |
 
-Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_CANCELLED`, `E_CLOCK_GUARD`.
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_CANCELLED`, `E_CLOCK_GUARD`, `E_CLOCK_OVERRUN`.
 
 ```
 gstudio time.step <session> --ticks 1

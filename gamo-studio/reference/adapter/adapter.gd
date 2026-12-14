@@ -51,6 +51,7 @@ func project(select: String) -> Dictionary:
 			"dash_left": p.dash_left, "cooldown": p.cooldown, "dashes": p.dashes},
 		"event_count": game.event_count, "hud_refreshes": game.hud_refreshes, "saves": game.saves,
 		"sparkles": game.sparkles, "autosaves": game.autosaves, "focus_events": game.focus_events,
+		"hits": game.hits, "shots": game.shots, "bullets": game.get_children().filter(func(n: Node) -> bool: return String(n.name).begins_with("Bullet") and not n.is_queued_for_deletion()).size(),
 	}
 	if select == "" or select == "all":
 		return all

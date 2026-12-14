@@ -74,6 +74,11 @@
       "consumer": "banner hold end (unpauses the tree)",
       "where": "scripts/main.gd:banner_done",
       "domain": "game"
+    },
+    {
+      "consumer": "bullet motion (per tick, by the engine's fixed dt)",
+      "where": "scripts/bullet.gd:_physics_process",
+      "domain": "game"
     }
   ],
   "commands": [],
@@ -162,6 +167,16 @@
       "file": "scripts/main.gd",
       "symbol": "focus_events",
       "purpose": "projection: focus events"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "hits",
+      "purpose": "projection: projectile hits"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "shots",
+      "purpose": "projection: shots fired"
     }
   ],
   "hold_reasons": [
@@ -285,6 +300,26 @@
       "where": "scripts/player.gd:_draw",
       "class": "presentation",
       "note": "draws the player"
+    },
+    {
+      "where": "scripts/bullet.gd:_physics_process",
+      "class": "rule",
+      "note": "a fast projectile: 720 px/s by delta (12 px a tick at 60 Hz)"
+    },
+    {
+      "where": "scripts/bullet.gd:_draw",
+      "class": "presentation",
+      "note": "draws the bullet"
+    },
+    {
+      "where": "scripts/main.gd:fire",
+      "class": "rule",
+      "note": "spawns a bullet (reached from the player's fire gesture)"
+    },
+    {
+      "where": "scripts/main.gd:_on_target_hit",
+      "class": "rule",
+      "note": "Area2D target strip: a hit at the tick the bullet overlaps it"
     }
   ]
 }

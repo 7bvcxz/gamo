@@ -154,3 +154,13 @@ consumer outside Studio existed yet, so nothing depended on the looser form:
 | `session.verdict` (PASS / FAIL / NOT-MEASURED) | ADAPTER_CONTRACT §6 needed a verdict command (review M-1) |
 | The session cap is per Studio home (lease), one Web browser per host | two gateways on one home passed the cap; a whole-session heavy slot blocked imports for 120 s (measured), so the browser has its own slot (review M-9) |
 | The reference gains a wall-timed banner hold, visible level art, a seeded RNG and a game-time autosave | a hold only Studio enforces, frames that show the game, and the ROADMAP's frozen reference features (review H-5, M-7, L-5) |
+
+## Step 09 decisions (2026-12-14)
+
+| Decision | Why |
+|---|---|
+| Overrun policy per session: `degrade` (default) or `fail` with a debt bound counted from when the policy is set; a tripped `fail` refuses advances until reset | CLOCK §4 asked for both; counting an older deficit tripped the bound while paused and then let the advance run unbounded (found by T-SCHED-OVERLOAD) |
+| A paced advance from a paused clock un-pauses the clock while it runs and pauses it again at its end | `paused: true` during a running advance was false information, and a stop during it recorded a stale `paused_at_tick` (found by the Step 09 smoke) |
+| Rendered acceleration caps drawing with `draw_hz` (`RenderingServer.render_loop_enabled` per iteration); captures always draw | 20x needs more iterations than a display can draw; simulation steps and drawn frames must be told apart |
+| No adapter-stepped physics; no tolerance-limited equivalence claimed | Godot 4.7 has no script-level physics step (probed); a 30 Hz run is a different simulation from a 60 Hz run |
+| The reference gains a fast projectile and a thin target | "collisions/fast projectiles/no tunneling" needs a real case; time_scale 20 tunnels through it |

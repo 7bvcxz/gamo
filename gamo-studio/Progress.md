@@ -3,6 +3,22 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 09 — Fixed-tick scheduler, physics, input timing and no-loss acceleration (#205) — 2026-12-14
+
+- Built: overrun policy (`degrade` / `fail` with a debt bound, `E_CLOCK_OVERRUN` at a tick boundary,
+  "nothing was dropped"); seeded workload control; rendered acceleration with `draw_hz` (simulation
+  steps and drawn frames reported apart); a fast projectile and a thin target in the reference; the
+  probe reports that Godot 4.7 has no script-level physics step; `architecture/SCHEDULER.md` (support
+  matrix with measured numbers); CLOCK_CONTRACT §12.
+- Measured: the 30 Hz reference at 20x runs 600 ticks/s headless and rendered (rendered: 170 frames
+  drawn in 3.0 s, 10.6 ticks a drawn frame); max 59,045 ticks/s; reads during a max advance p95 0.4 ms;
+  projectile hit at the same tick in every mode, tunnelling at time_scale 20; realtime under load
+  loses time (19.9 ticks/s of 60).
+- Found and fixed while building it: a fail policy counted a deficit from before it was set (tripped
+  while paused, then let the advance run unbounded); a paced advance from a paused clock reported
+  `paused: true` while running.
+- Next: commit, independent review of Step 09 (after the Step 07 delta re-check and the Step 08 review).
+
 ## Step 07 review fixes (#203, re-check of #201) — 2026-12-14
 
 - Independent review of Step 07: **not met** (B-1 free-running engine-fixed-step clock, H-1 lint blind

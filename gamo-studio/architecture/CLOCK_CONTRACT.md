@@ -272,3 +272,37 @@ game clock are in `TIME_DOMAINS.md`.
   hash and the same (tick, seq) events), **T-CLK-COMMIT**, **T-CLK-DOMAIN**, **T-CLK-SYSTIME**,
   **T-CLK-TIMESCALE**, **T-CLK-GUARD**, restart from tick 0; unit: the speed grammar, the BigInt
   model (`simulate`: no drift over a simulated day at 1/3x), T-CLK-LINT.
+
+## 12. Step 09: the bounded scheduler, overload and rendered acceleration
+
+Added at Step 09 (#205). Measured numbers live in `architecture/SCHEDULER.md`.
+
+- **One tick per engine iteration, never a bigger step.** Under engine-fixed-step every iteration is
+  exactly one physics step of the fixed `dt` (`--fixed-fps R`). Acceleration is more iterations per
+  wall second, never a larger `dt` and never several physics steps folded into one: Godot 4.7 has no
+  script-level physics step (`physics_step_api: false` in `session.probe`), so adapter-stepped
+  physics is **unsupported**, and `Engine.time_scale` (a larger `dt`) changes outcomes (a 720 px/s
+  bullet tunnels through an 8 px target; T-PHY-PROJECTILE).
+- **Overload.** When the engine cannot run the due ticks (a slow tick, a loaded host), the ticks
+  still run one after another — none is dropped — and the deficit is wall pacing: `debt_ticks`,
+  `debt_rebased_ticks_total`, effective speed (segment, window, session, per request). The policy is
+  set with `time.set --overrun degrade|fail --debt-bound-ticks N`: `degrade` (default) keeps going at
+  the achievable rate and reports it; `fail` stops the clock at a tick boundary when the cumulative
+  deficit passes the bound and fails the running advance with `E_CLOCK_OVERRUN` ("nothing was
+  dropped"), recording `overrun.tripped_at_tick` = `paused_at_tick`.
+- **Production lag policy is different and is not QA.** The game's own driver (realtime) lets Godot
+  run at most `max_physics_steps_per_frame` (8) physics steps a frame and drops the rest of the
+  elapsed time: under load, game time falls behind wall time for good (measured in T-SCHED-OVERLOAD).
+  Realtime runs are labelled and never used as clock evidence (§10.5, `session.verdict`).
+- **Rendered acceleration.** A rendered session at high speed draws at most `draw_hz` frames per wall
+  second (`time.set --draw-hz 60`; `RenderingServer.render_loop_enabled` per iteration); simulation
+  steps and drawn frames are distinct and both are reported (`render.frames_drawn`,
+  `render.frames_skipped`, `render.iterations`). A capture draws every iteration (its frames are
+  consecutive) and therefore runs at the draw rate. Frames from a fast run are presentation at a tick,
+  not evidence of the ticks in between (THREAT T-09).
+- **Responsiveness.** The runner answers reads in every iteration; a long advance at `max` does not
+  block `time.state` or `session.ping` (they bypass the per-session mutation queue).
+- **I/O cadence (§8).** The reference autosaves every 600 game ticks (game-time cadence): the same
+  writes per game hour at 1x and 20x, about 20 times the writes per wall second (T-IO-CADENCE).
+- Tests: `tests/integration/sched09.test.mjs` — T-SCHED-30HZ-20X, T-SCHED-OVERLOAD, T-PHY-PROJECTILE,
+  T-SCHED-RESPONSIVE, T-IO-CADENCE.

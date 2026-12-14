@@ -33,6 +33,8 @@ func _physics_process(_delta: float) -> void:
 			if dir != Vector2.ZERO:
 				dash_dir = dir.normalized()
 			main.event("dash", {"dashes": dashes})
+		if Input.is_action_just_pressed("fire"):
+			main.fire(position)
 	if cooldown > 0:
 		cooldown -= 1
 	if dash_left > 0:
