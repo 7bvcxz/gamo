@@ -33,7 +33,8 @@ export class LineDecoder {
 }
 
 /** Checks a hello: schema, constant-time token comparison, protocol major, SDK range. */
-export function checkHello(m, { token, sdkRange = '^0.1.0' }) {
+export const SDK_RANGE = '^0.2.0';   // the SDK versions this gateway speaks to (sdk/godot/studio/runner.gd SDK_VERSION)
+export function checkHello(m, { token, sdkRange = SDK_RANGE }) {
   if (!validateHello(m)) return { ok: false, code: 'E_SCHEMA', reason: `hello does not match the contract: ${JSON.stringify(validateHello.errors?.slice(0, 3))}` };
   const a = Buffer.from(String(m.token)); const b = Buffer.from(token);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return { ok: false, code: 'E_PERMISSION', reason: 'wrong session token' };

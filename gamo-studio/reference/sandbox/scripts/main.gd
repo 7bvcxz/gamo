@@ -1,0 +1,174 @@
+extends Node2D
+## GAMO Studio reference slice — one level of a tiny game, built in code so every rule is visible.
+## Game time is `tick`: one per physics tick, never while held. No wall-clock read, no SceneTree
+## pause, no RNG (CLOCK_CONTRACT §6 eligibility). Rules (the frame-loop inventory in
+## reference/adapter/studio.json): menu toggle (gesture), modal input gate (player), dash with a
+## cooldown (gesture + game-tick timer), coin pickup (Area2D signal -> event -> HUD), focus hold
+## (environment), level exit (save + deferred scene change), coin spin (AnimationPlayer, presentation).
+
+@export var level := 1
+
+const SAVE_PATH := "user://progress.json"
+const ARENA := Rect2(0, 0, 640, 360)
+const COINS := {1: [Vector2(200, 100), Vector2(320, 260), Vector2(440, 100)], 2: [Vector2(160, 260), Vector2(480, 260)]}
+const BLOCKS := {1: [Rect2(300, 140, 40, 80)], 2: [Rect2(220, 60, 200, 30), Rect2(220, 270, 200, 30)]}
+const EXIT_AT := Vector2(600, 180)
+const START_AT := Vector2(60, 180)
+
+var tick := 0
+var coins := 0
+var coins_total := 0
+var menu_open := false
+var focus_held := false
+var changing := false
+var events: Array[Dictionary] = []
+var event_count := 0
+var hud_refreshes := 0
+var saves := 0
+var dashes_before := 0
+var player: CharacterBody2D
+var hud: Label
+
+func _ready() -> void:
+	_ensure_actions()
+	if Engine.has_meta("studio_ref_handoff"):
+		var hand: Dictionary = Engine.get_meta("studio_ref_handoff")
+		tick = int(hand["tick"])
+		coins = int(hand["coins"])
+		dashes_before = int(hand["dashes"])
+		saves = int(hand["saves"])
+		event_count = int(hand["event_count"])
+		Engine.remove_meta("studio_ref_handoff")
+	_build()
+
+func _ensure_actions() -> void:
+	var keys := {"move_left": KEY_LEFT, "move_right": KEY_RIGHT, "move_up": KEY_UP, "move_down": KEY_DOWN, "dash": KEY_SPACE, "menu": KEY_ESCAPE}
+	for action: String in keys:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action, 0.2)
+			var ev := InputEventKey.new()
+			ev.physical_keycode = keys[action]
+			InputMap.action_add_event(action, ev)
+
+func _build() -> void:
+	var walls := [Rect2(0, 0, 640, 10), Rect2(0, 350, 640, 10), Rect2(0, 0, 10, 360), Rect2(630, 0, 10, 360)]
+	walls.append_array(BLOCKS[level])
+	for r: Rect2 in walls:
+		var body := StaticBody2D.new()
+		var shape := CollisionShape2D.new()
+		var rect := RectangleShape2D.new()
+		rect.size = r.size
+		shape.shape = rect
+		body.position = r.position + r.size / 2.0
+		body.add_child(shape)
+		add_child(body)
+	for pos: Vector2 in COINS[level]:
+		var coin := Area2D.new()
+		coin.name = "Coin%d" % coins_total
+		coin.position = pos
+		var cs := CollisionShape2D.new()
+		var circle := CircleShape2D.new()
+		circle.radius = 10.0
+		cs.shape = circle
+		coin.add_child(cs)
+		coin.body_entered.connect(_on_coin.bind(coin))
+		coin.add_child(_spin_player())
+		add_child(coin)
+		coins_total += 1
+	var exit := Area2D.new()
+	exit.name = "Exit"
+	exit.position = EXIT_AT
+	var es := CollisionShape2D.new()
+	var er := RectangleShape2D.new()
+	er.size = Vector2(20, 60)
+	es.shape = er
+	exit.add_child(es)
+	exit.body_entered.connect(_on_exit)
+	add_child(exit)
+	player = preload("res://scripts/player.gd").new()
+	player.name = "Player"
+	player.main = self
+	player.position = START_AT
+	player.dashes = dashes_before
+	add_child(player)
+	var layer := CanvasLayer.new()
+	hud = Label.new()
+	hud.position = Vector2(14, 12)
+	layer.add_child(hud)
+	add_child(layer)
+	_refresh_hud()
+
+func _spin_player() -> AnimationPlayer:
+	var anim := Animation.new()
+	anim.length = 1.0
+	anim.loop_mode = Animation.LOOP_LINEAR
+	var t := anim.add_track(Animation.TYPE_VALUE)
+	anim.track_set_path(t, NodePath(".:rotation"))   # relative to the AnimationPlayer's root node (the coin)
+	anim.track_insert_key(t, 0.0, 0.0)
+	anim.track_insert_key(t, 1.0, TAU)
+	var lib := AnimationLibrary.new()
+	lib.add_animation("spin", anim)
+	var ap := AnimationPlayer.new()
+	ap.name = "Spin"
+	ap.add_animation_library("", lib)
+	ap.autoplay = "spin"
+	return ap
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		focus_held = true
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		focus_held = false
+
+func _physics_process(_delta: float) -> void:
+	if focus_held:
+		return
+	tick += 1
+	if Input.is_action_just_pressed("menu"):
+		menu_open = not menu_open
+		_event("menu", {"open": menu_open})
+		_refresh_hud()
+
+func event(kind: String, data: Dictionary) -> void:
+	_event(kind, data)
+
+func _event(kind: String, data: Dictionary) -> void:
+	event_count += 1
+	events.append({"tick": tick, "kind": kind, "data": data})
+	if events.size() > 256:
+		events.pop_front()
+
+func _on_coin(_body: Node2D, coin: Area2D) -> void:
+	if not is_instance_valid(coin) or coin.is_queued_for_deletion():
+		return
+	coins += 1
+	_event("coin", {"name": String(coin.name), "coins": coins})
+	coin.queue_free()
+	_refresh_hud()
+
+func _on_exit(_body: Node2D) -> void:
+	if changing or coins < _coins_needed():
+		return
+	changing = true
+	_save()
+	_event("exit", {"level": level})
+	Engine.set_meta("studio_ref_handoff", {"tick": tick, "coins": coins, "dashes": player.dashes, "saves": saves, "event_count": event_count})
+	get_tree().change_scene_to_file.call_deferred("res://level2.tscn" if level == 1 else "res://main.tscn")
+
+func _coins_needed() -> int:
+	var before := 0
+	if level == 2:
+		before = COINS[1].size()
+	return before + coins_total
+
+func _save() -> void:
+	saves += 1
+	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"level": level, "tick": tick, "coins": coins, "saves": saves}))
+		f.close()
+
+func _refresh_hud() -> void:
+	hud_refreshes += 1
+	if hud:
+		hud.text = "level %d   coins %d   tick %d%s" % [level, coins, tick, "   MENU" if menu_open else ""]

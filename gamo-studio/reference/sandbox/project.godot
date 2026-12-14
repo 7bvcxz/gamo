@@ -1,12 +1,15 @@
-; GAMO Studio reference sandbox. NOT a game: it lives at depth 3 under gamo-studio/, so neither
-; deploy-web.sh nor the site build sees it (architecture/ARCHITECTURE.md §3). Step 03 keeps it
-; tiny; Step 07 grows it into the reference vertical slice.
+; GAMO Studio reference slice. NOT a game: it lives at depth 3 under gamo-studio/, so neither
+; deploy-web.sh nor the site build sees it (architecture/ARCHITECTURE.md §3). Step 07 grows the
+; Step 03 sandbox into the reference vertical slice: engine physics (CharacterBody2D, StaticBody2D,
+; Area2D), a gesture with a cooldown, a modal input gate, a resource event, a focus hold, a deferred
+; scene change, a save and an AnimationPlayer. Studio drives it in engine-fixed-step mode
+; (CLOCK_CONTRACT §6): physics_ticks_per_second must equal the --fixed-fps Studio launches with.
 config_version=5
 
 [application]
 
 config/name="GAMO Studio Reference Sandbox"
-config/version="0.1.0"
+config/version="0.2.0"
 run/main_scene="res://main.tscn"
 
 [display]
@@ -18,7 +21,9 @@ window/stretch/mode="canvas_items"
 [physics]
 
 common/physics_ticks_per_second=60
+common/max_physics_steps_per_frame=8
 common/physics_jitter_fix=0.0
+2d/run_on_separate_thread=false
 
 [rendering]
 

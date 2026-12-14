@@ -4,6 +4,42 @@ Generated from the registry (version 0.1.0) by `npm --prefix gamo-studio run doc
 
 Every command: `gstudio <id> [--key value …] [--json OBJ] [--allow CLASS,…] [--dry-run] [--ndjson]`; help: `gstudio help <id>`. Result: one JSON envelope on stdout; exit codes per ADR-0011.
 
+## adapters
+
+### `adapter.conform` (v1.0.0)
+
+Run adapter conformance (static checks and a live session) and record the verified source tree in the adapter manifest.
+
+side effect **authoring** · timeout 300000 ms · cancellable · idempotent · revisioned · dry run · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--expected-revision` | string | yes | the manifest SHA-256 this change applies to (adapter.conformance shows it) |
+| `--include-dirty` | boolean |  |  |
+
+Errors: `E_UNSUPPORTED`, `E_REVISION`, `E_CHECK_FAILED`, `E_SESSION`, `E_RUNTIME`.
+
+```
+gstudio adapter.conform --project gamo-studio-reference-sandbox --expected-revision <sha256> --allow authoring
+```
+
+### `adapter.conformance` (v1.0.0)
+
+Static adapter conformance of a project: census, seams, names, engine-fixed-step eligibility, verified source.
+
+side effect **read** · timeout 30000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+
+Errors: `E_UNSUPPORTED`.
+
+```
+gstudio adapter.conformance --project gamo-studio-reference-sandbox
+```
+
 ## artifacts
 
 ### `artifact.get` (v1.0.0)
@@ -81,6 +117,25 @@ Errors: `E_CHECK_FAILED`.
 gstudio doctor.run
 ```
 
+## evidence
+
+### `capture.frames` (v1.0.0)
+
+Capture N consecutive rendered frames inside the engine as hashed PNG artifacts with frame ids and ticks.
+
+side effect **capture** · timeout 120000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--count` | integer [frames] |  |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
+
+```
+gstudio capture.frames <session> --count 10
+```
+
 ## gateway
 
 ### `daemon.start` (v1.0.0)
@@ -119,6 +174,59 @@ No input.
 
 ```
 gstudio daemon.stop
+```
+
+## input
+
+### `control.seed` (v1.0.0)
+
+Test-only: switch a seeded bypass (skip one rule, ignore holds or barriers, skip a tick) so a must-fail control can be shown to fail.
+
+side effect **fixture** · timeout 10000 ms · idempotent · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--rule` | string | yes |  |
+| `--on` | boolean |  |  |
+| `--tick` | integer [ticks] |  |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_TICK_PAST`, `E_SCHEMA`.
+
+### `env.send` (v1.0.0)
+
+Send an environment input (window focus) at a tick, lasting a number of rendered frames; it drives the game's own hold rule.
+
+side effect **input** · timeout 10000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--kind` | "focus" | yes |  |
+| `--value` | boolean | yes |  |
+| `--tick` | string (int64) |  |  |
+| `--frames` | integer [frames] |  |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_TICK_PAST`, `E_SCHEMA`.
+
+### `input.send` (v1.0.0)
+
+Send a legal input action (tap, hold for N ticks, press, release) at a tick; it goes through the game's own input map.
+
+side effect **input** · timeout 10000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--action` | string | yes |  |
+| `--kind` | "tap" \| "hold" \| "press" \| "release" |  |  |
+| `--tick` | string (int64) |  |  |
+| `--hold-ticks` | integer [ticks] |  |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_TICK_PAST`, `E_SCHEMA`.
+
+```
+gstudio input.send <session> --action move_right --kind hold --hold-ticks 60
 ```
 
 ## jobs
@@ -418,11 +526,14 @@ side effect **control** · timeout 300000 ms · cancellable · runs in the daemo
 | `--include-dirty` | boolean |  |  |
 | `--viewport` | string |  |  |
 | `--fixture-env` | object |  | game knobs that make this a fixture session (needs --allow fixture) |
+| `--fixed-fps` | boolean |  | realtime only: launch with --fixed-fps (the "realtime-fixed" reference driver of T-LOOP-EQUIV v2) |
+| `--mode` | "realtime" \| "engine-fixed-step" \| "step" |  | clock mode (CLOCK_CONTRACT §1): realtime = the game's own driver; engine-fixed-step and step need an adapter and launch with --fixed-fps |
 
 Errors: `E_SESSION`, `E_UNSUPPORTED`, `E_RUNTIME`, `E_PERMISSION`, `E_CANCELLED`.
 
 ```
 gstudio session.start --project gamo-studio-reference-sandbox
+gstudio session.start --project gamo-studio-reference-sandbox --runtime native-rendered --mode step
 ```
 
 ### `session.stop` (v1.0.0)
@@ -436,6 +547,126 @@ side effect **control** · timeout 30000 ms · idempotent · runs in the daemon
 | `--session` | string | yes |  |
 
 Errors: `E_SESSION`, `E_RUNTIME`.
+
+## state
+
+### `events.since` (v1.0.0)
+
+Game events after a sequence number, each stamped with the game tick it happened at.
+
+side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--seq` | integer [seq] |  |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
+
+### `state.get` (v1.0.0)
+
+Read the game state through the adapter projection (all, or a dotted field such as player.x).
+
+side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--select` | string |  |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
+
+```
+gstudio state.get <session> --select player
+```
+
+### `state.hash` (v1.0.0)
+
+Canonical SHA-256 of the game state projection at the current tick, with the game's own clock.
+
+side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
+
+### `trace.get` (v1.0.0)
+
+The observations recorded since trace.start (the observation set of T-LOOP-EQUIV v2).
+
+side effect **read** · timeout 30000 ms · idempotent · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
+
+### `trace.start` (v1.0.0)
+
+Record an observation (tick, game clock, state hash, hold and mismatch counters) after every Nth tick, in the runtime.
+
+side effect **control** · timeout 10000 ms · idempotent · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--every` | integer [ticks] |  |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
+
+## time
+
+### `time.advance` (v1.0.0)
+
+Advance the session by N ticks, or until a state field meets a condition (checked after every tick), with a tick bound.
+
+side effect **control** · timeout 600000 ms · cancellable · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--ticks` | integer [ticks] |  |  |
+| `--until` | object |  |  |
+| `--max-ticks` | integer [ticks] |  |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_CANCELLED`.
+
+```
+gstudio time.advance <session> --ticks 600
+```
+
+### `time.set` (v1.0.0)
+
+Set the clock mode (realtime, engine-fixed-step, step) and the speed (num/den or max); re-bases the anchor.
+
+side effect **control** · timeout 10000 ms · idempotent · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--mode` | "realtime" \| "engine-fixed-step" \| "step" |  |  |
+| `--speed` | string |  | a positive rational (1, 10, 20, 1/2) or max |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`.
+
+```
+gstudio time.set <session> --mode engine-fixed-step --speed 20
+```
+
+### `time.state` (v1.0.0)
+
+The session clock: mode, speed, tick, the game's own clock, holds, debt and effective speed.
+
+side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
 
 ## workspace
 

@@ -22,9 +22,14 @@ import * as jobs from '../features/jobs/commands.mjs';
 import * as gatewayCommands from './commands.mjs';
 import * as batch from '../features/batch/commands.mjs';
 import * as docs from '../features/docs/commands.mjs';
+import * as time from '../features/time/commands.mjs';
+import * as input from '../features/input/commands.mjs';
+import * as state from '../features/state/commands.mjs';
+import * as evidence from '../features/evidence/commands.mjs';
+import * as adapters from '../features/adapters/commands.mjs';
 
-export const STUDIO_CAPABILITIES = Object.freeze(['registry', 'protocol', 'doctor', 'workspace', 'runs', 'gateway', 'sessions', 'jobs', 'artifacts', 'cli']);
-const FEATURES = [meta, protocol, workspace, session, artifacts, jobs, gatewayCommands, batch, docs];
+export const STUDIO_CAPABILITIES = Object.freeze(['registry', 'protocol', 'doctor', 'workspace', 'runs', 'gateway', 'sessions', 'jobs', 'artifacts', 'cli', 'time', 'input', 'state', 'evidence', 'adapters']);
+const FEATURES = [meta, protocol, workspace, session, artifacts, jobs, gatewayCommands, batch, docs, time, input, state, evidence, adapters];
 const manifestSchema = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'architecture', 'contracts', 'studio-manifest.schema.json'), 'utf8'));
 
 /** Read and validate every adapter manifest. Returns {id -> {manifest} | {error}}. */

@@ -1,0 +1,11 @@
+; Step 07 fixture (T-ADP-ATTACH, T-EFS-LINT): a seeded start-up behaviour. Not a game.
+config_version=5
+
+[application]
+
+config/name="GAMO Studio Fixture Attach Always"
+run/main_scene="res://main.tscn"
+
+[physics]
+
+common/physics_ticks_per_second=60

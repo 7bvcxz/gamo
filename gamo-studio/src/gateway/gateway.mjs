@@ -8,12 +8,13 @@ import crypto from 'node:crypto';
 import { studioHome, createRun, finishRun, realUserDirs, watchRealDirs, watchChanges, attributeChanges } from '../workspace/home.mjs';
 import { discover } from '../workspace/discover.mjs';
 import { makeSessionCopy, buildIdentity, normaliseLaunch } from '../workspace/sessioncopy.mjs';
+import { efsLint } from '../workspace/gdscan.mjs';
 import { engineIdentity } from '../workspace/engine.mjs';
 import { Lease, processStart, withHeavySlot, HeavyBusy } from '../workspace/lease.mjs';
 import { newRunId } from '../core/ids.mjs';
 import { StudioError } from '../core/errors.mjs';
 import { killGroup } from '../core/proc.mjs';
-import { REPO_ROOT } from '../core/paths.mjs';
+import { REPO_ROOT, STUDIO_ROOT } from '../core/paths.mjs';
 import { NativeSession, RUNNER } from '../runtime/native.mjs';
 import { importProject } from '../runtime/godot.mjs';
 import { DEFAULT_CEILING } from '../registry/registry.mjs';
@@ -25,11 +26,20 @@ export const MAX_RESULT_BYTES = 1 << 20;     // bounded output: bigger results b
 const TOOLCHAIN = JSON.parse(fs.readFileSync(new URL('../../toolchain.json', import.meta.url), 'utf8'));
 function memAvailableMb() { try { return Math.round(Number(/MemAvailable:\s+(\d+)/.exec(fs.readFileSync('/proc/meminfo', 'utf8'))[1]) / 1024); } catch { return null; } }
 
+/** The adapter of a project, if any: a Studio project's sibling adapter/ folder, or gamo-studio/adapters/<id>/ for a game. */
+export function adapterFor(project, repo = REPO_ROOT) {
+  const dir = project.kind === 'studio' ? path.join(repo, path.dirname(project.path), 'adapter') : path.join(STUDIO_ROOT, 'adapters', project.id);
+  const script = path.join(dir, 'adapter.gd'); const manifest = path.join(dir, 'studio.json');
+  if (!fs.existsSync(script)) return null;
+  let m = null; try { m = JSON.parse(fs.readFileSync(manifest, 'utf8')); } catch {}
+  return { script, manifest_path: manifest, manifest: m, manifest_sha256: fs.existsSync(manifest) ? crypto.createHash('sha256').update(fs.readFileSync(manifest)).digest('hex') : null };
+}
+
 function sdkIdentity() {
   const files = fs.readdirSync(SDK_DIR).filter((f) => f.endsWith('.gd')).sort();
   const h = crypto.createHash('sha256');
   for (const f of files) h.update(`${f}\0`).update(fs.readFileSync(path.join(SDK_DIR, f)));
-  return { version: '0.1.0', sha256: h.digest('hex'), files };
+  return { version: '0.2.0', sha256: h.digest('hex'), files };
 }
 
 export class Gateway {
@@ -101,7 +111,7 @@ export class Gateway {
   #session(id) { const s = this.sessions.get(id); if (!s) throw new StudioError('E_SESSION', `no session ${id}`, { session: id, known: [...this.sessions.keys()] }); return s; }
 
   view(s) {
-    return { session: s.id, project: s.project.id, runtime: s.runtime, renderer: s.renderer ?? 'none', state: s.native?.state ?? s.state, run: s.run.id, revision: String(s.revision),
+    return { session: s.id, project: s.project.id, runtime: s.runtime, mode: s.mode ?? 'realtime', conformance: s.conformance ?? 'none', renderer: s.renderer ?? 'none', state: s.native?.state ?? s.state, run: s.run.id, revision: String(s.revision),
       pid: s.native?.pid ?? null, started: s.started, identity_sha256: s.identity?.identity_sha256 ?? null, queue: s.queueLength, exit: s.native?.exit ?? null };
   }
 
@@ -111,7 +121,7 @@ export class Gateway {
   }
 
   async startSession(input, ctx = {}) {
-    const { project: pid, runtime = 'native-headless', commit = 'HEAD', include_dirty = false, viewport = '960x540', fixture_env = {} } = input;
+    const { project: pid, runtime = 'native-headless', commit = 'HEAD', include_dirty = false, viewport = '960x540', fixture_env = {}, mode = 'realtime', fixed_fps = false } = input;
     const ceiling = ctx.ceiling ?? DEFAULT_CEILING;
     if (Object.keys(fixture_env).length && !ceiling.includes('fixture')) throw new StudioError('E_PERMISSION', 'fixture environment knobs make this a fixture session; request it explicitly (--allow fixture)', { fixture_env: Object.keys(fixture_env) });
     if ([...this.sessions.values()].filter((s) => s.native && !['stopped', 'crashed'].includes(s.native.state)).length >= MAX_SESSIONS) throw new StudioError('E_SESSION', `at most ${MAX_SESSIONS} live sessions per gateway`);
@@ -137,7 +147,18 @@ export class Gateway {
       if (!imp.ok) throw new StudioError('E_RUNTIME', `import of the session copy failed: ${imp.first_error ?? 'exit ' + imp.exit_code}`, imp);
       ctx.signal?.throwIfAborted();
       progress('launch', { runtime });
-      s.native = new NativeSession({ id, run, copyDir, runtime, viewport, extraEnv: fixture_env, gameCommit: s.copy.source.commit });
+      const adapter = adapterFor(project, this.repo);
+      if (mode !== 'realtime') {
+        const lint = efsLint(copyDir, { rate: project.physics_ticks_per_second });
+        if (lint.length) throw new StudioError('E_UNSUPPORTED', `${pid} is not eligible for ${mode} (CLOCK_CONTRACT §6): ${lint.map((f) => `${f.rule} at ${f.where}`).join('; ')}`, { findings: lint });
+      }
+      if (mode !== 'realtime' && !adapter) throw new StudioError('E_UNSUPPORTED', `${pid} has no adapter, so only realtime sessions are possible (adoption: Steps 27–30)`, { project: pid, mode });
+      if (mode !== 'realtime' && adapter?.manifest && !(adapter.manifest.modes ?? []).includes(mode)) throw new StudioError('E_UNSUPPORTED', `the ${pid} adapter does not offer ${mode} (manifest modes: ${(adapter.manifest.modes ?? []).join(', ')})`, { mode });
+      s.mode = mode; s.adapter = adapter;
+      // drift (ADAPTER_CONTRACT §6): the adapter was verified on one source tree; another tree makes every result "stale"
+      s.conformance = !adapter ? 'none' : (adapter.manifest?.verified_source_tree_sha256 === s.copy.source_tree_sha256 ? 'verified' : 'stale');
+      s.native = new NativeSession({ id, run, copyDir, runtime, viewport, extraEnv: fixture_env, gameCommit: s.copy.source.commit, mode,
+        fixedFps: mode === 'realtime' && !fixed_fps ? null : project.physics_ticks_per_second, adapter: adapter?.script ?? null });
       const abort = () => s.native.stop({ graceMs: 0 });
       ctx.signal?.addEventListener('abort', abort, { once: true });
       try { await s.native.start(); } finally { ctx.signal?.removeEventListener('abort', abort); }
@@ -145,7 +166,7 @@ export class Gateway {
       this.lease.acquire('session', id, { run: run.id, child: { pid: s.native.pid, start: processStart(s.native.pid) } });
       const probe = await s.native.request('probe');
       s.renderer = `${probe.display_server}/${probe.rendering_driver}`;
-      s.identity = buildIdentity({ copy: s.copy, engine: engineIdentity(), sdk: sdkIdentity(),
+      s.identity = buildIdentity({ copy: s.copy, engine: engineIdentity(), sdk: sdkIdentity(), adapterManifestSha256: s.adapter?.manifest_sha256 ?? null,
         launch: normaliseLaunch(s.native.launch.argv, fixture_env, { '<run>': run.dir, '<sdk>': SDK_DIR }),
         display: { viewport: runtime === 'native-rendered' ? viewport : null, runtime },
         runtime: { display_server: probe.display_server, rendering_driver: probe.rendering_driver, browser: null } });
@@ -177,7 +198,7 @@ export class Gateway {
 
   async restartSession(id, ctx) {
     const s = this.#session(id); await this.stopSession(id);
-    return this.startSession({ project: s.project.id, runtime: s.runtime }, ctx);
+    return this.startSession({ project: s.project.id, runtime: s.runtime, mode: s.mode ?? 'realtime' }, ctx);
   }
 
   /** One request to the runner. Mutations are serialized per session through a bounded queue and bump the revision. */

@@ -28,6 +28,7 @@ export function readProject(dir) {
     version: app['config/version'] ?? null,
     main_scene: app['run/main_scene'] ?? null,
     renderer: p.rendering?.['renderer/rendering_method'] ?? null,
+    physics_ticks_per_second: Number(p.physics?.['common/physics_ticks_per_second'] ?? 60),
     autoloads: Object.keys(p.autoload ?? {}),
     custom_user_dir: customDir,
     exports,

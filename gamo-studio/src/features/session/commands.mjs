@@ -9,7 +9,7 @@ import { withMeta } from '../../registry/registry.mjs';
 const SID = { type: 'string', pattern: '^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$' };
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
 const sessionView = { type: 'object', required: ['session', 'project', 'runtime', 'state', 'run', 'revision'], properties: {
-  session: { type: 'string' }, project: { type: 'string' }, runtime: { type: 'string' }, state: { type: 'string' }, run: { type: 'string' }, renderer: { type: 'string' },
+  session: { type: 'string' }, project: { type: 'string' }, runtime: { type: 'string' }, mode: { type: 'string' }, conformance: { enum: ['verified', 'stale', 'none'] }, state: { type: 'string' }, run: { type: 'string' }, renderer: { type: 'string' },
   revision: { type: 'string', format: 'int64' }, pid: { type: ['integer', 'null'], 'x-unit': 'pid' }, queue: { type: 'integer', 'x-unit': 'requests' } } };
 const port = (ctx) => { if (!ctx.sessions) throw new StudioError('E_SESSION', 'sessions live in the gateway daemon: start it with `gstudio daemon.start`', { hint: 'gstudio daemon.start' }); return ctx.sessions; };
 const common = { capability: 'sessions', stateful: true, errors: ['E_SESSION', 'E_RUNTIME'] };
@@ -19,9 +19,11 @@ export function register(reg) {
     side_effect: 'control', timeout_ms: 300000, cancellable: true, idempotent: false, errors: ['E_SESSION', 'E_UNSUPPORTED', 'E_RUNTIME', 'E_PERMISSION', 'E_CANCELLED'],
     input: obj({ project: { type: 'string', description: 'project id from workspace.inventory' }, runtime: { enum: ['native-headless', 'native-rendered'] },
       commit: { type: 'string', pattern: '^[A-Za-z0-9_./^~-]{1,80}$' }, include_dirty: { type: 'boolean' }, viewport: { type: 'string', pattern: '^[0-9]{2,4}x[0-9]{2,4}$' },
-      fixture_env: { type: 'object', additionalProperties: { type: 'string' }, propertyNames: { pattern: '^[A-Z][A-Z0-9_]{1,40}$' }, description: 'game knobs that make this a fixture session (needs --allow fixture)' } }, ['project']),
+      fixture_env: { type: 'object', additionalProperties: { type: 'string' }, propertyNames: { pattern: '^[A-Z][A-Z0-9_]{1,40}$' }, description: 'game knobs that make this a fixture session (needs --allow fixture)' },
+      fixed_fps: { type: 'boolean', description: 'realtime only: launch with --fixed-fps (the "realtime-fixed" reference driver of T-LOOP-EQUIV v2)' },
+      mode: { enum: ['realtime', 'engine-fixed-step', 'step'], description: 'clock mode (CLOCK_CONTRACT §1): realtime = the game\'s own driver; engine-fixed-step and step need an adapter and launch with --fixed-fps' } }, ['project']),
     output: { ...sessionView, properties: { ...sessionView.properties, user_data_dir: { type: 'string' }, display_server: { type: 'string' }, source: { type: 'string' }, source_tree_sha256: { type: 'string' }, identity_sha256: { type: 'string' } } },
-    examples: [{ input: { project: 'gamo-studio-reference-sandbox' }, cli: 'gstudio session.start --project gamo-studio-reference-sandbox' }, { input: { project: 'gamo-studio-reference-sandbox', runtime: 'native-rendered', viewport: '640x360' } }],
+    examples: [{ input: { project: 'gamo-studio-reference-sandbox' }, cli: 'gstudio session.start --project gamo-studio-reference-sandbox' }, { input: { project: 'gamo-studio-reference-sandbox', runtime: 'native-rendered', viewport: '640x360', mode: 'step' }, cli: 'gstudio session.start --project gamo-studio-reference-sandbox --runtime native-rendered --mode step' }],
   }, async (inp, ctx) => { const r = await port(ctx).start(inp, ctx); return withMeta(r, { session: r.session, run: r.run, renderer: r.renderer }); });
 
   reg.register({ ...common, id: 'session.list', version: '1.0.0', summary: 'Every session this gateway owns, with state, run, revision and process id',

@@ -26,16 +26,17 @@ export class NativeSession extends EventEmitter {
    * @param {'native-headless'|'native-rendered'} o.runtime
    * @param {object} [o.extraEnv] recorded game knobs (fixture knobs only for fixture sessions)
    */
-  constructor({ id, run, copyDir, runtime = 'native-headless', extraEnv = {}, viewport = '960x540', helloTimeoutMs = 60000, gameCommit = '' }) {
+  constructor({ id, run, copyDir, runtime = 'native-headless', extraEnv = {}, viewport = '960x540', helloTimeoutMs = 60000, gameCommit = '', mode = 'realtime', fixedFps = null, adapter = null }) {
     super();
-    Object.assign(this, { id, run, copyDir, runtime, extraEnv, viewport, helloTimeoutMs, gameCommit });
+    Object.assign(this, { id, run, copyDir, runtime, extraEnv, viewport, helloTimeoutMs, gameCommit, mode, fixedFps, adapter });
     this.token = crypto.randomBytes(24).toString('hex');
     this.state = 'new'; this.pending = new Map(); this.nextId = 1; this.events = []; this.rejected = 0; this.malformed = 0; this.hello = null;
   }
 
   argv() {
     const godot = process.env.GODOT || 'godot';
-    const game = ['--path', this.copyDir, '--script', RUNNER];
+    // engine-fixed-step and step modes need every engine iteration to be one physics tick (CLOCK_CONTRACT §6)
+    const game = ['--path', this.copyDir, ...(this.fixedFps ? ['--fixed-fps', String(this.fixedFps)] : []), '--script', RUNNER];
     if (this.runtime === 'native-headless') return [godot, ['--headless', ...game]];
     const [w, h] = this.viewport.split('x');
     return ['xvfb-run', ['-a', '-s', `-screen 0 ${w}x${h}x24`, godot, '--audio-driver', 'Dummy', '--resolution', this.viewport, ...game]];
@@ -46,7 +47,8 @@ export class NativeSession extends EventEmitter {
     this.server = net.createServer({ pauseOnConnect: false }, (sock) => this.#onConnection(sock));
     await new Promise((ok, no) => { this.server.once('error', no); this.server.listen(0, '127.0.0.1', ok); });
     this.port = this.server.address().port;
-    const env = gameEnv(this.run, { ...this.extraEnv, GAMO_STUDIO_PORT: String(this.port), GAMO_STUDIO_TOKEN: this.token, GAMO_STUDIO_SESSION: this.id, GAMO_STUDIO_GAME_COMMIT: this.gameCommit });
+    const env = gameEnv(this.run, { ...this.extraEnv, GAMO_STUDIO_PORT: String(this.port), GAMO_STUDIO_TOKEN: this.token, GAMO_STUDIO_SESSION: this.id, GAMO_STUDIO_GAME_COMMIT: this.gameCommit,
+      GAMO_STUDIO_MODE: this.mode, ...(this.adapter ? { GAMO_STUDIO_ADAPTER: this.adapter } : {}), ...(this.fixedFps ? { GAMO_STUDIO_FIXED_FPS: String(this.fixedFps) } : {}) });
     const [cmd, args] = this.argv();
     this.launch = { argv: [cmd, ...args], env_keys: Object.keys(env).sort() };
     this.logFile = path.join(this.run.logs, `session-${this.id}.log`);

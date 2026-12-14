@@ -1,0 +1,80 @@
+extends RefCounted
+## Adapter for the GAMO Studio reference slice (ADAPTER_CONTRACT §2). It lives outside the game's
+## res:// and is loaded by the SDK runner by absolute path. It reads the game through the seam
+## symbols declared in studio.json (`seams`) and never calls anything else of the game (T-ADP-SYMBOLS).
+## The reference uses engine physics, so time is advanced by the runner in engine-fixed-step mode
+## (CLOCK_CONTRACT §6); `step` is not offered (Godot has no script-level physics step).
+
+var game: Node = null
+var bypass := {}            # seeded-bypass controls for T-LOOP-EQUIV v2 (tests only)
+
+func capabilities() -> Dictionary:
+	return {"modes": ["realtime", "engine-fixed-step", "step"], "exact_step": false, "hold_reasons": ["focus"], "projection": true, "events": true}
+
+func attach(scene: Node, _ctx: Dictionary) -> void:
+	game = scene
+
+func attached() -> bool:
+	return game != null and is_instance_valid(game) and not game.is_queued_for_deletion()
+
+## The game's own clock: one per physics tick it ran, never while held.
+func clock() -> int:
+	return int(game.tick)
+
+func hold() -> Array:
+	if bypass.get("hold", false):
+		return []
+	return ["focus"] if game.focus_held else []
+
+## A rule effect the scheduler must let the engine resolve before the next tick (CLOCK_CONTRACT §5).
+func barrier() -> String:
+	return "scene_change_pending" if game.changing else ""
+
+## Seeded bypass controls: each makes Studio skip exactly one rule (they must make T-LOOP-EQUIV fail).
+func before_tick() -> void:
+	if bypass.get("modal", false):
+		game.menu_open = false
+	if bypass.get("cooldown", false):
+		game.player.cooldown = 0
+
+func project(select: String) -> Dictionary:
+	var p: CharacterBody2D = game.player
+	var all := {
+		"level": game.level, "tick": game.tick, "coins": game.coins, "coins_total": game.coins_total,
+		"menu_open": game.menu_open, "focus_held": game.focus_held, "changing": game.changing,
+		"player": {"x": snappedf(p.position.x, 0.0001), "y": snappedf(p.position.y, 0.0001), "vx": snappedf(p.velocity.x, 0.0001), "vy": snappedf(p.velocity.y, 0.0001),
+			"dash_left": p.dash_left, "cooldown": p.cooldown, "dashes": p.dashes},
+		"event_count": game.event_count, "hud_refreshes": game.hud_refreshes, "saves": game.saves,
+	}
+	if select == "" or select == "all":
+		return all
+	var cur: Variant = all
+	for part in select.split("."):
+		if cur is Dictionary and (cur as Dictionary).has(part):
+			cur = cur[part]
+		else:
+			return {"error": "no field %s" % select}
+	return {"value": cur}
+
+## Canonical state hash: the projection as JSON with sorted keys (floats snapped to 1e-4).
+func state_hash() -> String:
+	return JSON.stringify(project("all"), "", true).sha256_text()
+
+func events_since(seq: int) -> Array:
+	var out: Array = []
+	var first: int = int(game.event_count) - game.events.size()
+	for i in game.events.size():
+		if first + i + 1 > seq:
+			var e: Dictionary = game.events[i].duplicate()
+			e["seq"] = first + i + 1
+			out.append(e)
+	return out
+
+## Seeded bypass of the coin dispatch: disconnect the coins' signal (test control only).
+func seed_bypass(rule: String, on: bool) -> void:
+	bypass[rule] = on
+	if rule == "dispatch" and on:
+		for c in game.get_children():
+			if c is Area2D and String(c.name).begins_with("Coin"):
+				for conn in c.body_entered.get_connections():
+					c.body_entered.disconnect(conn["callable"])

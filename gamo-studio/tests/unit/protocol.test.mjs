@@ -7,11 +7,11 @@ import { buildRegistry } from '../../src/gateway/compose.mjs';
 import { tmp } from '../helpers/tmp.mjs';
 
 const token = 'k'.repeat(48);
-const hello = (over = {}) => ({ type: 'hello', protocol: '1.0', sdk: '0.1.0', token, adapter: { id: 'none', version: '0.0.0', game_commit: '' }, runtime: 'native-headless', ...over });
+const hello = (over = {}) => ({ type: 'hello', protocol: '1.0', sdk: '0.2.0', token, adapter: { id: 'none', version: '0.0.0', game_commit: '' }, runtime: 'native-headless', ...over });
 
 test('handshake: the right token and versions are welcomed; anything else is refused with a reason', () => {
   assert.deepEqual(checkHello(hello(), { token }), { ok: true });
-  for (const [over, code] of [[{ token: 'x'.repeat(48) }, 'E_PERMISSION'], [{ token: 'short' }, 'E_SCHEMA'], [{ protocol: '2.0' }, 'E_SCHEMA'], [{ sdk: '0.2.0' }, 'E_VERSION'], [{ sdk: '1.0.0' }, 'E_VERSION'], [{ runtime: 'web-remote' }, 'E_SCHEMA'], [{ extra: 1 }, 'E_SCHEMA']]) {
+  for (const [over, code] of [[{ token: 'x'.repeat(48) }, 'E_PERMISSION'], [{ token: 'short' }, 'E_SCHEMA'], [{ protocol: '2.0' }, 'E_SCHEMA'], [{ sdk: '0.3.0' }, 'E_VERSION'], [{ sdk: '0.1.9' }, 'E_VERSION'], [{ sdk: '1.0.0' }, 'E_VERSION'], [{ runtime: 'web-remote' }, 'E_SCHEMA'], [{ extra: 1 }, 'E_SCHEMA']]) {
     assert.equal(checkHello(hello(over), { token }).code, code, JSON.stringify(over));
   }
   assert.equal(checkHello({ ...hello(), protocol: '1.7' }, { token }).ok, true, 'a newer protocol minor is accepted');
