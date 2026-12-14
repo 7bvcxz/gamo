@@ -750,6 +750,7 @@ side effect **control** · timeout 10000 ms · idempotent · runs in the daemon 
 | `--overrun` | "degrade" \| "fail" |  | degrade: keep running at the achievable rate (reported); fail: stop with E_CLOCK_OVERRUN past debt_bound_ticks (CLOCK §4) |
 | `--debt-bound-ticks` | integer [ticks] |  | the cumulative deficit "fail" allows (0 = none) |
 | `--draw-hz` | integer [hz] |  | rendered sessions: draw at most this many frames per wall second (0 = every iteration); captures always draw |
+| `--audio` | "auto" \| "mute" \| "play" |  | playback policy: auto mutes the master bus above 1x (no pitch-shifted audio, no voice storm); triggers stay in the event trace |
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`.
 

@@ -13,7 +13,9 @@ export function register(reg) {
     side_effect: 'capture', timeout_ms: 120000, cancellable: false, idempotent: false, stateful: true, session: 'required', artifacts: ['frame'],
     errors: ['E_SESSION', 'E_RUNTIME', 'E_UNSUPPORTED'],
     input: obj({ session: SID, count: { type: 'integer', minimum: 1, maximum: 600, 'x-unit': 'frames' } }, ['session']),
-    output: { type: 'object', required: ['frames', 'consecutive'], properties: { frames: { type: 'array', items: { type: 'object' } }, consecutive: { type: 'boolean' }, dir: { type: 'string' } } },
+    output: { type: 'object', required: ['frames', 'consecutive'], properties: { frames: { type: 'array', items: { type: 'object' } }, consecutive: { type: 'boolean', description: 'frame ids are consecutive' },
+      ticks_consecutive: { type: 'boolean', description: 'each frame shows the tick after the previous frame\'s (a running clock, one tick per drawn frame)' }, distinct_ticks: { type: 'integer', 'x-unit': 'ticks' },
+      repeated_frames: { type: 'integer', 'x-unit': 'frames', description: 'frames that show the same tick as the frame before (never counted as new evidence)' }, dir: { type: 'string' } } },
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', count: 10 }, cli: 'gstudio capture.frames <session> --count 10' }], cli: { positional: ['session'] },
   }, async (inp, ctx) => {
     const p = sessionPort(ctx); const runDir = p.runDir(inp.session); const run = path.basename(runDir);
@@ -25,9 +27,14 @@ export function register(reg) {
       const a = describeArtifact(f.path, { runDir, runId: run, kind: 'frame', frame: f.frame, tick: f.tick });
       if (a.sha256 !== f.sha256) throw new StudioError('E_RUNTIME', `frame ${f.frame}: the file is not what the runner wrote`, { runner: f.sha256, file: a.sha256 });
       fs.chmodSync(f.path, 0o444); artifacts.push(a);
-      frames.push({ frame: f.frame, tick: f.tick, game_clock: f.game_clock, path: a.path, sha256: a.sha256, width_px: f.width, height_px: f.height });
+      // a frame drawn while no tick ran shows the same game state as the frame before it: it is marked a
+      // repeat and never counts as new evidence (Step 10: no frame duplication as evidence)
+      const repeat = frames.length > 0 && frames.at(-1).tick === f.tick;
+      frames.push({ frame: f.frame, tick: f.tick, game_clock: f.game_clock, repeat_of_previous_tick: repeat, path: a.path, sha256: a.sha256, width_px: f.width, height_px: f.height });
     }
     const consecutive = frames.every((f, i) => i === 0 || BigInt(f.frame) === BigInt(frames[i - 1].frame) + 1n);
-    return withMeta({ frames, consecutive, dir: rel.split(path.sep).join('/') }, sessionMeta(ctx, inp.session, { run, artifacts }));
+    const ticksConsecutive = frames.every((f, i) => i === 0 || BigInt(f.tick) === BigInt(frames[i - 1].tick) + 1n);
+    const distinctTicks = new Set(frames.map((f) => f.tick)).size;
+    return withMeta({ frames, consecutive, ticks_consecutive: ticksConsecutive, distinct_ticks: distinctTicks, repeated_frames: frames.filter((f) => f.repeat_of_previous_tick).length, dir: rel.split(path.sep).join('/') }, sessionMeta(ctx, inp.session, { run, artifacts }));
   });
 }

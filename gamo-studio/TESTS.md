@@ -214,5 +214,19 @@ Xvfb). Normative: `CLOCK_CONTRACT.md` §12; measured limits and the support matr
 | T-SCHED-RESPONSIVE | `time.state` answered during a 150,000-tick max advance (p95 measured < 100 ms); no script-level physics step in Godot 4.7 | reads blocked by an advance |
 | T-IO-CADENCE | autosaves per game hour equal at 1x and 20x; ~20x the writes per wall second | a wall-time cadence |
 
+## Step 10 — Time-aware animation, FX, audio, UI and background systems
+
+Run: `node --test --test-concurrency=1 tests/integration/present10.test.mjs` (headless and rendered
+sessions of the reference; about 3 minutes; needs Xvfb). Normative: `architecture/PRESENTATION.md`.
+
+| Test | Protects | Fails when |
+|---|---|---|
+| T-PRES-PHASE | coin spin phase, the game-time notice, the shader pulse uniform and the sound triggers equal at ticks 25/75/130 in step, 1x, 10x, 20x, max | a consumer on wall or frame time |
+| T-PRES-FRAME-AT-TICK | the rendered frame at ticks 30 and 100 is pixel-identical in step, 1x, 10x, 20x; a paused tick draws the same picture twice (marked a repeat); control: a shader `TIME` glow changes while the tick does not | any presentation not bound to ticks |
+| T-EVD-CONSEC | a capture never skips a tick between frames; at max 10 frames = 10 ticks = 10 pictures; at 10x repeats are marked; paused captures are all repeats | frame duplication counted as evidence |
+| T-PRES-AUDIO | the trigger trace is the same at 1x, 10x, 20x; playback muted above 1x (auto), `play` and `mute` honoured | a voice storm, or triggers lost with the sound |
+| T-PRES-SLOWMO-PAUSE | at 1/4x the 30-tick notice lasts ~2 s of wall time; paused, it keeps its tick | a notice on wall time |
+| runtime overhead | measured max ticks/s headless, with a per-tick trace, rendered with `draw_hz` 60 and drawing every frame (all > 600) | — |
+
 ## Not yet built
-Steps 10 onward. See `architecture/ROADMAP.md`.
+Steps 11 onward. See `architecture/ROADMAP.md`.

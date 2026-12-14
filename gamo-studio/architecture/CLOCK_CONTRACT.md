@@ -168,6 +168,11 @@ unobserved.
   Engine-fixed-step mode does **not** bind engine-time consumers automatically (§6).
 - These engine APIs are the intended mechanisms; each is verified on the reference project in
   Step 10 before any adapter relies on it, and replaced in this file if it does not behave as stated.
+  **Step 10 result** (`PRESENTATION.md`): under engine-fixed-step none of them is needed — every
+  unpaused iteration is one tick with the fixed `dt`, so frame-driven consumers follow ticks by
+  construction (measured: the same rendered frame at a tick in step, 1x, 10x and 20x). The explicit
+  mechanisms remain the plan for `exact`-mode games and are bound at their adoption; shader time is
+  game time only through a uniform set from the tick.
 - Everything else is wall time; the adapter's clock-domain inventory lists it, and T-PRES-PHASE is
   declared `unsupported` for it with the reason.
 - Interpolation `alpha`: in `exact` mode `alpha = clamp(target_real − executed, 0, 1)` where

@@ -58,6 +58,20 @@ func project(select: String) -> Dictionary:
 	}
 	if select == "" or select == "all":
 		return all
+	if select == "presentation" or select.begins_with("presentation."):
+		# presentation at the current tick (Step 10): readable, never part of the state hash
+		var coin_rot := 0.0
+		for c in game.get_children():
+			if String(c.name).begins_with("Coin"):
+				coin_rot = snappedf(float(c.rotation), 0.000001)
+				break
+		var pres := {"coin_rotation": coin_rot, "notice_visible": game.notice.visible, "notice_left": game.notice_left,
+			"pulse_game_time": snappedf(float((game.pulse.material as ShaderMaterial).get_shader_parameter("game_time")), 0.000001),
+			"sparks_emitting": game.sparks.emitting, "sfx_played": game.sfx_played, "free_glow_visible": game.free_glow.visible}
+		if select == "presentation":
+			return {"value": pres}
+		var pk := select.substr(13)
+		return {"value": pres[pk]} if pres.has(pk) else {"error": "no field %s" % select}
 	if select == "wall" or select.begins_with("wall."):
 		# wall-domain presentation (TIME_DOMAINS.md): readable, never part of the state hash
 		var t: Label = game.toast
@@ -94,6 +108,9 @@ func events_since(seq: int) -> Array:
 ## Seeded bypass of the coin dispatch: disconnect the coins' signal (test control only).
 func seed_bypass(rule: String, on: bool) -> void:
 	bypass[rule] = on
+	if rule == "free_glow":
+		game.free_glow.visible = on          # the presentation-free control (shader TIME)
+		return
 	if rule == "hidden_tick" and on:
 		game.tick += 1                   # test control: game time that no scheduled tick ran (must be counted: review M-3)
 		return

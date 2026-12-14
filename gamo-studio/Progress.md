@@ -3,6 +3,19 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 10 — Time-aware animation, FX, audio, UI and background systems (#206) — 2026-12-14
+
+- Built: the reference gains fixed-seed particles, a game-time shader pulse (uniform from the tick), a
+  shader-`TIME` glow as the control, a 30-tick game-time notice and sound triggers; the audio playback
+  policy (`time.set --audio auto|mute|play`, auto mutes above 1x); captured frames carry their tick
+  and mark repeats (`ticks_consecutive`, `distinct_ticks`, `repeated_frames`); `architecture/PRESENTATION.md`.
+- Measured: under engine-fixed-step presentation follows ticks by construction — the rendered frame at
+  ticks 30 and 100 is pixel-identical in step, 1x, 10x and 20x; the TIME glow breaks it (control);
+  overhead: 45,338 ticks/s headless, 23,445 with a per-tick trace, 10,490 rendered at draw_hz 60, 868
+  rendered drawing every frame.
+- Closed: #201 (Step 05), #203 (Step 07), #204 (Step 08) with Korean reports; Step 09 review running.
+- Next: independent review of Step 10, then Step 11.
+
 ## Steps 07 and 08 — review corrections — 2026-12-14
 
 - Step 08 review (`architecture/REVIEW_STEP08.md`): met after listed non-blocking corrections (2 high,

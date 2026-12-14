@@ -79,6 +79,21 @@
       "consumer": "bullet motion (per tick, by the engine's fixed dt)",
       "where": "scripts/bullet.gd:_physics_process",
       "domain": "game"
+    },
+    {
+      "consumer": "exit pulse shader (uniform game_time from the tick)",
+      "where": "scripts/main.gd:_build_presentation",
+      "domain": "presentation-game"
+    },
+    {
+      "consumer": "sound triggers (an sfx event at the tick; playback wall time)",
+      "where": "scripts/main.gd:play_sfx",
+      "domain": "presentation-game"
+    },
+    {
+      "consumer": "class-level declarations of the presentation nodes (type hints)",
+      "where": "scripts/main.gd:<top>",
+      "domain": "presentation-game"
     }
   ],
   "commands": [],
@@ -182,6 +197,36 @@
       "file": "scripts/main.gd",
       "symbol": "marks",
       "purpose": "projection: event-driven marks"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "notice",
+      "purpose": "presentation: game-time notice"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "notice_left",
+      "purpose": "presentation: notice ticks left"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "sparks",
+      "purpose": "presentation: particles"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "pulse",
+      "purpose": "presentation: game-time shader pulse"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "free_glow",
+      "purpose": "presentation-free control (shader TIME)"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "sfx_played",
+      "purpose": "presentation: sounds triggered"
     }
   ],
   "hold_reasons": [
@@ -249,11 +294,6 @@
       "where": "scripts/main.gd:_event",
       "class": "rule",
       "note": "records a game event stamped with the game tick (reached from every rule)"
-    },
-    {
-      "where": "scripts/main.gd:event",
-      "class": "rule",
-      "note": "the player's entry to _event"
     },
     {
       "where": "scripts/main.gd:_refresh_hud",
@@ -330,6 +370,21 @@
       "where": "scripts/main.gd:_unhandled_input",
       "class": "rule",
       "note": "an event-driven input rule: a mark per press (input callbacks, not polling)"
+    },
+    {
+      "where": "scripts/main.gd:_build_presentation",
+      "class": "presentation",
+      "note": "particles (fixed seed), the game-time shader pulse, the free TIME glow (control), the sfx player"
+    },
+    {
+      "where": "scripts/main.gd:play_sfx",
+      "class": "presentation",
+      "note": "a sound trigger at the game tick (an sfx event); playback is wall time under Studio's audio policy"
+    },
+    {
+      "where": "scripts/main.gd:event",
+      "class": "rule",
+      "note": "the player's entry to _event; a dash also shows the game-time notice and plays a sound"
     }
   ]
 }

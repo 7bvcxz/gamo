@@ -164,3 +164,12 @@ consumer outside Studio existed yet, so nothing depended on the looser form:
 | Rendered acceleration caps drawing with `draw_hz` (`RenderingServer.render_loop_enabled` per iteration); captures always draw | 20x needs more iterations than a display can draw; simulation steps and drawn frames must be told apart |
 | No adapter-stepped physics; no tolerance-limited equivalence claimed | Godot 4.7 has no script-level physics step (probed); a 30 Hz run is a different simulation from a 60 Hz run |
 | The reference gains a fast projectile and a thin target | "collisions/fast projectiles/no tunneling" needs a real case; time_scale 20 tunnels through it |
+
+## Step 10 decisions (2026-12-14)
+
+| Decision | Why |
+|---|---|
+| No per-consumer binding for engine-fixed-step games; the CLOCK §7 mechanisms stay for exact-mode games | measured: frame-driven consumers follow ticks by construction (pixel-identical frames at a tick at every speed) |
+| Shader time is game time only through a uniform set from the tick; `TIME` is presentation-free | `TIME` moves on paused frames (the control frames differ) |
+| Audio policy `auto` mutes the master bus above 1x; `play` and `mute` are explicit | no pitch-shifted claim, no voice storm; the trigger trace is the evidence |
+| Captured frames carry their tick and are marked repeats when the tick did not change | frames drawn between ticks are not new evidence |

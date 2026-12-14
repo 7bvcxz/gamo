@@ -42,6 +42,15 @@ var focus_events := 0
 var hits := 0
 var shots := 0
 var marks := 0
+# presentation (Step 10): bound to game time unless noted
+var notice: Label                   # "DASH!" for NOTICE_TICKS game ticks after a dash (a game-time UI notice)
+var notice_left := 0
+var sparks: CPUParticles2D          # particles at the exit: fixed seed, processed only on ticks (the tree is paused otherwise)
+var pulse: Polygon2D                # the exit's shader pulse: its uniform is set from the game tick (presentation-game)
+var free_glow: Polygon2D            # a TIME-based glow on the target: engine time (presentation-free), hidden unless shown on purpose
+var sfx: AudioStreamPlayer          # coin and dash sounds: the trigger is game time (an "sfx" event), playback wall time
+var sfx_played := 0
+const NOTICE_TICKS := 30
 
 func _ready() -> void:
 	_ensure_actions()
@@ -128,6 +137,7 @@ func _build() -> void:
 	exit.add_child(es)
 	exit.body_entered.connect(_on_exit)
 	add_child(exit)
+	_build_presentation()
 	player = preload("res://scripts/player.gd").new()
 	player.name = "Player"
 	player.main = self
@@ -143,6 +153,12 @@ func _build() -> void:
 	toast.main = self
 	toast.position = Vector2(14, 36)
 	layer.add_child(toast)
+	notice = Label.new()
+	notice.name = "Notice"
+	notice.position = Vector2(280, 300)
+	notice.text = "DASH!"
+	notice.visible = false
+	layer.add_child(notice)
 	banner = preload("res://scripts/banner.gd").new()
 	banner.name = "Banner"
 	banner.main = self
@@ -167,6 +183,69 @@ func _spin_player() -> AnimationPlayer:
 	ap.add_animation_library("", lib)
 	ap.autoplay = "spin"
 	return ap
+
+## Presentation consumers (Step 10, TIME_DOMAINS.md §2): particles and an AnimationPlayer advance with
+## the tree's frames, which under engine-fixed-step are exactly the ticks; the exit pulse reads the game
+## tick through a shader uniform; the free glow uses shader TIME (engine time) and is the control.
+func _build_presentation() -> void:
+	sparks = CPUParticles2D.new()
+	sparks.name = "Sparks"
+	sparks.position = EXIT_AT
+	sparks.amount = 16
+	sparks.lifetime = 1.0
+	sparks.use_fixed_seed = true
+	sparks.seed = 1234
+	sparks.direction = Vector2.UP
+	sparks.spread = 45.0
+	sparks.initial_velocity_min = 30.0
+	sparks.initial_velocity_max = 60.0
+	sparks.gravity = Vector2(0, 40)
+	sparks.color = Color(0.5, 1.0, 0.6)
+	sparks.emitting = true
+	add_child(sparks)
+	pulse = _quad(EXIT_AT, Vector2(28, 70), "shader_type canvas_item;\nuniform float game_time = 0.0;\nvoid fragment() { COLOR = vec4(0.4, 1.0, 0.5, 0.25 + 0.25 * sin(game_time * 6.0)); }\n")
+	pulse.name = "Pulse"
+	add_child(pulse)
+	free_glow = _quad(TARGET_AT, Vector2(16, 340), "shader_type canvas_item;\nvoid fragment() { COLOR = vec4(1.0, 0.4, 0.4, 0.3 + 0.3 * sin(TIME * 5.0)); }\n")
+	free_glow.name = "FreeGlow"
+	free_glow.visible = false
+	add_child(free_glow)
+	sfx = AudioStreamPlayer.new()
+	sfx.name = "Sfx"
+	sfx.max_polyphony = 4
+	sfx.stream = _beep()
+	add_child(sfx)
+
+func _quad(at: Vector2, size: Vector2, code: String) -> Polygon2D:
+	var q := Polygon2D.new()
+	q.position = at
+	q.polygon = PackedVector2Array([-size / 2.0, Vector2(size.x / 2.0, -size.y / 2.0), size / 2.0, Vector2(-size.x / 2.0, size.y / 2.0)])
+	var sh := Shader.new()
+	sh.code = code
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	q.material = m
+	return q
+
+## A 60 ms beep made in code (no asset files in the reference).
+func _beep() -> AudioStreamWAV:
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = 22050
+	var n := 1323
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in n:
+		data.encode_s16(i * 2, int(8000.0 * sin(TAU * 880.0 * float(i) / 22050.0)))
+	w.data = data
+	return w
+
+## A sound for a game event: the trigger is recorded at the game tick; Studio's audio policy decides
+## whether it is heard (TIME_DOMAINS.md §4).
+func play_sfx(sound: String) -> void:
+	sfx_played += 1
+	sfx.play()
+	_event("sfx", {"sound": sound})
 
 func _draw() -> void:
 	var walls := [Rect2(0, 0, 640, 10), Rect2(0, 350, 640, 10), Rect2(0, 0, 10, 360), Rect2(630, 0, 10, 360)]
@@ -208,6 +287,11 @@ func _physics_process(_delta: float) -> void:
 	if focus_held:
 		return
 	tick += 1
+	if pulse:
+		(pulse.material as ShaderMaterial).set_shader_parameter("game_time", float(tick) / 60.0)
+	if notice_left > 0:
+		notice_left -= 1
+		notice.visible = notice_left > 0
 	if tick % 60 == 0 and rng.randi_range(0, 3) == 0:
 		sparkles += 1
 		_event("sparkle", {"sparkles": sparkles})
@@ -220,6 +304,10 @@ func _physics_process(_delta: float) -> void:
 
 func event(kind: String, data: Dictionary) -> void:
 	_event(kind, data)
+	if kind == "dash":
+		notice_left = NOTICE_TICKS
+		notice.visible = true
+		play_sfx("dash")
 
 func _event(kind: String, data: Dictionary) -> void:
 	event_count += 1
@@ -232,6 +320,7 @@ func _on_coin(_body: Node2D, coin: Area2D) -> void:
 		return
 	coins += 1
 	_event("coin", {"name": String(coin.name), "coins": coins})
+	play_sfx("coin")
 	coin.queue_free()
 	_refresh_hud()
 	toast.show_toast("+1 coin")

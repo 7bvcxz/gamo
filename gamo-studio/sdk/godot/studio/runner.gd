@@ -105,7 +105,9 @@ var _overrun_base := 0               # debt_rebased_ticks_total when the policy 
 var _load_us := 0                    # test hook: wall time each tick costs (a seeded overload)
 var _draw_hz := 0                    # rendered sessions: draw at most this many frames per wall second (0 = every iteration)
 var _last_draw_us := 0
-var _frames_skipped := 0                # realtime only: inputs applied after the tick they were addressed to had run                # committed ticks a barrier or hold stopped (their inputs re-queued)               # game clock motion in iterations that ran no scheduled tick (review M-3)
+var _frames_skipped := 0
+var _audio_policy := "auto"          # auto: mute the master bus above 1x (no voice storm, no pitch-shifted claim); mute; play
+var _audio_muted := false                # realtime only: inputs applied after the tick they were addressed to had run                # committed ticks a barrier or hold stopped (their inputs re-queued)               # game clock motion in iterations that ran no scheduled tick (review M-3)
 var _step_budget := 0                # step mode: ticks still to run for the current advance
 var _advance: Dictionary = {}        # pending time.advance {id, until, max, start, done_ticks}
 var _inputs: Array = []              # [{tick, seq, kind, action, pressed, value, frames}]
@@ -762,6 +764,7 @@ func _clock_view() -> Dictionary:
 		"debt_ticks": str(_debt), "debt_rebased_ticks_total": str(_debt_rebased_total), "effective_speed": snappedf(eff, 0.001),
 		"clock_mismatches": _mismatches, "hidden_ticks": _hidden_ticks, "reattach_jumps": _reattach_jumps, "game_clock_at_attach": str(_game_clock0), "uncommitted": _uncommitted, "late_inputs": _late_inputs,
 		"overrun": {"policy": _overrun, "debt_bound_ticks": _debt_bound, "tripped_at_tick": str(_overrun_tripped) if _overrun_tripped >= 0 else null, "load_us": _load_us},
+		"audio": {"policy": _audio_policy, "master_muted": _audio_muted},
 		"render": {"draw_hz": _draw_hz, "frames_drawn": str(Engine.get_frames_drawn()), "frames_skipped": _frames_skipped, "iterations": str(_frames)}, "barriers": _barriers, "attached": _attached_scene != null, "attach_count": _attach_count,
 		"attach_refused": _attach_refused, "scene": current_scene.scene_file_path if current_scene else "",
 		"pending_inputs": _inputs.size(),
@@ -1039,6 +1042,12 @@ func _clock_set(id: String, args: Dictionary) -> void:
 		_debt_bound = maxi(0, int(args.get("debt_bound_ticks")))
 	if args.has("draw_hz") and args.get("draw_hz") != null:
 		_draw_hz = clampi(int(args.get("draw_hz")), 0, 1000)
+	if args.has("audio") and args.get("audio") != null:
+		var ap := String(args.get("audio"))
+		if not ap in ["auto", "mute", "play"]:
+			_err(id, "E_SCHEMA", "audio must be auto, mute or play")
+			return
+		_audio_policy = ap
 	var phase := _phase(Time.get_ticks_usec())   # progress toward the next tick at the old speed (kept across the change)
 	var old_speed := _speed_text()
 	var old_mode := _mode
@@ -1073,6 +1082,7 @@ func _clock_set(id: String, args: Dictionary) -> void:
 			_studio_paused = false
 			_paused_at_tick = -1
 	_mode = mode
+	_apply_audio_policy()
 	if mode == old_mode and _speed_text() == old_speed:
 		_ok(id, _clock_view())           # nothing about time changed: no re-base (idempotent; review M-2)
 		return
@@ -1082,6 +1092,17 @@ func _clock_set(id: String, args: Dictionary) -> void:
 		# the partial tick in progress is carried at the new speed, not dropped (review M-2)
 		_anchor_us = now - int(phase * float(_speed_den) * 1000000.0 / float(_rate * _speed_num))
 	_ok(id, _clock_view())
+
+## Audio playback policy (TIME_DOMAINS.md §4, Step 10): which sound plays at which tick is game time
+## and stays in the event trace; the sound itself plays in wall time. Above 1x "auto" mutes the master
+## bus — Studio never pitch-shifts or time-stretches, and 20 times the triggers per wall second would be
+## a voice storm. "play" keeps the sound (it overlaps); "mute" always mutes.
+func _apply_audio_policy() -> void:
+	var fast := _mode != "realtime" and (_speed_max or _speed_num > _speed_den)
+	var mute := _audio_policy == "mute" or (_audio_policy == "auto" and fast)
+	if mute != _audio_muted:
+		AudioServer.set_bus_mute(0, mute)
+		_audio_muted = mute
 
 ## Progress toward the next due tick, in [0, 1): only for a running engine-fixed-step clock.
 func _phase(now: int) -> float:

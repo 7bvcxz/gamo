@@ -29,6 +29,7 @@ const CLOCK = { type: 'object', required: ['mode', 'tick', 'held'], properties: 
   guards: { type: 'object', properties: { violations: { type: 'integer', 'x-unit': 'changes' }, last: { type: ['object', 'null'] }, time_scale: { type: 'number', 'x-unit': 'ratio' } } },
   clock_mismatches: { type: 'integer', 'x-unit': 'ticks' }, hidden_ticks: { type: 'integer', 'x-unit': 'ticks' }, uncommitted: { type: 'integer', 'x-unit': 'ticks' }, late_inputs: { type: 'integer', 'x-unit': 'inputs' },
   overrun: { type: 'object', description: 'the overrun policy (degrade | fail with a debt bound) and where it tripped', properties: { policy: { enum: ['degrade', 'fail'] }, debt_bound_ticks: { type: 'integer', 'x-unit': 'ticks' }, tripped_at_tick: { type: ['string', 'null'] }, load_us: { type: 'integer', 'x-unit': 'us' } } },
+  audio: { type: 'object', description: 'audio playback policy (TIME_DOMAINS.md §4)', properties: { policy: { enum: ['auto', 'mute', 'play'] }, master_muted: { type: 'boolean' } } },
   render: { type: 'object', description: 'rendered acceleration: simulation steps and drawn frames are distinct', properties: { draw_hz: { type: 'integer', 'x-unit': 'hz' }, frames_drawn: TICK, frames_skipped: { type: 'integer', 'x-unit': 'frames' }, iterations: TICK } },
   barriers: { type: 'integer', 'x-unit': 'frames' }, attach_count: { type: 'integer', 'x-unit': 'attaches' }, pending_inputs: { type: 'integer', 'x-unit': 'inputs' },
   executed_in_request: { type: 'string' }, stopped_by: { type: 'string' },
@@ -57,7 +58,8 @@ export function register(reg) {
     input: obj({ session: SID, mode: { enum: ['realtime', 'engine-fixed-step', 'step'] }, speed: { type: 'string', pattern: '^([0-9]{1,10}(/[1-9][0-9]{0,9})?|[0-9]{1,6}\\.[0-9]{1,4}|max)$', description: 'N, N/D or a decimal, reduced; numerator and denominator ≤ 10000; 1/1000x … 1000x; or max. 0 is a pause: use time.pause' },
       overrun: { enum: ['degrade', 'fail'], description: 'degrade: keep running at the achievable rate (reported); fail: stop with E_CLOCK_OVERRUN past debt_bound_ticks (CLOCK §4)' },
       debt_bound_ticks: { type: 'integer', minimum: 0, maximum: 100000000, 'x-unit': 'ticks', description: 'the cumulative deficit "fail" allows (0 = none)' },
-      draw_hz: { type: 'integer', minimum: 0, maximum: 1000, 'x-unit': 'hz', description: 'rendered sessions: draw at most this many frames per wall second (0 = every iteration); captures always draw' } }, ['session']),
+      draw_hz: { type: 'integer', minimum: 0, maximum: 1000, 'x-unit': 'hz', description: 'rendered sessions: draw at most this many frames per wall second (0 = every iteration); captures always draw' },
+      audio: { enum: ['auto', 'mute', 'play'], description: 'playback policy: auto mutes the master bus above 1x (no pitch-shifted audio, no voice storm); triggers stay in the event trace' } }, ['session']),
     output: CLOCK, examples: [{ input: { session: EX, mode: 'engine-fixed-step', speed: '20' }, cli: 'gstudio time.set <session> --mode engine-fixed-step --speed 20' }, { input: { session: EX, speed: '1/4' } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => {
     let speed = inp.speed;
@@ -71,7 +73,7 @@ export function register(reg) {
     // "max" is a capability the adapter declares (manifest speeds); other speeds run, marked verified or not (Step 08 review L-4)
     const declared = port.speeds?.(inp.session) ?? null;
     if (speed === 'max' && declared && !declared.includes('max')) throw new StudioError('E_UNSUPPORTED', `the adapter does not offer speed max (manifest speeds: ${declared.join(', ')})`, { speeds: declared });
-    const r = (await port.request(inp.session, 'clock.set', { mode: inp.mode, speed, overrun: inp.overrun, debt_bound_ticks: inp.debt_bound_ticks, draw_hz: inp.draw_hz }, { mutation: true })).result;
+    const r = (await port.request(inp.session, 'clock.set', { mode: inp.mode, speed, overrun: inp.overrun, debt_bound_ticks: inp.debt_bound_ticks, draw_hz: inp.draw_hz, audio: inp.audio }, { mutation: true })).result;
     if (inp.mode) port.setMode?.(inp.session, inp.mode);
     const verified = !declared || declared.includes(r.speed);
     const view = port.get(inp.session);
