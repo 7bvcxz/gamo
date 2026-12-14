@@ -3,6 +3,27 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 03 — Studio Workspace, Toolchain, Project Discovery and Isolation (#199) — 2026-12-14
+
+**Done**: `bootstrap.sh` (npm ci from the lockfile + doctor) and `gstudio doctor` (Godot version and
+binary hash, Web template hashes, the browser executables Playwright resolves, discovery invariants);
+discovery of every project with a deterministic inventory carrying user folders, deploy command,
+env knobs and Engine meta keys; explicit adoption opt-in (`gamo-studio/adapters/<id>/studio.json`);
+invariants I1–I5, I19, I19b, S1 tied to the repository's own deploy loop (run by bash) and the site
+build's `keptDirs`; runs with private HOME/XDG homes, owner-aware cleanup and size budgets; read-only,
+hash-verified export templates; session copies from a named commit with build identity; a host-wide
+heavy slot with a memory floor; the reference sandbox (`reference/sandbox`, "GAMO Studio Reference
+Sandbox") with a reproducible Web export.
+
+**Verified**: clean-checkout acceptance (`tools/acceptance/clean_checkout.sh`) at `3f3cecc2`:
+bootstrap, unit, integration, the inventory twice (equal), real user folders unchanged (150 files);
+unit 96 and integration 19 at `e2f7c464`. Independent review (not met: 1 blocker, 3 high), fixes
+with revert-proven tests (14/14), delta re-check: met after non-blocking corrections, applied.
+`architecture/REVIEW_STEP03.md`.
+
+**Next**: Steps 04–06 reviews and closure, then Step 07.
+
+
 ## Step 02 — Independent Architecture Challenge and Design Freeze Gate (#198) — 2026-12-14
 
 **Done**
