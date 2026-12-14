@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gamo-studio/command-definition/1",
+  "title": "A command definition in the Studio registry (ADR-0004)",
+  "type": "object",
+  "required": ["id", "version", "summary", "side_effect", "input", "output", "examples", "timeout_ms"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_-]+)+$" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "summary": { "type": "string", "minLength": 10, "maxLength": 200 },
+    "description": { "type": "string" },
+    "side_effect": { "enum": ["read", "capture", "input", "control", "authoring", "fixture", "destructive", "release"] },
+    "requires": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+    "session": { "enum": ["none", "optional", "required"] },
+    "input": { "type": "object" },
+    "output": { "type": "object" },
+    "examples": {
+      "type": "array", "minItems": 1,
+      "items": { "type": "object", "required": ["input"], "additionalProperties": false,
+        "properties": { "title": { "type": "string" }, "input": {}, "output": {}, "cli": { "type": "string" } } }
+    },
+    "errors": { "type": "array", "items": { "type": "string", "pattern": "^E_[A-Z_]+$" }, "uniqueItems": true },
+    "artifacts": { "type": "array", "items": { "type": "string" } },
+    "timeout_ms": { "type": "integer", "minimum": 1, "maximum": 86400000 },
+    "cancellable": { "type": "boolean" },
+    "idempotent": { "type": "boolean" },
+    "revisioned": { "type": "boolean" },
+    "cli": { "type": "object", "additionalProperties": false, "properties": { "positional": { "type": "array", "items": { "type": "string" } } } }
+  }
+}

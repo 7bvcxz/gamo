@@ -21,8 +21,8 @@ Rules for these and every later check
   `export_env.txt`, `web_smoke.json`).
 - A check that cannot fail is not a check: each gate ships with a control that must fail. The
   smoke and the baseline have one each (the two selftests); `export_baseline.sh` has none (its
-  failure path was read, not exercised), and neither selftest covers a failing *suite* — to be
-  added when Step 03 turns these into workspace checks.
+  failure path was read, not exercised), and neither selftest covers a failing *suite*. (Step 03's
+  workspace checks replace them for Studio's own use; the Step 00 tools stay as the baseline record.)
 - Exit code is the verdict; nothing is retried silently; "not measured" is written with its reason.
 - What each tool cannot see is listed in `tools/audit/README.md`.
 
@@ -35,6 +35,34 @@ re-runs them. What they established becomes tests in the steps that build it (CL
 ADAPTER_CONTRACT, ROADMAP §2): T-LOOP-EQUIV v2, T-ADP-ATTACH, T-ADP-REATTACH, T-CLK-HOLD,
 T-CLK-BARRIER, T-PHY-STEP and T-EFS-LINT in Step 07; T-CLK-NODROP provisional in 07, hardened in 09.
 
+## Step 03 — workspace, toolchain, discovery and isolation
+
+Run: `npm --prefix gamo-studio test` (unit, synthetic trees and throwaway git repositories; seconds)
+and `npm --prefix gamo-studio run test:integration` (real Godot and Chromium on this machine; one
+heavy job; about 15 s). Temporary folders go under `$GAMO_STUDIO_TEST_TMP` (else the OS temp dir)
+and are removed at exit unless `GAMO_STUDIO_KEEP_TMP=1`. The whole step is accepted from a clean
+checkout by `tools/acceptance/clean_checkout.sh <commit> <out-dir>`.
+
+| Test (file) | Protects | Fails when |
+|---|---|---|
+| `doctor: every check passes` (integration/workspace) | `gstudio doctor` reports platform, Node, Godot version **and binary SHA-256**, Web template hashes, the Playwright package pin and browser revisions, xvfb, Studio home, memory, and every discovery invariant | any check is not `pass` on this host |
+| `discovery: the real repository satisfies every invariant` (integration/workspace) | I1/I1b no Studio project at the top and Studio never a game; I2 the site build's keep-list (imported from `web/scripts/kept-dirs.mjs`) equals games + nested + engine; I3 the deploy loop equals the discovered games; I3b `deploy-web.sh` still has the loop Studio models; I4 no project at an unexpected depth; I19/I19b distinct `config/name` and custom user dirs (per-game save namespace); S1 Studio projects named "GAMO Studio …" | any invariant fails on the real checkout |
+| NEGATIVE invariants (unit/workspace) | a `gamo-studio/project.godot`, duplicate names, a misnamed Studio project, a project deeper inside a game, a rewritten deploy loop are each caught | the bad tree passes |
+| inventory determinism (unit/workspace) | same tree → same `inventory_sha256`, at any path; a renamed project changes it | hashes differ for equal trees or match for different ones |
+| adoption opt-in (unit/workspace) | a game is adopted only with `gamo-studio/adapters/<id>/studio.json`; Studio projects never | any other project is reported adopted |
+| runs, cleanup, size budget (unit/workspace) | run ids unique and sortable; private `HOME`/`XDG_*` per run; credential-like variables never reach the child env; Studio's own env untouched; `run.clean` removes only run folders, by count or oldest-first to a size budget | any of these |
+| T-ISO-TPL (unit/workspace) | export templates are a read-only Studio copy linked into each run; ordinary writes fail; a same-user chmod+write is detected by hash at the next provisioning and repaired; the machine's own templates are untouched | a write succeeds silently, tampering is not reported, or the real templates change |
+| T-ISO-HOME, T-ISO-CROSS (integration/isolation) | a real Godot process writing via `$HOME` lands in the run's private home; a write into ANOTHER game's user dir (on a fake real data home) is found and attributed to that game | the write reaches the real home, or the cross write is missed |
+| T-PROV-002 (unit/sessioncopy) | two copies of one commit from different worktrees have equal identity; dirty patch, touched import cache, another Godot binary, a fixture knob, a portrait viewport, SDK content, display server/renderer each change it; session paths are normalised out of the launch record; a file changed while copying aborts the copy; a tampered copy is detected | any of these |
+| session copy rules (unit/sessioncopy) | only export-included files are copied; symlinks are listed, never followed; the manifest is written outside `res://` | an excluded file, a followed link or a manifest inside the copy |
+| reference sandbox (integration/workspace) | `reference/sandbox` (depth 3, "GAMO Studio Reference Sandbox") builds on its own from a session copy: clean import, editor load, 120 headless frames, Web export, browser smoke (engine 4.7 up, > 8 colours, no console/page error, no off-machine request); Godot's user folder appears in the private data home; no real user folder changes | any step fails, the page is flat, or a real folder changes |
+| lease (unit/lease) | heavy-job slots are host-wide and exclusive across processes; dead or pid-recycled holders are reaped | two holders of one slot, or a dead holder blocks |
+| core (unit/core) | canonical JSON, path allowlist (traversal and symlink escape refused), run-id shape | any of these |
+| `tools/acceptance/clean_checkout.sh` | the step from a clean checkout: `bootstrap.sh` (npm ci from the lockfile + doctor), unit, integration, the inventory twice (equal), run commands incl. a `destructive` command refused without `--allow`, and a content-hash snapshot of every real user folder before and after | a step exits non-zero (see `steps.txt`) or the real folders changed |
+
+The registry kernel these commands run through (Step 04 subject) has its own unit tests
+(`unit/registry`, `unit/imports`); they are listed under Step 04 when that step is accepted.
+
 ## Not yet built
-Everything from Step 03 onward (workspace doctor, discovery invariants, registry conformance,
-gateway, CLI, reference project, clock, scheduler, …). See `architecture/ROADMAP.md`.
+Everything from Step 04 onward (registry conformance, gateway, CLI command set, SDK, clock, …).
+See `architecture/ROADMAP.md`.

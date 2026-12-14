@@ -7,3 +7,10 @@
 /.runs/
 /artifacts/
 *.log
+# Local secrets and machine-specific settings never belong here (the repository is public).
+.env
+.env.*
+*.secrets.*
+*.token
+# Reference/fixture Godot projects export into run folders, never into the tree.
+/reference/**/build/

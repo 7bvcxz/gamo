@@ -1,0 +1,9 @@
+{
+  "_doc": "Pinned toolchain for GAMO Studio. `gstudio doctor` compares the machine against this file. Change a pin only in a commit that also re-runs the Studio tests and the conformance suites.",
+  "godot": { "version": "4.7.stable.official.5b4e0cb0f", "export_templates": ["web_nothreads_debug.zip", "web_nothreads_release.zip"] },
+  "node": { "min_major": 22, "tested": "24.20.0" },
+  "playwright": { "version": "1.64.1", "chromium_revision": "1248", "headless_shell_revision": "1248" },
+  "xvfb_run": { "required_for": "rendered native sessions" },
+  "disk": { "min_free_gb_studio_home": 5 },
+  "memory": { "min_available_mb_for_heavy_job": 3000 }
+}

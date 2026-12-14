@@ -1,0 +1,23 @@
+{
+  "name": "@gamo/studio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GAMO Studio: command-first development, simulation and QA platform for the gamo games",
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "gstudio": "bin/gstudio"
+  },
+  "scripts": {
+    "test": "node --test --test-reporter=spec \"tests/unit/**/*.test.mjs\"",
+    "test:integration": "node --test --test-reporter=spec --test-concurrency=1 \"tests/integration/**/*.test.mjs\"",
+    "doctor": "node bin/gstudio doctor"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "playwright": "1.64.1"
+  }
+}

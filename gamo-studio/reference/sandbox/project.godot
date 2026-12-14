@@ -1,0 +1,26 @@
+; GAMO Studio reference sandbox. NOT a game: it lives at depth 3 under gamo-studio/, so neither
+; deploy-web.sh nor the site build sees it (architecture/ARCHITECTURE.md §3). Step 03 keeps it
+; tiny; Step 07 grows it into the reference vertical slice.
+config_version=5
+
+[application]
+
+config/name="GAMO Studio Reference Sandbox"
+config/version="0.1.0"
+run/main_scene="res://main.tscn"
+
+[display]
+
+window/size/viewport_width=640
+window/size/viewport_height=360
+window/stretch/mode="canvas_items"
+
+[physics]
+
+common/physics_ticks_per_second=60
+common/physics_jitter_fix=0.0
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

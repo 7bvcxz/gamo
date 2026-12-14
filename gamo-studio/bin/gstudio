@@ -1,0 +1,6 @@
+#!/usr/bin/env node
+// GAMO Studio CLI. Until the registry (Step 04) and the full CLI (Step 06) exist, this entry
+// point exposes the Step 03 workspace commands only. Output is JSON on stdout; diagnostics on
+// stderr; exit codes per ADR-0011 (0 ok, 1 failed, 2 usage).
+import { main } from '../src/cli/main.mjs';
+process.exitCode = await main(process.argv.slice(2));

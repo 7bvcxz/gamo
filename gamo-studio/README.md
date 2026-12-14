@@ -3,8 +3,32 @@
 An AI-native development, authoring, simulation, testing and QA platform for the games in this
 repository. Everything Studio owns lives in this folder.
 
-**Status: Step 00 (audit and baseline). No runtime, CLI or SDK exists yet.** What is here today is
-the evidence the design will be derived from, and the measurement tools that produced it.
+**Status: Step 03 (workspace).** Audit and baselines (Step 00), the frozen architecture and ADRs
+(Steps 01–02), and the workspace: pinned toolchain, `doctor`, project discovery with the
+repository's deploy invariants, explicit adoption opt-in, isolated runs and session copies with
+build identity, read-only export templates, and a tiny reference project. The commands run through
+the first version of the typed registry (its acceptance is Step 04). No gateway, SDK or clock yet
+(Steps 05–09).
+
+Platform: Linux is the only tested platform (process-group kill, `/proc` lease liveness and
+`statfs` are Linux-specific; `doctor` warns elsewhere). Paths inside Studio use `node:path`;
+project ids and inventory paths are repository-relative with `/`.
+
+## Quick start
+
+```bash
+gamo-studio/bootstrap.sh            # npm ci from the lockfile, then `gstudio doctor` (exit code = verdict)
+gamo-studio/bootstrap.sh --install-browsers   # if doctor reports the Playwright browsers missing
+gamo-studio/bin/gstudio --version
+gamo-studio/bin/gstudio inventory --invariants
+gamo-studio/bin/gstudio run.create --kind qa ; gamo-studio/bin/gstudio run.list
+gamo-studio/bin/gstudio run.clean --keep-last 20 --allow destructive
+npm --prefix gamo-studio test                 # unit tests
+npm --prefix gamo-studio run test:integration # real Godot + browser, on this machine
+```
+
+On this host set `GAMO_STUDIO_HOME` to a folder on `~/Workspace` (the large disk); runs, private
+data homes and artifacts go there.
 
 ## Rules of this folder
 
@@ -43,4 +67,14 @@ gamo-studio/
     baseline-data/     measured outputs of the tools below
     REVIEW_STEP00.md   the review of Step 00 by a separate agent context, and how each finding was resolved
   tools/audit/         baseline.sh, export_baseline.sh, census.sh, web_smoke.mjs, two selftests
+  bin/gstudio          CLI entry: every invocation is a registry command (doctor, inventory, run.*, registry.*)
+  bootstrap.sh         one-command setup
+  package.json, package-lock.json, toolchain.json   pinned Node deps and the machine pins doctor checks
+  src/core/            paths (allowlist), canonical JSON + sha256, run ids, process control
+  src/workspace/       discovery, invariants, doctor, studio home and runs, session copies
+  src/runtime/         Godot invocations, loopback web server, browser launch
+  reference/sandbox/   reference project (depth 3; grows into the Step 07 vertical slice)
+  src/registry/, src/features/, src/gateway/compose.mjs, src/cli/   typed registry and its commands (Step 04)
+  tests/unit/, tests/integration/, tests/helpers/
+  tools/acceptance/    clean_checkout.sh (Step 03 acceptance from a clean checkout), realdirs.mjs
 ```
