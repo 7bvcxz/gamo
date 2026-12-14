@@ -1,0 +1,65 @@
+# GAMO Studio SDK — integrating a game
+
+The SDK is one GDScript file, `godot/studio/runner.gd` (`class_name GamoStudioRunner`, version
+`0.2.0`), plus one **adapter** per game. Neither is ever part of a game's own files or its release
+build. Normative contracts: `../architecture/CLOCK_CONTRACT.md`, `../architecture/ADAPTER_CONTRACT.md`.
+
+## How Studio attaches to a game (no change to the game)
+
+- **Native**: Studio makes a session copy of a commit and starts
+  `godot --path <copy> [--fixed-fps R] --script <abs>/runner.gd`. The runner instances the game's main
+  scene, connects out to the gateway on loopback with a session token, and loads the adapter from
+  `GAMO_STUDIO_ADAPTER` (an absolute path outside the game).
+- **Web**: Studio builds a *QA* export from the session copy with exactly two additions —
+  `res://studio/runner.gd` + `res://studio/adapter.gd`, and `run/main_loop_type="GamoStudioRunner"`
+  in the copy's `project.godot`. The engine adds the main scene; the runner adopts it. Messages use a
+  `JavaScriptBridge` callback that only enqueues; requests run in the runner's own callbacks.
+- **Release builds never contain Studio.** The game's own export command (`./deploy-web.sh <game>`)
+  is unchanged. `packDiff` (`src/runtime/pck.mjs`, test T-WEB-PACKDIFF) proves a QA pack differs from
+  the release export of the same source only by `res://studio/**`, the main-loop setting, one class
+  cache entry and `res://studio/` uids.
+
+## Pinning the SDK
+
+A game's adapter manifest (`gamo-studio/adapters/<game>/studio.json`, contract
+`architecture/contracts/studio-manifest.schema.json`) declares `sdk_range` (e.g. `^0.2.0`). The
+gateway refuses a runner outside the range at the handshake (`E_VERSION`). The manifest also records
+`verified_source_tree_sha256`: sessions on any other source tree carry `conformance: stale` until
+`gstudio adapter.conform` passes again.
+
+## Writing an adapter
+
+An adapter is a `RefCounted` script with these methods (duck-typed; no Studio base class, no
+gameplay class to inherit):
+
+| Method | Returns | Contract |
+|---|---|---|
+| `attach(scene, ctx)` / `attached()` | — / bool | called at the runner's first MainLoop callback after `_ready`, again after every scene change |
+| `clock()` | int | the game's **own** tick or time counter (T-CLK-NODROP compares it with the scheduler) |
+| `hold()` | Array[String] | the game's hold reasons now (`[]` when running); declared in `hold_reasons` |
+| `barrier()` | String | `"scene_change_pending"` / `"deferred_rule_effect"` while the engine must resolve one first, else `""` |
+| `project(select)` | Dictionary | the read projection (`"all"` or a dotted path → `{value}`) |
+| `state_hash()` | String | SHA-256 of a canonical projection (sorted keys, snapped floats) |
+| `capabilities()` | Dictionary | modes and features offered |
+| `events_since(seq)` (optional) | Array | game events stamped with the game tick |
+| `before_tick()`, `seed_bypass(rule, on)` (optional, tests) | — | the seeded controls of T-LOOP-EQUIV v2 |
+
+The adapter reads the game only through the symbols listed under `seams` in its manifest
+(T-ADP-SYMBOLS). Every frame-loop site of the game (callbacks, signal wiring, deferred calls,
+awaits, timers, tweens, clock reads, I/O) must be classified in `frame_loop_inventory`
+(T-ADP-CENSUS). A game that uses engine physics runs in engine-fixed-step mode and must pass the
+eligibility lint (no wall-clock reads in rules, no `PROCESS_MODE_ALWAYS`, no tree pausing, …;
+T-EFS-LINT). `gstudio adapter.conformance --project <id>` runs the static checks.
+
+## What is not there yet (capability gaps, stated)
+
+- **Adapter-stepped exact mode** (games whose time is a counter Studio steps through a seam, e.g.
+  Quadrillion Corn) is specified (CLOCK_CONTRACT §1, §4–§5) and exercised with the first adopted
+  game (Steps 27–28); the reference uses engine physics, which only engine-fixed-step can step.
+- **Web speed** is bound by the browser's frame pacing (`requestAnimationFrame`): engine-fixed-step
+  on the Web measured 0.65–0.75× at "1×" on this host and cannot reach 10×/20×. Effective speed is
+  always reported; accelerated QA runs natively.
+- **Presentation binding** (AnimationPlayer/tween time under acceleration) is Step 10; snapshots are
+  Step 12; replay is Step 13.
+- The reference declares no game action commands, so T-ADP-ACTION-UI has nothing to compare on it;
+  it applies to each adopted game.

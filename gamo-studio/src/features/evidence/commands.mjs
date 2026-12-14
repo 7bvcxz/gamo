@@ -20,7 +20,8 @@ export function register(reg) {
     const rel = path.join('artifacts', 'frames', `seq-${Date.now()}`); const dir = path.join(runDir, rel); fs.mkdirSync(dir, { recursive: true });
     const r = await p.request(inp.session, 'capture.frames', { dir, count: inp.count ?? 10 }, { timeoutMs: 110000 });
     const artifacts = []; const frames = [];
-    for (const f of r.frames) {
+    for (const [i, f] of r.frames.entries()) {
+      if (f.png_base64) { f.path = path.join(dir, `frame-${String(i).padStart(6, '0')}.png`); fs.writeFileSync(f.path, Buffer.from(f.png_base64, 'base64'), { flag: 'wx' }); }   // Web: the gateway writes the bytes the runner sent
       const a = describeArtifact(f.path, { runDir, runId: run, kind: 'frame', frame: f.frame, tick: f.tick });
       if (a.sha256 !== f.sha256) throw new StudioError('E_RUNTIME', `frame ${f.frame}: the file is not what the runner wrote`, { runner: f.sha256, file: a.sha256 });
       fs.chmodSync(f.path, 0o444); artifacts.push(a);

@@ -88,17 +88,30 @@ var _ignore_barrier := false
 var _capture: Dictionary = {}
 var _trace: Dictionary = {}          # {every, rows}: observations after every Nth tick (T-LOOP-EQUIV v2)
 
+# --- Web binding (ADR-0003 option D): the page posts request lines into _js_in through a
+# JavaScriptBridge callback that only enqueues; they are handled in the runner's own callbacks,
+# the same execution point as natively. Replies leave through window.__gamoStudioBridge.emit.
+var _web := false
+var _web_cfg: Dictionary = {}
+var _js_in: Array[String] = []
+var _js_cb: JavaScriptObject = null
+var _js_bridge: JavaScriptObject = null
+
 func _initialize() -> void:
-	_token = OS.get_environment("GAMO_STUDIO_TOKEN")
-	OS.unset_environment("GAMO_STUDIO_TOKEN")      # game code cannot read the session token (Step 05 review L-05-4)
-	_test_hooks = OS.get_environment("GAMO_STUDIO_TEST_HOOKS") == "1"
-	_session = OS.get_environment("GAMO_STUDIO_SESSION")
+	_web = OS.has_feature("web")
+	if _web:
+		_web_init()
+	else:
+		_token = OS.get_environment("GAMO_STUDIO_TOKEN")
+		OS.unset_environment("GAMO_STUDIO_TOKEN")      # game code cannot read the session token (Step 05 review L-05-4)
+		_test_hooks = OS.get_environment("GAMO_STUDIO_TEST_HOOKS") == "1"
+		_session = OS.get_environment("GAMO_STUDIO_SESSION")
 	_rate = int(Engine.physics_ticks_per_second)
-	var mode := OS.get_environment("GAMO_STUDIO_MODE")
+	var mode := _cfg("GAMO_STUDIO_MODE", "mode")
 	if mode != "":
 		_mode = mode
-	if OS.get_environment("GAMO_STUDIO_TEST_ATTACH_FRAME") != "":
-		_attach_frame_override = int(OS.get_environment("GAMO_STUDIO_TEST_ATTACH_FRAME"))
+	if _cfg("GAMO_STUDIO_TEST_ATTACH_FRAME", "attach_frame") != "":
+		_attach_frame_override = int(_cfg("GAMO_STUDIO_TEST_ATTACH_FRAME", "attach_frame"))
 	var port := int(OS.get_environment("GAMO_STUDIO_PORT"))
 	if current_scene == null:
 		var main_path: String = ProjectSettings.get_setting("application/run/main_scene", "")
@@ -108,19 +121,46 @@ func _initialize() -> void:
 				var game := packed.instantiate()
 				root.add_child(game)
 				current_scene = game
-	_load_adapter(OS.get_environment("GAMO_STUDIO_ADAPTER"))
+	_load_adapter(_cfg("GAMO_STUDIO_ADAPTER", "adapter"))
 	if _mode != "realtime":
 		paused = true                    # nothing runs before the first due tick
 	RenderingServer.frame_post_draw.connect(_on_post_draw)
 	_last_link_ms = Time.get_ticks_msec()
 	_anchor_us = Time.get_ticks_usec()
 	_last_iter_us = _anchor_us
+	if _web:
+		print("STUDIO runner %s (web) session %s mode %s" % [SDK_VERSION, _session, _mode])
+		return
 	if port <= 0 or _token == "":
 		printerr("STUDIO runner: GAMO_STUDIO_PORT/GAMO_STUDIO_TOKEN missing; quitting")
 		quit(4)
 		return
 	_tcp.connect_to_host("127.0.0.1", port)
 	print("STUDIO runner %s session %s mode %s connecting to 127.0.0.1:%d" % [SDK_VERSION, _session, _mode, port])
+
+## A setting from the environment natively, from window.__gamoStudio on the Web.
+func _cfg(env_name: String, key: String) -> String:
+	if _web:
+		return str(_web_cfg.get(key, "")) if _web_cfg.get(key) != null else ""
+	return OS.get_environment(env_name)
+
+func _web_init() -> void:
+	var raw: Variant = JavaScriptBridge.eval("JSON.stringify(window.__gamoStudio || {})", true)
+	var cfg: Variant = JSON.parse_string(str(raw))
+	_web_cfg = cfg if cfg is Dictionary else {}
+	_token = str(_web_cfg.get("token", ""))
+	_session = str(_web_cfg.get("session", ""))
+	_test_hooks = bool(_web_cfg.get("test_hooks", false))
+	JavaScriptBridge.eval("window.__gamoStudioRunner = window.__gamoStudioRunner || {}", true)
+	_js_cb = JavaScriptBridge.create_callback(_on_js_post)
+	var holder: JavaScriptObject = JavaScriptBridge.get_interface("__gamoStudioRunner")
+	holder.post = _js_cb
+	_js_bridge = JavaScriptBridge.get_interface("__gamoStudioBridge")
+
+## The JavaScript side only enqueues; nothing runs here (ADR-0003 Web binding).
+func _on_js_post(args: Array) -> void:
+	if args.size() > 0:
+		_js_in.append(str(args[0]))
 
 func _load_adapter(path: String) -> void:
 	if path == "":
@@ -412,6 +452,19 @@ func _on_post_draw() -> void:
 		return
 	var img := root.get_texture().get_image()
 	var frame := Engine.get_frames_drawn()
+	if _web and img != null:
+		# wasm cannot write host files: the PNG travels as base64 and the gateway writes and hashes it
+		var png := img.save_png_to_buffer()
+		var hc := HashingContext.new()
+		hc.start(HashingContext.HASH_SHA256)
+		hc.update(png)
+		_capture["got"].append({"png_base64": Marshalls.raw_to_base64(png), "sha256": hc.finish().hex_encode(), "frame": str(frame), "tick": str(_executed), "game_clock": str(_adapter.clock()) if _attached_scene else null, "width": img.get_width(), "height": img.get_height()})
+		if _capture["got"].size() >= int(_capture["count"]):
+			var wid: String = _capture["id"]
+			var wgot: Array = _capture["got"]
+			_capture = {}
+			_ok(wid, {"frames": wgot})
+		return
 	var path := "%s/frame-%06d.png" % [_capture["dir"], int(_capture["got"].size())]
 	if img == null or img.save_png(path) != OK:
 		var id0: String = _capture["id"]
@@ -428,6 +481,16 @@ func _on_post_draw() -> void:
 # ------------------------------------------------------------------ link and requests
 
 func _link() -> void:
+	if _web:
+		_last_link_ms = Time.get_ticks_msec()
+		if _state == "connecting":
+			_send({"type": "hello", "protocol": PROTOCOL, "sdk": SDK_VERSION, "token": _token,
+				"adapter": {"id": "none" if _adapter == null else "loaded", "version": "0.0.0", "game_commit": str(_web_cfg.get("game_commit", ""))},
+				"runtime": "web", "engine": Engine.get_version_info().string, "capabilities": ["ping", "probe", "capture.frames", "clock", "input", "state", "quit"]})
+			_state = "hello_sent"
+		while not _js_in.is_empty():
+			_handle(_js_in.pop_front())
+		return
 	_tcp.poll()
 	var status := _tcp.get_status()
 	if status == StreamPeerTCP.STATUS_CONNECTED:
@@ -444,6 +507,8 @@ func _link() -> void:
 		_state = "lost"
 
 func _watchdog() -> bool:
+	if _web:
+		return false                     # the page is the session: closing it ends the game
 	if Time.get_ticks_msec() - _last_link_ms > WATCHDOG_MS and _state != "closing":
 		print("STUDIO runner: watchdog: no gateway link for %d ms; quitting" % WATCHDOG_MS)
 		_shutdown(3)
@@ -592,7 +657,7 @@ func _clock_set(id: String, args: Dictionary) -> void:
 	_ok(id, _clock_view())
 
 func _fixed_fps() -> bool:
-	return OS.get_cmdline_args().has("--fixed-fps") or OS.get_environment("GAMO_STUDIO_FIXED_FPS") != ""
+	return OS.get_cmdline_args().has("--fixed-fps") or OS.get_environment("GAMO_STUDIO_FIXED_FPS") != "" or bool(_web_cfg.get("fixed_fps", false))
 
 func _clock_advance(id: String, args: Dictionary) -> void:
 	if not _advance.is_empty():
@@ -676,7 +741,8 @@ func _probe() -> Dictionary:
 		"rendering_driver": RenderingServer.get_current_rendering_driver_name(),
 		"user_data_dir": OS.get_user_data_dir(), "requests": _requests, "malformed": _malformed,
 		"physics_ticks_per_second": Engine.physics_ticks_per_second, "adapter": _adapter != null, "adapter_error": _adapter_error,
-		"mode": _mode, "fixed_fps": _fixed_fps(),
+		"mode": _mode, "fixed_fps": _fixed_fps(), "web": _web,
+		"game_scenes": root.get_children().filter(func(n: Node) -> bool: return n.scene_file_path != "").size(),
 	}
 
 func _capture_one(id: String, path: String) -> void:
@@ -721,6 +787,10 @@ func _event(kind: String, data: Dictionary) -> void:
 	_send({"type": "evt", "seq": str(_seq), "event": kind, "frame": str(_frames), "data": data})
 
 func _send(msg: Dictionary) -> void:
+	if _web:
+		if _js_bridge != null:
+			_js_bridge.emit(JSON.stringify(msg))
+		return
 	if _tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 		return
 	_tcp.put_data((JSON.stringify(msg) + "\n").to_utf8_buffer())

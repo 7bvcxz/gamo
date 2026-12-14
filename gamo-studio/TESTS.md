@@ -129,10 +129,10 @@ generated: `npm --prefix gamo-studio run docs`.
 | terminal: verified files, vanished gateway (integration/cli) | `artifact.get --output` writes the frame only after its bytes hash to the descriptor; when the daemon is killed mid-command the CLI answers `E_SESSION` ("the daemon closed the connection"), exit 5, at once; the session dies with its gateway | a hang, an unverified file, or a survivor |
 | review fixes (unit/cli06, integration/cli) | batch budget bounds each step; logged dry runs stay dry; batch reports stay within the result bound; a replayed session log maps old ids to new and stops what a failed replay started; `--output` errors, `--ndjson` on parse errors and repeated keys are envelopes | any of these |
 
-## Step 07 — SDK, adapter and reference vertical slice (native part)
+## Step 07 — SDK, adapter and reference vertical slice
 
-Run: unit (`unit/sdk07`) and `node --test --test-concurrency=1 tests/integration/slice.test.mjs`
-(real Godot sessions of the reference slice, headless and rendered; about 4 minutes).
+Run: unit (`unit/sdk07`) and `node --test --test-concurrency=1 tests/integration/slice.test.mjs tests/integration/web.test.mjs`
+(real Godot sessions of the reference slice — headless, rendered and Web; about 5 minutes). Integration guide: `sdk/README.md`.
 
 | Test | Protects | Fails when |
 |---|---|---|
@@ -147,6 +147,10 @@ Run: unit (`unit/sdk07`) and `node --test --test-concurrency=1 tests/integration
 | T-RUN-EXIT | four sessions exit 0 with no engine error or leak | an error or leak in a log |
 | T-ADP-DRIFT, adapter.conform | an unverified tree labels results `conformance: stale`; static and live conformance pass; a dry run records nothing; a wrong revision is `E_REVISION` | — |
 | static conformance (unit/sdk07) | census fully classified (a planted rule is caught); each lint pattern refused; adapter seams; names; the SDK declares only `GamoStudioRunner` | a planted defect passes |
+| Web slice / 07b (integration/web) | the QA build in Chromium: one game scene (the runner adopts the engine's), attach at clock 0, p95 round trip ≤ 80 ms (17 ms measured), the same state hash as natively after the same inputs, 10 consecutive frames written by the gateway from the runner's PNG bytes, no console or page error, no off-machine request, the loaded pack = the QA build | any of these |
+| T-WEB-CACHE (integration/web) | a second Web session of the same source reuses the QA build | a rebuild |
+| T-WEB-PACKDIFF (integration/web) | the QA pack and a release export of the same session copy differ only by `res://studio/**`, `run/main_loop_type`, one class-cache entry and `res://studio/` uids; a changed game file in the QA project is caught | an unexplained difference passes |
+| Web execution point (integration/web; Step 05 BLOCKER) | `window.__gamoStudioRunner.post` returns without answering: the JavaScript callback only enqueues, the runner answers from its own frame | an answer inside the JavaScript call |
 
 
 ## Not yet built

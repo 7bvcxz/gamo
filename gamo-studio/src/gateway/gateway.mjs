@@ -16,6 +16,8 @@ import { StudioError } from '../core/errors.mjs';
 import { killGroup } from '../core/proc.mjs';
 import { REPO_ROOT, STUDIO_ROOT } from '../core/paths.mjs';
 import { NativeSession, RUNNER } from '../runtime/native.mjs';
+import { WebSession } from '../runtime/websession.mjs';
+import { qaBuild } from '../runtime/webqa.mjs';
 import { importProject } from '../runtime/godot.mjs';
 import { DEFAULT_CEILING } from '../registry/registry.mjs';
 
@@ -148,10 +150,12 @@ export class Gateway {
       try { s.copy = makeSessionCopy({ repo: this.repo, gamePath: project.path, commit, dest: copyDir, includeDirty: include_dirty }); }
       catch (e) { throw new StudioError('E_RUNTIME', `session copy of ${project.path} at ${commit} failed: ${String(e.message).split('\n')[0]}`, { commit, include_dirty }); }
       signal.throwIfAborted();
-      progress('import', {});
-      const imp = await this.#heavy(`import-${id}`, (track) => importProject(run, copyDir, { heavy: false, signal, onSpawn: track }), signal);
-      signal.throwIfAborted();
-      if (!imp.ok) throw new StudioError('E_RUNTIME', `import of the session copy failed: ${imp.first_error ?? 'exit ' + imp.exit_code}`, imp);
+      if (runtime !== 'web') {
+        progress('import', {});
+        const imp = await this.#heavy(`import-${id}`, (track) => importProject(run, copyDir, { heavy: false, signal, onSpawn: track }), signal);
+        signal.throwIfAborted();
+        if (!imp.ok) throw new StudioError('E_RUNTIME', `import of the session copy failed: ${imp.first_error ?? 'exit ' + imp.exit_code}`, imp);
+      }
       progress('launch', { runtime });
       const adapter = adapterFor(project, this.repo);
       if (mode !== 'realtime') {
@@ -163,12 +167,23 @@ export class Gateway {
       s.mode = mode; s.adapter = adapter;
       // drift (ADAPTER_CONTRACT §6): the adapter was verified on one source tree; another tree makes every result "stale"
       s.conformance = !adapter ? 'none' : (adapter.manifest?.verified_source_tree_sha256 === s.copy.source_tree_sha256 ? 'verified' : 'stale');
-      s.native = new NativeSession({ id, run, copyDir, runtime, viewport, extraEnv: fixture_env, gameCommit: s.copy.source.commit, mode,
-        fixedFps: mode === 'realtime' && !fixed_fps ? null : project.physics_ticks_per_second, adapter: adapter?.script ?? null });
+      const fixedFps = mode === 'realtime' && !fixed_fps ? null : project.physics_ticks_per_second;
+      if (runtime === 'web') {
+        // the Web QA build: the session copy + res://studio/ + main_loop_type; cached by identity (T-WEB-CACHE)
+        progress('qa-build', {});
+        try { s.build = await qaBuild({ home: this.home, run, copyDir, sourceTreeSha256: s.copy.source_tree_sha256, runnerFile: RUNNER, adapterFile: adapter?.script ?? null, engine: engineIdentity(), signal }); }
+        catch (e) { throw new StudioError('E_RUNTIME', `Web QA build failed: ${e.message}`, e.details); }
+        signal.throwIfAborted();
+        const extra = Object.keys(fixture_env);
+        if (extra.some((k) => k !== 'GAMO_STUDIO_TEST_HOOKS' && k !== 'GAMO_STUDIO_TEST_ATTACH_FRAME')) throw new StudioError('E_UNSUPPORTED', 'Web sessions take no game environment knobs (a page has no environment)', { fixture_env: extra });
+        s.native = new WebSession({ id, build: s.build, mode, fixedFps, viewport, testHooks: fixture_env.GAMO_STUDIO_TEST_HOOKS === '1', gameCommit: s.copy.source.commit });
+      } else {
+        s.native = new NativeSession({ id, run, copyDir, runtime, viewport, extraEnv: fixture_env, gameCommit: s.copy.source.commit, mode, fixedFps, adapter: adapter?.script ?? null });
+      }
       const abort = () => s.native.stop({ graceMs: 0 });
       signal.addEventListener('abort', abort, { once: true });
       // a rendered launch (Xvfb + renderer start-up) is a heavy job until the runner is ready (Step 05 review)
-      try { if (runtime === 'native-rendered') await this.#heavy(`launch-${id}`, () => s.native.start(), signal); else await s.native.start(); }
+      try { if (runtime !== 'native-headless') await this.#heavy(`launch-${id}`, () => s.native.start(), signal); else await s.native.start(); }
       finally { signal.removeEventListener('abort', abort); }
       signal.throwIfAborted();
       this.lease.acquire('session', id, { run: run.id, child: { pid: s.native.pid, start: processStart(s.native.pid), marker: run.dir } });
@@ -177,13 +192,15 @@ export class Gateway {
       s.identity = buildIdentity({ copy: s.copy, engine: engineIdentity(), sdk: sdkIdentity(), adapterManifestSha256: s.adapter?.manifest_sha256 ?? null,
         launch: normaliseLaunch(s.native.launch.argv, fixture_env, { '<run>': run.dir, '<sdk>': SDK_DIR }),
         display: { viewport: runtime === 'native-rendered' ? viewport : null, runtime },
-        runtime: { display_server: probe.display_server, rendering_driver: probe.rendering_driver, browser: null } });
+        runtime: { display_server: probe.display_server, rendering_driver: probe.rendering_driver, browser: runtime === 'web' ? { name: 'chromium', version: s.native.browserVersion } : null },
+        pack: runtime === 'web' ? { sha256: s.build.pck_sha256, loaded_sha256: s.native.record.pck_sha256, shell: 'default (args from the page)' } : null });
+      if (runtime === 'web' && s.native.record.pck_sha256 !== s.build.pck_sha256) throw new StudioError('E_RUNTIME', 'the page loaded a pack that is not the QA build', { built: s.build.pck_sha256, loaded: s.native.record.pck_sha256 });
       // privileged grants are recorded with the session (review L9): the caller's ceiling and the fixture knobs
       fs.writeFileSync(path.join(run.dir, 'session.json'), JSON.stringify({ session: id, project: pid, identity: s.identity, launch: s.native.launch, hello: { ...s.native.hello, token: '<redacted>' }, probe,
         grants: { ceiling: ctx.ceiling ?? DEFAULT_CEILING, fixture_env: Object.keys(fixture_env) } }, null, 1));
       s.state = 'ready'; s.native.on('exit', () => { s.state = s.native.state; this.lease.release(id); });
       progress('ready', { pid: s.native.pid }); done();
-      return { ...this.view(s), user_data_dir: probe.user_data_dir, display_server: probe.display_server, source: s.copy.source.commit, source_tree_sha256: s.copy.source_tree_sha256 };
+      return { ...this.view(s), ...(s.build ? { qa_build: { key: s.build.key, cache: s.build.cache, pck_sha256: s.build.pck_sha256 } } : {}), user_data_dir: probe.user_data_dir, display_server: probe.display_server, source: s.copy.source.commit, source_tree_sha256: s.copy.source_tree_sha256 };
     } catch (e) {
       await s.native?.stop({ graceMs: 0 }).catch(() => {});
       this.lease.release(id); s.state = stopper.signal.aborted ? 'stopped' : 'failed'; finishRun(run.dir); done();

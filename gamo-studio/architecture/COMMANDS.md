@@ -522,7 +522,7 @@ side effect **control** · timeout 300000 ms · cancellable · runs in the daemo
 | Input | Type | Required | Description |
 |---|---|---|---|
 | `--project` | string | yes | project id from workspace.inventory |
-| `--runtime` | "native-headless" \| "native-rendered" |  |  |
+| `--runtime` | "native-headless" \| "native-rendered" \| "web" |  | web = a Web QA build in Studio's pinned Chromium (Step 07b) |
 | `--commit` | string |  |  |
 | `--include-dirty` | boolean |  |  |
 | `--viewport` | string |  |  |
