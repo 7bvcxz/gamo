@@ -109,7 +109,13 @@ var _draw_hz := 0                    # rendered sessions: draw at most this many
 var _last_draw_us := 0
 var _frames_skipped := 0
 var _audio_policy := "auto"          # auto: mute the master bus above 1x (no voice storm, no pitch-shifted claim); mute; play
-var _audio_muted := false
+var _audio_muted := false            # Studio holds the master bus muted (its own state, not the game's)
+var _audio_game_mute := false        # the game's master-bus mute when Studio muted it
+var _audible_unpaced := 0            # ticks run with sound on while not at real time (Step 10 review H-1: stays 0 under auto)
+var _src_tick := -1                  # the tick the last drawn frame showed, and the first drawn frame that showed it
+var _src_frame := -1                 # (source frame id of every captured frame; Step 10 review M-5)
+var _pres_cond := {}                 # conditions of the by-construction presentation claim (Step 10 review M-1, M-2)
+var _gpu_draw_skipped := 0           # frames not drawn while GPU particles existed: they advance on drawn frames
 var _step_budget := 0                # step mode: ticks still to run for the current advance
 var _advance: Dictionary = {}        # pending time.advance {id, until, max, start, done_ticks}
 var _inputs: Array = []              # [{tick, seq, kind, action, pressed, value, frames}]
@@ -335,9 +341,11 @@ func _guard_off() -> String:
 
 func _process(_delta: float) -> bool:
 	_frames += 1
-	if _quit_at_frame >= 0 and _frames >= _quit_at_frame:
+	if _quit_at_frame >= 0 and _frames >= _quit_at_frame and Time.get_ticks_usec() >= _quit_after_us:
 		quit(0)
 		return true
+	if _quit_at_frame >= 0:
+		OS.delay_usec(2000)              # closing: no spin while the mixer lets go
 	_link()
 	if _adapter != null and _attached_scene != null:
 		_after_tick()
@@ -358,6 +366,7 @@ func _process(_delta: float) -> bool:
 ## the physics step (here) as just-pressed in the next frame — so the edge lands exactly on tick T in
 ## every mode, and never in an iteration that runs no tick (measured: Step 07 order probe).
 var _pending_realtime := false
+var _quit_after_us := 0
 
 func _predecide() -> void:
 	if _adapter == null or _attached_scene == null or _state == "closing":
@@ -366,6 +375,9 @@ func _predecide() -> void:
 		_pending_realtime = false
 		_mode = "realtime"
 		paused = false
+		PhysicsServer2D.set_active(true)
+		PhysicsServer3D.set_active(true)
+		_apply_audio_policy()              # leaving Studio's clock gives the sound back as the game had it (review M-6)
 	if _mode == "realtime":
 		if _adapter.attached() and (_adapter.barrier() == "" or _ignore_barrier):
 			# not into a barrier frame: its edge would expire before the tick (review H-3); while held, only what can end the hold
@@ -383,15 +395,15 @@ func _predecide() -> void:
 	if _mode == "engine-fixed-step":
 		_check_overrun()                   # before anything is committed: a tripped bound stops the clock at this boundary
 	if not _adapter.attached():
-		paused = _mode != "realtime"       # between scenes: nothing is committed until the next scene is attached
 		_committed = false
+		_gate(false)                       # between scenes: nothing is committed until the next scene is attached
 		return
 	# a pending barrier or a hold that began in this iteration's tick means the next iteration runs
 	# no tick: commit nothing and keep the next tick's gesture edges for the iteration that runs it
 	# (a tap at the first tick after a scene change was lost before; review H-3)
 	if _adapter.barrier() != "" and not _ignore_barrier:
 		_committed = false
-		paused = true
+		_gate(false)
 		return
 	var fresh_hold: Array = [] if _ignore_hold else _adapter.hold()
 	var will := false
@@ -412,7 +424,17 @@ func _predecide() -> void:
 	elif not _held_reasons.is_empty() or not fresh_hold.is_empty() or _env_frames_left > 0:
 		_apply_inputs(_executed + 1, true)   # while held, what can end the hold (environment inputs, hold actions) still arrives
 	_committed = will
-	paused = not will
+	_gate(will)
+
+## The iteration's own idle phase runs (nodes' _process, idle tweens, AnimationPlayers, CPU particles)
+## exactly when a tick ran in this iteration, so every frame shows one tick in all its consumers; the
+## next tick's physics needs an active physics server for the query flush at the start of the next
+## iteration (Area2D signals of this tick), so the server's activity follows the commit. Before Step 10's
+## review the whole tree followed the commit, and idle consumers drew one tick ahead while running (B-1).
+func _gate(will: bool) -> void:
+	paused = not _tick_ran
+	PhysicsServer2D.set_active(will)
+	PhysicsServer3D.set_active(will)
 
 # ------------------------------------------------------------------ attach (CLOCK_CONTRACT §2, ADAPTER_CONTRACT §2)
 
@@ -429,10 +451,12 @@ func _attach_if_needed() -> void:
 		return
 	var first := _attach_count == 0
 	_adapter.attach(scene, {"session": _session, "rate": _rate})
+	_apply_audio_policy()
 	var caps: Dictionary = _adapter.capabilities() if _adapter.has_method("capabilities") else {}
 	_hold_actions = caps.get("hold_actions", [])
 	_attached_scene = scene
 	_attach_count += 1
+	_scan_presentation()
 	if first:
 		_attach_us = Time.get_ticks_usec()
 		_last_iter_us = _attach_us
@@ -454,6 +478,39 @@ func _attach_if_needed() -> void:
 			_event("reattach_clock_jump", {"was": expect, "now": c, "tick": str(_executed)})
 	_last_clock = _adapter.clock()
 	_event("attached", {"scene": scene.scene_file_path, "count": _attach_count, "game_clock": _adapter.clock()})
+
+## What the by-construction presentation claim needs (PRESENTATION.md §1): particles with a fixed seed,
+## no physics interpolation, and GPU particles drawn every tick (they advance on drawn frames, so a draw
+## cap or skipped frames move them off their tick). Scanned at attach and before each capture; a game that
+## breaks a condition is told (session.verdict, capture.frames) instead of being trusted (review M-1, M-2).
+func _scan_presentation() -> void:
+	var unseeded: Array = []
+	var gpu := 0
+	var stack: Array = [root]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is GPUParticles2D or n is GPUParticles3D:
+			gpu += 1
+			if not bool(n.get("use_fixed_seed")):
+				unseeded.append(str(root.get_path_to(n)))
+		elif n is CPUParticles2D or n is CPUParticles3D:
+			if not bool(n.get("use_fixed_seed")):
+				unseeded.append(str(root.get_path_to(n)))
+		for c in n.get_children():
+			stack.append(c)
+	_pres_cond = {"unseeded_particles": unseeded, "gpu_particles": gpu, "physics_interpolation": bool(physics_interpolation)}
+
+func _presentation_exact() -> Dictionary:
+	var reasons: Array = []
+	if not (_pres_cond.get("unseeded_particles", []) as Array).is_empty():
+		reasons.append("unseeded_particles")
+	if bool(_pres_cond.get("physics_interpolation", false)):
+		reasons.append("physics_interpolation")
+	if _gpu_draw_skipped > 0:
+		reasons.append("gpu_particles_skipped_draws")
+	if _mode == "realtime":
+		reasons.append("realtime")
+	return {"exact": reasons.is_empty(), "reasons": reasons, "conditions": _pres_cond, "gpu_draw_skipped": _gpu_draw_skipped}
 
 # ------------------------------------------------------------------ scheduler
 
@@ -511,6 +568,8 @@ func _decide_tick() -> void:
 		if _step_budget > 0 and (_mode == "step" or _studio_paused):
 			_step_budget -= 1
 		_tick_ran = true
+		if not _audio_muted and not _real_time():
+			_audible_unpaced += 1
 		if _seed_skip_tick == _executed and _mode != "realtime":
 			paused = true                # NODROP control: count the tick but do not run it
 			return
@@ -591,6 +650,8 @@ func _gate_draw() -> void:
 		_last_draw_us = now
 	else:
 		_frames_skipped += 1
+		if int(_pres_cond.get("gpu_particles", 0)) > 0:
+			_gpu_draw_skipped += 1
 
 func _count_held(reasons: Array) -> void:
 	if _held_reasons.is_empty():
@@ -723,6 +784,7 @@ func _complete_advance() -> void:
 		res["until_met_at_tick"] = str(_advance["until_met_at_tick"])
 	_advance = {}
 	_step_budget = 0
+	_apply_audio_policy()
 	_ok(id, res)
 
 func _pace() -> void:
@@ -732,7 +794,10 @@ func _pace() -> void:
 		var next_due_us := _anchor_us + int(ceil(float(_exec_since_anchor + 1) * _speed_den * 1000000.0 / (_rate * _speed_num)))
 		var wait := next_due_us - now
 		if wait > 0:
-			OS.delay_usec(mini(wait, 4000))
+			# sleep until the next due tick (up to 20 ms): at 1x every iteration then runs a tick, so the tree
+			# is not paused between ticks and sound plays in wall time (Step 10 review H-2). Requests are read
+			# once per iteration: a read waits at most one tick.
+			OS.delay_usec(mini(wait, 20000))
 	elif (_mode == "step" or _studio_paused) and _advance.is_empty() and _capture.is_empty():
 		OS.delay_usec(2000)
 	elif _mode != "realtime" and not _held_reasons.is_empty() and _env_frames_left == 0:
@@ -783,7 +848,8 @@ func _clock_view() -> Dictionary:
 		"debt_ticks": str(_debt), "debt_rebased_ticks_total": str(_debt_rebased_total), "effective_speed": snappedf(eff, 0.001),
 		"clock_mismatches": _mismatches, "hidden_ticks": _hidden_ticks, "reattach_jumps": _reattach_jumps, "game_clock_at_attach": str(_game_clock0), "uncommitted": _uncommitted, "late_inputs": _late_inputs,
 		"overrun": {"policy": _overrun, "debt_bound_ticks": _bound(), "bound_set": _debt_bound > 0, "degraded": _degraded, "tripped_at_tick": str(_overrun_tripped) if _overrun_tripped >= 0 else null, "load_us": _load_us},
-		"audio": {"policy": _audio_policy, "master_muted": _audio_muted},
+		"audio": {"policy": _audio_policy, "master_muted": _audio_muted, "bus_muted": AudioServer.is_bus_mute(0), "audible_unpaced_ticks": _audible_unpaced},
+		"presentation": _presentation_exact(),
 		"render": {"draw_hz": _draw_hz, "frames_drawn": str(Engine.get_frames_drawn()), "frames_skipped": _frames_skipped, "iterations": str(_frames)}, "barriers": _barriers, "attached": _attached_scene != null, "attach_count": _attach_count,
 		"attach_refused": _attach_refused, "scene": current_scene.scene_file_path if current_scene else "",
 		"pending_inputs": _inputs.size(),
@@ -851,22 +917,25 @@ func _schedule(e: Dictionary) -> void:
 # ------------------------------------------------------------------ capture (frames read inside the engine after frame_post_draw)
 
 func _on_post_draw() -> void:
+	var frame := Engine.get_frames_drawn()
+	if _executed != _src_tick:
+		_src_tick = _executed
+		_src_frame = frame
 	if _capture.is_empty():
 		return
 	var img := root.get_texture().get_image()
-	var frame := Engine.get_frames_drawn()
 	if _web and img != null:
 		# wasm cannot write host files: the PNG travels as base64 and the gateway writes and hashes it
 		var png := img.save_png_to_buffer()
 		var hc := HashingContext.new()
 		hc.start(HashingContext.HASH_SHA256)
 		hc.update(png)
-		_capture["got"].append({"png_base64": Marshalls.raw_to_base64(png), "sha256": hc.finish().hex_encode(), "frame": str(frame), "tick": str(_executed), "game_clock": str(_adapter.clock()) if _attached_scene else null, "width": img.get_width(), "height": img.get_height()})
+		_capture["got"].append({"png_base64": Marshalls.raw_to_base64(png), "sha256": hc.finish().hex_encode(), "frame": str(frame), "source_frame": str(_src_frame), "tick": str(_executed), "game_clock": str(_adapter.clock()) if _attached_scene else null, "width": img.get_width(), "height": img.get_height()})
 		if _capture["got"].size() >= int(_capture["count"]):
 			var wid: String = _capture["id"]
 			var wgot: Array = _capture["got"]
 			_capture = {}
-			_ok(wid, {"frames": wgot})
+			_ok(wid, {"frames": wgot, "presentation": _presentation_exact()})
 		return
 	var path := "%s/frame-%06d.png" % [_capture["dir"], int(_capture["got"].size())]
 	if img == null or img.save_png(path) != OK:
@@ -874,12 +943,12 @@ func _on_post_draw() -> void:
 		_capture = {}
 		_err(id0, "E_RUNTIME", "could not read or save the frame")
 		return
-	_capture["got"].append({"path": path, "sha256": FileAccess.get_sha256(path), "frame": str(frame), "tick": str(_executed), "game_clock": str(_adapter.clock()) if _attached_scene else null, "width": img.get_width(), "height": img.get_height()})
+	_capture["got"].append({"path": path, "sha256": FileAccess.get_sha256(path), "frame": str(frame), "source_frame": str(_src_frame), "tick": str(_executed), "game_clock": str(_adapter.clock()) if _attached_scene else null, "width": img.get_width(), "height": img.get_height()})
 	if _capture["got"].size() >= int(_capture["count"]):
 		var id: String = _capture["id"]
 		var got: Array = _capture["got"]
 		_capture = {}
-		_ok(id, {"frames": got})
+		_ok(id, {"frames": got, "presentation": _presentation_exact()})
 
 # ------------------------------------------------------------------ link and requests
 
@@ -989,6 +1058,7 @@ func _request(m: Dictionary) -> void:
 			elif not _capture.is_empty():
 				_err(id, "E_SESSION", "a capture is already running")
 			else:
+				_scan_presentation()   # a node added since attach (a spawned emitter) is part of the claim too
 				_capture = {"id": id, "dir": String(args.get("dir", "")), "count": clampi(int(args.get("count", 10)), 1, 600), "got": []}
 		"clock.state":
 			if _need_adapter(id): _ok(id, _clock_view())
@@ -1132,12 +1202,23 @@ func _clock_set(id: String, args: Dictionary) -> void:
 ## and stays in the event trace; the sound itself plays in wall time. Above 1x "auto" mutes the master
 ## bus — Studio never pitch-shifts or time-stretches, and 20 times the triggers per wall second would be
 ## a voice storm. "play" keeps the sound (it overlaps); "mute" always mutes.
+## Ticks run at real time: the game's own driver, or engine-fixed-step at exactly 1x outside time.step.
+func _real_time() -> bool:
+	return _mode == "realtime" or (_mode == "engine-fixed-step" and not _speed_max and _speed_num == _speed_den and _step_budget <= 0)
+
 func _apply_audio_policy() -> void:
-	var fast := _mode != "realtime" and (_speed_max or _speed_num > _speed_den)
-	var mute := _audio_policy == "mute" or (_audio_policy == "auto" and fast)
-	if mute != _audio_muted:
-		AudioServer.set_bus_mute(0, mute)
-		_audio_muted = mute
+	# "auto" plays sound only where ticks run at real time: realtime, and engine-fixed-step at exactly 1x
+	# not inside time.step; step mode, time.step and max run ticks unpaced (hundreds of x), other speeds
+	# would chop or crowd the sound (Step 10 review H-1: step mode ran 496 triggers/s unmuted)
+	var mute := _audio_policy == "mute" or (_audio_policy == "auto" and not _real_time())
+	if mute == _audio_muted:
+		return
+	if mute:
+		_audio_game_mute = AudioServer.is_bus_mute(0)   # the game's own setting, restored on unmute (review M-6)
+		AudioServer.set_bus_mute(0, true)
+	else:
+		AudioServer.set_bus_mute(0, _audio_game_mute)
+	_audio_muted = mute
 
 ## Progress toward the next due tick, in [0, 1): only for a running engine-fixed-step clock.
 func _phase(now: int) -> float:
@@ -1226,6 +1307,7 @@ func _clock_advance(id: String, args: Dictionary) -> void:
 		return
 	if stepping:
 		_step_budget = max_ticks        # step mode or time.step: ticks run as fast as the engine can, then stop
+	_apply_audio_policy()
 
 ## Many tick-addressed inputs in one round trip (ADR-0003 batched inputs; review L-6). All or none:
 ## every entry is checked before any is scheduled.
@@ -1312,6 +1394,18 @@ func _seed(id: String, args: Dictionary) -> void:
 				_err(id, "E_UNSUPPORTED", "rebase_window is a test control (test hooks are off)")
 				return
 			_seed_rebase_window = on
+		"game_mute":
+			# test hooks only: the game mutes its own master bus (a settings toggle), as a game would (review M-6)
+			if not _test_hooks:
+				_err(id, "E_UNSUPPORTED", "game_mute is a test control (test hooks are off)")
+				return
+			AudioServer.set_bus_mute(0, on)
+		"gpu_particles", "unseeded_particles", "physics_interpolation":
+			# test hooks only: plant what breaks the by-construction claim, to prove Studio says so (review M-1, M-2)
+			if not _test_hooks:
+				_err(id, "E_UNSUPPORTED", "%s is a test control (test hooks are off)" % rule)
+				return
+			_plant(rule, on)
 		"load":
 			if not _test_hooks:
 				_err(id, "E_UNSUPPORTED", "load is a test control (test hooks are off)")
@@ -1333,6 +1427,45 @@ func _seed(id: String, args: Dictionary) -> void:
 				_err(id, "E_UNSUPPORTED", "no bypass control %s" % rule)
 				return
 	_ok(id, {"rule": rule, "on": on})
+
+func _plant(rule: String, on: bool) -> void:
+	if rule == "physics_interpolation":
+		physics_interpolation = on
+	elif on and current_scene != null:
+		var p: Node2D
+		if rule == "gpu_particles":
+			var g := GPUParticles2D.new()
+			g.use_fixed_seed = true
+			g.seed = 7
+			g.amount = 64
+			g.lifetime = 2.0
+			var m := ParticleProcessMaterial.new()
+			m.direction = Vector3(1, -1, 0)
+			m.spread = 60.0
+			m.initial_velocity_min = 40.0
+			m.initial_velocity_max = 120.0
+			m.gravity = Vector3(0, 40, 0)
+			m.scale_min = 4.0
+			m.scale_max = 6.0
+			g.process_material = m
+			p = g
+		else:
+			var c := CPUParticles2D.new()   # no fixed seed: a different picture every run
+			c.amount = 64
+			c.lifetime = 2.0
+			c.direction = Vector2(1, -1)
+			c.spread = 60.0
+			c.initial_velocity_min = 40.0
+			c.initial_velocity_max = 120.0
+			c.scale_amount_min = 4.0
+			c.scale_amount_max = 6.0
+			p = c
+		p.name = "StudioPlanted_" + rule
+		p.position = Vector2(200, 120)
+		current_scene.add_child(p)
+	elif current_scene != null and current_scene.has_node("StudioPlanted_" + rule):
+		current_scene.get_node("StudioPlanted_" + rule).free()
+	_scan_presentation()
 
 func _probe() -> Dictionary:
 	return {
@@ -1380,6 +1513,7 @@ func _shutdown(code: int) -> void:
 	_adapter = null
 	_attached_scene = null
 	_quit_at_frame = _frames + 3
+	_quit_after_us = Time.get_ticks_usec() + 250000   # and 250 ms (wall-operational): a sound still playing is released by the mixer first
 	if code != 0:
 		quit(code)
 

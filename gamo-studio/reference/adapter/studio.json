@@ -94,6 +94,21 @@
       "consumer": "class-level declarations of the presentation nodes (type hints)",
       "where": "scripts/main.gd:<top>",
       "domain": "presentation-game"
+    },
+    {
+      "consumer": "background loader (threaded load, wall time)",
+      "where": "scripts/loader.gd:*",
+      "domain": "wall-operational"
+    },
+    {
+      "consumer": "the shader-TIME glow (the control)",
+      "where": "scripts/main.gd:_build_free_glow",
+      "domain": "presentation-free"
+    },
+    {
+      "consumer": "the notice fade (idle tween, 30 ticks)",
+      "where": "scripts/main.gd:event",
+      "domain": "presentation-game"
     }
   ],
   "commands": [],
@@ -227,6 +242,21 @@
       "file": "scripts/main.gd",
       "symbol": "sfx_played",
       "purpose": "presentation: sounds triggered"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "music",
+      "purpose": "presentation: a looping player (wall-time playback)"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "loader",
+      "purpose": "the background loader (barrier deferred_rule_effect)"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "last_load_polls",
+      "purpose": "the previous level's threaded-load polls (wall projection)"
     }
   ],
   "hold_reasons": [
@@ -385,6 +415,26 @@
       "where": "scripts/main.gd:event",
       "class": "rule",
       "note": "the player's entry to _event; a dash also shows the game-time notice and plays a sound"
+    },
+    {
+      "where": "scripts/loader.gd:_process",
+      "class": "wall-guard",
+      "note": "a background job: polls a threaded load while the tree is paused and changes the scene when it is done; never changes game state"
+    },
+    {
+      "where": "scripts/loader.gd:begin",
+      "class": "io",
+      "note": "starts the threaded load of the next level"
+    },
+    {
+      "where": "scripts/loader.gd:pending",
+      "class": "wall-guard",
+      "note": "read by the adapter's barrier()"
+    },
+    {
+      "where": "scripts/main.gd:_build_free_glow",
+      "class": "presentation",
+      "note": "the shader-TIME control (presentation-free)"
     }
   ]
 }

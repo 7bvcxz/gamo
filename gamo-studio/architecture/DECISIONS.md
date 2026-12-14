@@ -173,3 +173,30 @@ consumer outside Studio existed yet, so nothing depended on the looser form:
 | Shader time is game time only through a uniform set from the tick; `TIME` is presentation-free | `TIME` moves on paused frames (the control frames differ) |
 | Audio policy `auto` mutes the master bus above 1x; `play` and `mute` are explicit | no pitch-shifted claim, no voice storm; the trigger trace is the evidence |
 | Captured frames carry their tick and are marked repeats when the tick did not change | frames drawn between ticks are not new evidence |
+
+## Step 10 review decisions (2026-12-14)
+
+- **Presentation runs with its tick** (B-1): the tree is unpaused for an iteration's idle phase exactly
+  when that iteration ran a tick; the physics server's activity follows the commit of the next tick
+  (so its query flush lands where it did). Inputs are still parsed with the tree unpaused before the
+  gate closes (Step 07 delta N-1 holds). Rejected: stamping frames with a mixed state and refusing
+  them as evidence — it would have left running captures unusable at every speed but 1x.
+- **Interpolation under engine-fixed-step is not built** (H-3): CLOCK §7 amended — a drawn frame shows
+  its tick, frames between ticks are repeats with a source frame, Godot physics interpolation is
+  reported, and the sub-tick alpha with its original T-EVD-ALPHA moves to the first `exact`-mode
+  adoption. Reason: no Studio game runs `exact` mode; an alpha with no consumer would be untested code.
+- **Audio `auto` plays only at real time** (H-1, H-2, M-6): muted in step mode, `time.step`, `max` and
+  every speed other than 1x; the 1x scheduler sleeps until the next due tick (≤ 20 ms) so every
+  iteration runs a tick and sound is continuous; Studio keeps and restores the game's own bus mute.
+  No voice cap: nothing is heard where voices could pile up (the earlier plan of a cap and dropped-
+  trigger report is withdrawn).
+- **The by-construction claim has checked conditions** (M-1, M-2): fixed-seed particles, no physics
+  interpolation, GPU particles drawn every frame. Checked at attach and before every capture;
+  reported in `time.state`, `capture.frames`, `session.verdict` and as `time.set` warnings.
+- **Background jobs are part of the reference** (M-7): level 2 is loaded on a worker thread; the adapter
+  reports the barrier `deferred_rule_effect` while it loads, so under Studio's clock no tick runs during
+  the load and level 2 begins at the same tick at every speed. The game also skips its own tick while
+  changing levels (the world waits); under the game's own driver the old scene's ticks during a load
+  would be lost in the hand-off either way, so no runner check can see this rule and it is not claimed
+  as tested (its mutation passes, `step10/mutations_fix10.txt`).
+

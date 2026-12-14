@@ -36,6 +36,8 @@ func hold() -> Array:
 
 ## A rule effect the scheduler must let the engine resolve before the next tick (CLOCK_CONTRACT §5).
 func barrier() -> String:
+	if game.changing and game.loader.pending():
+		return "deferred_rule_effect"        # the next level is still loading on a worker thread (a background job)
 	return "scene_change_pending" if game.changing else ""
 
 ## Seeded bypass controls: each makes Studio skip exactly one rule (they must make T-LOOP-EQUIV fail).
@@ -65,8 +67,10 @@ func project(select: String) -> Dictionary:
 			if String(c.name).begins_with("Coin"):
 				coin_rot = snappedf(float(c.rotation), 0.000001)
 				break
+		var gt: Variant = (game.pulse.material as ShaderMaterial).get_shader_parameter("game_time")
 		var pres := {"coin_rotation": coin_rot, "notice_visible": game.notice.visible, "notice_left": game.notice_left,
-			"pulse_game_time": snappedf(float((game.pulse.material as ShaderMaterial).get_shader_parameter("game_time")), 0.000001),
+			"notice_alpha": snappedf(float(game.notice.modulate.a), 0.000001), "pulse_rotation": snappedf(float(game.pulse.rotation), 0.000001),
+			"pulse_game_time": snappedf(float(gt) if gt != null else 0.0, 0.000001),
 			"sparks_emitting": game.sparks.emitting, "sfx_played": game.sfx_played, "free_glow_visible": game.free_glow.visible}
 		if select == "presentation":
 			return {"value": pres}
@@ -78,7 +82,9 @@ func project(select: String) -> Dictionary:
 		var b: Label = game.banner
 		var wall := {"toast_visible": t.visible, "toasts_shown": t.shown, "last_shown_ms": t.last_shown_ms, "last_hidden_ms": t.last_hidden_ms,
 			"last_shown_tick": t.last_shown_tick, "last_hidden_tick": t.last_hidden_tick,
-			"banner_holding": b.holding, "banner_shown_tick": b.shown_tick, "banner_hidden_tick": b.hidden_tick, "banner_shown_ms": b.shown_ms, "banner_hidden_ms": b.hidden_ms}
+			"banner_holding": b.holding, "banner_shown_tick": b.shown_tick, "banner_hidden_tick": b.hidden_tick, "banner_shown_ms": b.shown_ms, "banner_hidden_ms": b.hidden_ms,
+			"music_position": snappedf(game.music.get_playback_position(), 0.001), "music_playing": game.music.playing, "music_stream_paused": game.music.stream_paused,
+			"loader_polls": game.loader.polls, "loader_pending": game.loader.pending(), "last_load_polls": game.last_load_polls}
 		if select == "wall":
 			return {"value": wall}
 		var k := select.substr(5)

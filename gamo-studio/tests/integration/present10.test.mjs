@@ -48,7 +48,7 @@ test('T-PRES-FRAME-AT-TICK: rendered, the frame at tick 30 and at tick 100 is pi
     for (const tk of [30, 100]) {
       ok(await g.invoke('time.advance', { session: sid, until: { path: 'tick', op: '>=', value: tk }, max_ticks: 200 }));
       const c = ok(await g.invoke('capture.frames', { session: sid, count: 2 }));
-      assert.deepEqual([c.frames[0].tick, c.frames[1].tick, c.repeated_frames], [String(tk), String(tk), 1], 'a paused clock: the second frame repeats the tick');
+      assert.deepEqual([c.frames[0].tick, c.frames[1].tick, c.frames[1].repeat_of_previous_tick, c.frames[1].source_frame], [String(tk), String(tk), true, c.frames[0].source_frame], 'a paused clock: the second frame repeats the tick (and the first repeats the frame the advance drew)');
       assert.equal(c.frames[0].sha256, c.frames[1].sha256, `${mode} ${speed}: a paused game draws the same picture`);
       hashes.push(c.frames[0].sha256);
     }
@@ -77,13 +77,14 @@ test('T-EVD-CONSEC: a capture never skips a tick between frames — at max every
     const ticks = c.frames.map((f) => BigInt(f.tick));
     assert.equal(c.consecutive, true);
     assert.ok(ticks.every((tk, i) => i === 0 || tk === ticks[i - 1] || tk === ticks[i - 1] + 1n), `${speed}: a tick was skipped between frames: ${ticks}`);
-    assert.equal(c.repeated_frames, c.frames.length - c.distinct_ticks, 'every repeat is marked');
+    assert.ok(c.frames.every((f, i) => i === 0 || f.tick !== c.frames[i - 1].tick || f.repeat_of_previous_tick), 'every frame after one of the same tick is marked a repeat');
+    assert.ok(c.repeated_frames <= c.frames.length - c.distinct_ticks + 1, 'only the first frame can repeat a tick drawn before the capture');
     const fresh = c.frames.filter((f) => !f.repeat_of_previous_tick); assert.equal(new Set(fresh.map((f) => f.sha256)).size, fresh.length, `${speed}: each new tick is a new picture`);
     if (speed === 'max') assert.deepEqual([c.ticks_consecutive, c.repeated_frames], [true, 0], `max: ${ticks}`);
     else assert.ok(c.distinct_ticks >= 5, `10x: ${c.distinct_ticks} distinct ticks in 10 frames`);
   }
   const p = ok(await g.invoke('capture.frames', { session: sid, count: 3 }));
-  assert.deepEqual([p.distinct_ticks, p.repeated_frames, p.ticks_consecutive], [1, 2, false]);
+  assert.deepEqual([p.distinct_ticks, p.repeated_frames, p.fresh_frames, p.ticks_consecutive], [1, 3, 0, false], 'paused: every frame repeats the tick the clock stopped on, drawn before the capture');
   await stop(sid);
 });
 

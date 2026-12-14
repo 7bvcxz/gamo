@@ -175,13 +175,25 @@ unobserved.
   game time only through a uniform set from the tick.
 - Everything else is wall time; the adapter's clock-domain inventory lists it, and T-PRES-PHASE is
   declared `unsupported` for it with the reason.
-- Interpolation `alpha`: in `exact` mode `alpha = clamp(target_real − executed, 0, 1)` where
-  `target_real` is the unfloored target (1 when behind); in `step` mode alpha comes from the virtual
-  frame clock of the step sequence. Never a constant.
-- Tests: **T-PRES-PHASE** [10] on the reference (one tween, one AnimationPlayer, one particle system:
-  the logical state at tick T equals the 1x state at T, at 1x/10x/20x); **T-EVD-ALPHA** [10] (a
-  step-mode sequence at a virtual 60 fps over a 30 Hz sim shows sub-tick interpolation; a seeded
-  `alpha = 1` fails the consecutive-motion check).
+- Interpolation `alpha` (**amended after the Step 10 review, H-3**; DECISIONS "Step 10 review"):
+  - **engine-fixed-step and step** (every mode built so far): a drawn frame shows the state after the
+    tick it is labelled with, in every consumer (the tree runs only in iterations that run a tick,
+    PRESENTATION.md §1). There is no sub-tick interpolation: a frame drawn between two ticks shows the
+    earlier tick again and is reported as a repeat with the `source_frame` that first showed it. A game
+    that enables Godot's physics interpolation draws positions between ticks from frame timing; Studio
+    reports it (`presentation.exact: false`, reason `physics_interpolation`) instead of claiming it.
+  - **`exact` mode** (an adapter-stepped tick; first adopter Corn): `alpha = clamp(target_real −
+    executed, 0, 1)` where `target_real` is the unfloored target (1 when behind); in a step sequence
+    alpha comes from the sequence's virtual frame clock. Never a constant. Built and tested with the
+    first `exact`-mode adoption (ROADMAP Steps 27–30), not before: no game or fixture of Studio runs
+    `exact` mode today.
+- Tests: **T-PRES-PHASE** [10] on the reference (an idle tween, a physics tween, an AnimationPlayer, a
+  particle system, a shader uniform: the logical state at tick T equals the 1x state at T, at
+  1x/10x/20x/max); **T-PRES-RUNNING** [10 review] (frames captured while running are the paused
+  picture of their tick); **T-EVD-ALPHA** [10, as amended] (at 1/2x every frame between ticks is a
+  repeat with the picture of its source frame; a planted physics interpolation is reported). The
+  original T-EVD-ALPHA (sub-tick interpolation at a virtual 60 fps over a 30 Hz sim, a seeded constant
+  alpha failing) moves to the first `exact`-mode adoption.
 
 ## 8. I/O cadence (C-17)
 

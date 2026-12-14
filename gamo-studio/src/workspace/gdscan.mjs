@@ -32,7 +32,11 @@ export const sceneFiles = (dir) => walkFiles(dir, ['.tscn', '.tres']);
 export function functions(text) {
   const lines = text.split('\n'); const fns = []; let cur = { name: '<top>', start: 1, lines: [] }; const classes = [];
   const indentOf = (l) => /^(\s*)/.exec(l)[1].replace(/\t/g, '    ').length;
+  let triple = false;   // inside a triple-quoted string: its lines (column 0 or "func …" included) are text of the function
   lines.forEach((l, i) => {
+    const toggles = (l.match(/"""|'''/g) ?? []).length % 2 === 1;
+    if (triple) { cur.lines.push([i + 1, l]); if (toggles) triple = false; return; }
+    if (toggles) triple = true;
     const ind = indentOf(l);
     const cm = /^\s*class\s+([A-Za-z_][A-Za-z0-9_]*)\b[^:]*:/.exec(l);
     if (cm) { while (classes.length && classes.at(-1).indent >= ind) classes.pop(); classes.push({ name: cm[1], indent: ind }); }

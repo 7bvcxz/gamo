@@ -54,6 +54,29 @@ function files(dir, exts) {
   return out.sort();
 }
 
+/**
+ * The string contents of each line of a function, with triple-quoted strings followed across lines
+ * (a line wholly inside one is marked `inside`). Comments outside strings are ignored.
+ */
+function stringsByLine(lines) {
+  const out = []; let triple = null; let cur = '';
+  for (const l of lines) {
+    const strs = []; let q = null; let inside = triple !== null;
+    for (let i = 0; i < l.length; i++) {
+      if (triple) { if (l.startsWith(triple, i)) { strs.push(cur); cur = ''; triple = null; i += 2; inside = false; continue; } cur += l[i]; continue; }
+      const c = l[i];
+      if (q) { if (c === '\\') { cur += l[i + 1] ?? ''; i++; continue; } if (c === q) { strs.push(cur); cur = ''; q = null; continue; } cur += c; continue; }
+      if (c === '#') break;
+      if (l.startsWith('"""', i) || l.startsWith("'''", i)) { triple = l.slice(i, i + 3); i += 2; continue; }
+      if (c === '"' || c === "'") q = c;
+    }
+    if (q) { strs.push(cur); cur = ''; }
+    if (triple && cur) { strs.push(cur); cur = ''; }
+    const r = strs; r.inside = inside && triple !== null; out.push(r);
+  }
+  return out;
+}
+
 /** Test and tool scripts are counted apart from the game's own code in an audit. */
 export const scopeOf = (f) => (/^(tests?|tools|addons|experiments?)\//.test(f) ? 'tooling' : 'game');
 
@@ -63,7 +86,13 @@ export function timeSites(dir) {
   const strip = stripComment;
   for (const f of gdFiles(dir)) {
     for (const fn of functions(fs.readFileSync(path.join(dir, f), 'utf8'))) {
-      for (const [n, l] of fn.lines) {
+      // shader code written in GDScript strings (Shader.new() + .code, or a "shader_type" literal): its
+      // TIME is engine time like a .gdshader's (Step 10 review M-3)
+      const strs = stringsByLine(fn.lines.map(([, l]) => l));
+      const shaderFn = fn.lines.some(([, l]) => /Shader\.new\(\)/.test(strip(l))) || strs.some((xs) => xs.some((x) => /\bshader_type\b/.test(x)));
+      for (const [i, [n, l]] of fn.lines.entries()) {
+        if (shaderFn && strs[i].some((x) => /\bTIME\b/.test(x))) out.push({ rule: 'shader_time', where: `${f}:${fn.name}`, line: n, text: l.trim().slice(0, 160), need: 'classify', allowed: ['presentation-free', 'presentation-game'], why: 'shader TIME (in a GDScript string) is engine time', scope: scopeOf(f) });
+        if (strs[i].inside) continue;   // a line of a triple-quoted string is text, not code
         const code = strip(l); if (!code.trim()) continue;
         for (const [rule, re, need, allowed, why] of GD_RULES) if (re.test(code)) out.push({ rule, where: `${f}:${fn.name}`, line: n, text: l.trim().slice(0, 160), need, allowed, why, scope: scopeOf(f) });
       }

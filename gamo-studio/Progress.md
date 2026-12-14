@@ -3,6 +3,17 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 10 review corrections (#206) — 2026-12-14
+
+- Review: not met (B-1 running frames mixed two ticks — idle consumers a tick ahead; H-1 auto audio keyed
+  on configured speed, step mode audible at 248x; H-2 sound 0.36 of wall time at 1x; H-3 CLOCK §7 items
+  dropped without a decision; 7 medium, 5 low). All resolved: the tree runs its idle phase exactly in
+  tick iterations; auto audio plays only at real time and 1x iterations each run a tick; CLOCK §7
+  amended with a recorded decision; presentation conditions checked and reported; source frames across
+  captures; shader TIME in GDScript strings linted; the reference gained an idle and a physics tween, a
+  music loop and a threaded level load. `architecture/REVIEW_STEP10.md`.
+- Next: independent delta re-check of Step 10 (same reviewer), then #206 closes if met; Step 11.
+
 ## Step 09 review corrections (#205) — 2026-12-14
 
 - Review: not met (B-1 unbounded degrade debt repaid in a 15,187 ticks/s burst; H-1 resume bypassed a

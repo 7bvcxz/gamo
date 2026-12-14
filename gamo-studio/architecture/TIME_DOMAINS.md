@@ -41,12 +41,13 @@ Three rules follow:
 | gameplay timers | game | stops | counted in ticks | tick counters, or Timer nodes under the paused tree; never a SceneTreeTimer with `process_always` | T-CLK-LINT |
 | RNG and event ordering | game | no draws | per tick, ordered by (tick, seq) | seeded per run; events stamped with the tick | T-CLK-ORDER |
 | input timing | game | queued for their tick | applied at their tick | tick-addressed input queue (CLOCK §5) | T-INPUT-GESTURE-AT-TICK |
-| animation (gameplay-relevant phase) | presentation-game | frozen at the phase | phase follows ticks | AnimationPlayer manual callback + `advance(dt)` per tick | T-PRES-PHASE (Step 10) |
-| animation (cosmetic) | presentation-free | frozen with the tree | frame time | engine default | declared per adapter |
-| FX: particles and shader time | presentation-free | frozen with the tree | frame time (Step 10: `speed_scale`, a game-time shader global) | engine default until bound | T-PRES-PHASE (Step 10) |
-| camera and render interpolation | presentation-game | holds the last tick | alpha from the exact target | CLOCK §7 alpha | T-EVD-ALPHA (Step 10) |
+| animation and tweens (idle or physics callback) | presentation-game | frozen at the tick | one step per tick | engine-fixed-step: the tree runs only in iterations that run a tick, idle phase included (PRESENTATION.md §1); `exact`-mode games bind `advance(dt)` at adoption | T-PRES-PHASE, T-PRES-RUNNING |
+| animation (cosmetic, on engine time) | presentation-free | as declared | engine time | a node in `PROCESS_MODE_ALWAYS` or reading wall time | declared per adapter |
+| FX: particles | presentation-game | frozen at the tick | one step per tick with a fixed seed; GPU particles only when every frame is drawn | engine default; unseeded particles, physics interpolation and GPU particles with skipped draws are reported (`presentation.exact`) | T-PRES-FRAME-AT-TICK, T-PRES-CONDITIONS |
+| FX: shader time | presentation-free | `TIME` keeps moving | engine time; a uniform set from the tick is presentation-game | the time lint finds `TIME` in `.gdshader`, scene shaders and shader code in GDScript strings | T-PRES-FRAME-AT-TICK control, T-CLK-LINT |
+| camera and render interpolation | presentation-game | holds the last tick | a drawn frame shows its tick; frames between ticks are repeats with a `source_frame` | no sub-tick interpolation under engine-fixed-step (CLOCK §7 amended); Godot physics interpolation is reported | T-EVD-ALPHA |
 | audio triggers (which sound, at which tick) | game | none fire | fire at their tick | a game event at the tick | T-CLK-ORDER |
-| audio playback (pitch, time stretch, voices) | wall-operational | playing sounds may finish | never pitch-shifted or time-stretched (§4) | playback policy | T-PRES-AUDIO (Step 10) |
+| audio playback (pitch, time stretch, voices, music loops) | wall-operational | pauses with the tree (pausable players) | plays only at real time under `auto`; never pitch-shifted or time-stretched (§4) | playback policy on the master bus | T-PRES-AUDIO, T-PRES-AUDIO-UNPACED, T-PRES-MUSIC |
 | UI modal (the game's own pause or menu) | game | is a hold reason | at its tick | adapter `hold()` (CLOCK §3) | T-CLK-HOLD |
 | UI accessibility and confirmation timers | wall-guard | keep running | never scaled | a wall read in a node that runs while paused, declared `wall-guard` | T-CLK-DOMAIN |
 | autosave cadence | game | no saves | N× the writes per wall second (or a declared wall cadence) | the adapter classifies each periodic write (CLOCK §8) | T-IO-CADENCE (Step 09) |
@@ -54,7 +55,7 @@ Three rules follow:
 | QA timeouts and watchdogs | wall-guard | keep running | never scaled | gateway request timeouts, runner watchdog | T-RUN-EXIT, T-GW-SERIAL |
 | metrics and logs | wall-operational | — | wall | monotonic clock | T-CLK-RATE |
 | networking | wall-operational | — | wall | not used by any game today; a networked rule would need its own contract | — |
-| background jobs (loading, threads) | wall-operational | may continue | wall | a rule that waits for one is a barrier (CLOCK §5) | T-CLK-BARRIER |
+| background jobs (loading, threads) | wall-operational | may continue | wall | a rule that waits for one is a barrier (CLOCK §5); the reference loads level 2 on a worker thread under `deferred_rule_effect` | T-PRES-JOB, T-CLK-BARRIER |
 
 ## 3. What the clock commands report
 
@@ -80,9 +81,17 @@ its wall milliseconds and its own effective speed.
 
 - **Audio**: which sound plays, and at which tick, is game time; the sound itself plays in wall
   time. Studio never pitch-shifts or time-stretches audio to match a speed, and makes no claim of
-  pitch-correct audio at 20x. At speed N a game triggers up to N times as many sounds per wall
-  second; Step 10 caps voices per sound so this never becomes a voice storm, and reports dropped
-  triggers. A trace of trigger events (tick, sound) is the evidence; recorded audio at speed ≠ 1 is
+  pitch-correct audio at 20x. Under the default policy `auto` sound plays only where ticks run at real
+  time — the game's own driver, or engine-fixed-step at exactly 1x outside `time.step` — and the master
+  bus is muted everywhere else: step mode, `time.step`, `max` and every other speed (above 1x N times
+  the triggers per wall second would overlap; below 1x the tree pauses between ticks and a sound would
+  stop and resume). Studio does not cap voices or drop triggers: nothing is heard where a storm could
+  form, and `audio.audible_unpaced_ticks` counts ticks run with sound on away from real time (0 under
+  `auto`). `play` keeps sound at every speed (overlapping, chopped below 1x) and `mute` mutes at 1x
+  too. Studio's mute keeps the game's own master-bus mute and gives it back when it unmutes or leaves
+  for realtime. At 1x every iteration runs a tick (the scheduler sleeps until the next one), so loops
+  and music play continuously: playback position over wall time 0.9–1.1, as under the game's own
+  driver. A trace of trigger events (tick, sound) is the evidence; recorded audio at speed ≠ 1 is
   not.
 - **Accessibility and confirmation**: a message that must be readable stays up for its wall
   duration at any speed and while game time is paused; a confirmation never accepts or times out

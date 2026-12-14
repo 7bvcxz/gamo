@@ -29,7 +29,8 @@ const CLOCK = { type: 'object', required: ['mode', 'tick', 'held'], properties: 
   guards: { type: 'object', properties: { violations: { type: 'integer', 'x-unit': 'changes' }, last: { type: ['object', 'null'] }, time_scale: { type: 'number', 'x-unit': 'ratio' } } },
   clock_mismatches: { type: 'integer', 'x-unit': 'ticks' }, hidden_ticks: { type: 'integer', 'x-unit': 'ticks' }, uncommitted: { type: 'integer', 'x-unit': 'ticks' }, late_inputs: { type: 'integer', 'x-unit': 'inputs' },
   overrun: { type: 'object', description: 'the overrun policy (degrade | fail with a debt bound) and where it tripped', properties: { policy: { enum: ['degrade', 'fail'] }, debt_bound_ticks: { type: 'integer', 'x-unit': 'ticks' }, tripped_at_tick: { type: ['string', 'null'] }, load_us: { type: 'integer', 'x-unit': 'us' } } },
-  audio: { type: 'object', description: 'audio playback policy (TIME_DOMAINS.md §4)', properties: { policy: { enum: ['auto', 'mute', 'play'] }, master_muted: { type: 'boolean' } } },
+  audio: { type: 'object', description: 'audio playback policy (TIME_DOMAINS.md §4): auto plays only at real time (realtime, or engine-fixed-step at exactly 1x outside time.step)', properties: { policy: { enum: ['auto', 'mute', 'play'] }, master_muted: { type: 'boolean', description: 'Studio holds the master bus muted' }, bus_muted: { type: 'boolean', description: 'the master bus as the engine has it (Studio\'s mute or the game\'s own)' }, audible_unpaced_ticks: { type: 'integer', 'x-unit': 'ticks', description: 'ticks run with sound on while not at real time (0 under auto)' } } },
+  presentation: { type: 'object', description: 'whether drawn frames are presentation by construction (PRESENTATION.md §1)', properties: { exact: { type: 'boolean' }, reasons: { type: 'array', items: { type: 'string' } }, conditions: { type: 'object' }, gpu_draw_skipped: { type: 'integer', 'x-unit': 'frames' } } },
   render: { type: 'object', description: 'rendered acceleration: simulation steps and drawn frames are distinct', properties: { draw_hz: { type: 'integer', 'x-unit': 'hz' }, frames_drawn: TICK, frames_skipped: { type: 'integer', 'x-unit': 'frames' }, iterations: TICK } },
   barriers: { type: 'integer', 'x-unit': 'frames' }, attach_count: { type: 'integer', 'x-unit': 'attaches' }, pending_inputs: { type: 'integer', 'x-unit': 'inputs' },
   executed_in_request: { type: 'string' }, stopped_by: { type: 'string' },
@@ -59,7 +60,7 @@ export function register(reg) {
       overrun: { enum: ['degrade', 'fail'], description: 'degrade: keep running at the achievable rate (reported); fail: stop with E_CLOCK_OVERRUN past debt_bound_ticks (CLOCK §4)' },
       debt_bound_ticks: { type: 'integer', minimum: 0, maximum: 100000000, 'x-unit': 'ticks', description: 'the cumulative deficit "fail" allows (0 = none)' },
       draw_hz: { type: 'integer', minimum: 0, maximum: 1000, 'x-unit': 'hz', description: 'rendered sessions: draw at most this many frames per wall second (0 = every iteration); captures always draw' },
-      audio: { enum: ['auto', 'mute', 'play'], description: 'playback policy: auto mutes the master bus above 1x (no pitch-shifted audio, no voice storm); triggers stay in the event trace' } }, ['session']),
+      audio: { enum: ['auto', 'mute', 'play'], description: 'playback policy: auto plays only at real time and mutes the master bus in step mode, in time.step, at max and at every speed other than 1x (no pitch-shifted audio, no voice storm, no chopped sound; the game\'s own mute is kept); triggers stay in the event trace' } }, ['session']),
     output: CLOCK, examples: [{ input: { session: EX, mode: 'engine-fixed-step', speed: '20' }, cli: 'gstudio time.set <session> --mode engine-fixed-step --speed 20' }, { input: { session: EX, speed: '1/4' } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => {
     let speed = inp.speed;
@@ -79,7 +80,9 @@ export function register(reg) {
     const view = port.get(inp.session);
     const notes = [...(verified ? [] : [`speed ${r.speed} is not among the adapter's verified speeds (${declared.join(', ')}): it runs, its results are not conformance-verified`]),
       ...(view.runtime === 'web' && r.speed !== '1' ? ['on the Web at most one tick runs per browser frame: the effective speed is reported, never the requested one (SCHEDULER.md)'] : []),
-      ...(inp.draw_hz !== undefined && view.runtime !== 'native-rendered' ? [`draw_hz has no effect on ${view.runtime}: ${view.runtime === 'web' ? 'the browser draws every frame' : 'nothing is drawn'}`] : [])];
+      ...(inp.draw_hz !== undefined && view.runtime !== 'native-rendered' ? [`draw_hz has no effect on ${view.runtime}: ${view.runtime === 'web' ? 'the browser draws every frame' : 'nothing is drawn'}`] : []),
+      ...((r.presentation?.reasons ?? []).filter((x) => x !== 'realtime').map((x) => `frames are not presentation by construction: ${x} (PRESENTATION.md §5)`)),
+      ...((inp.draw_hz ?? 0) > 0 && (r.presentation?.conditions?.gpu_particles ?? 0) > 0 ? ['the scene has GPU particles: they advance on drawn frames, so with draw_hz they drift from their tick (PRESENTATION.md §5)'] : [])];
     return withMeta({ ...r, speed_verified: verified }, { ...sessionMeta(ctx, inp.session), ...(notes.length ? { warnings: [...(sessionMeta(ctx, inp.session).warnings ?? []), ...notes] } : {}) });
   });
 

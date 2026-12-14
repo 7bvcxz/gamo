@@ -50,6 +50,11 @@ var pulse: Polygon2D                # the exit's shader pulse: its uniform is se
 var free_glow: Polygon2D            # a TIME-based glow on the target: engine time (presentation-free), hidden unless shown on purpose
 var sfx: AudioStreamPlayer          # coin and dash sounds: the trigger is game time (an "sfx" event), playback wall time
 var sfx_played := 0
+var music: AudioStreamPlayer        # a quiet loop: playback is wall time (TIME_DOMAINS §4), muted by Studio unless at real time
+var loader: Node                    # the background job that loads the next level (scripts/loader.gd)
+var last_load_polls := 0            # how many frames the previous level's threaded load took (wall, never game state)
+var fade_tween: Tween               # an idle-process tween: the notice fades over 30 ticks (presentation-game, Step 10 review H-3)
+var spin_tween: Tween               # a physics-process tween: the pulse quad turns (presentation-game)
 const NOTICE_TICKS := 30
 
 func _ready() -> void:
@@ -71,6 +76,7 @@ func _ready() -> void:
 		rng.seed = int(hand["rng_seed"])
 		rng.state = int(hand["rng_state"])
 		Engine.remove_meta("studio_ref_handoff")
+		last_load_polls = int(Engine.get_meta("studio_ref_load_polls", 0))   # the loader's polls (wall), shown in the wall projection
 	else:
 		rng.seed = 20261214                # seeded: the same draws in every mode and at every speed
 	_build()
@@ -205,16 +211,48 @@ func _build_presentation() -> void:
 	add_child(sparks)
 	pulse = _quad(EXIT_AT, Vector2(28, 70), "shader_type canvas_item;\nuniform float game_time = 0.0;\nvoid fragment() { COLOR = vec4(0.4, 1.0, 0.5, 0.25 + 0.25 * sin(game_time * 6.0)); }\n")
 	pulse.name = "Pulse"
+	(pulse.material as ShaderMaterial).set_shader_parameter("game_time", 0.0)
 	add_child(pulse)
-	free_glow = _quad(TARGET_AT, Vector2(16, 340), "shader_type canvas_item;\nvoid fragment() { COLOR = vec4(1.0, 0.4, 0.4, 0.3 + 0.3 * sin(TIME * 5.0)); }\n")
-	free_glow.name = "FreeGlow"
-	free_glow.visible = false
-	add_child(free_glow)
+	_build_free_glow()
 	sfx = AudioStreamPlayer.new()
 	sfx.name = "Sfx"
 	sfx.max_polyphony = 4
 	sfx.stream = _beep()
 	add_child(sfx)
+	music = AudioStreamPlayer.new()
+	music.name = "Music"
+	music.volume_db = -30.0
+	music.stream = _loop()
+	add_child(music)                    # starts at the first dash (a game event), so a run without input quits with nothing playing
+	loader = preload("res://scripts/loader.gd").new()
+	loader.name = "Loader"
+	loader.main = self
+	add_child(loader)
+	spin_tween = create_tween().set_loops()
+	spin_tween.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	spin_tween.tween_property(pulse, "rotation", TAU, 2.0).from(0.0)
+
+## The control: a glow on shader TIME (engine time, presentation-free), hidden unless shown on purpose.
+func _build_free_glow() -> void:
+	free_glow = _quad(TARGET_AT, Vector2(16, 340), "shader_type canvas_item;\nvoid fragment() { COLOR = vec4(1.0, 0.4, 0.4, 0.3 + 0.3 * sin(TIME * 5.0)); }\n")
+	free_glow.name = "FreeGlow"
+	free_glow.visible = false
+	add_child(free_glow)
+
+## A 2-second quiet looping tone (no asset files in the reference).
+func _loop() -> AudioStreamWAV:
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = 11025
+	var n := 22050
+	var data := PackedByteArray()
+	data.resize(n * 2)
+	for i in n:
+		data.encode_s16(i * 2, int(2000.0 * sin(TAU * 220.0 * float(i) / 11025.0)))
+	w.data = data
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_end = n
+	return w
 
 func _quad(at: Vector2, size: Vector2, code: String) -> Polygon2D:
 	var q := Polygon2D.new()
@@ -256,6 +294,11 @@ func _draw() -> void:
 	draw_rect(Rect2(TARGET_AT - Vector2(4, 170), Vector2(8, 340)), Color(0.8, 0.3, 0.3, 0.6))
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_EXIT_TREE and music != null:
+		# the loop is still playing when the game quits: release it here, or the mixer holds its playback
+		# past exit and Godot reports it leaked (a quit at any frame, e.g. --quit-after)
+		music.stop()
+		music.stream = null
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		focus_held = true
 		focus_events += 1
@@ -284,8 +327,8 @@ func banner_done() -> void:
 	_event("banner", {"holding": false})
 
 func _physics_process(_delta: float) -> void:
-	if focus_held:
-		return
+	if focus_held or changing:
+		return                          # the world waits while the next level loads (a background job): no tick is lost in the hand-off
 	tick += 1
 	if pulse:
 		(pulse.material as ShaderMaterial).set_shader_parameter("game_time", float(tick) / 60.0)
@@ -307,7 +350,14 @@ func event(kind: String, data: Dictionary) -> void:
 	if kind == "dash":
 		notice_left = NOTICE_TICKS
 		notice.visible = true
+		notice.modulate.a = 1.0
+		if fade_tween:
+			fade_tween.kill()
+		fade_tween = create_tween()           # idle process: one step per frame, i.e. per tick under engine-fixed-step
+		fade_tween.tween_property(notice, "modulate:a", 0.0, float(NOTICE_TICKS) / 60.0)
 		play_sfx("dash")
+		if not music.playing:
+			music.play()
 
 func _event(kind: String, data: Dictionary) -> void:
 	event_count += 1
@@ -334,7 +384,7 @@ func _on_exit(_body: Node2D) -> void:
 	Engine.set_meta("studio_ref_handoff", {"tick": tick, "coins": coins, "dashes": player.dashes, "saves": saves, "event_count": event_count,
 		"sparkles": sparkles, "autosaves": autosaves, "rng_seed": rng.seed, "rng_state": rng.state, "hits": hits, "shots": shots, "marks": marks,
 		"events": events.duplicate(true)})     # the event history continues across the reload (evidence spans scenes)
-	get_tree().change_scene_to_file.call_deferred("res://level2.tscn" if level == 1 else "res://main.tscn")
+	loader.begin("res://level2.tscn" if level == 1 else "res://main.tscn")   # a background job: the scene changes when the load is done
 
 ## The player fired: a bullet starts at the player and flies right (a rule: a projectile is game state).
 func fire(at: Vector2) -> void:

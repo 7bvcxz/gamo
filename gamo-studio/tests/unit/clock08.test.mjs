@@ -125,3 +125,16 @@ test('TIME_DOMAINS.md names every domain and every consumer of the machine-reada
   for (const d of Object.keys(DOMAINS)) assert.ok(doc.includes(`\`${d}\``), d);
   for (const c of CONSUMERS) { assert.ok(doc.includes(`| ${c.consumer} | ${c.domain} |`), c.consumer); assert.ok(Object.hasOwn(DOMAINS, c.domain), c.domain); }
 });
+
+test('T-CLK-LINT (Step 10 review M-3): shader TIME written in GDScript strings is a site; game_time, a "TIME LEFT" label and TIME in a comment are not', () => {
+  const d = tmp('gs-tl3-'); write(d, 'project.godot', 'config_version=5\n');
+  write(d, 'glow.gd', ['extends Node2D', 'func build():', '\tvar sh := Shader.new()', '\tsh.code = "shader_type canvas_item;\\nvoid fragment() { COLOR.a = sin(TIME); }"',
+    'func pulse():', '\tvar sh := Shader.new()', '\tsh.code = "shader_type canvas_item; uniform float game_time; void fragment() { COLOR.a = sin(game_time); }"  # TIME here is a comment',
+    'func hud():', '\t$Label.text = "TIME LEFT"', 'func block():', '\tvar code := """', 'shader_type canvas_item;', 'void fragment() { COLOR.r = TIME; }', '"""'].join('\n'));
+  const sites = timeLint(d).findings.filter((f) => f.rule === 'shader_time').map((f) => f.where);
+  assert.deepEqual(sites, ['glow.gd:build', 'glow.gd:block'], 'a string shader in a function that builds a Shader, and one in a triple-quoted block');
+  const m = { clock_domains: [{ where: 'glow.gd:build', domain: 'presentation-free' }, { where: 'glow.gd:block', domain: 'presentation-free' }] };
+  assert.equal(timeLint(d, m).problems.filter((p) => p.rule === 'shader_time').length, 0);
+  assert.equal(timeLint(d, { clock_domains: [{ where: 'glow.gd:build', domain: 'game' }] }).problems.find((p) => p.rule === 'shader_time').status, 'misclassified');
+  assert.equal(timeLint(d, { clock_domains: [] }).problems.find((p) => p.rule === 'shader_time').status, 'unclassified');
+});

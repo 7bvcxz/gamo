@@ -223,7 +223,7 @@ Xvfb). Normative: `CLOCK_CONTRACT.md` §12; measured limits and the support matr
 
 ## Step 10 — Time-aware animation, FX, audio, UI and background systems
 
-Run: `node --test --test-concurrency=1 tests/integration/present10.test.mjs` (headless and rendered
+Run: `node --test --test-concurrency=1 tests/integration/present10.test.mjs tests/integration/present10r.test.mjs` (headless and rendered
 sessions of the reference; about 3 minutes; needs Xvfb). Normative: `architecture/PRESENTATION.md`.
 
 | Test | Protects | Fails when |
@@ -234,6 +234,16 @@ sessions of the reference; about 3 minutes; needs Xvfb). Normative: `architectur
 | T-PRES-AUDIO | the trigger trace is the same at 1x, 10x, 20x; playback muted above 1x (auto), `play` and `mute` honoured | a voice storm, or triggers lost with the sound |
 | T-PRES-SLOWMO-PAUSE | at 1/4x the 30-tick notice lasts ~2 s of wall time; paused, it keeps its tick | a notice on wall time |
 | runtime overhead | measured max ticks/s headless, with a per-tick trace, rendered with `draw_hz` 60 and drawing every frame (all > 600) | — |
+| **Added after the Step 10 review** (`tests/integration/present10r.test.mjs`, `architecture/REVIEW_STEP10.md`) | | |
+| T-PRES-RUNNING (`B-1`) | frames captured while running at 1x, 20x and max are each the paused picture of their tick (fresh 7/7, 12/12, 12/12); repeats equal their source | idle consumers drawn a tick ahead of physics (the reviewed gate) |
+| T-EVD-ALPHA (`M-5 and T-EVD-ALPHA`, CLOCK §7 as amended) | at 1/2x every frame between ticks is a repeat with the picture of its `source_frame`, across two capture requests | repeat marking per request; sub-tick drawing claimed as a new tick |
+| T-PRES-CONDITIONS (`M-1, M-2`) | a planted unseeded emitter, physics interpolation, GPU particles under a draw cap are reported in `capture.frames`, `session.verdict` and `time.set` warnings | a broken by-construction claim accepted silently |
+| T-PRES-AUDIO-UNPACED (`H-1`) | under `auto` no tick runs with sound on away from real time: step mode, `time.step`, 20x, max, 1x all 0; `play` counts 120 | step mode or `time.step` audible at hundreds of x |
+| T-PRES-MUSIC (`H-2`) | the music loop's playback over wall time: realtime 0.999, 1x 0.992 (0.9–1.1); 1/4x under `play` 0.361; auto mutes 1/4x | sound chopped by the tree's pause between ticks at 1x |
+| T-PRES-MUTE (`M-6`) | the game's own master-bus mute survives Studio's 20x → 1x; realtime gets the sound back | Studio overwriting the game's mute, or a mute left on in realtime |
+| T-PRES-JOB (`M-7`) | level 2 is loaded on a worker thread; exit at 337 and level 2 attached in step, 1x, 20x; realtime without clock jumps | ticks run while the barrier should hold (no `deferred_rule_effect`) |
+| `L-1`, `L-4` | `presentation` readable at tick 0; a capture of 601 frames refused | an empty projection at tick 0; an unenforced budget |
+| T-CLK-LINT (Step 10 review M-3, unit) | shader `TIME` in GDScript strings (also triple-quoted) is a site; `game_time`, a "TIME LEFT" label, a comment are not | a string shader's engine time missed by the lint |
 
 ## Not yet built
 Steps 11 onward. See `architecture/ROADMAP.md`.

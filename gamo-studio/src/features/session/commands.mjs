@@ -85,7 +85,7 @@ export function register(reg) {
   reg.register({ ...common, id: 'session.verdict', version: '1.0.0', summary: 'Is this session\'s clock evidence trustworthy? PASS, FAIL or NOT-MEASURED (stale or missing adapter conformance, realtime driver), with reasons',
     side_effect: 'read', timeout_ms: 10000, idempotent: true, stateful: true, session: 'required', capability: 'time', errors: ['E_SESSION', 'E_RUNTIME'],
     input: { type: 'object', additionalProperties: false, required: ['session'], properties: { session: { type: 'string', pattern: '^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$' } } },
-    output: { type: 'object', required: ['verdict', 'reasons'], properties: { verdict: { enum: ['PASS', 'FAIL', 'NOT-MEASURED'] }, reasons: { type: 'array', items: { type: 'string' } }, conformance: { type: 'string' }, mode: { type: 'string' }, tick: { type: 'string' } } },
+    output: { type: 'object', required: ['verdict', 'reasons'], properties: { verdict: { enum: ['PASS', 'FAIL', 'NOT-MEASURED'] }, reasons: { type: 'array', items: { type: 'string' } }, conformance: { type: 'string' }, mode: { type: 'string' }, tick: { type: 'string' }, presentation: { type: ['object', 'null'], description: 'whether drawn frames are presentation by construction: exact and the reasons when not' } } },
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef' }, cli: 'gstudio session.verdict <session>' }], cli: { positional: ['session'] },
   }, async (inp, ctx) => {
     const p = ctx.sessions; if (!p) throw new StudioError('E_SESSION', 'sessions live in the gateway daemon: start it with `gstudio daemon.start`');
@@ -104,6 +104,8 @@ export function register(reg) {
       fail.push(`the game's clock moved ${BigInt(c.game_clock) - BigInt(c.game_clock_at_attach)} ticks for ${c.tick} scheduled ticks`);
     if (c.reattach_jumps > 0) fail.push(`${c.reattach_jumps} re-attaches found the game's clock elsewhere`);
     const verdict = reasons.length ? 'NOT-MEASURED' : fail.length ? 'FAIL' : 'PASS';
-    return withMeta({ verdict, reasons: [...reasons, ...fail], conformance: v.conformance, mode, tick: c.tick }, { session: inp.session });
+    // presentation is evidence of its own: a frame is by construction only under its conditions (PRESENTATION.md §5)
+    const presentation = c.presentation ? { exact: c.presentation.exact, reasons: c.presentation.reasons } : null;
+    return withMeta({ verdict, reasons: [...reasons, ...fail], conformance: v.conformance, mode, tick: c.tick, presentation }, { session: inp.session });
   });
 }
