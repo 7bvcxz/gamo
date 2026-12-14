@@ -11,7 +11,9 @@ calls it. It is pinned to the game state it was verified against (§6).
 
 ## 2. Lifecycle
 
-- `attach(scene, ctx)` at the attach point of CLOCK_CONTRACT §2; again after every
+- `attach(scene, ctx)` at the attach point of CLOCK_CONTRACT §2 (the runner's first `MainLoop`
+  callback after `_ready`; natively the runner instances the main scene, in a Web QA build it adopts
+  the `current_scene` the engine created); again after every
   `SceneTree.scene_changed` (re-attach). While no adapter is attached, time commands answer
   `E_SESSION` (`reattaching`). Test **T-ADP-REATTACH**: a game-initiated scene change at 20x is
   followed by re-attach before the next tick; the new scene's own driver never advances game time
@@ -33,37 +35,52 @@ Declared once in the manifest (`contracts/studio-manifest.schema.json`), impleme
 permitted), `read`, `authoring`. Conformance: implemented set = declared set; **T-ADP-ACTION-UI**:
 each action command and its UI equivalent produce the same state [07 reference; each adoption].
 
-## 4. Frame-loop rule inventory and T-LOOP-EQUIV v2 (C-5)
+## 4. Frame-loop rule inventory, census and T-LOOP-EQUIV v2 (C-5; corrected after re-review N-2, N-4)
 
-The adapter carries an **inventory of the game's frame loop**: every statement in the game's
-`_process`, `_physics_process`, `_input`/`_unhandled_input`, `_notification` and per-frame polls
-that can affect state, each classified as **rule** (changes game state per tick or frame: input
-gating under a modal, event dispatch with consequences), **hold** (CLOCK_CONTRACT §3),
-**presentation**, **wall guard** (confirm/double-tap guards), **environment** (focus, visibility,
-resize, locale — CLOCK_CONTRACT §9) or **I/O** (autosave). The inventory cites file:line and is
-re-checked whenever the pinned game state changes (§6).
+**Census (mechanical).** A static scan over **all** of the game's shipped scripts, autoloads
+included, lists with file:line every frame-loop callback (`_process`, `_physics_process`, `_input`,
+`_unhandled_input`, `_unhandled_key_input`, `_gui_input`, `_notification`), every per-frame poll
+reached from them, every timer, tween, `call_deferred`/`await` target and UI signal handler, and
+every `Time.*`/OS clock read. (Step 00's `tools/audit/census.sh` is the starting point; Step 07
+makes it a conformance tool.)
 
-T-LOOP-EQUIV v2:
+**Inventory (classification).** Every census site is classified as **rule** (changes game state per
+tick or frame: input gating under a modal, event dispatch with consequences), **hold**
+(CLOCK_CONTRACT §3), **presentation**, **wall guard** (confirm/double-tap guards), **environment**
+(focus, visibility, resize, locale — CLOCK_CONTRACT §9) or **I/O** (autosave). **Conformance fails if
+any census site is unclassified**, so a rule cannot be left out of the inventory unnoticed; whether a
+classification is *right* is what the review of each adoption checks. Test **T-ADP-CENSUS** [07]: a
+rule planted in the reference outside the inventory fails conformance.
+
+The adapter calls into the game only through symbols listed in the manifest (`seams`), and
+conformance lists the symbols the adapter actually calls (REVIEW_STEP02 §3 row 16; re-review N-14).
+
+**T-LOOP-EQUIV v2:**
 1. **Reference run** in `realtime` mode (the game's own driver) of a scenario that exercises every
-   inventoried rule and hold (coverage is checked against the inventory). Studio records the tick
-   at which each input was applied and observes side effects.
+   inventoried rule and hold (coverage checked against the inventory). Studio records the tick at
+   which each input was applied, each hold interval with its length in rendered frames, and the side
+   effects.
 2. **Replays** of the same inputs at the recorded ticks in `exact` (or `engine-fixed-step`) mode at
-   1x, 10x and 20x.
-3. **Observation set**: the game's own clock, the canonical state hash, and the declared side-effect
-   counters (events dispatched per consumer, saves and bytes written, HUD/UI refreshes).
-4. Pass = equal observations at equal ticks. **One seeded-bypass control per inventoried rule and
-   hold**, each skipping exactly that rule; every control must fail. (The first version had one
-   control and the challenger showed it matched the real driver on all 300 ticks of a scenario that
-   never opened the panel.)
+   1x, 10x and 20x; recorded holds are replayed as hold/environment inputs with their `frames`
+   (CLOCK_CONTRACT §3), so they are real intervals.
+3. **Observation set**: the game's own clock, the canonical state hash, `ticks_while_held` (must be 0
+   in every held interval), and the declared side-effect counters (events dispatched per consumer,
+   saves and bytes written, HUD/UI refreshes).
+4. Pass = equal observations at equal ticks and `ticks_while_held = 0`. **One seeded-bypass control
+   per inventoried rule and per hold**, each skipping exactly that rule or ignoring that hold; every
+   control must fail (a hold control fails through `ticks_while_held > 0`). The first version of this
+   test had one control, and the challenger showed it matched the real driver on all 300 ticks of a
+   scenario that never opened the panel.
 5. Games whose rules integrate a variable frame time (Motorio, Windup, the incremental POCs) have no
-   exact realtime reference: their reference run is `realtime` under `--fixed-fps <rate>` (so the
-   frame time is the quantum), and the manifest states the remaining gap — production play uses
-   variable frame times that this reference does not reproduce. If even that is not possible,
-   bypass detection is declared `unsupported` in the manifest; the test never silently not-applies.
+   exact realtime reference. Their reference run is **`realtime-fixed`**: the game's own driver
+   under `--fixed-fps <rate>`, unpaced, so the frame time is the quantum; the manifest states the
+   remaining gap (production play uses variable frame times this reference does not reproduce). If
+   even that is not possible, bypass detection is declared `unsupported` in the manifest; the test
+   never silently does not apply.
 
-Tests: **T-LOOP-EQUIV** on the reference, which carries at least three frame-loop rules (a modal
-input gate, a hold, a dispatch-dependent side effect), each with its failing control [07]; on Corn,
-controls for modal-zero-move, portrait hold and dispatch starvation [27/28].
+Tests: **T-LOOP-EQUIV** [07] on the reference, which carries at least three frame-loop rules (a modal
+input gate, a hold, a dispatch-dependent side effect), each with its failing control; on Corn
+[27/28], controls for modal-zero-move, portrait hold and dispatch starvation.
 
 ## 5. Naming inside QA builds (C-28)
 
@@ -76,8 +93,8 @@ declares a `class_name`. Conformance check before export: the game declares no
 
 The manifest pins `verified_source_tree_sha256` (and the game commit). At session start the
 launcher compares the session copy's source-tree hash with it. If they differ, the session still
-starts, but `exact`/`engine-fixed-step` replays and QA verdict commands answer with
-`conformance: stale` and their verdicts are `NOT-MEASURED` until the conformance suite is re-run on
+starts, but **every result** of an `exact` or `engine-fixed-step` session on it carries
+`conformance: stale`, and QA verdicts are `NOT-MEASURED`, until the conformance suite is re-run on
 that source and recorded (`adapter.conform`). Test **T-ADP-DRIFT**: one changed line in an adopted
 reference game makes a verdict command return `NOT-MEASURED` until conformance re-runs [07].
 

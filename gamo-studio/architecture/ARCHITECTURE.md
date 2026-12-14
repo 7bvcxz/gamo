@@ -287,12 +287,12 @@ and that file differ, the file wins.
 - **exact** — Studio's scheduler drives through the adapter: target ticks since the anchor =
   `floor(wall_elapsed_µs × rate × num / (den × 10^6))`, where `rate` = quanta per second =
   1/quantum (Corn 30; a 1 ms game 1000; a 1/60 s game 60); each frame it runs `min(due, budget)`
-  ticks (`budget` bounded by a per-frame time slice), then `present` once. The rest is **debt**:
-  carried, never discarded, always reported. If debt exceeds a bound, the policy is either
-  `degrade` (keep running at the achievable rate; effective speed and debt in every response) or
-  `fail` (`E_CLOCK_OVERRUN`). Debt is not loss: every due tick still runs, later; the game-time
-  result of a run does not depend on it — only the wall time it takes (spike S2b: forced
-  overload gave 9.6x effective with 3,110 ticks of debt and 0 dropped).
+  ticks (`budget` bounded by a per-frame time slice), then `present` once. The rest is **debt**, a
+  wall-pacing deficit: no tick ID is ever skipped, and debt is voided only at the re-base events of
+  CLOCK_CONTRACT §4 (resume from a hold or pause, speed change), with every voiding reported.
+  Overrun policy `degrade` or `fail` (`E_CLOCK_OVERRUN` on the cumulative deficit). The game-time
+  result of a run does not depend on debt — only the wall time it takes (spike S2b: forced overload
+  gave 9.6x effective with 3,110 ticks of debt and 0 dropped).
 - **step** — ticks only on `time.step n` / `time.advance until …`.
 - **max** — as fast as possible (headless), stopping at a target tick or predicate with a wall
   deadline.
@@ -394,42 +394,35 @@ no generic "legal move" enumerator; no pixel-driven input at accelerated speed f
 mechanics; no automatic approval of replacing established art; no Studio public release, HeyDive
 registration or external spending by default.
 
-## 10. Earliest vertical slice and acceptance metrics
+## 10. Earliest vertical slice and acceptance metrics (reconciled with ROADMAP §2 at the freeze)
 
-Which step builds and gates each metric below is fixed in ROADMAP §2 (Step 02 freeze): Step 07
-must meet its exit criteria there; the hard 20x target is hardened in Step 09, native-vs-Web hash
-equality is Step 19.
-
-The first end-to-end slice (Step 07) proves the architecture on the reference game before any
-real game is touched — on **both** runtimes, native and Web, since the Web path differs in
-transport, capture and persistence:
+The first end-to-end slice is Step 07 (#203) on the reference project, **native** runtime. The Web
+leg is Step 07b: it passes or is reported as an open gate, never as passed. Every metric below names
+the step that builds its mechanism; Step 07 is judged only by its own rows.
 
 ```
-gstudio session start reference --mode headless --speed 20     -> ready, sdk/adapter versions
-gstudio time advance 600 --session s1                           -> tick 600, dropped 0, effective speed
-gstudio input send move --at-tick 610 --x 1 --y 0 --session s1
-gstudio state get --select player --session s1                  -> position, cooldowns, hash
-gstudio session start reference --mode rendered ; capture frames --count 10   -> 10 consecutive frame IDs, PNG hashes
-gstudio session stop --session s1                               -> no orphan process
-gstudio session start reference --runtime web --speed 20        -> QA build from the session copy, same commands,
-                                                                   same state hash at the same ticks as native (or
-                                                                   a measured, declared tolerance)
+gstudio session start reference --mode exact          -> ready; sdk/adapter versions; session id S
+gstudio time advance 600 --session S                   -> tick 600; game counter 600; held {reasons:[], ticks_while_held: 0}
+gstudio input send move --at-tick 610 --x 1 --session S
+gstudio state get --select player --session S          -> position, cooldowns, provisional state hash
+gstudio session start reference --runtime rendered     -> session R
+gstudio capture frames --count 10 --session R          -> 10 consecutive frame IDs, PNG hashes
+gstudio session stop --session S ; gstudio session stop --session R   -> no orphan process
 ```
 
-Session ids above are returned by `session start` (`s1`, `s2` are placeholders); every later command
-names one.
-
-| Metric (vertical slice) | Target |
-|---|---|
-| Ticks executed vs requested at 1x/10x/20x in exact mode | equal; dropped = 0 |
-| Effective speed at 20x on this host, reference game | **≥ 20x, hard**: the reference game is Studio's own and small; missing it fails the slice |
-| Command round trip (gateway ↔ SDK, loopback) | p95 ≤ 20 ms (measured, not assumed) |
-| Consecutive captured frames | 10 of 10 with consecutive frame IDs |
-| Orphan processes after stop / after kill -9 of the gateway | 0 |
-| Writes outside the session run dir and private data home (real user dirs checked, game folder untouched) | 0 |
-| Same inputs at the same ticks, native vs Web | equal state hash, or a declared tolerance with the measured difference |
-| T-LOOP-EQUIV on the reference game, incl. its seeded-bypass control | passes; control fails |
-| Negative controls of the slice | a seeded skipped tick fails T-CLK-NODROP; a seeded frame gap fails the consecutive-frame check; a seeded orphan process fails the orphan check; a write planted in the real user dir fails the isolation check |
+| Metric | Target | Built and gated in |
+|---|---|---|
+| T-ADP-ATTACH, T-ADP-REATTACH, T-ADP-NAMES, T-ADP-CENSUS, T-ADP-DRIFT, T-RUN-EXIT | pass | 07 |
+| T-CLK-HOLD, T-CLK-BARRIER, T-INPUT-GESTURE-AT-TICK, T-CLK-UNTIL, T-CLK-NODROP (game counter) | pass, each with its failing control | 07 (provisional), 09 (hardened) |
+| T-PHY-STEP, T-EFS-LINT (the reference uses engine physics) | pass, controls fail | 07 |
+| T-LOOP-EQUIV v2 on the reference (≥3 rules + a hold, one failing control each) | pass; every control fails | 07 |
+| Consecutive captured frames (rendered native) | 10 of 10 consecutive frame IDs | 07 |
+| Orphan processes after stop | 0 | 07; after `kill -9` of the gateway: 05 (T-GW-ORPHAN) |
+| Writes to real user dirs; writes to the game folder | 0 | 03/05, re-checked in 07 |
+| Command round trip p95 | native ≤ 20 ms; Web ≤ 80 ms | 05 (native), 07b (Web) |
+| Effective speed at 20x, reference | ≥ 20x, hard | 09 |
+| Same inputs at the same ticks, native vs Web | equal state hash, or a declared measured tolerance | 19 |
+| Replay-based equivalence beyond T-LOOP-EQUIV | — | 13 |
 
 ## 11. Spikes (throwaway; outputs kept)
 

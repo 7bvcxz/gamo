@@ -1,41 +1,274 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "gamo-studio/adapter-manifest/1",
-  "title": "gamo-studio/adapters/<game>/studio.json — what an adapter supports, declared once",
+  "title": "gamo-studio/adapters/<game>/studio.json \u2014 what an adapter supports, declared once",
   "type": "object",
-  "required": ["schema", "game", "adapter_version", "sdk_range", "verified_game_commit", "quantum", "capabilities", "clock_domains", "commands"],
+  "required": [
+    "adapter_version",
+    "capabilities",
+    "clock_domains",
+    "commands",
+    "frame_loop_inventory",
+    "game",
+    "hold_reasons",
+    "quantum",
+    "schema",
+    "sdk_range",
+    "user_dirs",
+    "verified_game_commit"
+  ],
   "additionalProperties": false,
   "properties": {
-    "schema": { "const": "gamo-studio.adapter/1" },
-    "game": { "type": "string" },
-    "adapter_version": { "type": "string" },
-    "sdk_range": { "type": "string" },
-    "verified_game_commit": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+    "schema": {
+      "const": "gamo-studio.adapter/1"
+    },
+    "game": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "adapter_version": {
+      "type": "string"
+    },
+    "sdk_range": {
+      "type": "string",
+      "pattern": "^(\\^|~|>=)?[0-9]+\\.[0-9]+\\.[0-9]+( <[0-9]+\\.[0-9]+\\.[0-9]+)?$"
+    },
+    "verified_game_commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{7,40}$"
+    },
     "quantum": {
-      "type": "object", "required": ["unit", "value"], "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "unit",
+        "value"
+      ],
+      "additionalProperties": false,
       "properties": {
-        "unit": { "enum": ["tick", "ms", "dt"] }, "value": { "type": "number", "exclusiveMinimum": 0 },
-        "rate_hz": { "type": "number" },
-        "batching": { "type": "object", "properties": { "allowed": { "type": "boolean" }, "evidence_test": { "type": "string" } } }
+        "unit": {
+          "enum": [
+            "tick",
+            "ms",
+            "dt"
+          ]
+        },
+        "value": {
+          "type": "object",
+          "required": [
+            "num",
+            "den"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "num": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "den": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "description": "the quantum as an exact rational in seconds (Corn 1/30) or in the unit (1 ms = 1/1)"
+        },
+        "rate_hz": {
+          "type": "number"
+        },
+        "batching": {
+          "type": "object",
+          "properties": {
+            "allowed": {
+              "type": "boolean"
+            },
+            "evidence_test": {
+              "type": "string"
+            }
+          }
+        }
       }
     },
-    "modes": { "type": "array", "items": { "enum": ["realtime", "exact", "step", "max", "engine-fixed-step"] } },
-    "speeds": { "type": "array", "items": { "type": "string", "pattern": "^(0|[0-9]+(/[0-9]+)?|max)$" } },
+    "modes": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "realtime",
+          "exact",
+          "step",
+          "max",
+          "engine-fixed-step"
+        ]
+      }
+    },
+    "speeds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(0|[0-9]+(/[0-9]+)?|max)$"
+      }
+    },
     "capabilities": {
       "type": "object",
-      "additionalProperties": { "type": "object", "required": ["level"], "properties": { "level": { "enum": ["exact", "tolerance", "unsupported"] }, "metric": { "type": "string" }, "bound": {}, "reason": { "type": "string" } } }
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "level"
+        ],
+        "properties": {
+          "level": {
+            "enum": [
+              "exact",
+              "tolerance",
+              "unsupported"
+            ]
+          },
+          "metric": {
+            "type": "string"
+          },
+          "bound": {},
+          "reason": {
+            "type": "string"
+          }
+        }
+      }
     },
     "clock_domains": {
       "type": "array",
-      "items": { "type": "object", "required": ["consumer", "domain"], "properties": { "consumer": { "type": "string" }, "where": { "type": "string" }, "domain": { "enum": ["game", "presentation-game", "presentation-free", "wall-guard", "wall-operational"] } } }
+      "items": {
+        "type": "object",
+        "required": [
+          "consumer",
+          "domain"
+        ],
+        "properties": {
+          "consumer": {
+            "type": "string"
+          },
+          "where": {
+            "type": "string"
+          },
+          "domain": {
+            "enum": [
+              "game",
+              "presentation-game",
+              "presentation-free",
+              "wall-guard",
+              "wall-operational"
+            ]
+          }
+        }
+      }
     },
     "commands": {
       "type": "array",
-      "items": { "type": "object", "required": ["id", "level", "side_effect", "input"], "properties": {
-        "id": { "type": "string" }, "level": { "enum": ["action", "gesture", "fixture", "authoring", "read"] },
-        "side_effect": { "enum": ["read", "input", "control", "capture", "authoring", "fixture", "destructive", "release"] },
-        "calls": { "type": "string" }, "ui_equivalent": { "type": "string" }, "input": { "type": "object" }, "output": { "type": "object" } } }
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "level",
+          "side_effect",
+          "input"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "action",
+              "gesture",
+              "fixture",
+              "authoring",
+              "read"
+            ]
+          },
+          "side_effect": {
+            "enum": [
+              "read",
+              "input",
+              "control",
+              "capture",
+              "authoring",
+              "fixture",
+              "destructive",
+              "release"
+            ]
+          },
+          "calls": {
+            "type": "string"
+          },
+          "ui_equivalent": {
+            "type": "string"
+          },
+          "input": {
+            "type": "object"
+          },
+          "output": {
+            "type": "object"
+          }
+        }
+      }
     },
-    "seams": { "type": "array", "items": { "type": "object", "properties": { "file": { "type": "string" }, "commit": { "type": "string" }, "purpose": { "type": "string" } } } }
+    "seams": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "commit": {
+            "type": "string"
+          },
+          "purpose": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "hold_reasons": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "user_dirs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1
+    },
+    "frame_loop_inventory": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "where",
+          "class"
+        ],
+        "properties": {
+          "where": {
+            "type": "string"
+          },
+          "class": {
+            "enum": [
+              "rule",
+              "hold",
+              "presentation",
+              "wall-guard",
+              "environment",
+              "io"
+            ]
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "verified_source_tree_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
   }
 }

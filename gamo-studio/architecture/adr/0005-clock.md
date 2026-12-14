@@ -18,10 +18,11 @@ no hidden ticks; #205: no silent loss, debt or explicit failure, effective speed
   `exact` (Studio scheduler through the adapter's `step`/`present`, which run the game's own code;
   due ticks from wall time × speed; per-frame budget; debt carried and reported; overrun policy
   `degrade` or `fail`), `step`, `max`, and `engine fixed step` (`--fixed-fps`, for `delta`-driven
-  games, spike S2c). **Debt is never forgiven**: in `degrade` every due tick still runs, later; the
-  game-time result is unchanged, only the wall time grows. The proof is not a `dropped` counter
-  (0 by construction) but T-CLK-NODROP: tick IDs executed are strictly consecutive and their count
-  equals the requested span, with a fault-injected control that skips one tick and must fail.
+  games, spike S2c). **No tick ID is ever skipped**; debt is a wall-pacing deficit, voided only at
+  the re-base events of CLOCK_CONTRACT §4 (resume from a hold or pause, speed change) and reported
+  when it is. The proof is not a `dropped` counter (0 by construction) but T-CLK-NODROP: the game's
+  own counter and its event tick stamps agree with the scheduler tick for tick, with a fault-injected
+  control that skips one tick and must fail.
 - Domains: game (ticks), presentation (bound to game time or free, per consumer, declared by the
   adapter), wall (monotonic; guards, timeouts, I/O). `Engine.time_scale == 1.0` asserted.
 - Inputs and events addressed by `(tick, seq)`; inputs applied before their tick's step.

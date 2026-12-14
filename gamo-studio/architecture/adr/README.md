@@ -10,7 +10,7 @@ A decision changes only through a new ADR that supersedes the old one; the old f
 | [0002](0002-attachment.md) | Attach from outside via a session copy; drive the game through its own code; seams only | proposed |
 | [0003](0003-transport.md) | Transports: TCP loopback and JS bridge to games; in-process, Unix socket, HTTP/WS, stdio to clients | proposed |
 | [0004](0004-commands.md) | One typed command registry, envelope, side-effect classes, int64 wire format | proposed |
-| [0005](0005-clock.md) | Universal clock: integer ticks, quantum = the game's own unit, rational speed, debt never forgiven | proposed |
+| [0005](0005-clock.md) | Universal clock: integer ticks, quantum = the game's own unit, rational speed, no tick skipped, debt re-based and reported | proposed |
 | [0006](0006-determinism.md) | Determinism scope, canonical state hash, replay = checkpoint + command log | proposed |
 | [0007](0007-evidence.md) | Evidence: post-draw frames with frame and tick IDs; content-addressed artifact store | proposed |
 | [0008](0008-isolation-security.md) | Isolation and security: private data homes, loopback only, path allowlist, permission tiers | proposed |

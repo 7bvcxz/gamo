@@ -22,7 +22,7 @@ it after the freeze needs a new ADR (or a contract revision) that names what it 
 | D-03 | Transports: TCP loopback / JS bridge to games; in-process, socket, HTTP/WS, stdio to clients; one host lease | ADR-0003 | accepted with conditions | C-12, C-13 in Step 05 |
 | D-04 | One typed registry, envelope, side-effect classes, int64 strings | ADR-0004 | accepted with conditions | contract defects C-26 fixed in Step 04 |
 | D-05 | Clock: integer ticks, quantum = the game's own unit, modes incl. engine-fixed-step, holds, barriers, debt re-basing | ADR-0005, CLOCK_CONTRACT | accepted with conditions | presentation mechanisms verified in Step 10 |
-| D-06 | Determinism scope, canonical state, replay = checkpoint + log; physics only in engine-fixed-step | ADR-0006 | accepted | — |
+| D-06 | Determinism scope, canonical state, replay = checkpoint + log; physics only in engine-fixed-step | ADR-0006 | accepted with conditions | the CCD mode and the physics conditions of ADR-0006 verified on the reference (07); wasm equality measured (19) |
 | D-07 | Evidence captured in-engine after `frame_post_draw`, content-addressed | ADR-0007 | accepted with conditions | Web in-engine capture spiked before Step 07 (C-12) |
 | D-08 | Isolation and security (private homes incl. HOME, real-dir scan of all games, allowlists, lints) | ADR-0008, ADAPTER_CONTRACT §7 | accepted with conditions | Steps 03, 05 |
 | D-09 | Game source authoritative; authoring by plans in a worktree | ADR-0009 | accepted | — |
@@ -62,11 +62,11 @@ answers, Studio does not push seam commits for any game; it prepares them on a b
 | C-13 gateway topology, orphans, admission | HIGH | ADR-0003 addendum; Step 05 |
 | C-14 drift only a warning | HIGH | ADAPTER_CONTRACT §6; ADR-0010 addendum; Step 07 |
 | C-15 release authority vs push-to-deploy | HIGH | open owner decision above (deadline Step 27) |
-| C-16 Step 03 code before the freeze | HIGH | not committed; re-derived from the frozen contracts as Step 03 work (session copy rewritten to ADAPTER_CONTRACT §8) |
+| C-16 Step 03 code before the freeze | HIGH | not committed before the gate; treated as a throwaway draft and re-derived and reviewed as Step 03/04 work after the freeze |
 | C-17 I/O cadence at speed | MEDIUM | CLOCK_CONTRACT §8; Steps 09/28 |
 | C-18 code execution and secrets | MEDIUM | ADR-0008 addendum; Step 05 |
 | C-19 untrusted text reaching agents | MEDIUM | recorded for Steps 20/25: game-originated strings are typed data; QA verdicts from structured checks only |
-| C-20 storage growth | MEDIUM | recorded for Steps 05/14: budgets and manifest-rooted GC (run size budget already in Step 03 tooling) |
+| C-20 storage growth | MEDIUM | recorded for Steps 05/14: budgets and manifest-rooted GC |
 | C-21 stop granularity | MEDIUM | CLOCK_CONTRACT §5 (per-tick predicates); T-CLK-UNTIL |
 | C-22 wall-time consumers and audio | MEDIUM | census-based lint per adoption (CLOCK_CONTRACT §6 eligibility, ADAPTER_CONTRACT §4 inventory); audio evidence plan in Step 21 |
 | C-23 game-owned side channels | MEDIUM | ADAPTER_CONTRACT §7; ADR-0008 addendum |
@@ -78,3 +78,24 @@ answers, Studio does not push seam commits for any game; it prepares them on a b
 | C-29 document hygiene | LOW | fixed in this revision (ADR sections, §5 rationale, registry wording) |
 | C-30 session copy details | LOW | ADAPTER_CONTRACT §8 (skipped entries listed; manifest outside `res://`); Step 03 |
 | C-31 runner exit leaks | LOW | ADAPTER_CONTRACT §2, T-RUN-EXIT; Step 07 |
+
+## Findings of the re-review (fresh separate context) → resolution
+
+| Finding | Rank | Resolution |
+|---|---|---|
+| N-1 attach mechanism false (PROCESS_MODE_DISABLED does not stop children, deferred calls, timers; overwrites the game's mode) | BLOCKER | CLOCK_CONTRACT §2 rewritten: attach in the runner's first `MainLoop` callback after `_ready`; never change the game's process mode; Web runner adopts `current_scene`; T-ADP-ATTACH gains one-scene-on-Web and two seeded start-up games |
+| N-2 hold controls could never fail | BLOCKER | CLOCK_CONTRACT §3 (`ticks_while_held` restored, holds replayed with `frames`); ADAPTER_CONTRACT §4 observation set and per-hold controls failing through `ticks_while_held > 0`; ROADMAP Step 07 row "per rule and per hold" |
+| N-3 pause gating leaks | HIGH | CLOCK_CONTRACT §6 (measured leaks stated; eligibility lint extended; runner sleeps between frames; seeded controls in T-PHY-STEP; reference decided to use engine physics, so [07]); §7 "bound automatically" removed; SPIKES drops Popcorn from the candidates |
+| N-4 inventory completeness unchecked | HIGH | ADAPTER_CONTRACT §4 mechanical census over all scripts incl. autoloads; conformance fails on any unclassified site; T-ADP-CENSUS [07] |
+| N-5 S2a ran two Corn instances | HIGH | SPIKES S2a corrected (claims limited, timings labelled); CLOCK §2 / ADAPTER §2 Web adoption of `current_scene` |
+| N-6 debt re-basing | MEDIUM | CLOCK_CONTRACT §4 rewritten (target/due/debt defined; re-base only on resume and speed change; cumulative total; effective speed outside holds; `fail` on cumulative deficit); ADR-0005, ARCH §6.2, ADR README, TRACEABILITY U-05 aligned |
+| N-7 input/hold order | MEDIUM | CLOCK_CONTRACT §3 order (apply inputs, then ask `hold()`); input-ends-hold case in T-CLK-HOLD |
+| N-8 frame-scoped edge input | MEDIUM | CLOCK_CONTRACT §5 (a gesture tick ends its engine frame); T-INPUT-GESTURE-AT-TICK uses `just_pressed` |
+| N-9 contradictions (ARCH §10; PACKDIFF allowed set; QA page fallback) | MEDIUM | (a) ARCH §10 rewritten per step, round-trip targets in ROADMAP 05/07b; (b) and (c) recorded for Steps 05/07b: allowed pack diff also covers the `GamoStudioRunner` entry in `global_script_class_cache.cfg` and `res://studio/` entries in `uid_cache.bin` (compared semantically); QA contexts block non-loopback requests and record the hash of the pack actually loaded |
+| N-10 identity/header completeness | MEDIUM | recorded for Steps 03/04/13: SDK and runner content hash, browser name/version (Web), rendering driver and display server in the identity; session paths normalised out of `launch` argv; replay-header requirements in the Step 04 exit row |
+| N-11 pre-gate work and unreviewed contract edits | MEDIUM | the contract-schema and ADR-0004 edits are part of this freeze and of the delta re-check; Step 03/04 code stays uncommitted until the gate passes and is then reviewed as Step 03/04 work |
+| N-12 alpha definition; tween wording | MEDIUM | CLOCK_CONTRACT §7 |
+| N-13 drift labelling | MEDIUM | ADAPTER_CONTRACT §6 (every result of a stale-adapter session); T-ADP-DRIFT in the Step 07 row |
+| N-14 threat rows without owners | MEDIUM | THREAT_MODEL rows T-21…T-23 |
+| N-15 SPIKES wording and archive hygiene | LOW | SPIKES corrected; READMEs with commands in every spike folder; S1's `sdk/helper.gd` archived where the runner looks for it |
+| N-16 labels and statuses | LOW | `realtime-fixed` label; ADR statuses flipped at the freeze commit; D-06 conditions; TESTS.md aligned |

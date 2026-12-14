@@ -3,38 +3,207 @@
   "$id": "gamo-studio/envelope/1",
   "title": "Result envelope of every command, on every front end",
   "type": "object",
-  "required": ["ok", "command", "request_id", "timing"],
+  "required": [
+    "ok",
+    "command",
+    "request_id",
+    "registry_version",
+    "timing",
+    "env"
+  ],
   "additionalProperties": false,
   "properties": {
-    "ok": { "type": "boolean" },
-    "command": { "type": "string", "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_-]+)+$" },
-    "request_id": { "type": "string", "minLength": 1, "maxLength": 128 },
-    "session": { "type": "string" },
-    "tick": { "$ref": "#/$defs/int64" },
-    "result": {},
+    "ok": {
+      "type": "boolean"
+    },
+    "command": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*(\\.[a-z0-9_-]+)+$"
+    },
+    "request_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "session": {
+      "type": "string"
+    },
+    "tick": {
+      "$ref": "#/$defs/int64"
+    },
+    "result": {
+      "description": "command-specific; bounded by the gateway's output limit (Step 05)"
+    },
     "error": {
-      "type": "object", "required": ["code", "message"], "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "code",
+        "message"
+      ],
+      "additionalProperties": false,
       "properties": {
-        "code": { "enum": ["E_SCHEMA", "E_UNKNOWN_COMMAND", "E_UNSUPPORTED", "E_PERMISSION", "E_SESSION", "E_TIMEOUT", "E_CANCELLED", "E_REVISION", "E_TICK_PAST", "E_CLOCK_OVERRUN", "E_VERSION", "E_PATH", "E_RUNTIME", "E_CHECK_FAILED", "E_INTERNAL"] },
-        "message": { "type": "string" },
+        "code": {
+          "enum": [
+            "E_SCHEMA",
+            "E_UNKNOWN_COMMAND",
+            "E_UNSUPPORTED",
+            "E_PERMISSION",
+            "E_SESSION",
+            "E_TIMEOUT",
+            "E_CANCELLED",
+            "E_REVISION",
+            "E_TICK_PAST",
+            "E_CLOCK_OVERRUN",
+            "E_VERSION",
+            "E_PATH",
+            "E_RUNTIME",
+            "E_CHECK_FAILED",
+            "E_INTERNAL"
+          ]
+        },
+        "message": {
+          "type": "string"
+        },
         "details": {}
       }
     },
-    "artifacts": { "type": "array", "items": { "$ref": "#/$defs/artifact" } },
-    "warnings": { "type": "array", "items": { "type": "string" } },
-    "timing": { "type": "object", "required": ["started", "wall_ms"], "properties": { "started": { "type": "string", "format": "date-time" }, "wall_ms": { "type": "number", "minimum": 0 } } }
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/artifact"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "timing": {
+      "type": "object",
+      "required": [
+        "started",
+        "wall_ms"
+      ],
+      "properties": {
+        "started": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "wall_ms": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "registry_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "run": {
+      "type": "string",
+      "pattern": "^[a-z]+-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+    },
+    "env": {
+      "type": "object",
+      "required": [
+        "load",
+        "mem_available_mb"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "load": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "mem_available_mb": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "renderer": {
+          "type": "string"
+        }
+      }
+    }
   },
   "allOf": [
-    { "if": { "properties": { "ok": { "const": true } } }, "then": { "not": { "required": ["error"] } }, "else": { "required": ["error"] } }
+    {
+      "if": {
+        "properties": {
+          "ok": {
+            "const": true
+          }
+        },
+        "required": [
+          "ok"
+        ]
+      },
+      "then": {
+        "properties": {
+          "error": false
+        }
+      },
+      "else": {
+        "required": [
+          "error"
+        ]
+      }
+    }
   ],
   "$defs": {
-    "int64": { "type": "string", "pattern": "^-?(0|[1-9][0-9]{0,18})$", "description": "64-bit integers travel as decimal strings" },
+    "int64": {
+      "type": "string",
+      "format": "int64",
+      "pattern": "^(0|-?[1-9][0-9]{0,18})$",
+      "description": "64-bit integers as decimal strings; range checked by the int64 format"
+    },
     "artifact": {
-      "type": "object", "required": ["id", "kind", "sha256", "bytes"], "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "sha256",
+        "bytes",
+        "path"
+      ],
+      "additionalProperties": false,
       "properties": {
-        "id": { "type": "string" }, "kind": { "type": "string" },
-        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }, "bytes": { "type": "integer", "minimum": 0 },
-        "media_type": { "type": "string" }, "run": { "type": "string" }, "tick": { "$ref": "#/$defs/int64" }, "frame": { "$ref": "#/$defs/int64" }
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "media_type": {
+          "type": "string"
+        },
+        "run": {
+          "type": "string"
+        },
+        "tick": {
+          "$ref": "#/$defs/int64"
+        },
+        "frame": {
+          "$ref": "#/$defs/int64"
+        },
+        "path": {
+          "type": "string",
+          "description": "where to retrieve it: a run-relative path served by artifact.get"
+        }
       }
     }
   }

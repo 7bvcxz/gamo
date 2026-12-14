@@ -3,7 +3,8 @@
 This is the precise meaning of game time under Studio. ARCHITECTURE §6 and ADR-0005 summarise it;
 where they differ, this file wins. Every rule has one sentence of semantics and the test that
 proves it (test IDs are created by the step named in brackets). Written for the Step 02 freeze
-after the challenge in `REVIEW_STEP02.md` (findings C-1…C-4, C-10, C-17, C-21).
+after the challenge in `REVIEW_STEP02.md` (findings C-1…C-4, C-10, C-17, C-21) and corrected after
+the re-review (N-1, N-2, N-3, N-6, N-7, N-8, N-12).
 
 Terms. **Tick**: one quantum of game time, numbered from 0 (`int64`). **Quantum**: the game's own
 base unit, declared by the adapter (Corn 1/30 s; Momonium, Popcorn 1 ms; Motorio, Windup a fixed
@@ -24,109 +25,153 @@ not to advance (the game pausing itself). **Pause**: a Studio-owned reason not t
 A session's mode family is fixed at launch: `engine-fixed-step` is a process-level flag, so a
 session cannot switch between it and `exact` [07].
 
-## 2. Attach point (C-3)
+## 2. Attach point (C-3; corrected after re-review N-1)
 
-The runner adds the game's main scene with `process_mode = PROCESS_MODE_DISABLED`, so `_ready`
-runs but no node processes; the adapter attaches (switches the game's own driver off, connects
-its taps); the runner records the game's own clock value and the initial state hash, then restores
-the scene's process mode. If the game's own clock has moved between `_ready` and attach, the
-session refuses time commands (`E_SESSION`, `clock_moved_before_attach`).
-Test: **T-ADP-ATTACH** — across 5 launches, native and Web, the game counter at attach equals its
-post-`_ready` value; a seeded runner that attaches at frame 5 fails [07].
+The adapter attaches in the runner's **first `MainLoop` callback** (`_physics_process` or
+`_process`, whichever comes first) after the main scene's `_ready`. At that point no node
+`_process`/`_physics_process`, deferred call, `await` continuation, `SceneTreeTimer` or autoload
+`_process` has run (measured by the re-reviewer, `review02b/probes/attach_out.txt`). The runner
+**never changes the game's `process_mode`** (an earlier version of this section added the scene
+with `PROCESS_MODE_DISABLED`; that does not stop children with their own mode, a game that sets its
+own mode in `_ready` — Popcorn does, `popcorn-glory/app/main.gd:48` — deferred calls, awaits or
+timers, and restoring the mode would overwrite the game's own).
 
-## 3. Holds and pauses (C-1)
+Native sessions start the runner with `--script`, so the engine does not add the main scene and the
+runner instances it. On a **Web QA build** the runner is `run/main_loop_type`, and the engine adds
+`run/main_scene` before `_initialize`: the runner **adopts `current_scene`** and never instances a
+second one (spike S2a did, and ran two Corn instances — SPIKES S2a correction).
 
-- Before each tick the scheduler asks the adapter `hold() -> Array[reason]` (Corn: portrait;
-  Momonium: background session; Windup: focus; Popcorn: its pause reasons). A held tick is **not
-  due**: no tick runs, and every response reports `held: {reasons}`.
-- The manifest lists every `hold_reason` the game has; the frame-loop rule inventory
-  (ADAPTER_CONTRACT §4) must contain each of them.
-- Studio's own pause (`time.pause`) is a hold with reason `studio`.
-- Tests: **T-CLK-HOLD** on the reference (which carries a hold rule): entering the hold at 1x, 10x
-  and 20x stops the game tick and every game-time system; the reported reasons match; a seeded
-  adapter that ignores `hold()` fails [07]. On Corn: a portrait viewport at 20x leaves `sim.tick`
-  unchanged for 300 rendered frames [28].
+At attach the runner records the game's own clock value and the initial state hash. If the game's
+clock has moved since `_ready`, the session refuses time commands (`E_SESSION`,
+`clock_moved_before_attach`).
 
-## 4. Anchor, due ticks and debt
+Test **T-ADP-ATTACH** [07]: across 5 launches, native and Web, the game counter at attach equals its
+post-`_ready` value and exactly one game scene exists; a seeded runner that attaches at frame 5
+fails; two seeded games — one that sets `PROCESS_MODE_ALWAYS` in `_ready`, one whose `_ready` awaits
+`process_frame` before starting its clock — either attach cleanly or are refused, and never tick
+unobserved.
 
-- `due(t_wall) = floor((t_wall − anchor_wall) × rate × num / den) − executed_since_anchor`, with
-  speed `num/den`.
-- The anchor **re-bases** (anchor_wall := now, executed_since_anchor := 0) on: resume from a hold
-  or pause, any speed change, a barrier that ran an engine frame (§5), and re-attach.
-- **Debt** = `due − executed` when positive. It is a wall-pacing deficit, not missing ticks: tick
-  `n+1` always follows tick `n`. When the anchor re-bases, outstanding debt is reported once as
-  `debt_rebased_ticks` and is no longer owed by wall time; no tick is skipped.
-- Overrun policy per session: `degrade` (keep running at the achievable rate; effective speed and
-  debt in every response) or `fail` (`E_CLOCK_OVERRUN` when debt exceeds the bound).
-- Tests: **T-CLK-RATE** (executed ticks = target at 1x/10x/20x on the reference, measured effective
-  speed) and **T-CLK-NODROP**: the **game's own** tick or ms counter and the tick stamps on the
-  game's events are compared with the scheduler's count; they must agree tick for tick; a seeded
-  adapter that skips one tick must fail (the check must not use the scheduler's counter alone —
-  LESSONS L-10) [07 provisional, 09 hardened].
+## 3. Holds and pauses (C-1; corrected after re-review N-2, N-7)
 
-## 5. Batches and barriers (C-2)
+- Order per tick `T`: (1) apply the inputs and environment inputs addressed to `T` (and flush
+  gestures, §5); (2) ask the adapter `hold() -> Array[reason]`; (3) if held, tick `T` does not run —
+  its applied inputs stay applied — and the scheduler asks again next frame; otherwise run `T`.
+  (Asking before applying would deadlock games whose input ends a hold: Windup's press ends its
+  focus pause, `windup/src/app/main.gd:170-176`.)
+- Holds come from the game (Corn: portrait; Momonium: background session; Windup: focus; Popcorn:
+  its pause reasons); Studio's own `time.pause` is a hold with reason `studio`.
+- Every time response reports `held: {reasons, ticks_while_held}`. `ticks_while_held` is the change
+  of the **game's own clock** during held intervals and must be 0. It is the observation that makes a
+  hold bypass visible: a hold starts and ends at the same tick, so comparing states at equal ticks
+  alone cannot see an adapter that ignores it.
+- A hold or environment input in a replay carries `frames`: how many rendered frames it lasts, so a
+  replayed hold is a real interval in which a bypassing adapter would advance the game clock.
+- The manifest lists every `hold_reason` (`contracts/studio-manifest.schema.json`), and the
+  frame-loop inventory (ADAPTER_CONTRACT §4) contains each of them.
+- Tests: **T-CLK-HOLD** [07] on the reference (which carries a hold rule): entering the hold at 1x,
+  10x and 20x keeps `ticks_while_held = 0` for the declared frames; the reported reasons match; a
+  seeded adapter that ignores `hold()` fails; a seeded input-ends-hold case does not deadlock. On
+  Corn [28]: a portrait viewport at 20x keeps `sim.tick` unchanged for 300 rendered frames.
+
+## 4. Anchor, target, due ticks and debt (corrected after re-review N-6)
+
+- `target(t_wall) = floor((t_wall − anchor_wall) × rate × num / den)` for speed `num/den`;
+  `due = target − executed_since_anchor`; after a frame's batch, `debt = due − ran` if positive.
+- The anchor **re-bases** (anchor_wall := now, executed_since_anchor := 0) **only** on resume from a
+  hold or pause and on a speed change. A barrier frame (§5) and a re-attach do not re-base: their
+  wall time counts toward the target, so their cost shows up as debt.
+- Debt is a **wall-pacing deficit, not missing ticks**: tick `n+1` always follows tick `n`. At a
+  re-base, outstanding debt is reported once (`debt_rebased_ticks`) and added to the session's
+  cumulative `debt_rebased_ticks_total`; no tick is skipped.
+- **Effective speed** = executed ticks ÷ (wall time outside holds and pauses) ÷ rate, over the
+  session and over a recent window; both are reported.
+- Overrun policy: `degrade` (keep running at the achievable rate; effective speed and debt in every
+  response) or `fail` (`E_CLOCK_OVERRUN` when the cumulative deficit — current debt plus
+  `debt_rebased_ticks_total` — exceeds the bound).
+- Tests: **T-CLK-RATE** (executed ticks = target at 1x/10x/20x on the reference; effective speed
+  measured) and **T-CLK-NODROP**: the **game's own** tick or ms counter and the tick stamps on the
+  game's events agree with the scheduler tick for tick; a seeded adapter that skips one tick fails
+  (the check must not use the scheduler's counter alone — LESSONS L-10) [07 provisional, 09
+  hardened].
+
+## 5. Batches and barriers (C-2; corrected after re-review N-8)
 
 - A batch is split at every tick that has a scheduled input: the inputs for tick `T` are applied,
-  then (for gesture inputs) `Input.flush_buffered_events()` is called, then tick `T` runs. Gestures
-  injected with `Input.parse_input_event` are otherwise invisible to per-tick sampling until the
-  next frame (measured, `review02_runs/gesture_buffer_probe.txt`).
+  then (for gesture inputs) `Input.flush_buffered_events()` is called, then the hold query (§3), then
+  tick `T` runs. Gestures injected with `Input.parse_input_event` are otherwise invisible to per-tick
+  sampling until the next frame (`review02_runs/gesture_buffer_probe.txt`).
+- **A tick that carries a gesture input is the last tick of its engine frame.** Edge queries
+  (`is_action_just_pressed`, `is_action_just_released`) stay true for the rest of the engine frame
+  (same probe), so a later tick in the same batch would see the edge again.
 - `step(n)` returns `{executed, barrier}`; `barrier` ∈ {`scene_change_pending`,
   `deferred_rule_effect`, `hold`}. On a barrier the scheduler ends the batch, runs one engine frame
   (so deferred calls, signals and the scene change resolve), re-attaches if the scene changed
-  (ADAPTER_CONTRACT §2), re-bases the anchor, and continues.
+  (ADAPTER_CONTRACT §2) and continues; that frame's wall time counts toward the target (§4).
 - The adapter declares the game paths that use deferred calls or `await` in rule flows (Momonium's
   sale: a new `Simulation` handed off and `reload_current_scene.call_deferred()`,
   `momonium/src/app/main.gd:1160-1173`), and raises `deferred_rule_effect` when one is pending.
 - Predicates for `time.advance until …` and `max` runs are evaluated **after every tick**, so the
   stop tick is the same at every speed (C-21).
-- Tests: **T-CLK-BARRIER** (a rule-triggered scene change at tick T inside a 20-tick batch; the
-  state at T+k equals the one-tick-per-frame run; a seeded adapter that ignores the barrier fails),
+- Tests: **T-CLK-BARRIER** (a rule-triggered scene change at tick T inside a 20-tick batch; the state
+  at T+k equals the one-tick-per-frame run; a seeded adapter that ignores the barrier fails),
   **T-INPUT-GESTURE-AT-TICK** (a key gesture at tick T inside a batch takes effect exactly at T at
-  1x/10x/20x), **T-CLK-UNTIL** (an `until` predicate stops at the same tick at 1x/10x/20x) [07].
+  1x/10x/20x; its reference rule uses `is_action_just_pressed` and must have exactly one effect),
+  **T-CLK-UNTIL** (an `until` predicate stops at the same tick at 1x/10x/20x) [07].
 
-## 6. Engine-fixed-step mode (C-4)
+## 6. Engine-fixed-step mode (C-4; corrected after re-review N-3)
 
 - Launch: `godot --fixed-fps <R> …` with `physics_ticks_per_second = R`, so every engine frame is
   exactly one physics tick and one `_process` of `1/R` s, independent of wall time (spike S2c).
-- Pacing: the runner gates the scene tree with `get_tree().paused` (the runner itself runs with
-  `PROCESS_MODE_ALWAYS`): it unpauses for the number of frames that are due (§4) and pauses
-  otherwise. `Engine.max_fps` does **not** pace this mode (measured: ≈170x regardless of 600/1,200,
-  `review02_runs/fixedfps_cap_probe.txt`); pause gating preserves physics digests
-  (`engine_fixed_step_probe.txt`).
+- Pacing: the runner is the main loop, so its callbacks run whether or not the tree is paused. It
+  gates the scene tree with `get_tree().paused`: it unpauses for exactly the frames that are due (§4)
+  and pauses otherwise, and it **sleeps** between due frames instead of spinning (under
+  `--fixed-fps` an ungated loop runs as fast as it can). `Engine.max_fps` does not pace this mode
+  (measured headless ≈170x at 600 and 1,200, `review02_runs/fixedfps_cap_probe.txt`); pause gating
+  preserves physics digests (`review02_runs/engine_fixed_step_probe.txt`, headless).
+- **What pause gating does not stop** (measured, `review02b/probes/efs_gating_out.txt`): a default
+  `SceneTreeTimer` (process_always) fired at physics tick 19 instead of 31, and a
+  `PROCESS_MODE_ALWAYS` node got 197 process calls instead of 119. Inferred, not measured: shader
+  `TIME` and the AudioServer also advance per gated frame. A game that pauses the tree itself would
+  be unpaused by the gate.
 - `time.step n` = unpause for exactly `n` frames; speed changes and pauses go through the same gate;
   an input for tick `T` is applied before the frame that is tick `T`.
-- Eligibility (a lint run at adoption and on every adapter change): no wall-clock read
-  (`Time.get_ticks_*`, `Time.get_unix_time*`, OS clocks) in rule paths; `physics_ticks_per_second`
-  equals `R`; no `physics/2d/run_on_separate_thread`. Games that read the wall clock for game time
-  (Corn, Gunslinger) are not eligible.
+- **Eligibility** (a lint at adoption and on every adapter change) refuses, in rule paths: wall-clock
+  reads (`Time.get_ticks_*`, `Time.get_unix_time*`, OS clocks); nodes with `PROCESS_MODE_ALWAYS` or
+  `PROCESS_MODE_WHEN_PAUSED`; `create_timer` without `process_always = false`; tweens with
+  `TWEEN_PAUSE_PROCESS`; game writes to `SceneTree.paused` (unless declared as a hold reason the gate
+  never overrides); `physics_ticks_per_second ≠ R`; `physics/2d/run_on_separate_thread`. Corn and
+  Gunslinger (wall-clock game time) and Popcorn (`main.gd:48` sets its own process mode; wall read
+  at `:362-366`) are not eligible.
 - **Adapter-stepped `exact` mode cannot step Godot physics** (Godot 4.7 has no script-level physics
-  step, and the engine runs at most `max_physics_steps_per_frame` wall-paced steps per frame). A game
-  that uses Godot physics uses `engine-fixed-step`.
-- Tests: **T-PHY-STEP** on the reference (chunked stepping with pauses gives the same digests as a
-  continuous run at ticks 60/300/600; effective speed reported at 10x/20x), **T-EFS-LINT** (a seeded
-  rule-path `Time.get_ticks_msec()` is refused) [07 if the reference uses engine physics, else 09].
+  step; the engine runs at most `max_physics_steps_per_frame` wall-paced steps per frame). A game that
+  uses Godot physics uses this mode. **Decided now: the reference project uses engine physics**, so
+  this mode is built and tested in Step 07.
+- Tests: **T-PHY-STEP** [07] on the reference: chunked stepping with pauses gives the same digests as
+  a continuous run at ticks 60/300/600; effective speed reported at 10x/20x; a seeded default
+  `SceneTreeTimer` and a seeded `ALWAYS` node in rule paths are refused by the lint and, if forced
+  through, make the digest comparison fail. **T-EFS-LINT** [07]: a seeded rule-path
+  `Time.get_ticks_msec()` is refused.
 
-## 7. Presentation (C-10)
+## 7. Presentation (C-10; corrected after re-review N-3, N-12)
 
 - Presentation consumers bound to game time get their time from the scheduler, by explicit
-  mechanisms per consumer type: `AnimationPlayer.advance(dt)` with the player's process callback set
-  to manual; `Tween.custom_step(dt)` on tweens created with `set_process_mode` manual or paused and
-  stepped; `GPUParticles2D/CPUParticles2D` via `speed_scale` and `preprocess` (tolerance, declared);
-  a global shader parameter for game time instead of `TIME`; `SceneTreeTimer` replaced by
-  game-tick timers in the adapter's binding. In `engine-fixed-step` mode all engine-time consumers
-  are bound automatically.
-- These engine APIs (`AnimationMixer` manual callback mode + `advance`, `Tween.custom_step`,
-  particle `speed_scale`/`preprocess`, `RenderingServer.global_shader_parameter_set`) are the
-  intended mechanisms; each is verified on the reference project in Step 10 before any adapter
-  relies on it, and replaced in this file if it does not behave as stated.
+  mechanisms per consumer type: `AnimationPlayer`/`AnimationTree` with the manual process callback
+  and `advance(dt)`; tweens paused and driven by `custom_step(dt)`; `GPUParticles2D/CPUParticles2D`
+  via `speed_scale` and `preprocess` (tolerance, declared); a global shader parameter for game time
+  instead of `TIME`; game-tick timers in place of `SceneTreeTimer`. Binding consumers the **game**
+  creates (its tweens, timers, players) needs a seam per consumer, listed in that game's adoption.
+  Engine-fixed-step mode does **not** bind engine-time consumers automatically (§6).
+- These engine APIs are the intended mechanisms; each is verified on the reference project in
+  Step 10 before any adapter relies on it, and replaced in this file if it does not behave as stated.
 - Everything else is wall time; the adapter's clock-domain inventory lists it, and T-PRES-PHASE is
   declared `unsupported` for it with the reason.
-- In `exact` mode the interpolation `alpha` passed to `present` is the scheduler's fractional due
-  (`(t_wall − anchor_wall) × rate × speed − floor(…)`), never a constant.
-- Tests: **T-PRES-PHASE** on the reference (one tween, one AnimationPlayer, one particle system: the
-  logical state at tick T equals the 1x state at T, at 1x/10x/20x) [10]; **T-EVD-ALPHA** (a
+- Interpolation `alpha`: in `exact` mode `alpha = clamp(target_real − executed, 0, 1)` where
+  `target_real` is the unfloored target (1 when behind); in `step` mode alpha comes from the virtual
+  frame clock of the step sequence. Never a constant.
+- Tests: **T-PRES-PHASE** [10] on the reference (one tween, one AnimationPlayer, one particle system:
+  the logical state at tick T equals the 1x state at T, at 1x/10x/20x); **T-EVD-ALPHA** [10] (a
   step-mode sequence at a virtual 60 fps over a 30 Hz sim shows sub-tick interpolation; a seeded
-  `alpha = 1` fails the consecutive-motion check) [10].
+  `alpha = 1` fails the consecutive-motion check).
 
 ## 8. I/O cadence (C-17)
 
@@ -147,10 +192,12 @@ equal hashes; an unrecorded one injected during replay is the first divergence a
 
 ## 10. What "no silent loss" means, precisely
 
-1. Tick IDs are consecutive in the game's own counter (T-CLK-NODROP).
-2. No due tick is discarded; debt only re-bases at the events listed in §4, and that is reported.
-3. Holds stop time for the game exactly as in play (T-CLK-HOLD, T-LOOP-EQUIV v2).
-4. Every rule the game runs per tick or per frame runs under Studio (ADAPTER_CONTRACT §4).
+1. No tick ID is skipped: the game's own counter is consecutive (T-CLK-NODROP).
+2. Wall-pacing debt is voided only at the re-base events of §4, and every voiding is reported.
+3. Holds stop game time exactly as in play, observed as `ticks_while_held = 0` (T-CLK-HOLD,
+   T-LOOP-EQUIV v2).
+4. Every rule the game runs per tick or per frame runs under Studio, and the inventory of those
+   rules is complete by census (ADAPTER_CONTRACT §4).
 5. `realtime` mode may drop ticks (it is the game's production driver); its runs are labelled
    `realtime` and are never used as evidence of equivalence except as the T-LOOP-EQUIV reference,
    where the recorded applied-input ticks make the comparison exact.

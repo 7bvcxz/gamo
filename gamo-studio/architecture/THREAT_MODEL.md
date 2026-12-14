@@ -35,3 +35,14 @@ M (wrong result that a gate would likely catch), L (inconvenience).
 as part of this threat model. Where a row there names a gap in a row here, the resolution is in
 `DECISIONS.md` (finding → resolution) and the normative contracts (`CLOCK_CONTRACT.md`,
 `ADAPTER_CONTRACT.md`).
+
+## Rows added after the re-review (N-14)
+
+| # | Threat / failure | Control | Test | Owner | Sev |
+|---|---|---|---|---|---|
+| T-21 | **Path TOCTOU** — a path checked by the allowlist is swapped for a symlink before it is opened | open with no-follow and compare device/inode of the opened file with the checked one | T-SEC-PATH (race case) | 05 | H |
+| T-22 | **Adapter reaches private game internals that change** | adapters call only seam symbols listed in the manifest; conformance lists the symbols actually called; drift policy (ADAPTER_CONTRACT §6) | T-ADP-SYMBOLS, T-ADP-DRIFT | 07 | M |
+| T-23 | **Export cost per session** — a QA export per session (Web) exhausts time or disk | QA builds cached by build identity; budget per run | T-WEB-CACHE | 07b | L |
+
+Row T-08 (high-speed physics) now reads, per CLOCK_CONTRACT §6: Godot physics is stepped only in
+engine-fixed-step mode, never by an adapter.

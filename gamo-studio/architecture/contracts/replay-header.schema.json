@@ -3,23 +3,189 @@
   "$id": "gamo-studio/replay-header/1",
   "title": "Header of a replay (command log); a replay is only comparable to runs with an equal header",
   "type": "object",
-  "required": ["schema", "game", "game_commit", "source_tree_sha256", "adapter", "sdk", "quantum", "platform", "start", "initial_data_home_sha256"],
+  "required": [
+    "adapter",
+    "display",
+    "engine",
+    "game",
+    "game_commit",
+    "identity_sha256",
+    "initial_data_home_sha256",
+    "launch",
+    "platform",
+    "quantum",
+    "schema",
+    "sdk",
+    "source_tree_sha256",
+    "start"
+  ],
   "additionalProperties": false,
   "properties": {
-    "schema": { "const": "gamo-studio.replay/1" },
-    "game": { "type": "string" },
-    "game_commit": { "type": "string" },
-    "dirty": { "type": "boolean" },
-    "source_tree_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-    "pack_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
-    "adapter": { "type": "string" },
-    "sdk": { "type": "string" },
-    "engine": { "type": "string" },
-    "quantum": { "type": "object" },
-    "platform": { "enum": ["native-x86_64", "wasm"] },
-    "start": { "oneOf": [ { "type": "object", "required": ["fresh"], "properties": { "fresh": { "const": true }, "seed": { "type": "string" } } }, { "type": "object", "required": ["snapshot_sha256"], "properties": { "snapshot_sha256": { "type": "string" } } } ] },
-    "initial_data_home_sha256": { "type": "string" },
-    "fixture_assisted": { "type": "boolean" },
-    "input_levels": { "type": "array", "items": { "enum": ["action", "gesture", "fixture"] } }
+    "schema": {
+      "const": "gamo-studio.replay/1"
+    },
+    "game": {
+      "type": "string"
+    },
+    "game_commit": {
+      "type": "string"
+    },
+    "dirty": {
+      "type": "boolean"
+    },
+    "source_tree_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "pack_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "adapter": {
+      "type": "string"
+    },
+    "sdk": {
+      "type": "string"
+    },
+    "engine": {
+      "type": "object",
+      "required": [
+        "version",
+        "binary_sha256"
+      ],
+      "properties": {
+        "version": {
+          "type": "string"
+        },
+        "binary_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "quantum": {
+      "type": "object",
+      "required": [
+        "num",
+        "den",
+        "unit"
+      ],
+      "properties": {
+        "num": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "den": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "unit": {
+          "enum": [
+            "s",
+            "ms",
+            "tick"
+          ]
+        }
+      }
+    },
+    "platform": {
+      "enum": [
+        "native-x86_64",
+        "wasm"
+      ]
+    },
+    "start": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "fresh"
+          ],
+          "properties": {
+            "fresh": {
+              "const": true
+            },
+            "seed": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "snapshot_sha256"
+          ],
+          "properties": {
+            "snapshot_sha256": {
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "initial_data_home_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "fixture_assisted": {
+      "type": "boolean"
+    },
+    "input_levels": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "action",
+          "gesture",
+          "fixture"
+        ]
+      }
+    },
+    "launch": {
+      "type": "object",
+      "required": [
+        "argv",
+        "env"
+      ],
+      "properties": {
+        "argv": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "env": {
+          "type": "object"
+        }
+      }
+    },
+    "display": {
+      "type": "object",
+      "required": [
+        "viewport",
+        "locale"
+      ],
+      "properties": {
+        "viewport": {
+          "type": "string",
+          "pattern": "^[0-9]+x[0-9]+$"
+        },
+        "locale": {
+          "type": "string"
+        },
+        "stretch": {
+          "type": "string"
+        }
+      }
+    },
+    "identity_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "mode": {
+      "enum": [
+        "exact",
+        "engine-fixed-step"
+      ]
+    }
   }
 }

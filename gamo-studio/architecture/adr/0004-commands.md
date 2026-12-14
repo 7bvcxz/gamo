@@ -15,7 +15,9 @@ architecture (#196, #200).
   `fixture`, `destructive`, `release`.
 - Uniform envelope; stable error codes (`E_SCHEMA`, `E_UNKNOWN_COMMAND`, `E_UNSUPPORTED`,
   `E_PERMISSION`, `E_SESSION`, `E_TIMEOUT`, `E_CANCELLED`, `E_REVISION`, `E_TICK_PAST`,
-  `E_CLOCK_OVERRUN`, `E_VERSION`, `E_PATH`, `E_RUNTIME`, `E_INTERNAL`).
+  `E_CLOCK_OVERRUN`, `E_VERSION`, `E_PATH`, `E_RUNTIME`, `E_CHECK_FAILED` (a check ran and its
+  verdict is fail; the report is in `details`), `E_INTERNAL`). Every envelope carries the registry
+  version, the run id when there is one, and an environment snapshot (load, available memory).
 - Unknown input keys are rejected unless the schema allows them. `int64` values travel as decimal
   strings (Corn already handles ledger values beyond 2^53 with its own number type,
   `quadrillion-corn/scripts/Num.gd:3-9`; ticks are int64 by contract); floats must be finite;

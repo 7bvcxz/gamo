@@ -31,8 +31,9 @@ Rules for these and every later check
 The spikes in `architecture/SPIKES.md` are experiments, not regression checks: they ran once (S1
 twice, after the review found its outputs unrecorded), their scripts and outputs are kept with
 SHA-256 lists in `~/Workspace/gamo-studio-artifacts/step01/spike01/` and `…/step02/`, and nothing
-re-runs them. What they established becomes tests in the steps that build it: T-LOOP-EQUIV and
-T-ADP-REATTACH (Step 07), T-CLK-NODROP (Step 09), T-PHY-PACE (Step 09, on the reference project).
+re-runs them. What they established becomes tests in the steps that build it (CLOCK_CONTRACT,
+ADAPTER_CONTRACT, ROADMAP §2): T-LOOP-EQUIV v2, T-ADP-ATTACH, T-ADP-REATTACH, T-CLK-HOLD,
+T-CLK-BARRIER, T-PHY-STEP and T-EFS-LINT in Step 07; T-CLK-NODROP provisional in 07, hardened in 09.
 
 ## Not yet built
 Everything from Step 03 onward (workspace doctor, discovery invariants, registry conformance,

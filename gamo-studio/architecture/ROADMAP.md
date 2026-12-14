@@ -123,10 +123,10 @@ need; a metric is never assigned to a step whose mechanism is built later.
 | Step | Exit criteria (in addition to the issue's Acceptance) |
 |---|---|
 | 03 | T-PROV-002; T-ISO-CROSS; T-ISO-HOME; T-ISO-TPL; discovery invariants unchanged; `doctor` reports the Godot binary hash, templates and the Playwright pin |
-| 04 | strict schema compile; T-REG-INT64 incl. range and `"-0"`; T-ARCH-IMPORTS; the envelope carries the run id and the environment (load, memory, renderer) |
-| 05 | T-GW-ORPHAN (kill -9 of the gateway); lease-based admission across two gateways; child env allowlist test; Web execution point is the runner's `_process` |
+| 04 | strict schema compile; T-REG-INT64 incl. range and `"-0"`; T-ARCH-IMPORTS; the envelope carries the run id and the environment (load, memory, renderer); manifest schema has `hold_reasons`, `user_dirs`, `frame_loop_inventory`, rational quantum; replay header requires engine, rational quantum, `launch`, `display` |
+| 05 | T-GW-ORPHAN (kill -9 of the gateway); lease-based admission across two gateways; child env allowlist test; native round trip p95 ≤ 20 ms; Web execution point is the runner's `_process` |
 | 06 | generated help equals the registry; exit codes per ADR-0011 |
-| 07 | T-ADP-ATTACH; T-CLK-HOLD; T-CLK-BARRIER; T-INPUT-GESTURE-AT-TICK; T-CLK-NODROP (game counter); T-LOOP-EQUIV v2 with a failing control per rule; 10 consecutive frames with IDs; 0 orphans; 0 real-dir writes. Native required; Web passes or is reported as an open 07b gate, never as passed |
+| 07 | T-ADP-ATTACH (incl. one game scene on Web, the two seeded start-up games); T-ADP-REATTACH; T-ADP-NAMES; T-ADP-CENSUS; T-ADP-DRIFT; T-RUN-EXIT; T-CLK-HOLD (`ticks_while_held = 0`, input-ends-hold); T-CLK-BARRIER; T-INPUT-GESTURE-AT-TICK; T-CLK-UNTIL; T-CLK-NODROP (game counter); T-PHY-STEP and T-EFS-LINT (the reference uses engine physics); T-LOOP-EQUIV v2 with a failing control per inventoried rule **and per hold**; 10 consecutive frames with IDs; 0 orphans; 0 real-dir writes. Native required; Web (07b) passes — incl. Web round trip p95 ≤ 80 ms and T-WEB-CAPTURE — or is reported as an open gate, never as passed |
 
 The vertical-slice metrics in ARCHITECTURE §10 that need later mechanisms are assigned here: the
 hard 20x target and T-CLK-RATE hardening → Step 09; native-vs-Web hash equality → Step 19;

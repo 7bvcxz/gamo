@@ -44,7 +44,7 @@ it from Playwright through a `JavaScriptBridge` callback.
 | Variant | Result |
 |---|---|
 | `override.cfg` with `run/main_loop_type="StudioRunner"` | **Does not work for exports.** Native runs from the folder honour it; the exported pack does not contain `override.cfg` and the Web build started with the default main loop (runner never reported ready within 60 s) |
-| `run/main_loop_type="StudioRunner"` written into the **shadow copy's** `project.godot` | **Works.** Runner ready 1.2 s after navigation; commands round-trip through `page.evaluate` in 35–54 ms; `take_clock` disabled Corn's driver; 600 ticks stepped in 17.6 ms inside wasm (≈ 34,000 ticks/s); an unknown command returned `E_UNKNOWN_COMMAND`; screenshot shows the game |
+| `run/main_loop_type="StudioRunner"` written into the **shadow copy's** `project.godot` | **Works** as a mechanism: runner ready 1.2 s after navigation; commands round-trip through `page.evaluate` in 35–54 ms; 600 ticks stepped in 17.6 ms inside wasm; an unknown command returned `E_UNKNOWN_COMMAND`; screenshot shows the game. **Correction (re-review N-5):** with `run/main_loop_type` set, the engine itself adds `run/main_scene` before `_initialize`, and this spike's runner instanced a second Corn (`step02/web/runner.gd:10-12`). So two Corn instances ran (both installing their Web hooks and autosaving); `take_clock` stopped only the runner's instance, and the timings above were taken with two instances running. Measured natively on the same start-up path (`review02b/probes/webpath_out.txt`); on the Web inferred. The contract now says the Web runner adopts `current_scene` (CLOCK_CONTRACT §2) |
 
 Decision input: ADR-0002's Web path is confirmed with the second variant. The release build and
 the game folder are untouched; the shadow is disposable. Callbacks created with
@@ -94,8 +94,8 @@ frame while PNGs were being written).
 **Correction (Step 02 challenge, C-7).** An earlier version of this paragraph said these frames
 demonstrate review R-1 because Corn's HUD reads "0/100" after 2,533 bypassed ticks. That does not
 reproduce: in the challenger's re-run the HUD showed the true game value (2), so the "0/100" in our
-frames depended on start-up timing (how many ticks ran before the takeover; see C-3), not on the
-bypass. The evidence for R-1 is the code (`Main.gd:123-170` runs input gating and event dispatch in
+frames cannot be attributed to the bypass from these frames (it varied with start-up timing — how
+many ticks ran before the takeover; see C-3). The evidence for R-1 is the code (`Main.gd:123-170` runs input gating and event dispatch in
 the frame loop) and the challenger's loop-equivalence experiment (`review02_runs/loopeq/`), which
 diverged at tick 90 when the scenario opened the panel. The challenger also measured that Corn's
 own driver ran 10–11 ticks (dropping 5) before this runner took the clock at frame 5
@@ -125,13 +125,15 @@ Findings:
    ran 600 physics ticks in 0.27 s (≈ 37x). It does **not** change `Time.get_ticks_*` (wall), so
    games that read the wall clock for game time (Corn's accumulator, Gunslinger) still need an
    adapter. For `_process(delta)`-driven games (Motorio, Windup, Bubble, Snowball, Momonium's
-   frame driver, Popcorn's driver when no hitch is detected) it is a candidate exact mode that
-   needs no adapter stepping — to be verified per game at adoption.
+   frame driver) it is a candidate exact mode that needs no adapter stepping — to be verified per
+   game at adoption against the eligibility lint of CLOCK_CONTRACT §6. Popcorn is not a candidate
+   (it sets its own process mode, `popcorn-glory/app/main.gd:48`, and reads the wall clock,
+   `:362-366`).
 3. The fast bullet passed the 4 px wall in every run, including realtime 1x. **Correction (C-7):**
    the first version attributed this to the step alone. The challenger's control
    (`review02_runs/S2c_ccd_control.txt`) shows the cause is the CCD mode the spike chose:
    `CCD_MODE_CAST_SHAPE` (2) does not stop a 3 px bullet at 3,000 px/s against a 4 px wall,
-   `CCD_MODE_CAST_RAY` (1) does, and at 200–1,000 px/s no mode tunnels. What stands: at a fixed
+   `CCD_MODE_CAST_RAY` (1) does, and at 200 and 1,000 px/s no mode tunnels. What stands: at a fixed
    step the outcome is identical across frame pacing, so exact acceleration neither creates nor
    removes tunnelling; which CCD mode a game needs is a game decision, verified on the reference
    (ADR-0006 conditions).
@@ -142,11 +144,15 @@ Every spike can now be re-run from the archive: S2c's project is complete (`step
 `project.godot`, `main.tscn`, `main.gd`, `README.md` with commands, `S2c_output.txt`); S1 and S2b
 outputs are saved; S2a's export and run logs are in the challenger's reproduction
 (`step02/review02_runs/S2a_*`, `s2a_*`). The Step 02 challenger, a separate context, re-ran S2c, S2b,
-S1f and S2a from the archived scripts and reproduced every number (S2c digests identical; S2b
+S1f and S2a — using the archived scripts where they were complete and its own reconstructions where
+they were not (S2c's scene was missing then) — and reproduced every number (S2c digests identical; S2b
 1x/10x/20x exact, overload 9.78x / 3,068 debt vs 9.79x / 3,066; S1f as published; S2a ready
 1.19 s, 34–55 ms round trips, 600 ticks in 17.9 ms). Its raw outputs and probe scripts are kept in
 `step02/review02_runs/` with their own `SHA256SUMS` (verified after copying). The two qualitative
-claims corrected above did not reproduce.
+claims corrected above did not reproduce. The re-reviewer later re-ran S2c from `step02/physics/`
+alone and got identical digests. Each spike folder now has a `README.md` with its exact commands
+(S1: `step01/spike01/`; S1f: `step02/reload/`; S2b: `step02/sched/`; S2a: `step02/web/`; S2c and the
+CCD control: `step02/physics/`).
 
 ## Consequences for the design (input to the Step 02 freeze)
 
