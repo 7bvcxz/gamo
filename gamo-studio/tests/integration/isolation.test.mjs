@@ -7,7 +7,7 @@ import { tmp } from '../helpers/tmp.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-import { createRun, realUserDirs, changedSince, attributeChanges } from '../../src/workspace/home.mjs';
+import { createRun, realUserDirs, watchRealDirs, watchChanges, attributeChanges } from '../../src/workspace/home.mjs';
 import { discover } from '../../src/workspace/discover.mjs';
 import { runProcess, gameEnv } from '../../src/core/proc.mjs';
 import { REPO_ROOT, STUDIO_ROOT } from '../../src/core/paths.mjs';
@@ -26,7 +26,8 @@ test('T-ISO-HOME and T-ISO-CROSS with a seeded misbehaving process', async () =>
   assert.ok(!fs.existsSync(realHomeProbe));
   const run = createRun({ home, kind: 'test', templates: false });
   const copy = path.join(run.dir, 'sandbox'); fs.cpSync(SANDBOX, copy, { recursive: true });
-  const since = Date.now() - 1;
+  const fake = { XDG_DATA_HOME: fakeReal, XDG_CONFIG_HOME: fakeReal, XDG_CACHE_HOME: fakeReal };
+  const watch = watchRealDirs(realUserDirs(projects, fake));
   const target = path.join(fakeReal, 'godot', 'app_userdata', motorio.name, 'motorio_save.cfg');
   const r = await runProcess(process.env.GODOT || 'godot', ['--headless', '--path', copy, '--script', PROBE],
     { env: gameEnv(run, { PROBE_ABS: target, PROBE_HOME: '.gamo-studio-probe-must-not-exist' }), stdoutFile: path.join(run.logs, 'probe.log'), timeoutMs: 60000 });
@@ -35,6 +36,6 @@ test('T-ISO-HOME and T-ISO-CROSS with a seeded misbehaving process', async () =>
   assert.ok(fs.existsSync(path.join(run.env.home, '.gamo-studio-probe-must-not-exist')), 'the $HOME write landed in the private home');
   assert.ok(!fs.existsSync(realHomeProbe), 'nothing was written to the real $HOME');
   // T-ISO-CROSS: scan every game's dirs in the (fake) real data home
-  const changes = attributeChanges(changedSince(realUserDirs(projects, { XDG_DATA_HOME: fakeReal, XDG_CONFIG_HOME: fakeReal, XDG_CACHE_HOME: fakeReal }), since), projects, { XDG_DATA_HOME: fakeReal });
+  const changes = attributeChanges(watchChanges(watch), projects, { XDG_DATA_HOME: fakeReal });
   assert.ok(changes.some((c) => c.path === target && c.project === 'motorio'), JSON.stringify(changes));
 });

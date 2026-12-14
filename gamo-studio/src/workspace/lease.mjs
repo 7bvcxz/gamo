@@ -8,7 +8,7 @@ import path from 'node:path';
 export function processStart(pid) {
   try { const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8'); return stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19]; } catch { return null; }
 }
-const alive = (h) => h && processStart(h.pid) === h.start;
+const alive = (h) => !!(h && h.start && processStart(h.pid) === h.start);    // no /proc: never "alive by null === null" (F-L1)
 
 function withLock(file, fn, { timeoutMs = 5000 } = {}) {
   const lock = `${file}.lock`; const t0 = Date.now();
@@ -18,6 +18,8 @@ function withLock(file, fn, { timeoutMs = 5000 } = {}) {
       if (e.code !== 'EEXIST') throw e;
       let h = null; try { h = JSON.parse(fs.readFileSync(lock, 'utf8')); } catch {}
       if (h && !alive(h)) { try { fs.unlinkSync(lock); } catch {} continue; }       // stale lock of a dead process
+      // a lock that never got its content (crash between create and write) is stale after 2 s (F-L1)
+      if (!h) { let age = 0; try { age = Date.now() - fs.statSync(lock).mtimeMs; } catch {} if (age > 2000) { try { fs.unlinkSync(lock); } catch {} continue; } }
       if (Date.now() - t0 > timeoutMs) throw new Error(`lease lock busy: ${lock}`);
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
     }

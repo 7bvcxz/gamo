@@ -10,12 +10,19 @@ export class PathError extends Error {
   constructor(message, details) { super(message); this.code = 'E_PATH'; this.details = details; }
 }
 
-/** Real path of `p` (resolved against `base`), following symlinks of every existing prefix. */
+/**
+ * Real path of `p` (resolved against `base`), following symlinks of every existing prefix. A
+ * component that is a symlink whose target does not exist (dangling) is refused: re-appending it
+ * as a plain name would let a later write follow it out of the root (review F-M3).
+ */
 export function realResolve(p, base = process.cwd()) {
-  let abs = path.resolve(base, p);
-  // Resolve the longest existing prefix, then re-append the missing tail (it cannot be a link).
+  const abs = path.resolve(base, p);
   let head = abs; const tail = [];
-  while (!fs.existsSync(head)) { tail.unshift(path.basename(head)); const up = path.dirname(head); if (up === head) break; head = up; }
+  while (!fs.existsSync(head)) {
+    let isLink = false; try { isLink = fs.lstatSync(head).isSymbolicLink(); } catch {}
+    if (isLink) throw new PathError('path goes through a dangling symbolic link', { path: p, link: head });
+    tail.unshift(path.basename(head)); const up = path.dirname(head); if (up === head) break; head = up;
+  }
   const real = fs.existsSync(head) ? fs.realpathSync(head) : head;
   return path.join(real, ...tail);
 }
@@ -27,7 +34,8 @@ export function resolveWithin(p, roots, base = process.cwd()) {
   for (const r of roots) {
     const root = realResolve(r);
     const rel = path.relative(root, target);
-    if (rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))) return target;
+    const first = rel.split(path.sep)[0];                     // compare segments: "..foo" is a name, ".." is a parent
+    if (rel === '' || (first !== '..' && !path.isAbsolute(rel))) return target;
   }
   throw new PathError('path is outside the allowed roots', { path: p, resolved: target, roots });
 }

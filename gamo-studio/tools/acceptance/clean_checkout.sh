@@ -42,4 +42,9 @@ if diff -u "$OUT/realdirs_before.txt" "$OUT/realdirs_after.txt" > "$OUT/realdirs
 grep -qE "^run_clean_denied +exit 4 " "$OUT/steps.txt" || exit 1
 grep -vE "^run_clean_denied" "$OUT/steps.txt" | grep -qE "exit [1-9]" && exit 1
 grep -q "real user folders: unchanged" "$OUT/steps.txt" || exit 1
+# the inventory must be identical across the two runs (review F-M4)
+h1=$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).result.inventory_sha256)' "$OUT/inventory_1.out")
+h2=$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).result.inventory_sha256)' "$OUT/inventory_2.out")
+echo "inventory sha256: $h1 / $h2" >> "$OUT/steps.txt"
+[ -n "$h1" ] && [ "$h1" = "$h2" ] || { echo "inventory differs between the two runs" >> "$OUT/steps.txt"; exit 1; }
 exit 0

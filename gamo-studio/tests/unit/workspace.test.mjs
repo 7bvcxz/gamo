@@ -5,7 +5,11 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { discover, classify } from '../../src/workspace/discover.mjs';
 import { checkInvariants } from '../../src/workspace/invariants.mjs';
-import { createRun, listRuns, cleanRuns, changedSince, provisionTemplates, attributeChanges } from '../../src/workspace/home.mjs';
+import { createRun, listRuns, cleanRuns, changedSince, provisionTemplates, attributeChanges, watchRealDirs, watchChanges, verifyRunTemplates } from '../../src/workspace/home.mjs';
+import { spawnSync } from 'node:child_process';
+
+// make a run look as if its owner process has exited (a dead pid with a start time)
+function orphan(run) { const m = JSON.parse(fs.readFileSync(path.join(run.dir, 'manifest.json'), 'utf8')); m.owner = { pid: spawnSync('true').pid, start: '1' }; fs.writeFileSync(path.join(run.dir, 'manifest.json'), JSON.stringify(m)); return run; }
 import { gameEnv } from '../../src/core/proc.mjs';
 import crypto from 'node:crypto';
 
@@ -42,8 +46,49 @@ test('inventory is deterministic and invariants pass on a well-formed tree', asy
 
 test('NEGATIVE: a gamo-studio/project.godot is caught by the invariants (Studio would become a game)', async () => {
   const root = tree({ alpha: 'Alpha', 'gamo-studio': 'GAMO Studio Oops' });
+  const bad = (await checkInvariants(root, discover(root))).filter((c) => !c.ok).map((c) => c.id.split(' ')[0]);
+  for (const id of ['I1', 'I2', 'I3', 'I4']) assert.ok(bad.includes(id), `${id} in ${bad.join(',')}`);   // deploy and the site build would both take it for a game
+});
+
+test('NEGATIVE (F-H3): I2 fails when the site build keep-list drifts from discovery', async () => {
+  const root = tree({ alpha: 'Alpha', 'alpha/lab': 'Alpha Lab' });
+  const kd = path.join(root, 'web', 'scripts', 'kept-dirs.mjs');
+  fs.writeFileSync(kd, fs.readFileSync(kd, 'utf8').replace('return new Set([...games, ...nested, \'engine\']);', 'return new Set([...games, \'engine\']);'));
   const bad = (await checkInvariants(root, discover(root))).filter((c) => !c.ok).map((c) => c.id);
-  assert.ok(bad.some((id) => id.startsWith('I1')), bad.join(','));
+  assert.deepEqual(bad.filter((id) => /^I[23]/.test(id)).map((id) => id.split(' ')[0]), ['I2']);
+});
+
+test('NEGATIVE (F-H3, F-L5): I3 fails when deploy-web.sh\'s loop sees a game Studio does not (a symlinked folder)', async () => {
+  const root = tree({ alpha: 'Alpha' }); const elsewhere = tmp('gs-elsewhere-');
+  fs.writeFileSync(path.join(elsewhere, 'project.godot'), '[application]\nconfig/name="Beta"\n');
+  fs.symlinkSync(elsewhere, path.join(root, 'beta'));
+  const res = await checkInvariants(root, discover(root));
+  const i3 = res.find((c) => c.id.startsWith('I3 '));
+  assert.equal(i3.ok, false); assert.deepEqual(i3.detail.deployLoop, ['alpha', 'beta']); assert.deepEqual(i3.detail.games, ['alpha']);
+});
+
+test('NEGATIVE (F-H3): I19b fails on a shared custom user dir; I5 fails on a duplicated project id (F-L10)', async () => {
+  const root = tree({ alpha: 'Alpha', beta: 'Beta', 'alpha/lab': 'Alpha Lab', 'alpha-lab': 'Alpha Lab Top' });
+  for (const g of ['alpha', 'beta']) fs.writeFileSync(path.join(root, g, 'project.godot'), `[application]\nconfig/name="${g}"\nconfig/use_custom_user_dir=true\nconfig/custom_user_dir_name="shared"\n`);
+  const bad = (await checkInvariants(root, discover(root))).filter((c) => !c.ok).map((c) => c.id.split(' ')[0]);
+  assert.ok(bad.includes('I19b'), bad.join(',')); assert.ok(bad.includes('I5'), bad.join(','));
+});
+
+test('the inventory carries the §7 facts: real user folders, deploy command, env knobs, Engine meta keys (F-M2)', () => {
+  const root = tree({ alpha: 'Alpha', 'alpha/lab': 'Alpha Lab' });
+  fs.writeFileSync(path.join(root, 'alpha', 'project.godot'), '[application]\nconfig/name="Alpha"\nconfig/use_custom_user_dir=true\nconfig/custom_user_dir_name="alpha-game"\n');
+  fs.mkdirSync(path.join(root, 'alpha', 'scripts')); fs.writeFileSync(path.join(root, 'alpha', 'scripts', 'main.gd'), 'var a = OS.get_environment("ALPHA_FIXTURE")\nEngine.set_meta("alpha_handoff", 1)\n');
+  fs.mkdirSync(path.join(root, 'alpha', 'lab', 'tools'), { recursive: true }); fs.writeFileSync(path.join(root, 'alpha', 'lab', 'tools', 'deploy.sh'), '#!/bin/sh\n');
+  fs.writeFileSync(path.join(root, 'alpha', 'lab', 'lab.gd'), 'var b = OS.get_environment("LAB_ONLY")\n');
+  const by = Object.fromEntries(discover(root).projects.map((p) => [p.id, p]));
+  assert.deepEqual([by.alpha.user_dirs, by.alpha.deploy, by.alpha.env_knobs, by.alpha.engine_meta_keys], [['~/.local/share/alpha-game'], './deploy-web.sh alpha', ['ALPHA_FIXTURE'], ['alpha_handoff']]);
+  assert.deepEqual([by['alpha-lab'].user_dirs, by['alpha-lab'].deploy, by['alpha-lab'].env_knobs], [['~/.local/share/godot/app_userdata/Alpha Lab'], 'alpha/lab/tools/deploy.sh', ['LAB_ONLY']]);
+});
+
+test('discovery walks without a depth limit and skips only the ROOT docs/ (F-L10)', () => {
+  const root = tree({ alpha: 'Alpha', 'alpha/a/b/c/d': 'Deep', 'alpha/docs/x': 'In A Docs Folder', 'docs/site': 'Published' });
+  const kinds = Object.fromEntries(discover(root).projects.map((p) => [p.path, p.kind]));
+  assert.deepEqual(kinds, { alpha: 'game', 'alpha/a/b/c/d': 'unexpected', 'alpha/docs/x': 'unexpected' });
 });
 
 test('NEGATIVE: duplicate config/name and a misnamed Studio project are caught', async () => {
@@ -64,17 +109,31 @@ test('runs are isolated directories with private data homes; cleanup removes onl
   assert.equal(process.env.XDG_DATA_HOME === r1.env.data, false, 'Studio must not mutate its own environment');
   fs.writeFileSync(path.join(home, 'unrelated.txt'), 'keep me');
   assert.equal(listRuns(home).length, 2);
+  assert.deepEqual(cleanRuns({ home, keepLast: 0, dryRun: true }).skipped_live, [r1.id, r2.id], 'runs of a live owner are never removed (F-M5)');
+  orphan(r1); orphan(r2);
   const res = cleanRuns({ home, keepLast: 1 });
   assert.deepEqual(res.removed, [r1.id]);
   assert.ok(fs.existsSync(path.join(home, 'unrelated.txt')));
   assert.equal(listRuns(home).length, 1);
 });
 
+test('NEGATIVE (F-H2): deleting a whole watched root is reported, not read as "no change"', () => {
+  const d = tmp('gs-real-'); const corn = path.join(d, 'quadrillion-corn'); fs.mkdirSync(corn); fs.writeFileSync(path.join(corn, 'save.json'), '{}');
+  const other = path.join(d, 'absent-before');
+  const old = new Date('2020-01-01'); for (const q of [corn, path.join(corn, 'save.json')]) fs.utimesSync(q, old, old);
+  const w = watchRealDirs([corn, other]);
+  assert.deepEqual(watchChanges(w), []);
+  fs.rmSync(corn, { recursive: true });
+  assert.deepEqual(watchChanges(w), [corn]);
+  assert.deepEqual(changedSince([corn], w.since), [], 'the old call without the watch could not see it — this is what the watch adds');
+  fs.mkdirSync(other); assert.ok(watchChanges(w).includes(other), 'a root created during the session is reported');
+});
+
 test('changedSince sees a modified file and a deleted file (through its directory)', async () => {
   const d = tmp('gs-real-');
   fs.mkdirSync(path.join(d, 'app')); fs.writeFileSync(path.join(d, 'app', 'save.cfg'), 'x'); fs.writeFileSync(path.join(d, 'app', 'other.cfg'), 'y');
   const old = new Date('2020-01-01'); for (const p of [d, path.join(d, 'app'), path.join(d, 'app', 'save.cfg'), path.join(d, 'app', 'other.cfg')]) fs.utimesSync(p, old, old);
-  const since = Date.now() - 1;
+  const since = Date.now() - 100;   // coarse kernel timestamps (WATCH_MARGIN_MS)
   assert.deepEqual(changedSince([d], since), []);
   fs.unlinkSync(path.join(d, 'app', 'save.cfg'));
   assert.deepEqual(changedSince([d], since), [path.join(d, 'app')]);
@@ -84,7 +143,7 @@ test('changedSince sees a modified file and a deleted file (through its director
 
 test('cleanRuns enforces a size budget oldest-first', () => {
   const home = tmp('gs-home-');
-  const runs = [0, 1, 2].map(() => createRun({ home, kind: 'test', templates: false }));
+  const runs = [0, 1, 2].map(() => orphan(createRun({ home, kind: 'test', templates: false })));
   for (const r of runs) fs.writeFileSync(path.join(r.artifacts, 'blob'), Buffer.alloc(100000));
   const res = cleanRuns({ home, maxBytes: 250000 });
   assert.deepEqual(res.removed, [runs[0].id]);
@@ -109,9 +168,32 @@ test('T-ISO-TPL: export templates are a read-only copy; nothing can be written t
   assert.deepEqual(again.repaired, ['web_nothreads_release.zip']);
   assert.equal(fs.readFileSync(path.join(tpl.dir, 'web_nothreads_release.zip'), 'utf8'), 'web_nothreads_release.zip');
   assert.equal(fs.statSync(path.join(tpl.dir, 'web_nothreads_release.zip')).mode & 0o777, 0o444);
-  // through a run: the run's private data home links to the verified copy and records the verification
+});
+
+test('T-ISO-TPL through a run\'s own link (F-B1): no rename, unlink, create or overwrite; a chmod attack is caught before the export', () => {
+  const home = tmp('gs-home-');
+  const src = tmp('gs-tpl-'); const dir = path.join(src, '4.7.stable'); fs.mkdirSync(dir);
+  for (const f of ['web_nothreads_debug.zip', 'web_nothreads_release.zip']) fs.writeFileSync(path.join(dir, f), f);
+  const h = (s) => crypto.createHash('sha256').update(s).digest('hex');
+  const engine = { templates_dir: dir, templates: { 'web_nothreads_debug.zip': h('web_nothreads_debug.zip'), 'web_nothreads_release.zip': h('web_nothreads_release.zip') } };
+  const tpl = provisionTemplates(home, { engine });
+  // a run as createRun makes it: private data home with a link to the Studio copy
   const run = createRun({ home, kind: 'test', templates: false });
-  assert.equal(run.manifest.templates, null);
+  fs.mkdirSync(path.join(run.env.data, 'godot'), { recursive: true }); fs.symlinkSync(tpl.root, path.join(run.env.data, 'godot', 'export_templates'));
+  const via = path.join(run.env.data, 'godot', 'export_templates');
+  const denied = (fn) => assert.throws(fn, (e) => e.code === 'EACCES' || e.code === 'EPERM', fn.toString());
+  denied(() => fs.renameSync(path.join(via, '4.7.stable'), path.join(via, 'moved')));
+  denied(() => fs.mkdirSync(path.join(via, '4.8.stable')));
+  denied(() => fs.unlinkSync(path.join(via, '4.7.stable', 'web_nothreads_release.zip')));
+  denied(() => fs.writeFileSync(path.join(via, '4.7.stable', 'web_nothreads_release.zip'), 'TAMPERED'));
+  denied(() => fs.writeFileSync(path.join(via, '4.7.stable', 'new.zip'), 'x'));
+  assert.deepEqual(verifyRunTemplates(run, { engine }), { ok: true, dir: path.join(via, '4.7.stable') });
+  // a same-user process that chmods first: the check before every export refuses the run's templates
+  fs.chmodSync(path.join(tpl.dir, 'web_nothreads_release.zip'), 0o644); fs.writeFileSync(path.join(via, '4.7.stable', 'web_nothreads_release.zip'), 'TAMPERED');
+  const v = verifyRunTemplates(run, { engine }); assert.equal(v.ok, false); assert.deepEqual(v.files, ['web_nothreads_release.zip']);
+  assert.deepEqual(provisionTemplates(home, { engine }).repaired, ['web_nothreads_release.zip']);
+  assert.equal(verifyRunTemplates(run, { engine }).ok, true);
+  assert.equal(fs.statSync(tpl.root).mode & 0o777, 0o555, 'the linked folder is read-only again');
 });
 
 test('real-dir changes are attributed to the game whose user folder they are in', () => {

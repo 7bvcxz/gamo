@@ -17,7 +17,8 @@ export async function doctor({ repo = REPO_ROOT, env = process.env } = {}) {
   const pins = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'toolchain.json'), 'utf8'));
   const checks = []; const add = (id, status, detail) => checks.push({ id, status, detail });
 
-  add('platform', process.platform === 'linux' ? 'pass' : 'warn', { platform: process.platform, arch: process.arch, note: process.platform === 'linux' ? null : 'only Linux is tested: process-group kill, /proc lease liveness and statfs are Linux-specific' });
+  // isolation depends on Linux facts (XDG user dirs, /proc liveness, process groups): fail closed elsewhere (review F-L7)
+  add('platform', process.platform === 'linux' ? 'pass' : 'fail', { platform: process.platform, arch: process.arch, note: process.platform === 'linux' ? null : 'only Linux is supported: real-folder isolation, /proc lease liveness and process-group cleanup are Linux-specific' });
   const major = Number(process.versions.node.split('.')[0]);
   add('node', major >= pins.node.min_major ? 'pass' : 'fail', { version: process.versions.node, min_major: pins.node.min_major });
 
@@ -26,12 +27,25 @@ export async function doctor({ repo = REPO_ROOT, env = process.env } = {}) {
   const missingTpl = pins.godot.export_templates.filter((f) => !eng?.templates?.[f]);
   add('godot export templates (web)', missingTpl.length ? 'fail' : 'pass', { dir: eng?.templates_dir ?? null, missing: missingTpl, sha256: eng?.templates ?? null });
 
-  let pw = null; try { pw = createRequire(path.join(STUDIO_ROOT, 'package.json'))('playwright/package.json').version; } catch {}
+  const req = createRequire(path.join(STUDIO_ROOT, 'package.json'));
+  let pw = null; try { pw = req('playwright/package.json').version; } catch {}
   add('playwright package', pw === pins.playwright.version ? 'pass' : 'fail', { found: pw, pinned: pins.playwright.version, fix: pw ? null : 'npm --prefix gamo-studio ci --ignore-scripts' });
-  const browsers = path.join(env.PLAYWRIGHT_BROWSERS_PATH || path.join(os.homedir(), '.cache', 'ms-playwright'));
-  const need = [`chromium-${pins.playwright.chromium_revision}`, `chromium_headless_shell-${pins.playwright.headless_shell_revision}`];
-  const missingB = need.filter((b) => !fs.existsSync(path.join(browsers, b)));
-  add('playwright browsers', missingB.length ? 'fail' : 'pass', { dir: browsers, missing: missingB, fix: missingB.length ? `npx --prefix gamo-studio playwright install chromium` : null });
+  // Ask Playwright itself where its browser is (it honours PLAYWRIGHT_BROWSERS_PATH and XDG_CACHE_HOME),
+  // and check the executables exist — not just a folder name (review F-M1). Revisions come from
+  // playwright-core's browsers.json and must match the pins.
+  let browsers = { ok: false };
+  try {
+    const pwCore = path.dirname(req.resolve('playwright-core/package.json'));
+    const revs = Object.fromEntries(JSON.parse(fs.readFileSync(path.join(pwCore, 'browsers.json'), 'utf8')).browsers.map((b) => [b.name, b.revision]));
+    const pwm = await import(req.resolve('playwright')); const exe = (pwm.chromium ?? pwm.default.chromium).executablePath();
+    const root = path.dirname(path.dirname(path.dirname(exe)));
+    const shellDir = path.join(root, `chromium_headless_shell-${revs['chromium-headless-shell']}`);
+    const shellExe = fs.existsSync(shellDir) ? fs.readdirSync(shellDir).map((d) => path.join(shellDir, d, 'chrome-headless-shell')).find((p) => fs.existsSync(p)) ?? null : null;
+    const pinsMatch = revs.chromium === pins.playwright.chromium_revision && revs['chromium-headless-shell'] === pins.playwright.headless_shell_revision;
+    browsers = { ok: fs.existsSync(exe) && !!shellExe && fs.existsSync(path.join(path.dirname(path.dirname(exe)), 'INSTALLATION_COMPLETE')) && pinsMatch,
+      chromium: exe, chromium_exists: fs.existsSync(exe), headless_shell: shellExe, revisions: revs, pins_match: pinsMatch };
+  } catch (e) { browsers = { ok: false, error: e.message }; }
+  add('playwright browsers', browsers.ok ? 'pass' : 'fail', { ...browsers, ok: undefined, fix: browsers.ok ? null : 'gamo-studio/bootstrap.sh --install-browsers' });
 
   add('xvfb-run (rendered sessions)', tryRun('sh', ['-c', 'command -v xvfb-run']) ? 'pass' : 'warn', null);
 

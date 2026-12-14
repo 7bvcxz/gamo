@@ -11,9 +11,10 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 export async function serveDir(root) {
   const base = fs.realpathSync(root);
   const srv = http.createServer((req, res) => {
-    const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    let p; try { p = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end(); return; }   // malformed escape: 400, never a crash (F-L2)
     let f = path.join(base, p);
-    if (!f.startsWith(base)) { res.writeHead(403).end(); return; }
+    const rel = path.relative(base, f);
+    if (rel.split(path.sep)[0] === '..' || path.isAbsolute(rel)) { res.writeHead(403).end(); return; }   // segment containment, not a string prefix (F-L2)
     if (fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html');
     if (!fs.existsSync(f)) { res.writeHead(404).end(); return; }
     res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-store', 'content-length': fs.statSync(f).size });

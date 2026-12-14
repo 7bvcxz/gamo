@@ -94,3 +94,40 @@ test('T-PROV-002: session paths are normalised out of the launch record, so iden
   const c = normaliseLaunch(['--path', '/h/runs/run-3/copy'], { QC_FIXTURE: '1' }, { '<run>': '/h/runs/run-3' });
   assert.notDeepEqual(c.env, normaliseLaunch(['--path', '/h/runs/run-3/copy'], {}, { '<run>': '/h/runs/run-3' }).env, 'a fixture knob still changes the record');
 });
+
+test('F-H1: the dirty patch is really applied — checked by content — also when the destination is inside another git work tree', () => {
+  const r = repo();
+  fs.appendFileSync(path.join(r, 'game', 'scripts', 'main.gd'), '# DIRTY EDIT\n');
+  fs.rmSync(path.join(r, 'game', 'assets', 'a.png'));
+  const outer = tmp('gs-outer-repo-'); execFileSync('git', ['-C', outer, 'init', '-q']);
+  for (const base of [tmp('gs-copy-'), path.join(outer, '.runs')]) {
+    fs.mkdirSync(base, { recursive: true });
+    const c = makeSessionCopy({ repo: r, gamePath: 'game', dest: path.join(base, 'x'), includeDirty: true });
+    assert.match(fs.readFileSync(path.join(base, 'x', 'scripts', 'main.gd'), 'utf8'), /DIRTY EDIT/, base);
+    assert.ok(!fs.existsSync(path.join(base, 'x', 'assets', 'a.png')), 'a deletion in the working tree is applied');
+    assert.ok(c.source.dirty.patch_sha256);
+  }
+});
+
+test('F-M6: a TRACKED file changed while it is copied aborts the copy; a stale stage is never reused', () => {
+  const r = repo(); fs.appendFileSync(path.join(r, 'game', 'scripts', 'main.gd'), '# edit\n');
+  assert.throws(() => makeSessionCopy({ repo: r, gamePath: 'game', dest: path.join(tmp('gs-copy-'), 'x'), includeDirty: true,
+    _onRead: (src) => { if (src.endsWith('main.gd')) { const t = new Date(Date.now() + 5000); fs.appendFileSync(src, 'more'); fs.utimesSync(src, t, t); } } }), /changed while copying/);
+  const out = tmp('gs-copy-'); const dest = path.join(out, 'y');
+  fs.mkdirSync(path.join(`${dest}.stage`, 'game'), { recursive: true }); fs.writeFileSync(path.join(`${dest}.stage`, 'game', 'stale_from_interrupted_copy.gd'), 'x');
+  makeSessionCopy({ repo: r, gamePath: 'game', dest });
+  assert.ok(!fs.existsSync(path.join(dest, 'stale_from_interrupted_copy.gd'))); assert.ok(!fs.existsSync(`${dest}.stage`));
+});
+
+test('F-M7: export filters match like Godot 4.7 (`?` is one character, case is ignored); checked against a real export by the reviewer', () => {
+  const ex = excludePredicate('ab?c.gd, case/*');
+  assert.ok(ex('abxc.gd')); assert.ok(!ex('ac.gd')); assert.ok(ex('CASE/upper.gd')); assert.ok(!ex('sub/abxc.gd'), 'bare names do not match in subfolders');
+});
+
+test('F-M8: build identity depends on engine CONTENT (version and hashes), not on where the binary or templates are', () => {
+  const r = repo(); const copy = makeSessionCopy({ repo: r, gamePath: 'game', dest: path.join(tmp('gs-copy-'), 'x') });
+  const e1 = { version: '4.7', binary: '/usr/bin/godot', binary_sha256: 'a'.repeat(64), templates_dir: '/home/u/.local/share/godot/export_templates/4.7.stable', templates: { t: 'b'.repeat(64) } };
+  const e2 = { ...e1, binary: '/opt/x/godot', templates_dir: '/runs/r/env/data/godot/export_templates/4.7.stable' };
+  assert.equal(buildIdentity({ copy, engine: e1 }).identity_sha256, buildIdentity({ copy, engine: e2 }).identity_sha256);
+  assert.notEqual(buildIdentity({ copy, engine: e1 }).identity_sha256, buildIdentity({ copy, engine: { ...e1, templates: { t: 'c'.repeat(64) } } }).identity_sha256);
+});

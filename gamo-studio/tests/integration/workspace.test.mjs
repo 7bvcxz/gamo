@@ -8,7 +8,9 @@ import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'
 import { doctor } from '../../src/workspace/doctor.mjs';
 import { discover } from '../../src/workspace/discover.mjs';
 import { checkInvariants } from '../../src/workspace/invariants.mjs';
-import { createRun, realUserDirs, changedSince } from '../../src/workspace/home.mjs';
+import { createRun, realUserDirs, watchRealDirs, watchChanges, attributeChanges } from '../../src/workspace/home.mjs';
+import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { importProject, editorLoad, runHeadless, exportWeb } from '../../src/runtime/godot.mjs';
 import { serveDir, openPage, distinctColours } from '../../src/runtime/web.mjs';
 import { REPO_ROOT, STUDIO_ROOT } from '../../src/core/paths.mjs';
@@ -18,9 +20,22 @@ import { engineIdentity } from '../../src/workspace/engine.mjs';
 const home = tmp('gs-int-home-');
 const SANDBOX = path.join(STUDIO_ROOT, 'reference', 'sandbox');
 
-test('doctor: every check passes on this machine', async () => {
+test('doctor: every check passes on this machine (a memory warning is host state, reported, not failed — F-L4)', async (t) => {
   const d = await doctor();
-  assert.equal(d.status, 'pass', JSON.stringify(d.checks.filter((c) => c.status !== 'pass')));
+  const notPass = d.checks.filter((c) => c.status !== 'pass');
+  for (const c of notPass) t.diagnostic(`${c.status}: ${c.id} ${JSON.stringify(c.detail)}`);
+  assert.deepEqual(notPass.filter((c) => !(c.id === 'memory available' && c.status === 'warn')).map((c) => c.id), []);
+});
+
+test('NEGATIVE (F-M1): doctor fails the browser check when Playwright would look in an empty cache', () => {
+  const empty = tmp('gs-empty-cache-');
+  const env = { ...process.env, XDG_CACHE_HOME: empty }; delete env.PLAYWRIGHT_BROWSERS_PATH;
+  const r = spawnSync(process.execPath, [path.join(STUDIO_ROOT, 'bin', 'gstudio'), 'doctor'], { encoding: 'utf8', env });
+  const out = JSON.parse(r.stdout); const checks = out.ok ? out.result.checks : out.error.details.checks;
+  const b = checks.find((c) => c.id === 'playwright browsers');
+  assert.equal(b.status, 'fail', JSON.stringify(b)); assert.equal(r.status, 1, 'doctor exits 1 (E_CHECK_FAILED)');
+  assert.equal(b.detail.error, undefined, 'it fails because the browser is missing, not because the check broke');
+  assert.equal(b.detail.chromium_exists, false); assert.ok(b.detail.chromium.startsWith(empty), b.detail.chromium);
 });
 
 test('discovery: the real repository satisfies every invariant, and the sandbox is a Studio project', async () => {
@@ -31,10 +46,9 @@ test('discovery: the real repository satisfies every invariant, and the sandbox 
   assert.equal(inv.projects.filter((p) => p.kind === 'game').length, 10);
 });
 
-test('reference sandbox: clean import, editor load, headless run, Web export and browser smoke, all isolated', async (t) => {
+test('reference sandbox: clean import, editor load, headless run, Web export (reproducible) and browser smoke, all isolated', async (t) => {
   const projects = discover(REPO_ROOT).projects;
-  const realDirs = realUserDirs(projects);
-  const since = Date.now() - 1;
+  const watch = watchRealDirs(realUserDirs(projects));
   // work on a copy so the import cache never lands in the repository
   const run = createRun({ home, kind: 'test' });
   // a session copy from the current commit plus uncommitted changes (ADAPTER_CONTRACT §8), re-imported from scratch
@@ -47,7 +61,15 @@ test('reference sandbox: clean import, editor load, headless run, Web export and
   assert.ok(h.ok, JSON.stringify(h));
   const out = path.join(run.artifacts, 'web');
   const e = await exportWeb(run, copy, out);
-  assert.ok(e.ok, JSON.stringify(e));
+  assert.ok(e.ok, JSON.stringify(e)); assert.equal(e.leaks, 0);
+  // F-L6: the export is reproducible (nodes carry unique_id): a SECOND session copy, imported from
+  // scratch, exports the same pack (re-exporting one copy would reuse its cache and prove nothing)
+  const copy2 = path.join(run.dir, 'sandbox2');
+  makeSessionCopy({ repo: REPO_ROOT, gamePath: path.relative(REPO_ROOT, SANDBOX), dest: copy2, includeDirty: true });
+  assert.ok((await importProject(run, copy2)).ok);
+  const e2 = await exportWeb(run, copy2, path.join(run.artifacts, 'web2'));
+  const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+  assert.equal(sha(e2.pck), sha(e.pck), 'two exports of the same copy differ');
   const srv = await serveDir(out);
   const pg = await openPage(srv.url + 'index.html');
   try {
@@ -62,7 +84,13 @@ test('reference sandbox: clean import, editor load, headless run, Web export and
     assert.deepEqual(pg.record.console_errors, []); assert.deepEqual(pg.record.page_errors, []); assert.deepEqual(pg.record.external, []);
     t.diagnostic(`export ${e.pck_bytes} B pack, ${colours} colours, run ${run.id}, identity ${ident.identity_sha256.slice(0, 12)}, source ${sc.source.commit.slice(0, 8)}${sc.source.dirty?.patch_sha256 || sc.source.dirty?.untracked.length ? ' + dirty' : ''}`);
   } finally { await pg.close(); await srv.close(); }
-  assert.deepEqual(changedSince(realDirs, since), [], 'a real user folder changed during the test');
+  // ADR-0008 / ADAPTER_CONTRACT §7: fail for the project's OWN real folders (any path under its name,
+  // or a deleted shared root); changes attributed to other games or to unattributed shared Godot files
+  // may come from other sessions on this host and are reported, not failed (review F-L4)
+  const changed = attributeChanges(watchChanges(watch), projects);
+  for (const c of changed) t.diagnostic(`real-folder change (${c.project ?? 'unattributed'}): ${c.path}`);
+  assert.deepEqual(changed.filter((c) => c.project === 'gamo-studio-reference-sandbox' || (!c.project && !fs.existsSync(c.path))), [], 'the sandbox touched a real user folder');
+  assert.ok(!fs.existsSync(path.join(os.homedir(), '.local', 'share', 'godot', 'app_userdata', 'GAMO Studio Reference Sandbox')), 'the sandbox never has a real user folder');
   // positive proof the redirect was in effect: Godot created the project's user folder in the private home
   assert.ok(fs.existsSync(path.join(run.env.data, 'godot', 'app_userdata', 'GAMO Studio Reference Sandbox')), 'the private data home was not used');
 });

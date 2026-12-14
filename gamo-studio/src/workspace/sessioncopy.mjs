@@ -13,11 +13,16 @@ import { canonicalJSON } from '../core/canonical.mjs';
 
 const git = (repo, args, opts = {}) => execFileSync('git', ['-C', repo, ...args], { maxBuffer: 1 << 30, ...opts });
 const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+const statKey = (p) => { try { const st = fs.statSync(p); return `${st.size}:${st.mtimeMs}:${st.ino}`; } catch { return 'absent'; } };
 
-/** Godot export filter → predicate over game-relative paths ("dir/*", "*.ext", exact names). */
+/**
+ * Godot export filter → predicate over game-relative paths. Godot matches each pattern against the
+ * path with String.matchn: `*` is any run of characters (including `/`), `?` is one character, and
+ * the match ignores case (checked against a real Godot 4.7 export, review F-M7).
+ */
 export function excludePredicate(filter) {
   const pats = String(filter || '').split(',').map((p) => p.trim()).filter(Boolean);
-  const res = pats.map((p) => new RegExp('^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$'));
+  const res = pats.map((p) => new RegExp('^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'is'));
   return (rel) => res.some((re) => re.test(rel));
 }
 
@@ -48,7 +53,13 @@ export function makeSessionCopy({ repo, gamePath, commit = 'HEAD', dest, include
   if (fs.existsSync(dest)) throw new Error(`session copy target exists: ${dest}`);
   const rev = git(repo, ['rev-parse', '--verify', `${commit}^{commit}`], { encoding: 'utf8' }).trim();
   const stage = `${dest}.stage`;
+  fs.rmSync(stage, { recursive: true, force: true });       // a stage left by an interrupted copy is never reused (F-M6)
   fs.mkdirSync(stage, { recursive: true });
+  try { return copyInto({ repo, gamePath, rev, dest, stage, includeDirty, importCache, preset, _onRead }); }
+  finally { fs.rmSync(stage, { recursive: true, force: true }); }
+}
+
+function copyInto({ repo, gamePath, rev, dest, stage, includeDirty, importCache, preset, _onRead }) {
   const inCommit = git(repo, ['ls-tree', '--name-only', rev, '--', gamePath], { encoding: 'utf8' }).trim().length > 0;
   if (inCommit) {
     const tar = git(repo, ['archive', '--format=tar', rev, '--', gamePath]);
@@ -61,8 +72,21 @@ export function makeSessionCopy({ repo, gamePath, commit = 'HEAD', dest, include
   }
   let dirty = null;
   if (includeDirty) {
+    const changedTracked = git(repo, ['diff', '--name-only', '-z', rev, '--', gamePath], { encoding: 'utf8' }).split('\0').filter(Boolean);
+    const before = Object.fromEntries(changedTracked.map((r) => [r, statKey(path.join(repo, r))]));
     const patch = git(repo, ['diff', '--binary', rev, '--', gamePath]);
-    if (patch.length) execFileSync('git', ['apply', '--whitespace=nowarn', '-'], { cwd: stage, input: patch });
+    // GIT_CEILING_DIRECTORIES stops git from finding a repository ABOVE the stage: inside one, git
+    // would resolve the patch against it and silently apply nothing (review F-H1).
+    if (patch.length) execFileSync('git', ['apply', '--whitespace=nowarn', '-'], { cwd: stage, input: patch, env: { PATH: process.env.PATH, GIT_CEILING_DIRECTORIES: path.dirname(stage), HOME: process.env.HOME } });
+    // prove it: every tracked path the patch names has the working tree's bytes in the copy, and
+    // none of those files changed while it was read (F-M6)
+    for (const r of changedTracked) {
+      const src = path.join(repo, r); const dst = path.join(stage, r);
+      _onRead?.(src);
+      if (statKey(src) !== before[r]) throw new Error(`file changed while copying: ${r}`);
+      const want = fs.existsSync(src) ? fs.readFileSync(src) : null; const got = fs.existsSync(dst) ? fs.readFileSync(dst) : null;
+      if ((want === null) !== (got === null) || (want && !want.equals(got))) throw new Error(`the dirty patch was not applied faithfully to ${r}`);
+    }
     const untracked = git(repo, ['ls-files', '--others', '--exclude-standard', '-z', '--', gamePath], { encoding: 'utf8' }).split('\0').filter(Boolean);
     const copied = [];
     for (const u of untracked) {
@@ -129,7 +153,8 @@ export function buildIdentity({ copy, engine, sdk = null, adapterManifestSha256 
     source: { commit: copy.source.commit, game_path: copy.source.game_path, dirty: copy.source.dirty },
     source_tree_sha256: copy.source_tree_sha256,
     import_cache: copy.import_cache,
-    engine,
+    // content only: version and hashes, never the paths they were found at (review F-M8)
+    engine: engine ? { version: engine.version ?? null, binary_sha256: engine.binary_sha256 ?? null, templates: engine.templates ?? {} } : null,
     sdk,                       // { version, sha256 } — content hash of the SDK and runner files (N-10)
     adapter_manifest_sha256: adapterManifestSha256,
     launch,                    // normaliseLaunch(): session paths replaced by placeholders

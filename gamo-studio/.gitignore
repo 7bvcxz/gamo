@@ -14,3 +14,8 @@
 *.token
 # Reference/fixture Godot projects export into run folders, never into the tree.
 /reference/**/build/
+.npmrc
+*.pem
+*.key
+id_rsa*
+id_ed25519*
