@@ -4,7 +4,7 @@
 //   - the bed is QUIET (RMS well under a one-shot) and not silent;
 //   - one-shots are louder than the bed and never clip; a burst of thousands of events
 //     stays under the voice pool, under 0 dBFS, and creates no bus;
-//   - mute (from the Upgrade panel's Sound chip) silences the output and survives a reload;
+//   - mute (from the Settings modal) silences the output and survives a reload;
 //   - a suspended context is running again after the next tap.
 // BASE=http://localhost:8861/quadrillion-corn/ node tests/e2e/audio.mjs
 import { chromium, state, sleep, canvasBox, check, dev, BASE } from './lib.mjs';
@@ -82,8 +82,8 @@ check(results, s.audio.buses === 7, 'the burst created no bus');
 check(results, Object.keys(s.audio.rejected).some((k) => s.audio.rejected[k] > 100), 'the excess was refused and counted', JSON.stringify(s.audio.rejected));
 check(results, s.fx.alive < 60, 'and the visual effects stayed within their budgets', `${s.fx.alive} alive`);
 
-// mute from the panel's Sound chip, with real touches
-await send({ panel: true });
+// mute from the Settings modal's Sound toggle, with real touches
+await send({ settings: true });
 await sleep(500);
 s = await state(page);
 const chip = s.hud.sound;
@@ -100,7 +100,7 @@ await sleep(1500);
 s = await state(page);
 check(results, s.audio.muted, 'mute survives a reload (persisted in the game\'s own user dir)');
 // unmute through the same chip (leave the browser profile as we found it)
-await send({ panel: true }); await sleep(500);
+await send({ settings: true }); await sleep(500);
 s = await state(page);
 const chip2 = s.hud.sound;
 const box2 = await canvasBox(page);

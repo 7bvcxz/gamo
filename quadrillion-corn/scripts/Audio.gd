@@ -13,7 +13,8 @@ extends Node
 ## web build does not put buses added while running into the Web Audio graph, so a
 ## sound played on one is silent with no error (Motorio 2026-10-27).
 
-const SETTINGS_PATH := "user://quadrillion_corn_settings.cfg"
+const Settings = preload("res://scripts/Settings.gd")
+const SETTINGS_PATH := Settings.DEFAULT_PATH
 const POOL := 14                    # voices that exist, ever
 const DIR := "res://assets/audio/"
 
@@ -318,20 +319,14 @@ func _apply_master() -> void:
 
 
 func _save_settings() -> void:
-	var cfg := ConfigFile.new()
-	cfg.set_value("audio", "muted", muted)
-	cfg.set_value("audio", "volume", volume)
-	# atomic: write beside it, then move over it
-	var tmp: String = SETTINGS_PATH + ".tmp"
-	if cfg.save(tmp) == OK:
-		DirAccess.rename_absolute(ProjectSettings.globalize_path(tmp), ProjectSettings.globalize_path(SETTINGS_PATH))
+	# merge, never overwrite: the language lives in the same file (Settings.write keeps every other key)
+	Settings.write("audio", "muted", muted)
+	Settings.write("audio", "volume", volume)
 
 
 func _load_settings() -> void:
-	var cfg := ConfigFile.new()
-	if cfg.load(SETTINGS_PATH) == OK:
-		muted = bool(cfg.get_value("audio", "muted", false))
-		volume = clampf(float(cfg.get_value("audio", "volume", 0.8)), 0.0, 1.0)
+	muted = bool(Settings.read("audio", "muted", false))
+	volume = clampf(float(Settings.read("audio", "volume", 0.8)), 0.0, 1.0)
 
 
 func _exit_tree() -> void:

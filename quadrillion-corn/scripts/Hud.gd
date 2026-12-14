@@ -7,6 +7,7 @@ extends CanvasLayer
 ## every rectangle that can be touched is kept (and published to the browser
 ## tests), and each hit rectangle is padded up to a comfortable touch size.
 
+const Loc = preload("res://scripts/Loc.gd")
 const Defs = preload("res://scripts/Defs.gd")
 const Fmt = preload("res://scripts/Fmt.gd")
 const Areas = preload("res://scripts/Areas.gd")
@@ -44,16 +45,29 @@ var r_close_hit: Rect2
 var show_money: bool = false
 var show_upgrade: bool = false
 
+# --- the Settings modal (Step 26): a gear next to the Area Corn panel opens ONE compact modal ---
+var settings_open: bool = false
+var r_gear: Rect2
+var r_gear_hit: Rect2
+var r_set: Rect2
+var r_set_en: Rect2
+var r_set_ko: Rect2
+var r_set_en_hit: Rect2
+var r_set_ko_hit: Rect2
+var r_set_sound: Rect2
+var r_set_sound_hit: Rect2
+var r_set_done: Rect2
+var r_set_done_hit: Rect2
+var _notice_key: String = ""
+
 var _canvas: Node2D
 var _font: Font = ThemeDB.fallback_font
 var _owned: Dictionary = {}
-var r_sound: Rect2
 var r_reset: Rect2
 var r_reset_hit: Rect2
 var _reset_armed_msec: int = -1
 var _notice: String = ""
 var _notice_until_msec: int = 0
-var r_sound_hit: Rect2
 var _money_pulse: float = 0.0
 var _pulse: float = 0.0                # touch index -> "upgrade" | "close"
 var _dirty: bool = true
@@ -72,9 +86,19 @@ func _ready() -> void:
 	_canvas.hud = self
 	_canvas.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS      # the tool icons are stored at 2 texels per game pixel and drawn smaller
 	add_child(_canvas)
+	Loc.connect_changed(_on_locale)
 	get_viewport().size_changed.connect(_on_resize)
 	layout()
 	stick_visible = true          # also on a desktop: a mouse player can use the ring (keys never hide it)
+
+
+## The language changed: every cached width, rectangle and notice is rebuilt now (no reload).
+func _on_locale(_l: String) -> void:
+	if _notice_key != "":
+		_notice = Loc.t(_notice_key)
+	layout()
+	_sig = -1
+	_redraw()
 
 
 func bind(sim_: Object) -> void:
@@ -117,10 +141,12 @@ func layout() -> void:
 	show_money = bool(cfg["money"])
 	show_upgrade = bool(cfg["upgrade"])
 	# Area Corn: title and the small "n / total" on ONE row, a thin bar under them
-	var title_w: float = HudStyle.text_width(_font, "Area Corn", HudStyle.FONT_NORMAL)
+	var title_w: float = HudStyle.text_width(_font, Loc.t("hud.area"), HudStyle.FONT_NORMAL)
 	var count_w: float = HudStyle.text_width(_font, _counts_text(), HudStyle.FONT_SMALL)
 	var w: float = maxf(title_w + 18.0 + count_w + HudStyle.PAD * 2.0, 156.0)
 	r_area = Rect2(ml, mt, w, 40.0)
+	r_gear = Rect2(r_area.end.x + 8.0, mt + 4.0, 32.0, 32.0)
+	r_gear_hit = _hit_pad(r_gear)
 	# wallet and Upgrade
 	var money_w: float = maxf(HudStyle.text_width(_font, Fmt.money(sim.money), HudStyle.FONT_TITLE) + HudStyle.PAD * 2.0, 84.0)
 	var bw: float = maxf(money_w, 96.0)
@@ -143,10 +169,11 @@ func layout() -> void:
 	r_panel = Rect2((view_size.x - pw) * 0.5, maxf(mt, (view_size.y - ph) * 0.5), pw, ph)
 	r_close = Rect2(r_panel.end.x - 30.0, r_panel.position.y + 4.0, 26.0, 26.0)
 	r_close_hit = _hit_pad(r_close)
-	r_sound = Rect2(r_close.position.x - 100.0, r_close.position.y, 94.0, 26.0)
-	r_sound_hit = _hit_pad(r_sound)
-	r_reset = Rect2(r_sound.position.x - 100.0, r_sound.position.y, 94.0, 26.0)
+	# Reset sits left of the close button (Sound moved into the Settings modal); wide enough for its armed text
+	var reset_w: float = maxf(94.0, maxf(HudStyle.text_width(_font, Loc.t("reset.armed"), HudStyle.FONT_SMALL), HudStyle.text_width(_font, Loc.t("reset.label"), HudStyle.FONT_SMALL)) + 18.0)
+	r_reset = Rect2(r_close.position.x - reset_w - 6.0, r_close.position.y, reset_w, 26.0)
 	r_reset_hit = _hit_pad(r_reset)
+	_layout_settings()
 	_row_h = row_h
 	r_cards.clear()
 	r_card_hits.clear()
@@ -157,13 +184,13 @@ func layout() -> void:
 		var rc := Rect2(cx, cy, cw, row_h)
 		r_cards.append(rc)
 		r_card_hits.append(rc)            # the card IS the button: it already fills its cell
-	r_tab_up = Rect2(r_panel.position.x + HudStyle.PAD, r_panel.position.y + 4.0, 80.0, 26.0)
-	r_tab_tools = Rect2(r_tab_up.end.x + 4.0, r_tab_up.position.y, 52.0, 26.0)
-	r_tab_talents = Rect2(r_tab_tools.end.x + 4.0, r_tab_up.position.y, 66.0, 26.0)
+	r_tab_up = Rect2(r_panel.position.x + HudStyle.PAD, r_panel.position.y + 4.0, _tab_w("tab.upgrades", 80.0), 26.0)
+	r_tab_tools = Rect2(r_tab_up.end.x + 4.0, r_tab_up.position.y, _tab_w("tab.tools", 52.0), 26.0)
+	r_tab_talents = Rect2(r_tab_tools.end.x + 4.0, r_tab_up.position.y, _tab_w("tab.talents", 66.0), 26.0)
 	r_tab_talents_hit = _hit_pad(r_tab_talents)
-	r_tab_robots = Rect2(r_tab_talents.end.x + 4.0, r_tab_up.position.y, 64.0, 26.0)
+	r_tab_robots = Rect2(r_tab_talents.end.x + 4.0, r_tab_up.position.y, _tab_w("tab.robots", 64.0), 26.0)
 	r_tab_robots_hit = _hit_pad(r_tab_robots)
-	r_tab_world = Rect2(r_tab_robots.end.x + 4.0, r_tab_up.position.y, 58.0, 26.0)
+	r_tab_world = Rect2(r_tab_robots.end.x + 4.0, r_tab_up.position.y, _tab_w("tab.world", 58.0), 26.0)
 	r_tab_world_hit = _hit_pad(r_tab_world)
 	# the World tab: two tappable cards (crews, fleet) on the second row; everything else is read-only
 	var wy: float = r_panel.position.y + head + HudStyle.PAD + 44.0
@@ -191,7 +218,8 @@ func layout() -> void:
 	var tch: float = (ph - head - t_foot - HudStyle.PAD * 3.0) / 3.0
 	for td: Dictionary in Defs.TALENTS:
 		r_talent_cards.append(Rect2(r_panel.position.x + HudStyle.PAD + float(int(td["col"])) * (tcw + HudStyle.PAD), r_panel.position.y + head + HudStyle.PAD * 0.5 + float(int(td["row"])) * (tch + HudStyle.PAD * 0.5), tcw, tch))
-	r_respec = Rect2(r_panel.end.x - HudStyle.PAD - 120.0, r_panel.end.y - t_foot - 2.0, 120.0, 26.0)
+	var respec_w: float = maxf(120.0, HudStyle.text_width(_font, Loc.t("talent.respec"), HudStyle.FONT_SMALL) + 18.0)
+	r_respec = Rect2(r_panel.end.x - HudStyle.PAD - respec_w, r_panel.end.y - t_foot - 2.0, respec_w, 26.0)
 	r_respec_hit = _hit_pad(r_respec)
 	r_tab_up_hit = _hit_pad(r_tab_up)
 	r_tab_tools_hit = _hit_pad(r_tab_tools)
@@ -219,6 +247,34 @@ func layout() -> void:
 	_dirty = true
 	if _canvas != null:
 		_canvas.queue_redraw()
+
+
+## A tab as wide as its (language's) label needs, never narrower than the English design width.
+func _tab_w(key: String, min_w: float) -> float:
+	return maxf(min_w, HudStyle.text_width(_font, Loc.t(key), HudStyle.FONT_SMALL) + 16.0)
+
+
+## The Settings modal: title row with the close X, a Language row (two buttons), a Sound row (one toggle), a Close button.
+func _layout_settings() -> void:
+	# every control's hit area is >= MIN_TOUCH_CSS_PX tall and rows are spaced so those areas never overlap, at any zoom
+	var hh: float = maxf(36.0, Defs.MIN_TOUCH_CSS_PX / maxf(css_per_px, 0.01))
+	var row_h: float = hh + 6.0
+	var head: float = 40.0
+	var w: float = minf(view_size.x - HudStyle.MARGIN * 2.0, 400.0)
+	var h: float = head + row_h * 2.0 + hh * 0.5 + 10.0 + hh + 6.0
+	r_set = Rect2((view_size.x - w) * 0.5, maxf(HudStyle.MARGIN + insets.x, (view_size.y - h) * 0.5), w, h)
+	var bw: float = 104.0
+	var c1: float = r_set.position.y + head + row_h * 0.5
+	var c2: float = c1 + row_h
+	var c3: float = c2 + row_h * 0.5 + hh * 0.5 + 6.0
+	r_set_ko = Rect2(r_set.end.x - 14.0 - bw, c1 - 18.0, bw, 36.0)
+	r_set_en = Rect2(r_set_ko.position.x - 8.0 - bw, c1 - 18.0, bw, 36.0)
+	r_set_sound = Rect2(r_set.end.x - 14.0 - bw, c2 - 18.0, bw, 36.0)
+	r_set_done = Rect2(r_set.position.x + (w - 140.0) * 0.5, c3 - 18.0, 140.0, 36.0)
+	r_set_en_hit = _hit_pad(r_set_en)
+	r_set_ko_hit = _hit_pad(r_set_ko)
+	r_set_sound_hit = _hit_pad(r_set_sound)
+	r_set_done_hit = _hit_pad(r_set_done)
 
 
 var _row_h: float = 24.0
@@ -271,9 +327,16 @@ func reset_armed() -> bool:
 
 ## A short line at the bottom of the screen (the save was loaded, was unreadable...).
 func notify(text: String, secs: float = 5.0) -> void:
+	_notice_key = ""
 	_notice = text
 	_notice_until_msec = Time.get_ticks_msec() + int(secs * 1000.0)
 	_redraw()
+
+
+## A notice by key: it is re-translated if the language changes while it is showing.
+func notify_key(key: String, secs: float = 5.0) -> void:
+	notify(Loc.t(key), secs)
+	_notice_key = key
 
 
 func pulse_carry() -> void:
@@ -289,8 +352,34 @@ func pulse_money() -> void:
 
 # --- state --------------------------------------------------------------------------
 
+## True while any modal (the Upgrade panel or Settings) owns the screen: no walking, no clock banked.
+func modal_open() -> bool:
+	return panel_open or settings_open
+
+
+func _release_moves() -> void:
+	for a in ["move_left", "move_right", "move_up", "move_down"]:
+		if InputMap.has_action(a):
+			Input.action_release(a)
+
+
+## Open or close Settings. Opening/closing lets go of the stick and held movement keys, so nothing walks on
+## after the modal goes away; the Upgrade panel and Settings never both open.
+func set_settings(open: bool) -> void:
+	if open == settings_open or (open and panel_open):
+		return
+	settings_open = open
+	_sfx("ui_open" if open else "ui_close")
+	stick.cancel()
+	_release_moves()
+	_owned.clear()
+	_reset_armed_msec = -1
+	if _canvas != null:
+		_canvas.queue_redraw()
+
+
 func set_panel(open: bool) -> void:
-	if open == panel_open:
+	if open == panel_open or (open and settings_open):
 		return
 	panel_open = open
 	_sfx("ui_open" if open else "ui_close")
@@ -304,7 +393,7 @@ func set_panel(open: bool) -> void:
 
 ## The stick's command, or zero while the panel is open.
 func move_vector() -> Vector2:
-	if panel_open:
+	if modal_open():
 		return Vector2.ZERO
 	return stick.vector
 
@@ -336,7 +425,7 @@ func refresh(player_screen: Vector2) -> void:
 	if _reset_armed_msec > 0 and not reset_armed():
 		_reset_armed_msec = -1
 		_redraw()
-	var sig: int = hash([sim.area_picked(), sim.area_total(), sim.money, sim.carried, sim.capacity, panel_open, stick.finger, stick.knob, stick_visible, int(player_screen.x / 2.0), int(player_screen.y / 2.0), sim.area, sim.has_key, int(Time.get_ticks_msec() / 40) if sim.has_key else 0, sim.levels, int(Time.get_ticks_msec() / 60) if (not _card_flash.is_empty() or not _tool_flash.is_empty()) else 0, panel_tab, sim.owned, sim.equipped, sim.golden, sim.talents, sim.held_pop, sim.held_sea, sim.robots.levels, sim.robots.bots.size(), sim.frontier.signature() if panel_tab == 4 else 0, int(Time.get_ticks_msec() / 500) if panel_tab == 4 else 0])
+	var sig: int = hash([sim.area_picked(), sim.area_total(), sim.money, sim.carried, sim.capacity, panel_open, stick.finger, stick.knob, stick_visible, int(player_screen.x / 2.0), int(player_screen.y / 2.0), sim.area, sim.has_key, int(Time.get_ticks_msec() / 40) if sim.has_key else 0, sim.levels, int(Time.get_ticks_msec() / 60) if (not _card_flash.is_empty() or not _tool_flash.is_empty()) else 0, panel_tab, sim.owned, sim.equipped, sim.golden, sim.talents, settings_open, Loc.locale, sim.held_pop, sim.held_sea, sim.robots.levels, sim.robots.bots.size(), sim.frontier.signature() if panel_tab == 4 else 0, int(Time.get_ticks_msec() / 500) if panel_tab == 4 else 0])
 	carry_at = player_screen
 	if sig != _sig:
 		_sig = sig
@@ -398,10 +487,13 @@ func handle(event: InputEvent) -> bool:
 	if event is InputEventKey:
 		var k := event as InputEventKey
 		if k.pressed and not k.echo:
+			if k.keycode == KEY_ESCAPE and settings_open:
+				set_settings(false)
+				return true
 			if k.keycode == KEY_ESCAPE and panel_open:
 				set_panel(false)
 				return true
-			if k.keycode == KEY_U and show_upgrade:
+			if k.keycode == KEY_U and show_upgrade and not settings_open:
 				set_panel(not panel_open)
 				return true
 			pass
@@ -409,12 +501,22 @@ func handle(event: InputEvent) -> bool:
 
 
 func _press(index: int, pos: Vector2) -> bool:
+	if settings_open:
+		# modal: only its own controls act; a tap outside closes it; everything else is swallowed (no click-through)
+		if r_set_done_hit.has_point(pos):
+			_owned[index] = "set:close"
+		elif r_set_en_hit.has_point(pos):
+			_owned[index] = "set:en"
+		elif r_set_ko_hit.has_point(pos):
+			_owned[index] = "set:ko"
+		elif r_set_sound_hit.has_point(pos):
+			_owned[index] = "set:sound"
+		elif not r_set.has_point(pos):
+			_owned[index] = "set:outside"
+		return true
 	if panel_open:
 		if r_reset_hit.has_point(pos):
 			_owned[index] = "reset"
-			return true
-		if r_sound_hit.has_point(pos):
-			_owned[index] = "sound"
 			return true
 		if r_tab_up_hit.has_point(pos):
 			_owned[index] = "tab:0"
@@ -466,6 +568,9 @@ func _press(index: int, pos: Vector2) -> bool:
 		if r_close_hit.has_point(pos) or not r_panel.has_point(pos):
 			_owned[index] = "close"
 		return true
+	if r_gear_hit.has_point(pos):
+		_owned[index] = "gear"
+		return true
 	if show_upgrade and r_upgrade_hit.has_point(pos):
 		_owned[index] = "upgrade"
 		return true
@@ -480,6 +585,13 @@ func _release(index: int, pos: Vector2) -> bool:
 	if _owned.has(index):
 		var what: String = _owned[index]
 		_owned.erase(index)
+		if what.begins_with("set:"):
+			_release_settings(what.substr(4), pos)
+			return true
+		if what == "gear":
+			if r_gear_hit.has_point(pos):
+				set_settings(true)
+			return true
 		if what == "reset" and r_reset_hit.has_point(pos):
 			# two taps: the first only arms it (and says so), the second, within a few
 			# seconds, erases. A reset is the one thing here that cannot be undone by play.
@@ -489,12 +601,6 @@ func _release(index: int, pos: Vector2) -> bool:
 				reset_confirmed.emit()
 			else:
 				_reset_armed_msec = Time.get_ticks_msec()
-				_sfx("ui_tap")
-			_redraw()
-		elif what == "sound" and r_sound_hit.has_point(pos):
-			var au: Node = _audio_node()
-			if au != null:
-				au.set_muted(not au.muted)
 				_sfx("ui_tap")
 			_redraw()
 		elif what.begins_with("tab:"):
@@ -546,7 +652,28 @@ func _release(index: int, pos: Vector2) -> bool:
 	if stick.release(index):
 		_redraw()
 		return true
-	return panel_open
+	return modal_open()
+
+
+func _release_settings(what: String, pos: Vector2) -> void:
+	match what:
+		"close":
+			if r_set_done_hit.has_point(pos):
+				set_settings(false)
+		"outside":
+			if not r_set.has_point(pos):
+				set_settings(false)
+		"en", "ko":
+			if (what == "en" and r_set_en_hit.has_point(pos)) or (what == "ko" and r_set_ko_hit.has_point(pos)):
+				_sfx("ui_tap")
+				Loc.set_locale(what)              # emits changed -> _on_locale rebuilds every width at once
+		"sound":
+			if r_set_sound_hit.has_point(pos):
+				var au: Node = _audio_node()
+				if au != null:
+					au.set_muted(not au.muted)
+					_sfx("ui_tap")
+	_redraw()
 
 
 # --- drawing ------------------------------------------------------------------------
@@ -562,14 +689,17 @@ func paint(c: Node2D) -> void:
 		HudStyle.draw_text(c, _font, Vector2(r_money.position.x, r_money.position.y + 23.0), Fmt.money(sim.money), HudStyle.FONT_TITLE, HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_money.size.x)
 	if show_upgrade:
 		HudStyle.draw_box(c, r_upgrade, HudStyle.BUTTON_BOX)
-		HudStyle.draw_text(c, _font, Vector2(r_upgrade.position.x, r_upgrade.position.y + 21.0), "Upgrade", HudStyle.FONT_NORMAL, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r_upgrade.size.x)
+		HudStyle.draw_text(c, _font, Vector2(r_upgrade.position.x, r_upgrade.position.y + 21.0), Loc.t("hud.upgrade"), HudStyle.FONT_NORMAL, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r_upgrade.size.x)
 	_paint_carry(c)
 	if stick_visible or forced:
 		c.draw_circle(stick.center, stick.radius, Color(1, 1, 1, 0.10))
 		c.draw_arc(stick.center, stick.radius, 0.0, TAU, 48, HudStyle.STICK_RING, 2.0, true)
 		c.draw_circle(stick.knob, Defs.STICK_KNOB, HudStyle.STICK_KNOB_FILL)
+	_paint_gear(c)
 	if panel_open:
 		_paint_panel(c)
+	if settings_open:
+		_paint_settings(c)
 	if _notice != "":
 		var nw: float = HudStyle.text_width(_font, _notice, HudStyle.FONT_SMALL) + 24.0
 		var nr := Rect2((view_size.x - nw) * 0.5, view_size.y - 56.0, nw, 26.0)
@@ -577,10 +707,42 @@ func paint(c: Node2D) -> void:
 		HudStyle.draw_text(c, _font, Vector2(nr.position.x, nr.position.y + 18.0), _notice, HudStyle.FONT_SMALL, HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, nr.size.x)
 
 
+## The settings gear: a small flat icon beside the Area Corn panel (its hit area is padded to a thumb).
+func _paint_gear(c: Node2D) -> void:
+	HudStyle.draw_box(c, r_gear, HudStyle.BUTTON_OFF_BOX if settings_open else HudStyle.PANEL_BOX)
+	var at: Vector2 = r_gear.get_center()
+	for k in 8:
+		var a: float = float(k) / 8.0 * TAU
+		var d := Vector2(cos(a), sin(a))
+		c.draw_line(at + d * 7.0, at + d * 11.5, HudStyle.INK, 4.0)
+	c.draw_circle(at, 9.0, HudStyle.INK)
+	c.draw_circle(at, 3.6, HudStyle.PANEL)
+
+
+func _paint_settings(c: Node2D) -> void:
+	c.draw_rect(Rect2(Vector2.ZERO, view_size), HudStyle.SCRIM)
+	HudStyle.draw_box(c, r_set)
+	var x0: float = r_set.position.x + 14.0
+	HudStyle.draw_text(c, _font, Vector2(x0, r_set.position.y + 27.0), Loc.t("settings.title"), HudStyle.FONT_TITLE, HudStyle.INK)
+	HudStyle.draw_text(c, _font, Vector2(x0, r_set_en.position.y + 24.0), Loc.t("settings.language"), HudStyle.FONT_NORMAL, HudStyle.INK)
+	var ko: bool = Loc.is_ko()
+	HudStyle.draw_box(c, r_set_en, HudStyle.BUTTON_BOX if not ko else HudStyle.BUTTON_OFF_BOX)
+	HudStyle.draw_text(c, _font, Vector2(r_set_en.position.x, r_set_en.position.y + 24.0), Loc.NAME_EN, HudStyle.FONT_NORMAL, Color.WHITE if not ko else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_set_en.size.x)
+	HudStyle.draw_box(c, r_set_ko, HudStyle.BUTTON_BOX if ko else HudStyle.BUTTON_OFF_BOX)
+	HudStyle.draw_text(c, _font, Vector2(r_set_ko.position.x, r_set_ko.position.y + 24.0), Loc.NAME_KO, HudStyle.FONT_NORMAL, Color.WHITE if ko else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_set_ko.size.x)
+	var au: Node = _audio_node()
+	var is_muted: bool = au != null and au.muted
+	HudStyle.draw_text(c, _font, Vector2(x0, r_set_sound.position.y + 24.0), Loc.t("settings.sound"), HudStyle.FONT_NORMAL, HudStyle.INK)
+	HudStyle.draw_box(c, r_set_sound, HudStyle.BUTTON_OFF_BOX if is_muted else HudStyle.BUTTON_BOX)
+	HudStyle.draw_text(c, _font, Vector2(r_set_sound.position.x, r_set_sound.position.y + 24.0), Loc.t("settings.off") if is_muted else Loc.t("settings.on"), HudStyle.FONT_NORMAL, HudStyle.INK if is_muted else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r_set_sound.size.x)
+	HudStyle.draw_box(c, r_set_done, HudStyle.BUTTON_BOX)
+	HudStyle.draw_text(c, _font, Vector2(r_set_done.position.x, r_set_done.position.y + 24.0), Loc.t("settings.close"), HudStyle.FONT_NORMAL, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r_set_done.size.x)
+
+
 func _paint_area(c: Node2D) -> void:
 	HudStyle.draw_box(c, r_area)
 	var ix: float = r_area.position.x + HudStyle.PAD
-	HudStyle.draw_text(c, _font, Vector2(ix, r_area.position.y + 19.0), "Area Corn", HudStyle.FONT_NORMAL, HudStyle.INK)
+	HudStyle.draw_text(c, _font, Vector2(ix, r_area.position.y + 19.0), Loc.t("hud.area"), HudStyle.FONT_NORMAL, HudStyle.INK)
 	HudStyle.draw_text(c, _font, Vector2(ix, r_area.position.y + 19.0), _counts_text(), HudStyle.FONT_SMALL, HudStyle.INK_DIM, HORIZONTAL_ALIGNMENT_RIGHT, r_area.size.x - HudStyle.PAD * 2.0)
 	var bar := Rect2(ix, r_area.position.y + 26.0, r_area.size.x - HudStyle.PAD * 2.0, 7.0)
 	c.draw_rect(bar, HudStyle.TRACK)
@@ -629,27 +791,23 @@ func _paint_panel(c: Node2D) -> void:
 	c.draw_rect(Rect2(Vector2.ZERO, view_size), HudStyle.SCRIM)
 	HudStyle.draw_box(c, r_panel)
 	HudStyle.draw_box(c, r_tab_up, HudStyle.BUTTON_BOX if panel_tab == 0 else HudStyle.BUTTON_OFF_BOX)
-	HudStyle.draw_text(c, _font, Vector2(r_tab_up.position.x, r_tab_up.position.y + 19.0), "Upgrades", HudStyle.FONT_SMALL, Color.WHITE if panel_tab == 0 else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_tab_up.size.x)
+	HudStyle.draw_text(c, _font, Vector2(r_tab_up.position.x, r_tab_up.position.y + 19.0), Loc.t("tab.upgrades"), HudStyle.FONT_SMALL, Color.WHITE if panel_tab == 0 else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_tab_up.size.x)
 	HudStyle.draw_box(c, r_tab_tools, HudStyle.BUTTON_BOX if panel_tab == 1 else HudStyle.BUTTON_OFF_BOX)
-	HudStyle.draw_text(c, _font, Vector2(r_tab_tools.position.x, r_tab_tools.position.y + 19.0), "Tools", HudStyle.FONT_SMALL, Color.WHITE if panel_tab == 1 else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_tab_tools.size.x)
+	HudStyle.draw_text(c, _font, Vector2(r_tab_tools.position.x, r_tab_tools.position.y + 19.0), Loc.t("tab.tools"), HudStyle.FONT_SMALL, Color.WHITE if panel_tab == 1 else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_tab_tools.size.x)
 	HudStyle.draw_box(c, r_tab_talents, HudStyle.BUTTON_BOX if panel_tab == 2 else HudStyle.BUTTON_OFF_BOX)
-	HudStyle.draw_text(c, _font, Vector2(r_tab_talents.position.x, r_tab_talents.position.y + 19.0), "Talents", HudStyle.FONT_SMALL, Color.WHITE if panel_tab == 2 else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_tab_talents.size.x)
+	HudStyle.draw_text(c, _font, Vector2(r_tab_talents.position.x, r_tab_talents.position.y + 19.0), Loc.t("tab.talents"), HudStyle.FONT_SMALL, Color.WHITE if panel_tab == 2 else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_tab_talents.size.x)
 	HudStyle.draw_box(c, r_tab_robots, HudStyle.BUTTON_BOX if panel_tab == 3 else HudStyle.BUTTON_OFF_BOX)
-	HudStyle.draw_text(c, _font, Vector2(r_tab_robots.position.x, r_tab_robots.position.y + 19.0), "Robots", HudStyle.FONT_SMALL, Color.WHITE if panel_tab == 3 else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_tab_robots.size.x)
+	HudStyle.draw_text(c, _font, Vector2(r_tab_robots.position.x, r_tab_robots.position.y + 19.0), Loc.t("tab.robots"), HudStyle.FONT_SMALL, Color.WHITE if panel_tab == 3 else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_tab_robots.size.x)
 	HudStyle.draw_box(c, r_tab_world, HudStyle.BUTTON_BOX if panel_tab == 4 else HudStyle.BUTTON_OFF_BOX)
-	HudStyle.draw_text(c, _font, Vector2(r_tab_world.position.x, r_tab_world.position.y + 19.0), "World", HudStyle.FONT_SMALL, Color.WHITE if panel_tab == 4 else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_tab_world.size.x)
+	HudStyle.draw_text(c, _font, Vector2(r_tab_world.position.x, r_tab_world.position.y + 19.0), Loc.t("tab.world"), HudStyle.FONT_SMALL, Color.WHITE if panel_tab == 4 else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_tab_world.size.x)
 	if panel_tab == 2:
 		# the golden corn you hold, bottom-left of the panel (the header is full)
 		var gy: float = r_panel.end.y - 18.0
 		_paint_star(c, Vector2(r_panel.position.x + HudStyle.PAD + 12.0, gy), 9.0)
 		HudStyle.draw_text(c, _font, Vector2(r_panel.position.x + HudStyle.PAD + 26.0, gy + 5.0), "x %d" % sim.golden, HudStyle.FONT_NORMAL, HudStyle.INK)
-	var au: Node = _audio_node()
-	var is_muted: bool = au != null and au.muted
 	var armed: bool = reset_armed()
 	HudStyle.draw_box(c, r_reset, HudStyle.BUTTON_BOX if armed else HudStyle.BUTTON_OFF_BOX)
-	HudStyle.draw_text(c, _font, Vector2(r_reset.position.x, r_reset.position.y + 19.0), "Tap to erase" if armed else "Reset", HudStyle.FONT_SMALL, Color.WHITE if armed else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_reset.size.x)
-	HudStyle.draw_box(c, r_sound, HudStyle.BUTTON_OFF_BOX if is_muted else HudStyle.BUTTON_BOX)
-	HudStyle.draw_text(c, _font, Vector2(r_sound.position.x, r_sound.position.y + 19.0), "Sound: Off" if is_muted else "Sound: On", HudStyle.FONT_SMALL, HudStyle.INK if is_muted else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r_sound.size.x)
+	HudStyle.draw_text(c, _font, Vector2(r_reset.position.x, r_reset.position.y + 19.0), Loc.t("reset.armed") if armed else Loc.t("reset.label"), HudStyle.FONT_SMALL, Color.WHITE if armed else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_reset.size.x)
 	HudStyle.draw_box(c, r_close, HudStyle.BUTTON_OFF_BOX)
 	HudStyle.draw_text(c, _font, Vector2(r_close.position.x, r_close.position.y + 19.0), "X", HudStyle.FONT_NORMAL, HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_close.size.x)
 	if panel_tab == 0:
@@ -679,20 +837,20 @@ func _paint_world(c: Node2D) -> void:
 	var wfull: float = r_panel.size.x - HudStyle.PAD * 2.0
 	var y0: float = r_panel.position.y + 34.0 + HudStyle.PAD
 	var gp: int = f.global_picked()
-	HudStyle.draw_text(c, _font, Vector2(x0, y0 + 14.0), "World corn", HudStyle.FONT_NORMAL, HudStyle.INK)
+	HudStyle.draw_text(c, _font, Vector2(x0, y0 + 14.0), Loc.t("world.title"), HudStyle.FONT_NORMAL, HudStyle.INK)
 	HudStyle.draw_text(c, _font, Vector2(x0, y0 + 14.0), "%s / %s" % [Fmt.compact(gp), Fmt.compact(Areas.TOTAL)], HudStyle.FONT_NORMAL, HudStyle.INK, HORIZONTAL_ALIGNMENT_RIGHT, wfull)
 	var bar := Rect2(x0, y0 + 22.0, wfull, 10.0)
 	c.draw_rect(bar, Color(0.1, 0.1, 0.1, 0.35))
 	var frac: float = float(gp) / float(Areas.TOTAL)
 	c.draw_rect(Rect2(bar.position, Vector2(maxf(bar.size.x * frac, 3.0 if gp > 0 else 0.0), bar.size.y)), Color("#4caf2a"))
 	if f.complete:
-		HudStyle.draw_text(c, _font, Vector2(x0 + 130.0, y0 + 14.0), "ALL CORN COLLECTED", HudStyle.FONT_SMALL, Color("#2a7a12"))
+		HudStyle.draw_text(c, _font, Vector2(x0 + 130.0, y0 + 14.0), Loc.t("world.all"), HudStyle.FONT_SMALL, Color("#2a7a12"))
 	if not f.unlocked():
 		var lk := Rect2(x0, r_world_team.position.y, wfull, 46.0)
 		HudStyle.draw_box(c, lk, HudStyle.PANEL_BOX)
 		c.draw_circle(Vector2(lk.position.x + 24.0, lk.position.y + 23.0), 9.0, Color(0.8, 0.65, 0.2))
 		c.draw_rect(Rect2(lk.position.x + 15.0, lk.position.y + 24.0, 18.0, 13.0), Color(0.9, 0.72, 0.2))
-		HudStyle.draw_text(c, _font, Vector2(lk.position.x + 46.0, lk.position.y + 28.0), "Clear the first farm to open the Frontier", HudStyle.FONT_SMALL, HudStyle.INK)
+		HudStyle.draw_text(c, _font, Vector2(lk.position.x + 46.0, lk.position.y + 28.0), Loc.t("world.locked"), HudStyle.FONT_SMALL, HudStyle.INK)
 		return
 	for card in [["team", r_world_team], ["fleet", r_world_fleet]]:
 		var r: Rect2 = card[1]
@@ -704,32 +862,32 @@ func _paint_world(c: Node2D) -> void:
 		if _tool_flash.has(fk):
 			fl = clampf(1.0 - float(Time.get_ticks_msec() - int(_tool_flash[fk])) / 450.0, 0.0, 1.0)
 		HudStyle.draw_box(c, r.grow(2.0 * fl), HudStyle.PANEL_BOX)
-		var title: String = ("Crews %d/%d" % [f.teams, int(Defs.FRONTIER["teams_max"])]) if is_team else ("Fleet Lv %d  x%s" % [f.fleet, Fmt.compact(f.fleet_mult())])
+		var title: String = Loc.t("world.crews", {"a": f.teams, "b": int(Defs.FRONTIER["teams_max"])}) if is_team else Loc.t("world.fleet", {"a": f.fleet, "m": Fmt.compact(f.fleet_mult())})
 		HudStyle.draw_text(c, _font, Vector2(r.position.x + 10.0, r.position.y + 20.0), title, HudStyle.FONT_NORMAL, HudStyle.INK)
-		var sub: String = "a crew = harvester + collector + hauler" if is_team else "x%d robots per crew, every level" % int(Defs.FRONTIER["fleet_base"])
+		var sub: String = Loc.t("world.crew_sub") if is_team else Loc.t("world.fleet_sub", {"n": int(Defs.FRONTIER["fleet_base"])})
 		HudStyle.draw_text(c, _font, Vector2(r.position.x + 10.0, r.position.y + 38.0), sub, HudStyle.FONT_SMALL - 2, HudStyle.INK_DIM)
-		var price: String = "FULL" if cost < 0 else Fmt.money(cost)
+		var price: String = Loc.t("hud.full") if cost < 0 else Fmt.money(cost)
 		HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + 20.0), price, HudStyle.FONT_NORMAL, Color("#2a7a12") if can else (HudStyle.INK_DIM if cost < 0 else Color("#a03a1a")), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 10.0)
 		if can:
 			c.draw_rect(r.grow(-1.0), HudStyle.FILL, false, 3.0)
 	var ry: float = r_world_team.end.y + HudStyle.PAD + 6.0
 	var rt: Dictionary = f.rates()
-	HudStyle.draw_text(c, _font, Vector2(x0, ry + 12.0), "%s ears/s" % ("0" if f.teams == 0 else Fmt.compact(int(rt["min"]))), HudStyle.FONT_NORMAL, HudStyle.INK)
+	HudStyle.draw_text(c, _font, Vector2(x0, ry + 12.0), Loc.t("world.rate", {"n": "0" if f.teams == 0 else Fmt.compact(int(rt["min"]))}), HudStyle.FONT_NORMAL, HudStyle.INK)
 	var eta: int = f.eta_seconds()
-	var eta_text: String = "" if (eta < 0 or f.complete or f.picked >= Frontier.catalog_total()) else ("about %s h to the end (draft)" % Fmt.compact(maxi(eta / 3600, 1)))
+	var eta_text: String = "" if (eta < 0 or f.complete or f.picked >= Frontier.catalog_total()) else Loc.t("world.eta", {"n": Fmt.compact(maxi(eta / 3600, 1))})
 	HudStyle.draw_text(c, _font, Vector2(x0, ry + 12.0), eta_text, HudStyle.FONT_SMALL, HudStyle.INK_DIM, HORIZONTAL_ALIGNMENT_RIGHT, wfull)
-	HudStyle.draw_text(c, _font, Vector2(x0, ry + 32.0), "Regions cleared %s" % Fmt.compact(f.cleared_regions), HudStyle.FONT_SMALL, HudStyle.INK)
+	HudStyle.draw_text(c, _font, Vector2(x0, ry + 32.0), Loc.t("world.regions", {"n": Fmt.compact(f.cleared_regions)}), HudStyle.FONT_SMALL, HudStyle.INK)
 	# the pipeline: standing -> ground -> carried -> sold (bars scale to the buffer; sold is a running total)
 	var by: float = ry + 44.0
 	var buf: float = float(maxi(f.buffer(), 1))
-	var stages: Array = [["ground", float(f.ground()) / buf, Color("#c9a227")], ["carried", float(f.carried()) / buf, Color("#d98b2b")]]
+	var stages: Array = [["world.ground", float(f.ground()) / buf, Color("#c9a227")], ["world.carried", float(f.carried()) / buf, Color("#d98b2b")]]
 	var bx: float = x0
 	for st: Array in stages:
 		c.draw_rect(Rect2(bx, by, 150.0, 10.0), Color(0.1, 0.1, 0.1, 0.35))
 		c.draw_rect(Rect2(bx, by, 150.0 * clampf(float(st[1]), 0.0, 1.0), 10.0), st[2] if float(st[1]) < 0.98 else Color(0.85, 0.15, 0.12))
-		HudStyle.draw_text(c, _font, Vector2(bx, by + 24.0), String(st[0]), HudStyle.FONT_SMALL - 2, HudStyle.INK_DIM)
+		HudStyle.draw_text(c, _font, Vector2(bx, by + 24.0), Loc.t(String(st[0])), HudStyle.FONT_SMALL - 2, HudStyle.INK_DIM)
 		bx += 170.0
-	HudStyle.draw_text(c, _font, Vector2(bx, by + 10.0), "sold %s" % Fmt.compact(f.sold_units), HudStyle.FONT_SMALL, HudStyle.INK)
+	HudStyle.draw_text(c, _font, Vector2(bx, by + 10.0), Loc.t("world.sold", {"n": Fmt.compact(f.sold_units)}), HudStyle.FONT_SMALL, HudStyle.INK)
 
 
 ## A robot card. Column header (id ""): the role, how many work in this area and the price of the next one. Others: one upgrade of that
@@ -748,16 +906,16 @@ func _paint_robot(c: Node2D, k: int) -> void:
 	var hire: bool = id == ""
 	if hire:
 		cost = sim.robots.hire_cost(role, sim.area)
-		title = "%s %d/%d" % [Defs.ROBOTS[role]["name"], sim.robots.count(role, sim.area), int(Defs.ROBOTS[role]["max"])]
-		right = "FULL" if cost < 0 else Fmt.money(cost)
+		title = "%s %d/%d" % [Loc.t("robot." + role), sim.robots.count(role, sim.area), int(Defs.ROBOTS[role]["max"])]
+		right = Loc.t("hud.full") if cost < 0 else Fmt.money(cost)
 	else:
 		cost = sim.robots.upgrade_cost(role, id)
 		var nm: String = id
 		for u: Dictionary in Defs.ROBOTS[role]["ups"]:
 			if u["id"] == id:
-				nm = u["name"]
-		title = "%s Lv %d" % [nm, sim.robots.level(role, id)]
-		right = "MAX" if cost < 0 else Fmt.money(cost)
+				nm = Loc.name_of("rup", role + "." + id, String(u["name"]))
+		title = "%s %s" % [nm, Loc.t("hud.lv", {"n": sim.robots.level(role, id)})]
+		right = Loc.t("hud.max") if cost < 0 else Fmt.money(cost)
 	var can: bool = cost >= 0 and sim.money >= cost and (sim.robots.available(sim.area) if hire else sim.robots.has_role(role))
 	var tint: Color = Defs.ROBOT_COLORS[role]
 	HudStyle.draw_box(c, r.grow(2.0 * flash), HudStyle.PANEL_BOX)
@@ -794,11 +952,12 @@ func _paint_talent(c: Node2D, k: int) -> void:
 	HudStyle.draw_box(c, r.grow(2.0 * flash), HudStyle.BUTTON_BOX if on else HudStyle.PANEL_BOX)
 	var ink: Color = Color.WHITE if on else (Color(HudStyle.INK, 0.45) if locked else HudStyle.INK)
 	var fs: int = HudStyle.FONT_SMALL - 2
-	HudStyle.draw_text(c, _font, Vector2(r.position.x + 6.0, r.position.y + 14.0), t["name"], HudStyle.FONT_SMALL - 1, ink)
-	var words: PackedStringArray = String(t["text"]).split(" ")
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 6.0, r.position.y + 14.0), Loc.t("talent.%s.name" % t["id"]), HudStyle.FONT_SMALL - 1, ink)
+	var ttext: String = Loc.t("talent.%s.text" % t["id"])
+	var words: PackedStringArray = ttext.split(" ")
 	var l1: String = ""
 	var l2: String = ""
-	var half: int = String(t["text"]).length() / 2
+	var half: int = ttext.length() / 2
 	for w in words:
 		if l1.length() < half:
 			l1 += ("" if l1 == "" else " ") + w
@@ -808,12 +967,11 @@ func _paint_talent(c: Node2D, k: int) -> void:
 	HudStyle.draw_text(c, _font, Vector2(r.position.x + 6.0, r.position.y + 40.0), l2, fs, ink)
 	var status: String
 	if on:
-		status = "ACTIVE - tap to undo"
+		status = Loc.t("talent.active")
 	elif locked:
-		var need: String = String(sim._talent(String(miss[0]))["name"])
-		status = "needs " + need
+		status = Loc.t("talent.needs", {"name": Loc.t("talent.%s.name" % String(miss[0]))})
 	else:
-		status = "tap to learn"
+		status = Loc.t("talent.learn")
 	HudStyle.draw_text(c, _font, Vector2(r.position.x + 6.0, r.end.y - 6.0), status, fs, ink if (on or locked or can) else Color("#a03a1a"))
 	_paint_star(c, Vector2(r.end.x - 30.0, r.position.y + 10.0), 6.0)
 	HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + 14.0), "%d" % int(t["cost"]), HudStyle.FONT_SMALL, ink if (on or can) else Color("#a03a1a"), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 6.0)
@@ -836,10 +994,10 @@ func _paint_tree_extras(c: Node2D) -> void:
 			var p1: Vector2 = b.get_center()
 			c.draw_line(p0, p1, col, 3.0)
 	var foot_y: float = r_respec.position.y + 18.0
-	HudStyle.draw_text(c, _font, Vector2(r_panel.position.x + HudStyle.PAD, foot_y), "Found %d/%d    Unspent %d    Spent %d" % [sim.golden_earned, int(Defs.GOLDEN["cap"]), sim.golden, sim.talent_spent()], HudStyle.FONT_SMALL, HudStyle.INK)
+	HudStyle.draw_text(c, _font, Vector2(r_panel.position.x + HudStyle.PAD + 66.0, foot_y), Loc.t("talent.footer", {"found": sim.golden_earned, "cap": int(Defs.GOLDEN["cap"]), "unspent": sim.golden, "spent": sim.talent_spent()}), HudStyle.FONT_SMALL, HudStyle.INK)
 	var any: bool = not sim.talents.is_empty()
 	HudStyle.draw_box(c, r_respec, HudStyle.BUTTON_BOX if any else HudStyle.BUTTON_OFF_BOX)
-	HudStyle.draw_text(c, _font, Vector2(r_respec.position.x, r_respec.position.y + 18.0), "Respec (free)", HudStyle.FONT_SMALL, Color.WHITE if any else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_respec.size.x)
+	HudStyle.draw_text(c, _font, Vector2(r_respec.position.x, r_respec.position.y + 18.0), Loc.t("talent.respec"), HudStyle.FONT_SMALL, Color.WHITE if any else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_respec.size.x)
 
 
 ## The golden corn count, beside the key while the player has any (or has ever had any).
@@ -870,17 +1028,29 @@ func _paint_golden(c: Node2D) -> void:
 
 ## Step 23: the two roles are labelled and the active tool of each slot is shown, so a collection tool is never read as a harvest one.
 func _paint_tool_heads(c: Node2D) -> void:
-	HudStyle.draw_text(c, _font, Vector2(r_tool_heads[0].position.x + 2.0, r_tool_heads[0].end.y - 3.0), "HARVEST  - cuts standing corn into drops", HudStyle.FONT_SMALL - 1, HudStyle.INK)
-	HudStyle.draw_text(c, _font, Vector2(r_tool_heads[1].position.x + 2.0, r_tool_heads[1].end.y - 3.0), "COLLECT  - picks drops up", HudStyle.FONT_SMALL - 1, HudStyle.INK)
+	HudStyle.draw_text(c, _font, Vector2(r_tool_heads[0].position.x + 2.0, r_tool_heads[0].end.y - 3.0), Loc.t("tools.harvest_head"), HudStyle.FONT_SMALL - 1, HudStyle.INK)
+	HudStyle.draw_text(c, _font, Vector2(r_tool_heads[1].position.x + 2.0, r_tool_heads[1].end.y - 3.0), Loc.t("tools.collect_head"), HudStyle.FONT_SMALL - 1, HudStyle.INK)
 	var r: Rect2 = r_tool_active
 	HudStyle.draw_box(c, r, HudStyle.PANEL_BOX)
 	var hv: Dictionary = Stats.tool_of(String(sim.equipped["harvest"]))
 	var pk: Dictionary = Stats.tool_of(String(sim.equipped["pickup"]))
-	HudStyle.draw_text(c, _font, Vector2(r.position.x + 8.0, r.position.y + 16.0), "ACTIVE NOW", HudStyle.FONT_SMALL - 1, HudStyle.INK_DIM)
-	HudStyle.draw_text(c, _font, Vector2(r.position.x + 8.0, r.position.y + 34.0), "Harvest: %s" % hv.get("name", "Hand"), HudStyle.FONT_SMALL, HudStyle.INK)
-	HudStyle.draw_text(c, _font, Vector2(r.position.x + 8.0, r.position.y + 49.0), "%s, %d plants/action" % [String(hv.get("pattern", {}).get("kind", "tug")), int(sim.stat("harvest_amount"))], HudStyle.FONT_SMALL - 2, HudStyle.INK_DIM)
-	HudStyle.draw_text(c, _font, Vector2(r.position.x + 8.0, r.position.y + 68.0), "Collect: %s" % pk.get("name", "Hand"), HudStyle.FONT_SMALL, HudStyle.INK)
-	HudStyle.draw_text(c, _font, Vector2(r.position.x + 8.0, r.position.y + 83.0), "reach %.1f, %d ears/action" % [float(sim.stat("pickup_range")), int(sim.stat("pickup_amount"))], HudStyle.FONT_SMALL - 2, HudStyle.INK_DIM)
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 8.0, r.position.y + 16.0), Loc.t("tools.active"), HudStyle.FONT_SMALL - 1, HudStyle.INK_DIM)
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 8.0, r.position.y + 34.0), Loc.t("tools.harvest_line", {"name": _tool_name(hv)}), HudStyle.FONT_SMALL, HudStyle.INK)
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 8.0, r.position.y + 49.0), Loc.t("tools.harvest_sub", {"pattern": Loc.name_of("pattern", String(hv.get("pattern", {}).get("kind", "tug"))), "n": int(sim.stat("harvest_amount"))}), HudStyle.FONT_SMALL - 2, HudStyle.INK_DIM)
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 8.0, r.position.y + 68.0), Loc.t("tools.collect_line", {"name": _tool_name(pk)}), HudStyle.FONT_SMALL, HudStyle.INK)
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 8.0, r.position.y + 83.0), Loc.t("tools.collect_sub", {"r": "%.1f" % float(sim.stat("pickup_range")), "n": int(sim.stat("pickup_amount"))}), HudStyle.FONT_SMALL - 2, HudStyle.INK_DIM)
+
+
+## The tool's name in the current language ({} = the bare hand).
+func _tool_name(t: Dictionary) -> String:
+	if t.is_empty():
+		return Loc.t("tool.hand")
+	return Loc.name_of("tool", String(t["id"]), String(t.get("name", "")))
+
+
+## An upgrade's value for the card ("1.25/s" -> "1.25/초" in Korean; every number stays exact).
+func _stat_text(id: String, level: int) -> String:
+	return Stats.text(id, level).replace("/s", Loc.t("unit.per_s"))
 
 
 ## What a tool does, from its own data ("reach +0.45  speed +0.25/s  +1 target").
@@ -889,13 +1059,13 @@ func _tool_text(t: Dictionary) -> String:
 	var m: Dictionary = t["mods"]
 	var pre: String = String(t["slot"])
 	if m.has(pre + "_range"):
-		parts.append("reach +%.2f" % float(m[pre + "_range"]))
+		parts.append(Loc.t("tools.reach", {"v": "%.2f" % float(m[pre + "_range"])}))
 	if m.has(pre + "_speed"):
-		parts.append("+%.2f/s" % float(m[pre + "_speed"]))
+		parts.append(Loc.t("tools.speed", {"v": "%.2f" % float(m[pre + "_speed"])}))
 	if m.has(pre + "_amount"):
-		parts.append("+%d %s" % [int(m[pre + "_amount"]), "plants" if pre == "harvest" else "ears"])
+		parts.append(Loc.t("tools.amount_plants" if pre == "harvest" else "tools.amount_ears", {"n": int(m[pre + "_amount"])}))
 	if m.has(pre + "_damage"):
-		parts.append("+%d dmg" % int(m[pre + "_damage"]))
+		parts.append(Loc.t("tools.damage", {"n": int(m[pre + "_damage"])}))
 	return "  ".join(parts)
 
 
@@ -939,13 +1109,13 @@ func _paint_tool(c: Node2D, k: int) -> void:
 		var dst := Rect2(r.position.x + 6.0 + (isz - icon.size.x * sc) * 0.5, r.position.y + 5.0 + (isz - icon.size.y * sc) * 0.5, icon.size.x * sc, icon.size.y * sc)
 		c.draw_texture_rect_region(_icon_tex, dst, icon, Color(1, 1, 1, 1.0 if (owned or can) else 0.55))
 	var tx: float = r.position.x + 12.0 + isz
-	HudStyle.draw_text(c, _font, Vector2(tx, r.position.y + 15.0), t["name"], HudStyle.FONT_SMALL - 1, ink)
-	HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + 15.0), String(t["pattern"]["kind"]), HudStyle.FONT_SMALL - 3, dim, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 9.0)
+	HudStyle.draw_text(c, _font, Vector2(tx, r.position.y + 15.0), _tool_name(t), HudStyle.FONT_SMALL - 1, ink)
+	HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + 15.0), Loc.name_of("pattern", String(t["pattern"]["kind"])), HudStyle.FONT_SMALL - 3, dim, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 9.0)
 	var tl: PackedStringArray = _tool_text(t).split("  ")
 	var half: int = (tl.size() + 1) / 2
 	HudStyle.draw_text(c, _font, Vector2(tx, r.position.y + 28.0), "  ".join(tl.slice(0, half)), HudStyle.FONT_SMALL - 2, ink)
 	HudStyle.draw_text(c, _font, Vector2(tx, r.position.y + 41.0), "  ".join(tl.slice(half)), HudStyle.FONT_SMALL - 2, ink)
-	var status: String = "EQUIPPED" if on else ("OWNED" if owned else Fmt.money(int(t["price"])))
+	var status: String = Loc.t("tools.equipped") if on else (Loc.t("tools.owned") if owned else Fmt.money(int(t["price"])))
 	var col: Color = ink if (on or owned) else (Color("#2a7a12") if can else Color("#a03a1a"))
 	HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + r.size.y - 9.0), status, HudStyle.FONT_SMALL, col, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 9.0)
 	if can and not owned:
@@ -969,12 +1139,12 @@ func _paint_card(c: Node2D, k: int) -> void:
 	HudStyle.draw_box(c, r.grow(2.0 * flash), HudStyle.BUTTON_BOX if affordable else HudStyle.PANEL_BOX)
 	var ink: Color = Color.WHITE if affordable else HudStyle.INK
 	var dim: Color = Color(1, 1, 1, 0.85) if affordable else HudStyle.INK_DIM
-	HudStyle.draw_text(c, _font, Vector2(r.position.x + 9.0, r.position.y + 17.0), u["name"], HudStyle.FONT_SMALL, ink)
-	HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + 17.0), "Lv %d" % lv, HudStyle.FONT_SMALL - 1, dim, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 9.0)
-	var now_t: String = Stats.text(u["id"], lv)
-	var line: String = now_t if maxed else "%s  >  %s" % [now_t, Stats.text(u["id"], lv + 1)]
+	HudStyle.draw_text(c, _font, Vector2(r.position.x + 9.0, r.position.y + 17.0), Loc.name_of("up", String(u["id"]), String(u["name"])), HudStyle.FONT_SMALL, ink)
+	HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + 17.0), Loc.t("hud.lv", {"n": lv}), HudStyle.FONT_SMALL - 1, dim, HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 9.0)
+	var now_t: String = _stat_text(String(u["id"]), lv)
+	var line: String = now_t if maxed else "%s  >  %s" % [now_t, _stat_text(String(u["id"]), lv + 1)]
 	HudStyle.draw_text(c, _font, Vector2(r.position.x + 9.0, r.position.y + r.size.y * 0.5 + 9.0), line, HudStyle.FONT_NORMAL, ink)
-	var price: String = "MAX" if maxed else Fmt.money(cost)
+	var price: String = Loc.t("hud.max") if maxed else Fmt.money(cost)
 	HudStyle.draw_text(c, _font, Vector2(r.position.x, r.position.y + r.size.y - 9.0), price, HudStyle.FONT_SMALL, ink if (affordable or maxed) else Color("#a03a1a"), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 9.0)
 	# level pips along the bottom edge: how far this upgrade is from its maximum
 	var pips: int = int(u["max_level"])
@@ -990,7 +1160,7 @@ func rects() -> Dictionary:
 	return {"area": n.call(r_area), "money": n.call(r_money) if show_money else null, "upgrade": n.call(r_upgrade_hit) if show_upgrade else null,
 		"upgrade_visual": n.call(r_upgrade) if show_upgrade else null,
 		"stick_zone": n.call(stick.zone), "stick": [stick.home.x / view_size.x, stick.home.y / view_size.y, stick.radius / view_size.x],
-		"panel": n.call(r_panel), "close": n.call(r_close_hit), "sound": n.call(r_sound_hit), "reset": n.call(r_reset_hit), "reset_armed": reset_armed(), "notice": _notice, "stick_visible": stick_visible or forced, "panel_open": panel_open,
+		"panel": n.call(r_panel), "close": n.call(r_close_hit), "gear": n.call(r_gear_hit), "gear_visual": n.call(r_gear), "settings_open": settings_open, "locale": Loc.locale, "set_panel": n.call(r_set), "set_close": n.call(r_set_done_hit), "set_en": n.call(r_set_en_hit), "set_ko": n.call(r_set_ko_hit), "sound": n.call(r_set_sound_hit), "reset": n.call(r_reset_hit), "reset_armed": reset_armed(), "notice": _notice, "stick_visible": stick_visible or forced, "panel_open": panel_open,
 		"stick_vec": [stick.vector.x, stick.vector.y], "stick_active": stick.active(), "css_per_px": css_per_px,
 		"cards": r_cards.map(func(r: Rect2) -> Array: return n.call(r)), "tool_cards": r_tool_cards.map(func(r: Rect2) -> Array: return n.call(r)),
 		"tab_up": n.call(r_tab_up_hit), "tab_tools": n.call(r_tab_tools_hit), "tab_talents": n.call(r_tab_talents_hit), "tab_robots": n.call(r_tab_robots_hit), "tab_world": n.call(r_tab_world_hit), "world_team": n.call(r_world_team), "world_fleet": n.call(r_world_fleet), "robot_cards": r_robot_cards.map(func(rc: Dictionary) -> Dictionary: return {"role": rc["role"], "id": rc["id"], "rect": n.call(rc["rect"])}), "talent_cards": r_talent_cards.map(func(r: Rect2) -> Array: return n.call(r)), "respec": n.call(r_respec), "panel_tab": panel_tab}

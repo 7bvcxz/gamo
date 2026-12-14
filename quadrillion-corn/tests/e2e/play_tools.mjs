@@ -15,7 +15,7 @@ const browser = await chromium.launch();
 console.log('environment:', os.cpus()[0].model.trim(), `x${os.cpus().length}`, '| load', os.loadavg().map((v) => v.toFixed(1)).join(' '), '| headless Chromium, software GL (NOT a phone)');
 console.log('--- FIXTURE: money granted and the player placed in the first farm; purchases, equip taps and all harvesting/collecting are real ---');
 const order = ['pitchfork', 'rake', 'knife', 'boomerang', 'vacuum', 'grenade', 'cannon', 'laser', 'airstrike', 'giant_bomb'];
-const price = { pitchfork: 40000, rake: 70000, knife: 150000, boomerang: 300000, vacuum: 500000, grenade: 900000, cannon: 1800000, laser: 4000000, airstrike: 9000000, giant_bomb: 25000000 };
+const price = { pitchfork: 15000, rake: 20000, knife: 60000, boomerang: 100000, vacuum: 250000, grenade: 600000, cannon: 1500000, laser: 2500000, airstrike: 5000000, giant_bomb: 12000000 };
 const slotOf = { pitchfork: 'harvest', rake: 'pickup', knife: 'harvest', boomerang: 'harvest', vacuum: 'pickup', grenade: 'harvest', cannon: 'harvest', laser: 'harvest', airstrike: 'harvest', giant_bomb: 'harvest' };
 const { ctx, page, errors } = await open(browser, { w: 1280, h: 720, touch: false, dpr: 1, auto: true });
 const shot = async (name) => { if (out) await page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 86 }); };

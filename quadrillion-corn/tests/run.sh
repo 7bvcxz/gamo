@@ -13,6 +13,7 @@ set -u
 cd "$(dirname "$0")/.."
 # tests never read or write the developer's save (Main.persist)
 export QC_NO_SAVE=1
+export QC_LOCALE=en          # the tests read English; test_loc switches languages explicitly
 GODOT="${GODOT:-godot}"
 TIMEOUT="${TEST_TIMEOUT:-60}"
 RESULTS="${RESULTS:-test-results}"

@@ -112,7 +112,7 @@ func _run() -> void:
 		sim.enter_area("test_plot")
 		hud.layout()
 		var screen := Rect2(Vector2.ZERO, v2)
-		var parts := {"area": hud.r_area, "money": hud.r_money, "upgrade": hud.r_upgrade, "stick": Rect2(hud.stick.home - Vector2(hud.stick.radius, hud.stick.radius), Vector2(hud.stick.radius, hud.stick.radius) * 2.0)}
+		var parts := {"area": hud.r_area, "gear": hud.r_gear, "money": hud.r_money, "upgrade": hud.r_upgrade, "stick": Rect2(hud.stick.home - Vector2(hud.stick.radius, hud.stick.radius), Vector2(hud.stick.radius, hud.stick.radius) * 2.0)}
 		for pn in parts:
 			k.ok(screen.encloses(parts[pn]), "%s: %s is on the screen" % [wname, pn])
 		var names: Array = parts.keys()
@@ -127,10 +127,9 @@ func _run() -> void:
 		k.ok(hud.r_upgrade_hit.size.x * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01 and hud.r_upgrade_hit.size.y * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01, "%s: the Upgrade hit area is >= %d css px (%.0f x %.0f)" % [wname, int(Defs.MIN_TOUCH_CSS_PX), hud.r_upgrade_hit.size.x * cps, hud.r_upgrade_hit.size.y * cps])
 		k.ok(hud.r_close_hit.size.x * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01, "%s: the panel's close hit area is >= %d css px" % [wname, int(Defs.MIN_TOUCH_CSS_PX)])
 		k.ok(screen.encloses(hud.r_panel), "%s: the Upgrade panel fits the screen (%s in %s)" % [wname, hud.r_panel, v2])
-		k.ok(hud.r_panel.encloses(hud.r_sound) and not hud.r_sound.intersects(hud.r_close), "%s: the Sound chip sits inside the panel header, clear of the close button" % wname)
-		k.ok(hud.r_panel.encloses(hud.r_reset) and not hud.r_reset.intersects(hud.r_sound) and not hud.r_reset.intersects(hud.r_close), "%s: the Reset chip sits in the header between the title and Sound" % wname)
+		k.ok(hud.r_panel.encloses(hud.r_reset) and not hud.r_reset.intersects(hud.r_close) and not hud.r_reset.intersects(hud.r_tab_world), "%s: the Reset chip sits in the panel header, clear of the tabs and the close button" % wname)
 		k.ok(hud.r_reset.position.x > hud.r_panel.position.x + 140.0, "%s: Reset clears the 'Upgrades' title" % wname)
-		k.ok(hud.r_sound_hit.size.x * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01 and hud.r_sound_hit.size.y * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01, "%s: the Sound chip's hit area is >= %d css px" % [wname, int(Defs.MIN_TOUCH_CSS_PX)])
+		k.ok(hud.r_set_sound_hit.size.x * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01 and hud.r_set_sound_hit.size.y * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01, "%s: the Sound toggle's hit area (now in Settings) is >= %d css px" % [wname, int(Defs.MIN_TOUCH_CSS_PX)])
 		var cards_ok: bool = hud.r_cards.size() == Defs.UPGRADES.size()
 		var smallest: float = 9999.0
 		var overlap: bool = false
@@ -253,20 +252,20 @@ func _run() -> void:
 	k.ok(not hud.reset_armed() and not hud.panel_open, "and disarms and closes the panel")
 	hud.notify("hello", 1.0)
 	k.eq(hud._notice, "hello", "a notice can be shown")
-	# --- the Sound chip: a tap inside the open panel toggles mute -------------------------------
+	# --- the Sound toggle (in the Settings modal): a tap toggles mute -------------------------------
 	var au: Node = root.get_node_or_null("Audio")
 	if au != null:
 		var was: bool = au.muted
-		hud.set_panel(true)
-		var chip: Vector2 = hud.r_sound_hit.get_center()
+		hud.set_settings(true)
+		var chip: Vector2 = hud.r_set_sound_hit.get_center()
 		hud.handle(_touch(11, chip, true))
 		hud.handle(_touch(11, chip, false))
-		k.ok(au.muted != was, "tapping the Sound chip toggles mute")
+		k.ok(au.muted != was, "tapping the Sound toggle toggles mute")
 		hud.handle(_touch(12, chip, true))
 		hud.handle(_touch(12, chip, false))
 		k.eq(au.muted, was, "and tapping it again restores it")
-		k.ok(hud.panel_open, "the Sound chip does not close the panel")
-		hud.set_panel(false)
+		k.ok(hud.settings_open, "the Sound toggle does not close Settings")
+		hud.set_settings(false)
 		au.set_muted(was)
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(au.SETTINGS_PATH))
 	# --- the carry bubble ------------------------------------------------------------------------

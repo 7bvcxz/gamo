@@ -6,6 +6,7 @@ extends Node2D
 ## touch probe, enough to prove the canvas, the clock, the input path and the
 ## browser bridge. The world, HUD and joystick arrive in Steps 04-05.
 
+const Loc = preload("res://scripts/Loc.gd")
 const Defs = preload("res://scripts/Defs.gd")
 const Sim = preload("res://scripts/Sim.gd")
 const ArtCheck = preload("res://scripts/ArtCheck.gd")
@@ -82,6 +83,7 @@ func _ready() -> void:
 	var dflag: String = _flag_value("debug")
 	dbg.setup(self, dflag != "", dflag == "1")
 	_build_rotate_card()
+	Loc.connect_changed(_on_locale)
 	var fl := CanvasLayer.new()
 	fl.layer = 9
 	_fade_rect = ColorRect.new()
@@ -118,7 +120,7 @@ func _process(_delta: float) -> void:
 	_last_usec = now
 	var ticks: int = 0
 	_update_portrait()
-	if (hud.panel_open and Defs.UPGRADE_PANEL_PAUSES) or portrait:
+	if (hud.modal_open() and Defs.UPGRADE_PANEL_PAUSES) or portrait:
 		_acc = 0.0                   # a paused clock does not bank time
 	while _acc >= Defs.TICK and ticks < Defs.MAX_TICKS_PER_FRAME:
 		_acc -= Defs.TICK
@@ -269,13 +271,13 @@ func _load_game() -> void:
 	match r["status"]:
 		"ok":
 			sim.adopt(r["sim"])
-			hud.notify("Game loaded")
+			hud.notify_key("notice.loaded")
 		"recovered":
 			sim.adopt(r["sim"])
-			hud.notify("Save was damaged - restored the previous one")
+			hud.notify_key("notice.recovered")
 		"corrupt":
 			Store.quarantine()
-			hud.notify("Save could not be read - a copy was kept; new game")
+			hud.notify_key("notice.corrupt")
 	view.enter_area(sim.area)
 	hud.layout()
 	_saved_area = sim.area
@@ -299,14 +301,14 @@ func _reset_game() -> void:
 	view.enter_area(sim.area)
 	hud.layout()
 	_saved_area = sim.area
-	hud.notify("New game")
+	hud.notify_key("notice.new")
 	load_status = "reset"
 
 
 func _command() -> Vector2:
 	if _dev_move != null:
 		return _dev_move
-	if hud.panel_open:
+	if hud.modal_open():
 		return Vector2.ZERO
 	if hud.stick.active():
 		return hud.move_vector()
@@ -497,6 +499,8 @@ func _apply_dev(json: String) -> void:
 		sim.picked[sim.area] = int(d["picked"])
 	if d.has("panel"):
 		hud.set_panel(bool(d["panel"]))
+	if d.has("settings"):
+		hud.set_settings(bool(d["settings"]))
 	if d.has("events"):
 		for e: Dictionary in d["events"]:
 			sim.emit(_resolve_event(e))
@@ -710,8 +714,12 @@ class RotateCard extends Node2D:
 		draw_arc(c, u * 1.5, deg_to_rad(-70), deg_to_rad(-10), 24, Color(1.0, 0.85, 0.3), 4.0)
 		var font: Font = ThemeDB.fallback_font
 		var fs: int = int(maxf(20.0, size.x * 0.07))
-		draw_string(font, Vector2(0, c.y + u * 2.3), "Rotate your device", HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color(1, 0.95, 0.8))
-		draw_string(font, Vector2(0, c.y + u * 2.3 + fs * 1.3), "This game is played sideways", HORIZONTAL_ALIGNMENT_CENTER, size.x, int(fs * 0.6), Color(0.7, 0.8, 0.75))
+		draw_string(font, Vector2(0, c.y + u * 2.3), Loc.t("rotate.title"), HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color(1, 0.95, 0.8))
+		draw_string(font, Vector2(0, c.y + u * 2.3 + fs * 1.3), Loc.t("rotate.sub"), HORIZONTAL_ALIGNMENT_CENTER, size.x, int(fs * 0.6), Color(0.7, 0.8, 0.75))
+
+
+func _on_locale(_l: String) -> void:
+	_rotate.get_child(0).queue_redraw()
 
 
 func _build_rotate_card() -> void:

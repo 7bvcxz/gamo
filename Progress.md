@@ -649,3 +649,6 @@ GitHub 이슈 "Windup Step NN"(#94~)으로 진행하는 새 게임. 잊힌 양�
 
 ## quadrillion-corn Step 25 (#193, partial) — v0.1.9
 GridPack v03에서 도구 아이콘(02_tool_icons) 10종을 Tools 탭에 통합(해시·셀 검증 PASS). 월드 스프라이트·캐릭터·건물 등 나머지는 미통합(문서에 이유).
+
+## quadrillion-corn Step 26 (#194) — v0.1.11
+영어/한국어 현지화(`Loc.gd` 132키·자리표시자 일치 시험)와 톱니 설정 모달(언어·소리·닫기), 설정 파일 병합 쓰기(`Settings.gd`), Noto Sans KR 부분 글꼴(약 100 KB) 번들, 만/억/조 표기. 검증: `tests/run.sh`(35/35), `play_settings.mjs`(4개 크기×2개 언어 스크린샷·연속 프레임·소리/언어 리로드). Sound 칩은 Upgrade 패널에서 설정 창으로 옮김, Reset은 Step 27까지 그대로. 한계: 한국어 문구 사람 검수 전, 실기기 시험 없음.

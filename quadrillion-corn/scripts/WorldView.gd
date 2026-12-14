@@ -13,6 +13,7 @@ extends Node2D
 ##            them covers it: the readable-silhouette rule
 ## The camera is this node's position; moving it never redraws a retained layer.
 
+const Loc = preload("res://scripts/Loc.gd")
 const Defs = preload("res://scripts/Defs.gd")
 const Anim = preload("res://scripts/Anim.gd")
 const Areas = preload("res://scripts/Areas.gd")
@@ -110,7 +111,7 @@ class BandNode extends Node2D:
 				elif it["t"] == 2:
 					draw_colored_polygon(it["pts"], it["col"])
 				elif it["t"] == 3:
-					draw_string(ThemeDB.fallback_font, it["at"], it["text"], HORIZONTAL_ALIGNMENT_CENTER, it["width"], it["size"], it["col"])
+					draw_string(ThemeDB.fallback_font, it["at"], Loc.t(it["key"]) if it.has("key") else it["text"], HORIZONTAL_ALIGNMENT_CENTER, it["width"], it["size"], it["col"])
 				elif it["t"] == 4:
 					draw_circle(it["at"], it["r"], it["col"])
 
@@ -254,7 +255,19 @@ class HandNode extends Node2D:
 		draw_circle(hand, 5.6, Color(0.99, 0.82, 0.67, tint_a))
 
 
+func _on_locale(_l: String) -> void:
+	_redraw_tree(self)             # the gate text is drawn from its key whenever it is redrawn
+
+
+func _redraw_tree(n: Node) -> void:
+	if n is CanvasItem:
+		(n as CanvasItem).queue_redraw()
+	for ch in n.get_children():
+		_redraw_tree(ch)
+
+
 func setup(sim_: Object) -> void:
+	Loc.connect_changed(_on_locale)
 	sim = sim_
 	atlas = AtlasLib.get_instance()
 	Iso.load_spec()
@@ -908,8 +921,8 @@ func _gate(area: String, segs: Array, add: Callable) -> void:
 	add.call(y + 0.021, {"t": 4, "at": lock + Vector2(0, -7.0), "r": 3.5, "col": door})
 	add.call(y + 0.03, {"t": 2, "pts": PackedVector2Array([lock + Vector2(-9, -5), lock + Vector2(9, -5), lock + Vector2(9, 9), lock + Vector2(-9, 9)]), "col": Color(0.95, 0.78, 0.22)})
 	add.call(y + 0.04, {"t": 4, "at": lock + Vector2(0, 2.0), "r": 2.2, "col": EDGE_DARK})
-	add.call(y + 0.05, {"t": 3, "at": mid + Vector2(-39, -H - 7.0), "width": 80.0, "text": "LOCKED", "size": 13, "col": Color(0, 0, 0, 0.9)})
-	add.call(y + 0.06, {"t": 3, "at": mid + Vector2(-40, -H - 8.0), "width": 80.0, "text": "LOCKED", "size": 13, "col": Color(1.0, 0.92, 0.55)})
+	add.call(y + 0.05, {"t": 3, "at": mid + Vector2(-39, -H - 7.0), "width": 80.0, "text": "LOCKED", "key": "world.locked_gate", "size": 13, "col": Color(0, 0, 0, 0.9)})
+	add.call(y + 0.06, {"t": 3, "at": mid + Vector2(-40, -H - 8.0), "width": 80.0, "text": "LOCKED", "key": "world.locked_gate", "size": 13, "col": Color(1.0, 0.92, 0.55)})
 
 
 ## The gate once it has been unlocked: the opening, with each door leaf swung out along the way through

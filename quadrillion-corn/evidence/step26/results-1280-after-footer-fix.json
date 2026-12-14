@@ -1,0 +1,62 @@
+[
+ {
+  "ok": true,
+  "what": "[1280x720] a browser in en-US starts in English",
+  "detail": "en"
+ },
+ {
+  "ok": true,
+  "what": "[1280x720] the gear is published",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[1280x720] the gear's hit area is >= 44 css px (44x44)",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[1280x720] the gear icon is small (43 css px wide)",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[1280x720] the gear is on screen in the tutorial area (from the first frame)",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[1280x720] [en] tapping the gear opens Settings",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[1280x720] tapping 한국어 switches at once, no reload, the modal stays open",
+  "detail": "ko"
+ },
+ {
+  "ok": true,
+  "what": "[1280x720] Close closes the modal; the language stays",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[1280x720] the language survives an area change",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[1280x720] [ko] tapping the gear opens Settings",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[1280x720] tapping English switches back at once",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[1280x720] no console or page errors",
+  "detail": ""
+ }
+]

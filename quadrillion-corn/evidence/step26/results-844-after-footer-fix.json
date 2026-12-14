@@ -1,0 +1,127 @@
+[
+ {
+  "ok": true,
+  "what": "[844x390] a browser in en-US starts in English",
+  "detail": "en"
+ },
+ {
+  "ok": true,
+  "what": "[844x390] the gear is published",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[844x390] the gear's hit area is >= 44 css px (44x44)",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[844x390] the gear icon is small (23 css px wide)",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[844x390] the gear is on screen in the tutorial area (from the first frame)",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[844x390] [en] tapping the gear opens Settings",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[844x390] tapping 한국어 switches at once, no reload, the modal stays open",
+  "detail": "ko"
+ },
+ {
+  "ok": true,
+  "what": "[844x390] Close closes the modal; the language stays",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[844x390] the language survives an area change",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[844x390] [ko] tapping the gear opens Settings",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[844x390] tapping English switches back at once",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[844x390] no console or page errors",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[844x390] a finger is holding the stick",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[844x390] opening Settings with a second finger released the stick (settings_open true, stick_active false, vec 0,0)",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[844x390] a tap outside the modal does not open the Upgrade panel underneath",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[844x390] nothing was bought",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[844x390] 14 genuinely consecutive rendered frames around opening Settings (ids 2692..2705)",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[844x390] the first recorded frame is bright, the last is dimmed behind the modal (316 -> 246)",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[844x390] the gear opens it again",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[844x390] Esc closes Settings",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[844x390] a tap outside the modal closes it",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[844x390] muted from the modal while Korean",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[844x390] after a reload: still muted AND still Korean (explicit choice beats the browser's en-US)",
+  "detail": "true ko"
+ },
+ {
+  "ok": true,
+  "what": "[844x390] unmuted from the modal",
+  "detail": ""
+ },
+ {
+  "ok": true,
+  "what": "[844x390] after a reload: sound on AND English (both directions)",
+  "detail": "false en"
+ }
+]

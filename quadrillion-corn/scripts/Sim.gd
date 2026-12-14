@@ -1184,7 +1184,7 @@ func pay(n_corn: int, n_pop: int, n_sea: int, at: Vector2, an: String, unit_cent
 	sale_count += 1
 	money = int(wallet["v"])
 	sold = int(total["v"])
-	emit({"t": "sale", "pos": at, "text": Fmt.money(int(value["v"])), "n": n_corn, "pop": n_pop, "sea": n_sea, "cents": int(value["v"]), "unit": unit_cents, "crit": crit, "to": sell_point(an), "area": an})
+	emit({"t": "sale", "pos": at, "text": Fmt.money(int(value["v"]), "en"), "n": n_corn, "pop": n_pop, "sea": n_sea, "cents": int(value["v"]), "unit": unit_cents, "crit": crit, "to": sell_point(an), "area": an})
 	return int(value["v"])
 
 

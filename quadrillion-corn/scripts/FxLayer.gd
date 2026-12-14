@@ -12,6 +12,8 @@ extends Node2D
 ## Everything is in view space (the same space as the bands), so it moves with the
 ## camera for free.
 
+const Loc = preload("res://scripts/Loc.gd")
+const Fmt = preload("res://scripts/Fmt.gd")
 const Defs = preload("res://scripts/Defs.gd")
 const Iso = preload("res://scripts/Iso.gd")
 const Anim = preload("res://scripts/Anim.gd")
@@ -80,7 +82,7 @@ func handle(ev: Dictionary) -> void:
 		"drop":
 			_bounce(at, view._to_view(ev.get("ear", ev.get("pos", Vector2.ZERO))), int(ev.get("id", -1)))
 		"full":
-			_popup("FULL", view.player_view() + Vector2(0.0, -86.0), "full")
+			_popup(Loc.t("popup.full"), view.player_view() + Vector2(0.0, -86.0), "full")
 		"pickup":
 			if String(ev.get("tool", "hand")) != "hand" and ev.has("from"):
 				_pull(String(ev["tool"]), view.player_view() + Vector2(0.0, -26.0), at)
@@ -93,7 +95,7 @@ func handle(ev: Dictionary) -> void:
 			var n: int = mini(int(ev.get("n", 1)), 12)
 			for i in n:
 				_flight(view.player_view() + Vector2(20.0, -44.0), "sale", "corn/drop", to_at + Vector2(0.0, -16.0), 0.05 * float(i))
-			_popup("+" + str(ev.get("text", "$")), to_at + Vector2(0.0, -58.0), "money")
+			_popup("+" + (Fmt.money(int(ev["cents"])) if ev.has("cents") else str(ev.get("text", "$"))), to_at + Vector2(0.0, -58.0), "money")
 		"golden_pickup":
 			_flight(at, "pickup", "corn/drop")
 			_popup("+1", view.player_view() + Vector2(0.0, -96.0), "golden")
@@ -102,11 +104,11 @@ func handle(ev: Dictionary) -> void:
 		"proc_out":
 			_flight(view._to_view(ev["pos"]) + Vector2(0.0, -40.0), "pickup", "corn/drop", view.player_view() + Vector2(20.0, -44.0))
 		"world_complete":
-			_popup("ALL CORN COLLECTED", view.player_view() + Vector2(0.0, -110.0), "golden")
+			_popup(Loc.t("popup.all"), view.player_view() + Vector2(0.0, -110.0), "golden")
 		"proc_pop":
 			pass            # the machine shows its own popping (live kernels) and the speaker plays "pop"; no text
 		"golden_found_by_robot":
-			_popup("Golden corn found! +1", view.player_view() + Vector2(0.0, -96.0), "golden")
+			_popup(Loc.t("popup.golden_found"), view.player_view() + Vector2(0.0, -96.0), "golden")
 		"swing":
 			var pk: String = String(ev.get("pattern", ""))
 			var tl: String = String(ev.get("tool", "hand"))
@@ -117,14 +119,14 @@ func handle(ev: Dictionary) -> void:
 		"talent_fx":
 			var kn: String = String(ev.get("kind", ""))
 			_gate(view._to_view(ev["pos"]))             # the expanding ring of a gate, at the swing: seen as a pulse across the reach
-			_popup({"chain": "Chain!", "shockwave": "Shockwave!", "finale": "GRAND FINALE!"}.get(kn, "Talent"), view.player_view() + Vector2(0.0, -70.0), "corn")
+			_popup(Loc.t("popup." + kn) if ["chain", "shockwave", "finale"].has(kn) else Loc.t("popup.talent"), view.player_view() + Vector2(0.0, -70.0), "corn")
 		"respec":
-			_popup("Talents refunded", view.player_view() + Vector2(0.0, -86.0), "golden")
+			_popup(Loc.t("popup.refund"), view.player_view() + Vector2(0.0, -86.0), "golden")
 		"golden_drop":
 			_bounce(at, view._to_view(ev.get("ear", ev.get("pos", Vector2.ZERO))), int(ev.get("id", -1)))
 		"area_cleared":
 			_gate(view.player_view())              # the same expanding ring as a gate opening, at the player: this area is DONE
-			_popup("CLEARED", view.player_view() + Vector2(0.0, -86.0), "corn")
+			_popup(Loc.t("popup.cleared"), view.player_view() + Vector2(0.0, -86.0), "corn")
 		"key":
 			_key()
 		"gate_open":
