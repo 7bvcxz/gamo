@@ -58,3 +58,39 @@ lease. Test T-GW-ORPHAN: SIGKILL the gateway during a 20x session; within 15 s n
 Chromium process of that session remains; a recycled PID is not killed.
 
 **Conditions (accepted with conditions):** C-12 and C-13 are implemented and tested in Step 05.
+
+## Addendum — Step 05 implementation (2026-12-14)
+
+Implemented in `src/protocol/wire.mjs`, `src/runtime/native.mjs`, `src/gateway/{gateway,daemon,commands}.mjs`,
+`src/features/{session,jobs,artifacts}/commands.mjs`, `sdk/godot/studio/runner.gd`; tested by
+`tests/integration/gateway.test.mjs`, `tests/unit/{protocol,security}.test.mjs`.
+
+- **Runner.** `sdk/godot/studio/runner.gd` is the main loop (`--script`, outside the game's res://).
+  Natively it instances the main scene in `_initialize`; in a Web QA build it adopts `current_scene`
+  (CLOCK_CONTRACT §2). It connects out to `127.0.0.1:<port>` with the session token, sends `hello`,
+  and answers requests in `_process` (the same point natively and on the Web). Commands in Step 05:
+  `ping`, `probe`, `capture.frame` (after `frame_post_draw`, PNG written into the run folder, hash
+  returned), `quit`, and `block` (a stall for tests). Watchdog: no gateway link for 10 s → quit.
+  The clock and adapters come in Step 07.
+- **Sessions.** `session.start` = run folder (id = session id) → session copy of a commit →
+  import under the host-wide heavy slot → launch (headless, or `xvfb-run` for rendered) with an
+  allowlisted environment and private homes → handshake → probe → identity and `session.json`.
+  One process group per session, killed as a whole. Fixture knobs need the `fixture` ceiling. At
+  most 4 live sessions per gateway; refused below the toolchain's memory floor. `session.stop`
+  checks every game's real user folders (deletions included) and fails only for the session's own.
+- **Mutations** to one session are serialized through a bounded queue (32) and bump a revision;
+  `expectedRevision` → `E_REVISION`.
+- **Jobs.** Any command can run as a job of the gateway (`job.submit`), with progress events
+  (`job.events`), a bounded wait (`job.wait`) and `job.cancel` (cancellable commands stop and clean
+  up; others run on, as the Step 04 addendum says).
+- **Daemon.** `gstudio daemon.start` spawns `bin/gstudio-daemon` detached; it listens on
+  `$GAMO_STUDIO_HOME/gateway.sock` (0600), JSON-RPC 2.0 over NDJSON, method = command id,
+  `params.stream` → progress notifications before the result. The CLI forwards `stateful` commands
+  to the daemon when it runs; otherwise they fail `E_SESSION` with the `daemon.start` hint. On start
+  the daemon reaps orphans of dead gateways (pid AND start time).
+- **Bounds.** Results ≤ 1 MiB (else an error pointing at artifacts); runner lines ≤ 1 MiB; daemon
+  requests ≤ 8 MiB; 200 jobs kept; 1,000 events per session.
+- **Measured** (this host, 2026-12-14): headless ping p50 6.9 ms / p95 7.2 ms (the headless main
+  loop's frame time); rendered p95 1.6 ms; session processes gone 10.2 s after `kill -9` of the
+  daemon. Web sessions (07b) are not built yet; their execution point is the same `_process`.
+

@@ -27,6 +27,7 @@
     "cancellable": { "type": "boolean" },
     "idempotent": { "type": "boolean" },
     "revisioned": { "type": "boolean" },
+    "stateful": { "type": "boolean", "description": "needs the long-lived gateway (sessions, jobs): the CLI sends it to the daemon" },
     "cli": { "type": "object", "additionalProperties": false, "properties": { "positional": { "type": "array", "items": { "type": "string" } } } }
   }
 }

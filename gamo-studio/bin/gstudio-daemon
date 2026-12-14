@@ -1,0 +1,4 @@
+#!/usr/bin/env node
+// The GAMO Studio gateway daemon. Normally started by `gstudio daemon.start`.
+import { runDaemon } from '../src/gateway/daemon.mjs';
+runDaemon().catch((e) => { process.stderr.write(`gstudio-daemon: ${e.message}\n`); process.exit(5); });

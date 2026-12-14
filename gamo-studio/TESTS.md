@@ -81,6 +81,30 @@ Run with the unit suite (`npm --prefix gamo-studio test`). Rules: ADR-0004 and i
 | artifacts (unit/registry04) | `workspace.snapshot` writes hashed, write-once artifacts into a run, descriptors validate against the envelope, the envelope names the run, a changed artifact no longer verifies | an artifact can be overwritten or changed unnoticed |
 | frozen contract fields (unit/registry04) | the manifest requires `hold_reasons`, `user_dirs`, `frame_loop_inventory`, a rational quantum; the replay header requires engine, quantum, launch, display | a frozen field is dropped |
 
+## Step 05 — gateway, runtime sessions and job control
+
+Run: unit (`npm --prefix gamo-studio test`: `unit/protocol`, `unit/security`) and
+`node --test --test-concurrency=1 tests/integration/gateway.test.mjs` (real Godot sessions of the
+reference sandbox, headless and under Xvfb; about 80 s; one heavy job). Rules: ADR-0003 and its
+Step 05 addendum.
+
+| Test (file) | Protects | Fails when |
+|---|---|---|
+| handshake (unit/protocol) | `hello` must carry the session token (constant-time compare), a protocol 1.x and an SDK inside the gateway's range; anything else is refused with a code | a wrong token, version or shape is welcomed |
+| framing (unit/protocol) | NDJSON lines split across chunks reassemble; garbage, typeless and oversized lines are reported, never thrown | a malformed line throws or is delivered |
+| bounded output, memory admission (unit/protocol) | a result above 1 MiB becomes an error pointing at artifacts; a session is refused when the host has less memory than `toolchain.json` requires | an unbounded result or a session on a starved host |
+| T-SEC-ARGV (unit/security) | no `exec`/`execSync` import, no `shell: true`, every spawn takes an argv array — in `src/` and `bin/` | a shell string appears |
+| T-GW-RT (integration/gateway) | a real round trip to the reference runtime: native headless ping p95 ≤ 20 ms (measured ≈ 7 ms), a probe from inside the game, the private user folder, identity recorded, the token redacted on disk, a clean stop, no process left | latency, facts or cleanup wrong |
+| frame capture and artifacts (integration/gateway) | a rendered session captures a frame inside the engine after `frame_post_draw`; the PNG's hash from the runner equals the file's; `artifact.get` verifies it, refuses traversal, absolute paths and a symlink escape (E_PATH), and a tampered file (E_CHECK_FAILED); Godot, xvfb-run and Xvfb are gone after stop | any of these |
+| independent sessions (integration/gateway) | two sessions at once: separate runs, user folders, processes; each runner sees only its own requests; a rogue client with the port but not the token is refused — also when it arrives BEFORE the runner | cross-talk or a rogue link accepted |
+| interrupted work (integration/gateway) | a cancelled `session.start` job is `cancelled` and leaves no process; a runtime killed mid-request fails that request with `E_RUNTIME` (never hangs), the session is `crashed`, `session.restart` starts a fresh one | a hang, a leftover process, or a wrong state |
+| malformed and stalled input (integration/gateway) | the runner survives garbage lines and counts them; a timed-out request does not poison the link; unknown runner commands fail clearly; mutations are serialized and revisioned (`E_REVISION`) and the per-session queue is bounded (`E_SESSION`) | any of these |
+| fixture access and env allowlist (integration/gateway) | fixture knobs without `--allow fixture` are `E_PERMISSION`; with it, the game's `/proc/<pid>/environ` holds only allowlisted variables, the private homes, the session variables and the knob — a canary credential never arrives | an extra variable reaches the game |
+| heavy-job admission (integration/gateway) | the import waits for a heavy slot another process holds (host-wide lease) and gives up with `E_SESSION` after its bound | two heavy jobs at once, or an endless wait |
+| reaping (integration/gateway) | a lease entry of a dead gateway never kills an unrelated process with a recycled pid (identity = pid AND start time) | the innocent process is killed |
+| the daemon, T-GW-ORPHAN (integration/gateway) | owner-only socket (0600), no non-loopback listener; JSON-RPC parse/invalid errors keep the connection usable; `--stream` delivers the start's progress (copy, import, launch, ready) before the result; jobs via the CLI (submit, wait, list); after `kill -9` of the daemon every process of a rendered session (Godot, xvfb-run, Xvfb) is gone within 15 s (measured ≈ 10.2 s, the runner's watchdog); the CLI then answers `E_SESSION` with the `daemon.start` hint; a new daemon starts | anything survives, or the client hangs |
+| the runner never ships (integration/gateway) | a Web export of the reference project contains no SDK path, runner name or session variable | Studio code reaches a shipped pack |
+
 ## Not yet built
-Everything from Step 05 onward (gateway, sessions, artifact retrieval, CLI docs, SDK, clock, …).
+Everything from Step 06 onward (CLI completeness and docs, SDK clock and adapters, …).
 See `architecture/ROADMAP.md`.

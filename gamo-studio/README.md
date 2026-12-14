@@ -3,12 +3,13 @@
 An AI-native development, authoring, simulation, testing and QA platform for the games in this
 repository. Everything Studio owns lives in this folder.
 
-**Status: Step 03 (workspace).** Audit and baselines (Step 00), the frozen architecture and ADRs
-(Steps 01–02), and the workspace: pinned toolchain, `doctor`, project discovery with the
-repository's deploy invariants, explicit adoption opt-in, isolated runs and session copies with
-build identity, read-only export templates, and a tiny reference project. The commands run through
-the first version of the typed registry (its acceptance is Step 04). No gateway, SDK or clock yet
-(Steps 05–09).
+**Status: Steps 03–05.** Audit and baselines (Step 00), the frozen architecture and ADRs
+(Steps 01–02), the workspace (Step 03: pinned toolchain, `doctor`, discovery with the repository's
+deploy invariants, isolated runs and session copies with build identity), the typed command
+registry (Step 04), and the gateway (Step 05): runtime sessions of a project started from a
+session copy with the SDK runner, jobs with progress, wait and cancel, verified artifacts, and a
+daemon for sessions that outlive one command. No clock control, adapters or Web sessions yet
+(Steps 07–09).
 
 Platform: Linux is the only tested platform (process-group kill, `/proc` lease liveness and
 `statfs` are Linux-specific; `doctor` warns elsewhere). Paths inside Studio use `node:path`;
@@ -23,6 +24,12 @@ gamo-studio/bin/gstudio --version
 gamo-studio/bin/gstudio inventory --invariants
 gamo-studio/bin/gstudio run.create --kind qa ; gamo-studio/bin/gstudio run.list
 gamo-studio/bin/gstudio run.clean --keep-last 20 --allow destructive
+gamo-studio/bin/gstudio daemon.start                       # sessions and jobs live in the daemon
+gamo-studio/bin/gstudio session.start --project gamo-studio-reference-sandbox --runtime native-rendered --stream
+gamo-studio/bin/gstudio session.ping <session> --count 100
+gamo-studio/bin/gstudio capture.frame <session>            # PNG artifact, hash-verified
+gamo-studio/bin/gstudio artifact.get --run <session> --path <artifacts/frames/…png>
+gamo-studio/bin/gstudio session.stop <session> ; gamo-studio/bin/gstudio daemon.stop
 npm --prefix gamo-studio test                 # unit tests
 npm --prefix gamo-studio run test:integration # real Godot + browser, on this machine
 ```
@@ -74,7 +81,9 @@ gamo-studio/
   src/workspace/       discovery, invariants, doctor, studio home and runs, session copies
   src/runtime/         Godot invocations, loopback web server, browser launch
   reference/sandbox/   reference project (depth 3; grows into the Step 07 vertical slice)
-  src/registry/, src/features/, src/gateway/compose.mjs, src/cli/   typed registry and its commands (Step 04)
+  src/registry/, src/features/, src/gateway/, src/cli/   typed registry, its commands, gateway and daemon (Steps 04–05)
+  src/protocol/, src/runtime/native.mjs, sdk/godot/studio/runner.gd   the runner link (Step 05)
+  bin/gstudio-daemon   the gateway daemon (started by `gstudio daemon.start`)
   tests/unit/, tests/integration/, tests/helpers/
   tools/acceptance/    clean_checkout.sh (Step 03 acceptance from a clean checkout), realdirs.mjs
 ```

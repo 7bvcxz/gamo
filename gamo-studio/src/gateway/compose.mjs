@@ -15,9 +15,13 @@ import { discover } from '../workspace/discover.mjs';
 import * as meta from '../features/meta/commands.mjs';
 import * as workspace from '../features/workspace/commands.mjs';
 import * as protocol from '../features/protocol/commands.mjs';
+import * as session from '../features/session/commands.mjs';
+import * as artifacts from '../features/artifacts/commands.mjs';
+import * as jobs from '../features/jobs/commands.mjs';
+import * as gatewayCommands from './commands.mjs';
 
-export const STUDIO_CAPABILITIES = Object.freeze(['registry', 'protocol', 'doctor', 'workspace', 'runs']);
-const FEATURES = [meta, protocol, workspace];
+export const STUDIO_CAPABILITIES = Object.freeze(['registry', 'protocol', 'doctor', 'workspace', 'runs', 'gateway', 'sessions', 'jobs', 'artifacts']);
+const FEATURES = [meta, protocol, workspace, session, artifacts, jobs, gatewayCommands];
 const manifestSchema = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'architecture', 'contracts', 'studio-manifest.schema.json'), 'utf8'));
 
 /** Read and validate every adapter manifest. Returns {id -> {manifest} | {error}}. */

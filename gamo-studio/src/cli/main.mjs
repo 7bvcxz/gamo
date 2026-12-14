@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { STUDIO_ROOT } from '../core/paths.mjs';
 import { parseWire, WireError } from '../core/wirejson.mjs';
+import { daemonInfo, callDaemon } from '../gateway/daemon.mjs';
 
 export const ALIASES = Object.freeze({ doctor: 'doctor.run', inventory: 'workspace.inventory', commands: 'registry.list', describe: 'registry.describe' });
 
@@ -26,7 +27,7 @@ function coerce(value, schema) {
 export function parseArgs(argv, reg) {
   const [first, ...rest] = argv;
   const id = ALIASES[first] ?? first;
-  const out = { id, input: {}, allow: [], help: false, registryVersion: undefined };
+  const out = { id, input: {}, allow: [], help: false, registryVersion: undefined, stream: false };
   let def = null; try { def = reg.describe(id); } catch {}
   const props = def?.input?.properties ?? {};
   const positional = [...(def?.cli?.positional ?? [])];
@@ -36,6 +37,7 @@ export function parseArgs(argv, reg) {
     if (a === '--json') { Object.assign(out.input, parseWire(rest[++i])); continue; }   // refuses unsafe integers (send int64 as strings)
     if (a === '--allow') { out.allow.push(...rest[++i].split(',')); continue; }
     if (a === '--registry-version') { out.registryVersion = rest[++i]; continue; }
+    if (a === '--stream') { out.stream = true; continue; }
     if (a.startsWith('--')) {
       const key = a.slice(2).replace(/-/g, '_');
       const next = rest[i + 1];
@@ -72,7 +74,13 @@ export async function main(argv, { stdout = process.stdout, stderr = process.std
   if (args.help) { const e = await reg.invoke('registry.describe', { id: args.id }); stdout.write(JSON.stringify(e, null, 1) + '\n'); return exitCodeFor(e); }
   const bad = args.allow.filter((c) => !SIDE_EFFECTS.includes(c));
   if (bad.length) { stderr.write(`--allow: unknown side-effect class ${bad.join(',')}\n`); return 2; }
-  const env = await reg.invoke(args.id, args.input, { ceiling: [...new Set([...DEFAULT_CEILING, ...args.allow])], registryVersion: args.registryVersion });
+  let def = null; try { def = reg.describe(args.id); } catch {}
+  let env;
+  if (def?.stateful && daemonInfo()) {
+    // sessions and jobs live in the gateway daemon: forward the command, same envelope
+    env = await callDaemon(args.id, { input: args.input, allow: args.allow, registry_version: args.registryVersion, stream: args.stream },
+      { onProgress: args.stream ? (p) => stderr.write(JSON.stringify(p) + '\n') : null });
+  } else env = await reg.invoke(args.id, args.input, { ceiling: [...new Set([...DEFAULT_CEILING, ...args.allow])], registryVersion: args.registryVersion });
   stdout.write(JSON.stringify(env, null, 1) + '\n');
   return exitCodeFor(env);
 }
