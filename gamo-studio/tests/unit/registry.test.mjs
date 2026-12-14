@@ -65,7 +65,7 @@ test('exit codes follow ADR-0011', () => {
 test('CLI: aliases name registry ids; flags become schema-typed input; positionals follow the definition', () => {
   const reg = buildRegistry();
   for (const [a, id] of Object.entries(ALIASES)) assert.ok(reg.ids().includes(id), `${a} -> ${id}`);
-  assert.deepEqual(parseArgs(['run.clean', '--keep-last', '20', '--dry-run', '--allow', 'destructive'], reg), { id: 'run.clean', input: { keep_last: 20, dry_run: true }, allow: ['destructive'], help: false, registryVersion: undefined, stream: false });
+  assert.deepEqual(parseArgs(['run.clean', '--keep-last', '20', '--dry-run', '--allow', 'destructive'], reg), { id: 'run.clean', input: { keep_last: 20, dry_run: true }, allow: ['destructive'], help: false, registryVersion: undefined, stream: false, ndjson: false, dryRun: false, log: true, output: null });
   assert.deepEqual(parseArgs(['describe', 'run.list'], reg).input, { id: 'run.list' });
   assert.deepEqual(parseArgs(['registry.list', '--json', '{"prefix":"run."}'], reg).input, { prefix: 'run.' });
 });

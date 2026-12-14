@@ -3,12 +3,13 @@
 An AI-native development, authoring, simulation, testing and QA platform for the games in this
 repository. Everything Studio owns lives in this folder.
 
-**Status: Steps 03–05.** Audit and baselines (Step 00), the frozen architecture and ADRs
+**Status: Steps 03–06.** Audit and baselines (Step 00), the frozen architecture and ADRs
 (Steps 01–02), the workspace (Step 03: pinned toolchain, `doctor`, discovery with the repository's
 deploy invariants, isolated runs and session copies with build identity), the typed command
 registry (Step 04), and the gateway (Step 05): runtime sessions of a project started from a
 session copy with the SDK runner, jobs with progress, wait and cancel, verified artifacts, and a
-daemon for sessions that outlive one command. No clock control, adapters or Web sessions yet
+daemon for sessions that outlive one command; and the complete CLI (Step 06: generated help and
+`architecture/COMMANDS.md`, batches, replayable command logs, dry runs, Ctrl-C cancellation). No clock control, adapters or Web sessions yet
 (Steps 07–09).
 
 Platform: Linux is the only tested platform (process-group kill, `/proc` lease liveness and
@@ -21,6 +22,7 @@ project ids and inventory paths are repository-relative with `/`.
 gamo-studio/bootstrap.sh            # npm ci from the lockfile, then `gstudio doctor` (exit code = verdict)
 gamo-studio/bootstrap.sh --install-browsers   # if doctor reports the Playwright browsers missing
 gamo-studio/bin/gstudio --version
+gamo-studio/bin/gstudio help                                # every command; `gstudio help <command>` for one
 gamo-studio/bin/gstudio inventory --invariants
 gamo-studio/bin/gstudio run.create --kind qa ; gamo-studio/bin/gstudio run.list
 gamo-studio/bin/gstudio run.clean --keep-last 20 --allow destructive
@@ -30,6 +32,7 @@ gamo-studio/bin/gstudio session.ping <session> --count 100
 gamo-studio/bin/gstudio capture.frame <session>            # PNG artifact, hash-verified
 gamo-studio/bin/gstudio artifact.get --run <session> --path <artifacts/frames/…png>
 gamo-studio/bin/gstudio session.stop <session> ; gamo-studio/bin/gstudio daemon.stop
+gamo-studio/bin/gstudio batch steps.ndjson --fail-policy continue   # or replay $GAMO_STUDIO_HOME/logs/commands.ndjson
 npm --prefix gamo-studio test                 # unit tests
 npm --prefix gamo-studio run test:integration # real Godot + browser, on this machine
 ```

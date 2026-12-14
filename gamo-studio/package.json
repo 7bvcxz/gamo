@@ -14,7 +14,8 @@
   "scripts": {
     "test": "node --test --test-reporter=spec \"tests/unit/**/*.test.mjs\"",
     "test:integration": "node --test --test-reporter=spec --test-concurrency=1 \"tests/integration/**/*.test.mjs\"",
-    "doctor": "node bin/gstudio doctor"
+    "doctor": "node bin/gstudio doctor",
+    "docs": "node tools/docs/commands.mjs"
   },
   "dependencies": {
     "ajv": "8.20.0",

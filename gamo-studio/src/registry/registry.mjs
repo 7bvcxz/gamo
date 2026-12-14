@@ -71,6 +71,7 @@ export function lintDefinition(def) {
   }
   if (def.session === 'required' && !(def.errors ?? []).includes('E_SESSION')) problems.push('session-bound commands must list E_SESSION');
   if (def.timeout_ms > 30000 && typeof def.cancellable !== 'boolean') problems.push('commands allowed more than 30 s must state cancellable');
+  if (['authoring', 'destructive', 'release'].includes(def.side_effect) && def.dry_run !== true) problems.push(`${def.side_effect} commands must support --dry-run`);
   return problems;
 }
 
@@ -101,7 +102,7 @@ export class Registry {
     return this;
   }
 
-  list() { return [...this.defs.values()].map(({ def }) => ({ id: def.id, version: def.version, summary: def.summary, side_effect: def.side_effect, session: def.session ?? 'none', capability: def.capability })).sort((a, b) => a.id.localeCompare(b.id)); }
+  list() { return [...this.defs.values()].map(({ def }) => ({ id: def.id, version: def.version, summary: def.summary, side_effect: def.side_effect, session: def.session ?? 'none', capability: def.capability, dry_run: def.dry_run === true })).sort((a, b) => a.id.localeCompare(b.id)); }
   describe(id) { const e = this.defs.get(id); if (!e) throw new StudioError('E_UNKNOWN_COMMAND', `no command ${id}`, { id }); return e.def; }
   ids() { return [...this.defs.keys()].sort(); }
 
@@ -113,7 +114,7 @@ export class Registry {
     const started = new Date(); const t0 = performance.now();
     const requestId = ctx.requestId ?? `req-${started.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     const env = (fields) => {
-      const e = { command: id, request_id: requestId, registry_version: this.version, ...(ctx.run ? { run: ctx.run } : {}), ...fields,
+      const e = { command: /^[a-z][a-z0-9_]*(\.[a-z0-9_-]+)+$/.test(id) ? id : 'registry.unknown', request_id: requestId, registry_version: this.version, ...(ctx.run ? { run: ctx.run } : {}), ...fields,
         timing: { started: started.toISOString(), wall_ms: Math.round((performance.now() - t0) * 1000) / 1000 }, env: envSnapshot() };
       if (!this.validateEnvelope(e)) return { ok: false, command: id, request_id: requestId, registry_version: this.version, error: { code: 'E_INTERNAL', message: 'envelope invalid', details: this.ajv.errorsText(this.validateEnvelope.errors) }, timing: e.timing, env: e.env };
       return e;
@@ -128,6 +129,7 @@ export class Registry {
     }
     const ceiling = ctx.ceiling ?? DEFAULT_CEILING;
     if (!ceiling.includes(def.side_effect)) return fail('E_PERMISSION', `${id} is a ${def.side_effect} command; this caller's ceiling is [${ceiling.join(', ')}]`, { side_effect: def.side_effect, ceiling, hint: `request it explicitly (--allow ${def.side_effect})` });
+    if (ctx.dryRun && def.dry_run !== true) return fail('E_UNSUPPORTED', `${id} has no dry run; it would really run`, { hint: 'run it without --dry-run, or use a command that supports dry runs (registry.list shows dry_run)' });
     const missing = (def.requires ?? []).filter((c) => !(ctx.capabilities ?? new Set()).has(c));
     if (missing.length) return fail('E_UNSUPPORTED', `${id} needs ${missing.join(', ')}`, { missing });
     if (!vin(input)) return fail('E_SCHEMA', `input does not match ${id}`, { errors: vin.errors.map((e) => ({ path: e.instancePath, message: e.message, params: e.params })) });

@@ -105,6 +105,27 @@ Step 05 addendum.
 | the daemon, T-GW-ORPHAN (integration/gateway) | owner-only socket (0600), no non-loopback listener; JSON-RPC parse/invalid errors keep the connection usable; `--stream` delivers the start's progress (copy, import, launch, ready) before the result; jobs via the CLI (submit, wait, list); after `kill -9` of the daemon every process of a rendered session (Godot, xvfb-run, Xvfb) is gone within 15 s (measured ≈ 10.2 s, the runner's watchdog); the CLI then answers `E_SESSION` with the `daemon.start` hint; a new daemon starts | anything survives, or the client hangs |
 | the runner never ships (integration/gateway) | a Web export of the reference project contains no SDK path, runner name or session variable | Studio code reaches a shipped pack |
 
+## Step 06 — CLI: complete machine-readable control surface
+
+Run: unit (`unit/cli06`) and `node --test --test-concurrency=1 tests/integration/cli.test.mjs`
+(the CLI inside a pseudo-terminal via `script`, with a real daemon and sessions; about 25 s).
+Rules: ADR-0011 and its Step 06 addendum. The command reference `architecture/COMMANDS.md` is
+generated: `npm --prefix gamo-studio run docs`.
+
+| Test (file) | Protects | Fails when |
+|---|---|---|
+| generated help (unit/cli06) | `gstudio help <id>` / `<id> --help` are built from the definition: every input flag, every CLI example, side effect, `--allow` hint; `gstudio help` lists every command; no command → usage, exit 2 | help disagrees with the registry |
+| T-CLI-DOCS (unit/cli06) | `architecture/COMMANDS.md` equals what the registry generates | the reference is stale or hand-edited |
+| T-PARITY-CLI (unit/cli06) | every read command example returns the same envelope through the CLI process as in-process (minus request id, timing, environment) — later commands join automatically | a front end diverges from the registry |
+| invalid input (unit/cli06, integration/cli) | unknown flags, missing values, bad numbers, unknown `--allow` classes, malformed `--json`, a missing batch file, an id without a dot: one JSON envelope, exit 2 — in a pipe and in a terminal; no stack trace, no prompt | anything else |
+| `--ndjson` (unit/cli06) | one line, the same envelope as the pretty default | more lines or a different envelope |
+| dry runs (unit/cli06) | `--dry-run` on a command that supports it changes nothing; on one that does not it is refused `E_UNSUPPORTED` and nothing runs; authoring, destructive and release commands must support it (registration rule) | a dry run changes something or runs for real |
+| batches (unit/cli06) | `gstudio batch <file|->` runs NDJSON steps in order; `stop` and `continue` policies; a time budget skips what it cannot start; no nested batch; a step cannot raise the caller's ceiling; a failed batch exits 1 with the per-step report | order, policy, budget or permission wrong |
+| command log and replay (unit/cli06) | every invocation is appended to `$GAMO_STUDIO_HOME/logs/commands.ndjson`; the log replays as a batch with the same results | a command is not logged or does not replay |
+| no machine paths (unit/cli06) | no `/home/…`, `/tmp/…` or user name in Studio code | a hard-coded path appears |
+| terminal: Ctrl-C (integration/cli) | Ctrl-C typed into the terminal during `session.start` cancels the job in the daemon: envelope `E_CANCELLED`, exit 1, no process of it left | the CLI dies without an envelope or something keeps running |
+| terminal: verified files, vanished gateway (integration/cli) | `artifact.get --output` writes the frame only after its bytes hash to the descriptor; when the daemon is killed mid-command the CLI answers `E_SESSION` ("the daemon closed the connection"), exit 5, at once; the session dies with its gateway | a hang, an unverified file, or a survivor |
+
 ## Not yet built
-Everything from Step 06 onward (CLI completeness and docs, SDK clock and adapters, …).
+Everything from Step 07 onward (SDK clock and adapters, reference vertical slice, …).
 See `architecture/ROADMAP.md`.

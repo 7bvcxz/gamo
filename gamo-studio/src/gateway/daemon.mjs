@@ -43,10 +43,11 @@ export async function runDaemon({ home = studioHome() } = {}) {
         if (!req || req.jsonrpc !== '2.0' || typeof req.method !== 'string' || (req.params !== undefined && typeof req.params !== 'object')) { send({ jsonrpc: '2.0', id: req?.id ?? null, error: { code: -32600, message: 'invalid request' } }); continue; }
         const p = req.params ?? {};
         const allow = Array.isArray(p.allow) ? p.allow.filter((x) => SIDE_EFFECTS.includes(x)) : [];
-        const ctx = { ceiling: [...new Set([...DEFAULT_CEILING, ...allow])], registryVersion: p.registry_version };
+        const ctx = { ceiling: [...new Set([...DEFAULT_CEILING, ...allow])], registryVersion: p.registry_version, dryRun: p.dry_run === true };
         if (req.method === 'daemon.stop') { send({ jsonrpc: '2.0', id: req.id, result: await gw.invoke('daemon.status', {}, { ...ctx, daemon: { pid: process.pid, home } }) }); setImmediate(shutdown); continue; }
         if (p.stream) {
           const job = gw.submit(req.method, p.input ?? {}, { ...ctx, daemon: { pid: process.pid, home } });
+          send({ jsonrpc: '2.0', method: 'progress', params: { request: req.id, job: job.id, seq: '0', message: '__job', data: {} } });   // the job id first, so the client can cancel
           let sent = 0; const flush = () => { while (sent < job.events.length) send({ jsonrpc: '2.0', method: 'progress', params: { request: req.id, job: job.id, ...job.events[sent++] } }); };
           job.listeners = [flush];
           job.promise.then((env) => { flush(); send({ jsonrpc: '2.0', id: req.id, result: env }); });
@@ -89,5 +90,7 @@ export function callDaemon(method, params = {}, { home = studioHome(), onProgres
       }
     });
     c.on('error', (e) => { clearTimeout(t); no(e); });
+    // the daemon died or closed the connection before answering: fail now, never wait for the timeout
+    c.on('close', () => { clearTimeout(t); no(new Error(`the daemon closed the connection before answering ${method}`)); });
   });
 }

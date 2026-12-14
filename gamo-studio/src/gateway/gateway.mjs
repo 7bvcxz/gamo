@@ -51,7 +51,7 @@ export class Gateway {
 
   // ---------------------------------------------------------------- invoke and jobs
   async invoke(id, input, ctx = {}) {
-    const env = await this.registry.invoke(id, input, { ...ctx, sessions: this.port(), jobs: this.jobPort(), home: this.home });
+    const env = await this.registry.invoke(id, input, { ...ctx, sessions: this.port(), jobs: this.jobPort(), home: this.home, invoke: (i, inp, c) => this.invoke(i, inp, c) });
     if (env.ok) {
       const bytes = Buffer.byteLength(JSON.stringify(env.result));
       if (bytes > MAX_RESULT_BYTES) return { ...env, ok: false, result: undefined, artifacts: env.artifacts, error: { code: 'E_INTERNAL', message: `${id} returned ${bytes} bytes; results are bounded to ${MAX_RESULT_BYTES} bytes — large data belongs in artifacts`, details: { bytes, limit: MAX_RESULT_BYTES } } };

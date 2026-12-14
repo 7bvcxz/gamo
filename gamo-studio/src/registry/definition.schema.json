@@ -27,6 +27,7 @@
     "cancellable": { "type": "boolean" },
     "idempotent": { "type": "boolean" },
     "revisioned": { "type": "boolean" },
+    "dry_run": { "type": "boolean", "description": "the command supports --dry-run (ctx.dryRun): it reports what it would do and changes nothing" },
     "stateful": { "type": "boolean", "description": "needs the long-lived gateway (sessions, jobs): the CLI sends it to the daemon" },
     "cli": { "type": "object", "additionalProperties": false, "properties": { "positional": { "type": "array", "items": { "type": "string" } } } }
   }

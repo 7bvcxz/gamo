@@ -1,86 +1,148 @@
-// gstudio — the CLI front end (ADR-0011). It has no actions of its own: every invocation becomes
-// registry.invoke(<command id>, <input>), and the envelope goes to stdout as JSON. Input comes from
-// --json '<object>' and/or --<key> <value> flags (kebab-case -> snake_case, values coerced by the
-// command's input schema), plus positionals named by the definition's `cli.positional`.
-// Exit code = ADR-0011 mapping of the envelope. Diagnostics (usage) go to stderr.
-import { buildRegistry } from '../gateway/compose.mjs';
-import { exitCodeFor } from '../core/errors.mjs';
-import { SIDE_EFFECTS, DEFAULT_CEILING, REGISTRY_VERSION } from '../registry/registry.mjs';
+// gstudio — the CLI front end (ADR-0011, Step 06). It has no actions of its own: every invocation
+// becomes one registry command, and its envelope goes to stdout (pretty JSON, or one line with
+// --ndjson). Input: --json '<object>' and/or --<key> <value> flags (kebab-case → snake_case, typed by
+// the command's input schema), plus positionals named by the definition's `cli.positional`.
+// Exit code = ADR-0011 mapping of the envelope; diagnostics and progress go to stderr; nothing ever
+// prompts. Stateful commands (sessions, jobs, batches) go to the gateway daemon when it runs.
+// Every invocation is appended to $GAMO_STUDIO_HOME/logs/commands.ndjson (unless --no-log); that
+// log replays as a batch: `gstudio batch <log> --allow …`.
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
+import { buildRegistry, studioHome } from '../gateway/compose.mjs';
+import { exitCodeFor } from '../core/errors.mjs';
+import { SIDE_EFFECTS, DEFAULT_CEILING, REGISTRY_VERSION } from '../registry/registry.mjs';
 import { STUDIO_ROOT } from '../core/paths.mjs';
 import { parseWire, WireError } from '../core/wirejson.mjs';
+import { envSnapshot } from '../core/envsnap.mjs';
 import { daemonInfo, callDaemon } from '../gateway/daemon.mjs';
+import { helpText, overviewText } from './help.mjs';
 
-export const ALIASES = Object.freeze({ doctor: 'doctor.run', inventory: 'workspace.inventory', commands: 'registry.list', describe: 'registry.describe' });
+export const ALIASES = Object.freeze({ doctor: 'doctor.run', inventory: 'workspace.inventory', commands: 'registry.list', describe: 'registry.describe', batch: 'batch.run' });
+const CLI_FLAGS = new Set(['--help', '-h', '--json', '--allow', '--registry-version', '--stream', '--ndjson', '--dry-run', '--no-log', '--output']);
+
+class UsageError extends Error {}
 
 function coerce(value, schema) {
   const t = schema?.type;
   if (value === true) return true;
-  if (t === 'integer') { if (!/^-?\d+$/.test(value)) return value; return Number(value); }
+  if (t === 'integer') { if (!/^-?\d+$/.test(value)) return value; const n = Number(value); return Number.isSafeInteger(n) ? n : value; }
   if (t === 'number') { const n = Number(value); return Number.isFinite(n) ? n : value; }
   if (t === 'boolean') return value === 'true' ? true : value === 'false' ? false : value;
   if (t === 'array') return value.split(',');
   return value;
 }
 
+/** NDJSON steps for `gstudio batch <file|->`: one command per line; blank lines and # comments skipped. */
+export function readSteps(file, stdin = () => fs.readFileSync(0, 'utf8')) {
+  const text = file === '-' ? stdin() : fs.readFileSync(file, 'utf8');
+  return text.split('\n').map((l, i) => [l.trim(), i + 1]).filter(([l]) => l && !l.startsWith('#')).map(([l, n]) => {
+    try { return parseWire(l); } catch (e) { throw new UsageError(`${file}:${n}: ${e.message}`); }
+  });
+}
+
 export function parseArgs(argv, reg) {
   const [first, ...rest] = argv;
   const id = ALIASES[first] ?? first;
-  const out = { id, input: {}, allow: [], help: false, registryVersion: undefined, stream: false };
+  const out = { id, input: {}, allow: [], help: false, registryVersion: undefined, stream: false, ndjson: false, dryRun: false, log: true, output: null };
   let def = null; try { def = reg.describe(id); } catch {}
   const props = def?.input?.properties ?? {};
   const positional = [...(def?.cli?.positional ?? [])];
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i];
+    const need = () => { if (i + 1 >= rest.length) throw new UsageError(`${a} needs a value`); return rest[++i]; };
     if (a === '--help' || a === '-h') { out.help = true; continue; }
-    if (a === '--json') { Object.assign(out.input, parseWire(rest[++i])); continue; }   // refuses unsafe integers (send int64 as strings)
-    if (a === '--allow') { out.allow.push(...rest[++i].split(',')); continue; }
-    if (a === '--registry-version') { out.registryVersion = rest[++i]; continue; }
+    if (a === '--json') { Object.assign(out.input, parseWire(need())); continue; }   // refuses unsafe integers (send int64 as strings)
+    if (a === '--allow') { out.allow.push(...need().split(',')); continue; }
+    if (a === '--registry-version') { out.registryVersion = need(); continue; }
     if (a === '--stream') { out.stream = true; continue; }
+    if (a === '--ndjson') { out.ndjson = true; continue; }
+    if (a === '--dry-run' && !('dry_run' in props)) { out.dryRun = true; continue; }
+    if (a === '--no-log') { out.log = false; continue; }
+    if (a === '--output' && id === 'artifact.get') { out.output = need(); continue; }
     if (a.startsWith('--')) {
       const key = a.slice(2).replace(/-/g, '_');
       const next = rest[i + 1];
-      const isFlag = next === undefined || next.startsWith('--') || props[key]?.type === 'boolean';
+      const isFlag = next === undefined || (next.startsWith('--') && (CLI_FLAGS.has(next) || props[next.slice(2).replace(/-/g, '_')] !== undefined)) || props[key]?.type === 'boolean';
       out.input[key] = coerce(isFlag ? true : rest[++i], props[key]);
       continue;
     }
+    if (id === 'batch.run' && !out.input.steps) { out.input.steps = readSteps(a); continue; }
     if (positional.length) { const k = positional.shift(); out.input[k] = coerce(a, props[k]); continue; }
     out.input.__unexpected_positional = a;      // let schema validation reject it with E_SCHEMA
   }
   return out;
 }
 
+function cliEnvelope(command, code, message, details) {
+  return { ok: false, command: /^[a-z][a-z0-9_]*(\.[a-z0-9_-]+)+$/.test(command ?? '') ? command : 'cli.usage', request_id: `cli-${process.pid}-${Date.now()}`, registry_version: REGISTRY_VERSION,
+    error: { code, message, ...(details !== undefined ? { details } : {}) }, timing: { started: new Date().toISOString(), wall_ms: 0 }, env: envSnapshot() };
+}
+
+function appendLog(args, env) {
+  try {
+    const dir = path.join(studioHome(), 'logs'); fs.mkdirSync(dir, { recursive: true });
+    const line = { at: new Date().toISOString(), command: args.id, input: args.input, allow: args.allow, ...(args.dryRun ? { dry_run: true } : {}), registry_version: REGISTRY_VERSION, ok: env.ok, code: env.ok ? null : env.error.code, request_id: env.request_id };
+    fs.appendFileSync(path.join(dir, 'commands.ndjson'), JSON.stringify(line) + '\n');
+  } catch { /* the log is a convenience; a read-only home never fails a command */ }
+}
+
+/** artifact.get --output FILE: write the fetched bytes, after checking they hash to the descriptor. */
+function saveArtifact(env, file, stderr) {
+  const r = env.result; const buf = r.content_base64 !== null ? Buffer.from(r.content_base64, 'base64') : fs.readFileSync(r.local_path);
+  const sha = crypto.createHash('sha256').update(buf).digest('hex');
+  if (sha !== r.artifact.sha256) return cliEnvelope('artifact.get', 'E_CHECK_FAILED', 'the bytes fetched do not hash to the artifact descriptor; nothing written', { expected: r.artifact.sha256, actual: sha });
+  fs.writeFileSync(file, buf); stderr.write(`saved ${buf.length} bytes to ${file} (sha256 ${sha} verified)\n`);
+  return env;
+}
+
 export async function main(argv, { stdout = process.stdout, stderr = process.stderr } = {}) {
   const reg = buildRegistry();
+  const print = (env, ndjson) => stdout.write(ndjson ? JSON.stringify(env) + '\n' : JSON.stringify(env, null, 1) + '\n');
   if (argv[0] === '--version' || argv[0] === 'version') {
     const pkg = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'package.json'), 'utf8'));
     stdout.write(JSON.stringify({ studio_version: pkg.version, registry_version: REGISTRY_VERSION, node: process.versions.node, platform: process.platform }) + '\n');
     return 0;
   }
-  if (argv.length === 0 || argv[0] === 'help' || argv[0] === '--help') {
-    stderr.write('gstudio <command> [--json OBJ] [--key value ...] [--allow CLASS,...]\n' +
-      `  every command: gstudio registry.list ; one command: gstudio <id> --help\n  aliases: ${Object.entries(ALIASES).map(([a, b]) => `${a}=${b}`).join(', ')}\n` +
-      `  default ceiling: ${DEFAULT_CEILING.join(', ')}; side effects: ${SIDE_EFFECTS.join(', ')}\n`);
-    return argv.length === 0 ? 2 : 0;
+  if (argv.length === 0) { stderr.write(overviewText(reg)); return 2; }
+  if (argv[0] === 'help' || argv[0] === '--help' || argv[0] === '-h') {
+    if (!argv[1]) { stdout.write(overviewText(reg)); return 0; }
+    try { stdout.write(helpText(reg.describe(ALIASES[argv[1]] ?? argv[1]))); return 0; }
+    catch { const e = cliEnvelope(argv[1], 'E_UNKNOWN_COMMAND', `no command ${argv[1]}`, { hint: 'gstudio help' }); print(e); return exitCodeFor(e); }
   }
   let args;
   try { args = parseArgs(argv, reg); }
   catch (e) {
-    if (!(e instanceof WireError)) throw e;
-    const env = { ok: false, command: ALIASES[argv[0]] ?? argv[0], request_id: 'cli-parse', registry_version: REGISTRY_VERSION, error: { code: 'E_SCHEMA', message: e.message, details: e.details }, timing: { started: new Date().toISOString(), wall_ms: 0 }, env: (await import('../core/envsnap.mjs')).envSnapshot() };
-    stdout.write(JSON.stringify(env, null, 1) + '\n'); return exitCodeFor(env);
+    if (!(e instanceof WireError || e instanceof UsageError || e.code === 'ENOENT')) throw e;
+    const env = cliEnvelope(ALIASES[argv[0]] ?? argv[0], 'E_SCHEMA', e.message, e.details); print(env); return exitCodeFor(env);
   }
-  if (args.help) { const e = await reg.invoke('registry.describe', { id: args.id }); stdout.write(JSON.stringify(e, null, 1) + '\n'); return exitCodeFor(e); }
-  const bad = args.allow.filter((c) => !SIDE_EFFECTS.includes(c));
-  if (bad.length) { stderr.write(`--allow: unknown side-effect class ${bad.join(',')}\n`); return 2; }
   let def = null; try { def = reg.describe(args.id); } catch {}
+  if (args.help) {
+    if (!def) { const e = cliEnvelope(args.id, 'E_UNKNOWN_COMMAND', `no command ${args.id}`, { hint: 'gstudio help' }); print(e); return exitCodeFor(e); }
+    stdout.write(helpText(def)); return 0;
+  }
+  const bad = args.allow.filter((c) => !SIDE_EFFECTS.includes(c));
+  if (bad.length) { const e = cliEnvelope(args.id, 'E_SCHEMA', `--allow: unknown side-effect class ${bad.join(',')}`, { known: SIDE_EFFECTS }); print(e, args.ndjson); return exitCodeFor(e); }
+  const ceiling = [...new Set([...DEFAULT_CEILING, ...args.allow])];
   let env;
   if (def?.stateful && daemonInfo()) {
-    // sessions and jobs live in the gateway daemon: forward the command, same envelope
-    env = await callDaemon(args.id, { input: args.input, allow: args.allow, registry_version: args.registryVersion, stream: args.stream },
-      { onProgress: args.stream ? (p) => stderr.write(JSON.stringify(p) + '\n') : null });
-  } else env = await reg.invoke(args.id, args.input, { ceiling: [...new Set([...DEFAULT_CEILING, ...args.allow])], registryVersion: args.registryVersion });
-  stdout.write(JSON.stringify(env, null, 1) + '\n');
+    // stateful commands run in the gateway daemon as jobs, so Ctrl-C can cancel them there
+    let jobId = null; let cancelled = false;
+    const onInt = () => { if (cancelled) process.exit(130); cancelled = true; stderr.write('cancelling…\n'); if (jobId) callDaemon('job.cancel', { input: { job: jobId } }).catch(() => {}); };
+    process.on('SIGINT', onInt);
+    try {
+      env = await callDaemon(args.id, { input: args.input, allow: args.allow, registry_version: args.registryVersion, dry_run: args.dryRun, stream: true },
+        { onProgress: (p) => { if (!jobId) { jobId = p.job; if (cancelled) callDaemon('job.cancel', { input: { job: jobId } }).catch(() => {}); } if (args.stream && p.message !== '__job') stderr.write(JSON.stringify(p) + '\n'); } });
+    } catch (e) { env = cliEnvelope(args.id, 'E_SESSION', `the gateway daemon did not answer: ${e.message}`, { hint: 'gstudio daemon.status' }); }
+    finally { process.off('SIGINT', onInt); }
+  } else {
+    const ac = new AbortController(); const onInt = () => { if (ac.signal.aborted) process.exit(130); stderr.write('cancelling…\n'); ac.abort(); };
+    process.on('SIGINT', onInt);
+    try { env = await reg.invoke(args.id, args.input, { ceiling, registryVersion: args.registryVersion, dryRun: args.dryRun, signal: ac.signal }); }
+    finally { process.off('SIGINT', onInt); }
+  }
+  if (env.ok && args.output) env = saveArtifact(env, args.output, stderr);
+  if (args.log && args.id !== 'batch.run') appendLog(args, env);
+  print(env, args.ndjson);
   return exitCodeFor(env);
 }

@@ -45,11 +45,11 @@ export function register(reg) {
 
   reg.register({
     id: 'run.clean', version: '1.0.0', capability: 'runs', summary: 'Delete runs by age, by count kept, or oldest-first down to a size budget',
-    side_effect: 'destructive', timeout_ms: 120000, cancellable: false,
+    side_effect: 'destructive', timeout_ms: 120000, cancellable: false, dry_run: true,
     input: { ...obj({ older_than_days: { type: 'number', minimum: 0 }, keep_last: { type: 'integer', minimum: 0, 'x-unit': 'runs' }, max_mb: { type: 'number', minimum: 0 }, dry_run: { type: 'boolean' } }), anyOf: [{ required: ['older_than_days'] }, { required: ['keep_last'] }, { required: ['max_mb'] }] },
     output: obj({ removed: { type: 'array', items: { type: 'string' } }, kept: { type: 'integer', 'x-unit': 'runs' }, skipped_live: { type: 'array', items: { type: 'string' }, description: 'runs whose owner process is alive; never removed' }, dryRun: { type: 'boolean' } }, ['removed', 'kept', 'skipped_live', 'dryRun']),
     examples: [{ input: { keep_last: 20, dry_run: true }, cli: 'gstudio run.clean --keep-last 20 --dry-run --allow destructive' }],
-  }, (inp) => cleanRuns({ olderThanMs: inp.older_than_days != null ? inp.older_than_days * 86400000 : null, keepLast: inp.keep_last ?? null, maxBytes: inp.max_mb != null ? inp.max_mb * 1e6 : null, dryRun: !!inp.dry_run }));
+  }, (inp, ctx) => cleanRuns({ olderThanMs: inp.older_than_days != null ? inp.older_than_days * 86400000 : null, keepLast: inp.keep_last ?? null, maxBytes: inp.max_mb != null ? inp.max_mb * 1e6 : null, dryRun: !!inp.dry_run || !!ctx.dryRun }));
 
   reg.register({
     id: 'workspace.snapshot', version: '1.0.0', capability: 'workspace', summary: 'Write the inventory (with invariants) and the doctor report into a run as hashed artifacts',

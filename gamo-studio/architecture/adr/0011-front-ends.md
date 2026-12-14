@@ -23,3 +23,22 @@ issued through CLI, Editor and MCP (T-PARITY-*).
 **Reversibility.** High for the Editor and MCP; the CLI surface is a contract.
 
 **Status.** accepted (Step 02 freeze, 2026-12-14).
+
+## Addendum — Step 06 implementation (2026-12-14)
+
+- **Output.** One envelope on stdout per invocation — pretty JSON by default, one line with
+  `--ndjson`; progress (`--stream`) and diagnostics on stderr; no prompts anywhere. Every failure,
+  including usage errors found before a command runs, is an envelope with the ADR-0011 exit code.
+- **Help and docs are generated** from definitions (`src/cli/help.mjs`, `docs.commands` →
+  `architecture/COMMANDS.md`), so they cannot disagree with validation.
+- **Common options:** `--json OBJ`, `--allow CLASS,…`, `--dry-run` (refused `E_UNSUPPORTED` by
+  commands that cannot dry-run), `--ndjson`, `--stream`, `--registry-version V`, `--no-log`;
+  `artifact.get --output FILE` writes the bytes only after they hash to the descriptor.
+- **Batches and logs.** `gstudio batch <file|->` = `batch.run` over NDJSON steps (`stop` or
+  `continue`, a time budget, the caller's ceiling for every step). Every invocation is appended to
+  `$GAMO_STUDIO_HOME/logs/commands.ndjson`; a log replays as a batch.
+- **Cancellation.** Ctrl-C cancels: in-process through the command's abort signal; for stateful
+  commands the CLI always runs them as daemon jobs and sends `job.cancel`. A second Ctrl-C exits 130.
+- **Parity contract.** `T-PARITY-CLI` compares CLI and in-process envelopes for every read command
+  example; the Editor (Step 23) and MCP (Step 25) parity tests reuse the same normalisation.
+

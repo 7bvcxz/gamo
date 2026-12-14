@@ -2,8 +2,8 @@
 import { REGISTRY_VERSION, SIDE_EFFECTS } from '../../registry/registry.mjs';
 import { ERROR_CODES } from '../../core/errors.mjs';
 
-const listItem = { type: 'object', required: ['id', 'version', 'summary', 'side_effect', 'session', 'capability'], additionalProperties: false,
-  properties: { id: { type: 'string' }, version: { type: 'string' }, summary: { type: 'string' }, side_effect: { enum: SIDE_EFFECTS }, session: { enum: ['none', 'optional', 'required'] }, capability: { type: 'string' } } };
+const listItem = { type: 'object', required: ['id', 'version', 'summary', 'side_effect', 'session', 'capability', 'dry_run'], additionalProperties: false,
+  properties: { id: { type: 'string' }, version: { type: 'string' }, summary: { type: 'string' }, side_effect: { enum: SIDE_EFFECTS }, session: { enum: ['none', 'optional', 'required'] }, capability: { type: 'string' }, dry_run: { type: 'boolean' } } };
 
 export function register(reg, { capabilities }) {
   reg.register({
