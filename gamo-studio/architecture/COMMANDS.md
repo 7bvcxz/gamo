@@ -211,6 +211,19 @@ side effect **input** · timeout 10000 ms · runs in the daemon · session requi
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_TICK_PAST`, `E_SCHEMA`.
 
+### `input.batch` (v1.0.0)
+
+Schedule many tick-addressed inputs in one round trip (all or none): presses, releases, taps and holds.
+
+side effect **input** · timeout 10000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--inputs` | array | yes |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_TICK_PAST`, `E_SCHEMA`.
+
 ### `input.send` (v1.0.0)
 
 Send a legal input action (tap, hold for N ticks, press, release) at a tick; it goes through the game's own input map.
@@ -512,7 +525,7 @@ side effect **control** · timeout 300000 ms · cancellable · runs in the daemo
 |---|---|---|---|
 | `--session` | string | yes |  |
 
-Errors: `E_SESSION`, `E_RUNTIME`, `E_CANCELLED`, `E_UNSUPPORTED`, `E_PERMISSION`.
+Errors: `E_SESSION`, `E_RUNTIME`, `E_CANCELLED`, `E_UNSUPPORTED`, `E_PERMISSION`, `E_VERSION`, `E_CHECK_FAILED`.
 
 ### `session.start` (v1.0.0)
 
@@ -531,7 +544,7 @@ side effect **control** · timeout 300000 ms · cancellable · runs in the daemo
 | `--fixed-fps` | boolean |  | realtime only: launch with --fixed-fps (the "realtime-fixed" reference driver of T-LOOP-EQUIV v2) |
 | `--mode` | "realtime" \| "engine-fixed-step" \| "step" |  | clock mode (CLOCK_CONTRACT §1): realtime = the game's own driver; engine-fixed-step and step need an adapter and launch with --fixed-fps |
 
-Errors: `E_SESSION`, `E_UNSUPPORTED`, `E_RUNTIME`, `E_PERMISSION`, `E_CANCELLED`.
+Errors: `E_SESSION`, `E_UNSUPPORTED`, `E_RUNTIME`, `E_PERMISSION`, `E_CANCELLED`, `E_VERSION`.
 
 ```
 gstudio session.start --project gamo-studio-reference-sandbox
@@ -620,6 +633,22 @@ side effect **control** · timeout 10000 ms · idempotent · runs in the daemon 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
 
 ## time
+
+### `session.verdict` (v1.0.0)
+
+Is this session's clock evidence trustworthy? PASS, FAIL or NOT-MEASURED (stale or missing adapter conformance, realtime driver), with reasons.
+
+side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`.
+
+```
+gstudio session.verdict <session>
+```
 
 ### `time.advance` (v1.1.0)
 

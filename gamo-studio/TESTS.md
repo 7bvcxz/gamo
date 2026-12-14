@@ -151,6 +151,20 @@ Run: unit (`unit/sdk07`) and `node --test --test-concurrency=1 tests/integration
 | T-WEB-CACHE (integration/web) | a second Web session of the same source reuses the QA build | a rebuild |
 | T-WEB-PACKDIFF (integration/web) | the QA pack and a release export of the same session copy differ only by `res://studio/**`, `run/main_loop_type`, one class-cache entry and `res://studio/` uids; a changed game file in the QA project is caught | an unexplained difference passes |
 | Web execution point (integration/web; Step 05 BLOCKER) | `window.__gamoStudioRunner.post` returns without answering: the JavaScript callback only enqueues, the runner answers from its own frame | an answer inside the JavaScript call |
+| **Added after the Step 07 review** (`architecture/REVIEW_STEP07.md`) | | |
+| T-CLK-UNTIL with a gap (slice) | a 1 s gap between `time.set` and `time.advance`; the clock halts at the reported stop tick (338) in every mode | a free-running clock (B-1) |
+| T-INPUT-GESTURE-AT-BARRIER (slice) | taps at 338/339/345 (the first tick of level 2 after the scene change and the banner hold) land exactly in step and 20x; realtime is exact or reports `input_late` | the edge lost in the barrier frame (H-3) |
+| T-CLK-HOLD, banner (slice) | the level-2 banner holds game time 0.75 s of wall time: no tick between show and hide in step, 1x, 20x and realtime; ignoring holds is caught | Studio's hold gate removed (H-5) |
+| T-ADP-ATTACH (slice, changed) | realtime and engine-fixed-step launches attach at game clock 0; the runner holds no token after its hello; a game starting at clock 4200 attaches cleanly | a late attach in realtime (M6) |
+| T-ADP-DRIFT + session.verdict + SDK pin (slice, changed) | private repository: conform → verified/PASS; a changed line → stale/NOT-MEASURED; conform → PASS; realtime NOT-MEASURED; a hidden tick FAILs; `sdk_range ^0.1.0` → `E_VERSION` | every session `verified` (M1) |
+| T-ADP-ELIGIBLE (slice) | an ineligible game started in realtime cannot be switched into step or engine-fixed-step | `time.set` bypassing the lint (H-1) |
+| T-ADP-CENSUS, hold reasons, T-EFS-LINT, T-ADP-SYMBOLS (unit/sdk07, changed) | 6 census shapes, 2 hold-reason plants, 10 lint plants in scripts and scenes, aliases and node paths | the plants of the review (11 of 11 missed before) |
+| Web stop while starting (web) | stop at 0/300/700 ms, while the page loads and while the start waits for the hello: answers within 6 s (the hello timer is 12 s), no browser connected, no unhandled rejection after the timer, heavy slot released | H-4 (mutations H-4a, H-4b) |
+| Web token, bridge, one browser (web) | no token in the page; no global binding; the entry point cannot be replaced; a forged answer is ignored; a second Web session on the host is refused while one lives, and the heavy slot stays free | M-4, M-9 |
+| T-WEB-CACHE (web, changed) | a poisoned cached `index.html` is rebuilt, never served | M-5 |
+| unsupported / headless vs Web (web) | headless `capture.frames`, Web `capture.frame`, `exact` mode, Web 20x reported as measured, the Web late-attach knob honoured | M-8 |
+| session cap per home, restart breach (gateway) | 4 + 1 sessions across two gateways → the fifth refused; restart after an own-game write → `E_CHECK_FAILED` | H-05-2, M-10 |
+| L-1, L-2, L-6 (clock) | past tick → `E_TICK_PAST` natively; `until` on a missing field → `E_SCHEMA`; `input.batch` all or none | — |
 
 
 ## Step 08 — Universal game clock and explicit time domains

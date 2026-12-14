@@ -16,7 +16,7 @@ const common = { capability: 'sessions', stateful: true, errors: ['E_SESSION', '
 
 export function register(reg) {
   reg.register({ ...common, id: 'session.start', version: '1.0.0', summary: 'Start a runtime session of a project from a session copy of a commit, with private homes and the SDK runner',
-    side_effect: 'control', timeout_ms: 300000, cancellable: true, idempotent: false, errors: ['E_SESSION', 'E_UNSUPPORTED', 'E_RUNTIME', 'E_PERMISSION', 'E_CANCELLED'],
+    side_effect: 'control', timeout_ms: 300000, cancellable: true, idempotent: false, errors: ['E_SESSION', 'E_UNSUPPORTED', 'E_RUNTIME', 'E_PERMISSION', 'E_CANCELLED', 'E_VERSION'],
     input: obj({ project: { type: 'string', description: 'project id from workspace.inventory' }, runtime: { enum: ['native-headless', 'native-rendered', 'web'], description: 'web = a Web QA build in Studio\'s pinned Chromium (Step 07b)' },
       commit: { type: 'string', pattern: '^[A-Za-z0-9_./^~-]{1,80}$' }, include_dirty: { type: 'boolean' }, viewport: { type: 'string', pattern: '^[0-9]{2,4}x[0-9]{2,4}$' },
       fixture_env: { type: 'object', additionalProperties: { type: 'string' }, propertyNames: { pattern: '^[A-Z][A-Z0-9_]{1,40}$' }, description: 'game knobs that make this a fixture session (needs --allow fixture)' },
@@ -40,7 +40,7 @@ export function register(reg) {
   }, async (inp, ctx) => { const r = await port(ctx).stop(inp.session); return withMeta(r, { session: inp.session, warnings: r.isolation.suspect.length ? [`isolation suspect: ${r.isolation.suspect.length} real user path(s) changed during the session`] : [] }); });
 
   reg.register({ ...common, id: 'session.restart', version: '1.0.0', summary: 'Stop a session (also a crashed one) and start a new one of the same project and runtime from a fresh session copy',
-    side_effect: 'control', timeout_ms: 300000, cancellable: true, idempotent: false, errors: ['E_SESSION', 'E_RUNTIME', 'E_CANCELLED', 'E_UNSUPPORTED', 'E_PERMISSION'], input: obj({ session: SID }, ['session']),
+    side_effect: 'control', timeout_ms: 300000, cancellable: true, idempotent: false, errors: ['E_SESSION', 'E_RUNTIME', 'E_CANCELLED', 'E_UNSUPPORTED', 'E_PERMISSION', 'E_VERSION', 'E_CHECK_FAILED'], input: obj({ session: SID }, ['session']),
     output: sessionView, examples: [{ input: { session: 'session-20261214T000000000Z-abcdef' } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => { const r = await port(ctx).restart(inp.session, ctx); return withMeta(r, { session: r.session, run: r.run }); });
 
@@ -72,5 +72,28 @@ export function register(reg) {
     if (a.sha256 !== r.sha256) throw new StudioError('E_RUNTIME', 'the frame file is not what the runner wrote (hash differs)', { runner: r.sha256, file: a.sha256 });
     fs.chmodSync(file, 0o444);                                       // artifacts are read-only once described
     return withMeta({ frame: r.frame, width_px: r.width, height_px: r.height, path: a.path, sha256: a.sha256 }, { session: inp.session, run: path.basename(runDir), artifacts: [a], renderer: p.get(inp.session).renderer });
+  });
+
+  // ADAPTER_CONTRACT §6 (T-ADP-DRIFT): a verdict on a session's clock evidence. NOT-MEASURED when the
+  // adapter was not verified on this source tree, or the session runs the game's own driver; FAIL on
+  // any clock defect the runner counted; PASS otherwise (Step 07 review M-1).
+  reg.register({ ...common, id: 'session.verdict', version: '1.0.0', summary: 'Is this session\'s clock evidence trustworthy? PASS, FAIL or NOT-MEASURED (stale or missing adapter conformance, realtime driver), with reasons',
+    side_effect: 'read', timeout_ms: 10000, idempotent: true, stateful: true, session: 'required', capability: 'time', errors: ['E_SESSION', 'E_RUNTIME'],
+    input: { type: 'object', additionalProperties: false, required: ['session'], properties: { session: { type: 'string', pattern: '^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$' } } },
+    output: { type: 'object', required: ['verdict', 'reasons'], properties: { verdict: { enum: ['PASS', 'FAIL', 'NOT-MEASURED'] }, reasons: { type: 'array', items: { type: 'string' } }, conformance: { type: 'string' }, mode: { type: 'string' }, tick: { type: 'string' } } },
+    examples: [{ input: { session: 'session-20261214T000000000Z-abcdef' }, cli: 'gstudio session.verdict <session>' }], cli: { positional: ['session'] },
+  }, async (inp, ctx) => {
+    const p = ctx.sessions; if (!p) throw new StudioError('E_SESSION', 'sessions live in the gateway daemon: start it with `gstudio daemon.start`');
+    const v = p.get(inp.session); const reasons = [];
+    if (v.conformance !== 'verified') reasons.push(v.conformance === 'stale' ? 'conformance: stale — the adapter was not verified on this source tree (gstudio adapter.conform)' : 'no adapter: only the game\'s own driver runs');
+    if ((v.mode ?? 'realtime') === 'realtime') reasons.push('realtime: the game\'s own driver owns time; its runs are not clock evidence (CLOCK_CONTRACT §10.5)');
+    const c = await p.request(inp.session, 'clock.state');
+    const fail = [];
+    if (c.clock_mismatches > 0) fail.push(`${c.clock_mismatches} clock mismatches (${c.hidden_ticks ?? 0} hidden ticks)`);
+    if (c.held?.ticks_while_held > 0) fail.push(`${c.held.ticks_while_held} ticks while held`);
+    if ((v.mode ?? 'realtime') !== 'realtime' && c.guards?.violations > 0) fail.push(`${c.guards.violations} engine time knob changes (${c.guards.last?.knob})`);
+    if (c.attach_refused) fail.push(`attach refused: ${c.attach_refused}`);
+    const verdict = reasons.length ? 'NOT-MEASURED' : fail.length ? 'FAIL' : 'PASS';
+    return withMeta({ verdict, reasons: [...reasons, ...fail], conformance: v.conformance, mode: v.mode ?? 'realtime', tick: c.tick }, { session: inp.session });
   });
 }

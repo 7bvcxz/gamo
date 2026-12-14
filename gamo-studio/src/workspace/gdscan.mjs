@@ -1,56 +1,122 @@
-// Static scans of a Godot project's scripts (Step 07):
-//  - census (ADAPTER_CONTRACT §4, T-ADP-CENSUS): every frame-loop site — callbacks, signal
-//    connections, deferred calls, awaits, timers, tweens, clock reads — with file:function;
-//  - eligibility lint for engine-fixed-step (CLOCK_CONTRACT §6, T-EFS-LINT);
-//  - adapter symbols (T-ADP-SYMBOLS): the game members an adapter touches;
+// Static scans of a Godot project's scripts and scenes (Steps 07–08):
+//  - census (ADAPTER_CONTRACT §4, T-ADP-CENSUS): every frame-loop site — engine callbacks (also in
+//    inner classes), signal handlers (connected in code or in scenes), deferred-call targets, every
+//    function reached from those by calls, and the sites inside them (connections, awaits, timers,
+//    tweens, clock reads, I/O) — by file:function;
+//  - eligibility lint for engine-fixed-step (CLOCK_CONTRACT §6, T-EFS-LINT): scripts AND scenes;
+//  - adapter symbols (T-ADP-SYMBOLS): the game members an adapter touches, through aliases too;
 //  - names (T-ADP-NAMES): class_name GamoStudioRunner or res://studio/ in a game.
 // The scans read text; they are deliberately conservative (a hit is reported, never guessed away).
+// Step 07 review H-1/H-2/L-3: the first version read only top-level functions of .gd files.
 import fs from 'node:fs';
 import path from 'node:path';
 
-export function gdFiles(dir) {
+function walkFiles(dir, exts) {
   const out = [];
   const walk = (d, rel = '') => {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       if (e.name.startsWith('.') || e.name === 'node_modules') continue;
       const p = path.join(d, e.name); const r = rel ? `${rel}/${e.name}` : e.name;
       if (e.isDirectory()) { if (!fs.existsSync(path.join(p, 'project.godot'))) walk(p, r); }
-      else if (e.name.endsWith('.gd')) out.push(r);
+      else if (exts.some((x) => e.name.endsWith(x))) out.push(r);
     }
   };
   walk(dir);
   return out.sort();
 }
+export const gdFiles = (dir) => walkFiles(dir, ['.gd']);
+export const sceneFiles = (dir) => walkFiles(dir, ['.tscn', '.tres']);
 
-/** Split a GDScript file into functions: [{name, start, lines}] (top-level `func` only). */
+/** Functions of a GDScript file, inner classes included (`Inner.func`): [{name, start, lines}]. */
 export function functions(text) {
-  const lines = text.split('\n'); const fns = []; let cur = { name: '<top>', start: 1, lines: [] };
+  const lines = text.split('\n'); const fns = []; let cur = { name: '<top>', start: 1, lines: [] }; const classes = [];
+  const indentOf = (l) => /^(\s*)/.exec(l)[1].replace(/\t/g, '    ').length;
   lines.forEach((l, i) => {
-    const m = /^(?:static\s+)?func\s+([A-Za-z_][A-Za-z0-9_]*)/.exec(l);
-    if (m) { fns.push(cur); cur = { name: m[1], start: i + 1, lines: [] }; }
+    const ind = indentOf(l);
+    const cm = /^\s*class\s+([A-Za-z_][A-Za-z0-9_]*)\b[^:]*:/.exec(l);
+    if (cm) { while (classes.length && classes.at(-1).indent >= ind) classes.pop(); classes.push({ name: cm[1], indent: ind }); }
+    const m = /^\s*(?:static\s+)?func\s+([A-Za-z_][A-Za-z0-9_]*)/.exec(l);
+    if (m) {
+      while (classes.length && classes.at(-1).indent >= ind) classes.pop();
+      const prefix = classes.map((c) => c.name).join('.');
+      fns.push(cur); cur = { name: prefix ? `${prefix}.${m[1]}` : m[1], start: i + 1, lines: [] };
+    }
     cur.lines.push([i + 1, l]);
   });
   fns.push(cur);
   return fns;
 }
+const code = (l) => l.replace(/#.*$/, '').replace(/"(?:[^"\\]|\\.)*"/g, (s) => s);   // comments out; strings kept (handler names live in them)
+const last = (n) => n.split('.').at(-1);
 
-const CALLBACKS = new Set(['_process', '_physics_process', '_input', '_unhandled_input', '_unhandled_key_input', '_gui_input', '_notification', '_shortcut_input']);
+const CALLBACKS = new Set(['_process', '_physics_process', '_input', '_unhandled_input', '_unhandled_key_input', '_gui_input', '_notification', '_shortcut_input', '_integrate_forces', '_draw']);
 const SITE_PATTERNS = [
   ['signal', /\.connect\(/], ['deferred', /call_deferred|\.set_deferred\(/], ['await', /\bawait\b/], ['timer', /create_timer\(|Timer\.new\(\)/],
-  ['tween', /create_tween\(|Tween\.new\(\)/], ['clock', /Time\.get_ticks_|Time\.get_unix_time|OS\.get_ticks_|Time\.get_datetime|Time\.get_time/],
-  ['animation', /AnimationPlayer|AnimationTree/], ['scene_change', /change_scene_to/], ['io', /FileAccess\.open|ConfigFile\.new|DirAccess\./],
+  ['tween', /create_tween\(|Tween\.new\(\)/], ['clock', /Time\.get_ticks_|Time\.get_unix_time|OS\.get_ticks_|Time\.get_datetime|Time\.get_time|Time\.get_date/],
+  ['animation', /AnimationPlayer|AnimationTree/], ['scene_change', /change_scene_to|reload_current_scene/], ['io', /FileAccess\.open|ConfigFile\.new|DirAccess\./],
 ];
+const KEYWORDS = new Set(['if', 'elif', 'while', 'for', 'match', 'return', 'func', 'print', 'printerr', 'push_error', 'push_warning', 'assert', 'await', 'preload', 'load', 'str', 'int', 'float', 'bool', 'len', 'range', 'super', 'Vector2', 'Vector2i', 'Vector3', 'Rect2', 'Color', 'Callable', 'Array', 'Dictionary', 'String', 'StringName', 'NodePath', 'is_instance_valid', 'clamp', 'clampi', 'clampf', 'min', 'max', 'mini', 'maxi', 'abs', 'absi', 'sign', 'floor', 'ceil', 'round', 'snappedf', 'lerp', 'randi', 'randf', 'typeof', 'not', 'and', 'or', 'in']);
+
+/** Every function of a project, with what it calls and which handlers it wires: {file, name, start, lines, calls, handlers}. */
+function projectFunctions(dir) {
+  const fns = [];
+  for (const f of gdFiles(dir)) {
+    for (const fn of functions(fs.readFileSync(path.join(dir, f), 'utf8'))) {
+      const calls = new Set(); const handlers = new Set();
+      for (const [, raw] of fn.lines.slice(1)) {
+        const l = code(raw); if (!l.trim()) continue;
+        for (const m of l.matchAll(/(?:^|[^.\w])([A-Za-z_]\w*)\s*\(/g)) if (!KEYWORDS.has(m[1])) calls.add(m[1]);
+        for (const m of l.matchAll(/\.([A-Za-z_]\w*)\s*\(/g)) calls.add(m[1]);
+        for (const m of l.matchAll(/\.connect\(\s*(?:self\.)?([A-Za-z_]\w*)\s*(?:[,).]|$)/g)) if (m[1] !== 'func' && m[1] !== 'Callable') handlers.add(m[1]);
+        for (const m of l.matchAll(/Callable\(\s*self\s*,\s*["&]*"?([A-Za-z_]\w*)"/g)) handlers.add(m[1]);
+        for (const m of l.matchAll(/(?:^|[^.\w])([A-Za-z_]\w*)\.call_deferred\(/g)) handlers.add(m[1]);
+        for (const m of l.matchAll(/call_deferred\(\s*"([A-Za-z_]\w*)"/g)) handlers.add(m[1]);
+      }
+      fns.push({ file: f, name: fn.name, start: fn.start, lines: fn.lines, calls, handlers });
+    }
+  }
+  return fns;
+}
+
+/** Handler methods named by scene connections: [{scene, method, line}]. */
+function sceneConnections(dir) {
+  const out = [];
+  for (const f of sceneFiles(dir)) fs.readFileSync(path.join(dir, f), 'utf8').split('\n').forEach((l, i) => {
+    const m = /^\[connection [^\]]*method="([A-Za-z_]\w*)"/.exec(l); if (m) out.push({ scene: f, method: m[1], line: i + 1 });
+  });
+  return out;
+}
 
 export function census(dir) {
-  const sites = [];
-  for (const f of gdFiles(dir)) {
-    const text = fs.readFileSync(path.join(dir, f), 'utf8');
-    for (const fn of functions(text)) {
-      if (CALLBACKS.has(fn.name)) sites.push({ where: `${f}:${fn.name}`, kind: 'callback', line: fn.start });
-      for (const [kind, re] of SITE_PATTERNS) {
-        const hit = fn.lines.find(([, l]) => re.test(l) && !/^\s*#/.test(l));
-        if (hit) sites.push({ where: `${f}:${fn.name}`, kind, line: hit[0] });
-      }
+  const fns = projectFunctions(dir); const sites = [];
+  const byName = new Map(); for (const fn of fns) { const k = last(fn.name); if (!byName.has(k)) byName.set(k, []); byName.get(k).push(fn); }
+  const resolve = (name, from) => { const all = byName.get(name) ?? []; const same = all.filter((x) => x.file === from); return same.length ? same : all; };
+  const roots = new Map();   // where -> kind
+  for (const fn of fns) {
+    if (fn.name === '<top>') continue;
+    if (CALLBACKS.has(last(fn.name))) roots.set(`${fn.file}:${fn.name}`, ['callback', fn.start]);
+  }
+  for (const fn of fns) for (const h of fn.handlers) for (const t of resolve(h, fn.file)) if (t.name !== '<top>') roots.set(`${t.file}:${t.name}`, roots.get(`${t.file}:${t.name}`) ?? ['handler', t.start]);
+  for (const c of sceneConnections(dir)) {
+    const ts = resolve(c.method, null);
+    if (!ts.length) roots.set(`${c.scene}:${c.method}`, ['handler', c.line]);
+    for (const t of ts) roots.set(`${t.file}:${t.name}`, roots.get(`${t.file}:${t.name}`) ?? ['handler', t.start]);
+  }
+  for (const [where, [kind, line]] of roots) sites.push({ where, kind, line });
+  // everything reached from a callback or handler by calls is a frame-loop site too (a per-tick helper)
+  const fnAt = new Map(fns.map((fn) => [`${fn.file}:${fn.name}`, fn]));
+  const seen = new Set(roots.keys()); const queue = [...roots.keys()].filter((w) => fnAt.has(w));
+  while (queue.length) {
+    const fn = fnAt.get(queue.shift());
+    for (const c of fn.calls) for (const t of resolve(c, fn.file)) {
+      const w = `${t.file}:${t.name}`; if (t.name === '<top>' || seen.has(w)) continue;
+      seen.add(w); queue.push(w); sites.push({ where: w, kind: 'reached', line: t.start });
+    }
+  }
+  for (const fn of fns) {
+    for (const [kind, re] of SITE_PATTERNS) {
+      const hit = fn.lines.find(([, l]) => re.test(l) && !/^\s*#/.test(l));
+      if (hit) sites.push({ where: `${fn.file}:${fn.name}`, kind, line: hit[0] });
     }
   }
   return sites;
@@ -63,33 +129,53 @@ export function unclassified(sites, inventory) {
   return byFn.filter((w) => !covered.has(w)).map((w) => ({ where: w, kinds: sites.filter((s) => s.where === w).map((s) => `${s.kind}@${s.line}`) }));
 }
 
+const WALL = /Time\.get_ticks_|Time\.get_unix_time|OS\.get_ticks_|OS\.get_unix_time|OS\.get_system_time|Time\.get_(datetime|date|time)_[a-z_]*from_system/;
 const LINT = [
-  ['wall-clock read', /Time\.get_ticks_|Time\.get_unix_time|OS\.get_ticks_|Time\.get_time_dict_from_system|Time\.get_datetime/],
-  ['process mode ALWAYS / WHEN_PAUSED', /PROCESS_MODE_ALWAYS|PROCESS_MODE_WHEN_PAUSED/],
+  ['wall-clock read', WALL],
+  ['process mode ALWAYS / WHEN_PAUSED', /PROCESS_MODE_ALWAYS|PROCESS_MODE_WHEN_PAUSED|process_mode\s*=\s*[23]\b|set_process_mode\(\s*[23]\s*\)/],
   ['create_timer without process_always=false', /create_timer\((?![^)]*,\s*false)/],
   ['tween that runs while paused', /TWEEN_PAUSE_PROCESS|set_pause_mode\(\s*Tween\.TWEEN_PAUSE_PROCESS/],
-  ['the game pauses the tree', /get_tree\(\)\.paused\s*=|\bpaused\s*=\s*(true|false)/],
+  ['the game pauses the tree', /get_tree\(\)\.paused\s*=(?!=)|\bpaused\s*=\s*(true|false)\b|\.set_pause\(|(?:^|[^.\w])set_pause\(/],
 ];
+const SCENE_LINT = [['process mode ALWAYS / WHEN_PAUSED', /^\s*process_mode\s*=\s*[23]\b/]];
 
-/** Engine-fixed-step eligibility (CLOCK_CONTRACT §6). `rate` = the --fixed-fps Studio will launch with. */
 // Rules a site may meet if the adapter declares it outside game time (TIME_DOMAINS.md §5):
 // a wall-guard toast may read the wall clock and run while paused; a game rule may not.
 const NON_GAME_OK = new Set(['wall-clock read', 'process mode ALWAYS / WHEN_PAUSED', 'create_timer without process_always=false', 'tween that runs while paused']);
 
-export function efsLint(dir, { rate = 60, domainOf = null } = {}) {
+/**
+ * Engine-fixed-step eligibility (CLOCK_CONTRACT §6). `rate` = the --fixed-fps Studio will launch with
+ * (the adapter's quantum). `domainOf(where)` gives a site's declared time domain; `holdSite(where)`
+ * says whether the inventory declares it as a hold (a declared hold may pause the tree, §6).
+ */
+export function efsLint(dir, { rate = 60, domainOf = null, holdSite = null } = {}) {
   const findings = [];
   for (const f of gdFiles(dir)) {
     for (const fn of functions(fs.readFileSync(path.join(dir, f), 'utf8'))) {
       for (const [n, l] of fn.lines) {
         if (/^\s*#/.test(l)) continue;
+        const c = l.replace(/#.*$/, '');
         for (const [rule, re] of LINT) {
-          if (!re.test(l)) continue;
-          const d = domainOf ? domainOf(`${f}:${fn.name}`) : null;
+          if (!re.test(c)) continue;
+          const site = `${f}:${fn.name}`; const d = domainOf ? domainOf(site) : null;
           if (d && d !== 'game' && NON_GAME_OK.has(rule)) continue;   // declared outside game time: the time lint checks it
-          findings.push({ rule, where: `${f}:${n}`, site: `${f}:${fn.name}`, line: l.trim().slice(0, 160) });
+          if (rule === 'the game pauses the tree' && holdSite?.(site)) continue;   // a declared hold the gate never overrides
+          findings.push({ rule, where: `${f}:${n}`, site, line: l.trim().slice(0, 160) });
         }
       }
     }
+  }
+  for (const f of sceneFiles(dir)) {
+    let node = '<root>';
+    fs.readFileSync(path.join(dir, f), 'utf8').split('\n').forEach((l, i) => {
+      const nm = /^\[node name="([^"]+)"/.exec(l); if (nm) node = nm[1];
+      for (const [rule, re] of SCENE_LINT) {
+        if (!re.test(l)) continue;
+        const site = `${f}:${node}`; const d = domainOf ? domainOf(site) : null;
+        if (d && d !== 'game') continue;
+        findings.push({ rule, where: `${f}:${i + 1}`, site, line: l.trim().slice(0, 160) });
+      }
+    });
   }
   const proj = fs.existsSync(path.join(dir, 'project.godot')) ? fs.readFileSync(path.join(dir, 'project.godot'), 'utf8') : '';
   const tps = Number(/common\/physics_ticks_per_second=(\d+)/.exec(proj)?.[1] ?? 60);
@@ -99,12 +185,24 @@ export function efsLint(dir, { rate = 60, domainOf = null } = {}) {
 }
 
 /** Engine API an adapter may call on the game's nodes without a seam (Node/Object methods, not game code). */
-export const ENGINE_API = new Set(['get_children', 'get_child', 'get_child_count', 'get_node', 'get_node_or_null', 'has_node', 'is_queued_for_deletion', 'is_inside_tree', 'is_node_ready', 'get_tree', 'scene_file_path', 'name', 'get_meta', 'has_meta', 'position', 'global_position', 'velocity']);
+export const ENGINE_API = new Set(['get_children', 'get_child', 'get_child_count', 'has_node', 'is_queued_for_deletion', 'is_inside_tree', 'is_node_ready', 'get_tree', 'scene_file_path', 'name', 'get_meta', 'has_meta', 'position', 'global_position', 'velocity']);
 
-/** Members of the game an adapter touches: `game.<name>` and `game.<name>.…`. */
+/**
+ * Members of the game an adapter touches: `game.<name>`, through aliases of `game` (`var g = game`)
+ * too, and node paths (`game.get_node("X")` → `node:X`). A member of a declared seam object is covered
+ * by that seam (the seam names an object the adapter may read).
+ */
 export function adapterSymbols(adapterFile) {
-  const text = fs.readFileSync(adapterFile, 'utf8').split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
-  return [...new Set([...text.matchAll(/\bgame\.([A-Za-z_][A-Za-z0-9_]*)/g)].map((m) => m[1]))].sort();
+  const text = fs.readFileSync(adapterFile, 'utf8').split('\n').map((l) => l.replace(/#.*$/, '')).join('\n');
+  const names = new Set(['game']);
+  for (const m of text.matchAll(/\bvar\s+([A-Za-z_]\w*)\s*(?::\s*[A-Za-z_][\w.]*\s*)?:?=\s*game\s*$/gm)) names.add(m[1]);
+  for (const m of text.matchAll(/^\s*([A-Za-z_]\w*)\s*=\s*game\s*$/gm)) if (m[1] !== 'game') names.add(m[1]);
+  const syms = new Set();
+  for (const n of names) {
+    for (const m of text.matchAll(new RegExp(`\\b${n}\\.get_node(?:_or_null)?\\(\\s*"([^"]+)"`, 'g'))) syms.add(`node:${m[1]}`);
+    for (const m of text.matchAll(new RegExp(`\\b${n}\\.([A-Za-z_][A-Za-z0-9_]*)`, 'g'))) if (!['get_node', 'get_node_or_null'].includes(m[1])) syms.add(m[1]);
+  }
+  return [...syms].sort();
 }
 
 export function namesCheck(dir) {

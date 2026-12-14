@@ -247,6 +247,25 @@ game clock are in `TIME_DOMAINS.md`.
   a paused clock or step mode (`E_SESSION` otherwise). A free-running clock is `time.resume`.
 - **Guard.** `Engine.time_scale`, the physics rate and `max_physics_steps_per_frame` belong to
   Studio under its clock (TIME_DOMAINS.md §6, `E_CLOCK_GUARD`).
+- **Engine-fixed-step starts paused** (Step 07 review B-1): a session launched in engine-fixed-step
+  is paused at tick 0, and switching into engine-fixed-step from step or realtime pauses at the
+  current tick. Time runs only through `time.advance`, `time.step` or `time.resume`; a delay between
+  two requests never changes where an advance stops.
+- **An aborted commit is undone** (Step 07 review H-3). An Area2D signal of tick T is delivered in the
+  next iteration's physics flush — after the runner committed tick T+1 and applied its inputs. If that
+  flush starts a barrier or a hold (a scene change, a game pause), tick T+1 does not run in that
+  iteration: the runner then parses the inverse of each action it applied (the tree is held, so no
+  node sees it) and queues the inputs again; they are applied once more in the iteration before T+1
+  really runs. While the game holds, only environment inputs and the adapter's `hold_actions` are
+  applied (they are what can end a hold); `_applied_through` stays at the last tick that ran, so
+  inputs for the held tick are still accepted.
+- **Realtime records late inputs.** The game's own driver may run a tick before Studio could apply
+  its inputs (it ends its own hold and ticks in the next frame). Such an input is applied as soon as
+  possible and recorded as an `input_late` event with the tick it was addressed to and the tick it
+  was applied for (`late_inputs` in the clock view) — never silently. Step and engine-fixed-step
+  have no late inputs.
+- **Hidden ticks** (Step 07 review M-3): any motion of the game's own clock in an iteration that ran no
+  scheduled tick (and is not held) is counted (`hidden_ticks`) and is a clock mismatch.
 - Tests (all on the reference, `tests/integration/clock.test.mjs`): **T-CLK-ACCUM**, **T-CLK-RATE**
   (exact counts at 1/4, 1, 2, 5, 10, 20x and max; effective speed within 10 %), **T-CLK-PAUSE**,
   **T-CLK-TRANSITION** and **T-CLK-ORDER** (speed changes and pauses mid-action give the step-mode

@@ -90,6 +90,10 @@ its wall milliseconds and its own effective speed.
   changes game state, and is declared `wall-guard`. The reference slice has one: the coin toast
   (`reference/sandbox/scripts/toast.gd`): 1.5 s of wall time is ~90 game ticks at 1x and ~1800 at
   20x, and it still hides on time while game time is paused (T-CLK-DOMAIN).
+- **A wall-timed hold** is the other combination: a wall-guard node decides when a game hold ends.
+  The reference's level banner (`scripts/banner.gd`) holds game time for 0.75 s of wall time when
+  level 2 starts — zero game ticks pass during it at any speed (the scheduler sees the hold reason
+  `banner`), and the banner still ends after 0.75 s of wall time at 20x (T-CLK-HOLD, banner).
 
 ## 5. The time-domain lint (T-CLK-LINT) and documented exceptions
 

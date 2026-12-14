@@ -60,7 +60,11 @@ export function register(reg) {
       if (sp.pause) throw new StudioError('E_SCHEMA', 'speed 0 is a pause: use time.pause (it keeps the speed for time.resume)', { hint: 'gstudio time.pause <session>' });
       speed = sp.text;
     }
-    return withMeta((await sessionPort(ctx).request(inp.session, 'clock.set', { mode: inp.mode, speed }, { mutation: true })).result, sessionMeta(ctx, inp.session));
+    const port = sessionPort(ctx);
+    if (inp.mode) port.checkMode?.(inp.session, inp.mode);   // the adapter's modes and the eligibility lint hold for mode changes too (review H-1)
+    const r = (await port.request(inp.session, 'clock.set', { mode: inp.mode, speed }, { mutation: true })).result;
+    if (inp.mode) port.setMode?.(inp.session, inp.mode);
+    return withMeta(r, sessionMeta(ctx, inp.session));
   });
 
   reg.register({ ...common, id: 'time.pause', version: '1.0.0', summary: 'Pause game time at the next tick boundary (a Studio pause: holds no game state, keeps the speed); answers with the tick it stopped after',

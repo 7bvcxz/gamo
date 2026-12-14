@@ -256,7 +256,26 @@ test('Step 05 review: a session whose own game changes its real user folder fail
     fs.writeFileSync(path.join(own, 'save.json'), '{}');           // what a leaking game would do
     const st = await g.invoke('session.stop', { session: s.session });
     assert.equal(st.error?.code, 'E_CHECK_FAILED'); assert.equal(st.error.details.isolation.own_game_changed, true); assert.equal(st.error.details.state, 'stopped');
+    // restart after the same breach fails with the stop's report instead of dropping it (Step 07 review M-10)
+    const s2 = ok(await g.invoke('session.start', { project: SANDBOX }));
+    fs.writeFileSync(path.join(own, 'save2.json'), '{}');
+    const rr = await g.invoke('session.restart', { session: s2.session });
+    assert.equal(rr.error?.code, 'E_CHECK_FAILED'); assert.equal(rr.error.details.isolation.own_game_changed, true);
+    assert.equal([...g.sessions.values()].filter((x) => x.state === 'ready').length, 0, 'no new session was started');
   } finally { if (keep === undefined) delete process.env.XDG_DATA_HOME; else process.env.XDG_DATA_HOME = keep; }
+});
+
+test('Step 07 re-check of H-05-2: the session cap holds for every gateway on one Studio home (4 + 1 → refused), and frees with a stop', async () => {
+  const home = tmp('gs-cap-home-');
+  const a = new Gateway({ registry: buildRegistry(), home }); const b = new Gateway({ registry: buildRegistry(), home }); gws.push(a, b);
+  const started = [];
+  for (let i = 0; i < 4; i++) started.push(ok(await a.invoke('session.start', { project: SANDBOX })).session);
+  const fifth = await b.invoke('session.start', { project: SANDBOX });
+  assert.equal(fifth.ok, false); assert.equal(fifth.error.code, 'E_SESSION'); assert.match(fifth.error.message, /per Studio home/);
+  ok(await a.invoke('session.stop', { session: started.pop() }));
+  const now = ok(await b.invoke('session.start', { project: SANDBOX }));
+  ok(await b.invoke('session.stop', { session: now.session }));
+  for (const sid of started) ok(await a.invoke('session.stop', { session: sid }));
 });
 
 test('Step 05 review: artifact.get serves only artifacts/, refuses hard links, and streams big files without loading them', async () => {

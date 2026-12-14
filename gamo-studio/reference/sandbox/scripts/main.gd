@@ -5,8 +5,10 @@ extends Node2D
 ## reference/adapter/studio.json): menu toggle (gesture), modal input gate (player), dash with a
 ## cooldown (gesture + game-tick timer), coin pickup (Area2D signal -> event -> HUD), focus hold
 ## (environment), level exit (save + deferred scene change), coin spin (AnimationPlayer, presentation),
-## a coin toast that lasts 1.5 s of WALL time (wall-guard; scripts/toast.gd). The toast is the one
-## wall-clock read, declared outside game time.
+## a coin toast that lasts 1.5 s of WALL time (wall-guard; scripts/toast.gd), a level banner that HOLDS
+## game time for 0.75 s of wall time when level 2 starts (scripts/banner.gd; the hold Studio must
+## enforce), a seeded RNG drawing a sparkle every 60 ticks, and an autosave every 600 ticks (game-time
+## cadence). Walls, coins and the exit are drawn so rendered evidence shows the level.
 
 @export var level := 1
 
@@ -31,6 +33,11 @@ var dashes_before := 0
 var player: CharacterBody2D
 var hud: Label
 var toast: Label
+var banner: Label
+var rng := RandomNumberGenerator.new()
+var sparkles := 0
+var autosaves := 0
+var focus_events := 0
 
 func _ready() -> void:
 	_ensure_actions()
@@ -41,8 +48,16 @@ func _ready() -> void:
 		dashes_before = int(hand["dashes"])
 		saves = int(hand["saves"])
 		event_count = int(hand["event_count"])
+		sparkles = int(hand["sparkles"])
+		autosaves = int(hand["autosaves"])
+		rng.seed = int(hand["rng_seed"])
+		rng.state = int(hand["rng_state"])
 		Engine.remove_meta("studio_ref_handoff")
+	else:
+		rng.seed = 20261214                # seeded: the same draws in every mode and at every speed
 	_build()
+	if level > 1:
+		_begin_banner()
 
 func _ensure_actions() -> void:
 	var keys := {"move_left": KEY_LEFT, "move_right": KEY_RIGHT, "move_up": KEY_UP, "move_down": KEY_DOWN, "dash": KEY_SPACE, "menu": KEY_ESCAPE}
@@ -74,6 +89,10 @@ func _build() -> void:
 		circle.radius = 10.0
 		cs.shape = circle
 		coin.add_child(cs)
+		var gem := Polygon2D.new()       # visible, and turned by the spin animation (rendered evidence)
+		gem.polygon = PackedVector2Array([Vector2(-8, 0), Vector2(0, -10), Vector2(8, 0), Vector2(0, 10)])
+		gem.color = Color(1.0, 0.85, 0.2)
+		coin.add_child(gem)
 		coin.body_entered.connect(_on_coin.bind(coin))
 		coin.add_child(_spin_player())
 		add_child(coin)
@@ -103,7 +122,13 @@ func _build() -> void:
 	toast.main = self
 	toast.position = Vector2(14, 36)
 	layer.add_child(toast)
+	banner = preload("res://scripts/banner.gd").new()
+	banner.name = "Banner"
+	banner.main = self
+	banner.position = Vector2(270, 160)
+	layer.add_child(banner)
 	add_child(layer)
+	queue_redraw()
 	_refresh_hud()
 
 func _spin_player() -> AnimationPlayer:
@@ -122,16 +147,43 @@ func _spin_player() -> AnimationPlayer:
 	ap.autoplay = "spin"
 	return ap
 
+func _draw() -> void:
+	var walls := [Rect2(0, 0, 640, 10), Rect2(0, 350, 640, 10), Rect2(0, 0, 10, 360), Rect2(630, 0, 10, 360)]
+	walls.append_array(BLOCKS[level])
+	for r: Rect2 in walls:
+		draw_rect(r, Color(0.3, 0.45, 0.7))
+	draw_rect(Rect2(EXIT_AT - Vector2(10, 30), Vector2(20, 60)), Color(0.3, 0.8, 0.4))
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		focus_held = true
+		focus_events += 1
+		_event("focus", {"held": true})
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		focus_held = false
+		focus_events += 1
+		_event("focus", {"held": false})
+
+## The level banner holds game time in wall time: the game pauses its tree, the banner (which runs
+## while paused) ends the hold. A declared hold (studio.json hold_reasons "banner").
+func _begin_banner() -> void:
+	banner.begin("LEVEL %d" % level)
+	get_tree().paused = true
+	_event("banner", {"holding": true})
+
+func banner_done() -> void:
+	get_tree().paused = false
+	_event("banner", {"holding": false})
 
 func _physics_process(_delta: float) -> void:
 	if focus_held:
 		return
 	tick += 1
+	if tick % 60 == 0 and rng.randi_range(0, 3) == 0:
+		sparkles += 1
+		_event("sparkle", {"sparkles": sparkles})
+	if tick % 600 == 0:
+		_autosave()
 	if Input.is_action_just_pressed("menu"):
 		menu_open = not menu_open
 		_event("menu", {"open": menu_open})
@@ -161,7 +213,8 @@ func _on_exit(_body: Node2D) -> void:
 	changing = true
 	_save()
 	_event("exit", {"level": level})
-	Engine.set_meta("studio_ref_handoff", {"tick": tick, "coins": coins, "dashes": player.dashes, "saves": saves, "event_count": event_count})
+	Engine.set_meta("studio_ref_handoff", {"tick": tick, "coins": coins, "dashes": player.dashes, "saves": saves, "event_count": event_count,
+		"sparkles": sparkles, "autosaves": autosaves, "rng_seed": rng.seed, "rng_state": rng.state})
 	get_tree().change_scene_to_file.call_deferred("res://level2.tscn" if level == 1 else "res://main.tscn")
 
 func _coins_needed() -> int:
@@ -175,6 +228,14 @@ func _save() -> void:
 	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
 	if f:
 		f.store_string(JSON.stringify({"level": level, "tick": tick, "coins": coins, "saves": saves}))
+		f.close()
+
+## Autosave on a game-time cadence (every 600 ticks: CLOCK §8 — at 20x, 20 times the writes per wall second).
+func _autosave() -> void:
+	autosaves += 1
+	var f := FileAccess.open("user://autosave.json", FileAccess.WRITE)
+	if f:
+		f.store_string(JSON.stringify({"level": level, "tick": tick, "coins": coins}))
 		f.close()
 
 func _refresh_hud() -> void:

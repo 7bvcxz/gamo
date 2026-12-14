@@ -30,26 +30,53 @@ export function makeQaProject(copyDir, qaDir, { runnerFile, adapterFile }) {
   return { adapter: adapterFile ? 'res://studio/adapter.gd' : '' };
 }
 
-/** Build (or reuse) the Web QA export for a session copy. Returns {dir, pck, pck_sha256, cache: 'hit'|'miss', key}. */
+/** sha256 of every file of a built page, by relative path. */
+function fileHashes(dir) {
+  const out = {};
+  for (const f of fs.readdirSync(dir).sort()) { const p = path.join(dir, f); if (fs.statSync(p).isFile()) out[f] = sha(fs.readFileSync(p)); }
+  return out;
+}
+
+/**
+ * Build (or reuse) the Web QA export for a session copy. Returns {dir, pck, pck_sha256, files, cache, key}.
+ * A cached build is reused only if EVERY file still has its recorded hash (Step 07 review M-5: a
+ * tampered index.html or engine file was served on a hit); otherwise it is rebuilt. A build is made in
+ * a private folder and renamed into place, so two concurrent misses never delete each other's tree.
+ */
 export async function qaBuild({ home, run, copyDir, sourceTreeSha256, runnerFile, adapterFile, engine, signal, onSpawn }) {
   const key = qaKey({ sourceTreeSha256, runnerFile, adapterFile, engine });
-  const root = path.join(home, 'qa-builds', key); const web = path.join(root, 'web'); const manifest = path.join(root, 'build.json');
+  const root = path.join(home, 'qa-builds', key); const manifest = path.join(root, 'build.json');
+  let cache = 'miss';
   if (fs.existsSync(manifest)) {
-    const m = JSON.parse(fs.readFileSync(manifest, 'utf8'));
-    if (fs.existsSync(m.pck) && sha(fs.readFileSync(m.pck)) === m.pck_sha256) return { ...m, cache: 'hit' };
+    try {
+      const m = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+      const now = fileHashes(m.dir);
+      if (m.files && JSON.stringify(now) === JSON.stringify(m.files)) return { ...m, cache: 'hit' };
+      cache = 'rebuilt (cached files changed)';
+    } catch { cache = 'rebuilt (unreadable cache)'; }
   }
-  fs.rmSync(root, { recursive: true, force: true }); fs.mkdirSync(root, { recursive: true, mode: 0o700 });
-  const qa = path.join(root, 'project');
-  const { adapter } = makeQaProject(copyDir, qa, { runnerFile, adapterFile });
-  const imp = await importProject(run, qa, { signal, onSpawn });
-  if (!imp.ok) throw Object.assign(new Error(`QA import failed: ${imp.first_error ?? imp.exit_code}`), { details: imp });
-  const exp = await exportWeb(run, qa, web);
-  if (!exp.ok) throw Object.assign(new Error(`QA export failed: ${exp.first_error ?? exp.exit_code}`), { details: exp });
-  // the page decides the engine args (e.g. --fixed-fps) at load time
-  const html = path.join(web, 'index.html'); const t = fs.readFileSync(html, 'utf8');
-  if (!t.includes('"args":[]')) throw new Error('the Web shell has no "args":[] to wire');
-  fs.writeFileSync(html, t.replace('"args":[]', '"args":(window.__gamoStudioArgs||[])'));
-  const m = { key, dir: web, pck: exp.pck, pck_sha256: sha(fs.readFileSync(exp.pck)), adapter, built: new Date().toISOString(), source_tree_sha256: sourceTreeSha256 };
-  fs.writeFileSync(manifest, JSON.stringify(m, null, 1));
-  return { ...m, cache: 'miss' };
+  const stage = path.join(home, 'qa-builds', `.stage-${key.slice(0, 12)}-${process.pid}-${crypto.randomBytes(4).toString('hex')}`);
+  fs.mkdirSync(stage, { recursive: true, mode: 0o700 });
+  try {
+    const qa = path.join(stage, 'project'); const web = path.join(stage, 'web');
+    const { adapter } = makeQaProject(copyDir, qa, { runnerFile, adapterFile });
+    const imp = await importProject(run, qa, { signal, onSpawn });
+    if (!imp.ok) throw Object.assign(new Error(`QA import failed: ${imp.first_error ?? imp.exit_code}`), { details: imp });
+    const exp = await exportWeb(run, qa, web);
+    if (!exp.ok) throw Object.assign(new Error(`QA export failed: ${exp.first_error ?? exp.exit_code}`), { details: exp });
+    // the page decides the engine args (e.g. --fixed-fps) at load time
+    const html = path.join(web, 'index.html'); const t = fs.readFileSync(html, 'utf8');
+    if (!t.includes('"args":[]')) throw new Error('the Web shell has no "args":[] to wire');
+    fs.writeFileSync(html, t.replace('"args":[]', '"args":(window.__gamoStudioArgs||[])'));
+    const finalWeb = path.join(root, 'web');
+    const m = { key, dir: finalWeb, pck: path.join(finalWeb, path.basename(exp.pck)), pck_sha256: sha(fs.readFileSync(exp.pck)), files: fileHashes(web), adapter, built: new Date().toISOString(), source_tree_sha256: sourceTreeSha256 };
+    fs.writeFileSync(path.join(stage, 'build.json'), JSON.stringify(m, null, 1));
+    // into place: replace a stale tree, or keep a concurrent builder's identical one
+    if (fs.existsSync(root)) {
+      const old = `${root}.old-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
+      try { fs.renameSync(root, old); fs.rmSync(old, { recursive: true, force: true }); } catch {}
+    }
+    try { fs.renameSync(stage, root); } catch (e) { if (!fs.existsSync(manifest)) throw e; }
+    return { ...JSON.parse(fs.readFileSync(manifest, 'utf8')), cache };
+  } finally { fs.rmSync(stage, { recursive: true, force: true }); }
 }

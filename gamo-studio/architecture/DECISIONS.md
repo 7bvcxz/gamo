@@ -140,3 +140,17 @@ consumer outside Studio existed yet, so nothing depended on the looser form:
 | The engine-fixed-step lint accepts a wall read or an ALWAYS node at a site declared outside game time | a wall-guard toast is legitimate; the same code in a rule is not (TIME_DOMAINS.md §5) |
 | `E_CLOCK_GUARD` (exit 5) | a game changing engine time knobs makes the run not evidence; distinct from a runtime failure (ADR-0004 Addendum 3) |
 | The reference slice gains one wall-guard consumer (the coin toast) | the domain separation needs something real to measure; it is outside the state hash |
+
+## Step 07 review decisions (2026-12-14)
+
+| Decision | Why |
+|---|---|
+| An engine-fixed-step session starts paused at tick 0; switching into engine-fixed-step pauses | the clock never runs on its own: where an advance stops cannot depend on request timing (review B-1) |
+| A committed tick that a barrier or hold stops is undone (inverse action events while held, inputs re-queued) | Area2D signals of tick T arrive in the next iteration's physics flush, after T+1 is committed (measured); the edge must land on the tick that really runs (review H-3) |
+| While the game holds, only environment inputs and declared `hold_actions` are applied | they are what can end a hold; other edges would expire in held frames |
+| Realtime records late inputs (`input_late`) instead of promising exactness | the game's own driver can tick before Studio can apply anything; the contract is "never silent", not "always exact" in realtime |
+| The census follows handlers, deferred targets, scene connections, inner classes and called functions | a rule anywhere reachable from a frame callback is a frame-loop site (review H-2) |
+| Eligibility is decided per session and checked on every mode change; the rate is the adapter quantum | `time.set` bypassed the lint; the old rate check compared a value with itself (review H-1) |
+| `session.verdict` (PASS / FAIL / NOT-MEASURED) | ADAPTER_CONTRACT §6 needed a verdict command (review M-1) |
+| The session cap is per Studio home (lease), one Web browser per host | two gateways on one home passed the cap; a whole-session heavy slot blocked imports for 120 s (measured), so the browser has its own slot (review M-9) |
+| The reference gains a wall-timed banner hold, visible level art, a seeded RNG and a game-time autosave | a hold only Studio enforces, frames that show the game, and the ROADMAP's frozen reference features (review H-5, M-7, L-5) |

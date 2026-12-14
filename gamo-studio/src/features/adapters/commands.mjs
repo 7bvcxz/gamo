@@ -3,6 +3,7 @@
 // passes, records the source tree it verified in the adapter manifest (so sessions on that tree are
 // "verified", any other tree "stale").
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { StudioError } from '../../core/errors.mjs';
 import { REPO_ROOT, STUDIO_ROOT } from '../../core/paths.mjs';
@@ -11,14 +12,14 @@ import { adapterPaths, staticConformance } from '../../workspace/conformance.mjs
 
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
 
-const findProject = (id) => { const p = discover(REPO_ROOT).projects.find((x) => x.id === id); if (!p) throw new StudioError('E_UNSUPPORTED', `no project ${id}`); return p; };
+const findProject = (id, repo = REPO_ROOT) => { const p = discover(repo).projects.find((x) => x.id === id); if (!p) throw new StudioError('E_UNSUPPORTED', `no project ${id}`); return p; };
 const REPORT = { type: 'object', required: ['project', 'checks', 'ok'], properties: { project: { type: 'string' }, manifest: { type: 'string' }, manifest_sha256: { type: 'string' }, verified_source_tree_sha256: { type: ['string', 'null'] }, checks: { type: 'array', items: { type: 'object' } }, ok: { type: 'boolean' }, live: { type: 'object' }, recorded: { type: 'boolean' }, source_tree_sha256: { type: 'string' } } };
 
 export function register(reg) {
   reg.register({ id: 'adapter.conformance', version: '1.0.0', capability: 'adapters', summary: 'Static adapter conformance of a project: census, seams, names, engine-fixed-step eligibility, verified source',
     side_effect: 'read', timeout_ms: 30000, idempotent: true, errors: ['E_UNSUPPORTED'], input: obj({ project: { type: 'string' } }, ['project']), output: REPORT,
     examples: [{ input: { project: 'gamo-studio-reference-sandbox' }, cli: 'gstudio adapter.conformance --project gamo-studio-reference-sandbox' }],
-  }, (inp) => staticConformance(findProject(inp.project)));
+  }, (inp, ctx) => staticConformance(findProject(inp.project, ctx.repo ?? REPO_ROOT), ctx.repo ?? REPO_ROOT));
 
   reg.register({ id: 'adapter.conform', version: '1.0.0', capability: 'adapters', summary: 'Run adapter conformance (static checks and a live session) and record the verified source tree in the adapter manifest',
     side_effect: 'authoring', timeout_ms: 300000, cancellable: true, idempotent: true, revisioned: true, dry_run: true, stateful: true,
@@ -27,7 +28,7 @@ export function register(reg) {
       include_dirty: { type: 'boolean' } }, ['project', 'expected_revision']),
     output: REPORT, examples: [{ input: { project: 'gamo-studio-reference-sandbox', expected_revision: 'a'.repeat(64) }, cli: 'gstudio adapter.conform --project gamo-studio-reference-sandbox --expected-revision <sha256> --allow authoring' }],
   }, async (inp, ctx) => {
-    const project = findProject(inp.project); const report = staticConformance(project);
+    const repo = ctx.repo ?? REPO_ROOT; const project = findProject(inp.project, repo); const report = staticConformance(project, repo);
     if (report.manifest_sha256 !== inp.expected_revision) throw new StudioError('E_REVISION', `the manifest is at ${report.manifest_sha256}, not ${inp.expected_revision}`, { revision: report.manifest_sha256 });
     if (!report.ok) throw new StudioError('E_CHECK_FAILED', 'static conformance failed', report);
     // live: attach clean, 300 ticks with the game clock equal to the scheduler (step), a 20x burst, a hold
@@ -48,9 +49,14 @@ export function register(reg) {
     if (!report.ok) throw new StudioError('E_CHECK_FAILED', 'live conformance failed', report);
     report.recorded = false;
     if (!ctx.dryRun) {
-      const a = adapterPaths(project); const m = JSON.parse(fs.readFileSync(a.manifest, 'utf8'));
-      m.verified_source_tree_sha256 = s.source_tree_sha256; m.verified_game_commit = s.source.slice(0, 40);
-      fs.writeFileSync(a.manifest, JSON.stringify(m, null, 2) + '\n'); report.recorded = true;
+      // the manifest is re-read and its revision re-checked right before the write (a concurrent edit during
+      // the live run is never overwritten), and the write is atomic (Step 07 review M-2). Recording the
+      // verified tree in the tracked manifest is the point: the change is committed with the adapter.
+      const a = adapterPaths(project, repo); const text = fs.readFileSync(a.manifest, 'utf8');
+      const now = crypto.createHash('sha256').update(text).digest('hex');
+      if (now !== inp.expected_revision) throw new StudioError('E_REVISION', `the manifest changed during conformance (now ${now})`, { revision: now });
+      const m = JSON.parse(text); m.verified_source_tree_sha256 = s.source_tree_sha256; m.verified_game_commit = s.source.slice(0, 40);
+      const tmp = `${a.manifest}.tmp-${process.pid}`; fs.writeFileSync(tmp, JSON.stringify(m, null, 2) + '\n'); fs.renameSync(tmp, a.manifest); report.recorded = true;
     }
     return report;
   });

@@ -353,6 +353,10 @@
           },
           "purpose": {
             "type": "string"
+          },
+          "symbol": {
+            "type": "string",
+            "description": "a member of the game the adapter reads (`name`, or `node:<path>` for a node path)"
           }
         }
       }
@@ -394,6 +398,13 @@
           },
           "note": {
             "type": "string"
+          },
+          "hold_reasons": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "the hold reasons this site raises or ends (every manifest hold reason is named by a site, and every named reason is declared)"
           }
         }
       }

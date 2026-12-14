@@ -52,6 +52,7 @@ var _attach_count := 0
 var _attach_refused := ""
 var _attach_frame_override := -1     # test hook: attach late (T-ADP-ATTACH control)
 var _game_clock0 := 0
+var _clock_at_ready_read := false
 
 # --- scheduler
 var _mode := "realtime"
@@ -87,6 +88,10 @@ var _window: Array = []              # [[usec, executed]] samples of the last se
 var _guard_violations := 0           # Engine.time_scale / physics rate changed under Studio (SDK guard, Step 08)
 var _guard_last: Dictionary = {}
 var _guard_base: Dictionary = {}
+var _last_clock := 0                 # the game's clock at the end of the last iteration
+var _hidden_ticks := 0
+var _uncommitted := 0
+var _late_inputs := 0                # realtime only: inputs applied after the tick they were addressed to had run                # committed ticks a barrier or hold stopped (their inputs re-queued)               # game clock motion in iterations that ran no scheduled tick (review M-3)
 var _step_budget := 0                # step mode: ticks still to run for the current advance
 var _advance: Dictionary = {}        # pending time.advance {id, until, max, start, done_ticks}
 var _inputs: Array = []              # [{tick, seq, kind, action, pressed, value, frames}]
@@ -125,6 +130,26 @@ func _initialize() -> void:
 	if _cfg("GAMO_STUDIO_TEST_ATTACH_FRAME", "attach_frame") != "":
 		_attach_frame_override = int(_cfg("GAMO_STUDIO_TEST_ATTACH_FRAME", "attach_frame"))
 	var port := int(OS.get_environment("GAMO_STUDIO_PORT"))
+	_load_adapter(_cfg("GAMO_STUDIO_ADAPTER", "adapter"))
+	if not _web:
+		# natively the hello (with the token) is sent BEFORE the game's scene exists, and the token is
+		# then forgotten, so no game code ever runs while the runner holds it (Step 07 review M-4)
+		if port <= 0 or _token == "":
+			printerr("STUDIO runner: GAMO_STUDIO_PORT/GAMO_STUDIO_TOKEN missing; quitting")
+			quit(4)
+			return
+		_tcp.connect_to_host("127.0.0.1", port)
+		var waited := 0
+		while _tcp.get_status() == StreamPeerTCP.STATUS_CONNECTING and waited < 5000:
+			OS.delay_msec(5)
+			waited += 5
+			_tcp.poll()
+		if _tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+			printerr("STUDIO runner: could not reach the gateway on 127.0.0.1:%d; quitting" % port)
+			_token = ""
+			quit(4)
+			return
+		_send_hello("native-headless" if DisplayServer.get_name() == "headless" else "native-rendered", OS.get_environment("GAMO_STUDIO_GAME_COMMIT"))
 	if current_scene == null:
 		var main_path: String = ProjectSettings.get_setting("application/run/main_scene", "")
 		if main_path != "":
@@ -133,9 +158,19 @@ func _initialize() -> void:
 				var game := packed.instantiate()
 				root.add_child(game)
 				current_scene = game
-	_load_adapter(_cfg("GAMO_STUDIO_ADAPTER", "adapter"))
+	if _adapter != null and current_scene != null:
+		# the game's clock right after its _ready, before any frame: the attach refuses only if it
+		# moved from there (a game may start from a loaded save at a non-zero clock; review L-8).
+		# Natively _ready runs after _initialize returns, so the clock is read on the scene's `ready`.
+		if current_scene.is_node_ready():
+			_read_clock_at_ready(current_scene)
+		else:
+			current_scene.ready.connect(_read_clock_at_ready.bind(current_scene), CONNECT_ONE_SHOT)
 	if _mode != "realtime":
 		paused = true                    # nothing runs before the first due tick
+	if _mode == "engine-fixed-step":
+		_studio_paused = true            # an engine-fixed-step clock starts paused at tick 0: time.advance or time.resume runs it (review B-1)
+		_paused_at_tick = 0
 	RenderingServer.frame_post_draw.connect(_on_post_draw)
 	_last_link_ms = Time.get_ticks_msec()
 	_anchor_us = Time.get_ticks_usec()
@@ -143,12 +178,12 @@ func _initialize() -> void:
 	if _web:
 		print("STUDIO runner %s (web) session %s mode %s" % [SDK_VERSION, _session, _mode])
 		return
-	if port <= 0 or _token == "":
-		printerr("STUDIO runner: GAMO_STUDIO_PORT/GAMO_STUDIO_TOKEN missing; quitting")
-		quit(4)
-		return
-	_tcp.connect_to_host("127.0.0.1", port)
 	print("STUDIO runner %s session %s mode %s connecting to 127.0.0.1:%d" % [SDK_VERSION, _session, _mode, port])
+
+func _read_clock_at_ready(scene: Node) -> void:
+	_adapter.attach(scene, {"session": _session, "rate": _rate, "provisional": true})
+	_game_clock0 = _adapter.clock()
+	_clock_at_ready_read = true
 
 ## A setting from the environment natively, from window.__gamoStudio on the Web.
 func _cfg(env_name: String, key: String) -> String:
@@ -160,13 +195,18 @@ func _web_init() -> void:
 	var raw: Variant = JavaScriptBridge.eval("JSON.stringify(window.__gamoStudio || {})", true)
 	var cfg: Variant = JSON.parse_string(str(raw))
 	_web_cfg = cfg if cfg is Dictionary else {}
-	_token = str(_web_cfg.get("token", ""))
+	# the page hands the token over once (a one-shot getter): if game code took it first, the hello
+	# fails and the session fails visibly instead of being forgeable (review M-4)
+	var tok: Variant = JavaScriptBridge.eval("(window.__gamoStudioTakeToken ? window.__gamoStudioTakeToken() : null) || ''", true)
+	_token = str(tok) if tok != null else ""
 	_session = str(_web_cfg.get("session", ""))
 	_test_hooks = bool(_web_cfg.get("test_hooks", false))
 	JavaScriptBridge.eval("window.__gamoStudioRunner = window.__gamoStudioRunner || {}", true)
 	_js_cb = JavaScriptBridge.create_callback(_on_js_post)
 	var holder: JavaScriptObject = JavaScriptBridge.get_interface("__gamoStudioRunner")
 	holder.post = _js_cb
+	# freeze the holder so no page script can replace post and read or answer requests (review M-4)
+	JavaScriptBridge.eval("Object.freeze(window.__gamoStudioRunner); Object.defineProperty(window, '__gamoStudioRunner', {writable: false, configurable: false})", true)
 	_js_bridge = JavaScriptBridge.get_interface("__gamoStudioBridge")
 
 ## The JavaScript side only enqueues; nothing runs here (ADR-0003 Web binding).
@@ -290,7 +330,11 @@ func _predecide() -> void:
 		_mode = "realtime"
 		paused = false
 	if _mode == "realtime":
-		_apply_inputs(_executed + 1)
+		if _adapter.attached() and (_adapter.barrier() == "" or _ignore_barrier):
+			# not into a barrier frame: its edge would expire before the tick (review H-3); while held, only what can end the hold
+			var rt_held: bool = not _ignore_hold and not _adapter.hold().is_empty()
+			_apply_inputs(_executed + 1, rt_held)
+			_committed = not rt_held          # the game's driver will run the next tick unless a barrier or hold appears (then _uncommit)
 		return
 	if not _pending_pause.is_empty():
 		_paused_at_tick = _executed        # the boundary is final: no tick is committed after this point
@@ -299,8 +343,20 @@ func _predecide() -> void:
 		_pending_pause.clear()
 	if not _advance.is_empty() and _advance.has("finish"):
 		_complete_advance()                # answered here, at a final tick boundary, before anything is committed
+	if not _adapter.attached():
+		paused = _mode != "realtime"       # between scenes: nothing is committed until the next scene is attached
+		_committed = false
+		return
+	# a pending barrier or a hold that began in this iteration's tick means the next iteration runs
+	# no tick: commit nothing and keep the next tick's gesture edges for the iteration that runs it
+	# (a tap at the first tick after a scene change was lost before; review H-3)
+	if _adapter.barrier() != "" and not _ignore_barrier:
+		_committed = false
+		paused = true
+		return
+	var fresh_hold: Array = [] if _ignore_hold else _adapter.hold()
 	var will := false
-	if _env_frames_left == 0 and _held_reasons.is_empty():
+	if _env_frames_left == 0 and _held_reasons.is_empty() and fresh_hold.is_empty():
 		if _mode == "step":
 			will = _step_budget > 0
 		elif not _advance.is_empty() and bool(_advance.get("paced", false)):
@@ -309,8 +365,10 @@ func _predecide() -> void:
 			will = _step_budget > 0       # paused: only time.step runs ticks, as fast as the engine can
 		elif _mode == "engine-fixed-step":
 			will = _speed_max or _due(Time.get_ticks_usec()) > 0
-	if will or not _held_reasons.is_empty():
-		_apply_inputs(_executed + 1)      # while held, inputs addressed to the held tick (e.g. the one that ends the hold) still arrive
+	if will:
+		_apply_inputs(_executed + 1)
+	elif not _held_reasons.is_empty() or not fresh_hold.is_empty() or _env_frames_left > 0:
+		_apply_inputs(_executed + 1, true)   # while held, what can end the hold (environment inputs, hold actions) still arrives
 	_committed = will
 	paused = not will
 
@@ -329,15 +387,18 @@ func _attach_if_needed() -> void:
 		return
 	var first := _attach_count == 0
 	_adapter.attach(scene, {"session": _session, "rate": _rate})
+	var caps: Dictionary = _adapter.capabilities() if _adapter.has_method("capabilities") else {}
+	_hold_actions = caps.get("hold_actions", [])
 	_attached_scene = scene
 	_attach_count += 1
 	if first:
 		_attach_us = Time.get_ticks_usec()
 		_last_iter_us = _attach_us
-		_game_clock0 = _adapter.clock()
-		if _game_clock0 != 0:
-			# the game ticked before Studio observed it: refuse time commands (CLOCK_CONTRACT §2)
-			_attach_refused = "clock_moved_before_attach (game clock %d at attach)" % _game_clock0
+		var at_attach: int = _adapter.clock()
+		if at_attach != _game_clock0:
+			# the game ticked between its _ready and Studio's first callback: refuse time commands (CLOCK §2)
+			_attach_refused = "clock_moved_before_attach (game clock %d after _ready, %d at attach)" % [_game_clock0, at_attach]
+	_last_clock = _adapter.clock()
 	_event("attached", {"scene": scene.scene_file_path, "count": _attach_count, "game_clock": _adapter.clock()})
 
 # ------------------------------------------------------------------ scheduler
@@ -347,6 +408,7 @@ func _decide_tick() -> void:
 	if _env_frames_left > 0:
 		_env_frames_left -= 1
 		if not _ignore_hold:             # the hold control ignores this interval too (it must then be caught)
+			_uncommit()
 			_count_held(["environment"])
 			if _mode != "realtime":
 				paused = true
@@ -355,6 +417,7 @@ func _decide_tick() -> void:
 	if _ignore_hold:
 		reasons = []
 	if not reasons.is_empty():
+		_uncommit()
 		_count_held(reasons)
 		if _mode != "realtime":
 			paused = true
@@ -366,6 +429,7 @@ func _decide_tick() -> void:
 		_rebase(now)                     # resume from a hold re-bases the anchor (CLOCK §4)
 	var b: String = _adapter.barrier()
 	if b != "" and not _ignore_barrier:
+		_uncommit()
 		_barriers += 1                   # the engine resolves it in this iteration; no tick runs
 		if _mode != "realtime":
 			paused = true
@@ -391,6 +455,31 @@ func _decide_tick() -> void:
 			return
 	if _mode != "realtime":
 		paused = not run
+
+## The committed tick did not run after all: a barrier or a hold appeared in this iteration's physics
+## flush (an Area2D signal from the previous tick starts a scene change or a hold — the runner cannot
+## know it when it commits). Its action inputs are undone (the inverse event, parsed while the tree is
+## held) and queued again, so they are applied once more right before the tick really runs and their
+## edges land on it (Step 07 review H-3; measured: without this, a tap at the first tick of level 2
+## was pressed but not just-pressed when the tick ran).
+func _uncommit() -> void:
+	if not _committed:
+		return
+	_committed = false
+	for k in range(_last_applied.size() - 1, -1, -1):
+		var e: Dictionary = _last_applied[k]
+		var inv := InputEventAction.new()
+		inv.action = String(e["action"])
+		inv.pressed = not bool(e["pressed"])
+		inv.strength = 1.0 if inv.pressed else 0.0
+		Input.parse_input_event(inv)
+	Input.flush_buffered_events()
+	for e in _last_applied:
+		_inputs.append(e)
+	_inputs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["tick"]) < int(b["tick"]) or (int(a["tick"]) == int(b["tick"]) and int(a["seq"]) < int(b["seq"])))
+	_applied_through = mini(_applied_through, _executed)
+	_last_applied = []
+	_uncommitted += 1
 
 func _adapter_before_tick() -> void:
 	if _adapter.has_method("before_tick"):
@@ -438,6 +527,13 @@ func _after_tick() -> void:
 		if d > 0:
 			_ticks_while_held += d       # must stay 0 (CLOCK §3); counted, never hidden
 			_hold_clock = _adapter.clock()
+	var now_clock: int = _adapter.clock()
+	if not _tick_ran and _mode != "realtime" and now_clock != _last_clock and _held_reasons.is_empty():
+		# the game's clock moved in an iteration that ran no tick (a node running while paused, a
+		# timer firing on frames): hidden game time, counted and reported, never absorbed (review M-3)
+		_hidden_ticks += absi(now_clock - _last_clock)
+		_mismatches += 1
+	_last_clock = now_clock
 	if _tick_ran:
 		var after: int = _adapter.clock()
 		if after != _clock_before + 1:
@@ -557,7 +653,7 @@ func _clock_view() -> Dictionary:
 		"tick": str(_executed), "game_clock": str(_adapter.clock()) if _attached_scene else null,
 		"held": {"reasons": _held_reasons, "frames": _held_frames_total, "ticks_while_held": _ticks_while_held},
 		"debt_ticks": str(_debt), "debt_rebased_ticks_total": str(_debt_rebased_total), "effective_speed": snappedf(eff, 0.001),
-		"clock_mismatches": _mismatches, "barriers": _barriers, "attached": _attached_scene != null, "attach_count": _attach_count,
+		"clock_mismatches": _mismatches, "hidden_ticks": _hidden_ticks, "uncommitted": _uncommitted, "late_inputs": _late_inputs, "barriers": _barriers, "attached": _attached_scene != null, "attach_count": _attach_count,
 		"attach_refused": _attach_refused, "scene": current_scene.scene_file_path if current_scene else "",
 		"pending_inputs": _inputs.size(),
 	}
@@ -565,13 +661,27 @@ func _clock_view() -> Dictionary:
 # ------------------------------------------------------------------ inputs (CLOCK §3, §5)
 
 var _applied_through := 0
+var _hold_actions: Array = []
+var _last_applied: Array = []         # the action inputs applied for the committed tick (undone if that tick does not run)        # actions that may end a game hold (the adapter's capabilities().hold_actions)
 
-func _apply_inputs(tick: int) -> void:
-	_applied_through = maxi(_applied_through, tick)
-	while not _inputs.is_empty() and int(_inputs[0]["tick"]) <= tick:
+## Apply the inputs addressed to ticks up to `tick`. While the game holds, only environment inputs
+## (and actions the adapter declares as hold-ending, capabilities().hold_actions) are applied — they
+## are what can end a hold — and every other action waits for the frame that runs its tick, so its
+## just-pressed edge lands on that tick (Step 07 review H-3); `_applied_through` then stays where it
+## is, so inputs for the held tick are still accepted.
+func _apply_inputs(tick: int, held := false) -> void:
+	if not held:
+		_applied_through = maxi(_applied_through, tick)
+		_last_applied = []
+	var i := 0
+	while i < _inputs.size() and int(_inputs[i]["tick"]) <= tick:
 		if _env_frames_left > 0:
 			return                       # a pending environment interval delays the rest of this tick's inputs
-		var e: Dictionary = _inputs.pop_front()
+		var e: Dictionary = _inputs[i]
+		if held and String(e["kind"]) == "action" and not _hold_actions.has(String(e["action"])):
+			i += 1
+			continue
+		_inputs.remove_at(i)
 		match String(e["kind"]):
 			"action":
 				var ev := InputEventAction.new()
@@ -580,6 +690,13 @@ func _apply_inputs(tick: int) -> void:
 				ev.strength = 1.0 if ev.pressed else 0.0
 				Input.parse_input_event(ev)
 				Input.flush_buffered_events()
+				if not held:
+					_last_applied.append(e)
+					if int(e["tick"]) < tick:
+						# realtime only (the game's own driver ran the tick first, e.g. right after it ended its
+						# own hold): applied late, recorded with both ticks — never silently (CLOCK §11)
+						_late_inputs += 1
+						_event("input_late", {"action": String(e["action"]), "pressed": bool(e["pressed"]), "addressed_tick": int(e["tick"]), "applied_for_tick": tick})
 			"focus":
 				root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_IN if bool(e["value"]) else NOTIFICATION_APPLICATION_FOCUS_OUT)
 				_env_frames_left = int(e.get("frames", 0))
@@ -625,14 +742,22 @@ func _on_post_draw() -> void:
 
 # ------------------------------------------------------------------ link and requests
 
+## The hello carries the token once; the runner forgets it right after (review M-4).
+func _send_hello(runtime: String, game_commit: String) -> void:
+	var caps := ["ping", "probe", "capture.frames", "clock", "input", "state", "quit"]
+	if runtime != "web":
+		caps.insert(2, "capture.frame")
+	_send({"type": "hello", "protocol": PROTOCOL, "sdk": SDK_VERSION, "token": _token,
+		"adapter": {"id": "none" if _adapter == null else "loaded", "version": "0.0.0", "game_commit": game_commit},
+		"runtime": runtime, "engine": Engine.get_version_info().string, "capabilities": caps})
+	_token = ""
+	_state = "hello_sent"
+
 func _link() -> void:
 	if _web:
 		_last_link_ms = Time.get_ticks_msec()
 		if _state == "connecting":
-			_send({"type": "hello", "protocol": PROTOCOL, "sdk": SDK_VERSION, "token": _token,
-				"adapter": {"id": "none" if _adapter == null else "loaded", "version": "0.0.0", "game_commit": str(_web_cfg.get("game_commit", ""))},
-				"runtime": "web", "engine": Engine.get_version_info().string, "capabilities": ["ping", "probe", "capture.frames", "clock", "input", "state", "quit"]})
-			_state = "hello_sent"
+			_send_hello("web", str(_web_cfg.get("game_commit", "")))
 		while not _js_in.is_empty():
 			_handle(_js_in.pop_front())
 		return
@@ -640,12 +765,6 @@ func _link() -> void:
 	var status := _tcp.get_status()
 	if status == StreamPeerTCP.STATUS_CONNECTED:
 		_last_link_ms = Time.get_ticks_msec()
-		if _state == "connecting":
-			_send({"type": "hello", "protocol": PROTOCOL, "sdk": SDK_VERSION, "token": _token,
-				"adapter": {"id": "none" if _adapter == null else "loaded", "version": "0.0.0", "game_commit": OS.get_environment("GAMO_STUDIO_GAME_COMMIT")},
-				"runtime": "native-headless" if DisplayServer.get_name() == "headless" else "native-rendered",
-				"engine": Engine.get_version_info().string, "capabilities": ["ping", "probe", "capture.frame", "capture.frames", "clock", "input", "state", "quit"]})
-			_state = "hello_sent"
 		_read_lines()
 	elif status != StreamPeerTCP.STATUS_CONNECTING and (_state == "ready" or _state == "hello_sent"):
 		print("STUDIO runner: gateway link closed")
@@ -755,6 +874,8 @@ func _request(m: Dictionary) -> void:
 			if _need_adapter(id): _clock_advance(id, args)
 		"input.send":
 			if _need_adapter(id): _input_send(id, args)
+		"input.batch":
+			if _need_adapter(id): _input_batch(id, args)
 		"env.send":
 			if _need_adapter(id): _env_send(id, args)
 		"state.get":
@@ -809,10 +930,20 @@ func _clock_set(id: String, args: Dictionary) -> void:
 		_speed_num = int(parsed["num"])
 		_speed_den = int(parsed["den"])
 	if mode == "realtime" and _mode != "realtime":
+		_studio_paused = false
+		_paused_at_tick = -1
 		_pending_realtime = true          # switch at the end of this iteration, after this tick's inputs are applied (_predecide)
 		_rebase(Time.get_ticks_usec())
 		_ok(id, _clock_view())
 		return
+	if mode != _mode:
+		if mode == "engine-fixed-step" and not _studio_paused:
+			_studio_paused = true          # switching into engine-fixed-step never starts time: time.advance or time.resume does (review B-1)
+			_paused_at_tick = _executed
+			_pause_us = Time.get_ticks_usec()
+		elif mode == "step":
+			_studio_paused = false
+			_paused_at_tick = -1
 	_mode = mode
 	_rebase(Time.get_ticks_usec())       # a speed or mode change re-bases the anchor (CLOCK §4)
 	_ok(id, _clock_view())
@@ -877,6 +1008,9 @@ func _clock_advance(id: String, args: Dictionary) -> void:
 	if bool(args.get("step", false)) and _mode != "step" and not _studio_paused:
 		_err(id, "E_SESSION", "time.step needs step mode or a paused clock (time.pause); use time.advance to advance at the session speed")
 		return
+	if not until.is_empty() and not _adapter.project(String(until.get("path", ""))).has("value"):
+		_err(id, "E_SCHEMA", "until: the state has no field %s (state.get --select all lists them)" % String(until.get("path", "")))
+		return
 	var stepping := bool(args.get("step", false)) or _mode == "step"
 	_advance = {"id": id, "until": until, "max": max_ticks, "done": 0, "start_us": Time.get_ticks_usec(), "start_tick": _executed, "paced": not stepping}
 	if not stepping and _studio_paused:
@@ -886,6 +1020,40 @@ func _clock_advance(id: String, args: Dictionary) -> void:
 		return
 	if stepping:
 		_step_budget = max_ticks        # step mode or time.step: ticks run as fast as the engine can, then stop
+
+## Many tick-addressed inputs in one round trip (ADR-0003 batched inputs; review L-6). All or none:
+## every entry is checked before any is scheduled.
+func _input_batch(id: String, args: Dictionary) -> void:
+	var items: Array = args.get("inputs", []) if typeof(args.get("inputs", [])) == TYPE_ARRAY else []
+	if items.is_empty() or items.size() > 10000:
+		_err(id, "E_SCHEMA", "input.batch needs 1..10000 inputs")
+		return
+	var plan: Array = []
+	for it in items:
+		if typeof(it) != TYPE_DICTIONARY or not InputMap.has_action(String(it.get("action", ""))):
+			_err(id, "E_SCHEMA", "every input needs an action the game has: %s" % str(it))
+			return
+		var at := int(it.get("tick", 0))
+		if at <= _applied_through:
+			_err(id, "E_TICK_PAST", "an input for tick %d: inputs are applied up to %d" % [at, _applied_through])
+			return
+		var kind := String(it.get("kind", "tap"))
+		var a := String(it["action"])
+		match kind:
+			"press":
+				plan.append({"tick": at, "kind": "action", "action": a, "pressed": true})
+			"release":
+				plan.append({"tick": at, "kind": "action", "action": a, "pressed": false})
+			"tap", "hold":
+				var n := maxi(1, int(it.get("hold_ticks", 1)))
+				plan.append({"tick": at, "kind": "action", "action": a, "pressed": true})
+				plan.append({"tick": at + n, "kind": "action", "action": a, "pressed": false})
+			_:
+				_err(id, "E_SCHEMA", "unknown input kind %s" % kind)
+				return
+	for e in plan:
+		_schedule(e)
+	_ok(id, {"accepted": items.size(), "pending": _inputs.size(), "first_tick": str(int(items[0].get("tick", 0)))})
 
 func _input_send(id: String, args: Dictionary) -> void:
 	var action := String(args.get("action", ""))
@@ -955,11 +1123,15 @@ func _probe() -> Dictionary:
 		"rendering_driver": RenderingServer.get_current_rendering_driver_name(),
 		"user_data_dir": OS.get_user_data_dir(), "requests": _requests, "malformed": _malformed,
 		"physics_ticks_per_second": Engine.physics_ticks_per_second, "adapter": _adapter != null, "adapter_error": _adapter_error,
-		"mode": _mode, "fixed_fps": _fixed_fps(), "web": _web,
+		"mode": _mode, "fixed_fps": _fixed_fps(), "web": _web, "token_held": _token != "",
+		"hold_actions": _hold_actions,
 		"game_scenes": root.get_children().filter(func(n: Node) -> bool: return n.scene_file_path != "").size(),
 	}
 
 func _capture_one(id: String, path: String) -> void:
+	if _web:
+		_err(id, "E_UNSUPPORTED", "capture.frame writes a host file: on the Web use capture.frames (the gateway writes the runner's PNG bytes)")
+		return
 	if path == "" or not path.is_absolute_path():
 		_err(id, "E_SCHEMA", "capture.frame needs an absolute path")
 		return
@@ -981,7 +1153,7 @@ func _capture_one(id: String, path: String) -> void:
 ## Shutdown frees the scene and waits a few frames before quitting so exit logs no leaks (ADAPTER_CONTRACT §2, T-RUN-EXIT).
 func _shutdown(code: int) -> void:
 	_state = "closing"
-	paused = false
+	paused = true                        # the game gets no unobserved frames while the session closes (review L-4)
 	if current_scene:
 		current_scene.queue_free()
 	_adapter = null

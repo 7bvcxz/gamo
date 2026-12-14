@@ -9,7 +9,7 @@ var game: Node = null
 var bypass := {}            # seeded-bypass controls for T-LOOP-EQUIV v2 (tests only)
 
 func capabilities() -> Dictionary:
-	return {"modes": ["realtime", "engine-fixed-step", "step"], "exact_step": false, "hold_reasons": ["focus"], "projection": true, "events": true}
+	return {"modes": ["realtime", "engine-fixed-step", "step"], "exact_step": false, "hold_reasons": ["focus", "banner"], "projection": true, "events": true}
 
 func attach(scene: Node, _ctx: Dictionary) -> void:
 	game = scene
@@ -24,7 +24,12 @@ func clock() -> int:
 func hold() -> Array:
 	if bypass.get("hold", false):
 		return []
-	return ["focus"] if game.focus_held else []
+	var out := []
+	if game.focus_held:
+		out.append("focus")
+	if game.banner.holding:
+		out.append("banner")
+	return out
 
 ## A rule effect the scheduler must let the engine resolve before the next tick (CLOCK_CONTRACT §5).
 func barrier() -> String:
@@ -45,14 +50,17 @@ func project(select: String) -> Dictionary:
 		"player": {"x": snappedf(p.position.x, 0.0001), "y": snappedf(p.position.y, 0.0001), "vx": snappedf(p.velocity.x, 0.0001), "vy": snappedf(p.velocity.y, 0.0001),
 			"dash_left": p.dash_left, "cooldown": p.cooldown, "dashes": p.dashes},
 		"event_count": game.event_count, "hud_refreshes": game.hud_refreshes, "saves": game.saves,
+		"sparkles": game.sparkles, "autosaves": game.autosaves, "focus_events": game.focus_events,
 	}
 	if select == "" or select == "all":
 		return all
 	if select == "wall" or select.begins_with("wall."):
 		# wall-domain presentation (TIME_DOMAINS.md): readable, never part of the state hash
 		var t: Label = game.toast
+		var b: Label = game.banner
 		var wall := {"toast_visible": t.visible, "toasts_shown": t.shown, "last_shown_ms": t.last_shown_ms, "last_hidden_ms": t.last_hidden_ms,
-			"last_shown_tick": t.last_shown_tick, "last_hidden_tick": t.last_hidden_tick}
+			"last_shown_tick": t.last_shown_tick, "last_hidden_tick": t.last_hidden_tick,
+			"banner_holding": b.holding, "banner_shown_tick": b.shown_tick, "banner_hidden_tick": b.hidden_tick, "banner_shown_ms": b.shown_ms, "banner_hidden_ms": b.hidden_ms}
 		if select == "wall":
 			return {"value": wall}
 		var k := select.substr(5)
@@ -82,6 +90,9 @@ func events_since(seq: int) -> Array:
 ## Seeded bypass of the coin dispatch: disconnect the coins' signal (test control only).
 func seed_bypass(rule: String, on: bool) -> void:
 	bypass[rule] = on
+	if rule == "hidden_tick" and on:
+		game.tick += 1                   # test control: game time that no scheduled tick ran (must be counted: review M-3)
+		return
 	if rule == "dispatch" and on:
 		for c in game.get_children():
 			if c is Area2D and String(c.name).begins_with("Coin"):

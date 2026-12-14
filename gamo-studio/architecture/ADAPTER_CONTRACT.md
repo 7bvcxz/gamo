@@ -82,6 +82,18 @@ Tests: **T-LOOP-EQUIV** [07] on the reference, which carries at least three fram
 input gate, a hold, a dispatch-dependent side effect), each with its failing control; on Corn
 [27/28], controls for modal-zero-move, portrait hold and dispatch starvation.
 
+### 4.1 Census scope (Step 07 review H-2)
+
+The census lists, by `file:function` (inner classes as `file:Class.function`): every engine callback
+(`_process`, `_physics_process`, `_input`…, `_draw`, `_integrate_forces`), every function named as a
+signal target (`connect(f)`, `connect(f.bind(…))`, `Callable(self, "f")`), every deferred-call target,
+every handler named by a scene's `[connection … method="f"]`, every function reached by calls from
+any of these (a per-tick helper), and the sites inside them. The inventory classifies each.
+Each declared hold reason must be named by an inventory site of class `hold` or `environment`
+(`hold_reasons`), and each reason a site names must be declared. `T-ADP-SYMBOLS` follows aliases of
+`game` and reports node paths (`get_node("p")` → `node:p`); a member of a declared seam object is
+covered by that seam (the seam names an object the adapter may read).
+
 ## 5. Naming inside QA builds (C-28)
 
 A Web QA build puts the SDK and adapter into the game's own global class namespace. The SDK
@@ -96,7 +108,8 @@ launcher compares the session copy's source-tree hash with it. If they differ, t
 starts, but **every result** of an `exact` or `engine-fixed-step` session on it carries
 `conformance: stale`, and QA verdicts are `NOT-MEASURED`, until the conformance suite is re-run on
 that source and recorded (`adapter.conform`). Test **T-ADP-DRIFT**: one changed line in an adopted
-reference game makes a verdict command return `NOT-MEASURED` until conformance re-runs [07].
+reference game makes a verdict command return `NOT-MEASURED` until conformance re-runs [07]. The
+verdict command is `session.verdict` (PASS / FAIL / NOT-MEASURED with reasons; Step 07 review M-1).
 
 ## 7. Project manifest (C-9)
 

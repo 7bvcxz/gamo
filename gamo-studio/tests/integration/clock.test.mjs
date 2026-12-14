@@ -83,9 +83,12 @@ test('T-CLK-RATE: exact tick counts at 1/4, 1, 2, 5, 10 and 20x (game counter = 
 
 test('T-CLK-PAUSE: pause stops at a final tick boundary, no tick and no debt while paused, step runs exact ticks and stays paused, resume never catches up', async () => {
   const sid = await start({ mode: 'engine-fixed-step' });
-  ok(await g.invoke('time.set', { session: sid, speed: '20' })); await sleep(500);
+  const s0 = await T(sid); assert.deepEqual([s0.paused, s0.paused_at_tick, s0.tick], [true, '0', '0'], 'an engine-fixed-step session starts paused at tick 0 (review B-1)');
+  await sleep(400); assert.equal((await T(sid)).tick, '0', 'and nothing runs on its own');
+  ok(await g.invoke('time.set', { session: sid, speed: '20' })); assert.equal((await T(sid)).paused, true, 'a speed change does not resume');
+  ok(await g.invoke('time.resume', { session: sid })); await sleep(500);
   const p = ok(await g.invoke('time.pause', { session: sid }));
-  assert.equal(p.paused, true); assert.equal(p.paused_at_tick, p.tick); assert.equal(p.game_clock, p.tick);
+  assert.equal(p.paused, true); assert.equal(p.paused_at_tick, p.tick); assert.equal(p.game_clock, p.tick); assert.ok(BigInt(p.tick) > 300n, `ran free before the pause: ${p.tick}`);
   const f0 = ok(await g.invoke('session.probe', { session: sid })).physics_frames;
   await sleep(1000);
   const q = await T(sid); const f1 = ok(await g.invoke('session.probe', { session: sid })).physics_frames;
@@ -128,8 +131,10 @@ test('T-CLK-TRANSITION and T-CLK-ORDER: speed changes and pauses mid-action chan
   assert.ok(want.events.filter((e) => e.kind === 'dash').length >= 4 && want.events.some((e) => e.kind === 'coin'), JSON.stringify(want.events.map((e) => e.kind)));
   // free-running engine-fixed-step with changes at wall moments, then pause and step to exactly 400
   const sid = await start({ mode: 'engine-fixed-step' }); await script(sid);
+  ok(await g.invoke('time.resume', { session: sid }));
   for (const [speed, ms] of [['1', 300], ['20', 120], ['1/2', 300], ['10', 100], ['5', 150]]) { ok(await g.invoke('time.set', { session: sid, speed })); await sleep(ms); }
   const p = ok(await g.invoke('time.pause', { session: sid }));
+  assert.ok(BigInt(p.tick) > 100n, `the clock ran free through the speed changes (paused at ${p.tick})`);
   ok(await g.invoke('time.step', { session: sid, ticks: 1 })); ok(await g.invoke('time.resume', { session: sid })); await sleep(50);
   const p2 = ok(await g.invoke('time.pause', { session: sid }));
   assert.ok(BigInt(p2.tick) < 400n, `overshot: paused at ${p2.tick} (first pause ${p.tick})`);
@@ -149,7 +154,7 @@ test('T-CLK-COMMIT: a re-base (speed change) right after a tick was committed ne
   await stop(ref);
   assert.deepEqual(want, taps, 'step mode: every tap dashes at its tick');
   const sid = await start({ mode: 'engine-fixed-step' }); for (const tk of taps) await tap(sid, 'dash', tk);
-  ok(await g.invoke('time.set', { session: sid, speed: '5' }));
+  ok(await g.invoke('time.set', { session: sid, speed: '5' })); ok(await g.invoke('time.resume', { session: sid }));
   let n = 0; const t0 = Date.now();
   while (BigInt((await T(sid)).tick) < 440n && Date.now() - t0 < 60000) { ok(await g.invoke('time.set', { session: sid, speed: '5' })); n++; await sleep(4); }
   ok(await g.invoke('time.pause', { session: sid }));
@@ -235,4 +240,18 @@ test('no hidden ticks on restart: a restarted session starts at tick 0 with the 
   const st = await T(r.session ?? sid);
   assert.deepEqual([st.tick, st.game_clock, st.attach_count, st.clock_mismatches], ['0', '0', 1, 0]);
   await stop(r.session ?? sid);
+});
+
+test('L-1, L-2, L-6: a past-tick input is E_TICK_PAST natively; an until on a missing field is refused up front; input.batch schedules many inputs in one call with the same effect as single sends', async () => {
+  const sid = await start();
+  ok(await g.invoke('time.advance', { session: sid, ticks: 20 }));
+  const past = await g.invoke('input.send', { session: sid, action: 'dash', kind: 'tap', tick: '5' }); assert.equal(past.error.code, 'E_TICK_PAST');
+  const bad = await g.invoke('time.advance', { session: sid, until: { path: 'no_such_field', op: '==', value: 1 }, max_ticks: 100 }); assert.equal(bad.error.code, 'E_SCHEMA');
+  const b = ok(await g.invoke('input.batch', { session: sid, inputs: [{ action: 'dash', kind: 'tap', tick: '30' }, { action: 'menu', kind: 'tap', tick: '40' }, { action: 'menu', kind: 'tap', tick: '50' }] }));
+  assert.equal(b.accepted, 3);
+  const allOrNone = await g.invoke('input.batch', { session: sid, inputs: [{ action: 'dash', kind: 'tap', tick: '60' }, { action: 'dash', kind: 'tap', tick: '3' }] }); assert.equal(allOrNone.error.code, 'E_TICK_PAST');
+  ok(await g.invoke('time.advance', { session: sid, ticks: 50 }));
+  const ev = ok(await g.invoke('events.since', { session: sid, seq: 0 })).events;
+  assert.deepEqual(ev.filter((e) => ['dash', 'menu'].includes(e.kind)).map((e) => [e.kind, e.tick]), [['dash', 30], ['menu', 40], ['menu', 50]], 'nothing from the refused batch');
+  await stop(sid);
 });

@@ -35,10 +35,11 @@ export class Lease {
   /** Drop entries whose process is gone; returns what was reaped (for reporting). */
   reap() { return withLock(this.file, () => { const d = this.#read(); const dead = d.holders.filter((h) => !alive(h)); d.holders = d.holders.filter(alive); this.#write(d); return dead; }); }
   /** Take a slot of `kind` ('heavy' is limited to heavySlots host-wide; 'session' is unlimited). */
-  acquire(kind, id, meta = {}, { pid = process.pid } = {}) {
+  acquire(kind, id, meta = {}, { pid = process.pid, limit = null } = {}) {
     return withLock(this.file, () => {
       const d = this.#read(); d.holders = d.holders.filter(alive);
-      if (kind === 'heavy' && d.holders.filter((h) => h.kind === 'heavy').length >= this.heavySlots) return { ok: false, busy: d.holders.filter((h) => h.kind === 'heavy') };
+      const cap = kind === 'heavy' ? this.heavySlots : limit;
+      if (cap !== null && d.holders.filter((h) => h.kind === kind).length >= cap) return { ok: false, busy: d.holders.filter((h) => h.kind === kind) };
       const h = { kind, id, pid, start: processStart(pid), since: new Date().toISOString(), ...meta };
       d.holders.push(h); this.#write(d); return { ok: true, holder: h };
     });

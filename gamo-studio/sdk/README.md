@@ -22,10 +22,26 @@ build. Normative contracts: `../architecture/CLOCK_CONTRACT.md`, `../architectur
 ## Pinning the SDK
 
 A game's adapter manifest (`gamo-studio/adapters/<game>/studio.json`, contract
-`architecture/contracts/studio-manifest.schema.json`) declares `sdk_range` (e.g. `^0.2.0`). The
-gateway refuses a runner outside the range at the handshake (`E_VERSION`). The manifest also records
-`verified_source_tree_sha256`: sessions on any other source tree carry `conformance: stale` until
-`gstudio adapter.conform` passes again.
+`architecture/contracts/studio-manifest.schema.json`) declares `sdk_range` (e.g. `^0.2.0`).
+`session.start` refuses an adapter whose range excludes the runner's `SDK_VERSION` (`E_VERSION`),
+and the gateway refuses a runner outside its own protocol range at the handshake. The manifest also
+records `verified_source_tree_sha256`: sessions on any other source tree carry `conformance: stale`
+and `session.verdict` answers `NOT-MEASURED` until `gstudio adapter.conform` passes again.
+
+**A game outside this repository** keeps its release build free of Studio exactly as here: it does
+not add the runner to its project. To run under Studio it needs (1) an adapter folder with
+`adapter.gd` + `studio.json` naming the SDK range it was written for, and (2) a Studio checkout whose
+`sdk/godot/studio/runner.gd` declares a version in that range — pin it by checking out the Studio
+commit or tag whose `SDK_VERSION` matches, never by copying the runner into the game. Studio injects
+the runner into session copies and QA builds only; `T-WEB-PACKDIFF` shows what a QA build adds.
+
+## Holds and inputs
+
+`hold()` returns the game's hold reasons now; each reason is declared in `hold_reasons` and named by
+an inventory site of class `hold` or `environment` (`"hold_reasons": ["banner"]`). While the game
+holds, Studio applies only environment inputs (focus) and the actions the adapter lists in
+`capabilities().hold_actions` (the ones that can end a hold, e.g. a pause menu's "resume"); every
+other action waits for the frame that runs its tick, so its just-pressed edge lands on that tick.
 
 ## Writing an adapter
 

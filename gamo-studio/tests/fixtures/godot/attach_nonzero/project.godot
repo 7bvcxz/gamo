@@ -1,0 +1,12 @@
+; Step 07 fixture (review L-8): a game whose clock starts non-zero (as after loading a save). It must
+; attach cleanly: the attach refuses only a clock that MOVED between _ready and Studio's first callback.
+config_version=5
+
+[application]
+
+config/name="GAMO Studio Fixture Attach Nonzero"
+run/main_scene="res://main.tscn"
+
+[physics]
+
+common/physics_ticks_per_second=60

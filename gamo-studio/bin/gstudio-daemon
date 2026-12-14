@@ -1,4 +1,6 @@
 #!/usr/bin/env node
 // The GAMO Studio gateway daemon. Normally started by `gstudio daemon.start`.
 import { runDaemon } from '../src/gateway/daemon.mjs';
+// one failed promise must never take every session down with the daemon (Step 07 review H-4): log it and go on
+process.on('unhandledRejection', (e) => process.stderr.write(`gstudio-daemon: unhandled rejection: ${e?.stack ?? e}\n`));
 runDaemon().catch((e) => { process.stderr.write(`gstudio-daemon: ${e.message}\n`); process.exit(5); });

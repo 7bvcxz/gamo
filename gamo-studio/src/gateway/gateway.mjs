@@ -9,9 +9,10 @@ import { studioHome, createRun, finishRun, realUserDirs, watchRealDirs, watchCha
 import { discover } from '../workspace/discover.mjs';
 import { makeSessionCopy, buildIdentity, normaliseLaunch } from '../workspace/sessioncopy.mjs';
 import { efsLint } from '../workspace/gdscan.mjs';
-import { domainOf } from '../workspace/timelint.mjs';
+import { efsOptions, quantumRate, adapterPaths } from '../workspace/conformance.mjs';
 import { engineIdentity } from '../workspace/engine.mjs';
-import { Lease, processStart, withHeavySlot, HeavyBusy, reapHostLease } from '../workspace/lease.mjs';
+import { Lease, processStart, withHeavySlot, HeavyBusy, reapHostLease, hostLeaseDir } from '../workspace/lease.mjs';
+import { inRange } from '../protocol/wire.mjs';
 import { newRunId } from '../core/ids.mjs';
 import { StudioError } from '../core/errors.mjs';
 import { killGroup } from '../core/proc.mjs';
@@ -23,6 +24,8 @@ import { importProject } from '../runtime/godot.mjs';
 import { DEFAULT_CEILING } from '../registry/registry.mjs';
 
 const SDK_DIR = path.dirname(RUNNER);
+/** The SDK version the runner file declares (the one source of truth: runner.gd SDK_VERSION). */
+export const SDK_VERSION = /const SDK_VERSION := "([0-9.]+)"/.exec(fs.readFileSync(RUNNER, 'utf8'))[1];
 const MAX_QUEUE = 32;
 const MAX_SESSIONS = 4;
 export const MAX_RESULT_BYTES = 1 << 20;     // bounded output: bigger results belong in artifacts
@@ -31,8 +34,7 @@ function memAvailableMb() { try { return Math.round(Number(/MemAvailable:\s+(\d+
 
 /** The adapter of a project, if any: a Studio project's sibling adapter/ folder, or gamo-studio/adapters/<id>/ for a game. */
 export function adapterFor(project, repo = REPO_ROOT) {
-  const dir = project.kind === 'studio' ? path.join(repo, path.dirname(project.path), 'adapter') : path.join(STUDIO_ROOT, 'adapters', project.id);
-  const script = path.join(dir, 'adapter.gd'); const manifest = path.join(dir, 'studio.json');
+  const { script, manifest } = adapterPaths(project, repo);   // one rule for where an adapter lives (conformance.mjs)
   if (!fs.existsSync(script)) return null;
   let m = null; try { m = JSON.parse(fs.readFileSync(manifest, 'utf8')); } catch {}
   return { script, manifest_path: manifest, manifest: m, manifest_sha256: fs.existsSync(manifest) ? crypto.createHash('sha256').update(fs.readFileSync(manifest)).digest('hex') : null };
@@ -46,8 +48,8 @@ function sdkIdentity() {
 }
 
 export class Gateway {
-  constructor({ registry, home = studioHome(), repo = REPO_ROOT, heavyWaitMs = 120000, minMemMb = null } = {}) {
-    Object.assign(this, { registry, home, repo, heavyWaitMs, minMemMb });
+  constructor({ registry, home = studioHome(), repo = REPO_ROOT, heavyWaitMs = 120000, minMemMb = null, webHelloTimeoutMs = null } = {}) {
+    Object.assign(this, { registry, home, repo, heavyWaitMs, minMemMb, webHelloTimeoutMs });
     this.sessions = new Map(); this.jobs = new Map(); this.lease = new Lease(home);
     this.reaped = this.reapOrphans();
   }
@@ -65,7 +67,7 @@ export class Gateway {
 
   // ---------------------------------------------------------------- invoke and jobs
   async invoke(id, input, ctx = {}) {
-    const env = await this.registry.invoke(id, input, { ...ctx, sessions: this.port(), jobs: this.jobPort(), home: this.home });   // nested calls use the registry's bounded dispatcher
+    const env = await this.registry.invoke(id, input, { ...ctx, sessions: this.port(), jobs: this.jobPort(), home: this.home, repo: this.repo });   // nested calls use the registry's bounded dispatcher
     if (env.ok) {
       const bytes = Buffer.byteLength(JSON.stringify(env.result));
       if (bytes > MAX_RESULT_BYTES) return { ...env, ok: false, result: undefined, artifacts: env.artifacts, error: { code: 'E_INTERNAL', message: `${id} returned ${bytes} bytes; results are bounded to ${MAX_RESULT_BYTES} bytes — large data belongs in artifacts`, details: { bytes, limit: MAX_RESULT_BYTES } } };
@@ -108,6 +110,8 @@ export class Gateway {
       list: () => [...this.sessions.values()].map((s) => this.view(s)),
       get: (id) => this.view(this.#session(id)),
       request: (id, cmd, args, opts) => this.request(id, cmd, args, opts),
+      checkMode: (id, mode) => this.checkMode(this.#session(id), mode),
+      setMode: (id, mode) => { this.#session(id).mode = mode; },
       runDir: (id) => this.#session(id).run.dir,
     };
   }
@@ -139,6 +143,10 @@ export class Gateway {
     const progress = ctx.progress ?? (() => {});
     const id = newRunId('session');
     const run = createRun({ home: this.home, kind: 'session', repo: this.repo, id, meta: { session: id, project: pid, runtime } });   // the session id IS its run id
+    // the cap holds for every gateway on this Studio home, not only this one (Step 07 re-check of H-05-2):
+    // a session slot in the home's lease, taken before any work and released on every exit path
+    const slot = this.lease.acquire('session', id, { run: id }, { limit: MAX_SESSIONS });
+    if (!slot.ok) { finishRun(run.dir); throw new StudioError('E_SESSION', `at most ${MAX_SESSIONS} live sessions per Studio home (${slot.busy.length} held: ${slot.busy.map((h) => h.id).join(', ')})`, { held: slot.busy.map((h) => h.id) }); }
     const s = { id, project, runtime, run, input: { ...input }, revision: 0n, queueLength: 0, chain: Promise.resolve(), state: 'starting', started: new Date().toISOString(), watch: watchRealDirs(realUserDirs(discover(this.repo).projects)) };
     this.sessions.set(id, s);
     // session.stop during the start stops it (Step 05 review): every phase boundary checks this signal
@@ -159,16 +167,16 @@ export class Gateway {
       }
       progress('launch', { runtime });
       const adapter = adapterFor(project, this.repo);
-      if (mode !== 'realtime') {
-        const lint = efsLint(copyDir, { rate: project.physics_ticks_per_second, domainOf: (w) => domainOf(adapter?.manifest, w) });   // a declared wall-guard site is not a game rule (TIME_DOMAINS.md §5)
-        if (lint.length) throw new StudioError('E_UNSUPPORTED', `${pid} is not eligible for ${mode} (CLOCK_CONTRACT §6): ${lint.map((f) => `${f.rule} at ${f.where}`).join('; ')}`, { findings: lint });
-      }
-      if (mode !== 'realtime' && !adapter) throw new StudioError('E_UNSUPPORTED', `${pid} has no adapter, so only realtime sessions are possible (adoption: Steps 27–30)`, { project: pid, mode });
-      if (mode !== 'realtime' && adapter?.manifest && !(adapter.manifest.modes ?? []).includes(mode)) throw new StudioError('E_UNSUPPORTED', `the ${pid} adapter does not offer ${mode} (manifest modes: ${(adapter.manifest.modes ?? []).join(', ')})`, { mode });
+      // the SDK pin (sdk/README.md): an adapter declares the SDK versions it was written for (review M-6)
+      if (adapter?.manifest?.sdk_range && !inRange(SDK_VERSION, adapter.manifest.sdk_range)) throw new StudioError('E_VERSION', `the ${pid} adapter declares sdk_range ${adapter.manifest.sdk_range}; this Studio's SDK is ${SDK_VERSION}`, { sdk: SDK_VERSION, sdk_range: adapter.manifest.sdk_range });
+      // eligibility is decided once per session, whatever mode it starts in, and every later mode change is checked
+      // against it (time.set used to bypass the lint; review H-1). A declared wall-guard site is not a game rule.
+      s.efs = adapter ? efsLint(copyDir, efsOptions(adapter.manifest, project)) : null;
+      this.checkMode(s, mode, adapter);
       s.mode = mode; s.adapter = adapter;
       // drift (ADAPTER_CONTRACT §6): the adapter was verified on one source tree; another tree makes every result "stale"
       s.conformance = !adapter ? 'none' : (adapter.manifest?.verified_source_tree_sha256 === s.copy.source_tree_sha256 ? 'verified' : 'stale');
-      const fixedFps = mode === 'realtime' && !fixed_fps ? null : project.physics_ticks_per_second;
+      const fixedFps = mode === 'realtime' && !fixed_fps ? null : quantumRate(adapter?.manifest, project);   // the adapter's quantum (CLOCK §6)
       if (runtime === 'web') {
         // the Web QA build: the session copy + res://studio/ + main_loop_type; cached by identity (T-WEB-CACHE)
         progress('qa-build', {});
@@ -177,7 +185,14 @@ export class Gateway {
         signal.throwIfAborted();
         const extra = Object.keys(fixture_env);
         if (extra.some((k) => k !== 'GAMO_STUDIO_TEST_HOOKS' && k !== 'GAMO_STUDIO_TEST_ATTACH_FRAME')) throw new StudioError('E_UNSUPPORTED', 'Web sessions take no game environment knobs (a page has no environment)', { fixture_env: extra });
-        s.native = new WebSession({ id, build: s.build, mode, fixedFps, viewport, testHooks: fixture_env.GAMO_STUDIO_TEST_HOOKS === '1', gameCommit: s.copy.source.commit });
+        // one live Web browser on this host at a time, for the session's whole life (review M-9: this host has
+        // lost its network to memory exhaustion before); its launch also takes the heavy slot, like a rendered
+        // launch. A separate 'browser' kind, so a live Web session does not block imports of other sessions.
+        const hostLease = new Lease(hostLeaseDir());
+        const br = hostLease.acquire('browser', `web-${id}`, { what: 'web session browser', home: this.home }, { limit: 1 });
+        if (!br.ok) throw new StudioError('E_SESSION', `a Web session is already running on this host (${br.busy.map((h) => h.id).join(', ')}); one browser at a time`, { busy: br.busy.map((h) => h.id) });
+        s.heavyRelease = () => { try { hostLease.release(`web-${id}`); } catch {} };
+        s.native = new WebSession({ id, build: s.build, mode, fixedFps, viewport, testHooks: fixture_env.GAMO_STUDIO_TEST_HOOKS === '1', attachFrame: fixture_env.GAMO_STUDIO_TEST_ATTACH_FRAME ?? null, gameCommit: s.copy.source.commit, ...(this.webHelloTimeoutMs ? { helloTimeoutMs: this.webHelloTimeoutMs } : {}) });
       } else {
         s.native = new NativeSession({ id, run, copyDir, runtime, viewport, extraEnv: fixture_env, gameCommit: s.copy.source.commit, mode, fixedFps, adapter: adapter?.script ?? null });
       }
@@ -187,7 +202,7 @@ export class Gateway {
       try { if (runtime !== 'native-headless') await this.#heavy(`launch-${id}`, () => s.native.start(), signal); else await s.native.start(); }
       finally { signal.removeEventListener('abort', abort); }
       signal.throwIfAborted();
-      this.lease.acquire('session', id, { run: run.id, child: { pid: s.native.pid, start: processStart(s.native.pid), marker: run.dir } });
+      if (s.native.pid) this.lease.update(id, { child: { pid: s.native.pid, start: processStart(s.native.pid), marker: run.dir } });
       const probe = await s.native.request('probe');
       s.renderer = `${probe.display_server}/${probe.rendering_driver}`;
       s.identity = buildIdentity({ copy: s.copy, engine: engineIdentity(), sdk: sdkIdentity(), adapterManifestSha256: s.adapter?.manifest_sha256 ?? null,
@@ -199,12 +214,12 @@ export class Gateway {
       // privileged grants are recorded with the session (review L9): the caller's ceiling and the fixture knobs
       fs.writeFileSync(path.join(run.dir, 'session.json'), JSON.stringify({ session: id, project: pid, identity: s.identity, launch: s.native.launch, hello: { ...s.native.hello, token: '<redacted>' }, probe,
         grants: { ceiling: ctx.ceiling ?? DEFAULT_CEILING, fixture_env: Object.keys(fixture_env) } }, null, 1));
-      s.state = 'ready'; s.native.on('exit', () => { s.state = s.native.state; this.lease.release(id); });
+      s.state = 'ready'; s.native.on('exit', () => { s.state = s.native.state; this.lease.release(id); s.heavyRelease?.(); });
       progress('ready', { pid: s.native.pid }); done();
       return { ...this.view(s), ...(s.build ? { qa_build: { key: s.build.key, cache: s.build.cache, pck_sha256: s.build.pck_sha256 } } : {}), user_data_dir: probe.user_data_dir, display_server: probe.display_server, source: s.copy.source.commit, source_tree_sha256: s.copy.source_tree_sha256 };
     } catch (e) {
       await s.native?.stop({ graceMs: 0 }).catch(() => {});
-      this.lease.release(id); s.state = stopper.signal.aborted ? 'stopped' : 'failed'; finishRun(run.dir); done();
+      this.lease.release(id); s.heavyRelease?.(); s.state = stopper.signal.aborted ? 'stopped' : 'failed'; finishRun(run.dir); done();
       if (e?.name === 'AbortError' || signal.aborted) throw new StudioError('E_CANCELLED', `session.start ${stopper.signal.aborted ? 'stopped' : 'cancelled'} during ${s.native ? 'launch' : 'preparation'}; nothing left running`, { session: id, run: run.id });
       throw e;
     }
@@ -214,7 +229,7 @@ export class Gateway {
     const s = this.#session(id);
     if (s.state === 'starting') { s.stopStart(); await s.startDone; }   // a start in progress is stopped, then reported
     const exit = s.native ? await s.native.stop() : null;
-    this.lease.release(id);
+    this.lease.release(id); s.heavyRelease?.();
     // isolation check (ADAPTER_CONTRACT §7): every game's real user dirs, changes since the session started
     const projects = discover(this.repo).projects;
     const changed = attributeChanges(watchChanges(s.watch), projects);
@@ -227,8 +242,18 @@ export class Gateway {
   }
 
   async restartSession(id, ctx) {
-    const s = this.#session(id); await this.stopSession(id).catch((e) => { if (e.code !== 'E_CHECK_FAILED') throw e; });
+    // an isolation breach found by the stop fails the restart (with the stop's report) instead of being dropped (review M-10)
+    const s = this.#session(id); await this.stopSession(id);
     return this.startSession(s.input, ctx);           // the same project, runtime, viewport, commit, mode and fixture knobs (Step 05 review)
+  }
+
+  /** May this session run in `mode`? The adapter, its manifest modes and the engine-fixed-step eligibility decide (review H-1). */
+  checkMode(s, mode, adapter = s.adapter) {
+    if (mode === 'realtime') return;
+    const pid = s.project.id;
+    if (!adapter) throw new StudioError('E_UNSUPPORTED', `${pid} has no adapter, so only realtime sessions are possible (adoption: Steps 27–30)`, { project: pid, mode });
+    if (adapter.manifest && !(adapter.manifest.modes ?? []).includes(mode)) throw new StudioError('E_UNSUPPORTED', `the ${pid} adapter does not offer ${mode} (manifest modes: ${(adapter.manifest.modes ?? []).join(', ')})`, { mode });
+    if (s.efs?.length) throw new StudioError('E_UNSUPPORTED', `${pid} is not eligible for ${mode} (CLOCK_CONTRACT §6): ${s.efs.map((f) => `${f.rule} at ${f.where}`).join('; ')}`, { findings: s.efs });
   }
 
   /** One request to the runner. Mutations are serialized per session through a bounded queue and bump the revision. */

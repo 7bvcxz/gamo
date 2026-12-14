@@ -3,6 +3,21 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 07 review fixes (#203, re-check of #201) — 2026-12-14
+
+- Independent review of Step 07: **not met** (B-1 free-running engine-fixed-step clock, H-1 lint blind
+  to scenes and bypassed by `time.set`, H-2 census blind to handlers/helpers/inner classes/scene
+  connections, H-3 a tap at the first tick after a scene change lost, H-4 Web stop-while-starting
+  crash, H-5 three tests that could not fail; 10 medium, 9 low). Step 05 re-check: met after
+  corrections. Every finding is fixed or answered: `architecture/REVIEW_STEP07.md` (resolution table,
+  the report appended unedited, archive verified 61/61).
+- Notable: the H-3 cause was measured with a runner trace — the exit's Area2D signal arrives in the
+  next iteration's physics flush, after tick 338 was committed; committed ticks that a barrier or
+  hold stops are now undone and re-applied. Realtime reports late inputs instead of hiding them.
+- New: `session.verdict`, `input.batch`, the level-2 banner hold (a hold only Studio enforces), level
+  art, seeded RNG, game-time autosave, per-home session cap, one Web browser per host.
+- Next: delta re-check of Step 07 by the same reviewer, then the Step 08 review.
+
 ## Step 08 — Universal game clock and explicit time domains (#204) — 2026-12-14
 
 - Built: exact rational speeds (1/1000x–1000x, decimals, `max`; 0 is a pause) with integer target

@@ -2,7 +2,7 @@
   "schema": "gamo-studio.adapter/1",
   "game": "gamo-studio-reference-sandbox",
   "adapter_version": "0.1.0",
-  "sdk_range": "^0.1.0",
+  "sdk_range": "^0.2.0",
   "verified_game_commit": "0000000",
   "quantum": {
     "unit": "tick",
@@ -59,6 +59,21 @@
       "consumer": "coin toast (confirmation readable at any speed)",
       "where": "scripts/toast.gd:*",
       "domain": "wall-guard"
+    },
+    {
+      "consumer": "level banner (holds game time for 0.75 s of wall time)",
+      "where": "scripts/banner.gd:*",
+      "domain": "wall-guard"
+    },
+    {
+      "consumer": "banner hold start (pauses the tree: a declared hold)",
+      "where": "scripts/main.gd:_begin_banner",
+      "domain": "game"
+    },
+    {
+      "consumer": "banner hold end (unpauses the tree)",
+      "where": "scripts/main.gd:banner_done",
+      "domain": "game"
     }
   ],
   "commands": [],
@@ -127,10 +142,31 @@
       "file": "scripts/main.gd",
       "symbol": "toast",
       "purpose": "the wall-time toast (read-only, outside the state hash)"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "banner",
+      "purpose": "hold reason banner (a wall-timed level banner; read-only)"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "sparkles",
+      "purpose": "projection: seeded RNG sparkles"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "autosaves",
+      "purpose": "projection: autosave count (game-time cadence)"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "focus_events",
+      "purpose": "projection: focus events"
     }
   ],
   "hold_reasons": [
-    "focus"
+    "focus",
+    "banner"
   ],
   "user_dirs": [
     "~/.local/share/godot/app_userdata/GAMO Studio Reference Sandbox"
@@ -139,12 +175,15 @@
     {
       "where": "scripts/main.gd:_physics_process",
       "class": "rule",
-      "note": "game clock; menu toggle on a just-pressed gesture"
+      "note": "game clock; menu toggle on a just-pressed gesture; a seeded RNG sparkle every 60 ticks; autosave every 600 ticks"
     },
     {
       "where": "scripts/main.gd:_notification",
       "class": "environment",
-      "note": "focus out/in -> hold reason focus"
+      "note": "focus out/in -> hold reason focus (environment); a focus event at the tick",
+      "hold_reasons": [
+        "focus"
+      ]
     },
     {
       "where": "scripts/main.gd:_build",
@@ -185,6 +224,67 @@
       "where": "scripts/toast.gd:show_toast",
       "class": "presentation",
       "note": "wall-guard toast: reads the monotonic wall clock when shown"
+    },
+    {
+      "where": "scripts/main.gd:_event",
+      "class": "rule",
+      "note": "records a game event stamped with the game tick (reached from every rule)"
+    },
+    {
+      "where": "scripts/main.gd:event",
+      "class": "rule",
+      "note": "the player's entry to _event"
+    },
+    {
+      "where": "scripts/main.gd:_refresh_hud",
+      "class": "presentation",
+      "note": "HUD text; counted in the projection (hud_refreshes)"
+    },
+    {
+      "where": "scripts/main.gd:_coins_needed",
+      "class": "rule",
+      "note": "exit condition"
+    },
+    {
+      "where": "scripts/main.gd:_draw",
+      "class": "presentation",
+      "note": "draws walls and the exit (static)"
+    },
+    {
+      "where": "scripts/main.gd:_autosave",
+      "class": "io",
+      "note": "autosave every 600 game ticks: game-time cadence (CLOCK §8)"
+    },
+    {
+      "where": "scripts/main.gd:_begin_banner",
+      "class": "hold",
+      "hold_reasons": [
+        "banner"
+      ],
+      "note": "level start: the game pauses its tree for the banner's wall-timed hold"
+    },
+    {
+      "where": "scripts/main.gd:banner_done",
+      "class": "hold",
+      "hold_reasons": [
+        "banner"
+      ],
+      "note": "the banner ends the hold: the game unpauses its tree"
+    },
+    {
+      "where": "scripts/banner.gd:_process",
+      "class": "wall-guard",
+      "note": "ends the banner hold after 0.75 s of wall time; runs while paused"
+    },
+    {
+      "where": "scripts/banner.gd:begin",
+      "class": "wall-guard",
+      "note": "reads the wall clock when the banner shows"
+    },
+    {
+      "where": "scripts/player.gd:_draw",
+      "class": "presentation",
+      "note": "draws the player"
     }
   ]
 }

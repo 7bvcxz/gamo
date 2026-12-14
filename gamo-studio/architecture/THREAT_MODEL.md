@@ -63,4 +63,6 @@ superseded by ADAPTER_CONTRACT §6 and §8: every result of a session on a stale
 | T-GW-ADMIT | gateway `heavy-job admission is host-wide …`, unit protocol (memory floor) |
 | T-ART-IMMUT | unit review04 `M6/L5` (write-once, read-only), gateway (tampered artifact refused) |
 | T-CLK-NODROP, T-CLK-HOLD, T-PHY-STEP | `tests/integration/slice.test.mjs` |
+| T-ADP-DRIFT (T-04) | `tests/integration/slice.test.mjs` (private repository: conform → verified/PASS, one changed line → stale/NOT-MEASURED via `session.verdict`) |
+| session token and Web bridge (T-19, Step 07 review M-4) | slice `T-ADP-ATTACH` (`token_held: false`), web `M-4, M-9` (no token in the page, no global binding, frozen entry point, a forged answer ignored). Residual, stated: game code is unsandboxed GDScript (T-02) and can reach the runner object; Studio's guarantees concern page scripts and later reads, not a hostile game |
 | T-CLK-EFF, T-CLK-DOMAIN (T-05) | `tests/integration/clock.test.mjs` (T-CLK-RATE: effective speed from executed ticks over wall; T-CLK-DOMAIN, T-CLK-SYSTIME, T-CLK-TIMESCALE, T-CLK-GUARD), `tests/unit/clock08.test.mjs` (T-CLK-LINT) |

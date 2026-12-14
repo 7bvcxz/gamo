@@ -20,6 +20,13 @@ export function register(reg) {
     output: ACK, examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', kind: 'focus', value: false, frames: 120 } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => withMeta((await sessionPort(ctx).request(inp.session, 'env.send', { kind: inp.kind, value: inp.value, tick: inp.tick !== undefined ? Number(inp.tick) : undefined, frames: inp.frames ?? 0 }, { mutation: true })).result, sessionMeta(ctx, inp.session)));
 
+  reg.register({ ...common, id: 'input.batch', version: '1.0.0', summary: 'Schedule many tick-addressed inputs in one round trip (all or none): presses, releases, taps and holds',
+    side_effect: 'input', timeout_ms: 10000, idempotent: false,
+    input: obj({ session: SID, inputs: { type: 'array', minItems: 1, maxItems: 10000, items: obj({ action: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' }, kind: { enum: ['tap', 'hold', 'press', 'release'] }, tick: TICK, hold_ticks: { type: 'integer', minimum: 1, maximum: 1000000, 'x-unit': 'ticks' } }, ['action', 'tick']) } }, ['session', 'inputs']),
+    output: { type: 'object', required: ['accepted'], properties: { accepted: { type: 'integer', 'x-unit': 'inputs' }, pending: { type: 'integer', 'x-unit': 'inputs' }, first_tick: TICK } },
+    examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', inputs: [{ action: 'dash', kind: 'tap', tick: '20' }, { action: 'move_right', kind: 'hold', tick: '30', hold_ticks: 60 }] } }], cli: { positional: ['session'] },
+  }, async (inp, ctx) => withMeta((await sessionPort(ctx).request(inp.session, 'input.batch', { inputs: inp.inputs.map((x) => ({ ...x, tick: Number(x.tick) })) }, { mutation: true })).result, sessionMeta(ctx, inp.session)));
+
   reg.register({ ...common, id: 'control.seed', version: '1.0.0', summary: 'Test-only: switch a seeded bypass (skip one rule, ignore holds or barriers, skip a tick, plant an Engine.time_scale) so a must-fail control can be shown to fail',
     side_effect: 'fixture', timeout_ms: 10000, idempotent: true,
     input: obj({ session: SID, rule: { type: 'string', pattern: '^[a-z_]{1,32}$' }, on: { type: 'boolean' }, tick: { type: 'integer', minimum: 1, 'x-unit': 'ticks' },
