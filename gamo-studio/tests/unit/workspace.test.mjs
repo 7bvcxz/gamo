@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { discover, classify } from '../../src/workspace/discover.mjs';
 import { checkInvariants } from '../../src/workspace/invariants.mjs';
-import { createRun, listRuns, cleanRuns, changedSince, provisionTemplates, attributeChanges, watchRealDirs, watchChanges, verifyRunTemplates } from '../../src/workspace/home.mjs';
+import { createRun, listRuns, cleanRuns, changedSince, provisionTemplates, attributeChanges, watchRealDirs, watchChanges, verifyRunTemplates, finishRun } from '../../src/workspace/home.mjs';
 import { spawnSync } from 'node:child_process';
 
 // make a run look as if its owner process has exited (a dead pid with a start time)
@@ -77,11 +77,11 @@ test('NEGATIVE (F-H3): I19b fails on a shared custom user dir; I5 fails on a dup
 test('the inventory carries the §7 facts: real user folders, deploy command, env knobs, Engine meta keys (F-M2)', () => {
   const root = tree({ alpha: 'Alpha', 'alpha/lab': 'Alpha Lab' });
   fs.writeFileSync(path.join(root, 'alpha', 'project.godot'), '[application]\nconfig/name="Alpha"\nconfig/use_custom_user_dir=true\nconfig/custom_user_dir_name="alpha-game"\n');
-  fs.mkdirSync(path.join(root, 'alpha', 'scripts')); fs.writeFileSync(path.join(root, 'alpha', 'scripts', 'main.gd'), 'var a = OS.get_environment("ALPHA_FIXTURE")\nEngine.set_meta("alpha_handoff", 1)\n');
+  fs.mkdirSync(path.join(root, 'alpha', 'scripts')); fs.writeFileSync(path.join(root, 'alpha', 'scripts', 'main.gd'), 'var a = OS.get_environment("ALPHA_FIXTURE")\nif OS.has_environment("ALPHA_NO_SAVE"): pass\nEngine.set_meta("alpha_handoff", 1)\n');
   fs.mkdirSync(path.join(root, 'alpha', 'lab', 'tools'), { recursive: true }); fs.writeFileSync(path.join(root, 'alpha', 'lab', 'tools', 'deploy.sh'), '#!/bin/sh\n');
   fs.writeFileSync(path.join(root, 'alpha', 'lab', 'lab.gd'), 'var b = OS.get_environment("LAB_ONLY")\n');
   const by = Object.fromEntries(discover(root).projects.map((p) => [p.id, p]));
-  assert.deepEqual([by.alpha.user_dirs, by.alpha.deploy, by.alpha.env_knobs, by.alpha.engine_meta_keys], [['~/.local/share/alpha-game'], './deploy-web.sh alpha', ['ALPHA_FIXTURE'], ['alpha_handoff']]);
+  assert.deepEqual([by.alpha.user_dirs, by.alpha.deploy, by.alpha.env_knobs, by.alpha.engine_meta_keys], [['~/.local/share/alpha-game'], './deploy-web.sh alpha', ['ALPHA_FIXTURE', 'ALPHA_NO_SAVE'], ['alpha_handoff']]);
   assert.deepEqual([by['alpha-lab'].user_dirs, by['alpha-lab'].deploy, by['alpha-lab'].env_knobs], [['~/.local/share/godot/app_userdata/Alpha Lab'], 'alpha/lab/tools/deploy.sh', ['LAB_ONLY']]);
 });
 
@@ -230,3 +230,12 @@ test('the inventory hash depends only on the tree: equal for two copies at diffe
   const c = tree(spec); fs.writeFileSync(path.join(c, 'beta', 'project.godot'), '[application]\nconfig/name="Beta 2"\n');
   assert.notEqual(discover(c).inventory_sha256, a.inventory_sha256);
 });
+
+test('Step 03 delta N-3: a run its (still living) owner marked finished can be cleaned', () => {
+  const home = tmp('gs-home-');
+  const a = createRun({ home, kind: 'test', templates: false }); const b = createRun({ home, kind: 'test', templates: false });
+  finishRun(a.dir);
+  const res = cleanRuns({ home, keepLast: 0 });
+  assert.deepEqual([res.removed, res.skipped_live], [[a.id], [b.id]]);
+});
+

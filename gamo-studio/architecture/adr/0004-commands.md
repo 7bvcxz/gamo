@@ -6,7 +6,7 @@ architecture (#196, #200).
 
 **Decision.**
 - Each command is a declarative definition (`id`, `version`, `summary`, `input`/`output` JSON
-  Schema (2020-12 subset), `examples`, `side_effect`, `permission`, `requires`, `timeout_ms`,
+  Schema (2020-12 subset), `examples`, `side_effect` (the permission tier), `requires`, `timeout_ms`,
   `cancellable`, `idempotent`, `revisioned`, `errors`, `artifacts`) plus a handler. Game-specific
   commands are declared **once**, in the adapter's static manifest (`studio.json`), with the same
   shape, namespaced `game.<id>.*`, so `registry.describe` works without a running session; the
@@ -80,3 +80,34 @@ Implemented in `src/registry/registry.mjs`, `src/core/{wirejson,artifacts,int64,
   yet; when they come they are held to the same import rule, so a GUI-only action cannot exist.
 - **Not yet:** the envelope's `env.renderer` is set by session commands (Step 05); commands without
   a runtime carry load and memory only.
+
+## Addendum 2 — rules added after the Step 04 review (2026-12-14)
+
+Details and the finding behind each rule: `REVIEW_STEP04.md`. Tests: `tests/unit/review04.test.mjs`.
+
+- **Definitions.** Input is `type: "object"`; every input object is closed, a typed map, or carries
+  `x-open: "<reason>"`; every input property is typed; `$ref`, `$defs`, `definitions`,
+  `patternProperties`, `$dynamicRef` are not allowed; numeric enums and consts need units; every
+  command that is not `read` states `idempotent`.
+- **Idempotency and retry.** `idempotent: true` means repeating the command with the same input
+  changes nothing more. A client may retry an idempotent command after `E_TIMEOUT` or a lost
+  connection; it must not blindly retry a non-idempotent one — it reads the state first
+  (`session.list`, `run.list`, `job.get`).
+- **Errors.** A handler may fail only with the codes it declares or the registry-level codes
+  (`E_SCHEMA`, `E_UNKNOWN_COMMAND`, `E_PERMISSION`, `E_UNSUPPORTED`, `E_VERSION`, `E_TIMEOUT`,
+  `E_CANCELLED`, `E_INTERNAL`); anything else is reported as `E_INTERNAL` with the original code.
+  Client values that cannot travel as JSON are `E_SCHEMA`. The client's registry version is checked
+  before the command lookup.
+- **Cancellation (revised).** After a cancel of a cancellable command the registry waits up to 5 s
+  for the handler to stop and reports `handler_stopped` as observed. A pre-aborted signal is
+  honoured. Synchronous work cannot be pre-empted: a result that arrives past the timeout is kept
+  and carries a warning.
+- **Nested calls.** Handlers see a read-only view of the registry and call other commands only
+  through `ctx.invoke`, bounded by the caller's ceiling and a depth of 4.
+- **Envelope.** `env.renderer` is always present (`none` without a runtime). Artifact descriptors
+  require `id = sha256:<hex>`, the run id, a media type and a relative path without `..`; the
+  registry checks the id against the hash and the run against the envelope's.
+- **Game manifests.** A manifest whose commands fail registration registers none and is reported;
+  a command's `level` fixes its minimum side effect (fixture → fixture, authoring → authoring,
+  read → read, action/gesture → input or control).
+

@@ -31,10 +31,10 @@ export function register(reg) {
 
   reg.register({
     id: 'run.create', version: '1.0.0', capability: 'runs', summary: 'Create an isolated run directory with private data homes and a manifest',
-    side_effect: 'control', timeout_ms: 10000,
+    side_effect: 'control', timeout_ms: 10000, idempotent: false,
     input: obj({ kind: { type: 'string', pattern: '^[a-z]{1,16}$' } }), output: obj({ id: { type: 'string' }, dir: { type: 'string' } }, ['id', 'dir']),
     examples: [{ input: { kind: 'qa' } }],
-  }, (inp) => { const r = createRun({ kind: inp.kind ?? 'run' }); return { id: r.id, dir: r.dir }; });
+  }, (inp) => { const r = createRun({ kind: inp.kind ?? 'run' }); return withMeta({ id: r.id, dir: r.dir }, { run: r.id }); });
 
   reg.register({
     id: 'run.list', version: '1.0.0', capability: 'runs', summary: 'List runs in the Studio home with their size and creation time',
@@ -45,7 +45,7 @@ export function register(reg) {
 
   reg.register({
     id: 'run.clean', version: '1.0.0', capability: 'runs', summary: 'Delete runs by age, by count kept, or oldest-first down to a size budget',
-    side_effect: 'destructive', timeout_ms: 120000, cancellable: false, dry_run: true,
+    side_effect: 'destructive', timeout_ms: 120000, cancellable: false, dry_run: true, idempotent: true,
     input: { ...obj({ older_than_days: { type: 'number', minimum: 0 }, keep_last: { type: 'integer', minimum: 0, 'x-unit': 'runs' }, max_mb: { type: 'number', minimum: 0 }, dry_run: { type: 'boolean' } }), anyOf: [{ required: ['older_than_days'] }, { required: ['keep_last'] }, { required: ['max_mb'] }] },
     output: obj({ removed: { type: 'array', items: { type: 'string' } }, kept: { type: 'integer', 'x-unit': 'runs' }, skipped_live: { type: 'array', items: { type: 'string' }, description: 'runs whose owner process is alive; never removed' }, dryRun: { type: 'boolean' } }, ['removed', 'kept', 'skipped_live', 'dryRun']),
     examples: [{ input: { keep_last: 20, dry_run: true }, cli: 'gstudio run.clean --keep-last 20 --dry-run --allow destructive' }],
@@ -53,7 +53,7 @@ export function register(reg) {
 
   reg.register({
     id: 'workspace.snapshot', version: '1.0.0', capability: 'workspace', summary: 'Write the inventory (with invariants) and the doctor report into a run as hashed artifacts',
-    side_effect: 'capture', timeout_ms: 180000, cancellable: false, errors: ['E_SESSION'],
+    side_effect: 'capture', timeout_ms: 180000, cancellable: false, idempotent: false, artifacts: ['inventory', 'doctor-report'], errors: ['E_SESSION', 'E_PATH'],
     input: obj({ run: { type: 'string', pattern: RUN_ID_RE.source, description: 'an existing run in the Studio home; omitted: a new run of kind "snapshot"' } }),
     output: obj({ run: { type: 'string' }, inventory_sha256: { type: 'string' }, doctor_status: { enum: ['pass', 'warn', 'fail'] }, files: { type: 'array', items: { type: 'string' } } }, ['run', 'inventory_sha256', 'doctor_status', 'files']),
     examples: [{ input: {}, cli: 'gstudio workspace.snapshot' }],
@@ -65,7 +65,12 @@ export function register(reg) {
     fs.mkdirSync(out, { recursive: true });
     const inv = discover(REPO_ROOT); const invariants = await checkInvariants(REPO_ROOT, inv); const doc = await doctor();
     const files = [['inventory.json', { ...inv, invariants }, 'inventory'], ['doctor.json', doc, 'doctor-report']];
-    const artifacts = files.map(([name, value, kind]) => { const f = path.join(out, name); if (fs.existsSync(f)) throw new StudioError('E_SESSION', `artifact exists (write-once): ${f}`); fs.writeFileSync(f, JSON.stringify(value, null, 1) + '\n', { flag: 'wx' }); return describeArtifact(f, { runDir: dir, runId: id, kind }); });
+    const artifacts = files.map(([name, value, kind]) => {
+      const f = path.join(out, name);
+      try { fs.writeFileSync(f, JSON.stringify(value, null, 1) + '\n', { flag: 'wx', mode: 0o444 }); }        // write-once: the O_EXCL open is the guarantee
+      catch (e) { if (e.code === 'EEXIST') throw new StudioError('E_PATH', `artifact exists (write-once): ${path.relative(dir, f)}`, { path: path.relative(dir, f) }); throw e; }
+      return describeArtifact(f, { runDir: dir, runId: id, kind });
+    });
     return withMeta({ run: id, inventory_sha256: inv.inventory_sha256, doctor_status: doc.status, files: artifacts.map((a) => a.path) }, { artifacts, run: id });
   });
 }

@@ -66,29 +66,38 @@
     "quantum": {
       "type": "object",
       "required": [
-        "num",
-        "den",
-        "unit"
+        "unit",
+        "value"
       ],
       "additionalProperties": false,
       "properties": {
-        "num": {
-          "type": "integer",
-          "minimum": 1
-        },
-        "den": {
-          "type": "integer",
-          "minimum": 1
-        },
         "unit": {
           "enum": [
             "tick",
             "ms",
             "dt"
           ]
+        },
+        "value": {
+          "type": "object",
+          "required": [
+            "num",
+            "den"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "num": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "den": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
         }
       },
-      "description": "the adapter manifest's quantum, copied: unit and value as in contracts/studio-manifest.schema.json"
+      "description": "the adapter manifest's quantum, copied unchanged (same shape as contracts/studio-manifest.schema.json; Step 04 review L8)"
     },
     "platform": {
       "enum": [

@@ -84,7 +84,7 @@ test('dry runs: a command that supports it changes nothing; one that does not is
 
 test('batches: deterministic order, stop and continue policies, budget, no nested batch, no raised permission', async () => {
   const r = new Registry(); const order = [];
-  const def = (id, side = 'read') => ({ id, version: '1.0.0', capability: 'test', summary: `test command ${id} for batches`, side_effect: side, timeout_ms: 5000, ...(side === 'destructive' ? { dry_run: true } : {}), input: { type: 'object', additionalProperties: false, properties: { fail: { type: 'boolean' }, wait_ms: { type: 'integer' } } }, output: { type: 'object' }, examples: [{ input: {} }] });
+  const def = (id, side = 'read') => ({ id, version: '1.0.0', capability: 'test', summary: `test command ${id} for batches`, side_effect: side, timeout_ms: 5000, ...(side === 'destructive' ? { dry_run: true, idempotent: true } : {}), input: { type: 'object', additionalProperties: false, properties: { fail: { type: 'boolean' }, wait_ms: { type: 'integer' } } }, output: { type: 'object' }, examples: [{ input: {} }] });
   for (const id of ['t.a', 't.b', 't.c']) r.register(def(id), async (i) => { if (i.wait_ms) await new Promise((ok) => setTimeout(ok, i.wait_ms)); order.push(id); if (i.fail) throw new Error('boom'); return {}; });
   r.register(def('t.d', 'destructive'), () => ({}));
   batch.register(r);

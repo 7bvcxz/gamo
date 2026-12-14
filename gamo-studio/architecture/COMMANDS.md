@@ -87,7 +87,7 @@ gstudio doctor.run
 
 Start the gateway daemon that holds sessions and jobs (Unix socket, owner-only); no-op if running.
 
-side effect **control** · timeout 20000 ms
+side effect **control** · timeout 20000 ms · idempotent
 
 No input.
 
@@ -113,7 +113,7 @@ gstudio daemon.status
 
 Stop every session of the gateway daemon and the daemon itself.
 
-side effect **control** · timeout 60000 ms
+side effect **control** · timeout 60000 ms · idempotent
 
 No input.
 
@@ -127,7 +127,7 @@ gstudio daemon.stop
 
 Ask a running job to stop; cancellable commands stop and clean up, others run to completion.
 
-side effect **control** · timeout 5000 ms · runs in the daemon
+side effect **control** · timeout 5000 ms · idempotent · runs in the daemon
 
 | Input | Type | Required | Description |
 |---|---|---|---|
@@ -231,6 +231,8 @@ side effect **read** · timeout 30000 ms · idempotent
 |---|---|---|---|
 | `--game` | string |  |  |
 
+Errors: `E_UNSUPPORTED`.
+
 ```
 gstudio capabilities.get
 gstudio capabilities.get --game quadrillion-corn
@@ -254,11 +256,15 @@ gstudio registry.describe registry.list
 
 ### `registry.export` (v1.0.0)
 
-Every definition, the error codes and the registry version as one document.
+The whole registry as one document: definitions, error and exit codes, side-effect classes, default ceiling, envelope schema, compatibility policy.
 
 side effect **read** · timeout 5000 ms · idempotent
 
 No input.
+
+```
+gstudio registry.export
+```
 
 ### `registry.list` (v1.0.0)
 
@@ -276,13 +282,25 @@ side effect **read** · timeout 5000 ms · idempotent
 gstudio registry.list
 ```
 
+### `studio.version` (v1.0.0)
+
+Studio, registry and protocol versions, and the Node runtime and platform.
+
+side effect **read** · timeout 5000 ms · idempotent
+
+No input.
+
+```
+gstudio --version
+```
+
 ## runs
 
 ### `run.clean` (v1.0.0)
 
 Delete runs by age, by count kept, or oldest-first down to a size budget.
 
-side effect **destructive** · timeout 120000 ms · dry run
+side effect **destructive** · timeout 120000 ms · idempotent · dry run
 
 | Input | Type | Required | Description |
 |---|---|---|---|
@@ -337,7 +355,7 @@ side effect **read** · timeout 5000 ms · idempotent · runs in the daemon
 |---|---|---|---|
 | `--session` | string | yes |  |
 
-Errors: `E_SESSION`.
+Errors: `E_SESSION`, `E_RUNTIME`.
 
 ### `session.list` (v1.0.0)
 
@@ -347,7 +365,7 @@ side effect **read** · timeout 5000 ms · idempotent · runs in the daemon
 
 No input.
 
-Errors: `E_SESSION`.
+Errors: `E_SESSION`, `E_RUNTIME`.
 
 ### `session.ping` (v1.0.0)
 
@@ -360,7 +378,7 @@ side effect **read** · timeout 60000 ms · idempotent · runs in the daemon
 | `--session` | string | yes |  |
 | `--count` | integer [pings] |  |  |
 
-Errors: `E_SESSION`.
+Errors: `E_SESSION`, `E_RUNTIME`.
 
 ### `session.probe` (v1.0.0)
 
@@ -372,7 +390,7 @@ side effect **read** · timeout 10000 ms · idempotent · runs in the daemon
 |---|---|---|---|
 | `--session` | string | yes |  |
 
-Errors: `E_SESSION`.
+Errors: `E_SESSION`, `E_RUNTIME`.
 
 ### `session.restart` (v1.0.0)
 
@@ -384,7 +402,7 @@ side effect **control** · timeout 300000 ms · cancellable · runs in the daemo
 |---|---|---|---|
 | `--session` | string | yes |  |
 
-Errors: `E_SESSION`, `E_RUNTIME`, `E_CANCELLED`.
+Errors: `E_SESSION`, `E_RUNTIME`, `E_CANCELLED`, `E_UNSUPPORTED`, `E_PERMISSION`.
 
 ### `session.start` (v1.0.0)
 
@@ -411,13 +429,13 @@ gstudio session.start --project gamo-studio-reference-sandbox
 
 Stop a session (runner quits; the process group is killed if it does not) and check every real user folder.
 
-side effect **control** · timeout 30000 ms · runs in the daemon
+side effect **control** · timeout 30000 ms · idempotent · runs in the daemon
 
 | Input | Type | Required | Description |
 |---|---|---|---|
 | `--session` | string | yes |  |
 
-Errors: `E_SESSION`.
+Errors: `E_SESSION`, `E_RUNTIME`.
 
 ## workspace
 
@@ -445,7 +463,7 @@ side effect **capture** · timeout 180000 ms
 |---|---|---|---|
 | `--run` | string |  | an existing run in the Studio home; omitted: a new run of kind "snapshot" |
 
-Errors: `E_SESSION`.
+Errors: `E_SESSION`, `E_PATH`.
 
 ```
 gstudio workspace.snapshot

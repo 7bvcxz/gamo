@@ -32,7 +32,8 @@ test('T-GW-RT: a real round trip to the reference runtime; native p95 <= 20 ms; 
   const ping = ok(await g.invoke('session.ping', { session: s.session, count: 300 }));
   t.diagnostic(`headless ping p50 ${ping.p50_ms} ms, p95 ${ping.p95_ms} ms, max ${ping.max_ms} ms`);
   assert.ok(ping.p95_ms <= 20, `p95 ${ping.p95_ms} ms`);
-  const probe = ok(await g.invoke('session.probe', { session: s.session }));
+  const pe = await g.invoke('session.probe', { session: s.session }); const probe = ok(pe);
+  assert.equal(pe.env.renderer, `${probe.display_server}/${probe.rendering_driver}`, 'a runtime-bound command names its renderer (review 04 M3)');
   assert.equal(probe.scene, 'res://main.tscn'); assert.equal(probe.display_server, 'headless'); assert.ok(BigInt(probe.frames) > 0n);
   const fsj = JSON.parse(fs.readFileSync(path.join(g.home, 'runs', s.session, 'session.json'), 'utf8'));
   assert.equal(fsj.identity.identity_sha256, s.identity_sha256); assert.equal(fsj.hello.token, '<redacted>');
@@ -54,7 +55,8 @@ test('rendered session: an in-engine frame capture becomes a verified artifact; 
   const runDir = path.join(g.home, 'runs', s.session);
   fs.symlinkSync('/etc/hostname', path.join(runDir, 'artifacts', 'frames', 'evil.png'));
   for (const [p, code] of [['../../../etc/passwd', 'E_PATH'], ['/etc/passwd', 'E_PATH'], ['artifacts/frames/evil.png', 'E_PATH'], ['artifacts/frames/none.png', 'E_SESSION']]) assert.equal((await g.invoke('artifact.get', { run: s.session, path: p })).error.code, code, p);
-  fs.appendFileSync(path.join(runDir, c.path), 'tampered');
+  assert.equal(fs.statSync(path.join(runDir, c.path)).mode & 0o222, 0, 'the frame artifact is read-only');
+  fs.chmodSync(path.join(runDir, c.path), 0o644); fs.appendFileSync(path.join(runDir, c.path), 'tampered');   // a same-user process can still chmod
   assert.equal((await g.invoke('artifact.get', { run: s.session, path: c.path, sha256: c.sha256 })).error.code, 'E_CHECK_FAILED');
   ok(await g.invoke('session.stop', { session: s.session }));
   assert.deepEqual(groupMembers(s.pid), [], 'Godot, xvfb-run and Xvfb are gone');
@@ -148,17 +150,21 @@ test('denied fixture access and the child environment allowlist', async () => {
 });
 
 test('heavy-job admission is host-wide: a second gateway waits for the slot another process holds, and gives up with E_SESSION after its bound', async () => {
-  const home = tmp('gs-gw-lease-');
-  const holder = spawn('sleep', ['3'], { stdio: 'ignore' });
-  const g1 = gateway(home); g1.lease.acquire('heavy', 'held-by-another-process', {}, { pid: holder.pid });
-  const t0 = Date.now(); const s = ok(await g1.invoke('session.start', { project: SANDBOX }));
-  assert.ok(Date.now() - t0 >= 2000, `started after ${Date.now() - t0} ms — did not wait for the slot`);
-  ok(await g1.invoke('session.stop', { session: s.session }));
-  const holder2 = spawn('sleep', ['5'], { stdio: 'ignore' });
-  const g2 = new Gateway({ registry: buildRegistry(), home, heavyWaitMs: 500 }); gws.push(g2);
-  g2.lease.acquire('heavy', 'held-again', {}, { pid: holder2.pid });
-  assert.equal((await g2.invoke('session.start', { project: SANDBOX })).error.code, 'E_SESSION');
-  holder2.kill();
+  const hostDir = tmp('gs-host-lease-'); const prev = process.env.GAMO_STUDIO_HOST_LEASE; process.env.GAMO_STUDIO_HOST_LEASE = hostDir;
+  try {
+    const { Lease } = await import('../../src/workspace/lease.mjs');
+    const holder = spawn('sleep', ['3'], { stdio: 'ignore' });
+    new Lease(hostDir).acquire('heavy', 'held-by-another-process', {}, { pid: holder.pid });
+    const g1 = gateway(tmp('gs-gw-lease-'));                  // a different Studio home: the slot is host-wide anyway
+    const t0 = Date.now(); const s = ok(await g1.invoke('session.start', { project: SANDBOX }));
+    assert.ok(Date.now() - t0 >= 2000, `started after ${Date.now() - t0} ms — did not wait for the slot`);
+    ok(await g1.invoke('session.stop', { session: s.session }));
+    const holder2 = spawn('sleep', ['5'], { stdio: 'ignore' });
+    new Lease(hostDir).acquire('heavy', 'held-again', {}, { pid: holder2.pid });
+    const g2 = new Gateway({ registry: buildRegistry(), home: tmp('gs-gw-lease2-'), heavyWaitMs: 500 }); gws.push(g2);
+    assert.equal((await g2.invoke('session.start', { project: SANDBOX })).error.code, 'E_SESSION');
+    holder2.kill();
+  } finally { if (prev === undefined) delete process.env.GAMO_STUDIO_HOST_LEASE; else process.env.GAMO_STUDIO_HOST_LEASE = prev; }
 });
 
 test('a recycled pid is never killed by reaping: identity is pid AND start time', async () => {

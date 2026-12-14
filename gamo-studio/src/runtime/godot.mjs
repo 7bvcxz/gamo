@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { runProcess, gameEnv } from '../core/proc.mjs';
 import { verifyRunTemplates } from '../workspace/home.mjs';
+import { withHeavySlot } from '../workspace/lease.mjs';
 
 const GODOT = () => process.env.GODOT || 'godot';
 
@@ -20,24 +21,30 @@ export function scanLog(file) {
   };
 }
 
+/** A Godot step passes only with exit 0, no timeout, no SCRIPT ERROR, no engine ERROR and — unless allowed — no leak (root AGENTS lessons). */
+export function judge(res, scan, { allowLeaks = false } = {}) {
+  return res.code === 0 && !res.timedOut && scan.script_errors === 0 && scan.engine_errors === 0 && (allowLeaks || scan.leaks === 0);
+}
+
 async function godot(run, name, args, { timeoutMs = 600000, extraEnv = {}, allowLeaks = false } = {}) {
   const log = path.join(run.logs, `${name}.log`);
   const res = await runProcess(GODOT(), args, { env: gameEnv(run, extraEnv), stdoutFile: log, timeoutMs });
   const scan = scanLog(log);
-  // leak warnings fail like errors (root AGENTS lessons); a caller running a game known to leak passes allowLeaks
-  const ok = res.code === 0 && !res.timedOut && scan.script_errors === 0 && scan.engine_errors === 0 && (allowLeaks || scan.leaks === 0);
+  const ok = judge(res, scan, { allowLeaks });
   return { step: name, ok, exit_code: res.code, timed_out: res.timedOut, wall_ms: res.wallMs, log, ...scan };
 }
 
-export const importProject = (run, dir) => godot(run, 'import', ['--headless', '--path', dir, '--import']);
+// imports and exports take the host-wide heavy slot unless the caller already holds it ({ heavy: false }) — Step 03 review F-L8
+const heavy = (name, fn, opts) => (opts?.heavy === false ? fn() : withHeavySlot(name, fn));
+export const importProject = (run, dir, opts = {}) => heavy('import', () => godot(run, 'import', ['--headless', '--path', dir, '--import']), opts);
 export const editorLoad = (run, dir) => godot(run, 'editor_load', ['--headless', '--path', dir, '--editor', '--quit']);
 export const runHeadless = (run, dir, { frames = 120, name = 'run_headless', script = null, extraEnv = {} } = {}) =>
   godot(run, name, ['--headless', '--path', dir, '--quit-after', String(frames), ...(script ? ['--script', script] : [])], { extraEnv });
-export async function exportWeb(run, dir, outDir, { preset = 'Web', release = true } = {}) {
+export async function exportWeb(run, dir, outDir, { preset = 'Web', release = true, heavy: h } = {}) {
   const tpl = verifyRunTemplates(run);            // immediately before the export (review F-B1)
   if (!tpl.ok) return { step: 'export_web', ok: false, templates: tpl, first_error: tpl.reason };
   fs.mkdirSync(outDir, { recursive: true });
-  const r = await godot(run, 'export_web', ['--headless', '--path', dir, release ? '--export-release' : '--export-debug', preset, path.join(outDir, 'index.html')]);
+  const r = await heavy('export', () => godot(run, 'export_web', ['--headless', '--path', dir, release ? '--export-release' : '--export-debug', preset, path.join(outDir, 'index.html')]), { heavy: h });
   const pck = path.join(outDir, 'index.pck');
   return { ...r, ok: r.ok && fs.existsSync(pck), pck: fs.existsSync(pck) ? pck : null, pck_bytes: fs.existsSync(pck) ? fs.statSync(pck).size : null };
 }

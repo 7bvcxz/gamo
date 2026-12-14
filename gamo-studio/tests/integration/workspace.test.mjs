@@ -93,4 +93,6 @@ test('reference sandbox: clean import, editor load, headless run, Web export (re
   assert.ok(!fs.existsSync(path.join(os.homedir(), '.local', 'share', 'godot', 'app_userdata', 'GAMO Studio Reference Sandbox')), 'the sandbox never has a real user folder');
   // positive proof the redirect was in effect: Godot created the project's user folder in the private home
   assert.ok(fs.existsSync(path.join(run.env.data, 'godot', 'app_userdata', 'GAMO Studio Reference Sandbox')), 'the private data home was not used');
+  // the editor writes its settings into the CONFIG home: positive proof that this redirect held too (Step 03 delta N-1)
+  assert.ok(fs.readdirSync(path.join(run.env.config, 'godot')).some((f) => f.startsWith('editor_settings')), 'the private config home was not used');
 });

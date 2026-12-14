@@ -63,3 +63,16 @@ test('F-L2: the loopback file server confines by path segment and answers a malf
     assert.equal(await get('/index.html'), 200, 'the server is still alive');
   } finally { await srv.close(); }
 });
+
+test('F-L3: a Godot step with exit 0 still fails on a SCRIPT ERROR, an engine ERROR or a leak (unless leaks are allowed)', async () => {
+  const { scanLog, judge } = await import('../../src/runtime/godot.mjs');
+  const d = tmp('gs-log-'); const log = (t) => { const f = path.join(d, `${Math.random()}.log`); fs.writeFileSync(f, t); return scanLog(f); };
+  const res = { code: 0, timedOut: false };
+  assert.equal(judge(res, log('all good\n')), true);
+  assert.equal(judge(res, log('SCRIPT ERROR: x\n')), false);
+  assert.equal(judge(res, log('ERROR: something broke\n')), false);
+  assert.equal(judge(res, log('WARNING: ObjectDB instances leaked at exit\n')), false);
+  assert.equal(judge(res, log('ERROR: 2 resources still in use at exit\n'), { allowLeaks: true }), true);
+  assert.equal(judge({ code: 0, timedOut: true }, log('')), false);
+});
+

@@ -303,3 +303,160 @@ reverse), I3 and I19b. Assert the specific ids. Delete I1b or make it meaningful
 `probes/` (probe sources and their outputs), `runs-log/` (load records, test outputs, real-dir
 snapshots), `acceptance_93a9afd7/` (my run of the acceptance script). Checksums are in
 `SHA256SUMS`. The worktree, temporary homes and scratch were removed after the review.
+
+## Delta re-check of the fixes (same reviewer; unedited, SHA-256 `abc3325ed1f1271915974c81e385f964461e8dbfa321797da58d4af4fc167367`)
+
+Verdict: **"Step 03 acceptance met after listed non-blocking corrections"** (17 resolved, F-M2 and
+F-L3 partly, F-M4 and F-L4 resolved-but-wrong, F-L8 deferral to Step 05 accepted; new N-1…N-3).
+Archive: `~/Workspace/gamo-studio-artifacts/step03/delta/` (verified copy). Corrections, all with
+tests (unit 96, integration 19 pass at the commit that carries them):
+
+| Item | Correction |
+|---|---|
+| F-M2 partly (knob scan missed `has_environment`) | the scan matches `get_environment` and `has_environment`; test extended |
+| F-L3 partly (leak rule untested) | `judge()` exported and unit-tested: exit 0 with a SCRIPT ERROR, an engine ERROR or a leak fails; leaks pass only with `allowLeaks` |
+| N-1 (relaxed real-folder check missed a CONFIG leak) | positive proof added: the editor's settings must appear in the run's private CONFIG home (as the data home already had) |
+| N-2 (checksums written before the last writes) | `clean_checkout.sh` computes its verdict first and writes `SHA256SUMS` last, also on failure |
+| N-3 (a long-lived owner could never clean its runs) | `finishRun` marks a run finished; the gateway finishes a session's run on stop or failed start; finished runs are cleanable whoever owns them (test) |
+| F-L8 (accepted for Step 05) | a host-wide heavy slot (`~/.local/state/gamo-studio-host`, independent of `GAMO_STUDIO_HOME`) with a memory floor: imports and exports take it, browsers hold it until closed, the gateway's session imports take it; the integration tests run through it |
+
+# Delta re-check: GAMO Studio Step 03 fixes, commit 3f3cecc2
+
+Reviewer: the same fresh context that wrote the Step 03 review (`../step03/REVIEW.md`,
+SHA-256 `9a77d5e9…`). Re-check date: 2026-12-14 (UTC).
+
+What I reviewed: commit `3f3cecc2`, from my own clean detached worktree at
+`step03-delta/gamo`. I removed that worktree afterwards. I did not read the designer's live worktree.
+
+What the commit touches: the diff `93a9afd7..3f3cecc2` changes only `gamo-studio/` (20 files).
+
+Coordinator's statement checked: the report appended to
+`architecture/REVIEW_STEP03.md` is byte-identical to my report (I extracted it and ran `diff`;
+SHA-256 `9a77d5e9…`).
+
+## Verdict
+
+**Step 03 acceptance: met after listed non-blocking corrections.**
+
+The BLOCKER and all three HIGH findings are resolved. I verified each one with my original probe
+and with a mutation that the new tests catch. The exit criteria are now met:
+- T-ISO-TPL holds through a run's own link.
+- T-PROV-002 holds, including the dirty-copy path.
+- T-ISO-HOME and T-ISO-CROSS hold.
+- The invariants each have a failing control.
+- Doctor reports the binary hash, the templates and the Playwright pin, and fails for the right
+  reason.
+
+What remains is one MEDIUM regression and one MEDIUM partial fix. Neither weakens the
+clean-checkout acceptance, whose content snapshot still catches both:
+- N-1: introduced by the F-L4 relaxation;
+- F-M2: partly fixed.
+
+There are also LOW items. All are listed below.
+
+## What I ran
+
+All runs are under `step03-delta/`, with `GAMO_STUDIO_HOME=step03-delta/home`. I recorded the
+load in `runs-log/load_*.txt`:
+- load average 1.0–4.6;
+- MemAvailable 15.7–16.1 GB;
+- swap full, as before;
+- one heavy job at a time.
+
+| Run | Result |
+|---|---|
+| `bootstrap.sh` | exit 0, doctor 19/19 pass |
+| `npm test` | 49/49 |
+| `npm run test:integration` with real-folder content snapshots before and after | 5/5. Real folders unchanged (150 files). Nothing new under the real `$HOME` from Studio (only other sessions' files) |
+| `tools/acceptance/clean_checkout.sh 3f3cecc2 acceptance_3f3cecc2` | exit 0. Inventory `cb9f05bd…` twice, the same as the designer's. **`sha256sum -c SHA256SUMS` fails on `steps.txt`** (N-2) |
+| My original probes, re-run unchanged or adapted to the new API | see table |
+| `probes/mutations_delta.py`: 18 mutations, each reverting or neutralising one fix | 16 caught. 2 survive (F-H1 content check, F-L3 leak logic) |
+| Two fresh session copies, each in its own Studio home, imported from scratch and exported (`p_repro.mjs`) | identical packs, `e6ed35eb360c0a8d…` (the designer's hash). 0 leaks |
+| Seeded leak of `XDG_CONFIG_HOME` into a fake real config home (`runs-log/mut_config_leak.out`) | **the integration test passes** (N-1) |
+
+Designer's evidence:
+- `fix_mutations.SHA256SUMS` verifies.
+- `revert_mutations.json` reports 14/14 caught; my own mutations agree on those 14.
+- `clean_checkout_3f3cecc2/SHA256SUMS` **fails for `steps.txt`** (N-2).
+
+## Each finding
+
+| Finding | Status | Evidence |
+|---|---|---|
+| F-B1 templates replaceable through the link | **RESOLVED** | `p1_p2_p3.out` P3: rename through the link → `EACCES`, root mode 555, template intact. Mutations "parent left writable" and "verifyRunTemplates always ok" are both caught. `verifyRunTemplates` runs before every `exportWeb`. Run cleanup leaves the shared toolchain at 555 (`p_misc.out` b) |
+| F-H1 dirty patch dropped inside a repo | **RESOLVED** | `p4_dirty_in_repo.out`: `DIRTY EDIT` both outside and inside a repo. `p_misc.out` a: destination directly in a repo root also works. Old M12 and the "ceiling removed" mutation are both caught. *Residual LOW:* the content-verification net is never exercised — removing it fails no test |
+| F-H2 deleted root missed | **RESOLVED** | `p1_watch.out`: a deleted Corn root, a deleted Godot data root and a root replaced by an empty dir are all reported. The mutation is caught. *Residual LOW:* the old `changedSince(dirs, since)` form is still exported with the old blind spot. Only tests call it, but it is a footgun; make `existedBefore` mandatory or stop exporting it |
+| F-H3 invariants without failing controls | **RESOLVED** | I2, I3, I19b, I5 and I4 neutralised: each is caught by its own negative test (`mutations_delta.out`). I1b removed |
+| F-M1 doctor false pass | **RESOLVED** | `p_doctor_xdgcache.out`: with an empty `XDG_CACHE_HOME`, doctor exits 1 because `chromium_exists:false`. The default environment passes and finds both executables |
+| F-M2 §7 manifest fields | **PARTLY** | Added `user_dirs`, `deploy` (including `momonium/experiments/tools/deploy.sh`), `env_knobs` and `engine_meta_keys`. But the scan only matches `get_environment`, so **Corn lists only `QC_LOCALE`**. It misses `QC_NO_SAVE` and `QC_FIXTURE` (`quadrillion-corn/scripts/Main.gd:43,88`, read with `OS.has_environment`). Those are the two knobs §7 names, and the fixture knob is the one C-23 is about. Add `has_environment` to the scan (`discover.mjs:51`) and test it with Corn's real knobs (MEDIUM) |
+| F-M3 dangling symlink | **RESOLVED** | P2: `E_PATH`, nothing written outside. `..foo` is accepted (unit test). The mutation is caught |
+| F-M4 inventories not compared | **RESOLVED-BUT-WRONG** | The comparison works: equal hashes, and the script fails on a difference. But it appends to `steps.txt` *after* `SHA256SUMS` is written (`clean_checkout.sh:41` vs `:48-49`), so every evidence folder fails its own checksum (N-2) |
+| F-M5 live runs deleted | **RESOLVED** (new design issue N-3) | `p8_p15_p17.out` P15: the live run is skipped and still exists. The mutation is caught |
+| F-M6 tracked dirty race, stale stage | **RESOLVED** | `p_stale_stage.out`: only `project.godot` is copied. The unit test covers a tracked file changing mid-copy. The mutation is caught |
+| F-M7 export filter semantics | **RESOLVED** | Real Godot 4.7 export (`p_godot_filter.out`): all original cases now agree (`abxc`, `ac`, `CASE/upper`, `drop_by_name`). *Residual LOW:* a `res://`-prefixed pattern (`res://pre/*`) is excluded by Godot but kept by Studio. That is the safe direction, and no game uses the form |
+| F-M8 paths in identity | **RESOLVED** | P8: default path, other binary path and other data home give the same identity, `c1da2c04…`. The mutation is caught |
+| F-L1 lease lock | **RESOLVED** | P17: `ok`, `ok` (previously "busy" forever). The holder-without-start-time case is tested |
+| F-L2 serveDir | **RESOLVED** | `p_servedir.out`: sibling path 403, traversal 403, malformed escape 400, no uncaught exception |
+| F-L3 leaks ignored | **PARTLY** (fix correct, no failing control) | `p_leak_ok.out`: a fake Godot that exits 0 with a leak line gives `ok:false`. But reverting the `ok` condition fails no test, because the sandbox never leaks. Add a unit test with a leaking fake `GODOT` |
+| F-L4 host-dependent integration tests | **RESOLVED-BUT-WRONG** | The memory warning and other sessions' writes no longer fail the test, as intended. But see N-1 |
+| F-L5 symlinked folder | **RESOLVED** | `p_symlink_game.out`: I3 now fails (bash loop `alpha, beta` vs Studio `alpha`) |
+| F-L6 export not reproducible | **RESOLVED** | `p_repro.out`: two fresh copies in separate homes give an identical pack, `e6ed35eb…`. The integration test also exports twice |
+| F-L7 doctor only warned off Linux | **RESOLVED** | `p_misc.out` c: platform faked to `darwin` → `fail` |
+| F-L8 resource limits | **DEFERRED — accepted** | Admission and the memory check are already assigned to Step 05 in the frozen plan: ROADMAP row 05 "lease-based admission across two gateways", ADR-0008 "memory check before browser/export jobs", and THREAT_MODEL T-17 / T-GW-ADMIT. Condition: Step 05 must wire the lease and memory check into `exportWeb`, `openPage` and the Godot imports, *and* into the Studio integration tests |
+| F-L9 `.gitignore` | **RESOLVED** | `git check-ignore` matches `.npmrc`, `*.pem`, `*.key`, `id_rsa`, `id_ed25519.pub` |
+| F-L10 discovery limits and id uniqueness | **RESOLVED** | No depth limit, only the root `docs/` is skipped (unit test). I5 fails on duplicated ids (`p_ids_filters.out`). The I5 mutation is caught |
+
+## New defects introduced by the fixes
+
+**N-1 (MEDIUM) — the F-L4 relaxation lets a config or cache isolation leak pass the integration test.**
+The sandbox test now fails only for real-folder changes attributed to the sandbox, or for a
+deleted root (`tests/integration/workspace.test.mjs:90-92`). Godot's *editor* files
+(`~/.config/godot/editor_settings-4.7.tres`, `feature_profiles/`, …) belong to no project, so
+they count as "unattributed, exists" and are reported only as diagnostics.
+
+Shown with a seeded mutation: `gameEnv` passes the parent `XDG_CONFIG_HOME` (pointed at a fake
+"real" home). Studio's own `--editor` run then writes `editor_settings-4.7.tres` and three folders
+into it, and the test **passes** (`runs-log/mut_config_leak.out`, exit 0). At 93a9afd7 the same
+leak would have failed. The clean-checkout content snapshot still catches it.
+
+**Fix:** keep tolerating other sessions' writes, but add host-independent positive proofs:
+- after `editor_load`, the run's own `env/config/godot/editor_settings-4.7.tres` exists;
+- the cache went to `env/cache`.
+These hold the same way the data home is already proven to have been used.
+
+**N-2 (LOW) — acceptance evidence fails its own checksum.**
+`tools/acceptance/clean_checkout.sh` writes `SHA256SUMS` (line 41) before the new F-M4 lines
+append to `steps.txt` (lines 48–49). Both the designer's `clean_checkout_3f3cecc2/` and my
+`acceptance_3f3cecc2/` fail `sha256sum -c` on `steps.txt`.
+**Fix:** compare the inventories before writing the sums, or write the sums last (for example in
+an EXIT trap).
+
+**N-3 (LOW, matters from Step 05) — a run is "live" while the process that created it is alive.**
+A long-lived owner, such as the Step 05 gateway or daemon, can therefore never clean any of its
+finished runs, and a size budget cannot be enforced. `p15_long_owner.out`: one process with three
+finished runs; `keepLast:1` and `maxBytes:1000` both remove 0, and 3 runs are left.
+**Fix:** liveness should mean "the session is in progress", for example a `session` holder in the
+lease keyed by run id and released when the session ends. It should not mean "the creator still
+exists".
+
+## Remaining corrections (none blocking)
+
+1. N-1: add positive proof that the private config and cache homes are used. (MEDIUM)
+2. F-M2: scan for `OS.has_environment` too, and test with Corn's `QC_NO_SAVE` and `QC_FIXTURE`. (MEDIUM)
+3. N-2: put `SHA256SUMS` last. (LOW)
+4. F-L3: add a failing control for the leak `ok` logic. (LOW)
+5. F-H1: add a failing control for the content-verification net. (LOW)
+6. F-H2: retire the old `changedSince` form. (LOW)
+7. N-3: settle the liveness semantics before Step 05. (LOW)
+8. F-M7: handle `res://` patterns. (LOW)
+
+## Files
+
+- `probes/`: originals plus the delta probes `p1_watch`, `p15_long_owner`, `p_repro`,
+  `p_misc`, `p_leak_ok` and `mutations_delta.py`, with their outputs.
+- `runs-log/`: load records, bootstrap/unit/integration outputs, real-folder snapshots, the
+  config-leak mutation.
+- `acceptance_3f3cecc2/`: my acceptance run.
+- `SHA256SUMS`: checksums of everything kept.
+
+The worktree, the Studio homes and the scratch folders were removed.

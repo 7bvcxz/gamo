@@ -11,7 +11,7 @@ export function register(reg) {
     side_effect: 'read', timeout_ms: 5000, idempotent: true,
     input: { type: 'object', additionalProperties: false, required: ['counts'], properties: {
       counts: { type: 'array', items: INT64, maxItems: 1000, description: '64-bit integers as decimal strings' },
-      value: { description: 'any JSON value; numbers must be finite and safe' } } },
+      value: { 'x-open': 'any JSON value, echoed back', description: 'any JSON value; numbers must be finite and safe' } } },
     output: { type: 'object', additionalProperties: false, required: ['counts', 'sum', 'value'], properties: {
       counts: { type: 'array', items: INT64 }, sum: { ...INT64, description: 'int64 sum of counts; E_SCHEMA if it overflows int64' }, value: {} } },
     examples: [{ input: { counts: ['9223372036854775806', '1'] }, output: { counts: ['9223372036854775806', '1'], sum: '9223372036854775807', value: null }, cli: 'gstudio protocol.echo --json \'{"counts":["9223372036854775806","1"]}\'' }],

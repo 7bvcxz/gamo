@@ -14,7 +14,9 @@ export function parseWire(text) {
       if (typeof value === 'number') {
         const src = context?.source;
         if (!Number.isFinite(value)) throw new WireError(`number ${src} is not finite`, { key, source: src });
-        if (src !== undefined && /^-?\d+$/.test(src) && !Number.isSafeInteger(value)) throw new WireError(`integer ${src} exceeds 2^53−1; send it as a decimal string (int64)`, { key, source: src });
+        // any spelling (1e16, 9007199254740993.0) whose value is an integer beyond the safe range is refused (review H3)
+        if (Number.isInteger(value) && !Number.isSafeInteger(value)) throw new WireError(`integer ${src ?? value} exceeds 2^53−1; send it as a decimal string (int64)`, { key, source: src });
+        if (value === 0 && src !== undefined && /[1-9]/.test(src.split(/[eE]/)[0])) throw new WireError(`number ${src} underflows to 0`, { key, source: src });
       }
       return value;
     });
@@ -26,14 +28,15 @@ export function parseWire(text) {
 }
 
 /** Throws WireError at the first value that cannot travel as JSON unchanged. Returns the path list checked. */
-export function assertWireSafe(value, at = '$') {
+export function assertWireSafe(value, at = '$', seen = new WeakSet()) {
   if (value === null || typeof value === 'boolean' || typeof value === 'string') return;
+  if (typeof value === 'object') { if (seen.has(value)) throw new WireError(`cyclic value at ${at}`, { at }); seen.add(value); }
   if (typeof value === 'number') {
     if (!Number.isFinite(value)) throw new WireError(`non-finite number at ${at}`, { at, value: String(value) });
     if (Number.isInteger(value) && !Number.isSafeInteger(value)) throw new WireError(`unsafe integer at ${at}; use an int64 string`, { at, value: String(value) });
     return;
   }
-  if (Array.isArray(value)) { value.forEach((v, i) => assertWireSafe(v, `${at}[${i}]`)); return; }
-  if (typeof value === 'object') { for (const [k, v] of Object.entries(value)) if (v !== undefined) assertWireSafe(v, `${at}.${k}`); return; }
+  if (Array.isArray(value)) { value.forEach((v, i) => assertWireSafe(v, `${at}[${i}]`, seen)); seen.delete(value); return; }
+  if (typeof value === 'object') { for (const [k, v] of Object.entries(value)) if (v !== undefined) assertWireSafe(v, `${at}.${k}`, seen); seen.delete(value); return; }
   throw new WireError(`${typeof value} cannot travel as JSON (at ${at})`, { at });
 }

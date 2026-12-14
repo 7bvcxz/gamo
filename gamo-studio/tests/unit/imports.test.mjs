@@ -21,8 +21,9 @@ test('no forbidden import edge and no cycle between layers', () => {
   const edges = new Set(); const bad = [];
   for (const f of files(SRC)) {
     const from = layer(path.relative(SRC, f));
-    for (const m of fs.readFileSync(f, 'utf8').matchAll(/^\s*import\s[^'"]*['"](\.[^'"]+)['"]/gm)) {
-      const target = path.relative(SRC, path.resolve(path.dirname(f), m[1]));
+    // static imports, re-exports and dynamic imports all count as edges (Step 04 review H2)
+    for (const m of fs.readFileSync(f, 'utf8').matchAll(/^\s*(?:import|export)\s[^'"]*from\s*['"](\.[^'"]+)['"]|^\s*import\s*['"](\.[^'"]+)['"]|\bimport\s*\(\s*['"](\.[^'"]+)['"]/gm)) {
+      const target = path.relative(SRC, path.resolve(path.dirname(f), m[1] ?? m[2] ?? m[3]));
       if (target.startsWith('..')) continue;           // e.g. ../../architecture/contracts (data, not code)
       const to = layer(target); if (to === from) continue;
       edges.add(`${from}->${to}`);

@@ -18,18 +18,25 @@ import { envSnapshot } from '../core/envsnap.mjs';
 import { daemonInfo, callDaemon } from '../gateway/daemon.mjs';
 import { helpText, overviewText } from './help.mjs';
 
-export const ALIASES = Object.freeze({ doctor: 'doctor.run', inventory: 'workspace.inventory', commands: 'registry.list', describe: 'registry.describe', batch: 'batch.run' });
+export const ALIASES = Object.freeze({ doctor: 'doctor.run', inventory: 'workspace.inventory', commands: 'registry.list', describe: 'registry.describe', batch: 'batch.run', version: 'studio.version' });
 const CLI_FLAGS = new Set(['--help', '-h', '--json', '--allow', '--registry-version', '--stream', '--ndjson', '--dry-run', '--no-log', '--output']);
 
 class UsageError extends Error {}
 
-function coerce(value, schema) {
-  const t = schema?.type;
+/**
+ * Flag text → typed value, by strict grammars (review H3): integers are decimal and safe, numbers are
+ * JSON number literals that stay finite and do not underflow; anything else is left as a string so the
+ * schema refuses it (E_SCHEMA). An empty or blank value is never a number.
+ */
+const INT_TEXT = /^-?(0|[1-9][0-9]*)$/;
+const NUM_TEXT = /^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$/;
+export function coerce(value, schema) {
   if (value === true) return true;
-  if (t === 'integer') { if (!/^-?\d+$/.test(value)) return value; const n = Number(value); return Number.isSafeInteger(n) ? n : value; }
-  if (t === 'number') { const n = Number(value); return Number.isFinite(n) ? n : value; }
-  if (t === 'boolean') return value === 'true' ? true : value === 'false' ? false : value;
-  if (t === 'array') return value.split(',');
+  const types = [].concat(schema?.type ?? []);
+  if (types.includes('integer') && INT_TEXT.test(value) && value !== '-0') { const n = Number(value); if (Number.isSafeInteger(n)) return n; }
+  if (types.includes('number') && NUM_TEXT.test(value) && value !== '-0') { const n = Number(value); if (Number.isFinite(n) && !(n === 0 && /[1-9]/.test(value.split(/[eE]/)[0])) && !(Number.isInteger(n) && !Number.isSafeInteger(n))) return n; }
+  if (types.includes('boolean')) { if (value === 'true') return true; if (value === 'false') return false; }
+  if (types.includes('array')) return value.split(',');
   return value;
 }
 
@@ -43,16 +50,16 @@ export function readSteps(file, stdin = () => fs.readFileSync(0, 'utf8')) {
 
 export function parseArgs(argv, reg) {
   const [first, ...rest] = argv;
-  const id = ALIASES[first] ?? first;
+  const id = Object.hasOwn(ALIASES, first) ? ALIASES[first] : first;     // never through the prototype (review M5)
   const out = { id, input: {}, allow: [], help: false, registryVersion: undefined, stream: false, ndjson: false, dryRun: false, log: true, output: null };
   let def = null; try { def = reg.describe(id); } catch {}
   const props = def?.input?.properties ?? {};
   const positional = [...(def?.cli?.positional ?? [])];
   for (let i = 0; i < rest.length; i++) {
     const a = rest[i];
-    const need = () => { if (i + 1 >= rest.length) throw new UsageError(`${a} needs a value`); return rest[++i]; };
+    const need = () => { if (i + 1 >= rest.length || /^--[a-z]/.test(rest[i + 1])) throw new UsageError(`${a} needs a value`); return rest[++i]; };
     if (a === '--help' || a === '-h') { out.help = true; continue; }
-    if (a === '--json') { Object.assign(out.input, parseWire(need())); continue; }   // refuses unsafe integers (send int64 as strings)
+    if (a === '--json') { const v = parseWire(need()); if (!v || typeof v !== 'object' || Array.isArray(v)) throw new UsageError('--json must be a JSON object'); Object.assign(out.input, v); continue; }   // refuses unsafe integers (send int64 as strings)
     if (a === '--allow') { out.allow.push(...need().split(',')); continue; }
     if (a === '--registry-version') { out.registryVersion = need(); continue; }
     if (a === '--stream') { out.stream = true; continue; }
@@ -64,11 +71,12 @@ export function parseArgs(argv, reg) {
       const key = a.slice(2).replace(/-/g, '_');
       const next = rest[i + 1];
       const isFlag = next === undefined || (next.startsWith('--') && (CLI_FLAGS.has(next) || props[next.slice(2).replace(/-/g, '_')] !== undefined)) || props[key]?.type === 'boolean';
+      if (key in out.input) throw new UsageError(`--${key.replace(/_/g, '-')} given twice`);
       out.input[key] = coerce(isFlag ? true : rest[++i], props[key]);
       continue;
     }
     if (id === 'batch.run' && !out.input.steps) { out.input.steps = readSteps(a); continue; }
-    if (positional.length) { const k = positional.shift(); out.input[k] = coerce(a, props[k]); continue; }
+    if (positional.length) { const k = positional.shift(); if (k in out.input) throw new UsageError(`${k} given twice (as a flag and as a positional)`); out.input[k] = coerce(a, props[k]); continue; }
     out.input.__unexpected_positional = a;      // let schema validation reject it with E_SCHEMA
   }
   return out;
@@ -99,11 +107,7 @@ function saveArtifact(env, file, stderr) {
 export async function main(argv, { stdout = process.stdout, stderr = process.stderr } = {}) {
   const reg = buildRegistry();
   const print = (env, ndjson) => stdout.write(ndjson ? JSON.stringify(env) + '\n' : JSON.stringify(env, null, 1) + '\n');
-  if (argv[0] === '--version' || argv[0] === 'version') {
-    const pkg = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'package.json'), 'utf8'));
-    stdout.write(JSON.stringify({ studio_version: pkg.version, registry_version: REGISTRY_VERSION, node: process.versions.node, platform: process.platform }) + '\n');
-    return 0;
-  }
+  if (argv[0] === '--version') argv = ['studio.version', ...argv.slice(1)];   // a registry command like any other (review H2)
   if (argv.length === 0) { stderr.write(overviewText(reg)); return 2; }
   if (argv[0] === 'help' || argv[0] === '--help' || argv[0] === '-h') {
     if (!argv[1]) { stdout.write(overviewText(reg)); return 0; }

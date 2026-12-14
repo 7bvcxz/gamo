@@ -32,7 +32,7 @@ test('every failure is an envelope with a stable code', async () => {
   r.register(def({ id: 'test.bad', output: { type: 'object', required: ['x'], properties: { x: { type: 'string' } } }, examples: [{ input: {} }] }), () => ({ y: 1 }));
   r.register(def({ id: 'test.throws', examples: [{ input: {} }] }), () => { throw new Error('boom'); });
   r.register(def({ id: 'test.needs', requires: ['physics'], examples: [{ input: {} }] }), () => ({ n: '0' }));
-  r.register(def({ id: 'test.fixture', side_effect: 'fixture', examples: [{ input: {} }] }), () => ({ n: '0' }));
+  r.register(def({ id: 'test.fixture', side_effect: 'fixture', idempotent: true, examples: [{ input: {} }] }), () => ({ n: '0' }));
   const code = async (id, inp, ctx) => { const e = await r.invoke(id, inp, ctx); assert.ok(r.validateEnvelope(e), JSON.stringify(e)); return e.ok ? 'OK' : e.error.code; };
   assert.equal(await code('test.echo', { n: '9223372036854775807' }), 'OK');
   assert.equal(await code('nope.nope', {}), 'E_UNKNOWN_COMMAND');

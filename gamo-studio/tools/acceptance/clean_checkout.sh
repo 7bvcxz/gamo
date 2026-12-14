@@ -38,13 +38,16 @@ find "$WT/test-tmp" -path '*/runs/*/logs/*.log' -newer "$OUT/machine.txt" -exec 
 node "$HERE/realdirs.mjs" > "$OUT/realdirs_after.txt"
 if diff -u "$OUT/realdirs_before.txt" "$OUT/realdirs_after.txt" > "$OUT/realdirs.diff"; then echo "real user folders: unchanged ($(wc -l < "$OUT/realdirs_before.txt") files)" >> "$OUT/steps.txt"; else echo "real user folders: CHANGED (see realdirs.diff)" >> "$OUT/steps.txt"; fi
 { uptime; free -m; } >> "$OUT/machine.txt"
-(cd "$OUT" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
-grep -qE "^run_clean_denied +exit 4 " "$OUT/steps.txt" || exit 1
-grep -vE "^run_clean_denied" "$OUT/steps.txt" | grep -qE "exit [1-9]" && exit 1
-grep -q "real user folders: unchanged" "$OUT/steps.txt" || exit 1
+rc=0
+grep -qE "^run_clean_denied +exit 4 " "$OUT/steps.txt" || rc=1
+grep -vE "^run_clean_denied" "$OUT/steps.txt" | grep -qE "exit [1-9]" && rc=1
+grep -q "real user folders: unchanged" "$OUT/steps.txt" || rc=1
 # the inventory must be identical across the two runs (review F-M4)
 h1=$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).result.inventory_sha256)' "$OUT/inventory_1.out")
 h2=$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1],"utf8")).result.inventory_sha256)' "$OUT/inventory_2.out")
 echo "inventory sha256: $h1 / $h2" >> "$OUT/steps.txt"
-[ -n "$h1" ] && [ "$h1" = "$h2" ] || { echo "inventory differs between the two runs" >> "$OUT/steps.txt"; exit 1; }
-exit 0
+{ [ -n "$h1" ] && [ "$h1" = "$h2" ]; } || { echo "inventory differs between the two runs" >> "$OUT/steps.txt"; rc=1; }
+echo "verdict: exit $rc" >> "$OUT/steps.txt"
+# checksums last, after every write to $OUT (Step 03 delta N-2)
+(cd "$OUT" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS)
+exit $rc

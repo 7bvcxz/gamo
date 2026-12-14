@@ -42,7 +42,7 @@ export function loadManifests(adaptersDir, projects) {
 }
 
 export function buildRegistry({ repo = REPO_ROOT, adaptersDir = path.join(STUDIO_ROOT, 'adapters') } = {}) {
-  const reg = new Registry();
+  const reg = new Registry({ capabilities: STUDIO_CAPABILITIES });
   const studioVersion = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'package.json'), 'utf8')).version;
   const projects = () => discover(repo).projects.filter((p) => p.kind === 'game' || p.kind === 'nested');
   const registrationErrors = {};
@@ -51,7 +51,10 @@ export function buildRegistry({ repo = REPO_ROOT, adaptersDir = path.join(STUDIO
     if (game && !ps.length) throw new StudioError('E_UNSUPPORTED', `no game or nested project ${game} in this checkout`, { game });
     const manifests = loadManifests(adaptersDir, ps);
     const byCap = (cap) => registry.list().filter((c) => c.capability === cap).map((c) => c.id);
+    const known = new Set(projects().map((p) => p.id));
+    const orphans = fs.existsSync(adaptersDir) ? fs.readdirSync(adaptersDir).filter((d) => !known.has(d)).sort() : [];
     return {
+      orphan_adapters: orphans,          // adapters/<id> folders whose id is no discovered project (review L10)
       studio: { studio_version: studioVersion, registry_version: REGISTRY_VERSION, capabilities: STUDIO_CAPABILITIES.map((id) => ({ id, commands: byCap(id) })) },
       games: ps.map((p) => {
         const e = registrationErrors[p.id] ? { error: registrationErrors[p.id] } : manifests[p.id]; const m = e?.manifest;
@@ -68,8 +71,10 @@ export function buildRegistry({ repo = REPO_ROOT, adaptersDir = path.join(STUDIO
         id: `game.${game}.${c.id}`, version: e.manifest.adapter_version, capability: `game:${game}`,
         summary: c.summary ?? `${game}: ${c.id} (${c.level})`, ...(c.ui_equivalent ? { description: `UI equivalent: ${c.ui_equivalent}` } : {}),
         side_effect: c.side_effect, session: 'required', timeout_ms: c.timeout_ms ?? 30000, errors: ['E_SESSION'], ...(c.dry_run === true ? { dry_run: true } : {}),
+        ...(c.side_effect !== 'read' ? { idempotent: c.idempotent === true } : {}),
         ...(c.side_effect === 'authoring' ? { revisioned: true, errors: ['E_SESSION', 'E_REVISION'] } : {}),
-        input: { type: 'object', additionalProperties: false, ...c.input }, output: c.output ?? { type: 'object' }, examples: c.examples ?? [{ input: {} }],
+        // closed AFTER the manifest's own keys, so a manifest cannot open its input (review H1)
+        input: { ...c.input, type: 'object', additionalProperties: false }, output: c.output ?? { type: 'object' }, examples: c.examples,
       }, c]);
     try { const trial = new Registry(); for (const [d] of defs) trial.register(structuredClone(d), () => {}); }
     catch (err) { registrationErrors[game] = `a manifest command does not pass registration: ${err.message}`; continue; }

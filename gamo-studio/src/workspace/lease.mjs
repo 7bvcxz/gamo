@@ -3,6 +3,7 @@
 // heavy-job slots. Atomic by O_EXCL lock file; holders are identified by pid AND process start time
 // (from /proc), so a recycled pid is never mistaken for a live holder.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 export function processStart(pid) {
@@ -45,3 +46,32 @@ export class Lease {
   release(id) { return withLock(this.file, () => { const d = this.#read(); const before = d.holders.length; d.holders = d.holders.filter((h) => h.id !== id); this.#write(d); return before - d.holders.length; }); }
   list() { return this.#read().holders.map((h) => ({ ...h, alive: alive(h) })); }
 }
+
+/**
+ * The host-wide heavy-job slot (ADR-0003 C-13, THREAT_MODEL T-17, Step 03 review F-L8): Godot imports
+ * and exports, rendered sessions' launches and browsers take it, so a machine that has lost its
+ * network to memory exhaustion before runs one heavy job at a time — whatever GAMO_STUDIO_HOME each
+ * caller uses. It lives in a fixed Studio-owned folder (overridable for tests) and also refuses to
+ * start below a free-memory floor.
+ */
+export function hostLeaseDir(env = process.env) { return env.GAMO_STUDIO_HOST_LEASE || path.join(os.homedir(), '.local', 'state', 'gamo-studio-host'); }
+export function memAvailableMb() { try { return Math.round(Number(/MemAvailable:\s+(\d+)/.exec(fs.readFileSync('/proc/meminfo', 'utf8'))[1]) / 1024); } catch { return null; } }
+export class HeavyBusy extends Error { constructor(m, d) { super(m); this.details = d; } }
+/** Wait for the host-wide heavy slot; resolves with a release function. */
+export async function acquireHeavy(name, { waitMs = 600000, signal = null, minMemMb = 3000, stepMs = 250 } = {}) {
+  const mem = memAvailableMb();
+  if (mem !== null && mem < minMemMb) throw new HeavyBusy(`only ${mem} MB of memory available; heavy jobs need ${minMemMb} MB`, { available_mb: mem, required_mb: minMemMb });
+  const lease = new Lease(hostLeaseDir()); const t0 = Date.now(); const id = `${name}-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  for (;;) {
+    const r = lease.acquire('heavy', id, { what: name });
+    if (r.ok) { let done = false; return () => { if (!done) { done = true; lease.release(id); } }; }
+    if (signal?.aborted) throw signal.reason ?? new Error('aborted while waiting for the heavy-job slot');
+    if (Date.now() - t0 > waitMs) throw new HeavyBusy(`no heavy-job slot within ${waitMs} ms`, { busy: r.busy });
+    await new Promise((ok) => setTimeout(ok, stepMs));
+  }
+}
+export async function withHeavySlot(name, fn, opts = {}) {
+  const release = await acquireHeavy(name, opts);
+  try { return await fn(); } finally { release(); }
+}
+

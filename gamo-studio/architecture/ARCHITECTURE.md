@@ -96,7 +96,7 @@ features/*  (import core, registry, workspace only; reach a session ONLY through
   |
 gateway  (composition root: imports features, runtime, protocol; implements SessionPort)
   ^
-cli, mcp, editor-server  (import gateway only; editor-server serves the static editor app)
+cli, mcp, editor-server  (import gateway, registry and core only; editor-server serves the static editor app)
 ```
 
 Feature-to-feature use is by **command**, not by import: a feature that needs another feature
@@ -236,7 +236,7 @@ token; MCP uses stdio. No listener on a non-loopback interface, ever.
 
 - A command definition: `id` (`domain.verb`, e.g. `session.start`, `time.advance`,
   `capture.frames`), `version`, `summary`, `input` and `output` JSON Schemas, `examples`,
-  `side_effect` class, `permission`, `requires` (capabilities), `timeout_ms`, `cancellable`,
+  `side_effect` class (it is the permission tier; there is no separate `permission` field), `requires` (capabilities), `timeout_ms`, `cancellable`,
   `idempotent`, `revisioned` (CAS), `errors` (stable codes), `artifacts` (kinds produced).
 - Side-effect classes, also the permission tiers: `read`, `input` (legal player input),
   `control` (time, session lifecycle), `capture`, `authoring` (writes source data; dry-run first),

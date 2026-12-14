@@ -24,7 +24,7 @@ async function status(ctx) {
 
 export function register(reg) {
   reg.register({ id: 'daemon.start', version: '1.0.0', capability: 'gateway', summary: 'Start the gateway daemon that holds sessions and jobs (Unix socket, owner-only); no-op if running',
-    side_effect: 'control', timeout_ms: 20000, input: obj(), output: STATUS, examples: [{ input: {}, cli: 'gstudio daemon.start' }], errors: ['E_RUNTIME'],
+    side_effect: 'control', timeout_ms: 20000, idempotent: true, input: obj(), output: STATUS, examples: [{ input: {}, cli: 'gstudio daemon.start' }], errors: ['E_RUNTIME'],
   }, async (_i, ctx) => {
     if (ctx.daemon || daemonInfo()) return status(ctx);
     const home = studioHome(); fs.mkdirSync(home, { recursive: true, mode: 0o700 });
@@ -41,7 +41,7 @@ export function register(reg) {
     side_effect: 'read', timeout_ms: 15000, idempotent: true, input: obj(), output: STATUS, examples: [{ input: {}, cli: 'gstudio daemon.status' }],
   }, (_i, ctx) => status(ctx));
   reg.register({ id: 'daemon.stop', version: '1.0.0', capability: 'gateway', summary: 'Stop every session of the gateway daemon and the daemon itself',
-    side_effect: 'control', timeout_ms: 60000, cancellable: false, input: obj(), output: STATUS, examples: [{ input: {}, cli: 'gstudio daemon.stop' }],
+    side_effect: 'control', timeout_ms: 60000, cancellable: false, idempotent: true, input: obj(), output: STATUS, examples: [{ input: {}, cli: 'gstudio daemon.stop' }],
   }, async () => {
     const home = studioHome(); const info = daemonInfo(home);
     if (!info) return { running: false, pid: null, socket: socketPath(home), home };

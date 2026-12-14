@@ -11,7 +11,7 @@ const common = { capability: 'jobs', stateful: true, errors: ['E_SESSION'] };
 
 export function register(reg) {
   reg.register({ ...common, id: 'job.submit', version: '1.0.0', summary: 'Start a command as a background job of the gateway; returns at once with the job id',
-    side_effect: 'control', timeout_ms: 5000, input: obj({ command: { type: 'string' }, input: { type: 'object' } }, ['command']), output: VIEW,
+    side_effect: 'control', timeout_ms: 5000, idempotent: false, input: obj({ command: { type: 'string' }, input: { type: 'object', 'x-open': 'validated by the job\'s own command' } }, ['command']), output: VIEW,
     examples: [{ input: { command: 'session.start', input: { project: 'gamo-studio-reference-sandbox' } }, cli: 'gstudio job.submit --json \'{"command":"session.start","input":{"project":"gamo-studio-reference-sandbox"}}\'' }],
   }, (inp, ctx) => port(ctx).submit(inp.command, inp.input ?? {}, { ceiling: ctx.ceiling, registryVersion: ctx.registryVersion }));
   reg.register({ ...common, id: 'job.list', version: '1.0.0', summary: 'Jobs of this gateway with their state and number of progress events',
@@ -29,6 +29,6 @@ export function register(reg) {
     examples: [{ input: { job: 'job-20261214T000000000Z-abcdef', timeout_ms: 60000 } }],
   }, (inp, ctx) => port(ctx).wait(inp.job, inp.timeout_ms ?? 30000));
   reg.register({ ...common, id: 'job.cancel', version: '1.0.0', summary: 'Ask a running job to stop; cancellable commands stop and clean up, others run to completion',
-    side_effect: 'control', timeout_ms: 5000, input: obj({ job: JOB }, ['job']), output: VIEW, examples: [{ input: { job: 'job-20261214T000000000Z-abcdef' } }], cli: { positional: ['job'] },
+    side_effect: 'control', timeout_ms: 5000, idempotent: true, input: obj({ job: JOB }, ['job']), output: VIEW, examples: [{ input: { job: 'job-20261214T000000000Z-abcdef' } }], cli: { positional: ['job'] },
   }, (inp, ctx) => port(ctx).cancel(inp.job));
 }

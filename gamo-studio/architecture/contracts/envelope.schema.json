@@ -170,12 +170,15 @@
         "kind",
         "sha256",
         "bytes",
-        "path"
+        "path",
+        "run",
+        "media_type"
       ],
       "additionalProperties": false,
       "properties": {
         "id": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
         },
         "kind": {
           "type": "string"
@@ -189,10 +192,12 @@
           "minimum": 0
         },
         "media_type": {
-          "type": "string"
+          "type": "string",
+          "minLength": 3
         },
         "run": {
-          "type": "string"
+          "type": "string",
+          "pattern": "^[a-z]+-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
         },
         "tick": {
           "$ref": "#/$defs/int64"
@@ -202,7 +207,8 @@
         },
         "path": {
           "type": "string",
-          "description": "where to retrieve it: a run-relative path served by artifact.get"
+          "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$))[^\\u0000]+$",
+          "description": "relative to the run folder, no '..' segment; served by artifact.get"
         }
       }
     }

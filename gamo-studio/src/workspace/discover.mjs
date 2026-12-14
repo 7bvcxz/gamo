@@ -48,7 +48,7 @@ function scanScripts(dir) {
       if (e.isDirectory()) { if (!e.name.startsWith('.') && e.name !== 'node_modules' && !fs.existsSync(path.join(p, 'project.godot'))) visit(p); continue; }
       if (!e.isFile() || !e.name.endsWith('.gd')) continue;
       const src = fs.readFileSync(p, 'utf8');
-      for (const m of src.matchAll(/get_environment\(\s*"([A-Za-z_][A-Za-z0-9_]*)"/g)) env.add(m[1]);
+      for (const m of src.matchAll(/(?:get_environment|has_environment)\(\s*"([A-Za-z_][A-Za-z0-9_]*)"/g)) env.add(m[1]);
       for (const m of src.matchAll(/Engine\.(?:set_meta|get_meta|has_meta|remove_meta)\(\s*"([^"]+)"/g)) meta.add(m[1]);
     }
   };

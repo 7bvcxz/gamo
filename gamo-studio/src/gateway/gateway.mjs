@@ -5,11 +5,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { studioHome, createRun, realUserDirs, watchRealDirs, watchChanges, attributeChanges } from '../workspace/home.mjs';
+import { studioHome, createRun, finishRun, realUserDirs, watchRealDirs, watchChanges, attributeChanges } from '../workspace/home.mjs';
 import { discover } from '../workspace/discover.mjs';
 import { makeSessionCopy, buildIdentity, normaliseLaunch } from '../workspace/sessioncopy.mjs';
 import { engineIdentity } from '../workspace/engine.mjs';
-import { Lease, processStart } from '../workspace/lease.mjs';
+import { Lease, processStart, withHeavySlot, HeavyBusy } from '../workspace/lease.mjs';
 import { newRunId } from '../core/ids.mjs';
 import { StudioError } from '../core/errors.mjs';
 import { killGroup } from '../core/proc.mjs';
@@ -51,7 +51,7 @@ export class Gateway {
 
   // ---------------------------------------------------------------- invoke and jobs
   async invoke(id, input, ctx = {}) {
-    const env = await this.registry.invoke(id, input, { ...ctx, sessions: this.port(), jobs: this.jobPort(), home: this.home, invoke: (i, inp, c) => this.invoke(i, inp, c) });
+    const env = await this.registry.invoke(id, input, { ...ctx, sessions: this.port(), jobs: this.jobPort(), home: this.home });   // nested calls use the registry's bounded dispatcher
     if (env.ok) {
       const bytes = Buffer.byteLength(JSON.stringify(env.result));
       if (bytes > MAX_RESULT_BYTES) return { ...env, ok: false, result: undefined, artifacts: env.artifacts, error: { code: 'E_INTERNAL', message: `${id} returned ${bytes} bytes; results are bounded to ${MAX_RESULT_BYTES} bytes — large data belongs in artifacts`, details: { bytes, limit: MAX_RESULT_BYTES } } };
@@ -101,19 +101,13 @@ export class Gateway {
   #session(id) { const s = this.sessions.get(id); if (!s) throw new StudioError('E_SESSION', `no session ${id}`, { session: id, known: [...this.sessions.keys()] }); return s; }
 
   view(s) {
-    return { session: s.id, project: s.project.id, runtime: s.runtime, state: s.native?.state ?? s.state, run: s.run.id, revision: String(s.revision),
+    return { session: s.id, project: s.project.id, runtime: s.runtime, renderer: s.renderer ?? 'none', state: s.native?.state ?? s.state, run: s.run.id, revision: String(s.revision),
       pid: s.native?.pid ?? null, started: s.started, identity_sha256: s.identity?.identity_sha256 ?? null, queue: s.queueLength, exit: s.native?.exit ?? null };
   }
 
   async #heavy(name, fn, signal) {
-    const t0 = Date.now();
-    for (;;) {
-      const r = this.lease.acquire('heavy', name, { what: name });
-      if (r.ok) { try { return await fn(); } finally { this.lease.release(name); } }
-      if (signal?.aborted) throw new StudioError('E_CANCELLED', `${name} cancelled while waiting for a heavy-job slot`);
-      if (Date.now() - t0 > this.heavyWaitMs) throw new StudioError('E_SESSION', `no heavy-job slot within ${this.heavyWaitMs} ms`, { busy: r.busy });
-      await new Promise((ok) => setTimeout(ok, 250));
-    }
+    try { return await withHeavySlot(name, fn, { waitMs: this.heavyWaitMs, signal, minMemMb: this.minMemMb ?? TOOLCHAIN.memory.min_available_mb_for_heavy_job }); }
+    catch (e) { if (e instanceof HeavyBusy) throw new StudioError('E_SESSION', e.message, e.details); throw e; }
   }
 
   async startSession(input, ctx = {}) {
@@ -135,10 +129,11 @@ export class Gateway {
     try {
       progress('copy', { commit, include_dirty });
       const copyDir = path.join(run.dir, 'copy');
-      s.copy = makeSessionCopy({ repo: this.repo, gamePath: project.path, commit, dest: copyDir, includeDirty: include_dirty });
+      try { s.copy = makeSessionCopy({ repo: this.repo, gamePath: project.path, commit, dest: copyDir, includeDirty: include_dirty }); }
+      catch (e) { throw new StudioError('E_RUNTIME', `session copy of ${project.path} at ${commit} failed: ${String(e.message).split('\n')[0]}`, { commit, include_dirty }); }
       ctx.signal?.throwIfAborted();
       progress('import', {});
-      const imp = await this.#heavy(`import-${id}`, () => importProject(run, copyDir), ctx.signal);
+      const imp = await this.#heavy(`import-${id}`, () => importProject(run, copyDir, { heavy: false }), ctx.signal);
       if (!imp.ok) throw new StudioError('E_RUNTIME', `import of the session copy failed: ${imp.first_error ?? 'exit ' + imp.exit_code}`, imp);
       ctx.signal?.throwIfAborted();
       progress('launch', { runtime });
@@ -149,17 +144,20 @@ export class Gateway {
       ctx.signal?.throwIfAborted();
       this.lease.acquire('session', id, { run: run.id, child: { pid: s.native.pid, start: processStart(s.native.pid) } });
       const probe = await s.native.request('probe');
+      s.renderer = `${probe.display_server}/${probe.rendering_driver}`;
       s.identity = buildIdentity({ copy: s.copy, engine: engineIdentity(), sdk: sdkIdentity(),
         launch: normaliseLaunch(s.native.launch.argv, fixture_env, { '<run>': run.dir, '<sdk>': SDK_DIR }),
         display: { viewport: runtime === 'native-rendered' ? viewport : null, runtime },
         runtime: { display_server: probe.display_server, rendering_driver: probe.rendering_driver, browser: null } });
-      fs.writeFileSync(path.join(run.dir, 'session.json'), JSON.stringify({ session: id, project: pid, identity: s.identity, launch: s.native.launch, hello: { ...s.native.hello, token: '<redacted>' }, probe }, null, 1));
+      // privileged grants are recorded with the session (review L9): the caller's ceiling and the fixture knobs
+      fs.writeFileSync(path.join(run.dir, 'session.json'), JSON.stringify({ session: id, project: pid, identity: s.identity, launch: s.native.launch, hello: { ...s.native.hello, token: '<redacted>' }, probe,
+        grants: { ceiling: ctx.ceiling ?? DEFAULT_CEILING, fixture_env: Object.keys(fixture_env) } }, null, 1));
       s.state = 'ready'; s.native.on('exit', () => { s.state = s.native.state; this.lease.release(id); });
       progress('ready', { pid: s.native.pid });
       return { ...this.view(s), user_data_dir: probe.user_data_dir, display_server: probe.display_server, source: s.copy.source.commit, source_tree_sha256: s.copy.source_tree_sha256 };
     } catch (e) {
       await s.native?.stop({ graceMs: 0 }).catch(() => {});
-      this.lease.release(id); s.state = 'failed';
+      this.lease.release(id); s.state = 'failed'; finishRun(run.dir);
       if (e?.name === 'AbortError' || ctx.signal?.aborted) throw new StudioError('E_CANCELLED', `session.start cancelled during ${s.native ? 'launch' : 'preparation'}; nothing left running`, { session: id, run: run.id });
       throw e;
     }
@@ -173,7 +171,7 @@ export class Gateway {
     const projects = discover(this.repo).projects;
     const changed = attributeChanges(watchChanges(s.watch), projects);
     const own = changed.filter((c) => c.project === s.project.id);
-    s.state = 'stopped';
+    s.state = 'stopped'; finishRun(s.run.dir);
     return { ...this.view(s), exit, isolation: { suspect: changed, own_game_changed: own.length > 0 } };
   }
 

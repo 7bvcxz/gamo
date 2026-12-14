@@ -21,8 +21,15 @@ export function createAjv() {
   ajv.addFormat('date-time', /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/);
   ajv.addFormat('int64', { type: 'string', validate: (s) => { try { parseInt64(s); return true; } catch { return false; } } });
   ajv.addKeyword({ keyword: 'x-unit', schemaType: 'string' });      // annotation: the unit of a number (ms, bytes, runs, ticks…)
+  ajv.addKeyword({ keyword: 'x-open', schemaType: 'string' });      // annotation: why an input object accepts any key (the reason)
   return ajv;
 }
+
+export const ID_RE = /^[a-z][a-z0-9_]*(\.[a-z0-9_-]+)+$/;
+/** Codes the registry itself produces for any command; a handler's own codes must be declared in `errors`. */
+export const REGISTRY_LEVEL_ERRORS = Object.freeze(['E_SCHEMA', 'E_UNKNOWN_COMMAND', 'E_PERMISSION', 'E_UNSUPPORTED', 'E_VERSION', 'E_TIMEOUT', 'E_CANCELLED', 'E_INTERNAL']);
+export const MAX_CALL_DEPTH = 4;
+export const CANCEL_GRACE_MS = 5000;
 
 /**
  * Registry compatibility (ADR-0004 addendum, Step 04). A client names the registry version it was
@@ -32,7 +39,8 @@ export function createAjv() {
 export function compatible(registryVersion, clientVersion) {
   const p = (v) => { const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(v ?? ''); return m ? m.slice(1).map(Number) : null; };
   const r = p(registryVersion); const c = p(clientVersion);
-  if (!r || !c) return { ok: false, reason: `not a semver version: ${clientVersion}` };
+  if (!r) return { ok: false, reason: `the registry's own version is not semver: ${registryVersion}` };
+  if (!c) return { ok: false, reason: `the client's version is not semver: ${clientVersion}` };
   if (r[0] !== c[0]) return { ok: false, reason: 'major versions differ' };
   if (r[0] === 0 && r[1] !== c[1]) return { ok: false, reason: '0.x: minor versions differ (0.x minors may break)' };
   if (r[1] < c[1]) return { ok: false, reason: 'the client expects commands added in a later minor' };
@@ -44,40 +52,54 @@ const numeric = (s) => [].concat(s?.type ?? []).some((t) => t === 'number' || t 
 
 /**
  * Conformance of one definition beyond its JSON Schema (ADR-0004; T-REG-SCHEMA). Returns the list of
- * problems; registration refuses a definition with any.
- *  - every object in the INPUT schema that lists properties closes them (additionalProperties), so
- *    unknown keys are rejected;
- *  - every number in input and output carries a unit (`x-unit`, or a unit suffix in its name);
- *  - authoring commands are revisioned: they take a required `expected_revision` and may fail E_REVISION;
- *  - session-bound commands may fail E_SESSION; commands allowed more than 30 s state whether they can be cancelled.
+ * problems; registration refuses a definition with any. (Step 04 review M1, M7, L1.)
+ *  - the input is an object, and every object in it is closed (`additionalProperties: false`), a
+ *    typed map (`additionalProperties: <schema>`), or carries `x-open: "<why>"`;
+ *  - every input property and array item states a type (or enum/const), or `x-open`;
+ *  - no `$ref`, `$defs`, `definitions`, `patternProperties`, `$dynamicRef` (they would hide schemas from these checks);
+ *  - every number in input and output — including numeric enums and consts — carries a unit (`x-unit`, or a unit name);
+ *  - `authoring` commands are `revisioned`, require `expected_revision`, and list `E_REVISION`;
+ *  - authoring, destructive and release commands support `--dry-run`;
+ *  - every command that is not `read` states `idempotent` (true = repeating it with the same input changes nothing more);
+ *  - session-bound commands list `E_SESSION`; commands allowed more than 30 s state `cancellable`.
  */
+const FORBIDDEN_KEYWORDS = ['$ref', '$defs', 'definitions', 'patternProperties', '$dynamicRef'];
 export function lintDefinition(def) {
   const problems = [];
-  const walk = (s, at, where, name) => {
+  const isObjectSchema = (s) => [].concat(s?.type ?? []).includes('object') || !!s?.properties;
+  const numericEnum = (s) => (s?.enum ?? []).some((v) => typeof v === 'number') || typeof s?.const === 'number';
+  const walk = (s, at, where, name, isProperty) => {
     if (!s || typeof s !== 'object') return;
-    if (numeric(s) && !s['x-unit'] && !(name && UNIT_SUFFIX.test(name))) problems.push(`${where}${at}: number without a unit (x-unit or a _ms/_bytes/… name)`);
-    if (where === 'input' && s.properties && s.additionalProperties === undefined) problems.push(`input${at}: object does not close its properties (additionalProperties)`);
-    for (const [k, v] of Object.entries(s.properties ?? {})) walk(v, `${at}.${k}`, where, k);
-    if (s.items) walk(s.items, `${at}[]`, where, name);
-    if (s.additionalProperties && typeof s.additionalProperties === 'object') walk(s.additionalProperties, `${at}.*`, where, name);
-    for (const k of ['anyOf', 'oneOf', 'allOf']) (s[k] ?? []).forEach((x, i) => walk(x, `${at}/${k}${i}`, where, name));
+    for (const k of FORBIDDEN_KEYWORDS) if (k in s) problems.push(`${where}${at}: ${k} is not allowed in a command definition`);
+    if ((numeric(s) || numericEnum(s)) && !s['x-unit'] && !(name && UNIT_SUFFIX.test(name))) problems.push(`${where}${at}: number without a unit (x-unit or a _ms/_bytes/… name)`);
+    if (where === 'input') {
+      if (isProperty && s.type === undefined && s.enum === undefined && s.const === undefined && !s['x-open'] && !s.anyOf && !s.oneOf) problems.push(`input${at}: no type (state one, or x-open with the reason)`);
+      if (isObjectSchema(s) && s.additionalProperties !== false && !(s.additionalProperties && typeof s.additionalProperties === 'object') && !s['x-open']) problems.push(`input${at}: object does not close its properties (additionalProperties: false, a typed map, or x-open with the reason)`);
+    }
+    for (const [k, v] of Object.entries(s.properties ?? {})) walk(v, `${at}.${k}`, where, k, true);
+    if (s.items) walk(s.items, `${at}[]`, where, name, true);
+    if (s.additionalProperties && typeof s.additionalProperties === 'object') walk(s.additionalProperties, `${at}.*`, where, name, true);
+    for (const k of ['anyOf', 'oneOf', 'allOf']) (s[k] ?? []).forEach((x, i) => walk(x, `${at}/${k}${i}`, where, name, false));
   };
-  walk(def.input, '', 'input'); walk(def.output, '', 'output');
-  if (def.input?.type === 'object' && def.input.additionalProperties !== false) problems.push('input: the top level must be a closed object (additionalProperties: false)');
+  walk(def.input, '', 'input', null, false); walk(def.output, '', 'output', null, false);
+  if (def.input?.type !== 'object') problems.push('input: the top level must be an object schema (type: "object")');
+  else if (def.input.additionalProperties !== false) problems.push('input: the top level must be a closed object (additionalProperties: false)');
   if (def.side_effect === 'authoring') {
     if (def.revisioned !== true) problems.push('authoring commands must be revisioned');
     if (!(def.input?.required ?? []).includes('expected_revision')) problems.push('authoring commands must require expected_revision');
     if (!(def.errors ?? []).includes('E_REVISION')) problems.push('authoring commands must list E_REVISION');
   }
+  if (['authoring', 'destructive', 'release'].includes(def.side_effect) && def.dry_run !== true) problems.push(`${def.side_effect} commands must support --dry-run`);
+  if (def.side_effect !== 'read' && typeof def.idempotent !== 'boolean') problems.push('commands that are not read must state idempotent');
   if (def.session === 'required' && !(def.errors ?? []).includes('E_SESSION')) problems.push('session-bound commands must list E_SESSION');
   if (def.timeout_ms > 30000 && typeof def.cancellable !== 'boolean') problems.push('commands allowed more than 30 s must state cancellable');
-  if (['authoring', 'destructive', 'release'].includes(def.side_effect) && def.dry_run !== true) problems.push(`${def.side_effect} commands must support --dry-run`);
   return problems;
 }
 
 export class Registry {
-  constructor({ version = REGISTRY_VERSION } = {}) {
+  constructor({ version = REGISTRY_VERSION, capabilities = [] } = {}) {
     this.version = version; this.ajv = createAjv(); this.defs = new Map();
+    this.capabilities = new Set(capabilities);          // what `requires` is checked against when the caller does not say (review L10)
     this.validateDef = this.ajv.compile(defSchema);
     this.validateEnvelope = this.ajv.compile(envSchema);
   }
@@ -103,60 +125,102 @@ export class Registry {
   }
 
   list() { return [...this.defs.values()].map(({ def }) => ({ id: def.id, version: def.version, summary: def.summary, side_effect: def.side_effect, session: def.session ?? 'none', capability: def.capability, dry_run: def.dry_run === true })).sort((a, b) => a.id.localeCompare(b.id)); }
-  describe(id) { const e = this.defs.get(id); if (!e) throw new StudioError('E_UNKNOWN_COMMAND', `no command ${id}`, { id }); return e.def; }
+  describe(id) { const e = Object.hasOwn(Object.fromEntries(this.defs), id) ? this.defs.get(id) : null; if (!e) throw new StudioError('E_UNKNOWN_COMMAND', `no command ${id}`, { id }); return e.def; }
   ids() { return [...this.defs.keys()].sort(); }
 
   /**
-   * Run a command. `ctx`: { ceiling: string[], requestId, registryVersion, capabilities: Set, signal, ... }
-   * Never throws: every outcome is an envelope.
+   * Run a command. `ctx`: { ceiling, requestId, registryVersion, capabilities, signal, dryRun, depth, renderer, … }
+   * Never throws: every outcome is a valid envelope (review L3, L4).
+   * Handlers get a read-only view of the registry and an `invoke` bound to the caller's ceiling and
+   * one level deeper (review M4): a command can never run another command above its caller's class.
    */
   async invoke(id, input = {}, ctx = {}) {
-    const started = new Date(); const t0 = performance.now();
-    const requestId = ctx.requestId ?? `req-${started.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const started = new Date(); const t0 = performance.now(); const warnings0 = [];
+    let requestId = ctx.requestId;
+    if (requestId !== undefined && !(typeof requestId === 'string' && requestId.length >= 1 && requestId.length <= 128)) { warnings0.push('request_id ignored: it must be a string of 1–128 characters'); requestId = undefined; }
+    requestId ??= `req-${started.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const command = typeof id === 'string' && ID_RE.test(id) ? id : 'registry.unknown';
+    const timing = () => ({ started: started.toISOString(), wall_ms: Math.round((performance.now() - t0) * 1000) / 1000 });
+    let renderer = typeof ctx.renderer === 'string' ? ctx.renderer : 'none';   // 'none' for commands without a runtime; session commands name theirs (review M3)
+    const envOf = () => ({ ...envSnapshot(), renderer });
     const env = (fields) => {
-      const e = { command: /^[a-z][a-z0-9_]*(\.[a-z0-9_-]+)+$/.test(id) ? id : 'registry.unknown', request_id: requestId, registry_version: this.version, ...(ctx.run ? { run: ctx.run } : {}), ...fields,
-        timing: { started: started.toISOString(), wall_ms: Math.round((performance.now() - t0) * 1000) / 1000 }, env: envSnapshot() };
-      if (!this.validateEnvelope(e)) return { ok: false, command: id, request_id: requestId, registry_version: this.version, error: { code: 'E_INTERNAL', message: 'envelope invalid', details: this.ajv.errorsText(this.validateEnvelope.errors) }, timing: e.timing, env: e.env };
-      return e;
+      const e = { command, request_id: requestId, registry_version: this.version, ...(ctx.run ? { run: ctx.run } : {}), ...fields, timing: timing(), env: envOf() };
+      if (this.validateEnvelope(e)) return e;
+      // the fallback is valid by construction: every field is one this function controls
+      return { ok: false, command, request_id: requestId, registry_version: this.version, error: { code: 'E_INTERNAL', message: 'the envelope did not validate', details: { errors: this.ajv.errorsText(this.validateEnvelope.errors).slice(0, 2000) } }, timing: e.timing, env: e.env };
     };
-    const fail = (code, message, details) => env({ ok: false, error: { code, message: message ?? ERROR_CODES[code], ...(details !== undefined ? { details } : {}) } });
-    const entry = this.defs.get(id);
-    if (!entry) return fail('E_UNKNOWN_COMMAND', `no command ${id}`, { id, hint: 'registry.list shows every command' });
-    const { def, handler, vin, vout } = entry;
+    const safeDetails = (d) => { if (d === undefined) return undefined; try { assertWireSafe(d); return d; } catch { let text; try { text = String(d); } catch { text = '[unprintable]'; } return { unserializable: true, text: text.slice(0, 2000) }; } };
+    const fail = (code, message, details, extraWarnings = []) => {
+      const w = [...warnings0, ...extraWarnings]; const d = safeDetails(details);
+      return env({ ok: false, error: { code, message: String(message ?? ERROR_CODES[code]), ...(d !== undefined ? { details: d } : {}) }, ...(w.length ? { warnings: w } : {}) });
+    };
+    // the client's version is checked before anything else, so a mismatched client learns that first (review L7)
     if (ctx.registryVersion !== undefined) {
       const c = compatible(this.version, ctx.registryVersion);
-      if (!c.ok) return fail('E_VERSION', `registry ${this.version} is not compatible with a client built for ${ctx.registryVersion}: ${c.reason}`, { registry: this.version, client: ctx.registryVersion, reason: c.reason, policy: 'ADR-0004 addendum: same major; in 0.x the same minor; from 1.0 the registry minor >= the client minor' });
+      if (!c.ok) return fail('E_VERSION', `registry ${this.version} is not compatible with a client built for ${ctx.registryVersion}: ${c.reason}`, { registry: this.version, client: String(ctx.registryVersion), reason: c.reason, policy: COMPATIBILITY_POLICY });
     }
-    const ceiling = ctx.ceiling ?? DEFAULT_CEILING;
+    const entry = typeof id === 'string' && this.defs.has(id) ? this.defs.get(id) : null;
+    if (!entry) return fail('E_UNKNOWN_COMMAND', `no command ${String(id).slice(0, 200)}`, { id: String(id).slice(0, 200), hint: 'registry.list shows every command' });
+    const { def, handler, vin, vout } = entry;
+    const depth = ctx.depth ?? 0;
+    if (depth > MAX_CALL_DEPTH) return fail('E_PERMISSION', `${id}: commands nested deeper than ${MAX_CALL_DEPTH} levels are refused`, { depth });
+    const ceiling = (ctx.ceiling ?? DEFAULT_CEILING).filter((c) => SIDE_EFFECTS.includes(c));
     if (!ceiling.includes(def.side_effect)) return fail('E_PERMISSION', `${id} is a ${def.side_effect} command; this caller's ceiling is [${ceiling.join(', ')}]`, { side_effect: def.side_effect, ceiling, hint: `request it explicitly (--allow ${def.side_effect})` });
     if (ctx.dryRun && def.dry_run !== true) return fail('E_UNSUPPORTED', `${id} has no dry run; it would really run`, { hint: 'run it without --dry-run, or use a command that supports dry runs (registry.list shows dry_run)' });
-    const missing = (def.requires ?? []).filter((c) => !(ctx.capabilities ?? new Set()).has(c));
+    const have = ctx.capabilities ?? this.capabilities;
+    const missing = (def.requires ?? []).filter((c) => !have.has(c));
     if (missing.length) return fail('E_UNSUPPORTED', `${id} needs ${missing.join(', ')}`, { missing });
+    // client values must travel unchanged: a non-finite or unsafe number is the client's error, not Studio's (review H3)
+    try { assertWireSafe(input); } catch (e) { if (e instanceof WireError) return fail('E_SCHEMA', `input for ${id} cannot travel as JSON unchanged: ${e.message}`, e.details); return fail('E_SCHEMA', `input for ${id} is not JSON`); }
     if (!vin(input)) return fail('E_SCHEMA', `input does not match ${id}`, { errors: vin.errors.map((e) => ({ path: e.instancePath, message: e.message, params: e.params })) });
-    let result; const warnings0 = [];
-    // Timeout always ends the wait. Cancellation ends it only for commands declared cancellable (their
-    // handler gets the signal and must stop); for others a cancel request is refused with a warning,
-    // never reported as done when the work goes on (ADR-0004 addendum).
+    if (ctx.signal?.aborted) {
+      if (def.cancellable === true) return fail('E_CANCELLED', `${id} was cancelled before it started`, { handler_stopped: true, started: false });
+      warnings0.push(`cancel refused: ${id} is not cancellable; it ran to completion`);
+    }
+    // Timeout always ends the wait. A cancel ends it only for commands declared cancellable: their
+    // handler gets the signal, and the registry waits up to CANCEL_GRACE_MS for it to stop and
+    // reports what it observed (review M2). Others refuse the cancel with a warning.
     const ac = new AbortController();
-    const timeout = setTimeout(() => ac.abort(new StudioError('E_TIMEOUT', `${id} exceeded ${def.timeout_ms} ms`, { timeout_ms: def.timeout_ms, handler_stopped: def.cancellable === true ? 'signalled' : false })), def.timeout_ms);
-    const onCancel = () => { if (def.cancellable === true) ac.abort(new StudioError('E_CANCELLED', `${id} was cancelled`, { handler_stopped: 'signalled' })); else warnings0.push(`cancel refused: ${id} is not cancellable; it ran to completion`); };
+    const timeout = setTimeout(() => ac.abort(new StudioError('E_TIMEOUT', `${id} exceeded ${def.timeout_ms} ms`, { timeout_ms: def.timeout_ms })), def.timeout_ms);
+    const onCancel = () => { if (def.cancellable === true) ac.abort(new StudioError('E_CANCELLED', `${id} was cancelled`)); else warnings0.push(`cancel refused: ${id} is not cancellable; it ran to completion`); };
     ctx.signal?.addEventListener('abort', onCancel, { once: true });
+    const view = Object.freeze({ version: this.version, list: () => this.list(), describe: (i) => this.describe(i), ids: () => this.ids() });
+    const nested = (i, inp, c = {}) => this.invoke(i, inp, { ...ctx, ...c, requestId: undefined, depth: depth + 1, signal: c.signal ?? ac.signal,
+      ceiling: (c.ceiling ?? ceiling).filter((x) => ceiling.includes(x)) });
+    let settled = false; let result;
+    const handlerP = Promise.resolve().then(() => handler(input, { ...ctx, signal: ac.signal, requestId, depth, registry: view, invoke: nested }));
+    handlerP.then(() => { settled = true; }, () => { settled = true; });
     try {
-      result = await Promise.race([
-        Promise.resolve().then(() => handler(input, { ...ctx, signal: ac.signal, registry: this, requestId })),
-        new Promise((_, rej) => ac.signal.addEventListener('abort', () => rej(ac.signal.reason), { once: true })),
-      ]);
+      result = await Promise.race([handlerP, new Promise((_, rej) => ac.signal.addEventListener('abort', () => rej(ac.signal.reason), { once: true }))]);
     } catch (e) {
-      if (e instanceof StudioError) return fail(e.code, e.message, e.details);
+      clearTimeout(timeout); ctx.signal?.removeEventListener('abort', onCancel);
+      if (ac.signal.aborted && e === ac.signal.reason) {
+        if (e.code === 'E_CANCELLED') await Promise.race([handlerP.catch(() => {}), new Promise((ok) => setTimeout(ok, CANCEL_GRACE_MS))]);
+        return fail(e.code, e.message, { ...(e.details ?? {}), handler_stopped: settled });
+      }
+      if (e instanceof StudioError) {
+        if (!REGISTRY_LEVEL_ERRORS.includes(e.code) && !(def.errors ?? []).includes(e.code)) return fail('E_INTERNAL', `${id} failed with ${e.code}, which it does not declare (a Studio defect)`, { original_code: e.code, original_message: e.message, original_details: e.details });
+        return fail(e.code, e.message, e.details);
+      }
       return fail('E_INTERNAL', String(e?.message ?? e), { stack: String(e?.stack ?? '').split('\n').slice(0, 4) });
-    } finally { clearTimeout(timeout); ctx.signal?.removeEventListener('abort', onCancel); }
-    const { artifacts = [], warnings: w = [], value, session, tick, run } = result && result.__envelope ? result : { value: result };
+    }
+    clearTimeout(timeout); ctx.signal?.removeEventListener('abort', onCancel);
+    const { artifacts = [], warnings: w = [], value, session, tick, run, renderer: r } = result && result.__envelope ? result : { value: result };
+    if (typeof r === 'string' && r) renderer = r;
     const warnings = [...warnings0, ...w];
-    if (!vout(value)) return fail('E_INTERNAL', `${id} produced output that violates its own schema`, { errors: vout.errors.map((e) => ({ path: e.instancePath, message: e.message })) });
-    try { assertWireSafe(value); } catch (e) { if (e instanceof WireError) return fail('E_INTERNAL', `${id} produced output that cannot travel as JSON unchanged: ${e.message}`, e.details); throw e; }
+    const wall = performance.now() - t0;
+    if (wall > def.timeout_ms) warnings.push(`${id} ran ${Math.round(wall)} ms, past its ${def.timeout_ms} ms timeout (synchronous work cannot be pre-empted; the result is kept)`);
+    try { assertWireSafe(value); } catch (e) { if (e instanceof WireError) return fail('E_INTERNAL', `${id} produced output that cannot travel as JSON unchanged: ${e.message}`, e.details, warnings.slice(warnings0.length)); throw e; }
+    if (!vout(value)) return fail('E_INTERNAL', `${id} produced output that violates its own schema`, { errors: vout.errors.map((e) => ({ path: e.instancePath, message: e.message })) }, warnings.slice(warnings0.length));
+    const envRun = ctx.run ?? run;
+    for (const a of artifacts) {
+      if (a?.id !== `sha256:${a?.sha256}` || (envRun && a.run !== envRun)) return fail('E_INTERNAL', `${id} returned an artifact descriptor that does not name its content or its run`, { artifact: a, run: envRun ?? null });
+    }
     return env({ ok: true, result: value, ...(run && !ctx.run ? { run } : {}), ...(artifacts.length ? { artifacts } : {}), ...(warnings.length ? { warnings } : {}), ...(session ? { session } : {}), ...(tick !== undefined ? { tick } : {}) });
   }
 }
 
-/** A handler may return withMeta(value, {artifacts, warnings, session, tick, run}) to fill envelope fields. */
+export const COMPATIBILITY_POLICY = 'ADR-0004 addendum: same major; in 0.x the same minor; from 1.0 the registry minor >= the client minor; patch versions never matter';
+
+/** A handler may return withMeta(value, {artifacts, warnings, session, tick, run, renderer}) to fill envelope fields. */
 export const withMeta = (value, meta = {}) => ({ __envelope: true, value, ...meta });

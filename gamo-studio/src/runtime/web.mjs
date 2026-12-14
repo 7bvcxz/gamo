@@ -5,6 +5,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { acquireHeavy } from '../workspace/lease.mjs';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.wasm': 'application/wasm', '.pck': 'application/octet-stream', '.png': 'image/png', '.json': 'application/json' };
 
@@ -26,7 +27,9 @@ export async function serveDir(root) {
 }
 
 export async function openPage(url, { viewport = { width: 640, height: 360 } } = {}) {
-  const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const release = await acquireHeavy('browser');          // a browser is a heavy job until it is closed (F-L8)
+  let browser;
+  try { browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }); } catch (e) { release(); throw e; }
   const ctx = await browser.newContext({ viewport });
   const page = await ctx.newPage();
   const record = { console_errors: [], page_errors: [], external: [], engine: null };
@@ -34,7 +37,7 @@ export async function openPage(url, { viewport = { width: 640, height: 360 } } =
   page.on('pageerror', (e) => record.page_errors.push(String(e.message)));
   await page.route('**/*', (r) => (new URL(r.request().url()).hostname === '127.0.0.1' ? r.continue() : (record.external.push(r.request().url()), r.abort())));
   await page.goto(url);
-  return { browser, page, record, close: () => browser.close() };
+  return { browser, page, record, close: async () => { try { await browser.close(); } finally { release(); } } };
 }
 
 /** Distinct colours in a PNG buffer, counted in the page itself (no image library needed). */

@@ -9,20 +9,20 @@ import { withMeta } from '../../registry/registry.mjs';
 const SID = { type: 'string', pattern: '^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$' };
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
 const sessionView = { type: 'object', required: ['session', 'project', 'runtime', 'state', 'run', 'revision'], properties: {
-  session: { type: 'string' }, project: { type: 'string' }, runtime: { type: 'string' }, state: { type: 'string' }, run: { type: 'string' },
+  session: { type: 'string' }, project: { type: 'string' }, runtime: { type: 'string' }, state: { type: 'string' }, run: { type: 'string' }, renderer: { type: 'string' },
   revision: { type: 'string', format: 'int64' }, pid: { type: ['integer', 'null'], 'x-unit': 'pid' }, queue: { type: 'integer', 'x-unit': 'requests' } } };
 const port = (ctx) => { if (!ctx.sessions) throw new StudioError('E_SESSION', 'sessions live in the gateway daemon: start it with `gstudio daemon.start`', { hint: 'gstudio daemon.start' }); return ctx.sessions; };
-const common = { capability: 'sessions', stateful: true, errors: ['E_SESSION'] };
+const common = { capability: 'sessions', stateful: true, errors: ['E_SESSION', 'E_RUNTIME'] };
 
 export function register(reg) {
   reg.register({ ...common, id: 'session.start', version: '1.0.0', summary: 'Start a runtime session of a project from a session copy of a commit, with private homes and the SDK runner',
-    side_effect: 'control', timeout_ms: 300000, cancellable: true, errors: ['E_SESSION', 'E_UNSUPPORTED', 'E_RUNTIME', 'E_PERMISSION', 'E_CANCELLED'],
+    side_effect: 'control', timeout_ms: 300000, cancellable: true, idempotent: false, errors: ['E_SESSION', 'E_UNSUPPORTED', 'E_RUNTIME', 'E_PERMISSION', 'E_CANCELLED'],
     input: obj({ project: { type: 'string', description: 'project id from workspace.inventory' }, runtime: { enum: ['native-headless', 'native-rendered'] },
       commit: { type: 'string', pattern: '^[A-Za-z0-9_./^~-]{1,80}$' }, include_dirty: { type: 'boolean' }, viewport: { type: 'string', pattern: '^[0-9]{2,4}x[0-9]{2,4}$' },
       fixture_env: { type: 'object', additionalProperties: { type: 'string' }, propertyNames: { pattern: '^[A-Z][A-Z0-9_]{1,40}$' }, description: 'game knobs that make this a fixture session (needs --allow fixture)' } }, ['project']),
     output: { ...sessionView, properties: { ...sessionView.properties, user_data_dir: { type: 'string' }, display_server: { type: 'string' }, source: { type: 'string' }, source_tree_sha256: { type: 'string' }, identity_sha256: { type: 'string' } } },
     examples: [{ input: { project: 'gamo-studio-reference-sandbox' }, cli: 'gstudio session.start --project gamo-studio-reference-sandbox' }, { input: { project: 'gamo-studio-reference-sandbox', runtime: 'native-rendered', viewport: '640x360' } }],
-  }, async (inp, ctx) => { const r = await port(ctx).start(inp, ctx); return withMeta(r, { session: r.session, run: r.run }); });
+  }, async (inp, ctx) => { const r = await port(ctx).start(inp, ctx); return withMeta(r, { session: r.session, run: r.run, renderer: r.renderer }); });
 
   reg.register({ ...common, id: 'session.list', version: '1.0.0', summary: 'Every session this gateway owns, with state, run, revision and process id',
     side_effect: 'read', timeout_ms: 5000, idempotent: true, input: obj(), output: obj({ sessions: { type: 'array', items: sessionView } }, ['sessions']), examples: [{ input: {} }],
@@ -30,15 +30,15 @@ export function register(reg) {
 
   reg.register({ ...common, id: 'session.get', version: '1.0.0', summary: 'One session: state, run, revision, process id, exit status if it ended',
     side_effect: 'read', timeout_ms: 5000, idempotent: true, input: obj({ session: SID }, ['session']), output: sessionView, examples: [{ input: { session: 'session-20261214T000000000Z-abcdef' } }], cli: { positional: ['session'] },
-  }, (inp, ctx) => withMeta(port(ctx).get(inp.session), { session: inp.session }));
+  }, (inp, ctx) => withMeta(port(ctx).get(inp.session), { session: inp.session, renderer: port(ctx).get(inp.session).renderer }));
 
   reg.register({ ...common, id: 'session.stop', version: '1.0.0', summary: 'Stop a session (runner quits; the process group is killed if it does not) and check every real user folder',
-    side_effect: 'control', timeout_ms: 30000, input: obj({ session: SID }, ['session']),
+    side_effect: 'control', timeout_ms: 30000, idempotent: true, input: obj({ session: SID }, ['session']),
     output: { ...sessionView, properties: { ...sessionView.properties, exit: {}, isolation: { type: 'object' } } }, examples: [{ input: { session: 'session-20261214T000000000Z-abcdef' } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => { const r = await port(ctx).stop(inp.session); return withMeta(r, { session: inp.session, warnings: r.isolation.suspect.length ? [`isolation suspect: ${r.isolation.suspect.length} real user path(s) changed during the session`] : [] }); });
 
   reg.register({ ...common, id: 'session.restart', version: '1.0.0', summary: 'Stop a session (also a crashed one) and start a new one of the same project and runtime from a fresh session copy',
-    side_effect: 'control', timeout_ms: 300000, cancellable: true, errors: ['E_SESSION', 'E_RUNTIME', 'E_CANCELLED'], input: obj({ session: SID }, ['session']),
+    side_effect: 'control', timeout_ms: 300000, cancellable: true, idempotent: false, errors: ['E_SESSION', 'E_RUNTIME', 'E_CANCELLED', 'E_UNSUPPORTED', 'E_PERMISSION'], input: obj({ session: SID }, ['session']),
     output: sessionView, examples: [{ input: { session: 'session-20261214T000000000Z-abcdef' } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => { const r = await port(ctx).restart(inp.session, ctx); return withMeta(r, { session: r.session, run: r.run }); });
 
@@ -50,16 +50,16 @@ export function register(reg) {
     const n = inp.count ?? 50; const rtt = []; let last;
     for (let i = 0; i < n; i++) { const t = performance.now(); last = await port(ctx).request(inp.session, 'ping'); rtt.push(performance.now() - t); }
     rtt.sort((a, b) => a - b); const q = (f) => Math.round(rtt[Math.min(n - 1, Math.floor(f * n))] * 1000) / 1000;
-    return withMeta({ count: n, p50_ms: q(0.5), p95_ms: q(0.95), max_ms: q(1), frame: last.frame }, { session: inp.session });
+    return withMeta({ count: n, p50_ms: q(0.5), p95_ms: q(0.95), max_ms: q(1), frame: last.frame }, { session: inp.session, renderer: port(ctx).get(inp.session).renderer });
   });
 
   reg.register({ ...common, id: 'session.probe', version: '1.0.0', summary: 'Runtime facts from inside the game process: frames, scene, display server, renderer, user folder',
     side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ session: SID }, ['session']), output: { type: 'object', required: ['frames', 'scene', 'display_server'], properties: { frames: { type: 'string', format: 'int64' }, physics_frames: { type: 'string', format: 'int64' }, scene: { type: 'string' }, display_server: { type: 'string' }, rendering_driver: { type: 'string' }, user_data_dir: { type: 'string' }, node_count: { type: 'integer', 'x-unit': 'nodes' }, fps: { type: 'number', 'x-unit': 'fps' }, requests: { type: 'integer', 'x-unit': 'requests' }, malformed: { type: 'integer', 'x-unit': 'messages' }, physics_ticks_per_second: { type: 'integer', 'x-unit': 'hz' }, engine: { type: 'string' } } },
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef' } }], cli: { positional: ['session'] },
-  }, async (inp, ctx) => withMeta(await port(ctx).request(inp.session, 'probe'), { session: inp.session }));
+  }, async (inp, ctx) => withMeta(await port(ctx).request(inp.session, 'probe'), { session: inp.session, renderer: port(ctx).get(inp.session).renderer }));
 
   reg.register({ ...common, id: 'capture.frame', version: '1.0.0', summary: 'Capture the next drawn frame inside the engine into the session run as a hashed PNG artifact',
-    side_effect: 'capture', timeout_ms: 20000, errors: ['E_SESSION', 'E_UNSUPPORTED', 'E_RUNTIME'], input: obj({ session: SID }, ['session']),
+    side_effect: 'capture', timeout_ms: 20000, idempotent: false, artifacts: ['frame'], errors: ['E_SESSION', 'E_UNSUPPORTED', 'E_RUNTIME'], input: obj({ session: SID }, ['session']),
     output: obj({ frame: { type: 'string', format: 'int64' }, width_px: { type: 'integer' }, height_px: { type: 'integer' }, path: { type: 'string' }, sha256: { type: 'string' } }, ['frame', 'path', 'sha256']),
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef' } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => {
@@ -68,6 +68,7 @@ export function register(reg) {
     const r = await p.request(inp.session, 'capture.frame', { path: file }, { timeoutMs: 15000 });
     const a = describeArtifact(file, { runDir, runId: path.basename(runDir), kind: 'frame', frame: r.frame });
     if (a.sha256 !== r.sha256) throw new StudioError('E_RUNTIME', 'the frame file is not what the runner wrote (hash differs)', { runner: r.sha256, file: a.sha256 });
-    return withMeta({ frame: r.frame, width_px: r.width, height_px: r.height, path: a.path, sha256: a.sha256 }, { session: inp.session, run: path.basename(runDir), artifacts: [a] });
+    fs.chmodSync(file, 0o444);                                       // artifacts are read-only once described
+    return withMeta({ frame: r.frame, width_px: r.width, height_px: r.height, path: a.path, sha256: a.sha256 }, { session: inp.session, run: path.basename(runDir), artifacts: [a], renderer: p.get(inp.session).renderer });
   });
 }

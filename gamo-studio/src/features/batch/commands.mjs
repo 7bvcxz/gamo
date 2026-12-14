@@ -5,13 +5,13 @@
 import { StudioError } from '../../core/errors.mjs';
 import { DEFAULT_CEILING, SIDE_EFFECTS } from '../../registry/registry.mjs';
 
-const STEP = { type: 'object', required: ['command'], additionalProperties: true, properties: {
-  command: { type: 'string' }, input: { type: 'object' }, allow: { type: 'array', items: { enum: SIDE_EFFECTS } } },
+const STEP = { type: 'object', required: ['command'], additionalProperties: true, 'x-open': 'a command-log line carries more keys (at, ok, code, request_id); they are ignored', properties: {
+  command: { type: 'string' }, input: { type: 'object', 'x-open': 'validated by the step\'s own command' }, allow: { type: 'array', items: { enum: SIDE_EFFECTS } } },
   description: 'other keys (a command log\'s at, ok, code, request_id …) are ignored, so a log replays as a batch' };
 
 export function register(reg) {
   reg.register({ id: 'batch.run', version: '1.0.0', capability: 'cli', summary: 'Run a list of commands in order with a fail policy and a time budget; a command log replays as a batch',
-    side_effect: 'control', timeout_ms: 3600000, cancellable: true, stateful: true, dry_run: true, errors: ['E_CHECK_FAILED', 'E_CANCELLED'],
+    side_effect: 'control', timeout_ms: 3600000, cancellable: true, idempotent: false, stateful: true, dry_run: true, errors: ['E_CHECK_FAILED', 'E_CANCELLED'],
     input: { type: 'object', additionalProperties: false, required: ['steps'], properties: {
       steps: { type: 'array', items: STEP, minItems: 1, maxItems: 1000 },
       fail_policy: { enum: ['stop', 'continue'], description: 'stop (default): the first failed step ends the batch; continue: run every step' },

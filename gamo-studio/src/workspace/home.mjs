@@ -58,6 +58,12 @@ export function provisionTemplates(home = studioHome(), { engine = null, files =
   return { dir: dst, root: path.dirname(dst), verified: files.filter((f) => eng.templates[f] && fs.existsSync(path.join(dst, f)) && fileSha(path.join(dst, f)) === eng.templates[f]), repaired: tampered, missing: missingSource };
 }
 
+/** Mark a run finished: it may be cleaned even while the process that created it lives on. */
+export function finishRun(runDir) {
+  const f = path.join(runDir, 'manifest.json');
+  try { const m = JSON.parse(fs.readFileSync(f, 'utf8')); if (!m.finished) { m.finished = new Date().toISOString(); fs.writeFileSync(f, JSON.stringify(m, null, 1)); } } catch {}
+}
+
 /** Before an export: the run's templates (through its link) must be exactly the machine's own (F-B1). */
 export function verifyRunTemplates(run, { engine = null, files = ['web_nothreads_debug.zip', 'web_nothreads_release.zip'] } = {}) {
   const eng = engine ?? engineIdentity();
@@ -91,7 +97,8 @@ export function listRuns(home = studioHome()) {
   return fs.readdirSync(root).filter((n) => RUN_ID_RE.test(n)).sort().map((id) => {
     const dir = path.join(root, id);
     let manifest = null; try { manifest = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8')); } catch {}
-    const owner = manifest?.owner; const live = !!(owner && owner.start && processStart(owner.pid) === owner.start);
+    // live = not marked finished AND its owner process is alive (a long-lived gateway finishes its runs: Step 03 delta N-3)
+    const owner = manifest?.owner; const live = !manifest?.finished && !!(owner && owner.start && processStart(owner.pid) === owner.start);
     return { id, dir, created: manifest?.created ?? null, kind: manifest?.kind ?? null, bytes: duBytes(dir), live };
   });
 }

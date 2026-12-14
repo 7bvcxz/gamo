@@ -116,3 +116,15 @@ commit without another review round, as the re-checker allowed:
 
 ADR statuses were flipped in this commit: 0001, 0009, 0011–0014 `accepted`; 0002–0008 and 0010
 `accepted with conditions` (conditions in the decision log above).
+
+## Contract corrections after the Step 03–04 reviews (2026-12-14)
+
+The frozen contracts were tightened where a review showed they allowed a defect; each change only
+refuses values that were already wrong:
+
+| Contract | Change | Finding |
+|---|---|---|
+| `envelope.schema.json` `$defs/artifact` | `id` = `sha256:<hex>`; `run` (run-id pattern) and `media_type` required; `path` relative without `..` | Step 04 M6 |
+| `studio-manifest.schema.json` | semver `adapter_version`; command items closed, `id` pattern, `summary` and `examples` required, `timeout_ms`/`dry_run`/`idempotent` declared; `level` fixes the minimum `side_effect` | Step 04 H1, H4 |
+| `replay-header.schema.json` `quantum` | the manifest's shape `{unit, value: {num, den}}` | Step 04 L8 |
+
