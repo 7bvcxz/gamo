@@ -7,6 +7,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import net from 'node:net'; import path from 'node:path';
 import { spawnSync, spawn } from 'node:child_process';
+import crypto from 'node:crypto';
 import { Gateway } from '../../src/gateway/gateway.mjs';
 import { buildRegistry } from '../../src/gateway/compose.mjs';
 import { NativeSession } from '../../src/runtime/native.mjs';
@@ -23,6 +24,7 @@ const gws = [];
 after(async () => { for (const g of gws) await g.close(); });
 function gateway(home = tmp('gs-gw-home-')) { const g = new Gateway({ registry: buildRegistry(), home }); gws.push(g); return g; }
 const ok = (env) => { assert.equal(env.ok, true, JSON.stringify(env.error)); return env.result; };
+const HOOKS = [{ project: SANDBOX, fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, { ceiling: ['read', 'capture', 'input', 'control', 'fixture'] }];   // sessions that may use the runner's `block` stall
 function cli(home, args) { const r = spawnSync(process.execPath, [CLI, ...args], { encoding: 'utf8', env: { ...process.env, GAMO_STUDIO_HOME: home } }); let out = null; try { out = JSON.parse(r.stdout); } catch {} return { code: r.status, out, raw: r.stdout + r.stderr, err: r.stderr }; }
 
 test('T-GW-RT: a real round trip to the reference runtime; native p95 <= 20 ms; probe from inside the game; the session uses its private user folder', async (t) => {
@@ -101,7 +103,7 @@ test('interrupted work: a cancelled session.start job leaves nothing running; a 
   assert.equal(w.state, 'cancelled', JSON.stringify(w.envelope?.error));
   assert.ok(await until(() => groupMembers(pid).length === 0, 10000), 'the cancelled launch left processes');
   // kill the runtime while a request is outstanding
-  const s = ok(await g.invoke('session.start', { project: SANDBOX }));
+  const s = ok(await g.invoke('session.start', ...HOOKS));
   const pending = g.request(s.session, 'block', { ms: 5000 }, { timeoutMs: 15000 });
   await sleep(300); process.kill(s.pid, 'SIGKILL');
   await assert.rejects(pending, (e) => e.code === 'E_RUNTIME');
@@ -109,7 +111,8 @@ test('interrupted work: a cancelled session.start job leaves nothing running; a 
   const st = ok(await g.invoke('session.stop', { session: s.session })); assert.equal(st.exit.signal, 'SIGKILL');
   assert.equal((await g.invoke('session.ping', { session: s.session })).error.code, 'E_SESSION');
   // restart after a crash: a fresh session of the same project, from a fresh copy
-  const rs = ok(await g.invoke('session.restart', { session: s.session }));
+  assert.equal((await g.invoke('session.restart', { session: s.session })).error.code, 'E_PERMISSION', 'a fixture session restarts only under the fixture ceiling');
+  const rs = ok(await g.invoke('session.restart', { session: s.session }, HOOKS[1]));
   assert.notEqual(rs.session, s.session); assert.equal(rs.state, 'ready'); assert.equal(rs.project, SANDBOX);
   ok(await g.invoke('session.ping', { session: rs.session, count: 3 }));
   ok(await g.invoke('session.stop', { session: rs.session }));
@@ -117,7 +120,10 @@ test('interrupted work: a cancelled session.start job leaves nothing running; a 
 
 test('malformed and stalled input: the runner survives garbage lines; a timed-out request does not poison the link; unknown commands fail clearly', async () => {
   const g = gateway();
-  const s = ok(await g.invoke('session.start', { project: SANDBOX }));
+  const plain = ok(await g.invoke('session.start', { project: SANDBOX }));
+  await assert.rejects(g.request(plain.session, 'block', { ms: 10 }), (e) => e.code === 'E_UNKNOWN_COMMAND', 'the stall hook exists only in fixture sessions');
+  ok(await g.invoke('session.stop', { session: plain.session }));
+  const s = ok(await g.invoke('session.start', ...HOOKS));
   const native = g.sessions.get(s.session).native;
   native.sendRaw('not json at all\n{"no":"type"}\n' + 'x'.repeat(10) + '\n');
   await sleep(200);
@@ -141,7 +147,7 @@ test('denied fixture access and the child environment allowlist', async () => {
     assert.equal((await g.invoke('session.start', { project: SANDBOX, fixture_env: { QC_FIXTURE: '1' } })).error.code, 'E_PERMISSION');
     const s = ok(await g.invoke('session.start', { project: SANDBOX, fixture_env: { QC_FIXTURE: '1' } }, { ceiling: ['read', 'capture', 'input', 'control', 'fixture'] }));
     const env = environOf(s.pid);
-    const allowed = new Set([...ENV_ALLOWLIST, 'HOME', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'QC_FIXTURE', 'GAMO_STUDIO_PORT', 'GAMO_STUDIO_TOKEN', 'GAMO_STUDIO_SESSION', 'GAMO_STUDIO_GAME_COMMIT']);
+    const allowed = new Set([...ENV_ALLOWLIST, 'HOME', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'QC_FIXTURE', 'GAMO_STUDIO_PORT', 'GAMO_STUDIO_TOKEN', 'GAMO_STUDIO_SESSION', 'GAMO_STUDIO_GAME_COMMIT', 'GAMO_STUDIO_MODE', 'GAMO_STUDIO_ADAPTER', 'GAMO_STUDIO_FIXED_FPS']);
     assert.deepEqual(Object.keys(env).filter((k) => !allowed.has(k)), [], 'only allowlisted variables reach the game');
     assert.equal(env.QC_FIXTURE, '1'); assert.ok(!('GITHUB_TOKEN_TEST_CANARY' in env));
     assert.ok(env.HOME.startsWith(path.join(g.home, 'runs', s.session)));
@@ -224,3 +230,56 @@ test('the runner never ships: a Web export of the reference project contains no 
   const pck = fs.readFileSync(e.pck).toString('latin1');
   for (const needle of ['GAMO_STUDIO_TOKEN', 'sdk/godot/studio', 'StudioRunner', 'runner.gd']) assert.ok(!pck.includes(needle), needle);
 });
+
+test('Step 05 review: a stop during the start stops it; concurrent starts cannot pass the session cap; restart keeps the settings', async () => {
+  const g = gateway();
+  const starting = g.invoke('session.start', { project: SANDBOX });
+  await until(() => [...g.sessions.values()].some((x) => x.state === 'starting'), 10000, 5);
+  const sid = [...g.sessions.keys()].at(-1);
+  const st = await g.invoke('session.stop', { session: sid }); assert.equal(st.ok, true, JSON.stringify(st.error)); assert.equal(st.result.state, 'stopped');
+  const res = await starting; assert.equal(res.ok, false); assert.equal(res.error.code, 'E_CANCELLED');
+  assert.equal(g.sessions.get(sid).native?.state ?? 'never', g.sessions.get(sid).native ? 'stopped' : 'never');
+  const many = await Promise.all(Array.from({ length: 6 }, () => g.invoke('session.start', { project: SANDBOX })));
+  const up = many.filter((e) => e.ok); assert.ok(up.length <= 4, `${up.length} sessions came up`); assert.ok(many.some((e) => e.error?.code === 'E_SESSION'));
+  await Promise.all(up.map((e) => g.invoke('session.stop', { session: e.result.session })));
+  const r = ok(await g.invoke('session.start', { project: SANDBOX, runtime: 'native-rendered', viewport: '640x360' }));
+  const rr = ok(await g.invoke('session.restart', { session: r.session }));
+  const cap = ok(await g.invoke('capture.frame', { session: rr.session })); assert.equal(cap.width_px, 640, 'the viewport survived the restart');
+  ok(await g.invoke('session.stop', { session: rr.session }));
+});
+
+test('Step 05 review: a session whose own game changes its real user folder fails its stop (E_CHECK_FAILED) after stopping', async () => {
+  const fakeReal = tmp('gs-fake-real-'); const keep = process.env.XDG_DATA_HOME; process.env.XDG_DATA_HOME = fakeReal;
+  try {
+    const own = path.join(fakeReal, 'godot', 'app_userdata', 'GAMO Studio Reference Sandbox'); fs.mkdirSync(own, { recursive: true });
+    const g = gateway(); const s = ok(await g.invoke('session.start', { project: SANDBOX }));
+    fs.writeFileSync(path.join(own, 'save.json'), '{}');           // what a leaking game would do
+    const st = await g.invoke('session.stop', { session: s.session });
+    assert.equal(st.error?.code, 'E_CHECK_FAILED'); assert.equal(st.error.details.isolation.own_game_changed, true); assert.equal(st.error.details.state, 'stopped');
+  } finally { if (keep === undefined) delete process.env.XDG_DATA_HOME; else process.env.XDG_DATA_HOME = keep; }
+});
+
+test('Step 05 review: artifact.get serves only artifacts/, refuses hard links, and streams big files without loading them', async () => {
+  const g = gateway(); const s = ok(await g.invoke('session.start', { project: SANDBOX })); ok(await g.invoke('session.stop', { session: s.session }));
+  const runDir = path.join(g.home, 'runs', s.session); const art = path.join(runDir, 'artifacts');
+  fs.writeFileSync(path.join(art, 'big.bin'), Buffer.alloc(5 << 20, 7));
+  const big = ok(await g.invoke('artifact.get', { run: s.session, path: 'artifacts/big.bin', max_bytes: 1024 }));
+  assert.deepEqual([big.too_large, big.content_base64, big.artifact.bytes], [true, null, 5 << 20]);
+  assert.equal(big.artifact.sha256, crypto.createHash('sha256').update(Buffer.alloc(5 << 20, 7)).digest('hex'));
+  assert.equal((await g.invoke('artifact.get', { run: s.session, path: 'session.json' })).error.code, 'E_PATH', 'outside artifacts/');
+  fs.linkSync(path.join(runDir, 'manifest.json'), path.join(art, 'hard.json'));
+  assert.equal((await g.invoke('artifact.get', { run: s.session, path: 'artifacts/hard.json' })).error.code, 'E_PATH', 'a hard link');
+});
+
+test('Step 05 review: a stopped (SIGSTOP) daemon is reported by the CLI after its silence bound, not waited on for minutes', async () => {
+  const home = tmp('gs-daemon-stop-');
+  ok(cli(home, ['daemon.start']).out);
+  const pid = JSON.parse(fs.readFileSync(path.join(home, 'gateway.pid'), 'utf8')).pid;
+  process.kill(pid, 'SIGSTOP');
+  try {
+    const t0 = Date.now();
+    const r = spawnSync(process.execPath, [CLI, 'session.list', '--no-log'], { encoding: 'utf8', env: { ...process.env, GAMO_STUDIO_HOME: home, GAMO_STUDIO_DAEMON_SILENCE_MS: '3000' }, timeout: 30000 });
+    assert.ok(Date.now() - t0 < 15000, `took ${Date.now() - t0} ms`); assert.equal(r.status, 5, r.stdout); assert.match(JSON.parse(r.stdout).error.message, /sent nothing/);
+  } finally { process.kill(pid, 'SIGCONT'); cli(home, ['daemon.stop']); }
+});
+

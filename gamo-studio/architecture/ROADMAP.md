@@ -22,9 +22,9 @@ Phases: **A** design · **B** foundation (workspace, registry, gateway, CLI, SDK
 | 01 | [#197](https://github.com/7bvcxz/gamo/issues/197) | Master Architecture, Capability Model and ADRs | A | 00 | closed at the freeze commit (2026-12-14) |
 | 02 | [#198](https://github.com/7bvcxz/gamo/issues/198) | Independent Architecture Challenge and Design Freeze Gate | A | 01 | closed at the freeze commit (2026-12-14); G-DESIGN passed |
 | 03 | [#199](https://github.com/7bvcxz/gamo/issues/199) | Studio Workspace, Toolchain, Project Discovery and Isolation | B | 02 | closed (2026-12-14) |
-| 04 | [#200](https://github.com/7bvcxz/gamo/issues/200) | Typed Command Registry, Schemas and Capability Discovery | B | 03 | open |
+| 04 | [#200](https://github.com/7bvcxz/gamo/issues/200) | Typed Command Registry, Schemas and Capability Discovery | B | 03 | closed (2026-12-14) |
 | 05 | [#201](https://github.com/7bvcxz/gamo/issues/201) | Command Gateway, Runtime Sessions and Secure Job Control | B | 04 | open |
-| 06 | [#202](https://github.com/7bvcxz/gamo/issues/202) | CLI First - Complete Machine-Readable Control Surface | B | 04–05 | open |
+| 06 | [#202](https://github.com/7bvcxz/gamo/issues/202) | CLI First - Complete Machine-Readable Control Surface | B | 04–05 | closed (2026-12-14) |
 | 07 | [#203](https://github.com/7bvcxz/gamo/issues/203) | Godot Runtime SDK, Adapters and Reference Vertical Slice | B | 03–06 | open |
 | 08 | [#204](https://github.com/7bvcxz/gamo/issues/204) | Universal Game Clock and Explicit Time Domains | C | 01–02, 07 | open |
 | 09 | [#205](https://github.com/7bvcxz/gamo/issues/205) | Fixed-Tick Scheduler, Physics, Input Timing and No-Loss Acceleration | C | 07–08 | open |

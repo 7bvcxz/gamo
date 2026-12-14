@@ -80,6 +80,7 @@ Run with the unit suite (`npm --prefix gamo-studio test`). Rules: ADR-0004 and i
 | structured CLI output (unit/registry04) | every CLI outcome — success, unknown command, schema error, unknown flag, permission, unsupported — is one JSON envelope on stdout carrying the environment, with the ADR-0011 exit code | anything else on stdout or a wrong exit code |
 | artifacts (unit/registry04) | `workspace.snapshot` writes hashed, write-once artifacts into a run, descriptors validate against the envelope, the envelope names the run, a changed artifact no longer verifies | an artifact can be overwritten or changed unnoticed |
 | frozen contract fields (unit/registry04) | the manifest requires `hold_reasons`, `user_dirs`, `frame_loop_inventory`, a rational quantum; the replay header requires engine, quantum, launch, display | a frozen field is dropped |
+| review findings (unit/review04) | every Step 04 review rule on its own: manifests that fail registration register nothing; front ends hold no actions (the CLI's file access is the five functions of `src/cli/io.mjs`); strict number grammars and input wire checks; level fixes a game command's side effect; lint loopholes closed; cancel keeps finished work; renderer in every envelope; nested calls bounded by ceiling, class and depth; undeclared codes are defects; descriptors pinned; exit-code table; strict contract compile | a rule is removed or weakened |
 
 ## Step 05 — gateway, runtime sessions and job control
 
@@ -104,6 +105,7 @@ Step 05 addendum.
 | reaping (integration/gateway) | a lease entry of a dead gateway never kills an unrelated process with a recycled pid (identity = pid AND start time) | the innocent process is killed |
 | the daemon, T-GW-ORPHAN (integration/gateway) | owner-only socket (0600), no non-loopback listener; JSON-RPC parse/invalid errors keep the connection usable; `--stream` delivers the start's progress (copy, import, launch, ready) before the result; jobs via the CLI (submit, wait, list); after `kill -9` of the daemon every process of a rendered session (Godot, xvfb-run, Xvfb) is gone within 15 s (measured ≈ 10.2 s, the runner's watchdog); the CLI then answers `E_SESSION` with the `daemon.start` hint; a new daemon starts | anything survives, or the client hangs |
 | the runner never ships (integration/gateway) | a Web export of the reference project contains no SDK path, runner name or session variable | Studio code reaches a shipped pack |
+| review fixes (integration/gateway) | a stop during the start stops it; concurrent starts cannot pass the cap; restart keeps viewport/commit/knobs; a session whose own game writes its real folder fails its stop (`E_CHECK_FAILED`); `artifact.get` serves only `artifacts/`, refuses hard links, streams big files; a stopped daemon is reported after the silence bound | any of these |
 
 ## Step 06 — CLI: complete machine-readable control surface
 
@@ -125,6 +127,27 @@ generated: `npm --prefix gamo-studio run docs`.
 | no machine paths (unit/cli06) | no `/home/…`, `/tmp/…` or user name in Studio code | a hard-coded path appears |
 | terminal: Ctrl-C (integration/cli) | Ctrl-C typed into the terminal during `session.start` cancels the job in the daemon: envelope `E_CANCELLED`, exit 1, no process of it left | the CLI dies without an envelope or something keeps running |
 | terminal: verified files, vanished gateway (integration/cli) | `artifact.get --output` writes the frame only after its bytes hash to the descriptor; when the daemon is killed mid-command the CLI answers `E_SESSION` ("the daemon closed the connection"), exit 5, at once; the session dies with its gateway | a hang, an unverified file, or a survivor |
+| review fixes (unit/cli06, integration/cli) | batch budget bounds each step; logged dry runs stay dry; batch reports stay within the result bound; a replayed session log maps old ids to new and stops what a failed replay started; `--output` errors, `--ndjson` on parse errors and repeated keys are envelopes | any of these |
+
+## Step 07 — SDK, adapter and reference vertical slice (native part)
+
+Run: unit (`unit/sdk07`) and `node --test --test-concurrency=1 tests/integration/slice.test.mjs`
+(real Godot sessions of the reference slice, headless and rendered; about 4 minutes).
+
+| Test | Protects | Fails when |
+|---|---|---|
+| T-SLICE-001 / G-SLICE (integration/slice) | through the CLI and the daemon: start the reference game, legal input at a tick, state read back (x = 240 after 60 ticks), 10 consecutive rendered frames captured in the engine, a frame fetched and verified, a clean exit, no process left, no game file changed | any step |
+| T-ADP-ATTACH | five launches attach once at game clock 0 with one scene; a late attach is refused (`clock_moved_before_attach`); an ALWAYS-mode game is refused by the lint; an awaiting game attaches cleanly | an unobserved tick |
+| T-ADP-REATTACH, T-CLK-BARRIER, T-CLK-UNTIL | the rule-made scene change re-attaches before the next tick; `until level == 2` stops at tick 338 in step, 1x, 10x, 20x and max; ignoring the barrier is caught | a different stop tick or an unnoticed barrier bypass |
+| T-INPUT-GESTURE-AT-TICK | a dash tap at tick 10 takes effect once, at 10, in every mode (the second tap is inside the cooldown) | an edge on another tick, or twice |
+| T-CLK-NODROP, T-CLK-RATE | the game's own clock equals the scheduler tick after 600 ticks at 1x/10x/20x (effective 1.0x, 9.98x, 19.96x measured); a seeded skipped tick is caught | a mismatch, or a skip goes unnoticed |
+| T-CLK-HOLD | a 120-frame focus hold: `ticks_while_held = 0` at 1x/10x/20x; the input that ends the hold does not deadlock; ignoring holds is caught | game time moves while held |
+| T-LOOP-EQUIV v2 | the game's own driver (realtime-fixed) and the scheduler at step, 1x, 10x, 20x give equal observations (tick, game clock, state hash) over a scenario with every rule and a hold; the controls modal, cooldown, dispatch, hold and barrier each fail | a mode differs, or a control passes |
+| T-PHY-STEP | continuous and chunked stepping with pauses give equal digests at ticks 60, 300, 600 | a digest differs |
+| T-RUN-EXIT | four sessions exit 0 with no engine error or leak | an error or leak in a log |
+| T-ADP-DRIFT, adapter.conform | an unverified tree labels results `conformance: stale`; static and live conformance pass; a dry run records nothing; a wrong revision is `E_REVISION` | — |
+| static conformance (unit/sdk07) | census fully classified (a planted rule is caught); each lint pattern refused; adapter seams; names; the SDK declares only `GamoStudioRunner` | a planted defect passes |
+
 
 ## Not yet built
 Everything from Step 07 onward (SDK clock and adapters, reference vertical slice, …).

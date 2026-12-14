@@ -64,6 +64,8 @@ test('in a terminal: a captured frame is fetched to a file and verified; a gatew
   const file = path.join(home, 'frame.png');
   const got = term(['artifact.get', '--run', sid, '--path', cap.result.path, '--output', file, '--ndjson', '--no-log']);
   assert.equal(got.code, 0, got.text); assert.match(got.text, /verified/);
+  const nodir = term(['artifact.get', '--run', sid, '--path', cap.result.path, '--output', path.join(home, 'no', 'such', 'f.png'), '--ndjson', '--no-log']);
+  assert.equal(nodir.code, 2, nodir.text); assert.equal(envelopeIn(nodir.text).error.code, 'E_PATH'); assert.ok(!/\n\s+at /.test(nodir.text), 'no stack trace');
   assert.equal(crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'), cap.result.sha256);
   // the daemon is killed while a long command waits on it
   const pid = JSON.parse(fs.readFileSync(path.join(home, 'gateway.pid'), 'utf8')).pid;
@@ -73,4 +75,26 @@ test('in a terminal: a captured frame is fetched to a file and verified; a gatew
   const env = envelopeIn(h.text); assert.equal(env.error?.code, 'E_SESSION', h.text); assert.match(env.error.message, /daemon did not answer/); assert.equal(h.code, 5);
   const pgid = envelopeIn(st.text).result.pid;
   assert.ok(await until(() => groupMembers(pgid).length === 0, 15000), 'the session died with its gateway (watchdog)');
+});
+
+test('Step 06 review: a logged session workflow replays as a batch — the new session id replaces the old one; a failed replay stops the session it started', async () => {
+  const r = (args) => term([...args, '--ndjson']);
+  assert.equal(r(['daemon.start', '--no-log']).code, 0);
+  const st = envelopeIn(r(['session.start', '--project', SANDBOX]).text); assert.equal(st.ok, true, JSON.stringify(st.error));
+  const old = st.result.session;
+  assert.equal(envelopeIn(r(['session.ping', old, '--count', '3']).text).ok, true);
+  assert.equal(envelopeIn(r(['session.stop', old]).text).ok, true);
+  const log = fs.readFileSync(path.join(home, 'logs', 'commands.ndjson'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((l) => ['session.start', 'session.ping', 'session.stop'].includes(l.command) && (l.result_ids?.session === old || l.input.session === old));
+  assert.deepEqual(log.map((l) => l.command), ['session.start', 'session.ping', 'session.stop']);
+  fs.writeFileSync(path.join(home, 'replay.ndjson'), log.map((l) => JSON.stringify(l)).join('\n') + '\n');
+  const rep = envelopeIn(r(['batch', path.join(home, 'replay.ndjson'), '--no-log']).text);
+  assert.equal(rep.ok, true, JSON.stringify(rep.error)); assert.equal(rep.result.passed, 3);
+  const fresh = rep.result.id_map[old]; assert.ok(fresh && fresh !== old, 'the replay mapped the old session id to its own');
+  // a replay that fails after its start: the session it started is stopped
+  fs.writeFileSync(path.join(home, 'bad.ndjson'), [JSON.stringify(log[0]), JSON.stringify({ command: 'session.ping', input: { session: old, count: 0 } })].join('\n') + '\n');
+  const bad = envelopeIn(r(['batch', path.join(home, 'bad.ndjson'), '--no-log']).text);
+  assert.equal(bad.ok, false); assert.equal(bad.error.details.stopped_sessions.length, 1); assert.equal(bad.error.details.stopped_sessions[0].ok, true);
+  const out = r(['artifact.get', '--run', fresh, '--path', 'artifacts/x', '--output', path.join(home, 'no', 'such', 'dir', 'f.png')]);
+  assert.equal(envelopeIn(out.text).ok, false, 'no stack trace for a bad --output');
+  term(['daemon.stop', '--no-log']);
 });

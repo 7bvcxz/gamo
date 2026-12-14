@@ -48,3 +48,18 @@ Row T-08 (high-speed physics) is superseded by CLOCK_CONTRACT §6: Godot physics
 engine-fixed-step mode, never by an adapter; its test is T-PHY-STEP. Row T-04 (stale build) is
 superseded by ADAPTER_CONTRACT §6 and §8: every result of a session on a stale adapter carries
 `conformance: stale`, and build identity is the §8 tuple.
+
+## Test ids as implemented (Steps 03–07)
+
+| Id in the table | Implemented by |
+|---|---|
+| T-ISO-REALDIR | `tests/integration/workspace.test.mjs` (real-folder watch), `tests/unit/workspace.test.mjs` (`NEGATIVE (F-H2)`), `tools/acceptance/clean_checkout.sh` |
+| T-SEC-ARGV, T-SEC-INJECT | `tests/unit/security.test.mjs` (no shell strings; argv arrays only) |
+| T-SEC-PATH | `tests/unit/core.test.mjs` (`resolveWithin`, F-M3), gateway `rendered session … path escapes refused`, `artifact.get serves only artifacts/…` |
+| T-SEC-LISTEN | gateway `the daemon: owner-only socket, no non-loopback listener …` |
+| T-GW-SERIAL | gateway `malformed and stalled input …` (serialized, revisioned, bounded mutations) |
+| T-GW-ISO | gateway `independent sessions …` |
+| T-RT-ENV | gateway `denied fixture access and the child environment allowlist` |
+| T-GW-ADMIT | gateway `heavy-job admission is host-wide …`, unit protocol (memory floor) |
+| T-ART-IMMUT | unit review04 `M6/L5` (write-once, read-only), gateway (tampered artifact refused) |
+| T-CLK-NODROP, T-CLK-HOLD, T-PHY-STEP | `tests/integration/slice.test.mjs` |

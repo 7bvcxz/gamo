@@ -446,3 +446,233 @@ for completeness.)
 - `SHA256SUMS`: hashes of `REVIEW.md`, `probes/*` and `logs/*`.
 
 The review worktree `step04/gamo` was removed with `git worktree remove --force` at the end.
+
+## Delta re-check of the fixes (same reviewer; unedited, SHA-256 `f601a67eafde2735ab620a9a0c9cd7772cc52fdf3c9892f2b41b7b35a2e270ac`)
+
+Verdict: **"met after listed non-blocking corrections"** — 17 resolved, 6 partly, 1 resolved-but-wrong,
+none unresolved; no BLOCKER or HIGH left. Archive: `~/Workspace/gamo-studio-artifacts/step04/delta/`.
+Corrections (unit 103 and integration 34 pass after them):
+
+| Item | Correction |
+|---|---|
+| D1 (H2 partly): the front-end scan matched text | all CLI file access moved into `src/cli/io.mjs` (five named functions: read a batch file, append the command log, append the grant log, write a hash-verified `--output`, read a local artifact); no other CLI file may import a built-in or name the file system; io.mjs may call only `readFileSync`, `appendFileSync`, `mkdirSync`, `writeFileSync` (test) |
+| D2 (M2 wrong): a finished result was thrown away on cancel | after a cancel the registry waits for the handler: a finished result is kept (warning "cancel arrived after …"), a cooperative stop is `E_CANCELLED` with `handler_stopped: true`, a handler still running after 5 s is `E_CANCELLED` with `handler_stopped: false` |
+| CLI-built envelopes without `env.renderer` | `renderer: "none"` |
+| empty `anyOf`/`oneOf` branches, `prefixItems`, blank `x-open` | `anyOf`/`oneOf` only at the top of an input with required-only branches; `prefixItems`, `unevaluated*`, `dependentSchemas` forbidden; `x-open` needs an 8+ character reason |
+| a second `--json` or `--json` after a flag overrode silently | a key given twice is `E_SCHEMA` in every order |
+| `--no-log` dropped privileged grants | every privileged `--allow` is appended to `logs/grants.ndjson` regardless; if it cannot be written the command does not run |
+| `read` commands could call `control` commands; negative depth | nested calls are capped by the caller's command class (read → read; capture → read, capture) and the caller's ceiling; depth is clamped to ≥ 0 |
+| the level rule is exact, not a minimum | ADR-0004 Addendum 2 now says "fixes the side effect" (exact), as implemented |
+| stale documents | ADR-0004 addenda updated; DECISIONS wording corrected; TESTS.md rows for `review04`; the test header no longer cites evidence that does not exist; Progress.md entries |
+
+# Delta re-check: GAMO Studio Step 04 review findings at e2f7c464
+
+Reviewer: the same reviewer as `step04/REVIEW.md` (the review of `52ea2dc8`), date 2026-12-14
+(UTC). I judged only my own 24 findings and any defects their fixes introduced. The Step 05 and
+Step 06 code in the same files is out of scope.
+
+## Verdict
+
+**Met after listed non-blocking corrections.**
+
+Status of the original 24 findings (BLOCKER 0 · HIGH 4 · MEDIUM 8 · LOW 12):
+
+| Status | Count | Findings |
+|---|---|---|
+| RESOLVED | 17 | H1, H3, H4, M4, M5, M6, M7, M8, L1, L2, L3, L4, L5, L7, L8, L10, L12 |
+| PARTLY | 6 | H2, M1, M3, L6, L9, L11 |
+| RESOLVED-BUT-WRONG | 1 | M2 |
+| NOT RESOLVED | 0 | — |
+
+Defects that remain or were introduced: **MEDIUM 2 · LOW 7**. No blocker, no high.
+
+The two corrections that matter:
+
+- **D1 (H2 residual, MEDIUM) — the front-end scan is text matching.** It catches the four forms I
+  used in the review. It does not catch `fs.promises.rm`, a destructured `rmSync` import,
+  `fs['rmSync']`, a write that reuses the allowed text `fs.writeFileSync(file, buf)`, or a
+  read-only CLI branch.
+  - I added `await fs.promises.rm(<home>/runs, …)` as a `wipe-home` branch in the CLI. It deleted
+    the runs folder (exit 0, no envelope on stdout).
+  - The relevant unit suites still passed: 46 pass, 0 fail.
+  - ADR-0004 addendum 1, line 80, still says a GUI-only action "cannot exist".
+- **D2 (M2, MEDIUM) — finished work is reported as cancelled.** The fix now waits up to 5 s for
+  the handler. But a handler that ignores the cancel and *finishes its work* is reported as
+  `E_CANCELLED` with `handler_stopped: true`, and its result is discarded.
+  - In probe p6 (a), the file the handler wrote existed when the "cancelled" answer arrived.
+  - A client that retries a non-idempotent command after `E_CANCELLED` repeats work that already
+    happened.
+  - `review04.test.mjs`'s M2 test asserts exactly this outcome, so the test now protects it.
+
+## What I ran
+
+All of this lives in `/home/merti/Workspace/gamo-studio-review/step04-delta/`, with
+`GAMO_STUDIO_HOME=…/step04-delta/home`.
+
+- **Checkout and suites:**
+  - a clean detached worktree of `e2f7c464`;
+  - `bootstrap.sh`: exit 0, doctor pass;
+  - `npm test`: **96/96 pass**, run twice (before the probes, and after all mutations were
+    restored).
+  - I did not re-run the integration suite. Its changes belong to Steps 05 and 06, which are under
+    a separate review, and it starts real Godot sessions on a busy host.
+- **Load.** Recorded in `logs/load_*.txt`. The load average moved between 4.2 and 14.0, from other
+  sessions on the host. MemAvailable was 7.6–13.7 GB. Swap was full (8191/8191) the whole time.
+  The host-wide lease file was empty at the start. My mutation runs did not use `gstudio`'s heavy
+  slot, because they are unit suites. I ran one job at a time.
+- **My report is in the repo unedited.** `architecture/REVIEW_STEP04.md` from line 42 is
+  byte-identical to `step04/REVIEW.md` (SHA-256 `1793730e…`, `probes/embedded_review.md`).
+- **Probes:**
+  - p1–p14 re-run with paths retargeted. p6 and p13 were adapted to the new rules: `ctx.invoke`,
+    and manifests now need examples, `dry_run` and `idempotent`.
+  - New probes: p2b (the in-process half of p2), p15 (residual lint loopholes), p16 (real command
+    inputs that are open by design).
+- **Mutations.** M01–M18 re-targeted at the fixed code, plus M19–M33 against the fixes themselves,
+  and 9 coverage mutations (p8). Every backup was kept outside the checkout, and `git status` was
+  clean after every step.
+
+## Findings: status with evidence
+
+| Finding | Status | Evidence (probe / mutation) |
+|---|---|---|
+| **H1** a bad manifest takes Studio down | **RESOLVED** | p4: all 13 contract-valid-but-bad manifests leave the registry up and give `manifest_error`. p5: real CLI with `adapters/motorio` and a unit-less integer gives `registry.list`/`capabilities.get`/`doctor` exit 0 with `adopted=false`. Pinned by M09, M16, M32 |
+| **H2** coverage cannot catch a front-end action | **PARTLY** | p8 (1)–(4) are now caught. (5)–(9) survive, and (5) is a working destructive CLI-only action. See D1 |
+| **H3** numbers change silently | **RESOLVED** | p10: every flag case is now left as a string and refused (`E_SCHEMA`), including `''`, `0x10`, `1e-400`, `-0` and unsafe integers. p2: `9007199254740993.0`, `9.007…e15`, `1e16` and `1e-400` are refused. p2b: in-process Infinity, NaN, 2^60 and BigInt give `E_SCHEMA`. p12_p14: the CLI `--json` cases give exit 2. Pinned by M10b, M14, M25 |
+| **H4** fixture/authoring below their class | **RESOLVED** | p13: fixture→input and authoring→input are refused by the contract; fixture→fixture gives `E_PERMISSION` at the default ceiling. Pinned by M19b (rule deleted → 1 test fails). See D8 for an over-restriction |
+| **M1** lint loopholes | **PARTLY** | p1: every case I reported is now refused. p15: an `anyOf`/`oneOf` with an empty branch, a `prefixItems` tuple, and a blank `x-open` reason still admit untyped, open or unit-less input. See D4 |
+| **M2** cancel and timeout semantics | **RESOLVED-BUT-WRONG** | p6 confirms: a pre-aborted signal is honoured; a synchronous overrun is reported as a warning; a refused cancel keeps its warning; past the 5 s grace the answer says `handler_stopped: false`. But completed work is reported as cancelled. See D2 |
+| **M3** renderer never filled | **PARTLY** | Registry envelopes carry `env.renderer: "none"` (pinned by M08). Envelopes the CLI makes itself do not, and the schema does not require the field. See D3 |
+| **M4** nested calls escape the ceiling | **RESOLVED** | p6: f1 (the old path) gives `E_INTERNAL`; f2 gives inner `E_PERMISSION`, nothing destroyed; f4 depth stops at 4. Pinned by M20, M21. Residuals in D7 |
+| **M5** CLI outcomes without an envelope | **RESOLVED** | p3: all 29 cases are envelopes, except the help and usage text (`help`, no arguments, `--help`), which is not an outcome. p12: prototype names give `E_UNKNOWN_COMMAND`, exit 2. M26 (alias lookup through the prototype) survives because the registry already answers a non-string id safely; this is harmless defence in depth |
+| **M6** weak artifact descriptors | **RESOLVED** | p2b: `x.art` (bad id, `../` path, bad run) gives `E_INTERNAL` with a valid envelope. Snapshot artifacts are 0444 and written once. Pinned by M05, M24, M31 |
+| **M7** idempotency undefined | **RESOLVED** | Registration rule (pinned by M30); retry rule in addendum 2; every command that is not `read` states it |
+| **M8** error lists not enforced | **RESOLVED** | `capabilities.get` declares `E_UNSUPPORTED`; undeclared codes become `E_INTERNAL` (pinned by M23) |
+| **L1** unpinned rules | **RESOLVED** | M01–M05 and M16, which survived at `52ea2dc8`, are now each caught |
+| **L2** relaxed strict compile | **RESOLVED** | The review04 test compiles the contracts with `strictRequired: true`. p9: every contract and every definition except `run.clean`'s `anyOf` idiom compiles fully strict |
+| **L3** cyclic results and unserialisable details | **RESOLVED** | p2b: valid, serialisable envelopes; shared (non-cyclic) references still pass |
+| **L4** invalid fallback envelope | **RESOLVED** | p6 (e): a 200-character request id is replaced with a warning; the envelope is valid |
+| **L5** run id; write-once code | **RESOLVED** | `run.create` names its run in the envelope; write-once failures are `E_PATH` (review04 test) |
+| **L6** documents | **PARTLY** | §3.1, §5, the ADR decision list and the artifact kinds are fixed. Not fixed: Progress.md (D9); ADR addendum 1's cancellation paragraph is now stale (D9) |
+| **L7** version check order | **RESOLVED** | p3: `nope.nope --registry-version 9.0.0` gives `E_VERSION` (pinned by M33) |
+| **L8** replay-header quantum shape | **RESOLVED** | The header copies the manifest's shape and a test compares them. The DECISIONS wording about it is wrong (D9) |
+| **L9** privileged grants not recorded | **PARTLY** | The CLI command log records `--allow`, and `session.json` records the ceiling. But `--no-log` (documented in `help`) removes the only record of a `run.clean --allow destructive` (D6) |
+| **L10** orphan adapters; `requires` | **RESOLVED** | p4: `ghost` is reported in `orphan_adapters`. M15 is caught |
+| **L11** a value given twice | **PARTLY** | A repeated flag, or a flag plus a positional, is refused. `--json` after a flag, or a second `--json`, still overrides silently (p12_p14, D5) |
+| **L12** thin export | **RESOLVED** | `registry.export` now holds the exit codes, classes, default ceiling, policy and envelope schema |
+
+## Defects that remain or were introduced
+
+### MEDIUM
+
+**D1 — The H2 front-end scan can be passed by trivial spellings, and the ADR still says it
+cannot.**
+- **Where:** `tests/unit/review04.test.mjs` (H2 test). It looks for a regex `fs\.(rm|…|write|…)…\(`
+  and checks matches against an allowed-text list. It also checks a fixed list of argv forms.
+- **Shown (p8, run against `imports`, `review04`, `registry04`, `registry` and `cli06`):** these
+  five versions of a CLI-only action each passed 46 tests with 0 failures:
+  - (5) `fs.promises.rm`;
+  - (6) a destructured `import { rmSync } from 'node:fs'`;
+  - (7) `fs['rmSync']`;
+  - (8) `const file = …; fs.writeFileSync(file, buf)`;
+  - (9) a read-only branch that lists the runs itself.
+
+  With (5) applied, `gstudio wipe-home` deleted `$GAMO_STUDIO_HOME/runs`, exited 0 and printed
+  nothing.
+- **The claim:** ADR-0004 addendum 1, line 80: "a GUI-only action cannot exist".
+- **Fix:** make the check structural rather than textual. Options:
+  - ban `node:fs` in `src/cli` and move the command log, `--output` and batch-file reading behind
+    gateway functions;
+  - or parse `main()` and require that every branch ends in `reg.invoke`, `callDaemon` or a
+    help/usage envelope;
+  - or run the CLI under a fake `fs` that records writes.
+
+  Change the addendum to say what the test actually proves.
+
+**D2 — A command that finished its work is reported as cancelled.**
+- **Where:** `src/registry/registry.mjs`, the `catch` around the race. After an `E_CANCELLED`
+  abort, the code waits for `handlerP` and then always returns `fail('E_CANCELLED', …,
+  {handler_stopped: settled})`, even when `handlerP` *resolved* with a result.
+- **Shown (p6 a):** a cancellable handler that ignores the signal and writes a file after 200 ms.
+  The answer, `E_CANCELLED {"handler_stopped":true}`, arrived after the file had been written.
+- **Test gap:** review04's M2 test (`x.stubborn`) asserts this outcome.
+- **Fix:** when the handler resolves after a cancel, return its result with the warning "cancel
+  arrived after the work completed", or `E_CANCELLED` with `details.completed: true` and the
+  result. Report `E_CANCELLED` with `handler_stopped: true` only when the handler actually stopped
+  (rejected with the abort).
+
+### LOW
+
+- **D3 — Not every envelope names its renderer.**
+  - Envelopes the CLI builds itself (`cliEnvelope`) have no `env.renderer`. Examples: `--allow`
+    with no value, `--allow bogus`, `help nope.nope`, and every `--json` parse error (p12_p14).
+  - Addendum 2 says it is "always present", but `envelope.schema.json` does not require it.
+  - Fix: add it in `cliEnvelope`, and make it required in the schema.
+- **D4 — Residual M1 loopholes (p15).**
+  - These all register, and invoke accepts `{smuggled: …, amount: 3.5}`:
+    - `anyOf`/`oneOf` with an empty `{}` branch;
+    - a typed map whose value is `anyOf: [{}]`;
+    - `prefixItems: [{}]` with `items: false`;
+    - `prefixItems: [{type: number}]` with no unit;
+    - `x-open: " "` (a blank reason).
+  - No Studio command uses these (p16); adapter manifests could.
+  - Fix: require every `anyOf`/`oneOf` branch to be typed; walk `prefixItems` or forbid it;
+    require a non-blank `x-open`.
+- **D5 — L11 residual.** `registry.describe --id run.list --json '{"id":"registry.list"}'`
+  describes `registry.list`, and a second `--json` overrides the first without a word. Fix: apply
+  the duplicate-key check when merging `--json`.
+- **D6 — L9 residual.** `--no-log` turns off the only record of a destructive grant for commands
+  without a session, such as `run.clean`. Fix: always log privileged grants, or refuse `--no-log`
+  together with `--allow` of a privileged class.
+- **D7 — M4 residuals.**
+  - The nested ceiling is the *caller's*, not capped by the outer command's own class. A `read`
+    command ran a `control` command under the default ceiling, and its envelope still says read
+    (p6 f3).
+  - A caller-supplied `ctx.depth: -50` allows 54 levels (p6 f4; in-process only, since the
+    daemon and CLI do not pass a depth).
+  - Fix: cap nested calls at `min(caller, own class)` or document the rule; clamp `ctx.depth` to
+    0 or more.
+- **D8 — H4 is stricter than its own documentation.**
+  - The contract maps each level to an *exact* set. As a result, no game command can be
+    `capture`, `destructive` or `release` (p13: read→capture, action→destructive,
+    action→release and fixture→release are all refused).
+  - Addendum 2 and the schema description say "minimum side effect".
+  - Fix: make it a real minimum (any class at or above the level's class), or change the wording
+    and add a level for those classes.
+- **D9 — Documents.**
+  - ADR-0004 addendum 1 (lines 61–65) still says timeouts report `handler_stopped: 'signalled'`
+    and that "a command is never reported cancelled while its work goes on". The code and
+    addendum 2 say otherwise, and D2 contradicts the second statement.
+  - `gamo-studio/Progress.md` still ends at Step 02 ("Next: Step 03"). The root `Progress.md`
+    lists only Step 00 for Studio.
+  - The TESTS.md Step 04 table has no row for `review04.test.mjs`; Step 03 has a "review fixes"
+    row.
+  - The `review04.test.mjs` header cites "fix_mutations evidence", but
+    `~/Workspace/gamo-studio-artifacts/step04/` holds only `review/`. My p7 run is the only
+    revert evidence I found.
+  - DECISIONS says the contract changes "only refuse values that were already wrong". The
+    replay-header quantum reshape rejects headers that used to be valid; none exist yet.
+
+## Mutation results at e2f7c464 (p7, p8)
+
+From `probes/p7_mutate.out` and `p8_coverage.out`:
+
+- **Caught (at least 1 test fails):**
+  - the original review mutations: M01–M18 (5 of these survived at `52ea2dc8`);
+  - mutations of the fixes: M19b, M20–M25, M27–M33;
+  - coverage mutations p8 (1)–(4).
+- **Survives:**
+  - M26, harmlessly (the registry already guards the same case);
+  - p8 (5)–(9), which is D1.
+- **Harness artefacts:** M19's 29 failures came from my mutation adding an unknown keyword, which
+  breaks strict compilation. M19b removes the rule cleanly: 1 test fails, the right one. M21's
+  failure is the whole review04 file failing, from unbounded recursion.
+
+## Files
+
+- `probes/`: every probe script with its `.out`; `embedded_review.md` (the copy extracted from
+  the repo); `bak/` was emptied after the restores.
+- `logs/`: bootstrap, both unit runs, the mutation run, the load snapshots.
+- `home/`: the Studio home used by the CLI runs.
+- `SHA256SUMS`: hashes of `DELTA.md`, `probes/*` and `logs/*`.
+
+The worktree `step04-delta/gamo` was removed with `git worktree remove --force` at the end.

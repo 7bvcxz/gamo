@@ -4,21 +4,24 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 
-export function runProcess(cmd, args, { cwd, env, stdoutFile, stderrFile, timeoutMs = 600000 } = {}) {
+export function runProcess(cmd, args, { cwd, env, stdoutFile, stderrFile, timeoutMs = 600000, onSpawn = null, signal = null } = {}) {
   if (!Array.isArray(args)) throw new TypeError('args must be an array');
   return new Promise((resolve) => {
     const out = stdoutFile ? fs.openSync(stdoutFile, 'w') : 'ignore';
     const err = stderrFile ? fs.openSync(stderrFile, 'w') : (stdoutFile ? out : 'ignore');
     const t0 = Date.now();
     const child = spawn(cmd, args, { cwd, env, stdio: ['ignore', out, err], detached: true, shell: false });
+    onSpawn?.(child.pid);
+    const onAbort = () => killGroup(child.pid);               // a cancelled job stops its process group
+    signal?.addEventListener('abort', onAbort, { once: true });
     let timedOut = false;
     const timer = setTimeout(() => { timedOut = true; killGroup(child.pid); }, timeoutMs);
     child.on('error', (e) => { clearTimeout(timer); resolve({ code: null, signal: null, error: e.message, timedOut, wallMs: Date.now() - t0 }); });
-    child.on('exit', (code, signal) => {
-      clearTimeout(timer);
+    child.on('exit', (code, sig) => {
+      clearTimeout(timer); signal?.removeEventListener('abort', onAbort);
       killGroup(child.pid);                   // reap anything the child left in its group
       for (const fd of new Set([out, err])) if (typeof fd === 'number') fs.closeSync(fd);
-      resolve({ code, signal, timedOut, wallMs: Date.now() - t0, pid: child.pid });
+      resolve({ code, signal: sig, timedOut, cancelled: !!signal?.aborted, wallMs: Date.now() - t0, pid: child.pid });
     });
   });
 }

@@ -1,5 +1,6 @@
 // Tests for the Step 04 independent review findings (architecture/REVIEW_STEP04.md). Each one is a
-// rule the first version did not pin; each fails when its fix is reverted (fix_mutations evidence).
+// rule the first version did not pin; the reviewer's delta re-check mutated each fix and these tests
+// caught it (its p7 mutation table, ~/Workspace/gamo-studio-artifacts/step04/delta/).
 import { tmp } from '../helpers/tmp.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -58,25 +59,28 @@ test('H1/H4/L1: a manifest that breaks any rule registers nothing, is reported, 
   assert.deepEqual(oc.result.orphan_adapters, ['ghost'], 'L10: an adapter folder that names no project is reported');
 });
 
-test('H2: front ends cannot hold actions: no dynamic import, no re-export, no require, a short list of built-ins, and only the documented client-side writes', () => {
+test('H2 (and delta D1): a front end holds no actions — all of its file access is the four functions of src/cli/io.mjs; nothing else in the CLI can reach the file system', async () => {
   const dir = path.join(STUDIO_ROOT, 'src', 'cli'); const bad = [];
-  const ALLOWED_BUILTINS = new Set(['node:fs', 'node:path', 'node:crypto']);   // read batch files and package metadata; write the command log and --output files; hash --output files
-  const ALLOWED_WRITES = ["fs.mkdirSync(dir, { recursive: true })", "fs.appendFileSync(path.join(dir, 'commands.ndjson')", 'fs.writeFileSync(file, buf)'];
   for (const f of fs.readdirSync(dir)) {
     const src = fs.readFileSync(path.join(dir, f), 'utf8');
     if (/\bimport\s*\(/.test(src)) bad.push(`${f}: dynamic import()`);
     if (/\bexport\s+(\*|\{[^}]*\})\s+from\b/.test(src)) bad.push(`${f}: export … from`);
-    if (/\brequire\s*\(/.test(src)) bad.push(`${f}: require()`);
-    for (const m of src.matchAll(/from\s+['"]([^'".][^'"]*)['"]/g)) if (!ALLOWED_BUILTINS.has(m[1])) bad.push(`${f}: imports ${m[1]}`);
-    for (const m of src.matchAll(/fs\.(rm|rmdir|unlink|rename|write|append|mkdir|copy|cp|chmod|chown|symlink|link|truncate|utimes|open)\w*\([^)\n]*\)?/g)) if (!ALLOWED_WRITES.some((w) => m[0].startsWith(w.slice(0, Math.min(w.length, m[0].length))))) bad.push(`${f}: ${m[0].slice(0, 70)}`);
+    if (/\brequire\s*\(|process\.(binding|dlopen|mainModule)|child_process|worker_threads/.test(src)) bad.push(`${f}: require, process.binding/dlopen or a process module`);
     if (/process\.(chdir|kill)\(/.test(src)) bad.push(`${f}: process.chdir/kill`);
+    const builtins = [...src.matchAll(/from\s+['"]((?:node:)?[a-z_/]+)['"]/g)].map((m) => m[1]).filter((m) => !m.startsWith('.'));
+    if (f === 'io.mjs') { for (const b of builtins) if (!['node:fs', 'node:path', 'node:crypto'].includes(b)) bad.push(`io.mjs imports ${b}`); }
+    else { for (const b of builtins) bad.push(`${f} imports ${b} (only io.mjs may use built-ins)`); if (/\bfs\b|readFileSync|writeFileSync|rmSync|unlinkSync/.test(src)) bad.push(`${f}: names the file system`); }
   }
   assert.deepEqual(bad, []);
+  const io = await import('../../src/cli/io.mjs');
+  assert.deepEqual(Object.keys(io).sort(), ['appendCommandLog', 'appendGrantLog', 'readLocal', 'readText', 'writeVerified']);
+  const ioSrc = fs.readFileSync(path.join(dir, 'io.mjs'), 'utf8');
+  const calls = [...ioSrc.matchAll(/fs\.(\w+)/g)].map((m) => m[1]);
+  assert.deepEqual([...new Set(calls)].sort(), ['appendFileSync', 'mkdirSync', 'readFileSync', 'writeFileSync'], 'io.mjs can read, append to its logs and write a verified file — nothing else (no rm, rename, chmod, promises)');
   // and the CLI's one way in: every argv form it recognises ends in an envelope of a registered command
   const reg = buildRegistry();
-  for (const args of [['--version'], ['version'], ['doctor', '--help'], ['inventory'], ['commands'], ['describe', 'run.list']]) {
-    const r = cli(args); if (args.includes('--help')) { assert.equal(r.code, 0); continue; }
-    assert.ok(r.out && reg.ids().includes(r.out.command), `${args.join(' ')} → ${r.raw.slice(0, 200)}`);
+  for (const args of [['--version'], ['version'], ['inventory'], ['commands'], ['describe', 'run.list']]) {
+    const r = cli(args); assert.ok(r.out && reg.ids().includes(r.out.command), `${args.join(' ')} → ${r.raw.slice(0, 200)}`);
   }
 });
 
@@ -130,11 +134,14 @@ test('M2: cancel waits for the handler and reports what it saw; a pre-aborted si
   const wait = { type: 'object', additionalProperties: false, properties: { wait_ms: { type: 'integer' }, fail: { type: 'boolean' } } };
   let doneAt = 0;
   r.register(base({ id: 'x.stubborn', cancellable: true, input: wait }), async (i) => { await sleep(i.wait_ms); doneAt = Date.now(); return {}; });
+  r.register(base({ id: 'x.coop', cancellable: true, input: wait }), async (i, ctx) => { await sleep(i.wait_ms); ctx.signal.throwIfAborted(); return {}; });
   r.register(base({ id: 'x.n', cancellable: false, input: wait }), async (i) => { await sleep(i.wait_ms); if (i.fail) throw new Error('boom'); return {}; });
   r.register(base({ id: 'x.sync', timeout_ms: 100, input: wait }), (i) => { const t = Date.now(); while (Date.now() - t < i.wait_ms); return {}; });
   const ac = new AbortController(); const p = r.invoke('x.stubborn', { wait_ms: 250 }, { signal: ac.signal }); setTimeout(() => ac.abort(), 20);
   const c = await p; const answeredAt = Date.now();
-  assert.equal(c.error.code, 'E_CANCELLED'); assert.equal(c.error.details.handler_stopped, true); assert.ok(answeredAt >= doneAt && doneAt > 0, 'answered only after the work stopped');
+  assert.equal(c.ok, true, 'the work finished despite the cancel: its result is kept, never reported as cancelled (Step 04 delta D2)'); assert.match(c.warnings.join(), /cancel arrived after/); assert.ok(answeredAt >= doneAt && doneAt > 0);
+  const ac3 = new AbortController(); const p3 = r.invoke('x.coop', { wait_ms: 100 }, { signal: ac3.signal }); setTimeout(() => ac3.abort(), 20);
+  const co = await p3; assert.equal(co.error.code, 'E_CANCELLED'); assert.equal(co.error.details.handler_stopped, true, 'a cooperative handler stopped and is reported so');
   const pre = new AbortController(); pre.abort();
   const a = await r.invoke('x.stubborn', { wait_ms: 10 }, { signal: pre.signal }); assert.equal(a.error.code, 'E_CANCELLED'); assert.equal(a.error.details.started, false);
   const b = await r.invoke('x.n', { wait_ms: 10 }, { signal: pre.signal }); assert.equal(b.ok, true); assert.match(b.warnings[0], /cancel refused/);

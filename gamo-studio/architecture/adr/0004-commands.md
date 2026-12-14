@@ -98,16 +98,22 @@ Details and the finding behind each rule: `REVIEW_STEP04.md`. Tests: `tests/unit
   `E_CANCELLED`, `E_INTERNAL`); anything else is reported as `E_INTERNAL` with the original code.
   Client values that cannot travel as JSON are `E_SCHEMA`. The client's registry version is checked
   before the command lookup.
-- **Cancellation (revised).** After a cancel of a cancellable command the registry waits up to 5 s
-  for the handler to stop and reports `handler_stopped` as observed. A pre-aborted signal is
-  honoured. Synchronous work cannot be pre-empted: a result that arrives past the timeout is kept
-  and carries a warning.
+- **Cancellation (revised twice; supersedes the first addendum's cancel rule).** After a cancel of a
+  cancellable command the registry waits up to 5 s for the handler: if the work finished anyway its
+  result is returned (with a warning), never reported as cancelled; a cooperative stop is
+  `E_CANCELLED` with `handler_stopped: true`; a handler still running is `E_CANCELLED` with
+  `handler_stopped: false`. A pre-aborted signal is honoured. Synchronous work cannot be pre-empted:
+  a result that arrives past the timeout is kept and carries a warning.
 - **Nested calls.** Handlers see a read-only view of the registry and call other commands only
-  through `ctx.invoke`, bounded by the caller's ceiling and a depth of 4.
+  through `ctx.invoke`, bounded by the caller's ceiling, by the calling command's own class (read →
+  read; capture → read, capture) and by a depth of 4.
+- **Front ends.** A front end holds no actions. The CLI's own file access is exactly the five
+  functions of `src/cli/io.mjs` (batch files, the command and grant logs, hash-verified `--output`);
+  everything else goes through the registry (test). Every privileged `--allow` is recorded.
 - **Envelope.** `env.renderer` is always present (`none` without a runtime). Artifact descriptors
   require `id = sha256:<hex>`, the run id, a media type and a relative path without `..`; the
   registry checks the id against the hash and the run against the envelope's.
 - **Game manifests.** A manifest whose commands fail registration registers none and is reported;
-  a command's `level` fixes its minimum side effect (fixture → fixture, authoring → authoring,
+  a command's `level` fixes its side effect exactly (fixture → fixture, authoring → authoring,
   read → read, action/gesture → input or control).
 

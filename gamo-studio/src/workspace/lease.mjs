@@ -43,6 +43,8 @@ export class Lease {
       d.holders.push(h); this.#write(d); return { ok: true, holder: h };
     });
   }
+  /** Merge meta into a holder (e.g. the child process a heavy job spawned, so a dead holder's child can be reaped). */
+  update(id, meta) { return withLock(this.file, () => { const d = this.#read(); const h = d.holders.find((x) => x.id === id); if (h) Object.assign(h, meta); this.#write(d); return !!h; }); }
   release(id) { return withLock(this.file, () => { const d = this.#read(); const before = d.holders.length; d.holders = d.holders.filter((h) => h.id !== id); this.#write(d); return before - d.holders.length; }); }
   list() { return this.#read().holders.map((h) => ({ ...h, alive: alive(h) })); }
 }
@@ -57,14 +59,22 @@ export class Lease {
 export function hostLeaseDir(env = process.env) { return env.GAMO_STUDIO_HOST_LEASE || path.join(os.homedir(), '.local', 'state', 'gamo-studio-host'); }
 export function memAvailableMb() { try { return Math.round(Number(/MemAvailable:\s+(\d+)/.exec(fs.readFileSync('/proc/meminfo', 'utf8'))[1]) / 1024); } catch { return null; } }
 export class HeavyBusy extends Error { constructor(m, d) { super(m); this.details = d; } }
-/** Wait for the host-wide heavy slot; resolves with a release function. */
-export async function acquireHeavy(name, { waitMs = 600000, signal = null, minMemMb = 3000, stepMs = 250 } = {}) {
+/** Holders of the host lease whose process died (their recorded child may still run: the caller reaps it). */
+export function reapHostLease() { try { return new Lease(hostLeaseDir()).reap(); } catch { return []; } }
+
+/** Wait for the host-wide heavy slot; resolves with a release function that also has `.track(pid)`. */
+export async function acquireHeavy(name, { waitMs = 600000, signal = null, minMemMb = 3000, stepMs = 250, marker = null } = {}) {
   const mem = memAvailableMb();
   if (mem !== null && mem < minMemMb) throw new HeavyBusy(`only ${mem} MB of memory available; heavy jobs need ${minMemMb} MB`, { available_mb: mem, required_mb: minMemMb });
   const lease = new Lease(hostLeaseDir()); const t0 = Date.now(); const id = `${name}-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   for (;;) {
     const r = lease.acquire('heavy', id, { what: name });
-    if (r.ok) { let done = false; return () => { if (!done) { done = true; lease.release(id); } }; }
+    if (r.ok) {
+      let done = false; const release = () => { if (!done) { done = true; lease.release(id); } };
+      // record the process the heavy job runs, so a killed gateway's job can be reaped (Step 05 review)
+      release.track = (pid) => { try { lease.update(id, { child: { pid, start: processStart(pid), marker } }); } catch {} };
+      return release;
+    }
     if (signal?.aborted) throw signal.reason ?? new Error('aborted while waiting for the heavy-job slot');
     if (Date.now() - t0 > waitMs) throw new HeavyBusy(`no heavy-job slot within ${waitMs} ms`, { busy: r.busy });
     await new Promise((ok) => setTimeout(ok, stepMs));
@@ -72,6 +82,6 @@ export async function acquireHeavy(name, { waitMs = 600000, signal = null, minMe
 }
 export async function withHeavySlot(name, fn, opts = {}) {
   const release = await acquireHeavy(name, opts);
-  try { return await fn(); } finally { release(); }
+  try { return await fn(release.track); } finally { release(); }
 }
 

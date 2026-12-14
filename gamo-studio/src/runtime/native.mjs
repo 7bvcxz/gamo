@@ -123,6 +123,7 @@ export class NativeSession extends EventEmitter {
     this.#failPending('the runtime exited');
     this.server?.close();
     if (!expected) this.emit('failed', new StudioError('E_RUNTIME', `runtime exited (code ${code}, signal ${signal}) in state starting`, this.diagnostics()));
+    else if (this.wasStarting) this.emit('failed', new StudioError('E_CANCELLED', 'the session was stopped before its runner said hello'));   // unblocks start() at once (Step 05 review L-05-6)
     this.emit('exit', this.exit);
   }
 
@@ -136,6 +137,7 @@ export class NativeSession extends EventEmitter {
     if (this.state === 'stopped' || this.state === 'crashed') { this.server?.close(); return this.exit; }
     const exited = new Promise((ok) => (this.exit ? ok() : this.once('exit', ok)));
     const wasReady = this.state === 'ready';
+    this.wasStarting = this.state === 'starting' || this.state === 'new';
     this.state = 'stopping';
     if (wasReady && this.sock) this.sock.write(encode({ type: 'req', id: 'quit', cmd: 'quit', args: {} }));
     const t = setTimeout(() => killGroup(this.pid, 'SIGKILL'), wasReady ? graceMs : 0);

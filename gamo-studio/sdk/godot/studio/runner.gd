@@ -38,6 +38,7 @@ var _requests := 0
 var _malformed := 0
 var _seq := 0
 var _quit_at_frame := -1
+var _test_hooks := false             # the `block` stall exists only in fixture sessions (GAMO_STUDIO_TEST_HOOKS=1)
 
 # --- engine counters
 var _frames := 0
@@ -89,6 +90,8 @@ var _trace: Dictionary = {}          # {every, rows}: observations after every N
 
 func _initialize() -> void:
 	_token = OS.get_environment("GAMO_STUDIO_TOKEN")
+	OS.unset_environment("GAMO_STUDIO_TOKEN")      # game code cannot read the session token (Step 05 review L-05-4)
+	_test_hooks = OS.get_environment("GAMO_STUDIO_TEST_HOOKS") == "1"
 	_session = OS.get_environment("GAMO_STUDIO_SESSION")
 	_rate = int(Engine.physics_ticks_per_second)
 	var mode := OS.get_environment("GAMO_STUDIO_MODE")
@@ -549,6 +552,9 @@ func _request(m: Dictionary) -> void:
 			_ok(id, {"frame": str(_frames)})
 			_shutdown(0)
 		"block":
+			if not _test_hooks:
+				_err(id, "E_UNKNOWN_COMMAND", "runner has no command block (test hooks are off)")
+				return
 			var ms := clampi(int(args.get("ms", 0)), 0, 30000)
 			OS.delay_msec(ms)
 			_ok(id, {"blocked_ms": ms})

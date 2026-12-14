@@ -6,7 +6,7 @@ function commandsMarkdown(registry, version) {
   const defs = registry.ids().map((id) => registry.describe(id));
   const caps = [...new Set(defs.map((d) => d.capability))].sort();
   const lines = ['# GAMO Studio — command reference', '', `Generated from the registry (version ${version}) by \`npm --prefix gamo-studio run docs\`. Do not edit by hand: a test fails when this file differs from the registry.`, '',
-    'Every command: `gstudio <id> [--key value …] [--json OBJ] [--allow CLASS,…] [--dry-run] [--ndjson]`; help: `gstudio help <id>`. Result: one JSON envelope on stdout; exit codes per ADR-0011.', ''];
+    'Every command: `gstudio <id> [--key value …] [--json OBJ] [--allow CLASS,…] [--dry-run] [--ndjson] [--stream] [--no-log] [--registry-version V]`; `artifact.get` also takes `--output FILE` (written only when the bytes hash to the descriptor). Help: `gstudio help <id>`. Result: one JSON envelope on stdout; progress (`--stream`) and diagnostics on stderr; exit codes per ADR-0011. Every invocation is logged to `$GAMO_STUDIO_HOME/logs/commands.ndjson` (`--no-log` skips it; privileged `--allow` grants are always recorded in `grants.ndjson`); a log replays with `gstudio batch <log>`.', ''];
   for (const cap of caps) {
     lines.push(`## ${cap}`, '');
     for (const d of defs.filter((x) => x.capability === cap)) {

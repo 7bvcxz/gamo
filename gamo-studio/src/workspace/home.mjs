@@ -78,7 +78,8 @@ export function createRun({ kind = 'run', home = studioHome(), repo = REPO_ROOT,
   if (!RUN_ID_RE.test(id)) throw new Error(`bad run id ${id}`);
   const dir = path.join(home, 'runs', id);
   const env = { home: path.join(dir, 'env', 'home'), data: path.join(dir, 'env', 'data'), config: path.join(dir, 'env', 'config'), cache: path.join(dir, 'env', 'cache') };
-  for (const d of [env.home, env.data, env.config, env.cache, path.join(dir, 'logs'), path.join(dir, 'artifacts')]) fs.mkdirSync(d, { recursive: true });
+  fs.mkdirSync(home, { recursive: true, mode: 0o700 });            // the Studio home is owner-only (Step 05 review L-05-3)
+  for (const d of [env.home, env.data, env.config, env.cache, path.join(dir, 'logs'), path.join(dir, 'artifacts')]) fs.mkdirSync(d, { recursive: true, mode: 0o700 });
   let tplInfo = null;
   if (templates) {
     tplInfo = provisionTemplates(home);

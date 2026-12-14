@@ -7,7 +7,7 @@ import crypto from 'node:crypto';
 import { StudioError } from '../../core/errors.mjs';
 import { RUN_ID_RE } from '../../core/ids.mjs';
 import { openConfined } from '../../core/confined.mjs';
-import { describeArtifact } from '../../core/artifacts.mjs';
+import { describeArtifact, mediaType } from '../../core/artifacts.mjs';
 import { studioHome } from '../../workspace/home.mjs';
 
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
@@ -37,14 +37,22 @@ export function register(reg) {
     output: obj({ artifact: DESC, content_base64: { type: ['string', 'null'] }, too_large: { type: 'boolean' }, local_path: { type: 'string' } }, ['artifact', 'content_base64', 'too_large', 'local_path']),
     examples: [{ input: { run: 'session-20261214T000000000Z-abcdef', path: 'artifacts/frames/frame-1.png' } }],
   }, (inp, ctx) => {
-    const dir = runDir(inp.run, ctx.home ?? studioHome()); const { fd, size, target } = openConfined(dir, inp.path);
+    // only the run's artifacts/ folder is served; read through ONE file descriptor (no second open by
+    // path), hashed in chunks, content only up to max_bytes; hard links are refused (Step 05 review)
+    const dir = runDir(inp.run, ctx.home ?? studioHome());
+    const rel = String(inp.path).replace(/^\.\//, '');
+    if (!rel.startsWith('artifacts/')) throw new StudioError('E_PATH', `only files under artifacts/ are served (got ${inp.path})`, { path: inp.path });
+    const { fd, size, target } = openConfined(dir, rel);
     try {
-      const buf = Buffer.alloc(size); let off = 0; while (off < size) { const n = fs.readSync(fd, buf, off, size - off, off); if (!n) break; off += n; }
-      const sha = crypto.createHash('sha256').update(buf).digest('hex');
-      const artifact = { ...describeArtifact(target, { runDir: dir, runId: inp.run, kind: path.basename(path.dirname(target)) }), sha256: sha, id: `sha256:${sha}`, bytes: size };
-      if (inp.sha256 && inp.sha256 !== sha) throw new StudioError('E_CHECK_FAILED', `artifact ${inp.path} does not have the expected SHA-256`, { expected: inp.sha256, actual: sha });
-      const max = inp.max_bytes ?? 262144;
-      return { artifact, content_base64: size <= max ? buf.toString('base64') : null, too_large: size > max, local_path: target };
+      const st = fs.fstatSync(fd);
+      if (st.nlink > 1) throw new StudioError('E_PATH', `${rel} has ${st.nlink} hard links; artifacts are single files`, { path: rel });
+      const max = inp.max_bytes ?? 262144; const h = crypto.createHash('sha256'); const chunk = Buffer.alloc(1 << 20);
+      let off = 0; const keep = size <= max ? Buffer.alloc(size) : null;
+      while (off < size) { const n = fs.readSync(fd, chunk, 0, Math.min(chunk.length, size - off), off); if (!n) break; h.update(chunk.subarray(0, n)); if (keep) chunk.copy(keep, off, 0, n); off += n; }
+      const sha = h.digest('hex');
+      if (inp.sha256 && inp.sha256 !== sha) throw new StudioError('E_CHECK_FAILED', `artifact ${rel} does not have the expected SHA-256`, { expected: inp.sha256, actual: sha });
+      const artifact = { id: `sha256:${sha}`, kind: path.basename(path.dirname(target)), sha256: sha, bytes: off, media_type: mediaType(target), run: inp.run, path: rel };
+      return { artifact, content_base64: keep ? keep.toString('base64') : null, too_large: !keep, local_path: target };
     } finally { fs.closeSync(fd); }
   });
 }

@@ -119,8 +119,9 @@ ADR statuses were flipped in this commit: 0001, 0009, 0011–0014 `accepted`; 00
 
 ## Contract corrections after the Step 03–04 reviews (2026-12-14)
 
-The frozen contracts were tightened where a review showed they allowed a defect; each change only
-refuses values that were already wrong:
+The frozen contracts were tightened where a review showed they allowed a defect. These changes may
+refuse values that earlier versions accepted (for example a descriptor without `media_type`); no
+consumer outside Studio existed yet, so nothing depended on the looser form:
 
 | Contract | Change | Finding |
 |---|---|---|

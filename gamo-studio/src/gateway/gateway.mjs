@@ -10,7 +10,7 @@ import { discover } from '../workspace/discover.mjs';
 import { makeSessionCopy, buildIdentity, normaliseLaunch } from '../workspace/sessioncopy.mjs';
 import { efsLint } from '../workspace/gdscan.mjs';
 import { engineIdentity } from '../workspace/engine.mjs';
-import { Lease, processStart, withHeavySlot, HeavyBusy } from '../workspace/lease.mjs';
+import { Lease, processStart, withHeavySlot, HeavyBusy, reapHostLease } from '../workspace/lease.mjs';
 import { newRunId } from '../core/ids.mjs';
 import { StudioError } from '../core/errors.mjs';
 import { killGroup } from '../core/proc.mjs';
@@ -49,12 +49,13 @@ export class Gateway {
     this.reaped = this.reapOrphans();
   }
 
-  /** Kill the processes of sessions whose gateway died (identity checked: pid AND start time). */
+  /** Kill the processes of sessions (and heavy jobs) whose gateway died; identity = pid AND start time AND command line (ADR-0003 C-13). */
   reapOrphans() {
-    const dead = this.lease.reap(); const killed = [];
+    const dead = [...this.lease.reap(), ...reapHostLease()]; const killed = [];
     for (const h of dead) {
       const c = h.child; if (!c) continue;
-      if (processStart(c.pid) === c.start) { killGroup(c.pid); killed.push({ session: h.id, pid: c.pid }); }
+      let cmd = ''; try { cmd = fs.readFileSync(`/proc/${c.pid}/cmdline`, 'utf8').replace(/\0/g, ' '); } catch {}
+      if (processStart(c.pid) === c.start && (!c.marker || cmd.includes(c.marker))) { killGroup(c.pid); killed.push({ holder: h.id, pid: c.pid }); }
     }
     return killed;
   }
@@ -116,7 +117,7 @@ export class Gateway {
   }
 
   async #heavy(name, fn, signal) {
-    try { return await withHeavySlot(name, fn, { waitMs: this.heavyWaitMs, signal, minMemMb: this.minMemMb ?? TOOLCHAIN.memory.min_available_mb_for_heavy_job }); }
+    try { return await withHeavySlot(name, fn, { waitMs: this.heavyWaitMs, signal, minMemMb: this.minMemMb ?? TOOLCHAIN.memory.min_available_mb_for_heavy_job, marker: this.home }); }
     catch (e) { if (e instanceof HeavyBusy) throw new StudioError('E_SESSION', e.message, e.details); throw e; }
   }
 
@@ -124,7 +125,8 @@ export class Gateway {
     const { project: pid, runtime = 'native-headless', commit = 'HEAD', include_dirty = false, viewport = '960x540', fixture_env = {}, mode = 'realtime', fixed_fps = false } = input;
     const ceiling = ctx.ceiling ?? DEFAULT_CEILING;
     if (Object.keys(fixture_env).length && !ceiling.includes('fixture')) throw new StudioError('E_PERMISSION', 'fixture environment knobs make this a fixture session; request it explicitly (--allow fixture)', { fixture_env: Object.keys(fixture_env) });
-    if ([...this.sessions.values()].filter((s) => s.native && !['stopped', 'crashed'].includes(s.native.state)).length >= MAX_SESSIONS) throw new StudioError('E_SESSION', `at most ${MAX_SESSIONS} live sessions per gateway`);
+    // sessions still starting count too, so concurrent starts cannot pass the cap (Step 05 review)
+    if ([...this.sessions.values()].filter((x) => ['starting', 'ready'].includes(x.state) && !['stopped', 'crashed'].includes(x.native?.state)).length >= MAX_SESSIONS) throw new StudioError('E_SESSION', `at most ${MAX_SESSIONS} live sessions per gateway`);
     // resource limit (review F-L8): this host has lost its network to memory exhaustion before
     const mem = memAvailableMb(); const need = this.minMemMb ?? TOOLCHAIN.memory.min_available_mb_for_heavy_job;
     if (mem !== null && mem < need) throw new StudioError('E_SESSION', `only ${mem} MB of memory available; a session needs ${need} MB (toolchain.json)`, { available_mb: mem, required_mb: need });
@@ -134,18 +136,22 @@ export class Gateway {
     const progress = ctx.progress ?? (() => {});
     const id = newRunId('session');
     const run = createRun({ home: this.home, kind: 'session', repo: this.repo, id, meta: { session: id, project: pid, runtime } });   // the session id IS its run id
-    const s = { id, project, runtime, run, revision: 0n, queueLength: 0, chain: Promise.resolve(), state: 'starting', started: new Date().toISOString(), watch: watchRealDirs(realUserDirs(discover(this.repo).projects)) };
+    const s = { id, project, runtime, run, input: { ...input }, revision: 0n, queueLength: 0, chain: Promise.resolve(), state: 'starting', started: new Date().toISOString(), watch: watchRealDirs(realUserDirs(discover(this.repo).projects)) };
     this.sessions.set(id, s);
+    // session.stop during the start stops it (Step 05 review): every phase boundary checks this signal
+    const stopper = new AbortController(); s.stopStart = () => stopper.abort(new StudioError('E_CANCELLED', `session ${id} was stopped while starting`));
+    const signal = ctx.signal ? AbortSignal.any([ctx.signal, stopper.signal]) : stopper.signal;
+    let done; s.startDone = new Promise((ok) => { done = ok; });
     try {
       progress('copy', { commit, include_dirty });
       const copyDir = path.join(run.dir, 'copy');
       try { s.copy = makeSessionCopy({ repo: this.repo, gamePath: project.path, commit, dest: copyDir, includeDirty: include_dirty }); }
       catch (e) { throw new StudioError('E_RUNTIME', `session copy of ${project.path} at ${commit} failed: ${String(e.message).split('\n')[0]}`, { commit, include_dirty }); }
-      ctx.signal?.throwIfAborted();
+      signal.throwIfAborted();
       progress('import', {});
-      const imp = await this.#heavy(`import-${id}`, () => importProject(run, copyDir, { heavy: false }), ctx.signal);
+      const imp = await this.#heavy(`import-${id}`, (track) => importProject(run, copyDir, { heavy: false, signal, onSpawn: track }), signal);
+      signal.throwIfAborted();
       if (!imp.ok) throw new StudioError('E_RUNTIME', `import of the session copy failed: ${imp.first_error ?? 'exit ' + imp.exit_code}`, imp);
-      ctx.signal?.throwIfAborted();
       progress('launch', { runtime });
       const adapter = adapterFor(project, this.repo);
       if (mode !== 'realtime') {
@@ -160,10 +166,12 @@ export class Gateway {
       s.native = new NativeSession({ id, run, copyDir, runtime, viewport, extraEnv: fixture_env, gameCommit: s.copy.source.commit, mode,
         fixedFps: mode === 'realtime' && !fixed_fps ? null : project.physics_ticks_per_second, adapter: adapter?.script ?? null });
       const abort = () => s.native.stop({ graceMs: 0 });
-      ctx.signal?.addEventListener('abort', abort, { once: true });
-      try { await s.native.start(); } finally { ctx.signal?.removeEventListener('abort', abort); }
-      ctx.signal?.throwIfAborted();
-      this.lease.acquire('session', id, { run: run.id, child: { pid: s.native.pid, start: processStart(s.native.pid) } });
+      signal.addEventListener('abort', abort, { once: true });
+      // a rendered launch (Xvfb + renderer start-up) is a heavy job until the runner is ready (Step 05 review)
+      try { if (runtime === 'native-rendered') await this.#heavy(`launch-${id}`, () => s.native.start(), signal); else await s.native.start(); }
+      finally { signal.removeEventListener('abort', abort); }
+      signal.throwIfAborted();
+      this.lease.acquire('session', id, { run: run.id, child: { pid: s.native.pid, start: processStart(s.native.pid), marker: run.dir } });
       const probe = await s.native.request('probe');
       s.renderer = `${probe.display_server}/${probe.rendering_driver}`;
       s.identity = buildIdentity({ copy: s.copy, engine: engineIdentity(), sdk: sdkIdentity(), adapterManifestSha256: s.adapter?.manifest_sha256 ?? null,
@@ -174,18 +182,19 @@ export class Gateway {
       fs.writeFileSync(path.join(run.dir, 'session.json'), JSON.stringify({ session: id, project: pid, identity: s.identity, launch: s.native.launch, hello: { ...s.native.hello, token: '<redacted>' }, probe,
         grants: { ceiling: ctx.ceiling ?? DEFAULT_CEILING, fixture_env: Object.keys(fixture_env) } }, null, 1));
       s.state = 'ready'; s.native.on('exit', () => { s.state = s.native.state; this.lease.release(id); });
-      progress('ready', { pid: s.native.pid });
+      progress('ready', { pid: s.native.pid }); done();
       return { ...this.view(s), user_data_dir: probe.user_data_dir, display_server: probe.display_server, source: s.copy.source.commit, source_tree_sha256: s.copy.source_tree_sha256 };
     } catch (e) {
       await s.native?.stop({ graceMs: 0 }).catch(() => {});
-      this.lease.release(id); s.state = 'failed'; finishRun(run.dir);
-      if (e?.name === 'AbortError' || ctx.signal?.aborted) throw new StudioError('E_CANCELLED', `session.start cancelled during ${s.native ? 'launch' : 'preparation'}; nothing left running`, { session: id, run: run.id });
+      this.lease.release(id); s.state = stopper.signal.aborted ? 'stopped' : 'failed'; finishRun(run.dir); done();
+      if (e?.name === 'AbortError' || signal.aborted) throw new StudioError('E_CANCELLED', `session.start ${stopper.signal.aborted ? 'stopped' : 'cancelled'} during ${s.native ? 'launch' : 'preparation'}; nothing left running`, { session: id, run: run.id });
       throw e;
     }
   }
 
   async stopSession(id) {
     const s = this.#session(id);
+    if (s.state === 'starting') { s.stopStart(); await s.startDone; }   // a start in progress is stopped, then reported
     const exit = s.native ? await s.native.stop() : null;
     this.lease.release(id);
     // isolation check (ADAPTER_CONTRACT §7): every game's real user dirs, changes since the session started
@@ -193,12 +202,15 @@ export class Gateway {
     const changed = attributeChanges(watchChanges(s.watch), projects);
     const own = changed.filter((c) => c.project === s.project.id);
     s.state = 'stopped'; finishRun(s.run.dir);
-    return { ...this.view(s), exit, isolation: { suspect: changed, own_game_changed: own.length > 0 } };
+    const res = { ...this.view(s), exit, isolation: { suspect: changed, own_game_changed: own.length > 0 } };
+    // the session's own game wrote to its REAL user folder: the session is stopped, and the stop fails (Step 05 review)
+    if (own.length) throw new StudioError('E_CHECK_FAILED', `isolation broken: ${s.project.id} changed its real user folder during the session (${own.map((c) => c.path).join(', ')})`, res);
+    return res;
   }
 
   async restartSession(id, ctx) {
-    const s = this.#session(id); await this.stopSession(id);
-    return this.startSession({ project: s.project.id, runtime: s.runtime, mode: s.mode ?? 'realtime' }, ctx);
+    const s = this.#session(id); await this.stopSession(id).catch((e) => { if (e.code !== 'E_CHECK_FAILED') throw e; });
+    return this.startSession(s.input, ctx);           // the same project, runtime, viewport, commit, mode and fixture knobs (Step 05 review)
   }
 
   /** One request to the runner. Mutations are serialized per session through a bounded queue and bump the revision. */

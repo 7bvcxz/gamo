@@ -46,8 +46,8 @@ test('every failure is an envelope with a stable code', async () => {
   assert.equal(await code('test.fixture', {}, { ceiling: [...DEFAULT_CEILING, 'fixture'] }), 'OK');
   assert.equal(await code('test.echo', {}, { registryVersion: '9.0.0' }), 'E_VERSION');
   assert.equal(await code('test.echo', { wait: 1500 }), 'E_TIMEOUT');
-  const ac = new AbortController(); const p = r.invoke('test.echo', { wait: 800 }, { signal: ac.signal }); setTimeout(() => ac.abort(), 20);
-  assert.equal((await p).error.code, 'E_CANCELLED');
+  const ac = new AbortController(); const p = r.invoke('test.echo', { wait: 300 }, { signal: ac.signal }); setTimeout(() => ac.abort(), 20);
+  const late = await p; assert.equal(late.ok, true, 'a handler that ignores the cancel and finishes keeps its result'); assert.match(late.warnings.join(), /cancel arrived after/);
 });
 
 test('int64 round-trips at the limits and refuses everything else', () => {

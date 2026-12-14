@@ -63,7 +63,8 @@ const numeric = (s) => [].concat(s?.type ?? []).some((t) => t === 'number' || t 
  *  - every command that is not `read` states `idempotent` (true = repeating it with the same input changes nothing more);
  *  - session-bound commands list `E_SESSION`; commands allowed more than 30 s state `cancellable`.
  */
-const FORBIDDEN_KEYWORDS = ['$ref', '$defs', 'definitions', 'patternProperties', '$dynamicRef'];
+const FORBIDDEN_KEYWORDS = ['$ref', '$defs', 'definitions', 'patternProperties', '$dynamicRef', 'prefixItems', 'unevaluatedProperties', 'unevaluatedItems', 'dependentSchemas'];
+export const MAX_RESULT_BYTES = 1 << 20;        // bounded output on every route (Step 06 review): big data belongs in artifacts
 export function lintDefinition(def) {
   const problems = [];
   const isObjectSchema = (s) => [].concat(s?.type ?? []).includes('object') || !!s?.properties;
@@ -73,6 +74,9 @@ export function lintDefinition(def) {
     for (const k of FORBIDDEN_KEYWORDS) if (k in s) problems.push(`${where}${at}: ${k} is not allowed in a command definition`);
     if ((numeric(s) || numericEnum(s)) && !s['x-unit'] && !(name && UNIT_SUFFIX.test(name))) problems.push(`${where}${at}: number without a unit (x-unit or a _ms/_bytes/… name)`);
     if (where === 'input') {
+      if (s['x-open'] !== undefined && (typeof s['x-open'] !== 'string' || s['x-open'].trim().length < 8)) problems.push(`input${at}: x-open needs a reason (8+ characters)`);
+      if ((s.anyOf || s.oneOf) && at !== '') problems.push(`input${at}: anyOf/oneOf only at the top level of an input (each branch naming required keys)`);
+      if (at === '' && [...(s.anyOf ?? []), ...(s.oneOf ?? [])].some((b) => Object.keys(b).some((k) => k !== 'required'))) problems.push('input: top-level anyOf/oneOf branches may only list required keys');
       if (isProperty && s.type === undefined && s.enum === undefined && s.const === undefined && !s['x-open'] && !s.anyOf && !s.oneOf) problems.push(`input${at}: no type (state one, or x-open with the reason)`);
       if (isObjectSchema(s) && s.additionalProperties !== false && !(s.additionalProperties && typeof s.additionalProperties === 'object') && !s['x-open']) problems.push(`input${at}: object does not close its properties (additionalProperties: false, a typed map, or x-open with the reason)`);
     }
@@ -162,7 +166,7 @@ export class Registry {
     const entry = typeof id === 'string' && this.defs.has(id) ? this.defs.get(id) : null;
     if (!entry) return fail('E_UNKNOWN_COMMAND', `no command ${String(id).slice(0, 200)}`, { id: String(id).slice(0, 200), hint: 'registry.list shows every command' });
     const { def, handler, vin, vout } = entry;
-    const depth = ctx.depth ?? 0;
+    const depth = Number.isInteger(ctx.depth) && ctx.depth >= 0 ? ctx.depth : 0;   // a negative or odd depth is treated as the top
     if (depth > MAX_CALL_DEPTH) return fail('E_PERMISSION', `${id}: commands nested deeper than ${MAX_CALL_DEPTH} levels are refused`, { depth });
     const ceiling = (ctx.ceiling ?? DEFAULT_CEILING).filter((c) => SIDE_EFFECTS.includes(c));
     if (!ceiling.includes(def.side_effect)) return fail('E_PERMISSION', `${id} is a ${def.side_effect} command; this caller's ceiling is [${ceiling.join(', ')}]`, { side_effect: def.side_effect, ceiling, hint: `request it explicitly (--allow ${def.side_effect})` });
@@ -185,25 +189,29 @@ export class Registry {
     const onCancel = () => { if (def.cancellable === true) ac.abort(new StudioError('E_CANCELLED', `${id} was cancelled`)); else warnings0.push(`cancel refused: ${id} is not cancellable; it ran to completion`); };
     ctx.signal?.addEventListener('abort', onCancel, { once: true });
     const view = Object.freeze({ version: this.version, list: () => this.list(), describe: (i) => this.describe(i), ids: () => this.ids() });
+    // a nested call never exceeds the caller's ceiling, nor the class of the calling command: a read
+    // command may only read, a capture command may read and capture (Step 04 delta)
+    const byClass = def.side_effect === 'read' ? ['read'] : def.side_effect === 'capture' ? ['read', 'capture'] : ceiling;
     const nested = (i, inp, c = {}) => this.invoke(i, inp, { ...ctx, ...c, requestId: undefined, depth: depth + 1, signal: c.signal ?? ac.signal,
-      ceiling: (c.ceiling ?? ceiling).filter((x) => ceiling.includes(x)) });
-    let settled = false; let result;
+      ceiling: (c.ceiling ?? ceiling).filter((x) => ceiling.includes(x) && byClass.includes(x)) });
+    let settled = false; let outcome = null; let result;
     const handlerP = Promise.resolve().then(() => handler(input, { ...ctx, signal: ac.signal, requestId, depth, registry: view, invoke: nested }));
-    handlerP.then(() => { settled = true; }, () => { settled = true; });
+    handlerP.then((v) => { settled = true; outcome = { ok: true, v }; }, (e) => { settled = true; outcome = { ok: false, e }; });
     try {
       result = await Promise.race([handlerP, new Promise((_, rej) => ac.signal.addEventListener('abort', () => rej(ac.signal.reason), { once: true }))]);
     } catch (e) {
       clearTimeout(timeout); ctx.signal?.removeEventListener('abort', onCancel);
       if (ac.signal.aborted && e === ac.signal.reason) {
-        if (e.code === 'E_CANCELLED') await Promise.race([handlerP.catch(() => {}), new Promise((ok) => setTimeout(ok, CANCEL_GRACE_MS))]);
-        return fail(e.code, e.message, { ...(e.details ?? {}), handler_stopped: settled });
-      }
-      if (e instanceof StudioError) {
-        if (!REGISTRY_LEVEL_ERRORS.includes(e.code) && !(def.errors ?? []).includes(e.code)) return fail('E_INTERNAL', `${id} failed with ${e.code}, which it does not declare (a Studio defect)`, { original_code: e.code, original_message: e.message, original_details: e.details });
-        return fail(e.code, e.message, e.details);
-      }
-      return fail('E_INTERNAL', String(e?.message ?? e), { stack: String(e?.stack ?? '').split('\n').slice(0, 4) });
+        if (e.code === 'E_CANCELLED') {
+          await Promise.race([handlerP.catch(() => {}), new Promise((ok) => setTimeout(ok, CANCEL_GRACE_MS))]);
+          // the work finished anyway: report what happened, never "cancelled" over a result (Step 04 delta D2)
+          if (settled && outcome.ok) { result = outcome.v; warnings0.push(`cancel arrived after ${id} had done its work; the result is kept`); }
+          else if (settled && !(outcome.e === ac.signal.reason || outcome.e?.name === 'AbortError' || outcome.e?.code === 'E_CANCELLED')) return this.#handlerError(outcome.e, def, id, fail);
+          else return fail('E_CANCELLED', e.message, { handler_stopped: settled });
+        } else return fail(e.code, e.message, { ...(e.details ?? {}), handler_stopped: settled ? true : (def.cancellable === true ? 'signalled' : false) });
+      } else return this.#handlerError(e, def, id, fail);
     }
+    if (result === undefined && outcome?.ok) result = outcome.v;
     clearTimeout(timeout); ctx.signal?.removeEventListener('abort', onCancel);
     const { artifacts = [], warnings: w = [], value, session, tick, run, renderer: r } = result && result.__envelope ? result : { value: result };
     if (typeof r === 'string' && r) renderer = r;
@@ -212,11 +220,21 @@ export class Registry {
     if (wall > def.timeout_ms) warnings.push(`${id} ran ${Math.round(wall)} ms, past its ${def.timeout_ms} ms timeout (synchronous work cannot be pre-empted; the result is kept)`);
     try { assertWireSafe(value); } catch (e) { if (e instanceof WireError) return fail('E_INTERNAL', `${id} produced output that cannot travel as JSON unchanged: ${e.message}`, e.details, warnings.slice(warnings0.length)); throw e; }
     if (!vout(value)) return fail('E_INTERNAL', `${id} produced output that violates its own schema`, { errors: vout.errors.map((e) => ({ path: e.instancePath, message: e.message })) }, warnings.slice(warnings0.length));
+    const bytes = Buffer.byteLength(JSON.stringify(value));
+    if (bytes > MAX_RESULT_BYTES) return fail('E_INTERNAL', `${id} returned ${bytes} bytes; results are bounded to ${MAX_RESULT_BYTES} bytes — large data belongs in artifacts`, { bytes, limit: MAX_RESULT_BYTES }, warnings.slice(warnings0.length));
     const envRun = ctx.run ?? run;
     for (const a of artifacts) {
       if (a?.id !== `sha256:${a?.sha256}` || (envRun && a.run !== envRun)) return fail('E_INTERNAL', `${id} returned an artifact descriptor that does not name its content or its run`, { artifact: a, run: envRun ?? null });
     }
     return env({ ok: true, result: value, ...(run && !ctx.run ? { run } : {}), ...(artifacts.length ? { artifacts } : {}), ...(warnings.length ? { warnings } : {}), ...(session ? { session } : {}), ...(tick !== undefined ? { tick } : {}) });
+  }
+
+  #handlerError(e, def, id, fail) {
+    if (e instanceof StudioError) {
+      if (!REGISTRY_LEVEL_ERRORS.includes(e.code) && !(def.errors ?? []).includes(e.code)) return fail('E_INTERNAL', `${id} failed with ${e.code}, which it does not declare (a Studio defect)`, { original_code: e.code, original_message: e.message, original_details: e.details });
+      return fail(e.code, e.message, e.details);
+    }
+    return fail('E_INTERNAL', String(e?.message ?? e), { stack: String(e?.stack ?? '').split('\n').slice(0, 4) });
   }
 }
 

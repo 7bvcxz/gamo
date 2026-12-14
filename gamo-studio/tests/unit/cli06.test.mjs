@@ -122,3 +122,26 @@ test('no hard-coded machine paths in Studio code (/home/…, /tmp/…, a user na
   for (const d of ['src', 'bin', 'sdk', 'tools/acceptance', 'tools/docs']) walk(path.join(STUDIO_ROOT, d));
   assert.deepEqual(bad, []);
 });
+
+test('Step 06 review: a batch budget bounds the steps themselves; a logged dry run replays as a dry run; results stay inside the bound', async () => {
+  const { Registry } = await import('../../src/registry/registry.mjs');
+  const r = new Registry(); const sleep = (ms, signal) => new Promise((ok, no) => { const t = setTimeout(ok, ms); signal?.addEventListener('abort', () => { clearTimeout(t); no(signal.reason); }, { once: true }); });
+  const def = (id, extra = {}) => ({ id, version: '1.0.0', capability: 'test', summary: `test command ${id} for batches`, side_effect: 'read', timeout_ms: 5000, input: { type: 'object', additionalProperties: false, properties: { wait_ms: { type: 'integer' }, big: { type: 'boolean' } } }, output: { type: 'object' }, examples: [{ input: {} }], ...extra });
+  r.register(def('t.slow', { cancellable: true }), async (i, ctx) => { await sleep(i.wait_ms ?? 0, ctx.signal); return {}; });
+  r.register(def('t.dry', { side_effect: 'destructive', dry_run: true, idempotent: true }), (_i, ctx) => ({ dry: !!ctx.dryRun }));
+  r.register(def('t.big'), () => ({ blob: 'x'.repeat(200 * 1024) }));
+  batch.register(r);
+  const t0 = Date.now(); const b = await r.invoke('batch.run', { steps: [{ command: 't.slow', input: { wait_ms: 2000 } }], timeout_ms: 200 });
+  assert.equal(b.error.code, 'E_CHECK_FAILED'); assert.ok(Date.now() - t0 < 1500, `the 2 s step was not cut by the 200 ms budget (${Date.now() - t0} ms)`); assert.equal(b.error.details.steps[0].code, 'E_CANCELLED');
+  const d = await r.invoke('batch.run', { steps: [{ command: 't.dry', dry_run: true }] }, { ceiling: ['read', 'capture', 'input', 'control', 'destructive'] });
+  assert.equal(d.ok, true); assert.equal(d.result.steps[0].envelope.result.dry, true, 'the logged dry run stayed a dry run');
+  const big = await r.invoke('batch.run', { steps: [{ command: 't.big' }, { command: 't.big' }, { command: 't.big' }, { command: 't.big' }, { command: 't.big' }, { command: 't.big' }] });
+  assert.equal(big.ok, true, JSON.stringify(big.error)); assert.ok(big.result.steps.every((s) => s.envelope_omitted), 'large step envelopes are left out, the report stays within the bound');
+});
+
+test('Step 06 review: --output into a missing folder, --ndjson with a parse error, and a --json key that a flag also gives are envelopes', () => {
+  const r1 = cli(['protocol.echo', '--json', '{"counts":[]', '--ndjson']); assert.equal(r1.stdout.trim().split('\n').length, 1); assert.equal(r1.out.error.code, 'E_SCHEMA');
+  const r2 = cli(['registry.list', '--prefix', 'run.', '--json', '{"prefix":"job."}']); assert.equal(r2.out.error.code, 'E_SCHEMA'); assert.match(r2.out.error.message, /given twice/);
+  const r3 = cli(['registry.list', '--json', '{"prefix":"job."}', '--prefix', 'run.']); assert.equal(r3.out.error.code, 'E_SCHEMA');
+});
+

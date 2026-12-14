@@ -35,7 +35,7 @@ export function register(reg) {
   }, (inp, ctx) => withMeta(port(ctx).get(inp.session), { session: inp.session, renderer: port(ctx).get(inp.session).renderer }));
 
   reg.register({ ...common, id: 'session.stop', version: '1.0.0', summary: 'Stop a session (runner quits; the process group is killed if it does not) and check every real user folder',
-    side_effect: 'control', timeout_ms: 30000, idempotent: true, input: obj({ session: SID }, ['session']),
+    side_effect: 'control', timeout_ms: 30000, idempotent: true, errors: ['E_SESSION', 'E_RUNTIME', 'E_CHECK_FAILED'], input: obj({ session: SID }, ['session']),
     output: { ...sessionView, properties: { ...sessionView.properties, exit: {}, isolation: { type: 'object' } } }, examples: [{ input: { session: 'session-20261214T000000000Z-abcdef' } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => { const r = await port(ctx).stop(inp.session); return withMeta(r, { session: inp.session, warnings: r.isolation.suspect.length ? [`isolation suspect: ${r.isolation.suspect.length} real user path(s) changed during the session`] : [] }); });
 

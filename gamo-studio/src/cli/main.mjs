@@ -6,13 +6,10 @@
 // prompts. Stateful commands (sessions, jobs, batches) go to the gateway daemon when it runs.
 // Every invocation is appended to $GAMO_STUDIO_HOME/logs/commands.ndjson (unless --no-log); that
 // log replays as a batch: `gstudio batch <log> --allow …`.
-import fs from 'node:fs';
-import path from 'node:path';
-import crypto from 'node:crypto';
 import { buildRegistry, studioHome } from '../gateway/compose.mjs';
+import { readText, appendCommandLog, appendGrantLog, writeVerified, readLocal } from './io.mjs';
 import { exitCodeFor } from '../core/errors.mjs';
 import { SIDE_EFFECTS, DEFAULT_CEILING, REGISTRY_VERSION } from '../registry/registry.mjs';
-import { STUDIO_ROOT } from '../core/paths.mjs';
 import { parseWire, WireError } from '../core/wirejson.mjs';
 import { envSnapshot } from '../core/envsnap.mjs';
 import { daemonInfo, callDaemon } from '../gateway/daemon.mjs';
@@ -41,8 +38,8 @@ export function coerce(value, schema) {
 }
 
 /** NDJSON steps for `gstudio batch <file|->`: one command per line; blank lines and # comments skipped. */
-export function readSteps(file, stdin = () => fs.readFileSync(0, 'utf8')) {
-  const text = file === '-' ? stdin() : fs.readFileSync(file, 'utf8');
+export function readSteps(file) {
+  let text; try { text = readText(file); } catch (e) { throw new UsageError(`cannot read ${file}: ${e.code ?? e.message}`); }
   return text.split('\n').map((l, i) => [l.trim(), i + 1]).filter(([l]) => l && !l.startsWith('#')).map(([l, n]) => {
     try { return parseWire(l); } catch (e) { throw new UsageError(`${file}:${n}: ${e.message}`); }
   });
@@ -59,7 +56,11 @@ export function parseArgs(argv, reg) {
     const a = rest[i];
     const need = () => { if (i + 1 >= rest.length || /^--[a-z]/.test(rest[i + 1])) throw new UsageError(`${a} needs a value`); return rest[++i]; };
     if (a === '--help' || a === '-h') { out.help = true; continue; }
-    if (a === '--json') { const v = parseWire(need()); if (!v || typeof v !== 'object' || Array.isArray(v)) throw new UsageError('--json must be a JSON object'); Object.assign(out.input, v); continue; }   // refuses unsafe integers (send int64 as strings)
+    if (a === '--json') {
+      const v = parseWire(need()); if (!v || typeof v !== 'object' || Array.isArray(v)) throw new UsageError('--json must be a JSON object');
+      for (const k of Object.keys(v)) { if (k in out.input) throw new UsageError(`${k} given twice`); out.input[k] = v[k]; }   // never a silent override, in either order
+      continue;
+    }   // refuses unsafe integers (send int64 as strings)
     if (a === '--allow') { out.allow.push(...need().split(',')); continue; }
     if (a === '--registry-version') { out.registryVersion = need(); continue; }
     if (a === '--stream') { out.stream = true; continue; }
@@ -84,29 +85,36 @@ export function parseArgs(argv, reg) {
 
 function cliEnvelope(command, code, message, details) {
   return { ok: false, command: /^[a-z][a-z0-9_]*(\.[a-z0-9_-]+)+$/.test(command ?? '') ? command : 'cli.usage', request_id: `cli-${process.pid}-${Date.now()}`, registry_version: REGISTRY_VERSION,
-    error: { code, message, ...(details !== undefined ? { details } : {}) }, timing: { started: new Date().toISOString(), wall_ms: 0 }, env: envSnapshot() };
+    error: { code, message, ...(details !== undefined ? { details } : {}) }, timing: { started: new Date().toISOString(), wall_ms: 0 }, env: { ...envSnapshot(), renderer: 'none' } };
 }
 
+/** Ids a result created, recorded so a replayed log can map them to the ids of the replay (Step 06 review). */
+function resultIds(env) {
+  const r = env.ok && env.result && typeof env.result === 'object' ? env.result : {};
+  const ids = {}; for (const k of ['session', 'run', 'job', 'id']) if (typeof r[k] === 'string') ids[k] = r[k];
+  if (env.session) ids.session ??= env.session; if (env.run) ids.run ??= env.run;
+  return ids;
+}
 function appendLog(args, env) {
-  try {
-    const dir = path.join(studioHome(), 'logs'); fs.mkdirSync(dir, { recursive: true });
-    const line = { at: new Date().toISOString(), command: args.id, input: args.input, allow: args.allow, ...(args.dryRun ? { dry_run: true } : {}), registry_version: REGISTRY_VERSION, ok: env.ok, code: env.ok ? null : env.error.code, request_id: env.request_id };
-    fs.appendFileSync(path.join(dir, 'commands.ndjson'), JSON.stringify(line) + '\n');
-  } catch { /* the log is a convenience; a read-only home never fails a command */ }
+  appendCommandLog(studioHome(), { at: new Date().toISOString(), command: args.id, input: args.input, allow: args.allow, ...(args.dryRun ? { dry_run: true } : {}), registry_version: REGISTRY_VERSION,
+    ok: env.ok, code: env.ok ? null : env.error.code, request_id: env.request_id, result_ids: resultIds(env) });
 }
 
 /** artifact.get --output FILE: write the fetched bytes, after checking they hash to the descriptor. */
 function saveArtifact(env, file, stderr) {
-  const r = env.result; const buf = r.content_base64 !== null ? Buffer.from(r.content_base64, 'base64') : fs.readFileSync(r.local_path);
-  const sha = crypto.createHash('sha256').update(buf).digest('hex');
-  if (sha !== r.artifact.sha256) return cliEnvelope('artifact.get', 'E_CHECK_FAILED', 'the bytes fetched do not hash to the artifact descriptor; nothing written', { expected: r.artifact.sha256, actual: sha });
-  fs.writeFileSync(file, buf); stderr.write(`saved ${buf.length} bytes to ${file} (sha256 ${sha} verified)\n`);
+  const r = env.result; let buf;
+  try { buf = r.content_base64 !== null ? Buffer.from(r.content_base64, 'base64') : readLocal(r.local_path); } catch (e) { return cliEnvelope('artifact.get', 'E_PATH', `cannot read ${r.local_path}: ${e.code ?? e.message}`); }
+  const w = writeVerified(file, buf, r.artifact.sha256);
+  if (!w.ok && w.reason === 'hash') return cliEnvelope('artifact.get', 'E_CHECK_FAILED', 'the bytes fetched do not hash to the artifact descriptor; nothing written', { expected: r.artifact.sha256, actual: w.sha256 });
+  if (!w.ok) return cliEnvelope('artifact.get', 'E_PATH', `cannot write --output ${file}: ${w.message ?? w.reason}`, { output: file });
+  stderr.write(`saved ${w.bytes} bytes to ${file} (sha256 ${w.sha256} verified)\n`);
   return env;
 }
 
 export async function main(argv, { stdout = process.stdout, stderr = process.stderr } = {}) {
   const reg = buildRegistry();
-  const print = (env, ndjson) => stdout.write(ndjson ? JSON.stringify(env) + '\n' : JSON.stringify(env, null, 1) + '\n');
+  const wantNdjson = argv.includes('--ndjson');          // honoured even when parsing fails (Step 06 review L-06-2)
+  const print = (env, ndjson = wantNdjson) => stdout.write(ndjson ? JSON.stringify(env) + '\n' : JSON.stringify(env, null, 1) + '\n');
   if (argv[0] === '--version') argv = ['studio.version', ...argv.slice(1)];   // a registry command like any other (review H2)
   if (argv.length === 0) { stderr.write(overviewText(reg)); return 2; }
   if (argv[0] === 'help' || argv[0] === '--help' || argv[0] === '-h') {
@@ -117,7 +125,7 @@ export async function main(argv, { stdout = process.stdout, stderr = process.std
   let args;
   try { args = parseArgs(argv, reg); }
   catch (e) {
-    if (!(e instanceof WireError || e instanceof UsageError || e.code === 'ENOENT')) throw e;
+    if (!(e instanceof WireError || e instanceof UsageError)) throw e;
     const env = cliEnvelope(ALIASES[argv[0]] ?? argv[0], 'E_SCHEMA', e.message, e.details); print(env); return exitCodeFor(env);
   }
   let def = null; try { def = reg.describe(args.id); } catch {}
@@ -128,6 +136,12 @@ export async function main(argv, { stdout = process.stdout, stderr = process.std
   const bad = args.allow.filter((c) => !SIDE_EFFECTS.includes(c));
   if (bad.length) { const e = cliEnvelope(args.id, 'E_SCHEMA', `--allow: unknown side-effect class ${bad.join(',')}`, { known: SIDE_EFFECTS }); print(e, args.ndjson); return exitCodeFor(e); }
   const ceiling = [...new Set([...DEFAULT_CEILING, ...args.allow])];
+  const privileged = args.allow.filter((c) => !DEFAULT_CEILING.includes(c));
+  if (privileged.length) {
+    // every privileged grant is recorded, --no-log or not (Step 04 delta)
+    try { appendGrantLog(studioHome(), { at: new Date().toISOString(), command: args.id, allow: privileged, dry_run: args.dryRun, pid: process.pid }); }
+    catch (e) { const env = cliEnvelope(args.id, 'E_PATH', `privileged grants must be recorded and the grant log cannot be written: ${e.code ?? e.message}`); print(env, args.ndjson); return exitCodeFor(env); }
+  }
   let env;
   if (def?.stateful && daemonInfo()) {
     // stateful commands run in the gateway daemon as jobs, so Ctrl-C can cancel them there

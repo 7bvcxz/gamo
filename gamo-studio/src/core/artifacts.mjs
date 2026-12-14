@@ -7,6 +7,8 @@ import crypto from 'node:crypto';
 
 const MEDIA = { '.json': 'application/json', '.png': 'image/png', '.txt': 'text/plain', '.log': 'text/plain', '.html': 'text/html', '.jsonl': 'application/x-ndjson' };
 
+export const mediaType = (file) => MEDIA[path.extname(file)] ?? 'application/octet-stream';
+
 export function describeArtifact(file, { runDir, runId, kind, tick, frame } = {}) {
   const rel = path.relative(runDir, file);
   if (rel.startsWith('..') || path.isAbsolute(rel)) throw new Error(`artifact ${file} is outside its run ${runDir}`);

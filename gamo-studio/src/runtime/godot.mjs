@@ -26,17 +26,17 @@ export function judge(res, scan, { allowLeaks = false } = {}) {
   return res.code === 0 && !res.timedOut && scan.script_errors === 0 && scan.engine_errors === 0 && (allowLeaks || scan.leaks === 0);
 }
 
-async function godot(run, name, args, { timeoutMs = 600000, extraEnv = {}, allowLeaks = false } = {}) {
+async function godot(run, name, args, { timeoutMs = 600000, extraEnv = {}, allowLeaks = false, signal = null, onSpawn = null } = {}) {
   const log = path.join(run.logs, `${name}.log`);
-  const res = await runProcess(GODOT(), args, { env: gameEnv(run, extraEnv), stdoutFile: log, timeoutMs });
+  const res = await runProcess(GODOT(), args, { env: gameEnv(run, extraEnv), stdoutFile: log, timeoutMs, signal, onSpawn });
   const scan = scanLog(log);
   const ok = judge(res, scan, { allowLeaks });
   return { step: name, ok, exit_code: res.code, timed_out: res.timedOut, wall_ms: res.wallMs, log, ...scan };
 }
 
 // imports and exports take the host-wide heavy slot unless the caller already holds it ({ heavy: false }) — Step 03 review F-L8
-const heavy = (name, fn, opts) => (opts?.heavy === false ? fn() : withHeavySlot(name, fn));
-export const importProject = (run, dir, opts = {}) => heavy('import', () => godot(run, 'import', ['--headless', '--path', dir, '--import']), opts);
+const heavy = (name, fn, opts) => (opts?.heavy === false ? fn(null) : withHeavySlot(name, fn));
+export const importProject = (run, dir, opts = {}) => heavy('import', (track) => godot(run, 'import', ['--headless', '--path', dir, '--import'], { signal: opts.signal, onSpawn: opts.onSpawn ?? track }), opts);
 export const editorLoad = (run, dir) => godot(run, 'editor_load', ['--headless', '--path', dir, '--editor', '--quit']);
 export const runHeadless = (run, dir, { frames = 120, name = 'run_headless', script = null, extraEnv = {} } = {}) =>
   godot(run, name, ['--headless', '--path', dir, '--quit-after', String(frames), ...(script ? ['--script', script] : [])], { extraEnv });

@@ -2,7 +2,7 @@
 
 Generated from the registry (version 0.1.0) by `npm --prefix gamo-studio run docs`. Do not edit by hand: a test fails when this file differs from the registry.
 
-Every command: `gstudio <id> [--key value …] [--json OBJ] [--allow CLASS,…] [--dry-run] [--ndjson]`; help: `gstudio help <id>`. Result: one JSON envelope on stdout; exit codes per ADR-0011.
+Every command: `gstudio <id> [--key value …] [--json OBJ] [--allow CLASS,…] [--dry-run] [--ndjson] [--stream] [--no-log] [--registry-version V]`; `artifact.get` also takes `--output FILE` (written only when the bytes hash to the descriptor). Help: `gstudio help <id>`. Result: one JSON envelope on stdout; progress (`--stream`) and diagnostics on stderr; exit codes per ADR-0011. Every invocation is logged to `$GAMO_STUDIO_HOME/logs/commands.ndjson` (`--no-log` skips it; privileged `--allow` grants are always recorded in `grants.ndjson`); a log replays with `gstudio batch <log>`.
 
 ## adapters
 
@@ -81,6 +81,7 @@ side effect **control** · timeout 3600000 ms · cancellable · dry run · runs 
 |---|---|---|---|
 | `--steps` | array | yes |  |
 | `--fail-policy` | "stop" \| "continue" |  | stop (default): the first failed step ends the batch; continue: run every step |
+| `--keep-sessions` | boolean |  | keep the sessions this batch started even when it fails (default: they are stopped) |
 | `--timeout-ms` | integer |  | budget for the whole batch; steps not started in time are skipped |
 
 Errors: `E_CHECK_FAILED`, `E_CANCELLED`.
@@ -546,7 +547,7 @@ side effect **control** · timeout 30000 ms · idempotent · runs in the daemon
 |---|---|---|---|
 | `--session` | string | yes |  |
 
-Errors: `E_SESSION`, `E_RUNTIME`.
+Errors: `E_SESSION`, `E_RUNTIME`, `E_CHECK_FAILED`.
 
 ## state
 

@@ -3,6 +3,22 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Steps 04–07 — 2026-12-14 (status at this commit)
+
+- **Step 04 (#200) typed command registry** — closed with this commit. Review: met after
+  non-blocking corrections (0 blocker, 4 high); delta re-check: met after corrections, applied.
+  `architecture/REVIEW_STEP04.md`.
+- **Step 06 (#202) CLI** — closed with this commit. Review: met after corrections (1 high), applied.
+  `architecture/REVIEW_STEP05_06.md`.
+- **Step 05 (#201) gateway** — review: not met (BLOCKER: no Web execution point; 3 high). The highs
+  and all other findings are fixed here; the Web binding is built in Step 07 and closes Step 05.
+- **Step 07 (#203)** — part 1 (native) done: SDK runner with the clock scheduler, the reference slice,
+  its adapter, conformance; all native acceptance tests pass. Next: the Web QA build and binding
+  (07b), then the independent review.
+
+Verified: unit 103, integration 34 (workspace, isolation, gateway, cli, slice), on this host.
+
+
 ## Step 03 — Studio Workspace, Toolchain, Project Discovery and Isolation (#199) — 2026-12-14
 
 **Done**: `bootstrap.sh` (npm ci from the lockfile + doctor) and `gstudio doctor` (Godot version and
