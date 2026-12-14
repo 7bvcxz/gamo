@@ -748,7 +748,7 @@ side effect **control** · timeout 10000 ms · idempotent · runs in the daemon 
 | `--mode` | "realtime" \| "engine-fixed-step" \| "step" |  |  |
 | `--speed` | string |  | N, N/D or a decimal, reduced; numerator and denominator ≤ 10000; 1/1000x … 1000x; or max. 0 is a pause: use time.pause |
 | `--overrun` | "degrade" \| "fail" |  | degrade: keep running at the achievable rate (reported); fail: stop with E_CLOCK_OVERRUN past debt_bound_ticks (CLOCK §4) |
-| `--debt-bound-ticks` | integer [ticks] |  | the cumulative deficit "fail" allows (0 = none) |
+| `--debt-bound-ticks` | integer [ticks] |  | the debt bound for both policies: fail stops past it, degrade drops the wall-pacing backlog past it; 0 = the default, 100 ms of ticks at the requested speed (at least 2) |
 | `--draw-hz` | integer [hz] |  | rendered sessions: draw at most this many frames per wall second (0 = every iteration); captures always draw |
 | `--audio` | "auto" \| "mute" \| "play" |  | playback policy: auto plays only at real time and mutes the master bus in step mode, in time.step, at max and at every speed other than 1x (no pitch-shifted audio, no voice storm, no chopped sound; the game's own mute is kept); triggers stay in the event trace |
 

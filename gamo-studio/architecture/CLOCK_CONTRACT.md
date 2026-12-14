@@ -335,8 +335,12 @@ Added at Step 09 (#205). Measured numbers live in `architecture/SCHEDULER.md`.
   `time.advance`, `time.step` and `time.resume` are then refused until `time.set --overrun` resets it.
 - **Controls during an advance.** `time.set`, `time.pause` and `time.resume` do not wait behind a
   running advance: they act at the next tick boundary (a speed change applies to the running advance;
-  a pause ends it with `stopped_by: paused`). Reads are answered between ticks, so a read waits at most
-  one tick (a 200 ms tick delays a read by up to 200 ms).
+  a pause ends it with `stopped_by: paused`, every tick it ran counted). A **mode** change is refused
+  with `E_SESSION` while an advance runs (it would leave the advance unanswered; Step 09 delta D-1).
+  Controls overtake queued requests: a pause ends the running advance only — an advance queued behind
+  it then runs from the paused clock, as any `time.advance` on a paused clock does (delta D-4). Reads
+  are answered between ticks, so a read waits at most one tick (a 200 ms tick delays a read by up to
+  200 ms).
 - **Production lag policy is different and is not QA.** The game's own driver (realtime) lets Godot
   run at most `max_physics_steps_per_frame` (8) physics steps a frame and drops the rest of the
   elapsed time: under load, game time falls behind wall time for good (measured in T-SCHED-OVERLOAD).

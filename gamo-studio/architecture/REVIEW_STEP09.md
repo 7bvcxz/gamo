@@ -31,6 +31,28 @@ Mutations of the fixes (`~/Workspace/gamo-studio-artifacts/step09/mutations_fix0
 | G-3 the M-3 window mutation keyed on wall time is not caught | by design: the window no longer depends on wall time (stated in REVIEW_STEP08) | — |
 | G-4 the two L-D2 lint forms not in a fixture | added | unit `T-CLK-LINT` |
 
+## Delta re-check (same reviewer, on 56326820)
+
+Verdict: **met after listed non-blocking corrections**. Archive (25 files, verified 25/25):
+`~/Workspace/gamo-studio-artifacts/step09/delta/`. Unit 111/111 and sched09 + clock + slice 41/41 on a
+clean checkout. All Step 09 findings resolved except G-2 (partly: the other-object `Callable` form was
+planted as `Callable(self, …)`); G-3 accepted by design. New findings from the fixes and their
+resolution:
+
+| Finding | Fix | Test |
+|---|---|---|
+| **D-1 (HIGH)** `time.set --mode` during a running advance left it unanswered (step: no budget; realtime: never completed) | a mode change is refused with `E_SESSION` while an advance runs, before anything changes; CLOCK §12 | sched09 `Step 09 delta D-1, D-2` (step and realtime refused; the advance completes its 600 ticks) |
+| **D-2 (MEDIUM)** an advance ended by a pause reported one tick fewer than it ran (30/30) | the pause marks the advance; it is finished at the boundary in `_predecide`, after the committed tick ran and was counted | the same test (20 pauses, every advance `tick − from_tick = executed_in_request`); the M-1 test asserts the invariant |
+| D-3 (LOW) equal-tick send order kept only by an untested rule | test: two `menu` taps on consecutive ticks (release and press share tick 41) give two toggles, via `input.send` and `input.batch` | sched09 `Step 09 delta D-3` |
+| D-4 (LOW) a pause does not stop advances queued behind the running one | stated in CLOCK §12: a pause ends the running advance; a queued advance then runs from the paused clock, as any advance on a paused clock does | — |
+| D-5 (LOW) `debt_bound_ticks` documented as "0 = none"; output schema lacked `bound_set`, `degraded` | description and schema corrected (`COMMANDS.md` regenerated) | — |
+| D-6 (LOW) the watchdog change had no test | the watchdog is also checked right after requests are read, so the result does not depend on which callback read the request; test with the `block` hook (12 s > the 10 s watchdog) | sched09 `Step 09 delta D-6` |
+| G-2 (partly) | `Callable(player, "_idiom_e")` with the handler in `player.gd` planted | unit `T-ADP-CENSUS` |
+
+Mutations of these fixes: `~/Workspace/gamo-studio-artifacts/step09/mutations_dfix.txt`.
+
+The delta report is appended unedited below the review report (SHA-256 `09dc28ebcfb1ec5b0569da7be81c7810e20f7bf737e0ee83fc54f3a77b9ba031`).
+
 ---
 
 ## Appended: the reviewer's report (unedited)
@@ -376,3 +398,185 @@ Mutations, each applied in `wt-mut` and reverted (`git status` clean after):
 | MV3 N-3 realtime commit kept | N-3 | caught |
 | MV4 H-2 no pre-tick hidden check | Step 08 H-2 | caught |
 | MW1 N-2 export without the stop signal (×2) | web H-4 | caught 2/2 |
+
+---
+
+## Appended: the delta re-check report (unedited)
+
+SHA-256 of the report file: `09dc28ebcfb1ec5b0569da7be81c7810e20f7bf737e0ee83fc54f3a77b9ba031` (archive copy `~/Workspace/gamo-studio-artifacts/step09/delta/DELTA.md`)
+
+# Delta re-check — GAMO Studio Step 09 (#205) corrections at `56326820`
+
+Reviewer: the agent context that wrote the Step 09 review (`REVIEW_STEP09.md`, appended there).
+
+Checkout and environment:
+- Reviewed tree: `56326820` (the corrections, on top of Step 10 `d2560f93`).
+- Checkout: my own detached worktree `step09-delta/wt`, removed at the end. Recreate it with
+  `git -C ~/Workspace/gamo worktree add --detach <dir> 56326820`.
+- Line numbers below are in `gamo-studio/` at `56326820`.
+
+Method:
+- I re-ran my own probes (A, C, H) and wrote new ones (N, Q).
+- I ran 6 mutations of my own.
+- I took neither the resolution table nor `mutations_fix09.txt` on trust.
+
+## Verdict
+
+**Step 09 (#205): met after listed non-blocking corrections.**
+
+Every finding of my review is resolved, or partly resolved with a stated residual. Each one was shown by a
+re-run of my probe and by a mutation of mine that the new tests catch.
+
+Two defects were introduced by the M-1 fix (controls now bypass the queue). Fix both, each with a test, before
+closing:
+- **D-1 (HIGH)**: `time.set --mode` during a running advance leaves that advance unanswered. Switching to step
+  also stops the clock.
+- **D-2 (MEDIUM)**: an advance that a pause ends reports one tick fewer than it ran (30 of 30 trials).
+
+## Commands and load
+
+Every run used `GAMO_STUDIO_HOME=…/step09-delta/home` (mutations: `home-mut`) and
+`GAMO_STUDIO_TEST_TMP=…/step09-delta/tmp`.
+
+Host conditions:
+- Swap was 8191/8191 MB used throughout (pre-existing, see `~/Workspace/tools/memory/STATUS.md`).
+- Available memory was 18.4–19.2 GB.
+
+| UTC | Command | Result | Load (1 min) |
+|---|---|---|---|
+| 21:31 | `bootstrap.sh`; `npm test` | doctor ok; **unit 111/111** | 1.5 |
+| 21:32–21:43 | `node --test --test-concurrency=1 tests/integration/sched09.test.mjs tests/integration/clock.test.mjs tests/integration/slice.test.mjs` | **41/41 pass**, 668 s (`evidence/integration.txt`, `load_integration.txt`) | 2.0 → 1.6 |
+| 21:33–21:37 | probes N, A, C, during the suite | below | 1.1–2.8 |
+| 21:43–22:00 | 6 mutations, each reverted (`evidence/mutations.txt`), then probe Q | below | 1.5–2.4 |
+
+Things to know about these runs:
+- `web.test.mjs` was not needed and was not run.
+- No timing assertion failed, so no rerun was needed.
+- While the suite was running I applied and reverted each of my 5 mutation anchors in the suite's own worktree
+  (a dry run lasting under a second). A session started in that instant could have copied a mutated runner.
+  The suite passed 41/41 anyway; the mutation runs themselves happened only after it finished.
+- The only processes I stopped were my own. When my 600 s `timeout` killed the X8 slice run, its Godot session was left without a gateway. It quit on its own through the runner's watchdog; I checked that none of mine remained.
+
+## Findings → status
+
+| Finding | Status | Evidence | Can a test fail? |
+|---|---|---|---|
+| **B-1** degrade unbounded, burst on repay | **RESOLVED** | Probe A3: under 25 ms a tick at 20x, debt 87 (bound 120); `degraded` 23; 3,345 ticks re-based and counted. Once the load ended: **1,199–1,203 ticks/s** (the reviewed code ran 15,187). `_due` caps the debt (`runner.gd:611-626`) | yes: X1 (cap removed) → "debt 2880 over the bound 120" |
+| **H-1** resume bypassed a tripped fail | **RESOLVED** | A1: `time.resume` gives `E_CLOCK_OVERRUN`; the clock stayed at tick 2 for 2 s; `time.step` is also refused | yes: X2 → "resume after a trip is refused" |
+| **H-3** input.batch blocked the runner; watchdog | **RESOLVED** | Probe C1: 10,000 taps (20,000 entries, the schema maximum) scheduled in 119 ms, reads at most 103 ms. Probe N5: a request handled for 12 s (test hook `block`) no longer ends the session (`ready`) | batch: yes (designer's log; their test does not finish under the old sort). Watchdog: **no test** (D-6) |
+| **M-1** controls waited behind an advance | **RESOLVED** (new defects D-1, D-2, D-4) | C2: `time.set` answered in 1 ms, `time.pause` in 9 ms, during a 20x advance; the advance stopped `paused` | yes: X6 (a pause that does not end the advance) caught |
+| **M-2** fail without a bound never tripped | **RESOLVED** | A4: "146 ticks behind at tick 5 (bound 120)" → `E_CLOCK_OVERRUN`. Docs still say "0 = none" (D-5) | yes (sched09 B-1 test) |
+| **M-3** no overload outcome test | **RESOLVED** | sched09 M-3 passes. A5 re-run: fire 20, hit 57 and dashes 10/50/90/130 give the same hash in step mode and at 0.655x and 0.276x effective | yes (compares with step mode) |
+| **M-4** support matrix gaps | **RESOLVED** | SCHEDULER.md now has Web 1x 0.75–0.83x, rendered max, 960×540 and the one-tick read bound. `rendered_matrix.txt` agrees with my ba759b8b numbers (1,443 / 13,133 then; 1,340 / 12,730 now). It does not mention D-1 | — |
+| **M-5 / G-1** T-CLK-COMMIT could not fail | **RESOLVED** | The `rebase_window` hook re-bases after every commit. My X5 (= MV1b: a re-base drops a commit that carries inputs), which passed every test before, is now caught: "dashes at 60,100,…,380" | yes |
+| L-1 bullet comment | RESOLVED | `bullet.gd:2-6` corrected. The sched09 L-1 phase sweep passes (one of four positions tunnels; step equals 20x) | yes |
+| L-2 `draw_hz` ignored without a word | RESOLVED (read) | `time/commands.mjs` warns on headless and Web | code |
+| L-3 trip read last iteration's debt | RESOLVED | `_check_overrun` calls `_due` first (`runner.gd:561`); A1 now trips at tick 2 (was 3). The overshoot (59 against a bound of 30) remains, because one 25 ms tick adds 30 ticks of debt at 20x. That granularity is inherent | B-1 test |
+| L-4 substeps; levels only in prose | RESOLVED | Godot's own catch-up measured (8 steps a frame, the rest dropped, sched09 L-4). `session.probe.capability_levels` comes from the manifest, and the test asserts `exact_step: unsupported` | yes |
+| L-5 garbled comments | RESOLVED | `runner.gd:89-112` read | — |
+| G-2 census idioms untested | **PARTLY** | unit `T-ADP-CENSUS` plants four idioms, but "Callable(other, "m")" is planted as `Callable(self, "_idiom_b")`, so the other-object form stays untested. It works: probe F at ba759b8b found `b.gd:remote_rule` | 3 of 4 forms |
+| G-3 M-3 window mutation | ACCEPTED (by design, unchanged) | — | — |
+| G-4 L-D2 forms not in a fixture | RESOLVED | `clock08.test.mjs`: `get_process_frames()` and `set("process_mode", 3)` asserted | yes |
+
+## New findings (introduced by the fixes)
+
+### HIGH
+
+**D-1 — A mode change during a running advance leaves the advance unanswered.**
+
+How it became possible: `time.set` no longer waits behind an advance (`gateway.mjs:262-268`, `control: true`).
+`_clock_set` (`runner.gd:1060-1125`) changes the mode without looking at `_advance`.
+
+Shown by probe N:
+- **N2, to step.** A paced engine-fixed-step advance gets no more ticks: in step mode only `_step_budget`
+  runs, and a paced advance has none. The clock stood at 599 for 2 s and the advance was not answered within
+  10 s. It ends only when cancelled. Otherwise it holds `_advance` until the 590 s request timeout, and every
+  other `time.advance` gets "an advance is already running".
+- **N3, to realtime.** `_predecide` returns at its realtime branch (`runner.gd:370-377`) before
+  `_complete_advance` (`:384`), so the advance is never answered:
+  - Cancelling it took the registry's 5 s grace and gave `E_CANCELLED`.
+  - Meanwhile the game ran unpaced (realtime-fixed: 456,885 ticks in about 8 s).
+  - Switching back to engine-fixed-step answered the stale advance to a request id nobody was waiting for.
+
+CLOCK §12 says controls "act at the next tick boundary", but for a mode change they do not.
+
+Fix: refuse a mode change while an advance runs (`E_SESSION`), or end the advance at that boundary
+(`stopped_by: mode`), answered before the realtime return. Add a test for both directions.
+
+### MEDIUM
+
+**D-2 — An advance that a pause ends reports one tick fewer than it ran.**
+
+The H-1 invariant of Step 08 (CLOCK §11: `tick − request.from_tick = executed_in_request`) is broken here.
+
+Probe N1, 30 of 30 trials at 20x:
+- Example: from 72 to tick 187, but `executed_in_request` 114 (187 − 72 = 115).
+- `paused_at_tick`, the tick and the game clock agree; only the count is short.
+
+Cause:
+- The pause is read in the physics link.
+- `_finish_advance("paused")` (`runner.gd:1003`) marks the advance finished before `_decide_tick` runs the
+  tick that was already committed.
+- `_after_tick` stops counting once `finish` is set.
+- `request.ticks` and `request.effective_speed` are short by one too, and `until` is not evaluated on that
+  tick.
+
+The sched09 M-1 test checks `tick = paused_at_tick` but not the count.
+
+Fix: count a tick that was committed before the pause; or mark the finish in `_predecide`; assert the invariant
+in the M-1 test.
+
+### LOW
+
+- **D-3 — Inputs at equal ticks keep send order only by an untested rule.** Mutation X8 replaces `<=` with `<`
+  in the binary search, so a later input at the same tick goes in front of earlier ones. Results:
+  - Not caught by L-1/L-2/L-6, T-CLK-ORDER or T-CLK-COMMIT.
+  - Slice: T-INPUT-GESTURE-AT-TICK and T-INPUT-EVENT-HANDLERS pass. T-LOOP-EQUIV did not finish within my 600 s limit (66 s unmutated), so the mutation is caught only as a hang.
+  - Probe Q (two menu taps on consecutive ticks; the first tap's release and the second tap's press share
+    tick 41): unmutated, two toggles, `[[40,true],[41,false]]`, via `input.send` and via `input.batch`; with X8, the second tap is lost, `[[40,true]]` (`evidence/pq_order.txt`). Add a direct test with two taps on consecutive ticks.
+- **D-4** A pause does not stop advances already queued behind the running one. Probe N4: the pause ended a1
+  at 383, then a2 (sent before the pause) ran its 2,400 ticks from the paused clock, ending at 2,783 paused.
+  This follows from the bypass ordering. Either state it in CLOCK §12, or let a pause refuse or flush the
+  queued advances.
+- **D-5** `debt_bound_ticks` is still documented as "(0 = none)" (`time/commands.mjs:60`, `COMMANDS.md:751`).
+  In fact 0 means the default 100 ms bound, and the bound applies to `degrade` too. The output schema's
+  `overrun` lacks `bound_set` and `degraded`.
+- **D-6** The watchdog change (`runner.gd:941`, stamped after each request) has no test. Now that batches are
+  fast, nothing in the suites handles a request for more than 10 s. It works (probe N5). The comment says
+  "inbound silence", but `_link()` still stamps on every connected frame.
+
+Checked and found sound:
+- The default bound covers `fail` and `degrade`; the degrade re-base is counted and never drops a tick
+  (tick = game clock in A1–A5, C4, N1).
+- `rebase_window` is a test hook behind `_test_hooks`.
+- Binary insertion handles 20,000 entries in 119 ms.
+- `expectedRevision` still serializes a control through the queue.
+- Revisions still increase for controls.
+
+## Mutations (mine, in my checkout, each reverted; tree clean after)
+
+| Mutation | Test | Result |
+|---|---|---|
+| X1 no debt cap in degrade | sched09 B-1 | caught ("debt 2880 over the bound 120") |
+| X2 resume allowed after a trip | sched09 B-1 | caught |
+| X5 a re-base drops a commit that carries inputs (my old MV1b) | clock T-CLK-COMMIT | **caught** (was not at ba759b8b) |
+| X6 a pause does not end the advance | sched09 M-1 | caught |
+| X8 equal ticks inserted first | clock L-1/L-2/L-6, T-CLK-ORDER, T-CLK-COMMIT; slice gesture, event handlers, T-LOOP-EQUIV | not caught by the clock tests; in slice, only a hang (T-LOOP-EQUIV killed at 600 s); probe Q shows a lost tap |
+
+The designer's `mutations_fix09.txt` agrees on B-1, H-1, M-1 and M-5. Its H-3 entry counts a 900 s timeout as
+"caught", which is fair: the old sort did block the runner.
+
+## Kept files
+
+`probes/`:
+- `lib.mjs` (gateway on the delta checkout)
+- `pa_overrun.mjs`, `pc_responsive.mjs`, `ph_commit.mjs` (my review probes, re-pointed; A1 now tolerates the
+  refused resume)
+- `pn_controls.mjs` (N1–N5)
+- `pq_order.mjs` (Q)
+- `mutate.py`, `run_mutations.sh`, `run_integration.sh`
+
+`evidence/`: one output file per probe, with load; `integration.txt`, `unit.txt`, `bootstrap.txt`;
+`mutations.txt`; `mut_*.log`.
+
+`SHA256SUMS` covers `DELTA.md`, `probes/` and `evidence/`.

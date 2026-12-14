@@ -3,6 +3,13 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 09 delta re-check (#205) — 2026-12-14
+
+- Same reviewer on 56326820: **met after listed non-blocking corrections**. Corrected: D-1 a mode change
+  during an advance is refused (was: the advance never answered); D-2 a pause counts the committed tick
+  (was: one tick short, 30/30); D-3 equal-tick order tested; D-4 stated in CLOCK §12; D-5 docs and
+  schema; D-6 watchdog tested; G-2 the other-object Callable planted. `architecture/REVIEW_STEP09.md`.
+
 ## Step 10 review corrections (#206) — 2026-12-14
 
 - Review: not met (B-1 running frames mixed two ticks — idle consumers a tick ahead; H-1 auto audio keyed

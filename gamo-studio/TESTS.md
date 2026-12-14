@@ -220,6 +220,10 @@ Xvfb). Normative: `CLOCK_CONTRACT.md` §12; measured limits and the support matr
 | Step 09 review M-3 | fire, dash and bullet hits under a 15 ms load at 20x (degrade, fail) equal step mode with the hash | an overload-only change of outcome |
 | Step 09 review L-1 | the 30 Hz bullet tunnels at one of four firing positions; step = 20x for each | — |
 | Step 09 review L-4 | Godot's catch-up under the game's driver: 8.00 steps a frame (cap 8), the rest dropped; the probe returns capability levels | — |
+| **Added after the Step 09 delta re-check** | | |
+| Step 09 delta D-1, D-2 | a mode change (step, realtime) during a running advance is refused with `E_SESSION` and the advance completes; 20 advances ended by a pause each count every tick (`tick − from_tick = executed_in_request`) | an advance left unanswered by a mode change; a pause counting one tick short |
+| Step 09 delta D-3 | two `menu` taps on consecutive ticks give two toggles (send and batch) | equal-tick inputs reordered (the second tap lost) |
+| Step 09 delta D-6 | a request handled for 12 s does not end the session (watchdog 10 s) | the time spent answering counted as a lost link |
 
 ## Step 10 — Time-aware animation, FX, audio, UI and background systems
 

@@ -195,6 +195,7 @@ test('Step 09 review M-1: during a running advance, time.set changes the speed a
   assert.ok(setMs < 1000 && pauseMs < 1000, 'controls do not wait behind the advance');
   assert.ok(slowPerS > 40 && slowPerS < 80, `the advance went on at 1x: ${slowPerS}`);
   assert.equal(r.ok, true); assert.equal(r.result.stopped_by, 'paused'); assert.equal(r.result.tick, p.paused_at_tick); assert.equal(r.result.tick, r.result.game_clock);
+  assert.equal(BigInt(r.result.tick) - BigInt(r.result.request.from_tick), BigInt(r.result.executed_in_request), 'every tick of an advance a pause ends is counted (CLOCK §11; Step 09 delta D-2)');
   await sleep(300); assert.equal(ok(await g.invoke('time.state', { session: s.session })).tick, p.paused_at_tick);
   ok(await g.invoke('session.stop', { session: s.session }));
 });
@@ -244,4 +245,42 @@ test('Step 09 review L-4: Godot\'s own catch-up (substeps) measured — under th
   assert.ok(steps / Math.max(1, frames) <= a.max_physics_steps_per_frame); assert.ok(steps < 60, 'the time the steps could not catch up was dropped');
   assert.ok(a.capability_levels && a.capability_levels.exact_step?.level === 'unsupported', 'the adapter declares adapter-stepped physics unsupported');
   ok(await g.invoke('session.stop', { session: rt.session }));
+});
+
+test('Step 09 delta D-1, D-2: a mode change during a running advance is refused (step and realtime) and the advance goes on; 20 pauses each end an advance with every tick counted', async () => {
+  const s = ok(await g.invoke('session.start', { project: REF, mode: 'engine-fixed-step', include_dirty: true }));
+  ok(await g.invoke('time.set', { session: s.session, speed: '20' }));
+  const adv = g.invoke('time.advance', { session: s.session, ticks: 600 }); await sleep(300);
+  for (const mode of ['step', 'realtime']) { const e = await g.invoke('time.set', { session: s.session, mode }); assert.equal(e.ok, false, mode); assert.equal(e.error.code, 'E_SESSION'); }
+  const r = await adv; assert.equal(r.ok, true, JSON.stringify(r.error)); assert.equal(r.result.stopped_by, 'ticks'); assert.equal(r.result.executed_in_request, '600');
+  ok(await g.invoke('time.set', { session: s.session, mode: 'step' })); ok(await g.invoke('time.set', { session: s.session, mode: 'engine-fixed-step', speed: '20' }));
+  const short = [];
+  for (let i = 0; i < 20; i++) {
+    const a = g.invoke('time.advance', { session: s.session, ticks: 100000 }); await sleep(60 + (i % 5) * 37);
+    ok(await g.invoke('time.pause', { session: s.session })); const q = await a; assert.equal(q.ok, true); assert.equal(q.result.stopped_by, 'paused');
+    if (BigInt(q.result.tick) - BigInt(q.result.request.from_tick) !== BigInt(q.result.executed_in_request)) short.push([q.result.request.from_tick, q.result.tick, q.result.executed_in_request]);
+  }
+  assert.deepEqual(short, [], 'advances ended by a pause counted every tick they ran');
+  ok(await g.invoke('session.stop', { session: s.session }));
+});
+
+test('Step 09 delta D-3: two taps on consecutive ticks share a tick (release of the first, press of the second) and keep their send order — two toggles, via input.send and input.batch', async () => {
+  for (const via of ['send', 'batch']) {
+    const s = ok(await g.invoke('session.start', { project: REF, mode: 'step', include_dirty: true }));
+    if (via === 'send') { for (const tk of ['40', '41']) ok(await g.invoke('input.send', { session: s.session, action: 'menu', kind: 'tap', tick: tk })); }
+    else ok(await g.invoke('input.batch', { session: s.session, inputs: [{ action: 'menu', kind: 'tap', tick: '40' }, { action: 'menu', kind: 'tap', tick: '41' }] }));
+    ok(await g.invoke('time.advance', { session: s.session, ticks: 60 }));
+    const ev = ok(await g.invoke('events.since', { session: s.session, seq: 0 })).events.filter((e) => e.kind === 'menu').map((e) => [e.tick, e.data?.open]);
+    assert.deepEqual(ev, [[40, true], [41, false]], via);
+    ok(await g.invoke('session.stop', { session: s.session }));
+  }
+});
+
+test('Step 09 delta D-6: a request handled for 12 s (longer than the 10 s watchdog) does not end the session', async () => {
+  const s = ok(await g.invoke('session.start', { project: REF, mode: 'step', include_dirty: true, fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, FIX));
+  const b = await g.request(s.session, 'block', { ms: 12000 }, { timeoutMs: 20000 });
+  assert.equal(b.ok ?? true, true);
+  await sleep(500); const st = ok(await g.invoke('time.state', { session: s.session })); assert.equal(st.tick, '0');
+  ok(await g.invoke('time.advance', { session: s.session, ticks: 5 }));
+  ok(await g.invoke('session.stop', { session: s.session }));
 });

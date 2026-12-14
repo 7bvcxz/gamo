@@ -32,6 +32,11 @@ test('T-ADP-CENSUS: rules planted outside the inventory are caught in every real
     ...[['connect("signal", handler)', '\texit.connect("body_exited", _idiom_a)', '_idiom_a'], ['Callable(other, "m")', '\texit.body_exited.connect(Callable(self, "_idiom_b"))', '_idiom_b'],
       ['call("m")', '\tcall("_idiom_c")', '_idiom_c'], ['tween_callback(m)', '\tcreate_tween().tween_callback(_idiom_d)', '_idiom_d']].map(([what, line, fn]) => [what, (d) => { const f = path.join(d, 'scripts', 'main.gd'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('\texit.body_entered.connect(_on_exit)', `\texit.body_entered.connect(_on_exit)\n${line}`) + `\nfunc ${fn}(_x = null) -> void:\n\tcoins += 1\n`); }, `scripts/main.gd:${fn}`]),
   ];
+  // Callable(other, "m") with the handler in another object's script (Step 09 delta G-2: it was planted as Callable(self, …))
+  plants.push(['Callable(other, "m") on another object', (d) => {
+    const f = path.join(d, 'scripts', 'main.gd'); fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('\texit.body_entered.connect(_on_exit)', '\texit.body_entered.connect(_on_exit)\n\texit.body_exited.connect(Callable(player, "_idiom_e"))'));
+    fs.appendFileSync(path.join(d, 'scripts', 'player.gd'), '\nfunc _idiom_e(_b: Node2D) -> void:\n\tdashes += 1\n');
+  }, 'scripts/player.gd:_idiom_e']);
   for (const [what, plant, where] of plants) {
     const d = copyRef(); plant(d);
     assert.ok(unclassified(census(d), inventory).some((u) => u.where === where), `${what}: ${where} not reported`);

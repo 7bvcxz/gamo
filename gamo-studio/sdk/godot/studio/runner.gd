@@ -387,6 +387,8 @@ func _predecide() -> void:
 		return
 	if not _pending_pause.is_empty():
 		_paused_at_tick = _executed        # the boundary is final: no tick is committed after this point
+		if not _advance.is_empty() and not _advance.has("finish") and bool(_advance.get("pause_requested", false)):
+			_finish_advance("paused")
 		for pid in _pending_pause:
 			_ok(pid, _clock_view())
 		_pending_pause.clear()
@@ -974,8 +976,11 @@ func _link() -> void:
 	_tcp.poll()
 	var status := _tcp.get_status()
 	if status == StreamPeerTCP.STATUS_CONNECTED:
+		# the watchdog measures a lost link: stamped while connected and after every request handled, and checked
+		# right after reading, so a request that blocks longer than the watchdog is judged at once (delta D-6)
 		_last_link_ms = Time.get_ticks_msec()
 		_read_lines()
+		_watchdog()
 	elif status != StreamPeerTCP.STATUS_CONNECTING and (_state == "ready" or _state == "hello_sent"):
 		print("STUDIO runner: gateway link closed")
 		_state = "lost"
@@ -1007,7 +1012,7 @@ func _read_lines() -> void:
 		_buf = _buf.substr(i + 1)
 		if line.strip_edges() != "":
 			_handle(line)
-			_last_link_ms = Time.get_ticks_msec()   # the watchdog counts inbound silence, not the time spent answering
+			_last_link_ms = Time.get_ticks_msec()   # the time spent answering a request is not a lost link (Step 09 review H-3)
 
 func _handle(line: String) -> void:
 	var msg: Variant = JSON.parse_string(line)
@@ -1072,7 +1077,9 @@ func _request(m: Dictionary) -> void:
 					_ok(id, _clock_view())
 				else:
 					if not _advance.is_empty() and not _advance.has("finish"):
-						_finish_advance("paused")   # a pause during an advance ends it at this boundary (Step 09 review M-1)
+						# a pause during an advance ends it at the next boundary (Step 09 review M-1); finished there,
+						# after the tick already committed in this iteration has run and been counted (delta D-2)
+						_advance["pause_requested"] = true
 					_studio_paused = true
 					_pause_us = Time.get_ticks_usec()
 					_pending_pause.append(id)   # answered at the end of this iteration, at a final tick boundary
@@ -1131,6 +1138,11 @@ func _clock_set(id: String, args: Dictionary) -> void:
 	var mode := String(args.get("mode", _mode))
 	if not mode in ["realtime", "engine-fixed-step", "step"]:
 		_err(id, "E_SCHEMA", "unknown mode %s" % mode)
+		return
+	if mode != _mode and not _advance.is_empty() and not _advance.has("finish"):
+		# a mode change under a running advance left it unanswered (step: no budget; realtime: never completed);
+		# refused before anything changes (Step 09 delta D-1)
+		_err(id, "E_SESSION", "a time.advance is running: change the mode after it ends (time.pause ends it at a tick boundary)")
 		return
 	if mode != "realtime" and Engine.get_physics_frames() > 0 and not _fixed_fps():
 		_err(id, "E_UNSUPPORTED", "%s needs the session to be launched with --fixed-fps %d" % [mode, _rate])
