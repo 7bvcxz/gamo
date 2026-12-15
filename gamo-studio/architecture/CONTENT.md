@@ -54,13 +54,35 @@ removes an element or a key.
 
 - **One revision** over all the data files: a hash of each file's name and bytes. A change names the revision
   it was planned against. Inside a lock, right before writing, the revision is read again: if anything
-  changed, it is refused (`E_REVISION`). A hand edit outside Studio is never overwritten.
+  changed, it is refused (`E_REVISION`). Each file is hashed again right before its own rename. An edit saved
+  in between is kept, and the change refused with `hand_edit` (review M-4). A hand edit outside Studio is
+  never overwritten.
+- **The lock lives beside the data**, not in a Studio home: in git's common directory
+  (`gamo-studio-locks/content-<key>`, keyed by the game folder's real path). Every writer of these files takes
+  the same lock: two Studio homes, two worktrees' gateways, the CLI and the daemon (review M-4: two homes
+  on one checkout both committed against one revision; T-CNT-TWO-HOMES races them three times).
   `content.get` reports such edits against the committed files (`changed outside Studio`, or `untracked`
   before the data is committed).
 - **All files or none.** Each changed file is written to a temporary beside it, then renamed over it. If a
   rename fails, the files already replaced get their previous bytes back. The answer is `E_RUNTIME` with
   `rolled_back: true` and `intact` (every file checked by hash), and no temporary is left (T-CNT-REFUSE
   breaks the second rename of a two-file change).
+- **A writer that dies is recovered** (review H-1). Before the first rename, a write-ahead journal beside the
+  lock records every file's before-bytes and temporary, made durable with fsync, as are the temporaries.
+  Every content command first looks for a journal under the lock. Finding one means its writer died
+  mid-change (the OOM killer, a power loss), so it puts every file back to its before-bytes, removes the
+  temporaries, marks the writer's transaction `rolled_back` (recovered) in the writer's own home, and audits
+  it there and in its own home. T-CNT-CRASH kills a child writer between its two renames and recovers from
+  another home.
+- **Ids by identity** (review H-2). An entity's id is immutable however the change is written: a field, the
+  entity replaced whole, or an array of entities replaced. A replacement keeps the id at every place that
+  exists before and after, while appending or dropping at the end are allowed. Ids are unique: strings
+  across the file, numbers (a level's number) within their collection.
+- **Links refused**: a data file that is a symbolic link, or that reaches outside the game through one, is
+  refused (review L-5).
+- **Recorded after the read-back**: a transaction is `committed` only once the data reads back at its new
+  revision, and `unverified` otherwise (review L-3). A dry run takes no lock and writes nothing, not even
+  in the Studio home.
 - **Canonical text.** Studio writes 2-space JSON with number arrays on one line and a final newline, so the
   game's files stay diff-friendly. The reference files are already canonical.
 - **Undo**: `content.revert` writes the exact before-bytes, as a new transaction. It is refused if the data
@@ -76,15 +98,21 @@ The adapter declares it (`content.reload`), and every plan and apply says it (`t
 
 | `reload` | Meaning |
 |---|---|
-| `restart` (the reference) | the game reads its data when it builds a scene. A running session keeps the values it was built with, and the answer names those sessions (`stale_sessions`). A new session started with `include_dirty: true`, or one started after the change is committed, uses the new ones. Never claimed live. |
+| `restart` (the reference) | the game reads its data when it builds a scene. A running session keeps the values it was built with. The answer names those sessions (`stale_sessions`) and says how each picks the change up (`sessions`): one started with `include_dirty: true` at its `session.restart`, one started from the commit (the default) only once the change is committed (review M-2: the advice was tested as written). The sessions come from the Studio home's session lease, so the CLI names the daemon's too; only live sessions of the project are listed. Each is told: `session.get` shows `content_stale` (review M-1). Never claimed live. |
 | `level` | read again at each level load |
 | `live` | read every tick |
 
 T-CNT-RUNTIME shows it on the reference. The dash cooldown went from 30 to 10 ticks (two presses 12 ticks
-apart: 1 dash, then 2), and the exit price from 3 to 4 coins (the route's three coins no longer open the
-exit). The landmark's asset became the cyan `beacon_alt.png`, seen in the rendered picture. Block 1 moved to
+apart: 1 dash, then 2). The landmark's asset became the cyan `beacon_alt.png`, seen in the rendered picture. Block 1 moved to
 x 420 (a walk right stops at 412 instead of 292), and the DASH button reads "GO". A session started before
 the change still dashes once. The revert gives the exact bytes back, and play is as shipped again.
+
+The exit's price is measured on its own (T-CNT-PRICE): at 4 coins, the route reaches the exit with its three
+coins and it stays shut. In the combined change, the moved block alone would also keep the exit shut (review M-6).
+
+The game reads every field the schema types (review M-3). A coin is worth its item's value, and the exit leads
+to the scene of the level its `next` names. In T-CNT-DATA-FOLLOWED a gem of 5 makes the route's coins 5, 6,
+7, and `next: level-1` sends the exit back to level 1.
 
 After a change the game still runs tick for tick the same in step mode and at 10x and 20x (T-CNT-SPEEDS:
 the same state hash at tick 300).
@@ -92,9 +120,17 @@ the same state hash at tick 300).
 ## 6. Migrations
 
 `content.migrate` reads the file's `format_version`, applies the adapter's steps up to the schema's version,
-validates, and writes as one transaction (a dry run returns the plan). The reference's 1 → 2 converts the
-cooldown from seconds to ticks (× 60) and renames `coins_needed` to `price_coins`. A v1 file migrates to the
-shipped v2 file byte for byte (T-CNT-MIGRATE-SCHEMA).
+validates, and writes as one transaction (a dry run returns the plan). The reference's formats:
+
+- **1 → 2** converts the cooldown from seconds to ticks (× 60) and renames `coins_needed` to `price_coins`. A
+  cooldown that would round to 0 ticks is refused (review L-6).
+- **2 → 3** adds the wallet's cap (`wallet_max`, Step 18) at the game's own default (99), so a migrated game
+  plays as it did. A cap already present is kept.
+
+Step 18 had added the cap to version 2 itself, which made every shipped version-2 file invalid (review M-5).
+Every file that shipped is kept as a fixture (`tests/fixtures/content/`, from git) and migrates to the
+current format. Step 18's file becomes the shipped file byte for byte (T-CNT-CORE-FORMATS,
+T-CNT-MIGRATE-SCHEMA).
 
 ## 7. Not done, stated
 
@@ -103,3 +139,7 @@ shipped v2 file byte for byte (T-CNT-MIGRATE-SCHEMA).
 - Live reload: the reference reads at scene build only (`restart`).
 - Merging two people's concurrent edits: the revision refuses the second; nothing is merged.
 - The editor (Step 23) uses these same commands.
+- Content categories the brief lists (upgrades, tools, abilities, talents, robots, audio, FX) are each game's
+  own schema; the reference has none of them (review L-8).
+- Entities are not reordered by a replacement: a reorder changes the id at a place, and is refused. Remove
+  and add instead.
