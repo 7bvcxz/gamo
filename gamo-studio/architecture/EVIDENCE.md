@@ -94,13 +94,16 @@ samples that bypass bus effects; the command says so.
   - A video, a contact sheet or an audio recording is not bounded while it is made: it is encoded or
     written whole. It is measured when written. One that would end the run over its budget is removed,
     and the command is refused saying so; a video's frame set and manifest are kept (delta N3,
-    T-EVD-R-BUDGET-AFTER). So at rest a run never holds more than its budget.
+    T-EVD-R-BUDGET-AFTER). So at rest a run never holds more than its budget, to within one frame: a frame set
+    stops at the frame that reaches it (delta-2 R3).
 - **Bounded waits**: a natural capture that cannot be drawn in 95 s at the session's draw rate is refused
   before it starts. A wait that still runs out cancels the capture in the runner, by the capture's own
   token: a late cancel never stops a capture another client started in between (delta N4).
   - When the runner confirms the cancel, the files it wrote are removed (review M3).
   - When it does not answer, nothing is removed, because it may still be writing. The error names the
-    unfinished set, which has no manifest and is not evidence.
+    unfinished set, which has no manifest and is not evidence. The set is recorded, and the session's next
+    capture that the runner accepts removes it: the runner refuses a second capture while one runs, so
+    accepting one proves the old one ended (delta-2 R1).
 - **No set without its manifest**: a capture that fails after the runner wrote frames, for a failed events
   read or any other error, removes the whole set and says how many files it removed (delta N2).
 - A frame list too large for one wire line is written beside the frames and read from there, then removed.

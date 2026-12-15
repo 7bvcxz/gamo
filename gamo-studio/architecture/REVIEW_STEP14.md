@@ -52,6 +52,19 @@ loss (**N1**). Lows N2–N4. Verdict: **not met**.
 
 Each fix was removed in turn and its test failed: 8 of 8 (4 unit; 4 runner side, `step14/delta/mutations_delta.txt`). Runs: `step14/delta/fix14d_run1-3.log`.
 
+## Delta re-check 2 (same reviewer, at `d84daacf`)
+
+Report: `~/Workspace/gamo-studio-artifacts/step14/delta2/DELTA2.md`.
+- **Met:** every delta-1 finding (N0–N4, L5, L6, L9's walk cap), verified by the reviewer's own runs.
+- **Mutations:** the reviewer's 5 gateway-side mutations were caught.
+- **Verdict:** **met after listed non-blocking corrections**.
+
+| Correction | Fix | Test |
+|---|---|---|
+| R1 a set left by an unanswered cancel was never swept | Recorded (`artifacts/.unfinished.json`) and removed after the session's next capture the runner accepts (which proves the old one ended) | unit T-EVD-R-CANCEL (caught when removed) |
+| R2 audio and video typed `application/octet-stream` | `.wav` audio/wav, `.mkv` video/x-matroska, `.webm` video/webm, `.mp4` video/mp4 | unit T-EVD-R-MEDIA (caught when removed) |
+| R3 "never more than its budget at rest" | EVIDENCE.md §6: to within one frame | — |
+
 ## Appended: the reviewer's report (unedited)
 
 # Step 14 (#210) independent review — Capture and Evidence Pipeline, commit `9e93e97d`
@@ -319,3 +332,91 @@ None is high. N0 and N1 are things the corrections broke: a previously passing t
 DELTA NOT MET
 
 SHA-256 of the report file: `52dfde47a9fae72469b6498ab7637668ee0177aa0b379f8875923d3bdd18cfff` (archive `~/Workspace/gamo-studio-artifacts/step14/delta/rev14-delta-report.md`).
+
+## Appended: the delta re-check 2 report (unedited)
+
+# Step 14 (#210) delta re-check 2 — local commit `d84daacf` (fixes in `f94ed6c8`, `c817f2f2`, `3e786d01`)
+
+Reviewer: the same independent agent context that wrote the Step 14 review and delta re-check 1.
+
+**Setup.**
+- Own detached worktree `/home/merti/Workspace/gamo-studio-review/step14-delta2/wt` at `d84daacf` (removed afterwards); node_modules symlinked. Kept here: `DELTA2.md`, `run1.log`, `probe1.log`, `regress.log`, `mutations.log`, the probe `delta2-probe.mjs` and `mutate.sh`, listed in `SHA256SUMS`.
+- `GAMO_STUDIO_HOME` and `GAMO_STUDIO_TEST_TMP` under the same folder.
+- `a33f064e` is an ancestor of `d84daacf`, and so are all three fix commits.
+- `free -m` was checked before every suite: available memory stayed at 10.0–10.7 GB, so no suite was skipped.
+- The host was shared; the load average is given with every run.
+
+My delta-1 report is appended to `REVIEW_STEP14.md` byte for byte, with its correct SHA-256 (`52dfde47…cfff`). So is my first report (`024dd41b…6d14`).
+
+## Runs
+
+| Run | Result | Load | Log |
+|---|---|---|---|
+| `tests/unit/evidence14r.test.mjs` | **3/3 pass** (T-EVD-R-EVENTS, -CANCEL, -BUDGET-AFTER) | 4.1 | `run1.log` |
+| `tests/integration/evidence14r.test.mjs` | **6/6 pass**, 83 s | 4.1 → 3.2 | `run1.log` |
+| `tests/integration/evidence14.test.mjs` | **10/10 pass**, 118 s | 3.2 → 2.8 | `run1.log` |
+| Probes on a real native-rendered session (event paging, a failed events read, the cancel race) | all as intended (below) | 2.7 | `probe1.log` |
+| Unit suite, all 22 files | **175/175 pass** | 3.1 | `regress.log` |
+| `present10` (the N0 test) | **6/6 pass**; `rendered_every_frame` **781** ticks/s (floor 600; 545–561 with the full-screen field in delta 1, 835–871 without it) | 3.3 → 3.7 | `regress.log` |
+| `present10r` | **14/14 pass** | 3.7 → 3.6 | same |
+| `gateway` (artifact.get, sessions) | **16/16 pass** | 3.6 → 2.2 | same |
+| `cli` | **4/4 pass** | 2.2 → 6.5 | same |
+| `observe11` (events.since paging) | **16/16 pass** | 6.5 → 2.9 | same |
+| `replay13r` (`capture.ticks` plays replays) | **8/8 pass** | 2.9 → 2.2 | same |
+| My mutations of the gateway-side delta fixes (5), each alone | **5/5 caught**, each by its intended test (below) | 2.1 | `mutations.log` |
+
+## Per finding of delta re-check 1
+
+| Finding | Verdict | Evidence |
+|---|---|---|
+| **N0** the full-screen field slowed rendering; present10's overhead test failed | **MET** | The field is now a 640×20 strip at y 318 under the landmark's path (main.gd:280-290), on layer -1. T-EVD-R-OCCLUSION still passes: the strip covers nothing and the DASH button still covers the landmark. present10: 6/6 with `rendered_every_frame` 781 ticks/s, against 545–561 with the full-screen field in delta 1, at similar load. |
+| **N1** event paging skipped one event a page | **MET** | The cursor is now the last seq received (commands.mjs, `seq = Number(got.at(-1).seq)`). **End to end on a real runner:** I wrapped the gateway's real session port so that `events.since` answered **one event a page**, and ran the gateway's own `capture.frames --with-state`. Cursors `[0, 1]`; paired `[1, 2]`, equal to the runner's own ring for those ticks; `lost: 0`. With the old `+1` cursor, the second page would have started at 2 and lost event 2. The unit test's fake now answers exclusively, like the runner (`e.seq > seq`), and asserts `[3, 5]` with two-event pages. |
+| **N2** frames left without a manifest after a later failure | **MET** | **Real-session probe:** `events.since` made to fail after the frames were written → `E_RUNTIME "the capture failed after its frames were written …; the 6 files were removed"`, `partial_files_removed: 6`, and no set is left. Any non-timeout runner error also removes the set (`removeSet`). |
+| **N3** video, audio and sheets bounded only before they start | **MET** | `keepWithinBudget` runs after the file is written for the sheet (commands.mjs:202), the video (:231) and the audio (:258). An over-budget file is removed and the command refused; a video's frame set is kept. T-EVD-R-BUDGET-AFTER covers the sheet; video and audio I checked by reading the code. |
+| **N4** cancel not tied to a capture | **MET** | **Real runner probe:** while capture B (token `bbbb…`) ran, `capture.cancel {token: 'aaaa…'}` → `{cancelled: false, another_capture_running: true}`; B finished all 30 frames. **Gateway timeout path:** a 0.3 s wait → `E_TIMEOUT {cancelled: true}`, its own set removed. **Unanswered cancel:** I made the port fail the cancel → `E_TIMEOUT` "the runner did not answer the cancel: the unfinished set … was left in place (it may still be written)"; the set stayed (1 file, then 6 as the runner finished); the next screenshot worked (not wedged). |
+| L5 the file path untested | **MET** | The `capture.fault --answer-file` test hook; T-EVD-R-RUNNER checks 5 frames verified, `frames.runner.json` removed, `transport: 'file'` (and `'line'` for an ordinary set). The author's removal runs catch both sides. |
+| L6 the doc | **MET** | EVIDENCE.md §2 now says `captured_at` is when the manifest was written, not a per-frame wall time. |
+| L9 silent caps | **MET** for the walk; media types not addressed | With 2100 planted nodes the visuals end with `{walk_cut: true, nodes_walked: 2048}` (T-EVD-R-RUNNER). `.wav/.mkv/.webm/.mp4` are still `application/octet-stream` (core/artifacts.mjs:8): neither fixed nor declined in the table. Cosmetic. |
+
+All other findings (M1–M5, L1–L4, L7, L8) were met or accepted in delta re-check 1. Their tests pass here unchanged (evidence14r, evidence14).
+
+## Residuals, non-blocking
+
+- **R1 (low): the unanswered-cancel set stays.** When the runner does not answer the cancel, the set stays in place with no manifest, by design, and the error says where. Nothing sweeps it later: it counts toward the budget and `artifact.list` shows it. A sweep of manifest-less sets older than one capture wait would close this.
+- **R2 (cosmetic):** L9's media-type half (above).
+- **R3 (wording):** EVIDENCE.md §6 "at rest a run never holds more than its budget" is true up to one frame: a frame set stops after the frame that reaches the bound.
+
+## Other regressions
+
+None found in what I ran. Every suite above passed on its first run, so there was no timing failure to rerun.
+
+Not run, and not claimed: the other Steps' own suites (asset15/15r, animation16, content17, scenario18, snapshot12, replay13, sched09, clock, isolation, slice, web, workspace). So the changes since `a33f064e` in registry commit points, fixture taint, scenario runs and the banner are covered only as far as the suites above exercise them.
+
+**My mutations** (gateway side, each applied alone, unit file run, source restored):
+
+| Mutation | Caught by |
+|---|---|
+| N1: cursor back to `last + 1` | T-EVD-R-EVENTS **fails** |
+| N2: the set not removed after a later failure | T-EVD-R-EVENTS **fails** |
+| N3: sheet/video/audio not measured when written | T-EVD-R-BUDGET-AFTER **fails** |
+| N4: the cancel sent without its token | T-EVD-R-CANCEL **fails** |
+| N4: an unanswered cancel removes the set anyway | T-EVD-R-CANCEL **fails** |
+
+The author's four runner-side removals (N4 runner, L9, L5 ×2; `step14/delta/mutations_delta.txt`) are all recorded as caught.
+
+## Verdict
+
+Every finding from delta re-check 1 is met:
+- **N0:** present10 passes again with margin.
+- **N1:** verified end to end on a real runner with one-event pages.
+- **N2, N3, N4:** checked by probes on a real session and by mutations.
+- **L5, L6:** met. **L9:** met for the walk cut.
+
+Three non-blocking corrections remain:
+- R1: a sweep for manifest-less sets left by an unanswered cancel;
+- R2: media types for wav/mkv/webm/mp4 (or a stated decline);
+- R3: the "at rest" wording up to one frame.
+
+MET AFTER LISTED NON-BLOCKING CORRECTIONS
+
+SHA-256 of the report file: `44cf2bd220de6843767fd696a2a8f304304495ee5fe0da29cd7af6c32f3c53b1` (archive `~/Workspace/gamo-studio-artifacts/step14/delta2/DELTA2.md`).

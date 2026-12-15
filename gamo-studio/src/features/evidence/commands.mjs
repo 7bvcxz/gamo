@@ -60,9 +60,21 @@ async function captureSet(ctx, sid, rel, { count, withState = false, scenario = 
     const c = await p.request(sid, 'capture.cancel', { token }, { timeoutMs: 10000 }).catch(() => null);
     // the runner said this capture has stopped (or was no longer running): its files can go; without that answer it
     // may still be writing, so nothing is removed and the error says where the unfinished set is
-    if (!c) throw new StudioError('E_TIMEOUT', `the capture did not finish in ${captureWaitMs() / 1000} s and the runner did not answer the cancel: the unfinished set at ${rel} is not evidence and was left in place (it may still be written)`, { cancelled: false, dir: rel.split(path.sep).join('/') });
+    if (!c) {
+      // left for now, and recorded: the next capture the runner accepts proves this one ended, and sweeps it (delta-2 R1)
+      const lf = path.join(runDir, 'artifacts', '.unfinished.json'); const left = fs.existsSync(lf) ? JSON.parse(fs.readFileSync(lf, 'utf8')) : [];
+      fs.writeFileSync(lf, JSON.stringify([...new Set([...left, rel.split(path.sep).join('/')])]));
+      throw new StudioError('E_TIMEOUT', `the capture did not finish in ${captureWaitMs() / 1000} s and the runner did not answer the cancel: the unfinished set at ${rel} is not evidence and was left in place (it may still be written); the next capture of this session removes it`, { cancelled: false, dir: rel.split(path.sep).join('/') });
+    }
     const removed = removeSet();
     throw new StudioError('E_TIMEOUT', `the capture did not finish in ${captureWaitMs() / 1000} s: cancelled (${c ? 'the runner stopped it' : 'the runner did not answer'}); ${removed} partial files removed, none kept as evidence`, { cancelled: !!c, removed });
+  }
+  // the runner accepted this capture, so any earlier one it was still writing has ended: unfinished sets left by an
+  // unanswered cancel are removed now (delta-2 R1: they stayed, counted against the budget and listed)
+  const lf = path.join(runDir, 'artifacts', '.unfinished.json');
+  if (fs.existsSync(lf)) {
+    for (const u of JSON.parse(fs.readFileSync(lf, 'utf8'))) { const ud = path.join(runDir, 'artifacts', u); if (ud !== dir && fs.existsSync(ud) && !fs.existsSync(path.join(ud, 'manifest.json'))) fs.rmSync(ud, { recursive: true, force: true }); }
+    fs.rmSync(lf, { force: true });
   }
   const viaFile = !!r.frames_file;
   try {

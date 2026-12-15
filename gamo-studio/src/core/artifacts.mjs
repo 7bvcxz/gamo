@@ -5,7 +5,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-const MEDIA = { '.json': 'application/json', '.png': 'image/png', '.txt': 'text/plain', '.log': 'text/plain', '.html': 'text/html', '.jsonl': 'application/x-ndjson' };
+// the evidence kinds Studio writes, typed (Step 14 delta-2 R2: audio and video were application/octet-stream)
+const MEDIA = { '.json': 'application/json', '.png': 'image/png', '.txt': 'text/plain', '.log': 'text/plain', '.html': 'text/html', '.jsonl': 'application/x-ndjson',
+  '.wav': 'audio/wav', '.mkv': 'video/x-matroska', '.webm': 'video/webm', '.mp4': 'video/mp4' };
 
 export const mediaType = (file) => MEDIA[path.extname(file)] ?? 'application/octet-stream';
 

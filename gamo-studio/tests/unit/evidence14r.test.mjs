@@ -69,7 +69,16 @@ test('T-EVD-R-CANCEL (delta N4, N2): a timed-out capture cancels by its own toke
   assert.deepEqual([rb.ok, rb.error.code, rb.error.details?.cancelled], [false, 'E_TIMEOUT', false]);
   assert.match(rb.error.message, /left in place/); assert.equal(fs.existsSync(path.join(b.seen.dir, 'frame-000000.png')), true, 'unconfirmed: not removed under a runner that may still write');
   assert.notEqual(a.seen.token, b.seen.token, 'each capture its own token');
+  // delta-2 R1: the next capture the runner accepts proves the old one ended: the left set goes
+  const next = await reg.invoke('capture.frames', { session: SID, count: 2 }, { sessions: fakePort(runDir, () => ({ events: [] })), home });
+  assert.equal(next.ok, true, JSON.stringify(next.error)); assert.equal(fs.existsSync(b.seen.dir), false, 'the unfinished set is swept');
+  assert.equal(fs.existsSync(path.join(runDir, 'artifacts', '.unfinished.json')), false);
   fs.rmSync(home, { recursive: true, force: true });
+});
+
+test('T-EVD-R-MEDIA (delta-2 R2): audio and video artifacts carry their media type', async () => {
+  const { mediaType } = await import('../../src/core/artifacts.mjs');
+  assert.deepEqual(['a.wav', 'v.mkv', 'v.webm', 'v.mp4', 'f.png', 'x.bin'].map(mediaType), ['audio/wav', 'video/x-matroska', 'video/webm', 'video/mp4', 'image/png', 'application/octet-stream']);
 });
 
 test('T-EVD-R-BUDGET-AFTER (delta N3): a contact sheet that would end the run over its evidence budget is removed and refused, and says so', async () => {
