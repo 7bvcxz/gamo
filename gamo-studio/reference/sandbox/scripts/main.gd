@@ -159,7 +159,8 @@ func coin_worth(coin_name: String) -> int:
 
 ## Where the exit leads: the scene of the level its `next` names (data; Step 17 review M-3: it was a constant).
 func next_scene() -> String:
-	var nxt := String((level_data.get("exit", {}) as Dictionary).get("next", ""))
+	var nv: Variant = (level_data.get("exit", {}) as Dictionary).get("next", null)
+	var nxt := "" if nv == null else String(nv)   # a missing next is said and leads to the first level (Step 17 delta N-2)
 	for l: Dictionary in content.get("levels", []):
 		if String(l.get("id", "")) == nxt:
 			return String(l.get("scene", "res://main.tscn"))

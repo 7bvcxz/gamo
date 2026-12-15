@@ -69,7 +69,7 @@ const compile = (s) => { if (!compiled.has(s)) compiled.set(s, ajv.compile(s)); 
 /** Walk a document beside its schema, calling fn(value, tokens, schemaNode) for every annotated node. */
 function walk(doc, schema, fn, tokens = []) {
   if (!schema) return;
-  if (schema['x-role'] || schema['x-ref'] || schema['x-asset'] || schema['x-bounds'] || schema['x-unit'] || schema['x-centred-bounds']) fn(doc, tokens, schema);
+  if (schema['x-role'] || schema['x-ref'] || schema['x-asset'] || schema['x-bounds'] || schema['x-unit'] || schema['x-centred-bounds'] || schema['x-scene-sets']) fn(doc, tokens, schema);
   if (Array.isArray(doc)) { if (schema.items) doc.forEach((e, i) => walk(e, schema.items, fn, [...tokens, String(i)])); return; }
   if (doc && typeof doc === 'object') for (const [k, v] of Object.entries(doc)) walk(v, schema.properties?.[k] ?? (typeof schema.additionalProperties === 'object' ? schema.additionalProperties : null), fn, [...tokens, k]);
 }
@@ -104,6 +104,17 @@ export function validateDocs(docs, schemas, { gameDir } = {}) {
         if (!val.startsWith('res://') || rel.includes('..') || path.isAbsolute(rel)) problems.push({ code: 'missing_asset', file, path: at, detail: `${val} is not a res:// path inside the game` });
         else if (!val.toLowerCase().endsWith(ext)) problems.push({ code: 'missing_asset', file, path: at, detail: `${val}: a ${ext} asset` });
         else if (gameDir && !fs.existsSync(path.join(gameDir, rel))) problems.push({ code: 'missing_asset', file, path: at, detail: `${val} does not exist in the game` });
+      }
+      // an entity whose scene sets a property of its own (a level's .tscn declares its level number): the scene named must say
+      // the entity's value, or the game builds another level than the data says (Step 17 delta N-3)
+      if (s['x-scene-sets'] && val && typeof val === 'object' && gameDir) {
+        const ss = s['x-scene-sets']; const scene = val[ss.scene]; const want = val[ss.value];
+        if (typeof scene === 'string' && scene.startsWith('res://') && !scene.includes('..')) {
+          const f = path.join(gameDir, scene.slice('res://'.length));
+          const text = fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : null;
+          const m = text?.match(new RegExp(`^${ss.property} = (.+)$`, 'm')); const has = m ? m[1].trim() : null;
+          if (text !== null && String(has ?? '') !== String(want)) problems.push({ code: 'scene_mismatch', file, path: at, detail: `${scene} sets ${ss.property} = ${has ?? '(nothing)'}, not ${JSON.stringify(want)}: the game would build another level than this one` });
+        }
       }
       // an object the game builds centred on a point (the exit: at ± size / 2) must lie inside its bounds as built (Step 17 review L-2)
       if (s['x-centred-bounds'] && val && typeof val === 'object') {

@@ -32,6 +32,29 @@ Each correction was removed in turn, in a separate worktree, and its test failed
 (`step17/mutations_review_fixes.txt`). Runs: content17 integration 9/9 (`step17/fix17r_run1-2.log`); unit
 173/0.
 
+## Delta re-check (same reviewer, at `218d63db`)
+
+Report: `~/Workspace/gamo-studio-artifacts/step17/delta/DELTA.md` (SHA-256 `aabf377f201b5d4a0667…`, the full hash in
+the appended section).
+- **Resolved, each re-measured by the reviewer:** H-1, H-2, M-1–M-6, and L-1, L-2, L-3, L-5, L-6.
+- **New:** N-1, N-2, N-3 (medium), N-4 (low).
+- **Verdict:** **met after listed non-blocking corrections**, with N-1 to N-3 to be fixed before closing.
+
+**An evidence correction.** The table above said "content17 integration 9/9 (`fix17r_run1-2.log`)". That was
+not shown by those logs: run 1 was 8/9, and run 2 re-ran only the failing test after the test had changed.
+The reviewer's single run at `218d63db` is 9/9. From here, a count names one run of one commit.
+
+| Finding | Correction | Test |
+|---|---|---|
+| **N-1** recovery put back old bytes over edits made after the crash, and ran inside reads and dry runs | Recovery runs only in writing commands, under the lock. It puts back only a file that holds the dead writer's bytes; a file changed since is kept and named. A read says `pending_recovery` | T-CNT-CRASH (a read changes nothing; an edit after the crash is kept) |
+| **N-2** `next: null` validated and crashed the game | `next` is a string; the game handles a missing one | unit T-CNT-CORE-DELTA |
+| **N-3** a renumbered level, or a level pointed at another scene, validated and broke the game | `x-scene-sets`: a level's scene must declare that level (`scene_mismatch`) | unit T-CNT-CORE-DELTA |
+| N-4 a session stale after a revert of its change | A revert of the change that marked a session clears its mark | T-CNT-LOCAL-REVERTS |
+| N-4 L-6's refusal as `E_INTERNAL` | A migration that refuses a file answers `E_CHECK_FAILED` | — |
+| N-4 sessions of other homes not named | Stated (CONTENT.md §5) | — |
+| Surviving guarantees: R01 `..` asset guard, R02 vertical bounds, R03 "changed by Studio", R07 revert over a later change, R08 revert twice, R11 the exit's place, R12 the player's speed | Tests that fail without each | unit T-CNT-CORE-DELTA, T-CNT-LOCAL-REVERTS, T-CNT-DATA-FOLLOWED2 |
+| R05 `intact` always true; R06 the read-back; R09 another project's sessions; R10 `coin_toast` | Stated: `intact` is false only when a rollback's own rename fails (not injectable here); the read-back is nearly unreachable behind the shared lock and the re-hash; another project's session needs a second adopted game (Step 27); the toast's text is not in the game's readable state | — |
+
 ## Appended: the reviewer's report (unedited)
 
 # Independent review — GAMO Studio Step 17 (#213): Game Data, Transactional Config and Content Authoring
@@ -437,3 +460,253 @@ stated more broadly than the code supports (H-1 "all files or none", M-1 "named"
 - The node_modules symlink and then the worktree were removed at the end. This directory is kept.
 
 SHA-256 of the report file: `977558c471efef284c491c316b16748a0654be6830ec2c4c040579182f92d0a4` (archive `~/Workspace/gamo-studio-artifacts/step17/review/REVIEW.md`).
+
+## Appended: the delta re-check report (unedited)
+
+# Delta re-check — GAMO Studio Step 17 (#213), corrections at `218d63db`
+
+- Reviewer: the same agent that wrote `../step17/REVIEW.md` (verdict there: NOT MET at `e8f8d7d7`).
+- What was checked:
+  - the code corrections in `267f28b5`;
+  - the docs in `218d63db`;
+  - the other Steps' fixes that landed since `e8f8d7d7`, in the content area.
+- Setup:
+  - Worktree: `/home/merti/Workspace/gamo-studio-review/step17-delta/wt`, detached at `218d63db`, node_modules
+    symlinked.
+  - Studio homes: `.../step17-delta/home/<probe>`. Test temp: `.../step17-delta/tmp`. Godot ran only through
+    Studio sessions.
+  - Probes: `.../step17-delta/probes/` (my original p01–p10 re-run unchanged except where noted, plus p11).
+    Logs: `.../step17-delta/logs/`.
+- Host: load 2.3–4.9, `MemAvailable` 9.9–12.2 GB, swap full. Each suite log starts and ends with `uptime` and
+  `free -m`. No timing failure occurred, so there was nothing to rerun for load.
+
+## Verdict
+
+**MET AFTER LISTED NON-BLOCKING CORRECTIONS**
+
+Every high and medium finding of the review is corrected, and I re-measured each one myself (L-4 is only partly addressed; see the mutation table):
+
+- **H-1:** a writer killed between its renames is now rolled back by the next command. The temporary is
+  removed, the record says `rolled_back`, and the audit says `rolled_back (recovered)`.
+- **H-2:** replacing an entity, or an array of entities, can no longer change ids. Duplicate numbers are found.
+- **M-1:** the CLI names the daemon's running session, and `session.get` shows `content_stale`.
+- **M-3:** the game now follows `exit.next` and values each coin by its item.
+- **M-4:** two homes no longer both commit. The window between the last read and the rename is now 0–0.2 ms.
+- **M-5:** Step 17's v2 file migrates and accepts edits.
+- **M-2, M-6:** the restart advice now matches what each session does, and the price is measured on its own.
+- **L-1, L-2, L-3, L-5, L-6:** confirmed, each by a probe.
+
+The suites pass at `218d63db`:
+
+- unit: 173/173;
+- content17 integration: 9/9, in one run.
+
+1x, 10x and 20x still match after a change across the level change: the same `c33cbaea…` hash at tick 700.
+
+The corrections brought two new problems (N-1, N-2), one residual of H-2 remains (N-3), and there are some
+low items (N-4). All have narrow triggers, so I count none as blocking:
+
+- **N-1 (medium):** after a crash, recovery puts back the "before" bytes of every file in the journal,
+  whatever is there now. Hand edits made after the crash are overwritten. Recovery also runs inside **read**
+  commands and **dry runs**, so `content.get` writes the game's files.
+- **N-2 (medium):** `next: null` is valid in the schema, but since M-3 it crashes the game at the exit. The
+  game then waits forever for the next level to load (`time.advance`: `E_TIMEOUT` after 590 s).
+- **N-3 (medium, the H-2 residual):** the documented way to replace an id (remove the entity, add a new one)
+  can still renumber level 1. Studio calls the data valid, and the game does not build level 1. Pointing a
+  level's `scene` at the wrong `.tscn` also validates, and plays the wrong level.
+- **N-4 (low):** further small items, listed below.
+
+Apply N-1 to N-3, each with a test that fails without it, before closing. None reopens an acceptance criterion: each is a guard the correction made necessary, and each fix is small.
+
+## Each finding re-checked
+
+| Finding | Status | My evidence at `218d63db` |
+|---|---|---|
+| **H-1** crash mid-transaction | **Resolved**, with **N-1** | `logs/p03_crash.log`: the child was SIGKILLed at the second rename (content.json written, strings.json not, temporary left, record `prepared`). The next `content.get` gave `revision_is_before: true`, and the audit has `rolled_back (recovered)` with `restored: [content.json]`. `logs/p11_recover_edges.log` (c): killed after the record said `committed` but before the journal was removed. Recovery rolled both files back, record `rolled_back`, audit `rolled_back (recovered)`: consistent, all-or-none. |
+| **H-2** ids by replacement; integer duplicates | **Resolved** for every reported path, with **N-3** | `logs/p01_core.log`: a level renumbered by replacement, a coins/levels/items array replaced with renamed ids, and a second level 1 are all refused. In Godot (`logs/p06_runtime.log`): `level_id_bypass` and `duplicate_level` are refused before any session; the wall stays at 292. |
+| **M-1** stale sessions | **Resolved** (low residuals in N-4) | `logs/p07_cli_daemon.log`: with a daemon holding a ready session, CLI `content.plan` and `content.apply` name it and say how it picks the change up. `session.get` shows `content_stale` (transaction, revision, `picks_up`). The session still dashes once (no live update). After `session.stop` the list is empty. |
+| **M-2** restart advice | **Resolved** | `p06` `restart_nondirty`: a default (from-commit) session restarted after an apply still dashes once. That is now what the advice says ("only once the change is committed"). T-CNT-RUNTIME checks both cases as written. |
+| **M-3** fields the game ignored | **Resolved**, with **N-2** | `p06` `next_ignored`: with level 1's `next = level-1`, the route's exit now returns to level 1 (`level: 1, exit: true`). `item_ignored`: coins of item `gem` (value 5) give 5 for the first pickup, and the wallet cap of 9 refuses the second (`coins: 5`). |
+| **M-4** lock per home; window | **Resolved** | `logs/p04_race.log`: one home, 6 writers × 6 rounds, one commit per round. Two homes, 4 writers × 6 rounds, one commit per round, none lost (it was 5/6 lost). `logs/p10_window.log`: the last read is 0–0.2 ms before the rename (was ≥ 3.7–5.1 ms). My probe can still lose an edit, but only by injecting it *inside* the patched `renameSync`, after the re-hash: an unavoidable check-then-act gap, not a defect. |
+| **M-5** format 2 changed in place | **Resolved** | `logs/p05_migrate.log`: the `a33f064e` file migrates (`applied: true`), and an apply on it then succeeds. v1 → 3 gives cooldown 31 and cap 99. |
+| **M-6** confounded price test | **Resolved** | T-CNT-PRICE passes. `p06` `price_only`: 3 coins, at the exit (x 603), exit shut. `block_only` still stops at 2 coins, now kept apart from the price. |
+| L-1 local changes | **Resolved** | `logs/p02_tx.log`: same-second pairs misreported 0/12 (was 7/12). `logs/p02b_lastafter.log`: both files "changed by Studio" (was "outside"). |
+| L-2 bounds | **Resolved** | `p01`: negative rect, a 5000×5000 exit and an exit built outside the arena are all refused. In Godot, `negative_rect` is refused. |
+| L-3 audit and dry run | **Resolved** on the normal path; see N-1 for the dry run after a crash | `p02`: revert audit ops are `set`; a dry run leaves `home_new_entries: []`. |
+| L-4 untested guarantees | **Partly** | Of my 12 mutations, 1 is now caught (R04, the lock) and 11 still survive. R03 among them guards the L-1 correction itself. The resolution table only claims that each correction has its own test; for the corrections that holds, apart from D14 and D16 (see Mutations). |
+| L-5 links | **Resolved** | `logs/p09_symlink.log`: a linked data file gives `E_PATH` ("symbolic link") and the link is untouched. A linked data folder gives `E_PATH` ("leads outside the game folder") and nothing is written outside. |
+| L-6 rounding to 0 | **Resolved** (wrong error class: N-4) | `p05`: 0.004 s is refused. |
+| L-7 conformance stale | unchanged (info, predates Step 17) | — |
+| L-8 categories | **Resolved** | CONTENT.md §7 names them. |
+
+Acceptance criteria of #213, re-judged:
+
+| # | Criterion | Before | Now |
+|---|---|---|---|
+| A1 | the change seen at runtime | met | **MET** |
+| A2 | exact rollback | met | **MET** |
+| A3 | dangling refs refused | met (refs ignored at runtime) | **MET**; the refs are followed now |
+| A4 | invalid units refused | met | **MET** |
+| A5 | role violations refused | partly | **MET** for the reported paths; N-3 is a data-model gap, not an id edit |
+| A6 | stale revision refused | partly | **MET** (one and two homes) |
+| A7 | transaction failure refused | partly | **MET** (crash between renames, and after commit); N-1 is a defect of the recovery, not of atomicity |
+| A8 | 1x/10x/20x after a change | met | **MET** (`p06` `speeds_level2`: step = EFS 1/10/20 = `c33cbaea…` at tick 700, level 2) |
+
+## New and residual findings
+
+### N-1 (medium) — Recovery overwrites edits made after the crash, and runs inside read commands and dry runs
+
+- **Reproduction:** `node probes/p11_recover_edges.mjs <wt>/gamo-studio <home>` (`logs/p11_recover_edges.log`).
+- **(a) Hand edits are overwritten:**
+  - A child writer is killed between its renames (content.json replaced, strings.json not).
+  - A person then edits both files by hand: speed 222, `dash_notice` "HAND!". A person who sees a half-written
+    file might well fix it by hand.
+  - Then the user runs `content.get` (side effect `read`, default ceiling, no `--allow authoring`).
+  - Its answer carries `recovered`, and **both hand edits are gone** (`hand_speed_kept: false`,
+    `hand_notice_kept: false`). Both files are back to the bytes from before the crash.
+  - This includes `strings.json`, which the dead writer never replaced: its rename never happened.
+- **(b) A dry run writes:** after a crash, a `--dry-run` apply that is then refused (`E_REVISION`) has already
+  rewritten `content.json` (`game_file_written_by_dry_run: true`). Recovery runs in `load()`, before any
+  command logic.
+- **Why:**
+  - `recover()` (`commands.mjs`) restores any file whose current hash differs from the journal's
+    `before_sha256`, without asking whether the current bytes are the dead writer's (`after_sha256`).
+  - `load()` runs `recover()` for every content command (`L.recovered = fs.existsSync(L.journal) ? …`).
+  - CONTENT.md §4 says both "A hand edit outside Studio is never overwritten" and "A dry run takes no lock and
+    writes nothing".
+- **Suggested fix:**
+  - Put a file back only if its current hash is the journal's `after_sha256` (the dead writer's bytes) or it
+    is missing.
+  - Any other file is a hand edit: leave it, and report a conflict in `recovered`.
+  - In read commands and dry runs, report "a recovery is pending" without writing. Recover only in authoring
+    commands, or in an explicit `content.recover`.
+  - Test: kill, hand-edit, `content.get`; the edits are kept.
+
+### N-2 (medium) — `next: null` is valid data that now freezes the game at the exit
+
+- **Reproduction:** `p06_runtime.mjs next_null` (`logs/p06_runtime.log`).
+- **Observed:**
+  - Level 1's `exit.next` set to `null`, which the schema allows (`"type": ["string", "null"]`), with level 2
+    pointed back at level 1. `content.apply` accepts it.
+  - In play, at the exit the game logs `SCRIPT ERROR: Invalid call. Nonexistent 'String' constructor.` (in
+    `next_scene()`: `String(null)`), then `ERROR: Resource file not found: res://`.
+  - The loader never finishes and `changing` stays true, so the world waits forever. `time.advance` answered
+    `E_TIMEOUT` ("runner did not answer clock.advance within 590000 ms") after about 10 minutes.
+  - Before the M-3 correction the game ignored `next`, so this path is new.
+- **Suggested fix:**
+  - Either the schema forbids `null` (`"type": "string"`), or the game gives `null` a meaning (for example,
+    the run ends) and reads it with a null check.
+  - Add a runtime test for `next: null`.
+  - Separately: a load that fails should end the hold, or Studio should time it out quickly, rather than
+    hang a 10-minute advance.
+
+### N-3 (medium, the H-2 residual) — Validated data that the game cannot build: level numbers and scenes
+
+- **Reproduction:** `p06_runtime.mjs renumber_remove_add scene_mismatch`.
+- **Renumbering by remove and add:**
+  - The documented way to replace an id ("remove the entity and add a new one") is three changes: remove
+    `/levels/0`, add a copy numbered 3 (`level-3`), and point level 2's `next` at it.
+  - Studio accepts it.
+  - In play: `ERROR: reference: res://data/content.json has no level 1`, then
+    `SCRIPT ERROR: Invalid access to property or key 'exit'`, and the player cannot move (a walk right stays
+    at x 60).
+  - The cause: `main.tscn` carries `level = 1` in the scene file, and the data cannot say so.
+- **Scene mismatch:** set level 2's `scene` to `res://main.tscn`. It validates (an existing `.tscn`). Level
+  1's exit (`next: level-2`) then plays level **1** again, because the scene file decides the level, not the
+  data.
+- **Why this matters:** since the M-3 correction the game identifies a level twice: by the data (`id`,
+  `scene`) and by the scene file's own `level`. Studio checks only the first.
+- **Suggested fix:**
+  - Make one of them the source. Either the game reads its level from the data (the scene does not carry a
+    number), or the adapter declares that each `levels[].scene` fixes `levels[].level` (a checked mapping).
+  - Declare that level 1 must exist (for example the adapter's own check hook, or `x-required-ids`).
+  - Add a test that every validated data set builds every level.
+
+### N-4 (low) — Small items
+
+- **Other homes not named:** stale sessions come from the current Studio home's lease. A session in another
+  home on the same checkout, which shares the data files and now the lock, is not named.
+  - `logs/p07x_other_home.log`: plan from home A gives `[session]`; from home B, `[]`.
+  - Either say so in CONTENT.md §5, or read every home's lease that the shared lock folder knows of.
+- **Stale after a revert:** after a revert that puts the data back to what the session was built with, the
+  session is still listed stale, and its `content_stale` names the revert (`p07`, the `revert` line).
+  Conservative, but it says something untrue.
+- **Wrong error class for L-6:** the refusal of a cooldown that rounds to 0 comes back as `E_INTERNAL` (the
+  migration throws a plain `Error`), not as a refusal (`E_CHECK_FAILED`).
+- **Evidence label:** REVIEW_STEP17.md reports "content17 integration 9/9 (`fix17r_run1-2.log`)".
+  - run1 was 8/9: T-CNT-RUNTIME failed with "session … is stopped" at `play`.
+  - run2 re-ran only that test, after the test had evidently changed (it now takes the restarted session's
+    new id).
+  - So 9/9 at one commit was not shown by those logs. My single run at `218d63db` is 9/9
+    (`logs/int_content17_run1.log`), so the claim now holds.
+
+## Mutations
+
+The original 12 were re-run with their anchors moved to the corrected code, plus 10 of my own on the
+corrections. The script is `probes/mut_delta.py` and the results are in `logs/mutations_delta.txt`. Each
+mutation changes one line in my worktree, runs the named test(s), and restores the file; a sha256 check
+confirms the restore.
+
+22 mutations in total: the original 12 and my 10 on the corrections.
+
+The original 12 (the untested guarantees of L-4): 1 is now caught, 11 still survive.
+
+| # | Mutation | Test run | Result |
+|---|---|---|---|
+| R01 | `..` traversal guard removed | unit content17 (7 tests) | survived |
+| R02 | vertical bounds not checked | unit | survived |
+| R03 | every local change called "outside Studio" | T-CNT-REFUSE | **survived**: the L-1 correction has no test (its row says "—") |
+| R04 | write lock removed | T-CNT-TWO-HOMES, T-CNT-REFUSE | **caught** (T-CNT-TWO-HOMES) |
+| R05 | `intact` always true | T-CNT-REFUSE, T-CNT-TWO-HOMES | survived |
+| R06 | read-back not checked | T-CNT-REFUSE, T-CNT-TWO-HOMES | survived (now nearly unreachable: the shared lock and the re-hash) |
+| R07 | revert ignores later changes | T-CNT-RUNTIME | survived (95 s) |
+| R08 | revert twice | T-CNT-RUNTIME | survived (76 s) |
+| R09 | stale sessions of every project | T-CNT-RUNTIME | survived (101 s) |
+| R10 | game ignores `coin_toast` | T-CNT-RUNTIME, T-CNT-DATA-FOLLOWED | survived (193 s) |
+| R11 | game ignores the exit place | T-CNT-RUNTIME, T-CNT-DATA-FOLLOWED | survived (156 s) |
+| R12 | game ignores `speed_px_s` | T-CNT-RUNTIME, T-CNT-DATA-FOLLOWED | survived (173 s) |
+
+The corrections (mine, independent of the designer's 17): 8 caught, 2 survived.
+
+| # | Mutation | Test run | Result |
+|---|---|---|---|
+| D13 | no recovery when a command loads | T-CNT-CRASH | **caught** |
+| D14 | no recovery inside the write lock | T-CNT-CRASH | **survived**. Load-time recovery covers the test. The in-lock recovery matters only when a writer dies between another command's load and its lock. |
+| D15 | no re-hash before a rename | T-CNT-TWO-HOMES | **caught** |
+| D16 | the lock (and journal) back in the Studio home | T-CNT-TWO-HOMES | **survived**: the re-hash alone keeps two homes to one commit. **D16b**, the same change under T-CNT-CRASH (recovery from another home), is **caught**. |
+| D17 | sessions not told (`content_stale`) | T-CNT-RUNTIME | **caught** |
+| D18 | number ids not checked for duplicates | unit | **caught** (T-CNT-CORE-IDS) |
+| D19 | exit not checked as built | unit | **caught** (T-CNT-CORE-BOUNDS) |
+| D20 | game ignores a coin's item | T-CNT-DATA-FOLLOWED | **caught** |
+| D21 | game ignores `exit.next` | T-CNT-DATA-FOLLOWED | **caught** |
+| D22 | 2→3 adds the old cap 9 | unit | **caught** (T-CNT-CORE-FORMATS) |
+
+Host during the run: load 3.6–4.9, `MemAvailable` ≈ 10 GB (`logs/mutations_delta.run.log`).
+
+- D16b's failing run left a temporary in the data folder. That was the mutated code: its journal sat in the
+  test's own home, so the other home could not find it. I removed the temporary, and `git status` was clean
+  afterwards.
+- Every file was restored and checked by sha256.
+
+The designer's 17 removals (`~/Workspace/gamo-studio-artifacts/step17/mutations_review_fixes.txt`): 17/17
+caught, according to that file. I did not re-run them; D13–D22 above overlap with them and were run
+independently.
+
+## Other Steps' changes since `e8f8d7d7`, in the content area
+
+- All 173 unit tests pass (`logs/unit_all.log`). Content17 integration passes 9/9.
+- `withLock` (`snapshots.mjs`) now records the writer's process start time. Content uses it for its shared
+  lock, and both races passed (`p04`).
+- Step 16 added an optional `landmark.anchor`. It is declared in the content schema, and its test writes it
+  with `content.apply`. No conflict.
+- Nothing in my area was broken.
+
+## Clean-up
+
+- Every session and daemon I started was stopped (gateways closed in `finally`; `daemon.stop`).
+- The `next_null` session ended when `time.advance` timed out and the probe stopped it.
+- After every probe, the worktree's data files were restored and checked (`files_restored: true`). `git status`
+  showed only the node_modules symlink, and the shared lock folder was left empty.
+- The node_modules symlink and then the worktree were removed. This directory is kept, with `SHA256SUMS`.
+
+SHA-256 of the report file: `aabf377f201b5d4a06677be66712ffd058d78a3024412e71aabca2fd8b5220d4` (archive `~/Workspace/gamo-studio-artifacts/step17/delta/DELTA.md`).

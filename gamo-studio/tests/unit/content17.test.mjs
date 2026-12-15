@@ -97,3 +97,14 @@ test('T-CNT-CORE-FORMATS (Step 17 review M-5, L-6): every content file that ship
   assert.deepEqual(chain(v1), v2, 'version 1 reaches the same file as version 2');
   assert.throws(() => chain({ ...v1, player: { ...v1.player, dash_cooldown_s: 0.004 } }), /round to 0 ticks/);
 });
+
+test('T-CNT-CORE-DELTA (Step 17 delta N-2, N-3; review R01, R02): an exit leads nowhere only by naming a level; a level\'s scene must declare that level (a renumbered level, a wrong scene); an asset path with `..` is refused even when the file exists; a coin above the arena is out of bounds', () => {
+  const d = docs();
+  assert.ok(codes(applyChanges(d, [{ path: '/levels/1/exit/next', value: null }], schemas).docs).includes('schema'), 'next: null');
+  assert.ok(codes(applyChanges(d, [{ path: '/levels/0/scene', value: 'res://level2.tscn' }], schemas).docs).includes('scene_mismatch'), 'a level pointed at another level\'s scene');
+  // renumbered the documented way: remove level 1, add a level 3 with level 1's scene
+  const renum = applyChanges(d, [{ path: '/levels/0', op: 'remove' }, { path: '/levels/-', op: 'add', value: { ...d.content.levels[0], id: 'level-3', level: 3, exit: { ...d.content.levels[0].exit, id: 'exit-3', next: 'level-2' }, coins: [], blocks: [] } }, { path: '/levels/0/exit/next', value: 'level-3' }], schemas).docs;
+  assert.ok(codes(renum).includes('scene_mismatch'), `main.tscn says level 1, not 3: ${JSON.stringify(codes(renum))}`);
+  assert.ok(codes(applyChanges(d, [{ path: '/landmark/asset', value: 'res://../sandbox/assets/flag.png' }], schemas).docs).includes('missing_asset'), 'a .. path, though the file is there');
+  assert.ok(codes(applyChanges(d, [{ path: '/levels/0/coins/0/at', value: [200, 5] }], schemas).docs).includes('out_of_bounds'), 'above the arena');
+});

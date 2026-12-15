@@ -194,25 +194,70 @@ const child = (h, rev, changes, dieAt) => new Promise((resolve) => {
 const temps = () => fs.readdirSync(DATA).filter((n) => n.includes('.studio-'));
 const auditOf = (h) => { const f = path.join(h, 'content', REF, 'audit.ndjson'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []; };
 
-test('T-CNT-CRASH (review H-1): a writer killed between its two renames leaves one file changed and a temporary; the next content command, from another Studio home, finds the journal beside the data, puts both files back, removes the temporary, marks the writer\'s transaction rolled back (recovered) and audits it in both homes', async () => {
+test('T-CNT-CRASH (review H-1; delta N-1): a writer killed between its two renames leaves one file changed and a temporary; a read changes nothing and says a recovery is pending; an edit made after the crash is kept; the next write, from another Studio home, puts back only what the dead writer put there, removes the temporary, marks its transaction and audits it in both homes', async () => {
   try {
     const childHome = tmp('gs-c17-child-'); const rev = ok(await g.invoke('content.get', { project: REF })).revision;
     const r = await child(childHome, rev, [{ path: '/player/dash_cooldown_ticks', value: 13 }, { file: 'strings', path: '/strings/coin_toast', value: '+1!' }], 2);
     assert.equal(r.signal, 'SIGKILL', r.stderr);
     assert.deepEqual(FILES.map((f, i) => Buffer.compare(fs.readFileSync(f), ORIGINAL[i]) !== 0), [true, false], 'killed between the renames: content.json changed, strings.json not');
     assert.equal(temps().length, 1, 'its temporary is left in the game folder');
-    const got = ok(await g.invoke('content.get', { project: REF }));
-    assert.equal(got.recovered?.outcome, 'rolled_back (recovered)', JSON.stringify(got.recovered));
-    assert.deepEqual(FILES.map((f) => sha(fs.readFileSync(f))), ORIGINAL.map(sha), 'both files as they were, byte for byte');
+    // a read: pending, nothing written
+    const half = fs.readFileSync(FILES[0]); const got = ok(await g.invoke('content.get', { project: REF }));
+    assert.equal(got.pending_recovery, true); assert.equal(Buffer.compare(fs.readFileSync(FILES[0]), half), 0, 'a read changes no file');
+    // an edit made after the crash, in the file the dead writer never replaced
+    const s2 = JSON.parse(ORIGINAL[1]); s2.strings.dash_button = 'RUN'; const edited = canonicalJson(s2); fs.writeFileSync(FILES[1], edited);
+    // the next write recovers first; its revision is then not the one read, so it is refused and says what was put back
+    const e = err(await g.invoke('content.apply', { project: REF, changes: [{ path: '/player/dash_cooldown_ticks', value: 12 }], expected_revision: got.revision, reason: 'after the crash' }, AUTH), 'E_REVISION');
+    assert.equal(e.details.recovered?.outcome, 'rolled_back (recovered)', JSON.stringify(e.details));
+    assert.equal(sha(fs.readFileSync(FILES[0])), sha(ORIGINAL[0]), 'what the dead writer put there is put back');
+    assert.equal(fs.readFileSync(FILES[1], 'utf8'), edited, 'the edit made after the crash is kept');
+    assert.ok(e.details.recovered.kept_changed_since.some((p) => p.endsWith('strings.json')), 'and named');
     assert.deepEqual(temps(), [], 'no temporary left');
     const txDir = path.join(childHome, 'content', REF, 'tx'); const rec = JSON.parse(fs.readFileSync(path.join(txDir, fs.readdirSync(txDir)[0]), 'utf8'));
     assert.deepEqual([rec.state, !!rec.recovered], ['rolled_back', true], 'the writer\'s record says what happened to it');
     assert.ok(auditOf(childHome).some((a) => a.outcome === 'rolled_back (recovered)'), 'the writer\'s home audits it');
     assert.ok(auditOf(home).some((a) => a.outcome === 'rolled_back (recovered)'), 'and so does the home that recovered it');
-    // the data is usable again: a change applies on top
-    const ap = ok(await g.invoke('content.apply', { project: REF, changes: [{ path: '/player/dash_cooldown_ticks', value: 12 }], expected_revision: got.revision, reason: 'after the recovery' }, AUTH));
-    assert.equal(ap.applied, true);
-  } finally { restore(); await g.invoke('content.get', { project: REF }); }
+    // read again, the change applies
+    const rev2 = ok(await g.invoke('content.get', { project: REF })).revision;
+    assert.equal(ok(await g.invoke('content.apply', { project: REF, changes: [{ path: '/player/dash_cooldown_ticks', value: 12 }], expected_revision: rev2, reason: 'after the recovery' }, AUTH)).applied, true);
+  } finally { restore(); }
+});
+
+test('T-CNT-LOCAL-REVERTS (review R03, R07, R08; delta N-4): Studio\'s own writes are "changed by Studio", a hand edit is "changed outside Studio"; a revert over a later change is refused, and a transaction is reverted once; a session made stale by a change is cleared when that change is reverted', async () => {
+  try {
+    const sid = await start();
+    const rev = ok(await g.invoke('content.get', { project: REF })).revision;
+    const a = ok(await g.invoke('content.apply', { project: REF, changes: [{ path: '/player/dash_cooldown_ticks', value: 11 }], expected_revision: rev, reason: 'change a' }, AUTH));
+    const lc = ok(await g.invoke('content.get', { project: REF })).local_changes.find((x) => x.file === 'content');
+    assert.equal(lc.state, 'changed by Studio');
+    assert.equal(ok(await g.invoke('session.get', { session: sid })).content_stale?.transaction, a.transaction);
+    const b = ok(await g.invoke('content.apply', { project: REF, changes: [{ path: '/player/dash_cooldown_ticks', value: 12 }], expected_revision: a.new_revision, reason: 'change b' }, AUTH));
+    err(await g.invoke('content.revert', { project: REF, transaction: a.transaction, expected_revision: b.new_revision }, AUTH), 'E_REVISION');
+    const rb = ok(await g.invoke('content.revert', { project: REF, transaction: b.transaction, expected_revision: b.new_revision }, AUTH));
+    assert.match(err(await g.invoke('content.revert', { project: REF, transaction: b.transaction, expected_revision: rb.new_revision }, AUTH), 'E_CHECK_FAILED').message, /already reverted/);
+    const ra = ok(await g.invoke('content.revert', { project: REF, transaction: a.transaction, expected_revision: rb.new_revision }, AUTH));
+    assert.equal(ra.new_revision, rev, 'back to what the session was built with');
+    // the session was last marked by b's revert (a change after a); reverting a, whose mark it no longer carries, marks it again
+    // — so clear it the direct way: a change and its own revert
+    const c = ok(await g.invoke('content.apply', { project: REF, changes: [{ path: '/player/dash_cooldown_ticks', value: 14 }], expected_revision: ra.new_revision, reason: 'change c' }, AUTH));
+    assert.equal(ok(await g.invoke('session.get', { session: sid })).content_stale?.transaction, c.transaction);
+    ok(await g.invoke('content.revert', { project: REF, transaction: c.transaction, expected_revision: c.new_revision }, AUTH));
+    assert.equal(ok(await g.invoke('session.get', { session: sid })).content_stale, null, 'its own change reverted: the session is as built');
+    restore(); const d = JSON.parse(ORIGINAL[0]); d.player.speed_px_s = 199; fs.writeFileSync(FILES[0], canonicalJson(d));
+    assert.equal(ok(await g.invoke('content.get', { project: REF })).local_changes.find((x) => x.file === 'content').state, 'changed outside Studio');
+  } finally { restore(); }
+});
+
+test('T-CNT-DATA-FOLLOWED2 (review R11, R12): the exit\'s place and the player\'s speed come from the data — a moved exit is where the data says, a faster player covers more ground', async () => {
+  try {
+    const rev = ok(await g.invoke('content.get', { project: REF })).revision;
+    const before = await fresh(async (sid) => { ok(await g.invoke('input.send', { session: sid, action: 'move_right', kind: 'hold', hold_ticks: 30, tick: '1' })); ok(await g.invoke('time.advance', { session: sid, ticks: 35 })); return val(sid, 'player.x'); });
+    ok(await g.invoke('content.apply', { project: REF, changes: [{ path: '/levels/0/exit/at', value: [600, 120] }, { path: '/player/speed_px_s', value: 240 }], expected_revision: rev, reason: 'place and speed' }, AUTH));
+    const r = await fresh(async (sid) => { const ex = ok(await g.invoke('entity.inspect', { session: sid, id: 'exit' })).state;
+      ok(await g.invoke('input.send', { session: sid, action: 'move_right', kind: 'hold', hold_ticks: 30, tick: '1' })); ok(await g.invoke('time.advance', { session: sid, ticks: 35 })); return { exit_y: ex.y, x: await val(sid, 'player.x') }; });
+    assert.equal(r.exit_y, 120, 'the exit is where the data puts it');
+    assert.ok(Math.abs((r.x - 60) - (before - 60) * 240 / 180) < 1.5, `30 ticks at 240 px/s instead of 180: ${before} → ${r.x}`);
+  } finally { restore(); }
 });
 
 test('T-CNT-TWO-HOMES (review M-4): two writers from two Studio homes on one checkout, racing on one revision, give one commit and one refusal, every round; a hand edit saved after the in-lock read and before the rename is kept, and the change refused', async () => {

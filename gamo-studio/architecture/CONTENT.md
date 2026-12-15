@@ -69,11 +69,22 @@ removes an element or a key.
   breaks the second rename of a two-file change).
 - **A writer that dies is recovered** (review H-1). Before the first rename, a write-ahead journal beside the
   lock records every file's before-bytes and temporary, made durable with fsync, as are the temporaries.
-  Every content command first looks for a journal under the lock. Finding one means its writer died
-  mid-change (the OOM killer, a power loss), so it puts every file back to its before-bytes, removes the
-  temporaries, marks the writer's transaction `rolled_back` (recovered) in the writer's own home, and audits
-  it there and in its own home. T-CNT-CRASH kills a child writer between its two renames and recovers from
-  another home.
+  A journal found under the lock means its writer died mid-change (the OOM killer, a power loss).
+  - The next command that writes (apply, revert, migrate) recovers it first.
+  - It puts back only what the dead writer put there: a file that holds its bytes. A file changed since the
+    crash is kept and named (`kept_changed_since`).
+  - It removes the temporaries, marks the writer's transaction `rolled_back` (recovered) in the writer's
+    own home, and audits it there and in its own.
+  - A read never recovers: it says `pending_recovery` and changes no file (delta N-1).
+  - If the recovery changes the revision the caller read, the write is refused with `E_REVISION`, naming
+    what was put back.
+
+  T-CNT-CRASH kills a child writer between its two renames, edits the other file after the crash, and
+  recovers from another home.
+- **A level and its scene agree** (delta N-3): each `.tscn` declares its own level number, so a level's
+  `scene` must be the one that declares that level (`x-scene-sets`). A renumbered level, or a level
+  pointed at another level's scene, is refused (`scene_mismatch`). `exit.next` names a level, never null
+  (N-2).
 - **Ids by identity** (review H-2). An entity's id is immutable however the change is written: a field, the
   entity replaced whole, or an array of entities replaced. A replacement keeps the id at every place that
   exists before and after, while appending or dropping at the end are allowed. Ids are unique: strings
@@ -98,7 +109,7 @@ The adapter declares it (`content.reload`), and every plan and apply says it (`t
 
 | `reload` | Meaning |
 |---|---|
-| `restart` (the reference) | the game reads its data when it builds a scene. A running session keeps the values it was built with. The answer names those sessions (`stale_sessions`) and says how each picks the change up (`sessions`): one started with `include_dirty: true` at its `session.restart`, one started from the commit (the default) only once the change is committed (review M-2: the advice was tested as written). The sessions come from the Studio home's session lease, so the CLI names the daemon's too; only live sessions of the project are listed. Each is told: `session.get` shows `content_stale` (review M-1). Never claimed live. |
+| `restart` (the reference) | the game reads its data when it builds a scene. A running session keeps the values it was built with. The answer names those sessions (`stale_sessions`) and says how each picks the change up (`sessions`): one started with `include_dirty: true` at its `session.restart`, one started from the commit (the default) only once the change is committed (review M-2: the advice was tested as written). The sessions come from the Studio home's session lease, so the CLI names the daemon's too; only live sessions of the project are listed. Each is told: `session.get` shows `content_stale` (review M-1), and a revert of that very change clears it. Sessions of *another* Studio home on the same checkout are not named (their lease is that home's). Never claimed live. |
 | `level` | read again at each level load |
 | `live` | read every tick |
 

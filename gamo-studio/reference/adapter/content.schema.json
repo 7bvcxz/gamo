@@ -6,21 +6,75 @@
     "content": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["format", "format_version", "player", "items", "levels", "landmark"],
+      "required": [
+        "format",
+        "format_version",
+        "player",
+        "items",
+        "levels",
+        "landmark"
+      ],
       "properties": {
-        "format": { "const": "gamo-content", "x-role": "format" },
-        "format_version": { "const": 3, "x-role": "format" },
+        "format": {
+          "const": "gamo-content",
+          "x-role": "format"
+        },
+        "format_version": {
+          "const": 3,
+          "x-role": "format"
+        },
         "player": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["id", "speed_px_s", "dash_speed_px_s", "dash_ticks", "dash_cooldown_ticks", "wallet_max"],
+          "required": [
+            "id",
+            "speed_px_s",
+            "dash_speed_px_s",
+            "dash_ticks",
+            "dash_cooldown_ticks",
+            "wallet_max"
+          ],
           "properties": {
-            "id": { "type": "string", "pattern": "^[a-z0-9-]+$", "x-role": "id" },
-            "speed_px_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 2000, "x-role": "balance", "x-unit": "px/s" },
-            "dash_speed_px_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 4000, "x-role": "balance", "x-unit": "px/s" },
-            "dash_ticks": { "type": "integer", "minimum": 1, "maximum": 120, "x-role": "balance", "x-unit": "ticks" },
-            "dash_cooldown_ticks": { "type": "integer", "minimum": 0, "maximum": 3600, "x-role": "balance", "x-unit": "ticks" },
-            "wallet_max": { "type": "integer", "minimum": 1, "maximum": 999, "x-role": "balance", "x-unit": "coins" }
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$",
+              "x-role": "id"
+            },
+            "speed_px_s": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 2000,
+              "x-role": "balance",
+              "x-unit": "px/s"
+            },
+            "dash_speed_px_s": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 4000,
+              "x-role": "balance",
+              "x-unit": "px/s"
+            },
+            "dash_ticks": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 120,
+              "x-role": "balance",
+              "x-unit": "ticks"
+            },
+            "dash_cooldown_ticks": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3600,
+              "x-role": "balance",
+              "x-unit": "ticks"
+            },
+            "wallet_max": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 999,
+              "x-role": "balance",
+              "x-unit": "coins"
+            }
           }
         },
         "items": {
@@ -29,10 +83,23 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["id", "value"],
+            "required": [
+              "id",
+              "value"
+            ],
             "properties": {
-              "id": { "type": "string", "pattern": "^[a-z0-9-]+$", "x-role": "id" },
-              "value": { "type": "integer", "minimum": 1, "maximum": 1000, "x-role": "balance", "x-unit": "coins" }
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$",
+                "x-role": "id"
+              },
+              "value": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000,
+                "x-role": "balance",
+                "x-unit": "coins"
+              }
             }
           }
         },
@@ -42,21 +109,64 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["id", "level", "scene", "coins", "blocks", "exit"],
+            "required": [
+              "id",
+              "level",
+              "scene",
+              "coins",
+              "blocks",
+              "exit"
+            ],
             "properties": {
-              "id": { "type": "string", "pattern": "^[a-z0-9-]+$", "x-role": "id" },
-              "level": { "type": "integer", "minimum": 1, "x-role": "id" },
-              "scene": { "type": "string", "x-role": "asset", "x-asset": { "ext": ".tscn" } },
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$",
+                "x-role": "id"
+              },
+              "level": {
+                "type": "integer",
+                "minimum": 1,
+                "x-role": "id"
+              },
+              "scene": {
+                "type": "string",
+                "x-role": "asset",
+                "x-asset": {
+                  "ext": ".tscn"
+                }
+              },
               "coins": {
                 "type": "array",
                 "items": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["id", "item", "at"],
+                  "required": [
+                    "id",
+                    "item",
+                    "at"
+                  ],
                   "properties": {
-                    "id": { "type": "string", "pattern": "^[a-z0-9-]+$", "x-role": "id" },
-                    "item": { "type": "string", "x-role": "ref", "x-ref": "content:/items/*/id" },
-                    "at": { "$ref": "#/$defs/point", "x-role": "area", "x-unit": "px", "x-bounds": [10, 10, 620, 340] }
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9-]+$",
+                      "x-role": "id"
+                    },
+                    "item": {
+                      "type": "string",
+                      "x-role": "ref",
+                      "x-ref": "content:/items/*/id"
+                    },
+                    "at": {
+                      "$ref": "#/$defs/point",
+                      "x-role": "area",
+                      "x-unit": "px",
+                      "x-bounds": [
+                        10,
+                        10,
+                        620,
+                        340
+                      ]
+                    }
                   }
                 }
               },
@@ -65,64 +175,240 @@
                 "items": {
                   "type": "object",
                   "additionalProperties": false,
-                  "required": ["id", "rect"],
+                  "required": [
+                    "id",
+                    "rect"
+                  ],
                   "properties": {
-                    "id": { "type": "string", "pattern": "^[a-z0-9-]+$", "x-role": "id" },
-                    "rect": { "$ref": "#/$defs/rect", "x-role": "area", "x-unit": "px", "x-bounds": [10, 10, 620, 340] }
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9-]+$",
+                      "x-role": "id"
+                    },
+                    "rect": {
+                      "$ref": "#/$defs/rect",
+                      "x-role": "area",
+                      "x-unit": "px",
+                      "x-bounds": [
+                        10,
+                        10,
+                        620,
+                        340
+                      ]
+                    }
                   }
                 }
               },
               "exit": {
                 "type": "object",
                 "additionalProperties": false,
-                "x-centred-bounds": { "at": "at", "size": "size", "bounds": [10, 10, 620, 340] },
-                "required": ["id", "at", "size", "price_coins", "next"],
+                "x-centred-bounds": {
+                  "at": "at",
+                  "size": "size",
+                  "bounds": [
+                    10,
+                    10,
+                    620,
+                    340
+                  ]
+                },
+                "required": [
+                  "id",
+                  "at",
+                  "size",
+                  "price_coins",
+                  "next"
+                ],
                 "properties": {
-                  "id": { "type": "string", "pattern": "^[a-z0-9-]+$", "x-role": "id" },
-                  "at": { "$ref": "#/$defs/point", "x-role": "area", "x-unit": "px", "x-bounds": [10, 10, 620, 340] },
-                  "size": { "$ref": "#/$defs/size", "x-role": "area", "x-unit": "px" },
-                  "price_coins": { "type": "integer", "minimum": 0, "maximum": 1000, "x-role": "balance", "x-unit": "coins" },
-                  "next": { "type": ["string", "null"], "x-role": "ref", "x-ref": "content:/levels/*/id" }
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9-]+$",
+                    "x-role": "id"
+                  },
+                  "at": {
+                    "$ref": "#/$defs/point",
+                    "x-role": "area",
+                    "x-unit": "px",
+                    "x-bounds": [
+                      10,
+                      10,
+                      620,
+                      340
+                    ]
+                  },
+                  "size": {
+                    "$ref": "#/$defs/size",
+                    "x-role": "area",
+                    "x-unit": "px"
+                  },
+                  "price_coins": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 1000,
+                    "x-role": "balance",
+                    "x-unit": "coins"
+                  },
+                  "next": {
+                    "type": "string",
+                    "x-role": "ref",
+                    "x-ref": "content:/levels/*/id"
+                  }
                 }
               }
+            },
+            "x-scene-sets": {
+              "scene": "scene",
+              "property": "level",
+              "value": "level",
+              "why": "each .tscn declares its own level number (the root's `level`): a level's scene must be the one that says that level (Step 17 delta N-3)"
             }
           }
         },
         "landmark": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["id", "asset", "frames"],
+          "required": [
+            "id",
+            "asset",
+            "frames"
+          ],
           "properties": {
-            "id": { "type": "string", "pattern": "^[a-z0-9-]+$", "x-role": "id" },
-            "asset": { "type": "string", "x-role": "asset", "x-asset": { "ext": ".png" } },
-            "frames": { "type": "integer", "minimum": 1, "maximum": 2, "x-role": "balance", "x-unit": "frames" },
-            "anchor": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 0, "maximum": 12 }, "x-role": "area", "x-unit": "px",
-              "description": "the texel of the 12x12 cell drawn on the landmark's place (default its centre, 6, 6)" }
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]+$",
+              "x-role": "id"
+            },
+            "asset": {
+              "type": "string",
+              "x-role": "asset",
+              "x-asset": {
+                "ext": ".png"
+              }
+            },
+            "frames": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2,
+              "x-role": "balance",
+              "x-unit": "frames"
+            },
+            "anchor": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 12
+              },
+              "x-role": "area",
+              "x-unit": "px",
+              "description": "the texel of the 12x12 cell drawn on the landmark's place (default its centre, 6, 6)"
+            }
           }
         }
       },
       "$defs": {
-        "point": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } },
-        "size": { "type": "array", "minItems": 2, "maxItems": 2, "prefixItems": [{ "type": "number", "exclusiveMinimum": 0, "maximum": 620 }, { "type": "number", "exclusiveMinimum": 0, "maximum": 340 }] },
-        "rect": { "type": "array", "minItems": 4, "maxItems": 4, "prefixItems": [{ "type": "number" }, { "type": "number" }, { "type": "number", "exclusiveMinimum": 0, "maximum": 620 }, { "type": "number", "exclusiveMinimum": 0, "maximum": 340 }] }
+        "point": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number"
+          }
+        },
+        "size": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "prefixItems": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 620
+            },
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 340
+            }
+          ]
+        },
+        "rect": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "prefixItems": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 620
+            },
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 340
+            }
+          ]
+        }
       }
     },
     "strings": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["format", "format_version", "locale", "strings"],
+      "required": [
+        "format",
+        "format_version",
+        "locale",
+        "strings"
+      ],
       "properties": {
-        "format": { "const": "gamo-strings", "x-role": "format" },
-        "format_version": { "const": 1, "x-role": "format" },
-        "locale": { "type": "string", "pattern": "^[a-z]{2}(-[A-Z]{2})?$", "x-role": "id" },
+        "format": {
+          "const": "gamo-strings",
+          "x-role": "format"
+        },
+        "format_version": {
+          "const": 1,
+          "x-role": "format"
+        },
+        "locale": {
+          "type": "string",
+          "pattern": "^[a-z]{2}(-[A-Z]{2})?$",
+          "x-role": "id"
+        },
         "strings": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["dash_button", "dash_notice", "coin_toast"],
+          "required": [
+            "dash_button",
+            "dash_notice",
+            "coin_toast"
+          ],
           "properties": {
-            "dash_button": { "type": "string", "minLength": 1, "maxLength": 12, "x-role": "text" },
-            "dash_notice": { "type": "string", "minLength": 1, "maxLength": 16, "x-role": "text" },
-            "coin_toast": { "type": "string", "minLength": 1, "maxLength": 24, "x-role": "text" }
+            "dash_button": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 12,
+              "x-role": "text"
+            },
+            "dash_notice": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 16,
+              "x-role": "text"
+            },
+            "coin_toast": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24,
+              "x-role": "text"
+            }
           }
         }
       }

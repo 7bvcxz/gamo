@@ -57,7 +57,9 @@ function load(ctx, projectId) {
   // from any home, takes the same lock and sees the same journal (Step 17 review M-4: two homes lost writes; H-1)
   const key = sha(Buffer.from(realGame)).slice(0, 16); const lockDir = repoLockDir(repo);
   const L = { repo, project, adapterDir: a.dir, decl, gameDir, schemas: schemaDoc.files, files, read, dir, lockFile: path.join(lockDir, `content-${key}`), journal: path.join(lockDir, `content-${key}.journal.json`) };
-  L.recovered = fs.existsSync(L.journal) ? withLock(L.lockFile, () => recover(L)) : null;
+  // a dead writer's change is recovered only by a command that writes (apply, revert, migrate, recover), under the lock;
+  // a read reports it pending and changes nothing (Step 17 delta N-1: a plain content.get rewrote the game's files)
+  L.recovered = null; L.pending_recovery = fs.existsSync(L.journal);
   return L;
 }
 
@@ -81,16 +83,17 @@ function fsyncDir(dir) { try { const fd = fs.openSync(dir, 'r'); try { fs.fsyncS
 function recover(L) {
   if (!fs.existsSync(L.journal)) return null;
   let j; try { j = JSON.parse(fs.readFileSync(L.journal, 'utf8')); } catch { fs.renameSync(L.journal, `${L.journal}.unreadable-${Date.now()}`); return { unreadable: true }; }
-  const restored = []; const removed = [];
+  const restored = []; const removed = []; const kept = [];
   for (const f of j.files) {
     if (fs.existsSync(f.tmp)) { fs.unlinkSync(f.tmp); removed.push(path.basename(f.tmp)); }
-    const before = Buffer.from(f.before, 'base64'); const now = fs.existsSync(f.abs) ? fs.readFileSync(f.abs) : null;
-    if (!now || sha(now) !== f.before_sha256) {
-      const t = `${f.abs}.studio-recover-${process.pid}`; writeDurable(t, before); fs.renameSync(t, f.abs); restored.push(path.relative(L.repo, f.abs));
-    }
+    const before = Buffer.from(f.before, 'base64'); const now = fs.existsSync(f.abs) ? fs.readFileSync(f.abs) : null; const h = now ? sha(now) : null;
+    // put back only what the dead writer put there: a file that holds its bytes. A file still as it was needs nothing; a
+    // file changed since (an edit after the crash) is kept and named (Step 17 delta N-1: edits made after a crash were lost)
+    if (h === f.after_sha256) { const t = `${f.abs}.studio-recover-${process.pid}`; writeDurable(t, before); fs.renameSync(t, f.abs); restored.push(path.relative(L.repo, f.abs)); }
+    else if (h !== f.before_sha256) kept.push(path.relative(L.repo, f.abs));
     fsyncDir(path.dirname(f.abs));
   }
-  const rec = { transaction: j.tx, kind: j.kind, outcome: 'rolled_back (recovered)', note: 'the writer died during its transaction: every file was put back as it was before it', restored, temporaries_removed: removed };
+  const rec = { transaction: j.tx, kind: j.kind, outcome: 'rolled_back (recovered)', note: 'the writer died during its transaction: what it had put in place was put back as it was before it; files changed since are kept', restored, temporaries_removed: removed, kept_changed_since: kept };
   if (j.tx_file && fs.existsSync(j.tx_file)) { try { const t = JSON.parse(fs.readFileSync(j.tx_file, 'utf8')); t.state = 'rolled_back'; t.recovered = { at: new Date().toISOString(), restored, temporaries_removed: removed }; writeDurable(j.tx_file, JSON.stringify(t)); } catch { /* a record that cannot be read stays as it is */ } }
   if (j.audit_file) { try { fs.mkdirSync(path.dirname(j.audit_file), { recursive: true }); fs.appendFileSync(j.audit_file, `${JSON.stringify({ at: new Date().toISOString(), ...rec })}\n`); } catch { /* that home is gone */ } }
   if (path.join(L.dir, 'audit.ndjson') !== j.audit_file) audit(L, { ...rec, recovered_for: j.audit_file ? 'another Studio home' : null });
@@ -175,7 +178,7 @@ function commitFiles(L, entries) {
 function transact(L, ctx, { kind, expected, reason, build }) {
   const lc = localChanges(L);   // git, before the lock: the lock is held for the write only (review M-4)
   const decide = (cur) => {
-    if (cur.revision !== expected) throw new StudioError('E_REVISION', `the data is at revision ${cur.revision}, not ${expected} (someone changed it: read it again)`, { revision: cur.revision });
+    if (cur.revision !== expected) throw new StudioError('E_REVISION', `the data is at revision ${cur.revision}, not ${expected} (${L.recovered ? 'a dead writer\'s change was just put back first' : 'someone changed it'}: read it again)`, { revision: cur.revision, ...(L.recovered ? { recovered: L.recovered } : {}) });
     const p = build(cur);
     if (p.problems.length) throw new StudioError('E_CHECK_FAILED', `the change leaves the data invalid: ${p.problems.slice(0, 3).map((x) => `${x.code} ${x.file}:${x.path} ${x.detail}`).join('; ')}`, { problems: p.problems });
     return { p, out: { revision: cur.revision, new_revision: p.new_revision, diff: p.diff, files: p.files, problems: [], takes_effect: takesEffect(L, ctx), local_changes: lc, ...(L.recovered ? { recovered: L.recovered } : {}) } };
@@ -210,7 +213,13 @@ function transact(L, ctx, { kind, expected, reason, build }) {
     audit(L, { transaction: id, kind, outcome: 'committed', reason: reason ?? null, before_revision: cur.revision, after_revision: p.new_revision, files: p.files.map((f) => f.path), changes: p.diff.map((d) => ({ file: d.file, path: d.path, op: d.op, before: d.before, after: d.after })), ...(p.reverts ? { reverts: p.reverts } : {}) });
     // the sessions built before this change are told: their session view shows it (review M-1)
     const lease = new Lease(homeOf(ctx));
-    for (const s of out.takes_effect.sessions ?? []) lease.update(s.session, { content_stale: { transaction: id, revision: p.new_revision, at: rec.created_at, picks_up: s.picks_up } });
+    // a revert of the very change that made a session stale puts its data back as it was built: its mark is cleared (delta N-4)
+    const holders = new Map(lease.list().map((h) => [h.id, h]));
+    for (const s of out.takes_effect.sessions ?? []) {
+      const was = holders.get(s.session)?.content_stale;
+      if (p.reverts && was?.transaction === p.reverts) lease.update(s.session, { content_stale: null });
+      else lease.update(s.session, { content_stale: { transaction: id, revision: p.new_revision, at: rec.created_at, picks_up: s.picks_up } });
+    }
     return { ...out, transaction: id, applied: true };
   });
 }
@@ -251,7 +260,7 @@ export function register(reg) {
   reg.register({ ...common, id: 'content.get', version: '1.0.0', summary: 'Read the game\'s data (a file, or one field by JSON pointer) with the revision to change it against, its role and unit, and whether the files are canonical and committed',
     side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ project: PROJECT, file: FILE, path: POINTER }, ['project']),
     output: { type: 'object', required: ['revision'], properties: { revision: { type: 'string' }, value: {}, role: { type: ['string', 'null'] }, unit: { type: ['string', 'null'] }, files: { type: 'object' }, local_changes: { type: 'array', items: { type: 'object' } },
-      recovered: { type: 'object', description: 'a transaction whose writer died was finished first: every file put back as it was before it (Step 17 review H-1)' } } },
+      pending_recovery: { type: 'boolean', description: 'a writer died during a transaction: the next apply, revert or migrate puts back what it wrote first (a read changes nothing: Step 17 delta N-1)' } } },
     examples: [{ input: { project: REF, path: '/player/dash_cooldown_ticks' }, cli: `gstudio content.get --project ${REF} --path /player/dash_cooldown_ticks` }],
   }, (inp, ctx) => {
     const L = load(ctx, inp.project); const cur = L.read(); const file = inp.file ?? 'content';
@@ -260,7 +269,7 @@ export function register(reg) {
     if (value === undefined) throw new StudioError('E_SCHEMA', `nothing at ${file}:${inp.path}`);
     const node = schemaAt(L.schemas[file], tokens).node ?? {};
     return { revision: cur.revision, file, path: inp.path ?? '', value, role: node['x-role'] ?? null, unit: node['x-unit'] ?? null,
-      files: Object.fromEntries(Object.entries(cur.bytes).map(([n, b]) => [n, { sha256: sha(b), canonical: b.toString('utf8') === canonicalJson(cur.docs[n]) }])), local_changes: localChanges(L), ...(L.recovered ? { recovered: L.recovered } : {}) };
+      files: Object.fromEntries(Object.entries(cur.bytes).map(([n, b]) => [n, { sha256: sha(b), canonical: b.toString('utf8') === canonicalJson(cur.docs[n]) }])), local_changes: localChanges(L), ...(L.pending_recovery ? { pending_recovery: true } : {}) };
   });
 
   reg.register({ ...common, id: 'content.validate', version: '1.0.0', summary: 'Check the game\'s data — as it is, or with proposed changes — against its schema: types and ranges, unique ids, references, assets present, areas in bounds',
@@ -330,7 +339,7 @@ export function register(reg) {
     const target = L.schemas[file]?.properties?.format_version?.const;
     return transact(L, ctx, { kind: 'migrate', expected: inp.expected_revision, reason: inp.reason ?? `migrate ${file} to ${target}`, build: (cur) => {
       let doc = cur.docs[file]; const from = doc.format_version; const path_ = [];
-      while (doc.format_version !== target) { const s = steps.find((x) => x.from === doc.format_version); if (!s) throw new StudioError('E_UNSUPPORTED', `no migration of ${file} from format ${doc.format_version} (to ${target})`); doc = s.migrate(doc); path_.push(`${s.from} → ${s.to}`); }
+      while (doc.format_version !== target) { const s = steps.find((x) => x.from === doc.format_version); if (!s) throw new StudioError('E_UNSUPPORTED', `no migration of ${file} from format ${doc.format_version} (to ${target})`); try { doc = s.migrate(doc); } catch (e) { throw new StudioError('E_CHECK_FAILED', `the ${s.from} → ${s.to} migration of ${file} refuses this file: ${e.message}`, { from: s.from, to: s.to }); } path_.push(`${s.from} → ${s.to}`); }
       const docs = { ...cur.docs, [file]: doc }; const after = { ...cur.bytes, [file]: from === target ? cur.bytes[file] : Buffer.from(canonicalJson(doc)) };
       const files = from === target ? [] : [{ file, path: path.relative(L.repo, L.files[file].abs).split(path.sep).join('/'), before_sha256: sha(cur.bytes[file]), after_sha256: sha(after[file]) }];
       return { docs, diff: diffDocs(cur.docs, docs), problems: validateDocs(docs, L.schemas, { gameDir: L.gameDir }), after, files, new_revision: revisionOf(after), migrations: path_ };
