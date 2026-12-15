@@ -274,5 +274,23 @@ reference; about 2 minutes) and `node --test tests/unit/observe11.test.mjs`. Nor
 | T-OBS-LIMITS | selector depth 9 refused; `max_bytes` 64 → the summary, `truncated: true`; 63 refused; a kept read of another session cannot be diffed (`E_PATH`) | unbounded answers; cross-session artifacts |
 | unit T-OBS-DECLARED / T-OBS-REDACT / T-OBS-READONLY | the projection rules and the static read-only check (aliases, node references, copies) | — |
 
+## Step 12 — Snapshots, checkpoints and safe restoration
+
+Run: `node --test --test-concurrency=1 tests/integration/snapshot12.test.mjs` (headless sessions of the
+reference; about 3 minutes) and `node --test tests/unit/snapshot12.test.mjs`. Normative:
+`architecture/SNAPSHOTS.md`. Mutations: `~/Workspace/gamo-studio-artifacts/step12/mutations.txt`.
+
+| Test | Protects | Fails when |
+|---|---|---|
+| T-SNAP-EXACT | a checkpoint taken while running at 20x, restored into a new isolated session, continues with the same state hash at each of the next 250 ticks (across the level change) and the same tick-driven presentation; particles reported `restored_particles` | lost queued inputs, held actions, RNG, float precision |
+| T-SNAP-LEVEL | a checkpoint requested during the level-2 banner hold is refused (`held: banner`); a level-2 checkpoint restores through the game's hand-off, continues 120 ticks exactly, no clock jump | a hold captured; a level rebuilt wrongly |
+| T-SNAP-INPLACE | `snapshot.load` rewinds to a checkpoint with bullets in flight and replays the same 200 ticks; a checkpoint mid-dash restores and continues; a running clock is refused (`E_SESSION`) | entities collected in the rewound run not re-created; a load under a running clock |
+| T-SNAP-ROLLBACK | a restore failing halfway and one reaching another state are rolled back: hash and tick as before | a half-applied checkpoint left in place |
+| T-SNAP-REFUSE | flipped byte `E_CHECK_FAILED`, truncated `E_SCHEMA`, newer format / other game / other build `E_VERSION`; a refused file changes nothing; `allow_build_mismatch` applies as `exact: false`; `snapshot.list` statuses | a corrupt or foreign checkpoint applied |
+| T-SNAP-BACKUP | overwrite keeps the previous as backup; a damaged file loads from the backup with a warning; 6 concurrent saves of one name leave a valid file and no temporaries; an existing name without overwrite `E_REVISION` | lost previous checkpoint; torn files |
+| T-SNAP-FILES | the game's save and a preferences file are byte-identical after load; the autosave after a rewind equals the straight run's; a restored session carries none of the source session's files; real user folders untouched | Studio writing the player's files; stale writes |
+| T-SNAP-UNSUPPORTED | realtime refused (no tick boundary); a focus hold refused (`held: …`); the session goes on | an unrepresentable state captured |
+| unit T-SNAP-STORE / T-SNAP-MIGRATE / T-SNAP-COMPAT | read back exact (floats), corrupt/truncated detection, one backup and recovery (also when only the backup survives), format-0 migration, newer format refused, game/rate/build compatibility | — |
+
 ## Not yet built
-Steps 12 onward. See `architecture/ROADMAP.md`.
+Steps 13 onward. See `architecture/ROADMAP.md`.

@@ -114,6 +114,9 @@ var _audio_game_db := 0.0            # the game's master volume while Studio hol
 var _audio_game_changes := 0         # volume changes the game made while Studio held the bus (kept, re-silenced)
 const STUDIO_SILENT_DB := -80.0      # Studio silences with the master volume and never touches the game's mute (Step 10 delta N-2)
 var _audible_unpaced := 0            # ticks run with sound on while not at real time (Step 10 review H-1: stays 0 under auto)
+var _snap_reqs: Array = []           # snapshot.take / snapshot.apply requests, handled at the next tick boundary before a commit (Step 12)
+var _restore_wait: Dictionary = {}   # an apply waiting for a scene the adapter asked to rebuild (another level)
+var _restored_particles := false     # particles restarted by a restore: presentation is not exact for them (no engine API)
 var _in_process_phase := false       # between the runner's _process and the next _physics_process (Step 11)
 var _deferred_reads: Array = []      # reads that arrived after a tick's physics phase and before its idle phase
 var _subs: Array = []                # events.subscribe long-polls [{id, seq, kinds, limit, deadline_us}]
@@ -427,6 +430,13 @@ func _predecide() -> void:
 		_committed = false
 		_gate(false)                       # between scenes: nothing is committed until the next scene is attached
 		return
+	if not _snap_reqs.is_empty() or not _restore_wait.is_empty():
+		# at a tick boundary with nothing committed: the last tick has run, the next has not, no input of it applied
+		_handle_snapshots()
+		if not _restore_wait.is_empty():
+			_committed = false
+			_gate(false)
+			return
 	# a pending barrier or a hold that began in this iteration's tick means the next iteration runs
 	# no tick: commit nothing and keep the next tick's gesture edges for the iteration that runs it
 	# (a tap at the first tick after a scene change was lost before; review H-3)
@@ -460,6 +470,92 @@ func _predecide() -> void:
 ## next tick's physics needs an active physics server for the query flush at the start of the next
 ## iteration (Area2D signals of this tick), so the server's activity follows the commit. Before Step 10's
 ## review the whole tree followed the commit, and idle consumers drew one tick ahead while running (B-1).
+## Step 12 checkpoints (SNAPSHOTS.md). A take answers the game's checkpoint and the runner's own pending
+## work (queued inputs, held actions); an apply restores both, or nothing. Both happen here, at a tick
+## boundary where nothing of the next tick is committed.
+func _handle_snapshots() -> void:
+	if not _restore_wait.is_empty():
+		var w := _restore_wait
+		_restore_wait = {}
+		if _adapter.barrier() != "" or not _adapter.attached():
+			_restore_wait = w                # the rebuilt scene is not ready yet
+			return
+		_apply_snapshot(String(w["id"]), w["data"])
+	var reqs := _snap_reqs
+	_snap_reqs = []
+	for r in reqs:
+		if not _restore_wait.is_empty():
+			_snap_reqs.append(r)             # after the pending restore
+			continue
+		if String(r["kind"]) == "take":
+			_take_snapshot(String(r["id"]))
+		else:
+			_apply_snapshot(String(r["id"]), r["data"])
+
+func _pressed_actions() -> Array:
+	var out: Array = []
+	for a in InputMap.get_actions():
+		var n := String(a)
+		if not n.begins_with("ui_") and Input.is_action_pressed(n):
+			out.append({"action": n, "strength": Input.get_action_strength(n)})
+	return out
+
+func _take_snapshot(id: String) -> void:
+	if not _held_reasons.is_empty():
+		_err(id, "E_UNSUPPORTED", "snapshot refused: unsupported state: held: %s" % ", ".join(_held_reasons))
+		return
+	if _adapter.barrier() != "" and not _ignore_barrier:
+		_err(id, "E_UNSUPPORTED", "snapshot refused: unsupported state: barrier %s" % _adapter.barrier())
+		return
+	var g: Dictionary = _adapter.snapshot()
+	if g.has("error"):
+		_err(id, "E_UNSUPPORTED", "snapshot refused: unsupported state: %s" % g["error"])
+		return
+	_ok(id, {"tick": str(_executed), "game_clock": str(_adapter.clock()), "state_hash": _adapter.state_hash(), "rate": _rate, "mode": _mode, "speed": _speed_text(),
+		"runner": {"pending_inputs": _inputs.duplicate(true), "pressed": _pressed_actions(), "input_seq": _input_seq, "env_frames_left": _env_frames_left},
+		"game": g})   # presentation is not part of a checkpoint: a restore derives it from the tick
+
+func _apply_snapshot(id: String, data: Dictionary) -> void:
+	var g: Dictionary = data.get("game", {})
+	var r: Dictionary = _adapter.restore(g)
+	if r.has("reload"):
+		_last_clock = int(g.get("tick", 0))  # the rebuilt scene starts at the checkpoint's clock (no re-attach jump)
+		_restore_wait = {"id": id, "data": data}
+		change_scene_to_file.call_deferred(String(r["reload"]))
+		return
+	if not bool(r.get("ok", false)):
+		_err(id, "E_CHECK_FAILED", "the adapter could not restore the checkpoint: %s" % String(r.get("error", "unknown")))
+		return
+	var tick := int(String(data.get("tick", "0")))
+	var run: Dictionary = data.get("runner", {})
+	_executed = tick
+	_applied_through = tick
+	_last_applied = []
+	_committed = false
+	_inputs = []
+	for e in run.get("pending_inputs", []):
+		var d: Dictionary = e
+		d["tick"] = int(d["tick"])
+		d["seq"] = int(d.get("seq", 0))
+		_inputs.append(d)
+	_inputs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["tick"]) < int(b["tick"]) or (int(a["tick"]) == int(b["tick"]) and int(a["seq"]) < int(b["seq"])))
+	_input_seq = maxi(_input_seq, int(run.get("input_seq", 0)))
+	_env_frames_left = int(run.get("env_frames_left", 0))
+	for a in InputMap.get_actions():
+		if not String(a).begins_with("ui_"):
+			Input.action_release(a)
+	for pa in run.get("pressed", []):
+		Input.action_press(String(pa["action"]), float(pa.get("strength", 1.0)))
+	_last_clock = _adapter.clock()
+	_game_clock0 = _last_clock - _executed
+	_paused_at_tick = _executed
+	_src_tick = -1
+	_last_captured_tick = -1
+	_gpu_draw_skipped = 0
+	_restored_particles = not _particles.is_empty()
+	_rebase(Time.get_ticks_usec())
+	_ok(id, {"tick": str(_executed), "game_clock": str(_last_clock), "state_hash": _adapter.state_hash(), "presentation": _adapter.project("presentation")})
+
 func _gate(will: bool) -> void:
 	paused = not _tick_ran
 	PhysicsServer2D.set_active(will)
@@ -563,6 +659,8 @@ func _presentation_exact() -> Dictionary:
 		reasons.append("physics_interpolation")
 	if _gpu_draw_skipped > 0:
 		reasons.append("gpu_particles_skipped_draws")
+	if _restored_particles:
+		reasons.append("restored_particles")
 	if _mode == "realtime":
 		reasons.append("realtime")
 	return {"exact": reasons.is_empty(), "reasons": reasons, "conditions": _pres_cond, "gpu_draw_skipped": _gpu_draw_skipped}
@@ -1209,6 +1307,16 @@ func _request(m: Dictionary) -> void:
 				_ok(id, {"tick": str(_executed), "id": eid, "found": not e.is_empty(), "state": e})
 		"runtime.inspect":
 			_ok(id, _runtime_view())
+		"snapshot.take", "snapshot.apply":
+			if _need_adapter(id):
+				if not _adapter.has_method("snapshot") or not _adapter.has_method("restore"):
+					_err(id, "E_UNSUPPORTED", "the adapter takes no checkpoints")
+				elif _mode == "realtime":
+					_err(id, "E_UNSUPPORTED", "checkpoints need Studio's clock (step or engine-fixed-step): under the game's own driver there is no tick boundary to capture or restore at")
+				elif cmd == "snapshot.apply" and (not (_studio_paused or _mode == "step") or not _advance.is_empty() or _step_budget > 0):
+					_err(id, "E_SESSION", "a checkpoint is applied to a paused clock with no advance running (time.pause first)")
+				else:
+					_snap_reqs.append({"id": id, "kind": "take" if cmd == "snapshot.take" else "apply", "data": args.get("snapshot", {})})
 		"control.seed":
 			if _need_adapter(id): _seed(id, args)
 		"trace.start":
@@ -1735,10 +1843,10 @@ func _event(kind: String, data: Dictionary) -> void:
 func _send(msg: Dictionary) -> void:
 	if _web:
 		if _js_bridge != null:
-			_js_bridge.emit(JSON.stringify(msg))
+			_js_bridge.emit(JSON.stringify(msg, "", true, true))
 		return
 	if _tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 		return
-	var buf := (JSON.stringify(msg) + "\n").to_utf8_buffer()
+	var buf := (JSON.stringify(msg, "", true, true) + "\n").to_utf8_buffer()   # full precision: a checkpoint's floats round-trip exactly
 	_bytes_out += buf.size()
 	_tcp.put_data(buf)

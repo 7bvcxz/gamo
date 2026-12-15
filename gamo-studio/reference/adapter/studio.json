@@ -35,8 +35,8 @@
       "reason": "Step 10"
     },
     "snapshot": {
-      "level": "unsupported",
-      "reason": "Step 12"
+      "level": "exact",
+      "reason": "canonical state and tick-driven presentation are exact after a restore; particles restart (no engine API sets a past particle state); refused in holds, pending scene changes and area overlaps"
     }
   },
   "clock_domains": [
@@ -109,6 +109,16 @@
       "consumer": "the notice fade (idle tween, 30 ticks)",
       "where": "scripts/main.gd:event",
       "domain": "presentation-game"
+    },
+    {
+      "consumer": "checkpoint restore of coin spins and tweens",
+      "where": "scripts/main.gd:restore_presentation",
+      "domain": "presentation-game"
+    },
+    {
+      "consumer": "checkpoint restore ends the banner hold (unpauses the tree)",
+      "where": "scripts/main.gd:end_banner_now",
+      "domain": "game"
     }
   ],
   "commands": [],
@@ -277,6 +287,51 @@
       "file": "scripts/main.gd",
       "symbol": "node:Target",
       "purpose": "the target strip (entity.inspect target)"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "built_at_tick",
+      "purpose": "the tick the level was built at (checkpoint)"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "spawn_bullet",
+      "purpose": "re-creates a bullet in flight (restore)"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "restore_presentation",
+      "purpose": "puts tick-driven presentation at the restored tick"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "end_banner_now",
+      "purpose": "ends the level banner of a restored level"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "rng",
+      "purpose": "the seeded RNG (checkpoint)"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "dashes_before",
+      "purpose": "level-2 hand-off counter (checkpoint)"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "_refresh_hud",
+      "purpose": "redraws the HUD after a restore"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "spawn_coin",
+      "purpose": "re-creates a coin a rewound run had collected (restore)"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "overlapping_now",
+      "purpose": "geometric overlap query (refuses checkpoints with a pending area signal)"
     }
   ],
   "hold_reasons": [
@@ -455,6 +510,34 @@
       "where": "scripts/main.gd:_build_free_glow",
       "class": "presentation",
       "note": "the shader-TIME control (presentation-free)"
+    },
+    {
+      "where": "scripts/main.gd:spawn_bullet",
+      "class": "rule",
+      "note": "creates a bullet node (from fire, and from a checkpoint restore)"
+    },
+    {
+      "where": "scripts/main.gd:restore_presentation",
+      "class": "presentation",
+      "note": "a checkpoint restore puts tick-driven presentation at the restored tick (Step 12)"
+    },
+    {
+      "where": "scripts/main.gd:end_banner_now",
+      "class": "hold",
+      "hold_reasons": [
+        "banner"
+      ],
+      "note": "a checkpoint restore ends the banner of a level rebuilt through the hand-off (the checkpoint was taken after it)"
+    },
+    {
+      "where": "scripts/main.gd:spawn_coin",
+      "class": "rule",
+      "note": "creates a coin and connects its pickup (from _build, and from a checkpoint restore)"
+    },
+    {
+      "where": "scripts/main.gd:overlapping_now",
+      "class": "presentation",
+      "note": "a read-only physics query used by the adapter's checkpoint check (changes nothing)"
     }
   ],
   "projection": {
@@ -682,5 +765,16 @@
         "sparkle"
       ]
     }
+  },
+  "persistence": {
+    "note": "Step 12: what is the player's and what is Studio's. Studio never writes these files; a checkpoint never contains them.",
+    "gameplay_saves": [
+      "user://progress.json",
+      "user://autosave.json"
+    ],
+    "preferences": [
+      "user://prefs.cfg"
+    ],
+    "qa_checkpoints": "Studio home: snapshots/<project>/<namespace>/"
   }
 }

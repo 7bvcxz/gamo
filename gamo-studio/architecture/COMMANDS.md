@@ -563,6 +563,94 @@ side effect **control** · timeout 30000 ms · idempotent · runs in the daemon
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_CHECK_FAILED`.
 
+## snapshot
+
+### `snapshot.diff` (v1.0.0)
+
+What differs between two checkpoints of a project: the game state leaves, the queued inputs and held actions, the header (tick, hash, build).
+
+side effect **read** · timeout 10000 ms · idempotent · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes | project id |
+| `--a` | string | yes | checkpoint name (lowercase, digits, . _ -) |
+| `--b` | string | yes | checkpoint name (lowercase, digits, . _ -) |
+| `--namespace` | string |  | namespace: qa (checkpoints) or fixture (Step 18) |
+| `--limit` | integer [changes] |  |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_CHECK_FAILED`, `E_PATH`.
+
+### `snapshot.list` (v1.0.0)
+
+The QA checkpoints of a project: name, tick, state hash, status (ok, recovered from its backup, unusable with the reason).
+
+side effect **read** · timeout 10000 ms · idempotent · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes | project id |
+| `--namespace` | string |  | namespace: qa (checkpoints) or fixture (Step 18) |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_CHECK_FAILED`, `E_PATH`.
+
+### `snapshot.load` (v1.0.0)
+
+Apply a checkpoint to this (paused) session in place, or nothing: on a failure or a state that is not the checkpoint's, the state before is restored.
+
+side effect **control** · timeout 60000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--name` | string | yes | checkpoint name (lowercase, digits, . _ -) |
+| `--namespace` | string |  | namespace: qa (checkpoints) or fixture (Step 18) |
+| `--allow-build-mismatch` | boolean |  | apply a checkpoint of another build (marked exact: false; no hash check) |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_CHECK_FAILED`, `E_PATH`.
+
+```
+gstudio snapshot.load <session> --name before-boss
+```
+
+### `snapshot.restore` (v1.0.0)
+
+Start a new isolated session of the checkpoint's project and continue from the checkpoint (its own run, data home and clock, paused at the checkpoint tick).
+
+side effect **control** · timeout 300000 ms · cancellable · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes | project id |
+| `--name` | string | yes | checkpoint name (lowercase, digits, . _ -) |
+| `--namespace` | string |  | namespace: qa (checkpoints) or fixture (Step 18) |
+| `--runtime` | "native-headless" \| "native-rendered" |  |  |
+| `--mode` | "step" \| "engine-fixed-step" |  |  |
+| `--include-dirty` | boolean |  |  |
+| `--viewport` | string |  |  |
+| `--allow-build-mismatch` | boolean |  |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_CHECK_FAILED`, `E_PATH`, `E_PERMISSION`, `E_CANCELLED`.
+
+### `snapshot.save` (v1.0.0)
+
+Take a QA checkpoint of a session at the next tick boundary (game state, RNG, entities, queued inputs, held actions, build) and write it atomically with a checksum.
+
+side effect **capture** · timeout 20000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--name` | string | yes | checkpoint name (lowercase, digits, . _ -) |
+| `--namespace` | string |  | namespace: qa (checkpoints) or fixture (Step 18) |
+| `--overwrite` | boolean |  | replace an existing checkpoint of that name (the old one is kept as its backup) |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_CHECK_FAILED`, `E_PATH`, `E_REVISION`.
+
+```
+gstudio snapshot.save <session> --name before-boss
+```
+
 ## state
 
 ### `entity.inspect` (v1.0.0)

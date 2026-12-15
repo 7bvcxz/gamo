@@ -554,6 +554,33 @@
           }
         }
       }
+    },
+    "persistence": {
+      "type": "object",
+      "description": "Step 12: the game's own files by kind (gameplay saves, preferences) — the player's, never written by Studio — and where Studio keeps QA checkpoints.",
+      "additionalProperties": false,
+      "properties": {
+        "note": {
+          "type": "string"
+        },
+        "gameplay_saves": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^user://"
+          }
+        },
+        "preferences": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^user://"
+          }
+        },
+        "qa_checkpoints": {
+          "type": "string"
+        }
+      }
     }
   }
 }

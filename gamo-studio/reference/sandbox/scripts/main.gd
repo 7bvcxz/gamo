@@ -52,6 +52,7 @@ var sfx: AudioStreamPlayer          # coin and dash sounds: the trigger is game 
 var sfx_played := 0
 var music: AudioStreamPlayer        # a quiet loop: playback is wall time (TIME_DOMAINS §4), muted by Studio unless at real time
 var loader: Node                    # the background job that loads the next level (scripts/loader.gd)
+var built_at_tick := 0              # the tick this level's scene was built at: presentation phases count from it
 var last_load_polls := 0            # how many frames the previous level's threaded load took (wall, never game state)
 var fade_tween: Tween               # an idle-process tween: the notice fades over 30 ticks (presentation-game, Step 10 review H-3)
 var spin_tween: Tween               # a physics-process tween: the pulse quad turns (presentation-game)
@@ -79,6 +80,7 @@ func _ready() -> void:
 		last_load_polls = int(Engine.get_meta("studio_ref_load_polls", 0))   # the loader's polls (wall), shown in the wall projection
 	else:
 		rng.seed = 20261214                # seeded: the same draws in every mode and at every speed
+	built_at_tick = tick
 	_build()
 	if level > 1:
 		_begin_banner()
@@ -105,21 +107,7 @@ func _build() -> void:
 		body.add_child(shape)
 		add_child(body)
 	for pos: Vector2 in COINS[level]:
-		var coin := Area2D.new()
-		coin.name = "Coin%d" % coins_total
-		coin.position = pos
-		var cs := CollisionShape2D.new()
-		var circle := CircleShape2D.new()
-		circle.radius = 10.0
-		cs.shape = circle
-		coin.add_child(cs)
-		var gem := Polygon2D.new()       # visible, and turned by the spin animation (rendered evidence)
-		gem.polygon = PackedVector2Array([Vector2(-8, 0), Vector2(0, -10), Vector2(8, 0), Vector2(0, 10)])
-		gem.color = Color(1.0, 0.85, 0.2)
-		coin.add_child(gem)
-		coin.body_entered.connect(_on_coin.bind(coin))
-		coin.add_child(_spin_player())
-		add_child(coin)
+		spawn_coin("Coin%d" % coins_total, pos)
 		coins_total += 1
 	var target := Area2D.new()          # a thin strip only bullets hit (Step 09: fast projectiles)
 	target.name = "Target"
@@ -389,11 +377,86 @@ func _on_exit(_body: Node2D) -> void:
 ## The player fired: a bullet starts at the player and flies right (a rule: a projectile is game state).
 func fire(at: Vector2) -> void:
 	shots += 1
+	spawn_bullet("Bullet%d" % shots, at)
+	_event("fire", {"shots": shots, "x": snappedf(at.x, 0.01)})
+
+func spawn_coin(n: String, at: Vector2) -> void:
+	var coin := Area2D.new()
+	coin.name = n
+	coin.position = at
+	var cs := CollisionShape2D.new()
+	var circle := CircleShape2D.new()
+	circle.radius = 10.0
+	cs.shape = circle
+	coin.add_child(cs)
+	var gem := Polygon2D.new()       # visible, and turned by the spin animation (rendered evidence)
+	gem.polygon = PackedVector2Array([Vector2(-8, 0), Vector2(0, -10), Vector2(8, 0), Vector2(0, 10)])
+	gem.color = Color(1.0, 0.85, 0.2)
+	coin.add_child(gem)
+	coin.body_entered.connect(_on_coin.bind(coin))
+	coin.add_child(_spin_player())
+	add_child(coin)
+
+func spawn_bullet(n: String, at: Vector2) -> void:
 	var b := preload("res://scripts/bullet.gd").new()
-	b.name = "Bullet%d" % shots
+	b.name = n
 	b.position = at
 	add_child(b)
-	_event("fire", {"shots": shots, "x": snappedf(at.x, 0.01)})
+
+## Restoring a checkpoint (Studio Step 12): everything drawn from the game clock is put where it would be
+## after `tick` — coin spins, the pulse turn and uniform, the notice fade. Particles cannot be set to a past
+## simulation state (no engine API); they restart, as if emitting since the level began.
+func restore_presentation() -> void:
+	var elapsed := float(tick - built_at_tick) / 60.0
+	for c in get_children():
+		if String(c.name).begins_with("Coin") and c.has_node("Spin"):
+			var ap := c.get_node("Spin") as AnimationPlayer
+			ap.play("spin")
+			ap.seek(fmod(elapsed, 1.0), true)
+	if spin_tween:
+		spin_tween.kill()
+	spin_tween = create_tween().set_loops()
+	spin_tween.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	spin_tween.tween_property(pulse, "rotation", TAU, 2.0).from(0.0)
+	spin_tween.custom_step(fmod(elapsed, 2.0))
+	(pulse.material as ShaderMaterial).set_shader_parameter("game_time", float(tick) / 60.0)
+	if fade_tween:
+		fade_tween.kill()
+	notice.visible = notice_left > 0
+	var alpha := maxf(0.0, float(notice_left - 1) / float(NOTICE_TICKS))
+	notice.modulate.a = alpha
+	if alpha > 0.0:
+		fade_tween = create_tween()
+		fade_tween.tween_property(notice, "modulate:a", 0.0, alpha * float(NOTICE_TICKS) / 60.0)
+	sparks.preprocess = elapsed
+	sparks.restart()
+
+## The areas a collision object overlaps right now, by geometry (a physics query on the current transforms).
+## An enter signal is delivered at the start of the next physics step, so a contact made in the tick just run
+## shows here before the area's own list has it (Studio Step 12: such a pending signal cannot be checkpointed).
+func overlapping_now(node: CollisionObject2D, mask: int = 0xFFFFFFFF) -> Array:
+	var out: Array = []
+	var space := get_world_2d().direct_space_state
+	for owner_id in node.get_shape_owners():
+		for i in node.shape_owner_get_shape_count(owner_id):
+			var q := PhysicsShapeQueryParameters2D.new()
+			q.shape = node.shape_owner_get_shape(owner_id, i)
+			q.transform = node.global_transform * node.shape_owner_get_transform(owner_id)
+			q.collide_with_areas = true
+			q.collide_with_bodies = false
+			q.collision_mask = mask
+			q.exclude = [node.get_rid()]
+			for hit: Dictionary in space.intersect_shape(q, 32):
+				var c: Object = hit["collider"]
+				if c is Node and not (c as Node).is_queued_for_deletion():
+					out.append(String((c as Node).name))
+	return out
+
+## A level restored through the hand-off starts its "LEVEL n" banner; the checkpoint was taken after it.
+func end_banner_now() -> void:
+	banner.holding = false
+	banner.visible = false
+	get_tree().paused = false
 
 func _on_target_hit(area: Area2D) -> void:
 	if not is_instance_valid(area) or area.is_queued_for_deletion():

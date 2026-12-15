@@ -3,6 +3,19 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 12 — Snapshots, checkpoints and safe restoration (#208) — 2026-12-15
+
+- Built: QA checkpoints (`snapshot.save/list/diff/load/restore`): a versioned, checksummed document
+  (game state through the adapter's `snapshot()/restore()`, the runner's queued inputs and held actions,
+  build identity), taken at a tick boundary with nothing committed (also while running), refused with the
+  reason in states it cannot represent (holds, barriers, area overlaps, realtime); an atomic store with
+  one backup, recovery, migration (format 0 → 1); in-place load with a transactional rollback; restore
+  into a new isolated session; another level rebuilt through the game's own hand-off. The reference gained
+  restore seams (spawn_coin, spawn_bullet, restore_presentation, end_banner_now, built_at_tick). The
+  runner sends JSON at full precision. `architecture/SNAPSHOTS.md`.
+- Verified: `tests/integration/snapshot12.test.mjs` 8/8, unit 4 (see TESTS.md). Not exact, stated:
+  particles restart after a restore (`restored_particles`). Next: independent review.
+
 ## Step 10 delta re-check (#206) — 2026-12-14
 
 - Same reviewer on cadfec38: Step 10 **met after listed non-blocking corrections**; Step 09 delta

@@ -184,6 +184,139 @@ func events_since(seq: int) -> Array:
 			out.append(e)
 	return out
 
+## ---- Checkpoints (Step 12, SNAPSHOTS.md) ----------------------------------------------------------
+## A QA checkpoint is everything the game needs to continue exactly from this tick: its rules' state, the
+## RNG, entities in flight, the event ring. Not in it: wall UI (toasts), sound playback, the game's files
+## (saves and preferences belong to the player and are never written by a restore).
+
+## States a checkpoint cannot represent exactly, said instead of captured (an empty string: none).
+func unsupported_snapshot_state() -> String:
+	if game.changing:
+		return "a scene change is pending (the next level is loading)"
+	if game.banner.holding:
+		return "held: banner"
+	if game.focus_held:
+		return "held: focus"
+	# by geometry, not by the areas' own lists: a contact made in the tick just run is delivered at the start of the
+	# next physics step, and a restore cannot carry a pending signal (it would arrive a tick late or twice)
+	for n: String in game.overlapping_now(game.player):
+		if n.begins_with("Coin") or n == "Exit":
+			return "the player touches %s (its enter signal is pending or would fire again after a restore)" % n
+	var target: Area2D = game.get_node_or_null("Target")
+	if target != null:
+		for n: String in game.overlapping_now(target, 2):
+			if n.begins_with("Bullet"):
+				return "%s touches the target (its hit is pending or would count again after a restore)" % n
+	return ""
+
+## The raw bits of every float a checkpoint carries (positions, velocities, directions): a restore that
+## did not receive them exactly (a lossy number format on the way) is refused, not continued approximately.
+func float_fingerprint() -> String:
+	var p: CharacterBody2D = game.player
+	var vals: Array = [p.position, p.velocity, p.dash_dir]
+	var names: Array = []
+	for c in game.get_children():
+		if not c.is_queued_for_deletion() and (String(c.name).begins_with("Bullet") or String(c.name).begins_with("Coin")):
+			names.append(String(c.name))
+	names.sort()
+	for n in names:
+		vals.append(game.get_node(NodePath(n)).position)
+	return var_to_bytes(vals).hex_encode().sha256_text()
+
+func snapshot() -> Dictionary:
+	var why := unsupported_snapshot_state()
+	if why != "":
+		return {"error": why}
+	var p: CharacterBody2D = game.player
+	var coins_left: Array = []
+	var bullets: Array = []
+	for c in game.get_children():
+		if c.is_queued_for_deletion():
+			continue
+		var n := String(c.name)
+		if n.begins_with("Coin"):
+			coins_left.append({"name": n, "x": c.position.x, "y": c.position.y})
+		elif n.begins_with("Bullet"):
+			bullets.append({"name": n, "x": c.position.x, "y": c.position.y})
+	coins_left.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a["name"]) < String(b["name"]))
+	var out := {"float_fingerprint": float_fingerprint(), "level": int(game.level), "tick": int(game.tick), "built_at_tick": int(game.built_at_tick), "menu_open": game.menu_open,
+		"rng_seed": str(game.rng.seed), "rng_state": str(game.rng.state), "events": game.events.duplicate(true), "coins_left": coins_left, "bullets": bullets,
+		"music_playing": game.music.playing,
+		"player": {"x": p.position.x, "y": p.position.y, "vx": p.velocity.x, "vy": p.velocity.y, "dash_left": p.dash_left, "cooldown": p.cooldown,
+			"dashes": p.dashes, "dash_dir_x": p.dash_dir.x, "dash_dir_y": p.dash_dir.y}}
+	out.merge({"coins": int(game.coins), "coins_total": int(game.coins_total), "event_count": int(game.event_count), "hud_refreshes": int(game.hud_refreshes),
+		"saves": int(game.saves), "dashes_before": int(game.dashes_before), "sparkles": int(game.sparkles), "autosaves": int(game.autosaves),
+		"focus_events": int(game.focus_events), "hits": int(game.hits), "shots": int(game.shots), "marks": int(game.marks), "notice_left": int(game.notice_left),
+		"sfx_played": int(game.sfx_played)})
+	return out
+
+## Apply a checkpoint. Another level is a scene: it is built through the game's own hand-off first
+## ({"reload": path}); the runner applies the checkpoint again once that scene is attached.
+func restore(data: Dictionary) -> Dictionary:
+	if bypass.get("restore_fail", false):
+		bypass.erase("restore_fail")     # test control, once: a restore that fails halfway (the gateway must roll back)
+		game.tick = int(data["tick"])
+		game.coins = 99
+		return {"error": "test control: the restore failed halfway"}
+	if int(data.get("level", 0)) != int(game.level):
+		Engine.set_meta("studio_ref_handoff", {"tick": int(data["tick"]), "coins": int(data["coins"]), "dashes": int(data["dashes_before"]), "saves": int(data["saves"]),
+			"event_count": int(data["event_count"]), "sparkles": int(data["sparkles"]), "autosaves": int(data["autosaves"]), "rng_seed": int(String(data["rng_seed"])),
+			"rng_state": int(String(data["rng_state"])), "hits": int(data["hits"]), "shots": int(data["shots"]), "marks": int(data["marks"]), "events": data["events"]})
+		return {"reload": "res://level2.tscn" if int(data["level"]) == 2 else "res://main.tscn"}
+	game.end_banner_now()
+	var p: CharacterBody2D = game.player
+	var keep: Dictionary = {}
+	for cd: Dictionary in data.get("coins_left", []):
+		keep[String(cd["name"])] = cd
+	for c in game.get_children():
+		var n := String(c.name)
+		if (n.begins_with("Coin") and not keep.has(n)) or n.begins_with("Bullet"):
+			c.free()                     # now, not queued: a restored bullet takes the same name
+	for n: String in keep:
+		if game.get_node_or_null(NodePath(n)) == null:   # collected in the run being rewound: the checkpoint has it again
+			game.spawn_coin(n, Vector2(float(keep[n]["x"]), float(keep[n]["y"])))
+	for b: Dictionary in data.get("bullets", []):
+		game.spawn_bullet(String(b["name"]), Vector2(float(b["x"]), float(b["y"])))
+	var pd: Dictionary = data["player"]
+	p.position = Vector2(float(pd["x"]), float(pd["y"]))
+	p.velocity = Vector2(float(pd["vx"]), float(pd["vy"]))
+	p.dash_left = int(pd["dash_left"])
+	p.cooldown = int(pd["cooldown"])
+	p.dashes = int(pd["dashes"])
+	p.dash_dir = Vector2(float(pd["dash_dir_x"]), float(pd["dash_dir_y"]))
+	game.tick = int(data["tick"])
+	game.built_at_tick = int(data["built_at_tick"])
+	game.menu_open = bool(data["menu_open"])
+	game.rng.seed = int(String(data["rng_seed"]))
+	game.rng.state = int(String(data["rng_state"]))
+	game.events.clear()
+	for e: Dictionary in data["events"]:
+		game.events.append(e)
+	game.coins = int(data["coins"])
+	game._refresh_hud()                  # the HUD text at the restored state; its counter is set back below
+	game.coins_total = int(data["coins_total"])
+	game.event_count = int(data["event_count"])
+	game.hud_refreshes = int(data["hud_refreshes"])
+	game.saves = int(data["saves"])
+	game.dashes_before = int(data["dashes_before"])
+	game.sparkles = int(data["sparkles"])
+	game.autosaves = int(data["autosaves"])
+	game.focus_events = int(data["focus_events"])
+	game.hits = int(data["hits"])
+	game.shots = int(data["shots"])
+	game.marks = int(data["marks"])
+	game.notice_left = int(data["notice_left"])
+	game.sfx_played = int(data["sfx_played"])
+	game.restore_presentation()
+	if data.has("float_fingerprint") and float_fingerprint() != String(data["float_fingerprint"]):
+		return {"error": "the checkpoint's floats did not arrive exactly (bit fingerprint mismatch): a lossy number format on the way"}
+	if bool(data.get("music_playing", false)) and not game.music.playing:
+		game.music.play()
+	if bypass.get("restore_corrupt", false):
+		bypass.erase("restore_corrupt")  # test control, once: a restore that reaches another state than the checkpoint's
+		game.coins += 1
+	return {"ok": true}
+
 ## Seeded bypass of the coin dispatch: disconnect the coins' signal (test control only).
 func seed_bypass(rule: String, on: bool) -> void:
 	bypass[rule] = on

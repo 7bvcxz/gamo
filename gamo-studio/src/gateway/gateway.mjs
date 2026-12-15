@@ -114,6 +114,10 @@ export class Gateway {
       speeds: (id) => this.#session(id).adapter?.manifest?.speeds ?? null,
       capabilities: (id) => this.#session(id).adapter?.manifest?.capabilities ?? null,
       projection: (id) => this.#session(id).adapter?.manifest?.projection ?? null,
+      // what a checkpoint records about the build and what a restore checks against (Step 12)
+      build: (id) => { const s = this.#session(id); return { project: s.project.id, rate: s.rate ?? null, runtime: s.runtime, identity_sha256: s.identity?.identity_sha256 ?? null,
+        build: { source_tree_sha256: s.copy?.source_tree_sha256 ?? null, adapter_manifest_sha256: s.adapter?.manifest_sha256 ?? null, sdk_version: s.identity?.sdk?.version ?? null,
+          adapter_version: s.adapter?.manifest?.adapter_version ?? null, engine_version: s.identity?.engine?.version ?? null } }; },
       setMode: (id, mode) => { this.#session(id).mode = mode; },
       runDir: (id) => this.#session(id).run.dir,
     };
@@ -180,6 +184,7 @@ export class Gateway {
       // drift (ADAPTER_CONTRACT §6): the adapter was verified on one source tree; another tree makes every result "stale"
       s.conformance = !adapter ? 'none' : (adapter.manifest?.verified_source_tree_sha256 === s.copy.source_tree_sha256 ? 'verified' : 'stale');
       const fixedFps = mode === 'realtime' && !fixed_fps ? null : quantumRate(adapter?.manifest, project);   // the adapter's quantum (CLOCK §6)
+      s.rate = quantumRate(adapter?.manifest, project);
       if (runtime === 'web') {
         // the Web QA build: the session copy + res://studio/ + main_loop_type; cached by identity (T-WEB-CACHE)
         progress('qa-build', {});
