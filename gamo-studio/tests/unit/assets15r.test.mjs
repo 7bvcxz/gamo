@@ -35,13 +35,14 @@ test('T-AST-R-OVERLAP (D3): bodies that touch the shared edge at different rows 
   assert.ok(codes(beacon, [0, 0, 12, 12], { ...spec, fills_cell: false }).includes('overlap'), 'without fills_cell the two frames touch across the edge');
 });
 
-test('T-AST-R-ISLAND (D4): cutting a spark inside the body\'s box clears the spark only', () => {
+test('T-AST-R-ISLAND (D4): cutting a spark clears the spark only — also a body pixel inside the spark\'s own bounding box', () => {
   const img = blank(32, 32, [0, 0, 0, 0]);
   fill(img, { x: 4, y: 4, w: 20, h: 4 }, RED); fill(img, { x: 4, y: 4, w: 4, h: 20 }, RED); fill(img, { x: 4, y: 20, w: 20, h: 4 }, RED);   // a "C"
-  fill(img, { x: 14, y: 13, w: 2, h: 2 }, [255, 230, 120, 255]);   // a spark inside the C's box
+  fill(img, { x: 16, y: 8, w: 1, h: 3 }, RED);                       // a tooth of the C hanging into the spark's box (16,8..10)
+  for (let k = 0; k < 5; k++) fill(img, { x: 12 + k, y: 10 + k, w: 1, h: 1 }, [255, 230, 120, 255]);   // a diagonal spark: its box (12..16, 10..14) holds the tooth's tip
   const body = islands(img, [0, 0, 32, 32])[0].pixels;
   const dropped = dropIslands(img, 0.05);
-  assert.deepEqual(dropped.map((d) => d.pixels), [4]);
+  assert.deepEqual(dropped.map((d) => d.pixels), [5]);
   assert.equal(islands(img, [0, 0, 32, 32]).length, 1); assert.equal(islands(img, [0, 0, 32, 32])[0].pixels, body, 'every body pixel kept');
 });
 

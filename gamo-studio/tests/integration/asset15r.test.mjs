@@ -53,7 +53,9 @@ test('T-AST-R-RECTS-PATHS (D7, D8, D9, path guard): bad rects are schema errors;
   // (the registry is called directly: a Gateway would create its lease folder in that home)
   err(await buildRegistry().invoke('asset.import', { project: REF, name: 'x', path: f, license: 'test fixture' }, { home: path.join(REPO_ROOT, 'gamo-studio', 'reference') }), 'E_PATH');
   assert.equal(fs.existsSync(path.join(REPO_ROOT, 'gamo-studio', 'reference', 'assets')), false);
-  err(await g.invoke('asset.import', { project: REF, name: 'etc', path: '/etc/hostname.png', license: 'test fixture' }), 'E_PATH');
+  // a real PNG outside the repository and the Studio home is refused as outside (not as missing)
+  const away = path.join(tmp('gs-a15r-away-'), 'away.png'); fs.writeFileSync(away, fs.readFileSync(f));
+  assert.match(err(await g.invoke('asset.import', { project: REF, name: 'away', path: away, license: 'test fixture' }), 'E_PATH').message, /outside/);
 });
 
 test('T-AST-R-VERSIONS (D11): a blank licence is refused; the same bytes under another licence are refused; a changed source is v2; the original bytes again are v1 again (current)', async () => {
