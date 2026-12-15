@@ -118,7 +118,7 @@ test('T-SNAP-ROLLBACK: a restore that fails halfway, or reaches another state th
   for (const rule of ['restore_fail', 'restore_corrupt']) {
     const h0 = await hash(a); const t0 = (await T(a)).tick;
     ok(await g.invoke('control.seed', { session: a, rule, on: true }, FIX));
-    const e = err(await g.invoke('snapshot.load', { session: a, name: 'rb' }), 'E_CHECK_FAILED');
+    const e = err(await g.invoke('snapshot.load', { session: a, name: 'rb' }, FIX), 'E_CHECK_FAILED');
     assert.equal(e.details.rolled_back, true, rule); assert.equal(await hash(a), h0, `${rule}: the state before`); assert.equal((await T(a)).tick, t0);
   }
   ok(await g.invoke('time.advance', { session: a, ticks: 5 }));   // the session goes on
@@ -262,11 +262,11 @@ test('T-SNAP-WHOLE: a restore that leaves state behind that the state hash does 
   const a = (await start({ fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, FIX)).session; await adv(a, 30); ok(await g.invoke('snapshot.save', { session: a, name: 'whole', overwrite: true }));
   await adv(a, 10); const h0 = await hash(a); const rng0 = ok(await g.invoke('snapshot.save', { session: a, name: 'whole-now', overwrite: true }));
   ok(await g.invoke('control.seed', { session: a, rule: 'restore_rng', on: true }, FIX));
-  const e = err(await g.invoke('snapshot.load', { session: a, name: 'whole' }), 'E_CHECK_FAILED');
+  const e = err(await g.invoke('snapshot.load', { session: a, name: 'whole' }, FIX), 'E_CHECK_FAILED');
   assert.match(e.message, /game\.rng_state/); assert.equal(e.details.rolled_back, true); assert.equal(await hash(a), h0); assert.equal(rng0.tick, '40');
   const doc = JSON.parse(fs.readFileSync(file('whole'), 'utf8')); const { checksum, ...plain } = doc;
   writeSnapshot(file('badinput'), makeDocument(plain.header, { ...plain.body, runner: { ...plain.body.runner, pending_inputs: [{ kind: 'action', action: 'dash' }] } }), { overwrite: true });
-  const t0 = Date.now(); const b = err(await g.invoke('snapshot.load', { session: a, name: 'badinput' }), 'E_SCHEMA');
+  const t0 = Date.now(); const b = err(await g.invoke('snapshot.load', { session: a, name: 'badinput' }, FIX), 'E_SCHEMA');
   assert.ok(Date.now() - t0 < 5000, `refused at once (${Date.now() - t0} ms)`); assert.match(b.message, /pending_inputs/); assert.equal(await hash(a), h0);
   // the runner checks a body too (a second line behind the gateway's contract): sent straight to it, refused at once
   const t1 = Date.now();
@@ -280,7 +280,7 @@ test('T-SNAP-RACE: a step sent together with a load that fails is never undone b
   for (let i = 0; i < 4; i++) {
     const t0 = Number((await T(a)).tick);
     ok(await g.invoke('control.seed', { session: a, rule: 'restore_fail', on: true }, FIX));
-    const [l, st] = await Promise.all([g.invoke('snapshot.load', { session: a, name: 'race0' }), g.invoke('time.step', { session: a, ticks: 3 })]);
+    const [l, st] = await Promise.all([g.invoke('snapshot.load', { session: a, name: 'race0' }, FIX), g.invoke('time.step', { session: a, ticks: 3 })]);
     err(l, 'E_CHECK_FAILED'); const stepped = ok(st);
     assert.equal(Number((await T(a)).tick), t0 + 3, `trial ${i}: the step's ticks stand`); assert.equal(Number(stepped.tick), t0 + 3);
   }
@@ -360,7 +360,7 @@ test('T-SNAP-BOUNDS: a checkpoint naming a level the build lacks is refused at o
   const a = (await start({ fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, FIX)).session; await adv(a, 20); ok(await g.invoke('snapshot.save', { session: a, name: 'lvl', overwrite: true }));
   const doc = JSON.parse(fs.readFileSync(file('lvl'), 'utf8')); const { checksum, ...plain } = doc;
   writeSnapshot(file('lvl3'), makeDocument(plain.header, { ...plain.body, game: { ...plain.body.game, level: 3 } }), { overwrite: true });
-  const t0 = Date.now(); err(await g.invoke('snapshot.load', { session: a, name: 'lvl3' }), 'E_CHECK_FAILED'); assert.ok(Date.now() - t0 < 10000, `${Date.now() - t0} ms`);
+  const t0 = Date.now(); err(await g.invoke('snapshot.load', { session: a, name: 'lvl3' }, FIX), 'E_CHECK_FAILED'); assert.ok(Date.now() - t0 < 10000, `${Date.now() - t0} ms`);
   assert.equal((await T(a)).tick, '20', 'the session goes on');
   ok(await g.invoke('control.seed', { session: a, rule: 'big_events', on: true }, FIX));
   const t1 = Date.now(); assert.match(err(await g.invoke('snapshot.save', { session: a, name: 'big' }), 'E_UNSUPPORTED').message, /more than one answer carries/); assert.ok(Date.now() - t1 < 10000);

@@ -151,15 +151,19 @@ test('T-SCN-LAUNDER (review F1, F5): fixture help is never laundered into earned
 test('T-SCN-HANG (review F3): a game frozen during a run is caught by the stall watchdog within its bound (not at the deadline); a deadline during a freeze ends the run; either way the report and a package are written and the session is gone', async () => {
   const freezing = (id, end) => own({ ...ref('movement-collision'), id, title: `a run frozen by the runner (${id})`, session: { mode: 'engine-fixed-step', speed: '1', runtime: 'native-headless' },
     fixtures: [{ rule: 'coins', on: true, value: 1 }], preconditions: [], inputs: [], end, assertions: [{ at: 'end', path: 'level', op: '==', value: 1 }], artifacts: { replay: 'on_failure', checkpoint_on_failure: true, screenshot_on_failure: false } });
-  // `within` counts the whole command: the session's start, the run, the stopped advance's grace and the frozen session's stop
-  // — well inside the 60 s deadline for the stall, and its 8 s deadline plus the same for the deadline
+  // `within` counts from the session being ready: the run, the stopped advance's grace and the frozen session's stop — well
+  // inside the 60 s deadline for the stall, and its 8 s deadline plus the same for the deadline
   for (const [id, end, reason, within] of [['frozen-stall', { max_ticks: 3600, wall_deadline_ms: 60000, stall_ms: 2000 }, 'stalled', 30000], ['frozen-deadline', { max_ticks: 3600, wall_deadline_ms: 8000, stall_ms: 60000 }, 'deadline', 30000]]) {
     freezing(id, end); const before = new Set(g.port().list().map((x) => x.session)); const t0 = Date.now();
     const running = g.invoke('scenario.run', { project: REF, id }, FIX);
-    let sid = null; for (let k = 0; k < 100 && !sid; k++) { await new Promise((r) => setTimeout(r, 100)); sid = g.port().list().find((x) => !before.has(x.session) && x.state === 'ready')?.session ?? null; }
-    assert.ok(sid, 'the run\'s session appeared'); await new Promise((r) => setTimeout(r, 800));
+    // a fixture session starts an isolated QA copy: on a loaded machine that takes more than 10 s (regress_4b78f479), so wait
+    // up to 60 s, and if the run answers first, fail with its answer rather than a bare "did not appear"
+    let settled = null; running.then((x) => { settled = x; }, (e) => { settled = { error: String(e) }; });
+    let sid = null; for (let k = 0; k < 600 && !sid && !settled; k++) { await new Promise((r) => setTimeout(r, 100)); sid = g.port().list().find((x) => !before.has(x.session) && x.state === 'ready')?.session ?? null; }
+    assert.ok(sid, `the run's session appeared (${Date.now() - t0} ms; the run answered first: ${JSON.stringify(settled)?.slice(0, 400)})`);
+    console.log(`ℹ ${id}: the run's session was ready after ${Date.now() - t0} ms`); const appeared = Date.now() - t0; await new Promise((r) => setTimeout(r, 800));
     g.port().request(sid, 'block', { ms: 25000 }, { timeoutMs: 30000 }).catch(() => {});   // the game freezes
-    const r = ok(await running).runs[0]; const took = Date.now() - t0;
+    const r = ok(await running).runs[0]; const took = Date.now() - t0 - appeared;   // from the session ready: its start is not the watchdog's
     assert.deepEqual([r.pass, r.end.reason], [false, reason], JSON.stringify(r.end)); assert.ok(took < within, `${id}: ended after ${took} ms`);
     console.log(`ℹ ${id}: ${reason} after ${r.end.wall_ms} ms of the run, ${took} ms in all`);
     assert.equal(r.end.runtime_unresponsive, true, 'the runtime did not answer afterwards, and it says so');
