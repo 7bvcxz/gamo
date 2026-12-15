@@ -22,7 +22,7 @@ import { takeArgs } from '../../core/snapshots.mjs';
 import { scenarioProblems } from '../../core/scenarios.mjs';
 import { suiteProblems, dimensionPaths, exercised, droppedTicks, releaseVerdicts, hostContext, procStats, processTree, compareCell, identityProblems, matrixVerdict, undeclaredKeys, speedProblems } from '../../core/timescale.mjs';
 import { checkAssertions } from '../../core/scenarios.mjs';
-import { spawn } from 'node:child_process';
+import { startCompetitor, stopCompetitor } from '../../core/competitor.mjs';
 
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
 const PROJECT = { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,63}$' };
@@ -267,21 +267,6 @@ function clockOf(c) {
   return { tick, rate, running_ms: running, held_ms: Number(c.wall?.held_ms ?? 0), held_ticks: Number(c.held?.ticks_while_held ?? 0),
     frames: c.render?.frames_drawn !== undefined ? Number(c.render.frames_drawn) : null, mode: c.mode ?? null, speed: c.speed !== undefined ? String(c.speed) : null, draw_hz: c.render?.draw_hz ?? null, paused: c.paused ?? null };
 }
-/**
- * A normal-priority busy loop on one core, for the low-CPU cell. It ends by itself when the process that started it dies
- * (it checks every iteration) and after 30 minutes at most, so a harness killed mid-cell leaves nothing running
- * (delta N-2: a SIGKILLed harness left the loop at 98.7% of a core).
- */
-export function startCompetitor(core) {
-  // its own process group, so stopping it stops the loop too (`timeout` cannot pass a SIGKILL on to its child)
-  return spawn('taskset', ['-c', String(core), 'timeout', '1800', 'sh', '-c', 'while kill -0 "$GAMO_STUDIO_WATCH" 2>/dev/null; do :; done'],
-    { stdio: 'ignore', detached: true, env: { ...process.env, GAMO_STUDIO_WATCH: String(process.pid) } });
-}
-/** Stop a competitor and everything it started (its process group). */
-export function stopCompetitor(c) {
-  try { process.kill(-c.pid, 'SIGKILL'); } catch { try { c.kill('SIGKILL'); } catch { /* already gone */ } }
-}
-
 /** Uncommitted changes in what a run plays: the game's folder, its adapter and the Studio SDK (a dirty run decides no release). */
 function checkoutDirty(ctx, project) {
   const { p, a } = projectOf(ctx, project); const repo = ctx.repo ?? REPO_ROOT;

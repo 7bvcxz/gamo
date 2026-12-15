@@ -148,7 +148,7 @@ test('T-TS-DELTA (Step 19 delta N-1, N-2, N-4, R3): the speed floor holds headle
   assert.deepEqual([f.equal, f.dimensions.includes('background')], [false, true], 'the save files are compared at the probes');
   // the competitor: a child process starts one and is SIGKILLed; the loop ends by itself
   const { spawn } = await import('node:child_process');
-  const mod = new URL('../../src/features/timescale/commands.mjs', import.meta.url).href;
+  const mod = new URL('../../src/core/competitor.mjs', import.meta.url).href;
   const child = spawn(process.execPath, ['--input-type=module', '-e', `const m = await import(${JSON.stringify(mod)}); const c = m.startCompetitor(0); console.log(c.pid); setInterval(() => {}, 1000);`], { stdio: ['ignore', 'pipe', 'inherit'] });
   const pid = await new Promise((res) => child.stdout.once('data', (b) => res(Number(String(b).trim()))));
   assert.ok(pid > 0); const alive = (p) => { try { process.kill(p, 0); return true; } catch { return false; } };
