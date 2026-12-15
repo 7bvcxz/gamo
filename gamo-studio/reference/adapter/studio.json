@@ -365,6 +365,11 @@
       "file": "scripts/main.gd",
       "symbol": "beacon",
       "purpose": "the moving landmark (Step 14): its place, frame and texture, for pixel checks of captures"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "content",
+      "purpose": "Step 17: the game data the scene was built with (the beacon entity reports its asset from it)"
     }
   ],
   "hold_reasons": [
@@ -601,6 +606,44 @@
       "where": "scripts/main.gd:beacon_frame",
       "class": "presentation",
       "note": "the beacon's frame at a tick"
+    },
+    {
+      "where": "scripts/main.gd:_v2",
+      "class": "rule",
+      "note": "Step 17: reads a point of the game's data (data/content.json); pure"
+    },
+    {
+      "where": "scripts/main.gd:_blocks",
+      "class": "rule",
+      "note": "Step 17: the level's block rects from data/content.json (collision and drawing); pure"
+    },
+    {
+      "where": "scripts/main.gd:exit_at",
+      "class": "rule",
+      "note": "Step 17: the exit's place from data/content.json; pure"
+    },
+    {
+      "where": "scripts/main.gd:exit_size",
+      "class": "rule",
+      "note": "Step 17: the exit's size from data/content.json; pure"
+    },
+    {
+      "where": "scripts/main.gd:text",
+      "class": "presentation",
+      "note": "Step 17: a UI string from data/strings.json (the HUD's words); pure"
+    },
+    {
+      "where": "scripts/banner.gd:_gui_input",
+      "class": "hold",
+      "note": "tap to continue (Step 13 delta N1): a press on the banner ends the banner hold at once; the adapter's gesture_ends_hold tells Studio which presses do",
+      "hold_reasons": [
+        "banner"
+      ]
+    },
+    {
+      "where": "scripts/banner.gd:_end",
+      "class": "wall-guard",
+      "note": "ends the banner hold (after its wall time, or at a tap) and reads the wall clock for the record"
     }
   ],
   "projection": {
@@ -861,5 +904,15 @@
       "user://prefs.cfg"
     ],
     "qa_checkpoints": "Studio home: snapshots/<project>/<namespace>/"
+  },
+  "content": {
+    "files": {
+      "content": "data/content.json",
+      "strings": "data/strings.json"
+    },
+    "schema": "content.schema.json",
+    "migrations": "content.migrations.mjs",
+    "reload": "restart",
+    "note": "Step 17: main.gd reads data/content.json and data/strings.json when a scene is built. A running session keeps the values it was built with; content.apply never claims a live update."
   }
 }

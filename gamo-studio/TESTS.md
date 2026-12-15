@@ -393,5 +393,35 @@ tests/unit/animation16.test.mjs`. Normative: `architecture/ANIMATION.md`. Runs a
 | T-ANIM-CLI | `animation.list/inspect/validate` through the CLI = the registry | parity lost |
 | unit T-ANIM-CORN / CORN-CHEST / BAD / PHASE-MIRROR | Corn at its own limits (a walk's bounce caught unless declared); the chest-anchor negative fixture; a misregistered, mirrored, low-feet and flickering strip; excused frames keep their reason; exact phases (loop and one-shot); placement rules; facing; a moved chest annotation caught by the pixels | — |
 
+## Review corrections, Steps 12–16 (2026-12-15)
+
+Each test fails if its correction is reverted. Mutations:
+`~/Workspace/gamo-studio-artifacts/mutations_review_corrections.txt`. Resolution tables in
+`architecture/REVIEW_STEP12.md` … `REVIEW_STEP16.md`.
+
+| Test | Protects |
+|---|---|
+| unit `T-SNAP-STALE-LOCK` | a dead writer's lock is broken; a late breaker puts a live lock back; a lock taken away mid-write refuses at the fence; a live writer's old lock is never broken (Step 12 NEW-6) |
+| `T-SNAP-EDGES` (rewritten), `T-SNAP-QUEUED` | the environment interval's own refusal (hold control on) and as the hold `environment`; full-precision floats only in checkpoints; a load that timed out in the queue is never applied (NEW-9, NEW-10) |
+| `replay13r`: `T-RPL-R-TAP`, `-START`, `-FIXTURE`, `-M7`, `-NAMES`; unit `T-RPL-M7` | a tap ends the banner hold inside it, a click on DASH still waits; one tick for a start on a running clock; no recording over active fixture controls, a fixture seek needs the permission; `until_tick`, lost events, `pending_at_start`, a fresh seek leaving no session; the name claim is a lock; old start checkpoints removed; the header check on read; version strings compared (Step 13 delta-2) |
+| `evidence14r`: `T-EVD-R-TICKS`, `-OCCLUSION`, `-SLOW`, `-BUDGET`, `-SHEET-GET-REPEATS`; unit `T-EVD-R-EVENTS` | nothing compared is no match; occlusion by draw order; slow captures refused, timed-out ones cancelled and removed; the budget is hard and home-wide; incomplete sheets say so; `artifact.get` checks the recorded hash; repeats across a failed read; paired events of the captured ticks only, all pages, errors not swallowed (Step 14 review) |
+| `asset15r`: `T-AST-R-STALE`, `-RECTS-PATHS`, `-VERSIONS`, `-SLICE-EXPORT`, `-PREVIEW`, `-TILE`; unit `assets15r` | a re-slice is validated before packing; rect and path confinement; licence and versions; island removal, lossless export, a failed export finished; the preview where it was asked, at Corn's real HUD scale; Motorio's opaque snow tile; size and anchor x; overlap across the edge; island pixels only; halos (Step 15 review) |
+| `animation16`: `T-ANIM-OBSERVE`, `T-ANIM-SEAMS-STOP`, and the reworked `T-ANIM-RENDER-CORN` / `T-ANIM-PHASE-GRIP`; unit additions in `T-ANIM-BAD` | the game's own sprite checked tick by tick and at 20x; seams and stop; frame and facing from reference renders, with a tool too; the turn jump; size-bounded exceptions (Step 16 review) |
+
+## Step 17 — Game data, transactional config and content authoring
+
+Run: `node --test --test-concurrency=1 tests/integration/content17.test.mjs` and `node --test
+tests/unit/content17.test.mjs`. Normative: `architecture/CONTENT.md`. Runs and mutations:
+`~/Workspace/gamo-studio-artifacts/step17/`. The integration tests change the reference's real data files
+and restore their bytes in `finally`.
+
+| Test | Protects | Fails when |
+|---|---|---|
+| T-CNT-RUNTIME | cooldown 30→10, exit price 3→4, landmark asset → cyan, block 1 → x 420, DASH → "GO", changed through the CLI as one two-file transaction (refused without `--allow authoring`; a dry run writes nothing); new sessions show every change in play, a running one keeps its values and is named; the revert gives the exact bytes and the old play; the audit log | a change not seen in play; a claimed live update; an inexact revert |
+| T-CNT-REFUSE | dangling reference, missing asset, wrong unit, non-whole ticks, an id edited, a stale revision: refused, nothing written; a two-file change failing at its second file rolled back (both files intact, no temporary, audit `rolled_back`); a hand edit outside Studio moves the revision, is reported, and is never overwritten | data written past a check; a half-written change |
+| T-CNT-SPEEDS | after a change, the same state hash at tick 300 in step mode and at 10x and 20x | the data breaks the time contract |
+| T-CNT-MIGRATE-SCHEMA | v1 → v2 by the adapter's migration to the shipped bytes; the dry-run plan; the schema's roles and units; CLI = registry for schema/list/get/validate | a lossy migration; parity lost |
+| unit T-CNT-CORE-* | canonical text and the revision; roles, units and paths; references, assets, duplicates, bounds; diffs and pointers | — |
+
 ## Not yet built
-Steps 17 onward. See `architecture/ROADMAP.md`.
+Steps 18 onward. See `architecture/ROADMAP.md`.

@@ -3,10 +3,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { tmp } from '../helpers/tmp.mjs';
 import { spawn } from 'node:child_process';
-import { makeDocument, writeSnapshot, readDocument, loadSnapshot, compatibility, listSnapshots, snapshotPath, MIGRATIONS, bodyDifferences } from '../../src/core/snapshots.mjs';
+import { makeDocument, writeSnapshot, readDocument, loadSnapshot, compatibility, listSnapshots, snapshotPath, MIGRATIONS, bodyDifferences, withLock, breakStaleLock } from '../../src/core/snapshots.mjs';
+import { spawnSync as spawnSync16 } from 'node:child_process';
 import { hashOf } from '../../src/core/canonical.mjs';
 import { createAjv } from '../../src/registry/registry.mjs';
 import { STUDIO_ROOT } from '../../src/core/paths.mjs';
@@ -91,9 +93,10 @@ test('T-SNAP-SCHEMA: a deeply nested body is a schema refusal, not an internal e
   assert.throws(() => readDocument(f), (e) => e.code === 'E_SCHEMA', 'nested too deeply');
   const check = createAjv().compile(JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'architecture', 'contracts', 'snapshot.schema.json'), 'utf8')));
   const good = { format: 'gamo-studio-snapshot', format_version: 2, header: { kind: 'qa_checkpoint', project: 'p', namespace: 'qa', name: 'x', tick: '10', game_clock: '10', rate: 60, state_hash: 'a'.repeat(64), build: header.build },
-    body: { tick: '10', game_clock: '10', game: {}, files: null, runner: { pending_inputs: [{ tick: 12, kind: 'action' }], pressed: [], input_seq: 1, env_frames_left: 0 } } };
+    body: { tick: '10', game_clock: '10', game: {}, files: null, runner: { pending_inputs: [{ tick: 12, kind: 'action', action: 'dash' }], pressed: [], input_seq: 1, env_frames_left: 0 } } };
   assert.equal(check(good), true, JSON.stringify(check.errors));
   assert.equal(check({ ...good, body: { ...good.body, runner: { ...good.body.runner, pending_inputs: [{ kind: 'action' }] } } }), false);
+  assert.equal(check({ ...good, body: { ...good.body, runner: { ...good.body.runner, pending_inputs: [{ tick: 12, kind: 'action' }] } } }), false, 'a queued action names its action (delta-2 low)');
   const { files, ...noFiles } = good.body; assert.equal(check({ ...good, body: noFiles }), false);
 });
 
@@ -128,4 +131,26 @@ test('T-SNAP-PROCESSES: writers in separate processes — without overwrite exac
   assert.ok(second.every((x) => x === 'ok'), JSON.stringify(second));
   assert.ok(readDocument(f).doc.header.tick >= '100'); assert.ok(readDocument(`${f}.bak`));
   assert.deepEqual(fs.readdirSync(path.dirname(f)).filter((x) => x.includes('.tmp-') || x.endsWith('.lock')), []);
+});
+
+test('T-SNAP-STALE-LOCK (Step 12 delta-2 NEW-6): a dead writer\'s lock is broken; a late breaker that finds a live lock in its place puts it back; a lock taken away mid-write refuses the write at the fence; a live writer\'s old lock is never broken for its age', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-lock-')); const file = path.join(dir, 'x.snap.json'); const lock = `${file}.lock`;
+  const dead = Number(spawnSync16(process.execPath, ['-e', 'process.stdout.write(String(process.pid))']).stdout.toString());
+  const stale = `${dead} ${Date.now() - 60000} feedface`; fs.writeFileSync(lock, stale);
+  // writer A breaks the dead lock and holds its own; writer B, which read the dead lock before A broke it, breaks late
+  withLock(file, (fence) => {
+    const mine = fs.readFileSync(lock, 'utf8'); assert.notEqual(mine, stale, 'A holds its own lock');
+    assert.equal(breakStaleLock(lock, stale), false, 'B finds a live lock where the dead one was: not dropped');
+    assert.equal(fs.readFileSync(lock, 'utf8'), mine, 'and A\'s lock is back in place'); fence();
+    // the lock taken away (a third writer in the instant it was moved): the write is refused, nothing replaced
+    fs.renameSync(lock, `${lock}.away`);
+    assert.throws(() => fence(), (e) => e.code === 'E_REVISION' && /taken away/.test(e.message));
+    fs.renameSync(`${lock}.away`, lock);
+  });
+  assert.equal(fs.existsSync(lock), false, 'released');
+  // a live writer (this process) with a lock an hour old is waited for and the caller refused, never broken
+  fs.writeFileSync(lock, `${process.pid} ${Date.now() - 3600000} cafe`);
+  assert.throws(() => withLock(file, () => assert.fail('entered a live writer\'s lock')), (e) => e.code === 'E_REVISION' && /another process/.test(e.message));
+  assert.equal(fs.readFileSync(lock, 'utf8').split(' ')[0], String(process.pid), 'the live lock is untouched');
+  fs.rmSync(dir, { recursive: true, force: true });
 });

@@ -15,9 +15,16 @@ extends Node2D
 const SAVE_PATH := "user://progress.json"
 const PREFS_PATH := "user://prefs.cfg"
 const ARENA := Rect2(0, 0, 640, 360)
-const COINS := {1: [Vector2(200, 100), Vector2(320, 260), Vector2(440, 100)], 2: [Vector2(160, 260), Vector2(480, 260)]}
-const BLOCKS := {1: [Rect2(300, 140, 40, 80)], 2: [Rect2(220, 60, 200, 30), Rect2(220, 270, 200, 30)]}
-const EXIT_AT := Vector2(600, 180)
+## Studio Step 17: the game's data — coins, blocks, the exit and its price, the player's balance, the landmark's
+## asset, the UI strings — is read from the files the game ships with (data/content.json, data/strings.json),
+## once per scene when it is built. Studio edits those files (content.apply); a running session keeps the values
+## it was built with, so a change takes effect at the next session (restart), never part-way.
+const CONTENT_PATH := "res://data/content.json"
+const STRINGS_PATH := "res://data/strings.json"
+var content: Dictionary = {}
+var strings: Dictionary = {}
+var level_data: Dictionary = {}
+var coin_value := 1
 const TARGET_AT := Vector2(560, 180)
 const START_AT := Vector2(60, 180)
 
@@ -84,6 +91,7 @@ func _ready() -> void:
 	else:
 		rng.seed = 20261214                # seeded: the same draws in every mode and at every speed
 	built_at_tick = tick
+	_load_content()
 	_build()
 	if level > 1:
 		_begin_banner()
@@ -97,9 +105,53 @@ func _ensure_actions() -> void:
 			ev.physical_keycode = keys[action]
 			InputMap.action_add_event(action, ev)
 
+static func read_json(path: String) -> Dictionary:
+	var v: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
+	if not v is Dictionary:
+		push_error("reference: %s is missing or is not a JSON object" % path)
+		return {}
+	return v
+
+func _load_content() -> void:
+	content = read_json(CONTENT_PATH)
+	strings = read_json(STRINGS_PATH).get("strings", {})
+	for l: Dictionary in content.get("levels", []):
+		if int(l.get("level", 0)) == level:
+			level_data = l
+	if level_data.is_empty():
+		push_error("reference: %s has no level %d" % [CONTENT_PATH, level])
+	for it: Dictionary in content.get("items", []):
+		if String(it.get("id", "")) == "coin":
+			coin_value = int(it.get("value", 1))
+
+func _v2(a: Array) -> Vector2:
+	return Vector2(float(a[0]), float(a[1]))
+
+func _blocks() -> Array:
+	var out: Array = []
+	for b: Dictionary in level_data.get("blocks", []):
+		var r: Array = b["rect"]
+		out.append(Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3])))
+	return out
+
+func _coin_positions() -> Array:
+	var out: Array = []
+	for c: Dictionary in level_data.get("coins", []):
+		out.append(_v2(c["at"]))
+	return out
+
+func exit_at() -> Vector2:
+	return _v2(level_data["exit"]["at"])
+
+func exit_size() -> Vector2:
+	return _v2(level_data["exit"]["size"])
+
+func text(key: String, fallback: String) -> String:
+	return String(strings.get(key, fallback))
+
 func _build() -> void:
 	var walls := [Rect2(0, 0, 640, 10), Rect2(0, 350, 640, 10), Rect2(0, 0, 10, 360), Rect2(630, 0, 10, 360)]
-	walls.append_array(BLOCKS[level])
+	walls.append_array(_blocks())
 	for r: Rect2 in walls:
 		var body := StaticBody2D.new()
 		var shape := CollisionShape2D.new()
@@ -109,7 +161,7 @@ func _build() -> void:
 		body.position = r.position + r.size / 2.0
 		body.add_child(shape)
 		add_child(body)
-	for pos: Vector2 in COINS[level]:
+	for pos: Vector2 in _coin_positions():
 		spawn_coin("Coin%d" % coins_total, pos)
 		coins_total += 1
 	var target := Area2D.new()          # a thin strip only bullets hit (Step 09: fast projectiles)
@@ -126,10 +178,10 @@ func _build() -> void:
 	add_child(target)
 	var exit := Area2D.new()
 	exit.name = "Exit"
-	exit.position = EXIT_AT
+	exit.position = exit_at()
 	var es := CollisionShape2D.new()
 	var er := RectangleShape2D.new()
-	er.size = Vector2(20, 60)
+	er.size = exit_size()
 	es.shape = er
 	exit.add_child(es)
 	exit.body_entered.connect(_on_exit)
@@ -138,6 +190,7 @@ func _build() -> void:
 	player = preload("res://scripts/player.gd").new()
 	player.name = "Player"
 	player.main = self
+	player.configure(content.get("player", {}))
 	player.position = START_AT
 	player.dashes = dashes_before
 	add_child(player)
@@ -148,7 +201,7 @@ func _build() -> void:
 	# an on-screen DASH button (touch and mouse players): it presses the same action the keyboard does
 	dash_button = Button.new()
 	dash_button.name = "DashButton"
-	dash_button.text = "DASH"
+	dash_button.text = text("dash_button", "DASH")
 	dash_button.position = Vector2(560, 306)
 	dash_button.size = Vector2(70, 44)
 	dash_button.focus_mode = Control.FOCUS_NONE
@@ -163,7 +216,7 @@ func _build() -> void:
 	notice = Label.new()
 	notice.name = "Notice"
 	notice.position = Vector2(280, 300)
-	notice.text = "DASH!"
+	notice.text = text("dash_notice", "DASH!")
 	notice.visible = false
 	layer.add_child(notice)
 	banner = preload("res://scripts/banner.gd").new()
@@ -195,9 +248,21 @@ func _spin_player() -> AnimationPlayer:
 ## the tree's frames, which under engine-fixed-step are exactly the ticks; the exit pulse reads the game
 ## tick through a shader uniform; the free glow uses shader TIME (engine time) and is the control.
 func _build_presentation() -> void:
+	# the field: a flat backdrop on a canvas layer below the game (Step 14 review M2: a Control drawn BELOW the sprites
+	# must not be reported as covering them; only what is drawn after them does)
+	var field_layer := CanvasLayer.new()
+	field_layer.name = "FieldLayer"
+	field_layer.layer = -1
+	var field := ColorRect.new()
+	field.name = "Field"
+	field.color = Color(0.09, 0.1, 0.12)
+	field.size = Vector2(640, 360)
+	field.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	field_layer.add_child(field)
+	add_child(field_layer)
 	sparks = CPUParticles2D.new()
 	sparks.name = "Sparks"
-	sparks.position = EXIT_AT
+	sparks.position = exit_at()
 	sparks.amount = 16
 	sparks.lifetime = 1.0
 	sparks.use_fixed_seed = true
@@ -210,7 +275,7 @@ func _build_presentation() -> void:
 	sparks.color = Color(0.5, 1.0, 0.6)
 	sparks.emitting = true
 	add_child(sparks)
-	pulse = _quad(EXIT_AT, Vector2(28, 70), "shader_type canvas_item;\nuniform float game_time = 0.0;\nvoid fragment() { COLOR = vec4(0.4, 1.0, 0.5, 0.25 + 0.25 * sin(game_time * 6.0)); }\n")
+	pulse = _quad(exit_at(), Vector2(28, 70), "shader_type canvas_item;\nuniform float game_time = 0.0;\nvoid fragment() { COLOR = vec4(0.4, 1.0, 0.5, 0.25 + 0.25 * sin(game_time * 6.0)); }\n")
 	pulse.name = "Pulse"
 	(pulse.material as ShaderMaterial).set_shader_parameter("game_time", 0.0)
 	add_child(pulse)
@@ -245,10 +310,11 @@ func beacon_frame(t: int) -> int:
 	return (t / 15) % 2
 
 func _build_beacon() -> void:
-	var tex: Texture2D = load("res://assets/beacon.png")
+	var mark: Dictionary = content.get("landmark", {})
+	var tex: Texture2D = load(String(mark.get("asset", "res://assets/beacon.png")))
 	var frames := SpriteFrames.new()
 	frames.add_animation("blink")
-	for i in 2:
+	for i in int(mark.get("frames", 2)):
 		var a := AtlasTexture.new()
 		a.atlas = tex
 		a.region = Rect2(12 * i, 0, 12, 12)
@@ -321,10 +387,10 @@ func play_sfx(sound: String) -> void:
 
 func _draw() -> void:
 	var walls := [Rect2(0, 0, 640, 10), Rect2(0, 350, 640, 10), Rect2(0, 0, 10, 360), Rect2(630, 0, 10, 360)]
-	walls.append_array(BLOCKS[level])
+	walls.append_array(_blocks())
 	for r: Rect2 in walls:
 		draw_rect(r, Color(0.3, 0.45, 0.7))
-	draw_rect(Rect2(EXIT_AT - Vector2(10, 30), Vector2(20, 60)), Color(0.3, 0.8, 0.4))
+	draw_rect(Rect2(exit_at() - exit_size() / 2.0, exit_size()), Color(0.3, 0.8, 0.4))
 	draw_rect(Rect2(TARGET_AT - Vector2(4, 170), Vector2(8, 340)), Color(0.8, 0.3, 0.3, 0.6))
 
 func _notification(what: int) -> void:
@@ -404,12 +470,12 @@ func _event(kind: String, data: Dictionary) -> void:
 func _on_coin(_body: Node2D, coin: Area2D) -> void:
 	if not is_instance_valid(coin) or coin.is_queued_for_deletion():
 		return
-	coins += 1
+	coins += coin_value
 	_event("coin", {"name": String(coin.name), "coins": coins})
 	play_sfx("coin")
 	coin.queue_free()
 	_refresh_hud()
-	toast.show_toast("+1 coin")
+	toast.show_toast(text("coin_toast", "+1 coin"))
 
 func _on_exit(_body: Node2D) -> void:
 	if changing or coins < _coins_needed():
@@ -520,11 +586,9 @@ func _on_target_hit(area: Area2D) -> void:
 	_event("hit", {"hits": hits, "x": snappedf(area.position.x, 0.01)})
 	area.queue_free()
 
+## The exit's price (content: levels[].exit.price_coins, counted over the run): the exit opens at that many coins.
 func _coins_needed() -> int:
-	var before := 0
-	if level == 2:
-		before = COINS[1].size()
-	return before + coins_total
+	return int(level_data["exit"]["price_coins"])
 
 func _save() -> void:
 	saves += 1

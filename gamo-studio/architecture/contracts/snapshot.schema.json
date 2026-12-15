@@ -64,11 +64,14 @@
               "items": {
                 "type": "object",
                 "required": ["tick", "kind"],
+                "description": "a queued input; an action names its action (Step 12 delta-2 low: one without it loaded as exact and was dropped at its tick)",
                 "properties": {
                   "tick": { "type": "integer", "minimum": 0 },
                   "kind": { "type": "string" },
                   "seq": { "type": "integer", "minimum": 0 }
-                }
+                },
+                "if": { "properties": { "kind": { "const": "action" } } },
+                "then": { "required": ["action"], "properties": { "action": { "type": "string", "minLength": 1 } } }
               }
             },
             "pressed": {

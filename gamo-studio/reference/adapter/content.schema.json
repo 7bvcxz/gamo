@@ -1,0 +1,127 @@
+{
+  "format": "gamo-content-schema",
+  "format_version": 1,
+  "note": "Step 17: the reference game's data files and what each field is. x-role: id (immutable), format (migration only), balance, area, asset, ref, text. x-unit: the field's unit. x-ref: <file>:<pointer> of the ids a reference may name. x-asset: a res:// file of the game. x-bounds: the arena a point or rect must stay in.",
+  "files": {
+    "content": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "format_version", "player", "items", "levels", "landmark"],
+      "properties": {
+        "format": { "const": "gamo-content", "x-role": "format" },
+        "format_version": { "const": 2, "x-role": "format" },
+        "player": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "speed_px_s", "dash_speed_px_s", "dash_ticks", "dash_cooldown_ticks"],
+          "properties": {
+            "id": { "type": "string", "pattern": "^[a-z0-9-]+$", "x-role": "id" },
+            "speed_px_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 2000, "x-role": "balance", "x-unit": "px/s" },
+            "dash_speed_px_s": { "type": "number", "exclusiveMinimum": 0, "maximum": 4000, "x-role": "balance", "x-unit": "px/s" },
+            "dash_ticks": { "type": "integer", "minimum": 1, "maximum": 120, "x-role": "balance", "x-unit": "ticks" },
+            "dash_cooldown_ticks": { "type": "integer", "minimum": 0, "maximum": 3600, "x-role": "balance", "x-unit": "ticks" }
+          }
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "value"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9-]+$", "x-role": "id" },
+              "value": { "type": "integer", "minimum": 1, "maximum": 1000, "x-role": "balance", "x-unit": "coins" }
+            }
+          }
+        },
+        "levels": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "level", "scene", "coins", "blocks", "exit"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9-]+$", "x-role": "id" },
+              "level": { "type": "integer", "minimum": 1, "x-role": "id" },
+              "scene": { "type": "string", "x-role": "asset", "x-asset": { "ext": ".tscn" } },
+              "coins": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "item", "at"],
+                  "properties": {
+                    "id": { "type": "string", "pattern": "^[a-z0-9-]+$", "x-role": "id" },
+                    "item": { "type": "string", "x-role": "ref", "x-ref": "content:/items/*/id" },
+                    "at": { "$ref": "#/$defs/point", "x-role": "area", "x-unit": "px", "x-bounds": [10, 10, 620, 340] }
+                  }
+                }
+              },
+              "blocks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["id", "rect"],
+                  "properties": {
+                    "id": { "type": "string", "pattern": "^[a-z0-9-]+$", "x-role": "id" },
+                    "rect": { "$ref": "#/$defs/rect", "x-role": "area", "x-unit": "px", "x-bounds": [10, 10, 620, 340] }
+                  }
+                }
+              },
+              "exit": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["id", "at", "size", "price_coins", "next"],
+                "properties": {
+                  "id": { "type": "string", "pattern": "^[a-z0-9-]+$", "x-role": "id" },
+                  "at": { "$ref": "#/$defs/point", "x-role": "area", "x-unit": "px", "x-bounds": [10, 10, 620, 340] },
+                  "size": { "$ref": "#/$defs/size", "x-role": "area", "x-unit": "px" },
+                  "price_coins": { "type": "integer", "minimum": 0, "maximum": 1000, "x-role": "balance", "x-unit": "coins" },
+                  "next": { "type": ["string", "null"], "x-role": "ref", "x-ref": "content:/levels/*/id" }
+                }
+              }
+            }
+          }
+        },
+        "landmark": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "asset", "frames"],
+          "properties": {
+            "id": { "type": "string", "pattern": "^[a-z0-9-]+$", "x-role": "id" },
+            "asset": { "type": "string", "x-role": "asset", "x-asset": { "ext": ".png" } },
+            "frames": { "type": "integer", "minimum": 1, "maximum": 2, "x-role": "balance", "x-unit": "frames" }
+          }
+        }
+      },
+      "$defs": {
+        "point": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } },
+        "size": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "exclusiveMinimum": 0 } },
+        "rect": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number" } }
+      }
+    },
+    "strings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format", "format_version", "locale", "strings"],
+      "properties": {
+        "format": { "const": "gamo-strings", "x-role": "format" },
+        "format_version": { "const": 1, "x-role": "format" },
+        "locale": { "type": "string", "pattern": "^[a-z]{2}(-[A-Z]{2})?$", "x-role": "id" },
+        "strings": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["dash_button", "dash_notice", "coin_toast"],
+          "properties": {
+            "dash_button": { "type": "string", "minLength": 1, "maxLength": 12, "x-role": "text" },
+            "dash_notice": { "type": "string", "minLength": 1, "maxLength": 16, "x-role": "text" },
+            "coin_toast": { "type": "string", "minLength": 1, "maxLength": 24, "x-role": "text" }
+          }
+        }
+      }
+    }
+  }
+}

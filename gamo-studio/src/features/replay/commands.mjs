@@ -72,7 +72,7 @@ async function startAt(port, ctx, project, doc, opts) {
     ...(hasFixture(doc) ? { fixture_env: FIXTURE_ENV } : {}) }, ctx);
   if (!ckpt) return s.session;
   try {
-    const { failure } = await port.exclusive(s.session, (send) => applyCheckpoint(send, port.manifest(s.session), port.runDir(s.session), ckpt.body, ckpt.header.state_hash));
+    const { failure } = await port.exclusive(s.session, (send) => applyCheckpoint(send, port.manifest(s.session), port.runDir(s.session), ckpt.body, ckpt.header.state_hash), { signal: ctx.signal });
     if (failure) throw new StudioError('E_CHECK_FAILED', `the replay's start checkpoint: ${failure.message}`, { differs: failure.differs ?? null });
     return s.session;
   } catch (e) { await port.stop(s.session).catch(() => {}); throw e; }
@@ -90,11 +90,33 @@ export function register(reg) {
     if (recording.has(inp.session)) throw new StudioError('E_SESSION', 'this session is already recording');
     // a name is claimed at the start (review H4: a second recording of a name rewrote the first one's start checkpoint)
     if (fs.existsSync(replayPath(home, b.project, inp.name)) && !inp.overwrite) throw new StudioError('E_REVISION', `a replay ${inp.name} exists (overwrite: true replaces it)`);
-    const st = await port.request(inp.session, 'clock.state'); const tick = st.tick;
+    // …and the claim is a lock (Step 13 delta, low): a claim file made exclusively, naming the recording session;
+    // a claim whose session is gone is stale and taken over
+    const claim = `${replayPath(home, b.project, inp.name)}.claim`; fs.mkdirSync(path.dirname(claim), { recursive: true });
+    const live = new Set((port.list?.() ?? []).map((x) => x.session));
+    for (let k = 0; k < 2; k++) {
+      try { fs.writeFileSync(claim, inp.session, { flag: 'wx' }); break; } catch (e) {
+        if (e.code !== 'EEXIST') throw e;
+        const owner = (() => { try { return fs.readFileSync(claim, 'utf8'); } catch { return ''; } })();
+        if (owner && owner !== inp.session && live.has(owner)) throw new StudioError('E_REVISION', `${inp.name} is being recorded by ${owner}`, { session: owner });
+        try { fs.unlinkSync(claim); } catch { /* taken over by another */ }
+        if (k === 1) throw new StudioError('E_REVISION', `${inp.name}: its claim is contended; try again`);
+      }
+    }
+    // one tick boundary for the checkpoint and the recording's start (Step 13 delta R1): a running clock is paused
+    // first and resumed after; both steps run holding the session's queue, so no tick or input runs in between
+    const st0 = await port.request(inp.session, 'clock.state');
+    const running = st0.mode !== 'step' && st0.mode !== 'realtime' && !st0.paused;
+    if (running) await port.request(inp.session, 'clock.pause', {}, { mutation: true, control: true });
+    try { return await port.exclusive(inp.session, async (send) => {
+    const st = await send('clock.state'); const tick = st.tick;
+    // fixture controls set before the start are not in a recording from tick 0, nor in a checkpoint (Step 13 delta R2)
+    const active = (await send('control.active').catch(() => ({ active: [] }))).active ?? [];
+    if (active.length) throw new StudioError('E_SESSION', `fixture controls are active (${active.join(', ')}): a recording would not replay them — turn them off (control.seed … on: false) first, or seed them after record.start (recorded as fixture entries)`, { active });
     let start;
     if (tick === '0') start = { fresh: true };
     else {   // the checkpoint the replay starts from, kept beside it under a name of its own
-      const t = await port.request(inp.session, 'snapshot.take', takeArgs(port.manifest(inp.session)), { timeoutMs: 15000 });
+      const t = await send('snapshot.take', takeArgs(port.manifest(inp.session)), { timeoutMs: 15000 });
       const snap = `${inp.name}-start-${crypto.randomBytes(4).toString('hex')}`; const f = snapshotPath(home, b.project, 'replay', snap);
       const w = writeSnapshot(f, makeDocument({ kind: 'replay_start', project: b.project, namespace: 'replay', name: snap, session: inp.session, taken_at: new Date().toISOString(),
         tick: t.tick, game_clock: t.game_clock, rate: t.rate, mode: t.mode, speed: t.speed, state_hash: t.state_hash, runtime: b.runtime, identity_sha256: b.identity_sha256, build: b.build }, snapshotBody(t)));
@@ -103,10 +125,12 @@ export function register(reg) {
     const prof = profileOf(port.manifest(inp.session));
     // inputs pending at a checkpoint start belong to the checkpoint and are not recorded again (review B1); a fresh
     // start has no checkpoint, so they are recorded when applied
-    const r0 = await port.request(inp.session, 'replay.rec.start', { every: inp.every ?? 1, tolerance_paths: Object.keys(prof.tolerance?.fields ?? {}), skip_pending: !start.fresh }, { mutation: true });
+    const r0 = await send('replay.rec.start', { every: inp.every ?? 1, tolerance_paths: Object.keys(prof.tolerance?.fields ?? {}), skip_pending: !start.fresh }, { mutation: true });
     const r = r0.result ?? r0;   // a mutation answers {result, revision}
+    if (!start.fresh && String(r.start_tick ?? start.tick) !== String(start.tick)) throw new StudioError('E_RUNTIME', `the recording began at ${r.start_tick}, the checkpoint at ${start.tick}`);
     recording.set(inp.session, { name: inp.name, start, every: inp.every ?? 1, mode: r.mode ?? st.mode ?? 'step', pending: start.fresh ? 0 : Number(r.pending_inputs ?? 0), profile: prof, overwrite: !!inp.overwrite });
-    return withMeta({ start, start_tick: tick, pending_at_start: start.fresh ? 0 : Number(r.pending_inputs ?? 0) }, sessionMeta(ctx, inp.session));
+    return withMeta({ start, start_tick: start.fresh ? '0' : start.tick, pending_at_start: start.fresh ? 0 : Number(r.pending_inputs ?? 0) }, sessionMeta(ctx, inp.session));
+    }, { signal: ctx.signal }); } catch (e) { try { fs.unlinkSync(claim); } catch { /* none */ } throw e; } finally { if (running) await port.request(inp.session, 'clock.resume', {}, { mutation: true, control: true }).catch(() => {}); }
   });
 
   reg.register({ ...common, id: 'replay.record.stop', version: '1.0.0', summary: 'Stop recording and write the replay (header with build provenance, inputs, per-tick hashes, events) atomically with a checksum; normal or fixture type',
@@ -124,7 +148,12 @@ export function register(reg) {
     const type = stop.fixture || ins.items.some((e) => e.kind === 'fixture') ? 'fixture' : 'normal';
     const doc = makeReplay(header(port, inp.session, rec.start, type === 'fixture', levelsOf(ins.items), { mode: rec.mode, pendingAtStart: rec.pending, profile: rec.profile }), type,
       { start_tick: ins.start_tick, end_tick: stop.end_tick, every: rec.every, inputs: ins.items, ticks: ticks.items, events: ev.events, events_lost: ev.lost, stopped: stop.stopped }, validHeader);
-    const f = replayPath(home, port.build(inp.session).project, rec.name); const w = writeReplay(f, doc, { overwrite: !!inp.overwrite || rec.overwrite });
+    const f = replayPath(home, port.build(inp.session).project, rec.name);
+    let oldStart = null; try { oldStart = fs.existsSync(f) ? readReplay(f, validHeader).header.start?.snapshot ?? null : null; } catch { /* unreadable: nothing to clean */ }
+    const w = writeReplay(f, doc, { overwrite: !!inp.overwrite || rec.overwrite });
+    // the replaced replay's start checkpoint is no one's now (Step 13 delta, low): removed with its backup
+    if (oldStart && oldStart !== rec.start.snapshot) for (const x of [snapshotPath(home, port.build(inp.session).project, 'replay', oldStart)]) for (const y of [x, `${x}.bak`]) { try { fs.unlinkSync(y); } catch { /* gone */ } }
+    try { fs.unlinkSync(`${f}.claim`); } catch { /* none */ }
     await port.request(inp.session, 'replay.rec.clear', {}); recording.delete(inp.session);
     return withMeta({ name: rec.name, type, path: path.relative(home, f).split(path.sep).join('/'), sha256: w.sha256, start_tick: ins.start_tick, end_tick: stop.end_tick, inputs: ins.items.length, ticks: ticks.items.length, events: ev.events.length, events_lost: ev.lost, stopped: stop.stopped }, sessionMeta(ctx, inp.session));
   });
@@ -186,6 +215,8 @@ export function register(reg) {
   }, async (inp, ctx) => {
     const port = sessionPort(ctx); const p = playing.get(inp.session);
     if (!p) throw new StudioError('E_SESSION', 'not a replay session (replay.play keeps one)');
+    // a fixture replay is re-applied only for a caller who may apply fixtures (Step 13 delta R2: a rewind re-applied its entries for anyone)
+    if (hasFixture(p.doc) && !(ctx.ceiling ?? []).includes('fixture')) throw new StudioError('E_PERMISSION', 'this replay applies fixture edits: seeking it re-applies them; request the fixture permission (--allow fixture)', { needs: 'fixture' });
     let sid = inp.session;
     const now = Number((await port.request(sid, 'clock.state')).tick);
     if (inp.tick < Number(p.doc.body.start_tick)) throw new StudioError('E_SCHEMA', `tick ${inp.tick} is before the replay's start (${p.doc.body.start_tick}): a replay has nothing before its start`);
@@ -200,7 +231,7 @@ export function register(reg) {
       // a replay from a checkpoint rewinds by restoring that checkpoint in place, checked whole (particles restart:
       // SNAPSHOTS §7); the inputs pending at the start come back with it, the recorded ones are scheduled after (review B1)
       await port.request(sid, 'clock.set', { mode: 'step' }, { mutation: true, control: true });
-      const { failure } = await port.exclusive(sid, (send) => applyCheckpoint(send, port.manifest(sid), port.runDir(sid), snapshotBody(p.t0), p.t0.state_hash));
+      const { failure } = await port.exclusive(sid, (send) => applyCheckpoint(send, port.manifest(sid), port.runDir(sid), snapshotBody(p.t0), p.t0.state_hash), { signal: ctx.signal });
       if (failure) throw new StudioError('E_CHECK_FAILED', `the replay start did not restore exactly: ${failure.message}`);
       await port.request(sid, 'replay.inputs', { entries: p.doc.body.inputs.filter((e) => Number(e.tick) > Number(p.t0.tick)) }, { mutation: true });
     }

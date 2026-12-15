@@ -1,0 +1,93 @@
+{
+  "format": "gamo-content",
+  "format_version": 2,
+  "player": {
+    "id": "player",
+    "speed_px_s": 180,
+    "dash_speed_px_s": 540,
+    "dash_ticks": 6,
+    "dash_cooldown_ticks": 30
+  },
+  "items": [
+    {
+      "id": "coin",
+      "value": 1
+    }
+  ],
+  "levels": [
+    {
+      "id": "level-1",
+      "level": 1,
+      "scene": "res://main.tscn",
+      "coins": [
+        {
+          "id": "coin-1a",
+          "item": "coin",
+          "at": [200, 100]
+        },
+        {
+          "id": "coin-1b",
+          "item": "coin",
+          "at": [320, 260]
+        },
+        {
+          "id": "coin-1c",
+          "item": "coin",
+          "at": [440, 100]
+        }
+      ],
+      "blocks": [
+        {
+          "id": "block-1a",
+          "rect": [300, 140, 40, 80]
+        }
+      ],
+      "exit": {
+        "id": "exit-1",
+        "at": [600, 180],
+        "size": [20, 60],
+        "price_coins": 3,
+        "next": "level-2"
+      }
+    },
+    {
+      "id": "level-2",
+      "level": 2,
+      "scene": "res://level2.tscn",
+      "coins": [
+        {
+          "id": "coin-2a",
+          "item": "coin",
+          "at": [160, 260]
+        },
+        {
+          "id": "coin-2b",
+          "item": "coin",
+          "at": [480, 260]
+        }
+      ],
+      "blocks": [
+        {
+          "id": "block-2a",
+          "rect": [220, 60, 200, 30]
+        },
+        {
+          "id": "block-2b",
+          "rect": [220, 270, 200, 30]
+        }
+      ],
+      "exit": {
+        "id": "exit-2",
+        "at": [600, 180],
+        "size": [20, 60],
+        "price_coins": 5,
+        "next": "level-1"
+      }
+    }
+  ],
+  "landmark": {
+    "id": "beacon",
+    "asset": "res://assets/beacon.png",
+    "frames": 2
+  }
+}

@@ -579,10 +579,14 @@ func _held_controls() -> Array:
 	while not stack.is_empty() and seen < 4096:
 		var n: Node = stack.pop_back()
 		seen += 1
-		if n is BaseButton and (n as BaseButton).is_pressed() and not (n as BaseButton).toggle_mode:
+		# a held push button, and a held touch-screen button (a Node2D, not a Control: Step 12 delta-2 low); a
+		# toggle's pressed state is its value, not a hold, and is not refused (stated in SNAPSHOTS.md)
+		if (n is BaseButton and (n as BaseButton).is_pressed() and not (n as BaseButton).toggle_mode) or (n is TouchScreenButton and (n as TouchScreenButton).is_pressed()):
 			out.append(String(n.name))
 		for c in n.get_children():
 			stack.append(c)
+	if not stack.is_empty():
+		out.append("(more than 4096 nodes: not every control could be checked)")   # fail closed: refused, not guessed
 	return out
 ## The game's own save files at the checkpoint tick (Step 12 review M-6), read from this session's
 ## private user folder: content (base64) or null when the file does not exist. Preferences are never
@@ -1209,6 +1213,14 @@ var _applied_through := 0
 var _hold_actions: Array = []
 var _last_applied: Array = []         # the action inputs applied for the committed tick (undone if that tick does not run)        # actions that may end a game hold (the adapter's capabilities().hold_actions)
 
+## A gesture the game itself says ends the current hold (a tap to continue: the adapter's gesture_ends_hold,
+## Step 13 delta N1) is delivered inside the hold, where the game consumes it; every other gesture waits through
+## the hold as an action does (review H3), so its edge lands on the tick that runs.
+func _gesture_ends_hold(e: Dictionary) -> bool:
+	if not String(e["kind"]) in ["mouse", "touch", "key"] or _adapter == null or not _adapter.has_method("gesture_ends_hold"):
+		return false
+	return bool(_adapter.gesture_ends_hold(e))
+
 ## Apply the inputs addressed to ticks up to `tick`. While the game holds, only environment inputs
 ## (and actions the adapter declares as hold-ending, capabilities().hold_actions) are applied — they
 ## are what can end a hold — and every other action waits for the frame that runs its tick, so its
@@ -1224,7 +1236,7 @@ func _apply_inputs(tick: int, held := false) -> void:
 			return                       # a pending environment interval delays the rest of this tick's inputs
 		var e: Dictionary = _inputs[i]
 		# a gesture waits through a hold like an action does (Step 13 review H3: its edge was lost in a paused tree)
-		if held and String(e["kind"]) in ["action", "key", "mouse", "touch"] and not (String(e["kind"]) == "action" and _hold_actions.has(String(e["action"]))):
+		if held and String(e["kind"]) in ["action", "key", "mouse", "touch"] and not (String(e["kind"]) == "action" and _hold_actions.has(String(e["action"]))) and not _gesture_ends_hold(e):
 			i += 1
 			continue
 		_inputs.remove_at(i)
@@ -1421,12 +1433,19 @@ func _on_post_draw() -> void:
 		# paired state (Step 14): the canonical hash and the last event of the tick the frame shows
 		entry["state_hash"] = _adapter.state_hash()
 		entry["last_event_seq"] = int(_event_window().get("last", -1))
+	if img != null and not img.is_empty() and not (_capture["redact"] as Array).is_empty():
+		img.convert(Image.FORMAT_RGBA8)
+		for b in _capture["redact"]:
+			if b is Dictionary:
+				img.fill_rect(Rect2i(int(b.get("x", 0)), int(b.get("y", 0)), int(b.get("w", 0)), int(b.get("h", 0))), Color(0, 0, 0, 1))
+		entry["redacted"] = (_capture["redact"] as Array).size()
 	if img == null or img.is_empty():
 		entry["failed"] = true
 		entry["reason"] = "the viewport texture gave no image"
 	elif _web:
 		# wasm cannot write host files: the PNG travels as base64 and the gateway writes and hashes it
 		var png := img.save_png_to_buffer()
+		_capture["bytes"] = int(_capture["bytes"]) + png.size()
 		var hc := HashingContext.new()
 		hc.start(HashingContext.HASH_SHA256)
 		hc.update(png)
@@ -1438,12 +1457,36 @@ func _on_post_draw() -> void:
 			entry["reason"] = "save_png failed"
 		else:
 			entry.merge({"path": path, "sha256": FileAccess.get_sha256(path), "first_capture_of_tick": _first_capture(), "width": img.get_width(), "height": img.get_height()})
+			var fa := FileAccess.open(path, FileAccess.READ)
+			if fa != null:
+				_capture["bytes"] = int(_capture["bytes"]) + fa.get_length()
+				fa.close()
 	(_capture["got"] as Array).append(entry)
-	if _capture["got"].size() >= int(_capture["count"]):
+	_capture["bytes"] = int(_capture["bytes"]) + JSON.stringify(entry).length()   # the manifest's line for this frame counts too
+	# a hard bound (Step 14 review M4): the set stops at the evidence budget left, and says so; on the Web the
+	# pictures travel inside the answer, which stops at 48 MiB of PNG
+	var stopped := ""
+	if int(_capture["max_bytes"]) > 0 and int(_capture["bytes"]) >= int(_capture["max_bytes"]):
+		stopped = "the evidence budget (%d bytes) was reached after %d frames" % [int(_capture["max_bytes"]), _capture["got"].size()]
+	elif _web and int(_capture["bytes"]) >= 48 * 1024 * 1024:
+		stopped = "48 MiB of pictures in one Web answer after %d frames" % _capture["got"].size()
+	if _capture["got"].size() >= int(_capture["count"]) or stopped != "":
 		var id: String = _capture["id"]
 		var got: Array = _capture["got"]
+		var dir: String = _capture["dir"]
 		_capture = {}
-		_ok(id, {"frames": got, "presentation": _presentation_exact()})
+		var answer := {"frames": got, "presentation": _presentation_exact()}
+		if stopped != "":
+			answer["stopped"] = stopped
+		# an answer larger than one wire line goes to a file beside the frames (Step 14 review L5); Web answers are not line-bound
+		if not _web and JSON.stringify(answer).to_utf8_buffer().size() > ANSWER_MAX_BYTES - 65536:
+			var f := FileAccess.open(dir + "/frames.runner.json", FileAccess.WRITE)
+			if f != null:
+				f.store_string(JSON.stringify(got))
+				f.close()
+				answer["frames"] = []
+				answer["frames_file"] = dir + "/frames.runner.json"
+		_ok(id, answer)
 
 ## What a frame is a picture of (Step 14): the transforms from the world and from the UI to the image's
 ## pixels, the sizes, the device pixel ratio, the window's state, and the textured sprites and animations
@@ -1506,7 +1549,8 @@ func _preview_sprite(id: String, args: Dictionary) -> void:
 	_ok(id, {"drawn_rect": [img_rect.position.x, img_rect.position.y, img_rect.size.x, img_rect.size.y], "stretch": _xf(ft), "scale": sc, "mipmaps": mip})
 
 # ------------------------------------------------------------------ animation preview (Step 16)
-var _preview_anims: Array = []   # [{sprite, tool, frames, start, loop, at, scale, mirror, rule}]
+var _preview_anims: Array = []   # [{id, sprite, tool, backdrop, frames, start, loop, at, scale, mirror, rule, hold}]
+var _preview_seq := 0
 
 ## Play a clip above the game, driven by game ticks (not wall time): the frame shown at tick t is the clip's
 ## phase at t (durations in ticks); its cell is placed so its anchor lands on `at` (mirrored about the anchor,
@@ -1535,11 +1579,12 @@ func _preview_animation(id: String, args: Dictionary) -> void:
 		_preview_layer.layer = 120
 		root.add_child(_preview_layer, false, Node.INTERNAL_MODE_BACK)
 	var bd: Dictionary = args.get("backdrop", {}) if args.get("backdrop", {}) is Dictionary else {}
+	var cr: ColorRect = null
 	if not bd.is_empty():
 		# a flat backdrop under the clip: what differs from it in the picture is the clip (the game keeps running behind)
 		var br: Array = bd.get("rect", [0, 0, 0, 0])
 		var bc: Array = bd.get("color", [0, 255, 0])
-		var cr := ColorRect.new()
+		cr = ColorRect.new()
 		cr.position = Vector2(float(br[0]), float(br[1]))
 		cr.size = Vector2(float(br[2]), float(br[3]))
 		cr.color = Color8(int(bc[0]), int(bc[1]), int(bc[2]))
@@ -1565,16 +1610,24 @@ func _preview_animation(id: String, args: Dictionary) -> void:
 		tool_sp.region_enabled = true
 		tool_sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		_preview_layer.add_child(tool_sp)
-	var a := {"sprite": sp, "tool": tool_sp, "tool_args": tool, "frames": frames, "start": int(args.get("start_tick", _executed)), "loop": bool(args.get("loop", true)),
-		"at": args.get("at", [320, 180]), "scale": float(args.get("scale", 1.0)), "mirror": bool(args.get("mirror", false)), "rule": String(args.get("rule", "anchor"))}
+	_preview_seq += 1
+	var a := {"id": _preview_seq, "sprite": sp, "tool": tool_sp, "backdrop": cr, "tool_args": tool, "frames": frames, "start": int(args.get("start_tick", _executed)), "loop": bool(args.get("loop", true)),
+		"at": args.get("at", [320, 180]), "scale": float(args.get("scale", 1.0)), "mirror": bool(args.get("mirror", false)), "rule": String(args.get("rule", "anchor")),
+		"hold": int(args.get("hold", -1))}   # hold: one frame drawn still (the reference renders a capture compares with)
 	_preview_anims.append(a)
 	_place_animation(a)
-	_ok(id, {"start_tick": str(a["start"]), "frames": frames.size(), "stretch": _xf(root.get_final_transform())})
+	_ok(id, {"id": a["id"], "start_tick": str(a["start"]), "frames": frames.size(), "stretch": _xf(root.get_final_transform())})
 
 ## What the engine drew for a clip at this tick (the state trace beside the pixels).
 func _anim_state(a: Dictionary) -> Dictionary:
 	var sp: Sprite2D = a["sprite"]
-	var d := {"phase": _anim_phase(a), "position": [sp.position.x, sp.position.y], "flip": sp.flip_h, "scale": sp.scale.x,
+	var drawn := -1
+	for i in (a["frames"] as Array).size():
+		var fr: Array = (a["frames"][i] as Dictionary)["region"]
+		if sp.region_rect == Rect2(float(fr[0]), float(fr[1]), float(fr[2]), float(fr[3])):
+			drawn = i
+			break
+	var d := {"id": a["id"], "drawn_frame": drawn, "position": [sp.position.x, sp.position.y], "flip": sp.flip_h, "scale": sp.scale.x,
 		"region": [sp.region_rect.position.x, sp.region_rect.position.y, sp.region_rect.size.x, sp.region_rect.size.y]}
 	var t: Variant = a["tool"]
 	if t != null and is_instance_valid(t):
@@ -1582,6 +1635,8 @@ func _anim_state(a: Dictionary) -> Dictionary:
 	return d
 
 func _anim_phase(a: Dictionary) -> int:
+	if int(a.get("hold", -1)) >= 0:
+		return clampi(int(a["hold"]), 0, (a["frames"] as Array).size() - 1)
 	var durs: Array = (a["frames"] as Array).map(func(f: Variant) -> int: return maxi(1, int((f as Dictionary).get("duration", 1))))
 	var total := 0
 	for d in durs:
@@ -1705,15 +1760,30 @@ func _visuals(ft: Transform2D) -> Array:
 		return out
 	var stack: Array = [scene]
 	var visited := 0
+	var truncated := false
 	while not stack.is_empty() and visited < 2048:
 		var n: Node = stack.pop_back()
 		visited += 1
 		for i in range(n.get_child_count() - 1, -1, -1):
 			stack.append(n.get_child(i))
-		if n is Control and (n as Control).is_visible_in_tree() and n.get_viewport() == root:
-			var c := n as Control
-			if c.size.x > 0.0 and c.size.y > 0.0 and ui.size() < VISUALS_MAX and (c is Label or c is BaseButton or c is Panel or c is PanelContainer or c is TextureRect or c is ColorRect):
-				ui.append({"name": String(c.name), "rect": ft * c.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, c.size)})
+		# what may draw over a sprite (Step 14 review M2): any visible Control that paints (the drawing classes, or a
+		# script with its own _draw), and Node2D drawings (Polygon2D, sprites, a script's _draw), each with its draw
+		# order — canvas layer, absolute z, tree order — so only what is drawn later counts as covering
+		if n is CanvasItem and (n as CanvasItem).is_visible_in_tree() and n.get_viewport() == root and ui.size() < VISUALS_MAX * 4:
+			var ci := n as CanvasItem
+			var key := _draw_key(ci, visited)
+			if n is Control:
+				var c := n as Control
+				var paints := c is Label or c is BaseButton or c is Panel or c is PanelContainer or c is TextureRect or c is ColorRect or c is NinePatchRect or c is RichTextLabel or c is LineEdit or c is TextEdit or c is Range or c is ItemList or c is Tree or c is TabBar or _draws_itself(c)
+				if paints and c.size.x > 0.0 and c.size.y > 0.0:
+					ui.append({"name": String(c.name), "rect": ft * c.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, c.size), "key": key})
+			elif n is Polygon2D or (n is Node2D and _draws_itself(n)):
+				var r := _item_rect(n as CanvasItem)
+				if r.size != Vector2.ZERO:
+					ui.append({"name": String(n.name), "rect": ft * (n as CanvasItem).get_global_transform_with_canvas() * r, "key": key})
+		elif ui.size() >= VISUALS_MAX * 4:
+			truncated = true
+		if n is Control:
 			continue
 		if out.size() >= VISUALS_MAX:
 			continue
@@ -1734,6 +1804,11 @@ func _visuals(ft: Transform2D) -> Array:
 				"target": String(scene.get_path_to(target)) if target != null else null}
 		if not v.is_empty():
 			v["node"] = String(scene.get_path_to(n))
+			if n is CanvasItem:
+				v["_key"] = _draw_key(n as CanvasItem, visited)
+				# a drawn sprite covers what was drawn before it, too
+				if v.has("rect"):
+					ui.append({"name": String(n.name), "rect": v["rect"], "key": v["_key"]})
 			out.append(v)
 	var img_rect := Rect2(Vector2.ZERO, Vector2(root.size))
 	for v in out:
@@ -1741,12 +1816,52 @@ func _visuals(ft: Transform2D) -> Array:
 			var r: Rect2 = v["rect"]
 			var cov: Array = []
 			for u in ui:
-				if (u["rect"] as Rect2).intersects(r):
+				if _drawn_after(u["key"], v["_key"]) and (u["rect"] as Rect2).intersects(r):
 					cov.append(u["name"])
 			v["on_screen"] = img_rect.intersects(r)
-			v["covered_by"] = cov
+			v["covered_by"] = cov          # bounding boxes drawn later in the frame (canvas layer, z, tree order): a box, not a pixel test
 			v["rect"] = [r.position.x, r.position.y, r.size.x, r.size.y]
+		v.erase("_key")
+	if truncated or out.size() >= VISUALS_MAX:
+		out.append({"kind": "truncated", "limit": VISUALS_MAX})   # the lists stop at their bound and say so (review L9)
 	return out
+
+## Where an item is in the frame's draw order: canvas layer, absolute z index, tree order.
+func _draw_key(ci: CanvasItem, order: int) -> Array:
+	var layer := 0
+	var cl := ci.get_canvas_layer_node()
+	if cl != null:
+		layer = cl.layer
+	var z := 0
+	var c: Node = ci
+	while c is CanvasItem:
+		z += (c as CanvasItem).z_index
+		if not (c as CanvasItem).z_as_relative:
+			break
+		c = c.get_parent()
+	return [layer, z, order]
+
+func _drawn_after(a: Array, b: Array) -> bool:
+	for i in 3:
+		if int(a[i]) != int(b[i]):
+			return int(a[i]) > int(b[i])
+	return false
+
+func _draws_itself(n: Node) -> bool:
+	var sc: Script = n.get_script()
+	return sc != null and sc.has_method("_draw")
+
+## A drawing's local rect: a polygon's bounds, else a sprite's rect, else nothing measurable (a script's _draw has none).
+func _item_rect(ci: CanvasItem) -> Rect2:
+	if ci is Polygon2D and (ci as Polygon2D).polygon.size() > 0:
+		var pts := (ci as Polygon2D).polygon
+		var r := Rect2(pts[0], Vector2.ZERO)
+		for q in pts:
+			r = r.expand(q)
+		return r
+	if ci is Sprite2D and (ci as Sprite2D).texture != null:
+		return (ci as Sprite2D).get_rect()
+	return Rect2()
 
 func _tex_source(t: Texture2D) -> Variant:
 	if t == null:
@@ -1895,13 +2010,23 @@ func _request(m: Dictionary) -> void:
 			_ok(id, _probe())
 		"capture.frame":
 			_capture_one(id, String(args.get("path", "")))
+		"capture.cancel":
+			# the gateway stopped waiting (Step 14 review M3): the capture ends here; the files it wrote are the gateway's to remove
+			var n := 0 if _capture.is_empty() else (_capture["got"] as Array).size()
+			var was := not _capture.is_empty()
+			_capture = {}
+			_ok(id, {"cancelled": was, "frames_written": n})
 		"capture.frames":
 			if DisplayServer.get_name() == "headless":
 				_err(id, "E_UNSUPPORTED", "headless sessions have no renderer; start the session with runtime native-rendered")
 			elif not _capture.is_empty():
 				_err(id, "E_SESSION", "a capture is already running")
+			elif bool(args.get("natural", false)) and _draw_hz > 0 and _mode != "realtime" and float(clampi(int(args.get("count", 10)), 1, 600)) / float(_draw_hz) > float(args.get("max_seconds", 95)):
+				# a natural capture at a slow draw rate would outlive its request (Step 14 review M3): refused up front
+				_err(id, "E_SCHEMA", "%d frames at %d drawn frames a second take %.0f s, more than one capture waits (%s s): fewer frames, or a higher draw_hz" % [int(args.get("count", 10)), _draw_hz, float(args.get("count", 10)) / float(_draw_hz), str(args.get("max_seconds", 95))])
 			else:
 				_capture = {"id": id, "dir": String(args.get("dir", "")), "count": clampi(int(args.get("count", 10)), 1, 600), "got": [], "seen": 0,
+					"bytes": 0, "max_bytes": int(args.get("max_bytes", 0)), "redact": args.get("redact", []) if args.get("redact", []) is Array else [],
 					"with_state": bool(args.get("with_state", false)),
 					# natural: keep the session's draw rate — the frames the screen showed at this speed, ticks apart (Step 14)
 					"natural": bool(args.get("natural", false)),
@@ -1914,6 +2039,21 @@ func _request(m: Dictionary) -> void:
 			_preview_animation(id, args)
 		"preview.state":
 			_ok(id, {"tick": str(_executed), "animations": _preview_anims.map(func(pa: Dictionary) -> Dictionary: return _anim_state(pa))})
+		"preview.remove":
+			# one clip off the screen (animation.stop; a capture removes only its own clips: Step 16 review)
+			var rid := int(args.get("id", -1))
+			var keep: Array = []
+			var removed := 0
+			for pa in _preview_anims:
+				if rid < 0 or int(pa["id"]) == rid:
+					for k in ["sprite", "tool", "backdrop"]:
+						if pa.get(k) != null and is_instance_valid(pa[k]):
+							(pa[k] as Node).queue_free()
+					removed += 1
+				else:
+					keep.append(pa)
+			_preview_anims = keep
+			_ok(id, {"removed": removed})
 		"preview.clear":
 			if _preview_layer != null and is_instance_valid(_preview_layer):
 				_preview_layer.queue_free()
@@ -2130,6 +2270,9 @@ func _request(m: Dictionary) -> void:
 					_snap_reqs.append({"id": id, "kind": "take" if cmd == "snapshot.take" else "apply", "data": args.get("snapshot", {}), "args": args})
 		"control.seed":
 			if _need_adapter(id): _seed(id, args)
+		"control.active":
+			# the fixture controls in force (Step 13 delta R2): a recording refuses to start over them
+			if _need_adapter(id): _ok(id, {"active": _adapter.active_controls() if _adapter.has_method("active_controls") else []})
 		"trace.start":
 			if _need_adapter(id):
 				_trace = {"every": maxi(1, int(args.get("every", 1))), "rows": [], "next_seq": 1}

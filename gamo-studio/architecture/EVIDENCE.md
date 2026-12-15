@@ -33,8 +33,11 @@ input transform a click goes through), `world_to_image` and `ui_to_image`; the v
 window sizes; the **device pixel ratio** (on the Web, the page's `devicePixelRatio`); the window's state
 (minimised, focused); the **visuals on screen**: every textured sprite, animated sprite and playing
 animation of the scene (≤ 64) with its node, source texture (resource path, atlas region), animation and
-frame, its rectangle in the image, whether it is on screen, and **which UI controls cover it**
-(`covered_by`: a sprite under the DASH button is not visible evidence of itself); the presentation
+frame, its rectangle in the image, whether it is on screen, and **what is drawn over it**
+(`covered_by`: a sprite under the DASH button is not visible evidence of itself). Covering is decided by
+draw order: canvas layer, absolute z, then tree order. Only a painting Control, a `Polygon2D` or a sprite
+drawn **after** the sprite, whose box overlaps it, counts. A backdrop below covers nothing. This is a box
+test, not a pixel test (Step 14 review M2). The presentation
 verdict (PRESENTATION §1); the SHA-256 of the file. Paths in manifests are relative to the run.
 
 ## 3. What a set says about itself — never filled in
@@ -83,12 +86,23 @@ samples that bypass bus effects; the command says so.
 ## 6. Disk, retention, redaction
 
 - **Budget**: a run holds at most 2 GiB of evidence (frames, screenshots, video, audio, sheets;
-  `GAMO_STUDIO_EVIDENCE_MAX_BYTES` sets it); past it every capture is refused with the numbers.
+  `GAMO_STUDIO_EVIDENCE_MAX_BYTES` sets it), and the Studio home at most 20 GiB over all runs
+  (`GAMO_STUDIO_EVIDENCE_TOTAL_MAX_BYTES`). Past either, every capture (`capture.frame` too) is refused with
+  the numbers. Inside a capture the bound is hard: the runner stops a frame set at the budget left (pictures
+  and their manifest lines) and the set says `stopped` and `complete: false` (Step 14 review M4).
+- **Bounded waits**: a natural capture that cannot be drawn in 95 s at the session's draw rate is refused
+  before it starts. A wait that still runs out cancels the capture in the runner and removes the files it
+  wrote; nothing partial is kept as evidence (review M3). A frame list too large for one wire line is
+  written beside the frames and read from there (L5).
 - **Retention**: runs are deleted by age, count or size budget with `run.clean`; evidence lives in its
   run and goes with it.
-- **Redaction**: `capture.screenshot --redact` fills boxes with black before the picture is kept; the
-  unredacted bytes are not stored (only their hash, in `redaction.json`). Manifests carry run-relative
-  paths, no machine path or user name (T-EVD-CLI-WEB).
+- **Redaction**: `capture.screenshot --redact` blacks the boxes out **in the engine**, before the picture
+  is written. No unredacted file, and no hash of the unredacted pixels, exists anywhere (review L2).
+  Manifests carry run-relative paths, no machine path or user name (T-EVD-CLI-WEB).
+- **Retrieval**: `artifact.get` checks a file against the caller's hash, or, without one, against the hash
+  its capture recorded in the manifest beside it (`verified_by`: review L1). A contact sheet of an
+  incomplete set says so (`complete`, `gaps`, `failed`: review M5). `capture.ticks` calls a drawn tick a
+  match only when the recording has a hash for it (`compared_ticks`; `null` when none: review M1).
 
 ## 7. Independent checks
 

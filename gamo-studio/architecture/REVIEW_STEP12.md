@@ -58,6 +58,26 @@ Runs of the second corrections: `step12/fix12b_run*.log`.
 
 ---
 
+## Delta re-check 2 (same reviewer, at `bda56b92`)
+
+Report: `~/Workspace/gamo-studio-artifacts/step12/delta2/DELTA2.md` (probes and logs beside it, `SHA256SUMS`
+verified). Nine of twelve were met. NEW-6 was **not met**: a stale lock planted under two overwriters lost 4
+writes in 450 trials, because a late breaker renamed the new writer's live lock away. NEW-9 and NEW-10 were
+partial. No blocker or high finding. Verdict: **not met**.
+
+Runs: `step12/fix12c_run1.log` (34/37: T-SNAP-WEB collided with a parallel Web run of mine and passed alone;
+EDGES and QUEUED were redesigned), `fix12c_run2.log`, `run3.log`, `run4.log`, `fix12c_p17b.log`. Mutations:
+`~/Workspace/gamo-studio-artifacts/mutations_review_corrections.txt` (the `12 …` lines).
+
+| Finding | Fix | Test |
+|---|---|---|
+| **NEW-6** a late breaker renamed a live lock away; two writers wrote | a lock holds its writer's token; it is broken only when its writer's process is gone, never for its age (a live writer is waited for 2 s, then `E_REVISION`); a breaker moves whatever is at the lock's name aside and puts a live lock back; each irreversible step of a write is fenced (the lock must still hold this writer's token) | unit `T-SNAP-STALE-LOCK` (the exact race step by step; the fence; an hour-old lock of a live writer not broken). The reviewer's probe `p17b` on the new code: 300 trials, **0 lost**, 11 refused (`fix12c_p17b.log`) |
+| **NEW-9** the environment-interval refusal and the short-float check passed without their code | the interval is also the runner's own hold reason `environment`, so the generic hold check refused it first; the interval's own check is reached only with the hold control on, and is tested there (and the normal path is tested as `held: environment`); the fade is read over 30 ticks, where full precision shows (0.7999999999999999) | `T-SNAP-EDGES` |
+| **NEW-10** a load that answered `E_TIMEOUT` while queued behind a long advance was applied about 30 s later | the session's exclusive hold takes the command's abort signal: a command that ended while it waited never starts its transaction | `T-SNAP-QUEUED` (a 10 M-tick advance, the load times out at 60 s, the advance is cancelled, and the session is not rewound) |
+| stale lines in SNAPSHOTS.md (1 MiB, "only one rename succeeds", "answers inside 60 s") | corrected | — |
+| low: a queued action without its name loaded as exact | the contract requires `action` on a queued action | unit `T-SNAP-SCHEMA` |
+| low: the GUI-hold refusal skipped `TouchScreenButton`s, toggles, and stopped at 4096 nodes | a held `TouchScreenButton` is refused like a button; a scan cut at 4096 nodes refuses (fails closed); a toggle's pressed state is its value, not a hold (stated) | (runner) |
+
 ## Appended: the reviewer's report (unedited)
 
 SHA-256 of the report file: `f03eecd71e4cbe4400745e04b2aa0d8682ac924caea2a03737d9a3af579311d1` (archive copy `~/Workspace/gamo-studio-artifacts/step12/review/REVIEW.md`)
@@ -766,3 +786,147 @@ pre-existing.
 At most one rendered or browser job ran at a time. I started and stopped every session myself, and no
 process of mine was left running. No real save folder was touched: the reference has none under
 `~/.local/share/godot/app_userdata/`.
+
+## Appended: the second delta re-check report (unedited)
+
+# Second delta re-check — GAMO Studio Step 12 (#208) at `bda56b92`
+
+**DELTA NOT MET.**
+
+| Finding | Status |
+|---|---|
+| NEW-1 | MET |
+| NEW-2 | MET |
+| NEW-3 | MET |
+| NEW-4 | MET |
+| NEW-5 | MET |
+| NEW-6 | **NOT MET** |
+| NEW-7 | MET |
+| NEW-8 | MET |
+| NEW-9 | **PARTIALLY** |
+| NEW-10 | **PARTIALLY** |
+| NEW-11 | MET |
+| NEW-12 | MET |
+
+No blocker or high finding remains. Everything still open is medium or low. Fixed, Step 12 would be "met
+after listed non-blocking corrections".
+
+## How I checked
+
+- Reviewer: the agent context that wrote `REVIEW.md` and `DELTA.md`.
+- Worktree: `/tmp/gs-s12d2`, detached at `bda56b92`, added from `~/Workspace/gamo-studio-wt`. Its
+  `node_modules` was a symlink to `~/Workspace/gamo-studio-wt/gamo-studio/node_modules`. The worktree is
+  removed.
+- Home and temp: under `/home/merti/Workspace/gamo-studio-review/step12-delta2/`.
+- Probes: `probes/`. Outputs: `logs/`.
+- The `DELTA.md` appended in `REVIEW_STEP12.md` is byte-identical to mine (`diff` exit 0).
+
+## Suites
+
+The host was shared with another regression run (asset15).
+
+| Suite | Result | Load (1 min) |
+|---|---|---|
+| `npm test` | 141/141 | 3.6 → 5.9 |
+| `snapshot12` | 21/21 | 5.9 → 6.0 |
+| `replay13` | 13/13 | 6.0 → 4.7 |
+
+## Per finding
+
+| Finding | Status | Evidence |
+|---|---|---|
+| NEW-1 GUI hold | **MET** | `p20`: the save at tick 20 with the mouse on the button gives `E_UNSUPPORTED` "a GUI control is held (DashButton)". `p21`: the action and key holds are still exact, both in a new session and in place; the mouse hold is refused. S1 (refusal off) is caught by T-SNAP-GUI. |
+| NEW-2 rollback from contact | **MET** | `p19b`: a load while touching Coin1 gives `E_SESSION`, and the next 40 ticks equal the run without the load (coin at 165 in both). S2 (rollback skips areas again) is caught by T-SNAP-AREAS. |
+| NEW-3 unknown level | **MET** | `p22`: level 3 gives `E_CHECK_FAILED` "…level 3.0; this build has levels 1 and 2" in 58 ms, rolled back; `time.step` works afterwards. S6 alone and S7 alone are not caught; S6+S7 together are caught, as the designer states. |
+| NEW-4 size bound | **MET** | `p16`: saves of 700, 800 and 1000 KB are refused in 3–5 ms ("larger than 524288 bytes"); `big_events` is refused with "3068787 bytes, more than one answer carries (900000)"; 500 KB is ok. S3 is caught by T-SNAP-BOUNDS. |
+| NEW-5 controls | **MET** | `p26`: `time.resume` sent 0–50 ms into a load gives `E_SESSION`, every load is exact, and the session stays at tick 30. S4 is caught by T-SNAP-CONTROLS. |
+| NEW-6 stale lock | **NOT MET** | See below. |
+| NEW-7 process test | **MET** | R6c (no lock, copy instead of link) is now caught by T-SNAP-PROCESSES. |
+| NEW-8 order | **MET** | `p23`: an unsorted pending list loads with `exact: true`. S5 (no sort) is caught by T-SNAP-COMPARE. |
+| NEW-9 untested guards | **PARTIALLY** | See below. |
+| NEW-10 60 s bound | **PARTIALLY** | See below. |
+| NEW-11 cost stated | **MET** | `SNAPSHOTS.md` §6 says "~57 ms per load on the reference". |
+| NEW-12 `replay.seek` | **MET** | `replay/commands.mjs:202-203`: `clock.set` first, then `applyCheckpoint` under `port.exclusive`. `replay13` passes 13/13. |
+
+### NEW-6: a stale lock is still broken by two writers at once
+
+Probe `p17b`/`p17c`: a dead writer's lock is planted, then two overwriters race, over 450 trials.
+
+| Outcome | Trials |
+|---|---|
+| Both writers answer ok, but one checkpoint is in neither the file nor the backup (a silent lost write) | 4 |
+| One writer fails with `E_RUNTIME` ENOENT | 1 |
+
+The rename does not stop the race (`snapshots.mjs:48-50`):
+1. Writer B judges the lock stale from the content it read earlier.
+2. Writer A has meanwhile broken it and taken a fresh lock.
+3. B's `renameSync(lock, mine)` then renames A's fresh lock away, and both writers proceed.
+
+No test plants a stale lock, so this path is never exercised. For comparison, at `c2749440` my probe gave
+2 errors and 0 silent losses in 200 writes. The rewrite replaced reported errors with silent losses.
+
+Fix: after the rename, read `mine` and check it is the lock judged stale (pid, time and a nonce); if it is
+not, the lock was fresh and must be put back. Add a stale-lock race to T-SNAP-PROCESSES.
+
+### NEW-9: two of the three guards are still untested
+
+R10 (the private-folder check removed) is caught by T-SNAP-EDGES. Two mutations still pass T-SNAP-EDGES:
+
+| Mutation | Why the test misses it |
+|---|---|
+| R13, the `_env_frames_left` refusal removed | the test also accepts "held: focus", and the focus hold still refuses |
+| R9, `_ok(…, full := true)` | its short-float check uses a value that is short at either precision |
+
+Under R9, my `p13` gives `notice_alpha` 0.7999999999999999, against 0.8 with the commit as built.
+
+### NEW-10: a timed-out load is still applied later
+
+The steps are bounded (10 + 20 + 10 + 15 s), but the wait in the session queue is not.
+
+Probe `p28`: a `snapshot.load` queued behind a 4-million-tick `time.advance`.
+- The load answers `E_TIMEOUT` at 60,003 ms, with `handler_stopped: false`.
+- The advance ends at 91.8 s.
+- The checkpoint is then applied anyway: the tick goes from 4,000,010 to 10.
+
+A command reported as failed takes effect about 30 s after its answer. `SNAPSHOTS.md` §6 says "it answers
+inside its 60 s". This existed at `c2749440` and is not fixed.
+
+Fix: check the command's signal or deadline when the exclusive section starts, and apply nothing after
+the answer has gone.
+
+## What the corrections broke or left stale
+
+- **L-5 is reverted on purpose.** A rewind from a contact state is refused again: from the closed exit,
+  `snapshot.load` gives `E_SESSION` (`p8`). `SNAPSHOTS.md` §3 states it.
+- **NEW-6.** The rewrite did not fix the race, and silent lost writes now appear (above).
+- **Stale documentation:**
+  - `SNAPSHOTS.md:16` still says "the saves, at most 1 MiB" (the bound is now 512 KB);
+  - §4 says "only one rename succeeds" (false, above);
+  - §6 says the load "answers inside its 60 s" (false when queued, above).
+- **An M-3 residual remains (low).** A pending action input without `action` passes the schema and the
+  runner's check, and is silently dropped at its tick, with `exact: true` (`p23`).
+- **New generality gaps (low, not the reference).** `_held_controls` skips toggle buttons and
+  non-`BaseButton` controls such as `TouchScreenButton`, and stops after 4096 nodes.
+
+## Still holding
+
+The first review's failures stay fixed (`p1`, `p12`, `p4`, `p5`, `p9`, `p15`):
+- contact checkpoints: first difference −1 at all four, both in a new session and in place;
+- no phantom pickup;
+- held action and key edges;
+- the step race;
+- timeline cursors;
+- bullets.
+
+## Mutations
+
+Each mutation was reverted with `git checkout`; the tree was clean after each batch. No probe ran from the
+worktree while a mutation was applied. The host load during the batch was 4.4–5.0, from the other run.
+
+| Result | Mutations |
+|---|---|
+| **Caught (8)** | S1, S2, S3, S4, S5, S6+S7 together, R6c, R10 |
+| **Not caught, as expected** | S6 alone and S7 alone (each guard covers the other); R6 and R6b (single store protections) |
+| **Not caught, gaps** | R9, R13 (NEW-9) |
+
+SHA-256 of the report file: `3b34ea006c3cac2bc48e514e8f66ab5bb72e2a88f59b4de556160777c1b87a50` (archive `~/Workspace/gamo-studio-artifacts/step12/delta2/DELTA2.md`).

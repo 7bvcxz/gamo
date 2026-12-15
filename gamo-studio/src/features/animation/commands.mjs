@@ -29,16 +29,21 @@ const PT = { type: 'array', minItems: 2, maxItems: 2, items: PX };
 const RECT = { type: 'array', minItems: 4, maxItems: 4, items: { type: 'integer', minimum: 0, maximum: 16384, 'x-unit': 'texels' } };
 const FRAME = obj({ sprite: { type: 'string', maxLength: 128, description: 'a sprite of the manifest (its rect, anchor, chest)' }, rect: RECT, anchor: { ...PT, description: 'the ground anchor: the feet line (y) and the cell\'s placement x' },
   chest: { ...PT, description: 'a visual landmark (Corn\'s chest pocket)' }, grip: { ...PT, description: 'where the hand holds a tool' }, duration_ticks: { type: 'integer', minimum: 1, maximum: 6000, 'x-unit': 'ticks' } });
-const EXCEPTION = obj({ frame: { type: 'string', maxLength: 128 }, check: { enum: ['anchor', 'scale', 'discontinuity', 'flicker', 'chest', 'chest_drift', 'grip', 'annotation'] }, reason: { type: 'string', minLength: 8, maxLength: 300, description: 'the declared pose or occlusion: kept in every report' } }, ['frame', 'check', 'reason']);
+const EXCEPTION = obj({ frame: { type: 'string', maxLength: 128 }, check: { enum: ['anchor', 'scale', 'discontinuity', 'flicker', 'chest', 'chest_drift', 'grip', 'annotation', 'turn'] }, reason: { type: 'string', minLength: 8, maxLength: 300, description: 'the declared pose or occlusion: kept in every report' },
+  max: { type: 'number', minimum: 0, maximum: 4096, 'x-unit': 'texels', description: 'the largest deviation the exception excuses (a 2 px lean does not excuse a 30 px jump)' } }, ['frame', 'check', 'reason', 'max']);
 const SPEC = obj({
   anchor_tolerance: { type: 'number', minimum: 0, maximum: 64, 'x-unit': 'texels' }, anchor_axes: { enum: ['y', 'xy'] }, height_tolerance: { type: 'number', minimum: 0, maximum: 1, 'x-unit': 'ratio' },
   bob: { type: 'number', minimum: 0, maximum: 256, 'x-unit': 'texels', description: 'how far the body may move against the draw anchor between frames (declared motion: a walk bounces)' },
   flicker: { type: 'number', minimum: 0, maximum: 1, 'x-unit': 'ratio', description: 'a still clip: the share of pixels allowed to change between frames' },
   chest_drift: { type: 'number', minimum: 0, maximum: 256, 'x-unit': 'texels' }, annotation_uncertainty: { type: 'number', minimum: 0, maximum: 64, 'x-unit': 'texels' },
-  exceptions: { type: 'array', maxItems: 256, items: EXCEPTION } });
+  turn_jump: { type: 'number', minimum: 0, maximum: 4096, 'x-unit': 'texels', description: 'how far the feet may move when the clip is drawn the other way (default: twice the anchor tolerance); more needs turn_reason' },
+  turn_reason: { type: 'string', minLength: 8, maxLength: 300, description: 'why the game tolerates that turn jump (e.g. it blends turns)' },
+  exceptions: { type: 'array', maxItems: 256, items: EXCEPTION },
+  loop: { type: 'boolean', description: 'check the seam from the last frame back to the first (a validation may ask it of a clip defined one-shot)' } });
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const stamp = () => `${new Date().toISOString().replace(/[-:.]/g, '').slice(0, 15)}-${process.hrtime.bigint() % 1000000n}`;
 const CHROMA = [0, 255, 0]; const MARKER = [255, 0, 255];
+const MATCH_MAX = 24;   // mean RGB difference (of 765) at which a drawn picture still IS a frame (filtering, rounding); beyond: no frame
 
 const clipFile = (home, project, clip) => path.join(home, 'animations', project, `${clip}.json`);
 function file(p, home, ext) {
@@ -66,15 +71,17 @@ export function register(reg) {
   reg.register({ ...common, id: 'animation.define', version: '1.0.0', stateful: false, session: 'none', summary: 'Define a clip over an atlas: kind, the art\'s facing, frames with durations in game ticks, ground/draw anchors, chest and grip points, a tool, residual limits',
     side_effect: 'capture', timeout_ms: 20000, idempotent: true,
     input: obj({ project: PROJECT, clip: CLIP, kind: { enum: ['idle', 'walk', 'action', 'transition'] }, facing: { enum: ['left', 'right'], description: 'which way the art faces: the other direction is drawn as its mirror (a proxy), never assumed' },
+      facing_source: { type: 'string', minLength: 8, maxLength: 300, description: 'where the facing is known from (the game code that flips it, the art brief): pixels cannot tell which way a body faces' },
       atlas: PATH, manifest: { ...PATH, description: 'a manifest JSON whose sprites carry rect, anchor, chest (Quadrillion Corn\'s; a Studio atlas.json)' },
       frames: { type: 'array', minItems: 1, maxItems: 512, items: FRAME }, loop: { type: 'boolean', description: 'default: true except for a transition and an action' },
       register: obj({ landmark: { enum: ['chest'] }, canonical: { ...PT, description: 'where the landmark is held in every frame (default: the manifest\'s runtime.chest_canonical)' } }, ['landmark']),
       next: { ...CLIP, description: 'the clip that follows (a transition\'s target): animation.validate checks the seam' }, spec: SPEC, overwrite: { type: 'boolean' },
-      tool: obj({ path: PATH, rect: RECT, grip: PT }, ['path', 'rect', 'grip']) }, ['project', 'clip', 'kind', 'facing', 'atlas', 'frames']),
+      tool: obj({ path: PATH, rect: RECT, grip: PT }, ['path', 'rect', 'grip']) }, ['project', 'clip', 'kind', 'facing', 'facing_source', 'atlas', 'frames']),
     output: { type: 'object', required: ['clip', 'frames'], properties: { clip: { type: 'string' }, frames: { type: 'integer', 'x-unit': 'frames' }, ticks: { type: 'integer', 'x-unit': 'ticks' }, atlas_sha256: { type: 'string' }, registered: { type: ['string', 'null'] } } },
-    examples: [{ input: { project: 'quadrillion-corn', clip: 'idle', kind: 'idle', facing: 'left', atlas: 'quadrillion-corn/assets/art/character.png', manifest: 'quadrillion-corn/assets/art/manifest.json', frames: [{ sprite: 'char/idle_0', duration_ticks: 20 }] } }],
+    examples: [{ input: { project: 'quadrillion-corn', clip: 'idle', kind: 'idle', facing: 'left', facing_source: 'WorldView.gd flips the sprite when facing right', atlas: 'quadrillion-corn/assets/art/character.png', manifest: 'quadrillion-corn/assets/art/manifest.json', frames: [{ sprite: 'char/idle_0', duration_ticks: 20 }] } }],
   }, (inp, ctx) => {
     const home = homeOf(ctx); const f = clipFile(home, inp.project, inp.clip);
+    if (inp.spec?.turn_jump !== undefined && inp.spec.turn_jump > 2 * (inp.spec.anchor_tolerance ?? 2) && !inp.spec.turn_reason) throw new StudioError('E_SCHEMA', `a turn jump of ${inp.spec.turn_jump} texels needs its reason (spec.turn_reason)`);
     if (fs.existsSync(f) && !inp.overwrite) throw new StudioError('E_SCHEMA', `clip ${inp.clip} exists (overwrite: true replaces it)`);
     const atlas = file(inp.atlas, home, '.png'); const man = inp.manifest ? JSON.parse(fs.readFileSync(file(inp.manifest, home, '.json'), 'utf8')) : null;
     const sprites = man ? (Array.isArray(man.sprites) ? Object.fromEntries(man.sprites.map((s) => [s.id ?? s.name, s])) : man.sprites ?? {}) : {};
@@ -97,7 +104,7 @@ export function register(reg) {
     for (const e of inp.spec?.exceptions ?? []) if (!names.has(e.frame)) throw new StudioError('E_SCHEMA', `exception for ${e.frame}: the clip has no such frame`);
     const loop = inp.loop ?? !['transition', 'action'].includes(inp.kind);
     const toolFile = inp.tool ? file(inp.tool.path, home, '.png') : null;
-    const doc = { format: 'gamo-studio-animation', format_version: 1, clip: inp.clip, project: inp.project, kind: inp.kind, facing: inp.facing, loop, next: inp.next ?? null,
+    const doc = { format: 'gamo-studio-animation', format_version: 1, clip: inp.clip, project: inp.project, kind: inp.kind, facing: inp.facing, facing_source: inp.facing_source, loop, next: inp.next ?? null,
       atlas: { path: stored(home, atlas), sha256: sha(fs.readFileSync(atlas)), size: [img.w, img.h] }, register: inp.register ? { landmark: 'chest', canonical } : null, frames, spec: inp.spec ?? {},
       tool: toolFile ? { path: stored(home, toolFile), sha256: sha(fs.readFileSync(toolFile)), rect: inp.tool.rect, grip: inp.tool.grip } : null };
     fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, `${JSON.stringify(doc, null, 1)}\n`);
@@ -142,91 +149,189 @@ export function register(reg) {
 
   reg.register({ ...common, id: 'animation.play', version: '1.0.0', stateful: true, session: 'required', summary: 'Play a clip in a rendered session above the game, frame by frame on game ticks (the engine draws it); the other direction as a mirror about the draw anchor; a tool on its grip',
     side_effect: 'capture', timeout_ms: 20000, idempotent: false, errors: [...common.errors, 'E_SESSION', 'E_RUNTIME'], input: obj(PLAY, ['session', 'project', 'clip']),
-    output: { type: 'object', required: ['start_tick', 'drawn_as'], properties: { start_tick: { type: 'string' }, frames: { type: 'integer', 'x-unit': 'frames' }, drawn_as: { type: 'string' } } },
+    output: { type: 'object', required: ['id', 'start_tick', 'drawn_as'], properties: { id: { type: 'integer', 'x-unit': 'clip id', description: 'animation.stop takes it off' }, start_tick: { type: 'string' }, frames: { type: 'integer', 'x-unit': 'frames' }, drawn_as: { type: 'string' } } },
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', project: 'quadrillion-corn', clip: 'idle', at: [320, 300], scale: 0.5, face: 'right' } }],
   }, async (inp, ctx) => {
     const home = homeOf(ctx); const { c, atlasFile, tool } = loadClip(home, inp.project, inp.clip); const port = sessionPort(ctx);
     const t = Number((await port.request(inp.session, 'clock.state')).tick);
     const r = await port.request(inp.session, 'preview.animation', playArgs(c, atlasFile, tool, inp, t + 1), { mutation: true }); const res = r.result ?? r;
-    return withMeta({ start_tick: res.start_tick, frames: res.frames, drawn_as: (inp.face ?? c.facing) === c.facing ? `the art (${c.facing})` : `a mirror of the ${c.facing}-facing art about the draw anchor` }, { session: inp.session });
+    return withMeta({ id: res.id, start_tick: res.start_tick, frames: res.frames, drawn_as: (inp.face ?? c.facing) === c.facing ? `the art (${c.facing})` : `a mirror of the ${c.facing}-facing art about the draw anchor` }, { session: inp.session });
   });
 
-  reg.register({ ...common, id: 'animation.capture', version: '1.0.0', stateful: true, session: 'required', summary: 'Play a clip in the engine and capture it one tick a frame (≥10, full cycle): each rendered frame measured — feet, height, facing, frame shown, grip — against the clip and the engine trace',
+  reg.register({ ...common, id: 'animation.stop', version: '1.0.0', stateful: true, session: 'required', summary: 'Take a played clip off the screen (its id from animation.play), or every clip Studio plays in the session',
+    side_effect: 'capture', timeout_ms: 10000, idempotent: true, errors: [...common.errors, 'E_SESSION', 'E_RUNTIME'], input: obj({ session: SID, id: { type: 'integer', minimum: 1, 'x-unit': 'clip id', description: 'the clip animation.play answered; omitted: all' } }, ['session']),
+    output: { type: 'object', required: ['removed'], properties: { removed: { type: 'integer', 'x-unit': 'clips' } } }, examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', id: 1 } }],
+  }, async (inp, ctx) => { const r = await sessionPort(ctx).request(inp.session, 'preview.remove', { id: inp.id ?? -1 }, { mutation: true }); return withMeta({ removed: (r.result ?? r).removed }, { session: inp.session }); });
+
+  reg.register({ ...common, id: 'animation.capture', version: '1.1.0', stateful: true, session: 'required', summary: 'Play a clip in the engine, one tick a frame (≥10, a full cycle): each frame measured — feet, height, frame and facing (pixels vs reference renders), grip — against the clip and the engine trace',
     side_effect: 'capture', timeout_ms: 600000, cancellable: false, idempotent: false, artifacts: ['frame', 'sheet', 'video', 'manifest'], errors: [...common.errors, 'E_SESSION', 'E_RUNTIME'],
     input: obj({ ...PLAY, ticks: { type: 'integer', minimum: 1, maximum: 600, 'x-unit': 'ticks', description: 'ticks to capture, one rendered frame each (default: one full cycle, at least 10)' },
       slow_fps: { type: 'integer', minimum: 1, maximum: 60, 'x-unit': 'frames per second', description: 'the slow-motion file\'s rate (one frame a tick; default 6): needs ffmpeg, else the frames and the sheet only' } }, ['session', 'project', 'clip']),
-    output: { type: 'object', required: ['ok', 'frames', 'tolerance'], properties: { ok: { type: 'boolean' }, frames: { type: 'array', items: { type: 'object' } }, residual_max: { type: 'number', 'x-unit': 'image pixels' }, grip_max: { type: ['number', 'null'], 'x-unit': 'image pixels' },
-      tolerance: { type: 'number', 'x-unit': 'image pixels' }, tolerance_from: { type: 'string' }, phases_ok: { type: 'boolean' }, facing_ok: { type: ['boolean', 'null'] }, consecutive: { type: 'boolean' }, dir: { type: 'string' }, sheet: { type: 'string' }, video: { type: ['string', 'null'] }, manifest: { type: 'string' } } },
+    output: { type: 'object', required: ['ok', 'frames', 'tolerance'], properties: { ok: { type: 'boolean' }, frames: { type: 'array', items: { type: 'object' } }, residual_max: { type: ['number', 'null'], 'x-unit': 'image pixels' }, grip_max: { type: ['number', 'null'], 'x-unit': 'image pixels' },
+      tolerance: { type: 'number', 'x-unit': 'image pixels' }, tolerance_from: { type: 'string' }, phases_ok: { type: 'boolean' }, facing_ok: { type: ['boolean', 'null'] }, identified: { type: 'integer', 'x-unit': 'frames' }, consecutive: { type: 'boolean' }, dir: { type: 'string' }, sheet: { type: 'string' }, references: { type: 'string' }, video: { type: ['string', 'null'] }, manifest: { type: 'string' } } },
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', project: 'quadrillion-corn', clip: 'idle', ticks: 12, at: [320, 300], scale: 0.5, face: 'right' } }],
   }, async (inp, ctx) => {
     const home = homeOf(ctx); const { c, img, atlasFile, tool } = loadClip(home, inp.project, inp.clip); const port = sessionPort(ctx); const runDir = port.runDir(inp.session); checkBudget(runDir);
-    const scale = inp.scale ?? 1; const at = inp.at ?? [320, 300]; const mirror = (inp.face ?? c.facing) !== c.facing; const sx = mirror ? -1 : 1; const withTool = !!(tool && inp.with_tool !== false);
+    const scale = inp.scale ?? 1; const at = inp.at ?? [320, 300]; const asked = inp.face ?? c.facing; const mirror = asked !== c.facing; const sx = mirror ? -1 : 1; const withTool = !!(tool && inp.with_tool !== false);
     // a flat backdrop under the clip: the clip is what differs from it, whatever the game draws behind
     const maxW = Math.max(...c.frames.map((f) => f.rect[2])); const maxH = Math.max(...c.frames.map((f) => f.rect[3])); const pad = 8;
     const bx = Math.floor(at[0] - maxW * scale - pad); const by = Math.floor(at[1] - maxH * scale * 1.2 - pad); const bw = Math.ceil(2 * maxW * scale + 2 * pad); const bh = Math.ceil(maxH * scale * 2.4 + 2 * pad);
-    const t0 = Number((await port.request(inp.session, 'clock.state')).tick); const start = t0 + 1;
-    const pr = await port.request(inp.session, 'preview.animation', playArgs(c, atlasFile, tool, inp, start, { rect: [bx, by, bw, bh], color: CHROMA }), { mutation: true }); const st = (pr.result ?? pr).stretch[0];
+    const backdrop = { rect: [bx, by, bw, bh], color: CHROMA };
+    const shot = async (what) => { const e = await ctx.invoke('capture.screenshot', { session: inp.session, scenario: `animation ${inp.clip} ${what}` }); if (!e.ok) throw new StudioError(e.error.code, `capture: ${e.error.message}`, e.error.details); return e.result; };
     const durations = c.frames.map((f) => f.duration_ticks); const cycle = durations.reduce((a, b) => a + b, 0); const n = inp.ticks ?? Math.max(10, cycle);
     const cells = c.frames.map((f) => { const cell = crop(img, f.rect); const body = bodyOf(cell); return { f, body, profile: body ? columnProfile(cell, body.content) : null }; });
-    // the residual limit, derived from the clip's own spec: its anchor tolerance in texels at the draw scale and the
-    // window's stretch, plus one image pixel of filtering
-    const tol = Number((Math.max(1, (c.spec.anchor_tolerance ?? 2) * scale * st) + 1).toFixed(2));
-    const box = [Math.max(0, Math.floor(bx * st)), Math.max(0, Math.floor(by * st)), Math.ceil(bw * st), Math.ceil(bh * st)];
-    const dir = path.join(runDir, 'artifacts', 'animation', `${inp.clip}-${stamp()}`); fs.mkdirSync(path.join(dir, 'frames'), { recursive: true });
-    const frames = []; const files = [];
+    const dir = path.join(runDir, 'artifacts', 'animation', `${inp.clip}-${stamp()}`); fs.mkdirSync(path.join(dir, 'frames'), { recursive: true }); fs.mkdirSync(path.join(dir, 'references'));
+    const mine = []; let st = 1; let box = null; const refs = []; const frames = []; const files = [];
+    const remove = async () => { for (const id of mine.splice(0)) await port.request(inp.session, 'preview.remove', { id }, { mutation: true }).catch(() => {}); };
     try {
+      // the references: every frame drawn still, as asked and the other way, by the same engine; what a tick shows is the
+      // reference it equals in its pixels (never a formula: Step 16 review)
+      for (const face of [false, true]) for (let k = 0; k < c.frames.length; k++) {
+        const pr = await port.request(inp.session, 'preview.animation', { ...playArgs(c, atlasFile, tool, { ...inp, face: face ? (asked === 'left' ? 'right' : 'left') : asked }, 0, backdrop), hold: k }, { mutation: true });
+        const r = pr.result ?? pr; mine.push(r.id); st = r.stretch[0];
+        const sh = await shot(`reference ${k}${face ? ' turned' : ''}`); const pic = decodePng(fs.readFileSync(path.join(runDir, sh.path)));
+        if (!box) { box = [Math.max(0, Math.floor(bx * st)), Math.max(0, Math.floor(by * st)), 0, 0]; box[2] = Math.min(Math.ceil(bw * st), pic.w - box[0]); box[3] = Math.min(Math.ceil(bh * st), pic.h - box[1]); if (box[2] <= 0 || box[3] <= 0) throw new StudioError('E_SCHEMA', `the clip at ${at} is outside the ${pic.w}x${pic.h} picture`); }
+        const cr = crop(pic, box); const rf = path.join(dir, 'references', `${face ? 'turned' : 'asked'}-${k}.png`); fs.writeFileSync(rf, encodePng(cr));
+        refs.push({ frame: k, turned: face, img: cr, path: rf }); await remove();
+      }
+      const t0 = Number((await port.request(inp.session, 'clock.state')).tick); const start = t0 + 1;
+      const pr = await port.request(inp.session, 'preview.animation', playArgs(c, atlasFile, tool, inp, start, backdrop), { mutation: true }); mine.push((pr.result ?? pr).id);
       for (let i = 0; i < n; i++) {
         await port.request(inp.session, 'clock.advance', { ticks: 1 }, { mutation: true, timeoutMs: 30000 });
-        const shot = await ctx.invoke('capture.screenshot', { session: inp.session, scenario: `animation ${inp.clip} ${mirror ? 'mirrored' : 'source'}` });
-        if (!shot.ok) throw new StudioError(shot.error.code, `capture: ${shot.error.message}`, shot.error.details);
-        const trace = (await port.request(inp.session, 'preview.state')).animations?.at(-1) ?? null;
-        const pic = decodePng(fs.readFileSync(path.join(runDir, shot.result.path)));
-        if (i === 0) { box[2] = Math.min(box[2], pic.w - box[0]); box[3] = Math.min(box[3], pic.h - box[1]); if (box[2] <= 0 || box[3] <= 0) throw new StudioError('E_SCHEMA', `the clip at ${at} is outside the ${pic.w}x${pic.h} picture`); }
-        const k = phaseAt(Number(shot.result.tick), start, durations, c.loop); const { f: fr, body, profile } = cells[k];
+        const sh = await shot(mirror ? 'mirrored' : 'source');
+        const trace = ((await port.request(inp.session, 'preview.state')).animations ?? []).find((a) => a.id === mine.at(-1)) ?? null;
+        const pic = decodePng(fs.readFileSync(path.join(runDir, sh.path))); const cr = crop(pic, box);
+        const k = phaseAt(Number(sh.tick), start, durations, c.loop); const { f: fr, body, profile } = cells[k];
         const m = measure(pic, box, withTool);
-        // where the clip puts the feet: the draw anchor on `at`, the cell's own offsets mirrored about it
         const exp = { feet: [(at[0] + sx * (body.feet[0] - fr.draw_anchor[0]) * scale) * st, (at[1] + (body.feet[1] - fr.draw_anchor[1]) * scale) * st], height: body.height * scale * st };
         const res = m.body ? { feet: [m.body.feet[0] - exp.feet[0], m.body.feet[1] - exp.feet[1]], height: withTool ? null : m.body.height - exp.height } : null;
         const residual = res ? Math.max(Math.abs(res.feet[0]), Math.abs(res.feet[1]), Math.abs(res.height ?? 0)) : Infinity;
-        // which frame the pixels show: the frame whose expected height and feet are nearest (null when frames are alike)
-        let shown = null;
-        if (m.body && !withTool) {
-          const d = cells.map((x) => Math.hypot(x.body.height * scale * st - m.body.height, (at[0] + sx * (x.body.feet[0] - x.f.draw_anchor[0]) * scale) * st - m.body.feet[0]));
-          const order = d.map((v, j) => [v, j]).sort((a, b) => a[0] - b[0]); shown = order.length > 1 && order[1][0] - order[0][0] < 1 ? null : order[0][1];
-        }
-        const face = m.body && !withTool ? facing(columnProfile(pic, m.body.box, 64, { mask: m.mask }), profile) : null;
+        // which reference the picture is: the frame shown and the way it faces, from the pixels
+        const sads = refs.map((r) => ({ r, d: sad(cr, r.img) })).sort((a, b) => a.d - b.d);
+        const best = sads[0]; const twin = sads.find((x) => x.r !== best.r && x.d - best.d <= Math.max(1, best.d * 0.02));
+        const same = twin && twin.r.frame === best.r.frame;   // the turned reference equals the asked one: a symmetric body
+        const none = best.d > MATCH_MAX;                      // a picture no reference is: something else was drawn
+        const shown = none ? -1 : twin && !same ? null : best.r.frame; const facing = none || twin ? null : (best.r.turned ? 'turned' : 'asked');
+        const face = m.body && !withTool ? facing2(pic, m, profile) : null;
         let grip = null;
         if (withTool && fr.grip) {
           const want = [(at[0] + sx * (fr.grip[0] - fr.draw_anchor[0]) * scale) * st, (at[1] + (fr.grip[1] - fr.draw_anchor[1]) * scale) * st];
           grip = { measured: m.marker, expected: want.map((v) => Number(v.toFixed(2))), residual: m.marker ? Number(Math.hypot(m.marker[0] - want[0], m.marker[1] - want[1]).toFixed(2)) : null };
         }
-        const out = path.join(dir, 'frames', `tick-${shot.result.tick}.png`); fs.writeFileSync(out, encodePng(crop(pic, box))); files.push(out);
-        frames.push({ tick: shot.result.tick, frame: shot.result.frame, phase: k, frame_name: fr.name, engine: trace, phase_matches_engine: trace ? trace.phase === k : null, shown_by_pixels: shown,
+        const out = path.join(dir, 'frames', `tick-${sh.tick}.png`); fs.writeFileSync(out, encodePng(cr)); files.push(out);
+        frames.push({ tick: sh.tick, frame: sh.frame, phase: k, frame_name: fr.name, engine: trace, drawn_frame: trace?.drawn_frame ?? null, shown_by_pixels: shown, facing_by_pixels: facing, pixel_distance: best.d,
           measured: m.body ? { feet: m.body.feet.map((v) => Number(v.toFixed(2))), height: m.body.height, box: m.body.box } : null, expected: { feet: exp.feet.map((v) => Number(v.toFixed(2))), height: Number(exp.height.toFixed(2)) },
           residual: Number.isFinite(residual) ? Number(residual.toFixed(2)) : null, facing: face, grip, path: path.relative(runDir, out).split(path.sep).join('/') });
       }
-    } finally { await port.request(inp.session, 'preview.clear', {}, { mutation: true }).catch(() => {}); }
-    const sheetFile = path.join(dir, 'sheet.png'); const sh = contactSheet(files, { columns: Math.min(12, files.length), gap: 2 }); fs.writeFileSync(sheetFile, sh.png);
+    } finally { await remove(); }
+    const sheetFile = path.join(dir, 'sheet.png'); fs.writeFileSync(sheetFile, contactSheet(files, { columns: Math.min(12, files.length), gap: 2 }).png);
+    const refSheet = path.join(dir, 'references.png'); fs.writeFileSync(refSheet, contactSheet(refs.map((r) => r.path), { columns: c.frames.length, gap: 2 }).png);
     let video = null; const ff = findFfmpeg();
     if (ff?.codecs.apng) {
       fs.mkdirSync(path.join(dir, 'seq')); files.forEach((f, i) => fs.copyFileSync(f, path.join(dir, 'seq', `f-${String(i).padStart(6, '0')}.png`)));
       const vf = path.join(dir, 'slow.apng'); const r = spawnSync(ff.path, ['-hide_banner', '-loglevel', 'error', '-framerate', String(inp.slow_fps ?? 6), '-i', path.join(dir, 'seq', 'f-%06d.png'), ...VIDEO_CODECS.apng.args, '-f', 'apng', vf], { encoding: 'utf8', timeout: 120000 });
       fs.rmSync(path.join(dir, 'seq'), { recursive: true, force: true }); if (r.status === 0) video = vf;
     }
+    // the limit, from the clip's own spec: its anchor tolerance in texels at this scale and stretch, plus half an image pixel of rasterisation
+    const tol = Number((Math.max(0.5, (c.spec.anchor_tolerance ?? 2) * scale * st) + 0.5).toFixed(2));
     const residualMax = Math.max(...frames.map((x) => x.residual ?? Infinity)); const grips = frames.filter((x) => x.grip); const gripMax = grips.length ? Math.max(...grips.map((x) => x.grip.residual ?? Infinity)) : null;
-    const phasesOk = frames.every((x) => x.phase_matches_engine !== false && (x.shown_by_pixels === null || x.shown_by_pixels === x.phase));
-    const faces = frames.filter((x) => x.facing?.facing); const facingOk = faces.length ? faces.every((x) => x.facing.facing === (mirror ? 'mirrored' : 'same')) : null;
+    // the frame shown: the engine's sprite carries it (its region) AND the pixels are its reference; a picture equal to two
+    // frames' references (identical frames) identifies nothing and is counted apart, never as a pass
+    const identified = frames.filter((x) => x.shown_by_pixels !== null).length;
+    const phasesOk = frames.every((x) => x.drawn_frame === x.phase && (x.shown_by_pixels === null || x.shown_by_pixels === x.phase)) && identified >= Math.ceil(frames.length / 2);
+    const faced = frames.filter((x) => x.facing_by_pixels); const facingOk = faced.length ? faced.every((x) => x.facing_by_pixels === 'asked') && frames.filter((x) => x.facing?.facing).every((x) => x.facing.facing === (mirror ? 'mirrored' : 'same')) : null;
     const ticks = frames.map((x) => Number(x.tick)); const consecutive = ticks.every((t, i) => i === 0 || t === ticks[i - 1] + 1);
     const ok = residualMax <= tol && (gripMax === null || gripMax <= tol) && phasesOk && facingOk !== false && consecutive;
-    const rel = (p) => path.relative(runDir, p).split(path.sep).join('/');
-    const manifest = path.join(dir, 'animation.json'); const runId = path.basename(runDir);
-    fs.writeFileSync(manifest, `${JSON.stringify({ format: 'gamo-studio-animation-capture', format_version: 1, clip: inp.clip, project: inp.project, kind: c.kind, facing: c.facing, shown: inp.face ?? c.facing, mirrored: mirror, rule: inp.rule ?? 'anchor', scale, at, stretch: st, start_tick: String(start), durations, box, tolerance: tol, ok, frames,
-      artifacts: [...files.map((f) => describeArtifact(f, { runDir, runId, kind: 'frame' })), describeArtifact(sheetFile, { runDir, runId, kind: 'sheet' }), ...(video ? [describeArtifact(video, { runDir, runId, kind: 'video' })] : [])] }, null, 1)}\n`);
-    return withMeta({ ok, frames, residual_max: Number.isFinite(residualMax) ? Number(residualMax.toFixed(2)) : null, grip_max: gripMax === null || !Number.isFinite(gripMax) ? gripMax === null ? null : Infinity : Number(gripMax.toFixed(2)), tolerance: tol,
-      tolerance_from: `anchor_tolerance ${c.spec.anchor_tolerance ?? 2} texels × scale ${scale} × stretch ${st} + 1 px of filtering`,
-      phases_ok: phasesOk, facing_ok: facingOk, consecutive, dir: rel(dir), sheet: rel(sheetFile), video: video ? rel(video) : null, manifest: rel(manifest) }, { session: inp.session });
+    const rel = (p) => path.relative(runDir, p).split(path.sep).join('/'); const runId = path.basename(runDir); const manifest = path.join(dir, 'animation.json');
+    fs.writeFileSync(manifest, `${JSON.stringify({ format: 'gamo-studio-animation-capture', format_version: 2, drawer: 'studio', clip: inp.clip, project: inp.project, kind: c.kind, facing: c.facing, shown: asked, mirrored: mirror, rule: inp.rule ?? 'anchor', scale, at, stretch: st, durations, box, tolerance: tol, ok, identified, frames,
+      artifacts: [...files.map((f) => describeArtifact(f, { runDir, runId, kind: 'frame' })), ...refs.map((r) => describeArtifact(r.path, { runDir, runId, kind: 'frame' })), describeArtifact(sheetFile, { runDir, runId, kind: 'sheet' }), describeArtifact(refSheet, { runDir, runId, kind: 'sheet' }), ...(video ? [describeArtifact(video, { runDir, runId, kind: 'video' })] : [])] }, null, 1)}\n`);
+    return withMeta({ ok, frames, residual_max: Number.isFinite(residualMax) ? Number(residualMax.toFixed(2)) : null, grip_max: gripMax === null ? null : Number.isFinite(gripMax) ? Number(gripMax.toFixed(2)) : null, tolerance: tol,
+      tolerance_from: `anchor_tolerance ${c.spec.anchor_tolerance ?? 2} texels × scale ${scale} × stretch ${st} + 0.5 px of rasterisation`, phases_ok: phasesOk, facing_ok: facingOk, identified, consecutive,
+      dir: rel(dir), sheet: rel(sheetFile), references: rel(refSheet), video: video ? rel(video) : null, manifest: rel(manifest) }, { session: inp.session });
+  });
+
+  reg.register({ ...common, id: 'animation.observe', version: '1.0.0', stateful: true, session: 'required', summary: 'Check the game\'s own animated sprite tick by tick: the frame the engine draws (its trace), its pixels against the clip\'s frames, its timing against the clip\'s ticks, where it is drawn',
+    side_effect: 'capture', timeout_ms: 600000, cancellable: false, idempotent: false, artifacts: ['frame', 'manifest'], errors: [...common.errors, 'E_SESSION', 'E_RUNTIME'],
+    input: obj({ session: SID, project: PROJECT, clip: CLIP, node: { type: 'string', pattern: '^[A-Za-z0-9_/.-]{1,200}$', description: 'the game\'s sprite node (its path in the scene, as the capture lists it)' },
+      origin_tick: { type: 'integer', minimum: 0, 'x-unit': 'ticks', description: 'the tick the game\'s animation counts from (its phase 0); default 0' },
+      entity: { type: 'string', maxLength: 128, description: 'the adapter entity whose x, y is the sprite\'s draw anchor in the world (default: none, the drawn rect is not placed)' },
+      ticks: { type: 'integer', minimum: 1, maximum: 600, 'x-unit': 'frames' }, natural: { type: 'boolean', description: 'capture the frames the screen shows at the session\'s speed (ticks apart at 10x/20x) instead of every tick' } }, ['session', 'project', 'clip', 'node']),
+    output: { type: 'object', required: ['ok', 'frames'], properties: { ok: { type: 'boolean' }, frames: { type: 'array', items: { type: 'object' } }, timing_ok: { type: 'boolean' }, pixels_ok: { type: 'boolean' }, placement_ok: { type: ['boolean', 'null'] }, ticks_per_frame: { type: ['object', 'null'] }, manifest: { type: 'string' } } },
+    examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', project: 'gamo-studio-reference-sandbox', clip: 'beacon', node: 'Beacon', entity: 'beacon', ticks: 40 } }],
+  }, async (inp, ctx) => {
+    const home = homeOf(ctx); const { c, img } = loadClip(home, inp.project, inp.clip); const port = sessionPort(ctx); const runDir = port.runDir(inp.session);
+    // tick by tick (the clock still between frames: the entity's place is the frame's), or the frames the screen shows at
+    // the session's speed (natural: ticks apart at 10x/20x; timing and pixels only)
+    const shots = [];
+    if (inp.natural) {
+      const e = await ctx.invoke('capture.frames', { session: inp.session, count: inp.ticks ?? 40, natural: true, scenario: `animation.observe ${inp.clip} on ${inp.node}` });
+      if (!e.ok) throw new StudioError(e.error.code, `capture: ${e.error.message}`, e.error.details);
+      for (const f of e.result.frames) shots.push({ f, entity: null }); shots.analysis = e.result.analysis;
+    } else {
+      for (let i = 0; i < (inp.ticks ?? 40); i++) {
+        await port.request(inp.session, 'clock.advance', { ticks: 1 }, { mutation: true, timeoutMs: 30000 });
+        const e = await ctx.invoke('capture.screenshot', { session: inp.session, scenario: `animation.observe ${inp.clip} on ${inp.node}` });
+        if (!e.ok) throw new StudioError(e.error.code, `capture: ${e.error.message}`, e.error.details);
+        const en = inp.entity ? await ctx.invoke('entity.inspect', { session: inp.session, id: inp.entity }) : null;
+        shots.push({ f: { ...e.result.metadata, path: e.result.path, tick: e.result.tick }, entity: en?.ok ? en.result.state : null });
+      }
+    }
+    const durations = c.frames.map((f) => f.duration_ticks); const origin = inp.origin_tick ?? 0; const frames = [];
+    const cellsImg = c.frames.map((f) => crop(img, f.rect));
+    for (const { f, entity } of shots) {
+      if (f.failed) { frames.push({ tick: f.tick, failed: true }); continue; }
+      const v = (f.visuals ?? []).find((x) => x.node === inp.node);
+      const k = phaseAt(Number(f.tick), origin, durations, c.loop);
+      if (!v || !v.rect) { frames.push({ tick: f.tick, phase: k, drawn: null, problem: `the game drew no ${inp.node}` }); continue; }
+      const pic = decodePng(fs.readFileSync(path.join(runDir, f.path)));
+      // the pixels inside the rect the engine drew the sprite in, matched against every frame of the clip (scaled to it)
+      const r = v.rect.map((x) => Math.round(x)); const x0 = Math.max(0, r[0]); const y0 = Math.max(0, r[1]);
+      const inside = crop(pic, [x0, y0, Math.max(1, Math.min(r[2], pic.w - x0)), Math.max(1, Math.min(r[3], pic.h - y0))]);
+      const d = cellsImg.map((ci, j) => ({ j, d: sadScaled(inside, ci) })).sort((a, b) => a.d - b.d);
+      // the nearest frame is only an answer when it really matches (mean RGB difference ≤ MATCH_MAX): a sprite drawn from
+      // another texture matches no frame (-1), never the least bad one
+      // a frame where something drawn later covers the sprite (the capture's covered_by) is no evidence of its pixels:
+      // reported, not judged
+      const covered = (v.covered_by ?? []).length > 0;
+      const byPixels = covered ? null : d[0].d > MATCH_MAX ? -1 : d.length > 1 && d[1].d - d[0].d <= Math.max(1, d[0].d * 0.02) ? null : d[0].j;
+      let placed = null;
+      if (entity) {
+        // where the clip says the cell is drawn: the entity's world position minus the frame's draw anchor, through the frame's transform
+        const fr = c.frames[k]; const m = f.world_to_image; const p = { x: m[0] * entity.x + m[2] * entity.y + m[4], y: m[1] * entity.x + m[3] * entity.y + m[5] };
+        const want = [p.x - fr.draw_anchor[0] * m[0], p.y - fr.draw_anchor[1] * m[3]];
+        placed = { drawn: [v.rect[0], v.rect[1]], expected: want.map((x) => Number(x.toFixed(2))), residual: Number(Math.hypot(v.rect[0] - want[0], v.rect[1] - want[1]).toFixed(2)) };
+      }
+      frames.push({ tick: f.tick, phase: k, drawn: v.frame, by_pixels: byPixels, pixel_distance: Number(d[0].d.toFixed(2)), texture: v.texture, rect: v.rect, placed, covered, covered_by: v.covered_by });
+    }
+    const seen = frames.filter((x) => !x.failed && x.drawn !== null);
+    const timingOk = seen.length > 0 && seen.every((x) => x.drawn === x.phase); const pixelsOk = seen.every((x) => x.by_pixels === null || x.by_pixels === x.drawn) && seen.filter((x) => x.by_pixels !== null).length >= Math.ceil(seen.length / 2);
+    const placedFrames = seen.filter((x) => x.placed); const placementOk = placedFrames.length ? placedFrames.every((x) => x.placed.residual <= 1.5) : null;
+    const ok = timingOk && pixelsOk && placementOk !== false && seen.length === frames.length;
+    void durations;
+    const manifest = path.join(runDir, 'artifacts', 'animation', `observe-${inp.clip}-${stamp()}.json`); fs.mkdirSync(path.dirname(manifest), { recursive: true });
+    fs.writeFileSync(manifest, `${JSON.stringify({ format: 'gamo-studio-animation-observe', format_version: 1, clip: inp.clip, node: inp.node, origin_tick: origin, durations, ok, timing_ok: timingOk, pixels_ok: pixelsOk, placement_ok: placementOk, frames }, null, 1)}\n`);
+    const tpf = shots.analysis?.ticks_per_frame ?? null;
+    return withMeta({ ok, frames, timing_ok: timingOk, pixels_ok: pixelsOk, placement_ok: placementOk, ticks_per_frame: tpf, manifest: path.relative(runDir, manifest).split(path.sep).join('/') }, { session: inp.session });
   });
 }
+
+/** Mean absolute difference of two pictures of one size (RGB). */
+function sad(a, b) {
+  if (a.w !== b.w || a.h !== b.h) return Infinity; let d = 0;
+  for (let i = 0; i < a.w * a.h; i++) { const o = i * 4; d += Math.abs(a.px[o] - b.px[o]) + Math.abs(a.px[o + 1] - b.px[o + 1]) + Math.abs(a.px[o + 2] - b.px[o + 2]); }
+  return d / (a.w * a.h);
+}
+/** The difference of a drawn sprite and a source cell, the cell sampled (nearest) at the drawn size; transparent cell pixels are not compared. */
+function sadScaled(drawn, cell) {
+  let d = 0; let n = 0;
+  for (let y = 0; y < drawn.h; y++) for (let x = 0; x < drawn.w; x++) {
+    const cx = Math.min(cell.w - 1, Math.floor((x + 0.5) * cell.w / drawn.w)); const cy = Math.min(cell.h - 1, Math.floor((y + 0.5) * cell.h / drawn.h)); const co = (cy * cell.w + cx) * 4;
+    if (cell.px[co + 3] < 128) continue; const o = (y * drawn.w + x) * 4; d += Math.abs(drawn.px[o] - cell.px[co]) + Math.abs(drawn.px[o + 1] - cell.px[co + 1]) + Math.abs(drawn.px[o + 2] - cell.px[co + 2]); n++;
+  }
+  return n ? d / n : Infinity;
+}
+/** The silhouette facing of a measured body against its source profile. */
+const facing2 = (pic, m, profile) => facing(columnProfile(pic, m.body.box, 64, { mask: m.mask }), profile);
 
 /**
  * The clip in a rendered picture: the pixels inside the backdrop box that are not the backdrop colour (the

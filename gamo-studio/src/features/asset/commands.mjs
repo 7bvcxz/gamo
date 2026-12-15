@@ -26,7 +26,10 @@ const GRID = obj({ cols: { type: 'integer', minimum: 1, maximum: 256, 'x-unit': 
 const RECTS = { type: 'array', maxItems: 4096, items: obj({ name: NAME, rect: { type: 'array', minItems: 4, maxItems: 4, items: PX } }, ['name', 'rect']) };
 const CELLSPEC = obj({ size: PAIR, anchor: PAIR, anchor_tolerance: { type: 'integer', minimum: 0, maximum: 64, 'x-unit': 'pixels' }, body_height: PX, tolerance: { type: 'number', minimum: 0, maximum: 1, 'x-unit': 'ratio' },
   min_margin: { type: 'integer', minimum: 0, maximum: 256, 'x-unit': 'pixels' }, max_fringe: { type: 'number', minimum: 0, maximum: 1, 'x-unit': 'ratio' }, allow_islands: { type: 'boolean' },
-  fringe_colour: { type: 'array', minItems: 3, maxItems: 3, items: { type: 'integer', minimum: 0, maximum: 255, 'x-unit': 'channel' } } });
+  fringe_colour: { type: 'array', minItems: 3, maxItems: 3, items: { type: 'integer', minimum: 0, maximum: 255, 'x-unit': 'channel' } },
+  anchor_axes: { enum: ['y', 'xy'], description: 'which anchor coordinates the feet must meet (default xy: the point)' },
+  fills_cell: { type: 'boolean', description: 'the content fills its cell by design (full-cell sprites, seamless tiles): no margin or overlap check' },
+  opaque: { type: 'boolean', description: 'an opaque tile: no alpha is expected, so an opaque sheet is not paper' } });
 const TAGS = { type: 'array', maxItems: 16, items: { enum: ['top-down', 'preprojected', 'baked-shadow', 'baked-soil', 'fx', 'tile', 'character', 'prop', 'ui', 'placeholder'] } };
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const now = () => new Date().toISOString();
@@ -42,15 +45,37 @@ function sourceFile(p, home, ext = '.png') {
   return real;
 }
 const rel = (file, home) => (file.startsWith(home + path.sep) ? `<studio-home>/${path.relative(home, file).split(path.sep).join('/')}` : path.relative(REPO_ROOT, file).split(path.sep).join('/'));
-const store = (home, project) => { if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(project)) throw new StudioError('E_SCHEMA', `bad project ${project}`); return path.join(home, 'assets', project); };
-const setDir = (home, project, name) => path.join(store(home, project), 'sets', name);
+/**
+ * The asset store of a project, confined (Step 15 review D9): the Studio home is never inside the repository (a
+ * store inside a game would be committed with it), and no folder of the store is a link that leads out of it.
+ */
+function store(home, project) {
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(project)) throw new StudioError('E_SCHEMA', `bad project ${project}`);
+  const rh = fs.realpathSync(home); const rr = fs.realpathSync(REPO_ROOT);
+  if (rh === rr || rh.startsWith(rr + path.sep)) throw new StudioError('E_PATH', 'the Studio home is inside the repository: asset stores are kept outside every game (GAMO_STUDIO_HOME)');
+  return path.join(home, 'assets', project);
+}
+/** Refuse a store path whose existing part leads outside the home through a link. */
+function confined(home, p) {
+  const rh = fs.realpathSync(home); let q = p; while (!fs.existsSync(q)) q = path.dirname(q);
+  const rq = fs.realpathSync(q); if (rq !== rh && !rq.startsWith(rh + path.sep)) throw new StudioError('E_PATH', `${path.relative(home, p)} leads outside the Studio home (a link)`);
+  return p;
+}
+const setDir = (home, project, name) => confined(home, path.join(store(home, project), 'sets', name));
+/** A rect of an image (Step 15 review D7, D8): four whole numbers, a positive size, inside the image. */
+function checkRect(name, r, img) {
+  if (!Array.isArray(r) || r.length !== 4 || !r.every((v) => Number.isInteger(v) && v >= 0)) throw new StudioError('E_SCHEMA', `${name}: a rect is four whole numbers ≥ 0, not ${JSON.stringify(r)}`);
+  if (r[2] < 1 || r[3] < 1) throw new StudioError('E_SCHEMA', `${name}: a rect has a size ≥ 1, not ${r[2]}x${r[3]}`);
+  if (r[0] + r[2] > img.w || r[1] + r[3] > img.h) throw new StudioError('E_SCHEMA', `${name}: the rect ${r.join(',')} runs off the ${img.w}x${img.h} image`);
+  return r;
+}
 const readJson = (f, what) => { if (!fs.existsSync(f)) throw new StudioError('E_PATH', `${what} does not exist`); return JSON.parse(fs.readFileSync(f, 'utf8')); };
 function writeOnce(file, bytes) { fs.mkdirSync(path.dirname(file), { recursive: true }); if (fs.existsSync(file)) { if (sha(fs.readFileSync(file)) !== sha(bytes)) throw new StudioError('E_CHECK_FAILED', `${path.basename(file)} exists with other content`); return; } fs.writeFileSync(file, bytes, { flag: 'wx' }); fs.chmodSync(file, 0o444); }
 function writeJson(file, v) { fs.mkdirSync(path.dirname(file), { recursive: true }); const t = `${JSON.stringify(v, null, 1)}\n`; const tmp = `${file}.tmp-${process.pid}`; fs.writeFileSync(tmp, t); fs.renameSync(tmp, file); return sha(t); }
 /** The current version of a set (its provenance record) and the original's image. */
 function setVersion(home, project, name, version) {
   const prov = readJson(path.join(setDir(home, project, name), 'provenance.json'), `asset set ${name}`);
-  const v = version ? prov.versions.find((x) => x.version === version) : prov.versions.at(-1);
+  const v = version ? prov.versions.find((x) => x.version === version) : prov.versions.find((x) => x.version === prov.current) ?? prov.versions.at(-1);
   if (!v) throw new StudioError('E_PATH', `asset set ${name} has no version ${version}`);
   const orig = path.join(store(home, project), 'originals', `${v.sha256}.png`);
   const bytes = fs.readFileSync(orig); if (sha(bytes) !== v.sha256) throw new StudioError('E_CHECK_FAILED', `the original of ${name} v${v.version} changed after import`);
@@ -72,14 +97,14 @@ export function register(reg) {
     examples: [{ input: { path: 'quadrillion-corn/assets/art/gridpack/02_tool_icons.png', grid: { cols: 4, rows: 3, cell: [128, 128] } } }],
   }, (inp, ctx) => {
     const f = sourceFile(inp.path, homeOf(ctx)); const bytes = fs.readFileSync(f); const img = decodePng(bytes);
-    const rects = inp.rects ? inp.rects.map((r) => ({ name: r.name, rect: r.rect })) : inp.grid ? gridRects(inp.grid, img).map((c) => ({ name: `r${c.row}c${c.col}`, rect: c.rect })) : [];
+    const rects = inp.rects ? inp.rects.map((r) => ({ name: r.name, rect: checkRect(r.name, r.rect, img) })) : inp.grid ? gridRects(inp.grid, img).map((c) => ({ name: `r${c.row}c${c.col}`, rect: c.rect })) : [];
     return { path: rel(f, homeOf(ctx)), sha256: sha(bytes), width_px: img.w, height_px: img.h, alpha: alphaStats(img), paper: paperBackground(img),
       cells: rects.map((c) => { const m = margins(img, c.rect); const isl = islands(img, c.rect); return { name: c.name, rect: c.rect, content: m?.content ?? null, margins: m ? { left: m.left, top: m.top, right: m.right, bottom: m.bottom } : null, islands: isl.length, fringe: fringe(img, c.rect).ratio }; }) };
   });
 
   reg.register({ ...common, id: 'asset.import', version: '1.0.0', summary: 'Import a PNG into the Studio asset store: the original kept once, content-addressed and read-only, with licence, author, origin, tags and version',
     side_effect: 'capture', timeout_ms: 30000, idempotent: true,
-    input: obj({ project: PROJECT, name: NAME, path: PATH, license: { type: 'string', minLength: 2, maxLength: 120, description: 'the licence the asset is used under (e.g. CC0, owner-supplied); required' },
+    input: obj({ project: PROJECT, name: NAME, path: PATH, license: { type: 'string', minLength: 2, maxLength: 120, pattern: '\\S.*\\S', description: 'the licence the asset is used under (e.g. CC0, owner-supplied); required, not blank' },
       author: { type: 'string', maxLength: 120 }, origin: { type: 'string', maxLength: 300, description: 'where it came from (a URL, a pack, a commission)' }, tags: TAGS }, ['project', 'name', 'path', 'license']),
     output: { type: 'object', required: ['name', 'version', 'sha256'], properties: { name: { type: 'string' }, version: { type: 'integer', 'x-unit': 'versions' }, sha256: { type: 'string' }, new_version: { type: 'boolean' }, alpha: { type: 'object' }, paper: { type: ['object', 'null'] } } },
     examples: [{ input: { project: 'quadrillion-corn', name: 'tool-icons', path: 'quadrillion-corn/assets/art/gridpack/02_tool_icons.png', license: 'owner-supplied', origin: 'QC_GridPack_v03.zip' } }],
@@ -88,9 +113,14 @@ export function register(reg) {
     writeOnce(path.join(store(home, inp.project), 'originals', `${h}.png`), bytes);
     const pf = path.join(setDir(home, inp.project, inp.name), 'provenance.json');
     const prov = fs.existsSync(pf) ? JSON.parse(fs.readFileSync(pf, 'utf8')) : { name: inp.name, project: inp.project, versions: [] };
-    const last = prov.versions.at(-1); const fresh = !last || last.sha256 !== h;
-    if (fresh) prov.versions.push({ version: (last?.version ?? 0) + 1, sha256: h, source: rel(f, home), license: inp.license, author: inp.author ?? null, origin: inp.origin ?? null, tags: inp.tags ?? [], imported_at: now(), size: [img.w, img.h], alpha: alphaStats(img), paper: paperBackground(img) });
-    writeJson(pf, prov); const v = prov.versions.at(-1);
+    // the same bytes are the same version, also after a revert (A, B, A is v1 again: Step 15 review D11); a licence is
+    // never dropped silently: the same bytes under another licence are refused
+    const seen = prov.versions.find((x) => x.sha256 === h);
+    if (seen && seen.license !== inp.license.trim()) throw new StudioError('E_CHECK_FAILED', `${inp.name} v${seen.version} has these bytes under the licence "${seen.license}", not "${inp.license.trim()}"`, { version: seen.version, license: seen.license });
+    const last = prov.versions.at(-1); const fresh = !seen;
+    if (fresh) prov.versions.push({ version: (last?.version ?? 0) + 1, sha256: h, source: rel(f, home), license: inp.license.trim(), author: inp.author ?? null, origin: inp.origin ?? null, tags: inp.tags ?? [], imported_at: now(), size: [img.w, img.h], alpha: alphaStats(img), paper: paperBackground(img) });
+    const v = seen ?? prov.versions.at(-1); prov.current = v.version;
+    writeJson(pf, prov);
     return { name: inp.name, version: v.version, sha256: h, new_version: fresh, alpha: v.alpha, paper: v.paper };
   });
 
@@ -108,14 +138,21 @@ export function register(reg) {
     if (inp.manifest) {
       const m = readJson(sourceFile(inp.manifest, home, '.json'), `manifest ${inp.manifest}`); const list = Array.isArray(m.sprites) ? m.sprites : Object.entries(m.sprites ?? {}).map(([k, s]) => ({ name: k, ...s }));
       rects = list.map((s) => ({ name: String(s.id ?? s.name), rect: s.rect }));
+      for (const [i, r] of rects.entries()) if (r.name === 'undefined' || r.name === 'null') throw new StudioError('E_SCHEMA', `manifest sprite ${i} has no id or name`);
     } else if (inp.rects) rects = inp.rects;
     else if (inp.grid) rects = gridRects(inp.grid, img).map((c, i) => ({ name: inp.names?.[i] ?? `r${c.row}c${c.col}`, rect: c.rect }));
     else throw new StudioError('E_SCHEMA', 'give grid, rects or manifest');
-    const out = path.join(dir, `v${v.version}`, 'cells'); fs.mkdirSync(out, { recursive: true });
-    const cells = [];
+    const names = new Set();
     for (const c of rects) {
       if (!/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(c.name)) throw new StudioError('E_SCHEMA', `bad cell name ${c.name}`);
-      if (c.rect[0] + c.rect[2] > img.w || c.rect[1] + c.rect[3] > img.h) throw new StudioError('E_SCHEMA', `cell ${c.name} runs off the image`);
+      if (names.has(c.name)) throw new StudioError('E_SCHEMA', `two cells are named ${c.name}`); names.add(c.name);
+      checkRect(`cell ${c.name}`, c.rect, img);
+    }
+    const out = confined(home, path.join(dir, `v${v.version}`, 'cells')); fs.mkdirSync(out, { recursive: true });
+    // a new slice replaces the old one whole: cells it does not name are removed (their validation went with them)
+    for (const f of fs.readdirSync(out)) if (f.endsWith('.png') && !names.has(f.slice(0, -4))) { fs.chmodSync(path.join(out, f), 0o644); fs.unlinkSync(path.join(out, f)); }
+    const cells = [];
+    for (const c of rects) {
       const cell = crop(img, c.rect); const dropped = inp.drop_islands_below ? dropIslands(cell, inp.drop_islands_below) : [];
       const png = encodePng(cell); const file = path.join(out, `${c.name}.png`);
       if (fs.existsSync(file) && sha(fs.readFileSync(file)) !== sha(png)) { fs.chmodSync(file, 0o644); fs.unlinkSync(file); }
@@ -137,14 +174,15 @@ export function register(reg) {
     const slice = readJson(path.join(dir, `v${v.version}`, 'slice.json'), `a slice of ${inp.name} v${v.version} (asset.slice first)`);
     const ps = projectSpec(inp.project); const cellSpec = { ...(ps?.gates ?? {}), ...(inp.cell ? ps?.cells?.[inp.cell] ?? {} : {}), ...(inp.spec ?? {}) };
     if (inp.cell && !ps?.cells?.[inp.cell]) throw new StudioError('E_SCHEMA', `the project's asset spec has no cell kind ${inp.cell}`);
-    const paper = paperBackground(img); const accepted = []; const rejected = [];
+    const paper = cellSpec.opaque ? null : paperBackground(img); const accepted = []; const rejected = [];
     for (const c of slice.cells) {
       const cellImg = decodePng(fs.readFileSync(path.join(dir, `v${v.version}`, 'cells', `${c.name}.png`)));
       const r = checkCell(cellImg, [0, 0, cellImg.w, cellImg.h], cellSpec, { source: img, sourceRect: c.source_rect });
       if (paper) r.problems.unshift({ code: 'opaque_background', detail: `the sheet has no real alpha: a flat ${paper.colour.join(',')} background (paper) under every cell` });
       if (r.problems.length) rejected.push({ name: c.name, problems: r.problems, measured: r.measured }); else accepted.push(c.name);
     }
-    const report = { set: inp.name, version: v.version, source_sha256: v.sha256, spec: cellSpec, sheet: { paper, alpha: alphaStats(img) }, accepted, rejected, validated_at: now() };
+    const sliceSha = sha(fs.readFileSync(path.join(dir, `v${v.version}`, 'slice.json')));
+    const report = { set: inp.name, version: v.version, source_sha256: v.sha256, slice_sha256: sliceSha, spec: cellSpec, sheet: { paper, alpha: alphaStats(img) }, accepted, rejected, validated_at: now() };
     writeJson(path.join(dir, `v${v.version}`, 'report.json'), report);
     return { accepted, rejected, sheet: report.sheet, spec: cellSpec, report: rel(path.join(dir, `v${v.version}`, 'report.json'), home) };
   });
@@ -159,6 +197,11 @@ export function register(reg) {
     const home = homeOf(ctx); const { v, dir } = setVersion(home, inp.project, inp.name, inp.version);
     const slice = readJson(path.join(dir, `v${v.version}`, 'slice.json'), 'a slice (asset.slice first)');
     const report = readJson(path.join(dir, `v${v.version}`, 'report.json'), 'a validation report (asset.validate first)');
+    // the report must be of this slice: a slice made after it was never validated (Step 15 review D1)
+    const sliceSha = sha(fs.readFileSync(path.join(dir, `v${v.version}`, 'slice.json')));
+    if (report.slice_sha256 !== sliceSha) throw new StudioError('E_CHECK_FAILED', `the cells were sliced again after the last validation: asset.validate them first`, { report_slice: report.slice_sha256 ?? null, slice: sliceSha });
+    const valid = new Set([...report.accepted, ...report.rejected.map((r) => r.name)]);
+    if (!slice.cells.every((c) => valid.has(c.name))) throw new StudioError('E_CHECK_FAILED', 'the validation does not cover every cell of the slice');
     const rejected = new Set(report.rejected.map((r) => r.name));
     const use = slice.cells.filter((c) => inp.include_rejected || !rejected.has(c.name));
     if (!use.length) throw new StudioError('E_SCHEMA', 'no accepted cell to pack');
@@ -185,7 +228,9 @@ export function register(reg) {
   }, async (inp, ctx) => {
     const home = homeOf(ctx); const { v, dir } = setVersion(home, inp.project, inp.name, inp.version);
     const atlas = readJson(path.join(dir, `v${v.version}`, 'atlas', 'atlas.json'), 'an atlas (asset.pack first)');
+    if (!ctx.sessions?.importScratch) throw new StudioError('E_UNSUPPORTED', 'asset.export runs Godot\'s importer through the gateway: start it with `gstudio daemon.start`');
     const run = createRun({ kind: 'asset', home, templates: false, meta: { command: 'asset.export', project: inp.project, set: inp.name } });
+    try {
     const proj = path.join(run.artifacts, 'import-check'); const out = path.join(proj, 'atlas'); fs.mkdirSync(out, { recursive: true });
     fs.writeFileSync(path.join(proj, 'project.godot'), 'config_version=5\n\n[application]\n\nconfig/name="gamo-studio-asset-import-check"\n');
     const mip = inp.mipmaps ?? true; const files = [];
@@ -196,12 +241,12 @@ export function register(reg) {
       files.push({ file: p.file, sha256: p.sha256 });
     }
     fs.copyFileSync(path.join(dir, `v${v.version}`, 'atlas', 'atlas.json'), path.join(out, 'atlas.json'));
-    if (!ctx.sessions?.importScratch) throw new StudioError('E_UNSUPPORTED', 'asset.export runs Godot\'s importer through the gateway: start it with `gstudio daemon.start`');
     const imp = await ctx.sessions.importScratch(run, proj);
-    const imported = imp.ok && atlas.pages.every((p) => fs.readdirSync(path.join(proj, '.godot', 'imported')).some((f) => f.startsWith(p.file) && f.endsWith('.ctex')));
-    finishRun(run.dir);
+    const importedDir = path.join(proj, '.godot', 'imported');
+    const imported = imp.ok && fs.existsSync(importedDir) && atlas.pages.every((p) => fs.readdirSync(importedDir).some((f) => f.startsWith(p.file) && f.endsWith('.ctex')));
     if (!imported) throw new StudioError('E_RUNTIME', `Godot did not import the atlas: ${imp.first_error ?? `exit ${imp.exit_code}`}`, { log: rel(imp.log, home) });
     return withMeta({ dir: rel(out, home), imported, files, import_log: rel(imp.log, home), filter: inp.filter ?? 'linear', mipmaps: mip }, { run: run.id, artifacts: files.map((f) => describeArtifact(path.join(out, f.file), { runDir: run.dir, runId: run.id, kind: 'atlas' })) });
+    } finally { finishRun(run.dir); }   // finished whatever happened (Step 15 review D10)
   });
 
   reg.register({ ...common, id: 'asset.preview', version: '1.0.0', stateful: true, session: 'required', summary: 'Draw a packed sprite in a rendered session at the project\'s draw scale and check the picture: content where and as large as the spec says, transparent margins unchanged',
@@ -227,11 +272,13 @@ export function register(reg) {
     const after = await shot(); await port.request(inp.session, 'preview.clear', {}, { mutation: true });
     const A = decodePng(fs.readFileSync(path.join(runDir, before.path))); const B = decodePng(fs.readFileSync(path.join(runDir, after.path)));
     const st = pv.stretch[0]; const [dx, dy, dw, dh] = pv.drawn_rect;
-    // where the content must be: its offset and size in the cell, times the draw scale and the window's stretch
-    const expected = [dx + m.left * scale * st, dy + m.top * scale * st, m.content[2] * scale * st, m.content[3] * scale * st];
+    // where the content must be: the ASKED position (canvas) and the content's offset and size in the cell, times the
+    // draw scale and the window's stretch — never the runner's own report of where it drew (Step 15 review D5)
+    const expected = [at[0] * st + m.left * scale * st, at[1] * st + m.top * scale * st, m.content[2] * scale * st, m.content[3] * scale * st];
     let x0 = Infinity; let y0 = Infinity; let x1 = -1; let y1 = -1; let marginChanged = 0;
     const inContent = (x, y) => x >= expected[0] - 1.5 && x < expected[0] + expected[2] + 1.5 && y >= expected[1] - 1.5 && y < expected[1] + expected[3] + 1.5;
-    for (let y = Math.max(0, Math.floor(dy)); y < Math.min(A.h, Math.ceil(dy + dh)); y++) for (let x = Math.max(0, Math.floor(dx)); x < Math.min(A.w, Math.ceil(dx + dw)); x++) {
+    const sx0 = Math.min(dx, at[0] * st) - 2; const sy0 = Math.min(dy, at[1] * st) - 2; const sx1 = Math.max(dx + dw, (at[0] + cell.w * scale) * st) + 2; const sy1 = Math.max(dy + dh, (at[1] + cell.h * scale) * st) + 2;
+    for (let y = Math.max(0, Math.floor(sy0)); y < Math.min(A.h, Math.ceil(sy1)); y++) for (let x = Math.max(0, Math.floor(sx0)); x < Math.min(A.w, Math.ceil(sx1)); x++) {
       const o = (y * A.w + x) * 4; const diff = Math.abs(A.px[o] - B.px[o]) + Math.abs(A.px[o + 1] - B.px[o + 1]) + Math.abs(A.px[o + 2] - B.px[o + 2]);
       if (diff > 6) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (!inContent(x, y)) marginChanged++; }
     }
@@ -250,8 +297,11 @@ export function register(reg) {
   }, (inp, ctx) => {
     const d = path.join(store(homeOf(ctx), inp.project), 'sets'); if (!fs.existsSync(d)) return { sets: [] };
     return { sets: fs.readdirSync(d).sort().map((name) => {
+      // a folder that is a link, or has no provenance, is listed as unusable — never read through or skipped silently
+      if (fs.lstatSync(path.join(d, name)).isSymbolicLink()) return { name, status: 'unusable', reason: 'a link (the store never follows one)', versions: [] };
+      if (!fs.existsSync(path.join(d, name, 'provenance.json'))) return { name, status: 'unusable', reason: 'no provenance.json', versions: [] };
       const prov = readJson(path.join(d, name, 'provenance.json'), name);
-      return { name, versions: prov.versions.map((v) => { const vd = path.join(d, name, `v${v.version}`); const rep = fs.existsSync(path.join(vd, 'report.json')) ? JSON.parse(fs.readFileSync(path.join(vd, 'report.json'), 'utf8')) : null;
+      return { name, status: 'ok', current: prov.current ?? prov.versions.at(-1)?.version ?? null, versions: prov.versions.map((v) => { const vd = path.join(d, name, `v${v.version}`); const rep = fs.existsSync(path.join(vd, 'report.json')) ? JSON.parse(fs.readFileSync(path.join(vd, 'report.json'), 'utf8')) : null;
         return { version: v.version, sha256: v.sha256, license: v.license, origin: v.origin, source: v.source, sliced: fs.existsSync(path.join(vd, 'slice.json')), accepted: rep?.accepted.length ?? null, rejected: rep?.rejected.length ?? null, packed: fs.existsSync(path.join(vd, 'atlas', 'atlas.json')) }; }) };
     }) };
   });

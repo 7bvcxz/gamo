@@ -17,6 +17,24 @@ func read_counts() -> Dictionary:
 func capabilities() -> Dictionary:
 	return {"modes": ["realtime", "engine-fixed-step", "step"], "exact_step": false, "hold_reasons": ["focus", "banner"], "projection": true, "events": true}
 
+## Which gestures end a hold (Step 13 delta N1): a press on the level banner ends the banner hold (tap to continue).
+## Every other gesture waits through the hold, as an action does. Coordinates are the game's canvas pixels.
+func gesture_ends_hold(g: Dictionary) -> bool:
+	if game == null or not game.banner.holding or not bool(g.get("pressed", true)):
+		return false
+	if not String(g.get("kind", "")) in ["mouse", "touch"]:
+		return false
+	return (game.banner as Control).get_global_rect().has_point(Vector2(float(g.get("x", -1)), float(g.get("y", -1))))
+
+## The test controls in force (control.seed): a recording is refused over them (Step 13 delta R2).
+func active_controls() -> Array:
+	var out: Array = []
+	for k in bypass.keys():
+		if String(k) != "jumped" and bool(bypass[k]):
+			out.append(String(k))
+	out.sort()
+	return out
+
 func attach(scene: Node, _ctx: Dictionary) -> void:
 	game = scene
 	if bypass.get("reload_jump", false) and int(game.level) > 1 and not bypass.get("jumped", false):
@@ -99,7 +117,7 @@ func project(select: String) -> Dictionary:
 		var b: Label = game.banner
 		var wall := {"toast_visible": t.visible, "toasts_shown": t.shown, "last_shown_ms": t.last_shown_ms, "last_hidden_ms": t.last_hidden_ms,
 			"last_shown_tick": t.last_shown_tick, "last_hidden_tick": t.last_hidden_tick,
-			"banner_holding": b.holding, "banner_shown_tick": b.shown_tick, "banner_hidden_tick": b.hidden_tick, "banner_shown_ms": b.shown_ms, "banner_hidden_ms": b.hidden_ms,
+			"banner_holding": b.holding, "banner_ended_by": b.ended_by, "banner_shown_tick": b.shown_tick, "banner_hidden_tick": b.hidden_tick, "banner_shown_ms": b.shown_ms, "banner_hidden_ms": b.hidden_ms,
 			"music_position": snappedf(game.music.get_playback_position(), 0.001), "music_playing": game.music.playing, "music_stream_paused": game.music.stream_paused,
 			"loader_polls": game.loader.polls, "loader_pending": game.loader.pending(), "last_load_polls": game.last_load_polls}
 		if select == "wall":
@@ -177,11 +195,11 @@ func entity(id: String) -> Dictionary:
 	var kind := id.get_slice(":", 0)
 	if id == "beacon" and game.beacon != null:
 		# a presentation entity (Step 14): its place and frame follow the tick; the texture names its source
-		return {"kind": "beacon", "x": game.beacon.position.x, "y": game.beacon.position.y, "frame": game.beacon.frame, "texture": "res://assets/beacon.png", "size": 12}
+		return {"kind": "beacon", "x": game.beacon.position.x, "y": game.beacon.position.y, "frame": game.beacon.frame, "texture": String(game.content.get("landmark", {}).get("asset", "")), "size": 12}
 	if id == "ui:dash" and game.dash_button != null:
 		# where a mouse click or a touch presses it (its rectangle in the viewport)
 		var r: Rect2 = game.dash_button.get_global_rect()
-		return {"kind": "ui", "x": r.get_center().x, "y": r.get_center().y, "w": r.size.x, "h": r.size.y, "pressed": game.dash_button.button_pressed}
+		return {"kind": "ui", "x": r.get_center().x, "y": r.get_center().y, "w": r.size.x, "h": r.size.y, "pressed": game.dash_button.button_pressed, "text": game.dash_button.text}
 	var node: Node2D = null
 	match kind:
 		"player":

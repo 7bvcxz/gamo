@@ -12,7 +12,7 @@ verifies nothing (H-002), and a mirror checked only in state is the H-001 class.
 | Field | Meaning |
 |---|---|
 | `kind` | `idle`, `walk`, `action` or `transition` (a one-shot into `next`). Loops by default, except a transition or an action. |
-| `facing` | Which way the art faces, declared and **never assumed** (Corn's art faces left; H-001 shipped with docs that assumed right). The other direction is drawn as the **mirror proxy** of this one, about the draw anchor (§3). |
+| `facing`, `facing_source` | Which way the art faces, declared and **never assumed** (Corn's art faces left; H-001 shipped with docs that assumed right), with where that is known from (required: the game code that flips the sprite, the art brief). Pixels cannot tell which way a body faces, so a wrong declaration is the owner's to catch, and the source makes it checkable. The other direction is drawn as the **mirror proxy** of this one, about the draw anchor (§3). |
 | `frames[]` | Each frame has its atlas rect (or a sprite of a manifest such as Corn's `manifest.json`) and a `duration_ticks` (game ticks: 60 a second). Phases come from ticks, not wall time, so 10x and 20x show the same frames at the same ticks. |
 | `anchor` | **Ground anchor**: the feet line (y) and the cell's placement x. |
 | `draw_anchor` | The point placed on the world position. It is the ground anchor, or the ground anchor shifted by a **visual registration**. `register: {landmark: 'chest'}` is Corn's rule (`Atlas.chest_offset`): the sprite moves by (canonical − chest), so the chest pocket holds across frames while the physical root stays the feet. |
@@ -31,13 +31,15 @@ the clip is defined again.
 | `scale` | Body height. | It differs from the clip's median by more than `height_tolerance` (coherent body scale). |
 | `discontinuity` | The alpha centroid against the draw anchor, frame to frame. | It moves more than `bob`, the **declared** motion: a walk bounces and an idle breathes, and both must be declared. A misregistered or mirrored frame jumps. |
 | `loop_seam` / `transition_seam` | The same motion, from the last frame to the first, or into `next`'s first frame. | It moves more than `bob`. |
+| `turn` | Twice the feet's distance from the draw anchor: how far the feet jump when the frame is drawn the other way. This is the H-001 symptom, a body standing off its root. | It is more than `turn_jump` (default: twice the anchor tolerance). A larger `turn_jump` needs `turn_reason`; Corn declares 70 texels because it blends a turn over 0.25 s. A strip misregistered in **every** frame has no jump between frames, but it is caught here. |
 | `flicker` | The share of pixels that change between consecutive frames. | A still clip changes by more than `flicker`. |
 | `chest`, `grip` | The annotation. | It is not on the body. |
 | `chest_drift` | The chest against the draw anchor (where it lands on screen), frame to frame. | It moves more than `chest_drift`. |
 | `annotation` | The chest **found in the pixels**: the first annotated frame's patch, matched by normalised cross-correlation with a sub-pixel peak. | A confident match (score ≥ 0.8) is more than `annotation_uncertainty` + 1 px from the annotation. Weaker matches are reported with `confirmed: null`, never as passes. |
 
-An intentional pose or an occlusion is excused only by an **exception** `{frame, check, reason}`. The
-reason appears in every report, under `excused`. Nothing is excused silently.
+An intentional pose or an occlusion is excused only by an **exception** `{frame, check, reason, max}`,
+and only up to `max`: a 2 px lean does not excuse a 30 px jump. The reason appears in every report, under
+`excused`. Nothing is excused silently.
 
 Corn, read-only (T-ANIM-CORN): idle and walk pass at Corn's own limits. Those are feet within 2 texels
 (1 game px), height ±6 %, chest annotations ±2 texels (`design/ART_PIPELINE.md`), a declared breath of 2
@@ -69,17 +71,19 @@ internal `CanvasLayer` above the game. The frame for each tick is chosen when th
 engine's renderer and the game's window stretch, not an imitation preview. `preview.state` is the engine's
 **trace** of what it drew: phase, position, flip, region and the tool.
 
-`animation.capture` advances one tick at a time and captures each rendered frame, so the frames are
-consecutive ticks (`consecutive`). That covers a full cycle, at least 10 frames, and frame-step or slow
-motion of any phase. A flat backdrop (pure green) is drawn under the clip, so the clip is whatever differs
-from it, whatever the game draws behind. Each frame is measured in the picture:
+`animation.capture` first draws every frame **still**, in the asked facing and turned: these are the
+**reference renders**, made by the same engine. It then advances one tick at a time and captures each
+rendered frame, so the frames are consecutive ticks (`consecutive`). That covers a full cycle, at least 10
+frames, and frame-step or slow motion of any phase. A flat backdrop (pure green) is drawn under the clip, so
+the clip is whatever differs from it, whatever the game draws behind. A capture removes only its own clips;
+`animation.stop` takes a played clip off by its id. Each frame is measured in the picture:
 
 | Measure | Against |
 |---|---|
 | Feet and body height | Where the clip puts them: the draw anchor on `at`, the cell's own measured offsets mirrored about it, × scale × stretch. |
-| **Residual limit** | Derived from the clip's spec: `anchor_tolerance` × scale × stretch + 1 image pixel of filtering. It is stated in every answer (`tolerance_from`). |
-| The frame shown | The phase the clock names (`phaseAt`), the engine's trace (`phase_matches_engine`), and the pixels (`shown_by_pixels`: the frame whose expected height and feet are nearest; `null` when frames are too alike to tell). |
-| Facing | The drawn silhouette's column profile, correlated with the source cell's and its mirror's: `same` or `mirrored`. `null` for a symmetric body. |
+| **Residual limit** | Derived from the clip's spec: `anchor_tolerance` × scale × stretch + 0.5 image pixel of rasterisation. For Corn at 0.5 that is 1.5 px. It is stated in every answer (`tolerance_from`). |
+| The frame shown | Three independent answers. The clock names one (`phaseAt`). The engine's sprite carries one (`drawn_frame`, from the region it really holds, never recomputed). The pixels show one (`shown_by_pixels`: the reference render the picture equals). They must agree. A picture equal to two references (identical frames) identifies nothing; at least half the frames must be identified. A picture that matches no reference (`-1`) fails. |
+| Facing | The reference the picture equals, asked or turned (`facing_by_pixels`); with a tool too, since the references include it. Also the drawn silhouette's column profile against the source cell's and its mirror's. |
 | Grip | The tool's grip marker (magenta) in the picture, against the frame's grip as placed. |
 
 Artifacts in `artifacts/animation/<clip>-<stamp>/`:
@@ -89,19 +93,49 @@ Artifacts in `artifacts/animation/<clip>-<stamp>/`:
 - a slow-motion APNG (`slow.apng`, one frame a tick at `slow_fps`, when ffmpeg is present);
 - `animation.json`, with every measurement and each artifact's hash.
 
+## 4a. The game's own sprite (`animation.observe`)
+
+The checks above are of the art and the clip, drawn by Studio. `animation.observe` checks what **the game**
+draws. It names a sprite node of the game, a clip of its frames, and the tick the game's animation counts
+from. Tick by tick, with the clock still between frames, it checks four things:
+
+- **Timing:** the frame the engine's sprite carries (the capture's own trace of the game's node) is the
+  clip's at that tick.
+- **Pixels:** the pixels inside the rect the engine drew it in are that frame (a source cell sampled to the
+  drawn size). A sprite drawn from another texture matches no frame and fails, never the least-bad one. A
+  frame where something drawn later covers the sprite is reported (`covered`), not judged.
+- **Place:** the drawn rect's corner is where the game's entity position minus the frame's draw anchor puts
+  it.
+- **At speed:** with `natural`, the frames the screen shows at 10x or 20x are checked for timing and pixels
+  (T-ANIM-OBSERVE at 20x: a frame every 20 ticks, timing kept).
+
+The reference game's landmark (`Beacon`, an `AnimatedSprite2D`) passes. A clip three ticks off the game's
+timing fails, and so does the same sprite judged against the cyan texture.
+
+A game that draws its character with its own `_draw` code (Corn's `WorldView` through `Atlas.gd`) has no
+sprite node for the engine to trace. Its adapter has to report what it drew each tick (frame, flip, where)
+for `observe` to check its placement code. That is part of Corn's adoption (Step 27); until then Corn's
+clips are checked as art (§2) and drawn by Studio (§4), and the placement Corn itself computes is not under
+test. This is stated, not implied.
+
 ## 5. Acceptance (T-ANIM-*)
 
 | Item | Test |
 |---|---|
-| A misregistered or mirrored sprite fails | T-ANIM-BAD (unit) and T-ANIM-REFUSE (validation of built strips); the cell-rule mirror in the engine (T-ANIM-PHASE-GRIP) |
+| A misregistered or mirrored sprite fails | T-ANIM-BAD (unit: one frame shifted, one mirrored, every frame shifted, which is caught as the turn jump) and T-ANIM-REFUSE (built strips); the cell-rule mirror in the engine (T-ANIM-PHASE-GRIP) |
 | A good reference passes within limits derived from its spec | T-ANIM-CORN (pixels) and T-ANIM-RENDER-CORN (Corn's idle, walk and registered idle→walk, both facings, drawn by the engine, every frame within the derived limit) |
 | Tool grip correct | T-ANIM-PHASE-GRIP (both facings, every frame) |
-| Exact time phases | T-ANIM-PHASE-MIRROR (unit); T-ANIM-PHASE-GRIP (durations 3/1/4/2: trace and pixels at every tick) |
+| Exact time phases | T-ANIM-PHASE-MIRROR (unit); T-ANIM-PHASE-GRIP (durations 3/1/4/2: trace and reference pixels at every tick, also with the tool); T-ANIM-OBSERVE (the game's own sprite, step and 20x) |
+| Loop and transition seams | T-ANIM-SEAMS-STOP |
 | Corn chest-anchor negative fixture | T-ANIM-CORN-CHEST |
 | UI/CLI data parity | T-ANIM-CLI: CLI = registry. The Web Editor (Step 23) calls the same registry. |
 
 ## 6. Not done, stated
 
+- The chest-anchor fixture compares **annotations**. Corn's chest pockets were annotated by eye (±2
+  texels). The pixels confirm them inside the idle clip (match scores ≥ 0.8), not across idle and walk
+  (0.3–0.8), so the 8-texel drift is the annotations' and is reported as such. Annotations moved together
+  (all by the same offset) cannot be told apart from correct ones.
 - Landmarks other than the feet are found by patch matching inside a clip. Across different poses (Corn's
   idle patch in a walk frame) the match is weak (scores 0.3–0.7), and Studio reports it as unconfirmed
   rather than guessing.

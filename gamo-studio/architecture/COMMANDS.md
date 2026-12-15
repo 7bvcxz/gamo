@@ -42,9 +42,9 @@ gstudio adapter.conformance --project gamo-studio-reference-sandbox
 
 ## animation
 
-### `animation.capture` (v1.0.0)
+### `animation.capture` (v1.1.0)
 
-Play a clip in the engine and capture it one tick a frame (≥10, full cycle): each rendered frame measured — feet, height, facing, frame shown, grip — against the clip and the engine trace.
+Play a clip in the engine, one tick a frame (≥10, a full cycle): each frame measured — feet, height, frame and facing (pixels vs reference renders), grip — against the clip and the engine trace.
 
 side effect **capture** · timeout 600000 ms · runs in the daemon · session required
 
@@ -75,6 +75,7 @@ side effect **capture** · timeout 20000 ms · idempotent
 | `--clip` | string | yes | a clip name |
 | `--kind` | "idle" \| "walk" \| "action" \| "transition" | yes |  |
 | `--facing` | "left" \| "right" | yes | which way the art faces: the other direction is drawn as its mirror (a proxy), never assumed |
+| `--facing-source` | string | yes | where the facing is known from (the game code that flips it, the art brief): pixels cannot tell which way a body faces |
 | `--atlas` | string | yes | a file in the repository (relative to its root) or under the Studio home |
 | `--manifest` | string |  | a manifest JSON whose sprites carry rect, anchor, chest (Quadrillion Corn's; a Studio atlas.json) |
 | `--frames` | array | yes |  |
@@ -112,6 +113,25 @@ side effect **read** · timeout 10000 ms · idempotent
 
 Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
 
+### `animation.observe` (v1.0.0)
+
+Check the game's own animated sprite tick by tick: the frame the engine draws (its trace), its pixels against the clip's frames, its timing against the clip's ticks, where it is drawn.
+
+side effect **capture** · timeout 600000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--project` | string | yes |  |
+| `--clip` | string | yes | a clip name |
+| `--node` | string | yes | the game's sprite node (its path in the scene, as the capture lists it) |
+| `--origin-tick` | integer [ticks] |  | the tick the game's animation counts from (its phase 0); default 0 |
+| `--entity` | string |  | the adapter entity whose x, y is the sprite's draw anchor in the world (default: none, the drawn rect is not placed) |
+| `--ticks` | integer [frames] |  |  |
+| `--natural` | boolean |  | capture the frames the screen shows at the session's speed (ticks apart at 10x/20x) instead of every tick |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_SESSION`, `E_RUNTIME`.
+
 ### `animation.play` (v1.0.0)
 
 Play a clip in a rendered session above the game, frame by frame on game ticks (the engine draws it); the other direction as a mirror about the draw anchor; a tool on its grip.
@@ -128,6 +148,19 @@ side effect **capture** · timeout 20000 ms · runs in the daemon · session req
 | `--face` | "left" \| "right" |  | the direction to show: the art's own, or its mirror about the draw anchor (a proxy) |
 | `--rule` | "anchor" \| "cell" |  | how a mirror is placed: about the draw anchor (correct, default); `cell` flips the cell in place at its unmirrored position — the H-001 defect class, for negative fixtures |
 | `--with-tool` | boolean |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_SESSION`, `E_RUNTIME`.
+
+### `animation.stop` (v1.0.0)
+
+Take a played clip off the screen (its id from animation.play), or every clip Studio plays in the session.
+
+side effect **capture** · timeout 10000 ms · idempotent · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--id` | integer [clip id] |  | the clip animation.play answered; omitted: all |
 
 Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_SESSION`, `E_RUNTIME`.
 
@@ -203,7 +236,7 @@ side effect **capture** · timeout 30000 ms · idempotent
 | `--project` | string | yes | the project the assets are for |
 | `--name` | string | yes | an asset set name |
 | `--path` | string | yes | a PNG in the repository (relative to its root) or in the Studio home |
-| `--license` | string | yes | the licence the asset is used under (e.g. CC0, owner-supplied); required |
+| `--license` | string | yes | the licence the asset is used under (e.g. CC0, owner-supplied); required, not blank |
 | `--author` | string |  |  |
 | `--origin` | string |  | where it came from (a URL, a pack, a commission) |
 | `--tags` | array |  |  |
@@ -340,6 +373,171 @@ No input.
 
 ```
 gstudio docs.commands
+```
+
+## content
+
+### `content.apply` (v1.0.0)
+
+Change the game's data as one transaction: all files or none, against the revision you read; recorded for undo and in the audit log; says when the game sees it.
+
+side effect **authoring** · timeout 30000 ms · revisioned · dry run
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--changes` | array | yes |  |
+| `--expected-revision` | string | yes | the content revision this change applies to (content.get shows it) |
+| `--reason` | string |  |  |
+
+Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`, `E_REVISION`, `E_RUNTIME`.
+
+```
+gstudio content.apply --project gamo-studio-reference-sandbox --json '{"changes":[{"path":"/player/dash_cooldown_ticks","value":10}]}' --expected-revision <rev> --allow authoring
+```
+
+### `content.diff` (v1.0.0)
+
+Field-by-field difference: proposed changes against the data, or the data against the committed files (HEAD), or a transaction's before and after.
+
+side effect **read** · timeout 20000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--changes` | array |  |  |
+| `--against` | "HEAD" |  |  |
+| `--transaction` | string |  |  |
+
+Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`.
+
+### `content.get` (v1.0.0)
+
+Read the game's data (a file, or one field by JSON pointer) with the revision to change it against, its role and unit, and whether the files are canonical and committed.
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--file` | string |  | a data file the game declares (default: content) |
+| `--path` | string |  | a JSON pointer into the file, e.g. /player/dash_cooldown_ticks |
+
+Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`.
+
+```
+gstudio content.get --project gamo-studio-reference-sandbox --path /player/dash_cooldown_ticks
+```
+
+### `content.history` (v1.0.0)
+
+The audit log of a project's data: every transaction (apply, revert, migrate) with its reason, revisions, files, changes and outcome, newest last.
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--limit` | integer [entries] |  |  |
+
+Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`.
+
+```
+gstudio content.history --project gamo-studio-reference-sandbox
+```
+
+### `content.list` (v1.0.0)
+
+List the entities of the game's data: every object with an id, its kind (where it sits) and its path.
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--kind` | string |  |  |
+
+Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`.
+
+```
+gstudio content.list --project gamo-studio-reference-sandbox
+```
+
+### `content.migrate` (v1.0.0)
+
+Bring a data file to its current format with the adapter's own migrations, as one transaction (dry run: the plan).
+
+side effect **authoring** · timeout 30000 ms · revisioned · dry run
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--file` | string |  | a data file the game declares (default: content) |
+| `--expected-revision` | string | yes | the content revision this change applies to (content.get shows it) |
+| `--reason` | string |  |  |
+
+Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`, `E_REVISION`, `E_RUNTIME`.
+
+### `content.plan` (v1.0.0)
+
+Plan changes without writing: the field diff, the problems, the files and their new hashes, the new revision, how the change reaches a running game.
+
+side effect **read** · timeout 20000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--changes` | array | yes |  |
+| `--expected-revision` | string |  | the content revision this change applies to (content.get shows it) |
+
+Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`.
+
+### `content.revert` (v1.0.0)
+
+Undo a committed transaction: the files get back their exact bytes, as one new transaction; refused if the data changed since (revert the later ones first).
+
+side effect **authoring** · timeout 30000 ms · revisioned · dry run
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--transaction` | string | yes |  |
+| `--expected-revision` | string | yes | the content revision this change applies to (content.get shows it) |
+| `--reason` | string |  |  |
+
+Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`, `E_REVISION`, `E_RUNTIME`.
+
+### `content.schema` (v1.0.0)
+
+The game's data files and every field: role (id, format, balance, area, asset, ref, text), unit, reference target, asset kind and bounds; how a change reaches a running game.
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+
+Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`.
+
+```
+gstudio content.schema --project gamo-studio-reference-sandbox
+```
+
+### `content.validate` (v1.0.0)
+
+Check the game's data — as it is, or with proposed changes — against its schema: types and ranges, unique ids, references, assets present, areas in bounds.
+
+side effect **read** · timeout 20000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--changes` | array |  |  |
+
+Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`.
+
+```
+gstudio content.validate --project gamo-studio-reference-sandbox
 ```
 
 ## doctor

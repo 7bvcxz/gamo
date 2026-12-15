@@ -18,7 +18,9 @@ const corn = (names, { register = false } = {}) => names.map((n) => { const s = 
   return { name: n, img: crop(atlas, s.rect), anchor: s.anchor, draw_anchor: register ? [s.anchor[0] + s.chest[0] - k[0], s.anchor[1] + s.chest[1] - k[1]] : s.anchor, chest: s.chest ?? null }; });
 const IDLE = man.animations['char/idle'].frames; const WALK = man.animations['char/walk_a'].frames;
 // Corn's own limits: feet on the 232 line (±2 texels = 1 game px), body height ±6 %, chest annotations ±2 texels (design/ART_PIPELINE.md)
-const CORN = { anchor_tolerance: 2, height_tolerance: 0.06, annotation_uncertainty: 2 };
+// Corn's feet stand up to 32 texels beside its anchor (the cell centre), so a turn moves them up to ~65 texels: Corn blends
+// every turn over 0.25 s (WorldView.gd TURN_SECONDS) — declared, with that reason, never silent
+const CORN = { anchor_tolerance: 2, height_tolerance: 0.06, annotation_uncertainty: 2, turn_jump: 70, turn_reason: 'Corn blends a turn over 0.25 s (WorldView TURN_SECONDS)' };
 
 test('T-ANIM-CORN (read-only): Corn\'s idle and walk pass from their pixels at Corn\'s limits — feet on the 232 line, coherent height, motion within the declared breath and bounce; the file is untouched', () => {
   const idle = validateClip(corn(IDLE), { ...CORN, bob: 2, loop: true });
@@ -64,12 +66,17 @@ const frames = (img) => [0, 1, 2, 3].map((i) => ({ name: `f${i}`, img: crop(img,
 test('T-ANIM-BAD: a misregistered frame and a mirrored frame fail with the reason; the good strip passes; a declared exception is reported, never silent', () => {
   const good = validateClip(frames(strip()), { bob: 4, height_tolerance: 0.2, loop: true }); assert.equal(good.ok, true, JSON.stringify(good.frames.map((f) => f.problems)));
   const mis = validateClip(frames(strip({ shift: { cell: 2, x: 7 } })), { bob: 4, height_tolerance: 0.2 });
-  assert.deepEqual(mis.frames.map((f) => f.problems.map((p) => p.code)), [[], [], ['discontinuity'], ['discontinuity']], 'the misregistered frame and the return from it');
+  assert.deepEqual(mis.frames.map((f) => f.problems.map((p) => p.code)), [[], [], ['turn', 'discontinuity'], ['discontinuity']], 'the misregistered frame (it also stands off its anchor: a turn would jump) and the return from it');
+  // the same shift in EVERY frame: no jump between frames, but the body stands off its root — a turn jumps (H-001)
+  const all = validateClip(frames(strip()).map((f) => ({ ...f, anchor: [f.anchor[0] - 10, f.anchor[1]] })), { bob: 4, height_tolerance: 0.2 });
+  assert.ok(all.frames.every((f) => f.problems.some((p) => p.code === 'turn')), 'misregistered in every frame: caught as the turn jump');
+  // an exception excuses up to its declared size only
+  assert.equal(validateClip(frames(strip({ shift: { cell: 2, x: 7 } })), { bob: 4, height_tolerance: 0.2, turn_jump: 20, exceptions: [{ frame: 'f2', check: 'discontinuity', reason: 'a small lean', max: 2 }, { frame: 'f3', check: 'discontinuity', reason: 'back', max: 2 }] }).ok, false, 'a 7 px jump is not a 2 px lean');
   const mir = validateClip(frames(strip({ mirrorCell: 1 })), { bob: 4, height_tolerance: 0.2 });
   assert.ok(mir.frames[1].problems.some((p) => p.code === 'discontinuity'), 'a frame drawn the other way jumps');
   const low = validateClip(frames(strip()).map((f, i) => (i === 3 ? { ...f, anchor: [24, 56] } : f)), { bob: 4, height_tolerance: 0.2 });
   assert.deepEqual(low.frames[3].problems.map((p) => p.code), ['anchor'], 'feet off the declared ground line');
-  const exc = validateClip(frames(strip({ shift: { cell: 2, x: 7 } })), { bob: 4, height_tolerance: 0.2, exceptions: [{ frame: 'f2', check: 'discontinuity', reason: 'a lunge' }, { frame: 'f3', check: 'discontinuity', reason: 'back from the lunge' }] });
+  const exc = validateClip(frames(strip({ shift: { cell: 2, x: 7 } })), { bob: 4, height_tolerance: 0.2, turn_jump: 20, exceptions: [{ frame: 'f2', check: 'discontinuity', reason: 'a lunge' }, { frame: 'f3', check: 'discontinuity', reason: 'back from the lunge' }] });
   assert.equal(exc.ok, true); assert.deepEqual(exc.frames[2].excused.map((e) => e.reason), ['a lunge']);
   const flick = validateClip(frames(strip()), { bob: 4, height_tolerance: 0.2, flicker: 0.001 });
   assert.ok(flick.frames[1].problems.some((p) => p.code === 'flicker'), 'a still clip that changes is flicker');

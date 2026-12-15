@@ -63,3 +63,14 @@ test('T-RPL-STORE: a written replay reads back; one changed byte is refused; a h
   assert.throws(() => readReplay(f), (e) => e.code === 'E_SCHEMA', 'an unknown type');
   assert.ok(path.isAbsolute(f));
 });
+
+test('T-RPL-M7 (delta-2): a replay whose header the contract refuses is refused on read, even with a valid checksum; the adapter and SDK version strings are compared', () => {
+  const dir = tmp('gs-r13m7-'); const f = path.join(dir, 'x.replay.json');
+  const doc = makeReplay({ mode: 'step' }, 'normal', { start_tick: '0', end_tick: '1', inputs: [], ticks: [], events: [] });
+  writeReplay(f, doc);
+  assert.doesNotThrow(() => readReplay(f, () => null));
+  assert.throws(() => readReplay(f, () => 'mode must be one of step, engine-fixed-step'), (e) => e.code === 'E_SCHEMA' && /replay header/.test(e.message));
+  const base = { game: 'g', adapter: { id: 'a', version: '1.0.0' }, sdk: { version: '0.13.0' } };
+  assert.deepEqual(configDifferences(base, { ...base, adapter: { id: 'a', version: '1.0.1' } }).map((d) => d.field), ['adapter']);
+  assert.deepEqual(configDifferences(base, { ...base, sdk: { version: '0.14.0' } }).map((d) => d.field), ['sdk']);
+});

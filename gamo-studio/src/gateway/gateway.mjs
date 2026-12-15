@@ -110,7 +110,7 @@ export class Gateway {
       list: () => [...this.sessions.values()].map((s) => this.view(s)),
       get: (id) => this.view(this.#session(id)),
       request: (id, cmd, args, opts) => this.request(id, cmd, args, opts),
-      exclusive: (id, fn) => this.exclusive(id, fn),
+      exclusive: (id, fn, opts) => this.exclusive(id, fn, opts),
       checkMode: (id, mode) => this.checkMode(this.#session(id), mode),
       speeds: (id) => this.#session(id).adapter?.manifest?.speeds ?? null,
       capabilities: (id) => this.#session(id).adapter?.manifest?.capabilities ?? null,
@@ -297,7 +297,7 @@ export class Gateway {
    * session runs until it returns. `direct(cmd, args, opts)` talks to the runner without queueing (a
    * mutation still bumps the revision). Clock controls (pause, resume, speed) are refused while it runs.
    */
-  exclusive(id, fn) {
+  exclusive(id, fn, { signal } = {}) {
     const s = this.#session(id);
     if (s.queueLength >= MAX_QUEUE) return Promise.reject(new StudioError('E_SESSION', `session ${id} has ${MAX_QUEUE} mutations queued; try again later`, { queue: s.queueLength }));
     s.queueLength++;
@@ -305,7 +305,12 @@ export class Gateway {
       if (!s.native || s.native.state !== 'ready') return Promise.reject(new StudioError('E_SESSION', `session ${id} is ${s.native?.state ?? s.state}`, this.view(s)));
       return s.native.request(cmd, args, { timeoutMs }).then((r) => { if (mutation) s.revision += 1n; return r; });
     };
-    const run = async () => { s.exclusive = 'checkpoint'; try { return await fn(direct); } finally { s.exclusive = null; s.queueLength--; } };
+    // a command that ended while it waited in the queue (its timeout, a cancel) never starts its transaction: a load
+    // answered E_TIMEOUT is never applied later (Step 12 delta-2 NEW-10)
+    const run = async () => {
+      if (signal?.aborted) { s.queueLength--; throw new StudioError('E_TIMEOUT', `the command ended while it waited for session ${id} (an advance or another mutation ran first): nothing was applied`, { session: id, applied: false }); }
+      s.exclusive = 'checkpoint'; try { return await fn(direct); } finally { s.exclusive = null; s.queueLength--; }
+    };
     const p = s.chain.then(run, run); s.chain = p.catch(() => {}); return p;
   }
 

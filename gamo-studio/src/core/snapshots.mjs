@@ -30,30 +30,48 @@ export function makeDocument(header, body) {
   return { ...doc, checksum: { algorithm: 'sha256', of: 'canonical JSON of {format, format_version, header, body}', value: sha(canonicalJSON(doc)) } };
 }
 
-const LOCK_STALE_MS = 30000;
 const fsError = (e, file) => (e instanceof StudioError ? e : new StudioError('E_RUNTIME', `${path.basename(file)}: ${e.code ?? e.message}`, { path: path.basename(file), errno: e.code ?? null }));
 
-/** One writer per name across processes (Step 12 review M-5): an O_EXCL lock file; a stale one (its writer gone or older than 30 s) is broken. */
-function withLock(file, fn) {
-  const lock = `${file}.lock`;
+/**
+ * One writer per name across processes (Step 12 review M-5): an O_EXCL lock file holding the writer's token
+ * (pid, time, random). A lock is broken only when its writer's process is gone — never for its age: a slow live
+ * writer is waited for (2 s), then the caller is refused (Step 12 delta-2 NEW-6). Breaking moves whatever is at
+ * the lock's name aside and looks at it: the dead writer's lock is dropped; a live writer's lock taken by
+ * mistake (it replaced the dead one in between) is put back. `fn` receives a fence: called right before each
+ * step that cannot be undone, it refuses unless the lock still holds this writer's token — the race that
+ * remains (a lock moved away for an instant) ends in a refusal, never in two writers writing.
+ */
+/**
+ * Break a dead writer's lock whose content was `seen`: move whatever is at the name aside, drop it if it is that
+ * lock, put it back if it is not (a live writer took the name in between). Exported for the race tests.
+ */
+export function breakStaleLock(lock, seen) {
+  const mine = `${lock}.broken-${process.pid}-${crypto.randomBytes(3).toString('hex')}`;
+  try { fs.renameSync(lock, mine); } catch { return false; }       // another writer moved it first
+  let moved = null; try { moved = fs.readFileSync(mine, 'utf8'); } catch { /* gone */ }
+  const dropped = moved === seen;
+  if (!dropped) { try { fs.linkSync(mine, lock); } catch { /* a third lock exists now: the moved one's owner is refused at its fence */ } }
+  try { fs.unlinkSync(mine); } catch { /* gone */ }
+  return dropped;
+}
+
+export function withLock(file, fn) {
+  const lock = `${file}.lock`; const token = `${process.pid} ${Date.now()} ${crypto.randomBytes(6).toString('hex')}`;
+  const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
   for (let attempt = 0; ; attempt++) {
-    try { const fd = fs.openSync(lock, 'wx', 0o600); fs.writeSync(fd, `${process.pid} ${Date.now()}`); fs.closeSync(fd); break; } catch (e) {
+    try { const fd = fs.openSync(lock, 'wx', 0o600); try { fs.writeSync(fd, token); } finally { fs.closeSync(fd); } break; } catch (e) {
       if (e.code !== 'EEXIST') throw fsError(e, file);
-      let stale = false;
-      try {
-        const [pid, at] = fs.readFileSync(lock, 'utf8').split(' ').map(Number);
-        let alive = true; try { process.kill(pid, 0); } catch (k) { alive = k.code === 'EPERM'; }
-        stale = !alive || Date.now() - at > LOCK_STALE_MS;
-      } catch { stale = false; }
-      // a stale lock is broken by renaming it to a name of this writer's: only one writer's rename succeeds,
-      // so two writers never both break it and both enter (Step 12 delta NEW-6)
-      if (stale) { const mine = `${lock}.broken-${process.pid}-${crypto.randomBytes(3).toString('hex')}`; try { fs.renameSync(lock, mine); fs.unlinkSync(mine); } catch { /* another writer broke it first */ } continue; }
+      const seen = read(lock); if (seen === null) continue;          // released in between: try again
+      const pid = Number(seen.split(' ')[0]); let alive = true;
+      if (Number.isInteger(pid) && pid > 0) { try { process.kill(pid, 0); } catch (k) { alive = k.code === 'EPERM'; } }
+      if (!alive) { breakStaleLock(lock, seen); continue; }
       // bounded: at most 2 s of waiting (the wait blocks the caller's event loop; review NEW-6)
-      if (attempt > 80) throw new StudioError('E_REVISION', `${path.basename(file)} is being written by another process; try again`, { path: path.basename(file) });
+      if (attempt > 80) throw new StudioError('E_REVISION', `${path.basename(file)} is being written by another process (lock ${path.basename(lock)}, pid ${pid}); try again`, { path: path.basename(file), lock: path.basename(lock), pid });
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
     }
   }
-  try { return fn(); } finally { try { fs.unlinkSync(lock); } catch { /* already gone */ } }
+  const fence = () => { if (read(lock) !== token) throw new StudioError('E_REVISION', `${path.basename(file)}: the write lock was taken away while writing (a concurrent writer); nothing was replaced — try again`, { path: path.basename(file) }); };
+  try { return fn(fence); } finally { if (read(lock) === token) { try { fs.unlinkSync(lock); } catch { /* already gone */ } } }
 }
 
 const usable = (f) => { try { readDocument(f); return true; } catch { return false; } };
@@ -75,17 +93,20 @@ export function writeSnapshot(file, doc, { overwrite = false } = {}) {
     const fd = fs.openSync(tmp, 'wx', 0o600);
     try { fs.writeSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
     if (!overwrite) {
-      withLock(file, () => {
+      withLock(file, (fence) => {
         if (exists()) throw new StudioError('E_REVISION', `${path.basename(file)} exists (overwrite: true replaces it and keeps it as the backup)`, { path: path.basename(file) });
+        fence();
         try { fs.linkSync(tmp, file); } catch (e) { if (e.code === 'EEXIST') throw new StudioError('E_REVISION', `${path.basename(file)} was just written by another process`, { path: path.basename(file) }); throw e; }
       });
       fs.unlinkSync(tmp);
     } else {
-      withLock(file, () => {
+      withLock(file, (fence) => {
+        fence();
         if (fs.existsSync(file)) {
           if (usable(file)) fs.renameSync(file, `${file}.bak`);
           else fs.unlinkSync(file);       // a damaged file is dropped, the existing backup stays (review L-3)
         }
+        fence();
         fs.renameSync(tmp, file);
       });
     }

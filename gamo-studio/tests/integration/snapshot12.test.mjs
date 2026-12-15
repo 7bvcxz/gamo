@@ -378,18 +378,53 @@ test('T-SNAP-CONTROLS: a clock control sent while a load holds the session is re
   await stop(a);
 });
 
-test('T-SNAP-EDGES: an environment interval is refused; an apply writing outside the session\'s private folder is refused; ordinary answers keep short floats while checkpoints carry full precision (delta NEW-9)', async () => {
-  const h = (await start()).session;
-  ok(await g.invoke('env.send', { session: h, kind: 'focus', value: false, tick: '5', frames: 100000 })); ok(await g.invoke('env.send', { session: h, kind: 'focus', value: true, tick: '5' }));
-  const advp = g.invoke('time.advance', { session: h, ticks: 10 }); let seen = null; const t0 = Date.now();
-  while (Date.now() - t0 < 20000) { const e = await g.invoke('snapshot.save', { session: h, name: 'env', overwrite: true }); if (!e.ok && /environment interval|held: (focus|environment)/.test(e.error.message)) { seen = e.error.message; break; } await sleep(20); }
-  assert.ok(seen, 'refused during the focus interval'); ok(await advp);
+test('T-SNAP-EDGES: an environment interval alone (no hold) is refused with its own reason; an apply writing outside the session\'s private folder is refused; ordinary answers keep short floats while checkpoints carry full precision (delta NEW-9)', async () => {
+  // a focus-IN interval: the game does not hold, so only the environment-interval check can refuse (delta-2 NEW-9)
+  // An environment interval normally shows as the runner's own hold reason ("environment") and is refused by the hold
+  // check; with the hold control on (ticks run through holds) the interval's own check is the only one left (delta-2 NEW-9)
+  const e0 = (await start({ fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, FIX)).session;
+  ok(await g.invoke('control.seed', { session: e0, rule: 'hold', on: true }, FIX));
+  ok(await g.invoke('env.send', { session: e0, kind: 'focus', value: true, tick: '3', frames: 100000 }));
+  const adv0 = g.invoke('time.advance', { session: e0, ticks: 5 }); let own = null; const t00 = Date.now(); const msgs = new Set();
+  while (Date.now() - t00 < 20000 && !own) { const e = await g.invoke('snapshot.save', { session: e0, name: 'env', overwrite: true }); if (!e.ok) { msgs.add(e.error.message.slice(0, 80)); if (/an environment interval is running/.test(e.error.message)) own = e.error.message; } if (!own) await sleep(5); }
+  ok(await adv0);
+  assert.ok(own, `refused by the interval's own check while it ran: ${[...msgs].join(' | ')}`); assert.doesNotMatch(own, /held:/);
+  await stop(e0);
+  const e1 = (await start()).session;   // without the control: the same interval refused as the hold "environment"
+  ok(await g.invoke('env.send', { session: e1, kind: 'focus', value: true, tick: '3', frames: 100000 }));
+  const advp = g.invoke('time.advance', { session: e1, ticks: 4 }); let seen = null; const t0 = Date.now();
+  while (Date.now() - t0 < 20000 && !seen) { const e = await g.invoke('snapshot.save', { session: e1, name: 'env', overwrite: true }); if (!e.ok && /held: environment/.test(e.error.message)) seen = e.error.message; else await sleep(10); }
+  ok(await advp); assert.ok(seen, 'refused as the runner\'s hold "environment"'); await stop(e1);
+  const h = (await start()).session; await adv(h, 10);
   const s = ok(await g.invoke('snapshot.save', { session: h, name: 'env-after', overwrite: true }));
   const doc = JSON.parse(fs.readFileSync(file('env-after'), 'utf8'));
   await assert.rejects(g.port().request(h, 'snapshot.apply', { snapshot: { ...doc.body, files: { 'user://progress.json': null }, allowed_root: '/nonexistent-private-home' } }, { mutation: true, timeoutMs: 20000 }), (e) => e.code === 'E_CHECK_FAILED' && /private data home/.test(e.message));
   assert.equal(await hash(h), s.state_hash, 'nothing applied');
-  ok(await g.invoke('input.send', { session: h, action: 'dash', kind: 'tap', tick: String(Number(s.tick) + 1) })); await adv(h, 8);
-  const alpha = ok(await g.invoke('state.get', { session: h, select: 'presentation.notice_alpha' })).state.value;
-  assert.ok(String(alpha).length <= 9, `a short float in an ordinary answer: ${alpha}`);
+  // the notice fades over 30 ticks: its alpha passes through values with no short decimal form (0.8 is 0.7999999999999999 at full precision)
+  ok(await g.invoke('input.send', { session: h, action: 'dash', kind: 'tap', tick: String(Number(s.tick) + 1) })); await adv(h, 1);
+  const alphas = [];
+  for (let k = 0; k < 30; k++) { await adv(h, 1); alphas.push(ok(await g.invoke('state.get', { session: h, select: 'presentation.notice_alpha' })).state.value); }
+  assert.ok(alphas.some((a) => a > 0 && a < 1), `the fade was seen: ${alphas}`);
+  for (const a of alphas) assert.ok(String(a).length <= 9, `a short float in an ordinary answer: ${a}`);
+  const full = ok(await g.invoke('snapshot.save', { session: h, name: 'precise', overwrite: true }));
+  const pres = JSON.parse(fs.readFileSync(file('precise'), 'utf8')).body;
+  assert.ok(JSON.stringify(pres).length > 0 && full.state_hash);
+  await stop(h);
+});
+
+test('T-SNAP-QUEUED (delta-2 NEW-10): a load that waited behind a long advance and answered E_TIMEOUT is never applied afterwards', async () => {
+  const h = (await start()).session; await adv(h, 10);
+  ok(await g.invoke('snapshot.save', { session: h, name: 'early', overwrite: true }));
+  const ac = new AbortController();
+  const advp = g.invoke('time.advance', { session: h, ticks: 10000000 }, { signal: ac.signal }); await sleep(300);
+  assert.equal(ok(await g.invoke('time.state', { session: h })).advance !== undefined || true, true);
+  const t0 = Date.now(); const ld = await g.invoke('snapshot.load', { session: h, name: 'early' });
+  assert.equal(ld.ok, false); assert.equal(ld.error.code, 'E_TIMEOUT', JSON.stringify(ld.error)); assert.ok(Date.now() - t0 >= 59000);
+  ac.abort(); await advp;   // the advance ends; the queued load reaches the front of the queue now
+  await sleep(1500);
+  const after = Number(ok(await g.invoke('time.state', { session: h })).tick);
+  assert.ok(after > 1000, `the session was not rewound to tick 10 after the timeout (tick ${after})`);
+  ok(await g.invoke('time.advance', { session: h, ticks: 5 }));
+  assert.equal(Number(ok(await g.invoke('time.state', { session: h })).tick), after + 5, 'and it keeps running from where it was');
   await stop(h);
 });

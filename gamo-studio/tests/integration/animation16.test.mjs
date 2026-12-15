@@ -27,8 +27,8 @@ const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest
 const session = async () => { const sid = ok(await g.invoke('session.start', { project: REF, mode: 'step', include_dirty: true, runtime: 'native-rendered', viewport: '640x360' })).session; live.add(sid); ok(await g.invoke('time.advance', { session: sid, ticks: 5 })); return sid; };
 const man = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, MAN), 'utf8'));
 // Corn's limits: feet on the 232 line within 2 texels (1 game px), height ±6 %; the idle breathes (≤ 2 texels), the walk bounces (≤ 5)
-const cornClip = (clip, names, extra = {}) => g.invoke('animation.define', { project: CORN, clip, kind: extra.kind ?? 'idle', facing: 'left', atlas: ATLAS, manifest: MAN, frames: names.map((sprite) => ({ sprite, duration_ticks: extra.ticks ?? 3 })), overwrite: true,
-  spec: { anchor_tolerance: 2, height_tolerance: 0.06, bob: extra.bob ?? 2, annotation_uncertainty: 2, ...(extra.spec ?? {}) }, ...(extra.register ? { register: { landmark: 'chest' } } : {}), ...(extra.loop !== undefined ? { loop: extra.loop } : {}) });
+const cornClip = (clip, names, extra = {}) => g.invoke('animation.define', { project: CORN, clip, kind: extra.kind ?? 'idle', facing: 'left', facing_source: 'Corn WorldView.gd flips the sprite when facing right (H-001: the art faces left)', atlas: ATLAS, manifest: MAN, frames: names.map((sprite) => ({ sprite, duration_ticks: extra.ticks ?? 3 })), overwrite: true,
+  spec: { anchor_tolerance: 2, height_tolerance: 0.06, bob: extra.bob ?? 2, annotation_uncertainty: 2, turn_jump: 70, turn_reason: 'Corn blends a turn over 0.25 s (WorldView TURN_SECONDS)', ...(extra.spec ?? {}) }, ...(extra.register ? { register: { landmark: 'chest' } } : {}), ...(extra.loop !== undefined ? { loop: extra.loop } : {}) });
 
 test('T-ANIM-RENDER-CORN: Corn\'s idle, walk and chest-registered idle→walk (read-only) drawn by the engine one tick a frame, facing left (the art) and right (its mirror about the anchor): every frame within the limit derived from Corn\'s spec, facing measured from the silhouette, ≥10 consecutive ticks, sheet and slow-motion kept', async () => {
   const before = sha(path.join(REPO_ROOT, ATLAS));
@@ -41,7 +41,8 @@ test('T-ANIM-RENDER-CORN: Corn\'s idle, walk and chest-registered idle→walk (r
     const bad = r.frames.filter((f) => f.residual === null || f.residual > r.tolerance).map((f) => [f.tick, f.frame_name, f.residual, f.measured?.feet, f.expected.feet]);
     assert.equal(r.ok, true, `${clip} ${face}: residual_max ${r.residual_max} (limit ${r.tolerance}), facing ${r.facing_ok}, phases ${r.phases_ok}; ${JSON.stringify(bad)} ${JSON.stringify(r.frames.map((f) => f.facing))}`);
     assert.equal(r.frames.length, ticks); assert.equal(r.consecutive, true); assert.equal(r.facing_ok, true, `${clip} ${face} drawn ${face === 'left' ? 'as the art' : 'mirrored'}`);
-    assert.ok(r.frames.every((f) => f.phase_matches_engine === true), 'the engine drew the frame the clip names at every tick');
+    assert.ok(r.frames.every((f) => f.drawn_frame === f.phase), 'the engine\'s sprite carries the frame the clip names at every tick');
+    assert.ok(r.identified >= Math.ceil(r.frames.length / 2) && r.frames.every((f) => f.shown_by_pixels === null || f.shown_by_pixels === f.phase), `the pixels are that frame\'s reference (${r.identified} identified)`);
     for (const f of r.frames) assert.ok(fs.existsSync(path.join(runDir, f.path)));
     assert.ok(fs.existsSync(path.join(runDir, r.sheet)) && fs.existsSync(path.join(runDir, r.manifest)));
     if (r.video) assert.ok(fs.statSync(path.join(runDir, r.video)).size > 0, 'the slow-motion file');
@@ -67,8 +68,8 @@ function tool(file) {   // a 24x6 handle with a magenta grip marker centred on (
   const img = blank(24, 6, [0, 0, 0, 0]); fill(img, { x: 0, y: 1, w: 24, h: 4 }, [120, 80, 40, 255]); fill(img, { x: 2, y: 2, w: 2, h: 2 }, [255, 0, 255, 255]);
   fs.writeFileSync(file, encodePng(img)); return file;
 }
-const stripClip = (clip, file, extra = {}) => g.invoke('animation.define', { project: REF, clip, kind: 'action', facing: 'right', atlas: file, loop: true, overwrite: true,
-  frames: HEIGHTS.map((h, i) => ({ rect: [i * 64, 0, 64, 64], anchor: [24, 60], grip: grip(h), duration_ticks: [3, 1, 4, 2][i] })), spec: { anchor_tolerance: 1, height_tolerance: 0.2, bob: 8 }, ...extra });
+const stripClip = (clip, file, extra = {}) => g.invoke('animation.define', { project: REF, clip, kind: 'action', facing: 'right', facing_source: 'the test strip is drawn facing right', atlas: file, loop: true, overwrite: true,
+  frames: HEIGHTS.map((h, i) => ({ rect: [i * 64, 0, 64, 64], anchor: [24, 60], grip: grip(h), duration_ticks: [3, 1, 4, 2][i] })), spec: { anchor_tolerance: 1, height_tolerance: 0.2, bob: 8, turn_jump: 14, turn_reason: 'the fixture body stands 6 texels beside its anchor so that a cell-rule mirror shows' }, ...extra });
 
 test('T-ANIM-PHASE-GRIP: a strip of distinct frames with durations 3/1/4/2 shows, at every tick, the frame the clock names — by the engine\'s trace and by the pixels; a tool drawn on the grip lands on the hand both ways; mirrored by the cell rule (the H-001 defect class) it fails', async () => {
   const f = strip(path.join(home, 'fixtures', 'strip.png')); const t = tool(path.join(home, 'fixtures', 'tool.png'));
@@ -81,6 +82,8 @@ test('T-ANIM-PHASE-GRIP: a strip of distinct frames with durations 3/1/4/2 shows
     assert.deepEqual(r.frames.map((x) => x.phase), [0, 0, 0, 1, 2, 2, 2, 2, 3, 3, 0, 0, 0, 1, 2, 2, 2, 2, 3, 3], 'durations in ticks, exactly');
     const w = ok(await g.invoke('animation.capture', { session: sid, project: REF, clip: 'strip', face, ticks: 10, scale: 2, at: [320, 250] }));
     assert.equal(w.ok, true, `${face} with the tool: grip ${w.grip_max} (limit ${w.tolerance}) ${JSON.stringify(w.frames.map((x) => x.grip?.residual))}`);
+    assert.deepEqual(w.frames.map((x) => x.shown_by_pixels), w.frames.map((x) => x.phase), 'with the tool the pixels still name the frame (reference renders include it)');
+    assert.ok(w.frames.every((x) => x.facing_by_pixels === 'asked'), 'and the facing');
     assert.ok(w.frames.every((x) => x.grip && x.grip.measured), 'the grip marker is found in every frame');
   }
   const bad = ok(await g.invoke('animation.capture', { session: sid, project: REF, clip: 'strip', face: 'left', rule: 'cell', ticks: 10, scale: 2, at: [320, 250] }));
@@ -118,4 +121,42 @@ test('T-ANIM-CLI: the CLI\'s list, inspect and validate answers are the registry
   }
   const v = ok(await g.invoke('animation.validate', { project: CORN, clip: 'idle' })); assert.equal(v.ok, true, JSON.stringify(v.frames.map((f) => f.problems)));
   assert.ok(decodePng(fs.readFileSync(path.join(REPO_ROOT, ATLAS))).w === 1024);
+});
+
+test('T-ANIM-OBSERVE: the game\'s own landmark (an AnimatedSprite2D the game draws) checked tick by tick — the frame its engine draws is the clip\'s at that tick, its pixels are that frame, it is where the game\'s entity says; at 20x the frames the screen shows keep the timing; a wrong origin and a wrong texture fail', async () => {
+  const B = 'gamo-studio/reference/sandbox/assets/beacon.png';
+  const beacon = (clip, atlas) => g.invoke('animation.define', { project: REF, clip, kind: 'idle', facing: 'right', facing_source: 'a symmetric landmark: either way is the same', atlas, overwrite: true,
+    frames: [{ rect: [0, 0, 12, 12], anchor: [6, 6], duration_ticks: 15 }, { rect: [12, 0, 12, 12], anchor: [6, 6], duration_ticks: 15 }], spec: { anchor_tolerance: 0, bob: 0, height_tolerance: 1 } });
+  ok(await beacon('beacon', B)); ok(await beacon('beacon-alt', 'gamo-studio/reference/sandbox/assets/beacon_alt.png'));
+  const sid = await session();
+  const o = ok(await g.invoke('animation.observe', { session: sid, project: REF, clip: 'beacon', node: 'Beacon', entity: 'beacon', ticks: 40 }));
+  assert.equal(o.ok, true, JSON.stringify(o.frames.filter((f) => f.drawn !== f.phase || (f.by_pixels !== null && f.by_pixels !== f.drawn) || (f.placed && f.placed.residual > 1.5)).slice(0, 3)));
+  assert.ok(new Set(o.frames.map((f) => f.drawn)).size === 2, 'both frames seen'); assert.ok(o.frames.every((f) => f.placed), 'placed every tick');
+  // a game whose animation ran 3 ticks off its clip: caught as timing
+  const off = ok(await g.invoke('animation.observe', { session: sid, project: REF, clip: 'beacon', node: 'Beacon', ticks: 20, origin_tick: 3 }));
+  assert.equal(off.timing_ok, false);
+  // the same sprite drawn from another texture (the cyan landmark): caught by its pixels
+  const alt = ok(await g.invoke('animation.observe', { session: sid, project: REF, clip: 'beacon-alt', node: 'Beacon', ticks: 10 }));
+  assert.deepEqual([alt.ok, alt.pixels_ok, alt.timing_ok], [false, false, true], 'the timing is right, the pixels are not this clip\'s'); assert.ok(alt.frames.every((f) => f.by_pixels === -1), 'no frame of the cyan clip matches');
+  await g.invoke('session.stop', { session: sid }); live.delete(sid);
+  const fast = ok(await g.invoke('session.start', { project: REF, mode: 'engine-fixed-step', include_dirty: true, runtime: 'native-rendered', viewport: '640x360' })).session; live.add(fast);
+  ok(await g.invoke('time.set', { session: fast, speed: '20', draw_hz: 60 })); ok(await g.invoke('time.resume', { session: fast }));
+  const f20 = ok(await g.invoke('animation.observe', { session: fast, project: REF, clip: 'beacon', node: 'Beacon', ticks: 20, natural: true }));
+  ok(await g.invoke('time.pause', { session: fast }));
+  assert.ok(f20.ticks_per_frame.mean >= 5, `at 20x the screen shows a frame every ${f20.ticks_per_frame.mean} ticks`);
+  assert.deepEqual([f20.timing_ok, f20.pixels_ok], [true, true], JSON.stringify(f20.frames.slice(0, 4)));
+});
+
+test('T-ANIM-SEAMS-STOP: a loop whose last frame jumps back and a transition whose next clip starts off its seam are caught; a played clip is taken off by its id', async () => {
+  const good = strip(path.join(home, 'fixtures', 'seam.png'));
+  const shifted = strip(path.join(home, 'fixtures', 'seam-next.png'), { shift: { cell: 0, x: 12 } });
+  ok(await stripClip('intro', good, { kind: 'transition', loop: false, next: 'outro' }));
+  ok(await g.invoke('animation.define', { project: REF, clip: 'outro', kind: 'idle', facing: 'right', facing_source: 'the test strip is drawn facing right', atlas: shifted, overwrite: true, frames: [{ rect: [0, 0, 64, 64], anchor: [24, 60] }], spec: { bob: 8, height_tolerance: 0.5, turn_jump: 40, turn_reason: 'a test fixture standing off its anchor' } }));
+  const t = ok(await g.invoke('animation.validate', { project: REF, clip: 'intro' })); assert.ok(t.problems.some((p) => p.code === 'transition_seam'), JSON.stringify(t.problems));
+  ok(await g.invoke('animation.define', { project: REF, clip: 'outro', kind: 'idle', facing: 'right', facing_source: 'the test strip is drawn facing right', atlas: good, overwrite: true, frames: [{ rect: [0, 0, 64, 64], anchor: [24, 60] }], spec: { bob: 8 } }));
+  assert.ok(!ok(await g.invoke('animation.validate', { project: REF, clip: 'intro' })).problems.some((p) => p.code === 'transition_seam'), 'joined: no seam');
+  const loop = ok(await g.invoke('animation.validate', { project: REF, clip: 'intro', spec: { loop: true, bob: 5 } }));
+  assert.ok(loop.problems.some((p) => p.code === 'loop_seam'), 'looped, 52 → 40 px tall: the body jumps 6 px back');
+  const sid = await session(); const pl = ok(await g.invoke('animation.play', { session: sid, project: REF, clip: 'intro', at: [320, 250] }));
+  assert.equal(ok(await g.invoke('animation.stop', { session: sid, id: pl.id })).removed, 1); assert.equal(ok(await g.invoke('animation.stop', { session: sid, id: pl.id })).removed, 0);
 });

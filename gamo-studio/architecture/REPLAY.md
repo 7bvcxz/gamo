@@ -65,8 +65,20 @@ different seed shows as a divergence at the first draw.
   barrier or a hold began), a key is released into the paused tree (the input map takes it, no game
   handler does), and a mouse or touch press is released **far from every control** with the pause
   lifted: the button that took the press sees it cancelled (`button_up`, never the click's `pressed`),
-  as when a finger slides off a button; re-applied, the press is a new edge. A game that acts on a raw
-  mouse release in `_unhandled_input` would see that cancelling release — stated, not hidden.
+  as when a finger slides off a button; re-applied, the press is a new edge.
+- **A press of a taken-back tick reaches the game twice** (measured by the Step 13 delta re-check: a raw
+  mouse press at tick 338 reached `_unhandled_input` as press, press, release, and `mark` counted
+  `marks: 2`).
+  - The press is delivered when the tick is committed. The tick is then taken back because the banner
+    hold began. The press is delivered again when the tick finally runs, so polling code (`is_action_just_pressed`
+    in a tick) sees exactly one edge on the tick that runs.
+  - Event-driven code that counts presses (`_input`, `_unhandled_input`, a press signal) counts both. This
+    happens only at a tick a barrier or hold takes back, and it is the same in recording and playing, so
+    replays stay equal.
+  - It still differs from play without Studio, where the press arrives once. This is a known fidelity
+    limit, not hidden. Game logic that counts presses in event handlers should be checked at a tick next
+    to a hold (`marks` in the reference does this).
+  - A gesture that ends the hold itself is delivered once, inside the hold (§2a).
 
 ## 3. Playing
 

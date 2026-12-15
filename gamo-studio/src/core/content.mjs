@@ -1,0 +1,159 @@
+// Content core (Step 17, architecture/CONTENT.md): a game's canonical data files, edited as transactions.
+//
+// The game owns its data files and their schema (declared by its adapter: studio.json `content`). Studio is
+// generic only about what the schema annotates on each field:
+//   x-role   id (immutable once written) | format (changed only by a migration) | balance | area | asset | ref | text
+//   x-unit   the field's unit (ticks, px, px/s, coins, frames); a change that names another unit is refused
+//   x-ref    "<file>:<pointer with *>" — the value must be one of the ids found there (typed cross-references)
+//   x-asset  {ext} — a res:// path that must exist in the game folder with that extension
+//   x-bounds [x, y, w, h] — a point or rect (area) that must lie inside
+// Gameplay rules are not modelled here: they stay in the game, which reads the files.
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import Ajv2020 from 'ajv/dist/2020.js';
+import { StudioError } from './errors.mjs';
+
+const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+/** Test hook (in-process tests only): fail the n-th file replacement of the next content commit, to prove the rollback. */
+export const faults = { renameFailAt: null };
+
+/** The canonical text of a data file: 2-space JSON, arrays of numbers on one line, a final newline. */
+export function canonicalJson(v) {
+  const out = (x, ind) => {
+    if (Array.isArray(x)) {
+      if (x.length === 0) return '[]';
+      if (x.every((e) => typeof e === 'number')) return `[${x.map((e) => JSON.stringify(e)).join(', ')}]`;
+      return `[\n${x.map((e) => ' '.repeat(ind + 2) + out(e, ind + 2)).join(',\n')}\n${' '.repeat(ind)}]`;
+    }
+    if (x && typeof x === 'object') {
+      const k = Object.keys(x); if (!k.length) return '{}';
+      return `{\n${k.map((key) => `${' '.repeat(ind + 2)}${JSON.stringify(key)}: ${out(x[key], ind + 2)}`).join(',\n')}\n${' '.repeat(ind)}}`;
+    }
+    return JSON.stringify(x);
+  };
+  return `${out(v, 0)}\n`;
+}
+
+/** The revision of a set of files: one hash over each file's name and bytes hash (sorted by name). */
+export function revisionOf(bytesByName) {
+  return sha(Object.keys(bytesByName).sort().map((n) => `${n}\0${sha(bytesByName[n])}\n`).join(''));
+}
+
+// ---------------------------------------------------------------- JSON pointers (RFC 6901)
+export function parsePointer(p) {
+  if (p === '' ) return [];
+  if (typeof p !== 'string' || !p.startsWith('/')) throw new StudioError('E_SCHEMA', `a path is a JSON pointer starting with /: ${p}`);
+  return p.slice(1).split('/').map((t) => t.replace(/~1/g, '/').replace(/~0/g, '~'));
+}
+const ptr = (tokens) => (tokens.length ? `/${tokens.map((t) => String(t).replace(/~/g, '~0').replace(/\//g, '~1')).join('/')}` : '');
+export function getAt(doc, tokens) { let v = doc; for (const t of tokens) { if (v === null || typeof v !== 'object' || !(Array.isArray(v) ? /^\d+$/.test(t) && Number(t) < v.length : Object.hasOwn(v, t))) return undefined; v = v[Array.isArray(v) ? Number(t) : t]; } return v; }
+
+/** The schema node for a path (following properties and items), and the nearest annotated role/unit. */
+export function schemaAt(schema, tokens) {
+  let s = schema; const trail = [s];
+  for (const t of tokens) {
+    if (!s) return { node: null, trail };
+    if (s.type === 'array' || s.items) s = /^\d+$/.test(t) || t === '-' ? s.items : null;
+    else s = s.properties?.[t] ?? (typeof s.additionalProperties === 'object' ? s.additionalProperties : null);
+    trail.push(s);
+  }
+  return { node: s, trail };
+}
+
+// ---------------------------------------------------------------- validation
+const ajv = new Ajv2020({ allErrors: true, strict: false, allowUnionTypes: true });
+const compiled = new WeakMap();
+const compile = (s) => { if (!compiled.has(s)) compiled.set(s, ajv.compile(s)); return compiled.get(s); };
+
+/** Walk a document beside its schema, calling fn(value, tokens, schemaNode) for every annotated node. */
+function walk(doc, schema, fn, tokens = []) {
+  if (!schema) return;
+  if (schema['x-role'] || schema['x-ref'] || schema['x-asset'] || schema['x-bounds'] || schema['x-unit']) fn(doc, tokens, schema);
+  if (Array.isArray(doc)) { if (schema.items) doc.forEach((e, i) => walk(e, schema.items, fn, [...tokens, String(i)])); return; }
+  if (doc && typeof doc === 'object') for (const [k, v] of Object.entries(doc)) walk(v, schema.properties?.[k] ?? (typeof schema.additionalProperties === 'object' ? schema.additionalProperties : null), fn, [...tokens, k]);
+}
+const idsAt = (docs, sel) => {
+  const [file, p] = sel.split(':'); const toks = parsePointer(p); const out = [];
+  const go = (v, i) => { if (i === toks.length) { if (typeof v === 'string') out.push(v); return; } if (v === null || typeof v !== 'object') return; if (toks[i] === '*') { for (const e of Array.isArray(v) ? v : Object.values(v)) go(e, i + 1); } else go(Array.isArray(v) ? v[Number(toks[i])] : v[toks[i]], i + 1); };
+  go(docs[file], 0); return out;
+};
+
+/**
+ * Check a set of documents against the game's schema: the JSON schema of each file, unique ids across a file,
+ * typed references, assets present in the game folder, areas inside their bounds. Returns problems
+ * [{code, file, path, detail}] — codes: schema, duplicate_id, dangling_ref, missing_asset, out_of_bounds.
+ */
+export function validateDocs(docs, schemas, { gameDir } = {}) {
+  const problems = [];
+  for (const [file, schema] of Object.entries(schemas)) {
+    const doc = docs[file]; if (doc === undefined) { problems.push({ code: 'schema', file, path: '', detail: `the file ${file} is missing` }); continue; }
+    const v = compile(schema); if (!v(doc)) for (const e of v.errors) problems.push({ code: 'schema', file, path: e.instancePath, detail: e.message + (e.params?.allowedValues ? ` (${e.params.allowedValues.join(', ')})` : '') });
+    const seen = new Map();
+    walk(doc, schema, (val, tokens, s) => {
+      const at = ptr(tokens);
+      if (s['x-role'] === 'id' && typeof val === 'string') { if (seen.has(val)) problems.push({ code: 'duplicate_id', file, path: at, detail: `id ${val} is also at ${seen.get(val)}` }); else seen.set(val, at); }
+      if (s['x-ref'] && val !== null && val !== undefined) { const ids = idsAt(docs, s['x-ref']); if (!ids.includes(val)) problems.push({ code: 'dangling_ref', file, path: at, detail: `${JSON.stringify(val)} names nothing in ${s['x-ref']} (${ids.join(', ')})` }); }
+      if (s['x-asset'] && typeof val === 'string') {
+        const ext = s['x-asset'].ext ?? ''; const rel = val.replace(/^res:\/\//, '');
+        if (!val.startsWith('res://') || rel.includes('..') || path.isAbsolute(rel)) problems.push({ code: 'missing_asset', file, path: at, detail: `${val} is not a res:// path inside the game` });
+        else if (!val.toLowerCase().endsWith(ext)) problems.push({ code: 'missing_asset', file, path: at, detail: `${val}: a ${ext} asset` });
+        else if (gameDir && !fs.existsSync(path.join(gameDir, rel))) problems.push({ code: 'missing_asset', file, path: at, detail: `${val} does not exist in the game` });
+      }
+      if (s['x-bounds'] && Array.isArray(val)) {
+        const [bx, by, bw, bh] = s['x-bounds']; const [x, y, w = 0, h = 0] = val;
+        if (x < bx || y < by || x + w > bx + bw || y + h > by + bh) problems.push({ code: 'out_of_bounds', file, path: at, detail: `${JSON.stringify(val)} leaves the area ${JSON.stringify(s['x-bounds'])}` });
+      }
+    });
+  }
+  return problems;
+}
+
+/**
+ * Apply changes to copies of the documents. A change: {file, path (JSON pointer), op: set|add|remove, value,
+ * unit}. Refused with E_SCHEMA (details.violation): a path the schema does not know (`path`), an id or format
+ * field changed (`role`), a unit other than the field's (`unit`), a non-integer for ticks (`unit`). Returns
+ * {docs, diff:[{file, path, op, before, after, role, unit}]}.
+ */
+export function applyChanges(docs, changes, schemas, { allowFormat = false } = {}) {
+  const next = structuredClone(docs); const diff = [];
+  for (const [i, c] of changes.entries()) {
+    const file = c.file ?? 'content'; const op = c.op ?? 'set';
+    if (!schemas[file]) throw new StudioError('E_SCHEMA', `change ${i}: the game declares no data file ${file}`, { violation: 'path', change: i, files: Object.keys(schemas) });
+    const tokens = parsePointer(c.path); if (!tokens.length) throw new StudioError('E_SCHEMA', `change ${i}: a whole file is not one change`, { violation: 'path', change: i });
+    const { node, trail } = schemaAt(schemas[file], tokens);
+    if (!node) throw new StudioError('E_SCHEMA', `change ${i}: ${file}:${c.path} is not a field of the game's schema`, { violation: 'path', change: i, path: c.path });
+    const role = node['x-role'] ?? null; const unit = node['x-unit'] ?? null;
+    const parentTokens = tokens.slice(0, -1); const key = tokens.at(-1); const parent = getAt(next[file], parentTokens);
+    if (parent === undefined || parent === null || typeof parent !== 'object') throw new StudioError('E_SCHEMA', `change ${i}: ${c.path} has no parent in ${file}`, { violation: 'path', change: i });
+    const before = Array.isArray(parent) ? (key === '-' ? undefined : parent[Number(key)]) : parent[key];
+    // an entity's id, and the format, are never edited in place (a removal or an addition of a whole entity is allowed)
+    const immutable = (r) => r === 'id' || (r === 'format' && !allowFormat);
+    if (op === 'set' && immutable(role) && before !== undefined) throw new StudioError('E_SCHEMA', `change ${i}: ${file}:${c.path} is ${role === 'id' ? 'an id (immutable: add a new entity and remove the old one)' : 'the format (content.migrate changes it)'}`, { violation: 'role', role, change: i, path: c.path });
+    if (op === 'set' && before && typeof before === 'object' && (trail.slice(-1)[0]?.properties ?? {}).id?.['x-role'] === 'id' && c.value?.id !== before.id) throw new StudioError('E_SCHEMA', `change ${i}: replacing ${c.path} would change its id ${before.id}`, { violation: 'role', role: 'id', change: i });
+    if (c.unit !== undefined && c.unit !== unit) throw new StudioError('E_SCHEMA', `change ${i}: ${c.path} is in ${unit ?? 'no unit'}, not ${c.unit}`, { violation: 'unit', unit, given: c.unit, change: i });
+    if (op !== 'remove' && unit === 'ticks' && !(Number.isInteger(c.value) && c.value >= 0)) throw new StudioError('E_SCHEMA', `change ${i}: ${c.path} counts game ticks: a whole number ≥ 0, not ${JSON.stringify(c.value)}`, { violation: 'unit', unit, change: i });
+    if (op === 'set') { if (Array.isArray(parent)) { const k = Number(key); if (!(k < parent.length)) throw new StudioError('E_SCHEMA', `change ${i}: no element ${key} at ${c.path}`, { violation: 'path', change: i }); parent[k] = c.value; } else parent[key] = c.value; }
+    else if (op === 'add') { if (!Array.isArray(parent) || key !== '-') throw new StudioError('E_SCHEMA', `change ${i}: add appends to an array (path …/-)`, { violation: 'path', change: i }); parent.push(c.value); }
+    else if (op === 'remove') { if (before === undefined) throw new StudioError('E_SCHEMA', `change ${i}: nothing at ${c.path}`, { violation: 'path', change: i }); if (Array.isArray(parent)) parent.splice(Number(key), 1); else delete parent[key]; }
+    else throw new StudioError('E_SCHEMA', `change ${i}: op ${op}`, { violation: 'op', change: i });
+    diff.push({ file, path: c.path, op, before: before === undefined ? null : before, after: op === 'remove' ? null : c.value, role, unit });
+  }
+  return { docs: next, diff };
+}
+
+/** Compare two document sets field by field (leaves only): [{file, path, before, after}]. */
+export function diffDocs(a, b) {
+  const out = [];
+  const go = (x, y, file, tokens) => {
+    if (JSON.stringify(x) === JSON.stringify(y)) return;
+    const obj = (v) => v && typeof v === 'object';
+    if (obj(x) && obj(y) && Array.isArray(x) === Array.isArray(y) && !(Array.isArray(x) && x.every((e) => typeof e === 'number'))) {
+      for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) go(x[k], y[k], file, [...tokens, k]);
+      return;
+    }
+    out.push({ file, path: ptr(tokens), before: x === undefined ? null : x, after: y === undefined ? null : y });
+  };
+  for (const f of new Set([...Object.keys(a), ...Object.keys(b)])) go(a[f], b[f], f, []);
+  return out;
+}

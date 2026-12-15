@@ -55,7 +55,8 @@ export function onBody(img, [x, y], radius = 3, threshold = 24) {
  */
 export function validateClip(frames, spec = {}) {
   const tol = spec.anchor_tolerance ?? 2; const htol = spec.height_tolerance ?? 0.06; const bob = spec.bob ?? 4;
-  const exc = spec.exceptions ?? []; const excused = (name, code) => exc.find((e) => e.frame === name && e.check === code);
+  // an exception excuses one check of one frame up to its declared size (Step 16 review: an excuse of any size hid a 30 px jump)
+  const exc = spec.exceptions ?? []; const excused = (name, code, size) => exc.find((e) => e.frame === name && e.check === code && (e.max === undefined || size === undefined || size <= e.max));
   const bodies = frames.map((f) => bodyOf(f.img)); const da = (f) => f.draw_anchor ?? f.anchor;
   const rel = (b, f) => [b.centroid[0] - da(f)[0], b.centroid[1] - da(f)[1]];
   const heights = bodies.filter(Boolean).map((b) => b.height).sort((x, y) => x - y); const median = heights[Math.floor(heights.length / 2)] ?? 0;
@@ -64,17 +65,21 @@ export function validateClip(frames, spec = {}) {
   const refIdx = frames.findIndex((f) => f.chest); const unc = spec.annotation_uncertainty ?? 2;
   frames.forEach((f, i) => {
     const b = bodies[i]; const problems = []; const ex = [];
-    const add = (code, detail) => { const e = excused(f.name, code); if (e) ex.push({ code, detail, reason: e.reason }); else problems.push({ code, detail }); };
+    const add = (code, detail, size) => { const e = excused(f.name, code, size); if (e) ex.push({ code, detail, reason: e.reason, ...(e.max !== undefined ? { max: e.max } : {}) }); else problems.push({ code, detail }); };
     if (!b) { out.push({ name: f.name, residuals: null, problems: [{ code: 'empty', detail: 'no visible pixel' }], excused: [] }); return; }
     const dx = b.feet[0] - f.anchor[0]; const dy = b.feet[1] - f.anchor[1]; const axes = spec.anchor_axes ?? 'y';
     if (Math.abs(dy) > tol || (axes === 'xy' && Math.abs(dx) > tol)) add('anchor', `the feet measured at (${b.feet[0].toFixed(1)}, ${b.feet[1]}) are ${axes === 'xy' ? `(${dx.toFixed(1)}, ${dy})` : dy} px from the ground anchor ${axes === 'xy' ? 'point' : 'line'} (${f.anchor.join(', ')}); tolerance ${tol}`);
-    if (median && Math.abs(b.height - median) > median * htol) add('scale', `body height ${b.height} px against the clip's ${median} (± ${Math.round(htol * 100)}%)`);
+    if (median && Math.abs(b.height - median) > median * htol) add('scale', `body height ${b.height} px against the clip's ${median} (± ${Math.round(htol * 100)}%)`, Math.abs(b.height - median));
+    // a turn: drawn the other way about the draw anchor, the feet land 2·|feet.x − anchor.x| away — the H-001 symptom
+    // (a body standing off its root jumps at every turn). Limited by `turn_jump` (a game that blends its turns declares it)
+    const turn = 2 * Math.abs(b.feet[0] - (f.draw_anchor ?? f.anchor)[0]);
+    if (turn > (spec.turn_jump ?? 2 * tol)) add('turn', `a turn moves the feet ${turn.toFixed(1)} px (they stand ${(b.feet[0] - (f.draw_anchor ?? f.anchor)[0]).toFixed(1)} px off the draw anchor); allowed ${spec.turn_jump ?? 2 * tol}`, turn);
     if (f.chest && !onBody(f.img, f.chest)) add('chest', `the chest annotation (${f.chest.join(', ')}) is not on the body`);
     if (f.grip && !onBody(f.img, f.grip)) add('grip', `the grip annotation (${f.grip.join(', ')}) is not on the body`);
     let motion = null; let landmark = null;
     if (i > 0 && bodies[i - 1]) {
       const p = rel(bodies[i - 1], frames[i - 1]); const c = rel(b, f); motion = Math.hypot(c[0] - p[0], c[1] - p[1]);
-      if (motion > bob) add('discontinuity', `the body jumps ${motion.toFixed(1)} px from ${frames[i - 1].name} (declared bob ${bob})`);
+      if (motion > bob) add('discontinuity', `the body jumps ${motion.toFixed(1)} px from ${frames[i - 1].name} (declared bob ${bob})`, motion);
       if (spec.flicker !== undefined) { const d = frameDiff(frames[i - 1].img, f.img); if (d > spec.flicker) add('flicker', `${(d * 100).toFixed(1)}% of the pixels change from ${frames[i - 1].name} (a still clip allows ${(spec.flicker * 100).toFixed(1)}%)`); }
     }
     if (f.chest && i > 0 && frames[i - 1].chest && spec.chest_drift !== undefined) {

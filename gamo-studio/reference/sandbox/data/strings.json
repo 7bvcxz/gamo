@@ -1,0 +1,10 @@
+{
+  "format": "gamo-strings",
+  "format_version": 1,
+  "locale": "en",
+  "strings": {
+    "dash_button": "DASH",
+    "dash_notice": "DASH!",
+    "coin_toast": "+1 coin"
+  }
+}

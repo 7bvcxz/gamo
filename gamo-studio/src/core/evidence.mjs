@@ -21,10 +21,24 @@ export function evidenceBytes(runDir) {
   for (const k of EVIDENCE_DIRS) walk(path.join(runDir, 'artifacts', k));
   return total;
 }
+export const EVIDENCE_TOTAL_MAX_BYTES_DEFAULT = 20 * 1024 * 1024 * 1024;
+export const evidenceTotalMaxBytes = () => {
+  const v = Number(process.env.GAMO_STUDIO_EVIDENCE_TOTAL_MAX_BYTES ?? '');
+  return Number.isFinite(v) && v > 0 ? v : EVIDENCE_TOTAL_MAX_BYTES_DEFAULT;
+};
+/**
+ * The evidence budget before a capture: a run's own budget and the Studio home's (all runs together: each session
+ * and each capture.ticks call is a new run, so a per-run budget alone bounds nothing; review M4). `remaining` is
+ * what a capture may still write: the runner stops a frame set there (a hard bound, not a check before).
+ */
 export function checkBudget(runDir) {
   const used = evidenceBytes(runDir); const max = evidenceMaxBytes();
   if (used >= max) throw new StudioError('E_SESSION', `this run holds ${used} bytes of evidence, its budget is ${max} (run.clean deletes old runs; GAMO_STUDIO_EVIDENCE_MAX_BYTES sets the budget)`, { used, max });
-  return { used, max };
+  const runs = path.dirname(runDir); let total = 0;
+  for (const r of fs.existsSync(runs) ? fs.readdirSync(runs) : []) total += evidenceBytes(path.join(runs, r));
+  const tmax = evidenceTotalMaxBytes();
+  if (total >= tmax) throw new StudioError('E_SESSION', `the Studio home holds ${total} bytes of evidence over all runs, its budget is ${tmax} (run.clean deletes old runs; GAMO_STUDIO_EVIDENCE_TOTAL_MAX_BYTES sets it)`, { total, max: tmax });
+  return { used, max, total, total_max: tmax, remaining: Math.min(max - used, tmax - total) };
 }
 
 /**
@@ -38,14 +52,16 @@ export function checkBudget(runDir) {
  *   not in the pictures (capture.ticks draws them one tick at a time from a replay).
  */
 export function analyzeFrames(frames) {
-  const gaps = []; const repeated = []; let ticksWithoutFrame = 0; const deltas = [];
+  const gaps = []; const repeated = []; let ticksWithoutFrame = 0; const deltas = []; let lastRead = frames[0] && !frames[0].failed ? frames[0] : null;
   for (let i = 1; i < frames.length; i++) {
     const a = frames[i - 1]; const b = frames[i];
     const df = BigInt(b.frame) - BigInt(a.frame);
     if (df !== 1n) gaps.push({ after_frame: a.frame, before_frame: b.frame, missing: Number(df - 1n) });
     const dt = Number(BigInt(b.tick) - BigInt(a.tick)); deltas.push(dt);
     if (dt > 1) ticksWithoutFrame += dt - 1;
-    if (!a.failed && !b.failed && a.sha256 && a.sha256 === b.sha256) repeated.push({ frame: b.frame, same_as_frame: a.frame, ticks_between: dt });
+    // against the last frame that was read: a failed read between two equal pictures does not hide the repeat (review L3)
+    if (!b.failed && lastRead && lastRead.sha256 && lastRead.sha256 === b.sha256) repeated.push({ frame: b.frame, same_as_frame: lastRead.frame, ticks_between: Number(BigInt(b.tick) - BigInt(lastRead.tick)) });
+    if (!b.failed) lastRead = b;
   }
   const failed = frames.filter((f) => f.failed).map((f) => ({ frame: f.frame, tick: f.tick, reason: f.reason ?? null }));
   const elapsed = frames.length ? Number(BigInt(frames.at(-1).tick) - BigInt(frames[0].tick)) : 0;

@@ -612,6 +612,45 @@
           }
         }
       }
+    },
+    "content": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "files",
+        "schema",
+        "reload"
+      ],
+      "description": "Step 17: the game's canonical data files (paths in the game folder), the schema that annotates every field (relative to the adapter folder), how a change reaches a running game, and the adapter's format migrations.",
+      "properties": {
+        "files": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_][A-Za-z0-9_./-]*\\.json$"
+          }
+        },
+        "schema": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*\\.json$"
+        },
+        "migrations": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*\\.mjs$"
+        },
+        "reload": {
+          "enum": [
+            "restart",
+            "level",
+            "live"
+          ],
+          "description": "restart: a running session keeps the values it was built with; a new session (or a committed change) uses the new ones. level: read again at each level load. live: read every tick."
+        },
+        "note": {
+          "type": "string"
+        }
+      }
     }
   }
 }

@@ -13,7 +13,7 @@ touches. Commands are in `COMMANDS.md`; the clock in `CLOCK_CONTRACT.md`; observ
 | QA checkpoint | Studio's | `<studio home>/snapshots/<project>/<namespace>/<name>.snap.json` | takes, stores, applies |
 
 The adapter manifest declares the game's own files (`persistence`: gameplay saves, preferences), so
-a reader knows which files are the player's and which a checkpoint carries (the saves, at most 1 MiB).
+a reader knows which files are the player's and which a checkpoint carries (the saves, at most 512 KiB of raw bytes, so that a whole checkpoint fits one answer of the 1 MiB wire).
 Writes go only into the session's private run folder: the runner refuses when its user folder is not
 inside the folder the gateway names. Namespaces separate QA checkpoints (`qa`) from fixtures
 (`fixture`, Step 18). Studio never clears a whole store or a browser origin.
@@ -80,9 +80,16 @@ applied) — while paused, stepping or running at any speed (T-SNAP-EXACT takes 
   writing one name: exactly one wins without overwrite, all succeed with it, nothing is left over
   (T-SNAP-PROCESSES).
 - A name exists while its file or its backup does; it is replaced only with `overwrite` (else `E_REVISION`).
-- A stale lock (its writer gone, or older than 30 s) is broken by renaming it to a name of the breaking
-  writer's — only one rename succeeds — and a writer waits at most 2 s (delta NEW-6). T-SNAP-PROCESSES
-  starts its writers together (a start barrier); without the hard link and the lock it fails (8 of 8 win).
+- A lock holds its writer's token (pid, time, random). It is broken only when its writer's process is gone,
+  never for its age: a slow live writer is waited for (at most 2 s), then the caller gets `E_REVISION`
+  (delta-2 NEW-6). A breaker moves whatever is at the lock's name aside and looks at it. A dead writer's
+  lock is dropped. A live lock, which replaced the dead one in between, is put back. Each irreversible step
+  of a write (rotating the backup, the final rename) is fenced: it runs only while the lock still holds this
+  writer's token. So the race that remains (a lock moved away for an instant) ends in a refusal, never in two
+  writers writing. Evidence: the delta-2 reviewer's probe (two writers, a dead writer's lock planted) lost 4
+  writes in 450 trials before and 0 in 300 after (11 refused). T-SNAP-STALE-LOCK drives the exact race step
+  by step. T-SNAP-PROCESSES starts its writers together (a start barrier); without the hard link and the
+  lock it fails (8 of 8 win).
 - **Recovery** (review L-3): when a checkpoint file is unusable (truncated, corrupt, missing after a crash),
   a complete temporary newer than the backup — the checkpoint that was being saved when the crash came
   — is used and put in place (`recovered_from: temporary`); otherwise the backup (`recovered_from: backup`,
@@ -118,7 +125,10 @@ A refused file changes nothing (T-SNAP-REFUSE checks the state hash).
   `E_SESSION`). **Transactional and exclusive** (review M-4): the load holds the session's mutation
   queue — a step sent alongside runs before or after it, never in between (T-SNAP-RACE) — and clock
   controls (pause, resume, speed) are refused while it holds it (delta NEW-5, T-SNAP-CONTROLS); its steps
-  are bounded so it answers inside its 60 s (take 10 s, apply 20 s, check 10 s, rollback 15 s); the state
+  are bounded (take 10 s, apply 20 s, check 10 s, rollback 15 s), but a load can wait in the session's queue
+  behind a long advance. A load whose command ended while it waited (its 60 s timeout, a cancel) never
+  starts its transaction: the answer `E_TIMEOUT` means nothing was applied, then or later (delta-2 NEW-10,
+  T-SNAP-QUEUED). The state
   before is checkpointed first; if the apply fails or reaches another state than the checkpoint's, the
   state before is applied again and the answer is `E_CHECK_FAILED` with `rolled_back: true`
   (T-SNAP-ROLLBACK). If the state before cannot be checkpointed (a hold), nothing is applied.

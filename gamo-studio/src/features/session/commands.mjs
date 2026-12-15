@@ -5,6 +5,7 @@ import path from 'node:path';
 import { StudioError } from '../../core/errors.mjs';
 import { homeRelative } from '../../core/paths.mjs';
 import { describeArtifact } from '../../core/artifacts.mjs';
+import { checkBudget } from '../../core/evidence.mjs';
 import { withMeta } from '../../registry/registry.mjs';
 
 const SID = { type: 'string', pattern: '^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$' };
@@ -72,7 +73,8 @@ export function register(reg) {
     output: obj({ presentation: { type: ['object', 'null'], description: 'whether the frame is presentation by construction (PRESENTATION §1): exact, reasons' }, frame: { type: 'string', format: 'int64' }, tick: { type: 'string', format: 'int64' }, first_capture_of_tick: { type: 'boolean', description: 'the evidence of its tick (PRESENTATION §3)' }, width_px: { type: 'integer' }, height_px: { type: 'integer' }, path: { type: 'string' }, sha256: { type: 'string' } }, ['frame', 'path', 'sha256']),
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef' } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => {
-    const p = port(ctx); const runDir = p.runDir(inp.session); const dir = path.join(runDir, 'artifacts', 'frames'); fs.mkdirSync(dir, { recursive: true });
+    const p = port(ctx); const runDir = p.runDir(inp.session); checkBudget(runDir);   // the evidence budget holds for the single-frame capture too (Step 14 review M4)
+    const dir = path.join(runDir, 'artifacts', 'frames'); fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, `frame-${Date.now()}-${process.hrtime.bigint() % 1000000n}.png`);
     const r = await p.request(inp.session, 'capture.frame', { path: file }, { timeoutMs: 15000 });
     const a = describeArtifact(file, { runDir, runId: path.basename(runDir), kind: 'frame', frame: r.frame });

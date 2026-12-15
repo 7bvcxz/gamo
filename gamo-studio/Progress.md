@@ -3,6 +3,56 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 17 — Game data, transactional config and content authoring (#213) — 2026-12-15
+
+- Built: the reference game reads its data from `data/content.json` and `data/strings.json` (player
+  balance, items, levels with coins, blocks and exits, the landmark asset, the UI words) when it builds a
+  scene. Behaviour as shipped is unchanged: every earlier suite passes on it.
+  - The adapter declares the files, an annotated schema (roles: id, format, balance, area, asset, ref,
+    text; units; typed references; assets; bounds), its own v1 → v2 migration, and `reload: restart`.
+  - `content.schema/list/get/validate/diff/plan/apply/revert/migrate/history`.
+  - One revision over all files (compare-and-set inside a lock); all files or none, with a rollback that
+    restores the exact bytes; undo as a new transaction; dry run; `--allow authoring`; an audit log; hand
+    edits never overwritten.
+  - `architecture/CONTENT.md`.
+- Verified: unit 4/4, integration 4/4 (`step17/run1.log`, `run2.log`).
+  - Every change shows in a new session's play (dashes 1→2, no exit with price 4, the cyan landmark in
+    the picture, the wall at 412, "GO").
+  - A running session keeps its values and is named.
+  - The revert is byte-exact.
+  - 1/10/20x equal after a change.
+  - Mutations: `step17/mutations.txt` (13).
+- Next: independent review.
+
+## Review corrections: Step 12 delta-2, Step 13 delta-2, Step 14/15/16 reviews — 2026-12-15
+
+- Reviews:
+  - **Step 12 delta-2: not met.** A stale-lock race lost 4 writes in 450; NEW-9 and NEW-10 were partial.
+  - **Step 13 delta-2: not met.** N1 (high): a tap could not end a hold. Also R1, R2, and M7 partial.
+  - **Step 14: acceptance met**, with M1–M5 to fix first.
+  - **Step 15: not met.** D1 (high): a re-slice bypassed validation.
+  - **Step 16: not met.** The capture checked Studio's own drawing, not the game's.
+- Corrected, each with a test that fails without it (TESTS.md, "Review corrections"):
+  - a fenced lock token;
+  - the exclusive hold aborted with its command;
+  - gestures that end a hold, declared by the adapter (tap to continue on the reference banner);
+  - one-tick recording starts;
+  - fixture guards;
+  - hard and home-wide evidence budgets, cancelled captures, occlusion by draw order, redaction in the
+    engine;
+  - slice-bound validation, rect and path confinement, versions and licences, halos;
+  - `animation.observe` of the game's own sprite, reference-render identity, the turn jump, bounded
+    exceptions.
+- Verified so far: unit 152/152.
+  - Targeted suites: replay13r 5/5, snapshot12 23/23 (incl. 3 redesigned), evidence14 10/10, evidence14r 5/5,
+    asset15 5/5, asset15r 6/6, animation16 6/6.
+  - The full regression and the 50-mutation run are in `regress_corrections_12to16.log` and
+    `mutations_review_corrections.txt` (results below when done).
+- Known limits, stated:
+  - Corn's own placement code is not under test until its adapter reports its draws (Step 27).
+  - A press of a taken-back tick reaches event-driven game code twice.
+- Next: delta re-checks by the same reviewers.
+
 ## Step 16 — Animation Studio: direction, anchors, grip and frame QA (#212) — 2026-12-15
 
 - Built: `animation.define`, `list`, `inspect`, `validate`, `play`, `capture`.

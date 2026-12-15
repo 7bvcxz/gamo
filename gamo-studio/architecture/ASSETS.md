@@ -35,15 +35,25 @@ with the version.
 | Check | Rejects |
 |---|---|
 | **Opaque background** | a sheet with no transparent pixel whose border is one light flat colour ("paper": Corn's supplied sheets were RGBA with alpha 238–251 on white) — every cell of it |
-| **Margin** | content closer to the cell edge than `min_margin` (clipped, or no room for filtering) |
-| **Overlap** | content touching a cell edge while the neighbouring pixels outside are drawn too: sprites crossing into each other |
+| **Size** | a cell of another size than the spec's `size` |
+| **Margin** | content closer to the cell edge than `min_margin` (clipped, or no room for filtering); skipped for `fills_cell` |
+| **Overlap** | a lit pixel on the cell edge whose neighbour just across the edge is lit too: a body running into the next cell. Two bodies that only reach the shared edge at different places are not an overlap; `fills_cell` (full-cell sprites, seamless tiles) skips it |
 | **Body height** | the content height off `body_height` by more than `tolerance` |
-| **Anchor** | the feet (content bottom) off the anchor line by more than `anchor_tolerance` |
+| **Anchor** | the feet off the anchor by more than `anchor_tolerance`: the content bottom on the anchor's y, and the lowest band's centre on its x (`anchor_axes: 'y'` for a line only) |
 | **Islands** | detached groups beside the body (FX, sparks, debris) unless `allow_islands`; `asset.slice --drop-islands-below` cuts away those smaller than a share of the body |
-| **Fringe** | more than `max_fringe` of the edge pixels in a halo colour (light, unsaturated; or the declared key colour) |
+| **Fringe** | more than `max_fringe` of the edge pixels a halo. A halo is the declared key colour, or a light, unsaturated pixel much lighter (luminance + 60) than the opaque body beside it. A clean white sprite has none |
+| **Opaque paper** | a sheet with no real alpha on a light flat border; skipped for `opaque` tiles, where no alpha is expected |
 
 Every rejection names the cell, the check and the numbers. Nothing is fixed silently: a rejected cell is
-not packed unless `include_rejected`, and the report keeps it.
+not packed unless `include_rejected`, and the report keeps it. A report records the hash of the slice it
+checked. `asset.pack` refuses a report of an older slice, or one that does not cover every cell, so cells
+sliced again are validated before they are packed (Step 15 review D1).
+
+Rects (grid, named or from a manifest) are four whole numbers ≥ 0 with a size ≥ 1, inside the image, and
+names are unique; anything else is a schema error (D7, D8). The Studio home may not be inside the
+repository, and no folder of a store may lead outside the home through a link (D9). A licence must have
+text. The same bytes under another licence are refused. Bytes imported before are their old version again,
+and become `current` (D11).
 
 ## 4. Atlas packing
 
@@ -68,3 +78,5 @@ background, unchanged from the frame before the preview (T-AST-PREVIEW).
 - PNG only (8-bit RGB or RGBA); other formats are refused.
 - Sprites are not trimmed or rotated in the atlas (the rect is the cell): exact cells keep anchors simple.
 - A game takes an export by its own decision (Step 17); Studio does not write into a game.
+- Baked shadows and baked soil are recorded as **tags** of an import (`baked-shadow`, `baked-soil`); no check
+  measures a baked shadow from the pixels.

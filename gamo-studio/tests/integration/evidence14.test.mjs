@@ -59,7 +59,7 @@ test('T-EVD-LANDMARK: consecutive real frames of a 640x360 game in a 960x540 win
   const c = ok(await g.invoke('capture.frames', { session: sid, count: 12, scenario: 'landmark at 1x' }));
   ok(await g.invoke('time.pause', { session: sid }));
   assert.deepEqual([c.analysis.complete, c.analysis.gaps, c.analysis.failed, c.frames.length], [true, [], [], 12]);
-  const dir = await runDir(sid); let prev = null; let checked = 0;
+  const dir = await runDir(sid); let prev = null; let checked = 0; let moves = 0;
   for (const f of c.frames) {
     const v = f.visuals.find((x) => x.node === 'Beacon'); assert.ok(v, 'the landmark is listed with its source');
     assert.deepEqual([v.kind, v.texture, v.animation], ['animated_sprite', 'res://assets/beacon.png', 'blink']);
@@ -67,10 +67,12 @@ test('T-EVD-LANDMARK: consecutive real frames of a 640x360 game in a 960x540 win
     const img = decode(path.join(dir, f.path), f.width_px, f.height_px); const m = magenta(img); assert.ok(m, `tick ${f.tick}: the landmark is in the picture`);
     const want = apply(f.world_to_image, beaconAt(Number(f.tick)));
     assert.ok(Math.abs(m.x - want.x) <= 1.5 && Math.abs(m.y - want.y) <= 1.5, `tick ${f.tick}: pixels at (${m.x.toFixed(2)}, ${m.y.toFixed(2)}), the rule says (${want.x}, ${want.y})`);
-    if (prev && Number(f.tick) === Number(prev.tick) + 1 && beaconAt(Number(f.tick)).x > beaconAt(Number(prev.tick)).x) assert.ok(Math.abs((m.x - prev.m.x) - 3 * f.stretch_transform[0]) <= 1.0, `moved ${m.x - prev.m.x} px in one tick`);
+    if (prev && Number(f.tick) === Number(prev.tick) + 1 && beaconAt(Number(f.tick)).x > beaconAt(Number(prev.tick)).x) { assert.ok(Math.abs((m.x - prev.m.x) - 3 * f.stretch_transform[0]) <= 1.0, `moved ${m.x - prev.m.x} px in one tick`); moves++; }
     prev = { tick: f.tick, m }; checked++;
   }
   assert.ok(checked >= 10, `${checked} frames checked`); assert.equal(c.frames[0].stretch_transform[0], 1.5, 'the window scales the canvas by 1.5');
+  // the clock ran: ten distinct ticks, and the landmark's move checked between at least eight consecutive pairs (review L7)
+  assert.ok(new Set(c.frames.map((f) => f.tick)).size >= 10, 'distinct ticks, not one tick drawn twelve times'); assert.ok(moves >= 8, `${moves} one-tick moves checked`);
   // the manifest is written beside the frames with what each frame is of
   const man = JSON.parse(fs.readFileSync(path.join(dir, c.manifest), 'utf8'));
   assert.deepEqual([man.game, man.scenario, man.frames.length, typeof man.identity_sha256, man.analysis.complete], [REF, 'landmark at 1x', 12, 'string', true]);
@@ -206,6 +208,11 @@ test('T-EVD-REDACT-BUDGET: a redacted screenshot is black in its box and lists i
   let lit = 0; for (let y = 0; y < 40; y++) for (let x = 0; x < 200; x++) { const o = (y * img.w + x) * 4; if (img.px[o] || img.px[o + 1] || img.px[o + 2]) lit++; }
   assert.equal(lit, 0); assert.deepEqual(s.redacted, [{ x: 0, y: 0, w: 200, h: 40 }]);
   assert.equal(fs.readdirSync(path.dirname(path.join(dir, s.path))).filter((f) => f.endsWith('.png')).length, 1, 'only the redacted picture is kept');
+  // the unredacted picture never existed outside the engine: no file, and no hash of it in any record or answer (review L2)
+  const shotDir = path.dirname(path.join(dir, s.path)); const man = JSON.parse(fs.readFileSync(path.join(dir, s.manifest), 'utf8'));
+  assert.deepEqual(man.frames.map((f) => f.sha256), [s.sha256], 'the manifest records the redacted picture only');
+  assert.equal(/[0-9a-f]{64}/.test(fs.readFileSync(path.join(shotDir, 'redaction.json'), 'utf8')), false, 'the redaction record holds no picture hash');
+  assert.equal(JSON.stringify(s.metadata).includes('unredacted'), false); assert.equal(s.metadata.sha256 ?? s.sha256, s.sha256);
   const p = ok(await g.invoke('capture.frames', { session: sid, count: 2, with_state: true }));
   const h = ok(await g.invoke('state.hash', { session: sid }));
   assert.ok(p.frames.every((f) => f.tick === h.tick && f.state_hash === h.sha256), 'a paused frame carries the state hash of its tick');
