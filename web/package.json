@@ -3,10 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "node scripts/design-to-json.mjs && next build",
+    "dev": "node scripts/doc-groups.mjs && next dev",
+    "build": "node scripts/design-to-json.mjs && node scripts/doc-groups.mjs && next build",
     "start": "next start",
-    "build:pages": "node scripts/design-to-json.mjs && GAMO_TARGET=pages next build && node scripts/to-docs.mjs",
+    "build:pages": "node scripts/design-to-json.mjs && node scripts/doc-groups.mjs && GAMO_TARGET=pages next build && node scripts/to-docs.mjs",
+    "docs:groups": "node scripts/doc-groups.mjs",
+    "test": "node --test scripts/test/*.test.mjs",
     "design": "node scripts/design-to-json.mjs",
     "decisions": "node scripts/decisions-snapshot.mjs"
   },

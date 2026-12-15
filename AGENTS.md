@@ -19,6 +19,7 @@
 - 설계 문서는 `https://7bvcxz.github.io/gamo/design/`에서 조회한다. 이 뷰어는 Pages CDN 캐시를 피해 GitHub 저장소 API로 원문을 직접 읽으므로, 문서를 push하면 새로고침만으로 반영된다.
 - 기능 작업이 끝날 때마다 `Progress.md`에 완료 내용, 검증 방법, 다음 작업을 갱신한다.
 - 작업 중 실제로 발생한 실수나 재발 가능성이 있는 함정을 발견하면 아래 "실수와 교훈"에 원인과 예방책을 추가한다.
+- **게임을 가리지 않고 재사용할 결함·품질 개선이면 공유 QA에도 올린다.** 공유 QA 문서는 `qa-docs/`, GAMO Studio 문서는 `gamo-studio/doc/`의 Markdown이며 사이트 `/doc/`의 QA·GAMO STUDIO 묶음으로 게시된다(`web/scripts/doc-groups.mjs`가 빌드 때 목록을 만든다 — JSX를 고치지 않는다). 절차(중복 확인, 결함 카탈로그 `gamo-studio/architecture/audit/defect-history.md`의 다음 H-번호, 되돌리면 실패하는 회귀 검사, 상태 표기)는 `qa-docs/02-lessons.md`에 있다. Studio의 명령이나 능력이 바뀌면 `gamo-studio/doc/`의 해당 페이지도 함께 고친다. 사이트는 공개이므로 로컬 경로·비밀·개인 저장 파일을 올리지 않는다(빌드가 경로와 이메일을 지우고 센다).
 - 기존 사용자의 변경은 덮어쓰거나 되돌리지 않는다.
 - Godot 프로젝트는 가능하면 외부 에셋 없이도 처음 clone한 상태에서 실행되어야 한다.
 - `motorio`의 테스트 목록은 `motorio/TESTS.md`가 단일 원본이다. 자동 테스트가 각각 무엇을 막고 있는지와, 사용자가 이름으로 부를 수 있는 브라우저 검사(`real test`, `play test`, `mobile test`, `deep test`, `night test`, `perf test`, `deploy test`)가 적혀 있다. 테스트를 추가하면 이 파일에도 한 줄 넣는다.

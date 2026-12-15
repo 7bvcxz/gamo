@@ -463,5 +463,16 @@ Run: `node --test --test-concurrency=1 tests/integration/timescale19.test.mjs` (
 | T-TS-CLI | `timescale.list` and `timescale.inspect` through the CLI; a run that seeds fixture controls refused without `--allow fixture`, no session started | the CLI disagrees with the registry; a fixture seeded without permission |
 | unit T-TS-SUITE / WALL / ATTRIBUTE / EXERCISED / DROPPED / RELEASE | the suite format and meaning (unknown cells, faults and dimensions; program order; steps and probes past the route; capture headless; Web limits); every per-tick path canonical, never wall or presentation; attribution by values, field, event, whole state and presentation; an unmoved dimension not exercised; dropped ticks counted; release verdicts (unequal, dropped, slow, unmeasured, not run, error; limitations) | a suite that cannot run validates; wall time compared as state; a claim passed without its measurement |
 
+## Step 11\* (#229) — The shared QA and GAMO STUDIO documentation groups
+
+Run: `cd web && npm test` (the generator, on a fixture repository), then build both targets (`npm run build`,
+`npm run build:pages`), serve each over HTTP, and run `node gamo-studio/tools/acceptance/doc-groups-browser.cjs <base> <out>`.
+Evidence: `~/Workspace/gamo-studio-artifacts/step11s/`.
+
+| Test | Protects | Fails when |
+|---|---|---|
+| `web/scripts/test/doc-groups.test.mjs` (8) | adding, editing, renaming and removing a Markdown file changes the manifest (the menu) with no JSX edit; order and stable ids; duplicate ids, bad front matter and bad ids refused with nothing written; Korean UTF-8 with a BOM; empty and missing groups; relative links (a sibling or another group's page → its deep link, a repository file → GitHub, a picture beside the page → copied) and refusals (out of the repository, `javascript:`, missing, a picture elsewhere); opted-in sources with provenance, refused outside the repository or through a symlink; redaction of local paths and e-mail; the repository's own groups build (all 70 catalogued cases indexed); `page.jsx` names no page | a page needs a JSX edit; a duplicate id or an unsafe link is published; a local path reaches the public site |
+| `doc-groups-browser.cjs` (27 checks × 2 targets) | on the built Vercel and Pages sites, desktop and mobile: the groups in order, 7 and 10 pages, the game links; clicking into a Korean page; the generated command index; back and forward; a reloaded deep link; a cross-group link; links to sources; Motorio's own docs still open; no local path or e-mail rendered; the mobile sidebar fits; no console error, page error or failed request | a deep link, history or rendering breaks; an existing doc site is lost |
+
 ## Not yet built
 Steps 19 onward. See `architecture/ROADMAP.md`.

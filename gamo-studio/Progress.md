@@ -3,6 +3,41 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 11\* — Shared QA knowledge base and the GAMO Studio documentation portal (#229) — 2026-12-15
+
+- Built: two groups on the repository's `/doc/` page, **QA** and **GAMO STUDIO**, from Markdown in `qa-docs/`
+  (repository root) and `gamo-studio/doc/`.
+  - `web/scripts/doc-groups.mjs` builds `web/lib/generated/doc-groups.json` before every site build (Vercel and
+    Pages) and in `npm run dev`. Its features:
+    - optional front matter: title, label, order, id, an opted-in canonical `source`, `generate`;
+    - stable namespaced ids (`#qa-…`, `#studio-…`), with duplicates, bad metadata and unsafe links or sources
+      refused;
+    - relative links resolved: pages to deep links, repository files to GitHub, pictures copied;
+    - local paths and e-mail redacted and counted.
+  - Two pages are generated from the repository:
+    - the lessons index: all 70 catalogued cases of `audit/defect-history.md`, with the Studio requirement and owning
+      Step from `LESSONS.md`;
+    - the command index: 120 commands, from the registry-generated `COMMANDS.md`.
+  - The roadmap page publishes `ROADMAP.md` as it is.
+  - `Markdown.jsx` gained links (hash, site, external; anything else is text). `DocShell` now follows `hashchange`,
+    so back and forward work on every doc site. START, REFERENCE, the per-game docs and LINKS are unchanged.
+  - Content:
+    - QA, 7 pages: overview and standards, lessons, visual and animation, gameplay and balance, time scale,
+      performance and audio, the save/regression/release checklist. They include the worked case H-001 (Quadrillion
+      Corn's mirrored character → Studio check `T-ANIM-OBSERVE-MIRROR`, verified on the reference, pending on Corn)
+      and the add/edit/delete workflow.
+    - GAMO STUDIO, 10 pages: overview, architecture and ADRs, roadmap, commands, clock and replay, SDK and adapters,
+      assets and animation, QA and scenarios, the editor and MCP (planned), game integration (planned).
+  - Root `AGENTS.md`: one rule — reusable lessons go to the shared QA, with the source paths and workflow.
+- Verified:
+  - `web` tests 8/8 (fixture repository);
+  - both builds pass;
+  - the browser check, 27/27 on the Vercel build and 27/27 on the Pages build (`/gamo/` base), desktop and mobile;
+  - every game export folder in `docs/` unchanged, the same file counts and bytes (`step11s/docs_games_*.txt`).
+- Found, not changed (another game's content): two existing Pages chunks from Motorio's design and decision
+  documents (commit `69bc4060`) show a `~/Workspace/download/…` path.
+- Next: independent review; push; check the public sites live.
+
 ## Step 19 — Time equivalence lab and the accelerated test matrix (#215) — 2026-12-15
 
 - Built:

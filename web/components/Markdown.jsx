@@ -31,13 +31,29 @@ function imageSrc(path) {
   return site(`/motorio/design/${path.replace(/^\.\//, '')}`);
 }
 
+// A link's target, or null when it is not one this site follows: `#id` stays on the page (the doc shell follows the
+// hash), `/path` is a site path, http(s) and mailto leave the site. Anything else (a relative file, a javascript:
+// URL) is shown as text: the shared doc groups resolve their relative links at build time (scripts/doc-groups.mjs).
+function linkTarget(href) {
+  if (href.startsWith('#')) return { href, external: false };
+  if (href.startsWith('/')) return { href: site(href), external: false };
+  if (/^(https?:\/\/|mailto:)/.test(href)) return { href, external: true };
+  return null;
+}
+
 function inline(text, keyBase) {
-  // Bold and code, in one pass, so `**a `b` c**` does not need nesting rules
-  // this does not have. Split keeps the delimiters, and the index tells us
-  // which kind each fragment is.
-  const parts = String(text).split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  // Bold, code, links and bare URLs, in one pass, so `**a `b` c**` does not need nesting rules this does not have.
+  // Split keeps the delimiters, and the shape tells us which kind each fragment is.
+  const parts = String(text).split(/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([^)\s]+\)|https?:\/\/[^\s)<>]+[^\s)<>.,;:])/g);
   return parts.map((part, index) => {
     const key = `${keyBase}-${index}`;
+    const link = part.match(/^\[([^\]]+)\]\(([^)\s]+)\)$/);
+    if (link) {
+      const t = linkTarget(link[2]);
+      if (!t) return <React.Fragment key={key}>{link[1]}</React.Fragment>;
+      return <a key={key} href={t.href} {...(t.external ? { target: '_blank', rel: 'noreferrer' } : {})}>{link[1]}</a>;
+    }
+    if (/^https?:\/\//.test(part)) return <a key={key} href={part} target="_blank" rel="noreferrer">{part}</a>;
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return <b key={key}>{part.slice(2, -2)}</b>;
     }

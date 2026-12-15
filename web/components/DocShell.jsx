@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { site } from '../lib/links.js';
 
 // The documentation layout, shared by every doc site in the repo: the top-level
@@ -17,13 +17,21 @@ export function DocShell({ brand, subtitle, nav, home }) {
   // picked up immediately afterwards in an effect, so a shared link still opens
   // its own section; it just does so one paint later, which nobody can see.
   const [current, setCurrent] = useState(all[0]?.id);
+  const items = useRef(all);
+  items.current = all;
   useEffect(() => {
-    const wanted = window.location.hash.slice(1);
-    if (wanted && all.some((item) => item.id === wanted)) {
-      setCurrent(wanted);
-    }
-    // The nav is a module-level constant in every caller, so this runs once.
-  }, [all]);
+    const follow = () => {
+      const wanted = window.location.hash.slice(1); const list = items.current;
+      if (wanted && list.some((item) => item.id === wanted)) setCurrent(wanted);
+      else if (!wanted && list[0]) setCurrent(list[0].id);
+    };
+    follow();
+    // Back and forward change the hash without a click: follow it, so every entry of the history is its own page
+    // (issue #229). A link inside a page (`[see](#qa-time-scale)`) arrives the same way.
+    window.addEventListener('hashchange', follow);
+    return () => window.removeEventListener('hashchange', follow);
+    // Once: the listener reads the latest nav through the ref.
+  }, []);
   const page = all.find((item) => item.id === current) ?? all[0];
 
   const go = (id) => {
