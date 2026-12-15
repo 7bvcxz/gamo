@@ -83,3 +83,14 @@ requirement comes from the roadmap's contract and the history only supports part
   active in a worktree, nothing else writes that worktree's source — not a hand mutation, not a fix.
   Read an unfinished log as unfinished: the log ends with the run's closing `uptime`, so a log without
   it is still being written.
+- **2026-12-15, Step 14 delta — a test file that does not parse is one line among hundreds.** I renamed a
+  test's title after its last run and put an unescaped apostrophe in a single-quoted string. The full
+  regression reported `✖ tests/integration/evidence14r.test.mjs` once, while 255 other lines said `✔`. The
+  file's five tests never ran, and nothing else said so. It was caught only by reading every `✖` line.
+  **Rule:** after any edit to a test file, run `node --check` on it before calling the change verified. A
+  regression summary counts failing files as well as failing tests (`grep -c "^✖ tests/"`).
+- **2026-12-15, Step 18 — a label from the declaration is not evidence of what ran.** `scenario.run`
+  started every session in step mode and only set the speed. An "engine-fixed-step at 1x" scenario
+  therefore ran stepped, and was still labelled `natural`, because the label came from the scenario's
+  own declaration. Caught by a stall test that should have stalled and did not. **Rule:** provenance is
+  read from the system as it ran (`time.state`), never from the request.
