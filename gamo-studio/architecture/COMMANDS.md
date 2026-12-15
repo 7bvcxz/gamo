@@ -120,9 +120,75 @@ gstudio doctor.run
 
 ## evidence
 
-### `capture.frames` (v1.1.0)
+### `capture.audio.start` (v1.0.0)
 
-Capture N consecutive rendered frames inside the engine as hashed PNG artifacts with frame ids and ticks.
+Start recording the game's mix (native: the master bus before Studio's silence, wall time); bounded by max_seconds.
+
+side effect **capture** · timeout 10000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--max-seconds` | number [seconds] |  |  |
+
+Errors: `E_SESSION`, `E_UNSUPPORTED`.
+
+### `capture.audio.stop` (v1.0.0)
+
+Stop the recording and keep it as a hashed WAV with its ticks, wall seconds and whether Studio had the game silenced.
+
+side effect **capture** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`.
+
+### `capture.capabilities` (v1.0.0)
+
+What evidence each runtime can give on this machine: pictures, frame sets, video (and with which encoder), audio — and why not where not.
+
+side effect **read** · timeout 20000 ms · idempotent
+
+No input.
+
+```
+gstudio capture.capabilities
+```
+
+### `capture.contact_sheet` (v1.0.0)
+
+Lay a captured frame set out 1:1 in one lossless PNG grid (no scaling, no drawn labels; the cells are listed with their frames and ticks).
+
+side effect **capture** · timeout 60000 ms
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--run` | string | yes |  |
+| `--dir` | string | yes | a frame set of the run (capture.frames returns it) |
+| `--columns` | integer [cells] |  |  |
+| `--every` | integer [frames] |  | take every Nth captured frame |
+
+Errors: `E_SESSION`, `E_PATH`, `E_SCHEMA`, `E_CHECK_FAILED`.
+
+### `capture.fault` (v1.0.0)
+
+Test-only (fixture sessions): make the next capture miss or fail to read given drawn frames, to prove gaps and failures are reported.
+
+side effect **fixture** · timeout 10000 ms · idempotent · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--skip-frames` | array |  |  |
+| `--fail-frames` | array |  |  |
+
+Errors: `E_SESSION`, `E_UNSUPPORTED`.
+
+### `capture.frames` (v1.2.0)
+
+Capture N consecutive rendered frames inside the engine as hashed PNG artifacts with frame ids, ticks, transforms and a manifest; gaps and failed reads are reported, never filled.
 
 side effect **capture** · timeout 120000 ms · runs in the daemon · session required
 
@@ -130,12 +196,67 @@ side effect **capture** · timeout 120000 ms · runs in the daemon · session re
 |---|---|---|---|
 | `--session` | string | yes |  |
 | `--count` | integer [frames] |  |  |
+| `--with-state` | boolean |  | pair each frame with the canonical state hash and the last event of its tick; the events over the set go into the manifest |
+| `--scenario` | string |  | a label for what is being captured; written into the manifest |
+| `--natural` | boolean |  | keep the session's draw rate (time.set draw_hz): the frames the screen showed, ticks apart at speed; default: every iteration is drawn while capturing (consecutive ticks) |
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
 
 ```
 gstudio capture.frames <session> --count 10
 ```
+
+### `capture.screenshot` (v1.0.0)
+
+Capture the next rendered frame (native window or Web canvas) as a hashed PNG with what it shows: tick, frame, transforms, sizes, DPR, sprites; optional redaction boxes.
+
+side effect **capture** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--scenario` | string |  | a label for what is being captured; written into the manifest |
+| `--redact` | array |  | boxes (image pixels) filled with black before the picture is stored; the manifest lists them |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`.
+
+```
+gstudio capture.screenshot <session>
+```
+
+### `capture.ticks` (v1.0.0)
+
+Draw every tick of a range from a stored replay, one rendered frame per tick in step mode — the phases a fast run skipped between its drawn frames.
+
+side effect **control** · timeout 600000 ms · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--name` | string | yes |  |
+| `--from-tick` | integer [ticks] | yes |  |
+| `--to-tick` | integer [ticks] | yes |  |
+| `--viewport` | string |  |  |
+| `--include-dirty` | boolean |  |  |
+| `--keep-session` | boolean |  |  |
+
+Errors: `E_SESSION`, `E_PATH`, `E_SCHEMA`, `E_RUNTIME`, `E_PERMISSION`.
+
+### `capture.video` (v1.0.0)
+
+Record N consecutive rendered frames and encode them as a bounded video (ffv1/apng lossless, vp9/h264 lossy) with the frame set kept beside it; needs an encoder (capture.capabilities).
+
+side effect **capture** · timeout 300000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--count` | integer [frames] |  |  |
+| `--fps` | integer [frames per second] |  | playback rate of the file; the manifest keeps each frame's tick (video time is not game time unless one tick is drawn per frame at the tick rate) |
+| `--codec` | "ffv1" \| "apng" \| "vp9" \| "h264" |  |  |
+| `--scenario` | string |  | a label for what is being captured; written into the manifest |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
 
 ## gateway
 
@@ -471,7 +592,7 @@ side effect **read** · timeout 10000 ms · idempotent · runs in the daemon
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_CHECK_FAILED`, `E_PATH`, `E_TICK_PAST`.
 
-### `replay.play` (v1.0.0)
+### `replay.play` (v1.1.0)
 
 Play a replay in a new isolated session at a speed (step, 1x, 10x, 20x, max), recording the play, and compare it tick by tick with a recorded replay (itself by default): equal, or the first divergence.
 
@@ -488,11 +609,11 @@ side effect **control** · timeout 600000 ms · cancellable · runs in the daemo
 | `--viewport` | string |  |  |
 | `--include-dirty` | boolean |  |  |
 | `--until-tick` | integer [ticks] |  | stop here instead of the replay end (the session stays for seek) |
-| `--keep-session` | boolean |  |  |
+| `--keep-session` | boolean |  | keep the played session for seek (stopped by default: review L4; kept when until_tick is given) |
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_CHECK_FAILED`, `E_PATH`, `E_TICK_PAST`, `E_PERMISSION`, `E_CANCELLED`.
 
-### `replay.record.start` (v1.0.0)
+### `replay.record.start` (v1.1.0)
 
 Start recording a replay of a session: from tick 0 (a fresh start) or from a QA checkpoint taken now; every applied input and the per-tick canonical hashes are recorded.
 
@@ -503,8 +624,9 @@ side effect **capture** · timeout 20000 ms · runs in the daemon · session req
 | `--session` | string | yes |  |
 | `--name` | string | yes |  |
 | `--every` | integer [ticks] |  | record the hash every N ticks (1: the first divergence is exact to the tick) |
+| `--overwrite` | boolean |  | replace an existing replay of that name (refused otherwise, before anything is written) |
 
-Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_CHECK_FAILED`, `E_PATH`, `E_TICK_PAST`.
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_CHECK_FAILED`, `E_PATH`, `E_TICK_PAST`, `E_REVISION`.
 
 ```
 gstudio replay.record.start <session> --name level1-route
@@ -523,7 +645,7 @@ side effect **capture** · timeout 30000 ms · runs in the daemon · session req
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_CHECK_FAILED`, `E_PATH`, `E_TICK_PAST`, `E_REVISION`.
 
-### `replay.seek` (v1.0.0)
+### `replay.seek` (v1.1.0)
 
 Move a playing replay session to a tick: forward by running it; back by restoring the replay start (a fresh copy for tick 0) and replaying to the tick, never by running physics backwards.
 
@@ -575,7 +697,7 @@ No input.
 
 ## sessions
 
-### `capture.frame` (v1.0.0)
+### `capture.frame` (v1.1.0)
 
 Capture the next drawn frame inside the engine into the session run as a hashed PNG artifact.
 

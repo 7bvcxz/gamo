@@ -37,7 +37,7 @@ export function adapterFor(project, repo = REPO_ROOT) {
   const { script, manifest } = adapterPaths(project, repo);   // one rule for where an adapter lives (conformance.mjs)
   if (!fs.existsSync(script)) return null;
   let m = null; try { m = JSON.parse(fs.readFileSync(manifest, 'utf8')); } catch {}
-  return { script, manifest_path: manifest, manifest: m, manifest_sha256: fs.existsSync(manifest) ? crypto.createHash('sha256').update(fs.readFileSync(manifest)).digest('hex') : null };
+  return { script, script_sha256: crypto.createHash('sha256').update(fs.readFileSync(script)).digest('hex'), manifest_path: manifest, manifest: m, manifest_sha256: fs.existsSync(manifest) ? crypto.createHash('sha256').update(fs.readFileSync(manifest)).digest('hex') : null };
 }
 
 function sdkIdentity() {
@@ -117,6 +117,7 @@ export class Gateway {
       projection: (id) => this.#session(id).adapter?.manifest?.projection ?? null,
       identity: (id) => this.#session(id).identity ?? null,
       manifest: (id) => this.#session(id).adapter?.manifest ?? null,
+      adapterHashes: (id) => { const a = this.#session(id).adapter; return a ? { manifest_sha256: a.manifest_sha256 ?? null, script_sha256: a.script_sha256 ?? null } : null; },
       // what a checkpoint records about the build and what a restore checks against (Step 12)
       build: (id) => { const s = this.#session(id); return { project: s.project.id, rate: s.rate ?? null, runtime: s.runtime, identity_sha256: s.identity?.identity_sha256 ?? null,
         build: { source_tree_sha256: s.copy?.source_tree_sha256 ?? null, adapter_manifest_sha256: s.adapter?.manifest_sha256 ?? null, sdk_version: s.identity?.sdk?.version ?? null,

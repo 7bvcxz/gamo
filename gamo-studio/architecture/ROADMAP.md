@@ -28,11 +28,11 @@ Phases: **A** design · **B** foundation (workspace, registry, gateway, CLI, SDK
 | 07 | [#203](https://github.com/7bvcxz/gamo/issues/203) | Godot Runtime SDK, Adapters and Reference Vertical Slice | B | 03–06 | closed |
 | 08 | [#204](https://github.com/7bvcxz/gamo/issues/204) | Universal Game Clock and Explicit Time Domains | C | 01–02, 07 | closed |
 | 09 | [#205](https://github.com/7bvcxz/gamo/issues/205) | Fixed-Tick Scheduler, Physics, Input Timing and No-Loss Acceleration | C | 07–08 | closed (2026-12-15; met after corrections `cadfec38`, verified) |
-| 10 | [#206](https://github.com/7bvcxz/gamo/issues/206) | Time-Aware Animation, FX, Audio, UI and Background Systems | C | 08–09 | open (met after listed corrections; corrected `e9e7d281`; independent check running) |
-| 11 | [#207](https://github.com/7bvcxz/gamo/issues/207) | State Inspection, Telemetry and Event Observability | D | 05, 07–10 | open (built; review pending) |
-| 12 | [#208](https://github.com/7bvcxz/gamo/issues/208) | Snapshot, Checkpoint, Save Migration and Safe Restoration | D | 08–11 | open (built; review pending) |
-| 13 | [#209](https://github.com/7bvcxz/gamo/issues/209) | Deterministic Replay, Input Recording and Divergence Diagnostics | D | 09, 11–12 | open |
-| 14 | [#210](https://github.com/7bvcxz/gamo/issues/210) | Capture and Evidence Pipeline - Screenshots, Frames, Video, Trace | D | 10–13 | open |
+| 10 | [#206](https://github.com/7bvcxz/gamo/issues/206) | Time-Aware Animation, FX, Audio, UI and Background Systems | C | 08–09 | closed (met after listed non-blocking corrections; residuals stated) |
+| 11 | [#207](https://github.com/7bvcxz/gamo/issues/207) | State Inspection, Telemetry and Event Observability | D | 05, 07–10 | closed (met after listed non-blocking corrections; delta corrections in c2749440) |
+| 12 | [#208](https://github.com/7bvcxz/gamo/issues/208) | Snapshot, Checkpoint, Save Migration and Safe Restoration | D | 08–11 | open (review not met → corrected in c2749440; delta re-check running) |
+| 13 | [#209](https://github.com/7bvcxz/gamo/issues/209) | Deterministic Replay, Input Recording and Divergence Diagnostics | D | 09, 11–12 | open (review not met → corrections built; delta re-check next) |
+| 14 | [#210](https://github.com/7bvcxz/gamo/issues/210) | Capture and Evidence Pipeline - Screenshots, Frames, Video, Trace | D | 10–13 | open (built; independent review next) |
 | 15 | [#211](https://github.com/7bvcxz/gamo/issues/211) | Asset Studio - Fixed Grid, Atlas, Import and Provenance | E | 04, 06, 14 | open |
 | 16 | [#212](https://github.com/7bvcxz/gamo/issues/212) | Animation Studio - Direction, Anchors, Grip and Frame QA | E | 10, 14–15 | open |
 | 17 | [#213](https://github.com/7bvcxz/gamo/issues/213) | Game Data, Transactional Config and Content Authoring | E | 04–07, 11–12, 15–16 | open |

@@ -1,47 +1,264 @@
-// capture.frames (Step 07; Step 14 grows evidence): N consecutive rendered frames, each read inside
-// the engine after frame_post_draw, written into the session run and returned as hashed artifacts
-// with the engine frame id, the scheduler tick and the game's own clock.
+// Evidence (Step 7 capture.frames; Step 14 architecture/EVIDENCE.md): real post-render pictures read
+// inside the engine after frame_post_draw, written into the session's run as hashed, read-only artifacts
+// with what each picture is of — the run, build, game, scenario, tick, frame ids, the transforms from the
+// world and the UI to pixels, sizes, DPR, the sprites and animations on screen — and what the set says
+// about itself (gaps, failed reads, repeated pictures, ticks per drawn frame). Never interpolated: a frame
+// that was not read is a gap, a read that failed is recorded as failed. Contact sheets, video (an encoder
+// when present), audio (native), and per-tick frames drawn from a replay.
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { StudioError } from '../../core/errors.mjs';
 import { describeArtifact } from '../../core/artifacts.mjs';
 import { withMeta } from '../../registry/registry.mjs';
 import { SID, obj, sessionPort, sessionMeta } from '../../core/sessionargs.mjs';
+import { analyzeFrames, checkBudget, contactSheet, findFfmpeg, VIDEO_CODECS, evidenceMaxBytes } from '../../core/evidence.mjs';
+import { decodePng, encodePng, fill } from '../../core/png.mjs';
+import { RUN_ID_RE } from '../../core/ids.mjs';
+import { studioHome } from '../../workspace/home.mjs';
+
+const VIDEO_MAX_BYTES = 512 * 1024 * 1024;
+const common = { capability: 'evidence', stateful: true, session: 'required', cli: { positional: ['session'] } };
+const SCENARIO = { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9 ._:-]{0,79}$', description: 'a label for what is being captured; written into the manifest' };
+const EXAMPLE_SID = 'session-20261214T000000000Z-abcdef';
+const stamp = () => `${new Date().toISOString().replace(/[-:.]/g, '').slice(0, 15)}-${process.hrtime.bigint() % 1000000n}`;
+const writeJson = (file, v) => { fs.writeFileSync(file, `${JSON.stringify(v, null, 2)}\n`, { flag: 'wx' }); fs.chmodSync(file, 0o444); };
+
+/** Headless sessions draw nothing: no picture is evidence of anything (stated, never a blank image). */
+function needPictures(port, sid) {
+  const rt = port.get(sid).runtime;
+  if (rt === 'native-headless') throw new StudioError('E_UNSUPPORTED', 'a headless session draws nothing: there is no visual evidence to capture (start the session with runtime native-rendered or web; audio can still be recorded)', { runtime: rt });
+  return rt;
+}
+
+/** What a capture is of: run, build, game, session, scenario (the manifest header). */
+function header(ctx, port, sid, scenario) {
+  const b = port.build(sid); const v = port.get(sid);
+  return { run: v.run, session: sid, game: b.project, runtime: v.runtime, renderer: v.renderer, scenario: scenario ?? null, rate: b.rate, identity_sha256: b.identity_sha256, build: b.build, captured_at: new Date().toISOString() };
+}
+
+/**
+ * Read `count` consecutive drawn frames into `<run>/artifacts/<rel>`: the runner writes (or, on the Web, sends)
+ * each PNG; every file is hashed again here, made read-only, and listed in a manifest with its metadata and the
+ * set's analysis. Returns {frames, artifacts, analysis, presentation, manifest}.
+ */
+async function captureSet(ctx, sid, rel, { count, withState = false, scenario = null, kind = 'frame', natural = false }) {
+  const p = sessionPort(ctx); const runDir = p.runDir(sid); const run = path.basename(runDir);
+  needPictures(p, sid); checkBudget(runDir);
+  const dir = path.join(runDir, 'artifacts', rel); fs.mkdirSync(dir, { recursive: true });
+  const r = await p.request(sid, 'capture.frames', { dir, count, with_state: withState, natural }, { timeoutMs: 110000 });
+  const artifacts = []; const frames = [];
+  for (const [i, f] of r.frames.entries()) {
+    if (f.png_base64) { f.path = path.join(dir, `frame-${String(i).padStart(6, '0')}.png`); fs.writeFileSync(f.path, Buffer.from(f.png_base64, 'base64'), { flag: 'wx' }); delete f.png_base64; }
+    let a = null;
+    if (!f.failed) {
+      a = describeArtifact(f.path, { runDir, runId: run, kind, frame: f.frame, tick: f.tick });
+      if (a.sha256 !== f.sha256) throw new StudioError('E_RUNTIME', `frame ${f.frame}: the file is not what the runner wrote`, { runner: f.sha256, file: a.sha256 });
+      fs.chmodSync(f.path, 0o444); artifacts.push(a);
+    }
+    // a frame drawn while no tick ran shows the tick an earlier frame already showed (Step 10 review M-5)
+    const repeat = f.source_frame != null ? f.source_frame !== f.frame : frames.length > 0 && frames.at(-1).tick === f.tick;
+    frames.push({ index: i, frame: f.frame, source_frame: f.source_frame ?? null, tick: f.tick, game_clock: f.game_clock,
+      ...(f.failed ? { failed: true, reason: f.reason } : { path: a.path, sha256: a.sha256, width_px: f.width, height_px: f.height }),
+      repeat_of_previous_tick: repeat, first_capture_of_tick: f.failed ? false : (f.first_capture_of_tick ?? !repeat),
+      ticks_since_previous: frames.length ? Number(BigInt(f.tick) - BigInt(frames.at(-1).tick)) : null,
+      world_to_image: f.world_to_image, ui_to_image: f.ui_to_image, canvas_transform: f.canvas_transform, stretch_transform: f.stretch_transform,
+      viewport_size: f.viewport_size, content_size: f.content_size, window_size: f.window_size, dpr: f.dpr, window: f.window, visuals: f.visuals,
+      ...(f.state_hash ? { state_hash: f.state_hash, last_event_seq: f.last_event_seq } : {}) });
+  }
+  const analysis = analyzeFrames(frames);
+  const manifest = { format: 'gamo-studio-evidence', format_version: 1, kind: 'frames', ...header(ctx, p, sid, scenario), dir: rel.split(path.sep).join('/'), requested: count, natural,
+    presentation: r.presentation ?? null, analysis, frames };
+  if (withState && frames.some((f) => f.last_event_seq != null)) {
+    // the game's events over the captured ticks, paired with the frames by tick (bounded by the game's ring)
+    const first = Math.min(...frames.filter((f) => f.last_event_seq != null).map((f) => f.last_event_seq));
+    const ev = await p.request(sid, 'events.since', { seq: Math.max(0, first), limit: 1000 }).catch(() => null);
+    if (ev) manifest.events = { since_seq: Math.max(0, first), events: ev.events ?? [], lost: ev.lost ?? 0, truncated: ev.truncated ?? false };
+  }
+  const mf = path.join(dir, 'manifest.json'); writeJson(mf, manifest);
+  artifacts.push(describeArtifact(mf, { runDir, runId: run, kind: 'manifest' }));
+  return { frames, artifacts, analysis, presentation: r.presentation ?? null, manifest: artifacts.at(-1), dir: manifest.dir, run, runDir };
+}
+
+const FRAME = { type: 'object' };
+const ANALYSIS = { type: 'object', description: 'gaps (drawn frames not read), failed reads, repeated pictures, elapsed game ticks versus drawn frames (EVIDENCE.md §3)' };
 
 export function register(reg) {
-  reg.register({ id: 'capture.frames', version: '1.1.0', capability: 'evidence', summary: 'Capture N consecutive rendered frames inside the engine as hashed PNG artifacts with frame ids and ticks',
-    side_effect: 'capture', timeout_ms: 120000, cancellable: false, idempotent: false, stateful: true, session: 'required', artifacts: ['frame'],
+  reg.register({ ...common, id: 'capture.frames', version: '1.2.0', summary: 'Capture N consecutive rendered frames inside the engine as hashed PNG artifacts with frame ids, ticks, transforms and a manifest; gaps and failed reads are reported, never filled',
+    side_effect: 'capture', timeout_ms: 120000, cancellable: false, idempotent: false, artifacts: ['frame', 'manifest'],
     errors: ['E_SESSION', 'E_RUNTIME', 'E_UNSUPPORTED'],
-    input: obj({ session: SID, count: { type: 'integer', minimum: 1, maximum: 600, 'x-unit': 'frames' } }, ['session']),
-    output: { type: 'object', required: ['frames', 'consecutive'], properties: { frames: { type: 'array', items: { type: 'object' } }, consecutive: { type: 'boolean', description: 'frame ids are consecutive' },
+    input: obj({ session: SID, count: { type: 'integer', minimum: 1, maximum: 600, 'x-unit': 'frames' }, with_state: { type: 'boolean', description: 'pair each frame with the canonical state hash and the last event of its tick; the events over the set go into the manifest' }, scenario: SCENARIO,
+      natural: { type: 'boolean', description: 'keep the session\'s draw rate (time.set draw_hz): the frames the screen showed, ticks apart at speed; default: every iteration is drawn while capturing (consecutive ticks)' } }, ['session']),
+    output: { type: 'object', required: ['frames', 'consecutive', 'analysis'], properties: { frames: { type: 'array', items: FRAME }, consecutive: { type: 'boolean', description: 'frame ids are consecutive (no gap) and no read failed' },
       ticks_consecutive: { type: 'boolean', description: 'each frame shows the tick after the previous frame\'s (a running clock, one tick per drawn frame)' }, distinct_ticks: { type: 'integer', 'x-unit': 'ticks' },
       repeated_frames: { type: 'integer', 'x-unit': 'frames', description: 'frames whose tick was already drawn in an earlier frame of the session (source_frame is that frame): never counted as new evidence' },
       fresh_frames: { type: 'integer', 'x-unit': 'frames', description: 'frames that are the first captured picture of their tick in the session: the evidence of that tick' },
-      presentation: { type: 'object', description: 'whether the frames are presentation by construction (PRESENTATION.md §1): exact, reasons (unseeded_particles, physics_interpolation, gpu_particles_skipped_draws, realtime), conditions' },
-      dir: { type: 'string' } } },
-    examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', count: 10 }, cli: 'gstudio capture.frames <session> --count 10' }], cli: { positional: ['session'] },
+      presentation: { type: 'object', description: 'whether the frames are presentation by construction (PRESENTATION.md §1)' },
+      analysis: ANALYSIS, manifest: { type: 'string', description: 'the manifest artifact path' }, dir: { type: 'string' } } },
+    examples: [{ input: { session: EXAMPLE_SID, count: 10 }, cli: 'gstudio capture.frames <session> --count 10' }, { input: { session: EXAMPLE_SID, count: 12, with_state: true, scenario: 'dash at 20x' } }],
+  }, async (inp, ctx) => {
+    const c = await captureSet(ctx, inp.session, path.join('frames', `seq-${stamp()}`), { count: inp.count ?? 10, withState: inp.with_state ?? false, scenario: inp.scenario, natural: inp.natural ?? false });
+    const ok = c.frames.filter((f) => !f.failed);
+    return withMeta({ frames: c.frames, consecutive: c.analysis.complete, ticks_consecutive: c.frames.every((f, i) => i === 0 || f.ticks_since_previous === 1),
+      distinct_ticks: new Set(ok.map((f) => f.tick)).size, repeated_frames: c.frames.filter((f) => f.repeat_of_previous_tick).length, fresh_frames: ok.filter((f) => f.first_capture_of_tick).length,
+      presentation: c.presentation, analysis: c.analysis, manifest: c.manifest.path, dir: c.dir }, sessionMeta(ctx, inp.session, { run: c.run, artifacts: c.artifacts }));
+  });
+
+  reg.register({ ...common, id: 'capture.screenshot', version: '1.0.0', summary: 'Capture the next rendered frame (native window or Web canvas) as a hashed PNG with what it shows: tick, frame, transforms, sizes, DPR, sprites; optional redaction boxes',
+    side_effect: 'capture', timeout_ms: 30000, idempotent: false, artifacts: ['screenshot', 'manifest'], errors: ['E_SESSION', 'E_RUNTIME', 'E_UNSUPPORTED', 'E_SCHEMA'],
+    input: obj({ session: SID, scenario: SCENARIO,
+      redact: { type: 'array', maxItems: 16, description: 'boxes (image pixels) filled with black before the picture is stored; the manifest lists them', items: obj({ x: { type: 'integer', minimum: 0, 'x-unit': 'pixels' }, y: { type: 'integer', minimum: 0, 'x-unit': 'pixels' }, w: { type: 'integer', minimum: 1, 'x-unit': 'pixels' }, h: { type: 'integer', minimum: 1, 'x-unit': 'pixels' } }, ['x', 'y', 'w', 'h']) } }, ['session']),
+    output: { type: 'object', required: ['path', 'sha256', 'tick', 'frame'], properties: { path: { type: 'string' }, sha256: { type: 'string' }, tick: { type: 'string' }, frame: { type: 'string' }, width_px: { type: 'integer', 'x-unit': 'pixels' }, height_px: { type: 'integer', 'x-unit': 'pixels' },
+      manifest: { type: 'string' }, metadata: { type: 'object' }, redacted: { type: 'array', items: { type: 'object' } } } },
+    examples: [{ input: { session: EXAMPLE_SID }, cli: 'gstudio capture.screenshot <session>' }, { input: { session: EXAMPLE_SID, scenario: 'title', redact: [{ x: 0, y: 0, w: 200, h: 40 }] } }],
+  }, async (inp, ctx) => {
+    const c = await captureSet(ctx, inp.session, path.join('screens', `shot-${stamp()}`), { count: 1, scenario: inp.scenario, kind: 'screenshot' });
+    const f = c.frames[0];
+    if (f.failed) throw new StudioError('E_RUNTIME', `the frame could not be read: ${f.reason}`, { frame: f.frame, tick: f.tick });
+    let { path: rel, sha256 } = f; let redacted = [];
+    if (inp.redact?.length) {
+      // the picture is redacted before it is kept: the unredacted bytes are not stored (only their hash, in the manifest)
+      const file = path.join(c.runDir, rel); const img = decodePng(fs.readFileSync(file));
+      for (const b of inp.redact) fill(img, b);
+      const out = path.join(path.dirname(file), 'screenshot-redacted.png'); fs.writeFileSync(out, encodePng(img), { flag: 'wx' }); fs.chmodSync(out, 0o444);
+      fs.chmodSync(file, 0o644); fs.unlinkSync(file);
+      const a = describeArtifact(out, { runDir: c.runDir, runId: c.run, kind: 'screenshot', frame: f.frame, tick: f.tick });
+      redacted = inp.redact.map((b) => ({ ...b })); rel = a.path; sha256 = a.sha256;
+      const side = path.join(path.dirname(file), 'redaction.json'); writeJson(side, { redacted, unredacted_sha256: f.sha256, redacted_sha256: sha256, manifest_frame_path: f.path });
+      c.artifacts.splice(0, 1, a, describeArtifact(side, { runDir: c.runDir, runId: c.run, kind: 'manifest' }));
+    }
+    const { index, ...metadata } = f;
+    return withMeta({ path: rel, sha256, tick: f.tick, frame: f.frame, width_px: f.width_px, height_px: f.height_px, manifest: c.manifest.path, metadata, redacted }, sessionMeta(ctx, inp.session, { run: c.run, artifacts: c.artifacts }));
+  });
+
+  reg.register({ id: 'capture.contact_sheet', version: '1.0.0', capability: 'evidence', summary: 'Lay a captured frame set out 1:1 in one lossless PNG grid (no scaling, no drawn labels; the cells are listed with their frames and ticks)',
+    side_effect: 'capture', timeout_ms: 60000, cancellable: false, idempotent: false, artifacts: ['sheet', 'manifest'], errors: ['E_SESSION', 'E_PATH', 'E_SCHEMA', 'E_CHECK_FAILED'],
+    input: obj({ run: { type: 'string', pattern: RUN_ID_RE.source }, dir: { type: 'string', pattern: '^(frames|screens|video)/[A-Za-z0-9._-]{1,80}(/frames)?$', description: 'a frame set of the run (capture.frames returns it)' },
+      columns: { type: 'integer', minimum: 1, maximum: 20, 'x-unit': 'cells' }, every: { type: 'integer', minimum: 1, maximum: 600, 'x-unit': 'frames', description: 'take every Nth captured frame' } }, ['run', 'dir']),
+    output: { type: 'object', required: ['path', 'sha256', 'cells'], properties: { path: { type: 'string' }, sha256: { type: 'string' }, width_px: { type: 'integer', 'x-unit': 'pixels' }, height_px: { type: 'integer', 'x-unit': 'pixels' }, cells: { type: 'array', items: { type: 'object' } } } },
+    examples: [{ input: { run: EXAMPLE_SID, dir: 'frames/seq-20261214T000000-1', columns: 5 } }], cli: { positional: ['run'] },
+  }, (inp, ctx) => {
+    const home = ctx.home ?? studioHome(); const runDir = path.join(home, 'runs', inp.run);
+    if (!fs.existsSync(path.join(runDir, 'manifest.json'))) throw new StudioError('E_SESSION', `no run ${inp.run}`, { run: inp.run });
+    const setDir = path.join(runDir, 'artifacts', inp.dir); const mfFile = path.join(setDir, 'manifest.json');
+    if (!fs.existsSync(mfFile)) throw new StudioError('E_PATH', `${inp.dir} is not a captured frame set (no manifest)`);
+    checkBudget(runDir);
+    const mf = JSON.parse(fs.readFileSync(mfFile, 'utf8'));
+    const picked = mf.frames.filter((f) => !f.failed).filter((_, i) => i % (inp.every ?? 1) === 0);
+    for (const f of picked) {
+      const a = describeArtifact(path.join(runDir, f.path), { runDir, runId: inp.run });
+      if (a.sha256 !== f.sha256) throw new StudioError('E_CHECK_FAILED', `${f.path} changed after it was captured`, { path: f.path });
+    }
+    const sheet = contactSheet(picked.map((f) => path.join(runDir, f.path)), { columns: inp.columns ?? 5 });
+    const out = path.join(runDir, 'artifacts', 'sheets', `sheet-${stamp()}`); fs.mkdirSync(out, { recursive: true });
+    const png = path.join(out, 'sheet.png'); fs.writeFileSync(png, sheet.png, { flag: 'wx' }); fs.chmodSync(png, 0o444);
+    const cells = sheet.cells.map((c, i) => ({ ...c, frame: picked[i].frame, tick: picked[i].tick, source: picked[i].path, sha256: picked[i].sha256 }));
+    const side = path.join(out, 'sheet.json'); writeJson(side, { format: 'gamo-studio-evidence', format_version: 1, kind: 'contact_sheet', run: inp.run, from: inp.dir, lossless: true, columns: sheet.columns, rows: sheet.rows, cells, gaps: mf.analysis?.gaps ?? [], failed: mf.analysis?.failed ?? [] });
+    const a = describeArtifact(png, { runDir, runId: inp.run, kind: 'sheet' });
+    return withMeta({ path: a.path, sha256: a.sha256, width_px: sheet.width, height_px: sheet.height, cells }, { run: inp.run, artifacts: [a, describeArtifact(side, { runDir, runId: inp.run, kind: 'manifest' })] });
+  });
+
+  reg.register({ ...common, id: 'capture.video', version: '1.0.0', summary: 'Record N consecutive rendered frames and encode them as a bounded video (ffv1/apng lossless, vp9/h264 lossy) with the frame set kept beside it; needs an encoder (capture.capabilities)',
+    side_effect: 'capture', timeout_ms: 300000, cancellable: false, idempotent: false, artifacts: ['video', 'frame', 'manifest'], errors: ['E_SESSION', 'E_RUNTIME', 'E_UNSUPPORTED'],
+    input: obj({ session: SID, count: { type: 'integer', minimum: 2, maximum: 600, 'x-unit': 'frames' }, fps: { type: 'integer', minimum: 1, maximum: 120, 'x-unit': 'frames per second', description: 'playback rate of the file; the manifest keeps each frame\'s tick (video time is not game time unless one tick is drawn per frame at the tick rate)' },
+      codec: { enum: Object.keys(VIDEO_CODECS) }, scenario: SCENARIO }, ['session']),
+    output: { type: 'object', required: ['path', 'sha256', 'codec', 'lossless'], properties: { path: { type: 'string' }, sha256: { type: 'string' }, codec: { type: 'string' }, lossless: { type: 'boolean' }, frames: { type: 'integer', 'x-unit': 'frames' }, fps: { type: 'integer', 'x-unit': 'frames per second' },
+      encoder: { type: 'string' }, analysis: ANALYSIS, frames_dir: { type: 'string' }, audio: { type: 'string', description: 'video files carry no sound: capture.audio records it separately' } } },
+    examples: [{ input: { session: EXAMPLE_SID, count: 120, fps: 60, codec: 'ffv1' } }],
+  }, async (inp, ctx) => {
+    const codec = inp.codec ?? 'ffv1'; const spec = VIDEO_CODECS[codec]; const ff = findFfmpeg();
+    if (!ff) throw new StudioError('E_UNSUPPORTED', 'no video encoder on this machine (ffmpeg not found; GAMO_STUDIO_FFMPEG names one): capture.frames keeps the lossless frame set', { encoder: null });
+    if (!ff.codecs[codec]) throw new StudioError('E_UNSUPPORTED', `the encoder (${ff.path}) has no ${codec}`, { codecs: ff.codecs });
+    const base = path.join('video', `vid-${stamp()}`);
+    const c = await captureSet(ctx, inp.session, path.join(base, 'frames'), { count: inp.count ?? 60, scenario: inp.scenario });
+    if (!c.analysis.complete) throw new StudioError('E_RUNTIME', 'the frame set has gaps or failed reads: a video would hide them (the frame set and its manifest are kept)', { analysis: c.analysis, frames_dir: c.dir });
+    const dir = path.join(c.runDir, 'artifacts', base); const out = path.join(dir, `video.${spec.container === 'apng' ? 'png' : spec.container}`);
+    const r = spawnSync(ff.path, ['-hide_banner', '-loglevel', 'error', '-framerate', String(inp.fps ?? 60), '-i', path.join(dir, 'frames', 'frame-%06d.png'), ...spec.args, '-f', spec.container === 'mkv' ? 'matroska' : spec.container, out], { encoding: 'utf8', timeout: 240000 });
+    if (r.status !== 0 || !fs.existsSync(out)) throw new StudioError('E_RUNTIME', `the encoder failed: ${(r.stderr || r.error?.message || '').slice(0, 400)}`);
+    if (fs.statSync(out).size > VIDEO_MAX_BYTES) { fs.unlinkSync(out); throw new StudioError('E_SESSION', `the video exceeded ${VIDEO_MAX_BYTES} bytes and was not kept (fewer frames)`); }
+    fs.chmodSync(out, 0o444);
+    const a = describeArtifact(out, { runDir: c.runDir, runId: c.run, kind: 'video' });
+    const side = path.join(dir, 'video.json'); writeJson(side, { format: 'gamo-studio-evidence', format_version: 1, kind: 'video', codec, lossless: spec.lossless, fps: inp.fps ?? 60, encoder: `ffmpeg ${ff.version}`, frames: c.frames.map((f) => ({ frame: f.frame, tick: f.tick, sha256: f.sha256 })), frames_manifest: c.manifest.path, audio: 'none (capture.audio records sound separately)' });
+    return withMeta({ path: a.path, sha256: a.sha256, codec, lossless: spec.lossless, frames: c.frames.length, fps: inp.fps ?? 60, encoder: `ffmpeg ${ff.version}`, analysis: c.analysis, frames_dir: c.dir, audio: 'none: capture.audio records sound separately' },
+      sessionMeta(ctx, inp.session, { run: c.run, artifacts: [a, describeArtifact(side, { runDir: c.runDir, runId: c.run, kind: 'manifest' }), ...c.artifacts] }));
+  });
+
+  reg.register({ ...common, id: 'capture.audio.start', version: '1.0.0', summary: 'Start recording the game\'s mix (native: the master bus before Studio\'s silence, wall time); bounded by max_seconds',
+    side_effect: 'capture', timeout_ms: 10000, idempotent: false, errors: ['E_SESSION', 'E_UNSUPPORTED'],
+    input: obj({ session: SID, max_seconds: { type: 'number', minimum: 0.1, maximum: 600, 'x-unit': 'seconds' } }, ['session']),
+    output: { type: 'object', required: ['start_tick'], properties: { start_tick: { type: 'string' }, driver: { type: ['string', 'null'] }, mix_rate: { type: 'number', 'x-unit': 'hertz' } } },
+    examples: [{ input: { session: EXAMPLE_SID, max_seconds: 10 } }],
+  }, async (inp, ctx) => { const p = sessionPort(ctx); checkBudget(p.runDir(inp.session)); return withMeta(await p.request(inp.session, 'capture.audio.start', { max_seconds: inp.max_seconds ?? 600 }), sessionMeta(ctx, inp.session)); });
+
+  reg.register({ ...common, id: 'capture.audio.stop', version: '1.0.0', summary: 'Stop the recording and keep it as a hashed WAV with its ticks, wall seconds and whether Studio had the game silenced',
+    side_effect: 'capture', timeout_ms: 30000, idempotent: false, artifacts: ['audio'], errors: ['E_SESSION', 'E_RUNTIME'],
+    input: obj({ session: SID }, ['session']),
+    output: { type: 'object', required: ['path', 'sha256'], properties: { path: { type: 'string' }, sha256: { type: 'string' }, seconds: { type: 'number', 'x-unit': 'seconds' }, wall_seconds: { type: 'number', 'x-unit': 'seconds' }, mix_rate: { type: 'number', 'x-unit': 'hertz' }, stereo: { type: 'boolean' },
+      start_tick: { type: 'string' }, end_tick: { type: 'string' }, studio_silenced: { type: 'boolean', description: 'Studio had the master volume down (not real time): the recording is the mix before that fader, the player would not have heard it' }, truncated: { type: 'boolean' }, timing: { type: 'string' } } },
+    examples: [{ input: { session: EXAMPLE_SID } }],
   }, async (inp, ctx) => {
     const p = sessionPort(ctx); const runDir = p.runDir(inp.session); const run = path.basename(runDir);
-    const rel = path.join('artifacts', 'frames', `seq-${Date.now()}`); const dir = path.join(runDir, rel); fs.mkdirSync(dir, { recursive: true });
-    const r = await p.request(inp.session, 'capture.frames', { dir, count: inp.count ?? 10 }, { timeoutMs: 110000 });
-    const artifacts = []; const frames = [];
-    for (const [i, f] of r.frames.entries()) {
-      if (f.png_base64) { f.path = path.join(dir, `frame-${String(i).padStart(6, '0')}.png`); fs.writeFileSync(f.path, Buffer.from(f.png_base64, 'base64'), { flag: 'wx' }); }   // Web: the gateway writes the bytes the runner sent
-      const a = describeArtifact(f.path, { runDir, runId: run, kind: 'frame', frame: f.frame, tick: f.tick });
-      if (a.sha256 !== f.sha256) throw new StudioError('E_RUNTIME', `frame ${f.frame}: the file is not what the runner wrote`, { runner: f.sha256, file: a.sha256 });
-      fs.chmodSync(f.path, 0o444); artifacts.push(a);
-      // a frame drawn while no tick ran shows the tick an earlier frame already showed: the runner names
-      // that first frame (source_frame, across captures of the session) and the frame is a repeat, never
-      // new evidence (Step 10; review M-5: marking used to restart with every request)
-      const repeat = f.source_frame != null ? f.source_frame !== f.frame : frames.length > 0 && frames.at(-1).tick === f.tick;
-      // evidence of a tick is its first captured frame (first_capture_of_tick, session-wide): a paused tick captured
-      // once is evidence even though the advance drew it first (Step 10 delta N-4)
-      frames.push({ frame: f.frame, source_frame: f.source_frame ?? null, tick: f.tick, game_clock: f.game_clock, repeat_of_previous_tick: repeat, first_capture_of_tick: f.first_capture_of_tick ?? !repeat, path: a.path, sha256: a.sha256, width_px: f.width, height_px: f.height });
-    }
-    const consecutive = frames.every((f, i) => i === 0 || BigInt(f.frame) === BigInt(frames[i - 1].frame) + 1n);
-    const ticksConsecutive = frames.every((f, i) => i === 0 || BigInt(f.tick) === BigInt(frames[i - 1].tick) + 1n);
-    const distinctTicks = new Set(frames.map((f) => f.tick)).size;
-    const repeated = frames.filter((f) => f.repeat_of_previous_tick).length;
-    return withMeta({ frames, consecutive, ticks_consecutive: ticksConsecutive, distinct_ticks: distinctTicks, repeated_frames: repeated, fresh_frames: frames.filter((f) => f.first_capture_of_tick).length, presentation: r.presentation ?? null, dir: rel.split(path.sep).join('/') }, sessionMeta(ctx, inp.session, { run, artifacts }));
+    const dir = path.join(runDir, 'artifacts', 'audio'); fs.mkdirSync(dir, { recursive: true }); const file = path.join(dir, `audio-${stamp()}.wav`);
+    const r = await p.request(inp.session, 'capture.audio.stop', { path: file }, { timeoutMs: 25000 });
+    const a = describeArtifact(file, { runDir, runId: run, kind: 'audio', tick: r.end_tick });
+    if (a.sha256 !== r.sha256) throw new StudioError('E_RUNTIME', 'the audio file is not what the runner wrote', { runner: r.sha256, file: a.sha256 });
+    fs.chmodSync(file, 0o444);
+    return withMeta({ path: a.path, sha256: a.sha256, seconds: r.seconds, wall_seconds: r.wall_seconds, mix_rate: r.mix_rate, stereo: r.stereo, start_tick: r.start_tick, end_tick: r.end_tick, studio_silenced: r.studio_silenced, truncated: r.truncated,
+      timing: 'wall time: the mixer runs on the audio clock, not on ticks; at a speed other than 1x sounds overlap or stretch as they played' }, sessionMeta(ctx, inp.session, { run, artifacts: [a] }));
+  });
+
+  reg.register({ id: 'capture.fault', version: '1.0.0', capability: 'evidence', stateful: true, session: 'required', summary: 'Test-only (fixture sessions): make the next capture miss or fail to read given drawn frames, to prove gaps and failures are reported',
+    side_effect: 'fixture', timeout_ms: 10000, idempotent: true, errors: ['E_SESSION', 'E_UNSUPPORTED'],
+    input: obj({ session: SID, skip_frames: { type: 'array', maxItems: 16, items: { type: 'integer', minimum: 0, maximum: 599, 'x-unit': 'frames' } }, fail_frames: { type: 'array', maxItems: 16, items: { type: 'integer', minimum: 0, maximum: 599, 'x-unit': 'frames' } } }, ['session']),
+    output: { type: 'object', properties: { skip_frames: { type: 'array' }, fail_frames: { type: 'array' } } },
+    examples: [{ input: { session: EXAMPLE_SID, skip_frames: [4] } }], cli: { positional: ['session'] },
+  }, async (inp, ctx) => withMeta(await sessionPort(ctx).request(inp.session, 'capture.fault', { skip_frames: inp.skip_frames ?? [], fail_frames: inp.fail_frames ?? [] }, { mutation: true }), sessionMeta(ctx, inp.session)));
+
+  reg.register({ id: 'capture.ticks', version: '1.0.0', capability: 'evidence', stateful: true, session: 'none', summary: 'Draw every tick of a range from a stored replay, one rendered frame per tick in step mode — the phases a fast run skipped between its drawn frames',
+    // control, not capture: it starts a session and drives its clock (through replay.play)
+    side_effect: 'control', timeout_ms: 600000, cancellable: false, idempotent: false, artifacts: ['frame', 'manifest'], errors: ['E_SESSION', 'E_PATH', 'E_SCHEMA', 'E_RUNTIME', 'E_PERMISSION'],
+    input: obj({ project: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,63}$' }, name: { type: 'string', pattern: '^[a-z0-9][a-z0-9._-]{0,63}$' }, from_tick: { type: 'integer', minimum: 0, 'x-unit': 'ticks' }, to_tick: { type: 'integer', minimum: 0, 'x-unit': 'ticks' },
+      viewport: { type: 'string', pattern: '^[0-9]{2,4}x[0-9]{2,4}$' }, include_dirty: { type: 'boolean' }, keep_session: { type: 'boolean' } }, ['project', 'name', 'from_tick', 'to_tick']),
+    output: { type: 'object', required: ['frames'], properties: { session: { type: ['string', 'null'] }, frames: { type: 'array', items: FRAME }, matches_recording: { type: 'boolean', description: 'every drawn tick\'s state hash is the recording\'s' }, manifest: { type: 'string' } } },
+    examples: [{ input: { project: 'gamo-studio-reference-sandbox', name: 'route', from_tick: 240, to_tick: 260 } }],
+  }, async (inp, ctx) => {
+    if (inp.to_tick < inp.from_tick || inp.to_tick - inp.from_tick > 240) throw new StudioError('E_SCHEMA', 'to_tick must be from_tick … from_tick + 240');
+    const p = sessionPort(ctx);
+    const play = await ctx.invoke('replay.play', { project: inp.project, name: inp.name, runtime: 'native-rendered', viewport: inp.viewport ?? '640x360', until_tick: inp.from_tick, ...(inp.include_dirty ? { include_dirty: true } : {}) });
+    if (!play.ok) throw new StudioError(play.error.code, `replay.play: ${play.error.message}`, play.error.details);
+    const sid = play.result.session; const frames = []; const artifacts = []; let matches = true; let lastManifest = null;
+    try {
+      const rec = JSON.parse(fs.readFileSync(path.join(ctx.home ?? studioHome(), 'replays', inp.project, `${inp.name}.replay.json`), 'utf8')).body.ticks;
+      const byTick = new Map(rec.map((t) => [Number(t.tick), t.hash]));
+      for (let t = inp.from_tick; t <= inp.to_tick; t++) {
+        if (t > inp.from_tick) await p.request(sid, 'clock.advance', { until: { path: 'tick', op: '>=', value: t }, max_ticks: 2 }, { mutation: true, timeoutMs: 60000 });
+        const c = await captureSet(ctx, sid, path.join('frames', `ticks-${inp.name}-${t}-${stamp()}`), { count: 1, withState: true, scenario: `replay ${inp.name} tick ${t}` });
+        const f = c.frames[0]; artifacts.push(...c.artifacts); lastManifest = c.manifest.path;
+        const recHash = byTick.get(Number(f.tick)) ?? null; const same = recHash ? String(f.state_hash).startsWith(recHash) : null; if (same === false) matches = false;
+        frames.push({ ...f, recorded_hash: recHash, matches_recording: same });
+      }
+    } finally { if (inp.keep_session === false || inp.keep_session === undefined) await p.stop(sid).catch(() => {}); }
+    return withMeta({ session: inp.keep_session ? sid : null, frames, matches_recording: matches, manifest: lastManifest }, { artifacts });
+  });
+
+  reg.register({ id: 'capture.capabilities', version: '1.0.0', capability: 'evidence', stateful: false, session: 'none', summary: 'What evidence each runtime can give on this machine: pictures, frame sets, video (and with which encoder), audio — and why not where not',
+    side_effect: 'read', timeout_ms: 20000, idempotent: true, errors: [], input: obj({}),
+    output: { type: 'object', required: ['runtimes'], properties: { runtimes: { type: 'object' }, encoder: { type: ['object', 'null'] }, budget: { type: 'object' } } },
+    examples: [{ input: {}, cli: 'gstudio capture.capabilities' }],
+  }, () => {
+    const ff = findFfmpeg();
+    const video = ff ? { supported: true, codecs: ff.codecs, lossless: ['ffv1', 'apng'].filter((c) => ff.codecs[c]), note: 'encoded from the captured frame set, which is kept; no sound track' } : { supported: false, reason: 'no encoder (ffmpeg) found; capture.frames keeps the lossless frame set' };
+    return {
+      runtimes: {
+        'native-rendered': { screenshot: { supported: true }, frames: { supported: true, max_per_request: 600 }, video, audio: { supported: true, how: 'AudioEffectRecord on the master bus, before the master fader (Studio silences with that fader)', timing: 'wall time' } },
+        'native-headless': { screenshot: { supported: false, reason: 'a headless session draws nothing' }, frames: { supported: false, reason: 'a headless session draws nothing' }, video: { supported: false, reason: 'no pictures' },
+          audio: { supported: true, how: 'the dummy audio driver still mixes; the recording is the game\'s mix', timing: 'wall time' } },
+        web: { screenshot: { supported: true, how: 'the canvas, read inside the engine; the gateway writes the PNG' }, frames: { supported: true, max_per_request: 600 }, video: { ...video, note: `${video.note ?? ''} (encoded by the gateway from the canvas frames)`.trim() },
+          audio: { supported: false, reason: 'Godot plays Web sounds as browser samples that bypass the bus effects a recording needs' } },
+      },
+      encoder: ff ? { path: path.basename(ff.path), version: ff.version, codecs: ff.codecs } : null,
+      budget: { evidence_max_bytes_per_run: evidenceMaxBytes(), video_max_bytes: VIDEO_MAX_BYTES, retention: 'run.clean deletes runs by age, count or size budget' },
+    };
   });
 }
+

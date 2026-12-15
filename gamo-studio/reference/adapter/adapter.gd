@@ -73,6 +73,8 @@ func project(select: String) -> Dictionary:
 		var pres := {"notice_visible": game.notice.visible, "notice_left": game.notice_left,
 			"notice_alpha": snappedf(float(game.notice.modulate.a), 0.000001), "pulse_rotation": snappedf(float(game.pulse.rotation), 0.000001),
 			"sparks_emitting": game.sparks.emitting, "sfx_played": game.sfx_played, "free_glow_visible": game.free_glow.visible}
+		if game.beacon != null:
+			pres["beacon"] = {"x": game.beacon.position.x, "y": game.beacon.position.y, "frame": game.beacon.frame}
 		# absent is not zero (Step 11 review L-1): no coin left means no coin_rotation, an unset uniform no pulse_game_time
 		for c in game.get_children():
 			if String(c.name).begins_with("Coin") and not c.is_queued_for_deletion():
@@ -123,7 +125,7 @@ func event_window() -> Dictionary:
 
 ## Stable entity ids (Step 11): player, exit, target, coin:<node name>, bullet:<node name>. A page is
 ## built from the requested kind only; nothing walks every entity of the game to answer one page.
-const ENTITY_KINDS := ["player", "exit", "target", "coin", "bullet", "ui"]
+const ENTITY_KINDS := ["player", "exit", "target", "coin", "bullet", "ui", "beacon"]
 
 func entities(kind: String, offset: int, limit: int) -> Dictionary:
 	read_calls["entities"] += 1
@@ -134,6 +136,8 @@ func entities(kind: String, offset: int, limit: int) -> Dictionary:
 			ids.append(k)
 		elif k == "ui":
 			ids.append("ui:dash")
+		elif k == "beacon" and game.beacon != null:
+			ids.append("beacon")
 		elif k == "coin" or k == "bullet":
 			var prefix := "Coin" if k == "coin" else "Bullet"
 			var names: Array = []
@@ -171,6 +175,9 @@ func _id_key(id: String) -> String:
 func entity(id: String) -> Dictionary:
 	read_calls["entity"] += 1
 	var kind := id.get_slice(":", 0)
+	if id == "beacon" and game.beacon != null:
+		# a presentation entity (Step 14): its place and frame follow the tick; the texture names its source
+		return {"kind": "beacon", "x": game.beacon.position.x, "y": game.beacon.position.y, "frame": game.beacon.frame, "texture": "res://assets/beacon.png", "size": 12}
 	if id == "ui:dash" and game.dash_button != null:
 		# where a mouse click or a touch presses it (its rectangle in the viewport)
 		var r: Rect2 = game.dash_button.get_global_rect()
@@ -383,6 +390,10 @@ func seed_bypass(rule: String, on: bool) -> void:
 		for i in 150:
 			game.event("note", {"i": i, "text": "가".repeat(6000)})
 		game.event("note", {"i": 150, "text": "나".repeat(120000)})
+		return
+	if rule == "dash_button_disabled":
+		# test control (Step 13 review L9): a disabled on-screen button takes no click or touch
+		game.dash_button.disabled = on
 		return
 	if rule == "grounded":
 		# test control (Step 12 review B-1): a grounded body, whose floor and wall contact cannot be checkpointed

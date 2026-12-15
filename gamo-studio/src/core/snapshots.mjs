@@ -210,3 +210,22 @@ export function bodyDifferences(body, after) {
   if (body.files) for (const [f, v] of Object.entries(body.files)) if ((after.files ?? {})[f] !== v) out.push(`files.${f}`);
   return out;
 }
+
+/**
+ * Apply a checkpoint body and check the result against everything the checkpoint holds: the state hash
+ * (when exact) and, by a fresh take, the game and runner sections and the game's files (review M-2).
+ */
+export async function applyCheckpoint(send, manifest, runDir, body, expectHash) {
+  const res = await send('snapshot.apply', applyArgs(body, runDir), { mutation: true, timeoutMs: 30000 });
+  if (expectHash && res.state_hash !== expectHash) return { res, failure: { code: 'E_CHECK_FAILED', message: `the restored state hash ${res.state_hash} is not the checkpoint's ${expectHash}` } };
+  if (expectHash) {
+    const after = await send('snapshot.take', takeArgs(manifest, { for_rollback: true }), { timeoutMs: 15000 });
+    const diff = bodyDifferences(body, after);
+    if (diff.length) {
+      const pick = (b, k) => { const [sec, ...rest] = k.split('.'); const v = sec === 'files' ? b.files?.[rest.join('.')] : b[sec]?.[rest.join('.')]; const t = JSON.stringify(v ?? null); return t.length > 600 ? `${t.slice(0, 600)}…` : t; };
+      const values = Object.fromEntries(diff.slice(0, 8).map((k) => [k, { checkpoint: pick(body, k), now: pick(after, k) }]));
+      return { res, failure: { code: 'E_CHECK_FAILED', message: `the restored state differs from the checkpoint in ${diff.slice(0, 8).join(', ')}`, differs: diff, values } };
+    }
+  }
+  return { res, failure: null };
+}

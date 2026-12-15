@@ -330,10 +330,35 @@ session of the reference) and `node --test tests/unit/replay13.test.mjs`. Normat
 | T-RPL-SEEK | seek forward runs on; seek back (fresh copy for a tick-0 replay) gives the recorded hash and a byte-identical rendered frame at the tick; seek to an earlier tick too | an in-place rewind that leaves particles different; a rewind that does not match the recording |
 | T-RPL-ENV | a recorded focus-out/in replays equal; against the run without it the first divergence is at the focus tick and the first input difference is the focus | inputs applied while held not recorded (the replay waits forever) |
 | T-RPL-INPUT-EQUIV | a dash by the CLI action, the Space key, a mouse click and a touch on the on-screen DASH button: the same game tick for tick, each recorded at its own level; `hold_ms` 500 = 30 ticks | gesture positions not mapped through the stretch transform; wall durations recorded as wall time |
-| T-RPL-FIXTURE | a recording with a privileged edit is `fixture` (header `fixture_assisted`), refused without the fixture permission, equal with it, listed as fixture | fixture replays mixed with normal ones |
+| T-RPL-FIXTURE | a recording with a privileged edit is `fixture`, refused without the fixture permission from a fresh start and from a checkpoint, equal with it; a normal replay carrying a fixture entry refused; the runner refuses fixture entries outside a fixture session; a `skip_tick` addressed to tick 40 replays there | privileged edits played without permission (review H2); fixture entries at the wrong tick (M2) |
 | T-RPL-PROVENANCE | source tree, engine binary, adapter, SDK, identity in the header; one changed byte `E_CHECK_FAILED`; another build reported as a configuration difference (`equal: false`, no tick divergence) | a tampered replay played; a build change hidden |
-| T-RPL-CHECKPOINT | a recording started at tick 100 begins from a QA checkpoint kept beside it and plays back equal from there (80 ticks) | a mid-run recording replayed from tick 0 |
+| T-RPL-CHECKPOINT | a recording started at tick 100 begins from a start checkpoint of its own; a `mark` pending at that checkpoint lands once (recording, play, after a rewind) and is not in the recording; the play is equal in state and logs; a seek back runs the checkpoint path; past the end refused; the start tick checked | inputs pending at a checkpoint applied twice (review B1); an unexercised rewind path |
+| T-RPL-UNCOMMIT | a `mark` at a tick taken back by a focus-out, and one at the first tick of level 2, replay equal in state and logs | a recording of the re-application order (review H1) |
+| T-RPL-INPUT-HOLD | at a focus tick and at the banner tick, the action, Space, a click and a touch on DASH each dash once, at the tick | gestures lost in a hold or a take-back (review H3) |
+| T-RPL-NAMES | a name is refused at `record.start` when it exists; the first replay stays playable; a changed start checkpoint is `unusable` in the list and `E_CHECK_FAILED` at play | a reused name breaking a replay (review H4) |
+| T-RPL-EVENTS | 300 marks over 900 ticks: every event kept, none lost, logs equal; `every: 3` records 10 of 30 ticks; realtime refused to a recording | events read once from a 256-event ring (review M4); `every` and realtime untested |
+| T-RPL-UI | a click beside the button and on a disabled button do not dash; on the enabled one it does | UI semantics untested (review L9) |
+| unit T-RPL-EQUALITY / T-RPL-TOLERANCE (sound) / T-RPL-CONFIG (tooling) / T-RPL-STORE (type) | equal needs state, logs, build and end tick; an undeclared sub-path and a missing value are not excused; SDK and adapter content hashes compared; a normal replay with a fixture entry and an unknown type refused | — |
 | unit T-RPL-COMPARE / T-RPL-TOLERANCE / T-RPL-CONFIG / T-RPL-STORE | first divergence with fields and inputs; tolerance profile (declared fields within epsilon only; exact by default; a missing tick is a divergence); configuration differences; checksum, header validation, names | — |
 
+## Step 14 — Capture and evidence: screenshots, frames, video, audio, traces
+
+Run: `node --test --test-concurrency=1 tests/integration/evidence14.test.mjs` (rendered and Web sessions of
+the reference; ffmpeg for independent decoding and video). Normative: `architecture/EVIDENCE.md`. Runs and
+mutations: `~/Workspace/gamo-studio-artifacts/step14/`.
+
+| Test | Protects | Fails when |
+|---|---|---|
+| T-EVD-HEADLESS | screenshot, frames and video refused on a headless session ("draws nothing"), nothing written; `capture.capabilities` per runtime (headless audio yes, Web audio no) | a blank picture passed off as evidence |
+| T-EVD-LANDMARK | 12 consecutive real frames of a 640×360 game in a 960×540 window: the landmark's magenta (decoded by ffmpeg) within 1.5 px of where the game's rule and the frame's transform put it, moving 3 canvas px a tick; complete, no gap; manifest with game, scenario, identity, DPR, window state; the landmark's texture and animation named | a wrong transform; missing metadata |
+| T-EVD-OCCLUSION | the landmark under the DASH button is `covered_by: ["DashButton"]`; in the open it is not | occlusion unreported |
+| T-EVD-GAPS | a planted missed frame and a planted failed read are reported (gap of 1, one failed frame with no file, 9 pictures for 9 reads); the same capture without faults is complete | gaps filled, failures substituted |
+| T-EVD-SPEED | at 20x with 60 Hz drawing the frames the screen showed are ticks apart (≥ 5 per frame) and say so; the default capture draws every tick; `capture.ticks` draws ticks 100–110 of a replay one by one at the recorded state, the landmark moving 3 px a tick | skipped phases invisible |
+| T-EVD-SHEET | a contact sheet's first cell is pixel-identical to the first frame (decoded independently); cells list their frames | a lossy or misplaced sheet |
+| T-EVD-VIDEO | an ffv1 video of 30 frames decodes to exactly the PNG frame set (frame checksums); VP9 says lossy; no encoder → refused with the reason | a lossy video called lossless; a missing encoder hidden |
+| T-EVD-AUDIO | the game's mix: silent before any sound, the dash at 1x, the mix at 10x while Studio silences the game (`studio_silenced`), wall-time timing stated | a recording of the fader's output; silence passed off as a recording |
+| T-EVD-CLI-WEB | the CLI captures the native window and the Web canvas; `artifact.get` returns each verified by hash; the landmark is in both pictures; no machine path or user name in the manifests; Web audio refused | — |
+| T-EVD-REDACT-BUDGET | a redacted box is black and listed, the unredacted picture not kept; paired state equals `state.hash` at the frame's tick; past the evidence budget a capture is refused | — |
+
 ## Not yet built
-Steps 14 onward. See `architecture/ROADMAP.md`.
+Steps 15 onward. See `architecture/ROADMAP.md`.

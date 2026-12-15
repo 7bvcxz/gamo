@@ -15,21 +15,30 @@ written atomically with a SHA-256 checksum (like a checkpoint):
   tree hash, the adapter version, the SDK, the engine version and binary hash, the quantum, the
   platform, the session's build identity, its launch and display, the initial data home (empty), the
   **start** (`{fresh: true}` at tick 0, or `{snapshot_sha256, snapshot}`: a QA checkpoint taken when the
-  recording began, kept in the `replay` namespace), the input levels used, and whether privileged edits
-  were used (`fixture_assisted`).
+  recording began, kept in the `replay` namespace under a name of its own and verified by its SHA-256 at
+  play and in `replay.list`), the inputs it carries (`pending_at_start`), the input levels used, whether
+  privileged edits were used (`fixture_assisted`), the clock mode, the **content hashes of the SDK, the
+  adapter manifest and the adapter script**, and the comparison profile (`compare`, `tolerance`).
 - `type` — `normal`, or `fixture` when a privileged edit (`control.seed`) happened during the
-  recording: a fixture replay is labelled, needs the fixture permission to play, and is never mixed
-  with normal ones.
-- `body` — `inputs`: every input **as applied**, in the order applied, with its tick (actions, key /
-  mouse / touch gestures, focus, fixture edits); `ticks`: per tick (or every N), the canonical hash
-  (first 16 hex) and a short hash of each top-level field of the canonical projection; `events`: the
-  game's events after the start (and how many the game's buffer had already dropped).
+  recording: a fixture replay is labelled, starts a fixture session (refused without the fixture
+  permission, from a fresh start or a checkpoint alike), and is never mixed with normal ones — a
+  replay typed normal that carries a fixture entry is refused as a document, and the runner refuses
+  fixture entries outside a fixture session (review H2). A fixture edit addressed to a tick replays at
+  that tick (review M2).
+- `body` — `inputs`: **the input schedule** — every input once, at the tick it was addressed to, in
+  queue order (tick, then the order it was queued), with the tick it was first applied at (actions,
+  key / mouse / touch gestures, focus, fixture edits); `ticks`: per tick (or every N), the canonical
+  hash (first 16 hex) and a short hash of each top-level field of the canonical projection; `events`:
+  the game's events, drained every tick from the seq the recording began at (≤ 200,000; the ones the
+  game's own buffer dropped between two ticks are counted).
 
-Inputs taken back by the scheduler (a committed tick that a hold or barrier stopped) are removed from
-the recording and recorded again when they are re-applied, so the log is what the game received.
-Inputs applied **while the game holds** (the focus-in that ends a focus hold) are recorded too: the
-first recorder dropped them, and the replay of a focus-out then waited forever for a focus-in that was
-never queued (T-RPL-ENV found it; the mutation that restores the old rule makes T-RPL-ENV fail).
+**The schedule, not the order of delivery** (review H1). The scheduler is deterministic: an input inside
+a hold waits for the tick that runs (actions and gestures alike, review H3), and an input of a tick the
+scheduler takes back (a focus-out at the same tick) is applied again. Playing the schedule re-creates
+all of that; recording the re-applications instead put a `mark` after a focus-in it had come before.
+Inputs applied while the game holds (the focus-in that ends a focus hold) are part of the schedule.
+**Inputs pending at a checkpoint start** belong to the checkpoint (it restores them) and are not in the
+recording (review B1: they were applied twice).
 
 **Seeds.** Randomness is part of the start, not of the inputs. A fresh start uses the game's own seed
 (the reference seeds its RNG with a constant and its particles with a fixed seed); a checkpoint start
@@ -48,7 +57,16 @@ different seed shows as a divergence at the first draw.
 - Durations are **ticks**. A wall duration (`hold_ms`) is converted once at the session's rate and
   recorded as ticks (500 ms = 30 ticks at 60 Hz), so a replay is the same at every speed.
 - The same game action reached by the CLI action, the Space key, a mouse click and a touch on the
-  button gives the same game tick for tick (T-RPL-INPUT-EQUIV); each is recorded at its own level.
+  button gives the same game tick for tick (T-RPL-INPUT-EQUIV), also at a focus tick and at the first
+  tick after the level-2 banner hold (T-RPL-INPUT-HOLD); each is recorded at its own level.
+- **Gestures and the scheduler** (review H3). A gesture waits through a hold as an action does. It is
+  delivered with the tree's pause lifted for the delivery only (between ticks Studio keeps the tree
+  paused, and a paused Control drops GUI input). When the scheduler takes back a committed tick (a
+  barrier or a hold began), a key is released into the paused tree (the input map takes it, no game
+  handler does), and a mouse or touch press is released **far from every control** with the pause
+  lifted: the button that took the press sees it cancelled (`button_up`, never the click's `pressed`),
+  as when a finger slides off a button; re-applied, the press is a new edge. A game that acts on a raw
+  mouse release in `_unhandled_input` would see that cancelling release — stated, not hidden.
 
 ## 3. Playing
 
@@ -56,7 +74,8 @@ different seed shows as a divergence at the first draw.
 queues the recorded inputs at their ticks in their recorded order, runs to the end (or `until_tick`)
 in step mode or at a speed, records its own hashes, inputs and events, and compares:
 
-- **equal** — every recorded tick hash matches and the build matches;
+- **equal** — every recorded tick hash matches (`state_equal`), the input and event logs match
+  (`log_equal`), the build matches and the runs end at the same tick (review M5);
 - **first divergence** — the first tick whose hash differs, the top-level fields whose hashes differ,
   the inputs and events recorded and played at that tick;
 - **first input difference** and **first event difference** in the two logs;
@@ -69,11 +88,13 @@ effective 0.88x at 1x, 4.4x at 10x and 5.7x at 20x over the whole advance; 3,000
 change play at 9.996x (10x) and 19.99x (20x), equal (T-RPL-EQUAL asserts ≥ 15x).
 
 **Profiles.** The adapter declares how a game is compared: exact (the reference) or a tolerance
-profile (`replay.tolerance.fields: {path: epsilon}` in its manifest): a tick whose hash differs only in
-declared fields, within epsilon, counts as `within_tolerance`, not as a divergence. When a profile is
-declared, the recorder also stores the declared paths' values per tick (only those). `replay.play` uses
-the adapter's profile; `replay.compare` takes one as input (absent: exact). No adopted game declares one
-yet; the rule is unit-tested.
+profile (`replay.compare: "tolerance"`, `replay.tolerance.fields: {path: epsilon}` in its manifest),
+stored in the recording's header and used at play (not the adapter's profile of the day). A tick whose
+hash differs only inside declared paths counts as `within_tolerance` when the declared values are
+present in both runs and within epsilon **and** each differing field is equal once its declared paths
+are taken out (a `rest` sub-hash): declaring `player.x` excuses nothing else of `player` (review M1).
+`replay.compare` takes a profile as input (absent: exact). No adopted game declares one yet; the rule is
+unit-tested.
 
 ## 4. Seek and rewind
 
@@ -93,9 +114,11 @@ that tick and names the session it answers for:
 
 ## 5. Limits, stated
 
-- A recording holds at most 200,000 ticks (then stops recording and says `stopped: limit`).
-- The game's event buffer is the game's (256 in the reference): events it dropped before the recording
-  read them are counted (`events_lost`).
+- A recording holds at most 200,000 ticks (then stops recording — inputs too — and says
+  `stopped: limit`), and 200,000 events.
+- A replay name is claimed at `record.start` (refused unless `overwrite`, review H4); a recording cannot
+  switch to realtime (review L6); a play stops its session unless `keep_session` or `until_tick`; a seek
+  past the end is refused and a seek to the start is checked (review L3).
 - Wall UI, sound playback and particles mid-emission are not part of the comparison (they are not
   canonical); a replay from a checkpoint restarts particles (`SNAPSHOTS.md` §7).
 - Web sessions are recorded the same way; playing into a Web session is not covered by a test in Step 13.

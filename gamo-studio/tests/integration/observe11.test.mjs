@@ -72,7 +72,7 @@ test('T-OBS-REDACT: private diagnostic values (the save path, the user folder) a
 test('T-OBS-ENTITY: stable ids, pages and totals; a collected coin is found: false; a bullet appears with its speed; limits and undeclared kinds refused', async () => {
   const sid = await start();
   const all = ok(await g.invoke('entity.list', { session: sid }));
-  assert.equal(all.total, '7'); assert.deepEqual(all.items.map((i) => i.id), ['player', 'exit', 'target', 'coin:Coin0', 'coin:Coin1', 'coin:Coin2', 'ui:dash']); // ui:dash: the on-screen button (Step 13)
+  assert.equal(all.total, '8'); assert.deepEqual(all.items.map((i) => i.id), ['player', 'exit', 'target', 'coin:Coin0', 'coin:Coin1', 'coin:Coin2', 'ui:dash', 'beacon']); // ui:dash: the on-screen button (Step 13)
   const page = ok(await g.invoke('entity.list', { session: sid, offset: 2, limit: 2 })); assert.deepEqual([page.items.map((i) => i.id), page.truncated], [['target', 'coin:Coin0'], true]);
   err(await g.invoke('entity.list', { session: sid, kind: 'dragon' }), 'E_UNSUPPORTED');
   err(await g.invoke('entity.list', { session: sid, limit: 1001 }), 'E_SCHEMA');

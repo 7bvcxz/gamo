@@ -10,7 +10,7 @@ import { STUDIO_ROOT } from '../../core/paths.mjs';
 import { StudioError } from '../../core/errors.mjs';
 import { SID, TICK, obj, sessionPort, sessionMeta } from '../../core/sessionargs.mjs';
 import { replayPath, makeReplay, writeReplay, readReplay, compareRuns, listReplays } from '../../core/replays.mjs';
-import { snapshotPath, makeDocument, writeSnapshot, snapshotBody, takeArgs, applyArgs } from '../../core/snapshots.mjs';
+import { snapshotPath, makeDocument, writeSnapshot, snapshotBody, takeArgs, applyArgs, applyCheckpoint, loadSnapshot } from '../../core/snapshots.mjs';
 import { studioHome } from '../../workspace/home.mjs';
 
 const homeOf = (ctx) => ctx.home ?? studioHome();
@@ -31,45 +31,82 @@ async function pages(port, sid, what) {
   const out = []; let since = 0;
   for (;;) { const r = await port.request(sid, 'replay.rec.get', { what, since, limit: 2000 }); out.push(...r.items); since = r.next; if (!r.truncated) return { items: out, fixture: r.fixture, start_tick: r.start_tick }; }
 }
-async function eventsFrom(port, sid, startTick) {
-  const out = []; let seq = 0; let lost = 0;
-  for (;;) { const r = await port.request(sid, 'events.since', { seq, limit: 1000, kinds: [] }); lost += r.lost; out.push(...r.events.filter((e) => Number(e.tick) > Number(startTick)).map((e) => ({ tick: e.tick, kind: e.kind, data: e.data ?? null }))); seq = r.next_seq; if (!r.truncated) return { events: out, lost }; }
+/** The recording's events (drained by the runner every tick from the recording's start: review M4). */
+const eventsOf = async (port, sid) => (await pages(port, sid, 'events')).items.map((e) => ({ seq: e.seq, tick: e.tick, kind: e.kind, data: e.data ?? null }));
+/** The tolerance profile a recording is compared with: the adapter's at record time, kept in the header (review M1). */
+const profileOf = (m) => (m?.replay?.compare === 'tolerance' && m?.replay?.tolerance?.fields ? { compare: 'tolerance', tolerance: { fields: m.replay.tolerance.fields } } : { compare: 'exact', tolerance: null });
+/** The start checkpoint as recorded, or why it cannot be used (review H4: a name reused rewrote it). */
+function startCheckpoint(home, project, start) {
+  if (start.fresh) return null;
+  const f = snapshotPath(home, project, 'replay', start.snapshot);
+  if (!fs.existsSync(f)) throw new StudioError('E_PATH', `the replay's start checkpoint ${start.snapshot} is gone`);
+  const sha = crypto.createHash('sha256').update(fs.readFileSync(f, 'utf8')).digest('hex');
+  if (sha !== start.snapshot_sha256) throw new StudioError('E_CHECK_FAILED', `the replay's start checkpoint ${start.snapshot} is not the one recorded (its content changed)`, { recorded: start.snapshot_sha256, now: sha });
+  return loadSnapshot(f).doc;
 }
-function header(port, sid, start, fixture, levels) {
-  const b = port.build(sid); const id = port.identity(sid) ?? {}; const m = port.manifest(sid) ?? {};
+function header(port, sid, start, fixture, levels, { mode = 'step', pendingAtStart = 0, profile = null } = {}) {
+  const b = port.build(sid); const id = port.identity(sid) ?? {}; const m = port.manifest(sid) ?? {}; const ah = port.adapterHashes?.(sid) ?? {};
+  const prof = profile ?? profileOf(m);
   return { schema: 'gamo-studio.replay/1', game: b.project, game_commit: id.source?.commit ?? 'unknown', dirty: !!id.source?.dirty, source_tree_sha256: b.build.source_tree_sha256,
     adapter: String(m.adapter_version ?? 'none'), sdk: String(b.build.sdk_version ?? 'unknown'), engine: { version: String(id.engine?.version ?? 'unknown'), binary_sha256: id.engine?.binary_sha256 ?? '0'.repeat(64) },
+    // the tooling's content (review M3): the runner and adapter as they were, not only their version strings
+    sdk_sha256: id.sdk?.sha256 ?? '0'.repeat(64), adapter_manifest_sha256: ah.manifest_sha256 ?? '0'.repeat(64), adapter_script_sha256: ah.script_sha256 ?? '0'.repeat(64),
     quantum: m.quantum, platform: b.runtime === 'web' ? 'wasm' : 'native-x86_64', start, initial_data_home_sha256: EMPTY_HOME, fixture_assisted: fixture, input_levels: levels,
     launch: id.launch ?? { argv: [], env: {} },
     // headless sessions draw nothing: viewport 0x0; the locale is the one the session was launched with
     display: { viewport: id.display?.viewport ?? '0x0', locale: String(id.launch?.env?.LANG ?? id.launch?.env?.LC_ALL ?? 'C') },
-    identity_sha256: b.identity_sha256, mode: 'engine-fixed-step' };
+    identity_sha256: b.identity_sha256, mode, pending_at_start: pendingAtStart, compare: prof.compare, ...(prof.tolerance ? { tolerance: prof.tolerance } : {}) };
 }
-const levelsOf = (inputs) => [...new Set(inputs.map((e) => (e.kind === 'action' ? 'action' : e.kind === 'fixture' ? 'fixture' : 'gesture')))].sort();
+const levelsOf = (inputs) => [...new Set(inputs.map((e) => (e.kind === 'action' ? 'action' : e.kind === 'fixture' ? 'fixture' : e.kind === 'focus' ? 'environment' : 'gesture')))].sort();
+const hasFixture = (doc) => doc.type === 'fixture' || doc.body.inputs.some((e) => e.kind === 'fixture');
+const FIXTURE_ENV = { GAMO_STUDIO_TEST_HOOKS: '1' };
+
+/**
+ * A new isolated session at a replay's start: a fresh one, or one with the start checkpoint applied and
+ * checked. A replay with privileged edits starts a fixture session — the gateway refuses it to a caller
+ * without the fixture permission, by either start (review H2: the checkpoint start used to skip that).
+ */
+async function startAt(port, ctx, project, doc, opts) {
+  const ckpt = startCheckpoint(homeOf(ctx), project, doc.header.start);
+  const s = await port.start({ project, mode: 'step', ...(opts.runtime ? { runtime: opts.runtime } : {}), ...(opts.viewport ? { viewport: opts.viewport } : {}), ...(opts.include_dirty ? { include_dirty: true } : {}),
+    ...(hasFixture(doc) ? { fixture_env: FIXTURE_ENV } : {}) }, ctx);
+  if (!ckpt) return s.session;
+  try {
+    const { failure } = await port.exclusive(s.session, (send) => applyCheckpoint(send, port.manifest(s.session), port.runDir(s.session), ckpt.body, ckpt.header.state_hash));
+    if (failure) throw new StudioError('E_CHECK_FAILED', `the replay's start checkpoint: ${failure.message}`, { differs: failure.differs ?? null });
+    return s.session;
+  } catch (e) { await port.stop(s.session).catch(() => {}); throw e; }
+}
 
 export function register(reg) {
-  reg.register({ ...common, id: 'replay.record.start', version: '1.0.0', summary: 'Start recording a replay of a session: from tick 0 (a fresh start) or from a QA checkpoint taken now; every applied input and the per-tick canonical hashes are recorded',
+  reg.register({ ...common, errors: [...common.errors, 'E_REVISION'], id: 'replay.record.start', version: '1.1.0', summary: 'Start recording a replay of a session: from tick 0 (a fresh start) or from a QA checkpoint taken now; every applied input and the per-tick canonical hashes are recorded',
     side_effect: 'capture', timeout_ms: 20000, idempotent: false, session: 'required',
-    input: obj({ session: SID, name: NAME, every: { type: 'integer', minimum: 1, maximum: 600, default: 1, 'x-unit': 'ticks', description: 'record the hash every N ticks (1: the first divergence is exact to the tick)' } }, ['session', 'name']),
-    output: { type: 'object', required: ['start'], properties: { start: { type: 'object' }, start_tick: TICK } },
+    input: obj({ session: SID, name: NAME, every: { type: 'integer', minimum: 1, maximum: 600, default: 1, 'x-unit': 'ticks', description: 'record the hash every N ticks (1: the first divergence is exact to the tick)' },
+      overwrite: { type: 'boolean', description: 'replace an existing replay of that name (refused otherwise, before anything is written)' } }, ['session', 'name']),
+    output: { type: 'object', required: ['start'], properties: { start: { type: 'object' }, start_tick: TICK, pending_at_start: { type: 'integer', 'x-unit': 'inputs', description: 'inputs queued for later ticks when a checkpoint start was taken: the checkpoint carries them' } } },
     examples: [{ input: { session: EX, name: 'level1-route' }, cli: 'gstudio replay.record.start <session> --name level1-route' }], cli: { positional: ['session'] },
   }, async (inp, ctx) => {
     const port = sessionPort(ctx); const home = homeOf(ctx); const b = port.build(inp.session);
     if (recording.has(inp.session)) throw new StudioError('E_SESSION', 'this session is already recording');
-    const tick = (await port.request(inp.session, 'clock.state')).tick;
+    // a name is claimed at the start (review H4: a second recording of a name rewrote the first one's start checkpoint)
+    if (fs.existsSync(replayPath(home, b.project, inp.name)) && !inp.overwrite) throw new StudioError('E_REVISION', `a replay ${inp.name} exists (overwrite: true replaces it)`);
+    const st = await port.request(inp.session, 'clock.state'); const tick = st.tick;
     let start;
     if (tick === '0') start = { fresh: true };
-    else {   // the checkpoint the replay starts from, kept beside it
+    else {   // the checkpoint the replay starts from, kept beside it under a name of its own
       const t = await port.request(inp.session, 'snapshot.take', takeArgs(port.manifest(inp.session)), { timeoutMs: 15000 });
-      const f = snapshotPath(home, b.project, 'replay', `${inp.name}-start`);
-      const w = writeSnapshot(f, makeDocument({ kind: 'qa_checkpoint', project: b.project, namespace: 'replay', name: `${inp.name}-start`, session: inp.session, taken_at: new Date().toISOString(),
-        tick: t.tick, game_clock: t.game_clock, rate: t.rate, mode: t.mode, speed: t.speed, state_hash: t.state_hash, runtime: b.runtime, identity_sha256: b.identity_sha256, build: b.build }, snapshotBody(t)), { overwrite: true });
-      start = { snapshot_sha256: w.sha256, snapshot: `${inp.name}-start`, tick: t.tick };
+      const snap = `${inp.name}-start-${crypto.randomBytes(4).toString('hex')}`; const f = snapshotPath(home, b.project, 'replay', snap);
+      const w = writeSnapshot(f, makeDocument({ kind: 'replay_start', project: b.project, namespace: 'replay', name: snap, session: inp.session, taken_at: new Date().toISOString(),
+        tick: t.tick, game_clock: t.game_clock, rate: t.rate, mode: t.mode, speed: t.speed, state_hash: t.state_hash, runtime: b.runtime, identity_sha256: b.identity_sha256, build: b.build }, snapshotBody(t)));
+      start = { snapshot_sha256: w.sha256, snapshot: snap, tick: t.tick };
     }
-    const tolPaths = Object.keys(port.manifest(inp.session)?.replay?.tolerance?.fields ?? {});
-    await port.request(inp.session, 'replay.rec.start', { every: inp.every ?? 1, tolerance_paths: tolPaths }, { mutation: true });
-    recording.set(inp.session, { name: inp.name, start, every: inp.every ?? 1 });
-    return withMeta({ start, start_tick: tick }, sessionMeta(ctx, inp.session));
+    const prof = profileOf(port.manifest(inp.session));
+    // inputs pending at a checkpoint start belong to the checkpoint and are not recorded again (review B1); a fresh
+    // start has no checkpoint, so they are recorded when applied
+    const r0 = await port.request(inp.session, 'replay.rec.start', { every: inp.every ?? 1, tolerance_paths: Object.keys(prof.tolerance?.fields ?? {}), skip_pending: !start.fresh }, { mutation: true });
+    const r = r0.result ?? r0;   // a mutation answers {result, revision}
+    recording.set(inp.session, { name: inp.name, start, every: inp.every ?? 1, mode: r.mode ?? st.mode ?? 'step', pending: start.fresh ? 0 : Number(r.pending_inputs ?? 0), profile: prof, overwrite: !!inp.overwrite });
+    return withMeta({ start, start_tick: tick, pending_at_start: start.fresh ? 0 : Number(r.pending_inputs ?? 0) }, sessionMeta(ctx, inp.session));
   });
 
   reg.register({ ...common, id: 'replay.record.stop', version: '1.0.0', summary: 'Stop recording and write the replay (header with build provenance, inputs, per-tick hashes, events) atomically with a checksum; normal or fixture type',
@@ -83,11 +120,11 @@ export function register(reg) {
     if (!rec) throw new StudioError('E_SESSION', 'this session is not recording (replay.record.start)');
     const stop = await port.request(inp.session, 'replay.rec.stop', {});
     const ins = await pages(port, inp.session, 'inputs'); const ticks = await pages(port, inp.session, 'ticks');
-    const ev = await eventsFrom(port, inp.session, ins.start_tick);
-    const type = stop.fixture ? 'fixture' : 'normal';
-    const doc = makeReplay(header(port, inp.session, rec.start, stop.fixture, levelsOf(ins.items)), type,
+    const ev = { events: await eventsOf(port, inp.session), lost: Number(stop.events_lost ?? 0) };
+    const type = stop.fixture || ins.items.some((e) => e.kind === 'fixture') ? 'fixture' : 'normal';
+    const doc = makeReplay(header(port, inp.session, rec.start, type === 'fixture', levelsOf(ins.items), { mode: rec.mode, pendingAtStart: rec.pending, profile: rec.profile }), type,
       { start_tick: ins.start_tick, end_tick: stop.end_tick, every: rec.every, inputs: ins.items, ticks: ticks.items, events: ev.events, events_lost: ev.lost, stopped: stop.stopped }, validHeader);
-    const f = replayPath(home, port.build(inp.session).project, rec.name); const w = writeReplay(f, doc, { overwrite: !!inp.overwrite });
+    const f = replayPath(home, port.build(inp.session).project, rec.name); const w = writeReplay(f, doc, { overwrite: !!inp.overwrite || rec.overwrite });
     await port.request(inp.session, 'replay.rec.clear', {}); recording.delete(inp.session);
     return withMeta({ name: rec.name, type, path: path.relative(home, f).split(path.sep).join('/'), sha256: w.sha256, start_tick: ins.start_tick, end_tick: stop.end_tick, inputs: ins.items.length, ticks: ticks.items.length, events: ev.events.length, events_lost: ev.lost, stopped: stop.stopped }, sessionMeta(ctx, inp.session));
   });
@@ -95,49 +132,52 @@ export function register(reg) {
   reg.register({ ...common, id: 'replay.list', version: '1.0.0', summary: 'The replays of a project: type, ticks, inputs, status',
     side_effect: 'read', timeout_ms: 10000, idempotent: true, session: 'none', input: obj({ project: PROJECT }, ['project']),
     output: { type: 'object', required: ['replays'], properties: { replays: { type: 'array', items: { type: 'object' } } } }, examples: [{ input: { project: 'gamo-studio-reference-sandbox' } }],
-  }, (inp, ctx) => ({ replays: listReplays(homeOf(ctx), inp.project, validHeader) }));
+  }, (inp, ctx) => ({ replays: listReplays(homeOf(ctx), inp.project, validHeader).map((r) => {
+    if (r.status !== 'ok') return r;
+    // a replay whose start checkpoint is gone or changed cannot be played (review H4): said here, not at play time
+    try { startCheckpoint(homeOf(ctx), inp.project, readReplay(replayPath(homeOf(ctx), inp.project, r.name), validHeader).header.start); return r; } catch (e) { return { ...r, status: 'unusable', error: { code: e.code, message: e.message } }; }
+  }) }));
 
-  reg.register({ ...common, id: 'replay.play', version: '1.0.0', summary: 'Play a replay in a new isolated session at a speed (step, 1x, 10x, 20x, max), recording the play, and compare it tick by tick with a recorded replay (itself by default): equal, or the first divergence',
+  reg.register({ ...common, id: 'replay.play', version: '1.1.0', summary: 'Play a replay in a new isolated session at a speed (step, 1x, 10x, 20x, max), recording the play, and compare it tick by tick with a recorded replay (itself by default): equal, or the first divergence',
     side_effect: 'control', timeout_ms: 600000, idempotent: false, session: 'none', cancellable: true, errors: [...common.errors, 'E_PERMISSION', 'E_CANCELLED'],
     input: obj({ project: PROJECT, name: NAME, against: NAME, mode: { enum: ['step', 'engine-fixed-step'], default: 'step' }, speed: { type: 'string', pattern: '^(max|[1-9][0-9]{0,3}(/[1-9][0-9]{0,3})?)$' },
       runtime: { enum: ['native-headless', 'native-rendered'] }, viewport: { type: 'string', pattern: '^[0-9]{2,4}x[0-9]{2,4}$' }, include_dirty: { type: 'boolean' },
-      until_tick: { type: 'integer', minimum: 0, 'x-unit': 'ticks', description: 'stop here instead of the replay end (the session stays for seek)' }, keep_session: { type: 'boolean', default: true } }, ['project', 'name']),
-    output: { type: 'object', required: ['equal', 'compared'], properties: { session: { type: ['string', 'null'] }, equal: { type: 'boolean' }, compared: { type: 'integer', 'x-unit': 'ticks' }, within_tolerance: { type: 'integer', 'x-unit': 'ticks' },
+      until_tick: { type: 'integer', minimum: 0, 'x-unit': 'ticks', description: 'stop here instead of the replay end (the session stays for seek)' },
+      keep_session: { type: 'boolean', default: false, description: 'keep the played session for seek (stopped by default: review L4; kept when until_tick is given)' } }, ['project', 'name']),
+    output: { type: 'object', required: ['equal', 'compared'], properties: { session: { type: ['string', 'null'] }, equal: { type: 'boolean', description: 'state, logs, build and end tick all equal' },
+      state_equal: { type: 'boolean' }, log_equal: { type: 'boolean', description: 'inputs and events equal' }, same_end: { type: 'boolean' }, compare: { enum: ['exact', 'tolerance'] }, compared: { type: 'integer', 'x-unit': 'ticks' }, within_tolerance: { type: 'integer', 'x-unit': 'ticks' },
       first_divergence: { type: ['object', 'null'] }, first_input_difference: { type: ['object', 'null'] }, first_event_difference: { type: ['object', 'null'] }, config: { type: 'array', items: { type: 'object' } },
       tick: TICK, type: { type: 'string' }, effective_speed: { type: ['number', 'null'], 'x-unit': 'ratio' } } },
     examples: [{ input: { project: 'gamo-studio-reference-sandbox', name: 'level1-route', mode: 'engine-fixed-step', speed: '20' } }],
   }, async (inp, ctx) => {
     const port = sessionPort(ctx); const home = homeOf(ctx);
     const doc = readReplay(replayPath(home, inp.project, inp.name), validHeader); const ref = inp.against ? readReplay(replayPath(home, inp.project, inp.against), validHeader) : doc;
-    const fixture = doc.type === 'fixture';
-    let sid;
-    if (doc.header.start.fresh) sid = (await port.start({ project: inp.project, mode: 'step', ...(inp.runtime ? { runtime: inp.runtime } : {}), ...(inp.viewport ? { viewport: inp.viewport } : {}), ...(inp.include_dirty ? { include_dirty: true } : {}), ...(fixture ? { fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } } : {}) }, ctx)).session;
-    else {
-      const r = await ctx.invoke('snapshot.restore', { project: inp.project, name: doc.header.start.snapshot, namespace: 'replay', ...(inp.runtime ? { runtime: inp.runtime } : {}), ...(inp.viewport ? { viewport: inp.viewport } : {}), ...(inp.include_dirty ? { include_dirty: true } : {}) });
-      if (!r.ok) throw new StudioError(r.error.code, `the replay's start checkpoint: ${r.error.message}`, r.error.details); sid = r.result.session;
-    }
+    const sid = await startAt(port, ctx, inp.project, doc, inp);
     try {
       // the start of a seek: a checkpoint of this session at the replay's start (restore + replay, never backwards)
-      const t0 = await port.request(sid, 'snapshot.take', takeArgs(port.manifest(sid)), { timeoutMs: 15000 });
-      playing.set(sid, { project: inp.project, name: inp.name, doc, t0 });
-      await port.request(sid, 'replay.rec.start', { every: doc.body.every ?? 1, tolerance_paths: Object.keys(port.manifest(sid)?.replay?.tolerance?.fields ?? {}) }, { mutation: true });
+      const t0 = await port.request(sid, 'snapshot.take', takeArgs(port.manifest(sid), { for_rollback: true }), { timeoutMs: 15000 });
+      playing.set(sid, { project: inp.project, name: inp.name, doc, t0, opts: { runtime: inp.runtime, viewport: inp.viewport, include_dirty: inp.include_dirty } });
+      const prof = { compare: doc.header.compare ?? 'exact', tolerance: doc.header.tolerance ?? null };
+      await port.request(sid, 'replay.rec.start', { every: doc.body.every ?? 1, tolerance_paths: Object.keys(prof.tolerance?.fields ?? {}), skip_pending: !doc.header.start.fresh }, { mutation: true });
       await port.request(sid, 'replay.inputs', { entries: doc.body.inputs }, { mutation: true });
       if (inp.mode === 'engine-fixed-step' || inp.speed) await port.request(sid, 'clock.set', { mode: 'engine-fixed-step', speed: inp.speed ?? '1' }, { mutation: true, control: true });
       const end = inp.until_tick ?? Number(doc.body.end_tick);
       const a = await port.request(sid, 'clock.advance', { until: { path: 'tick', op: '>=', value: end }, max_ticks: Math.max(1, end - Number(doc.body.start_tick)) + 10 }, { mutation: true, timeoutMs: 590000 });
       const adv = a.result ?? a;
-      const ins = await pages(port, sid, 'inputs'); const ticks = await pages(port, sid, 'ticks'); const ev = await eventsFrom(port, sid, doc.body.start_tick);
-      const played = { header: header(port, sid, doc.header.start, ins.fixture, levelsOf(ins.items)), ticks: ticks.items, inputs: ins.items, events: ev.events, end_tick: end };
-      const recorded = { ...ref.body, header: ref.header, ticks: ref.body.ticks.filter((t) => Number(t.tick) <= end), inputs: ref.body.inputs.filter((e) => Number(e.applied_tick ?? e.tick) <= end), events: ref.body.events.filter((e) => Number(e.tick) <= end) };
-      const tol = (port.manifest(sid)?.replay?.tolerance) ?? null;
-      const cmp = compareRuns(recorded, played, { tolerance: tol });
+      const ins = await pages(port, sid, 'inputs'); const ticks = await pages(port, sid, 'ticks'); const evs = await eventsOf(port, sid);
+      const played = { header: header(port, sid, doc.header.start, hasFixture(doc), levelsOf(ins.items), { mode: doc.header.mode, pendingAtStart: doc.header.pending_at_start ?? 0, profile: prof }), ticks: ticks.items, inputs: ins.items, events: evs, end_tick: end };
+      const recorded = { ...ref.body, header: ref.header, end_tick: Math.min(end, Number(ref.body.end_tick)), ticks: ref.body.ticks.filter((t) => Number(t.tick) <= end),
+        inputs: ref.body.inputs.filter((e) => Number(e.applied_tick ?? e.tick) <= end), events: ref.body.events.filter((e) => Number(e.tick) <= end) };
+      // the profile is the recording's, not the adapter's of today; exact unless it declared tolerance (review M1)
+      const cmp = compareRuns(recorded, played, { tolerance: prof.compare === 'tolerance' ? prof.tolerance : null });
       await port.request(sid, 'replay.rec.clear', {});
-      if (inp.keep_session === false) { await port.stop(sid); playing.delete(sid); }
-      return withMeta({ session: inp.keep_session === false ? null : sid, ...cmp, tick: adv.tick, type: doc.type, effective_speed: adv.request?.effective_speed ?? null }, { session: sid });
+      const keep = inp.keep_session === true || inp.until_tick !== undefined;
+      if (!keep) { await port.stop(sid); playing.delete(sid); }
+      return withMeta({ session: keep ? sid : null, ...cmp, tick: adv.tick, type: doc.type, compare: prof.compare, effective_speed: adv.request?.effective_speed ?? null }, { session: sid });
     } catch (e) { await port.stop(sid).catch(() => {}); playing.delete(sid); throw e; }
   });
 
-  reg.register({ ...common, id: 'replay.seek', version: '1.0.0', summary: 'Move a playing replay session to a tick: forward by running it; back by restoring the replay start (a fresh copy for tick 0) and replaying to the tick, never by running physics backwards',
+  reg.register({ ...common, id: 'replay.seek', version: '1.1.0', summary: 'Move a playing replay session to a tick: forward by running it; back by restoring the replay start (a fresh copy for tick 0) and replaying to the tick, never by running physics backwards',
     side_effect: 'control', timeout_ms: 600000, idempotent: false, session: 'required', cancellable: true,
     input: obj({ session: SID, tick: { type: 'integer', minimum: 0, 'x-unit': 'ticks' } }, ['session', 'tick']),
     output: { type: 'object', required: ['tick', 'state_hash', 'session'], properties: { session: SID, tick: TICK, state_hash: { type: 'string' }, recorded_hash: { type: ['string', 'null'] }, matches_recording: { type: ['boolean', 'null'] }, rewound: { type: 'boolean' },
@@ -148,7 +188,8 @@ export function register(reg) {
     if (!p) throw new StudioError('E_SESSION', 'not a replay session (replay.play keeps one)');
     let sid = inp.session;
     const now = Number((await port.request(sid, 'clock.state')).tick);
-    if (inp.tick < Number(p.doc.body.start_tick)) throw new StudioError('E_SCHEMA', `the replay starts at tick ${p.doc.body.start_tick}`);
+    if (inp.tick < Number(p.doc.body.start_tick)) throw new StudioError('E_SCHEMA', `tick ${inp.tick} is before the replay's start (${p.doc.body.start_tick}): a replay has nothing before its start`);
+    if (inp.tick > Number(p.doc.body.end_tick)) throw new StudioError('E_SCHEMA', `tick ${inp.tick} is past the replay's end (${p.doc.body.end_tick}): there is no recording to replay there (review L3)`);
     const rewound = inp.tick < now;
     if (rewound && p.doc.header.start.fresh) {
       // a replay from tick 0 rewinds in a fresh copy of the session (exact in everything, particles included:
@@ -156,16 +197,18 @@ export function register(reg) {
       const r = await port.restart(sid, ctx); playing.delete(sid); sid = r.session; playing.set(sid, p);
       await port.request(sid, 'replay.inputs', { entries: p.doc.body.inputs }, { mutation: true });
     } else if (rewound) {
-      // a replay from a checkpoint rewinds by restoring that checkpoint in place (particles restart: SNAPSHOTS §7)
+      // a replay from a checkpoint rewinds by restoring that checkpoint in place, checked whole (particles restart:
+      // SNAPSHOTS §7); the inputs pending at the start come back with it, the recorded ones are scheduled after (review B1)
       await port.request(sid, 'clock.set', { mode: 'step' }, { mutation: true, control: true });
-      const r = await port.request(sid, 'snapshot.apply', applyArgs(snapshotBody(p.t0), port.runDir(sid)), { mutation: true, timeoutMs: 30000 });
-      if ((r.result ?? r).state_hash !== p.t0.state_hash) throw new StudioError('E_CHECK_FAILED', 'the replay start did not restore exactly');
+      const { failure } = await port.exclusive(sid, (send) => applyCheckpoint(send, port.manifest(sid), port.runDir(sid), snapshotBody(p.t0), p.t0.state_hash));
+      if (failure) throw new StudioError('E_CHECK_FAILED', `the replay start did not restore exactly: ${failure.message}`);
       await port.request(sid, 'replay.inputs', { entries: p.doc.body.inputs.filter((e) => Number(e.tick) > Number(p.t0.tick)) }, { mutation: true });
     }
     const from = rewound ? Number(p.t0.tick) : now;
     if (inp.tick > from) await port.request(sid, 'clock.advance', { until: { path: 'tick', op: '>=', value: inp.tick }, max_ticks: inp.tick + 10 }, { mutation: true, timeoutMs: 590000 });
     const h = await port.request(sid, 'state.hash');
-    const rec = p.doc.body.ticks.find((t) => Number(t.tick) === inp.tick)?.hash ?? null;
+    // the start tick has no recorded row: it is checked against the play's start, itself checked against the checkpoint (review L3)
+    const rec = inp.tick === Number(p.doc.body.start_tick) ? p.t0.state_hash : (p.doc.body.ticks.find((t) => Number(t.tick) === inp.tick)?.hash ?? null);
     return withMeta({ session: sid, tick: h.tick, state_hash: h.sha256, recorded_hash: rec, matches_recording: rec ? h.sha256.startsWith(rec) : null, rewound, fresh_copy: rewound && !!p.doc.header.start.fresh }, sessionMeta(ctx, sid));
   });
 

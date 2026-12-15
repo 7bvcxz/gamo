@@ -3,6 +3,37 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 14 — Capture and evidence (#210) — 2026-12-15
+
+- Built: `capture.screenshot`, `capture.frames` 1.2 (manifest; paired state; `natural` keeps the draw rate),
+  `capture.contact_sheet` (lossless grid), `capture.video` (ffv1/APNG lossless, VP9/H.264 lossy, with the
+  encoder found on the machine; refused for an incomplete set), `capture.audio.start/stop` (the game's mix
+  before Studio's fader, native), `capture.ticks` (every tick of a range from a replay, step by step),
+  `capture.capabilities`, `capture.fault` (test-only). Every frame says what it is of: run, build, game,
+  scenario, tick, frame ids, world/UI-to-image transforms, sizes, DPR, window state, the sprites and
+  animations on screen with the UI covering them. Gaps and failed reads are reported, never filled; ticks
+  versus drawn frames are counted. A run's evidence has a 2 GiB budget; screenshots can be redacted. The
+  reference gained a moving landmark (a textured AnimatedSprite2D placed from the tick).
+  `architecture/EVIDENCE.md`.
+- Verified: `tests/integration/evidence14.test.mjs` 10/10 (pixels checked with ffmpeg as an independent
+  decoder; the CLI captures the native window and the Web canvas, verified by hash); together with
+  replay13, snapshot12 and observe11: 55/56 then the one fixed (`step14/combined_run1.log`, `run4.log`).
+  Gaps, stated: Web audio is not recordable; video carries no sound. Next: independent review.
+
+## Step 13 review corrections (#209) — 2026-12-15
+
+- Review: **not met** (B1 inputs pending at a checkpoint start applied twice; H1 a take-back recorded in
+  the wrong order; H2 privileged edits playable without the permission; H3 gestures lost in holds; H4 a
+  reused name broke the earlier replay; 7 medium, 9 low). Corrected: the recording is the input schedule
+  (each input once; the checkpoint's pending inputs excluded); fixture replays start fixture sessions from
+  any start, normal replays cannot carry fixture entries, the runner refuses them elsewhere; gestures wait
+  through holds and a taken-back click is released far from every control; names claimed at start, start
+  checkpoints verified by hash; a sound tolerance profile stored in the header; tooling content hashes;
+  events drained every tick; equality of logs; byte-bounded pages; seek limits; plays stop their sessions.
+  `architecture/REVIEW_STEP13.md`.
+- Verified: replay13 13/13 (`step13/fix13_run*.log`, `step14/combined_run1.log`), unit 136; mutations
+  `step13/mutations_fix13.txt`.
+
 ## Step 12 review corrections (#208) — 2026-12-15
 
 - Review: **not met** (B-1 a checkpoint against a wall or floor diverged; B-2 an in-place rewind picked

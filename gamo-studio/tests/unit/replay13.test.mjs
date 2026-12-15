@@ -18,22 +18,34 @@ test('T-RPL-COMPARE: the first tick whose hash differs, its fields, the inputs a
   assert.deepEqual([c.first_input_difference.index, c.first_event_difference.index, c.compared], [0, 0, 2]);
 });
 
-test('T-RPL-TOLERANCE: a tolerance profile accepts declared fields within epsilon and nothing else; a missing tick of a shorter play is a divergence', () => {
-  const rec = { header: H, ticks: [tick(1, 'h1', { p: 'a', c: 'x' }, { 'p.x': 1.0 })], inputs: [], events: [] };
-  const near = { header: H, ticks: [tick(1, 'h1n', { p: 'a2', c: 'x' }, { 'p.x': 1.0005 })], inputs: [], events: [] };
-  const far = { header: H, ticks: [tick(1, 'h1f', { p: 'a3', c: 'x' }, { 'p.x': 1.1 })], inputs: [], events: [] };
-  const other = { header: H, ticks: [tick(1, 'h1o', { p: 'a', c: 'y' }, { 'p.x': 1.0 })], inputs: [], events: [] };
-  const tol = { fields: { 'p.x': 0.001 } };
+test('T-RPL-TOLERANCE: a profile accepts a declared path within epsilon and nothing else — not another path of the same field, not a value missing on one side, not without the profile; a shorter play is a divergence (review M1)', () => {
+  const row = (hash, pFields, x, rest = 'r0') => ({ tick: 1, hash, fields: { p: pFields, c: 'x' }, values: x === undefined ? {} : { 'p.x': x }, rest: { p: rest } });
+  const run = (r) => ({ header: H, ticks: [r], inputs: [], events: [] });
+  const rec = run(row('h1', 'a', 1.0)); const tol = { fields: { 'p.x': 0.001 } };
+  const near = run(row('h1n', 'a2', 1.0005));
   assert.deepEqual([compareRuns(rec, near, { tolerance: tol }).equal, compareRuns(rec, near, { tolerance: tol }).within_tolerance], [true, 1]);
-  assert.equal(compareRuns(rec, far, { tolerance: tol }).equal, false);
-  assert.equal(compareRuns(rec, other, { tolerance: tol }).equal, false, 'a field outside the profile is a divergence');
+  assert.equal(compareRuns(rec, run(row('h1f', 'a3', 1.1)), { tolerance: tol }).equal, false, 'beyond epsilon');
+  assert.equal(compareRuns(rec, run(row('h1u', 'a4', 1.0, 'r1')), { tolerance: tol }).equal, false, 'another path of the same field (p.vx) differs: not excused');
+  assert.equal(compareRuns(rec, run(row('h1m', 'a5', undefined)), { tolerance: tol }).equal, false, 'a declared value missing on one side');
+  assert.equal(compareRuns(rec, run({ ...row('h1o', 'a', 1.0), fields: { p: 'a', c: 'y' } }), { tolerance: tol }).equal, false, 'a field outside the profile');
   assert.equal(compareRuns(rec, near).equal, false, 'exact by default');
   assert.equal(compareRuns({ header: H, ticks: [tick(1, 'h', {}), tick(2, 'h2', {})], inputs: [], events: [] }, { header: H, ticks: [tick(1, 'h', {})], inputs: [], events: [], end_tick: 2 }).first_divergence.missing, true);
+});
+
+test('T-RPL-EQUALITY: equal needs the state, the logs, the build and the end tick — an extra input with no effect, a missing event or a shorter run is not equal (review M5)', () => {
+  const base = { header: H, ticks: [tick(1, 'h1', {}), tick(2, 'h2', {})], inputs: [{ tick: 1, kind: 'action', action: 'dash', pressed: true }], events: [{ tick: 1, kind: 'dash', data: {} }], end_tick: 2 };
+  assert.deepEqual([compareRuns(base, base).equal, compareRuns(base, base).log_equal], [true, true]);
+  const extra = compareRuns(base, { ...base, inputs: [...base.inputs, { tick: 2, kind: 'action', action: 'mark', pressed: true }] });
+  assert.deepEqual([extra.equal, extra.state_equal, extra.log_equal], [false, true, false]);
+  assert.equal(compareRuns(base, { ...base, events: [] }).equal, false);
+  assert.deepEqual([compareRuns(base, { ...base, end_tick: 1, ticks: [tick(1, 'h1', {})] }).equal], [false]);
 });
 
 test('T-RPL-CONFIG: another source tree, engine or quantum is a configuration difference', () => {
   assert.deepEqual(configDifferences(H, H), []);
   assert.deepEqual(configDifferences(H, { ...H, source_tree_sha256: 'c'.repeat(64), engine: { ...H.engine, binary_sha256: 'd'.repeat(64) } }).map((x) => x.field), ['source_tree_sha256', 'engine']);
+  // the tooling's content, not only its version strings (review M3)
+  for (const k of ['sdk_sha256', 'adapter_manifest_sha256', 'adapter_script_sha256']) assert.deepEqual(configDifferences({ ...H, [k]: 'a'.repeat(64) }, { ...H, [k]: 'b'.repeat(64) }).map((x) => x.field), [k], k);
 });
 
 test('T-RPL-STORE: a written replay reads back; one changed byte is refused; a header the schema refuses is refused', () => {
@@ -44,5 +56,10 @@ test('T-RPL-STORE: a written replay reads back; one changed byte is refused; a h
   assert.throws(() => readReplay(f), (e) => e.code === 'E_CHECK_FAILED');
   assert.throws(() => makeReplay({}, 'normal', {}, () => 'missing game'), (e) => e.code === 'E_SCHEMA');
   assert.throws(() => replayPath(home, 'p', '../x'), (e) => e.code === 'E_SCHEMA');
+  // the type is checked against the content (review H2, L2)
+  writeReplay(f, makeReplay({ schema: 'x' }, 'normal', { inputs: [{ tick: 3, kind: 'fixture', rule: 'cooldown' }], ticks: [] }), { overwrite: true });
+  assert.throws(() => readReplay(f), (e) => e.code === 'E_SCHEMA' && /privileged/.test(e.message), 'a normal replay carrying a fixture entry');
+  writeReplay(f, makeReplay({ schema: 'x' }, 'banana', { inputs: [], ticks: [] }), { overwrite: true });
+  assert.throws(() => readReplay(f), (e) => e.code === 'E_SCHEMA', 'an unknown type');
   assert.ok(path.isAbsolute(f));
 });

@@ -37,38 +37,50 @@ export function readReplay(file, validHeader = () => null) {
   const { checksum, ...rest } = d;
   if (sha(canonicalJSON(rest)) !== checksum.value) throw new StudioError('E_CHECK_FAILED', `${path.basename(file)} is corrupt (checksum mismatch)`);
   const bad = validHeader(rest.header); if (bad) throw new StudioError('E_SCHEMA', `replay header: ${bad}`);
+  // the type is checked against the content (Step 13 review H2, L2): a privileged edit cannot travel as normal
+  if (!['normal', 'fixture'].includes(rest.type)) throw new StudioError('E_SCHEMA', `${path.basename(file)}: type ${rest.type} (normal or fixture)`);
+  if (!Array.isArray(rest.body.inputs) || !Array.isArray(rest.body.ticks)) throw new StudioError('E_SCHEMA', `${path.basename(file)}: the body has no inputs or ticks`);
+  if (rest.type === 'normal' && rest.body.inputs.some((e) => e?.kind === 'fixture')) throw new StudioError('E_SCHEMA', `${path.basename(file)} is typed normal but carries privileged edits (fixture entries)`);
   return rest;
 }
 
 /** The build fields two runs must share to be compared exactly (ARCHITECTURE §6.4). */
 export function configDifferences(a, b) {
   const out = [];
-  for (const k of ['game', 'source_tree_sha256', 'adapter', 'sdk', 'platform']) if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) out.push({ field: k, a: a[k] ?? null, b: b[k] ?? null });
+  // the tooling's content, not only its version strings (Step 13 review M3)
+  for (const k of ['game', 'source_tree_sha256', 'adapter', 'adapter_manifest_sha256', 'adapter_script_sha256', 'sdk', 'sdk_sha256', 'platform']) if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) out.push({ field: k, a: a[k] ?? null, b: b[k] ?? null });
   for (const k of ['quantum', 'engine']) if (canonicalJSON(a[k] ?? null) !== canonicalJSON(b[k] ?? null)) out.push({ field: k, a: a[k] ?? null, b: b[k] ?? null });
   return out;
 }
 
-const inputKey = (e) => canonicalJSON({ tick: Number(e.tick), kind: e.kind, action: e.action, pressed: e.pressed, keycode: e.keycode, x: e.x, y: e.y, index: e.index, value: e.value, frames: e.frames, rule: e.rule, on: e.on });
+const inputKey = (e) => canonicalJSON({ tick: Number(e.tick), kind: e.kind, action: e.action, pressed: e.pressed, keycode: e.keycode, x: e.x, y: e.y, index: e.index, value: e.value, frames: e.frames, rule: e.rule, on: e.on, at: e.at });
 const eventKey = (e) => canonicalJSON({ tick: Number(e.tick), kind: e.kind, data: e.data ?? null });
 
 /**
- * Compare a played run with the recorded one. `tolerance` (the adapter's replay profile): {fields: {path: eps}}
- * — a tick whose hash differs only in declared fields, by at most eps, is within tolerance, not a divergence.
+ * Compare a played run with the recorded one. `tolerance` (the adapter's replay profile, stored in the
+ * recording's header): {fields: {path: eps}} — a tick whose hash differs only inside declared paths, by at
+ * most eps, is within tolerance. Sound (Step 13 review M1): each differing field must also be equal once
+ * its declared paths are taken out (`rest` sub-hashes), and every declared value must be present in both.
+ * `equal` needs the state (every compared tick), the logs (inputs and events), the build and the end tick.
  */
 export function compareRuns(recorded, played, { tolerance = null } = {}) {
   const config = configDifferences(recorded.header ?? {}, played.header ?? {});
   const byTick = new Map(played.ticks.map((t) => [Number(t.tick), t]));
   let compared = 0; let within = 0; let first = null;
+  const tol = tolerance?.fields ?? null;
   for (const r of recorded.ticks) {
     const p = byTick.get(Number(r.tick));
     if (!p) { if (Number(r.tick) <= Number(played.end_tick ?? Infinity)) { first ??= { tick: Number(r.tick), fields: [], missing: true }; } continue; }
     compared++;
     if (p.hash === r.hash) continue;
     const fields = Object.keys({ ...r.fields, ...p.fields }).filter((k) => r.fields?.[k] !== p.fields?.[k]).sort();
-    const tol = tolerance?.fields ?? null;
-    if (tol && fields.every((f) => Object.keys(tol).some((path) => path === f || path.startsWith(`${f}.`))) && Object.entries(tol).every(([path, eps]) => {
-      const a = r.values?.[path]; const b = p.values?.[path]; return a === undefined || b === undefined ? a === b : Math.abs(Number(a) - Number(b)) <= eps;
-    })) { within++; continue; }
+    if (tol) {
+      const declared = Object.keys(tol);
+      const covered = (f) => declared.some((d) => d === f || d.startsWith(`${f}.`));
+      const restEqual = (f) => declared.includes(f) || (r.rest?.[f] !== undefined && r.rest?.[f] === p.rest?.[f]);
+      const valuesOk = declared.every((d) => { const a = r.values?.[d]; const b = p.values?.[d]; return a !== undefined && a !== null && b !== undefined && b !== null && Math.abs(Number(a) - Number(b)) <= tol[d]; });
+      if (fields.every((f) => covered(f) && restEqual(f)) && valuesOk) { within++; continue; }
+    }
     first = { tick: Number(r.tick), fields }; break;
   }
   const ri = (recorded.inputs ?? []).map(inputKey); const pi = (played.inputs ?? []).map(inputKey);
@@ -76,12 +88,17 @@ export function compareRuns(recorded, played, { tolerance = null } = {}) {
   const re = (recorded.events ?? []).map(eventKey); const pe = (played.events ?? []).map(eventKey);
   let eventAt = -1; for (let i = 0; i < Math.max(re.length, pe.length); i++) if (re[i] !== pe[i]) { eventAt = i; break; }
   if (first) {
-    const at = (list) => (list ?? []).filter((e) => Number(e.tick) === first.tick);
-    first.recorded_inputs = at(recorded.inputs); first.played_inputs = at(played.inputs);
+    // listed by the tick an input was applied at (a held input lands later than it was addressed: review L7)
+    const at = (list, applied) => (list ?? []).filter((e) => Number(applied ? (e.applied_tick ?? e.tick) : e.tick) === first.tick);
+    first.recorded_inputs = at(recorded.inputs, true); first.played_inputs = at(played.inputs, true);
     first.recorded_events = at(recorded.events); first.played_events = at(played.events);
   }
+  const endR = recorded.end_tick ?? recorded.ticks.at(-1)?.tick ?? null; const endP = played.end_tick ?? played.ticks.at(-1)?.tick ?? null;
+  const sameEnd = endR === null || endP === null || Number(endR) === Number(endP);
+  const stateEqual = !first; const logEqual = inputAt < 0 && eventAt < 0;
   return {
-    equal: !first && config.length === 0, compared, within_tolerance: within, first_divergence: first,
+    equal: stateEqual && logEqual && config.length === 0 && sameEnd, state_equal: stateEqual, log_equal: logEqual, same_end: sameEnd,
+    compared, within_tolerance: within, first_divergence: first,
     first_input_difference: inputAt < 0 ? null : { index: inputAt, recorded: recorded.inputs?.[inputAt] ?? null, played: played.inputs?.[inputAt] ?? null },
     first_event_difference: eventAt < 0 ? null : { index: eventAt, recorded: recorded.events?.[eventAt] ?? null, played: played.events?.[eventAt] ?? null },
     config,

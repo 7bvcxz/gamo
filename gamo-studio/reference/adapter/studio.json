@@ -119,6 +119,11 @@
       "consumer": "checkpoint restore ends the banner hold (unpauses the tree)",
       "where": "scripts/main.gd:end_banner_now",
       "domain": "game"
+    },
+    {
+      "consumer": "the beacon landmark (Step 14): an AnimatedSprite2D whose place and frame are set from the tick, never played",
+      "where": "scripts/main.gd:_build_beacon",
+      "domain": "presentation-game"
     }
   ],
   "commands": [],
@@ -355,6 +360,11 @@
       "file": "scripts/main.gd",
       "symbol": "event",
       "purpose": "test controls only: plant large events (Step 11 delta NEW-2, seed big_events)"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "beacon",
+      "purpose": "the moving landmark (Step 14): its place, frame and texture, for pixel checks of captures"
     }
   ],
   "hold_reasons": [
@@ -576,6 +586,21 @@
       "where": "scripts/main.gd:_on_dash_button_up",
       "class": "rule",
       "note": "releases the dash action"
+    },
+    {
+      "where": "scripts/main.gd:_place_beacon",
+      "class": "presentation",
+      "note": "the beacon's place and frame from the tick (Step 14 landmark)"
+    },
+    {
+      "where": "scripts/main.gd:beacon_at",
+      "class": "presentation",
+      "note": "the beacon's place at a tick: 3 px a tick across the bottom"
+    },
+    {
+      "where": "scripts/main.gd:beacon_frame",
+      "class": "presentation",
+      "note": "the beacon's frame at a tick"
     }
   ],
   "projection": {
@@ -795,6 +820,17 @@
           "w",
           "h",
           "pressed"
+        ]
+      },
+      {
+        "kind": "beacon",
+        "id_pattern": "beacon",
+        "fields": [
+          "x",
+          "y",
+          "frame",
+          "texture",
+          "size"
         ]
       }
     ],

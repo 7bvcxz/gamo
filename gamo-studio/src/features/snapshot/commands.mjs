@@ -7,7 +7,7 @@ import path from 'node:path';
 import { withMeta, createAjv } from '../../registry/registry.mjs';
 import { StudioError } from '../../core/errors.mjs';
 import { SID, TICK, obj, sessionPort, sessionMeta } from '../../core/sessionargs.mjs';
-import { snapshotPath, makeDocument, writeSnapshot, loadSnapshot, compatibility, listSnapshots, snapshotBody, takeArgs, applyArgs, bodyDifferences } from '../../core/snapshots.mjs';
+import { snapshotPath, makeDocument, writeSnapshot, loadSnapshot, compatibility, listSnapshots, snapshotBody, takeArgs, applyArgs, applyCheckpoint } from '../../core/snapshots.mjs';
 import { leaves } from '../../core/projection.mjs';
 import { studioHome } from '../../workspace/home.mjs';
 import { STUDIO_ROOT } from '../../core/paths.mjs';
@@ -31,24 +31,7 @@ const load = (file) => loadSnapshot(file, validDoc);
 const take = (send, manifest, extra = {}) => send('snapshot.take', takeArgs(manifest, extra), { timeoutMs: 15000 });
 const doApply = (send, body, runDir) => send('snapshot.apply', applyArgs(body, runDir), { mutation: true, timeoutMs: 30000 });
 
-/**
- * Apply a checkpoint body and check the result against everything the checkpoint holds: the state hash
- * (when exact) and, by a fresh take, the game and runner sections and the game's files (review M-2).
- */
-async function applyChecked(send, manifest, runDir, body, expectHash) {
-  const res = await doApply(send, body, runDir);
-  if (expectHash && res.state_hash !== expectHash) return { res, failure: { code: 'E_CHECK_FAILED', message: `the restored state hash ${res.state_hash} is not the checkpoint's ${expectHash}` } };
-  if (expectHash) {
-    const after = await take(send, manifest, { for_rollback: true });
-    const diff = bodyDifferences(body, after);
-    if (diff.length) {
-      const pick = (b, k) => { const [sec, ...rest] = k.split('.'); const v = sec === 'files' ? b.files?.[rest.join('.')] : b[sec]?.[rest.join('.')]; const t = JSON.stringify(v ?? null); return t.length > 600 ? `${t.slice(0, 600)}…` : t; };
-      const values = Object.fromEntries(diff.slice(0, 8).map((k) => [k, { checkpoint: pick(body, k), now: pick(after, k) }]));
-      return { res, failure: { code: 'E_CHECK_FAILED', message: `the restored state differs from the checkpoint in ${diff.slice(0, 8).join(', ')}`, differs: diff, values } };
-    }
-  }
-  return { res, failure: null };
-}
+const applyChecked = applyCheckpoint;
 
 /**
  * Apply `doc` to a paused session, or nothing: holding the session (no other mutation runs in between,

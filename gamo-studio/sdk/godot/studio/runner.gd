@@ -131,6 +131,7 @@ var _events_delivered := 0
 var _obs_work_ticks := 0             # ticks on which observation did work (trace rows, subscription checks); 0 when nothing observes
 const READS := ["state.get", "state.hash", "events.since", "events.tail", "events.subscribe", "entity.list", "entity.inspect"]
 const PAGE_MAX := 1000
+const REC_MAX_EVENTS := 200000       # events a recording keeps (then counted as lost)
 const DEFER_MS := 2000               # a read waits at most this long for a scene to attach (Step 11 delta NEW-1)
 const DEFER_MAX := 256
 const ANSWER_MAX_BYTES := 900000     # every answer stays under the 1 MiB wire limit (Step 11 review H-1)
@@ -395,6 +396,8 @@ func _process(delta: float) -> bool:
 func _process_body(_delta: float) -> bool:
 	_frames += 1
 	_in_process_phase = true
+	if _audio_rec != null and _audio_rec.is_recording_active() and Time.get_ticks_msec() - int(_audio_rec_info["start_msec"]) > int(float(_audio_rec_info["max_seconds"]) * 1000.0):
+		_audio_rec.set_recording_active(false)   # bounded: the recording stops at max_seconds and keeps what it has
 	if _quit_at_frame >= 0 and _frames >= _quit_at_frame and Time.get_ticks_usec() >= _quit_after_us:
 		quit(0)
 		return true
@@ -874,8 +877,20 @@ func _uncommit() -> void:
 		paused = true                    # the inverse events must reach no game handler (Step 07 delta N-1)
 	for k in range(_last_applied.size() - 1, -1, -1):
 		var e: Dictionary = _last_applied[k]
-		if String(e["kind"]) != "action":
-			Input.parse_input_event(_gesture_event(e, not bool(e["pressed"])))
+		if String(e["kind"]) == "key":
+			Input.parse_input_event(_gesture_event(e, not bool(e["pressed"])))   # paused: the input map takes it, no game handler (N-1)
+			continue
+		if String(e["kind"]) in ["mouse", "touch"]:
+			# a GUI control that took the press must see its release, or it stays pressed and the re-applied press
+			# is not an edge (Step 13 review H3); released far from every control, the press is cancelled
+			# (button_up, never the click's `pressed`), as when a finger slides off a button
+			var inv_ev := _gesture_event(e, not bool(e["pressed"]))
+			if inv_ev is InputEventMouseButton:
+				(inv_ev as InputEventMouseButton).position = Vector2(-100000, -100000)
+				(inv_ev as InputEventMouseButton).global_position = Vector2(-100000, -100000)
+			elif inv_ev is InputEventScreenTouch:
+				(inv_ev as InputEventScreenTouch).position = Vector2(-100000, -100000)
+			_gesture_deliver(inv_ev)
 			continue
 		var inv := InputEventAction.new()
 		inv.action = String(e["action"])
@@ -883,9 +898,6 @@ func _uncommit() -> void:
 		inv.strength = 1.0 if inv.pressed else 0.0
 		Input.parse_input_event(inv)
 	Input.flush_buffered_events()
-	if not _rec.is_empty():
-		# the committed tick did not run: its recorded inputs are taken back, recorded again when re-applied
-		_rec["inputs"] = (_rec["inputs"] as Array).filter(func(r: Dictionary) -> bool: return not (int(r["applied_tick"]) == _executed + 1 and String(r["kind"]) in ["action", "key", "mouse", "touch"]))
 	for e in _last_applied:
 		_inputs.append(e)
 	_inputs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["tick"]) < int(b["tick"]) or (int(a["tick"]) == int(b["tick"]) and int(a["seq"]) < int(b["seq"])))
@@ -925,11 +937,12 @@ func _check_overrun() -> void:
 ## Rendered acceleration: at a speed above the draw rate the engine still runs one tick per
 ## iteration but draws only `_draw_hz` frames per wall second (RenderingServer.render_loop_enabled),
 ## so simulation steps and rendered frames are distinct and both are reported. A capture draws every
-## iteration (its frames are consecutive); headless and the Web draw as they do.
+## iteration (its frames show consecutive ticks) unless it is `natural`, which keeps the draw rate and
+## captures the frames the screen showed (Step 14); headless and the Web draw as they do.
 func _gate_draw() -> void:
 	if _web or DisplayServer.get_name() == "headless":
 		return
-	if _draw_hz <= 0 or not _capture.is_empty() or _mode == "realtime":
+	if _draw_hz <= 0 or (not _capture.is_empty() and not bool(_capture.get("natural", false))) or _mode == "realtime":
 		if not RenderingServer.render_loop_enabled:
 			RenderingServer.render_loop_enabled = true
 		return
@@ -1173,7 +1186,8 @@ func _apply_inputs(tick: int, held := false) -> void:
 		if _env_frames_left > 0:
 			return                       # a pending environment interval delays the rest of this tick's inputs
 		var e: Dictionary = _inputs[i]
-		if held and String(e["kind"]) == "action" and not _hold_actions.has(String(e["action"])):
+		# a gesture waits through a hold like an action does (Step 13 review H3: its edge was lost in a paused tree)
+		if held and String(e["kind"]) in ["action", "key", "mouse", "touch"] and not (String(e["kind"]) == "action" and _hold_actions.has(String(e["action"]))):
 			i += 1
 			continue
 		_inputs.remove_at(i)
@@ -1194,22 +1208,33 @@ func _apply_inputs(tick: int, held := false) -> void:
 						_event("input_late", {"action": String(e["action"]), "pressed": bool(e["pressed"]), "addressed_tick": int(e["tick"]), "applied_for_tick": tick})
 			"key", "mouse", "touch":
 				# gesture level (Step 13): a keyboard, mouse or touch event through the game's own input handling
-				# (the input map turns a key into its action; a button takes the mouse; touch emulates the mouse)
-				Input.parse_input_event(_gesture_event(e, bool(e["pressed"])))
-				Input.flush_buffered_events()
+				# (the input map turns a key into its action; a button takes the mouse; touch emulates the mouse);
+				# delivered with the pause lifted, so a GUI control takes it as in a running game (review H3)
+				_gesture_deliver(_gesture_event(e, bool(e["pressed"])))
 				if not held:
 					_last_applied.append(e)
 			"fixture":
-				_seed_apply(String(e["rule"]), bool(e.get("on", true)), e)   # a labelled privileged edit at its tick (fixture replays only)
+				# a labelled privileged edit at its tick (fixture replays only; refused at scheduling otherwise); its own
+				# arguments are the ones control.seed got — `at` is the tick it named (Step 13 review M2)
+				var fa := {"value": e.get("value", null)}
+				if e.get("at", null) != null:
+					fa["tick"] = e["at"]
+				_seed_apply(String(e["rule"]), bool(e.get("on", true)), fa)
 			"focus":
 				root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_IN if bool(e["value"]) else NOTIFICATION_APPLICATION_FOCUS_OUT)
 				_env_frames_left = int(e.get("frames", 0))
-		if not _rec.is_empty():
-			# held or not: an input applied while the game holds (the focus-in that ends a focus hold, a hold
-			# action) is part of what the game received, so it is part of the replay
-			var r := e.duplicate()
-			r["applied_tick"] = tick
-			(_rec["inputs"] as Array).append(r)   # the replay records what was applied, in the order it was applied
+		if not _rec.is_empty() and String(_rec["stopped"]) == "":
+			# the recording is the input schedule (Step 13 review H1): every input once, at its tick, in queue order
+			# (sorted by tick and seq when read). Held or not; one taken back by an un-commit and applied again is
+			# the same input (the scheduler re-creates the take-back when the schedule is played). An input that was
+			# pending when the recording began is the start checkpoint's, not the recording's (review B1).
+			var sq := int(e.get("seq", 0))
+			if not ((_rec["skip_seqs"] as Dictionary).has(sq) or (sq > 0 and (_rec["seen_seqs"] as Dictionary).has(sq))):
+				if sq > 0:
+					(_rec["seen_seqs"] as Dictionary)[sq] = true
+				var r := e.duplicate()
+				r["applied_tick"] = tick
+				(_rec["inputs"] as Array).append(r)
 
 ## One recorded tick: the canonical hash (first 16 hex) and a short hash of each top-level field of the
 ## canonical projection, so a divergence names the field it began in (Step 13).
@@ -1217,8 +1242,24 @@ func _record_tick() -> void:
 	if String(_rec["stopped"]) != "":
 		return
 	if (_rec["ticks"] as Array).size() >= REC_MAX_TICKS:
-		_rec["stopped"] = "limit"            # bounded: the recording ends here and says so
+		_rec["stopped"] = "limit"            # bounded: the recording ends here and says so — inputs too (review L5)
+		_rec["end_tick"] = _executed
 		return
+	# the game's events, drained every tick from the seq the recording began at (review M4: read once at the
+	# end, a 256-event ring had dropped two thirds of a long run)
+	var w := _event_window()
+	var evs: Array = _adapter.events_since(int(_rec["event_seq"])) if _adapter.has_method("events_since") else []
+	var oldest := int(w.get("oldest", int(_rec["event_seq"]) + 1))
+	if oldest > int(_rec["event_seq"]) + 1:
+		_rec["events_lost"] = int(_rec["events_lost"]) + oldest - int(_rec["event_seq"]) - 1
+	for ev in evs:
+		if (_rec["events"] as Array).size() < REC_MAX_EVENTS:
+			(_rec["events"] as Array).append({"seq": int(ev.get("seq", 0)), "tick": ev.get("tick"), "kind": ev.get("kind"), "data": ev.get("data", null)})
+		else:
+			_rec["events_lost"] = int(_rec["events_lost"]) + 1
+		_rec["event_seq"] = int(ev.get("seq", int(_rec["event_seq"])))
+	if not evs.is_empty() or oldest > int(_rec["event_seq"]) + 1:
+		_rec["event_seq"] = maxi(int(_rec["event_seq"]), int(w.get("last", int(_rec["event_seq"]))))
 	if (_executed - int(_rec["start_tick"])) % int(_rec["every"]) != 0:
 		return
 	var all: Dictionary = _adapter.project("all")
@@ -1227,14 +1268,52 @@ func _record_tick() -> void:
 		subs[k] = JSON.stringify(all[k], "", true, true).sha256_text().substr(0, 8)
 	var row := {"tick": _executed, "hash": JSON.stringify(all, "", true).sha256_text().substr(0, 16), "fields": subs}
 	if not (_rec["tolerance_paths"] as Array).is_empty():
-		# the values a tolerance profile compares (only the declared paths: values, not just hashes)
+		# the values a tolerance profile compares (only the declared paths: values, not just hashes), and each
+		# field's hash with its declared paths taken out — what must still be equal (Step 13 review M1)
 		var vals := {}
+		var groups := {}
 		for path in _rec["tolerance_paths"]:
 			var v: Dictionary = _adapter.project(String(path))
 			vals[String(path)] = v.get("value", null)
+			var top := String(path).get_slice(".", 0)
+			if String(path).contains("."):
+				if not groups.has(top):
+					groups[top] = []
+				(groups[top] as Array).append(String(path).substr(top.length() + 1))
+		var rest := {}
+		for top in groups:
+			var c: Variant = all.get(top, null)
+			if c is Dictionary:
+				c = (c as Dictionary).duplicate(true)
+				for sub in groups[top]:
+					_erase_path(c, String(sub))
+			rest[top] = JSON.stringify(c, "", true, true).sha256_text().substr(0, 8)
 		row["values"] = vals
+		row["rest"] = rest
 	(_rec["ticks"] as Array).append(row)
 	_obs_work_ticks += 1
+
+func _erase_path(d: Dictionary, path: String) -> void:
+	var parts := path.split(".")
+	var cur: Variant = d
+	for k in parts.size() - 1:
+		if not (cur is Dictionary) or not (cur as Dictionary).has(parts[k]):
+			return
+		cur = cur[parts[k]]
+	if cur is Dictionary:
+		(cur as Dictionary).erase(parts[-1])
+
+## Deliver a gesture through the game's GUI and input map. A Control in a paused tree drops GUI input,
+## and between ticks Studio keeps the tree paused (an iteration that ran no tick, e.g. the one that ends a
+## hold): the pause is lifted for the delivery only, so a click reaches the button as it would in a
+## running game (Step 13 review H3: the click at the first tick of level 2 was lost). No node processes
+## during a flush; the button's handlers run, as they would.
+func _gesture_deliver(ev: InputEvent) -> void:
+	var was := paused
+	paused = false
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+	paused = was
 
 ## A gesture event from a recorded entry (pressed or its inverse).
 func _gesture_event(e: Dictionary, pressed: bool) -> InputEvent:
@@ -1292,32 +1371,193 @@ func _on_post_draw() -> void:
 		_src_frame = frame
 	if _capture.is_empty():
 		return
-	var img := root.get_texture().get_image()
-	if _web and img != null:
+	# every drawn frame while a capture runs is one entry: a frame the capture did not read is a gap the
+	# gateway finds in the frame ids; a frame it could not read is recorded as failed, never substituted
+	var k := int(_capture["seen"])
+	_capture["seen"] = k + 1
+	if _test_hooks and (_capture["skip"] as Array).has(k):
+		return                           # test hook: a capture that misses a drawn frame (Step 14 gap detection)
+	var img: Image = null if (_test_hooks and (_capture["fail"] as Array).has(k)) else root.get_texture().get_image()
+	var entry := {"frame": str(frame), "source_frame": str(_src_frame), "tick": str(_executed), "game_clock": str(_adapter.clock()) if _attached_scene else null}
+	entry.merge(_frame_meta())
+	if _capture.get("with_state", false) and _attached_scene and _adapter != null:
+		# paired state (Step 14): the canonical hash and the last event of the tick the frame shows
+		entry["state_hash"] = _adapter.state_hash()
+		entry["last_event_seq"] = int(_event_window().get("last", -1))
+	if img == null or img.is_empty():
+		entry["failed"] = true
+		entry["reason"] = "the viewport texture gave no image"
+	elif _web:
 		# wasm cannot write host files: the PNG travels as base64 and the gateway writes and hashes it
 		var png := img.save_png_to_buffer()
 		var hc := HashingContext.new()
 		hc.start(HashingContext.HASH_SHA256)
 		hc.update(png)
-		_capture["got"].append({"png_base64": Marshalls.raw_to_base64(png), "sha256": hc.finish().hex_encode(), "frame": str(frame), "source_frame": str(_src_frame), "first_capture_of_tick": _first_capture(), "tick": str(_executed), "game_clock": str(_adapter.clock()) if _attached_scene else null, "width": img.get_width(), "height": img.get_height()})
-		if _capture["got"].size() >= int(_capture["count"]):
-			var wid: String = _capture["id"]
-			var wgot: Array = _capture["got"]
-			_capture = {}
-			_ok(wid, {"frames": wgot, "presentation": _presentation_exact()})
-		return
-	var path := "%s/frame-%06d.png" % [_capture["dir"], int(_capture["got"].size())]
-	if img == null or img.save_png(path) != OK:
-		var id0: String = _capture["id"]
-		_capture = {}
-		_err(id0, "E_RUNTIME", "could not read or save the frame")
-		return
-	_capture["got"].append({"path": path, "sha256": FileAccess.get_sha256(path), "frame": str(frame), "source_frame": str(_src_frame), "first_capture_of_tick": _first_capture(), "tick": str(_executed), "game_clock": str(_adapter.clock()) if _attached_scene else null, "width": img.get_width(), "height": img.get_height()})
+		entry.merge({"png_base64": Marshalls.raw_to_base64(png), "sha256": hc.finish().hex_encode(), "first_capture_of_tick": _first_capture(), "width": img.get_width(), "height": img.get_height()})
+	else:
+		var path := "%s/frame-%06d.png" % [_capture["dir"], int(_capture["got"].size())]
+		if img.save_png(path) != OK:
+			entry["failed"] = true
+			entry["reason"] = "save_png failed"
+		else:
+			entry.merge({"path": path, "sha256": FileAccess.get_sha256(path), "first_capture_of_tick": _first_capture(), "width": img.get_width(), "height": img.get_height()})
+	(_capture["got"] as Array).append(entry)
 	if _capture["got"].size() >= int(_capture["count"]):
 		var id: String = _capture["id"]
 		var got: Array = _capture["got"]
 		_capture = {}
 		_ok(id, {"frames": got, "presentation": _presentation_exact()})
+
+## What a frame is a picture of (Step 14): the transforms from the world and from the UI to the image's
+## pixels, the sizes, the device pixel ratio, the window's state, and the textured sprites and animations
+## on screen with the UI that covers them. Read at post-draw, so it describes the drawn frame.
+func _frame_meta() -> Dictionary:
+	var ct := root.get_canvas_transform()
+	var ft := root.get_final_transform()
+	var dpr := DisplayServer.screen_get_scale()
+	if _web:
+		var d: Variant = JavaScriptBridge.eval("window.devicePixelRatio", true)
+		dpr = float(d) if d != null else dpr
+	var mode := DisplayServer.window_get_mode()
+	return {"world_to_image": _xf(ft * ct), "ui_to_image": _xf(ft), "canvas_transform": _xf(ct), "stretch_transform": _xf(ft),
+		"viewport_size": [root.size.x, root.size.y], "content_size": [root.content_scale_size.x, root.content_scale_size.y],
+		"window_size": [DisplayServer.window_get_size().x, DisplayServer.window_get_size().y], "dpr": dpr,
+		"window": {"minimized": mode == DisplayServer.WINDOW_MODE_MINIMIZED, "mode": mode, "focused": DisplayServer.window_is_focused()},
+		"visuals": _visuals(ft)}
+
+func _int_list(v: Variant) -> Array:
+	var out: Array = []
+	if v is Array:
+		for x in v:
+			out.append(int(x))
+	return out
+
+# ------------------------------------------------------------------ audio recording (Step 14)
+const AUDIO_MAX_SECONDS := 600.0
+var _audio_rec: AudioEffectRecord = null
+var _capture_fault: Dictionary = {}       # test hooks: drawn frames the next capture misses or fails to read
+var _audio_rec_info: Dictionary = {}
+
+## Records the game's mix on the master bus (an AudioEffectRecord added last in its chain, so before the
+## master fader: Studio's silence, which is the fader, does not silence the recording). Wall-time audio.
+func _audio_start(id: String, args: Dictionary) -> void:
+	if _web:
+		_err(id, "E_UNSUPPORTED", "audio recording is native only: on the Web, Godot plays sounds as browser samples that bypass the bus effects a recording needs")
+		return
+	if _audio_rec != null:
+		_err(id, "E_SESSION", "an audio recording is already running")
+		return
+	_audio_rec = AudioEffectRecord.new()
+	_audio_rec.format = AudioStreamWAV.FORMAT_16_BITS
+	AudioServer.add_bus_effect(0, _audio_rec)
+	_audio_rec.set_recording_active(true)
+	_audio_rec_info = {"start_tick": _executed, "start_msec": Time.get_ticks_msec(), "max_seconds": clampf(float(args.get("max_seconds", AUDIO_MAX_SECONDS)), 0.1, AUDIO_MAX_SECONDS)}
+	_ok(id, {"start_tick": str(_executed), "driver": AudioServer.get_driver_name() if AudioServer.has_method("get_driver_name") else null, "mix_rate": AudioServer.get_mix_rate()})
+
+func _audio_stop(id: String, args: Dictionary) -> void:
+	if _audio_rec == null:
+		_err(id, "E_SESSION", "no audio recording is running")
+		return
+	var path := String(args.get("path", ""))
+	if path == "" or not path.is_absolute_path():
+		_err(id, "E_SCHEMA", "capture.audio.stop needs an absolute path")
+		return
+	_audio_rec.set_recording_active(false)
+	var wav := _audio_rec.get_recording()
+	for i in AudioServer.get_bus_effect_count(0):
+		if AudioServer.get_bus_effect(0, i) == _audio_rec:
+			AudioServer.remove_bus_effect(0, i)
+			break
+	var info := _audio_rec_info
+	_audio_rec = null
+	_audio_rec_info = {}
+	var wall := float(Time.get_ticks_msec() - int(info["start_msec"])) / 1000.0
+	if wav == null:
+		_err(id, "E_RUNTIME", "the recording is empty (no audio was mixed)")
+		return
+	var err := wav.save_to_wav(path)
+	if err != OK:
+		_err(id, "E_RUNTIME", "save_to_wav failed: %d" % err)
+		return
+	var frames := wav.data.size() / (4 if wav.stereo else 2)
+	_ok(id, {"path": path, "sha256": FileAccess.get_sha256(path), "mix_rate": wav.mix_rate, "stereo": wav.stereo, "audio_frames": frames,
+		"seconds": float(frames) / float(wav.mix_rate), "wall_seconds": wall, "start_tick": str(info["start_tick"]), "end_tick": str(_executed),
+		"master_db": AudioServer.get_bus_volume_db(0), "studio_silenced": AudioServer.get_bus_volume_db(0) <= STUDIO_SILENT_DB + 0.5,
+		"truncated": wall > float(info["max_seconds"])})
+
+func _xf(t: Transform2D) -> Array:
+	return [t.x.x, t.x.y, t.y.x, t.y.y, t.origin.x, t.origin.y]
+
+const VISUALS_MAX := 64
+## The textured sprites, animated sprites and playing animations of the scene with their image rects,
+## and which visible UI controls (canvas layers) cover them — bounded, in tree order.
+func _visuals(ft: Transform2D) -> Array:
+	var out: Array = []
+	var ui: Array = []
+	var scene := current_scene
+	if scene == null:
+		return out
+	var stack: Array = [scene]
+	var visited := 0
+	while not stack.is_empty() and visited < 2048:
+		var n: Node = stack.pop_back()
+		visited += 1
+		for i in range(n.get_child_count() - 1, -1, -1):
+			stack.append(n.get_child(i))
+		if n is Control and (n as Control).is_visible_in_tree() and n.get_viewport() == root:
+			var c := n as Control
+			if c.size.x > 0.0 and c.size.y > 0.0 and ui.size() < VISUALS_MAX and (c is Label or c is BaseButton or c is Panel or c is PanelContainer or c is TextureRect or c is ColorRect):
+				ui.append({"name": String(c.name), "rect": ft * c.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, c.size)})
+			continue
+		if out.size() >= VISUALS_MAX:
+			continue
+		var v := {}
+		if n is AnimatedSprite2D and (n as AnimatedSprite2D).is_visible_in_tree() and (n as AnimatedSprite2D).sprite_frames != null:
+			var a := n as AnimatedSprite2D
+			var tex := a.sprite_frames.get_frame_texture(a.animation, a.frame)
+			v = {"kind": "animated_sprite", "animation": String(a.animation), "frame": a.frame, "texture": _tex_source(tex), "region": _tex_region(tex),
+				"rect": ft * a.get_global_transform_with_canvas() * _centered(tex, a.centered, a.offset)}
+		elif n is Sprite2D and (n as Sprite2D).is_visible_in_tree() and (n as Sprite2D).texture != null:
+			var sp := n as Sprite2D
+			v = {"kind": "sprite", "texture": _tex_source(sp.texture), "region": _tex_region(sp.texture), "frame": sp.frame,
+				"rect": ft * sp.get_global_transform_with_canvas() * sp.get_rect()}
+		elif n is AnimationPlayer and (n as AnimationPlayer).is_playing():
+			var ap := n as AnimationPlayer
+			var target: Node = ap.get_node_or_null(ap.root_node)
+			v = {"kind": "animation", "animation": String(ap.current_animation), "position": snappedf(ap.current_animation_position, 0.000001),
+				"target": String(scene.get_path_to(target)) if target != null else null}
+		if not v.is_empty():
+			v["node"] = String(scene.get_path_to(n))
+			out.append(v)
+	var img_rect := Rect2(Vector2.ZERO, Vector2(root.size))
+	for v in out:
+		if v.has("rect"):
+			var r: Rect2 = v["rect"]
+			var cov: Array = []
+			for u in ui:
+				if (u["rect"] as Rect2).intersects(r):
+					cov.append(u["name"])
+			v["on_screen"] = img_rect.intersects(r)
+			v["covered_by"] = cov
+			v["rect"] = [r.position.x, r.position.y, r.size.x, r.size.y]
+	return out
+
+func _tex_source(t: Texture2D) -> Variant:
+	if t == null:
+		return null
+	if t is AtlasTexture and (t as AtlasTexture).atlas != null:
+		return (t as AtlasTexture).atlas.resource_path if (t as AtlasTexture).atlas.resource_path != "" else "(generated)"
+	return t.resource_path if t.resource_path != "" else "(generated)"
+
+func _tex_region(t: Texture2D) -> Variant:
+	if t is AtlasTexture:
+		var r := (t as AtlasTexture).region
+		return [r.position.x, r.position.y, r.size.x, r.size.y]
+	return null
+
+func _centered(t: Texture2D, centered: bool, offset: Vector2) -> Rect2:
+	var size := t.get_size() if t != null else Vector2.ZERO
+	return Rect2((-size / 2.0 if centered else Vector2.ZERO) + offset, size)
 
 # ------------------------------------------------------------------ link and requests
 
@@ -1455,7 +1695,24 @@ func _request(m: Dictionary) -> void:
 			elif not _capture.is_empty():
 				_err(id, "E_SESSION", "a capture is already running")
 			else:
-				_capture = {"id": id, "dir": String(args.get("dir", "")), "count": clampi(int(args.get("count", 10)), 1, 600), "got": []}
+				_capture = {"id": id, "dir": String(args.get("dir", "")), "count": clampi(int(args.get("count", 10)), 1, 600), "got": [], "seen": 0,
+					"with_state": bool(args.get("with_state", false)),
+					# natural: keep the session's draw rate — the frames the screen showed at this speed, ticks apart (Step 14)
+					"natural": bool(args.get("natural", false)),
+					# test hooks (fixture sessions only): the k-th drawn frame is missed, or its read fails (Step 14 negative tests)
+					"skip": _int_list(_capture_fault.get("skip_frames", [])), "fail": _int_list(_capture_fault.get("fail_frames", []))}
+				_capture_fault = {}
+		"capture.fault":
+			# test hooks only (fixture sessions): the next capture misses or fails to read the k-th drawn frame
+			if not _test_hooks:
+				_err(id, "E_UNSUPPORTED", "capture faults are test hooks (a fixture session with GAMO_STUDIO_TEST_HOOKS=1)")
+			else:
+				_capture_fault = {"skip_frames": _int_list(args.get("skip_frames", [])), "fail_frames": _int_list(args.get("fail_frames", []))}
+				_ok(id, _capture_fault)
+		"capture.audio.start":
+			_audio_start(id, args)
+		"capture.audio.stop":
+			_audio_stop(id, args)
 		"clock.state":
 			if _need_adapter(id): _ok(id, _clock_view())
 		"clock.set":
@@ -1580,24 +1837,43 @@ func _request(m: Dictionary) -> void:
 				if _mode == "realtime":
 					_err(id, "E_UNSUPPORTED", "a replay is recorded under Studio's clock (step or engine-fixed-step)")
 					return
+				var skip := {}
+				if bool(args.get("skip_pending", true)):
+					for pe in _inputs:
+						skip[int(pe.get("seq", 0))] = true
 				_rec = {"start_tick": _executed, "inputs": [], "ticks": [], "fixture": false, "stopped": "", "every": maxi(1, int(args.get("every", 1))),
-					"tolerance_paths": args.get("tolerance_paths", []) if args.get("tolerance_paths", []) is Array else []}
-				_ok(id, {"start_tick": str(_executed), "pending_inputs": _inputs.duplicate(true)})
+					"tolerance_paths": args.get("tolerance_paths", []) if args.get("tolerance_paths", []) is Array else [],
+					"skip_seqs": skip, "seen_seqs": {}, "events": [], "events_lost": 0, "event_seq": int(_event_window().get("last", 0)), "mode": _mode}
+				_ok(id, {"start_tick": str(_executed), "pending_inputs": _inputs.size(), "mode": _mode})
 		"replay.rec.stop":
 			if _rec.is_empty():
 				_err(id, "E_SESSION", "no recording")
 				return
 			_rec["stopped"] = "stopped" if String(_rec["stopped"]) == "" else String(_rec["stopped"])
-			_ok(id, {"end_tick": str(_executed), "inputs": (_rec["inputs"] as Array).size(), "ticks": (_rec["ticks"] as Array).size(), "fixture": bool(_rec["fixture"]), "stopped": _rec["stopped"]})
+			_ok(id, {"end_tick": str(_rec.get("end_tick", _executed)), "inputs": (_rec["inputs"] as Array).size(), "ticks": (_rec["ticks"] as Array).size(), "fixture": bool(_rec["fixture"]), "stopped": _rec["stopped"],
+				"events": (_rec["events"] as Array).size(), "events_lost": int(_rec["events_lost"]), "mode": _rec["mode"]})
 		"replay.rec.get":
 			if _rec.is_empty():
 				_err(id, "E_SESSION", "no recording")
 				return
 			var what := String(args.get("what", "ticks"))
-			var src: Array = _rec["inputs"] if what == "inputs" else _rec["ticks"]
+			var src: Array = _rec["ticks"]
+			if what == "inputs":
+				src = (_rec["inputs"] as Array).duplicate()
+				src.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["tick"]) < int(b["tick"]) or (int(a["tick"]) == int(b["tick"]) and int(a.get("seq", 0)) < int(b.get("seq", 0))))
+			elif what == "events":
+				src = _rec["events"]
 			var since := maxi(0, int(args.get("since", 0)))
 			var lim := clampi(int(args.get("limit", 2000)), 1, 5000)
-			var page := src.slice(since, since + lim)
+			# bounded in bytes too (review M6): a page stops before the answer would pass ANSWER_MAX_BYTES
+			var page: Array = []
+			var used := 2048
+			for k in range(since, mini(src.size(), since + lim)):
+				var b := JSON.stringify(src[k]).to_utf8_buffer().size() + 2
+				if used + b > ANSWER_MAX_BYTES and not page.is_empty():
+					break
+				used += b
+				page.append(src[k])
 			_ok(id, {"what": what, "since": since, "items": page, "total": src.size(), "next": since + page.size(), "truncated": since + page.size() < src.size(), "start_tick": str(_rec["start_tick"]), "fixture": bool(_rec["fixture"])})
 		"replay.rec.clear":
 			_rec = {}
@@ -1606,6 +1882,10 @@ func _request(m: Dictionary) -> void:
 			# the recorded inputs of a replay, scheduled at their ticks in their recorded order (Step 13 playback)
 			if _need_adapter(id):
 				var entries: Array = args.get("entries", []) if args.get("entries", []) is Array else []
+				# a privileged edit plays only in a fixture session, whatever the replay says it is (Step 13 review H2)
+				if not _test_hooks and entries.any(func(x: Variant) -> bool: return x is Dictionary and String((x as Dictionary).get("kind", "")) == "fixture"):
+					_err(id, "E_PERMISSION", "this replay carries privileged edits (fixture entries): it plays only in a fixture session")
+					return
 				var n := 0
 				for raw in entries:
 					var e: Dictionary = (raw as Dictionary).duplicate()
@@ -1671,6 +1951,9 @@ func _clock_set(id: String, args: Dictionary) -> void:
 		# a mode change under a running advance left it unanswered (step: no budget; realtime: never completed);
 		# refused before anything changes (Step 09 delta D-1)
 		_err(id, "E_SESSION", "a time.advance is running: change the mode after it ends (time.pause ends it at a tick boundary)")
+		return
+	if mode == "realtime" and mode != _mode and not _rec.is_empty() and String(_rec["stopped"]) == "":
+		_err(id, "E_SESSION", "a replay is being recorded under Studio's clock: stop the recording before switching to realtime (Step 13 review L6)")
 		return
 	if mode != "realtime" and Engine.get_physics_frames() > 0 and not _fixed_fps():
 		_err(id, "E_UNSUPPORTED", "%s needs the session to be launched with --fixed-fps %d" % [mode, _rate])
@@ -2321,7 +2604,7 @@ func _capture_one(id: String, path: String) -> void:
 		_err(id, "E_RUNTIME", "save_png failed: %d" % err)
 		return
 	_ok(id, {"path": path, "sha256": FileAccess.get_sha256(path), "width": img.get_width(), "height": img.get_height(), "frame": str(frame), "tick": str(_executed),
-		"first_capture_of_tick": _first_capture()})   # a single capture counts as the tick's evidence too (Step 10 delta N-4)
+		"first_capture_of_tick": _first_capture(), "presentation": _presentation_exact()})   # a single capture counts as the tick's evidence too (Step 10 delta N-4); the verdict rides along (Step 12 review M-1)
 
 ## Shutdown frees the scene and waits a few frames before quitting so exit logs no leaks (ADAPTER_CONTRACT §2, T-RUN-EXIT).
 func _shutdown(code: int) -> void:

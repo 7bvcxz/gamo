@@ -54,6 +54,7 @@ var sfx_played := 0
 var music: AudioStreamPlayer        # a quiet loop: playback is wall time (TIME_DOMAINS §4), muted by Studio unless at real time
 var loader: Node                    # the background job that loads the next level (scripts/loader.gd)
 var dash_button: Button              # the on-screen DASH button (Step 13: mouse and touch are the keyboard's equals)
+var beacon: AnimatedSprite2D         # a moving landmark (Step 14): a textured sprite whose place and frame follow the tick
 var built_at_tick := 0              # the tick this level's scene was built at: presentation phases count from it
 var last_load_polls := 0            # how many frames the previous level's threaded load took (wall, never game state)
 var fade_tween: Tween               # an idle-process tween: the notice fades over 30 ticks (presentation-game, Step 10 review H-3)
@@ -214,6 +215,7 @@ func _build_presentation() -> void:
 	(pulse.material as ShaderMaterial).set_shader_parameter("game_time", 0.0)
 	add_child(pulse)
 	_build_free_glow()
+	_build_beacon()
 	sfx = AudioStreamPlayer.new()
 	sfx.name = "Sfx"
 	sfx.max_polyphony = 4
@@ -231,6 +233,38 @@ func _build_presentation() -> void:
 	spin_tween = create_tween().set_loops()
 	spin_tween.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	spin_tween.tween_property(pulse, "rotation", TAU, 2.0).from(0.0)
+
+## The landmark (Studio Step 14): a 12x12 sprite from res://assets/beacon.png (two frames of a 24x12 atlas)
+## crossing the bottom of the screen at 3 px a tick; it passes under the DASH button (a UI layer above it).
+## Its place and frame are presentation drawn from the tick, so a capture can be checked pixel by pixel.
+const BEACON_Y := 328.0
+func beacon_at(t: int) -> Vector2:
+	return Vector2(20.0 + float((t * 3) % 600), BEACON_Y)
+
+func beacon_frame(t: int) -> int:
+	return (t / 15) % 2
+
+func _build_beacon() -> void:
+	var tex: Texture2D = load("res://assets/beacon.png")
+	var frames := SpriteFrames.new()
+	frames.add_animation("blink")
+	for i in 2:
+		var a := AtlasTexture.new()
+		a.atlas = tex
+		a.region = Rect2(12 * i, 0, 12, 12)
+		frames.add_frame("blink", a)
+	frames.set_animation_speed("blink", 0.0)
+	beacon = AnimatedSprite2D.new()
+	beacon.name = "Beacon"
+	beacon.sprite_frames = frames
+	beacon.animation = "blink"
+	_place_beacon()
+	add_child(beacon)
+
+func _place_beacon() -> void:
+	if beacon:
+		beacon.position = beacon_at(tick)
+		beacon.frame = beacon_frame(tick)
 
 ## The control: a glow on shader TIME (engine time, presentation-free), hidden unless shown on purpose.
 func _build_free_glow() -> void:
@@ -330,6 +364,7 @@ func _physics_process(_delta: float) -> void:
 	if focus_held or changing:
 		return                          # the world waits while the next level loads (a background job): no tick is lost in the hand-off
 	tick += 1
+	_place_beacon()
 	if pulse:
 		(pulse.material as ShaderMaterial).set_shader_parameter("game_time", float(tick) / 60.0)
 	if notice_left > 0:
@@ -426,6 +461,7 @@ func spawn_bullet(n: String, at: Vector2) -> void:
 ## after `tick` — coin spins, the pulse turn and uniform, the notice fade. Particles cannot be set to a past
 ## simulation state (no engine API); they restart, as if emitting since the level began.
 func restore_presentation() -> void:
+	_place_beacon()
 	var elapsed := float(tick - built_at_tick) / 60.0
 	for c in get_children():
 		if String(c.name).begins_with("Coin") and c.has_node("Spin"):

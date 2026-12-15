@@ -147,6 +147,7 @@
         "enum": [
           "action",
           "gesture",
+          "environment",
           "fixture"
         ]
       }
@@ -194,9 +195,54 @@
     },
     "mode": {
       "enum": [
+        "step",
+        "engine-fixed-step",
+        "realtime",
+        "exact"
+      ],
+      "description": "the clock mode the recording was made in (Step 13 review L1)"
+    },
+    "sdk_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "the tooling's content (Step 13 review M3)"
+    },
+    "adapter_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "the tooling's content (Step 13 review M3)"
+    },
+    "adapter_script_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "the tooling's content (Step 13 review M3)"
+    },
+    "pending_at_start": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "inputs queued for later ticks that the start checkpoint carries (not in the recording: Step 13 review B1)"
+    },
+    "compare": {
+      "enum": [
         "exact",
-        "engine-fixed-step"
-      ]
+        "tolerance"
+      ],
+      "description": "how this recording is compared: the adapter's profile at record time (review M1)"
+    },
+    "tolerance": {
+      "type": "object",
+      "required": [
+        "fields"
+      ],
+      "properties": {
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
     }
   }
 }
