@@ -40,8 +40,53 @@ test('T-EVD-R-EVENTS (L4): the paired events are those of the captured ticks, ov
   const man = JSON.parse(fs.readFileSync(path.join(runDir, r.result.manifest), 'utf8'));
   assert.deepEqual(man.events.events.map((e) => e.kind), ['a', 'b', 'c'], 'every page, no event skipped at a page boundary, and not the later tick');
   assert.deepEqual([man.events.until_tick, asked], ['11', [3, 5]], 'the second cursor is the last seq received');
+  const sets = () => fs.readdirSync(path.join(runDir, 'artifacts', 'frames'));
+  const before = sets();
   const bad = fakePort(runDir, () => { throw Object.assign(new Error('link lost'), { code: 'E_RUNTIME' }); });
   const e = await reg.invoke('capture.frames', { session: SID, count: 2, with_state: true }, { sessions: bad, home });
   assert.equal(e.ok, false, 'a failed event read is not a capture without its events');
+  // delta N2: the frames it had written (read-only, hashed) are removed with their folder, and the error says so
+  assert.deepEqual(sets(), before, 'no frame set without a manifest is left behind');
+  assert.equal(e.error.details?.partial_files_removed, 2);
+  fs.rmSync(home, { recursive: true, force: true });
+});
+
+test('T-EVD-R-CANCEL (delta N4, N2): a timed-out capture cancels by its own token; confirmed, its files go; unconfirmed, they are left where they are (the runner may still be writing) and the answer says so', async () => {
+  const home = tmp('gs-e14c-'); const runDir = path.join(home, 'runs', SID); fs.mkdirSync(runDir, { recursive: true });
+  const reg = buildRegistry();
+  const slow = (cancelAnswers) => { const seen = {}; const port = fakePort(runDir, () => ({ events: [] }));
+    port.request = async (sid, cmd, args) => {
+      if (cmd === 'capture.frames') { seen.token = args.token; fs.writeFileSync(path.join(args.dir, 'frame-000000.png'), encodePng(blank(4, 4, [9, 9, 9, 255]))); seen.dir = args.dir;
+        throw Object.assign(new Error('runner did not answer capture.frames'), { code: 'E_TIMEOUT' }); }
+      if (cmd === 'capture.cancel') { seen.cancel = args.token; if (!cancelAnswers) throw Object.assign(new Error('no answer'), { code: 'E_TIMEOUT' }); return { cancelled: true, frames_written: 1, another_capture_running: false }; }
+      throw new Error(`unexpected ${cmd}`);
+    }; return { port, seen }; };
+  const a = slow(true); const ra = await reg.invoke('capture.frames', { session: SID, count: 5 }, { sessions: a.port, home });
+  assert.deepEqual([ra.ok, ra.error.code], [false, 'E_TIMEOUT']);
+  assert.ok(a.seen.token && a.seen.cancel === a.seen.token, 'the cancel names this capture\'s token');
+  assert.equal(fs.existsSync(a.seen.dir), false, 'confirmed: the partial set is removed');
+  const b = slow(false); const rb = await reg.invoke('capture.frames', { session: SID, count: 5 }, { sessions: b.port, home });
+  assert.deepEqual([rb.ok, rb.error.code, rb.error.details?.cancelled], [false, 'E_TIMEOUT', false]);
+  assert.match(rb.error.message, /left in place/); assert.equal(fs.existsSync(path.join(b.seen.dir, 'frame-000000.png')), true, 'unconfirmed: not removed under a runner that may still write');
+  assert.notEqual(a.seen.token, b.seen.token, 'each capture its own token');
+  fs.rmSync(home, { recursive: true, force: true });
+});
+
+test('T-EVD-R-BUDGET-AFTER (delta N3): a contact sheet that would end the run over its evidence budget is removed and refused, and says so', async () => {
+  const home = tmp('gs-e14b-'); const runDir = path.join(home, 'runs', SID); fs.mkdirSync(runDir, { recursive: true });
+  fs.writeFileSync(path.join(runDir, 'manifest.json'), '{}');
+  const reg = buildRegistry();
+  const c = await reg.invoke('capture.frames', { session: SID, count: 2 }, { sessions: fakePort(runDir, () => ({ events: [] })), home });
+  assert.equal(c.ok, true, JSON.stringify(c.error));
+  const old = process.env.GAMO_STUDIO_EVIDENCE_MAX_BYTES;
+  const { evidenceBytes } = await import('../../src/core/evidence.mjs');
+  process.env.GAMO_STUDIO_EVIDENCE_MAX_BYTES = String(evidenceBytes(runDir) + 10);   // room before the sheet, none after it
+  try {
+    const r = await reg.invoke('capture.contact_sheet', { run: SID, dir: c.result.dir, columns: 2 }, { home });
+    assert.deepEqual([r.ok, r.error?.code], [false, 'E_SESSION'], JSON.stringify(r.result ?? r.error));
+    assert.match(r.error.message, /contact sheet would end over it, so it was removed/);
+    const sheets = path.join(runDir, 'artifacts', 'sheets'); const left = fs.existsSync(sheets) ? fs.readdirSync(sheets, { recursive: true }).filter((f) => String(f).endsWith('.png')) : [];
+    assert.deepEqual(left, [], 'no sheet kept over the budget');
+  } finally { if (old === undefined) delete process.env.GAMO_STUDIO_EVIDENCE_MAX_BYTES; else process.env.GAMO_STUDIO_EVIDENCE_MAX_BYTES = old; }
   fs.rmSync(home, { recursive: true, force: true });
 });

@@ -1486,12 +1486,13 @@ func _on_post_draw() -> void:
 		var id: String = _capture["id"]
 		var got: Array = _capture["got"]
 		var dir: String = _capture["dir"]
+		var force_file := bool(_capture.get("answer_file", false))   # test hooks: the file path, without a set that large (delta L5)
 		_capture = {}
 		var answer := {"frames": got, "presentation": _presentation_exact()}
 		if stopped != "":
 			answer["stopped"] = stopped
 		# an answer larger than one wire line goes to a file beside the frames (Step 14 review L5); Web answers are not line-bound
-		if not _web and JSON.stringify(answer).to_utf8_buffer().size() > ANSWER_MAX_BYTES - 65536:
+		if not _web and (force_file or JSON.stringify(answer).to_utf8_buffer().size() > ANSWER_MAX_BYTES - 65536):
 			var f := FileAccess.open(dir + "/frames.runner.json", FileAccess.WRITE)
 			if f != null:
 				f.store_string(JSON.stringify(got))
@@ -1762,6 +1763,7 @@ func _xf(t: Transform2D) -> Array:
 	return [t.x.x, t.x.y, t.y.x, t.y.y, t.origin.x, t.origin.y]
 
 const VISUALS_MAX := 64
+const VISUALS_WALK_MAX := 2048     # nodes walked per frame; a larger tree is reported as walked in part (Step 14 delta L9)
 ## The textured sprites, animated sprites and playing animations of the scene with their image rects,
 ## and which visible UI controls (canvas layers) cover them — bounded, in tree order.
 func _visuals(ft: Transform2D) -> Array:
@@ -1773,7 +1775,7 @@ func _visuals(ft: Transform2D) -> Array:
 	var stack: Array = [scene]
 	var visited := 0
 	var truncated := false
-	while not stack.is_empty() and visited < 2048:
+	while not stack.is_empty() and visited < VISUALS_WALK_MAX:
 		var n: Node = stack.pop_back()
 		visited += 1
 		for i in range(n.get_child_count() - 1, -1, -1):
@@ -1822,6 +1824,8 @@ func _visuals(ft: Transform2D) -> Array:
 				if v.has("rect"):
 					ui.append({"name": String(n.name), "rect": v["rect"], "key": v["_key"]})
 			out.append(v)
+	# the walk stopped before the end of the tree: what it did not reach is neither listed nor checked for cover
+	var walk_cut := not stack.is_empty()
 	var img_rect := Rect2(Vector2.ZERO, Vector2(root.size))
 	for v in out:
 		if v.has("rect"):
@@ -1834,8 +1838,9 @@ func _visuals(ft: Transform2D) -> Array:
 			v["covered_by"] = cov          # bounding boxes drawn later in the frame (canvas layer, z, tree order): a box, not a pixel test
 			v["rect"] = [r.position.x, r.position.y, r.size.x, r.size.y]
 		v.erase("_key")
-	if truncated or out.size() >= VISUALS_MAX:
-		out.append({"kind": "truncated", "limit": VISUALS_MAX})   # the lists stop at their bound and say so (review L9)
+	if truncated or out.size() >= VISUALS_MAX or walk_cut:
+		# the lists stop at their bound and say so (review L9), and so does the walk (delta L9: it stopped silently)
+		out.append({"kind": "truncated", "limit": VISUALS_MAX, "walk_limit": VISUALS_WALK_MAX, "walk_cut": walk_cut, "nodes_walked": visited})
 	return out
 
 ## Where an item is in the frame's draw order: canvas layer, absolute z index, tree order.
@@ -2023,11 +2028,16 @@ func _request(m: Dictionary) -> void:
 		"capture.frame":
 			_capture_one(id, String(args.get("path", "")))
 		"capture.cancel":
-			# the gateway stopped waiting (Step 14 review M3): the capture ends here; the files it wrote are the gateway's to remove
-			var n := 0 if _capture.is_empty() else (_capture["got"] as Array).size()
-			var was := not _capture.is_empty()
-			_capture = {}
-			_ok(id, {"cancelled": was, "frames_written": n})
+			# the gateway stopped waiting (Step 14 review M3): the capture ends here; the files it wrote are the gateway's to remove.
+			# Only the capture the cancel names (its token) is stopped: a late cancel never stops a capture another
+			# client started in between (Step 14 delta N4)
+			var want := String(args.get("token", ""))
+			var mine := not _capture.is_empty() and (want == "" or String(_capture.get("token", "")) == want)
+			var n := (_capture["got"] as Array).size() if mine else 0
+			var other := not _capture.is_empty() and not mine
+			if mine:
+				_capture = {}
+			_ok(id, {"cancelled": mine, "frames_written": n, "another_capture_running": other})
 		"capture.frames":
 			if DisplayServer.get_name() == "headless":
 				_err(id, "E_UNSUPPORTED", "headless sessions have no renderer; start the session with runtime native-rendered")
@@ -2037,13 +2047,13 @@ func _request(m: Dictionary) -> void:
 				# a natural capture at a slow draw rate would outlive its request (Step 14 review M3): refused up front
 				_err(id, "E_SCHEMA", "%d frames at %d drawn frames a second take %.0f s, more than one capture waits (%s s): fewer frames, or a higher draw_hz" % [int(args.get("count", 10)), _draw_hz, float(args.get("count", 10)) / float(_draw_hz), str(args.get("max_seconds", 95))])
 			else:
-				_capture = {"id": id, "dir": String(args.get("dir", "")), "count": clampi(int(args.get("count", 10)), 1, 600), "got": [], "seen": 0,
+				_capture = {"id": id, "token": String(args.get("token", "")), "dir": String(args.get("dir", "")), "count": clampi(int(args.get("count", 10)), 1, 600), "got": [], "seen": 0,
 					"bytes": 0, "max_bytes": int(args.get("max_bytes", 0)), "redact": args.get("redact", []) if args.get("redact", []) is Array else [],
 					"with_state": bool(args.get("with_state", false)),
 					# natural: keep the session's draw rate — the frames the screen showed at this speed, ticks apart (Step 14)
 					"natural": bool(args.get("natural", false)),
 					# test hooks (fixture sessions only): the k-th drawn frame is missed, or its read fails (Step 14 negative tests)
-					"skip": _int_list(_capture_fault.get("skip_frames", [])), "fail": _int_list(_capture_fault.get("fail_frames", []))}
+					"skip": _int_list(_capture_fault.get("skip_frames", [])), "fail": _int_list(_capture_fault.get("fail_frames", [])), "answer_file": bool(_capture_fault.get("answer_file", false))}
 				_capture_fault = {}
 		"preview.sprite":
 			_preview_sprite(id, args)
@@ -2077,8 +2087,18 @@ func _request(m: Dictionary) -> void:
 			if not _test_hooks:
 				_err(id, "E_UNSUPPORTED", "capture faults are test hooks (a fixture session with GAMO_STUDIO_TEST_HOOKS=1)")
 			else:
-				_capture_fault = {"skip_frames": _int_list(args.get("skip_frames", [])), "fail_frames": _int_list(args.get("fail_frames", []))}
-				_ok(id, _capture_fault)
+				_capture_fault = {"skip_frames": _int_list(args.get("skip_frames", [])), "fail_frames": _int_list(args.get("fail_frames", [])), "answer_file": bool(args.get("answer_file", false))}
+				# a scene larger than the visuals walk (Step 14 delta L9): plain nodes, drawing nothing
+				var planted := 0
+				if current_scene != null:
+					for i in clampi(int(args.get("plant_nodes", 0)), 0, 10000):
+						var pn := Node.new()
+						pn.name = "StudioPlanted_node_%d" % i
+						current_scene.add_child(pn)
+						planted += 1
+				var fa := _capture_fault.duplicate()
+				fa["planted"] = planted
+				_ok(id, fa)
 		"capture.audio.start":
 			_audio_start(id, args)
 		"capture.audio.stop":

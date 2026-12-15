@@ -44,7 +44,13 @@ loss (**N1**). Lows N2–N4. Verdict: **not met**.
 | **N0** the full-screen `Field` backdrop cost a third of the rendered tick rate; `present10`'s overhead test failed 3 of 3 | **fixed**: the field is a strip under the landmark's path (the same draw-order case); `present10` 6/6 (`step14/delta/fix_N0_present10.log`); the occlusion tests pass |
 | **N1** event paging skipped one event at each page boundary (`events.since` answers events after its cursor) | **fixed**: the next cursor is the last seq received; the unit test's fake now pages like the runner, and it fails with the old cursor (checked) |
 | L6 EVIDENCE.md still said "wall time taken" | **fixed** (§2) |
-| N2 a capture failing after its frames were written leaves them without a manifest; N3 video, audio and sheets checked against the budget only before they start; N4 `capture.cancel` not tied to one capture; L9 the 2048-node walk stops silently; L5 untested | **open** (low): paused at the owner's request after Step 18; next in line |
+| N2 a capture failing after its frames were written leaves them without a manifest | **fixed** (resumed): any failure after the request removes the whole set and says how many files went; a non-timeout runner error too | unit T-EVD-R-EVENTS (the failed events read leaves no set) |
+| N3 video, audio and sheets checked only before they start | **fixed**: measured when written; one that would end the run over budget is removed and refused (EVIDENCE.md §6) | unit T-EVD-R-BUDGET-AFTER |
+| N4 `capture.cancel` not tied to one capture | **fixed**: each capture has a token; the runner cancels only the capture it names. Without the runner's answer nothing is removed (it may still write). | unit T-EVD-R-CANCEL; integration T-EVD-R-RUNNER (a wrong-token cancel leaves a running 300-frame capture alone) |
+| L9 the 2048-node walk stops silently | **fixed**: the visuals say `walk_cut`, `nodes_walked` | T-EVD-R-RUNNER (2100 planted nodes via the `capture.fault` test hook) |
+| L5 the file path untested | **fixed**: a test hook forces it; the manifest records `transport` | T-EVD-R-RUNNER |
+
+Each fix was removed in turn and its test failed: 8 of 8 (4 unit; 4 runner side, `step14/delta/mutations_delta.txt`). Runs: `step14/delta/fix14d_run1-3.log`.
 
 ## Appended: the reviewer's report (unedited)
 

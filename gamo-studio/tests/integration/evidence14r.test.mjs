@@ -94,3 +94,30 @@ test('T-EVD-R-SHEET-GET-REPEATS (M5, L1, L3): a sheet of a set with a gap and a 
   const p = ok(await g.invoke('capture.frames', { session: sid, count: 3 }));
   assert.equal(p.analysis.failed.length, 1); assert.deepEqual(p.analysis.repeated_images.map((r) => r.same_as_frame), [p.frames[0].frame]);
 });
+
+test('T-EVD-R-RUNNER (delta N4, L9, L5): a cancel naming another capture leaves the running one alone; a scene larger than the visuals walk says the walk was cut; a set answered through its file is verified and the file removed', async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const sid = await start({ runtime: 'native-rendered', viewport: '320x180', mode: 'engine-fixed-step', ...HOOKS }, FIX);
+  ok(await g.invoke('time.set', { session: sid, speed: '1' })); ok(await g.invoke('time.resume', { session: sid }));
+  // N4: while a natural capture of 300 frames runs, a late cancel naming another capture's token (sent until it meets
+  // the running capture) stops nothing
+  let settled = false; const cap = g.invoke('capture.frames', { session: sid, count: 300, natural: true }).finally(() => { settled = true; });
+  let c = null; for (let k = 0; k < 100 && !settled; k++) { c = await g.port().request(sid, 'capture.cancel', { token: 'not-this-capture' }); if (c.another_capture_running) break; await sleep(30); }
+  assert.deepEqual([c?.cancelled, c?.another_capture_running], [false, true], `a cancel met the running capture: ${JSON.stringify(c)}`);
+  const done = ok(await cap); assert.equal(done.frames.length, 300, 'the running capture was not stopped');
+  // L9: 2100 planted nodes, more than the 2048-node walk: the frame's visuals say the walk was cut
+  ok(await g.invoke('capture.fault', { session: sid, plant_nodes: 2100 }, FIX));
+  const big = ok(await g.invoke('capture.frames', { session: sid, count: 1 }));
+  const cut = (big.frames[0].visuals ?? []).find((v) => v.kind === 'truncated');
+  assert.ok(cut && cut.walk_cut === true && cut.nodes_walked === 2048, `the visuals say the walk stopped: ${JSON.stringify(cut)}`);
+  // L5: the answer through its file (as a set too large for one line): every frame verified by hash, the file gone
+  ok(await g.invoke('capture.fault', { session: sid, answer_file: true }, FIX));
+  const viaFile = ok(await g.invoke('capture.frames', { session: sid, count: 5 }));
+  assert.equal(viaFile.frames.length, 5); assert.ok(viaFile.frames.every((f) => /^[0-9a-f]{64}$/.test(f.sha256)));
+  const setDir = path.join(await runDir(sid), 'artifacts', viaFile.dir);
+  assert.equal(fs.existsSync(path.join(setDir, 'frames.runner.json')), false, 'the runner\'s list is read and removed');
+  const man = JSON.parse(fs.readFileSync(path.join(setDir, 'manifest.json'), 'utf8'));
+  assert.deepEqual([man.frames.length, man.transport], [5, 'file'], 'the list came through its file');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(await runDir(sid), 'artifacts', done.dir, 'manifest.json'), 'utf8')).transport, 'line', 'and an ordinary set through the line');
+  ok(await g.invoke('time.pause', { session: sid }));
+});

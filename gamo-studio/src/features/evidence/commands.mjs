@@ -6,6 +6,7 @@
 // that was not read is a gap, a read that failed is recorded as failed. Contact sheets, video (an encoder
 // when present), audio (native), and per-tick frames drawn from a replay.
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { StudioError } from '../../core/errors.mjs';
@@ -48,13 +49,23 @@ async function captureSet(ctx, sid, rel, { count, withState = false, scenario = 
   const dir = path.join(runDir, 'artifacts', rel); fs.mkdirSync(dir, { recursive: true });
   // the runner refuses a capture it cannot finish within max_seconds (a slow draw rate) and stops at max_bytes (the
   // evidence budget left); a wait that still runs out cancels the capture and removes what it wrote (review M3, M4)
+  // a set that fails at any point after the runner began writing is removed whole: frames without a manifest are
+  // not evidence (Step 14 delta N2: a failed events read, or any non-timeout error, left read-only frames behind)
+  const removeSet = () => { let n = 0; try { for (const f of fs.readdirSync(dir)) { fs.rmSync(path.join(dir, f), { force: true }); n += 1; } fs.rmdirSync(dir); } catch { /* gone */ } return n; };
+  // the capture's own token: a cancel stops this capture and no other (Step 14 delta N4)
+  const token = crypto.randomBytes(6).toString('hex');
   let r;
-  try { r = await p.request(sid, 'capture.frames', { dir, count, with_state: withState, natural, max_seconds: CAPTURE_MAX_SECONDS, max_bytes: budget.remaining, ...(redact ? { redact } : {}) }, { timeoutMs: captureWaitMs() }); } catch (e) {
-    if (e?.code !== 'E_TIMEOUT') { try { fs.rmdirSync(dir); } catch { /* not empty: the runner wrote, and the files are reported by the error */ } throw e; }   // a refused capture leaves no empty set behind
-    const c = await p.request(sid, 'capture.cancel', {}, { timeoutMs: 10000 }).catch(() => null);
-    let removed = 0; for (const f of fs.readdirSync(dir)) { fs.rmSync(path.join(dir, f), { force: true }); removed += 1; } fs.rmdirSync(dir);
+  try { r = await p.request(sid, 'capture.frames', { dir, count, with_state: withState, natural, max_seconds: CAPTURE_MAX_SECONDS, max_bytes: budget.remaining, token, ...(redact ? { redact } : {}) }, { timeoutMs: captureWaitMs() }); } catch (e) {
+    if (e?.code !== 'E_TIMEOUT') { const removed = removeSet(); if (e instanceof StudioError && removed) e.details = { ...(e.details ?? {}), partial_files_removed: removed }; throw e; }
+    const c = await p.request(sid, 'capture.cancel', { token }, { timeoutMs: 10000 }).catch(() => null);
+    // the runner said this capture has stopped (or was no longer running): its files can go; without that answer it
+    // may still be writing, so nothing is removed and the error says where the unfinished set is
+    if (!c) throw new StudioError('E_TIMEOUT', `the capture did not finish in ${captureWaitMs() / 1000} s and the runner did not answer the cancel: the unfinished set at ${rel} is not evidence and was left in place (it may still be written)`, { cancelled: false, dir: rel.split(path.sep).join('/') });
+    const removed = removeSet();
     throw new StudioError('E_TIMEOUT', `the capture did not finish in ${captureWaitMs() / 1000} s: cancelled (${c ? 'the runner stopped it' : 'the runner did not answer'}); ${removed} partial files removed, none kept as evidence`, { cancelled: !!c, removed });
   }
+  const viaFile = !!r.frames_file;
+  try {
   if (r.frames_file) {   // a set whose answer would not fit one wire line comes as a file beside the frames (review L5)
     const ff = path.resolve(r.frames_file); if (path.dirname(ff) !== path.resolve(dir)) throw new StudioError('E_RUNTIME', 'the runner wrote its frame list outside the set');
     r.frames = JSON.parse(fs.readFileSync(ff, 'utf8')); fs.rmSync(ff);
@@ -81,6 +92,7 @@ async function captureSet(ctx, sid, rel, { count, withState = false, scenario = 
   const analysis = analyzeFrames(frames);
   if (r.stopped) { analysis.complete = false; analysis.stopped = r.stopped; }
   const manifest = { format: 'gamo-studio-evidence', format_version: 1, kind: 'frames', ...header(ctx, p, sid, scenario), dir: rel.split(path.sep).join('/'), requested: count, natural, ...(r.stopped ? { stopped: r.stopped } : {}),
+    transport: viaFile ? 'file' : 'line',   // how the runner's frame list came: one wire line, or its file (review L5)
     presentation: r.presentation ?? null, analysis, frames };
   if (withState && frames.some((f) => f.last_event_seq != null)) {
     // the game's events over the captured ticks, paired with the frames by tick (bounded by the game's ring)
@@ -98,9 +110,27 @@ async function captureSet(ctx, sid, rel, { count, withState = false, scenario = 
   const mf = path.join(dir, 'manifest.json'); writeJson(mf, manifest);
   artifacts.push(describeArtifact(mf, { runDir, runId: run, kind: 'manifest' }));
   return { frames, artifacts, analysis, presentation: r.presentation ?? null, manifest: artifacts.at(-1), dir: manifest.dir, run, runDir };
+  } catch (e) {
+    const removed = removeSet();
+    if (e instanceof StudioError) { e.details = { ...(e.details ?? {}), partial_files_removed: removed }; throw e; }
+    throw new StudioError('E_RUNTIME', `the capture failed after its frames were written (${e.message}); the ${removed} files were removed, none kept as evidence`, { partial_files_removed: removed });
+  }
 }
 
 const FRAME = { type: 'object' };
+
+/**
+ * After a file that the run's budget did not bound while it was made (a video encoded from a set, a sheet, a WAV), check
+ * the budget with the file counted: a run that would end over it loses the file, and the command says so (Step 14
+ * delta N3: EVIDENCE.md said every kind was bounded, but only frame sets were).
+ */
+function keepWithinBudget(runDir, files, what) {
+  try { checkBudget(runDir); } catch (e) {
+    if (e?.code !== 'E_SESSION') throw e;
+    for (const f of files) fs.rmSync(f, { force: true });
+    throw new StudioError('E_SESSION', `${e.message}: the ${what} would end over it, so it was removed`, { ...(e.details ?? {}), removed: files.map((f) => path.basename(f)) });
+  }
+}
 const CAPTURE_MAX_SECONDS = 95;   // one capture request: the runner refuses a set it cannot draw in this long
 // how long the gateway waits for one capture; GAMO_STUDIO_CAPTURE_WAIT_MS shortens it (tests of the cancel path)
 const captureWaitMs = () => { const v = Number(process.env.GAMO_STUDIO_CAPTURE_WAIT_MS ?? ''); return Number.isFinite(v) && v > 0 ? v : (CAPTURE_MAX_SECONDS + 15) * 1000; };
@@ -169,6 +199,7 @@ export function register(reg) {
     const sheet = contactSheet(picked.map((f) => path.join(runDir, f.path)), { columns: inp.columns ?? 5 });
     const out = path.join(runDir, 'artifacts', 'sheets', `sheet-${stamp()}`); fs.mkdirSync(out, { recursive: true });
     const png = path.join(out, 'sheet.png'); fs.writeFileSync(png, sheet.png, { flag: 'wx' }); fs.chmodSync(png, 0o444);
+    try { keepWithinBudget(runDir, [png], 'contact sheet'); } catch (e) { try { fs.rmdirSync(out); } catch { /* not empty */ } throw e; }
     const cells = sheet.cells.map((c, i) => ({ ...c, frame: picked[i].frame, tick: picked[i].tick, source: picked[i].path, sha256: picked[i].sha256 }));
     const side = path.join(out, 'sheet.json'); writeJson(side, { format: 'gamo-studio-evidence', format_version: 1, kind: 'contact_sheet', run: inp.run, from: inp.dir, lossless: true, columns: sheet.columns, rows: sheet.rows, cells, gaps: mf.analysis?.gaps ?? [], failed: mf.analysis?.failed ?? [] });
     const a = describeArtifact(png, { runDir, runId: inp.run, kind: 'sheet' });
@@ -197,6 +228,7 @@ export function register(reg) {
     if (r.status !== 0 || !fs.existsSync(out)) throw new StudioError('E_RUNTIME', `the encoder failed: ${(r.stderr || r.error?.message || '').slice(0, 400)}`);
     if (fs.statSync(out).size > VIDEO_MAX_BYTES) { fs.unlinkSync(out); throw new StudioError('E_SESSION', `the video exceeded ${VIDEO_MAX_BYTES} bytes and was not kept (fewer frames)`); }
     fs.chmodSync(out, 0o444);
+    keepWithinBudget(c.runDir, [out], 'video (its frame set and manifest are kept)');
     const a = describeArtifact(out, { runDir: c.runDir, runId: c.run, kind: 'video' });
     const side = path.join(dir, 'video.json'); writeJson(side, { format: 'gamo-studio-evidence', format_version: 1, kind: 'video', codec, lossless: spec.lossless, fps: inp.fps ?? 60, encoder: `ffmpeg ${ff.version}`, frames: c.frames.map((f) => ({ frame: f.frame, tick: f.tick, sha256: f.sha256 })), frames_manifest: c.manifest.path, audio: 'none (capture.audio records sound separately)' });
     return withMeta({ path: a.path, sha256: a.sha256, codec, lossless: spec.lossless, frames: c.frames.length, fps: inp.fps ?? 60, encoder: `ffmpeg ${ff.version}`, analysis: c.analysis, frames_dir: c.dir, audio: 'none: capture.audio records sound separately' },
@@ -223,16 +255,19 @@ export function register(reg) {
     const a = describeArtifact(file, { runDir, runId: run, kind: 'audio', tick: r.end_tick });
     if (a.sha256 !== r.sha256) throw new StudioError('E_RUNTIME', 'the audio file is not what the runner wrote', { runner: r.sha256, file: a.sha256 });
     fs.chmodSync(file, 0o444);
+    keepWithinBudget(runDir, [file], 'audio recording');
     return withMeta({ path: a.path, sha256: a.sha256, seconds: r.seconds, wall_seconds: r.wall_seconds, mix_rate: r.mix_rate, stereo: r.stereo, start_tick: r.start_tick, end_tick: r.end_tick, studio_silenced: r.studio_silenced, truncated: r.truncated,
       timing: 'wall time: the mixer runs on the audio clock, not on ticks; at a speed other than 1x sounds overlap or stretch as they played' }, sessionMeta(ctx, inp.session, { run, artifacts: [a] }));
   });
 
-  reg.register({ id: 'capture.fault', version: '1.0.0', capability: 'evidence', stateful: true, session: 'required', summary: 'Test-only (fixture sessions): make the next capture miss or fail to read given drawn frames, to prove gaps and failures are reported',
+  reg.register({ id: 'capture.fault', version: '1.1.0', capability: 'evidence', stateful: true, session: 'required', summary: 'Test-only (fixture sessions): make the next capture miss or fail to read given frames, answer through its file, or plant nodes past the visuals walk',
     side_effect: 'fixture', timeout_ms: 10000, idempotent: true, errors: ['E_SESSION', 'E_UNSUPPORTED'],
-    input: obj({ session: SID, skip_frames: { type: 'array', maxItems: 16, items: { type: 'integer', minimum: 0, maximum: 599, 'x-unit': 'frames' } }, fail_frames: { type: 'array', maxItems: 16, items: { type: 'integer', minimum: 0, maximum: 599, 'x-unit': 'frames' } } }, ['session']),
-    output: { type: 'object', properties: { skip_frames: { type: 'array' }, fail_frames: { type: 'array' } } },
+    input: obj({ session: SID, skip_frames: { type: 'array', maxItems: 16, items: { type: 'integer', minimum: 0, maximum: 599, 'x-unit': 'frames' } }, fail_frames: { type: 'array', maxItems: 16, items: { type: 'integer', minimum: 0, maximum: 599, 'x-unit': 'frames' } },
+      answer_file: { type: 'boolean', description: 'the next frame set answers through its file (frames.runner.json), as a set too large for one line does' },
+      plant_nodes: { type: 'integer', minimum: 0, maximum: 10000, 'x-unit': 'nodes', description: 'plain nodes planted under the scene, to make it larger than the visuals walk' } }, ['session']),
+    output: { type: 'object', properties: { skip_frames: { type: 'array' }, fail_frames: { type: 'array' }, answer_file: { type: 'boolean' }, planted: { type: 'integer', 'x-unit': 'nodes' } } },
     examples: [{ input: { session: EXAMPLE_SID, skip_frames: [4] } }], cli: { positional: ['session'] },
-  }, async (inp, ctx) => withMeta(await sessionPort(ctx).request(inp.session, 'capture.fault', { skip_frames: inp.skip_frames ?? [], fail_frames: inp.fail_frames ?? [] }, { mutation: true }), sessionMeta(ctx, inp.session)));
+  }, async (inp, ctx) => withMeta(await sessionPort(ctx).request(inp.session, 'capture.fault', { skip_frames: inp.skip_frames ?? [], fail_frames: inp.fail_frames ?? [], answer_file: !!inp.answer_file, plant_nodes: inp.plant_nodes ?? 0 }, { mutation: true }), sessionMeta(ctx, inp.session)));
 
   reg.register({ id: 'capture.ticks', version: '1.0.0', capability: 'evidence', stateful: true, session: 'none', summary: 'Draw every tick of a range from a stored replay, one rendered frame per tick in step mode — the phases a fast run skipped between its drawn frames',
     // control, not capture: it starts a session and drives its clock (through replay.play)
