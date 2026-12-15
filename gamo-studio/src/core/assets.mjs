@@ -64,7 +64,7 @@ export function islands(img, [rx, ry, rw, rh], threshold = 24, { withPixels = fa
  * own edge colour — a halo of paper or key colour left by a bad cut-out (Corn: "paper colour residue ≤ 4%").
  * `against`: the colour to look for (a paper or key colour); without it, light low-saturation pixels count.
  */
-export function fringe(img, [rx, ry, rw, rh], { threshold = 24, against = null } = {}) {
+export function fringe(img, [rx, ry, rw, rh], { threshold = 24, against = null, depth = 6 } = {}) {
   let edge = 0; let bad = 0;
   for (let y = ry; y < ry + rh; y++) for (let x = rx; x < rx + rw; x++) {
     if (A(img, x, y) <= threshold) continue;
@@ -78,9 +78,23 @@ export function fringe(img, [rx, ry, rw, rh], { threshold = 24, against = null }
       // A white sprite's own white edge is not one (Step 15 review D6: clean light sprites were rejected)
       const mx = Math.max(r, g, b); const mn = Math.min(r, g, b);
       if (mx > 225 && mx - mn < 20) {
-        let darkest = 255;
-        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const nx = x + dx; const ny = y + dy; if (nx < rx || ny < ry || nx >= rx + rw || ny >= ry + rh || A(img, nx, ny) < 250) continue; const [nr, ng, nb] = rgb(img, nx, ny); darkest = Math.min(darkest, 0.299 * nr + 0.587 * ng + 0.114 * nb); }
-        if (0.299 * r + 0.587 * g + 0.114 * b - darkest > 60) bad++;
+        // walk inward from the edge (away from the transparent side) through the light run: a halo is a light rim of
+        // any thickness up to `depth` that ends at a much darker body (Step 15 delta R1: a 2 px radius missed rims of
+        // 3 px and more). A white sprite's own white edge runs on into white and is not one (review D6).
+        let vx = 0; let vy = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const nx = x + dx; const ny = y + dy; const op = nx >= rx && ny >= ry && nx < rx + rw && ny < ry + rh && A(img, nx, ny) > threshold; vx += op ? dx : -dx; vy += op ? dy : -dy; }
+        const len = Math.hypot(vx, vy);
+        if (len > 0) {
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          for (let k = 1; k <= depth; k++) {
+            const nx = Math.round(x + (vx / len) * k); const ny = Math.round(y + (vy / len) * k);
+            if (nx < rx || ny < ry || nx >= rx + rw || ny >= ry + rh || A(img, nx, ny) <= threshold) break;
+            const [nr, ng, nb] = rgb(img, nx, ny); const nmx = Math.max(nr, ng, nb); const nmn = Math.min(nr, ng, nb);
+            if (nmx > 225 && nmx - nmn < 20) continue;   // still the light run
+            if (lum - (0.299 * nr + 0.587 * ng + 0.114 * nb) > 60) bad++;
+            break;
+          }
+        }
       }
     }
   }
@@ -98,6 +112,9 @@ export function gridRects({ cols, rows, cell, origin = [0, 0], spacing = [0, 0] 
   }
   return out;
 }
+
+/** The scale a preview draws at: the one asked, else the project's declared draw scale (assets.json), else 1 (Step 15 delta D5). */
+export function drawScaleFor(asked, spec) { return asked ?? spec?.draw_scale ?? 1; }
 
 /** Copy a rect out of an image. */
 export function crop(img, [x, y, w, h]) {
@@ -135,22 +152,26 @@ export function checkCell(img, rect, spec = {}, { source = null, sourceRect = nu
   if (spec.body_height && Math.abs(m.content[3] - spec.body_height) > spec.body_height * tol) problems.push({ code: 'body_height', detail: `content height ${m.content[3]} px; the spec says ${spec.body_height} ± ${Math.round(tol * 100)}%` });
   if (spec.anchor && Math.abs((m.content[1] + m.content[3]) - (rect[1] + spec.anchor[1])) > (spec.anchor_tolerance ?? 2)) problems.push({ code: 'anchor', detail: `feet at y ${m.content[1] + m.content[3] - rect[1]} in the cell; the anchor line is ${spec.anchor[1]} ± ${spec.anchor_tolerance ?? 2}` });
   if (spec.anchor && (spec.anchor_axes ?? 'xy') === 'xy') {
-    // the feet's x: the centre of the lowest visible row band (Step 15 review D2: the anchor's x was never checked)
-    const band = Math.max(1, Math.round(m.content[3] * 0.06)); let fx = 0; let fn = 0;
-    for (let y = m.content[1] + m.content[3] - band; y < m.content[1] + m.content[3]; y++) for (let x = m.content[0]; x < m.content[0] + m.content[2]; x++) if (A(img, x, y) > 24) { fx += x + 0.5; fn++; }
-    const feetX = fn ? fx / fn - rect[0] : null;
+    // the feet's x (Step 15 review D2: the anchor's x was never checked): the middle of what the lowest quarter of the
+    // body spans, both legs — the lowest band alone is the planted foot of a stride, and a walk frame with a foot
+    // raised was refused (delta R4)
+    const band = Math.max(1, Math.round(m.content[3] * 0.25)); let lo = Infinity; let hi = -Infinity;
+    for (let y = m.content[1] + m.content[3] - band; y < m.content[1] + m.content[3]; y++) for (let x = m.content[0]; x < m.content[0] + m.content[2]; x++) if (A(img, x, y) > 24) { if (x < lo) lo = x; if (x + 1 > hi) hi = x + 1; }
+    const feetX = hi > lo ? (lo + hi) / 2 - rect[0] : null;
     if (feetX !== null && Math.abs(feetX - spec.anchor[0]) > (spec.anchor_tolerance ?? 2) + 0.5) problems.push({ code: 'anchor', detail: `feet at x ${feetX.toFixed(1)} in the cell; the anchor is at x ${spec.anchor[0]} ± ${spec.anchor_tolerance ?? 2}` });
   }
   const isl = islands(img, rect); if (isl.length > 1 && !spec.allow_islands) problems.push({ code: 'islands', detail: `${isl.length - 1} detached island(s) beside the body (FX or debris: cut away, or allow_islands)`, islands: isl.slice(1, 6).map((i) => i.rect) });
-  const fr = fringe(img, rect, { against: spec.fringe_colour ?? null }); if (fr.ratio > (spec.max_fringe ?? 0.04)) problems.push({ code: 'fringe', detail: `${Math.round(fr.ratio * 100)}% of the edge is a halo colour (max ${Math.round((spec.max_fringe ?? 0.04) * 100)}%)` });
+  const fr = fringe(img, rect, { against: spec.fringe_colour ?? null, depth: spec.halo_depth ?? 6 }); if (fr.ratio > (spec.max_fringe ?? 0.04)) problems.push({ code: 'fringe', detail: `${Math.round(fr.ratio * 100)}% of the edge is a halo colour (max ${Math.round((spec.max_fringe ?? 0.04) * 100)}%)` });
   if (source && sourceRect && !spec.fills_cell) {
     // content that crosses the cell's edge in the source sheet: a lit pixel on the edge whose neighbour just across
     // it is lit too — a body continuing into the next cell (Step 15 review D3: two bodies that merely reach the
     // shared edge at different places, or a seamless tile, are not overlaps; `fills_cell` cells touch by design)
     const [sx, sy, sw, sh] = sourceRect; let pairs = 0;
     const lit = (x, y) => x >= 0 && y >= 0 && x < source.w && y < source.h && A(source, x, y) > 24;
-    for (let x = sx; x < sx + sw; x++) { if (lit(x, sy) && lit(x, sy - 1)) pairs++; if (lit(x, sy + sh - 1) && lit(x, sy + sh)) pairs++; }
-    for (let y = sy; y < sy + sh; y++) { if (lit(sx, y) && lit(sx - 1, y)) pairs++; if (lit(sx + sw - 1, y) && lit(sx + sw, y)) pairs++; }
+    // across the edge straight or diagonally (delta R3: a 1 px diagonal line crossing into the neighbour was not paired)
+    const across = (x, y, ox, oy) => lit(x, y) && (lit(x + ox, y + oy) || (ox === 0 ? lit(x - 1, y + oy) || lit(x + 1, y + oy) : lit(x + ox, y - 1) || lit(x + ox, y + 1)));
+    for (let x = sx; x < sx + sw; x++) { if (across(x, sy, 0, -1)) pairs++; if (across(x, sy + sh - 1, 0, 1)) pairs++; }
+    for (let y = sy; y < sy + sh; y++) { if (across(sx, y, -1, 0)) pairs++; if (across(sx + sw - 1, y, 1, 0)) pairs++; }
     if (pairs > 0) problems.push({ code: 'overlap', detail: `content crosses the cell edge (${pairs} lit pixels touch lit pixels across it): a sprite runs into its neighbour` });
   }
   return { ok: problems.length === 0, problems, measured: { margins: { left: m.left, top: m.top, right: m.right, bottom: m.bottom }, content: m.content, islands: isl.length, fringe: fr.ratio } };

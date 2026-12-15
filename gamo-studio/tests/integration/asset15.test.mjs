@@ -76,7 +76,7 @@ test('T-AST-EXPORT: an exported atlas imports in Godot (lossless, mipmaps) in a 
   assert.equal(spawnSync('git', ['-C', REPO_ROOT, 'status', '--porcelain', '--', 'quadrillion-corn'], { encoding: 'utf8' }).stdout.trim(), '', 'no change in the game');
 });
 
-test('T-AST-PREVIEW: a packed icon drawn in a rendered reference session at half scale (the Corn draw scale) lands where and as large as the spec says, and its transparent margins leave the game\'s background unchanged', async () => {
+test('T-AST-PREVIEW: a packed icon drawn in a rendered reference session at half scale (asked: the scale Corn draws its icons at) and at the project\'s declared draw scale (omitted: the reference\'s 1) lands where and as large as the spec says, and its transparent margins leave the game\'s background unchanged', async () => {
   if (!fs.existsSync(path.join(home, 'assets', REF, 'sets', 'tool-icons'))) await flow(g);
   const sid = ok(await g.invoke('session.start', { project: REF, mode: 'step', include_dirty: true, runtime: 'native-rendered', viewport: '640x360' })).session; live.add(sid);
   ok(await g.invoke('time.advance', { session: sid, ticks: 5 }));
@@ -84,6 +84,8 @@ test('T-AST-PREVIEW: a packed icon drawn in a rendered reference session at half
     const r = ok(await g.invoke('asset.preview', { session: sid, project: REF, name: 'tool-icons', sprite, scale: 0.5, position: [300, 60] }));
     assert.equal(r.match, true, `${sprite}: measured ${r.measured} expected ${r.expected}`); assert.equal(r.margins_transparent, true, `${sprite}: ${r.changed_in_margin} margin pixels changed`);
   }
+  const d = ok(await g.invoke('asset.preview', { session: sid, project: REF, name: 'tool-icons', sprite: 'hand', position: [60, 60] }));
+  assert.deepEqual([d.scale, d.match, d.margins_transparent], [1, true, true], `the declared draw scale: measured ${d.measured} expected ${d.expected}`);
 });
 
 test('T-AST-CLI: the CLI inspects the pack and lists the store; the answers are the registry\'s', () => {

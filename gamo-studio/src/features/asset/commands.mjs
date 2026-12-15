@@ -10,9 +10,9 @@ import crypto from 'node:crypto';
 import { StudioError } from '../../core/errors.mjs';
 import { withMeta } from '../../registry/registry.mjs';
 import { describeArtifact } from '../../core/artifacts.mjs';
-import { REPO_ROOT } from '../../core/paths.mjs';
+import { REPO_ROOT, insideRepository } from '../../core/paths.mjs';
 import { decodePng, encodePng } from '../../core/png.mjs';
-import { alphaStats, paperBackground, margins, islands, fringe, gridRects, crop, dropIslands, checkCell, pack, safeMipLevels } from '../../core/assets.mjs';
+import { alphaStats, paperBackground, margins, islands, fringe, gridRects, crop, dropIslands, checkCell, pack, safeMipLevels, drawScaleFor } from '../../core/assets.mjs';
 import { studioHome, createRun, finishRun } from '../../workspace/home.mjs';
 
 const homeOf = (ctx) => ctx.home ?? studioHome();
@@ -51,9 +51,12 @@ const rel = (file, home) => (file.startsWith(home + path.sep) ? `<studio-home>/$
  */
 function store(home, project) {
   if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(project)) throw new StudioError('E_SCHEMA', `bad project ${project}`);
-  const rh = fs.realpathSync(home); const rr = fs.realpathSync(REPO_ROOT);
-  if (rh === rr || rh.startsWith(rr + path.sep)) throw new StudioError('E_PATH', 'the Studio home is inside the repository: asset stores are kept outside every game (GAMO_STUDIO_HOME)');
-  return path.join(home, 'assets', project);
+  // a home that does not exist yet is judged where it would be, then made (Step 15 delta R2: realpath of a missing
+  // home was an internal error)
+  if (insideRepository(home)) throw new StudioError('E_PATH', 'the Studio home is inside the repository: asset stores are kept outside every game (GAMO_STUDIO_HOME)');
+  fs.mkdirSync(home, { recursive: true });
+  // the project's store folder itself may not be a link out of the home (delta D9: a linked assets/<project> wrote outside)
+  return confined(home, path.join(home, 'assets', project));
 }
 /** Refuse a store path whose existing part leads outside the home through a link. */
 function confined(home, p) {
@@ -110,7 +113,7 @@ export function register(reg) {
     examples: [{ input: { project: 'quadrillion-corn', name: 'tool-icons', path: 'quadrillion-corn/assets/art/gridpack/02_tool_icons.png', license: 'owner-supplied', origin: 'QC_GridPack_v03.zip' } }],
   }, (inp, ctx) => {
     const home = homeOf(ctx); const f = sourceFile(inp.path, home); const bytes = fs.readFileSync(f); const h = sha(bytes); const img = decodePng(bytes);
-    writeOnce(path.join(store(home, inp.project), 'originals', `${h}.png`), bytes);
+    writeOnce(confined(home, path.join(store(home, inp.project), 'originals', `${h}.png`)), bytes);   // checked before writing (delta D9)
     const pf = path.join(setDir(home, inp.project, inp.name), 'provenance.json');
     const prov = fs.existsSync(pf) ? JSON.parse(fs.readFileSync(pf, 'utf8')) : { name: inp.name, project: inp.project, versions: [] };
     // the same bytes are the same version, also after a revert (A, B, A is v1 again: Step 15 review D11); a licence is
@@ -203,11 +206,17 @@ export function register(reg) {
     const valid = new Set([...report.accepted, ...report.rejected.map((r) => r.name)]);
     if (!slice.cells.every((c) => valid.has(c.name))) throw new StudioError('E_CHECK_FAILED', 'the validation does not cover every cell of the slice');
     const rejected = new Set(report.rejected.map((r) => r.name));
+    // each cell is the one sliced and validated: a cell file changed since is refused, never packed under the slice's
+    // hash (Step 15 delta D11)
+    for (const c of slice.cells) {
+      const f = path.join(dir, `v${v.version}`, 'cells', `${c.name}.png`);
+      if (!fs.existsSync(f) || sha(fs.readFileSync(f)) !== c.sha256) throw new StudioError('E_CHECK_FAILED', `cell ${c.name} changed after it was sliced: asset.slice and asset.validate again`, { cell: c.name });
+    }
     const use = slice.cells.filter((c) => inp.include_rejected || !rejected.has(c.name));
     if (!use.length) throw new StudioError('E_SCHEMA', 'no accepted cell to pack');
     const padding = inp.padding ?? 2; const extrude = inp.extrude ?? 0;
     const pages = pack(use.map((c) => ({ name: c.name, img: decodePng(fs.readFileSync(path.join(dir, `v${v.version}`, 'cells', `${c.name}.png`))) })), { padding, extrude, max_page: inp.max_page ?? 2048, power_of_two: inp.power_of_two ?? true });
-    const out = path.join(dir, `v${v.version}`, 'atlas'); fs.mkdirSync(out, { recursive: true });
+    const out = confined(home, path.join(dir, `v${v.version}`, 'atlas')); fs.mkdirSync(out, { recursive: true });   // checked before writing (delta D9)
     const sprites = {}; const pageInfo = [];
     for (const p of pages) {
       const png = encodePng(p.img); const file = path.join(out, `${inp.name}-${p.index}.png`);
@@ -215,14 +224,17 @@ export function register(reg) {
       writeOnce(file, png); pageInfo.push({ file: path.basename(file), sha256: sha(png), size: [p.width, p.height] });
       for (const s of p.sprites) { const c = slice.cells.find((x) => x.name === s.name); sprites[s.name] = { page: p.index, rect: s.rect, source: { sha256: v.sha256, rect: c.source_rect }, rejected: rejected.has(s.name) }; }
     }
-    const atlas = { set: inp.name, version: v.version, padding, extrude, max_page: inp.max_page ?? 2048, safe_mip_levels: safeMipLevels(padding, extrude), pages: pageInfo, sprites };
+    // pages of an earlier pack that this one no longer has are removed: an atlas folder holds its atlas only (delta D11)
+    const keep = new Set(pageInfo.map((p) => p.file));
+    for (const f of fs.readdirSync(out)) if (/\.png$/.test(f) && !keep.has(f)) { fs.chmodSync(path.join(out, f), 0o644); fs.unlinkSync(path.join(out, f)); }
+    const atlas = { set: inp.name, version: v.version, slice_sha256: sliceSha, padding, extrude, max_page: inp.max_page ?? 2048, safe_mip_levels: safeMipLevels(padding, extrude), pages: pageInfo, sprites };
     const h = writeJson(path.join(out, 'atlas.json'), atlas);
     return { pages: pageInfo, sprites, atlas_sha256: h, safe_mip_levels: atlas.safe_mip_levels, excluded: slice.cells.filter((c) => !use.includes(c)).map((c) => c.name) };
   });
 
-  reg.register({ ...common, id: 'asset.export', version: '1.0.0', summary: 'Export a packed atlas with Godot import settings into Studio\'s folder and import it with Godot in a scratch project as proof; never into a game\'s folder',
+  reg.register({ ...common, id: 'asset.export', version: '2.0.0', summary: 'Export a packed atlas with Godot import settings into Studio\'s folder and import it with Godot in a scratch project as proof; never into a game\'s folder',
     side_effect: 'capture', timeout_ms: 300000, cancellable: false, idempotent: true, errors: [...common.errors, 'E_RUNTIME'],
-    input: obj({ project: PROJECT, name: NAME, version: { type: 'integer', minimum: 1, 'x-unit': 'versions' }, mipmaps: { type: 'boolean' }, filter: { enum: ['linear', 'nearest'] } }, ['project', 'name']),
+    input: obj({ project: PROJECT, name: NAME, version: { type: 'integer', minimum: 1, 'x-unit': 'versions' }, mipmaps: { type: 'boolean' } }, ['project', 'name']),   // `filter` is drawing state (CanvasItem), not import: it did nothing and was removed (delta D11)
     output: { type: 'object', required: ['dir', 'imported'], properties: { dir: { type: 'string' }, imported: { type: 'boolean' }, files: { type: 'array', items: { type: 'object' } }, import_log: { type: 'string' } } },
     examples: [{ input: { project: 'quadrillion-corn', name: 'tool-icons', mipmaps: true } }],
   }, async (inp, ctx) => {
@@ -245,7 +257,7 @@ export function register(reg) {
     const importedDir = path.join(proj, '.godot', 'imported');
     const imported = imp.ok && fs.existsSync(importedDir) && atlas.pages.every((p) => fs.readdirSync(importedDir).some((f) => f.startsWith(p.file) && f.endsWith('.ctex')));
     if (!imported) throw new StudioError('E_RUNTIME', `Godot did not import the atlas: ${imp.first_error ?? `exit ${imp.exit_code}`}`, { log: rel(imp.log, home) });
-    return withMeta({ dir: rel(out, home), imported, files, import_log: rel(imp.log, home), filter: inp.filter ?? 'linear', mipmaps: mip }, { run: run.id, artifacts: files.map((f) => describeArtifact(path.join(out, f.file), { runDir: run.dir, runId: run.id, kind: 'atlas' })) });
+    return withMeta({ dir: rel(out, home), imported, files, import_log: rel(imp.log, home), mipmaps: mip }, { run: run.id, artifacts: files.map((f) => describeArtifact(path.join(out, f.file), { runDir: run.dir, runId: run.id, kind: 'atlas' })) });
     } finally { finishRun(run.dir); }   // finished whatever happened (Step 15 review D10)
   });
 
@@ -262,14 +274,16 @@ export function register(reg) {
     if (!s) throw new StudioError('E_SCHEMA', `the atlas has no sprite ${inp.sprite}`);
     const cell = decodePng(fs.readFileSync(path.join(dir, `v${v.version}`, 'cells', `${inp.sprite}.png`))); const m = margins(cell, [0, 0, cell.w, cell.h]);
     if (!m) throw new StudioError('E_SCHEMA', `sprite ${inp.sprite} is empty`);
-    const scale = inp.scale ?? projectSpec(inp.project)?.draw_scale ?? 1; const at = inp.position ?? [300, 60];
+    const scale = drawScaleFor(inp.scale, projectSpec(inp.project)); const at = inp.position ?? [300, 60];
     const shot = async () => { const e = await ctx.invoke('capture.screenshot', { session: inp.session, scenario: `asset preview ${inp.name} ${inp.sprite}` }); if (!e.ok) throw new StudioError(e.error.code, `capture: ${e.error.message}`, e.error.details); return e.result; };
     const port = ctx.sessions; const runDir = port.runDir(inp.session);
     const before = await shot();
     const page = path.join(dir, `v${v.version}`, 'atlas', atlas.pages[s.page].file);
-    const r = await port.request(inp.session, 'preview.sprite', { file: page, region: s.rect, scale, position: at, mipmaps: inp.mipmaps ?? true }, { mutation: true });
-    const pv = r.result ?? r;
-    const after = await shot(); await port.request(inp.session, 'preview.clear', {}, { mutation: true });
+    let pv; let after;
+    try {
+      const r = await port.request(inp.session, 'preview.sprite', { file: page, region: s.rect, scale, position: at, mipmaps: inp.mipmaps ?? true }, { mutation: true });
+      pv = r.result ?? r; after = await shot();
+    } finally { await port.request(inp.session, 'preview.clear', {}, { mutation: true }).catch(() => {}); }   // never left on screen (delta D5)
     const A = decodePng(fs.readFileSync(path.join(runDir, before.path))); const B = decodePng(fs.readFileSync(path.join(runDir, after.path)));
     const st = pv.stretch[0]; const [dx, dy, dw, dh] = pv.drawn_rect;
     // where the content must be: the ASKED position (canvas) and the content's offset and size in the cell, times the
@@ -302,7 +316,9 @@ export function register(reg) {
       if (!fs.existsSync(path.join(d, name, 'provenance.json'))) return { name, status: 'unusable', reason: 'no provenance.json', versions: [] };
       const prov = readJson(path.join(d, name, 'provenance.json'), name);
       return { name, status: 'ok', current: prov.current ?? prov.versions.at(-1)?.version ?? null, versions: prov.versions.map((v) => { const vd = path.join(d, name, `v${v.version}`); const rep = fs.existsSync(path.join(vd, 'report.json')) ? JSON.parse(fs.readFileSync(path.join(vd, 'report.json'), 'utf8')) : null;
-        return { version: v.version, sha256: v.sha256, license: v.license, origin: v.origin, source: v.source, sliced: fs.existsSync(path.join(vd, 'slice.json')), accepted: rep?.accepted.length ?? null, rejected: rep?.rejected.length ?? null, packed: fs.existsSync(path.join(vd, 'atlas', 'atlas.json')) }; }) };
+        return { version: v.version, sha256: v.sha256, license: v.license, origin: v.origin, source: v.source, sliced: fs.existsSync(path.join(vd, 'slice.json')), accepted: rep?.accepted.length ?? null, rejected: rep?.rejected.length ?? null, packed: fs.existsSync(path.join(vd, 'atlas', 'atlas.json')),
+          // an atlas packed from an earlier slice is stale: the cells were sliced again since (delta D1 remainder)
+          atlas: !fs.existsSync(path.join(vd, 'atlas', 'atlas.json')) ? null : (() => { const at = JSON.parse(fs.readFileSync(path.join(vd, 'atlas', 'atlas.json'), 'utf8')); const cur = fs.existsSync(path.join(vd, 'slice.json')) ? sha(fs.readFileSync(path.join(vd, 'slice.json'))) : null; return at.slice_sha256 && at.slice_sha256 === cur ? 'current' : 'stale'; })() }; }) };
     }) };
   });
 }

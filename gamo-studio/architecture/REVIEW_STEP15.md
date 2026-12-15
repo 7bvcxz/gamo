@@ -29,6 +29,32 @@ Runs: `step15/fix15_run1.log`, `step15/fix15_run2.log`. Mutations:
 The "baked shadow/soil exclusion" item stays tag-based: an import records `baked-shadow` and `baked-soil` tags,
 and nothing measures a baked shadow from pixels. This is stated as a capability gap in ASSETS.md §6.
 
+## Delta re-check (same reviewer, at `e8f8d7d7`)
+
+Report: `~/Workspace/gamo-studio-artifacts/step15/delta/DELTA.md` (SHA-256 `74be9e66c41b57531301667a00d09ef5d4ae863fc7d8aef211855cd1173029dd`).
+- **Met:** D1 (the high finding), D3, D4, D5, D6, D7, D8 and D10.
+- **Partly met:** D2, D9 and D11.
+- New: R1 (medium), R2 (low to medium), R3 and R4 (low).
+- Verdict: **met after listed non-blocking corrections**.
+
+| Finding | Correction | Test |
+|---|---|---|
+| R1 halos 3 px and thicker missed | the halo is found by walking inward from the edge through the light run, up to `halo_depth` (default 6) | unit T-AST-R-HALO-DEPTH (rims 1–4 px; a clean white body and one with a deep mark are not halos) |
+| D9 linked `originals/`, atlas and project folders written through; the CLI's log in a repository home | every store path is confined before writing; the CLI skips its command log and refuses its grant log in a home inside the repository (`insideRepository`) | T-AST-R-DELTA, unit T-AST-R-LOG-HOME |
+| R2 a home not made yet: internal error | judged where it would be (`realResolve`), refused inside the repository, else made | T-AST-R-DELTA |
+| D2 the anchor-y mutation survived | a test with feet 4 px above the line | unit T-AST-R-DIAGONAL-FEET |
+| R3 diagonal crossings | paired across the edge straight or diagonally | unit T-AST-R-DIAGONAL-FEET |
+| R4 a stride rejected on anchor x | the feet's x is the middle of the lowest quarter's span (both legs) | unit T-AST-R-DIAGONAL-FEET (a raised foot passes, a shifted body does not) |
+| D11 changed cells packed; stale pages; `filter` | cells re-hashed against `slice.json`; pages of an earlier pack removed; `filter` removed (export 2.0.0) | T-AST-R-DELTA |
+| D1 remainder: the old atlas listed as packed | `atlas.json` names its slice; `asset.list` says `current` or `stale` | T-AST-R-DELTA |
+| D5 the default draw scale untested; the preview left on a failed screenshot | `drawScaleFor` (core) is tested with Corn's 0.5; the preview is cleared in a `finally`; T-AST-PREVIEW also previews at the reference's declared scale, and its title says what it does | unit T-AST-R-DRAW-SCALE, T-AST-PREVIEW |
+| ASSETS.md §6 gaps | separate-set atlases, the descriptive spec fields and the removed `filter` are stated | — |
+
+Each correction was removed in turn: 12 of 13 caught (`step15/delta/mutations_delta.txt`). The survivor
+(the project folder no longer confined in `store`) is redundant. Every write path below it is confined on
+its own, so a linked project folder is still refused before anything is written (T-AST-R-DELTA).
+Runs: `step15/delta/fix15d_run1-3.log`.
+
 ## Appended: the reviewer's report (unedited)
 
 # Independent QA review — GAMO Studio Step 15 (#211) Asset Studio, commit `bda56b92`
@@ -154,3 +180,127 @@ The core works: real-alpha icon sets import, slice, validate, pack reproducibly,
 STEP 15 ACCEPTANCE NOT MET
 
 SHA-256 of the report file: `051ed5e96660859859305540058f2528adbaa37f6270dcabef810c0c7489f106` (archive `~/Workspace/gamo-studio-artifacts/step15/review/rev15-report.md`).
+
+## Appended: the delta re-check report (unedited)
+
+# Step 15 (#211) delta re-check — corrected code at `e8f8d7d7`
+
+Reviewer: the same independent agent that wrote the original review (`bda56b92`); I did not write the corrections.
+
+## Setup
+
+- **Worktree:** `wt/` (detached at `e8f8d7d7`), with `node_modules` linked from `gamo-studio-wt`.
+- **Directories:** `GAMO_STUDIO_HOME=…/step15-delta/home`, `GAMO_STUDIO_TEST_TMP=…/step15-delta/tmp`.
+- **Probes:** `probe/` holds my original probes, repointed; `probe10.mjs` to `probe13.mjs` are new.
+- **Logs:** `out/`.
+- **Host:** load 0.7 → 6.2 during the work; swap 8191/8191 MB full; 8.7–12.2 GB available before every suite. No failure below depends on timing.
+- **Changes after the regression commit:** `e6263a12..e8f8d7d7` touches documentation only. The Step 15 corrections are in `a33f064e` and `e6d4ef4e`.
+
+## Suites (`out/base.log`, `out/unit-all.log`)
+
+| Suite | Result |
+|---|---|
+| `assets15` (unit) | 5/5 |
+| `assets15r` (unit) | 4/4 |
+| `asset15` (integration) | 5/5 |
+| `asset15r` (integration) | 6/6 |
+| full unit suite | 159/159 |
+
+- I did not rerun the full integration suite. The designer's `regress_e6263a12.log` shows 193/193, and the only later commit changes documentation.
+- Outside the asset feature, the asset core is used only by Step 16 animation, and only for `crop`, which is unchanged. I found nothing else broken; the regressions listed under "New findings" are inside the asset feature itself.
+
+## Each original finding
+
+| Finding | Verdict | My evidence |
+|---|---|---|
+| **D1 (high)** re-slice packs unvalidated cells | **MET** | P1: pack after a re-slice gives `E_CHECK_FAILED "sliced again after the last validation"`; the old a/b/c cells are removed. Mutation N2 (stale-report check removed) is caught by T-AST-R-STALE. Remainder (low): the old `atlas.json` still names a/b/c, and `asset.list` still says `packed:true, accepted:3` for a slice that is now x/y/z and unvalidated (`probe10.log`). |
+| D2 `size` and anchor x not checked | **PARTLY** | P2: 64×64 cells against `icon128` → `size`. P3: feet at x 10 against anchor 16 → `anchor`. Mutation M2b (x check removed) is caught. **My original M2, the anchor-y check removed (`assets.mjs:136`), still survives the unit and integration suites** (`out/mut-M2a-no-anchor-y.log`), although the Resolution table says every surviving mutation now fails. |
+| D3 overlap rejects good sheets | **MET** | P4: the reference beacon with `cell: beacon` → both frames accepted. P14 → both accepted. A tile cell with `fills_cell` and `opaque` → accepted. Motorio's real `snow_4.png` passes as a tile (T-AST-R-TILE). A tile sheet *without* `fills_cell` is still rejected, which is correct now that the spec states it. |
+| D4 `dropIslands` erases body pixels | **MET** | P20: the L-shaped spark is dropped (25 px) and the body keeps all 320 px. Mutation M5 is caught. |
+| D5 preview "where" is self-referential | **MET** (low remainder) | Mutation M1 (drawn at 20,200) is caught by T-AST-PREVIEW and T-AST-R-PREVIEW ("measured 23,205 expected 304,65"). Live previews: match and margins at 640×360, 1280×720 and 640×480, at scales 0.5, 1 and 2, with one exception: scale 2 in 1280×720 reports `margins_transparent:false` (21 px). That case runs at 4× magnification against the fixed 1.5 px tolerance (`commands.mjs` `inContent`); the tolerance is unchanged since `bda56b92`, so it is not a regression. Not fixed: the `draw_scale` default is untested (mutation N4, `scale = inp.scale ?? 3`, **survives**); `preview.clear` is still not sent if the second screenshot throws; T-AST-PREVIEW's title still calls 0.5 "the Corn draw scale". |
+| D6 fringe rejects clean light sprites | **MET, with a regression** | P13: a clean white body is accepted; snow_4 fringe goes 1 → 0. Mutation N1 (the old rule) is caught. **New defect R1 below:** halos 3 px or thicker are no longer detected. |
+| D7 manifest rects | **MET** | P10: negative, missing, fractional and 0×0 rects, and a 0×5 input rect, all give `E_SCHEMA`. P15: duplicate ids → `E_SCHEMA "two cells are named dup"`. |
+| D8 inspect reads outside the image | **MET** | CLI `asset.inspect` with rect 16384² → `E_SCHEMA "runs off the 512x384 image"` in 14 ms. |
+| D9 writes leave the home | **PARTLY** | Fixed: a linked `sets/<name>` folder is refused (P11), and nothing is written through it. Not fixed (`probe10.log`): (L1) a linked `assets/<p>/originals` → `asset.import` succeeds and the original is written outside the home; (L2) a linked `sets/<n>/v1/atlas` → `asset.pack` writes `al-0.png` and `atlas.json` outside; (L3) a linked `assets/<p>` → the import is refused with `E_PATH`, but only *after* the original has been written outside. ASSETS.md says "no folder of a store may lead outside the home through a link". An in-repository home is refused by the asset commands, but the CLI's command log still creates `<home>/logs/commands.ndjson` inside the game folder (I did this in my disposable worktree and removed it). |
+| D10 failed export leaves an unfinished run | **MET** | CLI `asset.export` without the daemon → `E_UNSUPPORTED`, and no run is created (0 → 0). The failed-import path is covered by T-AST-R-SLICE-EXPORT. |
+| D11 provenance details | **PARTLY** | Fixed: a `"  "` licence → `E_SCHEMA`; the same bytes under another licence → `E_CHECK_FAILED` naming CC0; A→B→A is v1 again with only 2 versions recorded (P6–P8). Mutation M7 is caught. Not fixed (low): a cell changed after validation is still packed under the original's hash (P17, `probe10.log`); re-packing to fewer pages leaves `pages-1.png` (P16); `filter` is still accepted and has no effect. |
+| Mutation M3 (lossy export) | **caught** | T-AST-R-SLICE-EXPORT: "lossless". Live `.ctex`: 10 mipmaps vs 0, lossless (`probe4.log`). |
+| Mutation M6 (path guard removed) | **caught** | T-AST-R-RECTS-PATHS: "expected a refusal". |
+| Baked shadow/soil exclusion | **PARTLY: a documented gap** | Unchanged (probe9: shadow counted into `body_height` and `anchor`). It is now stated in ASSETS.md §6 as tag-only, which the Step-00 contract allows as a documented gap. |
+| Separate sprites packed into one atlas; density/camera/light unused; preview renders the PNG, not the imported `.ctex` | **unchanged** | Not addressed and not documented as gaps. |
+
+Real-data checks still hold:
+- Corn's real paper sheet through the CLI: 16/16 rejected (`opaque_background, margin, overlap`); pack refused; source sha256 `61b172cd…` unchanged.
+- The tool-icon atlas page `40718e28…` is the same as at `bda56b92`.
+- `git status` of the worktree was clean of game changes after every run.
+
+## New findings in the corrections
+
+**R1 — MEDIUM — the halo check no longer sees a halo 3 px thick or more** (`assets.mjs:78-83`).
+- A light edge pixel counts as halo only if a darker opaque pixel lies within 2 px.
+- `probe11.log`, a red body inside a paper-white rim:
+
+  | Rim thickness | Fringe | Verdict |
+  |---|---|---|
+  | 1 px | 1.0 | rejected |
+  | 2 px | 1.0 | rejected |
+  | 3 px | 0 | **accepted** |
+  | 4 px | 0 | **accepted** |
+
+- At `bda56b92` every one of these was rejected.
+- A real-alpha cut-out with a 3 px paper matte, one of the named "known bad" classes, now passes validation.
+- The tests cover only a 1 px rim (T-AST-BAD, T-AST-R-FRINGE).
+
+**R2 — LOW/MEDIUM — asset commands fail on a Studio home that does not exist yet.**
+- `store()` calls `fs.realpathSync(home)` (`commands.mjs` `store`).
+- On a not-yet-created home, the in-process CLI and the bare registry answer `E_INTERNAL "ENOENT … lstat"` for `asset.import` and `asset.list` (with `--no-log`, `asset.list` too). At `bda56b92`, `asset.list` returned `{sets: []}` and `asset.import` created the store.
+- A Gateway creates the home first, so daemon calls work (`probe13.log`).
+- An in-repository home that does not exist gives the same `E_INTERNAL` instead of `E_PATH`.
+
+**R3 — LOW — overlap misses a diagonal crossing.**
+- Only orthogonal neighbours across the edge are paired.
+- A 1 px diagonal line running from cell A into cell B is accepted on both sides. A 2 px one is caught (`probe11.log`).
+
+**R4 — LOW (design) — the default anchor x rejects ordinary walk frames.**
+- With the default `anchor_axes: 'xy'`, feet x is the centre of the lowest 6% band, which in a stride is the planted foot.
+- A centred body with one foot raised is rejected as `anchor` (`probe11.log`).
+- `anchor_axes: 'y'` is the opt-out. A character spec should choose it deliberately, or the band should be taken over both feet.
+
+## Corrections before closure (none of them reopens the high finding)
+
+1. **R1:** find the halo along the inward direction (or within a configurable depth), and add a 3–4 px rim to the tests.
+2. **D9:** confine `originals/`, `v<n>/atlas` and every store path, and check before writing, not after.
+3. **R2:** create (or refuse cleanly) a missing home before `realpathSync`.
+4. **Tests:** add a test that rejects feet off the anchor's y (mutation M2a), and one that uses the `draw_scale` default (N4).
+5. **Low items:**
+   - invalidate or flag the atlas on a re-slice (`asset.list` shows `packed` for an unvalidated slice);
+   - re-hash cells against `slice.json` before pack (P17);
+   - remove stale pages (P16);
+   - send `preview.clear` in a `finally`;
+   - drop or implement `filter`;
+   - fix T-AST-PREVIEW's title;
+   - pair diagonal crossings (R3);
+   - choose an anchor-x rule for walk frames (R4);
+   - document the separate-sprite and density/camera/light gaps in ASSETS.md §6.
+
+## Mutations rerun (`out/mut-*.log`; each applied in my worktree and reverted)
+
+- **Caught:**
+  - M1 preview drawn elsewhere
+  - M2b anchor x removed
+  - M3 export lossy, no mipmaps
+  - M5 slice ignores island removal
+  - M6 path guard removed
+  - M7 a changed source is never a new version
+  - N1 old fringe rule
+  - N2 pack ignores a stale report
+  - N3 set folder not confined
+- **Survived:**
+  - M2a anchor y removed (my original M2)
+  - N4 preview ignores the project's `draw_scale`
+
+Isolation: I wrote nothing in `gamo-studio-wt`, made no commits, pushes or comments, and sent no messages to other sessions. Every session I started was stopped. I launched no Godot processes by hand; the test runtime launched them.
+
+MET AFTER LISTED NON-BLOCKING CORRECTIONS
+
+SHA-256 of the report file: `74be9e66c41b57531301667a00d09ef5d4ae863fc7d8aef211855cd1173029dd` (archive `~/Workspace/gamo-studio-artifacts/step15/delta/DELTA.md`).

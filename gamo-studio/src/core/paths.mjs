@@ -27,6 +27,12 @@ export function realResolve(p, base = process.cwd()) {
   return path.join(real, ...tail);
 }
 
+/** Whether `p` (existing or not, links resolved) lies inside the repository: a Studio home never may (Step 15 delta D9). */
+export function insideRepository(p) {
+  const r = realResolve(p); const rr = fs.realpathSync(REPO_ROOT);
+  return r === rr || r.startsWith(rr + path.sep);
+}
+
 /** Resolve `p` and require it to lie inside one of `roots` (after symlink resolution). */
 /** A path inside the Studio home as `<studio-home>/…` (answers never carry the machine's home folder; Step 11 review M-4). */
 export function homeRelative(p, home) {

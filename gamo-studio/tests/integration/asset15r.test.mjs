@@ -116,3 +116,44 @@ test('T-AST-R-TILE (D3, D6): Motorio\'s real opaque snow tile (read-only) is rej
   assert.deepEqual([asTile.accepted, asTile.rejected], [['snow'], []], JSON.stringify(asTile.rejected));
   assert.equal(Buffer.compare(before, fs.readFileSync(path.join(REPO_ROOT, SNOW))), 0, 'the game\'s file is unchanged');
 });
+
+test('T-AST-R-DELTA (Step 15 delta R2, D9, D11): a home not made yet is made (inside the repository: refused, not made); linked originals, project and atlas folders are refused before anything is written outside; a cell changed after validation is not packed; a smaller pack leaves no old page; an atlas of an earlier slice is listed stale', async () => {
+  const FLAG = path.join(REPO_ROOT, 'gamo-studio', 'reference', 'sandbox', 'assets', 'flag.png'); const reg = buildRegistry();
+  const imp = (h, name) => reg.invoke('asset.import', { project: REF, name, path: FLAG, license: 'test fixture' }, { home: h });
+  // R2: a home that does not exist yet
+  const fresh = path.join(tmp('gs-a15r-fresh-'), 'not-yet'); ok(await imp(fresh, 'fresh')); assert.ok(fs.existsSync(path.join(fresh, 'assets', REF, 'sets', 'fresh')));
+  assert.deepEqual(ok(await reg.invoke('asset.list', { project: REF }, { home: path.join(tmp('gs-a15r-fresh2-'), 'none') })).sets, []);
+  const inRepo = path.join(REPO_ROOT, 'gamo-studio', 'no-such-home'); err(await reg.invoke('asset.list', { project: REF }, { home: inRepo }), 'E_PATH');
+  assert.equal(fs.existsSync(inRepo), false, 'a home inside the repository is not made');
+  // D9: linked originals (L1) and a linked project folder (L3): refused, nothing written outside
+  for (const sub of ['originals', null]) {
+    const h = tmp('gs-a15r-link-'); const out = tmp('gs-a15r-out-'); fs.mkdirSync(path.join(h, 'assets', REF), { recursive: true });
+    if (sub) fs.symlinkSync(out, path.join(h, 'assets', REF, sub)); else { fs.rmdirSync(path.join(h, 'assets', REF)); fs.symlinkSync(out, path.join(h, 'assets', REF)); }
+    err(await imp(h, 'linked'), 'E_PATH'); assert.deepEqual(fs.readdirSync(out), [], `nothing written through a linked ${sub ?? 'project folder'}`);
+  }
+  // D9 (L2): a linked atlas folder: the pack is refused and writes nothing outside
+  const f = png('pk.png', three);
+  ok(await g.invoke('asset.import', { project: REF, name: 'pk', path: f, license: 'test fixture' }));
+  ok(await g.invoke('asset.slice', { project: REF, name: 'pk', grid: { cols: 3, rows: 1, cell: [32, 32] }, names: ['a', 'b', 'c'] }));
+  ok(await g.invoke('asset.validate', { project: REF, name: 'pk', spec: { min_margin: 2 } }));
+  const v1 = path.join(home, 'assets', REF, 'sets', 'pk', 'v1'); const out = tmp('gs-a15r-atlas-'); fs.symlinkSync(out, path.join(v1, 'atlas'));
+  err(await g.invoke('asset.pack', { project: REF, name: 'pk' }), 'E_PATH'); assert.deepEqual(fs.readdirSync(out), []); fs.unlinkSync(path.join(v1, 'atlas'));
+  // D11: three pages, then one — the old pages go
+  const many = ok(await g.invoke('asset.pack', { project: REF, name: 'pk', max_page: 64, padding: 20, power_of_two: false }));   // 52 px a sprite: one a page
+  const one = ok(await g.invoke('asset.pack', { project: REF, name: 'pk' }));
+  assert.ok(many.pages.length > one.pages.length, `${many.pages.length} pages, then ${one.pages.length}`);
+  assert.deepEqual(fs.readdirSync(path.join(v1, 'atlas')).filter((x) => x.endsWith('.png')).sort(), one.pages.map((p) => p.file).sort(), 'no page of the earlier pack is left');
+  const state = async () => ok(await g.invoke('asset.list', { project: REF })).sets.find((x) => x.name === 'pk').versions[0].atlas;
+  assert.equal(await state(), 'current');
+  // D11: a cell changed after validation is not packed under the slice's hash
+  const cell = path.join(v1, 'cells', 'a.png'); fs.chmodSync(cell, 0o644); const b = fs.readFileSync(cell); b[b.length - 20] ^= 0xff; fs.writeFileSync(cell, b);
+  assert.match(err(await g.invoke('asset.pack', { project: REF, name: 'pk' }), 'E_CHECK_FAILED').message, /cell a changed after it was sliced/);
+  // the same slice again (the same cells, a byte-identical slice.json): the atlas is still the current one
+  ok(await g.invoke('asset.slice', { project: REF, name: 'pk', grid: { cols: 3, rows: 1, cell: [32, 32] }, names: ['a', 'b', 'c'] }));
+  assert.equal(await state(), 'current');
+  // another slice made after the pack: the atlas is listed stale
+  ok(await g.invoke('asset.slice', { project: REF, name: 'pk', grid: { cols: 3, rows: 1, cell: [32, 32] }, names: ['x', 'y', 'z'] }));
+  assert.equal(await state(), 'stale');
+  // asset.export takes no `filter` (it did nothing)
+  assert.equal((await g.invoke('asset.export', { project: REF, name: 'pk', filter: 'nearest' })).error?.code, 'E_SCHEMA');
+});

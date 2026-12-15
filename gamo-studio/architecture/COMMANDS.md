@@ -209,7 +209,7 @@ Errors: `E_SESSION`.
 
 ## assets
 
-### `asset.export` (v1.0.0)
+### `asset.export` (v2.0.0)
 
 Export a packed atlas with Godot import settings into Studio's folder and import it with Godot in a scratch project as proof; never into a game's folder.
 
@@ -221,7 +221,6 @@ side effect **capture** · timeout 300000 ms · idempotent
 | `--name` | string | yes | an asset set name |
 | `--version` | integer [versions] |  |  |
 | `--mipmaps` | boolean |  |  |
-| `--filter` | "linear" \| "nearest" |  |  |
 
 Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`, `E_RUNTIME`.
 
