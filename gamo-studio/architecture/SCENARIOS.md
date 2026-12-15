@@ -89,11 +89,13 @@ past reports (`<home>/scenarios/<project>/runs/`).
 ## 5. Failures leave a package; the package reproduces them
 
 A failing run (or any run, with `replay: always`) leaves `<home>/scenarios/<project>/packages/<run>/`:
-the scenario, the replay and its start checkpoint, a checkpoint of the failure, a picture if rendered,
-and `package.json` with every file's hash. `scenario.reproduce` checks the hashes and puts the replay back
-in the store. It plays the replay from its start in a new session and checks the scenario's state and
-entity assertions again. **Reproduced** means the play equals the recorded run tick for tick and every verdict is
-the same.
+the scenario, the run's report (its verdicts, end and state hash), the replay and its start checkpoint, a
+checkpoint of the failure (or why it could not be taken), a picture if rendered, and `package.json` with
+every file's hash. A package is self-contained: `scenario.reproduce` reads nothing from the home's run
+records. It checks the hashes and puts the replay back in the store. It plays the replay from its start in a new session and checks the scenario's state and
+entity assertions again. **Reproduced** means the play equals the recorded run tick for tick **and** every verdict is
+the same: the same verdict from a different play is not a reproduction (T-SCN-REGRESSION: with the player
+1 px/s faster, the exit still fails, the play diverges at once, and the answer is `reproduced: false`).
 
 T-SCN-REGRESSION injects a regression into the game's data (the exit costs 4 coins; `content.apply`), and
 the completion scenario fails. Its package reproduces the failure. After the fix (`content.revert`) the

@@ -168,7 +168,10 @@ test('T-WEB-PACKDIFF: the QA pack differs from a release export of the same sess
   assert.equal(d.ok, true, JSON.stringify(d.problems)); assert.ok(d.allowed.includes('project.binary: run/main_loop_type')); assert.ok(d.allowed.includes('class cache: + GamoStudioRunner'));
   // control: a QA project whose game file was changed must fail the comparison
   const qa2 = path.join(run.dir, 'qa2'); makeQaProject(copy, qa2, { runnerFile: RUNNER, adapterFile: path.join(STUDIO_ROOT, 'reference', 'adapter', 'adapter.gd') });
-  const pg = path.join(qa2, 'scripts', 'player.gd'); fs.writeFileSync(pg, fs.readFileSync(pg, 'utf8').replace('const SPEED := 180.0', 'const SPEED := 181.0'));   // a code change (comments do not survive the binary token export)
+  // a code change (comments do not survive the binary token export); the edit must really happen: a replace that matches
+  // nothing changes nothing, and the control then passes for the wrong reason (Step 17 turned this constant into data)
+  const pg = path.join(qa2, 'scripts', 'player.gd'); const src = fs.readFileSync(pg, 'utf8'); const changed = src.replace('var speed := 180.0', 'var speed := 181.0');
+  assert.notEqual(changed, src, 'the control edit applies'); fs.writeFileSync(pg, changed);
   assert.ok((await importProject(run, qa2)).ok); const bad = await exportWeb(run, qa2, path.join(run.dir, 'qa2web')); assert.ok(bad.ok);
   const d2 = packDiff(bad.pck, rel.pck); assert.equal(d2.ok, false); assert.ok(d2.problems.some((p) => p.includes('scripts/player.gd')), JSON.stringify(d2.problems));
 });

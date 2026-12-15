@@ -53,7 +53,10 @@ test('T-SCN-LIBRARY: every reference scenario passes with its label — the same
     'rare-reward-forced': ['fixture-assisted', false], 'save-mid-action': ['headless-simulation', true], 'locked-gate': ['headless-simulation', true], 'automation-stress': ['headless-simulation', true], completion: ['headless-simulation', true], 'content-valid': ['synthetic-unit', false] });
   const nat = ok(await g.invoke('scenario.run', { project: REF, id: 'movement-collision', runtime: 'native-rendered', mode: 'engine-fixed-step', speed: '1' })).runs[0];
   const acc = ok(await g.invoke('scenario.run', { project: REF, id: 'movement-collision', runtime: 'native-rendered', mode: 'engine-fixed-step', speed: '20' })).runs[0];
-  assert.deepEqual([nat.provenance.label, acc.provenance.label], ['natural', 'accelerated-natural']);
+  // stepped while rendered: the label comes from the clock as it ran (stepped), never from a declaration
+  const stp = ok(await g.invoke('scenario.run', { project: REF, id: 'movement-collision', runtime: 'native-rendered', mode: 'step' })).runs[0];
+  assert.deepEqual([nat.provenance.label, acc.provenance.label, stp.provenance.label], ['natural', 'accelerated-natural', 'accelerated-natural']);
+  assert.match(stp.provenance.reasons.join(' '), /stepped/); assert.equal(stp.state_hash, runs['movement-collision'].state_hash);
   assert.deepEqual([nat.pass, nat.state_hash], [acc.pass, runs['movement-collision'].state_hash], 'the same game at 1x, at 20x and stepped');
 });
 
@@ -88,10 +91,20 @@ test('T-SCN-REGRESSION: a regression injected into the game (the exit costs 4 co
     assert.deepEqual([bad.pass, bad.end.reason], [false, 'max_ticks']); assert.ok(bad.assertions.some((a) => !a.ok && a.assertion.event === 'exit'));
     const pkg = path.join(home, bad.package); const man = JSON.parse(fs.readFileSync(path.join(pkg, 'package.json'), 'utf8'));
     // the failure checkpoint is kept, or the reason it could not be taken (here: the player stands in the exit, an area contact a checkpoint refuses)
-    assert.ok(man.files.replay && (man.files.failure || man.files.failure_refused), `the package keeps the replay and the failure checkpoint or why not: ${JSON.stringify(man.files)}`);
+    assert.ok(man.files.replay && man.files.report && (man.files.failure || man.files.failure_refused), `the package keeps the replay, the report and the failure checkpoint or why not: ${JSON.stringify(man.files)}`);
+    // the package alone is the source: the home's own run record is moved away while it reproduces
+    const runRec = path.join(home, 'scenarios', REF, 'runs', `${bad.run}.json`); fs.renameSync(runRec, `${runRec}.away`);
     const rep = ok(await g.invoke('scenario.reproduce', { project: REF, run: bad.run }));
+    fs.renameSync(`${runRec}.away`, runRec);
     assert.deepEqual([rep.reproduced, rep.equal], [true, true], 'the failure reproduced from the package');
-    ok(await g.invoke('content.revert', { project: REF, transaction: tx.transaction, expected_revision: tx.new_revision }, AUTH));
+    // the same verdict from a different play is not a reproduction: the player one pixel a second faster, the exit still at 4
+    const tx2 = ok(await g.invoke('content.apply', { project: REF, changes: [{ path: '/player/speed_px_s', value: 181 }], expected_revision: tx.new_revision, reason: 'a second change, the verdict unchanged' }, AUTH));
+    const other = ok(await g.invoke('scenario.reproduce', { project: REF, run: bad.run }));
+    assert.deepEqual(other.assertions.map((a) => a.ok), other.recorded.map((c) => c.ok), 'the same verdict as recorded');
+    assert.deepEqual([other.reproduced, other.equal], [false, false], 'a different play with the same verdict is not the failure reproduced');
+    assert.ok(Number(other.first_divergence?.tick) <= 3, `it diverges where the player first moves: ${JSON.stringify(other.first_divergence)}`);
+    const rv2 = ok(await g.invoke('content.revert', { project: REF, transaction: tx2.transaction, expected_revision: tx2.new_revision }, AUTH));
+    ok(await g.invoke('content.revert', { project: REF, transaction: tx.transaction, expected_revision: rv2.new_revision }, AUTH));
     assert.equal(ok(await g.invoke('scenario.run', { project: REF, id: 'completion' })).runs[0].pass, true, 'fixed');
     const after2 = ok(await g.invoke('scenario.reproduce', { project: REF, run: bad.run }));
     assert.equal(after2.reproduced, false, 'the old failure no longer happens'); assert.equal(after2.equal, false);

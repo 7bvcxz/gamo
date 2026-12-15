@@ -20,14 +20,24 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
   - The game gained a coin cap from its data (`player.wallet_max`, full inventory), and the adapter test
     controls `coins` and `rng_seed`, plus the runner's read-only `files.read`.
   - `architecture/SCENARIOS.md`.
-- Verified: unit 3/3, integration 5/5 (`step18/run3.log`).
+- Verified: unit 3/3, integration 5/5 (`step18/run3.log`; after the regression's fixes, `run4.log`).
   - The CLI alone runs the library; completion is repeatable (same tick 338 and hash).
   - A fixture scenario is refused without `--allow fixture` and labelled fixture-assisted, not earned.
   - The sparkle is earned at tick 360 and not earned when forced at 60.
   - A deadline and a stall end runs.
   - An injected data regression fails completion; its package reproduces the failure tick for tick, and
     after the fix the replay diverges near the exit tick.
-  - Mutations: `step18/mutations.txt` (12).
+  - Mutations: `step18/mutations.txt` (12 caught of 14). The survivors, and the Step 17 exit-price survivor, are caught
+    after strengthening (`step18/mutations_survivors_rerun.txt`, 4/4).
+- The regression of the Step 18 commit (`regress_f94ed6c8.log`: unit 159/0, integration 187/2) found two broken
+  tests:
+  - `evidence14r` did not parse (a quote in a renamed title).
+  - `T-WEB-PACKDIFF`'s control edit matched nothing once Step 17 made the speed data, so it passed for the wrong
+    reason; it now asserts that the edit applies.
+  - Both are fixed and re-run.
+- Found by the mutation run: a package did not carry the report it claimed. `scenario.reproduce` read the verdicts
+  from the home's run records (unhashed, absent once the package moves). The package now holds `report.json`.
+  A play that differs but gives the same verdict is tested as not reproduced.
 - Found and fixed while building it: an engine-fixed-step scenario ran stepped, and its label came from
   the declaration.
 - Also in this commit: the Step 14 delta re-check's N0 (a full-screen backdrop slowed rendering: now a

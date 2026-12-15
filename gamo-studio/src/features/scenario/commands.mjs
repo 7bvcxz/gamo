@@ -137,6 +137,8 @@ async function runOnce(ctx, project, s, opts) {
     if (!pass || art.replay === 'always') {
       pkg = path.join(dir, 'packages', run); fs.mkdirSync(pkg, { recursive: true }); const files2 = {};
       fs.writeFileSync(path.join(pkg, 'scenario.json'), `${JSON.stringify(doc, null, 1)}\n`);
+      // the recorded verdicts travel with the package (hashed): reproduce compares against these, not against runs/
+      fs.writeFileSync(path.join(pkg, 'report.json'), `${JSON.stringify({ run, scenario: doc.id, pass, end, assertions: checks, state_hash: hash, provenance: prov }, null, 1)}\n`); files2.report = 'report.json';
       if (keepReplay && replayFile) {
         fs.copyFileSync(replayFile, path.join(pkg, 'replay.json')); files2.replay = 'replay.json';
         const start = JSON.parse(fs.readFileSync(replayFile, 'utf8')).header.start;
@@ -229,12 +231,13 @@ export function register(reg) {
     const pkg = path.join(scnDir(ctx, inp.project), 'packages', inp.run); if (!fs.existsSync(path.join(pkg, 'package.json'))) throw new StudioError('E_PATH', `no package for run ${inp.run} (a passing run keeps none unless its policy says always)`);
     const man = JSON.parse(fs.readFileSync(path.join(pkg, 'package.json'), 'utf8')); const doc = JSON.parse(fs.readFileSync(path.join(pkg, 'scenario.json'), 'utf8'));
     if (!man.replay_name || !man.files.replay) throw new StudioError('E_PATH', 'the package keeps no replay (its policy: never)');
+    if (!man.files.report) throw new StudioError('E_CHECK_FAILED', 'the package keeps no report: nothing to compare the play with');
     for (const [k, v] of Object.entries(man.files)) if (v?.file && sha(fs.readFileSync(path.join(pkg, v.file))) !== v.sha256) throw new StudioError('E_CHECK_FAILED', `the package's ${k} changed after it was written`);
     // the replay and its start back in the store under the package's names (a package travels: it is the source)
     const rp = replayPath(homeOf(ctx), inp.project, man.replay_name); fs.mkdirSync(path.dirname(rp), { recursive: true }); if (!fs.existsSync(rp)) fs.copyFileSync(path.join(pkg, man.files.replay.file), rp);
     const start = JSON.parse(fs.readFileSync(rp, 'utf8')).header.start;
     if (start?.snapshot && man.files.start) { const sp = snapshotPath(homeOf(ctx), inp.project, 'replay', start.snapshot); fs.mkdirSync(path.dirname(sp), { recursive: true }); if (!fs.existsSync(sp)) fs.copyFileSync(path.join(pkg, man.files.start.file), sp); }
-    const report = JSON.parse(fs.readFileSync(path.join(scnDir(ctx, inp.project), 'runs', `${inp.run}.json`), 'utf8'));
+    const report = JSON.parse(fs.readFileSync(path.join(pkg, man.files.report.file), 'utf8'));   // hashed above; a package is self-contained
     const play = await call(ctx, 'replay.play', { project: inp.project, name: man.replay_name, include_dirty: inp.include_dirty ?? man.include_dirty ?? true, keep_session: true });
     try {
       const state = (await call(ctx, 'state.get', { session: play.session, select: 'all' })).state;
