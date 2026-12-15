@@ -7,6 +7,12 @@ extends RefCounted
 
 var game: Node = null
 var bypass := {}            # seeded-bypass controls for T-LOOP-EQUIV v2 (tests only)
+## How often each read function ran (Step 11 review H-2): with nothing observing, a tick must cost none of
+## them — a counter in the adapter sees every caller, an always-on hash in the runner included.
+var read_calls := {"project": 0, "state_hash": 0, "entities": 0, "entity": 0, "events_since": 0, "snapshot": 0}
+
+func read_counts() -> Dictionary:
+	return read_calls.duplicate()
 
 func capabilities() -> Dictionary:
 	return {"modes": ["realtime", "engine-fixed-step", "step"], "exact_step": false, "hold_reasons": ["focus", "banner"], "projection": true, "events": true}
@@ -48,6 +54,7 @@ func before_tick() -> void:
 		game.player.cooldown = 0
 
 func project(select: String) -> Dictionary:
+	read_calls["project"] += 1
 	var p: CharacterBody2D = game.player
 	var all := {
 		"level": game.level, "tick": game.tick, "coins": game.coins, "coins_total": game.coins_total,
@@ -62,16 +69,17 @@ func project(select: String) -> Dictionary:
 		return all
 	if select == "presentation" or select.begins_with("presentation."):
 		# presentation at the current tick (Step 10): readable, never part of the state hash
-		var coin_rot := 0.0
-		for c in game.get_children():
-			if String(c.name).begins_with("Coin"):
-				coin_rot = snappedf(float(c.rotation), 0.000001)
-				break
 		var gt: Variant = (game.pulse.material as ShaderMaterial).get_shader_parameter("game_time")
-		var pres := {"coin_rotation": coin_rot, "notice_visible": game.notice.visible, "notice_left": game.notice_left,
+		var pres := {"notice_visible": game.notice.visible, "notice_left": game.notice_left,
 			"notice_alpha": snappedf(float(game.notice.modulate.a), 0.000001), "pulse_rotation": snappedf(float(game.pulse.rotation), 0.000001),
-			"pulse_game_time": snappedf(float(gt) if gt != null else 0.0, 0.000001),
 			"sparks_emitting": game.sparks.emitting, "sfx_played": game.sfx_played, "free_glow_visible": game.free_glow.visible}
+		# absent is not zero (Step 11 review L-1): no coin left means no coin_rotation, an unset uniform no pulse_game_time
+		for c in game.get_children():
+			if String(c.name).begins_with("Coin") and not c.is_queued_for_deletion():
+				pres["coin_rotation"] = snappedf(float(c.rotation), 0.000001)
+				break
+		if gt != null:
+			pres["pulse_game_time"] = snappedf(float(gt), 0.000001)
 		if select == "presentation":
 			return {"value": pres}
 		var pk := select.substr(13)
@@ -106,6 +114,7 @@ func project(select: String) -> Dictionary:
 
 ## Canonical state hash: the projection as JSON with sorted keys (floats snapped to 1e-4).
 func state_hash() -> String:
+	read_calls["state_hash"] += 1
 	return JSON.stringify(project("all"), "", true).sha256_text()
 
 ## The game's event ring (256 most recent): the oldest seq still held and the last seq (Step 11).
@@ -117,6 +126,7 @@ func event_window() -> Dictionary:
 const ENTITY_KINDS := ["player", "exit", "target", "coin", "bullet"]
 
 func entities(kind: String, offset: int, limit: int) -> Dictionary:
+	read_calls["entities"] += 1
 	var kinds: Array = ENTITY_KINDS if kind == "" else [kind]
 	var ids: Array = []
 	for k in kinds:
@@ -128,7 +138,7 @@ func entities(kind: String, offset: int, limit: int) -> Dictionary:
 			for c in game.get_children():
 				if String(c.name).begins_with(prefix) and not c.is_queued_for_deletion():
 					names.append(String(c.name))
-			names.sort()
+			names.sort_custom(func(a: String, b: String) -> bool: return _id_key("%s:%s" % [k, a]) < _id_key("%s:%s" % [k, b]))
 			for n in names:
 				ids.append("%s:%s" % [k, n])
 	if bypass.get("entity_overflow", false):
@@ -139,8 +149,25 @@ func entities(kind: String, offset: int, limit: int) -> Dictionary:
 		items.append({"id": ids[i], "kind": e.get("kind", ""), "summary": {"x": e.get("x"), "y": e.get("y")}})
 	return {"items": items, "total": ids.size()}
 
+## A page after an id in id order (a cursor over a live set: an entity that left does not shift the next page).
+func entities_after(kind: String, after: String, limit: int) -> Dictionary:
+	var all := entities(kind, 0, 1000000)
+	var items: Array = all["items"]
+	var start := 0
+	while start < items.size() and _id_key(String(items[start]["id"])) <= _id_key(after):
+		start += 1
+	return {"items": items.slice(start, start + limit), "total": all["total"], "offset": start}
+
+## Ids in list order: kinds in ENTITY_KINDS order, then names (Coin2 < Coin10 by number).
+func _id_key(id: String) -> String:
+	var kind := id.get_slice(":", 0)
+	var name := id.get_slice(":", 1) if id.contains(":") else ""
+	var num := name.trim_prefix("Coin").trim_prefix("Bullet")
+	return "%02d|%s" % [ENTITY_KINDS.find(kind), num.lpad(12, "0") if num.is_valid_int() else name]
+
 ## One entity's state, or {} when no such entity exists (a collected coin, a bullet gone).
 func entity(id: String) -> Dictionary:
+	read_calls["entity"] += 1
 	var kind := id.get_slice(":", 0)
 	var node: Node2D = null
 	match kind:
@@ -175,6 +202,7 @@ func entity(id: String) -> Dictionary:
 	return out
 
 func events_since(seq: int) -> Array:
+	read_calls["events_since"] += 1
 	var out: Array = []
 	var first: int = int(game.event_count) - game.events.size()
 	for i in game.events.size():
@@ -224,6 +252,7 @@ func float_fingerprint() -> String:
 	return var_to_bytes(vals).hex_encode().sha256_text()
 
 func snapshot() -> Dictionary:
+	read_calls["snapshot"] += 1
 	var why := unsupported_snapshot_state()
 	if why != "":
 		return {"error": why}

@@ -357,6 +357,10 @@
           "symbol": {
             "type": "string",
             "description": "a member of the game the adapter reads (`name`, or `node:<path>` for a node path)"
+          },
+          "query": {
+            "type": "boolean",
+            "description": "a game method that only reads: the adapter's read functions may call it (T-OBS-READONLY)"
           }
         }
       }

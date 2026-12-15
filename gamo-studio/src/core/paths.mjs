@@ -28,6 +28,13 @@ export function realResolve(p, base = process.cwd()) {
 }
 
 /** Resolve `p` and require it to lie inside one of `roots` (after symlink resolution). */
+/** A path inside the Studio home as `<studio-home>/…` (answers never carry the machine's home folder; Step 11 review M-4). */
+export function homeRelative(p, home) {
+  if (typeof p !== 'string' || !home) return p;
+  const rel = path.relative(home, p);
+  return rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? `<studio-home>/${rel.split(path.sep).join('/')}` : p;
+}
+
 export function resolveWithin(p, roots, base = process.cwd()) {
   if (typeof p !== 'string' || p.length === 0 || p.includes('\0')) throw new PathError('path must be a non-empty string', { path: p });
   const target = realResolve(p, base);

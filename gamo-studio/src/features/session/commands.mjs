@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { StudioError } from '../../core/errors.mjs';
+import { homeRelative } from '../../core/paths.mjs';
 import { describeArtifact } from '../../core/artifacts.mjs';
 import { withMeta } from '../../registry/registry.mjs';
 
@@ -60,6 +61,7 @@ export function register(reg) {
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef' } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => {
     const r = await port(ctx).request(inp.session, 'probe');
+    if (r.user_data_dir) r.user_data_dir = homeRelative(r.user_data_dir, ctx.home);   // never the machine's home folder (Step 11 review M-4)
     // the adapter's declared capability levels (exact deterministic / tolerance-limited / unsupported; Step 09 review L-4)
     const caps = port(ctx).capabilities?.(inp.session) ?? null;
     return withMeta({ ...r, capability_levels: caps }, { session: inp.session, renderer: port(ctx).get(inp.session).renderer });
@@ -67,7 +69,7 @@ export function register(reg) {
 
   reg.register({ ...common, id: 'capture.frame', version: '1.0.0', summary: 'Capture the next drawn frame inside the engine into the session run as a hashed PNG artifact',
     side_effect: 'capture', timeout_ms: 20000, idempotent: false, artifacts: ['frame'], errors: ['E_SESSION', 'E_UNSUPPORTED', 'E_RUNTIME'], input: obj({ session: SID }, ['session']),
-    output: obj({ frame: { type: 'string', format: 'int64' }, width_px: { type: 'integer' }, height_px: { type: 'integer' }, path: { type: 'string' }, sha256: { type: 'string' } }, ['frame', 'path', 'sha256']),
+    output: obj({ frame: { type: 'string', format: 'int64' }, tick: { type: 'string', format: 'int64' }, first_capture_of_tick: { type: 'boolean', description: 'the evidence of its tick (PRESENTATION §3)' }, width_px: { type: 'integer' }, height_px: { type: 'integer' }, path: { type: 'string' }, sha256: { type: 'string' } }, ['frame', 'path', 'sha256']),
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef' } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => {
     const p = port(ctx); const runDir = p.runDir(inp.session); const dir = path.join(runDir, 'artifacts', 'frames'); fs.mkdirSync(dir, { recursive: true });
@@ -76,7 +78,7 @@ export function register(reg) {
     const a = describeArtifact(file, { runDir, runId: path.basename(runDir), kind: 'frame', frame: r.frame });
     if (a.sha256 !== r.sha256) throw new StudioError('E_RUNTIME', 'the frame file is not what the runner wrote (hash differs)', { runner: r.sha256, file: a.sha256 });
     fs.chmodSync(file, 0o444);                                       // artifacts are read-only once described
-    return withMeta({ frame: r.frame, width_px: r.width, height_px: r.height, path: a.path, sha256: a.sha256 }, { session: inp.session, run: path.basename(runDir), artifacts: [a], renderer: p.get(inp.session).renderer });
+    return withMeta({ frame: r.frame, tick: r.tick, first_capture_of_tick: r.first_capture_of_tick, width_px: r.width, height_px: r.height, path: a.path, sha256: a.sha256 }, { session: inp.session, run: path.basename(runDir), artifacts: [a], renderer: p.get(inp.session).renderer });
   });
 
   // ADAPTER_CONTRACT §6 (T-ADP-DRIFT): a verdict on a session's clock evidence. NOT-MEASURED when the

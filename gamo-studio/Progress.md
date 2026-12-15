@@ -3,6 +3,16 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 11 review corrections (#207) — 2026-12-15
+
+- Review: met after listed non-blocking corrections (H-1 unbounded trace and answers over the wire limit,
+  H-2 a cost test an always-on hash passed, H-3 a read-only lint that missed 16 of 19 write forms;
+  6 medium, 10 low); the Step 10 N-fixes verified with gaps. Corrected: a paged trace ring, runner-side
+  bounds on every answer, a same-run cost yardstick, a lint that follows every reference plus a
+  with/without-reads behaviour test, `state.keep`, scene generations, refused cursors, home-relative
+  paths, caps, an id cursor, deferred reads during scene changes, multi-select, and the N-2/N-4/N-5
+  gaps. `architecture/REVIEW_STEP11.md`.
+
 ## Step 12 — Snapshots, checkpoints and safe restoration (#208) — 2026-12-15
 
 - Built: QA checkpoints (`snapshot.save/list/diff/load/restore`): a versioned, checksummed document

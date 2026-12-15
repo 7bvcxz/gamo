@@ -40,27 +40,31 @@ except kept reads the caller asked for.
 
 | Command | What | Bounds |
 |---|---|---|
-| `state.get` | `all` or a declared path; `detail: summary` reduces nested objects to their size; `keep` writes the read as an artifact | selector ≤ 8 levels; `max_bytes` (default 1 MiB, ≤ 4 MiB): a larger value is returned as its summary with `truncated: true` |
+| `state.get` | `all`, a declared path, or `selects` (≤ 8 paths answered from one tick: canonical and presentation together); `detail: summary` reduces nested objects to their size | selector ≤ 8 levels; `max_bytes` (default and maximum 900,000, under the 1 MiB wire limit) is enforced **in the runner**: over it, the one-level summary cut to the keys that fit (`truncated`, `keys_total`, `keys_returned`) |
+| `state.keep` | a full read written as a write-once state artifact with its checksum (side effect `capture`) | ≤ 500 kept reads or 128 MiB per run; a read larger than one answer cannot be kept |
 | `state.schema` | the projection | — |
 | `state.hash` | canonical SHA-256 and the game's clock | — |
-| `state.diff` | changed leaves between a kept read and another kept read or now | ≤ 1,000 changes per answer, `truncated` beyond |
-| `entity.list` | one page of stable ids (`kind`, `offset`, `limit`), the total | `limit` ≤ 1,000; the adapter builds the page from the requested kind only |
-| `entity.inspect` | one entity by id; `found: false` when it does not exist | — |
-| `events.since` | events after a seq, by kind; `next_seq` to continue | ≤ 1,000 per answer, `truncated` beyond |
+| `state.diff` | changed leaves between a kept read and another kept read or now; a kept file changed afterwards fails its checksum (`E_CHECK_FAILED`), a malformed one is `E_SCHEMA`, a summary or truncated read is refused | ≤ 1,000 changes per answer, `truncated` beyond |
+| `entity.list` | one page of stable ids (`kind`, `offset` or the cursor `after_id`), the total, the scene `generation` | `limit` ≤ 1,000; the answer is cut under the wire limit |
+| `entity.inspect` | one entity by id; `found: false` when it does not exist; with the `generation` it was listed in, `scene_changed: true` after a scene change | — |
+| `events.since` | events after a seq, by kind; `next_seq` to continue; a seq past the last event is refused (`E_SCHEMA`) | ≤ 1,000 per answer and under the wire limit, `truncated` beyond |
 | `events.tail` | the newest events | ≤ 1,000 |
-| `events.subscribe` | a long poll: answered by the runtime when an event arrives, or empty at `wait_ms` | `wait_ms` ≤ 25 s; the cursor names its session |
+| `events.subscribe` | a long poll: answered by the runtime when an event arrives, or empty at `wait_ms` | `wait_ms` ≤ 25 s; ≤ 64 pending per session; the cursor names its session and must not be past the last event |
 | `runtime.inspect` | the runner's counters and the gateway's view of the session (wall and diagnostic only) | — |
-| `trace.start` / `trace.get` | per-tick observations (tick, clock, hash, counters) | the trace is the per-tick cost; it is off unless started |
+| `trace.start` / `trace.get` | per-tick observations (row seq, tick, clock, hash, counters) in a **ring of 20,000 rows**; `trace.get` pages them (`since`, `limit` ≤ 2,000, `next`, `truncated`) and counts the rows the ring dropped (`lost`) | the trace is the per-tick cost; it is off unless started |
 
 Every read answers with the tick it describes, and `state.get` also with the game clock, game
 seconds (`ticks / rate`, reduced), the presentation tick (= the tick under Studio's clock; null
 under the game's own driver), the class, type and unit of what was read, and the projection version.
 
 **Stable entity ids** (reference): `player`, `exit`, `target`, `coin:<node name>`,
-`bullet:<node name>`. An id names the same entity for its whole life and is never reused for
-another while it lives; a collected coin answers `found: false`. Nothing walks every entity of a
-game to answer a page: a game with a huge entity space implements `entities(kind, offset, limit)` by
-computing the page (the runner cuts a page that is longer than asked and says so).
+`bullet:<node name>`. An id names the same entity for its whole life **within a scene generation**
+(Studio's attach count, in every entity answer): a level change rebuilds the scene and can reuse a
+name, so a caller that remembers ids passes the generation it saw and is told `scene_changed`. A
+collected coin answers `found: false`. The runner asks the adapter for one page, never for every
+entity, and cuts a page that is longer than asked; how the adapter builds that page is the adapter's
+(the reference filters its node's children; a game with a huge entity space computes the page). Over
+a live set an offset can skip an entity that left; `after_id` is a cursor that cannot.
 
 **Bounded buffers, explicit truncation.** The game's event buffer is bounded (the reference keeps the
 newest 256). Every event read reports the window (`oldest_seq`, `last_seq`) and `lost`: how many
@@ -76,19 +80,24 @@ idle tweens, CPU particles). A read arriving there in an iteration that ran a ti
 the start of the next iteration's physics phase, before the next tick; reads in iterations without a
 tick are answered at once (the tree is paused). Measured at `max`: 0 torn reads, with the deferral
 exercised (T-OBS-TORN: the idle-phase coin spin and the physics-phase shader uniform both match the
-tick of every read). A deferred read waits at most one iteration.
+tick of every read). A deferred read waits at most one iteration. A read during a scene change waits
+for the next scene to attach instead of being refused.
 
 ## 4. Read-only
 
-Read endpoints never change the game:
+Read endpoints never change the game. Two checks, neither a proof:
 
-- statically, the adapter's read functions (`project`, `state_hash`, `events_since`, `event_window`,
-  `entities`, `entity`, `clock`, `hold`, `barrier`, `attached`, `capabilities`) may not assign to the
-  game, to an alias of it (a member or node reference), or call a mutating method on it
-  (T-OBS-READONLY in static conformance; it reads the adapter's own code, not what a game method it
-  calls does);
-- at runtime, 600 reads of every kind at a paused tick leave the state hash, the tick and the game
-  clock unchanged (T-OBS-READONLY, integration).
+- **a lint** over the adapter's read functions (`project`, `state_hash`, `events_since`,
+  `event_window`, `entities`, `entities_after`, `entity`, `clock`, `hold`, `barrier`, `attached`,
+  `capabilities`, `snapshot` and its helpers) **and every adapter helper they call**: no assignment
+  through any reference to the game (a member chain, a node path, a loop variable, a lambda
+  parameter, an alias of an alias), no mutating method on one, no call of a game method the manifest
+  does not declare a query (`seams[].query`), no global mutator (Input, Engine, the physics, audio and
+  rendering servers, OS, files) — T-OBS-READONLY in static conformance; it catches the 19 write forms
+  the Step 11 review found. It reads the adapter's code, not what an engine method does inside.
+- **a behaviour test**: the reference run with a storm of every read kind between ticks equals the run
+  without reads — the state hash at every tick through the level change and the rendered frames
+  (T-OBS-READONLY-RUN); 600 reads at a paused tick leave the hash unchanged (T-OBS-READONLY).
 
 Reads take no mutation slot and no revision.
 
@@ -102,18 +111,20 @@ check T-OBS-PROJECTION), so it is never part of a hash or a diff of canonical st
 ## 6. Cost when nobody looks
 
 Observation that costs per tick — a trace, a pending subscription — is counted in
-`runtime.inspect.observation_work_ticks`. With nothing observing it stays 0 for 6,000 ticks at
-`max`; a 50 Hz reader adds no per-tick work either (reads are answered between ticks), only the time
-to answer each read; a trace every tick and a subscription are counted (T-OBS-COST, measured
-throughput in TESTS.md). Subscriptions are checked once per iteration and read the game only when
-its last event seq passed theirs.
+`runtime.inspect.observation_work_ticks`, 0 when nothing observes. A counter only sees what it
+counts, so the cost is also **measured against a yardstick in the same run**: with nothing observing,
+throughput at `max` must exceed 1.4 times the throughput with one state hash per tick (a trace every
+tick), medians of 3 runs of 60,000 ticks — an always-on hash or worse fails it; a 50 Hz reader must
+keep 80 % of the idle throughput (T-OBS-COST; measured numbers in TESTS.md). Subscriptions are checked
+once per iteration and read the game only when its last event seq passed theirs.
 
 ## 7. Isolation
 
 Every read is addressed to one session: events, subscriptions, cursors (`<session>:<seq>`), kept
 reads (`artifacts/state/` of that session's run, refused from another session) and counters belong
 to it (T-OBS-SUBSCRIBE, T-OBS-LIMITS). Sessions are separate processes with separate data homes
-(Step 05).
+(Step 05). Paths in answers (a session's user folder, a log, an error's path) are given relative to
+the Studio home (`<studio-home>/…`) or the run, never with the machine's home folder (T-OBS-PRIVATE).
 
 ## 8. Canonical versus nondeterministic
 

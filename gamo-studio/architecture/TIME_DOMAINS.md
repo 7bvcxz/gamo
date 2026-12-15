@@ -90,8 +90,12 @@ its wall milliseconds and its own effective speed.
   `auto`). `play` keeps sound at every speed (overlapping, chopped below 1x) and `mute` mutes at 1x
   too. Studio silences with the master volume (−80 dB) and never writes the game's own mute: a mute or
   unmute the game makes at any speed stays the game's, a volume change the game makes while Studio
-  holds the bus is kept for the release and silenced again, and the counter reads what the bus lets
-  through, not Studio's intent (Step 10 delta N-2). Leaving for realtime gives the game its volume back. At 1x every iteration runs a tick (the scheduler sleeps until the next one), so loops
+  holds the bus is kept for the release and silenced again — at a tick's start and again after every
+  node's frame (a last-priority node), so a game that sets its volume in its own `_process` is
+  silenced within the frame — and the counter counts every tick in which the bus was found audible at
+  either point: what the bus did, not Studio's intent (Step 10 delta N-2, Step 11 review). The audio
+  thread mixes on its own clock, so a few milliseconds of such a game's sound can still be heard; the
+  counter says so. Leaving for realtime gives the game its volume back. At 1x every iteration runs a tick (the scheduler sleeps until the next one), so loops
   and music play continuously: playback position over wall time 0.9–1.1, as under the game's own
   driver. A trace of trigger events (tick, sound) is the evidence; recorded audio at speed ≠ 1 is
   not.

@@ -663,6 +663,7 @@ side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · 
 |---|---|---|---|
 | `--session` | string | yes |  |
 | `--id` | string | yes |  |
+| `--generation` | integer [attaches] |  | the generation the id was listed in: another one answers found: false, scene_changed: true (a level change reuses names) |
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
 
@@ -678,6 +679,7 @@ side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · 
 | `--kind` | string |  |  |
 | `--offset` | integer [items] |  |  |
 | `--limit` | integer [items] |  |  |
+| `--after-id` | string |  | a cursor: the page after this id in id order (stable over a live set; an offset skips entities that left) |
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
 
@@ -740,7 +742,7 @@ Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
 
 ### `state.diff` (v1.0.0)
 
-What changed between a kept state read (state.get --keep) and another kept read or the state now: changed leaves with before and after.
+What changed between a kept state read (state.keep) and another kept read or the state now: changed leaves with before and after.
 
 side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · session required
 
@@ -751,11 +753,11 @@ side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · 
 | `--to` | string |  | another kept artifact; default: read the same selector now |
 | `--limit` | integer [items] |  |  |
 
-Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_PATH`, `E_SCHEMA`.
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_PATH`, `E_SCHEMA`, `E_CHECK_FAILED`.
 
-### `state.get` (v1.1.0)
+### `state.get` (v1.2.0)
 
-Read the game state through the adapter's typed projection: all (canonical), or a declared dotted path; undeclared paths are refused, declared-but-absent ones say present: false.
+Read the game state through the adapter's typed projection: all (canonical), a declared path, or several paths of one tick; undeclared paths are refused, absent ones say present: false.
 
 side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · session required
 
@@ -763,9 +765,9 @@ side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · 
 |---|---|---|---|
 | `--session` | string | yes |  |
 | `--select` | string |  | all, or a dotted path declared by the adapter projection (at most 8 levels) |
+| `--selects` | array |  | several paths answered from one tick (canonical and presentation together) |
 | `--detail` | "full" \| "summary" |  | summary: nested objects and arrays reduced to their size |
-| `--max-bytes` | integer [bytes] |  | a larger value is returned as its summary, truncated: true |
-| `--keep` | boolean |  | also write the read as a state artifact (for state.diff) |
+| `--max-bytes` | integer [bytes] |  | the runner returns at most this many bytes of state: over it, the one-level summary cut to the keys that fit (truncated, keys_total, keys_returned) |
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
 
@@ -785,6 +787,23 @@ side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · 
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
 
+### `state.keep` (v1.0.0)
+
+Read the state (all or a declared path, in full) and keep it as a write-once state artifact of the run with its checksum, for state.diff.
+
+side effect **capture** · timeout 10000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--select` | string |  | all, or a dotted path declared by the adapter projection (at most 8 levels) |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`.
+
+```
+gstudio state.keep <session> --select player
+```
+
 ### `state.schema` (v1.0.0)
 
 The adapter's typed, versioned projection: every readable path with its type, unit and class (canonical, presentation, wall, diagnostic), the entity kinds and the event kinds.
@@ -797,15 +816,17 @@ side effect **read** · timeout 5000 ms · idempotent · runs in the daemon · s
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
 
-### `trace.get` (v1.0.0)
+### `trace.get` (v1.1.0)
 
-The observations recorded since trace.start (the observation set of T-LOOP-EQUIV v2).
+A page of the observations recorded since trace.start (a ring of 20,000 rows): rows after `since`, next, truncated, and the rows the ring dropped.
 
 side effect **read** · timeout 30000 ms · idempotent · runs in the daemon · session required
 
 | Input | Type | Required | Description |
 |---|---|---|---|
 | `--session` | string | yes |  |
+| `--since` | integer [rows] |  | the row seq to continue after (next of the previous page) |
+| `--limit` | integer [rows] |  |  |
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
 

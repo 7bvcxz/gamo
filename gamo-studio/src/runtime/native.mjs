@@ -129,7 +129,9 @@ export class NativeSession extends EventEmitter {
 
   diagnostics() {
     let tail = ''; try { tail = fs.readFileSync(this.logFile, 'utf8').split('\n').slice(-15).join('\n'); } catch {}
-    return { session: this.id, state: this.state, pid: this.pid, exit: this.exit ?? null, log: this.logFile, log_tail: tail, scan: this.logFile ? scanLog(this.logFile) : null };
+    // the log is named within its run, not by an absolute path (answers never carry the machine's home folder; Step 11 review M-4)
+    const scan = this.logFile ? scanLog(this.logFile) : null;
+    return { session: this.id, state: this.state, pid: this.pid, exit: this.exit ?? null, log: this.logFile ? `logs/${path.basename(this.logFile)}` : null, log_tail: tail, scan: scan ? { ...scan, log: undefined } : null };
   }
 
   /** Ask the runner to quit, then kill the process group if it has not exited within graceMs. */

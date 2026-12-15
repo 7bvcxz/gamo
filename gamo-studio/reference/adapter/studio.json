@@ -271,7 +271,8 @@
     {
       "file": "scripts/main.gd",
       "symbol": "_coins_needed",
-      "purpose": "whether the exit is open (entity.inspect exit)"
+      "purpose": "whether the exit is open (entity.inspect exit)",
+      "query": true
     },
     {
       "file": "scripts/main.gd",
@@ -331,7 +332,14 @@
     {
       "file": "scripts/main.gd",
       "symbol": "overlapping_now",
-      "purpose": "geometric overlap query (refuses checkpoints with a pending area signal)"
+      "purpose": "geometric overlap query (refuses checkpoints with a pending area signal)",
+      "query": true
+    },
+    {
+      "file": "scripts/loader.gd",
+      "symbol": "pending",
+      "purpose": "whether the next level is still loading (the barrier)",
+      "query": true
     }
   ],
   "hold_reasons": [

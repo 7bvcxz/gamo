@@ -150,3 +150,10 @@ test('Step 10 delta N-1: \'"""\' in an ordinary string or a comment opens no tri
     assert.deepEqual(timeLint(d).findings.filter((f) => f.rule === 'wall_read').map((f) => f.where), ['g.gd:b'], opener);
   }
 });
+
+test('Step 11 review of N-5: TIME as a shader operand is found in helpers however the text is built; labels with shader-like words are not', () => {
+  const d = tmp('gs-n5-'); write(d, 'project.godot', 'config_version=5\n');
+  write(d, 'h.gd', ['extends Node', 'func helper_float() -> String:', '\treturn "float t = TIME * 2.0;"', 'func helper_concat() -> String:', '\tvar c := "void fragment() {\\n"', '\tc += "\\tfloat k = TIME;\\n"', '\treturn c + "}"',
+    'func helper_format() -> String:', '\treturn "%s = TIME;" % "COLOR.r"', 'func label_uv():', '\t$Label.text = "TIME LEFT (UV)"', 'func label_mix():', '\t$Label.text = "Step TIME: mix (fast)"', 'func label_color():', '\t$Label.text = "COLOR TIME"'].join('\n'));
+  assert.deepEqual(timeLint(d).findings.filter((f) => f.rule === 'shader_time').map((f) => f.where), ['h.gd:helper_float', 'h.gd:helper_concat', 'h.gd:helper_format']);
+});

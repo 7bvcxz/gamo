@@ -262,7 +262,7 @@ reference; about 2 minutes) and `node --test tests/unit/observe11.test.mjs`. Nor
 
 | Test | Protects | Fails when |
 |---|---|---|
-| T-OBS-INPUT | a move and a dash on the reference change `player.x` and `player.dashes` (state.diff from a kept read), a `dash` event at tick 10, and the player entity agrees with state.get | reads that do not reflect input |
+| T-OBS-INPUT | a move and a dash on the reference change `player.x` and `player.dashes` (state.diff from a `state.keep` read), a `dash` event at tick 10, and the player entity agrees with state.get | reads that do not reflect input |
 | T-OBS-DECLARED | undeclared paths refused (`E_UNSUPPORTED`); a declared-but-absent path is `present: false`; class, type, unit stated; the canonical leaves of `all` equal the declared canonical fields | absent read as zero; a projection that drifts from the game |
 | T-OBS-REDACT | the save path and the user folder are masked with a 12-hex hash; nothing of `$HOME` leaks | a private value in an answer |
 | T-OBS-ENTITY | stable ids and totals (6 at start); pages; a collected coin `found: false`; a bullet with `vx` 720; undeclared kind and limit 1,001 refused | unstable ids, unbounded pages |
@@ -270,9 +270,16 @@ reference; about 2 minutes) and `node --test tests/unit/observe11.test.mjs`. Nor
 | T-OBS-SUBSCRIBE | a long poll answered by the runtime within 3 s of the event; empty at its deadline; cursor continues; another session's cursor refused; events never cross sessions | polling-only delivery; cross-session leaks |
 | T-OBS-TORN | 400 reads at `max`, 0 torn: the idle-phase coin spin and the physics-phase shader uniform match the tick of every read (161 reads deferred to the next boundary) | a read answered between a tick's physics and idle phases |
 | T-OBS-READONLY | 600 reads of every kind at a paused tick: hash, tick and game clock unchanged; static check of the adapter's read functions (unit) | mutation through a read endpoint |
-| T-OBS-COST | observation work per tick: idle 0/6,000, a 50 Hz reader 0, a trace 6,000, a subscription counted; throughput idle 49,112, reader 50,117, trace 26,546, subscription 49,427 ticks/s | per-tick debug cost when nothing observes |
+| T-OBS-COST | measured against a yardstick in the same run (medians of 3 × 60,000 ticks at max): idle 48,115 ticks/s > 1.4 × one state hash per tick (23,415); a 50 Hz reader (98 reads) 43,105 (> 80 % of idle); per-tick work counter 0 idle and with the reader | per-tick debug cost when nothing observes (an always-on hash fails it) |
 | T-OBS-LIMITS | selector depth 9 refused; `max_bytes` 64 → the summary, `truncated: true`; 63 refused; a kept read of another session cannot be diffed (`E_PATH`) | unbounded answers; cross-session artifacts |
 | unit T-OBS-DECLARED / T-OBS-REDACT / T-OBS-READONLY | the projection rules and the static read-only check (aliases, node references, copies) | — |
+| **Added after the Step 11 review** (`architecture/REVIEW_STEP11.md`) | | |
+| T-OBS-TRACE | 25,000 traced ticks: the ring keeps the newest (18,001–20,000 rows), counts the dropped ones, pages of 2,000 without gaps | an unbounded trace that cannot be read |
+| T-OBS-ROTATE | ids scoped to a scene generation (`scene_changed` after the level change); a cursor past the last event refused; `after_id` pages a live set; 0 reads refused across a level change at 1x; `selects` answers several paths of one tick | reused ids taken for the same entity; silent event loss; refused reads |
+| T-OBS-PRIVATE | no `$HOME` in session start/probe or a path error; the 65th pending subscription refused; no coin left → `coin_rotation` absent | private paths in answers; unbounded subscriptions; absent read as zero |
+| T-OBS-READONLY-RUN | the reference with a storm of every read kind between ticks equals the run without: the state hash at every tick through the level change and two rendered frames | a read that changes the game later or only in presentation |
+| unit T-OBS-READONLY (H-3), T-OBS-PROJECTION (L-5, L-6) | the 19 write forms of the review and a read disabling the exit are caught; a redacted wildcard or canonical field refused | a lint that misses writes; a projection check with no failing case |
+| present10r Step 11 review of N-2, N-4; unit of N-5 | a game setting its volume every frame is re-silenced within the frame and counted; `capture.frame` is a first capture; shader TIME as an operand in helpers, not labels | — |
 
 ## Step 12 — Snapshots, checkpoints and safe restoration
 

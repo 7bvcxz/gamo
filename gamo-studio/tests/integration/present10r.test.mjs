@@ -219,3 +219,20 @@ test('L-4: saturation budgets are enforced at their limit — a capture of 601 f
   const e = await g.invoke('capture.frames', { session: sid, count: 601 }); assert.equal(e.ok, false); assert.equal(e.error.code, 'E_SCHEMA');
   await stop(sid);
 });
+
+test('Step 11 review of N-2: a game that sets its volume in every frame at 20x is silenced again within the frame, and the ticks it was audible are counted (not 0)', async () => {
+  const sid = await start({ mode: 'engine-fixed-step', ...HOOKS }, FIX);
+  ok(await g.invoke('control.seed', { session: sid, rule: 'volume_writer', on: true }, FIX));
+  ok(await g.invoke('time.set', { session: sid, speed: '20' })); const r = ok(await g.invoke('time.advance', { session: sid, ticks: 300 }));
+  assert.ok(r.audio.audible_unpaced_ticks >= 250, `the counter tells what the bus did: ${JSON.stringify(r.audio)}`);
+  assert.ok(r.audio.game_changes_while_silenced >= 250); assert.equal(r.audio.bus_volume_db, -80, 'silenced again after the game\'s frame');
+  await sleep(200); assert.equal((await T(sid)).audio.bus_volume_db, -80, 'after the last tick\'s frame too (the game wrote 0 dB in it)');
+  await stop(sid);
+});
+
+test('Step 11 review of N-4: capture.frame counts as a tick\'s evidence — a capture.frames of the same tick afterwards is not its first capture', async () => {
+  const sid = await start(R); ok(await g.invoke('time.advance', { session: sid, ticks: 30 }));
+  const one = ok(await g.invoke('capture.frame', { session: sid })); assert.equal(one.first_capture_of_tick, true);
+  const many = ok(await g.invoke('capture.frames', { session: sid, count: 1 })); assert.deepEqual([many.frames[0].first_capture_of_tick, many.fresh_frames], [false, 0]);
+  await stop(sid);
+});

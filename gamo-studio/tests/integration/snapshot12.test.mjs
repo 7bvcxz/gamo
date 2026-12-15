@@ -157,20 +157,20 @@ test('T-SNAP-BACKUP: overwriting keeps the previous checkpoint as the backup; a 
 });
 
 test('T-SNAP-FILES: a checkpoint never writes the player\'s files — the game\'s save and a preferences file are byte-identical after load and restore, the next autosave is the continued run\'s (no stale write), real user folders untouched', async () => {
-  const s = await start(); const a = s.session; await scenario(a);
+  const s = await start(); const a = s.session; await scenario(a); const ud = (x) => x.user_data_dir.replace('<studio-home>', home);
   ok(await g.invoke('time.advance', { session: a, ticks: 120 })); const c = ok(await g.invoke('snapshot.save', { session: a, name: 'files' }));
-  const prefs = path.join(s.user_data_dir, 'prefs.cfg'); fs.writeFileSync(prefs, '[audio]\nvolume_db=-6\n');
+  const prefs = path.join(ud(s), 'prefs.cfg'); fs.writeFileSync(prefs, '[audio]\nvolume_db=-6\n');
   ok(await g.invoke('time.advance', { session: a, ticks: 300 }));   // the exit saves progress.json
-  const save = path.join(s.user_data_dir, 'progress.json'); const saveBefore = fs.readFileSync(save); const prefsBefore = fs.readFileSync(prefs);
+  const save = path.join(ud(s), 'progress.json'); const saveBefore = fs.readFileSync(save); const prefsBefore = fs.readFileSync(prefs);
   ok(await g.invoke('snapshot.load', { session: a, name: 'files' }));
   assert.deepEqual([fs.readFileSync(save), fs.readFileSync(prefs)], [saveBefore, prefsBefore], 'load wrote neither the save nor the preferences');
   ok(await g.invoke('time.advance', { session: a, until: { path: 'autosaves', op: '>=', value: 1 }, max_ticks: 1000 }));
-  const auto = fs.readFileSync(path.join(s.user_data_dir, 'autosave.json'), 'utf8');
+  const auto = fs.readFileSync(path.join(ud(s), 'autosave.json'), 'utf8');
   const straight = await start(); await scenario(straight.session); ok(await g.invoke('time.advance', { session: straight.session, until: { path: 'autosaves', op: '>=', value: 1 }, max_ticks: 1000 }));
-  assert.equal(auto, fs.readFileSync(path.join(straight.user_data_dir, 'autosave.json'), 'utf8'), 'the autosave after a rewind is the straight run\'s');
+  assert.equal(auto, fs.readFileSync(path.join(ud(straight), 'autosave.json'), 'utf8'), 'the autosave after a rewind is the straight run\'s');
   const r = restored(ok(await g.invoke('snapshot.restore', { project: REF, name: 'files', include_dirty: true })));
-  const rd = ok(await g.invoke('session.probe', { session: r.session })).user_data_dir ?? null;
-  if (rd) assert.equal(fs.existsSync(path.join(rd, 'prefs.cfg')), false, 'a restore carries no files of the source session');
+  const rd = ok(await g.invoke('session.probe', { session: r.session })).user_data_dir.replace('<studio-home>', home);
+  assert.equal(fs.existsSync(path.join(rd, 'prefs.cfg')), false, 'a restore carries no files of the source session');
   for (const sid of [a, straight.session, r.session]) assert.deepEqual((await stop(sid)).isolation.suspect, []);
 });
 

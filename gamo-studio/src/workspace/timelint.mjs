@@ -77,7 +77,9 @@ function stringsByLine(lines) {
   return out;
 }
 
-const SHADER_SYNTAX = /\b(COLOR|ALBEDO|UV|SCREEN_UV|VERTEX|FRAGCOORD|NORMAL|shader_type|uniform|vec[234]|mat[234])\b|\b(sin|cos|fract|mix|step|smoothstep|texture)\s*\(/;
+// TIME used as a shader operand: an operator or a bracket beside it ("sin(TIME", "= TIME;", "TIME * 2"); a UI label
+// ("TIME LEFT (UV)", "Step TIME: mix") has none (Step 11 review of N-5)
+const TIME_OPERAND = /[=(*+\-/,]\s*TIME\b|\bTIME\s*[*+\-/);,]/;
 
 /** Test and tool scripts are counted apart from the game's own code in an audit. */
 export const scopeOf = (f) => (/^(tests?|tools|addons|experiments?)\//.test(f) ? 'tooling' : 'game');
@@ -95,7 +97,7 @@ export function timeSites(dir) {
       for (const [i, [n, l]] of fn.lines.entries()) {
         // shader text: TIME with shader syntax around it (a helper that returns shader code is found too); in a
         // function that builds a shader, TIME in a line of its code; a UI label "TIME LEFT" is neither (delta N-5)
-        if (strs[i].some((x) => /\bTIME\b/.test(x) && (SHADER_SYNTAX.test(x) || (shaderFn && strs[i].inside)))) out.push({ rule: 'shader_time', where: `${f}:${fn.name}`, line: n, text: l.trim().slice(0, 160), need: 'classify', allowed: ['presentation-free', 'presentation-game'], why: 'shader TIME (in a GDScript string) is engine time', scope: scopeOf(f) });
+        if (strs[i].some((x) => TIME_OPERAND.test(x) || (shaderFn && strs[i].inside && /\bTIME\b/.test(x)))) out.push({ rule: 'shader_time', where: `${f}:${fn.name}`, line: n, text: l.trim().slice(0, 160), need: 'classify', allowed: ['presentation-free', 'presentation-game'], why: 'shader TIME (in a GDScript string) is engine time', scope: scopeOf(f) });
         if (strs[i].inside) continue;   // a line of a triple-quoted string is text, not code
         const code = strip(l); if (!code.trim()) continue;
         for (const [rule, re, need, allowed, why] of GD_RULES) if (re.test(code)) out.push({ rule, where: `${f}:${fn.name}`, line: n, text: l.trim().slice(0, 160), need, allowed, why, scope: scopeOf(f) });

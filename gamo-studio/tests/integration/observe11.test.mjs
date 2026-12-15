@@ -1,27 +1,31 @@
 // Step 11 (#207) acceptance — state inspection, telemetry and event observability on real Godot sessions of
 // the reference (headless). Normative: architecture/OBSERVABILITY.md. Measured numbers are reported.
 import { tmp } from '../helpers/tmp.mjs';
-import { test, after } from 'node:test';
+import { test, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { Gateway } from '../../src/gateway/gateway.mjs';
 import { buildRegistry } from '../../src/gateway/compose.mjs';
 
 const REF = 'gamo-studio-reference-sandbox';
 const FIX = { ceiling: ['read', 'capture', 'input', 'control', 'fixture'] };
-const g = new Gateway({ registry: buildRegistry(), home: tmp('gs-o11-') });
+const HOME = tmp('gs-o11-'); const g = new Gateway({ registry: buildRegistry(), home: HOME });
 after(async () => { await g.close(); });
+const live = new Set();   // sessions a test started are stopped after it, even when it failed (the gateway allows 4 live)
+afterEach(async () => { for (const sid of live) await g.invoke('session.stop', { session: sid }); live.clear(); });
 const ok = (e) => { assert.equal(e.ok, true, JSON.stringify(e.error)); return e.result; };
 const err = (e, code) => { assert.equal(e.ok, false, 'expected a refusal'); assert.equal(e.error.code, code, JSON.stringify(e.error)); return e.error; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function start(extra = {}) { return ok(await g.invoke('session.start', { project: REF, mode: 'step', include_dirty: true, ...extra })).session; }
-const stop = (sid) => g.invoke('session.stop', { session: sid }).then(ok);
+async function start(extra = {}) { const sid = ok(await g.invoke('session.start', { project: REF, mode: 'step', include_dirty: true, ...extra })).session; live.add(sid); return sid; }
+const stop = (sid) => { live.delete(sid); return g.invoke('session.stop', { session: sid }).then(ok); };
 const get = async (sid, select, extra = {}) => ok(await g.invoke('state.get', { session: sid, ...(select ? { select } : {}), ...extra }));
 const hash = async (sid) => ok(await g.invoke('state.hash', { session: sid })).sha256;
 const send = (sid, action, kind, tick, extra = {}) => g.invoke('input.send', { session: sid, action, kind, tick: String(tick), ...extra }).then(ok);
 
 test('T-OBS-INPUT: input on the reference changes inspectable state and events — a kept read, a move and a dash, then state.diff, events by kind and the player entity agree', async () => {
   const sid = await start();
-  const before = await get(sid, 'player', { keep: true });
+  const before = ok(await g.invoke('state.keep', { session: sid, select: 'player' }));
   assert.equal(before.class, 'canonical'); assert.equal(before.present, true); assert.match(before.kept.path, /^artifacts\/state\/state-0-/);
   await send(sid, 'move_right', 'hold', 1, { hold_ticks: 30 }); await send(sid, 'dash', 'tap', 10);
   ok(await g.invoke('time.advance', { session: sid, ticks: 40 }));
@@ -75,7 +79,7 @@ test('T-OBS-ENTITY: stable ids, pages and totals; a collected coin is found: fal
   await send(sid, 'move_right', 'hold', 1, { hold_ticks: 47 }); await send(sid, 'move_up', 'hold', 48, { hold_ticks: 27 }); await send(sid, 'fire', 'tap', 80);
   ok(await g.invoke('time.advance', { session: sid, ticks: 82 }));
   assert.equal((await get(sid, 'coins')).state.value, 1);
-  assert.deepEqual(ok(await g.invoke('entity.inspect', { session: sid, id: 'coin:Coin0' })), { tick: '82', id: 'coin:Coin0', found: false, state: {} });
+  assert.deepEqual(ok(await g.invoke('entity.inspect', { session: sid, id: 'coin:Coin0' })), { tick: '82', id: 'coin:Coin0', found: false, generation: 1, scene: 'res://main.tscn', state: {} });
   const b = ok(await g.invoke('entity.list', { session: sid, kind: 'bullet' })); assert.equal(b.total, '1');
   const bi = ok(await g.invoke('entity.inspect', { session: sid, id: b.items[0].id })); assert.deepEqual([bi.found, bi.state.vx], [true, 720]);
   assert.equal(ok(await g.invoke('entity.inspect', { session: sid, id: 'coin:Nothing' })).found, false);
@@ -149,39 +153,135 @@ test('T-OBS-READONLY: 600 reads of every kind at a paused tick change nothing �
   await stop(sid);
 });
 
-test('T-OBS-COST: with nothing observing, observation does no per-tick work (0 ticks of work in 6,000) and throughput is measured with and without a 50 Hz reader; a trace or a subscription is what costs', async (t) => {
+test('T-OBS-COST: with nothing observing, a tick costs less than half the work of a state hash (measured against a trace of one hash per tick, medians of 3 runs of 60,000 ticks at max); a 50 Hz reader costs under 20 %; the per-tick work counter is 0', async (t) => {
   const run = async (setup) => {
     const sid = await start({ mode: 'engine-fixed-step' }); ok(await g.invoke('time.set', { session: sid, speed: 'max' }));
     const stopReader = setup ? await setup(sid) : null;
-    const r = ok(await g.invoke('time.advance', { session: sid, ticks: 6000 }));
+    const r = ok(await g.invoke('time.advance', { session: sid, ticks: 60000 }));
     if (stopReader) await stopReader();
     const rt = ok(await g.invoke('runtime.inspect', { session: sid })).runtime; await stop(sid);
-    return { ticks_per_s: Math.round(Number(r.executed_in_request) / (r.request.wall_ms / 1000)), work: rt.observation_work_ticks, reads: rt.reads + rt.reads_deferred };
+    const calls = rt.adapter_read_calls ?? {};
+    return { ticks_per_s: Math.round(Number(r.executed_in_request) / (r.request.wall_ms / 1000)), work: rt.observation_work_ticks, reads: rt.reads + rt.reads_deferred,
+      hashes: calls.state_hash ?? null, projections: calls.project ?? null };
   };
+  const median = async (setup) => { const xs = [await run(setup), await run(setup), await run(setup)].sort((a, b) => a.ticks_per_s - b.ticks_per_s); return xs[1]; };
+  const reader = async (sid) => { let on = true; const loop = (async () => { while (on) { await get(sid, 'player'); await sleep(20); } })(); return async () => { on = false; await loop; }; };
   const rows = {
-    idle: await run(null),
-    reader_50hz: await run(async (sid) => { let on = true; const loop = (async () => { while (on) { await get(sid, 'player'); await sleep(20); } })(); return async () => { on = false; await loop; }; }),
-    trace_every_tick: await run(async (sid) => { ok(await g.invoke('trace.start', { session: sid, every: 1 })); return null; }),
+    idle: await median(null),
+    trace_every_tick: await median(async (sid) => { ok(await g.invoke('trace.start', { session: sid, every: 1 })); return null; }),
+    reader_50hz: await median(reader),
     subscription: await run(async (sid) => { const p = g.invoke('events.subscribe', { session: sid, kinds: ['menu'], wait_ms: 20000 }); return async () => { await p; }; }),
   };
   t.diagnostic(JSON.stringify(rows));
-  assert.equal(rows.idle.work, 0, 'nothing observing: no per-tick observation work');
-  assert.equal(rows.reader_50hz.work, 0, 'reads are answered between ticks: a reader adds no per-tick work');
-  assert.ok(rows.trace_every_tick.work >= 6000 && rows.subscription.work > 0, 'a trace and a subscription are the per-tick costs, and are counted');
-  assert.ok(rows.idle.ticks_per_s > 600 && rows.reader_50hz.ticks_per_s > 600);
+  // the yardstick is in the same run: a state hash every tick; an always-on hash (or worse) with nothing observing fails this
+  assert.ok(rows.idle.ticks_per_s > 1.4 * rows.trace_every_tick.ticks_per_s, `idle ${rows.idle.ticks_per_s} vs one hash per tick ${rows.trace_every_tick.ticks_per_s}`);
+  assert.ok(rows.reader_50hz.ticks_per_s > 0.8 * rows.idle.ticks_per_s && rows.reader_50hz.reads >= 20, `a 50 Hz reader: ${JSON.stringify(rows.reader_50hz)}`);
+  assert.deepEqual([rows.idle.work, rows.reader_50hz.work], [0, 0], 'nothing per tick when nothing observes; reads are answered between ticks');
+  // the adapter counts every call of its read functions, whoever makes it: idle makes none (an always-on hash is caught here)
+  assert.deepEqual([rows.idle.hashes, rows.idle.projections], [0, 0], `idle read calls: ${JSON.stringify(rows.idle)}`);
+  assert.ok(rows.trace_every_tick.hashes >= 60000 && rows.reader_50hz.projections <= rows.reader_50hz.reads + 2, 'calls are what was asked for');
+  assert.ok(rows.trace_every_tick.work >= 60000 && rows.subscription.work > 0, 'a trace and a subscription are the per-tick costs, and are counted');
 });
 
 test('T-OBS-LIMITS: selector depth, page sizes, wait and result size are bounded; a result over max_bytes is its summary, marked truncated; a kept read of another session cannot be diffed', async () => {
   const a = await start(); const b = await start();
   err(await g.invoke('state.get', { session: a, select: 'a.b.c.d.e.f.g.h.i' }), 'E_SCHEMA');
   const full = await get(a); const size = Buffer.byteLength(JSON.stringify(full.state));
-  const fits = await get(a, undefined, { max_bytes: size }); assert.deepEqual([fits.truncated, fits.state], [false, full.state], `${size} bytes fit in ${size}`);
-  const cut = await get(a, undefined, { max_bytes: 64 }); assert.equal(cut.truncated, true); assert.deepEqual(cut.state.player, { _type: 'object', _keys: 7 }, 'over the bound: the summary, marked');
-  err(await g.invoke('state.get', { session: a, max_bytes: 63 }), 'E_SCHEMA');
+  const fits = await get(a, undefined, { max_bytes: size + 64 }); assert.deepEqual([fits.truncated, fits.state], [false, full.state], `${size} bytes fit`);
+  for (const bound of [64, Math.floor(size / 3), Math.floor(size / 2)]) {   // the bound is a bound (review M-5): the summary, cut to the keys that fit, says what it cut
+    const cut = await get(a, undefined, { max_bytes: bound });
+    assert.equal(cut.truncated, true); assert.ok(Buffer.byteLength(JSON.stringify(cut.state)) <= bound, `${bound}: ${JSON.stringify(cut.state).length} bytes`);
+    assert.equal(cut.keys_total, Object.keys(full.state).length); assert.equal(Object.keys(cut.state).length, cut.keys_returned);
+  }
+  err(await g.invoke('state.get', { session: a, max_bytes: 63 }), 'E_SCHEMA'); err(await g.invoke('state.get', { session: a, max_bytes: 900001 }), 'E_SCHEMA');
   const s = await get(a, 'player', { detail: 'summary' }); assert.equal(s.detail, 'summary');
   const sumAll = await get(a, undefined, { detail: 'summary' }); assert.deepEqual(sumAll.state.player, { _type: 'object', _keys: 7 });
-  const kept = await get(a, 'player', { keep: true });
+  const kept = ok(await g.invoke('state.keep', { session: a, select: 'player' }));
+  // a kept read changed afterwards is refused by its checksum; a malformed one is not a kept read (review L-4)
+  const file = path.join(HOME, 'runs', ok(await g.invoke('session.get', { session: a })).run, kept.kept.path);
+  const j = JSON.parse(fs.readFileSync(file, 'utf8')); j.state.value.x = 999; fs.writeFileSync(path.join(path.dirname(file), 'state-0-forged.json'), JSON.stringify(j));
+  fs.writeFileSync(path.join(path.dirname(file), 'state-0-broken.json'), '{"select":');
+  err(await g.invoke('state.diff', { session: a, from: 'artifacts/state/state-0-forged.json' }), 'E_CHECK_FAILED');
+  err(await g.invoke('state.diff', { session: a, from: 'artifacts/state/state-0-broken.json' }), 'E_SCHEMA');
   const e = await g.invoke('state.diff', { session: b, from: kept.kept.path }); assert.equal(e.ok, false); assert.ok(['E_PATH', 'E_SCHEMA'].includes(e.error.code), JSON.stringify(e.error));
   err(await g.invoke('state.diff', { session: a, from: '../../../etc/passwd' }), 'E_PATH');
   await stop(a); await stop(b);
+});
+
+test('T-OBS-TRACE (review H-1): the trace is a ring of at most 20,000 rows read in pages — 25,000 traced ticks keep the newest, the dropped rows are counted, pages of 2,000 without gaps', async () => {
+  const sid = await start({ mode: 'engine-fixed-step' }); ok(await g.invoke('time.set', { session: sid, speed: 'max' }));
+  ok(await g.invoke('trace.start', { session: sid, every: 1 })); ok(await g.invoke('time.advance', { session: sid, ticks: 25000 }));
+  let since = 0; let n = 0; let first = null; let prev = null; let lost = null;
+  for (;;) {
+    const p = ok(await g.invoke('trace.get', { session: sid, since, limit: 2000 })); if (lost === null) lost = p.lost;
+    for (const r of p.rows) { if (prev !== null) assert.equal(r.seq, prev + 1); prev = r.seq; first ??= r.seq; n++; }
+    since = p.next; if (!p.truncated) break;
+  }
+  assert.ok(n > 18000 && n <= 20000, `${n} rows held (the ring drops a tenth at a time)`); assert.equal(lost, first - 1, 'the rows the ring dropped are counted'); assert.equal(prev, 25000);
+  await stop(sid);
+});
+
+test('T-OBS-ROTATE (reviews M-2, M-3, L-2, L-3, L-9, L-10): ids are scoped to a scene generation; a cursor past the last event is refused; an id cursor pages a live set; reads during a level change wait for it; several paths of one tick in one read', async () => {
+  const sid = await start();
+  let tk = 1; for (const [a, n] of [['move_right', 47], ['move_up', 27], ['move_down', 54], ['move_right', 80], ['move_up', 54], ['move_down', 27], ['move_right', 54]]) { await send(sid, a, 'hold', tk, { hold_ticks: n }); tk += n; }
+  const l1 = ok(await g.invoke('entity.list', { session: sid, kind: 'coin' })); assert.equal(l1.generation, 1);
+  const p1 = ok(await g.invoke('entity.list', { session: sid, kind: 'coin', limit: 1 }));
+  ok(await g.invoke('time.advance', { session: sid, ticks: 80 }));
+  const p2 = ok(await g.invoke('entity.list', { session: sid, kind: 'coin', limit: 1, after_id: p1.items[0].id }));
+  assert.deepEqual(p2.items.map((x) => x.id), ['coin:Coin1'], 'after a collected coin, the next one');
+  const p3 = ok(await g.invoke('entity.list', { session: sid, kind: 'coin', limit: 1, after_id: 'coin:Coin1' }));
+  assert.deepEqual(p3.items.map((x) => x.id), ['coin:Coin2'], 'the cursor continues; offset 1 would have given Coin2 only by luck, offset 0 Coin1 again');
+  const last = ok(await g.invoke('events.tail', { session: sid, limit: 1 })).last_seq;
+  err(await g.invoke('events.since', { session: sid, seq: last + 5 }), 'E_SCHEMA');
+  err(await g.invoke('events.subscribe', { session: sid, cursor: `${sid}:${last + 5}`, wait_ms: 0 }), 'E_SCHEMA');
+  const both = ok(await g.invoke('state.get', { session: sid, selects: ['tick', 'presentation.coin_rotation', 'player.x'] }));
+  assert.deepEqual(Object.keys(both.states).sort(), ['player.x', 'presentation.coin_rotation', 'tick']); assert.equal(String(both.states.tick.value), both.tick);
+  // through the level change at 1x: reads see no "reattaching" refusal
+  ok(await g.invoke('time.set', { session: sid, mode: 'engine-fixed-step', speed: '1' }));
+  const adv = g.invoke('time.advance', { session: sid, until: { path: 'level', op: '>=', value: 2 }, max_ticks: 1000 });
+  let refused = 0; let reads = 0; let done = false; adv.then(() => { done = true; });
+  while (!done) { const e = await g.invoke('state.get', { session: sid, select: 'tick' }); reads++; if (!e.ok) refused++; }
+  ok(await adv); assert.equal(refused, 0, `${refused} of ${reads} reads refused across the level change`);
+  const l2 = ok(await g.invoke('entity.inspect', { session: sid, id: 'coin:Coin0', generation: l1.generation }));
+  assert.deepEqual([l2.found, l2.scene_changed], [false, true], 'coin:Coin0 of level 1 is not level 2\'s coin:Coin0');
+  assert.equal(ok(await g.invoke('entity.inspect', { session: sid, id: 'coin:Coin0' })).generation, 2);
+  await stop(sid);
+});
+
+test('T-OBS-PRIVATE and T-OBS-SUBS (reviews M-4, M-6, L-1): no answer carries the machine\'s home folder; subscriptions are capped per session; no coin left means no coin_rotation', async () => {
+  const s = ok(await g.invoke('session.start', { project: REF, mode: 'step', include_dirty: true })); const sid = s.session; live.add(sid);
+  const home = process.env.HOME;
+  assert.match(s.user_data_dir, /^<studio-home>\//); assert.ok(!JSON.stringify(ok(await g.invoke('session.probe', { session: sid }))).includes(home));
+  const e = await g.invoke('state.diff', { session: sid, from: '../../../../x.json' }); assert.equal(e.ok, false); assert.ok(!JSON.stringify(e.error).includes(home), JSON.stringify(e.error));
+  const subs = Array.from({ length: 64 }, () => g.invoke('events.subscribe', { session: sid, kinds: ['menu'], wait_ms: 3000 }));
+  await sleep(500); err(await g.invoke('events.subscribe', { session: sid, wait_ms: 100 }), 'E_SESSION');
+  assert.ok((await Promise.all(subs)).every((x) => x.ok && x.result.timed_out));
+  assert.equal((await get(sid, 'presentation.coin_rotation')).present, true);
+  await send(sid, 'move_right', 'hold', 1, { hold_ticks: 47 }); await send(sid, 'move_up', 'hold', 48, { hold_ticks: 27 }); await send(sid, 'move_down', 'hold', 75, { hold_ticks: 54 }); await send(sid, 'move_right', 'hold', 129, { hold_ticks: 80 }); await send(sid, 'move_up', 'hold', 209, { hold_ticks: 54 });
+  ok(await g.invoke('time.advance', { session: sid, ticks: 265 })); assert.equal((await get(sid, 'coins')).state.value, 3);
+  const cr = await get(sid, 'presentation.coin_rotation'); assert.deepEqual([cr.present, cr.state.value], [false, null], 'every coin collected: absent, not 0');
+  await stop(sid);
+});
+
+test('T-OBS-READONLY-RUN (review H-3): the game run with a storm of every read kind (every entity, presentation, wall, diagnostic, events, schema, runtime) between ticks is the run without reads — the same state hash at every tick through the level change and the same rendered frames', async (t) => {
+  const route = [['move_right', 47], ['move_up', 27], ['move_down', 54], ['move_right', 80], ['move_up', 54], ['move_down', 27], ['move_right', 54]];
+  const run = async (storm) => {
+    const sid = (await start({ runtime: 'native-rendered', viewport: '640x360' })); let tk = 1; for (const [a, n] of route) { await send(sid, a, 'hold', tk, { hold_ticks: n }); tk += n; }
+    ok(await g.invoke('trace.start', { session: sid, every: 1 })); const frames = [];
+    for (let at = 0; at < 400; at += 20) {
+      if (storm) {
+        for (const e of ok(await g.invoke('entity.list', { session: sid })).items) ok(await g.invoke('entity.inspect', { session: sid, id: e.id }));
+        for (const sel of ['presentation', 'wall', 'diagnostic', 'player']) await get(sid, sel);
+        ok(await g.invoke('events.tail', { session: sid })); ok(await g.invoke('state.schema', { session: sid })); ok(await g.invoke('runtime.inspect', { session: sid })); await hash(sid);
+      }
+      ok(await g.invoke('time.advance', { session: sid, ticks: 20 }));
+      if (at === 100 || at === 240) frames.push(ok(await g.invoke('capture.frames', { session: sid, count: 1 })).frames[0].sha256);
+    }
+    const rows = []; let since = 0; for (;;) { const p = ok(await g.invoke('trace.get', { session: sid, since })); rows.push(...p.rows.map((r) => [r.tick, r.sha256])); since = p.next; if (!p.truncated) break; }
+    const level = (await get(sid, 'level')).state.value; await stop(sid);
+    return { rows, frames, level };
+  };
+  const quiet = await run(false); const stormy = await run(true);
+  t.diagnostic(`${quiet.rows.length} ticks compared; level ${quiet.level}`);
+  assert.equal(quiet.level, 2); assert.deepEqual(stormy.rows, quiet.rows); assert.deepEqual(stormy.frames, quiet.frames);
 });

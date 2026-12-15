@@ -16,7 +16,7 @@ import { inRange } from '../protocol/wire.mjs';
 import { newRunId } from '../core/ids.mjs';
 import { StudioError } from '../core/errors.mjs';
 import { killGroup } from '../core/proc.mjs';
-import { REPO_ROOT, STUDIO_ROOT } from '../core/paths.mjs';
+import { REPO_ROOT, STUDIO_ROOT, homeRelative } from '../core/paths.mjs';
 import { NativeSession, RUNNER } from '../runtime/native.mjs';
 import { WebSession } from '../runtime/websession.mjs';
 import { qaBuild } from '../runtime/webqa.mjs';
@@ -224,7 +224,7 @@ export class Gateway {
         grants: { ceiling: ctx.ceiling ?? DEFAULT_CEILING, fixture_env: Object.keys(fixture_env) } }, null, 1));
       s.state = 'ready'; s.native.on('exit', () => { s.state = s.native.state; this.lease.release(id); s.heavyRelease?.(); });
       progress('ready', { pid: s.native.pid }); done();
-      return { ...this.view(s), ...(s.build ? { qa_build: { key: s.build.key, cache: s.build.cache, pck_sha256: s.build.pck_sha256 } } : {}), user_data_dir: probe.user_data_dir, display_server: probe.display_server, source: s.copy.source.commit, source_tree_sha256: s.copy.source_tree_sha256 };
+      return { ...this.view(s), ...(s.build ? { qa_build: { key: s.build.key, cache: s.build.cache, pck_sha256: s.build.pck_sha256 } } : {}), user_data_dir: homeRelative(probe.user_data_dir, this.home), display_server: probe.display_server, source: s.copy.source.commit, source_tree_sha256: s.copy.source_tree_sha256 };
     } catch (e) {
       await s.native?.stop({ graceMs: 0 }).catch(() => {});
       this.lease.release(id); s.heavyRelease?.(); s.state = stopper.signal.aborted ? 'stopped' : 'failed'; finishRun(run.dir); done();

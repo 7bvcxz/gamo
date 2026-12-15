@@ -128,6 +128,9 @@ var _events_delivered := 0
 var _obs_work_ticks := 0             # ticks on which observation did work (trace rows, subscription checks); 0 when nothing observes
 const READS := ["state.get", "state.hash", "events.since", "events.tail", "events.subscribe", "entity.list", "entity.inspect"]
 const PAGE_MAX := 1000
+const ANSWER_MAX_BYTES := 900000     # every answer stays under the 1 MiB wire limit (Step 11 review H-1)
+const TRACE_MAX_ROWS := 20000        # the trace is a ring: older rows are dropped and counted (review H-1)
+const SUBS_MAX := 64                 # pending subscriptions per session (review M-6)
 var _src_tick := -1                  # the tick the last drawn frame showed, and the first drawn frame that showed it
 var _last_captured_tick := -1      # the newest tick a capture of this session has shown (first capture of a tick = evidence)
 var _src_frame := -1                 # (source frame id of every captured frame; Step 10 review M-5)
@@ -216,6 +219,7 @@ func _initialize() -> void:
 		_studio_paused = true            # an engine-fixed-step clock starts paused at tick 0: time.advance or time.resume runs it (review B-1)
 		_paused_at_tick = 0
 	RenderingServer.frame_post_draw.connect(_on_post_draw)
+	_make_late_node()
 	node_added.connect(_on_node_added)
 	node_removed.connect(_on_node_removed)
 	_last_link_ms = Time.get_ticks_msec()
@@ -721,9 +725,12 @@ func _decide_tick() -> void:
 		if _step_budget > 0 and (_mode == "step" or _studio_paused):
 			_step_budget -= 1
 		_tick_ran = true
-		_hold_silence()
-		if not _real_time() and _bus_audible():
+		# counted once per tick: here, if the bus was audible at the tick's start, else by _late_frame if the game made
+		# it audible during its frame (the answer of an advance is sent before the last tick's late frame)
+		_tick_audible = false
+		if (_hold_silence() or _bus_audible()) and not _real_time():
 			_audible_unpaced += 1
+			_tick_audible = true
 		if _seed_skip_tick == _executed and _mode != "realtime":
 			paused = true                # NODROP control: count the tick but do not run it
 			return
@@ -882,8 +889,13 @@ func _after_tick() -> void:
 				_hidden_ticks += after - _clock_before - 1   # the tick moved the clock by more than one
 		if not _trace.is_empty() and _executed % int(_trace["every"]) == 0:
 			_obs_work_ticks += 1
-			_trace["rows"].append({"tick": str(_executed), "game_clock": str(after), "sha256": _adapter.state_hash(),
+			_trace["rows"].append({"seq": int(_trace["next_seq"]), "tick": str(_executed), "game_clock": str(after), "sha256": _adapter.state_hash(),
 				"held_frames": _held_frames_total, "ticks_while_held": _ticks_while_held, "mismatches": _mismatches, "attach_count": _attach_count})
+			_trace["next_seq"] = int(_trace["next_seq"]) + 1
+			if (_trace["rows"] as Array).size() > TRACE_MAX_ROWS:
+				var drop := TRACE_MAX_ROWS / 10      # amortised: a tenth at a time
+				_trace["rows"] = (_trace["rows"] as Array).slice(drop)
+				_trace["lost"] = int(_trace["lost"]) + drop
 		if not _advance.is_empty() and not _advance.has("finish") and _executed > int(_advance.get("start_tick", -1)):
 			# only ticks after the request count: a tick that ran in this iteration before the request was
 			# read is not the request's (Step 08 review H-1: at max, 12 of 25 advances ran one tick short)
@@ -1211,6 +1223,10 @@ func _request(m: Dictionary) -> void:
 	var args: Dictionary = m.get("args", {}) if typeof(m.get("args", {})) == TYPE_DICTIONARY else {}
 	var cmd := String(m.get("cmd", ""))
 	if cmd in READS:
+		if _adapter != null and _attached_scene == null and _adapter_error == "" and _state != "closing":
+			_deferred_reads.append(m)        # a scene change in progress: answered once the next scene is attached (review L-9)
+			_reads_deferred += 1
+			return
 		if _in_process_phase and _tick_ran:
 			# a tick ran in this iteration and its idle phase (animation, tweens, particles) has not: answered at
 			# the start of the next iteration, before the next tick (Step 11, snapshot consistency)
@@ -1270,16 +1286,42 @@ func _request(m: Dictionary) -> void:
 		"env.send":
 			if _need_adapter(id): _env_send(id, args)
 		"state.get":
-			if _need_adapter(id): _ok(id, {"tick": str(_executed), "game_clock": str(_adapter.clock()), "game_seconds": _game_seconds(),
-				"presentation_tick": str(_executed) if _mode != "realtime" else null, "mode": _mode, "state": _adapter.project(String(args.get("select", "all")))})
+			if _need_adapter(id):
+				var bound := clampi(int(args.get("max_bytes", ANSWER_MAX_BYTES)), 64, ANSWER_MAX_BYTES)
+				var res := {"tick": str(_executed), "game_clock": str(_adapter.clock()), "game_seconds": _game_seconds(), "generation": _attach_count,
+					"presentation_tick": str(_executed) if _mode != "realtime" else null, "mode": _mode}
+				var sels: Array = args.get("selects", []) if args.get("selects", []) is Array else []
+				if sels.is_empty():
+					var st: Dictionary = _adapter.project(String(args.get("select", "all")))
+					if String(args.get("select", "all")) == "all":
+						var b := _bounded(st, bound)
+						res["state"] = b["value"]
+						res.merge(b["meta"])
+					else:
+						if st.has("value"):
+							var b2 := _bounded(st["value"], bound)
+							st = {"value": b2["value"]}
+							res.merge(b2["meta"])
+						res["state"] = st
+				else:
+					var many := {}
+					for sel in sels.slice(0, 8):  # several paths of one tick in one answer (review L-10)
+						many[String(sel)] = _adapter.project(String(sel))
+					var b3 := _bounded(many, bound)
+					res["states"] = b3["value"]
+					res.merge(b3["meta"])
+				_ok(id, res)
 		"state.hash":
 			if _need_adapter(id): _ok(id, {"tick": str(_executed), "game_clock": str(_adapter.clock()), "sha256": _adapter.state_hash()})
 		"events.since":
-			if _need_adapter(id): _ok(id, _events_page(int(args.get("seq", 0)), args.get("kinds", []), clampi(int(args.get("limit", PAGE_MAX)), 1, PAGE_MAX)))
+			if _need_adapter(id) and _seq_known(id, int(args.get("seq", 0))): _ok(id, _events_page(int(args.get("seq", 0)), args.get("kinds", []), clampi(int(args.get("limit", PAGE_MAX)), 1, PAGE_MAX)))
 		"events.tail":
 			if _need_adapter(id): _ok(id, _events_tail(args.get("kinds", []), clampi(int(args.get("limit", 100)), 1, PAGE_MAX)))
 		"events.subscribe":
-			if _need_adapter(id):
+			if _need_adapter(id) and _seq_known(id, int(args.get("seq", 0))):
+				if _subs.size() >= SUBS_MAX:
+					_err(id, "E_SESSION", "at most %d pending subscriptions per session" % SUBS_MAX)
+					return
 				var sub := {"id": id, "seq": int(args.get("seq", 0)), "kinds": args.get("kinds", []), "limit": clampi(int(args.get("limit", 100)), 1, PAGE_MAX),
 					"deadline_us": Time.get_ticks_usec() + clampi(int(args.get("wait_ms", 0)), 0, 25000) * 1000}
 				if not _answer_sub(sub, false):
@@ -1291,20 +1333,34 @@ func _request(m: Dictionary) -> void:
 					return
 				var off := maxi(0, int(args.get("offset", 0)))
 				var lim := clampi(int(args.get("limit", 100)), 1, PAGE_MAX)
-				var page: Dictionary = _adapter.entities(String(args.get("kind", "")), off, lim)
+				var after := String(args.get("after_id", ""))
+				var page: Dictionary
+				if after != "" and _adapter.has_method("entities_after"):
+					page = _adapter.entities_after(String(args.get("kind", "")), after, lim)   # a cursor over a live set (review L-2)
+					off = int(page.get("offset", 0))
+				else:
+					page = _adapter.entities(String(args.get("kind", "")), off, lim)
 				var items: Array = page.get("items", [])
 				if items.size() > lim:
 					items = items.slice(0, lim)   # an adapter that returns more than a page is cut, and says so
 				var total := int(page.get("total", items.size()))
-				_ok(id, {"tick": str(_executed), "items": items, "offset": off, "limit": lim, "total": str(total), "truncated": off + items.size() < total})
+				var bounded := _bounded({"items": items}, ANSWER_MAX_BYTES - 4096)
+				_ok(id, {"tick": str(_executed), "generation": _attach_count, "scene": current_scene.scene_file_path if current_scene else "", "items": bounded["value"].get("items", items),
+					"offset": off, "limit": lim, "total": str(total), "truncated": off + items.size() < total or bool(bounded["meta"].get("truncated", false))})
 		"entity.inspect":
 			if _need_adapter(id):
 				if not _adapter.has_method("entity"):
 					_err(id, "E_UNSUPPORTED", "the adapter inspects no entities")
 					return
 				var eid := String(args.get("id", ""))
+				# ids are scoped to the scene they were listed in: a caller that names the generation it saw is told
+				# when the scene has changed since (a level change reuses names; review M-2)
+				var gen := int(args.get("generation", -1))
+				if gen >= 0 and gen != _attach_count:
+					_ok(id, {"tick": str(_executed), "id": eid, "found": false, "scene_changed": true, "generation": _attach_count, "state": {}})
+					return
 				var e: Dictionary = _adapter.entity(eid)
-				_ok(id, {"tick": str(_executed), "id": eid, "found": not e.is_empty(), "state": e})
+				_ok(id, {"tick": str(_executed), "id": eid, "found": not e.is_empty(), "generation": _attach_count, "scene": current_scene.scene_file_path if current_scene else "", "state": e})
 		"runtime.inspect":
 			_ok(id, _runtime_view())
 		"snapshot.take", "snapshot.apply":
@@ -1321,10 +1377,10 @@ func _request(m: Dictionary) -> void:
 			if _need_adapter(id): _seed(id, args)
 		"trace.start":
 			if _need_adapter(id):
-				_trace = {"every": maxi(1, int(args.get("every", 1))), "rows": []}
-				_ok(id, {"every": int(_trace["every"])})
+				_trace = {"every": maxi(1, int(args.get("every", 1))), "rows": [], "next_seq": 1, "lost": 0}
+				_ok(id, {"every": int(_trace["every"]), "ring": TRACE_MAX_ROWS})
 		"trace.get":
-			if _need_adapter(id): _ok(id, {"rows": _trace.get("rows", []), "tick": str(_executed)})
+			if _need_adapter(id): _ok(id, _trace_page(int(args.get("since", 0)), clampi(int(args.get("limit", 1000)), 1, 2000)))
 		"clock.stop":
 			if not _advance.is_empty() and not _advance.has("finish"):
 				_finish_advance("stopped")
@@ -1444,14 +1500,39 @@ func _apply_audio_policy() -> void:
 ## While Studio holds the bus silent, a volume change by the game is its new setting: kept for the release
 ## and silenced again. The game's own mute is never written by Studio, so a mute or unmute the game makes
 ## at any speed stays the game's (Step 10 delta N-2).
-func _hold_silence() -> void:
+func _hold_silence() -> bool:
 	if not _audio_muted:
-		return
+		return false
 	var v := AudioServer.get_bus_volume_db(0)
 	if absf(v - STUDIO_SILENT_DB) > 0.001:
 		_audio_game_db = v
 		_audio_game_changes += 1
 		AudioServer.set_bus_volume_db(0, STUDIO_SILENT_DB)
+		return true                      # the game had made the bus audible: it was, until now
+	return false
+
+## After every node's frame (a last-priority node, Step 11 review of N-2): a game that sets its volume in its
+## own _process is silenced again within the same frame, and a tick in which the bus was found audible at
+## either point counts as audible — the counter tells what the bus did, not what Studio intended.
+var _tick_audible := false
+
+func _late_frame() -> void:
+	var heard := _hold_silence() or _bus_audible()
+	if _tick_ran and not _real_time() and heard and not _tick_audible:
+		_audible_unpaced += 1
+	_tick_audible = false
+
+func _make_late_node() -> void:
+	var gs := GDScript.new()
+	gs.source_code = "extends Node\nvar runner: Object\nfunc _process(_d: float) -> void:\n\trunner._late_frame()\n"
+	gs.reload()
+	var n := Node.new()
+	n.set_script(gs)
+	n.set("runner", self)
+	n.name = "StudioLateFrame"
+	n.process_mode = Node.PROCESS_MODE_ALWAYS
+	n.process_priority = 1 << 30
+	root.add_child.call_deferred(n)
 
 ## What the master bus would let through right now (not what Studio intends).
 func _bus_audible() -> bool:
@@ -1642,6 +1723,19 @@ func _seed(id: String, args: Dictionary) -> void:
 				_err(id, "E_UNSUPPORTED", "game_volume is a test control (test hooks are off)")
 				return
 			AudioServer.set_bus_volume_db(0, float(args.get("value", 0.0)) if on else 0.0)   # the game's settings slider
+		"volume_writer":
+			# test hooks only: a game node that sets the master volume in its own _process every frame (Step 11 review of N-2)
+			if not _test_hooks:
+				_err(id, "E_UNSUPPORTED", "volume_writer is a test control (test hooks are off)")
+				return
+			if on and current_scene != null:
+				var gs := GDScript.new()
+				gs.source_code = "extends Node\nfunc _process(_d: float) -> void:\n\tAudioServer.set_bus_volume_db(0, 0.0)\n"
+				gs.reload()
+				var w := Node.new()
+				w.set_script(gs)
+				w.name = "StudioPlanted_volume_writer"
+				current_scene.add_child(w)
 		"gpu_particles", "unseeded_particles", "physics_interpolation":
 			# test hooks only: plant what breaks the by-construction claim, to prove Studio says so (review M-1, M-2)
 			if not _test_hooks:
@@ -1709,6 +1803,22 @@ func _plant(rule: String, on: bool) -> void:
 		current_scene.get_node("StudioPlanted_" + rule).free()
 	# no scan here: a game spawning an emitter triggers none either (the live set follows the tree)
 
+## A page of the trace ring after `since` (row seq): bounded rows, with what the ring dropped (review H-1).
+func _trace_page(since: int, limit: int) -> Dictionary:
+	var rows: Array = _trace.get("rows", [])
+	var out: Array = []
+	var truncated := false
+	for r in rows:
+		if int(r["seq"]) <= since:
+			continue
+		if out.size() >= limit:
+			truncated = true
+			break
+		out.append(r)
+	var oldest := int(rows[0]["seq"]) if not rows.is_empty() else int(_trace.get("next_seq", 1))
+	return {"tick": str(_executed), "rows": out, "next": int(out[-1]["seq"]) if not out.is_empty() else since, "truncated": truncated,
+		"oldest_seq": oldest, "last_seq": int(_trace.get("next_seq", 1)) - 1, "lost": maxi(0, oldest - since - 1), "every": int(_trace.get("every", 0))}
+
 func _event_window() -> Dictionary:
 	return _adapter.event_window() if _adapter.has_method("event_window") else {}
 
@@ -1731,8 +1841,62 @@ func _events_page(seq: int, kinds: Variant, limit: int) -> Dictionary:
 		out.append(e)
 		next = int(e["seq"])
 	var oldest := int(w.get("oldest", seq + 1))
+	if all.is_empty() and oldest - 1 > next:
+		next = oldest - 1                    # everything after seq was lost: continue from the window, not from seq (review L-3)
+	# an event's data is the game's: a page is cut to stay under the wire limit, and says so (review M-6)
+	var size := 0
+	for k in out.size():
+		size += JSON.stringify(out[k]).length()
+		if size > ANSWER_MAX_BYTES - 65536:
+			next = int(out[k - 1]["seq"]) if k > 0 else seq
+			out = out.slice(0, k)
+			truncated = true
+			break
 	return {"tick": str(_executed), "events": out, "next_seq": next, "last_seq": int(w.get("last", next)), "oldest_seq": oldest,
 		"truncated": truncated, "lost": maxi(0, oldest - seq - 1)}
+
+## A sequence past the last event is refused: a forged or stale cursor would otherwise wait for events it
+## has already skipped (review M-3).
+func _seq_known(id: String, seq: int) -> bool:
+	var last := int(_event_window().get("last", seq))
+	if seq > last:
+		_err(id, "E_SCHEMA", "sequence %d is past the last event %d (a cursor of another run or a mistyped one)" % [seq, last])
+		return false
+	return true
+
+## A value of at most `bound` bytes as JSON: itself, its one-level summary, or the summary cut to the keys
+## that fit — with what was cut said (Step 11 review H-1, M-5).
+func _bounded(v: Variant, bound: int) -> Dictionary:
+	var text := JSON.stringify(v, "", true, true)
+	if text.to_utf8_buffer().size() <= bound:
+		return {"value": v, "meta": {"truncated": false}}
+	var summary: Variant = v
+	if v is Dictionary:
+		var d := {}
+		for k in (v as Dictionary).keys():
+			var x: Variant = v[k]
+			d[k] = {"_type": "array", "_length": (x as Array).size()} if x is Array else ({"_type": "object", "_keys": (x as Dictionary).size()} if x is Dictionary else x)
+		summary = d
+	elif v is Array:
+		summary = {"_type": "array", "_length": (v as Array).size()}
+	elif v is String:
+		summary = (v as String).substr(0, bound / 2)
+	var meta := {"truncated": true, "detail": "summary"}
+	if summary is Dictionary and JSON.stringify(summary, "", true, true).to_utf8_buffer().size() > bound:
+		var keys: Array = (summary as Dictionary).keys()
+		keys.sort()
+		var cut := {}
+		var used := 64
+		for k in keys:
+			var piece := JSON.stringify({k: summary[k]}, "", true, true).to_utf8_buffer().size()
+			if used + piece > bound:
+				break
+			cut[k] = summary[k]
+			used += piece
+		meta["keys_total"] = keys.size()
+		meta["keys_returned"] = cut.size()
+		summary = cut
+	return {"value": summary, "meta": meta}
 
 func _events_tail(kinds: Variant, limit: int) -> Dictionary:
 	var w := _event_window()
@@ -1747,7 +1911,7 @@ func _answer_sub(sub: Dictionary, final: bool) -> bool:
 	if (page["events"] as Array).is_empty() and int(page["lost"]) == 0 and not final:
 		sub["seq"] = int(page["next_seq"])   # events of other kinds are passed once, not scanned again every iteration
 		return false
-	page["timed_out"] = (page["events"] as Array).is_empty()
+	page["timed_out"] = (page["events"] as Array).is_empty() and int(page["lost"]) == 0
 	page["cursor"] = page["next_seq"]
 	_events_delivered += (page["events"] as Array).size()
 	_ok(String(sub["id"]), page)
@@ -1778,7 +1942,8 @@ func _runtime_view() -> Dictionary:
 		"trace": {"on": not _trace.is_empty(), "every": int(_trace.get("every", 0)), "rows": (_trace.get("rows", []) as Array).size()},
 		"observation_work_ticks": _obs_work_ticks, "pending_inputs": _inputs.size(), "capture_active": not _capture.is_empty(),
 		"node_count": get_node_count(), "static_memory_bytes": str(OS.get_static_memory_usage()), "fps": Engine.get_frames_per_second(),
-		"event_window": _event_window() if _adapter != null and _attached_scene != null else {}, "attached": _attached_scene != null, "web": _web}
+		"event_window": _event_window() if _adapter != null and _attached_scene != null else {}, "attached": _attached_scene != null, "web": _web,
+		"adapter_read_calls": _adapter.read_counts() if _adapter != null and _adapter.has_method("read_counts") else null}
 
 func _probe() -> Dictionary:
 	return {
@@ -1815,7 +1980,8 @@ func _capture_one(id: String, path: String) -> void:
 	if err != OK:
 		_err(id, "E_RUNTIME", "save_png failed: %d" % err)
 		return
-	_ok(id, {"path": path, "sha256": FileAccess.get_sha256(path), "width": img.get_width(), "height": img.get_height(), "frame": str(frame), "tick": str(_executed)})
+	_ok(id, {"path": path, "sha256": FileAccess.get_sha256(path), "width": img.get_width(), "height": img.get_height(), "frame": str(frame), "tick": str(_executed),
+		"first_capture_of_tick": _first_capture()})   # a single capture counts as the tick's evidence too (Step 10 delta N-4)
 
 ## Shutdown frees the scene and waits a few frames before quitting so exit logs no leaks (ADAPTER_CONTRACT §2, T-RUN-EXIT).
 func _shutdown(code: int) -> void:
