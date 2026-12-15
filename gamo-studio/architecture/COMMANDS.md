@@ -610,9 +610,9 @@ side effect **capture** · timeout 60000 ms
 
 Errors: `E_SESSION`, `E_PATH`, `E_SCHEMA`, `E_CHECK_FAILED`.
 
-### `capture.fault` (v1.0.0)
+### `capture.fault` (v1.1.0)
 
-Test-only (fixture sessions): make the next capture miss or fail to read given drawn frames, to prove gaps and failures are reported.
+Test-only (fixture sessions): make the next capture miss or fail to read given frames, answer through its file, or plant nodes past the visuals walk.
 
 side effect **fixture** · timeout 10000 ms · idempotent · runs in the daemon · session required
 
@@ -621,6 +621,8 @@ side effect **fixture** · timeout 10000 ms · idempotent · runs in the daemon 
 | `--session` | string | yes |  |
 | `--skip-frames` | array |  |  |
 | `--fail-frames` | array |  |  |
+| `--answer-file` | boolean |  | the next frame set answers through its file (frames.runner.json), as a set too large for one line does |
+| `--plant-nodes` | integer [nodes] |  | plain nodes planted under the scene, to make it larger than the visuals walk |
 
 Errors: `E_SESSION`, `E_UNSUPPORTED`.
 
