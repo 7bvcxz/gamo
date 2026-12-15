@@ -31,6 +31,26 @@ with its probes and logs. Verdict: **not met**.
 Runs: scenario18 integration 10/10 (`step18/fix18r_run1-3.log`); unit 175/0. The tests that seed controls in
 Steps 9–14 were moved to fixture sessions (observe11, replay13, slice, snapshot12, replay13r).
 
+## Delta re-check (same reviewer, at `5f663dd3`) — not met, corrected
+
+Report: `~/Workspace/gamo-studio-artifacts/step18/delta/DELTA.md` (appended below with its SHA-256).
+- **Corrected and verified by the reviewer:** F1's four routes, F2, F3, F4, F5, F6, F7, F8, F10, F11 and F12.
+  Suites: scenario18 integration 10/10 in one run, unit 177/177.
+- **Verdict: not met**, on one high finding (N1), with three lows.
+
+| Finding | Correction | Test (each fails when its correction is removed: `step18/mutations_delta_and_step16_delta2.txt`) |
+|---|---|---|
+| **N1** (high) the replay's start checkpoint carried no taint, so an ordinary caller restored it, saved it clean, and earned a run made with fixture coins | `replay.record.start` writes the session's taint into its start checkpoint like `snapshot.save`; a restore or load of it then needs the fixture permission and carries the taint | T-SCN-LAUNDER route 5: the start checkpoint's header names `coins`; an ordinary restore is `E_PERMISSION`; with the permission the session carries the taint |
+| L-D1 an input inside a checkpoint-start run was refused as after the end (the library counted from 0) | The library, validate and run all count a scenario's ticks from its start checkpoint's tick. An input before the start is refused before any session starts (`E_SCHEMA`, `input_before_start`) | T-SCN-LONG-REPORT-VALIDATE: an input at 45 from a checkpoint at 20 with `max_ticks` 30 runs and passes; one at 5 is refused by validate and run alike |
+| L-D2 locked-gate passed with the gate moved sideways | It also asserts the gate's x (600) | T-SCN-LIBRARY with the exit moved to x 640 in the data |
+| L-D3 SM-B the label ignoring the session taint | A scenario whose fixtures are all off still runs in a fixture session: the run is fixture-assisted, and inspect and load predict so (they read any fixture, on or off) | T-SCN-DELTA-LOWS |
+| L-D3 SM-H the runner accepting `..` | The test requires `E_PATH` from the runner itself | T-SCN-FILES |
+| L-D3 SM-R no chunking | A test hook (`GAMO_STUDIO_TEST_CHUNK_S`) shortens an advance; the end reports `advances`. A 2.5 s run at 1x in advances of 1 s takes at least 3 | T-SCN-DELTA-LOWS |
+| L-D3 SM-D reproduce ignoring verdicts | Stated, as the reviewer allows: a tick-equal play gives the same state verdicts; T-SCN-REGRESSION's divergent play is `reproduced: false` | — |
+
+The F15 gate (Steps 13 and 16) is now met: Step 13's delta re-check 5 is met, and Step 16's delta re-check 2 is met
+after listed non-blocking corrections, which are applied.
+
 ## Appended: the reviewer's report (unedited)
 
 # Independent review — GAMO Studio Step 18 (#214): Scenario Lab - Fixtures, Legal Input and Reproducible Runs
@@ -512,3 +532,220 @@ changes were the probes' and mutants' edits, each restored (`git status` was cle
 
 
 SHA-256 of the report file: `2b47547a3971c447e670bdfa9f990b49e20f165669a3a518cb2db598b274363d` (archive `~/Workspace/gamo-studio-artifacts/step18/review/REVIEW.md`).
+
+## Appended: the delta re-check report (unedited)
+
+# Delta re-check — GAMO Studio Step 18 (#214) at `5f663dd3`
+
+- **Reviewer.** The same separate agent context that wrote the first review (`../step18/REVIEW.md`). Every result
+  here was observed in this re-check's own worktree and homes. It covers the corrections in `4b78f479` (F1, F3–F14)
+  and `1b14fbf2` (F2).
+- **Worktree.** `/home/merti/Workspace/gamo-studio-review/step18-delta/wt`, detached at `5f663dd3` (local, not
+  pushed). Its `node_modules` was a symlink to the designer's; the lock file is byte-identical. Both the symlink and
+  the worktree were removed at the end.
+- **Homes.** `step18-delta/home` (`GAMO_STUDIO_HOME`) and its `probe-*` sub-homes. Plus `home-repro`,
+  `home-repro-moved` and `home-long` for the CLI probes, each with its own daemon that the probe starts and stops.
+  `GAMO_STUDIO_TEST_TMP` is `step18-delta/tmp`.
+- **Machine.** Swap full (8191/8191 MB) throughout. MemAvailable was 10.1–11.2 GB at every start, and load average
+  1.5–2.9. Every log starts with `uptime` and `free -m`.
+- **Isolation.** Godot ran only as Studio sessions with private homes. The designer's worktree was never written.
+  The reference's data and `main.gd` were restored by every probe that changed them; `git status` was clean after
+  each step (`logs/chain.log`). No commit, push, comment or message.
+
+## Verdict
+
+**NOT MET** — one acceptance criterion still fails, through one remaining route.
+
+- **Corrected and verified.** F2–F8 and F10–F12 hold against the same probes as the first review, plus a single
+  run of the Step 18 suite (10/10) and the unit suite (177/177). Package integrity, the frozen-game watchdog, long
+  runs, report identity and the library scenarios now behave as claimed.
+- **Partly corrected.**
+  - F9: inputs counted from a checkpoint start are still refused when inside the run (L-D1).
+  - F14: 4 of 23 mutants survive (L-D3).
+  - F13: the documents are corrected, but one new sentence is contradicted by N1.
+  - F8: one residual, the gate's x (L-D2).
+- **F1 is mostly corrected.** All four routes of the first review now stay fixture-assisted, and an ordinary caller
+  is refused.
+- **One route the first review did not try still launders fixture help into `earned: true`: N1 (HIGH).**
+  1. `replay.record.start` in a tainted session writes its start checkpoint in the `replay` namespace **without the
+     taint**.
+  2. An ordinary caller restores it, with no `--allow fixture`, and saves it into `qa` clean.
+  3. A scenario from that checkpoint goes through the exit with fixture coins, labelled `headless-simulation`,
+     `earned: true`.
+  - This breaks "no test-only path counted as earned gameplay", and SCENARIOS §3's new sentence "So no route
+    launders help into earned play".
+- **The F15 gate also still stands.** By the coordinator's message, the Step 13 and Step 16 re-checks are still
+  running.
+
+## Each finding at `5f663dd3`
+
+| # | First review | Now | Evidence (this re-check) |
+|---|---|---|---|
+| F1 | HIGH: fixture help laundered through a start checkpoint, by four routes | **Corrected for the four routes; a fifth remains (N1, below)** | `logs/dp_launder.log`. Route 1 (`coins` off before the save) and route 2 (`rng_seed`): the checkpoint carries `["coins","fixture-session"]` and `["fixture-session","rng_seed"]` although `control.active` was `[]`. The run from it is refused for an ordinary caller (`E_PERMISSION`); with `--allow fixture` it is `fixture-assisted, earned: false`. Route 3: restoring as an ordinary caller is refused; restored with the permission, the session's taint is `["coins","fixture-session"]` and a new save keeps it. Route 4: the recording is typed `fixture` with `fixture_controls`, and `replay.play` by an ordinary caller is refused. |
+| F2 | HIGH: `skip_tick`, `hold`, `barrier` unreported | **Corrected** | `D5-runner-held`: `control.active` lists each runner-held control as it is set, and the checkpoint carries `["barrier","fixture-session","hold","skip_tick"]`. |
+| F3 | MEDIUM: a frozen game not caught; a deadline then left nothing | **Corrected** | `logs/dp_watchdog_*.log`, a 30 s freeze. Stall bound 2 s: `stalled`, `stopped_after_ms` 3503. Deadline 8 s: `deadline`, `stopped_after_ms` 8001. Both have `runtime_unresponsive: true` and write a report and a format-2 package (scenario, report, `replay_missing` with its reason); the session is stopped. The command returns 5 s after the stop (the stopped advance's grace), plus the frozen session's stop. Designer's T-SCN-HANG: stall at 8 s of run and 18 s in all; deadline at 13 s and 22 s (`logs/integ18.log`). |
+| F4 | MEDIUM: the home's replay copy decided the answer; the scenario unhashed; the manifest unchecked | **Corrected** | `logs/dp_reproduce.log`, `logs/dp_reproduce2.log`. A tampered `scenario.json` gives `E_CHECK_FAILED` "scenario changed". `report.json` with its hash edited gives "manifest … checksum does not match". A corrupt or different valid home copy gives "the home already holds a different …replay.json". The moved package, in a fresh home with a daemon: `reproduced: true`. With no daemon: `E_SESSION` and no `replays/` written. Data and code regressions reproduce and stop reproducing after the fix (divergence at tick 338). |
+| F5 | MEDIUM: fixtures outside fixture sessions | **Corrected** | `D5-ordinary-session`: `control.seed coins` and `skip_tick` in an ordinary session are refused (`E_PERMISSION`). The T-SCN-LAUNDER checkpoint-start scenarios with fixtures run in fixture sessions. |
+| F6 | MEDIUM: no build or source in reports | **Corrected** | Every report and package report has `identity` (identity, source tree, `include_dirty`, SDK, adapter manifest, runtime), `scenario_sha256` and `start` (checkpoint, namespace, tick, sha256, taint). Seen in `dp_launder.log` (`start`) and the stall package. |
+| F7 | MEDIUM: a run over ~10 min failed as `error` at 590 s | **Corrected** | `logs/dp_longcli.log`, **through the CLI and the daemon**: a 12-min run at 1x under a 15-min deadline ends `max_ticks` at 43200, `wall_ms` 720433, effective 0.999, pass. The CLI took 729 s. |
+| F8 | LOW: three library scenarios did not test their titles | **Corrected** (one residual, L-D2) | `logs/dp_gamemut.log`. G2 (the autosave cancels the dash) now fails ("player.y is 252"); so do G2b (dash over before the save, "246"), G5 (the gate moved down, "exit.y is 320") and G7 (too slow for 20x, "effective_speed is 4.664"). G1, G3 (the pair), G4 and G6 are still caught; G8 still gives `repeatable: false`. |
+| F9 | LOW: validate passed inputs the run refused | **Partly corrected** (L-D1) | `logs/dp_pastinput.log`. An input before the checkpoint start: validate says `input_before_start` and run says `E_TICK_PAST`, now declared. But an input inside the run counted from a checkpoint start is falsely refused, by validate and by run (L-D1). `..` save paths are refused by the format (`dp_files.log`). |
+| F10 | LOW: a non-JSON save said "does not exist" | **Corrected** | `dp_files.log`: "user://prefs.cfg exists but is not JSON (21 bytes)". |
+| F11 | LOW: inspect ignored the start's taint | **Corrected** for tainted checkpoints | `D6-inspect`: `fixture-assisted, earned: false`. (`N1-inspect` predicts earned, because N1's checkpoint carries no taint at all.) |
+| F12 | LOW: report gave the last N by file name | **Corrected** | Designer's T-SCN-LONG-REPORT-VALIDATE passes here (`integ18.log`); the code groups by scenario, newest first. |
+| F13 | LOW: documents overclaimed | **Corrected**, except one new claim (N1) | `Progress.md` now says 12 mutations, 10 caught. TESTS.md describes T-SCN-TAINT, T-SCN-DEADLINE and the new tests accurately. SCENARIOS uses "legal play". SNAPSHOTS says the `fixture` namespace is unused. SCENARIOS §3 now says "So no route launders help into earned play", which N1 contradicts. |
+| F14 | LOW: 8 survivors of 12 mutants | **Mostly corrected** | 23 mutants (the first review's 12 re-anchored, plus 11 on the corrections): 19 caught, 4 survive (table below). Of the first 12, the survivors fell from 8 to 3 (SM-B, SM-D, SM-H). |
+| F15 | gate: dependencies open | **Still open** | By the coordinator: Step 13 and Step 16 re-checks still running. Not verified here. |
+
+## New findings
+
+### N1 — HIGH — The replay's start checkpoint carries no taint: fixture help is still laundered into `earned: true`
+
+**What happens** (`probes/dp_launder.mjs`, `logs/dp_launder.log`, `D4-recorded` and `N1-*`):
+
+1. A fixture-tainted session records a replay. Its taint is `coins, fixture-session`: it was restored from `off-coins`
+   with the permission.
+2. Because the recording does not start at tick 0, `replay.record.start` writes a start checkpoint
+   `from-tainted-start-28240597` in the `replay` namespace (`kind: replay_start`).
+3. The replay itself is correctly typed `fixture` with `fixture_controls`. The start checkpoint's header has
+   **no `fixture_controls`** (`start_checkpoint_fixture_controls: null`): it is written at `replay/commands.mjs`
+   line 133, which does not read the session taint.
+4. An **ordinary caller** (ceiling without `fixture`) restores it with
+   `snapshot.restore --namespace replay --name from-tainted-start-28240597`.
+   - `carryTaint` finds nothing to refuse.
+   - The new session has coins 9 at tick 2 and taint `[]`.
+5. The same ordinary caller saves it as `qa/via-replay-start`: `fixture_controls: null`.
+6. A scenario from `via-replay-start` with no fixtures walks through the exit without touching a coin: `pass: true`,
+   **`headless-simulation`, `earned: true`**. `scenario.inspect` predicts the same.
+
+The same untainted checkpoint also travels in failure packages. A run from a checkpoint start keeps the replay's
+start as `start.snap.json`, and `scenario.reproduce` places it back into the `replay` namespace. A restore of it
+then follows steps 4–6. (This package path was read in the code, `scenario/commands.mjs` runOnce and reproduce's `place`; it was not run.)
+
+**Why it matters.**
+- It is the first review's F1, route 3, through the one snapshot writer that was not changed. `makeDocument` has two
+  callers; `snapshot.save` writes the taint and the replay start does not.
+- It breaks the acceptance "no test-only path counted as earned gameplay", and the new SCENARIOS §3 sentence "So no
+  route launders help into earned play".
+- T-SCN-LAUNDER's route 4 checks the replay but not its start checkpoint.
+
+**Fix.**
+- `replay.record.start` writes the session taint into its start checkpoint's header (`fixture_controls`).
+- `snapshot.restore` and `snapshot.load` of the `replay` namespace then refuse and carry it like any other.
+- Extend T-SCN-LAUNDER route 4: restore the recorded replay's start checkpoint as an ordinary caller (expect
+  `E_PERMISSION`), and as a fixture caller check the session taint.
+- One line of code and one test. But until it is in, the acceptance criterion does not hold.
+
+### L-D1 — LOW — An input inside a checkpoint-start run is refused as "after the end"
+
+`logs/dp_pastinput.log`, `late-input-inside`: the checkpoint is at tick 2 and `max_ticks` is 30, so the run covers
+ticks 3–32. An input at tick 31 is refused:
+
+- validate: `input_after_end` "an input at tick 31 comes after the end (start 0 + max_ticks 30)";
+- run: `E_SCHEMA` "scenario late-input-inside is not valid".
+
+**Cause.** `library()` computes each scenario's problems once with `scenarioProblems(doc)`, that is, start 0.
+`scenario.validate` reuses those whenever there are any. `loadScenario` refuses the run on them. The start-relative
+check in validate is therefore reached only when the start-0 check already passed.
+
+**Effect.** A checkpoint start at tick T with inputs needs `max_ticks ≥` its last input's absolute tick, for example
+a checkpoint at tick 600 with `max_ticks` 100 cannot have inputs. Raising `max_ticks` (with `until`) works around it.
+
+**Fix.** Compute the library entry's problems with the start checkpoint's tick (or defer the tick checks to
+validate and run, which know the start). Add the "inside from the start" case to T-SCN-FORMAT-DELTA.
+
+### L-D2 — LOW — locked-gate checks the gate's y but not its x
+
+`probes/dp_gate_x.mjs`, `logs/dp_gate_x.log`: the gate moved sideways in the data, to x 640 and to x 700. The player
+ends at (600,180), and the 16 px body no longer reaches the 20 px gate. **locked-gate passes** both times:
+`exit.y is 180`, `player.x is 600`, `player.y is 180`, no exit event.
+
+The correction catches a gate moved down (G5), but "walking into the exit" is still not asserted as contact.
+
+**Fix.** Also assert `exit.x == 600`, or the player's distance to the gate. Better still, have the game emit a
+"gate refused" event when the player touches a closed gate, and assert that event.
+
+### L-D3 — LOW — Four of the 23 mutants survive the Step 18 suite
+
+| Mutant | Test(s) | Why it survives |
+|---|---|---|
+| SM-B the run label ignores the session taint and the active controls | TAINT, LAUNDER | Redundant in every tested case: the start checkpoint's own taint (`startFixture`) labels the same runs. A case where only the session taint applies (a fixture session whose only fixtures are `on: false`) is not tested. |
+| SM-D `reproduced = play.equal` (verdicts ignored) | REGRESSION, PACKAGE | `same` is never the deciding half in a test. A tick-equal play gives the same state verdicts. |
+| SM-H the runner's `files.read` accepts `..` | FILES | The test accepts a `..` read that returns nothing, so it passes whether or not the runner refuses. The scenario format refuses `..` first, so the runner check is a second guard. |
+| SM-R one advance for the whole run (no chunks) | LONG-REPORT-VALIDATE | Its 50,000-tick run is stepped and lasts seconds, inside one advance's 600 s timeout. F7's real case (a run of over ten minutes) is shown only by this re-check's `dp_longcli` (12 min, passed). |
+
+All 23 runs are in `logs/dp_mutate.txt`, with each run's output in `logs/dp_mutate.txt.SM-*.out`. Load was
+1.7–2.6, and the worktree was restored after each (`git status` clean).
+
+The 19 caught are SM-A, C, E, F, G, I, J, K, L, M, N, O, P, Q, S, T, U, V and W. They cover:
+- the taint written, carried and refused;
+- control.seed refused in an ordinary session;
+- the package hashes and manifest checksum, and the home copy refused;
+- the watchdog asking the runner itself, and the unresponsive path;
+- validate counting from the start;
+- inspect reading the start's taint;
+- the fixture-session taint.
+
+**Fix.**
+- SM-B: a test with a fixture session whose fixtures are all `on: false`, which must be labelled fixture-assisted.
+- SM-H: assert `E_PATH` for `..` at the runner.
+- SM-R: run an engine-fixed-step scenario longer than one chunk at a slow speed. Give the chunk size a test hook, so
+  it does not take ten minutes.
+- SM-D: optional (state verdicts follow from tick equality).
+
+## The designer's notes on the regression of `4b78f479`
+
+The coordinator reported two test-only changes committed after `5f663dd3`:
+
+- four snapshot12 tests now need the fixture caller;
+- the wait for the session in T-SCN-HANG was lengthened.
+
+Neither changes the behaviour reviewed here. snapshot12 was not run in this re-check. The four tests failing with
+`E_PERMISSION` when they load fixture-session checkpoints is consistent with the new taint rule.
+
+T-SCN-HANG passed in this re-check's single run of the suite (stall: run 8.0 s, 18.3 s in all; deadline: 13.0 s,
+22.3 s in all), at load 1.5–2.9. The longer wait was not needed here, but under load it is plausible.
+
+## Runs
+
+| What | Result | Log |
+|---|---|---|
+| Step 18 integration suite, one run | **10/10** in 8 min 49 s, load ≤ 2.9 | `logs/integ18.log` |
+| Unit suite, all | **177/177** | `logs/unit_all.log` |
+| F1, F2, F5, F11 routes and N1 | as above | `logs/dp_launder.log` |
+| Frozen game: stall and deadline | corrected | `logs/dp_watchdog_stall.log`, `logs/dp_watchdog_deadline.log` |
+| Packages and reproduce | corrected | `logs/dp_reproduce.log`, `logs/dp_reproduce2.log` |
+| 12-min run through the CLI | corrected | `logs/dp_longcli.log` |
+| Library vs game mutations | corrected; L-D2 | `logs/dp_gamemut.log`, `logs/dp_gate_x.log` |
+| files.read and validate | corrected; L-D1 | `logs/dp_files.log`, `logs/dp_pastinput.log` |
+| 23 mutants | 19 caught | `logs/dp_mutate.txt` |
+| Order and clean worktree | — | `logs/chain.log` |
+
+Probes are in `probes/`, and hashes of the probes, logs and this file are in `SHA256SUMS`.
+
+## What would make it MET
+
+1. **N1 (blocking).** Write the session taint into the replay's start checkpoint (`replay/commands.mjs:133`). Then
+   `snapshot.restore`/`snapshot.load` of the `replay` namespace refuse and carry the taint like `qa`. Add the start
+   checkpoint to T-SCN-LAUNDER route 4.
+2. **F15 (gate).** The Step 13 and Step 16 re-checks pass.
+3. **Non-blocking:**
+   - L-D1: start-relative tick checks in the library entries;
+   - L-D2: the gate's x, or contact;
+   - L-D3: tests for the four survivors.
+
+After (1) and (2), with (3) listed, this re-check would read **MET AFTER LISTED NON-BLOCKING CORRECTIONS**.
+
+## Cleanup
+
+`probes/finish.sh`:
+
+1. stops any review daemon still running;
+2. checks that no Godot process of this re-check is left;
+3. removes the `node_modules` symlink, then the worktree;
+4. writes `SHA256SUMS`.
+
+The homes are kept, with their run records.
+
+
+SHA-256 of the report file: `3160c7b179577b9d3869c375fda340169cf791f4b698bd54b8a9e602423c8546` (archive `/home/merti/Workspace/gamo-studio-artifacts/step18/delta/DELTA.md`).

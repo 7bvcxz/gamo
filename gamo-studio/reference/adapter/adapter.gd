@@ -412,10 +412,12 @@ func seed_bypass(rule: String, on: bool, args := {}) -> void:
 			game.event("note", {"i": i, "text": "가".repeat(6000)})
 		game.event("note", {"i": 150, "text": "나".repeat(120000)})
 		return
-	if rule == "beacon_mirror" or rule == "beacon_mirror_cell":
-		# test controls (Step 16 delta N1): the landmark drawn facing the other way, mirrored about its anchor
-		# (beacon_mirror) or flipped inside its cell (beacon_mirror_cell, the H-001 symptom)
-		game.beacon_mirror = ("anchor" if rule == "beacon_mirror" else "cell") if on else ""
+	if rule in ["beacon_mirror", "beacon_mirror_cell", "beacon_mirror_scale", "beacon_region"]:
+		# test controls (Step 16 delta N1, delta-2 L1/L2): the landmark drawn facing the other way, mirrored about its
+		# anchor (beacon_mirror), flipped inside its cell (beacon_mirror_cell, the H-001 symptom), mirrored by a negative
+		# x scale (beacon_mirror_scale); or drawn as a Sprite2D animated by its region (beacon_region)
+		var mode := {"beacon_mirror": "anchor", "beacon_mirror_cell": "cell", "beacon_mirror_scale": "scale", "beacon_region": "region"}
+		game.beacon_mirror = String(mode[rule]) if on else ""
 		game._place_beacon()
 		return
 	if rule == "rng_seed" and on:

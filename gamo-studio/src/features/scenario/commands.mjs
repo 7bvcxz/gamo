@@ -39,12 +39,19 @@ function library(ctx, project) {
   for (const { dir, source } of dirs) {
     if (!fs.existsSync(dir)) continue;
     for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.json')).sort()) {
-      let doc = null; let problems; try { doc = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); problems = scenarioProblems(doc); } catch (e) { problems = [{ code: 'json', path: '', detail: e.message }]; }
+      let doc = null; let problems; try { doc = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); problems = problemsOf(ctx, project, doc); } catch (e) { problems = [{ code: 'json', path: '', detail: e.message }]; }
       const id = doc?.id ?? f.replace(/\.json$/, '');
       if (!out.has(id)) out.set(id, { id, doc, problems, source, file: path.join(dir, f) });
     }
   }
   return out;
+}
+/** A scenario's problems with its ticks counted from its start: a checkpoint start is at the checkpoint's own tick (review F9;
+ *  Step 18 delta L-D1: the library counted from 0, so an input inside a checkpoint-start run was refused as after the end). */
+function problemsOf(ctx, project, doc) {
+  const first = scenarioProblems(doc); if (first.length && first.some((p) => p.code === 'schema')) return first;
+  const h = startHeader(ctx, project, doc);
+  return h ? scenarioProblems(doc, { startTick: Number(h.tick ?? 0) }) : first;
 }
 function loadScenario(ctx, project, id) {
   const s = library(ctx, project).get(id); if (!s) throw new StudioError('E_PATH', `no scenario ${id} in ${project} (scenario.list)`);
@@ -95,11 +102,13 @@ async function prepare(ctx, project, doc, opts = {}) {
   } catch (e) { await ctx.invoke('session.stop', { session: sid }); throw e; }
 }
 
-/** Ticks one advance may ask for: about 30 s of wall time at the session's speed (stepped: a fixed block). */
+/** Ticks one advance may ask for: about 30 s of wall time at the session's speed (stepped: a fixed block). A test hook
+ *  (GAMO_STUDIO_TEST_CHUNK_S) shortens it, so a run of several advances is tested in seconds (Step 18 delta L-D3, SM-R). */
 function chunkTicks(sess) {
   if ((sess.mode ?? 'step') !== 'engine-fixed-step' || sess.speed === 'max') return 20000;
   const [a, b] = String(sess.speed ?? '1').split('/').map(Number); const ratio = (a || 1) / (b || 1);
-  return Math.max(1, Math.floor(30 * (sess.rate ?? 60) * ratio));
+  const secs = Number(process.env.GAMO_STUDIO_TEST_CHUNK_S) > 0 ? Number(process.env.GAMO_STUDIO_TEST_CHUNK_S) : 30;
+  return Math.max(1, Math.floor(secs * (sess.rate ?? 60) * ratio));
 }
 
 /**
@@ -123,9 +132,9 @@ async function advanceToEnd(ctx, sid, end, sess, signal) {
       .catch(() => { /* no answer: no progress */ }).finally(() => { busy = false; });
   }, Math.max(100, Math.min(500, Math.floor(stallMs / 4))));
   try {
-    let left = end.max_ticks; let last = null; let met = false; const chunk = chunkTicks(sess);
+    let left = end.max_ticks; let last = null; let met = false; const chunk = chunkTicks(sess); let advances = 0;
     while (left > 0 && !why) {
-      const n = Math.min(left, chunk);
+      const n = Math.min(left, chunk); advances += 1;
       const a = await ctx.invoke('time.advance', { session: sid, ...(end.until ? { until: end.until, max_ticks: n } : { ticks: n }) }, { signal: ac.signal });
       if (why) break;
       if (!a.ok) return { reason: 'error', error: a.error, wall_ms: Date.now() - t0 };
@@ -133,8 +142,8 @@ async function advanceToEnd(ctx, sid, end, sess, signal) {
       left -= before === null ? Number(a.result.request?.ticks ?? n) : Math.max(1, Number(a.result.tick) - before);
       if (end.until && a.result.stopped_by === 'until') { met = true; break; }
     }
-    if (why) return { reason: why, tick: last ? last.tick : null, until_met: false, wall_ms: Date.now() - t0, stopped_after_ms: whyAt };
-    return { reason: end.until ? (met ? 'until' : 'max_ticks') : 'max_ticks', tick: last?.tick ?? null, until_met: end.until ? met : null, wall_ms: Date.now() - t0, effective_speed: last?.request?.effective_speed ?? null };
+    if (why) return { reason: why, tick: last ? last.tick : null, until_met: false, wall_ms: Date.now() - t0, stopped_after_ms: whyAt, advances };
+    return { reason: end.until ? (met ? 'until' : 'max_ticks') : 'max_ticks', tick: last?.tick ?? null, until_met: end.until ? met : null, wall_ms: Date.now() - t0, effective_speed: last?.request?.effective_speed ?? null, advances };
   } finally { clearTimeout(deadline); clearInterval(watch); signal?.removeEventListener('abort', onCancel); }
 }
 
@@ -232,7 +241,8 @@ export function register(reg) {
     // the start checkpoint's taint makes the prediction too (review F11: a tainted start was predicted earned)
     const startFixture = startHeader(ctx, inp.project, d)?.fixture_controls ?? [];
     return { scenario: d, source: s.source, inputs: (d.inputs ?? []).length, assertions: (d.assertions ?? d.synthetic?.assert ?? []).length,
-      provenance: provenanceOf({ synthetic: d.kind === 'synthetic', fixtures: (d.fixtures ?? []).filter((f) => f.on).map((f) => f.rule), startFixture, runtime: d.session?.runtime, mode: d.session?.mode, speed: d.session?.speed }) }; });
+      // any fixture, on or off, runs in a fixture session, whose taint labels the run (Step 18 delta L-D3, SM-B)
+      provenance: provenanceOf({ synthetic: d.kind === 'synthetic', fixtures: (d.fixtures ?? []).map((f) => f.rule), startFixture, runtime: d.session?.runtime, mode: d.session?.mode, speed: d.session?.speed }) }; });
 
   reg.register({ ...common, id: 'scenario.validate', version: '1.0.0', stateful: false, summary: 'Check a scenario (of the library, or one given whole) against the scenario format and its meaning: inputs inside its end, something checked',
     side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ project: PROJECT, id: ID, scenario: { type: 'object', 'x-open': 'a whole scenario document, checked against architecture/contracts/scenario.schema.json' } }, ['project']),
@@ -240,12 +250,10 @@ export function register(reg) {
     examples: [{ input: { project: REF, id: 'completion' } }],
   }, (inp, ctx) => {
     if (!!inp.id === !!inp.scenario) throw new StudioError('E_SCHEMA', 'one of id or scenario');
-    const one = inp.scenario ? { doc: inp.scenario, problems: scenarioProblems(inp.scenario) } : library(ctx, inp.project).get(inp.id);
+    // inputs and the end counted from the start: a checkpoint start is at its own tick (review F9, delta L-D1)
+    const one = inp.scenario ? { doc: inp.scenario, problems: problemsOf(ctx, inp.project, inp.scenario) } : library(ctx, inp.project).get(inp.id);
     if (!one) return { ok: false, problems: [{ code: 'missing', path: '', detail: `no scenario ${inp.id}` }] };
-    // inputs and the end counted from the start: a checkpoint start is at its own tick (review F9)
-    const h = one.doc && !one.problems.length ? startHeader(ctx, inp.project, one.doc) : null;
-    const problems = one.problems.length || !h ? one.problems : scenarioProblems(one.doc, { startTick: Number(h.tick ?? 0) });
-    return { ok: problems.length === 0, problems };
+    return { ok: one.problems.length === 0, problems: one.problems };
   });
 
   reg.register({ ...common, id: 'scenario.load', version: '1.0.0', stateful: true, summary: 'Put a scenario\'s start into a session — fixtures applied, preconditions checked, inputs scheduled — without running it: a session to step, inspect or play by hand',
@@ -256,7 +264,7 @@ export function register(reg) {
   }, async (inp, ctx) => {
     const s = loadScenario(ctx, inp.project, inp.id); if (s.doc.kind !== 'play') throw new StudioError('E_SCHEMA', 'a synthetic scenario has no session');
     const p = await prepare(ctx, inp.project, s.doc, { include_dirty: inp.include_dirty, runtime: inp.runtime, record: false });
-    return withMeta({ session: p.sid, preconditions: p.pre, provenance: provenanceOf({ fixtures: (s.doc.fixtures ?? []).filter((f) => f.on).map((f) => f.rule), startFixture: p.startFixture, runtime: p.sess.runtime, mode: p.sess.mode, speed: p.sess.speed }) }, { session: p.sid });
+    return withMeta({ session: p.sid, preconditions: p.pre, provenance: provenanceOf({ fixtures: [...new Set([...(s.doc.fixtures ?? []).map((f) => f.rule), ...(ctx.sessions?.taint?.(p.sid) ?? [])])], startFixture: p.startFixture, runtime: p.sess.runtime, mode: p.sess.mode, speed: p.sess.speed }) }, { session: p.sid });
   });
 
   reg.register({ ...common, id: 'scenario.run', version: '1.1.0', stateful: true, summary: 'Run a scenario (repeat it to show it repeats): its end, every check, what the run was (natural to fixture-assisted) and whether it counts as earned; a failure leaves a replay package',

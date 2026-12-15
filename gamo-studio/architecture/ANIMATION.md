@@ -38,7 +38,8 @@ the clip is defined again.
 | `annotation` | The chest **found in the pixels**: the first annotated frame's patch, matched by normalised cross-correlation with a sub-pixel peak. | A confident match (score ≥ 0.8) is more than `annotation_uncertainty` + 1 px from the annotation. Weaker matches are reported with `confirmed: null`, never as passes. |
 
 An intentional pose or an occlusion is excused only by an **exception** `{frame, check, reason, max}`,
-and only up to `max`: a 2 px lean does not excuse a 30 px jump. Every check has a size for `max` to bound:
+and only up to `max`: a 2 px lean does not excuse a 30 px jump. `max` is in its check's unit: texels, except
+`flicker`, a share of the pixels (0–1), so a flicker `max` above 1 is refused (delta-2 L3). Every check has a size for `max` to bound:
 the anchor offset, the height difference, the turn, the motion, the flicker share, the chest drift, the
 annotation distance, and for a chest or grip off the body its distance to the body. An exception with a
 `max` never excuses a check that has no size (fail closed; delta N3: six checks had none, so their `max` was

@@ -142,10 +142,17 @@ test('T-SCN-LAUNDER (review F1, F5): fixture help is never laundered into earned
   assert.ok(ok(await g.invoke('session.get', { session: rs })).taint.includes('coins'), 'the restored session carries the taint');
   ok(await g.invoke('snapshot.save', { session: rs, name: 'resaved', overwrite: true })); assert.ok(header('resaved').fixture_controls.includes('coins'), 'saved again: still tainted');
   // route 4: a replay recorded there is a fixture replay; an ordinary caller cannot play it
-  ok(await g.invoke('replay.record.start', { session: rs, name: 'from-tainted' })); ok(await g.invoke('time.advance', { session: rs, ticks: 5 }));
+  const rst = ok(await g.invoke('replay.record.start', { session: rs, name: 'from-tainted' })); ok(await g.invoke('time.advance', { session: rs, ticks: 5 }));
   const rec = ok(await g.invoke('replay.record.stop', { session: rs })); ok(await g.invoke('session.stop', { session: rs }));
   assert.equal(rec.type, 'fixture');
   err(await g.invoke('replay.play', { project: REF, name: 'from-tainted', include_dirty: true }), 'E_PERMISSION');
+  // route 5 (delta N1): the replay's own start checkpoint carries the taint: an ordinary caller cannot restore it and save it clean
+  assert.ok(rst.start?.snapshot, 'the recording began after tick 0, so it wrote a start checkpoint');
+  assert.ok((header(rst.start.snapshot, 'replay').fixture_controls ?? []).includes('coins'), 'the start checkpoint carries the taint');
+  err(await g.invoke('snapshot.restore', { project: REF, namespace: 'replay', name: rst.start.snapshot, include_dirty: true }), 'E_PERMISSION');
+  const rs2 = ok(await g.invoke('snapshot.restore', { project: REF, namespace: 'replay', name: rst.start.snapshot, include_dirty: true }, FIX)).session;
+  assert.ok(ok(await g.invoke('session.get', { session: rs2 })).taint.includes('coins'), 'restored with the permission, the session carries it');
+  ok(await g.invoke('session.stop', { session: rs2 }));
 });
 
 test('T-SCN-HANG (review F3): a game frozen during a run is caught by the stall watchdog within its bound (not at the deadline); a deadline during a freeze ends the run; either way the report and a package are written and the session is gone', async () => {
@@ -206,8 +213,8 @@ test('T-SCN-FILES (review F10, F14): files.read refuses another root and a `..` 
   const sid = ok(await g.invoke('session.start', { project: REF, mode: 'step', include_dirty: true })).session;
   const port = g.port(); const root = port.runDir(sid);
   await assert.rejects(port.request(sid, 'files.read', { paths: ['user://autosave.json'], allowed_root: '/tmp/elsewhere' }), (e) => e.code === 'E_PATH');
-  const dd = await port.request(sid, 'files.read', { paths: ['user://../escape.json'], allowed_root: root }).catch((e) => e);
-  assert.ok(dd instanceof Error ? dd.code === 'E_PATH' : dd.files?.['user://../escape.json'] == null, `a .. path reads nothing: ${JSON.stringify(dd)}`);
+  // the runner refuses a `..` path itself, behind the format's own refusal (delta L-D3, SM-H: a read of nothing passed too)
+  await assert.rejects(port.request(sid, 'files.read', { paths: ['user://../escape.json'], allowed_root: root }), (e) => e.code === 'E_PATH');
   ok(await g.invoke('session.stop', { session: sid }));
   const id = own({ ...ref('movement-collision'), id: 'prefs-not-json', title: 'the menu writes its settings file (a ConfigFile, not JSON)', preconditions: [], inputs: [{ tick: 2, action: 'menu', kind: 'tap' }], end: { max_ticks: 10, wall_deadline_ms: 60000, stall_ms: 15000 }, assertions: [{ file: 'user://prefs.cfg', path: '/ui', op: '==', value: 1 }] });
   const r = ok(await g.invoke('scenario.run', { project: REF, id })).runs[0];
@@ -234,5 +241,26 @@ test('T-SCN-LONG-REPORT-VALIDATE (review F7, F12, F9): a run longer than one adv
   ok(await g.invoke('snapshot.save', { session: sid, name: 'at-20', overwrite: true })); ok(await g.invoke('session.stop', { session: sid }));
   const id = own({ ...ref('movement-collision'), id: 'past-input', title: 'an input before the checkpoint start', start: { checkpoint: { name: 'at-20' } }, preconditions: [], inputs: [{ tick: 5, action: 'move_right', kind: 'tap' }], end: { max_ticks: 30, wall_deadline_ms: 60000, stall_ms: 15000 } });
   assert.ok(ok(await g.invoke('scenario.validate', { project: REF, id })).problems.some((p) => p.code === 'input_before_start'));
-  assert.equal((await g.invoke('scenario.run', { project: REF, id })).error?.code, 'E_TICK_PAST', 'refused with its own code, not as an internal error');
+  // run refuses it the same way, before any session starts (delta L-D1: the library now counts from the start too)
+  const pr = await g.invoke('scenario.run', { project: REF, id }); assert.equal(pr.error?.code, 'E_SCHEMA', JSON.stringify(pr.error));
+  assert.match(pr.error.message, /not after the start at tick 20/);
+  // an input inside the run, counted from the start, is accepted by validate and run (delta L-D1: refused as after the end)
+  const inside = own({ ...ref('movement-collision'), id: 'late-input-inside', title: 'an input inside a checkpoint-start run', start: { checkpoint: { name: 'at-20' } }, preconditions: [], inputs: [{ tick: 45, action: 'move_right', kind: 'tap' }], end: { max_ticks: 30, wall_deadline_ms: 60000, stall_ms: 15000 }, assertions: [{ at: 'end', path: 'level', op: '==', value: 1 }] });
+  assert.deepEqual(ok(await g.invoke('scenario.validate', { project: REF, id: inside })).problems, []);
+  const ir = ok(await g.invoke('scenario.run', { project: REF, id: inside })).runs[0];
+  assert.deepEqual([ir.pass, ir.end.reason, ir.end.tick], [true, 'max_ticks', '50'], JSON.stringify(ir.end));
+});
+
+test('T-SCN-DELTA-LOWS (Step 18 delta L-D3: SM-R, SM-B): a rendered-clock run longer than one advance is many advances (chunk shortened by its test hook); a scenario whose fixtures are all off still runs in a fixture session and is labelled fixture-assisted, predicted so too', async () => {
+  process.env.GAMO_STUDIO_TEST_CHUNK_S = '1';
+  try {
+    const id = own({ ...ref('movement-collision'), id: 'chunked', title: 'about 2.5 s at 1x in advances of 1 s', session: { mode: 'engine-fixed-step', speed: '1', runtime: 'native-headless' }, preconditions: [], inputs: [], end: { until: { path: 'tick', op: '>=', value: 140 }, max_ticks: 150, wall_deadline_ms: 60000, stall_ms: 15000 }, assertions: [{ at: 'end', path: 'level', op: '==', value: 1 }] });
+    const r = ok(await g.invoke('scenario.run', { project: REF, id })).runs[0];
+    assert.deepEqual([r.pass, r.end.reason, r.end.tick], [true, 'until', '140'], JSON.stringify(r.end));
+    assert.ok(r.end.advances >= 3, `advances of 60 ticks: ${r.end.advances}`);
+  } finally { delete process.env.GAMO_STUDIO_TEST_CHUNK_S; }
+  const off = own({ ...ref('movement-collision'), id: 'fixtures-off', title: 'a fixture turned off: still a fixture session', fixtures: [{ rule: 'coins', on: false }] });
+  assert.equal(ok(await g.invoke('scenario.inspect', { project: REF, id: off })).provenance.label, 'fixture-assisted', 'predicted');
+  const o = ok(await g.invoke('scenario.run', { project: REF, id: off }, FIX)).runs[0];
+  assert.deepEqual([o.provenance.label, o.provenance.earned], ['fixture-assisted', false], JSON.stringify(o.provenance));
 });

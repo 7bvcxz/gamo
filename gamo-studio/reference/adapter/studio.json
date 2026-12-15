@@ -136,7 +136,7 @@
     {
       "file": "scripts/main.gd",
       "symbol": "beacon_mirror",
-      "purpose": "test controls beacon_mirror and beacon_mirror_cell (Step 16 delta N1): the landmark drawn facing the other way"
+      "purpose": "test controls beacon_mirror, beacon_mirror_cell, beacon_mirror_scale and beacon_region (Step 16 delta N1, delta-2 L1/L2): the landmark drawn facing the other way, or animated by its region"
     },
     {
       "file": "scripts/main.gd",

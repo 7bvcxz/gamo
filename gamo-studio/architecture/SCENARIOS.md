@@ -18,7 +18,7 @@ scenarios in `reference/adapter/scenarios/`:
 | `rare-reward` | the seeded game's first sparkle (an RNG roll) at tick 360, in legal play (a headless run: `headless-simulation`, earned) |
 | `rare-reward-forced` | the same sparkle forced at tick 60 by reseeding the RNG (fixture) |
 | `save-mid-action` | the tick-600 autosave lands during a dash: the save holds tick 600, and the dash completes (its full six ticks: the player ends at y 276; a dash cut at the save would end at 252) |
-| `locked-gate` | walking into the exit without coins: the player stands in the gate (600, 180), the gate is where the route meets it, and it stays shut |
+| `locked-gate` | walking into the exit without coins: the player stands in the gate (600, 180), the gate is where the route meets it (its x and y), and it stays shut |
 | `automation-stress` | a shot every other tick for 300 ticks at 20x: all 150 fired and counted, and the clock keeps up (an effective speed of at least 15x) |
 | `completion` | the level-1 route to level 2 |
 | `content-valid` | a synthetic check: the game's data is valid (no play) |
@@ -43,9 +43,11 @@ A scenario has these parts:
 - **artifacts:** whether the replay is kept always, on failure or never; a checkpoint on failure; a
   picture on failure.
 
-`scenario.validate` checks the format and its meaning: every input after the start and inside the end
-(counted from a checkpoint start's own tick), something checked, one start, and each input an action or a
-gesture. A run that would schedule an input in the past is refused with `E_TICK_PAST` (review F9).
+`scenario.validate` checks the format and its meaning: every input after the start and inside the end,
+something checked, one start, and each input an action or a gesture. Ticks count from a checkpoint start's own
+tick in the library, in validate and in run alike (review F9, delta L-D1). An input before the start is
+refused before any session starts (`E_SCHEMA`, `input_before_start`). A runtime asked to schedule an input in
+the past answers `E_TICK_PAST`.
 
 ## 3. What a run was — never confused
 
@@ -76,9 +78,11 @@ carries the taint into the new session. The run's label reads the taint.
 So no route launders help into earned play (T-SCN-LAUNDER):
 - a control turned off before the save (`coins`, `rng_seed`);
 - a tainted checkpoint restored and saved again;
-- a replay recorded from it.
+- a replay recorded from it;
+- that replay's own start checkpoint (delta N1: it carried no taint).
 
-`scenario.inspect` predicts the label from the start checkpoint's taint too.
+`scenario.inspect` predicts the label from the start checkpoint's taint too, and from any fixture, on or
+off: a scenario with fixtures runs in a fixture session, whose taint labels the run (delta L-D3).
 
 Fixtures run only in a **fixture session**: an isolated QA build of the session copy, with the test hooks
 on and its own private user folder. It starts only for a caller with the fixture permission
@@ -99,7 +103,8 @@ its control surface refuses every fixture.
    throughout. The watchdog asks the runner directly with a short timeout, and a runner that does not
    answer counts as no progress, so a frozen game is caught within `stall_ms` (review F3). `scenario.run`
    is cancellable. The end reason is said: `until`, `max_ticks`, `deadline`, `stalled`, `cancelled` or
-   `error`.
+   `error`, with the number of `advances`. A test hook (`GAMO_STUDIO_TEST_CHUNK_S`) shortens an advance, so a
+   run of many advances is tested in seconds (T-SCN-DELTA-LOWS).
    - After a deadline or a stall, a runtime that no longer answers is not read: the session is stopped,
      and the report (`end.runtime_unresponsive`) and a package are written all the same. The package says
      why it holds no replay (T-SCN-HANG freezes a real runner).

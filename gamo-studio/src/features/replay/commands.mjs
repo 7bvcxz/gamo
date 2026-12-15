@@ -130,8 +130,12 @@ export function register(reg) {
     else {   // the checkpoint the replay starts from, kept beside it under a name of its own
       const t = await send('snapshot.take', takeArgs(port.manifest(inp.session)), { timeoutMs: 15000 });
       const snap = `${inp.name}-start-${crypto.randomBytes(4).toString('hex')}`; const f = snapshotPath(home, b.project, 'replay', snap);
+      // the start checkpoint carries the session's sticky taint like any checkpoint (Step 18 delta N1: it carried none, so an
+      // ordinary caller restored it, saved it clean and earned a run made with fixture coins)
+      const taint = port.taint?.(inp.session) ?? [];
       const w = writeSnapshot(f, makeDocument({ kind: 'replay_start', project: b.project, namespace: 'replay', name: snap, session: inp.session, taken_at: new Date().toISOString(),
-        tick: t.tick, game_clock: t.game_clock, rate: t.rate, mode: t.mode, speed: t.speed, state_hash: t.state_hash, runtime: b.runtime, identity_sha256: b.identity_sha256, build: b.build }, snapshotBody(t)));
+        tick: t.tick, game_clock: t.game_clock, rate: t.rate, mode: t.mode, speed: t.speed, state_hash: t.state_hash, runtime: b.runtime, identity_sha256: b.identity_sha256, build: b.build,
+        ...(taint.length ? { fixture_controls: taint } : {}) }, snapshotBody(t)));
       start = { snapshot_sha256: w.sha256, snapshot: snap, tick: t.tick };
     }
     const prof = profileOf(port.manifest(inp.session));

@@ -100,3 +100,10 @@ requirement comes from the roadmap's contract and the history only supports part
   tests went red unseen until the next unit run. The unit suite takes about a minute. **Rule:** run
   `npm test` (the whole unit suite) before every commit, besides the targeted tests. A change to the
   reference game or its adapter also needs its `studio.json` declarations in the same commit.
+
+- **2026-12-15: a test that writes the game's data shares the worktree with every other test.** The Step 16
+  animation test applies a landmark change to the reference's `content.json`. I started it while a Step 18
+  run was going in the same worktree, which can give a session another source tree mid-test. Stopping it
+  then left the change in place, because its `finally` revert never ran. **Rule:** a test that writes the
+  reference's data runs alone in its worktree, like a mutation run. After stopping one, check
+  `git status -- reference/sandbox/data` and restore it before anything else runs.

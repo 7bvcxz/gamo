@@ -341,6 +341,7 @@ func beacon_frame(t: int) -> int:
 func _build_beacon() -> void:
 	var mark: Dictionary = content.get("landmark", {})
 	var tex: Texture2D = load(String(mark.get("asset", "res://assets/beacon.png")))
+	beacon_tex = tex
 	var frames := SpriteFrames.new()
 	frames.add_animation("blink")
 	for i in int(mark.get("frames", 2)):
@@ -360,15 +361,34 @@ func _build_beacon() -> void:
 	_place_beacon()
 	add_child(beacon)
 
+## The test controls draw it other ways (Step 16 deltas): mirrored by flip_h about the anchor ("anchor") or inside its
+## cell ("cell"), mirrored by a negative x scale ("scale"), or as a Sprite2D animated by its region ("region").
+var beacon_tex: Texture2D = null
+var beacon_region: Sprite2D = null
+
 func _place_beacon() -> void:
 	if beacon:
 		beacon.position = beacon_at(tick)
 		beacon.frame = beacon_frame(tick)
-		beacon.flip_h = beacon_mirror != ""
+		beacon.flip_h = beacon_mirror == "anchor" or beacon_mirror == "cell"
+		beacon.scale = Vector2(-1.0 if beacon_mirror == "scale" else 1.0, 1.0)   # x axis pointing left: the anchor stays put
 		var ax := beacon_anchor.x
 		if beacon_mirror == "anchor":
 			ax = 12.0 - beacon_anchor.x      # mirrored about the anchor: the anchor stays on the place
 		beacon.offset = -Vector2(ax, beacon_anchor.y)
+		beacon.visible = beacon_mirror != "region"
+		if beacon_mirror == "region" and beacon_region == null:
+			beacon_region = Sprite2D.new()
+			beacon_region.name = "BeaconRegion"
+			beacon_region.texture = beacon_tex
+			beacon_region.region_enabled = true
+			beacon_region.centered = false
+			add_child(beacon_region)
+		if beacon_region:
+			beacon_region.visible = beacon_mirror == "region"
+			beacon_region.position = beacon_at(tick)
+			beacon_region.region_rect = Rect2(12 * beacon_frame(tick), 0, 12, 12)
+			beacon_region.offset = -beacon_anchor
 
 ## The control: a glow on shader TIME (engine time, presentation-free), hidden unless shown on purpose.
 func _build_free_glow() -> void:

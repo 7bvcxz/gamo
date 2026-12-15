@@ -2,7 +2,7 @@
   "format": "gamo-scenario",
   "format_version": 1,
   "id": "locked-gate",
-  "title": "Walking into the exit with no coin: the player stands in the gate (600, 180) and it stays shut (price 3)",
+  "title": "Walking into the exit with no coin: the player stands in the gate at (600, 180) — the gate is there — and it stays shut (price 3)",
   "tags": [
     "exit",
     "gate"
@@ -78,6 +78,12 @@
       "path": "level",
       "op": "==",
       "value": 1
+    },
+    {
+      "entity": "exit",
+      "field": "x",
+      "op": "==",
+      "value": 600
     },
     {
       "entity": "exit",

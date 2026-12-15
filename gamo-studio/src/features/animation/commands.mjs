@@ -30,7 +30,7 @@ const RECT = { type: 'array', minItems: 4, maxItems: 4, items: { type: 'integer'
 const FRAME = obj({ sprite: { type: 'string', maxLength: 128, description: 'a sprite of the manifest (its rect, anchor, chest)' }, rect: RECT, anchor: { ...PT, description: 'the ground anchor: the feet line (y) and the cell\'s placement x' },
   chest: { ...PT, description: 'a visual landmark (Corn\'s chest pocket)' }, grip: { ...PT, description: 'where the hand holds a tool' }, duration_ticks: { type: 'integer', minimum: 1, maximum: 6000, 'x-unit': 'ticks' } });
 const EXCEPTION = obj({ frame: { type: 'string', maxLength: 128 }, check: { enum: ['anchor', 'scale', 'discontinuity', 'flicker', 'chest', 'chest_drift', 'grip', 'annotation', 'turn'] }, reason: { type: 'string', minLength: 8, maxLength: 300, description: 'the declared pose or occlusion: kept in every report' },
-  max: { type: 'number', minimum: 0, maximum: 4096, 'x-unit': 'texels', description: 'the largest deviation the exception excuses (a 2 px lean does not excuse a 30 px jump)' } }, ['frame', 'check', 'reason', 'max']);
+  max: { type: 'number', minimum: 0, maximum: 4096, 'x-unit': 'texels', description: 'the largest deviation the exception excuses (a 2 px lean does not excuse a 30 px jump). In the unit of its check: texels, except `flicker`, a share of the pixels (0–1)' } }, ['frame', 'check', 'reason', 'max']);
 const SPEC = obj({
   anchor_tolerance: { type: 'number', minimum: 0, maximum: 64, 'x-unit': 'texels' }, anchor_axes: { enum: ['y', 'xy'] }, height_tolerance: { type: 'number', minimum: 0, maximum: 1, 'x-unit': 'ratio' },
   bob: { type: 'number', minimum: 0, maximum: 256, 'x-unit': 'texels', description: 'how far the body may move against the draw anchor between frames (declared motion: a walk bounces)' },
@@ -101,7 +101,11 @@ export function register(reg) {
       return { name: fr.sprite ?? `f${i}`, rect, anchor, draw_anchor: draw, chest, grip: fr.grip ?? s?.grip ?? null, duration_ticks: fr.duration_ticks ?? 1 };
     });
     const names = new Set(frames.map((fr) => fr.name));
-    for (const e of inp.spec?.exceptions ?? []) if (!names.has(e.frame)) throw new StudioError('E_SCHEMA', `exception for ${e.frame}: the clip has no such frame`);
+    for (const e of inp.spec?.exceptions ?? []) {
+      if (!names.has(e.frame)) throw new StudioError('E_SCHEMA', `exception for ${e.frame}: the clip has no such frame`);
+      // a share is at most 1 (Step 16 delta-2 L3: a flicker max read as texels excused half the pixels changing)
+      if (e.check === 'flicker' && e.max > 1) throw new StudioError('E_SCHEMA', `exception for ${e.frame}: a flicker max is a share of the pixels (0–1), not ${e.max}`);
+    }
     const loop = inp.loop ?? !['transition', 'action'].includes(inp.kind);
     const toolFile = inp.tool ? file(inp.tool.path, home, '.png') : null;
     const doc = { format: 'gamo-studio-animation', format_version: 1, clip: inp.clip, project: inp.project, kind: inp.kind, facing: inp.facing, facing_source: inp.facing_source, loop, next: inp.next ?? null,

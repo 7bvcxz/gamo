@@ -30,7 +30,6 @@ export function frameDiff(a, b, threshold = 24) {
   return n / total;
 }
 
-/** Is a point inside the body (a visible pixel within `radius`)? */
 /** How far `[x, y]` is from the nearest body pixel (texels): the size of a chest or grip annotation off the body. */
 export function distanceToBody(img, [x, y], threshold = 24) {
   let best = Infinity;
@@ -58,6 +57,7 @@ export function mirrorImage(img) {
   return out;
 }
 
+/** Is a point inside the body (a visible pixel within `radius`)? */
 export function onBody(img, [x, y], radius = 3, threshold = 24) {
   for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) { const px = Math.round(x) + dx; const py = Math.round(y) + dy; if (px >= 0 && py >= 0 && px < img.w && py < img.h && A(img, px, py) > threshold) return true; }
   return false;

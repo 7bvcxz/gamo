@@ -188,3 +188,34 @@ test('T-ANIM-OBSERVE-MIRROR (delta N1, N2): the game\'s own asymmetric landmark 
     ok(await g.invoke('content.revert', { project: REF, transaction: tx.transaction, expected_revision: tx.new_revision }, AUTH));
   }
 });
+
+test('T-ANIM-DELTA2 (Step 16 delta-2 L1, L2, L3): the landmark mirrored by a negative x scale is observed mirrored and passes; drawn as a Sprite2D animated by its region it is read by the region it draws (both frames, on time); a flicker exception\'s max is a share, so 2 is refused', async () => {
+  const AUTH = { ceiling: ['read', 'capture', 'input', 'control', 'authoring', 'fixture'] };
+  const flicker = await g.invoke('animation.define', { project: REF, clip: 'flag-flicker', kind: 'idle', facing: 'right', facing_source: 'the flag points right', atlas: 'gamo-studio/reference/sandbox/assets/flag.png', overwrite: true,
+    frames: [{ rect: [0, 0, 12, 12], anchor: [2, 12], duration_ticks: 15 }, { rect: [12, 0, 12, 12], anchor: [2, 12], duration_ticks: 15 }],
+    spec: { flicker: 0.01, exceptions: [{ frame: 'f1', check: 'flicker', reason: 'a flag in the wind changes', max: 2 }] } }, AUTH);
+  assert.equal(flicker.ok ? null : flicker.error.code, 'E_SCHEMA', JSON.stringify(flicker.ok ? flicker.result : flicker.error));
+  assert.match(flicker.error.message, /share of the pixels/);
+  const rev = ok(await g.invoke('content.get', { project: REF })).revision;
+  const tx = ok(await g.invoke('content.apply', { project: REF, changes: [{ path: '/landmark/asset', value: 'res://assets/flag.png' }, { path: '/landmark/anchor', value: [2, 12] }], expected_revision: rev, reason: 'the delta-2 test (Step 16)' }, AUTH));
+  try {
+    ok(await g.invoke('animation.define', { project: REF, clip: 'flag', kind: 'idle', facing: 'right', facing_source: 'the flag points right in assets/flag.png', atlas: 'gamo-studio/reference/sandbox/assets/flag.png', overwrite: true,
+      frames: [{ rect: [0, 0, 12, 12], anchor: [2, 12], duration_ticks: 15 }, { rect: [12, 0, 12, 12], anchor: [2, 12], duration_ticks: 15 }],
+      spec: { anchor_tolerance: 1, bob: 0, height_tolerance: 1, turn_jump: 9, turn_reason: 'an opaque cell: its lowest band is the whole bottom row, not the pole' } }));
+    const sid = ok(await g.invoke('session.start', { project: REF, mode: 'step', include_dirty: true, runtime: 'native-rendered', viewport: '640x360', fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, AUTH)).session; live.add(sid);
+    const look = (node, ticks) => g.invoke('animation.observe', { session: sid, project: REF, clip: 'flag', node, entity: 'beacon', ticks }).then(ok);
+    // L2: a negative x scale is a mirror too
+    ok(await g.invoke('control.seed', { session: sid, rule: 'beacon_mirror_scale', on: true }, AUTH));
+    const sc = await look('Beacon', 40);
+    assert.equal(sc.ok, true, `mirrored by its scale: ${JSON.stringify(sc.frames.slice(0, 2))}`);
+    assert.ok(sc.frames.every((f) => f.mirrored === true && f.by_pixels === f.drawn), 'observed mirrored, matched against the mirrored frames');
+    // L1: a sprite animated by its region is read by the region it draws
+    ok(await g.invoke('control.seed', { session: sid, rule: 'beacon_region', on: true }, AUTH));
+    const rg = await look('BeaconRegion', 40);
+    assert.equal(rg.ok, true, `animated by its region: ${JSON.stringify(rg.frames.slice(0, 3))}`);
+    assert.equal(new Set(rg.frames.map((f) => f.drawn)).size, 2, 'both frames, read from the region it draws');
+    await g.invoke('session.stop', { session: sid }); live.delete(sid);
+  } finally {
+    ok(await g.invoke('content.revert', { project: REF, transaction: tx.transaction, expected_revision: tx.new_revision }, AUTH));
+  }
+});

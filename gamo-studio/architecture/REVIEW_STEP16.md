@@ -46,6 +46,23 @@ Report: `~/Workspace/gamo-studio-artifacts/step16/delta/DELTA.md` (SHA-256 `df09
 
 Each fix was removed in turn and its test failed: 7 of 7 (`step16/delta/mutations_delta.txt`, with the fail-closed predicate rerun after it was exported). Runs: `step16/delta/fix16d_run1-2.log`.
 
+## Delta re-check 2 (same reviewer, at `d84daacf`) — met after listed corrections
+
+Report: `~/Workspace/gamo-studio-artifacts/step16/delta2/DELTA2.md` (appended below with its SHA-256).
+- **Met:** N1 (mirroring in `observe`, for engine sprites), N2 and N3. N4 is met at function level.
+- **No regression from Step 16.** The four snapshot failures the reviewer saw belong to Steps 12, 13 and 18's
+  taint rule; their tests were corrected in `a2f698b1`.
+- **Verdict: met after listed non-blocking corrections.**
+
+| Correction | Fix | Test (fails when the fix is removed) |
+|---|---|---|
+| L1 the runner's `region_rect` had no end-to-end test | A test control draws the landmark as a `Sprite2D` animated by its region (`beacon_region`) | T-ANIM-DELTA2: observed by the region it draws, both frames, on time |
+| L2 a mirror by a negative x scale was untested | A test control mirrors the landmark by `scale.x = -1` (`beacon_mirror_scale`) | T-ANIM-DELTA2: observed mirrored, and it passes |
+| L3 a flicker exception's `max` was declared in texels, but is a share | Its unit is stated; a flicker `max` above 1 is refused | T-ANIM-DELTA2 |
+| L4 UI/CLI parity (3 of 8 animation commands through the CLI) | Stated: the Web editor is Step 23, whose parity gate covers it | — |
+| L5 a doc comment above the wrong function | Moved | — |
+| Finding 4's rest (declared facing, Corn's turn jump, Corn's draw path) | Stated, as before: recorded with its source; Corn's draw path is checked at its adoption (Step 27) | — |
+
 ## Appended: the reviewer's report (unedited)
 
 # Independent QA review: GAMO Studio Step 16 (#212), commit `8c0c796e`
@@ -305,3 +322,126 @@ Corn's own draw path (Step 27) can stay deferred, since it is stated, if the own
 NOT MET
 
 SHA-256 of the report file: `df0937046f5dd1a2cd1e31bf12d1a047eb46a1a522c907c580fb5a077f54d2c2` (archive `~/Workspace/gamo-studio-artifacts/step16/delta/DELTA.md`).
+
+## Appended: the delta re-check 2 report (unedited)
+
+# Step 16 (#212) delta re-check 2 at local `d84daacf` (Step 16 changes in `87bc8493` and `005ce652`)
+
+The reviewer is the same independent agent as for the review and delta 1. It did not write the corrections.
+
+## Setup
+
+**Worktree:** `wt/` at `d84daacf`, with `node_modules` symlinked. The worktree has since been removed.
+
+**Environment:**
+- `GAMO_STUDIO_HOME=…/step16-delta2/home`
+- `GAMO_STUDIO_TEST_TMP=…/step16-delta2/tmp`
+
+Godot ran only through the gateway's sessions (`tools/dev/godot.sh` private homes).
+
+**Data files:** T-ANIM-OBSERVE-MIRROR changes the reference's content (`landmark.asset`, `landmark.anchor`) through `content.apply` and reverts it in `finally`. `git status` in the worktree was clean (only the `node_modules` symlink) after every run.
+
+**Load:** before every suite, `free -m` showed 9.9–11.1 GB available, swap 8191/8191 MB, load 3.7–4.3 (`logs/env.txt`).
+
+## Suites (my runs)
+
+| Suite | Result |
+|---|---|
+| `tests/unit/animation16.test.mjs` | 6/6 (adds T-ANIM-EXCEPTION-SIZES, T-ANIM-REGION-FRAME) |
+| `tests/integration/animation16.test.mjs` | 7/7 (adds T-ANIM-OBSERVE-MIRROR) |
+| `tests/unit/*.test.mjs` | 175/175 |
+| `tests/integration/*.test.mjs` (all) | 206/210. The 4 failures are T-SNAP-ROLLBACK, -WHOLE, -RACE and -BOUNDS, all E_PERMISSION and none in Step 16 (see below). All 7 T-ANIM and all T-ADP tests pass. |
+
+T-ANIM-OBSERVE-MIRROR manifests (the reference's flag, anchor (2, 12)):
+
+| Case | ok | Timing | Pixels | Placement | Mirrored frames | Residual |
+|---|---|---|---|---|---|---|
+| plain | ✓ | ✓ | ✓ | ✓ | 0/20 | 0 |
+| mirrored about the anchor | ✓ | ✓ | ✓ | ✓ | 20/20 | 0 |
+| flipped in the cell | ✗ | ✓ | ✓ | ✗ | — | **8 px** at every frame |
+
+The pixel distance was 0 in all three cases.
+
+## Delta-1 findings
+
+| # | Verdict | Evidence |
+|---|---|---|
+| N1 `observe` ignores mirroring | **MET** (engine sprites) | See N1 below. |
+| N2 placement never shown to fail | **MET** | My mutation (placement check replaced with `true`, `commands.mjs`) → T-ANIM-OBSERVE-MIRROR **caught**: "flipped inside its cell: the pixels and timing are right, the place is not". Before this delta the same mutation passed. |
+| N3 `max` ignored for six checks | **MET** | My probe through `animation.define`/`validate`, feet 12 texels off the ground line in every frame: `anchor` exceptions with `max 0.5` give **`ok: false`** (anchor problem on all 4 frames, 0 excused). With `max 13`: `ok: true`, 4 excused. Every `add()` now passes a size. `excusedBy` (`animation.mjs:87`) fails closed for an unsized check under a `max`. Low remainder: L3. |
+| N4 region-animated sprite reads frame 0 | **MET (function level)** | `drawnFrameOf` matches `region_rect` to the clip's rects (unit T-ANIM-REGION-FRAME). The runner side is not exercised end to end: L1. |
+
+### N1 in detail
+
+- The runner reports `flip_h` and `mirrored` (`runner.gd:1826`). `observe` matches a mirrored sprite against `mirrorImage` of every cell (`commands.mjs:280,293`) and places it at `place − (width − anchor x)` (`commands.mjs:306`).
+- On paper, this placement equals Corn's `Atlas.dst(flip=true)`: left edge `at.x + (anchor.x − width)·scale`. With the chest registration it also equals `at + chest_offset` mirrored. When Corn's adapter reports its draws (Step 27), the model will match Corn's code.
+- **My mirrored Corn frame**, drawn at 0.5 over a flat backdrop, measured with `observe`'s own `sadScaled` (taken verbatim from `commands.mjs`) and `MATCH_MAX` 24:
+
+  | Frame | Against its own mirrored cell | Nearest other mirrored frame | Against the unmirrored cell (old path) |
+  |---|---|---|---|
+  | `idle_0` | **2.5** | 33.7 | 223.0 |
+  | `walk_a_2` | **2.5** | 95.0 | 234.0 |
+
+  A correctly mirrored game frame is now identified uniquely.
+
+### Finding 4's remainder
+
+Stated in REVIEW_STEP16.md and ANIMATION.md §4a:
+- The declared facing.
+- Corn's declared turn blend of 70 texels.
+- Corn's own draw path, which is Step 27's.
+
+These are not re-measured. My delta-1 probes H and G still apply as written, as stated limits.
+
+## Mutations at `d84daacf`
+
+The harness is `probe/mut.sh`, which restores the files after each run.
+
+| Mutation | Result |
+|---|---|
+| `observe` placement forced to pass | **caught** (T-ANIM-OBSERVE-MIRROR) |
+| Runner does not report `region_rect` (`runner.gd:1830` → `pass`) | **passes** all Step 16 unit and integration tests (L1) |
+| Runner's `mirrored` ignores a negative x scale (`= fh`) | **passes** T-ANIM-OBSERVE and -MIRROR (L2) |
+
+The designer's removal runs (`step16/delta/mutations_delta.txt`): 7/7 caught after the fail-closed rerun.
+
+## Remaining items (all low, non-blocking)
+
+**L1. N4's runner side has no end-to-end test.** No integration test observes a region-animated sprite, so dropping `region_rect` from the runner breaks nothing.
+
+**L2. Untested negative-scale mirror path.** The "negative x axis" half of the `mirrored` rule is untested (only `flip_h` is). A game that turns its sprite with `scale.x = -1` relies on an unexercised line.
+
+**L3. The `max` unit is wrong for `flicker`.** The exception schema declares `max` in texels (`commands.mjs:33`), but the flicker size is a share of pixels. In my probe, a flicker exception "max 0.5" excused 2.3 % changes, and would excuse up to 50 %. The unit should be per check (texels, ratio).
+
+**L4. UI/CLI parity is unchanged.** CLI = registry is tested for list, inspect and validate only, of now eight commands. There is no UI yet (ANIMATION.md: "Web Editor (Step 23)"). The owner should accept the deferral, or the CLI test should cover define, play, stop, capture and observe.
+
+**L5. Cosmetic.** The JSDoc "Is a point inside the body" (`animation.mjs:33`) now sits above `distanceToBody`, not above `onBody` (`:61`).
+
+**Owner-acceptance items, stated:**
+- Corn's own draw path is deferred to Step 27.
+- A facing is a declaration, recorded with its source.
+- Corn's 70-texel turn tolerance.
+
+## Did anything else regress?
+
+**Nothing in Step 16 regressed.**
+- Unit 175/175.
+- All Step 16 integration tests pass, including in the full run.
+- The adapter conformance tests (T-ADP-*) pass. They had failed at `87bc8493` until `005ce652` declared the new seams.
+- My Step 16 mutations and probes were all reverted, and `git status` was clean.
+
+**The tree at `d84daacf` does have a regression outside Step 16: four snapshot tests fail.**
+- The tests are T-SNAP-ROLLBACK, -WHOLE, -RACE and -BOUNDS (`tests/integration/snapshot12.test.mjs:114, 261, 278, 359`).
+- They fail every time with `E_PERMISSION`: "checkpoint … was made with fixture help (fixture-session): putting it into a session needs the fixture permission".
+- The full run was at load 3.1 with 10.5 GB available. I reran the file alone at load 1.0 with 12.2 GB available (`logs/snapshot12-rerun.log`): the same 4 of 23 fail, so this is not timing.
+- **Cause:** the refusal at `src/features/snapshot/commands.mjs:24` was added by `4b78f479` (Step 18 corrections / Step 13 delta-4). These four tests save a checkpoint in a fixture session and load it without the fixture ceiling.
+- The designer's own `regress_4b78f479.log` shows the same failures. Their `rerun_regress4b78_fails.log` shows the four passing at a later commit, `9042c54d`, which I did not check.
+- This belongs to Steps 12, 13 and 18, not to #212.
+
+## Verdict
+
+Every blocking item from delta 1 (N1, N2, N3) is fixed and verified by my own runs and mutations. What remains is L1–L5 and the stated owner-acceptance items.
+
+MET AFTER LISTED NON-BLOCKING CORRECTIONS
+
+SHA-256 of the report file: `a0ce17b9ac7670ab8518631ee5327e4bb957136d750da80ed47412966f9d5bff` (archive `/home/merti/Workspace/gamo-studio-artifacts/step16/delta2/DELTA2.md`).
