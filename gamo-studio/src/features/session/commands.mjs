@@ -12,7 +12,8 @@ const SID = { type: 'string', pattern: '^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
 const sessionView = { type: 'object', required: ['session', 'project', 'runtime', 'state', 'run', 'revision'], properties: {
   session: { type: 'string' }, project: { type: 'string' }, runtime: { type: 'string' }, mode: { type: 'string' }, conformance: { enum: ['verified', 'stale', 'none'] }, state: { type: 'string' }, run: { type: 'string' }, renderer: { type: 'string' },
-  revision: { type: 'string', format: 'int64' }, pid: { type: ['integer', 'null'], 'x-unit': 'pid' }, queue: { type: 'integer', 'x-unit': 'requests' } } };
+  revision: { type: 'string', format: 'int64' }, pid: { type: ['integer', 'null'], 'x-unit': 'pid' }, queue: { type: 'integer', 'x-unit': 'requests' },
+  content_stale: { type: ['object', 'null'], description: 'a data change made after this session was built (content.apply records it): {transaction, revision, at, picks_up}' } } };
 const port = (ctx) => { if (!ctx.sessions) throw new StudioError('E_SESSION', 'sessions live in the gateway daemon: start it with `gstudio daemon.start`', { hint: 'gstudio daemon.start' }); return ctx.sessions; };
 const common = { capability: 'sessions', stateful: true, errors: ['E_SESSION', 'E_RUNTIME'] };
 

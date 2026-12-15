@@ -133,7 +133,9 @@ export class Gateway {
 
   view(s) {
     return { session: s.id, project: s.project.id, runtime: s.runtime, mode: s.mode ?? 'realtime', conformance: s.conformance ?? 'none', renderer: s.renderer ?? 'none', state: s.native?.state ?? s.state, run: s.run.id, revision: String(s.revision),
-      pid: s.native?.pid ?? null, started: s.started, identity_sha256: s.identity?.identity_sha256 ?? null, queue: s.queueLength, exit: s.native?.exit ?? null };
+      pid: s.native?.pid ?? null, started: s.started, identity_sha256: s.identity?.identity_sha256 ?? null, queue: s.queueLength, exit: s.native?.exit ?? null,
+      // a data change made since this session's copy was built, if any (content.apply marks it: Step 17 review M-1)
+      content_stale: this.lease.list().find((h) => h.id === s.id)?.content_stale ?? null };
   }
 
   async #heavy(name, fn, signal) {
@@ -158,7 +160,9 @@ export class Gateway {
     const run = createRun({ home: this.home, kind: 'session', repo: this.repo, id, meta: { session: id, project: pid, runtime } });   // the session id IS its run id
     // the cap holds for every gateway on this Studio home, not only this one (Step 07 re-check of H-05-2):
     // a session slot in the home's lease, taken before any work and released on every exit path
-    const slot = this.lease.acquire('session', id, { run: id }, { limit: MAX_SESSIONS });
+    // the project and whether the copy carries uncommitted files: what content.* reads to name the sessions a data change
+    // leaves stale, from the CLI as from the daemon (Step 17 review M-1)
+    const slot = this.lease.acquire('session', id, { run: id, project: pid, include_dirty: !!input.include_dirty }, { limit: MAX_SESSIONS });
     if (!slot.ok) { finishRun(run.dir); throw new StudioError('E_SESSION', `at most ${MAX_SESSIONS} live sessions per Studio home (${slot.busy.length} held: ${slot.busy.map((h) => h.id).join(', ')})`, { held: slot.busy.map((h) => h.id) }); }
     const s = { id, project, runtime, run, input: { ...input }, revision: 0n, queueLength: 0, chain: Promise.resolve(), state: 'starting', started: new Date().toISOString(), watch: watchRealDirs(realUserDirs(discover(this.repo).projects)) };
     this.sessions.set(id, s);

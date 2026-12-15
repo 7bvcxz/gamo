@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, spawn } from 'node:child_process';
 import { Gateway } from '../../src/gateway/gateway.mjs';
 import { buildRegistry } from '../../src/gateway/compose.mjs';
 import { STUDIO_ROOT } from '../../src/core/paths.mjs';
@@ -60,6 +60,7 @@ async function beaconColour(sid) {
 test('T-CNT-RUNTIME: cooldown, price, asset and area changed through the CLI as one transaction show in new sessions (not in a running one, which is named); the revert restores the exact bytes and the old play', async () => {
   try {
     const old = await start();   // built before the change: keeps its values
+    const nd = await start({ include_dirty: false });   // a copy of the commit (the default): a working-tree change never reaches it
     const base = { dashes: (await fresh(play)).dashes, route: await fresh(route), wall: await fresh(walkRight), beacon: await fresh(beaconColour, { runtime: 'native-rendered', viewport: '640x360' }) };
     assert.deepEqual(base, { dashes: 1, route: { level: 2, exit: true }, wall: 292, beacon: 'magenta' }, 'the data as shipped');
     assert.equal(ok(await g.invoke('entity.inspect', { session: old, id: 'ui:dash' })).state.text, 'DASH');
@@ -75,7 +76,22 @@ test('T-CNT-RUNTIME: cooldown, price, asset and area changed through the CLI as 
     assert.equal(ap.result.takes_effect.reload, 'restart');
     const now = ok(await g.invoke('content.plan', { project: REF, changes: [{ path: '/player/dash_cooldown_ticks', value: 10 }] })).takes_effect;
     assert.ok(now.stale_sessions.includes(old), 'a session running since before the change is named as keeping the old values');
+    // review M-1: the CLI, in a process of its own, names it too (from the home's session lease), only live sessions of
+    // this project, and the session itself is told
+    const viaCli = cli(['content.plan', '--project', REF, '--json', JSON.stringify({ changes: [{ path: '/player/dash_cooldown_ticks', value: 10 }] })]);
+    assert.equal(viaCli.ok, true, JSON.stringify(viaCli.error)); assert.deepEqual(viaCli.result.takes_effect.stale_sessions.sort(), [old, nd].sort());
+    assert.equal(ok(await g.invoke('session.get', { session: old })).content_stale?.transaction, ap.result.transaction, 'the session view says a change came after it');
     assert.equal((await play(old)).dashes, 1, 'and it does: no partial live update');
+    // review M-2: the advice, as written — a session started with include_dirty picks the change up at its restart; one
+    // started from the commit does not (it would after a commit)
+    const how = Object.fromEntries(now.sessions.map((x) => [x.session, x]));
+    assert.deepEqual([how[old].include_dirty, how[nd].include_dirty], [true, false]); assert.match(how[nd].picks_up, /committed/);
+    // a restart is a new session (a new id) of the same input
+    const restart = async (sid) => { live.delete(sid); const r = ok(await g.invoke('session.restart', { session: sid })).session; live.add(r); return r; };
+    const old2 = await restart(old); const nd2 = await restart(nd);
+    assert.equal((await play(old2)).dashes, 2, 'restarted with include_dirty: the new cooldown');
+    assert.equal((await play(nd2)).dashes, 1, 'restarted from the commit: the committed cooldown, as the advice says');
+    await stopS(nd2); await stopS(old2);
     const after = { dashes: (await fresh(play)).dashes, route: await fresh(route), wall: await fresh(walkRight), beacon: await fresh(beaconColour, { runtime: 'native-rendered', viewport: '640x360' }) };
     assert.deepEqual(after, { dashes: 2, route: { level: 1, exit: false }, wall: 412, beacon: 'cyan' }, 'every change shows in play');
     assert.equal(await fresh(async (s) => ok(await g.invoke('entity.inspect', { session: s, id: 'ui:dash' })).state.text), 'GO', 'the UI string from strings.json');
@@ -87,6 +103,9 @@ test('T-CNT-RUNTIME: cooldown, price, asset and area changed through the CLI as 
     assert.deepEqual(back, { dashes: 1, route: { level: 2, exit: true }, wall: 292 });
     const h = ok(await g.invoke('content.history', { project: REF })).entries;
     assert.deepEqual(h.map((e) => [e.kind, e.outcome]), [['apply', 'committed'], ['revert', 'committed']]); assert.equal(h[0].reason, 'tuning'); assert.equal(h[1].reverts, ap.result.transaction);
+    // review L-3: the revert's audit carries the op of every change
+    const aud = fs.readFileSync(path.join(home, 'content', REF, 'audit.ndjson'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((a) => a.kind === 'revert');
+    assert.ok(aud.length && aud.every((a) => a.changes.every((c) => ['set', 'add', 'remove'].includes(c.op))), JSON.stringify(aud.map((a) => a.changes)));
   } finally { restore(); }
 });
 
@@ -135,25 +154,116 @@ test('T-CNT-SPEEDS: after a change (cooldown 10, the block moved) the game runs 
   } finally { restore(); }
 });
 
-test('T-CNT-MIGRATE-SCHEMA: an old-format (v1) data file is brought to v2 by the adapter\'s own migration, to the exact shipped bytes; a dry run shows the plan; the schema lists every field with its role and unit; the CLI\'s answers are the registry\'s', async () => {
+test('T-CNT-MIGRATE-SCHEMA: an old-format (v1) data file is brought to the current format (3) by the adapter\'s own migrations; Step 18\'s file (labelled 2) becomes the shipped file byte for byte; a dry run shows the plan; the schema lists every field with its role and unit; the CLI\'s answers are the registry\'s', async () => {
   try {
-    const v2 = JSON.parse(ORIGINAL[0]); const v1 = structuredClone(v2);
+    const { migrations } = await import(path.join(STUDIO_ROOT, 'reference', 'adapter', 'content.migrations.mjs'));
+    const chain = (doc) => { let x = doc; for (const m of migrations.content) if (x.format_version === m.from) x = m.migrate(x); return x; };
+    const fx = (n) => JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'tests', 'fixtures', 'content', n), 'utf8'));
+    const v2 = fx('content-a33f064e-v2.json'); const v1 = structuredClone(v2);
     v1.format_version = 1; const { dash_cooldown_ticks: cd, ...pl } = v1.player; v1.player = { ...pl, dash_cooldown_s: cd / 60 };
     v1.levels = v1.levels.map((l) => { const { price_coins: p, ...ex } = l.exit; return { ...l, exit: { ...ex, coins_needed: p } }; });
     fs.writeFileSync(FILES[0], canonicalJson(v1));
     const rev = ok(await g.invoke('content.get', { project: REF })).revision;
     const dry = ok(await g.invoke('content.migrate', { project: REF, expected_revision: rev }, { ...AUTH, dryRun: true }));
-    assert.equal(dry.applied, false); assert.ok(dry.diff.some((d) => d.path === '/format_version' && d.before === 1 && d.after === 2));
+    assert.equal(dry.applied, false); assert.ok(dry.diff.some((d) => d.path === '/format_version' && d.before === 1 && d.after === 3));
     const m = ok(await g.invoke('content.migrate', { project: REF, expected_revision: rev }, AUTH)); assert.equal(m.applied, true);
-    assert.equal(sha(fs.readFileSync(FILES[0])), sha(ORIGINAL[0]), 'v1 → v2 gives the shipped file byte for byte');
+    assert.equal(fs.readFileSync(FILES[0], 'utf8'), canonicalJson(chain(structuredClone(v2))), 'v1 → v3: Step 17\'s data with the game\'s default cap (99)');
+    // Step 18's file, labelled 2 but carrying the cap: migrated, it is the shipped file byte for byte (review M-5)
+    fs.writeFileSync(FILES[0], canonicalJson(fx('content-f94ed6c8-v2-with-cap.json')));
+    const rev2 = ok(await g.invoke('content.get', { project: REF })).revision;
+    ok(await g.invoke('content.migrate', { project: REF, expected_revision: rev2 }, AUTH));
+    assert.equal(sha(fs.readFileSync(FILES[0])), sha(ORIGINAL[0]), 'Step 18\'s file → the shipped file, byte for byte');
     // the schema: every field with its role and unit, and the migration path
     const s = ok(await g.invoke('content.schema', { project: REF }));
     const f = Object.fromEntries(s.fields.map((x) => [`${x.file}:${x.path}`, [x.role, x.unit]]));
     assert.deepEqual(f['content:/player/dash_cooldown_ticks'], ['balance', 'ticks']); assert.deepEqual(f['content:/levels/*/id'], ['id', null]); assert.deepEqual(f['content:/levels/*/blocks/*/rect'], ['area', 'px']);
-    assert.deepEqual(s.migrations, { content: ['1 → 2'] }); assert.equal(s.reload, 'restart');
+    assert.deepEqual(s.migrations, { content: ['1 → 2', '2 → 3'] }); assert.equal(s.reload, 'restart');
     for (const [cmd, args] of [['content.schema', { project: REF }], ['content.list', { project: REF, kind: 'coins' }], ['content.get', { project: REF, path: '/player' }], ['content.validate', { project: REF }]]) {
       const a = cli([cmd, '--json', JSON.stringify(args)]); assert.equal(a.ok, true, JSON.stringify(a.error)); assert.deepEqual(a.result, ok(await g.invoke(cmd, args)), cmd);
     }
     assert.deepEqual(ok(await g.invoke('content.list', { project: REF, kind: 'coins' })).entities.map((e) => e.id), ['coin-1a', 'coin-1b', 'coin-1c', 'coin-2a', 'coin-2b']);
   } finally { restore(); }
+});
+
+const CHILD = path.join(STUDIO_ROOT, 'tests', 'fixtures', 'content_child.mjs');
+const child = (h, rev, changes, dieAt) => new Promise((resolve) => {
+  const p = spawn(process.execPath, [CHILD, STUDIO_ROOT, h, rev, JSON.stringify(changes), ...(dieAt ? [String(dieAt)] : [])], { stdio: ['ignore', 'pipe', 'pipe'] });
+  let out = ''; let errOut = ''; p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { errOut += d; });
+  p.on('close', (code, signal) => resolve({ code, signal, result: out.trim() ? JSON.parse(out.trim().split('\n').at(-1)) : null, stderr: errOut }));
+});
+const temps = () => fs.readdirSync(DATA).filter((n) => n.includes('.studio-'));
+const auditOf = (h) => { const f = path.join(h, 'content', REF, 'audit.ndjson'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').map((l) => JSON.parse(l)) : []; };
+
+test('T-CNT-CRASH (review H-1): a writer killed between its two renames leaves one file changed and a temporary; the next content command, from another Studio home, finds the journal beside the data, puts both files back, removes the temporary, marks the writer\'s transaction rolled back (recovered) and audits it in both homes', async () => {
+  try {
+    const childHome = tmp('gs-c17-child-'); const rev = ok(await g.invoke('content.get', { project: REF })).revision;
+    const r = await child(childHome, rev, [{ path: '/player/dash_cooldown_ticks', value: 13 }, { file: 'strings', path: '/strings/coin_toast', value: '+1!' }], 2);
+    assert.equal(r.signal, 'SIGKILL', r.stderr);
+    assert.deepEqual(FILES.map((f, i) => Buffer.compare(fs.readFileSync(f), ORIGINAL[i]) !== 0), [true, false], 'killed between the renames: content.json changed, strings.json not');
+    assert.equal(temps().length, 1, 'its temporary is left in the game folder');
+    const got = ok(await g.invoke('content.get', { project: REF }));
+    assert.equal(got.recovered?.outcome, 'rolled_back (recovered)', JSON.stringify(got.recovered));
+    assert.deepEqual(FILES.map((f) => sha(fs.readFileSync(f))), ORIGINAL.map(sha), 'both files as they were, byte for byte');
+    assert.deepEqual(temps(), [], 'no temporary left');
+    const txDir = path.join(childHome, 'content', REF, 'tx'); const rec = JSON.parse(fs.readFileSync(path.join(txDir, fs.readdirSync(txDir)[0]), 'utf8'));
+    assert.deepEqual([rec.state, !!rec.recovered], ['rolled_back', true], 'the writer\'s record says what happened to it');
+    assert.ok(auditOf(childHome).some((a) => a.outcome === 'rolled_back (recovered)'), 'the writer\'s home audits it');
+    assert.ok(auditOf(home).some((a) => a.outcome === 'rolled_back (recovered)'), 'and so does the home that recovered it');
+    // the data is usable again: a change applies on top
+    const ap = ok(await g.invoke('content.apply', { project: REF, changes: [{ path: '/player/dash_cooldown_ticks', value: 12 }], expected_revision: got.revision, reason: 'after the recovery' }, AUTH));
+    assert.equal(ap.applied, true);
+  } finally { restore(); await g.invoke('content.get', { project: REF }); }
+});
+
+test('T-CNT-TWO-HOMES (review M-4): two writers from two Studio homes on one checkout, racing on one revision, give one commit and one refusal, every round; a hand edit saved after the in-lock read and before the rename is kept, and the change refused', async () => {
+  try {
+    for (let round = 0; round < 3; round++) {
+      const rev = ok(await g.invoke('content.get', { project: REF })).revision;
+      const [a, b] = await Promise.all([child(tmp('gs-c17-ha-'), rev, [{ path: '/player/dash_cooldown_ticks', value: 100 + round }]), child(tmp('gs-c17-hb-'), rev, [{ path: '/player/dash_cooldown_ticks', value: 200 + round }])]);
+      const res = [a.result, b.result]; const okd = res.filter((x) => x?.ok); const refused = res.filter((x) => x && !x.ok);
+      assert.equal(okd.length, 1, `round ${round}: one commit (${JSON.stringify(res.map((x) => x?.ok ? 'ok' : x?.error?.code))})`);
+      assert.deepEqual(refused.map((x) => x.error.code), ['E_REVISION'], `round ${round}: the other refused`);
+      const now = JSON.parse(fs.readFileSync(FILES[0], 'utf8')).player.dash_cooldown_ticks;
+      assert.equal(now, okd[0] === a.result ? 100 + round : 200 + round, 'the data is the committed writer\'s'); restore();
+    }
+    // the window: a hand edit lands after Studio read the data under its lock, right before the temporary is made
+    const rev = ok(await g.invoke('content.get', { project: REF })).revision; const open = fs.openSync;
+    fs.openSync = (f, ...rest) => { if (String(f).includes('.content.json.studio-')) { fs.openSync = open; const d = JSON.parse(fs.readFileSync(FILES[0], 'utf8')); d.player.speed_px_s = 199; fs.writeFileSync(FILES[0], canonicalJson(d)); } return open(f, ...rest); };
+    let e; try { e = await g.invoke('content.apply', { project: REF, changes: [{ path: '/player/dash_cooldown_ticks', value: 11 }, { file: 'strings', path: '/strings/coin_toast', value: '+1!' }], expected_revision: rev, reason: 'window' }, AUTH); } finally { fs.openSync = open; }
+    assert.deepEqual([e.ok, e.error?.code, e.error?.details?.hand_edit], [false, 'E_REVISION', 'content'], JSON.stringify(e.error));
+    assert.equal(JSON.parse(fs.readFileSync(FILES[0], 'utf8')).player.speed_px_s, 199, 'the hand edit is kept');
+    assert.equal(sha(fs.readFileSync(FILES[1])), sha(ORIGINAL[1]), 'and the other file is as it was');
+  } finally { restore(); }
+});
+
+test('T-CNT-PRICE (review M-6): the exit\'s price on its own — the route collects its three coins and reaches the exit, which stays shut at a price of 4', async () => {
+  try {
+    const rev = ok(await g.invoke('content.get', { project: REF })).revision;
+    ok(await g.invoke('content.apply', { project: REF, changes: [{ path: '/levels/0/exit/price_coins', value: 4, unit: 'coins' }], expected_revision: rev, reason: 'price only' }, AUTH));
+    const r = await fresh(async (sid) => { const x = await route(sid); return { ...x, coins: await val(sid, 'coins'), at_exit: (await val(sid, 'player.x')) > 580 }; });
+    assert.deepEqual(r, { level: 1, exit: false, coins: 3, at_exit: true }, 'three coins at the exit, and it does not open');
+  } finally { restore(); }
+});
+
+test('T-CNT-DATA-FOLLOWED (review M-3): the game follows the data it is validated against — a coin of another item is worth that item\'s value, and the exit leads to the level its `next` names (level 1 again)', async () => {
+  try {
+    const rev = ok(await g.invoke('content.get', { project: REF })).revision;
+    ok(await g.invoke('content.apply', { project: REF, changes: [{ path: '/items/-', op: 'add', value: { id: 'gem', value: 5 } }, { path: '/levels/0/coins/0/item', value: 'gem' }, { path: '/levels/0/exit/next', value: 'level-1' }], expected_revision: rev, reason: 'the data followed' }, AUTH));
+    const r = await fresh(async (sid) => { const x = await route(sid); const ev = ok(await g.invoke('events.tail', { session: sid, limit: 200 })).events; return { ...x, coin_totals: ev.filter((e) => e.kind === 'coin').map((e) => e.data.coins) }; });
+    assert.deepEqual(r.coin_totals, [5, 6, 7], 'the gem is worth 5, the coins 1');
+    assert.deepEqual([r.exit, r.level], [true, 1], 'the exit leads to level-1 (main.tscn), not to level 2');
+  } finally { restore(); }
+});
+
+test('T-CNT-LINKS-DRYRUN (review L-5, L-3): a data file that is a link is refused (a write would replace it or leave the game); a dry run writes nothing in the Studio home', async () => {
+  const away = path.join(tmp('gs-c17-away-'), 'strings.json'); fs.writeFileSync(away, ORIGINAL[1]);
+  try {
+    fs.unlinkSync(FILES[1]); fs.symlinkSync(away, FILES[1]);
+    assert.match(err(await g.invoke('content.get', { project: REF }), 'E_PATH').message, /symbolic link/);
+  } finally { if (fs.lstatSync(FILES[1]).isSymbolicLink()) fs.unlinkSync(FILES[1]); fs.writeFileSync(FILES[1], ORIGINAL[1]); }
+  const h2 = tmp('gs-c17-dry-'); const reg = buildRegistry();
+  const rev = ok(await reg.invoke('content.get', { project: REF }, { home: h2 })).revision;
+  const d = ok(await reg.invoke('content.apply', { project: REF, changes: [{ path: '/player/dash_cooldown_ticks', value: 9 }], expected_revision: rev, reason: 'dry' }, { home: h2, ceiling: AUTH.ceiling, dryRun: true }));
+  assert.equal(d.applied, false); assert.equal(fs.existsSync(path.join(h2, 'content')), false, 'no transaction folder, no lock in the home');
+  assert.deepEqual(FILES.map((f) => sha(fs.readFileSync(f))), ORIGINAL.map(sha));
 });

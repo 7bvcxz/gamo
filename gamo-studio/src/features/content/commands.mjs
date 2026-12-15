@@ -17,6 +17,7 @@ import { adapterPaths } from '../../workspace/conformance.mjs';
 import { withLock } from '../../core/snapshots.mjs';
 import { canonicalJson, revisionOf, parsePointer, getAt, schemaAt, validateDocs, applyChanges, diffDocs, faults } from '../../core/content.mjs';
 import { studioHome } from '../../workspace/home.mjs';
+import { Lease, processStart } from '../../workspace/lease.mjs';
 
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
 const PROJECT = { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,63}$' };
@@ -36,8 +37,14 @@ function load(ctx, projectId) {
   const decl = JSON.parse(fs.readFileSync(a.manifest, 'utf8')).content;
   if (!decl) throw new StudioError('E_UNSUPPORTED', `${projectId}'s adapter declares no data files (studio.json content)`);
   const gameDir = path.join(repo, project.path); const schemaDoc = JSON.parse(fs.readFileSync(path.join(a.dir, decl.schema), 'utf8'));
+  const realGame = fs.realpathSync(gameDir);
   const files = Object.fromEntries(Object.entries(decl.files).map(([name, rel]) => {
     const abs = path.resolve(gameDir, rel); if (!abs.startsWith(gameDir + path.sep)) throw new StudioError('E_PATH', `${rel} leaves the game folder`);
+    // links resolved: a data folder that is a link out of the game, or a data file that is a link, is refused — a write
+    // would leave the game or replace the link (Step 17 review L-5)
+    if (fs.existsSync(abs) && fs.lstatSync(abs).isSymbolicLink()) throw new StudioError('E_PATH', `${rel} is a symbolic link: Studio writes only real files of the game`);
+    const real = fs.existsSync(abs) ? fs.realpathSync(abs) : abs;
+    if (!real.startsWith(realGame + path.sep)) throw new StudioError('E_PATH', `${rel} leads outside the game folder (a link)`);
     return [name, { name, rel, abs }];
   }));
   const read = () => {
@@ -46,7 +53,49 @@ function load(ctx, projectId) {
     return { bytes, docs, revision: revisionOf(bytes) };
   };
   const dir = path.join(homeOf(ctx), 'content', projectId);
-  return { repo, project, adapterDir: a.dir, decl, gameDir, schemas: schemaDoc.files, files, read, dir };
+  // the lock and the write-ahead journal live beside the data, not in a Studio home: every writer of these files,
+  // from any home, takes the same lock and sees the same journal (Step 17 review M-4: two homes lost writes; H-1)
+  const key = sha(Buffer.from(realGame)).slice(0, 16); const lockDir = repoLockDir(repo);
+  const L = { repo, project, adapterDir: a.dir, decl, gameDir, schemas: schemaDoc.files, files, read, dir, lockFile: path.join(lockDir, `content-${key}`), journal: path.join(lockDir, `content-${key}.journal.json`) };
+  L.recovered = fs.existsSync(L.journal) ? withLock(L.lockFile, () => recover(L)) : null;
+  return L;
+}
+
+/** The repository's shared lock folder: inside git's common directory (shared by every worktree and Studio home). */
+function repoLockDir(repo) {
+  const r = spawnSync('git', ['-C', repo, 'rev-parse', '--git-common-dir'], { encoding: 'utf8' });
+  const common = r.status === 0 ? path.resolve(repo, r.stdout.trim()) : path.join(repo, '.git');
+  const d = path.join(common, 'gamo-studio-locks'); fs.mkdirSync(d, { recursive: true }); return d;
+}
+
+/** Write a file and make it durable (fsync), so that a journal or a temporary survives the process dying. */
+function writeDurable(file, data) { const fd = fs.openSync(file, 'w', 0o644); try { fs.writeSync(fd, data); fs.fsyncSync(fd); } finally { fs.closeSync(fd); } }
+function fsyncDir(dir) { try { const fd = fs.openSync(dir, 'r'); try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); } } catch { /* a folder fsync is best effort on some file systems */ } }
+
+/**
+ * Finish what a writer that died left (Step 17 review H-1: killed between two renames, one file was changed and the
+ * other not, a temporary stayed in the game folder, and nothing noticed). Run under the lock: every file of the
+ * journal is put back to its bytes before the change, its temporaries removed, the writer's transaction record marked
+ * rolled back (recovered) and the recovery audited. Returns what it did.
+ */
+function recover(L) {
+  if (!fs.existsSync(L.journal)) return null;
+  let j; try { j = JSON.parse(fs.readFileSync(L.journal, 'utf8')); } catch { fs.renameSync(L.journal, `${L.journal}.unreadable-${Date.now()}`); return { unreadable: true }; }
+  const restored = []; const removed = [];
+  for (const f of j.files) {
+    if (fs.existsSync(f.tmp)) { fs.unlinkSync(f.tmp); removed.push(path.basename(f.tmp)); }
+    const before = Buffer.from(f.before, 'base64'); const now = fs.existsSync(f.abs) ? fs.readFileSync(f.abs) : null;
+    if (!now || sha(now) !== f.before_sha256) {
+      const t = `${f.abs}.studio-recover-${process.pid}`; writeDurable(t, before); fs.renameSync(t, f.abs); restored.push(path.relative(L.repo, f.abs));
+    }
+    fsyncDir(path.dirname(f.abs));
+  }
+  const rec = { transaction: j.tx, kind: j.kind, outcome: 'rolled_back (recovered)', note: 'the writer died during its transaction: every file was put back as it was before it', restored, temporaries_removed: removed };
+  if (j.tx_file && fs.existsSync(j.tx_file)) { try { const t = JSON.parse(fs.readFileSync(j.tx_file, 'utf8')); t.state = 'rolled_back'; t.recovered = { at: new Date().toISOString(), restored, temporaries_removed: removed }; writeDurable(j.tx_file, JSON.stringify(t)); } catch { /* a record that cannot be read stays as it is */ } }
+  if (j.audit_file) { try { fs.mkdirSync(path.dirname(j.audit_file), { recursive: true }); fs.appendFileSync(j.audit_file, `${JSON.stringify({ at: new Date().toISOString(), ...rec })}\n`); } catch { /* that home is gone */ } }
+  if (path.join(L.dir, 'audit.ndjson') !== j.audit_file) audit(L, { ...rec, recovered_for: j.audit_file ? 'another Studio home' : null });
+  fs.unlinkSync(L.journal); fsyncDir(path.dirname(L.journal));
+  return rec;
 }
 
 /** Uncommitted edits in the data files that no Studio transaction wrote (git's view): kept, never overwritten blind. */
@@ -61,13 +110,27 @@ function localChanges(L) {
   return out;
 }
 const txFile = (L, id) => path.join(L.dir, 'tx', `${id}.json`);
-const txs = (L) => (fs.existsSync(path.join(L.dir, 'tx')) ? fs.readdirSync(path.join(L.dir, 'tx')).filter((n) => n.endsWith('.json')).sort().map((n) => JSON.parse(fs.readFileSync(path.join(L.dir, 'tx', n), 'utf8'))) : []);
-function lastAfter(L, name) { const c = txs(L).filter((t) => t.state === 'committed'); return c.length ? c.at(-1).files[name]?.after_sha256 ?? null : null; }
+// in the order they were made (their time to the millisecond, then the id): ids alone order two of the same second at random (review L-1)
+const txs = (L) => (fs.existsSync(path.join(L.dir, 'tx')) ? fs.readdirSync(path.join(L.dir, 'tx')).filter((n) => n.endsWith('.json')).map((n) => JSON.parse(fs.readFileSync(path.join(L.dir, 'tx', n), 'utf8')))
+  .sort((a, b) => (a.created_at < b.created_at ? -1 : a.created_at > b.created_at ? 1 : a.id < b.id ? -1 : 1)) : []);
+// the bytes the latest committed transaction that touched this file left there (review L-1: the latest of all was asked)
+function lastAfter(L, name) { const c = txs(L).filter((t) => t.state === 'committed' && t.files?.[name]); return c.length ? c.at(-1).files[name].after_sha256 ?? null : null; }
 const audit = (L, entry) => { fs.mkdirSync(L.dir, { recursive: true }); fs.appendFileSync(path.join(L.dir, 'audit.ndjson'), `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`); };
+
+/**
+ * The sessions a change leaves stale, from the Studio home's session lease (a CLI process sees the daemon's sessions
+ * too; only live ones: review M-1), and how each picks the change up: a copy built with include_dirty at its
+ * restart; a copy of the commit (the default) only once the change is committed (review M-2).
+ */
+function liveSessions(L, ctx) {
+  const lease = new Lease(homeOf(ctx));
+  return lease.list().filter((h) => h.kind === 'session' && h.alive && h.child && h.project === L.project.id && processStart(h.child.pid) === h.child.start)
+    .map((h) => ({ session: h.id, include_dirty: !!h.include_dirty, picks_up: h.include_dirty ? 'at session.restart (its copy is rebuilt from the working tree)' : 'only after the change is committed (it was started from the commit; restart keeps that)' }));
+}
 const takesEffect = (L, ctx) => {
-  const running = (ctx.sessions?.list?.() ?? []).filter((s) => s.project === L.project.id).map((s) => s.session);
-  const how = { restart: 'when the game builds its scene: a running session keeps the values it was built with — restart it (session.restart) or start a new one with include_dirty: true (or commit the change)', level: 'at the next level load of a session started with include_dirty: true', live: 'on the next tick of a running session' }[L.decl.reload];
-  return { reload: L.decl.reload, when: how, stale_sessions: L.decl.reload === 'live' ? [] : running };
+  const how = { restart: 'when the game builds its scene: a running session keeps the values it was built with. A session started with include_dirty: true picks the change up at session.restart; one started from the commit (the default) only once the change is committed', level: 'at the next level load of a session started with include_dirty: true', live: 'on the next tick of a running session' }[L.decl.reload] ?? L.decl.reload;
+  const live = liveSessions(L, ctx);
+  return { reload: L.decl.reload, when: how, stale_sessions: L.decl.reload === 'live' ? [] : live.map((x) => x.session), sessions: L.decl.reload === 'live' ? [] : live };
 };
 
 /** The plan of a change set: the new documents and bytes, the field diff, the problems, the files that change. */
@@ -79,42 +142,75 @@ function plan(L, cur, changes, opts = {}) {
   return { docs, diff, problems, after, files, new_revision: revisionOf(after) };
 }
 
-/** Write every changed file or none: temporaries beside each file, then renames; a failed rename puts the already replaced files back byte for byte. */
+/**
+ * Write every changed file or none. The temporaries are made durable first; each file is hashed again right before
+ * its rename and the change stops if it moved (a hand edit in the window is never overwritten: review M-4); a failed
+ * rename puts the already replaced files back byte for byte. A process that dies here is recovered from the journal.
+ */
 function commitFiles(L, entries) {
-  const tmps = []; const done = [];
+  const done = [];
   try {
-    for (const e of entries) { const t = path.join(path.dirname(e.abs), `.${path.basename(e.abs)}.studio-${process.pid}-${crypto.randomBytes(3).toString('hex')}`); fs.writeFileSync(t, e.after); tmps.push(t); }
-    entries.forEach((e, i) => { if (faults.renameFailAt === i) { faults.renameFailAt = null; throw new Error(`injected fault at file ${i + 1} of ${entries.length}`); } fs.renameSync(tmps[i], e.abs); done.push(e); });
+    for (const e of entries) writeDurable(e.tmp, e.after);
+    for (const d of new Set(entries.map((e) => path.dirname(e.abs)))) fsyncDir(d);
+    entries.forEach((e, i) => {
+      if (faults.renameFailAt === i) { faults.renameFailAt = null; throw new Error(`injected fault at file ${i + 1} of ${entries.length}`); }
+      if (sha(fs.readFileSync(e.abs)) !== sha(e.before)) throw new StudioError('E_REVISION', `${path.relative(L.repo, e.abs)} changed while the transaction was being written (an edit outside Studio): it is kept`, { file: e.name, hand_edit: true });
+      fs.renameSync(e.tmp, e.abs); done.push(e);
+    });
+    for (const d of new Set(entries.map((e) => path.dirname(e.abs)))) fsyncDir(d);
   } catch (err) {
     const restored = [];
-    for (const e of done) { const t = `${e.abs}.studio-restore-${process.pid}`; fs.writeFileSync(t, e.before); fs.renameSync(t, e.abs); restored.push({ file: e.name, ok: sha(fs.readFileSync(e.abs)) === sha(e.before) }); }
-    for (const t of tmps) { try { fs.unlinkSync(t); } catch { /* renamed already */ } }
-    const intact = entries.every((e) => sha(fs.readFileSync(e.abs)) === sha(e.before));
-    throw new StudioError('E_RUNTIME', `the transaction failed and was rolled back (${err.message}); every file is as it was: ${intact}`, { rolled_back: true, intact, restored });
+    for (const e of done) { const t = `${e.abs}.studio-restore-${process.pid}`; writeDurable(t, e.before); fs.renameSync(t, e.abs); restored.push({ file: e.name, ok: sha(fs.readFileSync(e.abs)) === sha(e.before) }); }
+    for (const e of entries) { try { fs.unlinkSync(e.tmp); } catch { /* renamed already */ } }
+    const intact = entries.every((e) => (err?.details?.hand_edit && err.details.file === e.name) || sha(fs.readFileSync(e.abs)) === sha(e.before));
+    const code = err instanceof StudioError && err.code === 'E_REVISION' ? 'E_REVISION' : 'E_RUNTIME';
+    throw new StudioError(code, `the transaction failed and was rolled back (${err.message}); every file Studio wrote is as it was: ${intact}`, { rolled_back: true, intact, restored, ...(err?.details?.hand_edit ? { hand_edit: err.details.file } : {}) });
   }
 }
 
-/** Run a transaction under the project's lock: re-check the revision, write, record it. */
+/**
+ * Run a transaction under the data's lock: recover a dead writer's change first, re-check the revision, journal,
+ * write, read back, and only then record it committed. A dry run takes no lock and writes nothing (review L-3).
+ */
 function transact(L, ctx, { kind, expected, reason, build }) {
-  fs.mkdirSync(path.join(L.dir, 'tx'), { recursive: true });
-  return withLock(path.join(L.dir, 'content'), () => {
-    const cur = L.read();
+  const lc = localChanges(L);   // git, before the lock: the lock is held for the write only (review M-4)
+  const decide = (cur) => {
     if (cur.revision !== expected) throw new StudioError('E_REVISION', `the data is at revision ${cur.revision}, not ${expected} (someone changed it: read it again)`, { revision: cur.revision });
     const p = build(cur);
     if (p.problems.length) throw new StudioError('E_CHECK_FAILED', `the change leaves the data invalid: ${p.problems.slice(0, 3).map((x) => `${x.code} ${x.file}:${x.path} ${x.detail}`).join('; ')}`, { problems: p.problems });
-    const out = { revision: cur.revision, new_revision: p.new_revision, diff: p.diff, files: p.files, problems: [], takes_effect: takesEffect(L, ctx), local_changes: localChanges(L) };
-    if (ctx.dryRun) return { ...out, dry_run: true, transaction: null, applied: false };
+    return { p, out: { revision: cur.revision, new_revision: p.new_revision, diff: p.diff, files: p.files, problems: [], takes_effect: takesEffect(L, ctx), local_changes: lc, ...(L.recovered ? { recovered: L.recovered } : {}) } };
+  };
+  if (ctx.dryRun) { const { out } = decide(L.read()); return { ...out, dry_run: true, transaction: null, applied: false }; }
+  return withLock(L.lockFile, () => {
+    const rec0 = recover(L); if (rec0) L.recovered = rec0;
+    const cur = L.read(); const { p, out } = decide(cur);
+    if (rec0) out.recovered = rec0;
     if (!p.files.length) return { ...out, transaction: null, applied: false, note: 'no file changes' };
     const id = `tx-${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}-${crypto.randomBytes(3).toString('hex')}`;
+    fs.mkdirSync(path.join(L.dir, 'tx'), { recursive: true });
     const rec = { id, kind, reason: reason ?? null, created_at: new Date().toISOString(), before_revision: cur.revision, after_revision: p.new_revision, diff: p.diff, ...(p.reverts ? { reverts: p.reverts } : {}),
       files: Object.fromEntries(p.files.map((f) => [f.file, { path: f.path, before_sha256: f.before_sha256, after_sha256: f.after_sha256, before: cur.bytes[f.file].toString('base64'), after: p.after[f.file].toString('base64') }])), state: 'prepared' };
-    fs.writeFileSync(txFile(L, id), JSON.stringify(rec));
-    try { commitFiles(L, p.files.map((f) => ({ name: f.file, abs: L.files[f.file].abs, before: cur.bytes[f.file], after: p.after[f.file] }))); } catch (e) {
-      rec.state = 'rolled_back'; rec.error = e.message; fs.writeFileSync(txFile(L, id), JSON.stringify(rec)); audit(L, { transaction: id, kind, outcome: 'rolled_back', reason: reason ?? null, revision: cur.revision, error: e.message }); throw e;
+    writeDurable(txFile(L, id), JSON.stringify(rec));
+    const entries = p.files.map((f) => { const abs = L.files[f.file].abs; return { name: f.file, abs, before: cur.bytes[f.file], after: p.after[f.file], tmp: path.join(path.dirname(abs), `.${path.basename(abs)}.studio-${process.pid}-${crypto.randomBytes(3).toString('hex')}`) }; });
+    // the write-ahead journal: what to put back if this process dies before the change is complete (review H-1)
+    writeDurable(L.journal, JSON.stringify({ tx: id, kind, tx_file: txFile(L, id), audit_file: path.join(L.dir, 'audit.ndjson'), files: entries.map((e) => ({ abs: e.abs, tmp: e.tmp, before: e.before.toString('base64'), before_sha256: sha(e.before), after_sha256: sha(e.after) })) }));
+    fsyncDir(path.dirname(L.journal));
+    try { commitFiles(L, entries); } catch (e) {
+      fs.unlinkSync(L.journal);
+      rec.state = 'rolled_back'; rec.error = e.message; writeDurable(txFile(L, id), JSON.stringify(rec)); audit(L, { transaction: id, kind, outcome: 'rolled_back', reason: reason ?? null, revision: cur.revision, error: e.message }); throw e;
     }
-    rec.state = 'committed'; fs.writeFileSync(txFile(L, id), JSON.stringify(rec));
+    const now = L.read();
+    if (now.revision !== p.new_revision) {
+      // written, but read back otherwise: recorded as such, never as committed (review L-3)
+      fs.unlinkSync(L.journal); rec.state = 'unverified'; rec.read_back = now.revision; writeDurable(txFile(L, id), JSON.stringify(rec));
+      audit(L, { transaction: id, kind, outcome: 'unverified', revision: now.revision, expected: p.new_revision });
+      throw new StudioError('E_RUNTIME', `written, but the data reads back at ${now.revision}, not ${p.new_revision}`, { transaction: id });
+    }
+    rec.state = 'committed'; writeDurable(txFile(L, id), JSON.stringify(rec)); fs.unlinkSync(L.journal); fsyncDir(path.dirname(L.journal));
     audit(L, { transaction: id, kind, outcome: 'committed', reason: reason ?? null, before_revision: cur.revision, after_revision: p.new_revision, files: p.files.map((f) => f.path), changes: p.diff.map((d) => ({ file: d.file, path: d.path, op: d.op, before: d.before, after: d.after })), ...(p.reverts ? { reverts: p.reverts } : {}) });
-    const now = L.read(); if (now.revision !== p.new_revision) throw new StudioError('E_RUNTIME', `written, but the data reads back at ${now.revision}, not ${p.new_revision}`);
+    // the sessions built before this change are told: their session view shows it (review M-1)
+    const lease = new Lease(homeOf(ctx));
+    for (const s of out.takes_effect.sessions ?? []) lease.update(s.session, { content_stale: { transaction: id, revision: p.new_revision, at: rec.created_at, picks_up: s.picks_up } });
     return { ...out, transaction: id, applied: true };
   });
 }
@@ -154,7 +250,8 @@ export function register(reg) {
 
   reg.register({ ...common, id: 'content.get', version: '1.0.0', summary: 'Read the game\'s data (a file, or one field by JSON pointer) with the revision to change it against, its role and unit, and whether the files are canonical and committed',
     side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ project: PROJECT, file: FILE, path: POINTER }, ['project']),
-    output: { type: 'object', required: ['revision'], properties: { revision: { type: 'string' }, value: {}, role: { type: ['string', 'null'] }, unit: { type: ['string', 'null'] }, files: { type: 'object' }, local_changes: { type: 'array', items: { type: 'object' } } } },
+    output: { type: 'object', required: ['revision'], properties: { revision: { type: 'string' }, value: {}, role: { type: ['string', 'null'] }, unit: { type: ['string', 'null'] }, files: { type: 'object' }, local_changes: { type: 'array', items: { type: 'object' } },
+      recovered: { type: 'object', description: 'a transaction whose writer died was finished first: every file put back as it was before it (Step 17 review H-1)' } } },
     examples: [{ input: { project: REF, path: '/player/dash_cooldown_ticks' }, cli: `gstudio content.get --project ${REF} --path /player/dash_cooldown_ticks` }],
   }, (inp, ctx) => {
     const L = load(ctx, inp.project); const cur = L.read(); const file = inp.file ?? 'content';
@@ -163,7 +260,7 @@ export function register(reg) {
     if (value === undefined) throw new StudioError('E_SCHEMA', `nothing at ${file}:${inp.path}`);
     const node = schemaAt(L.schemas[file], tokens).node ?? {};
     return { revision: cur.revision, file, path: inp.path ?? '', value, role: node['x-role'] ?? null, unit: node['x-unit'] ?? null,
-      files: Object.fromEntries(Object.entries(cur.bytes).map(([n, b]) => [n, { sha256: sha(b), canonical: b.toString('utf8') === canonicalJson(cur.docs[n]) }])), local_changes: localChanges(L) };
+      files: Object.fromEntries(Object.entries(cur.bytes).map(([n, b]) => [n, { sha256: sha(b), canonical: b.toString('utf8') === canonicalJson(cur.docs[n]) }])), local_changes: localChanges(L), ...(L.recovered ? { recovered: L.recovered } : {}) };
   });
 
   reg.register({ ...common, id: 'content.validate', version: '1.0.0', summary: 'Check the game\'s data — as it is, or with proposed changes — against its schema: types and ranges, unique ids, references, assets present, areas in bounds',

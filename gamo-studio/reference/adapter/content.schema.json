@@ -9,7 +9,7 @@
       "required": ["format", "format_version", "player", "items", "levels", "landmark"],
       "properties": {
         "format": { "const": "gamo-content", "x-role": "format" },
-        "format_version": { "const": 2, "x-role": "format" },
+        "format_version": { "const": 3, "x-role": "format" },
         "player": {
           "type": "object",
           "additionalProperties": false,
@@ -75,6 +75,7 @@
               "exit": {
                 "type": "object",
                 "additionalProperties": false,
+                "x-centred-bounds": { "at": "at", "size": "size", "bounds": [10, 10, 620, 340] },
                 "required": ["id", "at", "size", "price_coins", "next"],
                 "properties": {
                   "id": { "type": "string", "pattern": "^[a-z0-9-]+$", "x-role": "id" },
@@ -102,8 +103,8 @@
       },
       "$defs": {
         "point": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number" } },
-        "size": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "number", "exclusiveMinimum": 0 } },
-        "rect": { "type": "array", "minItems": 4, "maxItems": 4, "items": { "type": "number" } }
+        "size": { "type": "array", "minItems": 2, "maxItems": 2, "prefixItems": [{ "type": "number", "exclusiveMinimum": 0, "maximum": 620 }, { "type": "number", "exclusiveMinimum": 0, "maximum": 340 }] },
+        "rect": { "type": "array", "minItems": 4, "maxItems": 4, "prefixItems": [{ "type": "number" }, { "type": "number" }, { "type": "number", "exclusiveMinimum": 0, "maximum": 620 }, { "type": "number", "exclusiveMinimum": 0, "maximum": 340 }] }
       }
     },
     "strings": {

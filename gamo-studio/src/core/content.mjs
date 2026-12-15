@@ -69,7 +69,7 @@ const compile = (s) => { if (!compiled.has(s)) compiled.set(s, ajv.compile(s)); 
 /** Walk a document beside its schema, calling fn(value, tokens, schemaNode) for every annotated node. */
 function walk(doc, schema, fn, tokens = []) {
   if (!schema) return;
-  if (schema['x-role'] || schema['x-ref'] || schema['x-asset'] || schema['x-bounds'] || schema['x-unit']) fn(doc, tokens, schema);
+  if (schema['x-role'] || schema['x-ref'] || schema['x-asset'] || schema['x-bounds'] || schema['x-unit'] || schema['x-centred-bounds']) fn(doc, tokens, schema);
   if (Array.isArray(doc)) { if (schema.items) doc.forEach((e, i) => walk(e, schema.items, fn, [...tokens, String(i)])); return; }
   if (doc && typeof doc === 'object') for (const [k, v] of Object.entries(doc)) walk(v, schema.properties?.[k] ?? (typeof schema.additionalProperties === 'object' ? schema.additionalProperties : null), fn, [...tokens, k]);
 }
@@ -92,13 +92,23 @@ export function validateDocs(docs, schemas, { gameDir } = {}) {
     const seen = new Map();
     walk(doc, schema, (val, tokens, s) => {
       const at = ptr(tokens);
-      if (s['x-role'] === 'id' && typeof val === 'string') { if (seen.has(val)) problems.push({ code: 'duplicate_id', file, path: at, detail: `id ${val} is also at ${seen.get(val)}` }); else seen.set(val, at); }
+      // unique ids: a string id across the whole file; a number id (a level's number) within its collection — every
+      // scalar type is checked (Step 17 review H-2: a second "level 1" was never caught)
+      if (s['x-role'] === 'id' && (typeof val === 'string' || typeof val === 'number')) {
+        const key = typeof val === 'string' ? `s:${val}` : `n:${tokens.map((t) => (/^\d+$/.test(t) ? '*' : t)).join('/')}:${val}`;
+        if (seen.has(key)) problems.push({ code: 'duplicate_id', file, path: at, detail: `id ${JSON.stringify(val)} is also at ${seen.get(key)}` }); else seen.set(key, at);
+      }
       if (s['x-ref'] && val !== null && val !== undefined) { const ids = idsAt(docs, s['x-ref']); if (!ids.includes(val)) problems.push({ code: 'dangling_ref', file, path: at, detail: `${JSON.stringify(val)} names nothing in ${s['x-ref']} (${ids.join(', ')})` }); }
       if (s['x-asset'] && typeof val === 'string') {
         const ext = s['x-asset'].ext ?? ''; const rel = val.replace(/^res:\/\//, '');
         if (!val.startsWith('res://') || rel.includes('..') || path.isAbsolute(rel)) problems.push({ code: 'missing_asset', file, path: at, detail: `${val} is not a res:// path inside the game` });
         else if (!val.toLowerCase().endsWith(ext)) problems.push({ code: 'missing_asset', file, path: at, detail: `${val}: a ${ext} asset` });
         else if (gameDir && !fs.existsSync(path.join(gameDir, rel))) problems.push({ code: 'missing_asset', file, path: at, detail: `${val} does not exist in the game` });
+      }
+      // an object the game builds centred on a point (the exit: at ± size / 2) must lie inside its bounds as built (Step 17 review L-2)
+      if (s['x-centred-bounds'] && val && typeof val === 'object') {
+        const cb = s['x-centred-bounds']; const c = val[cb.at]; const z = val[cb.size]; const [bx, by, bw, bh] = cb.bounds;
+        if (Array.isArray(c) && Array.isArray(z) && (c[0] - z[0] / 2 < bx || c[1] - z[1] / 2 < by || c[0] + z[0] / 2 > bx + bw || c[1] + z[1] / 2 > by + bh)) problems.push({ code: 'out_of_bounds', file, path: at, detail: `built at ${JSON.stringify(c)} ± ${JSON.stringify(z)} / 2, it leaves the area ${JSON.stringify(cb.bounds)}` });
       }
       if (s['x-bounds'] && Array.isArray(val)) {
         const [bx, by, bw, bh] = s['x-bounds']; const [x, y, w = 0, h = 0] = val;
@@ -130,7 +140,14 @@ export function applyChanges(docs, changes, schemas, { allowFormat = false } = {
     // an entity's id, and the format, are never edited in place (a removal or an addition of a whole entity is allowed)
     const immutable = (r) => r === 'id' || (r === 'format' && !allowFormat);
     if (op === 'set' && immutable(role) && before !== undefined) throw new StudioError('E_SCHEMA', `change ${i}: ${file}:${c.path} is ${role === 'id' ? 'an id (immutable: add a new entity and remove the old one)' : 'the format (content.migrate changes it)'}`, { violation: 'role', role, change: i, path: c.path });
-    if (op === 'set' && before && typeof before === 'object' && (trail.slice(-1)[0]?.properties ?? {}).id?.['x-role'] === 'id' && c.value?.id !== before.id) throw new StudioError('E_SCHEMA', `change ${i}: replacing ${c.path} would change its id ${before.id}`, { violation: 'role', role: 'id', change: i });
+    // a replacement keeps every entity's id where it was: an object or array set whole may add or drop entities at its
+    // end, but an id at a place that exists before and after must not change (Step 17 review H-2: replacing a level, or
+    // the levels, renumbered them). Ids are found by the schema's x-role, at any depth and of any type.
+    if (op === 'set' && before && typeof before === 'object') {
+      const ids = (v) => { const m = new Map(); walk(v, node, (val, t, s) => { if (s['x-role'] === 'id') m.set(t.join('/'), val); }); return m; };
+      const a = ids(before); const b = ids(c.value);
+      for (const [k, v] of a) if (b.has(k) && JSON.stringify(b.get(k)) !== JSON.stringify(v)) throw new StudioError('E_SCHEMA', `change ${i}: replacing ${c.path} would change the id at ${c.path}/${k} from ${JSON.stringify(v)} to ${JSON.stringify(b.get(k))} (ids are immutable: remove the entity and add a new one)`, { violation: 'role', role: 'id', change: i, path: `${c.path}/${k}` });
+    }
     if (c.unit !== undefined && c.unit !== unit) throw new StudioError('E_SCHEMA', `change ${i}: ${c.path} is in ${unit ?? 'no unit'}, not ${c.unit}`, { violation: 'unit', unit, given: c.unit, change: i });
     if (op !== 'remove' && unit === 'ticks' && !(Number.isInteger(c.value) && c.value >= 0)) throw new StudioError('E_SCHEMA', `change ${i}: ${c.path} counts game ticks: a whole number ≥ 0, not ${JSON.stringify(c.value)}`, { violation: 'unit', unit, change: i });
     if (op === 'set') { if (Array.isArray(parent)) { const k = Number(key); if (!(k < parent.length)) throw new StudioError('E_SCHEMA', `change ${i}: no element ${key} at ${c.path}`, { violation: 'path', change: i }); parent[k] = c.value; } else parent[key] = c.value; }
@@ -152,7 +169,8 @@ export function diffDocs(a, b) {
       for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) go(x[k], y[k], file, [...tokens, k]);
       return;
     }
-    out.push({ file, path: ptr(tokens), before: x === undefined ? null : x, after: y === undefined ? null : y });
+    // the op that turns before into after (the audit of a revert carries it too: review L-3)
+    out.push({ file, path: ptr(tokens), op: x === undefined ? 'add' : y === undefined ? 'remove' : 'set', before: x === undefined ? null : x, after: y === undefined ? null : y });
   };
   for (const f of new Set([...Object.keys(a), ...Object.keys(b)])) go(a[f], b[f], f, []);
   return out;

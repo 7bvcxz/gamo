@@ -25,6 +25,7 @@ var content: Dictionary = {}
 var strings: Dictionary = {}
 var level_data: Dictionary = {}
 var coin_value := 1
+var item_values := {}                # item id -> value (data: items); each coin is worth its item's value (Step 17 review M-3)
 var wallet_max := 99                 # Step 18: how many coins the player can carry (data: player.wallet_max); a full wallet leaves a coin where it is
 const TARGET_AT := Vector2(560, 180)
 const START_AT := Vector2(60, 180)
@@ -128,6 +129,7 @@ func _load_content() -> void:
 		push_error("reference: %s has no level %d" % [CONTENT_PATH, level])
 	wallet_max = int(content.get("player", {}).get("wallet_max", wallet_max))
 	for it: Dictionary in content.get("items", []):
+		item_values[String(it.get("id", ""))] = int(it.get("value", 1))
 		if String(it.get("id", "")) == "coin":
 			coin_value = int(it.get("value", 1))
 
@@ -146,6 +148,23 @@ func _coin_positions() -> Array:
 	for c: Dictionary in level_data.get("coins", []):
 		out.append(_v2(c["at"]))
 	return out
+
+## What a coin is worth: the value of its item (data: a level's coins name their item; Step 17 review M-3).
+func coin_worth(coin_name: String) -> int:
+	var i := int(coin_name.trim_prefix("Coin"))
+	var cs: Array = level_data.get("coins", [])
+	if coin_name.begins_with("Coin") and i >= 0 and i < cs.size():
+		return int(item_values.get(String((cs[i] as Dictionary).get("item", "coin")), coin_value))
+	return coin_value
+
+## Where the exit leads: the scene of the level its `next` names (data; Step 17 review M-3: it was a constant).
+func next_scene() -> String:
+	var nxt := String((level_data.get("exit", {}) as Dictionary).get("next", ""))
+	for l: Dictionary in content.get("levels", []):
+		if String(l.get("id", "")) == nxt:
+			return String(l.get("scene", "res://main.tscn"))
+	push_error("reference: the exit leads to %s, which no level is" % nxt)
+	return "res://main.tscn"
 
 func exit_at() -> Vector2:
 	return _v2(level_data["exit"]["at"])
@@ -490,11 +509,12 @@ func _event(kind: String, data: Dictionary) -> void:
 func _on_coin(_body: Node2D, coin: Area2D) -> void:
 	if not is_instance_valid(coin) or coin.is_queued_for_deletion():
 		return
-	if coins + coin_value > wallet_max:
+	var worth := coin_worth(String(coin.name))
+	if coins + worth > wallet_max:
 		# a full wallet: the coin stays, once per touch (Step 18 full-inventory scenario)
 		_event("wallet_full", {"name": String(coin.name), "coins": coins, "wallet_max": wallet_max})
 		return
-	coins += coin_value
+	coins += worth
 	_event("coin", {"name": String(coin.name), "coins": coins})
 	play_sfx("coin")
 	coin.queue_free()
@@ -510,7 +530,7 @@ func _on_exit(_body: Node2D) -> void:
 	Engine.set_meta("studio_ref_handoff", {"tick": tick, "coins": coins, "dashes": player.dashes, "saves": saves, "event_count": event_count,
 		"sparkles": sparkles, "autosaves": autosaves, "rng_seed": rng.seed, "rng_state": rng.state, "hits": hits, "shots": shots, "marks": marks,
 		"events": events.duplicate(true)})     # the event history continues across the reload (evidence spans scenes)
-	loader.begin("res://level2.tscn" if level == 1 else "res://main.tscn")   # a background job: the scene changes when the load is done
+	loader.begin(next_scene())   # a background job: the scene changes when the load is done
 
 ## The player fired: a bullet starts at the player and flies right (a rule: a projectile is game state).
 func fire(at: Vector2) -> void:

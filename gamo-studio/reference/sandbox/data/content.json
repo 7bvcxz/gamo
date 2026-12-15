@@ -1,6 +1,6 @@
 {
   "format": "gamo-content",
-  "format_version": 2,
+  "format_version": 3,
   "player": {
     "id": "player",
     "speed_px_s": 180,

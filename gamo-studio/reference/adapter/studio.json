@@ -633,6 +633,16 @@
       "note": "Step 17: the level's block rects from data/content.json (collision and drawing); pure"
     },
     {
+      "where": "scripts/main.gd:coin_worth",
+      "class": "rule",
+      "note": "Step 17 review M-3: a coin is worth its item's value (data); pure"
+    },
+    {
+      "where": "scripts/main.gd:next_scene",
+      "class": "rule",
+      "note": "Step 17 review M-3: the exit leads to the scene of the level its next names (data); pure"
+    },
+    {
       "where": "scripts/main.gd:exit_at",
       "class": "rule",
       "note": "Step 17: the exit's place from data/content.json; pure"
