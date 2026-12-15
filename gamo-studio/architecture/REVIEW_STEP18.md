@@ -51,6 +51,21 @@ Report: `~/Workspace/gamo-studio-artifacts/step18/delta/DELTA.md` (appended belo
 The F15 gate (Steps 13 and 16) is now met: Step 13's delta re-check 5 is met, and Step 16's delta re-check 2 is met
 after listed non-blocking corrections, which are applied.
 
+## Delta re-check 2 (same reviewer, at `72bad0fa`) — met after listed corrections
+
+Report: `~/Workspace/gamo-studio-artifacts/step18/delta2/DELTA2.md` (appended below with its SHA-256).
+- **Fixed:** N1, L-D1, L-D2 and L-D3 (SM-B, SM-H, SM-R).
+- **Mutants:** 25 of 26 caught; SM-D, as allowed, survives.
+- **Suites, one run each:** scenario18 integration 11/11, unit 177/177.
+- **Earlier probes:** the same answers as before.
+- **Gate:** F15 closed on the Step 13 and Step 16 reports.
+- **Verdict: met after listed non-blocking corrections.**
+
+| Correction | Fix |
+|---|---|
+| SCENARIOS §6 did not say how a seeded start exists | Stated: only through the `rng_seed` fixture, so fixture-assisted and never earned; the game's own seed makes every fresh start the same seeded start |
+| SM-D (reproduced ignoring the verdicts) survives | Stated in SCENARIOS §6: the package's scenario is hashed and cannot be edited between the recording and the play |
+
 ## Appended: the reviewer's report (unedited)
 
 # Independent review — GAMO Studio Step 18 (#214): Scenario Lab - Fixtures, Legal Input and Reproducible Runs
@@ -749,3 +764,152 @@ The homes are kept, with their run records.
 
 
 SHA-256 of the report file: `3160c7b179577b9d3869c375fda340169cf791f4b698bd54b8a9e602423c8546` (archive `/home/merti/Workspace/gamo-studio-artifacts/step18/delta/DELTA.md`).
+
+## Appended: the delta re-check 2 report (unedited)
+
+# Delta re-check 2 — GAMO Studio Step 18 (#214) at `72bad0fa`
+
+- **Reviewer.** The same separate agent context as the first review (`../step18/REVIEW.md`) and delta re-check 1
+  (`../step18-delta/DELTA.md`). It verifies the corrections of the delta-1 findings, N1 and L-D1–L-D3, in
+  `72bad0fa`, which also carries the coordinator's test-only commit `a2f698b1`. It then re-runs the earlier probes
+  to check for regressions. Every result is from this re-check's own runs.
+- **Worktree.** `/home/merti/Workspace/gamo-studio-review/step18-delta2/wt`, detached at `72bad0fa` (local, not
+  pushed). Its `node_modules` was a symlink to the designer's, with a byte-identical lock file. The symlink and the
+  worktree were removed at the end.
+- **Homes.** `step18-delta2/home` (`GAMO_STUDIO_HOME`, with `probe-*` sub-homes), `home-repro`,
+  `home-repro-moved` and `home-long` (the CLI probes' daemons, each started and stopped by its probe).
+  `GAMO_STUDIO_TEST_TMP` is `step18-delta2/tmp`.
+- **Machine.** Swap full throughout. MemAvailable was 12.3–15.6 GB at every start, and load average 1.5–3.4. Every
+  log starts with `uptime` and `free -m`.
+- **Isolation.** Godot ran only as Studio sessions with private homes. The designer's worktree was never written.
+  The reference's data and `main.gd` were restored after every probe, and `git status` was clean after each step
+  (`logs/chain.log`). No commit, push, comment or message.
+
+## Verdict
+
+**MET AFTER LISTED NON-BLOCKING CORRECTIONS.**
+
+The delta-1 findings are corrected and verified at `72bad0fa`:
+
+- **N1, the remaining laundering route.** The replay's start checkpoint now carries the taint, and an ordinary
+  caller's restore of it is refused.
+- **L-D1, L-D2 and L-D3.** All three are fixed as claimed.
+
+Nothing that held at `5f663dd3` regressed:
+
+- the scenario18 integration suite: 11/11 in one run;
+- the unit suite: 177/177;
+- every earlier probe gives the same answer.
+
+Mutation testing: of 26 mutants (the 23 of delta 1 plus three on the delta corrections), 25 are caught. The one
+survivor is SM-D, which was stated as allowed.
+
+With the corrections above, all four acceptance criteria of #214 now hold on this re-check's evidence:
+
+1. The CLI alone runs repeatable reference scenarios.
+2. Fixture provenance is distinguished on every route tried: the four routes of the first review, the runner-held
+   controls, a fixture session with its fixtures off, and the replay start.
+3. A replay reproduces an injected regression.
+4. No test-only path is counted as earned.
+
+The F15 gate is reported closed by the coordinator. I did not re-verify the Step 12–17 re-checks myself.
+
+The non-blocking corrections (none of them affects an acceptance criterion):
+
+1. **SCENARIOS §6 should state the seed start.** The issue's format item reads "initial checkpoint/seed or fresh
+   start". A seeded start exists only as the `rng_seed` fixture, so any seeded run is fixture-assisted, never
+   earned. A legal seed start would need a seam in the game (the reference seeds its RNG with a constant). The
+   first review noted this in its execution-prompt table; it is not yet stated in §6.
+2. **SM-D survives** (`reproduced` ignoring the state verdicts). It was stated and accepted. Tick-for-tick equality
+   already implies the same state verdicts; a test with a scenario edited between record and play would kill it.
+
+## The delta-1 findings at `72bad0fa`
+
+| Finding (delta 1) | Correction claimed | Now | Evidence (this re-check) |
+|---|---|---|---|
+| **N1** HIGH: the replay's start checkpoint carried no taint, so an ordinary caller restored it, saved it clean and earned a run | `replay.record.start` writes the session taint into its start checkpoint | **Corrected** | `logs/dp_launder.log`, `D4-recorded`: the start checkpoint `from-tainted-start-43e3d364` (`kind: replay_start`) now has `fixture_controls: ["coins","fixture-session"]`. `N1-restore replay start (ordinary caller)`: **`E_PERMISSION`** "made with fixture help (coins, fixture-session) … needs the fixture permission". The route ends there: no clean checkpoint, no earned run. |
+| **L-D1** LOW: an input inside a checkpoint-start run was refused as after the end | `problemsOf`: library, validate and run count from the start's tick | **Corrected** | `logs/dp_pastinput.log`. `late-input-inside` (checkpoint at tick 2, `max_ticks` 30, input at tick 31): validate `ok: true`, run `pass: true`, `max_ticks` at tick 32. `past-input` (input at tick 1): validate gives `input_before_start`; run gives `E_SCHEMA` before any session starts. |
+| **L-D2** LOW: locked-gate passed with the gate moved sideways | `exit.x == 600` asserted | **Corrected** | `logs/dp_gate_x.log`: gate at x 640 gives `pass: false` ("exit.x is 640"); at x 700, "exit.x is 700". Data restored. |
+| **L-D3** LOW: 4 surviving mutants (SM-B, SM-D, SM-H, SM-R) | SM-B: inspect and load read every fixture and the session taint (T-SCN-DELTA-LOWS). SM-H: the runner's `E_PATH` required. SM-R: chunk test hook and `advances` (T-SCN-DELTA-LOWS). SM-D: stated. | (mutation table below) | `logs/dp_mutate.txt` |
+| **F15** gate | Step 13 delta-5 MET; Step 16 delta-2 met after corrections (applied); Steps 12, 14, 15, 17 met after corrections (applied) | **Reported closed** (not re-verified here) | By the coordinator's message and the ROADMAP rows at `72bad0fa`. |
+
+## Regression check: the earlier probes and the suites at `72bad0fa`
+
+| What | Result | Same as delta 1? | Log |
+|---|---|---|---|
+| scenario18 integration, one run | **11/11** (adds T-SCN-DELTA-LOWS) in about 9 min, load ≤ 3.4 | yes (+1 test) | `logs/integ18.log` |
+| Unit suite | **177/177** | yes | `logs/unit_all.log` |
+| F1 routes 1–4, F2, F5, F11 | all still refused or fixture-assisted | yes | `logs/dp_launder.log` |
+| F3 frozen game | stall: `stalled`, `stopped_after_ms` 3503; deadline: `deadline` 8001; both `runtime_unresponsive`, report and package | yes | `logs/dp_watchdog_*.log` |
+| F4 packages and reproduce | every tamper and every different home copy refused; moved package reproduces; data and code regressions reproduce and diverge after the fix (tick 338) | yes | `logs/dp_reproduce*.log` |
+| F7 a 12-min run through the CLI | `max_ticks` 43200, 720 s, effective 0.999, **24 advances** | yes (now shows the advances) | `logs/dp_longcli.log` |
+| F8 library vs game mutations | G1, G2, G2b, G3 (pair), G4, G5, G6, G7 caught; G8 `repeatable: false` | yes | `logs/dp_gamemut.log` |
+| F10 and files.read | non-JSON reported as such; `..` refused by the format | yes | `logs/dp_files.log` |
+
+In T-SCN-HANG the run's session was ready after 5.4 s and 3.6 s (fixture sessions). The stall ended 8.0 s into the
+run, which includes the stopped advance's 5 s grace, and 13.2 s in all; the deadline at 13.0 s and 18.1 s. This
+matches the coordinator's note that a fixture session's start can exceed the old 10 s wait under load.
+
+**Nothing else regressed in the scope of Step 18.**
+
+- `72bad0fa` also changes the reference game and adapter for Step 16 (`beacon_region` and `beacon_mirror_scale`
+  test controls). T-SCN-LIBRARY still passes: all ten scenarios, each with its label. The baseline state hashes of locked-gate, save-mid-action and automation-stress (`deb86aebeaee`, `6795db7682a8`, `285a7c47de65`) are the same as at `5f663dd3`.
+- Not run here: the other integration suites (snapshot12, animation16, …). The coordinator's own regression covers
+  them.
+
+## Mutation testing at `72bad0fa` (`logs/dp_mutate.txt`, each run's output in `logs/dp_mutate.txt.SM-*.out`)
+
+Each mutant changes one line in the review worktree. The relevant Step 18 tests run by name, then `git checkout`
+restores the file; the worktree was clean afterwards. Load was 1.4–2.9.
+
+**Caught: 25 of 26.**
+
+- **The delta-1 survivors.**
+  - SM-B: the label ignores the session taint and the active controls; caught by T-SCN-DELTA-LOWS, a scenario whose
+    fixtures are all off.
+  - SM-H: the runner accepts `..`; T-SCN-FILES now requires `E_PATH`.
+  - SM-R: one advance for the whole run; T-SCN-DELTA-LOWS requires at least 3 advances with the chunk hook.
+- **Three new mutants of the delta corrections.**
+  - SM-X: the replay start checkpoint carries no taint; caught by T-SCN-LAUNDER route 5.
+  - SM-Y: inspect counts only fixtures that are on; caught by T-SCN-DELTA-LOWS.
+  - SM-Z: the chunk test hook is ignored; caught by T-SCN-DELTA-LOWS.
+- **SM-U, re-anchored.** The library and validate count ticks from 0, with `problemsOf` ignoring the start; caught
+  by T-SCN-LONG-REPORT-VALIDATE.
+- **All the others,** caught as at `5f663dd3`: SM-A, C, E, F, G, I, J, K, L, M, N, O, P, Q, S, T, V and W.
+
+**Surviving: 1.** SM-D, "reproduce ignores the verdicts" (REGRESSION and PACKAGE). It is stated and accepted:
+non-blocking correction 2.
+
+These results match the designer's own (`mutations_delta_and_step16_delta2.txt`): N1, L-D1, SM-B, SM-H, SM-R and
+L-D2 were each caught. The designer's first two L-D2 lines are void, as the file itself says. This re-check's
+`dp_gate_x` is the evidence for L-D2.
+
+## Probes and logs (under `/home/merti/Workspace/gamo-studio-review/step18-delta2/`; hashes in `SHA256SUMS`)
+
+| Probe | Log | What it checks |
+|---|---|---|
+| — (the designer's suites) | `logs/integ18.log`, `logs/unit_all.log` | scenario18 integration (one run), unit (one run) |
+| `probes/dp_launder.mjs` | `logs/dp_launder.log` | N1 and F1 routes 1–4, F2, F5, F11 |
+| `probes/dp_pastinput.mjs` | `logs/dp_pastinput.log` | L-D1 (past-input, late-input-inside) |
+| `probes/dp_gate_x.mjs` | `logs/dp_gate_x.log` | L-D2 (gate at x 640 and 700; data restored) |
+| `probes/dp_mutate.py` | `logs/dp_mutate.txt` | the 26 mutants |
+| `probes/dp_watchdog.mjs` | `logs/dp_watchdog_stall.log`, `logs/dp_watchdog_deadline.log` | F3 regression |
+| `probes/dp_reproduce.mjs`, `probes/dp_reproduce2.mjs` | `logs/dp_reproduce.log`, `logs/dp_reproduce2.log` | F4 regression and the injected regressions |
+| `probes/dp_longcli.sh` | `logs/dp_longcli.log` | F7 regression (12 min through the CLI) |
+| `probes/dp_gamemut.mjs` | `logs/dp_gamemut.log` | F8 regression |
+| `probes/dp_files.mjs` | `logs/dp_files.log` | F10 and files.read regression |
+| `probes/chain.sh` | `logs/chain.log` | order, memory checks, a clean worktree after each step |
+
+## Cleanup
+
+`probes/finish.sh`:
+
+1. stops any review daemon;
+2. checks that no Godot process of this re-check is left;
+3. removes the `node_modules` symlink, then the worktree;
+4. writes `SHA256SUMS`.
+
+The homes are kept, with their run records.
+
+
+SHA-256 of the report file: `4c7e639f2799054e02c53a13535f9dde7fb93689c775c76c0c2b989fecb84a11` (archive `~/Workspace/gamo-studio-artifacts/step18/delta2/DELTA2.md`).

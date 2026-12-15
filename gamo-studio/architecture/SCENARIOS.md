@@ -146,6 +146,12 @@ scenario passes, and the same replay no longer reproduces: it diverges where the
 
 ## 6. Not done, stated
 
+- **A seeded start** (the issue's "checkpoint/seed or fresh start") exists only through the `rng_seed` fixture. A
+  run that reseeds is fixture-assisted and never earned (`rare-reward-forced`). The game's own seed is fixed in its
+  code, so every fresh start is the same seeded start (delta-2).
+- `reproduced` reads tick-for-tick equality and the state verdicts together. A package's scenario is hashed, so it
+  cannot be edited between the recording and the play; the verdicts-only mutant (SM-D) is therefore stated, not
+  tested.
 - Assertions at a tick in the middle of a run are written as events at a tick. State at a given tick is
   read at the end, or with a scenario that ends there.
 - `scenario.reproduce` re-checks the state and entity assertions on the played session. Event and
