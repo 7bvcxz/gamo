@@ -1,0 +1,96 @@
+{
+  "format": "gamo-scenario",
+  "format_version": 1,
+  "id": "save-mid-action",
+  "title": "The autosave at tick 600 lands in the middle of a dash: the save holds the tick and the coins, and the dash goes on",
+  "tags": [
+    "save",
+    "dash"
+  ],
+  "kind": "play",
+  "start": {
+    "fresh": true
+  },
+  "session": {
+    "mode": "step",
+    "runtime": "native-headless"
+  },
+  "preconditions": [
+    {
+      "path": "level",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "path": "coins",
+      "op": "==",
+      "value": 0
+    }
+  ],
+  "fixtures": [],
+  "artifacts": {
+    "replay": "on_failure",
+    "checkpoint_on_failure": true,
+    "screenshot_on_failure": false
+  },
+  "inputs": [
+    {
+      "tick": 590,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 20
+    },
+    {
+      "tick": 598,
+      "action": "dash",
+      "kind": "tap"
+    }
+  ],
+  "end": {
+    "until": {
+      "path": "tick",
+      "op": ">=",
+      "value": 620
+    },
+    "max_ticks": 700,
+    "wall_deadline_ms": 60000,
+    "stall_ms": 15000
+  },
+  "assertions": [
+    {
+      "event": "dash",
+      "count": 1,
+      "tick": 598
+    },
+    {
+      "file": "user://autosave.json",
+      "path": "/tick",
+      "op": "==",
+      "value": 600
+    },
+    {
+      "file": "user://autosave.json",
+      "path": "/coins",
+      "op": "==",
+      "value": 0
+    },
+    {
+      "at": "end",
+      "path": "player.dashes",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "at": "end",
+      "path": "player.dash_left",
+      "op": "==",
+      "value": 0
+    },
+    {
+      "at": "end",
+      "path": "autosaves",
+      "op": "==",
+      "value": 1
+    }
+  ]
+}

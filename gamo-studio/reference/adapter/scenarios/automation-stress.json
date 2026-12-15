@@ -1,0 +1,811 @@
+{
+  "format": "gamo-scenario",
+  "format_version": 1,
+  "id": "automation-stress",
+  "title": "A shot every other tick for 300 ticks at 20x: every shot is fired and counted, the clock keeps up",
+  "tags": [
+    "stress",
+    "automation"
+  ],
+  "kind": "play",
+  "start": {
+    "fresh": true
+  },
+  "session": {
+    "mode": "engine-fixed-step",
+    "speed": "20",
+    "runtime": "native-headless"
+  },
+  "preconditions": [
+    {
+      "path": "level",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "path": "coins",
+      "op": "==",
+      "value": 0
+    }
+  ],
+  "fixtures": [],
+  "artifacts": {
+    "replay": "on_failure",
+    "checkpoint_on_failure": true,
+    "screenshot_on_failure": false
+  },
+  "inputs": [
+    {
+      "tick": 2,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 4,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 6,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 8,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 10,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 12,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 14,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 16,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 18,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 20,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 22,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 24,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 26,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 28,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 30,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 32,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 34,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 36,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 38,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 40,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 42,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 44,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 46,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 48,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 50,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 52,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 54,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 56,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 58,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 60,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 62,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 64,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 66,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 68,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 70,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 72,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 74,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 76,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 78,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 80,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 82,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 84,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 86,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 88,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 90,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 92,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 94,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 96,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 98,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 100,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 102,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 104,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 106,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 108,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 110,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 112,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 114,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 116,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 118,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 120,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 122,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 124,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 126,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 128,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 130,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 132,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 134,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 136,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 138,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 140,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 142,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 144,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 146,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 148,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 150,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 152,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 154,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 156,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 158,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 160,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 162,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 164,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 166,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 168,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 170,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 172,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 174,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 176,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 178,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 180,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 182,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 184,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 186,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 188,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 190,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 192,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 194,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 196,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 198,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 200,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 202,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 204,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 206,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 208,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 210,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 212,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 214,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 216,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 218,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 220,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 222,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 224,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 226,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 228,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 230,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 232,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 234,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 236,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 238,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 240,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 242,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 244,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 246,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 248,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 250,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 252,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 254,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 256,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 258,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 260,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 262,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 264,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 266,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 268,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 270,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 272,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 274,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 276,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 278,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 280,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 282,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 284,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 286,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 288,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 290,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 292,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 294,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 296,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 298,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 300,
+      "action": "fire",
+      "kind": "tap"
+    }
+  ],
+  "end": {
+    "until": {
+      "path": "tick",
+      "op": ">=",
+      "value": 310
+    },
+    "max_ticks": 400,
+    "wall_deadline_ms": 90000,
+    "stall_ms": 15000
+  },
+  "assertions": [
+    {
+      "at": "end",
+      "path": "shots",
+      "op": "==",
+      "value": 150
+    },
+    {
+      "event": "fire",
+      "count": 150
+    }
+  ]
+}

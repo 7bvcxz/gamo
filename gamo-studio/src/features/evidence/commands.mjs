@@ -89,7 +89,8 @@ async function captureSet(ctx, sid, rel, { count, withState = false, scenario = 
     for (let page = 0; page < 20; page++) {
       const ev = await p.request(sid, 'events.since', { seq, limit: 1000 });
       lost += ev.lost ?? 0; const got = ev.events ?? []; all.push(...got);
-      if (!ev.truncated || !got.length) break; seq = Number(got.at(-1).seq) + 1; if (page === 19) truncated = true;
+      // events.since answers the events AFTER its cursor: the next cursor is the last seq received (Step 14 delta N1: +1 skipped one event a page)
+      if (!ev.truncated || !got.length) break; seq = Number(got.at(-1).seq); if (page === 19) truncated = true;
     }
     // the events of the captured ticks only: a later tick's event is not paired with any frame (review L4)
     manifest.events = { since_seq: Math.max(0, first), until_tick: String(lastTick), events: all.filter((e) => Number(e.tick) <= lastTick), lost, truncated };

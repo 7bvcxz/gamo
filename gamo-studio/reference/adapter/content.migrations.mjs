@@ -11,8 +11,8 @@ export const migrations = {
       migrate(doc) {
         const out = structuredClone(doc);
         const { dash_cooldown_s: s, ...player } = out.player;
-        out.player = { ...player, dash_cooldown_ticks: Math.round(s * 60) };
-        const order = ['id', 'speed_px_s', 'dash_speed_px_s', 'dash_ticks', 'dash_cooldown_ticks'];
+        out.player = { ...player, dash_cooldown_ticks: Math.round(s * 60), wallet_max: player.wallet_max ?? 9 };   // v1 had no cap: the v2 default
+        const order = ['id', 'speed_px_s', 'dash_speed_px_s', 'dash_ticks', 'dash_cooldown_ticks', 'wallet_max'];
         out.player = Object.fromEntries(order.map((k) => [k, out.player[k]]));
         out.levels = out.levels.map((l) => {
           const { coins_needed: price, ...exit } = l.exit;

@@ -1,0 +1,89 @@
+{
+  "format": "gamo-scenario",
+  "format_version": 1,
+  "id": "locked-gate",
+  "title": "Walking into the exit with no coin: the gate stays shut (price 3)",
+  "tags": [
+    "exit",
+    "gate"
+  ],
+  "kind": "play",
+  "start": {
+    "fresh": true
+  },
+  "session": {
+    "mode": "step",
+    "runtime": "native-headless"
+  },
+  "preconditions": [
+    {
+      "path": "level",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "path": "coins",
+      "op": "==",
+      "value": 0
+    }
+  ],
+  "fixtures": [],
+  "artifacts": {
+    "replay": "on_failure",
+    "checkpoint_on_failure": true,
+    "screenshot_on_failure": false
+  },
+  "inputs": [
+    {
+      "tick": 1,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 47
+    },
+    {
+      "tick": 48,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 180
+    },
+    {
+      "tick": 228,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 47
+    }
+  ],
+  "end": {
+    "until": {
+      "path": "tick",
+      "op": ">=",
+      "value": 300
+    },
+    "max_ticks": 320,
+    "wall_deadline_ms": 60000,
+    "stall_ms": 15000
+  },
+  "assertions": [
+    {
+      "not_event": "exit"
+    },
+    {
+      "entity": "exit",
+      "field": "open",
+      "op": "==",
+      "value": false
+    },
+    {
+      "at": "end",
+      "path": "level",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "at": "end",
+      "path": "player.x",
+      "op": ">=",
+      "value": 585
+    }
+  ]
+}

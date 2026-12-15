@@ -25,8 +25,9 @@ that reason (`E_UNSUPPORTED`) and writes nothing; audio can still be recorded th
 
 ## 2. What a picture is of
 
-Each frame (and screenshot) carries: the run, session, game, build identity, scenario label, wall time
-taken; the engine frame id, the source frame (the first drawn frame that showed its tick), the tick and
+Each frame (and screenshot) carries: the run, session, game, build identity, scenario label (the set's
+`captured_at` is when its manifest was written, not a per-frame wall time: a frame's identity is its tick
+and frame id); the engine frame id, the source frame (the first drawn frame that showed its tick), the tick and
 the game clock; whether it is the first captured picture of its tick (the evidence of that tick); the
 **transforms**: `canvas_transform` (the 2D camera), `stretch_transform` (canvas to window pixels: the
 input transform a click goes through), `world_to_image` and `ui_to_image`; the viewport, content and

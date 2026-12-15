@@ -1,0 +1,73 @@
+{
+  "format": "gamo-scenario",
+  "format_version": 1,
+  "id": "full-inventory",
+  "title": "With a full wallet (a fixture: 9 coins, the cap) the first coin touched stays where it is",
+  "tags": [
+    "items",
+    "inventory",
+    "fixture"
+  ],
+  "kind": "play",
+  "start": {
+    "fresh": true
+  },
+  "session": {
+    "mode": "step",
+    "runtime": "native-headless"
+  },
+  "preconditions": [
+    {
+      "path": "level",
+      "op": "==",
+      "value": 1
+    }
+  ],
+  "fixtures": [
+    {
+      "rule": "coins",
+      "on": true,
+      "value": 9
+    }
+  ],
+  "artifacts": {
+    "replay": "on_failure",
+    "checkpoint_on_failure": true,
+    "screenshot_on_failure": false
+  },
+  "inputs": [
+    {
+      "tick": 1,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 47
+    },
+    {
+      "tick": 48,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 27
+    }
+  ],
+  "end": {
+    "max_ticks": 120,
+    "wall_deadline_ms": 60000,
+    "stall_ms": 15000
+  },
+  "assertions": [
+    {
+      "event": "wallet_full",
+      "min": 1
+    },
+    {
+      "event": "coin",
+      "count": 0
+    },
+    {
+      "at": "end",
+      "path": "coins",
+      "op": "==",
+      "value": 9
+    }
+  ]
+}

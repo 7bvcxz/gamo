@@ -1,0 +1,29 @@
+{
+  "format": "gamo-scenario",
+  "format_version": 1,
+  "id": "content-valid",
+  "title": "The game's data is valid against its schema (a synthetic check: no play)",
+  "tags": [
+    "data",
+    "synthetic"
+  ],
+  "kind": "synthetic",
+  "synthetic": {
+    "command": "content.validate",
+    "input": {
+      "project": "gamo-studio-reference-sandbox"
+    },
+    "assert": [
+      {
+        "path": "/ok",
+        "op": "==",
+        "value": true
+      }
+    ]
+  },
+  "artifacts": {
+    "replay": "never",
+    "checkpoint_on_failure": false,
+    "screenshot_on_failure": false
+  }
+}

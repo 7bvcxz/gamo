@@ -1,0 +1,69 @@
+{
+  "format": "gamo-scenario",
+  "format_version": 1,
+  "id": "movement-collision",
+  "title": "Walking right into the level-1 block stops the player at its face",
+  "tags": [
+    "movement",
+    "collision"
+  ],
+  "kind": "play",
+  "start": {
+    "fresh": true
+  },
+  "session": {
+    "mode": "step",
+    "runtime": "native-headless"
+  },
+  "preconditions": [
+    {
+      "path": "level",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "path": "coins",
+      "op": "==",
+      "value": 0
+    }
+  ],
+  "fixtures": [],
+  "artifacts": {
+    "replay": "on_failure",
+    "checkpoint_on_failure": true,
+    "screenshot_on_failure": false
+  },
+  "inputs": [
+    {
+      "tick": 1,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 120
+    }
+  ],
+  "end": {
+    "max_ticks": 130,
+    "wall_deadline_ms": 60000,
+    "stall_ms": 15000
+  },
+  "assertions": [
+    {
+      "at": "end",
+      "path": "player.x",
+      "op": "near",
+      "value": 292,
+      "tolerance": 1
+    },
+    {
+      "at": "end",
+      "path": "player.y",
+      "op": "near",
+      "value": 180,
+      "tolerance": 0.5
+    },
+    {
+      "event": "coin",
+      "count": 0
+    }
+  ]
+}

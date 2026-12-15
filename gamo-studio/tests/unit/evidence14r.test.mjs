@@ -31,13 +31,15 @@ function fakePort(runDir, events) {
 test('T-EVD-R-EVENTS (L4): the paired events are those of the captured ticks, over every page; a later tick\'s event is left out; a failed read fails the capture', async () => {
   const home = tmp('gs-e14u-'); const runDir = path.join(home, 'runs', SID); fs.mkdirSync(runDir, { recursive: true });
   const reg = buildRegistry(); const asked = [];
-  // two pages: the read happens after the clock ran on to tick 12
-  const port = fakePort(runDir, ({ seq }) => { asked.push(seq); return seq <= 3 ? { events: [{ seq: 4, tick: 10, kind: 'a' }], truncated: true } : { events: [{ seq: 5, tick: 11, kind: 'b' }, { seq: 6, tick: 12, kind: 'late' }], truncated: false }; });
+  // the runner's own paging: the events AFTER the cursor, two at most a page (adapter.gd events_since); the read happens after
+  // the clock ran on to tick 12
+  const all = [{ seq: 4, tick: 10, kind: 'a' }, { seq: 5, tick: 11, kind: 'b' }, { seq: 6, tick: 11, kind: 'c' }, { seq: 7, tick: 12, kind: 'late' }];
+  const port = fakePort(runDir, ({ seq, limit }) => { asked.push(seq); const after = all.filter((e) => e.seq > seq); const n = Math.min(2, limit ?? 1000); return { events: after.slice(0, n), truncated: after.length > n }; });
   const r = await reg.invoke('capture.frames', { session: SID, count: 2, with_state: true }, { sessions: port, home });
   assert.equal(r.ok, true, JSON.stringify(r.error));
   const man = JSON.parse(fs.readFileSync(path.join(runDir, r.result.manifest), 'utf8'));
-  assert.deepEqual(man.events.events.map((e) => e.kind), ['a', 'b'], 'both pages, and not the later tick');
-  assert.deepEqual([man.events.until_tick, asked], ['11', [3, 5]]);
+  assert.deepEqual(man.events.events.map((e) => e.kind), ['a', 'b', 'c'], 'every page, no event skipped at a page boundary, and not the later tick');
+  assert.deepEqual([man.events.until_tick, asked], ['11', [3, 5]], 'the second cursor is the last seq received');
   const bad = fakePort(runDir, () => { throw Object.assign(new Error('link lost'), { code: 'E_RUNTIME' }); });
   const e = await reg.invoke('capture.frames', { session: SID, count: 2, with_state: true }, { sessions: bad, home });
   assert.equal(e.ok, false, 'a failed event read is not a capture without its events');

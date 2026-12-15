@@ -42,7 +42,7 @@ test('T-EVD-R-TICKS (M1): drawn ticks a recording has no hash for are not called
   assert.deepEqual([d.matches_recording, d.compared_ticks], [true, 5]);
 });
 
-test('T-EVD-R-OCCLUSION (M2): the field drawn below the game (a full-screen ColorRect on layer -1) covers nothing; the DASH button drawn above still covers the landmark', async () => {
+test('T-EVD-R-OCCLUSION (M2): the field drawn below the game (a ColorRect strip on layer -1, under the landmark's path) covers nothing; the DASH button drawn above still covers the landmark', async () => {
   const sid = await start({ runtime: 'native-rendered', viewport: '640x360' });
   ok(await g.invoke('time.advance', { session: sid, ticks: 190 }));
   const f = ok(await g.invoke('capture.frames', { session: sid, count: 1 })).frames[0];

@@ -3,6 +3,37 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 18 — Scenario Lab: fixtures, legal input and reproducible runs (#214) — 2026-12-15
+
+- Built:
+  - A versioned scenario format (`contracts/scenario.schema.json`): start (fresh or a QA checkpoint),
+    preconditions, fixtures, tick-addressed legal inputs, an end (predicate, tick bound, wall deadline,
+    stall watchdog), assertions (state, events, entities, the game's own save files, a read command's
+    answer) and an artifact policy.
+  - `scenario.list/inspect/validate/load/run/report/reproduce`.
+  - Every run is labelled: natural, accelerated-natural, headless-simulation, fixture-assisted or
+    synthetic-unit, from the clock as it really ran. Only legal play is `earned`. A QA checkpoint records
+    the fixture controls in force, so fixture help is not laundered through a save.
+  - A failing run leaves a package (replay, start, failure checkpoint or why not, report) that
+    `scenario.reproduce` plays back.
+  - The reference's library has 10 scenarios, data-driven in its adapter (`scenarios.dir`).
+  - The game gained a coin cap from its data (`player.wallet_max`, full inventory), and the adapter test
+    controls `coins` and `rng_seed`, plus the runner's read-only `files.read`.
+  - `architecture/SCENARIOS.md`.
+- Verified: unit 3/3, integration 5/5 (`step18/run3.log`).
+  - The CLI alone runs the library; completion is repeatable (same tick 338 and hash).
+  - A fixture scenario is refused without `--allow fixture` and labelled fixture-assisted, not earned.
+  - The sparkle is earned at tick 360 and not earned when forced at 60.
+  - A deadline and a stall end runs.
+  - An injected data regression fails completion; its package reproduces the failure tick for tick, and
+    after the fix the replay diverges near the exit tick.
+  - Mutations: `step18/mutations.txt` (12).
+- Found and fixed while building it: an engine-fixed-step scenario ran stepped, and its label came from
+  the declaration.
+- Also in this commit: the Step 14 delta re-check's N0 (a full-screen backdrop slowed rendering: now a
+  strip) and N1 (event paging skipped an event per page).
+- Paused here at the owner's request (2026-12-15); the hourly schedule is stopped.
+
 ## Step 17 — Game data, transactional config and content authoring (#213) — 2026-12-15
 
 - Built: the reference game reads its data from `data/content.json` and `data/strings.json` (player

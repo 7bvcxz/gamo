@@ -6,7 +6,8 @@
     "speed_px_s": 180,
     "dash_speed_px_s": 540,
     "dash_ticks": 6,
-    "dash_cooldown_ticks": 30
+    "dash_cooldown_ticks": 30,
+    "wallet_max": 9
   },
   "items": [
     {

@@ -423,5 +423,21 @@ and restore their bytes in `finally`.
 | T-CNT-MIGRATE-SCHEMA | v1 → v2 by the adapter's migration to the shipped bytes; the dry-run plan; the schema's roles and units; CLI = registry for schema/list/get/validate | a lossy migration; parity lost |
 | unit T-CNT-CORE-* | canonical text and the revision; roles, units and paths; references, assets, duplicates, bounds; diffs and pointers | — |
 
+## Step 18 — Scenario Lab: fixtures, legal input and reproducible runs
+
+Run: `node --test --test-concurrency=1 tests/integration/scenario18.test.mjs` and `node --test
+tests/unit/scenario18.test.mjs`. Normative: `architecture/SCENARIOS.md`. Runs and mutations:
+`~/Workspace/gamo-studio-artifacts/step18/`. T-SCN-REGRESSION changes the reference's data file and
+restores its bytes.
+
+| Test | Protects | Fails when |
+|---|---|---|
+| T-SCN-CLI | the CLI alone: the library listed; completion run twice (same tick 338, hash, verdict: `repeatable`); a fixture scenario refused without `--allow fixture`, run with it as fixture-assisted, not earned; reports | a run that does not repeat; a fixture without the permission |
+| T-SCN-LIBRARY | all ten reference scenarios pass with their labels: the sparkle earned at 360 naturally, not earned when forced at 60; synthetic checks synthetic; rendered at 1x natural, at 20x accelerated, with the same verdict and state | a wrong label; a scenario that no longer holds |
+| T-SCN-TAINT | a checkpoint saved with a fixture control on records it; a run from it is fixture-assisted; a failed precondition runs nothing; `scenario.load` gives the start with its inputs scheduled | fixture help laundered through a save |
+| T-SCN-DEADLINE | a run past its wall deadline and a run whose clock stalls end with that reason and fail | a run that hangs or passes without its end |
+| T-SCN-REGRESSION | a regression injected into the data fails completion; the package reproduces it tick for tick; after the fix the scenario passes and the replay diverges near the exit tick | a failure that cannot be reproduced |
+| unit T-SCN-FORMAT / PROVENANCE / CHECKS | the library valid and complete; broken scenarios refused with the reason; every label and `earned`; every kind of check | — |
+
 ## Not yet built
-Steps 18 onward. See `architecture/ROADMAP.md`.
+Steps 19 onward. See `architecture/ROADMAP.md`.

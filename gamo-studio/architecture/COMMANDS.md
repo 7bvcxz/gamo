@@ -1133,6 +1133,120 @@ side effect **read** · timeout 30000 ms · idempotent
 
 No input.
 
+## scenarios
+
+### `scenario.inspect` (v1.0.0)
+
+A scenario in full, with what its runs will be labelled (provenance) and its inputs and checks counted.
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--id` | string | yes |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+
+### `scenario.list` (v1.0.0)
+
+The scenarios of a project (its adapter's library, then the Studio home's): id, title, kind, tags, whether each is valid.
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--tag` | string |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+
+```
+gstudio scenario.list --project gamo-studio-reference-sandbox
+```
+
+### `scenario.load` (v1.0.0)
+
+Put a scenario's start into a session — fixtures applied, preconditions checked, inputs scheduled — without running it: a session to step, inspect or play by hand.
+
+side effect **control** · timeout 300000 ms · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--id` | string | yes |  |
+| `--include-dirty` | boolean |  |  |
+| `--runtime` | "native-headless" \| "native-rendered" |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_SESSION`, `E_CHECK_FAILED`, `E_PERMISSION`, `E_RUNTIME`.
+
+### `scenario.report` (v1.0.0)
+
+Read the reports of a project's scenario runs: one by its run id, or the latest of each scenario.
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--run` | string |  |  |
+| `--scenario` | string |  |  |
+| `--limit` | integer [reports] |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+
+### `scenario.reproduce` (v1.0.0)
+
+Play a failed run's package back (its replay from its start) and check the scenario again on the played session: the failure reproduced, or what differs now.
+
+side effect **control** · timeout 900000 ms · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--run` | string | yes |  |
+| `--include-dirty` | boolean |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_SESSION`, `E_CHECK_FAILED`, `E_PERMISSION`, `E_RUNTIME`.
+
+### `scenario.run` (v1.0.0)
+
+Run a scenario (repeat it to show it repeats): its end, every check, what the run was (natural to fixture-assisted) and whether it counts as earned; a failure leaves a replay package.
+
+side effect **control** · timeout 1800000 ms · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--id` | string | yes |  |
+| `--repeat` | integer [runs] |  |  |
+| `--include-dirty` | boolean |  |  |
+| `--runtime` | "native-headless" \| "native-rendered" |  |  |
+| `--mode` | "step" \| "engine-fixed-step" |  |  |
+| `--speed` | string |  |  |
+| `--keep-session` | boolean |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_SESSION`, `E_CHECK_FAILED`, `E_PERMISSION`, `E_RUNTIME`.
+
+```
+gstudio scenario.run --project gamo-studio-reference-sandbox --id completion
+gstudio scenario.run --project gamo-studio-reference-sandbox --id full-inventory --allow fixture
+```
+
+### `scenario.validate` (v1.0.0)
+
+Check a scenario (of the library, or one given whole) against the scenario format and its meaning: inputs inside its end, something checked.
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--id` | string |  |  |
+| `--scenario` | object |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+
 ## sessions
 
 ### `capture.frame` (v1.1.0)

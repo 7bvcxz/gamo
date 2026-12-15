@@ -2270,6 +2270,18 @@ func _request(m: Dictionary) -> void:
 					_snap_reqs.append({"id": id, "kind": "take" if cmd == "snapshot.take" else "apply", "data": args.get("snapshot", {}), "args": args})
 		"control.seed":
 			if _need_adapter(id): _seed(id, args)
+		"files.read":
+			# the game's own files of THIS session (Step 18 scenario assertions): read only, user:// only, from the
+			# session's private folder (the gateway names it; another folder is refused)
+			var froot := String(args.get("allowed_root", ""))
+			if not _web and (froot == "" or not OS.get_user_data_dir().begins_with(froot)):
+				_err(id, "E_PATH", "the session's user folder is not inside its private data home: nothing is read")
+			else:
+				var fr := _read_game_files(args.get("paths", []))
+				if fr.has("error"):
+					_err(id, "E_PATH", String(fr["error"]))
+				else:
+					_ok(id, fr)
 		"control.active":
 			# the fixture controls in force (Step 13 delta R2): a recording refuses to start over them
 			if _need_adapter(id): _ok(id, {"active": _adapter.active_controls() if _adapter.has_method("active_controls") else []})
@@ -2708,7 +2720,7 @@ func _seed_apply(rule: String, on: bool, args: Dictionary) -> String:
 				Engine.time_scale = float(args.get("value", 1.0)) if on else 1.0
 		_:
 			if _adapter.has_method("seed_bypass"):
-				_adapter.seed_bypass(rule, on)
+				_adapter.seed_bypass(rule, on, args)   # a control with a value (Step 18: coins) reads it from args
 			else:
 				return "no bypass control %s" % rule
 	return ""

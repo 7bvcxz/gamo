@@ -25,6 +25,7 @@ var content: Dictionary = {}
 var strings: Dictionary = {}
 var level_data: Dictionary = {}
 var coin_value := 1
+var wallet_max := 99                 # Step 18: how many coins the player can carry (data: player.wallet_max); a full wallet leaves a coin where it is
 const TARGET_AT := Vector2(560, 180)
 const START_AT := Vector2(60, 180)
 
@@ -120,6 +121,7 @@ func _load_content() -> void:
 			level_data = l
 	if level_data.is_empty():
 		push_error("reference: %s has no level %d" % [CONTENT_PATH, level])
+	wallet_max = int(content.get("player", {}).get("wallet_max", wallet_max))
 	for it: Dictionary in content.get("items", []):
 		if String(it.get("id", "")) == "coin":
 			coin_value = int(it.get("value", 1))
@@ -248,15 +250,17 @@ func _spin_player() -> AnimationPlayer:
 ## the tree's frames, which under engine-fixed-step are exactly the ticks; the exit pulse reads the game
 ## tick through a shader uniform; the free glow uses shader TIME (engine time) and is the control.
 func _build_presentation() -> void:
-	# the field: a flat backdrop on a canvas layer below the game (Step 14 review M2: a Control drawn BELOW the sprites
-	# must not be reported as covering them; only what is drawn after them does)
+	# the field: a flat strip on a canvas layer below the game, under the landmark's path (Step 14 review M2: a Control
+	# drawn BELOW a sprite must not be reported as covering it). A strip, not the whole screen: a full-screen fill cost
+	# a third of the rendered tick rate under software GL (Step 14 delta N0)
 	var field_layer := CanvasLayer.new()
 	field_layer.name = "FieldLayer"
 	field_layer.layer = -1
 	var field := ColorRect.new()
 	field.name = "Field"
 	field.color = Color(0.09, 0.1, 0.12)
-	field.size = Vector2(640, 360)
+	field.position = Vector2(0, 318)
+	field.size = Vector2(640, 20)
 	field.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	field_layer.add_child(field)
 	add_child(field_layer)
@@ -469,6 +473,10 @@ func _event(kind: String, data: Dictionary) -> void:
 
 func _on_coin(_body: Node2D, coin: Area2D) -> void:
 	if not is_instance_valid(coin) or coin.is_queued_for_deletion():
+		return
+	if coins + coin_value > wallet_max:
+		# a full wallet: the coin stays, once per touch (Step 18 full-inventory scenario)
+		_event("wallet_full", {"name": String(coin.name), "coins": coins, "wallet_max": wallet_max})
 		return
 	coins += coin_value
 	_event("coin", {"name": String(coin.name), "coins": coins})

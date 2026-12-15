@@ -1,0 +1,107 @@
+{
+  "format": "gamo-scenario",
+  "format_version": 1,
+  "id": "completion",
+  "title": "The level-1 route to the exit: three coins, the gate opens, level 2 begins",
+  "tags": [
+    "completion",
+    "exit",
+    "level"
+  ],
+  "kind": "play",
+  "start": {
+    "fresh": true
+  },
+  "session": {
+    "mode": "step",
+    "runtime": "native-headless"
+  },
+  "preconditions": [
+    {
+      "path": "level",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "path": "coins",
+      "op": "==",
+      "value": 0
+    }
+  ],
+  "fixtures": [],
+  "artifacts": {
+    "replay": "on_failure",
+    "checkpoint_on_failure": true,
+    "screenshot_on_failure": false
+  },
+  "inputs": [
+    {
+      "tick": 1,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 47
+    },
+    {
+      "tick": 48,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 27
+    },
+    {
+      "tick": 75,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 54
+    },
+    {
+      "tick": 129,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 80
+    },
+    {
+      "tick": 209,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 54
+    },
+    {
+      "tick": 263,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 27
+    },
+    {
+      "tick": 290,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 54
+    }
+  ],
+  "end": {
+    "until": {
+      "path": "level",
+      "op": "==",
+      "value": 2
+    },
+    "max_ticks": 400,
+    "wall_deadline_ms": 60000,
+    "stall_ms": 15000
+  },
+  "assertions": [
+    {
+      "event": "exit",
+      "count": 1
+    },
+    {
+      "event": "coin",
+      "count": 3
+    },
+    {
+      "at": "end",
+      "path": "level",
+      "op": "==",
+      "value": 2
+    }
+  ]
+}

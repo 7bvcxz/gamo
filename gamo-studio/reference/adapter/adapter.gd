@@ -395,7 +395,7 @@ func restore(data: Dictionary, opts: Dictionary = {}) -> Dictionary:
 	return {"ok": true}
 
 ## Seeded bypass of the coin dispatch: disconnect the coins' signal (test control only).
-func seed_bypass(rule: String, on: bool) -> void:
+func seed_bypass(rule: String, on: bool, args := {}) -> void:
 	bypass[rule] = on
 	if rule == "free_glow":
 		game.free_glow.visible = on          # the presentation-free control (shader TIME)
@@ -410,6 +410,15 @@ func seed_bypass(rule: String, on: bool) -> void:
 		for i in 150:
 			game.event("note", {"i": i, "text": "가".repeat(6000)})
 		game.event("note", {"i": 150, "text": "나".repeat(120000)})
+		return
+	if rule == "rng_seed" and on:
+		# test control (Step 18): reseed the game's RNG — a "rare" draw forced, never earned play
+		game.rng.seed = int(args.get("value", game.rng.seed))
+		return
+	if rule == "coins" and on:
+		# test control (Step 18): the player carries this many coins — a fixture, never earned play
+		game.coins = int(args.get("value", game.coins))
+		game._refresh_hud()
 		return
 	if rule == "dash_button_disabled":
 		# test control (Step 13 review L9): a disabled on-screen button takes no click or touch

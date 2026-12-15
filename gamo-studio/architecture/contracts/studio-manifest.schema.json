@@ -651,6 +651,23 @@
           "type": "string"
         }
       }
+    },
+    "scenarios": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dir"
+      ],
+      "description": "Step 18: the game's scenario library (a folder of scenario JSON files beside the adapter) — data-driven, per game",
+      "properties": {
+        "dir": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*$"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
     }
   }
 }

@@ -1,0 +1,61 @@
+{
+  "format": "gamo-scenario",
+  "format_version": 1,
+  "id": "rare-reward-forced",
+  "title": "The same sparkle forced at tick 60 by reseeding the RNG (a fixture): it happens, and it is never counted as earned",
+  "tags": [
+    "reward",
+    "rng",
+    "fixture"
+  ],
+  "kind": "play",
+  "start": {
+    "fresh": true
+  },
+  "session": {
+    "mode": "step",
+    "runtime": "native-headless"
+  },
+  "preconditions": [
+    {
+      "path": "level",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "path": "coins",
+      "op": "==",
+      "value": 0
+    }
+  ],
+  "fixtures": [
+    {
+      "rule": "rng_seed",
+      "on": true,
+      "value": 3
+    }
+  ],
+  "artifacts": {
+    "replay": "on_failure",
+    "checkpoint_on_failure": true,
+    "screenshot_on_failure": false
+  },
+  "inputs": [],
+  "end": {
+    "until": {
+      "path": "sparkles",
+      "op": ">=",
+      "value": 1
+    },
+    "max_ticks": 1200,
+    "wall_deadline_ms": 60000,
+    "stall_ms": 15000
+  },
+  "assertions": [
+    {
+      "event": "sparkle",
+      "count": 1,
+      "tick": 60
+    }
+  ]
+}

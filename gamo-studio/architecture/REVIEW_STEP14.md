@@ -32,6 +32,20 @@ Mutations: `~/Workspace/gamo-studio-artifacts/mutations_review_corrections.txt` 
 What is not done, stated: occlusion is a box test drawn-after, not a pixel test; a script's custom
 `_draw` has no measurable rect, so only `Polygon2D` and sprite bounds count among Node2D drawings.
 
+## Delta re-check (same reviewer, at `a33f064e`)
+
+Report: `~/Workspace/gamo-studio-artifacts/step14/delta/rev14-delta-report.md`. M1, M2, M3, M4, M5, L1,
+L2, L3 and L7 were met, and the three mutations that had survived are now caught. L4 and L9 were partial,
+L6 not met (a stale doc line). The corrections broke a Step 10 test (**N0**) and introduced a silent event
+loss (**N1**). Lows N2–N4. Verdict: **not met**.
+
+| Finding | Status |
+|---|---|
+| **N0** the full-screen `Field` backdrop cost a third of the rendered tick rate; `present10`'s overhead test failed 3 of 3 | **fixed**: the field is a strip under the landmark's path (the same draw-order case); `present10` 6/6 (`step14/delta/fix_N0_present10.log`); the occlusion tests pass |
+| **N1** event paging skipped one event at each page boundary (`events.since` answers events after its cursor) | **fixed**: the next cursor is the last seq received; the unit test's fake now pages like the runner, and it fails with the old cursor (checked) |
+| L6 EVIDENCE.md still said "wall time taken" | **fixed** (§2) |
+| N2 a capture failing after its frames were written leaves them without a manifest; N3 video, audio and sheets checked against the budget only before they start; N4 `capture.cancel` not tied to one capture; L9 the 2048-node walk stops silently; L5 untested | **open** (low): paused at the owner's request after Step 18; next in line |
+
 ## Appended: the reviewer's report (unedited)
 
 # Step 14 (#210) independent review — Capture and Evidence Pipeline, commit `9e93e97d`
@@ -188,3 +202,114 @@ The untested paths (L3, L4) need tests.
 STEP 14 ACCEPTANCE MET
 
 SHA-256 of the report file: `024dd41b644c3507e61f18a31248284cdf6dbf62eca1829f323074c3a12e6d14` (archive `~/Workspace/gamo-studio-artifacts/step14/review/rev14-report.md`).
+
+## Appended: the delta re-check report (unedited)
+
+# Step 14 (#210) delta re-check — commit `a33f064e` (review corrections for `9e93e97d`)
+
+Reviewer: the same independent agent context that wrote the Step 14 review, from its own detached worktree
+`/tmp/rev14d` at `a33f064e` (removed afterwards), `GAMO_STUDIO_HOME=/tmp/rev14d-home`,
+`GAMO_STUDIO_TEST_TMP=/tmp/rev14d-tmp`. The host was busy (another session's animation16 suite was running);
+the load average is given with each run.
+
+My report is appended to `architecture/REVIEW_STEP14.md` byte for byte, followed by its correct SHA-256
+(`024dd41b…6d14`).
+
+## Runs
+
+| Run | Result | Load (1/5/15 min) | Log |
+|---|---|---|---|
+| `tests/integration/evidence14r.test.mjs` | **5/5 pass**, 60 s | 2.12 → 4.25 | `/tmp/rev14d-run1.log` |
+| `tests/unit/evidence14r.test.mjs` | **1/1 pass** | 4.25 | same |
+| `tests/integration/evidence14.test.mjs` | **10/10 pass**, 127 s | 4.25 → 5.25 | same |
+| Regression on changed shared paths: `gateway` (artifact.get) | **16/16 pass** | 3.1 → 8.2 | `/tmp/rev14d-regress.log` |
+| `present10` (capture.frames, presentation) | **5/6: "runtime overhead" fails** (`rendered_every_frame: 561 ticks/s`, floor 600) | 8.2 → 2.8 | same |
+| `present10r` | **14/14 pass** | 2.8 → 2.0 | same |
+| A/B of the failing test, alternated: delta / reviewed `9e93e97d` / delta with only the new `Field` removed | delta **545, 551 (fail)**; `9e93e97d` **835, 866 (pass)**; delta without `Field` **864, 871 (pass)** | 2.4–3.0 throughout | `/tmp/rev14d-ab.log` |
+| My three surviving mutations, one at a time | **all three now caught** (below) | 4.4 → 2.8 | (console) |
+| Probes: event cursor on a real runner; a failed events read; the `frames_file` path | below | 2.1–4.9 | `/tmp/rev14d-events.log` |
+
+**Mutations.** Each was applied alone and its targeted test was run:
+
+| Mutation | Result |
+|---|---|
+| (a) duplicate detection off | `T-EVD-R-SHEET-GET-REPEATS` **fails** (`repeated_images` `[]`) |
+| (b) `capture.ticks` never compares | `T-EVD-R-TICKS` **fails** (`null, 0` against `true, 5`) |
+| (c) paired events never written | unit `T-EVD-R-EVENTS` **fails** |
+
+The author's mutation log named in the request (`~/Workspace/gamo-studio-artifacts/mutations_review_corrections.txt`) did not exist when I checked.
+
+## Per finding
+
+| Finding | Verdict | Evidence |
+|---|---|---|
+| **M1** `capture.ticks` false match | **MET** | Recording every 600 ticks → `null`, 0 compared, 5 not compared; every tick → `true`, 5 compared (T-EVD-R-TICKS). Mutation (b) is caught. |
+| **M2** occlusion order/occluders | **MET** (box test, as stated); its test fixture causes **N0** | Draw key = canvas layer, absolute z, pre-order (runner.gd `_draw_key`, `_drawn_after`); all painting Controls, `Polygon2D` and sprites count. The layer -1 `Field` covers nothing and `DashButton` still covers the landmark (T-EVD-R-OCCLUSION). Residuals, low: y-sorted parents and `show_behind_parent` are ignored (draw order is wrong there); Node2D scripts with `_draw` are not counted (stated). |
+| **M3** timed-out capture wedges, orphans | **MET** for timeouts | A 115-frame natural capture at 1/s is refused up front (`E_SCHEMA`). A 0.4 s wait → `capture.cancel`, files removed, the next screenshot works (T-EVD-R-SLOW). The same orphan class now appears on another path: **N2**. |
+| **M4** budget pre-check / bypass / per run | **MET** for frame sets; residual N3 | The runner stops the set at `remaining` (within one frame), sets `stopped` and `complete: false`. `capture.frame` is refused past the budget. A home-wide 20 GiB budget exists (T-EVD-R-BUDGET). |
+| **M5** contact sheet hides holes | **MET** | The answer carries `complete: false`, `gaps` 1, `failed` 1, `repeats`, plus a warning (T-EVD-R-SHEET-GET-REPEATS). |
+| L1 retrieval without hash | **MET** | `verified_by: 'manifest'`; a tampered frame → `E_CHECK_FAILED` (test). Video, audio and sheets have no listing, so they get `verified_by: null`, which is honest. |
+| L2 unredacted hash/file | **MET** | Boxes are blacked out in the runner before `save_png` / base64. The manifest lists only the redacted hash and `redaction.json` holds none (T-EVD-REDACT-BUDGET). Not changed, low: `visuals` still names sprites inside a box; only screenshots can be redacted. |
+| L3 duplicates untested / hidden by a failed read | **MET** | Comparison is against the last frame read; tested; mutation (a) is caught. |
+| L4 paired events | **PARTIALLY** | Pages are followed, events are cut at the last captured tick, and errors fail the capture. But the page cursor is off by one: **N1**. A failed read now leaves orphans: **N2**. |
+| L5 answer over 1 MiB | **MET**, untested in the suite | I lowered the runner threshold to 2000 B in my worktree only. A 5-frame `with_state` capture then went through `frames.runner.json`: 5 frames, complete, hashes verified, the list file removed, the manifest written. The table's "covered by the budget test's bound" is not true: no suite test reaches this path. |
+| L6 per-frame wall time | **NOT MET** (doc) | The decision not to add it is reasonable. But the table says "stated in EVIDENCE.md", while EVIDENCE.md §2 (line 28) still says each frame carries "wall time taken". `captured_at` is still the manifest-writing time, after the capture. |
+| L7 landmark with a stopped clock | **MET** | Requires 10 distinct ticks and at least 8 checked one-tick moves. |
+| L8 clock trip at 20x | Accepted (not changed) | My finding was inconclusive; the trip is reported by `time.state`. |
+| L9 silent caps, media types | **PARTIALLY** | A `{kind:'truncated'}` marker is added at the 64 visuals / 256 occluders caps. Two parts are unchanged: the 2048-node walk cap (runner.gd:1764) still ends silently, and `.wav/.mkv/.webm/.mp4` are still `application/octet-stream` (core/artifacts.mjs:8). |
+
+## What the corrections broke or introduced
+
+**N0 (medium): the M2 test fixture breaks a Step 10 test on every run.**
+- The full-screen `Field` ColorRect added to the reference (`reference/sandbox/scripts/main.gd`, `FieldLayer` on layer -1, 640×360) adds one more full-screen fill to every rendered frame.
+- Under Xvfb's software GL, rendered throughput with every frame drawn falls from about 865 to about 550 ticks/s (−37%).
+- `present10.test.mjs` "runtime overhead, measured" needs more than 600 (20x at 30 Hz) and now fails: 3 of 3 runs, at load 2.4–8.
+- On the same host and load, `9e93e97d` passes (835, 866), and the delta with only `add_child(field_layer)` removed passes (864, 871). Headless throughput is unchanged (about 46k). So this is the fixture, not load.
+- The resolution's runs (evidence14 / evidence14r only) did not include present10.
+- A backdrop strip under the landmark's path, rather than the whole screen, would test the same draw-order rule without the fill cost.
+
+**N1 (medium-low): the L4 paging cursor skips one event at every page boundary, silently.**
+- `src/features/evidence/commands.mjs:92`: `seq = Number(got.at(-1).seq) + 1`.
+- The real `events.since` is exclusive: `adapter.gd:240` returns `seq > given`, and the runner's `next_seq` is the last event's seq.
+- **Real runner probe** (headless, 3 dashes → events 1..6): page 1 `{seq:0, limit:2}` → `[1,2]`, `truncated: true`, `next_seq: 2`. The gateway's next cursor, 3, returns `[4,5]`: **event 3 is skipped**.
+- **Gateway probe:** the unit test's scenario, with a port that answers exclusively like the runner → paired `["4:a"]`, `lost: 0`. Expected `4:a, 5:b`.
+- The unit test `T-EVD-R-EVENTS` passes only because its fake port answers `seq: 5` inclusively. It asserts the wrong cursor (`asked == [3, 5]`), so the test fixes the bug in place.
+- The reference never shows it: its event ring is 256 (`main.gd:467`), so one page always suffices. A game with more than 1000 events in a capture window, or byte-cut pages, loses events with `lost` still 0.
+- Fix: use `ev.next_seq`, or `last.seq`; make the fake exclusive.
+
+**N2 (low): a capture that fails after its frames are written leaves read-only frames with no manifest.**
+- L4 made an events-read failure fail the capture. By then `captureSet` has written, re-hashed and `chmod 444`'d every frame.
+- Probe (a port whose `events.since` fails) → capture refused, and `frame-000000.png` and `frame-000001.png` (mode 444) stay in the run with no manifest. These are unverified files that `artifact.list` shows and the budget counts, the class M3 removed for timeouts.
+- The same happens for any non-timeout error after the runner wrote frames: the comment "the files are reported by the error" is not true, since the error lists no files and only an empty folder is removed (commands.mjs:53).
+- Cleaning up as on the timeout path fixes both.
+
+**N3 (low): EVIDENCE.md §6 overstates the budget.**
+- It says a run holds "at most 2 GiB of evidence (frames, screenshots, video, audio, sheets)".
+- Only frame sets are bounded inside the capture. `capture.video` encodes after a complete set with no check (up to 512 MiB more). `capture.audio.start` and `capture.contact_sheet` check only before (up to 600 s of WAV; a sheet up to 8192²).
+- These overshoots are bounded, but the sentence is not true for them.
+
+**N4 (low, theoretical): `capture.cancel` is not tied to a capture id.**
+- A cancel sent after a timed-out capture finished on its own could stop a capture started in between by another client.
+- If the runner does not answer the cancel, the files are removed while it may still be writing.
+
+**Not broken, checked:**
+- The home-wide budget walk costs 3 ms over the 53 runs in `~/Workspace/gamo-studio-home` (read-only).
+- Redaction now converts the image to RGBA8 and fills before the encode; the Web path does the same.
+
+## Verdict
+
+M1, M2, M3, M5, L1, L2, L3, L5 and L7 are met by my own runs and mutations, and my three surviving mutations are now caught. L8 is accepted as not changed.
+
+Not met:
+- **L4 is only partly met.** Its paging introduced a silent event loss at page boundaries (N1), and its test asserts the wrong cursor against a fake that does not behave like the runner.
+- **L4 also introduced N2**, an orphan path of the kind M3 removed.
+- **L6:** the stated resolution ("stated in EVIDENCE.md") is not what the document says.
+- **L9:** half done.
+
+- **N0:** the M2 fixture makes the Step 10 overhead test fail every time (A/B attributed).
+
+None is high. N0 and N1 are things the corrections broke: a previously passing test, and a correctness defect in the evidence trace that the suite cannot see.
+
+DELTA NOT MET
+
+SHA-256 of the report file: `52dfde47a9fae72469b6498ab7637668ee0177aa0b379f8875923d3bdd18cfff` (archive `~/Workspace/gamo-studio-artifacts/step14/delta/rev14-delta-report.md`).

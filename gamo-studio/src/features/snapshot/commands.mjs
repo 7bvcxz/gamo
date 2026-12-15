@@ -70,6 +70,9 @@ export function register(reg) {
     const t = await take((c, a, o) => port.request(inp.session, c, a, o), port.manifest(inp.session));
     const header = { kind: 'qa_checkpoint', project: info.project, namespace: ns, name: inp.name, session: inp.session, taken_at: new Date().toISOString(),
       tick: t.tick, game_clock: t.game_clock, rate: t.rate, mode: t.mode, speed: t.speed, state_hash: t.state_hash, runtime: info.runtime, identity_sha256: info.identity_sha256, build: info.build };
+    // the fixture controls in force when it was taken (Step 18): what starts from it is fixture-assisted, never earned
+    const active = (await port.request(inp.session, 'control.active', {}).catch(() => ({ active: [] }))).active ?? [];
+    if (active.length) header.fixture_controls = active;
     const existed = fs.existsSync(file) || fs.existsSync(`${file}.bak`);
     const w = writeSnapshot(file, makeDocument(header, snapshotBody(t)), { overwrite: !!inp.overwrite });
     return withMeta({ name: inp.name, namespace: ns, path: path.relative(homeOf(ctx), file).split(path.sep).join('/'), tick: t.tick, game_clock: t.game_clock, state_hash: t.state_hash, sha256: w.sha256, bytes: w.bytes, replaced: existed,

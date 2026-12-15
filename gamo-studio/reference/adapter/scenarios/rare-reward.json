@@ -1,0 +1,54 @@
+{
+  "format": "gamo-scenario",
+  "format_version": 1,
+  "id": "rare-reward",
+  "title": "A sparkle (one RNG roll in four, every 60 ticks) in natural play: the seeded game draws its first at tick 360",
+  "tags": [
+    "reward",
+    "rng"
+  ],
+  "kind": "play",
+  "start": {
+    "fresh": true
+  },
+  "session": {
+    "mode": "step",
+    "runtime": "native-headless"
+  },
+  "preconditions": [
+    {
+      "path": "level",
+      "op": "==",
+      "value": 1
+    },
+    {
+      "path": "coins",
+      "op": "==",
+      "value": 0
+    }
+  ],
+  "fixtures": [],
+  "artifacts": {
+    "replay": "on_failure",
+    "checkpoint_on_failure": true,
+    "screenshot_on_failure": false
+  },
+  "inputs": [],
+  "end": {
+    "until": {
+      "path": "sparkles",
+      "op": ">=",
+      "value": 1
+    },
+    "max_ticks": 1200,
+    "wall_deadline_ms": 60000,
+    "stall_ms": 15000
+  },
+  "assertions": [
+    {
+      "event": "sparkle",
+      "count": 1,
+      "tick": 360
+    }
+  ]
+}
