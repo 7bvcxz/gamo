@@ -128,6 +128,18 @@ that tick and names the session it answers for:
 
 - A recording holds at most 200,000 ticks (then stops recording — inputs too — and says
   `stopped: limit`), and 200,000 events.
+- A recording does not start over fixture controls in force (delta R2). That covers the adapter's
+  controls and the runner's own: `skip_tick`, `hold`, `barrier` and the test hooks. A planted control,
+  such as particles or the volume writer, stays in force once set, because turning it off does not remove
+  it (delta-3 D2, T-RPL-R-RUNNER-CONTROLS). A checkpoint taken under one carries it in
+  `header.fixture_controls`.
+- A tap that ends the reference's level banner is the banner's whole gesture. The twin a touch makes (the
+  emulated mouse press, or a press delivered again when the held tick runs) and its releases are swallowed
+  until the frame after the release, at most 2 s. None of it reaches the game's `_unhandled_input`
+  (delta-3 L1, T-RPL-R-TAP: `wall.unhandled_pointer_presses` is 0; a tap on nothing afterwards counts).
+- The name claim is held only by a running session that is recording. A session stopped mid-recording
+  releases it, and a `record.start` refused anywhere after the claim removes it (delta-3 D1,
+  T-RPL-R-NAMES, T-RPL-R-CLAIM-REFUSED).
 - A replay name is claimed at `record.start` (refused unless `overwrite`, review H4); a recording cannot
   switch to realtime (review L6); a play stops its session unless `keep_session` or `until_tick`; a seek
   past the end is refused and a seek to the start is checked (review L3).

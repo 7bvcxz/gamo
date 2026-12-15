@@ -93,7 +93,9 @@ export function register(reg) {
     // …and the claim is a lock (Step 13 delta, low): a claim file made exclusively, naming the recording session;
     // a claim whose session is gone is stale and taken over
     const claim = `${replayPath(home, b.project, inp.name)}.claim`; fs.mkdirSync(path.dirname(claim), { recursive: true });
-    const live = new Set((port.list?.() ?? []).map((x) => x.session));
+    // the owner holds the name only while it is a running session that is recording (Step 13 delta-3 D1: a session
+    // stopped mid-recording kept the name locked for the gateway's life)
+    const live = new Set((port.list?.() ?? []).filter((x) => !['stopped', 'crashed'].includes(x.state) && recording.has(x.session)).map((x) => x.session));
     for (let k = 0; k < 2; k++) {
       try { fs.writeFileSync(claim, inp.session, { flag: 'wx' }); break; } catch (e) {
         if (e.code !== 'EEXIST') throw e;
@@ -103,11 +105,17 @@ export function register(reg) {
         if (k === 1) throw new StudioError('E_REVISION', `${inp.name}: its claim is contended; try again`);
       }
     }
+    // a refusal anywhere after the claim releases it, if it is still ours (delta-3: a record.start refused during a
+    // scene change left its claim file behind)
+    const release = () => { try { if (fs.readFileSync(claim, 'utf8') === inp.session) fs.unlinkSync(claim); } catch { /* none */ } };
     // one tick boundary for the checkpoint and the recording's start (Step 13 delta R1): a running clock is paused
     // first and resumed after; both steps run holding the session's queue, so no tick or input runs in between
-    const st0 = await port.request(inp.session, 'clock.state');
-    const running = st0.mode !== 'step' && st0.mode !== 'realtime' && !st0.paused;
-    if (running) await port.request(inp.session, 'clock.pause', {}, { mutation: true, control: true });
+    let running = false;
+    try {
+      const st0 = await port.request(inp.session, 'clock.state');
+      running = st0.mode !== 'step' && st0.mode !== 'realtime' && !st0.paused;
+      if (running) await port.request(inp.session, 'clock.pause', {}, { mutation: true, control: true });
+    } catch (e) { release(); throw e; }
     try { return await port.exclusive(inp.session, async (send) => {
     const st = await send('clock.state'); const tick = st.tick;
     // fixture controls set before the start are not in a recording from tick 0, nor in a checkpoint (Step 13 delta R2)
@@ -130,7 +138,7 @@ export function register(reg) {
     if (!start.fresh && String(r.start_tick ?? start.tick) !== String(start.tick)) throw new StudioError('E_RUNTIME', `the recording began at ${r.start_tick}, the checkpoint at ${start.tick}`);
     recording.set(inp.session, { name: inp.name, start, every: inp.every ?? 1, mode: r.mode ?? st.mode ?? 'step', pending: start.fresh ? 0 : Number(r.pending_inputs ?? 0), profile: prof, overwrite: !!inp.overwrite });
     return withMeta({ start, start_tick: start.fresh ? '0' : start.tick, pending_at_start: start.fresh ? 0 : Number(r.pending_inputs ?? 0) }, sessionMeta(ctx, inp.session));
-    }, { signal: ctx.signal, critical: ctx.critical }); } catch (e) { try { fs.unlinkSync(claim); } catch { /* none */ } throw e; } finally { if (running) await port.request(inp.session, 'clock.resume', {}, { mutation: true, control: true }).catch(() => {}); }
+    }, { signal: ctx.signal, critical: ctx.critical }); } catch (e) { release(); throw e; } finally { if (running) await port.request(inp.session, 'clock.resume', {}, { mutation: true, control: true }).catch(() => {}); }
   });
 
   reg.register({ ...common, id: 'replay.record.stop', version: '1.0.0', summary: 'Stop recording and write the replay (header with build provenance, inputs, per-tick hashes, events) atomically with a checksum; normal or fixture type',

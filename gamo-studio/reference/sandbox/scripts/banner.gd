@@ -16,6 +16,13 @@ var hidden_tick := -1
 var shown_ms := -1
 var hidden_ms := -1
 var ended_by := ""                   # "time" (after SHOW_MS) or "tap" (a press on the banner: tap to continue, Step 13 delta N1)
+## After a tap ends the banner, the rest of that gesture is the banner's too: the twin a touch makes (a mouse press
+## emulated from it, or the touch from an emulated mouse) and the releases arrive after the banner has hidden, and
+## used to fall through to the game's _unhandled_input (Step 13 delta-3 L1). Swallowed until the frame after the
+## gesture's release, and never for more than SWALLOW_MAX_MS.
+const SWALLOW_MAX_MS := 2000
+var _swallow_until_ms := -1
+var _swallow_release_frame := -1
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -33,11 +40,23 @@ func begin(message: String) -> void:
 func _process(_delta: float) -> void:
 	if holding and Time.get_ticks_msec() >= until_ms:
 		_end("time")
+	if _swallow_until_ms >= 0 and (Time.get_ticks_msec() >= _swallow_until_ms or (_swallow_release_frame >= 0 and Engine.get_process_frames() > _swallow_release_frame)):
+		_swallow_until_ms = -1
+		_swallow_release_frame = -1
+
+func _input(event: InputEvent) -> void:
+	if _swallow_until_ms < 0 or not (event is InputEventMouseButton or event is InputEventScreenTouch):
+		return
+	get_viewport().set_input_as_handled()
+	if not event.is_pressed():
+		_swallow_release_frame = Engine.get_process_frames()
 
 ## Tap to continue: a press on the banner ends the hold now; the press is the banner's (accepted), not the game's.
 func _gui_input(event: InputEvent) -> void:
 	if holding and ((event is InputEventMouseButton and (event as InputEventMouseButton).pressed) or (event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed)):
 		accept_event()
+		_swallow_until_ms = Time.get_ticks_msec() + SWALLOW_MAX_MS
+		_swallow_release_frame = -1
 		_end("tap")
 
 func _end(by: String) -> void:

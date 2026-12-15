@@ -39,6 +39,16 @@ test('T-RPL-R-TAP (N1): a tap on the level banner ends its hold at once — insi
   assert.deepEqual([await wall(a, 'banner_ended_by'), await wall(a, 'banner_shown_tick') === await wall(a, 'banner_hidden_tick')], ['tap', true], 'ended by the tap, at the tick it began');
   assert.ok(Number(await wall(a, 'banner_hidden_ms')) - Number(await wall(a, 'banner_shown_ms')) < 400, 'well before its 0.75 s');
   assert.equal(ok(await g.invoke('state.get', { session: a, select: 'player.dashes' })).state.value, 0, 'the tap is the banner\'s, not the game\'s');
+  assert.equal(await wall(a, 'unhandled_pointer_presses'), 0, 'no part of the tap (its emulated twin, its release) reaches the game\'s _unhandled_input (delta-3 L1)');
+  // the same with a mouse click on the banner
+  const m = await start(); await route(m); ok(await g.invoke('input.gesture', { session: m, device: 'mouse', x: 282, y: 170, tick: '338' }));
+  ok(await g.invoke('time.advance', { session: m, ticks: 360 }));
+  assert.deepEqual([await wall(m, 'banner_ended_by'), await wall(m, 'unhandled_pointer_presses')], ['tap', 0], 'a click ends it and stays the banner\'s');
+  // control: after the banner, a tap on empty ground does reach the game (the counter sees pointer presses at all)
+  ok(await g.invoke('input.gesture', { session: m, device: 'touch', x: 20, y: 300, tick: String(Number(ok(await g.invoke('time.state', { session: m })).tick) + 2) }));
+  ok(await g.invoke('time.advance', { session: m, ticks: 10 }));
+  assert.ok(await wall(m, 'unhandled_pointer_presses') >= 1, 'a tap on nothing reaches the game');
+  await stop(a); await stop(m);   // at most 4 live sessions per gateway
   const b = await start(); await route(b); ok(await g.invoke('time.advance', { session: b, ticks: 360 }));
   assert.equal(await wall(b, 'banner_ended_by'), 'time', 'without the tap the banner runs its 0.75 s');
   assert.ok(Number(await wall(b, 'banner_hidden_ms')) - Number(await wall(b, 'banner_shown_ms')) >= 700);
@@ -79,6 +89,22 @@ test('T-RPL-R-FIXTURE (R2): a recording is refused over active fixture controls 
   const p = await play('seeded', { keep_session: true }, FIX); assert.equal(p.equal, true);
   err(await g.invoke('replay.seek', { session: p.session, tick: 22 }), 'E_PERMISSION');
   ok(await g.invoke('replay.seek', { session: p.session, tick: 22 }, FIX));
+});
+
+test('T-RPL-R-RUNNER-CONTROLS (delta-3 D2): the runner\'s own controls (skip_tick, hold, barrier) are fixture controls too — a recording over them is refused, a checkpoint taken under them carries them; turned off, the recording starts', async () => {
+  for (const [rule, args] of [['skip_tick', { tick: 20 }], ['hold', {}], ['barrier', {}]]) {
+    const sid = await start({}, FIX);
+    ok(await g.invoke('control.seed', { session: sid, rule, on: true, ...args }, FIX));
+    assert.match(err(await g.invoke('replay.record.start', { session: sid, name: `over-${rule}` }), 'E_SESSION').message, new RegExp(`fixture controls are active \\(.*${rule}`));
+    ok(await g.invoke('time.advance', { session: sid, ticks: 5 }));
+    ok(await g.invoke('snapshot.save', { session: sid, name: `under-${rule}`, overwrite: true }));
+    const hdr = JSON.parse(fs.readFileSync(path.join(home, 'snapshots', REF, 'qa', `under-${rule}.snap.json`), 'utf8')).header;
+    assert.ok((hdr.fixture_controls ?? []).includes(rule), `the checkpoint records ${rule}: ${JSON.stringify(hdr.fixture_controls)}`);
+    ok(await g.invoke('control.seed', { session: sid, rule, on: false }, FIX));
+    ok(await g.invoke('replay.record.start', { session: sid, name: `over-${rule}` })); ok(await g.invoke('time.advance', { session: sid, ticks: 3 }));
+    assert.equal(ok(await g.invoke('replay.record.stop', { session: sid })).type, 'normal');
+    await stop(sid);
+  }
 });
 
 test('T-RPL-R-M7: until_tick compares up to that tick and the kept session plays on; events lost to the game\'s ring are counted; pending_at_start is the count of queued inputs; a fresh-start seek back leaves no extra session', async () => {
@@ -128,4 +154,22 @@ test('T-RPL-R-NAMES (lows): a name a live recording holds is refused to a second
   const dir = path.join(home, 'snapshots', REF, 'replay');
   assert.equal(fs.existsSync(path.join(dir, `${first}.snap.json`)), false, 'the replaced start checkpoint is gone');
   assert.equal(fs.readdirSync(dir).filter((n) => n.startsWith('cp-start-')).length, 1, 'one start checkpoint for one replay');
+  // delta-3 D1: a session stopped in the middle of a recording no longer holds the name
+  const c = await start(); ok(await g.invoke('replay.record.start', { session: c, name: 'orphan' })); ok(await g.invoke('time.advance', { session: c, ticks: 5 })); await stop(c);
+  const d = await start(); ok(await g.invoke('replay.record.start', { session: d, name: 'orphan' }));
+  ok(await g.invoke('time.advance', { session: d, ticks: 5 })); ok(await g.invoke('replay.record.stop', { session: d }));
+  assert.equal(fs.existsSync(`${replayPath(home, REF, 'orphan')}.claim`), false, 'released at the stop');
+});
+
+test('T-RPL-R-CLAIM-REFUSED (delta-3 D1 low): a record.start refused while the level-2 scene change runs on a 1x clock leaves no claim behind', async () => {
+  let refused = 0;
+  for (let k = 0; k < 3; k++) {
+    const q = await start(); await route(q); ok(await g.invoke('time.advance', { session: q, ticks: 337 }));
+    ok(await g.invoke('time.set', { session: q, mode: 'engine-fixed-step', speed: '1' })); ok(await g.invoke('time.resume', { session: q }));
+    const name = `inhold-${k}`; const rr = await g.invoke('replay.record.start', { session: q, name });
+    if (!rr.ok) { refused += 1; assert.equal(fs.existsSync(`${replayPath(home, REF, name)}.claim`), false, `refused (${rr.error.message.slice(0, 80)}): the claim is released`); }
+    else { ok(await g.invoke('replay.record.stop', { session: q })); assert.equal(fs.existsSync(`${replayPath(home, REF, name)}.claim`), false); }
+    await stop(q);
+  }
+  console.log(`ℹ record.start at the scene change: ${refused} of 3 refused`);
 });

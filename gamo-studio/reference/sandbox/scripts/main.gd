@@ -51,6 +51,7 @@ var focus_events := 0
 var hits := 0
 var shots := 0
 var marks := 0
+var unhandled_pointer_presses := 0  # pointer presses no control took (a tap that ended the banner must not be one: Step 13 delta-3 L1)
 # presentation (Step 10): bound to game time unless noted
 var notice: Label                   # "DASH!" for NOTICE_TICKS game ticks after a dash (a game-time UI notice)
 var notice_left := 0
@@ -415,6 +416,8 @@ func _notification(what: int) -> void:
 ## An event-driven rule (most gamo games handle input in callbacks, not by polling): each "mark"
 ## press counts once, stamped with the game tick it arrived at (Step 07 delta N-1).
 func _unhandled_input(event: InputEvent) -> void:
+	if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.is_pressed():
+		unhandled_pointer_presses += 1
 	if event.is_action_pressed("mark") and not event.is_echo():
 		marks += 1
 		_event("mark", {"marks": marks})

@@ -75,6 +75,18 @@ added up several runs rather than coming from one. Verdict: **not met**.
 
 Paused here at the owner's request (2026-12-15).
 
+### Delta-3 resolution (resumed 2026-12-15)
+
+| Finding | Fix | Test |
+|---|---|---|
+| **D1** a session stopped mid-recording kept its name locked | The claim's owner holds it only while it is a running session that is recording | T-RPL-R-NAMES (a stopped recorder's name is taken by the next) |
+| D1 low: a refused `record.start` left its claim | The claim is released, if still ours, on every refusal after it: `clock.state` and `clock.pause` included | T-RPL-R-CLAIM-REFUSED (at the level-2 scene change on a 1x clock: refused 3 of 3, `reattaching`; no claim left) |
+| **D2** runner-held controls missing from `control.active` | The runner keeps the controls it handles itself (`skip_tick`, `hold`, `barrier`, test hooks) and lists them with the adapter's. Planted ones stay listed. | T-RPL-R-RUNNER-CONTROLS (each refused for recording, carried by a checkpoint, allowed when off) |
+| **L1** the banner tap reached `_unhandled_input` | The banner swallows the rest of the tap's gesture until the frame after its release (≤ 2 s). The reference counts pointer presses reaching `_unhandled_input` (`wall.unhandled_pointer_presses`, unhashed). | T-RPL-R-TAP (touch and mouse: 0; a later tap on nothing: ≥ 1) |
+| The double press at a held tick | Stated: RISKS R-44 | — |
+
+Each fix was removed in turn and its test failed: 4 of 4 (`step13/mutations_delta3.txt`). Runs: `step13/fix13d_run1-2.log`.
+
 ## Appended: the reviewer's report (unedited)
 
 # Independent review: GAMO Studio Step 13 (#209), deterministic replay, input recording and divergence diagnostics

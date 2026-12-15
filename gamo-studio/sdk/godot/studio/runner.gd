@@ -149,6 +149,12 @@ var _input_seq := 0
 var _env_frames_left := 0
 var _seed_skip_tick := -1            # test hook: skip one tick's execution while counting it (NODROP control)
 var _ignore_hold := false            # test hook: keep ticking while held (hold control)
+## The runner's own test controls in force (Step 13 delta-3 D2: control.active listed only the adapter's, so a
+## recording or a checkpoint taken over skip_tick, hold or barrier was called normal). Planted controls stay in
+## force once set: turning them off does not remove what was planted.
+var _runner_controls := {}
+const _RUNNER_RULES := ["hold", "barrier", "skip_tick", "rebase_window", "game_mute", "game_volume", "volume_writer", "gpu_particles", "unseeded_particles", "physics_interpolation", "load", "time_scale"]
+const _STICKY_CONTROLS := ["volume_writer", "gpu_particles", "unseeded_particles"]
 var _ignore_barrier := false
 
 # --- capture and trace
@@ -2290,7 +2296,13 @@ func _request(m: Dictionary) -> void:
 					_ok(id, fr)
 		"control.active":
 			# the fixture controls in force (Step 13 delta R2): a recording refuses to start over them
-			if _need_adapter(id): _ok(id, {"active": _adapter.active_controls() if _adapter.has_method("active_controls") else []})
+			# the adapter's controls and the runner's own (Step 13 delta-3 D2)
+			if _need_adapter(id):
+				var act: Array = (_adapter.active_controls() if _adapter.has_method("active_controls") else []).duplicate()
+				for r in _runner_controls.keys():
+					if not (r in act):
+						act.append(r)
+				_ok(id, {"active": act})
 		"trace.start":
 			if _need_adapter(id):
 				_trace = {"every": maxi(1, int(args.get("every", 1))), "rows": [], "next_seq": 1}
@@ -2667,6 +2679,11 @@ func _seed(id: String, args: Dictionary) -> void:
 	if why != "":
 		_err(id, "E_UNSUPPORTED", why)
 		return
+	if rule in _RUNNER_RULES:
+		if on:
+			_runner_controls[rule] = true
+		elif not (rule in _STICKY_CONTROLS):
+			_runner_controls.erase(rule)
 	if not _rec.is_empty():
 		# a privileged edit during a recording: kept as a labelled fixture entry at the next tick, and the replay is a fixture replay (Step 13)
 		(_rec["inputs"] as Array).append({"tick": _executed + 1, "applied_tick": _executed + 1, "seq": 0, "kind": "fixture", "rule": rule, "on": on, "value": args.get("value", null), "at": args.get("tick", null)})

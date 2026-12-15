@@ -119,7 +119,8 @@ func project(select: String) -> Dictionary:
 			"last_shown_tick": t.last_shown_tick, "last_hidden_tick": t.last_hidden_tick,
 			"banner_holding": b.holding, "banner_ended_by": b.ended_by, "banner_shown_tick": b.shown_tick, "banner_hidden_tick": b.hidden_tick, "banner_shown_ms": b.shown_ms, "banner_hidden_ms": b.hidden_ms,
 			"music_position": snappedf(game.music.get_playback_position(), 0.001), "music_playing": game.music.playing, "music_stream_paused": game.music.stream_paused,
-			"loader_polls": game.loader.polls, "loader_pending": game.loader.pending(), "last_load_polls": game.last_load_polls}
+			"loader_polls": game.loader.polls, "loader_pending": game.loader.pending(), "last_load_polls": game.last_load_polls,
+			"unhandled_pointer_presses": game.unhandled_pointer_presses}
 		if select == "wall":
 			return {"value": wall}
 		var k := select.substr(5)
