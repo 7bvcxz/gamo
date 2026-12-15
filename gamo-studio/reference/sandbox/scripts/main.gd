@@ -64,6 +64,10 @@ var music: AudioStreamPlayer        # a quiet loop: playback is wall time (TIME_
 var loader: Node                    # the background job that loads the next level (scripts/loader.gd)
 var dash_button: Button              # the on-screen DASH button (Step 13: mouse and touch are the keyboard's equals)
 var beacon: AnimatedSprite2D         # a moving landmark (Step 14): a textured sprite whose place and frame follow the tick
+var beacon_anchor := Vector2(6, 6)   # the texel on the landmark's place (content landmark.anchor; the cell's centre by default)
+## Drawn facing the other way (Step 16 delta N1, a test control): "anchor" flips the landmark about its anchor, as a game
+## that turns its sprite should; "cell" flips it inside its cell, so an off-centre anchor jumps (the H-001 symptom)
+var beacon_mirror := ""
 var built_at_tick := 0              # the tick this level's scene was built at: presentation phases count from it
 var last_load_polls := 0            # how many frames the previous level's threaded load took (wall, never game state)
 var fade_tween: Tween               # an idle-process tween: the notice fades over 30 ticks (presentation-game, Step 10 review H-3)
@@ -325,10 +329,14 @@ func _build_beacon() -> void:
 		a.region = Rect2(12 * i, 0, 12, 12)
 		frames.add_frame("blink", a)
 	frames.set_animation_speed("blink", 0.0)
+	var anc: Variant = mark.get("anchor", null)
+	if anc is Array and (anc as Array).size() == 2:
+		beacon_anchor = Vector2(float(anc[0]), float(anc[1]))
 	beacon = AnimatedSprite2D.new()
 	beacon.name = "Beacon"
 	beacon.sprite_frames = frames
 	beacon.animation = "blink"
+	beacon.centered = false             # the anchor texel lands on the landmark's place (for the default, as centred)
 	_place_beacon()
 	add_child(beacon)
 
@@ -336,6 +344,11 @@ func _place_beacon() -> void:
 	if beacon:
 		beacon.position = beacon_at(tick)
 		beacon.frame = beacon_frame(tick)
+		beacon.flip_h = beacon_mirror != ""
+		var ax := beacon_anchor.x
+		if beacon_mirror == "anchor":
+			ax = 12.0 - beacon_anchor.x      # mirrored about the anchor: the anchor stays on the place
+		beacon.offset = -Vector2(ax, beacon_anchor.y)
 
 ## The control: a glow on shader TIME (engine time, presentation-free), hidden unless shown on purpose.
 func _build_free_glow() -> void:

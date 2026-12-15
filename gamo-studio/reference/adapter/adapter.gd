@@ -412,6 +412,12 @@ func seed_bypass(rule: String, on: bool, args := {}) -> void:
 			game.event("note", {"i": i, "text": "가".repeat(6000)})
 		game.event("note", {"i": 150, "text": "나".repeat(120000)})
 		return
+	if rule == "beacon_mirror" or rule == "beacon_mirror_cell":
+		# test controls (Step 16 delta N1): the landmark drawn facing the other way, mirrored about its anchor
+		# (beacon_mirror) or flipped inside its cell (beacon_mirror_cell, the H-001 symptom)
+		game.beacon_mirror = ("anchor" if rule == "beacon_mirror" else "cell") if on else ""
+		game._place_beacon()
+		return
 	if rule == "rng_seed" and on:
 		# test control (Step 18): reseed the game's RNG — a "rare" draw forced, never earned play
 		game.rng.seed = int(args.get("value", game.rng.seed))

@@ -31,6 +31,33 @@ export function frameDiff(a, b, threshold = 24) {
 }
 
 /** Is a point inside the body (a visible pixel within `radius`)? */
+/** How far `[x, y]` is from the nearest body pixel (texels): the size of a chest or grip annotation off the body. */
+export function distanceToBody(img, [x, y], threshold = 24) {
+  let best = Infinity;
+  for (let py = 0; py < img.h; py++) for (let px = 0; px < img.w; px++) if (A(img, px, py) > threshold) best = Math.min(best, Math.hypot(px - x, py - y));
+  return best;
+}
+
+/**
+ * Which frame of a clip a drawn sprite shows (Step 16 delta N4): a sprite animated by its region (Studio's previews,
+ * many games' sheets) always reports frame 0, so its region is matched to the clip's frame rects first; an
+ * AnimatedSprite2D (or a sprite sheet by hframes) answers with its frame index. -1: a region of no frame.
+ */
+export function drawnFrameOf(visual, clipFrames) {
+  if (Array.isArray(visual?.region_rect)) {
+    const r = visual.region_rect.map(Number);
+    return clipFrames.findIndex((f) => f.rect.every((v, k) => Math.abs(Number(v) - r[k]) < 0.5));
+  }
+  return visual?.frame ?? null;
+}
+
+/** The image mirrored left to right (a sprite drawn facing the other way). */
+export function mirrorImage(img) {
+  const out = { ...img, px: Buffer.alloc(img.px.length) };
+  for (let y = 0; y < img.h; y++) for (let x = 0; x < img.w; x++) img.px.copy(out.px, (y * img.w + x) * 4, (y * img.w + (img.w - 1 - x)) * 4, (y * img.w + (img.w - 1 - x)) * 4 + 4);
+  return out;
+}
+
 export function onBody(img, [x, y], radius = 3, threshold = 24) {
   for (let dy = -radius; dy <= radius; dy++) for (let dx = -radius; dx <= radius; dx++) { const px = Math.round(x) + dx; const py = Math.round(y) + dy; if (px >= 0 && py >= 0 && px < img.w && py < img.h && A(img, px, py) > threshold) return true; }
   return false;
@@ -53,10 +80,20 @@ export function onBody(img, [x, y], radius = 3, threshold = 24) {
  *                     clip's first frame, which the last frame must join (a transition)
  * Returns {ok, frames:[{name, residuals, problems, excused, landmarks}], problems, median_height}.
  */
+/**
+ * The exception that excuses check `code` of frame `name` at `size`, if any. An exception with a `max` excuses only a
+ * measured size up to it: a check without a size is never excused by it (fail closed, Step 16 delta N3).
+ */
+export function excusedBy(exceptions, name, code, size) {
+  return exceptions.find((e) => e.frame === name && e.check === code && (e.max === undefined || (size !== undefined && Number.isFinite(size) && size <= e.max)));
+}
+
 export function validateClip(frames, spec = {}) {
   const tol = spec.anchor_tolerance ?? 2; const htol = spec.height_tolerance ?? 0.06; const bob = spec.bob ?? 4;
   // an exception excuses one check of one frame up to its declared size (Step 16 review: an excuse of any size hid a 30 px jump)
-  const exc = spec.exceptions ?? []; const excused = (name, code, size) => exc.find((e) => e.frame === name && e.check === code && (e.max === undefined || size === undefined || size <= e.max));
+  // every check has a size (delta N3: six had none, so their `max` was ignored and any size was excused); a check
+  // with no size is never excused by an exception that declares a max (fail closed)
+  const exc = spec.exceptions ?? []; const excused = (name, code, size) => excusedBy(exc, name, code, size);
   const bodies = frames.map((f) => bodyOf(f.img)); const da = (f) => f.draw_anchor ?? f.anchor;
   const rel = (b, f) => [b.centroid[0] - da(f)[0], b.centroid[1] - da(f)[1]];
   const heights = bodies.filter(Boolean).map((b) => b.height).sort((x, y) => x - y); const median = heights[Math.floor(heights.length / 2)] ?? 0;
@@ -68,30 +105,30 @@ export function validateClip(frames, spec = {}) {
     const add = (code, detail, size) => { const e = excused(f.name, code, size); if (e) ex.push({ code, detail, reason: e.reason, ...(e.max !== undefined ? { max: e.max } : {}) }); else problems.push({ code, detail }); };
     if (!b) { out.push({ name: f.name, residuals: null, problems: [{ code: 'empty', detail: 'no visible pixel' }], excused: [] }); return; }
     const dx = b.feet[0] - f.anchor[0]; const dy = b.feet[1] - f.anchor[1]; const axes = spec.anchor_axes ?? 'y';
-    if (Math.abs(dy) > tol || (axes === 'xy' && Math.abs(dx) > tol)) add('anchor', `the feet measured at (${b.feet[0].toFixed(1)}, ${b.feet[1]}) are ${axes === 'xy' ? `(${dx.toFixed(1)}, ${dy})` : dy} px from the ground anchor ${axes === 'xy' ? 'point' : 'line'} (${f.anchor.join(', ')}); tolerance ${tol}`);
+    if (Math.abs(dy) > tol || (axes === 'xy' && Math.abs(dx) > tol)) add('anchor', `the feet measured at (${b.feet[0].toFixed(1)}, ${b.feet[1]}) are ${axes === 'xy' ? `(${dx.toFixed(1)}, ${dy})` : dy} px from the ground anchor ${axes === 'xy' ? 'point' : 'line'} (${f.anchor.join(', ')}); tolerance ${tol}`, Math.max(Math.abs(dy), axes === 'xy' ? Math.abs(dx) : 0));
     if (median && Math.abs(b.height - median) > median * htol) add('scale', `body height ${b.height} px against the clip's ${median} (± ${Math.round(htol * 100)}%)`, Math.abs(b.height - median));
     // a turn: drawn the other way about the draw anchor, the feet land 2·|feet.x − anchor.x| away — the H-001 symptom
     // (a body standing off its root jumps at every turn). Limited by `turn_jump` (a game that blends its turns declares it)
     const turn = 2 * Math.abs(b.feet[0] - (f.draw_anchor ?? f.anchor)[0]);
     if (turn > (spec.turn_jump ?? 2 * tol)) add('turn', `a turn moves the feet ${turn.toFixed(1)} px (they stand ${(b.feet[0] - (f.draw_anchor ?? f.anchor)[0]).toFixed(1)} px off the draw anchor); allowed ${spec.turn_jump ?? 2 * tol}`, turn);
-    if (f.chest && !onBody(f.img, f.chest)) add('chest', `the chest annotation (${f.chest.join(', ')}) is not on the body`);
-    if (f.grip && !onBody(f.img, f.grip)) add('grip', `the grip annotation (${f.grip.join(', ')}) is not on the body`);
+    if (f.chest && !onBody(f.img, f.chest)) { const dd = distanceToBody(f.img, f.chest); add('chest', `the chest annotation (${f.chest.join(', ')}) is not on the body (${dd.toFixed(1)} px from it)`, dd); }
+    if (f.grip && !onBody(f.img, f.grip)) { const dd = distanceToBody(f.img, f.grip); add('grip', `the grip annotation (${f.grip.join(', ')}) is not on the body (${dd.toFixed(1)} px from it)`, dd); }
     let motion = null; let landmark = null;
     if (i > 0 && bodies[i - 1]) {
       const p = rel(bodies[i - 1], frames[i - 1]); const c = rel(b, f); motion = Math.hypot(c[0] - p[0], c[1] - p[1]);
       if (motion > bob) add('discontinuity', `the body jumps ${motion.toFixed(1)} px from ${frames[i - 1].name} (declared bob ${bob})`, motion);
-      if (spec.flicker !== undefined) { const d = frameDiff(frames[i - 1].img, f.img); if (d > spec.flicker) add('flicker', `${(d * 100).toFixed(1)}% of the pixels change from ${frames[i - 1].name} (a still clip allows ${(spec.flicker * 100).toFixed(1)}%)`); }
+      if (spec.flicker !== undefined) { const d = frameDiff(frames[i - 1].img, f.img); if (d > spec.flicker) add('flicker', `${(d * 100).toFixed(1)}% of the pixels change from ${frames[i - 1].name} (a still clip allows ${(spec.flicker * 100).toFixed(1)}%)`, d); }
     }
     if (f.chest && i > 0 && frames[i - 1].chest && spec.chest_drift !== undefined) {
       const a = [f.chest[0] - da(f)[0], f.chest[1] - da(f)[1]]; const q = frames[i - 1]; const pa = [q.chest[0] - da(q)[0], q.chest[1] - da(q)[1]];
-      const c = Math.hypot(a[0] - pa[0], a[1] - pa[1]); if (c > spec.chest_drift) add('chest_drift', `the chest moves ${c.toFixed(1)} px on screen from ${q.name} (allowed ${spec.chest_drift})`);
+      const c = Math.hypot(a[0] - pa[0], a[1] - pa[1]); if (c > spec.chest_drift) add('chest_drift', `the chest moves ${c.toFixed(1)} px on screen from ${q.name} (allowed ${spec.chest_drift})`, c);
     }
     if (f.chest && refIdx >= 0) {
       const r = locate(frames[refIdx].img, frames[refIdx].chest, f.img, f.chest, { half: 6, search: 14 });
       if (r) {
         const off = Math.hypot(r.point[0] - f.chest[0], r.point[1] - f.chest[1]); const confident = r.score >= 0.8;
         landmark = { located: r.point.map((v) => Number(v.toFixed(2))), score: r.score, off_by: Number(off.toFixed(2)), confirmed: confident ? off <= unc + 1 : null };
-        if (confident && off > unc + 1) add('annotation', `the pixels put the chest at (${landmark.located.join(', ')}), ${off.toFixed(1)} px from the annotation (uncertainty ${unc} + 1 px of measurement)`);
+        if (confident && off > unc + 1) add('annotation', `the pixels put the chest at (${landmark.located.join(', ')}), ${off.toFixed(1)} px from the annotation (uncertainty ${unc} + 1 px of measurement)`, off);
       }
     }
     out.push({ name: f.name, residuals: { feet: [Number(dx.toFixed(2)), dy], height: b.height, motion: motion === null ? null : Number(motion.toFixed(2)) }, measured: b, problems, excused: ex, landmark });

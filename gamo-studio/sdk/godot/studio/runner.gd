@@ -1818,6 +1818,15 @@ func _visuals(ft: Transform2D) -> Array:
 				"target": String(scene.get_path_to(target)) if target != null else null}
 		if not v.is_empty():
 			v["node"] = String(scene.get_path_to(n))
+			# drawn mirrored (Step 16 delta N1): a flip, or a transform whose x axis points left (a negative scale)
+			if n is Sprite2D or n is AnimatedSprite2D:
+				var fh: bool = (n as Sprite2D).flip_h if n is Sprite2D else (n as AnimatedSprite2D).flip_h
+				v["flip_h"] = fh
+				v["mirrored"] = fh != ((n as Node2D).get_global_transform_with_canvas().x.x < 0.0)
+			# a sprite animated by its region (Studio's previews, many games' sheets): the region it draws now (delta N4)
+			if n is Sprite2D and (n as Sprite2D).region_enabled:
+				var rr := (n as Sprite2D).region_rect
+				v["region_rect"] = [rr.position.x, rr.position.y, rr.size.x, rr.size.y]
 			if n is CanvasItem:
 				v["_key"] = _draw_key(n as CanvasItem, visited)
 				# a drawn sprite covers what was drawn before it, too

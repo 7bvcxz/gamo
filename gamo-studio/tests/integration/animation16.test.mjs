@@ -160,3 +160,31 @@ test('T-ANIM-SEAMS-STOP: a loop whose last frame jumps back and a transition who
   const sid = await session(); const pl = ok(await g.invoke('animation.play', { session: sid, project: REF, clip: 'intro', at: [320, 250] }));
   assert.equal(ok(await g.invoke('animation.stop', { session: sid, id: pl.id })).removed, 1); assert.equal(ok(await g.invoke('animation.stop', { session: sid, id: pl.id })).removed, 0);
 });
+
+test('T-ANIM-OBSERVE-MIRROR (delta N1, N2): the game\'s own asymmetric landmark drawn facing the other way — mirrored about its anchor it passes (its pixels are the clip\'s mirrored, its place the mirrored placement); flipped inside its cell it fails on placement alone', async () => {
+  const AUTH = { ceiling: ['read', 'capture', 'input', 'control', 'authoring', 'fixture'] };
+  const rev = ok(await g.invoke('content.get', { project: REF })).revision;
+  // the landmark becomes a flag on a pole (art facing right), its place the pole's foot (2, 12): an off-centre anchor
+  const tx = ok(await g.invoke('content.apply', { project: REF, changes: [{ path: '/landmark/asset', value: 'res://assets/flag.png' }, { path: '/landmark/anchor', value: [2, 12] }], expected_revision: rev, reason: 'the mirror test (Step 16 delta)' }, AUTH));
+  try {
+    ok(await g.invoke('animation.define', { project: REF, clip: 'flag', kind: 'idle', facing: 'right', facing_source: 'the flag points right in assets/flag.png', atlas: 'gamo-studio/reference/sandbox/assets/flag.png', overwrite: true,
+      frames: [{ rect: [0, 0, 12, 12], anchor: [2, 12], duration_ticks: 15 }, { rect: [12, 0, 12, 12], anchor: [2, 12], duration_ticks: 15 }],
+      spec: { anchor_tolerance: 1, bob: 0, height_tolerance: 1, turn_jump: 9, turn_reason: 'an opaque cell: its lowest band is the whole bottom row, not the pole' } }));
+    const sid = ok(await g.invoke('session.start', { project: REF, mode: 'step', include_dirty: true, runtime: 'native-rendered', viewport: '640x360', fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, AUTH)).session; live.add(sid);
+    const look = (ticks) => g.invoke('animation.observe', { session: sid, project: REF, clip: 'flag', node: 'Beacon', entity: 'beacon', ticks }).then(ok);
+    const plain = await look(20);
+    assert.equal(plain.ok, true, JSON.stringify(plain.frames.slice(0, 2))); assert.ok(plain.frames.every((f) => f.mirrored === false));
+    ok(await g.invoke('control.seed', { session: sid, rule: 'beacon_mirror', on: true }, AUTH));
+    const turned = await look(20);
+    assert.equal(turned.ok, true, `mirrored about its anchor it is the clip, drawn the other way: ${JSON.stringify(turned.frames.slice(0, 2))}`);
+    assert.ok(turned.frames.every((f) => f.mirrored === true && f.by_pixels === f.drawn), 'matched against the mirrored frames');
+    assert.ok(turned.frames.every((f) => f.placed && f.placed.residual <= 1.5));
+    ok(await g.invoke('control.seed', { session: sid, rule: 'beacon_mirror_cell', on: true }, AUTH));
+    const wrong = await look(20);
+    assert.deepEqual([wrong.ok, wrong.timing_ok, wrong.pixels_ok, wrong.placement_ok], [false, true, true, false], 'flipped inside its cell: the pixels and timing are right, the place is not');
+    assert.ok(wrong.frames.every((f) => Math.abs(f.placed.residual - 8) < 1), `the anchor jumped |12 − 2·2| = 8 px: ${wrong.frames[0].placed.residual}`);
+    await g.invoke('session.stop', { session: sid }); live.delete(sid);
+  } finally {
+    ok(await g.invoke('content.revert', { project: REF, transaction: tx.transaction, expected_revision: tx.new_revision }, AUTH));
+  }
+});

@@ -28,6 +28,24 @@ its adapter reports its draws (Step 27). A wrong facing declaration is caught on
 The tick-by-tick checks run at step speed; at 10x and 20x, the frames the screen shows are checked (game
 sprites through `observe --natural`).
 
+## Delta re-check (same reviewer, at `e8f8d7d7`)
+
+Report: `~/Workspace/gamo-studio-artifacts/step16/delta/DELTA.md` (SHA-256 `df0937046f5dd1a2cd1e31bf12d1a047eb46a1a522c907c580fb5a077f54d2c2`).
+- **Met:** findings 2, 6 and 8.
+- **Partly met:** findings 1 and 4, plus 3 and 7, which are stated limits.
+- New: N1 (medium-high), N2 and N3 (medium), N4 (low).
+- Verdict: **not met**.
+
+| Finding | Fix | Test |
+|---|---|---|
+| **N1** `observe` ignores mirroring | The runner reports `flip_h` and `mirrored` (a flip, or a negative x axis). `observe` matches against the mirrored frames and places by the mirrored anchor. The reference's landmark can now be an asymmetric flag (content `landmark.asset`, and the optional `landmark.anchor`, both data), drawn mirrored by the test controls `beacon_mirror` (about its anchor) and `beacon_mirror_cell` (inside its cell) | T-ANIM-OBSERVE-MIRROR (plain: ok; mirrored about the anchor: ok, every frame matched mirrored; flipped in the cell: timing and pixels ok, placement 8 px off) |
+| **N2** no negative placement test | the cell-rule case above | the same test fails when placement is forced to pass |
+| **N3** `max` bounded three checks | Every check has a size. The predicate `excusedBy` never excuses an unsized check under a max. | unit T-ANIM-EXCEPTION-SIZES (feet 12 texels off: not excused by 0.5, excused by 13; a grip off the body; the predicate directly) |
+| **N4** region-animated sprites read as frame 0 | The runner reports `region_rect`; `drawnFrameOf` matches it to the clip's frame rects | unit T-ANIM-REGION-FRAME |
+| Finding 4 rest: a wrong declared facing passes; Corn's turn jump of 70 is loose; the mirror control | Stated: facing is a declaration that pixels cannot verify in general, so it is recorded with its source for audit. Corn's 70 texels is Corn's own declared turn blend. Corn's own draw path is Step 27's (ANIMATION.md §4a) | — |
+
+Each fix was removed in turn and its test failed: 7 of 7 (`step16/delta/mutations_delta.txt`, with the fail-closed predicate rerun after it was exported). Runs: `step16/delta/fix16d_run1-2.log`.
+
 ## Appended: the reviewer's report (unedited)
 
 # Independent QA review: GAMO Studio Step 16 (#212), commit `8c0c796e`
@@ -143,3 +161,147 @@ The runner and `animation.mjs` mutations were reverted. The probe file was remov
 STEP 16 ACCEPTANCE NOT MET
 
 SHA-256 of the report file: `7f2d04687ac789f4ca21cef132f5aa5e57081dd61343c9b60e4c5e3e07fa897a` (archive `~/Workspace/gamo-studio-artifacts/step16/review/rev16-report.md`).
+
+## Appended: the delta re-check report (unedited)
+
+# Step 16 (#212) delta re-check at `e8f8d7d7` (corrections in `a33f064e`)
+
+The reviewer is the same independent agent that wrote the original report (`8c0c796e`); it did not write the corrections.
+
+## Setup
+
+**Worktree:** `wt/` at `e8f8d7d7`, with `node_modules` symlinked. The worktree has since been removed.
+
+**Environment:**
+- `GAMO_STUDIO_HOME=…/step16-delta/home`
+- `GAMO_STUDIO_TEST_TMP=…/step16-delta/tmp`
+
+Godot ran only through the gateway's sessions (`tools/dev/godot.sh` private homes). No user save folder was touched.
+
+**Load:** before every suite, `free -m` showed 10.0–10.9 GB available, swap 8191/8191 MB, load 2–4. The per-run records are in `logs/env-suite.txt` and `logs/mutations-env.txt`. No timing-sensitive test failed.
+
+**Logs:** all under `logs/`. The probes are `probe/probe.mjs` and `probe/probe2.mjs`. The mutation harness is `probe/mut.sh`; it restores the backed-up file after each run.
+
+## Suites (my runs)
+
+| Suite | Result |
+|---|---|
+| `tests/unit/animation16.test.mjs` | 4/4 |
+| `tests/integration/animation16.test.mjs` | 6/6 (RENDER-CORN, PHASE-GRIP, REFUSE, CLI, OBSERVE, SEAMS-STOP) |
+| `tests/unit/*.test.mjs` (all) | 159/159 |
+| `evidence14`, `evidence14r`, `asset15`, `asset15r` (integration; they share the runner's capture, visuals and preview code changed here) | 26/26 |
+
+The designer's full regression (`regress_e6263a12.log`: unit 159/159, integration 193/193) is at `e6263a12`. `e6263a12..e8f8d7d7` changes only four `architecture/*.md` files, so it carries over.
+
+Capture manifests from my integration run:
+
+| Capture | Limit | Residuals | Frames identified |
+|---|---|---|---|
+| Corn idle, left and right | 1.5 px | 0.5–1.0 | 12/12; `drawn_frame` = `phase` = `shown_by_pixels` at every tick |
+| Corn idle→walk (registered) | 1.5 px | — | 16/16 |
+| Corn walk | 1.5 px | — | 10/10 |
+| Strip, cell rule | — | 32 px | 10/10, fails on residual |
+
+Beacon `observe`:
+- Step speed: 40 ticks, ok.
+- Origin +3: timing fails.
+- Cyan texture: pixels −1 (distance 510).
+- 20x natural: ok.
+
+## Findings
+
+| # | Finding | Verdict | My evidence |
+|---|---|---|---|
+| 1 (high) | The game's own drawing was not under test | **PARTLY** | See 1a–1d below. |
+| 2 | Trace recomputed; null counted as a pass | **MET** | See 2 below. |
+| 3 | Chest fixture circular | **PARTLY** (stated, not fixed; non-blocking) | ANIMATION.md §6 now says the drift is the annotations'. The "registered: holds" assertion is still zero by algebra: `chest − (anchor + chest − canonical)`. It is now described accurately. |
+| 4 | H-001's real failures passed | **PARTLY** | See 4a–4e below. |
+| 5 | Exceptions excused any size | **PARTLY** | See 5 below. |
+| 6 | Seams untested | **MET** | Disabling `loop_seam` → T-ANIM-SEAMS-STOP **caught** ("looped, 52 → 40 px tall"). Disabling `transition_seam` → **caught**. `next` is exercised. |
+| 7 | Annotations relative only | **PARTLY** (stated in §6, not fixed; non-blocking) | No change in behaviour. My earlier probe (all four idle chests +6 texels → ok, "confirmed") still applies by construction (`animation.mjs:89`, template from the first annotated frame). |
+| 8 | Limit 2× spec; no stop; a tool disabled the checks | **MET** | See 8 below. |
+
+### 1. The game's own drawing
+
+**1a. What now exists.** `animation.observe` (`commands.mjs:253-315`) traces a game node's engine frame and pixels. It is tested on the reference game's `Beacon`: a 2-frame, 12×12, symmetric `AnimatedSprite2D`. It passes at step speed and at 20x, and fails on a 3-tick origin offset and on a wrong texture.
+
+**1b. Corn is still not under test.** ANIMATION.md §4a states this and defers it to Step 27. My probe A is unchanged: Corn idle with `rule: 'cell'` gives `ok: true`, residual 1/1.5. That is correct for a centred anchor; Corn's real H-001 rule is still not modelled.
+
+**1c. New: `observe` has no mirror semantics.**
+- `_visuals` reports no `flip_h` (`runner.gd:1794-1798`).
+- Pixels are compared against **unflipped** cells (`commands.mjs:290`).
+- The placement formula `p − draw_anchor` is the unmirrored one (`commands.mjs:301`).
+- Measured with `observe`'s own comparison (`probe2.mjs`): Corn `idle_0` drawn mirrored, correctly, scores **223.0**, against `MATCH_MAX` 24 (unmirrored: 3.0). A game's correctly mirrored sprite would therefore fail as "a sprite drawn from another texture" (`by_pixels: -1`).
+- The direction check of this step cannot be applied to any game's own drawing.
+- This is not stated in §4a.
+
+**1d. New: the placement check has no negative control.** Mutation `placementOk` → `true` (`commands.mjs:308`): T-ANIM-OBSERVE **passes** (NOT caught).
+
+### 2. The trace and null frames
+
+- `drawn_frame` is read from the region the sprite holds (`runner.gd:1622-1630`).
+- `phases_ok` requires `drawn_frame === phase`, and requires at least half the frames to be identified by pixels (`commands.mjs:240-241`).
+- Corn now identifies 12/12, 16/16 and 10/10.
+- My lag mutation (the runner draws the previous tick's frame) is now **caught** on Corn idle left ("idle left … phases false"); before the corrections it passed.
+- Caveat (informational): the reference renders are drawn by the same runner path. Pixel identification and `facing_by_pixels` prove "live = still", not that the placement is right. The cell-rule capture is identified 10/10 with facing `asked`, and fails only on its 32 px residual. Placement rests on the residual against the JS model and on the silhouette, as before.
+
+### 4. H-001's real failures
+
+**4a. Fixed for anchored clips.** A strip misregistered +20 px in every frame now fails `validate` with `turn` on all four frames (probe F1). Removing the turn check → unit T-ANIM-BAD **caught**.
+
+**4b. Capture still passes the same strip.** Probe F2: ok, residual 0. The turn check lives only in `validate`. That is acceptable only if `validate` is the gate.
+
+**4c. A wrong declared facing still passes.** Probe H: Corn idle declared `facing: right`, `facing_source: "probe: a wrong declaration with a plausible-looking source"`. `define` accepts it, and the capture facing right gives **`ok: true`** (silhouette `same`, references `asked`). This is stated as the owner's to catch. `facing_source` is unchecked free text.
+
+**4d. Corn's declared `turn_jump` 70 makes the check loose for Corn.** Probe G: Corn idle and walk re-anchored at x 88 or 108, which is 20 and 40 texels, or 10 and 20 game px, off the manifest's 128. Both still pass `validate`. Only x ≥ 131 is caught (walk `turn`). The check can only see uniform misregistration in clips whose feet sit on their anchor.
+
+**4e. Studio's mirror control on Corn is unchanged.** See 1b.
+
+### 5. Exception sizes
+
+**Fixed for three checks.** `max` is required by the command schema: an exception without it is refused with E_SCHEMA (probe E3). A 30 px jump with an exception of `max: 2` now fails (E1). Removing the bound → T-ANIM-BAD **caught**.
+
+**Not fixed for the other six.** `add()` passes a size only for `scale`, `turn` and `discontinuity`. For `anchor`, `flicker`, `chest`, `grip`, `chest_drift` and `annotation` the size is `undefined`, and `excused()` then ignores `max` (`animation.mjs:59`; call sites `:71, :77, :78, :83, :87, :94`). Probe E2, through `animation.define`/`validate`: every frame's feet sit 12 texels off the declared ground line, excused by `anchor` exceptions with `max: 0.5` ("a tiny 0.5 px sink"). Result: **`ok: true`**, 4 excused. ANIMATION.md §2's promise ("only up to `max`") is false for six of nine checks.
+
+### 8. Limit, stop and tool
+
+- The limit is `anchor_tolerance·scale·stretch + 0.5` = 1.5 px for Corn (`commands.mjs:236`).
+- Mutation runner +2 px → **caught** (idle left 1.75 > 1.5); before the corrections it passed one facing. Runner +1 px still passes; that is Corn's own 1-game-px spec, so this is acceptable.
+- `animation.stop` by id, and a capture removing only its own clips, are tested (SEAMS-STOP).
+- With the tool, the frame and facing are asserted from the references (PHASE-GRIP).
+
+## New findings in the corrections
+
+| Id | Severity | Finding |
+|---|---|---|
+| N1 | medium-high | `observe` ignores mirroring (1c). A correctly mirrored game sprite fails on its pixels (223 vs 24), and its placement would be computed unmirrored. This is the direction half of the step, on the game's own drawing. |
+| N2 | medium | `observe`'s placement check is never shown to fail (1d). Every gate needs a negative control (Step-00 contract). |
+| N3 | medium | `max` is ignored for six checks (5). The correction is claimed in the Resolution table but holds only for `discontinuity`, `scale` and `turn`. |
+| N4 | low | `observe` reads a `Sprite2D`'s `frame` (`runner.gd:1798`, the hframes/vframes index). A region-animated `Sprite2D` (how Studio's own preview animates) always reports 0, so `observe`'s timing check cannot follow it. Not stated. |
+
+## Acceptance items, re-assessed
+
+| Item | Verdict |
+|---|---|
+| A misregistered or mirrored sprite fails | **PARTLY**. Studio-drawn clips are now covered for uniform misregistration (anchored feet). A wrong facing passes (stated). A mirrored **game** sprite cannot be judged (N1). Corn's own placement is not under test (stated, Step 27). |
+| A good reference passes limits derived from its spec | **MET**: 1.5 px = 1 game px + 0.5, and a 2 px drift is caught. |
+| Tool grip correct | **MET** (synthetic tool, both facings, frame and facing identified with the tool). |
+| Exact time phases | **MET**. Strip pixels at every tick; Corn 100 % identified by its region and pixels; `observe` at 20x on Beacon. |
+| Corn chest-anchor negative fixture | **PARTLY**: from the annotations, now stated as such. |
+| UI/CLI data parity | **PARTLY**, unchanged. CLI = registry is tested for list, inspect and validate only; there is no UI ("Web Editor (Step 23)", ANIMATION.md:131). |
+
+## Did the corrections break anything?
+
+Nothing I ran broke: unit 159/159, Step 16 integration 6/6, and evidence and asset integration 26/26. Every mutation and probe was reverted. `git status` of the worktree was clean except for the `node_modules` symlink before removal.
+
+## What would make it MET
+
+1. **N1:** `observe` traces `flip_h` (and an offset or scale sign) and compares pixels against the mirrored cell when the sprite is flipped. Placement uses the mirrored formula. Add a test with a flipped game sprite, correct (passes) and placed by a wrong rule (fails).
+2. **N2:** a negative placement fixture for `observe`, such as an entity reported one cell off, that must fail.
+3. **N3:** pass a size for every excusable check, or refuse `max` where no size exists. Add a test in which an `anchor` exception smaller than the offset fails.
+
+Corn's own draw path (Step 27) can stay deferred, since it is stated, if the owner accepts that deferral for #212.
+
+NOT MET
+
+SHA-256 of the report file: `df0937046f5dd1a2cd1e31bf12d1a047eb46a1a522c907c580fb5a077f54d2c2` (archive `~/Workspace/gamo-studio-artifacts/step16/delta/DELTA.md`).

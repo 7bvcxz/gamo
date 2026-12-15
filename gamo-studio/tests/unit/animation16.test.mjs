@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { decodePng, blank, fill } from '../../src/core/png.mjs';
 import { crop } from '../../src/core/assets.mjs';
-import { bodyOf, validateClip, phaseAt, placement, columnProfile, facing, locate } from '../../src/core/animation.mjs';
+import { bodyOf, validateClip, phaseAt, placement, columnProfile, facing, locate, drawnFrameOf, mirrorImage, excusedBy } from '../../src/core/animation.mjs';
 import { REPO_ROOT } from '../../src/core/paths.mjs';
 
 const C = path.join(REPO_ROOT, 'quadrillion-corn', 'assets', 'art');
@@ -96,4 +96,33 @@ test('T-ANIM-PHASE-MIRROR: phases are exact from ticks (loop and one-shot); a mi
   assert.equal(facing(columnProfile(cell, b.content), src).facing, 'same'); assert.equal(facing(columnProfile(mirrored, mb.content), src).facing, 'mirrored');
   const found = locate(cell, [16, 30], crop(strip({ shift: { cell: 0, x: 3 } }), [0, 0, 64, 64]), [16, 30], { half: 4, search: 8 });
   assert.ok(Math.abs(found.point[0] - 19) < 0.6 && Math.abs(found.point[1] - 30) < 0.6, `a landmark found 3 px over: ${found.point}`);
+});
+
+test('T-ANIM-EXCEPTION-SIZES (delta N3): every excusable check has a size, so an exception\'s max bounds it — feet 12 texels off are not excused by max 0.5 but are by max 13; a grip off the body likewise', () => {
+  const f = frames(strip());
+  // every frame's feet 12 texels above its anchor line
+  const off = f.map((x) => ({ ...x, anchor: [x.anchor[0], x.anchor[1] + 12] }));
+  const ex = (max) => ({ bob: 4, height_tolerance: 0.2, exceptions: off.map((x) => ({ frame: x.name, check: 'anchor', reason: 'a probe', max })) });
+  const tight = validateClip(off, ex(0.5));
+  assert.ok(tight.frames.every((x) => x.problems.some((p) => p.code === 'anchor')), 'max 0.5 does not excuse 12 texels');
+  const wide = validateClip(off, ex(13));
+  assert.ok(wide.frames.every((x) => !x.problems.some((p) => p.code === 'anchor') && x.excused.some((e) => e.code === 'anchor')), 'max 13 does, and says so');
+  // a grip annotation far off the body: its size is its distance to the body
+  const g = f.map((x) => ({ ...x, grip: [1, 1] }));
+  const gx = (max) => validateClip(g, { bob: 4, height_tolerance: 0.2, exceptions: g.map((x) => ({ frame: x.name, check: 'grip', reason: 'a probe', max })) });
+  assert.ok(gx(0.5).frames.every((x) => x.problems.some((p) => p.code === 'grip')));
+  assert.ok(gx(200).frames.every((x) => !x.problems.some((p) => p.code === 'grip')));
+  // fail closed: a check that has no size is never excused by an exception with a max
+  const e = [{ frame: 'f0', check: 'anything', reason: 'a probe', max: 1 }];
+  assert.equal(excusedBy(e, 'f0', 'anything', undefined), undefined); assert.equal(excusedBy(e, 'f0', 'anything', NaN), undefined);
+  assert.equal(excusedBy(e, 'f0', 'anything', 0.5), e[0]); assert.equal(excusedBy(e, 'f0', 'anything', 2), undefined);
+});
+
+test('T-ANIM-REGION-FRAME (delta N4): a sprite animated by its region is read by the region it draws, not its frame index (always 0); an AnimatedSprite2D by its frame; a region of no frame is -1; a mirrored image is the image mirrored', () => {
+  const clip = [{ rect: [0, 0, 12, 12] }, { rect: [12, 0, 12, 12] }];
+  assert.equal(drawnFrameOf({ kind: 'sprite', frame: 0, region_rect: [12, 0, 12, 12] }, clip), 1);
+  assert.equal(drawnFrameOf({ kind: 'animated_sprite', frame: 1 }, clip), 1);
+  assert.equal(drawnFrameOf({ kind: 'sprite', frame: 0, region_rect: [24, 0, 12, 12] }, clip), -1);
+  const img = blank(3, 1, [0, 0, 0, 255]); fill(img, { x: 0, y: 0, w: 1, h: 1 }, [255, 0, 0, 255]);
+  const m = mirrorImage(img); assert.deepEqual([...m.px.subarray(8, 12)], [255, 0, 0, 255]); assert.deepEqual([...m.px.subarray(0, 4)], [0, 0, 0, 255]);
 });

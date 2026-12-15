@@ -17,7 +17,7 @@ import { decodePng, encodePng } from '../../core/png.mjs';
 import { crop } from '../../core/assets.mjs';
 import { describeArtifact } from '../../core/artifacts.mjs';
 import { checkBudget, contactSheet, findFfmpeg, VIDEO_CODECS } from '../../core/evidence.mjs';
-import { bodyOf, validateClip, phaseAt, columnProfile, facing } from '../../core/animation.mjs';
+import { bodyOf, validateClip, phaseAt, columnProfile, facing, mirrorImage, drawnFrameOf } from '../../core/animation.mjs';
 import { studioHome } from '../../workspace/home.mjs';
 
 const homeOf = (ctx) => ctx.home ?? studioHome();
@@ -277,17 +277,20 @@ export function register(reg) {
       }
     }
     const durations = c.frames.map((f) => f.duration_ticks); const origin = inp.origin_tick ?? 0; const frames = [];
-    const cellsImg = c.frames.map((f) => crop(img, f.rect));
+    const cellsImg = c.frames.map((f) => crop(img, f.rect)); const cellsMirrored = cellsImg.map(mirrorImage);
     for (const { f, entity } of shots) {
       if (f.failed) { frames.push({ tick: f.tick, failed: true }); continue; }
       const v = (f.visuals ?? []).find((x) => x.node === inp.node);
       const k = phaseAt(Number(f.tick), origin, durations, c.loop);
+      // drawn facing the other way (a flip, or a negative scale): its pixels are the clip's mirrored, and it is placed
+      // mirrored about its anchor (Step 16 delta N1: a mirrored game sprite scored as another texture)
+      const mirrored = !!v?.mirrored;
       if (!v || !v.rect) { frames.push({ tick: f.tick, phase: k, drawn: null, problem: `the game drew no ${inp.node}` }); continue; }
       const pic = decodePng(fs.readFileSync(path.join(runDir, f.path)));
       // the pixels inside the rect the engine drew the sprite in, matched against every frame of the clip (scaled to it)
       const r = v.rect.map((x) => Math.round(x)); const x0 = Math.max(0, r[0]); const y0 = Math.max(0, r[1]);
       const inside = crop(pic, [x0, y0, Math.max(1, Math.min(r[2], pic.w - x0)), Math.max(1, Math.min(r[3], pic.h - y0))]);
-      const d = cellsImg.map((ci, j) => ({ j, d: sadScaled(inside, ci) })).sort((a, b) => a.d - b.d);
+      const d = (mirrored ? cellsMirrored : cellsImg).map((ci, j) => ({ j, d: sadScaled(inside, ci) })).sort((a, b) => a.d - b.d);
       // the nearest frame is only an answer when it really matches (mean RGB difference ≤ MATCH_MAX): a sprite drawn from
       // another texture matches no frame (-1), never the least bad one
       // a frame where something drawn later covers the sprite (the capture's covered_by) is no evidence of its pixels:
@@ -298,10 +301,13 @@ export function register(reg) {
       if (entity) {
         // where the clip says the cell is drawn: the entity's world position minus the frame's draw anchor, through the frame's transform
         const fr = c.frames[k]; const m = f.world_to_image; const p = { x: m[0] * entity.x + m[2] * entity.y + m[4], y: m[1] * entity.x + m[3] * entity.y + m[5] };
-        const want = [p.x - fr.draw_anchor[0] * m[0], p.y - fr.draw_anchor[1] * m[3]];
+        // mirrored about the anchor, the cell's left edge is (width − anchor x) left of the place (the anchor rule); a sprite
+        // flipped inside its cell (the cell rule) lands |width − 2·anchor x| away and fails here
+        const ax = mirrored ? fr.rect[2] - fr.draw_anchor[0] : fr.draw_anchor[0];
+        const want = [p.x - ax * m[0], p.y - fr.draw_anchor[1] * m[3]];
         placed = { drawn: [v.rect[0], v.rect[1]], expected: want.map((x) => Number(x.toFixed(2))), residual: Number(Math.hypot(v.rect[0] - want[0], v.rect[1] - want[1]).toFixed(2)) };
       }
-      frames.push({ tick: f.tick, phase: k, drawn: v.frame, by_pixels: byPixels, pixel_distance: Number(d[0].d.toFixed(2)), texture: v.texture, rect: v.rect, placed, covered, covered_by: v.covered_by });
+      frames.push({ tick: f.tick, phase: k, drawn: drawnFrameOf(v, c.frames), mirrored, by_pixels: byPixels, pixel_distance: Number(d[0].d.toFixed(2)), texture: v.texture, rect: v.rect, placed, covered, covered_by: v.covered_by });
     }
     const seen = frames.filter((x) => !x.failed && x.drawn !== null);
     const timingOk = seen.length > 0 && seen.every((x) => x.drawn === x.phase); const pixelsOk = seen.every((x) => x.by_pixels === null || x.by_pixels === x.drawn) && seen.filter((x) => x.by_pixels !== null).length >= Math.ceil(seen.length / 2);

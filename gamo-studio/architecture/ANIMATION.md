@@ -38,7 +38,11 @@ the clip is defined again.
 | `annotation` | The chest **found in the pixels**: the first annotated frame's patch, matched by normalised cross-correlation with a sub-pixel peak. | A confident match (score ≥ 0.8) is more than `annotation_uncertainty` + 1 px from the annotation. Weaker matches are reported with `confirmed: null`, never as passes. |
 
 An intentional pose or an occlusion is excused only by an **exception** `{frame, check, reason, max}`,
-and only up to `max`: a 2 px lean does not excuse a 30 px jump. The reason appears in every report, under
+and only up to `max`: a 2 px lean does not excuse a 30 px jump. Every check has a size for `max` to bound:
+the anchor offset, the height difference, the turn, the motion, the flicker share, the chest drift, the
+annotation distance, and for a chest or grip off the body its distance to the body. An exception with a
+`max` never excuses a check that has no size (fail closed; delta N3: six checks had none, so their `max` was
+ignored). The reason appears in every report, under
 `excused`. Nothing is excused silently.
 
 Corn, read-only (T-ANIM-CORN): idle and walk pass at Corn's own limits. Those are feet within 2 texels
@@ -106,6 +110,15 @@ from. Tick by tick, with the clock still between frames, it checks four things:
   frame where something drawn later covers the sprite is reported (`covered`), not judged.
 - **Place:** the drawn rect's corner is where the game's entity position minus the frame's draw anchor puts
   it.
+- **Mirrored:** a sprite drawn facing the other way (`flip_h`, or a transform whose x axis points left) is
+  reported per frame (`mirrored`). Its pixels are matched against the clip's frames mirrored, and its place
+  is the mirrored placement: about the anchor, so the cell's left edge is (width − anchor x) left of the
+  entity. A sprite flipped inside its cell lands |width − 2·anchor x| off and fails on placement alone. That
+  is the H-001 symptom in a game's own drawing (delta N1, N2; T-ANIM-OBSERVE-MIRROR: the reference's flag
+  landmark, anchored at its pole's foot (2, 12), mirrored about its anchor passes; flipped in its cell it is
+  8 px off).
+- **A sprite animated by its region** (a sheet drawn through `region_rect`, as Studio's previews are)
+  reports frame 0 whatever it draws. Its frame is the clip frame whose rect is the region (delta N4).
 - **At speed:** with `natural`, the frames the screen shows at 10x or 20x are checked for timing and pixels
   (T-ANIM-OBSERVE at 20x: a frame every 20 ticks, timing kept).
 

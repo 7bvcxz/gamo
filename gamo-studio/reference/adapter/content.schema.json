@@ -94,7 +94,9 @@
           "properties": {
             "id": { "type": "string", "pattern": "^[a-z0-9-]+$", "x-role": "id" },
             "asset": { "type": "string", "x-role": "asset", "x-asset": { "ext": ".png" } },
-            "frames": { "type": "integer", "minimum": 1, "maximum": 2, "x-role": "balance", "x-unit": "frames" }
+            "frames": { "type": "integer", "minimum": 1, "maximum": 2, "x-role": "balance", "x-unit": "frames" },
+            "anchor": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 0, "maximum": 12 }, "x-role": "area", "x-unit": "px",
+              "description": "the texel of the 12x12 cell drawn on the landmark's place (default its centre, 6, 6)" }
           }
         }
       },
