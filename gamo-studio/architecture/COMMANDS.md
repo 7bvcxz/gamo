@@ -1793,6 +1793,71 @@ Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_CANCELLED`, `E
 gstudio time.step <session> --ticks 1
 ```
 
+## timescale
+
+### `timescale.inspect` (v1.0.0)
+
+A suite in full, checked against its route (the program ticks and probes inside the route's fixed length), with what each cell will measure.
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--suite` | string | yes |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+
+### `timescale.list` (v1.0.0)
+
+The time-equivalence suites of a project (its adapter's, then the Studio home's): id, title, cells, faults, release claims, whether each is valid.
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+
+```
+gstudio timescale.list --project gamo-studio-reference-sandbox
+```
+
+### `timescale.report` (v1.0.0)
+
+A past time-equivalence report: one by its run id, or a suite's newest.
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--run` | string |  |  |
+| `--suite` | string |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+
+### `timescale.run` (v1.0.0)
+
+Run a time-equivalence suite: record its route, play it in every cell, compare tick by tick and by whole state, run its faults, decide its release claims, write a measured report.
+
+side effect **control** · timeout 3600000 ms · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--suite` | string | yes |  |
+| `--cells` | array |  | only these cells (default: all) |
+| `--faults` | boolean |  | run the suite's faults |
+| `--include-dirty` | boolean |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_PERMISSION`, `E_SESSION`, `E_RUNTIME`, `E_CHECK_FAILED`.
+
+```
+gstudio timescale.run --project gamo-studio-reference-sandbox --suite reference-matrix --allow fixture
+```
+
 ## workspace
 
 ### `workspace.inventory` (v1.0.0)

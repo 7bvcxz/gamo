@@ -451,5 +451,17 @@ restores its bytes.
 | unit T-SCN-REPEATABLE / FORMAT-DELTA | `repeatable` false on another hash, tick or verdict; inputs at or before a checkpoint start; `..` save paths; a not-JSON save; an end field | a repetition called repeatable, or a misleading verdict |
 | unit T-SCN-FORMAT / PROVENANCE / CHECKS | the library valid and complete; broken scenarios refused with the reason; every label and `earned`; every kind of check | — |
 
+## Step 19 — Time equivalence: the accelerated test matrix
+
+Run: `node --test --test-concurrency=1 tests/integration/timescale19.test.mjs` (about five minutes: it plays the
+1,210-tick route in the baseline, 16 cells and 7 fault plays) and `node --test tests/unit/timescale19.test.mjs`. Normative:
+`architecture/TIME_EQUIVALENCE.md`. Reports and logs: `~/Workspace/gamo-studio-artifacts/step19/`.
+
+| Test | Protects | Fails when |
+|---|---|---|
+| T-TS-MATRIX | the reference matrix: each cell is equal to the stepped baseline tick by tick, in event order, and in whole state and presentation at the probes. The cells: headless step, 1x, 10x, 20x and max; speed changes and a pause; an overload; one slow core; a save at 20x resumed rendered at 10x; rendered at 1x and 20x (at 60 Hz, and every iteration); changing draw rates; a visual phase; the Web stepped and at 20x. Nothing is dropped, every dimension is exercised, the faulty timer, faulty RNG and a skipped tick each diverge with their attribution, the advertised claims pass, and the Web and every-iteration limitations are measured. The report carries the host, the hashes and every measurement | a cell differs or drops a tick; a fault passes as equal; a claimed speed is not measured or falls short; a limitation is claimed |
+| T-TS-CLI | `timescale.list` and `timescale.inspect` through the CLI; a run that seeds fixture controls refused without `--allow fixture`, no session started | the CLI disagrees with the registry; a fixture seeded without permission |
+| unit T-TS-SUITE / WALL / ATTRIBUTE / EXERCISED / DROPPED / RELEASE | the suite format and meaning (unknown cells, faults and dimensions; program order; steps and probes past the route; capture headless; Web limits); every per-tick path canonical, never wall or presentation; attribution by values, field, event, whole state and presentation; an unmoved dimension not exercised; dropped ticks counted; release verdicts (unequal, dropped, slow, unmeasured, not run, error; limitations) | a suite that cannot run validates; wall time compared as state; a claim passed without its measurement |
+
 ## Not yet built
 Steps 19 onward. See `architecture/ROADMAP.md`.

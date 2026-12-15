@@ -668,6 +668,23 @@
           "type": "string"
         }
       }
+    },
+    "timescale": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dir"
+      ],
+      "description": "Step 19: the game's time-equivalence suites (a folder of suite JSON files beside the adapter)",
+      "properties": {
+        "dir": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*$"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
     }
   }
 }

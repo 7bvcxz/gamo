@@ -1,0 +1,232 @@
+{
+  "format": "gamo-scenario",
+  "format_version": 1,
+  "id": "equivalence-route",
+  "title": "The time-equivalence route (Step 19): level 1's coins and exit, a shot, level 2's menu, dashes against the cooldown, two autosaves and the RNG's sparkles over 1,210 ticks",
+  "tags": [
+    "timescale",
+    "equivalence"
+  ],
+  "kind": "play",
+  "start": {
+    "fresh": true
+  },
+  "session": {
+    "mode": "step",
+    "runtime": "native-headless"
+  },
+  "preconditions": [
+    {
+      "path": "level",
+      "op": "==",
+      "value": 1
+    }
+  ],
+  "fixtures": [],
+  "artifacts": {
+    "replay": "on_failure",
+    "checkpoint_on_failure": true,
+    "screenshot_on_failure": false
+  },
+  "inputs": [
+    {
+      "tick": 1,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 47
+    },
+    {
+      "tick": 20,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 48,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 27
+    },
+    {
+      "tick": 75,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 54
+    },
+    {
+      "tick": 129,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 80
+    },
+    {
+      "tick": 209,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 54
+    },
+    {
+      "tick": 263,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 27
+    },
+    {
+      "tick": 290,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 54
+    },
+    {
+      "tick": 349,
+      "action": "menu",
+      "kind": "tap"
+    },
+    {
+      "tick": 350,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 20
+    },
+    {
+      "tick": 370,
+      "action": "menu",
+      "kind": "tap"
+    },
+    {
+      "tick": 374,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 40
+    },
+    {
+      "tick": 376,
+      "action": "dash",
+      "kind": "tap"
+    },
+    {
+      "tick": 386,
+      "action": "dash",
+      "kind": "tap"
+    },
+    {
+      "tick": 405,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 30
+    },
+    {
+      "tick": 440,
+      "action": "dash",
+      "kind": "tap"
+    },
+    {
+      "tick": 450,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 470,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 500,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 60
+    },
+    {
+      "tick": 560,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 40
+    },
+    {
+      "tick": 600,
+      "action": "dash",
+      "kind": "tap"
+    },
+    {
+      "tick": 610,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 100
+    },
+    {
+      "tick": 720,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 800,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 40
+    },
+    {
+      "tick": 850,
+      "action": "dash",
+      "kind": "tap"
+    },
+    {
+      "tick": 900,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 120
+    },
+    {
+      "tick": 1030,
+      "action": "fire",
+      "kind": "tap"
+    },
+    {
+      "tick": 1050,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 60
+    },
+    {
+      "tick": 1150,
+      "action": "dash",
+      "kind": "tap"
+    },
+    {
+      "tick": 1160,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 40
+    }
+  ],
+  "end": {
+    "until": {
+      "path": "tick",
+      "op": ">=",
+      "value": 1210
+    },
+    "max_ticks": 1210,
+    "wall_deadline_ms": 120000,
+    "stall_ms": 30000
+  },
+  "assertions": [
+    {
+      "at": "end",
+      "path": "level",
+      "op": "==",
+      "value": 2
+    },
+    {
+      "at": "end",
+      "path": "autosaves",
+      "op": "==",
+      "value": 2
+    },
+    {
+      "event": "dash",
+      "min": 4
+    },
+    {
+      "event": "sparkle",
+      "min": 1
+    }
+  ]
+}

@@ -1,0 +1,418 @@
+{
+  "format": "gamo-timescale-suite",
+  "format_version": 1,
+  "id": "reference-matrix",
+  "title": "The reference's time-equivalence matrix: one 1,210-tick legal route at step, 1x, 10x, 20x and max, headless, rendered and on the Web, through speed changes, pauses, load, draw rates, one slow core, a save and resume and a visual phase",
+  "route": {
+    "scenario": "equivalence-route"
+  },
+  "probes": [
+    360,
+    600,
+    900
+  ],
+  "dimensions": {
+    "clock": {
+      "paths": [
+        "tick"
+      ],
+      "note": "the game's own tick: a tick the scheduler counted and the game did not run shows here"
+    },
+    "resources": {
+      "paths": [
+        "coins",
+        "coins_total"
+      ],
+      "events": [
+        "coin",
+        "wallet_full"
+      ],
+      "note": "items picked up and counted"
+    },
+    "rng": {
+      "paths": [
+        "sparkles"
+      ],
+      "events": [
+        "sparkle"
+      ],
+      "whole": [
+        "game.rng_state",
+        "game.rng_seed"
+      ],
+      "note": "the seeded RNG: its draws (sparkles every 60 ticks) and its state, which the state hash does not cover"
+    },
+    "physics": {
+      "paths": [
+        "player.x",
+        "player.y",
+        "player.vx",
+        "player.vy",
+        "bullets",
+        "hits",
+        "shots"
+      ],
+      "events": [
+        "hit",
+        "fire"
+      ],
+      "note": "motion, walls and the projectile's hit"
+    },
+    "cooldown": {
+      "paths": [
+        "player.cooldown",
+        "player.dash_left",
+        "player.dashes"
+      ],
+      "events": [
+        "dash"
+      ],
+      "note": "the dash cooldown, counted in game ticks"
+    },
+    "background": {
+      "paths": [
+        "autosaves",
+        "saves"
+      ],
+      "whole": [
+        "files"
+      ],
+      "note": "the autosave every 600 ticks and the file it writes"
+    },
+    "scene": {
+      "paths": [
+        "level",
+        "changing",
+        "menu_open"
+      ],
+      "events": [
+        "exit",
+        "menu"
+      ],
+      "note": "the level change (a background load) and the modal menu"
+    },
+    "animation_phase": {
+      "presentation": [
+        "beacon.frame",
+        "beacon.x",
+        "notice_left"
+      ],
+      "note": "presentation drawn from the tick: compared at the probes"
+    },
+    "ordering": {
+      "events": [
+        "coin",
+        "dash",
+        "exit",
+        "fire",
+        "hit",
+        "menu",
+        "sparkle",
+        "wallet_full"
+      ],
+      "note": "every event in (tick, sequence) order"
+    }
+  },
+  "baseline": {
+    "runtime": "native-headless",
+    "mode": "step"
+  },
+  "cells": [
+    {
+      "id": "h-step",
+      "why": "the baseline's own cell again: a repetition",
+      "runtime": "native-headless",
+      "mode": "step"
+    },
+    {
+      "id": "h-1x",
+      "why": "real time",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "1"
+    },
+    {
+      "id": "h-10x",
+      "why": "ten times real time",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "10"
+    },
+    {
+      "id": "h-20x",
+      "why": "twenty times real time",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "20"
+    },
+    {
+      "id": "h-max",
+      "why": "as fast as the engine runs",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "max"
+    },
+    {
+      "id": "h-transitions",
+      "why": "speed changes mid-action (around the autosave and a dash), a pause, back to 1x and to 20x",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "1",
+      "program": [
+        {
+          "at": 300,
+          "speed": "20"
+        },
+        {
+          "at": 590,
+          "speed": "10"
+        },
+        {
+          "at": 602,
+          "pause_ms": 1500
+        },
+        {
+          "at": 700,
+          "speed": "1"
+        },
+        {
+          "at": 760,
+          "speed": "20"
+        },
+        {
+          "at": 1000,
+          "mode": "step"
+        }
+      ]
+    },
+    {
+      "id": "h-overload",
+      "why": "lag overload at 20x: 25 ms a tick from 400 to 520 (at most 40 ticks a second): degrade, nothing dropped",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "20",
+      "program": [
+        {
+          "at": 400,
+          "load_ms": 25
+        },
+        {
+          "at": 520,
+          "load_ms": 0
+        }
+      ]
+    },
+    {
+      "id": "h-lowcpu",
+      "why": "low CPU: the session's process pinned to one core at the lowest priority, at 20x",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "20",
+      "cpu": "one-core-lowest-priority"
+    },
+    {
+      "id": "h-save-resume",
+      "why": "a checkpoint saved at 20x at the autosave tick and resumed in a new rendered session at 10x",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "20",
+      "program": [
+        {
+          "at": 600,
+          "save_resume": {
+            "runtime": "native-rendered",
+            "mode": "engine-fixed-step",
+            "speed": "10",
+            "viewport": "640x360"
+          }
+        }
+      ]
+    },
+    {
+      "id": "r-1x",
+      "why": "rendered, real time",
+      "runtime": "native-rendered",
+      "mode": "engine-fixed-step",
+      "speed": "1",
+      "viewport": "640x360"
+    },
+    {
+      "id": "r-20x",
+      "why": "rendered at 20x, drawing at 60 Hz (the display's rate): every tick simulated, a frame drawn every 1/60 s",
+      "runtime": "native-rendered",
+      "mode": "engine-fixed-step",
+      "speed": "20",
+      "viewport": "640x360",
+      "draw_hz": 60
+    },
+    {
+      "id": "r-20x-every",
+      "why": "rendered at 20x drawing every iteration (1,200 frames a second): host-bound, measured",
+      "runtime": "native-rendered",
+      "mode": "engine-fixed-step",
+      "speed": "20",
+      "viewport": "640x360",
+      "draw_hz": 0
+    },
+    {
+      "id": "r-20x-fps",
+      "why": "rendered at 20x while the draw rate changes: every iteration, 60, 10, back to every iteration",
+      "runtime": "native-rendered",
+      "mode": "engine-fixed-step",
+      "speed": "20",
+      "viewport": "640x360",
+      "program": [
+        {
+          "at": 300,
+          "draw_hz": 60
+        },
+        {
+          "at": 600,
+          "draw_hz": 10
+        },
+        {
+          "at": 900,
+          "draw_hz": 0
+        }
+      ]
+    },
+    {
+      "id": "r-visual",
+      "why": "a slow visual phase inside a fast run: 20x, then 1x for 10 captured frames at 430 (each a new tick, before a dash at 440), then 20x",
+      "runtime": "native-rendered",
+      "mode": "engine-fixed-step",
+      "speed": "20",
+      "viewport": "640x360",
+      "program": [
+        {
+          "at": 430,
+          "capture_frames": 10
+        }
+      ]
+    },
+    {
+      "id": "w-step",
+      "why": "the Web build, stepped (exact ticks)",
+      "runtime": "web",
+      "mode": "step"
+    },
+    {
+      "id": "w-20x",
+      "why": "the Web build asked for 20x: frame-bound, measured",
+      "runtime": "web",
+      "mode": "engine-fixed-step",
+      "speed": "20"
+    }
+  ],
+  "faults": [
+    {
+      "id": "faulty-timer",
+      "control": "wall_timer",
+      "cells": [
+        "h-1x",
+        "h-20x"
+      ],
+      "dimension": "cooldown",
+      "why": "a cooldown measured with the real clock lasts a different number of ticks at every speed"
+    },
+    {
+      "id": "faulty-rng",
+      "control": "wall_rng",
+      "cells": [
+        "h-1x",
+        "h-20x"
+      ],
+      "dimension": "rng",
+      "why": "an RNG drawn per slice of wall time draws a different number of times at every speed"
+    },
+    {
+      "id": "skipped-tick",
+      "control": "skip_tick",
+      "tick": 500,
+      "against": "baseline",
+      "cells": [
+        "h-20x"
+      ],
+      "dimension": "clock",
+      "why": "a tick the scheduler counts and the game does not run (a dropped QA tick) must never pass as equal"
+    }
+  ],
+  "release": [
+    {
+      "capability": "exact equivalence on native headless: every speed, transitions, pauses, overload, one slow core, save and resume",
+      "cells": [
+        "h-step",
+        "h-1x",
+        "h-10x",
+        "h-20x",
+        "h-max",
+        "h-transitions",
+        "h-overload",
+        "h-lowcpu",
+        "h-save-resume"
+      ],
+      "advertised": true
+    },
+    {
+      "capability": "20x on native headless",
+      "cells": [
+        "h-20x"
+      ],
+      "advertised": true,
+      "min_effective": 19
+    },
+    {
+      "capability": "10x on native headless",
+      "cells": [
+        "h-10x"
+      ],
+      "advertised": true,
+      "min_effective": 9.5
+    },
+    {
+      "capability": "exact equivalence on native rendered (640x360): 1x, 20x, changing draw rates, a visual phase",
+      "cells": [
+        "r-1x",
+        "r-20x",
+        "r-20x-every",
+        "r-20x-fps",
+        "r-visual"
+      ],
+      "advertised": true
+    },
+    {
+      "capability": "20x on native rendered (640x360), drawing at 60 Hz",
+      "cells": [
+        "r-20x"
+      ],
+      "advertised": true,
+      "min_effective": 19
+    },
+    {
+      "capability": "20x on native rendered (640x360), drawing every iteration",
+      "cells": [
+        "r-20x-every"
+      ],
+      "advertised": false,
+      "min_effective": 19,
+      "limitation": "drawing 1,200 frames a second is bound by the host's software GL (Xvfb, llvmpipe): measured here, not claimed; draw at the display's rate instead"
+    },
+    {
+      "capability": "exact ticks on the Web (stepped and at its frame rate)",
+      "cells": [
+        "w-step",
+        "w-20x"
+      ],
+      "advertised": true
+    },
+    {
+      "capability": "20x on the Web",
+      "cells": [
+        "w-20x"
+      ],
+      "advertised": false,
+      "min_effective": 19,
+      "limitation": "the Web runs one tick per browser frame (requestAnimationFrame): measured, never claimed"
+    }
+  ]
+}

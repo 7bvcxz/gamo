@@ -3,6 +3,86 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 19 — Time equivalence lab and the accelerated test matrix (#215) — 2026-12-15
+
+- Built:
+  - `timescale.list/inspect/run/report` and a versioned suite format (`contracts/timescale-suite.schema.json`). A
+    route (a legal, fresh-start scenario of fixed length) is recorded once, stepped. Every cell plays its recorded
+    inputs and is compared:
+    - tick by tick (the hash, and values of the named dimension paths);
+    - in input and event order;
+    - at probe ticks, by whole state (the RNG state, event ring and save files the hash does not cover) and by
+      presentation (the animation phase);
+    - by its tick count (nothing dropped, the game's tick equal to the scheduler's).
+  - Divergences are attributed to dimensions. Each dimension is checked as exercised by the baseline.
+  - Cells' clock programs at game ticks:
+    - speed and mode changes, pauses and draw rates;
+    - seeded load (named, left out of the compared input log);
+    - a save resumed in another runtime;
+    - a stepped visual phase (one tick, one picture);
+    - one core at the lowest priority (`taskset` and `renice` over the session's process tree).
+  - Measured per segment: the speed (executed ticks over the clock's running time outside pauses and holds), holds,
+    debt, ticks, wall and game time, CPU and peak memory of the process tree, and capture costs. The host is recorded
+    before and after.
+  - Faults that must fail:
+    - a wall-clock timer and a wall-clock RNG in the reference adapter (`wall_timer`, `wall_rng`), compared with the
+      same faulty game recorded stepped;
+    - a skipped tick, compared with the clean baseline.
+  - Release claims are decided from the matrix: advertised claims must pass; limitations are measured, never
+    claimed.
+  - The reference matrix:
+    - route `equivalence-route`, 1,210 ticks, nine dimensions;
+    - 16 cells across headless, rendered (Xvfb) and Web;
+    - 3 faults and 8 claims (6 advertised, 2 measured limitations).
+  - `architecture/TIME_EQUIVALENCE.md`.
+- Verified: `step19/run3.log` passed 9/9 in one run (integration 2/2, unit 7/7; load 1.6–2.4). `run2.log` had the
+  same matrix, all passing, but the test failed on its own summary read (`program` missing from the run's per-cell
+  summary, added). Measured in the runs:
+  - every cell is equal, with 1,210 of 1,210 ticks and nothing dropped;
+  - measured speeds: 20x headless 19.88x, 10x 9.97x, max 55–61x; 20x rendered at a 60 Hz draw 19.87x; one slow core
+    19.6–19.7x; 25 ms of load 5.0x;
+  - limitations: rendered 20x drawing every iteration 12.5–15.2x; the Web asked for 20x 1.00x;
+  - all three faults are caught (timer at 378/398 → cooldown; RNG → rng; the skipped tick at exactly 500 → clock);
+  - every advertised claim passes.
+  - Mutations, each guarantee removed in turn: core 10/10 (`step19/mutations_unit.txt`) and runs 4/4
+    (`step19/mutations_integration.txt`).
+- Found while building it:
+  - A request's own speed counts only since its anchor, which a hold's end moves, so it read 5.7x for a 20x run.
+  - Rendered 20x holds only at a display-rate draw.
+  - A free-running 1x capture draws more frames than ticks.
+  - Advancing to a game tick hides a skipped tick.
+  - The pending-input queue's sequence numbers depend on the order of sending, not on state.
+- Next: independent review, then the regression of this HEAD (which also closes Steps 16 and 18).
+
+## Independent reviews closed: Steps 12–18 — 2026-12-15
+
+Each Step was re-checked by its own reviewer, an agent separate from the builder, until the verdict was met or met after
+listed non-blocking corrections. Every listed correction was then applied, and its test failed when the correction was
+removed. Reports are appended unedited to `architecture/REVIEW_STEP12–18.md` and archived in
+`~/Workspace/gamo-studio-artifacts/step1N/`.
+
+| Step | Final verdict | Corrections | Pushed |
+|---|---|---|---|
+| 12 Snapshots | delta-4: met after listed corrections | `d84daacf` (a cancel waits for the commit point; held controls from the root) | `a2f698b1` |
+| 13 Replay | delta-5: **met** | `4b78f479` (the banner keeps only its own pointer; a claim's owner is live while it starts) | `a2f698b1` |
+| 14 Evidence | delta-2: met after listed corrections | `5f663dd3` (unfinished sets swept, media types, the budget's frame) | `a2f698b1` |
+| 15 Assets | delta: met after listed corrections | `8fe1a293` | `a2f698b1` |
+| 16 Animation | delta-2: met after listed corrections | `72bad0fa` (region-animated and scale-mirrored sprites observed; flicker `max` a share) | next push |
+| 17 Content | delta: met after listed corrections, N-1–N-3 fixed first | `2906d53c` (recovery keeps later edits and only writes recover; `next` is a level; a level's scene declares it) | `a2f698b1` |
+| 18 Scenarios | delta-2: met after listed corrections | `72bad0fa` (the replay's start checkpoint carries the taint; ticks from the start; the gate's x; three mutants), `e65f07e8` | next push |
+
+- Verified before the push, on the regression of `a2f698b1` (`regress_a2f698b1.log`):
+  - unit 177/0 and integration 212/0 over 21 files, one run each, load 2.3–3.7;
+  - the regression before it (`4b78f479`) had six failures, all reported with their rerun:
+    - four snapshot tests loaded fixture checkpoints without the permission (the new taint rule): the tests were fixed;
+    - T-SCN-HANG waited too short for a fixture session: the test was fixed;
+    - Web H-4 took 8.1 s at load 3.6–4.0 and passed alone at 1.7.
+- Mutation evidence for each correction:
+  - `step17/mutations_delta_fixes.txt` (7/7);
+  - `step18/mutations_delta_and_step16_delta2.txt` (10/10, with two runs voided because no daemon had started, and their rerun);
+  - Step 14 R1/R2 (2/2, in its commit).
+- Next: Step 19, then the regression of that HEAD, which closes 16 and 18.
+
 ## Step 18 — Scenario Lab: fixtures, legal input and reproducible runs (#214) — 2026-12-15
 
 - Built:

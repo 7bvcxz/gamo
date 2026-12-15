@@ -30,14 +30,14 @@ Phases: **A** design · **B** foundation (workspace, registry, gateway, CLI, SDK
 | 09 | [#205](https://github.com/7bvcxz/gamo/issues/205) | Fixed-Tick Scheduler, Physics, Input Timing and No-Loss Acceleration | C | 07–08 | closed (2026-12-15; met after corrections `cadfec38`, verified) |
 | 10 | [#206](https://github.com/7bvcxz/gamo/issues/206) | Time-Aware Animation, FX, Audio, UI and Background Systems | C | 08–09 | closed (met after listed non-blocking corrections; residuals stated) |
 | 11 | [#207](https://github.com/7bvcxz/gamo/issues/207) | State Inspection, Telemetry and Event Observability | D | 05, 07–10 | closed (met after listed non-blocking corrections; delta corrections in c2749440) |
-| 12 | [#208](https://github.com/7bvcxz/gamo/issues/208) | Snapshot, Checkpoint, Save Migration and Safe Restoration | D | 08–11 | open (delta-3 not met: NEW-10 deadline edge; lows — paused) |
-| 13 | [#209](https://github.com/7bvcxz/gamo/issues/209) | Deterministic Replay, Input Recording and Divergence Diagnostics | D | 09, 11–12 | open (delta-3 not met: D1, D2 medium; L1 low — paused) |
-| 14 | [#210](https://github.com/7bvcxz/gamo/issues/210) | Capture and Evidence Pipeline - Screenshots, Frames, Video, Trace | D | 10–13 | open (delta not met: N0, N1 fixed; N2–N4, L9 open — paused) |
-| 15 | [#211](https://github.com/7bvcxz/gamo/issues/211) | Asset Studio - Fixed Grid, Atlas, Import and Provenance | E | 04, 06, 14 | open (review not met → corrections built; delta re-check next) |
-| 16 | [#212](https://github.com/7bvcxz/gamo/issues/212) | Animation Studio - Direction, Anchors, Grip and Frame QA | E | 10, 14–15 | open (review not met → corrections built; delta re-check next) |
-| 17 | [#213](https://github.com/7bvcxz/gamo/issues/213) | Game Data, Transactional Config and Content Authoring | E | 04–07, 11–12, 15–16 | open (built; independent review next) |
-| 18 | [#214](https://github.com/7bvcxz/gamo/issues/214) | Scenario Lab - Fixtures, Legal Input and Reproducible Runs | F | 09, 11–14, 17 | open (built; independent review next — paused) |
-| 19 | [#215](https://github.com/7bvcxz/gamo/issues/215) | Time Scale Equivalence Lab and Accelerated Test Matrix | F | 08–14, 18 | open |
+| 12 | [#208](https://github.com/7bvcxz/gamo/issues/208) | Snapshot, Checkpoint, Save Migration and Safe Restoration | D | 08–11 | closed (2026-12-15; delta-4 met after listed corrections, applied in `d84daacf`; pushed `a2f698b1`) |
+| 13 | [#209](https://github.com/7bvcxz/gamo/issues/209) | Deterministic Replay, Input Recording and Divergence Diagnostics | D | 09, 11–12 | closed (2026-12-15; delta-5 **met** at `5f663dd3`; pushed `a2f698b1`) |
+| 14 | [#210](https://github.com/7bvcxz/gamo/issues/210) | Capture and Evidence Pipeline - Screenshots, Frames, Video, Trace | D | 10–13 | closed (2026-12-15; delta-2 met after listed corrections, applied in `5f663dd3`; pushed `a2f698b1`) |
+| 15 | [#211](https://github.com/7bvcxz/gamo/issues/211) | Asset Studio - Fixed Grid, Atlas, Import and Provenance | E | 04, 06, 14 | closed (2026-12-15; delta met after listed corrections, applied in `8fe1a293`; pushed `a2f698b1`) |
+| 16 | [#212](https://github.com/7bvcxz/gamo/issues/212) | Animation Studio - Direction, Anchors, Grip and Frame QA | E | 10, 14–15 | open → closing (delta-2 met after listed corrections, applied in `72bad0fa`; closes with the next verified push) |
+| 17 | [#213](https://github.com/7bvcxz/gamo/issues/213) | Game Data, Transactional Config and Content Authoring | E | 04–07, 11–12, 15–16 | closed (2026-12-15; delta met after listed corrections; N-1–N-3 fixed in `2906d53c`; pushed `a2f698b1`) |
+| 18 | [#214](https://github.com/7bvcxz/gamo/issues/214) | Scenario Lab - Fixtures, Legal Input and Reproducible Runs | F | 09, 11–14, 17 | open → closing (delta-2 met after listed corrections at `72bad0fa`, lows stated in `e65f07e8`; closes with the next verified push) |
+| 19 | [#215](https://github.com/7bvcxz/gamo/issues/215) | Time Scale Equivalence Lab and Accelerated Test Matrix | F | 08–14, 18 | open (built; matrix passing; independent review next) |
 | 20 | [#216](https://github.com/7bvcxz/gamo/issues/216) | AI Development Team, Independent QA Roles and Orchestration | F | 02, 04–06, 14, 18–19 | open |
 | 21 | [#217](https://github.com/7bvcxz/gamo/issues/217) | Quality Gate, Regression, Performance, Audio and Defect Lifecycle | F | 14, 16, 18–20 | open |
 | 22 | [#218](https://github.com/7bvcxz/gamo/issues/218) | Gameplay QA, Autonomous Legal Play and Balance Studio | F | 17–21 | open |

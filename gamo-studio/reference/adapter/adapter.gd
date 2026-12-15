@@ -7,6 +7,10 @@ extends RefCounted
 
 var game: Node = null
 var bypass := {}            # seeded-bypass controls for T-LOOP-EQUIV v2 (tests only)
+# the Step 19 faults: a timer and an RNG tied to wall time, which the time-equivalence matrix must catch
+var wall_cd_until := 0       # usec: when a wall-timed cooldown ends
+var wall_cd_dashes := -1     # the dash count the wall-timed cooldown was started for
+var wall_rng_last := 0       # usec: the previous tick's wall time
 ## How often each read function ran (Step 11 review H-2): with nothing observing, a tick must cost none of
 ## them — a counter in the adapter sees every caller, an always-on hash in the runner included.
 var read_calls := {"project": 0, "state_hash": 0, "entities": 0, "entity": 0, "events_since": 0, "snapshot": 0}
@@ -70,6 +74,25 @@ func before_tick() -> void:
 		game.menu_open = false
 	if bypass.get("cooldown", false):
 		game.player.cooldown = 0
+	if bypass.get("wall_timer", false):
+		# a faulty timer (Step 19): the dash cooldown runs on elapsed wall time (a 60 Hz frame is 16,667 us),
+		# not on game ticks — a game that measures its cooldown with the real clock
+		var now := Time.get_ticks_usec()
+		var p: CharacterBody2D = game.player
+		if p.dashes != wall_cd_dashes:
+			wall_cd_dashes = p.dashes
+			if p.cooldown > 0:
+				wall_cd_until = now + p.cooldown * 16667
+		var left := wall_cd_until - now
+		p.cooldown = 0 if left <= 0 else int(ceil(float(left) / 16667.0)) + 1   # the player takes one off this tick
+	if bypass.get("wall_rng", false):
+		# a faulty RNG (Step 19): numbers drawn per slice of wall time (one per 200 us since the previous tick),
+		# as a game that draws in a per-frame callback at a variable frame rate
+		var t := Time.get_ticks_usec()
+		if wall_rng_last > 0:
+			for _i in int((t - wall_rng_last) / 200):
+				game.rng.randi()
+		wall_rng_last = t
 
 func project(select: String) -> Dictionary:
 	read_calls["project"] += 1

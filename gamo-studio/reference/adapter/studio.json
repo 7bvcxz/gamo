@@ -958,5 +958,9 @@
   "scenarios": {
     "dir": "scenarios",
     "note": "Step 18: the reference's scenario library: movement and collision, the last item, a full wallet, a rare reward (natural and forced), a save in the middle of a dash, a locked gate, automation stress, completion, and a synthetic data check"
+  },
+  "timescale": {
+    "dir": "timescale",
+    "note": "Step 19: the reference's time-equivalence matrix (reference-matrix): one legal route at every runtime, mode and speed, with its faults and release claims"
   }
 }

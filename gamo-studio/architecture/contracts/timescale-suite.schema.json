@@ -1,0 +1,391 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "gamo-studio/timescale-suite.schema.json",
+  "title": "GAMO Studio time-equivalence suite (Step 19, architecture/TIME_EQUIVALENCE.md)",
+  "description": "A named matrix: one legal route recorded once as the baseline, played again in every cell (runtime, mode, speed, and a clock program of speed changes, pauses, load, draw rates, a save and resume, a slow visual phase), compared tick by tick and at probe ticks by whole state; deliberate faults that must diverge; and the release claims the matrix decides.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "format_version",
+    "id",
+    "title",
+    "route",
+    "probes",
+    "dimensions",
+    "baseline",
+    "cells",
+    "faults",
+    "release"
+  ],
+  "properties": {
+    "format": {
+      "const": "gamo-timescale-suite"
+    },
+    "format_version": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 8,
+      "maxLength": 300
+    },
+    "route": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scenario"
+      ],
+      "description": "the legal inputs and the fixed length: a fresh-start play scenario of the game's library, run to its end.max_ticks",
+      "properties": {
+        "scenario": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+        }
+      }
+    },
+    "probes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "uniqueItems": true,
+      "description": "ticks at which every cell stops and its whole state (the game's checkpoint section, the runner's queue, the game's files) and its presentation are compared with the baseline's; the end is always a probe",
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "(ticks)"
+      }
+    },
+    "dimensions": {
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 16,
+      "description": "what is compared, named: the per-tick projection paths (recorded every tick), the event kinds (order compared), whole-state keys and presentation paths (compared at probes); a divergence is attributed to the dimensions whose paths, events or keys differ",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "paths": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z_][a-z0-9_.]*$"
+            }
+          },
+          "events": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z_][a-z0-9_]*$"
+            }
+          },
+          "whole": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "type": "string",
+              "pattern": "^(game|runner|files)(\\.[A-Za-z0-9_:/.-]+)?$"
+            }
+          },
+          "presentation": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z_][a-z0-9_.]*$"
+            }
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 300
+          }
+        }
+      }
+    },
+    "baseline": {
+      "$ref": "#/$defs/cellRef",
+      "description": "the cell the route is recorded in (exact: step mode)"
+    },
+    "cells": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 40,
+      "items": {
+        "$ref": "#/$defs/cell"
+      }
+    },
+    "faults": {
+      "type": "array",
+      "maxItems": 8,
+      "description": "deliberate faults (fixture controls) that must make the matrix diverge: the route is recorded again with the fault on, and the named cells must differ, attributed to the named dimension",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "control",
+          "cells",
+          "dimension",
+          "why"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+          },
+          "control": {
+            "type": "string",
+            "pattern": "^[a-z_][a-z0-9_]*$"
+          },
+          "cells": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 8,
+            "items": {
+              "type": "string"
+            }
+          },
+          "dimension": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 300
+          },
+          "tick": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "the tick the control acts at, for controls that take one (skip_tick) (ticks)"
+          },
+          "value": {
+            "type": "number",
+            "description": "the control's value, for controls that take one"
+          },
+          "against": {
+            "enum": [
+              "fault-baseline",
+              "baseline"
+            ],
+            "description": "fault-baseline (default): a fault of the game — the route is recorded again with it, and a cell at another speed must differ from that; baseline: a fault of the scheduler — seeded in the cell only (its own entry named and left out of the compared log), the cell must differ from the clean baseline"
+          }
+        }
+      }
+    },
+    "release": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "description": "the capabilities this matrix decides: advertised ones must pass (every named cell equal, nothing dropped, the measured speed at least min_effective); the others are measured limitations, never claimed",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "capability",
+          "cells",
+          "advertised"
+        ],
+        "properties": {
+          "capability": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 120
+          },
+          "cells": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 16,
+            "items": {
+              "type": "string"
+            }
+          },
+          "advertised": {
+            "type": "boolean"
+          },
+          "min_effective": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000,
+            "description": "the least measured effective speed (executed ticks / running wall time / rate) for the claim (ratio)"
+          },
+          "limitation": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "why it is not advertised (a measured limitation)"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "cellRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runtime",
+        "mode"
+      ],
+      "properties": {
+        "runtime": {
+          "enum": [
+            "native-headless",
+            "native-rendered",
+            "web"
+          ]
+        },
+        "mode": {
+          "enum": [
+            "step",
+            "engine-fixed-step"
+          ]
+        },
+        "speed": {
+          "type": "string",
+          "pattern": "^(max|[1-9][0-9]{0,3}(/[1-9][0-9]{0,3})?)$"
+        },
+        "viewport": {
+          "type": "string",
+          "pattern": "^[0-9]{2,4}x[0-9]{2,4}$"
+        }
+      }
+    },
+    "cell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "runtime",
+        "mode",
+        "why"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+        },
+        "why": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 300
+        },
+        "runtime": {
+          "enum": [
+            "native-headless",
+            "native-rendered",
+            "web"
+          ]
+        },
+        "mode": {
+          "enum": [
+            "step",
+            "engine-fixed-step"
+          ]
+        },
+        "speed": {
+          "type": "string",
+          "pattern": "^(max|[1-9][0-9]{0,3}(/[1-9][0-9]{0,3})?)$"
+        },
+        "viewport": {
+          "type": "string",
+          "pattern": "^[0-9]{2,4}x[0-9]{2,4}$"
+        },
+        "draw_hz": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000,
+          "description": "(hz)"
+        },
+        "cpu": {
+          "enum": [
+            "normal",
+            "one-core-lowest-priority"
+          ],
+          "description": "one-core-lowest-priority: the session's own process is pinned to one core and reniced to 19 (taskset, renice)"
+        },
+        "program": {
+          "type": "array",
+          "maxItems": 32,
+          "description": "what happens to the clock during the play, at game ticks (in order): a speed or mode change, a draw rate, a pause of some wall time, a load (ms a tick, 0 to end it), a checkpoint saved and resumed in a new session (another runtime or speed), a slow visual phase with frames captured",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "at"
+            ],
+            "properties": {
+              "at": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "(ticks)"
+              },
+              "mode": {
+                "enum": [
+                  "step",
+                  "engine-fixed-step"
+                ]
+              },
+              "speed": {
+                "type": "string",
+                "pattern": "^(max|[1-9][0-9]{0,3}(/[1-9][0-9]{0,3})?)$"
+              },
+              "draw_hz": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000,
+                "description": "(hz)"
+              },
+              "pause_ms": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 60000,
+                "description": "(ms)"
+              },
+              "load_ms": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 200,
+                "description": "a seeded cost per tick (the runner's `load` control, a pacing condition: it is not a game input and is left out of the compared input log, named in the report) (ms)"
+              },
+              "save_resume": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "runtime": {
+                    "enum": [
+                      "native-headless",
+                      "native-rendered"
+                    ]
+                  },
+                  "mode": {
+                    "enum": [
+                      "step",
+                      "engine-fixed-step"
+                    ]
+                  },
+                  "speed": {
+                    "type": "string"
+                  },
+                  "viewport": {
+                    "type": "string"
+                  }
+                }
+              },
+              "capture_frames": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 60,
+                "description": "a visual phase: switch to step mode, capture this many consecutive frames (a rendered session), then go on as before"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
