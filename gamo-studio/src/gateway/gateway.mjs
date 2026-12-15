@@ -325,7 +325,7 @@ export class Gateway {
     // a command that ended while it waited in the queue (its timeout, a cancel) never starts its transaction: a load
     // answered E_TIMEOUT is never applied later (Step 12 delta-2 NEW-10)
     const run = async () => {
-      if (signal?.aborted) { s.queueLength--; throw new StudioError('E_TIMEOUT', `the command ended while it waited for session ${id} (an advance or another mutation ran first): nothing was applied`, { session: id, applied: false }); }
+      if (signal?.aborted) { s.queueLength--; throw new StudioError(signal.reason?.code === 'E_CANCELLED' ? 'E_CANCELLED' : 'E_TIMEOUT', `the command ended while it waited for session ${id} (an advance or another mutation ran first): nothing was applied`, { session: id, applied: false }); }
       // checked and entered in the same synchronous step: no timer can fire in between
       const leave = typeof critical === 'function' ? critical(`session ${id}: a checkpoint transaction`) : null;
       s.exclusive = 'checkpoint'; try { return await fn(direct); } finally { s.exclusive = null; s.queueLength--; leave?.(); }

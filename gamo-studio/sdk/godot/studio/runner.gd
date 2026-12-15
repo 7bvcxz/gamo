@@ -578,7 +578,8 @@ const HELD_SCAN_MAX := 4096
 
 ## The scene's GUI buttons held down right now (bounded walk).
 func _held_controls() -> Array:
-	return held_controls_in(current_scene, HELD_SCAN_MAX)
+	# the whole tree under the root: the scene and the game's autoloads (a HUD can live in one: Step 12 delta-4)
+	return held_controls_in(root, HELD_SCAN_MAX)
 
 ## The buttons held down under `scene`, walking at most `limit` nodes; past the limit the answer says so, so a
 ## checkpoint is refused rather than guessed (static: tested on its own, tests/fixtures/held_controls_test.gd).

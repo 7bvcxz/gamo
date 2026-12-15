@@ -87,6 +87,20 @@ Paused here at the owner's request (2026-12-15).
 
 Each fix was removed in turn and its test failed: 4 of 4 (`step13/mutations_delta3.txt`). Runs: `step13/fix13d_run1-2.log`.
 
+## Delta re-check 4 (at `447c747c`)
+
+Report: `~/Workspace/gamo-studio-artifacts/step13/delta4/DELTA4.md`.
+- **Met:** D1, D2, the double press (R-44) and R1.
+- **L1:** met for its own aim, but the fix broke other things (N2 and N3, medium).
+- **New:** N4 (low).
+- **Verdict:** **not met**.
+
+| Finding | Correction (`4b78f479`) | Test |
+|---|---|---|
+| **N2** the banner swallowed every pointer on the screen (a second finger on DASH lost) | The banner keeps only its own tap's pointer key (and the twin Godot emulates from it) | T-RPL-R-TAP-POINTERS (a banner tap and a DASH touch at the same tick: 1 dash; a finger resting on the banner while another taps DASH: 1 dash) |
+| **N3** the swallow window ended by wall time, so the game depended on the replay's speed | Each key ends at its own release, with no clock involved. `banner.gd:_input` is declared an input rule | T-RPL-R-TAP-POINTERS (recorded at 1x, played stepped: equal) |
+| N4 two simultaneous `record.start` on one name both started | A claim's owner is live while its `record.start` is in progress | — |
+
 ## Appended: the reviewer's report (unedited)
 
 # Independent review: GAMO Studio Step 13 (#209), deterministic replay, input recording and divergence diagnostics
@@ -719,3 +733,125 @@ equivalence. Still open:
 **DELTA NOT MET**
 
 SHA-256 of the report file: `ef2d9c1684779d6202f286b742c3a3bbd2cb6940f2602b90efd862d80c54f7ad` (archive `~/Workspace/gamo-studio-artifacts/step13/delta3/DELTA3.md`).
+
+## Appended: the delta re-check 4 report (unedited)
+
+# Step 13 (#209): delta re-check 4 of the corrections in 447c747c (1b14fbf2 + 005ce652)
+
+- **Reviewer.** The same separate agent context that wrote REVIEW.md, DELTA.md and DELTA3.md.
+- **Worktree.** `step13-delta4/wt` at 447c747c, with `node_modules` symlinked. Home and test tmp were under `step13-delta4/`
+  and were deleted at the end.
+- **Godot.** It was started only by the gateway, inside each session's private homes. `tools/dev/godot.sh` was not needed.
+- **Editing.** Nothing in `gamo-studio-wt` was written, and there were no commits, pushes or messages.
+- **Before each suite.** I ran `free -m`; at least 10,100 MB was available every time. I used `--test-concurrency=1`.
+- **Kept files.** Logs are in `logs/` and probes in `probes/`. Hashes are in `SHA256SUMS`.
+
+## The record
+The DELTA3.md appended to REVIEW_STEP13.md is byte-identical to mine: 0 diff lines, SHA-256 `ef2d9c16…`.
+
+## Suites (my runs)
+- **Unit:** 170/170, with 10.9 GB available at load 2.2 (`logs/unit.log`).
+- **`replay13` + `replay13r`:** 20/20 in 832 s, at load 2.9–4.8 with 10–11 GB available (`logs/integ.log`, `logs/suites.log`).
+  - Included: T-RPL-R-RUNNER-CONTROLS, T-RPL-R-CLAIM-REFUSED, the extended T-RPL-R-NAMES and the extended T-RPL-R-TAP.
+- **Timing failures:** none.
+
+## Per finding
+
+| Finding | Status | Evidence (mine) |
+|---|---|---|
+| **D1** a stopped recorder kept the name locked | **MET** | See (1). |
+| D1 low: a refused start left its claim | **MET** | See (2). |
+| low (from DELTA 2): two sessions could record one name | **PARTIALLY** | Sequential starts: met (T-RPL-R-NAMES). Concurrent starts: not met (N4 below). |
+| **D2** controls held by the runner | **MET** | See (3). |
+| **L1** the banner tap reached `_unhandled_input` | **MET for its own aim; it introduces N2 and N3** | See (4). |
+| The double press | **MET** | RISKS.md R-44 (Step 19). |
+| R1, rerun | **MET** | See (5). |
+
+Details:
+
+1. **D1.**
+   - A recording session stopped without `record.stop` no longer holds the name: the next session's `record.start lk`
+     started (`logs/d7.log`, claimrace).
+   - The code counts an owner as live only if it is neither `stopped` nor `crashed` and is recording.
+2. **The refused start.** A start during the level-2 scene change on a 1x clock is refused with `E_SESSION … reattaching`,
+   and now `claim_left: false` (`logs/d5.log`, r1).
+3. **D2.** Each of `skip_tick`, `hold` and `barrier`, seeded before the start, is now refused:
+   `E_SESSION fixture controls are active (skip_tick | hold | barrier)` (`logs/d5.log`, r2). Before, the plays diverged or hung for 590 s.
+4. **L1.** In the tap matrix at 338, both a banner touch and a banner click end the hold as `tap` in 0.061 s, with
+   `unhandled_pointer_presses: 0` (`logs/d5.log`, `logs/d7.log`).
+5. **R1** (`logs/d5.log`, r1).
+   - At 20x the answer, the checkpoint and the body all say 1804, and the play is equal (compared 1206).
+   - The clock runs again afterwards: 1804 became 2166 within 300 ms.
+   - A paused clock stays paused (`[true,50]` before and after).
+
+## Regressions introduced by the L1 correction
+
+### N2 (MEDIUM): the swallow window takes other pointer input, so touch and mouse are no longer equivalent to the action there
+
+`banner.gd:_input` marks *every* pointer event as handled, for the whole viewport, until the frame after the release of
+the tap (at most 2 s). That includes a second finger and other controls such as DASH. `logs/d7.log`, swallow matrix (route,
+inputs as named):
+
+| Case | dashes | At a33f064e |
+|---|---|---|
+| banner tap at 338 + touch on DASH (second finger) at 338 | **0** | 1 |
+| banner tap at 338 + `dash` action at 338 | 1 | 1 |
+| banner click at 338 + click on DASH at 339 | **0** | — |
+| finger resting on the banner (hold 60 from 338) + touch on DASH at 345 | **0** | — |
+| finger resting on the banner + `dash` action at 345 | 1 | — |
+| no banner tap, touch on DASH at 345 | 1 | — |
+
+The d5 tap matrix confirms the first row: `banner_and_dash_touch` is now 0 dashes, where at a33f064e it was 1.
+
+In real play a second finger on DASH dashes: the GUI routes it to the button and the banner never sees it.
+
+### N3 (MEDIUM, blocking): the reference now depends on wall time, so one recording replays differently at different speeds
+
+The swallow window ends by wall time (`SWALLOW_MAX_MS` 2000), and it decides whether a game input lands.
+
+- **Recording** (`logs/d7.log`, wallspeed). Recorded at 1x:
+  - a finger rests on the banner for 180 ticks from tick 338;
+  - a second finger touches DASH at tick 488, 2.5 s of wall time later.
+  - Result: the 2 s window has expired, so the touch dashes (`dashes: 1`).
+- **Plays of that recording.**
+  - At 1x: `equal: true`.
+  - In step mode: `equal: false`, with the first divergence at tick 488 (`event_count`, `player`) and the recorded `dash`
+    event missing. The window is still open in a fast run, so the touch is swallowed.
+- **Why it counts.** It breaks Step 13's acceptance ("equal canonical state at 1x/10x/20x and headless") for the
+  reference, using normal inputs only.
+- **Why Studio's checks miss it.** `studio.json` declares `banner.gd:_input` as `presentation` (005ce652), but it is an
+  input rule that changes game state.
+- **Fix** (in `banner.gd`):
+  - Swallow only the tap's own gesture: its touch index and the emulated twin of that one pointer, matched by index or
+    position, never other pointers or controls.
+  - End the window by frames or ticks, never by wall milliseconds.
+  - Declare the site as an input rule.
+
+  Then add the wallspeed case (1x recording against a step play) and the second-finger DASH case to T-RPL-R-TAP.
+
+## A remaining low
+
+**N4 (LOW): the name claim is not atomic under concurrency.**
+
+- **Evidence.** Two concurrent `record.start lk2`-style calls on two sessions (`Promise.all`, `logs/d7.log`, claimrace,
+  name `race`) both started. At stop the first wrote its replay and the second got `E_REVISION`, so its recording is lost.
+- **Cause.** The owner counts as live only once it is in `recording`, which is set at the end of `record.start`. A second
+  claimant arriving during the first's checkpoint treats the fresh claim as stale and takes it.
+- **Fix.** Count an owner as live while it is a running session mid-`record.start` (a pending set), or compare the
+  claim's age with a start timeout.
+
+## Nothing else regressed
+- Both full suites are green.
+- R1, D2, N1 (the tap ends the hold) and H3 for single inputs (action, Space, mouse and touch on DASH at 338: one dash
+  each) hold.
+- A recorded tap replays equal in step mode and at 20x rendered.
+- In `logs/d5.log` the `claim` section failed only because my probe reused the name `lk`, which d7 had written. This is not
+  a finding; d7's claimrace covers that case.
+
+## Verdict line
+D1, D2 and R-44 are met. The L1 swallow fixed the tap leak but broke multi-touch equivalence (N2) and made the reference
+speed-dependent (N3, blocking for the acceptance). The claim race (N4) is low.
+
+NOT MET
+
+SHA-256 of the report file: `1de0acdfa055baca5c91d072390cc9d30d1d9088bb88fbe9b1a2cc06e4c02247` (archive `~/Workspace/gamo-studio-artifacts/step13/delta4/DELTA4.md`).

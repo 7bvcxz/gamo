@@ -209,14 +209,15 @@ export class Registry {
     } catch (e) {
       clearTimeout(timeout); ctx.signal?.removeEventListener('abort', onCancel);
       if (ac.signal.aborted && e === ac.signal.reason) {
-        if (e.code === 'E_TIMEOUT' && critical.size > 0) {
-          // past the commit point when the time ran out: wait for the work and report what really happened
+        if ((e.code === 'E_TIMEOUT' || e.code === 'E_CANCELLED') && critical.size > 0) {
+          // past the commit point when the time ran out or a cancel came: wait for the work and report what really happened
+          // (Step 12 delta-4: a cancel answered E_CANCELLED after its 5 s grace while the transaction went on)
           const what = [...critical].map((t) => t.what).join(', ');
           const t1 = performance.now();
           await Promise.race([handlerP.catch(() => {}), new Promise((ok) => setTimeout(ok, this.criticalGraceMs))]);
-          if (!settled) return fail('E_TIMEOUT', `${e.message}, inside ${what}, which did not finish within ${this.criticalGraceMs} ms more: its outcome is unknown`, { ...(e.details ?? {}), applied: 'unknown', critical: what });
+          if (!settled) return fail(e.code, `${e.message}, inside ${what}, which did not finish within ${this.criticalGraceMs} ms more: its outcome is unknown`, { ...(e.details ?? {}), applied: 'unknown', critical: what });
           if (!outcome.ok) return this.#handlerError(outcome.e, def, id, fail);
-          result = outcome.v; warnings0.push(`${id} reached its ${def.timeout_ms} ms timeout inside ${what}, which had already started; it finished ${Math.round(performance.now() - t1)} ms later and this is its real result`);
+          result = outcome.v; warnings0.push(`${id} ${e.code === 'E_CANCELLED' ? 'was cancelled' : `reached its ${def.timeout_ms} ms timeout`} inside ${what}, which had already started; it finished ${Math.round(performance.now() - t1)} ms later and this is its real result`);
         } else if (e.code === 'E_CANCELLED') {
           await Promise.race([handlerP.catch(() => {}), new Promise((ok) => setTimeout(ok, CANCEL_GRACE_MS))]);
           // the work finished anyway: report what happened, never "cancelled" over a result (Step 04 delta D2)

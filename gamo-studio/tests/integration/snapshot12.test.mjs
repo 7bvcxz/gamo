@@ -446,6 +446,7 @@ test('T-SNAP-GUI-HELD (delta-3 low): the runner\'s held-control check, on real n
   const out = JSON.parse(line.slice('HELD_RESULT '.length));
   assert.deepEqual(out.before, [], 'nothing held before the input (the pressed toggle is a value, not a hold)');
   assert.deepEqual([...out.held].sort(), ['HoldButton', 'TouchDash'], 'the touch-screen button and the push button held');
+  assert.deepEqual([...out.held_root].sort(), ['HoldButton', 'HudTouch', 'TouchDash'], 'from the root: the autoload HUD\'s held button too (the runner walks the root: delta-4)');
   assert.deepEqual(out.released, [], 'released');
   assert.deepEqual(out.big, ['(more than 4096 nodes: not every control could be checked)'], 'past the limit: refused, not guessed');
   assert.deepEqual(out.within, [], 'within a larger limit the same tree has nothing held');

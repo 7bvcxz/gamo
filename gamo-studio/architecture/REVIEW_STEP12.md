@@ -104,6 +104,21 @@ Paused here at the owner's request (2026-12-15).
 | Refusal wording after the move to `.bak` | The last fence's refusal says the old checkpoint is in its backup (`moved_to_backup: true`) and a load recovers from it | unit T-SNAP-LOCK-MESSAGE (fails with the old message) |
 | `TouchScreenButton` and fail-closed untested | The walk is a static `held_controls_in(scene, limit)`. A headless Godot fixture drives a touch-screen button, a push button (hovered, then pressed) and a pressed toggle with real input, plus a 5000-node tree | integration T-SNAP-GUI-HELD. Each of the three removals fails it: the touch-screen clause, the fail-closed line, the toggle exclusion. |
 
+## Delta re-check 4 (at `447c747c`)
+
+Report: `~/Workspace/gamo-studio-artifacts/step12/delta4/DELTA4.md`. Verdict: **met after listed non-blocking
+corrections**.
+- **NEW-10:** the answer matches what happened in all 8 timed trials (59.90–60.10 s).
+- **Lows:** the reused pid, the message after the move to `.bak` and the GUI-hold coverage are met.
+- **Suites:** unit 170/170, `snapshot12` 23/23, `replay13` 13/13.
+- **Mutations:** the reviewer's 6 of 7 caught.
+
+| Low | Correction | Test |
+|---|---|---|
+| A cancel ignored the critical section (answered `E_CANCELLED` after its grace while the transaction went on) | A cancel inside a critical section waits for it, like a timeout, and answers with the real result. A cancel while still queued answers `E_CANCELLED`, nothing applied | unit T-SNAP-DEADLINE-EDGE (a cancellable command cancelled inside its transaction; caught when removed) |
+| The `exclusive` guard untested | Tested directly | the same test (caught when removed) |
+| The held-control scan walked only the current scene | The runner walks from the root: the scene and the game's autoloads | T-SNAP-GUI-HELD: a touch-screen button on an autoload-like HUD is found from the root. The walk itself is tested; the call site is one line |
+
 ## Appended: the reviewer's report (unedited)
 
 SHA-256 of the report file: `f03eecd71e4cbe4400745e04b2aa0d8682ac924caea2a03737d9a3af579311d1` (archive copy `~/Workspace/gamo-studio-artifacts/step12/review/REVIEW.md`)
@@ -1091,3 +1106,145 @@ mutation was applied. Load during the batch was 1.6–5.1.
 | **Not caught (2)** | T8, T9 (no test exists; low) |
 
 SHA-256 of the report file: `6fd2b34e066db81b4e273086945f443b581879ca802d500c3f85f071977ced92` (archive `~/Workspace/gamo-studio-artifacts/step12/delta3/DELTA3.md`).
+
+## Appended: the delta re-check 4 report (unedited)
+
+# Fourth delta re-check — GAMO Studio Step 12 (#208) at `447c747c`
+
+**Verdict: MET AFTER LISTED NON-BLOCKING CORRECTIONS.**
+
+All of my delta-3 findings are met:
+
+| Delta-3 finding | Fixed in | Status |
+|---|---|---|
+| NEW-10, the deadline edge | `ca6b03d5` | **MET** |
+| A lock held by a reused live pid | `7d755912` | **MET** |
+| The refusal message after the move to `.bak` | `7d755912` | **MET** |
+| GUI-hold coverage untested | `7d755912` | **MET** |
+
+Nothing regressed: the suites pass and every earlier probe still holds. The three items left at the end
+are low severity, and none affects the reference game's checkpoints.
+
+## How I checked
+
+- Reviewer: the agent context that wrote `REVIEW.md` and `DELTA.md` through `DELTA3.md`.
+- Worktree: `/home/merti/Workspace/gamo-studio-review/step12-delta4/wt`, detached at `447c747c`. Its
+  `node_modules` was a symlink to `~/Workspace/gamo-studio-wt/gamo-studio/node_modules`. The worktree is
+  removed.
+- `GAMO_STUDIO_HOME` and `GAMO_STUDIO_TEST_TMP` were under the same folder.
+- I made no direct Godot calls. Godot ran only inside the suites' and the probes' Studio sessions, which
+  have private homes.
+- The `DELTA3.md` appended in `REVIEW_STEP12.md` is byte-identical to mine, with its SHA-256 line
+  (`6fd2b34e…`) after it.
+
+## Suites
+
+Each suite started with at least 4000 MB available; swap was full beforehand (8191 MB).
+
+| Suite | Result | Load (1 min) | Available at start |
+|---|---|---|---|
+| `npm test` | 170/170 | 2.2 → 4.7 | 10.8 GB |
+| `snapshot12` | 23/23 | 4.7 → 3.1 | 10.2 GB |
+| `replay13` | 13/13 | 3.1 → 3.6 | 11.6 GB |
+
+There were no timing failures, so nothing needed a rerun alone.
+
+## NEW-10: the deadline probe, re-run (`p31`)
+
+The probe queues a load behind a paced advance in engine-fixed-step mode at 1x, timed to release the load
+at a chosen moment before or after its 60 s deadline. Load was 2.3–3.8.
+
+| Load released at (after it was sent) | Answer | Warning | Applied? |
+|---|---|---|---|
+| 59.90 s | ok, 59,975 ms | — | yes |
+| 59.95 s | ok, 60,026 ms | "reached its 60000 ms timeout inside … a checkpoint transaction … real result" | yes |
+| 59.97 s | ok, 60,040 ms | same | yes |
+| 59.98 s | ok, 60,057 ms | same | yes |
+| 59.99 s | ok, 60,060 ms | same | yes |
+| 60.00 s | `E_TIMEOUT`, 60,004 ms | — | **no** |
+| 60.02 s | `E_TIMEOUT`, 60,004 ms | — | **no** |
+| 60.10 s | `E_TIMEOUT`, 60,007 ms | — | **no** |
+
+The answer now always matches what happened. It is ok when the load ran, and `E_TIMEOUT` only when the
+load never started. At `a33f064e`, the 59.97 s and 60.00 s cases answered `E_TIMEOUT` and were applied.
+
+This matches `SNAPSHOTS.md` §6: "`E_TIMEOUT` without `applied: "unknown"` means nothing was applied,
+then or later".
+
+`p28` (a load queued behind a 4-million-tick advance) still answers `E_TIMEOUT` at 60 s and is never
+applied: the session stays at tick 4,000,010.
+
+## The lows
+
+**A lock held by a reused live pid: MET.** Probe `p30b` plants locks that name pid 1, which is always
+alive.
+
+| Lock planted | Result |
+|---|---|
+| New format, with a different start time (a reused pid) | broken; the write succeeds in 3 ms |
+| New format, with pid 1's real start time (13), so the writer really is alive | waited for, then `E_REVISION` after 2.05 s |
+| Old format, with no start time | waited for, then `E_REVISION` (stated: a lock from before start times were recorded has none) |
+
+The stale-lock race probes still lose nothing:
+
+| Probe | Trials | Lost writes | Leaked locks | Refusals |
+|---|---|---|---|---|
+| `p17b` | 200 | 0 | — | 4 |
+| `p29` (writers stay alive after writing) | 100 | 0 | 0 | 4 |
+
+**The refusal message after the move to `.bak`: MET.** T-SNAP-LOCK-MESSAGE covers it, and mutation U4
+(the old message restored) is caught.
+
+**GUI-hold coverage: MET.** T-SNAP-GUI-HELD drives a real `TouchScreenButton`, a push button and a
+pressed toggle in headless Godot, plus a 5000-node tree. Mutations U5 (the `TouchScreenButton` clause
+removed) and U6 (fail-closed removed) are both caught.
+
+## Nothing regressed
+
+Probes re-run on `447c747c` (load 2.5–3.7):
+
+| Probe | Checks | Result |
+|---|---|---|
+| `p1` | contact checkpoints | first difference −1 at all four, in a new session and in place |
+| `p12` | phantom pickup | none; the hashes match |
+| `p20`, `p21` | held DASH button; held action and key | the button is refused; action and key are exact |
+| `p22` | a queued action without a name; level 3 | `E_SCHEMA`; level 3 refused in 58 ms and the session goes on |
+| `p16` | size bounds | enforced, with the reason |
+| `p26` | clock controls during a load | refused |
+| `p23` | an unsorted queue | exact |
+| `p13` | short floats | `notice_alpha` 0.8 |
+| `p5` | a step racing a load | the step's ticks stand |
+
+## Mutations
+
+Each was reverted with `git checkout`, and the tree was clean afterwards. Load during the run was about 3.
+
+| Mutation | Test | Caught? |
+|---|---|---|
+| U1, no critical entry in `exclusive` | T-SNAP-DEADLINE-EDGE | yes |
+| U2, no critical wait in the registry | T-SNAP-DEADLINE-EDGE | yes |
+| U3, no start-time check | T-SNAP-REUSED-PID | yes |
+| U4, the old refusal message | T-SNAP-LOCK-MESSAGE | yes |
+| U5, `TouchScreenButton` clause removed | T-SNAP-GUI-HELD | yes |
+| U6, fail-closed removed | T-SNAP-GUI-HELD | yes |
+| U7, `exclusive` accepts a signal without `ctx.critical` | — | **no** |
+
+U7 is a guard for future call sites; every current call site passes `ctx.critical`.
+
+## Listed non-blocking corrections (all low)
+
+1. **A cancel ignores the critical section.** In `registry.mjs:220-225`, a cancel arriving while a
+   transaction is in its critical section waits 5 s; if the handler has not finished, the answer is
+   `E_CANCELLED` while the transaction goes on. This affects the cancellable commands: `snapshot.restore`
+   and the two cancellable replay commands (`replay.play`, `replay.seek`). With a normal apply (about
+   100 ms) the result comes back in time; only a slow or stuck runner exposes it. Fix: honour
+   `critical.size` on the cancel path as on the timeout path.
+2. **The `exclusive` fail-closed guard is untested.** Add a unit test that calls `exclusive` with a
+   signal and no `critical`.
+3. **The held-control scan only walks `current_scene`.** A HUD in an autoload, or under the root next to
+   the scene, is not checked. This does not affect the reference game. Say so in `SNAPSHOTS.md`, or walk
+   the root's children.
+
+MET AFTER LISTED NON-BLOCKING CORRECTIONS
+
+SHA-256 of the report file: `8fd9566d48a69ee7ec5556d8d536983b0caa305c8cbc1617c32f4ee75cd415d9` (archive `~/Workspace/gamo-studio-artifacts/step12/delta4/DELTA4.md`).

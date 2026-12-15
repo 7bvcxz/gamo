@@ -211,4 +211,16 @@ test('T-SNAP-DEADLINE-EDGE (delta-3 NEW-10): a checkpoint transaction that start
   const slow = await r.invoke('test.load', { tag: 'slow', work: 2000 }); await blocker3;
   assert.deepEqual([slow.ok, slow.error?.code, slow.error?.details?.applied], [false, 'E_TIMEOUT', 'unknown']);
   assert.match(slow.error.message, /outcome is unknown/);
+  // a cancel that comes inside the transaction waits for it too, and answers with what happened (delta-4: it answered
+  // E_CANCELLED after its grace while the transaction went on)
+  r.register({ id: 'test.loadc', version: '1.0.0', capability: 'test', summary: 'a cancellable checkpoint-like transaction through the session queue (test)', side_effect: 'read', timeout_ms: 5000, cancellable: true,
+    input: { type: 'object', additionalProperties: false, required: ['tag', 'work'], properties: { tag: { type: 'string' }, work: { type: 'integer', 'x-unit': 'ms' } } },
+    output: { type: 'object', additionalProperties: false, required: ['tag'], properties: { tag: { type: 'string' } } }, examples: [{ input: { tag: 'a', work: 1 } }] },
+  (inp, ctx) => gw.exclusive(sid, async () => { await sleep(inp.work); applied.push(inp.tag); return { tag: inp.tag }; }, { signal: ctx.signal, critical: ctx.critical }));
+  await sleep(2200);   // the slow transaction above finishes first (it holds the session's queue)
+  const ac = new AbortController(); setTimeout(() => ac.abort(), 100);
+  const cancelled = await r.invoke('test.loadc', { tag: 'cancel', work: 300 }, { signal: ac.signal });
+  assert.equal(cancelled.ok, true, JSON.stringify(cancelled.error)); assert.ok(applied.includes('cancel')); assert.match(cancelled.warnings.join(' '), /was cancelled inside/);
+  // the guard: a transaction under a command's signal without its commit point is refused (fail closed)
+  await assert.rejects(gw.exclusive(sid, async () => assert.fail('ran without a commit point'), { signal: new AbortController().signal }), (e) => e.code === 'E_INTERNAL' && /ctx.critical/.test(e.message));
 });

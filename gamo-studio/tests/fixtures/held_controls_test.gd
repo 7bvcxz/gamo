@@ -34,6 +34,17 @@ func _initialize() -> void:
 	toggle.position = Vector2(4, 34)
 	toggle.size = Vector2(20, 20)
 	layer.add_child(toggle)
+	# a HUD outside the scene, as a game's autoload is (Step 12 delta-4): a touch-screen button held by finger 1
+	var hud := CanvasLayer.new()
+	hud.name = "AutoloadHud"
+	root.add_child(hud)
+	var hud_touch := TouchScreenButton.new()
+	hud_touch.name = "HudTouch"
+	var hs := RectangleShape2D.new()
+	hs.size = Vector2(10, 10)
+	hud_touch.shape = hs
+	hud_touch.position = Vector2(56, 8)
+	hud.add_child(hud_touch)
 
 func _touch(pressed: bool) -> void:
 	var t := InputEventScreenTouch.new()
@@ -41,6 +52,11 @@ func _touch(pressed: bool) -> void:
 	t.pressed = pressed
 	t.position = Vector2(48, 48)
 	root.push_input(t)
+	var h := InputEventScreenTouch.new()
+	h.index = 1
+	h.pressed = pressed
+	h.position = Vector2(56, 8)
+	root.push_input(h)
 
 func _hover() -> void:
 	# a real mouse moves onto the button before it presses: a button starts a press only while hovered, and the
@@ -69,6 +85,7 @@ func _process(_delta: float) -> bool:
 		_mouse(true)
 	elif frames == 6:
 		out["held"] = Runner.held_controls_in(scene, 4096)
+		out["held_root"] = Runner.held_controls_in(root, 4096)
 		_touch(false)
 		_mouse(false)
 	elif frames == 9:
