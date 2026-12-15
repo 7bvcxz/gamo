@@ -12,6 +12,8 @@ import { spawnSync as spawnSync16 } from 'node:child_process';
 import { hashOf } from '../../src/core/canonical.mjs';
 import { createAjv } from '../../src/registry/registry.mjs';
 import { STUDIO_ROOT } from '../../src/core/paths.mjs';
+import { Registry } from '../../src/registry/registry.mjs';
+import { Gateway } from '../../src/gateway/gateway.mjs';
 
 const header = { kind: 'qa_checkpoint', project: 'p', tick: '10', state_hash: 'h', rate: 60, build: { source_tree_sha256: 's', adapter_manifest_sha256: 'm', sdk_version: '0.2.0', adapter_version: '1', engine_version: '4.7' } };
 const body = { tick: '10', game: { coins: 1, x: 12.345678901234567 }, runner: { pending_inputs: [], pressed: [], input_seq: 0, env_frames_left: 0 } };
@@ -153,4 +155,32 @@ test('T-SNAP-STALE-LOCK (Step 12 delta-2 NEW-6): a dead writer\'s lock is broken
   assert.throws(() => withLock(file, () => assert.fail('entered a live writer\'s lock')), (e) => e.code === 'E_REVISION' && /another process/.test(e.message));
   assert.equal(fs.readFileSync(lock, 'utf8').split(' ')[0], String(process.pid), 'the live lock is untouched');
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('T-SNAP-DEADLINE-EDGE (delta-3 NEW-10): a checkpoint transaction that starts just before its command\'s timeout is answered with its real result, never E_TIMEOUT; one still queued at the timeout never starts; one past its commit point that never finishes says its outcome is unknown', async () => {
+  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const home = tmp('gs-snap-edge-'); const gw = new Gateway({ registry: new Registry(), home });
+  const sid = 'session-20261215T000000000Z-abcdef';
+  gw.sessions.set(sid, { id: sid, chain: Promise.resolve(), queueLength: 0, revision: 0n, state: 'ready', native: { state: 'ready', request: async () => ({}) } });
+  const r = new Registry({ criticalGraceMs: 400 }); const applied = [];
+  r.register({ id: 'test.load', version: '1.0.0', capability: 'test', summary: 'apply a checkpoint-like transaction through the session queue (test)', side_effect: 'read', timeout_ms: 300, cancellable: false,
+    input: { type: 'object', additionalProperties: false, required: ['tag', 'work'], properties: { tag: { type: 'string' }, work: { type: 'integer', 'x-unit': 'ms' } } },
+    output: { type: 'object', additionalProperties: false, required: ['tag'], properties: { tag: { type: 'string' } } },
+    examples: [{ input: { tag: 'a', work: 1 } }] },
+  (inp, ctx) => gw.exclusive(sid, async () => { await sleep(inp.work); applied.push(inp.tag); return { tag: inp.tag }; }, { signal: ctx.signal, critical: ctx.critical }));
+  // the edge: a blocker holds the session for 250 ms, so the load starts 50 ms before its 300 ms timeout and takes 200 ms
+  const blocker = gw.exclusive(sid, () => sleep(250));
+  const edge = await r.invoke('test.load', { tag: 'edge', work: 200 }); await blocker;
+  assert.equal(edge.ok, true, `answered ${JSON.stringify(edge.error)} although it went on to apply (applied: ${applied})`);
+  assert.deepEqual([edge.result.tag, applied], ['edge', ['edge']]); assert.match(edge.warnings.join(' '), /had already started/);
+  // still queued when the time runs out: E_TIMEOUT, and it is never applied afterwards
+  const blocker2 = gw.exclusive(sid, () => sleep(500));
+  const late = await r.invoke('test.load', { tag: 'late', work: 10 });
+  assert.deepEqual([late.ok, late.error?.code], [false, 'E_TIMEOUT']);
+  await blocker2; await sleep(100); assert.deepEqual(applied, ['edge'], 'the load that timed out in the queue never ran');
+  // past its commit point, and not finished within the grace: the answer says the outcome is unknown, not that nothing was applied
+  const blocker3 = gw.exclusive(sid, () => sleep(250));
+  const slow = await r.invoke('test.load', { tag: 'slow', work: 2000 }); await blocker3;
+  assert.deepEqual([slow.ok, slow.error?.code, slow.error?.details?.applied], [false, 'E_TIMEOUT', 'unknown']);
+  assert.match(slow.error.message, /outcome is unknown/);
 });

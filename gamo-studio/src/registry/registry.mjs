@@ -30,6 +30,8 @@ export const ID_RE = /^[a-z][a-z0-9_]*(\.[a-z0-9_-]+)+$/;
 export const REGISTRY_LEVEL_ERRORS = Object.freeze(['E_SCHEMA', 'E_UNKNOWN_COMMAND', 'E_PERMISSION', 'E_UNSUPPORTED', 'E_VERSION', 'E_TIMEOUT', 'E_CANCELLED', 'E_INTERNAL']);
 export const MAX_CALL_DEPTH = 4;
 export const CANCEL_GRACE_MS = 5000;
+/** How long a timed-out command that is inside a critical section (past its commit point) is waited for (Step 12 NEW-10). */
+export const CRITICAL_GRACE_MS = 120000;
 
 /**
  * Registry compatibility (ADR-0004 addendum, Step 04). A client names the registry version it was
@@ -101,8 +103,8 @@ export function lintDefinition(def) {
 }
 
 export class Registry {
-  constructor({ version = REGISTRY_VERSION, capabilities = [] } = {}) {
-    this.version = version; this.ajv = createAjv(); this.defs = new Map();
+  constructor({ version = REGISTRY_VERSION, capabilities = [], criticalGraceMs = CRITICAL_GRACE_MS } = {}) {
+    this.version = version; this.ajv = createAjv(); this.defs = new Map(); this.criticalGraceMs = criticalGraceMs;
     this.capabilities = new Set(capabilities);          // what `requires` is checked against when the caller does not say (review L10)
     this.validateDef = this.ajv.compile(defSchema);
     this.validateEnvelope = this.ajv.compile(envSchema);
@@ -195,14 +197,27 @@ export class Registry {
     const nested = (i, inp, c = {}) => this.invoke(i, inp, { ...ctx, ...c, requestId: undefined, depth: depth + 1, signal: c.signal ?? ac.signal,
       ceiling: (c.ceiling ?? ceiling).filter((x) => ceiling.includes(x) && byClass.includes(x)) });
     let settled = false; let outcome = null; let result;
-    const handlerP = Promise.resolve().then(() => handler(input, { ...ctx, signal: ac.signal, requestId, depth, registry: view, invoke: nested }));
+    // a critical section is work past its commit point (a checkpoint transaction under way): a timeout must not
+    // answer "did not finish" over work that goes on to apply. The handler enters one with ctx.critical(what) and
+    // leaves it with the function that returns.
+    const critical = new Set();
+    const enterCritical = (what = 'a critical section') => { const tok = { what }; critical.add(tok); return () => critical.delete(tok); };
+    const handlerP = Promise.resolve().then(() => handler(input, { ...ctx, signal: ac.signal, requestId, depth, registry: view, invoke: nested, critical: enterCritical }));
     handlerP.then((v) => { settled = true; outcome = { ok: true, v }; }, (e) => { settled = true; outcome = { ok: false, e }; });
     try {
       result = await Promise.race([handlerP, new Promise((_, rej) => ac.signal.addEventListener('abort', () => rej(ac.signal.reason), { once: true }))]);
     } catch (e) {
       clearTimeout(timeout); ctx.signal?.removeEventListener('abort', onCancel);
       if (ac.signal.aborted && e === ac.signal.reason) {
-        if (e.code === 'E_CANCELLED') {
+        if (e.code === 'E_TIMEOUT' && critical.size > 0) {
+          // past the commit point when the time ran out: wait for the work and report what really happened
+          const what = [...critical].map((t) => t.what).join(', ');
+          const t1 = performance.now();
+          await Promise.race([handlerP.catch(() => {}), new Promise((ok) => setTimeout(ok, this.criticalGraceMs))]);
+          if (!settled) return fail('E_TIMEOUT', `${e.message}, inside ${what}, which did not finish within ${this.criticalGraceMs} ms more: its outcome is unknown`, { ...(e.details ?? {}), applied: 'unknown', critical: what });
+          if (!outcome.ok) return this.#handlerError(outcome.e, def, id, fail);
+          result = outcome.v; warnings0.push(`${id} reached its ${def.timeout_ms} ms timeout inside ${what}, which had already started; it finished ${Math.round(performance.now() - t1)} ms later and this is its real result`);
+        } else if (e.code === 'E_CANCELLED') {
           await Promise.race([handlerP.catch(() => {}), new Promise((ok) => setTimeout(ok, CANCEL_GRACE_MS))]);
           // the work finished anyway: report what happened, never "cancelled" over a result (Step 04 delta D2)
           if (settled && outcome.ok) { result = outcome.v; warnings0.push(`cancel arrived after ${id} had done its work; the result is kept`); }

@@ -72,7 +72,7 @@ async function startAt(port, ctx, project, doc, opts) {
     ...(hasFixture(doc) ? { fixture_env: FIXTURE_ENV } : {}) }, ctx);
   if (!ckpt) return s.session;
   try {
-    const { failure } = await port.exclusive(s.session, (send) => applyCheckpoint(send, port.manifest(s.session), port.runDir(s.session), ckpt.body, ckpt.header.state_hash), { signal: ctx.signal });
+    const { failure } = await port.exclusive(s.session, (send) => applyCheckpoint(send, port.manifest(s.session), port.runDir(s.session), ckpt.body, ckpt.header.state_hash), { signal: ctx.signal, critical: ctx.critical });
     if (failure) throw new StudioError('E_CHECK_FAILED', `the replay's start checkpoint: ${failure.message}`, { differs: failure.differs ?? null });
     return s.session;
   } catch (e) { await port.stop(s.session).catch(() => {}); throw e; }
@@ -130,7 +130,7 @@ export function register(reg) {
     if (!start.fresh && String(r.start_tick ?? start.tick) !== String(start.tick)) throw new StudioError('E_RUNTIME', `the recording began at ${r.start_tick}, the checkpoint at ${start.tick}`);
     recording.set(inp.session, { name: inp.name, start, every: inp.every ?? 1, mode: r.mode ?? st.mode ?? 'step', pending: start.fresh ? 0 : Number(r.pending_inputs ?? 0), profile: prof, overwrite: !!inp.overwrite });
     return withMeta({ start, start_tick: start.fresh ? '0' : start.tick, pending_at_start: start.fresh ? 0 : Number(r.pending_inputs ?? 0) }, sessionMeta(ctx, inp.session));
-    }, { signal: ctx.signal }); } catch (e) { try { fs.unlinkSync(claim); } catch { /* none */ } throw e; } finally { if (running) await port.request(inp.session, 'clock.resume', {}, { mutation: true, control: true }).catch(() => {}); }
+    }, { signal: ctx.signal, critical: ctx.critical }); } catch (e) { try { fs.unlinkSync(claim); } catch { /* none */ } throw e; } finally { if (running) await port.request(inp.session, 'clock.resume', {}, { mutation: true, control: true }).catch(() => {}); }
   });
 
   reg.register({ ...common, id: 'replay.record.stop', version: '1.0.0', summary: 'Stop recording and write the replay (header with build provenance, inputs, per-tick hashes, events) atomically with a checksum; normal or fixture type',
@@ -231,7 +231,7 @@ export function register(reg) {
       // a replay from a checkpoint rewinds by restoring that checkpoint in place, checked whole (particles restart:
       // SNAPSHOTS §7); the inputs pending at the start come back with it, the recorded ones are scheduled after (review B1)
       await port.request(sid, 'clock.set', { mode: 'step' }, { mutation: true, control: true });
-      const { failure } = await port.exclusive(sid, (send) => applyCheckpoint(send, port.manifest(sid), port.runDir(sid), snapshotBody(p.t0), p.t0.state_hash), { signal: ctx.signal });
+      const { failure } = await port.exclusive(sid, (send) => applyCheckpoint(send, port.manifest(sid), port.runDir(sid), snapshotBody(p.t0), p.t0.state_hash), { signal: ctx.signal, critical: ctx.critical });
       if (failure) throw new StudioError('E_CHECK_FAILED', `the replay start did not restore exactly: ${failure.message}`);
       await port.request(sid, 'replay.inputs', { entries: p.doc.body.inputs.filter((e) => Number(e.tick) > Number(p.t0.tick)) }, { mutation: true });
     }

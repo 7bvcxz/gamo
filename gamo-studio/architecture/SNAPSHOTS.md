@@ -127,8 +127,13 @@ A refused file changes nothing (T-SNAP-REFUSE checks the state hash).
   controls (pause, resume, speed) are refused while it holds it (delta NEW-5, T-SNAP-CONTROLS); its steps
   are bounded (take 10 s, apply 20 s, check 10 s, rollback 15 s), but a load can wait in the session's queue
   behind a long advance. A load whose command ended while it waited (its 60 s timeout, a cancel) never
-  starts its transaction: the answer `E_TIMEOUT` means nothing was applied, then or later (delta-2 NEW-10,
-  T-SNAP-QUEUED). The state
+  starts its transaction (delta-2 NEW-10, T-SNAP-QUEUED). A transaction that has started is past its
+  **commit point**: if the command's timeout comes while it runs, the answer waits for it and is its real
+  result, with a warning that it finished after its timeout. If it does not finish within 120 s more, the
+  answer is `E_TIMEOUT` with `applied: "unknown"`, never "nothing applied" (delta-3 NEW-10, T-SNAP-DEADLINE-EDGE:
+  a load released 50 ms before its timeout used to answer `E_TIMEOUT` and apply). So `E_TIMEOUT` without
+  `applied: "unknown"` means nothing was applied, then or later. Every session transaction under a
+  command passes the command's commit point (`ctx.critical`); one that does not is refused. The state
   before is checkpointed first; if the apply fails or reaches another state than the checkpoint's, the
   state before is applied again and the answer is `E_CHECK_FAILED` with `rolled_back: true`
   (T-SNAP-ROLLBACK). If the state before cannot be checkpointed (a hold), nothing is applied.

@@ -296,8 +296,13 @@ export class Gateway {
    * Run `fn(direct)` holding the session's mutation queue (Step 12 review M-4): no other mutation of the
    * session runs until it returns. `direct(cmd, args, opts)` talks to the runner without queueing (a
    * mutation still bumps the revision). Clock controls (pause, resume, speed) are refused while it runs.
+   * `critical` (the registry's ctx.critical): once `fn` starts, the command is past its commit point. Its timeout
+   * then waits for `fn` and reports what really happened, instead of answering E_TIMEOUT over a transaction that
+   * goes on to apply (Step 12 delta-3 NEW-10: a load released at 59.97 s answered E_TIMEOUT and was applied).
    */
-  exclusive(id, fn, { signal } = {}) {
+  exclusive(id, fn, { signal, critical } = {}) {
+    // fail closed: a command's transaction without its commit point would bring NEW-10 back silently
+    if (signal && typeof critical !== 'function') return Promise.reject(new StudioError('E_INTERNAL', 'a session transaction under a command\'s signal must pass the command\'s ctx.critical (its commit point)'));
     const s = this.#session(id);
     if (s.queueLength >= MAX_QUEUE) return Promise.reject(new StudioError('E_SESSION', `session ${id} has ${MAX_QUEUE} mutations queued; try again later`, { queue: s.queueLength }));
     s.queueLength++;
@@ -309,7 +314,9 @@ export class Gateway {
     // answered E_TIMEOUT is never applied later (Step 12 delta-2 NEW-10)
     const run = async () => {
       if (signal?.aborted) { s.queueLength--; throw new StudioError('E_TIMEOUT', `the command ended while it waited for session ${id} (an advance or another mutation ran first): nothing was applied`, { session: id, applied: false }); }
-      s.exclusive = 'checkpoint'; try { return await fn(direct); } finally { s.exclusive = null; s.queueLength--; }
+      // checked and entered in the same synchronous step: no timer can fire in between
+      const leave = typeof critical === 'function' ? critical(`session ${id}: a checkpoint transaction`) : null;
+      s.exclusive = 'checkpoint'; try { return await fn(direct); } finally { s.exclusive = null; s.queueLength--; leave?.(); }
     };
     const p = s.chain.then(run, run); s.chain = p.catch(() => {}); return p;
   }

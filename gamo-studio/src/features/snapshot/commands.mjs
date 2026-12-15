@@ -39,7 +39,7 @@ const applyChecked = applyCheckpoint;
  * review M-4), the state before is taken first; if the apply fails or reaches another state than the
  * checkpoint recorded, the state before is applied again (rollback).
  */
-async function applyTransactional(port, sid, doc, exact, signal) {
+async function applyTransactional(port, sid, doc, exact, opts) {
   const manifest = port.manifest(sid); const runDir = port.runDir(sid);
   return port.exclusive(sid, async (send) => {
     let before;
@@ -53,7 +53,7 @@ async function applyTransactional(port, sid, doc, exact, signal) {
     let back;
     try { back = await doApply(send, snapshotBody(before), runDir); } catch (e) { throw new StudioError('E_CHECK_FAILED', `${failure.message}; the rollback failed too: ${e.message} — stop this session`, { failure, rolled_back: false }); }
     throw new StudioError('E_CHECK_FAILED', `${failure.message}; rolled back to tick ${before.tick}`, { failure, rolled_back: back.state_hash === before.state_hash, tick: before.tick, state_hash: back.state_hash });
-  }, { signal });
+  }, opts);
 }
 const recoveryWarning = (r) => (r.recovered_from ? [`the checkpoint file was unusable (${r.primary_error.message}); its ${r.recovered_from === 'temporary' ? 'complete temporary from an interrupted save' : 'backup (an older checkpoint)'} was used`] : []);
 
@@ -118,7 +118,7 @@ export function register(reg) {
     const port = sessionPort(ctx); const info = port.build(inp.session);
     const r = load(snapshotPath(homeOf(ctx), info.project, inp.namespace ?? 'qa', inp.name));
     const c = compatibility(r.doc, info, { allowBuildMismatch: !!inp.allow_build_mismatch });
-    const res = await applyTransactional(port, inp.session, r.doc, c.exact, ctx.signal);
+    const res = await applyTransactional(port, inp.session, r.doc, c.exact, { signal: ctx.signal, critical: ctx.critical });
     return withMeta({ tick: res.tick, game_clock: res.game_clock, state_hash: res.state_hash, exact: c.exact && res.state_hash === r.doc.header.state_hash, mismatches: c.mismatches, runtime_changed: c.runtime_changed, recovered_from: r.recovered_from, migrated_from: r.migrated_from,
       files: r.doc.body.files ? Object.keys(r.doc.body.files) : null, timeline: res.timeline ?? null, presentation: res.presentation },
       sessionMeta(ctx, inp.session, { tick: res.tick, ...(r.recovered_from ? { warnings: recoveryWarning(r) } : {}) }));
@@ -140,7 +140,7 @@ export function register(reg) {
     try {
       const info = port.build(s.session);
       const c = compatibility(r.doc, info, { allowBuildMismatch: !!inp.allow_build_mismatch });
-      const { res, failure } = await port.exclusive(s.session, (send) => applyChecked(send, port.manifest(s.session), port.runDir(s.session), r.doc.body, c.exact ? r.doc.header.state_hash : null), { signal: ctx.signal });
+      const { res, failure } = await port.exclusive(s.session, (send) => applyChecked(send, port.manifest(s.session), port.runDir(s.session), r.doc.body, c.exact ? r.doc.header.state_hash : null), { signal: ctx.signal, critical: ctx.critical });
       if (failure) throw new StudioError('E_CHECK_FAILED', failure.message, { session: s.session, differs: failure.differs ?? null, values: failure.values ?? null });
       return withMeta({ session: s.session, tick: res.tick, game_clock: res.game_clock, state_hash: res.state_hash, exact: c.exact, mismatches: c.mismatches, runtime_changed: c.runtime_changed, recovered_from: r.recovered_from, migrated_from: r.migrated_from,
         files: r.doc.body.files ? Object.keys(r.doc.body.files) : null, presentation: res.presentation }, { session: s.session, run: s.run, ...(r.recovered_from ? { warnings: recoveryWarning(r) } : {}) });
