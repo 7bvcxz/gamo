@@ -94,3 +94,9 @@ requirement comes from the roadmap's contract and the history only supports part
   therefore ran stepped, and was still labelled `natural`, because the label came from the scenario's
   own declaration. Caught by a stall test that should have stalled and did not. **Rule:** provenance is
   read from the system as it ran (`time.state`), never from the request.
+- **2026-12-15, Steps 13 and 16 deltas — targeted tests before a commit are not the unit suite.** Two
+  commits added game code that the adapter's manifest did not declare: a new frame-loop function, and three
+  members the adapter reads. Each fix was proven by its own tests and mutations, and the census and seam
+  tests went red unseen until the next unit run. The unit suite takes about a minute. **Rule:** run
+  `npm test` (the whole unit suite) before every commit, besides the targeted tests. A change to the
+  reference game or its adapter also needs its `studio.json` declarations in the same commit.
