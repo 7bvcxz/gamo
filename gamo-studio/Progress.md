@@ -3,6 +3,27 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 13 — Deterministic replay, input recording and divergence diagnostics (#209) — 2026-12-15
+
+- Built: replays as a start (fresh, or a QA checkpoint kept beside the replay) plus every input as the
+  game received it, at its tick (actions, key / mouse / touch gestures through the game's own input
+  handling, focus, fixture edits), the canonical hash of every tick with per-field sub-hashes, and the
+  game's events; stored atomically with a checksum and a provenance header (source tree, adapter, SDK,
+  engine binary, quantum, platform, identity). `replay.record.start/stop`, `replay.list`, `replay.play`
+  (new isolated session, step mode or a speed, headless or rendered), `replay.seek` (forward by running,
+  back by a fresh copy for a tick-0 replay or an in-place restore for a checkpoint replay, then replay),
+  `replay.compare` (first divergence: tick, fields, inputs and events there; first input and event
+  differences; build differences; exact or a tolerance profile), `input.gesture`. Privileged edits make
+  a labelled `fixture` replay that needs the fixture permission. The reference gained an on-screen DASH
+  button (`ui:dash`). `architecture/REPLAY.md`.
+- Found while building: inputs applied during a hold were not recorded (a focus replay waited forever);
+  gesture positions were not mapped through the window's stretch (clicks missed the button); an in-place
+  rewind left 17 pixels of particles different (so tick-0 replays rewind in a fresh copy).
+- Verified: `tests/integration/replay13.test.mjs` 8/8 (run4, 131 s, load 3.4; equal at step, 1x, 10x,
+  20x headless and 20x rendered; 3,000 ticks at 19.99x), unit 128/128; mutations
+  `~/Workspace/gamo-studio-artifacts/step13/mutations.txt`. Gaps, stated: playing into a Web session is
+  not tested; no adopted game declares a tolerance profile yet. Next: independent review.
+
 ## Step 11 review corrections (#207) — 2026-12-15
 
 - Review: met after listed non-blocking corrections (H-1 unbounded trace and answers over the wire limit,

@@ -299,5 +299,23 @@ reference; about 3 minutes) and `node --test tests/unit/snapshot12.test.mjs`. No
 | T-SNAP-UNSUPPORTED | realtime refused (no tick boundary); a focus hold refused (`held: …`); the session goes on | an unrepresentable state captured |
 | unit T-SNAP-STORE / T-SNAP-MIGRATE / T-SNAP-COMPAT | read back exact (floats), corrupt/truncated detection, one backup and recovery (also when only the backup survives), format-0 migration, newer format refused, game/rate/build compatibility | — |
 
+## Step 13 — Deterministic replay, input recording and divergence diagnostics
+
+Run: `node --test --test-concurrency=1 tests/integration/replay13.test.mjs` (headless and one rendered
+session of the reference) and `node --test tests/unit/replay13.test.mjs`. Normative:
+`architecture/REPLAY.md`. Runs and mutations: `~/Workspace/gamo-studio-artifacts/step13/`.
+
+| Test | Protects | Fails when |
+|---|---|---|
+| T-RPL-EQUAL | a recorded run of the reference (held moves, a dash, a key gesture, the level change) plays back equal — every tick hash, input and event — in step mode and at 1x, 10x and 20x | a speed dropping or reordering inputs; a recorder missing inputs |
+| T-RPL-DIVERGE | one input moved by a tick: the first divergence names tick 250, the `player` field, the dash recorded there and missing in the play; first input and first event differences | divergence reported late, without fields, or not at all |
+| T-RPL-SEEK | seek forward runs on; seek back (fresh copy for a tick-0 replay) gives the recorded hash and a byte-identical rendered frame at the tick; seek to an earlier tick too | an in-place rewind that leaves particles different; a rewind that does not match the recording |
+| T-RPL-ENV | a recorded focus-out/in replays equal; against the run without it the first divergence is at the focus tick and the first input difference is the focus | inputs applied while held not recorded (the replay waits forever) |
+| T-RPL-INPUT-EQUIV | a dash by the CLI action, the Space key, a mouse click and a touch on the on-screen DASH button: the same game tick for tick, each recorded at its own level; `hold_ms` 500 = 30 ticks | gesture positions not mapped through the stretch transform; wall durations recorded as wall time |
+| T-RPL-FIXTURE | a recording with a privileged edit is `fixture` (header `fixture_assisted`), refused without the fixture permission, equal with it, listed as fixture | fixture replays mixed with normal ones |
+| T-RPL-PROVENANCE | source tree, engine binary, adapter, SDK, identity in the header; one changed byte `E_CHECK_FAILED`; another build reported as a configuration difference (`equal: false`, no tick divergence) | a tampered replay played; a build change hidden |
+| T-RPL-CHECKPOINT | a recording started at tick 100 begins from a QA checkpoint kept beside it and plays back equal from there (80 ticks) | a mid-run recording replayed from tick 0 |
+| unit T-RPL-COMPARE / T-RPL-TOLERANCE / T-RPL-CONFIG / T-RPL-STORE | first divergence with fields and inputs; tolerance profile (declared fields within epsilon only; exact by default; a missing tick is a divergence); configuration differences; checksum, header validation, names | — |
+
 ## Not yet built
-Steps 13 onward. See `architecture/ROADMAP.md`.
+Steps 14 onward. See `architecture/ROADMAP.md`.

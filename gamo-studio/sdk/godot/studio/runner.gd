@@ -114,6 +114,8 @@ var _audio_game_db := 0.0            # the game's master volume while Studio hol
 var _audio_game_changes := 0         # volume changes the game made while Studio held the bus (kept, re-silenced)
 const STUDIO_SILENT_DB := -80.0      # Studio silences with the master volume and never touches the game's mute (Step 10 delta N-2)
 var _audible_unpaced := 0            # ticks run with sound on while not at real time (Step 10 review H-1: stays 0 under auto)
+var _rec: Dictionary = {}            # a replay recording (Step 13): applied inputs, per-tick hashes with per-field sub-hashes
+const REC_MAX_TICKS := 200000        # a recording holds at most this many ticks (then it stops, and says so)
 var _snap_reqs: Array = []           # snapshot.take / snapshot.apply requests, handled at the next tick boundary before a commit (Step 12)
 var _restore_wait: Dictionary = {}   # an apply waiting for a scene the adapter asked to rebuild (another level)
 var _restored_particles := false     # particles restarted by a restore: presentation is not exact for them (no engine API)
@@ -751,12 +753,18 @@ func _uncommit() -> void:
 		paused = true                    # the inverse events must reach no game handler (Step 07 delta N-1)
 	for k in range(_last_applied.size() - 1, -1, -1):
 		var e: Dictionary = _last_applied[k]
+		if String(e["kind"]) != "action":
+			Input.parse_input_event(_gesture_event(e, not bool(e["pressed"])))
+			continue
 		var inv := InputEventAction.new()
 		inv.action = String(e["action"])
 		inv.pressed = not bool(e["pressed"])
 		inv.strength = 1.0 if inv.pressed else 0.0
 		Input.parse_input_event(inv)
 	Input.flush_buffered_events()
+	if not _rec.is_empty():
+		# the committed tick did not run: its recorded inputs are taken back, recorded again when re-applied
+		_rec["inputs"] = (_rec["inputs"] as Array).filter(func(r: Dictionary) -> bool: return not (int(r["applied_tick"]) == _executed + 1 and String(r["kind"]) in ["action", "key", "mouse", "touch"]))
 	for e in _last_applied:
 		_inputs.append(e)
 	_inputs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["tick"]) < int(b["tick"]) or (int(a["tick"]) == int(b["tick"]) and int(a["seq"]) < int(b["seq"])))
@@ -881,6 +889,8 @@ func _after_tick() -> void:
 	if _tick_ran and not _seed_ts_at.is_empty() and _executed >= int(_seed_ts_at["tick"]):
 		Engine.time_scale = float(_seed_ts_at["value"])
 		_seed_ts_at = {}
+	if _tick_ran and not _rec.is_empty():
+		_record_tick()
 	if _tick_ran:
 		var after: int = _adapter.clock()
 		if after != _clock_before + 1:
@@ -1062,9 +1072,75 @@ func _apply_inputs(tick: int, held := false) -> void:
 						# own hold): applied late, recorded with both ticks — never silently (CLOCK §11)
 						_late_inputs += 1
 						_event("input_late", {"action": String(e["action"]), "pressed": bool(e["pressed"]), "addressed_tick": int(e["tick"]), "applied_for_tick": tick})
+			"key", "mouse", "touch":
+				# gesture level (Step 13): a keyboard, mouse or touch event through the game's own input handling
+				# (the input map turns a key into its action; a button takes the mouse; touch emulates the mouse)
+				Input.parse_input_event(_gesture_event(e, bool(e["pressed"])))
+				Input.flush_buffered_events()
+				if not held:
+					_last_applied.append(e)
+			"fixture":
+				_seed_apply(String(e["rule"]), bool(e.get("on", true)), e)   # a labelled privileged edit at its tick (fixture replays only)
 			"focus":
 				root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_IN if bool(e["value"]) else NOTIFICATION_APPLICATION_FOCUS_OUT)
 				_env_frames_left = int(e.get("frames", 0))
+		if not _rec.is_empty():
+			# held or not: an input applied while the game holds (the focus-in that ends a focus hold, a hold
+			# action) is part of what the game received, so it is part of the replay
+			var r := e.duplicate()
+			r["applied_tick"] = tick
+			(_rec["inputs"] as Array).append(r)   # the replay records what was applied, in the order it was applied
+
+## One recorded tick: the canonical hash (first 16 hex) and a short hash of each top-level field of the
+## canonical projection, so a divergence names the field it began in (Step 13).
+func _record_tick() -> void:
+	if String(_rec["stopped"]) != "":
+		return
+	if (_rec["ticks"] as Array).size() >= REC_MAX_TICKS:
+		_rec["stopped"] = "limit"            # bounded: the recording ends here and says so
+		return
+	if (_executed - int(_rec["start_tick"])) % int(_rec["every"]) != 0:
+		return
+	var all: Dictionary = _adapter.project("all")
+	var subs := {}
+	for k in all.keys():
+		subs[k] = JSON.stringify(all[k], "", true, true).sha256_text().substr(0, 8)
+	var row := {"tick": _executed, "hash": JSON.stringify(all, "", true).sha256_text().substr(0, 16), "fields": subs}
+	if not (_rec["tolerance_paths"] as Array).is_empty():
+		# the values a tolerance profile compares (only the declared paths: values, not just hashes)
+		var vals := {}
+		for path in _rec["tolerance_paths"]:
+			var v: Dictionary = _adapter.project(String(path))
+			vals[String(path)] = v.get("value", null)
+		row["values"] = vals
+	(_rec["ticks"] as Array).append(row)
+	_obs_work_ticks += 1
+
+## A gesture event from a recorded entry (pressed or its inverse).
+func _gesture_event(e: Dictionary, pressed: bool) -> InputEvent:
+	match String(e["kind"]):
+		"key":
+			var k := InputEventKey.new()
+			k.physical_keycode = int(e["keycode"])
+			k.keycode = int(e["keycode"])
+			k.pressed = pressed
+			return k
+		"mouse":
+			var m := InputEventMouseButton.new()
+			m.button_index = int(e.get("button", MOUSE_BUTTON_LEFT))
+			# positions are the game's viewport (canvas) coordinates, the ones entity answers give; the event
+			# is in window coordinates, so the stretch transform is applied (a 640x360 game in a 960x540 window)
+			m.position = root.get_final_transform() * Vector2(float(e["x"]), float(e["y"]))
+			m.global_position = m.position
+			m.pressed = pressed
+			m.button_mask = MOUSE_BUTTON_MASK_LEFT if pressed else 0
+			return m
+		_:
+			var t := InputEventScreenTouch.new()
+			t.index = int(e.get("index", 0))
+			t.position = root.get_final_transform() * Vector2(float(e["x"]), float(e["y"]))
+			t.pressed = pressed
+			return t
 
 ## Insert in (tick, seq) order by binary search: a batch of 10,000 inputs used to cost O(n² log n) and
 ## block the runner for minutes (Step 09 review H-3).
@@ -1285,6 +1361,8 @@ func _request(m: Dictionary) -> void:
 			if _need_adapter(id): _input_batch(id, args)
 		"env.send":
 			if _need_adapter(id): _env_send(id, args)
+		"input.gesture":
+			if _need_adapter(id): _gesture_send(id, args)
 		"state.get":
 			if _need_adapter(id):
 				var bound := clampi(int(args.get("max_bytes", ANSWER_MAX_BYTES)), 64, ANSWER_MAX_BYTES)
@@ -1363,6 +1441,51 @@ func _request(m: Dictionary) -> void:
 				_ok(id, {"tick": str(_executed), "id": eid, "found": not e.is_empty(), "generation": _attach_count, "scene": current_scene.scene_file_path if current_scene else "", "state": e})
 		"runtime.inspect":
 			_ok(id, _runtime_view())
+		"replay.rec.start":
+			if _need_adapter(id):
+				if _mode == "realtime":
+					_err(id, "E_UNSUPPORTED", "a replay is recorded under Studio's clock (step or engine-fixed-step)")
+					return
+				_rec = {"start_tick": _executed, "inputs": [], "ticks": [], "fixture": false, "stopped": "", "every": maxi(1, int(args.get("every", 1))),
+					"tolerance_paths": args.get("tolerance_paths", []) if args.get("tolerance_paths", []) is Array else []}
+				_ok(id, {"start_tick": str(_executed), "pending_inputs": _inputs.duplicate(true)})
+		"replay.rec.stop":
+			if _rec.is_empty():
+				_err(id, "E_SESSION", "no recording")
+				return
+			_rec["stopped"] = "stopped" if String(_rec["stopped"]) == "" else String(_rec["stopped"])
+			_ok(id, {"end_tick": str(_executed), "inputs": (_rec["inputs"] as Array).size(), "ticks": (_rec["ticks"] as Array).size(), "fixture": bool(_rec["fixture"]), "stopped": _rec["stopped"]})
+		"replay.rec.get":
+			if _rec.is_empty():
+				_err(id, "E_SESSION", "no recording")
+				return
+			var what := String(args.get("what", "ticks"))
+			var src: Array = _rec["inputs"] if what == "inputs" else _rec["ticks"]
+			var since := maxi(0, int(args.get("since", 0)))
+			var lim := clampi(int(args.get("limit", 2000)), 1, 5000)
+			var page := src.slice(since, since + lim)
+			_ok(id, {"what": what, "since": since, "items": page, "total": src.size(), "next": since + page.size(), "truncated": since + page.size() < src.size(), "start_tick": str(_rec["start_tick"]), "fixture": bool(_rec["fixture"])})
+		"replay.rec.clear":
+			_rec = {}
+			_ok(id, {"cleared": true})
+		"replay.inputs":
+			# the recorded inputs of a replay, scheduled at their ticks in their recorded order (Step 13 playback)
+			if _need_adapter(id):
+				var entries: Array = args.get("entries", []) if args.get("entries", []) is Array else []
+				var n := 0
+				for raw in entries:
+					var e: Dictionary = (raw as Dictionary).duplicate()
+					e.erase("seq")
+					e.erase("applied_tick")
+					e["tick"] = int(e["tick"])
+					if int(e["tick"]) <= _applied_through:
+						_err(id, "E_TICK_PAST", "a replay input for tick %d: inputs are applied up to %d" % [int(e["tick"]), _applied_through])
+						return
+					for k in ["keycode", "button", "index", "frames"]:
+						if e.has(k): e[k] = int(e[k])
+					_schedule(e)
+					n += 1
+				_ok(id, {"scheduled": n, "pending": _inputs.size()})
 		"snapshot.take", "snapshot.apply":
 			if _need_adapter(id):
 				if not _adapter.has_method("snapshot") or not _adapter.has_method("restore"):
@@ -1685,6 +1808,44 @@ func _input_send(id: String, args: Dictionary) -> void:
 			return
 	_ok(id, {"at_tick": str(at), "pending": _inputs.size()})
 
+## A gesture (Step 13): a key by name, a mouse button at a viewport position, or a touch, pressed at a tick
+## and released after hold_ticks (durations are ticks; a wall duration is converted by the caller).
+func _gesture_send(id: String, args: Dictionary) -> void:
+	var at := int(args.get("tick", _applied_through + 1))
+	if at <= _applied_through:
+		_err(id, "E_TICK_PAST", "inputs for tick %d were already applied (inputs are applied up to %d)" % [at, _applied_through])
+		return
+	var e := {"kind": String(args.get("device", "key"))}
+	match String(e["kind"]):
+		"key":
+			var code := OS.find_keycode_from_string(String(args.get("key", "")))
+			if code == KEY_NONE:
+				_err(id, "E_SCHEMA", "no key named %s" % String(args.get("key", "")))
+				return
+			e["keycode"] = int(code)
+		"mouse", "touch":
+			e["x"] = float(args.get("x", 0.0))
+			e["y"] = float(args.get("y", 0.0))
+			if String(e["kind"]) == "mouse":
+				e["button"] = MOUSE_BUTTON_LEFT
+			else:
+				e["index"] = int(args.get("index", 0))
+		_:
+			_err(id, "E_SCHEMA", "device must be key, mouse or touch")
+			return
+	var kind := String(args.get("kind", "tap"))
+	var press := e.duplicate()
+	press["tick"] = at
+	press["pressed"] = true
+	if kind != "release":
+		_schedule(press)
+	if kind == "tap" or kind == "hold" or kind == "release":
+		var rel := e.duplicate()
+		rel["tick"] = at + (0 if kind == "release" else maxi(1, int(args.get("hold_ticks", 1))))
+		rel["pressed"] = false
+		_schedule(rel)
+	_ok(id, {"at_tick": str(at), "pending": _inputs.size()})
+
 func _env_send(id: String, args: Dictionary) -> void:
 	var kind := String(args.get("kind", ""))
 	if kind != "focus":
@@ -1700,6 +1861,18 @@ func _env_send(id: String, args: Dictionary) -> void:
 func _seed(id: String, args: Dictionary) -> void:
 	var rule := String(args.get("rule", ""))
 	var on := bool(args.get("on", true))
+	var why := _seed_apply(rule, on, args)
+	if why != "":
+		_err(id, "E_UNSUPPORTED", why)
+		return
+	if not _rec.is_empty():
+		# a privileged edit during a recording: kept as a labelled fixture entry at the next tick, and the replay is a fixture replay (Step 13)
+		(_rec["inputs"] as Array).append({"tick": _executed + 1, "applied_tick": _executed + 1, "seq": 0, "kind": "fixture", "rule": rule, "on": on, "value": args.get("value", null), "at": args.get("tick", null)})
+		_rec["fixture"] = true
+	_ok(id, {"rule": rule, "on": on})
+
+## Apply one test control; an empty string when done, else why not.
+func _seed_apply(rule: String, on: bool, args: Dictionary) -> String:
 	match rule:
 		"hold":
 			_ignore_hold = on
@@ -1709,25 +1882,21 @@ func _seed(id: String, args: Dictionary) -> void:
 			_seed_skip_tick = int(args.get("tick", -1)) if on else -1
 		"rebase_window":
 			if not _test_hooks:
-				_err(id, "E_UNSUPPORTED", "rebase_window is a test control (test hooks are off)")
-				return
+				return "rebase_window is a test control (test hooks are off)"
 			_seed_rebase_window = on
 		"game_mute":
 			# test hooks only: the game mutes its own master bus (a settings toggle), as a game would (review M-6)
 			if not _test_hooks:
-				_err(id, "E_UNSUPPORTED", "game_mute is a test control (test hooks are off)")
-				return
+				return "game_mute is a test control (test hooks are off)"
 			AudioServer.set_bus_mute(0, on)
 		"game_volume":
 			if not _test_hooks:
-				_err(id, "E_UNSUPPORTED", "game_volume is a test control (test hooks are off)")
-				return
+				return "game_volume is a test control (test hooks are off)"
 			AudioServer.set_bus_volume_db(0, float(args.get("value", 0.0)) if on else 0.0)   # the game's settings slider
 		"volume_writer":
 			# test hooks only: a game node that sets the master volume in its own _process every frame (Step 11 review of N-2)
 			if not _test_hooks:
-				_err(id, "E_UNSUPPORTED", "volume_writer is a test control (test hooks are off)")
-				return
+				return "volume_writer is a test control (test hooks are off)"
 			if on and current_scene != null:
 				var gs := GDScript.new()
 				gs.source_code = "extends Node\nfunc _process(_d: float) -> void:\n\tAudioServer.set_bus_volume_db(0, 0.0)\n"
@@ -1739,19 +1908,16 @@ func _seed(id: String, args: Dictionary) -> void:
 		"gpu_particles", "unseeded_particles", "physics_interpolation":
 			# test hooks only: plant what breaks the by-construction claim, to prove Studio says so (review M-1, M-2)
 			if not _test_hooks:
-				_err(id, "E_UNSUPPORTED", "%s is a test control (test hooks are off)" % rule)
-				return
+				return "%s is a test control (test hooks are off)" % rule
 			_plant(rule, on)
 		"load":
 			if not _test_hooks:
-				_err(id, "E_UNSUPPORTED", "load is a test control (test hooks are off)")
-				return
+				return "load is a test control (test hooks are off)"
 			_load_us = clampi(int(float(args.get("value", 0.0)) * 1000.0), 0, 1000000) if on else 0
 		"time_scale":
 			# test hooks only: proves the guard fires and that Engine.time_scale alone is not acceleration
 			if not _test_hooks:
-				_err(id, "E_UNSUPPORTED", "time_scale is a test control (test hooks are off)")
-				return
+				return "time_scale is a test control (test hooks are off)"
 			if on and int(args.get("tick", 0)) > 0:
 				_seed_ts_at = {"tick": int(args.get("tick")), "value": float(args.get("value", 1.0))}   # as if the game did it after that tick
 			else:
@@ -1760,9 +1926,8 @@ func _seed(id: String, args: Dictionary) -> void:
 			if _adapter.has_method("seed_bypass"):
 				_adapter.seed_bypass(rule, on)
 			else:
-				_err(id, "E_UNSUPPORTED", "no bypass control %s" % rule)
-				return
-	_ok(id, {"rule": rule, "on": on})
+				return "no bypass control %s" % rule
+	return ""
 
 func _plant(rule: String, on: bool) -> void:
 	if rule == "physics_interpolation":

@@ -123,7 +123,7 @@ func event_window() -> Dictionary:
 
 ## Stable entity ids (Step 11): player, exit, target, coin:<node name>, bullet:<node name>. A page is
 ## built from the requested kind only; nothing walks every entity of the game to answer one page.
-const ENTITY_KINDS := ["player", "exit", "target", "coin", "bullet"]
+const ENTITY_KINDS := ["player", "exit", "target", "coin", "bullet", "ui"]
 
 func entities(kind: String, offset: int, limit: int) -> Dictionary:
 	read_calls["entities"] += 1
@@ -132,6 +132,8 @@ func entities(kind: String, offset: int, limit: int) -> Dictionary:
 	for k in kinds:
 		if k == "player" or k == "exit" or k == "target":
 			ids.append(k)
+		elif k == "ui":
+			ids.append("ui:dash")
 		elif k == "coin" or k == "bullet":
 			var prefix := "Coin" if k == "coin" else "Bullet"
 			var names: Array = []
@@ -169,6 +171,10 @@ func _id_key(id: String) -> String:
 func entity(id: String) -> Dictionary:
 	read_calls["entity"] += 1
 	var kind := id.get_slice(":", 0)
+	if id == "ui:dash" and game.dash_button != null:
+		# where a mouse click or a touch presses it (its rectangle in the viewport)
+		var r: Rect2 = game.dash_button.get_global_rect()
+		return {"kind": "ui", "x": r.get_center().x, "y": r.get_center().y, "w": r.size.x, "h": r.size.y, "pressed": game.dash_button.button_pressed}
 	var node: Node2D = null
 	match kind:
 		"player":

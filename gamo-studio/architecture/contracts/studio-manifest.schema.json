@@ -585,6 +585,33 @@
           "type": "string"
         }
       }
+    },
+    "replay": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Step 13: how replays of this game are compared. Absent: exact.",
+      "properties": {
+        "compare": {
+          "enum": [
+            "exact",
+            "tolerance"
+          ]
+        },
+        "tolerance": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "fields": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "number",
+                "minimum": 0
+              },
+              "description": "declared projection path -> epsilon"
+            }
+          }
+        }
+      }
     }
   }
 }

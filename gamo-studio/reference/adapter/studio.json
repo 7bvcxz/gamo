@@ -340,6 +340,11 @@
       "symbol": "pending",
       "purpose": "whether the next level is still loading (the barrier)",
       "query": true
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "dash_button",
+      "purpose": "the on-screen DASH button (entity ui:dash)"
     }
   ],
   "hold_reasons": [
@@ -546,6 +551,16 @@
       "where": "scripts/main.gd:overlapping_now",
       "class": "presentation",
       "note": "a read-only physics query used by the adapter's checkpoint check (changes nothing)"
+    },
+    {
+      "where": "scripts/main.gd:_on_dash_button_down",
+      "class": "rule",
+      "note": "the on-screen DASH button presses the dash action (an input handler, like the keyboard)"
+    },
+    {
+      "where": "scripts/main.gd:_on_dash_button_up",
+      "class": "rule",
+      "note": "releases the dash action"
     }
   ],
   "projection": {
@@ -754,6 +769,17 @@
           "x",
           "y",
           "vx"
+        ]
+      },
+      {
+        "kind": "ui",
+        "id_pattern": "ui:dash",
+        "fields": [
+          "x",
+          "y",
+          "w",
+          "h",
+          "pressed"
         ]
       }
     ],

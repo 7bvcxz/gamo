@@ -52,6 +52,7 @@ var sfx: AudioStreamPlayer          # coin and dash sounds: the trigger is game 
 var sfx_played := 0
 var music: AudioStreamPlayer        # a quiet loop: playback is wall time (TIME_DOMAINS §4), muted by Studio unless at real time
 var loader: Node                    # the background job that loads the next level (scripts/loader.gd)
+var dash_button: Button              # the on-screen DASH button (Step 13: mouse and touch are the keyboard's equals)
 var built_at_tick := 0              # the tick this level's scene was built at: presentation phases count from it
 var last_load_polls := 0            # how many frames the previous level's threaded load took (wall, never game state)
 var fade_tween: Tween               # an idle-process tween: the notice fades over 30 ticks (presentation-game, Step 10 review H-3)
@@ -142,6 +143,16 @@ func _build() -> void:
 	hud = Label.new()
 	hud.position = Vector2(14, 12)
 	layer.add_child(hud)
+	# an on-screen DASH button (touch and mouse players): it presses the same action the keyboard does
+	dash_button = Button.new()
+	dash_button.name = "DashButton"
+	dash_button.text = "DASH"
+	dash_button.position = Vector2(560, 306)
+	dash_button.size = Vector2(70, 44)
+	dash_button.focus_mode = Control.FOCUS_NONE
+	dash_button.button_down.connect(_on_dash_button_down)
+	dash_button.button_up.connect(_on_dash_button_up)
+	layer.add_child(dash_button)
 	toast = preload("res://scripts/toast.gd").new()
 	toast.name = "Toast"
 	toast.main = self
@@ -379,6 +390,12 @@ func fire(at: Vector2) -> void:
 	shots += 1
 	spawn_bullet("Bullet%d" % shots, at)
 	_event("fire", {"shots": shots, "x": snappedf(at.x, 0.01)})
+
+func _on_dash_button_down() -> void:
+	Input.action_press("dash")
+
+func _on_dash_button_up() -> void:
+	Input.action_release("dash")
 
 func spawn_coin(n: String, at: Vector2) -> void:
 	var coin := Area2D.new()

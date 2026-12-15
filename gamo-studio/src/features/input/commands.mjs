@@ -20,6 +20,23 @@ export function register(reg) {
     output: ACK, examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', kind: 'focus', value: false, frames: 120 } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => withMeta((await sessionPort(ctx).request(inp.session, 'env.send', { kind: inp.kind, value: inp.value, tick: inp.tick !== undefined ? Number(inp.tick) : undefined, frames: inp.frames ?? 0 }, { mutation: true })).result, sessionMeta(ctx, inp.session)));
 
+  reg.register({ ...common, id: 'input.gesture', version: '1.0.0', summary: 'Send a gesture at a tick: a key by name, a mouse click or a touch at a viewport position — through the game\'s own input handling (UI buttons included); durations in ticks',
+    side_effect: 'input', timeout_ms: 10000, idempotent: false,
+    input: obj({ session: SID, device: { enum: ['key', 'mouse', 'touch'] }, key: { type: 'string', pattern: '^[A-Za-z0-9 _+-]{1,32}$', description: 'key: a Godot key name (Space, Right, F, Escape)' },
+      x: { type: 'number', minimum: 0, maximum: 16384, 'x-unit': 'px' }, y: { type: 'number', minimum: 0, maximum: 16384, 'x-unit': 'px' }, index: { type: 'integer', minimum: 0, maximum: 9, 'x-unit': 'finger' },
+      kind: { enum: ['tap', 'hold', 'press', 'release'] }, tick: TICK, hold_ticks: { type: 'integer', minimum: 1, maximum: 100000, 'x-unit': 'ticks' },
+      hold_ms: { type: 'integer', minimum: 1, maximum: 3600000, 'x-unit': 'ms', description: 'a wall duration, converted to ticks at the session rate (recorded as ticks)' } }, ['session', 'device']),
+    output: { ...ACK, properties: { ...ACK.properties, hold_ticks: { type: 'integer', 'x-unit': 'ticks' } } },
+    examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', device: 'key', key: 'Space' }, cli: 'gstudio input.gesture <session> --device key --key Space' }, { input: { session: 'session-20261214T000000000Z-abcdef', device: 'touch', x: 595, y: 328 } }], cli: { positional: ['session'] },
+  }, async (inp, ctx) => {
+    const port = sessionPort(ctx);
+    // a duration is a number of ticks; a wall duration is converted once, here, at the session's rate (ARCHITECTURE §6.3)
+    const rate = port.build?.(inp.session)?.rate ?? 60;
+    const holdTicks = inp.hold_ticks ?? (inp.hold_ms ? Math.max(1, Math.round((inp.hold_ms * rate) / 1000)) : 1);
+    const r = (await port.request(inp.session, 'input.gesture', { device: inp.device, key: inp.key, x: inp.x, y: inp.y, index: inp.index, kind: inp.kind ?? 'tap', hold_ticks: holdTicks, tick: inp.tick !== undefined ? Number(inp.tick) : undefined }, { mutation: true })).result;
+    return withMeta({ ...r, hold_ticks: holdTicks }, sessionMeta(ctx, inp.session));
+  });
+
   reg.register({ ...common, id: 'input.batch', version: '1.0.0', summary: 'Schedule many tick-addressed inputs in one round trip (all or none): presses, releases, taps and holds',
     side_effect: 'input', timeout_ms: 10000, idempotent: false,
     input: obj({ session: SID, inputs: { type: 'array', minItems: 1, maxItems: 10000, items: obj({ action: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$' }, kind: { enum: ['tap', 'hold', 'press', 'release'] }, tick: TICK, hold_ticks: { type: 'integer', minimum: 1, maximum: 1000000, 'x-unit': 'ticks' } }, ['action', 'tick']) } }, ['session', 'inputs']),

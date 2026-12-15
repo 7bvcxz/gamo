@@ -114,6 +114,8 @@ export class Gateway {
       speeds: (id) => this.#session(id).adapter?.manifest?.speeds ?? null,
       capabilities: (id) => this.#session(id).adapter?.manifest?.capabilities ?? null,
       projection: (id) => this.#session(id).adapter?.manifest?.projection ?? null,
+      identity: (id) => this.#session(id).identity ?? null,
+      manifest: (id) => this.#session(id).adapter?.manifest ?? null,
       // what a checkpoint records about the build and what a restore checks against (Step 12)
       build: (id) => { const s = this.#session(id); return { project: s.project.id, rate: s.rate ?? null, runtime: s.runtime, identity_sha256: s.identity?.identity_sha256 ?? null,
         build: { source_tree_sha256: s.copy?.source_tree_sha256 ?? null, adapter_manifest_sha256: s.adapter?.manifest_sha256 ?? null, sdk_version: s.identity?.sdk?.version ?? null,

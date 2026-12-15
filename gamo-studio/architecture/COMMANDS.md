@@ -224,6 +224,31 @@ side effect **input** · timeout 10000 ms · runs in the daemon · session requi
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_TICK_PAST`, `E_SCHEMA`.
 
+### `input.gesture` (v1.0.0)
+
+Send a gesture at a tick: a key by name, a mouse click or a touch at a viewport position — through the game's own input handling (UI buttons included); durations in ticks.
+
+side effect **input** · timeout 10000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--device` | "key" \| "mouse" \| "touch" | yes |  |
+| `--key` | string |  | key: a Godot key name (Space, Right, F, Escape) |
+| `--x` | number [px] |  |  |
+| `--y` | number [px] |  |  |
+| `--index` | integer [finger] |  |  |
+| `--kind` | "tap" \| "hold" \| "press" \| "release" |  |  |
+| `--tick` | string (int64) |  |  |
+| `--hold-ticks` | integer [ticks] |  |  |
+| `--hold-ms` | integer [ms] |  | a wall duration, converted to ticks at the session rate (recorded as ticks) |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_TICK_PAST`, `E_SCHEMA`.
+
+```
+gstudio input.gesture <session> --device key --key Space
+```
+
 ### `input.send` (v1.0.0)
 
 Send a legal input action (tap, hold for N ticks, press, release) at a tick; it goes through the game's own input map.
@@ -416,6 +441,100 @@ No input.
 ```
 gstudio --version
 ```
+
+## replay
+
+### `replay.compare` (v1.0.0)
+
+Compare two stored replays of a project (a recording and another recording or a saved play): build, inputs, events and per-tick hashes, and the first divergence.
+
+side effect **read** · timeout 20000 ms · idempotent · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--a` | string | yes |  |
+| `--b` | string | yes |  |
+| `--tolerance` | object |  | a tolerance profile ({fields: {path: epsilon}}); absent: exact (replay.play uses the adapter's own profile) |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_CHECK_FAILED`, `E_PATH`, `E_TICK_PAST`.
+
+### `replay.list` (v1.0.0)
+
+The replays of a project: type, ticks, inputs, status.
+
+side effect **read** · timeout 10000 ms · idempotent · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_CHECK_FAILED`, `E_PATH`, `E_TICK_PAST`.
+
+### `replay.play` (v1.0.0)
+
+Play a replay in a new isolated session at a speed (step, 1x, 10x, 20x, max), recording the play, and compare it tick by tick with a recorded replay (itself by default): equal, or the first divergence.
+
+side effect **control** · timeout 600000 ms · cancellable · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--name` | string | yes |  |
+| `--against` | string |  |  |
+| `--mode` | "step" \| "engine-fixed-step" |  |  |
+| `--speed` | string |  |  |
+| `--runtime` | "native-headless" \| "native-rendered" |  |  |
+| `--viewport` | string |  |  |
+| `--include-dirty` | boolean |  |  |
+| `--until-tick` | integer [ticks] |  | stop here instead of the replay end (the session stays for seek) |
+| `--keep-session` | boolean |  |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_CHECK_FAILED`, `E_PATH`, `E_TICK_PAST`, `E_PERMISSION`, `E_CANCELLED`.
+
+### `replay.record.start` (v1.0.0)
+
+Start recording a replay of a session: from tick 0 (a fresh start) or from a QA checkpoint taken now; every applied input and the per-tick canonical hashes are recorded.
+
+side effect **capture** · timeout 20000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--name` | string | yes |  |
+| `--every` | integer [ticks] |  | record the hash every N ticks (1: the first divergence is exact to the tick) |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_CHECK_FAILED`, `E_PATH`, `E_TICK_PAST`.
+
+```
+gstudio replay.record.start <session> --name level1-route
+```
+
+### `replay.record.stop` (v1.0.0)
+
+Stop recording and write the replay (header with build provenance, inputs, per-tick hashes, events) atomically with a checksum; normal or fixture type.
+
+side effect **capture** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--overwrite` | boolean |  |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_CHECK_FAILED`, `E_PATH`, `E_TICK_PAST`, `E_REVISION`.
+
+### `replay.seek` (v1.0.0)
+
+Move a playing replay session to a tick: forward by running it; back by restoring the replay start (a fresh copy for tick 0) and replaying to the tick, never by running physics backwards.
+
+side effect **control** · timeout 600000 ms · cancellable · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--tick` | integer [ticks] | yes |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_CHECK_FAILED`, `E_PATH`, `E_TICK_PAST`.
 
 ## runs
 

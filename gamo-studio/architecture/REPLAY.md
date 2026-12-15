@@ -1,0 +1,101 @@
+# GAMO Studio — Deterministic replay, input recording and divergence diagnostics (normative, Step 13)
+
+A replay is a **checkpoint plus the inputs applied at their ticks** (ARCHITECTURE §7), with the
+canonical hash of every tick, so a later run can be compared tick by tick and the first difference
+named. Rewind is **restore + replay**; Studio never runs physics backwards. Commands in
+`COMMANDS.md`; checkpoints in `SNAPSHOTS.md`; the clock in `CLOCK_CONTRACT.md`. Runs and numbers:
+`~/Workspace/gamo-studio-artifacts/step13/`.
+
+## 1. What a replay holds
+
+A document `gamo-studio-replay` (format 1) in `<studio home>/replays/<project>/<name>.replay.json`,
+written atomically with a SHA-256 checksum (like a checkpoint):
+
+- `header` — `contracts/replay-header.schema.json`: the game and its commit (dirty or not), the source
+  tree hash, the adapter version, the SDK, the engine version and binary hash, the quantum, the
+  platform, the session's build identity, its launch and display, the initial data home (empty), the
+  **start** (`{fresh: true}` at tick 0, or `{snapshot_sha256, snapshot}`: a QA checkpoint taken when the
+  recording began, kept in the `replay` namespace), the input levels used, and whether privileged edits
+  were used (`fixture_assisted`).
+- `type` — `normal`, or `fixture` when a privileged edit (`control.seed`) happened during the
+  recording: a fixture replay is labelled, needs the fixture permission to play, and is never mixed
+  with normal ones.
+- `body` — `inputs`: every input **as applied**, in the order applied, with its tick (actions, key /
+  mouse / touch gestures, focus, fixture edits); `ticks`: per tick (or every N), the canonical hash
+  (first 16 hex) and a short hash of each top-level field of the canonical projection; `events`: the
+  game's events after the start (and how many the game's buffer had already dropped).
+
+Inputs taken back by the scheduler (a committed tick that a hold or barrier stopped) are removed from
+the recording and recorded again when they are re-applied, so the log is what the game received.
+Inputs applied **while the game holds** (the focus-in that ends a focus hold) are recorded too: the
+first recorder dropped them, and the replay of a focus-out then waited forever for a focus-in that was
+never queued (T-RPL-ENV found it; the mutation that restores the old rule makes T-RPL-ENV fail).
+
+**Seeds.** Randomness is part of the start, not of the inputs. A fresh start uses the game's own seed
+(the reference seeds its RNG with a constant and its particles with a fixed seed); a checkpoint start
+carries the RNG's seed and state (`SNAPSHOTS.md` §2). The RNG's draws are canonical state, so a
+different seed shows as a divergence at the first draw.
+
+## 2. Inputs: levels and durations
+
+- **Action** (`input.send`): the game's input action, through its input map.
+- **Gesture** (`input.gesture`): a key by name, a mouse click or a touch at a viewport position, through
+  the game's own input handling — UI buttons included (the reference's on-screen DASH button).
+  Positions are the game's **canvas** coordinates, the ones `entity.inspect` answers; the runner maps
+  them through the window's stretch transform (a 640×360 game in a 960×540 window), which the first
+  version did not, so its clicks missed the button.
+- **Environment** (`env.send`): focus, with a duration in frames.
+- Durations are **ticks**. A wall duration (`hold_ms`) is converted once at the session's rate and
+  recorded as ticks (500 ms = 30 ticks at 60 Hz), so a replay is the same at every speed.
+- The same game action reached by the CLI action, the Space key, a mouse click and a touch on the
+  button gives the same game tick for tick (T-RPL-INPUT-EQUIV); each is recorded at its own level.
+
+## 3. Playing
+
+`replay.play` starts a new isolated session (from tick 0, or by restoring the start checkpoint),
+queues the recorded inputs at their ticks in their recorded order, runs to the end (or `until_tick`)
+in step mode or at a speed, records its own hashes, inputs and events, and compares:
+
+- **equal** — every recorded tick hash matches and the build matches;
+- **first divergence** — the first tick whose hash differs, the top-level fields whose hashes differ,
+  the inputs and events recorded and played at that tick;
+- **first input difference** and **first event difference** in the two logs;
+- **configuration differences** in the header (source tree, adapter, SDK, platform, quantum, engine).
+  Exact replay is promised only for the same build, platform, quantum and adapter (ARCHITECTURE §6.4).
+
+**Speed.** A play at a speed runs the game clock at that speed; holds are wall time and pause ticks.
+Measured (run3, load ~2.5): the 360-tick route — which holds for the level-2 banner — reports an
+effective 0.88x at 1x, 4.4x at 10x and 5.7x at 20x over the whole advance; 3,000 ticks without a level
+change play at 9.996x (10x) and 19.99x (20x), equal (T-RPL-EQUAL asserts ≥ 15x).
+
+**Profiles.** The adapter declares how a game is compared: exact (the reference) or a tolerance
+profile (`replay.tolerance.fields: {path: epsilon}` in its manifest): a tick whose hash differs only in
+declared fields, within epsilon, counts as `within_tolerance`, not as a divergence. When a profile is
+declared, the recorder also stores the declared paths' values per tick (only those). `replay.play` uses
+the adapter's profile; `replay.compare` takes one as input (absent: exact). No adopted game declares one
+yet; the rule is unit-tested.
+
+## 4. Seek and rewind
+
+`replay.seek` moves a playing session: forward by running; back by going to the replay's start and
+replaying the recorded inputs to the tick. The answer compares the state hash with the recording at
+that tick and names the session it answers for:
+
+- a replay **from tick 0** rewinds in a **fresh copy of the session** (same project, runtime, viewport,
+  mode; the old session is stopped; the answer's `session` is the new one, `fresh_copy: true`). This is
+  exact in everything, particles included: the rendered frame after a rewind is byte-identical to the
+  frame the play showed when it first passed that tick (T-RPL-SEEK). An in-place restore was measured
+  first and was not: 17 pixels of the dash sparks differed, because no engine API sets a particle system
+  to a past state (`SNAPSHOTS.md` §7).
+- a replay **from a checkpoint** rewinds **in place** by applying the checkpoint the play began at (its
+  state hash is checked); canonical state is exact, particles restart and the session reports
+  `presentation.exact: false` with `restored_particles`.
+
+## 5. Limits, stated
+
+- A recording holds at most 200,000 ticks (then stops recording and says `stopped: limit`).
+- The game's event buffer is the game's (256 in the reference): events it dropped before the recording
+  read them are counted (`events_lost`).
+- Wall UI, sound playback and particles mid-emission are not part of the comparison (they are not
+  canonical); a replay from a checkpoint restarts particles (`SNAPSHOTS.md` §7).
+- Web sessions are recorded the same way; playing into a Web session is not covered by a test in Step 13.
