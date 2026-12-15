@@ -28,6 +28,7 @@ const CELLSPEC = obj({ size: PAIR, anchor: PAIR, anchor_tolerance: { type: 'inte
   min_margin: { type: 'integer', minimum: 0, maximum: 256, 'x-unit': 'pixels' }, max_fringe: { type: 'number', minimum: 0, maximum: 1, 'x-unit': 'ratio' }, allow_islands: { type: 'boolean' },
   fringe_colour: { type: 'array', minItems: 3, maxItems: 3, items: { type: 'integer', minimum: 0, maximum: 255, 'x-unit': 'channel' } },
   anchor_axes: { enum: ['y', 'xy'], description: 'which anchor coordinates the feet must meet (default xy: the point)' },
+  halo_depth: { type: 'integer', minimum: 1, maximum: 32, 'x-unit': 'pixels', description: 'how far inward a light rim is followed to the body it surrounds (default 6): a light sprite with dark detail nearer its edge than this lowers it, or raises max_fringe (Step 15 delta-2)' },
   fills_cell: { type: 'boolean', description: 'the content fills its cell by design (full-cell sprites, seamless tiles): no margin or overlap check' },
   opaque: { type: 'boolean', description: 'an opaque tile: no alpha is expected, so an opaque sheet is not paper' } });
 const TAGS = { type: 'array', maxItems: 16, items: { enum: ['top-down', 'preprojected', 'baked-shadow', 'baked-soil', 'fx', 'tile', 'character', 'prop', 'ui', 'placeholder'] } };
@@ -49,11 +50,12 @@ const rel = (file, home) => (file.startsWith(home + path.sep) ? `<studio-home>/$
  * The asset store of a project, confined (Step 15 review D9): the Studio home is never inside the repository (a
  * store inside a game would be committed with it), and no folder of the store is a link that leads out of it.
  */
-function store(home, project) {
+function store(home, project, { create = true } = {}) {
   if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(project)) throw new StudioError('E_SCHEMA', `bad project ${project}`);
   // a home that does not exist yet is judged where it would be, then made (Step 15 delta R2: realpath of a missing
   // home was an internal error)
   if (insideRepository(home)) throw new StudioError('E_PATH', 'the Studio home is inside the repository: asset stores are kept outside every game (GAMO_STUDIO_HOME)');
+  if (!create && !fs.existsSync(home)) return null;   // a read of a home not made yet: nothing to read, and nothing made (delta-2)
   fs.mkdirSync(home, { recursive: true });
   // the project's store folder itself may not be a link out of the home (delta D9: a linked assets/<project> wrote outside)
   return confined(home, path.join(home, 'assets', project));
@@ -85,8 +87,9 @@ function setVersion(home, project, name, version) {
   return { prov, v, img: decodePng(bytes), dir: setDir(home, project, name) };
 }
 /** A per-game asset spec: the adapter's `assets.json` when the project has one (cells by name, gates). */
-function projectSpec(project) {
-  const f = project === 'gamo-studio-reference-sandbox' ? path.join(REPO_ROOT, 'gamo-studio', 'reference', 'adapter', 'assets.json') : path.join(REPO_ROOT, 'gamo-studio', 'adapters', project, 'assets.json');
+function projectSpec(project, repo = REPO_ROOT) {
+  const root = repo ?? REPO_ROOT;
+  const f = project === 'gamo-studio-reference-sandbox' ? path.join(root, 'gamo-studio', 'reference', 'adapter', 'assets.json') : path.join(root, 'gamo-studio', 'adapters', project, 'assets.json');
   return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null;
 }
 
@@ -274,7 +277,7 @@ export function register(reg) {
     if (!s) throw new StudioError('E_SCHEMA', `the atlas has no sprite ${inp.sprite}`);
     const cell = decodePng(fs.readFileSync(path.join(dir, `v${v.version}`, 'cells', `${inp.sprite}.png`))); const m = margins(cell, [0, 0, cell.w, cell.h]);
     if (!m) throw new StudioError('E_SCHEMA', `sprite ${inp.sprite} is empty`);
-    const scale = drawScaleFor(inp.scale, projectSpec(inp.project)); const at = inp.position ?? [300, 60];
+    const scale = drawScaleFor(inp.scale, projectSpec(inp.project, ctx.repo)); const at = inp.position ?? [300, 60];
     const shot = async () => { const e = await ctx.invoke('capture.screenshot', { session: inp.session, scenario: `asset preview ${inp.name} ${inp.sprite}` }); if (!e.ok) throw new StudioError(e.error.code, `capture: ${e.error.message}`, e.error.details); return e.result; };
     const port = ctx.sessions; const runDir = port.runDir(inp.session);
     const before = await shot();
@@ -309,7 +312,8 @@ export function register(reg) {
     output: { type: 'object', required: ['sets'], properties: { sets: { type: 'array', items: { type: 'object' } } } },
     examples: [{ input: { project: 'quadrillion-corn' } }],
   }, (inp, ctx) => {
-    const d = path.join(store(homeOf(ctx), inp.project), 'sets'); if (!fs.existsSync(d)) return { sets: [] };
+    const st = store(homeOf(ctx), inp.project, { create: false }); if (!st) return { sets: [] };
+    const d = path.join(st, 'sets'); if (!fs.existsSync(d)) return { sets: [] };
     return { sets: fs.readdirSync(d).sort().map((name) => {
       // a folder that is a link, or has no provenance, is listed as unusable — never read through or skipped silently
       if (fs.lstatSync(path.join(d, name)).isSymbolicLink()) return { name, status: 'unusable', reason: 'a link (the store never follows one)', versions: [] };

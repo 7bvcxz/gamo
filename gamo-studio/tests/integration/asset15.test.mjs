@@ -86,6 +86,12 @@ test('T-AST-PREVIEW: a packed icon drawn in a rendered reference session at half
   }
   const d = ok(await g.invoke('asset.preview', { session: sid, project: REF, name: 'tool-icons', sprite: 'hand', position: [60, 60] }));
   assert.deepEqual([d.scale, d.match, d.margins_transparent], [1, true, true], `the declared draw scale: measured ${d.measured} expected ${d.expected}`);
+  // the command's declared-scale path with a scale that is not the fallback (delta-2): the same session, through a
+  // registry whose repository's reference spec declares 0.5 (as Corn's does)
+  const fakeRepo = tmp('gs-a15-repo-'); const spec = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'reference', 'adapter', 'assets.json'), 'utf8')); spec.draw_scale = 0.5;
+  fs.mkdirSync(path.join(fakeRepo, 'gamo-studio', 'reference', 'adapter'), { recursive: true }); fs.writeFileSync(path.join(fakeRepo, 'gamo-studio', 'reference', 'adapter', 'assets.json'), JSON.stringify(spec));
+  const half = await buildRegistry().invoke('asset.preview', { session: sid, project: REF, name: 'tool-icons', sprite: 'hand', position: [60, 60] }, { home, sessions: g.port(), repo: fakeRepo });
+  assert.equal(half.ok, true, JSON.stringify(half.error)); assert.deepEqual([half.result.scale, half.result.match], [0.5, true], `declared 0.5: measured ${half.result.measured} expected ${half.result.expected}`);
 });
 
 test('T-AST-CLI: the CLI inspects the pack and lists the store; the answers are the registry\'s', () => {

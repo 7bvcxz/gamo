@@ -146,11 +146,18 @@ test('T-AST-R-DELTA (Step 15 delta R2, D9, D11): a home not made yet is made (in
   const state = async () => ok(await g.invoke('asset.list', { project: REF })).sets.find((x) => x.name === 'pk').versions[0].atlas;
   assert.equal(await state(), 'current');
   // D11: a cell changed after validation is not packed under the slice's hash
-  const cell = path.join(v1, 'cells', 'a.png'); fs.chmodSync(cell, 0o644); const b = fs.readFileSync(cell); b[b.length - 20] ^= 0xff; fs.writeFileSync(cell, b);
+  // a valid PNG with one pixel changed (a corrupt one would fail on decoding, whatever the hash check does: delta-2)
+  const cell = path.join(v1, 'cells', 'a.png'); fs.chmodSync(cell, 0o644); const im = decodePng(fs.readFileSync(cell)); im.px[(16 * im.w + 16) * 4] ^= 0x40; fs.writeFileSync(cell, encodePng(im));
   assert.match(err(await g.invoke('asset.pack', { project: REF, name: 'pk' }), 'E_CHECK_FAILED').message, /cell a changed after it was sliced/);
   // the same slice again (the same cells, a byte-identical slice.json): the atlas is still the current one
   ok(await g.invoke('asset.slice', { project: REF, name: 'pk', grid: { cols: 3, rows: 1, cell: [32, 32] }, names: ['a', 'b', 'c'] }));
   assert.equal(await state(), 'current');
+  // asset.list through a project folder linked out of the home: refused, never listed (delta-2: a planted set was listed ok)
+  const hl = tmp('gs-a15r-listlink-'); const planted = tmp('gs-a15r-planted-'); fs.mkdirSync(path.join(planted, 'sets', 'evil'), { recursive: true });
+  fs.writeFileSync(path.join(planted, 'sets', 'evil', 'provenance.json'), '{"versions":[]}'); fs.mkdirSync(path.join(hl, 'assets'), { recursive: true }); fs.symlinkSync(planted, path.join(hl, 'assets', REF));
+  err(await buildRegistry().invoke('asset.list', { project: REF }, { home: hl }), 'E_PATH');
+  // a read of a home not made yet makes nothing
+  const none = path.join(tmp('gs-a15r-none-'), 'not-made'); assert.deepEqual(ok(await buildRegistry().invoke('asset.list', { project: REF }, { home: none })).sets, []); assert.equal(fs.existsSync(none), false);
   // another slice made after the pack: the atlas is listed stale
   ok(await g.invoke('asset.slice', { project: REF, name: 'pk', grid: { cols: 3, rows: 1, cell: [32, 32] }, names: ['x', 'y', 'z'] }));
   assert.equal(await state(), 'stale');

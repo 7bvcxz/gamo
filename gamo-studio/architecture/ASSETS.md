@@ -41,7 +41,7 @@ with the version.
 | **Body height** | the content height off `body_height` by more than `tolerance` |
 | **Anchor** | the feet off the anchor by more than `anchor_tolerance`: the content bottom on the anchor's y, and on its x the middle of what the lowest quarter of the body spans (both legs: a stride with one foot raised stands on its anchor, delta R4; `anchor_axes: 'y'` for a line only) |
 | **Islands** | detached groups beside the body (FX, sparks, debris) unless `allow_islands`; `asset.slice --drop-islands-below` cuts away those smaller than a share of the body |
-| **Fringe** | more than `max_fringe` of the edge pixels a halo. A halo is the declared key colour, or a light, unsaturated rim: walking inward from the edge pixel through light pixels, up to `halo_depth` (default 6 px), it reaches a body much darker (luminance + 60). A rim of any thickness up to the depth is found (delta R1: 3 px rims and thicker were missed). A clean white sprite runs on into white and has none |
+| **Fringe** | more than `max_fringe` of the edge pixels a halo. A halo is the declared key colour, or a light, unsaturated rim: walking inward from the edge pixel through light pixels, up to `halo_depth` (default 6 px), it reaches a body much darker (luminance + 60). A rim of any thickness up to the depth is found (delta R1: 3 px rims and thicker were missed). A clean white sprite runs on into white and has none. A light sprite with dark detail nearer its edge than the depth (black eyes on a white body) can read as a rim: lower `halo_depth`, or raise `max_fringe`, for such a cell |
 | **Opaque paper** | a sheet with no real alpha on a light flat border; skipped for `opaque` tiles, where no alpha is expected |
 
 Every rejection names the cell, the check and the numbers. Nothing is fixed silently: a rejected cell is
@@ -89,6 +89,8 @@ background, unchanged from the frame before the preview (T-AST-PREVIEW).
 - Baked shadows and baked soil are recorded as **tags** of an import (`baked-shadow`, `baked-soil`); no check
   measures a baked shadow from the pixels.
 - An atlas packs the cells of **one set**. Packing sprites of separate sets into one atlas is not built.
+- `asset.preview` draws the packed PNG from the store, not the texture a game's import of it would make: what it
+  shows is the atlas, at the asked scale, and the import is proven separately by `asset.export`.
 - The spec's `density`, `camera` and `light` are descriptions a reviewer reads; no check measures them from
   the pixels. `draw_scale` is used: it is the scale a preview draws at when none is asked (delta D5).
 - `asset.export` takes no `filter`: texture filtering is drawing state of the node that draws the texture,
