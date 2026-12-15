@@ -3,6 +3,28 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 16 — Animation Studio: direction, anchors, grip and frame QA (#212) — 2026-12-15
+
+- Built: `animation.define`, `list`, `inspect`, `validate`, `play`, `capture`.
+  - A clip declares its kind (idle, walk, action, transition into `next`), the art's facing (the other
+    direction is its mirror proxy about the draw anchor), frames with durations in game ticks, a ground
+    anchor (the feet line), a draw anchor (or Corn's chest registration), chest and grip points, a tool,
+    and residual limits with reasoned exceptions.
+  - Validation reads the pixels, not the declarations: feet, height, motion against the declared bob,
+    flicker, loop and transition seams, annotations on the body, and the chest found by patch matching.
+  - The runner draws the clip itself (`preview.animation`, `preview.state` as its trace).
+    `animation.capture` measures every tick's rendered frame against the clip: feet, height, facing from
+    the silhouette, the frame shown (by the trace and by the pixels), and the tool's grip. It keeps the
+    crops, a 1:1 sheet, a slow-motion APNG and a hashed manifest.
+  - `architecture/ANIMATION.md`.
+- Verified: unit 4/4 and integration 4/4 (`step16/run3.log` and later runs); mutations 13/13 caught.
+  - Corn's real idle, walk and registered idle→walk (read-only), drawn by the engine in both facings,
+    stay within the limit derived from Corn's spec.
+  - Corn's chest-anchor issue is reproduced as a negative fixture.
+  - The cell-rule mirror fails by 32 px.
+  - Phases are exact for durations 3/1/4/2.
+- Next: independent review.
+
 ## Step 15 — Asset Studio: fixed grid, atlas, import and provenance (#211) — 2026-12-15
 
 - Built: `asset.inspect`, `asset.import` (an immutable, content-addressed original with licence, author,

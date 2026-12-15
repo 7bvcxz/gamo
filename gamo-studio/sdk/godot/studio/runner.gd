@@ -885,6 +885,9 @@ func _decide_tick() -> void:
 		if _step_budget > 0 and (_mode == "step" or _studio_paused):
 			_step_budget -= 1
 		_tick_ran = true
+		for pa in _preview_anims:
+			if is_instance_valid(pa["sprite"]):
+				_place_animation(pa)            # the clip's frame for this tick (Step 16): the frame drawn after it shows it
 		# counted once per tick: here, if the bus was audible at the tick's start, else by _late_frame if the game made
 		# it audible during its frame (the answer of an advance is sent before the last tick's late frame)
 		_tick_audible = false
@@ -1502,6 +1505,132 @@ func _preview_sprite(id: String, args: Dictionary) -> void:
 	var img_rect := ft * Rect2(sp.position, Vector2(float(r[2]), float(r[3])) * sc)
 	_ok(id, {"drawn_rect": [img_rect.position.x, img_rect.position.y, img_rect.size.x, img_rect.size.y], "stretch": _xf(ft), "scale": sc, "mipmaps": mip})
 
+# ------------------------------------------------------------------ animation preview (Step 16)
+var _preview_anims: Array = []   # [{sprite, tool, frames, start, loop, at, scale, mirror, rule}]
+
+## Play a clip above the game, driven by game ticks (not wall time): the frame shown at tick t is the clip's
+## phase at t (durations in ticks); its cell is placed so its anchor lands on `at` (mirrored about the anchor,
+## or by the rule asked — `cell` is the defect class behind Quadrillion Corn H-001, for negative fixtures);
+## a tool is drawn with its grip on the frame's grip point. Updated in the iteration a tick runs.
+func _preview_animation(id: String, args: Dictionary) -> void:
+	if _web:
+		_err(id, "E_UNSUPPORTED", "animation previews load a host file: native rendered sessions only")
+		return
+	var file := String(args.get("file", ""))
+	if file == "" or not file.is_absolute_path() or not FileAccess.file_exists(file):
+		_err(id, "E_PATH", "no PNG at %s" % file)
+		return
+	var img := Image.load_from_file(file)
+	if img == null or img.is_empty():
+		_err(id, "E_SCHEMA", "not a readable image")
+		return
+	img.generate_mipmaps()
+	var frames: Array = args.get("frames", []) if args.get("frames", []) is Array else []
+	if frames.is_empty():
+		_err(id, "E_SCHEMA", "a clip needs frames")
+		return
+	if _preview_layer == null or not is_instance_valid(_preview_layer):
+		_preview_layer = CanvasLayer.new()
+		_preview_layer.name = "StudioPreview"
+		_preview_layer.layer = 120
+		root.add_child(_preview_layer, false, Node.INTERNAL_MODE_BACK)
+	var bd: Dictionary = args.get("backdrop", {}) if args.get("backdrop", {}) is Dictionary else {}
+	if not bd.is_empty():
+		# a flat backdrop under the clip: what differs from it in the picture is the clip (the game keeps running behind)
+		var br: Array = bd.get("rect", [0, 0, 0, 0])
+		var bc: Array = bd.get("color", [0, 255, 0])
+		var cr := ColorRect.new()
+		cr.position = Vector2(float(br[0]), float(br[1]))
+		cr.size = Vector2(float(br[2]), float(br[3]))
+		cr.color = Color8(int(bc[0]), int(bc[1]), int(bc[2]))
+		cr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_preview_layer.add_child(cr)
+	var sp := Sprite2D.new()
+	sp.texture = ImageTexture.create_from_image(img)
+	sp.centered = false
+	sp.region_enabled = true
+	sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_preview_layer.add_child(sp)
+	var tool_sp: Sprite2D = null
+	var tool: Dictionary = args.get("tool", {}) if args.get("tool", {}) is Dictionary else {}
+	if not tool.is_empty():
+		var timg := Image.load_from_file(String(tool.get("file", "")))
+		if timg == null or timg.is_empty():
+			_err(id, "E_SCHEMA", "the tool image is not readable")
+			return
+		timg.generate_mipmaps()
+		tool_sp = Sprite2D.new()
+		tool_sp.texture = ImageTexture.create_from_image(timg)
+		tool_sp.centered = false
+		tool_sp.region_enabled = true
+		tool_sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		_preview_layer.add_child(tool_sp)
+	var a := {"sprite": sp, "tool": tool_sp, "tool_args": tool, "frames": frames, "start": int(args.get("start_tick", _executed)), "loop": bool(args.get("loop", true)),
+		"at": args.get("at", [320, 180]), "scale": float(args.get("scale", 1.0)), "mirror": bool(args.get("mirror", false)), "rule": String(args.get("rule", "anchor"))}
+	_preview_anims.append(a)
+	_place_animation(a)
+	_ok(id, {"start_tick": str(a["start"]), "frames": frames.size(), "stretch": _xf(root.get_final_transform())})
+
+## What the engine drew for a clip at this tick (the state trace beside the pixels).
+func _anim_state(a: Dictionary) -> Dictionary:
+	var sp: Sprite2D = a["sprite"]
+	var d := {"phase": _anim_phase(a), "position": [sp.position.x, sp.position.y], "flip": sp.flip_h, "scale": sp.scale.x,
+		"region": [sp.region_rect.position.x, sp.region_rect.position.y, sp.region_rect.size.x, sp.region_rect.size.y]}
+	var t: Variant = a["tool"]
+	if t != null and is_instance_valid(t):
+		d["tool"] = {"position": [(t as Sprite2D).position.x, (t as Sprite2D).position.y], "flip": (t as Sprite2D).flip_h}
+	return d
+
+func _anim_phase(a: Dictionary) -> int:
+	var durs: Array = (a["frames"] as Array).map(func(f: Variant) -> int: return maxi(1, int((f as Dictionary).get("duration", 1))))
+	var total := 0
+	for d in durs:
+		total += int(d)
+	var t := _executed - int(a["start"])
+	if t < 0:
+		return 0
+	if bool(a["loop"]):
+		t = t % total
+	elif t >= total:
+		return durs.size() - 1
+	for i in durs.size():
+		if t < int(durs[i]):
+			return i
+		t -= int(durs[i])
+	return durs.size() - 1
+
+func _place_animation(a: Dictionary) -> void:
+	var f: Dictionary = a["frames"][_anim_phase(a)]
+	var r: Array = f["region"]
+	var anchor: Array = f.get("anchor", [0, 0])
+	var sc := float(a["scale"])
+	var at: Array = a["at"]
+	var sp: Sprite2D = a["sprite"]
+	sp.region_rect = Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
+	sp.scale = Vector2(sc, sc)
+	var x := float(at[0]) - float(anchor[0]) * sc
+	if bool(a["mirror"]):
+		sp.flip_h = true
+		if String(a["rule"]) == "anchor":
+			x = float(at[0]) + (float(anchor[0]) - float(r[2])) * sc   # the anchor stays where it is
+	else:
+		sp.flip_h = false
+	sp.position = Vector2(x, float(at[1]) - float(anchor[1]) * sc)
+	var tool_sp: Sprite2D = a["tool"]
+	if tool_sp != null and f.has("grip"):
+		var t: Dictionary = a["tool_args"]
+		var tr: Array = t.get("region", [0, 0, 0, 0])
+		var tg: Array = t.get("grip", [0, 0])
+		var grip: Array = f["grip"]
+		tool_sp.region_rect = Rect2(float(tr[0]), float(tr[1]), float(tr[2]), float(tr[3]))
+		tool_sp.scale = Vector2(sc, sc)
+		# the hand in the world: where the frame's grip point is drawn (mirrored about the drawn cell)
+		var gx := sp.position.x + (float(r[2]) - float(grip[0]) if sp.flip_h else float(grip[0])) * sc
+		var gy := sp.position.y + float(grip[1]) * sc
+		tool_sp.flip_h = sp.flip_h
+		var tgx := (float(tr[2]) - float(tg[0]) if tool_sp.flip_h else float(tg[0])) * sc
+		tool_sp.position = Vector2(gx - tgx, gy - float(tg[1]) * sc)
+
 func _int_list(v: Variant) -> Array:
 	var out: Array = []
 	if v is Array:
@@ -1781,10 +1910,15 @@ func _request(m: Dictionary) -> void:
 				_capture_fault = {}
 		"preview.sprite":
 			_preview_sprite(id, args)
+		"preview.animation":
+			_preview_animation(id, args)
+		"preview.state":
+			_ok(id, {"tick": str(_executed), "animations": _preview_anims.map(func(pa: Dictionary) -> Dictionary: return _anim_state(pa))})
 		"preview.clear":
 			if _preview_layer != null and is_instance_valid(_preview_layer):
 				_preview_layer.queue_free()
 			_preview_layer = null
+			_preview_anims = []
 			_ok(id, {"cleared": true})
 		"capture.fault":
 			# test hooks only (fixture sessions): the next capture misses or fails to read the k-th drawn frame

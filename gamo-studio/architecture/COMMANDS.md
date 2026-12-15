@@ -40,6 +40,111 @@ Errors: `E_UNSUPPORTED`.
 gstudio adapter.conformance --project gamo-studio-reference-sandbox
 ```
 
+## animation
+
+### `animation.capture` (v1.0.0)
+
+Play a clip in the engine and capture it one tick a frame (≥10, full cycle): each rendered frame measured — feet, height, facing, frame shown, grip — against the clip and the engine trace.
+
+side effect **capture** · timeout 600000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--project` | string | yes |  |
+| `--clip` | string | yes | a clip name |
+| `--at` | array [canvas pixels] |  | where the draw anchor lands (the game's canvas) |
+| `--scale` | number [ratio] |  | the draw scale (Corn: 0.5) |
+| `--face` | "left" \| "right" |  | the direction to show: the art's own, or its mirror about the draw anchor (a proxy) |
+| `--rule` | "anchor" \| "cell" |  | how a mirror is placed: about the draw anchor (correct, default); `cell` flips the cell in place at its unmirrored position — the H-001 defect class, for negative fixtures |
+| `--with-tool` | boolean |  |  |
+| `--ticks` | integer [ticks] |  | ticks to capture, one rendered frame each (default: one full cycle, at least 10) |
+| `--slow-fps` | integer [frames per second] |  | the slow-motion file's rate (one frame a tick; default 6): needs ffmpeg, else the frames and the sheet only |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_SESSION`, `E_RUNTIME`.
+
+### `animation.define` (v1.0.0)
+
+Define a clip over an atlas: kind, the art's facing, frames with durations in game ticks, ground/draw anchors, chest and grip points, a tool, residual limits.
+
+side effect **capture** · timeout 20000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--clip` | string | yes | a clip name |
+| `--kind` | "idle" \| "walk" \| "action" \| "transition" | yes |  |
+| `--facing` | "left" \| "right" | yes | which way the art faces: the other direction is drawn as its mirror (a proxy), never assumed |
+| `--atlas` | string | yes | a file in the repository (relative to its root) or under the Studio home |
+| `--manifest` | string |  | a manifest JSON whose sprites carry rect, anchor, chest (Quadrillion Corn's; a Studio atlas.json) |
+| `--frames` | array | yes |  |
+| `--loop` | boolean |  | default: true except for a transition and an action |
+| `--register` | object |  |  |
+| `--next` | string |  | the clip that follows (a transition's target): animation.validate checks the seam |
+| `--spec` | object |  |  |
+| `--overwrite` | boolean |  |  |
+| `--tool` | object |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
+
+### `animation.inspect` (v1.0.0)
+
+Measure every frame of a clip from its pixels — content box, height, centroid, feet — beside what the clip declares (anchors, chest, grip, durations).
+
+side effect **read** · timeout 20000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--clip` | string | yes | a clip name |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
+
+### `animation.list` (v1.0.0)
+
+List a project's clips: kind, facing, frames, ticks, loop, registration, the clip that follows.
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
+
+### `animation.play` (v1.0.0)
+
+Play a clip in a rendered session above the game, frame by frame on game ticks (the engine draws it); the other direction as a mirror about the draw anchor; a tool on its grip.
+
+side effect **capture** · timeout 20000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--project` | string | yes |  |
+| `--clip` | string | yes | a clip name |
+| `--at` | array [canvas pixels] |  | where the draw anchor lands (the game's canvas) |
+| `--scale` | number [ratio] |  | the draw scale (Corn: 0.5) |
+| `--face` | "left" \| "right" |  | the direction to show: the art's own, or its mirror about the draw anchor (a proxy) |
+| `--rule` | "anchor" \| "cell" |  | how a mirror is placed: about the draw anchor (correct, default); `cell` flips the cell in place at its unmirrored position — the H-001 defect class, for negative fixtures |
+| `--with-tool` | boolean |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_SESSION`, `E_RUNTIME`.
+
+### `animation.validate` (v1.0.0)
+
+Check a clip from its pixels: feet on the ground anchor, body height, motion within the declared bob, flicker, chest and grip landmarks, loop and transition seams.
+
+side effect **read** · timeout 30000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--clip` | string | yes | a clip name |
+| `--spec` | object |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
+
 ## artifacts
 
 ### `artifact.get` (v1.0.0)

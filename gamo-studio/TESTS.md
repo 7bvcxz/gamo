@@ -379,5 +379,19 @@ tests/unit/assets15.test.mjs`. Normative: `architecture/ASSETS.md`. Runs and mut
 | T-AST-CLI | `asset.inspect` and `asset.list` through the CLI | — |
 | unit T-AST-GOOD / BAD / ISLANDS / PACK / CORN | each check on sheets built pixel by pixel; packing deterministic in any input order, padding kept, edges extruded, pages split at the limit, an oversized sprite refused; the Corn icons as their manifest says | — |
 
+## Step 16 — Animation Studio: direction, anchors, grip and frame QA
+
+Run: `node --test --test-concurrency=1 tests/integration/animation16.test.mjs` and `node --test
+tests/unit/animation16.test.mjs`. Normative: `architecture/ANIMATION.md`. Runs and mutations:
+`~/Workspace/gamo-studio-artifacts/step16/` (13/13 caught).
+
+| Test | Protects | Fails when |
+|---|---|---|
+| T-ANIM-RENDER-CORN | Corn's idle, walk and chest-registered idle→walk (read-only), drawn by the engine one tick a frame at draw scale 0.5, facing left (the art) and right (its mirror): every frame's feet and height within the limit derived from Corn's spec (2 image px), the facing measured from the silhouette, the engine's phase = the clock's at every tick, ≥10 consecutive ticks, sheet and slow-motion kept; the game untouched | a mirror placed off its anchor; facing inverted; a frame drawn at the wrong tick |
+| T-ANIM-PHASE-GRIP | a built strip (distinct heights, anchor off centre, durations 3/1/4/2): at every tick the trace and the pixels show the frame the clock names; a tool lands its grip on the hand both ways; the cell-rule mirror (H-001 class) fails by 32 px | phase off by a tick; mirror not about the anchor; tool grip not mirrored |
+| T-ANIM-REFUSE | a misregistered and a mirrored strip refused with the frame and reason; Corn's unregistered chest drifts at the idle→walk seam, registered it holds (through the commands); a changed atlas refused | a bad clip accepted; registration not applied |
+| T-ANIM-CLI | `animation.list/inspect/validate` through the CLI = the registry | parity lost |
+| unit T-ANIM-CORN / CORN-CHEST / BAD / PHASE-MIRROR | Corn at its own limits (a walk's bounce caught unless declared); the chest-anchor negative fixture; a misregistered, mirrored, low-feet and flickering strip; excused frames keep their reason; exact phases (loop and one-shot); placement rules; facing; a moved chest annotation caught by the pixels | — |
+
 ## Not yet built
-Steps 16 onward. See `architecture/ROADMAP.md`.
+Steps 17 onward. See `architecture/ROADMAP.md`.
