@@ -101,6 +101,17 @@ Report: `~/Workspace/gamo-studio-artifacts/step13/delta4/DELTA4.md`.
 | **N3** the swallow window ended by wall time, so the game depended on the replay's speed | Each key ends at its own release, with no clock involved. `banner.gd:_input` is declared an input rule | T-RPL-R-TAP-POINTERS (recorded at 1x, played stepped: equal) |
 | N4 two simultaneous `record.start` on one name both started | A claim's owner is live while its `record.start` is in progress | — |
 
+## Delta re-check 5 (same reviewer, at `5f663dd3`) — MET
+
+Report: `~/Workspace/gamo-studio-artifacts/step13/delta5/DELTA5.md`. Verdict: **met**.
+- **Fixed:** N2, N3 and N4.
+- **No regression from the fixture-session and taint changes:**
+  - D2 still refuses runner controls seeded before the start;
+  - a fixture recording is typed `fixture` and needs `--allow fixture` to play;
+  - `control.seed` is refused in an ordinary session.
+- **Suites, in one run:** unit 177/177; `replay13` + `replay13r` 21/21 (913 s, load 1.8–2.8).
+- **The reviewer's note:** a banner `press` sent without a release keeps that finger swallowed until it is released, as a real finger would be. Callers sending `press` also send `release`.
+
 ## Appended: the reviewer's report (unedited)
 
 # Independent review: GAMO Studio Step 13 (#209), deterministic replay, input recording and divergence diagnostics
@@ -855,3 +866,90 @@ speed-dependent (N3, blocking for the acceptance). The claim race (N4) is low.
 NOT MET
 
 SHA-256 of the report file: `1de0acdfa055baca5c91d072390cc9d30d1d9088bb88fbe9b1a2cc06e4c02247` (archive `~/Workspace/gamo-studio-artifacts/step13/delta4/DELTA4.md`).
+
+## Appended: the delta re-check 5 report (unedited)
+
+# Step 13 (#209): delta re-check 5 of the corrections in 5f663dd3 (4b78f479)
+
+- **Reviewer.** The same separate agent context that wrote REVIEW.md, DELTA.md, DELTA3.md and DELTA4.md.
+- **Worktree.** `step13-delta5/wt` at 5f663dd3, with `node_modules` symlinked. Home and test tmp were under `step13-delta5/`
+  and were deleted at the end.
+- **Godot.** It was started only by the gateway, inside each session's private homes.
+- **Editing.** Nothing in `gamo-studio-wt` was written, and there were no commits, pushes or messages.
+- **Before each suite and probe.** I ran `free -m`; at least 10,600 MB was available every time. I used `--test-concurrency=1`.
+- **Kept files.** Logs are in `logs/` and probes in `probes/`. Hashes are in `SHA256SUMS`.
+
+## The record
+The DELTA4.md appended to REVIEW_STEP13.md is byte-identical to mine: 0 diff lines, SHA-256 `1de0acdf…`.
+
+## Suites (my runs)
+- **Unit:** 177/177, at load 2.6 with 11.0 GB available (`logs/unit.log`).
+- **`replay13` + `replay13r`:** 21/21 in 913 s, at load 1.8–2.8 with 10.7 GB available (`logs/integ.log`, `logs/suites.log`).
+  - Included: the new T-RPL-R-TAP-POINTERS, and T-RPL-R-RUNNER-CONTROLS now in fixture sessions.
+- **Timing failures:** none.
+
+## Per finding
+
+| Finding | Status | Evidence (mine) |
+|---|---|---|
+| **N2** the swallow window took other pointer input | **MET** | See (1). |
+| **N3** the reference depended on wall time | **MET** | See (2). |
+| **N4** simultaneous `record.start` on one name | **MET** | See (3). |
+
+1. **N2.** The swallow matrix (`logs/d7.log`; the route, inputs as named) gives 1 dash in every case where a real player would dash:
+
+   | Case | Result |
+   |---|---|
+   | banner tap + DASH touch with finger 1, same tick | **1 dash** (0 at 447c747c) |
+   | finger resting on the banner + DASH touch with finger 1 at 345 | **1 dash** (0 before) |
+   | banner click + DASH click at 339 | **1 dash** (0 before) |
+   | banner touch + DASH mouse click, same tick (a real mouse is not the touch's emulated twin) | 1 dash |
+   | banner click + DASH touch with finger 0 at 339 | 1 dash |
+   | banner tap with finger 0, then DASH with finger 0 at 345, after the tap's release | 1 dash |
+   | banner tap alone | 0 dashes, `unhandled_pointer_presses` 0 (L1 still holds) |
+   | a later tap on nothing | `unhandled_pointer_presses` 2 (the touch and its mouse twin reach the game) |
+
+   The d5 tap matrix (`logs/d5.log`) agrees:
+   - `banner_and_dash_touch` is back to 1 dash.
+   - Every single-input row is unchanged from DELTA3 and DELTA4.
+   - A recorded banner tap with a DASH touch replays equal in step mode and at 20x rendered.
+2. **N3** (`logs/d7.log`, wallspeed).
+   - Recorded at 1x: a finger resting on the banner for 180 ticks from 338, and a second finger on DASH at 488. The touch
+     dashes, and 338→540 took 3.42 s of wall time.
+   - Played in step mode: `equal: true` (compared 540). Before, it diverged at 488.
+   - Played at 1x: equal.
+   - `banner.gd` no longer reads a clock, and `banner.gd:_input` is declared `rule` in studio.json.
+3. **N4** (`logs/d7.log`, claimrace).
+   - Two simultaneous `record.start race` calls (`Promise.all`): one started, the other got `E_REVISION`, and the started
+     one was written.
+   - A stopped recorder still releases the name; the next session starts, in both d7 and d5.
+
+## Did fixture sessions and the sticky taint break earlier findings? No.
+
+- **D2** (`logs/d5.log`, r2). In a fixture session, `skip_tick`, `hold` and `barrier` seeded before the start are each still
+  refused with `E_SESSION fixture controls are active (…)`.
+- **Labelling** (`logs/d5.log`, taint).
+  - A control turned off before the start lets the recording begin, and the replay is typed `fixture` with
+    `fixture_controls: ["fixture-session","skip_tick"]`.
+  - Playing it with the default ceiling gives `E_PERMISSION`; with `fixture` it is equal.
+  - A checkpoint recording from a fixture session behaves the same way.
+  - In an ordinary session `control.seed` is now refused (`E_PERMISSION`), and its recordings are `normal` and play equal
+    for everyone.
+- **R1** (`logs/d5.log`, r1).
+  - At 20x the answer, the checkpoint and the body all start at tick 1805, and the play is equal.
+  - A paused clock stays paused.
+  - A refused start leaves no claim.
+- **B1, H1, H2, H3, H4, M1–M7 and the earlier R/D items** are all covered by the 21 green integration tests and 177 unit tests.
+
+## Observation (not a defect)
+- **A press with no release.** A banner `press` with no release keeps finger 0's later press swallowed until that finger's
+  release: a DASH touch with finger 0 at 360 gave 0 dashes. Physically a finger cannot press again without releasing first,
+  so this matches real input. A Studio caller who sends `press` should also send `release`.
+
+## Verdict line
+N2, N3 and N4 are met. Moving to fixture sessions and the taint broke none of the earlier findings, and nothing else
+regressed.
+
+MET
+
+SHA-256 of the report file: `b188e681791d3c684c24105168e01c4aa4faa34ebe16354cb5929b2d389ec698` (archive `~/Workspace/gamo-studio-artifacts/step13/delta5/DELTA5.md`).
