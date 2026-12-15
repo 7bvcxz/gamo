@@ -30,8 +30,8 @@ Phases: **A** design · **B** foundation (workspace, registry, gateway, CLI, SDK
 | 09 | [#205](https://github.com/7bvcxz/gamo/issues/205) | Fixed-Tick Scheduler, Physics, Input Timing and No-Loss Acceleration | C | 07–08 | closed (2026-12-15; met after corrections `cadfec38`, verified) |
 | 10 | [#206](https://github.com/7bvcxz/gamo/issues/206) | Time-Aware Animation, FX, Audio, UI and Background Systems | C | 08–09 | closed (met after listed non-blocking corrections; residuals stated) |
 | 11 | [#207](https://github.com/7bvcxz/gamo/issues/207) | State Inspection, Telemetry and Event Observability | D | 05, 07–10 | closed (met after listed non-blocking corrections; delta corrections in c2749440) |
-| 12 | [#208](https://github.com/7bvcxz/gamo/issues/208) | Snapshot, Checkpoint, Save Migration and Safe Restoration | D | 08–11 | open (delta-2 not met → corrections built; delta re-check 3 next) |
-| 13 | [#209](https://github.com/7bvcxz/gamo/issues/209) | Deterministic Replay, Input Recording and Divergence Diagnostics | D | 09, 11–12 | open (delta-2 not met → corrections built; delta re-check 3 next) |
+| 12 | [#208](https://github.com/7bvcxz/gamo/issues/208) | Snapshot, Checkpoint, Save Migration and Safe Restoration | D | 08–11 | open (delta-3 not met: NEW-10 deadline edge; lows — paused) |
+| 13 | [#209](https://github.com/7bvcxz/gamo/issues/209) | Deterministic Replay, Input Recording and Divergence Diagnostics | D | 09, 11–12 | open (delta-3 not met: D1, D2 medium; L1 low — paused) |
 | 14 | [#210](https://github.com/7bvcxz/gamo/issues/210) | Capture and Evidence Pipeline - Screenshots, Frames, Video, Trace | D | 10–13 | open (delta not met: N0, N1 fixed; N2–N4, L9 open — paused) |
 | 15 | [#211](https://github.com/7bvcxz/gamo/issues/211) | Asset Studio - Fixed Grid, Atlas, Import and Provenance | E | 04, 06, 14 | open (review not met → corrections built; delta re-check next) |
 | 16 | [#212](https://github.com/7bvcxz/gamo/issues/212) | Animation Studio - Direction, Anchors, Grip and Frame QA | E | 10, 14–15 | open (review not met → corrections built; delta re-check next) |

@@ -78,6 +78,23 @@ EDGES and QUEUED were redesigned), `fix12c_run2.log`, `run3.log`, `run4.log`, `f
 | low: a queued action without its name loaded as exact | the contract requires `action` on a queued action | unit `T-SNAP-SCHEMA` |
 | low: the GUI-hold refusal skipped `TouchScreenButton`s, toggles, and stopped at 4096 nodes | a held `TouchScreenButton` is refused like a button; a scan cut at 4096 nodes refuses (fails closed); a toggle's pressed state is its value, not a hold (stated) | (runner) |
 
+## Delta re-check 3 (at `a33f064e`)
+
+Report: `~/Workspace/gamo-studio-artifacts/step12/delta3/DELTA3.md`. Suites: unit 156/156, `snapshot12` 22/22,
+`replay13` 13/13 (load 2.3–6.3). Verdict: **not met**, narrowly. With NEW-10 closed, the reviewer's verdict
+would be "met after listed non-blocking corrections".
+
+| Finding | Status |
+|---|---|
+| NEW-6 stale lock | **met**: 300 trials and 200 daemon-like trials, 0 lost writes, no leaked lock |
+| NEW-9 untested guards | **met**: both mutations caught by T-SNAP-EDGES |
+| NEW-10 timed-out load | **partly**: a load queued behind a long advance is no longer applied. At the deadline edge it still is: released at 59.97 s, it answered `E_TIMEOUT` and was applied. The gateway checks the abort signal only before the transaction (`gateway.mjs:311`) — **open**: re-check after the apply and roll back, or start only if the bounded steps fit |
+| A lock naming a pid that a live process reuses is never broken, and no command removes it | **open** (low) |
+| The lock-check refusal says "nothing was replaced" although `overwrite` may already have moved the old file to `.bak` | **open** (low) |
+| The `TouchScreenButton` and fail-closed GUI checks have no test (2 of the reviewer's 8 mutations survive) | **open** (low) |
+
+Paused here at the owner's request (2026-12-15).
+
 ## Appended: the reviewer's report (unedited)
 
 SHA-256 of the report file: `f03eecd71e4cbe4400745e04b2aa0d8682ac924caea2a03737d9a3af579311d1` (archive copy `~/Workspace/gamo-studio-artifacts/step12/review/REVIEW.md`)
@@ -930,3 +947,138 @@ worktree while a mutation was applied. The host load during the batch was 4.4–
 | **Not caught, gaps** | R9, R13 (NEW-9) |
 
 SHA-256 of the report file: `3b34ea006c3cac2bc48e514e8f66ab5bb72e2a88f59b4de556160777c1b87a50` (archive `~/Workspace/gamo-studio-artifacts/step12/delta2/DELTA2.md`).
+
+## Appended: the delta re-check 3 report (unedited)
+
+# Third delta re-check — GAMO Studio Step 12 (#208) at `a33f064e`
+
+**DELTA NOT MET.**
+
+| Finding | Status |
+|---|---|
+| NEW-6 | MET |
+| NEW-9 | MET |
+| NEW-10 | **PARTIALLY** |
+| Stale `SNAPSHOTS.md` lines | MET, except one sentence (NEW-10) |
+| Low: a queued action without its name | MET |
+| Low: GUI-hold coverage | MET, untested |
+
+The one item left open is narrow and low severity. A load that reaches the front of the session queue
+during the last ~50 ms before its 60 s deadline answers `E_TIMEOUT` and is applied anyway. Everything
+else is met, and nothing the earlier rounds fixed has regressed. With NEW-10 closed, Step 12 would be
+"met after listed non-blocking corrections".
+
+## How I checked
+
+- Reviewer: the agent context that wrote `REVIEW.md`, `DELTA.md` and `DELTA2.md`.
+- Worktree: `/tmp/gs-s12d3`, detached at `a33f064e`, added from `~/Workspace/gamo-studio-wt`. Its
+  `node_modules` was a symlink to the one in `~/Workspace/gamo-studio-wt/gamo-studio/`. The worktree is
+  removed.
+- Home and temp: under `/home/merti/Workspace/gamo-studio-review/step12-delta3/`.
+- The `DELTA2.md` appended in `REVIEW_STEP12.md` is byte-identical to mine, with the SHA-256 line
+  (`3b34ea00…`) after it.
+- `mutations_review_corrections.txt` did not exist when I looked, so I ran my own mutations.
+
+## Suites
+
+Swap was full (8191 MB) throughout; the other runs on the host were active.
+
+| Suite | Result | Load (1 min) |
+|---|---|---|
+| `npm test` | 156/156 | 2.3 → 5.3 |
+| `snapshot12` | 22/22 | 5.3 → 6.3 |
+| `replay13` | 13/13 | 6.3 → 2.3 |
+
+## Per finding
+
+### NEW-6 (stale lock): MET
+
+| Probe | Trials | Lost writes | Refused | Other |
+|---|---|---|---|---|
+| `p17b`, a dead writer's lock planted, two overwriters | 300 | **0** | 7, at the fence ("the write lock was taken away") | — |
+| `p29`, the same with writers that stay alive after writing, as a daemon does | 200 | **0** | 4 (`E_REVISION`) | 0 leaked live locks; a third writer was never blocked; no `.lock`, `.broken-` or `.tmp-` files left |
+
+The round-2 code lost 4 writes in 450 trials. Mutations T1 (the fence made a no-op) and T2 (no put-back
+after a late break) are both caught by T-SNAP-STALE-LOCK.
+
+Residuals (low):
+- **A lock whose pid now belongs to a live process is never broken.** Probe `p30`: a lock naming pid 1
+  makes every save of that name wait 2.05 s and then fail with `E_REVISION` ("…pid 1"), three times out
+  of three. This is the stated trade-off (never break a lock for its age), but after pid reuse the name
+  stays blocked until someone deletes the `.lock` file by hand, and no Studio command does that.
+- **The fence refusal says "nothing was replaced", which is not always true.** With `overwrite`, the
+  second fence runs after the old file has already been rotated into `.bak`.
+
+### NEW-9 (untested guards): MET
+
+| Mutation | Result |
+|---|---|
+| R13, the environment-interval refusal removed | caught by T-SNAP-EDGES |
+| R9, full precision on every answer | caught by T-SNAP-EDGES |
+
+`p13`: `notice_alpha` is 0.8 again.
+
+### NEW-10 (timed-out load applied later): PARTIALLY
+
+**The reported case is fixed.** Probe `p28`: a load queued behind a 4-million-tick advance answers
+`E_TIMEOUT` at 60,007 ms. The advance ends at 90.3 s, and the session stays at tick 4,000,010: nothing is
+applied later. Mutation T4 (the queue's abort check removed) is caught by T-SNAP-QUEUED.
+
+**The deadline edge is not.** Probe `p31` queues the load behind a paced advance in engine-fixed-step
+mode at 1x, which gives deterministic wall time. Load was 1.6–2.5 during the run.
+
+| Queue reaches the load at (after it was sent) | Load answer | Applied? |
+|---|---|---|
+| 59.82 s | ok, 59,875 ms | yes |
+| 59.92 s | ok, 59,976 ms | yes |
+| 59.97 s | **`E_TIMEOUT`, 60,001 ms** | **yes, tick 10** |
+| 60.00 s | **`E_TIMEOUT`, 60,000 ms** | **yes, tick 10** |
+
+The cause: `exclusive()` looks at the abort signal only once, when the transaction starts
+(`gateway.mjs:311`). A transaction that starts just before the deadline runs past it, the registry
+answers `E_TIMEOUT`, and the apply still happens. `SNAPSHOTS.md` §6 says "the answer `E_TIMEOUT` means
+nothing was applied, then or later", which is false in this window.
+
+Fix, either of:
+- start the transaction only when the command has more time left than its bounded steps;
+- check the signal again after the apply, and roll back before answering if the deadline has passed.
+
+### The stale lines in `SNAPSHOTS.md`: MET
+
+The 1 MiB line now says 512 KiB, and §4 describes the new lock. §6 is rewritten, but its new sentence is
+the one that is false at the edge (NEW-10 above).
+
+### Low: a queued action without its name: MET
+
+`p23` and `p22`: `E_SCHEMA` in 1 ms, naming `/body/runner/pending_inputs/N` and the required property
+`action`. Mutation T5 is caught by T-SNAP-SCHEMA.
+
+### Low: GUI-hold coverage: MET in code, untested
+
+- `_held_controls` now checks `TouchScreenButton` and fails closed past 4096 nodes. Toggle buttons are
+  excluded, and `SNAPSHOTS.md` says so.
+- Neither change is tested: T8 (the `TouchScreenButton` clause removed) and T9 (fail-closed removed) both
+  pass T-SNAP-GUI. The reference game has no `TouchScreenButton`. The resolution table lists no test
+  for them.
+
+## Nothing broken
+
+All the earlier fixes still hold:
+- `p1`: contact checkpoints exact (first difference −1 at all four, in a new session and in place);
+- `p12`: no phantom pickup;
+- `p20`, `p21`: a held DASH button is refused; held actions and keys stay exact;
+- `p22`: level 3 is refused in 57 ms and the session goes on;
+- `p16`: the size bounds are enforced in 3–17 ms with the reason;
+- `p26`: clock controls are refused during a load.
+
+## Mutations
+
+Each mutation was reverted with `git checkout`, and the tree was clean afterwards. No probe ran while a
+mutation was applied. Load during the batch was 1.6–5.1.
+
+| Result | Mutations |
+|---|---|
+| **Caught (6)** | R9, R13, T1, T2, T4, T5 |
+| **Not caught (2)** | T8, T9 (no test exists; low) |
+
+SHA-256 of the report file: `6fd2b34e066db81b4e273086945f443b581879ca802d500c3f85f071977ced92` (archive `~/Workspace/gamo-studio-artifacts/step12/delta3/DELTA3.md`).

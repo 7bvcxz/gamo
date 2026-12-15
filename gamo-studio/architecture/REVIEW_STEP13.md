@@ -57,6 +57,24 @@ Runs: `step13/fix13c_run1.log` (52/55; the 3 were the new tests, fixed in runs 2
 | low: two sessions could start the same new name | the claim is a lock file naming the recording session; a live owner refuses, a dead one is taken over | `T-RPL-R-NAMES` |
 | low: old start checkpoints never removed | an overwritten replay's start checkpoint (and its backup) is removed | `T-RPL-R-NAMES` |
 
+## Delta re-check 3 (at `a33f064e`)
+
+Report: `~/Workspace/gamo-studio-artifacts/step13/delta3/DELTA3.md`. Suites: unit 156/156, `replay13` +
+`replay13r` 18/18 in one run (813 s, load 2.1–6.3). The reviewer notes that the earlier "replay13r 5/5"
+added up several runs rather than coming from one. Verdict: **not met**.
+
+| Finding | Status |
+|---|---|
+| N1 tap-to-continue | **met**: action, key, mouse and touch agree at ticks 40 and 338; H3 equivalence is unchanged |
+| R1 20x start | **met** |
+| R2 fixture replays | **partly**: `control.active` lists only the adapter's controls. Runner-held controls (`skip_tick`, `hold`, `barrier`) set before `record.start` let a recording through labelled `normal` (D2) — **open** (medium) |
+| M7 mutations | **met**: 6/6, each in its own worktree |
+| D1 a session stopped mid-recording keeps its name locked for the gateway's life; a refused `record.start` leaves its claim file | **open** (medium) |
+| L1 the banner-ending tap still reaches `_unhandled_input` (a touch twice) | **open** (low) |
+| The double press at a taken-back tick | accepted as a stated limit; now in `RISKS.md` (R-44, owner Step 19) |
+
+Paused here at the owner's request (2026-12-15).
+
 ## Appended: the reviewer's report (unedited)
 
 # Independent review: GAMO Studio Step 13 (#209), deterministic replay, input recording and divergence diagnostics
@@ -540,3 +558,152 @@ M7 is only partly met.
 **DELTA NOT MET**
 
 SHA-256 of the report file: `3cd90ebf502f4311e462d87d6595b3c81b5152076a9d518fafdb9a488c16a392` (archive `~/Workspace/gamo-studio-artifacts/step13/delta2/DELTA.md`).
+
+## Appended: the delta re-check 3 report (unedited)
+
+# Step 13 (#209): delta re-check 3 of the corrections in a33f064e
+
+- **Reviewer.** The same separate agent context that wrote `../REVIEW.md` and `../delta/DELTA.md`.
+- **Worktrees.**
+  - `delta3/wt` at a33f064e, with home and test tmp in `delta3/{home,tmp}`.
+  - Mutations ran in a second worktree, `delta3/mwt`, with its own `mhome` and `mtmp`, so they never touched a running probe.
+- **Editing.** Nothing in `~/Workspace/gamo-studio-wt` or `~/Workspace/gamo-studio-regress` was edited, and every probe
+  edit and mutation was reverted.
+- **Load.** The host was busy: load ran from 1.3 to 6.3, and swap was full throughout.
+- **Kept files.** Logs are in `delta3/logs`, probes in `delta3/probes` and `delta3/mprobes`, and mutation tools in
+  `delta3/mut`. Hashes are in `delta3/SHA256SUMS`.
+
+## The record in REVIEW_STEP13.md
+Both appended reports are byte-identical to my files:
+- `REVIEW.md`: `af21a902…`, 0 diff lines.
+- `DELTA.md`: `3cd90ebf…`, 0 diff lines.
+
+The designer's `fix13c_run4.log` shows `pass 1`, so "replay13r 5/5" is a sum over runs 2–4, not one run. My own single run
+is below.
+
+## Suites (my runs)
+- **Unit:** 156/156 (`logs/unit.log`).
+- **`replay13` + `replay13r` in one run:** 18/18 in 813 s, load 2.1→6.3 (`logs/integ.log`, `logs/suites.log`).
+
+## Per finding
+
+| Finding | Status | Evidence (mine) |
+|---|---|---|
+| **N1** a tap or click could not end a hold | **MET** | See (1). |
+| H3 equivalence with tap-to-continue | **holds** | See (2). |
+| **R1** checkpoint and recording at different ticks | **MET** | See (3). |
+| **R2** controls seeded before the start; seek permission | **PARTIALLY** | See (4). |
+| **R3/M7** six surviving mutations | **MET** | See (5). |
+| low: double press, documented | **MET** (accurate) | See (6). |
+| low: two sessions record the same name | **MET** for two live sessions (T-RPL-R-NAMES passes) | New defect D1 below. |
+| low: old start checkpoints left on disk | **MET** | T-RPL-R-NAMES passes in my run. |
+
+Details for the main rows:
+
+1. **N1** (`logs/d5a.log`, tap matrix; the route, input at tick 338).
+   - With no input the banner ends by `time` after 0.776 s.
+   - A touch on the banner (282,170) ends it as `tap` in 0.060 s, and a mouse click in 0.061 s, with no dash.
+   - A held touch on the banner also ends it.
+   - A touch on that spot at tick 300 does nothing.
+   - A recorded banner tap plus a DASH touch replays equal in step mode, and at 20x rendered.
+2. **H3 equivalence with tap-to-continue.**
+   - At 338, the DASH action, Space, a mouse click and a touch on DASH each give `dashes 1, ended_by time`.
+   - A banner tap combined with a DASH touch, or with the DASH action, gives `ended_by tap, dashes 1`.
+   - The equivalence matrix (`logs/d5a.log`, `h3`) is identical across action, key, mouse and touch, at the focus tick 40
+     (`d1`; `m1` for `mark`) and at 338 (`d1`; `m2` for `mark`).
+   - Tap-to-continue breaks no equivalence that I could find. See also L1.
+3. **R1** (`logs/d5b.log`, `r1`).
+   - On a clock running at 20x, with a `mark` on every tick, the answer, the checkpoint and the body all say tick 1806, and
+     the first event is at 1806. The play is equal (compared 1205).
+   - After the start the clock runs again: 1806 became 2168 within 300 ms.
+   - A paused engine-fixed-step clock stays paused (before `[true,50]`, after `[true,50]`).
+4. **R2.**
+   - **Seek permission: met.** T-RPL-R-FIXTURE passes.
+   - **Seeded controls: met only for the adapter's own.** `control.active` returns only the adapter's `bypass` dictionary
+     (`adapter.gd:30-36`; `runner.gd:2273-2275`). The runner's own controls are not reported (D2).
+5. **R3/M7.** Each mutation was run alone in `mwt`:
+   - `read_skips_header_check` and `config_ignores_version_strings` are caught by unit T-RPL-M7 (`logs/mut_unit.log`).
+   - `events_lost_zero`, `play_ignores_until_inputs_filter`, `seek_fresh_leaks_session` and `pending_at_start_zero` are
+     each caught by T-RPL-R-M7 (`logs/mut_integ.log`, 17–87 s each, load 1.3→4.0).
+6. **Double press.** REPLAY.md §2 now states the double press accurately.
+
+## The two design decisions
+- **`until_tick`: agreed.**
+  - The play is compared only up to `until_tick`, and the recorded inputs are filtered to that tick. A mutation that
+    removes the filter is now caught.
+  - The kept session keeps its later inputs queued. A forward seek needs them, and the clock does not run on by itself:
+    step mode waits, and a play at a speed pauses at the end.
+- **The double press: acceptable for Step 13 as a stated limit.**
+  - Record and play are the same, and every input level is affected alike (`mark` counts 2 at tick 338 for both the action
+    and the `M` key).
+  - The cause is the scheduler's take-back (Step 07).
+  - It is recorded only in Progress.md's "known limits" and REPLAY.md §2. It belongs in `RISKS.md` with an owning step,
+    because it makes a Studio run differ from real play.
+
+## Defects remaining or introduced
+
+**D1 (MEDIUM, new): a recording session that is stopped keeps the name locked.**
+
+- **Cause.** The claim check counts every session in `port.list()` as live (`replay/commands.mjs`, record.start:
+  `new Set(port.list().map(x => x.session))`). A stopped session stays in that list with state `stopped`.
+- **Evidence** (`logs/d5b.log`, `claim`):
+  - Session A ran `record.start lk`, then `session.stop`.
+  - A new session B's `record.start lk` gets `E_REVISION lk is being recorded by <A>`, and `session.list` shows A as `stopped`.
+  - The name is unusable for the lifetime of the gateway.
+- **A related LOW, also new: a refused `record.start` leaves its claim behind.**
+  - `clock.state` and `clock.pause` run before the `try` that removes the claim.
+  - `logs/d5b.log`: a start during the level-2 scene change was refused with `E_SESSION … reattaching`, and `claim_left: true`.
+- **Fix.**
+  - Count only sessions whose state is not `stopped` or `crashed`.
+  - Take the claim inside the `try`, or move `st0` and `clock.pause` inside it.
+
+**D2 (MEDIUM, R2 not finished): fixture controls held by the runner are not refused at `record.start`.**
+
+- **Which controls.** `control.seed` rules handled by the runner itself never reach `active_controls()`:
+  - `skip_tick`;
+  - `hold` and `barrier`;
+  - `rebase_window` and `load`;
+  - `time_scale`, `game_mute` and `game_volume`;
+  - the planted nodes.
+- **Evidence** (`logs/d5b.log`, `r2`). Each control was seeded with `fixture` before a fresh recording. In every case the
+  recording was allowed and labelled `normal`:
+
+  | Seeded before the start | What the play did |
+  |---|---|
+  | `skip_tick` at 20 | diverged at tick 20, on `tick` |
+  | `barrier` | diverged at 338 (level, player, …) |
+  | `hold`, with a focus-out at 10 and a focus-in at 30 | waited 590 s, then failed with `E_TIMEOUT` |
+
+- **Fix.** `control.active` should also report the runner's own controls (`_ignore_hold`, `_ignore_barrier`,
+  `_seed_skip_tick >= 0`, `_seed_rebase_window`, `_load_us > 0`, a pending or applied `time_scale`, audio overrides and
+  planted nodes). Alternatively, refuse to record any session in which `control.seed` is on and not turned off.
+
+**L1 (LOW): the tap that ends the banner still reaches the game's own event code.**
+
+- **Evidence** (`mwt`, with `main.gd`'s `_unhandled_input` instrumented to log every pointer event; `logs/d6.log`):
+
+  | Input | What `_unhandled_input` received |
+  |---|---|
+  | A banner tap at 338 | MouseButton press, ScreenTouch press, ScreenTouch press again, then the releases |
+  | A banner click at 338 | MouseButton press and release |
+  | A tap on the same spot at tick 300 | MouseButton press, ScreenTouch press, and the releases |
+
+- **Why it matters.** In real play the banner's `accept_event()` would keep the game from seeing the tap.
+  - Under Studio the game sees it, and sees the touch press twice. This is the take-back re-delivery of the stated limit,
+    applied to a press the GUI consumed.
+  - The reference polls `dash`, so T-RPL-R-TAP ("no dash") cannot see this.
+  - A game that taps to shoot would shoot when the banner is dismissed.
+- **Fix.** None needed beyond stating it. Either document it with the double-press limit, or deliver a hold-ending gesture
+  only in the held path, never again at commit.
+
+## Verdict
+
+N1, R1, M7 and the "two live sessions" and "old start checkpoints" lows are fixed, and tap-to-continue keeps the H3
+equivalence. Still open:
+- R2 is only partly fixed (D2): a runner-level control seeded before the start gives a `normal` replay that diverges or
+  hangs for 590 s.
+- The new name lock never releases a stopped session's claim within the gateway (D1).
+
+**DELTA NOT MET**
+
+SHA-256 of the report file: `ef2d9c1684779d6202f286b742c3a3bbd2cb6940f2602b90efd862d80c54f7ad` (archive `~/Workspace/gamo-studio-artifacts/step13/delta3/DELTA3.md`).
