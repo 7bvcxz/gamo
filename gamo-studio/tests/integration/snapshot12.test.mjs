@@ -10,6 +10,9 @@ import { Gateway } from '../../src/gateway/gateway.mjs';
 import { buildRegistry } from '../../src/gateway/compose.mjs';
 import { makeDocument, writeSnapshot, snapshotPath } from '../../src/core/snapshots.mjs';
 import { hashOf } from '../../src/core/canonical.mjs';
+import { runProcess, gameEnv } from '../../src/core/proc.mjs';
+import { createRun } from '../../src/workspace/home.mjs';
+import { STUDIO_ROOT } from '../../src/core/paths.mjs';
 
 const REF = 'gamo-studio-reference-sandbox';
 const FIX = { ceiling: ['read', 'capture', 'input', 'control', 'fixture'] };
@@ -427,4 +430,23 @@ test('T-SNAP-QUEUED (delta-2 NEW-10): a load that waited behind a long advance a
   ok(await g.invoke('time.advance', { session: h, ticks: 5 }));
   assert.equal(Number(ok(await g.invoke('time.state', { session: h })).tick), after + 5, 'and it keeps running from where it was');
   await stop(h);
+});
+
+test('T-SNAP-GUI-HELD (delta-3 low): the runner\'s held-control check, on real nodes and real input — a TouchScreenButton held by a touch and a push button held by the mouse are reported, a pressed toggle is not; released, nothing; a tree past the walk\'s limit is reported (fail closed), not passed', async () => {
+  const run = createRun({ home, kind: 'test', templates: false }); const proj = path.join(run.dir, 'held');
+  fs.mkdirSync(proj, { recursive: true });
+  fs.writeFileSync(path.join(proj, 'project.godot'), 'config_version=5\n\n[application]\n\nconfig/name="gamo-studio-held-test"\n\n[input_devices]\n\npointing/emulate_mouse_from_touch=false\n');
+  fs.copyFileSync(path.join(STUDIO_ROOT, 'sdk', 'godot', 'studio', 'runner.gd'), path.join(proj, 'runner.gd'));
+  fs.copyFileSync(path.join(STUDIO_ROOT, 'tests', 'fixtures', 'held_controls_test.gd'), path.join(proj, 'held_controls_test.gd'));
+  const log = path.join(run.logs, 'held.log');
+  const r = await runProcess(process.env.GODOT || 'godot', ['--headless', '--path', proj, '--script', 'res://held_controls_test.gd'], { env: gameEnv(run, {}), stdoutFile: log, timeoutMs: 60000 });
+  const text = fs.readFileSync(log, 'utf8'); assert.equal(r.code, 0, text);
+  assert.doesNotMatch(text, /SCRIPT ERROR|Parse Error/, text);
+  const line = text.split('\n').find((l) => l.startsWith('HELD_RESULT ')); assert.ok(line, text);
+  const out = JSON.parse(line.slice('HELD_RESULT '.length));
+  assert.deepEqual(out.before, [], 'nothing held before the input (the pressed toggle is a value, not a hold)');
+  assert.deepEqual([...out.held].sort(), ['HoldButton', 'TouchDash'], 'the touch-screen button and the push button held');
+  assert.deepEqual(out.released, [], 'released');
+  assert.deepEqual(out.big, ['(more than 4096 nodes: not every control could be checked)'], 'past the limit: refused, not guessed');
+  assert.deepEqual(out.within, [], 'within a larger limit the same tree has nothing held');
 });

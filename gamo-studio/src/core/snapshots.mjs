@@ -7,6 +7,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { canonicalJSON } from './canonical.mjs';
 import { StudioError } from './errors.mjs';
+import { processStart } from './procid.mjs';
 
 export const SNAPSHOT_FORMAT = 'gamo-studio-snapshot';
 export const SNAPSHOT_VERSION = 2;
@@ -34,7 +35,8 @@ const fsError = (e, file) => (e instanceof StudioError ? e : new StudioError('E_
 
 /**
  * One writer per name across processes (Step 12 review M-5): an O_EXCL lock file holding the writer's token
- * (pid, time, random). A lock is broken only when its writer's process is gone — never for its age: a slow live
+ * (pid, time, random, the pid's start time). A lock is broken only when its writer's process is gone — the pid no
+ * longer exists, or now belongs to another process (its start time differs; Step 12 delta-3) — never for its age: a slow live
  * writer is waited for (2 s), then the caller is refused (Step 12 delta-2 NEW-6). Breaking moves whatever is at
  * the lock's name aside and looks at it: the dead writer's lock is dropped; a live writer's lock taken by
  * mistake (it replaced the dead one in between) is put back. `fn` receives a fence: called right before each
@@ -56,14 +58,16 @@ export function breakStaleLock(lock, seen) {
 }
 
 export function withLock(file, fn) {
-  const lock = `${file}.lock`; const token = `${process.pid} ${Date.now()} ${crypto.randomBytes(6).toString('hex')}`;
+  const lock = `${file}.lock`; const token = `${process.pid} ${Date.now()} ${crypto.randomBytes(6).toString('hex')} ${processStart(process.pid) ?? '-'}`;
   const read = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
   for (let attempt = 0; ; attempt++) {
     try { const fd = fs.openSync(lock, 'wx', 0o600); try { fs.writeSync(fd, token); } finally { fs.closeSync(fd); } break; } catch (e) {
       if (e.code !== 'EEXIST') throw fsError(e, file);
       const seen = read(lock); if (seen === null) continue;          // released in between: try again
-      const pid = Number(seen.split(' ')[0]); let alive = true;
+      const [p0, , , st] = seen.split(' '); const pid = Number(p0); let alive = true;
       if (Number.isInteger(pid) && pid > 0) { try { process.kill(pid, 0); } catch (k) { alive = k.code === 'EPERM'; } }
+      // a reused pid: a live process that is not the writer (a lock from before start times were recorded has none)
+      if (alive && st && st !== '-') { const now = processStart(pid); if (now !== null && now !== st) alive = false; }
       if (!alive) { breakStaleLock(lock, seen); continue; }
       // bounded: at most 2 s of waiting (the wait blocks the caller's event loop; review NEW-6)
       if (attempt > 80) throw new StudioError('E_REVISION', `${path.basename(file)} is being written by another process (lock ${path.basename(lock)}, pid ${pid}); try again`, { path: path.basename(file), lock: path.basename(lock), pid });
@@ -102,11 +106,16 @@ export function writeSnapshot(file, doc, { overwrite = false } = {}) {
     } else {
       withLock(file, (fence) => {
         fence();
+        let moved = false;
         if (fs.existsSync(file)) {
-          if (usable(file)) fs.renameSync(file, `${file}.bak`);
+          if (usable(file)) { fs.renameSync(file, `${file}.bak`); moved = true; }
           else fs.unlinkSync(file);       // a damaged file is dropped, the existing backup stays (review L-3)
         }
-        fence();
+        // the refusal says what happened: after the move the checkpoint is in its backup, not "nothing replaced" (delta-3)
+        try { fence(); } catch (e) {
+          if (!moved) throw e;
+          throw new StudioError('E_REVISION', `${path.basename(file)}: the write lock was taken away while writing (a concurrent writer). The checkpoint that was there had already been moved to its backup (.bak, the older backup replaced); the new one was not written. A load of this name recovers from the backup. Try again`, { ...(e.details ?? {}), moved_to_backup: true });
+        }
         fs.renameSync(tmp, file);
       });
     }

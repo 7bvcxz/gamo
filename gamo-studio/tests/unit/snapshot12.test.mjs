@@ -12,6 +12,7 @@ import { spawnSync as spawnSync16 } from 'node:child_process';
 import { hashOf } from '../../src/core/canonical.mjs';
 import { createAjv } from '../../src/registry/registry.mjs';
 import { STUDIO_ROOT } from '../../src/core/paths.mjs';
+import { processStart } from '../../src/core/procid.mjs';
 import { Registry } from '../../src/registry/registry.mjs';
 import { Gateway } from '../../src/gateway/gateway.mjs';
 
@@ -155,6 +156,33 @@ test('T-SNAP-STALE-LOCK (Step 12 delta-2 NEW-6): a dead writer\'s lock is broken
   assert.throws(() => withLock(file, () => assert.fail('entered a live writer\'s lock')), (e) => e.code === 'E_REVISION' && /another process/.test(e.message));
   assert.equal(fs.readFileSync(lock, 'utf8').split(' ')[0], String(process.pid), 'the live lock is untouched');
   fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('T-SNAP-REUSED-PID (delta-3): a lock whose pid now belongs to another live process is broken (its start time differs); the live writer with its own start time is waited for and the caller refused', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-lock-')); const file = path.join(dir, 'x.snap.json'); const lock = `${file}.lock`;
+  // the parent process is alive, but it is not the writer that took this lock: its start time is another
+  assert.notEqual(processStart(process.ppid), null, 'this host has /proc'); fs.writeFileSync(lock, `${process.ppid} ${Date.now() - 60000} feedface 1`);
+  const t0 = Date.now(); assert.equal(withLock(file, () => 'entered'), 'entered'); assert.ok(Date.now() - t0 < 1000, 'broken at once, not waited for');
+  assert.equal(fs.existsSync(lock), false, 'released');
+  // this process with its own start time: a live writer, refused after the bounded wait, the lock untouched
+  const live = `${process.pid} ${Date.now()} cafe ${processStart(process.pid)}`; fs.writeFileSync(lock, live);
+  assert.throws(() => withLock(file, () => assert.fail('entered a live writer\'s lock')), (e) => e.code === 'E_REVISION' && /another process/.test(e.message));
+  assert.equal(fs.readFileSync(lock, 'utf8'), live);
+  // a lock written by this code carries the start time
+  fs.unlinkSync(lock); withLock(file, () => { assert.equal(fs.readFileSync(lock, 'utf8').split(' ')[3], processStart(process.pid)); });
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('T-SNAP-LOCK-MESSAGE (delta-3): an overwrite whose lock is taken away after the old checkpoint moved to its backup says so (not "nothing replaced"), and a load of the name recovers from the backup', () => {
+  const home = tmp('gs-snap-msg-'); const f = snapshotPath(home, 'p', 'qa', 'a');
+  writeSnapshot(f, makeDocument(header, body));
+  const orig = fs.renameSync;
+  fs.renameSync = (a, b) => { orig(a, b); if (a === f && b === `${f}.bak`) orig(`${f}.lock`, `${f}.lock.away`); };   // a third writer, in that instant
+  try {
+    assert.throws(() => writeSnapshot(f, makeDocument({ ...header, tick: '20' }, { ...body, tick: '20' }), { overwrite: true }),
+      (e) => e.code === 'E_REVISION' && /moved to its backup/.test(e.message) && !/nothing was replaced/.test(e.message) && e.details?.moved_to_backup === true);
+  } finally { fs.renameSync = orig; }
+  const r = loadSnapshot(f); assert.deepEqual([r.recovered_from, r.doc.header.tick], ['backup', '10']);
 });
 
 test('T-SNAP-DEADLINE-EDGE (delta-3 NEW-10): a checkpoint transaction that starts just before its command\'s timeout is answered with its real result, never E_TIMEOUT; one still queued at the timeout never starts; one past its commit point that never finishes says its outcome is unknown', async () => {

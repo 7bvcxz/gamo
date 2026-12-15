@@ -6,9 +6,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-export function processStart(pid) {
-  try { const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8'); return stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19]; } catch { return null; }
-}
+import { processStart } from '../core/procid.mjs';
+export { processStart };
 const alive = (h) => !!(h && h.start && processStart(h.pid) === h.start);    // no /proc: never "alive by null === null" (F-L1)
 
 function withLock(file, fn, { timeoutMs = 5000 } = {}) {

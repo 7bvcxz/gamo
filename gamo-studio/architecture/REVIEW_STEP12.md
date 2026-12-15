@@ -95,6 +95,15 @@ would be "met after listed non-blocking corrections".
 
 Paused here at the owner's request (2026-12-15).
 
+### Delta-3 resolution (resumed 2026-12-15)
+
+| Finding | Fix | Test |
+|---|---|---|
+| NEW-10 deadline edge | A started checkpoint transaction is past its **commit point**. The registry gives handlers `ctx.critical`. While a critical section is open, a timeout waits for the handler (≤ 120 s) and answers with its real result plus a warning; if it never finishes, `E_TIMEOUT` with `applied: "unknown"`. `Gateway.exclusive` checks the abort signal and enters the section in one synchronous step, and refuses a signal without `ctx.critical` (fail closed). | unit T-SNAP-DEADLINE-EDGE (real Registry and Gateway.exclusive: start 50 ms before the timeout → real result; still queued → `E_TIMEOUT` and never applied; past the grace → `unknown`). Removing any of the three parts fails it. |
+| Lock with a reused live pid | The token carries the pid's start time (`/proc`); a live pid with another start time is a different process, so the lock is broken. `processStart` moved to `src/core/procid.mjs` (core imports nothing else). | unit T-SNAP-REUSED-PID (fails without the check) |
+| Refusal wording after the move to `.bak` | The last fence's refusal says the old checkpoint is in its backup (`moved_to_backup: true`) and a load recovers from it | unit T-SNAP-LOCK-MESSAGE (fails with the old message) |
+| `TouchScreenButton` and fail-closed untested | The walk is a static `held_controls_in(scene, limit)`. A headless Godot fixture drives a touch-screen button, a push button (hovered, then pressed) and a pressed toggle with real input, plus a 5000-node tree | integration T-SNAP-GUI-HELD. Each of the three removals fails it: the touch-screen clause, the fail-closed line, the toggle exclusion. |
+
 ## Appended: the reviewer's report (unedited)
 
 SHA-256 of the report file: `f03eecd71e4cbe4400745e04b2aa0d8682ac924caea2a03737d9a3af579311d1` (archive copy `~/Workspace/gamo-studio-artifacts/step12/review/REVIEW.md`)

@@ -62,7 +62,10 @@ applied) — while paused, stepping or running at any speed (T-SNAP-EXACT takes 
   A load from such a state is refused before anything changes;
 - a **GUI control held down** (any button of the scene pressed, not a toggle): its pressed state is the
   GUI's, the rebuilt scene's control never saw the press, and the release would not reach it (delta NEW-1:
-  a mouse hold on the DASH button across a checkpoint lost the next dash);
+  a mouse hold on the DASH button across a checkpoint lost the next dash). A held `TouchScreenButton` (a
+  Node2D, not a Control) counts too. The walk covers at most 4096 nodes; past that the checkpoint is refused,
+  not guessed. T-SNAP-GUI-HELD drives a touch-screen button, a push button and a pressed toggle with real
+  input in headless Godot, plus a tree past the limit (delta-3: these had no test);
 - a checkpoint **larger than one answer** (900 KB as JSON: one wire line): refused with its size, not lost
   in a timeout (delta NEW-4); the game's save files count at most 512 KB of it;
 - a **grounded** `CharacterBody` touching a floor, wall or ceiling: its contact state from the last
@@ -80,13 +83,15 @@ applied) — while paused, stepping or running at any speed (T-SNAP-EXACT takes 
   writing one name: exactly one wins without overwrite, all succeed with it, nothing is left over
   (T-SNAP-PROCESSES).
 - A name exists while its file or its backup does; it is replaced only with `overwrite` (else `E_REVISION`).
-- A lock holds its writer's token (pid, time, random). It is broken only when its writer's process is gone,
-  never for its age: a slow live writer is waited for (at most 2 s), then the caller gets `E_REVISION`
+- A lock holds its writer's token (pid, time, random, the pid's start time). It is broken only when its
+  writer's process is gone: its pid no longer exists, or now belongs to another live process with another
+  start time (delta-3: a reused pid used to keep a lock forever; T-SNAP-REUSED-PID). Never for its age: a slow live writer is waited for (at most 2 s), then the caller gets `E_REVISION`
   (delta-2 NEW-6). A breaker moves whatever is at the lock's name aside and looks at it. A dead writer's
   lock is dropped. A live lock, which replaced the dead one in between, is put back. Each irreversible step
   of a write (rotating the backup, the final rename) is fenced: it runs only while the lock still holds this
   writer's token. So the race that remains (a lock moved away for an instant) ends in a refusal, never in two
-  writers writing. Evidence: the delta-2 reviewer's probe (two writers, a dead writer's lock planted) lost 4
+  writers writing. A refusal at the last fence of an overwrite says the old checkpoint is already in its
+  backup, which a load of the name recovers from (delta-3; T-SNAP-LOCK-MESSAGE). Evidence: the delta-2 reviewer's probe (two writers, a dead writer's lock planted) lost 4
   writes in 450 trials before and 0 in 300 after (11 refused). T-SNAP-STALE-LOCK drives the exact race step
   by step. T-SNAP-PROCESSES starts its writers together (a start barrier); without the hard link and the
   lock it fails (8 of 8 win).

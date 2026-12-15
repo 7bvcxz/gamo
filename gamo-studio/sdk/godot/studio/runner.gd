@@ -568,15 +568,21 @@ func _take_snapshot(id: String, args: Dictionary = {}) -> void:
 
 const GAME_FILES_MAX_BYTES := 524288    # raw bytes: base64 and the rest of the checkpoint must fit one answer (Step 12 delta NEW-4)
 
+const HELD_SCAN_MAX := 4096
+
 ## The scene's GUI buttons held down right now (bounded walk).
 func _held_controls() -> Array:
+	return held_controls_in(current_scene, HELD_SCAN_MAX)
+
+## The buttons held down under `scene`, walking at most `limit` nodes; past the limit the answer says so, so a
+## checkpoint is refused rather than guessed (static: tested on its own, tests/fixtures/held_controls_test.gd).
+static func held_controls_in(scene: Node, limit: int) -> Array:
 	var out: Array = []
-	var scene := current_scene
 	if scene == null:
 		return out
 	var stack: Array = [scene]
 	var seen := 0
-	while not stack.is_empty() and seen < 4096:
+	while not stack.is_empty() and seen < limit:
 		var n: Node = stack.pop_back()
 		seen += 1
 		# a held push button, and a held touch-screen button (a Node2D, not a Control: Step 12 delta-2 low); a
@@ -586,7 +592,7 @@ func _held_controls() -> Array:
 		for c in n.get_children():
 			stack.append(c)
 	if not stack.is_empty():
-		out.append("(more than 4096 nodes: not every control could be checked)")   # fail closed: refused, not guessed
+		out.append("(more than %d nodes: not every control could be checked)" % limit)   # fail closed: refused, not guessed
 	return out
 ## The game's own save files at the checkpoint tick (Step 12 review M-6), read from this session's
 ## private user folder: content (base64) or null when the file does not exist. Preferences are never
