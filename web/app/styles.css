@@ -61,6 +61,8 @@ a { color: inherit; }
 .content p { margin: 14px 0; }
 .content ul { padding-left: 20px; }
 .content li { margin: 7px 0; }
+/* a long link or path wraps instead of widening the page (issue #229 review L1: generated pages scrolled sideways on a phone) */
+.content a, .content code { overflow-wrap: anywhere; }
 code {
   background: var(--code); padding: 2px 6px; border-radius: 5px; font-size: .88em;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;

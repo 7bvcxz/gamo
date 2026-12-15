@@ -36,31 +36,49 @@ const KEYS = new Set(['title', 'label', 'order', 'id', 'source', 'generate']);
 const ID = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const IMAGE = /\.(png|jpe?g|gif|webp|svg)$/i;
 
-/** `key: value` front matter, strictly: unknown keys, a bad order or id, or an unclosed block are problems, not guesses. */
-export function frontMatter(text, file) {
-  const problems = [];
+/**
+ * `key: value` front matter, strictly: unknown, empty or repeated keys, a bad order or id, or an unclosed block are
+ * problems, not guesses. Windows line endings are read as Unix ones, and a ` # comment` after a value is a comment
+ * (review M3, L4: the documented example with comments failed the build; a CRLF file lost its metadata).
+ */
+export function frontMatter(text0, file) {
+  const problems = []; const text = text0.replace(/\r\n/g, '\n');
   if (!text.startsWith('---\n')) return { meta: {}, body: text, problems };
-  const end = text.indexOf('\n---', 4);
+  const end = text.startsWith('---\n---') ? 3 : text.indexOf('\n---', 3);
   if (end < 0) return { meta: {}, body: text, problems: [{ file, code: 'front_matter', detail: 'a front-matter block that is never closed' }] };
   const meta = {};
-  for (const line of text.slice(4, end).split('\n')) {
+  for (const raw of text.slice(4, Math.max(4, end)).split('\n')) {
+    const line = raw.replace(/\s+#.*$/, '');
     if (!line.trim() || line.trim().startsWith('#')) continue;
     const m = line.match(/^([a-z_]+):\s*(.*?)\s*$/);
     if (!m) { problems.push({ file, code: 'front_matter', detail: `not a "key: value" line: ${line.slice(0, 60)}` }); continue; }
     if (!KEYS.has(m[1])) { problems.push({ file, code: 'front_matter', detail: `unknown key ${m[1]} (known: ${[...KEYS].join(', ')})` }); continue; }
-    meta[m[1]] = m[2].replace(/^["']|["']$/g, '');
+    if (m[1] in meta) { problems.push({ file, code: 'front_matter', detail: `key ${m[1]} given twice` }); continue; }
+    const v = m[2].replace(/^["']|["']$/g, '');
+    if (v === '') { problems.push({ file, code: 'front_matter', detail: `key ${m[1]} has no value` }); continue; }
+    meta[m[1]] = v;
   }
   if (meta.order !== undefined) { const n = Number(meta.order); if (!Number.isFinite(n)) problems.push({ file, code: 'front_matter', detail: `order is not a number: ${meta.order}` }); else meta.order = n; }
   if (meta.id !== undefined && !ID.test(meta.id)) problems.push({ file, code: 'bad_id', detail: `id ${meta.id} is not lowercase letters, digits and dashes` });
   return { meta, body: text.slice(end + 4).replace(/^\n/, ''), problems };
 }
 
-/** What a public page must not say: local absolute paths and e-mail addresses, replaced and counted. */
+/** Apply `fn` to the text outside code (fenced blocks and inline code spans), leaving code exactly as written (review M3). */
+export function outsideCode(text, fn) {
+  return text.split(/(```[\s\S]*?```|`[^`\n]*`)/g).map((part, i) => (i % 2 ? part : fn(part))).join('');
+}
+
+/**
+ * What a public page must not say: local absolute paths (a home folder with or without a path after it, /root, /tmp, a
+ * Windows user folder, `~/…`) and e-mail addresses, replaced and counted (review L5: the patterns were narrower than the
+ * rule). A backstop: the pages are written not to contain them.
+ */
 export function redact(text) {
-  let count = 0;
+  let count = 0; const hit = (r) => () => { count++; return r; };
   const out = text
-    .replace(/(?:\/home\/[A-Za-z0-9._-]+|\/Users\/[A-Za-z0-9._-]+|~)\/[^\s`'")\]|,;]*/g, () => { count++; return '(local path)'; })
-    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, (m) => (m.endsWith('.md') || m.startsWith('noreply@') ? m : (count++, '(e-mail)')));
+    .replace(/(?<![A-Za-z0-9._/~-])(?:\/home\/[A-Za-z0-9._-]+|\/Users\/[A-Za-z0-9._-]+|\/root|\/tmp|~)(?:\/[^\s`'")\]|,;]*)?(?![A-Za-z0-9._-])/g, (m) => (m === '~' ? m : hit('(local path)')()))
+    .replace(/[A-Za-z]:\\Users\\[^\s`'")\]|,;]*/g, hit('(local path)'))
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g, hit('(e-mail)'));
   return { text: out, redactions: count };
 }
 
@@ -79,11 +97,13 @@ export function insideRepo(rel, repo = REPO) {
  * - `[t](path)` to another repository file → its GitHub page; a link out of the repository is refused;
  * - `![c](pic.png)` next to the page → copied to /doc-assets/<group>/ and shown from there.
  */
-export function resolveLinks(body, { fileAbs, group, idOf, repo = REPO, assets, pageIds = new Map() }) {
+export function resolveLinks(body, { fileAbs, group, idOf, repo = REPO, assets, pageIds = new Map(), knownIds = null }) {
   const problems = [];
   const dir = path.dirname(fileAbs);
-  const out = body.replace(/(!?)\[([^\]]*)\]\(([^)\s]+)\)/g, (all, bang, text, href) => {
-    if (/^(https?:|mailto:|#)/.test(href)) return all;
+  const out = outsideCode(body, (seg) => seg.replace(/(!?)\[([^\]]*)\]\(([^)\s]+)\)/g, (all, bang, text, href) => {
+    // an in-page anchor names a page of the site: a heading has no anchor here, so `#section` would be dead (review L8)
+    if (href.startsWith('#')) { if (knownIds && !knownIds.has(href.slice(1))) problems.push({ code: 'dead_anchor', detail: `${href} is no page of the site` }); return all; }
+    if (/^(https?:|mailto:)/.test(href)) return all;
     if (/^[a-z]+:/i.test(href)) { problems.push({ code: 'unsafe_link', detail: `a ${href.split(':')[0]}: link` }); return text; }
     if (href.startsWith('/')) return all;   // a site path
     const [p, frag] = href.split('#');
@@ -99,7 +119,7 @@ export function resolveLinks(body, { fileAbs, group, idOf, repo = REPO, assets, 
     if (p.endsWith('.md') && pageIds.has(abs)) return `[${text}](#${pageIds.get(abs)})`;   // a page of another group
     if (!fs.existsSync(abs)) { problems.push({ code: 'missing_link', detail: `${href} does not exist` }); return text; }
     return `[${text}](${GITHUB}/${rel.split(path.sep).join('/')}${frag ? `#${frag}` : ''})`;
-  });
+  }));
   return { body: out, problems };
 }
 
@@ -109,7 +129,8 @@ export function pageIdsOf(groups, repo = REPO) {
   for (const g of groups) {
     const dirAbs = path.join(repo, g.dir); if (!fs.existsSync(dirAbs)) continue;
     for (const f of fs.readdirSync(dirAbs).filter((x) => x.endsWith('.md') && !x.startsWith('_') && !x.startsWith('.'))) {
-      const fm = frontMatter(fs.readFileSync(path.join(dirAbs, f), 'utf8').replace(/^\uFEFF/, ''), f);
+      let text; try { if (!fs.statSync(path.join(dirAbs, f)).isFile()) continue; text = fs.readFileSync(path.join(dirAbs, f), 'utf8'); } catch { continue; }   // a folder or a dead link is not a page
+      const fm = frontMatter(text.replace(/^\uFEFF/, ''), f);
       const id = fm.meta.id ?? f.replace(/\.md$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
       out.set(path.join(dirAbs, f), `${g.id}-${id}`);
     }
@@ -118,10 +139,18 @@ export function pageIdsOf(groups, repo = REPO) {
 }
 
 /** One group: its pages in order, or the problems that stop the build (a duplicate id, an unsafe source, bad metadata). */
-export function collectGroup(group, { repo = REPO, generators = GENERATORS, pageIds = new Map() } = {}) {
+export function collectGroup(group, { repo = REPO, generators = GENERATORS, pageIds = new Map(), knownIds = null } = {}) {
   const dirAbs = path.join(repo, group.dir); const problems = []; const assets = [];
   if (!fs.existsSync(dirAbs)) return { group, pages: [], problems, assets, note: `${group.dir} does not exist yet` };
-  const files = fs.readdirSync(dirAbs).filter((f) => f.endsWith('.md') && !f.startsWith('_') && !f.startsWith('.')).sort();
+  // a page is a file of the group's folder: a folder named *.md is not one, and a link is followed only within the folder
+  // (review M2: a linked page was published from wherever it pointed)
+  const realDir = fs.realpathSync(dirAbs);
+  const files = fs.readdirSync(dirAbs).filter((f) => f.endsWith('.md') && !f.startsWith('_') && !f.startsWith('.')).sort().filter((f) => {
+    const abs = path.join(dirAbs, f); let st; try { st = fs.statSync(abs); } catch { problems.push({ file: f, code: 'unsafe_page', detail: 'a link that leads nowhere' }); return false; }
+    if (!st.isFile()) return false;
+    if (fs.lstatSync(abs).isSymbolicLink() && !fs.realpathSync(abs).startsWith(realDir + path.sep)) { problems.push({ file: f, code: 'unsafe_page', detail: 'a link that leads out of the group\'s folder' }); return false; }
+    return true;
+  });
   const parsed = files.map((f) => {
     const text = fs.readFileSync(path.join(dirAbs, f), 'utf8');
     const fm = frontMatter(text.replace(/^﻿/, ''), f); problems.push(...fm.problems);
@@ -151,13 +180,14 @@ export function collectGroup(group, { repo = REPO, generators = GENERATORS, page
         const src = fs.readFileSync(abs, 'utf8').replace(/^<!--[\s\S]*?-->\s*/, '').replace(/^(#+)\s/gm, '#$1 ');
         const r = resolveLinks(src, { fileAbs: abs, group: group.id, idOf: new Map(), repo, assets });
         problems.push(...r.problems.map((x) => ({ file: p.file, ...x, detail: `in its source: ${x.detail}` })));
-        body = `${body.trimEnd()}\n\n> Source: \`${p.meta.source}\` — published as it is in the repository (${GITHUB}/${p.meta.source}).\n\n${r.body}`;
+        body = `${body.trimEnd()}\n\n> Source: [${p.meta.source}](${GITHUB}/${p.meta.source}) — published as it is in the repository.\n\n${r.body}`;
         provenance.push(p.meta.source);
       }
     }
-    const r = resolveLinks(body, { fileAbs: path.join(dirAbs, p.file), group: group.id, idOf, repo, assets, pageIds });
+    const r = resolveLinks(body, { fileAbs: path.join(dirAbs, p.file), group: group.id, idOf, repo, assets, pageIds, knownIds });
     problems.push(...r.problems.map((x) => ({ file: p.file, ...x })));
-    const red = redact(r.body);
+    // `\*` is Markdown for a literal asterisk; the site's renderer has no escapes, so it is unescaped here (review L6)
+    const red = redact(outsideCode(r.body, (seg) => seg.replace(/\\\*/g, '*')));
     pages.push({ id: `${group.id}-${p.id}`, slug: p.id, file: `${group.dir}/${p.file}`, title: p.title, label: p.label, order: p.order, sources: provenance, redactions: red.redactions, body: red.text });
   }
   pages.sort((a, b) => a.order - b.order || a.label.localeCompare(b.label, 'en'));
@@ -182,11 +212,15 @@ function lessonsIndex({ repo }) {
   for (const m of hist.matchAll(/^- \*\*(H-\d{3})\*\* · (.+?) — (.+)$/gm)) {
     // "date · game — what happened"; a few entries name several dates or fold the game into the date
     const parts = m[2].split(' · '); const date = parts[0].trim(); const game = parts.slice(1).join(' · ').trim() || '(in the entry)';
-    const summary = m[3].replace(/\|/g, '/').split('. ')[0].slice(0, 220);
+    const summary = m[3].replace(/\|/g, '/').replace(/\\\*/g, '*').replace(/(^|[^*])\*([^*\s][^*]*?)\*(?!\*)/g, '$1$2').split('. ')[0].slice(0, 220);
     rows.push(`| ${m[1]} | ${date.replace(/\|/g, '/')} | ${game.replace(/\|/g, '/')} | ${summary} | ${(answers.get(m[1]) ?? ['—']).join(', ')} |`);
   }
+  // the counter-examples (§D): what stops a lesson from being over-generalised into a shared rule (review L2)
+  const counter = [];
+  for (const m of hist.matchAll(/^- \*\*(D-\d+) ([^*]+)\*\* (.+)$/gm)) counter.push(`| ${m[1]} | ${m[2].trim().replace(/\|/g, '/')} | ${m[3].replace(/\|/g, '/').replace(/\\\*/g, '*').replace(/(^|[^*])\*([^*\s][^*]*?)\*(?!\*)/g, '$1$2').split('. ')[0].slice(0, 240)} |`);
   const text = `| ID | Date | Game | What happened (from the catalogue) | Answered by (Studio requirement, owning Step) |\n|---|---|---|---|---|\n${rows.join('\n')}\n\n` +
-    `${rows.length} catalogued cases, generated from \`gamo-studio/architecture/audit/defect-history.md\` (the cases, with their evidence pointers) and \`gamo-studio/architecture/LESSONS.md\` (the requirements). The full entry of each case — its numbers, its cause where it was verified, and the grep-able source — is in the catalogue (${GITHUB}/gamo-studio/architecture/audit/defect-history.md).`;
+    `${rows.length} catalogued cases, generated from [defect-history.md](${GITHUB}/gamo-studio/architecture/audit/defect-history.md) (the cases, with their evidence pointers) and [LESSONS.md](${GITHUB}/gamo-studio/architecture/LESSONS.md) (the requirements). The full entry of each case — its numbers, its cause where it was verified, and the grep-able source — is in the catalogue. Whether a lesson already has a verified Studio check is said in its requirement's owning Step (its review file); a worked case like H-001 above shows all of it.\n\n` +
+    `## 일반화하면 안 되는 반례 (생성됨)\n\n공유 규칙으로 만들기 전에 이 반례들에 비춰 본다: 한 게임에서 옳았던 것이 다른 게임에서는 틀렸다.\n\n| ID | 반례 | 요약 (카탈로그 §D) |\n|---|---|---|\n${counter.join('\n')}\n\n${counter.length} counter-examples, generated from the catalogue's §D.`;
   return { text, sources: ['gamo-studio/architecture/audit/defect-history.md', 'gamo-studio/architecture/LESSONS.md'] };
 }
 
@@ -197,7 +231,7 @@ function commandIndex({ repo }) {
   const rows = [];
   for (const m of ref.matchAll(/^### `([a-z0-9_.]+)` \(v([0-9.]+)\)\s*\n+([^\n]+)\n/gm)) rows.push(`| \`${m[1]}\` | ${m[2]} | ${m[3].replace(/\|/g, '/').slice(0, 200)} |`);
   const text = rows.length
-    ? `| Command | Version | Summary |\n|---|---|---|\n${rows.join('\n')}\n\n${rows.length} commands, read from \`gamo-studio/architecture/COMMANDS.md\`, which the registry generates (\`npm run docs\` in \`gamo-studio/\`). Inputs, outputs, errors and examples of each are there (${GITHUB}/gamo-studio/architecture/COMMANDS.md).`
+    ? `| Command | Version | Summary |\n|---|---|---|\n${rows.join('\n')}\n\n${rows.length} commands, read from [COMMANDS.md](${GITHUB}/gamo-studio/architecture/COMMANDS.md), which the registry generates (\`npm run docs\` in \`gamo-studio/\`). Inputs, outputs, errors and examples of each are there.`
     : `The registry's reference is at ${GITHUB}/gamo-studio/architecture/COMMANDS.md.`;
   return { text, sources: ['gamo-studio/architecture/COMMANDS.md'] };
 }
@@ -205,8 +239,8 @@ export const GENERATORS = { 'lessons-index': lessonsIndex, 'command-index': comm
 
 /** Every group, the manifest and the pictures; problems stop the build with every one of them listed. */
 export function build({ repo = REPO, out = path.join(repo, 'web', 'lib', 'generated', 'doc-groups.json'), publicDir = path.join(repo, 'web', 'public', 'doc-assets'), groups = GROUPS, write = true } = {}) {
-  const pageIds = pageIdsOf(groups, repo);
-  const results = groups.map((g) => collectGroup(g, { repo, pageIds }));
+  const pageIds = pageIdsOf(groups, repo); const knownIds = new Set(pageIds.values());
+  const results = groups.map((g) => collectGroup(g, { repo, pageIds, knownIds }));
   const problems = results.flatMap((r) => r.problems.map((p) => ({ group: r.group.id, ...p })));
   const manifest = { groups: results.map((r) => ({ id: r.group.id, title: r.group.title, dir: r.group.dir, note: r.note ?? null, pages: r.pages })) };
   if (write && !problems.length) {

@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { site } from '../lib/links.js';
+import { linkTarget as safeLink } from '../lib/link-target.mjs';
 import { diagramKey } from '../lib/diagram-key.mjs';
 import diagrams from '../lib/generated/diagrams.json';
 
@@ -34,12 +35,7 @@ function imageSrc(path) {
 // A link's target, or null when it is not one this site follows: `#id` stays on the page (the doc shell follows the
 // hash), `/path` is a site path, http(s) and mailto leave the site. Anything else (a relative file, a javascript:
 // URL) is shown as text: the shared doc groups resolve their relative links at build time (scripts/doc-groups.mjs).
-function linkTarget(href) {
-  if (href.startsWith('#')) return { href, external: false };
-  if (href.startsWith('/')) return { href: site(href), external: false };
-  if (/^(https?:\/\/|mailto:)/.test(href)) return { href, external: true };
-  return null;
-}
+const linkTarget = (href) => safeLink(href, site);
 
 function inline(text, keyBase) {
   // Bold, code, links and bare URLs, in one pass, so `**a `b` c**` does not need nesting rules this does not have.

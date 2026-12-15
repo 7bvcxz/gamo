@@ -9,6 +9,14 @@ import { site } from '../lib/links.js';
 //
 // `nav` is a list of { group, items: [{ id, label, render }], links: [{ href, label }] }.
 
+// Where a chosen page is: the top of the window beside the sidebar, or, on a phone where the sidebar stands above the
+// article, the article itself (issue #229 review M1: a tap scrolled back to the sidebar's top and showed nothing new).
+function toContent() {
+  const main = document.querySelector('.main');
+  if (main && main.getBoundingClientRect().top + window.scrollY > window.innerHeight / 2) main.scrollIntoView({ block: 'start' });
+  else window.scrollTo({ top: 0 });
+}
+
 export function DocShell({ brand, subtitle, nav, home }) {
   const all = nav.flatMap((section) => section.items ?? []);
   // The first page, always, for the first render. Reading location.hash here is
@@ -22,7 +30,7 @@ export function DocShell({ brand, subtitle, nav, home }) {
   useEffect(() => {
     const follow = () => {
       const wanted = window.location.hash.slice(1); const list = items.current;
-      if (wanted && list.some((item) => item.id === wanted)) setCurrent(wanted);
+      if (wanted && list.some((item) => item.id === wanted)) { setCurrent(wanted); toContent(); }
       else if (!wanted && list[0]) setCurrent(list[0].id);
     };
     follow();
@@ -37,7 +45,7 @@ export function DocShell({ brand, subtitle, nav, home }) {
   const go = (id) => {
     setCurrent(id);
     window.location.hash = id;
-    window.scrollTo({ top: 0 });
+    toContent();
   };
 
   return (

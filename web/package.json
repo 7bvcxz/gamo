@@ -4,9 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "node scripts/doc-groups.mjs && next dev",
-    "build": "node scripts/design-to-json.mjs && node scripts/doc-groups.mjs && next build",
+    "build": "node --test scripts/test/*.test.mjs && node scripts/design-to-json.mjs && node scripts/doc-groups.mjs && next build",
     "start": "next start",
-    "build:pages": "node scripts/design-to-json.mjs && node scripts/doc-groups.mjs && GAMO_TARGET=pages next build && node scripts/to-docs.mjs",
+    "build:pages": "node --test scripts/test/*.test.mjs && node scripts/design-to-json.mjs && node scripts/doc-groups.mjs && GAMO_TARGET=pages next build && node scripts/to-docs.mjs",
     "docs:groups": "node scripts/doc-groups.mjs",
     "test": "node --test scripts/test/*.test.mjs",
     "design": "node scripts/design-to-json.mjs",

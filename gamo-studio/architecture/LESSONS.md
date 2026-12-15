@@ -121,3 +121,8 @@ requirement comes from the roadmap's contract and the history only supports part
   harness left the loop at 98.7% of a core (delta N-2). **Rule:** a helper process Studio starts runs in its own
   process group, is stopped as a group, watches the pid that started it, and has a hard lifetime. A test kills the
   parent and checks that the whole tree is gone.
+
+- **2026-12-15: "run the suite before every commit" is not enough when the commit does not wait for it.** A command
+  ran `npm test`, printed `fail 1`, and went on to `git commit` in the same line (`d96160e5`). The failure was a
+  feature module exporting helpers (T-REG-COV). **Rule:** chain the commit on the suite's exit code
+  (`npm test && git commit …`), or read the result in one call and commit in the next.

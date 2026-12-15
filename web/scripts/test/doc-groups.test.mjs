@@ -1,15 +1,18 @@
 // The shared doc groups (issue #229), on a fixture repository in a temporary folder: adding, editing and removing a
 // Markdown file changes the manifest and the menu with no JSX edit; ids are stable and unique; order, Korean text,
 // empty and missing groups, relative links and pictures, opted-in sources and redaction behave. Run: npm test (web/).
-import { test } from 'node:test';
+import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { build, collectGroup, redact, frontMatter, REPO, GROUPS } from '../doc-groups.mjs';
 
+// every temporary folder a test makes is removed when the file ends (review L3: each run left seven behind)
+const made = []; after(() => { for (const d of made) fs.rmSync(d, { recursive: true, force: true }); });
+const tmpdir = (prefix) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), prefix)); made.push(d); return d; };
 function fixture() {
-  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'doc-groups-'));
+  const repo = tmpdir('doc-groups-');
   fs.mkdirSync(path.join(repo, 'qa-docs'), { recursive: true });
   fs.mkdirSync(path.join(repo, 'web', 'lib', 'generated'), { recursive: true });
   fs.mkdirSync(path.join(repo, 'canon'), { recursive: true });
@@ -74,9 +77,9 @@ test('an opted-in canonical source is published as it is, under its provenance; 
   const repo = fixture();
   write(repo, 'src.md', '---\nsource: canon/RULES.md\n---\n# Rules, published\n\nWhy it is here.\n');
   const { manifest, problems } = run(repo); assert.deepEqual(problems, []);
-  const p = manifest.groups[0].pages[0]; assert.match(p.body, /> Source: `canon\/RULES\.md`/); assert.match(p.body, /## Rules/, 'its headings one level down'); assert.deepEqual(p.sources, ['canon/RULES.md']);
+  const p = manifest.groups[0].pages[0]; assert.match(p.body, /> Source: \[canon\/RULES\.md\]/); assert.match(p.body, /## Rules/, 'its headings one level down'); assert.deepEqual(p.sources, ['canon/RULES.md']);
   write(repo, 'src.md', '---\nsource: ../outside.md\n---\n# X\n'); assert.equal(run(repo).problems[0].code, 'unsafe_source');
-  const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'doc-groups-out-')); fs.writeFileSync(path.join(outside, 'secret.md'), '# Secret\n');
+  const outside = tmpdir('doc-groups-out-'); fs.writeFileSync(path.join(outside, 'secret.md'), '# Secret\n');
   fs.symlinkSync(path.join(outside, 'secret.md'), path.join(repo, 'canon', 'link.md'));
   write(repo, 'src.md', '---\nsource: canon/link.md\n---\n# X\n'); assert.equal(run(repo).problems[0].code, 'unsafe_source', 'a link that leads out of the repository');
 });
@@ -111,4 +114,51 @@ test('a link to a page of the other group stays in the site; the /doc/ page name
   const real = build({ write: false }).manifest.groups.flatMap((g) => g.pages);
   for (const p of real) assert.ok(!page.includes(p.slug) && !page.includes(p.file), `page.jsx names ${p.file}: a page must come from the manifest only`);
   assert.match(page, /doc-groups\.json/);
+});
+
+test('review corrections (#229): bad metadata values, comments and Windows line endings; links inside code left alone; dead anchors; linked and folder pages; generators and sources that fail; stale pictures removed; the requirement column and the counter-examples; the link rule', async () => {
+  const repo = fixture();
+  write(repo, 'crlf.md', '---\r\nid: crlf-page\r\norder: 3\r\n---\r\n# CRLF\r\n');
+  write(repo, 'comments.md', '---\norder: 40            # a comment\nid: with-comments   # another\n---\n# Comments\n\nWrite `[x](02-lessons.md)` and [real](comments.md).\n\n```\n[also code](nope.md)\n```\n');
+  let r = run(repo); assert.deepEqual(r.problems, []);
+  const pg = (slug) => r.manifest.groups[0].pages.find((x) => x.slug === slug);
+  assert.ok(pg('crlf-page'), 'a CRLF file keeps its metadata'); assert.equal(pg('crlf-page').order, 3);
+  assert.equal(pg('with-comments').order, 40, 'a trailing comment is a comment');
+  assert.match(pg('with-comments').body, /`\[x\]\(02-lessons\.md\)`/, 'a link inside code is left as written'); assert.match(pg('with-comments').body, /\[also code\]\(nope\.md\)/);
+  assert.match(pg('with-comments').body, /\[real\]\(#qa-with-comments\)/);
+  write(repo, 'empty.md', '---\norder:\ntitle: x\ntitle: y\n---\n# E\n'); write(repo, 'anchor.md', '# A\n\n[dead](#nowhere) [live](#qa-with-comments)\n');
+  write(repo, 'gen.md', '---\ngenerate: nothing\n---\n# G\n'); write(repo, 'src.md', '---\nsource: canon/missing.md\n---\n# S\n');
+  write(repo, 'pic.md', '# P\n\n![gone](gone.png)\n'); write(repo, '1 bad name!.md', '# B\n');
+  fs.writeFileSync(path.join(repo, 'canon', 'withlink.md'), '# W\n\n[out](../../../etc/passwd)\n'); write(repo, 'src2.md', '---\nsource: canon/withlink.md\n---\n# S2\n');
+  const codes = run(repo).problems.map((x) => `${x.code}:${x.file}`).sort();
+  for (const want of ['dead_anchor:anchor.md', 'front_matter:empty.md', 'missing_image:pic.md', 'missing_source:src.md', 'unknown_generator:gen.md', 'unsafe_link:src2.md']) assert.ok(codes.includes(want), `${want} in ${codes}`);
+  assert.equal(codes.filter((c) => c === 'front_matter:empty.md').length, 2, 'an empty value and a repeated key');
+  assert.ok(!codes.some((c) => c.startsWith('bad_id:1 bad')), 'a file name with spaces still gives an id'); 
+  for (const f of ['empty.md', 'anchor.md', 'gen.md', 'src.md', 'pic.md', 'src2.md', '1 bad name!.md']) fs.unlinkSync(path.join(repo, 'qa-docs', f));
+  write(repo, '한글.md', '# 한글 이름\n'); assert.ok(run(repo).problems.some((x) => x.code === 'bad_id' && x.file === '한글.md'), 'a file name with no usable id is refused with a reason'); fs.unlinkSync(path.join(repo, 'qa-docs', '한글.md'));
+  // a page that is a link out of the folder, and a folder named *.md
+  const outside = tmpdir('doc-groups-out-'); fs.writeFileSync(path.join(outside, 'secret.md'), '# Secret\n');
+  fs.symlinkSync(path.join(outside, 'secret.md'), path.join(repo, 'qa-docs', 'leak.md')); fs.mkdirSync(path.join(repo, 'qa-docs', 'folder.md'));
+  r = run(repo); assert.deepEqual(r.problems.map((x) => `${x.code}:${x.file}`), ['unsafe_page:leak.md'], 'a linked page out of the folder is refused; a folder is not a page');
+  fs.unlinkSync(path.join(repo, 'qa-docs', 'leak.md'));
+  // the label tie-break, and stale pictures removed from the site
+  write(repo, 'b.md', '---\norder: 7\nlabel: Bravo\n---\n# B\n'); write(repo, 'a.md', '---\norder: 7\nlabel: Alpha\n---\n# A\n');
+  fs.writeFileSync(path.join(repo, 'qa-docs', 'shot.png'), Buffer.from([1])); write(repo, 'shown.md', '# Shown\n\n![s](shot.png)\n');
+  r = run(repo); assert.deepEqual(r.problems, []); const labels = r.manifest.groups[0].pages.map((x) => x.label);
+  assert.ok(labels.indexOf('Alpha') < labels.indexOf('Bravo'), 'the same order: by label');
+  const pic = path.join(repo, 'web', 'public', 'doc-assets', 'qa', 'shot.png'); assert.ok(fs.existsSync(pic));
+  fs.unlinkSync(path.join(repo, 'qa-docs', 'shown.md')); run(repo); assert.equal(fs.existsSync(pic), false, 'a picture no page shows is gone from the site');
+  // an edit's body change reaches the manifest
+  write(repo, 'a.md', '---\norder: 7\nlabel: Alpha\n---\n# A\n\nNew text.\n'); assert.match(run(repo).manifest.groups[0].pages.find((x) => x.label === 'Alpha').body, /New text\./);
+  // the real repository: the requirement column, the counter-examples, every command
+  const real = build({ write: false }).manifest;
+  const lessons = real.groups[0].pages.find((x) => x.slug === 'lessons');
+  assert.match(lessons.body, /^\| H-001 \| 2026-12-13 \| quadrillion-corn \| [^|]+ \| L-01 \(Step 14\), L-02 \(Step 16\) \|$/m, 'each case with the requirement that answers it');
+  assert.equal((lessons.body.match(/^\| D-\d+ \|/gm) ?? []).length, 13, 'the 13 counter-examples');
+  const cmds = real.groups[1].pages.find((x) => x.slug === 'commands');
+  assert.ok((cmds.body.match(/^\| `[a-z]/gm) ?? []).length >= 100, 'the command index is not empty');
+  const { linkTarget } = await import('../../lib/link-target.mjs');
+  assert.equal(linkTarget('javascript:alert(1)'), null); assert.equal(linkTarget('data:text/html,x'), null); assert.equal(linkTarget('//evil.example/x'), null);
+  assert.deepEqual(linkTarget('#qa-lessons'), { href: '#qa-lessons', external: false }); assert.deepEqual(linkTarget('/motorio/', (p) => `/gamo${p}`), { href: '/gamo/motorio/', external: false });
+  assert.equal(linkTarget('https://github.com/7bvcxz/gamo').external, true); assert.equal(linkTarget('relative.md'), null);
 });
