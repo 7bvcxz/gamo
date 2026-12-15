@@ -28,8 +28,9 @@ const validDoc = (d) => {
 };
 const load = (file) => loadSnapshot(file, validDoc);
 
-const take = (send, manifest, extra = {}) => send('snapshot.take', takeArgs(manifest, extra), { timeoutMs: 15000 });
-const doApply = (send, body, runDir) => send('snapshot.apply', applyArgs(body, runDir), { mutation: true, timeoutMs: 30000 });
+// take 10 s + apply 20 s + check 10 s + rollback 15 s: a load ends inside its 60 s (Step 12 delta NEW-10)
+const take = (send, manifest, extra = {}) => send('snapshot.take', takeArgs(manifest, extra), { timeoutMs: 10000 });
+const doApply = (send, body, runDir, timeoutMs = 15000) => send('snapshot.apply', applyArgs(body, runDir), { mutation: true, timeoutMs });
 
 const applyChecked = applyCheckpoint;
 

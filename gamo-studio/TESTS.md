@@ -310,10 +310,14 @@ reference; about 3 minutes) and `node --test tests/unit/snapshot12.test.mjs`. No
 | T-SNAP-PRESENTATION | presentation equal to the straight run at each of 36 ticks right after a restore during the notice fade | restore_presentation, notice, build tick not restored (review H-1) |
 | T-SNAP-WHOLE | a restore that leaves the RNG state behind is refused by the whole-state check and rolled back; a malformed pending input is `E_SCHEMA` in under 5 s, nothing changed | an `exact` verdict that rests on the projection hash alone; a hang on a bad body |
 | T-SNAP-RACE | a step sent with a failing load: its ticks stand (4 trials) | a rollback undoing another client's work |
-| T-SNAP-AREAS | a bullet in the target and the player in the exit refused with the reason; a rewind from the exit allowed | area refusals unexercised; no rewind from an area |
+| T-SNAP-AREAS | a bullet in the target and the player in the exit refused with the reason; a load from the exit refused before anything changes; a failed load while touching a coin leaves the pickup at 166 | area refusals unexercised; a lost pending contact (delta NEW-2) |
 | T-SNAP-TIMELINE | a cursor from before an in-place load refused; a subscription across it answered `rewound`; new cursors name the timeline | events skipped silently after a rewind |
 | T-SNAP-HUD | rendered: the HUD region of the restored frame equals the straight run's | presentation restored at the wrong tick |
 | T-SNAP-WEB | a Web checkpoint: in place 120 ticks exact; restored natively (runtime_changed) 120 ticks exact | Web untested |
+| T-SNAP-GUI | a mouse hold and a touch hold on the DASH button refuse a checkpoint ("a GUI control is held"); after the release it is taken | a held control's state lost by the rebuild (delta NEW-1) |
+| T-SNAP-BOUNDS | a checkpoint naming level 3 refused in under 10 s, the session goes on; a checkpoint larger than one answer refused with its size | an endless rebuild loop; a timeout instead of a reason (NEW-3, NEW-4) |
+| T-SNAP-CONTROLS | `time.resume` 0–40 ms into a load: refused while the load holds the session, never a half-applied state | a clock control breaking the transaction (NEW-5) |
+| T-SNAP-EDGES | an environment interval refused; an apply outside the private folder refused, nothing applied; ordinary answers keep short floats | untested refusals (NEW-9) |
 | T-SNAP-UNSUPPORTED | realtime refused (no tick boundary); a focus hold refused (`held: …`); the session goes on | an unrepresentable state captured |
 | unit T-SNAP-STORE / T-SNAP-MIGRATE / T-SNAP-COMPAT / T-SNAP-CRASH / T-SNAP-SCHEMA / T-SNAP-COMPARE / T-SNAP-PROCESSES | read back exact (floats), corrupt/truncated detection, one backup and recovery; formats 0 and 1 migrated, a newer format never recovered from a backup; every build field incl. the engine, another runtime reported; a complete temporary recovered and put in place, a damaged file never pushes out the backup; nesting and contract refusals; the whole-state comparison; eight processes per name | — |
 
@@ -360,5 +364,20 @@ mutations: `~/Workspace/gamo-studio-artifacts/step14/`.
 | T-EVD-CLI-WEB | the CLI captures the native window and the Web canvas; `artifact.get` returns each verified by hash; the landmark is in both pictures; no machine path or user name in the manifests; Web audio refused | — |
 | T-EVD-REDACT-BUDGET | a redacted box is black and listed, the unredacted picture not kept; paired state equals `state.hash` at the frame's tick; past the evidence budget a capture is refused | — |
 
+## Step 15 — Asset Studio: fixed grid, atlas, import and provenance
+
+Run: `node --test --test-concurrency=1 tests/integration/asset15.test.mjs` and `node --test
+tests/unit/assets15.test.mjs`. Normative: `architecture/ASSETS.md`. Runs and mutations:
+`~/Workspace/gamo-studio-artifacts/step15/`.
+
+| Test | Protects | Fails when |
+|---|---|---|
+| T-AST-FLOW | the Corn tool icons (read-only) imported with licence and provenance, sliced from their manifest (11), accepted by the `icon128` spec, packed to the same bytes twice and in a fresh store; each sprite maps to its source hash and rect; the original read-only; the game's file unchanged | non-deterministic output; lost provenance; a game file touched |
+| T-AST-REJECT | an opaque-paper sheet: every cell rejected (`opaque_background`), nothing packable; the same on real alpha: the spilling cells rejected (`overlap`, `margin`), only the clean one packed | a bad atlas accepted |
+| T-AST-EXPORT | the exported atlas (lossless, mipmaps) imported by Godot in a scratch project; the game untouched | an export that does not import |
+| T-AST-PREVIEW | three icons drawn at half scale in a rendered 640×360 reference: content where and as large as the spec says (±2–3 px), margins leave the background unchanged | wrong scale; opaque margins |
+| T-AST-CLI | `asset.inspect` and `asset.list` through the CLI | — |
+| unit T-AST-GOOD / BAD / ISLANDS / PACK / CORN | each check on sheets built pixel by pixel; packing deterministic in any input order, padding kept, edges extruded, pages split at the limit, an oversized sprite refused; the Corn icons as their manifest says | — |
+
 ## Not yet built
-Steps 15 onward. See `architecture/ROADMAP.md`.
+Steps 16 onward. See `architecture/ROADMAP.md`.

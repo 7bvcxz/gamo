@@ -33,6 +33,29 @@ reviewer's ten included: `step12/mutations_fix12.txt`.
 | L-7 `snapshot.restore` answered less than `load` | `migrated_from`, recovery warnings, `runtime_changed`, `files` | (schema) |
 | L-8 preference retention shown only vacuously | the reference writes `user://prefs.cfg` when its menu toggles; the test opens the menu after the checkpoint and checks the file survives the rewind | `T-SNAP-FILES` |
 
+
+## Delta re-check (same reviewer, at `c2749440`)
+
+Report: `~/Workspace/gamo-studio-artifacts/step12/delta/DELTA.md` (SHA-256
+`d6827d34ca38f41dcbad6caaf49c98cf7803834eb9d85ef82dbdac23097d29e8`; archive 132 files, verified).
+Verdict: **not met** — 17 of 19 findings resolved, 2 partly (M-3, M-4); one new blocker and one new high.
+Runs of the second corrections: `step12/fix12b_run*.log`.
+
+| Delta finding | Fix | Test |
+|---|---|---|
+| **NEW-1** a mouse or touch hold on a GUI button across a checkpoint lost the next press (the rebuilt button never saw it) | a checkpoint is refused while any button of the scene is held down, for every capture | `T-SNAP-GUI` (mouse and touch: refused while held, taken after) |
+| **NEW-2** the L-5 rollback capture lost a pending area contact (the rollback apply rebuilds the scene too) | L-5 reverted: area contacts are refused for every capture, so such a load is refused before anything changes | `T-SNAP-AREAS` (refused from the exit; a failed load while touching a coin leaves the pickup at 166) |
+| NEW-3 a level the build lacks looped the rebuild until the session was lost | the adapter refuses a level it does not have; a rebuilt scene asking to be rebuilt again fails at once | `T-SNAP-BOUNDS` (level 3: refused in under 10 s, the session goes on) |
+| NEW-4 checkpoints over ~760 KB timed out | the whole take answer is bounded under one answer and refused with its size; save files at most 512 KB | `T-SNAP-BOUNDS` (`big_events`: refused with the size) |
+| NEW-5 (M-4) clock controls broke a load half-way | refused while a load holds the session | `T-SNAP-CONTROLS` (resume at 0–40 ms: never half-applied) |
+| NEW-6 a stale-lock break raced; the wait blocked up to 10 s | broken by an atomic rename; the wait is at most 2 s | unit `T-SNAP-PROCESSES` |
+| NEW-7 the process test could not see its race | a start barrier; with both protections removed it fails (8/8 double wins) | unit `T-SNAP-PROCESSES` |
+| NEW-8 an unsorted hand-written queue was refused | queued inputs compared in (tick, seq) order; the 12-digit tolerance is stated (positions are bit-exact by the fingerprint) | unit `T-SNAP-COMPARE` |
+| NEW-9 untested: the environment-interval refusal, the private-folder check, short floats | tested | `T-SNAP-EDGES` |
+| NEW-10 a load could outlive its 60 s | its steps bounded (10 + 20 + 10 + 15 s) | (code) |
+| NEW-11 the rebuild cost unstated | stated: ~57 ms per load on the reference | SNAPSHOTS §6 |
+| NEW-12 `replay.seek` applied without the whole-state check or the exclusive hold | fixed in the Step 13 corrections (`9e93e97d`: `applyCheckpoint` under `port.exclusive`) | `T-RPL-CHECKPOINT` |
+
 ---
 
 ## Appended: the reviewer's report (unedited)
@@ -385,3 +408,361 @@ All commands ran with `GAMO_STUDIO_HOME` and `GAMO_STUDIO_TEST_TMP` under
 
 Every local edit (the mutations and two experiments) was reverted with `git checkout`. The worktree was
 clean before it was removed.
+
+
+---
+
+## Appended: the delta re-check report (unedited)
+
+SHA-256 of the report file: `d6827d34ca38f41dcbad6caaf49c98cf7803834eb9d85ef82dbdac23097d29e8` (archive copy `~/Workspace/gamo-studio-artifacts/step12/delta/DELTA.md`)
+
+# Delta re-check — GAMO Studio Step 12 (#208) at `c2749440`
+
+Reviewer: the agent context that wrote the Step 12 review (`REVIEW.md`, SHA-256 `f03eecd7…`).
+
+I checked the corrections at `c2749440` in a clean detached worktree
+(`/home/merti/Workspace/gamo-studio-review/step12-delta/wt`, removed at the end). `GAMO_STUDIO_HOME` and
+`GAMO_STUDIO_TEST_TMP` were under `/home/merti/Workspace/gamo-studio-review/step12-delta/`. I looked at the
+Step 11 delta corrections only where they touch Step 12.
+
+- Probes: `probes/`. The first review's probes are repointed at the new worktree; `p16`–`p27` are new.
+  The mutation runner is `mutate2.py`.
+- Outputs: `logs/`.
+- Hashes: `SHA256SUMS`.
+
+## Verdict: **not met**
+
+**What is fixed.** Of the 19 findings, 17 are resolved and 2 partly resolved. None of the first review's
+failures reproduces with my original probes:
+
+| First-review failure | Result at `c2749440` |
+|---|---|
+| Contact checkpoints (floor 58, sliding 120, corner 330, 360; wall 100–200) | Exact, both in a new session and in place |
+| Phantom coin pickup after an in-place rewind | Gone |
+| HUD region of the rendered frame | Pixel-identical |
+| Cross-process save races | 0 double wins, no leftover temporaries |
+| Event cursor from before a load | Refused |
+
+The suites pass: unit 135/135, `snapshot12` 17/17, `replay13` 8/8.
+
+**Why it is still not met.**
+- **NEW-1 (blocker).** A checkpoint taken while the on-screen DASH button is held by the mouse is accepted
+  with `exact: true`. The continuation diverges at the next click, both in a new session and in place.
+  The in-place case is new: it comes from the B-2 rebuild. The fix is small: refuse while a GUI control
+  is pressed, and add a test.
+- **NEW-2 (high).** The L-5 fix (a rewind from an area contact) and the B-2 fix (every apply rebuilds the
+  scene) contradict each other. A failed load, rolled back while the player touches a coin, answers
+  `rolled_back: true`, but the coin is picked up 2 ticks late.
+
+The rest of the new findings are non-blocking.
+
+## The first review's findings
+
+| Finding | Status | Evidence |
+|---|---|---|
+| **B-1** grounded contact | **RESOLVED** | See below |
+| **B-2** phantom pickup | **RESOLVED** | See below |
+| **H-1** tests weaker than claimed | **RESOLVED** | See below; one new test has the same weakness (NEW-7) |
+| M-1 HUD at the restore tick | **RESOLVED** | See below; a LOW residual |
+| M-2 hash-only verdict | **RESOLVED** | See below |
+| M-3 no body schema | **PARTLY** | See below |
+| M-4 load vs another client | **PARTLY** | See below |
+| M-5 cross-process store | **RESOLVED** | See below; LOW residuals |
+| M-6 stale game files after a rewind | **RESOLVED** for the reference | See below |
+| M-7 Web persistence limits | **RESOLVED** | See below |
+| L-1 full precision everywhere | **RESOLVED** | See below |
+| L-2 engine and runtime not compared | **RESOLVED** | See below |
+| L-3 recovery preferred an old backup | **RESOLVED** | See below |
+| L-4 deep nesting and huge diffs | **RESOLVED** | See below |
+| L-5 no rewind from an area contact | **RESOLVED as asked** | See below; its premise no longer holds (NEW-2) |
+| L-6 event cursors across a rewind | **RESOLVED** | See below; a LOW residual |
+| L-7 `restore` answers less | **RESOLVED** | Code |
+| L-8 vacuous preference test | **RESOLVED** | See below |
+
+**B-1.**
+- `p1_contact`, `p1b`, `p1c` all show first-diff `-1`, both in a new session and in place, at every
+  contact checkpoint.
+- The reference player is now a floating body. A grounded body in contact is refused.
+- Mutation R12 (the grounded refusal removed) is caught by T-SNAP-CONTACT.
+
+**B-2.**
+- `p12_phantom`: after the rewind, `coins` is 0 and the hash at tick 22 equals the straight run's.
+  `p1e` shows the same.
+- Mutation R3 (no rebuild in place) is caught by T-SNAP-PHANTOM.
+- Cost: an in-place load takes about 57 ms on the reference (8 runs, `p27`).
+
+**H-1.**
+- Mutation R1 (presentation not restored) is caught by T-SNAP-PRESENTATION.
+- Mutation R2 (the bullet refusal removed) is caught by T-SNAP-AREAS.
+- Build fields: R8 is caught by the unit test T-SNAP-COMPAT.
+- The new store test does not protect its claim (NEW-7).
+
+**M-1.**
+- `p14` and `p14_imgdiff.out`: 6 pixels differ, all at the exit's particles ([599,170]–[608,179]), and
+  0 in the HUD line. `restored_particles` is reported.
+- Residual (LOW): `capture.frame` answers still carry no presentation verdict.
+
+**M-2.**
+- Mutation R4 (no whole-state check) is caught by T-SNAP-WHOLE.
+- My earlier "resealed RNG" probe was not a valid test of this finding. A resealed document is a
+  different, valid checkpoint, and restoring it exactly is correct. I accept the designer's point.
+
+**M-3.**
+- Fixed:
+  - the runner section is schema-checked: a pending input without `tick` is refused with `E_SCHEMA` in
+    1 ms (`p7`);
+  - mutation R11 (no runner body check) is caught.
+- Still open:
+  - the game section is free-form; a level the build lacks bricks the session (NEW-3);
+  - a pending action input without `action` passes both checks and is silently dropped at its tick, with
+    `exact: true` (`p23`).
+
+**M-4.**
+- Fixed for queued mutations:
+  - `p5`: the step's ticks stand in 6 of 6 trials;
+  - mutation R5 (the exclusive does not hold) is caught by T-SNAP-RACE.
+- Still open: clock controls bypass the exclusive hold (NEW-5).
+
+**M-5.**
+- `p6`: 0 of 40 double wins without `overwrite`; with `overwrite`, 80/80 ok and 0 leftover temporaries.
+- Residuals: NEW-6 and NEW-7 (LOW).
+
+**M-6.**
+- T-SNAP-FILES passes.
+- Reference saves up to 700 KB checkpoint and load fine (`p16`).
+- The stated 1 MiB bound is not reachable (NEW-4).
+- Mutation R10 (the `allowed_root` check removed) is not caught: no test covers that check (LOW).
+
+**M-7.**
+- SNAPSHOTS §8 now states the asynchronous flush (with H-016), quota and eviction, and private windows.
+- `p11` (Web): an in-place load gives 120 equal ticks, and a native restore of the Web checkpoint gives
+  120 equal ticks.
+
+**L-1.**
+- `p13`: `notice_alpha` is 0.8 again and `coin_rotation` is 1.570796.
+- Mutation R9 (full precision on every answer) is not caught: no test covers this (LOW).
+
+**L-2.**
+- `p10`: another engine version gives `E_VERSION`; with `allow_build_mismatch` the result is
+  `exact: false`.
+- Mutation R8 (engine not compared) is caught.
+
+**L-3.**
+- `p10`:
+  - a complete temporary is recovered and put in place;
+  - a name that exists only as its backup gives `E_REVISION`;
+  - a damaged file is dropped and the good backup kept.
+- Mutation R7 (no temporary recovery) is caught by T-SNAP-CRASH.
+
+**L-4.**
+- Deep nesting is `E_SCHEMA` (`p10`).
+- `p27`: a diff against 256 events of 8 KB each answers 435 bytes, with the large leaf cut.
+
+**L-5.**
+- `p8`: a rewind from the closed exit is now allowed (`load_from_here: ok`).
+- Its premise is now false; see NEW-2.
+
+**L-6.**
+- `p9`: a cursor from before the load is refused with `E_SCHEMA` ("rewound … timeline 1").
+- Residual (LOW): `events.since` takes no timeline. A seq read before the load answers `[]` from the new
+  timeline. The answer carries `timeline: 1`, but nothing is refused (`p22`).
+
+**L-8.** The reference writes `prefs.cfg` on each menu toggle, and T-SNAP-FILES checks that the file
+survives the rewind byte for byte.
+
+## New findings
+
+### BLOCKER
+
+**NEW-1. A GUI control's pressed state is neither checkpointed nor refused. A mouse or touch hold on the
+on-screen DASH button across a checkpoint diverges, and the restore answers `exact: true`.**
+
+Evidence: `p20_button_hold`. The mouse holds the button from tick 10 to 30 and clicks it again at 70. The
+checkpoint is taken at tick 20, while the button is held.
+
+| Run | Dashes at tick 100 | First differing tick |
+|---|---|---|
+| Straight | 2 | — |
+| New-session restore | 1 | 70 |
+| In-place load | 1 | 70 |
+
+`p21` separates the input paths with the same pattern: hold across the checkpoint, release, press again.
+
+| Input path | Exact after restore? |
+|---|---|
+| CLI action | yes |
+| Key (`input.gesture` key) | yes |
+| Mouse on the button | **no** (1 dash instead of 2) |
+
+Cause, in order:
+1. The checkpoint restores `Input` "dash" as pressed (`runner.pressed`).
+2. Every apply rebuilds the scene (`adapter.gd:308`), so the new Button never saw the press.
+3. At tick 30 the mouse-up reaches a Button that is not pressed, so `button_up` and
+   `_on_dash_button_up` never run (`main.gd:396-400`).
+4. "dash" stays pressed, so the click at tick 70 makes no edge and no dash.
+
+The in-place case worked before the B-2 rebuild, which kept the same Button node. Step 13's
+T-RPL-INPUT-EQUIV says mouse and touch are the keyboard's equals.
+
+Fix:
+- `unsupported_snapshot_state` refuses while any `BaseButton` in the scene `is_pressed()` (or
+  `game.dash_button.button_pressed`), with the reason;
+- add a T-SNAP case for a mouse hold and a touch hold.
+
+### HIGH
+
+**NEW-2. A rollback from an area contact is not exact. The L-5 premise ("no physics step runs between the
+apply and the rollback") no longer holds, because the rollback apply rebuilds the scene too.**
+
+Evidence: `p19_rollback_contact` and `p19b`. The setup is the designer's route at tick 165, where the
+player touches Coin1 and the pickup is pending. A `restore_fail` load answers
+`E_CHECK_FAILED, rolled_back: true`.
+
+| Run | Coin pickup event |
+|---|---|
+| Same route, no load | tick 165 |
+| After the rollback | tick 167 |
+
+The hash first differs at tick 166. The end state agrees again (coins 2).
+
+The fresh scene loses the pending contact: the new area meets the player one step later. `SNAPSHOTS.md` §3
+still states the old rationale.
+
+Fix, either of:
+- refuse area contacts in the rollback capture again (that is, revert L-5 and document it);
+- carry the pending contact through the rebuild.
+
+Add the case to T-SNAP-AREAS: a failed load while touching, then N ticks compared with a run without the
+load.
+
+### MEDIUM
+
+**NEW-3. A game section naming a level the build lacks makes an endless rebuild loop and bricks the
+session.**
+
+Evidence: `p22`, with `game.level: 3` resealed (another build with `allow_build_mismatch` reaches the same
+state).
+- `snapshot.load` answers after **30 s**: "runner did not answer snapshot.apply … the rollback failed too:
+  reattaching … stop this session".
+- After that, every command, including `time.state` 3 s later, is `E_SESSION reattaching`.
+
+Cause: `restore()` asks for `reload` whenever `level != game.level` (`adapter.gd:308-312`). Level 3 maps to
+`main.tscn`, which is level 1, which asks to reload again. The runner never bounds this
+(`runner.gd:637-642`).
+
+Fix: when `restore(…, {rebuilt: true})` asks to reload again, fail at once with `E_CHECK_FAILED`. Also
+validate the adapter's game section against an adapter-declared schema.
+
+**NEW-4. The 1 MiB bound on save files is larger than the 1 MiB wire line can carry. Checkpoints over
+about 760 KB hang for 15 s and end in `E_TIMEOUT`.**
+
+Evidence: `p16`.
+
+| Saves in the session | `snapshot.save` result |
+|---|---|
+| 500 KB | 684,529 bytes, ok |
+| 700 KB | 957,597 bytes, ok |
+| 800 KB | `E_TIMEOUT` "runner did not answer snapshot.take within 15000 ms" after 15.0 s |
+| 1000 KB | same |
+| Step 11's `big_events` ring | same |
+
+The take answer, base64 plus state, is longer than `MAX_LINE_BYTES` = 1 MiB (`wire.mjs:12`), so the
+gateway drops it. `GAME_FILES_MAX_BYTES` is 1048576 (`runner.gd:554`), and `SNAPSHOTS.md` §1 says
+"at most 1 MiB". The same limit applies to the apply request (`runner.gd:28`).
+
+Fix: bound the whole take answer under the line (about 700 KB of saves) and refuse with a reason, or send
+large checkpoints in pages or as a file.
+
+**NEW-5 (the M-4 residual). Clock controls bypass the exclusive hold. A `time.resume` during a load breaks
+the transaction.**
+
+Evidence: `p26`, in engine-fixed-step mode with the clock paused.
+
+| `time.resume` sent after | Load answer | Session afterwards |
+|---|---|---|
+| 0 ms | refused, `E_SESSION` (nothing applied) | unchanged |
+| 10 ms | `E_CHECK_FAILED`, "the rollback failed too … rolled_back=false" | at tick 38: neither the state before (65) nor the checkpoint (30) |
+| 30 ms or more | ok | clock resumes after the load |
+
+`gateway.mjs` says this outright ("Clock controls … are not queued and may still act"). `SNAPSHOTS.md` §6
+claims the load is "transactional and exclusive".
+
+Fix: refuse clock controls while an exclusive section is open, or let the runner refuse a resume while
+a checkpoint transaction is pending.
+
+### LOW
+
+- **NEW-6. Lock-file edges in the store.**
+  - Breaking a stale lock races. With a dead writer's lock planted, 2 of 200 concurrent overwrites failed
+    with `E_RUNTIME ENOENT` (`p17b`): two writers both broke the lock and both entered.
+  - `withLock` busy-waits with `Atomics.wait` for up to 10 s (`snapshots.mjs:50`), blocking a daemon's
+    event loop for every session.
+- **NEW-7. T-SNAP-PROCESSES starts its writers with no barrier, so it cannot see the race it names.**
+  - Removing both protections (the lock and `linkSync`; mutation R6c) still passes the test.
+  - Under the same mutation, my barrier probe gives 29/40 double wins (`p6race_under_R6c.out`).
+  - Removing either protection alone (R6, R6b) is also uncaught. That is expected: each protection
+    covers the other.
+- **NEW-8. The whole-state check's edges.**
+  - It compares arrays in order, so a hand-written or fixture checkpoint whose pending inputs are not
+    sorted is refused with "runner.pending_inputs differs" (`p23`).
+  - The 12-digit tolerance is load-bearing for the reference: mutation R14, an exact comparison, fails
+    T-SNAP-EXACT, LEVEL and INPLACE on `game.events`, whose event data floats land 1 ulp off. It would
+    also hide a 1-ulp error in a float64 game value that the fingerprint does not cover. The reference
+    has no such value.
+- **NEW-9. Gaps the designer's mutations did not cover.**
+
+  | Mutation | Check removed | Caught? |
+  |---|---|---|
+  | R13 | the new environment-interval refusal | no (the whole file passes) |
+  | R10 | the `allowed_root` check | no |
+  | R9 | L-1, full precision on every answer | no |
+
+- **NEW-10. A load can outlive its 60 s command timeout while still holding the session.** The worst case
+  is take 15 s + apply 30 s + check 15 s + rollback 30 s. The client then gets `E_TIMEOUT` with
+  `handler_stopped: false`.
+- **NEW-11. Every apply now rebuilds the level.** On the reference this costs about 57 ms per load; a
+  restore takes about 3.5 s, mostly the session start. On a large game it would be a full level reload
+  per load or seek. SNAPSHOTS does not state the cost.
+- **NEW-12. `replay.seek` applies with neither the whole-state check nor the exclusive hold**
+  (`replay/commands.mjs:161`).
+
+## The designer's mutations, re-run
+
+I re-ran equivalents of the designer's clean run from `mutations_fix12.txt` independently, on my own
+worktree. Every result matches theirs. I added mutations for L-1, L-2, L-3, M-5 and the environment
+interval, and an exact-number comparison.
+
+| Result | Mutations |
+|---|---|
+| **Caught (10)** | R1 presentation, R2 bullet refusal, R3 no rebuild, R4 no whole check, R5 exclusive off, R7 no temporary recovery, R8 engine not compared, R11 no runner body check, R12 grounded refusal, R14 exact numbers |
+| **Not caught (6)** | R6 and R6b (each protection alone: expected), R6c (both protections: NEW-7), R9, R10, R13 (NEW-9) |
+
+Each mutation was reverted with `git checkout`, and the tree was clean after each batch. No probe ran from
+the worktree while a mutation was applied.
+
+## Commands, results, load
+
+All runs used the private home and temp folders above. Swap was full beforehand: 8188–8191 of 8191 MB,
+pre-existing.
+
+| Command | Result | Load (1 min) |
+|---|---|---|
+| `gamo-studio/bootstrap.sh` | doctor pass | — |
+| `npm test` | 135/135 | 0.79 → 1.43 |
+| `node --test --test-concurrency=1 tests/integration/snapshot12.test.mjs` | 17/17 | 1.43 → 1.63 |
+| `… tests/integration/replay13.test.mjs` | 8/8 | 1.63 → 1.70 |
+| `probes/run_headless.sh`: `p1`, `p1b`, `p1c`, `p12`, `p1e`, `p2`, `p3`, `p4`, `p5`, `p7`, `p8`, `p9`, `p13`, `p15` | B-1, B-2, M-2, M-3 partly, M-4 queued, L-1, L-5 and L-6 checked; holds re-checked | 1.6 → 3.5 |
+| `p6` (×2), `p17`, `p17b` (store races), `p10` (store edges) | M-5, L-2, L-3, L-4; NEW-6 | — |
+| `p16` | NEW-4 | 1.7 |
+| `p22` | NEW-3 | 1.3 → 1.4 |
+| `p26` | NEW-5 | — |
+| `p19`, `p19b` | NEW-2 | — |
+| `p20`, `p21` | NEW-1 | — |
+| `p14` (rendered) + `godot --headless --script probes/imgdiff/diff.gd` | M-1 | 1.3 → 1.2 |
+| `p11` (browser) | M-7 | 1.2 → 2.8 |
+| `p23`, `p27` | M-3 residual; NEW-8; cost; L-4 | — |
+| `python3 probes/mutate2.py …` (16 mutations, about 9 min) | 10 caught | 2.9 at start |
+
+At most one rendered or browser job ran at a time. I started and stopped every session myself, and no
+process of mine was left running. No real save folder was touched: the reference has none under
+`~/.local/share/godot/app_userdata/`.

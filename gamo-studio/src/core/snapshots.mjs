@@ -45,8 +45,11 @@ function withLock(file, fn) {
         let alive = true; try { process.kill(pid, 0); } catch (k) { alive = k.code === 'EPERM'; }
         stale = !alive || Date.now() - at > LOCK_STALE_MS;
       } catch { stale = false; }
-      if (stale) { try { fs.unlinkSync(lock); } catch { /* another writer broke it first */ } continue; }
-      if (attempt > 400) throw new StudioError('E_REVISION', `${path.basename(file)} is being written by another process; try again`, { path: path.basename(file) });
+      // a stale lock is broken by renaming it to a name of this writer's: only one writer's rename succeeds,
+      // so two writers never both break it and both enter (Step 12 delta NEW-6)
+      if (stale) { const mine = `${lock}.broken-${process.pid}-${crypto.randomBytes(3).toString('hex')}`; try { fs.renameSync(lock, mine); fs.unlinkSync(mine); } catch { /* another writer broke it first */ } continue; }
+      // bounded: at most 2 s of waiting (the wait blocks the caller's event loop; review NEW-6)
+      if (attempt > 80) throw new StudioError('E_REVISION', `${path.basename(file)} is being written by another process; try again`, { path: path.basename(file) });
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
     }
   }
@@ -206,6 +209,9 @@ export function bodyDifferences(body, after) {
   const { wall: _w1, ...g1 } = body.game ?? {}; const { wall: _w2, ...g2 } = after.game ?? {};
   for (const k of new Set([...Object.keys(g1), ...Object.keys(g2)])) if (!same(g1[k], g2[k])) out.push(`game.${k}`);
   const r1 = { ...(body.runner ?? {}) }; const r2 = { ...(after.runner ?? {}) }; delete r1.input_seq; delete r2.input_seq;
+  // queued inputs compared in the runner's own order (tick, seq): a hand-written checkpoint need not be sorted (review NEW-8)
+  const order = (l) => [...(l ?? [])].sort((a, b) => Number(a.tick) - Number(b.tick) || Number(a.seq ?? 0) - Number(b.seq ?? 0));
+  r1.pending_inputs = order(r1.pending_inputs); r2.pending_inputs = order(r2.pending_inputs);
   for (const k of new Set([...Object.keys(r1), ...Object.keys(r2)])) if (!same(r1[k], r2[k])) out.push(`runner.${k}`);
   if (body.files) for (const [f, v] of Object.entries(body.files)) if ((after.files ?? {})[f] !== v) out.push(`files.${f}`);
   return out;
@@ -216,10 +222,10 @@ export function bodyDifferences(body, after) {
  * (when exact) and, by a fresh take, the game and runner sections and the game's files (review M-2).
  */
 export async function applyCheckpoint(send, manifest, runDir, body, expectHash) {
-  const res = await send('snapshot.apply', applyArgs(body, runDir), { mutation: true, timeoutMs: 30000 });
+  const res = await send('snapshot.apply', applyArgs(body, runDir), { mutation: true, timeoutMs: 20000 });
   if (expectHash && res.state_hash !== expectHash) return { res, failure: { code: 'E_CHECK_FAILED', message: `the restored state hash ${res.state_hash} is not the checkpoint's ${expectHash}` } };
   if (expectHash) {
-    const after = await send('snapshot.take', takeArgs(manifest, { for_rollback: true }), { timeoutMs: 15000 });
+    const after = await send('snapshot.take', takeArgs(manifest, { for_rollback: true }), { timeoutMs: 10000 });
     const diff = bodyDifferences(body, after);
     if (diff.length) {
       const pick = (b, k) => { const [sec, ...rest] = k.split('.'); const v = sec === 'files' ? b.files?.[rest.join('.')] : b[sec]?.[rest.join('.')]; const t = JSON.stringify(v ?? null); return t.length > 600 ? `${t.slice(0, 600)}…` : t; };

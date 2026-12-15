@@ -69,6 +69,141 @@ side effect **read** · timeout 30000 ms · idempotent
 
 Errors: `E_SESSION`.
 
+## assets
+
+### `asset.export` (v1.0.0)
+
+Export a packed atlas with Godot import settings into Studio's folder and import it with Godot in a scratch project as proof; never into a game's folder.
+
+side effect **capture** · timeout 300000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes | the project the assets are for |
+| `--name` | string | yes | an asset set name |
+| `--version` | integer [versions] |  |  |
+| `--mipmaps` | boolean |  |  |
+| `--filter` | "linear" \| "nearest" |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`, `E_RUNTIME`.
+
+### `asset.import` (v1.0.0)
+
+Import a PNG into the Studio asset store: the original kept once, content-addressed and read-only, with licence, author, origin, tags and version.
+
+side effect **capture** · timeout 30000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes | the project the assets are for |
+| `--name` | string | yes | an asset set name |
+| `--path` | string | yes | a PNG in the repository (relative to its root) or in the Studio home |
+| `--license` | string | yes | the licence the asset is used under (e.g. CC0, owner-supplied); required |
+| `--author` | string |  |  |
+| `--origin` | string |  | where it came from (a URL, a pack, a commission) |
+| `--tags` | array |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`.
+
+### `asset.inspect` (v1.0.0)
+
+Measure a PNG from its pixels: size, real alpha or an opaque paper background, and per cell the content box, transparent margins, islands and edge fringe; never writes.
+
+side effect **read** · timeout 30000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--path` | string | yes | a PNG in the repository (relative to its root) or in the Studio home |
+| `--grid` | object |  |  |
+| `--rects` | array |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`.
+
+### `asset.list` (v1.0.0)
+
+The asset sets of a project: versions with licence and provenance, and whether each was sliced, validated and packed.
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes | the project the assets are for |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`.
+
+### `asset.pack` (v1.0.0)
+
+Pack the accepted cells into atlas pages, deterministically (padding, extrusion, page limit), with each sprite's page, rect and source hash and rect.
+
+side effect **capture** · timeout 120000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes | the project the assets are for |
+| `--name` | string | yes | an asset set name |
+| `--version` | integer [versions] |  |  |
+| `--padding` | integer [pixels] |  |  |
+| `--extrude` | integer [pixels] |  |  |
+| `--max-page` | integer [pixels] |  |  |
+| `--power-of-two` | boolean |  |  |
+| `--include-rejected` | boolean |  | pack rejected cells too (they stay listed as rejected) |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`.
+
+### `asset.preview` (v1.0.0)
+
+Draw a packed sprite in a rendered session at the project's draw scale and check the picture: content where and as large as the spec says, transparent margins unchanged.
+
+side effect **capture** · timeout 60000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--project` | string | yes | the project the assets are for |
+| `--name` | string | yes | an asset set name |
+| `--version` | integer [versions] |  |  |
+| `--sprite` | string | yes | an asset set name |
+| `--scale` | number [ratio] |  | default: the project's draw scale (assets.json), else 1 |
+| `--position` | array |  |  |
+| `--mipmaps` | boolean |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`, `E_SESSION`, `E_RUNTIME`.
+
+### `asset.slice` (v1.0.0)
+
+Cut an imported asset into cells (a fixed grid, named rects or a manifest), optionally cutting detached islands away; deterministic PNGs with source rects.
+
+side effect **capture** · timeout 60000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes | the project the assets are for |
+| `--name` | string | yes | an asset set name |
+| `--version` | integer [versions] |  |  |
+| `--grid` | object |  |  |
+| `--rects` | array |  |  |
+| `--manifest` | string |  | a manifest JSON whose sprites[] carry id (or name) and rect (Corn GridPack and Studio atlas files) |
+| `--names` | array |  | names for grid cells, row by row |
+| `--drop-islands-below` | number [ratio] |  | cut away detached islands smaller than this share of the body (FX, sparks) |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`.
+
+### `asset.validate` (v1.0.0)
+
+Check sliced cells against a cell spec: margins, body size, anchor, islands, fringe, overlap, opaque paper; write the accepted and rejected candidates with reasons.
+
+side effect **capture** · timeout 60000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes | the project the assets are for |
+| `--name` | string | yes | an asset set name |
+| `--version` | integer [versions] |  |  |
+| `--cell` | string |  | a cell kind of the project's assets.json |
+| `--spec` | object |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`.
+
 ## cli
 
 ### `batch.run` (v1.0.0)

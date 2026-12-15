@@ -3,6 +3,38 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 15 — Asset Studio: fixed grid, atlas, import and provenance (#211) — 2026-12-15
+
+- Built: `asset.inspect`, `asset.import` (an immutable, content-addressed original with licence, author,
+  origin, tags and versions; the source file only read), `asset.slice` (a fixed grid, named rects or a
+  manifest; islands cut away on request), `asset.validate` (the project's `assets.json` cell spec or an
+  inline one: margins, body height, anchor, islands, fringe, overlap, opaque paper; a report of accepted
+  and rejected candidates with reasons), `asset.pack` (deterministic shelves, padding, extrusion, page
+  limits, safe mip levels; each sprite mapped to its source hash and rect), `asset.export` (`.import`
+  settings, imported by Godot in a scratch project), `asset.preview` (a sprite at real scale in a rendered
+  session, its position, size and transparent margins checked against the frame before), `asset.list`.
+  Studio never writes a game's assets. `architecture/ASSETS.md`.
+- Verified: `tests/integration/asset15.test.mjs` 5/5 and unit `assets15` 5/5. The repository's Quadrillion
+  Corn tool icons were used read-only (11 accepted, as their own manifest says; byte-identical outputs
+  twice and in a fresh store; the game's file unchanged). A known-bad atlas was rejected cell by cell.
+  Mutations: `step15/mutations.txt`. Next: independent review.
+
+## Step 12 delta corrections (#208) — 2026-12-15
+
+- Delta re-check: **not met** (NEW-1 a held GUI button lost across a checkpoint; NEW-2 the L-5 rollback
+  capture lost a pending contact; 3 medium, 7 low).
+- Corrected:
+  - a checkpoint is refused while a GUI control is held;
+  - area contacts are refused for every capture (L-5 reverted);
+  - a level the build lacks fails at once;
+  - checkpoints are bounded under one answer;
+  - clock controls are refused during a load;
+  - a stale lock is broken by an atomic rename, with a 2 s wait;
+  - the process test has a start barrier;
+  - queued inputs are compared in order;
+  - a load's steps are bounded.
+- Verified: snapshot12 21/21; mutations `step12/mutations_fix12b.txt`. `architecture/REVIEW_STEP12.md`.
+
 ## Step 14 — Capture and evidence (#210) — 2026-12-15
 
 - Built: `capture.screenshot`, `capture.frames` 1.2 (manifest; paired state; `natural` keeps the draw rate),

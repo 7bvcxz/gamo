@@ -233,7 +233,7 @@ func events_since(seq: int) -> Array:
 ## States a checkpoint cannot represent exactly, said instead of captured (an empty string: none).
 ## `for_rollback`: the capture an in-place load takes to roll back to; no physics step runs between the
 ## apply and that rollback, so pending area contacts cannot fire twice and are not refused (review L-5).
-func unsupported_snapshot_state(for_rollback := false) -> String:
+func unsupported_snapshot_state(_for_rollback := false) -> String:
 	if game.changing:
 		return "a scene change is pending (the next level is loading)"
 	if game.banner.holding:
@@ -244,8 +244,8 @@ func unsupported_snapshot_state(for_rollback := false) -> String:
 	if pl.motion_mode == CharacterBody2D.MOTION_MODE_GROUNDED and (pl.is_on_floor() or pl.is_on_wall() or pl.is_on_ceiling()):
 		# a grounded body's floor and wall contact is engine state no setter puts back (review B-1)
 		return "the player is a grounded body touching a floor, wall or ceiling (its contact state cannot be checkpointed)"
-	if for_rollback:
-		return ""
+	# (Step 12 review L-5 let a rollback capture skip the area refusals; the delta found that the rollback apply
+	# rebuilds the scene too, so a pending contact is lost there as well (NEW-2): areas are refused for every capture)
 	# by geometry, not by the areas' own lists: a contact made in the tick just run is delivered at the start of the
 	# next physics step, and a restore cannot carry a pending signal (it would arrive a tick late or twice)
 	for n: String in game.overlapping_now(game.player):
@@ -305,6 +305,8 @@ func snapshot(opts: Dictionary = {}) -> Dictionary:
 ## Apply a checkpoint. Another level is a scene: it is built through the game's own hand-off first
 ## ({"reload": path}); the runner applies the checkpoint again once that scene is attached.
 func restore(data: Dictionary, opts: Dictionary = {}) -> Dictionary:
+	if not int(data.get("level", 0)) in [1, 2]:
+		return {"error": "the checkpoint names level %s; this build has levels 1 and 2" % str(data.get("level"))}
 	if bypass.get("restore_fail", false):
 		bypass.erase("restore_fail")     # test control, once: a restore that fails halfway (the gateway must roll back)
 		game.tick = int(data["tick"])

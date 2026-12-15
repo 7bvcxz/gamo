@@ -284,15 +284,24 @@ test('T-SNAP-RACE: a step sent together with a load that fails is never undone b
   await stop(a);
 });
 
-test('T-SNAP-AREAS: a bullet in the target and the player in the closed exit are refused with the reason; a rewind from there is allowed (the rollback capture needs no area check: review H-1, L-5)', async () => {
+test('T-SNAP-AREAS: a bullet in the target and the player in the closed exit are refused with the reason; a load from there is refused before anything changes (the rollback apply rebuilds the scene, so a pending contact would be lost: delta NEW-2, L-5 reverted); a failed load while touching a coin leaves the pickup on time', async () => {
   const a = (await start()).session; await tap(a, 'fire', 5); await adv(a, 46);
   assert.match(err(await g.invoke('snapshot.save', { session: a, name: 'bullet' }), 'E_UNSUPPORTED').message, /Bullet1 touches the target/);
   await adv(a, 1); ok(await g.invoke('snapshot.save', { session: a, name: 'after-hit', overwrite: true }));
   const c = (await start()).session; ok(await g.invoke('snapshot.save', { session: c, name: 'early', overwrite: true }));
   await hold(c, 'move_down', 1, 40); await hold(c, 'move_right', 41, 180); await hold(c, 'move_up', 221, 40); await adv(c, 270);
   assert.match(err(await g.invoke('snapshot.save', { session: c, name: 'in-exit' }), 'E_UNSUPPORTED').message, /touches Exit/);
-  const l = ok(await g.invoke('snapshot.load', { session: c, name: 'early' })); assert.equal(l.exact, true);
+  const h0 = await hash(c); assert.match(err(await g.invoke('snapshot.load', { session: c, name: 'early' }), 'E_SESSION').message, /cannot be checkpointed for a rollback/); assert.equal(await hash(c), h0);
   await stop(a); await stop(c);
+  // the designer's route at 165: the player touches Coin1 and the pickup is pending; a failing load is refused, the pickup lands as without it
+  const d = (await start({}, FIX)).session; await scenario(d); await adv(d, 165); ok(await g.invoke('snapshot.save', { session: d, name: 'coin-before', overwrite: false }).then((e) => (e.ok ? e : { ok: true, result: null })));
+  ok(await g.invoke('control.seed', { session: d, rule: 'restore_fail', on: true }, FIX));
+  err(await g.invoke('snapshot.load', { session: d, name: 'early' }), 'E_SESSION');
+  await adv(d, 3); const coinTicks = async (sid) => ok(await g.invoke('events.tail', { session: sid, limit: 40 })).events.filter((e) => e.kind === 'coin' && e.data?.name === 'Coin1').map((e) => e.tick);
+  const straight = (await start()).session; await scenario(straight); await adv(straight, 168);
+  assert.deepEqual(await coinTicks(d), await coinTicks(straight), 'the pickup lands where it lands in the straight run');
+  assert.equal(await hash(d), await hash(straight), 'and the state is the straight run\'s');
+  await stop(d); await stop(straight);
 });
 
 test('T-SNAP-TIMELINE: after an in-place load a cursor from before it is refused (event seqs are reused) and a subscription waiting across it is answered as rewound (review L-6)', async () => {
@@ -332,4 +341,55 @@ test('T-SNAP-WEB: a checkpoint of a Web session is taken, loaded in place (120 t
   assert.deepEqual([r.exact, r.runtime_changed], [true, { snapshot: 'web', session: 'native-headless' }]);
   ok(await g.invoke('trace.start', { session: r.session, every: 1 })); await adv(r.session, 120); assert.deepEqual(await rows(r.session), first);
   await stop(w); await stop(r.session);
+});
+
+test('T-SNAP-GUI: a checkpoint is refused while a GUI control is held — a mouse hold and a touch hold on the DASH button — and taken once it is released (delta NEW-1: the rebuilt button never saw the press)', async () => {
+  for (const device of ['mouse', 'touch']) {
+    const sid = (await start()).session; const b = ok(await g.invoke('entity.inspect', { session: sid, id: 'ui:dash' })).state;
+    ok(await g.invoke('input.gesture', { session: sid, device, x: b.x, y: b.y, kind: 'hold', hold_ticks: 20, tick: '10' })); await adv(sid, 20);
+    assert.match(err(await g.invoke('snapshot.save', { session: sid, name: `gui-${device}` }), 'E_UNSUPPORTED').message, /GUI control is held \(DashButton\)/, device);
+    await adv(sid, 20); ok(await g.invoke('snapshot.save', { session: sid, name: `gui-${device}`, overwrite: true }));
+    await stop(sid);
+  }
+});
+
+test('T-SNAP-BOUNDS: a checkpoint naming a level the build lacks is refused at once and the session goes on; a checkpoint larger than one answer is refused with its size, not lost in a timeout (delta NEW-3, NEW-4)', async () => {
+  const a = (await start({}, FIX)).session; await adv(a, 20); ok(await g.invoke('snapshot.save', { session: a, name: 'lvl', overwrite: true }));
+  const doc = JSON.parse(fs.readFileSync(file('lvl'), 'utf8')); const { checksum, ...plain } = doc;
+  writeSnapshot(file('lvl3'), makeDocument(plain.header, { ...plain.body, game: { ...plain.body.game, level: 3 } }), { overwrite: true });
+  const t0 = Date.now(); err(await g.invoke('snapshot.load', { session: a, name: 'lvl3' }), 'E_CHECK_FAILED'); assert.ok(Date.now() - t0 < 10000, `${Date.now() - t0} ms`);
+  assert.equal((await T(a)).tick, '20', 'the session goes on');
+  ok(await g.invoke('control.seed', { session: a, rule: 'big_events', on: true }, FIX));
+  const t1 = Date.now(); assert.match(err(await g.invoke('snapshot.save', { session: a, name: 'big' }), 'E_UNSUPPORTED').message, /more than one answer carries/); assert.ok(Date.now() - t1 < 10000);
+  await stop(a);
+});
+
+test('T-SNAP-CONTROLS: a clock control sent while a load holds the session is refused, so the load is never broken half-way: the session ends at the checkpoint or where it was (delta NEW-5)', async () => {
+  const a = (await start({ mode: 'engine-fixed-step' })).session; ok(await g.invoke('time.set', { session: a, speed: '1' }));
+  await adv(a, 30); ok(await g.invoke('snapshot.save', { session: a, name: 'ctl', overwrite: true })); await adv(a, 35);
+  for (const delay of [0, 5, 10, 20, 40]) {
+    ok(await g.invoke('time.pause', { session: a })); const before = (await T(a)).tick;
+    const load = g.invoke('snapshot.load', { session: a, name: 'ctl' }); await sleep(delay); const res = await g.invoke('time.resume', { session: a });
+    const l = await load; ok(await g.invoke('time.pause', { session: a }));
+    if (l.ok) assert.ok(!res.ok ? res.error.code === 'E_SESSION' : true, `delay ${delay}`);
+    else assert.equal(l.error.code, 'E_SESSION', `delay ${delay}: a load refused because the clock runs, never a half-applied one: ${JSON.stringify(l.error).slice(0, 200)}`);
+    assert.ok(l.ok || (await T(a)).tick >= before, 'never between the two');
+  }
+  await stop(a);
+});
+
+test('T-SNAP-EDGES: an environment interval is refused; an apply writing outside the session\'s private folder is refused; ordinary answers keep short floats while checkpoints carry full precision (delta NEW-9)', async () => {
+  const h = (await start()).session;
+  ok(await g.invoke('env.send', { session: h, kind: 'focus', value: false, tick: '5', frames: 100000 })); ok(await g.invoke('env.send', { session: h, kind: 'focus', value: true, tick: '5' }));
+  const advp = g.invoke('time.advance', { session: h, ticks: 10 }); let seen = null; const t0 = Date.now();
+  while (Date.now() - t0 < 20000) { const e = await g.invoke('snapshot.save', { session: h, name: 'env', overwrite: true }); if (!e.ok && /environment interval|held: (focus|environment)/.test(e.error.message)) { seen = e.error.message; break; } await sleep(20); }
+  assert.ok(seen, 'refused during the focus interval'); ok(await advp);
+  const s = ok(await g.invoke('snapshot.save', { session: h, name: 'env-after', overwrite: true }));
+  const doc = JSON.parse(fs.readFileSync(file('env-after'), 'utf8'));
+  await assert.rejects(g.port().request(h, 'snapshot.apply', { snapshot: { ...doc.body, files: { 'user://progress.json': null }, allowed_root: '/nonexistent-private-home' } }, { mutation: true, timeoutMs: 20000 }), (e) => e.code === 'E_CHECK_FAILED' && /private data home/.test(e.message));
+  assert.equal(await hash(h), s.state_hash, 'nothing applied');
+  ok(await g.invoke('input.send', { session: h, action: 'dash', kind: 'tap', tick: String(Number(s.tick) + 1) })); await adv(h, 8);
+  const alpha = ok(await g.invoke('state.get', { session: h, select: 'presentation.notice_alpha' })).state.value;
+  assert.ok(String(alpha).length <= 9, `a short float in an ordinary answer: ${alpha}`);
+  await stop(h);
 });

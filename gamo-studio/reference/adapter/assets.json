@@ -1,0 +1,14 @@
+{
+  "_why": "The reference's asset spec (Step 15, architecture/ASSETS.md): what a sprite of this game is. asset.validate reads `gates` for every cell and `cells.<kind>` when asked for a kind. The reference draws its world at 1 texel per game pixel (density 1, draw scale 1) in a 640x360 viewport.",
+  "version": 1,
+  "density": 1,
+  "draw_scale": 1,
+  "viewport": [640, 360],
+  "camera": { "projection": "orthographic", "view": "top-down" },
+  "light": { "direction": "none (flat colours)", "shadow": "none baked; the engine draws none either" },
+  "gates": { "min_margin": 0, "max_fringe": 0.04 },
+  "cells": {
+    "beacon": { "size": [12, 12], "anchor": [6, 12], "anchor_tolerance": 0, "body_height": 12, "tolerance": 0, "min_margin": 0, "_why": "the moving landmark (res://assets/beacon.png): two 12x12 frames that fill their cell" },
+    "icon128": { "size": [128, 128], "min_margin": 6, "tolerance": 0.1, "_why": "a 128x128 icon with at least 6 px of transparent margin (the Corn GridPack rule, used as a read-only test pack)" }
+  }
+}

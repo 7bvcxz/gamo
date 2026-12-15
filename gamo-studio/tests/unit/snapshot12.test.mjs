@@ -105,21 +105,26 @@ test('T-SNAP-COMPARE: the state after an apply is compared with everything the c
   const f = { ...b, game: { ...b.game, x: 228.73000000000002 } };
   assert.deepEqual(bodyDifferences(f, { ...f, game: { ...f.game, x: 228.73 } }), [], 'one unit in the last place (a JSON reader) is not a difference');
   assert.deepEqual(bodyDifferences(f, { ...f, game: { ...f.game, x: 228.7301 } }), ['game.x'], 'a real one is');
+  // queued inputs are compared in the runner's own order (delta NEW-8: a hand-written checkpoint need not be sorted)
+  const q = { ...b, runner: { pending_inputs: [{ tick: 9, seq: 2, kind: 'action' }, { tick: 5, seq: 1, kind: 'action' }] } };
+  assert.deepEqual(bodyDifferences(q, { ...q, runner: { pending_inputs: [{ tick: 5, seq: 1, kind: 'action' }, { tick: 9, seq: 2, kind: 'action' }] } }), []);
 });
 
 test('T-SNAP-PROCESSES: writers in separate processes — without overwrite exactly one wins and the rest are refused; with overwrite every write succeeds and no temporary or raw error is left (review M-5)', async () => {
   const home = tmp('gs-snap-'); const f = snapshotPath(home, 'p', 'qa', 'race');
   const mod = path.join(STUDIO_ROOT, 'src', 'core', 'snapshots.mjs');
-  const writer = (i, overwrite) => new Promise((ok) => {
+  // a start barrier (Step 12 delta NEW-7): every writer waits for the same instant, so they really race
+  const writer = (i, overwrite, at) => new Promise((ok) => {
     const code = `import { writeSnapshot, makeDocument } from ${JSON.stringify(mod)};
+      while (Date.now() < ${at}) {}
       try { writeSnapshot(${JSON.stringify(f)}, makeDocument(${JSON.stringify({ ...header, tick: String(i) })}, ${JSON.stringify(body)}), { overwrite: ${overwrite} }); console.log('ok'); }
       catch (e) { console.log(e.code ?? ('RAW ' + e.message)); }`;
     const c = spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: ['ignore', 'pipe', 'inherit'] }); let out = '';
     c.stdout.on('data', (d) => { out += d; }); c.on('close', () => ok(out.trim()));
   });
-  const first = await Promise.all(Array.from({ length: 8 }, (_, i) => writer(i, false)));
+  const t1 = Date.now() + 1500; const first = await Promise.all(Array.from({ length: 8 }, (_, i) => writer(i, false, t1)));
   assert.equal(first.filter((x) => x === 'ok').length, 1, JSON.stringify(first)); assert.ok(first.filter((x) => x !== 'ok').every((x) => x === 'E_REVISION'), JSON.stringify(first));
-  const second = await Promise.all(Array.from({ length: 8 }, (_, i) => writer(100 + i, true)));
+  const t2 = Date.now() + 1500; const second = await Promise.all(Array.from({ length: 8 }, (_, i) => writer(100 + i, true, t2)));
   assert.ok(second.every((x) => x === 'ok'), JSON.stringify(second));
   assert.ok(readDocument(f).doc.header.tick >= '100'); assert.ok(readDocument(`${f}.bak`));
   assert.deepEqual(fs.readdirSync(path.dirname(f)).filter((x) => x.includes('.tmp-') || x.endsWith('.lock')), []);

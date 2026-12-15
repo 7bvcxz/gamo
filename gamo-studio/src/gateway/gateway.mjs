@@ -117,6 +117,8 @@ export class Gateway {
       projection: (id) => this.#session(id).adapter?.manifest?.projection ?? null,
       identity: (id) => this.#session(id).identity ?? null,
       manifest: (id) => this.#session(id).adapter?.manifest ?? null,
+      // Godot's importer on a scratch project of Studio's (asset.export's proof, Step 15); features do not import the runtime layer
+      importScratch: (run, dir) => importProject(run, dir, {}),
       adapterHashes: (id) => { const a = this.#session(id).adapter; return a ? { manifest_sha256: a.manifest_sha256 ?? null, script_sha256: a.script_sha256 ?? null } : null; },
       // what a checkpoint records about the build and what a restore checks against (Step 12)
       build: (id) => { const s = this.#session(id); return { project: s.project.id, rate: s.rate ?? null, runtime: s.runtime, identity_sha256: s.identity?.identity_sha256 ?? null,
@@ -275,6 +277,8 @@ export class Gateway {
     if (!mutation) return s.native.request(cmd, args, { timeoutMs });
     // clock controls (pause, resume, speed) act at the next tick boundary even while an advance runs: they
     // do not wait behind it in the mutation queue (Step 09 review M-1); they still count as a revision
+    // while a checkpoint load holds the session, a clock control would act inside its transaction (Step 12 delta NEW-5)
+    if (control && s.exclusive) return Promise.reject(new StudioError('E_SESSION', `session ${id} is applying a checkpoint; send ${cmd} after it answers`, { exclusive: s.exclusive }));
     if (control && expectedRevision === undefined) return s.native.request(cmd, args, { timeoutMs }).then((r) => { s.revision += 1n; return { result: r, revision: String(s.revision) }; });
     if (s.queueLength >= MAX_QUEUE) return Promise.reject(new StudioError('E_SESSION', `session ${id} has ${MAX_QUEUE} mutations queued; try again later`, { queue: s.queueLength }));
     s.queueLength++;
@@ -291,7 +295,7 @@ export class Gateway {
   /**
    * Run `fn(direct)` holding the session's mutation queue (Step 12 review M-4): no other mutation of the
    * session runs until it returns. `direct(cmd, args, opts)` talks to the runner without queueing (a
-   * mutation still bumps the revision). Clock controls (pause, speed) are not queued and may still act.
+   * mutation still bumps the revision). Clock controls (pause, resume, speed) are refused while it runs.
    */
   exclusive(id, fn) {
     const s = this.#session(id);
@@ -301,7 +305,7 @@ export class Gateway {
       if (!s.native || s.native.state !== 'ready') return Promise.reject(new StudioError('E_SESSION', `session ${id} is ${s.native?.state ?? s.state}`, this.view(s)));
       return s.native.request(cmd, args, { timeoutMs }).then((r) => { if (mutation) s.revision += 1n; return r; });
     };
-    const run = async () => { try { return await fn(direct); } finally { s.queueLength--; } };
+    const run = async () => { s.exclusive = 'checkpoint'; try { return await fn(direct); } finally { s.exclusive = null; s.queueLength--; } };
     const p = s.chain.then(run, run); s.chain = p.catch(() => {}); return p;
   }
 

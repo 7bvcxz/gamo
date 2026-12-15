@@ -56,8 +56,15 @@ applied) — while paused, stepping or running at any speed (T-SNAP-EXACT takes 
 - a hold (`held: banner`, `held: focus`), an environment interval, or a barrier (a scene change
   pending, the next level loading);
 - a body inside an area whose enter signal would fire again after a restore (the player in the exit
-  or a coin, a bullet in the target) — except for the rollback capture of an in-place load, where no
-  physics step runs before the rollback (review L-5);
+  or a coin, a bullet in the target) — for every capture, the rollback capture of a load included: the
+  rollback apply rebuilds the scene too, so a pending contact would be lost there as well (the first
+  correction let the rollback capture skip it; the delta re-check found the pickup two ticks late, NEW-2).
+  A load from such a state is refused before anything changes;
+- a **GUI control held down** (any button of the scene pressed, not a toggle): its pressed state is the
+  GUI's, the rebuilt scene's control never saw the press, and the release would not reach it (delta NEW-1:
+  a mouse hold on the DASH button across a checkpoint lost the next dash);
+- a checkpoint **larger than one answer** (900 KB as JSON: one wire line): refused with its size, not lost
+  in a timeout (delta NEW-4); the game's save files count at most 512 KB of it;
 - a **grounded** `CharacterBody` touching a floor, wall or ceiling: its contact state from the last
   move is engine-internal and has no setter (review B-1). The reference player is a floating
   (top-down) body, for which contact carries no state; T-SNAP-CONTACT checks floor, slide and corner.
@@ -73,6 +80,9 @@ applied) — while paused, stepping or running at any speed (T-SNAP-EXACT takes 
   writing one name: exactly one wins without overwrite, all succeed with it, nothing is left over
   (T-SNAP-PROCESSES).
 - A name exists while its file or its backup does; it is replaced only with `overwrite` (else `E_REVISION`).
+- A stale lock (its writer gone, or older than 30 s) is broken by renaming it to a name of the breaking
+  writer's — only one rename succeeds — and a writer waits at most 2 s (delta NEW-6). T-SNAP-PROCESSES
+  starts its writers together (a start barrier); without the hard link and the lock it fails (8 of 8 win).
 - **Recovery** (review L-3): when a checkpoint file is unusable (truncated, corrupt, missing after a crash),
   a complete temporary newer than the backup — the checkpoint that was being saved when the crash came
   — is used and put in place (`recovered_from: temporary`); otherwise the backup (`recovered_from: backup`,
@@ -106,7 +116,9 @@ A refused file changes nothing (T-SNAP-REFUSE checks the state hash).
   session's user folder is carried.
 - **`snapshot.load`**: in place, on a paused session (a running clock or an advance is refused,
   `E_SESSION`). **Transactional and exclusive** (review M-4): the load holds the session's mutation
-  queue — a step sent alongside runs before or after it, never in between (T-SNAP-RACE); the state
+  queue — a step sent alongside runs before or after it, never in between (T-SNAP-RACE) — and clock
+  controls (pause, resume, speed) are refused while it holds it (delta NEW-5, T-SNAP-CONTROLS); its steps
+  are bounded so it answers inside its 60 s (take 10 s, apply 20 s, check 10 s, rollback 15 s); the state
   before is checkpointed first; if the apply fails or reaches another state than the checkpoint's, the
   state before is applied again and the answer is `E_CHECK_FAILED` with `rolled_back: true`
   (T-SNAP-ROLLBACK). If the state before cannot be checkpointed (a hold), nothing is applied.
@@ -124,7 +136,10 @@ A refused file changes nothing (T-SNAP-REFUSE checks the state hash).
   the runner to rebuild the level through the game's own hand-off, and the checkpoint is applied once
   that scene is attached. A scene that ran on from the checkpoint keeps physics-server state no setter
   rewinds — the player standing on the spot of a coin collected in the abandoned run picked it up again
-  after an in-place rewind (T-SNAP-PHANTOM). No clock jump on the re-attach (T-SNAP-LEVEL).
+  after an in-place rewind (T-SNAP-PHANTOM). No clock jump on the re-attach (T-SNAP-LEVEL). The cost: about
+  57 ms per load on the reference (a level reload; a large game pays its own level-load time per load or
+  seek). A rebuilt scene that asks to be rebuilt again fails at once (a checkpoint naming a level the build
+  lacks used to loop until the session was lost; delta NEW-3).
 - **A new timeline** (review L-6): event seqs after the checkpoint are reused by the new run. Event
   answers carry `timeline` (applies so far); a cursor names it (`session:seq@timeline`); a cursor from
   before an apply is refused, and a subscription waiting across one is answered `rewound: true`

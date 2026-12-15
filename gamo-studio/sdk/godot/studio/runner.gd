@@ -541,6 +541,12 @@ func _take_snapshot(id: String, args: Dictionary = {}) -> void:
 		return
 	# a rollback capture (Step 12 review L-5): no physics step runs between the apply and the rollback, so a
 	# pending area contact cannot fire twice — the adapter skips its geometric refusals (holds still refuse)
+	var held_ui := _held_controls()
+	if not held_ui.is_empty():
+		# a GUI control's pressed state is the GUI's, not the game's: every apply rebuilds the scene, and the new
+		# control never saw the press (Step 12 delta NEW-1) — refused, also for a rollback capture
+		_err(id, "E_UNSUPPORTED", "snapshot refused: unsupported state: a GUI control is held (%s): its pressed state cannot be checkpointed" % ", ".join(held_ui))
+		return
 	var rollback := bool(args.get("for_rollback", false))
 	var g: Dictionary = _adapter.snapshot({"for_rollback": rollback}) if _adapter.get_method_argument_count("snapshot") >= 1 else _adapter.snapshot()
 	if g.has("error"):
@@ -550,11 +556,34 @@ func _take_snapshot(id: String, args: Dictionary = {}) -> void:
 	if files.has("error"):
 		_err(id, "E_UNSUPPORTED", "snapshot refused: unsupported state: %s" % files["error"])
 		return
-	_ok(id, {"tick": str(_executed), "game_clock": str(_adapter.clock()), "state_hash": _adapter.state_hash(), "rate": _rate, "mode": _mode, "speed": _speed_text(),
+	var answer := {"tick": str(_executed), "game_clock": str(_adapter.clock()), "state_hash": _adapter.state_hash(), "rate": _rate, "mode": _mode, "speed": _speed_text(),
 		"runner": {"pending_inputs": _inputs.duplicate(true), "pressed": _pressed_actions(), "input_seq": _input_seq, "env_frames_left": _env_frames_left},
-		"game": g, "files": files["files"], "timeline": _timeline}, true)   # presentation is not part of a checkpoint: a restore derives it from the tick
+		"game": g, "files": files["files"], "timeline": _timeline}   # presentation is not part of a checkpoint: a restore derives it from the tick
+	var size := JSON.stringify(answer, "", true, true).to_utf8_buffer().size()
+	if size > ANSWER_MAX_BYTES:
+		# one answer is one wire line (< 1 MiB): a larger checkpoint is refused with its size, not lost in a timeout (Step 12 delta NEW-4)
+		_err(id, "E_UNSUPPORTED", "snapshot refused: the checkpoint is %d bytes, more than one answer carries (%d): the game's state, events or saves are too large" % [size, ANSWER_MAX_BYTES])
+		return
+	_ok(id, answer, true)
 
-const GAME_FILES_MAX_BYTES := 1048576
+const GAME_FILES_MAX_BYTES := 524288    # raw bytes: base64 and the rest of the checkpoint must fit one answer (Step 12 delta NEW-4)
+
+## The scene's GUI buttons held down right now (bounded walk).
+func _held_controls() -> Array:
+	var out: Array = []
+	var scene := current_scene
+	if scene == null:
+		return out
+	var stack: Array = [scene]
+	var seen := 0
+	while not stack.is_empty() and seen < 4096:
+		var n: Node = stack.pop_back()
+		seen += 1
+		if n is BaseButton and (n as BaseButton).is_pressed() and not (n as BaseButton).toggle_mode:
+			out.append(String(n.name))
+		for c in n.get_children():
+			stack.append(c)
+	return out
 ## The game's own save files at the checkpoint tick (Step 12 review M-6), read from this session's
 ## private user folder: content (base64) or null when the file does not exist. Preferences are never
 ## listed here (they are the player's settings and survive every load).
@@ -638,6 +667,11 @@ func _apply_snapshot(id: String, data: Dictionary, rebuilt: bool = false) -> voi
 	# physics-server state no setter rewinds (contacts, a body's place in the broadphase); the adapter asks for
 	# the rebuild through the game's own hand-off and the checkpoint is applied again into the new scene
 	var r: Dictionary = _adapter.restore(g, {"rebuilt": rebuilt}) if _adapter.get_method_argument_count("restore") >= 2 else _adapter.restore(g)
+	if r.has("reload") and rebuilt:
+		# the scene was just rebuilt for this checkpoint and the adapter asks again: a level this build does not
+		# have would loop forever (Step 12 delta NEW-3)
+		_err(id, "E_CHECK_FAILED", "the adapter asked to rebuild the scene again after rebuilding it (%s): the checkpoint names a scene this build cannot make" % String(r["reload"]))
+		return
 	if r.has("reload"):
 		_last_clock = int(g.get("tick", 0))  # the rebuilt scene starts at the checkpoint's clock (no re-attach jump)
 		_restore_wait = {"id": id, "data": data}
@@ -1425,6 +1459,49 @@ func _frame_meta() -> Dictionary:
 		"window": {"minimized": mode == DisplayServer.WINDOW_MODE_MINIMIZED, "mode": mode, "focused": DisplayServer.window_is_focused()},
 		"visuals": _visuals(ft)}
 
+# ------------------------------------------------------------------ asset preview (Step 15)
+var _preview_layer: CanvasLayer = null
+
+## Draw a region of a PNG (Studio's store, an absolute host path) above the game at a scale, loaded at
+## runtime (ImageTexture, mipmaps as asked): the real-scale preview of an atlas sprite. Never touches the
+## game's nodes; the layer is Studio's (internal to root) and cleared by preview.clear.
+func _preview_sprite(id: String, args: Dictionary) -> void:
+	if _web:
+		_err(id, "E_UNSUPPORTED", "asset previews load a host file: native rendered sessions only")
+		return
+	var file := String(args.get("file", ""))
+	if file == "" or not file.is_absolute_path() or not FileAccess.file_exists(file):
+		_err(id, "E_PATH", "no PNG at %s" % file)
+		return
+	var img := Image.load_from_file(file)
+	if img == null or img.is_empty():
+		_err(id, "E_SCHEMA", "not a readable image")
+		return
+	var mip := bool(args.get("mipmaps", true))
+	if mip:
+		img.generate_mipmaps()
+	var tex := ImageTexture.create_from_image(img)
+	if _preview_layer == null or not is_instance_valid(_preview_layer):
+		_preview_layer = CanvasLayer.new()
+		_preview_layer.name = "StudioPreview"
+		_preview_layer.layer = 120
+		root.add_child(_preview_layer, false, Node.INTERNAL_MODE_BACK)
+	var sp := Sprite2D.new()
+	sp.texture = tex
+	sp.centered = false
+	var r: Array = args.get("region", [0, 0, img.get_width(), img.get_height()])
+	sp.region_enabled = true
+	sp.region_rect = Rect2(float(r[0]), float(r[1]), float(r[2]), float(r[3]))
+	var sc := float(args.get("scale", 1.0))
+	sp.scale = Vector2(sc, sc)
+	var at: Array = args.get("position", [0, 0])
+	sp.position = Vector2(float(at[0]), float(at[1]))
+	sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if mip else (CanvasItem.TEXTURE_FILTER_NEAREST if String(args.get("filter", "linear")) == "nearest" else CanvasItem.TEXTURE_FILTER_LINEAR)
+	_preview_layer.add_child(sp)
+	var ft := root.get_final_transform()
+	var img_rect := ft * Rect2(sp.position, Vector2(float(r[2]), float(r[3])) * sc)
+	_ok(id, {"drawn_rect": [img_rect.position.x, img_rect.position.y, img_rect.size.x, img_rect.size.y], "stretch": _xf(ft), "scale": sc, "mipmaps": mip})
+
 func _int_list(v: Variant) -> Array:
 	var out: Array = []
 	if v is Array:
@@ -1702,6 +1779,13 @@ func _request(m: Dictionary) -> void:
 					# test hooks (fixture sessions only): the k-th drawn frame is missed, or its read fails (Step 14 negative tests)
 					"skip": _int_list(_capture_fault.get("skip_frames", [])), "fail": _int_list(_capture_fault.get("fail_frames", []))}
 				_capture_fault = {}
+		"preview.sprite":
+			_preview_sprite(id, args)
+		"preview.clear":
+			if _preview_layer != null and is_instance_valid(_preview_layer):
+				_preview_layer.queue_free()
+			_preview_layer = null
+			_ok(id, {"cleared": true})
 		"capture.fault":
 			# test hooks only (fixture sessions): the next capture misses or fails to read the k-th drawn frame
 			if not _test_hooks:
