@@ -135,6 +135,21 @@
     },
     {
       "file": "scripts/main.gd",
+      "symbol": "beacon_mirror",
+      "purpose": "test controls beacon_mirror and beacon_mirror_cell (Step 16 delta N1): the landmark drawn facing the other way"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "_place_beacon",
+      "purpose": "redraws the landmark after a mirror control (presentation, from the tick)"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "unhandled_pointer_presses",
+      "purpose": "wall section (unhashed): pointer presses no control took (Step 13 delta-3 L1)"
+    },
+    {
+      "file": "scripts/main.gd",
       "symbol": "focus_held",
       "purpose": "hold reason focus"
     },
@@ -639,6 +654,11 @@
       "hold_reasons": [
         "banner"
       ]
+    },
+    {
+      "where": "scripts/banner.gd:_input",
+      "class": "presentation",
+      "note": "Step 13 delta-3 L1: after a tap ended the banner, the rest of that gesture (its emulated twin, a redelivery, the releases) is the banner's: marked handled until the frame after the release, at most 2 s of wall time; changes no game state"
     },
     {
       "where": "scripts/banner.gd:_end",
