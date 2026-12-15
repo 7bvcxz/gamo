@@ -17,13 +17,24 @@ export const encode = (msg) => JSON.stringify(msg) + '\n';
 
 /** Splits a byte stream into JSON lines; malformed or oversized lines are reported, never thrown. */
 export class LineDecoder {
-  constructor(onMessage, onMalformed, { maxLine = MAX_LINE_BYTES } = {}) { this.buf = ''; this.onMessage = onMessage; this.onMalformed = onMalformed; this.maxLine = maxLine; }
+  // bytes, not characters (Step 11 delta NEW-2): the line limit is a byte limit, and a multi-byte character
+  // split across chunks is only decoded once its line is complete
+  constructor(onMessage, onMalformed, { maxLine = MAX_LINE_BYTES } = {}) { this.parts = []; this.size = 0; this.onMessage = onMessage; this.onMalformed = onMalformed; this.maxLine = maxLine; this.skipping = false; }
   push(chunk) {
-    this.buf += chunk.toString('utf8');
+    let b = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk), 'utf8');
     for (;;) {
-      const i = this.buf.indexOf('\n');
-      if (i < 0) { if (this.buf.length > this.maxLine) { this.onMalformed({ reason: 'line too long', bytes: this.buf.length }); this.buf = ''; } return; }
-      const line = this.buf.slice(0, i); this.buf = this.buf.slice(i + 1);
+      const i = b.indexOf(0x0a);
+      if (i < 0) {
+        if (this.skipping) return;
+        this.parts.push(b); this.size += b.length;
+        if (this.size > this.maxLine) { this.onMalformed({ reason: 'line too long', bytes: this.size }); this.parts = []; this.size = 0; this.skipping = true; }
+        return;
+      }
+      const head = b.subarray(0, i); b = b.subarray(i + 1);
+      if (this.skipping) { this.skipping = false; continue; }
+      const bytes = this.size + head.length;
+      const line = (this.parts.length ? Buffer.concat([...this.parts, head]) : head).toString('utf8'); this.parts = []; this.size = 0;
+      if (bytes > this.maxLine) { this.onMalformed({ reason: 'line too long', bytes }); continue; }
       if (!line.trim()) continue;
       let m; try { m = JSON.parse(line); } catch (e) { this.onMalformed({ reason: 'not JSON', line: line.slice(0, 200) }); continue; }
       if (!m || typeof m !== 'object' || typeof m.type !== 'string') { this.onMalformed({ reason: 'not a protocol message', line: line.slice(0, 200) }); continue; }

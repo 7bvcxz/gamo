@@ -817,7 +817,7 @@ side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · 
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
 
-### `events.subscribe` (v1.0.0)
+### `events.subscribe` (v1.1.0)
 
 Wait for game events after a cursor (a long poll answered by the runtime when an event arrives or at wait_ms); the cursor belongs to its session.
 
@@ -826,7 +826,7 @@ side effect **read** · timeout 30000 ms · idempotent · runs in the daemon · 
 | Input | Type | Required | Description |
 |---|---|---|---|
 | `--session` | string | yes |  |
-| `--cursor` | string |  | from the previous answer; omitted: from now |
+| `--cursor` | string |  | from the previous answer (session:seq, @timeline after a checkpoint was applied); omitted: from now |
 | `--kinds` | array |  | only these event kinds |
 | `--limit` | integer [items] |  |  |
 | `--wait-ms` | integer [ms] |  |  |

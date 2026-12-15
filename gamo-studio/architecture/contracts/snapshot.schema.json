@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://gamo.studio/contracts/snapshot.schema.json",
+  "title": "GAMO Studio QA checkpoint (format 2, after migration)",
+  "description": "Step 12 (review M-3): checked before anything is sent to a runtime. The game section is the adapter's; its shape is the adapter's contract, bounded here only in depth by the reader.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "format_version", "header", "body"],
+  "properties": {
+    "format": { "const": "gamo-studio-snapshot" },
+    "format_version": { "const": 2 },
+    "header": {
+      "type": "object",
+      "required": ["kind", "project", "namespace", "name", "tick", "game_clock", "rate", "state_hash", "build"],
+      "properties": {
+        "kind": { "enum": ["qa_checkpoint", "replay_start", "fixture"] },
+        "project": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$" },
+        "namespace": { "type": "string", "pattern": "^[a-z][a-z0-9_-]{0,31}$" },
+        "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" },
+        "session": { "type": ["string", "null"] },
+        "taken_at": { "type": "string" },
+        "tick": { "type": "string", "pattern": "^(0|[1-9][0-9]{0,18})$" },
+        "game_clock": { "type": "string", "pattern": "^(0|-?[1-9][0-9]{0,18})$" },
+        "rate": { "type": "integer", "minimum": 1 },
+        "mode": { "type": "string" },
+        "speed": { "type": ["string", "number", "null"] },
+        "state_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "runtime": { "type": ["string", "null"] },
+        "identity_sha256": { "type": ["string", "null"] },
+        "build": {
+          "type": "object",
+          "properties": {
+            "source_tree_sha256": { "type": ["string", "null"] },
+            "adapter_manifest_sha256": { "type": ["string", "null"] },
+            "sdk_version": { "type": ["string", "null"] },
+            "adapter_version": { "type": ["string", "null"] },
+            "engine_version": { "type": ["string", "null"] }
+          }
+        }
+      }
+    },
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tick", "game_clock", "runner", "game", "files"],
+      "properties": {
+        "tick": { "type": "string", "pattern": "^(0|[1-9][0-9]{0,18})$" },
+        "game_clock": { "type": "string", "pattern": "^(0|-?[1-9][0-9]{0,18})$" },
+        "game": { "type": "object" },
+        "files": {
+          "description": "the game's declared gameplay saves at the checkpoint tick (base64; null: the file did not exist); null: not recorded (format 1)",
+          "type": ["object", "null"],
+          "propertyNames": { "pattern": "^user://[A-Za-z0-9._/-]{1,200}$" },
+          "additionalProperties": { "type": ["string", "null"] }
+        },
+        "runner": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["pending_inputs", "pressed", "input_seq", "env_frames_left"],
+          "properties": {
+            "pending_inputs": {
+              "type": "array",
+              "maxItems": 10000,
+              "items": {
+                "type": "object",
+                "required": ["tick", "kind"],
+                "properties": {
+                  "tick": { "type": "integer", "minimum": 0 },
+                  "kind": { "type": "string" },
+                  "seq": { "type": "integer", "minimum": 0 }
+                }
+              }
+            },
+            "pressed": {
+              "type": "array",
+              "items": { "type": "object", "required": ["action"], "properties": { "action": { "type": "string" }, "strength": { "type": "number" } } }
+            },
+            "input_seq": { "type": "integer", "minimum": 0 },
+            "env_frames_left": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    }
+  }
+}

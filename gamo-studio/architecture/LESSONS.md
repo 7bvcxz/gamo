@@ -69,3 +69,17 @@ requirement comes from the roadmap's contract and the history only supports part
 | Bench hash with the rule "write why the hash changed beside the new hash" | Momonium `tools/bench`, `budgets.json` | Step 19/21 baseline policy |
 | Blind play with an independent rater in a sandbox | Windup `tools/blind` | Step 20 role separation, Step 22 |
 | Deploy wrappers' guards (publish pack retained, nothing outside the game's folder changed, pack free of `tests/`) | Momonium, Windup, Popcorn `tools/deploy.sh` | Step 26 release gate |
+
+## 4. Lessons Studio's own development paid for
+
+- **2026-12-15, Step 12 corrections — a mutation run is a lock on the files it mutates.** A background
+  script applied each mutation to a source file, ran a test and wrote the original back. While it ran,
+  I started a hand mutation of `adapter.gd`, backed the file up and restored the backup. The backup was
+  taken while the script had one of its own mutations applied. Three things followed. Its log said "not
+  caught" for mutations its own tests catch. It said "caught" for the wrong reason (a whole-state
+  check the script had disabled at that moment). And a probe of mine reported `exact: true` for a
+  restore that was not exact. Nothing was committed from it. The log is kept as
+  `step12/mutations_fix12_contaminated.txt`, beside the clean rerun. **Rule:** while a mutation run is
+  active in a worktree, nothing else writes that worktree's source — not a hand mutation, not a fix.
+  Read an unfinished log as unfinished: the log ends with the run's closing `uptime`, so a log without
+  it is still being written.

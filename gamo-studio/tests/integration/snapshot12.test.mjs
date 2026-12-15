@@ -149,28 +149,35 @@ test('T-SNAP-BACKUP: overwriting keeps the previous checkpoint as the backup; a 
   err(await g.invoke('snapshot.save', { session: a, name: 'b' }), 'E_REVISION');
   fs.writeFileSync(file('b'), fs.readFileSync(file('b'), 'utf8').slice(0, 100));
   const l = await g.invoke('snapshot.load', { session: a, name: 'b' }); const r = ok(l);
-  assert.deepEqual([r.tick, r.recovered_from, r.state_hash], [s1.tick, 'backup', s1.state_hash]); assert.match(l.warnings.join(), /backup was loaded/);
+  assert.deepEqual([r.tick, r.recovered_from, r.state_hash], [s1.tick, 'backup', s1.state_hash]); assert.match(l.warnings.join(), /backup \(an older checkpoint\) was used/);
   const many = await Promise.all(Array.from({ length: 6 }, () => g.invoke('snapshot.save', { session: a, name: 'race', overwrite: true })));
   assert.ok(many.every((e) => e.ok)); const leftovers = fs.readdirSync(path.dirname(file('race'))).filter((f) => f.includes('.tmp-'));
   assert.deepEqual(leftovers, []); assert.equal(ok(await g.invoke('snapshot.list', { project: REF })).snapshots.find((x) => x.name === 'race').status, 'ok');
   await stop(a);
 });
 
-test('T-SNAP-FILES: a checkpoint never writes the player\'s files — the game\'s save and a preferences file are byte-identical after load and restore, the next autosave is the continued run\'s (no stale write), real user folders untouched', async () => {
+test('T-SNAP-FILES: the game\'s save files are part of a checkpoint (put back in the session\'s private folder as they were at the checkpoint tick: a rewind leaves no save of the abandoned run); the preferences the game wrote after it survive; the next autosave is the straight run\'s; real user folders untouched (review M-6, L-8)', async () => {
   const s = await start(); const a = s.session; await scenario(a); const ud = (x) => x.user_data_dir.replace('<studio-home>', home);
-  ok(await g.invoke('time.advance', { session: a, ticks: 120 })); const c = ok(await g.invoke('snapshot.save', { session: a, name: 'files' }));
-  const prefs = path.join(ud(s), 'prefs.cfg'); fs.writeFileSync(prefs, '[audio]\nvolume_db=-6\n');
+  ok(await g.invoke('time.advance', { session: a, ticks: 120 })); const c = ok(await g.invoke('snapshot.save', { session: a, name: 'files', overwrite: true }));
+  assert.deepEqual(c.files.sort(), ['user://autosave.json', 'user://progress.json']);
   ok(await g.invoke('time.advance', { session: a, ticks: 300 }));   // the exit saves progress.json
-  const save = path.join(ud(s), 'progress.json'); const saveBefore = fs.readFileSync(save); const prefsBefore = fs.readFileSync(prefs);
-  ok(await g.invoke('snapshot.load', { session: a, name: 'files' }));
-  assert.deepEqual([fs.readFileSync(save), fs.readFileSync(prefs)], [saveBefore, prefsBefore], 'load wrote neither the save nor the preferences');
+  const save = path.join(ud(s), 'progress.json'); assert.ok(fs.existsSync(save), 'the abandoned run saved');
+  const after = ok(await g.invoke('snapshot.save', { session: a, name: 'files-saved', overwrite: true }));
+  await tap(a, 'menu', Number(after.tick) + 2); await tap(a, 'menu', Number(after.tick) + 6); await adv(a, 10);   // the game writes its preference twice
+  const prefs = path.join(ud(s), 'prefs.cfg'); const prefsBefore = fs.readFileSync(prefs, 'utf8'); assert.match(prefsBefore, /menu_toggles=2/);
+  const l = ok(await g.invoke('snapshot.load', { session: a, name: 'files' })); assert.equal(l.exact, true);
+  assert.equal(fs.existsSync(save), false, 'the save of the abandoned run is gone: at the checkpoint tick there was none');
+  assert.equal(fs.readFileSync(prefs, 'utf8'), prefsBefore, 'the preferences survive the rewind byte for byte');
   ok(await g.invoke('time.advance', { session: a, until: { path: 'autosaves', op: '>=', value: 1 }, max_ticks: 1000 }));
-  const auto = fs.readFileSync(path.join(ud(s), 'autosave.json'), 'utf8');
+  const auto = fs.readFileSync(path.join(ud(s), 'autosave.json'), 'utf8'); const prog = fs.readFileSync(save, 'utf8');
   const straight = await start(); await scenario(straight.session); ok(await g.invoke('time.advance', { session: straight.session, until: { path: 'autosaves', op: '>=', value: 1 }, max_ticks: 1000 }));
   assert.equal(auto, fs.readFileSync(path.join(ud(straight), 'autosave.json'), 'utf8'), 'the autosave after a rewind is the straight run\'s');
-  const r = restored(ok(await g.invoke('snapshot.restore', { project: REF, name: 'files', include_dirty: true })));
+  assert.equal(prog, fs.readFileSync(path.join(ud(straight), 'progress.json'), 'utf8'), 'and so is the exit save');
+  // a restore into a new session puts the checkpoint's save there, and nothing else of the source session
+  const r = restored(ok(await g.invoke('snapshot.restore', { project: REF, name: 'files-saved', include_dirty: true })));
   const rd = ok(await g.invoke('session.probe', { session: r.session })).user_data_dir.replace('<studio-home>', home);
-  assert.equal(fs.existsSync(path.join(rd, 'prefs.cfg')), false, 'a restore carries no files of the source session');
+  assert.equal(fs.readFileSync(path.join(rd, 'progress.json'), 'utf8'), prog, 'the save as it was at the checkpoint tick');
+  assert.equal(fs.existsSync(path.join(rd, 'prefs.cfg')), false, 'no preference of the source session');
   for (const sid of [a, straight.session, r.session]) assert.deepEqual((await stop(sid)).isolation.suspect, []);
 });
 
@@ -191,4 +198,138 @@ test('T-SNAP-UNSUPPORTED: states a checkpoint cannot represent are refused with 
   assert.match(err(await g.invoke('snapshot.save', { session: c, name: 'touch' }), 'E_UNSUPPORTED').message, /touches Coin1/);
   ok(await g.invoke('time.advance', { session: c, ticks: 1 })); assert.equal(ok(await g.invoke('state.get', { session: c, select: 'coins' })).state.value, 2, 'the pickup lands at 166');
   await stop(c);
+});
+
+// ---------------------------------------------------------------- Step 12 review corrections
+const hold = (sid, action, tick, n) => g.invoke('input.send', { session: sid, action, kind: 'hold', hold_ticks: n, tick: String(tick) }).then(ok);
+const tap = (sid, action, tick) => g.invoke('input.send', { session: sid, action, kind: 'tap', tick: String(tick) }).then(ok);
+const adv = (sid, n) => g.invoke('time.advance', { session: sid, ticks: n }).then(ok);
+const get = async (sid, select) => ok(await g.invoke('state.get', { session: sid, select })).state.value;
+
+test('T-SNAP-CONTACT: checkpoints on the floor, sliding along it and in the corner continue exactly, in a new session and in place (review B-1: the reference is a floating body); a grounded body in contact is refused with the reason', async () => {
+  const a = (await start({}, FIX)).session;
+  await hold(a, 'move_down', 1, 400); await hold(a, 'move_right', 60, 340);
+  ok(await g.invoke('trace.start', { session: a, every: 1 })); await adv(a, 420); const straight = new Map(await rows(a));
+  const a2 = (await start()).session; await hold(a2, 'move_down', 1, 400); await hold(a2, 'move_right', 60, 340);
+  const marks = {};
+  for (const [name, tk] of [['floor', 58], ['sliding', 120], ['corner', 330]]) { await adv(a2, tk - Number((await T(a2)).tick)); marks[name] = ok(await g.invoke('snapshot.save', { session: a2, name: `contact-${name}`, overwrite: true })); }
+  for (const [name, s] of Object.entries(marks)) {
+    const r = restored(ok(await g.invoke('snapshot.restore', { project: REF, name: `contact-${name}`, include_dirty: true })));
+    assert.deepEqual([r.exact, r.state_hash], [true, s.state_hash], name);
+    ok(await g.invoke('trace.start', { session: r.session, every: 1 })); await adv(r.session, 60);
+    for (const [tk, h] of await rows(r.session)) assert.equal(h, straight.get(tk), `${name}: tick ${tk} after a restore`);
+    await stop(r.session);
+  }
+  ok(await g.invoke('snapshot.load', { session: a2, name: 'contact-sliding' })); ok(await g.invoke('trace.start', { session: a2, every: 1 })); await adv(a2, 60);
+  for (const [tk, h] of await rows(a2)) assert.equal(h, straight.get(tk), `in place: tick ${tk}`);
+  await stop(a2); await stop(a);
+  // a grounded body (a test control) pressed against the floor: its contact state is engine-internal — refused
+  const gr = (await start({}, FIX)).session; ok(await g.invoke('control.seed', { session: gr, rule: 'grounded', on: true }, FIX));
+  await hold(gr, 'move_down', 1, 200); await adv(gr, 120);
+  assert.match(err(await g.invoke('snapshot.save', { session: gr, name: 'grounded' }), 'E_UNSUPPORTED').message, /grounded body touching/);
+  await stop(gr);
+});
+
+test('T-SNAP-PHANTOM: rewinding in place after collecting a coin and standing on its spot does not pick the coin up again (review B-2: every apply rebuilds the scene)', async () => {
+  const a = (await start()).session;
+  await hold(a, 'move_down', 1, 27); await hold(a, 'move_right', 40, 87);   // to Coin1 (320, 260) and stop on it
+  await adv(a, 20); const s = ok(await g.invoke('snapshot.save', { session: a, name: 'before-coin', overwrite: true }));
+  ok(await g.invoke('trace.start', { session: a, every: 1 })); await adv(a, 140); const straight = new Map(await rows(a));
+  assert.equal(await get(a, 'coins'), 1, 'the run collected Coin1 and stands on its spot');
+  const l = ok(await g.invoke('snapshot.load', { session: a, name: 'before-coin' })); assert.deepEqual([l.exact, l.state_hash], [true, s.state_hash]);
+  ok(await g.invoke('trace.start', { session: a, every: 1 })); await adv(a, 140);
+  for (const [tk, h] of await rows(a)) assert.equal(h, straight.get(tk), `tick ${tk} after the rewind`);
+  assert.equal(await get(a, 'coins'), 1, 'collected once, at the same tick');
+  await stop(a);
+});
+
+test('T-SNAP-PRESENTATION: right after a restore taken during the notice fade, the tick-driven presentation equals the straight run at each of 36 ticks (review H-1: compared before any level change)', async () => {
+  const per = async (sid, n) => { const out = []; for (let i = 0; i < n; i++) { out.push({ tick: (await T(sid)).tick, ...(await get(sid, 'presentation')) }); await adv(sid, 1); } return out; };
+  const a = (await start()).session; await tap(a, 'dash', 10); await hold(a, 'move_down', 1, 60); await adv(a, 15);
+  ok(await g.invoke('snapshot.save', { session: a, name: 'fade', overwrite: true }));
+  assert.ok((await get(a, 'presentation')).notice_left > 0, 'the notice is fading');
+  const pa = await per(a, 36);
+  const r = restored(ok(await g.invoke('snapshot.restore', { project: REF, name: 'fade', include_dirty: true })));
+  const pb = await per(r.session, 36);
+  assert.deepEqual(pb, pa);
+  await stop(a); await stop(r.session);
+});
+
+test('T-SNAP-WHOLE: a restore that leaves state behind that the state hash does not cover (the RNG state) is found by the whole-state check and rolled back; a malformed pending input is refused at once, nothing changed (review M-2, M-3)', async () => {
+  const a = (await start({}, FIX)).session; await adv(a, 30); ok(await g.invoke('snapshot.save', { session: a, name: 'whole', overwrite: true }));
+  await adv(a, 10); const h0 = await hash(a); const rng0 = ok(await g.invoke('snapshot.save', { session: a, name: 'whole-now', overwrite: true }));
+  ok(await g.invoke('control.seed', { session: a, rule: 'restore_rng', on: true }, FIX));
+  const e = err(await g.invoke('snapshot.load', { session: a, name: 'whole' }), 'E_CHECK_FAILED');
+  assert.match(e.message, /game\.rng_state/); assert.equal(e.details.rolled_back, true); assert.equal(await hash(a), h0); assert.equal(rng0.tick, '40');
+  const doc = JSON.parse(fs.readFileSync(file('whole'), 'utf8')); const { checksum, ...plain } = doc;
+  writeSnapshot(file('badinput'), makeDocument(plain.header, { ...plain.body, runner: { ...plain.body.runner, pending_inputs: [{ kind: 'action', action: 'dash' }] } }), { overwrite: true });
+  const t0 = Date.now(); const b = err(await g.invoke('snapshot.load', { session: a, name: 'badinput' }), 'E_SCHEMA');
+  assert.ok(Date.now() - t0 < 5000, `refused at once (${Date.now() - t0} ms)`); assert.match(b.message, /pending_inputs/); assert.equal(await hash(a), h0);
+  // the runner checks a body too (a second line behind the gateway's contract): sent straight to it, refused at once
+  const t1 = Date.now();
+  await assert.rejects(g.port().request(a, 'snapshot.apply', { snapshot: { ...plain.body, runner: { ...plain.body.runner, pending_inputs: [{ kind: 'action' }] } } }, { mutation: true, timeoutMs: 20000 }), (e) => e.code === 'E_SCHEMA' && /pending input without a tick/.test(e.message));
+  assert.ok(Date.now() - t1 < 5000); assert.equal(await hash(a), h0);
+  await stop(a);
+});
+
+test('T-SNAP-RACE: a step sent together with a load that fails is never undone by the rollback — the load holds the session, the step runs before or after it (review M-4)', async () => {
+  const a = (await start({}, FIX)).session; await adv(a, 30); ok(await g.invoke('snapshot.save', { session: a, name: 'race0', overwrite: true })); await adv(a, 20);
+  for (let i = 0; i < 4; i++) {
+    const t0 = Number((await T(a)).tick);
+    ok(await g.invoke('control.seed', { session: a, rule: 'restore_fail', on: true }, FIX));
+    const [l, st] = await Promise.all([g.invoke('snapshot.load', { session: a, name: 'race0' }), g.invoke('time.step', { session: a, ticks: 3 })]);
+    err(l, 'E_CHECK_FAILED'); const stepped = ok(st);
+    assert.equal(Number((await T(a)).tick), t0 + 3, `trial ${i}: the step's ticks stand`); assert.equal(Number(stepped.tick), t0 + 3);
+  }
+  await stop(a);
+});
+
+test('T-SNAP-AREAS: a bullet in the target and the player in the closed exit are refused with the reason; a rewind from there is allowed (the rollback capture needs no area check: review H-1, L-5)', async () => {
+  const a = (await start()).session; await tap(a, 'fire', 5); await adv(a, 46);
+  assert.match(err(await g.invoke('snapshot.save', { session: a, name: 'bullet' }), 'E_UNSUPPORTED').message, /Bullet1 touches the target/);
+  await adv(a, 1); ok(await g.invoke('snapshot.save', { session: a, name: 'after-hit', overwrite: true }));
+  const c = (await start()).session; ok(await g.invoke('snapshot.save', { session: c, name: 'early', overwrite: true }));
+  await hold(c, 'move_down', 1, 40); await hold(c, 'move_right', 41, 180); await hold(c, 'move_up', 221, 40); await adv(c, 270);
+  assert.match(err(await g.invoke('snapshot.save', { session: c, name: 'in-exit' }), 'E_UNSUPPORTED').message, /touches Exit/);
+  const l = ok(await g.invoke('snapshot.load', { session: c, name: 'early' })); assert.equal(l.exact, true);
+  await stop(a); await stop(c);
+});
+
+test('T-SNAP-TIMELINE: after an in-place load a cursor from before it is refused (event seqs are reused) and a subscription waiting across it is answered as rewound (review L-6)', async () => {
+  const a = (await start()).session; await adv(a, 5); ok(await g.invoke('snapshot.save', { session: a, name: 'tl', overwrite: true }));
+  await tap(a, 'dash', 10); await tap(a, 'dash', 50); await adv(a, 60);
+  const sub0 = ok(await g.invoke('events.subscribe', { session: a, wait_ms: 0 })); const old = sub0.cursor;
+  const waiting = g.invoke('events.subscribe', { session: a, cursor: old, wait_ms: 20000 });
+  await sleep(300); ok(await g.invoke('snapshot.load', { session: a, name: 'tl' }));
+  const w = ok(await waiting); assert.equal(w.rewound, true);
+  assert.match(err(await g.invoke('events.subscribe', { session: a, cursor: old, wait_ms: 0 }), 'E_SCHEMA').message, /rewound/);
+  const fresh = ok(await g.invoke('events.subscribe', { session: a, wait_ms: 0 })); assert.match(fresh.cursor, /@1$/);
+  await stop(a);
+});
+
+test('T-SNAP-HUD: the restored session draws the HUD the straight run drew at the checkpoint tick — the rendered HUD region is pixel-identical (review M-1)', async () => {
+  const { readPng, diffIn } = await import('../helpers/png.mjs');
+  const a = (await start({ runtime: 'native-rendered', viewport: '640x360' })).session; await hold(a, 'move_right', 1, 30); await adv(a, 20);
+  ok(await g.invoke('snapshot.save', { session: a, name: 'hud', overwrite: true }));
+  const fa = ok(await g.invoke('capture.frame', { session: a }));
+  const r = restored(ok(await g.invoke('snapshot.restore', { project: REF, name: 'hud', include_dirty: true, runtime: 'native-rendered', viewport: '640x360' })));
+  const fb = ok(await g.invoke('capture.frame', { session: r.session }));
+  const runOf = async (sid) => path.join(home, 'runs', ok(await g.invoke('session.get', { session: sid })).run);
+  const A = readPng(path.join(await runOf(a), fa.path)); const B = readPng(path.join(await runOf(r.session), fb.path));
+  assert.deepEqual([fa.tick, fb.tick], ['20', '20']);
+  assert.equal(diffIn(A, B, [0, 0, 300, 60]), 0, 'the HUD region');
+  await stop(a); await stop(r.session);
+});
+
+test('T-SNAP-WEB: a checkpoint of a Web session is taken, loaded in place (120 ticks exact) and restored natively (another runtime, reported) and continues exactly', async () => {
+  const w = (await start({ runtime: 'web', viewport: '640x360' })).session;
+  await hold(w, 'move_right', 1, 40); await tap(w, 'dash', 20); await hold(w, 'move_down', 30, 60); await tap(w, 'fire', 35); await adv(w, 38);
+  const s = ok(await g.invoke('snapshot.save', { session: w, name: 'web', overwrite: true }));
+  ok(await g.invoke('trace.start', { session: w, every: 1 })); await adv(w, 120); const first = await rows(w);
+  const l = ok(await g.invoke('snapshot.load', { session: w, name: 'web' })); assert.deepEqual([l.exact, l.state_hash], [true, s.state_hash]);
+  ok(await g.invoke('trace.start', { session: w, every: 1 })); await adv(w, 120); assert.deepEqual(await rows(w), first);
+  const r = restored(ok(await g.invoke('snapshot.restore', { project: REF, name: 'web', include_dirty: true })));
+  assert.deepEqual([r.exact, r.runtime_changed], [true, { snapshot: 'web', session: 'native-headless' }]);
+  ok(await g.invoke('trace.start', { session: r.session, every: 1 })); await adv(r.session, 120); assert.deepEqual(await rows(r.session), first);
+  await stop(w); await stop(r.session);
 });

@@ -5,10 +5,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { tmp } from '../helpers/tmp.mjs';
-import { makeDocument, writeSnapshot, readDocument, loadSnapshot, compatibility, listSnapshots, snapshotPath, MIGRATIONS } from '../../src/core/snapshots.mjs';
+import { spawn } from 'node:child_process';
+import { makeDocument, writeSnapshot, readDocument, loadSnapshot, compatibility, listSnapshots, snapshotPath, MIGRATIONS, bodyDifferences } from '../../src/core/snapshots.mjs';
 import { hashOf } from '../../src/core/canonical.mjs';
+import { createAjv } from '../../src/registry/registry.mjs';
+import { STUDIO_ROOT } from '../../src/core/paths.mjs';
 
-const header = { kind: 'qa_checkpoint', project: 'p', tick: '10', state_hash: 'h', rate: 60, build: { source_tree_sha256: 's', adapter_manifest_sha256: 'm', sdk_version: '0.2.0', adapter_version: '1' } };
+const header = { kind: 'qa_checkpoint', project: 'p', tick: '10', state_hash: 'h', rate: 60, build: { source_tree_sha256: 's', adapter_manifest_sha256: 'm', sdk_version: '0.2.0', adapter_version: '1', engine_version: '4.7' } };
 const body = { tick: '10', game: { coins: 1, x: 12.345678901234567 }, runner: { pending_inputs: [], pressed: [], input_seq: 0, env_frames_left: 0 } };
 
 test('T-SNAP-STORE: a written checkpoint reads back equal (floats exact); one byte changed is corrupt; truncated is not a snapshot; names and namespaces are checked', () => {
@@ -39,18 +42,85 @@ test('T-SNAP-MIGRATE: a format-0 document (no runner section) is migrated on rea
   const home = tmp('gs-snap-'); const f = snapshotPath(home, 'p', 'qa', 'old');
   const { runner, ...b0 } = body; const d0 = { format: 'gamo-studio-snapshot', format_version: 0, header, body: b0 };
   fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify({ ...d0, checksum: { algorithm: 'sha256', value: hashOf(d0) } }));
-  const r = readDocument(f); assert.deepEqual([r.migrated_from, r.doc.format_version, r.doc.body.runner.pending_inputs], [0, 1, []]);
+  const r = readDocument(f); assert.deepEqual([r.migrated_from, r.doc.format_version, r.doc.body.runner.pending_inputs, r.doc.body.files], [0, 2, [], null]);
   assert.equal(typeof MIGRATIONS[0], 'function');
+  const d1 = { format: 'gamo-studio-snapshot', format_version: 1, header, body }; fs.writeFileSync(f, JSON.stringify({ ...d1, checksum: { algorithm: 'sha256', value: hashOf(d1) } }));
+  const r1 = readDocument(f); assert.deepEqual([r1.migrated_from, r1.doc.format_version, r1.doc.body.files], [1, 2, null], 'format 1 → 2: the game files were not recorded (null: left alone)');
   const d9 = { ...d0, format_version: 9 }; fs.writeFileSync(f, JSON.stringify({ ...d9, checksum: { algorithm: 'sha256', value: hashOf(d9) } }));
   assert.throws(() => readDocument(f), (e) => e.code === 'E_VERSION');
+  // a newer format is refused, never "recovered" from an older backup (review H-1, mutation M9)
+  writeSnapshot(`${f}x`, makeDocument(header, body)); fs.copyFileSync(`${f}x`, `${f}.bak`);
+  assert.throws(() => loadSnapshot(f), (e) => e.code === 'E_VERSION');
 });
 
 test('T-SNAP-COMPAT: another game and another rate are always refused; another build is refused unless allowed, then not exact', () => {
   const doc = makeDocument(header, body); const target = { project: 'p', rate: 60, build: header.build };
-  assert.deepEqual(compatibility(doc, target), { exact: true, mismatches: [] });
+  assert.deepEqual(compatibility(doc, target), { exact: true, mismatches: [], runtime_changed: null });
   assert.throws(() => compatibility(doc, { ...target, project: 'q' }), (e) => e.code === 'E_VERSION');
   assert.throws(() => compatibility(doc, { ...target, rate: 30 }), (e) => e.code === 'E_VERSION');
   const other = { ...target, build: { ...header.build, source_tree_sha256: 't' } };
   assert.throws(() => compatibility(doc, other), (e) => e.code === 'E_VERSION');
   assert.equal(compatibility(doc, other, { allowBuildMismatch: true }).exact, false);
+  // every recorded build field is compared (review H-1 mutation M5, L-2: the engine version too)
+  for (const k of ['source_tree_sha256', 'adapter_manifest_sha256', 'sdk_version', 'adapter_version', 'engine_version']) {
+    assert.throws(() => compatibility(doc, { ...target, build: { ...header.build, [k]: 'other' } }), (e) => e.code === 'E_VERSION' && e.details.mismatches[0].field === k, k);
+  }
+  // another runtime of the same build is allowed and said
+  assert.deepEqual(compatibility(makeDocument({ ...header, runtime: 'web' }, body), { ...target, runtime: 'native-headless' }).runtime_changed, { snapshot: 'web', session: 'native-headless' });
+});
+
+test('T-SNAP-CRASH: a crash between the write and the renames leaves a complete temporary newer than the backup — it is recovered and put in place; a name that survives only as its backup still exists; overwriting a damaged file keeps the good backup (review L-3)', () => {
+  const home = tmp('gs-snap-'); const f = snapshotPath(home, 'p', 'qa', 'c');
+  writeSnapshot(f, makeDocument(header, body));
+  writeSnapshot(f, makeDocument({ ...header, tick: '20' }, { ...body, tick: '20' }), { overwrite: true });
+  // the crash: the new file (tick 30) fsynced as a temporary, the old one already rotated to .bak, the name gone
+  fs.renameSync(f, `${f}.bak`); const tmpf = `${f}.tmp-1-abcd`; fs.writeFileSync(tmpf, JSON.stringify(makeDocument({ ...header, tick: '30' }, { ...body, tick: '30' })));
+  assert.throws(() => writeSnapshot(f, makeDocument(header, body)), (e) => e.code === 'E_REVISION', 'the name still exists as its backup');
+  assert.equal(listSnapshots(home, 'p', 'qa')[0].temporaries.length, 1, 'the list shows the temporary');
+  const r = loadSnapshot(f); assert.deepEqual([r.recovered_from, r.doc.header.tick], ['temporary', '30']);
+  assert.ok(fs.existsSync(f) && !fs.existsSync(tmpf), 'the temporary was put in place');
+  fs.writeFileSync(f, '{"damaged'); writeSnapshot(f, makeDocument({ ...header, tick: '40' }, { ...body, tick: '40' }), { overwrite: true });
+  assert.equal(readDocument(`${f}.bak`).doc.header.tick, '20', 'the damaged file did not push the good backup out');
+});
+
+test('T-SNAP-SCHEMA: a deeply nested body is a schema refusal, not an internal error; the contract refuses a pending input without a tick or a body without files (review M-3, L-4)', () => {
+  const home = tmp('gs-snap-'); const f = snapshotPath(home, 'p', 'qa', 'deep');
+  let deep = {}; const top = deep; for (let i = 0; i < 20000; i++) { deep.a = {}; deep = deep.a; }
+  fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, `{"format":"gamo-studio-snapshot","format_version":2,"header":{},"body":${JSON.stringify({ game: {} }).slice(0, -1)},"x":${'{"a":'.repeat(20000)}1${'}'.repeat(20000)}},"checksum":{"algorithm":"sha256","value":"0"}}`);
+  assert.ok(top);
+  assert.throws(() => readDocument(f), (e) => e.code === 'E_SCHEMA', 'nested too deeply');
+  const check = createAjv().compile(JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'architecture', 'contracts', 'snapshot.schema.json'), 'utf8')));
+  const good = { format: 'gamo-studio-snapshot', format_version: 2, header: { kind: 'qa_checkpoint', project: 'p', namespace: 'qa', name: 'x', tick: '10', game_clock: '10', rate: 60, state_hash: 'a'.repeat(64), build: header.build },
+    body: { tick: '10', game_clock: '10', game: {}, files: null, runner: { pending_inputs: [{ tick: 12, kind: 'action' }], pressed: [], input_seq: 1, env_frames_left: 0 } } };
+  assert.equal(check(good), true, JSON.stringify(check.errors));
+  assert.equal(check({ ...good, body: { ...good.body, runner: { ...good.body.runner, pending_inputs: [{ kind: 'action' }] } } }), false);
+  const { files, ...noFiles } = good.body; assert.equal(check({ ...good, body: noFiles }), false);
+});
+
+test('T-SNAP-COMPARE: the state after an apply is compared with everything the checkpoint holds (RNG, events, runner, files), not only the state hash (review M-2)', () => {
+  const b = { game: { rng_state: '5', events: [1] }, runner: { pending_inputs: [], input_seq: 3 }, files: { 'user://a': 'eA==' } };
+  assert.deepEqual(bodyDifferences(b, { ...b, runner: { ...b.runner, input_seq: 9 } }), [], 'the sequence allocator is not state');
+  assert.deepEqual(bodyDifferences(b, { ...b, game: { ...b.game, rng_state: '6' } }), ['game.rng_state']);
+  assert.deepEqual(bodyDifferences(b, { ...b, files: { 'user://a': null } }), ['files.user://a']);
+  const f = { ...b, game: { ...b.game, x: 228.73000000000002 } };
+  assert.deepEqual(bodyDifferences(f, { ...f, game: { ...f.game, x: 228.73 } }), [], 'one unit in the last place (a JSON reader) is not a difference');
+  assert.deepEqual(bodyDifferences(f, { ...f, game: { ...f.game, x: 228.7301 } }), ['game.x'], 'a real one is');
+});
+
+test('T-SNAP-PROCESSES: writers in separate processes — without overwrite exactly one wins and the rest are refused; with overwrite every write succeeds and no temporary or raw error is left (review M-5)', async () => {
+  const home = tmp('gs-snap-'); const f = snapshotPath(home, 'p', 'qa', 'race');
+  const mod = path.join(STUDIO_ROOT, 'src', 'core', 'snapshots.mjs');
+  const writer = (i, overwrite) => new Promise((ok) => {
+    const code = `import { writeSnapshot, makeDocument } from ${JSON.stringify(mod)};
+      try { writeSnapshot(${JSON.stringify(f)}, makeDocument(${JSON.stringify({ ...header, tick: String(i) })}, ${JSON.stringify(body)}), { overwrite: ${overwrite} }); console.log('ok'); }
+      catch (e) { console.log(e.code ?? ('RAW ' + e.message)); }`;
+    const c = spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: ['ignore', 'pipe', 'inherit'] }); let out = '';
+    c.stdout.on('data', (d) => { out += d; }); c.on('close', () => ok(out.trim()));
+  });
+  const first = await Promise.all(Array.from({ length: 8 }, (_, i) => writer(i, false)));
+  assert.equal(first.filter((x) => x === 'ok').length, 1, JSON.stringify(first)); assert.ok(first.filter((x) => x !== 'ok').every((x) => x === 'E_REVISION'), JSON.stringify(first));
+  const second = await Promise.all(Array.from({ length: 8 }, (_, i) => writer(100 + i, true)));
+  assert.ok(second.every((x) => x === 'ok'), JSON.stringify(second));
+  assert.ok(readDocument(f).doc.header.tick >= '100'); assert.ok(readDocument(`${f}.bak`));
+  assert.deepEqual(fs.readdirSync(path.dirname(f)).filter((x) => x.includes('.tmp-') || x.endsWith('.lock')), []);
 });

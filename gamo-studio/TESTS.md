@@ -281,6 +281,15 @@ reference; about 2 minutes) and `node --test tests/unit/observe11.test.mjs`. Nor
 | unit T-OBS-READONLY (H-3), T-OBS-PROJECTION (L-5, L-6) | the 19 write forms of the review and a read disabling the exit are caught; a redacted wildcard or canonical field refused | a lint that misses writes; a projection check with no failing case |
 | present10r Step 11 review of N-2, N-4; unit of N-5 | a game setting its volume every frame is re-silenced within the frame and counted; `capture.frame` is a first capture; shader TIME as an operand in helpers, not labels | — |
 
+Step 11 delta corrections (`architecture/REVIEW_STEP11.md`, runs `step11/fix11d_run*.log`):
+
+| Test | Protects | Fails when |
+|---|---|---|
+| T-OBS-BOUNDS | Korean event data (150 × 18 KB and one 360 KB event) answered under the wire limit by `events.since` and `events.tail`; the oversized event is a stub a cursor passes; root's last child is the game's scene; `trace.get` past its last row refused; with no scene, a read ends at 2 s with `E_SESSION`, counted once | character-counted bounds; a read waiting forever; the late node visible to the game |
+| T-OBS-KEEP | a kept read edited with its inner checksum recomputed is refused; 8 concurrent keeps under a quota of 4 keep exactly 3 more | a checksum only inside the file; a quota checked outside a lock |
+| T-OBS-COST (runner share) | the runner's share of an idle iteration at `max` ≤ 0.60 (measured 0.574–0.576) | a cost inside the runner (150 additions per iteration: 0.609) |
+| unit T-OBS-READONLY (delta), T-OBS-PROJECTION in conformance, LineDecoder bytes | 10 further write forms caught, 5 clean forms not flagged; the conformance wiring of the projection check; byte-counted lines and split characters | — |
+
 ## Step 12 — Snapshots, checkpoints and safe restoration
 
 Run: `node --test --test-concurrency=1 tests/integration/snapshot12.test.mjs` (headless sessions of the
@@ -295,9 +304,18 @@ reference; about 3 minutes) and `node --test tests/unit/snapshot12.test.mjs`. No
 | T-SNAP-ROLLBACK | a restore failing halfway and one reaching another state are rolled back: hash and tick as before | a half-applied checkpoint left in place |
 | T-SNAP-REFUSE | flipped byte `E_CHECK_FAILED`, truncated `E_SCHEMA`, newer format / other game / other build `E_VERSION`; a refused file changes nothing; `allow_build_mismatch` applies as `exact: false`; `snapshot.list` statuses | a corrupt or foreign checkpoint applied |
 | T-SNAP-BACKUP | overwrite keeps the previous as backup; a damaged file loads from the backup with a warning; 6 concurrent saves of one name leave a valid file and no temporaries; an existing name without overwrite `E_REVISION` | lost previous checkpoint; torn files |
-| T-SNAP-FILES | the game's save and a preferences file are byte-identical after load; the autosave after a rewind equals the straight run's; a restored session carries none of the source session's files; real user folders untouched | Studio writing the player's files; stale writes |
+| T-SNAP-FILES | the game's declared saves are part of the checkpoint: a rewind removes the abandoned run's save; preferences the game wrote after the checkpoint survive byte for byte; the autosave and exit save after a rewind equal the straight run's; a restore puts the checkpoint's save in the new session and no preference of the source; real user folders untouched | stale saves after a rewind; preferences rolled back; files of another session |
+| T-SNAP-CONTACT | checkpoints on the floor (58), sliding (120) and in the corner (330) continue exactly for 60 ticks, restored and in place; a grounded body in contact is refused | engine contact state not carried (review B-1) |
+| T-SNAP-PHANTOM | collect a coin, stand on its spot, rewind in place: 140 ticks equal, the coin collected once | physics-server state of the abandoned run (review B-2) |
+| T-SNAP-PRESENTATION | presentation equal to the straight run at each of 36 ticks right after a restore during the notice fade | restore_presentation, notice, build tick not restored (review H-1) |
+| T-SNAP-WHOLE | a restore that leaves the RNG state behind is refused by the whole-state check and rolled back; a malformed pending input is `E_SCHEMA` in under 5 s, nothing changed | an `exact` verdict that rests on the projection hash alone; a hang on a bad body |
+| T-SNAP-RACE | a step sent with a failing load: its ticks stand (4 trials) | a rollback undoing another client's work |
+| T-SNAP-AREAS | a bullet in the target and the player in the exit refused with the reason; a rewind from the exit allowed | area refusals unexercised; no rewind from an area |
+| T-SNAP-TIMELINE | a cursor from before an in-place load refused; a subscription across it answered `rewound`; new cursors name the timeline | events skipped silently after a rewind |
+| T-SNAP-HUD | rendered: the HUD region of the restored frame equals the straight run's | presentation restored at the wrong tick |
+| T-SNAP-WEB | a Web checkpoint: in place 120 ticks exact; restored natively (runtime_changed) 120 ticks exact | Web untested |
 | T-SNAP-UNSUPPORTED | realtime refused (no tick boundary); a focus hold refused (`held: …`); the session goes on | an unrepresentable state captured |
-| unit T-SNAP-STORE / T-SNAP-MIGRATE / T-SNAP-COMPAT | read back exact (floats), corrupt/truncated detection, one backup and recovery (also when only the backup survives), format-0 migration, newer format refused, game/rate/build compatibility | — |
+| unit T-SNAP-STORE / T-SNAP-MIGRATE / T-SNAP-COMPAT / T-SNAP-CRASH / T-SNAP-SCHEMA / T-SNAP-COMPARE / T-SNAP-PROCESSES | read back exact (floats), corrupt/truncated detection, one backup and recovery; formats 0 and 1 migrated, a newer format never recovered from a backup; every build field incl. the engine, another runtime reported; a complete temporary recovered and put in place, a damaged file never pushes out the backup; nesting and contract refusals; the whole-state comparison; eight processes per name | — |
 
 ## Step 13 — Deterministic replay, input recording and divergence diagnostics
 

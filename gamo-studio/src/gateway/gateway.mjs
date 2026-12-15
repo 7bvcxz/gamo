@@ -110,6 +110,7 @@ export class Gateway {
       list: () => [...this.sessions.values()].map((s) => this.view(s)),
       get: (id) => this.view(this.#session(id)),
       request: (id, cmd, args, opts) => this.request(id, cmd, args, opts),
+      exclusive: (id, fn) => this.exclusive(id, fn),
       checkMode: (id, mode) => this.checkMode(this.#session(id), mode),
       speeds: (id) => this.#session(id).adapter?.manifest?.speeds ?? null,
       capabilities: (id) => this.#session(id).adapter?.manifest?.capabilities ?? null,
@@ -283,6 +284,23 @@ export class Gateway {
         s.revision += 1n; return { result: r, revision: String(s.revision) };
       } finally { s.queueLength--; }
     };
+    const p = s.chain.then(run, run); s.chain = p.catch(() => {}); return p;
+  }
+
+  /**
+   * Run `fn(direct)` holding the session's mutation queue (Step 12 review M-4): no other mutation of the
+   * session runs until it returns. `direct(cmd, args, opts)` talks to the runner without queueing (a
+   * mutation still bumps the revision). Clock controls (pause, speed) are not queued and may still act.
+   */
+  exclusive(id, fn) {
+    const s = this.#session(id);
+    if (s.queueLength >= MAX_QUEUE) return Promise.reject(new StudioError('E_SESSION', `session ${id} has ${MAX_QUEUE} mutations queued; try again later`, { queue: s.queueLength }));
+    s.queueLength++;
+    const direct = (cmd, args = {}, { mutation = false, timeoutMs = 10000 } = {}) => {
+      if (!s.native || s.native.state !== 'ready') return Promise.reject(new StudioError('E_SESSION', `session ${id} is ${s.native?.state ?? s.state}`, this.view(s)));
+      return s.native.request(cmd, args, { timeoutMs }).then((r) => { if (mutation) s.revision += 1n; return r; });
+    };
+    const run = async () => { try { return await fn(direct); } finally { s.queueLength--; } };
     const p = s.chain.then(run, run); s.chain = p.catch(() => {}); return p;
   }
 

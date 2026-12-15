@@ -9,7 +9,7 @@ import { canonicalJSON } from './canonical.mjs';
 import { StudioError } from './errors.mjs';
 
 export const SNAPSHOT_FORMAT = 'gamo-studio-snapshot';
-export const SNAPSHOT_VERSION = 1;
+export const SNAPSHOT_VERSION = 2;
 const NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 const sha = (s) => crypto.createHash('sha256').update(s).digest('hex');
 
@@ -30,21 +30,64 @@ export function makeDocument(header, body) {
   return { ...doc, checksum: { algorithm: 'sha256', of: 'canonical JSON of {format, format_version, header, body}', value: sha(canonicalJSON(doc)) } };
 }
 
+const LOCK_STALE_MS = 30000;
+const fsError = (e, file) => (e instanceof StudioError ? e : new StudioError('E_RUNTIME', `${path.basename(file)}: ${e.code ?? e.message}`, { path: path.basename(file), errno: e.code ?? null }));
+
+/** One writer per name across processes (Step 12 review M-5): an O_EXCL lock file; a stale one (its writer gone or older than 30 s) is broken. */
+function withLock(file, fn) {
+  const lock = `${file}.lock`;
+  for (let attempt = 0; ; attempt++) {
+    try { const fd = fs.openSync(lock, 'wx', 0o600); fs.writeSync(fd, `${process.pid} ${Date.now()}`); fs.closeSync(fd); break; } catch (e) {
+      if (e.code !== 'EEXIST') throw fsError(e, file);
+      let stale = false;
+      try {
+        const [pid, at] = fs.readFileSync(lock, 'utf8').split(' ').map(Number);
+        let alive = true; try { process.kill(pid, 0); } catch (k) { alive = k.code === 'EPERM'; }
+        stale = !alive || Date.now() - at > LOCK_STALE_MS;
+      } catch { stale = false; }
+      if (stale) { try { fs.unlinkSync(lock); } catch { /* another writer broke it first */ } continue; }
+      if (attempt > 400) throw new StudioError('E_REVISION', `${path.basename(file)} is being written by another process; try again`, { path: path.basename(file) });
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+    }
+  }
+  try { return fn(); } finally { try { fs.unlinkSync(lock); } catch { /* already gone */ } }
+}
+
+const usable = (f) => { try { readDocument(f); return true; } catch { return false; } };
+
 /**
- * Write atomically: a temporary file in the same folder, fsync, then the old file (if any) becomes the
- * one backup (.bak) and the new one takes its name by rename; the folder is fsynced. A reader sees the old
- * file or the new one, never a torn one. Refuses to replace an existing name unless overwrite.
+ * Write atomically, also across processes: a temporary file in the same folder is written and fsynced;
+ * a new name is claimed by a hard link (atomic: EEXIST means another writer has it); a replaced name is
+ * rotated under a lock file — the old file becomes the one backup (.bak) only when it is a usable
+ * checkpoint (a damaged file never pushes a good backup out) — and the folder is fsynced. A name exists
+ * while its file or its backup does. Errors are StudioErrors, never a raw ENOENT.
  */
 export function writeSnapshot(file, doc, { overwrite = false } = {}) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  if (fs.existsSync(file) && !overwrite) throw new StudioError('E_REVISION', `${path.basename(file)} exists (overwrite: true replaces it and keeps it as the backup)`, { path: file });
+  try { fs.mkdirSync(path.dirname(file), { recursive: true }); } catch (e) { throw fsError(e, file); }
+  const exists = () => fs.existsSync(file) || fs.existsSync(`${file}.bak`);
+  if (exists() && !overwrite) throw new StudioError('E_REVISION', `${path.basename(file)} exists (overwrite: true replaces it and keeps it as the backup)`, { path: path.basename(file) });
   const tmp = `${file}.tmp-${process.pid}-${crypto.randomBytes(4).toString('hex')}`;
   const text = JSON.stringify(doc);
-  const fd = fs.openSync(tmp, 'wx', 0o600);
-  try { fs.writeSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
-  if (fs.existsSync(file)) fs.renameSync(file, `${file}.bak`);
-  fs.renameSync(tmp, file);
-  const dfd = fs.openSync(path.dirname(file), 'r'); try { fs.fsyncSync(dfd); } finally { fs.closeSync(dfd); }
+  try {
+    const fd = fs.openSync(tmp, 'wx', 0o600);
+    try { fs.writeSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+    if (!overwrite) {
+      withLock(file, () => {
+        if (exists()) throw new StudioError('E_REVISION', `${path.basename(file)} exists (overwrite: true replaces it and keeps it as the backup)`, { path: path.basename(file) });
+        try { fs.linkSync(tmp, file); } catch (e) { if (e.code === 'EEXIST') throw new StudioError('E_REVISION', `${path.basename(file)} was just written by another process`, { path: path.basename(file) }); throw e; }
+      });
+      fs.unlinkSync(tmp);
+    } else {
+      withLock(file, () => {
+        if (fs.existsSync(file)) {
+          if (usable(file)) fs.renameSync(file, `${file}.bak`);
+          else fs.unlinkSync(file);       // a damaged file is dropped, the existing backup stays (review L-3)
+        }
+        fs.renameSync(tmp, file);
+      });
+    }
+    const dfd = fs.openSync(path.dirname(file), 'r'); try { fs.fsyncSync(dfd); } finally { fs.closeSync(dfd); }
+  } catch (e) { try { fs.unlinkSync(tmp); } catch { /* moved or never made */ } throw fsError(e, file); }
   return { bytes: Buffer.byteLength(text), sha256: sha(text) };
 }
 
@@ -52,61 +95,118 @@ export function writeSnapshot(file, doc, { overwrite = false } = {}) {
 export const MIGRATIONS = {
   // version 0 (Step 12 drafts): no runner section; pending inputs and held actions unknown → none
   0: (d) => ({ ...d, format_version: 1, body: { ...d.body, runner: d.body.runner ?? { pending_inputs: [], pressed: [], input_seq: 0, env_frames_left: 0 } } }),
+  // version 1 (Step 12): no game files; null means "not recorded" — an apply leaves the session's files alone
+  1: (d) => ({ ...d, format_version: 2, body: { ...d.body, files: null } }),
 };
 
 /**
  * Parse and check one file. Returns {doc, migrated_from} or throws:
- * E_SCHEMA (not a snapshot: unreadable, truncated, wrong shape), E_CHECK_FAILED (checksum: corrupt),
- * E_VERSION (a newer format than this Studio reads).
+ * E_SCHEMA (not a snapshot: unreadable, truncated, wrong shape, too deep), E_CHECK_FAILED (checksum: corrupt),
+ * E_VERSION (a newer format than this Studio reads). `validate(doc)` (the caller's schema check after
+ * migration) returns null or what is wrong.
  */
-export function readDocument(file) {
+export function readDocument(file, validate = () => null) {
   let text;
-  try { text = fs.readFileSync(file, 'utf8'); } catch (e) { throw new StudioError('E_PATH', `cannot read ${path.basename(file)}: ${e.code ?? e.message}`, { path: file }); }
+  try { text = fs.readFileSync(file, 'utf8'); } catch (e) { throw new StudioError('E_PATH', `cannot read ${path.basename(file)}: ${e.code ?? e.message}`, { path: path.basename(file) }); }
   let d;
-  try { d = JSON.parse(text); } catch (e) { throw new StudioError('E_SCHEMA', `${path.basename(file)} is not a snapshot (not JSON: ${e.message}; truncated or overwritten)`, { path: file, bytes: text.length }); }
-  if (!d || d.format !== SNAPSHOT_FORMAT || !Number.isInteger(d.format_version) || !d.header || !d.body || !d.checksum) throw new StudioError('E_SCHEMA', `${path.basename(file)} is not a ${SNAPSHOT_FORMAT} document`, { path: file });
+  try { d = JSON.parse(text); } catch (e) { throw new StudioError('E_SCHEMA', `${path.basename(file)} is not a snapshot (not JSON: ${e.message}; truncated or overwritten)`, { path: path.basename(file), bytes: text.length }); }
+  if (!d || d.format !== SNAPSHOT_FORMAT || !Number.isInteger(d.format_version) || !d.header || !d.body || !d.checksum) throw new StudioError('E_SCHEMA', `${path.basename(file)} is not a ${SNAPSHOT_FORMAT} document`, { path: path.basename(file) });
   if (d.format_version > SNAPSHOT_VERSION) throw new StudioError('E_VERSION', `${path.basename(file)} is format ${d.format_version}; this Studio reads up to ${SNAPSHOT_VERSION}`, { format_version: d.format_version, supported: SNAPSHOT_VERSION });
   const { checksum, ...rest } = d;
-  if (checksum.algorithm !== 'sha256' || sha(canonicalJSON(rest)) !== checksum.value) throw new StudioError('E_CHECK_FAILED', `${path.basename(file)} is corrupt (checksum mismatch)`, { path: file });
+  let canon;
+  try { canon = canonicalJSON(rest); } catch (e) { throw new StudioError('E_SCHEMA', `${path.basename(file)} cannot be read as a checkpoint (${e instanceof RangeError ? 'nested too deeply' : e.message})`, { path: path.basename(file) }); }
+  if (checksum.algorithm !== 'sha256' || sha(canon) !== checksum.value) throw new StudioError('E_CHECK_FAILED', `${path.basename(file)} is corrupt (checksum mismatch)`, { path: path.basename(file) });
   let doc = rest; const from = doc.format_version;
   while (doc.format_version < SNAPSHOT_VERSION) {
     const step = MIGRATIONS[doc.format_version];
     if (!step) throw new StudioError('E_VERSION', `no migration from snapshot format ${doc.format_version}`, { format_version: doc.format_version });
     doc = step(doc);
   }
+  const bad = validate(doc);
+  if (bad) throw new StudioError('E_SCHEMA', `${path.basename(file)}: ${bad}`, { path: path.basename(file) });
   return { doc, migrated_from: from === SNAPSHOT_VERSION ? null : from };
 }
 
-/** Read a checkpoint, falling back to its backup when the file itself is unusable (recovery). */
-export function loadSnapshot(file) {
-  try { return { ...readDocument(file), recovered_from: null }; } catch (e) {
-    if (!['E_SCHEMA', 'E_CHECK_FAILED', 'E_PATH'].includes(e.code) || !fs.existsSync(`${file}.bak`)) throw e;
-    const b = readDocument(`${file}.bak`);
+/** Complete temporaries a crash left between the write and the rename, newest first. */
+function temporaries(file) {
+  const dir = path.dirname(file); const base = `${path.basename(file)}.tmp-`;
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter((f) => f.startsWith(base)).map((f) => path.join(dir, f)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+}
+
+/**
+ * Read a checkpoint; when the file itself is unusable (truncated, corrupt, missing after a crash), recover:
+ * first a complete temporary the crash left newer than the backup (it is the checkpoint that was being
+ * saved: it is put in place), then the backup. A newer format (E_VERSION) is never "recovered" from an
+ * older backup. The answer says what was used.
+ */
+export function loadSnapshot(file, validate = () => null, { promote = true } = {}) {
+  try { return { ...readDocument(file, validate), recovered_from: null }; } catch (e) {
+    if (!['E_SCHEMA', 'E_CHECK_FAILED', 'E_PATH'].includes(e.code)) throw e;
+    const bak = `${file}.bak`; const bakTime = fs.existsSync(bak) ? fs.statSync(bak).mtimeMs : -Infinity;
+    for (const t of temporaries(file)) {
+      if (fs.statSync(t).mtimeMs < bakTime) continue;
+      let r; try { r = readDocument(t, validate); } catch { continue; }
+      if (promote) try { withLock(file, () => { if (!usable(file)) fs.renameSync(t, file); }); } catch { /* left as is: it is still read */ }
+      return { ...r, recovered_from: 'temporary', primary_error: { code: e.code, message: e.message } };
+    }
+    if (!fs.existsSync(bak)) throw e;
+    const b = readDocument(bak, validate);
     return { ...b, recovered_from: 'backup', primary_error: { code: e.code, message: e.message } };
   }
 }
 
-/** The checks between a checkpoint and the session it is applied to: same game, same build. */
+/** The checks between a checkpoint and the session it is applied to: same game, same rate, same build and engine. */
 export function compatibility(doc, target, { allowBuildMismatch = false } = {}) {
   const h = doc.header; const out = [];
   if (h.project !== target.project) throw new StudioError('E_VERSION', `the checkpoint is of ${h.project}; this session runs ${target.project} (a checkpoint never crosses games)`, { snapshot_project: h.project, project: target.project });
   if (h.rate !== target.rate) throw new StudioError('E_VERSION', `the checkpoint was taken at ${h.rate} ticks/s; this session runs ${target.rate}`, { snapshot_rate: h.rate, rate: target.rate });
-  for (const k of ['source_tree_sha256', 'adapter_manifest_sha256', 'sdk_version', 'adapter_version']) if (h.build?.[k] !== target.build?.[k]) out.push({ field: k, snapshot: h.build?.[k] ?? null, session: target.build?.[k] ?? null });
+  for (const k of ['source_tree_sha256', 'adapter_manifest_sha256', 'sdk_version', 'adapter_version', 'engine_version']) if (h.build?.[k] !== target.build?.[k]) out.push({ field: k, snapshot: h.build?.[k] ?? null, session: target.build?.[k] ?? null });
   if (out.length && !allowBuildMismatch) throw new StudioError('E_VERSION', `the checkpoint was taken on another build (${out.map((x) => x.field).join(', ')}); allow_build_mismatch restores it as not exact`, { mismatches: out });
-  return { exact: out.length === 0, mismatches: out };
+  // another runtime of the same build (a Web checkpoint restored natively) is allowed and reported (review L-2)
+  return { exact: out.length === 0, mismatches: out, runtime_changed: h.runtime && target.runtime && h.runtime !== target.runtime ? { snapshot: h.runtime, session: target.runtime } : null };
 }
 
 /** Every checkpoint of a project and namespace, with its state (ok, recovered from backup, unusable). */
-export function listSnapshots(home, project, namespace) {
+export function listSnapshots(home, project, namespace, validate = () => null) {
   const dir = storeDir(home, project, namespace);
   if (!fs.existsSync(dir)) return [];
   // a name is listed from its file or, when only that survives (a crash between the two renames), its backup
-  const names = [...new Set(fs.readdirSync(dir).filter((f) => f.endsWith('.snap.json') || f.endsWith('.snap.json.bak')).map((f) => f.replace(/\.snap\.json(\.bak)?$/, '')))].sort();
+  const names = [...new Set(fs.readdirSync(dir).filter((f) => /\.snap\.json(\.bak|\.tmp-.*)?$/.test(f)).map((f) => f.replace(/\.snap\.json(\.bak|\.tmp-.*)?$/, '')))].sort();
   return names.map((name) => {
     const file = path.join(dir, `${name}.snap.json`);
     try {
-      const r = loadSnapshot(file); const h = r.doc.header;
-      return { name, status: r.recovered_from ? 'recovered_from_backup' : 'ok', tick: h.tick, state_hash: h.state_hash, taken_at: h.taken_at, kind: h.kind, bytes: fs.existsSync(file) ? fs.statSync(file).size : null, has_backup: fs.existsSync(`${file}.bak`), migrated_from: r.migrated_from };
-    } catch (e) { return { name, status: 'unusable', error: { code: e.code, message: e.message }, has_backup: fs.existsSync(`${file}.bak`) }; }
+      const r = loadSnapshot(file, validate, { promote: false }); const h = r.doc.header;   // a list only reads
+      return { name, status: r.recovered_from ? `recovered_from_${r.recovered_from}` : 'ok', temporaries: temporaries(file).map((t) => path.basename(t)), tick: h.tick, state_hash: h.state_hash, taken_at: h.taken_at, kind: h.kind, bytes: fs.existsSync(file) ? fs.statSync(file).size : null, has_backup: fs.existsSync(`${file}.bak`), migrated_from: r.migrated_from };
+    } catch (e) { return { name, status: 'unusable', error: { code: e.code ?? 'E_SCHEMA', message: e.message }, has_backup: fs.existsSync(`${file}.bak`), temporaries: temporaries(file).map((t) => path.basename(t)) }; }
   });
+}
+
+/** The body a checkpoint keeps from a runner's take (format 2: with the game's declared save files). */
+export const snapshotBody = (t) => ({ tick: t.tick, game_clock: t.game_clock, runner: t.runner, game: t.game, files: t.files ?? null });
+/** What a take asks the runner to record of the game's own files: its declared gameplay saves (never its preferences). */
+export const takeArgs = (manifest, extra = {}) => ({ files: manifest?.persistence?.gameplay_saves ?? [], ...extra });
+/** What an apply sends: the body, and the session's private run folder (the only place its files may be written). */
+export const applyArgs = (body, runDir) => ({ snapshot: { ...body, files: body.files ?? {}, allowed_root: runDir } });
+
+/**
+ * Does the state after an apply hold everything the checkpoint holds (Step 12 review M-2: the state hash
+ * covers the projection, not the RNG state, the event ring or the restore-only fields)? Compares the game
+ * section and the runner section of a fresh take with the checkpoint's; the input sequence allocator is
+ * not state (it only orders inputs) and the files are compared by content. Returns the differing keys.
+ */
+export function bodyDifferences(body, after) {
+  const out = [];
+  // numbers compared to 12 significant digits: Godot's JSON reader can land one unit in the last place away
+  // from a 17-digit float (228.73000000000002 → 228.73); positions and velocities are checked bit-exactly by
+  // the adapter's float fingerprint, and a real divergence (an RNG state, an event, a counter) is not that small
+  const norm = (v) => (typeof v === 'number' ? Number(v.toPrecision(12)) : Array.isArray(v) ? v.map(norm) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, norm(x)])) : v);
+  const same = (x, y) => canonicalJSON(norm(x ?? null)) === canonicalJSON(norm(y ?? null));
+  // the game's wall-time section (sound playback) is put back best-effort and never compared
+  const { wall: _w1, ...g1 } = body.game ?? {}; const { wall: _w2, ...g2 } = after.game ?? {};
+  for (const k of new Set([...Object.keys(g1), ...Object.keys(g2)])) if (!same(g1[k], g2[k])) out.push(`game.${k}`);
+  const r1 = { ...(body.runner ?? {}) }; const r2 = { ...(after.runner ?? {}) }; delete r1.input_seq; delete r2.input_seq;
+  for (const k of new Set([...Object.keys(r1), ...Object.keys(r2)])) if (!same(r1[k], r2[k])) out.push(`runner.${k}`);
+  if (body.files) for (const [f, v] of Object.entries(body.files)) if ((after.files ?? {})[f] !== v) out.push(`files.${f}`);
+  return out;
 }

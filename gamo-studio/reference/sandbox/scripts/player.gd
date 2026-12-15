@@ -14,6 +14,9 @@ var dashes := 0
 var dash_dir := Vector2.RIGHT
 
 func _ready() -> void:
+	# a top-down body (Step 12 review B-1): grounded mode keeps floor and wall contact state from the last
+	# move that no setter can put back, so a checkpoint against a wall continued differently
+	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 	var shape := CollisionShape2D.new()
 	var rect := RectangleShape2D.new()
 	rect.size = Vector2(16, 16)

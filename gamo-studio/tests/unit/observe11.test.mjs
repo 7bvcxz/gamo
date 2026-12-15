@@ -56,6 +56,31 @@ test('T-OBS-READONLY (Step 11 review H-3): the 19 write forms the review found, 
     '\tvar t = game.music.get_playback_position()', '\tvar q = game.near()', '\treturn {}'].join('\n'), { gameFunctions: new Set(['near']), querySeams: new Set(['near']) }), []);
 });
 
+test('T-OBS-READONLY (Step 11 delta H-3, NEW-4): the forms the delta found still missed are caught; a value copy and engine container methods named like game functions are not flagged', () => {
+  const caught = {
+    member_cached_in_attach: ['var _music: Node = null', 'func attach(scene, _c):', '\tgame = scene', '\t_music = scene.music', 'func project(s):', '\t_music.stop()', '\treturn {}'],
+    alias_from_helper_return: ['func project(s):', '\tvar p = _player()', '\tp.position.x = 1', '\treturn {}', 'func _player():', '\treturn game.player'],
+    alias_via_get: ['func project(s):', '\tvar p = game.get("player")', '\tp.position.x = 1', '\treturn {}'],
+    alias_via_ternary: ['func project(s):', '\tvar p = game.player if s == "x" else game.player', '\tp.position.x = 1', '\treturn {}'],
+    tween_variable: ['func project(s):', '\tvar tw = game.create_tween()', '\ttw.tween_property(game.player, "position:x", 0.0, 0.01)', '\treturn {}'],
+    callable_call: ['func project(s):', '\tCallable(self, "_touch").call()', '\treturn {}', 'func _touch():', '\tgame.level += 1'],
+    self_call_string: ['func project(s):', '\tself.call("_touch")', '\treturn {}', 'func _touch():', '\tgame.level += 1'],
+    multiline_continuation: ['func project(s):', '\tgame.player \\', '\t\t.position.x = 1', '\treturn {}'],
+    alias_dict_erase: ['func project(s):', '\tvar e: Dictionary = game.events[0]', '\te.erase("tick")', '\treturn {}'],
+    instance_from_id: ['func project(s):', '\tinstance_from_id(game.player.get_instance_id()).position.x = 1', '\treturn {}'],
+  };
+  for (const [k, body] of Object.entries(caught)) assert.ok(readOnlyViolations(body.join('\n'), { gameFunctions: new Set(['fire']) }).length > 0, k);
+  const clean = {
+    vector_copy: ['func project(s):', '\tvar pos = game.player.position', '\tpos.x = snappedf(pos.x, 0.01)', '\treturn {"x": pos.x}'],
+    local_dict: ['func project(s):', '\tvar out := {}', '\tout["level"] = game.level', '\tout.merge({"a": 1})', '\treturn out'],
+    duplicate_copy: ['func project(s):', '\tvar evs: Array = game.events.duplicate()', '\tevs.clear()', '\treturn {}'],
+    size_on_member: ['func project(s):', '\treturn {"n": game.events.size()}'],
+    is_empty_on_member: ['func project(s):', '\treturn {"e": game.events.is_empty()}'],
+  };
+  for (const [k, body] of Object.entries(clean)) assert.deepEqual(readOnlyViolations(body.join('\n'), { gameFunctions: new Set(['size', 'is_empty', 'get_state']) }), [], k);
+  assert.ok(readOnlyViolations(['func project(s):', '\treturn {"n": game.size()}'].join('\n'), { gameFunctions: new Set(['size']) }).length > 0, 'the game\'s own size() on the game node is still its method');
+});
+
 test('T-OBS-PROJECTION (Step 11 review L-5, L-6): a redacted canonical field and a redacted wildcard are refused; leaves of other classes are fine', () => {
   assert.deepEqual(projectionProblems({ fields: [{ path: 'coins', class: 'canonical', redact: true }, { path: 'diag.*', class: 'diagnostic', redact: true }, { path: 'diag.ok', class: 'diagnostic', redact: true }] }).map((p) => p.path), ['coins', 'diag.*']);
   assert.deepEqual(projectionProblems({ fields: [{ path: 'diag.secret', class: 'diagnostic', redact: true }] }), []);

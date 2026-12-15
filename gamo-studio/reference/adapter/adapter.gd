@@ -224,13 +224,21 @@ func events_since(seq: int) -> Array:
 ## (saves and preferences belong to the player and are never written by a restore).
 
 ## States a checkpoint cannot represent exactly, said instead of captured (an empty string: none).
-func unsupported_snapshot_state() -> String:
+## `for_rollback`: the capture an in-place load takes to roll back to; no physics step runs between the
+## apply and that rollback, so pending area contacts cannot fire twice and are not refused (review L-5).
+func unsupported_snapshot_state(for_rollback := false) -> String:
 	if game.changing:
 		return "a scene change is pending (the next level is loading)"
 	if game.banner.holding:
 		return "held: banner"
 	if game.focus_held:
 		return "held: focus"
+	var pl: CharacterBody2D = game.player
+	if pl.motion_mode == CharacterBody2D.MOTION_MODE_GROUNDED and (pl.is_on_floor() or pl.is_on_wall() or pl.is_on_ceiling()):
+		# a grounded body's floor and wall contact is engine state no setter puts back (review B-1)
+		return "the player is a grounded body touching a floor, wall or ceiling (its contact state cannot be checkpointed)"
+	if for_rollback:
+		return ""
 	# by geometry, not by the areas' own lists: a contact made in the tick just run is delivered at the start of the
 	# next physics step, and a restore cannot carry a pending signal (it would arrive a tick late or twice)
 	for n: String in game.overlapping_now(game.player):
@@ -257,9 +265,9 @@ func float_fingerprint() -> String:
 		vals.append(game.get_node(NodePath(n)).position)
 	return var_to_bytes(vals).hex_encode().sha256_text()
 
-func snapshot() -> Dictionary:
+func snapshot(opts: Dictionary = {}) -> Dictionary:
 	read_calls["snapshot"] += 1
-	var why := unsupported_snapshot_state()
+	var why := unsupported_snapshot_state(bool(opts.get("for_rollback", false)))
 	if why != "":
 		return {"error": why}
 	var p: CharacterBody2D = game.player
@@ -276,7 +284,9 @@ func snapshot() -> Dictionary:
 	coins_left.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return String(a["name"]) < String(b["name"]))
 	var out := {"float_fingerprint": float_fingerprint(), "level": int(game.level), "tick": int(game.tick), "built_at_tick": int(game.built_at_tick), "menu_open": game.menu_open,
 		"rng_seed": str(game.rng.seed), "rng_state": str(game.rng.state), "events": game.events.duplicate(true), "coins_left": coins_left, "bullets": bullets,
-		"music_playing": game.music.playing,
+		"hud_text": game.hud.text,
+		# wall-time playback (TIME_DOMAINS §4): put back best-effort, never compared as state
+		"wall": {"music_playing": game.music.playing},
 		"player": {"x": p.position.x, "y": p.position.y, "vx": p.velocity.x, "vy": p.velocity.y, "dash_left": p.dash_left, "cooldown": p.cooldown,
 			"dashes": p.dashes, "dash_dir_x": p.dash_dir.x, "dash_dir_y": p.dash_dir.y}}
 	out.merge({"coins": int(game.coins), "coins_total": int(game.coins_total), "event_count": int(game.event_count), "hud_refreshes": int(game.hud_refreshes),
@@ -287,13 +297,15 @@ func snapshot() -> Dictionary:
 
 ## Apply a checkpoint. Another level is a scene: it is built through the game's own hand-off first
 ## ({"reload": path}); the runner applies the checkpoint again once that scene is attached.
-func restore(data: Dictionary) -> Dictionary:
+func restore(data: Dictionary, opts: Dictionary = {}) -> Dictionary:
 	if bypass.get("restore_fail", false):
 		bypass.erase("restore_fail")     # test control, once: a restore that fails halfway (the gateway must roll back)
 		game.tick = int(data["tick"])
 		game.coins = 99
 		return {"error": "test control: the restore failed halfway"}
-	if int(data.get("level", 0)) != int(game.level):
+	# every apply rebuilds the level through the game's own hand-off first (review B-2): the scene that ran on
+	# keeps physics-server state no setter rewinds; the runner applies the checkpoint again once rebuilt
+	if not bool(opts.get("rebuilt", false)) or int(data.get("level", 0)) != int(game.level):
 		Engine.set_meta("studio_ref_handoff", {"tick": int(data["tick"]), "coins": int(data["coins"]), "dashes": int(data["dashes_before"]), "saves": int(data["saves"]),
 			"event_count": int(data["event_count"]), "sparkles": int(data["sparkles"]), "autosaves": int(data["autosaves"]), "rng_seed": int(String(data["rng_seed"])),
 			"rng_state": int(String(data["rng_state"])), "hits": int(data["hits"]), "shots": int(data["shots"]), "marks": int(data["marks"]), "events": data["events"]})
@@ -328,7 +340,7 @@ func restore(data: Dictionary) -> Dictionary:
 	for e: Dictionary in data["events"]:
 		game.events.append(e)
 	game.coins = int(data["coins"])
-	game._refresh_hud()                  # the HUD text at the restored state; its counter is set back below
+	game.hud.text = String(data.get("hud_text", game.hud.text))   # the HUD as it was drawn at the checkpoint (review M-1), not refreshed now
 	game.coins_total = int(data["coins_total"])
 	game.event_count = int(data["event_count"])
 	game.hud_refreshes = int(data["hud_refreshes"])
@@ -345,8 +357,11 @@ func restore(data: Dictionary) -> Dictionary:
 	game.restore_presentation()
 	if data.has("float_fingerprint") and float_fingerprint() != String(data["float_fingerprint"]):
 		return {"error": "the checkpoint's floats did not arrive exactly (bit fingerprint mismatch): a lossy number format on the way"}
-	if bool(data.get("music_playing", false)) and not game.music.playing:
+	if bool((data.get("wall", {}) as Dictionary).get("music_playing", data.get("music_playing", false))) and not game.music.playing:
 		game.music.play()
+	if bypass.get("restore_rng", false):
+		bypass.erase("restore_rng")      # test control, once: a restore that leaves the RNG state behind (not in the state hash: review M-2)
+		game.rng.state = game.rng.state + 1
 	if bypass.get("restore_corrupt", false):
 		bypass.erase("restore_corrupt")  # test control, once: a restore that reaches another state than the checkpoint's
 		game.coins += 1
@@ -357,6 +372,21 @@ func seed_bypass(rule: String, on: bool) -> void:
 	bypass[rule] = on
 	if rule == "free_glow":
 		game.free_glow.visible = on          # the presentation-free control (shader TIME)
+		return
+	if rule == "unload" and on:
+		# test control (Step 11 delta NEW-1): the game frees its scene and adds none
+		game.get_tree().current_scene.queue_free()
+		return
+	if rule == "big_events" and on:
+		# test control (Step 11 delta NEW-2): Korean event data — 150 events of 6,000 characters (18 KB each)
+		# and one of 120,000 characters (360 KB, larger than a page allows for one event)
+		for i in 150:
+			game.event("note", {"i": i, "text": "가".repeat(6000)})
+		game.event("note", {"i": 150, "text": "나".repeat(120000)})
+		return
+	if rule == "grounded":
+		# test control (Step 12 review B-1): a grounded body, whose floor and wall contact cannot be checkpointed
+		game.player.motion_mode = CharacterBody2D.MOTION_MODE_GROUNDED if on else CharacterBody2D.MOTION_MODE_FLOATING
 		return
 	if rule == "hidden_tick" and on:
 		game.tick += 1                   # test control: game time that no scheduled tick ran (must be counted: review M-3)

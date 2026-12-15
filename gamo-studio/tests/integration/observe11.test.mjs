@@ -157,12 +157,17 @@ test('T-OBS-COST: with nothing observing, a tick costs less than half the work o
   const run = async (setup) => {
     const sid = await start({ mode: 'engine-fixed-step' }); ok(await g.invoke('time.set', { session: sid, speed: 'max' }));
     const stopReader = setup ? await setup(sid) : null;
+    const rt0 = ok(await g.invoke('runtime.inspect', { session: sid })).runtime;
     const r = ok(await g.invoke('time.advance', { session: sid, ticks: 60000 }));
+    const rt1 = ok(await g.invoke('runtime.inspect', { session: sid })).runtime;   // the runner's time over the advance alone
     if (stopReader) await stopReader();
     const rt = ok(await g.invoke('runtime.inspect', { session: sid })).runtime; await stop(sid);
     const calls = rt.adapter_read_calls ?? {};
     return { ticks_per_s: Math.round(Number(r.executed_in_request) / (r.request.wall_ms / 1000)), work: rt.observation_work_ticks, reads: rt.reads + rt.reads_deferred,
-      hashes: calls.state_hash ?? null, projections: calls.project ?? null };
+      hashes: calls.state_hash ?? null, projections: calls.project ?? null,
+      // the runner's own time over the advance (Step 11 delta H-2): per iteration, and its share of the wall time
+      runner_us: Number(((Number(rt1.runner_us) - Number(rt0.runner_us)) / Math.max(1, Number(rt1.runner_iterations) - Number(rt0.runner_iterations))).toFixed(2)),
+      runner_share: Number(((Number(rt1.runner_us) - Number(rt0.runner_us)) / (r.request.wall_ms * 1000)).toFixed(3)) };
   };
   const median = async (setup) => { const xs = [await run(setup), await run(setup), await run(setup)].sort((a, b) => a.ticks_per_s - b.ticks_per_s); return xs[1]; };
   const reader = async (sid) => { let on = true; const loop = (async () => { while (on) { await get(sid, 'player'); await sleep(20); } })(); return async () => { on = false; await loop; }; };
@@ -177,6 +182,9 @@ test('T-OBS-COST: with nothing observing, a tick costs less than half the work o
   assert.ok(rows.idle.ticks_per_s > 1.4 * rows.trace_every_tick.ticks_per_s, `idle ${rows.idle.ticks_per_s} vs one hash per tick ${rows.trace_every_tick.ticks_per_s}`);
   assert.ok(rows.reader_50hz.ticks_per_s > 0.8 * rows.idle.ticks_per_s && rows.reader_50hz.reads >= 20, `a 50 Hz reader: ${JSON.stringify(rows.reader_50hz)}`);
   assert.deepEqual([rows.idle.work, rows.reader_50hz.work], [0, 0], 'nothing per tick when nothing observes; reads are answered between ticks');
+  // the runner's own share of an idle iteration is a budget (Step 11 delta H-2): measured 0.574–0.576 on the reference;
+  // the review's 150-addition loop in the runner made it 0.609. Raising it is a decision, not a test edit.
+  assert.ok(rows.idle.runner_share <= 0.60, `the runner's share of an idle iteration: ${rows.idle.runner_share} (${rows.idle.runner_us} µs)`);
   // the adapter counts every call of its read functions, whoever makes it: idle makes none (an always-on hash is caught here)
   assert.deepEqual([rows.idle.hashes, rows.idle.projections], [0, 0], `idle read calls: ${JSON.stringify(rows.idle)}`);
   assert.ok(rows.trace_every_tick.hashes >= 60000 && rows.reader_50hz.projections <= rows.reader_50hz.reads + 2, 'calls are what was asked for');
@@ -284,4 +292,42 @@ test('T-OBS-READONLY-RUN (review H-3): the game run with a storm of every read k
   const quiet = await run(false); const stormy = await run(true);
   t.diagnostic(`${quiet.rows.length} ticks compared; level ${quiet.level}`);
   assert.equal(quiet.level, 2); assert.deepEqual(stormy.rows, quiet.rows); assert.deepEqual(stormy.frames, quiet.frames);
+});
+
+test('T-OBS-KEEP (Step 11 delta L-4, NEW-8): a kept read edited with its inner checksum recomputed is refused (the hash recorded when it was kept lives apart); concurrent keeps never pass the quota together', async () => {
+  const { hashOf } = await import('../../src/core/canonical.mjs');
+  const sid = await start(); ok(await g.invoke('time.advance', { session: sid, ticks: 5 }));
+  const k = ok(await g.invoke('state.keep', { session: sid, select: 'player' }));
+  const run = ok(await g.invoke('session.get', { session: sid })).run; const f = path.join(HOME, 'runs', run, k.kept.path);
+  const j = JSON.parse(fs.readFileSync(f, 'utf8')); j.state.value.x = 12345; j.state_sha256 = hashOf(j.state);
+  fs.chmodSync(f, 0o644); fs.writeFileSync(f, JSON.stringify(j));
+  assert.match(err(await g.invoke('state.diff', { session: sid, from: k.kept.path }), 'E_CHECK_FAILED').message, /not the read that was kept/);
+  process.env.GAMO_STUDIO_KEEP_MAX = '4';
+  try {
+    const rs = await Promise.all(Array.from({ length: 8 }, () => g.invoke('state.keep', { session: sid, select: 'coins' })));
+    assert.equal(rs.filter((e) => e.ok).length, 3, 'one was kept before: 3 more fit under 4');
+    assert.ok(rs.filter((e) => !e.ok).every((e) => e.error.code === 'E_SESSION'));
+  } finally { delete process.env.GAMO_STUDIO_KEEP_MAX; }
+});
+
+test('T-OBS-BOUNDS (Step 11 delta NEW-1, NEW-2, NEW-5, NEW-6): reads with no scene end at 2 s, counted once; Korean event data is cut in bytes, an oversized event travels as a stub a cursor can pass; the late-frame node is not among root\'s children; trace.get past its last row is refused', async () => {
+  const s = await start({}, FIX);
+  ok(await g.invoke('time.advance', { session: s, ticks: 5 }));
+  ok(await g.invoke('control.seed', { session: s, rule: 'big_events', on: true }, FIX));
+  for (const [cmd, args] of [['events.since', { seq: 0, limit: 1000 }], ['events.since', { seq: 0, limit: 150 }], ['events.tail', { limit: 1000 }]]) {
+    const e = await g.invoke(cmd, { session: s, ...args }); assert.equal(e.ok, true, `${cmd} ${JSON.stringify(args)}: ${JSON.stringify(e.error)?.slice(0, 200)}`);
+    assert.ok(Buffer.byteLength(JSON.stringify(e.result)) < 1024 * 1024, `${cmd} under the wire limit`);
+  }
+  let seq = 0; let stub = null; let pages = 0;
+  for (; pages < 40; pages++) { const p = ok(await g.invoke('events.since', { session: s, seq, limit: 1000 })); stub ??= p.events.find((x) => x.oversized); if (p.next_seq === seq || !p.truncated && p.next_seq >= p.last_seq) { seq = p.next_seq; break; } seq = p.next_seq; }
+  assert.ok(stub && stub.bytes > 262144, `the 360 KB event is a stub with its size: ${JSON.stringify(stub)}`);
+  assert.equal(seq, ok(await g.invoke('events.tail', { session: s, limit: 1 })).last_seq, 'paging passed every event, the oversized one included');
+  const rt = ok(await g.invoke('runtime.inspect', { session: s })).runtime; assert.equal(rt.root_children.at(-1), 'Main', `root's last child is the game's scene: ${rt.root_children}`);
+  ok(await g.invoke('trace.start', { session: s, every: 1 })); ok(await g.invoke('time.advance', { session: s, ticks: 3 }));
+  err(await g.invoke('trace.get', { session: s, since: 999 }), 'E_SCHEMA');
+  // the game frees its scene and adds none: a read waits at most 2 s, then E_SESSION, and is counted once
+  ok(await g.invoke('control.seed', { session: s, rule: 'unload', on: true }, FIX));
+  const t0 = Date.now(); const r = await g.invoke('state.get', { session: s, select: 'coins' });
+  assert.equal(r.ok, false); assert.equal(r.error.code, 'E_SESSION', JSON.stringify(r.error)); assert.ok(Date.now() - t0 < 6000, `${Date.now() - t0} ms`);
+  const after = ok(await g.invoke('runtime.inspect', { session: s })).runtime; assert.equal(after.deferred_reads_pending, 0); assert.ok(after.reads_deferred <= rt.reads_deferred + 2, `counted once: ${after.reads_deferred} vs ${rt.reads_deferred}`);
 });

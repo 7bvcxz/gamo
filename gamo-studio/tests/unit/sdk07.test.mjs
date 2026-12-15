@@ -57,6 +57,19 @@ test('hold reasons: every declared reason needs an inventory site and every site
   assert.equal(check((m) => { m.frame_loop_inventory.find((e) => e.where === 'scripts/main.gd:_notification').hold_reasons.push('anything_at_all'); }).ok, false, 'a site naming an undeclared reason');
 });
 
+test('T-OBS-PROJECTION in conformance: a manifest whose redacted field is canonical fails static conformance (the check is wired, not only the helper: Step 11 delta L-6)', () => {
+  const ref = discover(REPO_ROOT).projects.find((p) => p.id === 'gamo-studio-reference-sandbox');
+  const orig = fs.readFileSync(path.join(STUDIO_ROOT, 'reference', 'adapter', 'studio.json'), 'utf8');
+  const run = (mutate) => {
+    const repo = tmp('gs-proj-'); const studio = path.join(repo, 'gamo-studio', 'reference'); fs.mkdirSync(studio, { recursive: true });
+    fs.cpSync(path.join(STUDIO_ROOT, 'reference'), studio, { recursive: true });
+    const m = JSON.parse(orig); mutate(m); fs.writeFileSync(path.join(studio, 'adapter', 'studio.json'), JSON.stringify(m));
+    return staticConformance({ ...ref, path: 'gamo-studio/reference/sandbox' }, repo).checks.find((c) => c.id.startsWith('T-OBS-PROJECTION'));
+  };
+  assert.equal(run(() => {}).ok, true);
+  assert.equal(run((m) => { m.projection.fields.find((f) => f.path === 'coins').redact = true; }).ok, false, 'a redacted canonical field');
+});
+
 test('T-EFS-LINT: each ineligible pattern is refused in scripts and scenes, a declared wall-guard or hold site is not, the reference is clean (review H-1)', () => {
   const refManifest = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'reference', 'adapter', 'studio.json'), 'utf8'));
   const opts = (m) => efsOptions(m, { physics_ticks_per_second: 60 });

@@ -41,17 +41,17 @@ except kept reads the caller asked for.
 | Command | What | Bounds |
 |---|---|---|
 | `state.get` | `all`, a declared path, or `selects` (≤ 8 paths answered from one tick: canonical and presentation together); `detail: summary` reduces nested objects to their size | selector ≤ 8 levels; `max_bytes` (default and maximum 900,000, under the 1 MiB wire limit) is enforced **in the runner**: over it, the one-level summary cut to the keys that fit (`truncated`, `keys_total`, `keys_returned`) |
-| `state.keep` | a full read written as a write-once state artifact with its checksum (side effect `capture`) | ≤ 500 kept reads or 128 MiB per run; a read larger than one answer cannot be kept |
+| `state.keep` | a full read written as a write-once state artifact with its checksum; the file's hash is also recorded apart from it (`artifacts/state/index.jsonl`) and checked by `state.diff` (side effect `capture`) | ≤ 500 kept reads or 128 MiB per run, checked under one lock per run; a read larger than one answer cannot be kept |
 | `state.schema` | the projection | — |
 | `state.hash` | canonical SHA-256 and the game's clock | — |
 | `state.diff` | changed leaves between a kept read and another kept read or now; a kept file changed afterwards fails its checksum (`E_CHECK_FAILED`), a malformed one is `E_SCHEMA`, a summary or truncated read is refused | ≤ 1,000 changes per answer, `truncated` beyond |
 | `entity.list` | one page of stable ids (`kind`, `offset` or the cursor `after_id`), the total, the scene `generation` | `limit` ≤ 1,000; the answer is cut under the wire limit |
 | `entity.inspect` | one entity by id; `found: false` when it does not exist; with the `generation` it was listed in, `scene_changed: true` after a scene change | — |
-| `events.since` | events after a seq, by kind; `next_seq` to continue; a seq past the last event is refused (`E_SCHEMA`) | ≤ 1,000 per answer and under the wire limit, `truncated` beyond |
-| `events.tail` | the newest events | ≤ 1,000 |
-| `events.subscribe` | a long poll: answered by the runtime when an event arrives, or empty at `wait_ms` | `wait_ms` ≤ 25 s; ≤ 64 pending per session; the cursor names its session and must not be past the last event |
+| `events.since` | events after a seq, by kind; `next_seq` to continue; a seq past the last event is refused (`E_SCHEMA`); answers carry the session's `timeline` | ≤ 1,000 per answer and under the wire limit **in UTF-8 bytes**, `truncated` beyond; an event over 256 KB travels as a stub `{seq, tick, kind, oversized, bytes}` so a cursor can pass it |
+| `events.tail` | the newest events | ≤ 1,000, and the newest that fit under the wire limit in bytes |
+| `events.subscribe` | a long poll: answered by the runtime when an event arrives, or empty at `wait_ms` | `wait_ms` ≤ 25 s; ≤ 64 pending per session; the cursor names its session and timeline (`session:seq@timeline` after a checkpoint was applied, SNAPSHOTS §6) and must not be past the last event; a subscription waiting across an apply is answered `rewound` |
 | `runtime.inspect` | the runner's counters and the gateway's view of the session (wall and diagnostic only) | — |
-| `trace.start` / `trace.get` | per-tick observations (row seq, tick, clock, hash, counters) in a **ring of 20,000 rows**; `trace.get` pages them (`since`, `limit` ≤ 2,000, `next`, `truncated`) and counts the rows the ring dropped (`lost`) | the trace is the per-tick cost; it is off unless started |
+| `trace.start` / `trace.get` | per-tick observations (row seq, tick, clock, hash, counters) in a **ring of 20,000 rows**; `trace.get` pages them (`since`, `limit` ≤ 2,000, `next`, `truncated`) and counts the rows the ring dropped (`lost`); a `since` past the last row is refused | the trace is the per-tick cost; it is off unless started |
 
 Every read answers with the tick it describes, and `state.get` also with the game clock, game
 seconds (`ticks / rate`, reduced), the presentation tick (= the tick under Studio's clock; null
@@ -81,7 +81,11 @@ the start of the next iteration's physics phase, before the next tick; reads in 
 tick are answered at once (the tree is paused). Measured at `max`: 0 torn reads, with the deferral
 exercised (T-OBS-TORN: the idle-phase coin spin and the physics-phase shader uniform both match the
 tick of every read). A deferred read waits at most one iteration. A read during a scene change waits
-for the next scene to attach instead of being refused.
+for the next scene to attach instead of being refused — at most 2 s and at most 256 reads (then
+`E_SESSION`: a game that freed its scene and added none is answered, not waited on forever), each
+counted once (Step 11 delta NEW-1). All answer bounds are UTF-8 bytes, strings are cut on a character
+boundary, and the gateway's line reader counts bytes (delta NEW-2: Korean data used to pass the
+character count and fail the wire limit).
 
 ## 4. Read-only
 
@@ -115,7 +119,12 @@ Observation that costs per tick — a trace, a pending subscription — is count
 counts, so the cost is also **measured against a yardstick in the same run**: with nothing observing,
 throughput at `max` must exceed 1.4 times the throughput with one state hash per tick (a trace every
 tick), medians of 3 runs of 60,000 ticks — an always-on hash or worse fails it; a 50 Hz reader must
-keep 80 % of the idle throughput (T-OBS-COST; measured numbers in TESTS.md). Subscriptions are checked
+keep 80 % of the idle throughput (T-OBS-COST; measured numbers in TESTS.md). The adapter counts every
+call of its read functions (idle: none). And the runner times its own callbacks every iteration
+(`runtime.inspect.runner_us`, `runner_us_per_iteration`): on the reference at `max`, idle, the runner
+takes 11.9–12.2 µs of a ~21 µs iteration (share 0.574–0.576); its **budget is a share of 0.60** — a
+cost of 150 GDScript additions per iteration (2 µs) breaks it (0.609). Raising the budget is a decision
+recorded in DECISIONS.md, not a test edit (Step 11 delta H-2). Subscriptions are checked
 once per iteration and read the game only when its last event seq passed theirs.
 
 ## 7. Isolation

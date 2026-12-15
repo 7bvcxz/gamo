@@ -3,6 +3,21 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 12 review corrections (#208) — 2026-12-15
+
+- Review: **not met** (B-1 a checkpoint against a wall or floor diverged; B-2 an in-place rewind picked
+  up a coin collected in the abandoned run; H-1 tests weaker than TESTS.md said; 7 medium, 8 low).
+  Corrected: a floating reference player and a refusal for grounded bodies in contact; every apply
+  rebuilds the scene through the game's hand-off; a whole-state check after every apply; a schema for
+  checkpoints and a body check in the runner; loads hold the session; a store safe across processes
+  (hard link, lock file) with recovery from a complete temporary; the game's save files in checkpoints
+  (format 2); event timelines; the HUD as drawn; full precision only for checkpoints; the engine
+  version compared; Web persistence limits stated and a Web checkpoint tested.
+  `architecture/REVIEW_STEP12.md`.
+- Verified: `tests/integration/snapshot12.test.mjs` 17/17 and `replay13` 8/8 together (fix12_run5),
+  unit 134/134; mutations in `step12/mutations_fix12.txt` (a first mutation run overlapped a manual
+  edit and is kept apart as not evidence: LESSONS.md §4).
+
 ## Step 13 — Deterministic replay, input recording and divergence diagnostics (#209) — 2026-12-15
 
 - Built: replays as a start (fresh, or a QA checkpoint kept beside the replay) plus every input as the

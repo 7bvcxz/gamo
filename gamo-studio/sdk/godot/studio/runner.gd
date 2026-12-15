@@ -118,6 +118,7 @@ var _rec: Dictionary = {}            # a replay recording (Step 13): applied inp
 const REC_MAX_TICKS := 200000        # a recording holds at most this many ticks (then it stops, and says so)
 var _snap_reqs: Array = []           # snapshot.take / snapshot.apply requests, handled at the next tick boundary before a commit (Step 12)
 var _restore_wait: Dictionary = {}   # an apply waiting for a scene the adapter asked to rebuild (another level)
+var _timeline := 0                    # applies so far: event seqs after a checkpoint are reused by the new run (review L-6)
 var _restored_particles := false     # particles restarted by a restore: presentation is not exact for them (no engine API)
 var _in_process_phase := false       # between the runner's _process and the next _physics_process (Step 11)
 var _deferred_reads: Array = []      # reads that arrived after a tick's physics phase and before its idle phase
@@ -130,6 +131,8 @@ var _events_delivered := 0
 var _obs_work_ticks := 0             # ticks on which observation did work (trace rows, subscription checks); 0 when nothing observes
 const READS := ["state.get", "state.hash", "events.since", "events.tail", "events.subscribe", "entity.list", "entity.inspect"]
 const PAGE_MAX := 1000
+const DEFER_MS := 2000               # a read waits at most this long for a scene to attach (Step 11 delta NEW-1)
+const DEFER_MAX := 256
 const ANSWER_MAX_BYTES := 900000     # every answer stays under the 1 MiB wire limit (Step 11 review H-1)
 const TRACE_MAX_ROWS := 20000        # the trace is a ring: older rows are dropped and counted (review H-1)
 const SUBS_MAX := 64                 # pending subscriptions per session (review M-6)
@@ -282,7 +285,18 @@ func _load_adapter(path: String) -> void:
 
 # ------------------------------------------------------------------ main loop callbacks
 
-func _physics_process(_delta: float) -> bool:
+## The runner's own time (Step 11 delta H-2): every iteration's two callbacks are timed, so a cost inside
+## Studio (not the game, not the adapter's counted reads) shows in runtime.inspect and in T-OBS-COST.
+var _runner_us := 0
+var _runner_iterations := 0
+func _physics_process(delta: float) -> bool:
+	var t0 := Time.get_ticks_usec()
+	var r := _physics_body(delta)
+	_runner_us += Time.get_ticks_usec() - t0
+	_runner_iterations += 1
+	return r
+
+func _physics_body(_delta: float) -> bool:
 	_physics_frames += 1
 	_in_process_phase = false
 	_tick_ran = false
@@ -372,7 +386,13 @@ func _guard_off() -> String:
 		return "max_physics_steps_per_frame"
 	return ""
 
-func _process(_delta: float) -> bool:
+func _process(delta: float) -> bool:
+	var t0 := Time.get_ticks_usec()
+	var r := _process_body(delta)
+	_runner_us += Time.get_ticks_usec() - t0
+	return r
+
+func _process_body(_delta: float) -> bool:
 	_frames += 1
 	_in_process_phase = true
 	if _quit_at_frame >= 0 and _frames >= _quit_at_frame and Time.get_ticks_usec() >= _quit_after_us:
@@ -486,7 +506,7 @@ func _handle_snapshots() -> void:
 		if _adapter.barrier() != "" or not _adapter.attached():
 			_restore_wait = w                # the rebuilt scene is not ready yet
 			return
-		_apply_snapshot(String(w["id"]), w["data"])
+		_apply_snapshot(String(w["id"]), w["data"], true)
 	var reqs := _snap_reqs
 	_snap_reqs = []
 	for r in reqs:
@@ -494,7 +514,7 @@ func _handle_snapshots() -> void:
 			_snap_reqs.append(r)             # after the pending restore
 			continue
 		if String(r["kind"]) == "take":
-			_take_snapshot(String(r["id"]))
+			_take_snapshot(String(r["id"]), r["args"])
 		else:
 			_apply_snapshot(String(r["id"]), r["data"])
 
@@ -506,24 +526,115 @@ func _pressed_actions() -> Array:
 			out.append({"action": n, "strength": Input.get_action_strength(n)})
 	return out
 
-func _take_snapshot(id: String) -> void:
+func _take_snapshot(id: String, args: Dictionary = {}) -> void:
 	if not _held_reasons.is_empty():
 		_err(id, "E_UNSUPPORTED", "snapshot refused: unsupported state: held: %s" % ", ".join(_held_reasons))
+		return
+	if _env_frames_left > 0:
+		_err(id, "E_UNSUPPORTED", "snapshot refused: unsupported state: an environment interval is running (%d frames left)" % _env_frames_left)
 		return
 	if _adapter.barrier() != "" and not _ignore_barrier:
 		_err(id, "E_UNSUPPORTED", "snapshot refused: unsupported state: barrier %s" % _adapter.barrier())
 		return
-	var g: Dictionary = _adapter.snapshot()
+	# a rollback capture (Step 12 review L-5): no physics step runs between the apply and the rollback, so a
+	# pending area contact cannot fire twice — the adapter skips its geometric refusals (holds still refuse)
+	var rollback := bool(args.get("for_rollback", false))
+	var g: Dictionary = _adapter.snapshot({"for_rollback": rollback}) if _adapter.get_method_argument_count("snapshot") >= 1 else _adapter.snapshot()
 	if g.has("error"):
 		_err(id, "E_UNSUPPORTED", "snapshot refused: unsupported state: %s" % g["error"])
 		return
+	var files := _read_game_files(args.get("files", []))
+	if files.has("error"):
+		_err(id, "E_UNSUPPORTED", "snapshot refused: unsupported state: %s" % files["error"])
+		return
 	_ok(id, {"tick": str(_executed), "game_clock": str(_adapter.clock()), "state_hash": _adapter.state_hash(), "rate": _rate, "mode": _mode, "speed": _speed_text(),
 		"runner": {"pending_inputs": _inputs.duplicate(true), "pressed": _pressed_actions(), "input_seq": _input_seq, "env_frames_left": _env_frames_left},
-		"game": g})   # presentation is not part of a checkpoint: a restore derives it from the tick
+		"game": g, "files": files["files"], "timeline": _timeline}, true)   # presentation is not part of a checkpoint: a restore derives it from the tick
 
-func _apply_snapshot(id: String, data: Dictionary) -> void:
+const GAME_FILES_MAX_BYTES := 1048576
+## The game's own save files at the checkpoint tick (Step 12 review M-6), read from this session's
+## private user folder: content (base64) or null when the file does not exist. Preferences are never
+## listed here (they are the player's settings and survive every load).
+func _read_game_files(paths: Variant) -> Dictionary:
+	var out := {}
+	var total := 0
+	if not (paths is Array):
+		return {"files": out}
+	for pth in paths:
+		var ps := String(pth)
+		if not ps.begins_with("user://") or ps.contains(".."):
+			return {"error": "a game file outside user:// (%s)" % ps}
+		if not FileAccess.file_exists(ps):
+			out[ps] = null
+			continue
+		var b := FileAccess.get_file_as_bytes(ps)
+		total += b.size()
+		if total > GAME_FILES_MAX_BYTES:
+			return {"error": "the game's save files are larger than %d bytes" % GAME_FILES_MAX_BYTES}
+		out[ps] = Marshalls.raw_to_base64(b)
+	return {"files": out}
+
+## Put the game's save files back as they were at the checkpoint tick, only inside this session's private
+## user folder (the gateway names it; a folder that is not it is refused before anything is written).
+func _write_game_files(files: Variant, allowed_root: String) -> String:
+	if not (files is Dictionary) or (files as Dictionary).is_empty():
+		return ""
+	if not _web:
+		var udir := OS.get_user_data_dir()
+		if allowed_root == "" or not udir.begins_with(allowed_root):
+			return "the session's user folder %s is not inside its private data home; no file is written" % udir
+	for pth in files:
+		var ps := String(pth)
+		if not ps.begins_with("user://") or ps.contains(".."):
+			return "a game file outside user:// (%s)" % ps
+		var v: Variant = files[pth]
+		if v == null:
+			if FileAccess.file_exists(ps):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(ps))
+			continue
+		var f := FileAccess.open(ps, FileAccess.WRITE)
+		if f == null:
+			return "cannot write %s" % ps
+		f.store_buffer(Marshalls.base64_to_raw(String(v)))
+		f.close()
+	return ""
+
+func _int_like(v: Variant) -> bool:
+	# JSON numbers arrive as floats (160.0); ticks may also travel as strings
+	return (v is int) or (v is float and float(v) == floorf(float(v)) and float(v) >= 0.0) or (v is String and String(v).is_valid_int())
+
+## A checkpoint body the runner can apply, or why not (Step 12 review M-3: a malformed entry used to stop
+## the apply with a script error and leave the gateway waiting 30 s).
+func _snapshot_problem(data: Variant) -> String:
+	if not (data is Dictionary):
+		return "the checkpoint body is not an object"
+	if not (data.get("game", null) is Dictionary):
+		return "the checkpoint has no game section"
+	var run: Variant = data.get("runner", {})
+	if not (run is Dictionary):
+		return "the runner section is not an object"
+	if not (run.get("pending_inputs", []) is Array) or not (run.get("pressed", []) is Array):
+		return "pending_inputs and pressed must be arrays"
+	for e in run.get("pending_inputs", []):
+		if not (e is Dictionary) or not e.has("tick") or not _int_like(e["tick"]) or not e.has("kind"):
+			return "a pending input without a tick or a kind: %s" % str(e).left(120)
+	for pa in run.get("pressed", []):
+		if not (pa is Dictionary) or not InputMap.has_action(String(pa.get("action", ""))):
+			return "a held action the game does not have: %s" % str(pa).left(120)
+	if not str(data.get("tick", "")).is_valid_int():
+		return "the checkpoint has no tick"
+	return ""
+
+func _apply_snapshot(id: String, data: Dictionary, rebuilt: bool = false) -> void:
+	var problem := _snapshot_problem(data)
+	if problem != "":
+		_err(id, "E_SCHEMA", problem)
+		return
 	var g: Dictionary = data.get("game", {})
-	var r: Dictionary = _adapter.restore(g)
+	# every apply rebuilds the scene first (Step 12 review B-2): a scene that ran on from the checkpoint keeps
+	# physics-server state no setter rewinds (contacts, a body's place in the broadphase); the adapter asks for
+	# the rebuild through the game's own hand-off and the checkpoint is applied again into the new scene
+	var r: Dictionary = _adapter.restore(g, {"rebuilt": rebuilt}) if _adapter.get_method_argument_count("restore") >= 2 else _adapter.restore(g)
 	if r.has("reload"):
 		_last_clock = int(g.get("tick", 0))  # the rebuilt scene starts at the checkpoint's clock (no re-attach jump)
 		_restore_wait = {"id": id, "data": data}
@@ -531,6 +642,10 @@ func _apply_snapshot(id: String, data: Dictionary) -> void:
 		return
 	if not bool(r.get("ok", false)):
 		_err(id, "E_CHECK_FAILED", "the adapter could not restore the checkpoint: %s" % String(r.get("error", "unknown")))
+		return
+	var ferr := _write_game_files(data.get("files", {}), String(data.get("allowed_root", "")))
+	if ferr != "":
+		_err(id, "E_CHECK_FAILED", "the game's files could not be restored: %s" % ferr)
 		return
 	var tick := int(String(data.get("tick", "0")))
 	var run: Dictionary = data.get("runner", {})
@@ -560,7 +675,13 @@ func _apply_snapshot(id: String, data: Dictionary) -> void:
 	_gpu_draw_skipped = 0
 	_restored_particles = not _particles.is_empty()
 	_rebase(Time.get_ticks_usec())
-	_ok(id, {"tick": str(_executed), "game_clock": str(_last_clock), "state_hash": _adapter.state_hash(), "presentation": _adapter.project("presentation")})
+	# a new timeline (Step 12 review L-6): event seqs after the checkpoint are reused by the new run, so a
+	# cursor from before the apply is refused and pending subscriptions are answered as rewound
+	_timeline += 1
+	for sub in _subs:
+		_ok(String(sub["id"]), {"events": [], "next_seq": int(sub["seq"]), "rewound": true, "timeline": _timeline, "tick": str(_executed)})
+	_subs = []
+	_ok(id, {"tick": str(_executed), "game_clock": str(_last_clock), "state_hash": _adapter.state_hash(), "presentation": _adapter.project("presentation"), "timeline": _timeline})
 
 func _gate(will: bool) -> void:
 	paused = not _tick_ran
@@ -905,7 +1026,6 @@ func _after_tick() -> void:
 			if (_trace["rows"] as Array).size() > TRACE_MAX_ROWS:
 				var drop := TRACE_MAX_ROWS / 10      # amortised: a tenth at a time
 				_trace["rows"] = (_trace["rows"] as Array).slice(drop)
-				_trace["lost"] = int(_trace["lost"]) + drop
 		if not _advance.is_empty() and not _advance.has("finish") and _executed > int(_advance.get("start_tick", -1)):
 			# only ticks after the request count: a tick that ran in this iteration before the request was
 			# read is not the request's (Step 08 review H-1: at max, 12 of 25 advances ran one tick short)
@@ -1300,14 +1420,26 @@ func _request(m: Dictionary) -> void:
 	var cmd := String(m.get("cmd", ""))
 	if cmd in READS:
 		if _adapter != null and _attached_scene == null and _adapter_error == "" and _state != "closing":
-			_deferred_reads.append(m)        # a scene change in progress: answered once the next scene is attached (review L-9)
-			_reads_deferred += 1
+			# a scene change in progress: answered once the next scene is attached (review L-9) — but never forever
+			# (Step 11 delta NEW-1): a read waits at most 2 s, at most 256 wait, and each is counted once
+			if not m.has("_deferred_at"):
+				if _deferred_reads.size() >= DEFER_MAX:
+					_err(String(id), "E_SESSION", "no scene is attached and %d reads already wait for one" % DEFER_MAX)
+					return
+				m["_deferred_at"] = Time.get_ticks_msec()
+				_reads_deferred += 1
+			elif Time.get_ticks_msec() - int(m["_deferred_at"]) > DEFER_MS:
+				_err(String(id), "E_SESSION", "no scene has been attached for %d ms: the game is between scenes (or has none)" % DEFER_MS)
+				return
+			_deferred_reads.append(m)
 			return
 		if _in_process_phase and _tick_ran:
 			# a tick ran in this iteration and its idle phase (animation, tweens, particles) has not: answered at
 			# the start of the next iteration, before the next tick (Step 11, snapshot consistency)
+			if not m.has("_deferred_at"):
+				m["_deferred_at"] = Time.get_ticks_msec()
+				_reads_deferred += 1
 			_deferred_reads.append(m)
-			_reads_deferred += 1
 			return
 		_reads += 1
 	match cmd:
@@ -1396,7 +1528,9 @@ func _request(m: Dictionary) -> void:
 		"events.tail":
 			if _need_adapter(id): _ok(id, _events_tail(args.get("kinds", []), clampi(int(args.get("limit", 100)), 1, PAGE_MAX)))
 		"events.subscribe":
-			if _need_adapter(id) and _seq_known(id, int(args.get("seq", 0))):
+			if args.has("timeline") and int(args["timeline"]) != _timeline:
+				_err(id, "E_SCHEMA", "the session was rewound by a checkpoint (timeline %d) after this cursor (timeline %d): event seqs were reused; start again from events.tail" % [_timeline, int(args["timeline"])])
+			elif _need_adapter(id) and _seq_known(id, int(args.get("seq", 0))):
 				if _subs.size() >= SUBS_MAX:
 					_err(id, "E_SESSION", "at most %d pending subscriptions per session" % SUBS_MAX)
 					return
@@ -1495,15 +1629,21 @@ func _request(m: Dictionary) -> void:
 				elif cmd == "snapshot.apply" and (not (_studio_paused or _mode == "step") or not _advance.is_empty() or _step_budget > 0):
 					_err(id, "E_SESSION", "a checkpoint is applied to a paused clock with no advance running (time.pause first)")
 				else:
-					_snap_reqs.append({"id": id, "kind": "take" if cmd == "snapshot.take" else "apply", "data": args.get("snapshot", {})})
+					_snap_reqs.append({"id": id, "kind": "take" if cmd == "snapshot.take" else "apply", "data": args.get("snapshot", {}), "args": args})
 		"control.seed":
 			if _need_adapter(id): _seed(id, args)
 		"trace.start":
 			if _need_adapter(id):
-				_trace = {"every": maxi(1, int(args.get("every", 1))), "rows": [], "next_seq": 1, "lost": 0}
+				_trace = {"every": maxi(1, int(args.get("every", 1))), "rows": [], "next_seq": 1}
 				_ok(id, {"every": int(_trace["every"]), "ring": TRACE_MAX_ROWS})
 		"trace.get":
-			if _need_adapter(id): _ok(id, _trace_page(int(args.get("since", 0)), clampi(int(args.get("limit", 1000)), 1, 2000)))
+			if _need_adapter(id):
+				var since := int(args.get("since", 0))
+				var last_row := int(_trace.get("next_seq", 1)) - 1
+				if since > last_row:
+					_err(id, "E_SCHEMA", "row %d is past the last trace row %d (Step 11 delta NEW-6)" % [since, last_row])
+				else:
+					_ok(id, _trace_page(since, clampi(int(args.get("limit", 1000)), 1, 2000)))
 		"clock.stop":
 			if not _advance.is_empty() and not _advance.has("finish"):
 				_finish_advance("stopped")
@@ -1655,7 +1795,7 @@ func _make_late_node() -> void:
 	n.name = "StudioLateFrame"
 	n.process_mode = Node.PROCESS_MODE_ALWAYS
 	n.process_priority = 1 << 30
-	root.add_child.call_deferred(n)
+	root.add_child.call_deferred(n, false, Node.INTERNAL_MODE_BACK)   # internal: root.get_children() is the game's (Step 11 delta NEW-5)
 
 ## What the master bus would let through right now (not what Studio intends).
 func _bus_audible() -> bool:
@@ -2011,14 +2151,20 @@ func _events_page(seq: int, kinds: Variant, limit: int) -> Dictionary:
 	# an event's data is the game's: a page is cut to stay under the wire limit, and says so (review M-6)
 	var size := 0
 	for k in out.size():
-		size += JSON.stringify(out[k]).length()
+		var eb := JSON.stringify(out[k]).to_utf8_buffer().size()
+		if eb > EVENT_MAX_BYTES:
+			# one event larger than a page: a stub with its size, so a cursor can pass it (Step 11 delta NEW-2)
+			var e: Dictionary = out[k]
+			out[k] = {"seq": e.get("seq"), "tick": e.get("tick"), "kind": e.get("kind"), "oversized": true, "bytes": eb}
+			eb = 200
+		size += eb
 		if size > ANSWER_MAX_BYTES - 65536:
 			next = int(out[k - 1]["seq"]) if k > 0 else seq
 			out = out.slice(0, k)
 			truncated = true
 			break
 	return {"tick": str(_executed), "events": out, "next_seq": next, "last_seq": int(w.get("last", next)), "oldest_seq": oldest,
-		"truncated": truncated, "lost": maxi(0, oldest - seq - 1)}
+		"truncated": truncated, "lost": maxi(0, oldest - seq - 1), "timeline": _timeline}
 
 ## A sequence past the last event is refused: a forged or stale cursor would otherwise wait for events it
 ## has already skipped (review M-3).
@@ -2028,6 +2174,17 @@ func _seq_known(id: String, seq: int) -> bool:
 		_err(id, "E_SCHEMA", "sequence %d is past the last event %d (a cursor of another run or a mistyped one)" % [seq, last])
 		return false
 	return true
+
+const EVENT_MAX_BYTES := 262144     # one event bigger than this travels as a stub with its size
+## A string cut to at most `max_bytes` of UTF-8, never inside a character.
+func _utf8_cut(s: String, max_bytes: int) -> String:
+	var b := s.to_utf8_buffer()
+	if b.size() <= max_bytes:
+		return s
+	var n := maxi(0, max_bytes)
+	while n > 0 and (b[n] & 0xC0) == 0x80:
+		n -= 1
+	return b.slice(0, n).get_string_from_utf8()
 
 ## A value of at most `bound` bytes as JSON: itself, its one-level summary, or the summary cut to the keys
 ## that fit — with what was cut said (Step 11 review H-1, M-5).
@@ -2040,12 +2197,12 @@ func _bounded(v: Variant, bound: int) -> Dictionary:
 		var d := {}
 		for k in (v as Dictionary).keys():
 			var x: Variant = v[k]
-			d[k] = {"_type": "array", "_length": (x as Array).size()} if x is Array else ({"_type": "object", "_keys": (x as Dictionary).size()} if x is Dictionary else x)
+			d[k] = {"_type": "array", "_length": (x as Array).size()} if x is Array else ({"_type": "object", "_keys": (x as Dictionary).size()} if x is Dictionary else ({"_type": "string", "_bytes": (x as String).to_utf8_buffer().size()} if x is String and (x as String).length() > 256 else x))
 		summary = d
 	elif v is Array:
 		summary = {"_type": "array", "_length": (v as Array).size()}
 	elif v is String:
-		summary = (v as String).substr(0, bound / 2)
+		summary = _utf8_cut(v as String, bound / 2)
 	var meta := {"truncated": true, "detail": "summary"}
 	if summary is Dictionary and JSON.stringify(summary, "", true, true).to_utf8_buffer().size() > bound:
 		var keys: Array = (summary as Dictionary).keys()
@@ -2068,8 +2225,24 @@ func _events_tail(kinds: Variant, limit: int) -> Dictionary:
 	var all: Array = _adapter.events_since(maxi(0, int(w.get("oldest", 1)) - 1)) if _adapter.has_method("events_since") else []
 	var ks: Array = kinds if kinds is Array else []
 	var picked: Array = all.filter(func(e: Dictionary) -> bool: return ks.is_empty() or ks.has(String(e.get("kind", ""))))
-	return {"tick": str(_executed), "events": picked.slice(maxi(0, picked.size() - limit)), "last_seq": int(w.get("last", 0)), "oldest_seq": int(w.get("oldest", 1)),
-		"truncated": picked.size() > limit}
+	var tail: Array = picked.slice(maxi(0, picked.size() - limit))
+	# the newest events that fit under the wire limit, in bytes (Step 11 delta NEW-2: the tail had no bound)
+	var keep: Array = []
+	var size := 0
+	var cut := false
+	for k in range(tail.size() - 1, -1, -1):
+		var e: Dictionary = tail[k]
+		var eb := JSON.stringify(e).to_utf8_buffer().size()
+		if eb > EVENT_MAX_BYTES:
+			e = {"seq": e.get("seq"), "tick": e.get("tick"), "kind": e.get("kind"), "oversized": true, "bytes": eb}
+			eb = 200
+		if size + eb > ANSWER_MAX_BYTES - 65536:
+			cut = true
+			break
+		size += eb
+		keep.push_front(e)
+	return {"tick": str(_executed), "events": keep, "last_seq": int(w.get("last", 0)), "oldest_seq": int(w.get("oldest", 1)),
+		"truncated": picked.size() > limit or cut, "timeline": _timeline}
 
 func _answer_sub(sub: Dictionary, final: bool) -> bool:
 	var page := _events_page(int(sub["seq"]), sub["kinds"], int(sub["limit"]))
@@ -2106,6 +2279,8 @@ func _runtime_view() -> Dictionary:
 		"events_delivered": _events_delivered, "subscriptions": _subs.size(), "deferred_reads_pending": _deferred_reads.size(),
 		"trace": {"on": not _trace.is_empty(), "every": int(_trace.get("every", 0)), "rows": (_trace.get("rows", []) as Array).size()},
 		"observation_work_ticks": _obs_work_ticks, "pending_inputs": _inputs.size(), "capture_active": not _capture.is_empty(),
+		"root_children": root.get_children().map(func(n: Node) -> String: return String(n.name)),
+		"runner_us": str(_runner_us), "runner_iterations": str(_runner_iterations), "runner_us_per_iteration": snappedf(float(_runner_us) / maxf(1.0, float(_runner_iterations)), 0.01),
 		"node_count": get_node_count(), "static_memory_bytes": str(OS.get_static_memory_usage()), "fps": Engine.get_frames_per_second(),
 		"event_window": _event_window() if _adapter != null and _attached_scene != null else {}, "attached": _attached_scene != null, "web": _web,
 		"adapter_read_calls": _adapter.read_counts() if _adapter != null and _adapter.has_method("read_counts") else null}
@@ -2161,8 +2336,8 @@ func _shutdown(code: int) -> void:
 	if code != 0:
 		quit(code)
 
-func _ok(id: String, result: Dictionary) -> void:
-	_send({"type": "res", "id": id, "ok": true, "result": result})
+func _ok(id: String, result: Dictionary, full := false) -> void:
+	_send({"type": "res", "id": id, "ok": true, "result": result}, full)
 
 func _err(id: String, code: String, message: String) -> void:
 	_send({"type": "res", "id": id, "ok": false, "error": {"code": code, "message": message}})
@@ -2171,13 +2346,15 @@ func _event(kind: String, data: Dictionary) -> void:
 	_seq += 1
 	_send({"type": "evt", "seq": str(_seq), "event": kind, "frame": str(_frames), "data": data})
 
-func _send(msg: Dictionary) -> void:
+## Full precision only for checkpoint payloads (Step 12 review L-1): a checkpoint's floats must round-trip
+## exactly; every other answer keeps the short form readers compare against the declared grids.
+func _send(msg: Dictionary, full := false) -> void:
 	if _web:
 		if _js_bridge != null:
-			_js_bridge.emit(JSON.stringify(msg, "", true, true))
+			_js_bridge.emit(JSON.stringify(msg, "", true, full))
 		return
 	if _tcp.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 		return
-	var buf := (JSON.stringify(msg, "", true, true) + "\n").to_utf8_buffer()   # full precision: a checkpoint's floats round-trip exactly
+	var buf := (JSON.stringify(msg, "", true, full) + "\n").to_utf8_buffer()
 	_bytes_out += buf.size()
 	_tcp.put_data(buf)

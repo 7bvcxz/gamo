@@ -44,3 +44,15 @@ test('a session is refused when the host has less memory than the toolchain requ
   assert.equal(e.error.code, 'E_SESSION'); assert.match(e.error.message, /memory/);
   assert.equal(g.sessions.size, 0, 'nothing was created');
 });
+
+test('LineDecoder counts bytes, not characters, and decodes a character split across chunks (Step 11 delta NEW-2)', async () => {
+  const { LineDecoder } = await import('../../src/protocol/wire.mjs');
+  const got = []; const bad = [];
+  const d = new LineDecoder((m) => got.push(m), (x) => bad.push(x), { maxLine: 100 });
+  const msg = Buffer.from(`${JSON.stringify({ type: 'res', text: '가'.repeat(40) })}\n`, 'utf8');   // 40 characters, 120 bytes of text
+  d.push(msg); assert.equal(got.length, 0); assert.equal(bad[0]?.reason, 'line too long');
+  const d2 = new LineDecoder((m) => got.push(m), (x) => bad.push(x), { maxLine: 1000 });
+  const one = Buffer.from(`${JSON.stringify({ type: 'res', text: '가나' })}\n`, 'utf8'); const cut = one.indexOf(Buffer.from('나', 'utf8')) + 1;
+  d2.push(one.subarray(0, cut)); d2.push(one.subarray(cut));
+  assert.equal(got.at(-1).text, '가나');
+});

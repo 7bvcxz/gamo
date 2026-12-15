@@ -10,7 +10,7 @@ import { STUDIO_ROOT } from '../../core/paths.mjs';
 import { StudioError } from '../../core/errors.mjs';
 import { SID, TICK, obj, sessionPort, sessionMeta } from '../../core/sessionargs.mjs';
 import { replayPath, makeReplay, writeReplay, readReplay, compareRuns, listReplays } from '../../core/replays.mjs';
-import { snapshotPath, makeDocument, writeSnapshot } from '../../core/snapshots.mjs';
+import { snapshotPath, makeDocument, writeSnapshot, snapshotBody, takeArgs, applyArgs } from '../../core/snapshots.mjs';
 import { studioHome } from '../../workspace/home.mjs';
 
 const homeOf = (ctx) => ctx.home ?? studioHome();
@@ -60,10 +60,10 @@ export function register(reg) {
     let start;
     if (tick === '0') start = { fresh: true };
     else {   // the checkpoint the replay starts from, kept beside it
-      const t = await port.request(inp.session, 'snapshot.take', {}, { timeoutMs: 15000 });
+      const t = await port.request(inp.session, 'snapshot.take', takeArgs(port.manifest(inp.session)), { timeoutMs: 15000 });
       const f = snapshotPath(home, b.project, 'replay', `${inp.name}-start`);
       const w = writeSnapshot(f, makeDocument({ kind: 'qa_checkpoint', project: b.project, namespace: 'replay', name: `${inp.name}-start`, session: inp.session, taken_at: new Date().toISOString(),
-        tick: t.tick, game_clock: t.game_clock, rate: t.rate, mode: t.mode, speed: t.speed, state_hash: t.state_hash, runtime: b.runtime, identity_sha256: b.identity_sha256, build: b.build }, { tick: t.tick, game_clock: t.game_clock, runner: t.runner, game: t.game }), { overwrite: true });
+        tick: t.tick, game_clock: t.game_clock, rate: t.rate, mode: t.mode, speed: t.speed, state_hash: t.state_hash, runtime: b.runtime, identity_sha256: b.identity_sha256, build: b.build }, snapshotBody(t)), { overwrite: true });
       start = { snapshot_sha256: w.sha256, snapshot: `${inp.name}-start`, tick: t.tick };
     }
     const tolPaths = Object.keys(port.manifest(inp.session)?.replay?.tolerance?.fields ?? {});
@@ -118,7 +118,7 @@ export function register(reg) {
     }
     try {
       // the start of a seek: a checkpoint of this session at the replay's start (restore + replay, never backwards)
-      const t0 = await port.request(sid, 'snapshot.take', {}, { timeoutMs: 15000 });
+      const t0 = await port.request(sid, 'snapshot.take', takeArgs(port.manifest(sid)), { timeoutMs: 15000 });
       playing.set(sid, { project: inp.project, name: inp.name, doc, t0 });
       await port.request(sid, 'replay.rec.start', { every: doc.body.every ?? 1, tolerance_paths: Object.keys(port.manifest(sid)?.replay?.tolerance?.fields ?? {}) }, { mutation: true });
       await port.request(sid, 'replay.inputs', { entries: doc.body.inputs }, { mutation: true });
@@ -158,7 +158,7 @@ export function register(reg) {
     } else if (rewound) {
       // a replay from a checkpoint rewinds by restoring that checkpoint in place (particles restart: SNAPSHOTS §7)
       await port.request(sid, 'clock.set', { mode: 'step' }, { mutation: true, control: true });
-      const r = await port.request(sid, 'snapshot.apply', { snapshot: { tick: p.t0.tick, game_clock: p.t0.game_clock, runner: p.t0.runner, game: p.t0.game } }, { mutation: true, timeoutMs: 30000 });
+      const r = await port.request(sid, 'snapshot.apply', applyArgs(snapshotBody(p.t0), port.runDir(sid)), { mutation: true, timeoutMs: 30000 });
       if ((r.result ?? r).state_hash !== p.t0.state_hash) throw new StudioError('E_CHECK_FAILED', 'the replay start did not restore exactly');
       await port.request(sid, 'replay.inputs', { entries: p.doc.body.inputs.filter((e) => Number(e.tick) > Number(p.t0.tick)) }, { mutation: true });
     }

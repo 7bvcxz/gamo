@@ -35,7 +35,7 @@ const MUTATORS = new Set(['append', 'append_array', 'erase', 'clear', 'push_back
   'remove_meta', 'set_deferred', 'call', 'callv', 'call_deferred', 'emit_signal', 'emit', 'connect', 'disconnect', 'play', 'stop', 'start', 'pause', 'seek', 'advance', 'restart',
   'hide', 'show', 'set_process', 'set_physics_process', 'set_process_input', 'set_process_unhandled_input', 'set_process_mode', 'move_and_slide', 'move_and_collide',
   'apply_impulse', 'apply_force', 'apply_central_impulse', 'translate', 'rotate', 'look_at', 'set_shader_parameter', 'set_physics_interpolation_mode', 'propagate_call',
-  'propagate_notification', 'notification', 'set_script', 'kill', 'tween_property', 'set_text']);
+  'propagate_notification', 'notification', 'set_script', 'kill', 'tween_property', 'set_text', 'create_tween']);
 const GLOBAL_MUTATORS = /\b(Input\.(action_press|action_release|parse_input_event|warp_mouse|set_mouse_mode|flush_buffered_events|set_\w+)|Engine\.(set_\w+|remove_meta|register_\w+)|PhysicsServer[23]D\.\w*(set|create|free|add|remove|clear)\w*|AudioServer\.(set_\w+|add_bus\w*|remove_bus\w*|move_bus|lock)|ProjectSettings\.(set\w*|save\w*|clear)|RenderingServer\.\w*(set|create|free)\w*|DisplayServer\.(window_set\w*|mouse_set\w*|cursor_set\w*)|OS\.(delay_\w+|set_\w+|execute\w*|create_process|kill|shell_open|move_to_trash)|ResourceSaver\.save|FileAccess\.open|DirAccess\.\w+|ClassDB\.instantiate)\s*\(/;
 const strip = (l) => stripComment(l).replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""');
 const CHAIN = String.raw`(?:\.\w+|\[[^\]]*\]|\.\w+\([^()]*\))*`;
@@ -43,43 +43,103 @@ const CHAIN = String.raw`(?:\.\w+|\[[^\]]*\]|\.\w+\([^()]*\))*`;
 // (a copy such as duplicate() or a value such as size() is not a reference)
 const NAV = String.raw`(?:\.\w+|\[[^\]]*\]|\.(?:get_node|get_node_or_null|get_child|get_children|get_parent|get_tree|find_child|find_children|get_meta|get_owner|get_viewport|get_world_2d)\([^()]*\))*`;
 
+// value-typed members: reading one gives a copy (Vector2, Color, Transform2D, String, numbers), never a
+// reference to the game (Step 11 delta NEW-4: `var pos = game.player.position; pos.x = …` is not a write)
+const VALUE_PROPS = new Set(['position', 'global_position', 'velocity', 'rotation', 'global_rotation', 'rotation_degrees', 'scale', 'global_scale', 'skew', 'size', 'modulate',
+  'self_modulate', 'color', 'text', 'frame', 'frame_progress', 'transform', 'global_transform', 'offset', 'region_rect', 'z_index', 'visible', 'name', 'x', 'y']);
+// engine container methods: a game function of the same name is not what a member's container calls (NEW-4)
+const CONTAINER_METHODS = new Set(['size', 'is_empty', 'has', 'has_all', 'count', 'find', 'rfind', 'keys', 'values', 'get', 'front', 'back', 'duplicate', 'hash', 'slice', 'filter', 'map', 'any', 'all', 'min', 'max', 'begins_with', 'ends_with', 'length', 'contains']);
+
+/** A function's lines with continuations (a trailing backslash) joined, comments and strings stripped. */
+function codeOf(fn) {
+  const out = [];
+  for (const [n, l] of fn.lines) {
+    const c = strip(l);
+    if (out.length && out.at(-1).cont) { const prev = out.at(-1); prev.c = prev.c.replace(/\s*\\\s*$/, '') + c.trim(); prev.raw += ` ${l.trim()}`; prev.cont = /\\\s*$/.test(c); continue; }
+    out.push({ n, c, raw: l, cont: /\\\s*$/.test(c) });
+  }
+  return out.map(({ n, c, raw }) => [n, c, raw]);
+}
+const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 /**
- * Lines in the adapter's read functions (and the adapter helpers they call) that write to the game: an
- * assignment through any reference to it (a member, a node path, a loop variable, a lambda parameter, an
- * alias of an alias), a mutating method, a call of a game method the manifest does not declare a query
- * (`seams[].query`), or a global mutator (Input, Engine, the servers, OS, files) (Step 11, T-OBS-READONLY).
- * A lint over the adapter's own code, not a guarantee: what an engine method does inside is not read. The
- * runtime test runs the game with and without a storm of reads and compares states and frames.
+ * Lines in the adapter's read functions (and the adapter helpers they call, also by name through
+ * `call`/`Callable`) that write to the game: an assignment through any reference to it (a member, a node
+ * path, a loop variable, a lambda parameter, an alias of an alias, a ternary, `get(…)`, a helper that
+ * returns one, a member the adapter cached from the game in any function), a mutating method, a call of a
+ * game method the manifest does not declare a query (`seams[].query`), a global mutator (Input, Engine,
+ * the servers, OS, files) or an unchecked reference (`instance_from_id`) (Step 11, T-OBS-READONLY; delta
+ * H-3). A lint over the adapter's own code, not a guarantee: what an engine method does inside is not read.
+ * The runtime test runs the game with and without a storm of reads and compares states, frames and wall state.
  */
 export function readOnlyViolations(text, { gameFunctions = new Set(), querySeams = new Set() } = {}) {
   const fns = functions(text); const local = new Map(fns.map((f) => [f.name, f]));
+  const members = new Set([...text.matchAll(/^var\s+([A-Za-z_]\w*)/gm)].map((m) => m[1]));
+  const code = new Map(fns.map((f) => [f.name, codeOf(f)]));
+  const params = (f) => (/\(([^)]*)\)/.exec(f.lines[0]?.[1] ?? '')?.[1] ?? '').split(',').map((x) => x.split(/[:=]/)[0].trim()).filter(Boolean);
+  // references to the game reachable from a set of names (identifiers) and alias-returning helpers
+  const pattern = (names, calls) => {
+    const parts = [];
+    if (names.size) parts.push(String.raw`\b(?:${[...names].map(esc).join('|')})\b`);
+    if (calls.size) parts.push(String.raw`\b(?:${[...calls].map(esc).join('|')})\s*\([^()]*\)`);
+    return parts.length ? `(?:${parts.join('|')})` : '(?!x)x';
+  };
+  const NAVG = String.raw`(?:\.\w+|\[[^\]]*\]|\.(?:get_node|get_node_or_null|get_child|get_children|get_parent|get_tree|find_child|find_children|get_meta|get_owner|get_viewport|get_world_2d|get)\([^()]*\))*`;
+  const isCopy = (rhs) => { const last = /\.(\w+)\s*(?:as\s+\w+)?\s*$/.exec(rhs.replace(/\s+if\b[\s\S]*$/, '')); return (last && VALUE_PROPS.has(last[1])) || /\.duplicate\([^()]*\)\s*$/.test(rhs); };
+  const aliasesIn = (lines, seed, calls) => {
+    const aliases = new Set(seed);
+    for (let pass = 0; pass < 5; pass++) {
+      const P = pattern(aliases, calls);
+      const pure = new RegExp(String.raw`=\s*(${P}${NAVG})\s*(?:as\s+\w+)?\s*(?:$|if\b)`);
+      const tern = new RegExp(String.raw`\belse\s+(${P}${NAVG})\s*$`);
+      for (const [, c] of lines) {
+        const as = /^\s*(?:var\s+)?([A-Za-z_]\w*)\s*(?::[^=]*)?:?=(?!=)\s*(.*)$/.exec(c);
+        if (as) { const m = pure.exec(c) ?? tern.exec(c); if (m && !isCopy(m[1])) aliases.add(as[1]); }
+        const fr = new RegExp(String.raw`^\s*for\s+([A-Za-z_]\w*)\b[^:]*\bin\b.*${P}`).exec(c); if (fr) aliases.add(fr[1]);
+        if (new RegExp(P).test(c)) for (const lm of c.matchAll(/\bfunc\s*\(\s*([A-Za-z_]\w*)/g)) aliases.add(lm[1]);
+      }
+    }
+    return aliases;
+  };
+  // members the adapter caches from the game anywhere (attach included: its scene parameter is the game),
+  // and helpers whose return value is a reference to it
+  const globalNames = new Set(['game']); const aliasCalls = new Set();
+  for (let pass = 0; pass < 4; pass++) {
+    for (const f of fns) {
+      const seed = new Set(globalNames); if (f.name === 'attach') params(f).slice(0, 1).forEach((x) => seed.add(x));
+      const al = aliasesIn(code.get(f.name), seed, aliasCalls); const P = pattern(al, aliasCalls);
+      for (const [, c] of code.get(f.name)) {
+        const as = /^\s*(?:self\.)?([A-Za-z_]\w*)\s*=(?!=)\s*(.*)$/.exec(c);
+        if (as && members.has(as[1]) && new RegExp(String.raw`^${P}${NAVG}\s*(?:as\s+\w+)?\s*$`).test(as[2].trim()) && !isCopy(as[2])) globalNames.add(as[1]);
+        const rt = /^\s*return\s+(.*)$/.exec(c);
+        if (rt && new RegExp(String.raw`^${P}${NAVG}\s*(?:as\s+\w+)?\s*$`).test(rt[1].trim()) && !isCopy(rt[1])) aliasCalls.add(f.name);
+      }
+    }
+  }
   const todo = fns.filter((f) => READ_FUNCS.has(f.name)).map((f) => f.name); const seen = new Set();
   const out = [];
   while (todo.length) {
     const name = todo.pop(); if (seen.has(name)) continue; seen.add(name);
-    const fn = local.get(name); if (!fn) continue;
-    const code = fn.lines.map(([n, l]) => [n, strip(l), l]);
-    for (const [, c] of code) for (const m of c.matchAll(/\b([A-Za-z_]\w*)\s*\(/g)) if (local.has(m[1]) && m[1] !== name && !READ_FUNCS.has(m[1])) todo.push(m[1]);
-    const aliases = new Set(['game']);
-    for (let pass = 0; pass < 4; pass++) {
-      const A = [...aliases].join('|');
-      const pure = new RegExp(String.raw`=\s*(?:${A})\b${NAV}\s*(?:as\s+\w+)?\s*$`);
-      for (const [, c] of code) {
-        const as = /^\s*(?:var\s+)?([A-Za-z_]\w*)\s*(?::[^=]*)?:?=(?!=)/.exec(c); if (as && pure.test(c)) aliases.add(as[1]);
-        const fr = new RegExp(String.raw`^\s*for\s+([A-Za-z_]\w*)\b[^:]*\bin\b.*\b(?:${A})\b`).exec(c); if (fr) aliases.add(fr[1]);
-        if (new RegExp(String.raw`\b(?:${A})\b`).test(c)) for (const lm of c.matchAll(/\bfunc\s*\(\s*([A-Za-z_]\w*)/g)) aliases.add(lm[1]);
-      }
+    const lines = code.get(name); if (!lines) continue;
+    for (const [, c, raw] of lines) {
+      for (const m of c.matchAll(/\b([A-Za-z_]\w*)\s*\(/g)) if (local.has(m[1]) && m[1] !== name && !READ_FUNCS.has(m[1])) todo.push(m[1]);
+      // a helper reached by name: call("f"), call_deferred("f"), Callable(self, "f")
+      for (const m of raw.matchAll(/\b(?:call|call_deferred|callv)\s*\(\s*["'](\w+)["']|Callable\s*\(\s*self\s*,\s*["'](\w+)["']/g)) { const f = m[1] ?? m[2]; if (local.has(f) && !READ_FUNCS.has(f)) todo.push(f); }
     }
-    const A = [...aliases].join('|');
-    const assign = new RegExp(String.raw`\b(?:${A})\b${CHAIN}(?:\.\w+|\[[^\]]*\])\s*(?:[-+*/%]?=)(?!=)`);
-    const calls = new RegExp(String.raw`\b(?:${A})\b${CHAIN}\.(\w+)\s*\(`, 'g');
-    for (const [n, c, raw] of code) {
+    const aliases = aliasesIn(lines, globalNames, aliasCalls); const P = pattern(aliases, aliasCalls);
+    const assign = new RegExp(String.raw`${P}${CHAIN}(?:\.\w+|\[[^\]]*\])\s*(?:[-+*/%]?=)(?!=)`);
+    const calls = new RegExp(String.raw`${P}(${CHAIN})\.(\w+)\s*\(`, 'g');
+    for (const [n, c, raw] of lines) {
       let why = null;
       if (assign.test(c)) why = 'assignment';
       else if (GLOBAL_MUTATORS.test(c)) why = 'global mutator';
+      else if (/\binstance_from_id\s*\(/.test(c)) why = 'an unchecked reference (instance_from_id)';
       else for (const m of c.matchAll(calls)) {
-        if (MUTATORS.has(m[1])) { why = `mutating method ${m[1]}`; break; }
-        if (gameFunctions.has(m[1]) && !querySeams.has(m[1])) { why = `game method ${m[1]} (not declared a query)`; break; }
+        const method = m[2]; const chain = m[1];
+        if (MUTATORS.has(method)) { why = `mutating method ${method}`; break; }
+        // a container method on a member's value (game.events.size()) is the engine's, whatever the game names its functions
+        const onMember = /\.\w+$/.test(chain) || /\[[^\]]*\]$/.test(chain);
+        if (gameFunctions.has(method) && !querySeams.has(method) && !(onMember && CONTAINER_METHODS.has(method))) { why = `game method ${method} (not declared a query)`; break; }
       }
       if (why) out.push({ function: name, line: n, why, text: raw.trim().slice(0, 160) });
     }

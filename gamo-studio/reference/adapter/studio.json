@@ -345,6 +345,16 @@
       "file": "scripts/main.gd",
       "symbol": "dash_button",
       "purpose": "the on-screen DASH button (entity ui:dash)"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "hud",
+      "purpose": "the HUD label: its text is checkpointed and put back as it was drawn (Step 12 review M-1)"
+    },
+    {
+      "file": "scripts/main.gd",
+      "symbol": "event",
+      "purpose": "test controls only: plant large events (Step 11 delta NEW-2, seed big_events)"
     }
   ],
   "hold_reasons": [
@@ -387,6 +397,11 @@
       "where": "scripts/main.gd:_save",
       "class": "io",
       "note": "user://progress.json"
+    },
+    {
+      "where": "scripts/main.gd:_write_prefs",
+      "class": "io",
+      "note": "user://prefs.cfg: the player's preference, written when the menu toggles; never in a checkpoint (Step 12 review L-8)"
     },
     {
       "where": "scripts/main.gd:_spin_player",
@@ -801,7 +816,7 @@
     }
   },
   "persistence": {
-    "note": "Step 12: what is the player's and what is Studio's. Studio never writes these files; a checkpoint never contains them.",
+    "note": "Step 12: what is the player's and what is Studio's. Gameplay saves are part of a checkpoint (the session's private copies, put back by a load or restore: review M-6); preferences never are, and survive every load.",
     "gameplay_saves": [
       "user://progress.json",
       "user://autosave.json"

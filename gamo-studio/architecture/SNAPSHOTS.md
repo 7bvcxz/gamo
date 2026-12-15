@@ -8,17 +8,20 @@ touches. Commands are in `COMMANDS.md`; the clock in `CLOCK_CONTRACT.md`; observ
 
 | Kind | Whose | Where | Studio |
 |---|---|---|---|
-| Gameplay save (`progress.json`, `autosave.json` in the reference) | the player's | the game's user folder (`user://`) | never writes it; a checkpoint never contains it; a session's copy lives in that session's private data home |
-| Preferences (`prefs.cfg`) | the player's | the game's user folder | never writes it; survives load and restore byte for byte (T-SNAP-FILES) |
+| Gameplay save (`progress.json`, `autosave.json` in the reference) | the player's | the game's user folder (`user://`) | never touches the player's real folder. A session runs in a private data home; **that session's copies are part of a checkpoint** (the declared saves at the checkpoint tick) and a load or restore puts them back there — a rewind leaves no save of the abandoned run (review M-6) |
+| Preferences (`prefs.cfg`, written by the reference when its menu toggles) | the player's | the game's user folder | never in a checkpoint; survives every load and restore byte for byte, including what the game wrote after the checkpoint (T-SNAP-FILES) |
 | QA checkpoint | Studio's | `<studio home>/snapshots/<project>/<namespace>/<name>.snap.json` | takes, stores, applies |
 
 The adapter manifest declares the game's own files (`persistence`: gameplay saves, preferences), so
-a reader knows which files are the player's. Namespaces separate QA checkpoints (`qa`) from fixtures
+a reader knows which files are the player's and which a checkpoint carries (the saves, at most 1 MiB).
+Writes go only into the session's private run folder: the runner refuses when its user folder is not
+inside the folder the gateway names. Namespaces separate QA checkpoints (`qa`) from fixtures
 (`fixture`, Step 18). Studio never clears a whole store or a browser origin.
 
 ## 2. What a checkpoint holds
 
-A document `gamo-studio-snapshot`, format version 1:
+A document `gamo-studio-snapshot`, format version 2 (checked against `contracts/snapshot.schema.json`
+before anything reaches a runtime; a malformed body is `E_SCHEMA` at once, review M-3):
 
 - `header`: kind, project, namespace, name, the session it came from, wall time taken (informative),
   tick, game clock, rate, mode and speed it was taken at, the canonical **state hash** at that tick,
@@ -29,15 +32,18 @@ A document `gamo-studio-snapshot`, format version 1:
   ring, the coins left, **bullets in flight**, the player (position, velocity, dash under way, cooldown,
   dash direction), the open menu, the notice countdown.
 - `body.runner`: Studio's pending work — **queued inputs** for later ticks (with their order), the
-  **actions held** at the tick, the input sequence, a pending environment interval.
+  **actions held** at the tick, the input sequence (an allocator, not state).
+- `body.files`: the game's declared save files at the tick (content, or null when absent); format 1
+  checkpoints migrate to `null` (not recorded: an apply leaves the session's files alone).
 - `checksum`: SHA-256 of the canonical JSON of format, version, header and body.
 
-Floats travel at full precision (the runner sends JSON with 17 significant digits), so positions and
-velocities round-trip exactly.
+Floats in checkpoint payloads travel at full precision (17 significant digits; only checkpoint answers,
+review L-1), and the adapter's float fingerprint (the raw bits of positions and velocities) refuses a
+lossy round trip.
 
-**Not in a checkpoint**: wall UI (a toast), sound playback, the game's files, presentation (a
-restore derives tick-driven presentation from the tick: coin spins, tweens, shader uniforms, the
-notice fade).
+**Not in a checkpoint**: wall UI (a toast), sound playback, preferences, presentation (a restore
+derives tick-driven presentation from the tick: coin spins, tweens, shader uniforms, the notice fade;
+the HUD text is kept as it was drawn, review M-1).
 
 ## 3. Taking one
 
@@ -47,23 +53,35 @@ applied) — while paused, stepping or running at any speed (T-SNAP-EXACT takes 
 20x). States a checkpoint cannot represent exactly are **refused with the reason** (`E_UNSUPPORTED`):
 
 - the game's own driver (realtime): no tick boundary;
-- a hold (`held: banner`, `held: focus`) or a barrier (a scene change pending, the next level loading);
+- a hold (`held: banner`, `held: focus`), an environment interval, or a barrier (a scene change
+  pending, the next level loading);
 - a body inside an area whose enter signal would fire again after a restore (the player in the exit
-  or a coin, a bullet in the target).
+  or a coin, a bullet in the target) — except for the rollback capture of an in-place load, where no
+  physics step runs before the rollback (review L-5);
+- a **grounded** `CharacterBody` touching a floor, wall or ceiling: its contact state from the last
+  move is engine-internal and has no setter (review B-1). The reference player is a floating
+  (top-down) body, for which contact carries no state; T-SNAP-CONTACT checks floor, slide and corner.
 
 ## 4. Storage
 
-- **Atomic**: a temporary file in the same folder is written and fsynced, the old file becomes the one
-  **backup** (`.bak`), the new file takes the name by rename, the folder is fsynced. A reader sees the
-  old or the new file, never a torn one; six concurrent saves of one name leave a valid file and no
-  temporaries (T-SNAP-BACKUP).
-- An existing name is replaced only with `overwrite` (else `E_REVISION`).
-- **Recovery**: when a checkpoint file is unusable (truncated, corrupt, missing after a crash between
-  the two renames), its backup is used and the answer says so (`recovered_from: backup` and a warning);
-  `snapshot.list` shows each checkpoint's status (ok, recovered from backup, unusable with the reason).
-- **Migration**: older formats are migrated on read through a table of steps (format 0 → 1 adds the
-  runner section); the answer names the format it migrated from. A newer format is refused
-  (`E_VERSION`).
+- **Atomic, also across processes** (review M-5): a temporary file in the same folder is written and
+  fsynced. A new name is claimed by a hard link (atomic: one of several writers wins, the others get
+  `E_REVISION`); a replaced name is rotated under an `O_EXCL` lock file (a stale lock — its writer gone
+  or older than 30 s — is broken): the old file becomes the one **backup** (`.bak`) only when it is a
+  usable checkpoint (a damaged file never pushes a good backup out), the new file takes the name by
+  rename, the folder is fsynced. Errors are Studio errors, never a raw `ENOENT`. Eight processes
+  writing one name: exactly one wins without overwrite, all succeed with it, nothing is left over
+  (T-SNAP-PROCESSES).
+- A name exists while its file or its backup does; it is replaced only with `overwrite` (else `E_REVISION`).
+- **Recovery** (review L-3): when a checkpoint file is unusable (truncated, corrupt, missing after a crash),
+  a complete temporary newer than the backup — the checkpoint that was being saved when the crash came
+  — is used and put in place (`recovered_from: temporary`); otherwise the backup (`recovered_from: backup`,
+  an older checkpoint). Both answers warn, on load and on restore; `snapshot.list` shows each status and
+  any leftover temporaries without changing anything. A newer format is never "recovered" from an older
+  backup (`E_VERSION`).
+- **Migration**: older formats are migrated on read through a table of steps (0 → 1 adds the runner
+  section, 1 → 2 adds `files: null`); the answer names the format it migrated from. A newer format is
+  refused (`E_VERSION`).
 
 ## 5. Refusals
 
@@ -73,7 +91,9 @@ applied) — while paused, stepping or running at any speed (T-SNAP-EXACT takes 
 | checksum mismatch (one byte changed) | `E_CHECK_FAILED` |
 | newer format | `E_VERSION` |
 | another game, another tick rate | `E_VERSION` (always) |
-| another build (source tree, adapter, SDK) | `E_VERSION`; `allow_build_mismatch` applies it marked `exact: false` |
+| another build (source tree, adapter manifest, adapter, SDK, engine version) | `E_VERSION`; `allow_build_mismatch` applies it marked `exact: false` |
+| another runtime of the same build (a Web checkpoint restored natively) | allowed, reported as `runtime_changed` (T-SNAP-WEB) |
+| a body the contract refuses (a pending input without a tick, …) or nested too deeply | `E_SCHEMA`, before anything is sent |
 
 A refused file changes nothing (T-SNAP-REFUSE checks the state hash).
 
@@ -85,15 +105,30 @@ A refused file changes nothing (T-SNAP-REFUSE checks the state hash).
   is stopped and `E_CHECK_FAILED`). A restored session's files are its own: nothing of the source
   session's user folder is carried.
 - **`snapshot.load`**: in place, on a paused session (a running clock or an advance is refused,
-  `E_SESSION`). **Transactional**: the state before is checkpointed first; if the apply fails or
-  reaches another state hash than the checkpoint's, the state before is applied again and the answer
-  is `E_CHECK_FAILED` with `rolled_back: true` (T-SNAP-ROLLBACK: a restore failing halfway, and one
-  reaching another state). If the state before cannot be checkpointed (a hold), nothing is applied.
+  `E_SESSION`). **Transactional and exclusive** (review M-4): the load holds the session's mutation
+  queue — a step sent alongside runs before or after it, never in between (T-SNAP-RACE); the state
+  before is checkpointed first; if the apply fails or reaches another state than the checkpoint's, the
+  state before is applied again and the answer is `E_CHECK_FAILED` with `rolled_back: true`
+  (T-SNAP-ROLLBACK). If the state before cannot be checkpointed (a hold), nothing is applied.
+- **What "the checkpoint's state" means** (review M-2): the state hash covers the projection only, so
+  after an apply the runner is asked for a fresh checkpoint and its game and runner sections and the
+  game's files are compared with the checkpoint's (numbers to 12 significant digits: Godot's JSON reader
+  can land one unit in the last place away; positions are compared bit-exactly by the float
+  fingerprint). A restore that leaves the RNG state behind is refused and rolled back (T-SNAP-WHOLE).
+  The game's wall-time section (`game.wall`: sound playback) is put back best-effort and not compared.
+  The checksum detects damage, not intent: a document edited and resealed is a different, valid
+  checkpoint, and restoring it exactly is correct.
 - What an apply sets: the game (through the adapter), the tick and game clock, the anchor, the queued
   inputs, the held actions (pressed without an edge, as at the tick), the presentation driven by the
-  tick. Another level is a scene: the adapter asks the runner to rebuild it through the game's own
-  hand-off first, and the checkpoint is applied once that scene is attached (T-SNAP-LEVEL: no clock
-  jump on the re-attach).
+  tick, the game's save files. **Every apply rebuilds the scene first** (review B-2): the adapter asks
+  the runner to rebuild the level through the game's own hand-off, and the checkpoint is applied once
+  that scene is attached. A scene that ran on from the checkpoint keeps physics-server state no setter
+  rewinds — the player standing on the spot of a coin collected in the abandoned run picked it up again
+  after an in-place rewind (T-SNAP-PHANTOM). No clock jump on the re-attach (T-SNAP-LEVEL).
+- **A new timeline** (review L-6): event seqs after the checkpoint are reused by the new run. Event
+  answers carry `timeline` (applies so far); a cursor names it (`session:seq@timeline`); a cursor from
+  before an apply is refused, and a subscription waiting across one is answered `rewound: true`
+  (T-SNAP-TIMELINE).
 
 ## 7. Exactness, measured
 
@@ -104,15 +139,30 @@ A refused file changes nothing (T-SNAP-REFUSE checks the state hash).
   checkpoint restores through the hand-off and continues exactly (T-SNAP-LEVEL).
 - **No stale writes**: after a rewind the next autosave is byte-identical to the straight run's
   (T-SNAP-FILES).
+- **Contact and coins**: checkpoints on the floor, sliding and in the corner continue exactly (in a new
+  session and in place, T-SNAP-CONTACT); a rewind after a pickup does not pick up again (T-SNAP-PHANTOM).
+- **Presentation right after a restore**: equal to the straight run at each of 36 ticks during the
+  notice fade (T-SNAP-PRESENTATION); the HUD region of the rendered frame is pixel-identical (T-SNAP-HUD).
 - **Not exact, stated**: particles. No engine API sets a particle system to a past simulation state;
   a restore restarts them as if emitting since the level began, and the session reports
   `presentation.exact: false` with `restored_particles` from then on.
 
-## 8. Platforms
+## 8. Platforms and persistence limits
 
-- Native (headless and rendered): take, store, load and restore are built and tested.
-- Web: the runner takes and applies checkpoints over the same bridge, but `snapshot.restore` starts
-  native sessions only, and loading into a Web session is not covered by a test in Step 12. The
-  game's own files on the Web live in the browser's IndexedDB for the page's origin; Studio's Web
-  sessions use a fresh browser context per session (Step 07), so a checkpoint never reads or clears a
-  player's browser storage, and browser storage durability is not something a checkpoint relies on.
+- Native (headless and rendered): take, store, load and restore are built and tested. The store is a
+  folder of files: atomic rename and fsync on Linux filesystems; the guarantees hold across processes
+  on one machine (lock file, hard link), not across machines sharing a network folder.
+- Web (review M-7): the runner takes and applies checkpoints over the same bridge; a Web checkpoint is
+  loaded in place (120 ticks exact) and restored natively, reported as another runtime (T-SNAP-WEB).
+  `snapshot.restore` starts native sessions. The game's own files on the Web live in the browser's
+  IndexedDB for the page's origin, with these limits, stated:
+  - **asynchronous flush**: Godot writes `user://` to IndexedDB after the file is closed, not when it
+    is; a reload within about a second can lose the last save — this repository measured exactly that
+    (`architecture/AUDIT.md` H-016, `architecture/BASELINES.md` quadrillion-corn);
+  - **quota and eviction**: the browser may refuse writes over the origin's quota and may evict
+    "best-effort" storage under pressure; nothing asks for persistent storage;
+  - **private windows** keep IndexedDB for the window's life only.
+  Studio's Web sessions use a fresh browser context per session (Step 07): a checkpoint reads and writes
+  the session's own IndexedDB copy of the game's saves, never a player's browser storage, and never clears
+  an origin. A checkpoint carries the saves itself, so its exactness does not depend on IndexedDB having
+  flushed.

@@ -13,6 +13,7 @@ extends Node2D
 @export var level := 1
 
 const SAVE_PATH := "user://progress.json"
+const PREFS_PATH := "user://prefs.cfg"
 const ARENA := Rect2(0, 0, 640, 360)
 const COINS := {1: [Vector2(200, 100), Vector2(320, 260), Vector2(440, 100)], 2: [Vector2(160, 260), Vector2(480, 260)]}
 const BLOCKS := {1: [Rect2(300, 140, 40, 80)], 2: [Rect2(220, 60, 200, 30), Rect2(220, 270, 200, 30)]}
@@ -342,6 +343,7 @@ func _physics_process(_delta: float) -> void:
 	if Input.is_action_just_pressed("menu"):
 		menu_open = not menu_open
 		_event("menu", {"open": menu_open})
+		_write_prefs()
 		_refresh_hud()
 
 func event(kind: String, data: Dictionary) -> void:
@@ -502,6 +504,14 @@ func _autosave() -> void:
 	if f:
 		f.store_string(JSON.stringify({"level": level, "tick": tick, "coins": coins}))
 		f.close()
+
+## The player's preference (Step 12 review L-8): the game remembers how often the menu was opened in
+## user://prefs.cfg. It is a setting, not progress: a checkpoint never contains it, a rewind never undoes it.
+func _write_prefs() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(PREFS_PATH)
+	cfg.set_value("ui", "menu_toggles", int(cfg.get_value("ui", "menu_toggles", 0)) + 1)
+	cfg.save(PREFS_PATH)
 
 func _refresh_hud() -> void:
 	hud_refreshes += 1

@@ -16,7 +16,8 @@ const SELECT = { type: 'string', pattern: '^[a-z_][a-z0-9_]*(\\.[a-z_][a-z0-9_]*
 const KINDS = { type: 'array', maxItems: 32, items: { type: 'string', pattern: '^[a-z_]{1,32}$' }, description: 'only these event kinds' };
 const PAGE = (def) => ({ type: 'integer', minimum: 1, maximum: 1000, default: def, 'x-unit': 'items' });
 const MAX_BYTES = 900000;   // under the 1 MiB wire limit: the runner bounds every answer (Step 11 review H-1)
-const KEEP_MAX = 500; const KEEP_MAX_BYTES = 128 * 1024 * 1024;   // kept reads per run (review M-6)
+const KEEP_MAX_DEFAULT = 500; const KEEP_MAX_BYTES = 128 * 1024 * 1024; const keepLocks = new Map();
+const keepMax = () => Number(process.env.GAMO_STUDIO_KEEP_MAX) > 0 ? Number(process.env.GAMO_STUDIO_KEEP_MAX) : KEEP_MAX_DEFAULT;   // tests lower it   // kept reads per run (review M-6)
 const canon = (v) => crypto.createHash('sha256').update(JSON.stringify(v ?? null)).digest('hex');
 
 /** A read of state.get through the projection rules: undeclared → E_UNSUPPORTED; declared but absent → present: false. */
@@ -73,12 +74,18 @@ export function register(reg) {
     const r = await readState(ctx, inp.session, inp.select ?? 'all', 'full', MAX_BYTES);
     if (r.truncated) throw new StudioError('E_SCHEMA', 'the state is larger than one answer: keep a narrower path (a truncated read cannot be diffed)', { keys_total: r.keys_total });
     const p = sessionPort(ctx); const runDir = p.runDir(inp.session); const dir = path.join(runDir, 'artifacts', 'state'); fs.mkdirSync(dir, { recursive: true });
+    // the quota is checked and the read written under one lock per run (Step 11 delta NEW-8: concurrent keeps passed it together)
+    const prev = keepLocks.get(dir) ?? Promise.resolve(); let release; const mine = new Promise((res) => { release = res; }); keepLocks.set(dir, prev.then(() => mine)); await prev;
+    try {
     const kept = fs.readdirSync(dir).filter((f) => f.endsWith('.json')); const bytes = kept.reduce((n, f) => n + fs.statSync(path.join(dir, f)).size, 0);
-    if (kept.length >= KEEP_MAX || bytes >= KEEP_MAX_BYTES) throw new StudioError('E_SESSION', `this run keeps at most ${KEEP_MAX} state reads or ${KEEP_MAX_BYTES} bytes`, { kept: kept.length, bytes });
+    if (kept.length >= keepMax() || bytes >= KEEP_MAX_BYTES) throw new StudioError('E_SESSION', `this run keeps at most ${keepMax()} state reads or ${KEEP_MAX_BYTES} bytes`, { kept: kept.length, bytes });
     const f = path.join(dir, `state-${r.tick}-${crypto.randomBytes(4).toString('hex')}.json`);
     fs.writeFileSync(f, JSON.stringify({ session: inp.session, tick: r.tick, game_clock: r.game_clock, generation: r.generation, select: r.select, detail: 'full', truncated: false, state: r.state, state_sha256: canon(r.state) }), { flag: 'wx' }); fs.chmodSync(f, 0o444);
     const a = describeArtifact(f, { runDir, runId: path.basename(runDir), kind: 'state', tick: r.tick }); r.kept = a;
+    // the file's hash is also kept apart from it (Step 11 delta L-4: a checksum inside the file can be recomputed by an edit)
+    fs.appendFileSync(path.join(dir, 'index.jsonl'), `${JSON.stringify({ file: path.basename(f), sha256: a.sha256 })}\n`);
     return withMeta(r, sessionMeta(ctx, inp.session, { tick: r.tick, artifacts: [a] }));
+    } finally { release(); if (keepLocks.get(dir) === mine) keepLocks.delete(dir); }
   });
 
   reg.register({ ...common, id: 'state.schema', version: '1.0.0', summary: 'The adapter\'s typed, versioned projection: every readable path with its type, unit and class (canonical, presentation, wall, diagnostic), the entity kinds and the event kinds',
@@ -101,6 +108,9 @@ export function register(reg) {
       if (!j || typeof j.select !== 'string' || typeof j.session !== 'string' || !('state' in j)) throw new StudioError('E_SCHEMA', `${rel} is not a kept read`, { path: rel });
       if (j.session !== inp.session) throw new StudioError('E_SCHEMA', `${rel} was kept by another session`, { kept_by: j.session });
       if (j.state_sha256 !== canon(j.state)) throw new StudioError('E_CHECK_FAILED', `${rel} was changed after it was kept (checksum)`, { path: rel });
+      const idx = path.join(path.dirname(f), 'index.jsonl'); const want = fs.existsSync(idx) ? fs.readFileSync(idx, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((e) => e.file === path.basename(f)) : null;
+      const got = crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+      if (!want || want.sha256 !== got) throw new StudioError('E_CHECK_FAILED', `${rel} is not the read that was kept (its hash is not the one recorded when it was kept)`, { path: rel });
       if (j.truncated || j.detail === 'summary') throw new StudioError('E_SCHEMA', `${rel} is a summary or a truncated read: it cannot be diffed against a full one`, { path: rel });   // review M-1
       return j;
     };
@@ -125,7 +135,8 @@ export function register(reg) {
 
   const EVENTS_OUT = { type: 'object', required: ['events'], properties: { tick: TICK, events: { type: 'array', items: { type: 'object' } }, next_seq: { type: 'integer', 'x-unit': 'seq' }, last_seq: { type: 'integer', 'x-unit': 'seq' },
     oldest_seq: { type: 'integer', 'x-unit': 'seq', description: 'the oldest event the game\'s bounded buffer still holds' }, truncated: { type: 'boolean', description: 'more events than the limit: continue from next_seq' },
-    lost: { type: 'integer', 'x-unit': 'events', description: 'events after seq the buffer no longer holds' }, timed_out: { type: 'boolean' }, cursor: { type: 'string' } } };
+    lost: { type: 'integer', 'x-unit': 'events', description: 'events after seq the buffer no longer holds' }, timed_out: { type: 'boolean' }, cursor: { type: 'string' },
+    timeline: { type: 'integer', 'x-unit': 'applies', description: 'checkpoints applied to this session so far: after one, event seqs are reused by the new run' }, rewound: { type: 'boolean', description: 'a checkpoint was applied while this subscription waited' } } };
   reg.register({ ...common, id: 'events.since', version: '1.1.0', summary: 'Game events after a sequence number, each stamped with the game tick it happened at; paged (limit, next_seq), filtered by kind, with the bounded buffer\'s window and lost events stated',
     side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ session: SID, seq: { type: 'integer', minimum: 0, 'x-unit': 'seq' }, limit: PAGE(1000), kinds: KINDS }, ['session']),
     output: EVENTS_OUT,
@@ -137,22 +148,24 @@ export function register(reg) {
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', limit: 20 } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => withMeta(await sessionPort(ctx).request(inp.session, 'events.tail', { limit: inp.limit ?? 100, kinds: inp.kinds ?? [] }), sessionMeta(ctx, inp.session)));
 
-  reg.register({ ...common, id: 'events.subscribe', version: '1.0.0', summary: 'Wait for game events after a cursor (a long poll answered by the runtime when an event arrives or at wait_ms); the cursor belongs to its session',
+  reg.register({ ...common, id: 'events.subscribe', version: '1.1.0', summary: 'Wait for game events after a cursor (a long poll answered by the runtime when an event arrives or at wait_ms); the cursor belongs to its session',
     side_effect: 'read', timeout_ms: 30000, idempotent: true, errors: [...common.errors, 'E_SCHEMA'],
-    input: obj({ session: SID, cursor: { type: 'string', pattern: '^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}:[0-9]{1,18}$', description: 'from the previous answer; omitted: from now' }, kinds: KINDS, limit: PAGE(100),
+    input: obj({ session: SID, cursor: { type: 'string', pattern: '^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}:[0-9]{1,18}(@[0-9]{1,9})?$', description: 'from the previous answer (session:seq, @timeline after a checkpoint was applied); omitted: from now' }, kinds: KINDS, limit: PAGE(100),
       wait_ms: { type: 'integer', minimum: 0, maximum: 25000, default: 10000, 'x-unit': 'ms' } }, ['session']),
     output: EVENTS_OUT,
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', wait_ms: 5000 } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => {
-    const port = sessionPort(ctx); let seq;
+    const port = sessionPort(ctx); let seq; let timeline;
     if (inp.cursor) {
-      const [sid, n] = [inp.cursor.slice(0, inp.cursor.lastIndexOf(':')), inp.cursor.slice(inp.cursor.lastIndexOf(':') + 1)];
+      const [body, tl] = inp.cursor.split('@');
+      const [sid, n] = [body.slice(0, body.lastIndexOf(':')), body.slice(body.lastIndexOf(':') + 1)];
       if (sid !== inp.session) throw new StudioError('E_SCHEMA', 'the cursor belongs to another session', { cursor_session: sid, session: inp.session });
-      seq = Number(n);
-    } else seq = (await port.request(inp.session, 'events.tail', { limit: 1 })).last_seq;
+      seq = Number(n); timeline = Number(tl ?? 0);   // a cursor names the timeline it was read in (Step 12 review L-6)
+    } else { const t = await port.request(inp.session, 'events.tail', { limit: 1 }); seq = t.last_seq; timeline = t.timeline ?? 0; }
     const wait = inp.wait_ms ?? 10000;
-    const r = await port.request(inp.session, 'events.subscribe', { seq, kinds: inp.kinds ?? [], limit: inp.limit ?? 100, wait_ms: wait }, { timeoutMs: wait + 4000 });
-    return withMeta({ ...r, cursor: `${inp.session}:${r.next_seq}` }, sessionMeta(ctx, inp.session));
+    const r = await port.request(inp.session, 'events.subscribe', { seq, kinds: inp.kinds ?? [], limit: inp.limit ?? 100, wait_ms: wait, timeline }, { timeoutMs: wait + 4000 });
+    const tl = r.timeline ?? 0;
+    return withMeta({ ...r, cursor: tl ? `${inp.session}:${r.next_seq}@${tl}` : `${inp.session}:${r.next_seq}` }, sessionMeta(ctx, inp.session));
   });
 
   reg.register({ ...common, id: 'entity.list', version: '1.0.0', summary: 'One page of the game\'s entities with stable ids (kind, offset, limit ≤ 1000) and the total; the adapter builds the page, nothing walks every entity',
