@@ -61,6 +61,7 @@ test('T-TS-MATRIX: the reference matrix — every cell equal to the stepped base
   for (const sg of tr.segments.filter((x) => x.mode === 'engine-fixed-step' && !x.live && x.ticks > 0)) assert.equal(sg.clock_speed, String(sg.speed), `segment ${sg.from}-${sg.to}`);
   const live = tr.program.find((x) => x.live); assert.ok(live.live.ran_ticks > 0 && live.ticks_during_pause === 0, `the live phase ran, then the pause held: ${JSON.stringify(live)}`);
   for (const sp of ['1', '20', '10']) assert.ok(tr.speed.changes.includes(sp), `${sp} in ${tr.speed.changes}`);
+  assert.equal(tr.speed.changes.at(-1), 'step', `the last phase is stepped (delta N-5): ${tr.speed.changes}`);
   const fps = by['r-20x-fps'].segments; assert.ok(fps.find((x) => x.from === 0).frames_per_tick >= 0.9 && fps.find((x) => x.from === 600).frames_per_tick <= 0.2, `the draw rate changes took effect: ${JSON.stringify(fps.map((x) => [x.from, x.frames_per_tick]))}`);
   // review M-2: one slow core is slower, measured, and still equal
   assert.ok(by['h-lowcpu'].speed.effective < 19 && by['h-lowcpu'].cpu_limit.competitor.pid > 0, `low CPU measured ${by['h-lowcpu'].speed.effective}x with a competitor`);
@@ -85,6 +86,7 @@ test('T-TS-MATRIX: the reference matrix — every cell equal to the stepped base
   // the route's own checks held; what was tested is named; a run of uncommitted code is reported, never release-eligible (M-4, L-5)
   assert.ok(r.baseline.route_checks.length === 4 && r.baseline.route_checks.every((c) => c.ok), JSON.stringify(r.baseline.route_checks));
   assert.match(r.identity.commit, /^[0-9a-f]{40}$/); assert.equal(typeof r.identity.dirty, 'boolean');
+  for (const d of ['gamo-studio/sdk', 'gamo-studio/src', 'gamo-studio/bin']) assert.ok(r.identity.dirty_checked.includes(d), `the dirty check covers ${d} (delta N-3): ${r.identity.dirty_checked}`);
   assert.equal(r.release_eligible, r.pass && r.identity.dirty === false);
   // the report: reproducible inputs (suite and route hashes), the host before and after, every measurement
   assert.match(rep.suite_sha256, /^[0-9a-f]{64}$/); assert.match(rep.route.sha256, /^[0-9a-f]{64}$/);

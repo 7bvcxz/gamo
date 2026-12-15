@@ -32,6 +32,33 @@ Also found by the regression of `cedd5414`: T-SCN-CLI asserts the scenario libra
 
 Runs: `step19/run4.log`, 10/10 in one run (load 1.7–2.3).
 
+## Delta re-check (same reviewer, at `33df080d`) — met after listed corrections
+
+Report: `~/Workspace/gamo-studio-artifacts/step19/delta/DELTA.md` (appended below with its SHA-256).
+- **M-1 to M-5:** fixed, against the reviewer's own probes:
+  - its speed mutation fails the cell;
+  - the live phase runs 68 ticks, then none in the 1.5 s pause;
+  - one slow core runs at 0.54–0.56x;
+  - one ulp is found at its exact tick (101, 871, 900), attributed to physics;
+  - an edited adapter makes a run not release-eligible, or another build mid-run;
+  - an unexercised dimension fails the matrix.
+- **Suites, one run each:** unit 185/0; Step 19 integration 2/2.
+- **Two new mediums**, introduced by the corrections, and lows.
+- **Verdict: met after listed non-blocking corrections.**
+
+| Finding | Correction | Test (each fails when its correction is removed: `step19/mutations_delta_fixes.txt`, 7/7) |
+|---|---|---|
+| **N-1** the half-speed floor failed equal rendered cells drawing every iteration under load | `speedProblems`: the floor holds headless and at a capped draw rate; drawing every iteration is measured, not floored (the clock's own speed still catches a change that never happened) | unit T-TS-DELTA |
+| **N-2** a SIGKILLed harness left the low-CPU busy loop running | `startCompetitor`: its own process group, stopped as a group (`stopCompetitor`), watching the pid that started it, at most 30 minutes | unit T-TS-DELTA (its parent SIGKILLed: the loop ends; stopped normally: every process of the tree goes) |
+| N-3 the dirty check ignored Studio's own code | `src/` and `bin/` are checked too | T-TS-MATRIX (the run-level mutation) |
+| N-4 seven checkpoint keys had no dimension | Declared (rng: sparkles; physics: hits, shots, marks; cooldown: dashes_before; scene: hud_refreshes, focus_events); a key no dimension declares **fails the matrix** (`undeclaredKeys`) | unit T-TS-DELTA; T-TS-MATRIX (`why` empty) |
+| N-5 `speed.changes` lost the final step phase | A stepped segment is labelled `step` | T-TS-MATRIX (the run-level mutation) |
+| R3 the save files dropped from the probe comparison went unseen | A unit case: a save that differs at a probe is unequal, attributed to background | unit T-TS-DELTA |
+
+Runs: `step19/run5.log`, 11/11 in one run (load 0.7–4.6). Also: the mutation runner is now in the repository
+(`tools/acceptance/timescale-cells.mjs`). The scratchpad copy was cleared mid-run, which voided two run-level mutations
+once; they were rerun.
+
 ## Appended: the reviewer's report (unedited)
 
 # Independent review — GAMO Studio Step 19 (#215): Time Scale Equivalence Lab and Accelerated Test Matrix
@@ -360,3 +387,188 @@ L-1 through L-9 are documentation and robustness corrections that can go in the 
 MET AFTER LISTED NON-BLOCKING CORRECTIONS
 
 SHA-256 of the report file: `09b03898770faadc33465a39a54dbcb07852514d8e6b02cd97e60bfe67b1ead9` (archive `~/Workspace/gamo-studio-artifacts/step19/review/REVIEW.md`).
+
+## Appended: the delta re-check report (unedited)
+
+# Delta re-check — GAMO Studio Step 19 (#215), review corrections at `33df080d`
+
+- Re-checked: local commit `33df080d` ("Step 19 review corrections"), unpushed, in the same repository. It was checked
+  out detached at `/home/merti/Workspace/gamo-studio-review/step19-delta/wt`, with `node_modules` symlinked.
+- What I checked against: my findings in `../step19/REVIEW.md`, and the Resolution table in
+  `gamo-studio/architecture/REVIEW_STEP19.md`.
+- Isolation:
+  - `GAMO_STUDIO_HOME=…/step19-delta/home` and `GAMO_STUDIO_TEST_TMP=…/step19-delta/tmp`. The probes used
+    `…/probe-home` and `…/probe-home-orphan`.
+  - Nothing was written in `gamo-studio-wt`.
+  - Every probe edit to the review worktree was reverted, and `git status` showed only the `node_modules` symlink each
+    time.
+  - Every busy loop I started was stopped by PID; `loops left: 0` was checked after each probe.
+  - No commit, push, comment or message was made.
+- Host: 16 cores, 58 GB. MemAvailable was 15.0–16.2 GB before every suite. Load is given beside each run.
+- Evidence: `logs/`, `probes/` and `SHA256SUMS`, all in this folder.
+
+## Verdict in one paragraph
+
+All five medium findings are corrected, and each correction holds against my own probes:
+- **M-1:**
+  - A speed change that is never applied now fails the cell, with the clock's own speed named.
+  - The pause is a real live phase: 68 ticks ran, then 0 during the 1.5 s pause.
+  - Removing the live phase fails T-TS-MATRIX.
+- **M-2:** the low-CPU cell is really slow, at 0.54–0.56x, and 0.26x with one more competitor. It stays equal.
+- **M-3:** a one-ulp physics nudge is now found at its exact tick (101, 871, 900) and attributed to physics, including
+  in level 1.
+- **M-4:**
+  - The report names the commit, the dirty paths and every session's build.
+  - An adapter changed mid-run fails the next cell as "another build".
+  - A dirty adapter makes a passing run not release-eligible.
+- **M-5:** an unexercised dimension fails the matrix.
+- **Suites:** unit 185/0 and the Step 19 integration file 2/2, both at load 2.1–2.7.
+
+Two corrections introduced new problems:
+- **N-1:** the speed floor (half the request) fails *equivalence* claims on a loaded host. With 8 busy loops (load 5.1–7.5), every rendered cell that draws every iteration stayed **equal** but was failed: "the speed did not take effect", although the clock confirmed 20x. That makes the advertised rendered-equivalence claim, and T-TS-MATRIX, depend on host load.
+- **N-2:** the M-2 competitor outlives a killed harness. After SIGKILL of the process running the cell, the busy loop kept running at 98.7% of a core, reparented, with no watchdog. The Godot session has its own watchdog.
+
+Neither is a false pass, and both fixes are small.
+
+## Commands run
+
+| What | Command (cwd `wt/gamo-studio`, env as above) | Result | Log |
+|---|---|---|---|
+| Unit, everything | `node --test --test-reporter=spec --test-concurrency=1 "tests/unit/**/*.test.mjs"` | **185/0**, 122 s, load 3.12 → 2.68 | `logs/unit_all.log` |
+| Integration, Step 19 | `GAMO_STUDIO_KEEP_TMP=1 node --test --test-reporter=spec --test-concurrency=1 --test-timeout=3000000 tests/integration/timescale19.test.mjs` | **2/2**, 333 s, load 2.47 → 2.13 | `logs/integration_run1.log`, `logs/integration_run1.report.json` |
+| T-SCN-CLI (the regression's list fix) | `node --test --test-concurrency=1 --test-name-pattern=T-SCN-CLI tests/integration/scenario18.test.mjs` | 1/1 | `logs/scn-cli.log` |
+| T-TS-MATRIX under one mutation | `probes/mut-integration.sh pause2 files` (applies `probes/mutate.py <m>`, runs T-TS-MATRIX, restores) | pause2: **fails (caught)**; files: **passes (not caught)** | `logs/mut-{pause2,files}-integration.log` |
+| Unit under the files mutation | `node --test --test-concurrency=1 tests/unit/timescale19.test.mjs` | 8/8 pass (not caught) | `logs/mut-files-unit.log` |
+| Probes (an in-process `Gateway`, fixture ceiling) | `node probes/run-suite.mjs <wt/gamo-studio> <probe-home> <suite.json> <out.json> [cells] [faults]` | below | `logs/probe-*.{log,json}`, `logs/mut-speed-transitions.*` |
+| Core-function probes | `node probes/unit-probes.mjs <wt/gamo-studio> <out.json>` | below | `logs/unit-probes.{log,json}` |
+| Host-load, orphan and mid-run identity probes | `probes/rendered-load.sh 8`, `probes/orphan.sh`, `probes/identity-midrun.sh` | below | `logs/probe-rendered-load8.*`, `logs/probe-orphan.log`, `logs/probe-identity-midrun.*` |
+
+Measured in the clean integration run:
+
+| Cell | Effective speed | Notes |
+|---|---|---|
+| h-1x | 0.999 | |
+| h-10x | 9.971 | |
+| h-20x | 19.893 | 11.447x with the hold counted in |
+| h-max | 54.8 | |
+| h-overload | 5.011 | |
+| h-lowcpu | **0.553** | the competitor's PID is recorded |
+| h-save-resume | 13.237 | |
+| r-20x (60 Hz) | 19.865 | |
+| r-20x-every | 13.417 | |
+| r-20x-fps | 14.942 | frames per tick: 1.003 drawing every iteration, 0.05 at 60 Hz, 0.007 at 10 Hz |
+| r-visual | 12.413 | 10 distinct pictures |
+| w-20x | 0.997 | |
+
+The rest of the clean run:
+- **h-transitions:** 2.444x overall. The clock's speed matched every segment, and the live phase ran 68 ticks in 227 ms with 0 ticks during the pause.
+- **Faults:** all caught. The skipped tick is found at 500. The RNG fault is attributed to rng and to `unattributed`.
+- **Route checks:** 4 of 4 hold.
+- **Identity:** commit `33df080d`, `dirty` false, `release_eligible` true.
+- **Margin to the new speed floor:** the closest segment was r-visual 360→430 at 10.65x, 1.065 times the floor of 10x, at load 2.
+
+## The original findings, re-checked
+
+| Finding | Correction verified? | Evidence |
+|---|---|---|
+| **M-1** the program unverified; the pause a no-op | **Yes** | **Speed mutation**, on the transitions probe: `pass` false, cell violations "the clock ran at speed 1, not 20" and "measured 0.976x for 20x: the speed did not take effect", and the claim fails (`logs/mut-speed-transitions.log`). **pause2**, the live phase removed: T-TS-MATRIX **fails** (`logs/mut-pause2-integration.log`). That is the test's own check, not the harness's verdict; the harness has no way to see that a `pause_ms` step was skipped. **Clean run:** segment `clock_speed` matches every program speed; the live phase ran 68 ticks, then 0 ticks in the 1.5 s pause; r-20x-fps frames per tick show the draw-rate changes. New risk: **N-1**. |
+| **M-2** low CPU not slow | **Yes** | **Harness competitor:** 0.553x in the matrix and 0.543x in the probe (against 19.90x unpinned); still equal; competitor stopped after the cell (`logs/probe-lowcpu-plain.log`). **Plus 2 of my loops at nice 19:** 0.557x. **Plus 1 of mine at nice 0:** 0.264x. All equal (`logs/probe-lowcpu-{contended,starved}.log`). New risk: **N-2**. |
+| **M-3** per-tick physics at 1e-4; probe differences unattributed | **Yes** | **Nudge probe** (`logs/probe-nudge.log`, exact diff in `logs/probe-nudge.diff`): a one-ulp nudge before tick 101 is found at **101** by `values` in `diagnostic.float_fingerprint`, attributed to physics (it was 313 at `cedd5414`); before 871 it is found at **871** (before only at probe 900, unattributed); before 900 at **900**; the 1e-3 positive control at 101 by the hash. **Unit probe:** the physics keys at a probe are now attributed to physics. Low residual: **N-4**. |
+| **M-4** no identity in the report | **Yes, for the game, adapter and SDK** | **Adapter edited before the run:** `dirty` true, `dirty_paths` `[".../reference/adapter/adapter.gd"]`, `release_eligible` false although `pass` is true (`logs/probe-nudge.json`). **Adapter edited mid-run:** the next cell fails with "another build: adapter_script_sha256 b8bbf0bc… (baseline e7d61ee9…)" and the claim fails (`logs/probe-identity-midrun.log`). Low residual: **N-3**, the Studio's own `src/` is not in the dirty check. |
+| **M-5** `exercised` not gating | **Yes** | The `focus` dimension never moves: `pass` false, why "dimension focus was never exercised by the route: its equality proves nothing" (`logs/probe-faultctl.log`). |
+| L-1 holds | Yes | `effective_including_holds` reported (h-20x 11.447x); the claims say "outside holds". |
+| L-2 documentation; duplicate ticks | Yes, mostly | Duplicates are counted and fail (`droppedTicks(...).duplicates` 1 in my unit probe). `SCHEDULER.md` and `TESTS.md` are corrected, and event `seq` is now stated as not compared. Residuals: **N-4**, **N-5**. |
+| L-3 the visual phase's pictures | Yes | `distinct_pictures` 10 is asserted. Comparison with a reference picture is stated as not built. |
+| L-4 what the faults detect | Stated | The fault probe still catches both faults against a same-speed stepped repetition (timer at 437, RNG at 60), as §4 now says. |
+| L-5 the route's own checks | Yes | `route_checks` 4/4 in the report, and they gate the verdict. |
+| L-6 load per cell | Yes | `load.start` and `load.end` on every cell. |
+| L-7 swallowed error; cancellation | Yes | The `overrun: 'degrade'` call no longer swallows errors; the run is cancellable between plays. |
+| L-8, L-9 | Stated | TIME_EQUIVALENCE §3, §5–§7, and the h-max `why`. |
+| R3 (my mutation table): the save files dropped from the probe comparison | **Not addressed** | Still not caught: unit 8/8 and T-TS-MATRIX pass with the `files` mutation (`logs/mut-files-{unit,integration}.log`). This was a table entry, not a listed finding. Low (L-R3 below). |
+
+## Regressions and new findings
+
+### Medium
+
+**N-1 — The new speed floor fails equivalence claims on a loaded host, though the cells are equal and the clock
+confirms the speed.**
+
+What happens:
+- `conform()` fails a cell when a native segment of at least 30 unloaded ticks measures less than half its request.
+- That applies to every rendered segment drawing every iteration. Those segments are host-bound by design; TIME_EQUIVALENCE §6 calls them a limitation.
+- r-20x-every, r-20x-fps and r-visual all sit in the **advertised** claim "exact equivalence on native rendered".
+
+Reproduction:
+- **Command:** `probes/rendered-load.sh 8`, which adds 8 normal-priority busy loops, unpinned, stopped afterwards.
+- **Load:** 3.8 at the start, 5.1–7.5 during the cells.
+- **Result:**
+  - All 4 rendered cells were **equal**.
+  - The clock reported speed 20 in every segment, so `clock_speed` matched.
+  - r-20x-every, r-20x-fps and r-visual still failed. Their violations read "measured 6.231x … 9.395x for 20x: the speed did not take effect".
+  - The claim fails, and `pass` is false (`logs/probe-rendered-load8.log`).
+- **No synthetic load needed:** at `cedd5414` under my natural load of 3–5, r-visual 360→430 measured 9.21x and r-20x-fps 900→1210 measured 7.70x (`../step19/logs/integration_run1.report.json`). Both are below today's floor.
+- **Margin at load 2:** in today's clean run, the closest segment was 10.65x.
+- So T-TS-MATRIX, which asserts `violations: []` for every cell, now fails for host reasons at moderate load.
+
+Fix:
+- The `clock_speed` check already catches a program that did not happen (W1, and my speed mutation).
+- Keep the speed floor for headless segments, or for segments drawing at a capped rate (`frames_per_tick` well below 1).
+- For host-bound segments drawing every iteration, drop the floor or turn it into a reported measurement rather than a cell violation.
+- Or base the floor on the cell's own calibration, not the request.
+- Add a test that a loaded but equal rendered cell keeps its equivalence claim.
+
+**N-2 — The low-CPU competitor survives the death of the harness, at 100% of a core, with nothing to stop it.**
+
+What happens:
+- `lowCpu()` spawns `taskset -c 15 sh -c 'while :; do :; done'` without a lifetime bound.
+- It is killed only in `playRoute`'s `finally` block.
+
+Reproduction (`probes/orphan.sh`, `logs/probe-orphan.log`):
+- SIGKILL the node process running h-lowcpu, two seconds into the cell. That is what an OOM kill does, and this host has had memory-exhaustion incidents.
+- Afterwards, `sh -c while :; do :; done` (pid 2965183) kept running at **98.7% CPU**, reparented to the user manager.
+- The Godot session (pid 2965085) also remained, but its runner has a link watchdog and quits without the gateway. The competitor has none.
+- I stopped both by PID; 0 processes were left.
+- On the normal path, the competitor is stopped: 0 loops were left after each of my 3 low-CPU probes.
+
+Fix — any one of these:
+- give the loop a parent-death or lifetime check, for example `sh -c 'p=$PPID; while kill -0 $p 2>/dev/null; do :; done'`, or wrap it in `timeout` with the cell's budget;
+- record the competitor in the host lease, the way heavy jobs `track()` their child, so `reapHostLease` stops it;
+- put it in a scope that is torn down with the session.
+
+### Low
+
+- **N-3 — `release_eligible` ignores the Studio's own code.**
+  - `checkoutDirty` checks only `reference/sandbox`, `reference/adapter` and `sdk`.
+  - With `src/core/timescale.mjs` modified so the save files are no longer compared, a passing run reports `dirty` false and **`release_eligible` true** (`logs/probe-harness-dirty.log`).
+  - This matches the document's wording ("the game, its adapter and the SDK"), but the comparison code decides the release too.
+  - Fix: add `gamo-studio/src` (and `bin`) to the paths checked.
+- **N-4 — Seven checkpoint keys belong to no dimension.**
+  - The keys: `game.hud_refreshes`, `game.dashes_before`, `game.sparkles`, `game.focus_events`, `game.hits`, `game.shots` and `game.marks` (`logs/unit-probes.log`, D-U1).
+  - TIME_EQUIVALENCE §2 says "Every key belongs to a dimension".
+  - They are not dropped; they show as `unattributed`. That already happens in the clean run's RNG fault (`game.sparkles`).
+  - Cooldown has no `whole` key, so a cooldown difference seen only at a probe is attributed to physics (via `game.player`).
+  - Fix: add `game.sparkles` to rng, `game.hits` and `game.shots` to physics, and `game.dashes_before` to cooldown; or reword §2.
+- **N-5 — `speed.changes` now reads the clock's speed, which stays "20" in step mode.**
+  - So h-transitions' changes end at `["…","20"]` and no longer show the final `step` phase.
+  - The segment's `clock_mode` shows it.
+  - Fix: use `step` when `clock_mode` is step.
+- **L-R3 — Dropping the save files from the probe comparison is still caught by no test.**
+  - Unit 8/8 and T-TS-MATRIX pass with that mutation.
+  - Fix: a T-TS-COMPARE case where only `files` differ at a probe, expecting unequal and `background`.
+
+## Did anything regress?
+
+Yes, two things, both introduced by the corrections:
+- **N-1:** a passing, equal rendered matrix can now fail on host load.
+- **N-2:** an unbounded busy loop can be orphaned.
+
+Nothing else regressed:
+- the clean matrix passes;
+- the faults are still caught with their dimensions;
+- the speeds match the earlier runs (h-20x 19.89x, h-10x 9.97x, r-20x 19.87x);
+- unit 185/0;
+- T-SCN-CLI passes with the scenario list updated.
+
+MET AFTER LISTED NON-BLOCKING CORRECTIONS
+
+SHA-256 of the report file: `f4346825beae8865eb966c231722e0f0d46971c98bd1f710146e2a9eeff44d73` (archive `~/Workspace/gamo-studio-artifacts/step19/delta/DELTA.md`).

@@ -114,3 +114,10 @@ requirement comes from the roadmap's contract and the history only supports part
   next full regression. **Rule:** a change that adds to a library, a manifest or a registry runs the whole suite of
   every feature that reads it, not only the new feature's tests (`grep -rl` the directory or the list's name in
   `tests/`).
+
+- **2026-12-15: a process started under `timeout` cannot be SIGKILLed through `timeout`.** Step 19's low-CPU
+  competitor ran `taskset … timeout … sh -c '<loop>'`. Killing the returned pid stops `timeout`, which cannot pass a
+  SIGKILL on, so the loop would have run until its watch noticed. The first version had no watch at all: a SIGKILLed
+  harness left the loop at 98.7% of a core (delta N-2). **Rule:** a helper process Studio starts runs in its own
+  process group, is stopped as a group, watches the pid that started it, and has a hard lifetime. A test kills the
+  parent and checks that the whole tree is gone.

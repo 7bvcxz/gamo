@@ -20,7 +20,7 @@ import { studioHome } from '../../workspace/home.mjs';
 import { sessionPort } from '../../core/sessionargs.mjs';
 import { takeArgs } from '../../core/snapshots.mjs';
 import { scenarioProblems } from '../../core/scenarios.mjs';
-import { suiteProblems, dimensionPaths, exercised, droppedTicks, releaseVerdicts, hostContext, procStats, processTree, compareCell, identityProblems, matrixVerdict } from '../../core/timescale.mjs';
+import { suiteProblems, dimensionPaths, exercised, droppedTicks, releaseVerdicts, hostContext, procStats, processTree, compareCell, identityProblems, matrixVerdict, undeclaredKeys, speedProblems } from '../../core/timescale.mjs';
 import { checkAssertions } from '../../core/scenarios.mjs';
 import { spawn } from 'node:child_process';
 
@@ -89,7 +89,7 @@ function loadSuite(ctx, project, id) {
  */
 function lowCpu(pid, competitors) {
   const core = String(os.cpus().length - 1); let ok = 0; let threads = 0; const failed = []; const pinned = [];
-  const busy = spawn('taskset', ['-c', core, 'sh', '-c', 'while :; do :; done'], { stdio: 'ignore' }); competitors.push(busy);
+  const busy = startCompetitor(core); competitors.push(busy);
   for (const p of processTree(pid)) {
     const t = spawnSync('taskset', ['-a', '-p', '-c', core, String(p)], { encoding: 'utf8' }); if (t.status !== 0) failed.push(`taskset ${p}: ${(t.stderr || 'failed').trim()}`);
     let tids = []; try { tids = fs.readdirSync(`/proc/${p}/task`); } catch {}
@@ -135,11 +135,7 @@ async function playRoute(ctx, port, project, { cell, route, probes, paths, entri
       if (after.mode && after.mode !== mode) v(`the clock was in ${after.mode}, not ${mode}`);
       if (mode === 'engine-fixed-step' && after.speed && after.speed !== String(speed)) v(`the clock ran at speed ${after.speed}, not ${speed}`);
       if (drawHz !== null && after.draw_hz !== null && after.draw_hz !== drawHz) v(`the clock drew at ${after.draw_hz} Hz, not ${drawHz}`);
-      const s = Number(speed);
-      if (mode === 'engine-fixed-step' && Number.isFinite(s) && seg.ticks >= 30 && seg.effective_speed !== null && !loaded && !cell.cpu) {
-        if (seg.effective_speed > s * 1.25) v(`measured ${seg.effective_speed}x for ${s}x: faster than asked`);
-        if (runtime !== 'web' && seg.effective_speed < s * 0.5) v(`measured ${seg.effective_speed}x for ${s}x: the speed did not take effect`);
-      }
+      for (const d of speedProblems({ runtime, drawHz, mode, speed, effective: seg.effective_speed, ticks: seg.ticks, loaded, cpuLimited: !!cell.cpu })) v(d);
     };
     if (mode === 'engine-fixed-step' || cell.draw_hz !== undefined) await call(ctx, 'time.set', { session: sid, ...(mode === 'engine-fixed-step' ? { mode, speed } : {}), ...(cell.draw_hz !== undefined ? { draw_hz: cell.draw_hz } : {}) });
     const steps = [...(cell.program ?? [])];
@@ -248,7 +244,7 @@ async function playRoute(ctx, port, project, { cell, route, probes, paths, entri
     out.end_state_hash = out.probes.at(-1)?.state_hash ?? null;
     out.process = processCost(stats);
   } finally {
-    for (const c of competitors) { try { c.kill('SIGKILL'); } catch { /* already gone */ } }
+    for (const c of competitors) stopCompetitor(c);
     for (const s of out.sessions) await port.stop(s).catch(() => {});
     out.load.end = os.loadavg().map((x) => Number(x.toFixed(2)));
   }
@@ -271,10 +267,26 @@ function clockOf(c) {
   return { tick, rate, running_ms: running, held_ms: Number(c.wall?.held_ms ?? 0), held_ticks: Number(c.held?.ticks_while_held ?? 0),
     frames: c.render?.frames_drawn !== undefined ? Number(c.render.frames_drawn) : null, mode: c.mode ?? null, speed: c.speed !== undefined ? String(c.speed) : null, draw_hz: c.render?.draw_hz ?? null, paused: c.paused ?? null };
 }
+/**
+ * A normal-priority busy loop on one core, for the low-CPU cell. It ends by itself when the process that started it dies
+ * (it checks every iteration) and after 30 minutes at most, so a harness killed mid-cell leaves nothing running
+ * (delta N-2: a SIGKILLed harness left the loop at 98.7% of a core).
+ */
+export function startCompetitor(core) {
+  // its own process group, so stopping it stops the loop too (`timeout` cannot pass a SIGKILL on to its child)
+  return spawn('taskset', ['-c', String(core), 'timeout', '1800', 'sh', '-c', 'while kill -0 "$GAMO_STUDIO_WATCH" 2>/dev/null; do :; done'],
+    { stdio: 'ignore', detached: true, env: { ...process.env, GAMO_STUDIO_WATCH: String(process.pid) } });
+}
+/** Stop a competitor and everything it started (its process group). */
+export function stopCompetitor(c) {
+  try { process.kill(-c.pid, 'SIGKILL'); } catch { try { c.kill('SIGKILL'); } catch { /* already gone */ } }
+}
+
 /** Uncommitted changes in what a run plays: the game's folder, its adapter and the Studio SDK (a dirty run decides no release). */
 function checkoutDirty(ctx, project) {
   const { p, a } = projectOf(ctx, project); const repo = ctx.repo ?? REPO_ROOT;
-  const dirs = [path.join(repo, p.path), a.dir, path.join(STUDIO_ROOT, 'sdk')].map((d) => path.relative(repo, d)).filter((d, i, all) => d && all.indexOf(d) === i);
+  // and Studio's own code: a matrix judged by modified comparison code decides nothing either (delta N-3)
+  const dirs = [path.join(repo, p.path), a.dir, path.join(STUDIO_ROOT, 'sdk'), path.join(STUDIO_ROOT, 'src'), path.join(STUDIO_ROOT, 'bin')].map((d) => path.relative(repo, d)).filter((d, i, all) => d && all.indexOf(d) === i);
   const r = spawnSync('git', ['-C', repo, 'status', '--porcelain', '--', ...dirs], { encoding: 'utf8' });
   if (r.status !== 0) return { dirty: null, why: (r.stderr || 'git status failed').trim(), paths: [] };
   const lines = r.stdout.split('\n').filter(Boolean);
@@ -309,7 +321,7 @@ function speedOf(segments, cell) {
   const stepped = segments.filter((s) => s.speed === 'step' && s.ticks > 0); const sTicks = stepped.reduce((n, s) => n + s.ticks, 0); const sMs = stepped.reduce((n, s) => n + s.wall_ms, 0);
   // with the holds (a level load) counted in, as a player waiting at a loading screen would see it (review L-1)
   const heldS = timed.reduce((n, s) => n + (s.held_ms ?? 0) / 1000, 0); const inc = ticks ? ticks / (weighted / 1 + heldS * 60) : null;
-  return { requested: cell.mode === 'step' ? 'step' : (cell.speed ?? '1'), changes: segments.map((s) => s.clock_speed ?? s.speed).filter((x, i, a) => i === 0 || x !== a[i - 1]),
+  return { requested: cell.mode === 'step' ? 'step' : (cell.speed ?? '1'), changes: segments.map((s) => (s.mode === 'step' ? 'step' : s.clock_speed ?? s.speed)).filter((x, i, a) => i === 0 || x !== a[i - 1]),
     effective: ticks ? Number((ticks / weighted).toFixed(3)) : null, effective_including_holds: inc ? Number(inc.toFixed(3)) : null, effective_over_ticks: ticks,
     stepped_ticks_per_s: sTicks && sMs ? Math.round((sTicks * 1000) / sMs) : null };
 }
@@ -363,6 +375,8 @@ export function register(reg) {
     const baseOk = !base.ticks.dropped && !base.ticks.duplicates && base.ticks.game_tick_matches && base.violations.length === 0;
     const ex = exercised(suite.dimensions, { ticks: base.recording.ticks, events: base.recording.events, probes: base.probes });
     // the route's own checks, on the baseline: a route that stopped reaching what it is for would still be equal everywhere (review L-5)
+    // every key of the baseline's whole state belongs to a dimension (delta N-4)
+    const undeclared = [...new Set(base.probes.flatMap((pr) => undeclaredKeys(suite.dimensions, pr.body)))];
     const routeChecks = checkAssertions(route.doc.assertions ?? [], { state: base.end_state ?? {}, events: base.recording.events, entities: {}, files: {} }).map((c) => ({ ok: c.ok, detail: c.detail }));
     const baseId = base.identities[0];
     const results = [];
@@ -399,7 +413,7 @@ export function register(reg) {
       faultResults.push(fr);
     }
     const release = releaseVerdicts(suite.release, results);
-    const verdict = matrixVerdict({ baseOk, routeChecks, exercisedBy: ex, cells: results, faults: faultResults, release }); const pass = verdict.pass;
+    const verdict = matrixVerdict({ baseOk, routeChecks, exercisedBy: ex, cells: results, faults: faultResults, release, undeclared }); const pass = verdict.pass;
     // what was tested: the commit, whether uncommitted files were in it, every session's build (review M-4). A dirty run
     // decides nothing for a release: its claims are reported, not eligible
     const dirt = checkoutDirty(ctx, inp.project);

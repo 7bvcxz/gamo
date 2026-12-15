@@ -110,12 +110,35 @@ export function identityProblems(base, cell) {
 }
 
 /**
+ * Whether a segment's measured speed fits what it asked (review M-1): never more than 1.25 times the request; and, where
+ * the speed is the host's to give (headless, or rendered with a capped draw rate), at least half of it. Drawing every
+ * iteration is bound by the host's renderer and is measured, not floored (delta N-1: false failures under load). Short,
+ * loaded or CPU-limited segments, and `max` and step, are measured only.
+ */
+export function speedProblems({ runtime, drawHz = null, mode, speed, effective, ticks, loaded = false, cpuLimited = false }) {
+  const s = Number(speed); const out = [];
+  if (mode !== 'engine-fixed-step' || !Number.isFinite(s) || ticks < 30 || effective === null || effective === undefined || loaded || cpuLimited) return out;
+  if (effective > s * 1.25) out.push(`measured ${effective}x for ${s}x: faster than asked`);
+  const floored = runtime === 'native-headless' || (runtime === 'native-rendered' && drawHz !== null && drawHz > 0);
+  if (floored && effective < s * 0.5) out.push(`measured ${effective}x for ${s}x: the speed did not take effect`);
+  return out;
+}
+
+/** The whole-state keys of a probe body (game.*, the runner's queue, files) that no dimension declares (delta N-4). */
+export function undeclaredKeys(dims, body) {
+  const declared = Object.values(dims).flatMap((d) => d.whole ?? []);
+  const keys = [...Object.keys(body?.game ?? {}).filter((k) => k !== 'wall').map((k) => `game.${k}`), 'runner.pending_inputs', ...(body?.files ? ['files'] : [])];
+  return keys.filter((k) => !declared.some((w) => k === w || k.startsWith(`${w}.`) || w.startsWith(`${k}.`)));
+}
+
+/**
  * The matrix's verdict (Step 19 review M-5: an unexercised dimension did not fail it): the baseline whole and its route's
  * own checks holding, every declared dimension exercised, every cell passing (equal, and run as its program says), every
  * fault caught, every advertised claim holding. Returns {pass, why}.
  */
-export function matrixVerdict({ baseOk = true, routeChecks = [], exercisedBy = {}, cells = [], faults = [], release = [] }) {
+export function matrixVerdict({ baseOk = true, routeChecks = [], exercisedBy = {}, cells = [], faults = [], release = [], undeclared = [] }) {
   const why = [];
+  for (const k of undeclared) why.push(`whole-state key ${k} belongs to no dimension: declare it, so a difference in it is attributed`);
   if (!baseOk) why.push('the baseline is not whole (a tick dropped or duplicated, or the game\'s tick behind)');
   for (const c of routeChecks.filter((x) => !x.ok)) why.push(`the route's own check fails: ${c.detail}`);
   for (const [d, e] of Object.entries(exercisedBy)) if (!e.exercised) why.push(`dimension ${d} was never exercised by the route: its equality proves nothing`);

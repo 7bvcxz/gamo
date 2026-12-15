@@ -43,7 +43,7 @@ tick-indexed entries, as a replay is), records its own play, and is compared:
 | Physics at every tick | the projection snaps positions to 1e-4 for the hash, so physics also records `diagnostic.float_fingerprint`: the bits of every position and velocity, every tick. One ulp is found at its tick (review M-3) | bit-exact |
 | Inputs | the applied inputs in order (tick, kind, action) | exact |
 | Events and their order | every event as (tick, kind, data), in order. The sequence numbers only number events and are not compared | exact |
-| The whole state at each probe | the game's checkpoint section (the RNG state, the event ring, the restore-only fields), the runner's queue of pending inputs (in order; the sequence numbers only order them), and the game's save files. Every key belongs to a dimension; a difference in a key no dimension declares is reported as `unattributed`, never dropped | exact (numbers to 12 significant digits; positions bit-exact by the fingerprint) |
+| The whole state at each probe | the game's checkpoint section (the RNG state, the event ring, the restore-only fields), the runner's queue of pending inputs (in order; the sequence numbers only order them), and the game's save files. Every key belongs to a dimension: a key of the baseline's whole state that no dimension declares fails the matrix (delta N-4), and a difference in such a key is reported as `unattributed`, never dropped | exact (numbers to 12 significant digits; positions bit-exact by the fingerprint) |
 | The presentation at each probe | the dimensions' presentation paths (the beacon's frame and place, the notice's life) | exact |
 | Ticks | every tick from 1 to the end recorded exactly once (none dropped, none duplicated), and the game's own tick at the end equal to the scheduler's | exact |
 | The build | every session of a cell ran the baseline's source tree, Studio SDK, adapter and engine version (and, between native sessions, engine binary) | exact |
@@ -78,7 +78,7 @@ The reference matrix (`reference/adapter/timescale/reference-matrix.json`):
 | `h-max` | as fast as the engine runs while the matrix records every tick. The recording is most of the cost: about 60x with it, 720–758x without (review L-9) |
 | `h-transitions` | 1x → 20x at 300 → 10x at 590 (a dash at 600 and the autosave in between) → a **live phase** at 602 (the clock runs freely at 1x, is switched to 10x while running, then the pause lands on the running clock and holds for 1.5 s) → 1x at 800 → 20x at 860 → step at 1,000 |
 | `h-overload` | 20x with 25 ms of seeded load per tick from 400 to 520 (at most 40 ticks a second): the scheduler degrades and drops nothing |
-| `h-lowcpu` | 20x with the session's processes pinned to one core at the lowest priority (`taskset`, `renice` on every thread), sharing it with a normal-priority busy process the harness starts and stops: measurably slower (0.56x in a check), still equal |
+| `h-lowcpu` | 20x with the session's processes pinned to one core at the lowest priority (`taskset`, `renice` on every thread), sharing it with a normal-priority busy process the harness starts and stops: measurably slower (0.55x), still equal. The busy process is its own process group, stopped as a group, ends by itself when the harness's process dies, and lasts 30 minutes at most (delta N-2) |
 | `h-save-resume` | 20x, a checkpoint saved at 600, the session stopped, a new **rendered** session restored from it at 10x |
 | `r-1x` | rendered (640×360, Xvfb) at 1x |
 | `r-20x` | rendered at 20x drawing at 60 Hz (the display's rate): every tick simulated, a frame every 1/60 s |
@@ -92,7 +92,9 @@ and resume, a visual phase. **What the program asked is checked against the cloc
 variables (review M-1).
 - Every segment records the clock's own mode, speed, draw rate and frames drawn.
 - A segment whose clock is not what the program says fails the cell. So does one whose measured speed is more than
-  1.25 times its request, or (native, unloaded, at least 30 ticks) less than half of it.
+  1.25 times its request, or less than half of it where the speed is the host's to give: headless, or rendered at a
+  capped draw rate (unloaded, at least 30 ticks). Drawing every iteration is bound by the host's renderer: measured,
+  not floored (delta N-1: under load the floor failed equal cells whose clock was at 20x).
 - The live phase must run ticks, and no tick may run during its pause.
 - The load (`load_ms`) is the runner's pacing control. It changes wall time only, so its entries are named in the
   report and left out of the compared input log.
@@ -148,7 +150,8 @@ The report also records:
 - the CPU pinning and its competitor, and the load entries left out;
 - the host before and after (CPU model, cores, load, memory available, platform, Node);
 - the suite's and the route's SHA-256;
-- the repository commit, and whether the game, its adapter or the SDK had uncommitted changes (and which).
+- the repository commit, and whether the game, its adapter, the SDK or Studio's own code (`src/`, `bin/`) had
+  uncommitted changes, and which (delta N-3).
 
 **Never assumed:**
 - A speed claim reads only the measured effective speed. A cell with none fails a claim that needs one.

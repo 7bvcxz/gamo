@@ -17,7 +17,8 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
   - Two pages are generated from the repository:
     - the lessons index: all 70 catalogued cases of `audit/defect-history.md`, with the Studio requirement and owning
       Step from `LESSONS.md`;
-    - the command index: 120 commands, from the registry-generated `COMMANDS.md`.
+    - the command index: 119 commands, from the registry-generated `COMMANDS.md` (first written here and in the
+      commit as 120: corrected after the review).
   - The roadmap page publishes `ROADMAP.md` as it is.
   - `Markdown.jsx` gained links (hash, site, external; anything else is text). `DocShell` now follows `hashchange`,
     so back and forward work on every doc site. START, REFERENCE, the per-game docs and LINKS are unchanged.
@@ -36,7 +37,18 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
   - every game export folder in `docs/` unchanged, the same file counts and bytes (`step11s/docs_games_*.txt`).
 - Found, not changed (another game's content): two existing Pages chunks from Motorio's design and decision
   documents (commit `69bc4060`) show a `~/Workspace/download/…` path.
-- Next: independent review; push; check the public sites live.
+- Pushed in `187896ce`; both public sites served the groups by 22:20 UTC. The browser check passed 27/27 on
+  `gam0.vercel.app` and 27/27 on `7bvcxz.github.io/gamo` (`step11s/live-*`).
+- Independent review (`architecture/REVIEW_STEP11s.md`): met after listed corrections. All four mediums and the lows
+  are corrected:
+  - the phone shows the chosen page;
+  - linked pages that lead out of the folder are refused;
+  - the authoring guide works as written: comments, links inside code;
+  - no overclaims;
+  - front-matter edge cases, wider redaction, the 13 counter-examples, a safe link rule;
+  - the tests clean up and run with every build;
+  - a stronger browser check: 25 checks, every page, all nine game doc sites.
+  Verified: web tests 9/9, the Vercel build's browser check 25/25 (`step11s/vercel2`).
 
 ## Step 19 — Time equivalence lab and the accelerated test matrix (#215) — 2026-12-15
 
@@ -96,7 +108,12 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
   - **Identity:** each cell's build identity is checked, and the dirty paths are reported.
   - **Exercised gate:** an unexercised dimension fails the matrix, and so do the route's own checks.
 - The regression of `cedd5414` found T-SCN-CLI failing on the library's exact list (the new route); fixed.
-- Next: the delta re-check; the regression of the corrected HEAD (which also closes Steps 16 and 18).
+- Delta re-check: met after listed corrections. Two mediums came from the corrections, both now fixed:
+  - N-1: the speed floor failed rendered cells drawing every iteration under load;
+  - N-2: a killed harness left its busy loop running.
+  The lows are fixed too: N-3 (dirty check), N-4 (keys, now gating), N-5 (step label) and R3 (save files). Each fix
+  was removed in turn and caught, 7/7 (`step19/mutations_delta_fixes.txt`). `run5.log` 11/11 in one run.
+- Next: the regression of the corrected HEAD, push, close.
 
 ## Independent reviews closed: Steps 12–18 — 2026-12-15
 

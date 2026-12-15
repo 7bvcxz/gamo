@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { STUDIO_ROOT } from '../../src/core/paths.mjs';
-import { suiteProblems, dimensionPaths, attribute, exercised, droppedTicks, releaseVerdicts, identityProblems, matrixVerdict, compareCell } from '../../src/core/timescale.mjs';
+import { suiteProblems, dimensionPaths, attribute, exercised, droppedTicks, releaseVerdicts, identityProblems, matrixVerdict, compareCell, undeclaredKeys, speedProblems } from '../../src/core/timescale.mjs';
 
 const SUITE = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'reference', 'adapter', 'timescale', 'reference-matrix.json'), 'utf8'));
 const ROUTE = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'reference', 'adapter', 'scenarios', 'equivalence-route.json'), 'utf8'));
@@ -129,4 +129,36 @@ test('T-TS-REVIEW (Step 19 review M-3, M-4, M-5, M-1): a one-ulp difference the 
   assert.equal(matrixVerdict({ ...good, cells: [{ id: 'c', pass: false, equal: true, violations: [{ detail: 'the clock ran at 1, not 20' }] }] }).pass, false);
   const v = releaseVerdicts([{ capability: 'speed changes', cells: ['t'], advertised: true }], [{ id: 't', equal: true, ticks: { dropped: 0 }, violations: [{ detail: 'segment 300-590: the clock ran at speed 1, not 20' }] }]);
   assert.deepEqual([v[0].verdict, /not 20/.test(v[0].why[0])], ['fail', true], 'a claim of a program that did not happen fails');
+});
+
+test('T-TS-DELTA (Step 19 delta N-1, N-2, N-4, R3): the speed floor holds headless and at a capped draw rate, not when drawing every iteration; an undeclared whole-state key fails the matrix; a save file that differs at a probe is unequal, attributed to background; the low-CPU competitor dies with the process that started it', async () => {
+  const seg = { mode: 'engine-fixed-step', speed: '20', effective: 7.7, ticks: 300 };
+  assert.match(speedProblems({ ...seg, runtime: 'native-headless' }).join(' '), /did not take effect/);
+  assert.match(speedProblems({ ...seg, runtime: 'native-rendered', drawHz: 60 }).join(' '), /did not take effect/);
+  assert.deepEqual(speedProblems({ ...seg, runtime: 'native-rendered', drawHz: 0 }), [], 'drawing every iteration under load: measured, not failed');
+  assert.deepEqual(speedProblems({ ...seg, runtime: 'web' }), []);
+  assert.match(speedProblems({ ...seg, runtime: 'native-rendered', drawHz: 0, effective: 26 }).join(' '), /faster than asked/);
+  assert.deepEqual(speedProblems({ ...seg, runtime: 'native-headless', loaded: true }), [], 'a seeded load is a measured slowdown');
+  assert.deepEqual(undeclaredKeys({ a: { whole: ['game.x', 'runner.pending_inputs'] } }, { game: { x: 1, y: 2, wall: {} }, runner: {}, files: null }), ['game.y']);
+  assert.match(matrixVerdict({ undeclared: ['game.y'] }).why.join(' '), /game\.y belongs to no dimension/);
+  const suite = { dimensions: SUITE.dimensions };
+  const run = (save) => ({ recording: { ticks: [{ tick: '1', hash: 'a', fields: {} }], inputs: [], events: [], end_tick: '1', start_tick: '0' },
+    probes: [{ tick: 1, state_hash: 'x', body: { game: {}, runner: { pending_inputs: [] }, files: { 'user://autosave.json': save } }, presentation: {} }], ticks: { dropped: 0, duplicates: 0, game_tick_matches: true } });
+  const f = compareCell(suite, run('{"tick":600}'), run('{"tick":601}'));
+  assert.deepEqual([f.equal, f.dimensions.includes('background')], [false, true], 'the save files are compared at the probes');
+  // the competitor: a child process starts one and is SIGKILLed; the loop ends by itself
+  const { spawn } = await import('node:child_process');
+  const mod = new URL('../../src/features/timescale/commands.mjs', import.meta.url).href;
+  const child = spawn(process.execPath, ['--input-type=module', '-e', `const m = await import(${JSON.stringify(mod)}); const c = m.startCompetitor(0); console.log(c.pid); setInterval(() => {}, 1000);`], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const pid = await new Promise((res) => child.stdout.once('data', (b) => res(Number(String(b).trim()))));
+  assert.ok(pid > 0); const alive = (p) => { try { process.kill(p, 0); return true; } catch { return false; } };
+  child.kill('SIGKILL'); await new Promise((r) => child.once('exit', r));
+  let gone = false; for (let i = 0; i < 40 && !gone; i++) { await new Promise((r) => setTimeout(r, 100)); gone = !alive(pid); }
+  assert.ok(gone, `the competitor ${pid} ended when its parent died`);
+  // stopped normally, the whole group goes: the loop under timeout too
+  const { startCompetitor, stopCompetitor } = await import(mod); const { processTree } = await import('../../src/core/timescale.mjs');
+  const c = startCompetitor(0); await new Promise((r) => setTimeout(r, 300)); const all = processTree(c.pid);
+  assert.ok(all.length >= 2, `timeout and the loop: ${all}`); stopCompetitor(c);
+  let none = false; for (let i = 0; i < 30 && !none; i++) { await new Promise((r) => setTimeout(r, 100)); none = all.every((p) => !alive(p)); }
+  assert.ok(none, `every process of the competitor stopped: ${all.filter(alive)}`);
 });

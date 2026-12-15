@@ -47,7 +47,8 @@
       ],
       "whole": [
         "game.rng_state",
-        "game.rng_seed"
+        "game.rng_seed",
+        "game.sparkles"
       ],
       "note": "the seeded RNG: its draws (sparkles every 60 ticks) and its state, which the state hash does not cover"
     },
@@ -70,7 +71,10 @@
       "whole": [
         "game.player",
         "game.float_fingerprint",
-        "game.bullets"
+        "game.bullets",
+        "game.hits",
+        "game.shots",
+        "game.marks"
       ]
     },
     "cooldown": {
@@ -82,7 +86,10 @@
       "events": [
         "dash"
       ],
-      "note": "the dash cooldown, counted in game ticks"
+      "note": "the dash cooldown, counted in game ticks",
+      "whole": [
+        "game.dashes_before"
+      ]
     },
     "background": {
       "paths": [
@@ -112,7 +119,9 @@
         "game.built_at_tick",
         "game.menu_open",
         "game.hud_text",
-        "game.changing"
+        "game.changing",
+        "game.hud_refreshes",
+        "game.focus_events"
       ]
     },
     "animation_phase": {
