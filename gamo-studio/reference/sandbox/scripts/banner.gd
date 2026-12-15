@@ -16,13 +16,12 @@ var hidden_tick := -1
 var shown_ms := -1
 var hidden_ms := -1
 var ended_by := ""                   # "time" (after SHOW_MS) or "tap" (a press on the banner: tap to continue, Step 13 delta N1)
-## After a tap ends the banner, the rest of that gesture is the banner's too: the twin a touch makes (a mouse press
-## emulated from it, or the touch from an emulated mouse) and the releases arrive after the banner has hidden, and
-## used to fall through to the game's _unhandled_input (Step 13 delta-3 L1). Swallowed until the frame after the
-## gesture's release, and never for more than SWALLOW_MAX_MS.
-const SWALLOW_MAX_MS := 2000
-var _swallow_until_ms := -1
-var _swallow_release_frame := -1
+## After a tap ends the banner, the rest of THAT tap is the banner's too: its own pointer's later events (a press
+## delivered again, the release) and the twin Godot emulates from it (a mouse press from a touch, a touch from a mouse,
+## as the project's emulation settings say). They used to fall through to the game's _unhandled_input (Step 13 delta-3
+## L1). Only that pointer: a second finger, or a click on DASH, is the game's (delta-4 N2). Each pointer key ends at its
+## own release, never by time, so the same events give the same game at every replay speed (delta-4 N3).
+var _swallow := {}                   # pointer key -> true, until that pointer's release
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -40,23 +39,44 @@ func begin(message: String) -> void:
 func _process(_delta: float) -> void:
 	if holding and Time.get_ticks_msec() >= until_ms:
 		_end("time")
-	if _swallow_until_ms >= 0 and (Time.get_ticks_msec() >= _swallow_until_ms or (_swallow_release_frame >= 0 and Engine.get_process_frames() > _swallow_release_frame)):
-		_swallow_until_ms = -1
-		_swallow_release_frame = -1
+
+## Which pointer an event is: a touch by its finger index, a mouse press by its button; an emulated one apart.
+static func pointer_key(event: InputEvent) -> String:
+	var emu := "emu" if event.device == InputEvent.DEVICE_ID_EMULATION else "dev"
+	if event is InputEventScreenTouch:
+		return "touch:%d:%s" % [(event as InputEventScreenTouch).index, emu]
+	if event is InputEventMouseButton:
+		return "mouse:%d:%s" % [(event as InputEventMouseButton).button_index, emu]
+	return ""
+
+func _swallow_tap(event: InputEvent) -> void:
+	_swallow.clear()
+	_swallow[pointer_key(event)] = true
+	# the twin Godot makes of this pointer, when the project emulates one from the other (finger 0 and the left button)
+	var real := event.device != InputEvent.DEVICE_ID_EMULATION
+	if event is InputEventScreenTouch and (event as InputEventScreenTouch).index == 0 and real and bool(ProjectSettings.get_setting("input_devices/pointing/emulate_mouse_from_touch", true)):
+		_swallow["mouse:%d:emu" % MOUSE_BUTTON_LEFT] = true
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		if not real:
+			_swallow["touch:0:dev"] = true          # the touch this press was emulated from (its own press comes after)
+		elif bool(ProjectSettings.get_setting("input_devices/pointing/emulate_touch_from_mouse", false)):
+			_swallow["touch:0:emu"] = true
 
 func _input(event: InputEvent) -> void:
-	if _swallow_until_ms < 0 or not (event is InputEventMouseButton or event is InputEventScreenTouch):
+	if _swallow.is_empty():
 		return
+	var k := pointer_key(event)
+	if k == "" or not _swallow.has(k):
+		return                               # another finger, another button: the game's
 	get_viewport().set_input_as_handled()
 	if not event.is_pressed():
-		_swallow_release_frame = Engine.get_process_frames()
+		_swallow.erase(k)
 
 ## Tap to continue: a press on the banner ends the hold now; the press is the banner's (accepted), not the game's.
 func _gui_input(event: InputEvent) -> void:
 	if holding and ((event is InputEventMouseButton and (event as InputEventMouseButton).pressed) or (event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed)):
 		accept_event()
-		_swallow_until_ms = Time.get_ticks_msec() + SWALLOW_MAX_MS
-		_swallow_release_frame = -1
+		_swallow_tap(event)
 		_end("tap")
 
 func _end(by: String) -> void:

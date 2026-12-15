@@ -15,8 +15,10 @@ touches. Commands are in `COMMANDS.md`; the clock in `CLOCK_CONTRACT.md`; observ
 The adapter manifest declares the game's own files (`persistence`: gameplay saves, preferences), so
 a reader knows which files are the player's and which a checkpoint carries (the saves, at most 512 KiB of raw bytes, so that a whole checkpoint fits one answer of the 1 MiB wire).
 Writes go only into the session's private run folder: the runner refuses when its user folder is not
-inside the folder the gateway names. Namespaces separate QA checkpoints (`qa`) from fixtures
-(`fixture`, Step 18). Studio never clears a whole store or a browser origin.
+inside the folder the gateway names. Namespaces separate QA checkpoints (`qa`) from replay starts
+(`replay`). A checkpoint made with fixture help stays in `qa` and is marked by its taint
+(`header.fixture_controls`, SCENARIOS.md §3); the `fixture` namespace is reserved and unused (Step 18
+review F13). Studio never clears a whole store or a browser origin.
 
 ## 2. What a checkpoint holds
 

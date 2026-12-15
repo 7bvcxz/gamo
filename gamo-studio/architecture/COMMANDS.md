@@ -739,9 +739,9 @@ gstudio daemon.stop
 
 ## input
 
-### `control.seed` (v1.0.0)
+### `control.seed` (v1.1.0)
 
-Test-only: switch a seeded bypass (skip one rule, ignore holds or barriers, skip a tick, plant an Engine.time_scale) so a must-fail control can be shown to fail.
+Test-only, fixture sessions only: switch a seeded bypass (skip a rule or tick, ignore holds or barriers, set a value) so a must-fail control can fail.
 
 side effect **fixture** · timeout 10000 ms · idempotent · runs in the daemon · session required
 
@@ -753,7 +753,7 @@ side effect **fixture** · timeout 10000 ms · idempotent · runs in the daemon 
 | `--tick` | integer [ticks] |  |  |
 | `--value` | number [as the rule] |  | time_scale: the Engine.time_scale to plant (test hooks only; T-CLK-TIMESCALE, T-CLK-GUARD) |
 
-Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_TICK_PAST`, `E_SCHEMA`.
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_TICK_PAST`, `E_SCHEMA`, `E_PERMISSION`.
 
 ### `env.send` (v1.0.0)
 
@@ -1181,9 +1181,9 @@ side effect **control** · timeout 300000 ms · runs in the daemon
 
 Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_SESSION`, `E_CHECK_FAILED`, `E_PERMISSION`, `E_RUNTIME`.
 
-### `scenario.report` (v1.0.0)
+### `scenario.report` (v1.1.0)
 
-Read the reports of a project's scenario runs: one by its run id, or the latest of each scenario.
+Read the reports of a project's scenario runs: one by its run id, a scenario's newest first, or the newest of each scenario.
 
 side effect **read** · timeout 10000 ms · idempotent
 
@@ -1210,11 +1210,11 @@ side effect **control** · timeout 900000 ms · runs in the daemon
 
 Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_SESSION`, `E_CHECK_FAILED`, `E_PERMISSION`, `E_RUNTIME`.
 
-### `scenario.run` (v1.0.0)
+### `scenario.run` (v1.1.0)
 
 Run a scenario (repeat it to show it repeats): its end, every check, what the run was (natural to fixture-assisted) and whether it counts as earned; a failure leaves a replay package.
 
-side effect **control** · timeout 1800000 ms · runs in the daemon
+side effect **control** · timeout 3900000 ms · cancellable · runs in the daemon
 
 | Input | Type | Required | Description |
 |---|---|---|---|
@@ -1227,7 +1227,7 @@ side effect **control** · timeout 1800000 ms · runs in the daemon
 | `--speed` | string |  |  |
 | `--keep-session` | boolean |  |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_SESSION`, `E_CHECK_FAILED`, `E_PERMISSION`, `E_RUNTIME`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_SESSION`, `E_CHECK_FAILED`, `E_PERMISSION`, `E_RUNTIME`, `E_TICK_PAST`, `E_CANCELLED`.
 
 ```
 gstudio scenario.run --project gamo-studio-reference-sandbox --id completion
@@ -1388,7 +1388,7 @@ side effect **read** · timeout 10000 ms · idempotent · runs in the daemon
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_CHECK_FAILED`, `E_PATH`.
 
-### `snapshot.load` (v1.0.0)
+### `snapshot.load` (v1.1.0)
 
 Apply a checkpoint to this (paused) session in place, or nothing: on a failure or a state that is not the checkpoint's, the state before is restored.
 
@@ -1401,13 +1401,13 @@ side effect **control** · timeout 60000 ms · runs in the daemon · session req
 | `--namespace` | string |  | namespace: qa (checkpoints) or fixture (Step 18) |
 | `--allow-build-mismatch` | boolean |  | apply a checkpoint of another build (marked exact: false; no hash check) |
 
-Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_CHECK_FAILED`, `E_PATH`.
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_CHECK_FAILED`, `E_PATH`, `E_PERMISSION`.
 
 ```
 gstudio snapshot.load <session> --name before-boss
 ```
 
-### `snapshot.restore` (v1.0.0)
+### `snapshot.restore` (v1.1.0)
 
 Start a new isolated session of the checkpoint's project and continue from the checkpoint (its own run, data home and clock, paused at the checkpoint tick).
 
@@ -1423,6 +1423,7 @@ side effect **control** · timeout 300000 ms · cancellable · runs in the daemo
 | `--include-dirty` | boolean |  |  |
 | `--viewport` | string |  |  |
 | `--allow-build-mismatch` | boolean |  |  |
+| `--fixture-env` | object |  | restore into a fixture session (with --allow fixture): what a scenario with fixtures and a checkpoint start needs |
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_CHECK_FAILED`, `E_PATH`, `E_PERMISSION`, `E_CANCELLED`.
 

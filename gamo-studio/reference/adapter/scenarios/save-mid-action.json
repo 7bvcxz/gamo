@@ -91,6 +91,13 @@
       "path": "autosaves",
       "op": "==",
       "value": 1
+    },
+    {
+      "at": "end",
+      "path": "player.y",
+      "op": "near",
+      "value": 276,
+      "tolerance": 0.5
     }
   ]
 }

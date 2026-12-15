@@ -20,7 +20,7 @@ after(async () => { for (const g of gws) await g.close(); });
 function gateway() { const g = new Gateway({ registry: buildRegistry(), home: tmp('gs-slice-') }); gws.push(g); return g; }
 const ok = (e) => { assert.equal(e.ok, true, JSON.stringify(e.error)); return e.result; };
 const FIX = { ceiling: ['read', 'capture', 'input', 'control', 'fixture'] };
-async function start(g, extra = {}) { return ok(await g.invoke('session.start', { project: REF, mode: 'step', include_dirty: true, ...extra })); }
+async function start(g, extra = {}) { return ok(await g.invoke('session.start', { project: REF, mode: 'step', include_dirty: true, ...extra }, extra.fixture_env ? FIX : undefined)); }
 async function send(g, sid, moves, from = 1) { let t = from; for (const [a, n] of moves) { ok(await g.invoke('input.send', { session: sid, action: a, kind: 'hold', hold_ticks: n, tick: String(t) })); t += n; } return t; }
 async function tap(g, sid, action, tick) { return ok(await g.invoke('input.send', { session: sid, action, kind: 'tap', tick: String(tick) })); }
 
@@ -104,7 +104,7 @@ test('T-ADP-REATTACH, T-CLK-BARRIER, T-CLK-UNTIL: the rule-made scene change re-
   for (const r of got) assert.deepEqual([r.tick, r.game_clock, r.attach, r.mismatches], ['338', '338', 2, 0], JSON.stringify(r));
   assert.ok(got.every((r) => r.barriers >= 1), 'the pending scene change was a barrier');
   // control: a scheduler that ignores the barrier must be caught
-  const s = await start(g); await send(g, s.session, LEVEL1);
+  const s = await start(g, { fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }); await send(g, s.session, LEVEL1);
   ok(await g.invoke('control.seed', { session: s.session, rule: 'barrier', on: true }, FIX));
   const r = ok(await g.invoke('time.advance', { session: s.session, until: { path: 'level', op: '==', value: 2 }, max_ticks: 2000 }));
   assert.ok(r.clock_mismatches > 0 || r.tick !== r.game_clock, `ignoring the barrier went unnoticed: ${JSON.stringify(r)}`);
@@ -139,7 +139,7 @@ test('T-CLK-NODROP and T-CLK-RATE: the game\'s own clock equals the scheduler ti
     assert.ok(st.effective_speed > Number(speed) * 0.8, `effective speed ${st.effective_speed} at ${speed}x`);
     ok(await g.invoke('session.stop', { session: s.session }));
   }
-  const s = await start(g);
+  const s = await start(g, { fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } });
   ok(await g.invoke('control.seed', { session: s.session, rule: 'skip_tick', tick: 50, on: true }, FIX));
   const r = ok(await g.invoke('time.advance', { session: s.session, ticks: 100 }));
   assert.ok(r.clock_mismatches >= 1 && r.game_clock !== r.tick, `the skipped tick went unnoticed: ${JSON.stringify(r)}`);
@@ -164,7 +164,7 @@ test('T-CLK-HOLD (a hold only Studio enforces): the level-2 banner holds game ti
     assert.ok(r.held_frames >= 5 && r.while_held === 0 && r.mismatches === 0, JSON.stringify(r));
   }
   // control: a scheduler that ignores holds lets the game tick under the banner
-  const s = await start(g); await send(g, s.session, LEVEL1);
+  const s = await start(g, { fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }); await send(g, s.session, LEVEL1);
   ok(await g.invoke('control.seed', { session: s.session, rule: 'hold', on: true }, FIX));
   ok(await g.invoke('time.set', { session: s.session, mode: 'engine-fixed-step', speed: '1' }));
   ok(await g.invoke('time.advance', { session: s.session, until: { path: 'tick', op: '>=', value: 400 }, max_ticks: 3000 }));
@@ -238,7 +238,7 @@ test('T-CLK-HOLD: a focus hold of 120 frames stops game time at 1x, 10x and 20x 
     assert.ok(r.held.frames >= 120, `held ${r.held.frames} frames`);
     ok(await g.invoke('session.stop', { session: s.session }));
   }
-  const s = await start(g);
+  const s = await start(g, { fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } });
   ok(await g.invoke('control.seed', { session: s.session, rule: 'hold', on: true }, FIX));
   ok(await g.invoke('env.send', { session: s.session, kind: 'focus', value: false, tick: '10' }));
   ok(await g.invoke('env.send', { session: s.session, kind: 'focus', value: true, tick: '40' }));
@@ -259,7 +259,7 @@ async function scenario(g, sid) {
   return t + 100;
 }
 async function traced(g, mode, speed, seed = null, fixed = false) {
-  const s = await start(g, fixed ? { fixed_fps: true } : {});
+  const s = await start(g, { ...(fixed ? { fixed_fps: true } : {}), fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } });
   const end = await scenario(g, s.session);
   if (seed) ok(await g.invoke('control.seed', { session: s.session, rule: seed, on: true }, FIX));
   ok(await g.invoke('trace.start', { session: s.session, every: 10 }));

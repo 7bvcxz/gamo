@@ -25,6 +25,7 @@ const validHeader = (h) => {
   return headerCheck(h) ? null : headerCheck.errors.map((e) => `${e.instancePath} ${e.message}`).join('; ');
 };
 const recording = new Map();   // session -> { name, start, every }
+const claiming = new Set();     // sessions inside their own record.start (a claim's owner is live then too)
 const playing = new Map();     // session -> { project, name, doc, t0 }
 
 async function pages(port, sid, what) {
@@ -58,7 +59,7 @@ function header(port, sid, start, fixture, levels, { mode = 'step', pendingAtSta
     identity_sha256: b.identity_sha256, mode, pending_at_start: pendingAtStart, compare: prof.compare, ...(prof.tolerance ? { tolerance: prof.tolerance } : {}) };
 }
 const levelsOf = (inputs) => [...new Set(inputs.map((e) => (e.kind === 'action' ? 'action' : e.kind === 'fixture' ? 'fixture' : e.kind === 'focus' ? 'environment' : 'gesture')))].sort();
-const hasFixture = (doc) => doc.type === 'fixture' || doc.body.inputs.some((e) => e.kind === 'fixture');
+const hasFixture = (doc) => doc.type === 'fixture' || doc.body.inputs.some((e) => e.kind === 'fixture') || (doc.header.fixture_controls ?? []).length > 0;
 const FIXTURE_ENV = { GAMO_STUDIO_TEST_HOOKS: '1' };
 
 /**
@@ -70,6 +71,7 @@ async function startAt(port, ctx, project, doc, opts) {
   const ckpt = startCheckpoint(homeOf(ctx), project, doc.header.start);
   const s = await port.start({ project, mode: 'step', ...(opts.runtime ? { runtime: opts.runtime } : {}), ...(opts.viewport ? { viewport: opts.viewport } : {}), ...(opts.include_dirty ? { include_dirty: true } : {}),
     ...(hasFixture(doc) ? { fixture_env: FIXTURE_ENV } : {}) }, ctx);
+  port.addTaint?.(s.session, [...(doc.header.fixture_controls ?? []), ...(ckpt?.header?.fixture_controls ?? [])]);   // what it plays is as tainted as what it plays from
   if (!ckpt) return s.session;
   try {
     const { failure } = await port.exclusive(s.session, (send) => applyCheckpoint(send, port.manifest(s.session), port.runDir(s.session), ckpt.body, ckpt.header.state_hash), { signal: ctx.signal, critical: ctx.critical });
@@ -86,6 +88,7 @@ export function register(reg) {
     output: { type: 'object', required: ['start'], properties: { start: { type: 'object' }, start_tick: TICK, pending_at_start: { type: 'integer', 'x-unit': 'inputs', description: 'inputs queued for later ticks when a checkpoint start was taken: the checkpoint carries them' } } },
     examples: [{ input: { session: EX, name: 'level1-route' }, cli: 'gstudio replay.record.start <session> --name level1-route' }], cli: { positional: ['session'] },
   }, async (inp, ctx) => {
+    claiming.add(inp.session); try {
     const port = sessionPort(ctx); const home = homeOf(ctx); const b = port.build(inp.session);
     if (recording.has(inp.session)) throw new StudioError('E_SESSION', 'this session is already recording');
     // a name is claimed at the start (review H4: a second recording of a name rewrote the first one's start checkpoint)
@@ -95,7 +98,8 @@ export function register(reg) {
     const claim = `${replayPath(home, b.project, inp.name)}.claim`; fs.mkdirSync(path.dirname(claim), { recursive: true });
     // the owner holds the name only while it is a running session that is recording (Step 13 delta-3 D1: a session
     // stopped mid-recording kept the name locked for the gateway's life)
-    const live = new Set((port.list?.() ?? []).filter((x) => !['stopped', 'crashed'].includes(x.state) && recording.has(x.session)).map((x) => x.session));
+    // ...or is still inside its own record.start (delta-4 N4: two simultaneous starts on one name both went ahead)
+    const live = new Set((port.list?.() ?? []).filter((x) => !['stopped', 'crashed'].includes(x.state) && (recording.has(x.session) || claiming.has(x.session))).map((x) => x.session));
     for (let k = 0; k < 2; k++) {
       try { fs.writeFileSync(claim, inp.session, { flag: 'wx' }); break; } catch (e) {
         if (e.code !== 'EEXIST') throw e;
@@ -136,9 +140,10 @@ export function register(reg) {
     const r0 = await send('replay.rec.start', { every: inp.every ?? 1, tolerance_paths: Object.keys(prof.tolerance?.fields ?? {}), skip_pending: !start.fresh }, { mutation: true });
     const r = r0.result ?? r0;   // a mutation answers {result, revision}
     if (!start.fresh && String(r.start_tick ?? start.tick) !== String(start.tick)) throw new StudioError('E_RUNTIME', `the recording began at ${r.start_tick}, the checkpoint at ${start.tick}`);
-    recording.set(inp.session, { name: inp.name, start, every: inp.every ?? 1, mode: r.mode ?? st.mode ?? 'step', pending: start.fresh ? 0 : Number(r.pending_inputs ?? 0), profile: prof, overwrite: !!inp.overwrite });
+    recording.set(inp.session, { name: inp.name, start, every: inp.every ?? 1, mode: r.mode ?? st.mode ?? 'step', pending: start.fresh ? 0 : Number(r.pending_inputs ?? 0), profile: prof, overwrite: !!inp.overwrite, taint: port.taint?.(inp.session) ?? [] });
     return withMeta({ start, start_tick: start.fresh ? '0' : start.tick, pending_at_start: start.fresh ? 0 : Number(r.pending_inputs ?? 0) }, sessionMeta(ctx, inp.session));
     }, { signal: ctx.signal, critical: ctx.critical }); } catch (e) { release(); throw e; } finally { if (running) await port.request(inp.session, 'clock.resume', {}, { mutation: true, control: true }).catch(() => {}); }
+    } finally { claiming.delete(inp.session); }
   });
 
   reg.register({ ...common, id: 'replay.record.stop', version: '1.0.0', summary: 'Stop recording and write the replay (header with build provenance, inputs, per-tick hashes, events) atomically with a checksum; normal or fixture type',
@@ -153,8 +158,13 @@ export function register(reg) {
     const stop = await port.request(inp.session, 'replay.rec.stop', {});
     const ins = await pages(port, inp.session, 'inputs'); const ticks = await pages(port, inp.session, 'ticks');
     const ev = { events: await eventsOf(port, inp.session), lost: Number(stop.events_lost ?? 0) };
-    const type = stop.fixture || ins.items.some((e) => e.kind === 'fixture') ? 'fixture' : 'normal';
-    const doc = makeReplay(header(port, inp.session, rec.start, type === 'fixture', levelsOf(ins.items), { mode: rec.mode, pendingAtStart: rec.pending, profile: rec.profile }), type,
+    // a session tainted by fixture help (a control it ever took, a tainted checkpoint restored into it) records a fixture
+    // replay, named with that taint (Step 18 review F1: a recording after restoring a tainted checkpoint was typed normal)
+    const taint = [...new Set([...(rec.taint ?? []), ...(port.taint?.(inp.session) ?? [])])].sort();
+    const type = stop.fixture || ins.items.some((e) => e.kind === 'fixture') || taint.length ? 'fixture' : 'normal';
+    const hdr = header(port, inp.session, rec.start, type === 'fixture', levelsOf(ins.items), { mode: rec.mode, pendingAtStart: rec.pending, profile: rec.profile });
+    if (taint.length) hdr.fixture_controls = taint;
+    const doc = makeReplay(hdr, type,
       { start_tick: ins.start_tick, end_tick: stop.end_tick, every: rec.every, inputs: ins.items, ticks: ticks.items, events: ev.events, events_lost: ev.lost, stopped: stop.stopped }, validHeader);
     const f = replayPath(home, port.build(inp.session).project, rec.name);
     let oldStart = null; try { oldStart = fs.existsSync(f) ? readReplay(f, validHeader).header.start?.snapshot ?? null : null; } catch { /* unreadable: nothing to clean */ }

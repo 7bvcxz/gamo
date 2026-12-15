@@ -667,8 +667,18 @@
     },
     {
       "where": "scripts/banner.gd:_input",
-      "class": "presentation",
-      "note": "Step 13 delta-3 L1: after a tap ended the banner, the rest of that gesture (its emulated twin, a redelivery, the releases) is the banner's: marked handled until the frame after the release, at most 2 s of wall time; changes no game state"
+      "class": "rule",
+      "note": "Step 13 delta-4 N3: an input rule — after a tap ended the banner, that tap's own pointer (and the twin Godot emulates from it) is the banner's until its release; every other pointer is the game's. Events only, no clock: the same at every replay speed"
+    },
+    {
+      "where": "scripts/banner.gd:_swallow_tap",
+      "class": "rule",
+      "note": "which pointer keys a banner tap owns (its own, and its emulated twin per the project's emulation settings)"
+    },
+    {
+      "where": "scripts/banner.gd:pointer_key",
+      "class": "rule",
+      "note": "a pointer's identity: finger index or mouse button, emulated apart; pure"
     },
     {
       "where": "scripts/banner.gd:_end",

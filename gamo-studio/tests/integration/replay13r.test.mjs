@@ -91,9 +91,9 @@ test('T-RPL-R-FIXTURE (R2): a recording is refused over active fixture controls 
   ok(await g.invoke('replay.seek', { session: p.session, tick: 22 }, FIX));
 });
 
-test('T-RPL-R-RUNNER-CONTROLS (delta-3 D2): the runner\'s own controls (skip_tick, hold, barrier) are fixture controls too — a recording over them is refused, a checkpoint taken under them carries them; turned off, the recording starts', async () => {
+test('T-RPL-R-RUNNER-CONTROLS (delta-3 D2; Step 18 review F1): the runner\'s own controls (skip_tick, hold, barrier) are fixture controls too — a recording over them is refused, a checkpoint taken under them carries them; turned off, the recording starts and is a fixture recording (the session stays tainted)', async () => {
   for (const [rule, args] of [['skip_tick', { tick: 20 }], ['hold', {}], ['barrier', {}]]) {
-    const sid = await start({}, FIX);
+    const sid = await start({ fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, FIX);
     ok(await g.invoke('control.seed', { session: sid, rule, on: true, ...args }, FIX));
     assert.match(err(await g.invoke('replay.record.start', { session: sid, name: `over-${rule}` }), 'E_SESSION').message, new RegExp(`fixture controls are active \\(.*${rule}`));
     ok(await g.invoke('time.advance', { session: sid, ticks: 5 }));
@@ -102,7 +102,8 @@ test('T-RPL-R-RUNNER-CONTROLS (delta-3 D2): the runner\'s own controls (skip_tic
     assert.ok((hdr.fixture_controls ?? []).includes(rule), `the checkpoint records ${rule}: ${JSON.stringify(hdr.fixture_controls)}`);
     ok(await g.invoke('control.seed', { session: sid, rule, on: false }, FIX));
     ok(await g.invoke('replay.record.start', { session: sid, name: `over-${rule}` })); ok(await g.invoke('time.advance', { session: sid, ticks: 3 }));
-    assert.equal(ok(await g.invoke('replay.record.stop', { session: sid })).type, 'normal');
+    assert.equal(ok(await g.invoke('replay.record.stop', { session: sid })).type, 'fixture', 'turned off, the help it gave is still in the session');
+    assert.ok(JSON.parse(fs.readFileSync(replayPath(home, REF, `over-${rule}`), 'utf8')).header.fixture_controls.includes(rule));
     await stop(sid);
   }
 });
@@ -172,4 +173,23 @@ test('T-RPL-R-CLAIM-REFUSED (delta-3 D1 low): a record.start refused while the l
     await stop(q);
   }
   console.log(`ℹ record.start at the scene change: ${refused} of 3 refused`);
+});
+
+test('T-RPL-R-TAP-POINTERS (delta-4 N2, N3): the banner keeps only its own tap — a second finger on DASH at the same tick, or while a finger rests on the banner, dashes; a recording made at 1x with a resting finger plays back equal in step mode (nothing depends on wall time)', async () => {
+  const dashOf = async (sid) => ok(await g.invoke('state.get', { session: sid, select: 'player.dashes' })).state.value;
+  // a banner tap (finger 0) and a DASH touch (finger 1) at the same tick
+  const a = await start(); await route(a); const btn = ok(await g.invoke('entity.inspect', { session: a, id: 'ui:dash' })).state;
+  ok(await g.invoke('input.gesture', { session: a, device: 'touch', x: 282, y: 170, index: 0, tick: '338' }));
+  ok(await g.invoke('input.gesture', { session: a, device: 'touch', x: btn.x, y: btn.y, index: 1, tick: '338' }));
+  ok(await g.invoke('time.advance', { session: a, ticks: 360 }));
+  assert.deepEqual([await wall(a, 'banner_ended_by'), await dashOf(a)], ['tap', 1], 'the second finger is the game\'s');
+  await stop(a);
+  // a finger resting on the banner (180 ticks) and a DASH touch with another finger later, recorded at 1x
+  const r = await start({ mode: 'engine-fixed-step' }); ok(await g.invoke('replay.record.start', { session: r, name: 'resting' })); await route(r);
+  ok(await g.invoke('input.gesture', { session: r, device: 'touch', x: 282, y: 170, index: 0, kind: 'hold', hold_ticks: 180, tick: '338' }));
+  ok(await g.invoke('input.gesture', { session: r, device: 'touch', x: btn.x, y: btn.y, index: 1, tick: '488' }));
+  ok(await g.invoke('time.set', { session: r, speed: '1' })); ok(await g.invoke('time.advance', { session: r, ticks: 560 }));
+  assert.equal(await dashOf(r), 1, 'recorded at 1x: the DASH touch dashed');
+  ok(await g.invoke('replay.record.stop', { session: r })); await stop(r);
+  const p = await play('resting', { keep_session: false }); assert.deepEqual([p.equal, p.first_input_difference, p.first_event_difference], [true, null, null], 'played stepped: the same game');
 });

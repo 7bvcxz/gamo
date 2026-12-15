@@ -13,6 +13,19 @@ import { studioHome } from '../../workspace/home.mjs';
 import { STUDIO_ROOT } from '../../core/paths.mjs';
 const homeOf = (ctx) => ctx.home ?? studioHome();
 
+/**
+ * A checkpoint made with fixture help (its header names the taint) is test state: it may be put into a session only by a
+ * caller with the fixture permission, and the session then carries its taint, so what it makes is never earned (Step 18
+ * review F1: an ordinary caller restored a tainted checkpoint and saved it again clean).
+ */
+function carryTaint(port, sid, doc, ctx) {
+  const taint = doc.header.fixture_controls ?? [];
+  if (!taint.length) return [];
+  if (!(ctx.ceiling ?? []).includes('fixture')) throw new StudioError('E_PERMISSION', `checkpoint ${doc.header.name} was made with fixture help (${taint.join(', ')}): putting it into a session needs the fixture permission (--allow fixture)`, { fixture_controls: taint });
+  if (sid) port.addTaint?.(sid, taint);
+  return taint;
+}
+
 const common = { capability: 'snapshot', stateful: true, errors: ['E_SESSION', 'E_RUNTIME', 'E_UNSUPPORTED', 'E_SCHEMA', 'E_VERSION', 'E_CHECK_FAILED', 'E_PATH'] };
 const NAME = { type: 'string', pattern: '^[a-z0-9][a-z0-9._-]{0,63}$', description: 'checkpoint name (lowercase, digits, . _ -)' };
 const NS = { type: 'string', pattern: '^[a-z][a-z0-9_-]{0,31}$', default: 'qa', description: 'namespace: qa (checkpoints) or fixture (Step 18)' };
@@ -70,9 +83,12 @@ export function register(reg) {
     const t = await take((c, a, o) => port.request(inp.session, c, a, o), port.manifest(inp.session));
     const header = { kind: 'qa_checkpoint', project: info.project, namespace: ns, name: inp.name, session: inp.session, taken_at: new Date().toISOString(),
       tick: t.tick, game_clock: t.game_clock, rate: t.rate, mode: t.mode, speed: t.speed, state_hash: t.state_hash, runtime: info.runtime, identity_sha256: info.identity_sha256, build: info.build };
-    // the fixture controls in force when it was taken (Step 18): what starts from it is fixture-assisted, never earned
+    // the session's fixture taint (every control it ever took, on or off, and what was restored into it) and the controls
+    // in force now: what starts from this checkpoint is fixture-assisted, never earned (Step 18; review F1: the controls
+    // in force alone were cleared by turning a control off before the save)
     const active = (await port.request(inp.session, 'control.active', {}).catch(() => ({ active: [] }))).active ?? [];
-    if (active.length) header.fixture_controls = active;
+    const taint = [...new Set([...active, ...(port.taint?.(inp.session) ?? [])])].sort();
+    if (taint.length) header.fixture_controls = taint;
     const existed = fs.existsSync(file) || fs.existsSync(`${file}.bak`);
     const w = writeSnapshot(file, makeDocument(header, snapshotBody(t)), { overwrite: !!inp.overwrite });
     return withMeta({ name: inp.name, namespace: ns, path: path.relative(homeOf(ctx), file).split(path.sep).join('/'), tick: t.tick, game_clock: t.game_clock, state_hash: t.state_hash, sha256: w.sha256, bytes: w.bytes, replaced: existed,
@@ -107,7 +123,7 @@ export function register(reg) {
     return { a_tick: A.header.tick, b_tick: B.header.tick, same_state: A.header.state_hash === B.header.state_hash, changes: out, changed: changes.length, truncated: out.length < changes.length };
   });
 
-  reg.register({ ...common, id: 'snapshot.load', version: '1.0.0', summary: 'Apply a checkpoint to this (paused) session in place, or nothing: on a failure or a state that is not the checkpoint\'s, the state before is restored',
+  reg.register({ ...common, errors: [...common.errors, 'E_PERMISSION'], id: 'snapshot.load', version: '1.1.0', summary: 'Apply a checkpoint to this (paused) session in place, or nothing: on a failure or a state that is not the checkpoint\'s, the state before is restored',
     side_effect: 'control', timeout_ms: 60000, idempotent: false, session: 'required', cancellable: false,
     input: obj({ session: SID, name: NAME, namespace: NS, allow_build_mismatch: { type: 'boolean', description: 'apply a checkpoint of another build (marked exact: false; no hash check)' } }, ['session', 'name']),
     output: { type: 'object', required: ['tick', 'state_hash', 'exact'], properties: { tick: TICK, game_clock: TICK, state_hash: { type: 'string' }, exact: { type: 'boolean' }, mismatches: { type: 'array', items: { type: 'object' } },
@@ -117,6 +133,7 @@ export function register(reg) {
   }, async (inp, ctx) => {
     const port = sessionPort(ctx); const info = port.build(inp.session);
     const r = load(snapshotPath(homeOf(ctx), info.project, inp.namespace ?? 'qa', inp.name));
+    carryTaint(port, inp.session, r.doc, ctx);
     const c = compatibility(r.doc, info, { allowBuildMismatch: !!inp.allow_build_mismatch });
     const res = await applyTransactional(port, inp.session, r.doc, c.exact, { signal: ctx.signal, critical: ctx.critical });
     return withMeta({ tick: res.tick, game_clock: res.game_clock, state_hash: res.state_hash, exact: c.exact && res.state_hash === r.doc.header.state_hash, mismatches: c.mismatches, runtime_changed: c.runtime_changed, recovered_from: r.recovered_from, migrated_from: r.migrated_from,
@@ -124,10 +141,11 @@ export function register(reg) {
       sessionMeta(ctx, inp.session, { tick: res.tick, ...(r.recovered_from ? { warnings: recoveryWarning(r) } : {}) }));
   });
 
-  reg.register({ ...common, id: 'snapshot.restore', version: '1.0.0', summary: 'Start a new isolated session of the checkpoint\'s project and continue from the checkpoint (its own run, data home and clock, paused at the checkpoint tick)',
+  reg.register({ ...common, id: 'snapshot.restore', version: '1.1.0', summary: 'Start a new isolated session of the checkpoint\'s project and continue from the checkpoint (its own run, data home and clock, paused at the checkpoint tick)',
     side_effect: 'control', timeout_ms: 300000, idempotent: false, session: 'none', cancellable: true, errors: [...common.errors, 'E_PERMISSION', 'E_CANCELLED'],
     input: obj({ project: PROJECT, name: NAME, namespace: NS, runtime: { enum: ['native-headless', 'native-rendered'] }, mode: { enum: ['step', 'engine-fixed-step'], default: 'step' },
-      include_dirty: { type: 'boolean' }, viewport: { type: 'string', pattern: '^[0-9]{2,4}x[0-9]{2,4}$' }, allow_build_mismatch: { type: 'boolean' } }, ['project', 'name']),
+      include_dirty: { type: 'boolean' }, viewport: { type: 'string', pattern: '^[0-9]{2,4}x[0-9]{2,4}$' }, allow_build_mismatch: { type: 'boolean' },
+      fixture_env: { type: 'object', additionalProperties: { type: 'string' }, propertyNames: { pattern: '^[A-Z][A-Z0-9_]{1,40}$' }, description: 'restore into a fixture session (with --allow fixture): what a scenario with fixtures and a checkpoint start needs' } }, ['project', 'name']),
     output: { type: 'object', required: ['session', 'tick', 'state_hash', 'exact'], properties: { session: SID, tick: TICK, game_clock: TICK, state_hash: { type: 'string' }, exact: { type: 'boolean' },
       mismatches: { type: 'array', items: { type: 'object' } }, recovered_from: { type: ['string', 'null'] }, migrated_from: { type: ['integer', 'null'], 'x-unit': 'format version' },
       runtime_changed: { type: ['object', 'null'] }, files: { type: ['array', 'null'], items: { type: 'string' } }, presentation: { type: 'object' } } },
@@ -136,8 +154,11 @@ export function register(reg) {
     const port = sessionPort(ctx); const ns = inp.namespace ?? 'qa';
     const r = load(snapshotPath(homeOf(ctx), inp.project, ns, inp.name));   // refuse a bad file before starting anything
     if (r.doc.header.project !== inp.project) throw new StudioError('E_VERSION', `the checkpoint is of ${r.doc.header.project}`);
-    const s = await port.start({ project: inp.project, mode: inp.mode ?? 'step', ...(inp.runtime ? { runtime: inp.runtime } : {}), ...(inp.include_dirty ? { include_dirty: true } : {}), ...(inp.viewport ? { viewport: inp.viewport } : {}) }, ctx);
+    carryTaint(port, null, r.doc, ctx);   // refused before anything starts
+    const s = await port.start({ project: inp.project, mode: inp.mode ?? 'step', ...(inp.runtime ? { runtime: inp.runtime } : {}), ...(inp.include_dirty ? { include_dirty: true } : {}), ...(inp.viewport ? { viewport: inp.viewport } : {}),
+      ...(inp.fixture_env ? { fixture_env: inp.fixture_env } : {}) }, ctx);
     try {
+      carryTaint(port, s.session, r.doc, ctx);
       const info = port.build(s.session);
       const c = compatibility(r.doc, info, { allowBuildMismatch: !!inp.allow_build_mismatch });
       const { res, failure } = await port.exclusive(s.session, (send) => applyChecked(send, port.manifest(s.session), port.runDir(s.session), r.doc.body, c.exact ? r.doc.header.state_hash : null), { signal: ctx.signal, critical: ctx.critical });

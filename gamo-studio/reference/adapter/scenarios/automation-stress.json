@@ -2,7 +2,7 @@
   "format": "gamo-scenario",
   "format_version": 1,
   "id": "automation-stress",
-  "title": "A shot every other tick for 300 ticks at 20x: every shot is fired and counted, the clock keeps up",
+  "title": "A shot every other tick for 300 ticks at 20x: every shot is fired and counted, and the clock keeps up (at least 15x of the 20x asked)",
   "tags": [
     "stress",
     "automation"
@@ -806,6 +806,11 @@
     {
       "event": "fire",
       "count": 150
+    },
+    {
+      "end": "effective_speed",
+      "op": ">=",
+      "value": 15
     }
   ]
 }

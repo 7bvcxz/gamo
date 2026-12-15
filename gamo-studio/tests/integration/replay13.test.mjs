@@ -32,7 +32,8 @@ function rewrite(name, as, fn) {
   fs.writeFileSync(replayPath(home, REF, as), JSON.stringify({ ...rest, checksum: { algorithm: 'sha256', value: crypto.createHash('sha256').update(canonicalJSON(rest)).digest('hex') } }));
 }
 async function record(name, script, ticks = 360, opts) {
-  const sid = await start({}, opts); ok(await g.invoke('replay.record.start', { session: sid, name, overwrite: true }));
+  // a script that seeds controls runs in a fixture session (Step 18 review F5: fixture controls only there)
+  const sid = await start(opts?.ceiling?.includes('fixture') ? { fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } } : {}, opts); ok(await g.invoke('replay.record.start', { session: sid, name, overwrite: true }));
   await script(sid); ok(await g.invoke('time.advance', { session: sid, ticks }));
   const r = ok(await g.invoke('replay.record.stop', { session: sid, overwrite: true })); await stop(sid); return r;
 }
@@ -121,7 +122,7 @@ test('T-RPL-FIXTURE: a recording that used a privileged edit is a fixture replay
   const p = await play('fixture', { keep_session: false }, FIX); assert.equal(p.equal, true, JSON.stringify(p.first_divergence));
   assert.equal(ok(await g.invoke('replay.list', { project: REF })).replays.find((x) => x.name === 'fixture').type, 'fixture');
   // review H2 (a): a fixture replay from a checkpoint needs the permission too
-  const c = await start({}, FIX); ok(await g.invoke('time.advance', { session: c, ticks: 60 })); ok(await g.invoke('replay.record.start', { session: c, name: 'fixture-ckpt', overwrite: true }));
+  const c = await start({ fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, FIX); ok(await g.invoke('time.advance', { session: c, ticks: 60 })); ok(await g.invoke('replay.record.start', { session: c, name: 'fixture-ckpt', overwrite: true }));
   ok(await g.invoke('control.seed', { session: c, rule: 'cooldown', on: true }, FIX));
   for (const t of [65, 70]) ok(await g.invoke('input.send', { session: c, action: 'dash', kind: 'tap', tick: String(t) }));
   ok(await g.invoke('time.advance', { session: c, ticks: 30 })); assert.equal(ok(await g.invoke('replay.record.stop', { session: c })).type, 'fixture'); await stop(c);
@@ -222,7 +223,7 @@ test('T-RPL-EVENTS: a long recording keeps every event (drained every tick, not 
 });
 
 test('T-RPL-UI: a click beside the DASH button and a click on a disabled one do not dash; the same click on the enabled button does (review L9)', async () => {
-  const sid = await start({}, FIX); const b = ok(await g.invoke('entity.inspect', { session: sid, id: 'ui:dash' })).state;
+  const sid = await start({ fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, FIX); const b = ok(await g.invoke('entity.inspect', { session: sid, id: 'ui:dash' })).state;
   const to = async (t) => ok(await g.invoke('time.advance', { session: sid, until: { path: 'tick', op: '>=', value: t }, max_ticks: 100 }));
   const dashes = async () => ok(await g.invoke('state.get', { session: sid, select: 'player.dashes' })).state.value;
   ok(await g.invoke('input.gesture', { session: sid, device: 'mouse', x: b.x - b.w, y: b.y, tick: '5' })); await to(15);

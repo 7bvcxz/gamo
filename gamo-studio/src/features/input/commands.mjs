@@ -2,6 +2,7 @@
 // §3, §5), and environment inputs (focus) that drive the game's own hold rules (§9). control.seed is
 // the test-only bypass switch behind the seeded controls of T-LOOP-EQUIV v2: a fixture.
 import { withMeta } from '../../registry/registry.mjs';
+import { StudioError } from '../../core/errors.mjs';
 import { SID, TICK, obj, sessionPort, sessionMeta } from '../../core/sessionargs.mjs';
 
 const ACK = { type: 'object', required: ['at_tick'], properties: { at_tick: TICK, pending: { type: 'integer', 'x-unit': 'inputs' } } };
@@ -44,11 +45,19 @@ export function register(reg) {
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', inputs: [{ action: 'dash', kind: 'tap', tick: '20' }, { action: 'move_right', kind: 'hold', tick: '30', hold_ticks: 60 }] } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => withMeta((await sessionPort(ctx).request(inp.session, 'input.batch', { inputs: inp.inputs.map((x) => ({ ...x, tick: Number(x.tick) })) }, { mutation: true })).result, sessionMeta(ctx, inp.session)));
 
-  reg.register({ ...common, id: 'control.seed', version: '1.0.0', summary: 'Test-only: switch a seeded bypass (skip one rule, ignore holds or barriers, skip a tick, plant an Engine.time_scale) so a must-fail control can be shown to fail',
-    side_effect: 'fixture', timeout_ms: 10000, idempotent: true,
+  reg.register({ ...common, id: 'control.seed', version: '1.1.0', summary: 'Test-only, fixture sessions only: switch a seeded bypass (skip a rule or tick, ignore holds or barriers, set a value) so a must-fail control can fail',
+    side_effect: 'fixture', timeout_ms: 10000, idempotent: true, errors: [...common.errors, 'E_PERMISSION'],
     input: obj({ session: SID, rule: { type: 'string', pattern: '^[a-z_]{1,32}$' }, on: { type: 'boolean' }, tick: { type: 'integer', minimum: 1, 'x-unit': 'ticks' },
       value: { type: 'number', minimum: 0.001, maximum: 1000, 'x-unit': 'as the rule', description: 'time_scale: the Engine.time_scale to plant (test hooks only; T-CLK-TIMESCALE, T-CLK-GUARD)' } }, ['session', 'rule']),
     output: { type: 'object', required: ['rule', 'on'], properties: { rule: { type: 'string' }, on: { type: 'boolean' } } },
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', rule: 'modal', on: true } }], cli: { positional: ['session'] },
-  }, async (inp, ctx) => withMeta((await sessionPort(ctx).request(inp.session, 'control.seed', { rule: inp.rule, on: inp.on ?? true, tick: inp.tick, value: inp.value }, { mutation: true })).result, sessionMeta(ctx, inp.session)));
+  }, async (inp, ctx) => {
+    // fixtures run only in a fixture session (Step 18 review F5: coins and rng_seed worked in an ordinary one), and every
+    // control it takes, on or off, stays in the session's taint (review F1)
+    const port = sessionPort(ctx);
+    if (port.isFixture && !port.isFixture(inp.session)) throw new StudioError('E_PERMISSION', 'control.seed is a fixture control: it runs only in a fixture session (session.start with fixture_env, --allow fixture)', { session: inp.session });
+    const r = await port.request(inp.session, 'control.seed', { rule: inp.rule, on: inp.on ?? true, tick: inp.tick, value: inp.value }, { mutation: true });
+    port.addTaint?.(inp.session, [inp.rule]);
+    return withMeta(r.result, sessionMeta(ctx, inp.session));
+  });
 }

@@ -112,7 +112,7 @@ test('T-SNAP-INPLACE: snapshot.load rewinds a paused session to a checkpoint tak
 });
 
 test('T-SNAP-ROLLBACK: a restore that fails halfway, or reaches another state than the checkpoint, is rolled back — the session is exactly as it was', async () => {
-  const a = (await start({}, FIX)).session; await scenario(a);
+  const a = (await start({ fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, FIX)).session; await scenario(a);
   ok(await g.invoke('time.advance', { session: a, ticks: 60 })); ok(await g.invoke('snapshot.save', { session: a, name: 'rb' }));
   ok(await g.invoke('time.advance', { session: a, ticks: 90 }));
   for (const rule of ['restore_fail', 'restore_corrupt']) {
@@ -227,7 +227,7 @@ test('T-SNAP-CONTACT: checkpoints on the floor, sliding along it and in the corn
   for (const [tk, h] of await rows(a2)) assert.equal(h, straight.get(tk), `in place: tick ${tk}`);
   await stop(a2); await stop(a);
   // a grounded body (a test control) pressed against the floor: its contact state is engine-internal — refused
-  const gr = (await start({}, FIX)).session; ok(await g.invoke('control.seed', { session: gr, rule: 'grounded', on: true }, FIX));
+  const gr = (await start({ fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, FIX)).session; ok(await g.invoke('control.seed', { session: gr, rule: 'grounded', on: true }, FIX));
   await hold(gr, 'move_down', 1, 200); await adv(gr, 120);
   assert.match(err(await g.invoke('snapshot.save', { session: gr, name: 'grounded' }), 'E_UNSUPPORTED').message, /grounded body touching/);
   await stop(gr);
@@ -259,7 +259,7 @@ test('T-SNAP-PRESENTATION: right after a restore taken during the notice fade, t
 });
 
 test('T-SNAP-WHOLE: a restore that leaves state behind that the state hash does not cover (the RNG state) is found by the whole-state check and rolled back; a malformed pending input is refused at once, nothing changed (review M-2, M-3)', async () => {
-  const a = (await start({}, FIX)).session; await adv(a, 30); ok(await g.invoke('snapshot.save', { session: a, name: 'whole', overwrite: true }));
+  const a = (await start({ fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, FIX)).session; await adv(a, 30); ok(await g.invoke('snapshot.save', { session: a, name: 'whole', overwrite: true }));
   await adv(a, 10); const h0 = await hash(a); const rng0 = ok(await g.invoke('snapshot.save', { session: a, name: 'whole-now', overwrite: true }));
   ok(await g.invoke('control.seed', { session: a, rule: 'restore_rng', on: true }, FIX));
   const e = err(await g.invoke('snapshot.load', { session: a, name: 'whole' }), 'E_CHECK_FAILED');
@@ -276,7 +276,7 @@ test('T-SNAP-WHOLE: a restore that leaves state behind that the state hash does 
 });
 
 test('T-SNAP-RACE: a step sent together with a load that fails is never undone by the rollback — the load holds the session, the step runs before or after it (review M-4)', async () => {
-  const a = (await start({}, FIX)).session; await adv(a, 30); ok(await g.invoke('snapshot.save', { session: a, name: 'race0', overwrite: true })); await adv(a, 20);
+  const a = (await start({ fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, FIX)).session; await adv(a, 30); ok(await g.invoke('snapshot.save', { session: a, name: 'race0', overwrite: true })); await adv(a, 20);
   for (let i = 0; i < 4; i++) {
     const t0 = Number((await T(a)).tick);
     ok(await g.invoke('control.seed', { session: a, rule: 'restore_fail', on: true }, FIX));
@@ -297,7 +297,7 @@ test('T-SNAP-AREAS: a bullet in the target and the player in the closed exit are
   const h0 = await hash(c); assert.match(err(await g.invoke('snapshot.load', { session: c, name: 'early' }), 'E_SESSION').message, /cannot be checkpointed for a rollback/); assert.equal(await hash(c), h0);
   await stop(a); await stop(c);
   // the designer's route at 165: the player touches Coin1 and the pickup is pending; a failing load is refused, the pickup lands as without it
-  const d = (await start({}, FIX)).session; await scenario(d); await adv(d, 165); ok(await g.invoke('snapshot.save', { session: d, name: 'coin-before', overwrite: false }).then((e) => (e.ok ? e : { ok: true, result: null })));
+  const d = (await start({ fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, FIX)).session; await scenario(d); await adv(d, 165); ok(await g.invoke('snapshot.save', { session: d, name: 'coin-before', overwrite: false }).then((e) => (e.ok ? e : { ok: true, result: null })));
   ok(await g.invoke('control.seed', { session: d, rule: 'restore_fail', on: true }, FIX));
   err(await g.invoke('snapshot.load', { session: d, name: 'early' }), 'E_SESSION');
   await adv(d, 3); const coinTicks = async (sid) => ok(await g.invoke('events.tail', { session: sid, limit: 40 })).events.filter((e) => e.kind === 'coin' && e.data?.name === 'Coin1').map((e) => e.tick);
@@ -357,7 +357,7 @@ test('T-SNAP-GUI: a checkpoint is refused while a GUI control is held — a mous
 });
 
 test('T-SNAP-BOUNDS: a checkpoint naming a level the build lacks is refused at once and the session goes on; a checkpoint larger than one answer is refused with its size, not lost in a timeout (delta NEW-3, NEW-4)', async () => {
-  const a = (await start({}, FIX)).session; await adv(a, 20); ok(await g.invoke('snapshot.save', { session: a, name: 'lvl', overwrite: true }));
+  const a = (await start({ fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, FIX)).session; await adv(a, 20); ok(await g.invoke('snapshot.save', { session: a, name: 'lvl', overwrite: true }));
   const doc = JSON.parse(fs.readFileSync(file('lvl'), 'utf8')); const { checksum, ...plain } = doc;
   writeSnapshot(file('lvl3'), makeDocument(plain.header, { ...plain.body, game: { ...plain.body.game, level: 3 } }), { overwrite: true });
   const t0 = Date.now(); err(await g.invoke('snapshot.load', { session: a, name: 'lvl3' }), 'E_CHECK_FAILED'); assert.ok(Date.now() - t0 < 10000, `${Date.now() - t0} ms`);

@@ -12,7 +12,7 @@ const schema = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'architecture',
 const ajv = new Ajv2020({ allErrors: true, strict: false, allowUnionTypes: true }); const validate = ajv.compile(schema);
 
 /** Schema and meaning: the problems of a scenario document ([] when valid). */
-export function scenarioProblems(doc) {
+export function scenarioProblems(doc, { startTick = 0 } = {}) {
   const out = [];
   if (!validate(doc)) for (const e of validate.errors) out.push({ code: 'schema', path: e.instancePath, detail: e.message });
   if (out.length) return out;
@@ -22,8 +22,10 @@ export function scenarioProblems(doc) {
   if (out.length) return out;
   if (doc.kind === 'play') {
     (doc.inputs ?? []).forEach((i, k) => { if (!!i.action === !!i.gesture) out.push({ code: 'schema', path: `/inputs/${k}`, detail: 'an input is an action or a gesture' }); });
-    const ticks = (doc.inputs ?? []).map((i) => i.tick); const max = doc.end.max_ticks;
-    if (ticks.some((t) => t > max)) out.push({ code: 'input_after_end', path: '/inputs', detail: `an input at tick ${Math.max(...ticks)} comes after max_ticks ${max}` });
+    // input ticks are game ticks; the end bound counts from the start (a checkpoint start is at its own tick: review F9)
+    const ticks = (doc.inputs ?? []).map((i) => i.tick); const max = doc.end.max_ticks; const last = startTick + max;
+    if (ticks.some((t) => t > last)) out.push({ code: 'input_after_end', path: '/inputs', detail: `an input at tick ${Math.max(...ticks)} comes after the end (start ${startTick} + max_ticks ${max})` });
+    if (ticks.some((t) => t <= startTick)) out.push({ code: 'input_before_start', path: '/inputs', detail: `an input at tick ${Math.min(...ticks)} is not after the start at tick ${startTick}: it was already applied` });
     if (!doc.end.until && !(doc.assertions ?? []).length) out.push({ code: 'nothing_checked', path: '/assertions', detail: 'a scenario without an end condition checks something' });
   }
   return out;
@@ -45,6 +47,12 @@ export function provenanceOf({ synthetic = false, fixtures = [], startFixture = 
   if (headless && !synthetic) reasons.push('no renderer (headless)');
   if (accelerated && !synthetic) reasons.push(mode === 'step' ? 'stepped as fast as the engine runs' : `at ${speed}x`);
   return { label, earned: !synthetic && !fixture, fixture, synthetic, headless: !synthetic && headless, accelerated: !synthetic && accelerated, reasons };
+}
+
+/** Whether repeated runs are the same: every run ended at the same tick, with the same state hash and the same verdict. */
+export function repeatableOf(runs) {
+  if (runs.length < 2) return null;
+  return runs.every((r) => r.pass === runs[0].pass && r.state_hash === runs[0].state_hash && String(r.end?.tick ?? '') === String(runs[0].end?.tick ?? ''));
 }
 
 const cmp = (got, op, want, tol = 0) => {
@@ -74,7 +82,12 @@ export function checkAssertions(assertions, facts) {
       detail = `${got} "${a.event}" event${got === 1 ? '' : 's'}${a.tick !== undefined ? ` at tick ${a.tick}` : ''} (ticks ${facts.events.filter((e) => e.kind === a.event).map((e) => e.tick).slice(0, 8).join(', ') || 'none'})`;
     } else if (a.not_event !== undefined) { got = facts.events.filter((e) => e.kind === a.not_event).length; ok = got === 0; detail = `${got} "${a.not_event}" events`; }
     else if (a.entity !== undefined) { got = facts.entities[a.entity]?.[a.field]; ok = cmp(got, a.op, a.value, a.tolerance); detail = `${a.entity}.${a.field} is ${JSON.stringify(got)}`; }
-    else if (a.file !== undefined) { const doc = facts.files[a.file]; got = doc === null || doc === undefined ? undefined : ptr(doc, a.path); ok = got !== undefined && cmp(got, a.op, a.value, a.tolerance); detail = doc === null || doc === undefined ? `${a.file} does not exist` : `${a.file}${a.path} is ${JSON.stringify(got)}`; }
+    else if (a.file !== undefined) {
+      // a file read is {exists, json, bytes}; a file that exists but is not JSON is said as such (review F10)
+      const raw = facts.files[a.file]; const fr = raw && raw.__file ? raw : raw === null || raw === undefined ? { exists: false } : { exists: true, json: raw };
+      got = fr.json === undefined ? undefined : ptr(fr.json, a.path); ok = got !== undefined && cmp(got, a.op, a.value, a.tolerance);
+      detail = !fr.exists ? `${a.file} does not exist` : fr.json === undefined ? `${a.file} exists but is not JSON (${fr.bytes ?? '?'} bytes)` : `${a.file}${a.path} is ${JSON.stringify(got)}`;
+    } else if (a.end !== undefined) { got = facts.end?.[a.end] ?? undefined; ok = got !== undefined && got !== null && cmp(Number(got), a.op, a.value, a.tolerance); detail = `the run's ${a.end} is ${JSON.stringify(got ?? null)}`; }
     else if (a.path !== undefined) { got = ptr(facts.result, a.path); ok = cmp(got, a.op, a.value, a.tolerance); detail = `${a.path} of the answer is ${JSON.stringify(got)}`; }
     else throw new StudioError('E_SCHEMA', `an assertion of no kind: ${JSON.stringify(a)}`);
     return { assertion: a, ok, got: got === undefined ? null : got, detail };

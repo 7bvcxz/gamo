@@ -141,6 +141,11 @@
     "fixture_assisted": {
       "type": "boolean"
     },
+    "fixture_controls": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "the fixture taint of the recording session (Step 18 review F1): every test control it ever took and the taint of what was restored into it"
+    },
     "input_levels": {
       "type": "array",
       "items": {

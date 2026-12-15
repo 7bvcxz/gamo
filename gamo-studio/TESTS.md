@@ -433,10 +433,16 @@ restores its bytes.
 | Test | Protects | Fails when |
 |---|---|---|
 | T-SCN-CLI | the CLI alone: the library listed; completion run twice (same tick 338, hash, verdict: `repeatable`); a fixture scenario refused without `--allow fixture`, run with it as fixture-assisted, not earned; reports | a run that does not repeat; a fixture without the permission |
-| T-SCN-LIBRARY | all ten reference scenarios pass with their labels: the sparkle earned at 360 naturally, not earned when forced at 60; synthetic checks synthetic; rendered at 1x natural, at 20x accelerated, with the same verdict and state | a wrong label; a scenario that no longer holds |
-| T-SCN-TAINT | a checkpoint saved with a fixture control on records it; a run from it is fixture-assisted; a failed precondition runs nothing; `scenario.load` gives the start with its inputs scheduled | fixture help laundered through a save |
-| T-SCN-DEADLINE | a run past its wall deadline and a run whose clock stalls end with that reason and fail | a run that hangs or passes without its end |
+| T-SCN-LIBRARY | all ten reference scenarios pass with their labels: the sparkle earned at 360 in legal (headless) play, not earned when forced at 60; synthetic checks synthetic; rendered at 1x natural, at 20x accelerated, with the same verdict and state | a wrong label; a scenario that no longer holds |
+| T-SCN-TAINT | a checkpoint saved with a fixture control on records it; an ordinary caller cannot start from it; a run from it is fixture-assisted; a failed precondition runs nothing; `scenario.load` gives the start with its inputs scheduled | a checkpoint taken with a control on read as clean |
+| T-SCN-DEADLINE | a run past its wall deadline and a run whose clock runs too slowly to tick end with that reason and fail | a slow run that passes without its end |
+| T-SCN-LAUNDER | review F1, F5: a control turned off before the save (coins, rng_seed), a tainted checkpoint restored and saved again, and a replay recorded from it all stay fixture-assisted; ordinary callers are refused; an ordinary session takes no fixture control | fixture help laundered into earned play |
+| T-SCN-HANG | review F3: a game frozen by the runner during a run is caught by the stall watchdog within its bound, or ended by the deadline; a report and a package are written either way, and the session is stopped | a hang that ends without a report, or only at the deadline |
+| T-SCN-PACKAGE | review F4: a changed scenario, a manifest edited with its hashes, and a different home copy of the replay are refused; without a daemon nothing is put into the home | a package whose answer depends on the home, or an edit that goes unseen |
+| T-SCN-FILES | review F10, F14: `files.read` refuses another root and a `..` path; a save that is not JSON is said so; a synthetic scenario naming a write command is refused | a read outside the session's folder, or a misleading file verdict |
+| T-SCN-LONG-REPORT-VALIDATE | review F7, F9, F12: a run in bounded advances carries its predicate across them; a cancelled run ends as cancelled; the report gives the newest of each scenario; an input before a checkpoint start is refused by validate and run (`E_TICK_PAST`) | a long run that fails as an error, or an input in the past that fails as an internal error |
 | T-SCN-REGRESSION | a regression injected into the data fails completion; the package reproduces it tick for tick; after the fix the scenario passes and the replay diverges near the exit tick | a failure that cannot be reproduced |
+| unit T-SCN-REPEATABLE / FORMAT-DELTA | `repeatable` false on another hash, tick or verdict; inputs at or before a checkpoint start; `..` save paths; a not-JSON save; an end field | a repetition called repeatable, or a misleading verdict |
 | unit T-SCN-FORMAT / PROVENANCE / CHECKS | the library valid and complete; broken scenarios refused with the reason; every label and `earned`; every kind of check | — |
 
 ## Not yet built

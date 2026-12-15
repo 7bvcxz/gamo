@@ -13,7 +13,9 @@ const obj = (props = {}, required = []) => ({ type: 'object', additionalProperti
 const sessionView = { type: 'object', required: ['session', 'project', 'runtime', 'state', 'run', 'revision'], properties: {
   session: { type: 'string' }, project: { type: 'string' }, runtime: { type: 'string' }, mode: { type: 'string' }, conformance: { enum: ['verified', 'stale', 'none'] }, state: { type: 'string' }, run: { type: 'string' }, renderer: { type: 'string' },
   revision: { type: 'string', format: 'int64' }, pid: { type: ['integer', 'null'], 'x-unit': 'pid' }, queue: { type: 'integer', 'x-unit': 'requests' },
-  content_stale: { type: ['object', 'null'], description: 'a data change made after this session was built (content.apply records it): {transaction, revision, at, picks_up}' } } };
+  content_stale: { type: ['object', 'null'], description: 'a data change made after this session was built (content.apply records it): {transaction, revision, at, picks_up}' },
+  fixture: { type: 'boolean', description: 'a fixture session (started with fixture environment knobs): the only kind that takes control.seed' },
+  taint: { type: 'array', items: { type: 'string' }, description: 'every fixture control this session ever took, and the taint of what was restored or played into it: what it makes is never earned gameplay (Step 18 review F1)' } } };
 const port = (ctx) => { if (!ctx.sessions) throw new StudioError('E_SESSION', 'sessions live in the gateway daemon: start it with `gstudio daemon.start`', { hint: 'gstudio daemon.start' }); return ctx.sessions; };
 const common = { capability: 'sessions', stateful: true, errors: ['E_SESSION', 'E_RUNTIME'] };
 

@@ -27,8 +27,10 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
   - A deadline and a stall end runs.
   - An injected data regression fails completion; its package reproduces the failure tick for tick, and
     after the fix the replay diverges near the exit tick.
-  - Mutations: `step18/mutations.txt` (12 caught of 14). The survivors, and the Step 17 exit-price survivor, are caught
-    after strengthening (`step18/mutations_survivors_rerun.txt`, 4/4).
+  - Mutations: `step18/mutations.txt` holds 12, of which 10 were caught and 2 survived. (This line first said
+    "12 caught of 14", which was wrong: Step 18 review F13.) The two survivors, the Step 17 exit-price
+    survivor and a check of the package-only reproduction were then caught after strengthening, on an
+    uncommitted tree after `c817f2f2` (`step18/mutations_survivors_rerun.txt`, 4/4).
 - The regression of the Step 18 commit (`regress_f94ed6c8.log`: unit 159/0, integration 187/2) found two broken
   tests:
   - `evidence14r` did not parse (a quote in a renamed title).
@@ -62,7 +64,8 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
   - A running session keeps its values and is named.
   - The revert is byte-exact.
   - 1/10/20x equal after a change.
-  - Mutations: `step17/mutations.txt` (13).
+  - Mutations: `step17/mutations.txt` (13: 12 caught; the survivor, "the game ignores the exit price", is caught by
+    T-SCN-REGRESSION). After the review, 17 corrections, each removed in turn and caught (`step17/mutations_review_fixes.txt`).
 - Next: independent review.
 
 ## Review corrections: Step 12 delta-2, Step 13 delta-2, Step 14/15/16 reviews — 2026-12-15

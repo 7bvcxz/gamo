@@ -17,7 +17,7 @@ afterEach(async () => { for (const sid of live) await g.invoke('session.stop', {
 const ok = (e) => { assert.equal(e.ok, true, JSON.stringify(e.error)); return e.result; };
 const err = (e, code) => { assert.equal(e.ok, false, 'expected a refusal'); assert.equal(e.error.code, code, JSON.stringify(e.error)); return e.error; };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-async function start(extra = {}) { const sid = ok(await g.invoke('session.start', { project: REF, mode: 'step', include_dirty: true, ...extra })).session; live.add(sid); return sid; }
+async function start(extra = {}, opts) { const sid = ok(await g.invoke('session.start', { project: REF, mode: 'step', include_dirty: true, ...extra }, opts)).session; live.add(sid); return sid; }
 const stop = (sid) => { live.delete(sid); return g.invoke('session.stop', { session: sid }).then(ok); };
 const get = async (sid, select, extra = {}) => ok(await g.invoke('state.get', { session: sid, ...(select ? { select } : {}), ...extra }));
 const hash = async (sid) => ok(await g.invoke('state.hash', { session: sid })).sha256;
@@ -70,7 +70,7 @@ test('T-OBS-REDACT: private diagnostic values (the save path, the user folder) a
 });
 
 test('T-OBS-ENTITY: stable ids, pages and totals; a collected coin is found: false; a bullet appears with its speed; limits and undeclared kinds refused', async () => {
-  const sid = await start();
+  const sid = await start({ fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, FIX);
   const all = ok(await g.invoke('entity.list', { session: sid }));
   assert.equal(all.total, '8'); assert.deepEqual(all.items.map((i) => i.id), ['player', 'exit', 'target', 'coin:Coin0', 'coin:Coin1', 'coin:Coin2', 'ui:dash', 'beacon']); // ui:dash: the on-screen button (Step 13)
   const page = ok(await g.invoke('entity.list', { session: sid, offset: 2, limit: 2 })); assert.deepEqual([page.items.map((i) => i.id), page.truncated], [['target', 'coin:Coin0'], true]);
@@ -311,7 +311,7 @@ test('T-OBS-KEEP (Step 11 delta L-4, NEW-8): a kept read edited with its inner c
 });
 
 test('T-OBS-BOUNDS (Step 11 delta NEW-1, NEW-2, NEW-5, NEW-6): reads with no scene end at 2 s, counted once; Korean event data is cut in bytes, an oversized event travels as a stub a cursor can pass; the late-frame node is not among root\'s children; trace.get past its last row is refused', async () => {
-  const s = await start({}, FIX);
+  const s = await start({ fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, FIX);
   ok(await g.invoke('time.advance', { session: s, ticks: 5 }));
   ok(await g.invoke('control.seed', { session: s, rule: 'big_events', on: true }, FIX));
   for (const [cmd, args] of [['events.since', { seq: 0, limit: 1000 }], ['events.since', { seq: 0, limit: 150 }], ['events.tail', { limit: 1000 }]]) {
