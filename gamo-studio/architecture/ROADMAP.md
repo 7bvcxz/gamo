@@ -38,7 +38,7 @@ Phases: **A** design · **B** foundation (workspace, registry, gateway, CLI, SDK
 | 16 | [#212](https://github.com/7bvcxz/gamo/issues/212) | Animation Studio - Direction, Anchors, Grip and Frame QA | E | 10, 14–15 | open → closing (delta-2 met after listed corrections, applied in `72bad0fa`; closes with the next verified push) |
 | 17 | [#213](https://github.com/7bvcxz/gamo/issues/213) | Game Data, Transactional Config and Content Authoring | E | 04–07, 11–12, 15–16 | closed (2026-12-15; delta met after listed corrections; N-1–N-3 fixed in `2906d53c`; pushed `a2f698b1`) |
 | 18 | [#214](https://github.com/7bvcxz/gamo/issues/214) | Scenario Lab - Fixtures, Legal Input and Reproducible Runs | F | 09, 11–14, 17 | open → closing (delta-2 met after listed corrections at `72bad0fa`, lows stated in `e65f07e8`; closes with the next verified push) |
-| 19 | [#215](https://github.com/7bvcxz/gamo/issues/215) | Time Scale Equivalence Lab and Accelerated Test Matrix | F | 08–14, 18 | open (built; matrix passing; independent review next) |
+| 19 | [#215](https://github.com/7bvcxz/gamo/issues/215) | Time Scale Equivalence Lab and Accelerated Test Matrix | F | 08–14, 18 | open (review: met after listed corrections; M-1–M-5 corrected; delta re-check next) |
 | 20 | [#216](https://github.com/7bvcxz/gamo/issues/216) | AI Development Team, Independent QA Roles and Orchestration | F | 02, 04–06, 14, 18–19 | open |
 | 21 | [#217](https://github.com/7bvcxz/gamo/issues/217) | Quality Gate, Regression, Performance, Audio and Defect Lifecycle | F | 14, 16, 18–20 | open |
 | 22 | [#218](https://github.com/7bvcxz/gamo/issues/218) | Gameplay QA, Autonomous Legal Play and Balance Studio | F | 17–21 | open |

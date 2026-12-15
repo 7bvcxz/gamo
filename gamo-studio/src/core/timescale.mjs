@@ -90,11 +90,39 @@ export function pick(obj, dotted) {
   return dotted.split('.').reduce((o, k) => (o === undefined || o === null ? undefined : o[k]), obj);
 }
 
-/** Ticks the play should have recorded and did not (every tick from the start to the end is recorded: `every` 1). */
+/** Ticks the play should have recorded once and did not, or recorded twice (every tick from the start to the end is recorded: `every` 1). */
 export function droppedTicks(startTick, endTick, ticks) {
   const seen = new Set(ticks.map((t) => Number(t.tick)));
   const missing = []; for (let t = Number(startTick) + 1; t <= Number(endTick); t++) if (!seen.has(t)) missing.push(t);
-  return { expected: Number(endTick) - Number(startTick), recorded: seen.size, dropped: missing.length, first_missing: missing[0] ?? null };
+  return { expected: Number(endTick) - Number(startTick), recorded: seen.size, dropped: missing.length, first_missing: missing[0] ?? null, duplicates: ticks.length - seen.size };
+}
+
+/**
+ * What a cell ran must be what the baseline ran (the issue: equal build, config and asset versions): the same source
+ * tree, Studio SDK, adapter, and (between native sessions) engine binary; the engine version everywhere (the Web runs
+ * its own build of it). Returns the differences (Step 19 review M-4).
+ */
+export function identityProblems(base, cell) {
+  const out = [];
+  for (const k of ['source_tree_sha256', 'sdk_sha256', 'adapter_manifest_sha256', 'adapter_script_sha256', 'engine_version']) if (base?.[k] !== cell?.[k]) out.push({ key: k, baseline: base?.[k] ?? null, cell: cell?.[k] ?? null });
+  if (base?.runtime !== 'web' && cell?.runtime !== 'web' && base?.engine_binary_sha256 !== cell?.engine_binary_sha256) out.push({ key: 'engine_binary_sha256', baseline: base?.engine_binary_sha256 ?? null, cell: cell?.engine_binary_sha256 ?? null });
+  return out;
+}
+
+/**
+ * The matrix's verdict (Step 19 review M-5: an unexercised dimension did not fail it): the baseline whole and its route's
+ * own checks holding, every declared dimension exercised, every cell passing (equal, and run as its program says), every
+ * fault caught, every advertised claim holding. Returns {pass, why}.
+ */
+export function matrixVerdict({ baseOk = true, routeChecks = [], exercisedBy = {}, cells = [], faults = [], release = [] }) {
+  const why = [];
+  if (!baseOk) why.push('the baseline is not whole (a tick dropped or duplicated, or the game\'s tick behind)');
+  for (const c of routeChecks.filter((x) => !x.ok)) why.push(`the route's own check fails: ${c.detail}`);
+  for (const [d, e] of Object.entries(exercisedBy)) if (!e.exercised) why.push(`dimension ${d} was never exercised by the route: its equality proves nothing`);
+  for (const c of cells) if (!c.pass) why.push(`cell ${c.id}: ${c.error ? c.error.code : !c.equal ? 'not equal' : (c.violations ?? []).map((v) => v.detail).join('; ') || 'failed'}`);
+  for (const f of faults) if (!f.caught) why.push(`fault ${f.id} was not caught`);
+  for (const r of release.filter((x) => x.advertised && !x.holds)) why.push(`claim "${r.capability}" does not hold`);
+  return { pass: why.length === 0, why };
 }
 
 /**
@@ -112,6 +140,7 @@ export function releaseVerdicts(claims, cells) {
       if (c.error) { why.push(`${id}: ${c.error.code ?? 'error'}`); continue; }
       if (!c.equal) why.push(`${id}: not equal to the baseline${c.first_divergence ? ` (first divergence at tick ${c.first_divergence.tick}: ${(c.dimensions ?? []).join(', ') || 'unattributed'})` : ''}`);
       if (c.ticks?.dropped) why.push(`${id}: ${c.ticks.dropped} ticks dropped`);
+      for (const v of c.violations ?? []) why.push(`${id}: ${v.detail}`);
       if (r.min_effective !== undefined) {
         const e = c.speed?.effective;
         if (typeof e !== 'number') why.push(`${id}: no measured effective speed`);
@@ -178,11 +207,26 @@ export function compareCell(suite, base, play) {
     return { tick: bp.tick, state_hash_equal: bp.state_hash === pp.state_hash, whole_state_differs: whole, presentation_differs: pres, ...(detail.length ? { whole_state_detail: detail } : {}) };
   });
   const firstProbe = probes.find((p) => p.missing || !p.state_hash_equal || p.whole_state_differs.length || p.presentation_differs.length) ?? null;
+  // the dimension paths' recorded values, every tick, compared even where the hash agrees (Step 19 review M-3: the hash is
+  // built from a projection that snaps positions to 1e-4; the float fingerprint path carries their bits)
+  const byTick = new Map(play.recording.ticks.map((t) => [Number(t.tick), t]));
+  let valueDiff = null;
+  for (const r of base.recording.ticks) {
+    const p = byTick.get(Number(r.tick)); if (!p || !r.values) continue;
+    const paths = Object.keys(r.values).filter((k) => JSON.stringify(r.values[k] ?? null) !== JSON.stringify(p.values?.[k] ?? null));
+    if (paths.length) { valueDiff = { tick: Number(r.tick), fields: paths, by: 'values' }; break; }
+  }
+  if (valueDiff && (!cmp.first_divergence || valueDiff.tick < cmp.first_divergence.tick)) { cmp.first_divergence = valueDiff; cmp.state_equal = false; cmp.equal = false; }
   const at = cmp.first_divergence?.tick;
   const rec = at !== undefined ? base.recording.ticks.find((t) => Number(t.tick) === at) : null; const pl = at !== undefined ? play.recording.ticks.find((t) => Number(t.tick) === at) : null;
   const dims = attribute(suite.dimensions, { first: cmp.first_divergence, rec, play: pl, event: cmp.first_event_difference,
     whole: firstProbe?.whole_state_differs ?? [], presentation: firstProbe?.presentation_differs ?? [] });
-  const equal = cmp.equal && !firstProbe && !play.ticks.dropped && play.ticks.game_tick_matches;
-  return { equal, ticks_compared: cmp.compared, state_equal: cmp.state_equal, log_equal: cmp.log_equal, first_divergence: cmp.first_divergence ? { tick: cmp.first_divergence.tick, fields: cmp.first_divergence.fields, missing: cmp.first_divergence.missing ?? false } : null,
+  // a whole-state key no dimension declares is still a difference, named as unattributed, never dropped
+  if (firstProbe) {
+    const declared = Object.values(suite.dimensions).flatMap((d) => d.whole ?? []);
+    if ((firstProbe.whole_state_differs ?? []).some((k) => !declared.some((w) => k === w || k.startsWith(`${w}.`) || w.startsWith(`${k}.`)))) dims.push('unattributed');
+  }
+  const equal = cmp.equal && !firstProbe && !play.ticks.dropped && !play.ticks.duplicates && play.ticks.game_tick_matches;
+  return { equal, ticks_compared: cmp.compared, state_equal: cmp.state_equal, log_equal: cmp.log_equal, first_divergence: cmp.first_divergence ? { tick: cmp.first_divergence.tick, fields: cmp.first_divergence.fields, missing: cmp.first_divergence.missing ?? false, by: cmp.first_divergence.by ?? 'hash' } : null,
     first_event_difference: cmp.first_event_difference, first_input_difference: cmp.first_input_difference, probes, first_probe_difference: firstProbe ? firstProbe.tick : null, dimensions: dims };
 }

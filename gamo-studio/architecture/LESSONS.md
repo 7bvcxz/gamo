@@ -107,3 +107,10 @@ requirement comes from the roadmap's contract and the history only supports part
   then left the change in place, because its `finally` revert never ran. **Rule:** a test that writes the
   reference's data runs alone in its worktree, like a mutation run. After stopping one, check
   `git status -- reference/sandbox/data` and restore it before anything else runs.
+
+- **2026-12-15: adding to shared data breaks the tests that list it, and a targeted run of the new feature does not
+  see them.** Step 19 added a scenario (`equivalence-route`) to the reference's library. Its own runs passed,
+  including T-SCN-LIBRARY, which plays every scenario. T-SCN-CLI asserts the library's exact list and failed in the
+  next full regression. **Rule:** a change that adds to a library, a manifest or a registry runs the whole suite of
+  every feature that reads it, not only the new feature's tests (`grep -rl` the directory or the list's name in
+  `tests/`).

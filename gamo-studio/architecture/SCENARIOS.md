@@ -7,7 +7,7 @@ the format is in `contracts/scenario.schema.json`, and the runs are in
 
 ## 1. The library, per game
 
-A game's adapter declares its scenario folder (`studio.json` `scenarios.dir`). The reference has ten
+A game's adapter declares its scenario folder (`studio.json` `scenarios.dir`). The reference has eleven
 scenarios in `reference/adapter/scenarios/`:
 
 | Scenario | Situation |
@@ -22,6 +22,7 @@ scenarios in `reference/adapter/scenarios/`:
 | `automation-stress` | a shot every other tick for 300 ticks at 20x: all 150 fired and counted, and the clock keeps up (an effective speed of at least 15x) |
 | `completion` | the level-1 route to level 2 |
 | `content-valid` | a synthetic check: the game's data is valid (no play) |
+| `equivalence-route` | the time-equivalence route (Step 19): 1,210 ticks of legal play through both levels, the menu, dashes, two autosaves and the RNG's sparkles, played in every cell of `timescale.run` |
 
 A Studio home may hold more (`<home>/scenarios/<project>/library/`): the adapter's library comes first.
 

@@ -33,7 +33,7 @@ test('T-SCN-CLI: the CLI alone lists the library and runs the reference scenario
   assert.equal(cli(['daemon.start']).ok, true, 'sessions live in the gateway daemon');
   try {
   const l = cli(['scenario.list', '--project', REF]); assert.equal(l.ok, true, JSON.stringify(l.error));
-  assert.deepEqual(l.result.scenarios.map((s) => s.id).sort(), ['automation-stress', 'completion', 'content-valid', 'full-inventory', 'last-item', 'locked-gate', 'movement-collision', 'rare-reward', 'rare-reward-forced', 'save-mid-action']);
+  assert.deepEqual(l.result.scenarios.map((s) => s.id).sort(), ['automation-stress', 'completion', 'content-valid', 'equivalence-route', 'full-inventory', 'last-item', 'locked-gate', 'movement-collision', 'rare-reward', 'rare-reward-forced', 'save-mid-action']);
   const c = cli(['scenario.run', '--project', REF, '--id', 'completion', '--json', JSON.stringify({ repeat: 2 })]); assert.equal(c.ok, true, JSON.stringify(c.error));
   assert.deepEqual([c.result.pass, c.result.repeatable, c.result.runs[0].end.tick, c.result.runs[0].provenance.label, c.result.runs[0].provenance.earned], [true, true, '338', 'headless-simulation', true]);
   const denied = cli(['scenario.run', '--project', REF, '--id', 'full-inventory']); assert.equal(denied.ok, false); assert.equal(denied.error.code, 'E_PERMISSION', 'a fixture runs only in a fixture session, asked for');

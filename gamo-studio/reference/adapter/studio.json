@@ -843,6 +843,11 @@
         "path": "diagnostic.save_exists",
         "type": "boolean",
         "class": "diagnostic"
+      },
+      {
+        "path": "diagnostic.float_fingerprint",
+        "type": "string",
+        "class": "diagnostic"
       }
     ],
     "entities": [

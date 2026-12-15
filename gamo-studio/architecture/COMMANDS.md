@@ -1842,7 +1842,7 @@ Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
 
 Run a time-equivalence suite: record its route, play it in every cell, compare tick by tick and by whole state, run its faults, decide its release claims, write a measured report.
 
-side effect **control** · timeout 3600000 ms · runs in the daemon
+side effect **control** · timeout 3600000 ms · cancellable · runs in the daemon
 
 | Input | Type | Required | Description |
 |---|---|---|---|
@@ -1852,7 +1852,7 @@ side effect **control** · timeout 3600000 ms · runs in the daemon
 | `--faults` | boolean |  | run the suite's faults |
 | `--include-dirty` | boolean |  |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_PERMISSION`, `E_SESSION`, `E_RUNTIME`, `E_CHECK_FAILED`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_PERMISSION`, `E_SESSION`, `E_RUNTIME`, `E_CHECK_FAILED`, `E_CANCELLED`.
 
 ```
 gstudio timescale.run --project gamo-studio-reference-sandbox --suite reference-matrix --allow fixture

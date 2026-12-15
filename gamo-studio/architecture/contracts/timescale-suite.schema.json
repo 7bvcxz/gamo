@@ -311,7 +311,7 @@
         "program": {
           "type": "array",
           "maxItems": 32,
-          "description": "what happens to the clock during the play, at game ticks (in order): a speed or mode change, a draw rate, a pause of some wall time, a load (ms a tick, 0 to end it), a checkpoint saved and resumed in a new session (another runtime or speed), a slow visual phase with frames captured",
+          "description": "what happens to the clock during the play, at game ticks (in order): a speed or mode change, a draw rate, a pause that lands on a running clock (it runs freely for run_ms, optionally changing speed while running, then pauses for pause_ms), a load (ms a tick, 0 to end it), a checkpoint saved and resumed in a new session (another runtime or speed), a slow visual phase with frames captured",
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -381,6 +381,17 @@
                 "minimum": 1,
                 "maximum": 60,
                 "description": "a visual phase: switch to step mode, capture this many consecutive frames (a rendered session), then go on as before"
+              },
+              "run_ms": {
+                "type": "integer",
+                "minimum": 20,
+                "maximum": 10000,
+                "description": "with pause_ms: how long the clock runs freely before the pause lands, so the pause stops a running clock (ms; default 100)"
+              },
+              "live_speed": {
+                "type": "string",
+                "pattern": "^(max|[1-9][0-9]{0,3}(/[1-9][0-9]{0,3})?)$",
+                "description": "with pause_ms: a speed set while the clock runs freely (half way through run_ms), so a change lands on a running clock"
               }
             }
           }

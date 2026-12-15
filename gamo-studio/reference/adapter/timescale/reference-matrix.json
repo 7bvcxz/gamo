@@ -7,6 +7,7 @@
     "scenario": "equivalence-route"
   },
   "probes": [
+    300,
     360,
     600,
     900
@@ -16,7 +17,10 @@
       "paths": [
         "tick"
       ],
-      "note": "the game's own tick: a tick the scheduler counted and the game did not run shows here"
+      "note": "the game's own tick: a tick the scheduler counted and the game did not run shows here",
+      "whole": [
+        "game.tick"
+      ]
     },
     "resources": {
       "paths": [
@@ -27,7 +31,12 @@
         "coin",
         "wallet_full"
       ],
-      "note": "items picked up and counted"
+      "note": "items picked up and counted",
+      "whole": [
+        "game.coins",
+        "game.coins_total",
+        "game.coins_left"
+      ]
     },
     "rng": {
       "paths": [
@@ -50,13 +59,19 @@
         "player.vy",
         "bullets",
         "hits",
-        "shots"
+        "shots",
+        "diagnostic.float_fingerprint"
       ],
       "events": [
         "hit",
         "fire"
       ],
-      "note": "motion, walls and the projectile's hit"
+      "note": "motion, walls and the projectile's hit: per tick by the projection and by the bits of every position and velocity (the float fingerprint), at the probes by the checkpoint's game section",
+      "whole": [
+        "game.player",
+        "game.float_fingerprint",
+        "game.bullets"
+      ]
     },
     "cooldown": {
       "paths": [
@@ -75,7 +90,9 @@
         "saves"
       ],
       "whole": [
-        "files"
+        "files",
+        "game.autosaves",
+        "game.saves"
       ],
       "note": "the autosave every 600 ticks and the file it writes"
     },
@@ -89,7 +106,14 @@
         "exit",
         "menu"
       ],
-      "note": "the level change (a background load) and the modal menu"
+      "note": "the level change (a background load) and the modal menu",
+      "whole": [
+        "game.level",
+        "game.built_at_tick",
+        "game.menu_open",
+        "game.hud_text",
+        "game.changing"
+      ]
     },
     "animation_phase": {
       "presentation": [
@@ -97,7 +121,11 @@
         "beacon.x",
         "notice_left"
       ],
-      "note": "presentation drawn from the tick: compared at the probes"
+      "note": "presentation drawn from the tick: compared at the probes",
+      "whole": [
+        "game.notice_left",
+        "game.sfx_played"
+      ]
     },
     "ordering": {
       "events": [
@@ -110,7 +138,12 @@
         "sparkle",
         "wallet_full"
       ],
-      "note": "every event in (tick, sequence) order"
+      "note": "every event in (tick, sequence) order",
+      "whole": [
+        "game.events",
+        "game.event_count",
+        "runner.pending_inputs"
+      ]
     }
   },
   "baseline": {
@@ -147,14 +180,14 @@
     },
     {
       "id": "h-max",
-      "why": "as fast as the engine runs",
+      "why": "as fast as the engine runs while the matrix records every tick (the recording is most of the cost: review L-9)",
       "runtime": "native-headless",
       "mode": "engine-fixed-step",
       "speed": "max"
     },
     {
       "id": "h-transitions",
-      "why": "speed changes mid-action (around the autosave and a dash), a pause, back to 1x and to 20x",
+      "why": "speed changes mid-action (around the autosave and a dash), a live phase at 602 (running at 1x, switched to 10x while running, then paused for 1.5 s), back to 1x and to 20x, then stepped",
       "runtime": "native-headless",
       "mode": "engine-fixed-step",
       "speed": "1",
@@ -169,14 +202,17 @@
         },
         {
           "at": 602,
-          "pause_ms": 1500
+          "speed": "1",
+          "pause_ms": 1500,
+          "run_ms": 200,
+          "live_speed": "10"
         },
         {
-          "at": 700,
+          "at": 800,
           "speed": "1"
         },
         {
-          "at": 760,
+          "at": 860,
           "speed": "20"
         },
         {
@@ -204,7 +240,7 @@
     },
     {
       "id": "h-lowcpu",
-      "why": "low CPU: the session's process pinned to one core at the lowest priority, at 20x",
+      "why": "low CPU: the session's processes pinned to one core at the lowest priority, sharing it with a normal-priority busy process the harness starts and stops: measurably slower, still equal",
       "runtime": "native-headless",
       "mode": "engine-fixed-step",
       "speed": "20",
@@ -278,7 +314,7 @@
     },
     {
       "id": "r-visual",
-      "why": "a slow visual phase inside a fast run: 20x, then 1x for 10 captured frames at 430 (each a new tick, before a dash at 440), then 20x",
+      "why": "a slow visual phase inside a fast run: 20x, then 10 ticks stepped at 430 with a picture of each (before a dash at 440), then 20x",
       "runtime": "native-rendered",
       "mode": "engine-fixed-step",
       "speed": "20",
@@ -354,7 +390,7 @@
       "advertised": true
     },
     {
-      "capability": "20x on native headless",
+      "capability": "20x on native headless (measured outside holds)",
       "cells": [
         "h-20x"
       ],
@@ -362,7 +398,7 @@
       "min_effective": 19
     },
     {
-      "capability": "10x on native headless",
+      "capability": "10x on native headless (measured outside holds)",
       "cells": [
         "h-10x"
       ],
@@ -381,7 +417,7 @@
       "advertised": true
     },
     {
-      "capability": "20x on native rendered (640x360), drawing at 60 Hz",
+      "capability": "20x on native rendered (640x360), drawing at 60 Hz (measured outside holds)",
       "cells": [
         "r-20x"
       ],

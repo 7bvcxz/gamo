@@ -13,14 +13,16 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { StudioError } from '../../core/errors.mjs';
 import { withMeta } from '../../registry/registry.mjs';
-import { REPO_ROOT } from '../../core/paths.mjs';
+import { REPO_ROOT, STUDIO_ROOT } from '../../core/paths.mjs';
 import { discover } from '../../workspace/discover.mjs';
 import { adapterPaths } from '../../workspace/conformance.mjs';
 import { studioHome } from '../../workspace/home.mjs';
 import { sessionPort } from '../../core/sessionargs.mjs';
 import { takeArgs } from '../../core/snapshots.mjs';
 import { scenarioProblems } from '../../core/scenarios.mjs';
-import { suiteProblems, dimensionPaths, exercised, droppedTicks, releaseVerdicts, hostContext, procStats, processTree, compareCell } from '../../core/timescale.mjs';
+import { suiteProblems, dimensionPaths, exercised, droppedTicks, releaseVerdicts, hostContext, procStats, processTree, compareCell, identityProblems, matrixVerdict } from '../../core/timescale.mjs';
+import { checkAssertions } from '../../core/scenarios.mjs';
+import { spawn } from 'node:child_process';
 
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
 const PROJECT = { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,63}$' };
@@ -80,9 +82,14 @@ function loadSuite(ctx, project, id) {
   return { ...s, route };
 }
 
-/** Pin a session's processes (every process of its tree, every thread) to one core at the lowest priority: what a slow, shared machine gives a game. */
-function lowCpu(pid) {
+/**
+ * Pin a session's processes (every process of its tree, every thread) to one core at the lowest priority, and share that
+ * core with a normal-priority busy process the harness starts here and stops when the cell ends: a slow, shared machine,
+ * made real (Step 19 review M-2: pinned alone to an idle core of a 16-core host, the cell was not slower).
+ */
+function lowCpu(pid, competitors) {
   const core = String(os.cpus().length - 1); let ok = 0; let threads = 0; const failed = []; const pinned = [];
+  const busy = spawn('taskset', ['-c', core, 'sh', '-c', 'while :; do :; done'], { stdio: 'ignore' }); competitors.push(busy);
   for (const p of processTree(pid)) {
     const t = spawnSync('taskset', ['-a', '-p', '-c', core, String(p)], { encoding: 'utf8' }); if (t.status !== 0) failed.push(`taskset ${p}: ${(t.stderr || 'failed').trim()}`);
     let tids = []; try { tids = fs.readdirSync(`/proc/${p}/task`); } catch {}
@@ -90,7 +97,8 @@ function lowCpu(pid) {
     try { pinned.push(fs.readFileSync(`/proc/${p}/status`, 'utf8').match(/^Cpus_allowed_list:\s+(.+)$/m)?.[1] ?? null); } catch {}
   }
   const one = [...new Set(pinned)];
-  return { core: Number(core), pinned_to: one.length === 1 ? one[0] : one.join(' '), processes: pinned.length, reniced_threads: ok, threads, failed };
+  return { core: Number(core), pinned_to: one.length === 1 ? one[0] : one.join(' '), processes: pinned.length, reniced_threads: ok, threads, failed,
+    competitor: { pid: busy.pid ?? null, nice: 0, what: 'a shell busy loop pinned to the same core, stopped when the cell ends' } };
 }
 
 /**
@@ -104,12 +112,13 @@ async function playRoute(ctx, port, project, { cell, route, probes, paths, entri
   const viewport = cell.viewport ?? (runtime === 'native-rendered' ? '640x360' : undefined);
   const startArgs = (rt, vp) => ({ project, mode: 'step', runtime: rt, ...(vp ? { viewport: vp } : {}), include_dirty: includeDirty, ...(needFix ? { fixture_env: HOOKS } : {}) });
   let sid = (await port.start(startArgs(runtime, viewport), ctx)).session;
-  const out = { cell: cell.id ?? 'baseline', runtime, segments: [], probes: [], program: [], captures: [], pacing: [], sessions: [sid] };
-  const stats = []; let pid = port.get(sid)?.pid ?? null;
+  const out = { cell: cell.id ?? 'baseline', runtime, segments: [], probes: [], program: [], captures: [], pacing: [], sessions: [sid], identities: [identityOf(port, sid)], violations: [],
+    load: { start: os.loadavg().map((x) => Number(x.toFixed(2))) } };
+  const stats = []; let pid = port.get(sid)?.pid ?? null; const competitors = [];
   const parts = [];   // recordings of each session (one, or two around a save and resume)
   const t0 = Date.now();
   try {
-    if (cell.cpu === 'one-core-lowest-priority') { if (!pid) throw new StudioError('E_UNSUPPORTED', 'the session has no process to pin'); out.cpu_limit = lowCpu(pid); }
+    if (cell.cpu === 'one-core-lowest-priority') { if (!pid) throw new StudioError('E_UNSUPPORTED', 'the session has no process to pin'); out.cpu_limit = lowCpu(pid, competitors); }
     stats.push({ pid, at: 'start', ...procStats(pid) });
     await port.request(sid, 'replay.rec.start', { every: 1, tolerance_paths: paths, skip_pending: false }, { mutation: true });
     if (fault) await call(ctx, 'control.seed', { session: sid, rule: fault.control, on: true, ...(fault.tick !== undefined ? { tick: fault.tick } : {}), ...(fault.value !== undefined ? { value: fault.value } : {}) });
@@ -117,7 +126,21 @@ async function playRoute(ctx, port, project, { cell, route, probes, paths, entri
     else for (const i of route.doc.inputs) {
       await call(ctx, 'input.send', { session: sid, ...(i.action ? { action: i.action, kind: i.kind ?? 'tap', ...(i.hold_ticks ? { hold_ticks: i.hold_ticks } : {}) } : { gesture: i.gesture }), tick: String(i.tick) });
     }
-    let mode = cell.mode; let speed = cell.speed ?? '1';
+    let mode = cell.mode; let speed = cell.speed ?? '1'; let drawHz = cell.draw_hz ?? null; let loaded = false;
+    // what the clock must say it is doing, and whether a segment's measured speed fits what it was asked (Step 19 review
+    // M-1: segments were labelled from the harness's own variables, so a change that never happened still read as done)
+    const conform = (seg, before, after) => {
+      const v = (detail) => out.violations.push({ segment: `${seg.from}-${seg.to}`, detail });
+      if (seg.ticks <= 0) return;
+      if (after.mode && after.mode !== mode) v(`the clock was in ${after.mode}, not ${mode}`);
+      if (mode === 'engine-fixed-step' && after.speed && after.speed !== String(speed)) v(`the clock ran at speed ${after.speed}, not ${speed}`);
+      if (drawHz !== null && after.draw_hz !== null && after.draw_hz !== drawHz) v(`the clock drew at ${after.draw_hz} Hz, not ${drawHz}`);
+      const s = Number(speed);
+      if (mode === 'engine-fixed-step' && Number.isFinite(s) && seg.ticks >= 30 && seg.effective_speed !== null && !loaded && !cell.cpu) {
+        if (seg.effective_speed > s * 1.25) v(`measured ${seg.effective_speed}x for ${s}x: faster than asked`);
+        if (runtime !== 'web' && seg.effective_speed < s * 0.5) v(`measured ${seg.effective_speed}x for ${s}x: the speed did not take effect`);
+      }
+    };
     if (mode === 'engine-fixed-step' || cell.draw_hz !== undefined) await call(ctx, 'time.set', { session: sid, ...(mode === 'engine-fixed-step' ? { mode, speed } : {}), ...(cell.draw_hz !== undefined ? { draw_hz: cell.draw_hz } : {}) });
     const steps = [...(cell.program ?? [])];
     const stops = [...new Set([...steps.map((p) => p.at), ...probes, route.end])].filter((t) => t <= route.end).sort((a, b) => a - b);
@@ -131,10 +154,13 @@ async function playRoute(ctx, port, project, { cell, route, probes, paths, entri
         // the segment's speed from the clock's own totals: executed ticks over its running wall time outside pauses and
         // holds (a request's own figure counts only since its anchor, which a hold's end moves: a level load)
         const ticksRun = after.tick - before.tick; const runMs = after.running_ms - before.running_ms;
-        out.segments.push({ from: cur, to: Number(a.tick), mode, speed: mode === 'step' ? 'step' : speed, ticks: ticksRun, wall_ms: Date.now() - w0, running_ms: Math.round(runMs * 1000) / 1000,
+        const seg = { from: cur, to: Number(a.tick), mode, speed: mode === 'step' ? 'step' : speed, clock_mode: after.mode, clock_speed: after.speed, draw_hz: after.draw_hz,
+          frames_drawn: after.frames !== null && before.frames !== null ? after.frames - before.frames : null, ticks: ticksRun, wall_ms: Date.now() - w0, running_ms: Math.round(runMs * 1000) / 1000,
           held_ms: Math.round((after.held_ms - before.held_ms) * 1000) / 1000, held_ticks: after.held_ticks - before.held_ticks,
           effective_speed: runMs > 0 && ticksRun > 0 ? Number((ticksRun / (runMs / 1000) / after.rate).toFixed(3)) : null,
-          effective_since_anchor: typeof a.request?.effective_speed === 'number' ? a.request.effective_speed : null, debt_ticks: a.debt_ticks ?? null, runtime: port.get(sid)?.runtime ?? runtime });
+          effective_since_anchor: typeof a.request?.effective_speed === 'number' ? a.request.effective_speed : null, debt_ticks: a.debt_ticks ?? null, runtime: port.get(sid)?.runtime ?? runtime, loaded };
+        if (seg.frames_drawn !== null && ticksRun > 0) seg.frames_per_tick = Number((seg.frames_drawn / ticksRun).toFixed(3));
+        out.segments.push(seg); conform(seg, before, after);
         cur = Number(a.tick);
         if (cur !== T) throw new StudioError('E_RUNTIME', `the advance to ${T} stopped at ${cur}`);
       }
@@ -142,18 +168,40 @@ async function playRoute(ctx, port, project, { cell, route, probes, paths, entri
         const take = await port.request(sid, 'snapshot.take', takeArgs(port.manifest(sid)), { timeoutMs: 20000 });
         const pres = (await call(ctx, 'state.get', { session: sid, select: 'presentation' })).state?.value ?? null;
         out.probes.push({ tick: T, state_hash: take.state_hash, body: { game: take.game, runner: take.runner, files: take.files ?? null }, presentation: pres });
+        if (T === route.end) { const st = (await call(ctx, 'state.get', { session: sid })).state; out.end_state = st?.value ?? st ?? null; }
       }
       for (const p of steps.filter((x) => x.at === T)) {
         const did = { at: T };
         if (p.mode !== undefined || p.speed !== undefined || p.draw_hz !== undefined) {
-          if (p.mode) mode = p.mode; if (p.speed) speed = p.speed;
+          if (p.mode) mode = p.mode; if (p.speed) speed = p.speed; if (p.draw_hz !== undefined) drawHz = p.draw_hz;
           await call(ctx, 'time.set', { session: sid, ...(p.mode || p.speed ? (mode === 'engine-fixed-step' ? { mode, speed } : { mode }) : {}), ...(p.draw_hz !== undefined ? { draw_hz: p.draw_hz } : {}) });
           Object.assign(did, { mode, speed, ...(p.draw_hz !== undefined ? { draw_hz: p.draw_hz } : {}) });
         }
-        if (p.pause_ms) { await call(ctx, 'time.pause', { session: sid }); await sleep(p.pause_ms); did.paused_ms = p.pause_ms; }
+        if (p.pause_ms) {
+          // a live phase (Step 19 review M-1: every advance ends paused, so a pause between two was a no-op): the clock runs
+          // freely, a speed change lands while it runs, then the pause lands on a running clock and holds for pause_ms
+          if (mode !== 'engine-fixed-step') throw new StudioError('E_SCHEMA', `cell ${cell.id}: a pause at ${T} needs the engine-fixed-step clock`);
+          const b0 = clockOf(await call(ctx, 'time.state', { session: sid })); const r0 = Date.now(); const runMs = p.run_ms ?? 100;
+          await call(ctx, 'time.resume', { session: sid });
+          if (p.live_speed) { await sleep(Math.round(runMs / 2)); await call(ctx, 'time.set', { session: sid, speed: p.live_speed }); speed = p.live_speed; await sleep(runMs - Math.round(runMs / 2)); } else await sleep(runMs);
+          await call(ctx, 'time.pause', { session: sid }); const b1 = clockOf(await call(ctx, 'time.state', { session: sid }));
+          const seg = { from: cur, to: b1.tick, mode, speed: p.live_speed ? `live ${b0.speed}→${p.live_speed}` : `live ${speed}`, clock_mode: b1.mode, clock_speed: b1.speed, ticks: b1.tick - b0.tick, wall_ms: Date.now() - r0,
+            running_ms: Math.round((b1.running_ms - b0.running_ms) * 1000) / 1000, held_ms: Math.round((b1.held_ms - b0.held_ms) * 1000) / 1000, held_ticks: b1.held_ticks - b0.held_ticks, live: true, loaded };
+          seg.effective_speed = seg.running_ms > 0 && seg.ticks > 0 ? Number((seg.ticks / (seg.running_ms / 1000) / b1.rate).toFixed(3)) : null;
+          out.segments.push(seg);
+          if (seg.ticks <= 0) out.violations.push({ segment: `${cur}-live`, detail: 'the clock did not run before the pause: the pause did not land on a running clock' });
+          if (p.live_speed && b1.speed !== String(p.live_speed)) out.violations.push({ segment: `${cur}-live`, detail: `the clock ran at ${b1.speed} after the live change to ${p.live_speed}` });
+          if (b1.paused === false) out.violations.push({ segment: `${cur}-live`, detail: 'the clock was not paused' });
+          cur = b1.tick;
+          if (stops.some((x) => x > T && x <= cur)) throw new StudioError('E_SCHEMA', `cell ${cell.id}: the live phase at ${T} ran to ${cur}, past a later stop: shorten run_ms or leave more ticks`);
+          await sleep(p.pause_ms);
+          const b2 = clockOf(await call(ctx, 'time.state', { session: sid }));
+          if (b2.tick !== cur || b2.paused === false) out.violations.push({ segment: `${cur}-pause`, detail: `ticks ran during the pause (${cur} → ${b2.tick})` });
+          Object.assign(did, { live: { ran_ticks: seg.ticks, ran_ms: seg.wall_ms, live_speed: p.live_speed ?? null, paused_at: cur }, paused_ms: p.pause_ms, ticks_during_pause: b2.tick - cur });
+        }
         if (p.load_ms !== undefined) {
           await call(ctx, 'control.seed', { session: sid, rule: 'load', on: p.load_ms > 0, ...(p.load_ms > 0 ? { value: p.load_ms } : {}) });
-          await call(ctx, 'time.set', { session: sid, overrun: 'degrade' }).catch(() => {});
+          await call(ctx, 'time.set', { session: sid, overrun: 'degrade' }); loaded = p.load_ms > 0;
           out.pacing.push({ at: T, rule: 'load', ms_per_tick: p.load_ms }); did.load_ms = p.load_ms;
         }
         if (p.capture_frames) {
@@ -184,7 +232,7 @@ async function playRoute(ctx, port, project, { cell, route, probes, paths, entri
           parts.push(await recordingOf(port, sid)); stats.push({ pid, at: `stop ${T}`, ...procStats(pid) });
           await port.request(sid, 'replay.rec.clear', {}).catch(() => {}); await port.stop(sid);
           const rr = await call(ctx, 'snapshot.restore', { project, name: ck, namespace: 'timescale', include_dirty: includeDirty, mode: 'step', ...(sr.runtime ? { runtime: sr.runtime } : {}), ...(sr.viewport ? { viewport: sr.viewport } : sr.runtime === 'native-rendered' ? { viewport: '640x360' } : {}), ...(needFix ? { fixture_env: HOOKS } : {}) });
-          sid = rr.session; out.sessions.push(sid); pid = port.get(sid)?.pid ?? null; stats.push({ pid, at: `resume ${T}`, ...procStats(pid) });
+          sid = rr.session; out.sessions.push(sid); out.identities.push(identityOf(port, sid)); pid = port.get(sid)?.pid ?? null; stats.push({ pid, at: `resume ${T}`, ...procStats(pid) });
           await port.request(sid, 'replay.rec.start', { every: 1, tolerance_paths: paths, skip_pending: false }, { mutation: true });
           if (sr.mode) mode = sr.mode; if (sr.speed) speed = sr.speed;
           if (mode === 'engine-fixed-step') await call(ctx, 'time.set', { session: sid, mode, speed });
@@ -200,7 +248,9 @@ async function playRoute(ctx, port, project, { cell, route, probes, paths, entri
     out.end_state_hash = out.probes.at(-1)?.state_hash ?? null;
     out.process = processCost(stats);
   } finally {
+    for (const c of competitors) { try { c.kill('SIGKILL'); } catch { /* already gone */ } }
     for (const s of out.sessions) await port.stop(s).catch(() => {});
+    out.load.end = os.loadavg().map((x) => Number(x.toFixed(2)));
   }
   // the recordings joined (a save and resume is two sessions); pacing-only fixture entries (and a scheduler fault's own
   // entry) are named and left out of the compared log
@@ -218,7 +268,24 @@ function clockOf(c) {
   const rate = Number(c.rate_hz ?? 60); const tick = Number(c.tick); const eff = typeof c.effective_speed_session === 'number' ? c.effective_speed_session : null;
   // all executed ticks / (wall outside pauses and holds) / rate: the running wall time is tick / (eff * rate)
   const running = eff && eff > 0 && tick > 0 ? (tick / (eff * rate)) * 1000 : Number(c.wall?.running_ms ?? 0) - Number(c.wall?.held_ms ?? 0);
-  return { tick, rate, running_ms: running, held_ms: Number(c.wall?.held_ms ?? 0), held_ticks: Number(c.held?.ticks_while_held ?? 0) };
+  return { tick, rate, running_ms: running, held_ms: Number(c.wall?.held_ms ?? 0), held_ticks: Number(c.held?.ticks_while_held ?? 0),
+    frames: c.render?.frames_drawn !== undefined ? Number(c.render.frames_drawn) : null, mode: c.mode ?? null, speed: c.speed !== undefined ? String(c.speed) : null, draw_hz: c.render?.draw_hz ?? null, paused: c.paused ?? null };
+}
+/** Uncommitted changes in what a run plays: the game's folder, its adapter and the Studio SDK (a dirty run decides no release). */
+function checkoutDirty(ctx, project) {
+  const { p, a } = projectOf(ctx, project); const repo = ctx.repo ?? REPO_ROOT;
+  const dirs = [path.join(repo, p.path), a.dir, path.join(STUDIO_ROOT, 'sdk')].map((d) => path.relative(repo, d)).filter((d, i, all) => d && all.indexOf(d) === i);
+  const r = spawnSync('git', ['-C', repo, 'status', '--porcelain', '--', ...dirs], { encoding: 'utf8' });
+  if (r.status !== 0) return { dirty: null, why: (r.stderr || 'git status failed').trim(), paths: [] };
+  const lines = r.stdout.split('\n').filter(Boolean);
+  return { dirty: lines.length > 0, paths: lines.slice(0, 20).map((l) => l.slice(3)), count: lines.length, checked: dirs };
+}
+/** What a session ran: its source tree, SDK, adapter and engine (Step 19 review M-4: the report did not say). */
+function identityOf(port, sid) {
+  const b = port.build(sid) ?? {}; const id = port.identity(sid) ?? {}; const ah = port.adapterHashes?.(sid) ?? {};
+  return { session: sid, runtime: b.runtime ?? null, identity_sha256: b.identity_sha256 ?? null, source_tree_sha256: b.build?.source_tree_sha256 ?? null, sdk_sha256: id.sdk?.sha256 ?? null,
+    adapter_manifest_sha256: ah.manifest_sha256 ?? null, adapter_script_sha256: ah.script_sha256 ?? null, engine_version: id.engine?.version ?? null, engine_binary_sha256: id.engine?.binary_sha256 ?? null,
+    source_commit: id.source?.commit ?? null };
 }
 async function pages(port, sid, what) {
   const items = []; let since = 0;
@@ -240,12 +307,16 @@ function speedOf(segments, cell) {
   const timed = segments.filter((s) => s.speed !== 'step' && typeof s.effective_speed === 'number' && s.effective_speed > 0 && s.ticks > 0);
   const ticks = timed.reduce((n, s) => n + s.ticks, 0); const weighted = timed.reduce((n, s) => n + s.ticks / s.effective_speed, 0);
   const stepped = segments.filter((s) => s.speed === 'step' && s.ticks > 0); const sTicks = stepped.reduce((n, s) => n + s.ticks, 0); const sMs = stepped.reduce((n, s) => n + s.wall_ms, 0);
-  return { requested: cell.mode === 'step' ? 'step' : (cell.speed ?? '1'), changes: segments.map((s) => s.speed).filter((x, i, a) => i === 0 || x !== a[i - 1]),
-    effective: ticks ? Number((ticks / weighted).toFixed(3)) : null, effective_over_ticks: ticks, stepped_ticks_per_s: sTicks && sMs ? Math.round((sTicks * 1000) / sMs) : null };
+  // with the holds (a level load) counted in, as a player waiting at a loading screen would see it (review L-1)
+  const heldS = timed.reduce((n, s) => n + (s.held_ms ?? 0) / 1000, 0); const inc = ticks ? ticks / (weighted / 1 + heldS * 60) : null;
+  return { requested: cell.mode === 'step' ? 'step' : (cell.speed ?? '1'), changes: segments.map((s) => s.clock_speed ?? s.speed).filter((x, i, a) => i === 0 || x !== a[i - 1]),
+    effective: ticks ? Number((ticks / weighted).toFixed(3)) : null, effective_including_holds: inc ? Number(inc.toFixed(3)) : null, effective_over_ticks: ticks,
+    stepped_ticks_per_s: sTicks && sMs ? Math.round((sTicks * 1000) / sMs) : null };
 }
 
 const summary = (r) => ({ id: r.cell, runtime: r.runtime, segments: r.segments, program: r.program, speed: r.speed, ticks: r.ticks, wall_ms: r.wall_ms, game_seconds: r.ticks ? r.ticks.expected / 60 : null,
-  clock_end: r.clock_end, process: r.process, captures: r.captures, cpu_limit: r.cpu_limit ?? null, pacing: r.pacing, excluded_inputs: r.excluded_inputs, end_state_hash: r.end_state_hash });
+  clock_end: r.clock_end, process: r.process, captures: r.captures, cpu_limit: r.cpu_limit ?? null, pacing: r.pacing, excluded_inputs: r.excluded_inputs, end_state_hash: r.end_state_hash,
+  sessions: r.sessions, identities: r.identities, violations: r.violations, load: r.load });
 
 export function register(reg) {
   const common = { capability: 'timescale', session: 'none', errors: ['E_SCHEMA', 'E_PATH', 'E_UNSUPPORTED'] };
@@ -270,10 +341,10 @@ export function register(reg) {
 
   reg.register({ ...common, id: 'timescale.run', version: '1.0.0', stateful: true,
     summary: 'Run a time-equivalence suite: record its route, play it in every cell, compare tick by tick and by whole state, run its faults, decide its release claims, write a measured report',
-    side_effect: 'control', timeout_ms: 3600000, cancellable: false, idempotent: false, errors: [...common.errors, 'E_PERMISSION', 'E_SESSION', 'E_RUNTIME', 'E_CHECK_FAILED'],
+    side_effect: 'control', timeout_ms: 3600000, cancellable: true, idempotent: false, errors: [...common.errors, 'E_PERMISSION', 'E_SESSION', 'E_RUNTIME', 'E_CHECK_FAILED', 'E_CANCELLED'],
     input: obj({ project: PROJECT, suite: ID, cells: { type: 'array', maxItems: 40, items: ID, description: 'only these cells (default: all)' }, faults: { type: 'boolean', default: true, description: 'run the suite\'s faults' },
       include_dirty: { type: 'boolean', default: true } }, ['project', 'suite']),
-    output: { type: 'object', required: ['run', 'pass', 'cells', 'faults', 'release'], properties: { run: RUN, pass: { type: 'boolean' }, report: { type: 'string' }, baseline: { type: 'object' }, cells: { type: 'array', items: { type: 'object' } },
+    output: { type: 'object', required: ['run', 'pass', 'cells', 'faults', 'release'], properties: { run: RUN, pass: { type: 'boolean' }, why: { type: 'array', items: { type: 'string' } }, identity: { type: 'object' }, release_eligible: { type: 'boolean', description: 'the matrix passed on committed code: a dirty run decides no release' }, report: { type: 'string' }, baseline: { type: 'object' }, cells: { type: 'array', items: { type: 'object' } },
       faults: { type: 'array', items: { type: 'object' } }, release: { type: 'array', items: { type: 'object' } }, exercised: { type: 'object' }, host: { type: 'object' }, wall_ms: { type: 'number', 'x-unit': 'ms' } } },
     examples: [{ input: { project: REF, suite: 'reference-matrix' }, cli: `gstudio timescale.run --project ${REF} --suite reference-matrix --allow fixture` }],
   }, async (inp, ctx) => {
@@ -286,20 +357,30 @@ export function register(reg) {
     const port = sessionPort(ctx); const home = homeOf(ctx); const run = `tsm-${suite.id}-${stampOf()}`; const t0 = Date.now();
     const dir = path.join(home, 'timescale', inp.project, 'runs'); fs.mkdirSync(dir, { recursive: true });
     const hostBefore = hostContext(); const paths = dimensionPaths(suite.dimensions); const opts = { route, probes: suite.probes, paths, includeDirty: inp.include_dirty ?? true };
+    // a run is cancellable between plays: what ran is reported, nothing half-written (review L-7)
+    const stopIfCancelled = () => { if (ctx.signal?.aborted) throw new StudioError('E_CANCELLED', `timescale.run ${run} was cancelled`); };
     const base = await playRoute(ctx, port, inp.project, { ...opts, cell: { ...suite.baseline, id: 'baseline' } });
-    const baseOk = !base.ticks.dropped && base.ticks.game_tick_matches;
+    const baseOk = !base.ticks.dropped && !base.ticks.duplicates && base.ticks.game_tick_matches && base.violations.length === 0;
     const ex = exercised(suite.dimensions, { ticks: base.recording.ticks, events: base.recording.events, probes: base.probes });
+    // the route's own checks, on the baseline: a route that stopped reaching what it is for would still be equal everywhere (review L-5)
+    const routeChecks = checkAssertions(route.doc.assertions ?? [], { state: base.end_state ?? {}, events: base.recording.events, entities: {}, files: {} }).map((c) => ({ ok: c.ok, detail: c.detail }));
+    const baseId = base.identities[0];
     const results = [];
     for (const c of cells) {
+      stopIfCancelled();
       try {
         const play = await playRoute(ctx, port, inp.project, { ...opts, cell: c, entries: base.recording.inputs });
-        results.push({ ...summary(play), why: c.why, ...compareCell(suite, base, play) });
-      } catch (e) { results.push({ id: c.id, runtime: c.runtime, why: c.why, equal: false, error: { code: e.code ?? 'E_INTERNAL', message: e.message } }); }
+        // every session of the cell ran what the baseline ran (review M-4)
+        for (const idn of play.identities) for (const d of identityProblems(baseId, idn)) play.violations.push({ segment: `session ${idn.session}`, detail: `another build: ${d.key} ${d.cell} (baseline ${d.baseline})` });
+        const cmp = compareCell(suite, base, play);
+        results.push({ ...summary(play), why: c.why, ...cmp, pass: cmp.equal && play.violations.length === 0 });
+      } catch (e) { results.push({ id: c.id, runtime: c.runtime, why: c.why, equal: false, pass: false, error: { code: e.code ?? 'E_INTERNAL', message: e.message } }); }
     }
     const faultResults = [];
     for (const f of faults) {
       const against = f.against ?? 'fault-baseline';
       const fr = { id: f.id, control: f.control, against, dimension: f.dimension, why: f.why, cells: [] };
+      stopIfCancelled();
       try {
         // a fault of the game: recorded again with it, compared at another speed; a fault of the scheduler: in the cell only
         const fb = against === 'baseline' ? base : await playRoute(ctx, port, inp.project, { ...opts, cell: { ...suite.baseline, id: `fault-${f.id}-baseline` }, fault: f });
@@ -318,14 +399,21 @@ export function register(reg) {
       faultResults.push(fr);
     }
     const release = releaseVerdicts(suite.release, results);
-    const pass = baseOk && results.every((r) => r.equal) && faultResults.every((f) => f.caught) && release.every((r) => !r.advertised || r.holds);
+    const verdict = matrixVerdict({ baseOk, routeChecks, exercisedBy: ex, cells: results, faults: faultResults, release }); const pass = verdict.pass;
+    // what was tested: the commit, whether uncommitted files were in it, every session's build (review M-4). A dirty run
+    // decides nothing for a release: its claims are reported, not eligible
+    const dirt = checkoutDirty(ctx, inp.project);
+    const identity = { commit: baseId.source_commit, dirty: dirt.dirty, dirty_paths: dirt.paths, dirty_checked: dirt.checked ?? [], source_tree_sha256: baseId.source_tree_sha256, sdk_sha256: baseId.sdk_sha256, adapter_manifest_sha256: baseId.adapter_manifest_sha256,
+      adapter_script_sha256: baseId.adapter_script_sha256, engine_version: baseId.engine_version, engine_binary_sha256: baseId.engine_binary_sha256, include_dirty: inp.include_dirty ?? true };
+    const releaseEligible = pass && identity.dirty === false;
     const report = { format: 'gamo-timescale-report', format_version: 1, run, suite: suite.id, project: inp.project, title: suite.title, started_at: new Date(t0).toISOString(), finished_at: new Date().toISOString(),
       suite_sha256: crypto.createHash('sha256').update(fs.readFileSync(s.file)).digest('hex'), route: { scenario: route.doc.id, sha256: route.sha256, ticks: route.end, game_seconds: route.end / 60 },
-      host: { before: hostBefore, after: hostContext() }, pass, baseline: { ...summary(base), ok: baseOk, probe_hashes: base.probes.map((p) => ({ tick: p.tick, state_hash: p.state_hash })) },
+      host: { before: hostBefore, after: hostContext() }, pass, why: verdict.why, identity, release_eligible: releaseEligible,
+      baseline: { ...summary(base), ok: baseOk, route_checks: routeChecks, probe_hashes: base.probes.map((p) => ({ tick: p.tick, state_hash: p.state_hash })) },
       exercised: ex, cells: results, faults: faultResults, release, wall_ms: Date.now() - t0,
       cells_skipped: suite.cells.filter((c) => !cells.includes(c)).map((c) => c.id), faults_skipped: inp.faults === false ? suite.faults.map((f) => f.id) : [] };
     const file = path.join(dir, `${run}.json`); fs.writeFileSync(file, JSON.stringify(report, null, 2));
-    return withMeta({ run, pass, report: path.relative(home, file), baseline: report.baseline, cells: results.map(brief), faults: faultResults, release, exercised: ex, host: report.host, wall_ms: report.wall_ms }, {});
+    return withMeta({ run, pass, why: verdict.why, identity, release_eligible: releaseEligible, report: path.relative(home, file), baseline: report.baseline, cells: results.map(brief), faults: faultResults, release, exercised: ex, host: report.host, wall_ms: report.wall_ms }, {});
   });
 
   reg.register({ ...common, id: 'timescale.report', version: '1.0.0', stateful: false, summary: 'A past time-equivalence report: one by its run id, or a suite\'s newest',
@@ -341,5 +429,5 @@ export function register(reg) {
     return { reports: inp.run ? all : all.slice(0, 1) };
   });
 }
-const brief = (r) => ({ id: r.id, runtime: r.runtime, equal: r.equal, error: r.error ?? null, speed: r.speed ?? null, ticks: r.ticks ?? null, wall_ms: r.wall_ms ?? null, first_divergence: r.first_divergence ?? null,
+const brief = (r) => ({ id: r.id, runtime: r.runtime, pass: r.pass ?? false, equal: r.equal, violations: r.violations ?? [], identities: r.identities ?? [], load: r.load ?? null, segments: r.segments ?? [], error: r.error ?? null, speed: r.speed ?? null, ticks: r.ticks ?? null, wall_ms: r.wall_ms ?? null, first_divergence: r.first_divergence ?? null,
   first_probe_difference: r.first_probe_difference ?? null, dimensions: r.dimensions ?? [], process: r.process ?? null, captures: r.captures ?? [], program: r.program ?? [], cpu_limit: r.cpu_limit ?? null, excluded_inputs: r.excluded_inputs ?? [] });

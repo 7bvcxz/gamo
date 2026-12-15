@@ -87,7 +87,16 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
   - A free-running 1x capture draws more frames than ticks.
   - Advancing to a game tick hides a skipped tick.
   - The pending-input queue's sequence numbers depend on the order of sending, not on state.
-- Next: independent review, then the regression of this HEAD (which also closes Steps 16 and 18).
+- Independent review (`REVIEW_STEP19.md`): met after listed corrections, no high findings. M-1 to M-5 are corrected
+  (`timescale` review corrections), and each correction was removed in turn and caught, 10/10
+  (`step19/mutations_review_fixes.txt`). `run4.log` 10/10 in one run. The changes:
+  - **Program checks:** segments are read from the clock, and the pause is a live phase.
+  - **Low CPU:** a real competitor on the pinned core makes the cell slower: 0.55x.
+  - **Physics:** bit-exact every tick through the float fingerprint.
+  - **Identity:** each cell's build identity is checked, and the dirty paths are reported.
+  - **Exercised gate:** an unexercised dimension fails the matrix, and so do the route's own checks.
+- The regression of `cedd5414` found T-SCN-CLI failing on the library's exact list (the new route); fixed.
+- Next: the delta re-check; the regression of the corrected HEAD (which also closes Steps 16 and 18).
 
 ## Independent reviews closed: Steps 12–18 — 2026-12-15
 

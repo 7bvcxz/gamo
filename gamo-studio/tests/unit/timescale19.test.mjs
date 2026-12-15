@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { STUDIO_ROOT } from '../../src/core/paths.mjs';
-import { suiteProblems, dimensionPaths, attribute, exercised, droppedTicks, releaseVerdicts } from '../../src/core/timescale.mjs';
+import { suiteProblems, dimensionPaths, attribute, exercised, droppedTicks, releaseVerdicts, identityProblems, matrixVerdict, compareCell } from '../../src/core/timescale.mjs';
 
 const SUITE = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'reference', 'adapter', 'timescale', 'reference-matrix.json'), 'utf8'));
 const ROUTE = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'reference', 'adapter', 'scenarios', 'equivalence-route.json'), 'utf8'));
@@ -37,7 +37,10 @@ test('T-TS-SUITE: the reference matrix is valid against its route; broken suites
 test('T-TS-WALL (Step 19: wall-clock metrics are not compared as state): every per-tick dimension path is a canonical field of the adapter\'s projection, and every presentation path is presentation', () => {
   const cls = new Map(MANIFEST.projection.fields.map((f) => [f.path, f.class]));
   const classOf = (p) => cls.get(p) ?? cls.get(`${p.split('.')[0]}.*`) ?? null;
-  for (const p of dimensionPaths(SUITE.dimensions)) assert.equal(classOf(p), 'canonical', `${p} is compared every tick: it must be canonical (wall and presentation never are)`);
+  const field = (p) => MANIFEST.projection.fields.find((f) => f.path === p);
+  for (const p of dimensionPaths(SUITE.dimensions)) {
+    const c = classOf(p); assert.ok(c === 'canonical' || (c === 'diagnostic' && !field(p)?.redact), `${p} is compared every tick: canonical, or a public diagnostic (the float bits); never wall or presentation (${c})`);
+  }
   for (const d of Object.values(SUITE.dimensions)) for (const p of d.presentation ?? []) assert.equal(classOf(`presentation.${p}`), 'presentation', p);
   assert.ok(!dimensionPaths(SUITE.dimensions).some((p) => p.startsWith('wall')), 'no wall-time path');
 });
@@ -64,8 +67,9 @@ test('T-TS-EXERCISED: a dimension whose values never change and whose events nev
 
 test('T-TS-DROPPED: every tick from the start to the end is recorded; a missing one is counted and named', () => {
   const ticks = (n, skip = []) => Array.from({ length: n }, (_, i) => ({ tick: String(i + 1) })).filter((t) => !skip.includes(Number(t.tick)));
-  assert.deepEqual(droppedTicks(0, 10, ticks(10)), { expected: 10, recorded: 10, dropped: 0, first_missing: null });
-  assert.deepEqual(droppedTicks(0, 10, ticks(10, [4, 7])), { expected: 10, recorded: 8, dropped: 2, first_missing: 4 });
+  assert.deepEqual(droppedTicks(0, 10, ticks(10)), { expected: 10, recorded: 10, dropped: 0, first_missing: null, duplicates: 0 });
+  assert.deepEqual(droppedTicks(0, 10, ticks(10, [4, 7])), { expected: 10, recorded: 8, dropped: 2, first_missing: 4, duplicates: 0 });
+  assert.equal(droppedTicks(0, 3, [...ticks(3), { tick: '2' }]).duplicates, 1, 'a tick recorded twice (review L-2)');
 });
 
 test('T-TS-RELEASE: an advertised claim passes only when every cell ran, is equal, dropped nothing and measured its least speed; a claim not advertised is a limitation, never a failure', () => {
@@ -102,4 +106,27 @@ test('T-TS-COMPARE: a cell is equal only when its ticks, inputs, events, whole s
   assert.equal(compareCell(suite, base, run({ ticks: { dropped: 1 } })).equal, false, 'a dropped tick');
   assert.equal(compareCell(suite, base, run({ ticks: { game_tick_matches: false } })).equal, false, 'the game\'s tick behind the scheduler\'s');
   const ev = compareCell(suite, base, run({ recording: { events: [{ seq: 1, tick: '2', kind: 'sparkle', data: null }] } })); assert.deepEqual([ev.equal, ev.dimensions.includes('rng'), ev.dimensions.includes('resources')], [false, true, true], 'an event of another kind');
+});
+
+test('T-TS-REVIEW (Step 19 review M-3, M-4, M-5, M-1): a one-ulp difference the hash cannot see is found at its tick by the recorded bits, attributed to physics; a whole-state key no dimension declares is named unattributed; a cell of another build is a problem; an unexercised dimension fails the matrix; a program that did not happen fails its claims', () => {
+  const suite = { dimensions: SUITE.dimensions };
+  const tickRow = (t, fp) => ({ tick: String(t), hash: `h${t}`, fields: {}, values: { tick: t, 'diagnostic.float_fingerprint': fp } });
+  const mk = (fps, o = {}) => ({ recording: { ticks: fps.map((fp, i) => tickRow(i + 1, fp)), inputs: [], events: [], end_tick: String(fps.length), start_tick: '0' },
+    probes: [{ tick: fps.length, state_hash: 'x', body: { game: { rng_state: '1', ...(o.game ?? {}) }, runner: { pending_inputs: [] }, files: null }, presentation: {} }], ticks: { dropped: 0, duplicates: 0, game_tick_matches: true } });
+  const ulp = compareCell(suite, mk(['a', 'b', 'c']), mk(['a', 'B', 'C']));
+  assert.deepEqual([ulp.equal, ulp.first_divergence.tick, ulp.first_divergence.by, ulp.dimensions], [false, 2, 'values', ['physics']], 'the hash agrees, the bits do not: found at 2');
+  const odd = compareCell({ dimensions: { only: { whole: ['game.rng_state'] } } }, mk(['a'], { game: { hud_text: 'A' } }), mk(['a'], { game: { hud_text: 'B' } }));
+  assert.deepEqual([odd.equal, odd.dimensions], [false, ['unattributed']], 'a difference no dimension declares is never dropped');
+  const id = { runtime: 'native-headless', source_tree_sha256: 's', sdk_sha256: 'k', adapter_manifest_sha256: 'm', adapter_script_sha256: 'a', engine_version: '4.7', engine_binary_sha256: 'e' };
+  assert.deepEqual(identityProblems(id, { ...id }), []);
+  assert.deepEqual(identityProblems(id, { ...id, adapter_script_sha256: 'other' }).map((p) => p.key), ['adapter_script_sha256']);
+  assert.deepEqual(identityProblems(id, { ...id, runtime: 'web', engine_binary_sha256: 'wasm' }), [], 'the Web runs its own build of the same engine version');
+  assert.deepEqual(identityProblems(id, { ...id, engine_binary_sha256: 'other' }).map((p) => p.key), ['engine_binary_sha256']);
+  const good = { baseOk: true, routeChecks: [{ ok: true }], exercisedBy: { a: { exercised: true } }, cells: [{ id: 'c', pass: true }], faults: [{ id: 'f', caught: true }], release: [{ advertised: true, holds: true }] };
+  assert.equal(matrixVerdict(good).pass, true);
+  assert.match(matrixVerdict({ ...good, exercisedBy: { a: { exercised: false } } }).why.join(' '), /never exercised/, 'an unexercised dimension fails the matrix');
+  assert.equal(matrixVerdict({ ...good, routeChecks: [{ ok: false, detail: 'level is 1' }] }).pass, false, 'the route\'s own checks');
+  assert.equal(matrixVerdict({ ...good, cells: [{ id: 'c', pass: false, equal: true, violations: [{ detail: 'the clock ran at 1, not 20' }] }] }).pass, false);
+  const v = releaseVerdicts([{ capability: 'speed changes', cells: ['t'], advertised: true }], [{ id: 't', equal: true, ticks: { dropped: 0 }, violations: [{ detail: 'segment 300-590: the clock ran at speed 1, not 20' }] }]);
+  assert.deepEqual([v[0].verdict, /not 20/.test(v[0].why[0])], ['fail', true], 'a claim of a program that did not happen fails');
 });

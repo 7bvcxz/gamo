@@ -11,7 +11,7 @@ its own effective speed, debt and drawn frames.
 |---|---|---|---|
 | Exact ticks (engine-fixed-step), no tick dropped | exact | exact | exact (each tick is one browser frame) |
 | 1x | 1.0x | 1.0x | **0.75–0.83x** measured (rAF-paced; two runs of the Web slice) |
-| 20x at 60 Hz (1,200 ticks/s) | yes: 19.99x measured (T-CLK-RATE) | 640×360: 19.98x drawing every frame, 19.99x with `draw_hz` 60; **960×540: 15.35x drawing every frame**, 19.99x with `draw_hz` 60 (`step09/rendered_matrix.txt`) | **no**: rAF-bound, 1.0x measured at "20x" (reported, never claimed) |
+| 20x at 60 Hz (1,200 ticks/s) | yes: 19.99x measured (T-CLK-RATE) | 640×360: 19.98x drawing every frame (Step 09, no recording, lower load; Step 19 measures it with its per-tick recording as a limitation, 12.5–15.2x: TIME_EQUIVALENCE §6), 19.99x with `draw_hz` 60; **960×540: 15.35x drawing every frame**, 19.99x with `draw_hz` 60 (`step09/rendered_matrix.txt`) | **no**: rAF-bound, 1.0x measured at "20x" (reported, never claimed) |
 | 20x at 30 Hz (600 ticks/s) | yes: 600 ticks/s, 19.99x (T-SCHED-30HZ-20X) | yes: 600 ticks/s with 170 frames drawn in 3.0 s (≈57/s), 10.6 ticks a drawn frame | no (as above) |
 | `max` | 45,000–59,000 ticks/s (≈750–984x at 60 Hz; T-SCHED-RESPONSIVE, present10 overhead) | 640×360: 1,340 drawing every frame, 12,730 with `draw_hz` 60; 960×540: 973 and 11,887 | one tick per browser frame (≈ the display rate) |
 | Reads during a long advance | `time.state` p50 0.2 ms, p95 0.4 ms during a 150,000-tick `max` advance of the reference; a read waits for the tick in progress, so it is bounded by one tick's duration (a 200 ms tick delays it up to 200 ms) | same mechanism | same mechanism (round trip p95 17 ms) |

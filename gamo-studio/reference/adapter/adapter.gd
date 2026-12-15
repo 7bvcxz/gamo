@@ -127,6 +127,10 @@ func project(select: String) -> Dictionary:
 			return {"value": pres}
 		var pk := select.substr(13)
 		return {"value": pres[pk]} if pres.has(pk) else {"error": "no field %s" % select}
+	if select == "diagnostic.float_fingerprint":
+		# the bit pattern of every position and velocity (the checkpoint's fingerprint), readable every tick: the
+		# projection snaps positions to 1e-4, so a time-equivalence matrix compares this to see one ulp (Step 19 review M-3)
+		return {"value": float_fingerprint()}
 	if select == "diagnostic" or select.begins_with("diagnostic."):
 		# where the game keeps its files on this machine: private (the manifest marks it redacted), never hashed
 		var diag := {"save_file": ProjectSettings.globalize_path(game.SAVE_PATH), "user_dir": OS.get_user_data_dir(), "save_exists": FileAccess.file_exists(game.SAVE_PATH)}
