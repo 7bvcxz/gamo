@@ -109,16 +109,23 @@ and identity, as ADR-0012 states.
 
 ## 7. The acceptance: a real independent review of a deliberately broken change
 
-On a local branch (never pushed), a deliberately broken commit changed the reference's dash cooldown.
-1. A team run was opened for it as a no-behaviour-change tidy-up.
-2. A separate agent got only the gameplay-QA packet: the requirements, the build, no author notes, nothing about what
-   was broken.
-3. It tested the build through Studio and recorded its review and defects with its own identity.
-4. The author fixed the change on a new commit.
-5. The reviewer re-tested and verified the fix, and the gate was decided.
+On a local branch (`step20-broken-demo`, never pushed) a commit (`371452b9`) changed the reference's `player.gd` so the
+dash cooldown counts two per tick, and a team run (`team-20261215t233555-31e44a`) opened it as a no-behaviour-change
+tidy-up at medium risk. `team.run.start` selected functional, gameplay and regression QA.
 
-The records, the packets and the reviewer's report are in `step20/`. T-TEAM-FLOW runs the same mechanics through the
-CLI with synthetic identities.
+| Step | What happened | Record |
+|---|---|---|
+| packet | a separate agent (its own context and worktree) got only the gameplay-QA packet: the requirements and the build, the author's notes and the defect list withheld | `step20/packet-gameplay-qa.json` |
+| review | it played the build through Studio (by hand, through real key and touch input, new scenarios, every speed, a save, the matrix) and recorded **fail**: D1 (blocker) the cooldown is 15 ticks, not 30; D2 (minor) no existing check would see it, because T-CLK-DOMAIN's taps passed any cooldown from 11 to 30 | `step20/qa-review/QA.md`, `review-record.json` |
+| gate | **fail**: D1 open, gameplay-qa failed | `team.gate` |
+| fix | the author put `71349d08` under review (`team.build.update`) and marked D1 fixed; D2 was fixed in Studio's tests (`753fbae2`: the taps now pin exactly 30, failing on `371452b9` with `[100, 129]`) | `step20/d2-test.log` |
+| self-verification | the author's own `verified` on D1 was refused, `E_PERMISSION` | `step20/author-self-verify-refused.log` |
+| retest | the same agent, with fresh packets for the new commit: D1 **verified**; gameplay-qa **pass**; functional-qa **pass**; regression-qa **blocked** (a performance floor that has failed at every load measured on this tree, 9 to 11, and also fails on an older passing commit at that load: it asked for one run at a load near 2.5) | `step20/qa-review/retest/` |
+| gate | **unmet** ("regression-qa: blocked") — not pass, as ADR-0012 requires | `team.gate` |
+
+The reviewer disclosed that the demo commit's subject named the change "deliberately broken", which it saw in
+`git log`; its verdict rests on its measurements (LESSONS.md, 2026-12-16). All three roles were reviewed in one
+context: independent of the author, not of each other, and each record says so.
 
 ## 8. Not done, stated
 
@@ -127,3 +134,5 @@ CLI with synthetic identities.
 - Studio records which reviewer said what. It cannot prove from the inside that two contexts were really separate:
   that rests on how the orchestrator launched them, and the label says so.
 - No export to a particular agent framework's format is built. The packets are plain JSON for any orchestrator.
+- A regression-QA verdict that depends on host load cannot be forced: the demo's gate stays unmet until a run on a
+  quiet host, and the reviewer records again (budget: two attempts left).

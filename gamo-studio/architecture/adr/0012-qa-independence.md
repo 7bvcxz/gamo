@@ -13,7 +13,8 @@ program a step's first draft claimed a review before it existed (Step 00, `REVIE
 
 **Decision.** B, with the honest label: "separate context, same model family, launched by the author
 session". If no separate reviewer can run, the gate is reported unmet. Human review is requested for
-decisions the owner reserves (`[질문]` items, releases). Role contracts and orchestration: Step 20.
+decisions the owner reserves (`[질문]` items, releases). Role contracts and orchestration: Step 20, `TEAM.md`
+(`team.*` commands enforce the self-review refusal and the unmet gate).
 
 **Consequences.** Every step has a review file with the reviewer's report unedited and a resolution
 table; corrections after the last review pass are labelled "not re-reviewed".

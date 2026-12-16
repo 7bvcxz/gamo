@@ -126,3 +126,10 @@ requirement comes from the roadmap's contract and the history only supports part
   ran `npm test`, printed `fail 1`, and went on to `git commit` in the same line (`d96160e5`). The failure was a
   feature module exporting helpers (T-REG-COV). **Rule:** chain the commit on the suite's exit code
   (`npm test && git commit …`), or read the result in one call and commit in the next.
+
+- **2026-12-16: a planted defect's commit message is part of what the reviewer sees.** Step 20's acceptance gave an
+  independent QA agent a packet that withheld the author's notes, but the build it reviewed was a commit whose subject
+  said "deliberately broken"; the agent saw it while creating its worktree and disclosed it. Its verdict rested on
+  measurements, so the run stands, but the packet's withholding was undone by `git log`. **Rule:** a commit put under
+  independent review carries a neutral subject that states the change, not its purpose or its flaws; anything that
+  would hint at the answer goes in the author's notes, which the packet withholds.

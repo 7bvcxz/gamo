@@ -3,6 +3,34 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 20 — The AI development team: roles, independent QA and orchestration (#216) — 2026-12-16
+
+- Built (`753fbae2`; normative `architecture/TEAM.md`):
+  - 19 role contracts in `agents/roles/` (2 leads, 7 builders, 9 independent QA, a release manager), checked against
+    `contracts/role.schema.json` and the independence rules: a QA role is independent, sees no author notes, writes
+    nothing and returns a review. `agents/policy.json`: severities (blocker and major block a gate), risk and
+    trivial changes, the gate rule, conflict and escalation, budgets (three attempts per role, three agents at once),
+    the reviewer identity label.
+  - `team.roles/select/run.start/packet/review.record/build.update/defect.update/gate`. Roles are selected by paths,
+    kinds and risk (none for a trivial change, saying why; never a builder). A packet hands an independent role the
+    requirements, the build and the artifacts, withholding the author's notes, and issues an assignment token the
+    review must quote. Self-review by identity or context is `E_PERMISSION`; only someone other than the author
+    verifies a fix, on the commit under review. The gate is pass, fail or unmet; unmet is never pass.
+  - Studio starts no agents and assumes no paid API: any orchestrator records through the CLI. Here the author session
+    launches reviewers with Claude Code's Agent tool, each in its own context and worktree.
+- Verified: unit team20 5/5, integration T-TEAM-FLOW and T-TEAM-TRIVIAL-ROLES 2/2, unit 191/0.
+- The acceptance run (`TEAM.md` §7, `~/Workspace/gamo-studio-artifacts/step20/`): a deliberately broken commit on a
+  local branch (`371452b9`, the dash cooldown counting two per tick) under review as a tidy-up. A separate agent with
+  only the gameplay-QA packet found it by measurement — D1 (blocker): 15 ticks, not 30; D2 (minor): T-CLK-DOMAIN
+  passed any cooldown from 11 to 30. Gate **fail**. The author's fix (`71349d08`) was put under review; its own
+  verification was refused (`E_PERMISSION`); D2 was fixed in Studio's tests (now exactly 30; fails on the broken
+  build with `[100, 129]`). Retest: D1 verified, gameplay-qa and functional-qa pass, regression-qa **blocked** on a
+  performance floor that fails at every load measured on this tree (9–11) and on an older passing commit at the same
+  load. Gate **unmet**, as it must be. A run of that test at a quiet load is waiting (`step20/present10-lowload.log`).
+- Found: the demo commit's subject named it "deliberately broken", and the reviewer saw it in `git log` (it
+  disclosed this; its verdict rests on measurements). LESSONS.md rule: commits under review carry neutral subjects.
+- Next: the independent review of Step 20 itself, the regression of its HEAD, push, report.
+
 ## Step 11\* — Shared QA knowledge base and the GAMO Studio documentation portal (#229) — 2026-12-15
 
 - Built: two groups on the repository's `/doc/` page, **QA** and **GAMO STUDIO**, from Markdown in `qa-docs/`
