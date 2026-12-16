@@ -13,7 +13,7 @@ import { REPO_ROOT } from '../../core/paths.mjs';
 import { studioHome } from '../../workspace/home.mjs';
 import { discover } from '../../workspace/discover.mjs';
 import { loadRoles, loadPolicy, selectRoles, packetFor, reviewProblems, defectUpdateProblems, gateState, trivialProblems, impliedRisk, sameIdentity, grantsOf, isAuthorOf, authorsOf, moveProblems, independentActorsOf, learnedOf, identityOf } from '../../core/team.mjs';
-import { readRun, readRunLocked, runFile, writeRun, updateRun, withStartLock, scanRuns, byIdOf, successorIn, successorOf, lineRunOf, supersededRefusal, unfinishedOf, heldAncestor, refuseUnattributed, factsOf, knownFacts, passesOf, withdrawnOf, judgeLines, baseIn, basesOf, othersOf, recordClaim, holdersOf, learnTargets } from './store.mjs';
+import { readRun, readRunLocked, runFile, writeRun, updateRun, withStartLock, scanRuns, byIdOf, successorIn, successorOf, lineRunOf, supersededRefusal, unfinishedOf, heldAncestor, refuseUnattributed, factsOf, knownFacts, passesOf, withdrawnOf, judgeLines, baseIn, basesOf, othersOf, recordClaim, holdersOf, learnTargets, journalWatch } from './store.mjs';
 import { withLock } from '../../core/snapshots.mjs';
 
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
@@ -230,6 +230,13 @@ function othersFor(ctx, run, who) {
   return (r) => (r.change.build.commit === build ? others : othersOf(repoOf(ctx), home, r, { who }));
 }
 
+/**
+ * An independent act (a review, a verification, a rejection or reopen, an escalation decision) asked again when its write
+ * was abandoned because a start, a refused start or a move landed while it was checked (store.journalWatch, delta-8 T-4):
+ * who built what is read again, at most five times, then E_REVISION (try again).
+ */
+function retrying(fn) { for (let k = 0; ; k++) { try { return fn(); } catch (e) { if (!e?.details?.retry || k >= 4) throw e; } } }
+
 /** Where a defect came from, across supersedes and late carries: its first run and its id there. */
 const originOf = (d, run) => d?.origin ?? `${d?.carried_from ?? run}/${d?.carried_id ?? d?.id}`;
 const unresolved = (d) => d?.status !== 'verified' && d?.status !== 'rejected';
@@ -402,8 +409,9 @@ export function register(reg) {
     const late = [];
     for (const t of taken) { const fresh = withLock(runFile(home, t), (fence) => readRunLocked(home, t, fence)); late.push(...carryInto(home, r.id, fresh, fresh.defects.map((d) => d.id))); }
     // the record learns that this author (and the authors it carried) built this commit: their passing acts on runs
-    // whose change holds it stop counting there (delta-7 S-2)
-    const learned = learnFrom(ctx, scan, [inp.author, ...carriedAuthors], commit, { base: x.base, except: [r.id], f });
+    // whose change holds it stop counting there (delta-7 S-2) — read after this run is written, so an act that was
+    // journaled before it is seen here, and one journaled after it saw this run (store.journalWatch; delta-8 T-4)
+    const learned = learnFrom(ctx, scanRuns(home), [inp.author, ...carriedAuthors], commit, { base: x.base, except: [r.id], f });
     const g = late.length ? gateState(readRun(home, r.id), policy) : gateState(r, policy);
     return { run: r.id, roles: r.roles, trivial: r.trivial, why: sel.why, gate: g, actual_paths: x.actual, undeclared_paths: x.undeclared, risk: x.risk, carried: [...carried.map((d) => d.id), ...late], superseded: taken, ...(learned.length ? { learned } : {}) };
     });
@@ -435,8 +443,10 @@ export function register(reg) {
       findings: { type: 'array', maxItems: 50, items: FINDING }, commands_run: { type: 'array', maxItems: 200, items: { type: 'string', minLength: 2, maxLength: 1000 } }, notes: { type: 'string', maxLength: 4000 } }, ['run', 'role', 'reviewer', 'commit', 'verdict', 'commands_run']),
     output: { type: 'object', required: ['recorded', 'gate'], properties: { recorded: { type: 'object' }, defects: { type: 'array' }, gate: { type: 'object' }, superseded_by: RUN, line: RUN, carried_to: { type: 'object' } } },
     examples: [{ input: { run: 'team-20261216t000000-abcdef', role: 'gameplay-qa', assignment: 'asg-0123456789ab', reviewer: { kind: 'agent', id: 'qa-agent', context: 'ctx-qa' }, commit: 'abcdef0', verdict: 'pass', commands_run: ['gstudio scenario.run --id completion'] } }],
-  }, (inp, ctx) => {
+  }, (inp, ctx) => retrying(() => {
     const role = roleOf(roleDocs(), inp.role); const policy = loadPolicy(); const commit = commitOf(ctx, inp.commit); const home = homeOf(ctx);
+    // who built what is watched from before it is read until the review is journaled (delta-8 T-4)
+    const watch = role?.independent ? journalWatch(home, inp.reviewer) : null;
     const others = role?.independent ? othersFor(ctx, inp.run, inp.reviewer) : () => [];
     let late = null;
     const out = updateRun(home, inp.run, (r, { successor, line }) => {
@@ -469,12 +479,12 @@ export function register(reg) {
     r.reviews.push(recorded); r.defects.push(...added);
     if (successor) late = { from: r, ids: added.map((d) => d.id) };
     return { recorded, defects: added, gate: gateState(r, policy), ...(successor ? { superseded_by: r.superseded_by, line: line.id } : {}) };
-    }, { allowSuperseded: true });
+    }, { allowSuperseded: true, precommit: watch ? () => watch.check(inp.run) : null });
     // what a late review found reaches the line's run, whose gate would hold it had no supersede happened (delta-7 S-1)
     if (late?.ids.length) out.carried_to = carryLate(home, late.from, late.ids);
     out.gate = gateNow(home, policy, inp.run, out.gate);
     return out;
-  });
+  }));
 
   reg.register({ ...common, id: 'team.build.update', version: '1.0.0', stateful: true, summary: 'Put a new commit under review in a run (after a fix): every independent role must review the new commit again before the gate can pass',
     side_effect: 'control', timeout_ms: 10000, idempotent: false, input: obj({ run: RUN, commit: { type: 'string', minLength: 4, maxLength: 64 }, by: ID, notes: { type: 'string', maxLength: 4000 } }, ['run', 'commit', 'by']),
@@ -482,6 +492,18 @@ export function register(reg) {
     examples: [{ input: { run: 'team-20261216t000000-abcdef', commit: 'HEAD', by: { kind: 'agent', id: 'builder-session', context: 'ctx-builder' }, notes: 'the cooldown fixed' } }],
   }, (inp, ctx) => {
     const home = homeOf(ctx); const repo = repoOf(ctx); const commit = commitOf(ctx, inp.commit); const policy = loadPolicy();
+    // a refused move is still `by` saying it built this commit, as a refused start is (delta-6 Q-2): recorded, and what
+    // the record learns from it written (delta-8 T-6). A busy lock (E_REVISION) is a retry, not a refusal.
+    try { return moveRun(ctx, inp, home, repo, commit, policy); } catch (e) {
+      if (['E_SCHEMA', 'E_CHECK_FAILED', 'E_PERMISSION'].includes(e?.code)) {
+        const by = { kind: inp.by.kind, id: inp.by.id, context: inp.by.context };
+        recordClaim(home, { commit, author: by, at: new Date().toISOString(), refused: e.code, via: 'team.build.update' });
+        try { const learned = learnFrom(ctx, scanRuns(home), [by], commit); if (learned.length && e.details && typeof e.details === 'object') e.details.learned = learned; } catch { /* the refusal stands */ }
+      }
+      throw e;
+    }
+  });
+  function moveRun(ctx, inp, home, repo, commit, policy) {
     return withStartLock(home, () => {
     const scan = scanRuns(home);
     // only the run's author, never its reviewer (delta-5 P-1); one unfinished run per commit (delta-3 R-2); not onto a
@@ -514,11 +536,11 @@ export function register(reg) {
       return { commit, gate: gateState(r, policy), roles_added: added.map((x) => x.role), trivial: r.trivial, base };
     });
     // the record learns that the mover built this commit: its passing acts on other runs whose change holds it stop
-    // counting there (delta-7 S-2)
-    const { base: moved, ...res } = out; const learned = learnFrom(ctx, scan, [inp.by], commit, { base: moved, except: [inp.run], f });
+    // counting there (delta-7 S-2), from every run as it is after the move (delta-8 T-4)
+    const { base: moved, ...res } = out; const learned = learnFrom(ctx, scanRuns(home), [inp.by], commit, { base: moved, except: [inp.run], f });
     return { ...res, ...(learned.length ? { learned } : {}) };
     });
-  });
+  }
 
   reg.register({ ...common, id: 'team.defect.update', version: '1.0.0', stateful: true, summary: 'Move a defect: the author marks it fixed (with the commit); only an independent reviewer verifies the fix, re-tested on the commit under review',
     side_effect: 'control', timeout_ms: 10000, idempotent: false, errors: [...common.errors, 'E_PERMISSION'],
@@ -526,8 +548,9 @@ export function register(reg) {
       assignment: { type: 'string', pattern: '^asg-[0-9a-f]{12}$', description: 'verified: the assignment of a packet for the commit under review' }, decision: { type: 'string', pattern: '^esc-[0-9]{1,4}$', description: 'rejected by escalation: the decision (team.escalate)' } }, ['run', 'defect', 'status', 'by', 'evidence']),
     output: { type: 'object', required: ['defect', 'gate'], properties: { defect: { type: 'object' }, gate: { type: 'object' }, superseded_by: RUN, line: RUN, carried_to: { type: 'object' } } },
     examples: [{ input: { run: 'team-20261216t000000-abcdef', defect: 'D1', status: 'verified', by: { kind: 'agent', id: 'qa-agent', context: 'ctx-qa' }, commit: 'abcdef0', evidence: 'the cooldown scenario passes again on the fix' } }],
-  }, (inp, ctx) => {
+  }, (inp, ctx) => retrying(() => {
     const commit = inp.commit ? commitOf(ctx, inp.commit) : null; const home = homeOf(ctx);
+    const watch = inp.status === 'fixed' ? null : journalWatch(home, inp.by);
     const others = inp.status === 'fixed' ? () => [] : othersFor(ctx, inp.run, inp.by);
     let late = null;
     const out = updateRun(home, inp.run, (r, { successor, line }) => {
@@ -550,11 +573,11 @@ export function register(reg) {
       d.status = inp.status; d.history.push({ status: inp.status, by: inp.by.id, at: new Date().toISOString(), commit, evidence: inp.evidence, ...(inp.decision ? { decision: inp.decision } : {}), ...(inp.assignment ? { assignment: inp.assignment } : {}) });
       if (successor) late = { from: r, ids: [d.id] };
       return { defect: d, gate: gateState(r, loadPolicy()), ...(successor ? { superseded_by: r.superseded_by, line: line.id } : {}) };
-    }, { allowSuperseded: true });
+    }, { allowSuperseded: true, precommit: watch ? () => watch.check(inp.run) : null });
     if (late) out.carried_to = carryLate(home, late.from, late.ids);
     out.gate = gateNow(home, loadPolicy(), inp.run, out.gate);
     return out;
-  });
+  }));
 
   reg.register({ ...common, id: 'team.gate', version: '1.0.0', stateful: false, summary: 'A run\'s gate and its full record: pass only when every selected independent role reviewed the commit under review and no blocking defect is open; unmet when a review is missing, never passed',
     side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ run: RUN }, ['run']),
@@ -573,11 +596,11 @@ export function register(reg) {
     input: obj({ run: RUN, role: ROLE, by: ID, as_role: ROLE, decision: { enum: ['extra_attempt', 'reject_defect', 'uphold_defect'] }, defect: { type: 'string', pattern: '^[A-Za-z0-9._-]{1,40}$' }, reason: { type: 'string', minLength: 20, maxLength: 4000 } }, ['run', 'role', 'by', 'as_role', 'decision', 'reason']),
     output: { type: 'object', required: ['escalation', 'gate'], properties: { escalation: { type: 'object' }, gate: { type: 'object' } } },
     examples: [{ input: { run: 'team-20261216t000000-abcdef', role: 'regression-qa', by: { kind: 'human', id: 'owner', context: 'ctx-owner' }, as_role: 'technical-director', decision: 'extra_attempt', reason: 'the host was overloaded during the first attempts; one quiet run is allowed' } }],
-  }, (inp, ctx) => {
+  }, (inp, ctx) => retrying(() => {
     const role = roleOf(roleDocs(), inp.role); if (!role) throw new StudioError('E_PATH', `no role ${inp.role}`);
     if (inp.as_role !== role.escalates_to && inp.as_role !== 'owner') throw new StudioError('E_PERMISSION', `${inp.role} escalates to ${role.escalates_to}, not ${inp.as_role}`);
     if (inp.as_role === 'owner' && inp.by.kind !== 'human') throw new StudioError('E_PERMISSION', 'the owner is a person: an agent decides as the role\'s escalates_to, not as the owner (delta NEW-10)');
-    const others = othersFor(ctx, inp.run, inp.by);
+    const watch = journalWatch(homeOf(ctx), inp.by); const others = othersFor(ctx, inp.run, inp.by);
     const out = updateRun(homeOf(ctx), inp.run, (r) => {
       if (isAuthorOf(inp.by, r, others(r))) throw new StudioError('E_PERMISSION', 'the author cannot decide an escalation of its own change (a developer cannot approve its own gate)');
       if (!r.roles.some((x) => x.role === inp.role)) throw new StudioError('E_SCHEMA', `role ${inp.role} was not selected for run ${r.id}`);
@@ -592,10 +615,10 @@ export function register(reg) {
       const e = { id: `esc-${r.escalations.length + 1}`, role: inp.role, as_role: inp.as_role, by: inp.by, decision: inp.decision, defect: inp.defect ?? null, reason: inp.reason, at: new Date().toISOString() };
       r.escalations.push(e);
       return { escalation: e, gate: gateState(r, loadPolicy()) };
-    });
+    }, { precommit: () => watch.check(inp.run) });
     out.gate = gateNow(homeOf(ctx), loadPolicy(), inp.run, out.gate);
     return out;
-  });
+  }));
 
   reg.register({ ...common, id: 'team.runs', version: '1.0.0', stateful: false, summary: 'The team runs in the Studio home: each with its commit, gate, the build it passed on and whether a later run superseded it; of a commit, the state of that build in each run',
     side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ commit: { type: 'string', minLength: 4, maxLength: 64 } }),

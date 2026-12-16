@@ -381,3 +381,71 @@ test('T-TEAM-PART-BACKPORT (delta-8 T-2): a backport of part of a change — one
   ok(await u.call('team.build.update', { run: U2, commit: UQ, by: rm }));
   assert.deepEqual(await codes(u, U2, UQ, author), ['E_PERMISSION', 'E_PERMISSION', 'E_PERMISSION'], 'K2: the commit P inside the change is still a part of the author\'s work');
 });
+
+// ---- T-4: what the record learns is not lost to an act landing in the same instant ------------------------------------
+
+/** Run `land` once, synchronously, when the code opens the temporary file of a record of run `run` (or of any new run, `run` null) — inside the command that is writing it. */
+async function landingAt(s, run, land, fn) {
+  const open = fs.openSync; let landed = false;
+  fs.openSync = (p, ...rest) => {
+    const m = /(team-[0-9]{8}t[0-9]{6}-[0-9a-f]{6})\.json\.tmp-/.exec(String(p));
+    if (!landed && m && (run ? m[1] === run : !fs.existsSync(s.file(m[1])))) { landed = true; fs.openSync = open; land(); }
+    return open(p, ...rest);
+  };
+  try { return { result: await fn(), landed }; } finally { fs.openSync = open; }
+}
+
+test('T-TEAM-SAME-INSTANT (delta-8 T-4): a start, a refused start or a move that lands while an independent review is checked makes the review read who built what again; a review that lands while a start is written is read by the start, which learns from every run as it is after its own write', async () => {
+  const { recordClaim, writeRun } = await import('../../src/features/team/store.mjs');
+  /** dev1's R1 moved onto F3, whose change holds dev2's F2 (a cherry-pick of it); the other two roles passed. */
+  const mk = async () => {
+    const t = scratch(); const B = t.commit({ 'src/a.gd': 'a = 1\n', 'src/b.gd': 'b = 1\n', 'src/c.gd': 'c = 1\n' }, 'B');
+    t.g('checkout', '-q', '-b', 'dev2', B); const F2 = t.commit({ 'src/b.gd': 'b = 2  # dev2\n' }, 'F2 by dev2');
+    t.g('checkout', '-q', 'main'); const F1 = t.commit({ 'src/a.gd': 'a = 2\n' }, 'F1 by dev1'); const R1 = ok(await start(t, F1)).run;
+    t.g('cherry-pick', F2); const F3 = t.commit({ 'src/c.gd': 'c = 2\n' }, 'F3 by dev1');
+    ok(await t.call('team.build.update', { run: R1, commit: F3, by: author }));
+    for (const role of ['functional-qa', 'gameplay-qa']) ok(await review(t, R1, role, F3, 'pass'));
+    const p = ok(await t.call('team.packet', { run: R1, role: 'regression-qa' })).packet.assignment;
+    const pass = () => t.call('team.review.record', { run: R1, role: 'regression-qa', assignment: p, reviewer: dev2, commit: F3, verdict: 'pass', commands_run: ['gstudio scenario.run --id completion'] });
+    return { t, F2, F3, R1, pass };
+  };
+  // a refused start's claim lands between dev2's read and its write: dev2's review is asked again, and refused
+  const a = await mk();
+  const ra = await landingAt(a.t, a.R1, () => recordClaim(a.t.home, { commit: a.F2, author: dev2, refused: 'E_SCHEMA' }), () => a.pass());
+  assert.equal(ra.landed, true);
+  assert.equal(refused(ra.result, 'dev2\'s pass of R1 while its claim of F2 lands').code, 'E_PERMISSION');
+  assert.notEqual((await gateOf(a.t, a.R1)).gate.state, 'pass');
+  // an accepted start's new run lands there: the same
+  const b = await mk();
+  const rb = await landingAt(b.t, b.R1, () => {
+    const id = `team-20260101t000000-${rnd()}`; const tree = b.t.g('rev-parse', `${b.F2}^{tree}`);
+    writeRun(b.t.home, { format: 'gamo-team-run', format_version: 1, id, created_at: new Date().toISOString(), task: task('dev2'), supersedes: null, change: { commit: b.F2, kinds: ['code'], risk: 'medium', build: { commit: b.F2 }, base: b.t.g('rev-parse', `${b.F2}^`) }, author: dev2, author_notes: null, artifacts: [], trivial: false, trivial_commit: null, roles: [], assignments: {}, reviews: [], defects: [], escalations: [], builds: [{ commit: b.F2, tree, at: new Date().toISOString(), by: dev2.id, builder: dev2 }] });
+  }, () => b.pass());
+  assert.equal(rb.landed, true);
+  assert.equal(refused(rb.result, 'dev2\'s pass of R1 while its run of F2 lands').code, 'E_PERMISSION');
+  // the other order: dev2's review is written while dev2's start of F2 is writing its run (after the start read every run)
+  const c = await mk();
+  const rc = await landingAt(c.t, null, () => {
+    // the review's effect, recorded straight into R1 under its lock: dev2's pass of regression QA
+    storeMod.updateRun(c.t.home, c.R1, (r) => { const a = r.assignments['regression-qa'].at(-1); a.used = true; r.reviews.push({ role: 'regression-qa', reviewer: dev2, assignment: a.token, commit: c.F3, verdict: 'pass', commands_run: ['gstudio scenario.run --id completion'], notes: null, at: new Date().toISOString(), findings: [] }); });
+  }, () => start(c.t, c.F2, { author: dev2 }));
+  assert.equal(rc.landed, true);
+  const st = ok(rc.result);
+  assert.ok((st.learned ?? []).some((l) => l.run === c.R1), `the start learned from R1 as it is after its write: ${JSON.stringify(st.learned)}`);
+  assert.equal((await gateOf(c.t, c.R1)).gate.state, 'unmet', 'dev2\'s pass of R1 no longer counts');
+});
+const storeMod = await import('../../src/features/team/store.mjs');
+
+// ---- T-6: a refused move is a claim ---------------------------------------------------------------------------------
+
+test('T-TEAM-REFUSED-MOVE (delta-8 T-6): a refused team.build.update is a claim — dev2 asks to put its F2 into dev1\'s run, is refused, and when dev1 then moves the run onto F2, dev2 does not review it', async () => {
+  const t = scratch(); t.commit({ 'src/a.gd': 'a = 1\n', 'src/b.gd': 'b = 1\n' }, 'B');
+  const T1 = t.commit({ 'src/a.gd': 'a = 2\n' }, 'F1 by dev1'); const R1 = ok(await start(t, T1)).run;
+  const T2 = t.commit({ 'src/b.gd': 'b = 2  # dev2\n' }, 'F2 by dev2, on F1');
+  assert.equal(refused(await t.call('team.build.update', { run: R1, commit: T2, by: dev2 }), 'dev2 moves dev1\'s run').code, 'E_PERMISSION');
+  const claims = fs.readFileSync(t.journal, 'utf8').split('\n').filter((l) => l.includes('"claim"')).map((l) => JSON.parse(l).claim);
+  assert.deepEqual(claims.map((c) => [c.commit, c.author.id, c.via]), [[T2, dev2.id, 'team.build.update']], 'the refused move is a claim');
+  ok(await t.call('team.build.update', { run: R1, commit: T2, by: author }));
+  assert.deepEqual(await codes(t, R1, T2, dev2), ['E_PERMISSION', 'E_PERMISSION', 'E_PERMISSION'], 'dev2 on its own commit');
+  assert.deepEqual(await codes(t, R1, T2, rm), ['ok', 'ok', 'ok'], 'control: an identity that built none of it');
+});

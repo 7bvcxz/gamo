@@ -62,11 +62,16 @@ export function journalIndex(home) {
   return c;
 }
 
-/** Append one entry, under the journal's lock, starting on a fresh line, and flushed to disk before the record is renamed. */
-function appendJournal(home, entry) {
+/**
+ * Append one entry, under the journal's lock, starting on a fresh line, and flushed to disk before the record is renamed.
+ * `precommit`, when given, is asked under that lock before anything is written: it throws to abandon the write (a
+ * journalWatch that saw the home change since its caller read it, delta-8 T-4).
+ */
+function appendJournal(home, entry, precommit = null) {
   const f = journalFile(home); fs.mkdirSync(path.dirname(f), { recursive: true });
   withLock(f, (fence) => {
     fence();   // still this writer's lock (a stalled writer whose lock was broken stops here)
+    precommit?.();
     const fd = fs.openSync(f, 'a+');
     try {
       const size = fs.fstatSync(fd).size; let lead = '';
@@ -74,6 +79,33 @@ function appendJournal(home, entry) {
       fs.writeSync(fd, `${lead}${JSON.stringify(entry)}\n`); fs.fsyncSync(fd);
     } finally { fs.closeSync(fd); }
   });
+}
+
+/**
+ * What an independent act read about who built what, and whether the home has changed it since (delta-8 T-4). Taken
+ * before the act reads every run and claim (othersOf); asked under the journal's lock right before the act's record is
+ * journaled (`precommit`): a claim by `who`, or a run (other than `self`) whose builds changed — a start, a move — appended
+ * since then could make `who` an author of the change the act is about, which the act did not see, so the act is
+ * abandoned before anything is written (E_REVISION with `retry`) and asked again. Whatever is appended after this check is
+ * journaled after the act, and the command that appended it reads the act (it learns from a scan taken after its own
+ * write). Reads only the journal's lines appended since; never a record (no lock is taken under the journal's).
+ */
+export function journalWatch(home, who) {
+  const f = journalFile(home); const idx = journalIndex(home); const offset = idx.offset ?? 0;
+  const known = new Map([...idx.runs].map(([run, e]) => [run, JSON.stringify(e.commits ?? [])]));
+  return {
+    check(self) {
+      let size = 0; try { size = fs.statSync(f).size; } catch { return; }
+      if (size <= offset) return;
+      const fd = fs.openSync(f, 'r'); let text = '';
+      try { const buf = Buffer.alloc(size - offset); let got = 0; while (got < buf.length) { const n = fs.readSync(fd, buf, got, buf.length - got, offset + got); if (!n) break; got += n; } text = buf.subarray(0, got).toString('utf8'); } finally { fs.closeSync(fd); }
+      for (const line of text.split('\n')) {
+        let e = null; try { e = JSON.parse(line); } catch { continue; }
+        const changed = (e?.claim && (!who || sameIdentity(identityOf(e.claim.author), who))) || (typeof e?.run === 'string' && e.run !== self && JSON.stringify(e.commits ?? []) !== known.get(e.run));
+        if (changed) throw new StudioError('E_REVISION', `the home changed while this act was checked (${e.claim ? `a claim of ${String(e.claim.commit).slice(0, 8)}` : `${e.run} now reviews ${(e.commits ?? []).map((c) => String(c).slice(0, 8)).join(', ')}`}): who built what is read again`, { retry: true, precommit: true });
+      }
+    },
+  };
 }
 
 // ---- reading and writing a record --------------------------------------------------------------------------------
@@ -145,15 +177,15 @@ export function readRun(home, run) {
 
 const commitsOf = (r) => [...new Set([...(r.builds ?? []).map((b) => b?.commit), r.change?.build?.commit].filter((c) => typeof c === 'string'))];
 
-/** Write a record (the caller holds its lock): temporary file, journal line, rename (see the top of this file). The journal line is the commit point: the lock's `fence` is checked right before it. */
-export function writeRun(home, r, fence = () => {}) {
+/** Write a record (the caller holds its lock): temporary file, journal line, rename (see the top of this file). The journal line is the commit point: the lock's `fence` is checked right before it, and `precommit` (appendJournal) under the journal's lock. */
+export function writeRun(home, r, fence = () => {}, precommit = null) {
   const f = runFile(home, r.id); fs.mkdirSync(path.dirname(f), { recursive: true });
   const { checksum, integrity, ...rest } = r; rest.revision = (r.revision ?? 0) + 1;
   const sum = sha256(canonicalJSON(rest)); const text = JSON.stringify({ ...rest, checksum: sum }, null, 2);
   const tmp = `${f}.tmp-${process.pid}-${crypto.randomBytes(3).toString('hex')}`;
   const fd = fs.openSync(tmp, 'w', 0o600); try { fs.writeSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
   try { fence(); } catch (e) { fs.rmSync(tmp, { force: true }); throw e; }
-  appendJournal(home, { run: r.id, revision: rest.revision, checksum: sum, commits: commitsOf(rest), at: new Date().toISOString() });
+  try { appendJournal(home, { run: r.id, revision: rest.revision, checksum: sum, commits: commitsOf(rest), at: new Date().toISOString() }, precommit); } catch (e) { if (e.details?.precommit) fs.rmSync(tmp, { force: true }); throw e; }
   fs.renameSync(tmp, f);
   // what writers that died before their journal line left behind: nothing refers to it
   try { for (const n of fs.readdirSync(path.dirname(f))) if (n.startsWith(`${r.id}.json.tmp-`)) fs.rmSync(path.join(path.dirname(f), n), { force: true }); } catch { /* best effort */ }
@@ -168,7 +200,7 @@ export function writeRun(home, r, fence = () => {}) {
  * pass it recorded there and never add one, and the marks of what the record learned later (`learned_authors`, S-2).
  * `fn(r, { successor, line })`: the run that superseded it and the line's run now (its last successor), or null.
  */
-export function updateRun(home, run, fn, { allowLegacy = false, allowSuperseded = false } = {}) {
+export function updateRun(home, run, fn, { allowLegacy = false, allowSuperseded = false, precommit = null } = {}) {
   const f = runFile(home, run);
   if (!fs.existsSync(f) && !journalIndex(home).runs.has(run)) throw new StudioError('E_PATH', `no team run ${run}`);
   return withLock(f, (fence) => {
@@ -178,7 +210,7 @@ export function updateRun(home, run, fn, { allowLegacy = false, allowSuperseded 
     // successor was never written, or is not a journaled run that names it, supersedes nothing: delta-4 N-3)
     const successor = successorOf(home, r); const line = successor ? lineRunOf(home, successor) : null;
     if (successor && !allowSuperseded) throw supersededRefusal(r, line);
-    const out = fn(r, { successor, line }); writeRun(home, r, fence); return out;
+    const out = fn(r, { successor, line }); writeRun(home, r, fence, precommit); return out;
   });
 }
 
@@ -641,14 +673,15 @@ export function baseIn(repo, r, commit, f) {
 
 export const claimsFile = (home) => path.join(home, 'team', 'claims.jsonl');
 /**
- * Record that `author` said it built `commit`: a team.run.start the tool refused (delta-6 Q-2). The refusal is the only
+ * Record that `author` said it built `commit`: a team.run.start (delta-6 Q-2) or a team.build.update (delta-8 T-6) the
+ * tool refused. The refusal is the only
  * place the record learns who made a commit that never got a run of its own — a second developer's commit that the
  * line's author later takes into its run. Since delta-7 (S-4) a claim is a line of the journal, appended under the
  * journal's lock as a run's revision is: forgetting it means rewriting the journal, and a journal that cannot be read
  * stops every command. Best effort (a refusal is never turned into another error by its record).
  */
 export function recordClaim(home, entry) {
-  try { appendJournal(home, { claim: { commit: entry.commit, author: entry.author, refused: entry.refused ?? null }, at: entry.at ?? new Date().toISOString() }); return true; } catch { return false; }
+  try { appendJournal(home, { claim: { commit: entry.commit, author: entry.author, refused: entry.refused ?? null, ...(entry.via ? { via: entry.via } : {}) }, at: entry.at ?? new Date().toISOString() }); return true; } catch { return false; }
 }
 /**
  * The claims of a home: { commit, author } each — the journal's, and those a delta-6 home kept in `team/claims.jsonl`.
