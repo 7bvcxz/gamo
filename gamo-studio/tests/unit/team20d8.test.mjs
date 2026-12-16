@@ -157,7 +157,11 @@ test('T-TEAM-LINE-JUDGED (delta-8 T-1): a failing or blocking record any run of 
   // superseded run withdraws nothing
   const w = scratch(); w.commit({ 'src/a.gd': 'a = 1\n' }, 'B'); const WG = w.commit({ 'src/a.gd': 'a = 2\n' }, 'G');
   const W0 = ok(await start(w, WG)).run; ok(await review(w, W0, 'gameplay-qa', WG, 'fail', [Z]));
+  // the line's run is started in a later second, so it sorts after W0 (run ids are the second, then a random suffix):
+  // the stale copy comes first in every scan, and taking the first copy instead of the latest would fail here
+  await new Promise((r) => setTimeout(r, 1000 - (Date.now() % 1000) + 20));
   const W1 = ok(await start(w, WG, { author: rm, supersedes: W0 })).run; await passCurrent(w, W1);
+  assert.ok(W0 < W1, 'W0 sorts before W1');
   const wr = ok(await w.call('team.runs', { commit: WG }));
   assert.deepEqual([wr.state, wr.runs.map((x) => x.gate)], ['pass', ['pass', 'pass']], 'Z verified on G by the line\'s run: G passes in every row');
   w.g('checkout', '-q', '-b', 'docs-w', WG);
