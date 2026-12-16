@@ -12,8 +12,9 @@ import { StudioError } from '../../core/errors.mjs';
 import { REPO_ROOT } from '../../core/paths.mjs';
 import { studioHome } from '../../workspace/home.mjs';
 import { discover } from '../../workspace/discover.mjs';
-import { loadRoles, loadPolicy, selectRoles, packetFor, reviewProblems, defectUpdateProblems, gateState, trivialProblems, impliedRisk, sameIdentity, grantsOf, isAuthorOf, authorsOf, moveProblems } from '../../core/team.mjs';
-import { readRun, writeRun, updateRun, withStartLock, scanRuns, byIdOf, successorIn, unfinishedOf, heldAncestor, refuseUnattributed, factsOf, knownFacts, passesOf, withdrawnOf, baseIn, basesOf, othersOf, recordClaim } from './store.mjs';
+import { loadRoles, loadPolicy, selectRoles, packetFor, reviewProblems, defectUpdateProblems, gateState, trivialProblems, impliedRisk, sameIdentity, grantsOf, isAuthorOf, authorsOf, moveProblems, independentActorsOf, learnedOf, identityOf } from '../../core/team.mjs';
+import { readRun, readRunLocked, runFile, writeRun, updateRun, withStartLock, scanRuns, byIdOf, successorIn, successorOf, lineRunOf, supersededRefusal, unfinishedOf, heldAncestor, refuseUnattributed, factsOf, knownFacts, passesOf, withdrawnOf, baseIn, basesOf, othersOf, recordClaim, sourcesIn, learnTargets } from './store.mjs';
+import { withLock } from '../../core/snapshots.mjs';
 
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
 const RUN = { type: 'string', pattern: '^team-[0-9]{8}t[0-9]{6}-[0-9a-f]{6}$' };
@@ -61,7 +62,7 @@ const roleDocs = () => { const rs = loadRoles(); const bad = rs.filter((r) => r.
 const roleOf = (rs, id) => rs.find((r) => r.id === id)?.doc ?? null;
 const view = (r, policy) => ({ run: r.id, task: r.task, change: r.change, author: r.author, trivial: r.trivial, trivial_commit: r.trivial_commit ?? null, roles: r.roles, reviews: r.reviews, defects: r.defects, builds: r.builds,
   escalations: r.escalations ?? [], supersedes: r.supersedes ?? null, also_supersedes: r.also_supersedes ?? [], superseded_by: r.superseded_by ?? null, carried_attempts: r.carried_attempts ?? {}, carried_grants: r.carried_grants ?? {}, carried_authors: r.carried_authors ?? [],
-  integrity: r.integrity ?? null, revision: r.revision ?? null, gate: gateState(r, policy),
+  integrity: r.integrity ?? null, revision: r.revision ?? null, gate: gateState(r, policy), learned_authors: learnedOf(r),
   // the builds it passed on (a `passed` mark the record has since contradicted is withdrawn: delta-6 Q-1)
   passed_builds: passesOf(r, policy), withdrawn_passes: [...withdrawnOf(r, policy)].map(([commit, why]) => ({ commit, why: why.map((w) => w.detail) })) });
 const short = (c) => String(c).slice(0, 8);
@@ -103,12 +104,20 @@ function sameChangeRefusal(commit, same, policy, prior = null) {
  * What team.run.start checks before it writes, under the start lock (delta NEW-5, R-2): throws its refusal, or returns
  * the commit's facts, the run it supersedes and every run it takes over. A remedy's check runs it with `remedies: false`.
  */
-function startChecks(ctx, scan, policy, commit, { supersedes = null, trivial = false, caller = null, remedies = true, f: known = null } = {}) {
+function startChecks(ctx, scan, policy, commit, { supersedes = null, trivial = false, caller = null, remedies = true, f: known = null, base = undefined } = {}) {
   const home = homeOf(ctx); const repo = repoOf(ctx);
   refuseUnattributed(scan); const byId = byIdOf(scan);
   // a commit with an unfinished run never starts clean (review M-3): the same commit, an amend (the same tree on the same
   // parent tree) or the same patch (a rebase), and a run whose record cannot be read all count (delta-3 R-2, delta-5 P-2)
   const { runs: same, facts, f } = unfinishedOf(repo, scan, policy, commit, { facts: known });
+  // a reviewer does not start a run of a change it reviewed (delta-7 S-2), as it does not move one (moveProblems): it
+  // would be the author of a change it judged for an independent role. The refusal is a claim, so its passing acts on
+  // that run stop counting (learnFrom)
+  if (caller) for (const x of scan) {
+    if (x.error || x.r?.integrity !== 'journal' || !independentActorsOf(x.r).some((a) => sameIdentity(caller, a))) continue;
+    const at = [...new Set(x.r.builds.map((b) => b?.commit).filter((c) => typeof c === 'string'))].filter((b) => sourcesIn(repo, f, x.r, b, [{ c: commit, base, who: [caller] }]).length > 0);
+    if (at.length) throw new StudioError('E_PERMISSION', `${caller.id} acted for an independent role on ${x.id}, whose change holds ${short(commit)} (at ${shorts(at)}): a reviewer does not start a run of a change it reviewed — it would be the author of what it judged. ${x.id} reviews that change: its author (${x.r.author?.id ?? '?'}) continues it there with another reviewer, and ${caller.id}'s passing acts on it no longer count`, { run: x.id, at });
+  }
   const lostErr = sameChangeRefusal(commit, same.filter((o) => o.error), policy); if (lostErr) throw lostErr;
   let prior = null;
   if (supersedes) {
@@ -189,16 +198,81 @@ function remediesFor(ctx, scan, policy, h, commit, caller, f) {
 const count = (n) => (Number.isInteger(n) && n > 0 ? n : 0);
 
 /**
- * Who else built a commit of the run's change (store.othersOf: a refused start of it, another run's build that is it or a
- * copy of it; delta-6 Q-2, Q-3), read before the run's lock is taken, so the lock is held no longer than before. The
+ * Who else built a commit of the run's change (store.othersOf: a refused start of it, another run's build that is it, a
+ * copy of it, or folded into it; delta-6 Q-2, Q-3, delta-7 S-3) — asked for `who`, the identity acting, so the git work
+ * is for its own sources alone — read before the run's lock is taken, so the lock is held no longer than before. The
  * function it returns is called under the lock with the record as it is then: when the run moved meanwhile, it computes
  * the answer again for the build now under review (reading other runs under this run's lock cannot deadlock: a writer of
  * another run never waits for this one).
  */
-function othersFor(ctx, run) {
+function othersFor(ctx, run, who) {
   const home = homeOf(ctx); const pre = readRun(home, run); const build = pre.change.build.commit;
-  const others = othersOf(repoOf(ctx), home, pre);
-  return (r) => (r.change.build.commit === build ? others : othersOf(repoOf(ctx), home, r));
+  const others = othersOf(repoOf(ctx), home, pre, { who });
+  return (r) => (r.change.build.commit === build ? others : othersOf(repoOf(ctx), home, r, { who }));
+}
+
+/** Where a defect came from, across supersedes and late carries: its first run and its id there. */
+const originOf = (d, run) => d?.origin ?? `${d?.carried_from ?? run}/${d?.carried_id ?? d?.id}`;
+const unresolved = (d) => d?.status !== 'verified' && d?.status !== 'rejected';
+/**
+ * Carry into run `to` what `from` holds and `to` does not (delta-7 S-1): each of `ids` that is unresolved on `from` (a
+ * defect a late review found there, one reopened there) and whose origin `to` does not hold yet is copied as a supersede
+ * copies it (`carried_from`, a free id, its history). So the line's run knows what late evidence on a superseded run
+ * found, as it would had no supersede happened. Returns the ids it added to `to`.
+ */
+function carryInto(home, to, from, ids) {
+  const pick = (from.defects ?? []).filter((d) => ids.includes(d.id)); if (!pick.length) return [];
+  return updateRun(home, to, (o) => {
+    const have = new Map(o.defects.map((x) => [originOf(x, o.id), x])); const taken = new Set(o.defects.map((x) => x.id)); const out = [];
+    for (const d of pick) {
+      const key = originOf(d, from.id);
+      if (!have.has(key)) {
+        if (!unresolved(d)) continue;
+        let did = d.id; for (let k = 2; taken.has(did); k++) did = `${d.id}.${k}`; taken.add(did);
+        o.defects.push({ ...structuredClone(d), id: did, carried_from: d.carried_from ?? from.id, origin: key, carried_late: true, ...(did !== d.id ? { carried_id: d.id } : {}) }); out.push(did);
+      }
+    }
+    // a carried blocker is reviewed like any other: the line's run is not trivial once it holds one
+    if (out.length && o.trivial) { o.trivial = false; o.trivial_commit = null; }
+    return out;
+  });
+}
+/** Carry late evidence recorded on superseded run `from` into the line's run now, following the line if it is superseded again meanwhile. */
+function carryLate(home, from, ids) {
+  for (let k = 0; k < 8; k++) {
+    const y = successorOf(home, from); if (!y) return null;
+    const line = lineRunOf(home, y);
+    try { return { run: line.id, defects: carryInto(home, line.id, from, ids) }; } catch (e) { if (e.code === 'E_SCHEMA' && e.details?.superseded_by) continue; throw e; }
+  }
+  throw new StudioError('E_REVISION', `the line of ${from.id} kept moving while late evidence was carried into it; try again`);
+}
+/**
+ * What the record learns when `identities` built `commit` (a start, a refused start, a move; delta-7 S-2): on every run
+ * where one of them acted for an independent role or decided an escalation and whose change holds that commit
+ * (store.learnTargets), a mark (`learned_authors`, with the builds concerned): from then on its gate does not count
+ * that identity's passing acts there, and it is refused there as a builder of the change. Written under each run's lock,
+ * a superseded run too (its passes still count for its line). Each mark that could not be written says so.
+ */
+function learnFrom(ctx, scan, identities, commit, opts = {}) {
+  const home = homeOf(ctx); const out = [];
+  for (const t of learnTargets(repoOf(ctx), scan, identities, commit, opts)) {
+    try {
+      updateRun(home, t.run, (o) => {
+        o.learned_authors = Array.isArray(o.learned_authors) ? o.learned_authors : [];
+        const m = o.learned_authors.find((a) => sameIdentity(identityOf(a), t.identity));
+        if (m) m.commits = [...new Set([...(Array.isArray(m.commits) ? m.commits : []), ...t.commits])];
+        else o.learned_authors.push({ kind: t.identity.kind, id: t.identity.id, context: t.identity.context, commits: t.commits, why: `built ${short(commit)}, a commit of this run's change`, at: new Date().toISOString() });
+      }, { allowSuperseded: true });
+      out.push({ run: t.run, identity: t.identity.id, commits: t.commits });
+    } catch (e) { out.push({ run: t.run, identity: t.identity.id, commits: t.commits, error: e.code ?? 'E_INTERNAL' }); }
+  }
+  return out;
+}
+/** The runs `r` superseded, and theirs, read (a run that cannot be read is skipped). */
+function predecessorsOf(home, r) {
+  const out = []; const seen = new Set([r.id]); const todo = [r.supersedes, ...(r.also_supersedes ?? [])];
+  while (todo.length) { const id = todo.shift(); if (typeof id !== 'string' || seen.has(id)) continue; seen.add(id); try { const p = readRun(home, id); out.push(p); todo.push(p.supersedes, ...(p.also_supersedes ?? [])); } catch (e) { if (e.code === 'E_REVISION') throw e; } }
+  return out;
 }
 
 export function register(reg) {
@@ -238,7 +312,7 @@ export function register(reg) {
       supersedes: RUN,
       author: ID, author_notes: { type: 'string', maxLength: 20000, description: 'the author\'s own reasoning: handed only to roles that see author_notes, never to an independent role' },
       artifacts: { type: 'array', maxItems: 100, items: { type: 'string', maxLength: 300 } } }, ['task', 'change', 'author']),
-    output: { type: 'object', required: ['run', 'roles'], properties: { run: RUN, roles: { type: 'array' }, trivial: { type: 'boolean' }, why: { type: 'string' }, gate: { type: 'object' }, actual_paths: { type: 'array' }, undeclared_paths: { type: 'array' }, risk: { type: 'object' }, carried: { type: 'array' }, superseded: { type: 'array', items: RUN } } },
+    output: { type: 'object', required: ['run', 'roles'], properties: { run: RUN, roles: { type: 'array' }, trivial: { type: 'boolean' }, why: { type: 'string' }, gate: { type: 'object' }, actual_paths: { type: 'array' }, undeclared_paths: { type: 'array' }, risk: { type: 'object' }, carried: { type: 'array' }, superseded: { type: 'array', items: RUN }, learned: { type: 'array' } } },
     examples: [{ input: { task: { title: 'Dash cooldown', requirements: 'The dash cooldown is 30 ticks at every speed.' }, change: { commit: 'HEAD', paths: ['gamo-studio/reference/sandbox/scripts/player.gd'], kinds: ['code'], risk: 'medium' }, author: { kind: 'agent', id: 'builder-session', context: 'ctx-builder' } } }],
   }, (inp, ctx) => {
     const home = homeOf(ctx); const repo = repoOf(ctx);
@@ -246,7 +320,12 @@ export function register(reg) {
     // a refused start is still the author saying it built this commit: recorded, so it is not independent for a run that
     // later takes the commit in (store.othersOf; delta-6 Q-2). A busy lock (E_REVISION) is a retry, not a refusal.
     try { return startRun(ctx, inp, home, repo, policy, commit); } catch (e) {
-      if (['E_SCHEMA', 'E_CHECK_FAILED', 'E_PERMISSION'].includes(e?.code)) recordClaim(home, { commit, author: { kind: inp.author.kind, id: inp.author.id, context: inp.author.context }, at: new Date().toISOString(), refused: e.code });
+      if (['E_SCHEMA', 'E_CHECK_FAILED', 'E_PERMISSION'].includes(e?.code)) {
+        const author = { kind: inp.author.kind, id: inp.author.id, context: inp.author.context };
+        recordClaim(home, { commit, author, at: new Date().toISOString(), refused: e.code });
+        // ... and what the record learns from it (delta-7 S-2): best effort, never in place of the refusal
+        try { const learned = learnFrom(ctx, scanRuns(home), [author], commit); if (learned.length && e.details && typeof e.details === 'object') e.details.learned = learned; } catch { /* the refusal stands */ }
+      }
       throw e;
     }
   });
@@ -256,7 +335,7 @@ export function register(reg) {
     // one decision at a time about which runs review which commits: the checks and the new record under the home's start lock (delta NEW-5, R-2)
     return withStartLock(home, () => {
     const scan = scanRuns(home);
-    const { facts, taken } = startChecks(ctx, scan, policy, commit, { supersedes: inp.supersedes ?? null, trivial: sel.trivial, caller: inp.author });
+    const { facts, taken } = startChecks(ctx, scan, policy, commit, { supersedes: inp.supersedes ?? null, trivial: sel.trivial, caller: inp.author, base: x.base });
     const id = `team-${stamp()}`; const at = new Date().toISOString();
     // superseding takes over every unfinished run of the change, each marked under its lock; their unresolved defects,
     // roles, attempts and grants come along (review M-3, delta-3 R-7). A start that dies after marking leaves runs whose
@@ -265,7 +344,7 @@ export function register(reg) {
     const carried = []; const ids = new Set();
     for (const o of olds) for (const d of o.defects.filter((v) => v.status !== 'verified' && v.status !== 'rejected')) {
       let did = d.id; for (let k = 2; ids.has(did); k++) did = `${d.id}.${k}`; ids.add(did);
-      carried.push({ ...d, id: did, carried_from: d.carried_from ?? o.id, ...(did !== d.id ? { carried_id: d.id } : {}) });
+      carried.push({ ...d, id: did, carried_from: d.carried_from ?? o.id, origin: originOf(d, o.id), ...(did !== d.id ? { carried_id: d.id } : {}) });
     }
     const roles = [...sel.roles];
     for (const o of olds) for (const y of o.roles) if (!roles.some((z) => z.role === y.role)) roles.push({ ...y, why: [...(y.why ?? []), `carried from ${o.id}`] });
@@ -290,7 +369,15 @@ export function register(reg) {
       ...(Object.keys(attempts).length ? { carried_attempts: attempts } : {}), ...(Object.keys(grants).length ? { carried_grants: grants } : {}), ...(carriedAuthors.length ? { carried_authors: carriedAuthors } : {}),
       builds: [{ commit, tree: facts.tree, parent_tree: facts.parent_tree, patch0: facts.patch, at, by: inp.author.id, builder: inp.author }] };
     writeRun(home, r);
-    return { run: r.id, roles: r.roles, trivial: r.trivial, why: sel.why, gate: gateState(r, policy), actual_paths: x.actual, undeclared_paths: x.undeclared, risk: x.risk, carried: carried.map((d) => d.id), superseded: taken };
+    // a late review or reopen that landed on a superseded run between its mark and this record (when the run did not yet
+    // know it was superseded) is carried now, as a late record after this point is (delta-7 S-1: carryInto)
+    const late = [];
+    for (const t of taken) { const fresh = withLock(runFile(home, t), (fence) => readRunLocked(home, t, fence)); late.push(...carryInto(home, r.id, fresh, fresh.defects.map((d) => d.id))); }
+    // the record learns that this author (and the authors it carried) built this commit: their passing acts on runs
+    // whose change holds it stop counting there (delta-7 S-2)
+    const learned = learnFrom(ctx, scan, [inp.author, ...carriedAuthors], commit, { base: x.base, except: [r.id] });
+    const g = late.length ? gateState(readRun(home, r.id), policy) : gateState(r, policy);
+    return { run: r.id, roles: r.roles, trivial: r.trivial, why: sel.why, gate: g, actual_paths: x.actual, undeclared_paths: x.undeclared, risk: x.risk, carried: [...carried.map((d) => d.id), ...late], superseded: taken, ...(learned.length ? { learned } : {}) };
     });
   }
 
@@ -318,17 +405,27 @@ export function register(reg) {
     side_effect: 'control', timeout_ms: 10000, idempotent: false, errors: [...common.errors, 'E_PERMISSION'],
     input: obj({ run: RUN, role: ROLE, assignment: { type: 'string', pattern: '^asg-[0-9a-f]{12}$' }, reviewer: ID, commit: SHA, verdict: { enum: ['pass', 'fail', 'blocked'] },
       findings: { type: 'array', maxItems: 50, items: FINDING }, commands_run: { type: 'array', maxItems: 200, items: { type: 'string', minLength: 2, maxLength: 1000 } }, notes: { type: 'string', maxLength: 4000 } }, ['run', 'role', 'reviewer', 'commit', 'verdict', 'commands_run']),
-    output: { type: 'object', required: ['recorded', 'gate'], properties: { recorded: { type: 'object' }, defects: { type: 'array' }, gate: { type: 'object' } } },
+    output: { type: 'object', required: ['recorded', 'gate'], properties: { recorded: { type: 'object' }, defects: { type: 'array' }, gate: { type: 'object' }, superseded_by: RUN, line: RUN, carried_to: { type: 'object' } } },
     examples: [{ input: { run: 'team-20261216t000000-abcdef', role: 'gameplay-qa', assignment: 'asg-0123456789ab', reviewer: { kind: 'agent', id: 'qa-agent', context: 'ctx-qa' }, commit: 'abcdef0', verdict: 'pass', commands_run: ['gstudio scenario.run --id completion'] } }],
   }, (inp, ctx) => {
-    const role = roleOf(roleDocs(), inp.role); const policy = loadPolicy(); const commit = commitOf(ctx, inp.commit);
-    const others = role?.independent ? othersFor(ctx, inp.run) : () => [];
-    return updateRun(homeOf(ctx), inp.run, (r) => {
-    const problems = reviewProblems(inp, r, role, policy, others(r));
+    const role = roleOf(roleDocs(), inp.role); const policy = loadPolicy(); const commit = commitOf(ctx, inp.commit); const home = homeOf(ctx);
+    const others = role?.independent ? othersFor(ctx, inp.run, inp.reviewer) : () => [];
+    let late = null;
+    const out = updateRun(home, inp.run, (r, { successor, line }) => {
+    // a superseded run still takes late evidence about the builds it reviewed (delta-7 S-1): an independent role's
+    // failing or blocked review answering one of its own packets. It can withdraw a pass the run recorded on that build
+    // and never adds one; what it finds is carried into the line's run (carryLate). Its budget is not asked: a superseded
+    // run takes no escalation, and its packets were all issued before it closed.
+    if (successor && !role?.independent) throw supersededRefusal(r, line, `${inp.role} is not an independent role: its review goes on ${line.id}`);
+    if (successor && inp.verdict === 'pass') throw supersededRefusal(r, line, `a passing review here would vouch for a build of a closed run and withdraw nothing: take a packet on ${line.id} to review the line's build`);
+    const problems = reviewProblems(inp, r, role, policy, others(r)).filter((p) => !(successor && p.code === 'budget'));
     if (role?.independent) {
       // the token is this role's, for this commit, and unused (review L-2, M-4)
       const issued = (r.assignments[inp.role] ?? []).find((a) => a.token === inp.assignment);
-      if (!issued) problems.push({ code: 'no_assignment', detail: 'an independent review quotes the assignment token of the packet it was handed for this role (team.packet)' });
+      // a token of a run this one superseded: that run takes the late review (delta-7 S-1), so the refusal says where
+      const theirs = issued ? null : predecessorsOf(home, r).find((p) => (p.assignments?.[inp.role] ?? []).some((a) => a.token === inp.assignment));
+      if (theirs) { const a = theirs.assignments[inp.role].find((x) => x.token === inp.assignment); problems.push({ code: 'no_assignment', detail: `that assignment was issued by ${theirs.id} (which ${r.id} superseded) for ${short(a.commit)}: ${theirs.id} still takes a failing or blocked review answering one of its packets — record it there (--run ${theirs.id}); a pass of the line's build needs a packet of ${r.id}` }); }
+      else if (!issued) problems.push({ code: 'no_assignment', detail: 'an independent review quotes the assignment token of the packet it was handed for this role (team.packet)' });
       else if (issued.commit !== commit) problems.push({ code: 'stale_assignment', detail: `that packet was for ${issued.commit.slice(0, 8)}; this review is of ${commit.slice(0, 8)}: take a new packet` });
       else if (issued.used) problems.push({ code: 'used_assignment', detail: 'that assignment already answered a review: take a new packet' });
       else issued.used = true;
@@ -342,13 +439,17 @@ export function register(reg) {
       status: 'open', found_by: inp.reviewer, found_on: commit, history: [{ status: 'open', by: inp.reviewer.id, at: recorded.at }] }));
     recorded.findings = added.map((d) => d.id);
     r.reviews.push(recorded); r.defects.push(...added);
-    return { recorded, defects: added, gate: gateState(r, policy) };
-    });
+    if (successor) late = { from: r, ids: added.map((d) => d.id) };
+    return { recorded, defects: added, gate: gateState(r, policy), ...(successor ? { superseded_by: r.superseded_by, line: line.id } : {}) };
+    }, { allowSuperseded: true });
+    // what a late review found reaches the line's run, whose gate would hold it had no supersede happened (delta-7 S-1)
+    if (late?.ids.length) out.carried_to = carryLate(home, late.from, late.ids);
+    return out;
   });
 
   reg.register({ ...common, id: 'team.build.update', version: '1.0.0', stateful: true, summary: 'Put a new commit under review in a run (after a fix): every independent role must review the new commit again before the gate can pass',
     side_effect: 'control', timeout_ms: 10000, idempotent: false, input: obj({ run: RUN, commit: { type: 'string', minLength: 4, maxLength: 64 }, by: ID, notes: { type: 'string', maxLength: 4000 } }, ['run', 'commit', 'by']),
-    output: { type: 'object', required: ['commit', 'gate'], properties: { commit: SHA, gate: { type: 'object' }, roles_added: { type: 'array', items: { type: 'string' } }, trivial: { type: 'boolean' } } },
+    output: { type: 'object', required: ['commit', 'gate'], properties: { commit: SHA, gate: { type: 'object' }, roles_added: { type: 'array', items: { type: 'string' } }, trivial: { type: 'boolean' }, learned: { type: 'array' } } },
     examples: [{ input: { run: 'team-20261216t000000-abcdef', commit: 'HEAD', by: { kind: 'agent', id: 'builder-session', context: 'ctx-builder' }, notes: 'the cooldown fixed' } }],
   }, (inp, ctx) => {
     const home = homeOf(ctx); const repo = repoOf(ctx); const commit = commitOf(ctx, inp.commit); const policy = loadPolicy();
@@ -357,7 +458,7 @@ export function register(reg) {
     // only the run's author, never its reviewer (delta-5 P-1); one unfinished run per commit (delta-3 R-2); not onto a
     // build that holds a change another line holds open (delta-4 N-4): moveChecks
     const { facts, f } = moveChecks(ctx, scan, policy, inp.run, commit, inp.by);
-    return updateRun(home, inp.run, (r) => {
+    const out = updateRun(home, inp.run, (r) => {
       const pr = moveProblems(inp.by, r); if (pr.length) throw new StudioError('E_PERMISSION', `${inp.run} does not move to ${short(commit)}: ${pr.map((p) => p.detail).join('; ')}`, { problems: pr });
       // the new build is examined like the first (delta NEW-2): against the run's base, so the diff holds the original
       // change and its fix — or, for the change rebased or backported onto another branch, against the parent of its copy
@@ -381,8 +482,12 @@ export function register(reg) {
       if (left) left.passed = true;
       r.roles.push(...added);
       r.change.build = { commit }; r.builds.push({ commit, tree: facts.tree, parent_tree: facts.parent_tree, patch0: facts.patch, at: new Date().toISOString(), by: inp.by.id, builder: inp.by, ...(at.rebased ? { base } : {}), notes: inp.notes ?? null, actual_paths: actual, risk: risk.risk, roles_added: added.map((x) => x.role), ...(why ? { trivial_lost: why } : {}) });
-      return { commit, gate: gateState(r, policy), roles_added: added.map((x) => x.role), trivial: r.trivial };
+      return { commit, gate: gateState(r, policy), roles_added: added.map((x) => x.role), trivial: r.trivial, base };
     });
+    // the record learns that the mover built this commit: its passing acts on other runs whose change holds it stop
+    // counting there (delta-7 S-2)
+    const { base: moved, ...res } = out; const learned = learnFrom(ctx, scan, [inp.by], commit, { base: moved, except: [inp.run] });
+    return { ...res, ...(learned.length ? { learned } : {}) };
     });
   });
 
@@ -390,22 +495,35 @@ export function register(reg) {
     side_effect: 'control', timeout_ms: 10000, idempotent: false, errors: [...common.errors, 'E_PERMISSION'],
     input: obj({ run: RUN, defect: { type: 'string', pattern: '^[A-Za-z0-9._-]{1,40}$' }, status: { enum: ['fixed', 'verified', 'rejected', 'reopened'] }, by: ID, commit: SHA, evidence: { type: 'string', minLength: 4, maxLength: 4000 },
       assignment: { type: 'string', pattern: '^asg-[0-9a-f]{12}$', description: 'verified: the assignment of a packet for the commit under review' }, decision: { type: 'string', pattern: '^esc-[0-9]{1,4}$', description: 'rejected by escalation: the decision (team.escalate)' } }, ['run', 'defect', 'status', 'by', 'evidence']),
-    output: { type: 'object', required: ['defect', 'gate'], properties: { defect: { type: 'object' }, gate: { type: 'object' } } },
+    output: { type: 'object', required: ['defect', 'gate'], properties: { defect: { type: 'object' }, gate: { type: 'object' }, superseded_by: RUN, line: RUN, carried_to: { type: 'object' } } },
     examples: [{ input: { run: 'team-20261216t000000-abcdef', defect: 'D1', status: 'verified', by: { kind: 'agent', id: 'qa-agent', context: 'ctx-qa' }, commit: 'abcdef0', evidence: 'the cooldown scenario passes again on the fix' } }],
   }, (inp, ctx) => {
-    const commit = inp.commit ? commitOf(ctx, inp.commit) : null;
-    const others = inp.status === 'fixed' ? () => [] : othersFor(ctx, inp.run);
-    return updateRun(homeOf(ctx), inp.run, (r) => {
+    const commit = inp.commit ? commitOf(ctx, inp.commit) : null; const home = homeOf(ctx);
+    const others = inp.status === 'fixed' ? () => [] : othersFor(ctx, inp.run, inp.by);
+    let late = null;
+    const out = updateRun(home, inp.run, (r, { successor, line }) => {
       const d = r.defects.find((x) => x.id === inp.defect);
-      if (!d) throw new StudioError('E_PATH', `no defect ${inp.defect} in run ${r.id}`);
+      if (!d) {
+        // a defect a superseded run resolved was not carried: that run still takes its reopen (delta-7 S-1), so say where
+        const p = predecessorsOf(home, r).find((y) => (y.defects ?? []).some((x) => x.id === inp.defect && !unresolved(x)));
+        throw new StudioError('E_PATH', `no defect ${inp.defect} in run ${r.id}${p ? `: ${inp.defect} is a defect of ${p.id}, ${p.defects.find((x) => x.id === inp.defect).status} there and so not carried when ${r.id} superseded it — ${p.id} still takes its reopen (--run ${p.id}), and the reopen is carried here` : ''}`, p ? { run: p.id } : {});
+      }
+      // a superseded run takes one defect update: a reopen of a defect it resolved (verified or rejected), which can
+      // withdraw a pass it recorded and is carried into the line's run (delta-7 S-1). Its unresolved defects were carried
+      // when it was superseded: they are updated there.
+      if (successor && inp.status !== 'reopened') throw supersededRefusal(r, line, `${inp.status} goes on the line's run`);
+      if (successor && unresolved(d)) { const c = line.defects.find((x) => originOf(x, line.id) === originOf(d, r.id)); throw supersededRefusal(r, line, `${d.id} is ${d.status} here, so there is nothing to reopen on ${r.id}${c ? `; ${line.id} holds it as ${c.id} (${c.status}) — update it there` : ''}`); }
       const problems = defectUpdateProblems(inp, r, d, others(r));
       if (inp.status === 'verified' && commit !== r.change.build.commit) problems.push({ code: 'stale', detail: `a fix is verified on the commit under review (${r.change.build.commit})` });
       if (inp.status === 'fixed' && !commit) problems.push({ code: 'no_commit', detail: 'a fix names the commit that fixes it' });
       if (problems.length) throw new StudioError(problems.some((p) => p.code === 'self_review') ? 'E_PERMISSION' : 'E_SCHEMA', `update refused: ${problems.map((p) => p.detail).join('; ')}`, { problems });
       if (inp.status === 'verified') { const a = Object.values(r.assignments).flat().find((x) => x.token === inp.assignment); if (a) a.used = true; }
       d.status = inp.status; d.history.push({ status: inp.status, by: inp.by.id, at: new Date().toISOString(), commit, evidence: inp.evidence, ...(inp.decision ? { decision: inp.decision } : {}), ...(inp.assignment ? { assignment: inp.assignment } : {}) });
-      return { defect: d, gate: gateState(r, loadPolicy()) };
-    });
+      if (successor) late = { from: r, ids: [d.id] };
+      return { defect: d, gate: gateState(r, loadPolicy()), ...(successor ? { superseded_by: r.superseded_by, line: line.id } : {}) };
+    }, { allowSuperseded: true });
+    if (late) out.carried_to = carryLate(home, late.from, late.ids);
+    return out;
   });
 
   reg.register({ ...common, id: 'team.gate', version: '1.0.0', stateful: false, summary: 'A run\'s gate and its full record: pass only when every selected independent role reviewed the commit under review and no blocking defect is open; unmet when a review is missing, never passed',
@@ -423,7 +541,7 @@ export function register(reg) {
     const role = roleOf(roleDocs(), inp.role); if (!role) throw new StudioError('E_PATH', `no role ${inp.role}`);
     if (inp.as_role !== role.escalates_to && inp.as_role !== 'owner') throw new StudioError('E_PERMISSION', `${inp.role} escalates to ${role.escalates_to}, not ${inp.as_role}`);
     if (inp.as_role === 'owner' && inp.by.kind !== 'human') throw new StudioError('E_PERMISSION', 'the owner is a person: an agent decides as the role\'s escalates_to, not as the owner (delta NEW-10)');
-    const others = othersFor(ctx, inp.run);
+    const others = othersFor(ctx, inp.run, inp.by);
     return updateRun(homeOf(ctx), inp.run, (r) => {
       if (isAuthorOf(inp.by, r, others(r))) throw new StudioError('E_PERMISSION', 'the author cannot decide an escalation of its own change (a developer cannot approve its own gate)');
       if (!r.roles.some((x) => x.role === inp.role)) throw new StudioError('E_SCHEMA', `role ${inp.role} was not selected for run ${r.id}`);

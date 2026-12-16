@@ -209,7 +209,7 @@ test('T-TEAM-CLAIMS (delta-6 Q-2): a second developer whose start of its commit 
   assert.equal(late.error?.code, 'E_PERMISSION', `the run now holds F2: ${JSON.stringify(late.error ?? late.result)}`);
   // independent QA passes it; the refused start is what told the record that dev2 built F2
   await passCurrent(s, R1);
-  assert.ok(fs.readFileSync(path.join(s.home, 'team', 'claims.jsonl'), 'utf8').includes(F2), 'the refused start is recorded');
+  assert.ok(fs.readFileSync(s.journal, 'utf8').split('\n').some((l) => l.includes('"claim"') && l.includes(F2)), 'the refused start is recorded (a journal line since delta-7 S-4)');
 
   // the two-developer flow: dev2 waits for R1 to pass on F1, its own run on F2 starts and passes; and dev1, who built
   // nothing of F2's change, may review it

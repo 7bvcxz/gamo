@@ -18,7 +18,7 @@ import { spawnSync } from 'node:child_process';
 import { StudioError } from '../../core/errors.mjs';
 import { withLock } from '../../core/snapshots.mjs';
 import { canonicalJSON } from '../../core/canonical.mjs';
-import { gateState, passVoid, authorsOf, identityOf } from '../../core/team.mjs';
+import { gateState, passVoid, authorsOf, identityOf, sameIdentity } from '../../core/team.mjs';
 
 const RUN_ID = /^team-[0-9]{8}t[0-9]{6}-[0-9a-f]{6}$/;
 export const runsDir = (home) => path.join(home, 'team', 'runs');
@@ -28,18 +28,19 @@ const sha256 = (x) => crypto.createHash('sha256').update(x).digest('hex');
 
 // ---- the journal index -------------------------------------------------------------------------------------------
 
-const cache = new Map();   // journal path -> { dev, ino, mtimeMs, offset, runs, lines, torn }
+const cache = new Map();   // journal path -> { dev, ino, mtimeMs, offset, runs, claims, lines, torn }
 /**
- * The journal's last entry per run. Parsed once and then only the lines appended since (the journal only grows); a
- * replaced, truncated or rewritten-in-place file is parsed again from the start. Only whole lines count: an
- * unterminated last line is an append in progress, or one cut off by a writer that died (the next append terminates
- * it, and from then on it is skipped and counted as `torn`).
+ * The journal's last entry per run, and the claims it holds (a refused team.run.start: delta-6 Q-2, journaled since
+ * delta-7 S-4). Parsed once and then only the lines appended since (the journal only grows); a replaced, truncated or
+ * rewritten-in-place file is parsed again from the start. Only whole lines count: an unterminated last line is an append
+ * in progress, or one cut off by a writer that died (the next append terminates it, and from then on it is skipped and
+ * counted as `torn`).
  */
 export function journalIndex(home) {
   const f = journalFile(home); let st;
-  try { st = fs.statSync(f); } catch (e) { if (e.code === 'ENOENT') { cache.delete(f); return { runs: new Map(), lines: 0, torn: 0 }; } throw new StudioError('E_PATH', `cannot read the team journal: ${e.code ?? e.message}`); }
+  try { st = fs.statSync(f); } catch (e) { if (e.code === 'ENOENT') { cache.delete(f); return { runs: new Map(), claims: [], lines: 0, torn: 0 }; } throw new StudioError('E_PATH', `cannot read the team journal: ${e.code ?? e.message}`); }
   let c = cache.get(f);
-  if (!c || c.dev !== st.dev || c.ino !== st.ino || st.size < c.offset || (st.size === c.offset && st.mtimeMs !== c.mtimeMs)) c = { dev: st.dev, ino: st.ino, mtimeMs: st.mtimeMs, offset: 0, runs: new Map(), lines: 0, torn: 0 };
+  if (!c || c.dev !== st.dev || c.ino !== st.ino || st.size < c.offset || (st.size === c.offset && st.mtimeMs !== c.mtimeMs)) c = { dev: st.dev, ino: st.ino, mtimeMs: st.mtimeMs, offset: 0, runs: new Map(), claims: [], lines: 0, torn: 0 };
   if (st.size > c.offset) {
     const fd = fs.openSync(f, 'r');
     try {
@@ -49,7 +50,9 @@ export function journalIndex(home) {
       if (end >= 0) {
         for (const line of buf.subarray(0, end).toString('utf8').split('\n')) {
           if (!line) continue; c.lines += 1; let e = null; try { e = JSON.parse(line); } catch { /* a torn line */ }
-          if (e && typeof e.run === 'string' && Number.isInteger(e.revision) && typeof e.checksum === 'string') c.runs.set(e.run, e); else c.torn += 1;
+          if (e && typeof e.run === 'string' && Number.isInteger(e.revision) && typeof e.checksum === 'string') c.runs.set(e.run, e);
+          else if (e && typeof e.claim?.commit === 'string' && /^[0-9a-f]{40}$/.test(e.claim.commit) && identityOf(e.claim.author)) c.claims.push({ commit: e.claim.commit, author: identityOf(e.claim.author) });
+          else c.torn += 1;
         }
         c.offset += end + 1;
       }
@@ -156,19 +159,39 @@ export function writeRun(home, r, fence = () => {}) {
   try { for (const n of fs.readdirSync(path.dirname(f))) if (n.startsWith(`${r.id}.json.tmp-`)) fs.rmSync(path.join(path.dirname(f), n), { force: true }); } catch { /* best effort */ }
 }
 
-/** Read, change and write a run under its lock: concurrent team.* calls never lose each other's updates (review H-3). A legacy record is not continued (R-6) unless `allowLegacy` (being superseded). */
-export function updateRun(home, run, fn, { allowLegacy = false } = {}) {
+/**
+ * Read, change and write a run under its lock: concurrent team.* calls never lose each other's updates (review H-3). A
+ * legacy record is not continued (R-6) unless `allowLegacy` (being superseded). A superseded run takes no ordinary record
+ * — packets, fixes, verifications, passes and escalations belong to the line's run now — but `allowSuperseded` lets the
+ * caller record what only a superseded run can still take (delta-7 S-1): late evidence about the builds it reviewed (a
+ * failing or blocked review answering one of its own packets, a reopen of a defect it resolved), which can withdraw a
+ * pass it recorded there and never add one, and the marks of what the record learned later (`learned_authors`, S-2).
+ * `fn(r, { successor, line })`: the run that superseded it and the line's run now (its last successor), or null.
+ */
+export function updateRun(home, run, fn, { allowLegacy = false, allowSuperseded = false } = {}) {
   const f = runFile(home, run);
   if (!fs.existsSync(f) && !journalIndex(home).runs.has(run)) throw new StudioError('E_PATH', `no team run ${run}`);
   return withLock(f, (fence) => {
     const r = readRunLocked(home, run, fence);
     if (r.integrity === 'legacy' && !allowLegacy) throw new StudioError('E_CHECK_FAILED', `${run} is an unverified legacy record (no checksum, never journaled): it is read, never continued — start a run with supersedes ${run}`);
-    // a superseded run is closed: what is recorded on it would never reach the run that replaced it (a mark whose
+    // a superseded run is closed to ordinary records: they would never reach the run that replaced it (a mark whose
     // successor was never written, or is not a journaled run that names it, supersedes nothing: delta-4 N-3)
-    if (successorOf(home, r)) throw new StudioError('E_SCHEMA', `${run} is superseded by ${r.superseded_by}: record on that run`);
-    const out = fn(r); writeRun(home, r, fence); return out;
+    const successor = successorOf(home, r); const line = successor ? lineRunOf(home, successor) : null;
+    if (successor && !allowSuperseded) throw supersededRefusal(r, line);
+    const out = fn(r, { successor, line }); writeRun(home, r, fence); return out;
   });
 }
+
+/** The line's run now: `y`, then each run that really superseded the one before (successorOf), read from the records. */
+export function lineRunOf(home, y) {
+  const seen = new Set([y.id]); let cur = y;
+  for (;;) { const z = successorOf(home, cur); if (!z || seen.has(z.id)) return cur; seen.add(z.id); cur = z; }
+}
+/**
+ * The refusal of an ordinary record on a superseded run: it names where that record goes (the line's run now) and what
+ * the superseded run still takes, so a reviewer is never sent to a run that cannot take its record (delta-7 S-1).
+ */
+export const supersededRefusal = (r, line, what = null) => new StudioError('E_SCHEMA', `${r.id} is superseded by ${r.superseded_by}${line && line.id !== r.superseded_by ? ` (the line's run now is ${line.id})` : ''}${what ? `: ${what}` : ''} — packets, fixes, verifications, passes and escalations are recorded on ${line?.id ?? r.superseded_by}; ${r.id} still takes late evidence about the builds it reviewed: a failing or blocked review answering one of its packets, or a reopen of a defect it verified or rejected`, { run: r.id, superseded_by: r.superseded_by, line: line?.id ?? null });
 
 /** Whether the home has a run: its record, or the journal's entry for it (a run whose record was removed still exists). */
 export const runExists = (home, run) => fs.existsSync(runFile(home, run)) || journalIndex(home).runs.has(run);
@@ -386,19 +409,22 @@ export function refuseUnattributed(scan, exclude = null) {
  * A pass vouches for the build it passed on; a run that passed on G and was then moved to H, or superseded by a run that
  * passed on a backport of G, still passed on G — until the record holds a later failing review of G, a blocking defect
  * on G, or a reopened fix G's pass relied on (core passVoid, delta-6 Q-1): then the pass on G is withdrawn
- * (withdrawnOf), and G is held as any build its line has not passed on.
+ * (withdrawnOf), and G is held as any build its line has not passed on. A run moved back onto a build it passed on and
+ * left is judged there by its current gate alone, not by the old mark (delta-7 S-5): one commit has one state.
  */
 export function passesOf(r, policy) {
   if (r?.integrity !== 'journal') return [];
-  const out = (r.builds ?? []).flatMap((b, i) => (b?.passed === true && typeof b.commit === 'string' && !passVoid(r, i, policy).length ? [b.commit] : []));
+  const cur = r.change?.build?.commit;
+  const out = (r.builds ?? []).flatMap((b, i) => (b?.passed === true && typeof b.commit === 'string' && b.commit !== cur && !passVoid(r, i, policy).length ? [b.commit] : []));
   if (!r.trivial && gateState(r, policy).state === 'pass') out.push(r.change.build.commit);
   return [...new Set(out)];
 }
 /** The builds a journaled run passed on and left whose pass the record has since withdrawn (delta-6 Q-1): commit -> the reasons (core passVoid). */
 export function withdrawnOf(r, policy) {
   const m = new Map(); if (r?.integrity !== 'journal') return m;
-  const kept = new Set(passesOf(r, policy));
-  (r.builds ?? []).forEach((b, i) => { if (b?.passed === true && typeof b.commit === 'string' && !kept.has(b.commit)) m.set(b.commit, [...(m.get(b.commit) ?? []), ...passVoid(r, i, policy)]); });
+  const kept = new Set(passesOf(r, policy)); const cur = r.change?.build?.commit;
+  // the current build is judged by the current gate (delta-7 S-5), not listed as a withdrawn mark
+  (r.builds ?? []).forEach((b, i) => { if (b?.passed === true && typeof b.commit === 'string' && b.commit !== cur && !kept.has(b.commit)) m.set(b.commit, [...(m.get(b.commit) ?? []), ...passVoid(r, i, policy)]); });
   return m;
 }
 
@@ -428,7 +454,8 @@ export function holdsOf(scan, policy, exclude = new Set(), assume = null) {
     const held = new Set(builds.slice(checked)); if (!(journaled && r.trivial)) held.add(r.change.build.commit);
     for (const c of held) {
       if (P.includes(c)) continue;
-      const kind = x !== y ? 'superseded' : W.has(c) ? 'withdrawn' : P.length && c !== r.change.build.commit ? 'earlier' : 'unfinished';
+      // a withdrawn pass says so also on a superseded run: late evidence lands there (delta-7 S-1)
+      const kind = W.has(c) ? 'withdrawn' : x !== y ? 'superseded' : P.length && c !== r.change.build.commit ? 'earlier' : 'unfinished';
       out.push({ commit: c, run: x.id, line: y.id, kind, passes: P, passed_on: P.at(-1) ?? null, base: bases.get(c), ...(W.has(c) ? { withdrawn: W.get(c).map((w) => w.detail) } : {}) });
     }
   }
@@ -494,61 +521,172 @@ export function baseIn(repo, r, commit, f) {
   return p ? { base: p, rebased: true } : null;
 }
 
-// ---- who built the commits of a run's change (delta-6 Q-2, Q-3) ---------------------------------------------------
+// ---- who built the commits of a run's change (delta-6 Q-2, Q-3; delta-7 S-2, S-3, S-4) -------------------------------
 
 export const claimsFile = (home) => path.join(home, 'team', 'claims.jsonl');
 /**
  * Record that `author` said it built `commit`: a team.run.start the tool refused (delta-6 Q-2). The refusal is the only
  * place the record learns who made a commit that never got a run of its own — a second developer's commit that the
- * line's author later takes into its run. Appended under the file's lock; best effort (a refusal is never turned into
- * another error by its record).
+ * line's author later takes into its run. Since delta-7 (S-4) a claim is a line of the journal, appended under the
+ * journal's lock as a run's revision is: forgetting it means rewriting the journal, and a journal that cannot be read
+ * stops every command. Best effort (a refusal is never turned into another error by its record).
  */
 export function recordClaim(home, entry) {
-  try {
-    const f = claimsFile(home); fs.mkdirSync(path.dirname(f), { recursive: true });
-    withLock(f, () => {
-      const fd = fs.openSync(f, 'a+');
-      try { const size = fs.fstatSync(fd).size; let lead = ''; if (size > 0) { const b = Buffer.alloc(1); fs.readSync(fd, b, 0, 1, size - 1); if (b[0] !== 0x0a) lead = '\n'; } fs.writeSync(fd, `${lead}${JSON.stringify(entry)}\n`); } finally { fs.closeSync(fd); }
-    });
-    return true;
-  } catch { return false; }
+  try { appendJournal(home, { claim: { commit: entry.commit, author: entry.author, refused: entry.refused ?? null }, at: entry.at ?? new Date().toISOString() }); return true; } catch { return false; }
 }
-/** The claims of a home: { commit, author } each (a line that does not parse is skipped). */
+/**
+ * The claims of a home: { commit, author } each — the journal's, and those a delta-6 home kept in `team/claims.jsonl`.
+ * That file failing to read (a directory, no permission) is not "no claims": who built what is then unknown, and every
+ * independent act that asks is refused until it reads (delta-7 S-4). A line that does not parse is skipped.
+ */
 export function readClaims(home) {
-  let text = ''; try { text = fs.readFileSync(claimsFile(home), 'utf8'); } catch { return []; }
-  const out = [];
-  for (const line of text.split('\n')) { if (!line) continue; try { const e = JSON.parse(line); if (typeof e?.commit === 'string' && SHA40.test(e.commit) && identityOf(e.author)) out.push({ commit: e.commit, author: identityOf(e.author) }); } catch { /* a torn line */ } }
+  const out = [...journalIndex(home).claims]; let text = null;
+  try { text = fs.readFileSync(claimsFile(home), 'utf8'); } catch (e) {
+    if (e.code !== 'ENOENT') throw new StudioError('E_CHECK_FAILED', `team/claims.jsonl cannot be read (${e.code ?? e.message}): who built which commit is unknown, so no independent review, verification, rejection, reopen or escalation decision is recorded in this home until it reads — restore it, or remove it (claims since delta-7 are kept in the journal)`, { path: 'team/claims.jsonl' });
+  }
+  for (const line of (text ?? '').split('\n')) { if (!line) continue; try { const e = JSON.parse(line); if (typeof e?.commit === 'string' && SHA40.test(e.commit) && identityOf(e.author)) out.push({ commit: e.commit, author: identityOf(e.author) }); } catch { /* a torn line */ } }
+  return out;
+}
+
+const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+const PAIR = /^[0-9a-f]{40} [0-9a-f]{40}$/;
+/**
+ * Diffs between tree pairs (`"<from> <to>"`), asked in one batch (`git diff-tree --stdin` compares two trees on a line;
+ * commit pairs would rewrite the commits' parents in git's memory). Each: the files it changes and, with `lines`, the
+ * multiset of its changed lines (`path \0 sign \0 text`, whitespace removed as `git patch-id` does; a blank line is no
+ * evidence).
+ */
+function treeDiffs(repo, keys, lines) {
+  const out = new Map(); const ask = [...new Set(keys.filter((k) => PAIR.test(k)))]; if (!ask.length) return out;
+  for (const k of ask) out.set(k, { files: new Set(), lines: new Map(), n: 0 });
+  const r = git(repo, ['diff-tree', '--stdin', '-r', '--no-renames', '--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/', ...(lines ? ['-p', '-U0'] : ['--name-only'])], `${ask.join('\n')}\n`);
+  let cur = null; let file = null;
+  for (const line of (r.stdout ?? '').split('\n')) {
+    if (out.has(line)) { cur = out.get(line); file = null; continue; }
+    if (!cur || !line) continue;
+    if (!lines) { cur.files.add(line); continue; }
+    if (line.startsWith('diff --git ')) { const i = line.lastIndexOf(' b/'); file = i >= 0 ? line.slice(i + 3) : line; cur.files.add(file); continue; }
+    if (file === null || line.startsWith('+++ ') || line.startsWith('--- ') || (line[0] !== '+' && line[0] !== '-')) continue;
+    const t = line.slice(1).replace(/\s+/g, ''); if (!t) continue;
+    const key = `${file}\0${line[0]}\0${t}`; cur.lines.set(key, (cur.lines.get(key) ?? 0) + 1); cur.n += 1;
+  }
+  return out;
+}
+/** Whether every changed line of `a` is a changed line of `b` (a diff with no changed line is no evidence). */
+const within = (a, b) => !!a && !!b && a.n > 0 && [...a.lines].every(([k, n]) => (b.lines.get(k) ?? 0) >= n);
+
+/**
+ * Of `src` (each a commit some identity built: { c, base, who }), those inside `r`'s change at `build` — what `git
+ * rev-list <base>..<build>` gives (only the build itself when the record names no base): the commit itself, one with
+ * its tree (sameCode: an amend, the snapshot elsewhere — never an older state the build recreated), one with its
+ * zero-context patch (a cherry-pick, a rebase, a backport), or one it was **folded into** (delta-7 S-3): every changed
+ * line of the source commit's own diff, or of its run's change up to it (from its base), is a changed line of `r`'s
+ * change at `build` (from its base) — a squash of a change with its fix, a squash merge, a commit taken into another
+ * with `reset --soft`. Lines are compared without their position or whitespace (as a patch id is), files by path (a
+ * rename is not followed); the file lists are compared first and only sources whose files the change all touches are
+ * diffed line by line.
+ */
+export function sourcesIn(repo, f, r, build, src) {
+  if (!src.length || typeof build !== 'string' || !SHA40.test(build)) return [];
+  const base = basesOf(r).get(build);
+  const rl = git(repo, ['rev-list', ...(typeof base === 'string' && SHA40.test(base) ? [`${base}..${build}`] : ['-1', build])]);
+  const inside = (rl.stdout ?? '').split('\n').filter((c) => SHA40.test(c)); if (!inside.length) return [];
+  const set = new Set(inside);
+  f.trees([...inside, ...src.map((s) => s.c), ...src.map((s) => s.base), ...(typeof base === 'string' ? [base] : [])]);
+  const byTree = new Map(); for (const n of inside) { const t = f.tree(n); if (t) { if (!byTree.has(t)) byTree.set(t, []); byTree.get(t).push(n); } }
+  const copied = new Set(); for (const hits of f.samePatch(src.map((s) => s.c), inside).values()) for (const h of hits) copied.add(h);
+  const out = []; const rest = [];
+  for (const s of src) (set.has(s.c) || copied.has(s.c) || (byTree.get(f.tree(s.c)) ?? []).some((n) => f.sameCode(n, s.c, s.base)) ? out : rest).push(s);
+  if (!rest.length) return out;
+  // folded in (S-3): the change as one diff, from its base (or, with none named, the build's own first-parent diff)
+  const from = typeof base === 'string' ? f.tree(base) : base === null ? EMPTY_TREE : (f.parentTree(build) ?? EMPTY_TREE);
+  const change = `${from} ${f.tree(build)}`; if (!PAIR.test(change)) return out;
+  const pairsOf = (s) => {
+    const t = f.tree(s.c); if (!t) return [];
+    const own = `${f.parentTree(s.c) ?? EMPTY_TREE} ${t}`; const bt = typeof s.base === 'string' ? f.tree(s.base) : null;
+    return [own, ...(bt && `${bt} ${t}` !== own ? [`${bt} ${t}`] : [])];
+  };
+  const pairs = rest.map((s) => [s, pairsOf(s)]);
+  const names = treeDiffs(repo, [change, ...pairs.flatMap(([, p]) => p)], false); const cf = names.get(change)?.files;
+  if (!cf?.size) return out;
+  const cand = new Set(pairs.flatMap(([, p]) => p).filter((k) => { const x = names.get(k)?.files; return !!x?.size && [...x].every((p) => cf.has(p)); }));
+  if (!cand.size) return out;
+  const diffs = treeDiffs(repo, [change, ...cand], true); const whole = diffs.get(change);
+  for (const [s, p] of pairs) if (p.some((k) => cand.has(k) && within(diffs.get(k), whole))) out.push({ ...s, folded: true });
   return out;
 }
 
 /**
- * Who built a commit of `r`'s change besides the run's own authors (delta-6 Q-2, Q-3). The change is what the current
- * build adds to its base (`git rev-list <base>..<build>`; only the build itself when the record names no base). Not
- * independent for the run: whoever claimed one of those commits (a refused team.run.start of it: claims.jsonl), and the
- * authors and builders of every other journaled run with a build that is one of them, has its tree (an amend, or that
- * snapshot elsewhere: sameCode) or makes its change (the same zero-context patch: a cherry-pick, a backport, a rebase) —
- * they wrote part of what the run reviews. A claim matches the same ways. Unverified records lend nothing (a forged
- * record could name any reviewer). Read before the run's lock is taken; the caller checks the build has not moved.
+ * The commits identities built outside a run (for `sourcesIn`): every other journaled run's builds (by its author, its
+ * builders and the authors it carried) with each build's base, and every claim. Only those of `who`, when given.
+ * Unverified records lend nothing (a forged record could name any reviewer).
  */
-export function othersOf(repo, home, r) {
-  const build = r?.change?.build?.commit; if (typeof build !== 'string' || !SHA40.test(build)) return [];
-  const base = basesOf(r).get(build);
-  const rl = git(repo, ['rev-list', ...(typeof base === 'string' && SHA40.test(base) ? [`${base}..${build}`] : ['-1', build])]);
-  const inside = (rl.stdout ?? '').split('\n').filter((c) => SHA40.test(c)); if (!inside.length) return [];
-  const scan = scanRuns(home);
-  // each source: a commit it built, with its base (for the older-state exemption), and who built it
+function sourcesOf(home, scan, r, who = null) {
   const src = [];
-  for (const x of scan) if (x.id !== r.id && x.r?.integrity === 'journal') { const bases = basesOf(x.r); const who = authorsOf(x.r); for (const c of x.commits) src.push({ c, base: bases.get(c), who }); }
-  for (const k of readClaims(home)) src.push({ c: k.commit, base: undefined, who: [k.author] });
-  if (!src.length) return [];
-  const f = factsOf(repo, knownFacts(scan)); const set = new Set(inside);
-  f.trees([...inside, ...src.map((s) => s.c)]);
-  const byTree = new Map(); for (const n of inside) { const t = f.tree(n); if (t) { if (!byTree.has(t)) byTree.set(t, []); byTree.get(t).push(n); } }
-  const copied = new Set(); for (const hits of f.samePatch(src.map((s) => s.c), inside).values()) for (const h of hits) copied.add(h);
+  for (const x of scan) {
+    if (x.id === r.id || x.r?.integrity !== 'journal') continue;
+    const ids = authorsOf(x.r); if (who && !ids.some((a) => sameIdentity(a, who))) continue;
+    const bases = basesOf(x.r); for (const c of x.commits) src.push({ c, base: bases.get(c), who: ids, run: x.id });
+  }
+  for (const k of readClaims(home)) if (!who || sameIdentity(k.author, who)) src.push({ c: k.commit, base: undefined, who: [k.author], claim: true });
+  return src;
+}
+
+/**
+ * A run whose record cannot be read lends no authorship — so it must not be a way to hide one (delta-7 S-4): while a
+ * run that may hold a commit of `r`'s change (by the journal's commits: the commit, its tree, its patch, or folded in;
+ * or nothing tells which commits) cannot be read, who built that commit is unknown, and the independent act is refused.
+ */
+function refuseUnreadableAuthors(repo, f, scan, r, build) {
+  for (const x of scan) {
+    if (x.id === r.id || !x.error) continue;
+    const hit = !x.commits || sourcesIn(repo, f, r, build, x.commits.map((c) => ({ c, base: undefined, who: [] }))).length > 0;
+    if (hit) throw new StudioError('E_CHECK_FAILED', `run ${x.id} cannot be read (${x.error.message}) and ${x.commits ? 'reviews a commit of this run\'s change' : 'nothing tells which commits it reviews'}: who built it is unknown, so no independent act on ${r.id} is recorded until that record is restored to the revision the journal names`, { run: x.id });
+  }
+}
+
+/**
+ * Who built a commit of `r`'s change besides the run's own authors (delta-6 Q-2, Q-3): whoever claimed one of its
+ * commits (a refused team.run.start), and the authors and builders of every other journaled run with a build that is
+ * one of them, a copy of one, or folded into the change (sourcesIn). With `who`, only that identity is asked about:
+ * the git work is then for its own sources alone. Refused while a run that may hold a commit of the change cannot be
+ * read (S-4). Read before the run's lock is taken; the caller checks the build has not moved.
+ */
+export function othersOf(repo, home, r, { who = null } = {}) {
+  const build = r?.change?.build?.commit; if (typeof build !== 'string' || !SHA40.test(build)) return [];
+  const scan = scanRuns(home); const f = factsOf(repo, knownFacts(scan));
+  refuseUnreadableAuthors(repo, f, scan, r, build);
   const out = [];
-  for (const s of src) {
-    const hit = set.has(s.c) || copied.has(s.c) || (byTree.get(f.tree(s.c)) ?? []).some((n) => f.sameCode(n, s.c, s.base));
-    if (hit) for (const a of s.who) if (!out.some((b) => b.id === a.id && b.context === a.context)) out.push(a);
+  for (const s of sourcesIn(repo, f, r, build, sourcesOf(home, scan, r, who))) for (const a of s.who) if (!out.some((b) => b.id === a.id && b.context === a.context)) out.push(a);
+  return out;
+}
+
+/**
+ * What the record learns from a new fact — `identities` built `commit` (a start, a refused start, a move; delta-7 S-2):
+ * every readable journaled run (but `except`) on which one of them acted for an independent role or decided an
+ * escalation, and whose change at one of its builds holds that commit (sourcesIn), with those builds. Each is a mark the
+ * caller writes into that run (`learned_authors`), so its gate stops counting that identity's passing acts there.
+ */
+export function learnTargets(repo, scan, identities, commit, { base = undefined, except = [] } = {}) {
+  const ids = identities.map(identityOf).filter(Boolean); if (!ids.length || typeof commit !== 'string' || !SHA40.test(commit)) return [];
+  let f = null; const out = [];
+  for (const x of scan) {
+    if (except.includes(x.id) || x.error || x.r?.integrity !== 'journal') continue;
+    const acts = actorsOf(x.r);
+    for (const who of ids) {
+      if (!acts.some((a) => sameIdentity(who, a))) continue;
+      f ??= factsOf(repo, knownFacts(scan));
+      const commits = [...new Set((x.r.builds ?? []).map((b) => b?.commit).filter((c) => typeof c === 'string'))].filter((b) => sourcesIn(repo, f, x.r, b, [{ c: commit, base, who: [who] }]).length > 0);
+      if (commits.length) out.push({ run: x.id, identity: who, commits });
+    }
   }
   return out;
+}
+/** Every identity that acted on a run for an independent role or as a decider: its independent reviews, the defects they found, verified, rejected or reopened, and its escalation decisions. */
+function actorsOf(r) {
+  const indep = new Set((r?.roles ?? []).filter((x) => x?.independent).map((x) => x.role));
+  const out = (r?.reviews ?? []).filter((v) => indep.has(v?.role)).map((v) => identityOf(v.reviewer));
+  for (const d of r?.defects ?? []) { out.push(identityOf(d?.found_by)); for (const h of d?.history ?? []) if (['verified', 'rejected', 'reopened'].includes(h?.status) && typeof h.by === 'string') out.push({ kind: null, id: h.by, context: null }); }
+  for (const e of r?.escalations ?? []) out.push(identityOf(e?.by));
+  return out.filter(Boolean);
 }
