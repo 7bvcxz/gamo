@@ -3,6 +3,26 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Steps 23 and 25 corrections — the editor re-review's Q1–Q6 and the MCP review's F-1–F-15 (#219, #221) — 2026-12-16
+
+- The two reviews touch the same front-end policy, so one fixer did both (`f5a351d3`, `89bbffb3`, `cc327f05`,
+  `4af2fc81`; cherry-picks of `s2325fix`).
+- What changed:
+  - **No person recorded by a front end.** An identity with `kind: "human"` or `as_role: "owner"` is refused through MCP
+    and the editor, inside batches and jobs too (F-1). A person's decision is recorded at the CLI.
+  - **Deep or huge messages** are refused at the front ends and in the daemon client, and the server keeps running
+    (F-2). Recovery works with no gateway (F-3).
+  - **Jobs.** An early cancel reaches the job, and a disconnect cancels what is in flight (F-4). Calls are bounded by
+    the new `E_BUSY`, with daemon connections kept for the CLI (F-5).
+  - **JSON-RPC** is strict (F-6, F-12).
+  - **Observer frames** have their own quota, so they never consume the owner's evidence budget (Q1). Front ends cannot
+    write into another owner's run (Q2–Q4). New tests cover the escaped mutations (Q5).
+- Verified on the combined tree (load 26–32):
+  - unit 277/0;
+  - editor-e2e 44/44, editor-modules-e2e 57/57, mcp-e2e 41/41, corn-pilot-e2e 41/41;
+  - 42 of 42 mutations killed (the fixer's `step2325fix/mutations.txt`).
+- Next: an independent re-review of both.
+
 ## Step 27 — Quadrillion Corn pilot: baseline, adapter and command coverage (#223) — 2026-12-16
 
 - Built (normative `architecture/PILOT_CORN.md`; `adapters/quadrillion-corn/`). The game folder is not written.
