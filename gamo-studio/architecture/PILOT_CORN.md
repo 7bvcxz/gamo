@@ -14,7 +14,24 @@ snapshots and exact replay wait for Step 28 (§5).
 | Save schema | 12 (`Defs.SAVE_SCHEMA`), with migrations from 1 |
 | Art manifest | `assets/art/manifest.json`, hashed in each acceptance run (`baseline.json`) |
 | The game's own tests | `tests/run.sh`: 36/36, in a `git archive` copy of the commit (`step27/baseline-unit.log`). That run wrote Godot logs to the player's real folder: §7. |
+| The game's own visual tests | Run on its published v0.1.12 build (the `427335f8` export), served locally: §1.1 |
 | The player's own folders | `~/.local/share/quadrillion-corn` and `~/.local/share/godot/app_userdata/quadrillion-corn`, every file hashed before and after |
+
+### 1.1 The game's own visual tests at the baseline
+
+`tests/e2e/visual_test.mjs` and `deploy_check.mjs`, run against `docs/quadrillion-corn` served locally. That folder holds
+the v0.1.12 pack committed in `427335f8`. Load was 10–47. Evidence is in `step27/corn-visual*/` and `step27/phone-ab/`.
+
+| Suite | Result |
+|---|---|
+| deploy check | pass |
+| fixture (1280×720) | 71/71. The first try ran past a 900 s limit with no failure; the rerun ran under 2,400 s. |
+| natural | 39/39. The first run was 39/40: `walk_diag_right_down` walked into the field's fence (0.7 units, frames kept). The rerun passed, so it was the test's path, not the game. |
+| phone (844×390) | 72/77 at 4–7 fps. All five failures are `steady movement stays 'walk'`: walk/idle flicker while a key is held. Facing and the pocket's registration passed. |
+
+**The phone failures are load, not a regression.** The five sequences were run against today's build and the Step 19
+build (v0.1.3, `e6be3a1d`, whose committed evidence was 77/77), interleaved, with the same test code at 7–11 fps. Both
+fail the same checks: v0.1.12 had 2 and 1 failures, v0.1.3 had 1 and 3.
 
 The Corn issues still open (#188 art, #192 spectacle and progression balance, #193 grid-pack scale) are about the
 game's art and balance. The pilot changes neither, and their gaps do not decide what an adapter can observe. Each issue

@@ -69,7 +69,9 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
 
   After the corrections: unit 287/0; `corn-ab-1x` 11/11; `corn-pilot-e2e` 42/42. The reviewer's planted square plus
   clock skew is caught three ways.
-- Next: close #223; Step 28 (Corn's clock, 20x, independent QA).
+- The game's own visual tests at the baseline: deploy pass, fixture 71/71, natural 39/39, phone 72/77 at 4–7 fps.
+  The phone failures are walk/idle flicker. The Step 19 build fails the same checks at the same load (`PILOT_CORN.md` §1.1).
+- Closed #223. Next: Step 28 (Corn's clock, 20x, independent QA).
 
 ## Step 26 corrections — the independent review's F1–F15 (#222) — 2026-12-16
 
