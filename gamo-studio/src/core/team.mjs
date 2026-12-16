@@ -141,7 +141,8 @@ export function authorsOf(run) {
  * builds whose change holds that commit (`commits`).
  */
 export function learnedOf(run) {
-  return (Array.isArray(run?.learned_authors) ? run.learned_authors : []).map((a) => { const i = identityOf(a); return i ? { ...i, commits: Array.isArray(a.commits) ? a.commits.filter((c) => typeof c === 'string') : [] } : null; }).filter(Boolean);
+  // the record's own marks, and those the journal kept while the record could not be read (delta-8 T-5)
+  return [...(Array.isArray(run?.learned_authors) ? run.learned_authors : []), ...(Array.isArray(run?.learned_journal) ? run.learned_journal : [])].map((a) => { const i = identityOf(a); return i ? { ...i, commits: Array.isArray(a.commits) ? a.commits.filter((c) => typeof c === 'string') : [] } : null; }).filter(Boolean);
 }
 /**
  * Whether `who` is the run's author, one of its builders, or an author of a run it superseded (delta-5 P-1) — or one of

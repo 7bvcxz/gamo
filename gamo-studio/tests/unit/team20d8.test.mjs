@@ -449,3 +449,37 @@ test('T-TEAM-REFUSED-MOVE (delta-8 T-6): a refused team.build.update is a claim 
   assert.deepEqual(await codes(t, R1, T2, dev2), ['E_PERMISSION', 'E_PERMISSION', 'E_PERMISSION'], 'dev2 on its own commit');
   assert.deepEqual(await codes(t, R1, T2, rm), ['ok', 'ok', 'ok'], 'control: an identity that built none of it');
 });
+
+// ---- T-5: a damaged record does not hide what the record learns -------------------------------------------------------
+
+test('T-TEAM-DAMAGED-LEARNS (delta-8 T-5): while a run cannot be read, a start (accepted or refused) still learns about it from what the damaged record says, kept in the journal until it reads: restored byte for byte, its gate no longer counts the identity\'s passes', async () => {
+  /** dev2 passes every role of dev1's R1, whose change (at F3) holds a cherry-pick of dev2's F2. */
+  const mk = async () => {
+    const t = scratch(); const B = t.commit({ 'src/a.gd': 'a = 1\n', 'src/b.gd': 'b = 1\n', 'src/c.gd': 'c = 1\n' }, 'B');
+    t.g('checkout', '-q', '-b', 'dev2', B); const F2 = t.commit({ 'src/b.gd': 'b = 2  # dev2\n' }, 'F2 by dev2');
+    t.g('checkout', '-q', 'main'); const F1 = t.commit({ 'src/a.gd': 'a = 2\n' }, 'F1 by dev1'); const R1 = ok(await start(t, F1)).run;
+    t.g('cherry-pick', F2); const F3 = t.commit({ 'src/c.gd': 'c = 2\n' }, 'F3 by dev1');
+    ok(await t.call('team.build.update', { run: R1, commit: F3, by: author }));
+    assert.deepEqual(await codes(t, R1, F3, dev2), ['ok', 'ok', 'ok']);
+    const keep = fs.readFileSync(t.file(R1)); fs.writeFileSync(t.file(R1), keep.toString('utf8').replace('"created_at": "', '"created_at": "X'));
+    return { t, F2, F3, R1, restore: () => fs.writeFileSync(t.file(R1), keep) };
+  };
+  // K4c: dev2 starts F2 while R1 cannot be read — refused: the damaged record still says dev2 reviewed it
+  const a = await mk(); const st = await start(a.t, a.F2, { author: dev2 });
+  assert.equal(refused(st, 'dev2 starts F2 while R1 is damaged').code, 'E_PERMISSION');
+  assert.ok((st.error.details?.learned ?? []).some((l) => l.run === a.R1 && l.pending), `learned, kept in the journal: ${JSON.stringify(st.error.details?.learned)}`);
+  a.restore();
+  assert.equal((await gateOf(a.t, a.R1)).gate.state, 'unmet', 'K4c: restored, R1 no longer counts dev2\'s passes');
+  // K4b: a refused start for another reason (R1's own build) while R1 cannot be read: the claim, and the mark
+  const b = await mk(); refused(await start(b.t, b.F3, { author: dev2 }), 'dev2 starts F3 while R1 is damaged');
+  b.restore();
+  const g = await gateOf(b.t, b.R1);
+  assert.equal(g.gate.state, 'unmet', 'K4b: restored, R1 no longer counts dev2\'s passes');
+  assert.ok(g.learned_authors.some((l) => l.id === dev2.id), 'R1 shows what it learned');
+  // a record that does not read at all: the journal's commits stand in (each build alone)
+  const c = await mk(); fs.writeFileSync(c.t.file(c.R1), '{ not json');
+  c.t.g('checkout', '-q', '-b', 'k', c.F3); const K = c.t.commit({ 'src/k.gd': 'k = 1\n' }, 'K');
+  void K; refused(await start(c.t, c.F3, { author: dev2 }), 'dev2 starts F3 while R1 is garbage');
+  c.restore();
+  assert.equal((await gateOf(c.t, c.R1)).gate.state, 'unmet', 'garbage, then restored: R1 no longer counts dev2\'s passes');
+});

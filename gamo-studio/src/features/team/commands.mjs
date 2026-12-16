@@ -13,7 +13,7 @@ import { REPO_ROOT } from '../../core/paths.mjs';
 import { studioHome } from '../../workspace/home.mjs';
 import { discover } from '../../workspace/discover.mjs';
 import { loadRoles, loadPolicy, selectRoles, packetFor, reviewProblems, defectUpdateProblems, gateState, trivialProblems, impliedRisk, sameIdentity, grantsOf, isAuthorOf, authorsOf, moveProblems, independentActorsOf, learnedOf, identityOf } from '../../core/team.mjs';
-import { readRun, readRunLocked, runFile, writeRun, updateRun, withStartLock, scanRuns, byIdOf, successorIn, successorOf, lineRunOf, supersededRefusal, unfinishedOf, heldAncestor, refuseUnattributed, factsOf, knownFacts, passesOf, withdrawnOf, judgeLines, baseIn, basesOf, othersOf, recordClaim, holdersOf, learnTargets, journalWatch } from './store.mjs';
+import { readRun, readRunLocked, runFile, writeRun, updateRun, withStartLock, scanRuns, byIdOf, successorIn, successorOf, lineRunOf, supersededRefusal, unfinishedOf, heldAncestor, refuseUnattributed, factsOf, knownFacts, passesOf, withdrawnOf, judgeLines, baseIn, basesOf, othersOf, recordClaim, holdersOf, learnTargets, journalWatch, recordLearned, unreadableShape } from './store.mjs';
 import { withLock } from '../../core/snapshots.mjs';
 
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
@@ -131,7 +131,8 @@ function startChecks(ctx, scan, policy, commit, { supersedes = null, trivial = f
   // that run stop counting (learnFrom)
   // every run it acted on asked in one batch (store.holdersOf, delta-8 T-3), and kept for the command: a refusal's
   // remedy asks again
-  const reviewed = caller ? scan.filter((x) => !x.error && x.r?.integrity === 'journal' && independentActorsOf(x.r).some((a) => sameIdentity(caller, a))) : [];
+  // a run that cannot be read counts by what its damaged record still says (delta-8 T-5: strict side only)
+  const reviewed = caller ? scan.map((x) => (x.error ? (x.damaged ? unreadableShape(x) : null) : x.r?.integrity === 'journal' ? x : null)).filter((x) => x && independentActorsOf(x.r).some((a) => sameIdentity(caller, a))) : [];
   const holds = reviewed.length ? holdersOf(repo, f, reviewed, commit, base) : new Map();
   for (const x of reviewed) {
     const at = holds.get(x) ?? [];
@@ -291,6 +292,8 @@ function carryLate(home, from, ids) {
 function learnFrom(ctx, scan, identities, commit, opts = {}) {
   const home = homeOf(ctx); const out = [];
   for (const t of learnTargets(repoOf(ctx), scan, identities, commit, opts)) {
+    // a run that cannot be read now: the mark is kept in the journal, read with the record once it reads (delta-8 T-5)
+    if (t.pending) { try { recordLearned(home, { run: t.run, identity: t.identity, commits: t.commits, why: `built ${short(commit)}, a commit of this run's change (learned while ${t.run} could not be read)` }); out.push({ run: t.run, identity: t.identity.id, commits: t.commits, pending: true }); } catch (e) { out.push({ run: t.run, identity: t.identity.id, commits: t.commits, pending: true, error: e.code ?? 'E_INTERNAL' }); } continue; }
     try {
       updateRun(home, t.run, (o) => {
         o.learned_authors = Array.isArray(o.learned_authors) ? o.learned_authors : [];

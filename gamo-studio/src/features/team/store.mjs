@@ -38,9 +38,9 @@ const cache = new Map();   // journal path -> { dev, ino, mtimeMs, offset, runs,
  */
 export function journalIndex(home) {
   const f = journalFile(home); let st;
-  try { st = fs.statSync(f); } catch (e) { if (e.code === 'ENOENT') { cache.delete(f); return { runs: new Map(), claims: [], lines: 0, torn: 0 }; } throw new StudioError('E_PATH', `cannot read the team journal: ${e.code ?? e.message}`); }
+  try { st = fs.statSync(f); } catch (e) { if (e.code === 'ENOENT') { cache.delete(f); return { runs: new Map(), claims: [], learns: new Map(), lines: 0, torn: 0 }; } throw new StudioError('E_PATH', `cannot read the team journal: ${e.code ?? e.message}`); }
   let c = cache.get(f);
-  if (!c || c.dev !== st.dev || c.ino !== st.ino || st.size < c.offset || (st.size === c.offset && st.mtimeMs !== c.mtimeMs)) c = { dev: st.dev, ino: st.ino, mtimeMs: st.mtimeMs, offset: 0, runs: new Map(), claims: [], lines: 0, torn: 0 };
+  if (!c || c.dev !== st.dev || c.ino !== st.ino || st.size < c.offset || (st.size === c.offset && st.mtimeMs !== c.mtimeMs)) c = { dev: st.dev, ino: st.ino, mtimeMs: st.mtimeMs, offset: 0, runs: new Map(), claims: [], learns: new Map(), lines: 0, torn: 0 };
   if (st.size > c.offset) {
     const fd = fs.openSync(f, 'r');
     try {
@@ -52,6 +52,8 @@ export function journalIndex(home) {
           if (!line) continue; c.lines += 1; let e = null; try { e = JSON.parse(line); } catch { /* a torn line */ }
           if (e && typeof e.run === 'string' && Number.isInteger(e.revision) && typeof e.checksum === 'string') c.runs.set(e.run, e);
           else if (e && typeof e.claim?.commit === 'string' && /^[0-9a-f]{40}$/.test(e.claim.commit) && identityOf(e.claim.author)) c.claims.push({ commit: e.claim.commit, author: identityOf(e.claim.author) });
+          // a mark learned while its run could not be read (delta-8 T-5): kept here until the record reads, read with it
+          else if (e && typeof e.learned?.run === 'string' && identityOf(e.learned.identity) && Array.isArray(e.learned.commits)) { const l = c.learns.get(e.learned.run) ?? []; l.push({ ...identityOf(e.learned.identity), commits: e.learned.commits.filter((x) => typeof x === 'string'), why: typeof e.learned.why === 'string' ? e.learned.why : null, at: typeof e.at === 'string' ? e.at : null, journal: true }); c.learns.set(e.learned.run, l); }
           else c.torn += 1;
         }
         c.offset += end + 1;
@@ -130,7 +132,7 @@ function checked(home, run) {
     // legacy (R-6): only a record from before the checksum — no revision either — that the journal never saw. It is read,
     // never passes (gateState) and is never stamped by an ordinary write: the one write it takes is being superseded.
     if (r.revision !== undefined) throw new StudioError('E_CHECK_FAILED', `the record of ${run} has a revision but no checksum: every record written since the checksum has one, so this is not a legacy record (changed outside team.*)`);
-    r.integrity = 'legacy'; r.escalations ??= []; r.assignments ??= {};
+    r.integrity = 'legacy'; r.escalations ??= []; r.assignments ??= {}; r.learned_journal = journalIndex(home).learns?.get(run) ?? [];
     return r;
   }
   if (sha256(canonicalJSON(rest)) !== checksum) throw new StudioError('E_CHECK_FAILED', `the record of ${run} changed outside team.* (its checksum does not match)`);
@@ -140,7 +142,7 @@ function checked(home, run) {
     if (last.revision > r.revision) throw inFlight(msg, { journal_revision: last.revision });
     throw new StudioError('E_CHECK_FAILED', msg);
   }
-  r.integrity = 'journal'; r.escalations ??= []; r.assignments ??= {};
+  r.integrity = 'journal'; r.escalations ??= []; r.assignments ??= {}; r.learned_journal = journalIndex(home).learns?.get(run) ?? [];
   return r;
 }
 
@@ -180,7 +182,8 @@ const commitsOf = (r) => [...new Set([...(r.builds ?? []).map((b) => b?.commit),
 /** Write a record (the caller holds its lock): temporary file, journal line, rename (see the top of this file). The journal line is the commit point: the lock's `fence` is checked right before it, and `precommit` (appendJournal) under the journal's lock. */
 export function writeRun(home, r, fence = () => {}, precommit = null) {
   const f = runFile(home, r.id); fs.mkdirSync(path.dirname(f), { recursive: true });
-  const { checksum, integrity, ...rest } = r; rest.revision = (r.revision ?? 0) + 1;
+  // `integrity` and the marks the journal holds for it (`learned_journal`, delta-8 T-5) are read with the record, never written into it
+  const { checksum, integrity, learned_journal: _lj, ...rest } = r; rest.revision = (r.revision ?? 0) + 1;
   const sum = sha256(canonicalJSON(rest)); const text = JSON.stringify({ ...rest, checksum: sum }, null, 2);
   const tmp = `${f}.tmp-${process.pid}-${crypto.randomBytes(3).toString('hex')}`;
   const fd = fs.openSync(tmp, 'w', 0o600); try { fs.writeSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
@@ -264,9 +267,10 @@ export function scanRuns(home) {
   return [...ids].sort().map((id) => {
     try { const r = readRun(home, id); return { id, r, commits: commitsOf(r) }; } catch (error) {
       if (error.code === 'E_REVISION') throw error;
-      const known = new Set(idx.runs.get(id)?.commits ?? []);
-      try { for (const c of commitsOf(JSON.parse(fs.readFileSync(runFile(home, id), 'utf8')))) known.add(c); } catch { /* not readable at all */ }
-      return { id, error, commits: known.size ? [...known] : null };
+      const known = new Set(idx.runs.get(id)?.commits ?? []); let damaged = null;
+      try { const d = JSON.parse(fs.readFileSync(runFile(home, id), 'utf8')); for (const c of commitsOf(d)) known.add(c); if (d && typeof d === 'object' && Array.isArray(d.builds)) damaged = d; } catch { /* not readable at all */ }
+      // `damaged`: what the record still says, unverified — used only where it can make the answer stricter (delta-8 T-5)
+      return { id, error, commits: known.size ? [...known] : null, ...(damaged ? { damaged } : {}) };
     }
   });
 }
@@ -911,15 +915,32 @@ export function learnTargets(repo, scan, identities, commit, { base = undefined,
   const ids = identities.map(identityOf).filter(Boolean); if (!ids.length || typeof commit !== 'string' || !SHA40.test(commit)) return [];
   const asked = [];   // { x, who }: a run where one of them acted
   for (const x of scan) {
-    if (except.includes(x.id) || x.error || x.r?.integrity !== 'journal') continue;
-    const acts = actorsOf(x.r); for (const who of ids) if (acts.some((a) => sameIdentity(who, a))) asked.push({ x, who });
+    if (except.includes(x.id)) continue;
+    if (!x.error) { if (x.r?.integrity !== 'journal') continue; const acts = actorsOf(x.r); for (const who of ids) if (acts.some((a) => sameIdentity(who, a))) asked.push({ x, who }); continue; }
+    // a run that cannot be read is not skipped (delta-8 T-5): what its damaged record still says — or, when nothing of it
+    // reads, the builds the journal gives it, asked of every identity — and a mark found there is kept in the journal
+    // until the record reads again (`pending`), never lost to the damage
+    const u = unreadableShape(x); if (!u) continue;
+    const acts = x.damaged ? actorsOf(x.damaged) : null;
+    for (const who of ids) if (!acts || acts.some((a) => sameIdentity(who, a))) asked.push({ x: u, who, pending: true });
   }
   if (!asked.length) return [];
   // every build of every such run asked at once (delta-8 T-3): the git work does not grow with how many runs they acted on
   const f = known ?? factsOf(repo, knownFacts(scan)); const holds = holdersOf(repo, f, [...new Set(asked.map((a) => a.x))], commit, base);
   const out = [];
-  for (const { x, who } of asked) { const commits = holds.get(x) ?? []; if (commits.length) out.push({ run: x.id, identity: who, commits }); }
+  for (const { x, who, pending } of asked) { const commits = holds.get(x) ?? []; if (commits.length) out.push({ run: x.id, identity: who, commits, ...(pending ? { pending: true } : {}) }); }
   return out;
+}
+/** An unreadable run as the questions about who built what can read it (delta-8 T-5): its damaged record, or a shape made of the commits the journal gives it (no base: each build alone). Strict side only. */
+export function unreadableShape(x) {
+  if (!x?.error) return null;
+  if (x.damaged) return { id: x.id, r: { ...x.damaged, revision: 'damaged' } };
+  if (!x.commits?.length) return null;
+  return { id: x.id, r: { id: x.id, revision: 'journal', builds: x.commits.map((c) => ({ commit: c })), change: { build: { commit: x.commits.at(-1) } } } };
+}
+/** Keep a mark learned for a run that cannot be read now (delta-8 T-5): a journal line, read with the record once it reads (learned_journal). */
+export function recordLearned(home, entry) {
+  appendJournal(home, { learned: { run: entry.run, identity: { kind: entry.identity.kind ?? null, id: entry.identity.id ?? null, context: entry.identity.context ?? null }, commits: entry.commits, why: entry.why ?? null }, at: new Date().toISOString() });
 }
 /**
  * Of the runs `xs` (scan entries), the builds whose change holds `commit` (built from `base`; sourcesIn, all asked in one
