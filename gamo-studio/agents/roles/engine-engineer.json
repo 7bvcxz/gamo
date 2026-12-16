@@ -1,0 +1,66 @@
+{
+  "format": "gamo-role",
+  "format_version": 1,
+  "id": "engine-engineer",
+  "title": "Engine engineer",
+  "kind": "builder",
+  "mission": "Changes the Studio runtime SDK, the clock and scheduler, the gateway and the runner: the parts every game depends on. Proves a change on the reference game in every runtime it touches.",
+  "independent": false,
+  "sees": [
+    "requirements",
+    "build",
+    "artifacts",
+    "author_notes",
+    "defects"
+  ],
+  "inputs": [
+    {
+      "name": "task",
+      "required": true,
+      "description": "the issue or task: its requirements and acceptance"
+    },
+    {
+      "name": "build",
+      "required": true,
+      "description": "the commit to start from and its identity"
+    },
+    {
+      "name": "defects",
+      "required": false,
+      "description": "open defects to fix, each with its reproduction"
+    }
+  ],
+  "output": {
+    "kind": "change"
+  },
+  "permissions": {
+    "capabilities": [
+      "read",
+      "capture",
+      "input",
+      "control",
+      "authoring"
+    ],
+    "writes": [
+      "gamo-studio/sdk/**",
+      "gamo-studio/src/**"
+    ]
+  },
+  "selected_when": {
+    "paths": [
+      "gamo-studio/sdk/**",
+      "gamo-studio/src/gateway/**",
+      "gamo-studio/src/runtime/**"
+    ],
+    "kinds": [
+      "clock",
+      "physics"
+    ]
+  },
+  "evidence": [
+    "the change's own tests, shown to fail when the change is removed",
+    "a real runtime or browser run where the change is visible",
+    "the regression of the commit it is pushed with"
+  ],
+  "escalates_to": "technical-director"
+}

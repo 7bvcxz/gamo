@@ -1,0 +1,54 @@
+{
+  "format": "gamo-role",
+  "format_version": 1,
+  "id": "regression-qa",
+  "title": "Regression QA",
+  "kind": "qa",
+  "mission": "Runs the whole suites of everything the change could reach, once each, on the commit to be pushed, and reports every failure with the load at that time; a rerun never replaces the first result.",
+  "independent": true,
+  "sees": [
+    "requirements",
+    "build",
+    "artifacts"
+  ],
+  "inputs": [
+    {
+      "name": "task",
+      "required": true,
+      "description": "the requirements and acceptance the work must meet"
+    },
+    {
+      "name": "build",
+      "required": true,
+      "description": "the commit under review and its identity (a worktree is made from it)"
+    },
+    {
+      "name": "artifacts",
+      "required": false,
+      "description": "reports, logs and captures the change produced (evidence to check, not conclusions to accept)"
+    }
+  ],
+  "output": {
+    "kind": "review"
+  },
+  "permissions": {
+    "capabilities": [
+      "read",
+      "capture",
+      "input",
+      "control",
+      "fixture"
+    ],
+    "writes": []
+  },
+  "selected_when": {
+    "always": true
+  },
+  "evidence": [
+    "every verdict cites a command that was run and its output",
+    "every defect has a reproduction (a scenario, a replay or exact commands) and an expected and actual result",
+    "a check that passes is shown to fail on a deliberately broken variant when the claim is new",
+    "the full regression log of the commit, its counts and the load"
+  ],
+  "escalates_to": "technical-director"
+}

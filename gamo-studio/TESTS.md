@@ -474,5 +474,20 @@ Evidence: `~/Workspace/gamo-studio-artifacts/step11s/`.
 | `web/scripts/test/doc-groups.test.mjs` (9; run by every site build) | adding, editing, renaming and removing a Markdown file changes the manifest (the menu) with no JSX edit; review corrections: CRLF, comments, empty and repeated keys, links inside code kept, dead anchors, linked pages out of the folder and folders named `*.md`, failing generators and sources, stale pictures removed, the label tie-break, the requirement column, the 13 counter-examples, the link rule (`lib/link-target.mjs`: no `javascript:`, `data:` or `//` links); order and stable ids; duplicate ids, bad front matter and bad ids refused with nothing written; Korean UTF-8 with a BOM; empty and missing groups; relative links (a sibling or another group's page → its deep link, a repository file → GitHub, a picture beside the page → copied) and refusals (out of the repository, `javascript:`, missing, a picture elsewhere); opted-in sources with provenance, refused outside the repository or through a symlink; redaction of local paths and e-mail; the repository's own groups build (all 70 catalogued cases indexed); `page.jsx` names no page | a page needs a JSX edit; a duplicate id or an unsafe link is published; a local path reaches the public site |
 | `doc-groups-browser.cjs` (25 checks, recorded one by one, on each target: the Vercel and Pages builds and the live sites) | desktop and mobile: the groups in order, 7 and 10 pages and the 9 game links; clicking into a Korean page, **on screen** on a phone; the generated command index; back and forward; a reloaded deep link (70 cases, 13 counter-examples); a cross-group link; links to sources; **every** page free of local paths, e-mail and sideways scroll; the mobile sidebar; **all nine** game doc sites open, switch a section and go back; no console error, page error or failed request | a deep link, history or rendering breaks; a tapped page is off screen; an existing doc site is lost |
 
+## Step 20 — The AI development team: roles, independent QA and orchestration
+
+Run: `node --test tests/unit/team20.test.mjs` and `node --test --test-concurrency=1 tests/integration/team20.test.mjs`.
+Normative: `architecture/TEAM.md`. Evidence of the independent review of a broken change: `~/Workspace/gamo-studio-artifacts/step20/`.
+
+| Test | Protects | Fails when |
+|---|---|---|
+| unit T-TEAM-ROLES | the 19 contracts are valid (2 leads, 7 builders, 9 independent QA, a release manager); a QA role that sees the author's notes, writes, or is not independent is refused | a contract lets QA see the author or change the work |
+| unit T-TEAM-SELECT | roles follow paths, kinds and risk; functional and regression QA for every non-trivial change; none for a trivial one, saying why; no builder selected | every role forced on a typo, or a risky change under-reviewed |
+| unit T-TEAM-PACKET | an independent packet has the requirements, the build and the artifacts, never the author's notes | QA is handed the author's conclusions |
+| unit T-TEAM-REVIEW | self-review refused by identity or context; unselected role, over budget, no commands, a defect without a reproduction refused; a fix verified only by someone other than its author | the author passes its own gate |
+| unit T-TEAM-GATE | unmet without an independent review (never pass); fail with an open blocking defect; unmet for a review of an older commit; pass only when every independent role passed the commit under review and blocking defects are verified; trivial passes | a gate passes on a missing or stale review |
+| T-TEAM-FLOW | the whole run through the CLI on real commits: packet without author notes, self-review (`E_PERMISSION`) and unassigned reviews refused, a defect found, fixed on a new commit, verification by the author refused and on the old commit refused, verified and re-reviewed, then pass | the CLI path bypasses a rule |
+| T-TEAM-TRIVIAL-ROLES | a trivial change passes with no role; the roles listed through the CLI | — |
+
 ## Not yet built
-Steps 20 onward. See `architecture/ROADMAP.md`.
+Steps 21 onward. See `architecture/ROADMAP.md`.

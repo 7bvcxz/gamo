@@ -179,7 +179,9 @@ test('T-CLK-DOMAIN and T-CLK-SYSTIME: the wall-guard toast lasts 1.5 s of wall t
   for (const speed of ['1', '20']) {
     const sid = await start({ mode: 'engine-fixed-step' });
     await send(sid, [['move_right', 47], ['move_up', 27]], 3);
-    await tap(sid, 'dash', 100); await tap(sid, 'dash', 110); await tap(sid, 'dash', 130);
+    // taps 10, 29 and 30 ticks after the first: only a cooldown of exactly 30 gives [100, 130] (Step 20 independent QA, D2: with
+    // taps at 110 and 130 alone, any cooldown from 11 to 30 passed, and a halved cooldown went unseen)
+    await tap(sid, 'dash', 100); await tap(sid, 'dash', 110); await tap(sid, 'dash', 129); await tap(sid, 'dash', 130);
     ok(await g.invoke('time.set', { session: sid, speed }));
     const c = ok(await g.invoke('time.advance', { session: sid, until: { path: 'coins', op: '>=', value: 1 }, max_ticks: 400 }));
     assert.equal(await get(sid, 'coins'), 1, 'the first coin');
@@ -193,7 +195,7 @@ test('T-CLK-DOMAIN and T-CLK-SYSTIME: the wall-guard toast lasts 1.5 s of wall t
   }
   for (const r of rows) {
     assert.ok(r.wall_ms >= 1500 && r.wall_ms <= 1700, `${r.speed}x: the toast lasted ${r.wall_ms} ms of wall time`);
-    assert.deepEqual(r.dashes, [100, 130], `${r.speed}x: the cooldown is 30 ticks (the tap at 110 is refused)`);
+    assert.deepEqual(r.dashes, [100, 130], `${r.speed}x: the cooldown is exactly 30 ticks (the taps at 110 and 129 are refused, 130 accepted)`);
     assert.ok(Math.abs(r.unix_skew_ms) < 1000, `${r.speed}x: the game's system clock is the host's (skew ${r.unix_skew_ms} ms)`);
   }
   const [one, twenty] = rows;

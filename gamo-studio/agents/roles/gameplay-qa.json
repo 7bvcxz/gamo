@@ -1,0 +1,58 @@
+{
+  "format": "gamo-role",
+  "format_version": 1,
+  "id": "gameplay-qa",
+  "title": "Gameplay QA",
+  "kind": "qa",
+  "mission": "Plays the change with legal input only and judges the rules and the player's moments; keeps fixture help apart from earned play.",
+  "independent": true,
+  "sees": [
+    "requirements",
+    "build",
+    "artifacts"
+  ],
+  "inputs": [
+    {
+      "name": "task",
+      "required": true,
+      "description": "the requirements and acceptance the work must meet"
+    },
+    {
+      "name": "build",
+      "required": true,
+      "description": "the commit under review and its identity (a worktree is made from it)"
+    },
+    {
+      "name": "artifacts",
+      "required": false,
+      "description": "reports, logs and captures the change produced (evidence to check, not conclusions to accept)"
+    }
+  ],
+  "output": {
+    "kind": "review"
+  },
+  "permissions": {
+    "capabilities": [
+      "read",
+      "capture",
+      "input",
+      "control",
+      "fixture"
+    ],
+    "writes": []
+  },
+  "selected_when": {
+    "kinds": [
+      "code",
+      "data",
+      "balance"
+    ]
+  },
+  "evidence": [
+    "every verdict cites a command that was run and its output",
+    "every defect has a reproduction (a scenario, a replay or exact commands) and an expected and actual result",
+    "a check that passes is shown to fail on a deliberately broken variant when the claim is new",
+    "the scenario's provenance label (earned or fixture-assisted)"
+  ],
+  "escalates_to": "designer"
+}

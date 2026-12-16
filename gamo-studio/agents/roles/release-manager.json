@@ -1,0 +1,45 @@
+{
+  "format": "gamo-role",
+  "format_version": 1,
+  "id": "release-manager",
+  "title": "Release manager",
+  "kind": "release",
+  "mission": "Decides what ships: every required gate passed with its independent review, the regression whole, the release QA's verdict, the owner's reserved decisions taken. Pushes and records the release.",
+  "independent": false,
+  "sees": [
+    "requirements",
+    "build",
+    "artifacts",
+    "defects"
+  ],
+  "inputs": [
+    {
+      "name": "gates",
+      "required": true,
+      "description": "every gate of the run with its reviews"
+    },
+    {
+      "name": "build",
+      "required": true,
+      "description": "the commit to release"
+    }
+  ],
+  "output": {
+    "kind": "release"
+  },
+  "permissions": {
+    "capabilities": [
+      "read"
+    ],
+    "writes": []
+  },
+  "selected_when": {
+    "kinds": [
+      "release"
+    ]
+  },
+  "evidence": [
+    "the gate states and the commit released"
+  ],
+  "escalates_to": "owner"
+}

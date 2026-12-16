@@ -1,0 +1,58 @@
+{
+  "format": "gamo-role",
+  "format_version": 1,
+  "id": "visual-qa",
+  "title": "Visual QA",
+  "kind": "qa",
+  "mission": "Checks independently what is drawn: direction, anchors, flicker and layout, in rendered pixels and consecutive frames, with a deliberately broken variant to show the check can fail.",
+  "independent": true,
+  "sees": [
+    "requirements",
+    "build",
+    "artifacts"
+  ],
+  "inputs": [
+    {
+      "name": "task",
+      "required": true,
+      "description": "the requirements and acceptance the work must meet"
+    },
+    {
+      "name": "build",
+      "required": true,
+      "description": "the commit under review and its identity (a worktree is made from it)"
+    },
+    {
+      "name": "artifacts",
+      "required": false,
+      "description": "reports, logs and captures the change produced (evidence to check, not conclusions to accept)"
+    }
+  ],
+  "output": {
+    "kind": "review"
+  },
+  "permissions": {
+    "capabilities": [
+      "read",
+      "capture",
+      "input",
+      "control",
+      "fixture"
+    ],
+    "writes": []
+  },
+  "selected_when": {
+    "kinds": [
+      "art",
+      "animation",
+      "ui"
+    ]
+  },
+  "evidence": [
+    "every verdict cites a command that was run and its output",
+    "every defect has a reproduction (a scenario, a replay or exact commands) and an expected and actual result",
+    "a check that passes is shown to fail on a deliberately broken variant when the claim is new",
+    "rendered frames or captures, consecutive where motion is judged"
+  ],
+  "escalates_to": "technical-director"
+}

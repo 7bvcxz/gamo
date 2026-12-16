@@ -1,0 +1,61 @@
+{
+  "format": "gamo-role",
+  "format_version": 1,
+  "id": "audio-engineer",
+  "title": "Audio engineer",
+  "kind": "builder",
+  "mission": "Changes sounds, music, buses and their mixing.",
+  "independent": false,
+  "sees": [
+    "requirements",
+    "build",
+    "artifacts",
+    "author_notes",
+    "defects"
+  ],
+  "inputs": [
+    {
+      "name": "task",
+      "required": true,
+      "description": "the issue or task: its requirements and acceptance"
+    },
+    {
+      "name": "build",
+      "required": true,
+      "description": "the commit to start from and its identity"
+    },
+    {
+      "name": "defects",
+      "required": false,
+      "description": "open defects to fix, each with its reproduction"
+    }
+  ],
+  "output": {
+    "kind": "change"
+  },
+  "permissions": {
+    "capabilities": [
+      "read",
+      "capture",
+      "input",
+      "control",
+      "authoring"
+    ],
+    "writes": [
+      "*/audio/**",
+      "*/default_bus_layout.tres"
+    ]
+  },
+  "selected_when": {
+    "kinds": [
+      "audio"
+    ]
+  },
+  "evidence": [
+    "the change's own tests, shown to fail when the change is removed",
+    "a real runtime or browser run where the change is visible",
+    "the regression of the commit it is pushed with",
+    "the output signal measured, not the play() calls"
+  ],
+  "escalates_to": "technical-director"
+}

@@ -34,9 +34,10 @@ import * as animation from '../features/animation/commands.mjs';
 import * as content from '../features/content/commands.mjs';
 import * as scenario from '../features/scenario/commands.mjs';
 import * as timescale from '../features/timescale/commands.mjs';
+import * as team from '../features/team/commands.mjs';
 
-export const STUDIO_CAPABILITIES = Object.freeze(['registry', 'protocol', 'doctor', 'workspace', 'runs', 'gateway', 'sessions', 'jobs', 'artifacts', 'cli', 'time', 'input', 'state', 'evidence', 'adapters', 'snapshot', 'replay', 'assets', 'animation', 'content', 'scenarios', 'timescale']);
-const FEATURES = [meta, protocol, workspace, session, artifacts, jobs, gatewayCommands, batch, docs, time, input, state, evidence, adapters, snapshot, replay, asset, animation, content, scenario, timescale];
+export const STUDIO_CAPABILITIES = Object.freeze(['registry', 'protocol', 'doctor', 'workspace', 'runs', 'gateway', 'sessions', 'jobs', 'artifacts', 'cli', 'time', 'input', 'state', 'evidence', 'adapters', 'snapshot', 'replay', 'assets', 'animation', 'content', 'scenarios', 'timescale', 'team']);
+const FEATURES = [meta, protocol, workspace, session, artifacts, jobs, gatewayCommands, batch, docs, time, input, state, evidence, adapters, snapshot, replay, asset, animation, content, scenario, timescale, team];
 const manifestSchema = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'architecture', 'contracts', 'studio-manifest.schema.json'), 'utf8'));
 
 /** Read and validate every adapter manifest. Returns {id -> {manifest} | {error}}. */

@@ -1,0 +1,35 @@
+{
+  "format": "gamo-team-policy",
+  "format_version": 1,
+  "severities": [
+    { "id": "blocker", "meaning": "the change breaks a game, loses data, publishes something private, or makes a gate's evidence false", "blocks_gate": true },
+    { "id": "major", "meaning": "a requirement of the task is not met, or a claim is not supported by the evidence", "blocks_gate": true },
+    { "id": "minor", "meaning": "a correct result with a gap that should be fixed or stated (a missing test, an inaccurate document)", "blocks_gate": false },
+    { "id": "trivial", "meaning": "wording, naming, a cosmetic difference", "blocks_gate": false }
+  ],
+  "risk": {
+    "levels": ["low", "medium", "high"],
+    "high_when": ["the clock, scheduler or runner change", "a save or checkpoint format changes", "a release", "more than one game is touched"],
+    "trivial_when": ["only documentation or comments change, and no command, schema, number or rule they describe changes"],
+    "trivial_roles": [],
+    "note": "A trivial change takes no independent role; the selector says so and why. Any other change takes functional QA and regression QA, plus the roles its paths, kinds and risk select."
+  },
+  "gate": {
+    "needs": ["every selected independent role reviewed the commit under review", "no open defect that blocks the gate", "every blocking defect fixed and re-tested by an independent role"],
+    "never": ["a review whose reviewer identity is the author's counts for an independent role", "a gate passes without an independent review: if none could run, the gate is unmet, not passed"]
+  },
+  "conflict": {
+    "first": "the builder answers a defect with evidence (a run, a test) or fixes it",
+    "then": "a disagreement that evidence does not settle goes to the role's escalates_to (the technical director), who decides on the evidence and records the decision",
+    "owner": "the owner decides what the owner reserves: [질문] items, product direction, releases"
+  },
+  "budgets": {
+    "max_attempts_per_role": 3,
+    "max_parallel_agents": 3,
+    "note": "A role that needed more attempts than this escalates instead of trying again; agents run at most three at a time on this host (memory)."
+  },
+  "identity": {
+    "label": "separate context, same model family, launched by the author session (ADR-0012)",
+    "fields": ["kind", "id", "context", "launched_by"]
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "format": "gamo-role",
+  "format_version": 1,
+  "id": "designer",
+  "title": "Game designer",
+  "kind": "lead",
+  "mission": "Owns what the game should feel like and do: writes the requirements a change must meet (rules, numbers, the moments a player should feel), and says whether a result serves them. Does not change code.",
+  "independent": false,
+  "sees": [
+    "requirements",
+    "build",
+    "artifacts"
+  ],
+  "inputs": [
+    {
+      "name": "task",
+      "required": true,
+      "description": "the issue or task: its requirements and acceptance"
+    },
+    {
+      "name": "build",
+      "required": true,
+      "description": "the commit to start from and its identity"
+    }
+  ],
+  "output": {
+    "kind": "decision"
+  },
+  "permissions": {
+    "capabilities": [
+      "read",
+      "capture",
+      "input",
+      "control"
+    ],
+    "writes": [
+      "*/design/**",
+      "*/GOAL.md"
+    ]
+  },
+  "selected_when": {
+    "kinds": [
+      "balance",
+      "ui"
+    ]
+  },
+  "evidence": [
+    "the requirement written as something a check can measure"
+  ],
+  "escalates_to": "owner"
+}

@@ -1638,6 +1638,136 @@ side effect **control** · timeout 10000 ms · idempotent · runs in the daemon 
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
 
+## team
+
+### `team.build.update` (v1.0.0)
+
+Put a new commit under review in a run (after a fix): every independent role must review the new commit again before the gate can pass.
+
+side effect **control** · timeout 10000 ms · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--run` | string | yes |  |
+| `--commit` | string | yes |  |
+| `--by` | object | yes |  |
+| `--notes` | string |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+
+### `team.defect.update` (v1.0.0)
+
+Move a defect: the author marks it fixed (with the commit); only an independent reviewer verifies the fix, re-tested on the commit under review.
+
+side effect **control** · timeout 10000 ms · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--run` | string | yes |  |
+| `--defect` | string | yes |  |
+| `--status` | "fixed" \| "verified" \| "rejected" \| "reopened" | yes |  |
+| `--by` | object | yes |  |
+| `--commit` | string |  |  |
+| `--evidence` | string | yes |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_PERMISSION`.
+
+### `team.gate` (v1.0.0)
+
+A run's gate and its full record: pass only when every selected independent role reviewed the commit under review and no blocking defect is open; unmet when a review is missing, never passed.
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--run` | string | yes |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+
+```
+gstudio team.gate --run <run>
+```
+
+### `team.packet` (v1.0.0)
+
+A role's handoff packet for a run: only what the role sees (an independent role never gets the author's notes), with an assignment token its review must quote.
+
+side effect **control** · timeout 10000 ms · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--run` | string | yes |  |
+| `--role` | string | yes |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+
+### `team.review.record` (v1.0.0)
+
+Record a role's review of a run: refused for an independent role reviewed by the author, without its assignment, over budget, or with a defect that has no reproduction.
+
+side effect **control** · timeout 10000 ms · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--run` | string | yes |  |
+| `--role` | string | yes |  |
+| `--assignment` | string |  |  |
+| `--reviewer` | object | yes |  |
+| `--commit` | string | yes |  |
+| `--verdict` | "pass" \| "fail" \| "blocked" | yes |  |
+| `--findings` | array |  |  |
+| `--commands-run` | array | yes |  |
+| `--notes` | string |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_PERMISSION`.
+
+### `team.roles` (v1.0.0)
+
+The role contracts of the AI development team (agents/roles): one in full, or all with their kind, independence and problems.
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--role` | string |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+
+```
+gstudio team.roles
+```
+
+### `team.run.start` (v1.0.0)
+
+Open a team run for a change: the task, the commit under review, the author, and the roles it needs (selected by paths, kinds and risk).
+
+side effect **control** · timeout 20000 ms · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--task` | object | yes |  |
+| `--change` | object | yes |  |
+| `--author` | object | yes |  |
+| `--author-notes` | string |  | the author's own reasoning: handed only to roles that see author_notes, never to an independent role |
+| `--artifacts` | array |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+
+### `team.select` (v1.0.0)
+
+Which roles a change needs, and why: by its paths, kinds and risk; a trivial change needs no independent role.
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--paths` | array |  |  |
+| `--kinds` | array |  |  |
+| `--risk` | "low" \| "medium" \| "high" |  |  |
+| `--trivial` | boolean |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+
 ## time
 
 ### `session.verdict` (v1.0.0)

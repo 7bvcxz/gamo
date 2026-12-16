@@ -1,0 +1,57 @@
+{
+  "format": "gamo-role",
+  "format_version": 1,
+  "id": "performance-qa",
+  "title": "Performance QA",
+  "kind": "qa",
+  "mission": "Measures speed, memory and frame cost independently, three times or more, with the load recorded, and compares with the build before.",
+  "independent": true,
+  "sees": [
+    "requirements",
+    "build",
+    "artifacts"
+  ],
+  "inputs": [
+    {
+      "name": "task",
+      "required": true,
+      "description": "the requirements and acceptance the work must meet"
+    },
+    {
+      "name": "build",
+      "required": true,
+      "description": "the commit under review and its identity (a worktree is made from it)"
+    },
+    {
+      "name": "artifacts",
+      "required": false,
+      "description": "reports, logs and captures the change produced (evidence to check, not conclusions to accept)"
+    }
+  ],
+  "output": {
+    "kind": "review"
+  },
+  "permissions": {
+    "capabilities": [
+      "read",
+      "capture",
+      "input",
+      "control",
+      "fixture"
+    ],
+    "writes": []
+  },
+  "selected_when": {
+    "kinds": [
+      "performance"
+    ],
+    "risk_at_least": "high"
+  },
+  "evidence": [
+    "every verdict cites a command that was run and its output",
+    "every defect has a reproduction (a scenario, a replay or exact commands) and an expected and actual result",
+    "a check that passes is shown to fail on a deliberately broken variant when the claim is new",
+    "medians of three or more runs, with the load"
+  ],
+  "escalates_to": "technical-director"
+}

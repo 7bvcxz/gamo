@@ -1,0 +1,57 @@
+{
+  "format": "gamo-role",
+  "format_version": 1,
+  "id": "release-qa",
+  "title": "Release QA",
+  "kind": "qa",
+  "mission": "Checks a release candidate as a player gets it: the standalone export, the Web build in a real browser, the public URL after the push, and that no private material ships.",
+  "independent": true,
+  "sees": [
+    "requirements",
+    "build",
+    "artifacts"
+  ],
+  "inputs": [
+    {
+      "name": "task",
+      "required": true,
+      "description": "the requirements and acceptance the work must meet"
+    },
+    {
+      "name": "build",
+      "required": true,
+      "description": "the commit under review and its identity (a worktree is made from it)"
+    },
+    {
+      "name": "artifacts",
+      "required": false,
+      "description": "reports, logs and captures the change produced (evidence to check, not conclusions to accept)"
+    }
+  ],
+  "output": {
+    "kind": "review"
+  },
+  "permissions": {
+    "capabilities": [
+      "read",
+      "capture",
+      "input",
+      "control",
+      "fixture"
+    ],
+    "writes": []
+  },
+  "selected_when": {
+    "kinds": [
+      "release",
+      "build"
+    ]
+  },
+  "evidence": [
+    "every verdict cites a command that was run and its output",
+    "every defect has a reproduction (a scenario, a replay or exact commands) and an expected and actual result",
+    "a check that passes is shown to fail on a deliberately broken variant when the claim is new",
+    "the public URL checked live, distinguished from the push"
+  ],
+  "escalates_to": "release-manager"
+}

@@ -1,0 +1,61 @@
+{
+  "format": "gamo-role",
+  "format_version": 1,
+  "id": "animation-engineer",
+  "title": "Animation engineer",
+  "kind": "builder",
+  "mission": "Changes animation clips, anchors, mirroring and timing, and the code that plays them.",
+  "independent": false,
+  "sees": [
+    "requirements",
+    "build",
+    "artifacts",
+    "author_notes",
+    "defects"
+  ],
+  "inputs": [
+    {
+      "name": "task",
+      "required": true,
+      "description": "the issue or task: its requirements and acceptance"
+    },
+    {
+      "name": "build",
+      "required": true,
+      "description": "the commit to start from and its identity"
+    },
+    {
+      "name": "defects",
+      "required": false,
+      "description": "open defects to fix, each with its reproduction"
+    }
+  ],
+  "output": {
+    "kind": "change"
+  },
+  "permissions": {
+    "capabilities": [
+      "read",
+      "capture",
+      "input",
+      "control",
+      "authoring"
+    ],
+    "writes": [
+      "*/assets/**",
+      "*/scripts/**"
+    ]
+  },
+  "selected_when": {
+    "kinds": [
+      "animation"
+    ]
+  },
+  "evidence": [
+    "the change's own tests, shown to fail when the change is removed",
+    "a real runtime or browser run where the change is visible",
+    "the regression of the commit it is pushed with",
+    "consecutive rendered frames of the clip, in the game"
+  ],
+  "escalates_to": "technical-director"
+}

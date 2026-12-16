@@ -1,0 +1,53 @@
+{
+  "format": "gamo-role",
+  "format_version": 1,
+  "id": "technical-director",
+  "title": "Technical director",
+  "kind": "lead",
+  "mission": "Owns the plan and the gates: splits a task into roles, decides what is in scope, arbitrates a disagreement between a builder and an independent QA role on the evidence, and decides when a gate may close. Never closes a gate whose independent review did not run.",
+  "independent": false,
+  "sees": [
+    "requirements",
+    "build",
+    "artifacts",
+    "author_notes",
+    "defects"
+  ],
+  "inputs": [
+    {
+      "name": "task",
+      "required": true,
+      "description": "the issue or task: its requirements and acceptance"
+    },
+    {
+      "name": "build",
+      "required": true,
+      "description": "the commit to start from and its identity"
+    },
+    {
+      "name": "defects",
+      "required": false,
+      "description": "open defects to fix, each with its reproduction"
+    }
+  ],
+  "output": {
+    "kind": "decision"
+  },
+  "permissions": {
+    "capabilities": [
+      "read",
+      "capture",
+      "input",
+      "control"
+    ],
+    "writes": []
+  },
+  "selected_when": {
+    "risk_at_least": "high"
+  },
+  "evidence": [
+    "a recorded decision with its reason and the evidence it rests on"
+  ],
+  "escalates_to": "owner",
+  "notes": "The owner reserves product decisions ([질문] items) and releases."
+}

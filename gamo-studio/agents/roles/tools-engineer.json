@@ -1,0 +1,67 @@
+{
+  "format": "gamo-role",
+  "format_version": 1,
+  "id": "tools-engineer",
+  "title": "Tools engineer",
+  "kind": "builder",
+  "mission": "Changes Studio's commands, CLI, documentation generators and test harnesses.",
+  "independent": false,
+  "sees": [
+    "requirements",
+    "build",
+    "artifacts",
+    "author_notes",
+    "defects"
+  ],
+  "inputs": [
+    {
+      "name": "task",
+      "required": true,
+      "description": "the issue or task: its requirements and acceptance"
+    },
+    {
+      "name": "build",
+      "required": true,
+      "description": "the commit to start from and its identity"
+    },
+    {
+      "name": "defects",
+      "required": false,
+      "description": "open defects to fix, each with its reproduction"
+    }
+  ],
+  "output": {
+    "kind": "change"
+  },
+  "permissions": {
+    "capabilities": [
+      "read",
+      "capture",
+      "input",
+      "control",
+      "authoring"
+    ],
+    "writes": [
+      "gamo-studio/src/features/**",
+      "gamo-studio/tools/**",
+      "gamo-studio/tests/**",
+      "web/scripts/**"
+    ]
+  },
+  "selected_when": {
+    "paths": [
+      "gamo-studio/src/features/**",
+      "gamo-studio/tools/**"
+    ],
+    "kinds": [
+      "tests",
+      "build"
+    ]
+  },
+  "evidence": [
+    "the change's own tests, shown to fail when the change is removed",
+    "a real runtime or browser run where the change is visible",
+    "the regression of the commit it is pushed with"
+  ],
+  "escalates_to": "technical-director"
+}
