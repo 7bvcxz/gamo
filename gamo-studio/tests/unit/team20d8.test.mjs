@@ -419,6 +419,12 @@ test('T-TEAM-PART-BACKPORT (delta-8 T-2): a backport of part of a change — one
   v.commit({ 'src/a.gd': null, 'src/b.gd': 'b = 2\n' }, 'a.gd removed, b.gd changed'); const V2 = v.commit({ 'src/a.gd': 'a = 1\n' }, 'a.gd back, by dev2');
   const V3 = ok(await start(v, V2, { author: dev2 })).run;
   assert.deepEqual(await codes(v, V3, V2, author), ['ok', 'ok', 'ok'], 'the first commit\'s builder on a change whose lines its snapshot had');
+  // ... but a copy of that first commit by patch still counts (the batch still matches patches): its cherry-pick inside a
+  // change on another history, whose line a later commit of that change rewrote — neither a fold nor a part
+  v.g('checkout', '-q', '--orphan', 'other'); v.g('rm', '-rqf', '.'); const VZ = v.commit({ 'src/z.gd': 'z = 1\n' }, 'another history');
+  v.g('cherry-pick', V0); const VY = v.commit({ 'src/a.gd': 'a = 9  # rewritten\n' }, 'Y rewrites the copied line');
+  const V4 = ok(await start(v, VY, { author: rm, change: { base: VZ } })).run;
+  assert.deepEqual(await codes(v, V4, VY, author), ['E_PERMISSION', 'E_PERMISSION', 'E_PERMISSION'], 'the first commit\'s builder on a change holding its copy by patch');
 });
 
 // ---- T-4: what the record learns is not lost to an act landing in the same instant ------------------------------------
