@@ -8,11 +8,14 @@
 // - F3: a verification without the browser does not count; F1: a dirty build is recorded dirty and blocked against the
 //   clean commit's gate, and the default build ignores the worktree;
 // - a seeded failing commit (level 1's exit priced 4) failing its gate, and the failing gate blocking its release;
-// - F4: seeded commits whose game quits in _ready, and errs three seconds after it starts, fail the browser check;
+// - F4 and N2: seeded commits whose game quits in _ready, pauses its tree once _ready is done, hangs its main thread four
+//   seconds after it starts, and errs three seconds after it starts, fail the browser check — each for its reason;
 // - F2: Quadrillion Corn's fixture bridge found and judged by its own rule (DEV_BRIDGE "must be false in any release");
 //   every game's bridges reported;
-// - F8: a deploy made with deploy-web.sh in the scratch clone (never the repository's docs/), and release.check-deployed
-//   holding what it wrote against the verified build — and failing when the deployed game is not that build;
+// - F8, N3, N5: a deploy made with deploy-web.sh in the scratch clone (never the repository's docs/), and
+//   release.check-deployed holding what it wrote — pack, page, runner, loader, engine, every page — against the verified
+//   build, refusing it because release.verify blocked that build, and failing when the deployed game is not that build:
+//   a changed data file, and a page script added by an uncommitted export preset;
 // - an independent build of the game with the plain engine and no Studio service, with nothing of Studio in its pack,
 //   in a Godot environment of its own (F13);
 // - the deploy script, the site's game discovery and the public catalogue unchanged.
@@ -68,7 +71,7 @@ try {
   check('two builds of the same inputs are byte-identical (reproducible on this platform)', cmp.ok && cmp.result.same_inputs && cmp.result.same_outputs, cmp.result?.differing ?? cmp.error);
   const V = cli('build.verify', { project: REF, build: A.result.build });
   const vv = V.result?.browser?.viewports ?? [];
-  check('build.verify: hashes, pack, bridges, and on desktop and mobile the engine started, the canvas drawn, frames still running and no error through the settle window (F4)', V.ok && V.result.ok && V.result.full && vv.length === 2 && vv.every((v) => v.engine_started && v.drawn && v.running && v.frames_after_draw >= 20 && v.settle_ms >= 8000 && !v.console_errors.length), V.result?.checks ?? V.error);
+  check('build.verify: hashes, pack, bridges, source, and on desktop and mobile the engine started (its WebAssembly instantiated), the canvas drawn and still changing in the second half of the settle window, no error (F4, N2)', V.ok && V.result.ok && V.result.full && vv.length === 2 && vv.every((v) => v.engine_started && v.wasm_instantiated >= 1 && v.drawn && v.running && v.running_by === 'canvas' && v.settle_ms >= 8000 && !v.console_errors.length), V.result?.checks ?? V.error);
   save('verify-A.json', V.result ?? V.error);
   for (const f of ['browser-desktop.png', 'browser-mobile.png', 'browser-desktop-settled.png', 'browser-mobile-settled.png']) { const p = path.join(home, 'runs', A.result.build, 'artifacts', f); if (fs.existsSync(p)) fs.copyFileSync(p, path.join(out, f)); }
   // ---- the gates: passed, and still not released (the reference is never public)
@@ -117,12 +120,16 @@ try {
   const seedMain = (label, insert) => { gitW('checkout', '-q', '--detach', head); const t = fs.readFileSync(mainGd, 'utf8'); fs.writeFileSync(mainGd, t.replace('func _ready() -> void:\n', `func _ready() -> void:\n${insert}`)); return gitW('commit', '-q', '-m', `seeded: ${label}`, '--', 'gamo-studio/reference/sandbox/scripts/main.gd').status === 0; };
   const verifyBrowser = (label) => { const E = cli('build.export', { project: REF, label }); const VV = E.ok ? cli('build.verify', { project: REF, build: E.result.build }) : E; return { E, VV, vs: VV.result?.browser?.viewports ?? [] }; };
   const s1 = seedMain('quits in _ready', '\tget_tree().quit()\n\treturn\n'); const q1 = verifyBrowser('quits in _ready');
-  // Godot 4.7's Web build keeps its main loop running after get_tree().quit(): what follows the aborted _ready is what fails
-  // (a canvas never drawn, the errors of a scene that was never set up); the frame count is proven by the unit tests
-  check('a game that quits in _ready fails the browser check on both viewports, each with its reason (F4, review V6)', s1 && q1.VV.ok && q1.VV.result.ok === false && q1.vs.length === 2 && q1.vs.every((v) => !v.ok && v.engine_started && !!v.why), q1.vs.map((v) => v.why));
+  // Godot 4.7's Web build keeps asking for animation frames after get_tree().quit(); the game's own canvas stops (N2)
+  check('a game that quits in _ready fails the browser check on both viewports: it stopped (F4, review V6, re-review N2)', s1 && q1.VV.ok && q1.VV.result.ok === false && q1.vs.length === 2 && q1.vs.every((v) => !v.ok && v.engine_started && !v.running && /stopped|not drawn/.test(v.why)), q1.vs.map((v) => ({ why: v.why, frames: v.frames_after_draw })));
+  const s1p = seedMain('pauses its tree once _ready is done', '\tget_tree().set_deferred("paused", true)\n'); const q1p = verifyBrowser('paused after _ready');
+  check('a game that pauses its tree once _ready is done fails on both viewports: drawn, its loop still asking for frames, the canvas still (re-review N2, B2)', s1p && q1p.VV.ok && q1p.VV.result.ok === false && q1p.vs.length === 2 && q1p.vs.every((v) => !v.ok && v.engine_started && v.drawn && !v.running && /the game stopped/.test(v.why)), q1p.vs.map((v) => ({ why: v.why, frames: v.frames_after_draw, poked: v.poked })));
+  const hang = () => { gitW('checkout', '-q', '--detach', head); const t = fs.readFileSync(mainGd, 'utf8'); fs.writeFileSync(mainGd, `${t.replace('func _ready() -> void:\n', 'func _ready() -> void:\n\tget_tree().create_timer(4.0).timeout.connect(_acceptance_hang)\n')}\n\nfunc _acceptance_hang() -> void:\n\twhile true:\n\t\tpass\n`); return gitW('commit', '-q', '-m', 'seeded: hangs 4 s after it starts', '--', 'gamo-studio/reference/sandbox/scripts/main.gd').status === 0; };
+  const s1h = hang(); const t1h = Date.now(); const q1h = verifyBrowser('hangs');
+  check('a game whose main thread hangs four seconds after it starts fails on both viewports, and the check returns (re-review N2, B5)', s1h && q1h.VV.ok && q1h.VV.result.ok === false && q1h.vs.length === 2 && q1h.vs.every((v) => !v.ok && /stopped responding/.test(v.why)), { s: Math.round((Date.now() - t1h) / 1000), vs: q1h.vs.map((v) => v.why) });
   const s2 = seedMain('errs 3 s after it starts', '\tget_tree().create_timer(3.0).timeout.connect(func() -> void: push_error("acceptance: a late error"))\n'); const q2 = verifyBrowser('late error');
   check('a game that errs three seconds after it starts fails the browser check, the error seen after the first draw (F4, review V3)', s2 && q2.VV.ok && q2.VV.result.ok === false && q2.vs.length === 2 && q2.vs.every((v) => v.engine_started && v.console_errors.some((e) => /a late error/.test(e.text))), q2.vs.map((v) => ({ why: v.why, errors: v.console_errors })));
-  save('browser-seeded.json', { quits: q1.vs, late_error: q2.vs });
+  save('browser-seeded.json', { quits: q1.vs, paused: q1p.vs, hangs: q1h.vs, late_error: q2.vs });
   gitW('checkout', '-q', '--detach', head);
   // ---- F2: Quadrillion Corn's fixture bridge, judged by its own rule; every game's bridges reported
   const bridges = {};
@@ -145,14 +152,24 @@ try {
   gitW('checkout', '-q', '--detach', head);
   // ---- F8: what deploy-web.sh writes is not the verified build's file; it is checked again where it was deployed
   const WE = cli('build.export', { project: 'windup', label: 'windup to deploy' });
+  const WR = WE.ok ? cli('release.verify', { project: 'windup', build: WE.result.build }) : WE;   // blocked (its ?dev=1, no QA gate): journalled
   const deploy = () => spawnSync('bash', [path.join(W, 'deploy-web.sh'), 'windup'], { cwd: W, encoding: 'utf8', env: { ...genv, GODOT: process.env.GODOT || 'godot' }, timeout: 1200000 });
+  const failedChecks = (r) => (r.ok ? [] : (r.error?.details?.checks ?? []).filter((c) => !c.ok).map((c) => c.id));
   const d1 = deploy(); const CD = WE.ok ? cli('release.check-deployed', { project: 'windup', build: WE.result.build }) : WE;
-  check('deploy-web.sh in the scratch clone, then release.check-deployed: the deployed pack holds the verified build\'s files byte for byte, its version, and its page runs in Chromium (F8)', d1.status === 0 && CD.ok && CD.result.ok, CD.result?.checks ?? CD.error ?? d1.stderr?.slice(-400));
+  check('deploy-web.sh in the scratch clone, then release.check-deployed: the deployed pack, version, page, runner, loader, engine and every page are the verified build\'s and it runs in Chromium; it is refused only because release.verify blocked that build (F8, N3, N5)', d1.status === 0 && !WR.ok && failedChecks(CD).join() === 'release-verified' && ['pack-files', 'version', 'page', 'runner', 'loader', 'files', 'engine', 'bridges', 'browser'].every((id) => CD.error?.details?.checks?.some((c) => c.id === id && c.ok)), { failed: failedChecks(CD), checks: CD.error?.details?.checks ?? CD.result ?? CD.error, deploy: d1.stderr?.slice(-400) });
   save('check-deployed.json', CD.result ?? CD.error);
+  // the re-review's p9: an uncommitted export preset puts a script on the page that sets the E2E bridge's global from the
+  // address; the pack is the same, the page is not (N3)
+  const presets = path.join(W, 'windup', 'export_presets.cfg'); const pt = fs.readFileSync(presets, 'utf8');
+  fs.writeFileSync(presets, pt.replace(/^html\/head_include="(.*)"$/m, (_m, v) => `html/head_include="${v}<script>if (new URLSearchParams(location.search).has('e2e')) window.WINDUP_E2E = true;</script>"`));
+  const dp = deploy(); gitW('checkout', '-q', '--', 'windup/export_presets.cfg');
+  const CDP = cli('release.check-deployed', { project: 'windup', build: WE.result.build, browser: false });
+  check('a deploy whose page carries a script the verified build did not (an uncommitted head_include): release.check-deployed fails the page, the runner and the bridges, the pack still the same (N3)', dp.status === 0 && ['page', 'runner', 'bridges'].every((id) => failedChecks(CDP).includes(id)) && !failedChecks(CDP).includes('pack-files') && /page:WINDUP_E2E ungated/.test(CDP.error?.details?.checks?.find((c) => c.id === 'bridges')?.detail ?? ''), { failed: failedChecks(CDP), bridges: CDP.error?.details?.checks?.find((c) => c.id === 'bridges')?.detail });
+  save('check-deployed-head-include.json', CDP.error ?? CDP.result);
   const bal = path.join(W, 'windup', 'data', 'balance.json'); fs.appendFileSync(bal, '\n');
   const d2 = deploy(); gitW('checkout', '-q', '--', 'windup/data/balance.json');
   const CD2 = cli('release.check-deployed', { project: 'windup', build: WE.result.build, browser: false });
-  check('a deploy of a changed game folder is not the verified build: release.check-deployed fails and names the file', d2.status === 0 && !CD2.ok && CD2.error.code === 'E_CHECK_FAILED' && (CD2.error.details.checks[0].detail.differ ?? []).includes('data/balance.json'), CD2.error ?? CD2.result);
+  check('a deploy of a changed game folder is not the verified build: release.check-deployed fails and names the file', d2.status === 0 && !CD2.ok && CD2.error.code === 'E_CHECK_FAILED' && (CD2.error.details.checks.find((c) => c.id === 'pack-files')?.detail?.differ ?? []).includes('data/balance.json'), CD2.error ?? CD2.result);
   cli('daemon.stop');
   // ---- an independent build: the plain engine, no Studio service, the game folder as deploy-web.sh exports it (in place,
   // its tests/ there), and the same folder without its export-excluded files (as Studio's session copy has it)

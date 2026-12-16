@@ -417,9 +417,9 @@ side effect **capture** · timeout 600000 ms · cancellable · idempotent · run
 
 Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_RUNTIME`, `E_SESSION`, `E_CANCELLED`.
 
-### `release.check-deployed` (v1.0.0)
+### `release.check-deployed` (v1.1.0)
 
-After a person ran deploy-web.sh: is docs/<game>/ the verified build? Its pack's files byte for byte, its version, its page in Chromium; else E_CHECK_FAILED.
+After deploy-web.sh: is docs/<game>/ the release-verified build? Pack, version, the page, runner, loader and engine it made, other pages scanned for bridges, Chromium; else E_CHECK_FAILED.
 
 side effect **read** · timeout 600000 ms · idempotent
 
@@ -461,11 +461,11 @@ side effect **capture** · timeout 600000 ms · cancellable · runs in the daemo
 
 Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_RUNTIME`, `E_SESSION`, `E_CANCELLED`.
 
-### `release.verify` (v1.1.0)
+### `release.verify` (v1.2.0)
 
-Is a build releasable? Sealed manifest and verification (with the browser), clean pack, gated bridges, QA gate of the same clean commit and tree, version, rollback.
+Is a build releasable? Sealed verification (with the browser), clean pack, gated bridges, QA gate of the same clean commit and tree, version, rollback; the verdict is journalled.
 
-side effect **read** · timeout 120000 ms · idempotent
+side effect **capture** · timeout 120000 ms · idempotent · runs in the daemon
 
 | Input | Type | Required | Description |
 |---|---|---|---|

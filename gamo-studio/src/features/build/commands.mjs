@@ -27,8 +27,10 @@ import { readProject } from '../../workspace/godotproject.mjs';
 import { engineIdentity } from '../../workspace/engine.mjs';
 import { adapterPaths } from '../../workspace/conformance.mjs';
 import { forbiddenIn, readPack, parseVersion, nextVersion, hashTree } from './pack.mjs';
-import { scanBridges } from './bridges.mjs';
-import { browserCheck, browserGate } from './browser.mjs';
+import { scanBridges, scanDeployedPage } from './bridges.mjs';
+import { browserCheck, browserGate, phoneOrientation } from './browser.mjs';
+import { journalLines, appendJournal } from './journal.mjs';
+import { expectedDeploy, firstDifference } from './deployed.mjs';
 
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
 const PROJECT = { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,63}$' };
@@ -37,9 +39,13 @@ const QARUN = { type: 'string', pattern: '^qa-[0-9]{8}t[0-9]{6}-[0-9a-f]{6}$' };
 const BUMP = { enum: ['patch', 'minor', 'major'] };
 const OWNER_REQUEST = { type: 'string', minLength: 8, maxLength: 500, description: 'where the owner asked for a minor or major version (an issue or comment URL, a Decision id): recorded with the plan' };
 const REF = 'gamo-studio-reference-sandbox';
-/** Manifest format. 2 records `dirty` from the session copy's own record (review F1); format 1 recorded every build
- *  clean and is not accepted by build.verify, release.verify or release.rehearse. */
-const FORMAT = 2;
+/** Manifest format. 3 (re-review): the bridges judged by the scanner that fails closed (N1), the phone orientation the
+ *  browser check holds the game in (N2), what the copy differs from a clean clone (N7), and every journal line chained
+ *  (N4). Older manifests are refused by build.verify, release.verify, release.rehearse and release.check-deployed:
+ *  format 1 recorded every build clean whatever it held (review F1); format 2 judged bridges with a scanner that failed
+ *  open. */
+const FORMAT = 3;
+const OLDER = { 1: 'which recorded every build clean whatever it held', 2: 'whose bridges were judged by the scanner that failed open (re-review N1)' };
 const VERIFY_FILE = /^verify-[0-9]{13,16}\.json$/;
 const REHEARSE_RUN = /^rehearse-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$/;
 const homeOf = (ctx) => ctx.home ?? studioHome();
@@ -59,10 +65,9 @@ function projectOf(ctx, project) {
   return { p, repo, dir: path.join(repo, p.path), public: top, docs: top ? path.join(repo, 'docs', p.path) : null, nestedDocs: nested, adapter: a };
 }
 const buildsLog = (ctx, project) => path.join(homeOf(ctx), 'builds', project, 'builds.jsonl');
-function journal(ctx, project) {
-  const f = buildsLog(ctx, project); if (!fs.existsSync(f)) return [];
-  return fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
-}
+/** The journal's lines, chained (journal.mjs): a re-appended, edited or moved line refuses the whole journal. */
+const journal = (ctx, project) => journalLines(buildsLog(ctx, project));
+const record = (ctx, project, event) => appendJournal(buildsLog(ctx, project), event);
 /**
  * A build's manifest, as build.export recorded it: the journal holds exactly one manifest line for the build (a line
  * appended later for a changed manifest is refused, review F7) and its hash is the file's. `project` refuses another
@@ -76,7 +81,7 @@ function readBuild(ctx, build, { project = null, current = false } = {}) {
   const recs = journal(ctx, m.project).filter((l) => l.build === build && l.manifest_sha256);
   if (recs.length !== 1) throw new StudioError('E_CHECK_FAILED', recs.length ? `the journal records ${recs.length} manifests for ${build}; build.export records one` : `${build} is not in the journal of builds`);
   if (recs[0].manifest_sha256 !== sha(text)) throw new StudioError('E_CHECK_FAILED', `the manifest of ${build} is not the one build.export recorded`);
-  if (current && (m.format_version ?? 1) < FORMAT) throw new StudioError('E_CHECK_FAILED', `${build} has a format ${m.format_version ?? 1} manifest, which recorded every build clean whatever it held: build it again`);
+  if (current && (m.format_version ?? 1) < FORMAT) throw new StudioError('E_CHECK_FAILED', `${build} has a format ${m.format_version ?? 1} manifest, ${OLDER[m.format_version ?? 1] ?? 'an older one'}: build it again`);
   return { dir, m, manifestSha: recs[0].manifest_sha256 };
 }
 function outputsDiff(now, recorded) {
@@ -85,6 +90,18 @@ function outputsDiff(now, recorded) {
   return { same: !changed.length && !extra.length, changed, extra };
 }
 const shellOf = (web) => { const f = path.join(web, 'index.html'); return fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : ''; };
+/** The page a game folder will ship, for build.inspect: its Web preset's custom shell and head include (the default
+ *  shell is inside the export templates; a build scans the page it really exported). */
+function presetPage(dir) {
+  const f = path.join(dir, 'export_presets.cfg'); if (!fs.existsSync(f)) return '';
+  const t = fs.readFileSync(f, 'utf8'); const n = [...t.matchAll(/^\[preset\.(\d+)\]\s*$([\s\S]*?)(?=^\[)/gm)].find((m) => /^platform="Web"/m.test(m[2]))?.[1]; if (n === undefined) return '';
+  const opts = new RegExp(`^\\[preset\\.${n}\\.options\\]\\s*$([\\s\\S]*?)(?=^\\[|(?![\\s\\S]))`, 'm').exec(t)?.[1] ?? '';
+  const val = (k) => { const m = new RegExp(`^${k.replace(/\//g, '\\/')}="((?:[^"\\\\]|\\\\.)*)"`, 'm').exec(opts); return m ? m[1].replace(/\\(.)/g, '$1') : ''; };
+  const shell = val('html/custom_html_shell'); const file = shell ? path.join(dir, shell.replace(/^res:\/\//, '')) : null;
+  return `${file && fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''}\n${val('html/head_include')}`;
+}
+/** The phone orientation a game declares (project.godot display/window/handheld/orientation). */
+const orientationOf = (dir) => { const f = path.join(dir, 'project.godot'); const m = fs.existsSync(f) ? /^window\/handheld\/orientation=(\d+)/m.exec(fs.readFileSync(f, 'utf8')) : null; return phoneOrientation(m ? Number(m[1]) : null); };
 const presetOf = (dir, name = 'Web') => { const info = readProject(dir); return info.exports.find((e) => e.name === name) ?? info.exports.find((e) => e.platform === 'Web') ?? info.exports[0] ?? { exclude_filter: '' }; };
 
 /** The last verification of a build, opened: the journal's line, the sealed record it names, its hash and contents. */
@@ -136,10 +153,26 @@ function versionGate(o, m, { bump = 'patch', owner_request: req = null } = {}) {
   const want = nextVersion(dv, bump);
   return { ok: want.join('.') === v.join('.'), detail: { deployed: dv.join('.'), build: v.join('.'), expected: want.join('.'), bump, ...(req ? { owner_request: req } : {}) } };
 }
-/** The SHA-256 of the clean session copy of `commit` (what a QA run of that commit judged), in a temporary folder. */
-function cleanTreeSha(ctx, o, commit, preset) {
+/** Pack entries Godot rewrites on export (import metadata, remaps, scenes and resources it may convert, scripts it may
+ *  compile, uid sidecars): never compared byte for byte with the source. */
+const REWRITTEN = /\.(?:import|remap|tscn|tres|gd|gdshader|uid|godot)$|^\.godot\//;
+/**
+ * The clean session copy of `commit` (what a QA run of that commit judged), in a temporary folder: its tree's SHA-256,
+ * and the build's pack compared with it — every pack file Godot ships verbatim (data, text) must be the same bytes as
+ * that tree's file (re-review N4: a manifest rewritten "clean" over a pack built from other files no longer passes).
+ */
+function cleanTree(ctx, o, commit, preset, pack) {
   const t = path.join(homeOf(ctx), 'tmp'); fs.mkdirSync(t, { recursive: true }); const d = fs.mkdtempSync(path.join(t, 'release-tree-'));
-  try { return makeSessionCopy({ repo: o.repo, gamePath: o.p.path, commit, dest: path.join(d, 'copy'), preset }).source_tree_sha256; } finally { fs.rmSync(d, { recursive: true, force: true }); }
+  try {
+    const c = makeSessionCopy({ repo: o.repo, gamePath: o.p.path, commit, dest: path.join(d, 'copy'), preset });
+    const compared = []; const differ = [];
+    for (const e of pack.entries) {
+      if (REWRITTEN.test(e.path)) continue; const f = path.join(c.copy_dir, e.path);
+      if (!path.resolve(f).startsWith(path.resolve(c.copy_dir) + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) continue;
+      compared.push(e.path); if (sha(fs.readFileSync(f)) !== e.sha256) differ.push(e.path);
+    }
+    return { sha: c.source_tree_sha256, verbatim: { compared: compared.length, differ } };
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
 }
 
 export function register(reg) {
@@ -150,11 +183,11 @@ export function register(reg) {
   }, (inp, ctx) => {
     const o = projectOf(ctx, inp.project); const info = readProject(o.dir);
     const deployedAt = (d) => (d && fs.existsSync(d) ? { dir: path.relative(o.repo, d), files: fs.readdirSync(d).length, version_json: fs.existsSync(path.join(d, 'version.json')) ? JSON.parse(fs.readFileSync(path.join(d, 'version.json'), 'utf8')) : null } : null);
-    const bridges = scanBridges(o.dir, { project: inp.project, excluded: excludePredicate(presetOf(o.dir).exclude_filter) });
+    const bridges = scanBridges(o.dir, { project: inp.project, excluded: excludePredicate(presetOf(o.dir).exclude_filter), shell: presetPage(o.dir) });
     const parent = o.p.path.split('/')[0];
     const deploy = o.public ? { how: `./deploy-web.sh ${o.p.path} (the root rules), then commit and push main`, target: `docs/${o.p.path}/`, public_url: `https://7bvcxz.github.io/gamo/${o.p.path}/index.html`, deployed: deployedAt(o.docs) }
       : o.nestedDocs ? { how: `${o.p.path}/tools/deploy.sh (its own script; deploy-web.sh deploys only top-level games)`, target: `${path.relative(o.repo, o.nestedDocs)}/`, catalogue: false, deployed: deployedAt(o.nestedDocs) } : null;
-    return { project: inp.project, path: o.p.path, public: o.public, game_version: info.version, presets: info.exports, adapter: fs.existsSync(o.adapter.manifest ?? ''), bridges, deploy,
+    return { project: inp.project, path: o.p.path, public: o.public, game_version: info.version, phone_orientation: orientationOf(o.dir), presets: info.exports, adapter: fs.existsSync(o.adapter.manifest ?? ''), bridges, deploy,
       why_not_public: o.public ? null : o.nestedDocs ? `a nested project of ${parent}: never in the public game catalogue; deployed by its own script, not by deploy-web.sh${deploy.deployed ? '' : ' (not deployed now)'}` : 'Studio\'s own project: never deployed, never in the public game catalogue',
       engine: (() => { try { const e = engineIdentity(); return { version: e.version, templates: e.templates }; } catch { return { version: null }; } })() };
   });
@@ -172,6 +205,9 @@ export function register(reg) {
     let c; try { c = makeSessionCopy({ repo: o.repo, gamePath: o.p.path, commit, dest: copy, includeDirty: inp.include_dirty === true, preset }); } catch (e) { throw new StudioError('E_RUNTIME', `the copy of ${o.p.path} at ${commit} failed: ${String(e.message).split('\n')[0]}`); }
     // dirty is what the copy holds, not what was asked: a patch or an untracked file copied (the copy's own record)
     const d = c.source?.dirty ?? null; const dirty = !!(d && (d.patch_bytes > 0 || (d.untracked ?? []).length > 0));
+    // what a clean clone would have and the copy does not (links, submodules, export attributes): named, and the build
+    // is refused (re-review N7)
+    const differs = c.differs_from_clone ?? { links: [], submodules: [], attributes: [] }; const copyOk = !differs.links.length && !differs.submodules.length && !differs.attributes.length;
     const imp = await ctx.sessions.importScratch(run, copy, { signal: ctx.signal }); if (!imp.ok) throw new StudioError('E_RUNTIME', `the import failed: ${imp.first_error ?? `exit ${imp.exit_code}`}`);
     const web = path.join(run.dir, 'artifacts', 'web');
     const t0 = Date.now(); const ex = await ctx.sessions.exportWeb(run, copy, web, { preset, signal: ctx.signal }); const ms = Date.now() - t0;
@@ -181,14 +217,15 @@ export function register(reg) {
     let engine = {}; try { const e = engineIdentity(); engine = { version: e.version, binary_sha256: e.binary_sha256, templates: e.templates }; } catch {}
     const info = readProject(copy);
     const manifest = { format: 'gamo-build', format_version: FORMAT, build: run.id, project: inp.project, path: o.p.path, label: inp.label ?? null,
-      inputs: { commit: c.source?.commit ?? commit, dirty, dirty_detail: dirty ? d : null, include_dirty: inp.include_dirty === true, source_tree_sha256: c.source_tree_sha256, engine, preset, game_version: info.version },
+      inputs: { commit: c.source?.commit ?? commit, dirty, dirty_detail: dirty ? d : null, include_dirty: inp.include_dirty === true, source_tree_sha256: c.source_tree_sha256, engine, preset, game_version: info.version,
+        phone_orientation: orientationOf(copy), copy: { method: 'git archive', skipped: c.skipped ?? [], differs_from_clone: differs, ok: copyOk } },
       outputs: hashTree(web), pack: { files: pk.entries.length, readable: pk.readable, error: pk.error, sha256: ex.pck && fs.existsSync(ex.pck) ? sha(fs.readFileSync(ex.pck)) : null, entries_sha256: pk.entries_sha256, forbidden },
       bridges: scanBridges(copy, { project: inp.project, shell: shellOf(web) }),
       public: o.public, export_ms: ms, built: new Date().toISOString(), host: os.hostname() };
     const mf = path.join(run.dir, 'artifacts', 'build.json'); writeSealed(mf, manifest);
-    fs.mkdirSync(path.dirname(buildsLog(ctx, inp.project)), { recursive: true }); fs.appendFileSync(buildsLog(ctx, inp.project), `${JSON.stringify({ build: run.id, manifest_sha256: sha(fs.readFileSync(mf)), at: manifest.built })}\n`);
+    record(ctx, inp.project, { build: run.id, manifest_sha256: sha(fs.readFileSync(mf)), at: manifest.built });
     fs.rmSync(copy, { recursive: true, force: true });
-    return { build: run.id, ok: pk.readable && forbidden.length === 0, manifest, pck_sha256: manifest.pack.sha256 };
+    return { build: run.id, ok: pk.readable && forbidden.length === 0 && copyOk, manifest, pck_sha256: manifest.pack.sha256 };
   });
 
   reg.register({ ...common, id: 'build.verify', version: '1.1.0', stateful: true, summary: 'Verify a build: outputs, a readable pack with nothing of Studio, gated bridges, and Chromium on desktop and mobile (engine started, drawn, still running, no error); sealed',
@@ -203,11 +240,13 @@ export function register(reg) {
     checks.push({ id: 'pack', ok: m.pack.readable === true && m.pack.forbidden.length === 0, detail: !m.pack.readable ? `the pack could not be read: ${m.pack.error}` : m.pack.forbidden.length ? `the pack holds ${m.pack.forbidden.slice(0, 5).join(', ')}` : `${m.pack.files} files, nothing of Studio, no test, no adapter` });
     checks.push({ id: 'bridges', ok: m.bridges.ok === true, detail: m.bridges.summary });
     checks.push({ id: 'version', ok: !!parseVersion(m.inputs.game_version), detail: m.inputs.game_version ?? 'no application/config/version' });
+    const cp = m.inputs.copy; const cd = cp?.differs_from_clone ?? {};
+    checks.push({ id: 'source', ok: cp?.ok === true, detail: cp?.ok ? 'the session copy holds what a clean clone holds (no link, submodule or export attribute)' : { links: cd.links, submodules: cd.submodules, attributes: cd.attributes } });
     let browser = null;
-    if (inp.browser !== false) { browser = await browserCheck(web, path.join(dir, 'artifacts')); checks.push({ id: 'browser', ok: browser.status === 'passed', detail: browser.status === 'unsupported' ? browser.reason : browser.viewports.map((v) => `${v.viewport}: ${v.ok ? `engine started, drawn (${v.colours} colours, ${v.ms_to_draw} ms), ${v.frames_after_draw} frames in ${v.settle_ms} ms after, no error` : v.why}`).join('; ') }); }
+    if (inp.browser !== false) { browser = await browserCheck(web, path.join(dir, 'artifacts'), { orientation: m.inputs.phone_orientation ?? 'portrait', ...(ctx.testHooks?.browser ?? {}) }); checks.push({ id: 'browser', ok: browser.status === 'passed', detail: browser.status === 'unsupported' ? browser.reason : browser.viewports.map((v) => `${v.viewport}${v.orientation ? ` (${v.orientation})` : ''}: ${v.ok ? `engine started, drawn (${v.colours} colours, ${v.ms_to_draw} ms), still running (the canvas changed ${v.running_by === 'input' ? 'after the poke' : 'in the second half of the window'}), no error in ${v.settle_ms} ms` : v.reasons.join('; ')}`).join('; ') }); }
     const ok = checks.every((c) => c.ok); const rec = { format: 'gamo-build-verify', build: inp.build, manifest_sha256: manifestSha, ok, full: browser !== null, checks, browser, verified: new Date().toISOString() };
     const f = path.join(dir, 'artifacts', `verify-${Date.now()}.json`); writeSealed(f, rec);
-    fs.appendFileSync(buildsLog(ctx, inp.project), `${JSON.stringify({ build: inp.build, verify: path.basename(f), verify_sha256: sha(fs.readFileSync(f)), ok, full: rec.full, at: rec.verified })}\n`);
+    record(ctx, inp.project, { build: inp.build, verify: path.basename(f), verify_sha256: sha(fs.readFileSync(f)), ok, full: rec.full, at: rec.verified });
     return { ok, full: rec.full, checks, browser };
   });
 
@@ -269,8 +308,8 @@ export function register(reg) {
       rollback: o.public ? { what: `docs/${o.p.path}/ as deployed now, hashed (release.rehearse); the shared docs/engine/ is content-addressed and not part of it`, restore: 'git revert of the release commit, or the rollback artifact copied back' } : null };
   });
 
-  reg.register({ ...common, id: 'release.verify', version: '1.1.0', summary: 'Is a build releasable? Sealed manifest and verification (with the browser), clean pack, gated bridges, QA gate of the same clean commit and tree, version, rollback',
-    side_effect: 'read', timeout_ms: 120000, cancellable: false, idempotent: true, input: obj({ project: PROJECT, build: BUILD, qa_run: QARUN, bump: BUMP, owner_request: OWNER_REQUEST }, ['project', 'build']),
+  reg.register({ ...common, id: 'release.verify', version: '1.2.0', stateful: true, summary: 'Is a build releasable? Sealed verification (with the browser), clean pack, gated bridges, QA gate of the same clean commit and tree, version, rollback; the verdict is journalled',
+    side_effect: 'capture', timeout_ms: 120000, cancellable: false, idempotent: true, input: obj({ project: PROJECT, build: BUILD, qa_run: QARUN, bump: BUMP, owner_request: OWNER_REQUEST }, ['project', 'build']),
     output: { type: 'object', required: ['ready', 'gates'], properties: { ready: { type: 'boolean' }, gates_ok: { type: 'boolean' }, gates: { type: 'array' }, blocked_by: { type: 'array' }, why: { type: 'string' } } },
     examples: [{ input: { project: REF, build: 'build-20261216T000000000Z-abcdef', qa_run: 'qa-20261216t000000-abcdef' } }],
   }, async (inp, ctx) => {
@@ -291,8 +330,10 @@ export function register(reg) {
         // the gate judged the commit the build was made from, clean (a gate run on uncommitted files is not release-eligible)
         gates.push({ id: 'same-commit', ok: sameCommit === true && rep.build?.release_eligible === true && m.inputs.dirty === false, detail: { build: m.inputs.commit, qa: qc, qa_release_eligible: rep.build?.release_eligible ?? null, build_dirty: m.inputs.dirty } });
         // and the bytes the build was made from are that commit's clean tree, as the QA run's copies were
-        let want = null; let err = null; if (qc) { try { want = cleanTreeSha(ctx, o, qc, m.inputs.preset); } catch (e) { err = String(e.message).split('\n')[0]; } }
-        gates.push({ id: 'same-source', ok: !!want && want === m.inputs.source_tree_sha256, detail: { build: m.inputs.source_tree_sha256, qa_commit_clean_tree: want, ...(err ? { error: err } : {}) } });
+        let want = null; let err = null; const pack = readPack(path.join(dir, 'artifacts', 'web', 'index.pck'));
+        if (qc) { try { want = cleanTree(ctx, o, qc, m.inputs.preset, pack); } catch (e) { err = String(e.message).split('\n')[0]; } }
+        gates.push({ id: 'same-source', ok: !!want && want.sha === m.inputs.source_tree_sha256 && pack.readable && want.verbatim.differ.length === 0,
+          detail: { build: m.inputs.source_tree_sha256, qa_commit_clean_tree: want?.sha ?? null, pack_files_as_in_that_tree: want?.verbatim ?? null, ...(pack.readable ? {} : { pack: pack.error }), ...(err ? { error: err } : {}) } });
       }
     }
     gates.push({ id: 'version', ...versionGate(o, m, inp) });
@@ -300,6 +341,8 @@ export function register(reg) {
     // a failing quality gate blocks the release (E_CHECK_FAILED); a project that is not public passes its gates and is
     // still not released — Studio's reference is never public
     const failing = gates.filter((g) => !g.ok);
+    // the verdict is journalled: release.check-deployed accepts only a build whose last verdict passed (re-review N5)
+    record(ctx, inp.project, { build: inp.build, release_verify: failing.length === 0, failing: failing.map((g) => g.id), qa_run: inp.qa_run ?? null, of_manifest: manifestSha, at: new Date().toISOString() });
     if (failing.length) throw new StudioError('E_CHECK_FAILED', `not releasable: ${failing.map((g) => g.id).join(', ')}`, { gates });
     return { ready: m.public === true, gates_ok: true, gates, ...(m.public ? { next: 'a person or an authorized session runs ./deploy-web.sh, then release.check-deployed' } : { blocked_by: ['public'], why: 'every gate passed, and the project is not public: Studio\'s reference is never released' }) };
   });
@@ -331,30 +374,61 @@ export function register(reg) {
     const rec = { format: 'gamo-rehearse', project: inp.project, build: inp.build, current: inp.current ?? 'docs', deployed_sha256: sha(canonicalJSON(before)), ok, steps, rehearsed: new Date().toISOString(),
       not_rehearsed: 'deploy-web.sh itself: its hashed names, the previous build it keeps, version.json and the shared docs/engine/ (release.check-deployed checks what it wrote)' };
     const rf = path.join(run.dir, 'artifacts', 'rehearse.json'); writeSealed(rf, rec);
-    fs.appendFileSync(buildsLog(ctx, inp.project), `${JSON.stringify({ build: inp.build, rehearse: run.id, rehearse_sha256: sha(fs.readFileSync(rf)), ok, at: rec.rehearsed })}\n`);
+    record(ctx, inp.project, { build: inp.build, rehearse: run.id, rehearse_sha256: sha(fs.readFileSync(rf)), ok, at: rec.rehearsed });
     return { ok, rollback: { run: run.id, files: sealed.length, restored_identical: restored }, steps, docs_written: false };
   });
 
-  reg.register({ ...common, id: 'release.check-deployed', version: '1.0.0', summary: 'After a person ran deploy-web.sh: is docs/<game>/ the verified build? Its pack\'s files byte for byte, its version, its page in Chromium; else E_CHECK_FAILED',
+  reg.register({ ...common, id: 'release.check-deployed', version: '1.1.0', summary: 'After deploy-web.sh: is docs/<game>/ the release-verified build? Pack, version, the page, runner, loader and engine it made, other pages scanned for bridges, Chromium; else E_CHECK_FAILED',
     side_effect: 'read', timeout_ms: 600000, cancellable: false, idempotent: true, input: obj({ project: PROJECT, build: BUILD, browser: { type: 'boolean', description: 'default true: open the deployed game-<hash>.html from docs/ over local HTTP, desktop and mobile' } }, ['project', 'build']),
     output: { type: 'object', required: ['ok', 'checks'], properties: { ok: { type: 'boolean' }, checks: { type: 'array' }, deployed: { type: 'object' } } },
     examples: [{ input: { project: 'windup', build: 'build-20261216T000000000Z-abcdef' } }],
   }, async (inp, ctx) => {
     const o = projectOf(ctx, inp.project);
     if (!o.public) throw new StudioError('E_UNSUPPORTED', `${inp.project} is not a public game: deploy-web.sh does not deploy it`);
-    const { dir, m } = readBuild(ctx, inp.build, { project: inp.project, current: true });
+    const { dir, m, manifestSha } = readBuild(ctx, inp.build, { project: inp.project, current: true });
     const d = deployedVersion(o); if (!d.read) throw new StudioError('E_PATH', `nothing deployed to check: ${d.error}`);
-    const mine = readPack(path.join(dir, 'artifacts', 'web', 'index.pck')); const dep = d.read; const checks = [];
+    const web = path.join(dir, 'artifacts', 'web'); const mine = readPack(path.join(web, 'index.pck')); const dep = d.read; const checks = [];
+    // the build must be the one release.verify let through, last (re-review N5): a deploy of a blocked build is not checked as a release
+    const verdict = journal(ctx, inp.project).filter((l) => l.build === inp.build && l.release_verify !== undefined).at(-1);
+    checks.push({ id: 'release-verified', ok: verdict?.release_verify === true && verdict.of_manifest === manifestSha,
+      detail: !verdict ? 'release.verify never ran on this build: a deploy is checked only for a build it let through' : verdict.release_verify !== true ? `the last release.verify of this build blocked it (${(verdict.failing ?? []).join(', ')})` : verdict.of_manifest !== manifestSha ? 'release.verify judged another manifest of this build' : `release.verify passed (${verdict.at}${verdict.qa_run ? `, ${verdict.qa_run}` : ''})` });
     const key = (e) => `${e.path} ${e.sha256}`; const a = mine.entries.map(key); const b = dep.entries.map(key);
     const onlyBuild = mine.entries.filter((e) => !dep.entries.some((x) => x.path === e.path)).map((e) => e.path);
     const onlyDep = dep.entries.filter((e) => !mine.entries.some((x) => x.path === e.path)).map((e) => e.path);
     const differ = mine.entries.filter((e) => dep.entries.some((x) => x.path === e.path && x.sha256 !== e.sha256)).map((e) => e.path);
     checks.push({ id: 'pack-files', ok: mine.readable && dep.readable && JSON.stringify(a) === JSON.stringify(b), detail: mine.readable && dep.readable ? (JSON.stringify(a) === JSON.stringify(b) ? `${a.length} files, byte for byte and in order, as the verified build` : { differ, only_in_build: onlyBuild, only_deployed: onlyDep, order_only: !differ.length && !onlyBuild.length && !onlyDep.length }) : `a pack could not be read: ${mine.error ?? dep.error}` });
     checks.push({ id: 'version', ok: !!dep.version && dep.version === m.inputs.game_version, detail: { deployed: dep.version, build: m.inputs.game_version } });
+    // the pages deploy-web.sh made, rebuilt from the verified build with its own edits and compared byte for byte (re-review N3)
+    const t = path.join(homeOf(ctx), 'tmp'); fs.mkdirSync(t, { recursive: true }); const tmp = fs.mkdtempSync(path.join(t, 'deployed-'));
+    const docs = o.docs; const deployedFile = (f) => (fs.existsSync(path.join(docs, f)) ? fs.readFileSync(path.join(docs, f)) : null);
+    let exp; try { exp = expectedDeploy({ repo: o.repo, game: o.p.path, web, packName: d.pack, packSize: fs.statSync(path.join(docs, d.pack)).size, tmp }); } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+    const same = (name, want) => { const got = deployedFile(name); return got && want && got.equals(want) ? null : { file: name, ...(got ? firstDifference(String(want ?? ''), String(got)) ?? { bytes: 'differ' } : { missing: true }) }; };
+    if (exp.error) for (const id of ['page', 'runner', 'loader', 'files', 'engine']) checks.push({ id, ok: false, detail: `the deploy cannot be rebuilt from the verified build: ${exp.error}` });
+    else {
+      const pg = same(exp.page, exp.files[exp.page]); checks.push({ id: 'page', ok: !pg, detail: pg ?? `${exp.page}: the verified build's index.html with deploy-web.sh's edits, byte for byte` });
+      const rn = same(exp.runner, exp.files[exp.runner]); checks.push({ id: 'runner', ok: !rn, detail: rn ?? `${exp.runner}: deploy-web.sh's runner over that page, byte for byte` });
+      const ld = ['index.html', 'version.json'].map((f) => same(f, exp.files[f])).filter(Boolean); checks.push({ id: 'loader', ok: !ld.length, detail: ld.length ? ld : 'index.html and version.json as deploy-web.sh writes them for this pack' });
+      const side = Object.keys(exp.files).filter((f) => ![exp.page, exp.runner, 'index.html', 'version.json'].includes(f)); const fd = side.map((f) => same(f, exp.files[f])).filter(Boolean);
+      checks.push({ id: 'files', ok: !fd.length, detail: fd.length ? fd : `${side.join(', ') || 'nothing else'} as exported` });
+      const eng = Object.entries(exp.engine.parts).map(([part, want]) => { const f = path.join(o.repo, 'docs', 'engine', `${exp.engine.base}.${part}`); return fs.existsSync(f) && fs.readFileSync(f).equals(want) ? null : `docs/engine/${exp.engine.base}.${part}`; }).filter(Boolean);
+      checks.push({ id: 'engine', ok: !eng.length, detail: eng.length ? { differ_or_missing: eng } : `docs/engine/${exp.engine.base}.* are the verified build's engine` });
+    }
+    // every page in the deployed folder scanned for bridges: the game page as the build's page was; every other page (not
+    // made by this deploy) for a bridge's global it names. The previous build deploy-web.sh keeps is listed, not judged.
+    const globals = { globals: m.bridges.globals_read ?? [], bridgeGlobals: m.bridges.bridge_globals ?? [] };
+    const kept = []; const scans = [];
+    for (const f of fs.readdirSync(docs).sort()) {
+      if (!fs.statSync(path.join(docs, f)).isFile() || !/\.(?:html?|m?js)$/.test(f)) continue;
+      if (/^game-[0-9a-f]{12}\.html$/.test(f) && f !== d.pack.replace(/\.pck$/, '.html')) { kept.push(f); continue; }
+      if (f === (exp.runner ?? 'runner-v2.html') || f === 'index.html') continue;   // the root rules' runner and loader: compared above
+      scans.push({ file: f, ...scanDeployedPage(fs.readFileSync(path.join(docs, f), 'utf8'), { project: inp.project, name: f, role: f === d.pack.replace(/\.pck$/, '.html') ? 'shell' : 'other', ...globals }) });
+    }
+    const bad = scans.filter((x) => !x.ok);
+    checks.push({ id: 'bridges', ok: !bad.length, detail: bad.length ? bad.map((x) => `${x.file}: ${x.summary}`).join('; ') : { scanned: scans.map((x) => x.file), kept_previous_build: kept } });
     if (inp.browser !== false) {
       const page = `${o.p.path}/${d.pack.replace(/\.pck$/, '.html')}`;
-      const br = fs.existsSync(path.join(o.repo, 'docs', page)) ? await browserCheck(path.join(o.repo, 'docs'), null, { page }) : { status: 'failed', viewports: [], reason: `no ${page}` };
-      checks.push({ id: 'browser', ok: browserGate(br).ok, detail: br.status === 'passed' ? `${page}: engine started, drawn and running on desktop and mobile, no error` : browserGate(br).why ?? br.reason });
+      const br = fs.existsSync(path.join(o.repo, 'docs', page)) ? await browserCheck(path.join(o.repo, 'docs'), null, { page, orientation: m.inputs.phone_orientation ?? 'portrait', ...(ctx.testHooks?.browser ?? {}) }) : { status: 'failed', viewports: [], reason: `no ${page}` };
+      checks.push({ id: 'browser', ok: browserGate(br).ok, detail: br.status === 'passed' ? `${page}: engine started, drawn and still running on desktop and mobile, no error` : browserGate(br).why ?? br.reason });
     }
     const ok = checks.every((c) => c.ok); const deployed = { pack: d.pack, version: dep.version, entries_sha256: dep.entries_sha256, build_pack_sha256: m.pack.sha256 };
     if (!ok) throw new StudioError('E_CHECK_FAILED', `docs/${o.p.path}/ is not the verified build: ${checks.filter((c) => !c.ok).map((c) => c.id).join(', ')}`, { checks, deployed });

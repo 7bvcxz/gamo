@@ -4,6 +4,9 @@
 // files, both part of the identity. Files the game's Web export excludes are removed (they are not
 // in a shipped build either). Skipped entries (symlinks) are listed, never silently dropped. The
 // source manifest is written NEXT TO the copy, outside its res://.
+// `git archive` is not a clone (Step 26 re-review N7): it applies `export-ignore` and `export-subst`
+// attributes, has no submodule content and (here) no links. Each such difference from a clean clone
+// is named in `differs_from_clone`; a build refuses a copy that has any (build.export).
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -59,8 +62,23 @@ export function makeSessionCopy({ repo, gamePath, commit = 'HEAD', dest, include
   finally { fs.rmSync(stage, { recursive: true, force: true }); }
 }
 
+/** What `git archive` of `gamePath` at `rev` drops or changes compared with a clean clone (submodules, export attributes). */
+function archiveDifferences(repo, rev, gamePath) {
+  const tree = git(repo, ['ls-tree', '-r', '-z', rev, '--', gamePath], { encoding: 'utf8' }).split('\0').filter(Boolean);
+  const submodules = tree.filter((l) => /^160000 commit /.test(l)).map((l) => l.split('\t')[1]);
+  const attributes = [];
+  const dirs = gamePath.split('/').map((_, i, a) => a.slice(0, i).join('/'));   // the root and every folder above the game
+  const files = git(repo, ['ls-tree', '-r', '--name-only', '-z', rev], { encoding: 'utf8' }).split('\0').filter((f) => /(^|\/)\.gitattributes$/.test(f) && (dirs.includes(path.posix.dirname(f) === '.' ? '' : path.posix.dirname(f)) || f.startsWith(`${gamePath}/`)));
+  const local = git(repo, ['rev-parse', '--git-path', 'info/attributes'], { encoding: 'utf8' }).trim();
+  const read = [...files.map((f) => [f, (() => { try { return git(repo, ['show', `${rev}:${f}`], { encoding: 'utf8' }); } catch { return ''; } })()]),
+    ...(fs.existsSync(path.resolve(repo, local)) ? [['$GIT_DIR/info/attributes', fs.readFileSync(path.resolve(repo, local), 'utf8')]] : [])];
+  for (const [f, t] of read) t.split('\n').forEach((l, i) => { if (/(^|\s)-?export-(?:ignore|subst)\b/.test(l.replace(/#.*/, ''))) attributes.push({ file: f, line: i + 1, text: l.trim().slice(0, 200) }); });
+  return { submodules, attributes };
+}
+
 function copyInto({ repo, gamePath, rev, dest, stage, includeDirty, importCache, preset, keepExcluded, variant, _onRead }) {
   const inCommit = git(repo, ['ls-tree', '--name-only', rev, '--', gamePath], { encoding: 'utf8' }).trim().length > 0;
+  const differs = inCommit ? archiveDifferences(repo, rev, gamePath) : { submodules: [], attributes: [] };
   if (inCommit) {
     const tar = git(repo, ['archive', '--format=tar', rev, '--', gamePath]);
     execFileSync('tar', ['-x', '-C', stage], { input: tar, maxBuffer: 1 << 30 });
@@ -72,9 +90,10 @@ function copyInto({ repo, gamePath, rev, dest, stage, includeDirty, importCache,
   }
   let dirty = null;
   if (includeDirty) {
-    const changedTracked = git(repo, ['diff', '--name-only', '-z', rev, '--', gamePath], { encoding: 'utf8' }).split('\0').filter(Boolean);
+    // a submodule's changes are not a patch of this tree (and its folder is not a file): left out and named instead
+    const changedTracked = git(repo, ['diff', '--ignore-submodules=all', '--name-only', '-z', rev, '--', gamePath], { encoding: 'utf8' }).split('\0').filter(Boolean);
     const before = Object.fromEntries(changedTracked.map((r) => [r, statKey(path.join(repo, r))]));
-    const patch = git(repo, ['diff', '--binary', rev, '--', gamePath]);
+    const patch = git(repo, ['diff', '--ignore-submodules=all', '--binary', rev, '--', gamePath]);
     // GIT_CEILING_DIRECTORIES stops git from finding a repository ABOVE the stage: inside one, git
     // would resolve the patch against it and silently apply nothing (review F-H1).
     if (patch.length) execFileSync('git', ['apply', '--whitespace=nowarn', '-'], { cwd: stage, input: patch, env: { PATH: process.env.PATH, GIT_CEILING_DIRECTORIES: path.dirname(stage), HOME: process.env.HOME } });
@@ -147,6 +166,8 @@ function copyInto({ repo, gamePath, rev, dest, stage, includeDirty, importCache,
     copy_dir: dest, manifest_file: manifestFile,
     preset: p.name ?? null, exclude_filter: p.exclude_filter ?? '', excluded_files: removed.length,
     skipped: links.map((l) => ({ path: l, reason: 'symlink (not followed)' })),
+    // what a clean clone (with --recurse-submodules) would have and this copy does not, or has otherwise
+    differs_from_clone: { links: links.filter((l) => !(keepExcluded ? false : excluded(l))), submodules: differs.submodules, attributes: differs.attributes },
     files: tree.lines.length, source_tree_sha256: tree.sha256, import_cache: cache,
     variant: applied ? { changes: applied, sha256: sha(canonicalJSON(applied.map(({ file, path: p, value }) => ({ file, path: p, value })))) } : null,
   };

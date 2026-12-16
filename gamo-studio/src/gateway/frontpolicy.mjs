@@ -52,7 +52,7 @@ const TABLE = {
   // a project's records in the Studio home (asset sets, clips, QA baselines and defects) or, with --allow authoring, its
   // data files: an explicit write of the editor's user
   project: ['asset.import', 'asset.slice', 'asset.validate', 'asset.pack', 'asset.export', 'animation.define', 'qa.baseline.set', 'qa.defect.create', 'qa.defect.update',
-    'content.apply', 'content.revert', 'content.migrate', 'adapter.conform', 'qa.quarantine.set', 'qa.quarantine.clear', 'build.verify'],
+    'content.apply', 'content.revert', 'content.migrate', 'adapter.conform', 'qa.quarantine.set', 'qa.quarantine.clear', 'build.verify', 'release.verify'],
   // a team run's records: written as the CLI's default ceiling writes them (team.packet mints an assignment for any run;
   // a review needs that assignment's token, and a decision its escalation role) — the team's own rules decide
   team: ['team.build.update', 'team.defect.update', 'team.escalate', 'team.packet', 'team.review.record'],
