@@ -18,7 +18,7 @@ import { spawnSync } from 'node:child_process';
 import { StudioError } from '../../core/errors.mjs';
 import { withLock } from '../../core/snapshots.mjs';
 import { canonicalJSON } from '../../core/canonical.mjs';
-import { gateState } from '../../core/team.mjs';
+import { gateState, passVoid, authorsOf, identityOf } from '../../core/team.mjs';
 
 const RUN_ID = /^team-[0-9]{8}t[0-9]{6}-[0-9a-f]{6}$/;
 export const runsDir = (home) => path.join(home, 'team', 'runs');
@@ -269,11 +269,19 @@ export function factsOf(repo, known = new Map()) {
   /** Whether commit `a` is an ancestor of commit `b` (asked once per pair). */
   const ancestorOf = (a, b) => { const k = `${a} ${b}`; if (!anc2.has(k)) anc2.set(k, SHA40.test(a ?? '') && SHA40.test(b ?? '') && git(repo, ['merge-base', '--is-ancestor', a, b]).status === 0); return anc2.get(k); };
   /**
-   * Whether `a` holds the code of build `b` by its tree (delta-5 P-2): `b` itself, an amend of it, or the same snapshot
-   * on another line (a squash, a copy committed elsewhere) — but never an ancestor of `b` whose tree `b` recreated (a
-   * revert, an empty commit): that old snapshot is not `b`'s change, and it recurs on every branch that holds it.
+   * Whether `a`, with build `b`'s tree, is an older state `b` recreated (a revert's target, an empty commit's parent):
+   * `b`'s base or an ancestor of it (delta-6 Q-4) — never a commit between the base and `b`, which is part of the change
+   * under review. `base` is the build's base (store.basesOf): null for a root commit's change (nothing is older);
+   * undefined when a record does not say (a legacy record): then any ancestor of `b` (the delta-5 rule).
    */
-  const sameCode = (a, b) => a === b || amend(a, b) || (!!tree.get(a) && tree.get(a) === tree.get(b) && !ancestorOf(a, b));
+  const olderState = (a, b, base) => (base === undefined ? ancestorOf(a, b) : typeof base === 'string' && (a === base || ancestorOf(a, base)));
+  /**
+   * Whether `a` holds the code of build `b` by its tree (delta-5 P-2): `b` itself, an amend of it, or the same snapshot
+   * on another line (a squash, a copy committed elsewhere) — but never an older state `b` recreated (a revert, an empty
+   * commit: olderState, measured from `b`'s base): that old snapshot is not `b`'s change, and it recurs on every branch
+   * that holds it.
+   */
+  const sameCode = (a, b, base) => a === b || amend(a, b) || (!!tree.get(a) && tree.get(a) === tree.get(b) && !olderState(a, b, base));
   /** The ancestry of `commit`, newest first: `order`, and each commit's tree and parents (`graph`). Kept for the command. */
   const ancestry = (commit) => {
     if (anc.has(commit)) return anc.get(commit);
@@ -311,7 +319,7 @@ export function factsOf(repo, known = new Map()) {
     for (const c of cand) { const p = patch.get(c); if (!p) continue; const hit = byKey.get(files.get(c)).filter((t) => t !== c && patch.get(t) === p); if (hit.length) out.set(c, hit); }
     return out;
   };
-  return { trees, fileKeys, patches, samePatch, amend, sameCode, ancestorOf, ancestry, stats, tree: (c) => tree.get(c) ?? null, parentTree: (c) => ptree.get(c) ?? null, patch: (c) => patch.get(c) ?? null };
+  return { trees, fileKeys, patches, samePatch, amend, sameCode, olderState, ancestorOf, ancestry, stats, tree: (c) => tree.get(c) ?? null, parentTree: (c) => ptree.get(c) ?? null, patch: (c) => patch.get(c) ?? null };
 }
 
 /**
@@ -330,6 +338,18 @@ export function knownFacts(scan) {
 }
 
 /**
+ * The base of each build of a run (delta-6 Q-4): the change's base, or — from a build moved onto a rebased or backported
+ * copy of the change (`builds[].base`, store.baseIn) on — that copy's parent. commit -> base (a string; null for a root
+ * commit's change; undefined when the record does not say).
+ */
+export function basesOf(r) {
+  const m = new Map(); let base = typeof r?.change?.base === 'string' || r?.change?.base === null ? r.change.base : undefined;
+  for (const b of Array.isArray(r?.builds) ? r.builds : []) { if (typeof b?.base === 'string') base = b.base; if (typeof b?.commit === 'string' && !m.has(b.commit)) m.set(b.commit, base); }
+  const cur = r?.change?.build?.commit; if (typeof cur === 'string' && !m.has(cur)) m.set(cur, base);
+  return m;
+}
+
+/**
  * The unfinished runs that review `commit` — by its id, its tree (sameCode: an amend, or the snapshot elsewhere, never
  * an older state the build recreated) or its patch, in any of their builds — except `exclude`.
  * Each comes with how it matched. Unreadable runs are included by the commits the journal gives them. Returns the
@@ -341,10 +361,10 @@ export function unfinishedOf(repo, scan, policy, commit, { exclude = null, facts
   f.trees([commit, ...all]); f.patches([commit]); const same = f.samePatch([commit], all);
   const me = { tree: f.tree(commit), parent_tree: f.parentTree(commit), patch: f.patch(commit) }; const out = [];
   for (const x of open) {
-    let how = null;
+    let how = null; const bases = basesOf(x.r);
     for (const c of x.commits) {
       if (c === commit) { how = 'commit'; break; }
-      if (f.sameCode(commit, c)) how ??= 'tree';   // an amend, or c's snapshot elsewhere — never an old state c recreated (delta-5 P-2)
+      if (f.sameCode(commit, c, x.r ? bases.get(c) : undefined)) how ??= 'tree';   // an amend, or c's snapshot elsewhere — never an old state c recreated (delta-5 P-2, delta-6 Q-4)
       if (same.has(c)) how ??= 'patch';
     }
     if (how) out.push({ ...x, how });
@@ -362,15 +382,24 @@ export function refuseUnattributed(scan, exclude = null) {
 
 /**
  * The builds a run passed on (delta-5 P-2): its current build when its gate passes (non-trivial, journaled), and each
- * earlier build it was moved off while passing (`builds[].passed`, written by team.build.update). A pass vouches for the
- * build it passed on; a run that passed on G and was then moved to H, or superseded by a run that passed on a backport
- * of G, still passed on G.
+ * earlier build it was moved off while passing (`builds[].passed`, written by team.build.update) whose pass still holds.
+ * A pass vouches for the build it passed on; a run that passed on G and was then moved to H, or superseded by a run that
+ * passed on a backport of G, still passed on G — until the record holds a later failing review of G, a blocking defect
+ * on G, or a reopened fix G's pass relied on (core passVoid, delta-6 Q-1): then the pass on G is withdrawn
+ * (withdrawnOf), and G is held as any build its line has not passed on.
  */
 export function passesOf(r, policy) {
   if (r?.integrity !== 'journal') return [];
-  const out = (r.builds ?? []).filter((b) => b?.passed === true && typeof b.commit === 'string').map((b) => b.commit);
+  const out = (r.builds ?? []).flatMap((b, i) => (b?.passed === true && typeof b.commit === 'string' && !passVoid(r, i, policy).length ? [b.commit] : []));
   if (!r.trivial && gateState(r, policy).state === 'pass') out.push(r.change.build.commit);
   return [...new Set(out)];
+}
+/** The builds a journaled run passed on and left whose pass the record has since withdrawn (delta-6 Q-1): commit -> the reasons (core passVoid). */
+export function withdrawnOf(r, policy) {
+  const m = new Map(); if (r?.integrity !== 'journal') return m;
+  const kept = new Set(passesOf(r, policy));
+  (r.builds ?? []).forEach((b, i) => { if (b?.passed === true && typeof b.commit === 'string' && !kept.has(b.commit)) m.set(b.commit, [...(m.get(b.commit) ?? []), ...passVoid(r, i, policy)]); });
+  return m;
 }
 
 /**
@@ -382,14 +411,16 @@ export function passesOf(r, policy) {
  * being moved, the runs being superseded). Each hold says why: `unfinished`, `earlier` (an earlier build of a run whose
  * line passed), `superseded`, `unreadable`; `passes`, the builds its line passed on; and `passed_on`, the last of them.
  */
-export function holdsOf(scan, policy, exclude = new Set()) {
+export function holdsOf(scan, policy, exclude = new Set(), assume = null) {
   const byId = byIdOf(scan); const out = []; const passes = new Map();
   for (const x of scan) if (!x.error) { const y = lastOf(byId, x).id; const p = passes.get(y) ?? []; for (const c of passesOf(x.r, policy)) if (!p.includes(c)) p.push(c); passes.set(y, p); }
+  // a remedy's check (commands remediesFor, delta-6 Q-6): what would still be held if that line passed on its current build
+  if (assume) passes.set(assume.line, [...(passes.get(assume.line) ?? []), ...assume.passes]);
   for (const x of scan) {
     if (exclude.has(x.id)) continue;
     if (x.error) { for (const c of x.commits ?? []) out.push({ commit: c, run: x.id, line: null, kind: 'unreadable', passes: [], passed_on: null }); continue; }
     const y = lastOf(byId, x); if (exclude.has(y.id)) continue;
-    const r = x.r; const journaled = r.integrity === 'journal'; const P = passes.get(y.id) ?? [];
+    const r = x.r; const journaled = r.integrity === 'journal'; const P = passes.get(y.id) ?? []; const bases = basesOf(r); const W = withdrawnOf(r, policy);
     const builds = (r.builds ?? []).map((b) => b?.commit).filter((c) => typeof c === 'string');
     let checked = 0;
     if (journaled && r.trivial) checked = builds.length;
@@ -397,8 +428,8 @@ export function holdsOf(scan, policy, exclude = new Set()) {
     const held = new Set(builds.slice(checked)); if (!(journaled && r.trivial)) held.add(r.change.build.commit);
     for (const c of held) {
       if (P.includes(c)) continue;
-      const kind = x !== y ? 'superseded' : P.length && c !== r.change.build.commit ? 'earlier' : 'unfinished';
-      out.push({ commit: c, run: x.id, line: y.id, kind, passes: P, passed_on: P.at(-1) ?? null });
+      const kind = x !== y ? 'superseded' : W.has(c) ? 'withdrawn' : P.length && c !== r.change.build.commit ? 'earlier' : 'unfinished';
+      out.push({ commit: c, run: x.id, line: y.id, kind, passes: P, passed_on: P.at(-1) ?? null, base: bases.get(c), ...(W.has(c) ? { withdrawn: W.get(c).map((w) => w.detail) } : {}) });
     }
   }
   return out;
@@ -414,8 +445,8 @@ export function holdsOf(scan, policy, exclude = new Set()) {
  * passed with it. Every pass of the line counts (delta-5 P-2). Another run's pass covers nothing (it was never told what
  * the line found), nor does a trivial pass. Returns { commit, held, run, line, how, kind, passes, passed_on } or null.
  */
-export function heldAncestor(repo, scan, policy, commit, { exclude = [], facts = null } = {}) {
-  const holds = holdsOf(scan, policy, new Set(exclude)); if (!holds.length) return null;
+export function heldAncestor(repo, scan, policy, commit, { exclude = [], facts = null, assume = null, line = null } = {}) {
+  const holds = holdsOf(scan, policy, new Set(exclude), assume).filter((h) => !line || h.line === line); if (!holds.length) return null;
   const f = facts ?? factsOf(repo, knownFacts(scan));
   const { order, graph } = f.ancestry(commit); if (!order.length) return null;
   f.trees([...holds.map((h) => h.commit), ...holds.flatMap((h) => h.passes)]);
@@ -433,10 +464,11 @@ export function heldAncestor(repo, scan, policy, commit, { exclude = [], facts =
     reach.set(p, seen); return seen;
   };
   const open = (n, h) => !h.passes.some((p) => coveredBy(p).has(n));
-  const hit = (n, h, how) => ({ commit: n, held: h.commit, run: h.run, line: h.line, how, kind: h.kind, passes: h.passes, passed_on: h.passed_on });
+  const hit = (n, h, how) => ({ commit: n, held: h.commit, run: h.run, line: h.line, how, kind: h.kind, passes: h.passes, passed_on: h.passed_on, ...(h.withdrawn ? { withdrawn: h.withdrawn } : {}) });
   for (const n of order) {
     for (const h of byCommit.get(n) ?? []) if (open(n, h)) return hit(n, h, 'commit');
-    for (const h of byTree.get(graph.get(n).tree) ?? []) if (h.commit !== n && (amendOf(n, h.commit) || !f.ancestorOf(n, h.commit)) && open(n, h)) return hit(n, h, 'tree');
+    // by tree: an amend, or the snapshot anywhere but at or below the held build's base (an older state it recreated: delta-6 Q-4)
+    for (const h of byTree.get(graph.get(n).tree) ?? []) if (h.commit !== n && (amendOf(n, h.commit) || !f.olderState(n, h.commit, h.base)) && open(n, h)) return hit(n, h, 'tree');
   }
   const same = f.samePatch([...byCommit.keys()], order);
   for (const n of order) for (const c of same.get(n) ?? []) for (const h of byCommit.get(c)) if (open(n, h)) return hit(n, h, 'patch');
@@ -460,4 +492,63 @@ export function baseIn(repo, r, commit, f) {
   if (!n) { const same = f.samePatch([first], order); n = order.find((c) => same.has(c)); }
   const p = n ? graph.get(n).parents[0] : null;
   return p ? { base: p, rebased: true } : null;
+}
+
+// ---- who built the commits of a run's change (delta-6 Q-2, Q-3) ---------------------------------------------------
+
+export const claimsFile = (home) => path.join(home, 'team', 'claims.jsonl');
+/**
+ * Record that `author` said it built `commit`: a team.run.start the tool refused (delta-6 Q-2). The refusal is the only
+ * place the record learns who made a commit that never got a run of its own — a second developer's commit that the
+ * line's author later takes into its run. Appended under the file's lock; best effort (a refusal is never turned into
+ * another error by its record).
+ */
+export function recordClaim(home, entry) {
+  try {
+    const f = claimsFile(home); fs.mkdirSync(path.dirname(f), { recursive: true });
+    withLock(f, () => {
+      const fd = fs.openSync(f, 'a+');
+      try { const size = fs.fstatSync(fd).size; let lead = ''; if (size > 0) { const b = Buffer.alloc(1); fs.readSync(fd, b, 0, 1, size - 1); if (b[0] !== 0x0a) lead = '\n'; } fs.writeSync(fd, `${lead}${JSON.stringify(entry)}\n`); } finally { fs.closeSync(fd); }
+    });
+    return true;
+  } catch { return false; }
+}
+/** The claims of a home: { commit, author } each (a line that does not parse is skipped). */
+export function readClaims(home) {
+  let text = ''; try { text = fs.readFileSync(claimsFile(home), 'utf8'); } catch { return []; }
+  const out = [];
+  for (const line of text.split('\n')) { if (!line) continue; try { const e = JSON.parse(line); if (typeof e?.commit === 'string' && SHA40.test(e.commit) && identityOf(e.author)) out.push({ commit: e.commit, author: identityOf(e.author) }); } catch { /* a torn line */ } }
+  return out;
+}
+
+/**
+ * Who built a commit of `r`'s change besides the run's own authors (delta-6 Q-2, Q-3). The change is what the current
+ * build adds to its base (`git rev-list <base>..<build>`; only the build itself when the record names no base). Not
+ * independent for the run: whoever claimed one of those commits (a refused team.run.start of it: claims.jsonl), and the
+ * authors and builders of every other journaled run with a build that is one of them, has its tree (an amend, or that
+ * snapshot elsewhere: sameCode) or makes its change (the same zero-context patch: a cherry-pick, a backport, a rebase) —
+ * they wrote part of what the run reviews. A claim matches the same ways. Unverified records lend nothing (a forged
+ * record could name any reviewer). Read before the run's lock is taken; the caller checks the build has not moved.
+ */
+export function othersOf(repo, home, r) {
+  const build = r?.change?.build?.commit; if (typeof build !== 'string' || !SHA40.test(build)) return [];
+  const base = basesOf(r).get(build);
+  const rl = git(repo, ['rev-list', ...(typeof base === 'string' && SHA40.test(base) ? [`${base}..${build}`] : ['-1', build])]);
+  const inside = (rl.stdout ?? '').split('\n').filter((c) => SHA40.test(c)); if (!inside.length) return [];
+  const scan = scanRuns(home);
+  // each source: a commit it built, with its base (for the older-state exemption), and who built it
+  const src = [];
+  for (const x of scan) if (x.id !== r.id && x.r?.integrity === 'journal') { const bases = basesOf(x.r); const who = authorsOf(x.r); for (const c of x.commits) src.push({ c, base: bases.get(c), who }); }
+  for (const k of readClaims(home)) src.push({ c: k.commit, base: undefined, who: [k.author] });
+  if (!src.length) return [];
+  const f = factsOf(repo, knownFacts(scan)); const set = new Set(inside);
+  f.trees([...inside, ...src.map((s) => s.c)]);
+  const byTree = new Map(); for (const n of inside) { const t = f.tree(n); if (t) { if (!byTree.has(t)) byTree.set(t, []); byTree.get(t).push(n); } }
+  const copied = new Set(); for (const hits of f.samePatch(src.map((s) => s.c), inside).values()) for (const h of hits) copied.add(h);
+  const out = [];
+  for (const s of src) {
+    const hit = set.has(s.c) || copied.has(s.c) || (byTree.get(f.tree(s.c)) ?? []).some((n) => f.sameCode(n, s.c, s.base));
+    if (hit) for (const a of s.who) if (!out.some((b) => b.id === a.id && b.context === a.context)) out.push(a);
+  }
+  return out;
 }

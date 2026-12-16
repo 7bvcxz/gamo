@@ -123,7 +123,7 @@ const norm = (x) => (typeof x === 'string' ? x.normalize('NFKC').trim().toLowerC
 export const sameIdentity = (a, b) => !!a && !!b && ((!!norm(a.id) && norm(a.id) === norm(b.id)) || (!!norm(a.context) && norm(a.context) === norm(b.context)));
 
 /** An identity as a record may hold it: kind, id and context, each a string; anything else (a forged record's garbage) is nothing. */
-const identityOf = (a) => (a && typeof a === 'object' && (typeof a.id === 'string' || typeof a.context === 'string') ? { kind: typeof a.kind === 'string' ? a.kind : null, id: typeof a.id === 'string' ? a.id : null, context: typeof a.context === 'string' ? a.context : null } : null);
+export const identityOf = (a) => (a && typeof a === 'object' && (typeof a.id === 'string' || typeof a.context === 'string') ? { kind: typeof a.kind === 'string' ? a.kind : null, id: typeof a.id === 'string' ? a.id : null, context: typeof a.context === 'string' ? a.context : null } : null);
 /**
  * Who is not independent for a run (delta-5 P-1): its author, every identity that put a build of it under review
  * (`builds[].builder`; a record written before delta-5 kept only the id, `builds[].by`), and the authors and builders of
@@ -135,8 +135,12 @@ export function authorsOf(run) {
   for (const a of Array.isArray(run?.carried_authors) ? run.carried_authors : []) out.push(identityOf(a));
   return out.filter(Boolean);
 }
-/** Whether `who` is the run's author, one of its builders, or an author of a run it superseded: never an independent reviewer of it (delta-5 P-1). */
-export const isAuthorOf = (who, run) => authorsOf(run).some((a) => sameIdentity(who, a));
+/**
+ * Whether `who` is the run's author, one of its builders, or an author of a run it superseded (delta-5 P-1) — or one of
+ * `others`, the identities that built a commit of the run's change outside the run (store.othersOf: a refused start of
+ * it, another run's build that is it or a copy of it; delta-6 Q-2, Q-3): never an independent reviewer of it.
+ */
+export const isAuthorOf = (who, run, others = []) => authorsOf(run).some((a) => sameIdentity(who, a)) || others.some((a) => sameIdentity(who, identityOf(a)));
 /** The identities that acted for an independent role on a run: its independent reviews, the defects they found, the fixes they verified. */
 export function independentActorsOf(run) {
   const indep = new Set((run?.roles ?? []).filter((r) => r.independent).map((r) => r.role));
@@ -160,12 +164,12 @@ export function moveProblems(by, run) {
 }
 
 /** Why a review cannot be recorded (an independent role reviewed by its author, over budget, a defect without a reproduction), or []. */
-export function reviewProblems(review, run, role, policy) {
+export function reviewProblems(review, run, role, policy, others = []) {
   const out = [];
   if (!role) return [{ code: 'unknown_role', detail: `no role ${review.role}` }];
   if (!run.roles.some((r) => r.role === role.id)) out.push({ code: 'not_selected', detail: `role ${role.id} was not selected for run ${run.id}` });
   // the author, and whoever put a build of the run under review, are not independent for it (delta-5 P-1)
-  if (role.independent && isAuthorOf(review.reviewer, run)) out.push({ code: 'self_review', detail: sameIdentity(review.reviewer, run.author) ? 'the author cannot review its own work for an independent role (another identity and another context are required)' : 'an identity that put a build of this run under review (or authored a run it superseded) cannot review it for an independent role' });
+  if (role.independent && isAuthorOf(review.reviewer, run, others)) out.push({ code: 'self_review', detail: sameIdentity(review.reviewer, run.author) ? 'the author cannot review its own work for an independent role (another identity and another context are required)' : isAuthorOf(review.reviewer, run) ? 'an identity that put a build of this run under review (or authored a run it superseded) cannot review it for an independent role' : 'an identity that built a commit of this run\'s change — it started (or tried to start) a run of it, or of a copy of it — cannot review it for an independent role (delta-6 Q-2, Q-3)' });
   // attempts and grants count across a supersede chain (delta-3 R-7): a new run of the same change does not reset them
   const attempts = (run.reviews ?? []).filter((r) => r.role === role.id).length + (run.carried_attempts?.[role.id] ?? 0);
   const maxGrants = policy?.budgets?.max_extra_attempts_per_role ?? 2;
@@ -191,13 +195,13 @@ export const grantsOf = (run, role) => (run.escalations ?? []).filter((e) => e.d
  * rejecting is never the author's: the reviewer who found it may withdraw it, or an escalation decision rejects it
  * (review H-2); reopening is not the author's either.
  */
-export function defectUpdateProblems(update, run, defect = null) {
+export function defectUpdateProblems(update, run, defect = null, others = []) {
   const out = [];
   if (!['fixed', 'verified', 'rejected', 'reopened'].includes(update.status)) return [{ code: 'status', detail: `no status ${update.status}` }];
   const from = defect?.status ?? null;
   const allowed = { fixed: ['open', 'reopened'], verified: ['fixed'], rejected: ['open', 'reopened', 'fixed'], reopened: ['fixed', 'verified', 'rejected'] };
   if (defect && !allowed[update.status].includes(from)) out.push({ code: 'transition', detail: `a defect becomes ${update.status} from ${allowed[update.status].join(' or ')}, not from ${from}` });
-  if (['verified', 'rejected', 'reopened'].includes(update.status) && isAuthorOf(update.by, run)) out.push({ code: 'self_review', detail: update.status === 'verified' ? 'a fix is verified by an independent reviewer, not by its author' : `the author cannot mark its own change's defect ${update.status}` });
+  if (['verified', 'rejected', 'reopened'].includes(update.status) && isAuthorOf(update.by, run, others)) out.push({ code: 'self_review', detail: update.status === 'verified' ? 'a fix is verified by an independent reviewer, not by its author' : `the author cannot mark its own change's defect ${update.status}` });
   if (update.status === 'rejected' && defect) {
     const finder = sameIdentity(update.by, defect.found_by);
     const decided = (run.escalations ?? []).some((e) => e.decision === 'reject_defect' && e.defect === defect.id && e.id === update.decision);
@@ -239,4 +243,38 @@ export function gateState(run, policy) {
     if (last.verdict !== 'pass') { why.push(`${r.role}: ${last.verdict}`); if (last.verdict === 'fail') failed = true; }
   }
   return { state: why.length === 0 ? 'pass' : failed ? 'fail' : 'unmet', why };
+}
+
+/**
+ * Why the pass a run recorded on its build `i` when it left it (`builds[i].passed`, team.build.update) no longer holds,
+ * or [] (delta-6 Q-1). The mark vouched for that build as the gate stood then; the record can learn more afterwards — a
+ * review recorded late (a packet taken for that build before the move), a defect reopened — and the pass is void as soon
+ * as it holds any of:
+ * - `review`: an independent role's last review of that build is not a pass;
+ * - `defect`: a blocking defect found on that build, on an earlier one, or carried into the run (one the pass relied on,
+ *   or found on that very build) that is neither rejected nor verified on that build or an earlier one — so a defect
+ *   found on it after the move and fixed on a later build still voids it: that build has the defect;
+ * - `reopened`: a verification the pass relied on was withdrawn — the defect was reopened after its last verification on
+ *   that build or an earlier one, naming no build, or naming one of those builds (a reopen that names a later build says
+ *   the fix does not hold there, which does not contradict the measurement on this one).
+ * Each reason says whether it is a failure (`fail`) or only a blocked review.
+ */
+export function passVoid(run, i, policy) {
+  const builds = Array.isArray(run?.builds) ? run.builds : []; const b = builds[i]; if (!b || typeof b.commit !== 'string') return [];
+  const blocking = new Set((policy?.severities ?? []).filter((s) => s.blocks_gate).map((s) => s.id));
+  const upTo = new Set(builds.slice(0, i + 1).map((x) => x?.commit).filter((c) => typeof c === 'string'));
+  const later = new Set(builds.slice(i + 1).map((x) => x?.commit).filter((c) => typeof c === 'string' && !upTo.has(c)));
+  const s8 = (c) => String(c).slice(0, 8); const out = [];
+  for (const r of (run.roles ?? []).filter((x) => x?.independent)) {
+    const last = (run.reviews ?? []).filter((v) => v?.role === r.role && v.commit === b.commit).at(-1);
+    if (last && last.verdict !== 'pass') out.push({ code: 'review', fail: last.verdict !== 'blocked', detail: `${r.role}'s last review of ${s8(b.commit)} is ${last.verdict}` });
+  }
+  for (const d of run.defects ?? []) {
+    if (!blocking.has(d?.severity) || d.status === 'rejected' || later.has(d.found_on)) continue;
+    const h = Array.isArray(d.history) ? d.history : [];
+    const v = h.findLastIndex((e) => e?.status === 'verified' && upTo.has(e.commit));
+    if (v < 0) out.push({ code: 'defect', fail: true, detail: `defect ${d.id} (${d.severity}${d.found_on === b.commit ? `, found on ${s8(b.commit)}` : ''}) is ${d.status}, not verified on ${s8(b.commit)} or before it` });
+    else if (h.slice(v + 1).some((e) => e?.status === 'reopened' && (e.commit == null || upTo.has(e.commit)))) out.push({ code: 'reopened', fail: true, detail: `defect ${d.id} (${d.severity}) was verified on ${s8(h[v].commit)}, then reopened` });
+  }
+  return out;
 }

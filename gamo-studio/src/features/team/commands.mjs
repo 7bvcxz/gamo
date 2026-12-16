@@ -13,7 +13,7 @@ import { REPO_ROOT } from '../../core/paths.mjs';
 import { studioHome } from '../../workspace/home.mjs';
 import { discover } from '../../workspace/discover.mjs';
 import { loadRoles, loadPolicy, selectRoles, packetFor, reviewProblems, defectUpdateProblems, gateState, trivialProblems, impliedRisk, sameIdentity, grantsOf, isAuthorOf, authorsOf, moveProblems } from '../../core/team.mjs';
-import { readRun, writeRun, updateRun, withStartLock, scanRuns, byIdOf, successorIn, unfinishedOf, heldAncestor, refuseUnattributed, factsOf, knownFacts, passesOf, baseIn } from './store.mjs';
+import { readRun, writeRun, updateRun, withStartLock, scanRuns, byIdOf, successorIn, unfinishedOf, heldAncestor, refuseUnattributed, factsOf, knownFacts, passesOf, withdrawnOf, baseIn, basesOf, othersOf, recordClaim } from './store.mjs';
 
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
 const RUN = { type: 'string', pattern: '^team-[0-9]{8}t[0-9]{6}-[0-9a-f]{6}$' };
@@ -61,14 +61,17 @@ const roleDocs = () => { const rs = loadRoles(); const bad = rs.filter((r) => r.
 const roleOf = (rs, id) => rs.find((r) => r.id === id)?.doc ?? null;
 const view = (r, policy) => ({ run: r.id, task: r.task, change: r.change, author: r.author, trivial: r.trivial, trivial_commit: r.trivial_commit ?? null, roles: r.roles, reviews: r.reviews, defects: r.defects, builds: r.builds,
   escalations: r.escalations ?? [], supersedes: r.supersedes ?? null, also_supersedes: r.also_supersedes ?? [], superseded_by: r.superseded_by ?? null, carried_attempts: r.carried_attempts ?? {}, carried_grants: r.carried_grants ?? {}, carried_authors: r.carried_authors ?? [],
-  integrity: r.integrity ?? null, revision: r.revision ?? null, gate: gateState(r, policy) });
+  integrity: r.integrity ?? null, revision: r.revision ?? null, gate: gateState(r, policy),
+  // the builds it passed on (a `passed` mark the record has since contradicted is withdrawn: delta-6 Q-1)
+  passed_builds: passesOf(r, policy), withdrawn_passes: [...withdrawnOf(r, policy)].map(([commit, why]) => ({ commit, why: why.map((w) => w.detail) })) });
 const short = (c) => String(c).slice(0, 8);
 const shorts = (cs) => cs.map(short).join(', ');
 /** Where a held build (store.heldAncestor) is, and why it is held, in words. */
 const heldText = (h, commit) => {
   const where = `${short(h.commit)}${h.how === 'commit' ? '' : ` (the same ${h.how} as ${short(h.held)})`}${h.commit === commit ? '' : `, an ancestor of ${short(commit)},`}`;
   const why = { unfinished: `has an unfinished run (${h.run})`, earlier: `is an earlier build of run ${h.run}, which passed on ${shorts(h.passes)}, not on it`,
-    superseded: `has a run (${h.run}) superseded by ${h.line}, which ${h.passes.length ? `passed on ${shorts(h.passes)}` : 'has not passed'}`, unreadable: `has a run (${h.run}) whose record cannot be read` }[h.kind];
+    superseded: `has a run (${h.run}) superseded by ${h.line}, which ${h.passes.length ? `passed on ${shorts(h.passes)}` : 'has not passed'}`, unreadable: `has a run (${h.run}) whose record cannot be read`,
+    withdrawn: `is a build run ${h.run} passed on and left, whose pass the record has since withdrawn (${(h.withdrawn ?? []).slice(0, 2).join('; ')})${h.passes.length ? `; that line passed on ${shorts(h.passes)}, not on it` : ''}` }[h.kind];
   return `${where} ${why}`;
 };
 const heldDetails = (h) => ({ ancestor: h.commit, held: h.held, run: h.run, line: h.line, how: h.how, held_as: h.kind, passed_on: h.passed_on, passes: h.passes });
@@ -116,7 +119,7 @@ function startChecks(ctx, scan, policy, commit, { supersedes = null, trivial = f
     // a run is superseded by a run of the same change — its commit, the same tree (never an old state it recreated), or
     // the same patch — never another's (delta NEW-3, delta-5 P-2)
     const pc = prior.change.build.commit; f.patches([pc]);
-    if (!f.sameCode(commit, pc) && !(facts.patch && f.patch(pc) === facts.patch)) throw new StudioError('E_SCHEMA', `${prior.id} reviews ${pc.slice(0, 8)}, not ${commit.slice(0, 8)}: a run is superseded by a run of the same commit (or of one with the same tree or patch: an amend, a rebase); a fix goes through team.build.update`);
+    if (!f.sameCode(commit, pc, basesOf(prior).get(pc)) && !(facts.patch && f.patch(pc) === facts.patch)) throw new StudioError('E_SCHEMA', `${prior.id} reviews ${pc.slice(0, 8)}, not ${commit.slice(0, 8)}: a run is superseded by a run of the same commit (or of one with the same tree or patch: an amend, a rebase); a fix goes through team.build.update`);
   }
   const sameErr = sameChangeRefusal(commit, same, policy, prior); if (sameErr) throw sameErr;
   const taken = prior ? [prior.id, ...same.map((o) => o.id).filter((o) => o !== prior.id)] : [];
@@ -174,13 +177,28 @@ function remediesFor(ctx, scan, policy, h, commit, caller, f) {
   for (const p of [...h.passes].reverse().slice(0, 2)) if (clean(p)) out.push({ remedy: 'build_on', commit: p, why: 'passed' });
   const below = f.ancestry(commit).graph.get(h.commit)?.parents[0] ?? null;
   if (below && !out.some((m) => m.commit === below) && clean(below)) out.push({ remedy: 'build_on', commit: below, why: 'below' });
+  // wait: the line's run is unfinished on a build the commit descends from, and once it passes there nothing of that line
+  // is held in the commit's ancestry any more (checked by the same rule with that build counted as passed: delta-6 Q-6)
   const cur = y.r.change.build.commit;
-  if (y.r.integrity === 'journal' && gateState(y.r, policy).state !== 'pass' && f.ancestry(commit).graph.has(cur)) out.push({ remedy: 'wait', run: y.id, author: y.r.author?.id ?? null });
+  if (y.r.integrity === 'journal' && gateState(y.r, policy).state !== 'pass' && f.ancestry(commit).graph.has(cur)
+    && accepted(() => { if (heldAncestor(repo, scan, policy, commit, { facts: f, assume: { line: y.id, passes: [cur] }, line: y.id })) throw new Error('held after the pass'); })) out.push({ remedy: 'wait', run: y.id, author: y.r.author?.id ?? null });
   return out;
 }
 
 /** A count carried from an older record: a non-negative integer, else nothing (a forged legacy record could hold anything: delta-4 N-7). */
 const count = (n) => (Number.isInteger(n) && n > 0 ? n : 0);
+
+/**
+ * Who else built a commit of the run's change (store.othersOf: a refused start of it, another run's build that is it or a
+ * copy of it; delta-6 Q-2, Q-3), read before the run's lock is taken. The function it returns is called under the lock
+ * with the record as it is then: it answers for the build it was computed for, or `E_REVISION` (the run moved meanwhile:
+ * try again).
+ */
+function othersFor(ctx, run) {
+  const home = homeOf(ctx); const pre = readRun(home, run); const build = pre.change.build.commit;
+  const others = othersOf(repoOf(ctx), home, pre);
+  return (r) => { if (r.change.build.commit !== build) throw new StudioError('E_REVISION', `${run} moved to ${short(r.change.build.commit)} while this was checked: try again`); return others; };
+}
 
 export function register(reg) {
   const common = { capability: 'team', session: 'none', errors: ['E_SCHEMA', 'E_PATH', 'E_UNSUPPORTED', 'E_CHECK_FAILED', 'E_REVISION'] };
@@ -223,7 +241,16 @@ export function register(reg) {
     examples: [{ input: { task: { title: 'Dash cooldown', requirements: 'The dash cooldown is 30 ticks at every speed.' }, change: { commit: 'HEAD', paths: ['gamo-studio/reference/sandbox/scripts/player.gd'], kinds: ['code'], risk: 'medium' }, author: { kind: 'agent', id: 'builder-session', context: 'ctx-builder' } } }],
   }, (inp, ctx) => {
     const home = homeOf(ctx); const repo = repoOf(ctx);
-    const policy = loadPolicy(); const commit = commitOf(ctx, inp.change.commit); const x = examine(ctx, inp.change, commit, policy);
+    const policy = loadPolicy(); const commit = commitOf(ctx, inp.change.commit);
+    // a refused start is still the author saying it built this commit: recorded, so it is not independent for a run that
+    // later takes the commit in (store.othersOf; delta-6 Q-2). A busy lock (E_REVISION) is a retry, not a refusal.
+    try { return startRun(ctx, inp, home, repo, policy, commit); } catch (e) {
+      if (['E_SCHEMA', 'E_CHECK_FAILED', 'E_PERMISSION'].includes(e?.code)) recordClaim(home, { commit, author: { kind: inp.author.kind, id: inp.author.id, context: inp.author.context }, at: new Date().toISOString(), refused: e.code });
+      throw e;
+    }
+  });
+  function startRun(ctx, inp, home, repo, policy, commit) {
+    const x = examine(ctx, inp.change, commit, policy);
     const sel = selectRoles(roleDocs(), { ...inp.change, paths: x.paths, risk: x.risk.risk }, policy);
     // one decision at a time about which runs review which commits: the checks and the new record under the home's start lock (delta NEW-5, R-2)
     return withStartLock(home, () => {
@@ -264,7 +291,7 @@ export function register(reg) {
     writeRun(home, r);
     return { run: r.id, roles: r.roles, trivial: r.trivial, why: sel.why, gate: gateState(r, policy), actual_paths: x.actual, undeclared_paths: x.undeclared, risk: x.risk, carried: carried.map((d) => d.id), superseded: taken };
     });
-  });
+  }
 
   reg.register({ ...common, id: 'team.packet', version: '1.0.0', stateful: true, summary: 'A role\'s handoff packet for a run: only what the role sees (an independent role never gets the author\'s notes), with an assignment token its review must quote',
     side_effect: 'control', timeout_ms: 10000, idempotent: false, input: obj({ run: RUN, role: ROLE }, ['run', 'role']),
@@ -294,8 +321,9 @@ export function register(reg) {
     examples: [{ input: { run: 'team-20261216t000000-abcdef', role: 'gameplay-qa', assignment: 'asg-0123456789ab', reviewer: { kind: 'agent', id: 'qa-agent', context: 'ctx-qa' }, commit: 'abcdef0', verdict: 'pass', commands_run: ['gstudio scenario.run --id completion'] } }],
   }, (inp, ctx) => {
     const role = roleOf(roleDocs(), inp.role); const policy = loadPolicy(); const commit = commitOf(ctx, inp.commit);
+    const others = role?.independent ? othersFor(ctx, inp.run) : () => [];
     return updateRun(homeOf(ctx), inp.run, (r) => {
-    const problems = reviewProblems(inp, r, role, policy);
+    const problems = reviewProblems(inp, r, role, policy, others(r));
     if (role?.independent) {
       // the token is this role's, for this commit, and unused (review L-2, M-4)
       const issued = (r.assignments[inp.role] ?? []).find((a) => a.token === inp.assignment);
@@ -365,10 +393,11 @@ export function register(reg) {
     examples: [{ input: { run: 'team-20261216t000000-abcdef', defect: 'D1', status: 'verified', by: { kind: 'agent', id: 'qa-agent', context: 'ctx-qa' }, commit: 'abcdef0', evidence: 'the cooldown scenario passes again on the fix' } }],
   }, (inp, ctx) => {
     const commit = inp.commit ? commitOf(ctx, inp.commit) : null;
+    const others = inp.status === 'fixed' ? () => [] : othersFor(ctx, inp.run);
     return updateRun(homeOf(ctx), inp.run, (r) => {
       const d = r.defects.find((x) => x.id === inp.defect);
       if (!d) throw new StudioError('E_PATH', `no defect ${inp.defect} in run ${r.id}`);
-      const problems = defectUpdateProblems(inp, r, d);
+      const problems = defectUpdateProblems(inp, r, d, others(r));
       if (inp.status === 'verified' && commit !== r.change.build.commit) problems.push({ code: 'stale', detail: `a fix is verified on the commit under review (${r.change.build.commit})` });
       if (inp.status === 'fixed' && !commit) problems.push({ code: 'no_commit', detail: 'a fix names the commit that fixes it' });
       if (problems.length) throw new StudioError(problems.some((p) => p.code === 'self_review') ? 'E_PERMISSION' : 'E_SCHEMA', `update refused: ${problems.map((p) => p.detail).join('; ')}`, { problems });
@@ -393,8 +422,9 @@ export function register(reg) {
     const role = roleOf(roleDocs(), inp.role); if (!role) throw new StudioError('E_PATH', `no role ${inp.role}`);
     if (inp.as_role !== role.escalates_to && inp.as_role !== 'owner') throw new StudioError('E_PERMISSION', `${inp.role} escalates to ${role.escalates_to}, not ${inp.as_role}`);
     if (inp.as_role === 'owner' && inp.by.kind !== 'human') throw new StudioError('E_PERMISSION', 'the owner is a person: an agent decides as the role\'s escalates_to, not as the owner (delta NEW-10)');
+    const others = othersFor(ctx, inp.run);
     return updateRun(homeOf(ctx), inp.run, (r) => {
-      if (isAuthorOf(inp.by, r)) throw new StudioError('E_PERMISSION', 'the author cannot decide an escalation of its own change (a developer cannot approve its own gate)');
+      if (isAuthorOf(inp.by, r, others(r))) throw new StudioError('E_PERMISSION', 'the author cannot decide an escalation of its own change (a developer cannot approve its own gate)');
       if (!r.roles.some((x) => x.role === inp.role)) throw new StudioError('E_SCHEMA', `role ${inp.role} was not selected for run ${r.id}`);
       // a decision that could never take effect is refused, not recorded (delta-3 R-10)
       const maxGrants = loadPolicy().budgets?.max_extra_attempts_per_role ?? 2;
@@ -420,36 +450,43 @@ export function register(reg) {
     const blocking = new Set((policy.severities ?? []).filter((x) => x.blocks_gate).map((x) => x.id));
     const row = (x) => {
       if (x.error) return { run: x.id, error: x.error.message, commits: x.commits };
-      const g = gateState(x.r, policy).state; const succ = successorIn(byId, x);
+      const g = gateState(x.r, policy).state; const succ = successorIn(byId, x); const W = withdrawnOf(x.r, policy);
       return { run: x.id, task: x.r.task?.title ?? null, commit: x.r.change.build.commit, builds: x.r.builds.map((b) => b.commit), gate: g, passed_on: g === 'pass' ? x.r.change.build.commit : null, passed_builds: passesOf(x.r, policy),
+        ...(W.size ? { withdrawn_passes: [...W.keys()] } : {}),
         superseded_by: succ ? succ.id : null, ...(x.r.superseded_by && !succ ? { superseded_mark: x.r.superseded_by } : {}), supersedes: x.r.supersedes ?? null, integrity: x.r.integrity };
     };
     if (!want) return { runs: scan.map(row) };
     // of a commit: the runs with a build that is it, has its tree (an amend, or that snapshot elsewhere — never an older
-    // state the build recreated: store.factsOf sameCode), or makes its change
+    // state the build recreated, at or below its base: store.factsOf sameCode, delta-6 Q-4), or makes its change
     // (its patch, as team.run.start matches: delta-4 N-2), and every run that cannot be read and may be one of them —
     // never hidden for being unreadable (delta-3 R-2). Each says which build matched and that build's own state (delta-4
-    // N-1): a run's gate is its current build's; an earlier build passed only where the run was moved off it while
-    // passing (delta-5 P-2), else it is `fail` where a review of it failed or a blocking defect was found on it, or
-    // `unmet`. A commit matched only by patch is another tree, which nobody reviewed: `build: copy`, and its gate is
-    // `fail` where the build it copies failed, else `unmet` — never `pass` (delta-5 P-4).
+    // N-1): a run's gate is its current build's. Of an earlier build: `fail` first, where the run passed on it and left it
+    // but the record has since withdrawn that pass (a later failing review of it, a blocking defect on it, a fix it
+    // relied on reopened: delta-6 Q-1); `pass` where the run passed on it and left it (delta-5 P-2); else `fail` where a
+    // review of it failed or a blocking defect was found on it, or `unmet`. A pass vouches for a build — a change from
+    // its base, with the roles its diff selected — so only the build itself or an amend of it (the same tree on the same
+    // parent tree) gets that build's state: a commit with the same patch (delta-5 P-4) or the same tree on another parent
+    // (another diff, which nobody reviewed: delta-6 Q-5) is `build: copy`, its gate `fail` where the build it copies
+    // failed, else `unmet` — never `pass`.
     const f = factsOf(repoOf(ctx), knownFacts(scan)); const all = scan.flatMap((x) => x.commits ?? []);
     f.trees([want, ...all]); const same = f.samePatch([want], all);
-    const how = (c) => (c === want ? 'commit' : f.sameCode(want, c) ? 'tree' : same.has(c) ? 'patch' : null);
-    const RANK = { commit: 0, tree: 1, patch: 2 };
+    // 0 the commit, 1 an amend of it, 2 its tree elsewhere, 3 its patch
+    const rank = (c, bases) => (c === want ? 0 : f.amend(want, c) ? 1 : f.sameCode(want, c, bases ? bases.get(c) : undefined) ? 2 : same.has(c) ? 3 : null);
+    const HOW = ['commit', 'tree', 'tree', 'patch'];
     const out = [];
     for (const x of scan) {
       if (!x.commits) { out.push({ ...row(x), matched_by: 'unknown' }); continue; }
-      let best = null;
-      for (const c of x.commits) { const m = how(c); if (m && (!best || RANK[m] < RANK[best.how])) best = { how: m, build: c }; }
+      const bases = x.r ? basesOf(x.r) : null; let best = null;
+      for (const c of x.commits) { const m = rank(c, bases); if (m !== null && (!best || m < best.rank)) best = { rank: m, build: c }; }
       if (!best) continue;
-      if (x.error) { out.push({ ...row(x), matched_by: best.how, matched_build: best.build }); continue; }
-      const cur = x.r.change.build.commit; const curHow = how(cur);
-      if (curHow === 'commit' || curHow === 'tree') best = { how: curHow, build: cur };   // the same code as the current build: the run's gate is its gate
-      const base = row(x); const current = best.build === cur; const copy = best.how === 'patch';
+      if (x.error) { out.push({ ...row(x), matched_by: HOW[best.rank], matched_build: best.build }); continue; }
+      const cur = x.r.change.build.commit; const curRank = rank(cur, bases);
+      if (curRank !== null && curRank <= 1) best = { rank: curRank, build: cur };   // the current build itself, or an amend of it: the run's gate is its gate
+      const base = row(x); const current = best.build === cur; const copy = best.rank >= 2;
       const failed = (x.r.reviews ?? []).some((v) => v.commit === best.build && v.verdict === 'fail') || (x.r.defects ?? []).some((d) => d.found_on === best.build && blocking.has(d.severity)) || (current && base.gate === 'fail');
-      const gate = copy ? (failed ? 'fail' : 'unmet') : current ? base.gate : base.passed_builds.includes(best.build) ? 'pass' : failed ? 'fail' : 'unmet';
-      out.push({ ...base, matched_by: best.how, matched_build: best.build, build: copy ? 'copy' : current ? 'current' : 'earlier', ...(copy ? { copy_of: current ? 'current' : 'earlier' } : {}), run_gate: base.gate, gate });
+      const withdrawn = withdrawnOf(x.r, policy).get(best.build) ?? null;
+      const gate = copy ? (failed || withdrawn?.some((w) => w.fail) ? 'fail' : 'unmet') : current ? base.gate : withdrawn ? (withdrawn.some((w) => w.fail) ? 'fail' : 'unmet') : base.passed_builds.includes(best.build) ? 'pass' : failed ? 'fail' : 'unmet';
+      out.push({ ...base, matched_by: HOW[best.rank], matched_build: best.build, build: copy ? 'copy' : current ? 'current' : 'earlier', ...(copy ? { copy_of: current ? 'current' : 'earlier' } : {}), ...(withdrawn ? { withdrawn: withdrawn.map((w) => w.detail) } : {}), run_gate: base.gate, gate });
     }
     return { runs: out };
   });
