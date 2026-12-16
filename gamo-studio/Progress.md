@@ -3,6 +3,30 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 24 — Editor modules: data families, assets, animation, world, audio and QA evidence (#220) — 2026-12-16
+
+- Built (normative `architecture/EDITOR.md` §5; `src/editor/app/modules.js`): schema-driven editors over the game's
+  data, and views over its assets, animation, world, audio and QA evidence, through the registry only.
+  - The data loop is edit → preview (`content.plan`) → apply (revision and reason) → undo → history (audit).
+  - Invalid data is refused at preview, and by the CLI; unsaved edits are kept per module and can be discarded.
+  - Assets: import, slice, validate (per-cell verdicts), pack, a sprite drawn by the engine and measured, provenance.
+  - Animation: a draft from the data, define, the timeline (ticks, anchors, chest, grip, measured feet), validate,
+    observed in the engine.
+  - World: entities over the runtime's frame, with the data's collision rectangles.
+  - Evidence viewer: N consecutive ticks, stepped and captured, with tick, frame id and hash.
+- Gaps, each stated in its module and in EDITOR.md §5:
+  - upgrades, talents, robots, production, audio buses and FX timing: not declared by the reference, so nothing to
+    edit;
+  - no drag-and-drop on the world overlay, no asset upload, no visual grip picker, no scenario or QA button (the
+    console does it).
+- Verified:
+  - unit editor24 2/2;
+  - browser acceptance 43/43 on the actual reference (`~/Workspace/gamo-studio-artifacts/step24/e2e-12/`, with
+    `assets.png`, `animation.png`, `evidence.png`): an engine-visible change per supported family, undone byte for
+    byte; per-cell rejection; the engine drawing a packed sprite; a clip observed tick by tick; 10 consecutive
+    frames; no overlap or clipping at 1400×900 and 1280×800.
+- Next: the independent review.
+
 ## Step 23 — The Web Editor shell (#219) — 2026-12-16
 
 - Built (`2683f11d`, corrections after the independent review; normative `architecture/EDITOR.md`):

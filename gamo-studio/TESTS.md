@@ -550,5 +550,19 @@ Normative: `architecture/EDITOR.md`.
 | integration T-PARITY-CLI-EDITOR | On the actual reference runtime: the same program through CLI and editor gives the same state; one read gives the same envelope; an invalid call gets the same refusal; the shown CLI run by a shell gives the editor's envelope | the two front ends diverge |
 | acceptance editor-e2e (Chromium, 40 checks) | The real runtime from the GUI, a real frame, GUI and CLI with the same tick and state both ways, Resume and Pause seen by the CLI, the shown CLI run by a shell, Capture logged, one log, cross-session writes refused by every route, the read-only editor, markup as text, keyboard tabs, 390 px, offline and recovery, no console error | — |
 
+## Step 24 — Editor modules
+
+Run:
+- `node --test tests/unit/editor24.test.mjs`
+- the browser acceptance: `node tools/acceptance/editor-modules-e2e.mjs <out>`
+
+Normative: `architecture/EDITOR.md` §5.
+
+| Test | Protects | Fails when |
+|---|---|---|
+| unit T-EDITOR-MODULES-COMMANDS | Every command the page calls or labels is in the registry; every non-read one is classified by the editor policy; the modules use the commands of their families | a GUI-only operation appears, or a module calls something the policy does not know |
+| unit T-EDITOR-MODULES-NO-OWN-IO | The modules reach nothing but the editor's API (no fetch, storage or socket of their own); no inline style attribute anywhere in the page | the page grows its own I/O, or a CSP violation appears |
+| acceptance editor-modules-e2e (Chromium, actual reference, 43 checks) | Per supported family, the edit is previewed, applied, seen by the engine or by legal play and by the CLI, then undone byte for byte: abilities (walk distance), world (coin position), UI (the label's pixels), economy (coin value in play). Also checked: a CLI change shown by the module; invalid data refused at preview and by the CLI, and discarded; undeclared families said; assets (provenance, per-cell rejection, the engine drawing a packed sprite); animation (a draft from the data, timeline, validate, observed in the engine); a 10-tick evidence viewer; no overlap or clipping at 1400×900 and 1280×800; no console error | — |
+
 ## Not yet built
-Steps 24 onward. See `architecture/ROADMAP.md`.
+Steps 25 onward. See `architecture/ROADMAP.md`.

@@ -73,7 +73,13 @@
     <div data-pane="events" role="tabpanel" id="pane-events" aria-labelledby="tab-events" hidden><button id="reload-events" data-command="events.tail">Reload</button><ol id="events" class="list"></ol></div>
     <div data-pane="jobs" role="tabpanel" id="pane-jobs" aria-labelledby="tab-jobs" hidden><button id="reload-jobs" data-command="job.list">Reload</button><pre id="jobs" class="tree" tabindex="0"></pre></div>
   </section>
+  <section class="panel wide" aria-labelledby="h-modules">
+    <h2 id="h-modules">Modules <span class="dim">— the game's data, assets, animation, world, audio and QA, through the same commands</span></h2>
+    <div class="tabs" id="mod-tabs" role="tablist" aria-label="modules"></div>
+    <div id="mod-body" role="tabpanel" aria-live="polite"><p class="dim">Pick a module.</p></div>
+  </section>
 </main>
 <script src="/app.js"></script>
+<script src="/modules.js"></script>
 </body>
 </html>

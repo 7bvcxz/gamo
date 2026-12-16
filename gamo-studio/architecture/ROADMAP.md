@@ -43,7 +43,7 @@ Phases: **A** design · **B** foundation (workspace, registry, gateway, CLI, SDK
 | 21 | [#217](https://github.com/7bvcxz/gamo/issues/217) | Quality Gate, Regression, Performance, Audio and Defect Lifecycle | F | 14, 16, 18–20 | open (built `76072ca6`; acceptance met; review met after corrections, applied in `fbb808a4`; the corrected gate passed 18/18 again; closing with its report) |
 | 22 | [#218](https://github.com/7bvcxz/gamo/issues/218) | Gameplay QA, Autonomous Legal Play and Balance Studio | F | 17–21 | open (built `75adbc2a`; acceptance run; independent review pending) |
 | 23 | [#219](https://github.com/7bvcxz/gamo/issues/219) | Web Editor Shell - Command Parity and Actual Runtime Preview | G | 05–07, 11, 14, 17–18, 21 | open (built `2683f11d`; review not met, 12 findings corrected; re-review pending) |
-| 24 | [#220](https://github.com/7bvcxz/gamo/issues/220) | Editor Modules - Assets, Animation, World, Tools, Balance, Audio and FX | G | 15–18, 22–23 | open (in progress) |
+| 24 | [#220](https://github.com/7bvcxz/gamo/issues/220) | Editor Modules - Assets, Animation, World, Tools, Balance, Audio and FX | G | 15–18, 22–23 | open (built; acceptance 43/43; independent review pending) |
 | 25 | [#221](https://github.com/7bvcxz/gamo/issues/221) | MCP Adapter, Automation Contracts and Agent Developer Experience | G | 04–06, 20–24 | open |
 | 26 | [#222](https://github.com/7bvcxz/gamo/issues/222) | Build, CI, Release Gates and Standalone Game Compatibility | G | 03–07, 19–21, 25 | open |
 | 27 | [#223](https://github.com/7bvcxz/gamo/issues/223) | Quadrillion Corn Pilot - Baseline, Adapter and Command Coverage | H | 00, 07–26 + Corn blockers | open |

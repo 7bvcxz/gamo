@@ -104,9 +104,41 @@ roles, and a single-column layout under 900 px.
 - The unit tests (`tests/unit/editor23.test.mjs`, with a stand-in daemon) caught 17 of 17 mutations of the gates,
   the policy, the logs and the frame read (`step23/delta-mutations.txt`).
 
-## 5. Not done, stated
+## 5. The modules (Step 24)
 
-- Editor modules (assets, animation, world, balance, audio, FX) are Step 24.
+The Modules panel edits and inspects the game's own data, assets, animation, world, audio and QA evidence. It reuses
+the commands of Steps 14–22: nothing in it writes a file or simulates the game. Every read and every change is a
+registry command (shown with its CLI) and goes through the same policy as any other call. Code:
+`src/editor/app/modules.js`.
+
+**Data families** are drawn from the game's schema (`content.schema`): every field with its role, unit and bounds,
+made concrete for the data as it is (one row per coin, per block…).
+
+The editing loop is **edit → Preview** (`content.plan`: the diff and the problems; nothing written) **→ Apply**
+(`content.apply`, with the revision read and a reason) **→ Undo** (`content.revert`) **→ History** (`content.history`,
+the audit).
+- Apply stays disabled until a preview passes. Invalid data is refused at preview, and by the same command if sent
+  from the CLI.
+- Unsaved edits are kept per module and can be discarded.
+- The data is read again whenever a module opens, so a change made by the CLI is what it shows.
+
+| Family | What the reference supports | Proven in the acceptance | Partial or not applicable |
+|---|---|---|---|
+| Tools and abilities | the player's speeds, dash ticks, cooldown | speed 180→240: the engine walks 120 px in 30 ticks instead of 90; undo restores the bytes | — |
+| Economy | coin value, wallet size, exit prices | a coin worth 2 is worth 2 in legal play (`play.run`), 1 again after undo | upgrades, talents, robots and production: **not declared by this game**, said in the module |
+| World, entities, collision | coin, block and exit positions and rectangles; entities (`entity.list`) drawn over the runtime's own frame with the data's collision rectangles | a coin moved to (120, 300) stands there in the engine; a block leaving the area is refused | positions are edited in the table: **no drag-and-drop on the overlay**. Entities are drawn as markers at their position, not their engine shapes |
+| UI and localization | the strings file | the DASH button relabelled: the engine draws it differently, and identically again after undo | one locale in the reference; **no layout editor** |
+| Assets | `asset.import`/`slice`/`validate`/`pack`/`preview`, provenance from `asset.list`, the images the data names (`asset.inspect`) | cells that touch are rejected with the reason per cell; a packed sprite drawn by the engine lands where and as large as the spec says | files are named by path (in the repository or the Studio home): **no upload**. `asset.export` from the console |
+| Animation | `animation.define` (a draft from the data), the timeline (frames along their ticks, anchors, chest, grip, measured feet), `animation.validate`, `animation.observe` in the engine | the landmark's clip defined from the data, observed in the engine tick by tick: frame, pixels and place match | chest and grip are written in the definition: **no visual point picker**. Directions are the art's facing plus its mirror (the Studio's rule) |
+| Audio and FX | the game's sound events at their ticks, and the QA runs that hold the audio checks | — | buses, volumes and FX timing: **not declared by this game's data, so nothing to edit**. Listening is not measured |
+| Scenarios, QA and evidence | the scenarios (`scenario.list`) and QA runs (`qa.report`); the **evidence viewer**: N consecutive ticks, each stepped one tick and captured (`time.step`, `capture.screenshot`, `artifact.get` with the hash), with tick, frame id and hash, stepped through | 10 consecutive ticks, 10 distinct pictures of the runtime | running a scenario or a suite is from the console (`scenario.run`, `qa.run`), **not a button** |
+| All data | a generic schema inspector over every field the families above do not show | — | — |
+
+The acceptance is `tools/acceptance/editor-modules-e2e.mjs`, 43 checks (see `TESTS.md`). It also checks that no
+section overlaps another or clips a control at 1400×900 and 1280×800, and that there is no console error.
+
+## 6. Not done, stated
+
 - The ownership rule lives in the editor, not in the gateway: a second front end (MCP, Step 25) must apply the same
   policy (`src/editor/policy.mjs`) or a gateway-side caller identity.
 - The preview is a captured frame refreshed each second, not a video stream. It is the runtime's own pixels, at the

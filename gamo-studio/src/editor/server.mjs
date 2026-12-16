@@ -20,7 +20,7 @@ import { insideRepository } from '../core/paths.mjs';
 import { checkCall, recordResult, privilegedFor, SESSION_ID, SCOPE_OF } from './policy.mjs';
 
 const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), 'app');
-const STATIC = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/app.css': ['app.css', 'text/css; charset=utf-8'] };
+const STATIC = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/app.css': ['app.css', 'text/css; charset=utf-8'], '/modules.js': ['modules.js', 'text/javascript; charset=utf-8'] };
 const SECURITY = { 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'", 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' };
 const MAX_BODY = 1 << 20;
 const shq = (s) => `'${String(s).replace(/'/g, "'\\''")}'`;
