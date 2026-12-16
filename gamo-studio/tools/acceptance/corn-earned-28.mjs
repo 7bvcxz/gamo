@@ -60,6 +60,9 @@ const tick = (sid) => Number(ts(sid)?.tick ?? NaN);
 const ledger = (sid) => { const e = st(sid, 'economy'); return e && { money_cents: e.money_cents, sold: e.sold, carried: e.carried, sale_count: e.sale_count, levels: e.levels, tools: e.owned_tools, area: st(sid, 'area'), robots: st(sid, 'robots')?.count, frontier: st(sid, 'frontier'), golden: st(sid, 'golden'), talents: st(sid, 'talents') }; };
 const pidOf = (sid) => cli('session.get', { session: sid }).result?.pid ?? null;
 const childPids = (pid) => { try { return fs.readFileSync(`/proc/${pid}/task/${pid}/children`, 'utf8').trim().split(/\s+/).filter(Boolean).map(Number).flatMap((c) => [c, ...childPids(c)]); } catch { return []; } };
+// schedule holds in batches small enough for one command-line argument (Linux caps one at 128 KiB: a 2,000-hold batch
+// was refused by the OS before the CLI ran, and silently — the first dev run lost every hold); every batch must be accepted
+const schedule = (sid, inputs) => { let n = 0; const bad = []; for (let k = 0; k < inputs.length; k += 400) { const r = cli('input.batch', { session: sid, inputs: inputs.slice(k, k + 400) }); if (r.ok) n += r.result.accepted; else bad.push({ at: k, error: r.error }); } return { accepted: n, of: inputs.length, refused: bad.slice(0, 3) }; };
 const rss = (pid) => { let t = 0; for (const p of [pid, ...childPids(pid)]) { try { t += Number(fs.readFileSync(`/proc/${p}/status`, 'utf8').match(/^VmRSS:\s+(\d+) kB/m)?.[1] ?? 0) / 1024; } catch {} } return Math.round(t); };
 
 // ---- the route: generated from the committed game and generator, in a copy, with scratch XDG folders
@@ -130,7 +133,8 @@ try {
       if (label !== 'step') cli('time.set', { session: sid, mode: 'engine-fixed-step', speed: label.replace('x', '') });
       const rs = cli('replay.record.start', { session: sid, name: `earned-${label}`, every: 1, overwrite: true });
       const ins = earnedIns.map((i) => ({ action: i.action, kind: 'hold', hold_ticks: i.hold_ticks, tick: String(i.tick) }));
-      for (let k = 0; k < ins.length; k += 2000) cli('input.batch', { session: sid, inputs: ins.slice(k, k + 2000) });
+      const sched = schedule(sid, ins);
+      if (sched.accepted !== ins.length) { check(`G. the ${label} session takes every hold of the earned route`, false, sched); stop(sid); continue; }
       const stops = [...new Set([...earnedCmds.map((c) => c.tick), ...CK])].sort((a, b) => a - b);
       const at = {}; const pid = pidOf(sid); const p0 = procStats(pid); const c0 = ts(sid); const w0 = Date.now();
       const answers = runProgram(sid, earnedCmds, stops, (T) => { if (CK.includes(T)) at[T] = { hash: hash(sid), ledger: ledger(sid), clock: (({ tick: t, game_clock: g, clock_mismatches: m, hidden_ticks: h }) => ({ tick: t, game_clock: g, mismatches: m, hidden: h }))(ts(sid) ?? {}), rss_mb: rss(pid), load: load() }; });
@@ -139,7 +143,7 @@ try {
       const end = cli('snapshot.save', { session: sid, name: `earned-end-${label}`, overwrite: true });
       const g = cli('state.get', { session: sid, select: 'game' }).result?.state?.value ?? null; const v = cli('session.verdict', { session: sid }).result ?? null;
       const runMs = c1 && c0 ? Number(c1.wall.running_ms) - Number(c0.wall.running_ms) : null;
-      G[label] = { session: sid, record_start: rs.ok ? rs.result.start : rs.error, record: rec.result ?? rec.error, answers, at, end_snapshot: end.result ? { tick: end.result.tick, state_hash: end.result.state_hash } : end.error,
+      G[label] = { session: sid, holds: sched, record_start: rs.ok ? rs.result.start : rs.error, record: rec.result ?? rec.error, answers, at, end_snapshot: end.result ? { tick: end.result.tick, state_hash: end.result.state_hash } : end.error,
         clock: c1 && { tick: c1.tick, game_clock: c1.game_clock, mismatches: c1.clock_mismatches, hidden: c1.hidden_ticks, rebases: c1.rebases, effective_speed_session: c1.effective_speed_session },
         effective_over_running: runMs ? Number((EARNED_END / (runMs / 1000) / 30).toFixed(3)) : null, running_s: runMs ? runMs / 1000 : null, wall_s: wall, stops: stops.length,
         cpu_ms: p1 && p0 ? Math.round(p1.cpu_ms - p0.cpu_ms) : null, peak_rss_mb: p1?.peak_rss_mb ?? null, dropped: g?.dropped_ticks, verdict: v && { verdict: v.verdict, reasons: v.reasons, rebases: v.rebases }, load: load() };
@@ -177,7 +181,7 @@ try {
     const sid = G.sid20; const pid = pidOf(sid);
     const H = { from_tick: EARNED_END, to_tick: R.end, holds: endIns.length, cards: endCmds.length };
     const ins = endIns.map((i) => ({ action: i.action, kind: 'hold', hold_ticks: i.hold_ticks, tick: String(i.tick) }));
-    for (let k = 0; k < ins.length; k += 2000) cli('input.batch', { session: sid, inputs: ins.slice(k, k + 2000) });
+    H.holds_scheduled = schedule(sid, ins);
     const genT = Object.keys(R.hashes).map(Number).filter((t) => t > EARNED_END);
     // stops: the cards' ticks, the generator's hashes, and a sample at least every 18,000 ticks (30 s at 20x)
     const samplesT = []; for (let t = EARNED_END + 18000; t < R.end; t += 18000) samplesT.push(t);
@@ -200,7 +204,7 @@ try {
     H.answers_not_done = answers.filter((a) => a.done !== true || a.error || a.advance_error).slice(0, 10); H.samples = samples;
     results.endgame = H; loadLog('H end');
     check(`H. the aggregate endgame at 20x, continued from the earned run (nothing set): ${H.result.ticks} ticks (${H.result.game_hours} game hours) to the world's completion (frontier.complete ${H.economy?.frontier?.complete}), every card taken (${answers.filter((a) => a.done === true).length}/${endCmds.length}), the generator's state hash matched at ${H.generator.length} ticks including the end`,
-      H.economy?.frontier?.complete === true && answers.every((a) => a.done === true && !a.error && !a.advance_error) && H.generator.length > 0 && H.generator.every((x) => x.session === x.generator) && Number(c1.tick) === R.end, { generator: H.generator.filter((x) => x.session !== x.generator).slice(0, 3), not_done: H.answers_not_done, economy: H.economy });
+      H.holds_scheduled.accepted === endIns.length && H.economy?.frontier?.complete === true && answers.every((a) => a.done === true && !a.error && !a.advance_error) && H.generator.length > 0 && H.generator.every((x) => x.session === x.generator) && Number(c1.tick) === R.end, { generator: H.generator.filter((x) => x.session !== x.generator).slice(0, 3), not_done: H.answers_not_done, economy: H.economy });
     check(`H. the endgame's clock: no tick dropped by the game, none hidden, no mismatch, verdict PASS`, H.result.dropped === 0 && H.result.mismatches === 0 && H.result.hidden === 0 && H.result.verdict?.verdict === 'PASS', H.result);
     check(`H. (measured) the endgame held 20x while running: ${H.result.effective_over_running}x over ${H.result.running_s} s of running time (${H.result.effective_over_wall}x over ${H.result.wall_s} s of wall time with ${stops.length} stops), CPU ${H.result.cpu_pct_over_wall} % of a core, peak ${H.result.peak_rss_mb} MB (load ${H.result.load_end})`, H.result.effective_over_running >= 19, { result: H.result, samples: samples.slice(-3) });
     stop(sid);
