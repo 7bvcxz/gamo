@@ -15,6 +15,7 @@ import { staticConformance, efsOptions } from '../../src/workspace/conformance.m
 import { efsLint, physicsUses, functions } from '../../src/workspace/gdscan.mjs';
 import { discover } from '../../src/workspace/discover.mjs';
 import { loadManifests } from '../../src/gateway/compose.mjs';
+import { backdropBox } from '../../src/core/animation.mjs';
 import { STUDIO_ROOT, REPO_ROOT } from '../../src/core/paths.mjs';
 
 const GAME = path.join(REPO_ROOT, 'quadrillion-corn');
@@ -103,4 +104,19 @@ test('T-CORN-MANIFEST-28: the manifest contract takes file:Class.function and th
   assert.match(bad((x) => { x.clock_seam.where = 'scripts/Main.gd:_process'; }) ?? '', /clock_seam/);
   assert.match(bad((x) => { x.clock_seam.reason = 'short'; }) ?? '', /clock_seam/);
   assert.match(bad((x) => { x.clock_domains[0].where = 'scripts/Main.gd:a..b'; }) ?? '', /clock_domains/);
+});
+
+test('T-ANIM-BACKDROP-STRETCH: animation.capture measures only the pixels its backdrop covers whole — at Corn\'s 4/3 stretch the edge rows are the game\'s', () => {
+  // corn-pilot-e2e e2e-1: in a step-mode Corn session at 1280x720 (a 960x540 game, 4/3) the crop's last row was the field
+  // behind the backdrop, so the body ran to the crop's bottom: residual 217 px on all 12 frames, the capture failed
+  for (const [rect, st, W, H] of [[[184, 196, 272, 325], 4 / 3, 1280, 720], [[179, 191, 271, 339], 4 / 3, 1280, 720], [[97, 13, 55, 77], 1.5, 960, 540]]) {
+    const [x, y, w, h] = backdropBox(rect, st, W, H);
+    assert.ok(x >= rect[0] * st && y >= rect[1] * st && x + w <= (rect[0] + rect[2]) * st + 1e-9 && y + h <= (rect[1] + rect[3]) * st + 1e-9, `inside the rect: ${[x, y, w, h]} for ${rect} at ${st}`);
+    assert.ok(x - 1 < rect[0] * st && y - 1 < rect[1] * st && x + w + 1 > (rect[0] + rect[2]) * st && y + h + 1 > (rect[1] + rect[3]) * st, 'and no whole pixel of it left out');
+    const old = [Math.floor(rect[1] * st), Math.ceil(rect[3] * st)];
+    assert.ok(old[0] < y || old[0] + old[1] > y + h, 'the old crop took a row the backdrop only partly covers');
+  }
+  // at an integer stretch (the reference sandbox) the box is the rect scaled, as before
+  for (const st of [1, 2]) assert.deepEqual(backdropBox([179, 191, 272, 169], st, 1280, 720), [179 * st, 191 * st, 272 * st, Math.min(169 * st, 720 - 191 * st)]);
+  assert.deepEqual(backdropBox([600, 300, 100, 100], 1, 640, 360), [600, 300, 40, 60], 'clipped to the picture');
 });

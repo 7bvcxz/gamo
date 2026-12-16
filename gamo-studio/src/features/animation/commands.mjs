@@ -17,7 +17,7 @@ import { decodePng, encodePng } from '../../core/png.mjs';
 import { crop } from '../../core/assets.mjs';
 import { describeArtifact } from '../../core/artifacts.mjs';
 import { checkBudget, contactSheet, findFfmpeg, VIDEO_CODECS } from '../../core/evidence.mjs';
-import { bodyOf, validateClip, phaseAt, columnProfile, facing, mirrorImage, drawnFrameOf } from '../../core/animation.mjs';
+import { bodyOf, validateClip, phaseAt, columnProfile, facing, mirrorImage, drawnFrameOf, backdropBox } from '../../core/animation.mjs';
 import { studioHome } from '../../workspace/home.mjs';
 
 const homeOf = (ctx) => ctx.home ?? studioHome();
@@ -194,7 +194,8 @@ export function register(reg) {
         const pr = await port.request(inp.session, 'preview.animation', { ...playArgs(c, atlasFile, tool, { ...inp, face: face ? (asked === 'left' ? 'right' : 'left') : asked }, 0, backdrop), hold: k }, { mutation: true });
         const r = pr.result ?? pr; mine.push(r.id); st = r.stretch[0];
         const sh = await shot(`reference ${k}${face ? ' turned' : ''}`); const pic = decodePng(fs.readFileSync(path.join(runDir, sh.path)));
-        if (!box) { box = [Math.max(0, Math.floor(bx * st)), Math.max(0, Math.floor(by * st)), 0, 0]; box[2] = Math.min(Math.ceil(bw * st), pic.w - box[0]); box[3] = Math.min(Math.ceil(bh * st), pic.h - box[1]); if (box[2] <= 0 || box[3] <= 0) throw new StudioError('E_SCHEMA', `the clip at ${at} is outside the ${pic.w}x${pic.h} picture`); }
+        // only the pixels the backdrop covers whole (backdropBox: at Corn's 4/3 stretch an edge row was the game's; Step 28)
+        if (!box) { box = backdropBox([bx, by, bw, bh], st, pic.w, pic.h); if (box[2] <= 0 || box[3] <= 0) throw new StudioError('E_SCHEMA', `the clip at ${at} is outside the ${pic.w}x${pic.h} picture`); }
         const cr = crop(pic, box); const rf = path.join(dir, 'references', `${face ? 'turned' : 'asked'}-${k}.png`); fs.writeFileSync(rf, encodePng(cr));
         refs.push({ frame: k, turned: face, img: cr, path: rf }); await remove();
       }

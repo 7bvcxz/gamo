@@ -9,6 +9,17 @@ import { bbox } from './assets.mjs';
 const A = (img, x, y) => img.px[(y * img.w + x) * 4 + 3];
 
 /**
+ * The screen pixels a backdrop rect (canvas units) covers whole at stretch `st`, clipped to a w×h picture: [x, y, w, h].
+ * At a fractional stretch (Corn draws 960×540 at 1280×720, 4/3) an edge pixel the rect only partly covers is blended with
+ * the game behind it, and a body measured there took that row for the feet (Step 28 part 1: 217 px on every frame). At an
+ * integer stretch it is the rect scaled.
+ */
+export function backdropBox([bx, by, bw, bh], st, w, h) {
+  const x0 = Math.max(0, Math.ceil(bx * st - 1e-9)); const y0 = Math.max(0, Math.ceil(by * st - 1e-9));
+  return [x0, y0, Math.min(w, Math.floor((bx + bw) * st + 1e-9)) - x0, Math.min(h, Math.floor((by + bh) * st + 1e-9)) - y0];
+}
+
+/**
  * The body of a frame, from its pixels: content box, height, the alpha-weighted centroid, and the feet —
  * the centre of the visible pixels in the lowest `band` share of the body (the ground contact). Cell
  * coordinates (pixel edges: the feet y is the content bottom edge).
