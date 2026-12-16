@@ -109,6 +109,15 @@ test('T-TEAM-LINE-JUDGED (delta-8 T-1): a failing or blocking record any run of 
   ok(await review(z.s, Z2, 'gameplay-qa', z.G, 'fail', [Z])); ok(await review(z.s, Z2, 'gameplay-qa', z.G, 'pass'));
   await notPassed(z.s, z.G, [z.R1, Z2], 'K10 with the role passing G again while Z is open');
 
+  // a verification on G reopened while the line's run cannot take the carry: B1 (found on F, verified on G by R1) is
+  // reopened on R1 after R2 re-reviewed and passed G itself; R2 is busy, so B1 does not reach it. R2's own record still
+  // passes G, but its line knows the fix G relied on was reopened
+  const y = await passedOnG(); const Y2 = ok(await start(y.s, y.G, { author: rm, supersedes: y.R1 })).run; await passCurrent(y.s, Y2);
+  const lock = `${y.s.file(Y2)}.lock`; fs.writeFileSync(lock, `${process.pid} ${Date.now()} held-by-the-test -`);
+  let re; try { re = ok(await y.s.call('team.defect.update', { run: y.R1, defect: 'B1', status: 'reopened', by: as('functional-qa'), evidence: 'the second dash is accepted again' })); } finally { fs.rmSync(lock, { force: true }); }
+  assert.equal(re.carried_to?.error, 'E_REVISION', 'the carry failed');
+  await notPassed(y.s, y.G, [y.R1, Y2], 'a verification on G reopened, not carried');
+
   // K10b: the author's amend (G reworded: the same tree on the same parent tree) supersedes R1 and QA fails it
   const b = await passedOnG(); b.s.g('checkout', '-q', '-b', 'amend', b.G); b.s.g('commit', '-q', '--amend', '-m', 'G: the fix (reworded)'); const G2 = b.s.g('rev-parse', 'HEAD');
   const B2 = ok(await start(b.s, G2, { supersedes: b.R1 })).run;
