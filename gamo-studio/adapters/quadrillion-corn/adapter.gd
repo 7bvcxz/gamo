@@ -37,7 +37,10 @@ class Tap extends Node:
 
 func capabilities() -> Dictionary:
 	return {"modes": ["realtime", "engine-fixed-step", "step"] if _seam else ["realtime"], "exact_step": false, "engine_fixed_step": _seam,
-		"hold_reasons": ["modal", "portrait"], "projection": true, "events": true, "event_tap": "telemetry" if (_telemetry_only or not _seam) else "seam"}
+		"hold_reasons": ["modal", "portrait"], "projection": true, "events": true, "event_tap": "telemetry" if (_telemetry_only or not _seam) else "seam",
+		# the manifest's presentation_binding (part-1 review F7): the world layer follows the tick, the HUD's flashes, notices,
+		# the key's bob and audio playback stay on the wall clock, so a frame is presentation within a tolerance, not exactly
+		"presentation_binding": "tolerance", "presentation_reason": "the HUD's wall-time consumers (450 ms card flashes, the key's bob, redraw buckets, notices) and audio playback"}
 
 func attach(scene: Node, ctx: Dictionary) -> void:
 	_mode = String(ctx.get("mode", _mode))
@@ -376,9 +379,11 @@ func command(name: String, args: Dictionary) -> Dictionary:
 			f.close()
 			_reload_pending = true
 			game.get_tree().call_deferred("reload_current_scene")
-			return {"done": true, "path": ProjectSettings.globalize_path(game.save_path), "reloading": true}
+			# the reloaded scene starts at the save's clock: a re-base the session asked for, declared (CLOCK_CONTRACT §11)
+			return {"done": true, "path": ProjectSettings.globalize_path(game.save_path), "reloading": true, "clock_rebase": "load_save"}
 		"reset":
 			# the game's own confirmed reset path (Main._reset_game), in this isolated session
 			game._reset_game()
-			return {"done": true, "reset_state": game.reset_state}
+			# a new game starts at tick 0: a re-base the session asked for, declared (CLOCK_CONTRACT §11)
+			return {"done": true, "reset_state": game.reset_state, "clock_rebase": "reset"}
 	return {"error": "E_SCHEMA", "message": "no command %s" % name}

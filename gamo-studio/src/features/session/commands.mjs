@@ -113,7 +113,7 @@ export function register(reg) {
   reg.register({ ...common, id: 'session.verdict', version: '1.0.0', summary: 'Is this session\'s clock evidence trustworthy? PASS, FAIL or NOT-MEASURED (stale or missing adapter conformance, realtime driver), with reasons',
     side_effect: 'read', timeout_ms: 10000, idempotent: true, stateful: true, session: 'required', capability: 'time', errors: ['E_SESSION', 'E_RUNTIME'],
     input: { type: 'object', additionalProperties: false, required: ['session'], properties: { session: { type: 'string', pattern: '^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$' } } },
-    output: { type: 'object', required: ['verdict', 'reasons'], properties: { verdict: { enum: ['PASS', 'FAIL', 'NOT-MEASURED'] }, reasons: { type: 'array', items: { type: 'string' } }, conformance: { type: 'string' }, mode: { type: 'string' }, tick: { type: 'string' }, presentation: { type: ['object', 'null'], description: 'whether drawn frames are presentation by construction: exact and the reasons when not' } } },
+    output: { type: 'object', required: ['verdict', 'reasons'], properties: { verdict: { enum: ['PASS', 'FAIL', 'NOT-MEASURED'] }, reasons: { type: 'array', items: { type: 'string' } }, conformance: { type: 'string' }, mode: { type: 'string' }, tick: { type: 'string' }, presentation: { type: ['object', 'null'], description: 'whether drawn frames are presentation by construction: exact and the reasons when not' }, rebases: { type: 'integer', 'x-unit': 're-bases' }, realtime_mismatches: { type: 'integer', 'x-unit': 'ticks' } } },
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef' }, cli: 'gstudio session.verdict <session>' }], cli: { positional: ['session'] },
   }, async (inp, ctx) => {
     const p = ctx.sessions; if (!p) throw new StudioError('E_SESSION', 'sessions live in the gateway daemon: start it with `gstudio daemon.start`');
@@ -134,6 +134,7 @@ export function register(reg) {
     const verdict = reasons.length ? 'NOT-MEASURED' : fail.length ? 'FAIL' : 'PASS';
     // presentation is evidence of its own: a frame is by construction only under its conditions (PRESENTATION.md §5)
     const presentation = c.presentation ? { exact: c.presentation.exact, reasons: c.presentation.reasons } : null;
-    return withMeta({ verdict, reasons: [...reasons, ...fail], conformance: v.conformance, mode, tick: c.tick, presentation }, { session: inp.session });
+    // declared re-bases (leaving realtime, a fixture load or reset) are not failures: they are reported (part-1 review F5/F6)
+    return withMeta({ verdict, reasons: [...reasons, ...fail], conformance: v.conformance, mode, tick: c.tick, presentation, rebases: c.rebases ?? 0, realtime_mismatches: c.realtime_mismatches ?? 0 }, { session: inp.session });
   });
 }

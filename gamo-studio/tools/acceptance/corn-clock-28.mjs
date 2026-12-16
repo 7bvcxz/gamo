@@ -8,7 +8,13 @@
 //    at the same ticks; the effective speed and the load are recorded. No claim of supported 10x/20x is made here. A
 //    portrait window at 20x holds: no tick in 10 s of wall time.
 // 4. realtime under Studio is still the game's own pacer (the seam off), and the player's real Corn folders are unchanged.
-// Usage: GAMO_STUDIO_TEST_TMP=<dir> node gamo-studio/tools/acceptance/corn-clock-28.mjs <out dir>
+// 5. Step 28 part 2, the part-1 review's corrections, in sessions of the committed game:
+//    - F2: the mode changed mid-session (step → realtime → step, rapid toggles, engine-fixed-step running → step, realtime →
+//      engine-fixed-step 20x → realtime → step): every Studio-clock segment exact (game Δ = tick Δ), the seam on in each;
+//    - F5: after the realtime segments the verdict is PASS (the relation re-based, their mismatches set apart);
+//    - F6: a save loaded idle and while the clock runs at 20x, and a reset: declared re-bases, no hidden tick, no jump, PASS;
+//    - F7: the verdict reports the adapter's declared tolerance (presentation exact false, adapter_tolerance).
+// Usage: GAMO_STUDIO_TEST_TMP=<dir> node gamo-studio/tools/acceptance/corn-clock-28.mjs <out dir> [--only 1,2,3,4,5]
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -18,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 
 const STUDIO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'); const REPO = path.dirname(STUDIO);
 const out = path.resolve(process.argv[2] ?? fs.mkdtempSync(path.join(os.tmpdir(), 'gs-corn-clock-'))); fs.mkdirSync(out, { recursive: true });
+const onlyArg = process.argv.indexOf('--only'); const ONLY = onlyArg > 0 ? new Set(process.argv[onlyArg + 1].split(',')) : null; const part = (n) => !ONLY || ONLY.has(String(n));
 const scratch = fs.mkdtempSync(path.join(process.env.GAMO_STUDIO_TEST_TMP ?? os.tmpdir(), 'gs-corn-clock-')); const home = path.join(scratch, 'home');
 const env = { ...process.env, GAMO_STUDIO_HOME: home };
 const cli = (id, input = {}, allow = []) => { const r = spawnSync(process.execPath, [path.join(STUDIO, 'bin', 'gstudio'), id, '--json', JSON.stringify(input), '--ndjson', ...(allow.length ? ['--allow', allow.join(',')] : [])], { encoding: 'utf8', env, timeout: 900000 }); try { return JSON.parse(r.stdout.trim().split('\n').at(-1)); } catch { return { ok: false, error: { code: 'NO_OUTPUT', message: (r.stderr ?? '').slice(-300) } }; } };
@@ -53,14 +60,81 @@ const walkRun = (name, { mode, speed = null, runtime = 'native-headless' }) => {
   r.events = cli('events.since', { session: sid, seq: 0, limit: 1 }).result ?? null;
   results.runs[name] = r; return r;
 };
+const sleepS = (s) => spawnSync('sleep', [String(s)]);
+const ts = (sid) => { const r = cli('time.state', { session: sid }); return r.ok ? r.result : { error: r.error }; };
+const gm = (sid) => cli('state.get', { session: sid, select: 'game' }).result?.state?.value ?? null;
+const pick = (c) => c && !c.error ? { tick: Number(c.tick), game_clock: Number(c.game_clock), mismatches: c.clock_mismatches, hidden: c.hidden_ticks, jumps: c.reattach_jumps, rebases: c.rebases, rt_mismatches: c.realtime_mismatches, attach: c.attach_count } : c;
+/** Δ of the game's own clock and of the scheduler's tick across a segment, and whether nothing was counted against it. */
+const exactSeg = (b, a2) => ({ game_delta: a2.game_clock - b.game_clock, tick_delta: a2.tick - b.tick, mismatches: [b.mismatches, a2.mismatches], hidden: [b.hidden, a2.hidden], ok: a2.game_clock - b.game_clock === a2.tick - b.tick && a2.tick - b.tick > 0 && a2.mismatches === b.mismatches && a2.hidden === b.hidden });
+const waitAttach = (sid, n, clock, ms = 60000) => { const t0 = Date.now(); for (;;) { const c = pick(ts(sid)); if (c && !c.error && c.attach >= n && (clock === null || c.game_clock === clock)) return c; if (Date.now() - t0 > ms) return c; sleepS(0.5); } };
+function section5() {
+  results.part2 = {};
+  // ---- 5a. F2/F5/F7: the clock mode changed mid-session; realtime segments in between
+  const s = cli('session.start', { project: GAME, runtime: 'native-headless', mode: 'step', include_dirty: false }); const sid = s.result?.session; started.push(sid);
+  if (!s.ok) { check('a step session starts (5a)', false, s.error); return; }
+  const adv = (n) => { const r = cli('time.advance', { session: sid, ticks: n }); return r.ok ? pick(r.result) : { error: r.error }; };
+  const segs = []; const seg = (name, b, a2, studio) => { const x = { name, ...exactSeg(b, a2), studio_clock: studio }; x.ok = x.ok && studio === true; segs.push(x); return x; };
+  let b = pick(ts(sid)); let a2 = adv(100); seg('step: advance 100', b, a2, gm(sid)?.studio_clock);
+  cli('time.set', { session: sid, mode: 'realtime' }); sleepS(2);
+  const rtg = gm(sid); results.part2.realtime_seg = { game: rtg && { studio_clock: rtg.studio_clock, clock_mode: rtg.clock_mode, sim_tick: rtg.sim_tick }, clock: pick(ts(sid)) };
+  cli('time.set', { session: sid, mode: 'step' }); b = pick(ts(sid)); a2 = adv(50); seg('realtime → step, advance 50', b, a2, gm(sid)?.studio_clock);
+  for (let i = 0; i < 5; i++) { cli('time.set', { session: sid, mode: 'realtime' }); cli('time.set', { session: sid, mode: 'step' }); }
+  b = pick(ts(sid)); a2 = adv(30); seg('five rapid realtime ↔ step toggles, advance 30', b, a2, gm(sid)?.studio_clock);
+  cli('time.set', { session: sid, mode: 'engine-fixed-step', speed: '20' }); b = pick(ts(sid));
+  cli('time.resume', { session: sid }); sleepS(1); cli('time.set', { session: sid, speed: '1' }); sleepS(1); cli('time.set', { session: sid, speed: '10' }); sleepS(1); cli('time.pause', { session: sid });
+  a2 = pick(ts(sid)); seg('engine-fixed-step running at 20x, 1x, 10x (changed while running)', b, a2, gm(sid)?.studio_clock);
+  cli('time.resume', { session: sid }); sleepS(1); cli('time.set', { session: sid, mode: 'step' });
+  b = pick(ts(sid)); a2 = adv(25); seg('engine-fixed-step running → step, advance 25', b, a2, gm(sid)?.studio_clock);
+  cli('time.set', { session: sid, mode: 'realtime' }); sleepS(1); cli('time.set', { session: sid, mode: 'engine-fixed-step', speed: '20' }); b = pick(ts(sid));
+  cli('time.resume', { session: sid }); sleepS(1); cli('time.pause', { session: sid }); a2 = pick(ts(sid)); seg('realtime → engine-fixed-step 20x, run 1 s', b, a2, gm(sid)?.studio_clock);
+  cli('time.set', { session: sid, mode: 'realtime' }); sleepS(1); cli('time.set', { session: sid, mode: 'step' }); b = pick(ts(sid)); a2 = adv(40); seg('engine-fixed-step → realtime → step, advance 40', b, a2, gm(sid)?.studio_clock);
+  results.part2.mode_switch_segments = segs;
+  check('F2: the clock mode changed mid-session (realtime ↔ step ↔ engine-fixed-step, while running too): every Studio-clock segment exact — game Δ = tick Δ, nothing counted against it, the seam on', segs.length === 7 && segs.every((x) => x.ok), segs);
+  check('F2: in each realtime segment the game\'s own pacer ticked with the seam off', rtg?.studio_clock === false && rtg?.clock_mode === 'realtime' && results.part2.realtime_seg.clock.game_clock > 100, results.part2.realtime_seg);
+  const v = cli('session.verdict', { session: sid }); const end = pick(ts(sid)); results.part2.switch_verdict = { verdict: v.result ?? v.error, clock: end };
+  check('F5: after the realtime segments the verdict is PASS — the relation re-based at each exit (rebases > 0), the realtime mismatches set apart, tick − game clock constant since', v.ok && v.result.verdict === 'PASS' && v.result.rebases > 0 && end.mismatches === 0 && end.hidden === 0, results.part2.switch_verdict);
+  check('F7: the verdict reports the adapter\'s declared presentation tolerance: exact false, adapter_tolerance', v.ok && v.result.presentation?.exact === false && (v.result.presentation?.reasons ?? []).includes('adapter_tolerance'), v.result?.presentation ?? v.error);
+  cli('session.stop', { session: sid });
+  // ---- 5b. F6: a save loaded (idle, and while the clock runs at 20x) and a reset, under Studio's clock
+  const s2 = cli('session.start', { project: GAME, runtime: 'native-headless', mode: 'step', include_dirty: false }); const sid2 = s2.result?.session; started.push(sid2);
+  if (!s2.ok) { check('a step session starts (5b)', false, s2.error); return; }
+  const adv2 = (n) => { const r = cli('time.advance', { session: sid2, ticks: n }); return r.ok ? pick(r.result) : { error: r.error }; };
+  cli('input.batch', { session: sid2, inputs: WALK });
+  adv2(1000);   // the game autosaves at 900 ticks (game time under the seam)
+  const saveFile = path.join(home, 'runs', sid2, 'env', 'data', GAME, 'quadrillion_corn_save.json');
+  const text = fs.existsSync(saveFile) ? fs.readFileSync(saveFile, 'utf8') : null; const saveTick = text ? Number(JSON.parse(JSON.parse(text).payload).tick) : null;
+  check('the game saved into the session\'s own user folder under Studio\'s clock (autosave at 900 game ticks)', saveTick === 900, { saveFile, saveTick });
+  if (!text) return;
+  const r0 = pick(ts(sid2));
+  const L1 = cli(`game.${GAME}.load_save`, { session: sid2, text }, ['fixture']);
+  const r1 = waitAttach(sid2, r0.attach + 1, saveTick); const a1 = adv2(30);
+  const idle = { load: L1.ok ? L1.result : L1.error, before: r0, attached: r1, after30: a1 };
+  results.part2.load_idle = idle;
+  check('F6: a save loaded under Studio\'s clock (idle, step) is a declared re-base — the game at the save\'s tick, no hidden tick, no re-attach jump — and the next 30 ticks are exact', L1.ok && L1.result.clock_rebase === 'load_save' && r1.game_clock === saveTick && r1.rebases === r0.rebases + 1 && r1.hidden === r0.hidden && r1.jumps === r0.jumps && r1.mismatches === r0.mismatches && a1.game_clock === saveTick + 30 && a1.tick === r0.tick + 30 && a1.mismatches === r0.mismatches, idle);
+  cli('time.set', { session: sid2, mode: 'engine-fixed-step', speed: '20' }); cli('time.resume', { session: sid2 }); sleepS(1);
+  const w0 = pick(ts(sid2)); const L2 = cli(`game.${GAME}.load_save`, { session: sid2, text }, ['fixture']); sleepS(1.5); cli('time.pause', { session: sid2 }); const w1 = pick(ts(sid2));
+  cli('time.set', { session: sid2, mode: 'step' }); const w2 = adv2(30);
+  const running = { load: L2.ok ? L2.result : L2.error, before: w0, paused: w1, after30: w2 };
+  results.part2.load_running = running;
+  check('F6: a save loaded while the clock runs at 20x: a declared re-base, no hidden tick, no jump; the clock exact after it', L2.ok && w1.attach === w0.attach + 1 && w1.rebases === w0.rebases + 1 && w1.hidden === w0.hidden && w1.jumps === w0.jumps && w1.mismatches === w0.mismatches && w2.game_clock - w1.game_clock === 30 && w2.tick - w1.tick === 30 && w2.mismatches === w1.mismatches, running);
+  const z0 = pick(ts(sid2)); const R = cli(`game.${GAME}.reset`, { session: sid2 }, ['fixture']); const z1 = pick(ts(sid2)); const z2 = adv2(10);
+  const reset = { reset: R.ok ? R.result : R.error, before: z0, after: z1, after10: z2, area: cli('state.get', { session: sid2, select: 'area' }).result?.state?.value ?? null };
+  results.part2.reset = reset;
+  check('F6: the reset fixture under Studio\'s clock is a declared re-base: the game back at tick 0, then 10 exact ticks; no hidden tick', R.ok && R.result.clock_rebase === 'reset' && z1.game_clock === 0 && z1.rebases === z0.rebases + 1 && z1.hidden === z0.hidden && z1.mismatches === z0.mismatches && z2.game_clock === 10 && z2.tick === z0.tick + 10 && z2.mismatches === z0.mismatches && reset.area?.name === 'tutorial', reset);
+  const v2 = cli('session.verdict', { session: sid2 }); results.part2.reload_verdict = { verdict: v2.result ?? v2.error, clock: pick(ts(sid2)) };
+  check('F6: the verdict of a session with two loads and a reset is PASS (three declared re-bases, no hidden tick)', v2.ok && v2.result.verdict === 'PASS' && v2.result.rebases === 3, results.part2.reload_verdict);
+  cli('session.stop', { session: sid2 });
+}
 try {
   const commit = spawnSync('git', ['-C', REPO, 'log', '-1', '--format=%H', '--', GAME], { encoding: 'utf8' }).stdout.trim();
   const version = /config\/version="([^"]+)"/.exec(fs.readFileSync(path.join(REPO, GAME, 'project.godot'), 'utf8'))?.[1];
   results.game = { commit, version }; const real0 = REAL.map(treeHash);
   check(`the committed game: ${GAME} ${version} at ${commit.slice(0, 8)}`, !!commit && !!version);
   check('the gateway starts', cli('daemon.start').ok);
+  let a = null;
+  if (part(1) || part(2) || part(3)) {
   // ---- 1. step mode, headless: the clock, a hold, the events
-  const a = walkRun('step-a', { mode: 'step' });
+  a = walkRun('step-a', { mode: 'step' });
   check('a step-mode session: launched --fixed-fps 30 with the physics rate set to 30 (the project says 60); the seam on, its sink the event tap', a.probe?.physics_ticks_per_second === 30 && a.probe?.physics_rate_project === 60 && a.probe?.fixed_fps === true && a.game0?.studio_clock === true && a.game0?.event_tap === 'seam' && a.game0?.clock_mode === 'step', { probe: a.probe && { tps: a.probe.physics_ticks_per_second, project: a.probe.physics_rate_project, fixed_fps: a.probe.fixed_fps, mode: a.probe.mode }, game: a.game0 && { studio_clock: a.game0.studio_clock, event_tap: a.game0.event_tap, clock_mode: a.game0.clock_mode }, start: a.start });
   const adv1 = a.advances[0];
   check('time.advance 300: tick 300, the game\'s own clock 300, no clock mismatch, no hidden tick', adv1?.tick === '300' && adv1?.game_clock === '300' && adv1?.mismatches === 0 && adv1?.hidden === 0, adv1);
@@ -89,6 +163,8 @@ try {
     check(`${speed === '1' ? 'engine-fixed-step at 1x' : `preview (part 2): engine-fixed-step at ${speed}x`} reaches the step run's state at 300, 900 and 1,800 (effective ${x.advances.map((q) => q.eff).join(', ')}x; load ${load()})`, same && x.advances.every((q, i) => q.tick === String(AT[i]) && q.game_clock === q.tick && q.mismatches === 0), { hashes: x.hashes, advances: x.advances, set: x.set && { speed: x.set.speed, speed_verified: x.set.speed_verified } });
     cli('session.stop', { session: x.session });
   }
+  }
+  if (part(3)) {
   // ---- 3b. the game's own hold at 20x (CLOCK §3, T-CLK-HOLD on Corn): a portrait window keeps the tick where it is
   const pt = cli('session.start', { project: GAME, runtime: 'native-rendered', viewport: '540x960', mode: 'engine-fixed-step', include_dirty: false }); started.push(pt.result?.session);
   if (pt.ok) {
@@ -101,12 +177,16 @@ try {
     check('a portrait window at 20x: held for every frame of 10 s of wall time — no tick, the game\'s clock unchanged (ticks_while_held 0)', ptg?.portrait === true && set.ok && res.ok && st.ok && st.result.tick === '0' && st.result.game_clock === '0' && st.result.held.reasons.includes('portrait') && st.result.held.frames >= 300 && st.result.held.ticks_while_held === 0, results.portrait);
     cli('session.stop', { session: pt.result.session });
   } else check('a portrait session starts', false, pt.error);
+  }
+  if (part(4)) {
   // ---- 4. realtime under Studio: the game's own pacer
   const rt = cli('session.start', { project: GAME, runtime: 'native-headless', include_dirty: false }); started.push(rt.result?.session);
   spawnSync('sleep', ['3']);
   const g = cli('state.get', { session: rt.result?.session, select: 'game' }).result?.state?.value;
   check('realtime under Studio: the game\'s own pacer (the seam off, the sink on), ticking', rt.ok && g?.studio_clock === false && g?.clock_mode === 'realtime' && g?.event_tap === 'seam' && g?.sim_tick > 0, g && { studio_clock: g.studio_clock, clock_mode: g.clock_mode, sim_tick: g.sim_tick, dropped: g.dropped_ticks });
   cli('session.stop', { session: rt.result?.session });
+  }
+  if (part(5)) section5();
   check('the player\'s real Corn folders: unchanged (files and folder mtimes)', JSON.stringify(REAL.map(treeHash)) === JSON.stringify(real0));
 } catch (e) { check(`the run did not crash: ${e.message}`, false, String(e.stack).slice(0, 800)); }
 finally {

@@ -92,6 +92,13 @@ var _guard_base: Dictionary = {}
 var _last_clock := 0                 # the game's clock at the end of the last iteration
 var _hidden_ticks := 0               # game clock motion no scheduled tick explains (Step 07 review M-3, Step 08 review H-2)
 var _reattach_jumps := 0             # re-attaches where the game's clock was not where the scheduler left it
+var _rebases := 0                    # declared re-bases of the tick↔game-clock relation (leaving realtime, a fixture load or reset)
+var _rebase_last: Dictionary = {}
+var _rebase_on_reattach := ""        # a fixture asked the engine to reload the scene: its re-attach is a declared re-base, not a jump
+var _realtime_mismatches := 0        # mismatches counted while the game's own driver ran: never clock evidence (§10.5, part-1 review F5)
+var _rt_mismatch_base := 0           # _mismatches when the current realtime segment began
+var _pres_binding := "exact"         # the adapter's declared presentation binding (capabilities): tolerance is reported (part-1 review F7)
+var _pres_binding_reason := ""
 var _seg_run_us := 0                 # running wall time since the anchor (effective_speed: the segment)
 var _run_total_us := 0               # running wall time, cumulative (the window samples it, not the wall clock)
 var _wall_idle_us := 0               # step mode with nothing to run: idle, not running (Step 08 review M-3)
@@ -449,6 +456,7 @@ func _predecide() -> void:
 	if _pending_realtime:
 		_pending_realtime = false
 		_mode = "realtime"
+		_rt_mismatch_base = _mismatches    # this realtime segment's mismatches are set apart when it ends (F5)
 		paused = false
 		PhysicsServer2D.set_active(true)
 		PhysicsServer3D.set_active(true)
@@ -771,6 +779,8 @@ func _attach_if_needed() -> void:
 	_apply_audio_policy()
 	var caps: Dictionary = _adapter.capabilities() if _adapter.has_method("capabilities") else {}
 	_hold_actions = caps.get("hold_actions", [])
+	_pres_binding = String(caps.get("presentation_binding", "exact"))
+	_pres_binding_reason = String(caps.get("presentation_reason", ""))
 	_attached_scene = scene
 	_attach_count += 1
 	_scan_presentation()
@@ -787,7 +797,12 @@ func _attach_if_needed() -> void:
 		# driver the old scene may tick in the barrier frame and its hand-off drops that tick, so the
 		# expectation there is the clock at attach plus the ticks the runner counted
 		var expect: int = _last_clock if _mode != "realtime" else _game_clock0 + _executed
-		if c != expect:
+		if _rebase_on_reattach != "":
+			# a reload the session itself asked for (a fixture: load a save): the new scene's clock is the save's, by
+			# declaration — the expected clock is re-based to it, never counted as hidden time (part-1 review F6)
+			_declare_rebase(_rebase_on_reattach, expect, c)
+			_rebase_on_reattach = ""
+		elif c != expect:
 			# a re-attach must find the game's clock where the scheduler left it (CLOCK §2, review H-2)
 			_reattach_jumps += 1
 			_hidden_ticks += absi(c - expect)
@@ -795,6 +810,55 @@ func _attach_if_needed() -> void:
 			_event("reattach_clock_jump", {"was": expect, "now": c, "tick": str(_executed)})
 	_last_clock = _adapter.clock()
 	_event("attached", {"scene": scene.scene_file_path, "count": _attach_count, "game_clock": _adapter.clock()})
+
+## A declared re-base of the tick↔game-clock relation (CLOCK_CONTRACT §11, part-1 review F5/F6): the game's clock is
+## `now` by declaration — the game's own driver ran (realtime), or a fixture the session asked for loaded a save or reset
+## the game. The expected clock follows it (game clock − tick is the new offset), it is counted and reported (`rebases`,
+## a clock_rebase event), and it is never hidden time. Every tick after it must again move the clock by exactly one.
+func _declare_rebase(reason: String, was: int, now: int) -> void:
+	_game_clock0 = now - _executed
+	_last_clock = now
+	if _hold_clock >= 0:
+		_hold_clock = now
+	_rebases += 1
+	_rebase_last = {"reason": reason, "was": str(was), "now": str(now), "tick": str(_executed)}
+	_event("clock_rebase", _rebase_last)
+
+## Leaving the game's own driver (part-1 review F5). In realtime every engine iteration counts as a tick and one that
+## does not move the game's clock by exactly one counts as a mismatch: right for a driver that ticks once per physics step
+## (the reference), wrong for one that paces its ticks on the wall clock (Corn: 30 a wall second while the engine
+## iterates as fast as it can). A realtime segment is never clock evidence (§10.5): its mismatches are set apart
+## (`realtime_mismatches`), and the relation is re-based from the game's clock now, so the Studio clock after it is judged
+## exactly. The realtime tick of this iteration is that segment's, not the next clock's.
+func _leave_realtime() -> void:
+	var seg := _mismatches - _rt_mismatch_base
+	if seg > 0:
+		_realtime_mismatches += seg
+		_mismatches -= seg
+	_tick_ran = false
+	if _adapter == null or _attached_scene == null or not _adapter.attached():
+		return
+	var c: int = _adapter.clock()
+	var was := _game_clock0 + _executed
+	if c != was:
+		_declare_rebase("realtime", was, c)
+	_last_clock = c
+
+## A game command (a fixture) that moved the game's clock by declaration: `reloading` — the scene is being reloaded and its
+## re-attach is the re-base; else the clock moved in this scene (a reset) and is re-based now. A tick that ran in this
+## iteration before the command is judged against the clock it reached before it (`before`).
+func _command_rebase(reason: String, before: int, reloading: bool) -> void:
+	if reloading:
+		_rebase_on_reattach = reason
+		return
+	var c: int = _adapter.clock()
+	if _tick_ran:
+		if before != _clock_before + 1:
+			_mismatches += 1
+			if before > _clock_before + 1 and _mode != "realtime":
+				_hidden_ticks += before - _clock_before - 1
+		_clock_before = c - 1            # the tick is judged above; _after_tick must not judge it again against the re-based clock
+	_declare_rebase(reason, before, c)
 
 ## What the by-construction presentation claim needs (PRESENTATION.md §1): particles with a fixed seed,
 ## no physics interpolation, and GPU particles drawn every tick (they advance on drawn frames, so a draw
@@ -855,7 +919,10 @@ func _presentation_exact() -> Dictionary:
 		reasons.append("restored_particles")
 	if _mode == "realtime":
 		reasons.append("realtime")
-	return {"exact": reasons.is_empty(), "reasons": reasons, "conditions": _pres_cond, "gpu_draw_skipped": _gpu_draw_skipped}
+	if _pres_binding == "tolerance":
+		reasons.append("adapter_tolerance")   # the adapter declares wall-time presentation it cannot bind (Corn's HUD flashes, notices: part-1 review F7)
+	return {"exact": reasons.is_empty(), "reasons": reasons, "conditions": _pres_cond, "gpu_draw_skipped": _gpu_draw_skipped,
+		"binding": {"level": _pres_binding, "reason": _pres_binding_reason}}
 
 # ------------------------------------------------------------------ scheduler
 
@@ -1221,7 +1288,8 @@ func _clock_view() -> Dictionary:
 		"tick": str(_executed), "game_clock": str(_adapter.clock()) if _attached_scene else null,
 		"held": {"reasons": _held_reasons, "frames": _held_frames_total, "ticks_while_held": _ticks_while_held},
 		"debt_ticks": str(_debt), "debt_rebased_ticks_total": str(_debt_rebased_total), "effective_speed": snappedf(eff, 0.001),
-		"clock_mismatches": _mismatches, "hidden_ticks": _hidden_ticks, "reattach_jumps": _reattach_jumps, "game_clock_at_attach": str(_game_clock0), "uncommitted": _uncommitted, "late_inputs": _late_inputs,
+		"clock_mismatches": _mismatches, "hidden_ticks": _hidden_ticks, "reattach_jumps": _reattach_jumps, "game_clock_at_attach": str(_game_clock0),
+		"rebases": _rebases, "rebase_last": _rebase_last if not _rebase_last.is_empty() else null, "realtime_mismatches": _realtime_mismatches, "uncommitted": _uncommitted, "late_inputs": _late_inputs,
 		"overrun": {"policy": _overrun, "debt_bound_ticks": _bound(), "bound_set": _debt_bound > 0, "degraded": _degraded, "tripped_at_tick": str(_overrun_tripped) if _overrun_tripped >= 0 else null, "load_us": _load_us},
 		"audio": {"policy": _audio_policy, "master_muted": _audio_muted, "bus_muted": AudioServer.is_bus_mute(0), "bus_volume_db": snappedf(AudioServer.get_bus_volume_db(0), 0.01),
 			"game_volume_db": snappedf(_audio_game_db if _audio_muted else AudioServer.get_bus_volume_db(0), 0.01), "game_changes_while_silenced": _audio_game_changes, "audible_unpaced_ticks": _audible_unpaced},
@@ -2101,10 +2169,13 @@ func _request(m: Dictionary) -> void:
 			if _adapter == null or not _adapter.has_method("command"):
 				_err(id, "E_UNSUPPORTED", "this game's adapter has no commands")
 				return
+			var c_before: int = _adapter.clock() if _attached_scene != null and _adapter.attached() else _last_clock
 			var gr: Variant = _adapter.command(String(args.get("name", "")), args.get("args", {}) as Dictionary)
 			if gr is Dictionary and (gr as Dictionary).has("error"):
 				_err(id, String(gr["error"]), String(gr.get("message", "")))
 			else:
+				if gr is Dictionary and String((gr as Dictionary).get("clock_rebase", "")) != "":
+					_command_rebase(String(gr["clock_rebase"]), c_before, bool(gr.get("reloading", false)))
 				_ok(id, gr if gr is Dictionary else {"value": gr})
 		"capture.cancel":
 			# the gateway stopped waiting (Step 14 review M3): the capture ends here; the files it wrote are the gateway's to remove.
@@ -2484,6 +2555,12 @@ func _clock_set(id: String, args: Dictionary) -> void:
 		_speed_max = false
 		_speed_num = int(parsed["num"])
 		_speed_den = int(parsed["den"])
+	if mode != "realtime" and _pending_realtime:
+		_pending_realtime = false        # a switch to realtime asked for and taken back before it happened: the clock never left
+		if mode == "engine-fixed-step" and not _studio_paused:
+			_studio_paused = true          # and an engine-fixed-step clock is paused again, as any switch into it is (review B-1)
+			_paused_at_tick = _executed
+			_pause_us = Time.get_ticks_usec()
 	if mode == "realtime" and _mode != "realtime":
 		_studio_paused = false
 		_paused_at_tick = -1
@@ -2495,6 +2572,7 @@ func _clock_set(id: String, args: Dictionary) -> void:
 		_mode = mode                     # leaving the game's own driver: its committed tick does not run (Step 07 delta N-3)
 		_uncommit()
 		_mode = "realtime"
+		_leave_realtime()
 	if mode != _mode:
 		if mode == "engine-fixed-step" and not _studio_paused:
 			_studio_paused = true          # switching into engine-fixed-step never starts time: time.advance or time.resume does (review B-1)
