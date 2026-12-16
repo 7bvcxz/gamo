@@ -48,7 +48,7 @@ try {
   // ---- discovery
   check('the gateway starts', cli('daemon.start').ok);
   const cap = cli('capabilities.get', { game: GAME }); const g = cap.result?.games?.[0];
-  check('capabilities.get: Corn is adopted, its eight commands registered; Studio\'s clocks offered through its seam (engine-fixed-step exact), what it cannot give said with reasons', g?.adopted && g.commands.length === 8 && g.capabilities.engine_fixed_step.level === 'exact' && ['realtime', 'engine-fixed-step', 'step'].every((m) => g.modes.includes(m)) && g.capabilities.snapshot.level === 'unsupported' && g.capabilities.snapshot.reason.length > 40, g ?? cap.error);
+  check('capabilities.get: Corn is adopted, its eight commands registered; Studio\'s clocks offered through its seam (engine-fixed-step exact), what it cannot give said with reasons', g?.adopted && g.commands.length === 8 && g.capabilities.engine_fixed_step.level === 'exact' && ['realtime', 'engine-fixed-step', 'step'].every((m) => g.modes.includes(m)) && g.capabilities.exact_step.level === 'unsupported' && g.capabilities.exact_step.reason.length > 40 && g.capabilities.snapshot.level === 'exact' && g.capabilities.snapshot.reason.length > 40, g ?? cap.error);   // Step 28 part 2: checkpoints built
   const cs = cli('content.schema', { project: GAME });
   check('content.schema: its art manifest is the draftable data, the balance is code', cs.ok && cs.result.files.art === `${GAME}/assets/art/manifest.json`);
   // ---- a rendered session: play, inspect, capture

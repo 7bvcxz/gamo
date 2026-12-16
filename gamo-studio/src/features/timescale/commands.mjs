@@ -135,7 +135,9 @@ async function playRoute(ctx, port, project, { cell, route, probes, paths, entri
       if (after.mode && after.mode !== mode) v(`the clock was in ${after.mode}, not ${mode}`);
       if (mode === 'engine-fixed-step' && after.speed && after.speed !== String(speed)) v(`the clock ran at speed ${after.speed}, not ${speed}`);
       if (drawHz !== null && after.draw_hz !== null && after.draw_hz !== drawHz) v(`the clock drew at ${after.draw_hz} Hz, not ${drawHz}`);
-      for (const d of speedProblems({ runtime, drawHz, mode, speed, effective: seg.effective_speed, ticks: seg.ticks, loaded, cpuLimited: !!cell.cpu })) v(d);
+      // the session's own runtime (Step 28 part 2: after a save and resume into a rendered session drawing every iteration the
+      // cell's headless floor was applied to it, and Corn's rendered 10x at 4.6x failed a cell whose state was equal)
+      for (const d of speedProblems({ runtime: seg.runtime ?? runtime, drawHz, mode, speed, effective: seg.effective_speed, ticks: seg.ticks, loaded, cpuLimited: !!cell.cpu })) v(d);
     };
     if (mode === 'engine-fixed-step' || cell.draw_hz !== undefined) await call(ctx, 'time.set', { session: sid, ...(mode === 'engine-fixed-step' ? { mode, speed } : {}), ...(cell.draw_hz !== undefined ? { draw_hz: cell.draw_hz } : {}) });
     const steps = [...(cell.program ?? [])];

@@ -272,6 +272,19 @@
           "capture_frames": 24
         }
       ]
+    },
+    {
+      "id": "w-step",
+      "why": "the Web QA build in Chromium under Studio's step clock (exact ticks in the browser)",
+      "runtime": "web",
+      "mode": "step"
+    },
+    {
+      "id": "w-20x",
+      "why": "the Web QA build asked for 20x: one tick per browser frame, measured",
+      "runtime": "web",
+      "mode": "engine-fixed-step",
+      "speed": "20"
     }
   ],
   "faults": [
@@ -344,7 +357,24 @@
       ],
       "advertised": false,
       "min_effective": 19,
-      "limitation": "decided by this run's measurement only after it: see PILOT_CORN.md §9 (set from the measured effective speed, never assumed)"
+      "limitation": "the bottleneck is drawing Corn's scene on the host's software renderer (Xvfb, llvmpipe) at 60 Hz under the shared host's load: measured below 19x in part 2 (PILOT_CORN.md §9.4); every tick still simulated and equal, the speed not claimed"
+    },
+    {
+      "capability": "exact ticks on the Web (stepped and asked for 20x)",
+      "cells": [
+        "w-step",
+        "w-20x"
+      ],
+      "advertised": true
+    },
+    {
+      "capability": "20x on the Web",
+      "cells": [
+        "w-20x"
+      ],
+      "advertised": false,
+      "min_effective": 19,
+      "limitation": "the Web runs one tick per browser frame (requestAnimationFrame): measured, never claimed"
     }
   ]
 }
