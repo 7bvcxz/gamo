@@ -217,51 +217,60 @@ try {
       stop(L.sid);
     } else check('C. the 20x checkpoint restores', false, rr.error);
     if (B.sid20) stop(B.sid20);
-    // C2. the game's own save, reloaded under Studio's clock, against the game loading the same file at start
+    // the leaves of a diff that are game state (the scheduler's own tick and input allocator are the session's, not the game's)
+    const gameLeaves = (d) => (d?.changes ?? []).map((c) => c.path).filter((p) => !['header.tick', 'runner.input_seq'].includes(p));
+    const snapDoc = (name) => JSON.parse(fs.readFileSync(path.join(home, 'snapshots', GAME, 'qa', `${name}.snap.json`), 'utf8'));
+    // C2. the game's own save at tick T (the checkpoint's `save`: SaveStore.encode, what the game writes) reloaded under Studio's
+    // clock in the session that ran to T, and in a fresh session: both the game's own loader in a new scene, so equal
     const S1 = laterSession('reload-a'); const S2 = start({ runtime: 'native-headless', mode: 'step' });
     if (!S1.error && S2.ok) {
       runLater(S1, LATER_MID);
-      const saveFile = path.join(home, 'runs', S1.sid, 'env', 'data', GAME, 'quadrillion_corn_save.json');
-      const own = fs.readFileSync(saveFile, 'utf8'); const ownTick = Number(JSON.parse(JSON.parse(own).payload).tick);
-      cli('snapshot.save', { session: S1.sid, name: 'reload-continuous', overwrite: true }).result;
-      const contAt = Number(ts(S1.sid).game_clock);
-      // the same save loaded (a) under Studio's clock in S1 (load_save: the reloaded scene), (b) in a fresh session S2: both the
-      // game's own loader in a fresh scene, so they must be equal; against the continuous run, what differs is what a save omits
+      cli('snapshot.save', { session: S1.sid, name: 'reload-continuous', overwrite: true });
+      const own = snapDoc('reload-continuous').body.game.save; const ownTick = Number(JSON.parse(JSON.parse(own).payload).tick);
       const La = cli(`game.${GAME}.load_save`, { session: S1.sid, text: own }, ['fixture']); waitClock(S1.sid, ownTick);
       const Lb = cli(`game.${GAME}.load_save`, { session: S2.result.session, text: own }, ['fixture']); waitClock(S2.result.session, ownTick);
       const ha = hash(S1.sid); const hb = hash(S2.result.session);
       cli('snapshot.save', { session: S1.sid, name: 'reload-a', overwrite: true }); cli('snapshot.save', { session: S2.result.session, name: 'reload-b', overwrite: true });
       const ab = cli('snapshot.diff', { project: GAME, a: 'reload-a', b: 'reload-b' }).result ?? null;
-      for (const s of [S1.sid, S2.result.session]) cli('time.advance', { session: s, ticks: 600 });
-      const ha6 = hash(S1.sid); const hb6 = hash(S2.result.session);
-      C.reload = { save_tick: ownTick, continuous_at: contAt, la: La.ok, lb: Lb.ok, hash_after_load: [ha, hb], hash_after_600: [ha6, hb6], diff_a_b: ab && { same_state: ab.same_state, changed: ab.changed, changes: (ab.changes ?? []).slice(0, 10) } };
-      check('C. the game\'s own save loaded under Studio\'s clock (a declared re-base) is the game loading that file in a fresh session: the same state, whole, and the same 600 ticks after', La.ok && Lb.ok && ha === hb && ha6 === hb6 && ab?.changed === 0, C.reload);
-      // what the shipped save leaves out: the game's save at its tick against the continuous run at that tick is not available
-      // (the save was written at ownTick and the run went on), so the checkpoint body of the reload is compared with the
-      // continuous checkpoint's own fields that a load starts fresh: listed, not judged (PILOT_CORN §5.1)
-      const omit = cli('snapshot.diff', { project: GAME, a: 'reload-continuous', b: 'reload-a', limit: 1000 }).result ?? null;
-      C.reload.continuous_vs_reloaded = omit && { a_tick: omit.a_tick, b_tick: omit.b_tick, changed: omit.changed, leaves: (omit.changes ?? []).map((c) => c.path ?? c.leaf ?? c.key ?? JSON.stringify(c).slice(0, 80)).slice(0, 80) };
-      check('C. (reported) the continuous run against its own save reloaded: the leaves that differ are listed (a save holds what the game persists; a checkpoint holds the rest)', !!omit, C.reload.continuous_vs_reloaded);
-      stop(S1.sid); stop(S2.result.session);
+      // what the shipped save leaves out at T: the continuous run's checkpoint at T against the same save reloaded at T
+      const omit = cli('snapshot.diff', { project: GAME, a: 'reload-continuous', b: 'reload-b', limit: 1000 }).result ?? null;
+      // and whether it shows: the exact continuation (the continuous checkpoint restored) against the reloaded save, 600 ticks
+      const R = cli('snapshot.restore', { project: GAME, name: 'reload-continuous', include_dirty: false, mode: 'step' }, ['fixture']);
+      const h1 = []; const h2 = []; const hc = [];
+      if (R.ok) started.push(R.result.session);
+      for (let k = 30; k <= 600; k += 30) {
+        for (const sid of [S1.sid, S2.result.session, ...(R.ok ? [R.result.session] : [])]) cli('time.advance', { session: sid, ticks: 30 });
+        h1.push(hash(S1.sid)); h2.push(hash(S2.result.session)); hc.push(R.ok ? hash(R.result.session) : null);
+      }
+      const firstApart = hc.findIndex((x, k) => x !== h2[k]);
+      C.reload = { save_tick: ownTick, la: La.ok, lb: Lb.ok, hash_after_load: [ha, hb], hashes_equal_600: JSON.stringify(h1) === JSON.stringify(h2), a_vs_b_game_leaves: gameLeaves(ab),
+        save_omits: gameLeaves(omit), continuation_vs_reload: { first_apart_after_ticks: firstApart < 0 ? null : (firstApart + 1) * 30, compared_every: 30, over: 600 } };
+      check('C. the game\'s own save loaded under Studio\'s clock (a declared re-base) is the game loading that file in a fresh session: the same state, whole (every game leaf), and the same state hash every 30 ticks for 600', La.ok && Lb.ok && ha === hb && ab?.same_state && C.reload.a_vs_b_game_leaves.length === 0 && C.reload.hashes_equal_600, C.reload);
+      check(`C. (reported) what the shipped save leaves out, at the same tick: ${C.reload.save_omits.length} variables of the simulation a checkpoint carries; the exact continuation and the reloaded save ${firstApart < 0 ? 'stay equal in the projection for 600 ticks' : `part after ${(firstApart + 1) * 30} ticks`}`, !!omit && R.ok, { save_omits: C.reload.save_omits, continuation_vs_reload: C.reload.continuation_vs_reload });
+      for (const sid of [S1.sid, S2.result.session, ...(R.ok ? [R.result.session] : [])]) stop(sid);
     } else check('C. two sessions for the reload comparison', false, { S1: S1.error, S2: S2.error });
-    // C3. reset: a fresh session and a reset session, the same keys for 600 ticks
-    const R1 = start({ runtime: 'native-headless', mode: 'step' }); const R2 = laterSession('reset');
-    if (R1.ok && !R2.error) {
-      runLater(R2, 600);
-      const Rr = cli(`game.${GAME}.reset`, { session: R2.sid }, ['fixture']);
-      const t1 = tick(R1.result.session); const t2 = tick(R2.sid);
-      cli('snapshot.save', { session: R1.result.session, name: 'fresh-0', overwrite: true }); cli('snapshot.save', { session: R2.sid, name: 'reset-0', overwrite: true });
+    // C3. reset: the natural route played to 4,300 (swings, a full basket, a sale, the farm), then reset, against a fresh session
+    const route = JSON.parse(fs.readFileSync(path.join(ADAPTER_DIR, 'scenarios', 'natural-route.json'), 'utf8'));
+    const R1 = start({ runtime: 'native-headless', mode: 'step' }); const R2 = start({ runtime: 'native-headless', mode: 'step' });
+    if (R1.ok && R2.ok) {
+      const r2 = R2.result.session; const r1 = R1.result.session;
+      const all = route.inputs.map((i) => ({ action: i.action, kind: 'hold', hold_ticks: i.hold_ticks, tick: String(i.tick) })).filter((i) => Number(i.tick) + i.hold_ticks <= 4300);
+      for (let k = 0; k < all.length; k += 200) cli('input.batch', { session: r2, inputs: all.slice(k, k + 200) });
+      advanceTo(r2, 4300); const before = ledger(r2);
+      const Rr = cli(`game.${GAME}.reset`, { session: r2 }, ['fixture']);
+      const t1 = tick(r1); const t2 = tick(r2);
+      cli('snapshot.save', { session: r1, name: 'fresh-0', overwrite: true }); cli('snapshot.save', { session: r2, name: 'reset-0', overwrite: true });
       const d0 = cli('snapshot.diff', { project: GAME, a: 'fresh-0', b: 'reset-0', limit: 1000 }).result ?? null;
-      const route = JSON.parse(fs.readFileSync(path.join(ADAPTER_DIR, 'scenarios', 'natural-route.json'), 'utf8'));
       const ins = (t) => route.inputs.filter((i) => i.tick <= 600).map((i) => ({ action: i.action, kind: 'hold', hold_ticks: i.hold_ticks, tick: String(t + i.tick) }));
-      cli('input.batch', { session: R1.result.session, inputs: ins(t1) }); cli('input.batch', { session: R2.sid, inputs: ins(t2) });
+      cli('input.batch', { session: r1, inputs: ins(t1) }); cli('input.batch', { session: r2, inputs: ins(t2) });
       const h1 = []; const h2 = [];
-      for (let k = 100; k <= 600; k += 100) { advanceTo(R1.result.session, t1 + k); advanceTo(R2.sid, t2 + k); h1.push(hash(R1.result.session)); h2.push(hash(R2.sid)); }
-      const v2 = cli('session.verdict', { session: R2.sid }).result ?? null;
-      C.reset = { reset: Rr.ok ? Rr.result : Rr.error, diff_at_0: d0 && { changed: d0.changed, leaves: (d0.changes ?? []).map((c) => c.path ?? JSON.stringify(c).slice(0, 80)).slice(0, 40) }, hashes_fresh: h1, hashes_reset: h2, verdict: v2 && { verdict: v2.verdict, rebases: v2.rebases } };
-      check('C. a reset under Studio\'s clock (a declared re-base) gives a new game: its projection is a fresh session\'s, and the same keys give the same state hash at every 100 ticks for 600; verdict PASS', Rr.ok && JSON.stringify(h1) === JSON.stringify(h2) && v2?.verdict === 'PASS', C.reset);
-      check('C. (reported) what a reset leaves behind from the old game, against a fresh session: the leaves listed (a game defect in Sim.adopt, reported to the owner; Corn is not changed in this step)', !!d0, C.reset.diff_at_0);
-      stop(R1.result.session); stop(R2.sid);
+      for (let k = 100; k <= 600; k += 100) { advanceTo(r1, t1 + k); advanceTo(r2, t2 + k); h1.push(hash(r1)); h2.push(hash(r2)); }
+      const v2 = cli('session.verdict', { session: r2 }).result ?? null;
+      const leaks = gameLeaves(d0);
+      C.reset = { before_reset: before, reset: Rr.ok ? Rr.result : Rr.error, leaked: leaks, leaked_values: (d0?.changes ?? []).filter((c) => leaks.includes(c.path)).map((c) => ({ path: c.path, fresh: c.a, after_reset: c.b })), hashes_fresh: h1, hashes_reset: h2, verdict: v2 && { verdict: v2.verdict, rebases: v2.rebases } };
+      check('C. a reset under Studio\'s clock (a declared re-base) after the route\'s first farm gives a new game: its projection is a fresh session\'s, and the same keys give the same state hash at every 100 ticks for 600; verdict PASS', Rr.ok && d0?.same_state && JSON.stringify(h1) === JSON.stringify(h2) && v2?.verdict === 'PASS', { ...C.reset, leaked_values: undefined });
+      check(`C. (reported) what a reset leaves behind from the old game, against a fresh session: ${leaks.join(', ') || 'nothing'} (Sim.adopt keeps them: a game defect reported to the owner; Corn is not changed in this step; a checkpoint carries them)`, !!d0, C.reset.leaked_values);
+      stop(r1); stop(r2);
     } else check('C. two sessions for the reset comparison', false, { R1: R1.error, R2: R2.error });
     results.parity = C; loadLog('C end');
   }

@@ -18,12 +18,14 @@
   ],
   "speeds": [
     "1",
+    "10",
+    "20",
     "max"
   ],
   "capabilities": {
     "engine_fixed_step": {
       "level": "exact",
-      "reason": "the clock seam (Step 28): under Studio's engine-fixed-step and step clocks Main._physics_process runs exactly one simulation tick per engine physics step; Studio launches --fixed-fps 30, sets the physics rate to 30 and runs the tree only in the frames it schedules: no wall clock, no 8-tick cap, no dropped tick. 1x and max (step) are verified by adapter.conform; 10x and 20x parity is Step 28 part 2"
+      "reason": "the clock seam (Step 28): under Studio's engine-fixed-step and step clocks Main._physics_process runs exactly one simulation tick per engine physics step; Studio launches --fixed-fps 30, sets the physics rate to 30 (natively and on the Web) and runs the tree only in the frames it schedules: no wall clock, no 8-tick cap, no dropped tick. Verified by the time-equivalence matrix corn-matrix (Step 28 part 2, PILOT_CORN.md §9): step, 1x, 10x, 20x and max on native headless equal tick by tick, event by event and in whole state, 10x and 20x measured at their speed (min 9.5x, 19x); rendered 20x is equal but host-bound (not claimed); the Web runs one tick per browser frame (not claimed)"
     },
     "exact_step": {
       "level": "unsupported",

@@ -4,9 +4,9 @@
 //    adapter turned the seam on; time.advance 300 ends at tick 300 with the game's own clock at 300, no clock mismatch, no
 //    hidden tick, no dropped tick; a focus hold of 30 frames runs no tick; every event reached the adapter (no log gap).
 // 2. the same scripted input twice in step mode: the same state hash at ticks 300, 900 and 1,800 (exact repeatability).
-// 3. engine-fixed-step at 1x, and as a preview of part 2 at 10x and 20x, with the same input reaches the step run's hashes
-//    at the same ticks; the effective speed and the load are recorded. No claim of supported 10x/20x is made here. A
-//    portrait window at 20x holds: no tick in 10 s of wall time.
+// 3. engine-fixed-step at 1x, 10x and 20x (declared speeds since part 2) with the same input reaches the step run's hashes
+//    at the same ticks; the effective speed and the load are recorded. A portrait window at 20x holds: no tick in 10 s of
+//    wall time.
 // 4. realtime under Studio is still the game's own pacer (the seam off), and the player's real Corn folders are unchanged.
 // 5. Step 28 part 2, the part-1 review's corrections, in sessions of the committed game:
 //    - F2: the mode changed mid-session (step → realtime → step, rapid toggles, engine-fixed-step running → step, realtime →
@@ -175,11 +175,12 @@ try {
   const a2 = walkRun('step-b', { mode: 'step' });
   check('the same input twice in step mode: the same state hash at 300, 900 and 1,800', AT.every((t) => a.hashes[t] && a.hashes[t] === a2.hashes[t]), { a: a.hashes, b: a2.hashes });
   cli('session.stop', { session: a2.session });
-  // ---- 3. preview of part 2: 10x and 20x
+  // ---- 3. 1x, 10x and 20x
   for (const speed of ['1', '10', '20']) {
     const x = walkRun(`efs-${speed}x`, { mode: 'engine-fixed-step', speed });
     const same = AT.every((t) => x.hashes[t] === a.hashes[t]);
-    check(`${speed === '1' ? 'engine-fixed-step at 1x' : `preview (part 2): engine-fixed-step at ${speed}x`} reaches the step run's state at 300, 900 and 1,800 (effective ${x.advances.map((q) => q.eff).join(', ')}x; load ${load()})`, same && x.advances.every((q, i) => q.tick === String(AT[i]) && q.game_clock === q.tick && q.mismatches === 0), { hashes: x.hashes, advances: x.advances, set: x.set && { speed: x.set.speed, speed_verified: x.set.speed_verified } });
+    // part 2: 1x, 10x and 20x are declared speeds now (verified by the time-equivalence matrix, corn-speed-28 A)
+    check(`engine-fixed-step at ${speed}x (a declared, verified speed) reaches the step run's state at 300, 900 and 1,800 (effective ${x.advances.map((q) => q.eff).join(', ')}x; load ${load()})`, same && x.set?.speed_verified === true && x.advances.every((q, i) => q.tick === String(AT[i]) && q.game_clock === q.tick && q.mismatches === 0), { hashes: x.hashes, advances: x.advances, set: x.set && { speed: x.set.speed, speed_verified: x.set.speed_verified } });
     cli('session.stop', { session: x.session });
   }
   }
