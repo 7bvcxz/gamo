@@ -72,7 +72,10 @@ high.
 - **A new build is examined like the first** (`team.build.update`, delta-2 NEW-2): the diff from the run's base to the
   new commit. A trivial run whose new diff is not prose loses trivial; every run re-selects, and a role once needed
   stays needed. Trivial passes only for the commit it was checked on. A move onto a build that holds another run's open
-  change is refused (§5, delta-4 N-4).
+  change is refused (§5, delta-4 N-4). **Only the run's author moves it**, and never an identity that acted for an
+  independent role on it (delta-5 P-1): another identity's change gets a run of its own. A commit that does not descend
+  from the run's base but holds a copy of the run's first build (an amend, or the same patch: the change rebased or
+  backported to another branch) is measured from that copy's parent, recorded as the build's `base` (delta-5 P-2).
 - **Any other change** takes functional QA and regression QA (`always`). It also takes the roles whose paths globs it
   touches, whose kinds it is (code, data, art, animation, audio, clock, save, physics, ui, build, release, balance,
   performance), and whose risk threshold it reaches.
@@ -99,7 +102,9 @@ Examples (T-TEAM-SELECT):
 
 **A review counts** (`team.review.record`) only when:
 - **independence:** for an independent role, the reviewer is not the author, by identity and by context
-  (`E_PERMISSION` otherwise);
+  (`E_PERMISSION` otherwise) — nor any identity that put a build of the run under review (`builds[].builder`; a record
+  written before delta-5 kept only its id, `builds[].by`), nor an author or builder of a run it superseded
+  (`carried_authors`): the identity that built a change is not independent for it (delta-5 P-1);
 - **assignment:** it quotes its packet's assignment, and the role was selected;
 - **evidence:** it cites the commands it ran;
 - **budget:** the role has attempts left (three, then escalate; an escalation decision may grant one more);
@@ -113,7 +118,8 @@ still the author (review M-1).
 statuses are open, fixed, verified, rejected and reopened.
 - The author marks a defect fixed, naming the fix commit. A fix is a new commit under review: `team.build.update`.
 - Only someone other than the author verifies it: a **fixed** defect, on the commit under review, quoting the
-  assignment of a packet for that commit and an independent role of the run (`E_PERMISSION` for the author).
+  assignment of a packet for that commit and an independent role of the run (`E_PERMISSION` for the author, a builder
+  of the run, or an author of a run it superseded).
 - **Rejecting is never the author's** (review H-2): the reviewer who found a defect may withdraw it; anyone else needs
   a recorded escalation decision (`team.escalate … decision reject_defect`), quoted as `decision`. Reopening is not the
   author's either.
@@ -126,8 +132,8 @@ statuses are open, fixed, verified, rejected and reopened.
   non-trivial run with no independent role at all. Unmet is never pass.
 
 **Escalation and conflict** have a command (review M-3): `team.escalate` records a decision by the role's
-`escalates_to`, or by the owner (a person: an agent is refused as owner), never by the author, about that role's own
-defects:
+`escalates_to`, or by the owner (a person: an agent is refused as owner), never by the author or a builder of the run,
+about that role's own defects:
 - one more attempt for a role whose budget is spent (at most two per role over the change);
 - a disputed defect rejected (the rejection quotes the decision, which must be a rejection of that defect);
 - a disputed defect upheld (then nobody rejects it, not even its finder).
@@ -140,8 +146,11 @@ pass, on a run not superseded — or a run whose record cannot be read. A run is
 really did it (delta-4 N-3): its record reads, checks against the journal, and names the run in `supersedes` or
 `also_supersedes`. A mark whose successor was never written (a start that died after marking), or whose "successor" is
 a file nobody journaled (a forged or legacy-shaped record at that name), supersedes nothing. The rule holds for:
-- the same commit, a commit with the **same tree** (an amend, a no-op rebase) and a commit with the **same patch** (a
-  rebase onto a moved base, a cherry-pick: `git patch-id --stable`);
+- the same commit, a commit with the **same tree** (an amend, a no-op rebase, that snapshot committed elsewhere such
+  as a squash — but **not an ancestor of the build whose tree the build recreated**, as a revert or an empty commit
+  recreates its parent's: that old snapshot is not the build's change, delta-5 P-2) and a commit with the **same patch**
+  (a rebase onto a moved base, a cherry-pick: `git patch-id --stable` of the **zero-context** diff, so a nearby line
+  edited on the new base does not change it, delta-5 P-3; a rename is not followed);
 - a run whose record was changed, damaged or removed outside `team.*`: it blocks the commits the journal says it
   reviews (and those the damaged record still names) and every build that holds them (below), and `team.runs {commit}`
   lists it with its error. A record that
@@ -159,29 +168,46 @@ dies after marking, before its own record exists, the marked run still counts as
 All of this — the look at every run and the new record — happens under the home's start lock, which `team.build.update`
 takes too, so concurrent starts make one run. `team.gate` shows escalations, the supersede chain and the carried budget.
 
-**Which builds a run holds open** (delta-4 N-1, N-2, N-4). A pass vouches for the build it passed on, not for the builds
-before it. A run's *line* is the run and each run that really superseded it; the line passed when its last run passed
-(non-trivial, journaled). Every build of every run is **held**, except the build its line passed on and the builds
-checked trivial (prose, their ancestry clean at the time). A held build is matched in a commit's ancestry by commit,
-tree or patch — a rebase or cherry-pick of a held commit is the same change, as `team.run.start` says. It is
-**covered** only when its line passed on a build — that commit, or one with its tree — that is in the commit's ancestry
-and descends from it: the build holds the change and what the line passed with it (a fix). Another run's pass covers
-nothing: it was never told what the line found. So:
+**Which builds a run holds open** (delta-4 N-1, N-2, N-4; delta-5 P-2). A pass vouches for the build it passed on, not for
+the builds before it. A run's *line* is the run and each run that really superseded it. A run **passed on** its current
+build when its gate passes (non-trivial, journaled), and on each build it was moved off while passing:
+`team.build.update` marks that build `passed` (delta-5 P-2; a run moved before delta-5 has no such mark). The line
+passed on every build any of its runs passed on — so a pass on a backport does not undo the pass on main. Every build
+of every run is **held**, except the builds its line passed on and the builds checked trivial (prose, their ancestry
+clean at the time). A held build is matched in a commit's ancestry by commit, tree (as above: never an ancestor whose
+tree it recreated) or zero-context patch — a rebase or cherry-pick of a held commit is the same change, as
+`team.run.start` says. It is **covered** only when a build its line passed on — that commit, or an amend of it (the same
+tree on the same parent tree) — is in the commit's ancestry and descends from the matched build: that build holds the
+change and what the line passed with it (a fix). Another run's pass covers nothing: it was never told what the line
+found. So:
 - **a trivial run** is refused while its commit or an ancestor holds an uncovered build (§3);
 - **a run is not started on a build that holds an uncovered build of another line**, nor moved onto one by
-  `team.build.update`: it would be selected from its own diff and never told the line's defects. That line's run reviews
-  the build instead — `team.build.update` moves it there, measured from its base, with its roles, defects and attempts.
-  The refusal names the run and the command. The runs a start supersedes, and the run being moved, are its own line;
+  `team.build.update`: it would be selected from its own diff and never told the line's defects. That line reviews the
+  build instead, with its roles, defects and attempts;
 - **the broken commit a run moved past** (it failed there, then passed on its fix) is held: its docs child is not
-  trivial, and it gets no fresh run that would not know the defect. Build on the build the run passed on, or move the run.
-  A rebased copy of a reviewed branch is covered only by a pass on that commit or tree: it is reviewed again (move the
-  run onto the rebased build).
+  trivial, and it gets no fresh run that would not know the defect. A rebased or backported copy of a reviewed branch
+  is covered only by a pass on that commit or an amend of it: it is reviewed again.
 
-`team.runs` lists the runs. Of a commit (`team.runs {commit}`), it lists every run with a build that is that commit,
-has its tree or makes its change (its patch), and every run that cannot be read and may be one of them. Each row says
-how it matched (`matched_by`), which build (`matched_build`, `build`: `current` or `earlier`), that build's own `gate`,
-the run's gate on its current build (`run_gate`) and the build it passed on (`passed_on`). An earlier build never passed:
-its gate is `fail` where a review of it failed or a blocking defect was found on it, else `unmet` (delta-4 N-1).
+**What a refusal names** (delta-5 P-1, P-2). The refusal of a start or a move lists, in words and in
+`details.remedies`, only what is open to the caller, and each remedy is first checked with the checks its own command
+runs, so none is refused in turn:
+- `move` — the line's author continues the line's run on the commit (`team.build.update`); named only to that author:
+  another identity is never told to put its commit into someone else's run, where it would be a builder of a change it
+  could not review, reviewed against another author's task;
+- `supersede` — a run of the same change (the commit is the line's current build, an amend of it or its patch: a
+  backport) supersedes the line, carrying its defects, roles and attempts — open to any identity, whose run it then is;
+- `build_on` — a commit to build on instead: a build the line passed on, or the parent of the held build, each clean;
+- `wait` — the line's run is unfinished on a build the commit descends from; once it passes there, the commit is covered.
+The runs a start supersedes, and the run being moved, are its own line.
+
+`team.runs` lists the runs, each with the builds it passed on (`passed_builds`). Of a commit (`team.runs {commit}`), it
+lists every run with a build that is that commit, has its tree (as above) or makes its change (its patch), and every run
+that cannot be read and may be one of them. Each row says how it matched (`matched_by`), which build (`matched_build`),
+that build's own `gate`, the run's gate on its current build (`run_gate`) and the build it passed on (`passed_on`).
+`build` is `current` or `earlier` for the build itself or one with its tree; an earlier build is `pass` only where the
+run passed on it and moved on, else `fail` where a review of it failed or a blocking defect was found on it, else
+`unmet` (delta-4 N-1). A commit matched **only by patch** is another tree, which nobody reviewed: `build: copy` (with
+`copy_of`), and its gate is `fail` where the build it copies failed, else `unmet` — never `pass` (delta-5 P-4).
 
 **The records.** A run is read, changed and written under its lock, so concurrent `team.*` calls keep every update
 (review H-3: without it, two of four races lost a failing review and its blocker). Each write stores a revision and a
@@ -289,10 +315,23 @@ context: independent of the author, not of each other, and each record says so.
   team keeps its runs in one home.
 - **The descendant rule is strict on purpose** (delta-4 N-4): while a run holds a build open, no other run starts on,
   or moves onto, a build that holds it — so a run left unfinished (a regression review blocked by host load, say) holds
-  every later build of its line until it is moved forward, passes or is superseded. Carrying the line's defects and
-  roles into a fresh run instead was considered and not built: refusing reuses `team.build.update`, which already
-  measures from the base and keeps roles, defects and attempts.
-- A passed run's earlier builds count as held even when the run passed on one of them before moving on (the record
-  keeps one gate, for its current build); their descendants need the run's later pass in their ancestry.
+  every later build of its line until it is moved forward, passes or is superseded. On a shared line, a second
+  developer's commit on top of an open run waits for that run to pass, or is built on the held build's parent (the
+  refusal says which): only the run's author moves the run (delta-5 P-1). Carrying the line's defects and roles into a
+  fresh run of another author was considered and not built: that run would review the first author's change against
+  the second author's task.
+- A run moved off a passing build before delta-5 has no `passed` mark on it: its earlier builds count as held, as
+  delta-4 had it, and their descendants need the run's later pass in their ancestry.
+- **Patch matching is by zero-context patch id** (delta-5 P-3): a rename on the new base (the rebased change then edits
+  another path) and a failing merge's merged branch (its tip is not the merge's first-parent diff) are not recognised
+  as the held change; a docs commit on them is trivial, as on any code nobody reviewed ("a parent needs its own pass").
+  Zero context also makes the same lines added or removed at another place in the same file the same patch: stricter
+  for holds, and a supersede across such a pair is allowed.
+- **A tree is the held change unless it is an older state of it** (delta-5 P-2): an ancestor whose tree a held build
+  recreated (a revert's target, an empty commit's parent) is not held; the same snapshot anywhere else (an amend, a
+  squash, a copy committed on another parent) is.
+- The cost of a start, a move and `team.select` grows with the commit's ancestry (one `git log` of it, a file list for
+  each ancestor whose tree is not known): about 1 s at 20,000 commits and 5 s at 100,000 (the delta-4 re-review's P-5).
+  A refusal checks each remedy it names, so it costs a few ancestry walks more.
 - Markdown that code reads outside the listed folders and names is still trivial (delta-4 N-9): the class is closed by
   category, not by reading what each file is used for.
