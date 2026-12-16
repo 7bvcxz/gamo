@@ -413,6 +413,19 @@ test('T-TEAM-PART-BACKPORT (delta-8 T-2): a backport of part of a change — one
   const UQ = u.commit({ 'src/a.gd': 'x = 1\ny = 7  # the release manager\nz = 2  # the author\n' }, 'Q: the release manager adds a line');
   ok(await u.call('team.build.update', { run: U2, commit: UQ, by: rm }));
   assert.deepEqual(await codes(u, U2, UQ, author), ['E_PERMISSION', 'E_PERMISSION', 'E_PERMISSION'], 'K2: the commit P inside the change is still a part of the author\'s work');
+  // K2b (delta-9): the carried rule reads K2's change P+Q whole (one added line in common of two), so K2 alone no longer
+  // needs each commit compared on its own. Here the release manager's own commit beside P adds four lines: the change as
+  // one diff is neither a fold nor carried (one added line in common of five telling lines, of four of F's), and only P,
+  // compared alone, is a part of F
+  const w = scratch(); const WB = w.commit({ 'src/a.gd': 'p = 1\nq = 1\nr = 1\ns = 1\n', 'src/c.gd': 'c = 1\n' }, 'B'); w.g('branch', 'release', WB);
+  w.commit({ 'src/c.gd': 'c = 2\n' }, 'main moves on');
+  const WF = w.commit({ 'src/a.gd': 'p = 2  # the author, line one\nq = 2  # the author, line two\nr = 2  # the author, line three\ns = 2  # the author, line four\n' }, 'F: four lines');
+  const W1 = ok(await start(w, WF)).run; for (const role of ROLES) ok(await review(w, W1, role, WF, 'pass'));
+  w.g('checkout', '-q', 'release'); w.commit({ 'src/a.gd': 'p = 2  # the author, line one\nq = 1\nr = 1\ns = 1\n' }, 'P: F\'s first line only');
+  const WQ = w.commit({ 'src/a.gd': 'p = 2  # the author, line one\nq = 1\nr = 1\ns = 1\nrm_one = 7  # the release manager\nrm_two = 7  # the release manager\nrm_three = 7  # the release manager\nrm_four = 7  # the release manager\n' }, 'Q: four lines of the release manager\'s own');
+  const W2 = ok(await start(w, WQ, { author: rm, change: { base: WB } })).run;
+  assert.deepEqual(await codes(w, W2, WQ, author), ['E_PERMISSION', 'E_PERMISSION', 'E_PERMISSION'], 'K2b: P, one of F\'s lines, inside a change diluted by four lines of the release manager\'s own');
+  assert.deepEqual(await codes(w, W2, WQ, dev2), ['ok', 'ok', 'ok'], 'K2b control: an identity that built none of it reviews it');
   // a whole snapshot is not a source of parts: the builder of the repository's first commit (a run from no parent) still
   // reviews a later change that only re-adds lines that snapshot had
   const v = scratch(); const V0 = v.commit({ 'src/a.gd': 'a = 1\n', 'src/b.gd': 'b = 1\n' }, 'the first commit, by the author');
