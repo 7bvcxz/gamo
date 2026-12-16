@@ -3,6 +3,33 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 26 re-review corrections — N1–N7 (#222) — 2026-12-16
+
+- The re-review was met after listed non-blocking corrections; all are applied (`623a90c8`, `c7ba2072`; cherry-picks
+  of `s26fix2`).
+- **N1:** the bridge scan fails closed. An address read blocks unless it is gated where it cannot run otherwise, or
+  declared; declarations pin their lines. All 16 of the reviewer's cases are tests.
+- **N2:** "running" is the game's own evidence. The engine is instantiated and its pack fetched, and the canvas changes
+  late in the window or after input. Every page call has a time limit.
+- **N3:** `release.check-deployed` rebuilds what `deploy-web.sh` writes and compares it byte for byte, and scans the
+  deployed folder's pages.
+- **N4–N7:**
+  - journal lines are chained (sequence and previous hash), and the trust model is stated (checksums, not
+    authentication);
+  - `check-deployed` refuses a build that `release.verify` blocked;
+  - the surviving mutations are killed (40 of 40);
+  - links, submodules and export attributes are recorded and refuse the build.
+- Verified on main:
+  - unit 294/0;
+  - `release-e2e` 41/41 (the fixer's, load 14.7);
+  - `ci.sh --release` exit 0;
+  - `corn-pilot-e2e` 42/42 (session copies unchanged for Corn).
+- Every real game is still blocked at release, which is the point: Corn, Popcorn, Windup, the Fun Lab and Motorio by
+  their bridges, and every public game by its missing QA gate. Gating them is each game's own work.
+- Outside this step (root rules): the root `runner-v2.html` may accept an absolute `?pack=` URL. Not changed or tested
+  here.
+- Closed #222.
+
 ## Steps 23 and 25 corrections — the editor re-review's Q1–Q6 and the MCP review's F-1–F-15 (#219, #221) — 2026-12-16
 
 - The two reviews touch the same front-end policy, so one fixer did both (`f5a351d3`, `89bbffb3`, `cc327f05`,
