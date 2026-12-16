@@ -10,8 +10,9 @@ extends SceneTree
 ## Step 28, the clock seam (Main.studio_seam):
 ## - the mode says who ticks: realtime leaves the game's pacer on and its physics step off; step turns the seam on; back to
 ##   realtime turns it off and restarts the pacer;
-## - under the seam one physics step is exactly one tick, an open upgrade panel holds it, and 300 events dispatched in one
-##   frame all reach the adapter (the fallback log keeps 64), in order, with no gap.
+## - under the seam one physics step is exactly one tick; an open upgrade panel holds it exactly when the game's own rule
+##   says so (UPGRADE_PANEL_PAUSES), and the adapter's hold() agrees; 300 events dispatched in one frame all reach the
+##   adapter (the fallback log keeps 64), in order, with no gap.
 ## The entities and talents set here are a test fixture in a throwaway copy, never a save.
 ##   CORN_ADAPTER=/abs/adapter.gd QC_NO_SAVE=1 XDG_DATA_HOME=<scratch> godot --headless --path <copy> --script /abs/adapter_selftest.gd
 ## Prints `ok`/`FAIL` lines and `SELFTEST <passed>/<total> of 7`; exits with the number of failures. A script error ends a
@@ -77,7 +78,11 @@ func _run() -> void:
 	for i in 5:
 		main._physics_process(1.0 / 30.0)
 	var k1: int = int(main.sim.tick)
+	# the open upgrade panel holds the clock only where the game says so (Defs.UPGRADE_PANEL_PAUSES; false in v0.1.13):
+	# the seam and the adapter's hold() must give the same answer as the game's own rule
+	var pauses: bool = bool((load("res://scripts/Defs.gd") as Script).get_script_constant_map()["UPGRADE_PANEL_PAUSES"])
 	main.hud.set_panel(true)
+	var says_held: bool = adapter.hold().has("modal")
 	main._physics_process(1.0 / 30.0)
 	var k2: int = int(main.sim.tick)
 	main.hud.set_panel(false)
@@ -92,8 +97,8 @@ func _run() -> void:
 		if int(got[i]["data"].get("n", -1)) != i or String(got[i]["kind"]) != "selftest":
 			in_order = false
 	var gaps: int = (adapter.event_window()["gap_seqs"] as Array).size()
-	ok(k1 == k0 + 5 and k2 == k1 and int(adapter.event_count) == n0 + 300 and got.size() == 300 and in_order and gaps == 0,
-		"the seam: 5 physics steps = %d ticks, held by the panel %d; 300 events in one frame: %d reached the adapter, in order %s, %d gaps" % [k1 - k0, k2 - k1, got.size(), str(in_order), gaps])
+	ok(k1 == k0 + 5 and k2 == k1 + (0 if pauses else 1) and says_held == pauses and int(adapter.event_count) == n0 + 300 and got.size() == 300 and in_order and gaps == 0,
+		"the seam: 5 physics steps = %d ticks; the open panel (pauses %s): %d tick, hold() says held %s; 300 events in one frame: %d reached the adapter, in order %s, %d gaps" % [k1 - k0, str(pauses), k2 - k1, str(says_held), got.size(), str(in_order), gaps])
 	adapter.clock_mode("realtime")
 
 	# ---- reads change nothing: every read function, thirty times, against the game's whole persisted state
@@ -149,8 +154,8 @@ func _run() -> void:
 	fb.attach(main2, {"event_tap": "telemetry"})
 	fb.attach(main2, {"event_tap": "telemetry"})
 	var fb_taps := 0
-	for c in main2.get_children():
-		if c.get("adapter") == fb:
+	for ch in main2.get_children():
+		if ch.get("adapter") == fb:
 			fb_taps += 1
 	fb.event_window()
 	var g0: int = (fb.event_window()["gap_seqs"] as Array).size()
