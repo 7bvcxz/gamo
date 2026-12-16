@@ -2,31 +2,48 @@
 // what a command may change; they do not say *whose* thing it changes. The editor adds that: every command that is not
 // a read is classified here by what it acts on, and a command the table does not know is refused (fail closed: a new
 // command cannot slip past by having its session under another name). The rules:
-// - read-only editor: `read` commands, and the observation captures (a frame, frames, a screenshot, a contact sheet, a
-//   video: new content-addressed files in a run, nothing replaced) on any session. Nothing else.
-// - write editor: input and control and the other captures too, but whatever names a session — anywhere in the input,
-//   under any key, inside a batch's steps or a job's command — must be a session this editor started or attached here;
-//   a play run or a job must be one it started; the gateway's own lifecycle (daemon.stop: every session) and run.clean
-//   (others' runs) are refused — they stay CLI operations.
+// - read-only editor: `read` commands, and `capture.frame` as an **observer** on any session (the server marks the call:
+//   the frame is never the owner's evidence of its tick, and nothing else is captured). Nothing else.
+// - write editor: input, control and the captures too, but whatever names a session — anywhere in the input, under any
+//   key, inside a batch's steps or a job's command — must be a session this editor started or attached here; a play run
+//   or a job must be one it started; a named record (a checkpoint, a recording, a clip) is replaced (`overwrite`) only
+//   when this editor made it; the gateway's own lifecycle (daemon.stop: every session) and run.clean (others' runs) are
+//   refused — they stay CLI operations. A project's shared records (asset sets, QA baselines and defects, team packets)
+//   are written as the CLI's default ceiling writes them: they belong to the project, not to a session.
 // - `--allow CLASS` adds a class exactly as the CLI's does; the scope rules still apply.
 import { DEFAULT_CEILING } from '../registry/registry.mjs';
 
 export const SESSION_ID = /^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$/;
-/** Observation: allowed to a read-only editor, on any session. Each writes new files into the session's run and replaces nothing. */
-export const OBSERVE_CAPTURES = new Set(['capture.frame', 'capture.frames', 'capture.screenshot', 'capture.contact_sheet', 'capture.video']);
+/** Observation of a session this editor does not own: one frame, as an observer (never the owner's evidence, one draw). */
+export const OBSERVE_CAPTURES = new Set(['capture.frame']);
+const CAPTURES = ['capture.frame', 'capture.frames', 'capture.screenshot', 'capture.contact_sheet', 'capture.video'];
+/** Commands that create a session and always answer with it (result.session): what they start becomes this editor's. */
+export const SESSION_CREATORS = new Set(['session.start', 'session.restart', 'snapshot.restore', 'scenario.load']);
+/** Commands that may keep the session they started (keep_session) and then answer with it. */
+const MAY_KEEP = new Set(['replay.play', 'capture.ticks']);
+/** The record a call with `overwrite` replaces: only one this editor made may be replaced. */
+const RECORD_OF = {
+  'snapshot.save': (i) => `snapshot:${i?.namespace ?? ''}/${i?.name}`,
+  'replay.record.start': (i) => `replay:${i?.name}`,
+  'animation.define': (i) => `clip:${i?.project}/${i?.clip}`,
+};
 const TABLE = {
   // acts on the session it names: the session must be this editor's
   session: ['time.advance', 'time.pause', 'time.resume', 'time.set', 'time.step', 'trace.start', 'session.stop', 'session.restart', 'snapshot.load', 'replay.seek',
     'input.send', 'input.batch', 'input.gesture', 'env.send', 'capture.fault', 'control.seed', 'capture.audio.start', 'capture.audio.stop', 'replay.record.start', 'replay.record.stop',
-    'snapshot.save', 'state.keep', 'animation.play', 'animation.stop', 'animation.capture', 'animation.observe', 'asset.preview', ...OBSERVE_CAPTURES],
-  // starts its own sessions or runs and changes nothing that exists; what it starts becomes this editor's
+    'snapshot.save', 'state.keep', 'animation.play', 'animation.stop', 'animation.capture', 'animation.observe', 'asset.preview', ...CAPTURES],
+  // starts its own sessions or runs and changes nothing that exists; a session it answers with (SESSION_CREATORS, or a
+  // kept one) becomes this editor's
   new: ['session.start', 'balance.simulate', 'balance.sweep', 'capture.ticks', 'play.run', 'play.replay', 'qa.run', 'qa.reproduce', 'replay.play', 'scenario.load', 'scenario.reproduce',
-    'scenario.run', 'snapshot.restore', 'timescale.run', 'run.create', 'daemon.start', 'team.run.start'],
+    'scenario.run', 'snapshot.restore', 'timescale.run', 'run.create', 'team.run.start'],
+  // through the daemon, daemon.start starts nothing: it answers the gateway's status (every session). It grants nothing.
+  status: ['daemon.start'],
   // a project's records in the Studio home (asset sets, clips, QA baselines and defects, a run's workspace snapshot) or,
   // with --allow authoring, its data files: an explicit write of the editor's user
   project: ['asset.import', 'asset.slice', 'asset.validate', 'asset.pack', 'asset.export', 'animation.define', 'qa.baseline.set', 'qa.defect.create', 'qa.defect.update', 'workspace.snapshot',
     'content.apply', 'content.revert', 'content.migrate', 'adapter.conform', 'qa.quarantine.set', 'qa.quarantine.clear'],
-  // a team run's records: the commands check their own identities (role-bound, single-use tokens)
+  // a team run's records: written as the CLI's default ceiling writes them (team.packet mints an assignment for any run;
+  // a review needs that assignment's token, and a decision its escalation role) — the team's own rules decide
   team: ['team.build.update', 'team.defect.update', 'team.escalate', 'team.packet', 'team.review.record'],
   'play-run': ['play.pause', 'play.resume'],
   job: ['job.cancel'],
@@ -58,11 +75,15 @@ export function checkCall(reg, id, input, who, { depth = 0, created = null } = {
   let d; try { d = reg.describe(id); } catch { return { code: 'E_UNKNOWN_COMMAND', message: `no command ${id}` }; }
   if (d.side_effect === 'read') return null;
   const deny = (message, details) => ({ code: 'E_PERMISSION', message, details: { command: id, side_effect: d.side_effect, ...details } });
-  const observe = OBSERVE_CAPTURES.has(id);
-  if (!(who.classes.has(d.side_effect) || (observe && d.side_effect === 'capture'))) {
-    return deny(`${id} is a ${d.side_effect} command and this editor was started ${who.mode === 'write' ? `without --allow ${d.side_effect}` : `read-only (it may read and observe: ${[...OBSERVE_CAPTURES].join(', ')})`}`, { allowed: [...who.classes] });
+  // an observer's frame (the server marks every capture.frame on a session this editor does not own as observer)
+  const observe = OBSERVE_CAPTURES.has(id) && input?.observer === true;
+  if (!(who.classes.has(d.side_effect) || observe)) {
+    return deny(`${id} is a ${d.side_effect} command and this editor was started ${who.mode === 'write' ? `without --allow ${d.side_effect}` : 'read-only (it may read, and look at a frame as an observer)'}`, { allowed: [...who.classes] });
   }
-  if (input?.overwrite === true && who.mode !== 'write') return deny(`${id} with overwrite replaces a record: a read-only editor does not`);
+  if (input?.overwrite === true) {
+    const key = RECORD_OF[id]?.(input);
+    if (!key || !who.records.has(key)) return deny(`${id} with overwrite replaces ${key ?? 'a record'} that this editor did not make: replace it from the CLI, or use another name`, { record: key ?? null });
+  }
   const scope = SCOPE_OF[id];
   if (!scope) return deny(`this editor does not know whose thing ${id} changes, so it refuses it (fail closed); use the CLI`);
   if (scope === 'refuse') return deny(`${id} ${REFUSE_WHY[id]}`);
@@ -75,7 +96,9 @@ export function checkCall(reg, id, input, who, { depth = 0, created = null } = {
     for (const [i, s] of (input?.steps ?? []).entries()) {
       const e = checkCall(reg, s.command, s.input, who, { depth: depth + 1, created: input.fail_policy === 'continue' ? null : made });
       if (e) return { ...e, message: `batch step ${i} (${s.command}): ${e.message}`, details: { ...e.details, step: i } };
-      if ((SCOPE_OF[s.command] === 'new' || s.command === 'session.restart') && typeof s.result_ids?.session === 'string') made.add(s.result_ids.session);
+      // only a step that always answers with a new session is remapped by the batch (Step 23 re-review N2: a step that
+      // starts nothing leaves the old id in place, and the next step would write it)
+      if (SESSION_CREATORS.has(s.command) && typeof s.result_ids?.session === 'string') made.add(s.result_ids.session);
     }
     return null;
   }
@@ -95,11 +118,13 @@ export function recordResult(id, input, env, who) {
   if (!env?.ok) return;
   const r = env.result ?? {};
   const own = (x) => { if (typeof x === 'string' && SESSION_ID.test(x)) who.owned.add(x); };
-  if (SCOPE_OF[id] === 'new' || id === 'session.restart') { own(r.session); for (const s of Array.isArray(r.sessions) ? r.sessions : []) own(typeof s === 'string' ? s : s?.session); }
+  // only the session a call created (Step 23 re-review N1: never a status's list of every session)
+  if (SESSION_CREATORS.has(id) || (MAY_KEEP.has(id) && input?.keep_session === true)) own(r.session);
+  const rec = RECORD_OF[id]?.(input); if (rec) who.records.add(rec);
   if (id === 'play.run' && typeof r.run === 'string') who.playRuns.add(r.run);
-  if (id === 'job.submit' && typeof r.job === 'string') { who.jobs.add(r.job); who.jobCommands.set(r.job, input?.command); }
-  if ((id === 'job.wait' || id === 'job.get') && who.jobs.has(input?.job) && r.envelope) recordResult(who.jobCommands.get(input.job) ?? r.command, null, r.envelope, who);
-  if (id === 'batch.run') for (const s of r.steps ?? []) if (s.status === 'passed' && s.envelope) recordResult(s.command, null, s.envelope, who);
+  if (id === 'job.submit' && typeof r.job === 'string') { who.jobs.add(r.job); who.jobCommands.set(r.job, { command: input?.command, input: input?.input ?? null }); }
+  if ((id === 'job.wait' || id === 'job.get') && who.jobs.has(input?.job) && r.envelope) recordResult(who.jobCommands.get(input.job)?.command ?? r.command, who.jobCommands.get(input.job)?.input ?? null, r.envelope, who);
+  if (id === 'batch.run') for (const s of r.steps ?? []) if (s.status === 'passed' && s.envelope) recordResult(s.command, s.input ?? input?.steps?.[s.index]?.input ?? null, s.envelope, who);
   if (id === 'session.stop' && input?.session) { who.owned.delete(input.session); who.attached.delete(input.session); }
 }
 

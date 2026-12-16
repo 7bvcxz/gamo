@@ -16,7 +16,7 @@ import { buildRegistry } from '../../src/gateway/compose.mjs';
 
 const S = (c) => `session-20261216T000000000Z-${c.repeat(6)}`;
 const MINE = S('a'); const OTHER = S('b'); const NEW2 = S('c');
-const home = tmp('gs-ed23-'); const calls = []; let up = true; let frameReply = null;
+const home = tmp('gs-ed23-'); const calls = []; let up = true; let frameReply = null; const grantSeenAtCall = [];
 const daemon = {
   info: () => (up ? { pid: 1 } : null),
   call: async (id, p) => {
@@ -26,7 +26,10 @@ const daemon = {
     if (id === 'job.submit') return { ok: true, command: id, request_id: 'req-3', result: { job: 'job-mine' } };
     if (id === 'play.run') return { ok: true, command: id, request_id: 'req-4', result: { run: 'play-mine' } };
     if (id === 'capture.frame') return frameReply ?? { ok: false, command: id, error: { code: 'E_UNSUPPORTED', message: 'no pixels' } };
-    if (id === 'batch.run') return { ok: true, command: id, request_id: 'req-b', result: { steps: p.input.steps.map((s, i) => ({ index: i, command: s.command, status: 'passed', request_id: `req-b${i}`, envelope: { ok: true, command: s.command, request_id: `req-b${i}`, result: s.command === 'session.start' ? { session: S('d') } : {} } })), passed: p.input.steps.length, failed: 0, skipped: 0 } };
+    if (id === 'daemon.start') return { ok: true, command: id, result: { running: true, sessions: [{ session: OTHER }, OTHER] } };   // the gateway's status: every session
+    if (id === 'job.wait') return { ok: true, command: id, result: { job: p.input.job, command: 'session.start', state: 'done', envelope: { ok: true, command: 'session.start', result: { session: S('e') } } } };
+    if (id === 'batch.run') { const idMap = {}; for (const st of p.input.steps) if (st.command === 'session.start' && st.result_ids?.session) idMap[st.result_ids.session] = S('d'); return { ok: true, command: id, request_id: 'req-b', result: { id_map: idMap, steps: p.input.steps.map((st, i) => ({ index: i, command: st.command, status: 'passed', request_id: `req-b${i}`, envelope: { ok: true, command: st.command, request_id: `req-b${i}`, result: st.command === 'session.start' ? { session: S('d') } : {} } })), passed: p.input.steps.length, failed: 0, skipped: 0 } }; }
+    if (id === 'content.apply') { const g = fs.existsSync(path.join(home, 'logs', 'grants.ndjson')) ? fs.readFileSync(path.join(home, 'logs', 'grants.ndjson'), 'utf8') : ''; grantSeenAtCall.push(/"command":"content\.apply"/.test(g)); }
     return { ok: true, command: id, request_id: 'req-0', result: {} };
   },
 };
@@ -73,7 +76,9 @@ test('T-EDITOR-POLICY: every command that is not a read is classified (an unknow
   for (const [id, input] of [['time.advance', { session: OTHER, ticks: 1 }], ['input.send', { session: OTHER, action: 'x' }], ['snapshot.save', { session: OTHER, name: 'n', overwrite: true }],
     ['replay.record.start', { session: OTHER }], ['capture.audio.start', { session: OTHER }], ['state.keep', { session: OTHER }], ['qa.baseline.set', { project: 'p', run: 'r' }],
     ['qa.defect.update', { project: 'p', defect: 'd', status: 'fixed' }], ['animation.define', { project: 'p', clip: 'c' }], ['batch.run', { steps: [{ command: 'state.get' }] }], ['daemon.stop', {}]]) assert.equal(await code(ro, id, input), 'E_PERMISSION', `read-only: ${id}`);
-  for (const id of OBSERVE_CAPTURES) if (id !== 'capture.contact_sheet') assert.equal(await code(ro, id, { session: OTHER }), 'ok', `read-only observes: ${id}`);
+  for (const id of OBSERVE_CAPTURES) assert.equal(await code(ro, id, { session: OTHER }), 'ok', `read-only observes: ${id}`);
+  assert.equal(calls.at(-1).p.input.observer, true, 'as an observer: never the owner\'s evidence (re-review N4)');
+  for (const id of ['capture.frames', 'capture.screenshot', 'capture.video']) assert.equal(await code(ro, id, { session: OTHER }), 'E_PERMISSION', `read-only does not run ${id} on another's session (it paces and blocks the owner)`);
   assert.equal(await code(ro, 'state.get', { session: OTHER }), 'ok');
 
   const w = await startEditor({ home, daemon, mode: 'write' }); servers.push(w);
@@ -90,6 +95,9 @@ test('T-EDITOR-POLICY: every command that is not a read is classified (an unknow
     ['job.cancel', { job: 'job-theirs' }, 'another\'s job'], ['play.pause', { run: 'play-theirs' }, 'another\'s play run'],
     ['batch.run', { steps: [{ command: 'daemon.stop' }] }, 'daemon.stop in a batch'],
     ['batch.run', { fail_policy: 'continue', steps: [{ command: 'session.start', input: { project: 'p' }, result_ids: { session: OTHER } }, { command: 'time.advance', input: { session: OTHER } }] }, 'a remapped id under fail_policy continue (a failed start would leave the old id)'],
+    ['batch.run', { steps: [{ command: 'run.create', input: { kind: 'probe' }, result_ids: { session: OTHER } }, { command: 'time.advance', input: { session: OTHER, ticks: 6 } }] }, 'a remap claimed for a step that starts no session (re-review N2)'],
+    ['capture.frames', { session: OTHER, count: 240 }, 'many frames of another\'s session (it changes its pacing)'],
+    ['snapshot.save', { session: MINE, name: 'cli-checkpoint', overwrite: true }, 'replacing a checkpoint it did not make (re-review N5)'],
   ]) assert.equal(await code(w, id, input), 'E_PERMISSION', `write editor, ${why}: ${id}`);
   for (const [id, input, why] of [
     ['time.advance', { session: MINE, ticks: 1 }, 'its own session'],
@@ -102,6 +110,17 @@ test('T-EDITOR-POLICY: every command that is not a read is classified (an unknow
     ['session.restart', { session: MINE }, 'its own restart'], ['time.advance', { session: NEW2 }, 'the restarted session is its own too'],
     ['time.advance', { session: S('d') }, 'a session its batch started'],
   ]) assert.equal(await code(w, id, input), 'ok', `write editor, ${why}: ${id}`);
+  // re-review N1: the gateway's status lists every session; asking for it grants none
+  assert.equal(await code(w, 'daemon.start', {}), 'ok'); assert.equal(await code(w, 'time.advance', { session: OTHER, ticks: 1 }), 'E_PERMISSION', 'daemon.start\'s status grants nothing');
+  // a session a submitted job started is its own once the job is read (re-review N8)
+  assert.equal(await code(w, 'job.submit', { command: 'session.start', input: { project: 'p' } }), 'ok'); assert.equal(await code(w, 'job.wait', { job: 'job-mine' }), 'ok');
+  assert.equal(await code(w, 'time.advance', { session: S('e'), ticks: 1 }), 'ok', 'the session its job started');
+  // a record it made may be replaced by it, and only that one
+  assert.equal(await code(w, 'snapshot.save', { session: MINE, name: 'mine' }), 'ok'); assert.equal(await code(w, 'snapshot.save', { session: MINE, name: 'mine', overwrite: true }), 'ok');
+  // a frame of another's session from a write editor is an observer's too
+  assert.equal(await code(w, 'capture.frame', { session: OTHER }), 'ok'); assert.equal(calls.at(-1).p.input.observer, true);
+  assert.equal(await code(w, 'capture.frame', { session: MINE }), 'ok'); assert.equal(calls.at(-1).p.input.observer, undefined, 'its own session: the owner\'s evidence');
+  assert.equal((await req(w.port, '/api/invoke', { token: w.token, method: 'POST', body: { id: 'state.get', input: 'session-x' } })).status, 400, 'an input that is not an object (re-review N7)');
   assert.equal((await req(ro.port, '/api/attach', { token: ro.token, method: 'POST', body: { session: OTHER } })).status, 403, 'attaching is a write');
   assert.equal((await req(w.port, '/api/attach', { token: w.token, method: 'POST', body: { session: OTHER } })).json.ok, true);
   assert.equal(await code(w, 'time.advance', { session: OTHER, ticks: 1 }), 'ok', 'attached on purpose');
@@ -122,11 +141,16 @@ test('T-EDITOR-CLI-LOG: the shown CLI is what a shell runs (quotes and all) with
   const before = calls.length; const r = await inv(a, 'content.apply', { project: 'p', changes: [], expected_revision: 'x'.repeat(64) });
   assert.match(r.json.cli, / --allow authoring$/, 'without it the CLI refuses the same call');
   assert.deepEqual(calls[before].p.allow, ['authoring']);
+  assert.deepEqual(grantSeenAtCall, [true], 'the grant was on record before the call reached the gateway');
   const g = lines('grants.ndjson'); assert.ok(g.some((l) => l.command === 'editor.start' && l.allow.includes('authoring')) && g.some((l) => l.command === 'content.apply' && l.via === 'editor' && l.allow.includes('authoring')), 'grants recorded');
   const b = await inv(a, 'batch.run', { steps: [{ command: 'session.start', input: { project: 'p' } }, { command: 'state.get', input: {} }] }); assert.equal(b.json.ok, true);
+  // a replayed log's batch: the remapped step is logged as it ran, on the new session (re-review N3)
+  const OLD = S('f'); const rb = await inv(a, 'batch.run', { steps: [{ command: 'session.start', input: { project: 'p' }, result_ids: { session: OLD } }, { command: 'time.advance', input: { session: OLD, ticks: 5 } }] });
+  assert.equal(rb.json.ok, true, JSON.stringify(rb.json.error));
   const reg = buildRegistry(); const log = lines('commands.ndjson');
   for (const l of log) { assert.doesNotThrow(() => reg.describe(l.command), `${l.command} is a registry command`); assert.notEqual(l.command, 'batch.run'); for (const k of ['at', 'input', 'allow', 'registry_version', 'ok', 'request_id', 'result_ids']) assert.ok(k in l, `${l.command}: ${k}`); }
   assert.ok(log.some((l) => l.command === 'session.start' && l.in_batch === 'req-b' && l.result_ids.session === S('d')), 'a batch is logged as its steps, with the ids they made');
+  assert.ok(log.some((l) => l.command === 'time.advance' && l.in_batch && l.input.session === S('d')) && !log.some((l) => l.input?.session === OLD), 'the remapped step is logged on the session it ran on, never the old id');
   assert.ok(!log.some((l) => l.ok === false && l.code === 'E_PERMISSION'), 'refusals never reached the gateway: not in the replayable log');
   const ev = lines('editor.ndjson'); assert.ok(ev.some((l) => l.event === 'refused' && l.code === 'E_PERMISSION') && ev.some((l) => l.event === 'attached'), 'they are in the editor\'s own log');
 });

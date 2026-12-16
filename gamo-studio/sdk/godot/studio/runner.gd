@@ -2086,7 +2086,7 @@ func _request(m: Dictionary) -> void:
 		"probe":
 			_ok(id, _probe())
 		"capture.frame":
-			_capture_one(id, String(args.get("path", "")))
+			_capture_one(id, String(args.get("path", "")), bool(args.get("observer", false)))
 		"capture.cancel":
 			# the gateway stopped waiting (Step 14 review M3): the capture ends here; the files it wrote are the gateway's to remove.
 			# Only the capture the cancel names (its token) is stopped: a late cancel never stops a capture another
@@ -3063,7 +3063,9 @@ func _probe() -> Dictionary:
 		"game_scenes": root.get_children().filter(func(n: Node) -> bool: return n.scene_file_path != "").size(),
 	}
 
-func _capture_one(id: String, path: String) -> void:
+## observer (Step 23 re-review N4): a look by someone who is not the session's owner — never the tick's evidence, so the
+## record of the newest captured tick stays as the owner left it.
+func _capture_one(id: String, path: String, observer: bool = false) -> void:
 	if _web:
 		_err(id, "E_UNSUPPORTED", "capture.frame writes a host file: on the Web use capture.frames (the gateway writes the runner's PNG bytes)")
 		return
@@ -3084,7 +3086,7 @@ func _capture_one(id: String, path: String) -> void:
 		_err(id, "E_RUNTIME", "save_png failed: %d" % err)
 		return
 	_ok(id, {"path": path, "sha256": FileAccess.get_sha256(path), "width": img.get_width(), "height": img.get_height(), "frame": str(frame), "tick": str(_executed),
-		"first_capture_of_tick": _first_capture(), "presentation": _presentation_exact()})   # a single capture counts as the tick's evidence too (Step 10 delta N-4); the verdict rides along (Step 12 review M-1)
+		"first_capture_of_tick": (false if observer else _first_capture()), "observer": observer, "presentation": _presentation_exact()})   # a single capture counts as the tick's evidence too (Step 10 delta N-4); the verdict rides along (Step 12 review M-1)
 
 ## Shutdown frees the scene and waits a few frames before quitting so exit logs no leaks (ADAPTER_CONTRACT §2, T-RUN-EXIT).
 func _shutdown(code: int) -> void:

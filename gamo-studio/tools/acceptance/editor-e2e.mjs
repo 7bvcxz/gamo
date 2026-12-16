@@ -125,6 +125,13 @@ try {
   const ro5 = JSON.parse((await raw(ro.port, '/api/invoke', RH, 'POST', JSON.stringify({ id: 'replay.record.start', input: { session: sid } }))).body);
   const ro6 = JSON.parse((await raw(ro.port, '/api/invoke', RH, 'POST', JSON.stringify({ id: 'capture.frame', input: { session: sid } }))).body);
   check('a read-only editor refuses record-changing captures (a checkpoint overwrite, a recorder) but observes', ro4.error?.code === 'E_PERMISSION' && ro5.error?.code === 'E_PERMISSION' && ro6.ok === true, [ro4.error, ro5.error, ro6.error]);
+  // an observer's frame is never the owner's evidence: the owner's own capture of the same tick is still the first
+  cli('time.advance', { session: sid, ticks: 1 });
+  const ob = JSON.parse((await raw(ro.port, '/api/invoke', RH, 'POST', JSON.stringify({ id: 'capture.frame', input: { session: sid } }))).body);
+  const own = cli('capture.frame', { session: sid });
+  check('the read-only editor\'s frame is an observer\'s: the owner\'s capture of that tick is still its first (evidence)', ob.ok && ob.result.observer === true && ob.result.first_capture_of_tick === false && own.result?.first_capture_of_tick === true && own.result.tick === ob.result.tick, { ob: ob.result, own: own.result });
+  const ro7 = JSON.parse((await raw(ro.port, '/api/invoke', RH, 'POST', JSON.stringify({ id: 'capture.frames', input: { session: sid, count: 30 } }))).body);
+  check('and it runs no multi-frame capture on another\'s session (that paces and blocks the owner)', ro7.error?.code === 'E_PERMISSION', ro7.error);
   // an unsupported capability is said, not hidden: pixels of a headless session
   const hl = JSON.parse((await raw(ed.port, `/api/frame?session=${other.result.session}`, H())).body);
   check('an unsupported capability is answered as such (a headless session has no pixels)', hl.error?.code === 'E_UNSUPPORTED', hl.error);

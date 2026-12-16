@@ -1603,7 +1603,7 @@ Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
 
 ## sessions
 
-### `capture.frame` (v1.1.0)
+### `capture.frame` (v1.2.0)
 
 Capture the next drawn frame inside the engine into the session run as a hashed PNG artifact.
 
@@ -1612,6 +1612,7 @@ side effect **capture** · timeout 20000 ms · runs in the daemon
 | Input | Type | Required | Description |
 |---|---|---|---|
 | `--session` | string | yes |  |
+| `--observer` | boolean |  | a look by someone who is not the session's owner (Step 23): the frame is never the owner's evidence of its tick — first_capture_of_tick is false and the session's record of captured ticks is unchanged; it is kept under artifacts/observer/ |
 
 Errors: `E_SESSION`, `E_UNSUPPORTED`, `E_RUNTIME`.
 

@@ -17,7 +17,7 @@ import { buildRegistry, studioHome } from '../gateway/compose.mjs';
 import { DEFAULT_CEILING, REGISTRY_VERSION } from '../registry/registry.mjs';
 import { openConfined } from '../core/confined.mjs';
 import { insideRepository } from '../core/paths.mjs';
-import { checkCall, recordResult, privilegedFor, SESSION_ID, SCOPE_OF } from './policy.mjs';
+import { checkCall, recordResult, privilegedFor, SESSION_ID, SCOPE_OF, OBSERVE_CAPTURES } from './policy.mjs';
 
 const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), 'app');
 const STATIC = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/app.css': ['app.css', 'text/css; charset=utf-8'], '/modules.js': ['modules.js', 'text/javascript; charset=utf-8'] };
@@ -42,7 +42,7 @@ const resultIds = (env) => { const r = env?.ok && env.result && typeof env.resul
  */
 export async function startEditor({ home = studioHome(), port = 0, mode = 'read', allow = [], token = crypto.randomBytes(24).toString('hex'), daemon = { call: callDaemon, info: daemonInfo } } = {}) {
   const reg = buildRegistry();
-  const who = { mode, classes: new Set(['read', ...(mode === 'write' ? DEFAULT_CEILING : []), ...allow]), owned: new Set(), attached: new Set(), jobs: new Set(), jobCommands: new Map(), playRuns: new Set() };
+  const who = { mode, classes: new Set(['read', ...(mode === 'write' ? DEFAULT_CEILING : []), ...allow]), owned: new Set(), attached: new Set(), jobs: new Set(), jobCommands: new Map(), playRuns: new Set(), records: new Set() };
   const editorLog = (line) => { try { appendOwnerOnly(home, 'editor.ndjson', { at: new Date().toISOString(), pid: process.pid, ...line }); } catch {} };
   const commandLog = (id, input, env, extra = {}) => appendCommandLog(home, { at: new Date().toISOString(), command: id, input: input ?? {}, allow: privilegedFor(reg, id, input, allow), registry_version: REGISTRY_VERSION,
     ok: !!env.ok, code: env.ok ? null : env.error?.code ?? null, request_id: env.request_id ?? null, result_ids: resultIds(env), via: 'editor', ...extra });
@@ -57,6 +57,9 @@ export async function startEditor({ home = studioHome(), port = 0, mode = 'read'
 
   /** One call: the policy, the grant record, the gateway, the command log. Returns {status, env, cli}. */
   async function invoke(id, input) {
+    // a frame of a session this editor does not own is an observer's: never the owner's evidence of its tick (Step 23
+    // re-review N4). The call says so, and so does the CLI line shown for it.
+    if (id === 'capture.frame' && typeof input?.session === 'string' && !who.owned.has(input.session) && !who.attached.has(input.session)) input = { ...input, observer: true };
     const priv = privilegedFor(reg, id, input, allow); const cli = cliFor(id, input, priv);
     const no = checkCall(reg, id, input, who);
     if (no) { editorLog({ event: 'refused', command: id, input, code: no.code, message: no.message }); return { status: no.code === 'E_UNKNOWN_COMMAND' ? 404 : 403, env: { ok: false, command: id, error: no }, cli }; }
@@ -70,7 +73,11 @@ export async function startEditor({ home = studioHome(), port = 0, mode = 'read'
     // the log replays as a batch: a batch is logged as its steps (a batch cannot run a batch), each with the ids it made
     if (id === 'batch.run') {
       const steps = env.result?.steps ?? env.error?.details?.steps;
-      if (Array.isArray(steps)) { for (const s of steps) if (s.status !== 'skipped') commandLog(s.command, input.steps?.[s.index]?.input, s.envelope ?? { ok: s.status === 'passed', error: { code: s.code ?? null }, request_id: s.request_id ?? null }, { in_batch: env.request_id ?? null }); }
+      // each step as the batch ran it: with the ids its earlier steps made, not the ids the request named (Step 23
+      // re-review N3: a replay of the request's ids would write sessions the batch never touched)
+      const idMap = env.result?.id_map ?? env.error?.details?.id_map ?? {};
+      const remap = (v) => (typeof v === 'string' ? (Object.hasOwn(idMap, v) ? idMap[v] : v) : Array.isArray(v) ? v.map(remap) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, remap(x)])) : v);
+      if (Array.isArray(steps)) { for (const s of steps) if (s.status !== 'skipped') commandLog(s.command, remap(input.steps?.[s.index]?.input ?? {}), s.envelope ?? { ok: s.status === 'passed', error: { code: s.code ?? null }, request_id: s.request_id ?? null }, { in_batch: env.request_id ?? null }); }
       else editorLog({ event: 'batch-not-run', input, code: env.error?.code ?? null, message: env.error?.message ?? null });
     } else commandLog(id, input, env);
     return { status: 200, env, cli };
@@ -85,7 +92,7 @@ export async function startEditor({ home = studioHome(), port = 0, mode = 'read'
       const origin = req.headers.origin; if (origin !== undefined && !hostsOk().has(origin.replace(/^http:\/\//, ''))) return refuse(res, 403, 'E_PERMISSION', `requests from ${origin} are refused`);
       if (!tokenOk(req.headers['x-studio-token'])) return refuse(res, 401, 'E_PERMISSION', 'this editor needs its session token (the URL printed when it started)');
       if (url.pathname === '/api/health' && req.method === 'GET') return send(res, 200, { ok: true, mode, classes: [...who.classes], daemon: daemon.info(home) ? { running: true } : { running: false, hint: 'gstudio daemon.start' }, owned: [...who.owned], attached: [...who.attached] });
-      if (url.pathname === '/api/commands' && req.method === 'GET') return send(res, 200, { ok: true, commands: reg.list().map((d0) => { const d = reg.describe(d0.id); return { id: d.id, summary: d.summary, side_effect: d.side_effect, stateful: !!d.stateful, input: d.input, example: d.examples?.[0]?.input ?? {}, allowed: checkCall(reg, d.id, {}, who) === null || ['play-run', 'job'].includes(SCOPE_OF[d.id]) }; }) });
+      if (url.pathname === '/api/commands' && req.method === 'GET') return send(res, 200, { ok: true, commands: reg.list().map((d0) => { const d = reg.describe(d0.id); return { id: d.id, summary: d.summary, side_effect: d.side_effect, stateful: !!d.stateful, input: d.input, example: d.examples?.[0]?.input ?? {}, allowed: checkCall(reg, d.id, {}, who) === null || (OBSERVE_CAPTURES.has(d.id) && checkCall(reg, d.id, { observer: true }, who) === null) || ['play-run', 'job'].includes(SCOPE_OF[d.id]) }; }) });
       if (url.pathname === '/api/log' && req.method === 'GET') {
         // the command log as `tail -n N <studio home>/logs/commands.ndjson` shows it
         const f = path.join(home, 'logs', 'commands.ndjson'); const n = Math.min(500, Math.max(1, Number(url.searchParams.get('n') ?? 50) || 50));
@@ -103,6 +110,8 @@ export async function startEditor({ home = studioHome(), port = 0, mode = 'read'
       if (url.pathname === '/api/invoke' && req.method === 'POST') {
         const msg = await json(req); if (msg === undefined || !msg || typeof msg !== 'object') return refuse(res, 400, 'E_SCHEMA', 'the body is JSON: {"id": "<command>", "input": {…}}');
         if (typeof msg.id !== 'string' || !/^[a-z][a-z0-9_.]*$/.test(msg.id)) return refuse(res, 400, 'E_SCHEMA', 'id names a registry command');
+        // an input is an object, as the CLI's --json is (Step 23 re-review N7: anything else would be logged and poison a replay)
+        if (msg.input !== undefined && (msg.input === null || typeof msg.input !== 'object' || Array.isArray(msg.input))) return refuse(res, 400, 'E_SCHEMA', 'input is a JSON object');
         const { status, env, cli } = await invoke(msg.id, msg.input ?? {});
         return send(res, status, { ...env, cli });
       }
