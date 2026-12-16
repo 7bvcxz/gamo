@@ -95,6 +95,8 @@ var _reattach_jumps := 0             # re-attaches where the game's clock was no
 var _rebases := 0                    # declared re-bases of the tick↔game-clock relation (leaving realtime, a fixture load or reset)
 var _rebase_last: Dictionary = {}
 var _rebase_on_reattach := ""        # a fixture asked the engine to reload the scene: its re-attach is a declared re-base, not a jump
+var _rebase_expect := -1             # the clock that fixture said the reloaded game starts at (clock_rebase_to), or -1 (not stated)
+var _rebase_wrong := 0               # declared re-bases whose game clock was not the one the fixture stated (part-2 review P9)
 var _realtime_mismatches := 0        # mismatches counted while the game's own driver ran: never clock evidence (§10.5, part-1 review F5)
 var _rt_mismatch_base := 0           # _mismatches when the current realtime segment began
 var _pres_binding := "exact"         # the adapter's declared presentation binding (capabilities): tolerance is reported (part-1 review F7)
@@ -802,9 +804,12 @@ func _attach_if_needed() -> void:
 		var expect: int = _last_clock if _mode != "realtime" else _game_clock0 + _executed
 		if _rebase_on_reattach != "":
 			# a reload the session itself asked for (a fixture: load a save): the new scene's clock is the save's, by
-			# declaration — the expected clock is re-based to it, never counted as hidden time (part-1 review F6)
-			_declare_rebase(_rebase_on_reattach, expect, c)
+			# declaration — the expected clock is re-based to it, never counted as hidden time (part-1 review F6) — but only
+			# to the clock the fixture stated: a game that is not there moved by itself (part-2 review P9), counted as hidden
+			_check_rebase_to(_rebase_on_reattach, _rebase_expect, c)
+			_declare_rebase(_rebase_on_reattach, expect, c, _rebase_expect)
 			_rebase_on_reattach = ""
+			_rebase_expect = -1
 		elif c != expect:
 			# a re-attach must find the game's clock where the scheduler left it (CLOCK §2, review H-2)
 			_reattach_jumps += 1
@@ -818,13 +823,15 @@ func _attach_if_needed() -> void:
 ## `now` by declaration — the game's own driver ran (realtime), or a fixture the session asked for loaded a save or reset
 ## the game. The expected clock follows it (game clock − tick is the new offset), it is counted and reported (`rebases`,
 ## a clock_rebase event), and it is never hidden time. Every tick after it must again move the clock by exactly one.
-func _declare_rebase(reason: String, was: int, now: int) -> void:
+func _declare_rebase(reason: String, was: int, now: int, expected: int = -1) -> void:
 	_game_clock0 = now - _executed
 	_last_clock = now
 	if _hold_clock >= 0:
 		_hold_clock = now
 	_rebases += 1
 	_rebase_last = {"reason": reason, "was": str(was), "now": str(now), "tick": str(_executed)}
+	if expected >= 0:
+		_rebase_last["expected"] = str(expected)
 	_event("clock_rebase", _rebase_last)
 
 ## Leaving the game's own driver (part-1 review F5). In realtime every engine iteration counts as a tick and one that
@@ -850,18 +857,32 @@ func _leave_realtime() -> void:
 ## A game command (a fixture) that moved the game's clock by declaration: `reloading` — the scene is being reloaded and its
 ## re-attach is the re-base; else the clock moved in this scene (a reset) and is re-based now. A tick that ran in this
 ## iteration before the command is judged against the clock it reached before it (`before`).
-func _command_rebase(reason: String, before: int, reloading: bool) -> void:
+func _command_rebase(reason: String, before: int, reloading: bool, expect_to: int = -1) -> void:
 	if reloading:
 		_rebase_on_reattach = reason
+		_rebase_expect = expect_to
 		return
 	var c: int = _adapter.clock()
+	_check_rebase_to(reason, expect_to, c)
 	if _tick_ran:
 		if before != _clock_before + 1:
 			_mismatches += 1
 			if before > _clock_before + 1 and _mode != "realtime":
 				_hidden_ticks += before - _clock_before - 1
 		_clock_before = c - 1            # the tick is judged above; _after_tick must not judge it again against the re-based clock
-	_declare_rebase(reason, before, c)
+	_declare_rebase(reason, before, c, expect_to)
+
+## A declared re-base trusts the game's clock only as far as the fixture stated it (part-2 review P9: an adapter whose reset
+## also ran three ticks was re-based to 3 and passed). A fixture names the clock the game must be at after it
+## (`clock_rebase_to`: a reset 0, a load the save's tick); any other clock is counted as hidden ticks and a mismatch, and the
+## verdict fails. A fixture that states none is re-based as before (and says so: `rebase_last.expected` is absent).
+func _check_rebase_to(reason: String, expect_to: int, now: int) -> void:
+	if expect_to < 0 or now == expect_to:
+		return
+	_rebase_wrong += 1
+	_mismatches += 1
+	_hidden_ticks += absi(now - expect_to)
+	_event("clock_rebase_mismatch", {"reason": reason, "expected": str(expect_to), "now": str(now), "tick": str(_executed)})
 
 ## What the by-construction presentation claim needs (PRESENTATION.md §1): particles with a fixed seed,
 ## no physics interpolation, and GPU particles drawn every tick (they advance on drawn frames, so a draw
@@ -1292,7 +1313,7 @@ func _clock_view() -> Dictionary:
 		"held": {"reasons": _held_reasons, "frames": _held_frames_total, "ticks_while_held": _ticks_while_held},
 		"debt_ticks": str(_debt), "debt_rebased_ticks_total": str(_debt_rebased_total), "effective_speed": snappedf(eff, 0.001),
 		"clock_mismatches": _mismatches, "hidden_ticks": _hidden_ticks, "reattach_jumps": _reattach_jumps, "game_clock_at_attach": str(_game_clock0),
-		"rebases": _rebases, "rebase_last": _rebase_last if not _rebase_last.is_empty() else null, "realtime_mismatches": _realtime_mismatches,
+		"rebases": _rebases, "rebases_off_target": _rebase_wrong, "rebase_last": _rebase_last if not _rebase_last.is_empty() else null, "realtime_mismatches": _realtime_mismatches,
 		"wall_guarded_inputs": _wall_guarded, "wall_guarded_last": _wall_guarded_last if not _wall_guarded_last.is_empty() else null, "uncommitted": _uncommitted, "late_inputs": _late_inputs,
 		"overrun": {"policy": _overrun, "debt_bound_ticks": _bound(), "bound_set": _debt_bound > 0, "degraded": _degraded, "tripped_at_tick": str(_overrun_tripped) if _overrun_tripped >= 0 else null, "load_us": _load_us},
 		"audio": {"policy": _audio_policy, "master_muted": _audio_muted, "bus_muted": AudioServer.is_bus_mute(0), "bus_volume_db": snappedf(AudioServer.get_bus_volume_db(0), 0.01),
@@ -2189,7 +2210,7 @@ func _request(m: Dictionary) -> void:
 				_err(id, String(gr["error"]), String(gr.get("message", "")))
 			else:
 				if gr is Dictionary and String((gr as Dictionary).get("clock_rebase", "")) != "":
-					_command_rebase(String(gr["clock_rebase"]), c_before, bool(gr.get("reloading", false)))
+					_command_rebase(String(gr["clock_rebase"]), c_before, bool(gr.get("reloading", false)), int(gr.get("clock_rebase_to", -1)))
 				_ok(id, gr if gr is Dictionary else {"value": gr})
 		"capture.cancel":
 			# the gateway stopped waiting (Step 14 review M3): the capture ends here; the files it wrote are the gateway's to remove.

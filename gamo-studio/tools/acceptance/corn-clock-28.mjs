@@ -65,7 +65,7 @@ const walkRun = (name, { mode, speed = null, runtime = 'native-headless' }) => {
 const sleepS = (s) => spawnSync('sleep', [String(s)]);
 const ts = (sid) => { const r = cli('time.state', { session: sid }); return r.ok ? r.result : { error: r.error }; };
 const gm = (sid) => cli('state.get', { session: sid, select: 'game' }).result?.state?.value ?? null;
-const pick = (c) => c && !c.error ? { tick: Number(c.tick), game_clock: Number(c.game_clock), mismatches: c.clock_mismatches, hidden: c.hidden_ticks, jumps: c.reattach_jumps, rebases: c.rebases, rt_mismatches: c.realtime_mismatches, attach: c.attach_count } : c;
+const pick = (c) => c && !c.error ? { tick: Number(c.tick), game_clock: Number(c.game_clock), mismatches: c.clock_mismatches, hidden: c.hidden_ticks, jumps: c.reattach_jumps, rebases: c.rebases, rt_mismatches: c.realtime_mismatches, attach: c.attach_count, rebase_expected: c.rebase_last?.expected ?? null, off_target: c.rebases_off_target ?? null } : c;
 /** Δ of the game's own clock and of the scheduler's tick across a segment, and whether nothing was counted against it. */
 const exactSeg = (b, a2) => ({ game_delta: a2.game_clock - b.game_clock, tick_delta: a2.tick - b.tick, mismatches: [b.mismatches, a2.mismatches], hidden: [b.hidden, a2.hidden], ok: a2.game_clock - b.game_clock === a2.tick - b.tick && a2.tick - b.tick > 0 && a2.mismatches === b.mismatches && a2.hidden === b.hidden });
 const waitAttach = (sid, n, clock, ms = 60000) => { const t0 = Date.now(); for (;;) { const c = pick(ts(sid)); if (c && !c.error && c.attach >= n && (clock === null || c.game_clock === clock)) return c; if (Date.now() - t0 > ms) return c; sleepS(0.5); } };
@@ -125,7 +125,22 @@ function section5() {
   check('F6: the reset fixture under Studio\'s clock is a declared re-base: the game back at tick 0, then 10 exact ticks; no hidden tick', R.ok && R.result.clock_rebase === 'reset' && z1.game_clock === 0 && z1.rebases === z0.rebases + 1 && z1.hidden === z0.hidden && z1.mismatches === z0.mismatches && z2.game_clock === 10 && z2.tick === z0.tick + 10 && z2.mismatches === z0.mismatches && reset.area?.name === 'tutorial', reset);
   const v2 = cli('session.verdict', { session: sid2 }); results.part2.reload_verdict = { verdict: v2.result ?? v2.error, clock: pick(ts(sid2)) };
   check('F6: the verdict of a session with two loads and a reset is PASS (three declared re-bases, no hidden tick)', v2.ok && v2.result.verdict === 'PASS' && v2.result.rebases === 3, results.part2.reload_verdict);
+  // part-2 review P9: each fixture states the clock it re-bases to (a load the save's tick, a reset 0) and the runner checks it
+  check('P9: each re-base was checked against the clock its fixture stated — the loads the save\'s tick, the reset 0 — and none was off target', r1.rebase_expected === String(saveTick) && w1.rebase_expected === String(saveTick) && z1.rebase_expected === '0' && z1.off_target === 0, { load_idle: r1.rebase_expected, load_running: w1.rebase_expected, reset: z1.rebase_expected, off_target: z1.off_target });
   cli('session.stop', { session: sid2 });
+  // ---- 5c. P9: a reset fixture that moves the clock by itself (the reset_ticks control, the review's M-C: three ticks after the
+  // reset) is not a clean re-base: the game is at 3, not the 0 the fixture states. Before part 3 the runner re-based to 3 and the
+  // verdict was PASS; now the difference is hidden time and the verdict fails. A fixture session (test hooks), --allow fixture.
+  const s3 = cli('session.start', { project: GAME, runtime: 'native-headless', mode: 'step', include_dirty: false, fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, ['fixture']); const sid3 = s3.result?.session; started.push(sid3);
+  if (!s3.ok) { check('a fixture step session starts (5c)', false, s3.error); return; }
+  cli('time.advance', { session: sid3, ticks: 100 });
+  const seed = cli('control.seed', { session: sid3, rule: 'reset_ticks', on: true, value: 3 }, ['fixture']);
+  const q0 = pick(ts(sid3)); const RR = cli(`game.${GAME}.reset`, { session: sid3 }, ['fixture']); const q1 = pick(ts(sid3));
+  const v3 = cli('session.verdict', { session: sid3 });
+  const planted = { seed: seed.ok ? seed.result : seed.error, reset: RR.ok ? RR.result : RR.error, before: q0, after: q1, verdict: v3.result ?? v3.error };
+  results.part2.reset_off_target = planted;
+  check('P9: a reset fixture that also ran three ticks (planted) is counted — the game at 3 against the stated 0: one off-target re-base, 3 hidden ticks — and the verdict FAILs', seed.ok && RR.ok && q1.game_clock === 3 && q1.rebase_expected === '0' && q1.off_target === 1 && q1.hidden - q0.hidden === 3 && v3.ok && v3.result.verdict === 'FAIL', planted);
+  cli('session.stop', { session: sid3 });
 }
 function section6() {
   const run = (name, gestures) => {

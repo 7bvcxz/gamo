@@ -24,7 +24,7 @@ var _seam: bool = false               # the game has the clock seam (Main.studio
 var _telemetry_only: bool = false     # ctx.event_tap == "telemetry": the fallback tap even where the seam exists (self-test)
 var footsteps: int = 0                # "step" events (a footstep's sound cue while walking): counted, not kept in the ring
 var _reload_pending: bool = false     # load_save asked the engine to reload the scene: a barrier until the new scene attaches
-var bypass: Dictionary = {}           # seeded faults (control.seed, fixture sessions only): wall_pacer (Step 28 part 2)
+var bypass: Dictionary = {}           # seeded faults (control.seed, fixture sessions only): wall_pacer (Step 28 part 2), reset_ticks (part 3)
 const RING := 512
 ## The detail an event carries (the same fields the game's own telemetry records, Main._dispatch).
 const DETAIL_KEYS := ["hp", "max", "id", "banked", "n", "cents", "unit", "cost", "level", "dmg", "area", "from", "to", "crit", "spill", "k", "on", "kind", "refunded", "tool", "pattern", "radius", "slot"]
@@ -96,11 +96,13 @@ func active_controls() -> Array:
 
 ## Seeded faults (fixture sessions only). wall_pacer: the clock seam stays off under Studio's clock, so the game's own pacer
 ## ticks on the wall clock (30 a wall second, at most 8 a frame) — what Corn did before the seam (Step 28 part 1).
-func seed_bypass(rule: String, on: bool, _args := {}) -> void:
-	if rule != "wall_pacer":
+## reset_ticks (Step 28 part 3, the part-2 review's M-C): the reset fixture also runs `value` (default 3) simulation steps
+## after the reset, so the game is not at the clock the fixture states (0): the runner must count it (P9).
+func seed_bypass(rule: String, on: bool, args := {}) -> void:
+	if not rule in ["wall_pacer", "reset_ticks"]:
 		push_error("no Corn control %s" % rule)
 		return
-	bypass[rule] = on
+	bypass[rule] = (int(args.get("value", 3)) if rule == "reset_ticks" else true) if on else false
 	if attached():
 		_apply_mode()
 
@@ -523,11 +525,20 @@ func command(name: String, args: Dictionary) -> Dictionary:
 			f.close()
 			_reload_pending = true
 			game.get_tree().call_deferred("reload_current_scene")
-			# the reloaded scene starts at the save's clock: a re-base the session asked for, declared (CLOCK_CONTRACT §11)
-			return {"done": true, "path": ProjectSettings.globalize_path(game.save_path), "reloading": true, "clock_rebase": "load_save"}
+			# the reloaded scene starts at the save's clock: a re-base the session asked for, declared (CLOCK_CONTRACT §11),
+			# to the tick the save names (clock_rebase_to: the runner counts any other clock at the re-attach, review P9)
+			var out_l := {"done": true, "path": ProjectSettings.globalize_path(game.save_path), "reloading": true, "clock_rebase": "load_save"}
+			var doc: Variant = JSON.parse_string(text)
+			var pay: Variant = JSON.parse_string(String(doc.get("payload", ""))) if doc is Dictionary else null
+			if pay is Dictionary and (pay as Dictionary).has("tick"):
+				out_l["clock_rebase_to"] = int(pay["tick"])
+			return out_l
 		"reset":
 			# the game's own confirmed reset path (Main._reset_game), in this isolated session
 			game._reset_game()
-			# a new game starts at tick 0: a re-base the session asked for, declared (CLOCK_CONTRACT §11)
-			return {"done": true, "reset_state": game.reset_state, "clock_rebase": "reset"}
+			if int(bypass.get("reset_ticks", 0)) > 0:
+				for _i in int(bypass["reset_ticks"]):
+					game.sim.step()                  # the planted fault: the reset moves the clock by itself (review M-C)
+			# a new game starts at tick 0: a re-base the session asked for, declared (CLOCK_CONTRACT §11), to 0 (review P9)
+			return {"done": true, "reset_state": game.reset_state, "clock_rebase": "reset", "clock_rebase_to": 0}
 	return {"error": "E_SCHEMA", "message": "no command %s" % name}
