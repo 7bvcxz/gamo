@@ -152,14 +152,25 @@ unobserved.
   (`session.probe` reports the project's rate as `physics_rate_project` when it differs), so every
   engine frame is exactly one physics step: under `--fixed-fps 30` a project rate of 60 ran two
   physics steps per frame (measured: 119 physics callbacks in 60 frames), and the runner decided two
-  ticks per frame. A project rate other than R is therefore refused only for a game that runs
-  engine physics — physics callbacks, bodies and areas, the physics servers, the physics delta or
-  rate (`gdscan.mjs` `physicsUses`) — since its physics would step at R. A game whose rules run in
-  its own frame loop may take its ticks from this mode through a **clock seam**: a
-  `_physics_process` that runs one tick per physics step, switched off in the game's own `_ready`
-  as shipped and switched on only by its adapter, declared in the manifest as `clock_seam`
-  (`where`, `switch`, `reason`). The declared, switched-off seam is not engine physics; the same
-  callback undeclared, or not switched off in `_ready`, is. Corn (quantum 1/30, project rate 60,
+  ticks per frame. A project rate other than R is refused **unless** the adapter declares a **clock
+  seam** and nothing in the game depends on the physics step. A game whose rules run in its own frame
+  loop may take its ticks from this mode through that seam: a `_physics_process` that runs one tick
+  per physics step, switched off in the game's own `_ready` as shipped and switched on only by its
+  adapter, declared in the manifest as `clock_seam` (`where`, `switch`, `reason`). The declared seam is
+  not engine physics only when (amended after the part-1 review, F1):
+  - its file's `_ready` switches physics processing off **unconditionally**: `set_physics_process(false)`
+    as a statement of `_ready`'s own top level, with no `return` or `await` before it;
+  - no other `set_physics_process` in the game passes anything but a literal `false`, except inside the
+    declared `switch` function, and no game code calls that switch;
+  - nothing else depends on the physics step (`gdscan.mjs` `physicsUses`): physics callbacks, bodies and
+    areas, the physics servers, the physics delta, rate or frame count, the `physics_frame` signal (an
+    `await` or a handler), timers, tweens, animation players and cameras processed in the physics step
+    (in scripts and in scenes), tile physics layers, physics interpolation (a read of its fraction, a
+    node mode, the project setting).
+
+  Without a declared seam a project rate other than R is refused as before Step 28. The review planted
+  each of these in a copy of Corn; the first version accepted five of them (`corn28.test.mjs`
+  T-EFS-PHYSRATE-PLANTS). Corn (quantum 1/30, project rate 60,
   no engine physics) is eligible on these terms: its own pacer reads the wall clock only in
   `Main._realtime_ticks`, which never runs under Studio's clock (PILOT_CORN.md §2.1). The adapter
   learns the runner's mode at attach (`ctx.mode`) and on every change (`clock_mode(mode)`,

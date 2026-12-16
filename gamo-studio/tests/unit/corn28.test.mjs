@@ -64,7 +64,7 @@ test('T-EFS-PHYSRATE: Corn is eligible at 30 with a project rate of 60 — no en
   assert.equal(opts.rate, 30); assert.equal(opts.clockSeam, 'scripts/Main.gd:_physics_process');
   assert.match(fs.readFileSync(path.join(GAME, 'project.godot'), 'utf8').match(/physics_ticks_per_second=(\d+)/)?.[0] ?? 'physics_ticks_per_second=60', /=60$/, 'Corn keeps the engine default (60): Studio sets 30 at launch, the shipped game is untouched');
   assert.deepEqual(efsLint(GAME, opts), []);
-  assert.deepEqual(physicsUses(GAME, opts.clockSeam), []);
+  assert.deepEqual(physicsUses(GAME, opts.clockSeam, opts.clockSwitch), []);
   const rateFinding = (d, o) => efsLint(d, o).filter((f) => /differs from --fixed-fps/.test(f.rule));
   // without the declaration, the seam's callback is a physics callback at another rate: refused
   assert.equal(rateFinding(GAME, { ...opts, clockSeam: null }).length, 1);
@@ -75,6 +75,38 @@ test('T-EFS-PHYSRATE: Corn is eligible at 30 with a project rate of 60 — no en
   const body = scratch({ game: (d) => fs.appendFileSync(path.join(d, 'scripts', 'Main.gd'), '\nfunc _planted() -> void:\n\tvar b := CharacterBody2D.new()\n\tb.free()\n') });
   assert.match(rateFinding(body.dir, opts)[0]?.line ?? '', /CharacterBody2D/);
   assert.ok(failing(body.report()).includes('T-EFS-LINT'));
+});
+
+test('T-EFS-PHYSRATE-PLANTS (part-1 review F1): every physics-step dependency planted in Corn is refused at a project rate that is not the quantum\'s', () => {
+  const m = manifest(); const opts = efsOptions(m, corn());
+  assert.equal(opts.clockSwitch, 'Main.studio_seam');
+  const MAIN = (d) => path.join(d, 'scripts', 'Main.gd');
+  const rateFinding = (d, o = opts) => efsLint(d, o).filter((f) => /differs from --fixed-fps/.test(f.rule));
+  assert.deepEqual(rateFinding(GAME), [], 'the committed game is eligible');
+  const plants = {
+    'L1 await get_tree().physics_frame in the tick': (d) => edit(MAIN(d), '\tsim.step()\n', '\tsim.step()\n\tawait get_tree().physics_frame\n'),
+    'L2 a scene Timer processed in the physics step': (d) => fs.appendFileSync(path.join(d, 'scenes', 'Main.tscn'), '\n[node name="RuleTimer" type="Timer" parent="."]\nprocess_callback = 0\nwait_time = 0.05\nautostart = true\n'),
+    'L3 a tween processed in the physics step': (d) => fs.appendFileSync(MAIN(d), '\nfunc _planted_tween() -> void:\n\tvar t := create_tween()\n\tt.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)\n\tt.tween_callback(sim.step)\n'),
+    'L4 a handler on the physics_frame signal': (d) => edit(MAIN(d), '\t_load_game()\n\n\nfunc _process', '\t_load_game()\n\tget_tree().physics_frame.connect(_on_pf)\n\n\nfunc _on_pf() -> void:\n\tsim.step()\n\n\nfunc _process'),
+    'L5 the game switches its own seam on (set_physics_process(true) in _process)': (d) => edit(MAIN(d), '\tframes += 1\n', '\tframes += 1\n\tif frames == 10:\n\t\tset_physics_process(true)\n'),
+    'L5b the game calls its own seam switch': (d) => edit(MAIN(d), '\tframes += 1\n', '\tframes += 1\n\tif frames == 10:\n\t\tstudio_seam(true, Callable())\n'),
+    'L6 the switch-off made conditional in _ready': (d) => edit(MAIN(d), '\tset_physics_process(false)           # the clock seam', '\tif OS.has_feature("editor"):\n\t\tset_physics_process(false)           # the clock seam'),
+    'L6b an early return in _ready before the switch-off': (d) => edit(MAIN(d), '\t_pacer_rebase()\n\tset_physics_process(false)', '\t_pacer_rebase()\n\tif OS.has_feature("editor"):\n\t\treturn\n\tset_physics_process(false)'),
+    'L7 the physics interpolation fraction read in a rule': (d) => edit(MAIN(d), '\tsim.step()\n', '\tsim.step()\n\tif Engine.get_physics_interpolation_fraction() > 0.5: sim.money += 1\n'),
+    'L8 project physics interpolation on': (d) => fs.appendFileSync(path.join(d, 'project.godot'), '\n[physics]\n\ncommon/physics_interpolation=true\n'),
+    'L9 an AnimationPlayer processed in the physics step': (d) => fs.appendFileSync(path.join(d, 'scenes', 'Main.tscn'), '\n[node name="RuleAnim" type="AnimationPlayer" parent="."]\ncallback_mode_process = 0\n'),
+    'L10 a CharacterBody2D (control: refused before F1 too)': (d) => fs.appendFileSync(MAIN(d), '\nfunc _planted() -> void:\n\tvar b := CharacterBody2D.new()\n\tb.free()\n'),
+  };
+  for (const [name, plant] of Object.entries(plants)) {
+    const sc = scratch({ game: plant });
+    assert.equal(rateFinding(sc.dir).length, 1, `${name}: refused (${JSON.stringify(physicsUses(sc.dir, opts.clockSeam, opts.clockSwitch))})`);
+    assert.ok(failing(sc.report()).includes('T-EFS-LINT'), `${name}: conformance fails T-EFS-LINT`);
+  }
+  // a project rate other than R without a declared clock seam is refused outright (as before Step 28), physics or not
+  assert.match(rateFinding(GAME, { ...opts, clockSeam: null, clockSwitch: null })[0]?.line ?? '', /no clock_seam is declared/);
+  // a literal switch-off anywhere is harmless and stays accepted (Corn has none besides _ready's; planted here)
+  const harmless = scratch({ game: (d) => edit(MAIN(d), '\tframes += 1\n', '\tframes += 1\n\tif frames == -1:\n\t\tset_physics_process(false)\n') });
+  assert.deepEqual(rateFinding(harmless.dir), [], 'a switch-off is not a physics use');
 });
 
 test('T-CORN-AUDIT: a planted frame-loop function or time site outside the manifest fails the census or the time lint', () => {

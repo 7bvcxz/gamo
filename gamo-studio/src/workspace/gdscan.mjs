@@ -184,7 +184,7 @@ const NON_GAME_OK = new Set(['wall-clock read', 'process mode ALWAYS / WHEN_PAUS
  * (the adapter's quantum). `domainOf(where)` gives a site's declared time domain; `holdSite(where)`
  * says whether the inventory declares it as a hold (a declared hold may pause the tree, §6).
  */
-export function efsLint(dir, { rate = 60, domainOf = null, holdSite = null, clockSeam = null } = {}) {
+export function efsLint(dir, { rate = 60, domainOf = null, holdSite = null, clockSeam = null, clockSwitch = null } = {}) {
   const findings = [];
   for (const f of gdFiles(dir)) {
     for (const fn of functions(fs.readFileSync(path.join(dir, f), 'utf8'))) {
@@ -217,38 +217,87 @@ export function efsLint(dir, { rate = 60, domainOf = null, holdSite = null, cloc
   const tps = Number(/common\/physics_ticks_per_second=(\d+)/.exec(proj)?.[1] ?? 60);
   // Studio's runner sets the physics rate to --fixed-fps R before any game code runs (Step 28), so every frame is one
   // physics step. A project rate that differs matters to a game that runs engine physics: it would step at R, not at its
-  // own rate. A game with none (Corn: its rules run in _process at 1/30) is eligible; its only physics callback may be the
-  // declared clock seam, which its own _ready switches off as shipped.
+  // own rate. Only a game that declares a clock seam may differ (Corn: its rules run in _process at 1/30; its one physics
+  // callback is the seam, switched off unconditionally in its own _ready and switched on only by its adapter), and only if
+  // nothing else in it depends on the physics step (physicsUses). Without the declaration a different rate is refused, as
+  // before Step 28 (Step 28 part-1 review F1: a partial regex alone admitted games it should refuse).
   if (tps !== rate) {
-    const uses = physicsUses(dir, clockSeam);
-    if (uses.length) findings.push({ rule: 'physics_ticks_per_second differs from --fixed-fps', where: 'project.godot', line: `physics_ticks_per_second=${tps}, fixed fps ${rate}; the game runs engine physics: ${uses.slice(0, 4).join('; ')}` });
+    const uses = clockSeam ? physicsUses(dir, clockSeam, clockSwitch) : ['no clock_seam is declared'];
+    if (uses.length) findings.push({ rule: 'physics_ticks_per_second differs from --fixed-fps', where: 'project.godot', line: `physics_ticks_per_second=${tps}, fixed fps ${rate}; the game depends on the physics step: ${uses.slice(0, 4).join('; ')}` });
   }
   if (/2d\/run_on_separate_thread=true|3d\/run_on_separate_thread=true/.test(proj)) findings.push({ rule: 'physics on a separate thread', where: 'project.godot', line: 'run_on_separate_thread=true' });
   return findings;
 }
 
-// What makes a game's behaviour depend on the engine's physics rate: physics callbacks, bodies and areas, the physics
-// servers, the physics step's delta or rate (scripts), and physics node types (scenes).
-const PHYSICS_CODE = /\bfunc\s+(_physics_process|_integrate_forces)\b|\b(RigidBody|CharacterBody|StaticBody|AnimatableBody|Area|RayCast|ShapeCast|CollisionShape|CollisionPolygon|PhysicalBone|VehicleBody|SoftBody)[23]D\b|PhysicsServer[23]D|\bmove_and_(slide|collide)\(|get_physics_process_delta_time\(|physics_ticks_per_second|get_physics_frames\(/;
-const PHYSICS_SCENE = /\[node [^\]]*type="(RigidBody|CharacterBody|StaticBody|AnimatableBody|Area|RayCast|ShapeCast|CollisionShape|CollisionPolygon|PhysicalBone|VehicleBody|SoftBody)[23]D"/;
+// What makes a game's behaviour depend on the engine's physics rate or step: physics callbacks, bodies and areas, the
+// physics servers, the physics step's delta, rate or frame count, the physics_frame signal (an await or a handler), timers,
+// tweens, animation players and cameras processed in the physics step, physics interpolation (scripts); physics node types,
+// nodes whose process callback is the physics step and tile physics layers (scenes and resources); physics interpolation
+// (project). Step 28 part-1 review F1 planted an await on physics_frame, an interpolation read and the project setting:
+// the first version of this list missed all three.
+const PHYSICS_CODE = new RegExp([
+  String.raw`\bfunc\s+(_physics_process|_integrate_forces)\b`,
+  String.raw`\b(RigidBody|CharacterBody|StaticBody|AnimatableBody|Area|RayCast|ShapeCast|CollisionShape|CollisionPolygon|PhysicalBone|VehicleBody|SoftBody)[23]D\b`,
+  String.raw`PhysicsServer[23]D`, String.raw`\bmove_and_(slide|collide)\(`, String.raw`get_physics_process_delta_time\(`, String.raw`physics_ticks_per_second`, String.raw`get_physics_frames\(`,
+  String.raw`\bphysics_frame\b`, String.raw`TIMER_PROCESS_PHYSICS`, String.raw`TWEEN_PROCESS_PHYSICS`, String.raw`ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS`, String.raw`ANIMATION_PROCESS_PHYSICS`,
+  String.raw`CAMERA2D_PROCESS_PHYSICS`, String.raw`physics_interpolation`, String.raw`\b(process_callback|callback_mode_process|playback_process_mode)\s*=\s*0\b`,
+  String.raw`create_timer\([^,()]*,[^,()]*,\s*true\b`,
+].join('|'));
+const PHYSICS_SCENE = /\[node [^\]]*type="(RigidBody|CharacterBody|StaticBody|AnimatableBody|Area|RayCast|ShapeCast|CollisionShape|CollisionPolygon|PhysicalBone|VehicleBody|SoftBody)[23]D"|^\s*(process_callback|callback_mode_process|playback_process_mode)\s*=\s*0\b|^\s*physics_layer_\d+\/|^\s*physics_interpolation_mode\s*=\s*1\b/;
+
+/** The statements of a function's body at its own top level: [lineNo, text] of lines indented exactly as its first statement. */
+function topLevel(fn) {
+  const body = fn.lines.slice(1).filter(([, l]) => l.replace(/#.*$/, '').trim() !== '');
+  if (!body.length) return { lines: [], body };
+  const ind = (l) => /^(\s*)/.exec(l)[1].replace(/\t/g, '    ').length; const base = ind(body[0][1]);
+  return { lines: body.filter(([, l]) => ind(l) === base), body };
+}
+/**
+ * Whether a function switches physics processing off unconditionally: `set_physics_process(false)` as a statement of its
+ * own top level, with no `return` or `await` anywhere in it before that statement (an early return or a nested switch-off
+ * leaves the callback on in some runs: review F1 L6).
+ */
+function switchesOffAtTop(fn) {
+  const { lines, body } = topLevel(fn);
+  const at = lines.find(([, l]) => /^\s*set_physics_process\(\s*false\s*\)\s*$/.test(l.replace(/#.*$/, '')));
+  if (!at) return false;
+  return !body.some(([n, l]) => n < at[0] && /\b(return|await)\b/.test(l.replace(/#.*$/, '')));
+}
 
 /**
- * Where a project runs engine physics (CLOCK_CONTRACT §6, Step 28): ["file:line text"]. `clockSeam` (the adapter's
- * declared `clock_seam.where`, file:_physics_process) is not physics: a callback that only Studio's adapter switches on —
- * it counts unless that function's file switches physics processing off in its _ready.
+ * Where a project depends on the engine's physics step (CLOCK_CONTRACT §6, Step 28): ["file:line text"]. `clockSeam` (the
+ * adapter's declared `clock_seam.where`, file:_physics_process) is not physics: a callback that only Studio's adapter
+ * switches on. It counts unless that file's `_ready` switches physics processing off unconditionally at its top level.
+ * `clockSwitch` (`clock_seam.switch`, Class.function) is the one function that may switch it on: any other
+ * `set_physics_process` that is not a literal `false`, anywhere in the game, and any call of the switch from the game's
+ * own code are physics uses (review F1 L5: the game turning its own seam on was accepted).
  */
-export function physicsUses(dir, clockSeam = null) {
+export function physicsUses(dir, clockSeam = null, clockSwitch = null) {
   const out = [];
+  const seamFile = clockSeam ? clockSeam.slice(0, clockSeam.lastIndexOf(':')) : null;
+  const switchFn = clockSwitch ? clockSwitch.split('.').at(-1) : null;
   for (const f of shippedGd(dir)) {
     const text = fs.readFileSync(path.join(dir, f), 'utf8'); const fns = functions(text);
-    const off = fns.some((fn) => fn.name === '_ready' && fn.lines.some(([, l]) => /^\s*set_physics_process\(\s*false\s*\)/.test(l.replace(/#.*$/, ''))));
+    const ready = fns.find((fn) => fn.name === '_ready');
+    const off = f === seamFile && !!ready && switchesOffAtTop(ready);
+    const offLine = off ? topLevel(ready).lines.find(([, l]) => /^\s*set_physics_process\(\s*false\s*\)\s*$/.test(l.replace(/#.*$/, '')))[0] : -1;
     for (const fn of fns) for (const [n, l] of fn.lines) {
-      const c = l.replace(/#.*$/, ''); if (!PHYSICS_CODE.test(c)) continue;
+      const c = l.replace(/#.*$/, '');
+      if (/\bset_physics_process\b/.test(c)) {
+        const inSwitch = f === seamFile && switchFn && fn.name === switchFn;
+        const literalOff = /^\s*set_physics_process\(\s*false\s*\)\s*$/.test(c);
+        if (!inSwitch && !literalOff) { out.push(`${f}:${n} physics processing switched outside the declared clock seam switch: ${l.trim().slice(0, 80)}`); continue; }
+        if (n === offLine || inSwitch) continue;
+      }
+      if (switchFn && new RegExp(`\\b${switchFn}\\s*\\(`).test(c) && !/^\s*func\s/.test(c)) { out.push(`${f}:${n} the game calls its own clock seam switch: ${l.trim().slice(0, 80)}`); continue; }
+      if (!PHYSICS_CODE.test(c)) continue;
       if (clockSeam === `${f}:${fn.name}` && fn.name.split('.').at(-1) === '_physics_process' && off && /^\s*func\s/.test(c)) continue;
       out.push(`${f}:${n} ${l.trim().slice(0, 80)}`);
     }
   }
   for (const f of sceneFiles(dir)) fs.readFileSync(path.join(dir, f), 'utf8').split('\n').forEach((l, i) => { if (PHYSICS_SCENE.test(l)) out.push(`${f}:${i + 1} ${l.trim().slice(0, 80)}`); });
+  const proj = fs.existsSync(path.join(dir, 'project.godot')) ? fs.readFileSync(path.join(dir, 'project.godot'), 'utf8') : '';
+  if (/^\s*common\/physics_interpolation\s*=\s*true/m.test(proj)) out.push('project.godot physics/common/physics_interpolation=true');
   return out;
 }
 
