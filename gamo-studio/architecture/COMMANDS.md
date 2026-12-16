@@ -357,9 +357,9 @@ side effect **read** · timeout 10000 ms · idempotent
 
 Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_RUNTIME`, `E_SESSION`, `E_CANCELLED`.
 
-### `build.export` (v1.0.0)
+### `build.export` (v1.1.0)
 
-Export a project from a clean session copy of a commit into a build in the Studio home: its inputs and hashed outputs in a sealed manifest; the game folder and docs/ untouched.
+Export a project from a clean session copy of a commit into a build in the Studio home: inputs (dirty or not), hashed outputs, pack and bridges in a sealed manifest.
 
 side effect **capture** · timeout 1800000 ms · cancellable · runs in the daemon
 
@@ -367,7 +367,7 @@ side effect **capture** · timeout 1800000 ms · cancellable · runs in the daem
 |---|---|---|---|
 | `--project` | string | yes |  |
 | `--commit` | string |  | default HEAD |
-| `--include-dirty` | boolean |  | default false: a clean commit, as a clean clone would build it |
+| `--include-dirty` | boolean |  | default false: a clean commit, as a clean clone would build it; true copies uncommitted changes and the build is recorded dirty (never releasable) |
 | `--preset` | string |  | default Web |
 | `--label` | string |  |  |
 
@@ -377,9 +377,9 @@ Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_RUNTIME`, `E
 gstudio build.export --project gamo-studio-reference-sandbox
 ```
 
-### `build.inspect` (v1.0.0)
+### `build.inspect` (v1.1.0)
 
-What building and releasing a project involves: export presets, version, engine, Studio adapter, public deploy target and what is deployed now.
+What building and releasing a project involves: presets, version, engine, adapter, its QA and fixture bridges with their gates, the deploy target and what is deployed now.
 
 side effect **read** · timeout 20000 ms · idempotent
 
@@ -393,9 +393,9 @@ Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_RUNTIME`, `E
 gstudio build.inspect --project gamo-studio-reference-sandbox
 ```
 
-### `build.matrix` (v1.0.0)
+### `build.matrix` (v1.1.0)
 
-The compatibility matrix of every game: engine version, Web preset and threads, local engine and templates, Studio adapter, public deploy target.
+The compatibility matrix of every game and nested project: engine, Web preset and threads, templates, adapter, public or not, how it is deployed and whether it is now.
 
 side effect **read** · timeout 30000 ms · idempotent
 
@@ -403,9 +403,9 @@ No input.
 
 Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_RUNTIME`, `E_SESSION`, `E_CANCELLED`.
 
-### `build.verify` (v1.0.0)
+### `build.verify` (v1.1.0)
 
-Verify a build: outputs against its manifest, a pack with nothing of Studio, fixture hooks and their gate, and Chromium over local HTTP on desktop and mobile (a drawn canvas, no console error).
+Verify a build: outputs, a readable pack with nothing of Studio, gated bridges, and Chromium on desktop and mobile (engine started, drawn, still running, no error); sealed.
 
 side effect **capture** · timeout 600000 ms · cancellable · idempotent · runs in the daemon
 
@@ -413,13 +413,27 @@ side effect **capture** · timeout 600000 ms · cancellable · idempotent · run
 |---|---|---|---|
 | `--project` | string | yes |  |
 | `--build` | string | yes |  |
-| `--browser` | boolean |  | default true |
+| `--browser` | boolean |  | default true; false skips Chromium, and such a verification never counts toward a release |
 
 Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_RUNTIME`, `E_SESSION`, `E_CANCELLED`.
 
-### `release.plan` (v1.0.0)
+### `release.check-deployed` (v1.0.0)
 
-What releasing a build would take: the version policy (patch +0.0.1; minor or major when the owner asks), the gates, the rollback, and the deploy a person runs (Studio never deploys).
+After a person ran deploy-web.sh: is docs/<game>/ the verified build? Its pack's files byte for byte, its version, its page in Chromium; else E_CHECK_FAILED.
+
+side effect **read** · timeout 600000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--build` | string | yes |  |
+| `--browser` | boolean |  | default true: open the deployed game-<hash>.html from docs/ over local HTTP, desktop and mobile |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_RUNTIME`, `E_SESSION`, `E_CANCELLED`.
+
+### `release.plan` (v1.1.0)
+
+What releasing would take: the version policy (patch +0.0.1; minor or major only with the owner's recorded request), the gates, the rollback, the deploy and its check.
 
 side effect **read** · timeout 20000 ms · idempotent
 
@@ -428,13 +442,14 @@ side effect **read** · timeout 20000 ms · idempotent
 | `--project` | string | yes |  |
 | `--build` | string |  |  |
 | `--bump` | "patch" \| "minor" \| "major" |  |  |
-| `--owner-asked` | boolean |  | minor and major need the owner's explicit request |
+| `--owner-request` | string |  | where the owner asked for a minor or major version (an issue or comment URL, a Decision id): recorded with the plan |
+| `--owner-asked` | boolean |  | not a record: minor and major need owner_request (where the owner asked) |
 
 Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_RUNTIME`, `E_SESSION`, `E_CANCELLED`.
 
-### `release.rehearse` (v1.0.0)
+### `release.rehearse` (v1.1.0)
 
-Rehearse a release and its rollback in an isolated copy: save what is deployed (hashed), put the candidate in place, restore and prove it identical; docs/ is never written.
+A rollback artifact and its restore, rehearsed in an isolated copy: what is deployed saved and hashed, the candidate put in place, restored and proven identical.
 
 side effect **capture** · timeout 600000 ms · cancellable · runs in the daemon
 
@@ -446,17 +461,19 @@ side effect **capture** · timeout 600000 ms · cancellable · runs in the daemo
 
 Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_RUNTIME`, `E_SESSION`, `E_CANCELLED`.
 
-### `release.verify` (v1.0.0)
+### `release.verify` (v1.1.0)
 
-Is a build releasable? Its manifest, its last verification and a passed QA gate of the same clean commit; any failing gate blocks (E_CHECK_FAILED).
+Is a build releasable? Sealed manifest and verification (with the browser), clean pack, gated bridges, QA gate of the same clean commit and tree, version, rollback.
 
-side effect **read** · timeout 20000 ms · idempotent
+side effect **read** · timeout 120000 ms · idempotent
 
 | Input | Type | Required | Description |
 |---|---|---|---|
 | `--project` | string | yes |  |
 | `--build` | string | yes |  |
 | `--qa-run` | string |  |  |
+| `--bump` | "patch" \| "minor" \| "major" |  |  |
+| `--owner-request` | string |  | where the owner asked for a minor or major version (an issue or comment URL, a Decision id): recorded with the plan |
 
 Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_RUNTIME`, `E_SESSION`, `E_CANCELLED`.
 

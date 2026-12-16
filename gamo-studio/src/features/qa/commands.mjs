@@ -326,7 +326,8 @@ const EXEC = {
     const t0 = Date.now(); const ex = await ctx.sessions.exportWeb(run, copy, path.join(run.dir, 'web'), { preset: w.preset ?? 'Web', signal }); const exportMs = Date.now() - t0;
     if (!ex.ok && !ex.pck) return { status: ex.templates && !ex.templates.ok ? 'unsupported' : 'failed', reason: `the export failed: ${ex.first_error ?? `exit ${ex.exit_code}`}`, artifacts: ex.log ? [keep(runDir, ex.log, `${c.id}/export.log`, 'log')] : [] };
     let paths = []; try { paths = ctx.sessions.packFiles(ex.pck); } catch (e) { return { status: 'blocked', reason: `the pack could not be read: ${e.message}` }; }
-    const forbidden = paths.filter((p) => (w.forbid_paths ?? []).some((s) => p.includes(s)));
+    // pack paths have no res:// prefix (Godot 4.7): a forbidden path written with one is matched without it (Step 26 review F5)
+    const forbidden = paths.filter((p) => (w.forbid_paths ?? []).some((s) => p.includes(String(s).replace(/^res:\/\//, ''))));
     const tooBig = w.max_pck_bytes && ex.pck_bytes > w.max_pck_bytes; const tooSlow = w.max_export_ms && exportMs > w.max_export_ms;
     const ok = ex.ok && !forbidden.length && !tooBig && !tooSlow;
     return { status: ok ? 'passed' : 'failed', reason: ok ? null : [!ex.ok ? `export: ${ex.first_error}` : null, forbidden.length ? `the pack holds ${forbidden.slice(0, 3).join(', ')}` : null, tooBig ? `pack ${ex.pck_bytes} B > ${w.max_pck_bytes}` : null, tooSlow ? `export ${exportMs} ms > ${w.max_export_ms}` : null].filter(Boolean).join('; '),
