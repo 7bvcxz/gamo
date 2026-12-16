@@ -216,3 +216,15 @@ that host's report.
   - the report has a format and version, but no JSON schema of its own in `contracts/`;
   - the adapter manifest's `speeds` list is not reconciled with the claims (it names no runtime);
   - a matrix is cancelled between plays, not in the middle of one.
+
+## 8. Second adopter: Quadrillion Corn (Step 28 part 2)
+
+`adapters/quadrillion-corn/timescale/corn-matrix.json` on `scenarios/natural-route.json`: a fresh game played with the
+movement keys only (4,585 ticks: the tutorial, its gate, the first farm, a sale, the first golden ear), at step, 1x, 10x,
+20x and max headless, with transitions and a live pause, an overload, a save resumed in a rendered session, rendered at 1x
+and 20x (60 Hz), stepped visual phases, and the Web stepped and asked for 20x; faults `wall-pacer` (the clock seam left off:
+the game's own wall-clock pacer) and `skipped-tick`. Corn has no RNG and no presentation projection: its whole state at the
+probes is its checkpoint (SNAPSHOTS.md §9). What it changed in the lab: a suite without presentation paths reads none; a
+save-and-resume segment's speed is judged by the resumed session's runtime; game seconds follow the game's rate. Results:
+PILOT_CORN.md §9.4.
+

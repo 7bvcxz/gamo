@@ -27,6 +27,12 @@ calls it. It is pinned to the game state it was verified against (§6).
   `presentation.exact: false` with `adapter_tolerance` (Step 28 part 2, review F7). A game command's answer may carry
   `clock_rebase: <reason>` when the fixture moved the game's clock by design (a save loaded, a reset; with `reloading`,
   at the next re-attach): a declared re-base, CLOCK_CONTRACT §11.
+- `wall_guarded_input(e) -> String` (optional, Step 28 part 2): asked for every pointer gesture the runner delivers under
+  Studio's clock; a reason means the game decides that input by wall time (TIME_DOMAINS §4), and the gesture is counted
+  (`wall_guarded_inputs`) and fails the verdict.
+- `snapshot()`/`restore()` for a game whose save leaves state out (Corn, Step 28 part 2): the game's own save text plus every
+  other script variable of its simulation, exactly; a restore loads the save through the game's own loader in a rebuilt
+  scene, then sets the rest (SNAPSHOTS.md §9).
 - `hold() -> Array[String]`, `step(n) -> {executed, barrier}`, `present(dt, alpha)`:
   CLOCK_CONTRACT §3–§5, §7. `step` runs the game's **own** per-tick code path (the same statements
   its frame loop runs per tick); `present` its own per-frame path.
