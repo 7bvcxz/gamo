@@ -295,7 +295,7 @@ test('T-MCP-RUNS (Step 23 re-review Q2–Q4, shared policy): an agent writes int
 test('T-GATEWAY-SHARE (F-5, F-2, at the gateway): the front ends together hold at most their share of the daemon\'s connections and the CLI keeps the rest; a full gateway answers E_BUSY; a request nested too deep is refused and the daemon goes on', async () => {
   const { spawnSync } = await import('node:child_process'); const net = await import('node:net');
   const { callDaemon, socketPath, MAX_CONNS, CLI_RESERVED_CONNS } = await import('../../src/gateway/daemon.mjs');
-  const home = tmp('gs-gw25-'); const env = { ...process.env, GAMO_STUDIO_HOME: home };
+  const home = tmp('gs-gw25-'); const env = { ...process.env, GAMO_STUDIO_HOME: home, GAMO_STUDIO_OBSERVER_MAX_BYTES: '123456', GAMO_STUDIO_EVIDENCE_MAX_BYTES: '654321' };
   const bin = path.join(path.dirname(new URL(import.meta.url).pathname), '..', '..', 'bin', 'gstudio');
   const cli = (...a) => spawnSync(process.execPath, [bin, ...a], { env, encoding: 'utf8', timeout: 60000 });
   assert.equal(cli('daemon.start').status, 0);
@@ -303,6 +303,9 @@ test('T-GATEWAY-SHARE (F-5, F-2, at the gateway): the front ends together hold a
   /** A connection that asks one thing and stays open (as a front end's long call does). */
   const hold = (params) => new Promise((ok, no) => { const c = net.createConnection(socketPath(home)); socks.push(c); let b = ''; c.on('data', (d) => { b += d; const i = b.indexOf('\n'); if (i >= 0) ok(JSON.parse(b.slice(0, i))); }); c.on('error', no); c.on('connect', () => c.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'studio.version', params })}\n`)); });
   try {
+    // the evidence budgets are applied in the daemon: daemon.start passes their knobs (else the documented knobs set nothing)
+    const dpid = JSON.parse(fs.readFileSync(path.join(home, 'gateway.pid'), 'utf8')).pid; const denv = fs.readFileSync(`/proc/${dpid}/environ`, 'utf8').split('\0');
+    assert.ok(denv.includes('GAMO_STUDIO_OBSERVER_MAX_BYTES=123456') && denv.includes('GAMO_STUDIO_EVIDENCE_MAX_BYTES=654321'), 'the budget knobs reach the daemon');
     // F-2: a request nested 50 000 deep, straight to the socket
     const deep = await new Promise((ok) => { const c = net.createConnection(socketPath(home)); socks.push(c); let b = ''; c.on('data', (d) => { b += d; const i = b.indexOf('\n'); if (i >= 0) ok(JSON.parse(b.slice(0, i))); }); c.on('connect', () => c.write(`{"jsonrpc":"2.0","id":"d","method":"content.plan","params":{"input":${'{"a":'.repeat(50000)}1${'}'.repeat(50000)}}}\n`)); });
     assert.equal(deep.error?.code, -32600); assert.equal(deep.error.data?.studio_code, 'E_SCHEMA');
