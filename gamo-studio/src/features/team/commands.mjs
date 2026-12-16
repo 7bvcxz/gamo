@@ -237,14 +237,21 @@ function carryInto(home, to, from, ids) {
     return out;
   });
 }
-/** Carry late evidence recorded on superseded run `from` into the line's run now, following the line if it is superseded again meanwhile. */
+/**
+ * Carry late evidence recorded on superseded run `from` into the line's run now, following the line if it is superseded
+ * again meanwhile. The evidence is already recorded (and withdraws what it withdraws) when this runs, so a failure here
+ * is reported in the result (`carried_to.error`, with the ids), never thrown over the record that was written.
+ */
 function carryLate(home, from, ids) {
-  for (let k = 0; k < 8; k++) {
-    const y = successorOf(home, from); if (!y) return null;
-    const line = lineRunOf(home, y);
-    try { return { run: line.id, defects: carryInto(home, line.id, from, ids) }; } catch (e) { if (e.code === 'E_SCHEMA' && e.details?.superseded_by) continue; throw e; }
-  }
-  throw new StudioError('E_REVISION', `the line of ${from.id} kept moving while late evidence was carried into it; try again`);
+  let line = null;
+  try {
+    for (let k = 0; k < 8; k++) {
+      const y = successorOf(home, from); if (!y) return null;
+      line = lineRunOf(home, y);
+      try { return { run: line.id, defects: carryInto(home, line.id, from, ids) }; } catch (e) { if (e.code === 'E_SCHEMA' && e.details?.superseded_by) continue; throw e; }
+    }
+    throw new StudioError('E_REVISION', `the line of ${from.id} kept moving while late evidence was carried into it`);
+  } catch (e) { return { run: line?.id ?? null, defects: [], error: e.code ?? 'E_INTERNAL', not_carried: ids, message: `recorded on ${from.id}, but not carried into the line's run (${e.message}): its gate does not hold ${ids.join(', ')} until they are recorded there` }; }
 }
 /**
  * What the record learns when `identities` built `commit` (a start, a refused start, a move; delta-7 S-2): on every run

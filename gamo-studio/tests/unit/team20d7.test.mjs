@@ -140,6 +140,12 @@ test('T-TEAM-LATE-SUPERSEDED (delta-7 S-1): after a supersede, a late failing or
   assert.equal(ok(await e.late(e.R1, e.pk[0])).carried_to?.run, E3, 'carried to the last run of the line');
   assert.equal((await gateOf(e.s, E3)).defects.find((x) => x.id === 'L1')?.status, 'open'); assert.equal((await gateOf(e.s, E2)).defects.some((x) => x.id === 'L1'), false, 'R2 is closed');
   await gWithdrawn(e, 'a chain of supersedes');
+  // the line's run busy past the wait: the late review is still recorded (and withdraws G); the carry says it failed
+  const k = await passedOnG(); ok(await k.move()); const K2 = ok(await k.supersede()).run;
+  const lock = `${k.s.file(K2)}.lock`; fs.writeFileSync(lock, `${process.pid} ${Date.now()} held-by-the-test -`);
+  let busy; try { busy = ok(await k.late(k.R1, k.pk[0])); } finally { fs.rmSync(lock, { force: true }); }
+  assert.deepEqual([busy.carried_to?.error, busy.carried_to?.not_carried], ['E_REVISION', ['L1']], 'the failed carry is reported, not thrown over the record');
+  await gWithdrawn(k, 'the line\'s run busy');
   // a late blocked review withdraws G as unmet and carries nothing
   const f = await passedOnG(); ok(await f.move()); const F2 = ok(await f.supersede()).run;
   const blocked = ok(await f.late(f.R1, f.pk[0], 'blocked', []));
