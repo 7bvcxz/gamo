@@ -120,8 +120,12 @@ function copyInto({ repo, gamePath, rev, dest, stage, includeDirty, importCache,
       if (!path.resolve(f).startsWith(path.resolve(dest) + path.sep) || !fs.existsSync(f)) throw new Error(`variant file ${rel} is not a file of the game`);
       const doc = JSON.parse(fs.readFileSync(f, 'utf8')); const toks = String(ch.path).split('/').slice(1).map((t) => t.replace(/~1/g, '/').replace(/~0/g, '~'));
       if (!toks.length) throw new Error('a variant change names a JSON pointer below the root');
-      let node = doc; for (const t of toks.slice(0, -1)) { if (node == null || typeof node !== 'object' || !(t in node)) throw new Error(`variant path ${ch.path} does not exist in ${rel}`); node = node[t]; }
-      const last = toks.at(-1); if (node == null || typeof node !== 'object' || !(last in node)) throw new Error(`variant path ${ch.path} does not exist in ${rel}`);
+      // own properties and array indexes only: `in` is true for __proto__, constructor, toString and length, and setting
+      // through them changed the gateway's own objects (Step 22 review F4)
+      const own = (o, k) => o !== null && typeof o === 'object' && (Array.isArray(o) ? /^\d+$/.test(k) && Number(k) < o.length : Object.hasOwn(o, k));
+      if (toks.some((t) => t === '__proto__' || t === 'constructor' || t === 'prototype')) throw new Error(`variant path ${ch.path} names an object's machinery, not data`);
+      let node = doc; for (const t of toks.slice(0, -1)) { if (!own(node, t)) throw new Error(`variant path ${ch.path} does not exist in ${rel}`); node = node[t]; }
+      const last = toks.at(-1); if (!own(node, last)) throw new Error(`variant path ${ch.path} does not exist in ${rel}`);
       const before = node[last]; node[last] = ch.value; fs.writeFileSync(f, `${JSON.stringify(doc, null, 2)}\n`);
       applied.push({ file: rel, path: ch.path, before, value: ch.value });
     }

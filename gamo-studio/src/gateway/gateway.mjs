@@ -186,7 +186,17 @@ export class Gateway {
     try {
       progress('copy', { commit, include_dirty });
       const copyDir = path.join(run.dir, 'copy');
-      try { s.copy = makeSessionCopy({ repo: this.repo, gamePath: project.path, commit, dest: copyDir, includeDirty: include_dirty, variant: input.content_variant ?? null }); }
+      // a variant reaches here resolved by session.start to the game's declared data files (repo_file); it is applied
+      // only to those, inside the game's own folder (Step 22 review F4)
+      let variant = null;
+      if (input.content_variant?.length) {
+        variant = input.content_variant.map((c) => {
+          const rel = typeof c.repo_file === 'string' ? path.relative(project.path, c.repo_file) : null;
+          if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) throw new StudioError('E_SCHEMA', `a variant change must name a data file the game declares (got ${c.file ?? c.repo_file ?? 'none'})`);
+          return { file: rel, path: c.path, value: c.value };
+        });
+      }
+      try { s.copy = makeSessionCopy({ repo: this.repo, gamePath: project.path, commit, dest: copyDir, includeDirty: include_dirty, variant }); }
       catch (e) { throw new StudioError('E_RUNTIME', `session copy of ${project.path} at ${commit} failed: ${String(e.message).split('\n')[0]}`, { commit, include_dirty }); }
       signal.throwIfAborted();
       if (runtime !== 'web') {

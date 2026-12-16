@@ -10,14 +10,18 @@ import path from 'node:path';
 import { Gateway } from '../../src/gateway/gateway.mjs';
 import { buildRegistry } from '../../src/gateway/compose.mjs';
 import { STUDIO_ROOT } from '../../src/core/paths.mjs';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 
 const REF = 'gamo-studio-reference-sandbox';
 const home = tmp('gs-p22-'); const g = new Gateway({ registry: buildRegistry(), home });
 after(async () => { await g.close(); });
 const ok = (e) => { assert.equal(e.ok, true, JSON.stringify(e.error)?.slice(0, 1500)); return e.result; };
 const DATA = path.join(STUDIO_ROOT, 'reference', 'sandbox', 'data', 'content.json'); const DATA0 = fs.readFileSync(DATA);
-const WALL = { id: 'tall-wall', note: 'level 1\'s block from y 20 to 320: the coins beyond it are reached round its foot', changes: [{ path: '/levels/0/blocks/0/rect', value: [300, 20, 40, 300] }] };
-const TUNED = { id: 'gap-wall', note: 'the same wall with a gap: it stops at y 200', changes: [{ path: '/levels/0/blocks/0/rect', value: [300, 20, 40, 180] }] };
+// the wall stands clear of every coin (Step 22 review F7: at x 300 it covered coin-1b, which the reference's _on_coin then
+// collected for the wall — a free coin that confounded the measures)
+const WALL = { id: 'tall-wall', note: 'level 1\'s block moved to x 380, from y 10 (the top of the area) to 310: the coin beyond it is reached round its foot', changes: [{ path: '/levels/0/blocks/0/rect', value: [380, 10, 40, 300] }] };
+const TUNED = { id: 'gap-wall', note: 'the same wall opened at the top: it starts at y 130 (measured: seeds 1, 2 take 522 and 414 ticks against the tall wall\'s 732 and 492)', changes: [{ path: '/levels/0/blocks/0/rect', value: [380, 130, 40, 180] }] };
 let base = null;
 
 test('T-PLAY-RUN: a fresh reference play through legal input only reaches every milestone through both levels; it is measured, labelled earned, keeps a replay, and states what it cannot claim', async () => {
@@ -75,3 +79,44 @@ test('T-PLAY-BALANCE: over common seeds a seeded bottleneck (a tall wall) is fou
   assert.equal((await g.invoke('balance.compare', { project: REF, a: s1.simulation, b: s3.simulation })).error.code, 'E_SCHEMA');
   assert.equal(Buffer.compare(fs.readFileSync(DATA), DATA0), 0, 'the repository\'s data is never written: variants live in session copies');
 });
+
+test('T-PLAY-R (review F4, F5, F6, S2): a variant is a schema-valid change to a declared file — a prototype, a length or an undeclared file is refused and the process untouched; the strings file can be swept; a variant play is not replayed; another player or another limit is not compared', async () => {
+  const before = Object.prototype.toString;
+  for (const cv of [[{ path: '/__proto__/toString', value: 5 }], [{ path: '/levels/length', value: 0 }], [{ file: 'nope', path: '/x', value: 1 }], [{ path: '/levels/0/blocks/0/rect', value: [300, 0, 40, 400] }]]) {
+    const e = await g.invoke('session.start', { project: REF, mode: 'step', include_dirty: true, content_variant: cv });
+    assert.deepEqual([e.ok, e.error?.code], [false, 'E_SCHEMA'], JSON.stringify(cv));
+  }
+  assert.equal(Object.prototype.toString, before); assert.equal(`${{}}`, '[object Object]');
+  const sw = ok(await g.invoke('balance.sweep', { project: REF, policy: 'collector', seeds: [1], file: 'strings', path: '/strings/dash_button', values: ['DASH', 'GO'], max_ticks: 60 }));
+  assert.ok(sw, 'a sweep of the strings file (a logical file name) runs');
+  const vp = ok(await g.invoke('play.run', { project: REF, policy: 'collector', seed: 1, max_ticks: 40, variant: WALL }));
+  assert.equal((await g.invoke('play.replay', { project: REF, run: vp.run })).error?.code, 'E_UNSUPPORTED', 'a variant play is not replayed against the shipped game');
+  const pdir = path.join(home, 'play', REF, 'policies'); fs.mkdirSync(pdir, { recursive: true });
+  const col = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'reference', 'adapter', 'play', 'policies', 'collector.json'), 'utf8'));
+  fs.writeFileSync(path.join(pdir, 'greedy.json'), JSON.stringify({ ...col, id: 'greedy', explore: 0 }));
+  const a = ok(await g.invoke('balance.simulate', { project: REF, policy: 'collector', seeds: [1], max_ticks: 60 }));
+  const b = ok(await g.invoke('balance.simulate', { project: REF, policy: 'greedy', seeds: [1], max_ticks: 60 }));
+  const c = ok(await g.invoke('balance.simulate', { project: REF, policy: 'collector', seeds: [1], max_ticks: 80 }));
+  const ab = await g.invoke('balance.compare', { project: REF, a: a.simulation, b: b.simulation }); assert.equal(ab.error?.code, 'E_SCHEMA'); assert.match(ab.error.message, /different players/);
+  const ac = await g.invoke('balance.compare', { project: REF, a: a.simulation, b: c.simulation }); assert.equal(ac.error?.code, 'E_SCHEMA'); assert.match(ac.error.message, /limits/);
+  assert.equal(ok(await g.invoke('balance.compare', { project: REF, a: a.simulation, b: a.simulation })).policy.id, 'collector', 'the compared player is named');
+});
+
+test('T-PLAY-R-INSPECT-CLI (review F2): a running play is inspected from the CLI, through the gateway daemon where it runs', async () => {
+  const h2 = tmp('gs-p22-cli-'); const env = { ...process.env, GAMO_STUDIO_HOME: h2 }; const CLI = path.join(STUDIO_ROOT, 'bin', 'gstudio');
+  const cli = async (args) => { const r = await promisify(execFile)(process.execPath, [CLI, ...args, '--ndjson'], { env, timeout: 600000 }).catch((e) => e); return JSON.parse(String(r.stdout).trim().split('\n').at(-1)); };
+  ok(await cli(['daemon.start']));
+  try {
+    const child = execFile(process.execPath, [CLI, 'play.run', '--json', JSON.stringify({ project: REF, policy: 'collector', seed: 3 }), '--ndjson'], { env, timeout: 900000 });
+    const ended = new Promise((r) => child.on('exit', r));
+    let seen = null; const runs = path.join(h2, 'play', REF, 'runs');
+    for (let i = 0; i < 900 && !seen; i++) {
+      await new Promise((r) => setTimeout(r, 200));
+      const act = fs.existsSync(runs) ? fs.readdirSync(runs).sort().at(-1) : null;
+      if (act) { const e = await cli(['play.inspect', '--json', JSON.stringify({ project: REF, run: act })]); if (e.ok && e.result.running && e.result.session) seen = e.result; }   // running, past its session's start
+    }
+    assert.ok(seen && typeof seen.tick === 'number' && seen.session, `the CLI saw the play running: ${JSON.stringify(seen)?.slice(0, 200)}`);
+    await ended;
+  } finally { await cli(['daemon.stop']); }
+});
+

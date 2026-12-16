@@ -517,7 +517,7 @@ Normative: `architecture/QA_GATES.md`. Acceptance (seeded bugs and the repaired 
 
 ## Step 22 — Gameplay QA, autonomous legal play and balance
 
-Run: `node --test tests/unit/play22.test.mjs` and `node --test --test-concurrency=1 tests/integration/play22.test.mjs`.
+Run: `node --test tests/unit/play22.test.mjs tests/unit/play22r.test.mjs` and `node --test --test-concurrency=1 tests/integration/play22.test.mjs`.
 Normative: `architecture/GAMEPLAY_QA.md`.
 
 | Test | Protects | Fails when |
@@ -531,6 +531,13 @@ Normative: `architecture/GAMEPLAY_QA.md`.
 | T-PLAY-REPLAY | the play replayed at 1x, 10x, 20x: equal on every tick | speed changes the game |
 | T-PLAY-PAUSE | paused between decisions with no tick running, inspected, resumed to its end; a finished play cannot be paused | — |
 | T-PLAY-BALANCE | the tall-wall bottleneck found (detour, in every run, none on the base); the tuning compared; the same seeds give the same numbers; an invalid variant refused; differing seeds not compared; the repository's data unchanged | a balance claim that does not repeat |
+| unit T-PLAY-R-ENDGAME (review F1) | the endgame throughput is measured on the last phase played to a milestone, not the stub after it | a finished run's endgame reads 0 or noise |
+| unit T-PLAY-R-UNREACHABLE (review F3) | a phase spent with no path to the target is the cause "unreachable", with advice to open a way; giving up is not a recovery | an unwinnable level is advised as a pacing problem |
+| unit T-PLAY-R-EXPLORE (review F8) | explore applies to every fresh choice, not only the first | seeds collapse into one route after the first coin |
+| unit T-PLAY-R-PREDICATE (review F9) | a half, empty or unknown-field predicate is refused by the contract | a schema-valid policy crashes a run |
+| unit T-PLAY-R-VARIANT-COPY (review F4, survivors S1, S4) | a variant changes own data only: a prototype, a constructor, a length, a missing path, a file outside the game are refused, and the process is untouched; a variant copy has its own tree hash | a variant pollutes the daemon or poses as the shipped game |
+| T-PLAY-R (review F4, F5, F6, S2) | `session.start` validates a variant (prototype, length, undeclared file, out of bounds refused); the strings file is swept by its logical name; a variant play is not replayed; another player or another limit is not compared, and the compared policy is named | — |
+| T-PLAY-R-INSPECT-CLI (review F2) | a running play is inspected from the CLI through the daemon where it runs | the CLI cannot see a running play |
 
 ## Step 23 — Web Editor shell
 

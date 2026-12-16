@@ -69,7 +69,26 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
   - a tall-wall variant cost +22% with a detour bottleneck in 4/4 seeds; the gap variant recovered half of it;
   - a speed sweep 120, 180 and 240 px/s;
   - found a latent reference bug: `_on_coin` accepts any body. Reported, not fixed.
-- Next: the independent review's verdict, then the report and closure.
+- **The independent review:** met after non-blocking corrections, thirteen findings. Corrected:
+  - F1: the endgame throughput is the last phase played to a milestone.
+  - F2: `play.inspect` runs in the daemon, so the CLI sees a running play.
+  - F3: "unreachable" is its own cause, and giving up is not a recovery.
+  - F4: a variant is validated by `session.start` itself, applied through own data only, and only to declared files;
+    `__proto__`, `length` and undeclared files are refused.
+  - F5: variant files are logical names, so the strings file can be swept.
+  - F6: `balance.compare` refuses another player or another limit and names the policy.
+  - F7: the acceptance wall stands clear of every coin, `[380, 10, 40, 300]`: detour in 2/2 seeds, and the top-opened
+    tuning recovers most of it.
+  - F8: explore applies to every fresh choice.
+  - F9: predicates are exactly one form.
+  - F10–F12: documented in GAMEPLAY_QA §4–5.
+  - F13: this entry and the roadmap.
+  - The review's surviving mutations S1–S4 now fail tests (`play22r`, `T-PLAY-R`).
+- Verified:
+  - unit play22 5/5 and play22r 5/5; each new unit test fails on the code before its fix.
+  - integration play22: 7/7, run as 4 + 2 + 1 while the host was loaded (`step22/integration-review-fixes*.log`).
+- Not done, stated: the AI-judgment path through `team.packet` is available but was not exercised on a play report.
+- Next: report and close #218.
 
 ## Step 21 — Quality gate, regression, performance, audio and defect lifecycle (#217) — 2026-12-16
 

@@ -22,7 +22,9 @@ const POLICY = { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,47}$' };
 const RUN = { type: 'string', pattern: '^play-[0-9]{8}t[0-9]{6}-[0-9a-f]{6}$' };
 const SIM = { type: 'string', pattern: '^bal-[0-9]{8}t[0-9]{6}-[0-9a-f]{6}$' };
 const SEEDS = { type: 'array', minItems: 1, maxItems: 16, items: { type: 'integer', minimum: 0, maximum: 2147483647, 'x-unit': 'seed' } };
-const CHANGE = obj({ file: { type: 'string', pattern: '^[A-Za-z0-9_][A-Za-z0-9_./-]{0,200}\\.json$' }, path: { type: 'string', pattern: '^(/[^/]*)+$' }, value: { 'x-open': 'any JSON value the data schema allows: content.validate checks the variant before it runs' } }, ['path', 'value']);
+// file: the game's logical data file name (content.schema's files: content, strings…), as content.* takes it (Step 22 review F5)
+const DATA_FILE = { type: 'string', pattern: '^[a-z0-9_-]{1,32}$', description: 'a data file the game declares (content.schema files), default content' };
+const CHANGE = obj({ file: DATA_FILE, path: { type: 'string', pattern: '^(/[^/]*)+$' }, value: { 'x-open': 'any JSON value the data schema allows: content.validate checks the variant before it runs' } }, ['path', 'value']);
 const VARIANT = obj({ id: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,47}$' }, note: { type: 'string', maxLength: 500 }, changes: { type: 'array', maxItems: 64, items: CHANGE } }, ['id', 'changes']);
 const homeOf = (ctx) => ctx.home ?? studioHome();
 const stamp = () => `${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15).toLowerCase()}-${crypto.randomBytes(3).toString('hex')}`;
@@ -64,8 +66,13 @@ function loadPolicy(ctx, project, id) {
 async function dataOf(ctx, project, variant) {
   const doc = structuredClone((await call(ctx, 'content.get', { project })).value);
   for (const ch of variant ?? []) {
-    if ((ch.file ?? 'data/content.json') !== 'data/content.json') continue;
-    const toks = ch.path.split('/').slice(1); let node = doc; for (const t of toks.slice(0, -1)) node = node[t]; node[toks.at(-1)] = ch.value;
+    if ((ch.file ?? 'content') !== 'content') continue;
+    // own properties only (a variant was validated before it gets here; this walk still never reaches a prototype)
+    const toks = ch.path.split('/').slice(1).map((t) => t.replace(/~1/g, '/').replace(/~0/g, '~')); let node = doc;
+    const own = (o, k) => o !== null && typeof o === 'object' && (Array.isArray(o) ? /^\d+$/.test(k) && Number(k) < o.length : Object.hasOwn(o, k));
+    for (const t of toks.slice(0, -1)) { if (!own(node, t)) throw new StudioError('E_SCHEMA', `variant path ${ch.path} does not exist in the data`); node = node[t]; }
+    if (!own(node, toks.at(-1))) throw new StudioError('E_SCHEMA', `variant path ${ch.path} does not exist in the data`);
+    node[toks.at(-1)] = ch.value;
   }
   return doc;
 }
@@ -162,7 +169,7 @@ async function simulate(ctx, inp, variants) {
   const table = Object.fromEntries(KEYS.map((k) => [k, compareConfigs(rows.map((x) => ({ ...x, metrics: { ...x.metrics, ticks: x.ticks } })), k === 'ticks' ? 'ticks' : k.replace(/^metrics\./, ''), 'base')]));
   const bottlenecks = Object.fromEntries(variants.map((v) => { const bs = rows.filter((x) => x.variant === v.id).map((x) => x.bottleneck); const first = bs.find(Boolean); return [v.id, first ? { phase: first.phase, cause: first.cause, share_mean: Math.round((bs.filter(Boolean).reduce((s, b) => s + b.share, 0) / bs.length) * 100) / 100, in_runs: bs.filter(Boolean).length, of: bs.length, advice: first.advice } : null]; }));
   const id = `bal-${stamp()}`;
-  const out = { format: 'gamo-balance-simulation', format_version: 1, simulation: id, project: inp.project, policy: { id: pol.id, sha256: pol.sha256 }, seeds: inp.seeds, variants, rows, table, bottlenecks,
+  const out = { format: 'gamo-balance-simulation', format_version: 1, simulation: id, project: inp.project, policy: { id: pol.id, sha256: pol.sha256 }, seeds: inp.seeds, max_ticks: inp.max_ticks ?? null, variants, rows, table, bottlenecks,
     deterministic: 'stepped sessions and a seeded bot: the same seeds give the same numbers (re-run to check)', human_playtest: { status: 'not-run', why: 'a simulation ranks configurations by measured proxies; people playing decide whether the change is better' } };
   writeJson(path.join(playDir(ctx, inp.project), 'balance', `${id}.json`), out);
   return out;
@@ -199,7 +206,8 @@ export function register(reg) {
     examples: [{ input: { run: 'play-20261216t030000-abcdef' } }],
   }, (inp) => { const a = ACTIVE.get(inp.run); if (!a) throw new StudioError('E_SESSION', `${inp.run} is not running in this gateway`); a.paused = false; return { run: inp.run, paused: false, tick: a.tick }; });
 
-  reg.register({ ...common, id: 'play.inspect', version: '1.0.0', stateful: false, summary: 'A play as it is now: running (its tick, session, the last decisions and the game state) or finished (its report summary)',
+  // stateful (Step 22 review F2): a running play lives in the gateway daemon, so the CLI must ask the daemon
+  reg.register({ ...common, id: 'play.inspect', version: '1.0.0', stateful: true, summary: 'A play as it is now: running (its tick, session, the last decisions and the game state) or finished (its report summary)',
     side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ project: PROJECT, run: RUN, last: { type: 'integer', minimum: 1, maximum: 200, 'x-unit': 'decisions' } }, ['project', 'run']),
     output: { type: 'object', required: ['run', 'running'], properties: { run: { type: 'string' }, running: { type: 'boolean' }, paused: { type: 'boolean' }, tick: { type: 'integer', 'x-unit': 'ticks' }, session: { type: ['string', 'null'] }, decisions: { type: 'array', items: { type: 'object' } }, state: { type: ['object', 'null'] }, report: { type: ['object', 'null'] } } },
     examples: [{ input: { project: REF, run: 'play-20261216t030000-abcdef', last: 5 } }],
@@ -253,16 +261,19 @@ export function register(reg) {
   }, (inp, ctx) => {
     const A = readSim(ctx, inp.project, inp.a); const B = inp.b ? readSim(ctx, inp.project, inp.b) : A;
     if (JSON.stringify([...A.seeds].sort()) !== JSON.stringify([...B.seeds].sort())) throw new StudioError('E_SCHEMA', `the simulations ran different seeds (${A.seeds} and ${B.seeds}): compare configurations over common seeds`);
+    // the same player on both sides (Step 22 review F6): another bot, or another run length, is not a game-balance change
+    if (A.policy?.id !== B.policy?.id || A.policy?.sha256 !== B.policy?.sha256) throw new StudioError('E_SCHEMA', `the simulations used different players (policy ${A.policy?.id} ${String(A.policy?.sha256).slice(0, 12)} and ${B.policy?.id} ${String(B.policy?.sha256).slice(0, 12)}): compare configurations with the same policy`, { policies: { a: A.policy, b: B.policy } });
+    if ((A.max_ticks ?? null) !== (B.max_ticks ?? null)) throw new StudioError('E_SCHEMA', `the simulations ran to different limits (max_ticks ${A.max_ticks ?? 'default'} and ${B.max_ticks ?? 'default'})`);
     const va = inp.variant_a ?? 'base'; const vb = inp.variant_b ?? (inp.b ? 'base' : (A.variants.find((v) => v.id !== 'base')?.id ?? 'base'));
     const ra = A.rows.filter((r) => r.variant === va); const rb = B.rows.filter((r) => r.variant === vb);
     if (!ra.length || !rb.length) throw new StudioError('E_PATH', `no rows for ${va} in ${inp.a} or ${vb} in ${inp.b ?? inp.a}`);
     const rows = KEYS.map((k) => { const m = k === 'ticks' ? 'ticks' : k.replace(/^metrics\./, ''); const t = compareConfigs([...ra.map((r) => ({ ...r, variant: 'a', metrics: { ...r.metrics, ticks: r.ticks } })), ...rb.map((r) => ({ ...r, variant: 'b', metrics: { ...r.metrics, ticks: r.ticks } }))], m, 'a'); return { measure: m, a: t.find((x) => x.variant === 'a')?.mean ?? null, b: t.find((x) => x.variant === 'b')?.mean ?? null, delta: t.find((x) => x.variant === 'b')?.delta ?? null, change: t.find((x) => x.variant === 'b')?.change ?? null }; });
-    return { rows, seeds: A.seeds, bottlenecks: { a: A.bottlenecks?.[va] ?? null, b: B.bottlenecks?.[vb] ?? null }, configurations: { a: `${inp.a}/${va}`, b: `${inp.b ?? inp.a}/${vb}` } };
+    return { rows, seeds: A.seeds, bottlenecks: { a: A.bottlenecks?.[va] ?? null, b: B.bottlenecks?.[vb] ?? null }, configurations: { a: `${inp.a}/${va}`, b: `${inp.b ?? inp.a}/${vb}` }, policy: A.policy };
   });
 
   reg.register({ ...common, id: 'balance.sweep', version: '1.0.0', stateful: true, summary: 'Sweep one data value over a list over common seeds: the measures for each value and where the bottleneck moves',
     side_effect: 'control', timeout_ms: 21600000, cancellable: true, idempotent: false,
-    input: obj({ project: PROJECT, policy: POLICY, seeds: SEEDS, file: { type: 'string', pattern: '^[A-Za-z0-9_][A-Za-z0-9_./-]{0,200}\\.json$' }, path: { type: 'string', pattern: '^(/[^/]*)+$' }, values: { type: 'array', minItems: 2, maxItems: 8, items: { 'x-open': 'values the data schema allows at that path' } }, max_ticks: { type: 'integer', minimum: 10, maximum: 216000, 'x-unit': 'ticks' } }, ['project', 'policy', 'seeds', 'path', 'values']),
+    input: obj({ project: PROJECT, policy: POLICY, seeds: SEEDS, file: DATA_FILE, path: { type: 'string', pattern: '^(/[^/]*)+$' }, values: { type: 'array', minItems: 2, maxItems: 8, items: { 'x-open': 'values the data schema allows at that path' } }, max_ticks: { type: 'integer', minimum: 10, maximum: 216000, 'x-unit': 'ticks' } }, ['project', 'policy', 'seeds', 'path', 'values']),
     output: { type: 'object', required: ['simulation', 'curve'], properties: { simulation: { type: 'string' }, curve: { type: 'array', items: { type: 'object' } } } },
     examples: [{ input: { project: REF, policy: 'collector', seeds: [1, 2], path: '/player/speed_px_s', values: [120, 180, 240] } }],
   }, async (inp, ctx) => {

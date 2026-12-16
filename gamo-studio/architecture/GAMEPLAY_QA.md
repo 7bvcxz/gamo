@@ -15,7 +15,9 @@ fills. Commands: `COMMANDS.md` (`play.*`, `balance.*`). Contract: `contracts/pla
 | hold or tap the game's own input actions (`input.batch`), scheduled at exact ticks | press anything the policy does not name |
 | pause between decisions (the session is stepped: no tick runs while it decides) | decide on information a player could not have |
 
-The contract has no field for anything else: a policy with an unknown field is refused. A run says what it was:
+The contract has no field for anything else: a policy with an unknown field is refused, and so is a predicate that is
+not exactly one of `all`, `any`, a state `path`, an `entity`'s `field` or an `event` count (the last three with `op`
+and `value`). A run says what it was:
 - **legal input**: no fixtures; observation by read commands only; stepped and headless;
 - **earned**, or a **variant** of the data (not the shipped game).
 
@@ -33,7 +35,7 @@ A policy is data: `<adapter>/play/policies/<id>.json` (`studio.json` `play.dir`)
 | `done`, `max_ticks` | when the play has finished, and its bound |
 | `milestones` | events (with a count) or conditions marking progress |
 | `reward_events`, `upgrade_events`, `resources` | what counts as a reward, an upgrade and a resource |
-| `tie_band`, `explore` | the seeded choices: near-ties broken by the seed; with probability `explore` a fresh choice takes any target of its kind |
+| `tie_band`, `explore` | the seeded choices: near-ties broken by the seed; with probability `explore` a fresh choice — every one, after each target is gone — takes any target of its kind |
 
 **One decision:**
 1. take the first goal whose condition holds, and its target;
@@ -80,12 +82,12 @@ Every decision interval it:
 | milestones | the first tick each event count or condition held |
 | time to first action, reward, upgrade | the first decision that pressed, the first reward event, the first upgrade event. **Unsupported**, said as such, when the game has none: the reference has no upgrades |
 | phases | from the start to each milestone in turn, and to the end. Per phase: ticks, share, decisions, stuck and idle ticks, presses, and the worst detour (path ÷ straight line) |
-| bottleneck | the longest phase when its share reaches `bottleneck_share` (0.35), with a cause and advice: **stuck** (over a quarter of it pressing into something), **detour** (a path ≥ 1.5 times the straight line), **waiting** (nothing to do), or **distance** |
+| bottleneck | the longest phase when its share reaches `bottleneck_share` (0.35), with a cause and advice: **unreachable** (over a quarter of it with no path to the target: the data walls it off, so that part cannot be finished as it stands), **stuck** (over a quarter of it pressing into something), **detour** (a path ≥ 1.5 times the straight line), **waiting** (nothing to do), or **distance** |
 | idle work | decisions with nothing to press |
 | input burden | presses in total, per reward and per milestone; the longest run of the same input |
-| failure recovery | stuck episodes, their ticks, the mean recovery, the unrecovered |
+| failure recovery | stuck episodes, their ticks, the mean recovery, the unrecovered. An episode is recovered only by a decision that moves; one that ends idle (no path, no target) is given up and counted unrecovered |
 | resource conservation | per declared resource, start + gained − spent = end |
-| throughput | rewards per 1,000 ticks, overall and in the last phase |
+| throughput | rewards per 1,000 ticks, overall and in the **endgame**: the last phase that was played to a milestone (not the few ticks after the last milestone before the run notices it is done); in an unfinished run, the phase being played |
 | decision latency | in game ticks (observation → effect: 1 when stepped) and in wall time (p50, p95, max) |
 
 **Every report also says:**
@@ -96,9 +98,15 @@ Every decision interval it:
 ## 5. Balance
 
 **`balance.simulate`** runs the policy on the base data and on each variant, over the same seeds.
-- **A variant** is a list of JSON-pointer changes, checked by `content.validate` before anything runs.
+- **A variant** is a list of JSON-pointer changes to the game's declared data files, named as `content.*` names them
+  (`file`: `content`, `strings`…; default `content`). It is checked by `content.validate` before anything runs — by
+  `session.start` too, whoever calls it.
 - **It applies to the session copy** (`session.start content_variant`), before the copy is hashed: the variant's
   `source_tree_sha256`, identity, replays and checkpoints are its own.
+- The copy is changed through own data only: a pointer through `__proto__`, `constructor`, `prototype` or an array's
+  `length`, a path that does not exist, or a file outside the game is refused.
+- A variant play keeps its replay but `play.replay` refuses it (it replays against the shipped game, which is not the
+  variant's); a balance run keeps no replay unless `record` is asked for.
 - **The repository's data is never written.**
 
 The result has:
@@ -108,7 +116,8 @@ The result has:
 - each configuration's bottleneck.
 
 **`balance.compare`** compares two configurations of one simulation, or two simulations, measure by measure. It
-refuses when the seeds differ.
+refuses when the seeds differ, when the player differs (policy id or hash) or when the run limit (`max_ticks`)
+differs — another bot or another run length is not a game-balance change — and names the policy it compared.
 
 **`balance.sweep`** varies one data value over a list and gives each value's measures and bottleneck.
 

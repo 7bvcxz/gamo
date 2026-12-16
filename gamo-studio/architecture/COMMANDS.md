@@ -954,7 +954,7 @@ side effect **control** · timeout 21600000 ms · cancellable · runs in the dae
 | `--project` | string | yes |  |
 | `--policy` | string | yes |  |
 | `--seeds` | array | yes |  |
-| `--file` | string |  |  |
+| `--file` | string |  | a data file the game declares (content.schema files), default content |
 | `--path` | string | yes |  |
 | `--values` | array | yes |  |
 | `--max-ticks` | integer [ticks] |  |  |
@@ -965,7 +965,7 @@ Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_SESSION`, `E_RUNTIME`, `E_CANC
 
 A play as it is now: running (its tick, session, the last decisions and the game state) or finished (its report summary).
 
-side effect **read** · timeout 10000 ms · idempotent
+side effect **read** · timeout 10000 ms · idempotent · runs in the daemon
 
 | Input | Type | Required | Description |
 |---|---|---|---|
@@ -1690,7 +1690,7 @@ side effect **control** · timeout 300000 ms · cancellable · runs in the daemo
 | `--fixture-env` | object |  | game knobs that make this a fixture session (needs --allow fixture) |
 | `--fixed-fps` | boolean |  | realtime only: launch with --fixed-fps (the "realtime-fixed" reference driver of T-LOOP-EQUIV v2) |
 | `--mode` | "realtime" \| "engine-fixed-step" \| "step" |  | clock mode (CLOCK_CONTRACT §1): realtime = the game's own driver; engine-fixed-step and step need an adapter and launch with --fixed-fps |
-| `--content-variant` | array |  | a data variant (Step 22): JSON-pointer changes applied to the session copy before it is hashed and imported; the session, its identity and its replays are the variant's, never the shipped game's |
+| `--content-variant` | array |  | a data variant (Step 22): JSON-pointer changes applied to the session copy before it is hashed and imported; the session, its identity and its replays are the variant's, never the shipped game's. Checked by content.validate first (the game's schema, its declared files) |
 
 Errors: `E_SESSION`, `E_UNSUPPORTED`, `E_RUNTIME`, `E_PERMISSION`, `E_CANCELLED`, `E_VERSION`.
 

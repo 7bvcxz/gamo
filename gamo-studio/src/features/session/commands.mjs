@@ -27,10 +27,22 @@ export function register(reg) {
       fixture_env: { type: 'object', additionalProperties: { type: 'string' }, propertyNames: { pattern: '^[A-Z][A-Z0-9_]{1,40}$' }, description: 'game knobs that make this a fixture session (needs --allow fixture)' },
       fixed_fps: { type: 'boolean', description: 'realtime only: launch with --fixed-fps (the "realtime-fixed" reference driver of T-LOOP-EQUIV v2)' },
       mode: { enum: ['realtime', 'engine-fixed-step', 'step'], description: 'clock mode (CLOCK_CONTRACT §1): realtime = the game\'s own driver; engine-fixed-step and step need an adapter and launch with --fixed-fps' },
-      content_variant: { type: 'array', maxItems: 64, description: 'a data variant (Step 22): JSON-pointer changes applied to the session copy before it is hashed and imported; the session, its identity and its replays are the variant\'s, never the shipped game\'s', items: obj({ file: { type: 'string', pattern: '^[A-Za-z0-9_][A-Za-z0-9_./-]{0,200}\\.json$' }, path: { type: 'string', pattern: '^(/[^/]*)+$' }, value: { 'x-open': 'any JSON value the game\'s data schema allows (checked by content.validate before a balance run)' } }, ['path', 'value']) } }, ['project']),
+      content_variant: { type: 'array', maxItems: 64, description: 'a data variant (Step 22): JSON-pointer changes applied to the session copy before it is hashed and imported; the session, its identity and its replays are the variant\'s, never the shipped game\'s. Checked by content.validate first (the game\'s schema, its declared files)', items: obj({ file: { type: 'string', pattern: '^[a-z0-9_-]{1,32}$', description: 'a data file the game declares (content.schema files), default content' }, path: { type: 'string', pattern: '^(/[^/]*)+$' }, value: { 'x-open': 'any JSON value the game\'s data schema allows (checked by content.validate before a balance run)' } }, ['path', 'value']) } }, ['project']),
     output: { ...sessionView, properties: { ...sessionView.properties, qa_build: { type: 'object' }, user_data_dir: { type: 'string' }, display_server: { type: 'string' }, source: { type: 'string' }, source_tree_sha256: { type: 'string' }, identity_sha256: { type: 'string' } } },
     examples: [{ input: { project: 'gamo-studio-reference-sandbox' }, cli: 'gstudio session.start --project gamo-studio-reference-sandbox' }, { input: { project: 'gamo-studio-reference-sandbox', runtime: 'native-rendered', viewport: '640x360', mode: 'step' }, cli: 'gstudio session.start --project gamo-studio-reference-sandbox --runtime native-rendered --mode step' }],
-  }, async (inp, ctx) => { const r = await port(ctx).start(inp, ctx); return withMeta(r, { session: r.session, run: r.run, renderer: r.renderer }); });
+  }, async (inp, ctx) => {
+    // a variant is a change the game's data schema allows, to a file the game declares (Step 22 review F4): validated as
+    // content.validate validates any change, then resolved to the declared file's place in the repository
+    if (inp.content_variant?.length) {
+      const changes = inp.content_variant.map((c) => ({ ...(c.file ? { file: c.file } : {}), path: c.path, value: c.value }));
+      const v = await ctx.invoke('content.validate', { project: inp.project, changes });
+      if (!v.ok) throw new StudioError(v.error.code, `content_variant: ${v.error.message}`, v.error.details);
+      if (!v.result.ok) throw new StudioError('E_SCHEMA', `content_variant breaks the game's data schema: ${(v.result.problems ?? []).slice(0, 3).map((p) => p.detail ?? p.message ?? JSON.stringify(p)).join('; ')}`, { problems: v.result.problems });
+      const sc = await ctx.invoke('content.schema', { project: inp.project }); if (!sc.ok) throw new StudioError(sc.error.code, sc.error.message);
+      inp = { ...inp, content_variant: changes.map((c) => ({ repo_file: sc.result.files[c.file ?? 'content'], path: c.path, value: c.value, file: c.file ?? 'content' })) };
+    }
+    const r = await port(ctx).start(inp, ctx); return withMeta(r, { session: r.session, run: r.run, renderer: r.renderer });
+  });
 
   reg.register({ ...common, id: 'session.list', version: '1.0.0', summary: 'Every session this gateway owns, with state, run, revision and process id',
     side_effect: 'read', timeout_ms: 5000, idempotent: true, input: obj(), output: obj({ sessions: { type: 'array', items: sessionView } }, ['sessions']), examples: [{ input: {} }],

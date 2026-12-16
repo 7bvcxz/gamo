@@ -112,6 +112,7 @@ export function decide(policy, obs, grid, memory, random) {
     const near = list.filter((x) => x.d <= (list[0]?.d ?? 0) * (1 + (policy.tie_band ?? 0.05)));
     target = near.length ? near[Math.floor(random() * near.length)] : null;
     // a population, not one bot: with probability `explore` a fresh choice takes any target of the kind (seeded, so a seed is one player)
+    if (memory.target && !list.some((x) => x.id === memory.target)) memory.target = null;   // the chosen one is gone: the next choice is fresh (Step 22 review F8)
     if (!memory.target && list.length > 1 && random() < (policy.explore ?? 0)) target = list[Math.floor(random() * list.length)];
     if (memory.target && list.some((x) => x.id === memory.target)) target = list.find((x) => x.id === memory.target);   // keep a chosen target until it is gone
   }
@@ -160,9 +161,10 @@ export function measure(policy, decisions, events, { endTick, startState = null,
     const ds = decisions.filter((d) => d.tick >= a && d.tick < b);
     const stuck = ds.filter((d) => d.stuck).length * (policy.decision_ticks ?? 1);
     const idle = ds.filter((d) => d.idle).length * (policy.decision_ticks ?? 1);
+    const noPath = ds.filter((d) => d.why === 'no path').length * (policy.decision_ticks ?? 1);
     const presses = ds.reduce((s, d) => s + d.actions.length + (d.extras ?? []).length, 0);
     const detour = ds.length ? Math.max(...ds.map((d) => (d.path_len && d.straight > 24 ? d.path_len / d.straight : 1))) : 1;
-    phases.push({ from: marks[i - 1].id, to: marks[i].id, from_tick: a, to_tick: b, ticks: Math.max(0, b - a), decisions: ds.length, stuck_ticks: stuck, idle_ticks: idle, presses, detour: r2(detour), goals: [...new Set(ds.map((d) => d.goal).filter(Boolean))] });
+    phases.push({ from: marks[i - 1].id, to: marks[i].id, from_tick: a, to_tick: b, ticks: Math.max(0, b - a), decisions: ds.length, stuck_ticks: stuck, idle_ticks: idle, unreachable_ticks: noPath, presses, detour: r2(detour), goals: [...new Set(ds.map((d) => d.goal).filter(Boolean))] });
   }
   const total = Math.max(1, endTick);
   for (const p of phases) p.share = r2(p.ticks / total);
@@ -170,19 +172,29 @@ export function measure(policy, decisions, events, { endTick, startState = null,
   const worst = [...work].sort((a, b) => b.ticks - a.ticks)[0] ?? null;
   let bottleneck = null;
   if (worst && worst.share >= (policy.bottleneck_share ?? 0.35)) {
-    const cause = worst.stuck_ticks > 0.25 * worst.ticks ? 'stuck' : worst.detour >= 1.5 ? 'detour' : worst.idle_ticks > 0.25 * worst.ticks ? 'waiting' : 'distance';
-    const advice = { stuck: 'the bot pressed into an obstacle for much of this phase: open the way or move what it reaches for', detour: 'the way to the target goes around an obstacle: move the target or the obstacle, or open a gap', waiting: 'nothing to do for much of this phase: give the player something to act on, or shorten the wait', distance: 'the target is simply far: bring it closer or speed the player up' }[cause];
-    bottleneck = { phase: `${worst.from} → ${worst.to}`, ticks: worst.ticks, share: worst.share, cause, detour: worst.detour, stuck_ticks: worst.stuck_ticks, advice };
+    // a target with no path is not a wait: the level as it is cannot be finished from here (Step 22 review F3)
+    const cause = worst.unreachable_ticks > 0.25 * worst.ticks ? 'unreachable' : worst.stuck_ticks > 0.25 * worst.ticks ? 'stuck' : worst.detour >= 1.5 ? 'detour' : worst.idle_ticks > 0.25 * worst.ticks ? 'waiting' : 'distance';
+    const advice = { unreachable: 'the bot found no way to its target for much of this phase: the target is walled off — open a way to it (as the data stands, this part cannot be finished)', stuck: 'the bot pressed into an obstacle for much of this phase: open the way or move what it reaches for', detour: 'the way to the target goes around an obstacle: move the target or the obstacle, or open a gap', waiting: 'nothing to do for much of this phase: give the player something to act on, or shorten the wait', distance: 'the target is simply far: bring it closer or speed the player up' }[cause];
+    bottleneck = { phase: `${worst.from} → ${worst.to}`, ticks: worst.ticks, share: worst.share, cause, detour: worst.detour, stuck_ticks: worst.stuck_ticks, unreachable_ticks: worst.unreachable_ticks, advice };
   }
   // stuck episodes: consecutive stuck decisions, and how many ticks to the next one that moved
   const episodes = []; let run = null;
-  for (const d of decisions) { if (d.stuck) { run ??= { from: d.tick, n: 0 }; run.n += 1; } else if (run) { episodes.push({ from: run.from, decisions: run.n, recovered_at: d.tick, ticks: d.tick - run.from }); run = null; } }
+  // an episode ends recovered at the first decision that is not stuck and moves; one that ends idle (no path, no target)
+  // is given up, not recovered (Step 22 review F3)
+  for (const d of decisions) {
+    if (d.stuck) { run ??= { from: d.tick, n: 0 }; run.n += 1; }
+    else if (run && d.actions.length && !d.idle) { episodes.push({ from: run.from, decisions: run.n, recovered_at: d.tick, ticks: d.tick - run.from }); run = null; }
+    else if (run && d.idle) { episodes.push({ from: run.from, decisions: run.n, recovered_at: null, gave_up_at: d.tick, why: d.why ?? null, ticks: d.tick - run.from }); run = null; }
+  }
   if (run) episodes.push({ from: run.from, decisions: run.n, recovered_at: null, ticks: endTick - run.from });
   const presses = decisions.reduce((s, d) => s + d.actions.length + (d.extras ?? []).length, 0);
   let longest = 0; let cur = 0; let prev = null;
   for (const d of decisions) { const k = JSON.stringify([...d.actions].sort()); cur = k === prev && d.actions.length ? cur + 1 : d.actions.length ? 1 : 0; prev = k; longest = Math.max(longest, cur); }
   const rewards = events.filter((e) => (policy.reward_events ?? []).includes(e.kind));
-  const last = phases.at(-1);
+  // the endgame: the last phase that ends at a milestone and lasted (Step 22 review F1: the phase after the last
+  // milestone is the few ticks before the run notices it is done; in an unfinished run it is the play itself)
+  const played = phases.filter((p) => p.ticks > 0);
+  const last = [...played].reverse().find((p) => p.to !== 'end') ?? played.at(-1) ?? null;
   const res = (policy.resources ?? []).map((r) => {
     const start = startState ? get(startState, r.path) : null; const end = endState ? get(endState, r.path) : null;
     const gained = events.filter((e) => (r.gain_events ?? []).includes(e.kind)).length * (r.per_event ?? 1);
@@ -200,7 +212,7 @@ export function measure(policy, decisions, events, { endTick, startState = null,
     input_burden: { presses, per_reward: rewards.length ? r2(presses / rewards.length) : null, per_milestone: ms.length ? r2(presses / ms.length) : null, longest_same_input_run: longest },
     recovery: { stuck_episodes: episodes.length, stuck_ticks: episodes.reduce((s, e) => s + e.ticks, 0), unrecovered: episodes.filter((e) => e.recovered_at === null).length, mean_recovery_ticks: episodes.length ? r2(episodes.reduce((s, e) => s + e.ticks, 0) / episodes.length) : 0 },
     resources: res,
-    throughput: { rewards_per_1000_ticks: r2((rewards.length * 1000) / total), last_phase: last ? { phase: `${last.from} → ${last.to}`, rewards_per_1000_ticks: r2((rewards.filter((e) => Number(e.tick) >= last.from_tick).length * 1000) / Math.max(1, last.ticks)) } : null },
+    throughput: { rewards_per_1000_ticks: r2((rewards.length * 1000) / total), last_phase: last ? { phase: `${last.from} → ${last.to}`, ticks: last.ticks, rewards_per_1000_ticks: r2((rewards.filter((e) => Number(e.tick) >= last.from_tick && Number(e.tick) < (last.to === 'end' ? Infinity : last.to_tick + 1)).length * 1000) / Math.max(1, last.ticks)) } : null },
     decision_latency: { game_ticks: { min: latTicks.length ? Math.min(...latTicks) : null, p50: pct(latTicks, 50), max: latTicks.length ? Math.max(...latTicks) : null }, wall_ms: { p50: r2(pct(wall, 50)), p95: r2(pct(wall, 95)), max: r2(wall.length ? Math.max(...wall) : null) } },
   };
 }
