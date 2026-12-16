@@ -107,35 +107,53 @@ roles, and a single-column layout under 900 px.
 ## 5. The modules (Step 24)
 
 The Modules panel edits and inspects the game's own data, assets, animation, world, audio and QA evidence. It reuses
-the commands of Steps 14–22: nothing in it writes a file or simulates the game. Every read and every change is a
-registry command (shown with its CLI) and goes through the same policy as any other call. Code:
-`src/editor/app/modules.js`.
+the commands of Steps 14–22, plus `qa.artifact` (one evidence file of a recorded gate run, hash-checked against its
+sealed report, read confined to the run). Nothing in it writes a file or simulates the game: every read and every
+change is a registry command, shown with its CLI and checked by the editor policy. Code: `src/editor/app/modules.js`.
 
-**Data families** are drawn from the game's schema (`content.schema`): every field with its role, unit and bounds,
-made concrete for the data as it is (one row per coin, per block…).
+**Only the data families need a data schema.** Assets, Animation, Audio and QA work for a project without one; its
+data families say why they have nothing.
 
-The editing loop is **edit → Preview** (`content.plan`: the diff and the problems; nothing written) **→ Apply**
-(`content.apply`, with the revision read and a reason) **→ Undo** (`content.revert`) **→ History** (`content.history`,
-the audit).
-- Apply stays disabled until a preview passes. Invalid data is refused at preview, and by the same command if sent
-  from the CLI.
+**Data families** are picked from the game's schema by role and unit, and each module states its rule:
+- **tools and abilities:** balance fields in speed or time;
+- **economy:** balance fields in a currency;
+- **world:** fields with the role area;
+- **UI:** fields with the role text;
+- **all data:** everything but the file format.
+
+Each field is listed with its role, unit and bounds, one row per instance. An id is shown, not edited (ids are
+immutable). An emptied number is not a change.
+
+The editing loop:
+- **Edit → Preview** (`content.plan`: the diff and the problems; nothing written).
+- **→ Apply** (`content.apply`, with the revision read and a reason). Apply stays disabled until a preview passes.
+- **→ Undo…** (`content.revert`): the module's own last apply, or after a reload the newest committed, unreverted
+  change in the history that touches its fields. Undo **says which transaction, its reason and its changes, and asks
+  for confirmation** before reverting. A module's Undo never reverts another module's change.
+- **→ History** (`content.history`, the audit).
+
+Also:
+- Invalid data is refused at preview, and by the same command from the CLI.
 - Unsaved edits are kept per module and can be discarded.
-- The data is read again whenever a module opens, so a change made by the CLI is what it shows.
+- The data is read again whenever a module opens, so a change made by the CLI is what it shows. A stale revision is
+  refused (`E_REVISION`), and the edits are kept.
 
-| Family | What the reference supports | Proven in the acceptance | Partial or not applicable |
+| Family | What the reference supports | Proven in the acceptance | Partial, or not applicable |
 |---|---|---|---|
-| Tools and abilities | the player's speeds, dash ticks, cooldown | speed 180→240: the engine walks 120 px in 30 ticks instead of 90; undo restores the bytes | — |
-| Economy | coin value, wallet size, exit prices | a coin worth 2 is worth 2 in legal play (`play.run`), 1 again after undo | upgrades, talents, robots and production: **not declared by this game**, said in the module |
-| World, entities, collision | coin, block and exit positions and rectangles; entities (`entity.list`) drawn over the runtime's own frame with the data's collision rectangles | a coin moved to (120, 300) stands there in the engine; a block leaving the area is refused | positions are edited in the table: **no drag-and-drop on the overlay**. Entities are drawn as markers at their position, not their engine shapes |
-| UI and localization | the strings file | the DASH button relabelled: the engine draws it differently, and identically again after undo | one locale in the reference; **no layout editor** |
-| Assets | `asset.import`/`slice`/`validate`/`pack`/`preview`, provenance from `asset.list`, the images the data names (`asset.inspect`) | cells that touch are rejected with the reason per cell; a packed sprite drawn by the engine lands where and as large as the spec says | files are named by path (in the repository or the Studio home): **no upload**. `asset.export` from the console |
-| Animation | `animation.define` (a draft from the data), the timeline (frames along their ticks, anchors, chest, grip, measured feet), `animation.validate`, `animation.observe` in the engine | the landmark's clip defined from the data, observed in the engine tick by tick: frame, pixels and place match | chest and grip are written in the definition: **no visual point picker**. Directions are the art's facing plus its mirror (the Studio's rule) |
-| Audio and FX | the game's sound events at their ticks, and the QA runs that hold the audio checks | — | buses, volumes and FX timing: **not declared by this game's data, so nothing to edit**. Listening is not measured |
-| Scenarios, QA and evidence | the scenarios (`scenario.list`) and QA runs (`qa.report`); the **evidence viewer**: N consecutive ticks, each stepped one tick and captured (`time.step`, `capture.screenshot`, `artifact.get` with the hash), with tick, frame id and hash, stepped through | 10 consecutive ticks, 10 distinct pictures of the runtime | running a scenario or a suite is from the console (`scenario.run`, `qa.run`), **not a button** |
-| All data | a generic schema inspector over every field the families above do not show | — | — |
+| Tools and abilities | the player's speeds, dash ticks, cooldown | speed 180→240: the engine walks 120 px in 30 ticks instead of 90; undo, after its confirmation, restores the bytes | — |
+| Economy | coin value, wallet size, exit prices | a coin worth 2 is worth 2 in legal play (`play.run`); after a page reload its Undo finds the change in the history | the module lists, from the schema, what the game does not declare: upgrades, talents, robots and production for the reference |
+| World, entities, collision | positions and rectangles; entities (`entity.list`) as markers at their positions over the runtime's frame, with the data's rectangles and points for the level being played | a coin moved to (120, 300) stands there in the engine; every marker lands on its entity; a block leaving the area is refused | **no drag-and-drop on the overlay** (edit in the table); markers, not the engine's shapes |
+| UI and localization | the strings file | the DASH label changed: the engine draws it differently, and identically again after undo; markup typed into a field stays text | one locale in the reference; **no layout editor** |
+| Assets | `asset.import`/`slice`/`validate`/`pack`/`preview`, provenance from `asset.list`, the images the data names; a grid drafted from the data's frame count | cells that touch rejected with the reason per cell; a packed sprite drawn by the engine where and as large as the spec says, its pixels differing from "before" inside its box | files are named by path: **no upload**; `asset.export` from the console |
+| Animation | `animation.define` (a draft from the data), the timeline (frames along their ticks, anchors, chest, grip, measured feet), `animation.validate`, `animation.capture` in **both facings** (the engine's frames, a contact sheet each), `animation.observe` of the game's own sprite | the landmark's clip defined from the data, drawn by the engine facing right and left, and observed tick by tick: frame, pixels and place match | chest and grip are written in the definition: **no visual point picker**. **A clip name is defined once in the GUI**: replacing a clip has no revision or undo, so it is a CLI operation (`overwrite`) |
+| Audio and FX | the game's sound events at their ticks; the QA runs, each opened in the QA module | a run opened from Audio | buses, volumes and FX timing: **the reference's schema declares none** (the game keeps them in code). Listening is not measured |
+| Scenarios, QA and evidence | scenarios with their definition, validation and last reports (`scenario.inspect`, `validate`, `report`); QA runs with each check's status and its evidence files (`qa.report`, `qa.artifact`); the **evidence viewer**: N consecutive ticks of a session this editor owns, each stepped and captured, with tick, frame id and hash; a running session is resumed afterwards | 10 consecutive ticks whose pictures differ tick to tick, the large view the selected one; a QA run's checks and its observe evidence opened | running a scenario or a suite is from the console (`scenario.run`, `qa.run`): **no button** |
+| All data | a generic schema inspector over every field but the format | — | a field the schema declares but the data lacks cannot be added here |
 
-The acceptance is `tools/acceptance/editor-modules-e2e.mjs`, 43 checks (see `TESTS.md`). It also checks that no
-section overlaps another or clips a control at 1400×900 and 1280×800, and that there is no console error.
+The acceptance is `tools/acceptance/editor-modules-e2e.mjs`, 57 checks (see `TESTS.md`). It also checks:
+- no overlap, no clipped control and no sideways scroll in **every module at 1400×900, 1280×800 and 390×844**;
+- a project without a data schema (quadrillion-corn);
+- no console error.
 
 ## 6. Not done, stated
 

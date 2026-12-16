@@ -25,7 +25,25 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
     `assets.png`, `animation.png`, `evidence.png`): an engine-visible change per supported family, undone byte for
     byte; per-cell rejection; the engine drawing a packed sprite; a clip observed tick by tick; 10 consecutive
     frames; no overlap or clipping at 1400×900 and 1280×800.
-- Next: the independent review.
+- **The independent review:** met after non-blocking corrections, M-1–M-6 and L-1–L-5. All corrected:
+  - M-1: Undo is per module, names the transaction it will revert and asks for confirmation, and finds the change
+    in the history after a reload.
+  - M-2: only the data families need a schema.
+  - M-3: scenarios show their definition, validation and reports; QA runs show their checks and their evidence
+    through a new read command, `qa.artifact`.
+  - M-4: the engine draws a clip in both facings (`animation.capture`).
+  - M-5: no clip overwrite in the GUI.
+  - M-6: the acceptance checks pixels (sprite box, distinct frames, markers on entities), markup, and the layout of
+    every module at three widths.
+  - L-1: 390 px fixed.
+  - L-2: families and "not declared" are derived from the schema.
+  - L-3: each gap is stated in its module.
+  - L-4: the evidence viewer is gated by `time.step` and resumes a running session.
+  - L-5: ids read-only; an emptied number is not a change.
+- Verified:
+  - unit 225/0 (editor24 2/2, qa24 1/1);
+  - browser acceptance 57/57 (`~/Workspace/gamo-studio-artifacts/step24/e2e-15/`).
+- Next: a re-review of the corrections.
 
 ## Step 23 — The Web Editor shell (#219) — 2026-12-16
 

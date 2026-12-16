@@ -572,7 +572,7 @@ Normative: `architecture/EDITOR.md`.
 ## Step 24 — Editor modules
 
 Run:
-- `node --test tests/unit/editor24.test.mjs`
+- `node --test tests/unit/editor24.test.mjs tests/unit/qa24.test.mjs`
 - the browser acceptance: `node tools/acceptance/editor-modules-e2e.mjs <out>`
 
 Normative: `architecture/EDITOR.md` §5.
@@ -580,8 +580,9 @@ Normative: `architecture/EDITOR.md` §5.
 | Test | Protects | Fails when |
 |---|---|---|
 | unit T-EDITOR-MODULES-COMMANDS | Every command the page calls or labels is in the registry; every non-read one is classified by the editor policy; the modules use the commands of their families | a GUI-only operation appears, or a module calls something the policy does not know |
-| unit T-EDITOR-MODULES-NO-OWN-IO | The modules reach nothing but the editor's API (no fetch, storage or socket of their own); no inline style attribute anywhere in the page | the page grows its own I/O, or a CSP violation appears |
-| acceptance editor-modules-e2e (Chromium, actual reference, 43 checks) | Per supported family, the edit is previewed, applied, seen by the engine or by legal play and by the CLI, then undone byte for byte: abilities (walk distance), world (coin position), UI (the label's pixels), economy (coin value in play). Also checked: a CLI change shown by the module; invalid data refused at preview and by the CLI, and discarded; undeclared families said; assets (provenance, per-cell rejection, the engine drawing a packed sprite); animation (a draft from the data, timeline, validate, observed in the engine); a 10-tick evidence viewer; no overlap or clipping at 1400×900 and 1280×800; no console error | — |
+| unit T-EDITOR-MODULES-NO-OWN-IO | The modules reach nothing but the editor's API; no inline style attribute anywhere in the page | the page grows its own I/O, or a CSP violation appears |
+| unit T-QA-ARTIFACT | `qa.artifact` returns only a file the sealed report lists, confined to the run (a listed path out of it and a link are refused), hash-checked (a changed file is refused) | the QA viewer shows a file the run did not record, or a changed one |
+| acceptance editor-modules-e2e (Chromium, actual reference, 57 checks) | Each supported family edited through the GUI, seen by the engine or legal play and the CLI, and undone byte for byte after its confirmation. Also: one module's Undo never reverts another's; after a reload Undo finds the change in the history; markup stays text; invalid data refused; a no-schema project still has Assets. Pixel checks: the asset "after" differs from "before" in the sprite box, the evidence frames differ tick to tick, the markers land on the entities. Animation drawn by the engine in both facings; QA runs, checks and evidence and scenarios opened. Layout of every module at 1400, 1280 and 390 px; no console error | — |
 
 ## Not yet built
 Steps 25 onward. See `architecture/ROADMAP.md`.

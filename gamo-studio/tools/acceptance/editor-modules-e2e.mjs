@@ -56,7 +56,9 @@ try {
   await page.evaluate(async (s) => { await api('/api/attach', { method: 'POST', body: JSON.stringify({ session: s }) }); await health(); select(s); }, sid2);
   const after = await walk(sid2); check('the engine plays the new speed: 30 ticks walk 120 px', Math.abs(after - 120) < 2, after);
   await page.screenshot({ path: path.join(out, 'abilities.png') });
-  await page.click('#undo-abilities'); await page.waitForFunction(() => /reverted/.test(document.getElementById('diff-abilities').textContent), null, { timeout: 30000 });
+  await page.click('#undo-abilities'); await page.waitForSelector('#confirm-undo-abilities', { timeout: 30000 });
+  check('Undo says what it will revert before it does (the module\'s own last apply, its reason and change)', /this module's last apply/.test(await page.textContent('#diff-abilities')) && /speed_px_s\s+180 → 240/.test(await page.textContent('#diff-abilities')) && Buffer.compare(fs.readFileSync(DATA), DATA0) !== 0, await page.textContent('#diff-abilities'));
+  await page.click('#confirm-undo-abilities'); await page.waitForFunction(() => /reverted/.test(document.getElementById('diff-abilities').textContent), null, { timeout: 30000 });
   check('undo restores the data file byte for byte', Buffer.compare(fs.readFileSync(DATA), DATA0) === 0);
   const hist = cli('content.history', { project: REF, limit: 5 }).result.entries;
   check('the audit holds the apply and its undo, with their reasons', hist.length >= 2 && hist.some((h) => /edited in the editor/.test(JSON.stringify(h))) && hist.some((h) => /undone in the editor/.test(JSON.stringify(h))), hist.slice(0, 2));
@@ -79,7 +81,7 @@ try {
   await page.waitForFunction(() => /"ok": true/.test(document.getElementById('diff-ui').textContent), null, { timeout: 30000 }); await page.click('#apply-ui');
   await page.waitForFunction(() => /applied/.test(document.getElementById('diff-ui').textContent), null, { timeout: 30000 });
   check('a localized string is changed through the strings file', JSON.parse(fs.readFileSync(STRINGS, 'utf8')).strings.coin_toast === '+1 coin!');
-  await page.click('#undo-ui'); await page.waitForFunction(() => /reverted/.test(document.getElementById('diff-ui').textContent), null, { timeout: 30000 });
+  await page.click('#undo-ui'); await page.waitForSelector('#confirm-undo-ui', { timeout: 30000 }); await page.click('#confirm-undo-ui'); await page.waitForFunction(() => /reverted/.test(document.getElementById('diff-ui').textContent), null, { timeout: 30000 });
   check('and undone byte for byte', Buffer.compare(fs.readFileSync(STRINGS), STRINGS0) === 0);
   // ---- CLI parity the other way: a CLI change is what the module shows
   const rev = cli('content.get', { project: REF }).result.revision;
@@ -102,7 +104,7 @@ try {
     await page.click(`#plan-${fam}`); await page.waitForFunction((f) => /"ok": true/.test(document.getElementById(`diff-${f}`).textContent), fam, { timeout: 30000 });
     await page.click(`#apply-${fam}`); await page.waitForFunction((f) => /applied/.test(document.getElementById(`diff-${f}`).textContent), fam, { timeout: 30000 });
   };
-  const undo = async (fam) => { await page.click(`#undo-${fam}`); await page.waitForFunction((f) => /reverted/.test(document.getElementById(`diff-${f}`).textContent), fam, { timeout: 30000 }); };
+  const undo = async (fam) => { await page.click(`#undo-${fam}`); await page.waitForSelector(`#confirm-undo-${fam}`, { timeout: 30000 }); await page.click(`#confirm-undo-${fam}`); await page.waitForFunction((f) => /reverted/.test(document.getElementById(`diff-${f}`).textContent), fam, { timeout: 30000 }); };
   // ---- world: a coin moved in the data is where the engine puts it, and back
   await mod('world'); await planApply('world', 'content:/levels/0/coins/0/at', '[120,300]'); await restartFollow();
   const coin = (cli('entity.list', { session: cur, limit: 200 }).result.items ?? []).find((e) => e.id === 'coin:Coin0');   // the adapter names coins by their index in the level's data: coin-1a is Coin0
@@ -118,7 +120,22 @@ try {
   const coinsAt = () => { const r = cli('play.run', { project: REF, policy: 'collector', seed: 2, max_ticks: 70 }); return r.result?.metrics?.resources?.find((x) => x.path === 'coins')?.end; };
   const base = coinsAt(); await mod('economy'); await planApply('economy', 'content:/items/0/value', '2'); const doubled = coinsAt();
   check('economy: a coin worth 2 in the data is worth 2 in play (one coin by tick 70)', base === 1 && doubled === 2, { base, doubled });
-  await mod('economy'); await undo('economy'); check('economy: undone byte for byte', Buffer.compare(fs.readFileSync(DATA), DATA0) === 0);
+  // one module's Undo never reverts another's change (review M-1)
+  await mod('ui'); await page.click('#undo-ui'); await page.waitForFunction(() => /nothing of UI and localization to undo/.test(document.getElementById('diff-ui').textContent), null, { timeout: 30000 });
+  check('UI\'s Undo does not touch the Economy change', cli('content.get', { project: REF, path: '/items/0/value' }).result.value === 2);
+  // after a reload the module finds its change in the history, and says so before reverting it
+  await page.reload(); await page.waitForFunction(() => document.getElementById('status').textContent === 'ready', null, { timeout: 60000 });
+  await page.selectOption('#project', REF); await page.evaluate((s) => select(s), cur);
+  await mod('economy'); await page.click('#undo-economy'); await page.waitForSelector('#confirm-undo-economy', { timeout: 30000 });
+  check('after a reload, Economy\'s Undo finds its change in the history and names it', /from the history/.test(await page.textContent('#diff-economy')) && /items\/0\/value\s+1 → 2/.test(await page.textContent('#diff-economy')), await page.textContent('#diff-economy'));
+  await page.click('#confirm-undo-economy'); await page.waitForFunction(() => /reverted/.test(document.getElementById('diff-economy').textContent), null, { timeout: 30000 });
+  check('economy: undone byte for byte', Buffer.compare(fs.readFileSync(DATA), DATA0) === 0);
+  // a value with markup, typed into a field, is text in the preview and nowhere an element (review M-6)
+  await mod('ui'); { const fid = await (await page.$('label:text-is("strings:/strings/coin_toast")')).getAttribute('for'); await page.fill(`#${fid}`, '<img src=x id=pwnmod>'); await page.dispatchEvent(`#${fid}`, 'change'); }
+  await page.click('#plan-ui'); await page.waitForFunction(() => /pwnmod/.test(document.getElementById('diff-ui').textContent), null, { timeout: 30000 });
+  await mod('economy'); await mod('ui');
+  check('markup typed into a field stays text (preview, the field after re-render)', !(await page.$('#pwnmod')) && (await page.$$eval('input', (is) => is.some((i) => i.value === '<img src=x id=pwnmod>'))));
+  await page.click('#discard-ui');
   // ---- assets: provenance, a grid the checks reject, a pack the engine draws where the spec says
   await mod('assets'); check('assets: the landmark image the data names is inspected (24×12)', /24×12/.test(await page.textContent('#mod-body')));
   const fillA = async (o) => { for (const [k, v] of Object.entries(o)) await page.fill(`#${k}`, v); };
@@ -136,6 +153,13 @@ try {
   await page.click('#as-pack'); await page.waitForFunction(() => /packed 11 sprites/.test(document.getElementById('status').textContent), null, { timeout: 120000 });
   await fillA({ 'as-sprite': 'hand', 'as-scale': '0.5', 'as-pos': '[300,60]' }); await page.click('#as-preview');
   await page.waitForFunction(() => document.getElementById('as-verdict') && document.getElementById('as-after')?.naturalWidth > 0, null, { timeout: 120000 });
+  const spriteDiff = await page.evaluate(() => {   // the engine's picture differs from the one before it inside the sprite's box, and only a little outside it
+    const px = (img) => { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext('2d'); g.drawImage(img, 0, 0); return g.getImageData(0, 0, c.width, c.height).data; };
+    const a = px(document.getElementById('as-before')); const b = px(document.getElementById('as-after')); const [x, y, w, h] = JSON.parse(document.getElementById('as-verdict').dataset.expected).map(Math.round);
+    let inside = 0; for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) { const o = (j * 640 + i) * 4; if (a[o] !== b[o] || a[o + 1] !== b[o + 1] || a[o + 2] !== b[o + 2]) inside += 1; }
+    return { inside, area: w * h };
+  });
+  check('assets: the engine\'s "after" picture shows the sprite in its box (it differs from "before" there)', spriteDiff.inside > spriteDiff.area * 0.2, spriteDiff);
   check('assets: a packed sprite drawn by the engine lands where and as large as the spec says, margins untouched', /where and as large as the spec says · margins transparent/.test(await page.textContent('#as-verdict')) && (await page.$eval('#as-after', (i) => i.naturalWidth)) === 640, await page.textContent('#as-verdict'));
   await page.screenshot({ path: path.join(out, 'assets.png'), fullPage: true });
   await mod('assets'); const prov = await page.textContent('#asset-sets');
@@ -151,6 +175,10 @@ try {
   check('animation: the timeline shows each frame\'s ticks and anchor', /15 ticks/.test(await page.textContent('#an-timeline')) && /anchor \[6,6\]/.test(await page.textContent('#an-timeline')));
   await page.click('#an-validate'); await page.waitForFunction(() => !!document.getElementById('an-verdict'), null, { timeout: 60000 });
   check('animation: validation from the pixels answers per frame', /validate: (ok|problems)/.test(await page.textContent('#an-verdict')));
+  await page.click('#an-capture'); await page.waitForFunction(() => [...document.querySelectorAll('#an-sheets img.sheet')].filter((i) => i.naturalWidth > 0).length === 2, null, { timeout: 240000 });
+  const faces = await page.evaluate(() => { const [a, b] = [...document.querySelectorAll('#an-sheets img.sheet')].map((img) => { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0); return { w: c.width, d: c.getContext('2d').getImageData(0, 0, c.width, c.height).data }; }); let diff = 0; if (a.d.length === b.d.length) for (let k = 0; k < a.d.length; k += 4) if (a.d[k] !== b.d[k] || a.d[k + 1] !== b.d[k + 1] || a.d[k + 2] !== b.d[k + 2]) diff += 1; return { w: a.w, same_size: a.d.length === b.d.length, diff }; });
+  check('animation: the engine draws the clip in both facings, a contact sheet each (review M-4)', faces.w > 0 && faces.same_size, faces);
+  await page.fill('#an-node', 'Beacon');
   await page.click('#an-observe'); await page.waitForFunction(() => !!document.getElementById('an-observed'), null, { timeout: 180000 });
   check('animation: observed in the engine, tick by tick, the frame, pixels and place the clip says', /at every tick/.test(await page.textContent('#an-observed')), await page.textContent('#an-observed'));
   await page.screenshot({ path: path.join(out, 'animation.png'), fullPage: true });
@@ -160,20 +188,48 @@ try {
   const strip = await page.$$eval('#strip figcaption', (f) => f.map((x) => Number(x.textContent)));
   const realImgs = await page.$$eval('#strip img', (is) => is.filter((i) => i.naturalWidth === 640).length);
   check('ten consecutive frames of the runtime, each with its tick', strip.length >= 10 && strip.every((t, i) => i === 0 || t === strip[i - 1] + 1) && realImgs >= 10, { strip, realImgs });
+  const pics = await page.evaluate(() => { const hash = (img) => { const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let h = 0; for (let k = 0; k < d.length; k += 7) h = (h * 31 + d[k]) >>> 0; return h; }; const t = [...document.querySelectorAll('#strip img')].map(hash); return { distinct: new Set(t).size, n: t.length, big_is_first: hash(document.getElementById('ev-big')) === t[0] }; });
+  check('the pictures are the ticks\' own: they differ frame to frame, and the large view is the selected one (review M-6)', pics.distinct >= pics.n - 1 && pics.big_is_first, pics);
   check('each frame says its tick, frame id and hash', /tick \d+ · frame id \S+ · [0-9a-f]{12}/.test(await page.textContent('#ev-at')));
   await page.click('#ev-next'); check('stepping through the frames', /frame 2\//.test(await page.textContent('#ev-at')));
   await page.screenshot({ path: path.join(out, 'evidence.png'), fullPage: true });
-  // ---- layout: nothing overlaps or clips at the supported viewports
-  for (const vp of [{ width: 1400, height: 900 }, { width: 1280, height: 800 }]) {
-    await page.setViewportSize(vp); await mod('world');
+  // ---- QA: a recorded run's checks and evidence; a scenario's definition, validation and reports (review M-3)
+  const qr = cli('qa.run', { project: REF, checks: ['visual/landmark-observed'], label: 'editor modules acceptance' });
+  check('a QA run to look at (the landmark observed)', qr.ok && qr.result.gate?.status === 'passed', qr.error ?? qr.result?.gate);
+  await mod('qa'); await page.click(`#qa-runs [data-run="${qr.result.run}"]`); await page.waitForSelector('#qa-run-head', { timeout: 30000 });
+  check('the run\'s checks and statuses are shown', /passed/.test(await page.textContent('#qa-run')) && /visual\/landmark-observed/.test(await page.textContent('#qa-run')));
+  await page.click('#qa-run [data-art]'); await page.waitForSelector('#qa-evidence-text, #qa-evidence-img', { timeout: 30000 });
+  check('its evidence opens, hash-checked (qa.artifact)', /"frames"/.test(await page.textContent('#qa-evidence')) && /^gstudio qa\.artifact --json /.test(await page.textContent('#cli')));
+  await page.click('#scenarios [data-scenario]'); await page.waitForFunction(() => /"valid"/.test(document.getElementById('scenario-view').textContent), null, { timeout: 30000 });
+  check('a scenario shows its definition, its validation and its last reports', /"inputs"/.test(await page.textContent('#scenario-view')) && /"last_reports"/.test(await page.textContent('#scenario-view')));
+  await mod('audio'); await page.click(`[data-open-run="${qr.result.run}"]`); await page.waitForSelector('#qa-run-head', { timeout: 30000 });
+  check('Audio opens a QA run in the QA module', (await page.textContent('#qa-run-head')).includes(qr.result.run));
+  // ---- World: the markers stand on the engine's entities (review M-6)
+  await mod('world'); await page.waitForFunction(() => { const c = document.getElementById('world-ov'); return c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v, k) => k % 4 === 3 && v > 0); }, null, { timeout: 30000 });
+  const ents = (cli('entity.list', { session: cur, limit: 200 }).result.items ?? []).filter((e) => typeof e.summary?.x === 'number' && e.summary.x >= 9 && e.summary.y >= 9 && e.summary.x < 631 && e.summary.y < 351);
+  const onEnt = await page.evaluate((es) => { const g = document.getElementById('world-ov').getContext('2d'); return es.map((e) => ({ id: e.id, left: g.getImageData(Math.round(e.summary.x) - 8, Math.round(e.summary.y), 1, 1).data[3] > 0, center: g.getImageData(Math.round(e.summary.x), Math.round(e.summary.y), 1, 1).data[3] })); }, ents);
+  check('every entity marker is drawn at the entity\'s position', onEnt.length >= 3 && onEnt.every((x) => x.left), onEnt);
+  // ---- a project without a data schema: the modules that do not need one still work (review M-2)
+  const noSchemaProject = await page.$$eval('#project option', (o) => o.map((x) => x.value).find((v) => v === 'quadrillion-corn'));
+  if (noSchemaProject) {
+    await page.selectOption('#project', noSchemaProject); await mod('assets');
+    check('a game without a data schema: Assets still lists its asset sets', !!(await page.$('#asset-sets')) && !/no data module/.test(await page.textContent('#mod-body')));
+    await mod('economy'); check('and its data families say why they have nothing', !!(await page.$('[data-unsupported="schema"]')));
+    await page.selectOption('#project', REF);
+  } else check('a game without a data schema is in the checkout (quadrillion-corn)', false);
+  // ---- layout: no overlap, nothing clipped, nothing wider than the screen — every module, three widths (review M-6, L-1)
+  for (const vp of [{ width: 1400, height: 900 }, { width: 1280, height: 800 }, { width: 390, height: 844 }]) for (const m of ['abilities', 'economy', 'world', 'ui', 'assets', 'animation', 'audio', 'qa', 'data']) {
+    await page.setViewportSize(vp); await mod(m);
     const lay = await page.evaluate(() => {
       const rects = [...document.querySelectorAll('main > section')].map((s) => s.getBoundingClientRect());
       let overlap = 0; for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) { const a = rects[i]; const b = rects[j]; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) overlap += 1; }
       const clipped = [...document.querySelectorAll('button, label, select')].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map((e) => e.id || e.textContent.trim().slice(0, 20));
-      return { overlap, clipped };
+      return { overlap, clipped, page: document.documentElement.scrollWidth, vw: window.innerWidth };
     });
-    check(`no overlap and no clipped control at ${vp.width}×${vp.height}`, lay.overlap === 0 && lay.clipped.length === 0, lay);
+    if (lay.overlap || lay.clipped.length || lay.page > lay.vw + 1) check(`layout of ${m} at ${vp.width}×${vp.height}`, false, lay);
+    if (m === 'data' && vp.width === 390) check('every module at 1400, 1280 and 390: no overlap, no clipped control, no sideways scroll', !checks.some((c) => /^layout of /.test(c.name)));
   }
+  await page.setViewportSize({ width: 1400, height: 900 });
   check('no console error in the editor page', errors.length === 0, errors);
 } catch (e) { check(`the run did not crash: ${e.message}`, false, String(e.stack).slice(0, 800)); }
 finally {

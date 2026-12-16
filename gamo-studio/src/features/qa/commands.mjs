@@ -16,6 +16,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { StudioError } from '../../core/errors.mjs';
+import { openConfined } from '../../core/confined.mjs';
 import { REPO_ROOT, STUDIO_ROOT } from '../../core/paths.mjs';
 import { discover } from '../../workspace/discover.mjs';
 import { adapterPaths } from '../../workspace/conformance.mjs';
@@ -465,6 +466,27 @@ export function register(reg) {
       verified = { ok: bad.length === 0, artifacts: report.results.reduce((n, r) => n + (r.artifacts ?? []).length, 0), problems: bad };
     }
     return { runs, report, verified };
+  });
+
+  // a recorded run's evidence, file by file (Step 24 review M-3: the editor's QA viewer). Only a file the sealed report
+  // lists, read inside the run's folder without following a link, and only when it still hashes to what the report says.
+  reg.register({ ...common, id: 'qa.artifact', version: '1.0.0', stateful: false, summary: 'One evidence file of a recorded gate run, as its report lists it: hash-checked, confined to the run, inline up to 4 MiB',
+    side_effect: 'read', timeout_ms: 10000, idempotent: true, errors: ['E_SCHEMA', 'E_PATH', 'E_CHECK_FAILED'],
+    input: obj({ project: PROJECT, run: RUN, path: { type: 'string', minLength: 1, maxLength: 300, pattern: '^[A-Za-z0-9_./-]+$' } }, ['project', 'run', 'path']),
+    output: { type: 'object', required: ['path', 'sha256', 'bytes'], properties: { path: { type: 'string' }, check: { type: 'string' }, kind: { type: ['string', 'null'] }, sha256: { type: 'string' }, bytes: { type: 'integer', 'x-unit': 'bytes' }, media_type: { type: 'string' }, content_base64: { type: ['string', 'null'] }, too_large: { type: 'boolean' } } },
+    examples: [{ input: { project: REF, run: 'qa-20261216t010203-abcdef', path: 'artifacts/landmark-observed/observe.json' } }],
+  }, (inp, ctx) => {
+    const report = readReport(ctx, inp.project, inp.run);
+    let listed = null; let check = null;
+    for (const r of report.results) for (const a of r.artifacts ?? []) if (a.path === inp.path) { listed = a; check = r.key; }
+    if (!listed) throw new StudioError('E_PATH', `${inp.path} is not an artifact of ${inp.run}'s report`);
+    const root = path.join(runsDir(ctx, inp.project), inp.run);
+    const o = openConfined(root, inp.path); let buf;
+    try { buf = Buffer.alloc(o.size); fs.readSync(o.fd, buf, 0, o.size, 0); } finally { fs.closeSync(o.fd); }
+    if (sha(buf) !== listed.sha256) throw new StudioError('E_CHECK_FAILED', `${inp.path} changed after the run sealed it`, { expected: listed.sha256, actual: sha(buf) });
+    const ext = path.extname(inp.path).toLowerCase(); const media = { '.png': 'image/png', '.json': 'application/json', '.jsonl': 'application/x-ndjson', '.ndjson': 'application/x-ndjson', '.wav': 'audio/wav', '.txt': 'text/plain', '.log': 'text/plain' }[ext] ?? 'application/octet-stream';
+    const big = buf.length > 4 * 1024 * 1024;
+    return { path: inp.path, check, kind: listed.kind ?? null, sha256: listed.sha256, bytes: buf.length, media_type: media, content_base64: big ? null : buf.toString('base64'), too_large: big };
   });
 
   reg.register({ ...common, id: 'qa.reproduce', version: '1.0.0', stateful: true, summary: 'Reproduce a recorded check: a scenario failure from its replay package (scenario.reproduce), any other check by running it again; says whether the verdict repeats',

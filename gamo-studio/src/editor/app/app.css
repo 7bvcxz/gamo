@@ -56,3 +56,9 @@ code { font-family: ui-monospace, monospace; font-size: 12px; background: #0e101
 .anim-frame { min-width: 0; border: 1px solid var(--line); border-radius: 3px; padding: 4px; display: flex; flex-direction: column; font-size: 11px; overflow-wrap: anywhere; background: #10161f; }
 .anim-frame b { color: var(--accent); }
 #an-def { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; }
+.pair { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+.pair input { min-width: 0; max-width: 100%; }
+.scroll-x { max-width: 100%; overflow-x: auto; }
+.fields.wrap td, .fields.wrap th { overflow-wrap: anywhere; word-break: break-word; }
+.engine-shot img.sheet { width: auto; max-width: 100%; }
+#qa-evidence-img { max-width: 100%; }

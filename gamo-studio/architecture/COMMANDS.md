@@ -1089,6 +1089,20 @@ gstudio protocol.echo --json '{"counts":["9223372036854775806","1"]}'
 
 ## qa
 
+### `qa.artifact` (v1.0.0)
+
+One evidence file of a recorded gate run, as its report lists it: hash-checked, confined to the run, inline up to 4 MiB.
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--run` | string | yes |  |
+| `--path` | string | yes |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_CHECK_FAILED`.
+
 ### `qa.baseline.set` (v1.0.0)
 
 Make a gate run's passing checks the project's baseline on this host (status, and performance figures with the host they were measured on).
