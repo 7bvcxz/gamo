@@ -549,6 +549,8 @@ export function judgeLines(scan, policy) {
     passes.set(line, P); passed.set(line, new Set(P.map(cls)));
   }
   const contraOf = (id, c) => (typeof c === 'string' ? contra.get(lineOf.get(id))?.get(cls(c)) ?? [] : []);
+  // every line's contradictions by build class, each with its line: what other lines know of a build, read in one look
+  const byClass = new Map(); for (const [line, C] of contra) for (const [k, ws] of C) { if (!byClass.has(k)) byClass.set(k, []); for (const w of ws) byClass.get(k).push({ ...w, line }); }
   const J = {
     /** The line a readable run belongs to (its last run's id), or undefined. */
     lineOf: (id) => lineOf.get(id),
@@ -577,9 +579,7 @@ export function judgeLines(scan, policy) {
     /** What every OTHER line holds against a build (its class): the same contradictions, each with its line (delta-9 V-1). */
     across: (id, c) => {
       if (typeof c !== 'string') return [];
-      const own = lineOf.get(id); const k = cls(c); const out = [];
-      for (const [line, C] of contra) if (line !== own) for (const w of C.get(k) ?? []) out.push({ ...w, line });
-      return out;
+      const own = lineOf.get(id); return (byClass.get(cls(c)) ?? []).filter((w) => w.line !== own);
     },
     /**
      * A run's gate as it is REPORTED (team.gate, team.runs, the gate a command returns; delta-9 V-1): its line's gate
