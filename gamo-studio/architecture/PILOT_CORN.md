@@ -338,6 +338,12 @@ pixels the backdrop covers whole (`backdropBox`, `f631485b`, unit T-ANIM-BACKDRO
 (load 14–29): **43/43**, including capabilities (engine-fixed-step `exact`), the realtime refusal of the capture, the
 step-mode capture, and every Step 27 check.
 
+**The game in a browser** (v0.1.13, a Web export of the commit made in a scratch folder with `godot --export-release`,
+served locally; `docs/` untouched, nothing deployed): Corn's own `tests/e2e/smoke.mjs` 39/39 over its five viewports
+(load 14–27), and its `visual_test.mjs` in natural mode at 1280×720 39/39 (load 17–26; real keyboard, mouse-stick and
+touch input, at least ten consecutive rendered frames per sequence). The phone and fixture suites were not run here:
+Step 27 showed the phone suite's flicker checks fail under this load on old and new builds alike (§1.1).
+
 ## 5. Step 28: what part 1 did, what part 2 still needs
 
 Done in part 1:
@@ -413,7 +419,10 @@ The numbers are in the report on #223.
 
 Step 28 part 1, under `~/Workspace/gamo-studio-artifacts/step28/part1/`:
 - `conformance-before.json` and `conformance-after.json` (`adapter.conformance`), `adapter-conform.json` (the live run);
-- `corn-unit.log` (the game's own tests, 37/37, in a `git archive` copy), `studio-unit.log`;
+- `corn-unit.log` (the game's own tests, 37/37, in a `git archive` copy), `studio-unit.log` and `studio-unit-2.log`
+  (299/0);
+- `web-smoke.log`, `corn-visual.log` and `corn-visual/` (the game's own browser tests on a scratch Web export);
+- `frames-vs-step27.json`, `label-step27-vs-part1.png`;
 - `ab-*/` and `ab-*.log` (`corn-ab-1x`), `clock-*/` and `clock-*.log` (`corn-clock-28`), `e2e-*/` and `e2e-*.log`
   (`corn-pilot-e2e`);
 - `userdir-before.txt` and `userdir-after.txt` (the player's real Corn folder, every file with its mtime).

@@ -24,7 +24,8 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
   - `adapter.conform` ran live and recorded tree `b9041b0c…`, so Corn sessions report `conformance: verified`.
 - **Verified** (load 11–27, swap full; logs under `~/Workspace/gamo-studio-artifacts/step28/part1/`):
   - Corn `tests/run.sh` 37/37, in a `git archive` copy;
-  - the browser smoke on a scratch Web export of v0.1.13: 39/39;
+  - the game's own browser tests on a scratch Web export of v0.1.13 (nothing deployed): smoke 39/39, the visual test in
+    natural mode at 1280×720 39/39;
   - `corn-ab-1x`: the production path reaches Step 27's hashes. The seam's walk reaches the same persisted state at
     300, 900 and 1,800 ticks. A step-mode capture is the plain game's frame outside the player's sprite. 1x holds at
     30.0 ticks/s with 0 dropped;
