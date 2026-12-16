@@ -200,6 +200,10 @@ test('T-B26-SCAN (F2): each kind of opener and gate, as the games write them', (
   // a debug input action any player can press; one no script reads
   const keys = scan({ 'project.godot': '[application]\n\n[input]\n\ndebug_unlock={\n}\ndebug_unused={\n}\nmove_left={\n}\n', 'main.gd': 'func _input(e) -> void:\n\tif e.is_action_pressed("debug_unlock"):\n\t\tunlock_all()\n' });
   assert.deepEqual([opener(keys, 'input:debug_unlock').state, opener(keys, 'input:debug_unused').state, opener(keys, 'input:move_left')], ['ungated', 'gated', undefined]);
+  // the game's own rule on a constant is checked even when no opener reads it (and a rule kept is no failure)
+  const rule = scan({ 'defs.gd': '## Cheats for the tests. Must be false in any release.\nconst CHEATS := true\n## Must be true in every release.\nconst SAFE := true\n' });
+  assert.deepEqual([rule.ok, rule.openers.length, rule.rules.map((r) => [r.const, r.ok])], [false, 0, [['CHEATS', false], ['SAFE', true]]]);
+  assert.match(rule.summary, /CHEATS = true/);
   // what does not ship is not scanned: an export-excluded file, a nested project, a .gdignore folder
   const shipped = scan({ 'a.gd': addr, 'tests/t.gd': 'func f(q) -> void:\n\tq.get("dev")\n', 'lab/project.godot': '', 'lab/b.gd': 'func f(q) -> void:\n\tq.get("dev")\n', 'docs/.gdignore': '', 'docs/c.gd': 'func f(q) -> void:\n\tq.get("dev")\n' }, { excluded: (r) => r.startsWith('tests/') });
   assert.equal(shipped.ok, true, shipped.summary);

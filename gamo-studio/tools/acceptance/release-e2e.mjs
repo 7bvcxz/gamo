@@ -117,7 +117,9 @@ try {
   const seedMain = (label, insert) => { gitW('checkout', '-q', '--detach', head); const t = fs.readFileSync(mainGd, 'utf8'); fs.writeFileSync(mainGd, t.replace('func _ready() -> void:\n', `func _ready() -> void:\n${insert}`)); return gitW('commit', '-q', '-m', `seeded: ${label}`, '--', 'gamo-studio/reference/sandbox/scripts/main.gd').status === 0; };
   const verifyBrowser = (label) => { const E = cli('build.export', { project: REF, label }); const VV = E.ok ? cli('build.verify', { project: REF, build: E.result.build }) : E; return { E, VV, vs: VV.result?.browser?.viewports ?? [] }; };
   const s1 = seedMain('quits in _ready', '\tget_tree().quit()\n\treturn\n'); const q1 = verifyBrowser('quits in _ready');
-  check('a game that quits in _ready fails the browser check on both viewports: it stopped (F4, review V6)', s1 && q1.VV.ok && q1.VV.result.ok === false && q1.vs.length === 2 && q1.vs.every((v) => !v.ok && /stopped|not drawn/.test(v.why)), q1.vs.map((v) => v.why));
+  // Godot 4.7's Web build keeps its main loop running after get_tree().quit(): what follows the aborted _ready is what fails
+  // (a canvas never drawn, the errors of a scene that was never set up); the frame count is proven by the unit tests
+  check('a game that quits in _ready fails the browser check on both viewports, each with its reason (F4, review V6)', s1 && q1.VV.ok && q1.VV.result.ok === false && q1.vs.length === 2 && q1.vs.every((v) => !v.ok && v.engine_started && !!v.why), q1.vs.map((v) => v.why));
   const s2 = seedMain('errs 3 s after it starts', '\tget_tree().create_timer(3.0).timeout.connect(func() -> void: push_error("acceptance: a late error"))\n'); const q2 = verifyBrowser('late error');
   check('a game that errs three seconds after it starts fails the browser check, the error seen after the first draw (F4, review V3)', s2 && q2.VV.ok && q2.VV.result.ok === false && q2.vs.length === 2 && q2.vs.every((v) => v.engine_started && v.console_errors.some((e) => /a late error/.test(e.text))), q2.vs.map((v) => ({ why: v.why, errors: v.console_errors })));
   save('browser-seeded.json', { quits: q1.vs, late_error: q2.vs });
