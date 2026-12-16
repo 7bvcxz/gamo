@@ -380,6 +380,13 @@ test('T-TEAM-PART-BACKPORT (delta-8 T-2): a backport of part of a change — one
   const UQ = u.commit({ 'src/a.gd': 'x = 1\ny = 7  # the release manager\nz = 2  # the author\n' }, 'Q: the release manager adds a line');
   ok(await u.call('team.build.update', { run: U2, commit: UQ, by: rm }));
   assert.deepEqual(await codes(u, U2, UQ, author), ['E_PERMISSION', 'E_PERMISSION', 'E_PERMISSION'], 'K2: the commit P inside the change is still a part of the author\'s work');
+  // a whole snapshot is not a source of parts: the builder of the repository's first commit (a run from no parent) still
+  // reviews a later change that only re-adds lines that snapshot had
+  const v = scratch(); const V0 = v.commit({ 'src/a.gd': 'a = 1\n', 'src/b.gd': 'b = 1\n' }, 'the first commit, by the author');
+  const V1run = ok(await start(v, V0)).run; for (const role of ROLES) ok(await review(v, V1run, role, V0, 'pass'));
+  v.commit({ 'src/a.gd': null, 'src/b.gd': 'b = 2\n' }, 'a.gd removed, b.gd changed'); const V2 = v.commit({ 'src/a.gd': 'a = 1\n' }, 'a.gd back, by dev2');
+  const V3 = ok(await start(v, V2, { author: dev2 })).run;
+  assert.deepEqual(await codes(v, V3, V2, author), ['ok', 'ok', 'ok'], 'the first commit\'s builder on a change whose lines its snapshot had');
 });
 
 // ---- T-4: what the record learns is not lost to an act landing in the same instant ------------------------------------
