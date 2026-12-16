@@ -210,13 +210,15 @@ try {
   const onEnt = await page.evaluate((es) => { const g = document.getElementById('world-ov').getContext('2d'); return es.map((e) => ({ id: e.id, left: g.getImageData(Math.round(e.summary.x) - 8, Math.round(e.summary.y), 1, 1).data[3] > 0, center: g.getImageData(Math.round(e.summary.x), Math.round(e.summary.y), 1, 1).data[3] })); }, ents);
   check('every entity marker is drawn at the entity\'s position', onEnt.length >= 3 && onEnt.every((x) => x.left), onEnt);
   // ---- a project without a data schema: the modules that do not need one still work (review M-2)
-  const noSchemaProject = await page.$$eval('#project option', (o) => o.map((x) => x.value).find((v) => v === 'quadrillion-corn'));
+  // any game not yet adopted has no adapter and so no data schema (Corn was the example until Step 27 adopted it)
+  const unadopted = (cli('capabilities.get', {}).result?.games ?? []).filter((g) => !g.adopted && g.kind !== 'nested').map((g) => g.id);
+  const noSchemaProject = await page.$$eval('#project option', (o, u) => o.map((x) => x.value).find((v) => u.includes(v)), unadopted);
   if (noSchemaProject) {
     await page.selectOption('#project', noSchemaProject); await mod('assets');
     check('a game without a data schema: Assets still lists its asset sets', !!(await page.$('#asset-sets')) && !/no data module/.test(await page.textContent('#mod-body')));
     await mod('economy'); check('and its data families say why they have nothing', !!(await page.$('[data-unsupported="schema"]')));
     await page.selectOption('#project', REF);
-  } else check('a game without a data schema is in the checkout (quadrillion-corn)', false);
+  } else check('a game without a data schema (not yet adopted) is in the checkout', false, unadopted);
   // ---- layout: no overlap, nothing clipped, nothing wider than the screen — every module, three widths (review M-6, L-1)
   for (const vp of [{ width: 1400, height: 900 }, { width: 1280, height: 800 }, { width: 390, height: 844 }]) for (const m of ['abilities', 'economy', 'world', 'ui', 'assets', 'animation', 'audio', 'qa', 'data']) {
     await page.setViewportSize(vp); await mod(m);
