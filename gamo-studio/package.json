@@ -9,7 +9,8 @@
     "node": ">=22"
   },
   "bin": {
-    "gstudio": "bin/gstudio"
+    "gstudio": "bin/gstudio",
+    "gstudio-editor": "bin/gstudio-editor"
   },
   "scripts": {
     "test": "node --test --test-reporter=spec \"tests/unit/**/*.test.mjs\"",

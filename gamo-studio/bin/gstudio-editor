@@ -1,0 +1,14 @@
+#!/usr/bin/env node
+// GAMO Studio Web Editor (Step 23): `gstudio-editor [--write] [--allow CLASS,...] [--port N]`.
+// Serves the editor on 127.0.0.1 and prints its URL with a session token. The editor drives the gateway daemon
+// (`gstudio daemon.start`), the same one the CLI uses: their sessions, state and command log are shared.
+import { startEditor } from '../src/editor/server.mjs';
+
+const args = process.argv.slice(2); const get = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
+const mode = args.includes('--write') ? 'write' : 'read';
+const allow = (get('--allow') ?? '').split(',').filter(Boolean);
+const ed = await startEditor({ port: Number(get('--port') ?? 0), mode, allow });
+process.stdout.write(`${JSON.stringify({ url: ed.url, mode: ed.mode, classes: ed.classes })}\n`);
+process.stderr.write(`GAMO Studio Editor (${mode === 'write' ? 'write' : 'read-only'}): open ${ed.url}\n`);
+const stop = async () => { await ed.close(); process.exit(0); };
+process.on('SIGINT', stop); process.on('SIGTERM', stop);

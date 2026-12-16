@@ -532,5 +532,16 @@ Normative: `architecture/GAMEPLAY_QA.md`.
 | T-PLAY-PAUSE | paused between decisions with no tick running, inspected, resumed to its end; a finished play cannot be paused | — |
 | T-PLAY-BALANCE | the tall-wall bottleneck found (detour, in every run, none on the base); the tuning compared; the same seeds give the same numbers; an invalid variant refused; differing seeds not compared; the repository's data unchanged | a balance claim that does not repeat |
 
+## Step 23 — Web Editor shell
+
+Run: `node --test tests/unit/editor23.test.mjs`; the browser acceptance `node tools/acceptance/editor-e2e.mjs <out>`.
+Normative: `architecture/EDITOR.md`.
+
+| Test | Protects | Fails when |
+|---|---|---|
+| unit T-EDITOR-GATES | own host only (421), own origin only (403), the token (401); the app's strict CSP and no framing; nothing served but the app | another page or origin drives the editor |
+| unit T-EDITOR-MODES | read-only refuses writes; write mode only on its own or attached sessions; attaching is a write; authoring needs --allow (passed on like the CLI's); every answer's CLI; refusals and attaches in the command log; a stopped daemon said with how to start it | the GUI does what the CLI could not, or writes another's session |
+| acceptance editor-e2e (Chromium) | the actual reference runtime from the GUI; a real frame; GUI/CLI the same tick and state both ways; one log; cross-session writes refused until attached; read-only editor; unsupported said; offline banner and recovery; no console error | — |
+
 ## Not yet built
-Steps 23 onward. See `architecture/ROADMAP.md`.
+Steps 24 onward. See `architecture/ROADMAP.md`.

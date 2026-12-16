@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GAMO Studio Editor</title>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<header class="bar">
+  <h1>GAMO Studio <span class="dim">Editor</span></h1>
+  <span id="mode" class="pill" aria-label="permission mode">…</span>
+  <span id="daemon" class="pill" aria-label="gateway">…</span>
+  <p id="status" class="status" role="status" aria-live="polite"></p>
+</header>
+<div id="offline" class="banner" role="alert" hidden></div>
+<main class="grid">
+  <section class="panel" aria-labelledby="h-sessions">
+    <h2 id="h-sessions">Project and sessions</h2>
+    <label for="project">Project</label>
+    <select id="project"></select>
+    <div class="row">
+      <label for="runtime">Runtime</label>
+      <select id="runtime"><option value="native-rendered">native-rendered</option><option value="native-headless">native-headless</option></select>
+    </div>
+    <button id="start" data-command="session.start">Start a session</button>
+    <h3>Sessions</h3>
+    <ul id="sessions" class="list" aria-label="sessions"></ul>
+  </section>
+  <section class="panel center" aria-labelledby="h-preview">
+    <h2 id="h-preview">Runtime preview <span id="session-label" class="dim"></span></h2>
+    <div class="preview"><img id="frame" alt="the game's last captured frame" hidden><p id="noframe" class="dim">No session selected.</p></div>
+    <div class="row controls" role="group" aria-label="clock">
+      <button id="pause" data-command="time.pause">Pause</button>
+      <button id="resume" data-command="time.resume">Resume</button>
+      <label for="stepn">Step</label><input id="stepn" type="number" min="1" max="3600" value="10" aria-label="ticks to step">
+      <button id="step" data-command="time.advance">Step ticks</button>
+      <label for="speed">Speed</label>
+      <select id="speed"><option>1</option><option>10</option><option>20</option><option>max</option></select>
+      <button id="setspeed" data-command="time.set">Set</button>
+      <button id="capture" data-command="capture.frame">Capture</button>
+      <label class="check"><input id="live" type="checkbox"> live</label>
+    </div>
+    <div class="timeline" aria-label="timeline"><span id="tick">tick –</span><canvas id="events-bar" width="600" height="18" aria-label="events on the timeline"></canvas></div>
+  </section>
+  <section class="panel" aria-labelledby="h-inspector">
+    <h2 id="h-inspector">Inspector</h2>
+    <div class="row"><button id="refresh" data-command="state.get">Read state</button><input id="filter" placeholder="filter keys" aria-label="filter state keys"></div>
+    <pre id="state" class="tree" tabindex="0" aria-label="game state"></pre>
+    <h3>Entities</h3>
+    <button id="entities" data-command="entity.list">List entities</button>
+    <ul id="entity-list" class="list" aria-label="entities"></ul>
+  </section>
+  <section class="panel wide" aria-labelledby="h-console">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="console" id="h-console">Console</button>
+      <button role="tab" aria-selected="false" data-tab="log">Command log</button>
+      <button role="tab" aria-selected="false" data-tab="events">Events</button>
+      <button role="tab" aria-selected="false" data-tab="jobs">Jobs and artifacts</button>
+    </div>
+    <div data-pane="console" role="tabpanel">
+      <div class="row"><label for="cmd">Command</label><input id="cmd" list="cmds" placeholder="e.g. state.get" autocomplete="off"><datalist id="cmds"></datalist><button id="run">Run</button></div>
+      <label for="input">Input (JSON)</label>
+      <textarea id="input" rows="4" spellcheck="false">{}</textarea>
+      <p>Same as: <code id="cli"></code> <button id="copy" aria-label="copy the CLI invocation">Copy</button></p>
+      <pre id="out" class="tree" tabindex="0" aria-label="the last answer"></pre>
+    </div>
+    <div data-pane="log" role="tabpanel" hidden><button id="reload-log" data-command="(command log)">Reload</button><ol id="log" class="list"></ol></div>
+    <div data-pane="events" role="tabpanel" hidden><button id="reload-events" data-command="events.tail">Reload</button><ol id="events" class="list"></ol></div>
+    <div data-pane="jobs" role="tabpanel" hidden><button id="reload-jobs" data-command="job.list">Reload</button><pre id="jobs" class="tree" tabindex="0"></pre></div>
+  </section>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>
