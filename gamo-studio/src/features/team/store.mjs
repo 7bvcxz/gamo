@@ -259,7 +259,10 @@ export const isUnfinished = (x, policy, byId, J = null) => !!x.error || (!succes
 // ---- what a commit is: its tree, the files it changes, its patch --------------------------------------------------
 
 const SHA40 = /^[0-9a-f]{40}$/;
-const git = (repo, args, input) => spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8', input, maxBuffer: 1 << 28 });
+let gitCalls = 0;
+const git = (repo, args, input) => { gitCalls += 1; return spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8', input, maxBuffer: 1 << 28 }); };
+/** How many git processes the store has started in this process (for the cost tests, delta-8 T-3). */
+export const gitCount = () => gitCalls;
 
 /**
  * Facts about commits, asked in batches and kept for one command: each commit's tree and its first parent's tree, the
@@ -331,7 +334,7 @@ export function factsOf(repo, known = new Map()) {
     trees(cs); const ask = uniq(cs).filter((c) => !patch.has(c)); for (const c of ask) patch.set(c, null);
     const q = ask.filter((c) => tree.get(c)); if (!q.length) return;
     stats.patches += q.length;
-    const p = spawnSync('sh', ['-c', 'git -C "$1" diff-tree --stdin -p -U0 --root --no-renames | git -C "$1" patch-id --stable', 'sh', repo], { input: `${q.join('\n')}\n`, encoding: 'utf8', maxBuffer: 1 << 28 });
+    gitCalls += 1; const p = spawnSync('sh', ['-c', 'git -C "$1" diff-tree --stdin -p -U0 --root --no-renames | git -C "$1" patch-id --stable', 'sh', repo], { input: `${q.join('\n')}\n`, encoding: 'utf8', maxBuffer: 1 << 28 });
     for (const line of (p.stdout ?? '').split('\n')) { const [id, c] = line.split(' '); if (id && patch.has(c)) patch.set(c, id); }
   };
   /** Of `candidates`, those that make the same change as one of `targets` (another commit with the same patch): candidate -> [targets]. */
@@ -345,7 +348,9 @@ export function factsOf(repo, known = new Map()) {
     for (const c of cand) { const p = patch.get(c); if (!p) continue; const hit = byKey.get(files.get(c)).filter((t) => t !== c && patch.get(t) === p); if (hit.length) out.set(c, hit); }
     return out;
   };
-  return { trees, fileKeys, patches, samePatch, amend, sameCode, olderState, ancestorOf, ancestry, stats, tree: (c) => tree.get(c) ?? null, parentTree: (c) => ptree.get(c) ?? null, patch: (c) => patch.get(c) ?? null };
+  return { trees, fileKeys, patches, samePatch, amend, sameCode, olderState, ancestorOf, ancestry, stats, tree: (c) => tree.get(c) ?? null, parentTree: (c) => ptree.get(c) ?? null, patch: (c) => patch.get(c) ?? null,
+    // what one command computed once and asks again (delta-8 T-3): ranges, tree diffs, a reviewer's start check
+    cache: new Map() };
 }
 
 /**
@@ -683,6 +688,13 @@ function treeDiffs(repo, keys, lines) {
   }
   return out;
 }
+/** treeDiffs, each pair asked once per command (the facts object's cache). */
+function diffsOf(repo, f, keys, lines) {
+  const memo = f.cache ?? new Map(); const mode = lines ? 'lines' : 'names'; const ask = [...new Set(keys)].filter((k) => !memo.has(`${mode} ${k}`));
+  if (ask.length) for (const [k, v] of treeDiffs(repo, ask, lines)) memo.set(`${mode} ${k}`, v);
+  const out = new Map(); for (const k of keys) { const v = memo.get(`${mode} ${k}`); if (v) out.set(k, v); }
+  return out;
+}
 /** Whether every changed line of `a` is a changed line of `b` (a diff with no changed line is no evidence). */
 const within = (a, b) => !!a && !!b && a.n > 0 && [...a.lines].every(([k, n]) => (b.lines.get(k) ?? 0) >= n);
 
@@ -693,37 +705,121 @@ const within = (a, b) => !!a && !!b && a.n > 0 && [...a.lines].every(([k, n]) =>
  * zero-context patch (a cherry-pick, a rebase, a backport), or one it was **folded into** (delta-7 S-3): every changed
  * line of the source commit's own diff, or of its run's change up to it (from its base), is a changed line of `r`'s
  * change at `build` (from its base) — a squash of a change with its fix, a squash merge, a commit taken into another
- * with `reset --soft`. Lines are compared without their position or whitespace (as a patch id is), files by path (a
- * rename is not followed); the file lists are compared first and only sources whose files the change all touches are
- * diffed line by line.
+ * with `reset --soft`. And the other direction (delta-8 T-2): **a part of the source's work** — every changed line of
+ * `r`'s change, or of one commit inside it, is a changed line of the source commit's own diff or of its run's change up
+ * to it: one commit of a multi-commit change backported alone, some of a commit's lines carried by hand, a second
+ * developer's commit cherry-picked into another's run (a source diff from no parent, a whole snapshot, is not taken for
+ * this: it holds every line of the tree). Lines are compared without their position or whitespace (as a patch id is),
+ * files by path (a rename is not followed); the file lists are compared first and only those whose files one side
+ * all touches are diffed line by line.
  */
-export function sourcesIn(repo, f, r, build, src) {
-  if (!src.length || typeof build !== 'string' || !SHA40.test(build)) return [];
-  const base = basesOf(r).get(build);
-  const rl = git(repo, ['rev-list', ...(typeof base === 'string' && SHA40.test(base) ? [`${base}..${build}`] : ['-1', build])]);
-  const inside = (rl.stdout ?? '').split('\n').filter((c) => SHA40.test(c)); if (!inside.length) return [];
-  const set = new Set(inside);
-  f.trees([...inside, ...src.map((s) => s.c), ...src.map((s) => s.base), ...(typeof base === 'string' ? [base] : [])]);
-  const byTree = new Map(); for (const n of inside) { const t = f.tree(n); if (t) { if (!byTree.has(t)) byTree.set(t, []); byTree.get(t).push(n); } }
-  const copied = new Set(); for (const hits of f.samePatch(src.map((s) => s.c), inside).values()) for (const h of hits) copied.add(h);
-  const out = []; const rest = [];
-  for (const s of src) (set.has(s.c) || copied.has(s.c) || (byTree.get(f.tree(s.c)) ?? []).some((n) => f.sameCode(n, s.c, s.base)) ? out : rest).push(s);
-  if (!rest.length) return out;
-  // folded in (S-3): the change as one diff, from its base (or, with none named, the build's own first-parent diff)
-  const from = typeof base === 'string' ? f.tree(base) : base === null ? EMPTY_TREE : (f.parentTree(build) ?? EMPTY_TREE);
-  const change = `${from} ${f.tree(build)}`; if (!PAIR.test(change)) return out;
+export function sourcesIn(repo, f, r, build, src) { return sourcesInMany(repo, f, [{ r, build }], src)[0]; }
+
+/** A min-heap of commits by their place in a topological order (children first). */
+function heap(rank) {
+  const a = [];
+  const up = (i) => { while (i > 0) { const p = (i - 1) >> 1; if (rank.get(a[p]) <= rank.get(a[i])) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } };
+  const down = (i) => { for (;;) { const l = 2 * i + 1; const q = l + 1; let m = i; if (l < a.length && rank.get(a[l]) < rank.get(a[m])) m = l; if (q < a.length && rank.get(a[q]) < rank.get(a[m])) m = q; if (m === i) break; [a[m], a[i]] = [a[i], a[m]]; i = m; } };
+  return { push: (x) => { a.push(x); up(a.length - 1); }, pop: () => { const top = a[0]; const last = a.pop(); if (a.length) { a[0] = last; down(0); } return top; }, get size() { return a.length; } };
+}
+/**
+ * The commits of each range `base..build` (what `git rev-list <base>..<build>` lists), for many ranges at once (delta-8
+ * T-3): one walk of their union's ancestry in topological order (`git log --topo-order`, every commit after all its
+ * children), then each range painted in memory down from its build and its base until no commit reached from the build
+ * alone is left (git's own merge-base walk): the cost is one ancestry walk plus each range's own size, not a git process
+ * per range. A few ranges are asked one `rev-list` each (cheaper than the walk). A range whose build or base the
+ * repository does not have is empty, as rev-list's answer is.
+ */
+export function rangesOf(repo, f, ranges) {
+  const memo = f.cache ?? new Map(); const keyOf = (x) => `range ${x.base ?? '-'}..${x.build}`;
+  const out = ranges.map((x) => memo.get(keyOf(x)) ?? []);
+  const want = ranges.map((x, i) => [x, i]).filter(([x]) => SHA40.test(x.build ?? '') && !memo.has(keyOf(x)));
+  const done = () => { for (const [x, i] of want) memo.set(keyOf(x), out[i]); return out; };
+  if (want.length <= 8) {
+    for (const [x, i] of want) out[i] = ((git(repo, ['rev-list', ...(SHA40.test(x.base ?? '') ? [`${x.base}..${x.build}`] : ['-1', x.build])]).stdout ?? '').split('\n')).filter((c) => SHA40.test(c));
+    return done();
+  }
+  const tips = [...new Set(want.flatMap(([x]) => [x.build, ...(SHA40.test(x.base ?? '') ? [x.base] : [])]))]; f.trees(tips);
+  const have = tips.filter((c) => f.tree(c)); const rank = new Map(); const parents = new Map();
+  if (have.length) {
+    const lines = (git(repo, ['log', '--stdin', '--topo-order', '--format=%H %P'], `${have.join('\n')}\n`).stdout ?? '').split('\n');
+    for (const l of lines) { if (!l) continue; const [h, ...ps] = l.split(' '); rank.set(h, rank.size); parents.set(h, ps.filter(Boolean)); }
+  }
+  const A = 1; const B = 2;
+  for (const [x, i] of want) {
+    if (!rank.has(x.build)) continue;
+    if (!SHA40.test(x.base ?? '')) { out[i] = [x.build]; continue; }
+    if (!rank.has(x.base)) continue;   // rev-list refuses a base the repository does not have
+    const flag = new Map(); const q = heap(rank); let aOnly = 0; const inside = [];
+    const paint = (c, fl) => { const old = flag.get(c) ?? 0; const now = old | fl; if (now === old) return; if (!old) q.push(c); if (old === A) aOnly -= 1; if (now === A) aOnly += 1; flag.set(c, now); };
+    paint(x.build, A); paint(x.base, B);
+    while (q.size && aOnly > 0) {
+      const c = q.pop(); const fl = flag.get(c); if (fl === A) { aOnly -= 1; inside.push(c); }
+      for (const p of parents.get(c) ?? []) paint(p, fl);
+    }
+    out[i] = inside;
+  }
+  return done();
+}
+
+/**
+ * sourcesIn for many (run, build) pairs and one list of sources (delta-8 T-3): the same answer for each pair, with the git
+ * work batched over all of them — the ranges (rangesOf), the trees, the file lists and patch ids, and the two diff
+ * passes (file names, then lines) each one git process for every pair together. Returns, per pair, the sources inside.
+ */
+export function sourcesInMany(repo, f, pairs, src) {
+  const out = pairs.map(() => []); if (!src.length || !pairs.length) return out;
+  const basesBy = new Map(); const baseFor = (r, b) => { if (!basesBy.has(r)) basesBy.set(r, basesOf(r)); return basesBy.get(r).get(b); };
+  const P = pairs.map(({ r, build }) => ({ r, build, base: typeof build === 'string' && SHA40.test(build) ? baseFor(r, build) : undefined, ok: typeof build === 'string' && SHA40.test(build) }));
+  const insides = rangesOf(repo, f, P.map((x) => (x.ok ? { build: x.build, base: typeof x.base === 'string' && SHA40.test(x.base) ? x.base : null } : { build: null })));
+  const live = P.map((x, i) => i).filter((i) => insides[i].length); if (!live.length) return out;
+  const U = [...new Set(live.flatMap((i) => insides[i]))];
+  f.trees([...U, ...src.map((s) => s.c), ...src.map((s) => s.base), ...live.map((i) => P[i].base).filter((b) => typeof b === 'string'), ...live.map((i) => P[i].build)]);
+  // copies: a source with the same zero-context patch as a commit inside (one batch for every pair)
+  const samePatch = f.samePatch(src.map((s) => s.c), U);
+  const treeOf = new Map(); for (const s of src) { const t = f.tree(s.c); if (t && !treeOf.has(t)) treeOf.set(t, U.filter((n) => f.tree(n) === t)); }
+  const rest = new Map();
+  for (const i of live) {
+    const set = new Set(insides[i]); const copied = new Set(); for (const n of insides[i]) for (const h of samePatch.get(n) ?? []) copied.add(h);
+    for (const s of src) {
+      const byTree = (treeOf.get(f.tree(s.c)) ?? []).filter((n) => set.has(n));
+      if (set.has(s.c) || copied.has(s.c) || byTree.some((n) => f.sameCode(n, s.c, s.base))) out[i].push(s);
+      else { if (!rest.has(i)) rest.set(i, []); rest.get(i).push(s); }
+    }
+  }
+  if (!rest.size) return out;
+  // folded in (S-3) and a part of the source's work (T-2): the change as one diff, from its base (or, with none named,
+  // the build's own first-parent diff), each commit inside its own diff, and each source's own diff and its run's change
+  const changeOf = (i) => { const { base, build } = P[i]; const from = typeof base === 'string' ? f.tree(base) : base === null ? EMPTY_TREE : (f.parentTree(build) ?? EMPTY_TREE); return `${from} ${f.tree(build)}`; };
+  const ownOf = (c) => { const t = f.tree(c); return t ? `${f.parentTree(c) ?? EMPTY_TREE} ${t}` : null; };
   const pairsOf = (s) => {
-    const t = f.tree(s.c); if (!t) return [];
-    const own = `${f.parentTree(s.c) ?? EMPTY_TREE} ${t}`; const bt = typeof s.base === 'string' ? f.tree(s.base) : null;
+    const own = ownOf(s.c); if (!own) return [];
+    const t = f.tree(s.c); const bt = typeof s.base === 'string' ? f.tree(s.base) : null;
     return [own, ...(bt && `${bt} ${t}` !== own ? [`${bt} ${t}`] : [])];
   };
-  const pairs = rest.map((s) => [s, pairsOf(s)]);
-  const names = treeDiffs(repo, [change, ...pairs.flatMap(([, p]) => p)], false); const cf = names.get(change)?.files;
-  if (!cf?.size) return out;
-  const cand = new Set(pairs.flatMap(([, p]) => p).filter((k) => { const x = names.get(k)?.files; return !!x?.size && [...x].every((p) => cf.has(p)); }));
-  if (!cand.size) return out;
-  const diffs = treeDiffs(repo, [change, ...cand], true); const whole = diffs.get(change);
-  for (const [s, p] of pairs) if (p.some((k) => cand.has(k) && within(diffs.get(k), whole))) out.push({ ...s, folded: true });
+  const srcPairs = new Map(src.map((s) => [s, pairsOf(s)]));
+  const changes = new Map(); for (const i of rest.keys()) { const k = changeOf(i); if (PAIR.test(k)) changes.set(i, k); }
+  const parts = new Map(); for (const i of changes.keys()) parts.set(i, (insides[i].length > 1 ? insides[i] : []).map(ownOf).filter((k) => PAIR.test(k ?? '')));
+  const names = diffsOf(repo, f, [...changes.values(), ...[...parts.values()].flat(), ...[...srcPairs.values()].flat()], false);
+  const filesOf = (k) => names.get(k)?.files ?? new Set();
+  const subset = (a, b) => a.size > 0 && [...a].every((x) => b.has(x));
+  const fromNothing = (k) => k.startsWith(`${EMPTY_TREE} `);
+  const ask = new Map();   // pair index -> [{ s, k (a source pair), dir: 'fold' | 'part', part (the change or a commit's own diff) }]
+  for (const [i, ch] of changes) {
+    const cf = filesOf(ch); if (!cf.size) continue;
+    for (const s of rest.get(i)) for (const k of srcPairs.get(s)) {
+      const sf = filesOf(k);
+      if (subset(sf, cf)) { if (!ask.has(i)) ask.set(i, []); ask.get(i).push({ s, k, dir: 'fold', part: ch }); }
+      if (!fromNothing(k)) for (const part of [ch, ...parts.get(i)]) if (subset(filesOf(part), sf)) { if (!ask.has(i)) ask.set(i, []); ask.get(i).push({ s, k, dir: 'part', part }); }
+    }
+  }
+  if (!ask.size) return out;
+  const lines = diffsOf(repo, f, [...new Set([...ask.values()].flat().flatMap((a) => [a.k, a.part]))], true);
+  for (const [i, xs] of ask) {
+    const hit = new Map();
+    for (const a of xs) if (!hit.has(a.s) && (a.dir === 'fold' ? within(lines.get(a.k), lines.get(a.part)) : within(lines.get(a.part), lines.get(a.k)))) hit.set(a.s, a.dir);
+    for (const s of rest.get(i)) if (hit.has(s)) out[i].push({ ...s, folded: true, ...(hit.get(s) === 'part' ? { part: true } : {}) });
+  }
   return out;
 }
 
@@ -778,19 +874,35 @@ export function othersOf(repo, home, r, { who = null } = {}) {
  * escalation, and whose change at one of its builds holds that commit (sourcesIn), with those builds. Each is a mark the
  * caller writes into that run (`learned_authors`), so its gate stops counting that identity's passing acts there.
  */
-export function learnTargets(repo, scan, identities, commit, { base = undefined, except = [] } = {}) {
+export function learnTargets(repo, scan, identities, commit, { base = undefined, except = [], f: known = null } = {}) {
   const ids = identities.map(identityOf).filter(Boolean); if (!ids.length || typeof commit !== 'string' || !SHA40.test(commit)) return [];
-  let f = null; const out = [];
+  const asked = [];   // { x, who }: a run where one of them acted
   for (const x of scan) {
     if (except.includes(x.id) || x.error || x.r?.integrity !== 'journal') continue;
-    const acts = actorsOf(x.r);
-    for (const who of ids) {
-      if (!acts.some((a) => sameIdentity(who, a))) continue;
-      f ??= factsOf(repo, knownFacts(scan));
-      const commits = [...new Set((x.r.builds ?? []).map((b) => b?.commit).filter((c) => typeof c === 'string'))].filter((b) => sourcesIn(repo, f, x.r, b, [{ c: commit, base, who: [who] }]).length > 0);
-      if (commits.length) out.push({ run: x.id, identity: who, commits });
-    }
+    const acts = actorsOf(x.r); for (const who of ids) if (acts.some((a) => sameIdentity(who, a))) asked.push({ x, who });
   }
+  if (!asked.length) return [];
+  // every build of every such run asked at once (delta-8 T-3): the git work does not grow with how many runs they acted on
+  const f = known ?? factsOf(repo, knownFacts(scan)); const holds = holdersOf(repo, f, [...new Set(asked.map((a) => a.x))], commit, base);
+  const out = [];
+  for (const { x, who } of asked) { const commits = holds.get(x) ?? []; if (commits.length) out.push({ run: x.id, identity: who, commits }); }
+  return out;
+}
+/**
+ * Of the runs `xs` (scan entries), the builds whose change holds `commit` (built from `base`; sourcesIn, all asked in one
+ * batch: sourcesInMany): x -> [builds]. Kept for the command (the facts object's cache), so the same question asked
+ * again — a refusal's remedy runs the start's checks again — costs nothing.
+ */
+export function holdersOf(repo, f, xs, commit, base) {
+  const memo = f.cache ?? new Map(); const out = new Map(); const pairs = [];
+  for (const x of xs) {
+    const key = `holds ${x.id} ${x.r.revision ?? '-'} ${commit} ${base ?? '-'}`;
+    if (memo.has(key)) { out.set(x, memo.get(key)); continue; }
+    for (const b of [...new Set((x.r.builds ?? []).map((y) => y?.commit).filter((c) => typeof c === 'string'))]) pairs.push({ x, key, r: x.r, build: b });
+    out.set(x, []); memo.set(key, out.get(x));
+  }
+  const hit = sourcesInMany(repo, f, pairs, [{ c: commit, base, who: [] }]);
+  pairs.forEach((p, i) => { if (hit[i].length) out.get(p.x).push(p.build); });
   return out;
 }
 /** Every identity that acted on a run for an independent role or as a decider: its independent reviews, the defects they found, verified, rejected or reopened, and its escalation decisions. */

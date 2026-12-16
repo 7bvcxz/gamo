@@ -13,7 +13,7 @@ import { REPO_ROOT } from '../../core/paths.mjs';
 import { studioHome } from '../../workspace/home.mjs';
 import { discover } from '../../workspace/discover.mjs';
 import { loadRoles, loadPolicy, selectRoles, packetFor, reviewProblems, defectUpdateProblems, gateState, trivialProblems, impliedRisk, sameIdentity, grantsOf, isAuthorOf, authorsOf, moveProblems, independentActorsOf, learnedOf, identityOf } from '../../core/team.mjs';
-import { readRun, readRunLocked, runFile, writeRun, updateRun, withStartLock, scanRuns, byIdOf, successorIn, successorOf, lineRunOf, supersededRefusal, unfinishedOf, heldAncestor, refuseUnattributed, factsOf, knownFacts, passesOf, withdrawnOf, judgeLines, baseIn, basesOf, othersOf, recordClaim, sourcesIn, learnTargets } from './store.mjs';
+import { readRun, readRunLocked, runFile, writeRun, updateRun, withStartLock, scanRuns, byIdOf, successorIn, successorOf, lineRunOf, supersededRefusal, unfinishedOf, heldAncestor, refuseUnattributed, factsOf, knownFacts, passesOf, withdrawnOf, judgeLines, baseIn, basesOf, othersOf, recordClaim, holdersOf, learnTargets } from './store.mjs';
 import { withLock } from '../../core/snapshots.mjs';
 
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
@@ -129,9 +129,12 @@ function startChecks(ctx, scan, policy, commit, { supersedes = null, trivial = f
   // a reviewer does not start a run of a change it reviewed (delta-7 S-2), as it does not move one (moveProblems): it
   // would be the author of a change it judged for an independent role. The refusal is a claim, so its passing acts on
   // that run stop counting (learnFrom)
-  if (caller) for (const x of scan) {
-    if (x.error || x.r?.integrity !== 'journal' || !independentActorsOf(x.r).some((a) => sameIdentity(caller, a))) continue;
-    const at = [...new Set(x.r.builds.map((b) => b?.commit).filter((c) => typeof c === 'string'))].filter((b) => sourcesIn(repo, f, x.r, b, [{ c: commit, base, who: [caller] }]).length > 0);
+  // every run it acted on asked in one batch (store.holdersOf, delta-8 T-3), and kept for the command: a refusal's
+  // remedy asks again
+  const reviewed = caller ? scan.filter((x) => !x.error && x.r?.integrity === 'journal' && independentActorsOf(x.r).some((a) => sameIdentity(caller, a))) : [];
+  const holds = reviewed.length ? holdersOf(repo, f, reviewed, commit, base) : new Map();
+  for (const x of reviewed) {
+    const at = holds.get(x) ?? [];
     if (at.length) throw new StudioError('E_PERMISSION', `${caller.id} acted for an independent role on ${x.id}, whose change holds ${short(commit)} (at ${shorts(at)}): a reviewer does not start a run of a change it reviewed — it would be the author of what it judged. ${x.id} reviews that change: its author (${x.r.author?.id ?? '?'}) continues it there with another reviewer, and ${caller.id}'s passing acts on it no longer count`, { run: x.id, at });
   }
   const lostErr = sameChangeRefusal(commit, same.filter((o) => o.error), policy); if (lostErr) throw lostErr;
@@ -360,7 +363,7 @@ export function register(reg) {
     // one decision at a time about which runs review which commits: the checks and the new record under the home's start lock (delta NEW-5, R-2)
     return withStartLock(home, () => {
     const scan = scanRuns(home);
-    const { facts, taken } = startChecks(ctx, scan, policy, commit, { supersedes: inp.supersedes ?? null, trivial: sel.trivial, caller: inp.author, base: x.base });
+    const { facts, taken, f } = startChecks(ctx, scan, policy, commit, { supersedes: inp.supersedes ?? null, trivial: sel.trivial, caller: inp.author, base: x.base });
     const id = `team-${stamp()}`; const at = new Date().toISOString();
     // superseding takes over every unfinished run of the change, each marked under its lock; their unresolved defects,
     // roles, attempts and grants come along (review M-3, delta-3 R-7). A start that dies after marking leaves runs whose
@@ -400,7 +403,7 @@ export function register(reg) {
     for (const t of taken) { const fresh = withLock(runFile(home, t), (fence) => readRunLocked(home, t, fence)); late.push(...carryInto(home, r.id, fresh, fresh.defects.map((d) => d.id))); }
     // the record learns that this author (and the authors it carried) built this commit: their passing acts on runs
     // whose change holds it stop counting there (delta-7 S-2)
-    const learned = learnFrom(ctx, scan, [inp.author, ...carriedAuthors], commit, { base: x.base, except: [r.id] });
+    const learned = learnFrom(ctx, scan, [inp.author, ...carriedAuthors], commit, { base: x.base, except: [r.id], f });
     const g = late.length ? gateState(readRun(home, r.id), policy) : gateState(r, policy);
     return { run: r.id, roles: r.roles, trivial: r.trivial, why: sel.why, gate: g, actual_paths: x.actual, undeclared_paths: x.undeclared, risk: x.risk, carried: [...carried.map((d) => d.id), ...late], superseded: taken, ...(learned.length ? { learned } : {}) };
     });
@@ -512,7 +515,7 @@ export function register(reg) {
     });
     // the record learns that the mover built this commit: its passing acts on other runs whose change holds it stop
     // counting there (delta-7 S-2)
-    const { base: moved, ...res } = out; const learned = learnFrom(ctx, scan, [inp.by], commit, { base: moved, except: [inp.run] });
+    const { base: moved, ...res } = out; const learned = learnFrom(ctx, scan, [inp.by], commit, { base: moved, except: [inp.run], f });
     return { ...res, ...(learned.length ? { learned } : {}) };
     });
   });

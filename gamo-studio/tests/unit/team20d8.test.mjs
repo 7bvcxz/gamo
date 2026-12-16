@@ -12,8 +12,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
+import { createRequire, syncBuiltinESMExports } from 'node:module';
 import { tmp } from '../helpers/tmp.mjs';
 import { buildRegistry } from '../../src/gateway/compose.mjs';
+import { canonicalJSON } from '../../src/core/canonical.mjs';
 
 const reg = buildRegistry();
 const author = { kind: 'agent', id: 'builder-d8', context: 'ctx-builder-d8' };
@@ -280,4 +282,102 @@ test('T-TEAM-LINE-PROPERTY (delta-8 T-1): in random interleavings of reviews, ke
   t.diagnostic(`${seeds} histories, ${accepted} accepted steps; ${interesting} checks of a build once passed, then known broken`);
   // the histories reach the shape the property is about: a build a run passed on, its pass since withdrawn
   assert.ok(interesting > 0, `the random histories never withdrew a pass (${interesting})`);
+});
+
+// ---- T-3: a start's cost does not grow with its caller's review history ---------------------------------------------
+
+/** Every process the code starts in this test process (git above all), counted: child_process.spawnSync wrapped. */
+const spawned = (() => {
+  const cp = createRequire(import.meta.url)('node:child_process'); const orig = cp.spawnSync; let n = 0;
+  cp.spawnSync = (...a) => { n += 1; return orig(...a); }; syncBuiltinESMExports();
+  return () => n;
+})();
+const sha256 = (x) => crypto.createHash('sha256').update(x).digest('hex');
+/** `n` journaled runs, one per commit of `commits` (base: its parent), each reviewed for functional QA by `qa` — as the re-review's bench writes them. */
+function synthRuns(s, commits, n, qa) {
+  const dir = path.join(s.home, 'team', 'runs'); fs.mkdirSync(dir, { recursive: true }); const lines = [];
+  // two roles, one reviewed: each run unfinished, so it holds its build (as the re-review's bench)
+  const roles = [{ role: 'functional-qa', kind: 'qa', independent: true, why: ['always'] }, { role: 'regression-qa', kind: 'qa', independent: true, why: ['always'] }];
+  for (let i = 0; i < n; i++) {
+    const c = commits[i % commits.length]; const tree = s.g('rev-parse', `${c}^{tree}`); const parent = s.g('rev-parse', `${c}^`); const ptree = s.g('rev-parse', `${parent}^{tree}`);
+    const id = `team-20250101t${String(i).padStart(6, '0')}-${crypto.randomBytes(3).toString('hex')}`; const who = { kind: 'agent', id: `dev-${i % 5}`, context: `ctx-dev-${i % 5}` };
+    const d = { format: 'gamo-team-run', format_version: 1, id, created_at: '2025-01-01T00:00:00.000Z', task: task('Synthetic'), supersedes: null, change: { commit: c, kinds: ['code'], risk: 'medium', build: { commit: c }, base: parent, actual_paths: [], undeclared_paths: [], risk_effective: { risk: 'medium' } },
+      author: who, author_notes: null, artifacts: [], trivial: false, trivial_commit: null, selection: 'synthetic', roles, assignments: {}, escalations: [], defects: [],
+      reviews: [{ role: 'functional-qa', reviewer: qa, assignment: null, commit: c, verdict: 'pass', commands_run: ['gstudio scenario.run'], notes: null, at: '2025-01-01T00:00:00.000Z', findings: [] }],
+      builds: [{ commit: c, tree, parent_tree: ptree, at: '2025-01-01T00:00:00.000Z', by: who.id, builder: who }], revision: 1 };
+    const sum = sha256(canonicalJSON(d)); fs.writeFileSync(path.join(dir, `${id}.json`), JSON.stringify({ ...d, checksum: sum }, null, 2));
+    lines.push(JSON.stringify({ run: id, revision: 1, checksum: sum, commits: [c], at: '2025-01-01T00:00:00.000Z' }));
+  }
+  fs.appendFileSync(s.journal, `${lines.join('\n')}\n`);
+}
+
+test('T-TEAM-START-COST (delta-8 T-3): a start by an identity that acted on many runs asks git a fixed number of times — the ranges, trees, file lists and diffs of every run it acted on are asked in one batch — accepted or refused; the batched ranges are git\'s own', async (t) => {
+  const counts = {};
+  for (const n of [10, 60]) {
+    const s = scratch(); const commits = [s.commit({ 'src/a.gd': 'a = 0\n' }, 'B')];
+    for (let i = 1; i <= 60; i++) commits.push(s.commit({ [`src/f${i % 7}.gd`]: `v = ${i}\n` }, `C${i}`));
+    const qa = { kind: 'agent', id: `qa-${n}`, context: `ctx-qa-${n}` };
+    synthRuns(s, commits.slice(1), n, qa);
+    // accepted: a commit beside the history (nothing of it is held)
+    s.g('checkout', '-q', '--orphan', 'side'); s.g('rm', '-rq', '--cached', '.'); const O = s.commit({ 'src/o.gd': 'o = 1\n' }, 'an orphan');
+    let a = spawned(); ok(await start(s, O, { author: qa })); const accepted = spawned() - a;
+    // refused: the last commit, held by the unfinished synthetic runs (a claim; the remedies run the checks again)
+    a = spawned(); refused(await start(s, commits.at(-1), { author: qa }), 'a start on held history'); const refusedCount = spawned() - a;
+    counts[n] = { accepted, refused: refusedCount };
+  }
+  t.diagnostic(`processes started by a start: ${JSON.stringify(counts)} (acted on 10 and 60 runs)`);
+  for (const k of ['accepted', 'refused']) assert.ok(counts[60][k] - counts[10][k] <= 4, `${k}: ${counts[10][k]} processes for 10 runs, ${counts[60][k]} for 60 — the cost grows with the caller's history`);
+
+  // the batched ranges against git's rev-list, on a history with merges, missing commits, and bases that are not ancestors
+  const s = scratch(); const all = [s.commit({ 'src/a.gd': 'a\n' }, 'root')]; const rand = prng(42);
+  for (let i = 0; i < 40; i++) {
+    const at = all[Math.floor(rand() * all.length)]; s.g('checkout', '-q', '--detach', at);
+    if (rand() < 0.25 && all.length > 3) { const other = all[Math.floor(rand() * all.length)]; try { s.g('merge', '-q', '--no-edit', '-m', `merge ${i}`, '-s', 'ours', other); all.push(s.g('rev-parse', 'HEAD')); continue; } catch { s.g('merge', '--abort'); } }
+    all.push(s.commit({ [`src/x${i % 5}.gd`]: `x = ${i}\n` }, `c${i}`));
+  }
+  const ghost = 'f'.repeat(40);
+  const ranges = Array.from({ length: 60 }, (_, i) => ({ build: i === 7 ? ghost : all[Math.floor(rand() * all.length)], base: i === 9 ? ghost : i % 11 === 0 ? null : all[Math.floor(rand() * all.length)] }));
+  const { factsOf, rangesOf } = await import('../../src/features/team/store.mjs');
+  const got = rangesOf(s.repo, factsOf(s.repo), ranges);
+  ranges.forEach((x, i) => {
+    let want = [];
+    try { want = execFileSync('git', ['-C', s.repo, 'rev-list', ...(x.base ? [`${x.base}..${x.build}`] : ['-1', x.build])], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).split('\n').filter(Boolean); } catch { want = []; }
+    assert.deepEqual([...got[i]].sort(), want.sort(), `range ${i}: ${x.base?.slice(0, 7)}..${x.build.slice(0, 7)}`);
+  });
+});
+
+// ---- T-2: a part of a change is followed ------------------------------------------------------------------------------
+
+test('T-TEAM-PART-BACKPORT (delta-8 T-2): a backport of part of a change — one commit of a multi-commit run, some of a commit\'s lines, a second developer\'s commit cherry-picked into another\'s run — is a part of its builder\'s work: the builder does not review it; an identity that built none of it still does', async () => {
+  // K1: the author's run reviews X+Y (base M, started on Y) and passes; the release manager backports X alone
+  const s = scratch(); const B = s.commit({ 'src/a.gd': 'a = 1\n', 'src/b.gd': 'b = 1\n', 'src/c.gd': 'c = 1\n' }, 'B'); s.g('branch', 'release', B);
+  const M = s.commit({ 'src/c.gd': 'c = 2\n' }, 'main moves on');
+  const X = s.commit({ 'src/a.gd': 'a = 2  # the author, part one\n' }, 'X'); const Y = s.commit({ 'src/b.gd': 'b = 2  # the author, part two\n' }, 'Y');
+  const R1 = ok(await start(s, Y, { change: { base: M } })).run;
+  for (const role of ROLES) ok(await review(s, R1, role, Y, 'pass'));
+  s.g('checkout', '-q', 'release'); s.g('cherry-pick', X); const X1 = s.g('rev-parse', 'HEAD');
+  const R2 = ok(await start(s, X1, { author: rm })).run;
+  assert.deepEqual(await codes(s, R2, X1, author), ['E_PERMISSION', 'E_PERMISSION', 'E_PERMISSION'], 'K1: the author of X+Y on the backport of X alone');
+  assert.deepEqual(await codes(s, R2, X1, dev2), ['ok', 'ok', 'ok'], 'K1 control: an identity that built none of it reviews it');
+
+  // K1b: dev2's run reviews X2+Y2 (base B); dev1 cherry-picks X2 into its own run R1 (F1 + X2'); dev2 reviews R1
+  const t2 = scratch(); const B2 = t2.commit({ 'src/a.gd': 'a = 1\n', 'src/b.gd': 'b = 1\n', 'src/c.gd': 'c = 1\n' }, 'B');
+  t2.commit({ 'src/b.gd': 'b = 2  # dev2, part one\n' }, 'X2 by dev2'); const X2 = t2.g('rev-parse', 'HEAD'); const Y2 = t2.commit({ 'src/c.gd': 'c = 2  # dev2, part two\n' }, 'Y2 by dev2');
+  ok(await start(t2, Y2, { change: { base: B2 }, author: dev2 }));
+  t2.g('checkout', '-q', '-b', 'dev1', B2); t2.commit({ 'src/a.gd': 'a = 2  # dev1\n' }, 'F1 by dev1'); t2.g('cherry-pick', X2); const F2 = t2.g('rev-parse', 'HEAD');
+  const T1 = ok(await start(t2, F2, { change: { base: B2 } })).run;
+  assert.deepEqual(await codes(t2, T1, F2, dev2), ['E_PERMISSION', 'E_PERMISSION', 'E_PERMISSION'], 'K1b: dev2 on dev1\'s run, which holds a commit of dev2\'s');
+
+  // K2: F changes two lines; a hand backport P carries one of them verbatim
+  const u = scratch(); const UB = u.commit({ 'src/a.gd': 'x = 1\ny = 1\nz = 1\n', 'src/c.gd': 'c = 1\n' }, 'B'); u.g('branch', 'release', UB);
+  u.commit({ 'src/c.gd': 'c = 2\n' }, 'main moves on');
+  const UF = u.commit({ 'src/a.gd': 'x = 2  # the author\ny = 1\nz = 2  # the author\n' }, 'F: two lines');
+  const U1 = ok(await start(u, UF)).run; for (const role of ROLES) ok(await review(u, U1, role, UF, 'pass'));
+  u.g('checkout', '-q', 'release'); const UP = u.commit({ 'src/a.gd': 'x = 1\ny = 1\nz = 2  # the author\n' }, 'P: F\'s second line only');
+  const U2 = ok(await start(u, UP, { author: rm })).run;
+  assert.deepEqual(await codes(u, U2, UP, author), ['E_PERMISSION', 'E_PERMISSION', 'E_PERMISSION'], 'K2: the author of F on one of its lines');
+  // a line of its own beside it: not a part of the author's work, so the author... still built the rest: refused only by the whole
+  const UQ = u.commit({ 'src/a.gd': 'x = 1\ny = 7  # the release manager\nz = 2  # the author\n' }, 'Q: the release manager adds a line');
+  ok(await u.call('team.build.update', { run: U2, commit: UQ, by: rm }));
+  assert.deepEqual(await codes(u, U2, UQ, author), ['E_PERMISSION', 'E_PERMISSION', 'E_PERMISSION'], 'K2: the commit P inside the change is still a part of the author\'s work');
 });
