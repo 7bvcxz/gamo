@@ -98,7 +98,9 @@ function presetPage(dir) {
   const opts = new RegExp(`^\\[preset\\.${n}\\.options\\]\\s*$([\\s\\S]*?)(?=^\\[|(?![\\s\\S]))`, 'm').exec(t)?.[1] ?? '';
   const val = (k) => { const m = new RegExp(`^${k.replace(/\//g, '\\/')}="((?:[^"\\\\]|\\\\.)*)"`, 'm').exec(opts); return m ? m[1].replace(/\\(.)/g, '$1') : ''; };
   const shell = val('html/custom_html_shell'); const file = shell ? path.join(dir, shell.replace(/^res:\/\//, '')) : null;
-  return `${file && fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : ''}\n${val('html/head_include')}`;
+  // the export fills the shell's placeholders: the engine script is index.js, the head include goes where it is asked for
+  const head = val('html/head_include'); const text = file && fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  return text.includes('$GODOT_HEAD_INCLUDE') ? text.split('$GODOT_URL').join('index.js').split('$GODOT_HEAD_INCLUDE').join(head) : `${text.split('$GODOT_URL').join('index.js')}\n${head}`;
 }
 /** The phone orientation a game declares (project.godot display/window/handheld/orientation). */
 const orientationOf = (dir) => { const f = path.join(dir, 'project.godot'); const m = fs.existsSync(f) ? /^window\/handheld\/orientation=(\d+)/m.exec(fs.readFileSync(f, 'utf8')) : null; return phoneOrientation(m ? Number(m[1]) : null); };
@@ -414,12 +416,13 @@ export function register(reg) {
       checks.push({ id: 'engine', ok: !eng.length, detail: eng.length ? { differ_or_missing: eng } : `docs/engine/${exp.engine.base}.* are the verified build's engine` });
     }
     // every page in the deployed folder scanned for bridges: the game page as the build's page was; every other page (not
-    // made by this deploy) for a bridge's global it names. The previous build deploy-web.sh keeps is listed, not judged.
+    // made by this deploy, the previous build deploy-web.sh keeps among them: it is listed, not judged as this release) for
+    // a bridge's global it names
     const globals = { globals: m.bridges.globals_read ?? [], bridgeGlobals: m.bridges.bridge_globals ?? [] };
     const kept = []; const scans = [];
     for (const f of fs.readdirSync(docs).sort()) {
       if (!fs.statSync(path.join(docs, f)).isFile() || !/\.(?:html?|m?js)$/.test(f)) continue;
-      if (/^game-[0-9a-f]{12}\.html$/.test(f) && f !== d.pack.replace(/\.pck$/, '.html')) { kept.push(f); continue; }
+      if (/^game-[0-9a-f]{12}\.html$/.test(f) && f !== d.pack.replace(/\.pck$/, '.html')) kept.push(f);
       if (f === (exp.runner ?? 'runner-v2.html') || f === 'index.html') continue;   // the root rules' runner and loader: compared above
       scans.push({ file: f, ...scanDeployedPage(fs.readFileSync(path.join(docs, f), 'utf8'), { project: inp.project, name: f, role: f === d.pack.replace(/\.pck$/, '.html') ? 'shell' : 'other', ...globals }) });
     }

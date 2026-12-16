@@ -81,7 +81,8 @@ Checks, then seals the record (`artifacts/verify-<ms>.json`, read-only, bound to
 
 A game ships ways for something outside it to drive or inspect it. Studio scans the scripts that ship (the export
 source: export-excluded files, nested projects and `.gdignore` folders left out; for `build.inspect`, the game folder
-through its Web preset's filter, with its custom shell and head include) and the exported page, and reports each
+through its Web preset's filter, with its custom shell and head include, `$GODOT_URL` and `$GODOT_HEAD_INCLUDE` filled as
+the export fills them) and the exported page, and reports each
 **opener** with its **state**. The scan **fails closed** (re-review N1): an opener it cannot prove gated is `ungated` or
 `unknown`, and that blocks the release. It is never reported gated.
 
@@ -229,8 +230,8 @@ the preset, which is not in the pack. So the release is verified twice: the buil
   apply), and every other page — not made by this deploy (`launch.html`, `variants.html`, a harness) — fails when it
   names a bridge's global (a page of the same site can set it on the game in a frame). The runner and the loader are the
   root rules' own pages, compared above, not scanned (the runner reads `?pack=`, `?size=` and passes `--main-pack`). The
-  previous build `deploy-web.sh` keeps for cached runners (`game-<old>.html`, `.pck`) is listed, not judged: it is not
-  this release;
+  previous build `deploy-web.sh` keeps for cached runners (`game-<old>.html`, `.pck`) is listed and its page scanned
+  like any other page, but not compared: it is not this release;
 - **browser:** the deployed `game-<hash>.html` opened from `docs/` over local HTTP (the shared `../engine/` resolved as
   on Pages), desktop and mobile in the game's orientation, as in §1.1.
 

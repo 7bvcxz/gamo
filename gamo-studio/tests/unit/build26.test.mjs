@@ -265,6 +265,9 @@ test('T-B26-DECLARED (F2, N1): Corn\'s address read and ?debug= view are declare
   // any other new use of the address Corn read (a flag outside the flag words): the address read is no longer enumerated
   const more = scan(cornLike({ extra: '\tif _url_flags.contains("godmode"):\n\t\tunlock_all()' }), { project: 'quadrillion-corn' });
   assert.deepEqual([more.ok, more.openers.find((o) => o.kind === 'address').state, more.openers.find((o) => o.kind === 'address').role], [false, 'unknown', 'bridge']);
+  // a read of ?debug= at a site the declaration does not name, its pinned lines untouched: not covered
+  const site = scan({ ...cornLike(), 'scripts/Other.gd': 'func f(q: Dictionary) -> void:\n\tvar d2 = q.get("debug")\n' }, { project: 'quadrillion-corn' });
+  assert.deepEqual([site.ok, opener(site, 'url:debug').role, site.stale_declarations], [false, 'bridge', []]);
   assert.equal(scan(cornLike(), { project: 'popcorn-glory' }).ok, false, 'a declaration is per game');
   assert.equal(scan(cornLike({ devBridge: 'true' }), { project: 'quadrillion-corn' }).ok, false, 'declared or not, the fixture behind a true DEV_BRIDGE is live');
 });
@@ -439,6 +442,10 @@ test('T-B26-DEPLOYED (F8, N3, N5): release.check-deployed holds what deploy-web.
   fs.writeFileSync(path.join(docs, 'harness.html'), '<iframe id="g" src="runner-v2.html"></iframe><script>document.getElementById("g").contentWindow.TOY_E2E = true;</script>');
   const harness = await check(); assert.deepEqual(failedChecks(harness), ['bridges']); assert.match(harness.error.details.checks.find((k) => k.id === 'bridges').detail, /harness\.html: other-page:harness\.html:TOY_E2E ungated/);
   fs.rmSync(path.join(docs, 'harness.html'));
+  // a page named like the previous build deploy-web.sh keeps is listed, and scanned like any other page
+  fs.writeFileSync(path.join(docs, 'game-aaaaaaaaaaaa.html'), '<script>window.TOY_E2E = true;</script>');
+  const keptPage = await check(); assert.deepEqual(failedChecks(keptPage), ['bridges']); fs.rmSync(path.join(docs, 'game-aaaaaaaaaaaa.html'));
+  assert.ok(ok.result.checks.find((k) => k.id === 'bridges').detail.kept_previous_build.length >= 1, 'the build the toy repository was deployed with is kept, and listed');
   // the pack's files in another order (re-review MD21), its content and its version changed
   const dv = JSON.parse(fs.readFileSync(path.join(docs, 'version.json'), 'utf8')).pack; const pk = path.join(docs, dv);
   const entries = (f) => { const p = readPck(f); const b = fs.readFileSync(f); return p.entries.map((e) => ({ path: e.path, data: b.subarray(e.offset, e.offset + e.size) })); };
@@ -459,6 +466,15 @@ test('T-B26-DEPLOYED (F8, N3, N5): release.check-deployed holds what deploy-web.
   const br = await call('release.check-deployed', { project: 'toy', build }, { ...c, testHooks: { browser: { drawTimeoutMs: 3000, settleMs: 1000, callMs: 3000 } } });
   assert.deepEqual(failedChecks(br), ['browser'], JSON.stringify(br.error?.details?.checks?.filter((k) => !k.ok)));
   assert.equal((await call('release.check-deployed', { project: 'toy-lab', build }, c)).error.code, 'E_UNSUPPORTED');
+});
+
+test('T-B26-INSPECT (N1): build.inspect scans the page the Web preset ships, its placeholders filled as the export fills them', async () => {
+  const shell = '<html><head>$GODOT_HEAD_INCLUDE</head><body><script src="$GODOT_URL"></script><script>const t = new URLSearchParams(location.search).get("x");</script></body></html>';
+  const repo = toyRepo({ files: { 'web/shell.html': shell, 'export_presets.cfg': `${PRESETS}\n[preset.0.options]\n\nhtml/custom_html_shell="res://web/shell.html"\nhtml/head_include="<script src=\\"https://cdn.example/x.js\\"></script>"\n` } });
+  const I = await call('build.inspect', { project: 'toy' }, { repo }); const ids = I.result.bridges.openers.map((o) => o.id);
+  assert.ok(ids.includes('page-src:https://cdn.example/x.js') && !ids.some((x) => /GODOT_URL/.test(x)), JSON.stringify(ids));
+  assert.ok(ids.some((x) => /^page-address:/.test(x)), 'the custom shell\'s own address read is found');
+  assert.equal(I.result.phone_orientation, 'portrait');
 });
 
 test('T-B26-MATRIX (F10): a nested project is in the matrix, deployed by its own script; build.inspect says so', async () => {
@@ -506,6 +522,7 @@ test('T-B26-FAILCLOSED (N1): the re-review\'s sixteen open bridges block; a gate
     ['S1 early return on a false constant runs the read', { 'web.gd': ADDR_GATED, 'defs.gd': 'const SHIPPING := false\nconst DEV_BRIDGE := false\n', 'main.gd': 'const Defs = preload("res://defs.gd")\nfunc _dev() -> void:\n\tif Defs.SHIPPING:\n\t\treturn\n\tif Web.search().contains("dev=1"):\n\t\topen_dev()\n' }, {}, { 'url:dev=1': 'live' }],
     ['S2 `not CONST and`', { 'web.gd': ADDR, 'defs.gd': 'const RELEASE_BUILD := false\n', 'main.gd': 'func _ready() -> void:\n\tif not Defs.RELEASE_BUILD and Web.search().contains("dev=1"):\n\t\topen_dev()\n' }, {}, { 'url:dev=1': 'live' }],
     ['S3 `or CONST`', { 'web.gd': ADDR, 'defs.gd': 'const VERBOSE_HUD := false\n', 'main.gd': 'func _ready() -> void:\n\tif Web.search().contains("dev=1") or Defs.VERBOSE_HUD:\n\t\topen_dev()\n' }, {}, { 'url:dev=1': 'ungated' }],
+    ['S3b `CONST and X or read`: the or binds last', { 'web.gd': ADDR, 'defs.gd': 'const DEV_BRIDGE := false\n', 'main.gd': 'func _ready() -> void:\n\tif Defs.DEV_BRIDGE and Web.ready() or Web.search().contains("dev=1"):\n\t\topen_dev()\n' }, {}, { 'url:dev=1': 'ungated' }],
     ['S4 the else of a false constant', { 'web.gd': ADDR, 'defs.gd': 'const LEGACY_UI := false\n', 'main.gd': 'func _ready() -> void:\n\tif Defs.LEGACY_UI:\n\t\tbuild_legacy()\n\telse:\n\t\tif Web.search().contains("dev=1"):\n\t\t\topen_dev()\n' }, {}, { 'url:dev=1': 'live' }],
     ['S5 get_interface("location")', { 'web.gd': 'static func search() -> String:\n\tvar loc: JavaScriptObject = JavaScriptBridge.get_interface("location")\n\treturn str(loc.search)\n', 'main.gd': 'func _ready() -> void:\n\tif Web.search().contains("dev=1"):\n\t\topen_dev()\n' }, {}, { 'address:web.gd:2': 'unknown', 'url:dev=1': 'ungated' }],
     ['S6 cheats=1', { 'web.gd': ADDR, 'main.gd': 'func _ready() -> void:\n\tif Web.search().contains("cheats=1"):\n\t\tunlock_all()\n' }, {}, { 'url:cheats=1': 'ungated', 'address:web.gd:2': 'unknown' }],

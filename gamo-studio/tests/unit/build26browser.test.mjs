@@ -32,6 +32,11 @@ test('T-B26-BROWSER-RUNS (F4, N2): a running game passes on desktop and mobile, 
   assert.equal(r.status, 'passed', JSON.stringify(r.viewports.map((v) => v.reasons)));
   for (const v of r.viewports) { assert.deepEqual([v.engine_started, v.running, v.running_by, v.wasm_instantiated], [true, true, 'canvas', 1]); assert.deepEqual(v.console_errors, []); assert.ok(v.frames_after_draw > 0); }
   assert.equal(r.viewports[1].orientation, 'portrait');
+  // a landscape game (Corn): a still "rotate your phone" card when the phone is upright; held the way the game declares, it runs
+  const wide = `${x} let n = 0; function start() { const loop = () => { n++; if (innerWidth > innerHeight) band(n); else { x.fillStyle = '#123'; x.fillRect(0, 0, 320, 180); for (let i = 0; i < 6; i++) { x.fillStyle = 'hsl(' + i * 60 + ',70%,50%)'; x.fillRect(100 + i * 20, 60, 20, 60); } } requestAnimationFrame(loop); }; requestAnimationFrame(loop); } ${ENGINE}`;
+  const held = await check(wide, { viewports: ['mobile'], orientation: 'landscape' });
+  assert.deepEqual([held.status, held.viewports[0].orientation, held.viewports[0].running_by], ['passed', 'landscape', 'canvas'], JSON.stringify(held.viewports[0].reasons));
+  assert.equal((await check(wide, { viewports: ['mobile'] })).viewports[0].running, false, 'upright, the card is still');
   assert.deepEqual([phoneOrientation(0), phoneOrientation('4'), phoneOrientation(1), phoneOrientation(null), phoneOrientation(undefined)], ['landscape', 'landscape', 'portrait', 'portrait', 'portrait']);
 });
 
@@ -61,6 +66,9 @@ test('T-B26-BROWSER-STOPS (F4, V6, N2 B1 B2): a game paused after its first fram
   assert.ok(v.frames_after_draw > 20, `the engine's loop kept asking for frames (${v.frames_after_draw}): frames prove nothing`);
   const quit = await check(GAME.replace('window.__loopUntil = Infinity', 'window.__loopUntil = 10'));
   assert.equal(quit.status, 'failed'); assert.equal(quit.viewports[0].running, false); assert.match(quit.viewports[0].why, /stopped/);
+  // a game that moves for a second after its first frame and then stops: changes early in the window do not count
+  const early = await check(`${x} function start() { const t0 = performance.now(); let n = 0; const loop = () => { n++; if (performance.now() - t0 < 1000) band(n); requestAnimationFrame(loop); }; requestAnimationFrame(loop); } ${ENGINE}`);
+  assert.deepEqual([early.status, early.viewports[0].running, early.viewports[0].changed_late], ['failed', false, false]);
 });
 
 test('T-B26-BROWSER-INPUT (N2): a still title that answers a key passes by input; a still screen that ignores it fails', async () => {
