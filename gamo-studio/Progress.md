@@ -3,6 +3,50 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 23 — The Web Editor shell (#219) — 2026-12-16
+
+- Built (`2683f11d`, corrections after the independent review; normative `architecture/EDITOR.md`):
+  - `gstudio-editor`: a local front end over the same gateway daemon as the CLI, so sessions, state and the command
+    log are shared.
+  - It has no command, gameplay or rendering of its own. Every action is a registry command whose CLI line, with the
+    `--allow` it needs, is shown; the preview is the runtime's own frame.
+  - Trust: its own Host, Origin and token only. Read-only by default (reads and observation captures). A write
+    editor writes only what it started or attached; `src/editor/policy.mjs` classifies every non-read command and
+    refuses an unknown one.
+  - The command log keeps the CLI's replayable shape; grants are recorded; the editor's own events go to
+    `logs/editor.ndjson`.
+- **The independent review (not met)** found:
+  - writes to another's session through `batch.run`, `job.submit` and `daemon.stop`;
+  - a read-only mode that let record-changing captures through;
+  - unlogged previews and missing CLI lines;
+  - a Resume that did nothing in step mode;
+  - markup injection from log lines;
+  - grants not recorded;
+  - no CLI-editor parity test.
+
+  All twelve findings were corrected (`step23/` review in `~/Workspace/gamo-studio-review/step23/REVIEW.md`).
+- Verified:
+  - unit editor23 4/4: gates, policy, CLI and log, frame. 17/17 mutations caught (`step23/delta-mutations.txt`).
+  - integration T-PARITY-CLI-EDITOR 1/1 on the actual reference runtime.
+  - browser acceptance 40/40 (`step23/e2e-6/`, and `e2e-7` at the commit).
+- Next: a re-review of the corrections, then Step 24 (the editor modules, in progress).
+
+## Step 22 — Gameplay QA, autonomous legal play and balance (#218) — 2026-12-16
+
+- Built (`75adbc2a`; `doc/13-gameplay-qa.md`):
+  - `play.run`, `pause`, `resume`, `inspect`, `report` and `replay`, driven by legal input only and read-only
+    observation (grid A*, steering, stuck recovery, seeded exploration).
+  - Measures: milestones, time-to-first, phases and the bottleneck with its cause and advice, idle time, input burden,
+    recovery, resources, throughput, latency.
+  - `balance.simulate`, `compare` (common seeds) and `sweep`; `session.start content_variant` changes data only in
+    the session copy.
+- Acceptance (`~/Workspace/gamo-studio-artifacts/step22/REPORT.md`):
+  - a fresh legal play finished both levels in 384 ticks and replayed equal at 1x, 10x and 20x;
+  - a tall-wall variant cost +22% with a detour bottleneck in 4/4 seeds; the gap variant recovered half of it;
+  - a speed sweep 120, 180 and 240 px/s;
+  - found a latent reference bug: `_on_coin` accepts any body. Reported, not fixed.
+- Next: the independent review's verdict, then the report and closure.
+
 ## Step 21 — Quality gate, regression, performance, audio and defect lifecycle (#217) — 2026-12-16
 
 - Built (`76072ca6`, `db57093b`, corrections after the review; normative `architecture/QA_GATES.md`):

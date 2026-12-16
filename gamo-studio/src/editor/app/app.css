@@ -31,3 +31,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 code { font-family: ui-monospace, monospace; font-size: 12px; background: #0e1016; padding: 2px 4px; border-radius: 4px; word-break: break-all; }
 .check { display: inline-flex; gap: 4px; align-items: center; color: var(--ink); }
 @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+
+.timeline canvas { max-width: 100%; min-width: 0; }
+.timeline { min-width: 0; }
+#tick { white-space: nowrap; }

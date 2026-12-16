@@ -534,14 +534,21 @@ Normative: `architecture/GAMEPLAY_QA.md`.
 
 ## Step 23 — Web Editor shell
 
-Run: `node --test tests/unit/editor23.test.mjs`; the browser acceptance `node tools/acceptance/editor-e2e.mjs <out>`.
+Run:
+- `node --test tests/unit/editor23.test.mjs`
+- `node --test tests/integration/parity23.test.mjs`
+- the browser acceptance: `node tools/acceptance/editor-e2e.mjs <out>`
+
 Normative: `architecture/EDITOR.md`.
 
 | Test | Protects | Fails when |
 |---|---|---|
-| unit T-EDITOR-GATES | own host only (421), own origin only (403), the token (401); the app's strict CSP and no framing; nothing served but the app | another page or origin drives the editor |
-| unit T-EDITOR-MODES | read-only refuses writes; write mode only on its own or attached sessions; attaching is a write; authoring needs --allow (passed on like the CLI's); every answer's CLI; refusals and attaches in the command log; a stopped daemon said with how to start it | the GUI does what the CLI could not, or writes another's session |
-| acceptance editor-e2e (Chromium) | the actual reference runtime from the GUI; a real frame; GUI/CLI the same tick and state both ways; one log; cross-session writes refused until attached; read-only editor; unsupported said; offline banner and recovery; no console error | — |
+| unit T-EDITOR-GATES | Only its own host (421), only its own origin (403, `null` and empty included), the token compared as bytes (401). Malformed JSON gives 400, an oversized body 413. The app's strict CSP and no framing | another page or origin drives the editor; a bad request crashes it |
+| unit T-EDITOR-POLICY | Every non-read command is classified, and an unknown one is refused. Read-only allows reads and observation captures only. A write editor writes only sessions, play runs and jobs it started or attached: under any key, inside a batch or a job; a remapped id only under fail-policy stop. daemon.stop and run.clean are refused. The page's allowed list is the policy's | the GUI writes another owner's session, or a read-only editor changes records |
+| unit T-EDITOR-CLI-LOG | The shown CLI, as `sh` parses it, gives the same argv (quotes, `$`, backticks), with `--allow` when needed. Grants are recorded at start and before each privileged call. The command log holds only registry commands in the CLI's replayable shape, with a batch logged as its steps. Refusals and attaches go to `editor.ndjson` | a copied CLI is a different call; a replay re-runs a refused write |
+| unit T-EDITOR-FRAME | The preview frame is a logged `capture.frame` with its CLI. It is read only inside the session's run, never through a link, and only when the hash matches. A command error is an answer, not a 409 | the preview serves a file outside the run or a swapped file |
+| integration T-PARITY-CLI-EDITOR | On the actual reference runtime: the same program through CLI and editor gives the same state; one read gives the same envelope; an invalid call gets the same refusal; the shown CLI run by a shell gives the editor's envelope | the two front ends diverge |
+| acceptance editor-e2e (Chromium, 40 checks) | The real runtime from the GUI, a real frame, GUI and CLI with the same tick and state both ways, Resume and Pause seen by the CLI, the shown CLI run by a shell, Capture logged, one log, cross-session writes refused by every route, the read-only editor, markup as text, keyboard tabs, 390 px, offline and recovery, no console error | — |
 
 ## Not yet built
 Steps 24 onward. See `architecture/ROADMAP.md`.

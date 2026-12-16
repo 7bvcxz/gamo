@@ -1,56 +1,148 @@
 // Step 23 unit tests: the editor server's rules with a stand-in gateway daemon (no Godot) — the host, origin and token
-// gates; read-only and write modes; a write to a session this editor neither started nor attached refused; the CLI
-// equivalent of every call; the shared command log; the daemon being down said as such.
+// gates; read-only and write modes; whose session, run or job a call touches (any key, inside a batch or a job), with
+// unknown commands refused; the CLI equivalent of every call as a shell actually reads it, with its --allow; the command
+// log in the CLI's replayable shape, grants recorded, the editor's own events apart; the frame read confined and checked.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
+import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { tmp } from '../helpers/tmp.mjs';
 import { startEditor, cliFor } from '../../src/editor/server.mjs';
+import { SCOPE_OF, OBSERVE_CAPTURES, checkCall } from '../../src/editor/policy.mjs';
+import { buildRegistry } from '../../src/gateway/compose.mjs';
 
-const home = tmp('gs-ed23-'); const calls = []; let up = true;
-const daemon = { info: () => (up ? { pid: 1 } : null), call: async (id, p) => { calls.push({ id, p }); if (id === 'session.start') return { ok: true, command: id, result: { session: 'session-20261216T000000000Z-aaaaaa' } }; return { ok: true, command: id, result: { echo: p.input } }; } };
+const S = (c) => `session-20261216T000000000Z-${c.repeat(6)}`;
+const MINE = S('a'); const OTHER = S('b'); const NEW2 = S('c');
+const home = tmp('gs-ed23-'); const calls = []; let up = true; let frameReply = null;
+const daemon = {
+  info: () => (up ? { pid: 1 } : null),
+  call: async (id, p) => {
+    calls.push({ id, p });
+    if (id === 'session.start') return { ok: true, command: id, request_id: 'req-1', result: { session: MINE } };
+    if (id === 'session.restart') return { ok: true, command: id, request_id: 'req-2', result: { session: NEW2 } };
+    if (id === 'job.submit') return { ok: true, command: id, request_id: 'req-3', result: { job: 'job-mine' } };
+    if (id === 'play.run') return { ok: true, command: id, request_id: 'req-4', result: { run: 'play-mine' } };
+    if (id === 'capture.frame') return frameReply ?? { ok: false, command: id, error: { code: 'E_UNSUPPORTED', message: 'no pixels' } };
+    if (id === 'batch.run') return { ok: true, command: id, request_id: 'req-b', result: { steps: p.input.steps.map((s, i) => ({ index: i, command: s.command, status: 'passed', request_id: `req-b${i}`, envelope: { ok: true, command: s.command, request_id: `req-b${i}`, result: s.command === 'session.start' ? { session: S('d') } : {} } })), passed: p.input.steps.length, failed: 0, skipped: 0 } };
+    return { ok: true, command: id, request_id: 'req-0', result: {} };
+  },
+};
 const servers = []; after(async () => { for (const s of servers) await s.close(); });
-const req = (port, p, { token, host, origin, method = 'GET', body } = {}) => new Promise((ok) => {
-  const headers = { Host: host ?? `127.0.0.1:${port}`, ...(token ? { 'X-Studio-Token': token } : {}), ...(origin ? { Origin: origin } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) };
-  const r = http.request({ host: '127.0.0.1', port, path: p, method, headers, agent: false }, (res) => { let d = ''; res.on('data', (c) => { d += c; }); res.on('end', () => ok({ status: res.statusCode, headers: res.headers, json: (() => { try { return JSON.parse(d); } catch { return d; } })() })); });
-  if (body) r.write(JSON.stringify(body)); r.end();
+const req = (port, p, { token, host, origin, method = 'GET', body, raw } = {}) => new Promise((ok) => {
+  const headers = { Host: host ?? `127.0.0.1:${port}`, ...(token ? { 'X-Studio-Token': token } : {}), ...(origin !== undefined ? { Origin: origin } : {}), ...(body || raw ? { 'Content-Type': 'application/json' } : {}) };
+  const r = http.request({ host: '127.0.0.1', port, path: p, method, headers, agent: false }, (res) => { const c = []; res.on('data', (d) => c.push(d)); res.on('end', () => { const b = Buffer.concat(c); let json; try { json = JSON.parse(b.toString()); } catch { json = null; } ok({ status: res.statusCode, headers: res.headers, json, bytes: b }); }); });
+  r.on('error', (e) => ok({ status: 0, error: e.message }));
+  if (raw !== undefined) r.write(raw); else if (body) r.write(JSON.stringify(body)); r.end();
 });
+const inv = (ed, id, input) => req(ed.port, '/api/invoke', { token: ed.token, method: 'POST', body: { id, input } });
+const lines = (f) => (fs.existsSync(path.join(home, 'logs', f)) ? fs.readFileSync(path.join(home, 'logs', f), 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse) : []);
 
-test('T-EDITOR-GATES: only its own host, its own origin and its token reach the API; the app is served with a strict policy', async () => {
+test('T-EDITOR-GATES: only its own host, its own origin and its token reach the API; malformed requests are 400/413, never 500; the app is served with a strict policy', async () => {
   const ed = await startEditor({ home, daemon }); servers.push(ed);
   assert.match(ed.url, /^http:\/\/127\.0\.0\.1:\d+\/#token=[0-9a-f]{48}$/);
   assert.equal((await req(ed.port, '/api/health')).status, 401);
   assert.equal((await req(ed.port, '/api/health', { token: 'f'.repeat(48) })).status, 401);
+  assert.equal((await req(ed.port, '/api/health', { token: 'é'.repeat(48) })).status, 401, 'a token of the right length in other bytes');
   assert.equal((await req(ed.port, '/api/health', { token: ed.token, host: 'attacker.example' })).status, 421, 'DNS rebinding: another Host');
-  assert.equal((await req(ed.port, '/api/health', { token: ed.token, origin: 'http://attacker.example' })).status, 403);
+  for (const origin of ['http://attacker.example', 'null', '', `https://127.0.0.1:${ed.port}`]) assert.equal((await req(ed.port, '/api/health', { token: ed.token, origin })).status, 403, `Origin ${JSON.stringify(origin)}`);
+  assert.equal((await req(ed.port, '/api/health', { token: ed.token, origin: `http://127.0.0.1:${ed.port}` })).status, 200, 'its own origin');
   assert.equal((await req(ed.port, '/api/health', { token: ed.token, host: `localhost:${ed.port}` })).status, 200, 'localhost is this host too');
-  const page = await req(ed.port, '/'); assert.equal(page.status, 200); assert.match(page.headers['content-security-policy'], /default-src 'none'.*frame-ancestors 'none'/); assert.equal(page.headers['x-frame-options'], 'DENY');
-  assert.equal((await req(ed.port, '/../../etc/passwd')).status, 404, 'nothing but the app\'s three files');
+  const page = await req(ed.port, '/'); assert.equal(page.status, 200);
+  assert.match(page.headers['content-security-policy'], /default-src 'none'.*script-src 'self'.*frame-ancestors 'none'/); assert.equal(page.headers['x-frame-options'], 'DENY'); assert.equal(page.headers['referrer-policy'], 'no-referrer');
+  assert.equal((await req(ed.port, '/../../etc/passwd')).status, 404, 'nothing but the app\'s files');
+  assert.equal((await req(ed.port, '/api/invoke', { token: ed.token, method: 'POST', raw: '{"id":' })).status, 400);
+  const w = await startEditor({ home, daemon, mode: 'write' }); servers.push(w);
+  assert.equal((await req(w.port, '/api/attach', { token: w.token, method: 'POST', raw: '{not json' })).status, 400);
+  assert.equal((await req(w.port, '/api/invoke', { token: w.token, method: 'POST', raw: `{"id":"state.get","input":{"x":"${'a'.repeat(1.5 * (1 << 20))}"}}` })).status, 413);
 });
 
-test('T-EDITOR-MODES: read-only refuses writes; write mode allows input and control but only on its own or attached sessions; authoring needs --allow; every answer carries its CLI; the command log is the CLI\'s, marked via editor', async () => {
+test('T-EDITOR-POLICY: every command that is not a read is classified (an unknown one is refused); read-only observes and nothing else; a write editor writes only what it started or attached — under any key, inside a batch or a job — and never the gateway itself', async () => {
+  const reg = buildRegistry();
+  const unclassified = reg.list().map((d) => reg.describe(d.id)).filter((d) => d.side_effect !== 'read' && !SCOPE_OF[d.id]).map((d) => d.id);
+  assert.deepEqual(unclassified, [], 'a new command must be classified in src/editor/policy.mjs');
+  const fake = { describe: (id) => (id === 'new.writer' ? { id, side_effect: 'control' } : reg.describe(id)) };
+  const whoW = { mode: 'write', classes: new Set(['read', 'capture', 'input', 'control']), owned: new Set(), attached: new Set(), jobs: new Set(), playRuns: new Set() };
+  assert.equal(checkCall(fake, 'new.writer', {}, whoW)?.code, 'E_PERMISSION', 'fail closed');
+
   const ro = await startEditor({ home, daemon }); servers.push(ro);
+  // 'ok' = the editor let it through to the gateway (the stand-in answers capture.frame as unsupported: still through)
+  const code = async (ed, id, input) => { const e = (await inv(ed, id, input)).json.error?.code; return !e || e === 'E_UNSUPPORTED' ? 'ok' : e; };
+  for (const [id, input] of [['time.advance', { session: OTHER, ticks: 1 }], ['input.send', { session: OTHER, action: 'x' }], ['snapshot.save', { session: OTHER, name: 'n', overwrite: true }],
+    ['replay.record.start', { session: OTHER }], ['capture.audio.start', { session: OTHER }], ['state.keep', { session: OTHER }], ['qa.baseline.set', { project: 'p', run: 'r' }],
+    ['qa.defect.update', { project: 'p', defect: 'd', status: 'fixed' }], ['animation.define', { project: 'p', clip: 'c' }], ['batch.run', { steps: [{ command: 'state.get' }] }], ['daemon.stop', {}]]) assert.equal(await code(ro, id, input), 'E_PERMISSION', `read-only: ${id}`);
+  for (const id of OBSERVE_CAPTURES) if (id !== 'capture.contact_sheet') assert.equal(await code(ro, id, { session: OTHER }), 'ok', `read-only observes: ${id}`);
+  assert.equal(await code(ro, 'state.get', { session: OTHER }), 'ok');
+
   const w = await startEditor({ home, daemon, mode: 'write' }); servers.push(w);
-  const inv = (ed, id, input) => req(ed.port, '/api/invoke', { token: ed.token, method: 'POST', body: { id, input } });
-  const r1 = await inv(ro, 'time.advance', { session: 'session-x', ticks: 1 }); assert.deepEqual([r1.status, r1.json.error.code], [403, 'E_PERMISSION']);
-  assert.equal((await inv(ro, 'state.get', { session: 'session-x' })).json.ok, true, 'reads pass');
-  const s = await inv(w, 'session.start', { project: 'p' }); assert.equal(s.json.cli, cliFor('session.start', { project: 'p' }));
-  const mine = s.json.result.session;
-  assert.equal((await inv(w, 'time.advance', { session: mine, ticks: 1 })).json.ok, true, 'its own session');
-  const other = 'session-20261216T000000000Z-bbbbbb';
-  assert.equal((await inv(w, 'time.advance', { session: other, ticks: 1 })).json.error.code, 'E_PERMISSION', 'another\'s session');
-  assert.equal((await req(ro.port, '/api/attach', { token: ro.token, method: 'POST', body: { session: other } })).status, 403, 'attaching is a write');
-  assert.equal((await req(w.port, '/api/attach', { token: w.token, method: 'POST', body: { session: other } })).json.ok, true);
-  assert.equal((await inv(w, 'time.advance', { session: other, ticks: 1 })).json.ok, true, 'attached on purpose');
-  assert.equal((await inv(w, 'content.apply', { project: 'p' })).json.error.code, 'E_PERMISSION', 'authoring is not in write mode');
-  const a = await startEditor({ home, daemon, mode: 'write', allow: ['authoring'] }); servers.push(a);
-  await inv(a, 'content.apply', { project: 'p' }); assert.deepEqual(calls.at(-1).p.allow, ['authoring'], 'passed on as the CLI\'s --allow would');
+  assert.equal((await inv(w, 'session.start', { project: 'p' })).json.result.session, MINE);
+  for (const [id, input, why] of [
+    ['time.advance', { session: OTHER, ticks: 1 }, 'directly'],
+    ['batch.run', { steps: [{ command: 'time.advance', input: { session: OTHER, ticks: 7 } }] }, 'inside a batch'],
+    ['batch.run', { steps: [{ command: 'input.send', input: { session: OTHER, action: 'move_right' } }, { command: 'time.advance', input: { session: MINE } }] }, 'input inside a batch'],
+    ['job.submit', { command: 'time.advance', input: { session: OTHER, ticks: 3 } }, 'as a job'],
+    ['job.submit', { command: 'batch.run', input: { steps: [{ command: 'time.advance', input: { session: OTHER } }] } }, 'a batch in a job'],
+    ['snapshot.save', { session: OTHER, name: 'cli-checkpoint', overwrite: true }, 'a capture that writes another\'s session'],
+    ['scenario.load', { project: 'p', id: 's', extra: { nested: [OTHER] } }, 'a session under another key'],
+    ['daemon.stop', {}, 'the gateway itself'], ['run.clean', {}, 'others\' runs'],
+    ['job.cancel', { job: 'job-theirs' }, 'another\'s job'], ['play.pause', { run: 'play-theirs' }, 'another\'s play run'],
+    ['batch.run', { steps: [{ command: 'daemon.stop' }] }, 'daemon.stop in a batch'],
+    ['batch.run', { fail_policy: 'continue', steps: [{ command: 'session.start', input: { project: 'p' }, result_ids: { session: OTHER } }, { command: 'time.advance', input: { session: OTHER } }] }, 'a remapped id under fail_policy continue (a failed start would leave the old id)'],
+  ]) assert.equal(await code(w, id, input), 'E_PERMISSION', `write editor, ${why}: ${id}`);
+  for (const [id, input, why] of [
+    ['time.advance', { session: MINE, ticks: 1 }, 'its own session'],
+    ['batch.run', { steps: [{ command: 'time.advance', input: { session: MINE, ticks: 1 } }, { command: 'state.get', input: { session: OTHER } }] }, 'a batch on its own session (reading another is fine)'],
+    ['batch.run', { steps: [{ command: 'session.start', input: { project: 'p' }, result_ids: { session: OTHER } }, { command: 'time.advance', input: { session: OTHER } }] }, 'a replayed log: the id an earlier step started is remapped to the batch\'s own'],
+    ['capture.frame', { session: OTHER }, 'observing another'],
+    ['job.submit', { command: 'time.advance', input: { session: MINE } }, 'a job on its own session'],
+    ['job.cancel', { job: 'job-mine' }, 'its own job'],
+    ['play.run', { project: 'p', policy: 'x' }, 'a play run'], ['play.pause', { run: 'play-mine' }, 'its own play run'],
+    ['session.restart', { session: MINE }, 'its own restart'], ['time.advance', { session: NEW2 }, 'the restarted session is its own too'],
+    ['time.advance', { session: S('d') }, 'a session its batch started'],
+  ]) assert.equal(await code(w, id, input), 'ok', `write editor, ${why}: ${id}`);
+  assert.equal((await req(ro.port, '/api/attach', { token: ro.token, method: 'POST', body: { session: OTHER } })).status, 403, 'attaching is a write');
+  assert.equal((await req(w.port, '/api/attach', { token: w.token, method: 'POST', body: { session: OTHER } })).json.ok, true);
+  assert.equal(await code(w, 'time.advance', { session: OTHER, ticks: 1 }), 'ok', 'attached on purpose');
+  assert.equal(await code(w, 'content.apply', { project: 'p' }), 'E_PERMISSION', 'authoring is not in write mode');
   assert.equal((await inv(w, 'no.such.command', {})).json.error.code, 'E_UNKNOWN_COMMAND');
-  const lines = fs.readFileSync(path.join(home, 'logs', 'commands.ndjson'), 'utf8').trim().split('\n').map(JSON.parse);
-  assert.ok(lines.some((l) => l.via === 'editor' && l.command === 'time.advance' && l.ok === false && l.code === 'E_PERMISSION'), 'refusals are logged');
-  assert.ok(lines.some((l) => l.command === 'editor.attach'), 'an attach is logged');
+  // the commands the page lists as allowed are the ones the policy passes
+  const cmds = (await req(ro.port, '/api/commands', { token: ro.token })).json.commands; const allowed = new Set(cmds.filter((c) => c.allowed).map((c) => c.id));
+  assert.ok(allowed.has('state.get') && allowed.has('capture.frame') && !allowed.has('time.advance') && !allowed.has('input.send') && !allowed.has('snapshot.save') && !allowed.has('daemon.stop'), 'the read-only page offers reads and observation only');
   up = false; const down = await inv(w, 'state.get', {}); up = true;
   assert.deepEqual([down.status, down.json.error.code], [503, 'E_SESSION']); assert.match(down.json.error.message, /daemon\.start/);
+});
+
+test('T-EDITOR-CLI-LOG: the shown CLI is what a shell runs (quotes and all) with the --allow it needs; privileged grants are recorded before the call; the command log holds only registry commands in the CLI\'s replayable shape (a batch as its steps); refusals and attaches go to the editor\'s own log', async () => {
+  const input = { session: MINE, note: "it's \"quoted\" $HOME `x` \\ ; | &", n: [1, { a: null }] };
+  const argv = JSON.parse(spawnSync('sh', ['-c', cliFor('time.advance', input).replace(/^gstudio /, `${JSON.stringify(process.execPath)} -e 'console.log(JSON.stringify(process.argv.slice(1)))' `)], { encoding: 'utf8' }).stdout);
+  assert.deepEqual(argv, ['time.advance', '--json', JSON.stringify(input)], 'the shell gives the CLI exactly this input');
+  const a = await startEditor({ home, daemon, mode: 'write', allow: ['authoring'] }); servers.push(a);
+  const before = calls.length; const r = await inv(a, 'content.apply', { project: 'p', changes: [], expected_revision: 'x'.repeat(64) });
+  assert.match(r.json.cli, / --allow authoring$/, 'without it the CLI refuses the same call');
+  assert.deepEqual(calls[before].p.allow, ['authoring']);
+  const g = lines('grants.ndjson'); assert.ok(g.some((l) => l.command === 'editor.start' && l.allow.includes('authoring')) && g.some((l) => l.command === 'content.apply' && l.via === 'editor' && l.allow.includes('authoring')), 'grants recorded');
+  const b = await inv(a, 'batch.run', { steps: [{ command: 'session.start', input: { project: 'p' } }, { command: 'state.get', input: {} }] }); assert.equal(b.json.ok, true);
+  const reg = buildRegistry(); const log = lines('commands.ndjson');
+  for (const l of log) { assert.doesNotThrow(() => reg.describe(l.command), `${l.command} is a registry command`); assert.notEqual(l.command, 'batch.run'); for (const k of ['at', 'input', 'allow', 'registry_version', 'ok', 'request_id', 'result_ids']) assert.ok(k in l, `${l.command}: ${k}`); }
+  assert.ok(log.some((l) => l.command === 'session.start' && l.in_batch === 'req-b' && l.result_ids.session === S('d')), 'a batch is logged as its steps, with the ids they made');
+  assert.ok(!log.some((l) => l.ok === false && l.code === 'E_PERMISSION'), 'refusals never reached the gateway: not in the replayable log');
+  const ev = lines('editor.ndjson'); assert.ok(ev.some((l) => l.event === 'refused' && l.code === 'E_PERMISSION') && ev.some((l) => l.event === 'attached'), 'they are in the editor\'s own log');
+});
+
+test('T-EDITOR-FRAME: the preview\'s capture.frame is a logged call with its CLI; the picture is read only inside the session\'s run, never through a link, and only when it hashes to what the runtime said', async () => {
+  const w = await startEditor({ home, daemon, mode: 'write' }); servers.push(w);
+  const run = path.join(home, 'runs', OTHER, 'artifacts'); fs.mkdirSync(run, { recursive: true }); const png = Buffer.from('89504e470d0a1a0a0000', 'hex');
+  fs.writeFileSync(path.join(run, 'f.png'), png); const sha = crypto.createHash('sha256').update(png).digest('hex');
+  fs.writeFileSync(path.join(home, 'secret.txt'), 'outside'); fs.symlinkSync(path.join(home, 'secret.txt'), path.join(run, 'link.png'));
+  const get = () => req(w.port, `/api/frame?session=${OTHER}`, { token: w.token });
+  frameReply = { ok: true, command: 'capture.frame', request_id: 'req-f', result: { path: 'artifacts/f.png', sha256: sha, tick: '7' } };
+  const ok = await get(); assert.equal(ok.headers['content-type'], 'image/png'); assert.deepEqual(ok.bytes, png); assert.equal(ok.headers['x-studio-tick'], '7');
+  assert.match(decodeURIComponent(ok.headers['x-studio-cli']), /^gstudio capture\.frame --json /);
+  assert.ok(lines('commands.ndjson').some((l) => l.command === 'capture.frame' && l.via === 'editor' && l.request_id === 'req-f'), 'logged like any call');
+  frameReply = { ok: true, command: 'capture.frame', result: { path: 'artifacts/f.png', sha256: 'f'.repeat(64), tick: '7' } }; assert.equal((await get()).json.error.code, 'E_CHECK_FAILED');
+  frameReply = { ok: true, command: 'capture.frame', result: { path: '../../secret.txt', sha256: sha, tick: '7' } }; assert.equal((await get()).json.error.code, 'E_PATH', 'outside the run');
+  frameReply = { ok: true, command: 'capture.frame', result: { path: 'artifacts/link.png', sha256: sha, tick: '7' } }; assert.equal((await get()).json.error.code, 'E_PATH', 'a link');
+  frameReply = null; const un = await get(); assert.deepEqual([un.status, un.json.error.code], [200, 'E_UNSUPPORTED'], 'a command error is an answer, not a transport failure');
 });

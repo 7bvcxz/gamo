@@ -23,6 +23,10 @@
       <label for="runtime">Runtime</label>
       <select id="runtime"><option value="native-rendered">native-rendered</option><option value="native-headless">native-headless</option></select>
     </div>
+    <div class="row">
+      <label for="clockmode">Clock</label>
+      <select id="clockmode" title="engine-fixed-step: paused at start; Resume runs it, Pause stops it, Step advances N ticks. step: only Step advances it."><option value="engine-fixed-step">engine-fixed-step (run and pause)</option><option value="step">step (advance only)</option></select>
+    </div>
     <button id="start" data-command="session.start">Start a session</button>
     <h3>Sessions</h3>
     <ul id="sessions" class="list" aria-label="sessions"></ul>
@@ -52,22 +56,22 @@
     <ul id="entity-list" class="list" aria-label="entities"></ul>
   </section>
   <section class="panel wide" aria-labelledby="h-console">
-    <div class="tabs" role="tablist">
-      <button role="tab" aria-selected="true" data-tab="console" id="h-console">Console</button>
-      <button role="tab" aria-selected="false" data-tab="log">Command log</button>
-      <button role="tab" aria-selected="false" data-tab="events">Events</button>
-      <button role="tab" aria-selected="false" data-tab="jobs">Jobs and artifacts</button>
+    <div class="tabs" role="tablist" aria-label="console, log, events, jobs">
+      <button role="tab" aria-selected="true" data-tab="console" id="h-console" aria-controls="pane-console">Console</button>
+      <button role="tab" aria-selected="false" data-tab="log" id="tab-log" aria-controls="pane-log" tabindex="-1">Command log</button>
+      <button role="tab" aria-selected="false" data-tab="events" id="tab-events" aria-controls="pane-events" tabindex="-1">Events</button>
+      <button role="tab" aria-selected="false" data-tab="jobs" id="tab-jobs" aria-controls="pane-jobs" tabindex="-1">Jobs and artifacts</button>
     </div>
-    <div data-pane="console" role="tabpanel">
+    <div data-pane="console" role="tabpanel" id="pane-console" aria-labelledby="h-console">
       <div class="row"><label for="cmd">Command</label><input id="cmd" list="cmds" placeholder="e.g. state.get" autocomplete="off"><datalist id="cmds"></datalist><button id="run">Run</button></div>
       <label for="input">Input (JSON)</label>
       <textarea id="input" rows="4" spellcheck="false">{}</textarea>
       <p>Same as: <code id="cli"></code> <button id="copy" aria-label="copy the CLI invocation">Copy</button></p>
       <pre id="out" class="tree" tabindex="0" aria-label="the last answer"></pre>
     </div>
-    <div data-pane="log" role="tabpanel" hidden><button id="reload-log" data-command="(command log)">Reload</button><ol id="log" class="list"></ol></div>
-    <div data-pane="events" role="tabpanel" hidden><button id="reload-events" data-command="events.tail">Reload</button><ol id="events" class="list"></ol></div>
-    <div data-pane="jobs" role="tabpanel" hidden><button id="reload-jobs" data-command="job.list">Reload</button><pre id="jobs" class="tree" tabindex="0"></pre></div>
+    <div data-pane="log" role="tabpanel" id="pane-log" aria-labelledby="tab-log" hidden><button id="reload-log" title="reads the Studio home's logs/commands.ndjson (the CLI shows tail -n 80 of it)">Reload the command log</button><ol id="log" class="list"></ol></div>
+    <div data-pane="events" role="tabpanel" id="pane-events" aria-labelledby="tab-events" hidden><button id="reload-events" data-command="events.tail">Reload</button><ol id="events" class="list"></ol></div>
+    <div data-pane="jobs" role="tabpanel" id="pane-jobs" aria-labelledby="tab-jobs" hidden><button id="reload-jobs" data-command="job.list">Reload</button><pre id="jobs" class="tree" tabindex="0"></pre></div>
   </section>
 </main>
 <script src="/app.js"></script>

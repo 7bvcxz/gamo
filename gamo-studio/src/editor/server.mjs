@@ -1,11 +1,12 @@
 // The Web Editor's server (Step 23, architecture/EDITOR.md; ADR-0011): a local HTTP transport over the same gateway the
 // CLI uses. It serves the static editor app and forwards every action to the gateway daemon as a registry command — the
-// editor has no gameplay, no rendering and no command of its own; each button is a command id with a copyable CLI
+// editor has no gameplay, no rendering and no command of its own; each action is a command id with a copyable CLI
 // invocation. Trust: it listens on 127.0.0.1 only; every request must name this server's Host (no DNS rebinding); every
-// API call carries the session token printed at start (no other page or origin can drive it); writes need the server
-// to be started in write mode, and a write to a game session needs that session to be this editor's (started here) or
-// attached here on purpose — a session the CLI or another editor owns is read-only to it. Every call is appended to the
-// Studio home's command log beside the CLI's, marked `via: editor`.
+// API call carries the token printed at start (no other page or origin can drive it); what a call may touch is decided
+// by policy.mjs (read-only observes; a write editor writes only the sessions, runs and jobs it started or attached).
+// Every call that reaches the gateway is appended to the Studio home's command log in the CLI's own line shape (so the
+// log replays as a batch), marked `via: editor`; privileged grants go to the grant log as the CLI's do; the editor's own
+// events (refusals, attaches, start) go to logs/editor.ndjson, which no replay reads.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,85 +14,118 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { callDaemon, daemonInfo } from '../gateway/daemon.mjs';
 import { buildRegistry, studioHome } from '../gateway/compose.mjs';
+import { DEFAULT_CEILING, REGISTRY_VERSION } from '../registry/registry.mjs';
+import { openConfined } from '../core/confined.mjs';
+import { insideRepository } from '../core/paths.mjs';
+import { checkCall, recordResult, privilegedFor, SESSION_ID, SCOPE_OF } from './policy.mjs';
 
 const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), 'app');
 const STATIC = { '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/app.css': ['app.css', 'text/css; charset=utf-8'] };
-const OBSERVE = new Set(['read', 'capture']);
-const WRITE = new Set(['input', 'control']);
 const SECURITY = { 'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'", 'X-Frame-Options': 'DENY', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store' };
+const MAX_BODY = 1 << 20;
 const shq = (s) => `'${String(s).replace(/'/g, "'\\''")}'`;
-/** The CLI invocation that does exactly what an editor action did. */
-export const cliFor = (id, input) => `gstudio ${id} --json ${shq(JSON.stringify(input ?? {}))}`;
+/** The CLI invocation that does exactly what an editor action did, with the --allow it needs (the CLI refuses it without). */
+export const cliFor = (id, input, allow = []) => `gstudio ${id} --json ${shq(JSON.stringify(input ?? {}))}${allow.length ? ` --allow ${allow.join(',')}` : ''}`;
+// the CLI's two log files, appended exactly as the CLI appends them (src/cli/io.mjs; a front end may not import another)
+function appendOwnerOnly(home, name, line) {
+  if (insideRepository(home)) throw new Error('the Studio home is inside the repository: its logs are not written there (GAMO_STUDIO_HOME)');
+  const dir = path.join(home, 'logs'); fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  fs.appendFileSync(path.join(dir, name), JSON.stringify(line) + '\n', { mode: 0o600 });
+}
+const appendCommandLog = (home, line) => { try { appendOwnerOnly(home, 'commands.ndjson', line); } catch { /* a convenience, as in the CLI */ } };
+const appendGrantLog = (home, line) => appendOwnerOnly(home, 'grants.ndjson', line);
+const resultIds = (env) => { const r = env?.ok && env.result && typeof env.result === 'object' ? env.result : {}; const ids = {}; for (const k of ['session', 'run', 'job', 'id']) if (typeof r[k] === 'string') ids[k] = r[k]; return ids; };
 
 /**
- * Start the editor server. `mode` 'read' (default: observe only) or 'write' (input and control too); `allow` adds other
- * side-effect classes (authoring, fixture…) exactly as the CLI's --allow does. Returns the URL with its token.
+ * Start the editor server. `mode` 'read' (default: read and observe) or 'write'; `allow` adds side-effect classes
+ * (authoring, fixture…) exactly as the CLI's --allow does. Returns the URL with its token.
  */
 export async function startEditor({ home = studioHome(), port = 0, mode = 'read', allow = [], token = crypto.randomBytes(24).toString('hex'), daemon = { call: callDaemon, info: daemonInfo } } = {}) {
-  const reg = buildRegistry(); const owned = new Set(); const attached = new Set();
-  const classes = new Set([...OBSERVE, ...(mode === 'write' ? WRITE : []), ...allow]);
-  const log = (line) => { try { fs.mkdirSync(path.join(home, 'logs'), { recursive: true, mode: 0o700 }); fs.appendFileSync(path.join(home, 'logs', 'commands.ndjson'), `${JSON.stringify(line)}\n`, { mode: 0o600 }); } catch {} };
-  const send = (res, code, body, type = 'application/json; charset=utf-8') => { res.writeHead(code, { 'Content-Type': type, ...SECURITY }); res.end(type.startsWith('application/json') ? JSON.stringify(body) : body); };
+  const reg = buildRegistry();
+  const who = { mode, classes: new Set(['read', ...(mode === 'write' ? DEFAULT_CEILING : []), ...allow]), owned: new Set(), attached: new Set(), jobs: new Set(), jobCommands: new Map(), playRuns: new Set() };
+  const editorLog = (line) => { try { appendOwnerOnly(home, 'editor.ndjson', { at: new Date().toISOString(), pid: process.pid, ...line }); } catch {} };
+  const commandLog = (id, input, env, extra = {}) => appendCommandLog(home, { at: new Date().toISOString(), command: id, input: input ?? {}, allow: privilegedFor(reg, id, input, allow), registry_version: REGISTRY_VERSION,
+    ok: !!env.ok, code: env.ok ? null : env.error?.code ?? null, request_id: env.request_id ?? null, result_ids: resultIds(env), via: 'editor', ...extra });
+  const send = (res, code, body, type = 'application/json; charset=utf-8', extra = {}) => { res.writeHead(code, { 'Content-Type': type, ...SECURITY, ...extra }); res.end(type.startsWith('application/json') ? JSON.stringify(body) : body); };
   const refuse = (res, code, ecode, message, details) => send(res, code, { ok: false, error: { code: ecode, message, ...(details ? { details } : {}) } });
-  let server; let actualPort;
+  let actualPort;
   const hostsOk = () => new Set([`127.0.0.1:${actualPort}`, `localhost:${actualPort}`]);
-  const tokenOk = (got) => typeof got === 'string' && got.length === token.length && crypto.timingSafeEqual(Buffer.from(got), Buffer.from(token));
-  const body = (req) => new Promise((ok, no) => { let n = 0; const chunks = []; req.on('data', (d) => { n += d.length; if (n > 1 << 20) { no(new Error('request too large')); req.destroy(); } else chunks.push(d); }); req.on('end', () => ok(Buffer.concat(chunks).toString('utf8'))); req.on('error', no); });
+  const tokenOk = (got) => { if (typeof got !== 'string') return false; const a = Buffer.from(got); const b = Buffer.from(token); return a.length === b.length && crypto.timingSafeEqual(a, b); };
+  class TooLarge extends Error {}
+  const body = (req) => new Promise((ok, no) => { let n = 0; const chunks = []; req.on('data', (d) => { n += d.length; if (n > MAX_BODY) { no(new TooLarge()); req.pause(); } else chunks.push(d); }); req.on('end', () => ok(Buffer.concat(chunks).toString('utf8'))); req.on('error', no); });
+  const json = async (req) => { const t = await body(req); try { return t ? JSON.parse(t) : {}; } catch { return undefined; } };
 
+  /** One call: the policy, the grant record, the gateway, the command log. Returns {status, env, cli}. */
   async function invoke(id, input) {
-    let def; try { def = reg.describe(id); } catch { return { status: 404, env: { ok: false, command: id, error: { code: 'E_UNKNOWN_COMMAND', message: `no command ${id}` } } }; }
-    if (!classes.has(def.side_effect)) return { status: 403, env: { ok: false, command: id, error: { code: 'E_PERMISSION', message: `${id} is a ${def.side_effect} command and this editor was started ${mode === 'read' ? 'read-only' : `without --allow ${def.side_effect}`}`, details: { side_effect: def.side_effect, allowed: [...classes] } } } };
-    // a write to a game session needs the session to be this editor's (started or attached here)
-    const sid = input?.session;
-    if (sid && !OBSERVE.has(def.side_effect) && !owned.has(sid) && !attached.has(sid)) return { status: 403, env: { ok: false, command: id, error: { code: 'E_PERMISSION', message: `session ${sid} was not started or attached by this editor: it is read-only here (attach it first, on purpose)`, details: { session: sid } } } };
-    if (!daemon.info(home)) return { status: 503, env: { ok: false, command: id, error: { code: 'E_SESSION', message: 'the gateway daemon is not running: start it with `gstudio daemon.start` (the editor and the CLI share its sessions)' } } };
-    let env;
-    try { env = await daemon.call(id, { input: input ?? {}, allow: [...classes].filter((c) => !OBSERVE.has(c) && !WRITE.has(c)) }, { home, timeoutMs: (def.timeout_ms ?? 600000) + 60000 }); }
+    const priv = privilegedFor(reg, id, input, allow); const cli = cliFor(id, input, priv);
+    const no = checkCall(reg, id, input, who);
+    if (no) { editorLog({ event: 'refused', command: id, input, code: no.code, message: no.message }); return { status: no.code === 'E_UNKNOWN_COMMAND' ? 404 : 403, env: { ok: false, command: id, error: no }, cli }; }
+    if (!daemon.info(home)) return { status: 503, env: { ok: false, command: id, error: { code: 'E_SESSION', message: 'the gateway daemon is not running: start it with `gstudio daemon.start` (the editor and the CLI share its sessions)' } }, cli };
+    // every privileged grant is recorded before it is used, as the CLI does; no record, no call
+    if (priv.length) { try { appendGrantLog(home, { at: new Date().toISOString(), command: id, allow: priv, via: 'editor', pid: process.pid }); } catch (e) { return { status: 500, env: { ok: false, command: id, error: { code: 'E_PATH', message: `privileged grants must be recorded and the grant log cannot be written: ${e.code ?? e.message}` } }, cli }; } }
+    let env; const def = reg.describe(id);
+    try { env = await daemon.call(id, { input: input ?? {}, allow: priv }, { home, timeoutMs: (def.timeout_ms ?? 600000) + 60000 }); }
     catch (e) { env = { ok: false, command: id, error: { code: 'E_SESSION', message: `the gateway daemon did not answer: ${e.message}` } }; }
-    if (env.ok && id === 'session.start' && env.result?.session) owned.add(env.result.session);
-    if (id === 'session.stop' && sid) { owned.delete(sid); attached.delete(sid); }
-    return { status: 200, env };
+    recordResult(id, input, env, who);
+    // the log replays as a batch: a batch is logged as its steps (a batch cannot run a batch), each with the ids it made
+    if (id === 'batch.run') {
+      const steps = env.result?.steps ?? env.error?.details?.steps;
+      if (Array.isArray(steps)) { for (const s of steps) if (s.status !== 'skipped') commandLog(s.command, input.steps?.[s.index]?.input, s.envelope ?? { ok: s.status === 'passed', error: { code: s.code ?? null }, request_id: s.request_id ?? null }, { in_batch: env.request_id ?? null }); }
+      else editorLog({ event: 'batch-not-run', input, code: env.error?.code ?? null, message: env.error?.message ?? null });
+    } else commandLog(id, input, env);
+    return { status: 200, env, cli };
   }
 
-  server = http.createServer(async (req, res) => {
+  const server = http.createServer(async (req, res) => {
     try {
       if (!hostsOk().has(req.headers.host ?? '')) return refuse(res, 421, 'E_PERMISSION', 'this editor answers only to its own host (127.0.0.1 or localhost and its port)');
       const url = new URL(req.url, `http://${req.headers.host}`);
       if (req.method === 'GET' && STATIC[url.pathname]) { const [f, type] = STATIC[url.pathname]; return send(res, 200, fs.readFileSync(path.join(APP, f)), type); }
       if (!url.pathname.startsWith('/api/')) return refuse(res, 404, 'E_PATH', 'not found');
-      const origin = req.headers.origin; if (origin && !hostsOk().has(origin.replace(/^http:\/\//, ''))) return refuse(res, 403, 'E_PERMISSION', `requests from ${origin} are refused`);
+      const origin = req.headers.origin; if (origin !== undefined && !hostsOk().has(origin.replace(/^http:\/\//, ''))) return refuse(res, 403, 'E_PERMISSION', `requests from ${origin} are refused`);
       if (!tokenOk(req.headers['x-studio-token'])) return refuse(res, 401, 'E_PERMISSION', 'this editor needs its session token (the URL printed when it started)');
-      if (url.pathname === '/api/health' && req.method === 'GET') return send(res, 200, { ok: true, mode, classes: [...classes], daemon: daemon.info(home) ? { running: true } : { running: false, hint: 'gstudio daemon.start' }, owned: [...owned], attached: [...attached] });
-      if (url.pathname === '/api/commands' && req.method === 'GET') return send(res, 200, { ok: true, commands: reg.list().map((d) => ({ id: d.id, summary: d.summary, side_effect: d.side_effect, stateful: !!d.stateful, input: d.input, example: d.examples?.[0]?.input ?? {}, allowed: classes.has(d.side_effect) })) });
+      if (url.pathname === '/api/health' && req.method === 'GET') return send(res, 200, { ok: true, mode, classes: [...who.classes], daemon: daemon.info(home) ? { running: true } : { running: false, hint: 'gstudio daemon.start' }, owned: [...who.owned], attached: [...who.attached] });
+      if (url.pathname === '/api/commands' && req.method === 'GET') return send(res, 200, { ok: true, commands: reg.list().map((d0) => { const d = reg.describe(d0.id); return { id: d.id, summary: d.summary, side_effect: d.side_effect, stateful: !!d.stateful, input: d.input, example: d.examples?.[0]?.input ?? {}, allowed: checkCall(reg, d.id, {}, who) === null || ['play-run', 'job'].includes(SCOPE_OF[d.id]) }; }) });
       if (url.pathname === '/api/log' && req.method === 'GET') {
-        const f = path.join(home, 'logs', 'commands.ndjson'); const n = Math.min(500, Math.max(1, Number(url.searchParams.get('n') ?? 50)));
+        // the command log as `tail -n N <studio home>/logs/commands.ndjson` shows it
+        const f = path.join(home, 'logs', 'commands.ndjson'); const n = Math.min(500, Math.max(1, Number(url.searchParams.get('n') ?? 50) || 50));
         const lines = fs.existsSync(f) ? fs.readFileSync(f, 'utf8').trim().split('\n').filter(Boolean).slice(-n).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean) : [];
-        return send(res, 200, { ok: true, lines });
+        return send(res, 200, { ok: true, lines, cli: `tail -n ${n} ${shq(f)}` });
       }
       if (url.pathname === '/api/attach' && req.method === 'POST') {
+        // an editor permission, not a command: the CLI has no session ownership, so there is nothing to replay
         if (mode !== 'write') return refuse(res, 403, 'E_PERMISSION', 'attaching a session is a write: start the editor with --write');
-        const { session } = JSON.parse(await body(req) || '{}'); if (!/^session-[A-Za-z0-9-]{1,80}$/.test(String(session ?? ''))) return refuse(res, 400, 'E_SCHEMA', 'attach names a session id');
-        attached.add(session); log({ at: new Date().toISOString(), command: 'editor.attach', input: { session }, via: 'editor', ok: true });
-        return send(res, 200, { ok: true, attached: [...attached] });
+        const m = await json(req); if (m === undefined) return refuse(res, 400, 'E_SCHEMA', 'the body is JSON: {"session": "<id>"}');
+        if (!SESSION_ID.test(String(m.session ?? ''))) return refuse(res, 400, 'E_SCHEMA', 'attach names a session id');
+        who.attached.add(m.session); editorLog({ event: 'attached', session: m.session });
+        return send(res, 200, { ok: true, attached: [...who.attached], note: 'an editor permission (recorded in logs/editor.ndjson); the CLI needs none' });
       }
       if (url.pathname === '/api/invoke' && req.method === 'POST') {
-        let msg; try { msg = JSON.parse(await body(req) || '{}'); } catch { return refuse(res, 400, 'E_SCHEMA', 'the body is JSON: {"id": "<command>", "input": {…}}'); }
+        const msg = await json(req); if (msg === undefined || !msg || typeof msg !== 'object') return refuse(res, 400, 'E_SCHEMA', 'the body is JSON: {"id": "<command>", "input": {…}}');
         if (typeof msg.id !== 'string' || !/^[a-z][a-z0-9_.]*$/.test(msg.id)) return refuse(res, 400, 'E_SCHEMA', 'id names a registry command');
-        const t0 = Date.now(); const { status, env } = await invoke(msg.id, msg.input ?? {});
-        log({ at: new Date().toISOString(), command: msg.id, input: msg.input ?? {}, via: 'editor', ok: !!env.ok, ...(env.ok ? {} : { code: env.error?.code }), wall_ms: Date.now() - t0 });
-        return send(res, status, { ...env, cli: cliFor(msg.id, msg.input) });
+        const { status, env, cli } = await invoke(msg.id, msg.input ?? {});
+        return send(res, status, { ...env, cli });
       }
       if (url.pathname === '/api/frame' && req.method === 'GET') {
-        const session = url.searchParams.get('session') ?? ''; const { env } = await invoke('capture.frame', { session });
-        if (!env.ok) return send(res, 409, env);
-        const rel = env.result.path; const file = path.isAbsolute(rel) ? rel : path.join(home, 'runs', session, rel);
-        if (!path.resolve(file).startsWith(path.resolve(home) + path.sep) || !fs.existsSync(file)) return refuse(res, 404, 'E_PATH', 'the frame file is not in this Studio home');
-        res.writeHead(200, { 'Content-Type': 'image/png', 'X-Studio-Tick': String(env.result.tick ?? ''), ...SECURITY }); return res.end(fs.readFileSync(file));
+        // capture.frame like any call (policy, log, CLI); the picture read confined to the session's run, no link
+        // followed, and checked against the hash the runtime reported
+        const session = url.searchParams.get('session') ?? ''; const { status, env, cli } = await invoke('capture.frame', { session });
+        if (!env.ok) return send(res, status === 200 ? 200 : status, { ...env, cli });
+        let o; try { o = openConfined(path.join(home, 'runs', session), env.result.path); } catch (e) { return send(res, 200, { ok: false, command: 'capture.frame', error: { code: 'E_PATH', message: `the frame is not a file of this session's run: ${e.message}` }, cli }); }
+        let buf; try { buf = Buffer.alloc(o.size); fs.readSync(o.fd, buf, 0, o.size, 0); } finally { fs.closeSync(o.fd); }
+        const sha = crypto.createHash('sha256').update(buf).digest('hex');
+        if (env.result.sha256 && sha !== env.result.sha256) return send(res, 200, { ok: false, command: 'capture.frame', error: { code: 'E_CHECK_FAILED', message: 'the frame file does not hash to what the runtime reported', details: { expected: env.result.sha256, actual: sha } }, cli });
+        return send(res, 200, buf, 'image/png', { 'X-Studio-Tick': String(env.result.tick ?? ''), 'X-Studio-CLI': encodeURIComponent(cli) });
       }
       return refuse(res, 404, 'E_PATH', 'not found');
-    } catch (e) { return refuse(res, 500, 'E_INTERNAL', String(e.message ?? e)); }
+    } catch (e) {
+      if (e instanceof TooLarge) { res.writeHead(413, { 'Content-Type': 'application/json; charset=utf-8', Connection: 'close', ...SECURITY }); return res.end(JSON.stringify({ ok: false, error: { code: 'E_SCHEMA', message: `the request is larger than ${MAX_BODY} bytes` } })); }
+      return refuse(res, 500, 'E_INTERNAL', String(e.message ?? e));
+    }
   });
   await new Promise((ok) => server.listen(port, '127.0.0.1', ok));
   actualPort = server.address().port;
-  return { url: `http://127.0.0.1:${actualPort}/#token=${token}`, port: actualPort, token, mode, classes: [...classes], close: () => new Promise((ok) => server.close(ok)), owned, attached };
+  editorLog({ event: 'started', mode, allow, port: actualPort });
+  if (allow.some((c) => !DEFAULT_CEILING.includes(c))) appendGrantLog(home, { at: new Date().toISOString(), command: 'editor.start', allow: allow.filter((c) => !DEFAULT_CEILING.includes(c)), via: 'editor', pid: process.pid });
+  return { url: `http://127.0.0.1:${actualPort}/#token=${token}`, port: actualPort, token, mode, classes: [...who.classes], close: () => new Promise((ok) => server.close(ok)), who };
 }

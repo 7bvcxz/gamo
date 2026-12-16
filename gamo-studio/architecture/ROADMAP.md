@@ -40,10 +40,10 @@ Phases: **A** design · **B** foundation (workspace, registry, gateway, CLI, SDK
 | 18 | [#214](https://github.com/7bvcxz/gamo/issues/214) | Scenario Lab - Fixtures, Legal Input and Reproducible Runs | F | 09, 11–14, 17 | closed (2026-12-15; delta-2 met after listed corrections at `72bad0fa`, lows stated in `e65f07e8`; pushed `187896ce`) |
 | 19 | [#215](https://github.com/7bvcxz/gamo/issues/215) | Time Scale Equivalence Lab and Accelerated Test Matrix | F | 08–14, 18 | closed (2026-12-16; review and delta met after listed corrections, all applied; pushed `b7e3b6e5`) |
 | 20 | [#216](https://github.com/7bvcxz/gamo/issues/216) | AI Development Team, Independent QA Roles and Orchestration | F | 02, 04–06, 14, 18–19 | open (built `753fbae2`; the acceptance run with an independent QA agent in progress) |
-| 21 | [#217](https://github.com/7bvcxz/gamo/issues/217) | Quality Gate, Regression, Performance, Audio and Defect Lifecycle | F | 14, 16, 18–20 | open |
-| 22 | [#218](https://github.com/7bvcxz/gamo/issues/218) | Gameplay QA, Autonomous Legal Play and Balance Studio | F | 17–21 | open |
-| 23 | [#219](https://github.com/7bvcxz/gamo/issues/219) | Web Editor Shell - Command Parity and Actual Runtime Preview | G | 05–07, 11, 14, 17–18, 21 | open |
-| 24 | [#220](https://github.com/7bvcxz/gamo/issues/220) | Editor Modules - Assets, Animation, World, Tools, Balance, Audio and FX | G | 15–18, 22–23 | open |
+| 21 | [#217](https://github.com/7bvcxz/gamo/issues/217) | Quality Gate, Regression, Performance, Audio and Defect Lifecycle | F | 14, 16, 18–20 | open (built `76072ca6`; acceptance met; review met after corrections, applied in `fbb808a4`; the corrected gate passed 18/18 again; closing with its report) |
+| 22 | [#218](https://github.com/7bvcxz/gamo/issues/218) | Gameplay QA, Autonomous Legal Play and Balance Studio | F | 17–21 | open (built `75adbc2a`; acceptance run; independent review pending) |
+| 23 | [#219](https://github.com/7bvcxz/gamo/issues/219) | Web Editor Shell - Command Parity and Actual Runtime Preview | G | 05–07, 11, 14, 17–18, 21 | open (built `2683f11d`; review not met, 12 findings corrected; re-review pending) |
+| 24 | [#220](https://github.com/7bvcxz/gamo/issues/220) | Editor Modules - Assets, Animation, World, Tools, Balance, Audio and FX | G | 15–18, 22–23 | open (in progress) |
 | 25 | [#221](https://github.com/7bvcxz/gamo/issues/221) | MCP Adapter, Automation Contracts and Agent Developer Experience | G | 04–06, 20–24 | open |
 | 26 | [#222](https://github.com/7bvcxz/gamo/issues/222) | Build, CI, Release Gates and Standalone Game Compatibility | G | 03–07, 19–21, 25 | open |
 | 27 | [#223](https://github.com/7bvcxz/gamo/issues/223) | Quadrillion Corn Pilot - Baseline, Adapter and Command Coverage | H | 00, 07–26 + Corn blockers | open |

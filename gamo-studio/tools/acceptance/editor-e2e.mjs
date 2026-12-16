@@ -2,8 +2,10 @@
 // with the CLI. Starts the gateway daemon and the editor (write mode, and a read-only one), opens the editor in Studio's
 // Chromium, and checks: a real frame of the game in the preview, step and pause from the GUI, the same state and tick
 // read by the CLI, a CLI step seen by the GUI, one command log for both, a CLI session read-only to the editor until
-// attached, a read-only editor refusing writes, the token/host/origin rules, no console error, and the offline banner
-// when the gateway stops and its recovery. Writes JSON results to the given folder.
+// attached — directly, inside a batch, as a job, or by stopping the gateway —, a read-only editor refusing writes and
+// record-changing captures, the token/host/origin rules, run and pause from the GUI seen by the CLI, every GUI action in
+// the shared log with a CLI a shell can run, markup in log lines shown as text, a phone-width layout, keyboard tabs, no
+// console error, and the offline banner when the gateway stops and its recovery. Writes JSON results to the given folder.
 // Usage: node gamo-studio/tools/acceptance/editor-e2e.mjs <out dir>
 import fs from 'node:fs';
 import os from 'node:os';
@@ -19,6 +21,8 @@ fs.mkdirSync(out, { recursive: true });
 const home = fs.mkdtempSync(path.join(process.env.GAMO_STUDIO_TEST_TMP ?? os.tmpdir(), 'gs-editor-home-'));
 const env = { ...process.env, GAMO_STUDIO_HOME: home };
 const cli = (id, input = {}) => { const r = spawnSync(process.execPath, [path.join(STUDIO, 'bin', 'gstudio'), id, '--json', JSON.stringify(input), '--ndjson'], { encoding: 'utf8', env, timeout: 600000 }); return JSON.parse(r.stdout.trim().split('\n').at(-1)); };
+/** A CLI line as the editor shows it, run by a shell. */
+const shell = (line) => { const r = spawnSync('sh', ['-c', `${line.replace(/^gstudio /, `${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(STUDIO, 'bin', 'gstudio'))} `)} --ndjson`], { encoding: 'utf8', env, timeout: 600000 }); return JSON.parse(r.stdout.trim().split('\n').at(-1)); };
 const checks = []; const check = (name, ok, detail = null) => { checks.push({ name, ok: !!ok, detail }); process.stdout.write(`${ok ? 'PASS' : 'FAIL'} ${name}${detail && !ok ? ` — ${JSON.stringify(detail).slice(0, 300)}` : ''}\n`); };
 const raw = (port, p, headers = {}, method = 'GET', body = null) => new Promise((ok) => { const r = http.request({ host: '127.0.0.1', port, path: p, method, headers, agent: false }, (res) => { let d = ''; res.on('data', (c) => { d += c; }); res.on('end', () => ok({ status: res.statusCode, body: d })); }); r.on('error', (e) => ok({ status: 0, body: JSON.stringify({ error: { code: 'NET', message: e.message } }) })); if (body) r.write(body); r.end(); });
 /** The editor as a user runs it: its own process (gstudio-editor), its URL and token on its first line. */
@@ -38,7 +42,9 @@ try {
   check('a wrong token: 401', (await raw(ed.port, '/api/health', H('x'.repeat(48)))).status === 401);
   check('another Host (DNS rebinding): 421', (await raw(ed.port, '/api/health', { ...H(), Host: `evil.example:${ed.port}` })).status === 421);
   check('another Origin: 403', (await raw(ed.port, '/api/health', { ...H(), Origin: 'http://evil.example' })).status === 403);
-  const page0 = await raw(ed.port, '/', { Host: `127.0.0.1:${ed.port}` }); check('the app is served with a strict Content-Security-Policy and no framing', page0.status === 200);
+  check('Origin null: 403', (await raw(ed.port, '/api/health', { ...H(), Origin: 'null' })).status === 403);
+  const page0 = await new Promise((ok) => http.get({ host: '127.0.0.1', port: ed.port, path: '/', headers: { Host: `127.0.0.1:${ed.port}` }, agent: false }, (res) => { res.resume(); res.on('end', () => ok(res.headers)); }));
+  check('the app is served with a strict Content-Security-Policy and no framing', /default-src 'none'/.test(page0['content-security-policy']) && /frame-ancestors 'none'/.test(page0['content-security-policy']) && page0['x-frame-options'] === 'DENY', page0);
   // ---- the GUI
   browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
@@ -47,7 +53,7 @@ try {
   await page.waitForFunction(() => document.getElementById('status').textContent === 'ready', null, { timeout: 60000 });
   check('the editor loads: commands, gateway, projects', (await page.$$eval('#project option', (o) => o.map((x) => x.value))).includes(REF));
   check('the URL token is moved out of the address bar', !(await page.evaluate(() => location.href)).includes('token='));
-  await page.selectOption('#project', REF); await page.selectOption('#runtime', 'native-rendered');
+  await page.selectOption('#project', REF); await page.selectOption('#runtime', 'native-rendered'); await page.selectOption('#clockmode', 'engine-fixed-step');
   await page.click('#start');
   await page.waitForFunction(() => /session-/.test(document.getElementById('session-label').textContent), null, { timeout: 300000 });
   const sid = (await page.textContent('#session-label')).replace(/^.*— /, '').trim(); started.push(sid);
@@ -68,10 +74,25 @@ try {
   check('a CLI step is accepted (the session is shared)', cli('time.advance', { session: sid, ticks: 5 }).ok);
   await page.click('#refresh'); await page.waitForFunction((t) => document.getElementById('tick').textContent === `tick ${t}`, tick0 + 15, { timeout: 30000 });
   check('the GUI sees the CLI\'s step', true);
-  await page.click('#pause'); check('pause from the GUI answers', !(await page.textContent('#status')).includes('E_'), await page.textContent('#status'));
+  // run and pause from the GUI, seen by the CLI
+  await page.click('#resume'); await page.waitForFunction(() => /time\.resume: ok/.test(document.getElementById('status').textContent), null, { timeout: 30000 });
+  const q0 = Number(cli('time.state', { session: sid }).result.tick); await new Promise((r) => setTimeout(r, 1500)); const q1 = cli('time.state', { session: sid }).result;
+  check('Resume from the GUI runs the game (the CLI sees the ticks go)', q1.paused === false && Number(q1.tick) > q0, { q0, q1: { tick: q1.tick, paused: q1.paused } });
+  await page.click('#pause'); await page.waitForFunction(() => /time\.pause: ok/.test(document.getElementById('status').textContent), null, { timeout: 30000 });
+  const p0 = cli('time.state', { session: sid }).result; await new Promise((r) => setTimeout(r, 1000)); const p1 = cli('time.state', { session: sid }).result;
+  check('Pause from the GUI stops it (the CLI sees it paused, the tick still)', p0.paused === true && p1.tick === p0.tick, { p0: p0.tick, p1: p1.tick, paused: p0.paused });
+  // the shown CLI, run by a shell, does what the GUI did
+  await page.fill('#stepn', '4'); await page.click('#step'); await page.waitForFunction(() => /time\.advance: ok/.test(document.getElementById('status').textContent), null, { timeout: 30000 });
+  const shown = await page.textContent('#cli'); const before = Number(cli('time.state', { session: sid }).result.tick); const viaShell = shell(shown);
+  check('the CLI the GUI shows, run by a shell, advances the same session the same way', viaShell.ok && Number(viaShell.result.tick) === before + 4, { shown, before, after: viaShell.result?.tick });
+  // the preview's capture is a logged command with its CLI
+  await page.click('#capture'); await page.waitForFunction(() => /capture\.frame: tick/.test(document.getElementById('status').textContent), null, { timeout: 60000 });
+  check('Capture shows its CLI', /^gstudio capture\.frame --json /.test(await page.textContent('#cli')), await page.textContent('#cli'));
   // one command log
-  const log = (await raw(ed.port, '/api/log?n=200', H())).body; const lines = JSON.parse(log).lines;
-  check('one command log: the GUI\'s and the CLI\'s commands side by side', lines.some((l) => l.via === 'editor' && l.command === 'time.advance') && lines.some((l) => l.via === undefined && l.command === 'time.advance'), lines.slice(-6));
+  const log = (await raw(ed.port, '/api/log?n=400', H())).body; const lines = JSON.parse(log).lines;
+  const ed1 = new Set(lines.filter((l) => l.via === 'editor').map((l) => l.command));
+  check('one command log: every GUI action (start, step, resume, pause, capture, read) beside the CLI\'s, in the CLI\'s line shape', ['session.start', 'time.advance', 'time.resume', 'time.pause', 'capture.frame', 'state.get'].every((c) => ed1.has(c)) && lines.some((l) => l.via === undefined && l.command === 'time.advance')
+    && lines.filter((l) => l.via === 'editor').every((l) => l.registry_version && 'request_id' in l && 'result_ids' in l), { editor: [...ed1], last: lines.slice(-3) });
   // a CLI session is read-only to the editor until attached
   const other = cli('session.start', { project: REF, mode: 'step', include_dirty: true }); started.push(other.result?.session);
   const w1 = JSON.parse((await raw(ed.port, '/api/invoke', { ...H(), 'Content-Type': 'application/json' }, 'POST', JSON.stringify({ id: 'time.advance', input: { session: other.result.session, ticks: 1 } }))).body);
@@ -81,6 +102,16 @@ try {
   await raw(ed.port, '/api/attach', { ...H(), 'Content-Type': 'application/json' }, 'POST', JSON.stringify({ session: other.result.session }));
   const w2 = JSON.parse((await raw(ed.port, '/api/invoke', { ...H(), 'Content-Type': 'application/json' }, 'POST', JSON.stringify({ id: 'time.advance', input: { session: other.result.session, ticks: 1 } }))).body);
   check('attached on purpose (logged), it can', w2.ok === true, w2.error);
+  // the same write by other routes: inside a batch, as a job, by stopping the gateway
+  const third = cli('session.start', { project: REF, mode: 'step', include_dirty: true }); started.push(third.result?.session); const T = third.result.session;
+  const inv = async (port, h, id, input) => JSON.parse((await raw(port, '/api/invoke', h, 'POST', JSON.stringify({ id, input }))).body);
+  const WH = { ...H(), 'Content-Type': 'application/json' };
+  const b1 = await inv(ed.port, WH, 'batch.run', { steps: [{ command: 'time.advance', input: { session: T, ticks: 7 } }] });
+  const j1 = await inv(ed.port, WH, 'job.submit', { command: 'time.advance', input: { session: T, ticks: 3 } });
+  const d1 = await inv(ed.port, WH, 'daemon.stop', {});
+  check('another\'s session cannot be written inside a batch, as a job, or by stopping the gateway', [b1, j1, d1].every((x) => x.error?.code === 'E_PERMISSION') && cli('time.state', { session: T }).result.tick === '0', [b1.error, j1.error, d1.error]);
+  const b2 = await inv(ed.port, WH, 'batch.run', { steps: [{ command: 'time.advance', input: { session: sid, ticks: 2 } }, { command: 'state.get', input: { session: T } }] });
+  check('a batch on its own session (reading another) runs', b2.ok === true, b2.error);
   // a read-only editor
   const RH = { 'X-Studio-Token': ro.token, Host: `127.0.0.1:${ro.port}`, 'Content-Type': 'application/json' };
   const ro1 = JSON.parse((await raw(ro.port, '/api/invoke', RH, 'POST', JSON.stringify({ id: 'time.advance', input: { session: sid, ticks: 1 } }))).body);
@@ -89,9 +120,32 @@ try {
   check('and reads', ro2.ok === true);
   const ro3 = JSON.parse((await raw(ro.port, '/api/invoke', RH, 'POST', JSON.stringify({ id: 'content.apply', input: { project: REF, changes: [], expected_revision: 'a'.repeat(64) } }))).body);
   check('an authoring command is refused unless allowed at start', ro3.error?.code === 'E_PERMISSION');
+  cli('snapshot.save', { session: sid, name: 'cli-checkpoint' });
+  const ro4 = JSON.parse((await raw(ro.port, '/api/invoke', RH, 'POST', JSON.stringify({ id: 'snapshot.save', input: { session: sid, name: 'cli-checkpoint', overwrite: true } }))).body);
+  const ro5 = JSON.parse((await raw(ro.port, '/api/invoke', RH, 'POST', JSON.stringify({ id: 'replay.record.start', input: { session: sid } }))).body);
+  const ro6 = JSON.parse((await raw(ro.port, '/api/invoke', RH, 'POST', JSON.stringify({ id: 'capture.frame', input: { session: sid } }))).body);
+  check('a read-only editor refuses record-changing captures (a checkpoint overwrite, a recorder) but observes', ro4.error?.code === 'E_PERMISSION' && ro5.error?.code === 'E_PERMISSION' && ro6.ok === true, [ro4.error, ro5.error, ro6.error]);
   // an unsupported capability is said, not hidden: pixels of a headless session
   const hl = JSON.parse((await raw(ed.port, `/api/frame?session=${other.result.session}`, H())).body);
   check('an unsupported capability is answered as such (a headless session has no pixels)', hl.error?.code === 'E_UNSUPPORTED', hl.error);
+  // markup in a log line (the CLI logs an unknown id as typed) is shown as text
+  spawnSync(process.execPath, [path.join(STUDIO, 'bin', 'gstudio'), '<a href=https://example.invalid/ id=pwnlink>re-enter your token</a>'], { env, encoding: 'utf8' });
+  await page.click('#tab-log'); await page.click('#reload-log'); await page.waitForFunction(() => document.getElementById('log').children.length > 0, null, { timeout: 30000 });
+  check('markup in the command log is text, not elements', !(await page.$('#pwnlink')) && /<a href=https:\/\/example\.invalid/.test(await page.textContent('#log')));
+  check('the log view shows the shell command that reads the same file', /^tail -n 80 /.test(await page.textContent('#cli')));
+  // keyboard tabs
+  await page.focus('#tab-log'); await page.keyboard.press('ArrowRight');
+  check('tabs move with the arrow keys', (await page.getAttribute('#tab-events', 'aria-selected')) === 'true' && !(await page.isHidden('#pane-events')));
+  // a read-only editor's page disables what it may not do
+  const rop = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage(); await rop.goto(ro.url);
+  await rop.waitForFunction(() => document.getElementById('status').textContent === 'ready', null, { timeout: 60000 });
+  check('in a read-only editor the write buttons are disabled with the reason (Stop, Step, Start)', await rop.isDisabled('#step') && await rop.isDisabled('#start') && (await rop.$$eval('#sessions button[data-command="session.stop"]', (b) => b.length > 0 && b.every((x) => x.disabled))));
+  await rop.close();
+  // a phone-width page is one column, nothing wider than the screen
+  const ph = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true })).newPage(); await ph.goto(ed.url.replace(/#token=.*/, '') + `#token=${ed.token}`);
+  await ph.waitForFunction(() => document.getElementById('status').textContent === 'ready', null, { timeout: 60000 });
+  const pw = await ph.evaluate(() => document.documentElement.scrollWidth); await ph.screenshot({ path: path.join(out, 'phone.png'), fullPage: true }); await ph.close();
+  check('at 390 px the page is no wider than the screen', pw <= 391, pw);
   // offline and recovery
   cli('daemon.stop');
   await page.waitForFunction(() => !document.getElementById('offline').hidden, null, { timeout: 30000 });
