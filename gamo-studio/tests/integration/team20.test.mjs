@@ -4,7 +4,8 @@
 // independent review that finds a defect, the author's fix on a new commit, a verification by the author refused, the
 // fix verified with an assignment and re-reviewed on the new commit, the gate passing only then; trivial checked against
 // the commit; the author cannot reject a blocker; concurrent records keep every update; escalation; one run per commit
-// unless superseded. Run: node --test tests/integration/team20.test.mjs
+// unless superseded; a trivial run of a failing commit's docs-only child refused. Every commit is a fixed one of the
+// history, never HEAD (delta-3 R-4). Run: node --test tests/integration/team20.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -12,7 +13,6 @@ import path from 'node:path';
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
 import { tmp } from '../helpers/tmp.mjs';
 import { STUDIO_ROOT, REPO_ROOT } from '../../src/core/paths.mjs';
-import { loadPolicy, trivialProblems } from '../../src/core/team.mjs';
 
 const home = tmp('gs-team20-');
 const CLI = path.join(STUDIO_ROOT, 'bin', 'gstudio');
@@ -22,12 +22,15 @@ const cli = (cmd, input, h = home) => parse(spawnSync(process.execPath, argv(cmd
 const cliAsync = (cmd, input, h = home) => new Promise((resolve) => { const p = spawn(process.execPath, argv(cmd, input), { env: { ...process.env, GAMO_STUDIO_HOME: h } }); let out = ''; p.stdout.on('data', (d) => { out += d; }); p.on('close', () => resolve(parse(out))); });
 const ok = (e) => { assert.equal(e.ok, true, JSON.stringify(e.error)); return e.result; };
 const git = (...a) => execFileSync('git', ['-C', REPO_ROOT, ...a], { encoding: 'utf8' }).trim();
-const [c2, c1, c0] = git('log', '--format=%H', '-3').split('\n');
-// a fixed code commit of the history (Step 20's own implementation: Studio code, the gateway): what "a code commit" means
-// does not depend on whatever HEAD~1 happens to be (delta review NEW-11)
-const CODE = git('rev-parse', '753fbae2');
-// the latest commit that changed the SDK runner: time-qa is selected for it by its files alone (N08)
-const SDK = git('log', '-1', '--format=%H', '--', 'gamo-studio/sdk/godot/studio/runner.gd');
+// fixed commits of the history, so that nothing here depends on what HEAD is (delta review NEW-11, delta-3 R-4): c0 the
+// commit Step 20 branched from (a Pages rebuild), c1 Step 20's implementation (Studio code, the gateway), c2 the
+// acceptance record on top of it. A fix moves a run from c1 to c2.
+const [c0, c1, c2] = ['b7e3b6e5', '753fbae2', '4ef37b16'].map((c) => git('rev-parse', `${c}^{commit}`));
+const CODE = c1;
+// a docs-only commit (Progress and popcorn-glory's PROGRESS) whose parent is a code commit (popcorn-glory Step 32)
+const DOCS = git('rev-parse', 'cc84ff05c34a0642c7ff1e5626d3f68a5d045c71^{commit}'); const DOCS_PARENT = git('rev-parse', `${DOCS}^`);
+// a commit that changed the SDK runner (the latest before Step 20): time-qa is selected for it by its files alone (N08)
+const SDK = git('rev-parse', 'd84daacfaebaa69bd5f258bd212ddfc7ae86838c^{commit}');
 const author = { kind: 'agent', id: 'builder-session', context: 'ctx-builder' };
 const qa = { kind: 'agent', id: 'qa-agent', context: 'ctx-qa', launched_by: 'the test', label: 'separate context, same model family' };
 const as = (role) => ({ ...qa, id: `${role}-agent`, context: `ctx-${role}` });
@@ -74,9 +77,10 @@ test('T-TEAM-FLOW: a run from selection to a passing gate through the CLI — se
   assert.match(cli('team.defect.update', { run: run.run, defect: 'D1', status: 'verified', by: qa, commit: c1, assignment: pk2.assignment, evidence: 'checked' }).error.message, /commit under review/);
   ok(cli('team.defect.update', { run: run.run, defect: 'D1', status: 'verified', by: qa, commit: c2, assignment: pk2.assignment, evidence: 'the scenario now gives 1 dash' }));
   assert.match(cli('team.review.record', { run: run.run, role: 'gameplay-qa', assignment: pk2.assignment, reviewer: qa, commit: c2, verdict: 'pass', commands_run: ['gstudio scenario.run'] }).error.message, /already answered/, 'the verification spent the token (NEW-9)');
-  // every selected independent role passes the new commit: the gate passes, and not before
+  // every independent role the run now has (the new build re-selects: a role once needed stays needed) passes the new
+  // commit: the gate passes, and not before
   let gate;
-  const indep = run.roles.filter((r) => r.independent).map((r) => r.role);
+  const indep = ok(cli('team.gate', { run: run.run })).roles.filter((r) => r.independent).map((r) => r.role);
   for (const role of indep) {
     const p = ok(cli('team.packet', { run: run.run, role })).packet;
     gate = ok(cli('team.review.record', { run: run.run, role, assignment: p.assignment, reviewer: as(role), commit: c2, verdict: 'pass', commands_run: ['gstudio scenario.run --id completion'] })).gate;
@@ -89,26 +93,16 @@ test('T-TEAM-FLOW: a run from selection to a passing gate through the CLI — se
   ok(cli('team.run.start', { task: task('Again, after a pass'), change: { commit: c2, kinds: ['code'], risk: 'medium' }, author }));
 });
 
-/** A commit of the repository whose own files are all prose a trivial change may touch, by the policy. */
-function docsOnlyCommit() {
-  const policy = loadPolicy();
-  for (const h of git('log', '--format=%H', '-400', '--no-merges').split('\n')) {
-    const files = git('diff', '--name-only', '--no-renames', `${h}^`, h).split('\n').filter(Boolean);
-    if (files.length && !trivialProblems({ kinds: ['docs'], risk: 'low' }, files, policy).length) return { commit: h, files };
-  }
-  return null;
-}
-
-test('T-TEAM-TRIVIAL-ROLES (review H-1): trivial is checked against the commit — a docs-only commit passes with no role; a code commit called trivial is refused; the roles are listed through the CLI', (t) => {
+test('T-TEAM-TRIVIAL-ROLES (review H-1): trivial is checked against the commit — a docs-only commit passes with no role; a code commit called trivial is refused; the roles are listed through the CLI', () => {
   const h = tmp('gs-team20-trivial-');
-  const docs = docsOnlyCommit(); if (!docs) { t.skip('no docs-only commit in the last 400'); return; }
+  const docs = { commit: DOCS, files: git('diff', '--name-only', '--no-renames', DOCS_PARENT, DOCS).split('\n').filter(Boolean) };
   const run = ok(cli('team.run.start', { task: { title: 'A typo', requirements: 'Fix a typo in a document.' }, change: { commit: docs.commit, paths: docs.files, kinds: ['docs'], trivial: true }, author }, h));
   assert.deepEqual([run.trivial, run.roles, run.gate.state], [true, [], 'pass']);
   // the author calls a code commit (Step 20's implementation) trivial: refused, with the files that say otherwise
   const lie = cli('team.run.start', { task: { title: 'A typo', requirements: 'Fix a typo in a document.' }, change: { commit: CODE, paths: ['README.md'], kinds: ['docs'], trivial: true }, author }, h);
   assert.equal(lie.ok, false); assert.equal(lie.error.code, 'E_SCHEMA'); assert.match(lie.error.message, /not a trivial change/);
   // nor by naming a base (delta NEW-1): a base is an ancestor, and trivial takes none
-  const docsChild = git('rev-list', '--ancestry-path', `${CODE}..HEAD`).split('\n').at(-1);
+  const docsChild = c2;   // a later commit than CODE
   assert.match(cli('team.run.start', { task: task('Base'), change: { commit: CODE, base: docsChild, kinds: ['docs'], trivial: true }, author }, h).error.message, /not an earlier commit/);
   assert.match(cli('team.run.start', { task: task('Base'), change: { commit: CODE, base: git('rev-parse', `${CODE}^`), kinds: ['docs'], trivial: true }, author }, h).error.message, /base is not taken with trivial/);
   // honestly declared as README only, the commit's files still select the roles and raise the risk (N08)
@@ -183,15 +177,18 @@ test('T-TEAM-ESCALATE (review M-3): an escalation decision by the role\'s escala
   assert.match(cli('team.run.start', { task: task('Twice'), change: { commit: c0, kinds: ['code'], risk: 'medium' }, author, supersedes: run.run }, h).error.message, /already superseded/, 'superseded once (N06)');
   assert.deepEqual(next.carried, ['E2'], 'the open blocker comes along'); assert.equal(next.gate.state, 'fail');
   assert.equal(ok(cli('team.runs', { commit: c0 }, h)).runs.find((r) => r.run === run.run).superseded_by, next.run);
-  // budget: three attempts, then one more only by decision
+  // budget: three attempts per role over the run and the run it superseded (two were spent there: delta-3 R-7), then
+  // one more only by decision
+  assert.equal(ok(cli('team.gate', { run: next.run }, h)).carried_attempts['gameplay-qa'], 2);
   const g2 = (n) => cli('team.review.record', { run: next.run, role: 'gameplay-qa', assignment: ok(cli('team.packet', { run: next.run, role: 'gameplay-qa' }, h)).packet.assignment, reviewer: as('gameplay-qa'), commit: c0, verdict: 'blocked', commands_run: [`attempt ${n}`] }, h);
-  for (const n of [1, 2, 3]) ok(g2(n));
+  ok(g2(3));
   assert.match(g2(4).error.message, /attempts/);
   ok(cli('team.escalate', { run: next.run, role: 'gameplay-qa', by: td, as_role: 'designer', decision: 'extra_attempt', reason: 'the host was overloaded; one quiet attempt is allowed' }, h));
   ok(g2(4));
-  // at most two granted attempts (NEW-10): a third grant is recorded but gives none
-  for (const k of [1, 2]) ok(cli('team.escalate', { run: next.run, role: 'gameplay-qa', by: td, as_role: 'designer', decision: 'extra_attempt', reason: `asking again, grant number ${k + 1} of the run` }, h));
-  ok(g2(5)); assert.match(g2(6).error.message, /attempts/);
+  // at most two granted attempts (NEW-10): a third grant could change nothing, so it is refused, not recorded (delta-3 R-10)
+  ok(cli('team.escalate', { run: next.run, role: 'gameplay-qa', by: td, as_role: 'designer', decision: 'extra_attempt', reason: 'asking again, grant number 2 of the run' }, h));
+  assert.match(cli('team.escalate', { run: next.run, role: 'gameplay-qa', by: td, as_role: 'designer', decision: 'extra_attempt', reason: 'asking again, grant number 3 of the run' }, h).error.message, /change nothing/);
+  ok(g2(5)); assert.match(g2(6).error.message, /last verdict stands/);
 });
 
 test('T-TEAM-SUPERSEDE (N05): a superseded run no longer holds its commit — once the run that superseded it passes, a new run of the commit may start', () => {
@@ -202,4 +199,13 @@ test('T-TEAM-SUPERSEDE (N05): a superseded run no longer holds its commit — on
   for (const r of b.roles.filter((x) => x.independent)) ok(cli('team.review.record', { run: b.run, role: r.role, assignment: ok(cli('team.packet', { run: b.run, role: r.role }, h)).packet.assignment, reviewer: as(r.role), commit: c0, verdict: 'pass', commands_run: ['gstudio scenario.run'] }, h));
   assert.equal(ok(cli('team.gate', { run: b.run }, h)).gate.state, 'pass');
   ok(cli('team.run.start', { task: task('Third'), change: { commit: c0, kinds: ['code'], risk: 'medium' }, author }, h));
+});
+
+test('T-TEAM-TRIVIAL-ANCESTRY (delta-3 R-1): a trivial run of a failing commit\'s docs-only child is refused — the build that holds the failing change is reviewed, not passed on its own diff', () => {
+  const h = tmp('gs-team20-anc-');
+  const fail = ok(cli('team.run.start', { task: task('The parent'), change: { commit: DOCS_PARENT, kinds: ['code'], risk: 'medium' }, author }, h));
+  ok(cli('team.review.record', { run: fail.run, role: 'functional-qa', assignment: ok(cli('team.packet', { run: fail.run, role: 'functional-qa' }, h)).packet.assignment, reviewer: as('functional-qa'), commit: DOCS_PARENT, verdict: 'fail', commands_run: ['gstudio scenario.run'], findings: [{ ...FINDING, id: 'B1', severity: 'blocker' }] }, h));
+  const child = cli('team.run.start', { task: { title: 'Progress', requirements: 'Record the step in the progress logs.' }, change: { commit: DOCS, kinds: ['docs'], trivial: true }, author }, h);
+  assert.equal(child.ok, false, JSON.stringify(child.result)); assert.equal(child.error.code, 'E_SCHEMA'); assert.match(child.error.message, new RegExp(`${DOCS_PARENT.slice(0, 8)}.*unfinished run \\(${fail.run}\\)`));
+  assert.deepEqual(ok(cli('team.runs', { commit: DOCS }, h)).runs, [], 'no run of the child was opened');
 });

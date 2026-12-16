@@ -82,10 +82,13 @@ test('T-TEAM-REVIEW: a review is refused when the author reviews its own work fo
 });
 
 test('T-TEAM-TRIVIAL-CHECKED (review H-1, M-2): trivial is checked against the commit\'s own files, never taken from the author; the files a commit really changes raise the risk', () => {
-  assert.deepEqual(trivialProblems({ kinds: ['docs'], risk: 'low' }, ['qa-docs/01-overview.md', 'motorio/README.md'], policy), []);
+  assert.deepEqual(trivialProblems({ kinds: ['docs'], risk: 'low' }, ['qa-docs/01-overview.md', 'motorio/PROGRESS.md', 'windup/evidence/step12/report.md'], policy), []);
+  // agent and instruction files, dot-folders, READMEs, and .md files code reads as data are never trivial, whatever their case (delta-3 R-8)
+  for (const p of ['gunslinger/GOAL.md', 'CLAUDE.local.md', 'AGENTS.override.md', 'Agents.md', 'GEMINI.md', '.github/copilot-instructions.md', 'motorio/.claude/notes.md', 'quadrillion-corn/assets/audio/CREDITS.md', 'motorio/README.md', 'server/README.md', 'popcorn-glory/tests/player_report.md', 'momonium/experiments/DECISION.md'])
+    assert.deepEqual(trivialProblems({ kinds: ['docs'], risk: 'low' }, [p], policy).map((x) => x.code), ['not_prose'], p);
   assert.deepEqual(trivialProblems({ kinds: ['docs'] }, ['gamo-studio/src/core/team.mjs'], policy).map((p) => p.code), ['not_prose'], 'code is not prose, whatever the author says');
   assert.deepEqual(trivialProblems({ kinds: ['docs'] }, ['gamo-studio/architecture/CLOCK_CONTRACT.md'], policy).map((p) => p.code), ['not_prose'], 'a normative document states rules');
-  assert.deepEqual(trivialProblems({ kinds: ['code', 'clock'], risk: 'high' }, ['README.md'], policy).map((p) => p.code), ['not_docs', 'risk']);
+  assert.deepEqual(trivialProblems({ kinds: ['code', 'clock'], risk: 'high' }, ['Progress.md'], policy).map((p) => p.code), ['not_docs', 'risk']);
   assert.deepEqual(trivialProblems({ kinds: ['docs'] }, [], policy).map((p) => p.code), ['no_diff']);
   assert.deepEqual(impliedRisk('low', ['gamo-studio/sdk/godot/studio/runner.gd'], policy).risk, 'high', 'the runner is high risk whatever was declared');
   assert.deepEqual(impliedRisk('medium', ['motorio/x.gd', 'windup/y.gd'], policy, ['motorio', 'windup']).risk, 'high', 'two games');

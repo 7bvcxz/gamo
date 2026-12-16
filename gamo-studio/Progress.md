@@ -181,7 +181,28 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
   lock around starts; tokens spent by verification; the owner a person; bounded grants; an upheld defect stays.
   Verified: unit team20 6/6, integration 4/4; mutations `step20/delta2-mutations.txt` (the re-reviewer's own N01–N18
   re-applied, plus D01–D14).
-- Next: a second delta review, the regression, push, report.
+- Delta-2 re-review (of `ff541526`, `step20-delta2/DELTA2.md`): **not met** — R-1 (high) a trivial run of a failing
+  commit's docs-only child passed the build holding the failure; R-2 an amend, a tampered or deleted record, or
+  `build.update` gave a failing commit a clean run; R-3 the journal was not written atomically with the record (honest
+  reads refused as tampering, a second run started, a torn line bricked a run); R-4 T-TEAM-FLOW failed at its own
+  commit (it depended on HEAD; delta-2's "integration 4/4" was stale: the file had five tests and FLOW failed); R-5
+  every read parsed the whole journal (27 s at 2,000 runs); lows R-6–R-10. Delta-3 corrects all of it
+  (`REVIEW_STEP20.md`, third table):
+  - a trivial pass vouches only for its own diff: refused while an ancestor has an unfinished run no passed review
+    covers (commit or tree, merged branches included); a trivial run moved onto such a build loses trivial;
+  - unfinished means not readable too: the same commit, the same tree and the same patch all count, a damaged or
+    deleted record blocks the commits the journal gives it, `build.update` cannot move a run onto a commit under review,
+    and starts and moves share one lock;
+  - `src/features/team/store.mjs`: temporary file, journal line, rename; a reader that finds the journal ahead reads
+    again under the run's lock; a dead writer's write is completed; a torn line is terminated and skipped; the journal
+    is indexed once per change of the file;
+  - legacy records never pass and are never stamped (only superseded); supersede carries roles, attempts and grants;
+    inert decisions refused; `trivial_never` by category, ignoring case; tests pinned to fixed commits.
+  Verified: unit 200/200 (team20 6/6, team20d3 8/8), team integration 6/6; at 2,000 runs `team.run.start` 0.28–0.42 s
+  and `team.runs` 0.14 s through the CLI; the reviewer's race scripts at a 30,000-line journal: 96/96 reads ok, 48/48
+  starts refused, one run; `build.update` against `run.start` 6/6 one run; mutations M01–M31 all caught
+  (`step20/DELTA3-FIXES.md`).
+- Next: a third delta review, the regression, push, report.
 
 ## Step 11\* — Shared QA knowledge base and the GAMO Studio documentation portal (#229) — 2026-12-15
 

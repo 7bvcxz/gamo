@@ -43,17 +43,17 @@ export function roleProblems(r, file = r.id) {
 }
 
 // A glob as a regular expression: "**" then a slash is any number of folders (none too), "**" anything, "*" within a folder, "?" one character.
-const glob = (g) => {
+const glob = (g, flags = '') => {
   let re = '';
   for (let i = 0; i < g.length; i++) {
     const ch = g[i];
     if (ch === '*' && g[i + 1] === '*') { if (g[i + 2] === '/') { re += '(?:.*/)?'; i += 2; } else { re += '.*'; i += 1; } }
     else if (ch === '*') re += '[^/]*'; else if (ch === '?') re += '[^/]'; else re += ch.replace(/[.+^${}()|[\]\\]/g, '\\$&');
   }
-  return new RegExp(`^${re}$`);
+  return new RegExp(`^${re}$`, flags);
 };
 const RISK = ['low', 'medium', 'high'];
-const anyGlob = (globs, p) => (globs ?? []).some((g) => glob(g).test(p));
+const anyGlob = (globs, p, flags = '') => (globs ?? []).some((g) => glob(g, flags).test(p));
 
 /**
  * Whether a change may be called trivial (review H-1): declared as docs only at low risk, and every file the commit
@@ -67,7 +67,8 @@ export function trivialProblems(change, actualPaths, policy) {
   if (change.risk && change.risk !== 'low') out.push({ code: 'risk', detail: `declared risk ${change.risk}: a trivial change is low risk` });
   if (!actualPaths.length) out.push({ code: 'no_diff', detail: 'the commit changes no file against its base: nothing shows it is prose' });
   for (const p of actualPaths) {
-    if (!anyGlob(r.trivial_paths, p) || anyGlob(r.trivial_never, p)) out.push({ code: 'not_prose', detail: `${p} is not a file a trivial change may touch (policy risk.trivial_paths / trivial_never)` });
+    // trivial_never is matched ignoring case (`Agents.md` is `AGENTS.md`; delta-3 R-8)
+    if (!anyGlob(r.trivial_paths, p) || anyGlob(r.trivial_never, p, 'i')) out.push({ code: 'not_prose', detail: `${p} is not a file a trivial change may touch (policy risk.trivial_paths / trivial_never)` });
   }
   return out;
 }
@@ -127,9 +128,11 @@ export function reviewProblems(review, run, role, policy) {
   if (!role) return [{ code: 'unknown_role', detail: `no role ${review.role}` }];
   if (!run.roles.some((r) => r.role === role.id)) out.push({ code: 'not_selected', detail: `role ${role.id} was not selected for run ${run.id}` });
   if (role.independent && sameIdentity(review.reviewer, run.author)) out.push({ code: 'self_review', detail: 'the author cannot review its own work for an independent role (another identity and another context are required)' });
-  const attempts = (run.reviews ?? []).filter((r) => r.role === role.id).length;
-  const grants = Math.min((run.escalations ?? []).filter((e) => e.decision === 'extra_attempt' && e.role === role.id).length, policy?.budgets?.max_extra_attempts_per_role ?? 2);   // escalation may grant more, bounded (review M-3, delta NEW-10)
-  if (attempts >= (policy?.budgets?.max_attempts_per_role ?? 3) + grants) out.push({ code: 'budget', detail: `role ${role.id} has used its ${attempts} attempts: escalate to ${role.escalates_to} (team.escalate)` });
+  // attempts and grants count across a supersede chain (delta-3 R-7): a new run of the same change does not reset them
+  const attempts = (run.reviews ?? []).filter((r) => r.role === role.id).length + (run.carried_attempts?.[role.id] ?? 0);
+  const maxGrants = policy?.budgets?.max_extra_attempts_per_role ?? 2;
+  const grants = Math.min(grantsOf(run, role.id), maxGrants);   // escalation may grant more, bounded (review M-3, delta NEW-10)
+  if (attempts >= (policy?.budgets?.max_attempts_per_role ?? 3) + grants) out.push({ code: 'budget', detail: grants >= maxGrants ? `role ${role.id} has used its ${attempts} attempts, the ${maxGrants} an escalation may add included: its last verdict stands` : `role ${role.id} has used its ${attempts} attempts: escalate to ${role.escalates_to} (team.escalate)` });
   for (const f of review.findings ?? []) {
     if (!f.reproduction || !f.expected || !f.actual) out.push({ code: 'no_reproduction', detail: `finding ${f.id ?? f.title}: a defect needs a reproduction, the expected and the actual result` });
   }
@@ -140,6 +143,9 @@ export function reviewProblems(review, run, role, policy) {
   for (const id of ids) if (taken.has(id) || ids.indexOf(id) !== ids.lastIndexOf(id)) out.push({ code: 'duplicate_defect', detail: `defect id ${id} is already used in this run (review L-4)` });
   return out;
 }
+
+/** The extra attempts escalation decisions granted a role in this run and the runs it superseded (delta-3 R-7). */
+export const grantsOf = (run, role) => (run.escalations ?? []).filter((e) => e.decision === 'extra_attempt' && e.role === role).length + (run.carried_grants?.[role] ?? 0);
 
 /**
  * Whether a defect's update is allowed. The author (or a builder) marks it fixed, from open or reopened; only someone
@@ -179,8 +185,10 @@ export function defectUpdateProblems(update, run, defect = null) {
 export function gateState(run, policy) {
   const blocking = new Set((policy?.severities ?? []).filter((s) => s.blocks_gate).map((s) => s.id));
   const why = []; let failed = false;
+  // a legacy record (no checksum, never journaled) is read but never passes: nothing shows team.* wrote it (delta-3 R-6)
+  if (run.integrity === 'legacy') return { state: 'unmet', why: ['an unverified legacy record (no checksum, never journaled): it never passes; start a run that supersedes it'] };
   // trivial holds only for the commit it was checked against (delta NEW-2): a new build is examined again
-  if (run.trivial) return run.trivial_commit === run.change.build.commit ? { state: 'pass', why: ['a trivial change: no independent role was needed'] } : { state: 'unmet', why: [`trivial was checked for ${String(run.trivial_commit).slice(0, 8)}, not for the commit under review ${String(run.change.build.commit).slice(0, 8)}`] };
+  if (run.trivial) return run.trivial_commit === run.change.build.commit ? { state: 'pass', why: ['a trivial change: no independent role was needed; the pass vouches only for its own diff, not for its parent (delta-3 R-1)'] } : { state: 'unmet', why: [`trivial was checked for ${String(run.trivial_commit).slice(0, 8)}, not for the commit under review ${String(run.change.build.commit).slice(0, 8)}`] };
   const defects = run.defects ?? [];
   // a blocking defect resolves only verified, or rejected by its finder or an escalation decision (defectUpdateProblems)
   for (const d of defects.filter((x) => blocking.has(x.severity) && x.status !== 'verified' && x.status !== 'rejected')) { why.push(`defect ${d.id} (${d.severity}) is ${d.status}`); failed = true; }

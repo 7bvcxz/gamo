@@ -147,3 +147,18 @@ requirement comes from the roadmap's contract and the history only supports part
   every read-modify-write of a shared record goes through `withLock`, and a test fires the writers at once and counts
   what survived.
 
+- **2026-12-16: a pass that exempts a change from review vouches only for what it examined.** Step 20 checked a
+  trivial change against its own diff, and the delta-2 re-review passed, with no review, the build that shipped a
+  failing commit: one docs commit on top of it (R-1). The check was right about the diff and silent about everything
+  the build contained. **Rule:** say what an exemption vouches for, and refuse it while anything it does not vouch for
+  (here, an ancestor with an unfinished review) is open; treat a damaged or missing record of that review as open, not
+  as absent (R-2).
+
+- **2026-12-16: an integrity check that spans two files needs an order of writes and a reader that knows the window.**
+  Delta-2 added a journal behind each run record but wrote the record first and the journal second, with readers that
+  took no lock: honest reads were refused as tampering, a start skipped the run being written and opened a second one,
+  and a torn journal line bricked a run (R-3). **Rule:** write the evidence first (journal), then the thing it vouches
+  for (rename); a reader that sees the evidence ahead waits under the writer's lock before calling it tampering; a dead
+  writer's half-done write is completed or ignored explicitly; and a test holds a write half-done while another
+  process reads.
+

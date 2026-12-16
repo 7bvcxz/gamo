@@ -37,7 +37,10 @@ const fsError = (e, file) => (e instanceof StudioError ? e : new StudioError('E_
  * One writer per name across processes (Step 12 review M-5): an O_EXCL lock file holding the writer's token
  * (pid, time, random, the pid's start time). A lock is broken only when its writer's process is gone — the pid no
  * longer exists, or now belongs to another process (its start time differs; Step 12 delta-3) — never for its age: a slow live
- * writer is waited for (2 s), then the caller is refused (Step 12 delta-2 NEW-6). Breaking moves whatever is at
+ * writer is waited for (2 s), then the caller is refused (Step 12 delta-2 NEW-6). The one exception is a lock with no
+ * token to read (empty or garbage): that is a writer between creating the file and writing its token while it is fresh,
+ * and debris once it is five seconds old, so it is broken then (Step 20 delta-2 NEW-6; T-LOCK-UNPARSABLE). A writer
+ * stalled that long in between is refused at its fence before any step that cannot be undone. Breaking moves whatever is at
  * the lock's name aside and looks at it: the dead writer's lock is dropped; a live writer's lock taken by
  * mistake (it replaced the dead one in between) is put back. `fn` receives a fence: called right before each
  * step that cannot be undone, it refuses unless the lock still holds this writer's token — the race that
