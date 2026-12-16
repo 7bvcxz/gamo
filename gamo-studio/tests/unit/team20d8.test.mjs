@@ -483,3 +483,92 @@ test('T-TEAM-DAMAGED-LEARNS (delta-8 T-5): while a run cannot be read, a start (
   c.restore();
   assert.equal((await gateOf(c.t, c.R1)).gate.state, 'unmet', 'garbage, then restored: R1 no longer counts dev2\'s passes');
 });
+
+// ---- T-7: pins for the re-review's surviving mutations ------------------------------------------------------------------
+
+const as3 = async (s, run, commit, who, verdict = 'pass') => { const out = []; for (const role of ok(await s.call('team.gate', { run })).roles.filter((x) => x.independent).map((x) => x.role)) { const e = await review(s, run, role, commit, verdict, [], who); out.push(e.ok ? 'ok' : e.error.code); } return out.join(','); };
+const docsOf = async (s, at) => { s.g('checkout', '-q', '-b', `d-${rnd()}`, at); const e = await trivial(s, s.commit({ 'notes/n.md': `n ${rnd()}\n` }, 'docs')); return e.ok ? 'TRIVIAL' : 'refused'; };
+/** The re-review's window case: R1 passes G (B1 verified there), a minor M1 is open on G, R1 moves to H; `land` changes R1 while the release manager's supersede is between marking R1 and writing R2. */
+async function windowCase(land) {
+  const s = scratch(); s.commit({ 'src/a.gd': 'a = 1\n', 'src/b.gd': 'b = 1\n' }, 'B');
+  const F = s.commit({ 'src/a.gd': 'a = 2\n' }, 'F'); const R1 = await failing(s, F);
+  const G = s.commit({ 'src/a.gd': 'a = 3\n' }, 'G'); await fixAndPass(s, R1, G);
+  const pk = ok(await s.call('team.packet', { run: R1, role: 'gameplay-qa' })).packet.assignment;
+  ok(await review(s, R1, 'regression-qa', G, 'pass', [{ id: 'M1', severity: 'minor', title: 'a typo in the log', reproduction: 'read the log after a dash', expected: 'dash', actual: 'dahs' }]));
+  const H = s.commit({ 'src/b.gd': 'b = 2\n' }, 'H'); ok(await s.call('team.build.update', { run: R1, commit: H, by: author }));
+  const w = await landingAt(s, null, () => storeMod.updateRun(s.home, R1, (r) => land(r, { G, pk })), () => start(s, H, { author: rm, supersedes: R1 }));
+  assert.equal(w.landed, true, 'landed in the window');
+  const R2 = ok(w.result).run; const g = await gateOf(s, R2);
+  return { defects: g.defects.map((x) => `${x.id}:${x.status}`), gate: g.gate.state };
+}
+
+test('T-TEAM-PINS8 (the delta-7 re-review\'s surviving mutations M8-01, -04, -09, -11, -12, -21, -22, -23, -29)', async () => {
+  // M8-01: a supersede learns from the authors it carries — a legacy run's author passed a backport of its change
+  { const s = scratch(); const B0 = s.commit({ 'src/a.gd': 'a = 1\n', 'src/c.gd': 'c = 1\n' }, 'B0'); s.g('branch', 'release', B0);
+    s.commit({ 'src/c.gd': 'c = 2\n' }, 'main moves'); const F = s.commit({ 'src/a.gd': 'a = 2\n' }, 'F');
+    const L = { kind: 'agent', id: 'legacy-author', context: 'ctx-legacy' }; const id = 'team-20250101t000000-abcdef';
+    fs.mkdirSync(path.join(s.home, 'team', 'runs'), { recursive: true });
+    fs.writeFileSync(s.file(id), JSON.stringify({ format: 'gamo-team-run', format_version: 1, id, created_at: '2025-01-01T00:00:00.000Z', task: task('Legacy'), change: { commit: F, kinds: ['code'], risk: 'medium', build: { commit: F } }, author: L, author_notes: null, artifacts: [], trivial: false, selection: 'x', roles: [{ role: 'functional-qa', kind: 'qa', independent: true, why: ['always'] }], assignments: {}, reviews: [], defects: [], builds: [{ commit: F, at: '2025-01-01T00:00:00.000Z', by: L.id }] }, null, 2));
+    s.g('checkout', '-q', 'release'); const F1 = s.commit({ 'src/a.gd': 'a = 2\n', 'src/e.gd': 'e = 1  # the backport also adds this\n' }, 'F1: F backported with one more line');
+    const R5 = ok(await start(s, F1, { author: rm })).run; assert.equal(await as3(s, R5, F1, L), 'ok,ok,ok');
+    const sup = ok(await s.call('team.run.start', { task: task('Legacy continued'), change: { commit: F, kinds: ['code'], risk: 'medium' }, author: rm, supersedes: id }));
+    assert.ok((sup.learned ?? []).some((x) => x.identity === L.id), 'M8-01: learned from the carried author');
+    assert.equal((await gateOf(s, R5)).gate.state, 'unmet', 'M8-01'); }
+  // M8-04: a fold is matched without whitespace — the squash of F and G re-indented
+  { const s = scratch(); const B0 = s.commit({ 'src/a.gd': 'a = 1\n', 'src/c.gd': 'c = 1\n' }, 'B0'); s.g('branch', 'release', B0);
+    s.commit({ 'src/c.gd': 'c = 2\n' }, 'main moves');
+    const F = s.commit({ 'src/a.gd': 'a = 2  # the bug\n' }, 'F'); const R1 = await failing(s, F);
+    const G = s.commit({ 'src/a.gd': 'a = 3\n', 'src/d.gd': 'd = 1\n' }, 'G'); await fixAndPass(s, R1, G);
+    s.g('checkout', '-q', 'release'); const S = s.commit({ 'src/a.gd': '\ta = 3\n', 'src/d.gd': 'd  =  1\n' }, 'S: F+G squashed, re-indented');
+    const R2 = ok(await start(s, S, { author: rm })).run;
+    assert.equal(await as3(s, R2, S, author), 'E_PERMISSION,E_PERMISSION,E_PERMISSION', 'M8-04'); }
+  // M8-09: a superseded run takes a learned mark (its passes count for its line)
+  { const s = scratch(); const B0 = s.commit({ 'src/a.gd': 'a = 1\n', 'src/c.gd': 'c = 1\n' }, 'B0'); s.g('branch', 'release', B0);
+    s.commit({ 'src/c.gd': 'c = 2\n' }, 'main moves'); const F = s.commit({ 'src/a.gd': 'a = 2\n' }, 'F');
+    s.g('checkout', '-q', 'release'); s.g('cherry-pick', F); const F1 = s.g('rev-parse', 'HEAD');
+    const R2 = ok(await start(s, F1, { author: rm })).run; assert.equal(await as3(s, R2, F1, author), 'ok,ok,ok');
+    ok(await s.call('team.run.start', { task: task('Taken over'), change: { commit: F1, kinds: ['code'], risk: 'medium' }, author: rm, supersedes: R2 }));
+    // refused (a reviewer does not start a run of a change it reviewed) — a claim, which the record learns from
+    assert.equal(refused(await start(s, F), 'M8-09: the author starts F').code, 'E_PERMISSION');
+    assert.equal((await gateOf(s, R2)).gate.state, 'unmet', 'M8-09: R2');
+    assert.equal(await docsOf(s, F1), 'refused', 'M8-09: a docs child of F1'); }
+  // M8-11: a record nothing attributes (garbage at a run's name) refuses an independent review (fail closed)
+  { const s = scratch(); s.commit({ 'src/a.gd': 'a = 1\n' }, 'B'); const F = s.commit({ 'src/a.gd': 'a = 2\n' }, 'F');
+    const R1 = ok(await start(s, F)).run; fs.writeFileSync(s.file('team-20250101t000000-0badf0'), '{ not json');
+    assert.equal(refused(await review(s, R1, 'functional-qa', F, 'pass'), 'M8-11').code, 'E_CHECK_FAILED', 'M8-11'); }
+  // M8-12: a reviewer does not start a run of a change it reviewed at an EARLIER build of that run
+  { const s = scratch(); const B = s.commit({ 'src/a.gd': 'a = 1\n', 'src/b.gd': 'b = 1\n' }, 'B');
+    const X = s.commit({ 'src/a.gd': 'a = 2\n' }, 'X'); const R1 = ok(await start(s, X)).run; const qa = as('functional-qa');
+    ok(await review(s, R1, 'functional-qa', X, 'pass', [], qa));
+    s.g('checkout', '-q', '-b', 'redo', B); const F2 = s.commit({ 'src/b.gd': 'b = 2\n' }, 'F2: the change redone on the base');
+    ok(await s.call('team.build.update', { run: R1, commit: F2, by: author }));
+    assert.equal(refused(await start(s, X, { author: qa }), 'M8-12').code, 'E_PERMISSION', 'M8-12'); }
+  // M8-21: the window carry adds what the line's run lacks even when it holds some of it already (M1 was carried by the supersede)
+  assert.deepEqual(await windowCase((r, { G, pk }) => {
+    r.reviews.push({ role: 'gameplay-qa', reviewer: as('gameplay-qa'), assignment: pk, commit: G, verdict: 'fail', commands_run: ['x y'], notes: null, at: new Date().toISOString(), findings: ['L1'] });
+    r.defects.push({ id: 'L1', severity: 'blocker', title: 'G crashes on load', reproduction: 'load the 1.0 save on G', expected: 'it loads', actual: 'a crash', role: 'gameplay-qa', evidence: [], status: 'open', found_by: as('gameplay-qa'), found_on: G, history: [{ status: 'open', by: as('gameplay-qa').id, at: new Date().toISOString() }] });
+  }), { defects: ['M1:open', 'L1:open'], gate: 'fail' }, 'M8-21');
+  // M8-29: a reopen that lands in the window is carried
+  assert.deepEqual(await windowCase((r, { G }) => { const d = r.defects.find((x) => x.id === 'B1'); d.status = 'reopened'; d.history.push({ status: 'reopened', by: as('functional-qa').id, at: new Date().toISOString(), commit: G, evidence: 'the second dash is accepted again' }); }),
+    { defects: ['M1:open', 'B1:reopened'], gate: 'fail' }, 'M8-29');
+  // M8-22: a damaged run is asked about every commit it holds — its later build G, whose copy the backport holds
+  { const s = scratch(); const B0 = s.commit({ 'src/a.gd': 'a = 1\n', 'src/c.gd': 'c = 1\n' }, 'B0'); s.g('branch', 'release', B0);
+    s.commit({ 'src/c.gd': 'c = 2\n' }, 'main moves');
+    const F = s.commit({ 'src/a.gd': 'a = 2  # the bug\n' }, 'F'); const R1 = await failing(s, F);
+    const G = s.commit({ 'src/e.gd': 'e = 1  # the fix\n' }, 'G'); await fixAndPass(s, R1, G);
+    s.g('checkout', '-q', 'release'); s.g('cherry-pick', G); const G1 = s.g('rev-parse', 'HEAD');
+    const R2 = ok(await start(s, G1, { author: rm })).run;
+    const keep = fs.readFileSync(s.file(R1)); fs.writeFileSync(s.file(R1), keep.toString('utf8').replace('"created_at": "', '"created_at": "X'));
+    let got; try { got = await as3(s, R2, G1, author); } finally { fs.writeFileSync(s.file(R1), keep); }
+    assert.equal(got, 'E_CHECK_FAILED,E_CHECK_FAILED,E_CHECK_FAILED', 'M8-22'); }
+  // M8-23: a move learns with the run's base — the author passed the squash of X+Y, started X, moves to Y
+  { const s = scratch(); const B0 = s.commit({ 'src/a.gd': 'a = 1\n', 'src/c.gd': 'c = 1\n' }, 'B0'); s.g('branch', 'release', B0);
+    const M = s.commit({ 'src/c.gd': 'c = 2\n' }, 'main moves');
+    const X = s.commit({ 'src/a.gd': 'a = 2\n' }, 'X'); const Y = s.commit({ 'src/a.gd': 'a = 3\n' }, 'Y');
+    s.g('checkout', '-q', 'release'); s.g('cherry-pick', '-n', X, Y); s.g('commit', '-q', '-m', 'S'); const S = s.g('rev-parse', 'HEAD');
+    const R5 = ok(await start(s, S, { author: rm })).run; assert.equal(await as3(s, R5, S, author), 'ok,ok,ok');
+    const R1 = ok(await start(s, X, { change: { base: M } })).run; assert.equal((await gateOf(s, R5)).gate.state, 'pass');
+    const mv = ok(await s.call('team.build.update', { run: R1, commit: Y, by: author }));
+    assert.ok((mv.learned ?? []).some((x) => x.run === R5), 'M8-23: learned');
+    assert.equal((await gateOf(s, R5)).gate.state, 'unmet', 'M8-23'); }
+});
