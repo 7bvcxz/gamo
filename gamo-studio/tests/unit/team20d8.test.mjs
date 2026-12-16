@@ -104,6 +104,11 @@ test('T-TEAM-LINE-JUDGED (delta-8 T-1): a failing or blocking record any run of 
   assert.match(g1.gate.why.join(' '), /line has since recorded otherwise/);
   await notPassed(a.s, a.G, [a.R1, R2], 'K10: a re-review by supersede of the same commit');
 
+  // ... and a later pass of that role does not undo the blocker found on G: Z is still open there
+  const z = await passedOnG(); const Z2 = ok(await start(z.s, z.G, { author: rm, supersedes: z.R1 })).run;
+  ok(await review(z.s, Z2, 'gameplay-qa', z.G, 'fail', [Z])); ok(await review(z.s, Z2, 'gameplay-qa', z.G, 'pass'));
+  await notPassed(z.s, z.G, [z.R1, Z2], 'K10 with the role passing G again while Z is open');
+
   // K10b: the author's amend (G reworded: the same tree on the same parent tree) supersedes R1 and QA fails it
   const b = await passedOnG(); b.s.g('checkout', '-q', '-b', 'amend', b.G); b.s.g('commit', '-q', '--amend', '-m', 'G: the fix (reworded)'); const G2 = b.s.g('rev-parse', 'HEAD');
   const B2 = ok(await start(b.s, G2, { supersedes: b.R1 })).run;
