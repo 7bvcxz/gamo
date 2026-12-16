@@ -80,6 +80,7 @@ const BANDS_PER_FRAME := 40
 ## lists that cross it. `parts` are references to lists the chunk cache owns, so
 ## updating a band copies no item.
 class BandNode extends Node2D:
+	var view = null                   # the WorldView (its clock: the golden ear's star)
 	var parts: Array = []
 	var sig: String = ""
 	var suppress: Dictionary = {}     # uid -> true: plants drawn elsewhere right now (a wobble)
@@ -94,7 +95,7 @@ class BandNode extends Node2D:
 			if not hidden_ears.has(it["id"]):
 				draw_texture_rect_region(it["tex"], it["dst"], it["src"], it.get("mod", Color.WHITE))
 				if it.has("gold"):
-					var c: Vector2 = (it["dst"] as Rect2).get_center() + Vector2(0.0, -4.0 + 2.0 * sin(float(Time.get_ticks_msec()) * 0.005 + float(it["id"])))
+					var c: Vector2 = (it["dst"] as Rect2).get_center() + Vector2(0.0, -4.0 + 2.0 * sin(float(view.clock_msec()) * 0.005 + float(it["id"])))
 					var pts := PackedVector2Array()
 					for k in 10:
 						var ang: float = -PI / 2.0 + float(k) / 10.0 * TAU
@@ -205,7 +206,7 @@ class HandNode extends Node2D:
 		draw_line(shoulder, hand, Color(0.32, 0.2, 0.1, 0.85 * tint_a), 8.0)         # a dark edge so the arm reads over corn
 		draw_line(shoulder, hand, Color(0.96, 0.93, 0.85, tint_a), 5.6)
 		var normal: Vector2 = Vector2(-dir.y, dir.x)
-		var t: float = float(Time.get_ticks_msec()) * 0.001
+		var t: float = float(view.clock_msec()) * 0.001 if view != null else 0.0     # only the bomb's fuse reads it, and that needs a view
 		match tool_id:
 			"pitchfork":
 				# a wooden shaft and three iron tines
@@ -339,6 +340,21 @@ var render_pos: Vector2 = Vector2.ZERO
 var anim_state: String = "idle"
 var anim_frame: String = ""
 var interpolate: bool = true      # false only so a test can measure the difference
+## The clock the world's cosmetic motion reads (the golden ear's star, the bomb's fuse spark): wall milliseconds as shipped;
+## under GAMO Studio's clock (tick_clock, set only by Main.studio_seam) the game's own time, ticks x 1000/30, so a frame drawn
+## at a tick is the same picture at any speed and in every run.
+var tick_clock: bool = false
+
+
+func clock_msec() -> int:
+	return int(round(float(sim.tick) * Defs.TICK * 1000.0)) if tick_clock else Time.get_ticks_msec()
+
+
+## The frame count a cadence reads (FxLayer's hint poll): engine process frames as shipped; under Studio's clock the tick,
+## since the engine keeps counting frames while Studio holds the tree between ticks.
+func frame_no() -> int:
+	return int(sim.tick) if tick_clock else Engine.get_process_frames()
+
 
 
 func update(dt: float, view_size: Vector2, alpha: float = 1.0) -> void:
@@ -576,6 +592,7 @@ func _band_of(view_y: float) -> int:
 func _band(i: int) -> BandNode:
 	if not _bands.has(i):
 		var b := BandNode.new()
+		b.view = self
 		b.suppress = suppressed
 		b.hidden_ears = hidden_ears
 		b.ears = _ears_of(i)

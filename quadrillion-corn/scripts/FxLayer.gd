@@ -288,7 +288,7 @@ func update(dt: float) -> void:
 		queue_redraw()
 	# the 20 s hint: a pulsing ring on the next thing to do, wordless. Asked of the sim a few times a second.
 	_hint_t += dt
-	if Engine.get_process_frames() % 6 == 0:
+	if view.frame_no() % 6 == 0:
 		var h: Dictionary = view.sim.hint()
 		if h.is_empty():
 			hint_kind = ""

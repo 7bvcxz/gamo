@@ -74,10 +74,17 @@ var _orient_tried: bool = false
 const FADE_SECONDS := 0.7
 var _fade_t: float = 0.0
 var _fade_rect: ColorRect = null
+## GAMO Studio's clock seam (gamo-studio/architecture/PILOT_CORN.md §2.1). Nothing in the game sets these: as shipped the
+## clock is the game's own pacer (_realtime_ticks). Only a Studio adapter, attached by Studio's runner in an isolated QA
+## session, calls studio_seam(); a browser or a player's run never does.
+var studio_clock: bool = false           # Studio's clock: one tick per engine physics step (_physics_process)
+var studio_sink: Callable = Callable()   # Studio's event tap: offered every simulation event as it is dispatched
+var _studio_ticks: int = 0               # ticks the physics step ran since the last frame (the debug panel's count)
 
 
 func _ready() -> void:
-	_last_usec = Time.get_ticks_usec()
+	_pacer_rebase()
+	set_physics_process(false)           # the clock seam's physics step is off unless Studio turns it on
 	view = WorldView.new()
 	add_child(view)
 	view.setup(sim)
@@ -121,35 +128,23 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
-	# Wall clock, not `delta`: Godot clamps `delta` to ~0.13 s a frame, which
-	# would make the game clock run slow after a stall (AGENTS lessons).
-	var now: int = Time.get_ticks_usec()
-	_acc += float(now - _last_usec) / 1_000_000.0
-	_last_usec = now
 	var ticks: int = 0
-	_update_portrait()
-	if (hud.modal_open() and Defs.UPGRADE_PANEL_PAUSES) or portrait:
-		_acc = 0.0                   # a paused clock does not bank time
-	while _acc >= Defs.TICK and ticks < Defs.MAX_TICKS_PER_FRAME:
-		_acc -= Defs.TICK
-		cmd_now = _command()
-		sim.set_move(cmd_now)
-		sim.step()
-		ticks += 1
+	if studio_clock:
+		_update_portrait()
+		ticks = _studio_ticks        # Studio's clock: the tick ran in this frame's physics step (_physics_process)
+		_studio_ticks = 0
+	else:
+		ticks = _realtime_ticks()
 	_dispatch(sim.drain_events())
 	if _acc >= Defs.TICK:
 		dropped_ticks += int(_acc / Defs.TICK)
 		_acc = fmod(_acc, Defs.TICK)
 	frames += 1
-	var now_f: int = Time.get_ticks_usec()
-	if _last_frame_usec != 0:
-		_frame_ms.append(float(now_f - _last_frame_usec) / 1000.0)
-		if _frame_ms.size() > 300:
-			_frame_ms.remove_at(0)
-	_last_frame_usec = now_f
+	var now_f: int = _frame_metrics()
 	# the part of a tick that has elapsed since the last one: the view draws the player
-	# that far between the two simulated positions, so a 30 Hz sim is smooth at 60+ fps
-	var alpha: float = clampf(_acc / Defs.TICK, 0.0, 1.0)
+	# that far between the two simulated positions, so a 30 Hz sim is smooth at 60+ fps.
+	# Under Studio's clock a frame shows the state after its tick (no sub-tick interpolation).
+	var alpha: float = 1.0 if studio_clock else clampf(_acc / Defs.TICK, 0.0, 1.0)
 	view.update(_delta, get_viewport_rect().size, alpha)
 	dbg.frame(float(now_f - _last_frame_usec_prev) / 1000.0 if _last_frame_usec_prev != 0 else 0.0, ticks, alpha)
 	_last_frame_usec_prev = now_f
@@ -171,6 +166,85 @@ func _process(_delta: float) -> void:
 		_publish()
 
 
+## The game's own clock (as shipped): the wall time since the last frame is banked and spent in ticks of Defs.TICK, at most
+## MAX_TICKS_PER_FRAME a frame (the rest is counted as dropped in _process). Under Studio's clock it never runs.
+func _realtime_ticks() -> int:
+	# Wall clock, not `delta`: Godot clamps `delta` to ~0.13 s a frame, which
+	# would make the game clock run slow after a stall (AGENTS lessons).
+	var now: int = Time.get_ticks_usec()
+	_acc += float(now - _last_usec) / 1_000_000.0
+	_last_usec = now
+	var ticks: int = 0
+	_update_portrait()
+	if _held():
+		_acc = 0.0                   # a paused clock does not bank time
+	while _acc >= Defs.TICK and ticks < Defs.MAX_TICKS_PER_FRAME:
+		_acc -= Defs.TICK
+		_tick()
+		ticks += 1
+	return ticks
+
+
+## The pacer starts again from now with nothing banked: at start, when gameplay resumes, when Studio's clock lets go.
+func _pacer_rebase() -> void:
+	_last_usec = Time.get_ticks_usec()
+	_acc = 0.0
+
+
+## The game's own hold: an open upgrade panel (UPGRADE_PANEL_PAUSES) or a portrait window. A held clock does not tick.
+func _held() -> bool:
+	return (hud.modal_open() and Defs.UPGRADE_PANEL_PAUSES) or portrait
+
+
+## One simulation tick with the player's command: the same statements under either clock.
+func _tick() -> void:
+	cmd_now = _command()
+	sim.set_move(cmd_now)
+	sim.step()
+
+
+## The frame-time diagnostics (wall clock): the last 300 frame times, and this frame's wall time for the debug panel.
+func _frame_metrics() -> int:
+	var now_f: int = Time.get_ticks_usec()
+	if _last_frame_usec != 0:
+		_frame_ms.append(float(now_f - _last_frame_usec) / 1000.0)
+		if _frame_ms.size() > 300:
+			_frame_ms.remove_at(0)
+	_last_frame_usec = now_f
+	return now_f
+
+
+## Studio's clock (the seam). Off as shipped: physics processing is disabled in _ready and only studio_seam() enables it.
+## Studio launches the engine at a fixed 30 frames and 30 physics steps a second and runs the tree only in the frames it
+## schedules, so one physics step is one tick: no wall clock, no per-frame cap, nothing dropped. The hold is the game's
+## own rule, as in _realtime_ticks. The tick's events are dispatched here, so they reach the views and Studio's tap in
+## the step that made them.
+func _physics_process(_delta: float) -> void:
+	_update_portrait()
+	if _held():
+		return
+	_tick()
+	_studio_ticks += 1
+	_dispatch(sim.drain_events())
+
+
+## Called by Studio's adapter only (its attach, and a change of Studio's clock mode): `clock_on` gives the ticks to Studio's
+## engine-fixed-step or step clock, off gives them back to the game's own pacer, which starts again from now (the time
+## spent under Studio's clock is never caught up). `sink` is Studio's event tap (an empty Callable removes it).
+func studio_seam(clock_on: bool, sink: Callable) -> void:
+	studio_sink = sink
+	if clock_on == studio_clock:
+		return
+	studio_clock = clock_on
+	view.tick_clock = clock_on                # the world's cosmetic motion reads the tick, not the wall (WorldView.clock_msec)
+	set_physics_process(clock_on)
+	if clock_on:
+		get_viewport().size_changed.connect(_update_portrait)    # between Studio's ticks the tree is paused: a turned window still ends the hold
+	else:
+		get_viewport().size_changed.disconnect(_update_portrait)
+		_pacer_rebase()
+
+
 ## The stick's command, else the keys; zero under an open panel. A held stick
 ## wins over the keys (a hand on the glass is what the player is doing).
 ## Every simulation event goes to the view (the player's swing), the feedback layer
@@ -181,6 +255,8 @@ func _dispatch(events: Array) -> void:
 	if audio != null:
 		audio.listener = sim.pos
 	for ev: Dictionary in events:
+		if studio_sink.is_valid():
+			studio_sink.call(ev)                      # Studio's tap (a QA session only): it copies the event, never writes it
 		if dbg.telemetry and ev["t"] != "step":
 			var detail: Dictionary = {"pos": [snappedf(ev["pos"].x, 0.01), snappedf(ev["pos"].y, 0.01)]} if ev.has("pos") else {}
 			detail["tick"] = int(ev["tick"])
@@ -856,8 +932,7 @@ func _update_portrait() -> void:
 			dbg.note("portrait_hold")
 		else:
 			dbg.note("landscape_resume")
-			_last_usec = Time.get_ticks_usec()
-			_acc = 0.0
+			_pacer_rebase()
 	elif portrait:
 		var card: Node2D = _rotate.get_child(0)
 		if card.get("size") != size:
