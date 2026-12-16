@@ -89,9 +89,11 @@ test('T-B26-BROWSER-HANG (N2 B5): a main thread that hangs after the first draw 
 
 test('T-B26-BROWSER-NOLAUNCH: a Chromium that does not start is no browser check — the served folder\'s server closes and the gate says why (it used to throw, and the server kept the process alive for ever)', async () => {
   const servers = () => process.getActiveResourcesInfo().filter((x) => x === 'TCPServerWrap').length;
-  const before = servers();
+  // the test before closes its server as it returns (not awaited): count once that has settled, or it is counted here
+  const settle = () => new Promise((ok) => setTimeout(ok, 100));
+  await settle(); const before = servers();
   const r = await check(GAME, { executablePath: path.join(tmp('gs-b26-nochrome-'), 'chrome') }).catch((e) => ({ threw: String(e?.message ?? e).split('\n')[0] }));
-  await new Promise((ok) => setImmediate(ok));
+  await settle();
   assert.equal(r.status, 'unsupported', `browserCheck threw instead: ${r.threw}`);
   assert.match(r.reason, /^Chromium for Studio did not start: /);
   assert.equal(servers(), before, 'the served folder\'s server is closed');
