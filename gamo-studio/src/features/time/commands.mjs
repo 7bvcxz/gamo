@@ -15,7 +15,7 @@ import { discover } from '../../workspace/discover.mjs';
 const MS = { type: 'string', format: 'int64', pattern: '^(0|-?[1-9][0-9]{0,18})$', 'x-unit': 'ms' };
 const SPEED_X = { type: 'number', 'x-unit': 'x realtime' };
 const CLOCK = { type: 'object', required: ['mode', 'tick', 'held'], properties: {
-  mode: { type: 'string' }, speed: { type: 'string', description: 'the requested speed, reduced (1, 20, 1/4, max)' }, speed_verified: { type: 'boolean', description: 'the speed is among the adapter manifest speeds' }, requested_speed: { type: 'string' }, rate_hz: { type: 'integer', 'x-unit': 'hz' }, tick: TICK, game_clock: { type: ['string', 'null'] },
+  mode: { type: 'string' }, speed: { type: 'string', description: 'the requested speed, reduced (1, 20, 1/4, max)' }, speed_verified: { type: 'boolean', description: 'the speed is among the speeds the adapter manifest verifies on this session\'s runtime (speeds_by_runtime, else speeds)' }, requested_speed: { type: 'string' }, rate_hz: { type: 'integer', 'x-unit': 'hz' }, tick: TICK, game_clock: { type: ['string', 'null'] },
   paused: { type: 'boolean', description: 'a Studio pause (time.pause), distinct from a game hold' }, paused_at_tick: { type: ['string', 'null'] },
   held: { type: 'object', properties: { reasons: { type: 'array' }, frames: { type: 'integer', 'x-unit': 'frames' }, ticks_while_held: { type: 'integer', 'x-unit': 'ticks' } } },
   debt_ticks: { type: 'string' }, debt_rebased_ticks_total: { type: 'string' },
@@ -81,9 +81,13 @@ export function register(reg) {
     if (speed === 'max' && declared && !declared.includes('max')) throw new StudioError('E_UNSUPPORTED', `the adapter does not offer speed max (manifest speeds: ${declared.join(', ')})`, { speeds: declared });
     const r = (await port.request(inp.session, 'clock.set', { mode: inp.mode, speed, overrun: inp.overrun, debt_bound_ticks: inp.debt_bound_ticks, draw_hz: inp.draw_hz, audio: inp.audio }, { mutation: true, control: true })).result;
     if (inp.mode) port.setMode?.(inp.session, inp.mode);
-    const verified = !declared || declared.includes(r.speed);
+    // verified per runtime (part-2 review P5: a rendered Corn session at 20x answered true though rendered 20x is not claimed)
     const view = port.get(inp.session);
-    const notes = [...(verified ? [] : [`speed ${r.speed} is not among the adapter's verified speeds (${declared.join(', ')}): it runs, its results are not conformance-verified`]),
+    const onRuntime = port.verifiedSpeeds?.(inp.session) ?? declared;
+    const verified = !onRuntime || onRuntime.includes(r.speed);
+    const notes = [...(verified ? [] : [declared && declared.includes(r.speed)
+      ? `speed ${r.speed} is verified for this adapter, but not on ${view.runtime} (verified there: ${onRuntime.join(', ') || 'none'}; manifest speeds_by_runtime): it runs, its results are not conformance-verified`
+      : `speed ${r.speed} is not among the adapter's verified speeds (${(onRuntime ?? []).join(', ')}): it runs, its results are not conformance-verified`]),
       ...(view.runtime === 'web' && r.speed !== '1' ? ['on the Web at most one tick runs per browser frame: the effective speed is reported, never the requested one (SCHEDULER.md)'] : []),
       ...(inp.draw_hz !== undefined && view.runtime !== 'native-rendered' ? [`draw_hz has no effect on ${view.runtime}: ${view.runtime === 'web' ? 'the browser draws every frame' : 'nothing is drawn'}`] : []),
       ...((r.presentation?.reasons ?? []).filter((x) => x !== 'realtime').map((x) => `frames are not presentation by construction: ${x} (PRESENTATION.md §5)`)),

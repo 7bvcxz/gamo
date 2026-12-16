@@ -117,6 +117,8 @@ export class Gateway {
       isFixture: (id) => !!this.#session(id).fixture,
       checkMode: (id, mode) => this.checkMode(this.#session(id), mode),
       speeds: (id) => this.#session(id).adapter?.manifest?.speeds ?? null,
+      // the speeds verified on this session's runtime (part-2 review P5): manifest speeds_by_runtime[runtime], else speeds
+      verifiedSpeeds: (id) => { const s = this.#session(id); const m = s.adapter?.manifest; if (!m) return null; return m.speeds_by_runtime ? (m.speeds_by_runtime[s.runtime] ?? []).map(String) : (m.speeds ?? null); },
       capabilities: (id) => this.#session(id).adapter?.manifest?.capabilities ?? null,
       projection: (id) => this.#session(id).adapter?.manifest?.projection ?? null,
       identity: (id) => this.#session(id).identity ?? null,

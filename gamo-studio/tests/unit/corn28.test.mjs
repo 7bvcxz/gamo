@@ -162,6 +162,27 @@ test('T-CORN-MANIFEST-28: the manifest contract takes file:Class.function and th
   assert.match(bad((x) => { x.clock_domains[0].where = 'scripts/Main.gd:a..b'; }) ?? '', /clock_domains/);
 });
 
+test('T-TIME-VERIFIED-RUNTIME (part-2 review P5): time.set answers speed_verified per runtime — Corn\'s 20x on native headless only, nothing on the Web', async () => {
+  // the real gateway port (speeds, verifiedSpeeds, get) over sessions that carry Corn's real manifest; the runner is faked
+  const { Registry } = await import('../../src/registry/registry.mjs');
+  const { Gateway } = await import('../../src/gateway/gateway.mjs');
+  const { register } = await import('../../src/features/time/commands.mjs');
+  const reg = new Registry(); register(reg);
+  const gw = new Gateway({ registry: reg, home: tmp('gs-corn28v-') });
+  const m = manifest(); let n = 0;
+  const session = (runtime) => { const id = `session-20261216T000000000Z-${String(n++).padStart(6, '0')}`; gw.sessions.set(id, { id, project: { id: 'quadrillion-corn' }, runtime, adapter: { manifest: m }, run: { id: 'run-x' }, revision: 0, conformance: 'verified', renderer: 'none', started: 'x' }); return id; };
+  const port = { ...gw.port(), checkMode: () => {}, setMode: () => {}, request: async (_id, _cmd, a) => ({ result: { mode: a.mode ?? 'engine-fixed-step', speed: a.speed, tick: '0', held: { reasons: [], frames: 0, ticks_while_held: 0 } } }) };
+  const set = async (runtime, speed) => { const r = await reg.invoke('time.set', { session: session(runtime), mode: 'engine-fixed-step', speed }, { sessions: port, ceiling: ['read', 'control'] }); assert.ok(r.ok, JSON.stringify(r.error)); return r; };
+  for (const [runtime, speed, want] of [['native-headless', '1', true], ['native-headless', '10', true], ['native-headless', '20', true], ['native-headless', 'max', true], ['native-headless', '15', false],
+    ['native-rendered', '1', true], ['native-rendered', '20', false], ['native-rendered', '10', false], ['web', '20', false], ['web', '1', false]]) {
+    const r = await set(runtime, speed);
+    assert.equal(r.result.speed_verified, want, `${runtime} ${speed}x: speed_verified ${r.result.speed_verified}`);
+    if (!want && m.speeds.includes(speed)) assert.ok((r.warnings ?? []).some((w) => w.includes(`not on ${runtime}`)), `${runtime} ${speed}x says why: ${JSON.stringify(r.warnings)}`);
+  }
+  // a manifest without speeds_by_runtime keeps the old meaning: its speeds hold on every runtime
+  delete m.speeds_by_runtime; assert.equal((await set('native-rendered', '20')).result.speed_verified, true);
+});
+
 test('T-CONFORM-GAME-COMMIT (part-1 review F9): adapter.conform records the last commit that changed the game, not the checkout\'s HEAD', async () => {
   const { gameCommitAt } = await import('../../src/workspace/conformance.mjs');
   const { execFileSync } = await import('node:child_process');

@@ -22,6 +22,18 @@
     "20",
     "max"
   ],
+  "speeds_by_runtime": {
+    "native-headless": [
+      "1",
+      "10",
+      "20",
+      "max"
+    ],
+    "native-rendered": [
+      "1"
+    ],
+    "web": []
+  },
   "capabilities": {
     "engine_fixed_step": {
       "level": "exact",
@@ -561,7 +573,7 @@
     {
       "file": "scripts/Main.gd",
       "symbol": "sim",
-      "purpose": "the authoritative Sim the adapter reads (never written)"
+      "purpose": "the authoritative Sim: read for the projection, the entities, the clock and the checkpoint refusal (its _events: a tick's events not yet dispatched); WRITTEN by a checkpoint restore only — after the game's own loader has loaded the checkpoint's save in a rebuilt scene, restore sets every carried script variable of the Sim, its Robots, its Frontier and its World by reflection (adapter.gd restore, o.set) — and, in a fixture session with the reset_ticks control only, stepped by the planted fault; its rules run only through the game's own handlers the commands call"
     },
     {
       "file": "scripts/Debug.gd",
@@ -591,7 +603,47 @@
     {
       "file": "scripts/Main.gd",
       "symbol": "hud",
-      "purpose": "the HUD, asked only whether a modal is open (a hold reason)"
+      "purpose": "the HUD, read, never written: whether a modal is open (a hold reason; a checkpoint is refused under one), the wall-guard's two reads (last_touch_msec: the session has had a touch; confirm_open: the reset confirmation is open), and the checkpoint refusal's pointer reads (stick.active(), _owned: a finger or the mouse held on the stick or a card)"
+    },
+    {
+      "file": "scripts/Hud.gd",
+      "symbol": "last_touch_msec",
+      "purpose": "wall-guarded input (Step 28 part 2): read, never written — the session has had a touch, so Hud.handle ignores mouse events for 750 ms of wall time (wall_guarded_input names such a gesture)"
+    },
+    {
+      "file": "scripts/Hud.gd",
+      "symbol": "confirm_open",
+      "purpose": "wall-guarded input: read, never written — the reset confirmation is open, and its Reset button takes no press for 450 ms of wall time (wall_guarded_input names a press into it)"
+    },
+    {
+      "file": "scripts/Hud.gd",
+      "symbol": "stick",
+      "purpose": "checkpoint refusal: the on-screen stick, asked active() (a finger or the mouse on it); read, never written"
+    },
+    {
+      "file": "scripts/Hud.gd",
+      "symbol": "_owned",
+      "purpose": "checkpoint refusal: the pointers held on HUD cards (none may be); read, never written"
+    },
+    {
+      "file": "scripts/Sim.gd",
+      "symbol": "_events",
+      "purpose": "checkpoint refusal: the events of the last tick that Main has not dispatched yet (a checkpoint is taken only at a tick boundary where it is empty); read, never written, and never carried (adapter.gd SKIP)"
+    },
+    {
+      "file": "scripts/Sim.gd",
+      "symbol": "robots",
+      "purpose": "checkpoint: the Sim's Robots (scripts/Robots.gd) — every script variable of it but adapter.gd SKIP is read by snapshot and WRITTEN by restore (by reflection, in the rebuilt scene, after the game's own loader read the checkpoint's save); the projection and the entities read its bots"
+    },
+    {
+      "file": "scripts/Sim.gd",
+      "symbol": "frontier",
+      "purpose": "checkpoint: the Sim's Frontier (scripts/Frontier.gd) — every script variable of it but adapter.gd SKIP is read by snapshot and WRITTEN by restore (by reflection, in the rebuilt scene, after the game's own loader read the checkpoint's save); the projection reads teams, fleet and complete"
+    },
+    {
+      "file": "scripts/Sim.gd",
+      "symbol": "world",
+      "purpose": "checkpoint: the Sim's World (scripts/World.gd) — every script variable of it but adapter.gd SKIP is read by snapshot and WRITTEN by restore (by reflection, in the rebuilt scene, after the game's own loader read the checkpoint's save); its chunk cache is never carried"
     },
     {
       "file": "scripts/Hud.gd",

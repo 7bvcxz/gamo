@@ -107,6 +107,16 @@
         "pattern": "^(0|[0-9]+(/[0-9]+)?|max)$"
       }
     },
+    "speeds_by_runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Step 28 part 3 (the part-2 review's P5): the speeds verified on each runtime. `speeds` stays the capability list (what may be asked: max needs it); a session answers speed_verified only for a speed its own runtime lists here. A runtime missing from this object verifies no speed. Absent, `speeds` holds for every runtime (as before).",
+      "properties": {
+        "native-headless": { "type": "array", "items": { "type": "string", "pattern": "^(0|[0-9]+(/[0-9]+)?|max)$" } },
+        "native-rendered": { "type": "array", "items": { "type": "string", "pattern": "^(0|[0-9]+(/[0-9]+)?|max)$" } },
+        "web": { "type": "array", "items": { "type": "string", "pattern": "^(0|[0-9]+(/[0-9]+)?|max)$" } }
+      }
+    },
     "capabilities": {
       "type": "object",
       "additionalProperties": {
