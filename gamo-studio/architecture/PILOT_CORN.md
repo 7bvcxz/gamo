@@ -1,4 +1,4 @@
-# Quadrillion Corn — the Studio pilot (Step 27, #223; Step 28 part 1, #224)
+# Quadrillion Corn — the Studio pilot (Step 27, #223; Step 28 parts 1 and 2, #224)
 
 Status after Step 28 part 1: **Studio can run Corn on its own clock.** Step 27 adopted the game with an adapter only (its
 clock stayed its own wall clock). Step 28 part 1 added the clock audit (every frame-loop site and every time site
@@ -241,9 +241,9 @@ the recorded commit is **`6112cc23`**, Corn 0.1.13 on main. The tree hash, not t
 | Old saves | `load_save`: schema 11 with the legacy sickle migrates to the pitchfork; a newer schema is refused | covered (fixture, isolated) |
 | Reset | `reset`: the game's confirmed reset, in the isolated session | covered (fixture, isolated) |
 | Capture | `capture.frame` / `capture.frames`, with the game's clock | covered |
-| Scenario | `scenario.*` | **not yet exercised**: the stepped clock exists now; scenarios on Corn come with part 2's snapshots (§5.1). A save fixture stands in. |
-| Stepped / fixed-step / accelerated play, 20x | `session.start` in step or engine-fixed-step mode, `time.*` | step and engine-fixed-step covered (part 1: exact at every checkpoint, conformance verified). 10x and 20x reach the 1x states in part 1's runs, but are not yet declared supported: part 2 |
-| Snapshots, exact replay | — | **not covered**: part 2. Runs under Studio's clock are exactly repeatable (part 1: the same input, the same hashes); a checkpoint needs what a save omits (§5.1). |
+| Scenario | `scenario.*`, `timescale.*` | part 2: Corn's scenario library holds its route (`natural-route`, §9.1), which the time-equivalence lab plays; other scenarios are not written yet |
+| Stepped / fixed-step / accelerated play, 20x | `session.start` in step or engine-fixed-step mode, `time.*` | covered (part 2, §9): step, 1x, 10x, 20x and max equal tick by tick on native headless, 10x and 20x measured at their speed and declared (`speeds`); rendered 20x equal but host-bound; the Web exact, frame-bound |
+| Snapshots, exact replay | `snapshot.*`, `replay.*` | covered (part 2, §9.2): a checkpoint is the save plus every other variable of the simulation; restored in a new session or in place it continues exactly; replays recorded at four speeds compare equal |
 | Presentation binding | the seam's tick clock (§2.1) | covered in the world layer (a step-mode frame is the plain game's at its tick outside the player's sprite, which Studio draws at the tick); the HUD's wall-time flashes, notices and audio stay wall time, declared (`tolerance`) |
 | Balance studio | `balance.*` | **not covered by design**: Corn's balance is code, and this step forbids a rebalance. Corn's own `tools/balance` stays. |
 
@@ -362,7 +362,7 @@ served locally; `docs/` untouched, nothing deployed): Corn's own `tests/e2e/smok
 touch input, at least ten consecutive rendered frames per sequence). The phone and fixture suites were not run here:
 Step 27 showed the phone suite's flicker checks fail under this load on old and new builds alike (§1.1).
 
-## 5. Step 28: what part 1 did, what part 2 still needs
+## 5. Step 28: what part 1 did, and part 2
 
 Done in part 1:
 - **The event hook**: the seam's sink (§2.1). Under Studio no 64-entry log can turn over; the log stays as the fallback.
@@ -371,13 +371,14 @@ Done in part 1:
   without changing a rule (§4: the seam's walk reaches the production run's persisted state).
 - **Presentation from ticks** in the world layer; the HUD's wall-time consumers are declared (§2.1).
 
-Part 2 still needs (it depends on Step 20, #216):
+Part 1 left these for part 2. Part 2 (§9) built all of them but the independent QA:
 - **10x and 20x as supported speeds**: matched replays at 1x, 10x and 20x with exact ledger, RNG, event and state
   checkpoints; a natural tutorial-to-first-farm run and a representative earned progression at each speed; long
   accelerated sessions with the effective rate, CPU and memory, and no dropped tick. Part 1's runs at 10x and 20x
   (§2.3) are a preview, not that claim; the manifest's `speeds` stays `[1, max]` until then.
 - **Snapshots and exact save/reload** (§5.1), then replays across a reload, and scenarios on top.
-- **Independent QA** of the whole, and the issue's applicable gate.
+- **Independent QA** of the whole, and the issue's applicable gate. **Still open**: it needs Step 20's team gate (#216,
+  open at part 2); #224 stays open for it.
 - **Gestures at speed**: the HUD's synthetic-mouse guard drops a mouse event within 750 ms of *wall* time after a touch
   (`Hud.handle`, wall-guard by design: a browser synthesises a mouse event after each touch). At 20x, 750 ms of wall time
   is 450 ticks, so a recorded touch followed by a mouse click within that many ticks replays differently at 1x and
@@ -385,7 +386,7 @@ Part 2 still needs (it depends on Step 20, #216):
 - **The Web QA build** for Corn: the runner sets the physics rate from `--fixed-fps` on the Web too (parsed from the
   engine's arguments), but no Corn Web session has run under Studio's clock yet.
 
-### 5.1 What a save does not hold (found by the audit; not changed in part 1)
+### 5.1 What a save does not hold (found by the audit; decided in part 2, §9.2)
 
 A Studio checkpoint, and an exact replay across a save and reload, need the whole state. The audit found state that a save
 omits and that `Sim.adopt()` (load, and the reset's `Sim.reset()`) does not reset:
@@ -401,6 +402,12 @@ These are the game's rules and save format, so fixing them changes what the ship
 it (a save schema change, or an adapter-level checkpoint of these fields). They do not affect part 1's results, which never
 reload mid-run.
 
+**Part 2's decision and a correction** (§9.2): the save format is not changed; a Studio checkpoint carries these fields and
+every other variable a save leaves out. A *load* does not carry a previous run's fields over: the game loads in a new scene
+with a new `Sim` (at start, and through `load_save`), so the fields start fresh and the reloaded game differs from the
+continuous run only by what the save omits. A *reset* does carry some over (`Sim.adopt` into the same object): measured in
+§9.5.
+
 ## 6. The Corn issues still open
 
 | Issue | What is open there | Why the pilot neither closes nor waits for it |
@@ -408,6 +415,9 @@ reload mid-run.
 | #188 (Step 20, Drive art) | fences, gates, the four-direction farmer, tools, baskets, trees and ground not replaced; the popcorn frame can cover the player; no 10-frame checks for robots and popcorn | Art is the game's. The adapter reads state and draws nothing. |
 | #192 (Step 24, spectacle and balance) | the full-gate rerun under load and the public-build check of the draft prices | Balance is the game's constants. The pilot reads them and changes none. |
 | #193 (Step 25, grid pack) | handheld and large tool sprites (grip, facing), world-scale checks, a real device | Art is the game's. Studio's animation checks can measure such sprites once they exist. |
+
+Rechecked at Step 28 part 2 (2026-12-16): all three still open, their last comments unchanged since Step 27's notes. Part 2
+changed no art, no balance and no game file; they neither block it nor are closed by it.
 
 ## 7. An incident: the player's real Corn folder
 
@@ -444,3 +454,222 @@ Step 28 part 1, under `~/Workspace/gamo-studio-artifacts/step28/part1/`:
 - `ab-*/` and `ab-*.log` (`corn-ab-1x`), `clock-*/` and `clock-*.log` (`corn-clock-28`), `e2e-*/` and `e2e-*.log`
   (`corn-pilot-e2e`);
 - `userdir-before.txt` and `userdir-after.txt` (the player's real Corn folder, every file with its mtime).
+
+## 9. Step 28 part 2: Corn at 1x, 10x and 20x
+
+Part 2 builds what part 1 left (§5) except the independent QA, which needs Step 20's team gate (#216, still open). The game
+is not changed: Corn stays 0.1.13 (`6112cc23`), and every check below runs the committed game in isolated copies. The
+acceptance is `tools/acceptance/corn-speed-28.mjs` (TESTS.md, Step 28 part 2); evidence is under
+`~/Workspace/gamo-studio-artifacts/step28/part2/`.
+
+### 9.1 The natural route
+
+`scenarios/natural-route.json`: a fresh game played with the movement keys only (`move_*`, the game's own InputMap), as
+tick-indexed holds. It was generated by `tools/route_gen.gd`, a bot that plays the committed game under the clock seam
+one tick a frame and holds the keys a player would (the game's own browser bots' rules: stand while something is in
+reach, walk to the nearest ear or plant, to the gate with the key, to the seller with a full basket, then to the farm's
+nearest golden plant and its ear). It reads the state and writes nothing but keys. 4,585 ticks (2 min 33 s of game
+time), 253 holds:
+- the tutorial's 100 corn and its key (tick 3,196), the gate, the first farm (3,238);
+- a basket of 10 sold (4,197);
+- the golden plant nearest the seller cut and its golden ear picked up (4,540): the rare reveal. Corn has no RNG; golden
+  plants are at fixed hashed places (`AreaGen.golden_ids`), so "rare" means three plants in 3,000.
+
+The route's own assertions (the key, the gate and the area change once each, a sale, the golden drop and pickup, at least
+100 hits and pickups) are checked on the stepped baseline.
+
+### 9.2 Checkpoints, and what a save holds (§5.1 decided)
+
+**Decision: the shipped save format is not changed.** A save holds what the game persists; by design "a load starts both
+schedulers fresh" (`Sim.gd`). Changing `SaveStore.payload` would change the persisted state the 1x A/B pins since Step 27
+and every player's file, for no player-visible gain. Instead a **Studio checkpoint** (`snapshot`, `capabilities.snapshot:
+exact`) is the game's own save text plus every other script variable of the Sim, its Robots, its Frontier and its World,
+exactly (`var_to_bytes`), and Main's autosave timer, last saved area, fade and last command. That covers the audit's list
+— `Sim.swings`, `proc_cd`, `_full_notice`, the schedulers' cooldowns, targets and swing in flight, robots' `stuck`, `age`
+and reservations, `Frontier._rates_cache` and `completed_at_tick` — and everything else a save leaves out. Not carried and
+never compared: the World's chunk cache (rebuilt on demand from the area's seed and the carried cut sets). A restore loads
+the save text through the game's own loader in a rebuilt scene (the runner's rebuild, SNAPSHOTS §6), then sets the rest.
+Refused, with the reason: a HUD panel open (its UI is not checkpointed, and under it the stick gives no command), a pointer
+held on the HUD, a hold, a reload or a reset's flush in progress.
+
+A correction to §5.1: a **load** does not leak the previous run's fields. The game loads in a new scene (`Main._ready`, a new
+`Sim`) at start and through `load_save`, so the fields start fresh; a reloaded save differs from the continuous run by what
+the save omits. A **reset** does leak: `Main._reset_game` adopts a new Sim into the same object, and `Sim.adopt` keeps the old
+game's counters (§9.5 lists them). That is a game defect, reported here and not fixed: fixing it changes the shipped game,
+outside this Studio step.
+
+### 9.3 Mode switches, reloads and resets under Studio's clock
+
+The part-1 review's F2, F5 and F6 (§2.1), in `corn-clock-28` section 5 (final run, load 20.6 → 15.3):
+- **Mode changes mid-session** — step → realtime (2 s) → step, five rapid toggles, engine-fixed-step running at 20x, 1x
+  and 10x (changed while running), running → step, realtime → engine-fixed-step 20x → realtime → step: every Studio-clock
+  segment exact (game Δ = tick Δ: 100, 50, 30, 2,098, 25, 1,350, 40), the seam on in each, nothing counted. The verdict
+  after them is PASS: eight declared re-bases (one per realtime exit), 112,878 realtime mismatches set apart (the realtime
+  segments count engine iterations: CLOCK §11), none in the Studio clock. Without the runner's mode hook (the review's M5)
+  the seam stays off and step mode runs the wall pacer: game Δ 8 for tick Δ 50.
+- **A save loaded idle and while running at 20x, then a reset**: the game at the save's tick (900), then at 0; each a
+  declared re-base (three), no hidden tick, no re-attach jump, and the 30 or 10 ticks after each exact; verdict PASS. On the
+  old runner the same session counted 4,691 hidden ticks and two jumps (FAIL).
+- **The declared tolerance** is reported: `presentation: {exact: false, reasons: ["adapter_tolerance"]}`.
+
+Corn's 1x, 10x and 20x in the same acceptance (section 3) reach the step run's hashes at 300, 900 and 1,800, now as
+declared speeds (`speed_verified: true`; effective 0.999x, 9.988x, 19.975x).
+
+### 9.4 The time-equivalence matrix (`timescale/corn-matrix.json`; corn-speed-28 A)
+
+Step 19's lab, unchanged in what it compares: the route recorded once stepped (every tick's hash and the dimension paths,
+every input as applied, every event in order), then replayed by its recorded inputs in each cell from a fresh session;
+equal means every tick, every event and, at the probes (600, 1,800, 3,300, 4,300 and the end), the whole checkpoint
+(§9.2) and the game's save file. Dimensions: clock, movement, harvest (the tool: swings, hits, drops, pickups), ledger
+(money, carried, sold, sales), progression (key, gate, area), golden, background (the autosave file) and ordering. Each
+must change along the route, or the matrix fails: all eight did.
+
+Final run `tsm-corn-matrix-20261216t145205-466431` (corn-speed-28 A on `5b0b03d8`, committed and clean: **release
+eligible**; 1,121 s; host load 24.9 → 14.3, swap full; `final/speed/timescale-report.json`): **pass**. The stepped baseline
+recorded every tick once (4,585; the game's tick at the end 4,585) and met the route's checks. Every cell is equal to it
+tick by tick, event by event (518 events) and in whole state at the five probes:
+
+| Cell | What it is | Effective speed | Wall | CPU / peak RSS |
+|---|---|---|---|---|
+| h-step | headless, stepped (the baseline again) | 806 ticks/s | 6 s | 6 s / 189 MB |
+| h-1x, h-10x, h-20x | headless at each speed | **1.000x, 9.998x, 19.993x** | 153, 16, 8 s | 9, 6, 6 s / 189 MB |
+| h-max | headless as fast as the engine runs while every tick is recorded | 41.0x | 4 s | 4 s |
+| h-transitions | 1x → 20x at 600 → 10x at 1,700 → a live phase at 2,500 (running at 1x, 10x while running, then paused 1.5 s: 34 ticks, none during the pause) → 1x → 20x → stepped from 4,400 | every segment at its speed (19.96x, 9.98x, 1.00x, 19.90x …) | 36 s | 6 s |
+| h-overload | 20x with 25 ms of load a tick from 1,000 to 1,120: degraded, nothing dropped | 14.4x | 11 s | 5 s |
+| h-save-resume | 20x, a checkpoint at 3,300 resumed in a **rendered** session at 10x | 20.0x, then 4.9x (rendered, drawing every iteration: host-bound, measured) | 24 s | 41 s / 333 MB |
+| r-1x | rendered 640×360 at 1x | 0.998x | 154 s | 215 s / 362 MB |
+| r-20x | rendered at 20x drawing at 60 Hz | 18.88x (not claimed: below 19) | 9 s | 17 s |
+| r-visual | 20x with three stepped visual phases (walking 201–212, the tool 1,001–1,012, the golden reveal 4,533–4,556: consecutive ticks, 12, 12 and 23 distinct pictures) | 3.4x between them (1280×720, every iteration drawn) | 62 s | 356 s / 374 MB |
+| w-step, w-20x | the Web QA build in Chromium, stepped and asked for 20x | 30 ticks/s; 0.97x (one tick per browser frame) | 152, 159 s | (the browser) |
+
+Faults: `wall-pacer` (the seam left off: the game's own wall-clock pacer) caught at 1x and 20x, attributed to clock (and
+harvest, ledger, movement, ordering); `skipped-tick` at 2,000 caught at 20x, attributed to clock. Release claims, as
+decided: exact equivalence on native headless (every speed, transitions, a pause, overload, save and resume) **holds**;
+**10x and 20x on native headless hold** (≥ 9.5x, ≥ 19x); exact equivalence on native rendered holds; exact ticks on the
+Web hold; **not claimed**: 20x rendered at 60 Hz (18.9x: the bottleneck is drawing Corn's scene on the host's software
+renderer, Xvfb/llvmpipe, under the shared host's load — not the simulation, which runs 41x headless), and any Web speed
+(frame-bound). The manifest's `speeds` is therefore `[1, 10, 20, max]` (`speed_verified: true` for each).
+
+A development run earlier the same day (`lab-2/`, on `c6da368d`, load 11.8 → 21.2) gave the same equality and 9.996x /
+19.992x; it failed only h-save-resume, by the lab's runtime defect named below, which this run no longer has.
+
+What the lab needed for Corn, fixed in Studio (not in the game): it read a `presentation` projection Corn does not have
+(now only when a suite declares one); it judged a resumed session's speed by the cell's runtime (a rendered session
+drawing every iteration was floored as if headless); its game seconds assumed 60 Hz.
+
+### 9.5 Save, reload and reset under the seam (corn-speed-28 C)
+
+- **A checkpoint continues exactly.** Taken at 20x at tick 1,800 of the later segment (robots, the Frontier and the
+  schedulers in flight), restored in a new session and run stepped to 3,600: the stepped run's state hash at 3,600 and its
+  whole checkpoint (`snapshot.diff`: 0 leaves), verdict PASS. In place: the probe of §9.2 (route tick 3,300, 300 ticks
+  after). In the matrix, the save-and-resume cell (20x → a rendered session at 10x) is equal tick by tick.
+- **The game's own save, reloaded under Studio's clock, is the game's own load.** The save text at tick T (what the game
+  writes: the checkpoint's `save`) loaded with `load_save` in the session that ran to T and in a fresh session: the same
+  state, every game leaf, and the same state hash every 30 ticks for 600. The reload is a declared re-base (§9.3).
+- **What the shipped save leaves out, measured at the same tick** (the continuous checkpoint at T against the save
+  reloaded at T): 13 variables — `Frontier._rates_cache` and `_rates_tick`, Main's `_save_t`, the robots' entries (their
+  `stuck`, `age` and so on), `Sim._since_step`, `drops` and `walked` and `facing_right` and `last_correction` (positions are
+  saved to a thousandth), `idle_ticks`, `pad_cd`, `purchases`, and the World's cut sets (their in-memory form). Even the
+  state hash differs at T (the player's facing is in the projection and not in the save), and the exact continuation and
+  the reloaded save differ at every sample after (30 ticks apart). This is the game's design (a load starts its
+  schedulers fresh); a checkpoint carries all of it, which is why replays and the matrix use checkpoints, never the save.
+- **A reset is a new game in the projection, and leaks counters.** After the natural route to the first farm, `reset`
+  against a fresh session: the same state hash, and the same keys give the same hash every 100 ticks for 600; verdict PASS
+  (a declared re-base). What `Sim.adopt` keeps from the old game, measured: `swings` 131, `hits` 131, `pickups_auto` 110,
+  `sales` 1, `last_correction`. `swings` decides when the Finale and Shockwave talents fire (every 20th and 8th swing), so
+  after a reset their timing depends on the previous game's swings — a game defect, reported to the owner, not changed in
+  this step. `proc_cd` and `_full_notice` (the audit's other two) were equal on this route: not exercised by it.
+
+### 9.6 Gestures at speed: Corn's wall-guarded input
+
+Two of Corn's input paths are decided by wall time on purpose (TIME_DOMAINS §4 wall-guard: a person must be able to read
+and confirm at any speed), and the shipped game keeps them: `Hud.handle` ignores mouse events for 750 ms of wall time after
+a touch (a browser synthesises a mouse event after each touch), and the reset confirmation's Reset button takes no press for
+450 ms after it opens. Under Studio's clock the wall time between ticks depends on the speed, so a gesture into either path
+could replay differently. Part 2 does not bind them to the tick (that would change the game). It makes such a run loud:
+the runner asks the adapter (`wall_guarded_input`) for every pointer gesture it delivers under Studio's clock; Corn names a
+mouse event in a session that has had a touch, and a press into the open confirmation. The gesture is delivered as it would
+be, counted (`wall_guarded_inputs`, an `input_wall_guarded` event) and fails `session.verdict` with the reason
+(`corn-clock-28` section 6: touch then mouse → 2 counted, FAIL; mouse only, touch only → 0, PASS). Studio's Corn replays are
+therefore single-pointer: the movement keys for walking, the game's own handlers (action commands) for cards, and the
+`reset` fixture for a reset. The adapter self-test checks that exactly these two paths are named (8/8).
+
+### 9.7 The Web
+
+A Corn Web QA session under Studio's step clock now runs exactly. The first try found a Studio defect: on the Web the
+engine consumes `--fixed-fps`, so the runner never saw the launch rate and Corn's project rate (60) stayed under a 30 fps
+clock — two physics steps a frame. The session reached native's state hashes at 150, 300 and 600, but counted every tick as
+hidden (600) and Main's `_process` never ran (verdict FAIL). The page now passes the rate (`cfg.fixed_fps`), and the runner
+sets the physics rate from it before any game code runs. After (final run, F): 0 mismatches, the same state hashes as
+native at 150, 300 and 600, verdict PASS. In the matrix the Web cells play the whole route: w-step and w-20x are equal to
+the baseline tick by tick and in whole state (§9.4). Speed on the Web is one tick per browser frame (30 ticks/s here;
+SCHEDULER.md): no Web speed is claimed.
+
+### 9.8 The later earned progression, a long accelerated session, and rendered frames
+
+**The later segment (corn-speed-28 B).** From `tools/make_save.gd`'s later-stage fixture — LABELLED: farm_1 played by the
+game's own robots under its rules (389,756 ticks), money ($10^9) and golden corn (5) set by hand, the tutorial skipped —
+loaded with `load_save`. The player walks onto farm_1's pad to farm_2 with the movement keys (57 holds, generated by
+`route_gen.gd` from that save; farm_2 at 184 ticks); then, at fixed ticks and through the game's own handlers (the action
+commands, as a tap on a card calls them): five robots hired in farm_2, two Frontier crews and a fleet level, four upgrades,
+the Critical Sale talent, a third crew; 3,600 ticks in all. Recorded with `replay.record` (every tick's hash, every applied
+input, every event) at step, 1x, 10x and 20x:
+| Run | Effective | `replay.compare` (3,600 ticks) | Whole checkpoint at 3,600 | Events (lost) | Dropped / hidden / mismatches | Verdict |
+|---|---|---|---|---|---|---|
+| step | 29.4x (as fast as it runs) | the reference | — | 449 (0) | 0 / 0 / 0 | PASS |
+| 1x | 1.00x | equal: every tick's hash, 114 inputs, 449 events, the build | 0 leaves differ | 449 (0) | 0 / 0 / 0 | PASS |
+| 10x | 9.99x | equal | 0 leaves differ | 449 (0) | 0 / 0 / 0 | PASS |
+| 20x | 19.96x | equal | 0 leaves differ | 449 (0) | 0 / 0 / 0 | PASS |
+
+The ledger at 600, 1,800 and 3,600 (equal at every speed): money $999,993,876.80 → $999,993,121.69 → $999,993,443.77
+(purchases, then robot and Frontier sales), corn sold 2,992 → 3,088 → 3,272, sales 374 → 377 → 382, carried 0; ten
+robots, the Frontier at 2 then 3 crews and fleet 1, golden 3 held of 5 earned. Every command was taken (`done`). Corn has
+no RNG to compare: its "random" variety is hashed from fixed seeds. Host load 10.9–20.9 (final run, `final/speed`).
+
+**A long accelerated session (corn-speed-28 D).** The later segment's state at 600 ticks (in farm_2 with ten robots, the
+Frontier crews bought), then 10x and 20x, about four minutes of wall time each, sampled every 20 s:
+| Speed | Wall | Ticks (game time) | Effective (run; 1-s windows) | CPU (one core = 100 %) | Resident memory | Dropped / hidden / mismatches |
+|---|---|---|---|---|---|---|
+| 10x | 258 s | 76,752 (42.6 min) | 10.00x; 9.966–10.005x | 29.9 % | 166 MB, flat (peak 166) | 0 / 0 / 0 |
+| 20x | 258 s | 153,435 (85.2 min) | 20.00x; 19.994–20.016x | 45.0 % | 166 MB, flat (peak 166) | 0 / 0 / 0 |
+
+Host load 10.5–13.6 (1-min), swap full, other sessions' runs alongside. The scheduler never degraded (no wall-pacing
+backlog dropped) and the game's clock and Studio's stayed in step. The bottleneck at 20x is not reached on this host:
+the simulation uses under half a core (headless `max` ran the route at 41x, §9.4). The development run (`speed-BCD2`, load
+8–13) measured the same: 10.00x and 20.00x, 26.5 % and 42.6 % CPU, 165 MB.
+
+**Rendered frames (corn-speed-28 E; `final/speed/frames/`).** A rendered session (1280×720, Xvfb) stepped one tick a
+picture along the route:
+- walking: ticks 200–211, 12 consecutive, 12 distinct pictures;
+- the tool's swings: 1,000–1,011, 12 consecutive, 12 distinct (swing, hit and drop events among them);
+- the golden reveal: 4,533–4,556, 24 consecutive, 23 distinct (the golden plant's hits, `golden_drop`, `golden_pickup`).
+  At this scale the reveal is small: the golden ear lands and a "+1" rises over the player; the events are the evidence
+  of what each picture shows.
+
+Slow: the walk to the gate with the key at **1/4x** (engine-fixed-step running, every iteration drawn while capturing): 14
+frames, 13 fresh consecutive ticks 3,205–3,217, the first frame repeating the paused tick (reported as a repeat, never as
+evidence). **Visual regression against 1x**: tick 1,000 reached by running at 1x (39 s) and at 20x (14 s; 3.0x effective at
+1280×720 drawing every iteration — rendering bound, measured) draws exactly the stepped picture of tick 1,000: **0 pixels
+differ** in either (the HUD included: nothing wall-timed was on screen). The matrix's r-visual cell takes the same three
+phases inside a 20x run. Corn's own browser tests were not rerun for part 2: the game is unchanged since part 1, which ran
+them on 0.1.13 (smoke 39/39, visual 39/39).
+
+### 9.9 Evidence and what is not done
+
+Under `~/Workspace/gamo-studio-artifacts/step28/part2/`:
+- `final/` — the final runs on `5b0b03d8` (committed, clean), with `loads.txt` (load, memory and swap at each start and end):
+  `unit.log`, `ab/` and `ab.log` (corn-ab-1x), `clock/` and `clock.log` (corn-clock-28), `e2e/` and `e2e.log`
+  (corn-pilot-e2e), `speed/` and `speed.log` (corn-speed-28: `timescale-report.json`, `results.json`, `frames/`, the
+  fixture and the pad walk);
+- `mutations.txt` — phase A: each correction's test on the reverted fix, and the Web physics-rate defect before and after;
+- development runs: `lab-1`, `lab-2` (the matrix), `clock-s5-*`, `clock-s6-1`, `speed-F1`, `speed-F2`, `speed-E1`,
+  `speed-BC1` (its B failures were the run's own: the SDK and adapter were edited under it), `speed-BCD2`, `ab-A`,
+  `clock-A`, `f4/` (the event cross-check's walks, M3), `corn-unit.log` (the game's own tests, 37/37, in a `git archive`
+  copy with scratch XDG folders), `adapter-conform.json`.
+
+Not done in part 2:
+- **The independent QA** of Step 28 (the issue's last item, the Step 20 team gate): Step 20 (#216) is open. #224 stays
+  open for it; nothing here is reviewed by a separate agent yet.
+- Corn's reset leak (§9.5) is reported, not fixed (a game change). Corn is not redeployed; 0.1.13 stays unpublished, as
+  part 1 left it.
+- Rendered 20x and any Web speed are measured, not claimed (§9.4).
