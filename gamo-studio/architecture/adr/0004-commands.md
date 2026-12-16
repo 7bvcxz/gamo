@@ -137,3 +137,9 @@ answered is safe. It is distinct from `E_SESSION` (the session, job or gateway i
 gateway surfaced as `E_SESSION` with the recovery "start the gateway", which could not help (Step 25 review F-5). The
 gateway client (`callDaemon`) reports it as the rejection's `studioCode`, as it does `E_SCHEMA` for a request it will
 not send (nested deeper than 100 levels, or over the daemon's 8 MiB bound).
+
+Since the combined re-review of Steps 23 and 25: a `job.cancel` is never refused `E_BUSY` for the front ends' share,
+and the gateway keeps 8 connections beyond its 64 that carry nothing but a `job.cancel` — a cancel refused for a bound
+was dropped and its job ran on (R-1); MCP still sends a cancel answered `E_BUSY` again, and tells the client of one that
+never took effect. `daemon.start` and `daemon.status` declare `E_BUSY`: run in a front end's or the CLI's own process,
+their status call to a full gateway is that code, not `E_INTERNAL` (R-4).

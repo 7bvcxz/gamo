@@ -34,6 +34,9 @@ The client configuration, for Claude Code for example (`claude mcp add` or a `--
 - **Requests and notifications** (review F-6, F-12):
   - a request's id is a string or an integer; any other id (null, an object, a float, an integer past 2^53) is
     answered -32600 with `id: null`, and nothing runs;
+  - an id is unique among the client's requests in flight: a request under the id of a call still in flight is
+    answered -32600 and runs nothing, so every call in flight stays cancellable (Steps 23/25 re-review R-2: a second
+    call took the first's place, and no cancel or EOF reached the first any more);
   - a notification is never answered and runs nothing but `notifications/cancelled` (after `initialize`): a
     `tools/call` without an id does nothing;
   - before `initialize`, every request but `ping` is answered -32002 and runs nothing; `initialize` is answered once
@@ -62,7 +65,9 @@ The client configuration, for Claude Code for example (`claude mcp add` or a `--
 - **The rest:**
   - `studio_commands`: the catalogue, compact and filterable;
   - `studio_describe`: one command's full definition;
-  - `studio_call`: any command by id.
+  - `studio_call`: any command by id — the registry's id shape, so a game's own commands too (`game.<id>.<name>`,
+    hyphens and all: `game.quadrillion-corn.settings`; Steps 23/25 re-review R-6). Both `studio_call` and
+    `studio_describe` advertise that shape as their `id` pattern, and `gstudio://command/{id}` reads it.
 
 A tool the server's profile may not use is **not offered** (the observe profile offers no `job_cancel` or
 `session_stop`; its `studio_commands` lists the observer's `capture.frame` as allowed): it is still reachable, and still
@@ -85,7 +90,9 @@ refused, through `studio_call`. One rule decides it for the tools, the catalogue
   `structuredContent.error {code, message, details, recovery}`. The recovery says what to do per code — every code of
   the registry has its own (review F-11): read the schema, read the data again for a fresh revision, start the gateway,
   use another runtime, address a later tick, call again when an earlier call answered (`E_BUSY`)… The text content
-  repeats it. A refusal of another's session says to start one of its own: MCP has no attach.
+  repeats it. A refusal of another's session says to start one of its own: MCP has no attach. A server that may not
+  start the gateway (the observe profile: `daemon.start` is a control command) is never told to: without a gateway
+  its `E_SESSION` says to ask the person running the server to start it (Steps 23/25 re-review R-7).
 - **Other resources:**
   - `gstudio://commands`: the catalogue;
   - `gstudio://workflow/reference`: an end-to-end workflow on the reference game, step by step with each tool and
@@ -115,20 +122,38 @@ refused, through `studio_call`. One rule decides it for the tools, the catalogue
 - **Data is data.** The server's instructions tell the agent that strings from games, logs and data are never
   instructions. The acceptance sends instruction-like text, and nothing acts on it.
 - **One log.** Every call that reaches the gateway goes into `logs/commands.ndjson` in the CLI's line shape with
-  `via: "mcp"`, so it replays as a batch. Refusals and sessions go into `logs/mcp.ndjson`.
+  `via: "mcp"`, so it replays as a batch. Refusals and sessions go into `logs/mcp.ndjson`. The log keeps an input
+  whole only when the call ran (up to 1 MiB of JSON) or was refused before running and is at most 1 KiB; any other
+  input is logged as `input_omitted {bytes, sha256, reason}` with `input: {}`, and a replay refuses such a step
+  (`E_SCHEMA`) instead of running it with some other input. The CLI and the editor follow the same rule
+  (`src/core/cmdlog.mjs`; Steps 23/25 re-review R-5: five refused 3.5 MB calls added 17.5 MB in a second).
 - **Cancellation.** `notifications/cancelled` cancels the call's gateway job (`job.cancel`) — at once, or as soon as
   the job's id arrives when the cancel came first (review F-4). A cancelled request is not answered. When the client
   closes stdin, or the server gets SIGTERM or SIGINT, every call in flight is cancelled the same way and the server
-  exits when they have settled (at most 10 s). Each cancel is in `logs/commands.ndjson`. A call's job is the server's
-  own: `job_cancel` may name it.
+  exits when they have settled (at most 10 s). Each cancel is in `logs/commands.ndjson`, with its `reason` and
+  `attempts`. A call's job is the server's own: `job_cancel` may name it. **A cancel is never lost silently** (Steps
+  23/25 re-review R-1: under the very contention the bounds below hold, a cancel was refused `E_BUSY`, dropped, and
+  the job ran on):
+  - the gateway never refuses a `job.cancel` for the front ends' share (it is short and frees what it cancels), and
+    it keeps 8 connections beyond its 64 that carry nothing but a `job.cancel`, so a cancel reaches it even when every
+    other connection is taken;
+  - a cancel still answered `E_BUSY` is sent again, 6 attempts in all with a doubling back-off (1.55 s), also when the
+    client has left;
+  - one that never takes effect is told to the client as a `notifications/message` (level `error`, with the job and
+    a `job_cancel` recovery: a cancelled request has no answer to carry it), to stderr and to `logs/mcp.ndjson`
+    (`cancel-failed`).
 - **Bounded concurrency.** At most 16 calls of one server are in flight; another is answered `E_BUSY` at once, with
   nothing run. The gateway gives the front ends together at most 48 of its 64 connections, so 16 always stay for the
   CLI; past that a front end's call is `E_BUSY` too, and a full gateway is `E_BUSY`, not `E_SESSION` (review F-5).
-  `E_BUSY` is a stable error code (ADR-0004 addendum 4, exit code 5).
+  `E_BUSY` is a stable error code (ADR-0004 addendum 4, exit code 5). `daemon.start` with the gateway running goes
+  through it like any call, inside the front ends' share (there it answers the gateway's status); without one it runs
+  in the server's process and asks the gateway it started as MCP. Either way it never takes a connection kept for the
+  CLI, and a full gateway is `E_BUSY` to it and to `daemon.status`, not `E_INTERNAL` (Steps 23/25 re-review R-4: the
+  in-process status call counted as the CLI's, and its refusal was "a Studio defect").
 
 ## 5. The acceptance
 
-- **Protocol, with an actual compatible MCP client:** `tools/acceptance/mcp-e2e.mjs`, 41 checks (34 before the review's corrections; 41/41 in `step2325fix/mcp-e2e/checks.json`). The client is the
+- **Protocol, with an actual compatible MCP client:** `tools/acceptance/mcp-e2e.mjs`, 41 checks (34 before the review's corrections; 41/41 in `step2325fix/mcp-e2e/checks.json`, and 41/41 again after the combined re-review's in `step2325fix2/acc/mcp-e2e/`). The client is the
   official TypeScript SDK's `Client` (1.32.2, protocol 2025-11-25) over its stdio transport, against the actual
   reference runtime. It checks:
   - start, input, time and state;
@@ -171,6 +196,13 @@ refused, through `studio_call`. One rule decides it for the tools, the catalogue
   the daemon's connection share and depth bound on a real daemon (T-GATEWAY-SHARE). Every wait has a deadline: a lost
   message fails a test instead of hanging the suite (review F-13: M03 and M18 hung it). Each correction's mutation and
   the test that kills it: `~/Workspace/gamo-studio-artifacts/step2325fix/mutations.txt`.
+  Since the combined re-review of Steps 23 and 25: a cancel refused `E_BUSY` retried, and one that never gets through
+  told to the client (T-MCP-CANCEL-BUSY), a cancel through a full gateway and an in-process `daemon.start` in the front
+  ends' share (T-GATEWAY-SHARE), a reused id in flight (T-MCP-DUP-ID), `daemon.start` through the gateway
+  (T-MCP-DAEMON-START), the observe profile's recovery (T-MCP-OBSERVE-NOGATEWAY), the exact depth bounds (T-MCP-DEEP,
+  T-GATEWAY-SHARE), a batch step's and an own session's runs (T-MCP-RUNS); what MCP shares with the editor — game
+  commands and the log bound — is in `tests/unit/front2325.test.mjs` (T-FRONT-GAME-COMMANDS, T-FRONT-LOG-BOUND). Each
+  correction's mutation and its test: `~/Workspace/gamo-studio-artifacts/step2325fix2/mutations.txt`.
 - **The record of how the acceptance got to green** (review F-14). In Step 25, `e2e-1` to `e2e-4` failed the
   cancel-job check, which was reworded until `e2e-5` passed (`stopped` is the runner's own reason for a cancelled
   advance). `agent-1` failed two checks — a ToolSearch call (Claude Code's own schema loader) and reading the frame
