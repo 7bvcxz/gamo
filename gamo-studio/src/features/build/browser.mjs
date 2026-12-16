@@ -47,7 +47,7 @@ function within(ms, p) {
  * root: the folder served at /; page: the page opened (relative to root); outDir: where screenshots go (null: none).
  * Returns {status: passed|failed|unsupported, viewports: [...], settle_ms, page}.
  */
-export async function browserCheck(root, outDir, { page = 'index.html', settleMs = DEFAULTS.settleMs, drawTimeoutMs = DEFAULTS.drawTimeoutMs, stallMs = DEFAULTS.stallMs, pokeMs = DEFAULTS.pokeMs, callMs = DEFAULTS.callMs, viewports = ['desktop', 'mobile'], orientation = 'portrait' } = {}) {
+export async function browserCheck(root, outDir, { page = 'index.html', settleMs = DEFAULTS.settleMs, drawTimeoutMs = DEFAULTS.drawTimeoutMs, stallMs = DEFAULTS.stallMs, pokeMs = DEFAULTS.pokeMs, callMs = DEFAULTS.callMs, viewports = ['desktop', 'mobile'], orientation = 'portrait', executablePath = null } = {}) {
   const base = path.resolve(root);
   const server = http.createServer((req, res) => {
     const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html'; const f = path.resolve(base, rel);
@@ -56,7 +56,12 @@ export async function browserCheck(root, outDir, { page = 'index.html', settleMs
   });
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok)); const origin = `http://127.0.0.1:${server.address().port}`; const url = `${origin}/${page.split('/').map(encodeURIComponent).join('/')}`;
   let pw; try { pw = await import('playwright'); } catch (e) { server.close(); return { status: 'unsupported', reason: `no Chromium for Studio: ${e.message}`, viewports: [] }; }
-  const browser = await pw.chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }); const out = [];
+  // a Chromium that does not start (not downloaded where Playwright looks, a crash at launch) is no browser check: the
+  // served folder's server closes and the gate says why. Uncaught, the server kept the process alive for ever and the
+  // command answered E_INTERNAL (found 2026-12-16 with XDG_CACHE_HOME redirected: Playwright looked for its browsers there)
+  let browser;
+  try { browser = await pw.chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'], ...(executablePath ? { executablePath } : {}) }); } catch (e) { server.close(); return { status: 'unsupported', reason: `Chromium for Studio did not start: ${String(e?.message ?? e).split('\n')[0]}`, viewports: [] }; }
+  const out = [];
   const VIEW = { desktop: { viewport: { width: 1280, height: 720 } }, mobile: { ...pw.devices[orientation === 'landscape' ? 'Pixel 7 landscape' : 'Pixel 7'] } };
   try {
     for (const name of viewports) {

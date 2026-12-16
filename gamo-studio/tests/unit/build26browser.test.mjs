@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { tmp } from '../helpers/tmp.mjs';
-import { browserCheck, phoneOrientation } from '../../src/features/build/browser.mjs';
+import { browserCheck, browserGate, phoneOrientation } from '../../src/features/build/browser.mjs';
 
 const OPTS = { settleMs: 4000, drawTimeoutMs: 20000, pokeMs: 2500, callMs: 5000 };
 const page = (body) => `<!doctype html><html><body style="margin:0;background:#000"><canvas id="c" width="320" height="180"></canvas><script>${body}</script></body></html>`;
@@ -85,4 +85,15 @@ test('T-B26-BROWSER-HANG (N2 B5): a main thread that hangs after the first draw 
   const r = await check(`${GAME} setTimeout(() => { for (;;) {} }, 1500);`, { viewports: ['desktop', 'mobile'], callMs: 3000 });
   assert.equal(r.status, 'failed'); for (const v of r.viewports) assert.match(v.why, /stopped responding: .* did not return in 3000 ms/);
   assert.ok(Date.now() - t0 < 120000, `the check returned (${Date.now() - t0} ms)`);
+});
+
+test('T-B26-BROWSER-NOLAUNCH: a Chromium that does not start is no browser check — the served folder\'s server closes and the gate says why (it used to throw, and the server kept the process alive for ever)', async () => {
+  const servers = () => process.getActiveResourcesInfo().filter((x) => x === 'TCPServerWrap').length;
+  const before = servers();
+  const r = await check(GAME, { executablePath: path.join(tmp('gs-b26-nochrome-'), 'chrome') }).catch((e) => ({ threw: String(e?.message ?? e).split('\n')[0] }));
+  await new Promise((ok) => setImmediate(ok));
+  assert.equal(r.status, 'unsupported', `browserCheck threw instead: ${r.threw}`);
+  assert.match(r.reason, /^Chromium for Studio did not start: /);
+  assert.equal(servers(), before, 'the served folder\'s server is closed');
+  const g = browserGate(r); assert.equal(g.ok, false); assert.match(g.why, /no browser check: Chromium for Studio did not start/);
 });

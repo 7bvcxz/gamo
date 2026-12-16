@@ -465,6 +465,7 @@ test('T-B26-DEPLOYED (F8, N3, N5): release.check-deployed holds what deploy-web.
   deployWeb(repo, web);
   const br = await call('release.check-deployed', { project: 'toy', build }, { ...c, testHooks: { browser: { drawTimeoutMs: 3000, settleMs: 1000, callMs: 3000 } } });
   assert.deepEqual(failedChecks(br), ['browser'], JSON.stringify(br.error?.details?.checks?.filter((k) => !k.ok)));
+  assert.doesNotMatch(JSON.stringify(br.error.details.checks.find((k) => k.id === 'browser').detail), /did not start|no Chromium/, 'Chromium ran the page (a browser that did not start fails this gate for another reason)');
   assert.equal((await call('release.check-deployed', { project: 'toy-lab', build }, c)).error.code, 'E_UNSUPPORTED');
 });
 
