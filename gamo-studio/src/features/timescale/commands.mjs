@@ -106,7 +106,7 @@ function lowCpu(pid, competitors) {
  * (the scenario's for the baseline, the baseline's recorded entries for a cell), the clock run to each probe and
  * program tick at the cell's speed, the program applied there, the whole state and presentation taken at each probe.
  */
-async function playRoute(ctx, port, project, { cell, route, probes, paths, entries = null, fault = null, exclude = [], includeDirty = true }) {
+async function playRoute(ctx, port, project, { cell, route, probes, paths, entries = null, fault = null, exclude = [], includeDirty = true, presentation = true }) {
   const runtime = cell.runtime ?? 'native-headless';
   const needFix = !!fault || (cell.program ?? []).some((p) => p.load_ms !== undefined) || (entries ?? []).some((e) => e.kind === 'fixture');
   const viewport = cell.viewport ?? (runtime === 'native-rendered' ? '640x360' : undefined);
@@ -162,7 +162,9 @@ async function playRoute(ctx, port, project, { cell, route, probes, paths, entri
       }
       if (probes.includes(T) || T === route.end) {
         const take = await port.request(sid, 'snapshot.take', takeArgs(port.manifest(sid)), { timeoutMs: 20000 });
-        const pres = (await call(ctx, 'state.get', { session: sid, select: 'presentation' })).state?.value ?? null;
+        // a suite that declares no presentation path does not read one (Step 28 part 2: Corn's projection has no presentation
+        // section — its presentation follows the tick within a declared tolerance, and its frames are checked by the visual phases)
+        const pres = presentation ? (await call(ctx, 'state.get', { session: sid, select: 'presentation' })).state?.value ?? null : null;
         out.probes.push({ tick: T, state_hash: take.state_hash, body: { game: take.game, runner: take.runner, files: take.files ?? null }, presentation: pres });
         if (T === route.end) { const st = (await call(ctx, 'state.get', { session: sid })).state; out.end_state = st?.value ?? st ?? null; }
       }
@@ -354,7 +356,8 @@ export function register(reg) {
     if (fixtureNeeded && !(ctx.ceiling ?? []).includes('fixture')) throw new StudioError('E_PERMISSION', `suite ${suite.id} seeds fixture controls (its faults, a load): request the fixture permission (--allow fixture), or run it with faults off and without the load cells`, { needs: 'fixture' });
     const port = sessionPort(ctx); const home = homeOf(ctx); const run = `tsm-${suite.id}-${stampOf()}`; const t0 = Date.now();
     const dir = path.join(home, 'timescale', inp.project, 'runs'); fs.mkdirSync(dir, { recursive: true });
-    const hostBefore = hostContext(); const paths = dimensionPaths(suite.dimensions); const opts = { route, probes: suite.probes, paths, includeDirty: inp.include_dirty ?? true };
+    const hostBefore = hostContext(); const paths = dimensionPaths(suite.dimensions);
+    const opts = { route, probes: suite.probes, paths, includeDirty: inp.include_dirty ?? true, presentation: Object.values(suite.dimensions).some((d) => (d.presentation ?? []).length > 0) };
     // a run is cancellable between plays: what ran is reported, nothing half-written (review L-7)
     const stopIfCancelled = () => { if (ctx.signal?.aborted) throw new StudioError('E_CANCELLED', `timescale.run ${run} was cancelled`); };
     const base = await playRoute(ctx, port, inp.project, { ...opts, cell: { ...suite.baseline, id: 'baseline' } });
