@@ -1,6 +1,7 @@
 // Adapter conformance, static part (ADAPTER_CONTRACT §4–§6; Steps 07–08): census vs inventory, seams,
 // names, hold reasons, engine-fixed-step eligibility, the time-domain lint. The live part runs
 // through commands (adapter.conform).
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -193,4 +194,16 @@ export function staticConformance(project, repo = REPO_ROOT) {
   add('T-CLK-LINT every time site is declared in a time domain (or a documented exception)', tl.ok, { sites: tl.sites, counts: tl.counts, problems: tl.problems, unused_exceptions: tl.unused_exceptions });
   return { project: project.id, manifest: path.relative(repo, a.manifest), manifest_sha256: crypto.createHash('sha256').update(manifestText).digest('hex'),
     verified_source_tree_sha256: m.verified_source_tree_sha256 ?? null, checks, ok: checks.every((c) => c.ok) };
+}
+
+/**
+ * The commit a verified game tree came from: the last commit that changed the game's folder at the commit conform ran on (the
+ * session's source). Not the repository's HEAD (Step 28 part-1 review F9: HEAD was a commit on a local branch, which a fresh
+ * clone of main cannot resolve; the game's last commit is the same on a branch that only changed Studio, and is what a
+ * cherry-pick of the game's change re-creates). The tree hash, not this commit, is what sessions key on.
+ */
+export function gameCommitAt(repo, commit, gamePath) {
+  const r = spawnSync('git', ['-C', repo, 'log', '-1', '--format=%H', commit, '--', gamePath], { encoding: 'utf8' });
+  const c = r.status === 0 ? r.stdout.trim() : '';
+  return /^[0-9a-f]{40}$/.test(c) ? c : commit;
 }

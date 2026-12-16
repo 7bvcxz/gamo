@@ -144,7 +144,7 @@ test('T-CORN-MANIFEST-28: the manifest contract takes file:Class.function and th
 });
 
 test('T-CONFORM-GAME-COMMIT (part-1 review F9): adapter.conform records the last commit that changed the game, not the checkout\'s HEAD', async () => {
-  const { gameCommitAt } = await import('../../src/features/adapters/commands.mjs');
+  const { gameCommitAt } = await import('../../src/workspace/conformance.mjs');
   const { execFileSync } = await import('node:child_process');
   const git = (...a) => execFileSync('git', ['-C', REPO_ROOT, ...a], { encoding: 'utf8' }).trim();
   const c = gameCommitAt(REPO_ROOT, 'HEAD', 'quadrillion-corn');

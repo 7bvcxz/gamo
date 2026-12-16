@@ -8,20 +8,7 @@ import path from 'node:path';
 import { StudioError } from '../../core/errors.mjs';
 import { REPO_ROOT, STUDIO_ROOT } from '../../core/paths.mjs';
 import { discover } from '../../workspace/discover.mjs';
-import { adapterPaths, staticConformance } from '../../workspace/conformance.mjs';
-import { spawnSync } from 'node:child_process';
-
-/**
- * The commit a verified game tree came from: the last commit that changed the game's folder at the commit conform ran on (the
- * session's source). Not the repository's HEAD (Step 28 part-1 review F9: HEAD was a commit on a local branch, which a fresh
- * clone of main cannot resolve; the game's last commit is the same on a branch that only changed Studio, and is what a
- * cherry-pick of the game's change re-creates). The tree hash, not this commit, is what sessions key on.
- */
-export function gameCommitAt(repo, commit, gamePath) {
-  const r = spawnSync('git', ['-C', repo, 'log', '-1', '--format=%H', commit, '--', gamePath], { encoding: 'utf8' });
-  const c = r.status === 0 ? r.stdout.trim() : '';
-  return /^[0-9a-f]{40}$/.test(c) ? c : commit;
-}
+import { adapterPaths, staticConformance, gameCommitAt } from '../../workspace/conformance.mjs';
 
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
 
