@@ -304,11 +304,12 @@ test('T-TEAM-PINS5 (the delta-4 re-review\'s surviving mutations Y01, Y03, Y07, 
   const e = scratch(); e.commit({ 'src/a.gd': 'v1\n' }); const EF = e.commit({ 'src/a.gd': 'v2\n' }, 'F'); const ER = await failing(e, EF);
   const doc = JSON.parse(fs.readFileSync(e.file(ER), 'utf8')); doc.task.title = 'edited outside team.*'; fs.writeFileSync(e.file(ER), JSON.stringify(doc, null, 2));
   assert.match((await trivial(e, e.commit({ 'notes/n.md': 'docs\n' }, 'docs on F'))).error.message, /whose record cannot be read/, 'Y09');
-  // Y03: a legacy record that says it is trivial is not trusted to be: it holds its builds
-  const f = scratch(); f.commit({ 'src/a.gd': 'v1\n' }); const FF = f.commit({ 'src/a.gd': 'v2\n' }, 'F, code');
-  const L = 'team-20000101t000003-abcdef'; const legacy = { format: 'gamo-team-run', format_version: 1, id: L, created_at: '2026-12-01T00:00:00.000Z', task: task('Claims trivial'), change: { commit: FF, build: { commit: FF } }, author, trivial: true, trivial_commit: FF, roles: [], assignments: {}, reviews: [], defects: [], escalations: [], builds: [{ commit: FF }] };
+  // Y03: a legacy record that says it is trivial is not trusted to be: it holds its builds, its earlier one too
+  const f = scratch(); f.commit({ 'src/a.gd': 'v1\n' }); const FF = f.commit({ 'src/a.gd': 'v2\n' }, 'F, code'); const FG = f.commit({ 'notes/g.md': 'g\n' }, 'G, its current build');
+  const L = 'team-20000101t000003-abcdef'; const legacy = { format: 'gamo-team-run', format_version: 1, id: L, created_at: '2026-12-01T00:00:00.000Z', task: task('Claims trivial'), change: { commit: FF, build: { commit: FG } }, author, trivial: true, trivial_commit: FG, roles: [], assignments: {}, reviews: [], defects: [], escalations: [], builds: [{ commit: FF }, { commit: FG }] };
   fs.mkdirSync(path.dirname(f.file(L)), { recursive: true }); fs.writeFileSync(f.file(L), JSON.stringify(legacy));
-  assert.match((await trivial(f, f.commit({ 'notes/n.md': 'docs\n' }, 'docs on F'))).error.message, new RegExp(`unfinished run \\(${L}\\)`), 'Y03');
+  f.g('checkout', '-q', '-b', 'onF', FF);
+  assert.match((await trivial(f, f.commit({ 'notes/n.md': 'docs\n' }, 'docs on F'))).error.message, new RegExp(`${FF.slice(0, 8)}, an ancestor of .*unfinished run \\(${L}\\)`), 'Y03');
 });
 
 test('T-TEAM-PINS-STORE (the delta-3 re-review\'s X03, X04, X13, X14): a writer whose lock was lost writes no journal line; a replaced journal is read again; the journal names a run\'s commits; team.build.update waits for the start lock', async () => {
