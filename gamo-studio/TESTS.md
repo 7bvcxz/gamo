@@ -625,5 +625,20 @@ Normative: `architecture/RELEASE.md`.
 | acceptance release-e2e (clean clone of HEAD, actual engine, 23 checks) | Inspect and matrix: public = a top-level game, Studio never. Two builds of a clean commit byte-identical. Verify: hashes, a clean pack, Chromium desktop and mobile drawn without console errors. A passed, release-eligible QA gate; release.verify passing its gates and not releasing the non-public reference; no QA run blocks. The version policy. A seeded failing commit's gate fails and blocks its release; another commit's gate does not stand for it. The rollback rehearsal restores byte for byte. An independent plain-engine build: the same files as Studio's, identical without the excluded files. deploy-web.sh and the site's discovery unchanged; no Studio in the catalogue | a failing gate lets a release through, a build is not reproducible, Studio leaks into a pack or the catalogue |
 | unit (registry) T-CLI-DOCS, M8 and the import rules | the build and release commands' definitions, errors and layering | — |
 
+## Step 27 — Quadrillion Corn pilot
+
+Run, from the repository root (both copy the committed game; the checkout is never opened by the engine):
+- the pilot: `GAMO_STUDIO_TEST_TMP=<dir> node gamo-studio/tools/acceptance/corn-pilot-e2e.mjs <out>`
+- 1x and visuals: `GAMO_STUDIO_TEST_TMP=<dir> node gamo-studio/tools/acceptance/corn-ab-1x.mjs <out> [--perf-runs 3]`
+- the game's own tests at the baseline, in a `git archive` copy, with the user folder redirected (every engine start, `--import` included, writes the game's user folder; Godot's logs there rotate at five): `XDG_DATA_HOME=<scratch> tests/run.sh`
+
+Normative: `architecture/PILOT_CORN.md`.
+
+| Test | Protects | Fails when |
+|---|---|---|
+| acceptance corn-pilot-e2e (actual game, rendered, its own folders hashed) | Discovery: adopted, eight commands, clocks it cannot give stated with reasons. A rendered session: new game, legal input moves the player, the game's own events, entities, frames (en and ko). Refusals: an empty wallet and an unknown upgrade. Asset import of the committed atlas. The idle clip validated at Corn's limits; the same clip without its declared turn fails. The clip captured in the session. A draft of the art manifest runs only in its own session; apply and revert in a clean clone restore the same bytes. Old save (schema 11, legacy sickle) migrates; a newer schema is refused; fixtures need --allow fixture. Reset. A later-stage save played by the game's rules: upgrade, tool, robot, Frontier crew, talent, each in the event log, money exact at $10^12. Another game's session is refused. No real user folder or game file changed. | a command does not reach the game's handler; the projection, events or frames are wrong; a draft or fixture touches the repository or a real user folder |
+| acceptance corn-ab-1x (copies; controls) | Four 1,800-tick walks, clock pinned: the whole persisted state identical plain and with the adapter at 300/900/1,800; last frames pixel-identical. Studio's first capture against the plain game at the capture's `game_clock`: identical outside the player's sprite. 1x held plain, with the adapter, in Studio (20 s ×3, load recorded). | the adapter changes a rule or a pixel; Studio's frame is not the game's; the game falls below 1x |
+| unit (registry04, editor23) | Corn is the only adopted game; every game command is classified for the front ends (`scopeOf`) | a game is adopted without its step; a game command bypasses the policy |
+
 ## Not yet built
-Steps 27 onward. See `architecture/ROADMAP.md`.
+Steps 28 onward. See `architecture/ROADMAP.md`.

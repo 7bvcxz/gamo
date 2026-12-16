@@ -1843,7 +1843,7 @@ Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
 
 ## sessions
 
-### `capture.frame` (v1.2.0)
+### `capture.frame` (v1.3.0)
 
 Capture the next drawn frame inside the engine into the session run as a hashed PNG artifact.
 

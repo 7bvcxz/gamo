@@ -21,12 +21,15 @@ const scratch = fs.mkdtempSync(path.join(process.env.GAMO_STUDIO_TEST_TMP ?? os.
 const env = { ...process.env, GAMO_STUDIO_HOME: home };
 const run = (bin, id, input = {}, allow = []) => { const r = spawnSync(process.execPath, [bin, id, '--json', JSON.stringify(input), '--ndjson', ...(allow.length ? ['--allow', allow.join(',')] : [])], { encoding: 'utf8', env, timeout: 900000 }); try { return JSON.parse(r.stdout.trim().split('\n').at(-1)); } catch { return { ok: false, error: { code: 'NO_OUTPUT', message: (r.stderr ?? '').slice(-300) } }; } };
 const cli = (id, input, allow) => run(path.join(STUDIO, 'bin', 'gstudio'), id, input, allow);
+/** Studio's evidence and provisioned templates are write-once (0555/0444): made writable, then removed (tests/helpers/tmp.mjs). */
+const removeTree = (d) => { const w = (p) => { let st; try { st = fs.lstatSync(p); } catch { return; } if (st.isSymbolicLink()) return; if (st.isDirectory()) { fs.chmodSync(p, 0o755); for (const n of fs.readdirSync(p)) w(path.join(p, n)); } }; try { w(d); fs.rmSync(d, { recursive: true, force: true }); } catch (e) { process.stdout.write(`note: ${d} not fully removed (${e.code})\n`); } };
 const checks = []; const check = (name, ok, detail = null) => { checks.push({ name, ok: !!ok, detail }); process.stdout.write(`${ok ? 'PASS' : 'FAIL'} ${name}${detail && !ok ? ` — ${JSON.stringify(detail).slice(0, 400)}` : ''}\n`); };
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const GAME = 'quadrillion-corn'; const CORN = path.join(REPO, GAME); const ART = path.join(CORN, 'assets', 'art', 'manifest.json');
-/** Every file of a folder, hashed (absent: null): the player's real Corn folders, before and after. */
-const treeHash = (d) => { if (!fs.existsSync(d)) return null; const lines = []; const walk = (x) => { for (const e of fs.readdirSync(x, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) { const p = path.join(x, e.name); if (e.isDirectory()) walk(p); else if (e.isFile()) lines.push(`${path.relative(d, p)} ${sha(fs.readFileSync(p))}`); } }; walk(d); return sha(lines.join('\n')); };
+/** Every file of a folder hashed, and every folder's mtime (absent: null): the player's real Corn folders, before and
+ *  after. Folder mtimes catch what file hashes miss: an engine start that creates and removes an entry (06:55 in run 2). */
+const treeHash = (d) => { if (!fs.existsSync(d)) return null; const lines = [`dir . ${fs.statSync(d).mtimeMs}`]; const walk = (x) => { for (const e of fs.readdirSync(x, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) { const p = path.join(x, e.name); if (e.isDirectory()) { lines.push(`dir ${path.relative(d, p)} ${fs.statSync(p).mtimeMs}`); walk(p); } else if (e.isFile()) lines.push(`${path.relative(d, p)} ${sha(fs.readFileSync(p))}`); } }; walk(d); return sha(lines.join('\n')); };
 const REAL = [path.join(os.homedir(), '.local', 'share', GAME), path.join(os.homedir(), '.local', 'share', 'godot', 'app_userdata', GAME)];
 const started = [];
 const state = (sid, select = 'all') => cli('state.get', { session: sid, select });
@@ -70,6 +73,24 @@ try {
   const buy = cli(`game.${GAME}.tool`, { session: sid, id: 'pitchfork' });
   check('a tool card with an empty wallet: the game\'s own handler refuses it, nothing changes', buy.ok && buy.result.done === false && buy.result.money_cents === buy.result.before.money_cents, buy.result ?? buy.error);
   const bad = cli(`game.${GAME}.buy_upgrade`, { session: sid, index: 31 }); check('an upgrade that does not exist: E_SCHEMA from the adapter', !bad.ok && bad.error.code === 'E_SCHEMA', bad.error);
+  // ---- its art through Studio's asset and animation commands (Steps 15–16): the committed atlas, read-only
+  const atlasSha = sha(fs.readFileSync(path.join(CORN, 'assets', 'art', 'character.png')));
+  const ai = cli('asset.import', { project: GAME, name: 'corn-character', path: `${GAME}/assets/art/character.png`, license: 'owner-supplied', origin: `${GAME}/assets/art (committed)` });
+  check('asset.import: Corn\'s character atlas, recorded with its hash and alpha; the game\'s file unchanged', ai.ok && ai.result.sha256 === atlasSha && ai.result.alpha?.real_alpha === true && sha(fs.readFileSync(path.join(CORN, 'assets', 'art', 'character.png'))) === atlasSha, ai.error ?? ai.result);
+  // Corn's own limits (tests/unit/animation16.test.mjs, T-ANIM-CORN): feet on the 232 line, height ±6 %, the turn declared
+  const CORN_SPEC = { anchor_tolerance: 2, height_tolerance: 0.06, annotation_uncertainty: 2, turn_jump: 70, turn_reason: 'Corn blends a turn over 0.25 s (WorldView TURN_SECONDS)', bob: 2 };
+  const idle = { project: GAME, clip: 'corn-idle', kind: 'idle', facing: 'left', facing_source: 'WorldView.gd flips the sprite when facing right', atlas: `${GAME}/assets/art/character.png`, manifest: `${GAME}/assets/art/manifest.json`, frames: [0, 1, 2, 3].map((i) => ({ sprite: `char/idle_${i}`, duration_ticks: 10 })), loop: true };
+  const bare = cli('animation.define', { ...idle, clip: 'corn-idle-undeclared' }); const bareV = cli('animation.validate', { project: GAME, clip: 'corn-idle-undeclared' });
+  check('animation.validate is not a stamp: Corn\'s idle without its declared turn fails on the turn jump', bare.ok && bareV.ok && bareV.result.ok === false && bareV.result.frames.every((f) => f.problems.some((p) => p.code === 'turn')), bareV.result?.frames?.map((f) => f.problems.map((p) => p.code)));
+  const def = cli('animation.define', { ...idle, spec: CORN_SPEC }); const val = cli('animation.validate', { project: GAME, clip: 'corn-idle' });
+  check('animation: Corn\'s idle defined from its own manifest and validated from the pixels at Corn\'s limits', def.ok && val.ok && val.result.ok === true, val.result?.frames?.map((f) => [f.name, f.problems]) ?? def.error ?? val.error);
+  // in realtime the engine draws the clip over the running game (animation.play); the tick-exact capture steps ticks,
+  // which Corn's own clock does not allow until Step 28 — refused with that reason, never faked
+  const pl = cli('animation.play', { session: sid, project: GAME, clip: 'corn-idle', at: [320, 300], scale: 0.5, face: 'right' }); await sleep(800);
+  const pf = cli('capture.frame', { session: sid }); if (pf.ok) fs.copyFileSync(path.join(home, 'runs', sid, pf.result.path), path.join(out, 'animation-play.png'));
+  check('animation.play: Corn\'s idle drawn by the engine over the running Corn session, mirrored as declared (frame kept)', pl.ok && pl.result.frames === 4 && /mirror/.test(pl.result.drawn_as ?? '') && pf.ok, pl.result ?? pl.error);
+  const ac = cli('animation.capture', { session: sid, project: GAME, clip: 'corn-idle', ticks: 12, at: [320, 300], scale: 0.5, face: 'right' });
+  check('animation.capture (tick-exact frames) is refused in realtime with its reason — Step 28 brings the stepped clock', !ac.ok && ac.error.code === 'E_UNSUPPORTED' && /realtime/.test(ac.error.message), ac.error ?? ac.result);
   // ---- a draft of the art config, run only in an isolated session
   const plan = cli('content.plan', { project: GAME, changes: [{ file: 'art', path: '/animations/char~1idle/fps', value: 4 }] });
   check('content.plan: the draft (idle at 4 fps instead of 3) and its diff; nothing written', plan.ok && plan.result.ok && plan.result.diff[0].before === 3 && plan.result.diff[0].after === 4 && sha(fs.readFileSync(ART)) === sha(art0));
@@ -107,11 +128,43 @@ try {
   const rs = cli(`game.${GAME}.reset`, { session: sid }, ['fixture']);
   const after = await until(() => { const r = state(sid, 'economy'); const e = r.result?.state?.value; return e && e.owned_tools.length === 0 ? e : null; }, 30000);
   check('reset: the game\'s confirmed reset, in the isolated session — a new game', rs.ok && !!after && state(sid, 'area').result?.state?.value?.name === 'tutorial', rs.error ?? after);
+  // ---- a later stage, played by the game's own rules (adapters/quadrillion-corn/tools/make_save.gd in a copy of the game:
+  // robots clear farm_1, which unlocks the Frontier); money at exactly $10^12; every game command through the game's handler
+  const G = path.join(scratch, 'game'); fs.mkdirSync(G, { recursive: true });
+  spawnSync('bash', ['-c', `git -C '${REPO}' archive HEAD ${GAME} | tar -x -C '${G}'`]);
+  // every engine start, --import included, creates the game's user folder: always a scratch one, never the player's
+  spawnSync(process.env.GODOT || 'godot', ['--headless', '--path', path.join(G, GAME), '--import'], { encoding: 'utf8', timeout: 900000, env: { ...process.env, XDG_DATA_HOME: path.join(scratch, 'xdg') } });
+  const RICH = path.join(scratch, 'later-stage.json'); const MONEY = 10n ** 14n;   // cents: $10^12
+  const mk = spawnSync(process.env.GODOT || 'godot', ['--headless', '--path', path.join(G, GAME), '--script', path.join(STUDIO, 'adapters', GAME, 'tools', 'make_save.gd'), '--', RICH, String(MONEY)], { encoding: 'utf8', timeout: 900000, env: { ...process.env, QC_NO_SAVE: '1', XDG_DATA_HOME: path.join(scratch, 'xdg') } });
+  const played = /FIXTURE played (\d+) ticks/.exec(mk.stdout ?? '');
+  check('a later-stage save, played by the game\'s own rules (robots cleared farm_1) and read back by its own decoder', mk.status === 0 && /farm_1 cleared true/.test(mk.stdout) && /decodes=true/.test(mk.stdout), (mk.stdout ?? '').slice(-400));
+  if (fs.existsSync(RICH)) fs.copyFileSync(RICH, path.join(out, 'later-stage.json'));
+  cli(`game.${GAME}.load_save`, { session: sid, text: fs.readFileSync(RICH, 'utf8') }, ['fixture']);
+  const rich = await until(() => { const r = state(sid); const v = r.result?.state; return v && v.area.name === 'farm_1' && v.economy.money_cents === String(MONEY) ? v : null; }, 60000, 1500);
+  check(`loaded in the session: farm_1, cleared, money exactly ${MONEY} cents (an integer string, never a float), golden ${rich?.golden?.held}`, !!rich && rich.area.cleared.includes('farm_1') && rich.golden.held === 5, rich ?? state(sid).result?.state);
+  const cents = () => BigInt(state(sid, 'economy').result.state.value.money_cents);
+  const seq0 = cli('events.since', { session: sid, seq: 0, limit: 1 }).result?.last_seq ?? 0;
+  const up = cli(`game.${GAME}.buy_upgrade`, { session: sid, index: 0 });
+  check('buy_upgrade through the game\'s Upgrade card: level 0 → 1, the price taken exactly', up.ok && up.result.done && up.result.level === 1 && BigInt(up.result.money_cents) < BigInt(up.result.before.money_cents) && cents() <= BigInt(up.result.money_cents), up.result ?? up.error);
+  const tl = cli(`game.${GAME}.tool`, { session: sid, id: 'pitchfork' });
+  check('tool: the pitchfork bought and owned, through the tool card', tl.ok && tl.result.done && tl.result.owned, tl.result ?? tl.error);
+  const rb = cli(`game.${GAME}.robot`, { session: sid, role: 'harvester', upgrade: 'move' });
+  const robots = state(sid, 'robots').result?.state?.value;
+  check(`robot: a harvester upgrade through the robot card (${robots?.count} robots in the area)`, rb.ok && rb.result.done && robots?.count >= 1, rb.result ?? rb.error);
+  const fr2 = cli(`game.${GAME}.frontier`, { session: sid, kind: 'team' });
+  check('frontier: a crew hired — the Frontier is open because farm_1 was cleared', fr2.ok && fr2.result.done && fr2.result.teams === 1, fr2.result ?? fr2.error);
+  const ta = cli(`game.${GAME}.talent`, { session: sid, id: 'overkill' });
+  const gold = state(sid, 'golden').result?.state?.value;
+  check('talent: Overkill learned for 1 golden corn (held 5 → 4; held + spent = earned)', ta.ok && ta.result.done && ta.result.talents.includes('overkill') && gold?.held === 4 && gold?.earned === 5, { talent: ta.result ?? ta.error, golden: gold });
+  const BOUGHT = ['upgrade', 'tool', 'robot_upgrade', 'frontier_team', 'talent'];
+  const ev2 = cli('events.since', { session: sid, seq: seq0, kinds: BOUGHT }); const kinds = new Set((ev2.result?.events ?? []).map((e) => e.kind));
+  check('each of the five purchases is in the game\'s own event log, none lost', ev2.ok && BOUGHT.every((k) => kinds.has(k)) && !ev2.result.lost, { kinds: [...kinds], lost: ev2.result?.lost, error: ev2.error });
   // ---- wrong game, and the player's folders
   const ref2 = cli('session.start', { project: 'gamo-studio-reference-sandbox', mode: 'step', include_dirty: true }); started.push(ref2.result?.session);
   check('a Corn command on another game\'s session is refused', cli(`game.${GAME}.settings`, { session: ref2.result.session, locale: 'ko' }).error?.code === 'E_SCHEMA');
   const stop = cli('session.stop', { session: sid }); started.splice(started.indexOf(sid), 1);
-  check('session.stop: no real user folder changed during the session', stop.ok && (stop.result.isolation?.suspect ?? []).length === 0, stop.result?.isolation);
+  // the monitor lists every game's real folder that changed meanwhile (other sessions run other games); this game's own must not
+  check('session.stop: Studio\'s isolation monitor saw no change to Corn\'s real user folder during the session (others listed, not ours)', stop.ok && stop.result.isolation?.own_game_changed === false && !(stop.result.isolation?.suspect ?? []).some((c) => c.project === GAME), stop.ok ? stop.result.isolation : stop.error);
   check('the player\'s own Corn folders: the same bytes as before', JSON.stringify(REAL.map(treeHash)) === JSON.stringify(real0));
   check('the game folder is untouched (art manifest, every file)', sha(fs.readFileSync(ART)) === sha(art0) && spawnSync('git', ['-C', REPO, 'status', '--porcelain', '--', GAME], { encoding: 'utf8' }).stdout.trim() === clean0);
 } catch (e) { check(`the run did not crash: ${e.message}`, false, String(e.stack).slice(0, 800)); }
@@ -119,6 +172,6 @@ finally {
   for (const s of started.filter(Boolean)) cli('session.stop', { session: s });
   cli('daemon.stop');
   fs.writeFileSync(path.join(out, 'checks.json'), JSON.stringify({ at: new Date().toISOString(), home, checks }, null, 1));
-  if (process.env.GAMO_STUDIO_KEEP_TMP !== '1') fs.rmSync(scratch, { recursive: true, force: true });
+  if (process.env.GAMO_STUDIO_KEEP_TMP !== '1') removeTree(scratch);
   const bad = checks.filter((c) => !c.ok).length; process.stdout.write(`${checks.length - bad}/${checks.length} ${bad ? 'FAILED' : 'ALL PASS'}\n`); process.exitCode = bad ? 1 : 0;
 }

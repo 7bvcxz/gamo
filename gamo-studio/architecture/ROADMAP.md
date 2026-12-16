@@ -46,7 +46,7 @@ Phases: **A** design · **B** foundation (workspace, registry, gateway, CLI, SDK
 | 24 | [#220](https://github.com/7bvcxz/gamo/issues/220) | Editor Modules - Assets, Animation, World, Tools, Balance, Audio and FX | G | 15–18, 22–23 | open (`366a4b3e`; review met after corrections, applied; acceptance 57/57; re-review pending) |
 | 25 | [#221](https://github.com/7bvcxz/gamo/issues/221) | MCP Adapter, Automation Contracts and Agent Developer Experience | G | 04–06, 20–24 | open (built; protocol acceptance 34/34 with the official SDK client; agent test 10/10; independent review pending) |
 | 26 | [#222](https://github.com/7bvcxz/gamo/issues/222) | Build, CI, Release Gates and Standalone Game Compatibility | G | 03–07, 19–21, 25 | open (built; acceptance 23/23 from a clean clone; independent review pending) |
-| 27 | [#223](https://github.com/7bvcxz/gamo/issues/223) | Quadrillion Corn Pilot - Baseline, Adapter and Command Coverage | H | 00, 07–26 + Corn blockers | open |
+| 27 | [#223](https://github.com/7bvcxz/gamo/issues/223) | Quadrillion Corn Pilot - Baseline, Adapter and Command Coverage | H | 00, 07–26 + Corn blockers | open (adapter-only pilot built; game folder untouched; 1x A/B 9/9; Corn issues #188/#192/#193 rechecked, independent; independent review pending) |
 | 28 | [#224](https://github.com/7bvcxz/gamo/issues/224) | Quadrillion Corn Pilot - Universal Clock, 20x Play and Independent QA | H | 27, 19–22, 26 | open |
 | 29 | [#225](https://github.com/7bvcxz/gamo/issues/225) | Motorio Pilot - Physics, Survival, Automation and Cross-Game Proof | H | 28, 19–26 | open |
 | 30 | [#226](https://github.com/7bvcxz/gamo/issues/226) | Remaining Games - Inventory-Driven Sequential Adoption | I | 28–29 | open |

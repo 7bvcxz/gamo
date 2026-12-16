@@ -3095,7 +3095,10 @@ func _capture_one(id: String, path: String, observer: bool = false) -> void:
 	if err != OK:
 		_err(id, "E_RUNTIME", "save_png failed: %d" % err)
 		return
-	_ok(id, {"path": path, "sha256": FileAccess.get_sha256(path), "width": img.get_width(), "height": img.get_height(), "frame": str(frame), "tick": str(_executed),
+	# the game's own clock at the drawn frame (read after the draw: no tick runs between the draw and here). In realtime it is not
+	# the runner's tick: a game such as Corn keeps its own wall-clock accumulator (Step 27)
+	var gclock: Variant = str(_adapter.clock()) if _adapter != null and _adapter.has_method("clock") else null
+	_ok(id, {"path": path, "sha256": FileAccess.get_sha256(path), "width": img.get_width(), "height": img.get_height(), "frame": str(frame), "tick": str(_executed), "game_clock": gclock,
 		"first_capture_of_tick": (false if observer else _first_capture()), "observer": observer, "presentation": _presentation_exact()})   # a single capture counts as the tick's evidence too (Step 10 delta N-4); the verdict rides along (Step 12 review M-1)
 
 ## Shutdown frees the scene and waits a few frames before quitting so exit logs no leaks (ADAPTER_CONTRACT §2, T-RUN-EXIT).

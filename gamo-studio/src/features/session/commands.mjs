@@ -84,10 +84,10 @@ export function register(reg) {
     return withMeta({ ...r, capability_levels: caps }, { session: inp.session, renderer: port(ctx).get(inp.session).renderer });
   });
 
-  reg.register({ ...common, id: 'capture.frame', version: '1.2.0', summary: 'Capture the next drawn frame inside the engine into the session run as a hashed PNG artifact',
+  reg.register({ ...common, id: 'capture.frame', version: '1.3.0', summary: 'Capture the next drawn frame inside the engine into the session run as a hashed PNG artifact',
     side_effect: 'capture', timeout_ms: 20000, idempotent: false, artifacts: ['frame'], errors: ['E_SESSION', 'E_UNSUPPORTED', 'E_RUNTIME'],
     input: obj({ session: SID, observer: { type: 'boolean', description: 'a look by someone who is not the session\'s owner (Step 23): the frame is never the owner\'s evidence of its tick — first_capture_of_tick is false and the session\'s record of captured ticks is unchanged; it is kept under artifacts/observer/' } }, ['session']),
-    output: obj({ presentation: { type: ['object', 'null'], description: 'whether the frame is presentation by construction (PRESENTATION §1): exact, reasons' }, frame: { type: 'string', format: 'int64' }, tick: { type: 'string', format: 'int64' }, first_capture_of_tick: { type: 'boolean', description: 'the evidence of its tick (PRESENTATION §3); always false for an observer' }, observer: { type: 'boolean' }, width_px: { type: 'integer' }, height_px: { type: 'integer' }, path: { type: 'string' }, sha256: { type: 'string' } }, ['frame', 'path', 'sha256']),
+    output: obj({ presentation: { type: ['object', 'null'], description: 'whether the frame is presentation by construction (PRESENTATION §1): exact, reasons' }, frame: { type: 'string', format: 'int64' }, tick: { type: 'string', format: 'int64' }, game_clock: { type: ['string', 'null'], description: 'the game\'s own clock at the drawn frame (its adapter\'s clock(); null without an adapter). In realtime it is not `tick`: Corn keeps its own wall-clock accumulator (Step 27)' }, first_capture_of_tick: { type: 'boolean', description: 'the evidence of its tick (PRESENTATION §3); always false for an observer' }, observer: { type: 'boolean' }, width_px: { type: 'integer' }, height_px: { type: 'integer' }, path: { type: 'string' }, sha256: { type: 'string' } }, ['frame', 'path', 'sha256']),
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef' } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => {
     const p = port(ctx); const runDir = p.runDir(inp.session); checkBudget(runDir);   // the evidence budget holds for the single-frame capture too (Step 14 review M4)
@@ -97,7 +97,7 @@ export function register(reg) {
     const a = describeArtifact(file, { runDir, runId: path.basename(runDir), kind: 'frame', frame: r.frame });
     if (a.sha256 !== r.sha256) throw new StudioError('E_RUNTIME', 'the frame file is not what the runner wrote (hash differs)', { runner: r.sha256, file: a.sha256 });
     fs.chmodSync(file, 0o444);                                       // artifacts are read-only once described
-    return withMeta({ frame: r.frame, tick: r.tick, first_capture_of_tick: inp.observer ? false : r.first_capture_of_tick, observer: !!inp.observer, width_px: r.width, height_px: r.height, path: a.path, sha256: a.sha256, presentation: r.presentation ?? null }, { session: inp.session, run: path.basename(runDir), artifacts: [a], renderer: p.get(inp.session).renderer });
+    return withMeta({ frame: r.frame, tick: r.tick, game_clock: r.game_clock ?? null, first_capture_of_tick: inp.observer ? false : r.first_capture_of_tick, observer: !!inp.observer, width_px: r.width, height_px: r.height, path: a.path, sha256: a.sha256, presentation: r.presentation ?? null }, { session: inp.session, run: path.basename(runDir), artifacts: [a], renderer: p.get(inp.session).renderer });
   });
 
   // ADAPTER_CONTRACT §6 (T-ADP-DRIFT): a verdict on a session's clock evidence. NOT-MEASURED when the

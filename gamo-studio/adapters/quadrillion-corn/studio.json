@@ -345,22 +345,113 @@
   {
    "file": "scripts/Main.gd",
    "symbol": "sim",
-   "purpose": "the authoritative Sim the adapter reads"
+   "purpose": "the authoritative Sim the adapter reads (never written)"
   },
   {
    "file": "scripts/Debug.gd",
    "symbol": "ev_log",
-   "purpose": "the telemetry tap: every simulation event Main dispatches"
+   "purpose": "the telemetry tap: every simulation event Main dispatches; read by reference, never written"
+  },
+  {
+   "file": "scripts/Main.gd",
+   "symbol": "dbg",
+   "purpose": "the Debug node; the adapter turns its telemetry on (a log: it records, it decides nothing)"
+  },
+  {
+   "file": "scripts/Main.gd",
+   "symbol": "add_child",
+   "purpose": "the adapter's event tap node is added under Main (process_priority 1000: it runs after Main)"
+  },
+  {
+   "file": "scripts/Main.gd",
+   "symbol": "hud",
+   "purpose": "the HUD, asked only whether a modal is open (a hold reason)"
+  },
+  {
+   "file": "scripts/Hud.gd",
+   "symbol": "modal_open",
+   "purpose": "is the upgrade panel or another modal open (a hold reason; changes nothing)",
+   "query": true
   },
   {
    "file": "scripts/Main.gd",
    "symbol": "_on_buy",
-   "purpose": "the UI handlers the commands call (also _on_tool, _on_robot, _on_frontier, _on_talent)"
+   "purpose": "the Upgrade card's handler (command buy_upgrade)"
+  },
+  {
+   "file": "scripts/Main.gd",
+   "symbol": "_on_tool",
+   "purpose": "the tool card's handler (command tool)"
+  },
+  {
+   "file": "scripts/Main.gd",
+   "symbol": "_on_robot",
+   "purpose": "the robot card's handler (command robot)"
+  },
+  {
+   "file": "scripts/Main.gd",
+   "symbol": "_on_frontier",
+   "purpose": "the Frontier card's handler (command frontier)"
+  },
+  {
+   "file": "scripts/Main.gd",
+   "symbol": "_on_talent",
+   "purpose": "the talent card's handler (command talent)"
+  },
+  {
+   "file": "scripts/Main.gd",
+   "symbol": "_audio",
+   "purpose": "the Audio node, for the sound setting (command settings)"
+  },
+  {
+   "file": "scripts/Main.gd",
+   "symbol": "_reset_game",
+   "purpose": "the confirmed new-game reset of Settings (fixture reset, isolated session only)"
   },
   {
    "file": "scripts/Main.gd",
    "symbol": "save_path",
-   "purpose": "the session's save file (user:// of the isolated copy)"
+   "purpose": "the session's save file (user:// of the isolated copy; fixture load_save)"
+  },
+  {
+   "file": "scripts/Main.gd",
+   "symbol": "portrait",
+   "purpose": "a hold reason: the window is taller than wide and the game pauses"
+  },
+  {
+   "file": "scripts/Main.gd",
+   "symbol": "dropped_ticks",
+   "purpose": "diagnostic: ticks the game's own clock dropped (more than 8 a frame)"
+  },
+  {
+   "file": "scripts/Main.gd",
+   "symbol": "frames",
+   "purpose": "diagnostic: frames drawn"
+  },
+  {
+   "file": "scripts/Main.gd",
+   "symbol": "load_status",
+   "purpose": "diagnostic: what the game's loader said about the save (ok, migrated, refused …)"
+  },
+  {
+   "file": "scripts/Main.gd",
+   "symbol": "saves",
+   "purpose": "diagnostic: saves written"
+  },
+  {
+   "file": "scripts/Main.gd",
+   "symbol": "save_ok",
+   "purpose": "diagnostic: the last save succeeded"
+  },
+  {
+   "file": "scripts/Main.gd",
+   "symbol": "fixture_mode",
+   "purpose": "diagnostic: the game's own ?qa=fixture test bridge is on (never in a Studio session)"
+  },
+  {
+   "file": "scripts/Main.gd",
+   "symbol": "reset_state",
+   "purpose": "diagnostic: the reset's progress (idle, flushing, ok, failed)"
   }
  ],
  "hold_reasons": [

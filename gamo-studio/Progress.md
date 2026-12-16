@@ -3,6 +3,40 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 27 — Quadrillion Corn pilot: baseline, adapter and command coverage (#223) — 2026-12-16
+
+- Built (normative `architecture/PILOT_CORN.md`; `adapters/quadrillion-corn/`). The game folder is not written.
+  - **The adapter reads, never writes.** It reads the authoritative Sim: state, economy (exact integer cents), golden
+    corn, talents, robots, Frontier. It takes the game's own events by reference from its telemetry log, and its
+    entities.
+  - **Commands are the game's UI handlers:** upgrade, tool, robot, Frontier, talent, settings. Two fixtures, `load_save`
+    (the game's loader and migrations) and `reset` (the game's confirmed reset), run in isolated sessions with
+    `--allow fixture`.
+  - **Draftable data:** the art manifest's schema (animation fps and loop, sprite rect and anchor). The balance is code
+    and is only read.
+  - **Wiring for every adopted game:** the runner's `game.command`; gateway routing to a session of that game; the front
+    ends' policy for `game.<id>.*`; `capture.frame` now reports the game's own clock (`game_clock`).
+  - **Tools:** `tools/ab_1x.gd` (the 1x A/B with the clock pinned) and `tools/make_save.gd` (a later-stage save played
+    by the game's rules, written by its own encoder).
+- Verified:
+  - the game's own tests at the baseline (`427335f8`, v0.1.12): 36/36;
+  - unit 241/0, with `corn27` 3/3 pinning the conformance;
+  - `corn-ab-1x` 9/9:
+    - the whole persisted state is identical with and without the adapter;
+    - the frames are pixel-identical;
+    - Studio's capture matches the game's frame at its clock outside the player's sprite;
+    - 1x holds plain, with the adapter, and in Studio.
+  - `corn-pilot-e2e`: see the report on #223.
+- Static conformance: the surface passes. The frame-loop census and the time lint are open; they are the clock audit
+  of Step 28.
+- **Incident:** the baseline unit run (06:21) and an `--import` (06:55) wrote to the player's real Corn folder.
+  - The 06:21 run rotated Godot's own logs; saves were untouched.
+  - Now every engine start redirects `XDG_DATA_HOME`, and the check records folder mtimes.
+  - The lesson is in the root `AGENTS.md`.
+- Not covered until Step 28: stepped, fixed-step and accelerated play, snapshots, exact replay, scenarios, tick-exact
+  animation capture, and the live `adapter.conform`.
+- Next: the independent review; Step 28 (Corn's clock, 20x, independent QA).
+
 ## Step 26 — Build, CI, release gates and standalone game compatibility (#222) — 2026-12-16
 
 - Built (normative `architecture/RELEASE.md`; `src/features/build/commands.mjs`; `doc/14-build-release.md`):

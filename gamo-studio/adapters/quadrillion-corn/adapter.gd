@@ -10,6 +10,8 @@ var game: Node = null                 # Main
 var events: Array = []                # {seq, t, tick, ...}: the newest 512 the telemetry tap saw
 var event_count: int = 0
 var _tap: Node = null
+var _last: Variant = null             # the last telemetry entry taken, held by reference: the game's log is never written
+var events_lost: int = 0              # entries the game's bounded log rotated out before the tap saw them
 var _defs: Dictionary = {}            # the game's Defs.gd constants (loaded at attach: the adapter lives outside the project)
 var _loc: Script = null               # the game's Loc.gd (static methods, called by name)
 const RING := 512
@@ -62,11 +64,21 @@ func before_tick() -> void:
 func pull() -> void:
 	if game == null:
 		return
-	# each telemetry entry is taken once: it is marked (a private key in the game's debug log entry, nothing else)
-	for e in game.dbg.ev_log:
-		if e.get("_studio_seen", false):
-			continue
-		e["_studio_seen"] = true
+	# each telemetry entry is taken once, found again by reference (is_same): the game's log is read, never written
+	var log: Array = game.dbg.ev_log
+	var start := 0
+	if _last != null:
+		start = -1
+		for i in range(log.size() - 1, -1, -1):
+			if is_same(log[i], _last):
+				start = i + 1
+				break
+		if start < 0:
+			# the last entry taken has rotated out (or the scene was reloaded): every entry is new, some may be lost
+			events_lost += 1
+			start = 0
+	for i in range(start, log.size()):
+		var e: Dictionary = log[i]
 		var k := String(e.get("k", ""))
 		if not k.begins_with("event:"):
 			continue
@@ -74,10 +86,12 @@ func pull() -> void:
 		var ev := {"seq": event_count, "kind": k.substr(6), "tick": int(e.get("tick", -1))}
 		var data := {}
 		for key in e.keys():
-			if not String(key) in ["k", "ms", "tick", "_studio_seen"]:
+			if not String(key) in ["k", "ms", "tick"]:
 				data[key] = e[key]
 		ev["data"] = data
 		events.append(ev)
+	if log.size() > 0:
+		_last = log[log.size() - 1]
 	while events.size() > RING:
 		events.remove_at(0)
 
@@ -282,8 +296,6 @@ func command(name: String, args: Dictionary) -> Dictionary:
 			return {"done": true, "path": ProjectSettings.globalize_path(game.save_path), "reloading": true}
 		"reset":
 			# the game's own confirmed reset path (Main._reset_game), in this isolated session
-			if not game.has_method("_reset_game"):
-				return {"error": "E_UNSUPPORTED", "message": "this build has no reset"}
 			game._reset_game()
 			return {"done": true, "reset_state": game.reset_state}
 	return {"error": "E_SCHEMA", "message": "no command %s" % name}
