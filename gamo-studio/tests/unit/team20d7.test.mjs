@@ -397,6 +397,20 @@ test('T-TEAM-PINS7 (the delta-6 re-review\'s surviving mutations M7-01, -02, -03
   g.g('reset', '-q', '--hard', g.g('commit-tree', g.g('rev-parse', `${GC}^{tree}`), '-p', 'HEAD', '-m', 'X: C\'s tree on P')); const GX = g.g('rev-parse', 'HEAD');
   const GXR = ok(await start(g, GX, { author: rm })).run;   // its change is X alone: X's own diff is not C's, so only the tree tells
   assert.deepEqual(await codes(g, GXR, GX, dev2), ['E_PERMISSION', 'E_PERMISSION', 'E_PERMISSION'], 'M7-08b: the claim matched by tree');
+  // D6-M15 (delta-6 Q-2, under the fold rule): a claimed commit inside the change whose lines a later commit of the change
+  // overwrote — matched by being in base..build, not by its lines
+  const k = scratch(); k.commit({ 'src/a.gd': 'a = 1\n', 'src/b.gd': 'b = 1\n' }, 'B');
+  const K1 = k.commit({ 'src/a.gd': 'a = 2\n' }, 'F1'); const KR = ok(await start(k, K1)).run;
+  const K2 = k.commit({ 'src/b.gd': 'b = 2  # dev2\n' }, 'F2 by dev2'); refused(await start(k, K2, { author: dev2 }), 'dev2 starts F2');
+  const K3 = k.commit({ 'src/b.gd': 'b = 3  # dev1 rewrote it\n' }, 'F3 by dev1'); ok(await k.call('team.build.update', { run: KR, commit: K3, by: author }));
+  assert.deepEqual(await codes(k, KR, K3, dev2), ['E_PERMISSION', 'E_PERMISSION', 'E_PERMISSION'], 'D6-M15: F2 is in the change, though its lines are not');
+  // D6-M16 (delta-6 Q-3, under the fold rule): a cherry-pick of the author's F inside a backport's change whose line a
+  // later commit of that change rewrote — matched by its patch, not by its lines
+  const m = scratch(); const M0 = m.commit({ 'src/a.gd': 'a = 1\n', 'src/c.gd': 'c = 1\n' }, 'B0'); m.g('branch', 'release', M0); m.commit({ 'src/c.gd': 'c = 2\n' }, 'main');
+  const MF = m.commit({ 'src/a.gd': 'a = 2\n' }, 'F'); const MR = ok(await start(m, MF)).run; await passCurrent(m, MR);
+  m.g('checkout', '-q', 'release'); m.g('cherry-pick', MF); const MG = m.commit({ 'src/a.gd': 'a = 5  # the release rewrites it\n' }, 'G2 on release');
+  const MR2 = ok(await start(m, MG, { author: rm, change: { base: M0 } })).run;
+  assert.deepEqual(await codes(m, MR2, MG, author), ['E_PERMISSION', 'E_PERMISSION', 'E_PERMISSION'], 'D6-M16: F\'s copy is in the change, though its line is not');
   // M7-09: G withdrawn by a reopen only (no failing review of G); G cherry-picked elsewhere: its copy is fail, not unmet
   const h = await passedOnG(); ok(await h.move());
   ok(await h.s.call('team.defect.update', { run: h.R1, defect: 'B1', status: 'reopened', by: as('functional-qa'), evidence: 'the fix does not hold' }));
