@@ -51,6 +51,11 @@ class Pin extends Node:
 			adapter = (load(adapter_path) as GDScript).new()
 			adapter.attach(main, {})
 			print("AB adapter attached %s (telemetry %s)" % [adapter_path, str(main.dbg.telemetry)])
+		if adapter != null:
+			# every read function, every frame, as a Studio session calls them (review: the A/B never exercised the
+			# reads). They must leave the run identical to the plain one
+			adapter.project("all"); adapter.project("game"); adapter.state_hash(); adapter.event_window()
+			adapter.events_since(maxi(0, int(adapter.event_count) - 8)); adapter.entities("", 0, 50); adapter.hold(); adapter.clock()
 		if perf_s > 0.0:
 			_perf()
 			return

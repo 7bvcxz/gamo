@@ -102,7 +102,11 @@ export function buildRegistry({ repo = REPO_ROOT, adaptersDir = path.join(STUDIO
         const { session, ...args } = inp;
         const view = ctx.sessions.get(session);
         if (view.project !== game) throw new StudioError('E_SCHEMA', `${session} is a session of ${view.project}, not ${game}`, { session, project: view.project });
-        return ctx.sessions.request(session, 'game.command', { name: c.id, args }, { timeoutMs: c.timeout_ms ?? 30000 });
+        // a game command changes the game: it goes through the session's mutation queue and bumps the revision, like
+        // any input (Step 27 review). A fixture taints the session first, so even a failed attempt leaves its mark
+        if (c.side_effect === 'fixture') ctx.sessions.addTaint?.(session, [`game.${game}.${c.id}`]);
+        const r = await ctx.sessions.request(session, 'game.command', { name: c.id, args }, { mutation: true, timeoutMs: c.timeout_ms ?? 30000 });
+        return r.result;   // the queue answers {result, revision}: the command's answer is the adapter's, as before
       });
     }
   }

@@ -11,7 +11,8 @@ var events: Array = []                # {seq, t, tick, ...}: the newest 512 the 
 var event_count: int = 0
 var _tap: Node = null
 var _last: Variant = null             # the last telemetry entry taken, held by reference: the game's log is never written
-var events_lost: int = 0              # entries the game's bounded log rotated out before the tap saw them
+var _log_ref: Variant = null          # the game's log array itself: a different one is a reloaded scene, not a loss
+var upstream_gaps: Array = []         # seqs after which the game's 64-entry log turned over between two reads
 var _defs: Dictionary = {}            # the game's Defs.gd constants (loaded at attach: the adapter lives outside the project)
 var _loc: Script = null               # the game's Loc.gd (static methods, called by name)
 const RING := 512
@@ -27,7 +28,13 @@ func capabilities() -> Dictionary:
 	return {"modes": ["realtime"], "exact_step": false, "hold_reasons": ["modal", "portrait"], "projection": true, "events": true}
 
 func attach(scene: Node, _ctx: Dictionary) -> void:
+	# once per scene: the runner may attach again to the same scene (review L: two taps ran); a reloaded scene
+	# (load_save) is a new Main with a new log, and the old tap was freed with the old scene
+	if game == scene and _tap != null and is_instance_valid(_tap) and _tap.get_parent() == scene:
+		return
 	game = scene
+	_last = null
+	_log_ref = null
 	_defs = (load("res://scripts/Defs.gd") as Script).get_script_constant_map()
 	_loc = load("res://scripts/Loc.gd") as Script
 	# the game's own telemetry tap: Debug.note records every simulation event it dispatches (Main._dispatch). The
@@ -66,6 +73,9 @@ func pull() -> void:
 		return
 	# each telemetry entry is taken once, found again by reference (is_same): the game's log is read, never written
 	var log: Array = game.dbg.ev_log
+	if not is_same(log, _log_ref):
+		_log_ref = log                       # a new log (a reloaded scene): nothing was lost, start from its first entry
+		_last = null
 	var start := 0
 	if _last != null:
 		start = -1
@@ -74,8 +84,12 @@ func pull() -> void:
 				start = i + 1
 				break
 		if start < 0:
-			# the last entry taken has rotated out (or the scene was reloaded): every entry is new, some may be lost
-			events_lost += 1
+			# the last entry taken rotated out: at least 64 entries arrived since the last read (8 ticks in one frame
+			# with robots can do it), so some may never have reached the tap. Never silent: events.since reports it
+			# (upstream_gaps). An exact count needs a game-side hook (Step 28)
+			upstream_gaps.append(event_count)
+			if upstream_gaps.size() > RING:
+				upstream_gaps.remove_at(0)
 			start = 0
 	for i in range(start, log.size()):
 		var e: Dictionary = log[i]
@@ -125,7 +139,7 @@ func project(select: String) -> Dictionary:
 		# the game's own runtime facts (never hashed): its version, save status, dropped ticks, the frame loop
 		var g := {"version": str(ProjectSettings.get_setting("application/config/version", "")), "load_status": game.load_status, "saves": int(game.saves),
 			"save_ok": game.save_ok, "dropped_ticks": int(game.dropped_ticks), "frames": int(game.frames), "locale": "ko" if bool(_loc.call("is_ko")) else "en",
-			"fixture_mode": game.fixture_mode, "reset_state": game.reset_state, "portrait": game.portrait, "modal_open": game.hud.modal_open(),
+			"fixture_mode": game.fixture_mode, "reset_state": game.reset_state, "wall_usec": str(Time.get_ticks_usec()), "sim_tick": int(game.sim.tick), "portrait": game.portrait, "modal_open": game.hud.modal_open(),
 			"art": _art_loaded()}
 		if select == "game":
 			return {"value": g}
@@ -156,7 +170,7 @@ func state_hash() -> String:
 
 func event_window() -> Dictionary:
 	pull()
-	return {"oldest": event_count - events.size() + 1, "last": event_count}
+	return {"oldest": event_count - events.size() + 1, "last": event_count, "gap_seqs": upstream_gaps.duplicate()}
 
 func events_since(seq: int) -> Array:
 	pull()
@@ -186,6 +200,8 @@ func _ids(kind: String) -> Array:
 		"robot":
 			for b in sim.robots.bots:
 				ids.append("robot:%d" % int(b["id"]))
+	# the page order is numeric within a kind (the game's lists are append-ordered; the order is stated, not assumed)
+	ids.sort_custom(func(a, b): return int(String(a).get_slice(":", 1)) < int(String(b).get_slice(":", 1)))
 	return ids
 
 func entities(kind: String, offset: int, limit: int) -> Dictionary:
@@ -198,11 +214,20 @@ func entities(kind: String, offset: int, limit: int) -> Dictionary:
 		items.append({"id": ids[i], "kind": e.get("kind", ""), "summary": {"x": e.get("x"), "y": e.get("y")}})
 	return {"items": items, "total": ids.size()}
 
+## The page order: the kind's place in ENTITY_KINDS, then the id's number. Ids compare by this key, never as strings
+## ("drop:10" < "drop:9" as text: the first version's pages repeated and skipped entities).
+func _key(id: String) -> Array:
+	return [ENTITY_KINDS.find(id.get_slice(":", 0)), int(id.get_slice(":", 1)) if id.contains(":") else -1]
+
+func _key_after(a: Array, b: Array) -> bool:
+	return a[0] > b[0] or (a[0] == b[0] and a[1] > b[1])
+
 func entities_after(kind: String, after: String, limit: int) -> Dictionary:
 	var all := entities(kind, 0, 1000000)
 	var out: Array = []
+	var ak := _key(after) if after != "" else []
 	for it in all["items"]:
-		if after == "" or String(it["id"]) > after:
+		if after == "" or _key_after(_key(String(it["id"])), ak):
 			out.append(it)
 			if out.size() >= limit:
 				break
@@ -262,6 +287,7 @@ func command(name: String, args: Dictionary) -> Dictionary:
 			return {"done": sim.frontier.teams != t0 or sim.frontier.fleet != f0, "teams": int(sim.frontier.teams), "fleet": int(sim.frontier.fleet), "before": before, "money_cents": str(sim.money)}
 		"talent":
 			var tl0: Array = sim.talents.keys()
+			tl0.sort()
 			game._on_talent(String(args.get("id", "")))
 			var tl: Array = sim.talents.keys()
 			tl.sort()

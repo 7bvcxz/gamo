@@ -52,9 +52,14 @@ carries a note saying so; they stay open under their own acceptance (§6).
   (1–30) and `loop`, sprite `rect` and `anchor`. The balance is GDScript constants (`Defs.gd`), so Studio reads it
   through state and never edits it (no gameplay rebalance in this step).
 - **`tools/ab_1x.gd`**: the 1x A/B runner (§4).
-- **`tools/make_save.gd`**: a later-stage save **played** by the game's own rules (robots clear farm_1), then written
-  by its own encoder. The game's loader refuses an inconsistent save, such as a cleared area whose corn was not all
-  picked up, so a hand-written state cannot pass.
+- **`tools/make_save.gd`**: a later-stage save, partly played and partly set:
+  - **Played:** farm_1 is cleared by the game's own robots under its rules. The loader refused a save that marked it
+    cleared with corn left, which is why that part is played.
+  - **Set by hand:** the tutorial is skipped (`Sim.enter_area`). After the play, money is set, and golden corn is
+    topped up to 5 on held and earned alike, as `test_frontier.gd` does. The play earned 3, from 3 sources.
+  - The game's encoder writes it and its decoder reads it back.
+  - The loader does not refuse every hand-made state; the review showed one with 15 golden and no source accepted. So
+    this is a fixture, not proof of a legal progression.
 
 Wiring added for every adopted game:
 - the runner answers `game.command` through the adapter's `command()`;
@@ -87,8 +92,8 @@ So a Corn session reports `conformance: stale`, with no verified source tree rec
 | Settings | `game.quadrillion-corn.settings`: language (en/ko), sound | covered |
 | Authoring data | `content.*` on the art manifest: a draft runs in its own session (the game loads it there), and apply then revert in a clean clone restores the same bytes | covered |
 | State, economy, robots, talents, Frontier | `state.get` (the projection above) | covered |
-| Events | `events.since` (kinds filter, `lost` reported) | covered |
-| Entities | `entity.list` / `entity.get` | covered |
+| Events | `events.since` (kinds filter; `lost` and `upstream_gaps` reported) | covered, with a stated limit: the game's own telemetry log keeps 64 entries, so 8 ticks in one frame with robots can turn it over before the adapter reads it. Each turnover is reported (`upstream_gaps`), never silent; an exact count needs a game-side hook (Step 28). |
+| Entities | `entity.list` / `entity.get`, paged in the list's own order (kind, then number) | covered |
 | Economy actions | `buy_upgrade`, `tool`: through the game's cards; a refusal changes nothing | covered |
 | Robots, Frontier, talents | `robot`, `frontier`, `talent` on a later-stage save | covered |
 | Assets | `asset.import` of the committed atlas (hash, alpha); the game file is unchanged | covered |
@@ -136,8 +141,38 @@ Run `e2e-4`, the pilot acceptance on the same adapter, was 41/41.
 At this load the frame rate is noise: one variant ranged from 40 to 68 fps across runs. Medians were 62 plain, 66 with
 the adapter and 67 in Studio. No frame-time overhead is claimed either way; the claim is that 1x holds.
 
+## 4b. The independent review's corrections (2026-12-16)
+
+The review (`gamo-studio-review/step27/REVIEW.md`) was **met after listed non-blocking corrections**. All are applied.
+
+| Finding | Correction | Proof that fails without it |
+|---|---|---|
+| Entity paging compared ids as strings (`"drop:10" < "drop:9"`): pages repeated and skipped | The page order is the kind's place, then the id's number | `tools/adapter_selftest.gd`: the old adapter returned 50 ids with 28 duplicates out of 151; the corrected one returns 151, in order |
+| Game commands skipped the session's mutation queue: no revision, and fixtures left no taint | `mutation: true` (the answer is unwrapped from the queue); a fixture taints the session before it runs | `T-CORN-ROUTING` fails on the committed `compose.mjs`. `corn-pilot-e2e` checks the revision and the taint. |
+| The 1x visual checks were lenient: a planted 400-pixel square passed | The bounds are the controls' own pixel differences (0 here). The player box covers the raised tool. | The reviewer's `vis+clock` mutation (`ab-mut-visclock`): 400 pixels caught in both walks and in Studio's capture |
+| The A/B never called the reads, and its clock pin hid a clock skew | Every read function runs every frame in the adapter variant. Ticks per second are measured by the game's own counters (Studio's from its own `wall_usec` and `sim_tick` in one read), within 0.5 %. | The same mutation: 30.6 ticks/s with the adapter, against 30.0 plain: caught |
+| Event loss in the game's 64-entry log was silent | Turnovers are found by reference and reported as `upstream_gaps` (`events.since` 1.2.0) | self-test: an overflow is one gap; ten entries and a reloaded log are none. The old adapter has no gap field. |
+| The talent command said `done` for a no-op | Both key lists are sorted before comparing | self-test (old adapter: `done true`) |
+| Two event taps per session | `attach` is once per scene | self-test (old adapter: 2 taps) |
+| "Played by the game's rules; a hand-written state cannot pass" was false | Restated: farm_1 is played, money and golden are set, and the tutorial is skipped (§2) | — |
+| The real editor settings and caches were written | Every engine start in both tools gets scratch `XDG_DATA_HOME`, `XDG_CONFIG_HOME` and `XDG_CACHE_HOME`. `corn-ab-1x` now checks the real Corn folders too. | — |
+| `studio.json` named the wrong settings file | `user://quadrillion_corn_settings.cfg` | — |
+| A wrong-game routing check or a fixture declared as input escaped the unit tests | `T-CORN-ROUTING`, `T-CORN-CLASSES` | the routing check removed: caught |
+
+Results after the corrections (load 16–31):
+- unit 287/0;
+- `corn-ab-1x` `ab-4`: **11/11**:
+  - self-test 5/5;
+  - the same three state hashes;
+  - walk frames identical (0 pixels);
+  - Studio's capture at game tick 60 (runner 113): 0 pixels differ outside the player box;
+  - 1x: 30.00, 30.04 and 30.00 ticks/s, 0 dropped ticks;
+  - real folders unchanged.
+- `corn-pilot-e2e` `e2e-6`: **42/42**.
+
 ## 5. What Step 28 must add
 
+- **An event hook**, so the adapter sees every event: the game's 64-entry telemetry log can turn over within one frame.
 - **The clock audit**: classify every frame-loop site (T-ADP-CENSUS) and every time site (T-CLK-LINT). Then run
   `adapter.conform` live, which records the verified source tree.
 - **A clock seam.** `Main._process` reads `Time.get_ticks_usec()`. Studio needs to step it, fix it, or accelerate it

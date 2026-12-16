@@ -2090,7 +2090,7 @@ side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · 
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
 
-### `events.since` (v1.1.0)
+### `events.since` (v1.2.0)
 
 Game events after a sequence number, each stamped with the game tick it happened at; paged (limit, next_seq), filtered by kind, with the bounded buffer's window and lost events stated.
 
@@ -2105,7 +2105,7 @@ side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · 
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
 
-### `events.subscribe` (v1.1.0)
+### `events.subscribe` (v1.2.0)
 
 Wait for game events after a cursor (a long poll answered by the runtime when an event arrives or at wait_ms); the cursor belongs to its session.
 
@@ -2121,7 +2121,7 @@ side effect **read** · timeout 30000 ms · idempotent · runs in the daemon · 
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`.
 
-### `events.tail` (v1.0.0)
+### `events.tail` (v1.1.0)
 
 The most recent game events (at most limit), optionally of some kinds.
 

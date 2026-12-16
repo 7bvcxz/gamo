@@ -116,7 +116,10 @@ try {
   payload.tools = { owned: ['sickle'], equipped: { harvest: 'sickle', pickup: 'hand' } };
   const body = JSON.stringify(payload); const old = JSON.stringify({ ...outer, schema: 11, payload: body, sha256: sha(body) });
   check('without --allow fixture, loading a save is refused', cli(`game.${GAME}.load_save`, { session: sid, text: old }).error?.code === 'E_PERMISSION');
+  const rev0 = Number(cli('session.get', { session: sid }).result?.revision ?? NaN);
   const ld = cli(`game.${GAME}.load_save`, { session: sid, text: old }, ['fixture']);
+  const sg = cli('session.get', { session: sid }).result;
+  check('a game command goes through the session\'s mutation queue (the revision moves) and a fixture taints the session', ld.ok && Number(sg?.revision) > rev0 && (sg?.taint ?? []).includes(`game.${GAME}.load_save`), { rev0, revision: sg?.revision, taint: sg?.taint });
   const mig = await until(() => { const r = state(sid, 'economy'); const e = r.result?.state?.value; return e && e.owned_tools.includes('pitchfork') ? e : null; }, 60000, 1500);
   check('an old save (schema 11, the legacy sickle) loads and migrates in the isolated copy: pitchfork, owned and equipped', ld.ok && mig && mig.equipped.harvest === 'pitchfork', { ld: ld.error ?? ld.result, economy: mig ?? state(sid, 'economy').result?.state, load: state(sid, 'game.load_status').result?.state });
   const newer = JSON.stringify({ ...outer, schema: schema + 1 });
@@ -133,11 +136,11 @@ try {
   const G = path.join(scratch, 'game'); fs.mkdirSync(G, { recursive: true });
   spawnSync('bash', ['-c', `git -C '${REPO}' archive HEAD ${GAME} | tar -x -C '${G}'`]);
   // every engine start, --import included, creates the game's user folder: always a scratch one, never the player's
-  spawnSync(process.env.GODOT || 'godot', ['--headless', '--path', path.join(G, GAME), '--import'], { encoding: 'utf8', timeout: 900000, env: { ...process.env, XDG_DATA_HOME: path.join(scratch, 'xdg') } });
+  spawnSync(process.env.GODOT || 'godot', ['--headless', '--path', path.join(G, GAME), '--import'], { encoding: 'utf8', timeout: 900000, env: { ...process.env, XDG_DATA_HOME: path.join(scratch, 'xdg'), XDG_CONFIG_HOME: path.join(scratch, 'xdg-config'), XDG_CACHE_HOME: path.join(scratch, 'xdg-cache') } });
   const RICH = path.join(scratch, 'later-stage.json'); const MONEY = 10n ** 14n;   // cents: $10^12
-  const mk = spawnSync(process.env.GODOT || 'godot', ['--headless', '--path', path.join(G, GAME), '--script', path.join(STUDIO, 'adapters', GAME, 'tools', 'make_save.gd'), '--', RICH, String(MONEY)], { encoding: 'utf8', timeout: 900000, env: { ...process.env, QC_NO_SAVE: '1', XDG_DATA_HOME: path.join(scratch, 'xdg') } });
+  const mk = spawnSync(process.env.GODOT || 'godot', ['--headless', '--path', path.join(G, GAME), '--script', path.join(STUDIO, 'adapters', GAME, 'tools', 'make_save.gd'), '--', RICH, String(MONEY)], { encoding: 'utf8', timeout: 900000, env: { ...process.env, QC_NO_SAVE: '1', XDG_DATA_HOME: path.join(scratch, 'xdg'), XDG_CONFIG_HOME: path.join(scratch, 'xdg-config'), XDG_CACHE_HOME: path.join(scratch, 'xdg-cache') } });
   const played = /FIXTURE played (\d+) ticks/.exec(mk.stdout ?? '');
-  check('a later-stage save, played by the game\'s own rules (robots cleared farm_1) and read back by its own decoder', mk.status === 0 && /farm_1 cleared true/.test(mk.stdout) && /decodes=true/.test(mk.stdout), (mk.stdout ?? '').slice(-400));
+  check('a later-stage save: farm_1 cleared by the game\'s own robots under its rules (then money and golden set as test_frontier does; the tutorial skipped), written and read back by the game\'s own encoder and decoder', mk.status === 0 && /farm_1 cleared true/.test(mk.stdout) && /decodes=true/.test(mk.stdout), (mk.stdout ?? '').slice(-400));
   if (fs.existsSync(RICH)) fs.copyFileSync(RICH, path.join(out, 'later-stage.json'));
   cli(`game.${GAME}.load_save`, { session: sid, text: fs.readFileSync(RICH, 'utf8') }, ['fixture']);
   const rich = await until(() => { const r = state(sid); const v = r.result?.state; return v && v.area.name === 'farm_1' && v.economy.money_cents === String(MONEY) ? v : null; }, 60000, 1500);

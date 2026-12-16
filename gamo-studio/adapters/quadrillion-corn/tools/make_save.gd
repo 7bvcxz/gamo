@@ -1,12 +1,12 @@
 extends SceneTree
-## Step 27: a Corn save at a later stage, PLAYED by the game's own rules, not written by hand. The game's loader refuses an
-## inconsistent save (an area marked cleared whose corn was not all picked up), so the state is earned:
-## - Sim enters farm_1 and hires a robot team, as Corn's unit tests do (tests/unit/test_robots.gd);
-## - it steps until the farm is cleared, which unlocks the Frontier.
-## Then the run is given money for purchases and golden corn up to 5. Golden is added to held and earned alike, as
-## test_frontier.gd does, so held + spent = earned stays exact. The game's own SaveStore.encode writes the file, and its
-## decode reads it back. It is a fixture: used only through game.quadrillion-corn.load_save, with --allow fixture,
-## in an isolated session.
+## Step 27: a Corn save at a later stage, partly PLAYED by the game's own rules and partly SET (a fixture):
+## - played: Sim enters farm_1 (the tutorial skipped) and hires a robot team, as Corn's unit tests do
+##   (tests/unit/test_robots.gd), and steps until the farm is cleared, which unlocks the Frontier. The loader refuses an
+##   area marked cleared with corn left, so this part is not written by hand;
+## - set: money, then golden corn up to 5 on held and earned alike (as test_frontier.gd does; held + spent = earned).
+## The game's own SaveStore.encode writes the file and its decode reads it back. The loader accepts other hand-made
+## states (the Step 27 review loaded 15 golden with no source), so this is a fixture, not a legal progression. It is used
+## only through game.quadrillion-corn.load_save, with --allow fixture, in an isolated session.
 ## Run it on a COPY of the game (Godot writes .godot/ into what it opens):
 ##   godot --headless --path <copy> --script /abs/make_save.gd -- <out file> [money cents]
 

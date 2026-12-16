@@ -611,7 +611,7 @@
    "user://quadrillion_corn_save.json"
   ],
   "preferences": [
-   "user://settings.cfg"
+   "user://quadrillion_corn_settings.cfg"
   ],
   "qa_checkpoints": "not yet: Step 28"
  },

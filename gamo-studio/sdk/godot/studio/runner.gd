@@ -2936,8 +2936,14 @@ func _events_page(seq: int, kinds: Variant, limit: int) -> Dictionary:
 			out = out.slice(0, k)
 			truncated = true
 			break
+	# the game's own buffer may also have turned over before the adapter read it (Corn's 64-entry telemetry log at 8 ticks a
+	# frame, Step 27 review): each such turnover after `seq` is reported, never silent; its size is unknown (at least 0)
+	var gaps := 0
+	for g in (w.get("gap_seqs", []) as Array):
+		if int(g) >= seq:
+			gaps += 1
 	return {"tick": str(_executed), "events": out, "next_seq": next, "last_seq": int(w.get("last", next)), "oldest_seq": oldest,
-		"truncated": truncated, "lost": maxi(0, oldest - seq - 1), "timeline": _timeline}
+		"truncated": truncated, "lost": maxi(0, oldest - seq - 1), "upstream_gaps": gaps, "timeline": _timeline}
 
 ## A sequence past the last event is refused: a forged or stale cursor would otherwise wait for events it
 ## has already skipped (review M-3).

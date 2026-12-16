@@ -36,8 +36,8 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
     and is only read.
   - **Wiring for every adopted game:** the runner's `game.command`; gateway routing to a session of that game; the front
     ends' policy for `game.<id>.*`; `capture.frame` now reports the game's own clock (`game_clock`).
-  - **Tools:** `tools/ab_1x.gd` (the 1x A/B with the clock pinned) and `tools/make_save.gd` (a later-stage save played
-    by the game's rules, written by its own encoder).
+  - **Tools:** `tools/ab_1x.gd` (the 1x A/B with the clock pinned) and `tools/make_save.gd` (a later-stage fixture:
+    farm_1 cleared by the game's robots, then money and golden set; written by its own encoder).
 - Verified:
   - the game's own tests at the baseline (`427335f8`, v0.1.12): 36/36;
   - unit 241/0, with `corn27` 3/3 pinning the conformance;
@@ -55,7 +55,21 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
   - The lesson is in the root `AGENTS.md`.
 - Not covered until Step 28: stepped, fixed-step and accelerated play, snapshots, exact replay, scenarios, tick-exact
   animation capture, and the live `adapter.conform`.
-- Next: the independent review; Step 28 (Corn's clock, 20x, independent QA).
+- Independent review: **met after listed non-blocking corrections**. All are applied; `PILOT_CORN.md` §4b has each
+  correction and its failing-without proof:
+  - entity paging;
+  - game commands through the mutation queue, with the fixture taint;
+  - pixel-exact visual bounds;
+  - reads exercised every frame, and 1x measured within 0.5 %;
+  - event-log turnovers reported;
+  - the talent command's answer;
+  - one tap per scene;
+  - scratch config and cache folders;
+  - the later-stage fixture described honestly.
+
+  After the corrections: unit 287/0; `corn-ab-1x` 11/11; `corn-pilot-e2e` 42/42. The reviewer's planted square plus
+  clock skew is caught three ways.
+- Next: close #223; Step 28 (Corn's clock, 20x, independent QA).
 
 ## Step 26 corrections — the independent review's F1–F15 (#222) — 2026-12-16
 

@@ -30,10 +30,17 @@ const checks = []; const check = (name, ok, detail = null) => { checks.push({ na
 const load = () => fs.readFileSync('/proc/loadavg', 'utf8').split(' ').slice(0, 3).join(' ');
 const results = { at: new Date().toISOString(), load_start: load(), runs: {}, diffs: {}, perf: [] };
 const copy = path.join(scratch, 'game'); const xdg = path.join(scratch, 'xdg'); fs.mkdirSync(copy, { recursive: true }); fs.mkdirSync(xdg, { recursive: true });
+// every engine start writes the game's user folder (data), the editor's settings (config) and caches: all scratch (review)
+const XDG = { XDG_DATA_HOME: xdg, XDG_CONFIG_HOME: path.join(scratch, 'xdg-config'), XDG_CACHE_HOME: path.join(scratch, 'xdg-cache') };
+for (const d of Object.values(XDG)) fs.mkdirSync(d, { recursive: true });
+/** The player's real Corn folders: every file hashed and every folder's mtime (as the pilot acceptance). */
+const REAL = [path.join(os.homedir(), '.local', 'share', GAME), path.join(os.homedir(), '.local', 'share', 'godot', 'app_userdata', GAME)];
+const treeHash = (d) => { if (!fs.existsSync(d)) return null; const lines = [`dir . ${fs.statSync(d).mtimeMs}`]; const walk = (x) => { for (const e of fs.readdirSync(x, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) { const p = path.join(x, e.name); if (e.isDirectory()) { lines.push(`dir ${path.relative(d, p)} ${fs.statSync(p).mtimeMs}`); walk(p); } else if (e.isFile()) lines.push(`${path.relative(d, p)} ${crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex')}`); } }; walk(d); return crypto.createHash('sha256').update(lines.join('\n')).digest('hex'); };
+const real0 = REAL.map(treeHash);
 const ab = (name, env) => {
   const png = env.AB_PNG === false ? '' : path.join(out, `${name}.png`);
   const r = spawnSync('xvfb-run', ['-a', '-s', '-screen 0 1280x720x24', process.env.GODOT || 'godot', '--audio-driver', 'Dummy', '--resolution', '1280x720', ...(env.AB_PERF_SECONDS ? [] : ['--fixed-fps', '30']),
-    '--path', path.join(copy, GAME), '--script', TOOL], { encoding: 'utf8', timeout: 900000, env: { ...process.env, QC_NO_SAVE: '1', QC_LOCALE: 'en', XDG_DATA_HOME: xdg, AB_PNG: png, ...env, ...(env.AB_PNG === false ? { AB_PNG: '' } : {}) } });
+    '--path', path.join(copy, GAME), '--script', TOOL], { encoding: 'utf8', timeout: 900000, env: { ...process.env, QC_NO_SAVE: '1', QC_LOCALE: 'en', ...XDG, AB_PNG: png, ...env, ...(env.AB_PNG === false ? { AB_PNG: '' } : {}) } });
   const text = `${r.stdout}\n${r.stderr}`; fs.writeFileSync(path.join(out, `${name}.log`), text);
   const res = { status: r.status, load: load(), script_errors: (text.match(/SCRIPT ERROR/g) ?? []).length, checks: {}, slips: null, events: null, png: png || null };
   for (const m of text.matchAll(/^AB check (\d+) tick=(\d+) money=(\S+) sha256=([0-9a-f]{64})/gm)) res.checks[m[1]] = { tick: Number(m[2]), money: m[3], sha256: m[4] };
@@ -58,7 +65,12 @@ try {
   execFileSync('bash', ['-c', `git -C '${REPO}' archive HEAD ${GAME} | tar -x -C '${copy}'`]);
   results.game_commit = execFileSync('git', ['-C', REPO, 'log', '-1', '--format=%H', '--', GAME], { encoding: 'utf8' }).trim();
   // every engine start, --import included, creates the game's user folder: always the scratch one, never the player's
-  spawnSync(process.env.GODOT || 'godot', ['--headless', '--path', path.join(copy, GAME), '--import'], { encoding: 'utf8', timeout: 900000, env: { ...process.env, XDG_DATA_HOME: xdg } });
+  spawnSync(process.env.GODOT || 'godot', ['--headless', '--path', path.join(copy, GAME), '--import'], { encoding: 'utf8', timeout: 900000, env: { ...process.env, ...XDG } });
+  // ---- 0. the adapter's own self-test on the game (tools/adapter_selftest.gd): paging, one tap, the talent's answer, gaps,
+  // reads that write nothing. A script error ends a function early, so all five checks and no SCRIPT ERROR are required
+  const st0 = spawnSync(process.env.GODOT || 'godot', ['--headless', '--path', path.join(copy, GAME), '--script', path.join(STUDIO, 'adapters', GAME, 'tools', 'adapter_selftest.gd')], { encoding: 'utf8', timeout: 600000, env: { ...process.env, QC_NO_SAVE: '1', ...XDG, CORN_ADAPTER: ADAPTER } });
+  const stText = `${st0.stdout}\n${st0.stderr}`; fs.writeFileSync(path.join(out, 'adapter-selftest.log'), stText);
+  check('the adapter\'s self-test on the game: 5/5, no script error', st0.status === 0 && /^SELFTEST 5\/5 of 5/m.test(stText) && !/SCRIPT ERROR/.test(stText), stText.split('\n').filter((l) => /^(ok|FAIL|SELFTEST)|SCRIPT ERROR/.test(l)));
   // ---- 1. the walk, four times
   const W = { AB_FRAMES: '1800', AB_SCRIPT: 'walk' };
   const runs = { 'walk-plain-1': ab('walk-plain-1', W), 'walk-adapter-1': ab('walk-adapter-1', { ...W, AB_ADAPTER: ADAPTER }), 'walk-plain-2': ab('walk-plain-2', W), 'walk-adapter-2': ab('walk-adapter-2', { ...W, AB_ADAPTER: ADAPTER }) };
@@ -73,8 +85,10 @@ try {
   const c2 = diff(runs['walk-adapter-1'].png, runs['walk-adapter-2'].png, 'walk adapter-1 vs adapter-2 (control)');
   const t1 = diff(runs['walk-plain-1'].png, runs['walk-adapter-1'].png, 'walk plain-1 vs adapter-1');
   const t2 = diff(runs['walk-plain-2'].png, runs['walk-adapter-2'].png, 'walk plain-2 vs adapter-2');
-  const bound = Math.max(c1.changed, c2.changed) * 1.5 + 0.001;
-  check(`visuals: the adapter's frames differ from the plain game's no more than two plain runs differ (≤ ${bound.toFixed(4)})`, t1.changed <= bound && t2.changed <= bound, { control: [c1, c2], test: [t1, t2] });
+  // the bound is the controls' own difference, in pixels: two plain runs are pixel-identical here, so the adapter's must be
+  // too (review: a planted 400-pixel square passed the old share-of-the-frame bound)
+  const bound = Math.max(c1.pixels, c2.pixels);
+  check(`visuals: the adapter's frames differ from the plain game's by no more pixels than two plain runs differ (${bound})`, t1.pixels <= bound && t2.pixels <= bound, { control: [c1, c2], test: [t1, t2] });
   // ---- 3. Studio's own capture, against the plain game at the same tick
   cli('daemon.start');
   const s = cli('session.start', { project: GAME, runtime: 'native-rendered', viewport: '1280x720', include_dirty: false });
@@ -87,22 +101,24 @@ try {
     const I = { AB_FRAMES: String(T), AB_SCRIPT: 'idle' };
     const i1 = ab('idle-plain-1', I); const i2 = ab('idle-plain-2', I);
     check(`the plain game drawn at tick ${T} twice (no slip)`, i1.slips === 0 && i2.slips === 0 && i1.checks[String(T)]?.sha256 === i2.checks[String(T)]?.sha256);
-    const [px, py] = i1.player_screen ?? [0, 0]; const box = [px - 90, py - 150, px + 90, py + 40];
+    const [px, py] = i1.player_screen ?? [0, 0]; const box = [px - 100, py - 200, px + 100, py + 45];   // the sprite and the tool raised over its head (ab-3: 25 pixels just above a smaller box)
     const ic = diff(i1.png, i2.png, `idle plain-1 vs plain-2 at tick ${T} (control)`);
     const it = diff(i1.png, path.join(out, 'studio-first.png'), `idle plain-1 vs the Studio capture at tick ${T}, the player's sprite left out`, box);
     const whole = diff(i1.png, path.join(out, 'studio-first.png'), `idle plain-1 vs the Studio capture at tick ${T}, whole frame (informational)`);
-    check(`visuals: Studio's capture is the game's own frame at tick ${T} — the field, the HUD and the counters match the plain game; only the player's sprite (${box.join(',')}) differs`, i1.player_screen && it.changed <= ic.changed + 0.0005, { control: ic, test: it, whole });
+    check(`visuals: Studio's capture is the game's own frame at tick ${T} — the field, the HUD and the counters match the plain game; only the player's sprite (${box.join(',')}) differs`, i1.player_screen && it.pixels <= ic.pixels, { control: ic, test: it, whole });
   }
   // ---- 4. performance at the game's own clock, interleaved
   for (let i = 0; i < perfRuns; i++) {
     const a = ab(`perf-plain-${i + 1}`, { AB_PERF_SECONDS: '20', AB_PNG: false }).perf; const b = ab(`perf-adapter-${i + 1}`, { AB_PERF_SECONDS: '20', AB_ADAPTER: ADAPTER, AB_PNG: false }).perf;
     const ss = cli('session.start', { project: GAME, runtime: 'native-rendered', viewport: '1280x720', include_dirty: false }); let st = null;
     if (ss.ok) {
-      const g0 = cli('state.get', { session: ss.result.session, select: 'game' }).result?.state?.value; const k0 = Number(cli('state.get', { session: ss.result.session, select: 'tick' }).result?.state?.value ?? NaN); const w0 = Date.now();
+      // the game's own tick and wall clock, read together inside the game (one read): no CLI latency in the rate
+      spawnSync('sleep', ['5']);
+      const g0 = cli('state.get', { session: ss.result.session, select: 'game' }).result?.state?.value;
       spawnSync('sleep', ['20']);
-      const g1 = cli('state.get', { session: ss.result.session, select: 'game' }).result?.state?.value; const k1 = Number(cli('state.get', { session: ss.result.session, select: 'tick' }).result?.state?.value ?? NaN); const w1 = Date.now();
+      const g1 = cli('state.get', { session: ss.result.session, select: 'game' }).result?.state?.value;
       cli('session.stop', { session: ss.result.session });
-      st = g0 && g1 ? { frames: g1.frames - g0.frames, ticks: k1 - k0, dropped: g1.dropped_ticks - g0.dropped_ticks, wall_ms: w1 - w0 } : null;
+      st = g0 && g1 ? { frames: g1.frames - g0.frames, ticks: g1.sim_tick - g0.sim_tick, dropped: g1.dropped_ticks - g0.dropped_ticks, wall_ms: (Number(g1.wall_usec) - Number(g0.wall_usec)) / 1000 } : null;
     }
     results.perf.push({ run: i + 1, load: load(), plain: a, adapter: b, studio: st });
   }
@@ -111,7 +127,10 @@ try {
   const med = (xs) => { const v = xs.filter(Number.isFinite).sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : NaN; };
   const summary = Object.fromEntries(['plain', 'adapter', 'studio'].map((k) => [k, { ticks_per_s: +med(results.perf.map((p) => rate(p[k]))).toFixed(2), fps: +med(results.perf.map((p) => fps(p[k]))).toFixed(1), dropped: results.perf.map((p) => p[k]?.dropped ?? null), median_frame_ms: k === 'studio' ? null : med(results.perf.map((p) => p[k]?.median_ms)) }]));
   results.perf_summary = summary;
-  check(`performance: the game holds 1x (≈30 ticks/s) plain, with the adapter, and in Studio (median of ${perfRuns}; load ${load()})`, ['plain', 'adapter', 'studio'].every((k) => summary[k].ticks_per_s >= 28.5 && summary[k].ticks_per_s <= 31.5), summary);
+  // 1x within 0.5 %: one tick in 20 s is 0.17 %, so a clock the adapter skewed by 1 % fails (review: a 1–2.6 % skew passed)
+  const within = (r) => Math.abs(r - 30) <= 0.15;
+  check(`performance: the game holds 1x within 0.5 % — plain, with the adapter, in Studio — and the adapter's rate is the plain game's (median of ${perfRuns}; load ${load()})`, ['plain', 'adapter', 'studio'].every((k) => within(summary[k].ticks_per_s)) && Math.abs(summary.adapter.ticks_per_s - summary.plain.ticks_per_s) <= 0.15 && results.perf.every((p) => [p.plain, p.adapter, p.studio].every((x) => x && x.dropped === 0)), summary);
+  check('the player\'s real Corn folders: unchanged (files and folder mtimes)', JSON.stringify(REAL.map(treeHash)) === JSON.stringify(real0));
 } catch (e) { check(`the run did not crash: ${e.message}`, false, String(e.stack).slice(0, 800)); }
 finally {
   results.load_end = load(); results.checks = checks;

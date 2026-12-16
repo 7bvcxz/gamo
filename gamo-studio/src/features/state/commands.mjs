@@ -135,20 +135,20 @@ export function register(reg) {
 
   const EVENTS_OUT = { type: 'object', required: ['events'], properties: { tick: TICK, events: { type: 'array', items: { type: 'object' } }, next_seq: { type: 'integer', 'x-unit': 'seq' }, last_seq: { type: 'integer', 'x-unit': 'seq' },
     oldest_seq: { type: 'integer', 'x-unit': 'seq', description: 'the oldest event the game\'s bounded buffer still holds' }, truncated: { type: 'boolean', description: 'more events than the limit: continue from next_seq' },
-    lost: { type: 'integer', 'x-unit': 'events', description: 'events after seq the buffer no longer holds' }, timed_out: { type: 'boolean' }, cursor: { type: 'string' },
+    lost: { type: 'integer', 'x-unit': 'events', description: 'events after seq the buffer no longer holds' }, upstream_gaps: { type: 'integer', 'x-unit': 'gaps', description: 'times after seq the game\'s own event buffer turned over before the adapter read it: events there may be missing, in unknown number (Step 27 review; Corn\'s 64-entry log)' }, timed_out: { type: 'boolean' }, cursor: { type: 'string' },
     timeline: { type: 'integer', 'x-unit': 'applies', description: 'checkpoints applied to this session so far: after one, event seqs are reused by the new run' }, rewound: { type: 'boolean', description: 'a checkpoint was applied while this subscription waited' } } };
-  reg.register({ ...common, id: 'events.since', version: '1.1.0', summary: 'Game events after a sequence number, each stamped with the game tick it happened at; paged (limit, next_seq), filtered by kind, with the bounded buffer\'s window and lost events stated',
+  reg.register({ ...common, id: 'events.since', version: '1.2.0', summary: 'Game events after a sequence number, each stamped with the game tick it happened at; paged (limit, next_seq), filtered by kind, with the bounded buffer\'s window and lost events stated',
     side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ session: SID, seq: { type: 'integer', minimum: 0, 'x-unit': 'seq' }, limit: PAGE(1000), kinds: KINDS }, ['session']),
     output: EVENTS_OUT,
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', seq: 0 } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => withMeta(await sessionPort(ctx).request(inp.session, 'events.since', { seq: inp.seq ?? 0, limit: inp.limit ?? 1000, kinds: inp.kinds ?? [] }), sessionMeta(ctx, inp.session)));
 
-  reg.register({ ...common, id: 'events.tail', version: '1.0.0', summary: 'The most recent game events (at most limit), optionally of some kinds',
+  reg.register({ ...common, id: 'events.tail', version: '1.1.0', summary: 'The most recent game events (at most limit), optionally of some kinds',
     side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ session: SID, limit: PAGE(100), kinds: KINDS }, ['session']), output: EVENTS_OUT,
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', limit: 20 } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => withMeta(await sessionPort(ctx).request(inp.session, 'events.tail', { limit: inp.limit ?? 100, kinds: inp.kinds ?? [] }), sessionMeta(ctx, inp.session)));
 
-  reg.register({ ...common, id: 'events.subscribe', version: '1.1.0', summary: 'Wait for game events after a cursor (a long poll answered by the runtime when an event arrives or at wait_ms); the cursor belongs to its session',
+  reg.register({ ...common, id: 'events.subscribe', version: '1.2.0', summary: 'Wait for game events after a cursor (a long poll answered by the runtime when an event arrives or at wait_ms); the cursor belongs to its session',
     side_effect: 'read', timeout_ms: 30000, idempotent: true, errors: [...common.errors, 'E_SCHEMA'],
     input: obj({ session: SID, cursor: { type: 'string', pattern: '^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}:[0-9]{1,18}(@[0-9]{1,9})?$', description: 'from the previous answer (session:seq, @timeline after a checkpoint was applied); omitted: from now' }, kinds: KINDS, limit: PAGE(100),
       wait_ms: { type: 'integer', minimum: 0, maximum: 25000, default: 10000, 'x-unit': 'ms' } }, ['session']),
