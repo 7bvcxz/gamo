@@ -162,6 +162,26 @@ test('T-CORN-MANIFEST-28: the manifest contract takes file:Class.function and th
   assert.match(bad((x) => { x.clock_domains[0].where = 'scripts/Main.gd:a..b'; }) ?? '', /clock_domains/);
 });
 
+test('T-CORN-CKPT-SKIP (part-2 review P8): a Corn checkpoint leaves out exactly the documented variables, none of them a rule\'s state', () => {
+  // the review's M-B2 added "swings" to SKIP.sim: the matrix stayed equal (nothing on the route reads it) and no test pinned the list
+  const ad = fs.readFileSync(path.join(STUDIO_ROOT, 'adapters', 'quadrillion-corn', 'adapter.gd'), 'utf8');
+  const m = /^const SKIP := (\{.*\})\s*$/m.exec(ad); assert.ok(m, 'adapter.gd declares const SKIP on one line');
+  const skip = JSON.parse(m[1]);
+  // object references (carried as the objects themselves, or rebuilt by the scene), the event list (empty at a tick
+  // boundary: a checkpoint is refused otherwise) and the World's chunk cache (rebuilt from the area seed and the cut sets)
+  assert.deepEqual(skip, { sim: ['world', 'frontier', 'robots', '_events'], robots: ['_ref', 'sim'], frontier: ['_ref', 'sim'], world: ['_cache', '_lru', 'chunks_built'] });
+  const src = (f) => fs.readFileSync(path.join(GAME, 'scripts', f), 'utf8');
+  for (const [file, names] of [['Sim.gd', skip.sim], ['Robots.gd', skip.robots], ['Frontier.gd', skip.frontier], ['World.gd', skip.world]]) for (const n of names) assert.match(src(file), new RegExp(`^var ${n}\\b`, 'm'), `${file} declares ${n}`);
+  // what the audit named must be carried (never skipped): the counters a save leaves out
+  for (const n of ['swings', 'proc_cd', '_full_notice', 'harvest_cd', 'hits', 'whiffs', 'purchases', 'wasted_damage', 'sales', 'pickups_auto']) {
+    assert.ok(!skip.sim.includes(n), `${n} is carried`);
+    assert.match(src('Sim.gd'), new RegExp(`^var ${n}\\b`, 'm'), `Sim.gd declares ${n}`);
+  }
+  // the manifest names what is left out (the chunk cache) and what is carried (the audit's list)
+  const reason = manifest().capabilities.snapshot.reason;
+  for (const w of ['chunk cache', 'swings', '_full_notice']) assert.ok(reason.includes(w), w);
+});
+
 test('T-TIME-VERIFIED-RUNTIME (part-2 review P5): time.set answers speed_verified per runtime — Corn\'s 20x on native headless only, nothing on the Web', async () => {
   // the real gateway port (speeds, verifiedSpeeds, get) over sessions that carry Corn's real manifest; the runner is faked
   const { Registry } = await import('../../src/registry/registry.mjs');
