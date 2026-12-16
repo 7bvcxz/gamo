@@ -84,7 +84,9 @@ test('T-TEAM-REVIEW: a review is refused when the author reviews its own work fo
 test('T-TEAM-TRIVIAL-CHECKED (review H-1, M-2): trivial is checked against the commit\'s own files, never taken from the author; the files a commit really changes raise the risk', () => {
   assert.deepEqual(trivialProblems({ kinds: ['docs'], risk: 'low' }, ['qa-docs/01-overview.md', 'motorio/PROGRESS.md', 'windup/evidence/step12/report.md'], policy), []);
   // agent and instruction files, dot-folders, READMEs, and .md files code reads as data are never trivial, whatever their case (delta-3 R-8)
-  for (const p of ['gunslinger/GOAL.md', 'CLAUDE.local.md', 'AGENTS.override.md', 'Agents.md', 'GEMINI.md', '.github/copilot-instructions.md', 'motorio/.claude/notes.md', 'quadrillion-corn/assets/audio/CREDITS.md', 'motorio/README.md', 'server/README.md', 'popcorn-glory/tests/player_report.md', 'momonium/experiments/DECISION.md'])
+  for (const p of ['gunslinger/GOAL.md', 'CLAUDE.local.md', 'AGENTS.override.md', 'Agents.md', 'GEMINI.md', '.github/copilot-instructions.md', 'motorio/.claude/notes.md', 'quadrillion-corn/assets/audio/CREDITS.md', 'motorio/README.md', 'server/README.md', 'popcorn-glory/tests/player_report.md', 'momonium/experiments/DECISION.md',
+    // markdown code reads, outside the delta-3 folders (delta-4 N-9)
+    'e2e/cases.md', 'src/__tests__/x.md', 'testdata/x.md', 'game/test-data/y.md', 'game/prompt.md', 'tools/sprite/system_prompt.md', 'game/levels/level1.md'])
     assert.deepEqual(trivialProblems({ kinds: ['docs'], risk: 'low' }, [p], policy).map((x) => x.code), ['not_prose'], p);
   assert.deepEqual(trivialProblems({ kinds: ['docs'] }, ['gamo-studio/src/core/team.mjs'], policy).map((p) => p.code), ['not_prose'], 'code is not prose, whatever the author says');
   assert.deepEqual(trivialProblems({ kinds: ['docs'] }, ['gamo-studio/architecture/CLOCK_CONTRACT.md'], policy).map((p) => p.code), ['not_prose'], 'a normative document states rules');

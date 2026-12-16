@@ -270,7 +270,25 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
   and `team.runs` 0.14 s through the CLI; the reviewer's race scripts at a 30,000-line journal: 96/96 reads ok, 48/48
   starts refused, one run; `build.update` against `run.start` 6/6 one run; mutations M01–M31 all caught
   (`step20/DELTA3-FIXES.md`).
-- Next: a third delta review, the regression, push, report.
+- Delta-3 re-review (of `cc509186`, `step20-delta3/REVIEW.md`): **not met** — N-1 (high) a run that passed on its fix
+  cleared the broken commit it started on: that commit's docs-only child passed as trivial and `team.runs {commit}`
+  called the broken commit `pass`; N-2 (high) a rebase or cherry-pick of a failing commit, with a docs commit on top,
+  passed as trivial (the ancestry matched commit or tree, not patch); N-3 a file forged at the name a killed supersede
+  left released the failing run; N-4 a run on a descendant started clean, chosen from its own diff, and its pass
+  covered the failing ancestor; lows N-5–N-10. Delta-4 (`REVIEW_STEP20.md`, fourth table):
+  - a pass vouches for the build it passed on: every other build of a run (and of the runs it superseded) is held until
+    the line's passing build — that commit or its tree — is in the ancestry and descends from it; another run's pass
+    covers nothing; held builds are matched by commit, tree and patch; `team.runs {commit}` gives the commit's own
+    state in each run (`build`, `gate`, `run_gate`, `passed_on`);
+  - a run is not started on, nor moved onto, a build that holds another line's open change: that line's run is moved
+    there instead (`team.build.update`), with its roles, defects and attempts; the refusal names it;
+  - a run is superseded only by a journaled run that names it; carried counts are non-negative integers; facts come
+    only from journaled records; a busy lock met by a scan is `E_REVISION`; `team.select` answers as `team.run.start`;
+    patch ids only where file lists collide (a delta-2 home: 8.4–8.6 s per start before, 0.48–0.59 s after);
+    `trivial_never` adds `__tests__/`, `testdata/`, `test-data/`, `e2e/`, `levels/` and prompt files.
+  Verified: unit 208/208 (team20d4 8 new), team integration 6/6; the new tests fail on `cc509186`'s source; mutations D4
+  M01–M21 all caught (22 of 22); the review's reproductions replayed (`step20/DELTA4-FIXES.md`, `step20/delta4/`).
+- Next: a fourth delta review, the regression, push, report.
 
 ## Step 11\* — Shared QA knowledge base and the GAMO Studio documentation portal (#229) — 2026-12-15
 

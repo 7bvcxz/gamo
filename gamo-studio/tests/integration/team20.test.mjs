@@ -4,7 +4,8 @@
 // independent review that finds a defect, the author's fix on a new commit, a verification by the author refused, the
 // fix verified with an assignment and re-reviewed on the new commit, the gate passing only then; trivial checked against
 // the commit; the author cannot reject a blocker; concurrent records keep every update; escalation; one run per commit
-// unless superseded; a trivial run of a failing commit's docs-only child refused. Every commit is a fixed one of the
+// unless superseded; a trivial run of a failing commit's docs-only child refused, also after the run passed on a later
+// build that child does not hold (delta-4 N-1). Every commit is a fixed one of the
 // history, never HEAD (delta-3 R-4). Run: node --test tests/integration/team20.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,6 +30,9 @@ const [c0, c1, c2] = ['b7e3b6e5', '753fbae2', '4ef37b16'].map((c) => git('rev-pa
 const CODE = c1;
 // a docs-only commit (Progress and popcorn-glory's PROGRESS) whose parent is a code commit (popcorn-glory Step 32)
 const DOCS = git('rev-parse', 'cc84ff05c34a0642c7ff1e5626d3f68a5d045c71^{commit}'); const DOCS_PARENT = git('rev-parse', `${DOCS}^`);
+// a later build on DOCS_PARENT's first-parent line that DOCS does not hold (popcorn-glory Step 32's web export): the
+// delta-3 re-review moved DOCS_PARENT's run there (delta-4 N-1)
+const LATER = git('rev-parse', 'f75fe585^{commit}');
 // a commit that changed the SDK runner (the latest before Step 20): time-qa is selected for it by its files alone (N08)
 const SDK = git('rev-parse', 'd84daacfaebaa69bd5f258bd212ddfc7ae86838c^{commit}');
 const author = { kind: 'agent', id: 'builder-session', context: 'ctx-builder' };
@@ -98,6 +102,10 @@ test('T-TEAM-TRIVIAL-ROLES (review H-1): trivial is checked against the commit â
   const docs = { commit: DOCS, files: git('diff', '--name-only', '--no-renames', DOCS_PARENT, DOCS).split('\n').filter(Boolean) };
   const run = ok(cli('team.run.start', { task: { title: 'A typo', requirements: 'Fix a typo in a document.' }, change: { commit: docs.commit, paths: docs.files, kinds: ['docs'], trivial: true }, author }, h));
   assert.deepEqual([run.trivial, run.roles, run.gate.state], [true, [], 'pass']);
+  // a trivial run moved to a later build that is not prose loses trivial and gets its roles (delta NEW-2). First: once
+  // the runs below hold c1 and the SDK commit, no other run moves onto c2, which holds them (delta-4 N-4)
+  const moved = ok(cli('team.build.update', { run: run.run, commit: c2, by: author, notes: 'a later build' }, h));
+  assert.equal(moved.trivial, false); assert.ok(moved.roles_added.length >= 2); assert.notEqual(moved.gate.state, 'pass');
   // the author calls a code commit (Step 20's implementation) trivial: refused, with the files that say otherwise
   const lie = cli('team.run.start', { task: { title: 'A typo', requirements: 'Fix a typo in a document.' }, change: { commit: CODE, paths: ['README.md'], kinds: ['docs'], trivial: true }, author }, h);
   assert.equal(lie.ok, false); assert.equal(lie.error.code, 'E_SCHEMA'); assert.match(lie.error.message, /not a trivial change/);
@@ -114,9 +122,6 @@ test('T-TEAM-TRIVIAL-ROLES (review H-1): trivial is checked against the commit â
   // a record that is not a run's (another format) is refused, not read (N13)
   fs.writeFileSync(path.join(h, 'team', 'runs', 'team-20000101t000000-abcdef.json'), JSON.stringify({ format: 'not-a-run', id: 'team-20000101t000000-abcdef', roles: [], reviews: [], defects: [], change: { build: { commit: 'x' } } }));
   assert.equal(cli('team.gate', { run: 'team-20000101t000000-abcdef' }, h).error.code, 'E_SCHEMA');
-  // a trivial run moved to a later build that is not prose loses trivial and gets its roles (delta NEW-2)
-  const moved = ok(cli('team.build.update', { run: run.run, commit: c2, by: author, notes: 'a later build' }, h));
-  assert.equal(moved.trivial, false); assert.ok(moved.roles_added.length >= 2); assert.notEqual(moved.gate.state, 'pass');
   assert.equal(cli('team.select', { paths: ['README.md'], kinds: ['docs'], trivial: true }, h).error.code, 'E_SCHEMA', 'trivial without a commit is refused');
   const roles = ok(cli('team.roles', {}, h)).roles; assert.equal(roles.length, 19); assert.ok(roles.every((r) => r.valid));
   assert.equal(ok(cli('team.roles', { role: 'time-qa' }, h)).roles[0].independent, true);
@@ -208,4 +213,16 @@ test('T-TEAM-TRIVIAL-ANCESTRY (delta-3 R-1): a trivial run of a failing commit\'
   const child = cli('team.run.start', { task: { title: 'Progress', requirements: 'Record the step in the progress logs.' }, change: { commit: DOCS, kinds: ['docs'], trivial: true }, author }, h);
   assert.equal(child.ok, false, JSON.stringify(child.result)); assert.equal(child.error.code, 'E_SCHEMA'); assert.match(child.error.message, new RegExp(`${DOCS_PARENT.slice(0, 8)}.*unfinished run \\(${fail.run}\\)`));
   assert.deepEqual(ok(cli('team.runs', { commit: DOCS }, h)).runs, [], 'no run of the child was opened');
+  // the re-review's own case (delta-4 N-1): the run moves to a later build (f75fe585), B1 is fixed and verified there and
+  // every role passes. The pass is f75fe585's: DOCS still holds DOCS_PARENT's change without it, so it is still not
+  // trivial, and team.runs does not say DOCS_PARENT passed
+  ok(cli('team.build.update', { run: fail.run, commit: LATER, by: author, notes: 'a later build' }, h));
+  ok(cli('team.defect.update', { run: fail.run, defect: 'B1', status: 'fixed', by: author, commit: LATER, evidence: 'fixed in the later build' }, h));
+  const vp = ok(cli('team.packet', { run: fail.run, role: 'functional-qa' }, h)).packet;
+  ok(cli('team.defect.update', { run: fail.run, defect: 'B1', status: 'verified', by: as('functional-qa'), commit: LATER, assignment: vp.assignment, evidence: 'the second dash is refused on the later build' }, h));
+  for (const r of ok(cli('team.gate', { run: fail.run }, h)).roles.filter((x) => x.independent)) ok(cli('team.review.record', { run: fail.run, role: r.role, assignment: ok(cli('team.packet', { run: fail.run, role: r.role }, h)).packet.assignment, reviewer: as(r.role), commit: LATER, verdict: 'pass', commands_run: ['gstudio scenario.run'] }, h));
+  assert.equal(ok(cli('team.gate', { run: fail.run }, h)).gate.state, 'pass');
+  const after = cli('team.run.start', { task: { title: 'Progress', requirements: 'Record the step in the progress logs.' }, change: { commit: DOCS, kinds: ['docs'], trivial: true }, author }, h);
+  assert.equal(after.ok, false, JSON.stringify(after.result)); assert.match(after.error.message, new RegExp(`earlier build of run ${fail.run}, which passed on ${LATER.slice(0, 8)}`));
+  assert.deepEqual(ok(cli('team.runs', { commit: DOCS_PARENT }, h)).runs.map((x) => [x.run, x.build, x.gate, x.run_gate, x.passed_on]), [[fail.run, 'earlier', 'fail', 'pass', LATER]]);
 });

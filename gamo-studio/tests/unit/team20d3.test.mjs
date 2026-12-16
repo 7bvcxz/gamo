@@ -46,15 +46,20 @@ const review = async (s, run, role, commit, verdict, findings = []) => {
 };
 /** A run of `commit` whose functional QA fails with a blocker: the commit is unfinished. */
 async function failing(s, commit) { const r = ok(await start(s, commit)); ok(await review(s, r.run, 'functional-qa', commit, 'fail', [BLOCKER])); return r.run; }
-/** A run of `commit` every independent role passed. */
-async function passing(s, commit) {
-  const r = ok(await start(s, commit));
-  for (const role of r.roles.filter((x) => x.independent).map((x) => x.role)) ok(await review(s, r.run, role, commit, 'pass'));
-  assert.equal(ok(await s.call('team.gate', { run: r.run })).gate.state, 'pass'); return r.run;
-}
 const trivial = (s, commit) => s.call('team.run.start', { task: task('Notes'), change: { commit, kinds: ['docs'], trivial: true }, author });
+/** The fix flow (delta-4): the run moves to `commit`, each open blocker is fixed there and verified by its role, every independent role passes. */
+async function fixAndPass(s, run, commit) {
+  ok(await s.call('team.build.update', { run, commit, by: author, notes: 'the fix' }));
+  for (const d of ok(await s.call('team.gate', { run })).defects.filter((x) => x.status === 'open')) {
+    ok(await s.call('team.defect.update', { run, defect: d.id, status: 'fixed', by: author, commit, evidence: 'fixed in this build' }));
+    const p = ok(await s.call('team.packet', { run, role: d.role })).packet;
+    ok(await s.call('team.defect.update', { run, defect: d.id, status: 'verified', by: as(d.role), commit, assignment: p.assignment, evidence: 'the scenario passes again on the fix' }));
+  }
+  for (const role of ok(await s.call('team.gate', { run })).roles.filter((x) => x.independent).map((x) => x.role)) ok(await review(s, run, role, commit, 'pass'));
+  assert.equal(ok(await s.call('team.gate', { run })).gate.state, 'pass');
+}
 
-test('T-TEAM-ANCESTRY (delta-3 R-1): a trivial run is refused while an ancestor has an unfinished run no passed review covers — the parent, a grandparent, a merged branch, a commit with the same tree; a passed review covers, a trivial pass does not; a trivial run moved onto such a build loses trivial', async () => {
+test('T-TEAM-ANCESTRY (delta-3 R-1; delta-4 N-4): a trivial run is refused while an ancestor has an unfinished run its own line has not passed over — the parent, a grandparent, a merged branch, a commit with the same tree; the failing run moved to a later build and passed there covers, a trivial pass does not; no other run is moved onto such a build', async () => {
   const s = scratch();
   const B = s.commit({ 'src/a.gd': 'v1' }, 'base'); const P = s.commit({ 'src/a.gd': 'v2' }, 'a change');
   const D = s.commit({ 'notes/n.md': 'one' }, 'notes'); const D2 = s.commit({ 'notes/n.md': 'two' }, 'notes again');
@@ -64,7 +69,10 @@ test('T-TEAM-ANCESTRY (delta-3 R-1): a trivial run is refused while an ancestor 
   assert.match(e.error.message, new RegExp(`${P.slice(0, 8)}.*unfinished run \\(${R1}\\)`)); assert.equal(e.error.details.run, R1);
   assert.match((await trivial(s, D2)).error.message, /unfinished run/, 'nor its grandchild');
   assert.equal((await s.call('team.select', { commit: D, kinds: ['docs'], trivial: true })).error.code, 'E_SCHEMA', 'team.select says the same');
-  assert.ok(ok(await s.call('team.run.start', { task: task('Notes, reviewed'), change: { commit: D, kinds: ['docs'], risk: 'low' }, author })).roles.length > 0, 'the build is reviewed instead');
+  // the build is reviewed instead — by the run that holds the change (delta-4 N-4: a fresh run would not know B1)
+  assert.match((await s.call('team.run.start', { task: task('Notes, reviewed'), change: { commit: D, kinds: ['docs'], risk: 'low' }, author })).error.message, new RegExp(`no new run of ${D.slice(0, 8)}: .*unfinished run \\(${R1}\\)`));
+  ok(await s.call('team.build.update', { run: R1, commit: D, by: author }));
+  const g1 = ok(await s.call('team.gate', { run: R1 })); assert.ok(g1.roles.length > 0 && g1.defects.some((d) => d.id === 'B1' && d.status === 'open'), 'R1 reviews D, with B1');
   assert.ok(B);
 
   // a passed review of a later build covers the failing ancestor; a trivial pass covers nothing
@@ -72,10 +80,10 @@ test('T-TEAM-ANCESTRY (delta-3 R-1): a trivial run is refused while an ancestor 
   t.commit({ 'src/a.gd': 'v1' }); const F = t.commit({ 'src/a.gd': 'v2' }, 'fails'); const Q = t.commit({ 'src/a.gd': 'v3' }, 'fixed and reviewed');
   const T1 = t.commit({ 'notes/n.md': 'one' }); const T2 = t.commit({ 'notes/n.md': 'two' });
   assert.equal(ok(await trivial(t, T1)).gate.state, 'pass', 'no run anywhere: trivial passes on its own diff');
-  await failing(t, F);
+  const RF = await failing(t, F);
   assert.match((await trivial(t, T2)).error.message, /unfinished run/, 'T1\'s trivial pass does not vouch for F below it');
-  await passing(t, Q);
-  assert.equal(ok(await trivial(t, T2)).gate.state, 'pass', 'Q\'s passed review covers F');
+  await fixAndPass(t, RF, Q);
+  assert.equal(ok(await trivial(t, T2)).gate.state, 'pass', 'F\'s run, moved to Q and passed there, covers F');
 
   // a merged branch: the failing commit is a second-parent ancestor
   const m = scratch();
@@ -91,14 +99,15 @@ test('T-TEAM-ANCESTRY (delta-3 R-1): a trivial run is refused while an ancestor 
   a.g('checkout', '-q', '-b', 'amend'); a.g('commit', '-q', '--amend', '-m', 'the same change, reworded'); const AD = a.commit({ 'notes/n.md': 'on the amend' });
   assert.match((await trivial(a, AD)).error.message, /unfinished run/, 'an ancestor with the failing commit\'s tree');
 
-  // a trivial run moved to a build whose ancestry holds an unfinished run loses trivial (team.build.update)
+  // a trivial run is not moved to a build whose ancestry holds an unfinished run of another line (team.build.update;
+  // delta-3 made it lose trivial, delta-4 N-4 refuses the move: that run reviews the build)
   const u = scratch();
   const UB = u.commit({ 'src/a.gd': 'v1' }); const U0 = u.commit({ 'notes/n.md': 'one' }); const U1 = u.commit({ 'notes/n.md': 'two' });
   const tr = ok(await trivial(u, U0)); assert.equal(tr.gate.state, 'pass');
-  await failing(u, UB);
-  const moved = ok(await u.call('team.build.update', { run: tr.run, commit: U1, by: author }));
-  assert.equal(moved.trivial, false); assert.ok(moved.roles_added.length > 0); assert.notEqual(moved.gate.state, 'pass');
-  assert.match(ok(await u.call('team.gate', { run: tr.run })).builds.at(-1).trivial_lost, /unfinished run/);
+  const RU = await failing(u, UB);
+  const moved = await u.call('team.build.update', { run: tr.run, commit: U1, by: author });
+  assert.equal(moved.error?.code, 'E_SCHEMA'); assert.match(moved.error.message, new RegExp(`does not move to ${U1.slice(0, 8)}: ${UB.slice(0, 8)}, an ancestor of ${U1.slice(0, 8)}, has an unfinished run \\(${RU}\\)`));
+  assert.equal(ok(await u.call('team.gate', { run: tr.run })).gate.state, 'pass', 'the trivial run is unchanged');
 });
 
 test('T-TEAM-SAME-CHANGE (delta-3 R-2): a commit with an unfinished run never starts clean — an amend (same tree), a rebase (same patch), a damaged or deleted record, a record nobody can attribute; supersede works across the amend; build.update cannot move a run onto it', async () => {
@@ -114,8 +123,9 @@ test('T-TEAM-SAME-CHANGE (delta-3 R-2): a commit with an unfinished run never st
   // the amend continues the review: superseding carries the blocker
   const sup = ok(await start(s, P2, { supersedes: R1 }));
   assert.deepEqual([sup.carried, sup.superseded], [['B1'], [R1]]); assert.equal(sup.gate.state, 'fail');
-  // build.update cannot move another run onto a commit under review (nor onto one with its tree)
-  const R0 = ok(await start(s, B)).run;
+  // build.update cannot move another run onto a commit under review (nor onto one with its tree); R0 reviews a sibling,
+  // so that its own open build is in nobody's ancestry here (delta-4 N-4)
+  s.g('checkout', '-q', '-b', 'r0', B); const S0 = s.commit({ 'src/c.gd': 'c' }, 'a sibling'); const R0 = ok(await start(s, S0)).run;
   for (const c of [P2, P]) { const e = await s.call('team.build.update', { run: R0, commit: c, by: author }); assert.equal(e.error?.code, 'E_SCHEMA', c); assert.match(e.error.message, new RegExp(`under review in run ${sup.run}`)); }
   // a start that dies after marking the run it supersedes, before its own record: the old run still holds the commit, and may be superseded again
   const open = fs.openSync;
@@ -202,7 +212,8 @@ test('T-TEAM-JOURNAL (delta-3 R-3): a write in flight is read again under the ru
 });
 
 test('T-TEAM-LEGACY (delta-3 R-6): a record with no checksum is legacy only with no revision and no journal entry; it is read, never passes, and is never stamped by an ordinary write — only superseded', async () => {
-  const s = scratch(); s.commit({ 'src/a.gd': 'v1' }); const P = s.commit({ 'src/a.gd': 'v2' }); const Q = s.commit({ 'src/a.gd': 'v3' });
+  const s = scratch(); const ROOT = s.commit({ 'src/a.gd': 'v1' }); const P = s.commit({ 'src/a.gd': 'v2' });
+  s.g('checkout', '-q', '-b', 'q', ROOT); const Q = s.commit({ 'src/a.gd': 'v3' });   // not a descendant of P, whose run stays open (delta-4 N-4)
   const R1 = ok(await start(s, P)).run;
   const doc = JSON.parse(fs.readFileSync(s.file(R1), 'utf8')); const L = 'team-20000101t000002-abcdef';
   const legacy = { ...doc, id: L, trivial: true, trivial_commit: Q, roles: [], change: { ...doc.change, build: { commit: Q } }, builds: [{ commit: Q, at: doc.created_at, by: 'someone' }] };
@@ -254,7 +265,7 @@ test('T-TEAM-CARRY (delta-3 R-7, R-10): a superseding run keeps the roles, the a
   for (const decision of ['reject_defect', 'uphold_defect']) assert.match((await s.call('team.escalate', { run: R2.run, role: 'time-qa', by: td, as_role: tesc, decision, defect: 'T1', reason: 'deciding the same defect once more' })).error.message, /upheld/, decision);
 
   // a trivial run does not supersede a failed verdict (a regression QA fail with no defect)
-  const D = s.commit({ 'notes/n.md': 'one' }, 'notes'); assert.ok(B);
+  s.g('checkout', '-q', '-b', 'notes', B); const D = s.commit({ 'notes/n.md': 'one' }, 'notes');   // beside P, whose run R2 is open (delta-4 N-4)
   const R3 = ok(await s.call('team.run.start', { task: task('Notes at medium'), change: { commit: D, kinds: ['docs'], risk: 'medium' }, author }));
   ok(await review(s, R3.run, 'regression-qa', D, 'fail'));
   const tr = await s.call('team.run.start', { task: task('Notes'), change: { commit: D, kinds: ['docs'], trivial: true }, author, supersedes: R3.run });
@@ -278,7 +289,8 @@ test('T-TEAM-GUARDS (the delta-2 re-review\'s surviving mutations R01, R04-R06, 
 });
 
 test('T-TEAM-SCALE (delta-3 R-5): 2,000 runs and a 20,000-line journal — team.run.start (clean, refused, trivial refused by ancestry) and team.runs stay within their declared timeouts; the journal is read once per command, not once per record', async (t) => {
-  const s = scratch(); s.commit({ 'src/a.gd': 'v1' }); const P = s.commit({ 'src/a.gd': 'v2' }); const D = s.commit({ 'notes/n.md': 'one' }); const X = s.commit({ 'src/x.gd': 'x' }, 'unrelated');
+  const s = scratch(); const ROOT = s.commit({ 'src/a.gd': 'v1' }); const P = s.commit({ 'src/a.gd': 'v2' }); const D = s.commit({ 'notes/n.md': 'one' });
+  s.g('checkout', '-q', '-b', 'side', ROOT); const X = s.commit({ 'src/x.gd': 'x' }, 'unrelated');   // beside P: a clean start (delta-4 N-4)
   const R1 = ok(await start(s, P)).run; ok(await review(s, R1, 'functional-qa', P, 'fail', [BLOCKER]));
   const template = JSON.parse(fs.readFileSync(s.file(R1), 'utf8')); delete template.checksum;
   const N = 2000, W = 10; const t0 = Date.now(); const lines = []; const dir = path.dirname(s.file(R1));
@@ -298,7 +310,7 @@ test('T-TEAM-SCALE (delta-3 R-5): 2,000 runs and a 20,000-line journal — team.
   const all = await timed('team.runs', () => s.call('team.runs', {}), reg.describe('team.runs').timeout_ms); assert.equal(ok(all).runs.length, N + 2);
   const of = await timed('team.runs {commit}', () => s.call('team.runs', { commit: P }), reg.describe('team.runs').timeout_ms); assert.equal(ok(of).runs.length, N + 1);
   // the same in a fresh process, which parses the whole journal once (the handler's own wall time)
-  const Y = s.commit({ 'src/y.gd': 'y' }, 'unrelated too');
+  s.g('checkout', '-q', '-b', 'side2', ROOT); const Y = s.commit({ 'src/y.gd': 'y' }, 'unrelated too');   // not on X, whose run is open
   for (const [id, input] of [['team.run.start', { task: task('Fresh'), change: { commit: Y, kinds: ['code'], risk: 'medium' }, author }], ['team.runs', {}]]) {
     const c = child(s, id, input); await c.ready; c.go(); const e = await c.done; ok(e);
     t.diagnostic(`${id} in a fresh process: ${e.timing.wall_ms} ms (declared ${reg.describe(id).timeout_ms} ms)`); assert.ok(e.timing.wall_ms < reg.describe(id).timeout_ms);

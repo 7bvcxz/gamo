@@ -2371,7 +2371,7 @@ Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`.
 
 ### `team.runs` (v1.0.0)
 
-The team runs in the Studio home: each with its commit, gate and whether a later run superseded it; optionally only those of a commit.
+The team runs in the Studio home: each with its commit, gate, the build it passed on and whether a later run superseded it; of a commit, the state of that build in each run.
 
 side effect **read** · timeout 10000 ms · idempotent
 

@@ -13,7 +13,7 @@ import { REPO_ROOT } from '../../core/paths.mjs';
 import { studioHome } from '../../workspace/home.mjs';
 import { discover } from '../../workspace/discover.mjs';
 import { loadRoles, loadPolicy, selectRoles, packetFor, reviewProblems, defectUpdateProblems, gateState, trivialProblems, impliedRisk, sameIdentity, grantsOf } from '../../core/team.mjs';
-import { readRun, writeRun, updateRun, withStartLock, scanRuns, commitFacts, knownFacts, unfinishedOf, unfinishedAncestor, refuseUnattributed, runExists } from './store.mjs';
+import { readRun, writeRun, updateRun, withStartLock, scanRuns, byIdOf, successorIn, unfinishedOf, heldAncestor, refuseUnattributed, factsOf, knownFacts } from './store.mjs';
 
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
 const RUN = { type: 'string', pattern: '^team-[0-9]{8}t[0-9]{6}-[0-9a-f]{6}$' };
@@ -62,11 +62,30 @@ const roleOf = (rs, id) => rs.find((r) => r.id === id)?.doc ?? null;
 const view = (r, policy) => ({ run: r.id, task: r.task, change: r.change, author: r.author, trivial: r.trivial, trivial_commit: r.trivial_commit ?? null, roles: r.roles, reviews: r.reviews, defects: r.defects, builds: r.builds,
   escalations: r.escalations ?? [], supersedes: r.supersedes ?? null, also_supersedes: r.also_supersedes ?? [], superseded_by: r.superseded_by ?? null, carried_attempts: r.carried_attempts ?? {}, carried_grants: r.carried_grants ?? {},
   integrity: r.integrity ?? null, revision: r.revision ?? null, gate: gateState(r, policy) });
-/** Refuse a trivial change whose ancestry holds an unfinished run that no passed review covers (delta-3 R-1). */
-function refuseUnreviewedAncestry(ctx, scan, policy, commit, exclude = null) {
-  const anc = unfinishedAncestor(repoOf(ctx), scan, policy, commit, { exclude });
-  if (anc) throw new StudioError('E_SCHEMA', `not a trivial run: ${anc.commit.slice(0, 8)}, an ancestor of ${commit.slice(0, 8)}, has an unfinished run (${anc.run}) and no passed review of a later build covers it — a trivial pass vouches only for its own diff, so a build that holds that change is reviewed`, { ancestor: anc.commit, run: anc.run });
+const short = (c) => String(c).slice(0, 8);
+/** Where a held build (store.heldAncestor) is, and why it is held, in words. */
+const heldText = (h, commit) => {
+  const where = `${short(h.commit)}${h.how === 'commit' ? '' : ` (the same ${h.how} as ${short(h.held)})`}${h.commit === commit ? '' : `, an ancestor of ${short(commit)},`}`;
+  const why = { unfinished: `has an unfinished run (${h.run})`, earlier: `is an earlier build of run ${h.run}, which passed on ${short(h.passed_on)}, not on it`,
+    superseded: `has a run (${h.run}) superseded by ${h.line}, which ${h.passed_on ? `passed on ${short(h.passed_on)}` : 'has not passed'}`, unreadable: `has a run (${h.run}) whose record cannot be read` }[h.kind];
+  return `${where} ${why}`;
+};
+const heldDetails = (h) => ({ ancestor: h.commit, held: h.held, run: h.run, line: h.line, how: h.how, held_as: h.kind, passed_on: h.passed_on });
+/** A trivial pass vouches only for its own diff (delta-3 R-1): refused while the commit or an ancestor holds a build another run holds open (delta-4 N-1, N-2). */
+const trivialRefusal = (h, commit) => new StudioError('E_SCHEMA', `not a trivial run: ${heldText(h, commit)}, and no build that run's line passed on covers it in ${short(commit)}'s ancestry — a trivial pass vouches only for its own diff, so a build that holds that change is reviewed`, heldDetails(h));
+/** A build that holds a change another run holds open is reviewed by that run, which carries what it found (delta-4 N-4). */
+const heldRefusal = (h, commit, verb) => new StudioError(h.kind === 'unreadable' ? 'E_CHECK_FAILED' : 'E_SCHEMA', h.kind === 'unreadable'
+  ? `${verb}: ${heldText(h, commit)}: no run reviews a build that holds its change until that record is restored`
+  : `${verb}: ${heldText(h, commit)}, and no build that run's line passed on covers it here — a build that holds that change is reviewed by that run, which carries its roles, defects and attempts: continue it here (team.build.update --run ${h.line ?? h.run} --commit ${short(commit)}; it is measured from its base)${h.passed_on ? `, or build on ${short(h.passed_on)}, the build it passed on` : ''}`, heldDetails(h));
+/** The refusal for a commit an unfinished run already reviews (by its id, tree or patch), or null. */
+function sameChangeRefusal(commit, same, policy, prior = null) {
+  const lost = same.find((o) => o.error);
+  if (lost) return new StudioError('E_CHECK_FAILED', `run ${lost.id} reviews ${short(commit)}${lost.how === 'commit' ? '' : ` (a commit with the same ${lost.how})`} and cannot be read (${lost.error.message}): a commit whose run was changed or removed outside team.* gets no new run until that record is restored`, { run: lost.id });
+  if (same.length && !(prior && same.some((o) => o.id === prior.id))) { const o = same[0]; return new StudioError('E_SCHEMA', `run ${o.id} already reviews ${short(commit)}${o.how === 'commit' ? '' : ` (a commit with the same ${o.how})`} and its gate is ${gateState(o.r, policy).state}: continue it, or start a new one with supersedes`, { runs: same.slice(0, 10).map((o2) => o2.id) }); }
+  return null;
 }
+/** A count carried from an older record: a non-negative integer, else nothing (a forged legacy record could hold anything: delta-4 N-7). */
+const count = (n) => (Number.isInteger(n) && n > 0 ? n : 0);
 
 export function register(reg) {
   const common = { capability: 'team', session: 'none', errors: ['E_SCHEMA', 'E_PATH', 'E_UNSUPPORTED', 'E_CHECK_FAILED', 'E_REVISION'] };
@@ -88,7 +107,13 @@ export function register(reg) {
   }, (inp, ctx) => {
     if (!inp.commit) { if (inp.trivial) throw new StudioError('E_SCHEMA', 'a trivial change names its commit: trivial is checked against the diff, never declared alone (review H-1)'); return selectRoles(roleDocs(), inp, loadPolicy()); }
     const policy = loadPolicy(); const commit = commitOf(ctx, inp.commit); const x = examine(ctx, inp, commit, policy);
-    if (inp.trivial) refuseUnreviewedAncestry(ctx, scanRuns(homeOf(ctx)), policy, commit);
+    // trivial: the same answer team.run.start gives (delta-4 N-10) — a record nobody can attribute, the commit's own
+    // unfinished run, and a held build in its ancestry each refuse it
+    if (inp.trivial) {
+      const scan = scanRuns(homeOf(ctx)); refuseUnattributed(scan);
+      const { runs: same, f } = unfinishedOf(repoOf(ctx), scan, policy, commit); const e = sameChangeRefusal(commit, same, policy); if (e) throw e;
+      const h = heldAncestor(repoOf(ctx), scan, policy, commit, { facts: f }); if (h) throw trivialRefusal(h, commit);
+    }
     return { ...selectRoles(roleDocs(), { ...inp, paths: x.paths, risk: x.risk.risk }, policy), actual_paths: x.actual, undeclared_paths: x.undeclared, risk: x.risk };
   });
 
@@ -107,32 +132,36 @@ export function register(reg) {
     const sel = selectRoles(roleDocs(), { ...inp.change, paths: x.paths, risk: x.risk.risk }, policy);
     // one decision at a time about which runs review which commits: the checks and the new record under the home's start lock (delta NEW-5, R-2)
     return withStartLock(home, () => {
-    const scan = scanRuns(home); refuseUnattributed(scan);
+    const scan = scanRuns(home); refuseUnattributed(scan); const byId = byIdOf(scan);
     // a commit with an unfinished run never starts clean (review M-3): the same commit, a commit with the same tree (an
     // amend) or the same patch (a rebase), and a run whose record cannot be read all count (delta-3 R-2)
-    const { runs: same, facts } = unfinishedOf(repo, scan, policy, commit);
-    const lost = same.find((o) => o.error);
-    if (lost) throw new StudioError('E_CHECK_FAILED', `run ${lost.id} reviews ${commit.slice(0, 8)}${lost.how === 'commit' ? '' : ` (a commit with the same ${lost.how})`} and cannot be read (${lost.error.message}): a commit whose run was changed or removed outside team.* gets no new run until that record is restored`, { run: lost.id });
+    const { runs: same, facts, f } = unfinishedOf(repo, scan, policy, commit);
+    const lostErr = sameChangeRefusal(commit, same.filter((o) => o.error), policy); if (lostErr) throw lostErr;
     let prior = null;
     if (inp.supersedes) {
       prior = readRun(home, inp.supersedes);
-      // superseded by a run that exists; a start that died after marking it left no successor, so it is superseded again
-      if (prior.superseded_by && runExists(home, prior.superseded_by)) throw new StudioError('E_SCHEMA', `${prior.id} is already superseded by ${prior.superseded_by}`);
+      // superseded by a run that really did it (store.successorIn); a start that died after marking it, or a file at the
+      // successor's name nobody journaled, left none, so it is superseded again (delta-4 N-3)
+      if (successorIn(byId, { id: prior.id, r: prior })) throw new StudioError('E_SCHEMA', `${prior.id} is already superseded by ${prior.superseded_by}`);
       // a run is superseded by a run of the same change — its commit, or one with the same tree or patch — never another's (delta NEW-3)
-      const pc = prior.change.build.commit; const pf = commitFacts(repo, [pc], knownFacts(scan)).get(pc) ?? {};
+      const pc = prior.change.build.commit; f.patches([pc]); const pf = { tree: f.tree(pc), patch: f.patch(pc) };
       if (pc !== commit && !(facts.tree && pf.tree === facts.tree) && !(facts.patch && pf.patch === facts.patch)) throw new StudioError('E_SCHEMA', `${prior.id} reviews ${pc.slice(0, 8)}, not ${commit.slice(0, 8)}: a run is superseded by a run of the same commit (or of one with the same tree or patch: an amend, a rebase); a fix goes through team.build.update`);
     }
-    if (same.length && !(prior && same.some((o) => o.id === prior.id))) { const o = same[0]; throw new StudioError('E_SCHEMA', `run ${o.id} already reviews ${commit.slice(0, 8)}${o.how === 'commit' ? '' : ` (a commit with the same ${o.how})`} and its gate is ${gateState(o.r, policy).state}: continue it, or start a new one with supersedes`, { runs: same.slice(0, 10).map((o2) => o2.id) }); }
+    const sameErr = sameChangeRefusal(commit, same, policy, prior); if (sameErr) throw sameErr;
+    const taken = prior ? [prior.id, ...same.map((o) => o.id).filter((o) => o !== prior.id)] : [];
+    // the commit and its ancestry: a build another run holds open — unfinished, an earlier build of a run that passed on a
+    // later one, a superseded run's — matched by commit, tree or patch, and not covered by the build its line passed on
+    // (store.heldAncestor; delta-4 N-1, N-2). The runs being superseded are this run's own line.
+    const held = heldAncestor(repo, scan, policy, commit, { exclude: taken, facts: f });
     if (sel.trivial) {
       // a run that supersedes a reviewed or unfinished run carries its roles and verdicts: it is not trivial (delta-3 R-7)
       if (prior && (prior.roles.length || gateState(prior, policy).state !== 'pass')) throw new StudioError('E_SCHEMA', `${prior.id} ${prior.roles.length ? `has roles (${prior.roles.map((y) => y.role).join(', ')})` : `has gate ${gateState(prior, policy).state}`}: a run that supersedes it carries them, so it is not trivial`);
-      refuseUnreviewedAncestry(ctx, scan, policy, commit);
-    }
+      if (held) throw trivialRefusal(held, commit);
+    } else if (held) throw heldRefusal(held, commit, `no new run of ${short(commit)}`);   // delta-4 N-4: it would start clean, its roles chosen from its own diff
     const id = `team-${stamp()}`; const at = new Date().toISOString();
     // superseding takes over every unfinished run of the change, each marked under its lock; their unresolved defects,
     // roles, attempts and grants come along (review M-3, delta-3 R-7). A start that dies after marking leaves runs whose
     // successor does not exist: they still count as unfinished (store.isUnfinished).
-    const taken = prior ? [prior.id, ...same.map((o) => o.id).filter((o) => o !== prior.id)] : [];
     const olds = taken.map((t) => updateRun(home, t, (o) => { o.superseded_by = id; return o; }, { allowLegacy: true }));
     const carried = []; const ids = new Set();
     for (const o of olds) for (const d of o.defects.filter((v) => v.status !== 'verified' && v.status !== 'rejected')) {
@@ -143,9 +172,14 @@ export function register(reg) {
     for (const o of olds) for (const y of o.roles) if (!roles.some((z) => z.role === y.role)) roles.push({ ...y, why: [...(y.why ?? []), `carried from ${o.id}`] });
     const attempts = {}; const grants = {};
     for (const o of olds) {
-      for (const v of o.reviews) attempts[v.role] = (attempts[v.role] ?? 0) + 1;
-      for (const [k, n] of Object.entries(o.carried_attempts ?? {})) attempts[k] = (attempts[k] ?? 0) + n;
-      for (const k of new Set([...o.escalations.map((e) => e.role), ...Object.keys(o.carried_grants ?? {})])) { const g = grantsOf(o, k); if (g) grants[k] = (grants[k] ?? 0) + g; }
+      // only counts a record can honestly hold: non-negative integers (delta-4 N-7: a forged legacy record carried -50)
+      const esc = Array.isArray(o.escalations) ? o.escalations : [];
+      for (const v of o.reviews) if (typeof v?.role === 'string') attempts[v.role] = (attempts[v.role] ?? 0) + 1;
+      for (const [k, n] of Object.entries(o.carried_attempts ?? {})) if (count(n)) attempts[k] = (attempts[k] ?? 0) + count(n);
+      for (const k of new Set([...esc.map((e) => e?.role), ...Object.keys(o.carried_grants ?? {})])) {
+        if (typeof k !== 'string') continue;
+        const g = esc.filter((e) => e?.decision === 'extra_attempt' && e.role === k).length + count(o.carried_grants?.[k]); if (g) grants[k] = (grants[k] ?? 0) + g;
+      }
     }
     const trivial = sel.trivial && !roles.length;
     const r = { format: 'gamo-team-run', format_version: 1, id, created_at: at, task: inp.task, supersedes: inp.supersedes ?? null, ...(taken.length > 1 ? { also_supersedes: taken.slice(1) } : {}),
@@ -219,12 +253,16 @@ export function register(reg) {
     const scan = scanRuns(home); refuseUnattributed(scan, inp.run);
     // a commit has one unfinished run: the new build is refused when another unfinished run reviews it (its id, its tree
     // or its patch), or a run of it cannot be read (delta-3 R-2)
-    const { runs: others, facts } = unfinishedOf(repo, scan, policy, commit, { exclude: inp.run });
+    const { runs: others, facts, f } = unfinishedOf(repo, scan, policy, commit, { exclude: inp.run });
     if (others.length) { const o = others[0]; throw new StudioError(o.error ? 'E_CHECK_FAILED' : 'E_SCHEMA', `${commit.slice(0, 8)} is under review in run ${o.id}${o.how === 'commit' ? '' : ` (a commit with the same ${o.how})`}${o.error ? `, whose record cannot be read (${o.error.message})` : `, whose gate is ${gateState(o.r, policy).state}`}: a commit has one unfinished run — continue that one, or supersede it`, { runs: others.slice(0, 10).map((y) => y.id) }); }
+    // nor onto a build that holds a change another run holds open (delta-4 N-1, N-2, N-4): that run reviews it, with
+    // what it found; this run would pass it without being told. The run's own line is not another run.
+    const held = heldAncestor(repo, scan, policy, commit, { exclude: [inp.run], facts: f });
+    if (held) throw heldRefusal(held, commit, `${inp.run} does not move to ${short(commit)}`);
     return updateRun(home, inp.run, (r) => {
       // the new build is examined like the first (delta NEW-2): against the run's base, so the diff holds the original
-      // change and its fix. A trivial run stays trivial only if that diff is still prose and its ancestry has no
-      // unfinished run (delta-3 R-1); every run re-selects roles (the union: a role once needed stays needed).
+      // change and its fix. A trivial run stays trivial only if that diff is still prose (a held build in its ancestry
+      // was refused above: delta-3 R-1, delta-4 N-4); every run re-selects roles (the union: a role once needed stays needed).
       const base = r.change.base ?? r.change.build.commit;
       const anc = spawnSync('git', ['-C', repo, 'merge-base', '--is-ancestor', base, commit]);
       if (anc.status !== 0 || base === commit) throw new StudioError('E_SCHEMA', `${commit.slice(0, 8)} does not descend from the run's base ${String(base).slice(0, 8)}: a fix builds on the change it fixes`);
@@ -232,8 +270,7 @@ export function register(reg) {
       let why = null;
       if (r.trivial) {
         const pr = trivialProblems({ kinds: r.change.kinds ?? ['docs'], risk: r.change.risk }, actual, policy);
-        const up = pr.length ? null : unfinishedAncestor(repo, scan, policy, commit, { exclude: r.id });
-        if (pr.length || up) { r.trivial = false; r.trivial_commit = null; why = pr.length ? `no longer trivial: ${pr[0].detail}` : `no longer trivial: ${up.commit.slice(0, 8)}, an ancestor, has an unfinished run (${up.run})`; } else r.trivial_commit = commit;
+        if (pr.length) { r.trivial = false; r.trivial_commit = null; why = `no longer trivial: ${pr[0].detail}`; } else r.trivial_commit = commit;
       }
       const risk = impliedRisk(r.change.risk ?? 'low', actual, policy, gameDirs(ctx));
       const sel = selectRoles(roleDocs(), { ...r.change, trivial: r.trivial, paths: [...new Set([...(r.change.paths ?? []), ...actual])], risk: risk.risk }, policy);
@@ -297,23 +334,43 @@ export function register(reg) {
     });
   });
 
-  reg.register({ ...common, id: 'team.runs', version: '1.0.0', stateful: false, summary: 'The team runs in the Studio home: each with its commit, gate and whether a later run superseded it; optionally only those of a commit',
+  reg.register({ ...common, id: 'team.runs', version: '1.0.0', stateful: false, summary: 'The team runs in the Studio home: each with its commit, gate, the build it passed on and whether a later run superseded it; of a commit, the state of that build in each run',
     side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ commit: { type: 'string', minLength: 4, maxLength: 64 } }),
     output: { type: 'object', required: ['runs'], properties: { runs: { type: 'array', items: { type: 'object' } } } },
     examples: [{ input: {}, cli: 'gstudio team.runs' }],
   }, (inp, ctx) => {
     const home = homeOf(ctx); const policy = loadPolicy(); const want = inp.commit ? commitOf(ctx, inp.commit) : null;
-    const scan = scanRuns(home);
-    // of a commit: the runs whose builds include it or a commit with the same tree (or, where a record holds it, the same
-    // patch), and every run that cannot be read and may be one of them — never hidden for being unreadable (delta-3 R-2)
-    let how = () => null;
-    if (want) {
-      const facts = commitFacts(repoOf(ctx), [want, ...scan.flatMap((x) => x.commits ?? [])], knownFacts(scan), { patches: false });
-      const me = facts.get(want) ?? {};
-      how = (x) => { if (!x.commits) return 'unknown'; let m = null; for (const c of x.commits) { const f = facts.get(c) ?? {}; if (c === want) return 'commit'; if (me.tree && f.tree === me.tree) m ??= 'tree'; if (me.patch && f.patch === me.patch) m ??= 'patch'; } return m; };
+    const scan = scanRuns(home); const byId = byIdOf(scan);
+    const blocking = new Set((policy.severities ?? []).filter((x) => x.blocks_gate).map((x) => x.id));
+    const row = (x) => {
+      if (x.error) return { run: x.id, error: x.error.message, commits: x.commits };
+      const g = gateState(x.r, policy).state; const succ = successorIn(byId, x);
+      return { run: x.id, task: x.r.task?.title ?? null, commit: x.r.change.build.commit, builds: x.r.builds.map((b) => b.commit), gate: g, passed_on: g === 'pass' ? x.r.change.build.commit : null,
+        superseded_by: succ ? succ.id : null, ...(x.r.superseded_by && !succ ? { superseded_mark: x.r.superseded_by } : {}), supersedes: x.r.supersedes ?? null, integrity: x.r.integrity };
+    };
+    if (!want) return { runs: scan.map(row) };
+    // of a commit: the runs with a build that is it, has its tree, or makes its change (its patch, as team.run.start
+    // matches: delta-4 N-2), and every run that cannot be read and may be one of them — never hidden for being
+    // unreadable (delta-3 R-2). Each says which build matched and that build's own state (delta-4 N-1): a run's gate is
+    // its current build's; an earlier build never passed — it is `fail` where a review of it failed or a blocking defect
+    // was found on it, else `unmet` — and `passed_on` names the build the run did pass on.
+    const f = factsOf(repoOf(ctx), knownFacts(scan)); const all = scan.flatMap((x) => x.commits ?? []);
+    f.trees([want, ...all]); const same = f.samePatch([want], all); const tw = f.tree(want);
+    const how = (c) => (c === want ? 'commit' : tw && f.tree(c) === tw ? 'tree' : same.has(c) ? 'patch' : null);
+    const RANK = { commit: 0, tree: 1, patch: 2 };
+    const out = [];
+    for (const x of scan) {
+      if (!x.commits) { out.push({ ...row(x), matched_by: 'unknown' }); continue; }
+      let best = null;
+      for (const c of x.commits) { const m = how(c); if (m && (!best || RANK[m] < RANK[best.how])) best = { how: m, build: c }; }
+      if (!best) continue;
+      if (x.error) { out.push({ ...row(x), matched_by: best.how, matched_build: best.build }); continue; }
+      const cur = x.r.change.build.commit; const curHow = how(cur);
+      if (curHow === 'commit' || curHow === 'tree') best = { how: curHow, build: cur };   // the same code as the current build: the run's gate is its gate
+      const base = row(x); const current = best.build === cur;
+      const failed = (x.r.reviews ?? []).some((v) => v.commit === best.build && v.verdict === 'fail') || (x.r.defects ?? []).some((d) => d.found_on === best.build && blocking.has(d.severity));
+      out.push({ ...base, matched_by: best.how, matched_build: best.build, build: current ? 'current' : 'earlier', run_gate: base.gate, gate: current ? base.gate : failed ? 'fail' : 'unmet' });
     }
-    const runs = scan.map((x) => ({ ...(x.error ? { run: x.id, error: x.error.message, commits: x.commits } : { run: x.id, task: x.r.task?.title ?? null, commit: x.r.change.build.commit, builds: x.r.builds.map((b) => b.commit), gate: gateState(x.r, policy).state, superseded_by: x.r.superseded_by ?? null, supersedes: x.r.supersedes ?? null, integrity: x.r.integrity }), ...(want ? { matched_by: how(x) } : {}) }))
-      .filter((x) => !want || x.matched_by);
-    return { runs };
+    return { runs: out };
   });
 }

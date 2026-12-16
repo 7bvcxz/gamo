@@ -162,3 +162,21 @@ requirement comes from the roadmap's contract and the history only supports part
   writer's half-done write is completed or ignored explicitly; and a test holds a write half-done while another
   process reads.
 
+
+- **2026-12-16: a verdict belongs to the build it was given on, not to the run that gave it.** Delta-3 let a passed run
+  vouch for every commit it had reviewed: a run failed on F, moved to its fix G and passed there, and then F's docs-only
+  child — which holds F without G — passed as trivial, and `team.runs {commit: F}` said F passed (delta-3 re-review
+  N-1). It was the ordinary fix flow, not an attack. **Rule:** key an acceptance by the build (commit or tree) it was
+  given on; every other build a run touched stays open until a build that holds it and what the run passed with it is in
+  the ancestry; and a view of one commit reports that commit's state, not the run's.
+- **2026-12-16: one definition of "the same change", used by every rule.** `team.run.start` matched a rebase by patch;
+  the ancestry check and `team.runs` matched by commit or tree, so a routine rebase with a docs commit on top passed
+  with no review (N-2). It had been stated as a limit, for cost; the cost was the wrong diff — a patch id for every
+  commit (9.7 s over this repository) where the files each commit changes (0.11 s) rule out almost every pair first, as
+  git's own `--cherry-pick` does. **Rule:** when two checks define the same relation differently, the weaker one is the
+  hole: make it one function; and measure the cheap prefilter before calling a check too expensive.
+- **2026-12-16: a pointer between two records is trusted only when the other end checks and points back.** A run
+  marked `superseded_by` a successor that a killed start never wrote was released by one file forged at that name
+  (N-3); a forged legacy record could also lend a false patch id to a commit another run held. **Rule:** a link counts
+  only when its target is a record the journal saw and names the source in return; facts are read only from records
+  that check.

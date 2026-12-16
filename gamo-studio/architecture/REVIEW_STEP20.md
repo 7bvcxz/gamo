@@ -72,6 +72,27 @@ through the CLI on the commits it named (`step20/delta3/replay.log`):
 | Review mutations R01, R04–R06, R08, R10, R13 | each has a test now (R08 through T-TEAM-CARRY, R10 through T-TEAM-LEGACY) | T-TEAM-GUARDS, T-TEAM-CARRY, T-TEAM-LEGACY |
 | R11, R12 (not caught) | R11 stays shadowed (the journal refuses a copied record before the id check). R12: starts now take the home's start lock; a race the tests cannot lose on demand, but the scan no longer skips a run being written (T-TEAM-JOURNAL's start during a live write) | `step20/DELTA3-FIXES.md` |
 
+## Delta-3 re-review (of `cc509186`): not met — and delta-4
+
+The delta-3 re-review (`step20-delta3/REVIEW.md`, reproduced at the end of this file) found two high findings (the
+condition for "met after non-blocking corrections"), two medium and six lows. The review's reproductions were replayed
+on the corrected tree (`step20/delta4/after-*.log`; before: `before-*.log`):
+
+| Finding | Resolution (delta-4) | Guarded by |
+|---|---|---|
+| N-1 a run that passes on its fix clears the broken commit it started on | a pass vouches for the build it passed on: every build of every run is held except the build its line (the run and the runs that really superseded it) passed on and the builds checked trivial; a held build is covered only when the line's passing build (that commit or its tree) is in the ancestry and descends from it; `team.runs {commit}` gives the commit's own state (`build`, `gate`, `run_gate`, `passed_on`) | T-TEAM-PER-BUILD, T-TEAM-TRIVIAL-ANCESTRY (`ce710f97` → `f75fe585`, `cc84ff05c3`); D4 M01, M02, M08a, M08b, M12, M20 (`step20/DELTA4-FIXES.md`, 22 of 22 caught) |
+| N-2 a rebase or cherry-pick with a docs commit on top passes | held builds are matched in the ancestry by commit, tree and patch, as `team.run.start` matches; `team.runs {commit}` by patch too; patch ids only where file lists collide; facts only from journaled records | T-TEAM-PATCH-ANCESTRY; D4 M04, M11, M13 |
+| N-3 a forged successor releases the failing run | a run is superseded only by a journaled run that names it (`supersedes`/`also_supersedes`), in every scan, in `updateRun` and in the start's "already superseded" | T-TEAM-SUPERSEDE-VALID; D4 M05, M06, M16 |
+| N-4 a run on a descendant starts clean and covers the ancestor | refused: a run is not started on, nor moved onto, a build that holds another line's uncovered build; the refusal names the run to move there (`team.build.update`, which keeps its roles, defects and attempts); only the line's pass covers | T-TEAM-DESCENDANT, T-TEAM-ANCESTRY; D4 M03, M07, M14, M15 |
+| N-5 a delta-2 home costs 8 s per start | the file-list prefilter: 8,422–8,635 ms before, 483–589 ms after, through the CLI on 2,000 runs over 1,059 real commits | T-TEAM-FACTS; D4 M09 |
+| N-6 a stalled writer reported as tampering | a scan rethrows `E_REVISION` | T-TEAM-BUSY; D4 M10 |
+| N-7 negative budgets carried | only non-negative integers are carried | T-TEAM-CARRY-SANE; D4 M17 |
+| N-8 a delta-1 record cannot be repaired | stated in TEAM.md §5 (remove the file; only review homes hold one); not read as legacy | — |
+| N-9 Markdown code reads is trivial | `trivial_never` adds `__tests__/`, `testdata/`, `test-data/`, `e2e/`, `levels/` and prompt files; the doc pages' publication without review is stated | T-TEAM-TRIVIAL-CHECKED; D4 M21 |
+| N-10 `team.select` differs from the start | `team.select` trivial refuses an unattributable record and the commit's own unfinished run, then the held ancestry | T-TEAM-SUPERSEDE-VALID; D4 M18, M19 |
+| Mutations X05, X07, X12 (not caught) | pinned | T-TEAM-PINS |
+| Mutations X03, X04, X13, X14 (not caught) | still not guarded: listed in `step20/DELTA4-FIXES.md` | — |
+
 ---
 
 # Independent review — GAMO Studio Step 20 (#216): AI development team, independent QA roles and orchestration
@@ -1114,3 +1135,325 @@ by their pids; `ps` shows no process under `$R`. Kept as evidence (≈15 MB): th
 was written in `/home/merti/Workspace/gamo-studio-wt`, `/home/merti/Workspace/gamo-studio-s20fix` (its only status line
 is its own untracked `node_modules` link) or the artifacts folder; the main checkout is clean. No commit, push, comment
 or message.
+
+---
+
+# Delta-3 re-review (unedited)
+
+# Delta-3 re-review — GAMO Studio Step 20 (#216), corrections `cc509186` / `bb8c94a2`
+
+- **Reviewer:** an independent re-reviewer (separate context, same model family, launched by the author session). I
+  did not write this work and did not read the author's conversation.
+- **Under review:** the third round of corrections, `cc509186` (branch `s20fix`, parent `ff541526`), reviewed as its
+  cherry-pick `bb8c94a2` on the main line (which also holds Steps 21–24). `git diff cc509186 bb8c94a2` over the team
+  code — `src/features/team/`, `src/core/team.mjs`, `src/core/snapshots.mjs`, `agents/policy.json`, the team tests and
+  TEAM.md — is empty.
+- **Against:** issue #216, the Global contract in #196, `architecture/TEAM.md` (normative), the delta-2 re-review
+  (`step20-delta2/DELTA2.md`, R-1…R-10) and the author's notes (`step20/DELTA3-FIXES.md`, `delta3/`).
+- **How:** my own detached worktree of `bb8c94a2` (`$R/wt`, `R=/home/merti/Workspace/gamo-studio-review/step20-delta3`)
+  with the `node_modules` link; Studio homes under `$R/homes/`; scratch git repositories under `$R/scratch/` for every
+  history the real repository does not have (rebases, merges, same-tree copies); the CLI (`bin/gstudio … --ndjson
+  --no-log`, one process per command, no daemon) for every reproduction on the repository's real commits, and the
+  registry in process (`reg.invoke(id, input, { home, repo })`, the entry point the author's unit tests use) for the
+  scratch repositories. The unit suite, the team integration file, 14 mutations of my own.
+- **Machine:** load 9.4–27 throughout (each log has it; the peak was during the mutation runs), swap full (8191/8191 MB), 14.5–14.8 GB available, `/` 57 %
+  used (191 GB free). Only the races and the timings depend on load.
+
+## Verdict: **not met**
+
+Most of what delta-2 named is closed, and closed well, through the CLI: the NEW-3 commits are refused (R-1 as
+reproduced), same-tree and same-patch copies, edited, moved-away and unattributable records (R-2), the journal races
+and torn lines — 0 false refusals in 36 reads and 18 starts against a 30,000-line journal, and 30 writers killed at
+random with every read and every start still right (R-3), the pinned integration file (R-4, 6/6), the scale at 2,000
+runs in delta-3's own format (R-5, 0.23–0.31 s), legacy records (R-6), carried roles and budgets (R-7), the
+never-trivial names (R-8), the documents (R-9) and inert decisions (R-10). The unit suite is 224/224 and the team
+integration file 6/6 at `bb8c94a2`.
+
+It is still **not met**, because the R-1 class — the author gets `pass` with no review for a build that holds a
+change whose run failed — has two more routes, both reached without touching a record:
+
+1. **N-1 (high)** — a run that passes on its fix clears the broken commit it started on. On the review's own commits:
+   `ce710f97` fails with blocker B1; its run moves to a later build `f75fe585`, where B1 is verified and every role
+   passes; then a trivial run of `cc84ff05c3` — `ce710f97`'s docs-only child, which holds `ce710f97`'s change and not
+   the later build — passes with no role, and `team.runs {commit: ce710f97}` reports `ce710f97` as `pass`. This is the
+   ordinary fix flow (`team.build.update`, verify, pass), not an attack.
+2. **N-2 (high, stated by the author as a limit)** — a rebase or cherry-pick of the failing commit, with its docs commit
+   on top, passes trivially: the ancestry rule matches by commit id and tree, not by patch, while `team.run.start` of
+   the rebased copy itself is refused "a commit with the same patch". Rebasing a branch onto a moved main before it is
+   merged is routine. TEAM.md:64 says "matched by commit or by tree", which describes the hole; it does not close it.
+
+And two medium ones in the same family: **N-3** a forged file named after the successor of a supersede that failed
+after marking (no journal edit) releases the failing run — its commit then starts clean and its docs child passes,
+against TEAM.md:148 and :180; **N-4** a run started on a descendant (no supersede, no `build.update`) is selected from
+its own small diff, never sees the ancestor's blocker or roles, and its pass then "covers" the failing ancestor.
+
+What would make it `met after listed non-blocking corrections`: N-1 and N-2 closed with tests that fail without the
+fix. For N-1, a passed run vouches for the build it passed, not for its earlier builds: those stay open (or count only
+when covered) in `unfinishedAncestor`, and `team.runs {commit}` says on which build the run passed. For N-2, the
+ancestry rule (and `team.runs {commit}`) match the same patch the way `team.run.start` does — the open runs' patches are
+already recorded in their build entries, so only the ancestry not covered by a passed build needs patch ids. N-3 and
+N-4 can be listed if not fixed; the lows can be listed.
+
+## R-1 … R-10, one line each
+
+| Finding | Status | Evidence |
+|---|---|---|
+| R-1 (high) trivial child of a failing commit passes | **partly fixed** | As reproduced, closed through the CLI: `ce710f97` fails → trivial `cc84ff05c3` `E_SCHEMA` "…has an unfinished run (team-…) and no passed review of a later build covers it"; `team.select` the same; `783955cf` → `9bdcd79db4` `E_SCHEMA` (`replay.log`, homes `r1-new3`, `r1-h1f`). Also refused (scratch `c5-tree-merge`): a docs child of a same-tree copy of F under another parent, a docs child of a true merge of F, a merge of a docs branch into F (first-parent diff docs only). Open: N-1, N-2 (and N-3, N-4). |
+| R-2 (medium) "never starts clean" keyed on id and readable records | **fixed for every named route; N-3 reopens it with one forged file** | Same tree: `b7e3b6e5` → "already reviews b7e3b6e5 (a commit with the same tree)"; supersede across it carries B1. One-field edit → gate `E_CHECK_FAILED`, start refused, `team.runs {commit}` lists R1 with its error; record moved away → the same ("the journal has its revision 3"). `build.update` onto `71349d08` and onto `b7e3b6e5` refused (homes `r2-*`). Rebased copy (scratch): `run.start` and `build.update` refused "same patch" (`c1-rebase`, `c7-buildupdate`). Concurrent `build.update` vs `run.start` (`race-bu.mjs`, 6 trials): one unfinished run each time, both ok 0/6 (delta-2: 4/6). Residual: N-3; after N-1's pass the broken commit starts clean with `carried: []` (`c2-fixpass`). |
+| R-3 (medium) journal not atomic with the record | **fixed** | `jrace.mjs` (the author's filler ids `filler-…`), 30,000 lines, 6 trials, load 13.7–19: gate 36/36 ok, starts refused 18/18, packets 36/36, one run (`jrace30k.log`). `killrace.mjs`: 30 `team.packet` writers SIGKILLed at random moments (18 before they exited) and one torn append by hand midway: gate 30/30 ok (revisions 2→13), starts refused 30/30, one run, no `.tmp-`/`.lock` left, the torn line the only unparsable one (`killrace.log`). A writer stopped (SIGSTOP) between its journal line and its rename: gate waits and says `E_REVISION`, then reads revision 2 after SIGCONT — never "tampered" (`stall.log`). Residual: N-6 (run.start's wording in that state). |
+| R-4 (medium) T-TEAM-FLOW depended on HEAD | **fixed** | `tests/integration/team20.test.mjs` pins `b7e3b6e5`, `753fbae2`, `4ef37b16`, `cc84ff05c3`, `d84daacf`; 6/6 at `bb8c94a2` — the main line with Steps 21–24 on top, not the commit the pins were chosen at (`int-team20.log`, 05:07–05:09, load 12.3–14.4). |
+| R-5 (medium) O(runs × journal) | **fixed for delta-3's own format; slow for a delta-2 home (N-5)** | 2,000 runs over **1,067 distinct real commits** (the test and the author's bench use one commit for all 2,000), 20,000 journal lines, `scripts/bench3.sh`, handler `wall_ms`: `run.start` 228–306 ms, `team.select` 239–280 ms, `team.runs` 123–158 ms, `team.runs {commit}` 130–166 ms, `team.gate` 16–21 ms; the whole process 1.1–1.5 s (`perf.log`, load 11–13). The claimed 0.3 s holds. A home of delta-2 records: `run.start` 8.0–8.1 s (N-5). |
+| R-6 (low) unchecksummed records read as legacy and stamped | **fixed** | Forged legacy trivial record → gate `unmet` ("an unverified legacy record…"), `team.packet` on it `E_CHECK_FAILED` and not stamped, it holds `753fbae2` in `team.runs` (`r6-legacy`). Unit T-TEAM-LEGACY covers a revision without checksum. Residual: N-3 (a forged legacy record releases another run), N-7 (budgets carried from one). |
+| R-7 (low) supersede resets budget and roles | **fixed** | `9990d570` clock/save/high → 6 roles; regression-qa 3 attempts, 4th refused; superseded declaring code/low → all 7 roles kept, `carried_attempts {regression-qa: 3, time-qa: 1}`, regression-qa refused on the new run, T1 carried; trivial supersede of `9bdcd79db4`'s failed verdict refused (`r7-budget`, `r7-sup`). Residual: N-4 (start on a child instead of superseding bypasses all of it); a second supersede is untested (my X07 survives). |
+| R-8 (low) instruction files and data read by tests trivial | **fixed for every name; the class remains (N-9)** | `trivpaths.mjs`: every delta-2 name refused (`GOAL.md` ×3, `CLAUDE.local.md`, `AGENTS.override.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `Agents.md`, `CREDITS.md`), also `readme.MD`, `Tests/x.md` (`trivpaths.log`). |
+| R-9 (low) doc page and test list lag | **fixed** | `doc/11-team.md` rewritten (no `*.txt`; ancestry "커밋 또는 같은 트리로 비교"; same tree/patch; no forgiving command); TESTS.md has T-TEAM-SUPERSEDE and the eight new rows; Progress corrects "integration 4/4". |
+| R-10 (low) inert decisions recorded | **fixed** | A third `extra_attempt` → `E_SCHEMA` "…another grant would change nothing"; `reject_defect` after `uphold_defect` → `E_SCHEMA` "…was upheld (esc-3)" (`r7-budget`). |
+
+The observation on the delta-2 lock change (`snapshots.mjs`): now tested (T-LOCK-UNPARSABLE) and its comment corrected.
+
+## New findings
+
+### N-1 (high) — a run that passes on its fix clears the broken commit it started on: the broken commit's docs-only child passes with no review, and `team.runs` reports the broken commit as `pass`
+
+- **Where:** `gamo-studio/src/features/team/store.mjs:280-283` (`unfinishedAncestor`: `open` takes every commit of
+  *unfinished* runs; of a passed run only the current build is a cover, and its earlier builds are neither open nor
+  covered — so they count as accepted); `:205` (`isUnfinished` is per run, not per build);
+  `src/features/team/commands.mjs:315` (`team.runs` gives every commit of a run's `builds` that run's gate).
+- **Reproduction, through the CLI on the review's own commits** (`scripts/c2cli.mjs`, home `homes/c2-cli`,
+  `c2cli.log`; `ce710f97` → its docs-only child `cc84ff05c3` → `f75fe585` on the first-parent line):
+  ```
+  team.run.start {commit: ce710f97, kinds: [code]}                 → R1 team-20261216t052013-112267 (functional, gameplay, regression QA)
+  functional-qa fail, B1 (blocker) on ce710f97                     → gate fail
+  team.build.update R1 → f75fe585                                  → ok
+  B1 fixed (author, f75fe585); B1 verified by functional-qa-rev on f75fe585 with its assignment
+  functional-qa, gameplay-qa, regression-qa pass on f75fe585       → R1 gate pass
+  team.run.start {commit: cc84ff05c3, kinds: [docs], trivial: true} → team-20261216t052032-0815de  trivial: true, gate: pass, roles: []
+  team.runs {commit: ce710f97}                                     → [R1: pass, matched_by commit]
+  ```
+  (`f75fe585` is a later build, not a real fix of anything: the replay plays the fix flow on commits the repository
+  has. The rule it shows does not depend on what the later build contains.) The same in a scratch repository with a
+  real fix (`ancestry.mjs` C2, home `c2-fixpass`): F breaks `src/a.gd`, G
+  fixes it, R1 moves to G and passes; a docs commit on F → `trivial: true, gate: pass`; `team.run.start F` → a clean
+  run, `carried: []`.
+- **Expected:** TEAM.md:62 — "a trivial pass … says the commit's own change needed no independent role, never that its
+  parent was reviewed: a parent needs its own pass". `ce710f97` has no pass of its own: it failed, and R1's pass is
+  `f75fe585`'s (`gateState` counts only reviews of the commit under review). So the trivial run is refused (the build
+  holds B1's change unfixed), and `team.runs {commit: ce710f97}` says R1 passed on `f75fe585`, not that `ce710f97`
+  passed. A passed run's earlier builds should stay open unless a passed build covers them.
+- **Actual:** pass with no review for a build that holds a change found broken; the tool's own per-commit view says
+  the broken commit passed, so someone checking "does the parent have its own pass" is told yes. No test moves a run
+  to a fix and then starts a trivial run on the broken commit's child; my mutation X02 (every build of a passed run
+  covers, the permissive direction) is not caught either.
+
+### N-2 (high; stated by the author as a limit) — a rebase or cherry-pick of the failing commit, with its docs commit on top, passes trivially
+
+- **Where:** `store.mjs:287-291` (`unfinishedAncestor`: ancestors matched by `open.has(h) || openTrees.has(t)` — id
+  or tree, never patch); `commands.mjs:311` (`team.runs {commit}` computes facts with `patches: false`, so a copy no
+  record names never matches by patch). Stated: `DELTA3-FIXES.md` "Patch matching is limited"; TEAM.md:64.
+- **Reproduction** (scratch, `ancestry.mjs` C1, home `c1-rebase`, `ancestry.log`): B; F changes `src/a.gd` → R1,
+  functional-qa fail B1. On a branch from B, B2 changes `src/b.gd` (main moved on); `git cherry-pick F` → F1 (same
+  patch, another tree); D1 = F1 + `notes/n1.md`:
+  ```
+  trivial team.run.start D1                 → trivial: true, gate: pass
+  team.select trivial D1                    → trivial: true
+  team.runs {commit: F1}                    → []
+  team.run.start F1                         → E_SCHEMA "run … already reviews afd144e5 (a commit with the same patch) and its gate is fail"
+  trivial team.run.start D0 (docs on F)     → E_SCHEMA "…an ancestor … has an unfinished run" (the unrebased branch)
+  git rebase --onto B2 B rb  (F + docs)     → D2;  trivial team.run.start D2 → trivial: true, gate: pass
+  ```
+- **Expected:** the same change is the same change in every rule. `team.run.start` already calls F1 "a commit with the
+  same patch" as F and refuses it; the ancestry rule and `team.runs {commit}` should agree. This is the delta-2
+  minimum ("refused while its first parent has a run whose gate is not pass") read with delta-3's own definition of a
+  run's commit. The cost argument does not need the whole history: the open runs' patches are recorded in their build
+  entries, and only ancestors not reachable from a passed cover need patch ids (or `git cherry`/`--cherry-mark`
+  against the open commits).
+- **Actual:** a routine rebase of a branch whose first commit failed, with a docs commit on top, gives `pass` with no
+  review; the per-commit view shows the rebased copy with no run at all.
+
+### N-3 (medium) — a file named after the successor of a supersede that failed after marking releases the failing run (no journal edit)
+
+- **Where:** `store.mjs:205` (`isUnfinished`: superseded when `ids.has(superseded_by)`), `:190-191` (`ids` holds any
+  file in `runs/` whose name looks like a run id, readable or not, journaled or not), `commands.mjs:135-136` then
+  `:156` (the old runs are marked, then the new record is written: a failure in between leaves `superseded_by` naming
+  a run that does not exist — by design, TEAM.md:148).
+- **Reproduction** (in process, `forge.mjs` C4, home `c4-successor`, `forge.log`): R1 on F, functional-qa fail B1. A
+  forged legacy record L of F (a file; TEAM.md:180 "can only hold its commit") and an empty `L.json.lock` (a "writer
+  between open and write", waited for 2 s). `team.run.start F supersedes R1` → `E_REVISION` after 2,066 ms — R1 was
+  already marked `superseded_by: team-20261216t051128-365e17`, which was never written. L and its lock removed (never
+  journaled, nothing records them). At this point R1 still holds F as TEAM.md:148 says: trivial on a docs child →
+  refused. Then one file, `runs/team-20261216t051128-365e17.json`, a legacy-shaped record of an unrelated commit Z:
+  ```
+  trivial team.run.start D (docs child of F) → trivial: true, gate: pass
+  team.runs {commit: F}                      → [R1: fail, superseded_by team-20261216t051128-365e17]
+  team.run.start F                           → a clean run, carried: []
+  ```
+  The same with a start killed after marking instead of the lock (C4b, home `c4b-kill`, the author's own way of
+  simulating it). With garbage at that name instead, `team.run.start` refuses everything (unattributable), but
+  `team.select` says `trivial: true` (N-10).
+- **Expected:** TEAM.md:148 "the marked run still counts as unfinished"; :180 "A forged legacy record can only hold its
+  commit, never pass it"; §5 names only "someone who rewrites the journal as well" as out of reach. A run should count
+  as superseded only by a successor the journal saw, whose record names it (`supersedes`/`also_supersedes`) and is
+  readable — or a start should write its own record before marking the others.
+- **Actual:** two files (the forged L with its lock, then the forged successor) — or a killed start and one file — free
+  a failing commit: a clean run and a trivial pass for its child. Same class as delta-2's I6 (medium).
+
+### N-4 (medium) — a run on a descendant (no supersede, no `build.update`) starts clean, is selected from its own diff, and its pass covers the failing ancestor
+
+- **Where:** `commands.mjs:104-158` (a non-trivial `team.run.start` never looks at the commit's ancestry; `examine`
+  measures from the first parent, `:47`); `store.mjs:283`, `:294` (any passed non-trivial run of a descendant covers
+  every ancestor).
+- **Reproduction** (in process, `ancestry.mjs` C3, home `c3-descendant`): R1 on F declared clock/save/high → 6 roles;
+  time-qa fail T1. F2 = F + one line in `src/util.gd`; `team.run.start F2` declared code/low, no `supersedes` → ok,
+  roles functional, gameplay, regression QA, `carried: []`; the three pass on F2 → R2 `pass`; D = F2 + notes → trivial
+  `pass`. R1 stays `fail` with T1 open; time-qa, save-qa, performance-qa and the technical director never saw F2.
+- **Expected:** what delta-3 made true for a supersede (R-7: roles, attempts, grants and open defects carried) holds for
+  the build that contains the change. Either a run of a commit whose ancestry holds an unfinished run is measured from
+  before that change (its base) and carries it, or it is refused in favour of `build.update`/`supersedes`; at the least
+  a cover is a run whose reviewed diff (base..build) contains the ancestor.
+- **Actual:** the carry rules and the ancestry rule are both bypassed by putting one small code commit on top.
+  (QA does review F2, so this is not a pass with no review; it is a pass by the roles the author's last diff selects,
+  none of them told of T1.)
+
+### N-5 (low) — a home written by delta-2 costs 8 s per `team.run.start`, under the home's start lock
+
+- **Where:** `store.mjs:215-232` (`commitFacts`: tree and patch from the build entries, else `git diff-tree -p | git
+  patch-id` for every unfinished run's commits, on every start), `:235-238` (`knownFacts` only from build entries that
+  hold a tree); `commands.mjs:109` (all of it under `withStartLock`).
+- **Measured** (`bench3.sh`, 2,000 runs over 1,067 distinct real commits, all unfinished, delta-2 records — no tree or
+  patch in `builds`, no `commits` in journal lines; `perf.log`, load 11.9–13.4): `team.run.start` 8,032 / 8,104 /
+  8,123 ms each; `team.select`, `team.runs`, `team.gate` 287 / 132 / 16 ms. With a start in flight, a second
+  `team.run.start` → `E_REVISION` after 2,157 ms (`perf-concurrent.log`). Nothing writes the facts back, so every start
+  pays it again. Within the 20 s timeout; the T-TEAM-SCALE test and the author's bench use one commit for all 2,000
+  runs, so they never exercise it. Fix: cache facts per home (by commit) or write them into the run on first need.
+
+### N-6 (low) — a live writer stalled for more than 2 s makes `team.run.start` call its run "changed or removed outside team.*"
+
+- **Reproduction** (`stall.mjs`, `stall.log`; the home was removed afterwards): a `team.packet` stopped with SIGSTOP once R1's journal
+  shows revision 2 and the record revision 1. `team.gate` R1 → `E_REVISION … try again` (right). `team.run.start` of
+  R1's commit → `E_CHECK_FAILED run … cannot be read (… is being written by another process …; try again): a commit
+  whose run was changed or removed outside team.* gets no new run until that record is restored`. After SIGCONT the
+  gate reads revision 2.
+- **Where:** `store.mjs:193` (`scanRuns` keeps any read error as an error entry), `commands.mjs:114-115`.
+- **Expected:** a busy lock is `E_REVISION` ("try again"), as TEAM.md §5 says; the tamper wording only for a record that
+  does not check. On this swapping host a 2 s stall is ordinary.
+
+### N-7 (low) — budgets carried from a forged legacy record are not checked
+
+`forge.mjs` C9 (home `c9-budget`): a forged legacy record of H with `carried_attempts {functional-qa: -50}`;
+`team.run.start H supersedes` it → the new run's `carried_attempts` is `{functional-qa: -50}`; 8 of 8 functional-qa
+reviews accepted (budget 3). `commands.mjs:144-149` adds whatever the old record holds. Expected: non-negative integers,
+or nothing carried from a record that never passes.
+
+### N-8 (low) — a delta-1 record can be neither read, superseded nor repaired
+
+`14451eec` (on the main line until `77584824`) wrote records with a checksum and a revision and no journal.
+Under delta-3 such a record is "a checksum the journal never saw" (`store.mjs:102`): it blocks its commit, `supersedes`
+it is refused (`commands.mjs:114-118`), and the repair TEAM.md offers — "restore the record to the revision the journal
+names" — has no revision to restore to; deleting the file is the only way out (`forge-c9c11.log` C11, a record of the
+delta-1 review home `step20-delta/home-m2` pointed at a scratch commit). Only review homes hold such records today.
+Delta-2 refused them the same way, so this is not new in delta-3; it is new that TEAM.md now promises a repair. State
+it, or read them as legacy.
+
+### N-9 (low) — R-8's class remains: Markdown that code reads as data outside the listed folders is trivial
+
+`trivpaths.log`: trivial — `gamo-studio/doc/11-team.md` and `qa-docs/01-overview.md` (parsed by
+`web/scripts/doc-groups.mjs`: front matter with `source:`, `generate:`, `order:`, `id:`; links and anchors checked,
+problems fail the site build; `web/scripts/test/doc-groups.test.mjs` builds the real manifest; the pages are
+published), `e2e/cases.md`, `src/__tests__/x.md`, `testdata/x.md`, `game/prompt.md`, `tools/sprite/system_prompt.md`,
+`game/levels/level1.md`. The policy note keeps the doc pages trivial on purpose; the published-site consequence
+(public text without review) is not stated there.
+
+### N-10 (low) — `team.select` with `trivial` answers differently from `team.run.start`
+
+`commands.mjs:91`: it checks the ancestry but not `refuseUnattributed` nor the commit's own unfinished run. With an
+unattributable record in the home it says `trivial: true, roles: []` while `team.run.start` of the same input refuses
+every start (`forge.log` C4b).
+
+## Attacks that held
+
+- **Merges** (`c5-tree-merge`): a docs child of a same-tree copy of F under another parent → refused (tree); a true
+  merge of F → not trivial (code in its first-parent diff); a docs child of that merge → refused (F in the merged
+  ancestry); a merge of a docs branch into F (first-parent diff docs only) → refused.
+- **`team.build.update`** (`c7-buildupdate`): a trivial run moved onto a docs child of a failing F loses trivial
+  (functional and regression QA added, unmet); another unfinished run moved onto a rebased copy of F → refused (patch).
+- **Locks and writers:** 30 SIGKILLed writers, a torn append, a stalled writer (above); concurrent `build.update` and
+  `run.start` (6/6 one run); an empty lock waited for 2 s then `E_REVISION`.
+- **Crafted records** other than N-3/N-7: an edited, moved-away or garbage record blocks (its
+  commit, or every start when nothing attributes it); a forged legacy record never passes and is never stamped.
+
+## My mutations
+
+Each alone in `$R/wt` (anchor matched exactly once), restored with `git checkout` after each; at the end `git status`
+was clean and `git diff --stat bb8c94a2` empty. Runner `scripts/runmut.sh`, list `scripts/mutations.json`, logs
+`mut/`, summaries `mutations-unit.log`, `mutations-int.log`. Unit = `team20` + `team20d3`; the team integration file
+only when the unit files did not catch it. The author's own M01–M31 were not repeated.
+
+Run 05:21–05:51, load 12–27 (each line of the summaries has it).
+
+| # | Rule broken (file) | Caught by |
+|---|---|---|
+| X01 | ancestry matched by commit id only, not tree (`store.mjs:291`) | unit T-TEAM-ANCESTRY |
+| X02 | every build of a passed run covers its ancestors, not only the build it passed (`store.mjs:283`) — the permissive side of N-1 | **not caught** |
+| X03 | `writeRun` without the fence before the journal line (`store.mjs:152`) — TEAM.md:182's "refused at the lock's fence before its journal line" | **not caught** |
+| X04 | the journal index kept across a replaced journal (inode ignored, `store.mjs:42`) — only the in-process (daemon) cache | **not caught** |
+| X05 | `team.build.update` ignores a record nobody can attribute (`commands.mjs:219`) — TEAM.md §5 "blocks every start and every `team.build.update`" | **not caught** |
+| X06 | `team.run.start` does not name an unreadable run of the commit (`commands.mjs:115`) | unit T-TEAM-SAME-CHANGE |
+| X07 | attempts carried only one supersede deep (`commands.mjs:147`) — a second supersede resets them | **not caught** |
+| X08 | the grant cap ignores carried grants (`commands.mjs:288`) | unit T-TEAM-CARRY |
+| X09 | `build.update` keeps trivial whatever the new ancestry (`commands.mjs:235`) | unit T-TEAM-ANCESTRY |
+| X10 | `team.select` trivial skips the ancestry (`commands.mjs:91`) | unit T-TEAM-ANCESTRY |
+| X11 | a damaged record's own commits not used, only the journal's (`store.mjs:195`) | integration T-TEAM-TRIVIAL-ROLES |
+| X12 | supersede across a rebase (same patch) refused — tree or id only (`commands.mjs:123`) — TEAM.md:145 "the same tree or patch" | **not caught** |
+| X13 | journal lines written without `commits` (delta-2's format, `store.mjs:153`) — masked: a deleted record then blocks every start instead of its commits, and the tests accept either | **not caught** |
+| X14 | `team.build.update` without the home's start lock (`commands.mjs:218`) | **not caught** (a race; like delta-2's R12 it cannot be lost on demand) |
+
+Caught 6 of 14. The rules the delta-2 report and the author named are guarded (X01, X06, X08–X11; the author's M01–M31
+log says the same of its own list). Not guarded: the per-build meaning of a pass (X02, N-1), the fence the
+documentation relies on (X03), `build.update`'s fail-closed check (X05), a second supersede (X07), supersede by patch
+(X12), the attribution the journal now carries (X13), and the in-process index cache (X04).
+
+## Commands run
+
+`R=/home/merti/Workspace/gamo-studio-review/step20-delta3`, `W=$R/wt/gamo-studio`. Author in every attack
+`{"kind":"agent","id":"builder-x","context":"ctx-builder-x"}`; reviewers `<role>-rev` with their own contexts.
+`GAMO_STUDIO_TEST_TMP=$R/tmp` for every test run.
+
+**Setup and reading**
+- `free -m; df -h /; uptime` → swap 8191/8191 MB, 14.5 GB available, `/` 57 % (191 GB free), load 14.2.
+- `git -C /home/merti/Workspace/gamo-studio-wt worktree add --detach $R/wt bb8c94a2`; `ln -s …/gamo-studio-wt/gamo-studio/node_modules $W/node_modules`.
+- `git diff --stat cc509186 bb8c94a2 -- <team code, tests, TEAM.md>` → empty; `git diff --stat ff541526 cc509186`.
+- `gh issue view 216` and `196 --repo 7bvcxz/gamo` (`issue216.txt`, `issue196.txt`); TEAM.md; `store.mjs`,
+  `commands.mjs`, `core/team.mjs`, `policy.json`, `snapshots.mjs` (`withLock`), `team20d3.test.mjs`; DELTA2.md;
+  DELTA3-FIXES.md and the author's `delta3/scripts`.
+
+**Tests**
+- Unit: `cd $W && GAMO_STUDIO_TEST_TMP=$R/tmp npm test` (05:03–05:05, load 13.5–16.8) → `tests 224, pass 224, fail 0`;
+  team20 6/6, team20d3 8/8, T-LOCK-UNPARSABLE pass (`unit.log`).
+- Team integration: `GAMO_STUDIO_TEST_TMP=$R/tmp node --test --test-concurrency=1 --test-reporter=spec tests/integration/team20.test.mjs`
+  (05:07–05:09, load 12.3–14.4) → `tests 6, pass 6, fail 0` (`int-team20.log`). The full integration suite was not run.
+
+**Attacks** (scripts in `$R/scripts/`, homes in `$R/homes/`, scratch repositories in `$R/scratch/`)
+- `node scripts/ancestry.mjs` (`ancestry.log`): C1 rebase/cherry-pick (N-2), C2 fix-pass (N-1), C3 descendant (N-4),
+  C5 tree and merges, C7 `build.update`.
+- `node scripts/forge.mjs` (`forge.log`), `ONLY=C9,C11 node scripts/forge.mjs` (`forge-c9c11.log`): C4/C4b forged
+  successor (N-3), C9 budgets (N-7), C11 delta-1 record (N-8).
+- `node scripts/c2cli.mjs` (`c2cli.log`): N-1 through the CLI on `ce710f97`, `cc84ff05c3`, `f75fe585`.
+- `node scripts/replay.mjs` (`replay.log`): delta-2's R-1, R-2, R-6, R-7, R-10 through the CLI on its commits.
+- `node scripts/jrace.mjs $R/homes/jr30k 30000 6` (`jrace30k.log`), `node scripts/race-bu.mjs $R/homes/racebu 6`
+  (`race-bu.log`) — the author's scripts pointed at this worktree; `node scripts/killrace.mjs $R/homes/killrace 30`
+  (`killrace.log`); `node scripts/stall.mjs` (`stall.log`).
+- `bash scripts/bench3.sh <home> 2000 d3 0 | d2 0 | d3 0.9` with `scripts/synth3.mjs` (`perf.log`); two starts at once
+  in the delta-2 home (`perf-concurrent.log`).
+- `node scripts/trivpaths.mjs <paths>` (`trivpaths.log`); `git grep` for code that reads `.md` files.
+- Mutations: `NOINT=1 bash scripts/runmut.sh`, then `ONLY=… bash scripts/runmut.sh`.
+
+**Clean-up:** `git -C /home/merti/Workspace/gamo-studio-wt worktree remove --force $R/wt` and `worktree prune` (`worktree
+list` no longer shows it; before removal `git status` in it was clean and `git diff --stat bb8c94a2` empty); `rm -rf`
+of `$R/tmp` and the temporary homes (`perf-d2`, `perf-d3`, `perf-d3p` — 2,000 synthetic runs each —, `jr30k`,
+`killrace`, `racebu-*`, `stall`). Every process I started (CLI children, the SIGSTOPped writer, which I resumed with
+SIGCONT and which then exited) has ended; `ps` shows nothing under `$R`. Kept as evidence (4.2 MB): the scripts, the
+logs, `mut/`, the small attack homes in `$R/homes/` (`c*`, `r*`) and their scratch repositories in `$R/scratch/`, and
+`perf-facts.json` (the 1,067 commits' trees and patch ids, a cache of `synth3.mjs`). Nothing was written in
+`/home/merti/Workspace/gamo-studio-wt` (its three modified files under `src/core` and `src/editor` are another
+session's, not touched here), `/home/merti/Workspace/gamo-studio-s20fix` (its only status line is its own untracked
+`node_modules` link) or the artifacts folder; the main checkout is clean. No commit, push, comment or message.

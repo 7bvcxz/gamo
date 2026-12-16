@@ -15,7 +15,7 @@ passed. Commands: `COMMANDS.md` (`team.*`). Contracts: `agents/roles/*.json` (`c
 | Policy | `gamo-studio/agents/policy.json` | severities and which block a gate, risk levels and what counts as trivial, the gate rule, conflict and escalation, budgets, the identity label |
 | Core | `src/core/team.mjs` | pure functions: load and check contracts, select roles, build packets, check reviews and defect updates, decide the gate |
 | Commands | `src/features/team/commands.mjs` | `team.roles`, `team.select`, `team.run.start`, `team.packet`, `team.review.record`, `team.build.update`, `team.defect.update`, `team.gate`, `team.escalate`, `team.runs` |
-| Run store | `src/features/team/store.mjs` | reading and writing records against the journal, the scan of every run, what a commit is (tree, patch), the ancestry of a trivial change |
+| Run store | `src/features/team/store.mjs` | reading and writing records against the journal, the scan of every run, what a commit is (tree, files, patch), which builds each run holds open and the ancestry of a commit |
 | Run records | `<Studio home>/team/runs/<run>.json`, `<Studio home>/team/journal.jsonl` | the task, the commit under review, the author, the selected roles, each packet's assignment, every review and defect with its history; the journal of every write |
 
 ## 2. The roles
@@ -57,18 +57,22 @@ high.
   files by name (`AGENTS*`, `CLAUDE*`, `GEMINI*`, `GOAL*`, `SKILL*`, `*instructions*`, `*rules*`); anything in a
   dot-folder (`.claude/`, `.github/`, `.cursor/`); **every README** (some define rules, and nothing tells them apart);
   test lists, checklists, workflows and decision memos; credits and licences; and any `.md` under a folder whose files
-  code reads as data (`assets/`, `tests/`, `fixtures/`, `data/`, `templates/`, `prompts/`, `skills/`, `agents/`).
+  code reads as data (`assets/`, `tests/`, `__tests__/`, `testdata/`, `e2e/`, `fixtures/`, `data/`, `templates/`,
+  `prompts/`, `skills/`, `agents/`, `levels/`) or named as a prompt (delta-4 N-9). The published doc pages
+  (`gamo-studio/doc/`, `qa-docs/`) stay trivial on purpose: a trivial change to one is published without review, and the
+  site build checks only their front matter, links and anchors.
 - **A trivial pass vouches only for its own diff** (delta-3 R-1). It says the commit's own change needed no
   independent role, never that its parent was reviewed: a parent needs its own pass. So a trivial run is **refused
-  while an ancestor of its commit has an unfinished run** — the first parent or any earlier one, merged branches
-  included, matched by commit or by tree — unless a passed review of a later build covers it (an ancestor of a commit
-  whose non-trivial run passed). A trivial pass covers nothing. `team.select` with a commit says the same. A trivial run
-  moved by `team.build.update` onto such a build loses trivial and gets its roles.
+  while its commit or an ancestor holds a build another run holds open** — the first parent or any earlier one, merged
+  branches included. What a run holds and what covers it is in §5 ("Which builds a run holds open"). A trivial pass
+  covers nothing. `team.select` with a commit gives the same answer as `team.run.start`: a record nobody can attribute,
+  the commit's own unfinished run, and a held build in its ancestry each refuse it (delta-4 N-10).
 - **A `base`** (to measure a change of several commits) must be an earlier commit of the change: never the commit
   itself or a later one.
 - **A new build is examined like the first** (`team.build.update`, delta-2 NEW-2): the diff from the run's base to the
-  new commit. A trivial run whose new diff is not prose, or whose new ancestry holds an unfinished run, loses trivial;
-  every run re-selects, and a role once needed stays needed. Trivial passes only for the commit it was checked on.
+  new commit. A trivial run whose new diff is not prose loses trivial; every run re-selects, and a role once needed
+  stays needed. Trivial passes only for the commit it was checked on. A move onto a build that holds another run's open
+  change is refused (§5, delta-4 N-4).
 - **Any other change** takes functional QA and regression QA (`always`). It also takes the roles whose paths globs it
   touches, whose kinds it is (code, data, art, animation, audio, clock, save, physics, ui, build, release, balance,
   performance), and whose risk threshold it reaches.
@@ -132,11 +136,15 @@ A decision that could never take effect is refused, not recorded (delta-3 R-10):
 decision about an upheld defect. Once a role's grants are spent, the budget refusal says its last verdict stands.
 
 **A commit with an unfinished run never starts clean** (review M-3, delta-3 R-2). Unfinished means a gate that is not
-pass, on a run not superseded — or a run whose record cannot be read. The rule holds for:
+pass, on a run not superseded — or a run whose record cannot be read. A run is superseded only by a successor that
+really did it (delta-4 N-3): its record reads, checks against the journal, and names the run in `supersedes` or
+`also_supersedes`. A mark whose successor was never written (a start that died after marking), or whose "successor" is
+a file nobody journaled (a forged or legacy-shaped record at that name), supersedes nothing. The rule holds for:
 - the same commit, a commit with the **same tree** (an amend, a no-op rebase) and a commit with the **same patch** (a
   rebase onto a moved base, a cherry-pick: `git patch-id --stable`);
 - a run whose record was changed, damaged or removed outside `team.*`: it blocks the commits the journal says it
-  reviews (and those the damaged record still names), and `team.runs {commit}` lists it with its error. A record that
+  reviews (and those the damaged record still names) and every build that holds them (below), and `team.runs {commit}`
+  lists it with its error. A record that
   nothing attributes (not JSON, never journaled) blocks every start and every `team.build.update` in the home. There is
   no command that forgives one: the repair is to restore the record to the revision the journal names;
 - `team.build.update`, which refuses to move a run onto a commit another unfinished run reviews.
@@ -144,12 +152,36 @@ pass, on a run not superseded — or a run whose record cannot be read. The rule
 The new run continues the old one (`team.build.update`) or names the run it `supersedes`: a run of the same change (its
 commit, or one with the same tree or patch), not superseded already. Superseding takes over every unfinished run of the
 change; each is marked, and their unresolved defects, their **roles**, and the **attempts and grants** their roles used
-come along (delta-3 R-7): a new run does not reset a budget. A superseded run takes no more records. A run that
-supersedes a reviewed or failing run is never trivial. If a start dies after marking, before its own record exists, the
-marked run still counts as unfinished and can be superseded again. All of this — the look at every run and the new
-record — happens under the home's start lock, which `team.build.update` takes too, so concurrent starts make one run.
-`team.runs` lists the runs, per commit (with how each matched); `team.gate` shows escalations, the supersede chain and
-the carried budget.
+come along (delta-3 R-7): a new run does not reset a budget. Only counts a record can honestly hold are carried —
+non-negative integers; anything else in an older record (a forged legacy record's `-50`) carries nothing (delta-4 N-7).
+A superseded run takes no more records. A run that supersedes a reviewed or failing run is never trivial. If a start
+dies after marking, before its own record exists, the marked run still counts as unfinished and can be superseded again.
+All of this — the look at every run and the new record — happens under the home's start lock, which `team.build.update`
+takes too, so concurrent starts make one run. `team.gate` shows escalations, the supersede chain and the carried budget.
+
+**Which builds a run holds open** (delta-4 N-1, N-2, N-4). A pass vouches for the build it passed on, not for the builds
+before it. A run's *line* is the run and each run that really superseded it; the line passed when its last run passed
+(non-trivial, journaled). Every build of every run is **held**, except the build its line passed on and the builds
+checked trivial (prose, their ancestry clean at the time). A held build is matched in a commit's ancestry by commit,
+tree or patch — a rebase or cherry-pick of a held commit is the same change, as `team.run.start` says. It is
+**covered** only when its line passed on a build — that commit, or one with its tree — that is in the commit's ancestry
+and descends from it: the build holds the change and what the line passed with it (a fix). Another run's pass covers
+nothing: it was never told what the line found. So:
+- **a trivial run** is refused while its commit or an ancestor holds an uncovered build (§3);
+- **a run is not started on a build that holds an uncovered build of another line**, nor moved onto one by
+  `team.build.update`: it would be selected from its own diff and never told the line's defects. That line's run reviews
+  the build instead — `team.build.update` moves it there, measured from its base, with its roles, defects and attempts.
+  The refusal names the run and the command. The runs a start supersedes, and the run being moved, are its own line;
+- **the broken commit a run moved past** (it failed there, then passed on its fix) is held: its docs child is not
+  trivial, and it gets no fresh run that would not know the defect. Build on the build the run passed on, or move the run.
+  A rebased copy of a reviewed branch is covered only by a pass on that commit or tree: it is reviewed again (move the
+  run onto the rebased build).
+
+`team.runs` lists the runs. Of a commit (`team.runs {commit}`), it lists every run with a build that is that commit,
+has its tree or makes its change (its patch), and every run that cannot be read and may be one of them. Each row says
+how it matched (`matched_by`), which build (`matched_build`, `build`: `current` or `earlier`), that build's own `gate`,
+the run's gate on its current build (`run_gate`) and the build it passed on (`passed_on`). An earlier build never passed:
+its gate is `fail` where a review of it failed or a blocking defect was found on it, else `unmet` (delta-4 N-1).
 
 **The records.** A run is read, changed and written under its lock, so concurrent `team.*` calls keep every update
 (review H-3: without it, two of four races lost a failing review and its blocker). Each write stores a revision and a
@@ -170,7 +202,11 @@ next append, then skipped; it is never glued to another line.
 
 **Reading is linear** (delta-3 R-5): the journal is indexed once per change of the file (the last entry per run; only
 appended lines are parsed again), not once per record. With 2,000 runs and a 20,000-line journal, `team.run.start`
-takes about 0.3 s and `team.runs` about 0.15 s (T-TEAM-SCALE; the delta-2 code took about 27 s for each).
+takes about 0.3 s and `team.runs` about 0.15 s (T-TEAM-SCALE; the delta-2 code took about 27 s for each). **Patch ids
+are computed only where file lists collide** (delta-4 N-5): a patch id needs a full diff (9.7 s over this repository's
+1,059 commits), a commit's file list only a tree comparison (0.11 s for the same commits), and two commits with the same
+patch change the same files. So a home whose records hold no facts (written by delta-2) costs one file-list pass per
+command, not a diff per run (T-TEAM-FACTS).
 
 **A legacy record** (delta-3 R-6) — no checksum, no revision, never journaled: a record from before the checksum. It is
 read, marked `integrity: legacy`, **never passes** (its gate is unmet), and is never stamped by an ordinary write: the
@@ -178,9 +214,14 @@ one write it takes is being superseded. A record with a revision and no checksum
 
 **What this does not protect against:** someone who rewrites the journal as well. A local file is forged by whoever can
 write it; git history and the audit log are the defence there (delta-2 NEW-4). A forged legacy record can only hold its
-commit, never pass it. A busy lock is `E_REVISION` (try again), and an empty or garbage lock is broken once it is five
-seconds old (NEW-6); a writer stalled that long between creating its lock and writing its token is refused at the
-lock's fence before its journal line, the commit point of a write.
+commit, never pass it, never supersede another run, and never lend its facts (tree, patch) to another commit: only
+journaled records are a source of facts. A busy lock is `E_REVISION` (try again) — also when a command's look at every
+run meets a writer stalled past the wait: it never calls that run "changed outside team.*" (delta-4 N-6). An empty or
+garbage lock is broken once it is five seconds old (NEW-6); a writer stalled that long between creating its lock and
+writing its token is refused at the lock's fence before its journal line, the commit point of a write. **A record of
+delta-1** (`14451eec`: a checksum and a revision, no journal) is "a checksum the journal never saw": it blocks its
+commit and cannot be superseded or repaired, because the journal names no revision to restore it to; the way out is to
+remove the file (delta-4 N-8). Only review homes hold such records.
 
 **Conflict.** The builder answers a defect with evidence or fixes it. A disagreement evidence does not settle goes to
 the role's `escalates_to` (the technical director, or the designer for gameplay and balance), who decides and records
@@ -246,3 +287,12 @@ context: independent of the author, not of each other, and each record says so.
   legacy record now: it is continued by a run that supersedes it, which carries its defects, roles and attempts.
 - Trivial runs see unfinished runs **in the same Studio home** only. Runs kept in another home are not consulted; a
   team keeps its runs in one home.
+- **The descendant rule is strict on purpose** (delta-4 N-4): while a run holds a build open, no other run starts on,
+  or moves onto, a build that holds it — so a run left unfinished (a regression review blocked by host load, say) holds
+  every later build of its line until it is moved forward, passes or is superseded. Carrying the line's defects and
+  roles into a fresh run instead was considered and not built: refusing reuses `team.build.update`, which already
+  measures from the base and keeps roles, defects and attempts.
+- A passed run's earlier builds count as held even when the run passed on one of them before moving on (the record
+  keeps one gate, for its current build); their descendants need the run's later pass in their ancestry.
+- Markdown that code reads outside the listed folders and names is still trivial (delta-4 N-9): the class is closed by
+  category, not by reading what each file is used for.
