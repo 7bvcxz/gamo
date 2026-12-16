@@ -73,17 +73,24 @@ try {
   const RH = cli('release.rehearse', { project: REF, build: C.result.build, current: A.result.build });
   check('release.rehearse: the candidate differs, and the rollback restores what was deployed byte for byte (docs/ never written)', RH.ok && RH.result.ok && RH.result.steps.find((s) => /candidate/.test(s.step))?.differs === true && RH.result.rollback.restored_identical && RH.result.docs_written === false, RH.result ?? RH.error);
   cli('daemon.stop');
-  // ---- an independent build: the plain engine, no Studio service, the game folder as deploy-web.sh exports it
-  const indep = path.join(scratch, 'independent'); fs.cpSync(path.join(W, 'gamo-studio', 'reference', 'sandbox'), indep, { recursive: true });
-  git('-C', W, 'checkout', '-q', head, '--', 'gamo-studio/reference/sandbox/data/content.json'); fs.copyFileSync(content, path.join(indep, 'data', 'content.json'));
-  fs.rmSync(path.join(indep, '.godot'), { recursive: true, force: true }); fs.mkdirSync(path.join(indep, 'out'));
-  const godot = process.env.GODOT || 'godot';
-  const imp = spawnSync(godot, ['--headless', '--path', indep, '--import'], { encoding: 'utf8', timeout: 600000 });
-  const ex = spawnSync(godot, ['--headless', '--path', indep, '--export-release', 'Web', path.join(indep, 'out', 'index.html')], { encoding: 'utf8', timeout: 600000 });
-  const pck = path.join(indep, 'out', 'index.pck'); const has = fs.existsSync(pck);
-  const text = has ? fs.readFileSync(pck).toString('latin1') : '';
-  check('an independent build with the plain engine and no Studio service exports, with nothing of Studio in its pack', imp.status === 0 && ex.status === 0 && has && !/gamo-studio|studio\/runner|adapter\.gd/.test(text), { imp: imp.status, ex: ex.status, err: (ex.stderr ?? '').slice(-300) });
-  check('it is the same pack as Studio\'s build of that commit', has && sha(fs.readFileSync(pck)) === A.result.manifest.pack.sha256, { independent: has ? sha(fs.readFileSync(pck)) : null, studio: A.result.manifest.pack.sha256 });
+  // ---- an independent build: the plain engine, no Studio service, the game folder as deploy-web.sh exports it (in place,
+  // its tests/ there), and the same folder without its export-excluded files (as Studio's session copy has it)
+  git('-C', W, 'checkout', '-q', head, '--', 'gamo-studio/reference/sandbox/data/content.json');
+  const godot = process.env.GODOT || 'godot'; const { readPck } = await import(pathToFileURL(path.join(W, 'gamo-studio', 'src', 'runtime', 'pck.mjs')).href);
+  const plain = (name, dropExcluded) => {
+    const dir = path.join(scratch, name); fs.cpSync(path.join(W, 'gamo-studio', 'reference', 'sandbox'), dir, { recursive: true });
+    fs.rmSync(path.join(dir, '.godot'), { recursive: true, force: true }); if (dropExcluded) fs.rmSync(path.join(dir, 'tests'), { recursive: true, force: true }); fs.mkdirSync(path.join(dir, 'out'));
+    const imp = spawnSync(godot, ['--headless', '--path', dir, '--import'], { encoding: 'utf8', timeout: 600000 });
+    const ex = spawnSync(godot, ['--headless', '--path', dir, '--export-release', 'Web', path.join(dir, 'out', 'index.html')], { encoding: 'utf8', timeout: 600000 });
+    const f = path.join(dir, 'out', 'index.pck'); return { ok: imp.status === 0 && ex.status === 0 && fs.existsSync(f), file: f, err: (ex.stderr ?? '').slice(-300) };
+  };
+  const entries = (f) => { const b = fs.readFileSync(f); return readPck(f).entries.map((e) => `${e.path} ${sha(b.subarray(Number(e.offset), Number(e.offset) + Number(e.size)))}`); };
+  const studioPck = path.join(home, 'runs', A.result.build, 'artifacts', 'web', 'index.pck');
+  const p1 = plain('independent', false); const t1 = p1.ok ? fs.readFileSync(p1.file).toString('latin1') : '';
+  check('an independent build of the game folder as it is, with the plain engine and no Studio service: nothing of Studio in its pack', p1.ok && !/gamo-studio|studio\/runner|adapter\.gd/.test(t1), p1.err);
+  check('its pack holds the same files, byte for byte and in the same order, as Studio\'s build', p1.ok && JSON.stringify(entries(p1.file)) === JSON.stringify(entries(studioPck)));
+  const p2 = plain('independent-excluded', true);
+  check('and without the export-excluded files (as Studio\'s copy has it), the pack is byte-identical to Studio\'s', p2.ok && sha(fs.readFileSync(p2.file)) === A.result.manifest.pack.sha256, { independent: p2.ok ? sha(fs.readFileSync(p2.file)) : null, studio: A.result.manifest.pack.sha256, with_tests: p1.ok ? sha(fs.readFileSync(p1.file)) : null });
   // ---- the deploy script, the site's discovery and the public catalogue: unchanged
   check('deploy-web.sh, the site\'s kept-dirs and to-docs are unchanged since before Steps 20–26', git('-C', W, 'diff', '--quiet', BASE, head, '--', 'deploy-web.sh', 'web/scripts/kept-dirs.mjs', 'web/scripts/to-docs.mjs').status === 0);
   const { keptDirs } = await import(pathToFileURL(path.join(W, 'web', 'scripts', 'kept-dirs.mjs')).href);

@@ -1,0 +1,68 @@
+# GAMO Studio only (Step 26, gamo-studio/architecture/RELEASE.md). The path filter means a change outside gamo-studio/
+# never starts this workflow, and nothing here builds, exports or deploys a game. It runs on pull requests that touch
+# Studio and by hand (workflow_dispatch); it does not run on every push to main. The steps are
+# gamo-studio/tools/ci/ci.sh, which runs the same locally.
+name: gamo-studio
+
+on:
+  pull_request:
+    paths: ['gamo-studio/**', '.github/workflows/gamo-studio.yml']
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'also the release gates on the reference (build, verify in Chromium, QA, release.verify)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: gamo-studio-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: 4.7-stable
+  GODOT_TEMPLATES_DIR: 4.7.stable
+
+jobs:
+  studio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Cache Godot
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT_VERSION }}-linux
+      - name: Download Godot
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot
+          curl -sSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          mv /tmp/godot/Godot_v${GODOT_VERSION}_linux.x86_64 ~/godot/godot
+          chmod +x ~/godot/godot
+      - run: echo "$HOME/godot" >> "$GITHUB_PATH"
+      - name: Cache web export templates
+        id: templates-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates/${{ env.GODOT_TEMPLATES_DIR }}
+          key: godot-${{ env.GODOT_VERSION }}-web-templates
+      - name: Download web export templates
+        if: steps.templates-cache.outputs.cache-hit != 'true'
+        run: |
+          dir=~/.local/share/godot/export_templates/${GODOT_TEMPLATES_DIR}
+          mkdir -p "$dir"
+          curl -sSL -o /tmp/templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          unzip -q -j /tmp/templates.tpz 'templates/web_nothreads_*' 'templates/version.txt' -d "$dir"
+          rm /tmp/templates.tpz
+      - name: Install Studio
+        working-directory: gamo-studio
+        run: npm ci --no-audit --no-fund && npx playwright install --with-deps chromium
+      - name: Studio CI
+        working-directory: gamo-studio
+        run: tools/ci/ci.sh ${{ inputs.release && '--release' || '' }}

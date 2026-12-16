@@ -603,5 +603,18 @@ Normative: `architecture/MCP.md`.
 | acceptance mcp-e2e (official SDK client, actual reference, 34 checks) | Start, input, time, state, capture (a resource read back, its hash matching), QA, artifacts; CLI output equivalence for state.get and events.since; production mutations, others' sessions, traversal, `__proto__`, huge strings and instruction-like text refused, with the server alive; structured E_VERSION and E_SCHEMA recovery; cancellation stopping the clock; the observe profile; the log | — |
 | acceptance mcp-agent (Claude Code headless, 10 checks) | An AI agent with only this server finishes a plain-words task. Its reported session, player x (the CLI's for the same inputs), frame hash (a PNG in its run) and QA gate are true, and every call was an MCP tool | — |
 
+## Step 26 — Build, CI and release gates
+
+Run:
+- the acceptance from a clean clone: `node tools/acceptance/release-e2e.mjs <out>`
+- CI, locally as in `.github/workflows/gamo-studio.yml`: `tools/ci/ci.sh [--release]`
+
+Normative: `architecture/RELEASE.md`.
+
+| Test | Protects | Fails when |
+|---|---|---|
+| acceptance release-e2e (clean clone of HEAD, actual engine, 23 checks) | Inspect and matrix: public = a top-level game, Studio never. Two builds of a clean commit byte-identical. Verify: hashes, a clean pack, Chromium desktop and mobile drawn without console errors. A passed, release-eligible QA gate; release.verify passing its gates and not releasing the non-public reference; no QA run blocks. The version policy. A seeded failing commit's gate fails and blocks its release; another commit's gate does not stand for it. The rollback rehearsal restores byte for byte. An independent plain-engine build: the same files as Studio's, identical without the excluded files. deploy-web.sh and the site's discovery unchanged; no Studio in the catalogue | a failing gate lets a release through, a build is not reproducible, Studio leaks into a pack or the catalogue |
+| unit (registry) T-CLI-DOCS, M8 and the import rules | the build and release commands' definitions, errors and layering | — |
+
 ## Not yet built
-Steps 26 onward. See `architecture/ROADMAP.md`.
+Steps 27 onward. See `architecture/ROADMAP.md`.

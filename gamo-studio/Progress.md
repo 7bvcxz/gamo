@@ -3,6 +3,25 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 26 — Build, CI, release gates and standalone game compatibility (#222) — 2026-12-16
+
+- Built (normative `architecture/RELEASE.md`; `src/features/build/commands.mjs`; `doc/14-build-release.md`):
+  - `build.inspect`, `build.export` (a clean commit, a sealed manifest of inputs and hashed outputs, in the Studio
+    home), `build.verify` (hashes, pack, fixture hooks, Chromium desktop and mobile over local HTTP),
+    `build.compare`, `build.matrix`.
+  - `release.plan` (patch +0.0.1; minor or major only when the owner asks), `release.verify` (any failing gate is
+    E_CHECK_FAILED), `release.rehearse` (rollback in an isolated copy).
+  - CI: `tools/ci/ci.sh` and `.github/workflows/gamo-studio.yml` (pull requests touching Studio, and by hand).
+  - Studio never deploys and never writes `docs/`. The reference is never public.
+- Acceptance from a clean clone of HEAD (`~/Workspace/gamo-studio-artifacts/step26/e2e-3/`): 23/23.
+  - Reproducible builds; verified on desktop and mobile.
+  - The gates pass; a seeded failing commit is blocked; the rollback is byte-identical.
+  - An independent plain-engine build has the same files as Studio's, identical without the excluded files.
+  - Deploy script and site discovery unchanged.
+- Reproducibility limits are stated in RELEASE.md §4: engine and template builds, operating systems, scene ids, a real
+  phone.
+- Next: the independent review; CI's first run by hand.
+
 ## Step 25 — The MCP adapter, automation contracts and the agent experience (#221) — 2026-12-16
 
 - Built (normative `architecture/MCP.md`; `src/mcp/server.mjs`, `bin/gstudio-mcp`):
