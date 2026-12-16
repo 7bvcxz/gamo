@@ -63,8 +63,9 @@ try {
   doc.levels[0].exit.price_coins = 4; fs.writeFileSync(content, `${JSON.stringify(doc, null, 2)}\n`);
   check('a seeded failing commit (level 1 priced 4), local to the clone', git('-C', W, '-c', 'user.name=studio-acceptance', '-c', 'user.email=acceptance@invalid', 'commit', '-q', '-m', 'seeded: level 1 priced 4', '--', 'gamo-studio/reference/sandbox/data/content.json').status === 0);
   const C = cli('build.export', { project: REF, label: 'seeded' }); const QC = cli('qa.run', { project: REF, checks: ['regression/economy', 'unit/content-schema'], label: 'seeded' });
-  check('its gate fails (regression/economy)', C.ok && QC.ok && QC.result.gate.status === 'failed', QC.result?.gate ?? QC.error);
-  const RC = cli('release.verify', { project: REF, build: C.result.build, qa_run: QC.result.run });
+  const qcr = QC.ok ? QC.result : QC.error?.details;   // a failed gate answers E_CHECK_FAILED with its report
+  check('its gate fails (regression/economy)', C.ok && qcr?.gate?.status === 'failed' && qcr.results.some((r) => r.key === 'regression/economy' && r.status === 'failed'), qcr?.gate ?? QC.error);
+  const RC = cli('release.verify', { project: REF, build: C.result.build, qa_run: qcr.run });
   check('and its release is blocked by the failing gate (E_CHECK_FAILED, qa-gate named)', !RC.ok && RC.error.code === 'E_CHECK_FAILED' && /qa-gate/.test(RC.error.message), RC.error);
   const mixed = cli('release.verify', { project: REF, build: C.result.build, qa_run: Q.result.run });
   check('a passing gate of another commit does not stand for it', !mixed.ok && /same-commit/.test(mixed.error.message), mixed.error);

@@ -216,7 +216,7 @@ export function register(reg) {
       if (!r.ok) gates.push({ id: 'qa-gate', ok: false, detail: `${r.error.code}: ${r.error.message}` });
       else {
         const rep = r.result.report; const qc = rep.build?.commit ?? null; const sameCommit = qc && m.inputs.commit ? qc === m.inputs.commit : null;
-        const failed = rep.results.filter((x) => x.required !== false && x.status !== 'passed').map((x) => `${x.key}: ${x.status}`);
+        const failed = rep.results.filter((x) => x.selected !== false && x.required !== false && x.status !== 'passed').map((x) => `${x.key}: ${x.status}`);   // the checks the run selected
         gates.push({ id: 'qa-gate', ok: rep.gate?.status === 'passed' && failed.length === 0, detail: rep.gate?.status === 'passed' ? `${inp.qa_run} passed` : `${inp.qa_run} ${rep.gate?.status}: ${failed.slice(0, 5).join('; ')}` });
         // the gate judged the commit the build was made from, clean (a gate run on uncommitted files is not release-eligible)
         gates.push({ id: 'same-commit', ok: sameCommit === true && rep.build?.release_eligible !== false && !m.inputs.dirty, detail: { build: m.inputs.commit, qa: qc, qa_release_eligible: rep.build?.release_eligible ?? null, build_dirty: m.inputs.dirty } });
