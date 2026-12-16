@@ -341,6 +341,125 @@ side effect **capture** · timeout 60000 ms · idempotent
 
 Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`.
 
+## build
+
+### `build.compare` (v1.0.0)
+
+Compare two builds: the same inputs should give the same outputs; every differing file is named (reproducibility and its limits here).
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--a` | string | yes |  |
+| `--b` | string | yes |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_RUNTIME`, `E_SESSION`, `E_CANCELLED`.
+
+### `build.export` (v1.0.0)
+
+Export a project from a clean session copy of a commit into a build in the Studio home: its inputs and hashed outputs in a sealed manifest; the game folder and docs/ untouched.
+
+side effect **capture** · timeout 1800000 ms · cancellable · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--commit` | string |  | default HEAD |
+| `--include-dirty` | boolean |  | default false: a clean commit, as a clean clone would build it |
+| `--preset` | string |  | default Web |
+| `--label` | string |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_RUNTIME`, `E_SESSION`, `E_CANCELLED`.
+
+```
+gstudio build.export --project gamo-studio-reference-sandbox
+```
+
+### `build.inspect` (v1.0.0)
+
+What building and releasing a project involves: export presets, version, engine, Studio adapter, public deploy target and what is deployed now.
+
+side effect **read** · timeout 20000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_RUNTIME`, `E_SESSION`, `E_CANCELLED`.
+
+```
+gstudio build.inspect --project gamo-studio-reference-sandbox
+```
+
+### `build.matrix` (v1.0.0)
+
+The compatibility matrix of every game: engine version, Web preset and threads, local engine and templates, Studio adapter, public deploy target.
+
+side effect **read** · timeout 30000 ms · idempotent
+
+No input.
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_RUNTIME`, `E_SESSION`, `E_CANCELLED`.
+
+### `build.verify` (v1.0.0)
+
+Verify a build: outputs against its manifest, a pack with nothing of Studio, fixture hooks and their gate, and Chromium over local HTTP on desktop and mobile (a drawn canvas, no console error).
+
+side effect **capture** · timeout 600000 ms · cancellable · idempotent · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--build` | string | yes |  |
+| `--browser` | boolean |  | default true |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_RUNTIME`, `E_SESSION`, `E_CANCELLED`.
+
+### `release.plan` (v1.0.0)
+
+What releasing a build would take: the version policy (patch +0.0.1; minor or major when the owner asks), the gates, the rollback, and the deploy a person runs (Studio never deploys).
+
+side effect **read** · timeout 20000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--build` | string |  |  |
+| `--bump` | "patch" \| "minor" \| "major" |  |  |
+| `--owner-asked` | boolean |  | minor and major need the owner's explicit request |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_RUNTIME`, `E_SESSION`, `E_CANCELLED`.
+
+### `release.rehearse` (v1.0.0)
+
+Rehearse a release and its rollback in an isolated copy: save what is deployed (hashed), put the candidate in place, restore and prove it identical; docs/ is never written.
+
+side effect **capture** · timeout 600000 ms · cancellable · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--build` | string | yes |  |
+| `--current` | string |  | for a project that is not deployed (the reference): the build that stands for what is deployed now |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_RUNTIME`, `E_SESSION`, `E_CANCELLED`.
+
+### `release.verify` (v1.0.0)
+
+Is a build releasable? Its manifest, its last verification and a passed QA gate of the same clean commit; any failing gate blocks (E_CHECK_FAILED).
+
+side effect **read** · timeout 20000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--build` | string | yes |  |
+| `--qa-run` | string |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_RUNTIME`, `E_SESSION`, `E_CANCELLED`.
+
 ## cli
 
 ### `batch.run` (v1.0.0)
