@@ -146,8 +146,22 @@ test('T-TEAM-LINE-JUDGED (delta-8 T-1): a failing or blocking record any run of 
   await notPassed(d, DF, [R0, D1], 'a late fail on the superseded run, after the line\'s pass');
   // the line's run is unfinished again: a fresh start of F is told to continue it
   assert.match(refused(await start(d, DF, { author: rm }), 'a fresh run of F').message, new RegExp(`run ${D1} already reviews .* its gate is fail`));
+  // the gate a command returns after its write is the line's too: another role's pass on D1 does not report a pass
+  const fq = ok(await review(d, D1, 'functional-qa', DF, 'pass'));
+  assert.equal(fq.gate.state, 'fail', 'team.review.record returns the gate as the line knows it');
   ok(await review(d, D1, 'gameplay-qa', DF, 'pass'));
   assert.equal((await gateOf(d, D1)).gate.state, 'pass', 'gameplay QA reviews F again on the line\'s run: the pass is back');
+
+  // a blocker found on G by a run that was then superseded, carried, and verified on G by the line's run (it did not
+  // reproduce there): the defect's latest copy is its state, so the line passes G — the stale open copy on the
+  // superseded run withdraws nothing
+  const w = scratch(); w.commit({ 'src/a.gd': 'a = 1\n' }, 'B'); const WG = w.commit({ 'src/a.gd': 'a = 2\n' }, 'G');
+  const W0 = ok(await start(w, WG)).run; ok(await review(w, W0, 'gameplay-qa', WG, 'fail', [Z]));
+  const W1 = ok(await start(w, WG, { author: rm, supersedes: W0 })).run; await passCurrent(w, W1);
+  const wr = ok(await w.call('team.runs', { commit: WG }));
+  assert.deepEqual([wr.state, wr.runs.map((x) => x.gate)], ['pass', ['pass', 'pass']], 'Z verified on G by the line\'s run: G passes in every row');
+  w.g('checkout', '-q', '-b', 'docs-w', WG);
+  assert.equal(ok(await trivial(w, w.commit({ 'notes/n.md': 'w\n' }, 'docs on G'))).trivial, true, 'a docs child of G is a trivial pass');
 
   // control: a fresh run of G in ANOTHER line (R1 is not superseded) that fails G holds G by its own holds; R1's line is
   // judged by its own records (a contradiction across lines would hold each line's builds against the other's fix)
@@ -478,6 +492,17 @@ test('T-TEAM-REFUSED-MOVE (delta-8 T-6): a refused team.build.update is a claim 
   ok(await t.call('team.build.update', { run: R1, commit: T2, by: author }));
   assert.deepEqual(await codes(t, R1, T2, dev2), ['E_PERMISSION', 'E_PERMISSION', 'E_PERMISSION'], 'dev2 on its own commit');
   assert.deepEqual(await codes(t, R1, T2, rm), ['ok', 'ok', 'ok'], 'control: an identity that built none of it');
+  // and what it teaches: dev2 passed a backport of its own F2 first (nobody knew it built F2); the refused move teaches the
+  // record, and that pass stops counting
+  const u = scratch(); const UB = u.commit({ 'src/a.gd': 'a = 1\n', 'src/b.gd': 'b = 1\n' }, 'B'); u.g('branch', 'release', UB);
+  const U1 = u.commit({ 'src/a.gd': 'a = 2\n' }, 'F1 by dev1'); const UR1 = ok(await start(u, U1)).run;
+  const U2 = u.commit({ 'src/b.gd': 'b = 2  # dev2\n' }, 'F2 by dev2, on F1');
+  u.g('checkout', '-q', 'release'); u.g('cherry-pick', U2); const U2b = u.g('rev-parse', 'HEAD');
+  const UR3 = ok(await start(u, U2b, { author: rm })).run;
+  assert.deepEqual(await codes(u, UR3, U2b, dev2), ['ok', 'ok', 'ok'], 'dev2 passes the backport of F2 (nobody knew it built F2)');
+  const mv = refused(await u.call('team.build.update', { run: UR1, commit: U2, by: dev2 }), 'dev2 moves dev1\'s run onto F2');
+  assert.ok((mv.details?.learned ?? []).some((l) => l.run === UR3), `the refused move taught the record: ${JSON.stringify(mv.details?.learned)}`);
+  assert.equal((await gateOf(u, UR3)).gate.state, 'unmet', 'dev2\'s passes of the backport no longer count');
 });
 
 // ---- T-5: a damaged record does not hide what the record learns -------------------------------------------------------
