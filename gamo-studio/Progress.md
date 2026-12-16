@@ -3,6 +3,19 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 26 follow-up — a Chromium that does not start is no browser check (found in Step 20's on-main run) — 2026-12-16
+
+- Found: the unit suite on the combined tree sat 3 h after its last passing line. The run redirected `XDG_CACHE_HOME`
+  (the rule for every Godot start), so Playwright looked for its browsers there and could not launch. `browserCheck`
+  launched outside its `try`: the failure was thrown past the served folder's server, `release.check-deployed` answered
+  E_INTERNAL, and the test files with an open server never exited.
+- Fixed (`203089c8`, `a5eb9173`): a launch that fails returns `unsupported` ("Chromium for Studio did not start: …") and
+  closes the server; `browserGate` fails the release naming it. T-B26-BROWSER-NOLAUNCH fails with the guard removed
+  ("browserCheck threw instead: browserType.launch: Failed to launch chromium…"); T-B26-DEPLOYED now checks that its
+  failing browser gate ran the page. Root AGENTS.md: give `PLAYWRIGHT_BROWSERS_PATH` when redirecting the XDG folders.
+- Also: eight orphaned processes from earlier Studio test runs (a `godot` at 408 % CPU for 24 h, daemons from 17–20 h
+  ago, a two-day-old test child) were found while diagnosing and stopped; they had been inflating every load figure.
+
 ## Step 28 part 2 — Corn at 1x, 10x and 20x; the part-1 review's corrections (#224) — 2026-12-16
 
 - Part 2 of Step 28, on branch `s28p2` from `d6f2edc2`. **Not done: the independent QA** (Step 20's team gate): Step 20
@@ -523,7 +536,34 @@ Review: `~/Workspace/gamo-studio-review/step26/REVIEW.md` (not met: F1–F3 high
     `trivial_never` adds `__tests__/`, `testdata/`, `test-data/`, `e2e/`, `levels/` and prompt files.
   Verified: unit 208/208 (team20d4 8 new), team integration 6/6; the new tests fail on `cc509186`'s source; mutations D4
   M01–M21 all caught (22 of 22); the review's reproductions replayed (`step20/DELTA4-FIXES.md`, `step20/delta4/`).
-- Next: a fourth delta review, the regression, push, report.
+- Delta re-reviews 4–7 (`~/Workspace/gamo-studio-review/step20-delta4` … `-delta7`): each **not met**, each answered by a
+  delta pushed to main (`step20/DELTA5-FIXES.md` … `DELTA8-FIXES.md`):
+  - delta-4 re-review: P-1 a self-pass through `team.build.update`, P-2 deadlocks between lines; delta-5
+    (`fcd53d30`..`52239958`);
+  - delta-5 re-review: Q-1 (high) a pass kept after the build was found broken; delta-6 (`3a15a50b`..`f34a868b`): a
+    pass the record contradicts is withdrawn;
+  - delta-6 re-review: S-1 that withdrawal shut out by one ordinary command; delta-7 (`3a56a905`..`830cf3bd`);
+  - delta-7 re-review: T-1 (high) a re-review by supersede hid a failure on the very build it re-reviewed, T-3 the
+    cost of a start; delta-8 (`9be8f774`..`22ecc9b4`): `store.judgeLines` the single judgment of every line, with a
+    property test; claims journaled; who built what learned at start; squash and partial backports; a bounded start.
+- Delta-8 re-review (`step20-delta8/REVIEW.md`): **met after listed non-blocking corrections** V-1 (a line's gate
+  silent on another line's blocker), V-2 (a multi-commit start cost 29.7 s), V-3 (a mixed partial backport not
+  followed), V-4 (`team.build.update` returned its run's own gate), V-5 (surviving mutations). Delta-9
+  (`step20/DELTA9-FIXES.md`) corrects all five: `team.gate` and `team.runs` report what every line knows of a build
+  (`commit_state`, `contested_passes`); line diffs limited to the files each comparison reads (a refused start
+  3,526 → 927 ms and 59.8 → 0.6 MB at 10 × 45-commit changes; 2,652 ms at 1,000); the carried rule (a source's lines
+  carried in a commit with lines of the carrier's own); `team.build.update` returns `team.gate`'s answer. The five new
+  tests fail on `22ecc9b4`'s code (4) or pin behaviour the Q9 mutations kill (1); the coordinator added K2b to
+  T-TEAM-PART-BACKPORT when the final mutation run left D8-M25 alive (the carried rule had made K2 pass without each
+  commit's own comparison).
+- Verified on the combined tree (`a5eb9173`, main `4e046164` + delta-9 + the Step 26 follow-up below): unit
+  **337/337** (`step20/delta9-on-main-3.log`, load 6–10), team integration **6/6** (`delta9-on-main-int.log`).
+  Mutations on the final source: every mutant that runs is caught (82 of 84; D8-M10/M11 run re-anchored as M10r/M11r,
+  caught; `step20/delta9/mutations.txt`). The reviewers' scripts replayed against it: `step20/DELTA9-FIXES.md`.
+- The acceptance run's own gate stays **unmet**, as recorded: regression-qa is blocked on `present10`'s runtime-overhead
+  floor (600 ticks/s; 484–531 at load 9–11), which has not been run at a quiet load on `71349d08`. That is the honest
+  unmet gate the issue asks for, not a pass.
+- **Closed** 2026-12-16 (#216).
 
 ## Step 11\* — Shared QA knowledge base and the GAMO Studio documentation portal (#229) — 2026-12-15
 
