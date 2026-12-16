@@ -387,8 +387,8 @@ context: independent of the author, not of each other, and each record says so.
   rewritten journal would forget writes (§5: "What this does not protect against"). Recording a claim is best effort:
   a home that cannot be written still refuses the start. To know this, an independent review, a verification,
   rejection or reopen, and an escalation decision now read every run of the home (as a start does) before taking the
-  run's lock: a writer stalled past the wait anywhere in the home makes them answer `E_REVISION` (try again), and so
-  does a move of the run between that read and the lock. A run whose record cannot be read lends no authorship.
+  run's lock, and again under it if the run moved in between: a writer stalled past the wait anywhere in the home makes
+  them answer `E_REVISION` (try again). A run whose record cannot be read lends no authorship.
 - **A late review of a build the run has left is accepted** (its packet was for that build): it is evidence about that
   build and can withdraw a pass recorded there (Q-1). Refusing it would lose that evidence. Because it becomes the
   role's last review, the current build needs that role's review again before the gate can pass.

@@ -190,14 +190,15 @@ const count = (n) => (Number.isInteger(n) && n > 0 ? n : 0);
 
 /**
  * Who else built a commit of the run's change (store.othersOf: a refused start of it, another run's build that is it or a
- * copy of it; delta-6 Q-2, Q-3), read before the run's lock is taken. The function it returns is called under the lock
- * with the record as it is then: it answers for the build it was computed for, or `E_REVISION` (the run moved meanwhile:
- * try again).
+ * copy of it; delta-6 Q-2, Q-3), read before the run's lock is taken, so the lock is held no longer than before. The
+ * function it returns is called under the lock with the record as it is then: when the run moved meanwhile, it computes
+ * the answer again for the build now under review (reading other runs under this run's lock cannot deadlock: a writer of
+ * another run never waits for this one).
  */
 function othersFor(ctx, run) {
   const home = homeOf(ctx); const pre = readRun(home, run); const build = pre.change.build.commit;
   const others = othersOf(repoOf(ctx), home, pre);
-  return (r) => { if (r.change.build.commit !== build) throw new StudioError('E_REVISION', `${run} moved to ${short(r.change.build.commit)} while this was checked: try again`); return others; };
+  return (r) => (r.change.build.commit === build ? others : othersOf(repoOf(ctx), home, r));
 }
 
 export function register(reg) {

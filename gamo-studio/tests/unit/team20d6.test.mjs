@@ -14,6 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { tmp } from '../helpers/tmp.mjs';
 import { buildRegistry } from '../../src/gateway/compose.mjs';
 import { canonicalJSON } from '../../src/core/canonical.mjs';
+import { updateRun } from '../../src/features/team/store.mjs';
 
 const reg = buildRegistry();
 const author = { kind: 'agent', id: 'builder-d6', context: 'ctx-builder-d6' };
@@ -192,6 +193,20 @@ test('T-TEAM-CLAIMS (delta-6 Q-2): a second developer whose start of its commit 
   const pk = ok(await s.call('team.packet', { run: R1, role: 'gameplay-qa' })).packet;
   assert.equal((await s.call('team.defect.update', { run: R1, defect: 'G1', status: 'verified', by: dev2, commit: F3, assignment: pk.assignment, evidence: 'verified by a builder of F2' })).error?.code, 'E_PERMISSION');
   assert.equal((await s.call('team.escalate', { run: R1, role: 'gameplay-qa', by: dev2, as_role: 'designer', decision: 'reject_defect', defect: 'G1', reason: 'a builder of part of this change rejects a defect found in it' })).error?.code, 'E_PERMISSION');
+  // a move that lands between a review's look at the runs and the run's lock: the answer is computed again for the build
+  // then under review (written as team.build.update writes it, just before the review takes the run's lock)
+  const w = scratch(); w.commit({ 'src/a.gd': 'a = 1\n', 'src/b.gd': 'b = 1\n', 'src/c.gd': 'c = 1\n' }, 'B');
+  const W1 = w.commit({ 'src/a.gd': 'a = 2\n' }, 'F1 by dev1'); const RW = ok(await start(w, W1)).run;
+  const W2 = w.commit({ 'src/b.gd': 'b = 2\n' }, 'F2 by dev2'); assert.equal((await start(w, W2, { author: dev2 })).ok, false);
+  const W3 = w.commit({ 'src/c.gd': 'c = 2\n' }, 'F3 by dev1'); const wp = ok(await w.call('team.packet', { run: RW, role: 'functional-qa' })).packet;
+  const runFile = w.file(RW); const exists = fs.existsSync; let moved = false;
+  fs.existsSync = (f, ...rest) => {
+    if (!moved && String(f) === runFile) { moved = true; updateRun(w.home, RW, (r) => { r.builds.push({ commit: W3, at: new Date().toISOString(), by: author.id, builder: author }); r.change.build = { commit: W3 }; }); }
+    return exists(f, ...rest);
+  };
+  let late; try { late = await w.call('team.review.record', { run: RW, role: 'functional-qa', assignment: wp.assignment, reviewer: dev2, commit: W1, verdict: 'pass', commands_run: ['x y'] }); } finally { fs.existsSync = exists; }
+  assert.equal(moved, true, 'the move landed between the look and the lock');
+  assert.equal(late.error?.code, 'E_PERMISSION', `the run now holds F2: ${JSON.stringify(late.error ?? late.result)}`);
   // independent QA passes it; the refused start is what told the record that dev2 built F2
   await passCurrent(s, R1);
   assert.ok(fs.readFileSync(path.join(s.home, 'team', 'claims.jsonl'), 'utf8').includes(F2), 'the refused start is recorded');
