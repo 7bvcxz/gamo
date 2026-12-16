@@ -259,19 +259,19 @@ test('T-TEAM-CARRIED-PART (delta-9 V-3): the author of X+Y does not review the r
   assert.equal(wg.gate.state, 'unmet', 'the backport\'s gate no longer counts the author\'s passes');
   assert.ok(wg.learned_authors.some((a) => a.id === author.id));
 
-  // each side of the rule alone: (a) F's only line carried beside two of the carrier's own in that file — half of F's
-  // lines there; (b) one of F's three lines carried with the carrier's line in another file — all of the carrier's lines
+  // each side of the rule alone: (a) one of F's two lines carried beside three of the carrier's own in that file — half
+  // of F's lines there, a quarter of the carrier's (F is not inside the change, so no fold); (b) one of F's three lines carried with the carrier's line in another file — all of the carrier's lines
   // in that file; (c) the same as (b) while another run of the author touches the carrier's other file (the comparison
   // still reads only the files both sides of it touch)
   const o = scratch(); const OB = o.commit({ 'src/a.gd': 'keep = 0\n', 'src/m.gd': 'm = 0\n', 'src/v.gd': 'version = 1\n', 'src/w.gd': 'w = 0\n' }, 'B'); o.g('branch', 'release', OB);
-  const OF = o.commit({ 'src/a.gd': 'keep = 0\nthe_only_line = 1  # the author\n' }, 'F1: one line'); const O1 = ok(await start(o, OF)).run; for (const role of ROLES) ok(await review(o, O1, role, OF, 'pass'));
+  const OF = o.commit({ 'src/a.gd': 'keep = 0\nthe_carried_line = 1  # the author\nthe_other_line = 2  # the author\n' }, 'F2: two lines'); const O1 = ok(await start(o, OF)).run; for (const role of ROLES) ok(await review(o, O1, role, OF, 'pass'));
   o.g('checkout', '-q', '-b', 'm3', OB); const OM = o.commit({ 'src/m.gd': 'm = 0\nmove_one = 1  # the author\nmove_two = 2  # the author\nmove_three = 3  # the author\n' }, 'F3: three lines');
   const O3 = ok(await start(o, OM)).run; for (const role of ROLES) ok(await review(o, O3, role, OM, 'pass'));
   o.g('checkout', '-q', '-b', 'wv', OB); const OW = o.commit({ 'src/v.gd': 'version = 1\nnot_carried = 9  # the author\n', 'src/w.gd': 'w = 0\nelsewhere = 9  # the author\n' }, 'F4: the author in v.gd and w.gd');
   const O4 = ok(await start(o, OW)).run; for (const role of ROLES) ok(await review(o, O4, role, OW, 'pass'));
-  o.g('checkout', '-q', '-b', 'pa', 'release'); const PA = o.commit({ 'src/a.gd': 'keep = 0\nthe_only_line = 1  # the author\nown_first = 1  # rm\nown_second = 2  # rm\n' }, 'Pa');
+  o.g('checkout', '-q', '-b', 'pa', 'release'); const PA = o.commit({ 'src/a.gd': 'keep = 0\nthe_carried_line = 1  # the author\nown_first = 1  # rm\nown_second = 2  # rm\nown_third = 3  # rm\n' }, 'Pa');
   const RA = ok(await start(o, PA, { author: rm })).run;
-  assert.deepEqual(await codes(o, RA, PA, author), DENIED, '(a) the author\'s only line carried beside two of the carrier\'s own: half of the source\'s lines there');
+  assert.deepEqual(await codes(o, RA, PA, author), DENIED, '(a) one of the author\'s two lines carried beside three of the carrier\'s own: half of the source\'s lines there');
   o.g('checkout', '-q', '-b', 'pb', 'release'); const PB = o.commit({ 'src/m.gd': 'm = 0\nmove_two = 2  # the author\n', 'src/v.gd': 'version = 2  # rm\nchannel = "stable"  # rm\nbuild_number = 47  # rm\n' }, 'Pb');
   const RB = ok(await start(o, PB, { author: rm })).run;
   assert.deepEqual(await codes(o, RB, PB, author), DENIED, '(b)/(c) one of three lines carried with the carrier\'s lines in another file the author also touched elsewhere');
