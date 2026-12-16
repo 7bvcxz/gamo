@@ -296,7 +296,8 @@ export const isUnfinished = (x, policy, byId, J = null) => !!x.error || (!succes
 
 const SHA40 = /^[0-9a-f]{40}$/;
 let gitCalls = 0;
-const git = (repo, args, input) => { gitCalls += 1; return spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8', input, maxBuffer: 1 << 28 }); };
+const MAX_DIFF = 1 << 28;   // what one git command may hand back (256 MiB); past it the command is killed (ENOBUFS)
+const git = (repo, args, input) => { gitCalls += 1; return spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8', input, maxBuffer: MAX_DIFF }); };
 /** How many git processes the store has started in this process (for the cost tests, delta-8 T-3). */
 export const gitCount = () => gitCalls;
 
@@ -761,7 +762,12 @@ function treeDiffs(repo, keys, lines, scope = null) {
     const r = git(repo, [...(ps ? ['--literal-pathspecs'] : []), 'diff-tree', '--stdin', '-r', '--no-renames', '--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/', ...(lines ? ['-p', '-U0'] : ['--name-only']), ...(ps ? ['--', ...ps] : [])], `${ask.join('\n')}\n`);
     // a comparison git could not finish (its output past the buffer, a failed process) is not "no line in common": who
     // built what is unknown, so nothing is decided on it (delta-9 V-2)
-    if (r.error || r.status !== 0) throw new StudioError('E_CHECK_FAILED', `the changes could not be compared line by line (git diff-tree: ${r.error?.code ?? `exit ${r.status}`}): who built which commit is unknown, so nothing is decided on it — try again`, { git: r.error?.code ?? r.status });
+    if (r.error || r.status !== 0) {
+      const big = r.error?.code === 'ENOBUFS';
+      throw new StudioError('E_CHECK_FAILED', big
+        ? `the changes to compare line by line are too large for one command (more than ${Math.round(MAX_DIFF / 1e6)} MB of diff in the files they share, over ${ask.length} change(s)): who built which commit cannot be decided here, so nothing is decided on it — the act is refused; an identity that did not act on those changes is not asked this`
+        : `the changes could not be compared line by line (git diff-tree: ${r.error?.code ?? `exit ${r.status}`}): who built which commit is unknown, so nothing is decided on it — try again`, { git: r.error?.code ?? r.status, pairs: ask.length });
+    }
     let cur = null; let file = null;
     for (const line of (r.stdout ?? '').split('\n')) {
       if (out.has(line)) { cur = out.get(line); file = null; continue; }
@@ -785,11 +791,14 @@ function diffsOf(repo, f, keys, lines, paths = null) {
   const P = lines && paths ? [...paths] : null;
   const covers = (v) => !!v && (v.scope === null || (!!P && P.every((p) => v.scope.has(p))));
   const ask = [...new Set(keys)].filter((k) => !covers(memo.get(`${mode} ${k}`)));
+  // a comparison git could not finish in this command fails again at once, without git: it would fail the same way
+  for (const k of ask) { const e = memo.get(`failed ${mode} ${k}`); if (e) throw e; }
   if (ask.length) {
     let scope = P ? new Set(P) : null;
     if (scope) for (const k of ask) for (const p of memo.get(`${mode} ${k}`)?.scope ?? []) scope.add(p);
     if (scope && !pathGroups(scope)) scope = null;   // a path git cannot be given literally: the whole diff
-    for (const [k, v] of treeDiffs(repo, ask, lines, scope)) memo.set(`${mode} ${k}`, { ...v, scope });
+    let got; try { got = treeDiffs(repo, ask, lines, scope); } catch (e) { if (e.details?.git !== undefined) for (const k of ask) memo.set(`failed ${mode} ${k}`, e); throw e; }
+    for (const [k, v] of got) memo.set(`${mode} ${k}`, { ...v, scope });
   }
   const out = new Map(); for (const k of keys) { const v = memo.get(`${mode} ${k}`); if (v) out.set(k, v); }
   return out;
@@ -1048,10 +1057,13 @@ export function holdersOf(repo, f, xs, commit, base) {
     const key = `holds ${x.id} ${x.r.revision ?? '-'} ${commit} ${base ?? '-'}`;
     if (memo.has(key)) { out.set(x, memo.get(key)); continue; }
     for (const b of [...new Set((x.r.builds ?? []).map((y) => y?.commit).filter((c) => typeof c === 'string'))]) pairs.push({ x, key, r: x.r, build: b });
-    out.set(x, []); memo.set(key, out.get(x));
+    out.set(x, []);
   }
   const hit = sourcesInMany(repo, f, pairs, [{ c: commit, base, who: [] }]);
   pairs.forEach((p, i) => { if (hit[i].length) out.get(p.x).push(p.build); });
+  // kept only once answered: a comparison that failed is never remembered as "holds nothing" (delta-9 V-2)
+  for (const p of pairs) memo.set(p.key, out.get(p.x));
+  for (const x of xs) { const key = `holds ${x.id} ${x.r.revision ?? '-'} ${commit} ${base ?? '-'}`; if (!memo.has(key)) memo.set(key, out.get(x)); }
   return out;
 }
 /** Every identity that acted on a run for an independent role or as a decider: its independent reviews, the defects they found, verified, rejected or reopened, and its escalation decisions. */

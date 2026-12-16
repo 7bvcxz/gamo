@@ -139,8 +139,7 @@ function startChecks(ctx, scan, policy, commit, { supersedes = null, trivial = f
   // every run it acted on asked in one batch (store.holdersOf, delta-8 T-3), and kept for the command: a refusal's
   // remedy asks again
   // a run that cannot be read counts by what its damaged record still says (delta-8 T-5: strict side only)
-  const reviewed = caller ? scan.map((x) => (x.error ? (x.damaged ? unreadableShape(x) : null) : x.r?.integrity === 'journal' ? x : null)).filter((x) => x && independentActorsOf(x.r).some((a) => sameIdentity(caller, a))) : [];
-  const holds = reviewed.length ? holdersOf(repo, f, reviewed, commit, base) : new Map();
+  const { reviewed, holds } = reviewerHolds(repo, f, scan, caller, commit, base);
   for (const x of reviewed) {
     const at = holds.get(x) ?? [];
     if (at.length) throw new StudioError('E_PERMISSION', `${caller.id} acted for an independent role on ${x.id}, whose change holds ${short(commit)} (at ${shorts(at)}): a reviewer does not start a run of a change it reviewed — it would be the author of what it judged. ${x.id} reviews that change: its author (${x.r.author?.id ?? '?'}) continues it there with another reviewer, and ${caller.id}'s passing acts on it no longer count`, { run: x.id, at });
@@ -171,6 +170,17 @@ function startChecks(ctx, scan, policy, commit, { supersedes = null, trivial = f
   return { same, facts, f, prior, taken };
 }
 
+/**
+ * The runs `caller` acted on for an independent role (a run that cannot be read: by what its damaged record still says,
+ * delta-8 T-5) and, of each, the builds whose change holds `commit` built from `base` (store.holdersOf, one batch, kept in
+ * the facts object). team.run.start asks it before taking the start lock — the git work, which grows with the caller's
+ * reviewed changes in the started commit's files (delta-9 V-2), is done there, outside the lock — and again under it,
+ * where only a run whose revision changed meanwhile, or a new one, is asked of git.
+ */
+function reviewerHolds(repo, f, scan, caller, commit, base) {
+  const reviewed = caller ? scan.map((x) => (x.error ? (x.damaged ? unreadableShape(x) : null) : x.r?.integrity === 'journal' ? x : null)).filter((x) => x && independentActorsOf(x.r).some((a) => sameIdentity(caller, a))) : [];
+  return { reviewed, holds: reviewed.length ? holdersOf(repo, f, reviewed, commit, base) : new Map() };
+}
 /**
  * What team.build.update checks before it moves `run` onto `commit`, under the start lock: throws its refusal, or returns
  * the commit's facts. Only the run's author moves it, never an identity that reviewed it (delta-5 P-1); a commit has one
@@ -447,9 +457,14 @@ export function register(reg) {
   function startRun(ctx, inp, home, repo, policy, commit, kept = {}) {
     const x = examine(ctx, inp.change, commit, policy); kept.base = x.base;
     const sel = selectRoles(roleDocs(), { ...inp.change, paths: x.paths, risk: x.risk.risk }, policy);
+    // the reviewer check's git work before the lock (delta-9 V-2): it grows with the caller's reviewed changes, and other
+    // starts wait while the lock is held. Under the lock the check is asked again with the same facts: only a run whose
+    // revision changed meanwhile, or a new one, is asked of git. A failure here is the check's: it is met again there.
+    const pre = scanRuns(home); kept.f = factsOf(repo, knownFacts(pre));
+    try { reviewerHolds(repo, kept.f, pre, inp.author, commit, x.base); } catch (e) { if (e.code === 'E_REVISION') throw e; }
     // one decision at a time about which runs review which commits: the checks and the new record under the home's start lock (delta NEW-5, R-2)
     return withStartLock(home, () => {
-    const scan = scanRuns(home); kept.f = factsOf(repo, knownFacts(scan));
+    const scan = scanRuns(home);
     const { facts, taken, f } = startChecks(ctx, scan, policy, commit, { supersedes: inp.supersedes ?? null, trivial: sel.trivial, caller: inp.author, base: x.base, f: kept.f });
     const id = `team-${stamp()}`; const at = new Date().toISOString();
     // superseding takes over every unfinished run of the change, each marked under its lock; their unresolved defects,

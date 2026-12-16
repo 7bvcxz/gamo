@@ -143,13 +143,15 @@ test('T-TEAM-MOVE-GATE (delta-9 V-4): the release manager\'s run supersedes R1 a
 const patches = (() => {
   const cp = createRequire(import.meta.url)('node:child_process'); const orig = cp.spawnSync; const log = [];
   let failing = false;   // when set, a line diff answers as a process killed for its output past the buffer (ENOBUFS)
+  let lock = null;       // a start lock file: whether it was held when each line diff ran is recorded
   cp.spawnSync = (...a) => {
     const args = a[1] ?? []; const patch = a[0] === 'git' && args.includes('diff-tree') && args.includes('-p');
-    if (patch && failing) { const r = orig(...a); return { ...r, stdout: String(r.stdout ?? '').slice(0, 40), status: null, signal: 'SIGTERM', error: Object.assign(new Error('spawnSync git ENOBUFS'), { code: 'ENOBUFS' }) }; }
-    const r = orig(...a); if (patch) log.push({ args, out: String(r.stdout ?? '') }); return r;
+    const locked = patch && lock ? fs.existsSync(lock) : null;
+    if (patch && failing) { const r = orig(...a); log.push({ args, out: '', locked, failed: true }); return { ...r, stdout: String(r.stdout ?? '').slice(0, 40), status: null, signal: 'SIGTERM', error: Object.assign(new Error('spawnSync git ENOBUFS'), { code: 'ENOBUFS' }) }; }
+    const r = orig(...a); if (patch) log.push({ args, out: String(r.stdout ?? ''), locked }); return r;
   };
   syncBuiltinESMExports();
-  return { mark: () => log.length, since: (k) => log.slice(k), fail: (on) => { failing = on; } };
+  return { mark: () => log.length, since: (k) => log.slice(k), fail: (on) => { failing = on; }, watch: (f) => { lock = f; } };
 })();
 const sha256 = (x) => crypto.createHash('sha256').update(x).digest('hex');
 /** `n` journaled runs, each a `depth`-commit change of `commits` (base: its build's depth-th first-parent ancestor), unfinished, each reviewed for functional QA by `qa` — as the re-review's bench11 writes them. */
@@ -188,11 +190,13 @@ test('T-TEAM-LINE-DIFF-SCOPE (delta-9 V-2): an identity that reviewed 20 five-co
 
   // refused: a child of the last build (held by the unfinished runs) that adds a row of its own
   s.g('checkout', '-q', '-f', commits.at(-1)); const K = s.commit({ 'TESTS.md': `${table}| K adds a row of its own |\n` }, 'K');
-  k = patches.mark(); const e = await start(s, K, { author: qa }); asked = patches.since(k);
+  patches.watch(path.join(s.home, 'team', 'starts.lock'));
+  k = patches.mark(); const e = await start(s, K, { author: qa }); asked = patches.since(k); patches.watch(null);
   assert.equal(refused(e, 'K, on held builds').code, 'E_SCHEMA');
   t.diagnostic(`refused: ${asked.length} line diff(s), ${asked.reduce((n, x) => n + x.out.length, 0)} bytes`);
   assert.equal(asked.length, 1, `one line diff for the refused start — its checks, the remedies' checks and the refusal's learning share it: ${asked.length}`);
   assert.ok(scoped(asked) && bigLines(asked) === 0, 'limited to TESTS.md');
+  assert.deepEqual(asked.map((x) => x.locked), [false], 'the line diff runs before the start lock is taken: other starts do not wait for it');
 
   // a line comparison git cannot finish (its output past the buffer) is not "no line in common": the act is refused
   const u = scratch(); const UB = u.commit({ 'src/a.gd': 'x = 1\ny = 1\nz = 1\n', 'src/c.gd': 'c = 1\n' }, 'B'); u.g('branch', 'release', UB);
@@ -203,6 +207,21 @@ test('T-TEAM-LINE-DIFF-SCOPE (delta-9 V-2): an identity that reviewed 20 five-co
   patches.fail(true); let e2; try { e2 = await review(u, U2, 'functional-qa', UP, 'pass', [], author); } finally { patches.fail(false); }
   assert.equal(refused(e2, 'the author\'s review while git cannot finish the comparison').code, 'E_CHECK_FAILED', `a failed comparison refuses the act: ${e2.error?.message}`);
   assert.deepEqual(await codes(u, U2, UP, author), DENIED, 'once git answers, the author is refused as a builder of a part');
+
+  // a start whose reviewer check git cannot finish: refused, saying why, the comparison asked once — a failure before the
+  // lock is neither forgotten (the check under the lock meets it again) nor read as "holds nothing"
+  const w = scratch(); const WB = w.commit({ 'src/a.gd': 'a = 1\n', 'src/b.gd': 'b = 1\n', 'src/v.gd': 'version = 1\n' }, 'B'); w.g('branch', 'release', WB);
+  const WX = w.commit({ 'src/a.gd': 'a = 2  # the author, part one\n' }, 'X'); const WY = w.commit({ 'src/b.gd': 'b = 2  # the author, part two\n' }, 'Y');
+  w.g('checkout', '-q', '-b', 'rel', 'release'); w.g('cherry-pick', '-n', WX); fs.writeFileSync(path.join(w.repo, 'src/v.gd'), 'version = 2  # the release manager\n'); w.g('add', '-A'); w.g('commit', '-q', '-m', 'backport X, version 2');
+  const WP = w.g('rev-parse', 'HEAD'); const W2 = ok(await start(w, WP, { author: rm })).run;
+  assert.deepEqual(await codes(w, W2, WP, author), ALLOWED, 'the author reviews the backport before its own run exists');
+  patches.watch(path.join(w.home, 'team', 'starts.lock'));
+  k = patches.mark(); patches.fail(true); let e3; try { e3 = await start(w, WY, { change: { base: WB } }); } finally { patches.fail(false); patches.watch(null); }
+  asked = patches.since(k);
+  const err = refused(e3, 'the author\'s start of X+Y while git cannot finish the comparison');
+  assert.equal(err.code, 'E_CHECK_FAILED', `refused, not accepted: ${err.message}`);
+  assert.match(err.message, /too large for one command/, 'it says why');
+  assert.deepEqual(asked.map((x) => [x.failed, x.locked]), [[true, false]], `one line diff, before the lock; the check under the lock and the learning meet its failure again without git: ${JSON.stringify(asked.map((x) => [x.failed, x.locked]))}`);
 });
 
 // ---- V-3: a part of a change carried with lines of the carrier's own in the same commit ------------------------------
