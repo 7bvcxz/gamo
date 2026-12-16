@@ -615,15 +615,27 @@ Normative: `architecture/MCP.md`.
 ## Step 26 — Build, CI and release gates
 
 Run:
-- the acceptance from a clean clone: `node tools/acceptance/release-e2e.mjs <out>`
-- CI, locally as in `.github/workflows/gamo-studio.yml`: `tools/ci/ci.sh [--release]`
+- the unit tests: `GAMO_STUDIO_TEST_TMP=<dir> npm test` (`tests/unit/build26.test.mjs`, `tests/unit/build26browser.test.mjs`)
+- the acceptance from a clean clone (commit first: it builds HEAD): `GAMO_STUDIO_TEST_TMP=<dir> node tools/acceptance/release-e2e.mjs <out>`
+- CI, locally as in `.github/workflows/gamo-studio.yml`: `GAMO_STUDIO_HOME=<scratch> tools/ci/ci.sh [--release]`
 
-Normative: `architecture/RELEASE.md`.
+Normative: `architecture/RELEASE.md`. The corrections after the independent review (F1–F15) and the proof that each
+test fails on the reviewed code (every fix reverted in turn, and the review's eight mutations):
+`~/Workspace/gamo-studio-artifacts/step26fix/mutations.txt`.
 
 | Test | Protects | Fails when |
 |---|---|---|
-| acceptance release-e2e (clean clone of HEAD, actual engine, 23 checks) | Inspect and matrix: public = a top-level game, Studio never. Two builds of a clean commit byte-identical. Verify: hashes, a clean pack, Chromium desktop and mobile drawn without console errors. A passed, release-eligible QA gate; release.verify passing its gates and not releasing the non-public reference; no QA run blocks. The version policy. A seeded failing commit's gate fails and blocks its release; another commit's gate does not stand for it. The rollback rehearsal restores byte for byte. An independent plain-engine build: the same files as Studio's, identical without the excluded files. deploy-web.sh and the site's discovery unchanged; no Studio in the catalogue | a failing gate lets a release through, a build is not reproducible, Studio leaks into a pack or the catalogue |
-| unit (registry) T-CLI-DOCS, M8 and the import rules | the build and release commands' definitions, errors and layering | — |
+| unit T-B26-PASS | a clean, verified, QA-gated, rehearsed build with the version bumped is ready; the nine gates named in order | a gate is missing or a releasable build is blocked |
+| unit T-B26-DIRTY, T-B26-SOURCE, T-B26-FORMAT (F1) | `dirty` is what the copy holds (a patch, an untracked file; not `include_dirty` alone); the default build ignores the worktree; a dirty build, and a build whose tree is not the QA run's commit's clean tree, is blocked (`same-commit`, `same-source`); format-1 manifests refused | a dirty build is recorded clean or released (review G5, M8) |
+| unit T-B26-BRIDGES, T-B26-SCAN, T-B26-DECLARED, T-B26-REAL-GAMES (F2) | every opener kind and gate as the games write them (Corn's const-gated `?qa=fixture`, Popcorn's and Windup's `?dev=1`, Momonium's page global, a shell setting it from the address, debug-build and early-return guards, debug input actions); the game's own "must be false in any release" rule; what does not ship not scanned; Corn's `?debug=` view declared only while Debug.gd says read-only; the real games read in place | a live or ungated bridge passes, or the rule is ignored |
+| unit T-B26-PACK (F5) | forbidden paths match pack paths (no `res://`); an unreadable pack fails export, verify and release; the reference QA suite forbids `tests/` | a pack with the game's tests passes (review p4) |
+| unit T-B26-RECORD, T-B26-BROWSERGATE (F3, F7) | `browser: false`, a forged journal line, a missing, changed or desktop-only record, a changed manifest and a second manifest line do not pass `build-verified` | review G1–G4b |
+| unit T-B26-BROWSER-RUNS/LATE/NOTGAME/STOPS (F4) | Chromium: a running page passes on desktop and mobile; an error or a throw after the first frame, a canvas painted with no engine, one never drawn, a game that stops after its first frames, and one that stops before drawing (not waited for) fail | review V3–V6 |
+| unit T-B26-QA, T-B26-VERSION, T-B26-ROLLBACK, T-B26-DEPLOYED (F6, F8, F14, F15) | no, failed, another commit's or a not-eligible QA run blocks; the build must carry the deployed version bumped (minor/major with `owner_request`); no, stale or damaged rehearsal blocks, links kept, the candidate as built; `release.check-deployed` names a differing file and a version | a gate is advisory |
+| unit T-B26-PROJECT, T-B26-MATRIX, T-B26-COMPARE (F10, F12) | another project's build is `E_SCHEMA` everywhere; a nested project in the matrix, deployed by its own script; reproducible inputs | review G6, the matrix omission |
+| unit T-B26-SCRATCH (F9, F11, F13) | write-once trees removed; a Godot started by the acceptance or `ci.sh` gets its own HOME/XDG folders; `ci.sh` removes its own home; the workflow reads only | the acceptance exits 1 after passing, or writes the person's Godot folders |
+| acceptance release-e2e (clean clone of HEAD, actual engine) | Inspect (nested deployed by its own script) and matrix. Two builds byte-identical; verified with the engine started, frames running and no error through the settle window on desktop and mobile. A passed QA gate, a rehearsal, release.verify passing all gates and not releasing the reference; no QA run blocks at qa-gate alone. browser:false blocks at build-verified alone (F3). The default build ignores the worktree; include_dirty is recorded dirty and blocked at same-commit and same-source alone (F1). The version policy. A seeded failing commit blocked; another commit's gate does not stand for it. The rollback. Games that quit in _ready and err 3 s in fail the browser (F4). Corn's bridge judged by its rule, the verdict flipping with DEV_BRIDGE (F2). deploy-web.sh windup in the scratch clone checked by release.check-deployed, and a changed folder's deploy failing it (F8). The plain-engine builds in scratch XDG folders, the person's untouched (F13). deploy-web.sh and the site's discovery unchanged; the repository's docs/ unwritten; the scratch removed (F9) | a failing gate lets a release through, a build is not reproducible, Studio leaks into a pack or the catalogue, a deploy is not the verified build |
+| unit (registry) T-CLI-DOCS, T-REG-COV and the import rules | the build and release commands' definitions, errors and layering (`commands.mjs` exports only `register`; the helpers are `pack.mjs`, `bridges.mjs`, `browser.mjs`) | — |
 
 ## Step 27 — Quadrillion Corn pilot
 

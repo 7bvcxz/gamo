@@ -37,6 +37,45 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
   animation capture, and the live `adapter.conform`.
 - Next: the independent review; Step 28 (Corn's clock, 20x, independent QA).
 
+## Step 26 corrections — the independent review's F1–F15 (#222) — 2026-12-16
+
+Review: `~/Workspace/gamo-studio-review/step26/REVIEW.md` (not met: F1–F3 high). Branch `s26fix`; evidence
+`~/Workspace/gamo-studio-artifacts/step26fix/`.
+
+- F1: a build is dirty exactly when its session copy holds a patch or an untracked file (`inputs.dirty_detail`);
+  manifest format 2, format 1 refused. `release.verify` adds `same-source`: the build's tree must be the clean tree of
+  the QA run's commit.
+- F2: `src/features/build/bridges.mjs` finds every QA, fixture and dev opener in what ships, with its gate; a live or
+  ungated one, or a broken release rule of the game's own ("must be false in any release"), fails `build.verify` and
+  `release.verify`. Per game (RELEASE.md §1.2): Corn fails until `DEV_BRIDGE` is false, as its rule says; Popcorn and
+  Windup fail on an ungated `?dev=1`; Motorio on its debug keys; Momonium passes (page-script only).
+- F3, F7: `release.verify` opens the last sealed verification (hash, build, manifest) and requires the browser on
+  desktop and mobile; one manifest line per build.
+- F4: `src/features/build/browser.mjs`: the engine's banner, a drawn canvas, frames still running and no error through
+  an 8 s window after the first draw.
+- F5: forbidden pack paths match pack paths; an unreadable pack fails.
+- F6: `tests/unit/build26.test.mjs`, `tests/unit/build26browser.test.mjs`: every build and release command with its
+  failures.
+- F8: `version` and `rollback` gates; `release.check-deployed` checks what `deploy-web.sh` wrote against the verified
+  build (it is a different artifact); the plan bumps and commits first.
+- F9, F13: the acceptance removes write-once trees and gives every Godot it starts its own HOME/XDG folders; `ci.sh`
+  scopes XDG and removes the home it made. F10: nested projects in the matrix. F11: workflow `permissions: contents:
+  read`. F12: another project's build is `E_SCHEMA`. F14: links kept, candidate checked as built, rehearsal sealed and
+  journalled. F15: strict versions, `owner_request`.
+- Verified (host load 25–28, swap full, about 14 GB available):
+  - unit 261/261 (`npm test`; `build26` 19/19, `build26browser` 4/4).
+  - Acceptance from a clean clone of the fixes: 38/38, exit 0, scratch removed (`e2e-2/`). The first run (`e2e-1/`,
+    37/38) failed one check that was too narrow: Godot 4.7's Web build keeps its main loop running after
+    `get_tree().quit()`, so the quit-in-`_ready` game fails on what follows (desktop never drawn, the mobile scene's
+    errors), not on the frame count. The check now asks for a failed viewport with its reason.
+  - Mutations (`mutations.txt`): every fix reverted in turn and the review's eight mutations, against the unit tests:
+    46/46 killed (F2c survived its first run; T-B26-SCAN now checks a rule no opener reads). The review's M1, M4, M5,
+    M7 and M8, which survived the unit suite and the acceptance before, are each killed by a unit test.
+  - `tools/ci/ci.sh --release` with a scratch `GAMO_STUDIO_HOME`: exit 0 in 3 m 13 s (unit 261/261 under
+    XDG folders of the CI home, build, verify with Chromium, QA, rehearsal, `release.verify`; `ci-release.log`).
+- Not done: the GitHub workflow has still never run (an external action); the games' own bridges are not changed by
+  Studio (each game's work).
+
 ## Step 26 — Build, CI, release gates and standalone game compatibility (#222) — 2026-12-16
 
 - Built (normative `architecture/RELEASE.md`; `src/features/build/commands.mjs`; `doc/14-build-release.md`):
