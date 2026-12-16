@@ -123,10 +123,17 @@ Examples (T-TEAM-SELECT):
 change, or of one commit inside it, is a changed line of that commit's own diff or of its run's change up to it (one
 commit of a multi-commit run backported alone, some of a commit's lines carried by hand, a second developer's commit
 cherry-picked into another's run; a diff from no parent, a whole snapshot, is not taken for this, as it holds every
-line of its tree). Unverified records lend no authorship, and a run whose record cannot be read and may
+line of its tree) — and a sixth: **the source's work carried together with lines of the carrier's own in the same
+commit** (delta-9 V-3: `cherry-pick -n` and a version bump, a line of a fix carried beside an edit). Over the files both
+the change (or one commit inside it) and the source's diff touch, and their **telling** lines (at least 8 characters
+without whitespace, a letter or a digit among them: not a brace, `else:`, `pass`), compared as above: the lines in
+common hold **two or more added lines of the source**, or **one**, when the lines in common are at least half of either
+side's telling lines there. Two people who change the same line differently share only its removal, which is not an
+added line of the source. Unverified records lend no authorship, and a run whose record cannot be read and may
   hold a commit of the change — or that nothing attributes — refuses the independent act (`E_CHECK_FAILED`, delta-7 S-4):
   who built that commit is unknown. **Independence is read as the record is now** (delta-7 S-2): a later `team.run.start`
-  (accepted or refused) or `team.build.update` (accepted or refused: a refused move is a claim too, delta-8 T-6) that
+  (accepted or refused; a refused start asks the question its checks asked, the change from the start's base: delta-9)
+  or `team.build.update` (accepted or refused: a refused move is a claim too, delta-8 T-6) that
   shows an identity built a commit of a run's change marks that run
   (`learned_authors`, with the builds whose change holds the commit), and from then on its passing acts there — passing
   reviews, verifications, rejections and escalation decisions — no longer count for the gate (unmet or fail, saying
@@ -172,6 +179,15 @@ statuses are open, fixed, verified, rejected and reopened.
   contradicted about that build (below) is `fail` (or `unmet` for a blocked review), saying so; a line never turns a
   run's unmet or fail into a pass. `team.gate` reads every run of the home for this, and so does each command that
   returns a gate after its write.
+- **…and as every line knows that build** (delta-9 V-1): a pass of a build that **another line** knows is broken (a
+  failing last review there, a blocking defect found there and not verified there, a verification there reopened) is
+  reported `fail` — `unmet` when that line's word is a blocked review — with a `why` naming that line and its reason, and
+  `gate.line_state: pass` keeping the line's own judgment, which the holds read (below). `team.gate` lists such a build
+  under `contested_passes` (with the reasons), not under `passed_builds`, and gives `commit_state`: the current build's
+  state over every run of the home that reviews it, computed as `team.runs {commit}` computes it (its `state`, each
+  run's row). A line that has recorded nothing about the build (a fresh run not reviewed yet) contradicts nothing: the
+  gate still passes, and `commit_state` says `unmet`. Every command that returns a gate (a review, a defect update, an
+  escalation, `team.build.update`: delta-9 V-4) returns the gate `team.gate` reports.
 
 **Escalation and conflict** have a command (review M-3): `team.escalate` records a decision by the role's
 `escalates_to`, or by the owner (a person: an agent is refused as owner), never by the author or a builder of the run
@@ -246,10 +262,12 @@ So a re-review of the same commit (or of an amend) by supersede that fails it, a
 recorded after the line's run passed that build, withdraw every earlier pass of it; a later pass of that role (or the
 defect verified there) restores it: the latest word about a build decides. The holds, the unfinished check (the line's
 run is unfinished again, and a fresh start is told to continue it), the remedies, `team.gate`, `team.runs` and the gates
-the mutating commands return all read it. **Lines are judged apart**: a fresh run of the same commit that does not
-supersede the passing run is another line; it holds the build through its own holds (its gate fails there), and the
-first line's pass stands in its own rows (a contradiction across lines would hold each line's fix against the other's:
-neither could move onto it). `team.runs {commit}` gives the commit's state over every line (`state`).
+the mutating commands return all read it. **Lines are judged apart for the holds**: a fresh run of the same commit that
+does not supersede the passing run is another line; it holds the build through its own holds (its gate fails there),
+and the first line's pass still counts for the first line's own holds (a contradiction across lines in the holds would
+hold each line's fix against the other's: neither could move onto it). **What is reported reads every line** (delta-9
+V-1): the first line's `team.gate` and its rows in `team.runs` say `fail` for that build (`line_state` / `line_gate`
+`pass`), and `team.runs {commit}` gives the commit's state over every line (`state`).
 
 **A pass the record contradicts is withdrawn** (delta-6 Q-1). The mark vouched for the build as the gate stood when
 the run left it; the record can learn more afterwards (a review answering a packet taken before the move, a defect
@@ -311,9 +329,11 @@ predecessor (its packet, its resolved defect) names that predecessor (delta-7 S-
 lists every run with a build that is that commit, has its tree (as above) or makes its change (its patch), and every run
 that cannot be read and may be one of them. Each row says how it matched (`matched_by`), which build (`matched_build`),
 that build's own `gate` — **its line's state of that build** (delta-8 T-1: one build, one state in a line, whichever of
-its runs is asked) — the run's gate on its current build as its line knows it (`run_gate`) and the build it passed on
-(`passed_on`); and `state`, the commit's state over every row: `fail` when a row fails, else `unmet` when a row that
-is the build itself or an amend is not a pass (or a run that may review it cannot be read), else `pass`.
+its runs is asked), but never `pass` while another line knows that build is broken or blocked (delta-9 V-1: `fail` or
+`unmet`, with `line_gate: pass` and `other_lines`, the reasons) — the run's gate on its current build as `team.gate`
+reports it (`run_gate`) and the build it passed on (`passed_on`); and `state`, the commit's state over every row:
+`fail` when a row fails, else `unmet` when a row that is the build itself or an amend is not a pass (or a run that may
+review it cannot be read), else `pass`.
 `build` is `current` or `earlier` for the build itself or an amend of it (the same tree on the same parent tree). Of an
 earlier build, `fail` is decided first: where the run passed on it and left it but the pass was withdrawn (above;
 `unmet` if only a blocked review withdrew it), then `pass` where the run passed on it and moved on, else `fail` where a
@@ -461,7 +481,9 @@ context: independent of the author, not of each other, and each record says so.
   later, it learns at a `team.run.start` or a `team.build.update`, accepted or refused (delta-8 T-6), reading every run
   as it is after its own write (T-4); the command that learns writes the marks, under each run's lock, and reports them
   (`learned`); a mark for a run that cannot be read is a journal line, read with the record once it reads (`pending`,
-  T-5); a mark it could not write (a lock held past the wait) is reported with its error and not retried. For a
+  T-5); a mark it could not write (a lock held past the wait) is reported with its error and not retried. A refused
+  start learns what its checks asked, the change from the start's base (delta-9; before, only the commit's own diff, so
+  a reviewer refused for a change it reviewed from a base was not learned there, though the refusal said so). For a
   record that does not read at all, the builds the journal gives it are asked alone (no base): a commit inside its
   change that is not one of its builds is not found there. A claim can be made in another identity's name, which makes that identity
   not independent wherever the commit is (strict side only; the delta-6 re-review's O-2).
@@ -485,6 +507,18 @@ context: independent of the author, not of each other, and each record says so.
   parent (a root commit's whole snapshot) is not taken as a source for this direction: every small change whose lines
   exist in that tree would match. Strict side: a small change whose lines all appear in an identity's larger change
   makes that identity not independent there.
+- **A part carried with lines of the carrier's own in the same commit** (delta-9 V-3) is matched by what the two have
+  in common over the files both touch and their telling lines (§5): two or more added lines of the source, or one that
+  is at least half of either side's telling lines there — `cherry-pick -n` with a version bump, a line of a fix carried
+  beside an edit of the same file (the delta-8 re-review's X3 and X3b: the author is now `E_PERMISSION` ×3). **Not
+  recognised, so the author of the source can still review it:** exactly one added telling line of its change in
+  common, when the lines in common are under half of the carrier's telling lines in those files **and** under half of the
+  source's there — one line diluted on both sides (pinned as the limit: one of four lines among three of the
+  carrier's, T-TEAM-CARRIED-PART); a carried line whose
+  text was edited; and a part made only of lines that are not telling (`}`, `pass`, `else:`, under 8 characters
+  without whitespace). **Strict side:** two changes that add the same two telling lines to the same file, or one that
+  is half of either side's telling lines there, make each one's builder not independent for the other, by coincidence
+  too; a learning start then withdraws that builder's passes there.
 - To know all this, an independent review, a verification, rejection or reopen, and an escalation decision read every
   run of the home (as a start does) before taking the run's lock, and again under it if the run moved in between: a
   writer stalled past the wait anywhere in the home makes them answer `E_REVISION` (try again). They watch the journal
@@ -502,26 +536,73 @@ context: independent of the author, not of each other, and each record says so.
 - The cost of a start, a move and `team.select` grows with the commit's ancestry (one `git log` of it, a file list for
   each ancestor whose tree is not known): about 1 s at 20,000 commits and 5 s at 100,000 (the delta-4 re-review's P-5).
   A refusal checks each remedy it names, so it costs a few ancestry walks more.
-- **The cost of a start no longer grows with its caller's history** (delta-8 T-3). A start asks whether each run its
-  caller acted on holds the commit (the reviewer check, the remedy's check, the learning). Delta-7 asked git four times
-  for every build of every such run, inside the start lock: 13.5 s refused / 7.8 s accepted at 200 reviewed runs,
-  51.5 s / 35.3 s at 1,000, 96.6 s / 61.4 s at 2,000 (`delta8/logs/bench10-before.log`, load 14–21), past the 20 s
-  timeout, with every other start and move of the home answering `E_REVISION` meanwhile. Now every range `base..build`
-  of those runs comes from one `git log --topo-order` of their union's ancestry, painted in memory (git's merge-base
-  walk), and the trees, file lists, patch ids and both diff passes are one git process each for all of them, asked once
-  per command: 2.1 s / 0.56 s at 200, 2.3 s / 0.64 s at 1,000 and 2,000 (`bench10-after-*.log`, same home and load).
-  What remains grows with the union's ancestry (one walk, as the start's own ancestry walk) and the total size of those
-  changes (in memory). The work still runs inside the start lock; at these figures it does not need to leave it.
+- **What a start costs with its caller's history** (delta-8 T-3, delta-9 V-2). A start asks whether each run its caller
+  acted on holds the commit (the reviewer check, the remedies' check, the learning). Delta-7 asked git four times for
+  every build of every such run, inside the start lock: 13.5 s refused / 7.8 s accepted at 200 reviewed runs, 96.6 s /
+  61.4 s at 2,000 (`delta8/logs/bench10-before.log`). Delta-8 asked it in one batch — 2.1 s / 0.56 s at 200, 2.3 s /
+  0.64 s at 2,000 one-commit changes (`bench10-after-*.log`) — but compared lines over whole changes: when the reviewed
+  runs are multi-commit changes that share a file with the started commit (every Studio step touches `TESTS.md`), each
+  such change's whole patch was produced and parsed, twice on a refusal, inside the lock. Now (delta-9):
+  - each comparison reads only the files both of its sides touch: the line diffs carry that pathspec (literal paths; a
+    name git quotes is read back; at most 2,000 paths a process) and are kept per tree pair with the files they cover;
+  - a refused start's learning reuses the start's facts: the same diffs are not made twice;
+  - the reviewer check's git work runs **before the start lock**, and again under it with the same facts, where only a
+    run whose revision changed meanwhile is asked of git: other starts do not wait behind it.
+
+  Measured with the delta-8 re-review's bench (`delta9/logs/bench12-*.log`: its bench11, plus an accepted start of an
+  orphan commit holding only `TESTS.md` and the patch bytes each call caused; 2,000 synthetic journaled runs over the
+  real repository, each a DEPTH-commit change; each start in a fresh process; the timeout is 20 s):
+
+  | Reviewed changes | Refused start, delta-8 | Refused start, now | Accepted `TESTS.md` start, delta-8 | now |
+  |---|---|---|---|---|
+  | 10 × 45 commits | 3.5 s (60 MB of patch) | 0.93 s (0.6 MB) | 2.2 s (30 MB) | 0.80 s (0.5 MB) |
+  | 50 × 45 | 15.5 s (319 MB) | 1.16 s (2.1 MB) | 8.1 s (160 MB) | 1.05 s (1.9 MB) |
+  | 200 × 45 | 32.5 s (517 MB) | 1.82 s (5.1 MB) | 16.7 s (259 MB) | 1.52 s (4.9 MB) |
+  | 1,000 / 2,000 × 45 | 30.4 / 31.5 s (re-review) | 2.65 / 3.05 s | — | 2.45 / 2.51 s |
+  | 10 × 20 | 1.9 s (16 MB) | 0.86 s (0.3 MB) | 1.2 s (8 MB) | 0.80 s (0.3 MB) |
+  | 50 × 20 | 8.1 s (158 MB) | 1.06 s (1.2 MB) | 4.1 s (79 MB) | 0.97 s (1.1 MB) |
+  | 200 × 20 | 22.0 s (384 MB) | 1.52 s (2.9 MB) | 11.2 s (192 MB) | 1.32 s (2.7 MB) |
+  | 1,000 / 2,000 × 20 | — / 22.5 s (re-review) | 2.03 / 2.24 s | — | 1.76 / 1.88 s |
+
+  Delta-8: `bench12-before.log` (the code of `22ecc9b4`, load 19–23; the 1,000 / 2,000 rows are the re-review's bench11,
+  load 11–17); now: `bench12-final.log` (load 14–19). A refused start makes one line diff, not two. While qa-all (2,000
+  reviewed changes) is refused in 3.2 s, starts by another identity launched 0.3, 1, 3 and 13 s in answer as usual in
+  0.78–0.83 s each, with no `E_REVISION` (lock12; the re-review's lock11 had them answer `E_REVISION` during a 30 s
+  start).
+
+  **Not bounded: a wide start.** What remains grows with the reviewed changes' lines **in the started change's files**.
+  An identity that reviewed 10 or 50 of the 45-commit changes and starts a 200-commit change of 2,862 files (`e9bf910d`
+  from its 200th first-parent ancestor, the `wide` kind) is refused `E_PERMISSION` in 2.7 / 11.1 s (it reviewed a part
+  of that change, as the delta-8 code also answers); at 200, 1,000 and 2,000 reviewed changes the comparison passes
+  git's 256 MiB buffer, and the start is refused `E_CHECK_FAILED` ("too large for one command") in 7.6 / 8.9 / 10.7 s.
+  That work runs before the start lock: starts by others launched 0.3, 1 and 3 s into such a start answered as usual,
+  in about 0.75 s each, with no `E_REVISION` (`delta9/logs/lock12-wide.log`). Such an identity cannot start that change
+  (another identity can); a comparison git could not finish is never read as "nothing in common", as the delta-8 code
+  read a diff cut off at the buffer.
 - **What the line's judgment costs** (delta-8 T-1): `team.gate` and the gate a review, a defect update or an
   escalation returns now read every run of the home (its line, and the build classes in it). With 2,000 runs, a
   20,000-line journal and 500 claims (`delta8/logs/bench8.log`, load 12–17): `team.gate` 135–143 ms (18–22 ms when it
   read the run alone), a QA review 287–306 ms (137–156 ms), a review refused to the identity that built a commit of the
   change 197–207 / 349–359 / 1,751–1,836 ms for changes of 4 / 45 / 200 commits (181–188 / 288–291 / 1,602–1,637 ms).
-- **Lines are judged apart** (delta-8 T-1): a pass is withdrawn by its own line's records, not by another line's.
-  Another line that fails the same commit holds it through its own holds (a docs child, a start on it, a move onto it
-  are refused), and `team.runs {commit}` says `fail` for the commit (`state`); but the first line's rows and
-  `team.gate` still say `pass` for its own run. Judging across lines would let each line's held build refuse the other
-  line's fix. Review times across a line's runs are compared by the time each was recorded (`at`, milliseconds; a tie
-  counts the review that is not a pass).
+  Since delta-9 (V-1) `team.gate` also computes `commit_state` (the rows of `team.runs {commit}` for its current build):
+  with 2,000 runs (`delta9/logs/bench8.log`, load 19–26, a busier host than delta-8's 12–17) `team.gate` 329–435 ms
+  (one reading of 911 ms at load 26.5), a QA review 293–356 ms (one of 940 ms), a review refused to the identity that
+  built a commit of the change 245–252 / 477–493 / 888–901 ms for changes of 4 / 45 / 200 commits — the last faster
+  than delta-8's, its line diffs now limited to the files both sides touch. All far inside the 10 s timeouts.
+- **Lines are judged apart for the holds** (delta-8 T-1, delta-9 V-1): for the holds, a pass is withdrawn by its own
+  line's records, not by another line's. Another line that fails the same commit holds it through its own holds (a docs
+  child, a start on it, a move onto it are refused); judging across lines there would let each line's held build refuse
+  the other line's fix (the delta-8 fixer's deadlock). **What is reported reads every line:** the first line's
+  `team.gate`, its rows in `team.runs` and the gate a command returns say `fail` (`unmet` for a blocked review) for that
+  build, naming the other line, with the line's own `pass` as `gate.line_state` / `line_gate`; `passed_builds` leaves
+  the build out and `contested_passes` lists it; `commit_state` (team.gate) and `state` (team.runs {commit}) give the
+  commit's state over every run. The release manager's contract reads that gate and `commit_state`. Two limits, both
+  measured (`delta9/logs/probes-d9-X5.log`, `T-TEAM-LINES-REPORTED`): the cross-line report is about the build and its
+  amends, not their descendants — when line 1 passed G, then moved to its child N and passed N, and line 2 then fails G,
+  `team.gate` of line 1's run on N says `pass` (with G under `contested_passes`) and `team.runs {N}` says `pass`, while a
+  docs child of N and a start on N's child are refused by line 2's holds; and a run of the build that has recorded
+  nothing yet makes `commit_state` `unmet`, not the gate (it knows nothing against the build). Review times across a
+  line's runs are compared by the time each was recorded (`at`, milliseconds; a tie counts the review that is not a
+  pass).
 - Markdown that code reads outside the listed folders and names is still trivial (delta-4 N-9): the class is closed by
   category, not by reading what each file is used for.
