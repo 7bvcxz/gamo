@@ -9,6 +9,19 @@ import { StudioError } from '../../core/errors.mjs';
 import { REPO_ROOT, STUDIO_ROOT } from '../../core/paths.mjs';
 import { discover } from '../../workspace/discover.mjs';
 import { adapterPaths, staticConformance } from '../../workspace/conformance.mjs';
+import { spawnSync } from 'node:child_process';
+
+/**
+ * The commit a verified game tree came from: the last commit that changed the game's folder at the commit conform ran on (the
+ * session's source). Not the repository's HEAD (Step 28 part-1 review F9: HEAD was a commit on a local branch, which a fresh
+ * clone of main cannot resolve; the game's last commit is the same on a branch that only changed Studio, and is what a
+ * cherry-pick of the game's change re-creates). The tree hash, not this commit, is what sessions key on.
+ */
+export function gameCommitAt(repo, commit, gamePath) {
+  const r = spawnSync('git', ['-C', repo, 'log', '-1', '--format=%H', commit, '--', gamePath], { encoding: 'utf8' });
+  const c = r.status === 0 ? r.stdout.trim() : '';
+  return /^[0-9a-f]{40}$/.test(c) ? c : commit;
+}
 
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
 
@@ -55,7 +68,7 @@ export function register(reg) {
       const a = adapterPaths(project, repo); const text = fs.readFileSync(a.manifest, 'utf8');
       const now = crypto.createHash('sha256').update(text).digest('hex');
       if (now !== inp.expected_revision) throw new StudioError('E_REVISION', `the manifest changed during conformance (now ${now})`, { revision: now });
-      const m = JSON.parse(text); m.verified_source_tree_sha256 = s.source_tree_sha256; m.verified_game_commit = s.source.slice(0, 40);
+      const m = JSON.parse(text); m.verified_source_tree_sha256 = s.source_tree_sha256; m.verified_game_commit = gameCommitAt(repo, s.source.slice(0, 40), project.path);
       const tmp = `${a.manifest}.tmp-${process.pid}`; fs.writeFileSync(tmp, JSON.stringify(m, null, 2) + '\n'); fs.renameSync(tmp, a.manifest); report.recorded = true;
     }
     return report;

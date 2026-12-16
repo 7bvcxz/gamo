@@ -143,6 +143,20 @@ test('T-CORN-MANIFEST-28: the manifest contract takes file:Class.function and th
   assert.match(bad((x) => { x.clock_domains[0].where = 'scripts/Main.gd:a..b'; }) ?? '', /clock_domains/);
 });
 
+test('T-CONFORM-GAME-COMMIT (part-1 review F9): adapter.conform records the last commit that changed the game, not the checkout\'s HEAD', async () => {
+  const { gameCommitAt } = await import('../../src/features/adapters/commands.mjs');
+  const { execFileSync } = await import('node:child_process');
+  const git = (...a) => execFileSync('git', ['-C', REPO_ROOT, ...a], { encoding: 'utf8' }).trim();
+  const c = gameCommitAt(REPO_ROOT, 'HEAD', 'quadrillion-corn');
+  assert.match(c, /^[0-9a-f]{40}$/);
+  assert.equal(c, git('log', '-1', '--format=%H', 'HEAD', '--', 'quadrillion-corn'));
+  assert.ok(git('show', '--name-only', '--format=', c).split('\n').some((f) => f.startsWith('quadrillion-corn/')), 'the commit changed the game\'s folder');
+  assert.equal(git('rev-parse', `${c}:quadrillion-corn`), git('rev-parse', 'HEAD:quadrillion-corn'), 'and holds the tree HEAD holds');
+  // a commit that is not the game's last one (a later Studio-only commit) is never what is recorded for the game
+  const studioOnly = git('log', '-1', '--format=%H', 'HEAD', '--', 'gamo-studio');
+  if (studioOnly !== c) assert.notEqual(gameCommitAt(REPO_ROOT, studioOnly, 'quadrillion-corn'), studioOnly);
+});
+
 test('T-ANIM-BACKDROP-STRETCH: animation.capture measures only the pixels its backdrop covers whole — at Corn\'s 4/3 stretch the edge rows are the game\'s', () => {
   // corn-pilot-e2e e2e-1: in a step-mode Corn session at 1280x720 (a 960x540 game, 4/3) the crop's last row was the field
   // behind the backdrop, so the body ran to the crop's bottom: residual 217 px on all 12 frames, the capture failed
