@@ -14,7 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { tmp } from '../helpers/tmp.mjs';
 import { buildRegistry } from '../../src/gateway/compose.mjs';
 import { canonicalJSON } from '../../src/core/canonical.mjs';
-import { writeRun, journalIndex, journalFile } from '../../src/features/team/store.mjs';
+import { writeRun, journalIndex, journalFile, updateRun } from '../../src/features/team/store.mjs';
 
 const reg = buildRegistry();
 const author = { kind: 'agent', id: 'builder-d5', context: 'ctx-builder-d5' };
@@ -124,6 +124,18 @@ test('T-TEAM-SELF-PASS (delta-5 P-1): a developer never passes its own change â€
   const sup = ok(await start(u, U2, { author: dev2, supersedes: RU }));
   assert.deepEqual(ok(await u.call('team.gate', { run: sup.run })).carried_authors.map((a) => a.id), [author.id]);
   assert.equal((await review(u, sup.run, 'functional-qa', U2, 'pass', [], author)).error?.code, 'E_PERMISSION', 'the author of the superseded run is not independent for its successor');
+  // the same, decided again under the run's lock: a review by the mover's context that lands after the start lock's
+  // look at the runs (here, written as team.review.record writes it, just before the move takes the run's lock)
+  const w = scratch(); w.commit({ 'src/a.gd': 'v1\n' }); const W1 = w.commit({ 'src/a.gd': 'v2\n' }, 'W1'); const W2 = w.commit({ 'src/a.gd': 'v3\n' }, 'W2');
+  const RW = ok(await start(w, W1)).run; const runFile = w.file(RW); const exists = fs.existsSync; let landed = false;
+  fs.existsSync = (f, ...rest) => {
+    if (!landed && String(f) === runFile) { landed = true; updateRun(w.home, RW, (r) => { r.reviews.push({ role: 'functional-qa', reviewer: as('functional-qa'), assignment: null, commit: W1, verdict: 'fail', commands_run: ['x'], notes: null, at: new Date().toISOString(), findings: [] }); }); }
+    return exists(f, ...rest);
+  };
+  let late;
+  try { late = await w.call('team.build.update', { run: RW, commit: W2, by: { kind: 'agent', id: author.id, context: as('functional-qa').context } }); } finally { fs.existsSync = exists; }
+  assert.equal(landed, true, 'the review landed between the scan and the run\'s lock');
+  assert.equal(late.error?.code, 'E_PERMISSION', `the run's lock decides again: ${JSON.stringify(late.error ?? late.result)}`);
   assert.ok(F2);
 });
 

@@ -191,11 +191,13 @@ found. So:
 **What a refusal names** (delta-5 P-1, P-2). The refusal of a start or a move lists, in words and in
 `details.remedies`, only what is open to the caller, and each remedy is first checked with the checks its own command
 runs, so none is refused in turn:
-- `move` — the line's author continues the line's run on the commit (`team.build.update`); named only to that author:
+- `move` — the line's author continues the line's run on the commit (`team.build.update`, also onto a rebased or
+  backported copy of its change); named only to that author:
   another identity is never told to put its commit into someone else's run, where it would be a builder of a change it
   could not review, reviewed against another author's task;
-- `supersede` — a run of the same change (the commit is the line's current build, an amend of it or its patch: a
-  backport) supersedes the line, carrying its defects, roles and attempts — open to any identity, whose run it then is;
+- `supersede` — a run of the same change (the commit is the line's current build, or has its tree or its patch: an
+  amend, a backport) supersedes the line, carrying its defects, roles and attempts — open to any identity, whose run
+  it then is; the line's authors and builders are carried too, and stay non-independent for it;
 - `build_on` — a commit to build on instead: a build the line passed on, or the parent of the held build, each clean;
 - `wait` — the line's run is unfinished on a build the commit descends from; once it passes there, the commit is covered.
 The runs a start supersedes, and the run being moved, are its own line.
