@@ -234,16 +234,19 @@ export function efsLint(dir, { rate = 60, domainOf = null, holdSite = null, cloc
 // tweens, animation players and cameras processed in the physics step, physics interpolation (scripts); physics node types,
 // nodes whose process callback is the physics step and tile physics layers (scenes and resources); physics interpolation
 // (project). Step 28 part-1 review F1 planted an await on physics_frame, an interpolation read and the project setting:
-// the first version of this list missed all three.
+// the first version of this list missed all three. Navigation agents and obstacles (their path and avoidance run on the physics
+// step: review P4 R4) count as physics nodes. The part-2 review's R12 switched the engine's INTERNAL physics callback on and
+// acted on its notification inside functions the manifest already declares (P4): set_physics_process_internal (but a literal
+// `false`) and NOTIFICATION_(INTERNAL_)PHYSICS_PROCESS are physics uses too.
 const PHYSICS_CODE = new RegExp([
-  String.raw`\bfunc\s+(_physics_process|_integrate_forces)\b`,
-  String.raw`\b(RigidBody|CharacterBody|StaticBody|AnimatableBody|Area|RayCast|ShapeCast|CollisionShape|CollisionPolygon|PhysicalBone|VehicleBody|SoftBody)[23]D\b`,
+  String.raw`\bfunc\s+(_physics_process|_integrate_forces)\b`, String.raw`\bNOTIFICATION_(INTERNAL_)?PHYSICS_PROCESS\b`, String.raw`\bset_physics_process_internal\s*\((?!\s*false\s*\))`,
+  String.raw`\b(RigidBody|CharacterBody|StaticBody|AnimatableBody|Area|RayCast|ShapeCast|CollisionShape|CollisionPolygon|PhysicalBone|VehicleBody|SoftBody|NavigationAgent|NavigationObstacle)[23]D\b`,
   String.raw`PhysicsServer[23]D`, String.raw`\bmove_and_(slide|collide)\(`, String.raw`get_physics_process_delta_time\(`, String.raw`physics_ticks_per_second`, String.raw`get_physics_frames\(`,
   String.raw`\bphysics_frame\b`, String.raw`TIMER_PROCESS_PHYSICS`, String.raw`TWEEN_PROCESS_PHYSICS`, String.raw`ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS`, String.raw`ANIMATION_PROCESS_PHYSICS`,
   String.raw`CAMERA2D_PROCESS_PHYSICS`, String.raw`physics_interpolation`, String.raw`\b(process_callback|callback_mode_process|playback_process_mode)\s*=\s*0\b`,
   String.raw`create_timer\([^,()]*,[^,()]*,\s*true\b`,
 ].join('|'));
-const PHYSICS_SCENE = /\[node [^\]]*type="(RigidBody|CharacterBody|StaticBody|AnimatableBody|Area|RayCast|ShapeCast|CollisionShape|CollisionPolygon|PhysicalBone|VehicleBody|SoftBody)[23]D"|^\s*(process_callback|callback_mode_process|playback_process_mode)\s*=\s*0\b|^\s*physics_layer_\d+\/|^\s*physics_interpolation_mode\s*=\s*1\b/;
+const PHYSICS_SCENE = /\[node [^\]]*type="(RigidBody|CharacterBody|StaticBody|AnimatableBody|Area|RayCast|ShapeCast|CollisionShape|CollisionPolygon|PhysicalBone|VehicleBody|SoftBody|NavigationAgent|NavigationObstacle)[23]D"|^\s*(process_callback|callback_mode_process|playback_process_mode)\s*=\s*0\b|^\s*physics_layer_\d+\/|^\s*physics_interpolation_mode\s*=\s*1\b/;
 
 /** The statements of a function's body at its own top level: [lineNo, text] of lines indented exactly as its first statement. */
 function topLevel(fn) {
@@ -270,7 +273,9 @@ function switchesOffAtTop(fn) {
  * switches on. It counts unless that file's `_ready` switches physics processing off unconditionally at its top level.
  * `clockSwitch` (`clock_seam.switch`, Class.function) is the one function that may switch it on: any other
  * `set_physics_process` that is not a literal `false`, anywhere in the game, and any call of the switch from the game's
- * own code are physics uses (review F1 L5: the game turning its own seam on was accepted).
+ * own code are physics uses (review F1 L5: the game turning its own seam on was accepted), and so is any mention of the switch's NAME
+ * in a string ("studio_seam", &"studio_seam": call, call_deferred, Callable(self, …), a connect by name — part-2 review P4 R2: a call by
+ * name escaped this lint and T-CORN-SEAM-INERT alike).
  */
 export function physicsUses(dir, clockSeam = null, clockSwitch = null) {
   const out = [];
@@ -290,6 +295,7 @@ export function physicsUses(dir, clockSeam = null, clockSwitch = null) {
         if (n === offLine || inSwitch) continue;
       }
       if (switchFn && new RegExp(`\\b${switchFn}\\s*\\(`).test(c) && !/^\s*func\s/.test(c)) { out.push(`${f}:${n} the game calls its own clock seam switch: ${l.trim().slice(0, 80)}`); continue; }
+      if (switchFn && new RegExp(`["']${switchFn}["']`).test(c)) { out.push(`${f}:${n} the game names its own clock seam switch (a call by name): ${l.trim().slice(0, 80)}`); continue; }
       if (!PHYSICS_CODE.test(c)) continue;
       if (clockSeam === `${f}:${fn.name}` && fn.name.split('.').at(-1) === '_physics_process' && off && /^\s*func\s/.test(c)) continue;
       out.push(`${f}:${n} ${l.trim().slice(0, 80)}`);

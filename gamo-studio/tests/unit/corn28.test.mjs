@@ -44,6 +44,10 @@ test('T-CORN-SEAM-INERT: as shipped nothing turns the clock seam on; the pacer k
     for (const g of functions(t)) for (const [n, l] of g.lines) {
       const c = l.replace(/#.*$/, '');
       if (/\bstudio_seam\s*\(/.test(c) && !/^\s*func\s+studio_seam/.test(c)) assert.fail(`${f}:${n} calls studio_seam`);
+      // by name too (part-2 review P4 R2: call("studio_seam", true, Callable()) passed this test): any string naming the switch
+      if (/["']studio_seam["']/.test(c)) assert.fail(`${f}:${n} names studio_seam in a string (a call by name)`);
+      // the engine's internal physics step (part-2 review P4 R12, inside functions the manifest already declares)
+      if (/\bset_physics_process_internal\s*\((?!\s*false\s*\))|\bNOTIFICATION_(INTERNAL_)?PHYSICS_PROCESS\b/.test(c)) assert.fail(`${f}:${n} the engine's internal physics step: ${c.trim()}`);
       if (/\bstudio_clock\s*=(?!=)/.test(c) && !(f === 'Main.gd' && g.name === 'studio_seam')) assert.fail(`${f}:${n} writes studio_clock`);
       if (/\btick_clock\s*=(?!=)/.test(c) && !(f === 'Main.gd' && g.name === 'studio_seam')) assert.fail(`${f}:${n} writes tick_clock`);
       // the seam's physics step is switched only in two places: off in Main._ready, and by studio_seam (part-1 review F3: the
@@ -101,6 +105,12 @@ test('T-EFS-PHYSRATE-PLANTS (part-1 review F1): every physics-step dependency pl
     'L8 project physics interpolation on': (d) => fs.appendFileSync(path.join(d, 'project.godot'), '\n[physics]\n\ncommon/physics_interpolation=true\n'),
     'L9 an AnimationPlayer processed in the physics step': (d) => fs.appendFileSync(path.join(d, 'scenes', 'Main.tscn'), '\n[node name="RuleAnim" type="AnimationPlayer" parent="."]\ncallback_mode_process = 0\n'),
     'L10 a CharacterBody2D (control: refused before F1 too)': (d) => fs.appendFileSync(MAIN(d), '\nfunc _planted() -> void:\n\tvar b := CharacterBody2D.new()\n\tb.free()\n'),
+    // part-2 review P4 (its probes/lint_mutations.mjs plants, verbatim)
+    'R1 set_physics_process_internal(true) and a NOTIFICATION_INTERNAL_PHYSICS_PROCESS tick in a new Main._notification': (d) => edit(MAIN(d), '\t_load_game()\n\n\nfunc _process', '\t_load_game()\n\tset_physics_process_internal(true)\n\n\nfunc _notification(what: int) -> void:\n\tif what == NOTIFICATION_INTERNAL_PHYSICS_PROCESS:\n\t\tsim.step()\n\n\nfunc _process'),
+    'R2 the seam switch called by name (call("studio_seam", true, Callable()))': (d) => edit(MAIN(d), '\tframes += 1\n', '\tframes += 1\n\tif frames == 10:\n\t\tcall("studio_seam", true, Callable())\n'),
+    'R2b the seam switch deferred by name (&"studio_seam")': (d) => edit(MAIN(d), '\tframes += 1\n', '\tframes += 1\n\tif frames == 10:\n\t\tcall_deferred(&"studio_seam", true, Callable())\n'),
+    'R4 a NavigationAgent2D in the main scene (its avoidance runs on the physics step)': (d) => fs.appendFileSync(path.join(d, 'scenes', 'Main.tscn'), '\n[node name="Nav" type="NavigationAgent2D" parent="."]\navoidance_enabled = true\n'),
+    'R12 inside functions the manifest already declares: Hud._ready switches the internal physics step on, Hud._notification acts on it': (d) => { const H = path.join(d, 'scripts', 'Hud.gd'); edit(H, '\tlayer = 10\n', '\tlayer = 10\n\tset_physics_process_internal(true)\n'); edit(H, '\t\tcancel_all()\n', '\t\tcancel_all()\n\tif what == NOTIFICATION_INTERNAL_PHYSICS_PROCESS:\n\t\t_pulse += 1.0\n'); },
   };
   for (const [name, plant] of Object.entries(plants)) {
     const sc = scratch({ game: plant });
@@ -110,7 +120,7 @@ test('T-EFS-PHYSRATE-PLANTS (part-1 review F1): every physics-step dependency pl
   // a project rate other than R without a declared clock seam is refused outright (as before Step 28), physics or not
   assert.match(rateFinding(GAME, { ...opts, clockSeam: null, clockSwitch: null })[0]?.line ?? '', /no clock_seam is declared/);
   // a literal switch-off anywhere is harmless and stays accepted (Corn has none besides _ready's; planted here)
-  const harmless = scratch({ game: (d) => edit(MAIN(d), '\tframes += 1\n', '\tframes += 1\n\tif frames == -1:\n\t\tset_physics_process(false)\n') });
+  const harmless = scratch({ game: (d) => edit(MAIN(d), '\tframes += 1\n', '\tframes += 1\n\tif frames == -1:\n\t\tset_physics_process(false)\n\t\tset_physics_process_internal(false)\n') });
   assert.deepEqual(rateFinding(harmless.dir), [], 'a switch-off is not a physics use');
 });
 
