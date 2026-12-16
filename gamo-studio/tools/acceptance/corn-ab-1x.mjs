@@ -51,6 +51,8 @@ const ab = (name, env) => {
   for (const m of text.matchAll(/^AB check (\d+) tick=(\d+) money=(\S+) sha256=([0-9a-f]{64})/gm)) res.checks[m[1]] = { tick: Number(m[2]), money: m[3], sha256: m[4] };
   const ps = /^AB player_screen (-?\d+) (-?\d+)/m.exec(text); res.player_screen = ps ? [Number(ps[1]), Number(ps[2])] : null;
   res.slips = Number(/^AB slips (\d+)/m.exec(text)?.[1] ?? NaN); res.events = Number(/^AB events (\d+)/m.exec(text)?.[1] ?? 0);
+  const ev = /^AB evcheck sink=(\d+) telemetry=(\d+) gaps=(\d+) complete=(true|false) same=(true|false) kinds=(.*)$/m.exec(text);
+  res.evcheck = ev ? { sink: +ev[1], telemetry: +ev[2], gaps: +ev[3], complete: ev[4] === 'true', same: ev[5] === 'true', kinds: JSON.parse(ev[6]) } : null;
   const p = /^AB perf frames=(\d+) ticks=(\d+) dropped=(\d+) wall_ms=(\d+) median_ms=([\d.-]+) p95_ms=([\d.-]+)/m.exec(text);
   if (p) res.perf = { frames: +p[1], ticks: +p[2], dropped: +p[3], wall_ms: +p[4], median_ms: +p[5], p95_ms: +p[6] };
   results.runs[name] = res; return res;
@@ -92,6 +94,12 @@ try {
   check('the walk through the clock seam ran twice, one tick per physics step (no slip), no script error', Object.values(seam).every((r) => r.status === 0 && r.slips === 0 && r.script_errors === 0 && r.checks['1800']?.tick === 1800), Object.fromEntries(Object.entries(seam).map(([k, r]) => [k, { status: r.status, slips: r.slips, errors: r.script_errors }])));
   check('the clock seam runs the game\'s rules: its persisted state equals the pinned production run\'s at 300, 900 and 1,800 ticks', ['300', '900', '1800'].every((k) => Object.values(seam).every((r) => r.checks[k]?.sha256 === p1[k]?.sha256)), Object.fromEntries(['300', '900', '1800'].map((k) => [k, Object.values(seam).map((r) => r.checks[k]?.sha256?.slice(0, 12))])));
   check('the seam\'s event sink saw the same events as the realtime adapter (no log, no loss)', seam['walk-seam-1'].events > 0 && seam['walk-seam-1'].events === seam['walk-seam-2'].events && seam['walk-seam-1'].events === runs['walk-adapter-1'].events, { seam: [seam['walk-seam-1'].events, seam['walk-seam-2'].events], realtime_adapter: runs['walk-adapter-1'].events });
+  // part-1 review F4: the sink against an independent route — the game's own telemetry log of what it dispatched, read every
+  // frame by reference (no turnover at one tick a frame), event by event (tick and kind) — in every walk with the adapter;
+  // and the walk's count pinned (71 at Step 27/28 part 1: a sink that drops a kind fails both)
+  const evWalks = { ...Object.fromEntries(Object.entries(runs).filter(([k]) => k.includes('adapter'))), ...seam };
+  check('every event the game dispatched reached the adapter: the sink\'s stream equals the game\'s own telemetry log, tick by tick and kind by kind, with no log turnover — 71 events in the walk, in every walk with the adapter (realtime and the seam)', Object.values(evWalks).every((r) => r.evcheck && r.evcheck.same && r.evcheck.complete && r.evcheck.gaps === 0 && r.evcheck.sink === r.evcheck.telemetry && r.evcheck.sink === r.events && r.events === 71),
+    Object.fromEntries(Object.entries(evWalks).map(([k, r]) => [k, r.evcheck ? { ...r.evcheck, events: r.events } : null])));
   // ---- 2. the last frames
   const c1 = diff(runs['walk-plain-1'].png, runs['walk-plain-2'].png, 'walk plain-1 vs plain-2 (control)');
   const c2 = diff(runs['walk-adapter-1'].png, runs['walk-adapter-2'].png, 'walk adapter-1 vs adapter-2 (control)');

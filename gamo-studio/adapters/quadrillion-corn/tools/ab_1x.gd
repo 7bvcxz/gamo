@@ -15,6 +15,10 @@ extends SceneTree
 ## and prints `AB perf frames=… ticks=… dropped=… wall_ms=… median_ms=… p95_ms=…` from the game's own counters.
 ## Output lines: `AB check <frame> tick=<n> money=<cents> sha256=<hex>`, `AB slips <n>` (frames where the pin did not hold:
 ## the run is void if not 0), `AB events <n>` (adapter only), `AB png <path>`.
+## With the adapter, the game's own telemetry log is also on (Debug.note records every dispatched event; it records, it decides
+## nothing) and read every frame by reference: `AB evcheck sink=<n> telemetry=<n> gaps=<n> same=<bool> kinds=<json>` compares
+## what the adapter's sink got with what the game itself logged, event by event (tick and kind), by that independent route
+## (Step 28 part-1 review F4: a sink that dropped "hit" passed every check, the A/B compared the sink with itself).
 
 ## Held actions [first frame, end frame, action]. "walk" goes around and lets the auto-harvest work in between; "idle" holds nothing.
 const SCRIPTS := {
@@ -45,6 +49,33 @@ class Pin extends Node:
 	var perf_k0: int = 0
 	var perf_d0: int = 0
 	var seam: bool = false
+	var tele: Array = []              # "tick:kind" of every event the game's own telemetry logged, in order
+	var tele_last: Variant = null     # the last log entry taken (by reference), as the adapter's fallback tap reads it
+	var tele_ref: Variant = null
+	var tele_gaps: int = 0            # the 64-entry log turned over between two reads: the comparison would be incomplete
+
+	## New telemetry entries since the last read: each taken once, found again by reference; a turnover is counted.
+	func _pull_tele() -> void:
+		var log: Array = main.dbg.ev_log
+		if not is_same(log, tele_ref):
+			tele_ref = log
+			tele_last = null
+		var start := 0
+		if tele_last != null:
+			start = -1
+			for i in range(log.size() - 1, -1, -1):
+				if is_same(log[i], tele_last):
+					start = i + 1
+					break
+			if start < 0:
+				tele_gaps += 1
+				start = 0
+		for i in range(start, log.size()):
+			var k := String(log[i].get("k", ""))
+			if k.begins_with("event:"):
+				tele.append("%d:%s" % [int(log[i].get("tick", -1)), k.substr(6)])
+		if log.size() > 0:
+			tele_last = log[log.size() - 1]
 
 	func _process(_d: float) -> void:
 		if done or main == null or main.get("sim") == null:
@@ -54,8 +85,10 @@ class Pin extends Node:
 			# the adapter's attach() on the game's main scene
 			adapter = (load(adapter_path) as GDScript).new()
 			adapter.attach(main, {"mode": "step"} if seam else {})
+			main.dbg.telemetry = true          # the independent route: the game's own log of what it dispatched (F4)
 			print("AB adapter attached %s (telemetry %s, studio clock %s, physics rate %d)" % [adapter_path, str(main.dbg.telemetry), str(main.get("studio_clock")), Engine.physics_ticks_per_second])
 		if adapter != null:
+			_pull_tele()
 			# every read function, every frame, as a Studio session calls them (review: the A/B never exercised the
 			# reads). They must leave the run identical to the plain one
 			adapter.project("all"); adapter.project("game"); adapter.state_hash(); adapter.event_window()
@@ -121,6 +154,14 @@ class Pin extends Node:
 		print("AB slips %d" % slips)
 		if adapter != null:
 			print("AB events %d" % int(adapter.event_count))
+			_pull_tele()
+			var sink: Array = []
+			var kinds := {}
+			for e in adapter.events:
+				sink.append("%d:%s" % [int(e["tick"]), String(e["kind"])])
+				kinds[String(e["kind"])] = int(kinds.get(String(e["kind"]), 0)) + 1
+			var complete: bool = int(adapter.event_count) == adapter.events.size()     # the sink's ring held every event
+			print("AB evcheck sink=%d telemetry=%d gaps=%d complete=%s same=%s kinds=%s" % [sink.size(), tele.size(), tele_gaps, str(complete), str(sink == tele), JSON.stringify(kinds, "", true)])
 		var ps: Vector2 = main.view.player_screen() * main.get_viewport().get_final_transform().get_scale()
 		print("AB player_screen %d %d" % [int(ps.x), int(ps.y)])
 		var img: Image = get_viewport().get_texture().get_image()
