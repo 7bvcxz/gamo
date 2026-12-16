@@ -584,5 +584,24 @@ Normative: `architecture/EDITOR.md` §5.
 | unit T-QA-ARTIFACT | `qa.artifact` returns only a file the sealed report lists, confined to the run (a listed path out of it and a link are refused), hash-checked (a changed file is refused) | the QA viewer shows a file the run did not record, or a changed one |
 | acceptance editor-modules-e2e (Chromium, actual reference, 57 checks) | Each supported family edited through the GUI, seen by the engine or legal play and the CLI, and undone byte for byte after its confirmation. Also: one module's Undo never reverts another's; after a reload Undo finds the change in the history; markup stays text; invalid data refused; a no-schema project still has Assets. Pixel checks: the asset "after" differs from "before" in the sprite box, the evidence frames differ tick to tick, the markers land on the entities. Animation drawn by the engine in both facings; QA runs, checks and evidence and scenarios opened. Layout of every module at 1400, 1280 and 390 px; no console error | — |
 
+## Step 25 — MCP adapter
+
+Run:
+- `node --test tests/unit/mcp25.test.mjs`
+- the protocol acceptance with the official SDK client: `node tools/acceptance/mcp-e2e.mjs <out>` (needs the SDK in `$GAMO_STUDIO_MCP_CLIENT`)
+- the agent test: `node tools/acceptance/mcp-agent.mjs <out> [model]` (runs a model: `claude -p`, bounded by `--max-budget-usd`)
+
+Normative: `architecture/MCP.md`.
+
+| Test | Protects | Fails when |
+|---|---|---|
+| unit T-MCP-PROTOCOL | Version negotiation, including an unknown one; initialize first; ping; malformed, oversized, invalid and unknown messages answered with their JSON-RPC errors, and the server goes on | a client's bad line kills the server, or a version is misnegotiated |
+| unit T-MCP-TOOLS | Tools are registry commands with their schemas and examples; the observe profile offers no input or control; studio_commands, studio_describe and studio_call reach every command | a tool diverges from its command |
+| unit T-MCP-POLICY | Refused, with a recovery: another owner's session; daemon.stop; run.clean; authoring without --allow; writes inside a batch or a job. Its own session is written; another's frame is an observer's; the grant is on record before the call; the log keeps the CLI's line shape | an agent writes what it did not start, or a privileged call goes unrecorded |
+| unit T-MCP-RESULTS | A large result is summarised, with a resource holding all of it; artifacts come back as bounded resource links; an older protocol gets text only; only gstudio:// resources are read | an agent's context floods, or a resource outside Studio is read |
+| unit T-MCP-JOBS | A client's cancel reaches the gateway job, and the cancelled request is not answered; progress reaches the client's token | a cancelled call keeps running |
+| acceptance mcp-e2e (official SDK client, actual reference, 34 checks) | Start, input, time, state, capture (a resource read back, its hash matching), QA, artifacts; CLI output equivalence for state.get and events.since; production mutations, others' sessions, traversal, `__proto__`, huge strings and instruction-like text refused, with the server alive; structured E_VERSION and E_SCHEMA recovery; cancellation stopping the clock; the observe profile; the log | — |
+| acceptance mcp-agent (Claude Code headless, 10 checks) | An AI agent with only this server finishes a plain-words task. Its reported session, player x (the CLI's for the same inputs), frame hash (a PNG in its run) and QA gate are true, and every call was an MCP tool | — |
+
 ## Not yet built
-Steps 25 onward. See `architecture/ROADMAP.md`.
+Steps 26 onward. See `architecture/ROADMAP.md`.

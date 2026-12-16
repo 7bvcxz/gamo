@@ -42,3 +42,16 @@ issued through CLI, Editor and MCP (T-PARITY-*).
 - **Parity contract.** `T-PARITY-CLI` compares CLI and in-process envelopes for every read command
   example; the Editor (Step 23) and MCP (Step 25) parity tests reuse the same normalisation.
 
+## Addendum — Step 25 MCP (2026-12-16)
+
+- **Tools.** MCP exposes about 30 registry commands as named tools (the reference loop: sessions, input, time, state,
+  capture, artifacts, QA, jobs), with their registry schemas. Every other command is reachable through `studio_call`
+  and described by `studio_describe`.
+  - This is a deliberate narrowing of "registry commands as tools": listing ~150 schemas would spend an agent's
+    context on commands it rarely needs, and nothing becomes unreachable.
+- **Results** are bounded (a summary and a resource for the whole); artifacts are `resource_link` handles read through
+  `artifact.get`.
+- **Policy.** The front ends' policy is shared (`src/gateway/frontpolicy.mjs`).
+- **Parity.** The MCP acceptance compares `state.get` and `events.since` with the CLI's results, field for field
+  (`tools/acceptance/mcp-e2e.mjs`). The agent test checks an AI agent's report against the world
+  (`tools/acceptance/mcp-agent.mjs`). Normative: `architecture/MCP.md`.

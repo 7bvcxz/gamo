@@ -1,0 +1,17 @@
+#!/usr/bin/env node
+// GAMO Studio MCP server (Step 25, architecture/MCP.md): the Model Context Protocol over stdio, a front end over the same
+// registry and gateway daemon as the CLI and the Web Editor.
+//   gstudio-mcp [--profile observe|play] [--allow CLASS,…]
+// observe (default): read, and look at frames as an observer. play: input, control and captures on what it started.
+// --allow adds side-effect classes exactly as the CLI's --allow does (fixture, authoring). Nothing is printed on stdout
+// but protocol messages; diagnostics go to stderr.
+import { serveMcp } from '../src/mcp/server.mjs';
+
+const argv = process.argv.slice(2); let profile = 'observe'; let allow = [];
+for (let i = 0; i < argv.length; i++) {
+  if (argv[i] === '--profile') profile = argv[++i];
+  else if (argv[i] === '--allow') allow = String(argv[++i] ?? '').split(',').filter(Boolean);
+  else if (argv[i] === '--help' || argv[i] === '-h') { process.stderr.write('gstudio-mcp [--profile observe|play] [--allow CLASS,…]  (MCP over stdio)\n'); process.exit(0); }
+  else { process.stderr.write(`gstudio-mcp: unknown argument ${argv[i]}\n`); process.exit(2); }
+}
+try { serveMcp({ profile, allow }); } catch (e) { process.stderr.write(`gstudio-mcp: ${e.message}\n`); process.exit(2); }

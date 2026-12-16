@@ -10,7 +10,8 @@
   },
   "bin": {
     "gstudio": "bin/gstudio",
-    "gstudio-editor": "bin/gstudio-editor"
+    "gstudio-editor": "bin/gstudio-editor",
+    "gstudio-mcp": "bin/gstudio-mcp"
   },
   "scripts": {
     "test": "node --test --test-reporter=spec \"tests/unit/**/*.test.mjs\"",

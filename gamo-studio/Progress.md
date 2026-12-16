@@ -3,6 +3,29 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 25 — The MCP adapter, automation contracts and the agent experience (#221) — 2026-12-16
+
+- Built (normative `architecture/MCP.md`; `src/mcp/server.mjs`, `bin/gstudio-mcp`):
+  - MCP over stdio (JSON-RPC 2.0) as a third front end over the same registry and gateway. Protocols 2025-11-25,
+    2025-06-18, 2025-03-26 and 2024-11-05 are negotiated.
+  - About 30 named tools for the reference loop, plus `studio_commands`, `studio_describe` and `studio_call` for
+    every command.
+  - Results are bounded (a summary and a resource for the whole); artifacts are hash-checked resource links; errors
+    are structured, each with a recovery.
+  - Jobs: cancel reaches the gateway job; progress is forwarded.
+  - Profiles observe and play, plus `--allow`, under the front ends' policy, now shared:
+    `src/gateway/frontpolicy.mjs`.
+  - No shell or file tools; grants recorded first; one log, via mcp.
+  - Resources: the catalogue, an end-to-end workflow on the reference, the server's own description.
+- Verified:
+  - unit 230/0 (mcp25 5/5).
+  - Protocol acceptance with the official MCP TypeScript SDK client 1.32.2, on the actual reference: 34/34
+    (`~/Workspace/gamo-studio-artifacts/step25/e2e-5/`). It covers CLI equivalence, the refusals, traversal and
+    malicious input, cancellation, and the observe profile.
+  - **Actual agent test:** Claude Code headless (`claude -p`, haiku) with only this server, 10/10 (`step25/agent-2/`):
+    its reported values are true, its calls were MCP tools, and it cost about $0.01.
+- Next: the independent review.
+
 ## Step 24 — Editor modules: data families, assets, animation, world, audio and QA evidence (#220) — 2026-12-16
 
 - Built (normative `architecture/EDITOR.md` §5; `src/editor/app/modules.js`): schema-driven editors over the game's

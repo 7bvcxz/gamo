@@ -17,7 +17,7 @@ state and the command log. The preview is the runtime's own frame. Code: `src/ed
 | a strict page | `Content-Security-Policy: default-src 'none'`, scripts, styles and connections from itself only, no framing, no referrer; strings from the game and the logs are put in the page as text, never as markup |
 | malformed requests | bad JSON is 400, a body over 1 MiB is 413, never a 500 |
 
-**What a call may touch** is decided by `src/editor/policy.mjs`. The registry's side-effect classes say what a command
+**What a call may touch** is decided by `src/gateway/frontpolicy.mjs` (since Step 25 shared with the MCP server; `src/editor/policy.mjs` re-exports it). The registry's side-effect classes say what a command
 may change; the policy adds *whose* thing it changes. Every command that is not a `read` is classified there by what it
 acts on — a session, its own new sessions or runs, a project's records, a team run, a play run, a job, a nested command,
 or refused — and **a command the table does not know is refused** (a unit test fails when a new command is not
@@ -157,8 +157,8 @@ The acceptance is `tools/acceptance/editor-modules-e2e.mjs`, 57 checks (see `TES
 
 ## 6. Not done, stated
 
-- The ownership rule lives in the editor, not in the gateway: a second front end (MCP, Step 25) must apply the same
-  policy (`src/editor/policy.mjs`) or a gateway-side caller identity.
+- The ownership rule lives in the front ends (the editor and the MCP server share `src/gateway/frontpolicy.mjs`), not
+  in the gateway: the CLI, a person's own tool, is not held to it.
 - The preview is a captured frame refreshed each second, not a video stream. It is the runtime's own pixels, at the
   runtime's pace.
 - A Web-runtime session's frame comes through the same command. The acceptance used native sessions.

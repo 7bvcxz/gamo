@@ -5,13 +5,13 @@ id: editor-mcp
 ---
 # 에디터와 MCP
 
-웹 에디터 셸은 Step 23, 모듈은 Step 24에서 만들었다(아래). MCP(Step 25)는 계획이다. 상태는 각 이슈가 기준이다.
+웹 에디터 셸은 Step 23, 모듈은 Step 24, MCP는 Step 25에서 만들었다(아래). 상태는 각 이슈가 기준이다.
 
 | Step | 내용 | 상태 |
 |---|---|---|
 | 23 · [#219](https://github.com/7bvcxz/gamo/issues/219) | 웹 에디터 셸 — CLI와 같은 명령(명령 동등성), 실제 런타임 미리보기 | 구현 ([EDITOR.md](../architecture/EDITOR.md)) |
 | 24 · [#220](https://github.com/7bvcxz/gamo/issues/220) | 에디터 모듈 — 에셋, 애니메이션, 월드, 도구, 밸런스, 오디오, FX | 구현 ([EDITOR.md §5](../architecture/EDITOR.md)) |
-| 25 · [#221](https://github.com/7bvcxz/gamo/issues/221) | MCP 어댑터, 자동화 계약, 에이전트 개발 경험 | 계획 |
+| 25 · [#221](https://github.com/7bvcxz/gamo/issues/221) | MCP 어댑터, 자동화 계약, 에이전트 개발 경험 | 구현 ([MCP.md](../architecture/MCP.md)) |
 
 ## 이미 정해진 것
 
@@ -69,4 +69,18 @@ id: editor-mcp
   - 애니메이션의 가슴·그립 점은 정의 JSON으로 적는다. 시각적으로 찍는 도구는 없다.
   - 클립 덮어쓰기는 되돌릴 수 없어서 GUI에서는 하지 않는다(CLI의 overwrite).
   - 시나리오와 QA 스위트 실행은 콘솔에서 한다.
+
+## MCP 어댑터 (Step 25)
+
+- 시작: `gstudio daemon.start` 다음 `gstudio-mcp --profile play`(쓰기) 또는 `--profile observe`(기본, 읽기와 관찰자 프레임만). stdio로 MCP를 말한다. 규범 문서는 [MCP.md](../architecture/MCP.md).
+- **도구**: 레퍼런스 작업 흐름의 명령 약 30개를 이름으로 제공한다(세션·입력·시간·상태·캡처·아티팩트·QA·잡). 나머지 명령은 `studio_call`로 부르고 `studio_describe`로 스키마를 본다. 모두 레지스트리 명령 그대로다.
+- **결과**: 24KiB를 넘으면 요약과 전체를 읽는 리소스로 준다. 아티팩트는 `gstudio://artifact/…` 리소스 링크로 주며, 읽을 때 해시를 확인한다. 실패하면 `structuredContent.error`에 코드와 회복 방법이 담긴다.
+- **안전**:
+  - 셸·파일 시스템·비밀에 닿는 도구가 없다.
+  - 에디터와 같은 정책(`src/gateway/frontpolicy.mjs`)을 쓴다. 자기가 시작한 세션에만 쓰고, `daemon.stop`·`run.clean`은 CLI에서만 한다.
+  - 특권 허용은 호출 전에 기록한다.
+  - 게임·로그에서 온 문자열은 데이터이지 지시가 아니다.
+- **검증**:
+  - 공식 MCP TypeScript SDK 클라이언트(1.32.2, 프로토콜 2025-11-25)로 실제 레퍼런스 런타임을 돌렸다(34/34). CLI 출력과 필드 단위로 같았고, 거부·경로 탈출·악성 입력·취소도 확인했다.
+  - 실제 AI 에이전트(Claude Code headless, haiku)가 MCP만으로 과제를 끝냈고, 보고한 값이 실제 상태와 일치했다(10/10).
 
