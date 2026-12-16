@@ -5,8 +5,9 @@
 //    replayed at 1x, 10x, 20x and max, headless and rendered, through speed changes, a live pause, an overload, a checkpoint
 //    resumed in another runtime and stepped visual phases: equal tick by tick (state hash, ledger, golden and position values),
 //    event by event, and in whole state at the probes; its faults caught; its release claims decided from measured speeds.
-// B. A later earned-progression segment from the make_save fixture (LABELLED: farm_1 played by the game's robots, money and
-//    golden corn set by hand): loaded, the player walks onto the pad to farm_2 with the keys, robots are hired and a Frontier
+// B. A later FIXTURE-ASSISTED segment from the make_save fixture (LABELLED: farm_1 played by the game's robots, money and
+//    golden corn set by hand, so every purchase in it is paid with hand-set money: not an earned progression — that is
+//    corn-earned-28, Step 28 part 3): loaded, the player walks onto the pad to farm_2 with the keys, robots are hired and a Frontier
 //    team, upgrades and a talent bought at fixed ticks through the game's own handlers, 3,600 ticks in all; recorded at step,
 //    1x, 10x and 20x (replay.record: every tick's hash, every input, every event) and compared, with the whole checkpoint at
 //    the end (snapshot.diff) and the ledger (money, sold, carried) at checkpoints.
@@ -15,10 +16,12 @@
 //    load, both in a fresh scene), and what it leaves out against the continuous run is listed; a reset equals a fresh game
 //    in the projection and in the next 600 ticks, and the variables it leaks are listed.
 // D. A long accelerated session (B's farm_2 with five robots and the Frontier at work): 10x, then 20x, several minutes each;
-//    the effective speed (session and window), CPU, resident memory, the game's dropped ticks, hidden ticks and mismatches.
-// E. Rendered evidence: a rendered session stepped one tick a picture — walking (12), the tool's swings (12), the golden ear
-//    revealed and picked up (24) — and a slow run (1/4x) captured frame by frame; a visual regression: the frame at tick 1000
-//    reached stepped, at 1x and at 20x.
+//    the effective speed (session and window), CPU, resident memory, the game's dropped ticks, hidden ticks and mismatches;
+//    the speed must hold (≥ 9.5x, ≥ 19x over the run: part-2 review P5 — the check was hard-coded to pass).
+// E. Rendered evidence: a rendered session stepped one tick a picture — the tool's swings (12), walking (12, ticks 4,211–4,222
+//    with the route's longest key hold: the player must move every tick — part-2 review P2: the first walking phase stood
+//    still), the golden ear revealed and picked up (24) — and a slow run (1/4x) captured frame by frame; a visual regression:
+//    the frame at tick 1000 reached stepped, at 1x and at 20x.
 // F. The Web: a Corn Web QA session under Studio's step clock, if the SDK builds one (its first 600 ticks against native).
 // The player's real Corn folders must be unchanged.
 // Usage: GAMO_STUDIO_TEST_TMP=<dir> node gamo-studio/tools/acceptance/corn-speed-28.mjs <out dir> [--only A,B,C,D,E,F] [--long-s 240]
@@ -153,6 +156,16 @@ try {
       for (const f of rep.faults) check(`A. fault ${f.id} (${f.control}) caught in every cell, attributed to ${f.dimension}`, f.caught, f.cells.map((x) => ({ cell: x.cell, caught: x.caught, dims: x.dimensions })));
       for (const c of rep.release) check(`A. release claim "${c.capability}": ${c.advertised ? 'advertised, holds' : `not advertised (${c.limitation ?? ''})`}`, c.advertised ? c.holds : true, c);
       check('A. the matrix passes and decides a release (committed code, not dirty)', rep.pass && rep.release_eligible, { why: rep.why, eligible: rep.release_eligible, identity: rep.identity });
+      // part-2 review P5: the manifest's verified speeds and this run's release decision say the same thing — every speed the
+      // manifest verifies on a runtime (other than 1 and max) is a claim this matrix advertised and that holds, and every speed
+      // claim it did not advertise is a speed the manifest does not verify there
+      const man = JSON.parse(fs.readFileSync(path.join(ADAPTER_DIR, 'studio.json'), 'utf8'));
+      const rtName = { 'native-headless': 'native headless', 'native-rendered': 'native rendered', web: 'the Web' };
+      const claim = (rt, sp) => rep.release.find((c) => new RegExp(`^${sp}x on ${rtName[rt]}\\b`).test(c.capability));
+      const link = Object.entries(man.speeds_by_runtime ?? {}).flatMap(([rt, sps]) => sps.filter((sp) => !['1', 'max'].includes(sp)).map((sp) => ({ runtime: rt, speed: sp, claim: claim(rt, sp)?.capability ?? null, advertised: !!claim(rt, sp)?.advertised, holds: !!claim(rt, sp)?.holds })));
+      const notClaimed = rep.release.filter((c) => !c.advertised && /^\d+x on /.test(c.capability)).map((c) => ({ capability: c.capability, rt: Object.keys(rtName).find((k) => c.capability.includes(` on ${rtName[k]}`)), sp: /^(\d+)x/.exec(c.capability)[1] }));
+      const overclaimed = notClaimed.filter((c) => (man.speeds_by_runtime?.[c.rt] ?? []).includes(c.sp));
+      check(`A. the manifest's verified speeds (speeds_by_runtime) are this run's release decision: ${link.map((l) => `${l.speed}x ${l.runtime}`).join(', ')} advertised and holding; ${notClaimed.map((c) => c.capability.split(' (')[0]).join('; ')} not claimed and not verified`, !!man.speeds_by_runtime && link.length > 0 && link.every((l) => l.advertised && l.holds) && overclaimed.length === 0, { link, not_claimed: notClaimed, overclaimed });
     }
   }
 
@@ -302,7 +315,9 @@ try {
         D[`x${speed}`] = run;
         const min = speed === '10' ? 9.5 : 19;
         check(`D. a long accelerated session at ${speed}x (${Math.round(wall)} s of wall time, ${run.ticks} ticks = ${(run.game_s / 60).toFixed(1)} game minutes, robots and the Frontier working): no tick dropped by the game, none hidden, no mismatch, the game's clock and Studio's in step`, run.dropped === 0 && run.mismatches === 0 && run.hidden === 0 && run.game_clock_eq_tick, { effective: run.effective_over_run, cpu_pct: run.cpu_pct, rss: run.rss_first_last, peak_rss_mb: run.peak_rss_mb, degraded: run.degraded, load: run.load_end });
-        check(`D. (measured, not assumed) ${speed}x sustained: effective ${run.effective_over_run}x over the run (claimed only at ≥ ${min}x; load ${run.load_end})`, true, { effective: run.effective_over_run, sustained: run.effective_over_run >= min, windows: run.windows });
+        // a real check (part-2 review P5: this line was hard-coded to pass, so a 15x run printed PASS): the long session in the
+        // heavy state must hold the declared speed, or the claim is not sustained on this host now
+        check(`D. ${speed}x sustained in the heavy state (farm_2, the robots, the Frontier): effective ${run.effective_over_run}x over the run, at least ${min}x (load ${run.load_end})`, run.effective_over_run >= min, { effective: run.effective_over_run, min, windows: run.windows, cpu_pct: run.cpu_pct, load: run.load_end });
       }
       D.verdict = cli('session.verdict', { session: L.sid }).result ?? null;
       stop(L.sid);
@@ -320,21 +335,30 @@ try {
     const s = start({ runtime: 'native-rendered', viewport: '1280x720', mode: 'step' });
     if (s.ok) {
       const sid = s.result.session; routeIn(sid);
-      for (const [name, at, n] of [['walking', 199, 12], ['tool-swings', 999, 12], ['golden-reveal', 4532, 24]]) {
+      // walking is taken inside the route's longest key hold (move_right from 4,198 for 108 ticks): the first version took
+      // 200–211, where no key is held and the player stood swinging (part-2 review P2); the player's position is read at
+      // every picture and must change at every tick
+      for (const [name, at, n] of [['tool-swings', 999, 12], ['walking', 4210, 12], ['golden-reveal', 4532, 24]]) {
         advanceTo(sid, at); const shots = [];
         for (let k = 0; k < n; k++) {
           const stp = cli('time.step', { session: sid, ticks: 1 }); const sh = cli('capture.screenshot', { session: sid });
           if (!stp.ok || !sh.ok) { shots.push({ error: (stp.error ?? sh.error)?.message }); break; }
           const f = copyShot(sid, sh.result.path, `${name}-${String(sh.result.tick).padStart(5, '0')}.png`);
-          shots.push({ stepped_to: stp.result.tick, tick: String(sh.result.tick), sha256: sh.result.sha256, file: path.basename(f), events: null });
+          const pl = st(sid, 'player');
+          shots.push({ stepped_to: stp.result.tick, tick: String(sh.result.tick), sha256: sh.result.sha256, file: path.basename(f), player: pl ? [pl.x, pl.y] : null, events: null });
         }
         const evs = cli('events.since', { session: sid, seq: 0, limit: 1000 }).result?.events ?? [];
         const ticks = shots.map((x) => Number(x.tick));
+        const moved = shots.slice(1).filter((x, i) => x.player && shots[i].player && (x.player[0] !== shots[i].player[0] || x.player[1] !== shots[i].player[1])).length;
+        const span = shots[0]?.player && shots.at(-1)?.player ? Math.hypot(shots.at(-1).player[0] - shots[0].player[0], shots.at(-1).player[1] - shots[0].player[1]) : 0;
         E.phases[name] = { frames: shots.length, first: ticks[0], last: ticks.at(-1), consecutive: shots.every((x, i) => x.tick === x.stepped_to && (i === 0 || Number(x.tick) === Number(shots[i - 1].tick) + 1)), distinct: new Set(shots.map((x) => x.sha256)).size,
-          events_in_phase: [...new Set(evs.filter((e) => Number(e.tick) >= ticks[0] && Number(e.tick) <= ticks.at(-1)).map((e) => e.kind))], shots };
+          moved_ticks: moved, displacement_tiles: Number(span.toFixed(3)), events_in_phase: [...new Set(evs.filter((e) => Number(e.tick) >= ticks[0] && Number(e.tick) <= ticks.at(-1)).map((e) => e.kind))], shots };
         const want = { walking: [], 'tool-swings': ['swing', 'hit'], 'golden-reveal': ['golden_drop', 'golden_pickup'] }[name];
         // consecutive ticks, one picture each; how many differ is reported (an animation holds a pose over a few ticks)
-        check(`E. stepped, one tick a picture: ${name} — ${shots.length} consecutive ticks ${ticks[0]}–${ticks.at(-1)} (${E.phases[name].distinct} distinct pictures)${want.length ? `, the phase's events (${want.join(', ')}) among them` : ''}`, shots.length === n && E.phases[name].consecutive && E.phases[name].distinct >= 2 && want.every((k) => E.phases[name].events_in_phase.includes(k)), { ...E.phases[name], shots: undefined });
+        // walking must show walking: the player moves at every one of the 11 steps and covers at least a tile (3 tiles a
+        // second is 1.1 tiles in 11 ticks; the iso keys move it a little less), and every picture differs
+        const walks = name !== 'walking' || (E.phases[name].moved_ticks === n - 1 && E.phases[name].displacement_tiles >= 0.8 && E.phases[name].distinct === n);
+        check(`E. stepped, one tick a picture: ${name} — ${shots.length} consecutive ticks ${ticks[0]}–${ticks.at(-1)} (${E.phases[name].distinct} distinct pictures${name === 'walking' ? `; the player moved at ${E.phases[name].moved_ticks} of ${n - 1} steps, ${E.phases[name].displacement_tiles} tiles` : ''})${want.length ? `, the phase's events (${want.join(', ')}) among them` : ''}`, shots.length === n && E.phases[name].consecutive && E.phases[name].distinct >= 2 && walks && want.every((k) => E.phases[name].events_in_phase.includes(k)), { ...E.phases[name], shots: undefined });
         if (name === 'tool-swings') { const f = path.join(fdir, `tool-swings-${String(1000).padStart(5, '0')}.png`); E.step_1000 = fs.existsSync(f) ? f : null; }
       }
       stop(sid);
