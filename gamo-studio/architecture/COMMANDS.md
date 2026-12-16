@@ -950,7 +950,7 @@ side effect **control** · timeout 20000 ms · idempotent
 
 No input.
 
-Errors: `E_RUNTIME`.
+Errors: `E_RUNTIME`, `E_BUSY`.
 
 ```
 gstudio daemon.start
@@ -963,6 +963,8 @@ Whether the gateway daemon runs, its pid and socket, and its sessions and jobs.
 side effect **read** · timeout 15000 ms · idempotent
 
 No input.
+
+Errors: `E_BUSY`.
 
 ```
 gstudio daemon.status

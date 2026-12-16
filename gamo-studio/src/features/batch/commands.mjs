@@ -4,6 +4,7 @@
 // grants it too. Through the daemon, steps reach sessions and jobs like any other command.
 import { StudioError } from '../../core/errors.mjs';
 import { DEFAULT_CEILING, SIDE_EFFECTS } from '../../registry/registry.mjs';
+import { INPUT_OMITTED } from '../../core/cmdlog.mjs';
 
 const STEP = { type: 'object', required: ['command'], additionalProperties: true, 'x-open': 'a command-log line carries more keys (at, ok, code, request_id); they are ignored', properties: {
   command: { type: 'string' }, input: { type: 'object', 'x-open': 'validated by the step\'s own command' }, allow: { type: 'array', items: { enum: SIDE_EFFECTS } } },
@@ -47,6 +48,9 @@ export function register(reg) {
       const signals = [ctx.signal, Number.isFinite(deadline) ? AbortSignal.timeout(Math.max(1, deadline - Date.now())) : null].filter(Boolean);
       let env;
       if (wider.length) env = { ok: false, error: { code: 'E_PERMISSION', message: `step ${i} was recorded with --allow ${wider.join(',')}, which this batch was not given` } };
+      // a command-log line that kept only its input's digest (refused, or too large to log: core/cmdlog.mjs) is not replayed
+      // with some other input (Steps 23/25 re-review R-5)
+      else if (step[INPUT_OMITTED]) env = { ok: false, error: { code: 'E_SCHEMA', message: `step ${i} (${step.command}): the command log kept only this input's size and sha256 (${step[INPUT_OMITTED].reason ?? 'omitted'}), so it cannot be replayed` } };
       else env = await invoke(step.command, input, { ceiling, registryVersion: ctx.registryVersion, dryRun: ctx.dryRun || step.dry_run === true, signal: signals.length ? AbortSignal.any(signals) : undefined });
       const now = resultIds(env);
       for (const [k, old] of Object.entries(step.result_ids ?? {})) if (now[k] && now[k] !== old) ids.set(old, now[k]);

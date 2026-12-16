@@ -14,17 +14,25 @@ import { daemonInfo, callDaemon, socketPath } from './daemon.mjs';
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
 const STATUS = obj({ running: { type: 'boolean' }, pid: { type: ['integer', 'null'], 'x-unit': 'pid' }, socket: { type: 'string' }, home: { type: 'string' }, sessions: { type: 'array' }, jobs: { type: 'array' }, log: { type: 'string' } }, ['running', 'socket', 'home']);
 
+const FRONT_ENDS = new Set(['editor', 'mcp']);
 async function status(ctx) {
   const home = studioHome(); const info = daemonInfo(home); const base = { running: !!info, pid: info?.pid ?? null, socket: socketPath(home), home, log: path.join(home, 'gateway.log') };
   if (ctx.daemon && ctx.sessions) return { ...base, running: true, pid: process.pid, sessions: ctx.sessions.list(), jobs: ctx.jobs.list() };
   if (!info) return base;
-  const env = await callDaemon('daemon.status', {}, { home, timeoutMs: 10000 });
+  // a front end that runs this in its own process (MCP's daemon.start) asks as itself: its call is in the front ends'
+  // share, never one of the connections kept for the CLI; and a full gateway is E_BUSY, a declared code — not a
+  // "Studio defect" (Steps 23/25 re-review R-4)
+  const via = FRONT_ENDS.has(ctx.via) ? { via: ctx.via } : {};
+  let env;
+  try { env = await callDaemon('daemon.status', via, { home, timeoutMs: 10000 }); }
+  catch (e) { if (e.studioCode === 'E_BUSY') throw new StudioError('E_BUSY', e.message); throw e; }
+  if (!env.ok && env.error?.code === 'E_BUSY') throw new StudioError('E_BUSY', env.error.message, env.error.details);
   return env.ok ? env.result : base;
 }
 
 export function register(reg) {
   reg.register({ id: 'daemon.start', version: '1.0.0', capability: 'gateway', summary: 'Start the gateway daemon that holds sessions and jobs (Unix socket, owner-only); no-op if running',
-    side_effect: 'control', timeout_ms: 20000, idempotent: true, input: obj(), output: STATUS, examples: [{ input: {}, cli: 'gstudio daemon.start' }], errors: ['E_RUNTIME'],
+    side_effect: 'control', timeout_ms: 20000, idempotent: true, input: obj(), output: STATUS, examples: [{ input: {}, cli: 'gstudio daemon.start' }], errors: ['E_RUNTIME', 'E_BUSY'],
   }, async (_i, ctx) => {
     if (ctx.daemon || daemonInfo()) return status(ctx);
     const home = studioHome(); fs.mkdirSync(home, { recursive: true, mode: 0o700 });
@@ -36,11 +44,11 @@ export function register(reg) {
     const child = spawn(process.execPath, [path.join(STUDIO_ROOT, 'bin', 'gstudio-daemon')], { detached: true, stdio: ['ignore', log, log], env, shell: false });
     child.unref(); fs.closeSync(log);
     const t0 = Date.now();
-    while (Date.now() - t0 < 15000) { if (daemonInfo(home) && fs.existsSync(socketPath(home))) return status({}); await new Promise((ok) => setTimeout(ok, 100)); }
+    while (Date.now() - t0 < 15000) { if (daemonInfo(home) && fs.existsSync(socketPath(home))) return status({ via: ctx.via }); await new Promise((ok) => setTimeout(ok, 100)); }
     throw new StudioError('E_RUNTIME', 'the daemon did not come up within 15 s', { log: path.join(home, 'gateway.log') });
   });
   reg.register({ id: 'daemon.status', version: '1.0.0', capability: 'gateway', summary: 'Whether the gateway daemon runs, its pid and socket, and its sessions and jobs',
-    side_effect: 'read', timeout_ms: 15000, idempotent: true, input: obj(), output: STATUS, examples: [{ input: {}, cli: 'gstudio daemon.status' }],
+    side_effect: 'read', timeout_ms: 15000, idempotent: true, input: obj(), output: STATUS, examples: [{ input: {}, cli: 'gstudio daemon.status' }], errors: ['E_BUSY'],
   }, (_i, ctx) => status(ctx));
   reg.register({ id: 'daemon.stop', version: '1.0.0', capability: 'gateway', summary: 'Stop every session of the gateway daemon and the daemon itself',
     side_effect: 'control', timeout_ms: 60000, cancellable: false, idempotent: true, input: obj(), output: STATUS, examples: [{ input: {}, cli: 'gstudio daemon.stop' }],

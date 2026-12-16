@@ -20,6 +20,14 @@ export const MAX_CONNS = 64;
 export const MAX_REQUEST_BYTES = 8 << 20;
 /** The connections the front ends (the Web Editor, MCP servers: params.via) may hold together; the rest stay for the CLI (Step 25 review F-5). */
 export const CLI_RESERVED_CONNS = 16;
+/**
+ * A cancel never waits for a connection (Steps 23/25 re-review R-1: a front end's job.cancel was refused E_BUSY when the
+ * front ends' share was full, nothing retried it, and the job ran on). A job.cancel is short and frees what it cancels,
+ * so it is not counted against the front ends' share, and the daemon accepts this many connections beyond MAX_CONNS that
+ * may carry nothing but a job.cancel: a cancel reaches the gateway even when every other connection is taken.
+ */
+export const CANCEL_CONNS = 8;
+const CANCEL = 'job.cancel';
 const FRONT_ENDS = new Set(['editor', 'mcp']);
 /** A call the gateway itself refused before running it: the Studio code a front end reports (E_BUSY, E_SCHEMA). */
 const refusal = (code, message) => Object.assign(new Error(message), { studioCode: code });
@@ -39,8 +47,13 @@ export async function runDaemon({ home = studioHome() } = {}) {
   const gw = new Gateway({ registry, home });
   const conns = new Set(); let fronts = 0;
   const MAX_BUF = MAX_REQUEST_BYTES;       // bounded (Step 05 review L-05-1)
+  const full = () => JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32000, message: `the gateway holds its ${MAX_CONNS} connections: wait for a call to answer, then call again`, data: { studio_code: 'E_BUSY' } } }) + '\n';
   const server = net.createServer((c) => {
-    if (conns.size >= MAX_CONNS) { c.end(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32000, message: `the gateway holds its ${MAX_CONNS} connections: wait for a call to answer, then call again`, data: { studio_code: 'E_BUSY' } } }) + '\n'); return; }
+    if (conns.size >= MAX_CONNS + CANCEL_CONNS) { c.end(full()); return; }
+    // past MAX_CONNS, a connection is kept for a cancel (R-1): any other request on it is refused as a full gateway's is,
+    // and it does not linger (it holds a slot a cancel may need)
+    const cancelOnly = conns.size >= MAX_CONNS;
+    if (cancelOnly) c.setTimeout(10000, () => c.destroy());
     conns.add(c); let buf = ''; let bytes = 0; let pending = 0; let front = false;
     // a heartbeat while requests are pending, so a client can tell a slow command from a stopped daemon (L-05-7)
     const beat = setInterval(() => { if (pending > 0 && !c.destroyed) c.write(JSON.stringify({ jsonrpc: '2.0', method: 'alive', params: { pending } }) + '\n'); }, 5000);
@@ -57,9 +70,11 @@ export async function runDaemon({ home = studioHome() } = {}) {
         // a value nested deeper than any input needs overflows the recursive walkers (validation, results): refused unread (Step 25 review F-2)
         if (jsonDeeperThan(req, MAX_JSON_DEPTH + 4)) { send({ jsonrpc: '2.0', id: req.id ?? null, error: { code: -32600, message: `a request nested deeper than ${MAX_JSON_DEPTH} levels`, data: { studio_code: 'E_SCHEMA' } } }); continue; }
         const p = req.params ?? {};
+        if (cancelOnly && req.method !== CANCEL) { c.end(full()); return; }
         // the front ends together never take the connections the CLI needs (Step 25 review F-5: one MCP client's parallel
-        // calls made the CLI's session.list fail): beyond their share, a front end's call is answered E_BUSY at once
-        if (!front && FRONT_ENDS.has(p.via)) {
+        // calls made the CLI's session.list fail): beyond their share, a front end's call is answered E_BUSY at once.
+        // A cancel is not counted and never refused for the share (R-1)
+        if (!front && FRONT_ENDS.has(p.via) && req.method !== CANCEL) {
           if (fronts >= MAX_CONNS - CLI_RESERVED_CONNS) { send({ jsonrpc: '2.0', id: req.id, result: { ok: false, command: req.method, error: { code: 'E_BUSY', message: `the Web Editor and MCP servers hold ${fronts} of the gateway's ${MAX_CONNS} connections, and ${CLI_RESERVED_CONNS} stay for the CLI: wait for an earlier call to answer, then call again`, details: { front_end_connections: fronts, max: MAX_CONNS - CLI_RESERVED_CONNS } } } }); c.end(); return; }
           front = true; fronts++;
         }

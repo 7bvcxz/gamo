@@ -63,6 +63,55 @@ export function checkBudget(runDir, { observer = false } = {}) {
   return { used, max, total, total_max: tmax, remaining: Math.min(max - used, tmax - total) };
 }
 
+/** The largest frame a run holds (its observer frames and the owner's): what a frame in flight is expected to add. */
+function largestFrame(runDir) {
+  let m = 0;
+  const walk = (d) => { if (!fs.existsSync(d)) return; for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.isFile()) m = Math.max(m, fs.statSync(p).size); } };
+  for (const k of ['observer', 'frames']) walk(path.join(runDir, 'artifacts', k));
+  return m;
+}
+// Observer frames in flight, by the home's runs folder (Steps 23/25 re-review R-3). A frame's bytes reach the disk only
+// once the runner has drawn it, so a burst of parallel frames all passed one check: 40 frames wrote 1.78× the quota.
+// Each frame in flight now holds a reservation — the size of the largest frame its run holds — and a frame is let
+// through only when the run's quota and the home's observer share have room for it besides every reservation. Else it
+// waits until a frame in flight lands and is checked again against what that frame really wrote. A frame of a run that
+// holds no frame to size it by goes alone in the home (no other observer frame is in flight with it), so every
+// reservation that runs in parallel has a size. Captures run in one process (the gateway daemon), so the ledger is in
+// memory.
+const inFlight = new Map();   // runs folder -> Set<{ runDir, bytes }>
+const landing = new Map();    // runs folder -> Set<() => void>: woken when a frame in flight lands
+
+/**
+ * Reserve the observer quota for one frame of `runDir` before it is captured. Resolves with `{ budget, release }` —
+ * `release()` once the frame is on disk (or failed) — or throws E_SESSION at the quota or the share, as checkBudget does.
+ */
+export async function reserveObserverFrame(runDir, { signal } = {}) {
+  const runs = path.dirname(runDir);
+  for (;;) {
+    signal?.throwIfAborted();
+    const budget = checkBudget(runDir, { observer: true });   // the quota and the home's share as they stand: throws at them
+    const all = inFlight.get(runs) ?? new Set(); const mine = [...all].filter((f) => f.runDir === runDir);
+    const est = largestFrame(runDir);
+    const resRun = mine.reduce((s, f) => s + f.bytes, 0); const resHome = [...all].reduce((s, f) => s + f.bytes, 0);
+    // a frame without a size goes alone: it waits for the frames in flight, and they wait for it
+    const alone = (est === 0 && all.size > 0) || [...all].some((f) => f.bytes === 0);
+    if (!alone && budget.used + resRun < budget.max && budget.total + resHome < budget.total_max) {
+      const ticket = { runDir, bytes: est }; all.add(ticket); inFlight.set(runs, all);
+      let released = false;
+      return { budget, release: () => {
+        if (released) return; released = true; all.delete(ticket); if (!all.size) inFlight.delete(runs);
+        const w = landing.get(runs); landing.delete(runs); for (const wake of w ?? []) wake();
+      } };
+    }
+    // the room is reserved by frames in flight (every check above passed on what is on disk): wait for one to land
+    await new Promise((ok) => {
+      const w = landing.get(runs) ?? new Set(); landing.set(runs, w);
+      const wake = () => { signal?.removeEventListener('abort', wake); w.delete(wake); ok(); };
+      w.add(wake); signal?.addEventListener('abort', wake, { once: true });
+    });
+  }
+}
+
 /**
  * What a captured sequence says about itself. `frames`: in capture order, each {frame, tick, failed?, sha256?}.
  * - gaps: drawn frames the capture did not read (frame ids not consecutive) — never filled in;

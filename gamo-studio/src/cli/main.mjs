@@ -8,6 +8,7 @@
 // log replays as a batch: `gstudio batch <log> --allow …`.
 import { buildRegistry, studioHome } from '../gateway/compose.mjs';
 import { readText, appendCommandLog, appendGrantLog, writeVerified, readLocal } from './io.mjs';
+import { loggedInput } from '../core/cmdlog.mjs';
 import { exitCodeFor } from '../core/errors.mjs';
 import { SIDE_EFFECTS, DEFAULT_CEILING, REGISTRY_VERSION } from '../registry/registry.mjs';
 import { parseWire, WireError } from '../core/wirejson.mjs';
@@ -96,7 +97,8 @@ function resultIds(env) {
   return ids;
 }
 function appendLog(args, env) {
-  appendCommandLog(studioHome(), { at: new Date().toISOString(), command: args.id, input: args.input, allow: args.allow, ...(args.dryRun ? { dry_run: true } : {}), registry_version: REGISTRY_VERSION,
+  // the input whole when the call ran; its size and digest when it was refused before running or is too large (R-5)
+  appendCommandLog(studioHome(), { at: new Date().toISOString(), command: args.id, ...loggedInput(args.input, env), allow: args.allow, ...(args.dryRun ? { dry_run: true } : {}), registry_version: REGISTRY_VERSION,
     ok: env.ok, code: env.ok ? null : env.error.code, request_id: env.request_id, result_ids: resultIds(env) });
 }
 

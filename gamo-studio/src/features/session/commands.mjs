@@ -5,7 +5,7 @@ import path from 'node:path';
 import { StudioError } from '../../core/errors.mjs';
 import { homeRelative } from '../../core/paths.mjs';
 import { describeArtifact } from '../../core/artifacts.mjs';
-import { checkBudget } from '../../core/evidence.mjs';
+import { checkBudget, reserveObserverFrame } from '../../core/evidence.mjs';
 import { withMeta } from '../../registry/registry.mjs';
 
 const SID = { type: 'string', pattern: '^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$' };
@@ -92,14 +92,18 @@ export function register(reg) {
   }, async (inp, ctx) => {
     const p = port(ctx); const runDir = p.runDir(inp.session);
     // the evidence budget holds for the single-frame capture too (Step 14 review M4); an observer's frame has its own quota
-    // and never counts against the owner's (Step 23 re-review Q1)
-    checkBudget(runDir, { observer: !!inp.observer });
-    const dir = path.join(runDir, 'artifacts', inp.observer ? 'observer' : 'frames'); fs.mkdirSync(dir, { recursive: true });
-    const file = path.join(dir, `frame-${Date.now()}-${process.hrtime.bigint() % 1000000n}.png`);
-    const r = await p.request(inp.session, 'capture.frame', { path: file, ...(inp.observer ? { observer: true } : {}) }, { timeoutMs: 15000 });
-    const a = describeArtifact(file, { runDir, runId: path.basename(runDir), kind: 'frame', frame: r.frame });
-    if (a.sha256 !== r.sha256) throw new StudioError('E_RUNTIME', 'the frame file is not what the runner wrote (hash differs)', { runner: r.sha256, file: a.sha256 });
-    fs.chmodSync(file, 0o444);                                       // artifacts are read-only once described
+    // and never counts against the owner's (Step 23 re-review Q1), reserved before the frame is drawn so a burst of
+    // parallel frames cannot pass one check together (Steps 23/25 re-review R-3)
+    const ticket = inp.observer ? await reserveObserverFrame(runDir, { signal: ctx.signal }) : (checkBudget(runDir), null);
+    let r; let a; let file;
+    try {
+      const dir = path.join(runDir, 'artifacts', inp.observer ? 'observer' : 'frames'); fs.mkdirSync(dir, { recursive: true });
+      file = path.join(dir, `frame-${Date.now()}-${process.hrtime.bigint() % 1000000n}.png`);
+      r = await p.request(inp.session, 'capture.frame', { path: file, ...(inp.observer ? { observer: true } : {}) }, { timeoutMs: 15000 });
+      a = describeArtifact(file, { runDir, runId: path.basename(runDir), kind: 'frame', frame: r.frame });
+      if (a.sha256 !== r.sha256) throw new StudioError('E_RUNTIME', 'the frame file is not what the runner wrote (hash differs)', { runner: r.sha256, file: a.sha256 });
+      fs.chmodSync(file, 0o444);                                     // artifacts are read-only once described
+    } finally { ticket?.release(); }
     return withMeta({ frame: r.frame, tick: r.tick, game_clock: r.game_clock ?? null, first_capture_of_tick: inp.observer ? false : r.first_capture_of_tick, observer: !!inp.observer, width_px: r.width, height_px: r.height, path: a.path, sha256: a.sha256, presentation: r.presentation ?? null }, { session: inp.session, run: path.basename(runDir), artifacts: [a], renderer: p.get(inp.session).renderer });
   });
 

@@ -12,9 +12,10 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { callDaemon, daemonInfo } from '../gateway/daemon.mjs';
 import { buildRegistry, studioHome } from '../gateway/compose.mjs';
-import { DEFAULT_CEILING, REGISTRY_VERSION, SIDE_EFFECTS } from '../registry/registry.mjs';
+import { DEFAULT_CEILING, REGISTRY_VERSION, SIDE_EFFECTS, ID_RE } from '../registry/registry.mjs';
 import { insideRepository } from '../core/paths.mjs';
 import { jsonDeeperThan, MAX_JSON_DEPTH } from '../core/wirejson.mjs';
+import { loggedInput } from '../core/cmdlog.mjs';
 import { checkCall, recordResult, privilegedFor, mayOffer } from '../gateway/frontpolicy.mjs';
 
 export const PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];   // newest first
@@ -25,6 +26,10 @@ const KEEP_RESULTS = 64;                    // results kept for resources/read (
 // CLI). Beyond it a call is answered E_BUSY at once; the gateway also keeps connections for the CLI (daemon.mjs).
 export const MAX_IN_FLIGHT = 16;
 const SUMMARY_IDS = 100;                    // ids a summary lists per array (a large result names what it holds)
+// a cancel the gateway answered E_BUSY (every connection, those kept for cancels too, taken) is sent again this many
+// times in all, with a doubling back-off from CANCEL_BACKOFF_MS (1.55 s in all: inside the 10 s a leaving server waits)
+export const CANCEL_TRIES = 6;
+const CANCEL_BACKOFF_MS = 50;
 /** A JSON-RPC id is a string or an integer (MCP: never null); anything else is not echoed back (Step 25 review F-12). */
 const validId = (id) => typeof id === 'string' || Number.isSafeInteger(id);
 const DESTRUCTIVE = new Set(['session.stop', 'job.cancel']);
@@ -56,6 +61,9 @@ const RECOVERY = {
   E_CLOCK_GUARD: 'the game changed an engine time knob under Studio\'s clock: this session is not evidence any more; report it and start a new session',
   E_INTERNAL: 'a Studio defect: report it with the message; the same call will likely fail the same way',
 };
+/** A server that may not start the gateway (the observe profile: daemon.start is a control command) is not told to
+ * (Steps 23/25 re-review R-7): it asks the person who runs it. */
+const SESSION_RECOVERY_NO_START = 'the session, job or gateway is gone: list the sessions (session_list); if the gateway is not running, this server may not start it (its profile has no control): ask the person running the server to start it (gstudio daemon.start), then call again';
 
 /**
  * Serve MCP on a pair of streams. `profile` 'observe' (read, and frames as an observer) or 'play' (input, control and
@@ -67,6 +75,9 @@ export function serveMcp({ input = process.stdin, output = process.stdout, log =
   const bad = allow.filter((c) => !SIDE_EFFECTS.includes(c)); if (bad.length) throw new Error(`--allow: unknown class ${bad.join(',')}`);
   // an MCP caller is an agent by construction (actor): it records nothing as a person (Step 25 review F-1)
   const who = { mode: profile === 'play' ? 'write' : 'read', actor: 'agent', classes: new Set([...PROFILES[profile], ...allow]), owned: new Set(), attached: new Set(), jobs: new Set(), jobCommands: new Map(), playRuns: new Set(), runs: new Set(), records: new Set() };
+  // whether this server may start the gateway itself: what its recoveries may tell an agent to do (R-7)
+  const canStart = mayOffer(reg, 'daemon.start', who);
+  const recoveryOf = (code) => (code === 'E_SESSION' && !canStart ? SESSION_RECOVERY_NO_START : RECOVERY[code] ?? 'see the message');
   let negotiated = null; let closed = false; let active = 0;
   const results = new Map();   // id -> {result, command}
   const inflight = new Map();  // JSON-RPC id -> {job, abort, cancelled}
@@ -79,10 +90,31 @@ export function serveMcp({ input = process.stdin, output = process.stdout, log =
   const mcpLog = (line) => append('mcp.ndjson', { at: new Date().toISOString(), pid: process.pid, profile, ...line });
   const resultIds = (env) => { const r = env?.ok && env.result && typeof env.result === 'object' ? env.result : {}; const ids = {}; for (const k of ['session', 'run', 'job', 'id']) if (typeof r[k] === 'string') ids[k] = r[k]; return ids; };
   const modern = () => negotiated && negotiated >= '2025-06-18';
-  /** Cancel a gateway job this server's call started: logged as the CLI would log it (Step 25 review F-15). */
+  /**
+   * Cancel a gateway job this server's call started: logged as the CLI would log it (Step 25 review F-15). A cancel is
+   * never lost silently (Steps 23/25 re-review R-1: refused E_BUSY when the front ends' share was full, it was dropped and
+   * the job ran on): the gateway admits a cancel past that share and keeps connections for cancels alone (daemon.mjs);
+   * one still answered E_BUSY is sent again with back-off; and one that never took effect is told to the client (a
+   * cancelled request has no answer to carry it: a notifications/message), to stderr and to mcp.ndjson.
+   */
   const cancelJob = async (job, why) => {
-    let env; try { env = await daemon.call('job.cancel', { input: { job }, via: 'mcp' }, { home }); } catch (e) { env = { ok: false, error: { code: e.studioCode ?? 'E_SESSION', message: e.message } }; }
-    append('commands.ndjson', { at: new Date().toISOString(), command: 'job.cancel', input: { job }, allow: [], registry_version: REGISTRY_VERSION, ok: !!env?.ok, code: env?.ok ? null : env?.error?.code ?? null, request_id: env?.request_id ?? null, result_ids: {}, via: 'mcp', reason: why });
+    let env; let tries = 0;
+    for (;;) {
+      tries++;
+      try { env = await daemon.call('job.cancel', { input: { job }, via: 'mcp' }, { home, timeoutMs: 15000 }); } catch (e) { env = { ok: false, error: { code: e.studioCode ?? 'E_SESSION', message: e.message } }; }
+      if (env?.ok || env?.error?.code !== 'E_BUSY' || tries >= CANCEL_TRIES) break;
+      await new Promise((ok) => setTimeout(ok, CANCEL_BACKOFF_MS * 2 ** (tries - 1)));
+    }
+    const code = env?.ok ? null : env?.error?.code ?? null;
+    append('commands.ndjson', { at: new Date().toISOString(), command: 'job.cancel', input: { job }, allow: [], registry_version: REGISTRY_VERSION, ok: !!env?.ok, code, request_id: env?.request_id ?? null, result_ids: {}, via: 'mcp', reason: why, attempts: tries });
+    if (!env?.ok) {
+      const message = `the cancel of job ${job} (${why}) did not take effect after ${tries} attempt${tries > 1 ? 's' : ''}: ${code}: ${env?.error?.message ?? ''}`;
+      const recovery = `the job may still be running: cancel it with job_cancel {"job":"${job}"} (or at the CLI: gstudio job.cancel ${job}), and read it with job_get`;
+      mcpLog({ event: 'cancel-failed', job, code, attempts: tries, reason: why });
+      try { log.write(`gstudio-mcp: ${message}; ${recovery}\n`); } catch {}
+      send({ jsonrpc: '2.0', method: 'notifications/message', params: { level: 'error', logger: 'gamo-studio', data: { event: 'cancel_failed', job, code, message, recovery, attempts: tries } } });
+    }
+    return env;
   };
   /** A call is cancelled: its in-process work is aborted, its gateway job cancelled now — or as soon as its id arrives. */
   const cancelCall = (f, why) => { if (f.cancelled) return null; f.cancelled = true; f.abort.abort(); return f.job ? cancelJob(f.job, why) : null; };
@@ -91,9 +123,9 @@ export function serveMcp({ input = process.stdin, output = process.stdout, log =
       { name: 'studio_commands', title: 'List Studio commands', description: 'The registry\'s commands, compact: id, side effect, and whether this MCP server may call it; with a prefix (or summaries: true) also each one\'s summary. Filter by prefix or side effect. Every command can be called with studio_call.',
         inputSchema: { type: 'object', additionalProperties: false, properties: { prefix: { type: 'string', maxLength: 64 }, side_effect: { enum: SIDE_EFFECTS }, allowed_only: { type: 'boolean' }, summaries: { type: 'boolean' } } }, annotations: { readOnlyHint: true, openWorldHint: false } },
       { name: 'studio_describe', title: 'Describe a Studio command', description: 'One command\'s full definition: input and output schemas, side effect, errors, timeouts, examples with their CLI.',
-        inputSchema: { type: 'object', additionalProperties: false, required: ['id'], properties: { id: { type: 'string', pattern: '^[a-z][a-z0-9_.]*$' } } }, annotations: { readOnlyHint: true, openWorldHint: false } },
+        inputSchema: { type: 'object', additionalProperties: false, required: ['id'], properties: { id: { type: 'string', pattern: ID_RE.source } } }, annotations: { readOnlyHint: true, openWorldHint: false } },
       { name: 'studio_call', title: 'Call any Studio command', description: 'Run any registry command by id with its input (its schema: studio_describe). The same permissions and policy apply as for the named tools. registry_version pins the registry the input was written for.',
-        inputSchema: { type: 'object', additionalProperties: false, required: ['id'], properties: { id: { type: 'string', pattern: '^[a-z][a-z0-9_.]*$' }, input: { type: 'object' }, registry_version: { type: 'string', maxLength: 32 }, dry_run: { type: 'boolean' } } }, annotations: { openWorldHint: false } },
+        inputSchema: { type: 'object', additionalProperties: false, required: ['id'], properties: { id: { type: 'string', pattern: ID_RE.source }, input: { type: 'object' }, registry_version: { type: 'string', maxLength: 32 }, dry_run: { type: 'boolean' } } }, annotations: { openWorldHint: false } },
     ];
     for (const id of CORE) {
       let d; try { d = reg.describe(id); } catch { continue; }
@@ -118,18 +150,24 @@ export function serveMcp({ input = process.stdin, output = process.stdout, log =
     if (priv.length) { try { append('grants.ndjson', { at: new Date().toISOString(), command: id, allow: priv, via: 'mcp', pid: process.pid }); } catch {} }
     const def = reg.describe(id); let env; active++;
     try {
-      if (daemon.info(home) && id !== 'daemon.start') {
+      // through the gateway whenever it runs — daemon.start too: there it answers the gateway's status in the gateway's own
+      // process, inside the front ends' share; run here, its status call took a connection kept for the CLI and a full
+      // gateway came back E_INTERNAL (Steps 23/25 re-review R-4)
+      if (daemon.info(home)) {
         env = await daemon.call(id, { input, allow: priv, ...(registryVersion ? { registry_version: registryVersion } : {}), ...(dryRun ? { dry_run: true } : {}), stream: !!def.stateful, via: 'mcp' },
           { home, timeoutMs: (def.timeout_ms ?? 600000) + 60000, onProgress: (p) => onProgress?.({ job: p.job ?? null, message: p.message && p.message !== '__job' ? p.message : null }) });
-      } else if (def.stateful && id !== 'daemon.start') {
-        env = { ok: false, command: id, error: { code: 'E_SESSION', message: `${id} runs in the gateway daemon, which is not running: call studio_call {"id":"daemon.start"} first (the CLI: gstudio daemon.start)` } };
+      } else if (def.stateful) {
+        env = { ok: false, command: id, error: { code: 'E_SESSION', message: canStart ? `${id} runs in the gateway daemon, which is not running: call studio_call {"id":"daemon.start"} first (the CLI: gstudio daemon.start)`
+          : `${id} runs in the gateway daemon, which is not running, and this server's profile (${profile}) may not start it: ask the person running the server to start it (gstudio daemon.start), then call again` } };
       // in-process: no registry_version unless the caller pinned one (Step 25 review F-3: a null here was "a client built
       // for null", so every call — daemon.start, the advised recovery, included — failed E_VERSION without a gateway)
-      } else env = await reg.invoke(id, input, { ceiling: [...DEFAULT_CEILING, ...priv], registryVersion: registryVersion ?? undefined, dryRun, signal, home });
+      // as a front end: a call it makes to the gateway from here (daemon.start's status) is in the front ends' share (R-4)
+      } else env = await reg.invoke(id, input, { ceiling: [...DEFAULT_CEILING, ...priv], registryVersion: registryVersion ?? undefined, dryRun, signal, home, via: 'mcp' });
     } catch (e) { env = { ok: false, command: id, error: e.studioCode ? { code: e.studioCode, message: e.message } : { code: 'E_SESSION', message: `the gateway daemon did not answer: ${e.message}` } }; }
     finally { active--; }
     recordResult(id, input, env, who);
-    append('commands.ndjson', { at: new Date().toISOString(), command: id, input, allow: priv, registry_version: REGISTRY_VERSION, ok: !!env.ok, code: env.ok ? null : env.error?.code ?? null, request_id: env.request_id ?? null, result_ids: resultIds(env), via: 'mcp' });
+    // the input whole when the call ran; its size and digest when it was refused before running or is too large (R-5)
+    append('commands.ndjson', { at: new Date().toISOString(), command: id, ...loggedInput(input, env), allow: priv, registry_version: REGISTRY_VERSION, ok: !!env.ok, code: env.ok ? null : env.error?.code ?? null, request_id: env.request_id ?? null, result_ids: resultIds(env), via: 'mcp' });
     return env;
   }
 
@@ -146,7 +184,7 @@ export function serveMcp({ input = process.stdin, output = process.stdout, log =
   /** A call's answer as MCP content: bounded, with its artifacts as links, its error with how to recover. */
   function toolResult(id, env) {
     if (!env.ok) {
-      const e = env.error ?? {}; const recovery = RECOVERY[e.code] ?? 'see the message';
+      const e = env.error ?? {}; const recovery = recoveryOf(e.code);
       return { isError: true, content: [{ type: 'text', text: `${e.code}: ${e.message}\nRecovery: ${recovery}` }], ...(modern() ? { structuredContent: { ok: false, command: id, error: { code: e.code, message: e.message, details: e.details ?? null, recovery } } } : {}) };
     }
     const text = JSON.stringify(env.result ?? null); const key = env.request_id ?? `r-${crypto.randomBytes(6).toString('hex')}`;
@@ -193,7 +231,7 @@ export function serveMcp({ input = process.stdin, output = process.stdout, log =
     if (where === 'commands') return json(reg.list().map((d) => ({ id: d.id, summary: d.summary, side_effect: d.side_effect })));
     if (where === 'workflow/reference') return json(WORKFLOW);
     if (where === 'server') return json({ protocol: negotiated, registry_version: REGISTRY_VERSION, profile, classes: [...who.classes], owned: [...who.owned], policy: 'architecture/MCP.md, gateway/frontpolicy.mjs' });
-    let m = /^command\/([a-z][a-z0-9_.]*)$/.exec(where); if (m) { try { return json(reg.describe(m[1])); } catch { return { error: [-32602, `no command ${m[1]}`] }; } }
+    let m = /^command\/(.+)$/.exec(where); if (m) { if (!ID_RE.test(m[1])) return { error: [-32602, 'not a command id'] }; try { return json(reg.describe(m[1])); } catch { return { error: [-32602, `no command ${m[1]}`] }; } }
     m = /^result\/([A-Za-z0-9-]{1,80})$/.exec(where); if (m) { const r = results.get(m[1]); return r ? json(r) : { error: [-32602, `no kept result ${m[1]} (the newest ${KEEP_RESULTS} are kept)`] }; }
     m = /^artifact\/([a-z]+-\d{8}T\d{9}Z-[0-9a-f]{6})\/(.+)$/.exec(where);
     if (m) {
@@ -224,6 +262,9 @@ export function serveMcp({ input = process.stdin, output = process.stdout, log =
     }
     const { id } = msg;
     if (!validId(id)) return fail(null, -32600, 'invalid request: id is a string or an integer', null, out);
+    // an id is unique among a client's requests in flight (JSON-RPC): a second call under it took the first's place, and
+    // no cancel or EOF reached the first any more (Steps 23/25 re-review R-2)
+    if (inflight.has(id)) return fail(id, -32600, `invalid request: id ${JSON.stringify(id)} is a call still in flight; each request needs an id of its own`, null, out);
     if (msg.params !== undefined && (msg.params === null || typeof msg.params !== 'object' || Array.isArray(msg.params))) return fail(id, -32602, 'params is an object', null, out);
     const params = msg.params ?? {};
     if (method === 'initialize') {
@@ -266,7 +307,7 @@ export function serveMcp({ input = process.stdin, output = process.stdout, log =
         if (token !== undefined && p.message && !fl.cancelled) send({ jsonrpc: '2.0', method: 'notifications/progress', params: { progressToken: token, progress: ++n, message: String(p.message).slice(0, 200) } });
       };
       try { const env = await invoke(cmd, input, { ...opts, onProgress, signal: ac.signal }); if (!fl.cancelled) reply(id, toolResult(def.id, env), out); }
-      finally { inflight.delete(id); if (closed && !inflight.size) drained(); }
+      finally { if (inflight.get(id) === fl) inflight.delete(id); if (closed && !inflight.size) drained(); }
       return;
     }
     return fail(id, -32601, `no method ${method}`, null, out);

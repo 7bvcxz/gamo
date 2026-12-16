@@ -14,10 +14,11 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { callDaemon, daemonInfo } from '../gateway/daemon.mjs';
 import { buildRegistry, studioHome } from '../gateway/compose.mjs';
-import { DEFAULT_CEILING, REGISTRY_VERSION } from '../registry/registry.mjs';
+import { DEFAULT_CEILING, REGISTRY_VERSION, ID_RE } from '../registry/registry.mjs';
 import { openConfined } from '../core/confined.mjs';
 import { insideRepository } from '../core/paths.mjs';
 import { jsonDeeperThan, MAX_JSON_DEPTH } from '../core/wirejson.mjs';
+import { loggedInput } from '../core/cmdlog.mjs';
 import { checkCall, recordResult, privilegedFor, mayOffer, SESSION_ID } from './policy.mjs';
 
 const APP = path.join(path.dirname(fileURLToPath(import.meta.url)), 'app');
@@ -45,7 +46,8 @@ export async function startEditor({ home = studioHome(), port = 0, mode = 'read'
   const reg = buildRegistry();
   const who = { mode, attach: true, classes: new Set(['read', ...(mode === 'write' ? DEFAULT_CEILING : []), ...allow]), owned: new Set(), attached: new Set(), jobs: new Set(), jobCommands: new Map(), playRuns: new Set(), runs: new Set(), records: new Set() };
   const editorLog = (line) => { try { appendOwnerOnly(home, 'editor.ndjson', { at: new Date().toISOString(), pid: process.pid, ...line }); } catch {} };
-  const commandLog = (id, input, env, extra = {}) => appendCommandLog(home, { at: new Date().toISOString(), command: id, input: input ?? {}, allow: privilegedFor(reg, id, input, allow), registry_version: REGISTRY_VERSION,
+  // the input whole when the call ran; its size and digest when it was refused before running or is too large (R-5)
+  const commandLog = (id, input, env, extra = {}) => appendCommandLog(home, { at: new Date().toISOString(), command: id, ...loggedInput(input, env), allow: privilegedFor(reg, id, input, allow), registry_version: REGISTRY_VERSION,
     ok: !!env.ok, code: env.ok ? null : env.error?.code ?? null, request_id: env.request_id ?? null, result_ids: resultIds(env), via: 'editor', ...extra });
   const send = (res, code, body, type = 'application/json; charset=utf-8', extra = {}) => { res.writeHead(code, { 'Content-Type': type, ...SECURITY, ...extra }); res.end(type.startsWith('application/json') ? JSON.stringify(body) : body); };
   const refuse = (res, code, ecode, message, details) => send(res, code, { ok: false, error: { code: ecode, message, ...(details ? { details } : {}) } });
@@ -63,7 +65,7 @@ export async function startEditor({ home = studioHome(), port = 0, mode = 'read'
     if (id === 'capture.frame' && typeof input?.session === 'string' && !who.owned.has(input.session) && !who.attached.has(input.session)) input = { ...input, observer: true };
     const priv = privilegedFor(reg, id, input, allow); const cli = cliFor(id, input, priv);
     const no = checkCall(reg, id, input, who);
-    if (no) { editorLog({ event: 'refused', command: id, input, code: no.code, message: no.message }); return { status: no.code === 'E_UNKNOWN_COMMAND' ? 404 : 403, env: { ok: false, command: id, error: no }, cli }; }
+    if (no) { editorLog({ event: 'refused', command: id, ...loggedInput(input, { ok: false, error: no }), code: no.code, message: no.message }); return { status: no.code === 'E_UNKNOWN_COMMAND' ? 404 : 403, env: { ok: false, command: id, error: no }, cli }; }
     if (!daemon.info(home)) return { status: 503, env: { ok: false, command: id, error: { code: 'E_SESSION', message: 'the gateway daemon is not running: start it with `gstudio daemon.start` (the editor and the CLI share its sessions)' } }, cli };
     // every privileged grant is recorded before it is used, as the CLI does; no record, no call
     if (priv.length) { try { appendGrantLog(home, { at: new Date().toISOString(), command: id, allow: priv, via: 'editor', pid: process.pid }); } catch (e) { return { status: 500, env: { ok: false, command: id, error: { code: 'E_PATH', message: `privileged grants must be recorded and the grant log cannot be written: ${e.code ?? e.message}` } }, cli }; } }
@@ -85,7 +87,7 @@ export async function startEditor({ home = studioHome(), port = 0, mode = 'read'
           for (const [k, old] of Object.entries(input.steps?.[s.index]?.result_ids ?? {})) { const now = s.result_ids?.[k]; if (now && now !== old) idMap[old] = now; }
         }
       }
-      else editorLog({ event: 'batch-not-run', input, code: env.error?.code ?? null, message: env.error?.message ?? null });
+      else editorLog({ event: 'batch-not-run', ...loggedInput(input, env), code: env.error?.code ?? null, message: env.error?.message ?? null });
     } else commandLog(id, input, env);
     return { status: 200, env, cli };
   }
@@ -116,7 +118,9 @@ export async function startEditor({ home = studioHome(), port = 0, mode = 'read'
       }
       if (url.pathname === '/api/invoke' && req.method === 'POST') {
         const msg = await json(req); if (msg === undefined || !msg || typeof msg !== 'object') return refuse(res, 400, 'E_SCHEMA', 'the body is JSON: {"id": "<command>", "input": {…}}');
-        if (typeof msg.id !== 'string' || !/^[a-z][a-z0-9_.]*$/.test(msg.id)) return refuse(res, 400, 'E_SCHEMA', 'id names a registry command');
+        // the registry's own id shape: a game's commands have its id in theirs, hyphens and all (game.quadrillion-corn.settings;
+        // Steps 23/25 re-review R-6: the editor refused every one of them)
+        if (typeof msg.id !== 'string' || !ID_RE.test(msg.id)) return refuse(res, 400, 'E_SCHEMA', 'id names a registry command');
         // an input is an object, as the CLI's --json is (Step 23 re-review N7: anything else would be logged and poison a replay)
         if (msg.input !== undefined && (msg.input === null || typeof msg.input !== 'object' || Array.isArray(msg.input))) return refuse(res, 400, 'E_SCHEMA', 'input is a JSON object');
         // nested deeper than any input needs: the recursive walkers (the CLI line, the policy) would overflow (Step 25 review F-2)

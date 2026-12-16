@@ -17,9 +17,10 @@ import { SCOPE_OF, OBSERVE_CAPTURES, checkCall, scopeOf } from '../../src/editor
 import { buildRegistry } from '../../src/gateway/compose.mjs';
 import { evidenceBytes, EVIDENCE_DIRS } from '../../src/core/evidence.mjs';
 import { blank, encodePng } from '../../src/core/png.mjs';
+import { MAX_JSON_DEPTH } from '../../src/core/wirejson.mjs';
 
 const S = (c) => `session-20261216T000000000Z-${c.repeat(6)}`;
-const MINE = S('a'); const OTHER = S('b'); const NEW2 = S('c');
+const MINE = S('a'); const OTHER = S('b'); const NEW2 = S('c'); const BATCH_RUN = 'probe-20261216T000000000Z-dddddd';
 const home = tmp('gs-ed23-'); const calls = []; let up = true; let frameReply = null; const grantSeenAtCall = [];
 const daemon = {
   info: () => (up ? { pid: 1 } : null),
@@ -37,7 +38,7 @@ const daemon = {
     if (id === 'run.create') return { ok: true, command: id, result: { id: 'probe-20261216T000000000Z-aaaaaa', dir: '/x' } };
     if (id === 'team.run.start') return { ok: true, command: id, result: { run: 'team-20261216t000000-aaaaaa' } };
     if (id === 'job.wait') return { ok: true, command: id, result: { job: p.input.job, command: 'session.start', state: 'done', envelope: { ok: true, command: 'session.start', result: { session: S('e') } } } };
-    if (id === 'batch.run') { const idMap = {}; for (const st of p.input.steps) if (st.command === 'session.start' && st.result_ids?.session) idMap[st.result_ids.session] = S('d'); return { ok: true, command: id, request_id: 'req-b', result: { id_map: idMap, steps: p.input.steps.map((st, i) => ({ index: i, command: st.command, status: 'passed', request_id: `req-b${i}`, ...(st.command === 'session.start' ? { result_ids: { session: S('d') } } : {}), envelope: { ok: true, command: st.command, request_id: `req-b${i}`, result: st.command === 'session.start' ? { session: S('d') } : {} } })), passed: p.input.steps.length, failed: 0, skipped: 0 } }; }
+    if (id === 'batch.run') { const idMap = {}; for (const st of p.input.steps) if (st.command === 'session.start' && st.result_ids?.session) idMap[st.result_ids.session] = S('d'); return { ok: true, command: id, request_id: 'req-b', result: { id_map: idMap, steps: p.input.steps.map((st, i) => ({ index: i, command: st.command, status: 'passed', request_id: `req-b${i}`, ...(st.command === 'session.start' ? { result_ids: { session: S('d') } } : {}), envelope: { ok: true, command: st.command, request_id: `req-b${i}`, result: st.command === 'session.start' ? { session: S('d') } : st.command === 'run.create' ? { id: BATCH_RUN, dir: '/x' } : {} } })), passed: p.input.steps.length, failed: 0, skipped: 0 } }; }
     if (id === 'content.apply') { const g = fs.existsSync(path.join(home, 'logs', 'grants.ndjson')) ? fs.readFileSync(path.join(home, 'logs', 'grants.ndjson'), 'utf8') : ''; grantSeenAtCall.push(/"command":"content\.apply"/.test(g)); }
     return { ok: true, command: id, request_id: 'req-0', result: {} };
   },
@@ -207,7 +208,7 @@ test('T-EDITOR-FRAME: the preview\'s capture.frame is a logged call with its CLI
   frameReply = null; const un = await get(); assert.deepEqual([un.status, un.json.error.code], [200, 'E_UNSUPPORTED'], 'a command error is an answer, not a transport failure');
 });
 
-test('T-EDITOR-RECORDS (re-review Q2–Q5, Step 25 review F-1/F-2/F-8): a write editor writes into no run it did not make, records no person, replaces no named record of any kind; a deep input is 400; the read-only page offers no cancel', async () => {
+test('T-EDITOR-RECORDS (re-review Q2–Q5, Step 25 review F-1/F-2/F-8, re-review R-8): a write editor writes into no run it did not make — and into one its batch step made, or its own or an attached session\'s, it does — records no person, replaces no named record of any kind; an input past the documented depth is 400; the read-only page offers no cancel', async () => {
   const w = await startEditor({ home, daemon, mode: 'write' }); servers.push(w);
   const code = async (ed, id, input) => { const r = await inv(ed, id, input); const e = r.json?.error?.code; return r.status === 400 ? 400 : !e || e === 'E_UNSUPPORTED' ? 'ok' : e; };
   const THEIRS = { probe: 'probe-20261216T000000000Z-bbbbbb', qa: 'qa-20261216t000000-bbbbbb', team: 'team-20261216t000000-bbbbbb' };
@@ -234,9 +235,22 @@ test('T-EDITOR-RECORDS (re-review Q2–Q5, Step 25 review F-1/F-2/F-8): a write 
   for (const [id, input] of [['replay.record.start', { session: MINE, name: 'rec', overwrite: true }], ['replay.record.stop', { session: MINE, overwrite: true }], ['animation.define', { project: 'p', clip: 'c', overwrite: true }], ['snapshot.save', { session: MINE, name: 'n', overwrite: true }]])
     assert.equal(await code(a, id, input), 'E_PERMISSION', `${id} with overwrite`);
   assert.equal(await code(a, 'replay.record.start', { session: MINE, name: 'rec' }), 'ok', 'without overwrite, its own session');
+  // re-review R-8 (its mutations R1, R2): a run its batch step made is its own, as one made directly is; so is the run of a
+  // session it started, or attached
+  assert.equal(await code(w, 'workspace.snapshot', { run: BATCH_RUN }), 'E_PERMISSION', 'not its own before its batch made it');
+  assert.equal(await code(w, 'batch.run', { steps: [{ command: 'run.create', input: { kind: 'probe' } }] }), 'ok');
+  assert.equal(await code(w, 'workspace.snapshot', { run: BATCH_RUN }), 'ok', 'a run its batch step made');
+  await inv(w, 'session.start', { project: 'p' }); assert.equal(await code(w, 'workspace.snapshot', { run: MINE }), 'ok', 'its own session\'s run');
+  assert.equal(await code(w, 'workspace.snapshot', { run: S('8') }), 'E_PERMISSION', 'another\'s session\'s run');
+  assert.equal((await req(w.port, '/api/attach', { token: w.token, method: 'POST', body: { session: S('8') } })).json.ok, true);
+  assert.equal(await code(w, 'workspace.snapshot', { run: S('8') }), 'ok', 'the run of a session it attached');
   // F-2: an input nested deeper than any command takes is a 400, not a 500
   const deep = await req(w.port, '/api/invoke', { token: w.token, method: 'POST', raw: `{"id":"state.get","input":${JSON.stringify({ x: 1 }).slice(0, -1)},"y":${'['.repeat(30000)}${']'.repeat(30000)}}}` });
   assert.equal(deep.status, 400); assert.equal(deep.json.error.code, 'E_SCHEMA');
+  // and the bound is the documented one (re-review R-8): an input MAX_JSON_DEPTH deep is served, one level more is 400
+  const nested = (k) => `${'{"a":'.repeat(k - 1)}{}${'}'.repeat(k - 1)}`;
+  const at = await req(w.port, '/api/invoke', { token: w.token, method: 'POST', raw: `{"id":"state.get","input":${nested(MAX_JSON_DEPTH)}}` }); assert.equal(at.status, 200, JSON.stringify(at.json?.error));
+  const past = await req(w.port, '/api/invoke', { token: w.token, method: 'POST', raw: `{"id":"state.get","input":${nested(MAX_JSON_DEPTH + 1)}}` }); assert.equal(past.status, 400);
   assert.equal((await req(w.port, '/api/health', { token: w.token })).status, 200, 'and the editor goes on');
   // a full gateway is E_BUSY (nothing ran), not "the gateway did not answer" (Step 25 review F-5)
   const busy = await inv(w, 'state.get', { busy: true }); assert.equal(busy.json.error.code, 'E_BUSY'); assert.equal(calls.at(-1).p.via, 'editor', 'the editor names itself to the gateway (its share of connections)');
@@ -270,4 +284,35 @@ test('T-EDITOR-OBSERVER-QUOTA (re-review Q1, E14): an observer\'s frames have th
   process.env.GAMO_STUDIO_EVIDENCE_TOTAL_MAX_BYTES = String(Math.ceil(total / 0.95));
   try { const o = await frame(true); assert.equal(o.ok, false); assert.match(o.error.message, /observers stop at/); const w2 = await frame(false); assert.equal(w2.ok, true, JSON.stringify(w2.error)); }
   finally { if (keepT === undefined) delete process.env.GAMO_STUDIO_EVIDENCE_TOTAL_MAX_BYTES; else process.env.GAMO_STUDIO_EVIDENCE_TOTAL_MAX_BYTES = keepT; }
+});
+
+test('T-EDITOR-OBSERVER-BURST (re-review R-3): a burst of parallel observer frames is held to the quota — every frame in flight holds a reservation — on a fresh run, at the quota less one frame, and at the home\'s observer share across runs', async () => {
+  const h = tmp('gs-ed23-r3-'); const runOf = (sid) => path.join(h, 'runs', sid);
+  const A = S('3'); const B = S('4'); const C = S('5'); const D = S('6');
+  for (const sid of [A, B, C, D]) { fs.mkdirSync(runOf(sid), { recursive: true }); fs.writeFileSync(path.join(runOf(sid), 'manifest.json'), '{}'); }
+  // one picture for every frame, so each is exactly `per` bytes; the runner answers after a delay, so the calls overlap
+  const png = encodePng(blank(32, 32, [9, 7, 9, 255])); const sha = crypto.createHash('sha256').update(png).digest('hex'); const per = png.length; let n = 0; let peak = 0; let flying = 0;
+  const port = { get: (sid) => ({ session: sid, runtime: 'native-rendered', renderer: 'gl_compatibility' }), runDir: (sid) => runOf(sid),
+    async request(sid, cmd, args) { if (cmd !== 'capture.frame') throw new Error(cmd); flying++; peak = Math.max(peak, flying); await new Promise((ok) => setTimeout(ok, 15)); fs.writeFileSync(args.path, png); flying--; n++; return { frame: String(n), tick: String(n), sha256: sha, width: 32, height: 32, first_capture_of_tick: true }; } };
+  const reg = buildRegistry(); const look = (sid) => reg.invoke('capture.frame', { session: sid, observer: true }, { sessions: port, home: h });
+  const burst = async (sid, count) => { const rs = await Promise.all(Array.from({ length: count }, () => look(sid))); const bad = rs.filter((r) => !r.ok); assert.ok(bad.every((r) => r.error.code === 'E_SESSION'), JSON.stringify(bad[0]?.error)); return { ok: rs.length - bad.length, refused: bad }; };
+  const keep = { o: process.env.GAMO_STUDIO_OBSERVER_MAX_BYTES, t: process.env.GAMO_STUDIO_EVIDENCE_TOTAL_MAX_BYTES };
+  process.env.GAMO_STUDIO_OBSERVER_MAX_BYTES = String(per * 5);
+  try {
+    // a fresh run, 40 at once (the review's probe: all 40 were written, 1.78× the quota)
+    const a = await burst(A, 40);
+    assert.equal(a.ok, 5, 'exactly the quota\'s frames'); assert.equal(evidenceBytes(runOf(A), ['observer']), per * 5); assert.match(a.refused[0].error.message, /observer frames of this run/);
+    // at the quota less one frame: of 10 at once, one
+    for (let i = 0; i < 4; i++) assert.equal((await look(B)).ok, true);
+    const b = await burst(B, 10); assert.equal(b.ok, 1, 'the one frame that fits'); assert.equal(evidenceBytes(runOf(B), ['observer']), per * 5);
+    // once sized, frames that fit run in parallel (the reservation does not serialise them)
+    process.env.GAMO_STUDIO_OBSERVER_MAX_BYTES = String(per * 20); peak = 0;
+    const c = await burst(C, 1); assert.equal(c.ok, 1); const c2 = await burst(C, 8); assert.equal(c2.ok, 8); assert.ok(peak > 1, `frames that fit were taken in parallel (peak ${peak})`);
+    // the home's observer share (90 % of its total): with room for one frame, two runs' frames at once write one
+    const total = evidenceBytes(runOf(A), EVIDENCE_DIRS) + evidenceBytes(runOf(B), EVIDENCE_DIRS) + evidenceBytes(runOf(C), EVIDENCE_DIRS);
+    process.env.GAMO_STUDIO_EVIDENCE_TOTAL_MAX_BYTES = String(Math.ceil((total + per) / 0.9));
+    const both = await Promise.all([burst(C, 5), burst(D, 5)]);
+    assert.equal(both[0].ok + both[1].ok, 1, `one frame fits the share: ${both.map((x) => x.ok)}`);
+    assert.ok([...both[0].refused, ...both[1].refused].some((r) => /observers stop at/.test(r.error.message)));
+  } finally { for (const [k, v] of [['GAMO_STUDIO_OBSERVER_MAX_BYTES', keep.o], ['GAMO_STUDIO_EVIDENCE_TOTAL_MAX_BYTES', keep.t]]) if (v === undefined) delete process.env[k]; else process.env[k] = v; }
 });
