@@ -1,0 +1,31 @@
+{
+  "format": "gamo-play-policy",
+  "format_version": 1,
+  "id": "collector",
+  "title": "Collect the level's coins (nearest first), then walk to the exit once it is open; through both levels. Dashes now and then while moving.",
+  "decision_ticks": 6,
+  "max_ticks": 3000,
+  "player": { "entity": "player" },
+  "movement": { "actions": { "left": "move_left", "right": "move_right", "up": "move_up", "down": "move_down" }, "lookahead_px": 24, "stuck_px": 4 },
+  "obstacles": { "arena": [0, 0, 640, 360], "content": { "levels": "levels", "match": { "state": "level", "field": "level" }, "rects": "blocks", "rect": "rect" }, "cell_px": 8, "inflate_px": 10 },
+  "observe": { "entities": ["player", "exit"], "kinds": ["coin"] },
+  "goals": [
+    { "id": "collect", "when": { "entity": "exit", "field": "open", "op": "==", "value": false }, "target": { "entity_kind": "coin" } },
+    { "id": "leave", "when": { "entity": "exit", "field": "open", "op": "==", "value": true }, "target": { "entity": "exit" } }
+  ],
+  "extras": [ { "action": "dash", "kind": "tap", "every_decisions": 9 } ],
+  "done": { "event": "exit", "op": ">=", "value": 2 },
+  "milestones": [
+    { "id": "first-coin", "title": "the first coin", "event": "coin" },
+    { "id": "exit-1-open", "title": "level 1's exit opens (3 coins)", "event": "coin", "count": 3 },
+    { "id": "level-2", "title": "level 2 begins", "event": "exit" },
+    { "id": "exit-2-open", "title": "level 2's exit opens (5 coins)", "event": "coin", "count": 5 },
+    { "id": "round-done", "title": "level 2 left: the round is done", "event": "exit", "count": 2 }
+  ],
+  "reward_events": ["coin"],
+  "upgrade_events": [],
+  "resources": [ { "path": "coins", "gain_events": ["coin"], "per_event": 1 } ],
+  "tie_band": 0.05,
+  "explore": 0.3,
+  "bottleneck_share": 0.35
+}

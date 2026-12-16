@@ -908,6 +908,166 @@ side effect **read** · timeout 600000 ms · runs in the daemon
 
 Errors: `E_SESSION`.
 
+## play
+
+### `balance.compare` (v1.0.0)
+
+Compare two simulations (or two configurations of one) over their common seeds: each measure's mean and change; refused when the seeds differ.
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--a` | string | yes |  |
+| `--b` | string |  |  |
+| `--variant-a` | string |  |  |
+| `--variant-b` | string |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_SESSION`, `E_RUNTIME`, `E_CANCELLED`.
+
+### `balance.simulate` (v1.0.0)
+
+Run a policy on the base data and on data variants over common seeds; the measures side by side and each configuration's bottleneck.
+
+side effect **control** · timeout 21600000 ms · cancellable · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--policy` | string | yes |  |
+| `--seeds` | array | yes |  |
+| `--variants` | array |  |  |
+| `--max-ticks` | integer [ticks] |  |  |
+| `--record` | boolean |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_SESSION`, `E_RUNTIME`, `E_CANCELLED`.
+
+### `balance.sweep` (v1.0.0)
+
+Sweep one data value over a list over common seeds: the measures for each value and where the bottleneck moves.
+
+side effect **control** · timeout 21600000 ms · cancellable · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--policy` | string | yes |  |
+| `--seeds` | array | yes |  |
+| `--file` | string |  |  |
+| `--path` | string | yes |  |
+| `--values` | array | yes |  |
+| `--max-ticks` | integer [ticks] |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_SESSION`, `E_RUNTIME`, `E_CANCELLED`.
+
+### `play.inspect` (v1.0.0)
+
+A play as it is now: running (its tick, session, the last decisions and the game state) or finished (its report summary).
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--run` | string | yes |  |
+| `--last` | integer [decisions] |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_SESSION`, `E_RUNTIME`, `E_CANCELLED`.
+
+### `play.pause` (v1.0.0)
+
+Pause a running play between decisions (its clock is stepped: no tick runs while it waits).
+
+side effect **control** · timeout 5000 ms · idempotent · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--run` | string | yes |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_SESSION`, `E_RUNTIME`, `E_CANCELLED`.
+
+### `play.policies` (v1.0.0)
+
+A project's play policies (what a bot observes and presses), each with its problems.
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--policy` | string |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_SESSION`, `E_RUNTIME`, `E_CANCELLED`.
+
+```
+gstudio play.policies --project gamo-studio-reference-sandbox
+```
+
+### `play.replay` (v1.0.0)
+
+Play a recorded play again from its replay at several speeds (1x, 10x, 20x, max) and say whether each is the same game tick by tick.
+
+side effect **control** · timeout 3600000 ms · cancellable · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--run` | string | yes |  |
+| `--speeds` | array |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_SESSION`, `E_RUNTIME`, `E_CANCELLED`, `E_CHECK_FAILED`.
+
+### `play.report` (v1.0.0)
+
+A finished play's report (or the list of a project's plays), with its measures, its replay and the gaps it states.
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--run` | string |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_SESSION`, `E_RUNTIME`, `E_CANCELLED`.
+
+```
+gstudio play.report --project gamo-studio-reference-sandbox
+```
+
+### `play.resume` (v1.0.0)
+
+Resume a paused play.
+
+side effect **control** · timeout 5000 ms · idempotent · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--run` | string | yes |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_SESSION`, `E_RUNTIME`, `E_CANCELLED`.
+
+### `play.run` (v1.0.0)
+
+Play a game with a policy through legal input only, from a fresh session (or a data variant): a decision every interval at exact ticks, every action in a replay, the run measured.
+
+side effect **control** · timeout 7200000 ms · cancellable · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--policy` | string | yes |  |
+| `--seed` | integer [seed] |  |  |
+| `--max-ticks` | integer [ticks] |  |  |
+| `--runtime` | "native-headless" \| "native-rendered" |  |  |
+| `--variant` | object |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_SESSION`, `E_RUNTIME`, `E_CANCELLED`.
+
+```
+gstudio play.run --project gamo-studio-reference-sandbox --policy collector --seed 1
+```
+
 ## protocol
 
 ### `protocol.echo` (v1.0.0)
@@ -1530,6 +1690,7 @@ side effect **control** · timeout 300000 ms · cancellable · runs in the daemo
 | `--fixture-env` | object |  | game knobs that make this a fixture session (needs --allow fixture) |
 | `--fixed-fps` | boolean |  | realtime only: launch with --fixed-fps (the "realtime-fixed" reference driver of T-LOOP-EQUIV v2) |
 | `--mode` | "realtime" \| "engine-fixed-step" \| "step" |  | clock mode (CLOCK_CONTRACT §1): realtime = the game's own driver; engine-fixed-step and step need an adapter and launch with --fixed-fps |
+| `--content-variant` | array |  | a data variant (Step 22): JSON-pointer changes applied to the session copy before it is hashed and imported; the session, its identity and its replays are the variant's, never the shipped game's |
 
 Errors: `E_SESSION`, `E_UNSUPPORTED`, `E_RUNTIME`, `E_PERMISSION`, `E_CANCELLED`, `E_VERSION`.
 

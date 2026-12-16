@@ -515,5 +515,22 @@ Normative: `architecture/QA_GATES.md`. Acceptance (seeded bugs and the repaired 
 | T-QA-QUARANTINE | revision, expiry and reason enforced; a dry run writes nothing; a quarantined failure reported and not deciding; cleared, it decides | — |
 | T-QA-PERF-AUDIO-SCRIPT | rendered frame times, CPU, memory, nodes, draw calls, soak growth; a load over the bound blocks; the mix's sounds all checked; the game's own unit script passes and a missing one fails; a baseline compared on the same host | — |
 
+## Step 22 — Gameplay QA, autonomous legal play and balance
+
+Run: `node --test tests/unit/play22.test.mjs` and `node --test --test-concurrency=1 tests/integration/play22.test.mjs`.
+Normative: `architecture/GAMEPLAY_QA.md`.
+
+| Test | Protects | Fails when |
+|---|---|---|
+| unit T-PLAY-POLICY | the reference policy is valid; no field outside the contract (no teleport); predicates on state, entities, event counts | a policy can ask for something a player cannot do |
+| unit T-PLAY-NAV | the grid blocks the data's obstacles inflated by the player; A* goes round a wall through its gap, never through it; no way through a wall without a gap; steering into held actions; a seed is one sequence | a bot walks through walls or freezes at corners |
+| unit T-PLAY-DECIDE | first goal whose condition holds and its target; idle when there is no player; a player in a wall steps out first; seeds explore differently | — |
+| unit T-PLAY-MEASURE | milestones, time to first action/reward, upgrade unsupported; the bottleneck and its cause (detour, stuck) with advice, none below the share; stuck episodes; presses; resources conserved or not; latency | a measure that hides where the time went |
+| unit T-PLAY-COMPARE | mean/min/max and the change against the base; differing seeds said | — |
+| T-PLAY-RUN | a fresh legal-input play through both levels: every milestone, only the policy's actions, effect on the next tick, earned, a replay, the stated gaps | the bot cheats or stalls |
+| T-PLAY-REPLAY | the play replayed at 1x, 10x, 20x: equal on every tick | speed changes the game |
+| T-PLAY-PAUSE | paused between decisions with no tick running, inspected, resumed to its end; a finished play cannot be paused | — |
+| T-PLAY-BALANCE | the tall-wall bottleneck found (detour, in every run, none on the base); the tuning compared; the same seeds give the same numbers; an invalid variant refused; differing seeds not compared; the repository's data unchanged | a balance claim that does not repeat |
+
 ## Not yet built
-Steps 22 onward. See `architecture/ROADMAP.md`.
+Steps 23 onward. See `architecture/ROADMAP.md`.

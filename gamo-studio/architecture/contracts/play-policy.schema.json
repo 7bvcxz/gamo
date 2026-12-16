@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/7bvcxz/gamo/gamo-studio/architecture/contracts/play-policy.schema.json",
+  "title": "GAMO Studio play policy (Step 22, GAMEPLAY_QA.md)",
+  "description": "What a gameplay bot observes (read commands only) and how it decides; its actions are the game's legal input actions, held between decisions at exact ticks.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "format_version", "id", "title", "decision_ticks", "max_ticks", "player", "movement", "obstacles", "goals", "done", "milestones"],
+  "properties": {
+    "format": { "const": "gamo-play-policy" },
+    "format_version": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,47}$" },
+    "title": { "type": "string", "minLength": 3, "maxLength": 200 },
+    "decision_ticks": { "type": "integer", "minimum": 1, "maximum": 120, "description": "game ticks between decisions; the actions decided hold for that many ticks" },
+    "max_ticks": { "type": "integer", "minimum": 10, "maximum": 216000 },
+    "player": { "type": "object", "additionalProperties": false, "required": ["entity"], "properties": { "entity": { "type": "string", "minLength": 1 } } },
+    "movement": {
+      "type": "object", "additionalProperties": false, "required": ["actions"],
+      "properties": {
+        "actions": { "type": "object", "additionalProperties": false, "required": ["left", "right", "up", "down"], "properties": { "left": { "type": "string" }, "right": { "type": "string" }, "up": { "type": "string" }, "down": { "type": "string" } } },
+        "lookahead_px": { "type": "number", "minimum": 1 },
+        "stuck_px": { "type": "number", "minimum": 0, "description": "a decision that held a move and moved less than this is stuck" }
+      }
+    },
+    "obstacles": {
+      "type": "object", "additionalProperties": false, "required": ["arena"],
+      "properties": {
+        "arena": { "type": "array", "items": { "type": "number" }, "minItems": 4, "maxItems": 4 },
+        "content": { "type": "object", "additionalProperties": false, "required": ["levels", "match", "rects"], "description": "rectangles read from the game's data for the current level (content.get, read-only)",
+          "properties": { "levels": { "type": "string" }, "match": { "type": "object", "additionalProperties": false, "required": ["state", "field"], "properties": { "state": { "type": "string" }, "field": { "type": "string" } } }, "rects": { "type": "string" }, "rect": { "type": "string" } } },
+        "cell_px": { "type": "number", "minimum": 2 },
+        "inflate_px": { "type": "number", "minimum": 0 }
+      }
+    },
+    "goals": { "type": "array", "minItems": 1, "items": { "type": "object", "additionalProperties": false, "required": ["id", "target"],
+      "properties": { "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,47}$" }, "when": { "$ref": "#/$defs/predicate" },
+        "target": { "type": "object", "additionalProperties": false, "properties": { "entity": { "type": "string" }, "entity_kind": { "type": "string" } }, "minProperties": 1, "maxProperties": 1 } } } },
+    "extras": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["action", "every_decisions"],
+      "properties": { "action": { "type": "string" }, "kind": { "enum": ["tap", "press"] }, "every_decisions": { "type": "integer", "minimum": 1 } } } },
+    "done": { "$ref": "#/$defs/predicate" },
+    "milestones": { "type": "array", "minItems": 1, "items": { "type": "object", "additionalProperties": false, "required": ["id"],
+      "properties": { "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,47}$" }, "title": { "type": "string" }, "event": { "type": "string" }, "count": { "type": "integer", "minimum": 1 }, "when": { "$ref": "#/$defs/predicate" } } } },
+    "reward_events": { "type": "array", "items": { "type": "string" } },
+    "upgrade_events": { "type": "array", "items": { "type": "string" } },
+    "resources": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["path"],
+      "properties": { "path": { "type": "string" }, "gain_events": { "type": "array", "items": { "type": "string" } }, "spend_events": { "type": "array", "items": { "type": "string" } }, "per_event": { "type": "number" } } } },
+    "observe": { "type": "object", "additionalProperties": false, "properties": { "entities": { "type": "array", "items": { "type": "string" } }, "kinds": { "type": "array", "items": { "type": "string" } } } },
+    "tie_band": { "type": "number", "minimum": 0, "maximum": 1 },
+    "explore": { "type": "number", "minimum": 0, "maximum": 1, "description": "the chance that a fresh target choice takes any target of its kind instead of the nearest: seeds then stand for different players" },
+    "bottleneck_share": { "type": "number", "minimum": 0, "maximum": 1 }
+  },
+  "$defs": {
+    "predicate": {
+      "type": "object",
+      "properties": {
+        "all": { "type": "array", "items": { "$ref": "#/$defs/predicate" } }, "any": { "type": "array", "items": { "$ref": "#/$defs/predicate" } },
+        "path": { "type": "string" }, "entity": { "type": "string" }, "field": { "type": "string" }, "event": { "type": "string" },
+        "op": { "enum": ["==", "!=", ">=", "<=", ">", "<"] }, "value": {}
+      }
+    }
+  }
+}

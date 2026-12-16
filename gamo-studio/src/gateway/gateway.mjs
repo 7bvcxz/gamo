@@ -186,7 +186,7 @@ export class Gateway {
     try {
       progress('copy', { commit, include_dirty });
       const copyDir = path.join(run.dir, 'copy');
-      try { s.copy = makeSessionCopy({ repo: this.repo, gamePath: project.path, commit, dest: copyDir, includeDirty: include_dirty }); }
+      try { s.copy = makeSessionCopy({ repo: this.repo, gamePath: project.path, commit, dest: copyDir, includeDirty: include_dirty, variant: input.content_variant ?? null }); }
       catch (e) { throw new StudioError('E_RUNTIME', `session copy of ${project.path} at ${commit} failed: ${String(e.message).split('\n')[0]}`, { commit, include_dirty }); }
       signal.throwIfAborted();
       if (runtime !== 'web') {

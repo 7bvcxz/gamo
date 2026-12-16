@@ -702,6 +702,23 @@
           "type": "string"
         }
       }
+    },
+    "play": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dir"
+      ],
+      "description": "Step 22: the game's play policies (a folder beside the adapter with policies/*.json)",
+      "properties": {
+        "dir": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*$"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
     }
   }
 }

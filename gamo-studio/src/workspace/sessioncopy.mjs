@@ -49,17 +49,17 @@ function hashTree(dir) {
  * opts.importCache: 'reimport' (default: no .godot copied; the copy imports itself) or
  *   'cache-hashed' (copy the game's .godot and hash it into the identity).
  */
-export function makeSessionCopy({ repo, gamePath, commit = 'HEAD', dest, includeDirty = false, importCache = 'reimport', preset = 'Web', keepExcluded = false, _onRead = null }) {
+export function makeSessionCopy({ repo, gamePath, commit = 'HEAD', dest, includeDirty = false, importCache = 'reimport', preset = 'Web', keepExcluded = false, variant = null, _onRead = null }) {
   if (fs.existsSync(dest)) throw new Error(`session copy target exists: ${dest}`);
   const rev = git(repo, ['rev-parse', '--verify', `${commit}^{commit}`], { encoding: 'utf8' }).trim();
   const stage = `${dest}.stage`;
   fs.rmSync(stage, { recursive: true, force: true });       // a stage left by an interrupted copy is never reused (F-M6)
   fs.mkdirSync(stage, { recursive: true });
-  try { return copyInto({ repo, gamePath, rev, dest, stage, includeDirty, importCache, preset, keepExcluded, _onRead }); }
+  try { return copyInto({ repo, gamePath, rev, dest, stage, includeDirty, importCache, preset, keepExcluded, variant, _onRead }); }
   finally { fs.rmSync(stage, { recursive: true, force: true }); }
 }
 
-function copyInto({ repo, gamePath, rev, dest, stage, includeDirty, importCache, preset, keepExcluded, _onRead }) {
+function copyInto({ repo, gamePath, rev, dest, stage, includeDirty, importCache, preset, keepExcluded, variant, _onRead }) {
   const inCommit = git(repo, ['ls-tree', '--name-only', rev, '--', gamePath], { encoding: 'utf8' }).trim().length > 0;
   if (inCommit) {
     const tar = git(repo, ['archive', '--format=tar', rev, '--', gamePath]);
@@ -109,6 +109,23 @@ function copyInto({ repo, gamePath, rev, dest, stage, includeDirty, importCache,
   const removed = keepExcluded ? [] : files.filter((r) => excluded(r));
   for (const r of removed) fs.rmSync(path.join(dest, r));
   for (const l of links) fs.rmSync(path.join(dest, l));          // listed below, never followed
+  // a data variant (Step 22, balance simulation): JSON-pointer changes to the copy's data files, applied before the tree
+  // is hashed — so the copy's source_tree_sha256, and every identity, replay and checkpoint made from it, is the
+  // variant's, never the shipped game's
+  let applied = null;
+  if (variant && variant.length) {
+    applied = [];
+    for (const ch of variant) {
+      const rel = ch.file ?? 'data/content.json'; const f = path.join(dest, rel);
+      if (!path.resolve(f).startsWith(path.resolve(dest) + path.sep) || !fs.existsSync(f)) throw new Error(`variant file ${rel} is not a file of the game`);
+      const doc = JSON.parse(fs.readFileSync(f, 'utf8')); const toks = String(ch.path).split('/').slice(1).map((t) => t.replace(/~1/g, '/').replace(/~0/g, '~'));
+      if (!toks.length) throw new Error('a variant change names a JSON pointer below the root');
+      let node = doc; for (const t of toks.slice(0, -1)) { if (node == null || typeof node !== 'object' || !(t in node)) throw new Error(`variant path ${ch.path} does not exist in ${rel}`); node = node[t]; }
+      const last = toks.at(-1); if (node == null || typeof node !== 'object' || !(last in node)) throw new Error(`variant path ${ch.path} does not exist in ${rel}`);
+      const before = node[last]; node[last] = ch.value; fs.writeFileSync(f, `${JSON.stringify(doc, null, 2)}\n`);
+      applied.push({ file: rel, path: ch.path, before, value: ch.value });
+    }
+  }
   const tree = hashTree(dest);
   const manifestFile = `${dest}.source-manifest`;
   fs.writeFileSync(manifestFile, tree.lines.join('\n') + '\n');
@@ -127,6 +144,7 @@ function copyInto({ repo, gamePath, rev, dest, stage, includeDirty, importCache,
     preset: p.name ?? null, exclude_filter: p.exclude_filter ?? '', excluded_files: removed.length,
     skipped: links.map((l) => ({ path: l, reason: 'symlink (not followed)' })),
     files: tree.lines.length, source_tree_sha256: tree.sha256, import_cache: cache,
+    variant: applied ? { changes: applied, sha256: sha(canonicalJSON(applied.map(({ file, path: p, value }) => ({ file, path: p, value })))) } : null,
   };
 }
 
@@ -151,7 +169,7 @@ export function verifySessionCopy(copyDir, manifestFile = `${copyDir}.source-man
 export function buildIdentity({ copy, engine, sdk = null, adapterManifestSha256 = null, launch = null, display = null, runtime = null, pack = null }) {
   const id = {
     schema: 'gamo-studio.build-identity/1',
-    source: { commit: copy.source.commit, game_path: copy.source.game_path, dirty: copy.source.dirty },
+    source: { commit: copy.source.commit, game_path: copy.source.game_path, dirty: copy.source.dirty, ...(copy.variant ? { variant: copy.variant } : {}) },
     source_tree_sha256: copy.source_tree_sha256,
     import_cache: copy.import_cache,
     // content only: version and hashes, never the paths they were found at (review F-M8)
