@@ -18,6 +18,10 @@ calls it. It is pinned to the game state it was verified against (§6).
   `E_SESSION` (`reattaching`). Test **T-ADP-REATTACH**: a game-initiated scene change at 20x is
   followed by re-attach before the next tick; the new scene's own driver never advances game time
   [07; Momonium 30].
+- `clock_mode(mode)` (optional, Step 28): the runner's clock mode (`realtime`, `engine-fixed-step`,
+  `step`) on every change after attach; `attach`'s `ctx.mode` says it at attach. A game whose rules
+  run in its own frame loop turns its clock seam on under Studio's clock and off in realtime
+  (CLOCK_CONTRACT §6, Corn's `Main.studio_seam`). Without it an adapter ignores modes.
 - `hold() -> Array[String]`, `step(n) -> {executed, barrier}`, `present(dt, alpha)`:
   CLOCK_CONTRACT §3–§5, §7. `step` runs the game's **own** per-tick code path (the same statements
   its frame loop runs per tick); `present` its own per-frame path.

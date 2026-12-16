@@ -4,14 +4,20 @@ extends SceneTree
 ## - entity paging by the list's own order (string order repeated and skipped entities);
 ## - the talent command's `done` on a no-op after talents learned out of alphabetical order;
 ## - one tap per scene, however often the runner attaches;
-## - a turnover of the game's 64-entry log between two reads is reported (a gap), and a new log after a reload is not;
+## - a turnover of the game's 64-entry log between two reads is reported (a gap), and a new log after a reload is not
+##   (the fallback tap, ctx event_tap "telemetry");
 ## - every read function leaves the game's persisted state as it was.
+## Step 28, the clock seam (Main.studio_seam):
+## - the mode says who ticks: realtime leaves the game's pacer on and its physics step off; step turns the seam on; back to
+##   realtime turns it off and restarts the pacer;
+## - under the seam one physics step is exactly one tick, an open upgrade panel holds it, and 300 events dispatched in one
+##   frame all reach the adapter (the fallback log keeps 64), in order, with no gap.
 ## The entities and talents set here are a test fixture in a throwaway copy, never a save.
 ##   CORN_ADAPTER=/abs/adapter.gd QC_NO_SAVE=1 XDG_DATA_HOME=<scratch> godot --headless --path <copy> --script /abs/adapter_selftest.gd
-## Prints `ok`/`FAIL` lines and `SELFTEST <passed>/<total> of 5`; exits with the number of failures. A script error ends a
-## function early, so a caller must also require all 5 checks and no SCRIPT ERROR line.
+## Prints `ok`/`FAIL` lines and `SELFTEST <passed>/<total> of 7`; exits with the number of failures. A script error ends a
+## function early, so a caller must also require all 7 checks and no SCRIPT ERROR line.
 
-const EXPECTED := 5
+const EXPECTED := 7
 var main: Node
 var frame := 0
 var passed := 0
@@ -47,12 +53,48 @@ func _run() -> void:
 	adapter.attach(main, {})
 	adapter.attach(main, {})
 	# taps are counted by what they are (a node holding this adapter), not by name: Godot renames a second
-	# "StudioEventTap" child to "@StudioEventTap@2"
+	# "StudioEventTap" child to "@StudioEventTap@2". With the seam the sink is the tap: one Callable, no node
 	var taps := 0
 	for c in main.get_children():
 		if c.get("adapter") == adapter:
 			taps += 1
-	ok(taps == 1, "attach twice on one scene: one event tap (%d)" % taps)
+	var sink_ok: bool = main.studio_sink.is_valid() and main.studio_sink.get_object() == adapter
+	ok(taps == 0 and sink_ok, "attach twice on one scene: one event tap, the seam's sink (%d tap nodes, sink %s)" % [taps, str(sink_ok)])
+
+	# ---- the mode says who ticks (realtime, as the runner's ctx without a mode, is the game's own pacer)
+	var rt0: bool = not main.studio_clock and not main.is_physics_processing()
+	adapter.clock_mode("step")
+	var st1: bool = main.studio_clock and main.is_physics_processing()
+	main._acc = 0.25
+	adapter.clock_mode("realtime")
+	var rt2: bool = not main.studio_clock and not main.is_physics_processing() and main._acc == 0.0
+	adapter.clock_mode("engine-fixed-step")
+	var ef3: bool = main.studio_clock and main.is_physics_processing()
+	ok(rt0 and st1 and rt2 and ef3, "the clock follows the mode: realtime off (%s), step on (%s), realtime off with the pacer restarted (%s), engine-fixed-step on (%s)" % [str(rt0), str(st1), str(rt2), str(ef3)])
+
+	# ---- under the seam: one physics step, one tick; an open panel holds it; a burst of events reaches the adapter whole
+	var k0: int = int(main.sim.tick)
+	for i in 5:
+		main._physics_process(1.0 / 30.0)
+	var k1: int = int(main.sim.tick)
+	main.hud.set_panel(true)
+	main._physics_process(1.0 / 30.0)
+	var k2: int = int(main.sim.tick)
+	main.hud.set_panel(false)
+	main._dispatch(main.sim.drain_events())
+	var n0: int = int(adapter.event_count)
+	for i in 300:
+		main.sim.emit({"t": "selftest", "n": i})
+	main._dispatch(main.sim.drain_events())
+	var got: Array = adapter.events_since(n0)
+	var in_order := true
+	for i in got.size():
+		if int(got[i]["data"].get("n", -1)) != i or String(got[i]["kind"]) != "selftest":
+			in_order = false
+	var gaps: int = (adapter.event_window()["gap_seqs"] as Array).size()
+	ok(k1 == k0 + 5 and k2 == k1 and int(adapter.event_count) == n0 + 300 and got.size() == 300 and in_order and gaps == 0,
+		"the seam: 5 physics steps = %d ticks, held by the panel %d; 300 events in one frame: %d reached the adapter, in order %s, %d gaps" % [k1 - k0, k2 - k1, got.size(), str(in_order), gaps])
+	adapter.clock_mode("realtime")
 
 	# ---- reads change nothing: every read function, thirty times, against the game's whole persisted state
 	var h0 := _payload_hash()
@@ -99,17 +141,27 @@ func _run() -> void:
 	var c: Dictionary = adapter.command("talent", {"id": "no_such_talent"})
 	ok(bool(a["done"]) and bool(b["done"]) and not bool(c["done"]), "talent: overkill, then magnet, done; an unknown talent changes nothing and says so (done %s)" % str(c["done"]))
 
-	# ---- the game's log turning over between two reads is a gap; a new log (a reloaded scene) is not
-	adapter.event_window()
-	var g0: int = (adapter.event_window()["gap_seqs"] as Array).size()
+	# ---- the fallback tap (the game's telemetry log): its turnover between two reads is a gap; a new log (a reloaded scene)
+	# is not. A second adapter, told to use the log, on a second Main (the first one's sink stays the first adapter's)
+	var main2: Node = (load("res://scenes/Main.tscn") as PackedScene).instantiate()
+	root.add_child(main2)
+	var fb: RefCounted = (load(OS.get_environment("CORN_ADAPTER")) as GDScript).new()
+	fb.attach(main2, {"event_tap": "telemetry"})
+	fb.attach(main2, {"event_tap": "telemetry"})
+	var fb_taps := 0
+	for c in main2.get_children():
+		if c.get("adapter") == fb:
+			fb_taps += 1
+	fb.event_window()
+	var g0: int = (fb.event_window()["gap_seqs"] as Array).size()
 	for i in 10:
-		main.dbg.note("event:selftest", {"i": i})
-	var g1: int = (adapter.event_window()["gap_seqs"] as Array).size()
+		main2.dbg.note("event:selftest", {"i": i})
+	var g1: int = (fb.event_window()["gap_seqs"] as Array).size()
 	for i in 100:
-		main.dbg.note("event:selftest", {"i": i})
-	var g2: int = (adapter.event_window()["gap_seqs"] as Array).size()
-	main.dbg.ev_log = []
+		main2.dbg.note("event:selftest", {"i": i})
+	var g2: int = (fb.event_window()["gap_seqs"] as Array).size()
+	main2.dbg.ev_log = []
 	for i in 3:
-		main.dbg.note("event:selftest", {"i": i})
-	var g3: int = (adapter.event_window()["gap_seqs"] as Array).size()
-	ok(g1 == g0 and g2 == g0 + 1 and g3 == g2, "the log's turnover is one reported gap; ten new entries and a new log are none (%d, %d, %d, %d)" % [g0, g1, g2, g3])
+		main2.dbg.note("event:selftest", {"i": i})
+	var g3: int = (fb.event_window()["gap_seqs"] as Array).size()
+	ok(fb_taps == 1 and g1 == g0 and g2 == g0 + 1 and g3 == g2, "the fallback log: one tap (%d); its turnover is one reported gap; ten new entries and a new log are none (%d, %d, %d, %d)" % [fb_taps, g0, g1, g2, g3])

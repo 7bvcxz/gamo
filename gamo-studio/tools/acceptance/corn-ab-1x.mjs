@@ -10,6 +10,9 @@
 //    swing animation, the interpolation), which no two realtime runs share; everything else on the screen must match.
 // 4. Performance at the game's own realtime clock, 20 s each, interleaved: plain, adapter, and a Studio session. The game must
 //    hold 1x (30 ticks/s); frame times are reported, with the load.
+// Step 28 adds the clock seam: the same walk twice through Studio's clock (Main._physics_process, one tick per physics step;
+// ab_1x.gd AB_SEAM) must reach the pinned production run's persisted state at 300, 900 and 1,800 ticks; and a Studio session
+// in step mode, advanced to a tick, draws the plain game's picture at that tick (outside the player's sprite).
 // Usage: GAMO_STUDIO_TEST_TMP=<dir> node gamo-studio/tools/acceptance/corn-ab-1x.mjs <out dir> [--perf-runs 3]
 import fs from 'node:fs';
 import os from 'node:os';
@@ -26,6 +29,8 @@ const scratch = fs.mkdtempSync(path.join(process.env.GAMO_STUDIO_TEST_TMP ?? os.
 const GAME = 'quadrillion-corn'; const ADAPTER = path.join(STUDIO, 'adapters', GAME, 'adapter.gd'); const TOOL = path.join(STUDIO, 'adapters', GAME, 'tools', 'ab_1x.gd');
 /** Studio's evidence and provisioned templates are write-once (0555/0444): made writable, then removed (tests/helpers/tmp.mjs). */
 const removeTree = (d) => { const w = (p) => { let st; try { st = fs.lstatSync(p); } catch { return; } if (st.isSymbolicLink()) return; if (st.isDirectory()) { fs.chmodSync(p, 0o755); for (const n of fs.readdirSync(p)) w(path.join(p, n)); } }; try { w(d); fs.rmSync(d, { recursive: true, force: true }); } catch (e) { process.stdout.write(`note: ${d} not fully removed (${e.code})\n`); } };
+// Step 27's pinned production hashes of the walk (PILOT_CORN.md §4; runs ab-2, ab-3, ab-4)
+const STEP27 = { 300: '79ac928c', 900: '87897b49', 1800: '64dd8473' };
 const checks = []; const check = (name, ok, detail = null) => { checks.push({ name, ok: !!ok, detail }); process.stdout.write(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${JSON.stringify(detail).slice(0, 500)}` : ''}\n`); };
 const load = () => fs.readFileSync('/proc/loadavg', 'utf8').split(' ').slice(0, 3).join(' ');
 const results = { at: new Date().toISOString(), load_start: load(), runs: {}, diffs: {}, perf: [] };
@@ -70,7 +75,7 @@ try {
   // reads that write nothing. A script error ends a function early, so all five checks and no SCRIPT ERROR are required
   const st0 = spawnSync(process.env.GODOT || 'godot', ['--headless', '--path', path.join(copy, GAME), '--script', path.join(STUDIO, 'adapters', GAME, 'tools', 'adapter_selftest.gd')], { encoding: 'utf8', timeout: 600000, env: { ...process.env, QC_NO_SAVE: '1', ...XDG, CORN_ADAPTER: ADAPTER } });
   const stText = `${st0.stdout}\n${st0.stderr}`; fs.writeFileSync(path.join(out, 'adapter-selftest.log'), stText);
-  check('the adapter\'s self-test on the game: 5/5, no script error', st0.status === 0 && /^SELFTEST 5\/5 of 5/m.test(stText) && !/SCRIPT ERROR/.test(stText), stText.split('\n').filter((l) => /^(ok|FAIL|SELFTEST)|SCRIPT ERROR/.test(l)));
+  check('the adapter\'s self-test on the game: 7/7, no script error', st0.status === 0 && /^SELFTEST 7\/7 of 7/m.test(stText) && !/SCRIPT ERROR/.test(stText), stText.split('\n').filter((l) => /^(ok|FAIL|SELFTEST)|SCRIPT ERROR/.test(l)));
   // ---- 1. the walk, four times
   const W = { AB_FRAMES: '1800', AB_SCRIPT: 'walk' };
   const runs = { 'walk-plain-1': ab('walk-plain-1', W), 'walk-adapter-1': ab('walk-adapter-1', { ...W, AB_ADAPTER: ADAPTER }), 'walk-plain-2': ab('walk-plain-2', W), 'walk-adapter-2': ab('walk-adapter-2', { ...W, AB_ADAPTER: ADAPTER }) };
@@ -80,6 +85,13 @@ try {
   check('the game changed along the walk (the state at 300, 900 and 1,800 ticks differs)', new Set(['300', '900', '1800'].map((k) => p1[k]?.sha256)).size === 3, p1);
   check('the adapter attached and read the game\'s own events', runs['walk-adapter-1'].events > 0 && runs['walk-adapter-2'].events > 0, { events: [runs['walk-adapter-1'].events, runs['walk-adapter-2'].events] });
   check('1x regression: the game\'s whole persisted state is the same, plain and with the adapter, at 300, 900 and 1,800 ticks', ['300', '900', '1800'].every((k) => all.every((r) => r.checks[k]?.sha256 === p1[k]?.sha256)), Object.fromEntries(['300', '900', '1800'].map((k) => [k, all.map((r) => r.checks[k]?.sha256?.slice(0, 12))])));
+  results.step27_hashes = STEP27; results.plain_hashes = Object.fromEntries(['300', '900', '1800'].map((k) => [k, p1[k]?.sha256]));
+  check('the plain production path reaches Step 27\'s pinned hashes (ab-2…ab-4) at 300, 900 and 1,800 ticks', ['300', '900', '1800'].every((k) => p1[k]?.sha256?.startsWith(STEP27[k])), results.plain_hashes);
+  // ---- 1b. the clock seam: the same walk through Studio's clock, twice
+  const seam = { 'walk-seam-1': ab('walk-seam-1', { ...W, AB_ADAPTER: ADAPTER, AB_SEAM: '1' }), 'walk-seam-2': ab('walk-seam-2', { ...W, AB_ADAPTER: ADAPTER, AB_SEAM: '1' }) };
+  check('the walk through the clock seam ran twice, one tick per physics step (no slip), no script error', Object.values(seam).every((r) => r.status === 0 && r.slips === 0 && r.script_errors === 0 && r.checks['1800']?.tick === 1800), Object.fromEntries(Object.entries(seam).map(([k, r]) => [k, { status: r.status, slips: r.slips, errors: r.script_errors }])));
+  check('the clock seam runs the game\'s rules: its persisted state equals the pinned production run\'s at 300, 900 and 1,800 ticks', ['300', '900', '1800'].every((k) => Object.values(seam).every((r) => r.checks[k]?.sha256 === p1[k]?.sha256)), Object.fromEntries(['300', '900', '1800'].map((k) => [k, Object.values(seam).map((r) => r.checks[k]?.sha256?.slice(0, 12))])));
+  check('the seam\'s event sink saw the same events as the realtime adapter (no log, no loss)', seam['walk-seam-1'].events > 0 && seam['walk-seam-1'].events === seam['walk-seam-2'].events && seam['walk-seam-1'].events === runs['walk-adapter-1'].events, { seam: [seam['walk-seam-1'].events, seam['walk-seam-2'].events], realtime_adapter: runs['walk-adapter-1'].events });
   // ---- 2. the last frames
   const c1 = diff(runs['walk-plain-1'].png, runs['walk-plain-2'].png, 'walk plain-1 vs plain-2 (control)');
   const c2 = diff(runs['walk-adapter-1'].png, runs['walk-adapter-2'].png, 'walk adapter-1 vs adapter-2 (control)');
@@ -89,6 +101,9 @@ try {
   // too (review: a planted 400-pixel square passed the old share-of-the-frame bound)
   const bound = Math.max(c1.pixels, c2.pixels);
   check(`visuals: the adapter's frames differ from the plain game's by no more pixels than two plain runs differ (${bound})`, t1.pixels <= bound && t2.pixels <= bound, { control: [c1, c2], test: [t1, t2] });
+  // the seam draws the state after its tick (no interpolation; presentation from the tick): two seam runs are the same picture
+  const sd = diff(seam['walk-seam-1'].png, seam['walk-seam-2'].png, 'walk seam-1 vs seam-2');
+  check(`visuals: two walks through the clock seam end on the same picture (${sd.pixels} pixels differ; the plain control ${bound})`, sd.pixels <= bound, sd);
   // ---- 3. Studio's own capture, against the plain game at the same tick
   cli('daemon.start');
   const s = cli('session.start', { project: GAME, runtime: 'native-rendered', viewport: '1280x720', include_dirty: false });
@@ -106,6 +121,24 @@ try {
     const it = diff(i1.png, path.join(out, 'studio-first.png'), `idle plain-1 vs the Studio capture at tick ${T}, the player's sprite left out`, box);
     const whole = diff(i1.png, path.join(out, 'studio-first.png'), `idle plain-1 vs the Studio capture at tick ${T}, whole frame (informational)`);
     check(`visuals: Studio's capture is the game's own frame at tick ${T} — the field, the HUD and the counters match the plain game; only the player's sprite (${box.join(',')}) differs`, i1.player_screen && it.pixels <= ic.pixels, { control: ic, test: it, whole });
+  }
+  // ---- 3b. a Studio session in step mode (the clock seam): advanced to tick N, its capture is the plain game's frame at N
+  const N = 60;
+  const ss2 = cli('session.start', { project: GAME, runtime: 'native-rendered', viewport: '1280x720', mode: 'step', include_dirty: false });
+  const adv = ss2.ok ? cli('time.advance', { session: ss2.result.session, ticks: N }) : ss2;
+  const fr2 = adv.ok ? cli('capture.frame', { session: ss2.result.session }) : adv;
+  if (ss2.ok) cli('session.stop', { session: ss2.result.session });
+  results.studio_step_capture = { advance: adv.result ?? adv.error, capture: fr2.result ?? fr2.error };
+  if (fr2.ok) fs.copyFileSync(path.join(env.GAMO_STUDIO_HOME, 'runs', ss2.result.session, fr2.result.path), path.join(out, 'studio-step.png'));
+  check(`a Studio session in step mode: time.advance ${N} ends at tick ${N} with the game's clock at ${N}, no clock mismatch`, adv.ok && Number(adv.result.tick) === N && Number(adv.result.game_clock) === N && adv.result.clock_mismatches === 0 && fr2.ok && Number(fr2.result.game_clock) === N, { advance: adv.ok ? { tick: adv.result.tick, game_clock: adv.result.game_clock, mismatches: adv.result.clock_mismatches } : adv.error, capture: fr2.ok ? { tick: fr2.result.tick, game_clock: fr2.result.game_clock } : fr2.error });
+  if (fr2.ok) {
+    const I = { AB_FRAMES: String(N), AB_SCRIPT: 'idle' };
+    const j1 = ab(`idle-plain-${N}-1`, I); const j2 = ab(`idle-plain-${N}-2`, I);
+    const [px, py] = j1.player_screen ?? [0, 0]; const box = [px - 100, py - 200, px + 100, py + 45];
+    const jc = diff(j1.png, j2.png, `idle plain-1 vs plain-2 at tick ${N} (control)`);
+    const jt = diff(j1.png, path.join(out, 'studio-step.png'), `idle plain-1 vs the step-mode Studio capture at tick ${N}, the player's sprite left out`, box);
+    const jw = diff(j1.png, path.join(out, 'studio-step.png'), `idle plain-1 vs the step-mode Studio capture at tick ${N}, whole frame (informational: the plain game draws between ticks)`);
+    check(`visuals: a step-mode capture at tick ${N} is the game's own frame there — outside the player's sprite it matches the plain game within the control (${jc.pixels})`, j1.player_screen && jt.pixels <= jc.pixels, { control: jc, test: jt, whole: jw });
   }
   // ---- 4. performance at the game's own clock, interleaved
   for (let i = 0; i < perfRuns; i++) {

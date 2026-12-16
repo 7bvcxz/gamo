@@ -1,8 +1,8 @@
 // Step 27: Quadrillion Corn's adapter against the static adapter contract (ADAPTER_CONTRACT §4–§6, Step 11 read-only).
 // The adapter's surface must pass: declared seams only, read functions that write nothing (the telemetry tap reads the
 // game's log by reference and never marks it), a projection without masked canonical fields, clean names, hold reasons
-// with sites. The clock audit (the frame-loop census, the time-domain lint) is Step 28's: the test pins those two as the
-// only failures, so a regression elsewhere — or a Step 28 change that forgets this test — is seen.
+// with sites. Step 28 part 1 closed the clock audit (the frame-loop census, the time-domain lint, engine-fixed-step
+// eligibility through the clock seam): every check passes, and the test pins that.
 import { tmp } from '../helpers/tmp.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -12,7 +12,7 @@ import { discover } from '../../src/workspace/discover.mjs';
 import { STUDIO_ROOT, REPO_ROOT } from '../../src/core/paths.mjs';
 
 const corn = () => discover(REPO_ROOT).projects.find((p) => p.id === 'quadrillion-corn');
-const STEP28 = ['T-ADP-CENSUS', 'T-CLK-LINT'];
+const STEP28 = [];   // Step 27 pinned ['T-ADP-CENSUS', 'T-CLK-LINT'] here; Step 28 part 1 classified every site
 const failing = (r) => r.checks.filter((c) => !c.ok).map((c) => c.id.split(' ')[0]).sort();
 
 /** A scratch repository: Corn's scripts and scenes (what the scanners read) and a copy of its adapter, mutated. */
@@ -25,10 +25,11 @@ function scratchRepo(mutate) {
   return staticConformance({ ...corn() }, repo);
 }
 
-test('T-CORN-CONFORM: Corn\'s adapter passes every surface check; only the clock audit (Step 28) is open', () => {
+test('T-CORN-CONFORM: Corn\'s adapter passes every static check, the clock audit included (Step 28 part 1)', () => {
   const r = staticConformance(corn());
   assert.deepEqual(failing(r), STEP28, JSON.stringify(r.checks.filter((c) => !c.ok && !STEP28.includes(c.id.split(' ')[0])).map((c) => [c.id, c.detail])));
-  for (const id of ['T-ADP-SYMBOLS', 'T-OBS-READONLY', 'T-OBS-PROJECTION', 'T-ADP-NAMES']) assert.ok(r.checks.find((c) => c.id.startsWith(id))?.ok, id);
+  for (const id of ['T-ADP-CENSUS', 'T-ADP-SYMBOLS', 'T-OBS-READONLY', 'T-OBS-PROJECTION', 'T-ADP-NAMES', 'T-EFS-LINT', 'T-CLK-LINT']) assert.ok(r.checks.find((c) => c.id.startsWith(id))?.ok, id);
+  assert.equal(r.ok, true);
   assert.equal(failing(scratchRepo()).join(), STEP28.join(), 'the scratch copy reproduces the same verdict');
 });
 

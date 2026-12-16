@@ -147,6 +147,23 @@ unobserved.
   never overrides); `physics_ticks_per_second ≠ R`; `physics/2d/run_on_separate_thread`. Corn and
   Gunslinger (wall-clock game time) and Popcorn (`main.gd:48` sets its own process mode; wall read
   at `:362-366`) are not eligible.
+- **Amended at Step 28 (part 1): the physics rate and a game's clock seam.** The runner sets
+  `Engine.physics_ticks_per_second` to the launch rate R in `_initialize`, before any game code runs
+  (`session.probe` reports the project's rate as `physics_rate_project` when it differs), so every
+  engine frame is exactly one physics step: under `--fixed-fps 30` a project rate of 60 ran two
+  physics steps per frame (measured: 119 physics callbacks in 60 frames), and the runner decided two
+  ticks per frame. A project rate other than R is therefore refused only for a game that runs
+  engine physics — physics callbacks, bodies and areas, the physics servers, the physics delta or
+  rate (`gdscan.mjs` `physicsUses`) — since its physics would step at R. A game whose rules run in
+  its own frame loop may take its ticks from this mode through a **clock seam**: a
+  `_physics_process` that runs one tick per physics step, switched off in the game's own `_ready`
+  as shipped and switched on only by its adapter, declared in the manifest as `clock_seam`
+  (`where`, `switch`, `reason`). The declared, switched-off seam is not engine physics; the same
+  callback undeclared, or not switched off in `_ready`, is. Corn (quantum 1/30, project rate 60,
+  no engine physics) is eligible on these terms: its own pacer reads the wall clock only in
+  `Main._realtime_ticks`, which never runs under Studio's clock (PILOT_CORN.md §2.1). The adapter
+  learns the runner's mode at attach (`ctx.mode`) and on every change (`clock_mode(mode)`,
+  ADAPTER_CONTRACT §2); in realtime the game's own driver stays untouched (§1).
 - **Adapter-stepped `exact` mode cannot step Godot physics** (Godot 4.7 has no script-level physics
   step; the engine runs at most `max_physics_steps_per_frame` wall-paced steps per frame). A game that
   uses Godot physics uses this mode. **Decided now: the reference project uses engine physics**, so

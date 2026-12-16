@@ -56,6 +56,7 @@ var _clock_at_ready_read := false
 
 # --- scheduler
 var _mode := "realtime"
+var _physics_rate_project := -1     # the project's physics rate when Studio's launch rate replaced it (-1: unchanged)
 var _speed_num := 1
 var _speed_den := 1
 var _speed_max := false
@@ -179,6 +180,13 @@ func _initialize() -> void:
 		OS.unset_environment("GAMO_STUDIO_TOKEN")      # game code cannot read the session token (Step 05 review L-05-4)
 		_test_hooks = OS.get_environment("GAMO_STUDIO_TEST_HOOKS") == "1"
 		_session = OS.get_environment("GAMO_STUDIO_SESSION")
+	# Studio's clock owns the physics rate (TIME_DOMAINS §6): launched with --fixed-fps R, every engine frame must be exactly
+	# one physics step, so the rate is R before any game code runs (Step 28: Corn's project rate is 60, its quantum 1/30).
+	# A game that runs engine physics at another rate is refused by the eligibility lint (CLOCK_CONTRACT §6).
+	var ffps := _launch_fixed_fps()
+	if ffps > 0 and int(Engine.physics_ticks_per_second) != ffps:
+		_physics_rate_project = int(Engine.physics_ticks_per_second)
+		Engine.physics_ticks_per_second = ffps
 	_rate = int(Engine.physics_ticks_per_second)
 	var mode := _cfg("GAMO_STUDIO_MODE", "mode")
 	if mode != "":
@@ -243,7 +251,7 @@ func _initialize() -> void:
 	print("STUDIO runner %s session %s mode %s connecting to 127.0.0.1:%d" % [SDK_VERSION, _session, _mode, port])
 
 func _read_clock_at_ready(scene: Node) -> void:
-	_adapter.attach(scene, {"session": _session, "rate": _rate, "provisional": true})
+	_adapter.attach(scene, {"session": _session, "rate": _rate, "provisional": true, "mode": _mode})
 	_game_clock0 = _adapter.clock()
 	_clock_at_ready_read = true
 
@@ -445,6 +453,7 @@ func _predecide() -> void:
 		PhysicsServer2D.set_active(true)
 		PhysicsServer3D.set_active(true)
 		_apply_audio_policy()              # leaving Studio's clock gives the sound back as the game had it (review M-6)
+		_adapter_mode()
 	if _mode == "realtime":
 		if _adapter.attached() and (_adapter.barrier() == "" or _ignore_barrier):
 			# not into a barrier frame: its edge would expire before the tick (review H-3); while held, only what can end the hold
@@ -758,7 +767,7 @@ func _attach_if_needed() -> void:
 	if _attach_frame_override >= 0 and _physics_frames < _attach_frame_override:
 		return
 	var first := _attach_count == 0
-	_adapter.attach(scene, {"session": _session, "rate": _rate})
+	_adapter.attach(scene, {"session": _session, "rate": _rate, "mode": _mode})
 	_apply_audio_policy()
 	var caps: Dictionary = _adapter.capabilities() if _adapter.has_method("capabilities") else {}
 	_hold_actions = caps.get("hold_actions", [])
@@ -2496,6 +2505,8 @@ func _clock_set(id: String, args: Dictionary) -> void:
 			_paused_at_tick = -1
 	_mode = mode
 	_apply_audio_policy()
+	if mode != old_mode:
+		_adapter_mode()
 	if mode == old_mode and _speed_text() == old_speed:
 		_ok(id, _clock_view())           # nothing about time changed: no re-base (idempotent; review M-2)
 		return
@@ -2616,6 +2627,20 @@ static func parse_speed(text: String) -> Dictionary:
 	if num > den * 1000:
 		return {"error": "speed %s is above 1000x" % text}
 	return {"num": num, "den": den}
+
+## The rate Studio launched the engine with: GAMO_STUDIO_FIXED_FPS natively, else the number after --fixed-fps; 0 if none.
+func _launch_fixed_fps() -> int:
+	if OS.get_environment("GAMO_STUDIO_FIXED_FPS") != "":
+		return int(OS.get_environment("GAMO_STUDIO_FIXED_FPS"))
+	var args := OS.get_cmdline_args()
+	var i := args.find("--fixed-fps")
+	return int(args[i + 1]) if i >= 0 and i + 1 < args.size() else 0
+
+## A game whose rules run in its own frame loop takes its ticks from Studio's clock only under it: the adapter is told the
+## clock mode at attach (ctx.mode) and on every change (Step 28, Corn's clock seam). Optional: adapters without it ignore modes.
+func _adapter_mode() -> void:
+	if _adapter != null and _attached_scene != null and _adapter.has_method("clock_mode"):
+		_adapter.clock_mode(_mode)
 
 func _fixed_fps() -> bool:
 	return OS.get_cmdline_args().has("--fixed-fps") or OS.get_environment("GAMO_STUDIO_FIXED_FPS") != "" or bool(_web_cfg.get("fixed_fps", false))
@@ -3072,7 +3097,7 @@ func _probe() -> Dictionary:
 		"rendering_driver": RenderingServer.get_current_rendering_driver_name(),
 		"user_data_dir": OS.get_user_data_dir(), "requests": _requests, "malformed": _malformed,
 		"physics_ticks_per_second": Engine.physics_ticks_per_second, "adapter": _adapter != null, "adapter_error": _adapter_error,
-		"mode": _mode, "fixed_fps": _fixed_fps(), "web": _web, "token_held": _token != "",
+		"mode": _mode, "fixed_fps": _fixed_fps(), "web": _web, "token_held": _token != "", "physics_rate_project": _physics_rate_project,
 		"physics_step_api": ClassDB.class_has_method("PhysicsServer2D", "step") or ClassDB.class_has_method("PhysicsServer3D", "step"),
 		"max_physics_steps_per_frame": Engine.max_physics_steps_per_frame,
 		"hold_actions": _hold_actions,

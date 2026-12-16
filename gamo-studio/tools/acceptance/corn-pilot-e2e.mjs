@@ -7,6 +7,8 @@
 // - the isolated reset;
 // - fixtures refused without --allow fixture;
 // - the player's own save and settings untouched.
+// Step 28 part 1: the adapter offers Studio's clocks through the game's clock seam — capabilities say so; the tick-exact
+// animation capture is still refused in realtime (the game's own driver) and now runs in a step-mode session.
 // Usage: GAMO_STUDIO_TEST_TMP=<dir> node gamo-studio/tools/acceptance/corn-pilot-e2e.mjs <out dir>
 import fs from 'node:fs';
 import os from 'node:os';
@@ -46,7 +48,7 @@ try {
   // ---- discovery
   check('the gateway starts', cli('daemon.start').ok);
   const cap = cli('capabilities.get', { game: GAME }); const g = cap.result?.games?.[0];
-  check('capabilities.get: Corn is adopted, its eight commands registered, the clocks it cannot give said with reasons', g?.adopted && g.commands.length === 8 && g.capabilities.engine_fixed_step.level === 'unsupported' && /Step 28/.test(g.capabilities.engine_fixed_step.reason), g ?? cap.error);
+  check('capabilities.get: Corn is adopted, its eight commands registered; Studio\'s clocks offered through its seam (engine-fixed-step exact), what it cannot give said with reasons', g?.adopted && g.commands.length === 8 && g.capabilities.engine_fixed_step.level === 'exact' && ['realtime', 'engine-fixed-step', 'step'].every((m) => g.modes.includes(m)) && g.capabilities.snapshot.level === 'unsupported' && g.capabilities.snapshot.reason.length > 40, g ?? cap.error);
   const cs = cli('content.schema', { project: GAME });
   check('content.schema: its art manifest is the draftable data, the balance is code', cs.ok && cs.result.files.art === `${GAME}/assets/art/manifest.json`);
   // ---- a rendered session: play, inspect, capture
@@ -90,7 +92,14 @@ try {
   const pf = cli('capture.frame', { session: sid }); if (pf.ok) fs.copyFileSync(path.join(home, 'runs', sid, pf.result.path), path.join(out, 'animation-play.png'));
   check('animation.play: Corn\'s idle drawn by the engine over the running Corn session, mirrored as declared (frame kept)', pl.ok && pl.result.frames === 4 && /mirror/.test(pl.result.drawn_as ?? '') && pf.ok, pl.result ?? pl.error);
   const ac = cli('animation.capture', { session: sid, project: GAME, clip: 'corn-idle', ticks: 12, at: [320, 300], scale: 0.5, face: 'right' });
-  check('animation.capture (tick-exact frames) is refused in realtime with its reason — Step 28 brings the stepped clock', !ac.ok && ac.error.code === 'E_UNSUPPORTED' && /realtime/.test(ac.error.message), ac.error ?? ac.result);
+  check('animation.capture (tick-exact frames) is refused in realtime — the game\'s own driver owns time there — with its reason', !ac.ok && ac.error.code === 'E_UNSUPPORTED' && /realtime/.test(ac.error.message), ac.error ?? ac.result);
+  // Step 28: in a step-mode session the clock seam gives Studio the ticks, and the tick-exact capture runs
+  const ss = cli('session.start', { project: GAME, runtime: 'native-rendered', viewport: '1280x720', mode: 'step', include_dirty: false }); started.push(ss.result?.session);
+  const acs = ss.ok ? cli('animation.capture', { session: ss.result.session, project: GAME, clip: 'corn-idle', ticks: 12, at: [320, 300], scale: 0.5, face: 'right' }) : ss;
+  const gs = ss.ok ? state(ss.result.session, 'game').result?.state?.value : null;
+  if (acs.ok && acs.result.sheet) try { fs.copyFileSync(path.join(home, 'runs', ss.result.session, acs.result.sheet), path.join(out, 'animation-capture-sheet.png')); } catch {}
+  check('animation.capture in a step-mode session (the clock seam on): 12 consecutive ticks, one frame each, measured within the clip\'s limits (its own verdict)', ss.ok && gs?.studio_clock === true && acs.ok && acs.result.ok === true && acs.result.frames.length === 12 && acs.result.consecutive === true, acs.ok ? { ok: acs.result.ok, frames: acs.result.frames.length, consecutive: acs.result.consecutive, identified: acs.result.identified, residual_max: acs.result.residual_max, phases_ok: acs.result.phases_ok, facing_ok: acs.result.facing_ok } : (acs.error ?? ss.error));
+  if (ss.ok) { cli('session.stop', { session: ss.result.session }); started.splice(started.indexOf(ss.result.session), 1); }
   // ---- a draft of the art config, run only in an isolated session
   const plan = cli('content.plan', { project: GAME, changes: [{ file: 'art', path: '/animations/char~1idle/fps', value: 4 }] });
   check('content.plan: the draft (idle at 4 fps instead of 3) and its diff; nothing written', plan.ok && plan.result.ok && plan.result.diff[0].before === 3 && plan.result.diff[0].after === 4 && sha(fs.readFileSync(ART)) === sha(art0));

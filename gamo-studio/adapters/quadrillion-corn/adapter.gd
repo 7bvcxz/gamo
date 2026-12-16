@@ -1,10 +1,14 @@
 extends RefCounted
-## GAMO Studio adapter for Quadrillion Corn (Step 27, architecture/PILOT_CORN.md). A thin, read-mostly view of the game:
-## the authoritative Sim stays the game's. The adapter reads its state, its events (through the game's own telemetry
-## tap, Debug.note), and its entities. Its commands are the game's own UI handlers (what a tap on a card calls), plus
-## two fixtures that act only on the session's private save file (load a save, reset): an isolated copy, never the
-## player's. The game's clock is its own wall-clock driver (Main._process, 30 ticks a second, at most 8 a frame): this
-## adapter supports realtime only. Stepped and accelerated clocks are Step 28.
+## GAMO Studio adapter for Quadrillion Corn (Steps 27–28, architecture/PILOT_CORN.md). A thin, read-mostly view of the game:
+## the authoritative Sim stays the game's. The adapter reads its state, its events and its entities. Its commands are the
+## game's own UI handlers (what a tap on a card calls), plus two fixtures that act only on the session's private save file
+## (load a save, reset): an isolated copy, never the player's.
+## The clock (Step 28): the game's own pacer (Main._realtime_ticks: wall time, 30 ticks a second, at most 8 a frame) runs in
+## realtime. Under Studio's engine-fixed-step and step clocks the adapter turns on the game's clock seam (Main.studio_seam):
+## Main._physics_process then runs exactly one tick per engine physics step, and Studio's runner launches --fixed-fps 30 at
+## 30 physics steps a second and runs the tree only in the frames it schedules. The runner says the mode at attach (ctx.mode)
+## and on every change (clock_mode). The same seam hands the adapter every simulation event as Main dispatches it (no
+## 64-entry log to turn over); a game without the seam falls back to its telemetry log, with turnovers reported.
 
 var game: Node = null                 # Main
 var events: Array = []                # {seq, t, tick, ...}: the newest 512 the telemetry tap saw
@@ -15,7 +19,14 @@ var _log_ref: Variant = null          # the game's log array itself: a different
 var upstream_gaps: Array = []         # seqs after which the game's 64-entry log turned over between two reads
 var _defs: Dictionary = {}            # the game's Defs.gd constants (loaded at attach: the adapter lives outside the project)
 var _loc: Script = null               # the game's Loc.gd (static methods, called by name)
+var _mode: String = "realtime"        # Studio's clock mode, from the runner (attach ctx.mode, clock_mode)
+var _seam: bool = false               # the game has the clock seam (Main.studio_seam): events come through its sink
+var _telemetry_only: bool = false     # ctx.event_tap == "telemetry": the fallback tap even where the seam exists (self-test)
+var footsteps: int = 0                # "step" events (a footstep's sound cue while walking): counted, not kept in the ring
+var _reload_pending: bool = false     # load_save asked the engine to reload the scene: a barrier until the new scene attaches
 const RING := 512
+## The detail an event carries (the same fields the game's own telemetry records, Main._dispatch).
+const DETAIL_KEYS := ["hp", "max", "id", "banked", "n", "cents", "unit", "cost", "level", "dmg", "area", "from", "to", "crit", "spill", "k", "on", "kind", "refunded", "tool", "pattern", "radius", "slot"]
 
 ## The frame tap: a node added to the scene that pulls the telemetry each frame (it reads, never writes the game).
 class Tap extends Node:
@@ -25,26 +36,70 @@ class Tap extends Node:
 			adapter.pull()
 
 func capabilities() -> Dictionary:
-	return {"modes": ["realtime"], "exact_step": false, "hold_reasons": ["modal", "portrait"], "projection": true, "events": true}
+	return {"modes": ["realtime", "engine-fixed-step", "step"] if _seam else ["realtime"], "exact_step": false, "engine_fixed_step": _seam,
+		"hold_reasons": ["modal", "portrait"], "projection": true, "events": true, "event_tap": "telemetry" if (_telemetry_only or not _seam) else "seam"}
 
-func attach(scene: Node, _ctx: Dictionary) -> void:
-	# once per scene: the runner may attach again to the same scene (review L: two taps ran); a reloaded scene
-	# (load_save) is a new Main with a new log, and the old tap was freed with the old scene
-	if game == scene and _tap != null and is_instance_valid(_tap) and _tap.get_parent() == scene:
+func attach(scene: Node, ctx: Dictionary) -> void:
+	_mode = String(ctx.get("mode", _mode))
+	# once per scene: the runner attaches provisionally at the scene's ready and again at its first frame (review L: two
+	# taps ran); a reloaded scene (load_save) is a new Main with a new log, and the old tap was freed with the old scene
+	if game == scene and attached() and (_seam or (_tap != null and is_instance_valid(_tap) and _tap.get_parent() == scene)):
+		_apply_mode()
 		return
 	game = scene
 	_last = null
 	_log_ref = null
+	_reload_pending = false
 	_defs = (load("res://scripts/Defs.gd") as Script).get_script_constant_map()
 	_loc = load("res://scripts/Loc.gd") as Script
-	# the game's own telemetry tap: Debug.note records every simulation event it dispatches (Main._dispatch). The
-	# adapter turns it on (a log, no rule changes) and copies new entries each frame into a ring with sequence numbers.
+	_telemetry_only = String(ctx.get("event_tap", "")) == "telemetry"
+	_seam = scene.has_method("studio_seam")
+	_apply_mode()
+	if _seam and not _telemetry_only:
+		return
+	# the fallback: the game's own telemetry tap. Debug.note records every simulation event Main dispatches; the adapter
+	# turns it on (a log, no rule changes) and copies new entries each frame into a ring with sequence numbers. Its log keeps
+	# 64 entries, so a burst between two reads can turn it over: each turnover is reported (upstream_gaps), never silent.
 	game.dbg.telemetry = true
 	_tap = Tap.new()
 	_tap.name = "StudioEventTap"
 	_tap.process_priority = 1000           # after Main: its _process dispatched this frame's events
 	_tap.adapter = self
 	game.add_child(_tap)
+
+## The runner's clock mode changed (realtime, engine-fixed-step, step): the game's clock follows it.
+func clock_mode(mode: String) -> void:
+	_mode = mode
+	if attached():
+		_apply_mode()
+
+## Studio's clock (engine-fixed-step, step) takes the game's ticks through its seam; realtime gives them back to its pacer.
+## The event sink is set in every mode (it observes; it decides nothing).
+func _apply_mode() -> void:
+	if _seam:
+		game.studio_seam(_mode != "realtime", Callable() if _telemetry_only else _on_event)
+
+## The game's event sink (Main._dispatch offers each simulation event once, as it dispatches it): copied into the ring
+## with a sequence number. The event is the game's: read, never written.
+func _on_event(ev: Dictionary) -> void:
+	var k := String(ev.get("t", ""))
+	if k == "step":
+		footsteps += 1
+		return
+	var data := {}
+	if ev.has("pos"):
+		var p: Vector2 = ev["pos"]
+		data["pos"] = [snappedf(p.x, 0.01), snappedf(p.y, 0.01)]
+	for key in DETAIL_KEYS:
+		if ev.has(key):
+			var v: Variant = ev[key]
+			data[key] = v.duplicate(true) if (v is Array or v is Dictionary) else v
+	if ev.has("uid"):
+		data["uid"] = str(ev["uid"])
+	event_count += 1
+	events.append({"seq": event_count, "kind": k, "tick": int(ev.get("tick", -1)), "data": data})
+	while events.size() > RING:
+		events.remove_at(0)
 
 func attached() -> bool:
 	return game != null and is_instance_valid(game) and not game.is_queued_for_deletion()
@@ -61,16 +116,17 @@ func hold() -> Array:
 		out.append("portrait")
 	return out
 
+## A load_save fixture asked the engine to reload the scene (a deferred call): no tick until the new scene is attached.
 func barrier() -> String:
-	return ""
+	return "scene_change_pending" if _reload_pending else ""
 
 func before_tick() -> void:
 	pass
 
 ## Copy new telemetry entries into the ring (called by the tap each frame, and before each read).
 func pull() -> void:
-	if game == null:
-		return
+	if game == null or (_seam and not _telemetry_only):
+		return                               # the seam's sink records each event as the game dispatches it
 	# each telemetry entry is taken once, found again by reference (is_same): the game's log is read, never written
 	var log: Array = game.dbg.ev_log
 	if not is_same(log, _log_ref):
@@ -86,7 +142,7 @@ func pull() -> void:
 		if start < 0:
 			# the last entry taken rotated out: at least 64 entries arrived since the last read (8 ticks in one frame
 			# with robots can do it), so some may never have reached the tap. Never silent: events.since reports it
-			# (upstream_gaps). An exact count needs a game-side hook (Step 28)
+			# (upstream_gaps). The game's clock seam is that hook (its sink sees every event); this is the fallback
 			upstream_gaps.append(event_count)
 			if upstream_gaps.size() > RING:
 				upstream_gaps.remove_at(0)
@@ -140,7 +196,7 @@ func project(select: String) -> Dictionary:
 		var g := {"version": str(ProjectSettings.get_setting("application/config/version", "")), "load_status": game.load_status, "saves": int(game.saves),
 			"save_ok": game.save_ok, "dropped_ticks": int(game.dropped_ticks), "frames": int(game.frames), "locale": "ko" if bool(_loc.call("is_ko")) else "en",
 			"fixture_mode": game.fixture_mode, "reset_state": game.reset_state, "wall_usec": str(Time.get_ticks_usec()), "sim_tick": int(game.sim.tick), "portrait": game.portrait, "modal_open": game.hud.modal_open(),
-			"art": _art_loaded()}
+			"art": _art_loaded(), "studio_clock": bool(game.studio_clock) if _seam else false, "clock_mode": _mode, "event_tap": "telemetry" if (_telemetry_only or not _seam) else "seam", "footsteps": footsteps}
 		if select == "game":
 			return {"value": g}
 		var gk := select.substr(5)
@@ -318,6 +374,7 @@ func command(name: String, args: Dictionary) -> Dictionary:
 				return {"error": "E_RUNTIME", "message": "cannot write the session's save file"}
 			f.store_string(text)
 			f.close()
+			_reload_pending = true
 			game.get_tree().call_deferred("reload_current_scene")
 			return {"done": true, "path": ProjectSettings.globalize_path(game.save_path), "reloading": true}
 		"reset":

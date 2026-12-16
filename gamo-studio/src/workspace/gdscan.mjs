@@ -184,7 +184,7 @@ const NON_GAME_OK = new Set(['wall-clock read', 'process mode ALWAYS / WHEN_PAUS
  * (the adapter's quantum). `domainOf(where)` gives a site's declared time domain; `holdSite(where)`
  * says whether the inventory declares it as a hold (a declared hold may pause the tree, §6).
  */
-export function efsLint(dir, { rate = 60, domainOf = null, holdSite = null } = {}) {
+export function efsLint(dir, { rate = 60, domainOf = null, holdSite = null, clockSeam = null } = {}) {
   const findings = [];
   for (const f of gdFiles(dir)) {
     for (const fn of functions(fs.readFileSync(path.join(dir, f), 'utf8'))) {
@@ -215,13 +215,45 @@ export function efsLint(dir, { rate = 60, domainOf = null, holdSite = null } = {
   }
   const proj = fs.existsSync(path.join(dir, 'project.godot')) ? fs.readFileSync(path.join(dir, 'project.godot'), 'utf8') : '';
   const tps = Number(/common\/physics_ticks_per_second=(\d+)/.exec(proj)?.[1] ?? 60);
-  if (tps !== rate) findings.push({ rule: 'physics_ticks_per_second differs from --fixed-fps', where: 'project.godot', line: `physics_ticks_per_second=${tps}, fixed fps ${rate}` });
+  // Studio's runner sets the physics rate to --fixed-fps R before any game code runs (Step 28), so every frame is one
+  // physics step. A project rate that differs matters to a game that runs engine physics: it would step at R, not at its
+  // own rate. A game with none (Corn: its rules run in _process at 1/30) is eligible; its only physics callback may be the
+  // declared clock seam, which its own _ready switches off as shipped.
+  if (tps !== rate) {
+    const uses = physicsUses(dir, clockSeam);
+    if (uses.length) findings.push({ rule: 'physics_ticks_per_second differs from --fixed-fps', where: 'project.godot', line: `physics_ticks_per_second=${tps}, fixed fps ${rate}; the game runs engine physics: ${uses.slice(0, 4).join('; ')}` });
+  }
   if (/2d\/run_on_separate_thread=true|3d\/run_on_separate_thread=true/.test(proj)) findings.push({ rule: 'physics on a separate thread', where: 'project.godot', line: 'run_on_separate_thread=true' });
   return findings;
 }
 
+// What makes a game's behaviour depend on the engine's physics rate: physics callbacks, bodies and areas, the physics
+// servers, the physics step's delta or rate (scripts), and physics node types (scenes).
+const PHYSICS_CODE = /\bfunc\s+(_physics_process|_integrate_forces)\b|\b(RigidBody|CharacterBody|StaticBody|AnimatableBody|Area|RayCast|ShapeCast|CollisionShape|CollisionPolygon|PhysicalBone|VehicleBody|SoftBody)[23]D\b|PhysicsServer[23]D|\bmove_and_(slide|collide)\(|get_physics_process_delta_time\(|physics_ticks_per_second|get_physics_frames\(/;
+const PHYSICS_SCENE = /\[node [^\]]*type="(RigidBody|CharacterBody|StaticBody|AnimatableBody|Area|RayCast|ShapeCast|CollisionShape|CollisionPolygon|PhysicalBone|VehicleBody|SoftBody)[23]D"/;
+
+/**
+ * Where a project runs engine physics (CLOCK_CONTRACT §6, Step 28): ["file:line text"]. `clockSeam` (the adapter's
+ * declared `clock_seam.where`, file:_physics_process) is not physics: a callback that only Studio's adapter switches on —
+ * it counts unless that function's file switches physics processing off in its _ready.
+ */
+export function physicsUses(dir, clockSeam = null) {
+  const out = [];
+  for (const f of shippedGd(dir)) {
+    const text = fs.readFileSync(path.join(dir, f), 'utf8'); const fns = functions(text);
+    const off = fns.some((fn) => fn.name === '_ready' && fn.lines.some(([, l]) => /^\s*set_physics_process\(\s*false\s*\)/.test(l.replace(/#.*$/, ''))));
+    for (const fn of fns) for (const [n, l] of fn.lines) {
+      const c = l.replace(/#.*$/, ''); if (!PHYSICS_CODE.test(c)) continue;
+      if (clockSeam === `${f}:${fn.name}` && fn.name.split('.').at(-1) === '_physics_process' && off && /^\s*func\s/.test(c)) continue;
+      out.push(`${f}:${n} ${l.trim().slice(0, 80)}`);
+    }
+  }
+  for (const f of sceneFiles(dir)) fs.readFileSync(path.join(dir, f), 'utf8').split('\n').forEach((l, i) => { if (PHYSICS_SCENE.test(l)) out.push(`${f}:${i + 1} ${l.trim().slice(0, 80)}`); });
+  return out;
+}
+
 /** Engine API an adapter may call on the game's nodes without a seam (Node/Object methods, not game code). */
-export const ENGINE_API = new Set(['get_children', 'get_child', 'get_child_count', 'has_node', 'is_queued_for_deletion', 'is_inside_tree', 'is_node_ready', 'get_tree', 'scene_file_path', 'name', 'get_meta', 'has_meta', 'position', 'global_position', 'velocity']);
+export const ENGINE_API = new Set(['get_children', 'get_child', 'get_child_count', 'has_node', 'has_method', 'is_queued_for_deletion', 'is_inside_tree', 'is_node_ready', 'get_tree', 'scene_file_path', 'name', 'get_meta', 'has_meta', 'position', 'global_position', 'velocity']);
 
 /**
  * Members of the game an adapter touches: `game.<name>`, through aliases of `game` (`var g = game`)

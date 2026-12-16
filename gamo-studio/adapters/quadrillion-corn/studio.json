@@ -1,7 +1,7 @@
 {
  "schema": "gamo-studio.adapter/1",
  "game": "quadrillion-corn",
- "adapter_version": "0.1.0",
+ "adapter_version": "0.2.0",
  "sdk_range": "^0.2.0",
  "verified_game_commit": "427335f8",
  "quantum": {
@@ -12,69 +12,283 @@
   }
  },
  "modes": [
-  "realtime"
+  "realtime",
+  "engine-fixed-step",
+  "step"
  ],
  "speeds": [
-  "1"
+  "1",
+  "max"
  ],
  "capabilities": {
   "engine_fixed_step": {
-   "level": "unsupported",
-   "reason": "the game drives its own clock from the wall clock (Main._process: an accumulator, 30 ticks a second, at most 8 a frame, the rest counted as dropped): Step 28 adapts it"
+   "level": "exact",
+   "reason": "the clock seam (Step 28): under Studio's engine-fixed-step and step clocks Main._physics_process runs exactly one simulation tick per engine physics step; Studio launches --fixed-fps 30, sets the physics rate to 30 and runs the tree only in the frames it schedules: no wall clock, no 8-tick cap, no dropped tick. 1x and max (step) are verified by adapter.conform; 10x and 20x parity is Step 28 part 2"
   },
   "exact_step": {
    "level": "unsupported",
-   "reason": "Step 28 (the game's clock is not yet Studio's to step)"
+   "reason": "the adapter-stepped exact mode is not built (CLOCK_CONTRACT §7); Corn runs under engine-fixed-step through its own seam instead"
   },
   "presentation_binding": {
-   "level": "unsupported",
-   "reason": "Step 28: the view interpolates by the wall-clock remainder (alpha)"
+   "level": "tolerance",
+   "metric": "pixels of the HUD's wall-time consumers",
+   "reason": "under Studio's clock a frame shows the state after its tick: alpha is 1 (player and robots), the world's cosmetic motion (the golden ear's star, the bomb's fuse) reads the tick (WorldView.clock_msec), the hint poll counts ticks (WorldView.frame_no), and frame-delta consumers (turn blend, gait, FX, machines) run once per tick frame. Wall time stays in the HUD (450 ms card flashes, the key's bob, redraw buckets) and in notices and confirmations (wall-guard), and in audio playback: a capture near a tap or a notice can differ there"
   },
   "snapshot": {
    "level": "unsupported",
-   "reason": "the game's own save file is its checkpoint (load_save, in an isolated session); a Studio checkpoint needs the stepped clock of Step 28"
+   "reason": "Step 28 part 2: a Studio checkpoint needs what a save omits — the audit found Sim.swings (Finale and Shockwave timing), proc_cd, _full_notice and Frontier._rates_cache neither saved nor reset by adopt(), so a reload diverges from a continuous run. The game's own save file stays the fixture (load_save)"
   }
+ },
+ "clock_seam": {
+  "where": "scripts/Main.gd:_physics_process",
+  "switch": "Main.studio_seam",
+  "reason": "Corn's rules run in its own frame loop at a 1/30 s quantum (project physics rate 60, no engine physics). Its physics callback is the clock seam, disabled in Main._ready as shipped; only the adapter turns it on under Studio's clock, where Studio's runner sets the physics rate to 30 so one physics step is one tick"
  },
  "clock_domains": [
   {
-   "consumer": "the game clock (Sim.tick) and every rule it steps",
+   "consumer": "the game's own pacer as shipped (the realtime driver): wall time since the last frame becomes ticks, at most 8 a frame, the rest counted as dropped. It decides how many ticks run in a frame, never what a tick does; under Studio's clock (studio_clock) it never runs and the physics step gives the ticks",
+   "where": "scripts/Main.gd:_realtime_ticks",
+   "domain": "wall-operational"
+  },
+  {
+   "consumer": "the pacer's restart from the wall clock (start, landscape resume, Studio's clock letting go); under Studio's clock the pacer is not used",
+   "where": "scripts/Main.gd:_pacer_rebase",
+   "domain": "wall-operational"
+  },
+  {
+   "consumer": "frame-time metrics (the last 300 frame times; the debug panel's wall time per frame): read by nothing that decides",
+   "where": "scripts/Main.gd:_frame_metrics",
+   "domain": "wall-operational"
+  },
+  {
+   "consumer": "Studio's clock seam: exactly one simulation tick per engine physics step (Studio: --fixed-fps 30 at 30 physics steps a second, the tree gated per tick); no wall clock, no cap, no drop",
+   "where": "scripts/Main.gd:_physics_process",
+   "domain": "game"
+  },
+  {
+   "consumer": "one tick (move command, sim.step): harvest and pickup cooldowns, swings, robots, processor stages, Frontier counters, all counted in ticks",
+   "where": "scripts/Main.gd:_tick",
+   "domain": "game"
+  },
+  {
+   "consumer": "the frame loop: the tick's events dispatched; autosave by summed frame delta (one quantum per tick frame under Studio's clock: game-time cadence; engine frame time as shipped); alpha 1 under Studio's clock",
    "where": "scripts/Main.gd:_process",
    "domain": "game"
   },
   {
-   "consumer": "harvest and pickup cooldowns, swings, robots, processor stages, Frontier counters",
+   "consumer": "event dispatch at the tick: sound triggers (which sound, at which tick), FX, saves scheduled by area_change/area_cleared/gate_open/key",
+   "where": "scripts/Main.gd:_dispatch",
+   "domain": "game"
+  },
+  {
+   "consumer": "audio playback: voices, pitch, per-event cooldowns in wall seconds, ducking and the wind bed's leaf accents (PROCESS_MODE_ALWAYS); which sound, at which tick, is Main._dispatch's game event",
+   "where": "scripts/Audio.gd:*",
+   "domain": "wall-operational"
+  },
+  {
+   "consumer": "a refused save is kept as .corrupt-<unix time>: a file name from the host clock, never read back as game state",
+   "where": "scripts/SaveStore.gd:quarantine",
+   "domain": "wall-operational"
+  },
+  {
+   "consumer": "the simulation tick: movement, harvest and pickup cooldowns, swings, golden corn, processors, robots, Frontier, gates, pads and sales, all counted in ticks (no wall clock, frame delta or frame count: audit)",
    "where": "scripts/Sim.gd:step",
    "domain": "game"
   },
   {
-   "consumer": "robots",
+   "consumer": "robots: role state machines, cooldowns and depots per tick",
    "where": "scripts/Robots.gd:step",
    "domain": "game"
   },
   {
-   "consumer": "the view's interpolation between ticks (alpha = wall remainder)",
-   "where": "scripts/Main.gd:_process",
+   "consumer": "the Frontier: batches, accumulators, regions and the 15-tick rate cache, per tick",
+   "where": "scripts/Frontier.gd:step",
+   "domain": "game"
+  },
+  {
+   "consumer": "_notice_until_msec = now + secs: a notice stays up its wall duration even while the game clock is held or stepped.",
+   "where": "scripts/Hud.gd:notify",
+   "domain": "wall-guard"
+  },
+  {
+   "consumer": "Notice expiry vs its wall deadline. Also free: redraw buckets /40 /60 /500 ms, pulse decay on get_process_delta_time.",
+   "where": "scripts/Hud.gd:refresh",
+   "domain": "wall-guard"
+  },
+  {
+   "consumer": "Stamps last_touch_msec on touch/drag; mouse ignored 750ms after a touch (browser-synthesised). Only drops input.",
+   "where": "scripts/Hud.gd:handle",
+   "domain": "wall-guard"
+  },
+  {
+   "consumer": "A Reset press counts only 450ms after the confirm opened (double-tap guard). Drops a press; computes no game value.",
+   "where": "scripts/Hud.gd:_press",
+   "domain": "wall-guard"
+  },
+  {
+   "consumer": "Stamps wall msec into _tool_flash/_card_flash for the 450ms card flash; the emitted requests do not depend on it.",
+   "where": "scripts/Hud.gd:_release",
    "domain": "presentation-free"
   },
   {
-   "consumer": "area fade-in",
-   "where": "scripts/Main.gd:_process",
+   "consumer": "Stamps _conf_opened_msec, the start of the 450ms Reset arming delay that _press checks.",
+   "where": "scripts/Hud.gd:open_confirm",
+   "domain": "wall-guard"
+  },
+  {
+   "consumer": "The key icon bobs 2px with sin(wall msec * 0.006). Cosmetic.",
+   "where": "scripts/Hud.gd:_paint_key",
    "domain": "presentation-free"
   },
   {
-   "consumer": "autosave every AUTOSAVE_SECONDS of wall time",
-   "where": "scripts/Main.gd:_process",
+   "consumer": "Crew/fleet card flash: 1 - (now - tap msec)/450. Cosmetic grow of the card box.",
+   "where": "scripts/Hud.gd:_paint_world",
+   "domain": "presentation-free"
+  },
+  {
+   "consumer": "Robot card flash: 1 - (now - tap msec)/450. Cosmetic grow of the card box.",
+   "where": "scripts/Hud.gd:_paint_robot",
+   "domain": "presentation-free"
+  },
+  {
+   "consumer": "Talent card flash: 1 - (now - tap msec)/450. Cosmetic grow of the card box.",
+   "where": "scripts/Hud.gd:_paint_talent",
+   "domain": "presentation-free"
+  },
+  {
+   "consumer": "Tool card flash: 1 - (now - tap msec)/450. Cosmetic grow of the card box.",
+   "where": "scripts/Hud.gd:_paint_tool",
+   "domain": "presentation-free"
+  },
+  {
+   "consumer": "Upgrade card flash after a buy tap: 1 - (now - tap msec)/450. Cosmetic grow of the card box.",
+   "where": "scripts/Hud.gd:_paint_card",
+   "domain": "presentation-free"
+  },
+  {
+   "consumer": "Starts UI sound playback via Audio.play (audio runs on wall time). Not in the census: an audio site it missed.",
+   "where": "scripts/Hud.gd:_sfx",
    "domain": "wall-operational"
   },
   {
-   "consumer": "animation frames and FX",
-   "where": "scripts/FxLayer.gd:*",
+   "consumer": "Time.get_ticks_msec() timestamps the debug event log (telemetry/F6 export, beside the sim tick); never read back.",
+   "where": "scripts/Debug.gd:note",
+   "domain": "wall-operational"
+  },
+  {
+   "consumer": "Trace row wall usec + Engine.get_frames_drawn(), and window.__qc_frame for the visual test capture: diagnostics only.",
+   "where": "scripts/Debug.gd:frame",
+   "domain": "wall-operational"
+  },
+  {
+   "consumer": "get_ticks_usec brackets a rebuild: rebuild_usec_max/load_usec_max/rebuild_recent, read only by Main perf telemetry.",
+   "where": "scripts/WorldView.gd:_rebuild",
+   "domain": "wall-operational"
+  },
+  {
+   "consumer": "the world's cosmetic clock: wall milliseconds as shipped; under Studio's clock (tick_clock, set by Main.studio_seam) the tick x 1000/30, so its consumers are presentation-game there",
+   "where": "scripts/WorldView.gd:clock_msec",
    "domain": "presentation-free"
   },
   {
-   "consumer": "HUD pulses and notices",
-   "where": "scripts/Hud.gd:*",
+   "consumer": "a cadence's frame count: engine process frames as shipped (they keep counting while Studio holds the tree); the tick under Studio's clock",
+   "where": "scripts/WorldView.gd:frame_no",
    "domain": "presentation-free"
+  },
+  {
+   "consumer": "the golden ear's star offset, from WorldView.clock_msec: the tick under Studio's clock (wall time as shipped)",
+   "where": "scripts/WorldView.gd:BandNode._draw",
+   "domain": "presentation-game"
+  },
+  {
+   "consumer": "the bomb's fuse spark, from WorldView.clock_msec: the tick under Studio's clock (wall time as shipped)",
+   "where": "scripts/WorldView.gd:HandNode._draw",
+   "domain": "presentation-game"
+  },
+  {
+   "consumer": "interpolation alpha (1 under Studio's clock: the tick's state), the turn blend, gait and idle cycle on frame delta (one quantum per tick frame under Studio's clock)",
+   "where": "scripts/WorldView.gd:update",
+   "domain": "presentation-game"
+  },
+  {
+   "consumer": "FX, machines and the hint ring on summed frame delta; the hint poll every 6th WorldView.frame_no (the tick under Studio's clock)",
+   "where": "scripts/FxLayer.gd:update",
+   "domain": "presentation-game"
+  },
+  {
+   "consumer": "feedback effects: flights, pops, wobbles, rings, machine and robot motion on summed frame delta (one quantum per tick frame under Studio's clock)",
+   "where": "scripts/FxLayer.gd:*",
+   "domain": "presentation-game"
+  },
+  {
+   "consumer": "test tooling (export-excluded, never shipped): a test's 0.35 s settle (the audio thread releases its players) and its voice checks",
+   "where": "tests/unit/test_audio.gd:*",
+   "domain": "wall-operational"
+  },
+  {
+   "consumer": "test tooling (export-excluded, never shipped): a test's performance timing",
+   "where": "tests/unit/test_catalog.gd:*",
+   "domain": "wall-operational"
+  },
+  {
+   "consumer": "test tooling (export-excluded, never shipped): a test's 0.35 s settle before exit",
+   "where": "tests/unit/test_foundation_quality.gd:*",
+   "domain": "wall-operational"
+  },
+  {
+   "consumer": "test tooling (export-excluded, never shipped): a test's performance timing",
+   "where": "tests/unit/test_frontier.gd:*",
+   "domain": "wall-operational"
+  },
+  {
+   "consumer": "test tooling (export-excluded, never shipped): a test's 0.35 s settle before exit",
+   "where": "tests/unit/test_fx.gd:*",
+   "domain": "wall-operational"
+  },
+  {
+   "consumer": "test tooling (export-excluded, never shipped): a test's performance timing",
+   "where": "tests/unit/test_harvest.gd:*",
+   "domain": "wall-operational"
+  },
+  {
+   "consumer": "test tooling (export-excluded, never shipped): a test backdates the HUD's synthetic-mouse guard (wall-guard) to pass it",
+   "where": "tests/unit/test_hud.gd:*",
+   "domain": "wall-guard"
+  },
+  {
+   "consumer": "test tooling (export-excluded, never shipped): a test's 0.35 s settle before exit",
+   "where": "tests/unit/test_main_scene.gd:*",
+   "domain": "wall-operational"
+  },
+  {
+   "consumer": "test tooling (export-excluded, never shipped): a test's performance timing",
+   "where": "tests/unit/test_perf.gd:*",
+   "domain": "wall-operational"
+  },
+  {
+   "consumer": "test tooling (export-excluded, never shipped): a test backdates the synthetic-mouse guard and settles 0.35 s before exit",
+   "where": "tests/unit/test_reset.gd:*",
+   "domain": "wall-operational"
+  },
+  {
+   "consumer": "test tooling (export-excluded, never shipped): a test's 0.35 s settle before exit",
+   "where": "tests/unit/test_view_live.gd:*",
+   "domain": "wall-operational"
+  },
+  {
+   "consumer": "test tooling (export-excluded, never shipped): a test's performance timing",
+   "where": "tests/unit/test_world.gd:*",
+   "domain": "wall-operational"
+  },
+  {
+   "consumer": "test tooling (export-excluded, never shipped): a QA tool's wall time per run",
+   "where": "tools/qa/stress18.gd:*",
+   "domain": "wall-operational"
+  },
+  {
+   "consumer": "test tooling (export-excluded, never shipped): a test checks that the pacer restarted from the wall clock's now when the seam lets go",
+   "where": "tests/unit/test_studio_seam.gd:*",
+   "domain": "wall-operational"
   }
  ],
  "commands": [
@@ -350,17 +564,27 @@
   {
    "file": "scripts/Debug.gd",
    "symbol": "ev_log",
-   "purpose": "the telemetry tap: every simulation event Main dispatches; read by reference, never written"
+   "purpose": "the fallback event tap (a game without the seam, or ctx event_tap \"telemetry\"): the game's 64-entry telemetry log, read by reference, never written; turnovers reported as upstream_gaps"
+  },
+  {
+   "file": "scripts/Main.gd",
+   "symbol": "studio_seam",
+   "purpose": "the clock seam (Step 28): the adapter turns Studio's clock on (engine-fixed-step, step) or off (realtime) and sets its event sink; nothing in the game calls it"
+  },
+  {
+   "file": "scripts/Main.gd",
+   "symbol": "studio_clock",
+   "purpose": "diagnostic: the clock seam is on (Studio's clock gives the ticks)"
   },
   {
    "file": "scripts/Main.gd",
    "symbol": "dbg",
-   "purpose": "the Debug node; the adapter turns its telemetry on (a log: it records, it decides nothing)"
+   "purpose": "the Debug node; the fallback tap turns its telemetry on (a log: it records, it decides nothing)"
   },
   {
    "file": "scripts/Main.gd",
    "symbol": "add_child",
-   "purpose": "the adapter's event tap node is added under Main (process_priority 1000: it runs after Main)"
+   "purpose": "the fallback tap's node is added under Main (process_priority 1000: it runs after Main)"
   },
   {
    "file": "scripts/Main.gd",
@@ -421,7 +645,7 @@
   {
    "file": "scripts/Main.gd",
    "symbol": "dropped_ticks",
-   "purpose": "diagnostic: ticks the game's own clock dropped (more than 8 a frame)"
+   "purpose": "diagnostic: ticks the game's own pacer dropped (more than 8 a frame); always 0 under Studio's clock"
   },
   {
    "file": "scripts/Main.gd",
@@ -466,26 +690,2463 @@
   {
    "where": "scripts/Main.gd:_process",
    "class": "rule",
-   "note": "the game clock: a wall-clock accumulator steps the Sim at 30 Hz, at most 8 ticks a frame (the rest are dropped and counted)"
+   "note": "the frame: ticks from the game's pacer (_realtime_ticks) or, under Studio's clock, from the physics step; dispatch; dropped count; view at alpha; HUD; polls"
   },
   {
    "where": "scripts/Main.gd:_process",
+   "class": "io",
+   "note": "autosave when _save_t (summed frame delta: one quantum per tick frame under Studio's clock) passes AUTOSAVE_SECONDS, and at once on an area change"
+  },
+  {
+   "where": "scripts/Main.gd:_process",
+   "class": "presentation",
+   "note": "view.update(delta, size, alpha: 1 under Studio's clock), area fade, debug panel, HUD refresh, the 0.1 s observation publish"
+  },
+  {
+   "where": "scripts/Main.gd:_physics_process",
+   "class": "rule",
+   "note": "Studio's clock seam: one tick per engine physics step (portrait refreshed, the game's hold first), then its events dispatched; disabled as shipped"
+  },
+  {
+   "where": "scripts/Main.gd:_realtime_ticks",
+   "class": "rule",
+   "note": "the game's own pacer as shipped: wall time banked into ticks of 1/30 s, at most 8 a frame, none while held; never runs under Studio's clock"
+  },
+  {
+   "where": "scripts/Main.gd:_pacer_rebase",
+   "class": "rule",
+   "note": "restarts the pacer from the wall clock with nothing banked (start, landscape resume, Studio's clock letting go); decides no tick by itself"
+  },
+  {
+   "where": "scripts/Main.gd:_held",
    "class": "hold",
-   "note": "an open modal (UPGRADE_PANEL_PAUSES) or a portrait window banks no time",
+   "note": "the game's hold: an open modal when UPGRADE_PANEL_PAUSES (false in this build) or a portrait window; both clocks ask it before a tick",
    "hold_reasons": [
     "modal",
     "portrait"
    ]
   },
   {
-   "where": "scripts/Main.gd:_process",
-   "class": "io",
-   "note": "autosave every AUTOSAVE_SECONDS of wall time, and on an area change"
+   "where": "scripts/Main.gd:_tick",
+   "class": "rule",
+   "note": "one tick: the move command (_command) into sim.set_move, then sim.step; the same statements under either clock"
   },
   {
-   "where": "scripts/Main.gd:_process",
+   "where": "scripts/Main.gd:_command",
+   "class": "rule",
+   "note": "the tick's move command: a fixture's fixed vector, zero under an open modal, the stick if held, else the move_* actions"
+  },
+  {
+   "where": "scripts/Main.gd:_dispatch",
+   "class": "rule",
+   "note": "each event to Studio's sink, telemetry, view, FX, sound; area_change/area_cleared/gate_open/key schedule a save or fade: dispatch with consequences"
+  },
+  {
+   "where": "scripts/Main.gd:_update_portrait",
+   "class": "hold",
+   "note": "portrait = taller than wide (reads the viewport): shows the rotate card, lets go of input, pacer restarts on resume; also on size_changed under the seam",
+   "hold_reasons": [
+    "portrait"
+   ]
+  },
+  {
+   "where": "scripts/Main.gd:studio_seam",
+   "class": "rule",
+   "note": "Studio's adapter only: who gives the ticks (Studio's physics step or the pacer, restarted from now) and the event sink; nothing in the game calls it"
+  },
+  {
+   "where": "scripts/Main.gd:_frame_metrics",
    "class": "presentation",
-   "note": "the view, the fade, the HUD, the debug panel"
+   "note": "frame-time diagnostics from the wall clock: the last 300 frame times and this frame's wall time for the debug panel; read by nothing that decides"
+  },
+  {
+   "where": "scripts/Main.gd:_input",
+   "class": "rule",
+   "note": "input routing: debug keys; nothing reaches the HUD in portrait; touch probe; audio unlock; hud.handle (cards change the game, the panel opens)"
+  },
+  {
+   "where": "scripts/Main.gd:_on_buy",
+   "class": "rule",
+   "note": "an Upgrade card's handler: sim.buy(index) decides and pays; a note and a money pulse on success"
+  },
+  {
+   "where": "scripts/Main.gd:_on_tool",
+   "class": "rule",
+   "note": "a tool card's handler: buy an unowned tool, equip an owned one, unequip the equipped one (the sim decides)"
+  },
+  {
+   "where": "scripts/Main.gd:_on_talent",
+   "class": "rule",
+   "note": "a talent card's handler: learn, forget, or respec with golden corn (the sim decides)"
+  },
+  {
+   "where": "scripts/Main.gd:_on_robot",
+   "class": "rule",
+   "note": "a robot card's handler: hire a robot of the role here, or buy one of its upgrades (the robots decide and pay)"
+  },
+  {
+   "where": "scripts/Main.gd:_on_frontier",
+   "class": "rule",
+   "note": "the World tab's handler: one more Frontier crew or fleet level (the Frontier decides and pays)"
+  },
+  {
+   "where": "scripts/Main.gd:_reset_game",
+   "class": "rule",
+   "note": "the confirmed new game: closes the save gate, erases this game's recovery files, sim.reset, rebuilds view and HUD, stops voices"
+  },
+  {
+   "where": "scripts/Main.gd:_reset_done",
+   "class": "io",
+   "note": "the reset's end: reopens the save gate, says New game or that the erase failed (web: after the IndexedDB flush)"
+  },
+  {
+   "where": "scripts/Main.gd:_poll_reset",
+   "class": "io",
+   "note": "web only: polls the page for the reset's IndexedDB flush (ok, fail, 10 s of frame delta) and ends the reset"
+  },
+  {
+   "where": "scripts/Main.gd:_flush_js",
+   "class": "io",
+   "note": "the page script that waits until no recovery file is left in IndexedDB (its await and setTimeout run in the page)"
+  },
+  {
+   "where": "scripts/Main.gd:_broadcast_reset",
+   "class": "io",
+   "note": "web only: tells this game's other tabs that it was reset (BroadcastChannel)"
+  },
+  {
+   "where": "scripts/Main.gd:_on_other_tab_reset",
+   "class": "io",
+   "note": "another tab reset the game: this tab stops writing (stale) and erases its copies of the save files"
+  },
+  {
+   "where": "scripts/Main.gd:save_now",
+   "class": "io",
+   "note": "encodes the sim and writes the save atomically unless saving is off, gated by a reset or blocked; counts saves"
+  },
+  {
+   "where": "scripts/Main.gd:_load_game",
+   "class": "io",
+   "note": "the save at start: adopted (ok, recovered) or quarantined (corrupt), with a notice; the view enters the saved area"
+  },
+  {
+   "where": "scripts/Main.gd:_export_debug",
+   "class": "io",
+   "note": "F6: the debug export as a file (web: a download; native: user://debug-export.json)"
+  },
+  {
+   "where": "scripts/Main.gd:_user_files",
+   "class": "io",
+   "note": "lists user:// for the observation snapshot (diagnostic)"
+  },
+  {
+   "where": "scripts/Main.gd:_poll_web",
+   "class": "environment",
+   "note": "web only: touch-cancel, blur or a hidden tab let go of input and save; another tab's reset; safe-area metrics every 0.25 s"
+  },
+  {
+   "where": "scripts/Main.gd:_place_label",
+   "class": "environment",
+   "note": "viewport size_changed: puts the version label at the bottom left"
+  },
+  {
+   "where": "scripts/Main.gd:_poll_dev",
+   "class": "rule",
+   "note": "the fixture bridge (web and ?qa=fixture only; returns at once natively and under Studio): reads the page's dev and art requests"
+  },
+  {
+   "where": "scripts/Main.gd:_apply_dev",
+   "class": "rule",
+   "note": "the fixture bridge's state injection (area, money, levels, tools, robots, clears, moves); unreachable natively and under Studio"
+  },
+  {
+   "where": "scripts/Main.gd:_resolve_event",
+   "class": "presentation",
+   "note": "fixture bridge: places a synthetic event at the nearest plant or the player (FX evidence; no state change)"
+  },
+  {
+   "where": "scripts/Main.gd:_stress",
+   "class": "presentation",
+   "note": "fixture bridge: n synthetic FX events around the player with a fixed seed, to prove the FX budgets; changes no state"
+  },
+  {
+   "where": "scripts/Main.gd:Stats_index",
+   "class": "rule",
+   "note": "an upgrade's index by id, for the fixture bridge's levels"
+  },
+  {
+   "where": "scripts/Main.gd:_ready",
+   "class": "rule",
+   "note": "builds view, HUD, debug, rotate card and fade; wires the card handlers; starts the pacer; turns the seam's physics step off; loads the save"
+  },
+  {
+   "where": "scripts/Main.gd:_on_landed",
+   "class": "presentation",
+   "note": "an FX flight landed: pulse the money (a sale) or the basket"
+  },
+  {
+   "where": "scripts/Main.gd:RotateCard._draw",
+   "class": "presentation",
+   "note": "the portrait card: a phone turning sideways and its two lines of text"
+  },
+  {
+   "where": "scripts/Main.gd:_publish",
+   "class": "presentation",
+   "note": "web with debug or fixture on: hands the observation snapshot and the frame trace to the page"
+  },
+  {
+   "where": "scripts/Main.gd:snapshot",
+   "class": "presentation",
+   "note": "the read-only observation for the browser tests: clock, ledger, save, HUD rects, render and perf counters"
+  },
+  {
+   "where": "scripts/Main.gd:_frame_stats",
+   "class": "presentation",
+   "note": "median, p95 and max of the recorded frame times (diagnostic)"
+  },
+  {
+   "where": "scripts/Main.gd:_percentile",
+   "class": "presentation",
+   "note": "a percentile of a sorted list (frame stats)"
+  },
+  {
+   "where": "scripts/Main.gd:_audio",
+   "class": "presentation",
+   "note": "the Audio autoload, if there is one"
+  },
+  {
+   "where": "scripts/Main.gd:_audio_stats",
+   "class": "presentation",
+   "note": "the Audio node's counters for the snapshot (diagnostic)"
+  },
+  {
+   "where": "scripts/Main.gd:_log_input",
+   "class": "presentation",
+   "note": "telemetry: notes touches, mouse buttons and keys when debug is on"
+  },
+  {
+   "where": "scripts/Audio.gd:_process",
+   "class": "presentation",
+   "note": "runs while paused (PROCESS_MODE_ALWAYS): eases ducked buses, plays a leaf accent every 7-16 s of frame time from its own seeded RNG"
+  },
+  {
+   "where": "scripts/Audio.gd:_notification",
+   "class": "environment",
+   "note": "focus in: resume the browser's audio context and the wind bed"
+  },
+  {
+   "where": "scripts/Audio.gd:play",
+   "class": "presentation",
+   "note": "a sound with no place (UI, the player's own)"
+  },
+  {
+   "where": "scripts/Audio.gd:play_at",
+   "class": "presentation",
+   "note": "a sound at a world place: refused past FAR from the listener, else attenuated by distance"
+  },
+  {
+   "where": "scripts/Audio.gd:_play",
+   "class": "presentation",
+   "note": "voice choice: per-event cooldown in wall seconds, polyphony and priority stealing, headroom, variant and pitch from the audio RNG"
+  },
+  {
+   "where": "scripts/Audio.gd:_reject",
+   "class": "presentation",
+   "note": "counts a refused sound by reason (diagnostic)"
+  },
+  {
+   "where": "scripts/Audio.gd:_now",
+   "class": "presentation",
+   "note": "the audio's clock: wall seconds (voice cooldowns and stealing order)"
+  },
+  {
+   "where": "scripts/Audio.gd:_attenuation_db",
+   "class": "presentation",
+   "note": "distance to decibels between NEAR and FAR"
+  },
+  {
+   "where": "scripts/Audio.gd:_bed_amp",
+   "class": "presentation",
+   "note": "the wind bed's share of the headroom once it plays"
+  },
+  {
+   "where": "scripts/Audio.gd:active",
+   "class": "presentation",
+   "note": "voices sounding now, for one event or all (diagnostic and tests)"
+  },
+  {
+   "where": "scripts/Audio.gd:start",
+   "class": "presentation",
+   "note": "starts the looping wind bed once"
+  },
+  {
+   "where": "scripts/Audio.gd:_web_resume",
+   "class": "presentation",
+   "note": "web: resumes the browser's audio context"
+  },
+  {
+   "where": "scripts/Audio.gd:resume",
+   "class": "presentation",
+   "note": "focus back: the context runs again and the bed plays (never a second bed)"
+  },
+  {
+   "where": "scripts/Audio.gd:gesture",
+   "class": "presentation",
+   "note": "the first real input unlocks audio (browser rule) and starts the bed"
+  },
+  {
+   "where": "scripts/Audio.gd:stop_voices",
+   "class": "presentation",
+   "note": "a new game: every one-shot stops and ducks ease back; mute and volume untouched"
+  },
+  {
+   "where": "scripts/Audio.gd:set_muted",
+   "class": "io",
+   "note": "the sound setting: mutes the master bus and writes it to the settings file (merge write)"
+  },
+  {
+   "where": "scripts/Audio.gd:_apply_master",
+   "class": "presentation",
+   "note": "the master bus's mute and volume from the setting"
+  },
+  {
+   "where": "scripts/Audio.gd:_save_settings",
+   "class": "io",
+   "note": "writes muted and volume to the settings file (Settings.write keeps the language)"
+  },
+  {
+   "where": "scripts/SaveStore.gd:payload",
+   "class": "io",
+   "note": "what a save holds: position, ledger, levels, tools, ground drops, cut bitsets, robots, processors, Frontier, golden corn"
+  },
+  {
+   "where": "scripts/SaveStore.gd:encode",
+   "class": "io",
+   "note": "the save as text: schema, the payload and its checksum"
+  },
+  {
+   "where": "scripts/SaveStore.gd:_parse",
+   "class": "io",
+   "note": "JSON parse that returns an error code instead of printing engine errors for a damaged file"
+  },
+  {
+   "where": "scripts/SaveStore.gd:_err",
+   "class": "io",
+   "note": "a refused decode's result"
+  },
+  {
+   "where": "scripts/SaveStore.gd:decode",
+   "class": "io",
+   "note": "parses and checks a save (schema, checksum, migrations) into a staged sim; nothing touches the live game unless all holds"
+  },
+  {
+   "where": "scripts/SaveStore.gd:_int",
+   "class": "io",
+   "note": "an exact integer field in a range, or an error"
+  },
+  {
+   "where": "scripts/SaveStore.gd:_stage",
+   "class": "io",
+   "note": "builds the staged sim from a payload with every value range-checked and the invariants held"
+  },
+  {
+   "where": "scripts/SaveStore.gd:_abs",
+   "class": "io",
+   "note": "user:// to an absolute path"
+  },
+  {
+   "where": "scripts/SaveStore.gd:write_atomic",
+   "class": "io",
+   "note": "write .tmp, read it back, keep .bak (and a pre-cap .legacy.bak once), rename into place"
+  },
+  {
+   "where": "scripts/SaveStore.gd:save",
+   "class": "io",
+   "note": "encode and write atomically"
+  },
+  {
+   "where": "scripts/SaveStore.gd:load_file",
+   "class": "io",
+   "note": "the save, else its .bak (recovered), else corrupt; none when neither exists"
+  },
+  {
+   "where": "scripts/SaveStore.gd:quarantine",
+   "class": "io",
+   "note": "keeps a refused save as .corrupt-<unix time> (a file name from the wall clock, never read back)"
+  },
+  {
+   "where": "scripts/SaveStore.gd:erase",
+   "class": "io",
+   "note": "moves the save aside (.erased) and removes the .bak"
+  },
+  {
+   "where": "scripts/SaveStore.gd:recovery_files",
+   "class": "io",
+   "note": "every file of this game's save that could bring progress back"
+  },
+  {
+   "where": "scripts/SaveStore.gd:erase_all",
+   "class": "io",
+   "note": "the reset's delete of every recovery file; returns what is still there"
+  },
+  {
+   "where": "scripts/Settings.gd:read",
+   "class": "io",
+   "note": "one value of the settings file, or the default"
+  },
+  {
+   "where": "scripts/Settings.gd:write",
+   "class": "io",
+   "note": "merge-writes one value of the settings file atomically (every other key kept)"
+  },
+  {
+   "where": "scripts/WorldView.gd:clock_msec",
+   "class": "presentation",
+   "note": "the world's cosmetic clock: wall milliseconds as shipped; the tick x 1000/30 under Studio's clock (tick_clock, set by Main.studio_seam)"
+  },
+  {
+   "where": "scripts/WorldView.gd:frame_no",
+   "class": "presentation",
+   "note": "a cadence's frame count: engine process frames as shipped; the tick under Studio's clock"
+  },
+  {
+   "where": "scripts/Sim.gd:set_move",
+   "class": "rule",
+   "note": "stores the tick's stick command (clamped to length 1) in _move; only Main._tick calls it, right before step()"
+  },
+  {
+   "where": "scripts/Frontier.gd:step",
+   "class": "rule",
+   "note": "one Frontier tick: sell whole batches via pay_batches, collect, harvest from milli-unit accumulators; regions, golden slots, finish"
+  },
+  {
+   "where": "scripts/Robots.gd:step",
+   "class": "rule",
+   "note": "one automation tick: _pack every depot (Dictionary order), then each bot's role state machine in bots-array order"
+  },
+  {
+   "where": "scripts/Sim.gd:step",
+   "class": "rule",
+   "note": "one tick: tick++, move via Iso+World.slide, harvest, pickup, golden, magnet, processors, robots, Frontier, gate, pads, sale"
+  },
+  {
+   "where": "scripts/Sim.gd:drain_events",
+   "class": "presentation",
+   "note": "returns the queued events and clears the queue for Main._dispatch (views, audio, Studio tap); touches no game state"
+  },
+  {
+   "where": "scripts/Sim.gd:stat",
+   "class": "rule",
+   "note": "a stat's current value: Stats.value(level, mods); read by most rules (speed, reach, damage, price) and by HUD/Debug/WorldView"
+  },
+  {
+   "where": "scripts/Sim.gd:reset",
+   "class": "rule",
+   "note": "new game: adopt(a fresh Sim); from Main._reset_game. Old swings/proc_cd/_full_notice survive it (see flags)"
+  },
+  {
+   "where": "scripts/Sim.gd:enter_area",
+   "class": "rule",
+   "note": "puts the player at an area's start, clears move/swing/targets, pad_cd=30, reapplies local bonuses; pads, gate, load, reset, dev"
+  },
+  {
+   "where": "scripts/Sim.gd:buy",
+   "class": "rule",
+   "note": "Main._on_buy: pays upgrade_cost, raises the level, rebuilds mods/capacity, resets idle, emits 'upgrade'"
+  },
+  {
+   "where": "scripts/Sim.gd:tool_index",
+   "class": "rule",
+   "note": "index of a tool id in Defs.TOOLS (-1 if none); _grant, buy_tool, equip, can_buy_tool and SaveStore's tool mapping"
+  },
+  {
+   "where": "scripts/Sim.gd:unequip",
+   "class": "rule",
+   "note": "Main._on_tool: puts the hand back in a slot (tool stays owned), reapplies mods, emits 'equip'"
+  },
+  {
+   "where": "scripts/Sim.gd:equip",
+   "class": "rule",
+   "note": "Main._on_tool: equips an owned tool in its slot (refuses hand/unowned/same), reapplies mods, emits 'equip'"
+  },
+  {
+   "where": "scripts/Sim.gd:buy_tool",
+   "class": "rule",
+   "note": "Main._on_tool: pays the price, owns the tool, auto-equips it if a higher tier than its slot, reapplies mods, emits 'tool'"
+  },
+  {
+   "where": "scripts/Sim.gd:respec",
+   "class": "rule",
+   "note": "Main._on_talent: forgets every talent free if the basket still fits (else -1, talent_blocked); golden=golden_earned"
+  },
+  {
+   "where": "scripts/Sim.gd:forget",
+   "class": "rule",
+   "note": "Main._on_talent: forgets a talent no learned talent needs if the basket fits; refunds its cost, reapplies mods"
+  },
+  {
+   "where": "scripts/Sim.gd:learn",
+   "class": "rule",
+   "note": "spends golden on a talent with its prerequisites ('factory'/'seasoning' only set unlocks); Main._on_talent + fixture bridge"
+  },
+  {
+   "where": "scripts/Robots.gd:hire",
+   "class": "rule",
+   "note": "pays hire_cost, appends a bot beside the depot of the player's area (pos on a 1 mm grid), emits robot_hired; _on_robot + fixture"
+  },
+  {
+   "where": "scripts/Robots.gd:buy_upgrade",
+   "class": "rule",
+   "note": "Main._on_robot: pays a role upgrade's next level (needs a bot of that role), raises levels[role.id], emits robot_upgrade"
+  },
+  {
+   "where": "scripts/Frontier.gd:buy_team",
+   "class": "rule",
+   "note": "Main._on_frontier: once unlocked, pays team_cost and adds a crew (teams+1), emits frontier_team"
+  },
+  {
+   "where": "scripts/Frontier.gd:buy_fleet",
+   "class": "rule",
+   "note": "Main._on_frontier: once unlocked, pays fleet_cost and raises the fleet level (4^fleet per crew), emits frontier_fleet"
+  },
+  {
+   "where": "scripts/World.gd:bounds",
+   "class": "rule",
+   "note": "an area's world rect incl. north/south yards: fence for collision, robot clamp, ear landing in cut_plant; views/Debug too"
+  },
+  {
+   "where": "scripts/World.gd:plants_near",
+   "class": "rule",
+   "note": "plants within a radius, nearest first then by id (stable); builds touched chunks; player/robot targeting, overkill; views"
+  },
+  {
+   "where": "scripts/Sim.gd:processor_active",
+   "class": "rule",
+   "note": "popcorn line open: unlocks.factory or farm_1 completed; gates _run_processors and hauler routing; also FxLayer/Hud/WorldView"
+  },
+  {
+   "where": "scripts/Sim.gd:processor_of",
+   "class": "rule",
+   "note": "an area's processor buffers, created lazily; rules + FxLayer._draw_machine, a view that inserts entries (see flags)"
+  },
+  {
+   "where": "scripts/Defs.gd:processor_site",
+   "class": "rule",
+   "note": "an area's machine position (sell crate + PROCESSOR.offset, else zero); player transfer range, hauler/depot goals; views"
+  },
+  {
+   "where": "scripts/Sim.gd:seasoning_on",
+   "class": "rule",
+   "note": "stage 2 open: unlocks.seasoning or farm_2 completed; gates seasoning and popcorn collection (player and hauler); views"
+  },
+  {
+   "where": "scripts/Robots.gd:available",
+   "class": "rule",
+   "note": "robots may work an area: it has a sell crate and is not tutorial/test_plot; hire's gate; also FxLayer/Hud/Debug"
+  },
+  {
+   "where": "scripts/Robots.gd:depot_of",
+   "class": "rule",
+   "note": "an area's depot {loose, crates, last}, created lazily; collector/hauler rules + FxLayer._draw_automation (see flags)"
+  },
+  {
+   "where": "scripts/Robots.gd:depot_site",
+   "class": "rule",
+   "note": "depot position = processor_site + ROBOT_DEPOT_OFFSET; robot goals, hire spawn, stuck-recovery placement; views"
+  },
+  {
+   "where": "scripts/Frontier.gd:unlocked",
+   "class": "rule",
+   "note": "Frontier open once Defs.FRONTIER.unlock_area is in sim.cleared; gates step and buy_team/buy_fleet; also Hud/Debug"
+  },
+  {
+   "where": "scripts/Frontier.gd:_finish_check",
+   "class": "rule",
+   "note": "when global_picked reaches Areas.TOTAL: complete=true, completed_at_tick=sim.tick, emits world_complete, once"
+  },
+  {
+   "where": "scripts/Frontier.gd:_cached_rates",
+   "class": "rule",
+   "note": "rates() refreshed when empty or >=15 ticks old (tick-keyed, not wall time); the cache is unsaved (see flags)"
+  },
+  {
+   "where": "scripts/Frontier.gd:buffer",
+   "class": "rule",
+   "note": "stage buffer = buf_per_team x teams x fleet_mult, at least two batches; caps collect/harvest in step; Hud/Debug"
+  },
+  {
+   "where": "scripts/Frontier.gd:catalog_total",
+   "class": "rule",
+   "note": "catalog corn = Areas.TOTAL - named_total; harvest limit and end-of-world sale in step, eta, invariant bound"
+  },
+  {
+   "where": "scripts/Frontier.gd:carried",
+   "class": "rule",
+   "note": "Frontier corn collected but unsold (picked - sold_units); how many batches step may sell, final partial batch"
+  },
+  {
+   "where": "scripts/Sim.gd:pay_batches",
+   "class": "rule",
+   "note": "pays q batches in O(1): unit price, crit counted by arithmetic on sale_count, all-or-nothing via Num; Frontier's sale"
+  },
+  {
+   "where": "scripts/Frontier.gd:ground",
+   "class": "rule",
+   "note": "Frontier corn cut but not collected (cut - picked); limits collection and the harvest buffer room in step"
+  },
+  {
+   "where": "scripts/Frontier.gd:_regions",
+   "class": "rule",
+   "note": "cleared_regions from picked via Areas.region_of_corn prefix sums; emits frontier_regions when it rises; step + fixture"
+  },
+  {
+   "where": "scripts/Frontier.gd:_golden_slots",
+   "class": "rule",
+   "note": "grants frontier:<k> once picked passes golden_index(k) (sim._grant_golden, capped), emits golden_pickup"
+  },
+  {
+   "where": "scripts/Robots.gd:_pack",
+   "class": "rule",
+   "note": "depot loose -> CRATE_SIZE crates; a partial crate after PARTIAL_WAIT_TICKS (tick math) if no collector is busy; rack cap"
+  },
+  {
+   "where": "scripts/Robots.gd:_harvester",
+   "class": "rule",
+   "note": "harvester FSM: seek (ground cap, choose+reserve plant), move (stuck -> skip list, recover), swing on a robot_period cd"
+  },
+  {
+   "where": "scripts/Robots.gd:_collector",
+   "class": "rule",
+   "note": "collector FSM: choose+reserve ear, move, pick up to amount into storage, deliver to depot loose; backpressure, recovery"
+  },
+  {
+   "where": "scripts/Robots.gd:_hauler",
+   "class": "rule",
+   "note": "hauler FSM: load depot crates, feed the machine (deposited), fetch products, sell everything at the crate via sim.pay"
+  },
+  {
+   "where": "scripts/World.gd:slide",
+   "class": "rule",
+   "note": "moves a disc axis by axis, keeping each axis move only if is_free; the player's collision in Sim.step"
+  },
+  {
+   "where": "scripts/Sim.gd:emit",
+   "class": "rule",
+   "note": "appends an event stamped with sim.tick to the out-queue: the rules' output (Main._apply_dev/_stress also inject fixture events)"
+  },
+  {
+   "where": "scripts/Sim.gd:_run_harvest",
+   "class": "rule",
+   "note": "harvest scheduler: ticks harvest_cd, lands a due swing, else chooses targets, cd=period_ticks, schedules the hit, swings+=1"
+  },
+  {
+   "where": "scripts/Sim.gd:_run_pickup",
+   "class": "rule",
+   "note": "pickup scheduler: when pickup_cd expires takes up to pickup_amount nearest ears (bank in tutorial); basket-full block, cd"
+  },
+  {
+   "where": "scripts/Sim.gd:_run_golden_pickup",
+   "class": "rule",
+   "note": "collects golden ears within pickup reach in the current area (no cooldown/capacity), granting each plant source once"
+  },
+  {
+   "where": "scripts/Sim.gd:_run_magnet",
+   "class": "rule",
+   "note": "Magnet talent: moves up to MAGNET_MAX_PER_TICK ears (sorted ids) and golden ears toward the player by MAGNET_STEP"
+  },
+  {
+   "where": "scripts/Sim.gd:_run_processors",
+   "class": "rule",
+   "note": "advances every sell area's stage timers (Defs.AREAS order), then one player<->machine transfer per xfer_ticks in range"
+  },
+  {
+   "where": "scripts/Sim.gd:_run_gate",
+   "class": "rule",
+   "note": "spends the key on a locked gate in range; walking beyond an open gate marks the area completed and enters the next"
+  },
+  {
+   "where": "scripts/Sim.gd:_run_pads",
+   "class": "rule",
+   "note": "after pad_cd, standing on an open travel pad enters its destination and emits area_change"
+  },
+  {
+   "where": "scripts/Sim.gd:_run_sell",
+   "class": "rule",
+   "note": "after sell_cd, standing in the crate's range with goods sells all; cd SELL_COOLDOWN_TICKS, or 60 when refused"
+  },
+  {
+   "where": "scripts/Sim.gd:hint",
+   "class": "presentation",
+   "note": "wordless pointer after HINT_AFTER_TICKS idle/blocked (sell, gate, nearest ear, plant); read-only; FxLayer.update + Debug"
+  },
+  {
+   "where": "scripts/Sim.gd:render_pos",
+   "class": "presentation",
+   "note": "lerps prev_pos->pos by the frame's alpha (sub-tick interpolation); only WorldView.update"
+  },
+  {
+   "where": "scripts/World.gd:chunk_range",
+   "class": "rule",
+   "note": "chunk index rect of an area overlapping a world rect; plants_near's search window; WorldView visible chunks too"
+  },
+  {
+   "where": "scripts/Sim.gd:area_picked",
+   "class": "presentation",
+   "note": "ears picked from an area (current by default); only Hud counters and Debug"
+  },
+  {
+   "where": "scripts/Sim.gd:area_total",
+   "class": "presentation",
+   "note": "plants an area started with (Defs count); only Hud counters and Debug"
+  },
+  {
+   "where": "scripts/Frontier.gd:signature",
+   "class": "presentation",
+   "note": "Frontier counters as an array for Sim.state_hash and Hud.refresh's repaint key; observation only"
+  },
+  {
+   "where": "scripts/Robots.gd:signature",
+   "class": "presentation",
+   "note": "bots (rounded pos, state, loads, cd), depots in Dictionary order and levels, for Sim.state_hash only; observation"
+  },
+  {
+   "where": "scripts/Robots.gd:value",
+   "class": "rule",
+   "note": "role upgrade value: base + step x level, x OVERCLOCK_PCT on pace stats with Overclock; robot speed/damage, crew_rates"
+  },
+  {
+   "where": "scripts/Stats.gd:value",
+   "class": "rule",
+   "note": "stat = raw(level) + mods, then its clamp (move, reach, int >= 1, rates capped by MIN_ACTION_TICKS); via Sim.stat"
+  },
+  {
+   "where": "scripts/Areas.gd:index_of",
+   "class": "rule",
+   "note": "index of a named region (-1 if not named); Areas.unlocked and reward_of"
+  },
+  {
+   "where": "scripts/Stats.gd:index_of",
+   "class": "rule",
+   "note": "index of an upgrade id in Defs.UPGRADES; Sim.stat/level_of and Stats raw/cost/text"
+  },
+  {
+   "where": "scripts/Sim.gd:adopt",
+   "class": "rule",
+   "note": "load path: takes saved state from a staged/fresh Sim, resets cooldowns, swing, targets, rebuilds the drop index, reapplies levels"
+  },
+  {
+   "where": "scripts/Sim.gd:_apply_levels",
+   "class": "rule",
+   "note": "rebuilds mods from equipped tools + cleared-area bonuses (local ones only in that area); capacity (+Deep Basket)"
+  },
+  {
+   "where": "scripts/Robots.gd:count",
+   "class": "rule",
+   "note": "bots of a role in an area; prices hire_cost and offsets the hire spawn; also Hud/Debug/Main._flush_js"
+  },
+  {
+   "where": "scripts/Sim.gd:can_buy",
+   "class": "rule",
+   "note": "upgrade i in range, not maxed and affordable; buy's gate; also Hud card and Debug"
+  },
+  {
+   "where": "scripts/Sim.gd:upgrade_cost",
+   "class": "rule",
+   "note": "price of upgrade i's next level via Stats.cost (-1 at max); buy/can_buy and the Hud card label"
+  },
+  {
+   "where": "scripts/Sim.gd:can_buy_tool",
+   "class": "rule",
+   "note": "tool exists, not owned, affordable; buy_tool's gate; also Hud/Debug"
+  },
+  {
+   "where": "scripts/Stats.gd:tool_of",
+   "class": "rule",
+   "note": "Defs.TOOLS row for a tool id or {}; tier compare in buy_tool/_grant, harvest pattern, mods_of, invariants"
+  },
+  {
+   "where": "scripts/Sim.gd:_basket_fits_without",
+   "class": "rule",
+   "note": "would carried fit the capacity with these talents gone? swaps talents temporarily; forget/respec guard"
+  },
+  {
+   "where": "scripts/Sim.gd:talent_spent",
+   "class": "rule",
+   "note": "golden spent on learned talents (sum of costs); respec, cap_golden migration, golden invariant; Hud/Debug"
+  },
+  {
+   "where": "scripts/Sim.gd:_talent",
+   "class": "rule",
+   "note": "Defs.TALENTS row for an id or {}; cost/prerequisite lookups in learn/forget/can_learn and the save stage"
+  },
+  {
+   "where": "scripts/Sim.gd:dependents_of",
+   "class": "rule",
+   "note": "learned talents listing id as a prerequisite; forget refuses while any exist"
+  },
+  {
+   "where": "scripts/Sim.gd:can_learn",
+   "class": "rule",
+   "note": "talent exists, unlearned, affordable in golden, every prerequisite learned; learn's gate; also Hud/Debug"
+  },
+  {
+   "where": "scripts/Robots.gd:hire_cost",
+   "class": "rule",
+   "note": "next robot's price for a role in an area (cost x growth^n floored, -1 at max); hire + fixture; Hud label"
+  },
+  {
+   "where": "scripts/Robots.gd:upgrade_cost",
+   "class": "rule",
+   "note": "next level price of a role upgrade (cost x growth^lv floored, -1 at max); buy_upgrade; Hud label"
+  },
+  {
+   "where": "scripts/Robots.gd:has_role",
+   "class": "rule",
+   "note": "any bot of this role exists; buy_upgrade requires it; also Hud"
+  },
+  {
+   "where": "scripts/Robots.gd:level",
+   "class": "rule",
+   "note": "bought level of a role upgrade from levels['role.id']; upgrade_cost/buy_upgrade; Hud"
+  },
+  {
+   "where": "scripts/Frontier.gd:team_cost",
+   "class": "rule",
+   "note": "next crew price (floor(team_cost x team_growth^teams), -1 at max); buy_team; Hud/Debug"
+  },
+  {
+   "where": "scripts/Frontier.gd:fleet_cost",
+   "class": "rule",
+   "note": "next fleet level price (floor(fleet_cost x fleet_growth^fleet), -1 at max); buy_fleet; Hud/Debug"
+  },
+  {
+   "where": "scripts/World.gd:_a",
+   "class": "rule",
+   "note": "an area's definition: a registered catalog region or its Defs.AREAS row; bounds/collision/gate lookups"
+  },
+  {
+   "where": "scripts/World.gd:chunk",
+   "class": "rule",
+   "note": "one chunk's plant dicts from AreaGen with cut flags, LRU-cached (cut_plant invalidates); plants_near, first_uncut, WorldView"
+  },
+  {
+   "where": "scripts/Frontier.gd:global_picked",
+   "class": "rule",
+   "note": "every ear picked: Frontier picked + sum of sim.picked; drives _finish_check and invariants; Hud/Debug"
+  },
+  {
+   "where": "scripts/Frontier.gd:rates",
+   "class": "rule",
+   "note": "aggregate ears/s per stage = crew_rates x teams x fleet_mult, plus the min; step via _cached_rates; Hud/Debug fresh"
+  },
+  {
+   "where": "scripts/Frontier.gd:fleet_mult",
+   "class": "rule",
+   "note": "fleet_base^fleet (float pow of small ints, exact); scales rates and buffer; Hud/Debug"
+  },
+  {
+   "where": "scripts/Areas.gd:named_total",
+   "class": "rule",
+   "note": "corn in the five hand-made areas (sum of Defs counts); catalog_total, region math, golden_index"
+  },
+  {
+   "where": "scripts/Num.gd:mul",
+   "class": "rule",
+   "note": "checked a x b under a ceiling ({ok, v}; refuses negatives/overflow); line prices in pay and pay_batches"
+  },
+  {
+   "where": "scripts/Num.gd:add",
+   "class": "rule",
+   "note": "checked a + b under a ceiling, optional floor at 0 ({ok, v}); wallet and sold totals in pay/pay_batches"
+  },
+  {
+   "where": "scripts/Areas.gd:region_of_corn",
+   "class": "rule",
+   "note": "region holding corn number c by prefix sums over named areas and GROUPS; front_region and _regions"
+  },
+  {
+   "where": "scripts/Areas.gd:named_count",
+   "class": "rule",
+   "note": "number of named regions (5); region index arithmetic and the regions-cleared bound"
+  },
+  {
+   "where": "scripts/Areas.gd:region_count",
+   "class": "rule",
+   "note": "named + sum of group sizes; front_region fallback, _regions at the end, capacity bounds, invariants"
+  },
+  {
+   "where": "scripts/Frontier.gd:golden_index",
+   "class": "rule",
+   "note": "catalog corn index of Frontier golden slot k: start of the k-th equal part + stable_hash offset (data-seeded, no RNG)"
+  },
+  {
+   "where": "scripts/Sim.gd:_grant_golden",
+   "class": "rule",
+   "note": "grants n golden for a provenance id once (plant:/frontier: only, lifetime cap): golden, golden_earned, idle reset"
+  },
+  {
+   "where": "scripts/Robots.gd:_st",
+   "class": "rule",
+   "note": "per-area robot metric counters (cut, collected, crates, recoveries...), created lazily; saved, read only by Debug"
+  },
+  {
+   "where": "scripts/Robots.gd:_collectors_busy",
+   "class": "rule",
+   "note": "a collector of the area is carrying or heading for an ear; _pack then holds back the partial crate"
+  },
+  {
+   "where": "scripts/Robots.gd:_ground_count",
+   "class": "rule",
+   "note": "loose ears lying in an area (scans sim.drops); harvesters pause at ROBOT_GROUND_CAP"
+  },
+  {
+   "where": "scripts/Robots.gd:_idle",
+   "class": "rule",
+   "note": "sets a bot idle with a reason ('why') and a retry cooldown in ticks"
+  },
+  {
+   "where": "scripts/Robots.gd:_pick_plant",
+   "class": "rule",
+   "note": "nearest unreserved, unskipped standing plant within ROBOT_SEARCH (ties: lowest i), else first_uncut if unreserved"
+  },
+  {
+   "where": "scripts/World.gd:info",
+   "class": "rule",
+   "note": "an area's precomputed AreaGen info (m, a, ainv, b, size, seed, id); plant math in rules, save stage, views"
+  },
+  {
+   "where": "scripts/AreaGen.gd:plant_pos",
+   "class": "rule",
+   "note": "world position of plant i: its cell centre + seed-hashed jitter; ear landing, robot goals, chunk build"
+  },
+  {
+   "where": "scripts/World.gd:is_cut",
+   "class": "rule",
+   "note": "bit test in the sparse cut bitset (true for a compacted chunk); hit validity, robots, invariants, chunk cut flags"
+  },
+  {
+   "where": "scripts/AreaGen.gd:cell_of_plant",
+   "class": "rule",
+   "note": "cell of plant i by the bijection (i*a + b) mod m; cut bookkeeping and is_cut queries"
+  },
+  {
+   "where": "scripts/Robots.gd:_release",
+   "class": "rule",
+   "note": "drops a bot's plant or ear reservation and clears tgt/tgt_i"
+  },
+  {
+   "where": "scripts/Robots.gd:_move",
+   "class": "rule",
+   "note": "one straight hover step toward a goal at speed x Defs.TICK, clamped to the fence, snapped to 1 mm; counts stuck"
+  },
+  {
+   "where": "scripts/Defs.gd:robot_period",
+   "class": "rule",
+   "note": "robot action rate -> whole ticks between actions (round(TICK_RATE/rate), >= MIN_ACTION_TICKS); robot cooldowns"
+  },
+  {
+   "where": "scripts/Robots.gd:_swing",
+   "class": "rule",
+   "note": "harvester swing: damage_plant on its target + up to amount-1 unreserved neighbours; release when cut, else re-arm cd"
+  },
+  {
+   "where": "scripts/Robots.gd:_pick_drop",
+   "class": "rule",
+   "note": "nearest unreserved, unskipped ear of the bot's area (scans sim.drops in id order; first wins near-ties)"
+  },
+  {
+   "where": "scripts/Sim.gd:drop_by_id",
+   "class": "rule",
+   "note": "binary search of drops by id (appended in id order); collectors, nearest_drop, magnet"
+  },
+  {
+   "where": "scripts/Robots.gd:_near_free_drop",
+   "class": "rule",
+   "note": "nearest unreserved ear within collector range for the extra picks of one pick action"
+  },
+  {
+   "where": "scripts/Sim.gd:robot_take_drop",
+   "class": "rule",
+   "note": "a collector takes an ear: off the ground, picked credited once, pickup event if visible, clearing check"
+  },
+  {
+   "where": "scripts/Robots.gd:_machine_room",
+   "class": "rule",
+   "note": "free input room of an area's processor (cap_in - in); hauler chooses machine or sell crate"
+  },
+  {
+   "where": "scripts/Sim.gd:pay",
+   "class": "rule",
+   "note": "settles one sale (corn, popcorn, seasoned) with crit on every CRIT_EVERY-th: money, sold, sale_count; emits sale"
+  },
+  {
+   "where": "scripts/World.gd:is_free",
+   "class": "rule",
+   "note": "disc inside the fence (or an open gate's corridor) and clear of every Defs.PROPS footprint; slide's test"
+  },
+  {
+   "where": "scripts/Sim.gd:_land_hit",
+   "class": "rule",
+   "note": "lands a due swing: damage on targets still in reach, cuts at 0 HP, overkill/waste, talent FX, boomerang pass, whiff cd"
+  },
+  {
+   "where": "scripts/Sim.gd:_choose_plants",
+   "class": "rule",
+   "note": "one swing's targets: kept/nearest primary, then the tool footprint (burst/wave/strike/line), capped, stable order"
+  },
+  {
+   "where": "scripts/Stats.gd:period_ticks",
+   "class": "rule",
+   "note": "action rate -> whole ticks between actions (round(TICK_RATE/rate), >= MIN_ACTION_TICKS); harvest/pickup cds"
+  },
+  {
+   "where": "scripts/Sim.gd:_pattern",
+   "class": "rule",
+   "note": "equipped harvest tool's footprint dict ({} for the hand); target choice and the boomerang return pass"
+  },
+  {
+   "where": "scripts/Sim.gd:_pattern_extra",
+   "class": "rule",
+   "note": "reach a footprint adds beyond harvest range (radius, spread+radius, or range for line); stored on the swing"
+  },
+  {
+   "where": "scripts/Sim.gd:nearest_drop",
+   "class": "rule",
+   "note": "nearest unreserved ear of the current area in reach via the cell index (ties: lowest id); pickup scheduler"
+  },
+  {
+   "where": "scripts/Sim.gd:pick_up",
+   "class": "rule",
+   "note": "one ear ground -> basket unless full: carried+1, picked credit, pickup event, key/clear checks; scheduler + fixture"
+  },
+  {
+   "where": "scripts/Sim.gd:_cell_of",
+   "class": "rule",
+   "note": "integer floor cell of a position: the key of the drop spatial index"
+  },
+  {
+   "where": "scripts/Sim.gd:_relocate_drop",
+   "class": "rule",
+   "note": "moves an ear to a new position and its id between index cells; magnet"
+  },
+  {
+   "where": "scripts/Sim.gd:_stage_ticks",
+   "class": "rule",
+   "note": "processor stage length in ticks from data, x PARALLEL_PCT with Parallel Pans (min 2); _run_processors; Debug"
+  },
+  {
+   "where": "scripts/World.gd:gate_centre",
+   "class": "rule",
+   "note": "midpoint of an area's gate on its wall edge; key unlock range in _run_gate (and hint)"
+  },
+  {
+   "where": "scripts/Sim.gd:gate_locked",
+   "class": "rule",
+   "note": "area has a gate not yet in gates_open; _run_gate's unlock condition; also WorldView and hint"
+  },
+  {
+   "where": "scripts/World.gd:beyond_gate",
+   "class": "rule",
+   "note": "player is GATE_EXIT_DEPTH past the gate's wall; _run_gate's area change"
+  },
+  {
+   "where": "scripts/Sim.gd:pad_open",
+   "class": "rule",
+   "note": "pad usable: a way back, or Areas.unlocked(destination, cleared); _run_pads; also WorldView/Debug"
+  },
+  {
+   "where": "scripts/Sim.gd:sell",
+   "class": "rule",
+   "note": "sells basket + product bag through pay (all-or-nothing), counts sold products, empties both; _run_sell + fixture"
+  },
+  {
+   "where": "scripts/Sim.gd:hp_of",
+   "class": "rule",
+   "note": "plant HP left: its sparse hp_left record or the area's full HP; every damage path; also Debug"
+  },
+  {
+   "where": "scripts/AreaGen.gd:uid",
+   "class": "rule",
+   "note": "stable global plant id (area_id << 40 | i); hp records, drops, golden provenance ids"
+  },
+  {
+   "where": "scripts/Sim.gd:product_cents",
+   "class": "rule",
+   "note": "product unit price as a percent of the corn price (Pop Mastery raises it), floored; pay; Debug"
+  },
+  {
+   "where": "scripts/AreaGen.gd:golden_count",
+   "class": "presentation",
+   "note": "golden slot count of an area from Defs.GOLDEN.slots; only Debug.block calls it"
+  },
+  {
+   "where": "scripts/Sim.gd:remaining",
+   "class": "presentation",
+   "note": "standing plants, ground ears and total left in an area; only Debug (block, _last_item) and tests"
+  },
+  {
+   "where": "scripts/Areas.gd:reward_of",
+   "class": "rule",
+   "note": "a named region's reward ({} otherwise); granted in _check_cleared, bonuses in _apply_levels; WorldView pad badges"
+  },
+  {
+   "where": "scripts/Sim.gd:invariants_cached",
+   "class": "presentation",
+   "note": "check_invariants at most once per TICK_RATE ticks (tick-keyed cache); Debug.block and Main.snapshot telemetry"
+  },
+  {
+   "where": "scripts/Sim.gd:sell_point",
+   "class": "rule",
+   "note": "an area's sell crate position (else the player's feet); in pay it only fills the sale event's 'to' (fx target); Debug"
+  },
+  {
+   "where": "scripts/Sim.gd:cut_plant",
+   "class": "rule",
+   "note": "cuts plant i (robots: any area): ear lands clamped inside the fence, golden bonus ear (robot cut pays at once), events"
+  },
+  {
+   "where": "scripts/World.gd:cut_plant",
+   "class": "rule",
+   "note": "sets plant i's bit in its chunk bitset, cut_count+1, drops that chunk from the cache, compacts; false if absent/cut"
+  },
+  {
+   "where": "scripts/Sim.gd:fixture_clear",
+   "class": "rule",
+   "note": "FIXTURE ONLY (Main._apply_dev, ?qa=fixture): cuts all but `leave` plants as picked+sold, then _check_cleared"
+  },
+  {
+   "where": "scripts/Sim.gd:fixture_frontier",
+   "class": "rule",
+   "note": "FIXTURE ONLY (Main._apply_dev): Frontier cut=picked=sold_units=n, world sold += the difference, recounts regions"
+  },
+  {
+   "where": "scripts/Sim.gd:set_auto_work",
+   "class": "rule",
+   "note": "FIXTURE ONLY (Main._apply_dev 'auto'): turns both schedulers on/off; off also clears the swing and targets"
+  },
+  {
+   "where": "scripts/Sim.gd:seconds",
+   "class": "presentation",
+   "note": "game time = tick x TICK (tick-derived); only Main.snapshot telemetry"
+  },
+  {
+   "where": "scripts/Sim.gd:state_hash",
+   "class": "presentation",
+   "note": "determinism fingerprint: hash of quantised state + robot/Frontier signatures; Main.snapshot + tests; no rule reads it"
+  },
+  {
+   "where": "scripts/Stats.gd:raw",
+   "class": "rule",
+   "note": "base + level x step from Defs.UPGRADES (level clamped), or an EXTRA_STATS reach constant; Stats.value"
+  },
+  {
+   "where": "scripts/Sim.gd:_rebuild_drop_index",
+   "class": "rule",
+   "note": "load path: rebuilds the cell -> drop ids index from drops in array order; adopt"
+  },
+  {
+   "where": "scripts/Stats.gd:mods_of",
+   "class": "rule",
+   "note": "sums the stat modifiers of the equipped tool ids (hand/unknown add nothing); _apply_levels"
+  },
+  {
+   "where": "scripts/Stats.gd:cost",
+   "class": "rule",
+   "note": "next level price in cents: cost x growth^level (float pow) rounded to 10, -1 at max; Sim.upgrade_cost"
+  },
+  {
+   "where": "scripts/AreaGen.gd:plant_in_cell",
+   "class": "rule",
+   "note": "inverse bijection: the plant id in a local cell, or -1; chunk build and chunk_plants"
+  },
+  {
+   "where": "scripts/AreaGen.gd:stable_hash",
+   "class": "rule",
+   "note": "31-bit integer mixing hash of (a, b): plant jitter/offset, golden slots, hit variant; data-seeded, no RNG"
+  },
+  {
+   "where": "scripts/Areas.gd:name_of",
+   "class": "rule",
+   "note": "region name: named ones keep theirs, others 'r<i>'; NO caller in scripts/ (tests only; census hit is Loc.name_of)"
+  },
+  {
+   "where": "scripts/Sim.gd:missing_req",
+   "class": "presentation",
+   "note": "unlearned prerequisites of a talent; only Hud._paint_talent and Debug"
+  },
+  {
+   "where": "scripts/Areas.gd:unlocked",
+   "class": "rule",
+   "note": "region open given cleared (all of requires, any of requires_any); Sim.pad_open, reachable_from_start"
+  },
+  {
+   "where": "scripts/Frontier.gd:eta_seconds",
+   "class": "presentation",
+   "note": "seconds to the end at the current min rate (-1 if none); only Hud._paint_world and Debug"
+  },
+  {
+   "where": "scripts/Frontier.gd:crew_rates",
+   "class": "rule",
+   "note": "one crew's ears/s per stage from robot upgrade values and the front region's HP; feeds rates() -> step; Debug"
+  },
+  {
+   "where": "scripts/Areas.gd:groups",
+   "class": "rule",
+   "note": "capacity schedule: GROUPS + the derived bulk group + remainder region; all region index math"
+  },
+  {
+   "where": "scripts/Robots.gd:_skipped",
+   "class": "rule",
+   "note": "id on the bot's give-up list? expiry compared with sim.tick; expired entries erased when met; plant/ear choice"
+  },
+  {
+   "where": "scripts/World.gd:first_uncut",
+   "class": "rule",
+   "note": "first standing plant in chunk order, skipping compacted chunks; harvester fallback target, Sim.last_item"
+  },
+  {
+   "where": "scripts/World.gd:_ckey",
+   "class": "rule",
+   "note": "'area:cx:cy' key of the cut bitsets / chunk cache"
+  },
+  {
+   "where": "scripts/AreaGen.gd:mulmod",
+   "class": "rule",
+   "note": "a x b mod m by doubling (no int64 overflow); the plant <-> cell bijection"
+  },
+  {
+   "where": "scripts/Sim.gd:damage_plant",
+   "class": "rule",
+   "note": "robot swing damage on plant i of any area: HP record, or cut_plant at 0; wasted damage; hit event if visible"
+  },
+  {
+   "where": "scripts/Sim.gd:_take_drop",
+   "class": "rule",
+   "note": "removes an ear by id from drops and the cell index and returns it ({} if gone); pick_up/bank/robot_take_drop"
+  },
+  {
+   "where": "scripts/Sim.gd:_check_cleared",
+   "class": "rule",
+   "note": "once every ear of an area is picked: cleared once, grants its reward, reapplies levels, emits area_cleared"
+  },
+  {
+   "where": "scripts/World.gd:gate_passage",
+   "class": "rule",
+   "note": "corridor rect outside an open gate where is_free lets the player cross the fence"
+  },
+  {
+   "where": "scripts/Sim.gd:_overkill",
+   "class": "rule",
+   "note": "Overkill talent: excess damage hits up to OVERKILL_MAX_TARGETS standing neighbours once (no recursion), else waste"
+  },
+  {
+   "where": "scripts/Sim.gd:_talent_swing_fx",
+   "class": "rule",
+   "note": "Chain from the last cut; Finale every FINALE_EVERY / Shockwave every SHOCK_EVERY swings, keyed on unsaved `swings` (flag)"
+  },
+  {
+   "where": "scripts/Sim.gd:_choose_nearest",
+   "class": "rule",
+   "note": "kept harvest_target first, then nearest standing unreserved plants in harvest range, up to n"
+  },
+  {
+   "where": "scripts/Robots.gd:is_plant_reserved",
+   "class": "rule",
+   "note": "a plant uid reserved by a robot; the player's targeting (_choose_nearest/_choose_plants/_extra_hits) skips it"
+  },
+  {
+   "where": "scripts/Robots.gd:is_drop_reserved",
+   "class": "rule",
+   "note": "an ear id reserved by a collector; Sim.nearest_drop skips it"
+  },
+  {
+   "where": "scripts/Sim.gd:_check_key",
+   "class": "rule",
+   "note": "awards the tutorial key once all tutorial corn is picked: key_awarded, has_key, cleared.tutorial, emits key"
+  },
+  {
+   "where": "scripts/Robots.gd:corn_total",
+   "class": "rule",
+   "note": "corn inside the automation (bot inv + depot loose + crates); conservation in check_invariants (load gate); Debug"
+  },
+  {
+   "where": "scripts/Frontier.gd:front_region",
+   "class": "rule",
+   "note": "region index the crews work in (from cut); its HP sets crew_rates; Debug"
+  },
+  {
+   "where": "scripts/AreaGen.gd:is_golden",
+   "class": "rule",
+   "note": "plant i is one of the area's golden slots; cut_plant adds the golden ear; Debug"
+  },
+  {
+   "where": "scripts/AreaGen.gd:golden_ids",
+   "class": "rule",
+   "note": "an area's golden plant ids: slot k at a stable hashed place in the k-th equal part; is_golden, catalog_ids"
+  },
+  {
+   "where": "scripts/Sim.gd:last_item",
+   "class": "presentation",
+   "note": "nearest ear of an area to the player, else its first standing plant; only Debug._last_item (and tests)"
+  },
+  {
+   "where": "scripts/Sim.gd:check_invariants",
+   "class": "rule",
+   "note": "list of violated ledger/structure invariants; SaveStore._stage rejects a load on any (load gate); also telemetry"
+  },
+  {
+   "where": "scripts/Num.gd:to_s",
+   "class": "io",
+   "note": "int -> decimal string for the save payload; only SaveStore.payload"
+  },
+  {
+   "where": "scripts/Sim.gd:_add_drop",
+   "class": "rule",
+   "note": "appends an ear to drops and its id to the cell index; cut_plant"
+  },
+  {
+   "where": "scripts/World.gd:_compact",
+   "class": "rule",
+   "note": "replaces a chunk's bitset by true once every plant in it is cut"
+  },
+  {
+   "where": "scripts/Stats.gd:text",
+   "class": "presentation",
+   "note": "an upgrade value formatted for the panel ($x.yy, n.nn/s, speed, int); only Hud._stat_text"
+  },
+  {
+   "where": "scripts/Areas.gd:build",
+   "class": "rule",
+   "note": "description of any region from its index (size, lattice origin, seed, HP); crew_rates reads the front region's hp"
+  },
+  {
+   "where": "scripts/Areas.gd:bulk",
+   "class": "rule",
+   "note": "derives the bulk group's size and the remainder so the schedule sums to exactly TOTAL; groups()"
+  },
+  {
+   "where": "scripts/Sim.gd:_grant",
+   "class": "rule",
+   "note": "applies a cleared area's reward: keys, a gifted tool (equipped if higher tier), robot unlocks; bonuses via _apply_levels"
+  },
+  {
+   "where": "scripts/Sim.gd:_extra_hits",
+   "class": "rule",
+   "note": "hits up to max_n standing unreserved plants within range for dmg (one level; cuts at 0); Chain/Finale/Shockwave"
+  },
+  {
+   "where": "scripts/World.gd:count_cut",
+   "class": "rule",
+   "note": "cut plants of an area counted from its bitsets; SaveStore sets cut_count from it on load; invariants"
+  },
+  {
+   "where": "scripts/Robots.gd:pop_total",
+   "class": "rule",
+   "note": "popcorn held by bots; product conservation in check_invariants (load gate)"
+  },
+  {
+   "where": "scripts/Robots.gd:sea_total",
+   "class": "rule",
+   "note": "seasoned held by bots; product conservation in check_invariants (load gate)"
+  },
+  {
+   "where": "scripts/Defs.gd:area_name_of_uid",
+   "class": "rule",
+   "note": "area name of a plant uid (uid >> 40 vs AREAS ids, fixed const order); hp_left check in check_invariants"
+  },
+  {
+   "where": "scripts/World.gd:chunk_plants",
+   "class": "rule",
+   "note": "plants the generator put in a chunk; _compact's full test and count_cut for compacted chunks"
+  },
+  {
+   "where": "scripts/Areas.gd:capacity",
+   "class": "rule",
+   "note": "capacity of region i (named from Defs, else its group's cap, -1 outside); Areas.build"
+  },
+  {
+   "where": "scripts/Num.gd:from_json_number",
+   "class": "io",
+   "note": "accepts a JSON number only as an exact integer below 2^53 ({ok, v}); SaveStore decode/_int/_stage"
+  },
+  {
+   "where": "scripts/Num.gd:from_s",
+   "class": "io",
+   "note": "strict canonical decimal string -> int64 ({ok, v}); SaveStore _int/_stage"
+  },
+  {
+   "where": "scripts/Robots.gd:rebuild_reservations",
+   "class": "rule",
+   "note": "load path: rebuilds plant/ear reservations from each bot's tgt; SaveStore._stage"
+  },
+  {
+   "where": "scripts/Sim.gd:cap_golden",
+   "class": "rule",
+   "note": "load path, schema 9->10 migration: golden sources capped to catalog ids, talents refunded, surplus ground ears dropped"
+  },
+  {
+   "where": "scripts/Sim.gd:catalog_ids",
+   "class": "rule",
+   "note": "every golden source id in fixed order (plant uids by area id 1..4, then frontier slots); cap_golden"
+  },
+  {
+   "where": "scripts/Hud.gd:HudCanvas._draw",
+   "class": "presentation",
+   "note": "Draw callback of the HUD canvas: calls hud.paint(self). Draws only; no time read, writes no state."
+  },
+  {
+   "where": "scripts/Hud.gd:_notification",
+   "class": "environment",
+   "note": "On app/window focus-out calls cancel_all (stick and owned presses let go). Reacts to focus only."
+  },
+  {
+   "where": "scripts/Hud.gd:_on_resize",
+   "class": "environment",
+   "note": "viewport size_changed handler: reads the visible rect into view_size and re-runs layout()."
+  },
+  {
+   "where": "scripts/Hud.gd:paint",
+   "class": "presentation",
+   "note": "Draws the whole HUD: area, key, golden, wallet, Upgrade, carry, stick ring, gear, modals, notice chip. Reads sim only."
+  },
+  {
+   "where": "scripts/Hud.gd:cancel_all",
+   "class": "environment",
+   "note": "Focus loss / tab hidden / portrait reaction: stick.cancel (move command to 0), clears owned presses, redraws."
+  },
+  {
+   "where": "scripts/Hud.gd:modal_open",
+   "class": "hold",
+   "note": "panel_open or settings_open. Main._held() holds only if UPGRADE_PANEL_PAUSES (false now); Main._command zeroes moves on it.",
+   "hold_reasons": [
+    "modal"
+   ]
+  },
+  {
+   "where": "scripts/Hud.gd:refresh",
+   "class": "wall-guard",
+   "note": "Per frame: clears the notice past its wall deadline; mostly presentation: pulse decay (frame delta), redraw on a signature."
+  },
+  {
+   "where": "scripts/Hud.gd:handle",
+   "class": "hold",
+   "note": "Input router: 750ms synthetic-mouse wall guard; Esc closes confirm/Settings/panel, U toggles panel; touches to _press/_release.",
+   "hold_reasons": [
+    "modal"
+   ]
+  },
+  {
+   "where": "scripts/Loc.gd:t",
+   "class": "presentation",
+   "note": "Display string for a key in the current locale (English fallback), {placeholders} filled. Lazy _ensure()."
+  },
+  {
+   "where": "scripts/Hud.gd:layout",
+   "class": "presentation",
+   "note": "All HUD rects from view size, insets, css scale, localized widths, area HUD config; calls stick.layout; redraw."
+  },
+  {
+   "where": "scripts/Hud.gd:pulse_money",
+   "class": "presentation",
+   "note": "Sets the wallet swell to 1 (Main calls it on sale events); refresh decays it on frame delta. Cosmetic."
+  },
+  {
+   "where": "scripts/Hud.gd:pulse_carry",
+   "class": "presentation",
+   "note": "Sets the carry-chip pulse to 1 (basket full / pickup); refresh decays it on frame delta. Cosmetic."
+  },
+  {
+   "where": "scripts/Hud.gd:reset_view_state",
+   "class": "hold",
+   "note": "Main calls before a reset: closes confirm/Settings/panel (ends the modal), tab 0, clears flashes/pulses/notice, lets go.",
+   "hold_reasons": [
+    "modal"
+   ]
+  },
+  {
+   "where": "scripts/Stick.gd:layout",
+   "class": "rule",
+   "note": "Mostly environment (zone/radius/home from view+insets); rule by tie-break: a held stick is re-aimed, recomputing the vector."
+  },
+  {
+   "where": "scripts/Hud.gd:notify_key",
+   "class": "wall-guard",
+   "note": "Shows a translated notice for `secs` wall seconds via notify(); keeps the key so _on_locale re-translates it."
+  },
+  {
+   "where": "scripts/Hud.gd:_paint_area",
+   "class": "presentation",
+   "note": "Draws the Area Corn panel: title, picked/total counts and progress bar from sim.area_picked/area_total."
+  },
+  {
+   "where": "scripts/Hud.gd:_paint_key",
+   "class": "presentation",
+   "note": "Draws the held-key placeholder under the area panel while sim.has_key; bobs 2px on sin(wall msec)."
+  },
+  {
+   "where": "scripts/Hud.gd:_paint_golden",
+   "class": "presentation",
+   "note": "Draws the products row, then the golden-corn star and count (skipped while the panel is open)."
+  },
+  {
+   "where": "scripts/HudStyle.gd:draw_box",
+   "class": "presentation",
+   "note": "Draws the cached StyleBoxFlat of a kind into a rect."
+  },
+  {
+   "where": "scripts/HudStyle.gd:draw_text",
+   "class": "presentation",
+   "note": "draw_string wrapper: font, size, colour, alignment, width."
+  },
+  {
+   "where": "scripts/Fmt.gd:money",
+   "class": "presentation",
+   "note": "Integer cents to $ text (exact below $1,000 / $10,000 in ko, else K/M/B or 만/억). Display only; Sim never calls it."
+  },
+  {
+   "where": "scripts/Hud.gd:_paint_carry",
+   "class": "presentation",
+   "note": "Draws the carried/capacity chip above the player at carry_at, grown by _pulse, red when full."
+  },
+  {
+   "where": "scripts/Hud.gd:_paint_gear",
+   "class": "presentation",
+   "note": "Draws the settings gear icon (pressed look while Settings is open)."
+  },
+  {
+   "where": "scripts/Hud.gd:_paint_panel",
+   "class": "presentation",
+   "note": "Draws the Upgrade panel: scrim, five tabs, golden count on Talents, close X, then the active tab's cards."
+  },
+  {
+   "where": "scripts/Hud.gd:_paint_settings",
+   "class": "presentation",
+   "note": "Draws Settings: language buttons, sound toggle (reads Audio.muted), Close, the rule and Reset Game."
+  },
+  {
+   "where": "scripts/Hud.gd:_paint_confirm",
+   "class": "presentation",
+   "note": "Draws the reset confirmation: wrapped question, Cancel (default, ringed) and red Reset."
+  },
+  {
+   "where": "scripts/HudStyle.gd:text_width",
+   "class": "presentation",
+   "note": "Width of a string at a font size, for layout."
+  },
+  {
+   "where": "scripts/Stick.gd:cancel",
+   "class": "rule",
+   "note": "Lets go: finger -1, vector zero, ring/knob home. Zeroes the stick command Main._command passes to sim.set_move."
+  },
+  {
+   "where": "scripts/Stick.gd:active",
+   "class": "rule",
+   "note": "finger != -1. Main._command uses it to take the stick vector over the keys for sim.set_move."
+  },
+  {
+   "where": "scripts/Hud.gd:move_vector",
+   "class": "rule",
+   "note": "Stick vector, or zero while a modal is open; Main._command returns it to sim.set_move every tick."
+  },
+  {
+   "where": "scripts/Hud.gd:_redraw",
+   "class": "presentation",
+   "note": "Queues a redraw of the HUD canvas."
+  },
+  {
+   "where": "scripts/Hud.gd:_counts_text",
+   "class": "presentation",
+   "note": "Formats 'picked / total' with commas from sim.area_picked/area_total."
+  },
+  {
+   "where": "scripts/Hud.gd:set_metrics",
+   "class": "environment",
+   "note": "Browser CSS px per view px and safe-area insets (from Main._poll_web); re-lays out when they change."
+  },
+  {
+   "where": "scripts/Hud.gd:_press",
+   "class": "wall-guard",
+   "note": "Assigns a press to a control (_owned); Reset taken only 450ms+ after the confirm opened (wall); else offers it to the stick."
+  },
+  {
+   "where": "scripts/Hud.gd:_release",
+   "class": "hold",
+   "note": "Release on the pressed control: gear/Upgrade/close open-close modals; tabs; emits buy/tool/talent/robot/frontier; wall flash.",
+   "hold_reasons": [
+    "modal"
+   ]
+  },
+  {
+   "where": "scripts/Stick.gd:drag",
+   "class": "rule",
+   "note": "If this index owns the stick, re-aims at pos (updates the move vector)."
+  },
+  {
+   "where": "scripts/Hud.gd:close_confirm",
+   "class": "presentation",
+   "note": "Closes only the reset confirmation (Settings stays, modal_open unchanged), clears presses, plays ui_close, redraws."
+  },
+  {
+   "where": "scripts/Hud.gd:set_settings",
+   "class": "hold",
+   "note": "Opens/closes Settings (never over the panel): settings_open feeds modal_open; lets go of stick/keys; close drops confirm.",
+   "hold_reasons": [
+    "modal"
+   ]
+  },
+  {
+   "where": "scripts/Hud.gd:set_panel",
+   "class": "hold",
+   "note": "Opens/closes the Upgrade panel (never over Settings): panel_open feeds modal_open; cancels stick on open; upgrade_toggled.",
+   "hold_reasons": [
+    "modal"
+   ]
+  },
+  {
+   "where": "scripts/Loc.gd:_ensure",
+   "class": "environment",
+   "note": "Lazy init: on first use resolves the start locale via initial() (env var, saved, system) and installs the Hangul font."
+  },
+  {
+   "where": "scripts/Hud.gd:_hit_pad",
+   "class": "presentation",
+   "note": "Grows a rect to at least MIN_TOUCH_CSS_PX (converted by css_per_px), centred, for hit tests."
+  },
+  {
+   "where": "scripts/Hud.gd:_layout_settings",
+   "class": "presentation",
+   "note": "Lays out Settings rows, buttons, rule and Reset Game with thumb-sized, non-overlapping hits; calls _layout_confirm."
+  },
+  {
+   "where": "scripts/Hud.gd:_tab_w",
+   "class": "presentation",
+   "note": "Tab width: the larger of a design minimum and the localized label width + 16."
+  },
+  {
+   "where": "scripts/Hud.gd:_release_moves",
+   "class": "rule",
+   "note": "Input.action_release on the four move actions, so Main._command's Input.get_vector (keyboard move command) reads zero."
+  },
+  {
+   "where": "scripts/Stick.gd:_aim",
+   "class": "rule",
+   "note": "Finger position to move vector: clamp to radius, 0.12 dead zone rescaled. Its magnitude sets the player's walk speed in Sim."
+  },
+  {
+   "where": "scripts/Stick.gd:_clamp_centre",
+   "class": "rule",
+   "note": "Keeps a floating ring centre inside the zone (the point _aim measures from). Unused while JOYSTICK_MODE is 'fixed'."
+  },
+  {
+   "where": "scripts/Hud.gd:notify",
+   "class": "wall-guard",
+   "note": "Shows a notice line and sets its wall deadline (now + secs) so it stays readable; refresh clears it after."
+  },
+  {
+   "where": "scripts/Hud.gd:_paint_products",
+   "class": "presentation",
+   "note": "Draws popcorn/seasoned counts while the processor is active; red when the bag is at hold_cap."
+  },
+  {
+   "where": "scripts/Hud.gd:_paint_star",
+   "class": "presentation",
+   "note": "Draws a five-point gold star polygon with an outline."
+  },
+  {
+   "where": "scripts/HudStyle.gd:box",
+   "class": "presentation",
+   "note": "Builds and caches one StyleBoxFlat per kind (panel, button, off, chip, danger)."
+  },
+  {
+   "where": "scripts/Fmt.gd:_units",
+   "class": "presentation",
+   "note": "Unit table: explicit lang, else Loc.is_ko() -> Korean myriads (만/억/조/경), else K/M/B/T/Qa."
+  },
+  {
+   "where": "scripts/Fmt.gd:commas",
+   "class": "presentation",
+   "note": "Integer to a comma-grouped string, sign kept."
+  },
+  {
+   "where": "scripts/Hud.gd:carry_visible",
+   "class": "presentation",
+   "note": "True when sim.carried > 0: whether the carry chip is drawn."
+  },
+  {
+   "where": "scripts/Hud.gd:_paint_card",
+   "class": "presentation",
+   "note": "Draws an upgrade card: name, level, now>next stat, price, pips; grows for 450ms after a buy tap (wall-msec flash)."
+  },
+  {
+   "where": "scripts/Hud.gd:_paint_tool_heads",
+   "class": "presentation",
+   "note": "Draws the harvest/collect column heads and the active-tools card from sim.equipped and sim.stat."
+  },
+  {
+   "where": "scripts/Hud.gd:_paint_tool",
+   "class": "presentation",
+   "note": "Draws a tool card: icon, name, pattern, mods, price/OWNED/EQUIPPED; 450ms wall-msec flash after a tap."
+  },
+  {
+   "where": "scripts/Hud.gd:_paint_tree_extras",
+   "class": "presentation",
+   "note": "Draws talent prerequisite links, the golden found/unspent/spent footer and the Respec button."
+  },
+  {
+   "where": "scripts/Hud.gd:_paint_talent",
+   "class": "presentation",
+   "note": "Draws a talent card (learned/available/locked, cost, two text lines); 450ms wall-msec flash after a tap."
+  },
+  {
+   "where": "scripts/Hud.gd:_paint_robot",
+   "class": "presentation",
+   "note": "Draws a robot hire/upgrade card (count, level, price, affordable outline); 450ms wall-msec flash after a tap."
+  },
+  {
+   "where": "scripts/Hud.gd:_paint_world",
+   "class": "presentation",
+   "note": "World tab: 10^12 progress, crew/fleet cards (450ms wall flash), rate, draft ETA, regions, pipeline bars."
+  },
+  {
+   "where": "scripts/Loc.gd:is_ko",
+   "class": "presentation",
+   "note": "True when the current locale is Korean (lazy _ensure); used for drawing and Fmt units."
+  },
+  {
+   "where": "scripts/Hud.gd:_audio_node",
+   "class": "presentation",
+   "note": "Finds /root/Audio when inside the tree (UI sounds, the mute toggle and its label)."
+  },
+  {
+   "where": "scripts/Hud.gd:rects",
+   "class": "presentation",
+   "note": "Read-only normalized HUD rects and UI flags for the browser tests (Main.snapshot). Writes nothing."
+  },
+  {
+   "where": "scripts/Stick.gd:press",
+   "class": "rule",
+   "note": "A free stick takes a press inside its zone: owns the finger, centres the ring (fixed: home), aims: starts the move command."
+  },
+  {
+   "where": "scripts/Hud.gd:_release_settings",
+   "class": "hold",
+   "note": "Close/outside closes Settings (ends modal); en/ko -> Loc.set_locale (saved); sound -> Audio.set_muted; Reset -> open_confirm.",
+   "hold_reasons": [
+    "modal"
+   ]
+  },
+  {
+   "where": "scripts/Hud.gd:_release_confirm",
+   "class": "hold",
+   "note": "Cancel closes the confirm; Reset (still open) closes Settings and emits reset_confirmed, its sole emitter (Main resets).",
+   "hold_reasons": [
+    "modal"
+   ]
+  },
+  {
+   "where": "scripts/Hud.gd:_sfx",
+   "class": "presentation",
+   "note": "Plays a named UI sound through the Audio node (feedback only)."
+  },
+  {
+   "where": "scripts/Stick.gd:release",
+   "class": "rule",
+   "note": "If this finger owns the stick, cancel(): the move command goes to zero."
+  },
+  {
+   "where": "scripts/Loc.gd:initial",
+   "class": "environment",
+   "note": "Start locale: QC_LOCALE env override, else saved ui/locale (Settings.read, io), else the browser/OS language tag."
+  },
+  {
+   "where": "scripts/Loc.gd:install_font",
+   "class": "presentation",
+   "note": "Once: loads the bundled Noto Sans KR subset and appends it as a fallback of the default font (Hangul drawing)."
+  },
+  {
+   "where": "scripts/Hud.gd:r_set_done_hit_bottom",
+   "class": "presentation",
+   "note": "Bottom y of the Settings Close row (c3 + hh/2), used to place the rule above Reset Game."
+  },
+  {
+   "where": "scripts/Hud.gd:_layout_confirm",
+   "class": "presentation",
+   "note": "Lays out the confirmation: wrapped question height, Cancel left and Reset right, padded hit rects."
+  },
+  {
+   "where": "scripts/Loc.gd:name_of",
+   "class": "presentation",
+   "note": "Localized name for prefix.id when the key exists, else the fallback or the id itself."
+  },
+  {
+   "where": "scripts/Hud.gd:_stat_text",
+   "class": "presentation",
+   "note": "An upgrade's Stats.text with '/s' replaced by the localized per-second unit."
+  },
+  {
+   "where": "scripts/Hud.gd:_tool_name",
+   "class": "presentation",
+   "note": "Localized tool name, or the bare-hand label for an empty tool."
+  },
+  {
+   "where": "scripts/Hud.gd:_icon_of",
+   "class": "io",
+   "note": "Lazy one-time load of the res:// tool-icon atlas and its JSON manifest (FileAccess) into rects; used for drawing only."
+  },
+  {
+   "where": "scripts/Hud.gd:_tool_text",
+   "class": "presentation",
+   "note": "Builds a tool's reach/speed/amount/damage text from its mods for the card."
+  },
+  {
+   "where": "scripts/Fmt.gd:compact",
+   "class": "presentation",
+   "note": "Count with K/M/B or 만/억 suffix (exact with commas under 10,000). Display only."
+  },
+  {
+   "where": "scripts/Loc.gd:set_locale",
+   "class": "environment",
+   "note": "Changes the language: saves it via Settings.write (io) unless persist=false; emits changed so views re-layout."
+  },
+  {
+   "where": "scripts/Hud.gd:open_confirm",
+   "class": "wall-guard",
+   "note": "Opens the reset confirm over Settings, lets go of presses/stick/keys, stamps the wall time its 450ms arming counts from."
+  },
+  {
+   "where": "scripts/Loc.gd:from_tag",
+   "class": "environment",
+   "note": "Maps a browser/OS language tag to 'ko' (ko*) or 'en'."
+  },
+  {
+   "where": "scripts/Hud.gd:_ready",
+   "class": "environment",
+   "note": "Builds the HUD canvas, subscribes to locale changes and viewport size_changed, lays out, shows the stick."
+  },
+  {
+   "where": "scripts/Loc.gd:connect_changed",
+   "class": "environment",
+   "note": "Connects a callable to the locale-changed bus signal."
+  },
+  {
+   "where": "scripts/ArtCheck.gd:_process",
+   "class": "presentation",
+   "note": "Dev art check: queue_redraw() every engine frame; the picture has no time input, so it redraws the same image."
+  },
+  {
+   "where": "scripts/ArtCheck.gd:_draw",
+   "class": "presentation",
+   "note": "Dev art check: shimmer scene (one sprite at cfg phase/scale on flat colour) or the composed farm corner. No clock."
+  },
+  {
+   "where": "scripts/ArtCheck.gd:_sprite",
+   "class": "presentation",
+   "note": "Draws one manifest sprite anchored at a point and scale from ArtCheck's own atlas copy."
+  },
+  {
+   "where": "scripts/ArtCheck.gd:_compose",
+   "class": "presentation",
+   "note": "Draws a fixed farm corner: ground tiles, corn jittered by the seeded RNG from _ready, props, hero; y-sorted. Static."
+  },
+  {
+   "where": "scripts/ArtCheck.gd:_axes",
+   "class": "presentation",
+   "note": "Projection axes from the manifest camera yaw/elevation at a scale (ArtCheck's private copy of Iso)."
+  },
+  {
+   "where": "scripts/ArtCheck.gd:apply",
+   "class": "presentation",
+   "note": "Takes the dev bridge's scene config, sets nearest/mipmap texture filter, requests a redraw."
+  },
+  {
+   "where": "scripts/Debug.gd:Overlay._draw",
+   "class": "presentation",
+   "note": "F4 overlay node's draw: delegates to Debug.paint_overlay(self)."
+  },
+  {
+   "where": "scripts/Debug.gd:_on_head_input",
+   "class": "presentation",
+   "note": "Drags the debug panel by its title (mouse/touch press + motion); moves only the panel box."
+  },
+  {
+   "where": "scripts/Debug.gd:_toggle_fold",
+   "class": "presentation",
+   "note": "Fold button: hides/shows the panel text and shrinks the box."
+  },
+  {
+   "where": "scripts/Debug.gd:paint_overlay",
+   "class": "presentation",
+   "note": "Draws bounds, walkable limit, unit grid, collision ellipse, nearby plants/drops from Sim reads (plants_near fills chunk cache)."
+  },
+  {
+   "where": "scripts/Debug.gd:frame",
+   "class": "presentation",
+   "note": "Trace row per frame (wall usec, frame ms, ticks, alpha, positions, frames_drawn); sets window.__qc_frame. Telemetry only."
+  },
+  {
+   "where": "scripts/Debug.gd:tick_ui",
+   "class": "presentation",
+   "note": "With the panel open, every 0.2 s of frame delta rebuilds the panel text from block(). Display only."
+  },
+  {
+   "where": "scripts/Debug.gd:toggle_panel",
+   "class": "presentation",
+   "note": "F3: flips the panel via set_panel (opening turns telemetry and the trace on)."
+  },
+  {
+   "where": "scripts/Debug.gd:toggle_overlay",
+   "class": "presentation",
+   "note": "F4: shows/hides the world overlay; turns telemetry on."
+  },
+  {
+   "where": "scripts/Debug.gd:covers",
+   "class": "presentation",
+   "note": "Hit-test: is a point on the open panel. Main drops such a press so it never starts the stick. No Sim write."
+  },
+  {
+   "where": "scripts/Debug.gd:block",
+   "class": "presentation",
+   "note": "Telemetry snapshot of Sim/view/HUD/Main. Writes only caches: Sim.invariants_cached(), World chunk LRU; proc read guarded."
+  },
+  {
+   "where": "scripts/Debug.gd:note",
+   "class": "presentation",
+   "note": "Appends an event (wall ms + sim tick) to the 64-entry debug log when telemetry is on. Nothing in the game reads it."
+  },
+  {
+   "where": "scripts/Debug.gd:_ellipse",
+   "class": "presentation",
+   "note": "Draws a ground circle as a projected ellipse polyline on the overlay (Iso.to_world + view._to_view)."
+  },
+  {
+   "where": "scripts/Debug.gd:set_panel",
+   "class": "presentation",
+   "note": "Shows/hides the panel; opening it turns telemetry and the frame trace on."
+  },
+  {
+   "where": "scripts/Debug.gd:export_json",
+   "class": "presentation",
+   "note": "Serialises trace + block() snapshot + viewport to a JSON string (Main does the F6 file write/download)."
+  },
+  {
+   "where": "scripts/Debug.gd:_v",
+   "class": "presentation",
+   "note": "Vector2 -> [x, y] rounded to 1e-4 for telemetry."
+  },
+  {
+   "where": "scripts/Debug.gd:_upgrades_block",
+   "class": "presentation",
+   "note": "Telemetry rows per upgrade: level, value, next cost, can_buy (pure Sim queries)."
+  },
+  {
+   "where": "scripts/Debug.gd:_robots_block",
+   "class": "presentation",
+   "note": "Telemetry: up to 24 robots, depots read directly (no depot_of), hire costs, levels, stats copies."
+  },
+  {
+   "where": "scripts/Debug.gd:_frontier_block",
+   "class": "presentation",
+   "note": "Telemetry of the Frontier: counts, uncached rates()/crew_rates(), ETA, costs, as strings. Pure reads."
+  },
+  {
+   "where": "scripts/Debug.gd:_nearby_golden",
+   "class": "presentation",
+   "note": "Telemetry: up to 4 standing golden plants within 12 units (World.plants_near; chunk cache only)."
+  },
+  {
+   "where": "scripts/Debug.gd:_tree_block",
+   "class": "presentation",
+   "note": "Telemetry per talent: cost, learned, can_learn, missing requirements (pure Sim queries)."
+  },
+  {
+   "where": "scripts/Debug.gd:_area_sources",
+   "class": "presentation",
+   "note": "Telemetry: the area's golden source plants (uid, pos, cut) from AreaGen + World.is_cut."
+  },
+  {
+   "where": "scripts/Debug.gd:_last_item",
+   "class": "presentation",
+   "note": "Telemetry: the last ear/plant of the area once <=12 remain (Sim.remaining/last_item, read-only)."
+  },
+  {
+   "where": "scripts/Debug.gd:_build_panel",
+   "class": "presentation",
+   "note": "Builds the panel controls: box, draggable title, fold button, text label."
+  },
+  {
+   "where": "scripts/FxLayer.gd:WobbleNode._draw",
+   "class": "presentation",
+   "note": "Draws a pooled swaying plant at the angle/squash in its meta (angle set by update from dt progress)."
+  },
+  {
+   "where": "scripts/FxLayer.gd:_draw",
+   "class": "presentation",
+   "note": "Draws machine, robots, hint ring, bounces, shots, pulls, pops, flights, rings, key, popups; reaches 2 lazy Sim writes."
+  },
+  {
+   "where": "scripts/FxLayer.gd:_draw_machine",
+   "class": "rule",
+   "note": "Draws gauges/kernels/sparks/blink on _mach_t (dt). FLAG: sim.processor_of() CREATES Sim.proc[area] if absent (saved)."
+  },
+  {
+   "where": "scripts/FxLayer.gd:_draw_automation",
+   "class": "rule",
+   "note": "Draws depot + robots (lerp by robot_alpha, bob on _mach_t). FLAG: robots.depot_of() CREATES Robots.depot[area] (saved)."
+  },
+  {
+   "where": "scripts/FxLayer.gd:_shadow",
+   "class": "presentation",
+   "note": "Draws a flat elliptical shadow polygon."
+  },
+  {
+   "where": "scripts/FxLayer.gd:_draw_shot",
+   "class": "presentation",
+   "note": "Draws one harvest-tool shape (boomerang, back, burst, line, strike, wave) at its dt progress u."
+  },
+  {
+   "where": "scripts/FxLayer.gd:_sprite_scaled",
+   "class": "presentation",
+   "note": "Draws an atlas sprite at a point with uniform scale and modulate."
+  },
+  {
+   "where": "scripts/FxLayer.gd:_draw_key",
+   "class": "presentation",
+   "note": "Draws the placeholder key's pop -> hover -> absorb into the basket at progress t."
+  },
+  {
+   "where": "scripts/FxLayer.gd:update",
+   "class": "presentation",
+   "note": "dt advances effects/_mach_t/_hint_t; read-only sim.hint() polled every 6th view.frame_no (the tick under Studio's clock); landed -> pulse."
+  },
+  {
+   "where": "scripts/FxLayer.gd:handle",
+   "class": "presentation",
+   "note": "Maps one Sim event to effects (wobble, pop, bounce, popups, flights, shots, rings, key). Reads sim/view; no Sim write."
+  },
+  {
+   "where": "scripts/FxLayer.gd:clear",
+   "class": "presentation",
+   "note": "Area entry: ends every wobble (un-suppresses plants), empties all effect lists, clears the hint."
+  },
+  {
+   "where": "scripts/FxLayer.gd:alive",
+   "class": "presentation",
+   "note": "Count of live effects (Main publishes it as telemetry)."
+  },
+  {
+   "where": "scripts/FxLayer.gd:_ground_ring",
+   "class": "presentation",
+   "note": "Draws a projected ground circle (fill, dark edge, outline) for burst/wave/strike footprints."
+  },
+  {
+   "where": "scripts/FxLayer.gd:_end_wobble",
+   "class": "presentation",
+   "note": "Un-suppresses the plant in its band (view state) and hides the pooled wobble node."
+  },
+  {
+   "where": "scripts/FxLayer.gd:_wobble",
+   "class": "presentation",
+   "note": "Starts/restarts a plant sway: pooled node, suppresses the plant in its band (view state); budgeted."
+  },
+  {
+   "where": "scripts/FxLayer.gd:_pop",
+   "class": "presentation",
+   "note": "Queues the short cut-plant pop sprite (max 6); counts drops in fx stats."
+  },
+  {
+   "where": "scripts/FxLayer.gd:_bounce",
+   "class": "presentation",
+   "note": "Queues an ear landing bounce; past the budget reveals the ground ear at once (view.reveal_ear)."
+  },
+  {
+   "where": "scripts/FxLayer.gd:_popup",
+   "class": "presentation",
+   "note": "Queues a +N/text popup, merging into a young same-kind one nearby; budgeted, counted in stats."
+  },
+  {
+   "where": "scripts/FxLayer.gd:_pull",
+   "class": "presentation",
+   "note": "Queues a rake/vacuum pull effect (max 6)."
+  },
+  {
+   "where": "scripts/FxLayer.gd:_flight",
+   "class": "presentation",
+   "note": "Queues an item flight to the basket or a target, with optional delay; budgeted."
+  },
+  {
+   "where": "scripts/FxLayer.gd:_shot",
+   "class": "presentation",
+   "note": "Queues a harvest-tool shape from world positions (max 4 alive); plants were already cut by the Sim."
+  },
+  {
+   "where": "scripts/FxLayer.gd:_gate",
+   "class": "presentation",
+   "note": "Queues an expanding gate/area-cleared ring (max 2)."
+  },
+  {
+   "where": "scripts/FxLayer.gd:_key",
+   "class": "presentation",
+   "note": "Queues the key's pop-hover-absorb (one at a time)."
+  },
+  {
+   "where": "scripts/FxLayer.gd:_take_node",
+   "class": "presentation",
+   "note": "Returns a hidden pooled WobbleNode or creates one under the view."
+  },
+  {
+   "where": "scripts/WorldView.gd:BandNode._draw",
+   "class": "presentation",
+   "note": "Draws a band's ground ears (golden star offset from view.clock_msec at redraw: the tick under Studio's clock), then plants, props, fences."
+  },
+  {
+   "where": "scripts/WorldView.gd:GroundNode._draw",
+   "class": "presentation",
+   "note": "Draws the retained ground tiles, one transform per tile."
+  },
+  {
+   "where": "scripts/WorldView.gd:ActorNode._draw",
+   "class": "presentation",
+   "note": "Draws player/ghost: shadow, sprite, or the reach lean pivoting at the chest pocket; requests the hand redraw."
+  },
+  {
+   "where": "scripts/WorldView.gd:HandNode._draw",
+   "class": "presentation",
+   "note": "Draws the reaching arm and equipped harvest tool (reads sim.equipped/stat); the bomb's fuse flickers on view.clock_msec."
+  },
+  {
+   "where": "scripts/WorldView.gd:player_view",
+   "class": "presentation",
+   "note": "The player's rendered feet in view space (FX anchor)."
+  },
+  {
+   "where": "scripts/WorldView.gd:update",
+   "class": "presentation",
+   "note": "Per frame: render_pos = sim.render_pos(alpha), camera follow (dt), chunk window, rebuild, bands, player, fx.update."
+  },
+  {
+   "where": "scripts/WorldView.gd:player_screen",
+   "class": "presentation",
+   "note": "Feet on screen (camera offset + player node): HUD placement and telemetry."
+  },
+  {
+   "where": "scripts/WorldView.gd:enter_area",
+   "class": "presentation",
+   "note": "Re-bases the view on an area: clears caches/bands/fx, re-syncs ears, snaps the camera. No Sim write."
+  },
+  {
+   "where": "scripts/WorldView.gd:_to_view",
+   "class": "presentation",
+   "note": "World -> view-space projection relative to the view origin (Iso.to_screen)."
+  },
+  {
+   "where": "scripts/WorldView.gd:on_event",
+   "class": "presentation",
+   "note": "Answers Sim events in the view: static cache bust, starts the 0.45 s reach (dt), chunk redraw, ear add/remove."
+  },
+  {
+   "where": "scripts/WorldView.gd:reveal_ear",
+   "class": "presentation",
+   "note": "Shows a ground ear once its bounce ends; redraws its band."
+  },
+  {
+   "where": "scripts/WorldView.gd:_camera_bounds",
+   "class": "presentation",
+   "note": "View-space box of an area's bounds for the camera clamp."
+  },
+  {
+   "where": "scripts/WorldView.gd:_chunk_view_rect",
+   "class": "presentation",
+   "note": "Cached view-space rect of a chunk (plus tall-sprite margin) for culling."
+  },
+  {
+   "where": "scripts/WorldView.gd:_rebuild",
+   "class": "presentation",
+   "note": "Re-bands visible chunks + static items into the pending queue, rebuilds ground; times itself (wall usec) for telemetry."
+  },
+  {
+   "where": "scripts/WorldView.gd:_apply_pending",
+   "class": "presentation",
+   "note": "Applies up to 40 queued band updates per frame."
+  },
+  {
+   "where": "scripts/WorldView.gd:_update_player",
+   "class": "presentation",
+   "note": "Player pose: gait from rendered travel, move hold/swing/turn blend on dt, idle cycle on _time, facing, occlusion ghost."
+  },
+  {
+   "where": "scripts/WorldView.gd:player_flip",
+   "class": "presentation",
+   "note": "Whether the player sprite is mirrored (telemetry)."
+  },
+  {
+   "where": "scripts/WorldView.gd:chest_screen",
+   "class": "presentation",
+   "note": "Screen point of the registered chest pocket (Step 19 telemetry)."
+  },
+  {
+   "where": "scripts/WorldView.gd:_area_centre",
+   "class": "presentation",
+   "note": "Centre of an area's world bounds (the view origin)."
+  },
+  {
+   "where": "scripts/WorldView.gd:sync_ears",
+   "class": "presentation",
+   "note": "Rebuilds the ground-ear draw lists from sim.drops/golden_drops (read only)."
+  },
+  {
+   "where": "scripts/WorldView.gd:on_plant_cut",
+   "class": "presentation",
+   "note": "Invalidates a hit/cut plant's chunk draw list and forces a re-band."
+  },
+  {
+   "where": "scripts/WorldView.gd:add_ear",
+   "class": "presentation",
+   "note": "Adds a ground ear (gold-tinted if golden) to its band list; hidden while it bounces."
+  },
+  {
+   "where": "scripts/WorldView.gd:remove_ear",
+   "class": "presentation",
+   "note": "Removes a picked-up ear from its band list and redraws the band."
+  },
+  {
+   "where": "scripts/WorldView.gd:set_suppressed",
+   "class": "presentation",
+   "note": "Marks a plant as drawn elsewhere (a wobble) and redraws its band."
+  },
+  {
+   "where": "scripts/WorldView.gd:_chunk_bands",
+   "class": "presentation",
+   "note": "Builds/caches a chunk's draw items by band; calls World.chunk() (lazy, non-authoritative chunk cache/LRU)."
+  },
+  {
+   "where": "scripts/WorldView.gd:_static_bands",
+   "class": "presentation",
+   "note": "Builds/caches props, sell pad, processor body, travel pads and fence items by band per area."
+  },
+  {
+   "where": "scripts/WorldView.gd:_tile_window",
+   "class": "presentation",
+   "note": "Ground tile index window covering a world box."
+  },
+  {
+   "where": "scripts/WorldView.gd:_build_ground",
+   "class": "presentation",
+   "note": "Builds the soil/path/grass tile list for the window and hands it to GroundNode."
+  },
+  {
+   "where": "scripts/WorldView.gd:_band",
+   "class": "presentation",
+   "note": "Gets or creates the BandNode of a band index (z = band; its view is this WorldView, for the clock)."
+  },
+  {
+   "where": "scripts/WorldView.gd:BandNode.set_parts",
+   "class": "presentation",
+   "note": "Sets a band's item lists and signature; requests a redraw."
+  },
+  {
+   "where": "scripts/WorldView.gd:_band_of",
+   "class": "presentation",
+   "note": "Band index (z sort) of a view-space y."
+  },
+  {
+   "where": "scripts/WorldView.gd:ActorNode.set_pose",
+   "class": "presentation",
+   "note": "Sets reach amount/direction; redraws actor and hand when they change."
+  },
+  {
+   "where": "scripts/WorldView.gd:ActorNode.set_frame",
+   "class": "presentation",
+   "note": "Sets sprite frame, flip and visual offset; redraws when changed."
+  },
+  {
+   "where": "scripts/WorldView.gd:gate_info",
+   "class": "presentation",
+   "note": "Gate edge/rect and locked state (sim.gate_locked, pure) for the open-gate drawing and telemetry."
+  },
+  {
+   "where": "scripts/WorldView.gd:_ears_of",
+   "class": "presentation",
+   "note": "Gets or creates a band's ear list (view-owned)."
+  },
+  {
+   "where": "scripts/WorldView.gd:_plant_sprite",
+   "class": "presentation",
+   "note": "Picks the idle or hit-damaged corn sprite from sim.hp_left (read)."
+  },
+  {
+   "where": "scripts/WorldView.gd:_sell_pad",
+   "class": "presentation",
+   "note": "Adds the sell pad rings (polygons) to the static band items."
+  },
+  {
+   "where": "scripts/WorldView.gd:_processor_body",
+   "class": "presentation",
+   "note": "Adds the popcorn machine body/seasoner/arrows by sim.processor_active/seasoning_on (pure, no processor_of)."
+  },
+  {
+   "where": "scripts/WorldView.gd:_travel_pads",
+   "class": "presentation",
+   "note": "Adds travel pad rings, arrows or padlocks and reward badges by sim.pad_open (pure)."
+  },
+  {
+   "where": "scripts/WorldView.gd:_fence",
+   "class": "presentation",
+   "note": "Adds plank/post line items along an enclosed area's boundary; gate segments go to _gate."
+  },
+  {
+   "where": "scripts/WorldView.gd:GroundNode.set_tiles",
+   "class": "presentation",
+   "note": "Stores the ground tile list and texture; requests a redraw."
+  },
+  {
+   "where": "scripts/WorldView.gd:_box",
+   "class": "presentation",
+   "note": "Adds a three-face placeholder box (polygons) to the static items."
+  },
+  {
+   "where": "scripts/WorldView.gd:_reward_badge",
+   "class": "presentation",
+   "note": "Adds a reward-kind icon over a travel pad."
+  },
+  {
+   "where": "scripts/WorldView.gd:_in_gate",
+   "class": "presentation",
+   "note": "Whether a boundary point along an edge belongs to the area's gate (fence drawing only; collision is World's)."
+  },
+  {
+   "where": "scripts/WorldView.gd:_gate",
+   "class": "presentation",
+   "note": "Adds the locked gate's doors, braces, padlock and LOCKED label; an open gate goes to _gate_open."
+  },
+  {
+   "where": "scripts/WorldView.gd:_gate_open",
+   "class": "presentation",
+   "note": "Adds the opened gate: path, swung door leaves, hinges."
+  },
+  {
+   "where": "scripts/Atlas.gd:draw",
+   "class": "presentation",
+   "note": "Draws an atlas sprite anchored at a point, with optional flip and modulate."
+  },
+  {
+   "where": "scripts/Atlas.gd:has",
+   "class": "presentation",
+   "note": "Whether the manifest has a sprite (views pick pack art or a primitive fallback)."
+  },
+  {
+   "where": "scripts/Atlas.gd:chest_point",
+   "class": "presentation",
+   "note": "Where a frame's chest pocket is drawn for a position, flip and offset."
+  },
+  {
+   "where": "scripts/Atlas.gd:dst",
+   "class": "presentation",
+   "note": "Destination rect putting the sprite's anchor on a point (negative-width rect when flipped)."
+  },
+  {
+   "where": "scripts/Atlas.gd:src",
+   "class": "presentation",
+   "note": "Source rect of a sprite in its atlas."
+  },
+  {
+   "where": "scripts/Atlas.gd:texture",
+   "class": "presentation",
+   "note": "The atlas texture holding a sprite."
+  },
+  {
+   "where": "scripts/Atlas.gd:chest_offset",
+   "class": "presentation",
+   "note": "Sprite-only shift registering a frame's chest pocket to the canonical one (mirrored with flip)."
+  },
+  {
+   "where": "scripts/Atlas.gd:content_rect",
+   "class": "presentation",
+   "note": "Rect of a sprite's drawn pixels at a point (the ghost occlusion test)."
+  },
+  {
+   "where": "scripts/Atlas.gd:screen_rect",
+   "class": "presentation",
+   "note": "Rect of a sprite's cell at a point (the occlusion test)."
+  },
+  {
+   "where": "scripts/Anim.gd:bounce_height",
+   "class": "presentation",
+   "note": "Pure curve: height of a dropped ball with 3 decaying bounces at progress t (ear landing)."
+  },
+  {
+   "where": "scripts/Anim.gd:ease_out_cubic",
+   "class": "presentation",
+   "note": "Pure easing 1-(1-t)^3 (fx, reach pose, Main fade)."
+  },
+  {
+   "where": "scripts/Anim.gd:envelope",
+   "class": "presentation",
+   "note": "Pure fade envelope: in over fade_in, out over fade_out."
+  },
+  {
+   "where": "scripts/Anim.gd:ease_in_out",
+   "class": "presentation",
+   "note": "Pure smoothstep easing (flights, reach pull-back, shots)."
+  },
+  {
+   "where": "scripts/Anim.gd:arc",
+   "class": "presentation",
+   "note": "Pure quadratic arc point from a to b lifted by `lift` (flights, boomerang)."
+  },
+  {
+   "where": "scripts/Anim.gd:ease_out_back",
+   "class": "presentation",
+   "note": "Pure overshooting ease (popup pop-in, key rise)."
+  },
+  {
+   "where": "scripts/Anim.gd:clamp01",
+   "class": "presentation",
+   "note": "Clamp to 0..1 (used by the curves)."
+  },
+  {
+   "where": "scripts/Anim.gd:ease_in_cubic",
+   "class": "presentation",
+   "note": "Pure easing t^3 (key absorb)."
+  },
+  {
+   "where": "scripts/Anim.gd:wobble",
+   "class": "presentation",
+   "note": "Pure decaying sway sin(2.5*TAU*t)*(1-t)^1.6 (plant wobble angle)."
+  },
+  {
+   "where": "scripts/Iso.gd:load_spec",
+   "class": "rule",
+   "note": "Reads camera axes from the art manifest (file io, once). Sim.step's move uses them via to_world, so rule over io."
+  },
+  {
+   "where": "scripts/Iso.gd:to_world",
+   "class": "rule",
+   "note": "Screen->world inverse. Sim.step (Sim.gd:137) turns the stick's screen step into the world step with it; Debug too."
+  },
+  {
+   "where": "scripts/Iso.gd:world_aabb",
+   "class": "presentation",
+   "note": "World AABB of a screen rect (view chunk culling)."
+  },
+  {
+   "where": "scripts/Iso.gd:to_screen",
+   "class": "presentation",
+   "note": "World -> screen projection (views only)."
+  },
+  {
+   "where": "scripts/CameraRig.gd:follow",
+   "class": "presentation",
+   "note": "Eases the camera centre to the target by 1-exp(-7*dt), clamped to the area. Frame dt."
+  },
+  {
+   "where": "scripts/CameraRig.gd:snap",
+   "class": "presentation",
+   "note": "Puts the camera on the target at once, clamped (area entry)."
+  },
+  {
+   "where": "scripts/CameraRig.gd:clamp_to",
+   "class": "presentation",
+   "note": "Clamps a camera centre so the view stays inside the area, or centres it when the area is smaller."
   }
  ],
  "projection": {
@@ -606,14 +3267,14 @@
   ]
  },
  "persistence": {
-  "note": "Step 27: the player's save and settings live in the game's user folder; in a Studio session that folder is the session's own (an isolated copy). load_save and reset write only there.",
+  "note": "the player's save and settings live in the game's user folder; in a Studio session that folder is the session's own (an isolated copy). load_save and reset write only there. Autosave cadence (CLOCK_CONTRACT §8): game time under Studio's clock — Main._process sums the frame delta, one quantum per tick frame, so a save every AUTOSAVE_SECONDS x 30 ticks, and at once on an area change, a cleared area, a key or an opened gate; engine frame time in the game as shipped.",
   "gameplay_saves": [
    "user://quadrillion_corn_save.json"
   ],
   "preferences": [
    "user://quadrillion_corn_settings.cfg"
   ],
-  "qa_checkpoints": "not yet: Step 28"
+  "qa_checkpoints": "not yet (Step 28 part 2): see capabilities.snapshot"
  },
  "content": {
   "files": {

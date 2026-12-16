@@ -8,6 +8,9 @@ extends SceneTree
 ##   AB_FRAMES=1800 AB_SCRIPT=walk AB_PNG=/abs/out.png [AB_ADAPTER=/abs/adapter.gd] QC_NO_SAVE=1 XDG_DATA_HOME=<scratch> \
 ##   xvfb-run -a -s "-screen 0 1280x720x24" godot --audio-driver Dummy --resolution 1280x720 --fixed-fps 30 \
 ##     --path <copy> --script /abs/ab_1x.gd
+## AB_SEAM=1 (with AB_ADAPTER, Step 28) runs the walk through Studio's clock seam instead of the pin: the adapter attaches in
+## step mode, the physics rate is the quantum's (30, as Studio's runner sets it), and Main._physics_process runs one tick per
+## physics step; the pin node only feeds the inputs and reads. Its persisted state must equal the pinned production run's.
 ## AB_PERF_SECONDS=<s> instead runs the game unpinned, at its own realtime clock (as a Studio session does, without --fixed-fps),
 ## and prints `AB perf frames=… ticks=… dropped=… wall_ms=… median_ms=… p95_ms=…` from the game's own counters.
 ## Output lines: `AB check <frame> tick=<n> money=<cents> sha256=<hex>`, `AB slips <n>` (frames where the pin did not hold:
@@ -41,6 +44,7 @@ class Pin extends Node:
 	var perf_f0: int = 0
 	var perf_k0: int = 0
 	var perf_d0: int = 0
+	var seam: bool = false
 
 	func _process(_d: float) -> void:
 		if done or main == null or main.get("sim") == null:
@@ -49,8 +53,8 @@ class Pin extends Node:
 			# exactly as the Studio runner attaches it (sdk/godot/studio/runner.gd): in the first frame with the scene ready,
 			# the adapter's attach() on the game's main scene
 			adapter = (load(adapter_path) as GDScript).new()
-			adapter.attach(main, {})
-			print("AB adapter attached %s (telemetry %s)" % [adapter_path, str(main.dbg.telemetry)])
+			adapter.attach(main, {"mode": "step"} if seam else {})
+			print("AB adapter attached %s (telemetry %s, studio clock %s, physics rate %d)" % [adapter_path, str(main.dbg.telemetry), str(main.get("studio_clock")), Engine.physics_ticks_per_second])
 		if adapter != null:
 			# every read function, every frame, as a Studio session calls them (review: the A/B never exercised the
 			# reads). They must leave the run identical to the plain one
@@ -69,8 +73,9 @@ class Pin extends Node:
 		if frame >= frames:
 			# the last frame: no tick (the accumulator is emptied), Main draws the state of `frames` ticks, then the frame is saved
 			done = true
-			main._acc = 0.0
-			main._last_usec = Time.get_ticks_usec()
+			if not seam:
+				main._acc = 0.0
+				main._last_usec = Time.get_ticks_usec()
 			for a in ["move_left", "move_right", "move_up", "move_down"]:
 				Input.action_release(a)
 			RenderingServer.frame_post_draw.connect(_save, CONNECT_ONE_SHOT)
@@ -84,9 +89,10 @@ class Pin extends Node:
 				Input.action_press(a)
 			else:
 				Input.action_release(a)
-		# one tick: Main reads (now - _last_usec) into _acc and steps while _acc >= TICK
-		main._acc = 0.0
-		main._last_usec = Time.get_ticks_usec() - tick_usec - 20
+		# one tick: Main reads (now - _last_usec) into _acc and steps while _acc >= TICK (the seam: the next physics step ticks)
+		if not seam:
+			main._acc = 0.0
+			main._last_usec = Time.get_ticks_usec() - tick_usec - 20
 		frame += 1
 
 	func _perf() -> void:
@@ -133,7 +139,11 @@ func _initialize() -> void:
 	pin.checks = [300, 900, pin.frames]
 	pin.png = OS.get_environment("AB_PNG")
 	pin.save_store = load("res://scripts/SaveStore.gd") as Script
-	pin.tick_usec = int(round(float((load("res://scripts/Defs.gd") as Script).get_script_constant_map()["TICK"]) * 1_000_000.0))
+	var tick: float = float((load("res://scripts/Defs.gd") as Script).get_script_constant_map()["TICK"])
+	pin.tick_usec = int(round(tick * 1_000_000.0))
+	pin.seam = OS.get_environment("AB_SEAM") == "1"
+	if pin.seam:
+		Engine.physics_ticks_per_second = int(round(1.0 / tick))     # as Studio's runner does under --fixed-fps 30
 	root.add_child(pin)
 	root.add_child(main)
 	pin.main = main

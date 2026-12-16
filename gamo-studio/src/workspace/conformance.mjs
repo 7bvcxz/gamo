@@ -23,7 +23,7 @@ export function quantumRate(manifest, project) {
 /** The efsLint options an adapter's declarations give: its rate, the time domain of a site, and its declared hold sites. */
 export function efsOptions(manifest, project) {
   const holds = new Set((manifest?.frame_loop_inventory ?? []).filter((e) => (e.class === 'hold' || e.class === 'environment') && (e.hold_reasons ?? []).length).map((e) => e.where));
-  return { rate: quantumRate(manifest, project), domainOf: (w) => domainOf(manifest, w), holdSite: (w) => holds.has(w) };
+  return { rate: quantumRate(manifest, project), domainOf: (w) => domainOf(manifest, w), holdSite: (w) => holds.has(w), clockSeam: manifest?.clock_seam?.where ?? null };
 }
 
 // The adapter functions that answer reads (state.get, state.hash, events.*, entity.*, snapshot.take) and the

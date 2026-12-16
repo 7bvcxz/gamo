@@ -146,8 +146,8 @@
           },
           "where": {
             "type": "string",
-            "pattern": "^[^\\s:]+(:[A-Za-z_*<>][A-Za-z0-9_*<>]*|\\s+[A-Za-z_][A-Za-z0-9_]*)$",
-            "description": "file:function, file:* (the whole file) or file:NodeName for a scene; the legacy 'file function' spelling is accepted"
+            "pattern": "^[^\\s:]+(:[A-Za-z_*<>][A-Za-z0-9_*<>]*(\\.[A-Za-z_][A-Za-z0-9_]*)*|\\s+[A-Za-z_][A-Za-z0-9_]*)$",
+            "description": "file:function (an inner class's function as file:Class.function, as the census and the time lint name it), file:* (the whole file) or file:NodeName for a scene; the legacy 'file function' spelling is accepted"
           },
           "domain": {
             "enum": [
@@ -416,6 +416,29 @@
     "verified_source_tree_sha256": {
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
+    },
+    "clock_seam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "where",
+        "reason"
+      ],
+      "description": "a game whose rules run in its own frame loop (Corn) takes its ticks from Studio's engine-fixed-step clock through a physics-step callback that only the adapter switches on (Step 28): it is not engine physics, so a project physics rate that differs from the quantum does not make the game ineligible (CLOCK_CONTRACT §6) — provided the callback's file switches physics processing off in its _ready",
+      "properties": {
+        "where": {
+          "type": "string",
+          "pattern": "^[^\\s:]+:_physics_process$"
+        },
+        "switch": {
+          "type": "string",
+          "description": "the game function the adapter calls to turn the seam on and off"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 20
+        }
+      }
     },
     "time_exceptions": {
       "type": "array",
