@@ -12,10 +12,13 @@
     "high_when": ["the clock, scheduler or runner change", "a save or checkpoint format changes", "a release", "more than one game is touched"],
     "trivial_when": ["only documentation or comments change, and no command, schema, number or rule they describe changes"],
     "trivial_roles": [],
-    "note": "A trivial change takes no independent role; the selector says so and why. Any other change takes functional QA and regression QA, plus the roles its paths, kinds and risk select."
+    "trivial_paths": ["**/*.md", "**/*.txt"],
+    "trivial_never": ["gamo-studio/architecture/**", "gamo-studio/agents/**", "AGENTS.md", "**/AGENTS.md", "CLAUDE.md", "**/CLAUDE.md", "**/design/**"],
+    "high_paths": ["gamo-studio/sdk/**", "gamo-studio/src/core/clock.mjs", "gamo-studio/src/core/snapshots.mjs", "gamo-studio/src/core/replays.mjs", "gamo-studio/src/gateway/**", "gamo-studio/src/protocol/**", "deploy-web.sh", "deploy/**", "*/project.godot", "*/export_presets.cfg", "web/scripts/to-docs.mjs"],
+    "note": "A trivial change takes no independent role; the selector says so and why. Trivial is checked, not declared: the commit's own diff must touch only trivial_paths and none of trivial_never, declared docs at low risk (review H-1). Any other change takes functional QA and regression QA, plus the roles its paths (declared and actual), kinds and risk select; high_paths and two or more game folders raise the risk to high (review M-2)."
   },
   "gate": {
-    "needs": ["every selected independent role reviewed the commit under review", "no open defect that blocks the gate", "every blocking defect fixed and re-tested by an independent role"],
+    "needs": ["every selected independent role reviewed the commit under review", "no open defect that blocks the gate", "every blocking defect fixed and re-tested by an independent role, or rejected by the reviewer who found it or by a recorded escalation decision (never by the author)"],
     "never": ["a review whose reviewer identity is the author's counts for an independent role", "a gate passes without an independent review: if none could run, the gate is unmet, not passed"]
   },
   "conflict": {
@@ -26,7 +29,7 @@
   "budgets": {
     "max_attempts_per_role": 3,
     "max_parallel_agents": 3,
-    "note": "A role that needed more attempts than this escalates instead of trying again; agents run at most three at a time on this host (memory)."
+    "note": "A role that needed more attempts than this escalates instead of trying again (team.escalate may grant one more). max_parallel_agents is guidance for whoever launches agents: Studio starts none, so it is not enforced here (review L-7)."
   },
   "identity": {
     "label": "separate context, same model family, launched by the author session (ADR-0012)",

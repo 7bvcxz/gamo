@@ -10,7 +10,10 @@ import { spawnSync } from 'node:child_process';
 import { StudioError } from '../../core/errors.mjs';
 import { REPO_ROOT } from '../../core/paths.mjs';
 import { studioHome } from '../../workspace/home.mjs';
-import { loadRoles, loadPolicy, selectRoles, packetFor, reviewProblems, defectUpdateProblems, gateState } from '../../core/team.mjs';
+import { discover } from '../../workspace/discover.mjs';
+import { withLock } from '../../core/snapshots.mjs';
+import { canonicalJSON } from '../../core/canonical.mjs';
+import { loadRoles, loadPolicy, selectRoles, packetFor, reviewProblems, defectUpdateProblems, gateState, trivialProblems, impliedRisk, sameIdentity } from '../../core/team.mjs';
 
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
 const RUN = { type: 'string', pattern: '^team-[0-9]{8}t[0-9]{6}-[0-9a-f]{6}$' };
@@ -22,14 +25,44 @@ const PATHS = { type: 'array', maxItems: 500, items: { type: 'string', minLength
 const homeOf = (ctx) => ctx.home ?? studioHome();
 const stamp = () => `${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15).toLowerCase()}-${crypto.randomBytes(3).toString('hex')}`;
 const runFile = (ctx, run) => path.join(homeOf(ctx), 'team', 'runs', `${run}.json`);
+const sha256 = (x) => crypto.createHash('sha256').update(x).digest('hex');
+/** A run record, checked: it parses, has its shape, and its checksum matches (an edit outside team.* is refused; review L-5). */
 function readRun(ctx, run) {
   const f = runFile(ctx, run); if (!fs.existsSync(f)) throw new StudioError('E_PATH', `no team run ${run}`);
-  return JSON.parse(fs.readFileSync(f, 'utf8'));
+  let r; try { r = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { throw new StudioError('E_SCHEMA', `the record of ${run} is not JSON (${e.message}): it was damaged outside team.*`); }
+  if (r?.format !== 'gamo-team-run' || !Array.isArray(r.roles) || !Array.isArray(r.reviews) || !Array.isArray(r.defects) || !r.change?.build?.commit) throw new StudioError('E_SCHEMA', `the record of ${run} does not have a run's shape`);
+  if (r.checksum) { const { checksum, ...rest } = r; if (sha256(canonicalJSON(rest)) !== checksum) throw new StudioError('E_CHECK_FAILED', `the record of ${run} changed outside team.* (its checksum does not match)`); }
+  r.escalations ??= []; r.assignments ??= {};
+  return r;
 }
 function writeRun(ctx, r) {
   const f = runFile(ctx, r.id); fs.mkdirSync(path.dirname(f), { recursive: true });
-  const tmp = `${f}.tmp-${process.pid}`; fs.writeFileSync(tmp, JSON.stringify(r, null, 2)); fs.renameSync(tmp, f);
+  const { checksum, ...rest } = r; rest.revision = (r.revision ?? 0) + 1; const out = { ...rest, checksum: sha256(canonicalJSON(rest)) };
+  const tmp = `${f}.tmp-${process.pid}-${crypto.randomBytes(3).toString('hex')}`; fs.writeFileSync(tmp, JSON.stringify(out, null, 2)); fs.renameSync(tmp, f);
 }
+/** Read, change and write a run under its lock: concurrent team.* calls never lose each other's updates (review H-3). */
+function updateRun(ctx, run, fn) {
+  const f = runFile(ctx, run); if (!fs.existsSync(f)) throw new StudioError('E_PATH', `no team run ${run}`);
+  return withLock(f, () => { const r = readRun(ctx, run); const out = fn(r); writeRun(ctx, r); return out; });
+}
+/** The files a commit changes against its base (default: its first parent; a root commit: every file it has). */
+function changedPaths(ctx, commit, base = null) {
+  const repo = ctx.repo ?? REPO_ROOT;
+  const parent = base ?? (spawnSync('git', ['-C', repo, 'rev-parse', '--verify', '--quiet', `${commit}^`], { encoding: 'utf8' }).stdout.trim() || null);
+  const r = parent ? spawnSync('git', ['-C', repo, 'diff', '--name-only', '--no-renames', parent, commit], { encoding: 'utf8' }) : spawnSync('git', ['-C', repo, 'ls-tree', '-r', '--name-only', commit], { encoding: 'utf8' });
+  if (r.status !== 0) throw new StudioError('E_PATH', `cannot diff ${commit}${parent ? ` against ${parent}` : ''}`);
+  return { base: parent, paths: r.stdout.split('\n').filter(Boolean) };
+}
+const gameDirs = (ctx) => discover(ctx.repo ?? REPO_ROOT).projects.map((p) => p.path).filter((p) => !p.includes('/'));
+/** What a change really is: its declared fields checked against its commit's diff (review H-1, M-2). */
+function examine(ctx, change, commit, policy) {
+  const { base, paths: actual } = changedPaths(ctx, commit, change.base ? commitOf(ctx, change.base) : null);
+  if (change.trivial) { const pr = trivialProblems(change, actual, policy); if (pr.length) throw new StudioError('E_SCHEMA', `not a trivial change: ${pr.slice(0, 4).map((p) => p.detail).join('; ')}`, { problems: pr }); }
+  const declared = change.paths ?? []; const paths = [...new Set([...declared, ...actual])];
+  const risk = impliedRisk(change.risk ?? 'low', actual, policy, gameDirs(ctx));
+  return { base, actual, undeclared: actual.filter((p) => !declared.includes(p)), paths, risk };
+}
+
 /** A commit of the repository, resolved to its full id (a run reviews exactly one build at a time). */
 function commitOf(ctx, rev) {
   const r = spawnSync('git', ['-C', ctx.repo ?? REPO_ROOT, 'rev-parse', '--verify', `${rev}^{commit}`], { encoding: 'utf8' });
@@ -42,7 +75,7 @@ const view = (r, policy) => ({ run: r.id, task: r.task, change: r.change, author
   gate: gateState(r, policy) });
 
 export function register(reg) {
-  const common = { capability: 'team', session: 'none', errors: ['E_SCHEMA', 'E_PATH', 'E_UNSUPPORTED'] };
+  const common = { capability: 'team', session: 'none', errors: ['E_SCHEMA', 'E_PATH', 'E_UNSUPPORTED', 'E_CHECK_FAILED'] };
 
   reg.register({ ...common, id: 'team.roles', version: '1.0.0', stateful: false, summary: 'The role contracts of the AI development team (agents/roles): one in full, or all with their kind, independence and problems',
     side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ role: ROLE }),
@@ -55,26 +88,42 @@ export function register(reg) {
   });
 
   reg.register({ ...common, id: 'team.select', version: '1.0.0', stateful: false, summary: 'Which roles a change needs, and why: by its paths, kinds and risk; a trivial change needs no independent role',
-    side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ paths: PATHS, kinds: KINDS, risk: { enum: ['low', 'medium', 'high'] }, trivial: { type: 'boolean' } }),
+    side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ paths: PATHS, kinds: KINDS, risk: { enum: ['low', 'medium', 'high'] }, trivial: { type: 'boolean' }, commit: { type: 'string', minLength: 4, maxLength: 64, description: 'with a commit, its own diff is read too: trivial is checked and the risk its files imply applies' }, base: { type: 'string', minLength: 4, maxLength: 64 } }),
     output: { type: 'object', required: ['roles'], properties: { trivial: { type: 'boolean' }, roles: { type: 'array', items: { type: 'object' } }, why: { type: 'string' } } },
     examples: [{ input: { paths: ['gamo-studio/sdk/godot/studio/runner.gd'], kinds: ['clock'], risk: 'high' } }],
-  }, (inp) => selectRoles(roleDocs(), inp, loadPolicy()));
+  }, (inp, ctx) => {
+    if (!inp.commit) { if (inp.trivial) throw new StudioError('E_SCHEMA', 'a trivial change names its commit: trivial is checked against the diff, never declared alone (review H-1)'); return selectRoles(roleDocs(), inp, loadPolicy()); }
+    const policy = loadPolicy(); const x = examine(ctx, inp, commitOf(ctx, inp.commit), policy);
+    return { ...selectRoles(roleDocs(), { ...inp, paths: x.paths, risk: x.risk.risk }, policy), actual_paths: x.actual, undeclared_paths: x.undeclared, risk: x.risk };
+  });
 
   reg.register({ ...common, id: 'team.run.start', version: '1.0.0', stateful: true, summary: 'Open a team run for a change: the task, the commit under review, the author, and the roles it needs (selected by paths, kinds and risk)',
     side_effect: 'control', timeout_ms: 20000, idempotent: false,
     input: obj({ task: obj({ title: { type: 'string', minLength: 4, maxLength: 200 }, issue: { type: 'integer', minimum: 1, 'x-unit': 'GitHub issue number' }, requirements: { type: 'string', minLength: 10, maxLength: 20000 } }, ['title', 'requirements']),
-      change: obj({ commit: { type: 'string', minLength: 4, maxLength: 64 }, paths: PATHS, kinds: KINDS, risk: { enum: ['low', 'medium', 'high'] }, trivial: { type: 'boolean' } }, ['commit']),
+      change: obj({ commit: { type: 'string', minLength: 4, maxLength: 64 }, base: { type: 'string', minLength: 4, maxLength: 64, description: 'the commit the change is measured against (default: the commit\'s first parent)' }, paths: PATHS, kinds: KINDS, risk: { enum: ['low', 'medium', 'high'] }, trivial: { type: 'boolean' } }, ['commit']),
+      supersedes: RUN,
       author: ID, author_notes: { type: 'string', maxLength: 20000, description: 'the author\'s own reasoning: handed only to roles that see author_notes, never to an independent role' },
       artifacts: { type: 'array', maxItems: 100, items: { type: 'string', maxLength: 300 } } }, ['task', 'change', 'author']),
-    output: { type: 'object', required: ['run', 'roles'], properties: { run: RUN, roles: { type: 'array' }, trivial: { type: 'boolean' }, why: { type: 'string' }, gate: { type: 'object' } } },
+    output: { type: 'object', required: ['run', 'roles'], properties: { run: RUN, roles: { type: 'array' }, trivial: { type: 'boolean' }, why: { type: 'string' }, gate: { type: 'object' }, actual_paths: { type: 'array' }, undeclared_paths: { type: 'array' }, risk: { type: 'object' }, carried: { type: 'array' } } },
     examples: [{ input: { task: { title: 'Dash cooldown', requirements: 'The dash cooldown is 30 ticks at every speed.' }, change: { commit: 'HEAD', paths: ['gamo-studio/reference/sandbox/scripts/player.gd'], kinds: ['code'], risk: 'medium' }, author: { kind: 'agent', id: 'builder-session', context: 'ctx-builder' } } }],
   }, (inp, ctx) => {
-    const commit = commitOf(ctx, inp.change.commit); const sel = selectRoles(roleDocs(), inp.change, loadPolicy());
-    const r = { format: 'gamo-team-run', format_version: 1, id: `team-${stamp()}`, created_at: new Date().toISOString(), task: inp.task,
-      change: { ...inp.change, build: { commit } }, author: inp.author, author_notes: inp.author_notes ?? null, artifacts: inp.artifacts ?? [],
-      trivial: sel.trivial, selection: sel.why, roles: sel.roles, assignments: {}, reviews: [], defects: [], builds: [{ commit, at: new Date().toISOString(), by: inp.author.id }] };
+    const policy = loadPolicy(); const commit = commitOf(ctx, inp.change.commit); const x = examine(ctx, inp.change, commit, policy);
+    const sel = selectRoles(roleDocs(), { ...inp.change, paths: x.paths, risk: x.risk.risk }, policy);
+    // a run for a commit that already has an unfinished run continues it or supersedes it; it never starts clean (review M-3)
+    const dir = path.join(homeOf(ctx), 'team', 'runs'); const earlier = (fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter((n) => /^team-.*\.json$/.test(n)).map((n) => { try { return readRun(ctx, n.replace(/\.json$/, '')); } catch { return null; } })
+      .filter((o) => o && !o.superseded_by && (o.builds ?? []).some((b) => b.commit === commit) && gateState(o, policy).state !== 'pass');
+    let carried = [];
+    if (earlier.length && earlier[0].id !== inp.supersedes && !earlier.some((o) => o.id === inp.supersedes)) throw new StudioError('E_SCHEMA', `run ${earlier[0].id} already reviews ${commit.slice(0, 8)} and its gate is ${gateState(earlier[0], policy).state}: continue it, or start a new one with supersedes`, { runs: earlier.map((o) => o.id) });
+    const id = `team-${stamp()}`;
+    if (inp.supersedes) {
+      const old = updateRun(ctx, inp.supersedes, (o) => { if (o.superseded_by) throw new StudioError('E_SCHEMA', `${o.id} is already superseded by ${o.superseded_by}`); o.superseded_by = id; return o; });
+      carried = old.defects.filter((d) => d.status !== 'verified' && d.status !== 'rejected').map((d) => ({ ...d, carried_from: old.id }));
+    }
+    const r = { format: 'gamo-team-run', format_version: 1, id, created_at: new Date().toISOString(), task: inp.task, supersedes: inp.supersedes ?? null,
+      change: { ...inp.change, build: { commit }, base: x.base, actual_paths: x.actual, undeclared_paths: x.undeclared, risk_effective: x.risk }, author: inp.author, author_notes: inp.author_notes ?? null, artifacts: inp.artifacts ?? [],
+      trivial: sel.trivial, selection: sel.why, roles: sel.roles, assignments: {}, reviews: [], defects: carried, escalations: [], builds: [{ commit, at: new Date().toISOString(), by: inp.author.id }] };
     writeRun(ctx, r);
-    return { run: r.id, roles: r.roles, trivial: r.trivial, why: sel.why, gate: gateState(r, loadPolicy()) };
+    return { run: r.id, roles: r.roles, trivial: r.trivial, why: sel.why, gate: gateState(r, policy), actual_paths: x.actual, undeclared_paths: x.undeclared, risk: x.risk, carried: carried.map((d) => d.id) };
   });
 
   reg.register({ ...common, id: 'team.packet', version: '1.0.0', stateful: true, summary: 'A role\'s handoff packet for a run: only what the role sees (an independent role never gets the author\'s notes), with an assignment token its review must quote',
@@ -82,12 +131,13 @@ export function register(reg) {
     output: { type: 'object', required: ['packet'], properties: { packet: { type: 'object' }, file: { type: 'string' } } },
     examples: [{ input: { run: 'team-20261216t000000-abcdef', role: 'gameplay-qa' } }],
   }, (inp, ctx) => {
-    const r = readRun(ctx, inp.run); const role = roleOf(roleDocs(), inp.role);
-    if (!role) throw new StudioError('E_PATH', `no role ${inp.role}`);
-    if (!r.roles.some((x) => x.role === inp.role) && role.kind === 'qa') throw new StudioError('E_SCHEMA', `role ${inp.role} was not selected for run ${r.id}`);
+    const role = roleOf(roleDocs(), inp.role); if (!role) throw new StudioError('E_PATH', `no role ${inp.role}`);
     const token = `asg-${crypto.randomBytes(6).toString('hex')}`;
-    r.assignments[inp.role] = [...(r.assignments[inp.role] ?? []), { token, at: new Date().toISOString(), commit: r.change.build.commit }];
-    writeRun(ctx, r);
+    const r = updateRun(ctx, inp.run, (o) => {
+      if (!o.roles.some((x) => x.role === inp.role) && role.independent) throw new StudioError('E_SCHEMA', `role ${inp.role} was not selected for run ${o.id}`);
+      o.assignments[inp.role] = [...(o.assignments[inp.role] ?? []), { token, at: new Date().toISOString(), commit: o.change.build.commit, used: false }];
+      return o;
+    });
     const packet = { ...packetFor(role, r), build: role.sees.includes('build') ? { ...r.change.build, worktree: `git worktree add --detach <dir> ${r.change.build.commit}` } : undefined, assignment: token,
       record_with: `gstudio team.review.record --run ${r.id} --role ${inp.role} --json '{"assignment":"${token}","reviewer":{...},"commit":"${r.change.build.commit}","verdict":"pass|fail|blocked","findings":[...],"commands_run":[...]}'` };
     const file = path.join(homeOf(ctx), 'team', 'runs', r.id, 'packets', `${inp.role}-${token}.json`); fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, JSON.stringify(packet, null, 2));
@@ -103,20 +153,25 @@ export function register(reg) {
     output: { type: 'object', required: ['recorded', 'gate'], properties: { recorded: { type: 'object' }, defects: { type: 'array' }, gate: { type: 'object' } } },
     examples: [{ input: { run: 'team-20261216t000000-abcdef', role: 'gameplay-qa', assignment: 'asg-0123456789ab', reviewer: { kind: 'agent', id: 'qa-agent', context: 'ctx-qa' }, commit: 'abcdef0', verdict: 'pass', commands_run: ['gstudio scenario.run --id completion'] } }],
   }, (inp, ctx) => {
-    const r = readRun(ctx, inp.run); const role = roleOf(roleDocs(), inp.role); const policy = loadPolicy();
+    const role = roleOf(roleDocs(), inp.role); const policy = loadPolicy(); const commit = commitOf(ctx, inp.commit);
+    return updateRun(ctx, inp.run, (r) => {
     const problems = reviewProblems(inp, r, role, policy);
     if (role?.independent) {
+      // the token is this role's, for this commit, and unused (review L-2, M-4)
       const issued = (r.assignments[inp.role] ?? []).find((a) => a.token === inp.assignment);
-      if (!issued) problems.push({ code: 'no_assignment', detail: 'an independent review quotes the assignment token of the packet it was handed (team.packet)' });
+      if (!issued) problems.push({ code: 'no_assignment', detail: 'an independent review quotes the assignment token of the packet it was handed for this role (team.packet)' });
+      else if (issued.commit !== commit) problems.push({ code: 'stale_assignment', detail: `that packet was for ${issued.commit.slice(0, 8)}; this review is of ${commit.slice(0, 8)}: take a new packet` });
+      else if (issued.used) problems.push({ code: 'used_assignment', detail: 'that assignment already answered a review: take a new packet' });
+      else issued.used = true;
     }
-    const commit = commitOf(ctx, inp.commit);
     if (problems.length) throw new StudioError(problems.some((p) => p.code === 'self_review') ? 'E_PERMISSION' : 'E_SCHEMA', `review refused: ${problems.map((p) => p.detail).join('; ')}`, { problems });
     const recorded = { role: inp.role, reviewer: inp.reviewer, assignment: inp.assignment ?? null, commit, verdict: inp.verdict, commands_run: inp.commands_run, notes: inp.notes ?? null, at: new Date().toISOString(), findings: (inp.findings ?? []).map((f) => f.id ?? null) };
     const added = (inp.findings ?? []).map((f, i) => ({ id: f.id ?? `D${r.defects.length + i + 1}`, role: inp.role, severity: f.severity, title: f.title, reproduction: f.reproduction, expected: f.expected, actual: f.actual, evidence: f.evidence ?? [],
       status: 'open', found_by: inp.reviewer, found_on: commit, history: [{ status: 'open', by: inp.reviewer.id, at: recorded.at }] }));
     recorded.findings = added.map((d) => d.id);
-    r.reviews.push(recorded); r.defects.push(...added); writeRun(ctx, r);
+    r.reviews.push(recorded); r.defects.push(...added);
     return { recorded, defects: added, gate: gateState(r, policy) };
+    });
   });
 
   reg.register({ ...common, id: 'team.build.update', version: '1.0.0', stateful: true, summary: 'Put a new commit under review in a run (after a fix): every independent role must review the new commit again before the gate can pass',
@@ -124,24 +179,28 @@ export function register(reg) {
     output: { type: 'object', required: ['commit', 'gate'], properties: { commit: SHA, gate: { type: 'object' } } },
     examples: [{ input: { run: 'team-20261216t000000-abcdef', commit: 'HEAD', by: { kind: 'agent', id: 'builder-session', context: 'ctx-builder' }, notes: 'the cooldown fixed' } }],
   }, (inp, ctx) => {
-    const r = readRun(ctx, inp.run); const commit = commitOf(ctx, inp.commit);
-    r.change.build = { commit }; r.builds.push({ commit, at: new Date().toISOString(), by: inp.by.id, notes: inp.notes ?? null }); writeRun(ctx, r);
-    return { commit, gate: gateState(r, loadPolicy()) };
+    const commit = commitOf(ctx, inp.commit);
+    return updateRun(ctx, inp.run, (r) => { r.change.build = { commit }; r.builds.push({ commit, at: new Date().toISOString(), by: inp.by.id, notes: inp.notes ?? null }); return { commit, gate: gateState(r, loadPolicy()) }; });
   });
 
   reg.register({ ...common, id: 'team.defect.update', version: '1.0.0', stateful: true, summary: 'Move a defect: the author marks it fixed (with the commit); only an independent reviewer verifies the fix, re-tested on the commit under review',
     side_effect: 'control', timeout_ms: 10000, idempotent: false, errors: [...common.errors, 'E_PERMISSION'],
-    input: obj({ run: RUN, defect: { type: 'string', pattern: '^[A-Za-z0-9._-]{1,40}$' }, status: { enum: ['fixed', 'verified', 'rejected', 'reopened'] }, by: ID, commit: SHA, evidence: { type: 'string', minLength: 4, maxLength: 4000 } }, ['run', 'defect', 'status', 'by', 'evidence']),
+    input: obj({ run: RUN, defect: { type: 'string', pattern: '^[A-Za-z0-9._-]{1,40}$' }, status: { enum: ['fixed', 'verified', 'rejected', 'reopened'] }, by: ID, commit: SHA, evidence: { type: 'string', minLength: 4, maxLength: 4000 },
+      assignment: { type: 'string', pattern: '^asg-[0-9a-f]{12}$', description: 'verified: the assignment of a packet for the commit under review' }, decision: { type: 'string', pattern: '^esc-[0-9]{1,4}$', description: 'rejected by escalation: the decision (team.escalate)' } }, ['run', 'defect', 'status', 'by', 'evidence']),
     output: { type: 'object', required: ['defect', 'gate'], properties: { defect: { type: 'object' }, gate: { type: 'object' } } },
     examples: [{ input: { run: 'team-20261216t000000-abcdef', defect: 'D1', status: 'verified', by: { kind: 'agent', id: 'qa-agent', context: 'ctx-qa' }, commit: 'abcdef0', evidence: 'the cooldown scenario passes again on the fix' } }],
   }, (inp, ctx) => {
-    const r = readRun(ctx, inp.run); const d = r.defects.find((x) => x.id === inp.defect);
-    if (!d) throw new StudioError('E_PATH', `no defect ${inp.defect} in run ${r.id}`);
-    const problems = defectUpdateProblems(inp, r);
-    if (inp.status === 'verified' && (inp.commit ? commitOf(ctx, inp.commit) : null) !== r.change.build.commit) problems.push({ code: 'stale', detail: `a fix is verified on the commit under review (${r.change.build.commit})` });
-    if (problems.length) throw new StudioError(problems.some((p) => p.code === 'self_review') ? 'E_PERMISSION' : 'E_SCHEMA', `update refused: ${problems.map((p) => p.detail).join('; ')}`, { problems });
-    d.status = inp.status; d.history.push({ status: inp.status, by: inp.by.id, at: new Date().toISOString(), commit: inp.commit ?? null, evidence: inp.evidence }); writeRun(ctx, r);
-    return { defect: d, gate: gateState(r, loadPolicy()) };
+    const commit = inp.commit ? commitOf(ctx, inp.commit) : null;
+    return updateRun(ctx, inp.run, (r) => {
+      const d = r.defects.find((x) => x.id === inp.defect);
+      if (!d) throw new StudioError('E_PATH', `no defect ${inp.defect} in run ${r.id}`);
+      const problems = defectUpdateProblems(inp, r, d);
+      if (inp.status === 'verified' && commit !== r.change.build.commit) problems.push({ code: 'stale', detail: `a fix is verified on the commit under review (${r.change.build.commit})` });
+      if (inp.status === 'fixed' && !commit) problems.push({ code: 'no_commit', detail: 'a fix names the commit that fixes it' });
+      if (problems.length) throw new StudioError(problems.some((p) => p.code === 'self_review') ? 'E_PERMISSION' : 'E_SCHEMA', `update refused: ${problems.map((p) => p.detail).join('; ')}`, { problems });
+      d.status = inp.status; d.history.push({ status: inp.status, by: inp.by.id, at: new Date().toISOString(), commit, evidence: inp.evidence, ...(inp.decision ? { decision: inp.decision } : {}), ...(inp.assignment ? { assignment: inp.assignment } : {}) });
+      return { defect: d, gate: gateState(r, loadPolicy()) };
+    });
   });
 
   reg.register({ ...common, id: 'team.gate', version: '1.0.0', stateful: false, summary: 'A run\'s gate and its full record: pass only when every selected independent role reviewed the commit under review and no blocking defect is open; unmet when a review is missing, never passed',
@@ -149,4 +208,33 @@ export function register(reg) {
     output: { type: 'object', required: ['gate'], properties: { gate: { type: 'object' }, run: { type: 'string' } } },
     examples: [{ input: { run: 'team-20261216t000000-abcdef' }, cli: 'gstudio team.gate --run <run>' }],
   }, (inp, ctx) => view(readRun(ctx, inp.run), loadPolicy()));
+
+  reg.register({ ...common, id: 'team.escalate', version: '1.0.0', stateful: true, summary: 'Record an escalation decision on a run (the role\'s escalates_to, never the author): grant a role one more attempt, reject or uphold a disputed defect',
+    side_effect: 'control', timeout_ms: 10000, idempotent: false, errors: [...common.errors, 'E_PERMISSION'],
+    input: obj({ run: RUN, role: ROLE, by: ID, as_role: ROLE, decision: { enum: ['extra_attempt', 'reject_defect', 'uphold_defect'] }, defect: { type: 'string', pattern: '^[A-Za-z0-9._-]{1,40}$' }, reason: { type: 'string', minLength: 20, maxLength: 4000 } }, ['run', 'role', 'by', 'as_role', 'decision', 'reason']),
+    output: { type: 'object', required: ['escalation', 'gate'], properties: { escalation: { type: 'object' }, gate: { type: 'object' } } },
+    examples: [{ input: { run: 'team-20261216t000000-abcdef', role: 'regression-qa', by: { kind: 'human', id: 'owner', context: 'ctx-owner' }, as_role: 'technical-director', decision: 'extra_attempt', reason: 'the host was overloaded during the first attempts; one quiet run is allowed' } }],
+  }, (inp, ctx) => {
+    const role = roleOf(roleDocs(), inp.role); if (!role) throw new StudioError('E_PATH', `no role ${inp.role}`);
+    if (inp.as_role !== role.escalates_to && inp.as_role !== 'owner') throw new StudioError('E_PERMISSION', `${inp.role} escalates to ${role.escalates_to}, not ${inp.as_role}`);
+    return updateRun(ctx, inp.run, (r) => {
+      if (sameIdentity(inp.by, r.author)) throw new StudioError('E_PERMISSION', 'the author cannot decide an escalation of its own change (a developer cannot approve its own gate)');
+      if (!r.roles.some((x) => x.role === inp.role)) throw new StudioError('E_SCHEMA', `role ${inp.role} was not selected for run ${r.id}`);
+      if (inp.decision !== 'extra_attempt') { const d = r.defects.find((x) => x.id === inp.defect); if (!d) throw new StudioError('E_SCHEMA', `${inp.decision} names a defect of this run`); if (d.role !== inp.role) throw new StudioError('E_SCHEMA', `${d.id} was found by ${d.role}, not ${inp.role}`); }
+      const e = { id: `esc-${r.escalations.length + 1}`, role: inp.role, as_role: inp.as_role, by: inp.by, decision: inp.decision, defect: inp.defect ?? null, reason: inp.reason, at: new Date().toISOString() };
+      r.escalations.push(e);
+      return { escalation: e, gate: gateState(r, loadPolicy()) };
+    });
+  });
+
+  reg.register({ ...common, id: 'team.runs', version: '1.0.0', stateful: false, summary: 'The team runs in the Studio home: each with its commit, gate and whether a later run superseded it; optionally only those of a commit',
+    side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ commit: { type: 'string', minLength: 4, maxLength: 64 } }),
+    output: { type: 'object', required: ['runs'], properties: { runs: { type: 'array', items: { type: 'object' } } } },
+    examples: [{ input: {}, cli: 'gstudio team.runs' }],
+  }, (inp, ctx) => {
+    const dir = path.join(homeOf(ctx), 'team', 'runs'); const policy = loadPolicy(); const want = inp.commit ? commitOf(ctx, inp.commit) : null;
+    const runs = (fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter((n) => /^team-.*\.json$/.test(n)).sort().map((n) => { const id = n.replace(/\.json$/, ''); try { const r = readRun(ctx, id); return { run: id, task: r.task?.title ?? null, commit: r.change.build.commit, builds: r.builds.map((b) => b.commit), gate: gateState(r, policy).state, superseded_by: r.superseded_by ?? null, supersedes: r.supersedes ?? null }; } catch (e) { return { run: id, error: e.message }; } })
+      .filter((x) => !want || x.builds?.includes(want));
+    return { runs };
+  });
 }

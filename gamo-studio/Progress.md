@@ -29,7 +29,19 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
   load. Gate **unmet**, as it must be. A run of that test at a quiet load is waiting (`step20/present10-lowload.log`).
 - Found: the demo commit's subject named it "deliberately broken", and the reviewer saw it in `git log` (it
   disclosed this; its verdict rests on measurements). LESSONS.md rule: commits under review carry neutral subjects.
-- Next: the independent review of Step 20 itself, the regression of its HEAD, push, report.
+- Independent review (`architecture/REVIEW_STEP20.md`): **not met** — H-1 trivial taken on the author's word, H-2 the
+  author could reject a blocker, H-3 lost updates under concurrent writes; M-1–M-4 and ten lows. All corrected in the
+  delta:
+  - trivial is checked against the commit's diff; the commit's files join the declared ones and raise the risk;
+  - rejecting is the finder's or an escalation decision's, never the author's; `team.escalate`; one unfinished run per
+    commit unless superseded (open defects carried); `team.runs`;
+  - run records under a lock, with a revision and a checksum; identities normalised; tokens bound to role, commit and
+    one review; verification needs a fixed defect and an assignment; a pass holding a blocker refused; duplicate ids
+    refused; a retest packet hands over the defects to verify;
+  - docs agree on the rule; the reviewer's evidence folder copied whole (`step20/qa-review-full`, 225/225).
+  Verified: unit team20 6/6, integration 4/4 (T-TEAM-FLOW, TRIVIAL-ROLES, CONCURRENT, ESCALATE); mutations in
+  `step20/delta/mutations.txt`.
+- Next: a delta review, the regression, push, report.
 
 ## Step 11\* — Shared QA knowledge base and the GAMO Studio documentation portal (#229) — 2026-12-15
 

@@ -42,13 +42,51 @@ export function roleProblems(r, file = r.id) {
   return out;
 }
 
-const glob = (g) => new RegExp(`^${g.split('**').map((p) => p.split('*').map((q) => q.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]*')).join('.*')}$`);
+// A glob as a regular expression: "**" then a slash is any number of folders (none too), "**" anything, "*" within a folder, "?" one character.
+const glob = (g) => {
+  let re = '';
+  for (let i = 0; i < g.length; i++) {
+    const ch = g[i];
+    if (ch === '*' && g[i + 1] === '*') { if (g[i + 2] === '/') { re += '(?:.*/)?'; i += 2; } else { re += '.*'; i += 1; } }
+    else if (ch === '*') re += '[^/]*'; else if (ch === '?') re += '[^/]'; else re += ch.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+  }
+  return new RegExp(`^${re}$`);
+};
 const RISK = ['low', 'medium', 'high'];
+const anyGlob = (globs, p) => (globs ?? []).some((g) => glob(g).test(p));
+
+/**
+ * Whether a change may be called trivial (review H-1): declared as docs only at low risk, and every file the commit
+ * actually changes is prose the policy allows (`risk.trivial_paths`, never `risk.trivial_never`). The author's word
+ * alone never makes a change trivial: the commit's own diff is read.
+ */
+export function trivialProblems(change, actualPaths, policy) {
+  const out = []; const r = policy?.risk ?? {};
+  const kinds = change.kinds ?? [];
+  if (kinds.some((k) => k !== 'docs')) out.push({ code: 'not_docs', detail: `declared kinds ${kinds.join(', ')}: a trivial change is docs only` });
+  if (change.risk && change.risk !== 'low') out.push({ code: 'risk', detail: `declared risk ${change.risk}: a trivial change is low risk` });
+  if (!actualPaths.length) out.push({ code: 'no_diff', detail: 'the commit changes no file against its base: nothing shows it is prose' });
+  for (const p of actualPaths) {
+    if (!anyGlob(r.trivial_paths, p) || anyGlob(r.trivial_never, p)) out.push({ code: 'not_prose', detail: `${p} is not a file a trivial change may touch (policy risk.trivial_paths / trivial_never)` });
+  }
+  return out;
+}
+
+/** The risk the change's actual files imply (policy `risk.high_paths`; two or more games touched — the games found by discovery, not a list), never lower than declared. */
+export function impliedRisk(declared, actualPaths, policy, gameDirs = []) {
+  const r = policy?.risk ?? {}; const why = [];
+  if (actualPaths.some((p) => anyGlob(r.high_paths, p))) why.push(`touches ${actualPaths.filter((p) => anyGlob(r.high_paths, p)).slice(0, 3).join(', ')}`);
+  const games = new Set(actualPaths.map((p) => p.split('/')[0]).filter((d) => gameDirs.includes(d)));
+  if (games.size > 1) why.push(`touches ${games.size} games (${[...games].join(', ')})`);
+  const risk = why.length ? 'high' : (declared ?? 'low');
+  return { risk: RISK.indexOf(risk) >= RISK.indexOf(declared ?? 'low') ? risk : declared, raised: why.length > 0 && declared !== 'high', why };
+}
 
 /**
  * The roles a change needs, each with why. A trivial change (only prose that describes no command, number or rule)
  * takes no independent role, and the answer says so; every other change takes the roles marked `always`, plus those its
- * paths, kinds and risk select. Builders are not selected: the author is the change's builder.
+ * paths, kinds and risk select. The paths are the declared ones and the commit's actual ones together (review M-2).
+ * Builders are not selected: the author is the change's builder.
  */
 export function selectRoles(roles, change, policy) {
   const { paths = [], kinds = [], risk = 'low', trivial = false } = change;
@@ -74,10 +112,14 @@ export function packetFor(role, run) {
     ...(sees.has('requirements') ? { requirements: run.task } : {}), ...(sees.has('build') ? { build: run.change.build } : {}),
     ...(sees.has('artifacts') ? { artifacts: run.artifacts ?? [] } : {}), ...(sees.has('defects') ? { defects: run.defects ?? [] } : {}),
     ...(sees.has('author_notes') ? { author_notes: run.author_notes ?? null } : {}),
+    // a fixed defect is handed to the roles that re-test it, with its reproduction (review L-3): verifying needs it
+    to_verify: (run.defects ?? []).filter((d) => d.status === 'fixed').map((d) => ({ id: d.id, severity: d.severity, title: d.title, reproduction: d.reproduction, expected: d.expected, actual: d.actual, found_on: d.found_on })),
     withheld: ['requirements', 'build', 'artifacts', 'defects', 'author_notes'].filter((x) => !sees.has(x)) };
 }
 
-const sameIdentity = (a, b) => !!a && !!b && ((a.id && a.id === b.id) || (a.context && a.context === b.context));
+const norm = (x) => (typeof x === 'string' ? x.normalize('NFKC').trim().toLowerCase() : null);
+/** Two identities are the same reviewer when their ids or their contexts match, compared trimmed, case-folded and NFKC-normalised (review M-1). */
+export const sameIdentity = (a, b) => !!a && !!b && ((!!norm(a.id) && norm(a.id) === norm(b.id)) || (!!norm(a.context) && norm(a.context) === norm(b.context)));
 
 /** Why a review cannot be recorded (an independent role reviewed by its author, over budget, a defect without a reproduction), or []. */
 export function reviewProblems(review, run, role, policy) {
@@ -86,19 +128,44 @@ export function reviewProblems(review, run, role, policy) {
   if (!run.roles.some((r) => r.role === role.id)) out.push({ code: 'not_selected', detail: `role ${role.id} was not selected for run ${run.id}` });
   if (role.independent && sameIdentity(review.reviewer, run.author)) out.push({ code: 'self_review', detail: 'the author cannot review its own work for an independent role (another identity and another context are required)' });
   const attempts = (run.reviews ?? []).filter((r) => r.role === role.id).length;
-  if (attempts >= (policy?.budgets?.max_attempts_per_role ?? 3)) out.push({ code: 'budget', detail: `role ${role.id} has used its ${attempts} attempts: escalate to ${role.escalates_to}` });
+  const grants = (run.escalations ?? []).filter((e) => e.decision === 'extra_attempt' && e.role === role.id).length;   // an escalation decision may grant one more (review M-3)
+  if (attempts >= (policy?.budgets?.max_attempts_per_role ?? 3) + grants) out.push({ code: 'budget', detail: `role ${role.id} has used its ${attempts} attempts: escalate to ${role.escalates_to} (team.escalate)` });
   for (const f of review.findings ?? []) {
     if (!f.reproduction || !f.expected || !f.actual) out.push({ code: 'no_reproduction', detail: `finding ${f.id ?? f.title}: a defect needs a reproduction, the expected and the actual result` });
   }
   if (!(review.commands_run ?? []).length) out.push({ code: 'no_evidence', detail: 'a review cites the commands it ran' });
+  const blocking = new Set((policy?.severities ?? []).filter((x) => x.blocks_gate).map((x) => x.id));
+  if (review.verdict === 'pass' && (review.findings ?? []).some((f) => blocking.has(f.severity))) out.push({ code: 'inconsistent', detail: 'a review that finds a blocking defect does not pass (review L-1)' });
+  const ids = (review.findings ?? []).map((f) => f.id).filter(Boolean); const taken = new Set((run.defects ?? []).map((d) => d.id));
+  for (const id of ids) if (taken.has(id) || ids.indexOf(id) !== ids.lastIndexOf(id)) out.push({ code: 'duplicate_defect', detail: `defect id ${id} is already used in this run (review L-4)` });
   return out;
 }
 
-/** Whether a defect's update is allowed: the author may mark it fixed; only an independent reviewer may verify the fix. */
-export function defectUpdateProblems(update, run) {
-  if (update.status === 'verified' && sameIdentity(update.by, run.author)) return [{ code: 'self_review', detail: 'a fix is verified by an independent reviewer, not by its author' }];
+/**
+ * Whether a defect's update is allowed. The author (or a builder) marks it fixed, from open or reopened; only someone
+ * who is not the author verifies a fixed defect, holding an assignment for the commit under review (review M-1);
+ * rejecting is never the author's: the reviewer who found it may withdraw it, or an escalation decision rejects it
+ * (review H-2); reopening is not the author's either.
+ */
+export function defectUpdateProblems(update, run, defect = null) {
+  const out = []; const author = run.author;
   if (!['fixed', 'verified', 'rejected', 'reopened'].includes(update.status)) return [{ code: 'status', detail: `no status ${update.status}` }];
-  return [];
+  const from = defect?.status ?? null;
+  const allowed = { fixed: ['open', 'reopened'], verified: ['fixed'], rejected: ['open', 'reopened', 'fixed'], reopened: ['fixed', 'verified', 'rejected'] };
+  if (defect && !allowed[update.status].includes(from)) out.push({ code: 'transition', detail: `a defect becomes ${update.status} from ${allowed[update.status].join(' or ')}, not from ${from}` });
+  if (['verified', 'rejected', 'reopened'].includes(update.status) && sameIdentity(update.by, author)) out.push({ code: 'self_review', detail: update.status === 'verified' ? 'a fix is verified by an independent reviewer, not by its author' : `the author cannot mark its own change's defect ${update.status}` });
+  if (update.status === 'rejected' && defect) {
+    const finder = sameIdentity(update.by, defect.found_by);
+    const decided = (run.escalations ?? []).some((e) => e.decision === 'reject_defect' && e.defect === defect.id && e.id === update.decision);
+    if (!finder && !decided) out.push({ code: 'not_finder', detail: 'a defect is rejected by the reviewer who found it, or by a recorded escalation decision (team.escalate, then quote it as decision)' });
+  }
+  if (update.status === 'verified') {
+    const issued = Object.entries(run.assignments ?? {}).flatMap(([role, list]) => list.map((a) => ({ role, ...a }))).find((a) => a.token === update.assignment);
+    if (!issued) out.push({ code: 'no_assignment', detail: 'a verification quotes an assignment token of a packet for this run (team.packet)' });
+    else if (issued.commit !== run.change.build.commit) out.push({ code: 'stale_assignment', detail: `that assignment was for ${issued.commit}, not the commit under review ${run.change.build.commit}` });
+    else if (!(run.roles ?? []).some((r) => r.role === issued.role && r.independent)) out.push({ code: 'not_independent', detail: `${issued.role} is not an independent role of this run` });
+  }
+  return out;
 }
 
 /**
@@ -111,8 +178,11 @@ export function gateState(run, policy) {
   const why = []; let failed = false;
   if (run.trivial) return { state: 'pass', why: ['a trivial change: no independent role was needed'] };
   const defects = run.defects ?? [];
+  // a blocking defect resolves only verified, or rejected by its finder or an escalation decision (defectUpdateProblems)
   for (const d of defects.filter((x) => blocking.has(x.severity) && x.status !== 'verified' && x.status !== 'rejected')) { why.push(`defect ${d.id} (${d.severity}) is ${d.status}`); failed = true; }
-  for (const r of run.roles.filter((x) => x.independent)) {
+  const independent = (run.roles ?? []).filter((x) => x.independent);
+  if (!independent.length) why.push('no independent role was selected for a non-trivial change (review L-5): unmet, never pass');
+  for (const r of independent) {
     const last = (run.reviews ?? []).filter((v) => v.role === r.role).at(-1);
     if (!last) { why.push(`no independent review for ${r.role}`); continue; }
     if (last.commit !== run.change.build.commit) { why.push(`${r.role} reviewed ${last.commit}, not ${run.change.build.commit}`); continue; }

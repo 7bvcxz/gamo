@@ -26,7 +26,7 @@
     },
     "output": {
       "type": "object", "additionalProperties": false, "required": ["kind"],
-      "properties": { "kind": { "enum": ["change", "review", "decision", "release"], "description": "change: commits with their own evidence; review: a verdict and defects (contracts/team-review.schema.json); decision: a recorded choice with its reason; release: a release verdict" } }
+      "properties": { "kind": { "enum": ["change", "review", "decision", "release"], "description": "change: commits with their own evidence; review: a verdict and defects (the team.review.record input in COMMANDS.md); decision: a recorded choice with its reason; release: a release verdict" } }
     },
     "permissions": {
       "type": "object", "additionalProperties": false, "required": ["capabilities", "writes"],

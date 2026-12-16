@@ -40,9 +40,17 @@ has no authoring capability and writes nothing, and returns a review. Only QA ro
 
 ## 3. Selection by risk
 
-`team.select` (and `team.run.start`) picks the roles a change needs, each with why:
+`team.select` (and `team.run.start`) picks the roles a change needs, each with why. **The commit is read, not only
+the declaration** (Step 20 delta, review H-1/M-2): its own changed files (against its first parent, or a named `base`)
+join the declared paths, the run records any it did not declare (`undeclared_paths`), and files under the policy's
+`risk.high_paths` (the SDK runner, the clock, checkpoints, replays, the gateway, deploy scripts, a game's
+`project.godot` or export presets) or in two or more game folders (found by discovery, not a list) raise the risk to
+high.
 - **A trivial change** takes no independent role, and the answer says so: prose that describes no command, number or
-  rule. Not every change has to wear every role.
+  rule. Not every change has to wear every role. Trivial is **checked**: declared docs at low risk, and every file the
+  commit changes is under `risk.trivial_paths` (`*.md`, `*.txt`) and none under `risk.trivial_never` (normative
+  architecture, role contracts, `AGENTS.md`, `CLAUDE.md`, design documents). Otherwise `E_SCHEMA` names the files;
+  trivial without a commit is refused.
 - **Any other change** takes functional QA and regression QA (`always`). It also takes the roles whose paths globs it
   touches, whose kinds it is (code, data, art, animation, audio, clock, save, physics, ui, build, release, balance,
   performance), and whose risk threshold it reaches.
@@ -59,8 +67,11 @@ Examples (T-TEAM-SELECT):
 - **An independent role** gets the requirements, the build (the commit, and the worktree command) and the artifacts.
   It never gets the author's notes: the packet lists them as `withheld`. QA judges the work, not the author's account
   of it.
-- **Each packet issues an assignment token.** An independent review must quote it, which binds the review to the
-  packet it answered.
+- **Each packet issues an assignment token** for that role and the commit then under review. An independent review
+  must quote a token of its own role, for the commit it reviews, not used before: one packet, one review (review
+  L-2, M-4).
+- **A retest packet hands over the fixed defects** (`to_verify`: each with its reproduction, expected and actual), so a
+  fresh-context verifier knows what to re-test (review L-3).
 
 ## 5. Reviews, defects and the gate
 
@@ -69,19 +80,39 @@ Examples (T-TEAM-SELECT):
   (`E_PERMISSION` otherwise);
 - **assignment:** it quotes its packet's assignment, and the role was selected;
 - **evidence:** it cites the commands it ran;
-- **budget:** the role has attempts left (three, then escalate);
-- **defects:** every defect has a reproduction, an expected and an actual result.
+- **budget:** the role has attempts left (three, then escalate; an escalation decision may grant one more);
+- **defects:** every defect has a reproduction, an expected and an actual result, and an id not used before in the run;
+- **consistency:** a review that finds a blocking defect does not pass (review L-1).
+
+Identities are compared trimmed, case-folded and NFKC-normalised: the author's id with another case or a space is
+still the author (review M-1).
 
 **Defects** carry a severity: blocker and major block the gate, minor and trivial do not (`agents/policy.json`). Their
 statuses are open, fixed, verified, rejected and reopened.
-- The author marks a defect fixed. A fix is a new commit under review: `team.build.update`.
-- Only someone other than the author verifies it, on the commit under review (`E_PERMISSION` otherwise).
+- The author marks a defect fixed, naming the fix commit. A fix is a new commit under review: `team.build.update`.
+- Only someone other than the author verifies it: a **fixed** defect, on the commit under review, quoting the
+  assignment of a packet for that commit and an independent role of the run (`E_PERMISSION` for the author).
+- **Rejecting is never the author's** (review H-2): the reviewer who found a defect may withdraw it; anyone else needs
+  a recorded escalation decision (`team.escalate … decision reject_defect`), quoted as `decision`. Reopening is not the
+  author's either.
 
 **The gate** (`team.gate`):
 - **pass:** every selected independent role reviewed **the commit under review** with a passing verdict, and every
-  blocking defect is verified (or rejected);
+  blocking defect is verified, or rejected by its finder or by an escalation decision;
 - **fail:** a blocking defect is open, or a review failed;
-- **unmet:** anything else, such as a missing review or a review of an older commit. Unmet is never pass.
+- **unmet:** anything else, such as a missing review, a review of an older commit, a `blocked` review, or a
+  non-trivial run with no independent role at all. Unmet is never pass.
+
+**Escalation and conflict** have a command (review M-3): `team.escalate` records a decision by the role's
+`escalates_to` (or the owner), never by the author — one more attempt for a role whose budget is spent, a disputed
+defect rejected or upheld — with its reason. A commit with an unfinished run (gate not pass) cannot get a clean new
+run: the new one names the run it `supersedes`, and every unresolved defect comes along. `team.runs` lists the runs,
+per commit.
+
+**The records.** A run is read, changed and written under its lock, so concurrent `team.*` calls keep every update
+(review H-3: without it, two of four races lost a failing review and its blocker). Each write stores a revision and a
+checksum; a record changed outside `team.*`, damaged or without a run's shape is refused (`E_CHECK_FAILED`,
+`E_SCHEMA`) rather than read (review L-5).
 
 **Conflict.** The builder answers a defect with evidence or fixes it. A disagreement evidence does not settle goes to
 the role's `escalates_to` (the technical director, or the designer for gameplay and balance), who decides and records
@@ -100,8 +131,9 @@ its review through `team.review.record`, and is identified by the honest label "
 launched by the author session".
 
 Budgets:
-- three attempts per role, then escalation;
-- at most three agents at a time on this host, for memory (`agents/policy.json`).
+- three attempts per role, then escalation (enforced);
+- at most three agents at a time on this host, for memory (`agents/policy.json`): guidance for whoever launches
+  agents. Studio starts none, so it does not enforce it (review L-7).
 
 **The assignment token is a binding, not a secret.** The orchestrator issues it, so it proves which packet a review
 answered, not that the author could not have read it. Independence rests on the reviewer's separate context, worktree
@@ -134,5 +166,12 @@ context: independent of the author, not of each other, and each record says so.
 - Studio records which reviewer said what. It cannot prove from the inside that two contexts were really separate:
   that rests on how the orchestrator launched them, and the label says so.
 - No export to a particular agent framework's format is built. The packets are plain JSON for any orchestrator.
+- **Orchestration is by hand** (review L-10): Studio is a provider-neutral record keeper. Nothing in it hands out
+  packets on its own, sequences roles, or binds a role to an agent; the orchestrator (here, the author session with
+  Claude Code's Agent tool) does, and records through the CLI.
+- **What the acceptance shows, and what it does not** (review observation): the author wrote the requirements, which
+  name the cooldown rule and its value, and the planted change was one line the reviewer read. The run proves the
+  recording, refusal and retest machinery on a real defect; it says little about how well QA finds defects it is not
+  pointed at. Detection power is a gameplay-QA question for Step 22.
 - A regression-QA verdict that depends on host load cannot be forced: the demo's gate stays unmet until a run on a
   quiet host, and the reviewer records again (budget: two attempts left).

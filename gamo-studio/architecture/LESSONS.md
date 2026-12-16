@@ -133,3 +133,17 @@ requirement comes from the roadmap's contract and the history only supports part
   measurements, so the run stands, but the packet's withholding was undone by `git log`. **Rule:** a commit put under
   independent review carries a neutral subject that states the change, not its purpose or its flaws; anything that
   would hint at the answer goes in the author's notes, which the packet withholds.
+
+- **2026-12-16: a flag that exempts a change from review must be checked against the change, not taken from whoever
+  sets it.** Step 20's `trivial: true` skipped every independent role on the author's word; the independent review
+  passed a high-risk code commit through its own gate with it (H-1). The same review found the author could reject the
+  QA's blocker and so pass the gate (H-2). **Rule:** any input that lowers a gate's bar (trivial, rejected, waived,
+  quarantined) is either verified from the artifact itself (the commit's diff) or decided by someone other than the
+  author, on the record.
+
+- **2026-12-16: a JSON record that several commands read, change and write needs a lock, even when each command is
+  quick.** Step 20's team run records were rewritten without one; in two of four races a QA's failing review and its
+  blocker disappeared and every caller got `ok: true` (H-3). The repository already had a lock (`withLock`). **Rule:**
+  every read-modify-write of a shared record goes through `withLock`, and a test fires the writers at once and counts
+  what survived.
+

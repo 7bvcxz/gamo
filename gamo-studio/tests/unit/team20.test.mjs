@@ -2,7 +2,7 @@
 // what a packet hands over, which reviews count, and the gate (ADR-0012: a gate with no independent review is unmet).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { loadRoles, loadPolicy, roleProblems, selectRoles, packetFor, reviewProblems, defectUpdateProblems, gateState } from '../../src/core/team.mjs';
+import { loadRoles, loadPolicy, roleProblems, selectRoles, packetFor, reviewProblems, defectUpdateProblems, gateState, trivialProblems, impliedRisk, sameIdentity } from '../../src/core/team.mjs';
 
 const roles = loadRoles(); const policy = loadPolicy();
 const doc = (id) => JSON.parse(JSON.stringify(roles.find((r) => r.id === id).doc));
@@ -48,9 +48,38 @@ test('T-TEAM-REVIEW: a review is refused when the author reviews its own work fo
   assert.deepEqual(reviewProblems(ok, { ...run, reviews: [1, 2, 3].map(() => ({ role: 'gameplay-qa' })) }, role, policy).map((p) => p.code), ['budget']);
   assert.deepEqual(reviewProblems({ ...ok, commands_run: [] }, run, role, policy).map((p) => p.code), ['no_evidence']);
   assert.deepEqual(reviewProblems({ ...ok, findings: [{ id: 'D1', severity: 'major', title: 'x' }] }, run, role, policy).map((p) => p.code), ['no_reproduction']);
-  assert.deepEqual(defectUpdateProblems({ status: 'fixed', by: author }, run), [], 'the author fixes');
-  assert.deepEqual(defectUpdateProblems({ status: 'verified', by: author }, run).map((p) => p.code), ['self_review'], 'and never verifies its own fix');
-  assert.deepEqual(defectUpdateProblems({ status: 'verified', by: qa }, run), []);
+  // a defect: the author fixes it; only someone else, holding an assignment for the commit under review, verifies it (review M-1)
+  const D = { id: 'D1', role: 'gameplay-qa', severity: 'blocker', status: 'open', found_by: qa };
+  const withAsg = { ...run, assignments: { 'gameplay-qa': [{ token: 'asg-000000000001', commit: 'c1' }], 'regression-qa': [{ token: 'asg-000000000002', commit: 'c0' }] } };
+  assert.deepEqual(defectUpdateProblems({ status: 'fixed', by: author }, withAsg, D), [], 'the author fixes');
+  const fixed = { ...D, status: 'fixed' };
+  assert.deepEqual(defectUpdateProblems({ status: 'verified', by: author, assignment: 'asg-000000000001' }, withAsg, fixed).map((p) => p.code), ['self_review'], 'and never verifies its own fix');
+  assert.deepEqual(defectUpdateProblems({ status: 'verified', by: { ...author, id: ` ${author.id.toUpperCase()} ` }, assignment: 'asg-000000000001' }, withAsg, fixed).map((p) => p.code), ['self_review'], 'the author\'s id in another case or with spaces is still the author');
+  assert.deepEqual(defectUpdateProblems({ status: 'verified', by: qa, assignment: 'asg-000000000001' }, withAsg, fixed), []);
+  assert.deepEqual(defectUpdateProblems({ status: 'verified', by: qa }, withAsg, fixed).map((p) => p.code), ['no_assignment'], 'no assignment, no verification');
+  assert.deepEqual(defectUpdateProblems({ status: 'verified', by: qa, assignment: 'asg-000000000002' }, withAsg, fixed).map((p) => p.code), ['stale_assignment'], 'an assignment for another commit');
+  assert.deepEqual(defectUpdateProblems({ status: 'verified', by: qa, assignment: 'asg-000000000001' }, withAsg, D).map((p) => p.code), ['transition'], 'only a fixed defect is verified');
+  // rejecting (review H-2): never the author; the finder may withdraw it; anyone else only with an escalation decision
+  assert.deepEqual(defectUpdateProblems({ status: 'rejected', by: author }, withAsg, D).map((p) => p.code), ['self_review', 'not_finder'], 'the author cannot reject a defect found in its change');
+  assert.deepEqual(defectUpdateProblems({ status: 'rejected', by: qa }, withAsg, D), [], 'the finder withdraws it');
+  const other = { kind: 'agent', id: 'td', context: 'ctx-td' };
+  assert.deepEqual(defectUpdateProblems({ status: 'rejected', by: other }, withAsg, D).map((p) => p.code), ['not_finder']);
+  assert.deepEqual(defectUpdateProblems({ status: 'rejected', by: other, decision: 'esc-1' }, { ...withAsg, escalations: [{ id: 'esc-1', decision: 'reject_defect', defect: 'D1' }] }, D), [], 'or an escalation decision rejects it');
+  // a review that finds a blocker does not pass (L-1); a defect id is used once per run (L-4)
+  assert.deepEqual(reviewProblems({ ...ok, verdict: 'pass', findings: [{ id: 'X1', severity: 'blocker', title: 'x', reproduction: 'r r r r r r r r', expected: 'a', actual: 'b' }] }, run, role, policy).map((p) => p.code), ['inconsistent']);
+  assert.deepEqual(reviewProblems({ ...ok, verdict: 'fail', findings: [{ id: 'D1', severity: 'minor', title: 'x', reproduction: 'r r r r r r r r', expected: 'a', actual: 'b' }] }, { ...run, defects: [D] }, role, policy).map((p) => p.code), ['duplicate_defect']);
+  assert.ok(sameIdentity({ id: 'Qa-1 ' }, { id: 'qa-1' }) && !sameIdentity({ id: 'qa-1' }, { id: 'qa-2' }));
+});
+
+test('T-TEAM-TRIVIAL-CHECKED (review H-1, M-2): trivial is checked against the commit\'s own files, never taken from the author; the files a commit really changes raise the risk', () => {
+  assert.deepEqual(trivialProblems({ kinds: ['docs'], risk: 'low' }, ['qa-docs/01-overview.md', 'motorio/README.md'], policy), []);
+  assert.deepEqual(trivialProblems({ kinds: ['docs'] }, ['gamo-studio/src/core/team.mjs'], policy).map((p) => p.code), ['not_prose'], 'code is not prose, whatever the author says');
+  assert.deepEqual(trivialProblems({ kinds: ['docs'] }, ['gamo-studio/architecture/CLOCK_CONTRACT.md'], policy).map((p) => p.code), ['not_prose'], 'a normative document states rules');
+  assert.deepEqual(trivialProblems({ kinds: ['code', 'clock'], risk: 'high' }, ['README.md'], policy).map((p) => p.code), ['not_docs', 'risk']);
+  assert.deepEqual(trivialProblems({ kinds: ['docs'] }, [], policy).map((p) => p.code), ['no_diff']);
+  assert.deepEqual(impliedRisk('low', ['gamo-studio/sdk/godot/studio/runner.gd'], policy).risk, 'high', 'the runner is high risk whatever was declared');
+  assert.deepEqual(impliedRisk('medium', ['motorio/x.gd', 'windup/y.gd'], policy, ['motorio', 'windup']).risk, 'high', 'two games');
+  assert.deepEqual(impliedRisk('medium', ['motorio/x.gd'], policy, ['motorio', 'windup']).risk, 'medium');
 });
 
 test('T-TEAM-GATE: unmet without an independent review (never pass); fail with an open blocking defect; unmet when the review is of another commit; pass when every independent role passed the commit under review and every blocking defect is verified; a trivial run passes with no roles', () => {
@@ -65,4 +94,12 @@ test('T-TEAM-GATE: unmet without an independent review (never pass); fail with a
   assert.equal(gateState({ ...done, defects: [{ id: 'D2', severity: 'minor', status: 'open' }] }, policy).state, 'pass', 'a minor defect does not block');
   assert.equal(gateState({ ...done, defects: [{ id: 'D1', severity: 'blocker', status: 'fixed' }] }, policy).state, 'fail', 'fixed is not verified');
   assert.equal(gateState({ ...base, roles: [], trivial: true }, policy).state, 'pass');
+  // the rule the acceptance rests on (review M-4): a blocked review is not a pass, and it is not a fail either — unmet
+  const blocked = { ...done, reviews: [review('gameplay-qa', 'pass'), { ...review('regression-qa', 'blocked') }] };
+  assert.deepEqual([gateState(blocked, policy).state, gateState(blocked, policy).why.join()], ['unmet', 'regression-qa: blocked']);
+  assert.equal(gateState({ ...done, reviews: [review('gameplay-qa', 'pass'), review('regression-qa', 'fail')] }, policy).state, 'fail', 'a failing review alone fails the gate');
+  // a blocker rejected by its finder or by decision resolves; open does not (review H-2's other half is in defectUpdateProblems)
+  assert.equal(gateState({ ...done, defects: [{ id: 'D1', severity: 'blocker', status: 'rejected' }] }, policy).state, 'pass');
+  // a non-trivial run with no independent role is never passed (review L-5)
+  assert.equal(gateState({ ...base, roles: [{ role: 'technical-director', independent: false }] }, policy).state, 'unmet');
 });

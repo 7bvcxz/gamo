@@ -1653,7 +1653,7 @@ side effect **control** · timeout 10000 ms · runs in the daemon
 | `--by` | object | yes |  |
 | `--notes` | string |  |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
 
 ### `team.defect.update` (v1.0.0)
 
@@ -1669,8 +1669,28 @@ side effect **control** · timeout 10000 ms · runs in the daemon
 | `--by` | object | yes |  |
 | `--commit` | string |  |  |
 | `--evidence` | string | yes |  |
+| `--assignment` | string |  | verified: the assignment of a packet for the commit under review |
+| `--decision` | string |  | rejected by escalation: the decision (team.escalate) |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_PERMISSION`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PERMISSION`.
+
+### `team.escalate` (v1.0.0)
+
+Record an escalation decision on a run (the role's escalates_to, never the author): grant a role one more attempt, reject or uphold a disputed defect.
+
+side effect **control** · timeout 10000 ms · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--run` | string | yes |  |
+| `--role` | string | yes |  |
+| `--by` | object | yes |  |
+| `--as-role` | string | yes |  |
+| `--decision` | "extra_attempt" \| "reject_defect" \| "uphold_defect" | yes |  |
+| `--defect` | string |  |  |
+| `--reason` | string | yes |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PERMISSION`.
 
 ### `team.gate` (v1.0.0)
 
@@ -1682,7 +1702,7 @@ side effect **read** · timeout 10000 ms · idempotent
 |---|---|---|---|
 | `--run` | string | yes |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
 
 ```
 gstudio team.gate --run <run>
@@ -1699,7 +1719,7 @@ side effect **control** · timeout 10000 ms · runs in the daemon
 | `--run` | string | yes |  |
 | `--role` | string | yes |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
 
 ### `team.review.record` (v1.0.0)
 
@@ -1719,7 +1739,7 @@ side effect **control** · timeout 10000 ms · runs in the daemon
 | `--commands-run` | array | yes |  |
 | `--notes` | string |  |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_PERMISSION`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PERMISSION`.
 
 ### `team.roles` (v1.0.0)
 
@@ -1731,7 +1751,7 @@ side effect **read** · timeout 10000 ms · idempotent
 |---|---|---|---|
 | `--role` | string |  |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
 
 ```
 gstudio team.roles
@@ -1747,11 +1767,28 @@ side effect **control** · timeout 20000 ms · runs in the daemon
 |---|---|---|---|
 | `--task` | object | yes |  |
 | `--change` | object | yes |  |
+| `--supersedes` | string |  |  |
 | `--author` | object | yes |  |
 | `--author-notes` | string |  | the author's own reasoning: handed only to roles that see author_notes, never to an independent role |
 | `--artifacts` | array |  |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
+
+### `team.runs` (v1.0.0)
+
+The team runs in the Studio home: each with its commit, gate and whether a later run superseded it; optionally only those of a commit.
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--commit` | string |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
+
+```
+gstudio team.runs
+```
 
 ### `team.select` (v1.0.0)
 
@@ -1765,8 +1802,10 @@ side effect **read** · timeout 10000 ms · idempotent
 | `--kinds` | array |  |  |
 | `--risk` | "low" \| "medium" \| "high" |  |  |
 | `--trivial` | boolean |  |  |
+| `--commit` | string |  | with a commit, its own diff is read too: trivial is checked and the risk its files imply applies |
+| `--base` | string |  |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
 
 ## time
 
