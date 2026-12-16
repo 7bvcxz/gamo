@@ -100,6 +100,7 @@ async function frame(show = false) {
   if (!state.session) { $('frame').hidden = true; $('noframe').hidden = false; return; }
   const r = await api(`/api/frame?session=${encodeURIComponent(state.session)}`);
   if (show) { $('cli').textContent = r.cli ?? ''; say(r.blob ? `capture.frame: tick ${r.tick}` : `capture.frame: ${r.error?.code} ${r.error?.message ?? ''}${hint(r.error)}`, !r.blob); }
+  if (!r.blob && r.error?.code === 'E_SESSION') loadSessions();   // a crashed or gone session shows as such in the list
   if (r.blob && r.ok) { const img = $('frame'); const old = img.src; img.src = URL.createObjectURL(r.blob); if (old.startsWith('blob:')) URL.revokeObjectURL(old); img.hidden = false; $('noframe').hidden = true; img.alt = `the game's frame at tick ${r.tick}`; }
   else { $('frame').hidden = true; $('noframe').hidden = false; $('noframe').textContent = r.error ? `${r.error.code}: ${r.error.message}` : 'no frame'; }
 }
@@ -114,7 +115,7 @@ $('refresh').onclick = async () => { if (!state.session) { say('select a session
 $('filter').oninput = () => refresh();
 $('entities').onclick = need(async () => { const env = await run('entity.list', { ...S(), limit: 200 }); if (env.ok) $('entity-list').innerHTML = (env.result.items ?? []).map((i) => `<li><span>${escHtml(i.id)}</span><span class="dim">${escHtml(i.kind)} ${escHtml(i.summary?.x ?? '')},${escHtml(i.summary?.y ?? '')}</span></li>`).join(''); });
 // live: capture.frame and state.get once a second, one after the other (never overlapping), each logged like any call;
-// it stops by itself after five minutes (300 frames in the run, 600 log lines) — a long watch is a capture.video
+// it stops by itself after five minutes (300 frames in the run, about 900 log lines) — a long watch is a capture.video
 const LIVE_MS = 1000; const LIVE_LIMIT_MS = 5 * 60 * 1000;
 async function liveLoop(token) {
   const t0 = Date.now();

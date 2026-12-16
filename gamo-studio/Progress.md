@@ -93,7 +93,15 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
 - Verified:
   - unit editor23 4/4: gates, policy, CLI and log, frame. 17/17 mutations caught (`step23/delta-mutations.txt`).
   - integration T-PARITY-CLI-EDITOR 1/1 on the actual reference runtime.
-  - browser acceptance 40/40 (`step23/e2e-6/`, and `e2e-7` at the commit).
+  - browser acceptance 42/42 (`step23/e2e-9/`).
+- Two further re-reviews (not met): N1–N8 corrected in `e3adc218`; then P1–P6.
+  - P1: only a step that starts a session may carry `result_ids`, and only for its session.
+  - P2: observer frames count in the evidence budget.
+  - P3: replacing a named record is a CLI operation.
+  - P4: batch steps are logged with the map as it stood.
+  - P5: tests for an owned `result.session`, the observer flag and array input.
+  - P6: docs.
+  - Mutations 7/7 (`step23/delta3-mutations.txt`).
 - Next: a re-review of the corrections, then Step 24 (the editor modules, in progress).
 
 ## Step 22 — Gameplay QA, autonomous legal play and balance (#218) — 2026-12-16

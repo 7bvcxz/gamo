@@ -80,7 +80,7 @@ A tool the server's profile may not use is **not offered**: it is still reachabl
 | Profile | Classes |
 |---|---|
 | `observe` (default) | `read`, and `capture.frame` as an **observer** on any session: never the owner's evidence (EDITOR.md §1) |
-| `play` | also `input`, `control` and the captures, under the front ends' policy (`src/gateway/frontpolicy.mjs`, shared with the editor): a session, play run or job is written only when this server started it; `daemon.stop` and `run.clean` are refused; a named record is replaced only when this server made it |
+| `play` | also `input`, `control` and the captures, under the front ends' policy (`src/gateway/frontpolicy.mjs`, shared with the editor): a session, play run or job is written only when this server started it; `daemon.stop` and `run.clean` are refused; replacing a named record (`overwrite`) is a CLI operation |
 | `--allow fixture` / `--allow authoring` | add those classes exactly as the CLI's `--allow`; grants are recorded in `logs/grants.ndjson` **before** the call |
 
 - **Destructive operations stay at the CLI:** `run.clean` (with the CLI's `--allow destructive`) and `daemon.stop`.

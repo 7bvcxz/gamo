@@ -13,6 +13,7 @@ import { tmp } from '../helpers/tmp.mjs';
 import { startEditor, cliFor } from '../../src/editor/server.mjs';
 import { SCOPE_OF, OBSERVE_CAPTURES, checkCall } from '../../src/editor/policy.mjs';
 import { buildRegistry } from '../../src/gateway/compose.mjs';
+import { evidenceBytes } from '../../src/core/evidence.mjs';
 
 const S = (c) => `session-20261216T000000000Z-${c.repeat(6)}`;
 const MINE = S('a'); const OTHER = S('b'); const NEW2 = S('c');
@@ -27,8 +28,9 @@ const daemon = {
     if (id === 'play.run') return { ok: true, command: id, request_id: 'req-4', result: { run: 'play-mine' } };
     if (id === 'capture.frame') return frameReply ?? { ok: false, command: id, error: { code: 'E_UNSUPPORTED', message: 'no pixels' } };
     if (id === 'daemon.start') return { ok: true, command: id, result: { running: true, sessions: [{ session: OTHER }, OTHER] } };   // the gateway's status: every session
+    if (id === 'qa.run') return { ok: true, command: id, result: { run: 'qa-20261216t000000-abcdef', session: OTHER } };   // a 'new' command that names a session it did not create
     if (id === 'job.wait') return { ok: true, command: id, result: { job: p.input.job, command: 'session.start', state: 'done', envelope: { ok: true, command: 'session.start', result: { session: S('e') } } } };
-    if (id === 'batch.run') { const idMap = {}; for (const st of p.input.steps) if (st.command === 'session.start' && st.result_ids?.session) idMap[st.result_ids.session] = S('d'); return { ok: true, command: id, request_id: 'req-b', result: { id_map: idMap, steps: p.input.steps.map((st, i) => ({ index: i, command: st.command, status: 'passed', request_id: `req-b${i}`, envelope: { ok: true, command: st.command, request_id: `req-b${i}`, result: st.command === 'session.start' ? { session: S('d') } : {} } })), passed: p.input.steps.length, failed: 0, skipped: 0 } }; }
+    if (id === 'batch.run') { const idMap = {}; for (const st of p.input.steps) if (st.command === 'session.start' && st.result_ids?.session) idMap[st.result_ids.session] = S('d'); return { ok: true, command: id, request_id: 'req-b', result: { id_map: idMap, steps: p.input.steps.map((st, i) => ({ index: i, command: st.command, status: 'passed', request_id: `req-b${i}`, ...(st.command === 'session.start' ? { result_ids: { session: S('d') } } : {}), envelope: { ok: true, command: st.command, request_id: `req-b${i}`, result: st.command === 'session.start' ? { session: S('d') } : {} } })), passed: p.input.steps.length, failed: 0, skipped: 0 } }; }
     if (id === 'content.apply') { const g = fs.existsSync(path.join(home, 'logs', 'grants.ndjson')) ? fs.readFileSync(path.join(home, 'logs', 'grants.ndjson'), 'utf8') : ''; grantSeenAtCall.push(/"command":"content\.apply"/.test(g)); }
     return { ok: true, command: id, request_id: 'req-0', result: {} };
   },
@@ -115,8 +117,20 @@ test('T-EDITOR-POLICY: every command that is not a read is classified (an unknow
   // a session a submitted job started is its own once the job is read (re-review N8)
   assert.equal(await code(w, 'job.submit', { command: 'session.start', input: { project: 'p' } }), 'ok'); assert.equal(await code(w, 'job.wait', { job: 'job-mine' }), 'ok');
   assert.equal(await code(w, 'time.advance', { session: S('e'), ticks: 1 }), 'ok', 'the session its job started');
-  // a record it made may be replaced by it, and only that one
-  assert.equal(await code(w, 'snapshot.save', { session: MINE, name: 'mine' }), 'ok'); assert.equal(await code(w, 'snapshot.save', { session: MINE, name: 'mine', overwrite: true }), 'ok');
+  // replacing a named record is a CLI operation, even one this editor made (re-review P3: the CLI may have replaced it since)
+  assert.equal(await code(w, 'snapshot.save', { session: MINE, name: 'mine' }), 'ok'); assert.equal(await code(w, 'snapshot.save', { session: MINE, name: 'mine', overwrite: true }), 'E_PERMISSION');
+  // re-review P1: only a step that starts a session may carry result_ids, and only for its session
+  for (const steps of [
+    [{ command: 'state.get', input: { session: OTHER }, result_ids: { session: 'placeholder' } }, { command: 'time.advance', input: { session: 'placeholder', ticks: 3 } }],
+    [{ command: 'session.start', input: { project: 'p' }, result_ids: { session: S('g'), job: 'job-x' } }],
+    [{ command: 'job.list', input: {}, result_ids: { job: 'job-mine' } }, { command: 'job.cancel', input: { job: 'job-mine' } }],
+  ]) assert.equal(await code(w, 'batch.run', { steps }), 'E_PERMISSION', JSON.stringify(steps).slice(0, 120));
+  // a command that names a session it did not create grants nothing (re-review P5, D19)
+  assert.equal(await code(w, 'qa.run', { project: 'p' }), 'ok'); assert.equal(await code(w, 'time.advance', { session: OTHER, ticks: 1 }), 'E_PERMISSION', 'a session named in a qa.run answer is not its own');
+  // the observer flag opens nothing but a frame (re-review P5, D11)
+  assert.equal(await code(ro, 'time.advance', { session: OTHER, ticks: 1, observer: true }), 'E_PERMISSION');
+  assert.equal(await code(ro, 'capture.frames', { session: OTHER, count: 2, observer: true }), 'E_PERMISSION');
+  assert.equal((await req(w.port, '/api/invoke', { token: w.token, method: 'POST', body: { id: 'state.get', input: ['session-x'] } })).status, 400, 'an array input (re-review P5, D17)');
   // a frame of another's session from a write editor is an observer's too
   assert.equal(await code(w, 'capture.frame', { session: OTHER }), 'ok'); assert.equal(calls.at(-1).p.input.observer, true);
   assert.equal(await code(w, 'capture.frame', { session: MINE }), 'ok'); assert.equal(calls.at(-1).p.input.observer, undefined, 'its own session: the owner\'s evidence');
@@ -147,6 +161,13 @@ test('T-EDITOR-CLI-LOG: the shown CLI is what a shell runs (quotes and all) with
   // a replayed log's batch: the remapped step is logged as it ran, on the new session (re-review N3)
   const OLD = S('f'); const rb = await inv(a, 'batch.run', { steps: [{ command: 'session.start', input: { project: 'p' }, result_ids: { session: OLD } }, { command: 'time.advance', input: { session: OLD, ticks: 5 } }] });
   assert.equal(rb.json.ok, true, JSON.stringify(rb.json.error));
+  // re-review P4: a step that ran before the map changed is logged with its own ids (MINE is aliased only from step 1 on)
+  await inv(a, 'session.start', { project: 'p' });
+  const logBefore = lines('commands.ndjson').length;
+  const rc = await inv(a, 'batch.run', { steps: [{ command: 'time.advance', input: { session: MINE, ticks: 1 } }, { command: 'session.start', input: { project: 'p' }, result_ids: { session: MINE } }, { command: 'time.advance', input: { session: MINE, ticks: 2 } }] });
+  assert.equal(rc.json.ok, true, JSON.stringify(rc.json.error));
+  const seq = lines('commands.ndjson').slice(logBefore).filter((l) => l.command === 'time.advance').map((l) => l.input.session);
+  assert.deepEqual(seq, [MINE, S('d')], 'each step with the map as it stood when it ran');
   const reg = buildRegistry(); const log = lines('commands.ndjson');
   for (const l of log) { assert.doesNotThrow(() => reg.describe(l.command), `${l.command} is a registry command`); assert.notEqual(l.command, 'batch.run'); for (const k of ['at', 'input', 'allow', 'registry_version', 'ok', 'request_id', 'result_ids']) assert.ok(k in l, `${l.command}: ${k}`); }
   assert.ok(log.some((l) => l.command === 'session.start' && l.in_batch === 'req-b' && l.result_ids.session === S('d')), 'a batch is logged as its steps, with the ids they made');
@@ -168,5 +189,8 @@ test('T-EDITOR-FRAME: the preview\'s capture.frame is a logged call with its CLI
   frameReply = { ok: true, command: 'capture.frame', result: { path: 'artifacts/f.png', sha256: 'f'.repeat(64), tick: '7' } }; assert.equal((await get()).json.error.code, 'E_CHECK_FAILED');
   frameReply = { ok: true, command: 'capture.frame', result: { path: '../../secret.txt', sha256: sha, tick: '7' } }; assert.equal((await get()).json.error.code, 'E_PATH', 'outside the run');
   frameReply = { ok: true, command: 'capture.frame', result: { path: 'artifacts/link.png', sha256: sha, tick: '7' } }; assert.equal((await get()).json.error.code, 'E_PATH', 'a link');
+  // an observer's frames count against the run's evidence budget (re-review P2)
+  const obs = path.join(home, 'runs', OTHER, 'artifacts', 'observer'); fs.mkdirSync(obs, { recursive: true }); const b0 = evidenceBytes(path.join(home, 'runs', OTHER));
+  fs.writeFileSync(path.join(obs, 'o.png'), Buffer.alloc(1000)); assert.equal(evidenceBytes(path.join(home, 'runs', OTHER)) - b0, 1000);
   frameReply = null; const un = await get(); assert.deepEqual([un.status, un.json.error.code], [200, 'E_UNSUPPORTED'], 'a command error is an answer, not a transport failure');
 });

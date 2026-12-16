@@ -75,9 +75,15 @@ export async function startEditor({ home = studioHome(), port = 0, mode = 'read'
       const steps = env.result?.steps ?? env.error?.details?.steps;
       // each step as the batch ran it: with the ids its earlier steps made, not the ids the request named (Step 23
       // re-review N3: a replay of the request's ids would write sessions the batch never touched)
-      const idMap = env.result?.id_map ?? env.error?.details?.id_map ?? {};
+      // the map as it stood when each step ran: built from the steps before it (Step 23 re-review P4)
+      const idMap = {};
       const remap = (v) => (typeof v === 'string' ? (Object.hasOwn(idMap, v) ? idMap[v] : v) : Array.isArray(v) ? v.map(remap) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, remap(x)])) : v);
-      if (Array.isArray(steps)) { for (const s of steps) if (s.status !== 'skipped') commandLog(s.command, remap(input.steps?.[s.index]?.input ?? {}), s.envelope ?? { ok: s.status === 'passed', error: { code: s.code ?? null }, request_id: s.request_id ?? null }, { in_batch: env.request_id ?? null }); }
+      if (Array.isArray(steps)) {
+        for (const s of [...steps].sort((a, b) => a.index - b.index)) {
+          if (s.status !== 'skipped') commandLog(s.command, remap(input.steps?.[s.index]?.input ?? {}), s.envelope ?? { ok: s.status === 'passed', error: { code: s.code ?? null }, request_id: s.request_id ?? null }, { in_batch: env.request_id ?? null });
+          for (const [k, old] of Object.entries(input.steps?.[s.index]?.result_ids ?? {})) { const now = s.result_ids?.[k]; if (now && now !== old) idMap[old] = now; }
+        }
+      }
       else editorLog({ event: 'batch-not-run', input, code: env.error?.code ?? null, message: env.error?.message ?? null });
     } else commandLog(id, input, env);
     return { status: 200, env, cli };

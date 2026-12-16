@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { StudioError } from './errors.mjs';
 import { decodePng, encodePng, blank, blit } from './png.mjs';
 
-export const EVIDENCE_DIRS = ['frames', 'screens', 'video', 'audio', 'sheets'];
+export const EVIDENCE_DIRS = ['frames', 'screens', 'video', 'audio', 'sheets', 'observer'];   // observer: frames a front end looked at (Step 23 re-review P2: they count)
 export const EVIDENCE_MAX_BYTES_DEFAULT = 2 * 1024 * 1024 * 1024;
 export const evidenceMaxBytes = () => {
   const v = Number(process.env.GAMO_STUDIO_EVIDENCE_MAX_BYTES ?? '');

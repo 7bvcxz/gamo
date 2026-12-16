@@ -36,13 +36,13 @@ const TABLE = {
   // starts its own sessions or runs and changes nothing that exists; a session it answers with (SESSION_CREATORS, or a
   // kept one) becomes this editor's
   new: ['session.start', 'balance.simulate', 'balance.sweep', 'capture.ticks', 'play.run', 'play.replay', 'qa.run', 'qa.reproduce', 'replay.play', 'scenario.load', 'scenario.reproduce',
-    'scenario.run', 'snapshot.restore', 'timescale.run', 'run.create', 'team.run.start'],
+    'scenario.run', 'snapshot.restore', 'timescale.run', 'run.create', 'team.run.start', 'build.export', 'release.rehearse'],
   // through the daemon, daemon.start starts nothing: it answers the gateway's status (every session). It grants nothing.
   status: ['daemon.start'],
   // a project's records in the Studio home (asset sets, clips, QA baselines and defects, a run's workspace snapshot) or,
   // with --allow authoring, its data files: an explicit write of the editor's user
   project: ['asset.import', 'asset.slice', 'asset.validate', 'asset.pack', 'asset.export', 'animation.define', 'qa.baseline.set', 'qa.defect.create', 'qa.defect.update', 'workspace.snapshot',
-    'content.apply', 'content.revert', 'content.migrate', 'adapter.conform', 'qa.quarantine.set', 'qa.quarantine.clear'],
+    'content.apply', 'content.revert', 'content.migrate', 'adapter.conform', 'qa.quarantine.set', 'qa.quarantine.clear', 'build.verify'],
   // a team run's records: written as the CLI's default ceiling writes them (team.packet mints an assignment for any run;
   // a review needs that assignment's token, and a decision its escalation role) — the team's own rules decide
   team: ['team.build.update', 'team.defect.update', 'team.escalate', 'team.packet', 'team.review.record'],
@@ -81,10 +81,9 @@ export function checkCall(reg, id, input, who, { depth = 0, created = null } = {
   if (!(who.classes.has(d.side_effect) || observe)) {
     return deny(`${id} is a ${d.side_effect} command and this editor was started ${who.mode === 'write' ? `without --allow ${d.side_effect}` : 'read-only (it may read, and look at a frame as an observer)'}`, { allowed: [...who.classes] });
   }
-  if (input?.overwrite === true) {
-    const key = RECORD_OF[id]?.(input);
-    if (!key || !who.records.has(key)) return deny(`${id} with overwrite replaces ${key ?? 'a record'} that this editor did not make: replace it from the CLI, or use another name`, { record: key ?? null });
-  }
+  // replacing a named record (a checkpoint, a recording, a clip) is a CLI operation (Step 23 re-review P3: who made the
+  // record now cannot be told from its name — the CLI may have replaced it since)
+  if (input?.overwrite === true) return deny(`${id} with overwrite replaces a named record: that is done from the CLI; use another name here`, { record: RECORD_OF[id]?.(input) ?? null });
   const scope = SCOPE_OF[id];
   if (!scope) return deny(`this editor does not know whose thing ${id} changes, so it refuses it (fail closed); use the CLI`);
   if (scope === 'refuse') return deny(`${id} ${REFUSE_WHY[id]}`);
@@ -95,6 +94,11 @@ export function checkCall(reg, id, input, who, { depth = 0, created = null } = {
     // batch's own (remapped to the new session) — only when a failed start stops the batch, or the old id would be used
     const made = new Set();
     for (const [i, s] of (input?.steps ?? []).entries()) {
+      // a batch rewrites every later step's ids through each step's result_ids (old → the id that step answered). Only a
+      // step that starts a session may carry one, and only for `session` (Step 23 re-review P1: a read step's answer
+      // names someone else's session, job or run, and the rewrite would aim a later write at it)
+      const ri = s.result_ids && typeof s.result_ids === 'object' ? Object.keys(s.result_ids) : [];
+      if (ri.length && !(SESSION_CREATORS.has(s.command) && ri.every((k) => k === 'session'))) return deny(`batch step ${i} (${s.command}) carries result_ids ${ri.join(', ')}: only a step that starts a session may, and only for its session`, { step: i });
       const e = checkCall(reg, s.command, s.input, who, { depth: depth + 1, created: input.fail_policy === 'continue' ? null : made });
       if (e) return { ...e, message: `batch step ${i} (${s.command}): ${e.message}`, details: { ...e.details, step: i } };
       // only a step that always answers with a new session is remapped by the batch (Step 23 re-review N2: a step that
@@ -121,7 +125,6 @@ export function recordResult(id, input, env, who) {
   const own = (x) => { if (typeof x === 'string' && SESSION_ID.test(x)) who.owned.add(x); };
   // only the session a call created (Step 23 re-review N1: never a status's list of every session)
   if (SESSION_CREATORS.has(id) || (MAY_KEEP.has(id) && input?.keep_session === true)) own(r.session);
-  const rec = RECORD_OF[id]?.(input); if (rec) who.records.add(rec);
   if (id === 'play.run' && typeof r.run === 'string') who.playRuns.add(r.run);
   if (id === 'job.submit' && typeof r.job === 'string') { who.jobs.add(r.job); who.jobCommands.set(r.job, { command: input?.command, input: input?.input ?? null }); }
   if ((id === 'job.wait' || id === 'job.get') && who.jobs.has(input?.job) && r.envelope) recordResult(who.jobCommands.get(input.job)?.command ?? r.command, who.jobCommands.get(input.job)?.input ?? null, r.envelope, who);
