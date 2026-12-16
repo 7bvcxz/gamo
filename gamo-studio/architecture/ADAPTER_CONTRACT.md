@@ -22,6 +22,11 @@ calls it. It is pinned to the game state it was verified against (§6).
   `step`) on every change after attach; `attach`'s `ctx.mode` says it at attach. A game whose rules
   run in its own frame loop turns its clock seam on under Studio's clock and off in realtime
   (CLOCK_CONTRACT §6, Corn's `Main.studio_seam`). Without it an adapter ignores modes.
+- `capabilities()` may declare `presentation_binding: "tolerance"` (with `presentation_reason`) when the game keeps
+  presentation on the wall clock that no tick binds (Corn's HUD flashes and notices): the runner then reports
+  `presentation.exact: false` with `adapter_tolerance` (Step 28 part 2, review F7). A game command's answer may carry
+  `clock_rebase: <reason>` when the fixture moved the game's clock by design (a save loaded, a reset; with `reloading`,
+  at the next re-attach): a declared re-base, CLOCK_CONTRACT §11.
 - `hold() -> Array[String]`, `step(n) -> {executed, barrier}`, `present(dt, alpha)`:
   CLOCK_CONTRACT §3–§5, §7. `step` runs the game's **own** per-tick code path (the same statements
   its frame loop runs per tick); `present` its own per-frame path.

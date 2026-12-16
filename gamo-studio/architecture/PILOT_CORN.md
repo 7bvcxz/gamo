@@ -104,15 +104,25 @@ switches the seam's physics step off (`set_physics_process(false)`), so in a bro
 
 | Mode | Who ticks | What the adapter does |
 |---|---|---|
-| `realtime` | the game's own pacer, untouched (CLOCK §1) | the sink only; turning the seam off restarts the pacer from now, so time spent under Studio's clock is never caught up |
+| `realtime` | the game's own pacer, untouched (CLOCK §1) | the sink only; turning the seam off restarts the pacer from now, so time spent under Studio's clock is never caught up. In realtime the runner counts every engine iteration as a tick (right for the reference's driver, one tick per physics step), so for Corn, whose pacer ticks 30 a wall second, `tick` and the game's clock part there; leaving realtime re-bases the relation (part 2, below) |
 | `engine-fixed-step`, `step` | `Main._physics_process`: exactly one tick per engine physics step, behind the game's own hold | the seam on |
 
+- **Switching modes, loading and resetting under Studio's clock** (part 2, the part-1 review's F2, F5, F6). The mode can
+  change at any point of a session (realtime ↔ step ↔ engine-fixed-step, while running too): the runner tells the adapter
+  (`clock_mode`), and each Studio-clock segment is exact (`corn-clock-28` section 5). Leaving realtime **re-bases** the
+  tick↔game-clock relation from the game's clock and sets the realtime segment's mismatches apart
+  (`realtime_mismatches`): realtime is never clock evidence (CLOCK §10.5). The `load_save` and `reset` fixtures declare a
+  re-base (`clock_rebase`): the reloaded scene at the save's tick, the reset game at 0, are expected, counted (`rebases`)
+  and never hidden time; every tick after them is exact, and the verdict is PASS (CLOCK §11, amended).
 - **The physics rate.** Studio launches `--fixed-fps 30` (the quantum). Corn's project keeps Godot's default physics rate
   of 60, so the engine ran two physics steps per frame (measured in a probe: 119 physics callbacks in 60 frames), and the
   runner, which decides each tick in its physics callback, would have decided twice per frame and paused the tree for the
   frame's second half. The runner now sets the physics rate to the launch rate before any game code runs
   (`session.probe` reports `physics_rate_project: 60`). The project setting is not changed: the shipped game's delta clamp
-  (8 × 1/60 s) stays as it was. Corn runs no engine physics, so the eligibility lint accepts the rate (CLOCK §6, amended):
+  (8 × 1/60 s) stays as it was. The override follows the launch flag, not the mode: a `realtime` session launched with
+  `fixed_fps: true` (the T-LOOP-EQUIV "realtime-fixed" reference driver) runs at 30 physics steps a second too (the
+  part-1 review measured it, F9). For Corn that is harmless (no engine physics; its pacer reads the wall clock); for the
+  reference the launch rate and the project rate are both 60. Corn runs no engine physics, so the eligibility lint accepts the rate (CLOCK §6, amended):
   its only physics callback is the declared `clock_seam`, switched off in `_ready`.
 - **No wall clock, no cap, no drop.** Under the seam `_process` runs no tick, reads no wall time for the clock and drops
   nothing: `_acc` stays where the pacer left it (below one tick) and `dropped_ticks` stays 0.
@@ -138,7 +148,9 @@ switches the seam's physics step off (`set_physics_process(false)`), so in a bro
     (wall-guard: a person must be able to read and confirm at any speed); audio playback (wall-operational: voice
     cooldowns in wall seconds, ducking, the wind bed and its leaf accents, the Audio node running while paused); the debug
     panel's telemetry. A capture near a tap or a notice can differ in the HUD; the world layer cannot.
-    `presentation_binding` is therefore `tolerance`, not `exact`.
+    `presentation_binding` is therefore `tolerance`, not `exact`. Since part 2 the runtime says so too (part-1 review
+    F7: it reported `exact: true`): the adapter's `capabilities()` declares the binding, and every clock view, capture and
+    verdict of a Corn session reports `presentation: {exact: false, reasons: ["adapter_tolerance"]}`.
 - **Autosave** (CLOCK §8): `_save_t` sums the frame delta, one quantum per tick frame under Studio's clock, so a save
   every 30 s of game time (900 ticks) and at once on an area change, a cleared area, a key or an opened gate: game-time
   cadence. As shipped it is engine frame time.
@@ -199,10 +211,16 @@ shipped game saves.
 `gstudio adapter.conform --project quadrillion-corn --expected-revision c04d2e74… --allow authoring` (2026-12-16, load
 20.8): every static check, then a live step-mode session of the committed game — attached once; `time.advance 300` with
 the game's own clock equal to the scheduler's; a focus hold of 30 rendered frames that ran no tick; 330 at the end; no clock
-mismatch. It recorded `verified_source_tree_sha256` `b9041b0c…` (the game's tree at `4fc68ab9`, unchanged since) and
-`verified_game_commit`. Sessions on that tree report `conformance: verified`; any change to the game's files makes them
-`stale` again until `adapter.conform` is re-run. A cherry-pick keeps the tree, so the hash holds on main; the recorded
-commit names the branch commit it ran on.
+mismatch. It recorded `verified_source_tree_sha256` `b9041b0c…` (the game's tree at `6112cc23` on main, unchanged since)
+and `verified_game_commit`. Sessions on that tree report `conformance: verified`; any change to the game's files makes
+them `stale` again until `adapter.conform` is re-run.
+
+**The recorded commit** (corrected after the part-1 review, F9). Part 1 recorded the checkout's HEAD, `84fbd442`, a
+commit of the local branch it ran on, which a clone of main cannot resolve. `adapter.conform` now records the commit that
+is current at conform time for the game: the last commit that changed the game's folder at the commit conform ran on
+(`gameCommitAt`, T-CONFORM-GAME-COMMIT). It was re-run in part 2 on a branch that changed only Studio (2026-12-16, load
+13–14: attach 1, 330 ticks with tick = game clock, a 30-frame hold without a tick): the tree is the same `b9041b0c…` and
+the recorded commit is **`6112cc23`**, Corn 0.1.13 on main. The tree hash, not the commit, is what sessions key on.
 
 
 ## 3. Coverage
@@ -297,7 +315,7 @@ Evidence under `~/Workspace/gamo-studio-artifacts/step28/part1/`. Load is record
 swap full, other sessions' Godot runs alongside.
 
 **`corn-ab-1x` `ab-1`** (load 12–24): 17/18. The one failure was the adapter self-test, which did not parse (a shadowed
-variable) and assumed the open panel holds the clock; fixed in `84fbd442`. The final run, **`ab-2`** (load 18–23, every
+variable) and assumed the open panel holds the clock; fixed in `bc1d804c` (on main; `84fbd442` on the part-1 branch). The final run, **`ab-2`** (load 18–23, every
 change committed): **18/18**, with the same numbers as below (1x: 29.99, 30.00 and 29.98 ticks/s, 0 dropped; the Studio
 capture at game tick 30, runner 53).
 | Check | Result |
@@ -334,7 +352,7 @@ every frame identified, phases and facing right, but measured a residual of 217 
 frame: Corn draws its 960×540 game at 1280×720 (a 4/3 stretch), and the capture's crop of its backdrop took one row more
 than the backdrop covers, the field behind it, so the body ran to the crop's bottom. That was Studio's bug, never reached
 before (the capture was refused on Corn in realtime, and the reference runs at an integer stretch). The crop is now the
-pixels the backdrop covers whole (`backdropBox`, `f631485b`, unit T-ANIM-BACKDROP-STRETCH): residual 0.67 px. `e2e-2`
+pixels the backdrop covers whole (`backdropBox`, `dfe85eb1` on main, unit T-ANIM-BACKDROP-STRETCH): residual 0.67 px. `e2e-2`
 (load 14–29): **43/43**, including capabilities (engine-fixed-step `exact`), the realtime refusal of the capture, the
 step-mode capture, and every Step 27 check.
 

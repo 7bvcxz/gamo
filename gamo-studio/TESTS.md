@@ -722,7 +722,7 @@ Normative: `architecture/PILOT_CORN.md` §2.1–§2.3, `CLOCK_CONTRACT.md` §6 (
 
 | Test | Protects | Fails when |
 |---|---|---|
-| unit corn28 T-CORN-SEAM-INERT | as shipped nothing calls `Main.studio_seam` and only it writes `studio_clock`/`tick_clock`; `_ready` switches the seam's physics step off; the pacer keeps its wall read, its 8-tick cap, its hold and its dropped count; the seam ticks the same statements behind the same hold | the seam can turn on in a player's run, or the shipped clock changed |
+| unit corn28 T-CORN-SEAM-INERT | as shipped nothing calls `Main.studio_seam` and only it writes `studio_clock`/`tick_clock`; `_ready` switches the seam's physics step off; no other `set_physics_process` and no other physics-step hook in the game's scripts (part 2, review F3); the pacer keeps its wall read, its 8-tick cap, its hold and its dropped count; the seam ticks the same statements behind the same hold | the game's code can switch the seam on (the review's M2 passed the first version), or the shipped clock changed |
 | unit corn28 T-EFS-PHYSRATE | Corn is eligible at 30 with a project rate of 60: no engine physics, its one physics callback the declared and switched-off seam | the seam undeclared, not switched off in `_ready`, or a physics body planted is accepted |
 | unit corn28 T-CORN-AUDIT | the census and the time lint are enforced on Corn: a planted per-tick helper, a wall read in the tick, a dropped inventory entry each fail | the audit is decorative |
 | unit corn28 T-CORN-MANIFEST-28 | the manifest contract takes `clock_seam` and `file:Class.function`; Corn offers realtime, engine-fixed-step and step; the unsupported capabilities give reasons; one domain per site | a domain is silently overridden by a duplicate site |
@@ -733,6 +733,19 @@ Normative: `architecture/PILOT_CORN.md` §2.1–§2.3, `CLOCK_CONTRACT.md` §6 (
 | acceptance corn-clock-28 | a headless step session: launched at 30 physics steps a second (project 60), the seam on; `time.advance` exact at 300/900/1,800 (tick = game clock, no mismatch, no hidden tick, no drop); a 30-frame focus hold runs no tick; no event-log gap; the same input twice gives the same state hash; engine-fixed-step at 1x (and, as a part 2 preview, 10x and 20x) reaches the same hashes; a portrait window at 20x runs no tick for 10 s; realtime is the game's own pacer; the real Corn folders unchanged | the clock skips, doubles or hides a tick; a run is not repeatable; a speed changes an outcome; a hold leaks |
 | acceptance corn-pilot-e2e (updated) | capabilities say engine-fixed-step `exact`; `animation.capture` is still refused in realtime, and runs in a step-mode session (12 consecutive ticks, the capture's own verdict) | a clock claim is not backed by a session |
 | Corn `tests/unit/test_studio_seam.gd` (23 checks) | in the game itself: off as shipped and the pacer ticks; on: 30 physics steps = 30 ticks, `_process` runs none and replays no stall, the sink sees every event, the drawn position is the tick's, the cosmetic clock is the tick; a portrait window holds between ticks (`size_changed`) and releases; off: the pacer restarts from now; the same input twice gives the same persisted state | the seam drifts from the shipped rules |
+
+### Step 28 part 2: the part-1 review's corrections (#224)
+
+The review: `~/Workspace/gamo-studio-review/step28p1/REVIEW.md`. Each correction's test was run on the reverted fix
+(`~/Workspace/gamo-studio-artifacts/step28/part2/mutations.txt`).
+
+| Test | Protects | Fails when |
+|---|---|---|
+| unit corn28 T-EFS-PHYSRATE-PLANTS (F1) | a project rate other than the quantum's is refused without a declared clock seam, and with one whenever anything else depends on the physics step: each of the review's plants in a copy of Corn (an `await` on `physics_frame`, a physics-processed Timer, tween or AnimationPlayer, a `physics_frame` handler, the game switching its own seam on or calling its switch, a conditional switch-off or an early return before it, the interpolation fraction, the project's physics interpolation, a physics body) | a physics-step dependency is admitted (the first lint accepted L1, L5, L6, L7, L8) |
+| unit corn28 T-CONFORM-GAME-COMMIT (F9) | `adapter.conform` records the last commit that changed the game at the commit it ran on, a commit holding the same game tree | a branch's HEAD is recorded again |
+| acceptance corn-clock-28 section 5 (F2, F5, F6, F7) | a Corn session's mode changed mid-session (realtime ↔ step ↔ engine-fixed-step, while running too): every Studio-clock segment exact and the seam on; after the realtime segments the verdict PASS (re-based, realtime mismatches apart); a save loaded idle and at 20x, and a reset: declared re-bases, no hidden tick, no jump, PASS; the verdict reports `adapter_tolerance` | the runner's mode hook is removed (M5: game Δ 8 for tick Δ 50), a realtime segment fails the session, a fixture reload or reset counts as hidden time, or the declared tolerance is reported as exact |
+| acceptance corn-ab-1x, events (F4) | the sink's stream equals the game's own telemetry log tick by tick and kind by kind, no log turnover, 71 events, in every adapter walk (realtime and the seam) | the sink drops a kind (M3: 53 against the log's 71; the old check compared the sink with itself) |
+| reference integration clock.test.mjs (rerun on the changed runner) | the scheduler's contract on the reference (T-CLK-*) | the re-base or the presentation binding changed the reference's clock |
 
 ## Not yet built
 Step 28 part 2 onward. See `architecture/ROADMAP.md`.

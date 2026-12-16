@@ -23,7 +23,9 @@ not to advance (the game pausing itself). **Pause**: a Studio-owned reason not t
 | `max` | as fast as possible, headless | batch simulation |
 
 A session's mode family is fixed at launch: `engine-fixed-step` is a process-level flag, so a
-session cannot switch between it and `exact` [07].
+session cannot switch between it and `exact` [07]. The physics rate follows the launch flag, not the mode: a session launched with
+`--fixed-fps R` runs R physics steps a second in every mode, `realtime` included (Step 28, §6; the
+part-1 review measured a realtime-fixed Corn session at 30 with a project rate of 60).
 
 ## 2. Attach point (C-3; corrected after re-review N-1)
 
@@ -318,6 +320,25 @@ game clock are in `TIME_DOMAINS.md`.
   that tick, measured by the full regression).
   `session.verdict` also fails when the game's clock moved by a different amount than the scheduled
   ticks since attach.
+- **Declared re-bases** (Step 28 part 2, the part-1 review's F5 and F6). The relation between the
+  scheduler's tick and the game's clock (`game_clock_at_attach`: the game's clock at scheduler tick 0)
+  moves only by declaration, each counted (`rebases`, `rebase_last`, a `clock_rebase` event) and never
+  hidden time:
+  - **leaving realtime**: in realtime every engine iteration counts as a tick, which is the reference's
+    driver (one tick per physics step) but not a driver that paces its ticks on the wall clock (Corn:
+    30 a wall second while the engine iterates uncapped). The realtime segment is never evidence
+    (§10.5): its mismatches move to `realtime_mismatches`, and the relation is re-based from the game's
+    clock when the Studio clock takes over;
+  - **a fixture the session asked for that moves the game's clock**: the adapter's command answers
+    `clock_rebase` (Corn: `load_save`, whose reloaded scene starts at the save's tick, re-based at its
+    re-attach; `reset`, re-based at once, a tick of the same iteration judged against the clock it
+    reached before the reset).
+
+  Every tick after a re-base must again move the clock by exactly one; `session.verdict` reports the
+  re-bases and is PASS when nothing else was counted. A re-attach the session did not ask for, a clock
+  that moves inside or between ticks, stays a mismatch.
+- **A switch to realtime taken back** before it happened (`time.set realtime` then another mode before
+  the iteration ended) does not switch later, and keeps an engine-fixed-step clock paused.
 - **An advance counts only its own ticks** (Step 08 review H-1): a tick that ran in the iteration
   before the request was read is not the request's; `tick − request.from_tick = executed_in_request`.
 - **A same-mode, same-speed `time.set` does not re-base** (it is idempotent); a speed change carries the
