@@ -46,6 +46,11 @@ test('T-CORN-SEAM-INERT: as shipped nothing turns the clock seam on; the pacer k
       if (/\bstudio_seam\s*\(/.test(c) && !/^\s*func\s+studio_seam/.test(c)) assert.fail(`${f}:${n} calls studio_seam`);
       if (/\bstudio_clock\s*=(?!=)/.test(c) && !(f === 'Main.gd' && g.name === 'studio_seam')) assert.fail(`${f}:${n} writes studio_clock`);
       if (/\btick_clock\s*=(?!=)/.test(c) && !(f === 'Main.gd' && g.name === 'studio_seam')) assert.fail(`${f}:${n} writes tick_clock`);
+      // the seam's physics step is switched only in two places: off in Main._ready, and by studio_seam (part-1 review F3: the
+      // game enabling its own physics step at frame 10 passed this test, and production then ticked twice a frame)
+      if (/\bset_physics_process\b/.test(c) && !(f === 'Main.gd' && (g.name === 'studio_seam' || (g.name === '_ready' && /^\s*set_physics_process\(false\)\s*$/.test(c)))))
+        assert.fail(`${f}:${n} switches physics processing outside Main._ready's switch-off and studio_seam: ${c.trim()}`);
+      if (/\b(physics_frame|_physics_process)\b/.test(c) && !(f === 'Main.gd' && g.name === '_physics_process' && /^\s*func\s/.test(c))) assert.fail(`${f}:${n} another physics-step hook: ${c.trim()}`);
     }
   }
   assert.match(main, /^var studio_clock: bool = false/m);
