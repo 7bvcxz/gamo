@@ -433,6 +433,15 @@ test('T-TEAM-SAME-INSTANT (delta-8 T-4): a start, a refused start or a move that
   const st = ok(rc.result);
   assert.ok((st.learned ?? []).some((l) => l.run === c.R1), `the start learned from R1 as it is after its write: ${JSON.stringify(st.learned)}`);
   assert.equal((await gateOf(c.t, c.R1)).gate.state, 'unmet', 'dev2\'s pass of R1 no longer counts');
+  // ... and while dev2's move of its own run onto F2 is written: the move learns from every run as it is after the move
+  const d = await mk(); d.t.g('checkout', '-q', '-b', 'dev2-own', d.t.g('rev-parse', `${d.F2}^`)); const D0 = d.t.commit({ 'src/d.gd': 'd = 1  # dev2\n' }, 'D0 by dev2');
+  const R2 = ok(await start(d.t, D0, { author: dev2 })).run;
+  const rd = await landingAt(d.t, R2, () => {
+    storeMod.updateRun(d.t.home, d.R1, (r) => { const a = r.assignments['regression-qa'].at(-1); a.used = true; r.reviews.push({ role: 'regression-qa', reviewer: dev2, assignment: a.token, commit: d.F3, verdict: 'pass', commands_run: ['gstudio scenario.run --id completion'], notes: null, at: new Date().toISOString(), findings: [] }); });
+  }, () => d.t.call('team.build.update', { run: R2, commit: d.F2, by: dev2 }));
+  assert.equal(rd.landed, true);
+  assert.ok((ok(rd.result).learned ?? []).some((l) => l.run === d.R1), `the move learned from R1 as it is after the move: ${JSON.stringify(rd.result.result?.learned)}`);
+  assert.equal((await gateOf(d.t, d.R1)).gate.state, 'unmet', 'dev2\'s pass of R1 no longer counts (the move)');
 });
 const storeMod = await import('../../src/features/team/store.mjs');
 
