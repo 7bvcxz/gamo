@@ -25,6 +25,7 @@ const daemon = {
   info: () => (up ? { pid: 1 } : null),
   call: async (id, p) => {
     calls.push({ id, p });
+    if (p.input?.busy === true) throw Object.assign(new Error('the gateway holds its 64 connections'), { studioCode: 'E_BUSY' });   // a gateway refusal (callDaemon's)
     if (id === 'session.start') return { ok: true, command: id, request_id: 'req-1', result: { session: MINE } };
     if (id === 'session.restart') return { ok: true, command: id, request_id: 'req-2', result: { session: NEW2 } };
     if (id === 'job.submit') return { ok: true, command: id, request_id: 'req-3', result: { job: 'job-mine' } };
@@ -237,6 +238,8 @@ test('T-EDITOR-RECORDS (re-review Q2–Q5, Step 25 review F-1/F-2/F-8): a write 
   const deep = await req(w.port, '/api/invoke', { token: w.token, method: 'POST', raw: `{"id":"state.get","input":${JSON.stringify({ x: 1 }).slice(0, -1)},"y":${'['.repeat(30000)}${']'.repeat(30000)}}}` });
   assert.equal(deep.status, 400); assert.equal(deep.json.error.code, 'E_SCHEMA');
   assert.equal((await req(w.port, '/api/health', { token: w.token })).status, 200, 'and the editor goes on');
+  // a full gateway is E_BUSY (nothing ran), not "the gateway did not answer" (Step 25 review F-5)
+  const busy = await inv(w, 'state.get', { busy: true }); assert.equal(busy.json.error.code, 'E_BUSY'); assert.equal(calls.at(-1).p.via, 'editor', 'the editor names itself to the gateway (its share of connections)');
   // F-8: the read-only page offers no cancel (it may not use one)
   const ro = await startEditor({ home, daemon }); servers.push(ro);
   const cmds = (await req(ro.port, '/api/commands', { token: ro.token })).json.commands; const allowed = new Set(cmds.filter((c) => c.allowed).map((c) => c.id));

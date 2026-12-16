@@ -38,7 +38,9 @@ try {
   check('the gateway daemon starts in a clean Studio home', cli('daemon.start').ok);
   const cfgFile = path.join(out, 'mcp.json');
   fs.writeFileSync(cfgFile, JSON.stringify({ mcpServers: { 'gamo-studio': { command: process.execPath, args: [path.join(STUDIO, 'bin', 'gstudio-mcp'), '--profile', 'play'], env: { GAMO_STUDIO_HOME: home } } } }, null, 1));
-  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-mcp-agent-cwd-'));   // an empty folder: no project files for the agent to find
+  // an empty folder: no project files for the agent to find; under the test temp root, and removed after the run (Step 25
+  // review F-15: one was left in /tmp, the system disk, per run)
+  const cwd = fs.mkdtempSync(path.join(process.env.GAMO_STUDIO_TEST_TMP ?? os.tmpdir(), 'gs-mcp-agent-cwd-')); process.on('exit', () => { try { fs.rmSync(cwd, { recursive: true, force: true }); } catch {} });
   const t0 = Date.now();
   const r = spawnSync('claude', ['-p', PROMPT, '--mcp-config', cfgFile, '--strict-mcp-config', '--allowedTools', 'mcp__gamo-studio', 'ListMcpResourcesTool', 'ReadMcpResourceTool',
     '--permission-mode', 'dontAsk', '--model', model, '--output-format', 'stream-json', '--verbose', '--max-budget-usd', '1.50'], { cwd, env: { ...process.env, GAMO_STUDIO_HOME: home }, encoding: 'utf8', timeout: 1200000, maxBuffer: 64 * 1024 * 1024 });

@@ -5,7 +5,9 @@
 // attached — directly, inside a batch, as a job, or by stopping the gateway —, a read-only editor refusing writes and
 // record-changing captures, the token/host/origin rules, run and pause from the GUI seen by the CLI, every GUI action in
 // the shared log with a CLI a shell can run, markup in log lines shown as text, a phone-width layout, keyboard tabs, no
-// console error, and the offline banner when the gateway stops and its recovery. Writes JSON results to the given folder.
+// console error, and the offline banner when the gateway stops and its recovery. Also (Step 23 re-review Q1, Q5): an
+// observer's frames refused at their own small quota while the owner's capture still runs, and a crashed session shown
+// as crashed after a Capture fails. Writes JSON results to the given folder.
 // Usage: node gamo-studio/tools/acceptance/editor-e2e.mjs <out dir>
 import fs from 'node:fs';
 import os from 'node:os';
@@ -19,7 +21,9 @@ const STUDIO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 
 const out = path.resolve(process.argv[2] ?? fs.mkdtempSync(path.join(os.tmpdir(), 'gs-editor-e2e-')));
 fs.mkdirSync(out, { recursive: true });
 const home = fs.mkdtempSync(path.join(process.env.GAMO_STUDIO_TEST_TMP ?? os.tmpdir(), 'gs-editor-home-'));
-const env = { ...process.env, GAMO_STUDIO_HOME: home };
+// a small observer quota for this home (about 17 of the reference's frames), so the acceptance reaches it (re-review Q1)
+const OBSERVER_QUOTA = 120000;
+const env = { ...process.env, GAMO_STUDIO_HOME: home, GAMO_STUDIO_OBSERVER_MAX_BYTES: String(OBSERVER_QUOTA) };
 const cli = (id, input = {}) => { const r = spawnSync(process.execPath, [path.join(STUDIO, 'bin', 'gstudio'), id, '--json', JSON.stringify(input), '--ndjson'], { encoding: 'utf8', env, timeout: 600000 }); return JSON.parse(r.stdout.trim().split('\n').at(-1)); };
 /** A CLI line as the editor shows it, run by a shell. */
 const shell = (line) => { const r = spawnSync('sh', ['-c', `${line.replace(/^gstudio /, `${JSON.stringify(process.execPath)} ${JSON.stringify(path.join(STUDIO, 'bin', 'gstudio'))} `)} --ndjson`], { encoding: 'utf8', env, timeout: 600000 }); return JSON.parse(r.stdout.trim().split('\n').at(-1)); };
@@ -132,9 +136,31 @@ try {
   check('the read-only editor\'s frame is an observer\'s: the owner\'s capture of that tick is still its first (evidence)', ob.ok && ob.result.observer === true && ob.result.first_capture_of_tick === false && own.result?.first_capture_of_tick === true && own.result.tick === ob.result.tick, { ob: ob.result, own: own.result });
   const ro7 = JSON.parse((await raw(ro.port, '/api/invoke', RH, 'POST', JSON.stringify({ id: 'capture.frames', input: { session: sid, count: 30 } }))).body);
   check('and it runs no multi-frame capture on another\'s session (that paces and blocks the owner)', ro7.error?.code === 'E_PERMISSION', ro7.error);
+  // re-review Q1: the observer's frames have their own quota; at it only the observer is refused, the owner captures on
+  let looks = 0; let stop = null;
+  for (let i = 0; i < 80 && !stop; i++) { const o = JSON.parse((await raw(ro.port, '/api/invoke', RH, 'POST', JSON.stringify({ id: 'capture.frame', input: { session: sid } }))).body); if (o.ok) looks++; else stop = o.error; }
+  const ownAfter = cli('capture.frame', { session: sid }); const guiAfter = JSON.parse((await raw(ed.port, '/api/invoke', WH, 'POST', JSON.stringify({ id: 'capture.frame', input: { session: sid } }))).body);
+  check('an observer is refused at its own quota of frames; the owner\'s captures (CLI and GUI) still run', stop?.code === 'E_SESSION' && /observer frames of this run/.test(stop.message) && looks > 3 && ownAfter.ok && ownAfter.result.observer === false && guiAfter.ok && guiAfter.result.observer === false,
+    { looks, stop, own: ownAfter.error ?? ownAfter.result?.tick, gui: guiAfter.error ?? guiAfter.result?.tick });
   // an unsupported capability is said, not hidden: pixels of a headless session
   const hl = JSON.parse((await raw(ed.port, `/api/frame?session=${other.result.session}`, H())).body);
   check('an unsupported capability is answered as such (a headless session has no pixels)', hl.error?.code === 'E_UNSUPPORTED', hl.error);
+  // a session that crashes shows as crashed in the list after a Capture fails (re-review F11, Q5 E15: that reload had no test)
+  {
+    const cr = cli('session.start', { project: REF, runtime: 'native-headless', mode: 'step', include_dirty: true }); started.push(cr.result?.session); const CS = cr.result.session;
+    const cp = await (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage(); cp.on('console', (m) => { if (m.type() === 'error') errors.push(`crash page: ${m.text()}`); }); cp.on('pageerror', (e) => errors.push(`crash page: ${e.message}`));
+    await cp.goto(ed.url); await cp.waitForFunction(() => document.getElementById('status').textContent === 'ready', null, { timeout: 60000 });
+    const row = () => cp.locator('#sessions li', { hasText: CS.slice(0, 22) }).first().textContent();
+    await cp.locator('#sessions button', { hasText: CS.slice(0, 22) }).first().click();
+    await cp.waitForFunction((s) => document.getElementById('session-label').textContent.includes(s), CS, { timeout: 30000 });
+    const before = await row();
+    process.kill(Number(cr.result.pid), 'SIGKILL');   // the game process of a session this acceptance started
+    for (let i = 0; i < 40 && cli('session.get', { session: CS }).result?.state !== 'crashed'; i++) await new Promise((r) => setTimeout(r, 250));
+    await cp.click('#capture');
+    const shown = await cp.waitForFunction((s) => [...document.querySelectorAll('#sessions li')].some((li) => li.textContent.includes(s) && /crashed/.test(li.textContent)), CS.slice(0, 22), { timeout: 15000 }).then(() => true, () => false);
+    check('a session that crashed shows as crashed in the list once a Capture fails', /ready/.test(before) && shown, { before, after: await row(), status: await cp.textContent('#status') });
+    await cp.close();
+  }
   // markup in a log line (the CLI logs an unknown id as typed) is shown as text
   spawnSync(process.execPath, [path.join(STUDIO, 'bin', 'gstudio'), '<a href=https://example.invalid/ id=pwnlink>re-enter your token</a>'], { env, encoding: 'utf8' });
   await page.click('#tab-log'); await page.click('#reload-log'); await page.waitForFunction(() => document.getElementById('log').children.length > 0, null, { timeout: 30000 });
