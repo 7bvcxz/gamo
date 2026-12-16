@@ -3,6 +3,42 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 28 part 1 — Corn's clock audit and clock seam (#224) — 2026-12-16
+
+- Part 1 of Step 28: the clock audit and the game-side clock seam, so Studio can run Quadrillion Corn stepped and at a
+  fixed step. Part 2 (10x/20x play, matched replays, independent QA) depends on Step 20 (#216). #224 stays open.
+- **The game (v0.1.13).** The shipped clock is unchanged: `Main._realtime_ticks` is the old head of `_process`, split
+  into `_tick`, `_held`, `_pacer_rebase` and `_frame_metrics`. `Main.studio_seam`, called only by the adapter, gives the
+  ticks to Studio's engine-fixed-step and step clocks: `_physics_process` runs one tick per physics step, behind the
+  game's own hold, with no wall clock, cap or drop. `_ready` switches it off. `_dispatch` offers every event to Studio's
+  sink. Under the seam the view draws the tick's state, and the world's cosmetic clock is the tick.
+- **Studio.**
+  - The runner sets the physics rate to `--fixed-fps` before any game code runs. Corn's project rate is 60 and its
+    quantum 1/30, so each frame had two physics steps.
+  - The adapter hears the mode at attach and on change (`ctx.mode`, `clock_mode`).
+  - The eligibility lint refuses another project rate only for a game that runs engine physics. A declared
+    `clock_seam` is not physics (CLOCK_CONTRACT §6, amended).
+  - The manifest contract takes `clock_seam` and `file:Class.function`.
+- **The audit** (`studio.json`): 515 census sites and 486 inventory entries; 75 time sites and 49 domain declarations.
+  - Classified by reading the code (PILOT_CORN.md §2.2). `adapter.conformance` passes every check.
+  - `adapter.conform` ran live and recorded tree `b9041b0c…`, so Corn sessions report `conformance: verified`.
+- **Verified** (load 11–27, swap full; logs under `~/Workspace/gamo-studio-artifacts/step28/part1/`):
+  - Corn `tests/run.sh` 37/37, in a `git archive` copy;
+  - the browser smoke on a scratch Web export of v0.1.13: 39/39;
+  - `corn-ab-1x`: the production path reaches Step 27's hashes. The seam's walk reaches the same persisted state at
+    300, 900 and 1,800 ticks. A step-mode capture is the plain game's frame outside the player's sprite. 1x holds at
+    30.0 ticks/s with 0 dropped;
+  - `corn-clock-28` 16/16: exact clock at every checkpoint; a held focus and a held portrait at 20x run no tick; the
+    same input gives the same hashes; 1x, 10x and 20x give the same states (10x and 20x are a preview, not a claim);
+  - `corn-pilot-e2e` 43/43 (the step-mode `animation.capture` included, after the fix below); unit 299/0.
+- **A Studio bug found on the way:** `animation.capture` cropped one row more than its backdrop covers at a fractional
+  stretch (Corn: 4/3). The row was the game behind it, so the measured body was wrong by 217 px. The crop is now the
+  pixels the backdrop covers whole (`backdropBox`).
+- `corn-ab-1x` `ab-2`: 18/18 on the committed state; the last frames differ from Step 27's only in the version label.
+- **Found, not changed** (part 2 decides, since a fix changes the shipped game's saves): `Sim.swings` (talent timing),
+  `proc_cd`, `_full_notice` and `Frontier._rates_cache` are neither saved nor reset by `adopt()`.
+- Next: part 2, after #216.
+
 ## Steps 23 and 25 re-review corrections — R-1…R-8; Steps 23, 24 and 25 closed (#219, #220, #221) — 2026-12-16
 
 - The combined re-review was met after listed non-blocking corrections for both steps; all are applied (`b2774881`,
