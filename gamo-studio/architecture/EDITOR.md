@@ -25,9 +25,9 @@ classified).
 
 | Editor | May do |
 |---|---|
-| read-only (default) | `read` commands, and `capture.frame` as an **observer** on any session. The server marks every frame of a session the editor does not own: it is kept under the run's `artifacts/observer/`, reported `first_capture_of_tick: false`, and the session's record of captured ticks is unchanged, so the owner's next capture of that tick is still the evidence. One frame, one draw. No multi-frame capture (it paces the owner's session and holds its capture slot), no recorder, no checkpoint, no QA record, no asset or clip |
-| `--write` | also input, control and the captures, **only on what this editor started or attached**: a session named anywhere in a call's input (any key, any depth, inside a `batch.run` step or a `job.submit` command) must be its own. A session is its own when a call of this editor *created* it (`session.start`, `session.restart`, `snapshot.restore`, `scenario.load`, a kept `replay.play` or `capture.ticks` session, directly, in a batch or in a job it reads back) — never because a status lists it (`daemon.start` answers every session and grants none). A play run (`play.pause/resume`) or a job (`job.cancel`) must be one it started. Replacing a named record (`overwrite`: a checkpoint, a recording, a clip) is a CLI operation: who made a record now cannot be told from its name. In a replayed batch, only a step that starts a session may carry `result_ids`, and only for its `session`: that session is the batch's own when the batch stops at a failure. Observer frames count against the run's evidence budget. `daemon.stop` (every session) and `run.clean` (every owner's runs) are refused: they stay CLI operations. A project's shared records — asset sets, QA baselines and defects, team packets and reviews — are written as the CLI's default ceiling writes them: they belong to the project, and the team's own rules (assignment tokens, escalation roles) decide who may record what |
-| `--allow CLASS` | adds that class exactly as the CLI's `--allow` does; the scope rules still apply |
+| read-only (default) | `read` commands, and `capture.frame` as an **observer** on any session. The server marks every frame of a session the editor does not own: it is kept under the run's `artifacts/observer/`, reported `first_capture_of_tick: false`, and the session's record of captured ticks is unchanged, so the owner's next capture of that tick is still the evidence. One frame, one draw. **Observer frames have a quota of their own** per run (256 MiB; `GAMO_STUDIO_OBSERVER_MAX_BYTES`, passed to the daemon by `daemon.start`): at it only the observer is refused. They never count against the owner's evidence budget, and they stop at 90 % of the home's total so the owners keep the rest (re-review Q1). No multi-frame capture (it paces the owner's session and holds its capture slot), no recorder, no checkpoint, no QA record, no asset or clip |
+| `--write` | also input, control and the captures, **only on what this editor started or attached**: a session named anywhere in a call's input (any key, any depth, inside a `batch.run` step or a `job.submit` command) must be its own. A session is its own when a call of this editor *created* it (`session.start`, `session.restart`, `snapshot.restore`, `scenario.load`, a kept `replay.play` or `capture.ticks` session, directly, in a batch or in a job it reads back) — never because a status lists it (`daemon.start` answers every session and grants none). A play run (`play.pause/resume`) or a job (`job.cancel`) must be one it started. **A run named to be written into must be one it made** — `workspace.snapshot {run}`, `qa.reproduce {run}` (a new stamped directory in that QA run) and `team.run.start {supersedes}` (which marks the old run superseded and takes over its roles, defects and grants) — made by `run.create`, `workspace.snapshot`, `qa.run` or `team.run.start` here, or a run of one of its sessions; without the run, each makes its own (re-review Q2–Q4). Replacing a named record (`overwrite`: a checkpoint, a recording — `replay.record.start` or `.stop` —, a clip) is a CLI operation: who made a record now cannot be told from its name. In a replayed batch, only a step that starts a session may carry `result_ids`, and only for its `session`: that session is the batch's own when the batch stops at a failure. `daemon.stop` (every session) and `run.clean` (every owner's runs) are refused: they stay CLI operations. **No person is recorded:** an identity field given as kind `human` (a team run's author, a reviewer, `by` of a team or QA record) or a decision taken as the `owner` (`team.escalate {as_role: "owner"}`) is refused — directly, in a batch step or in a job's command — because the editor's API cannot tell a person from a program holding its token. A person's decision is recorded at the CLI (Step 25 review F-1). A project's shared records — asset sets, QA baselines and defects, team packets and reviews — are written as the CLI's default ceiling writes them: they belong to the project, and the team's own rules (assignment tokens, escalation roles) decide who may record what |
+| `--allow CLASS` | adds that class exactly as the CLI's `--allow` does: `fixture` goes with every call (the gateway asks for it by what the input holds — fixture knobs, a checkpoint made with fixture help, a fixture replay, a suite's faults), the other classes with the calls whose class needs them; each grant is recorded first. The scope rules still apply |
 
 Attaching a session (`Attach` in the sessions list, write mode only) is an **editor permission, not a command**: the
 CLI has no session ownership, so there is nothing to replay; it is recorded in `logs/editor.ndjson`.
@@ -65,10 +65,12 @@ shows it with a Copy button. There is no GUI-only operation.
 |---|---|
 | the gateway daemon is not running | a banner with the command that starts it; health is polled with back-off and the banner clears by itself when the daemon is back |
 | the editor server does not answer | a banner, retried with back-off |
-| a session crashed or is gone | the command's `E_SESSION` with its message, and the sessions list |
+| a session crashed or is gone | the command's `E_SESSION` with its message, and the sessions list reloaded, showing it `crashed` (the acceptance kills a session's game and checks the list after Capture) |
 | a stale revision | `E_REVISION`, with "read it again and retry" |
 | an unsupported capability | the command's `E_UNSUPPORTED` (for instance a headless session has no frame), and buttons disabled with the reason when the mode does not allow their class |
-| a refused write | `E_PERMISSION`, with the reason: the mode, or a session that is not this editor's |
+| a refused write | `E_PERMISSION`, with the reason: the mode, a session or run that is not this editor's, or a person's decision (the CLI's) |
+| the gateway is full | `E_BUSY` (nothing ran; call again): the front ends together hold at most 48 of the daemon's 64 connections, so 16 always stay for the CLI |
+| a value nested deeper than 100 levels | 400 `E_SCHEMA`, never a 500 (the recursive walkers would overflow) |
 
 The page has labelled controls, a status line read by screen readers (`aria-live`), keyboard focus outlines, tabs with
 roles, and a single-column layout under 900 px.
@@ -97,12 +99,18 @@ roles, and a single-column layout under 900 px.
   - markup in a log line shown as text;
   - keyboard tabs, disabled buttons in a read-only page, the page at 390 px;
   - a headless session's frame answered as unsupported;
+  - an observer refused at its own quota of frames while the owner's captures, CLI and GUI, still run (the
+    acceptance's home sets a small quota);
+  - a session whose game is killed shown as `crashed` in the list after a failed Capture;
   - the gateway stopped and restarted, with the editor saying so and recovering;
   - no console error.
 
-  Result: 42/42 (`step23/e2e-8/checks.json`, `editor.png`, `phone.png`).
-- The unit tests (`tests/unit/editor23.test.mjs`, with a stand-in daemon) caught 17 of 17 mutations of the gates,
-  the policy, the logs and the frame read (`step23/delta-mutations.txt`).
+  Result: 44/44 (`step2325fix/editor-e2e/checks.json`, `editor.png`, `phone.png`). Before the Steps 23/25 review
+  corrections: 42/42 in `step23/e2e-9`.
+- The unit tests (`tests/unit/editor23.test.mjs`, with a stand-in daemon) caught 17 of 17 mutations at delta-1
+  (`step23/delta-mutations.txt`) and 7 of 7 at delta-3 (Progress.md). The review corrections' mutations — of the
+  observer quota, the runs, the person rule, overwrite of every record, the deep input, the page's offered commands —
+  are in `step2325fix/mutations.txt`, each with the test that fails.
 
 ## 5. The modules (Step 24)
 
@@ -163,4 +171,5 @@ The acceptance is `tools/acceptance/editor-modules-e2e.mjs`, 57 checks (see `TES
   runtime's pace.
 - A Web-runtime session's frame comes through the same command. The acceptance used native sessions.
 - **Identity:** whoever holds the token is the editor's user. There are no user accounts: this is a local tool for the
-  person at the machine.
+  person at the machine. Because the token cannot tell a person from a program, the editor records no person's
+  identity or decision: those are the CLI's.

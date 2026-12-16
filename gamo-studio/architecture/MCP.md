@@ -28,8 +28,19 @@ The client configuration, for Claude Code for example (`claude mcp add` or a `--
 - **Methods:** `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/templates/list`,
   `resources/read`, `logging/setLevel`, `notifications/cancelled`. Progress is sent as `notifications/progress` to a
   call's `progressToken`.
-- **Robustness:** a message that is not JSON, not JSON-RPC, over 4 MiB, or names an unknown method gets its JSON-RPC
-  error (-32700, -32600, -32601), and the server goes on. Nothing is answered before `initialize`.
+- **Robustness:** a message that is not JSON, not JSON-RPC, over 4 MiB, nested deeper than 100 levels, or names an
+  unknown method gets its JSON-RPC error (-32700, -32600, -32601), and the server goes on. A value too deep for the
+  recursive walkers once killed the server (review F-2); the gateway client and the daemon bound depth and size too.
+- **Requests and notifications** (review F-6, F-12):
+  - a request's id is a string or an integer; any other id (null, an object, a float, an integer past 2^53) is
+    answered -32600 with `id: null`, and nothing runs;
+  - a notification is never answered and runs nothing but `notifications/cancelled` (after `initialize`): a
+    `tools/call` without an id does nothing;
+  - before `initialize`, every request but `ping` is answered -32002 and runs nothing; `initialize` is answered once
+    (a second is -32600: the version never changes under a client);
+  - `params` is an object (`null` is -32602);
+  - batches: `[]` is one -32600; 2025-06-18 and later have none, so a batch is one -32600; under 2024-11-05 and
+    2025-03-26 a batch is answered as one array.
 - **Registry version:** `studio_call` takes `registry_version`; a version the gateway does not speak is refused
   (`E_VERSION`) with how to recover.
 
@@ -53,21 +64,28 @@ The client configuration, for Claude Code for example (`claude mcp add` or a `--
   - `studio_describe`: one command's full definition;
   - `studio_call`: any command by id.
 
-A tool the server's profile may not use is **not offered**: it is still reachable, and still refused, through
-`studio_call`.
+A tool the server's profile may not use is **not offered** (the observe profile offers no `job_cancel` or
+`session_stop`; its `studio_commands` lists the observer's `capture.frame` as allowed): it is still reachable, and still
+refused, through `studio_call`. One rule decides it for the tools, the catalogue and the editor's page
+(`mayOffer`, review F-8). `session_stop` and `job_cancel` carry `destructiveHint: true`.
 
 ## 3. Results
 
-- **Bounded.** A result over 24 KiB comes back as a summary (its keys and their shapes) plus a resource link to the
-  whole (`gstudio://result/{id}`, kept for the newest 64 calls).
+- **Bounded.** A result over 24 KiB comes back as a summary plus a resource link to the whole
+  (`gstudio://result/{id}`, kept for the newest 64 calls). The summary gives its keys and their shapes, and for each
+  list the names of its first 100 items (their `id`, `key`, `name`, `session`, `run`, `job`, `path` or `tick`), so an
+  agent can act without reading the rest (review F-10). `studio_commands` answers every command's id, class and
+  whether this server may call it — inline; the summaries come with a prefix or `summaries: true`.
 - **Artifacts are handles, not bulk data.** Every artifact a result names (path and sha256 in a run or session)
   becomes a `resource_link`: `gstudio://artifact/{run}/{path}?sha256=…`. `resources/read` fetches it through
-  `artifact.get`: confined to the run, never through a link, and hash-checked. The bytes come back as a base64 `blob`
-  with their media type.
+  `artifact.get`: confined to the run, never through a link, and hash-checked. A link that names a hash is read only
+  against it: a malformed `sha256` is refused -32602, never dropped (review F-9). A path a result names without its
+  sha256 gets no link. The bytes come back as a base64 `blob` with their media type.
 - **Errors are structured.** A failed call answers `isError: true` with
-  `structuredContent.error {code, message, details, recovery}`. The recovery says what to do per code: read the
-  schema, read the data again for a fresh revision, start the gateway, use another runtime… The text content repeats
-  it.
+  `structuredContent.error {code, message, details, recovery}`. The recovery says what to do per code — every code of
+  the registry has its own (review F-11): read the schema, read the data again for a fresh revision, start the gateway,
+  use another runtime, address a later tick, call again when an earlier call answered (`E_BUSY`)… The text content
+  repeats it. A refusal of another's session says to start one of its own: MCP has no attach.
 - **Other resources:**
   - `gstudio://commands`: the catalogue;
   - `gstudio://workflow/reference`: an end-to-end workflow on the reference game, step by step with each tool and
@@ -80,11 +98,17 @@ A tool the server's profile may not use is **not offered**: it is still reachabl
 | Profile | Classes |
 |---|---|
 | `observe` (default) | `read`, and `capture.frame` as an **observer** on any session: never the owner's evidence (EDITOR.md §1) |
-| `play` | also `input`, `control` and the captures, under the front ends' policy (`src/gateway/frontpolicy.mjs`, shared with the editor): a session, play run or job is written only when this server started it; `daemon.stop` and `run.clean` are refused; replacing a named record (`overwrite`) is a CLI operation |
-| `--allow fixture` / `--allow authoring` | add those classes exactly as the CLI's `--allow`; grants are recorded in `logs/grants.ndjson` **before** the call |
+| `play` | also `input`, `control` and the captures, under the front ends' policy (`src/gateway/frontpolicy.mjs`, shared with the editor): a session, play run or job is written only when this server started it, and a run only when it made it (`workspace.snapshot {run}`, `qa.reproduce {run}`, `team.run.start {supersedes}`); `daemon.stop` and `run.clean` are refused; replacing a named record (`overwrite`) is a CLI operation |
+| `--allow fixture` / `--allow authoring` | add those classes exactly as the CLI's `--allow`: `fixture` goes with every call (the gateway asks for it by what the input holds: fixture knobs, a checkpoint made with fixture help, a fixture replay, a suite's faults), `authoring` with the calls whose class needs it (review F-7); grants are recorded in `logs/grants.ndjson` **before** the call |
 
 - **Destructive operations stay at the CLI:** `run.clean` (with the CLI's `--allow destructive`) and `daemon.stop`.
-  Approvals that the team workflow requires (Step 20) are not granted by any MCP profile.
+- **No person's decision.** An MCP caller is an agent by construction: an identity field given as kind `human` (a
+  team run's author, a reviewer, `by` of a team or QA record) and any decision taken as the `owner`
+  (`team.escalate {as_role: "owner"}`) are refused — directly, in a batch step or in a job's command — with every
+  profile and every `--allow`. Approvals that the team workflow reserves to a person (Step 20) are recorded at the CLI;
+  no MCP message, profile or grant can set them (review F-1: an agent declared itself the owner and dismissed an
+  independent QA defect from the gate). The escalation role's own decision (`as_role` its `escalates_to`, as an agent)
+  goes through, as the team's rules allow.
 - **No shell, no file system, no secrets.** The only reachable operations are registry commands, with the CLI's own
   confinement. Paths go through `artifact.get` and `qa.artifact`: confined, no links, hash-checked. No tool runs a
   program the agent names.
@@ -92,12 +116,19 @@ A tool the server's profile may not use is **not offered**: it is still reachabl
   instructions. The acceptance sends instruction-like text, and nothing acts on it.
 - **One log.** Every call that reaches the gateway goes into `logs/commands.ndjson` in the CLI's line shape with
   `via: "mcp"`, so it replays as a batch. Refusals and sessions go into `logs/mcp.ndjson`.
-- **Cancellation.** `notifications/cancelled` cancels the call's gateway job (`job.cancel`). A cancelled request is
-  not answered.
+- **Cancellation.** `notifications/cancelled` cancels the call's gateway job (`job.cancel`) — at once, or as soon as
+  the job's id arrives when the cancel came first (review F-4). A cancelled request is not answered. When the client
+  closes stdin, or the server gets SIGTERM or SIGINT, every call in flight is cancelled the same way and the server
+  exits when they have settled (at most 10 s). Each cancel is in `logs/commands.ndjson`. A call's job is the server's
+  own: `job_cancel` may name it.
+- **Bounded concurrency.** At most 16 calls of one server are in flight; another is answered `E_BUSY` at once, with
+  nothing run. The gateway gives the front ends together at most 48 of its 64 connections, so 16 always stay for the
+  CLI; past that a front end's call is `E_BUSY` too, and a full gateway is `E_BUSY`, not `E_SESSION` (review F-5).
+  `E_BUSY` is a stable error code (ADR-0004 addendum 4, exit code 5).
 
 ## 5. The acceptance
 
-- **Protocol, with an actual compatible MCP client:** `tools/acceptance/mcp-e2e.mjs`, 34 checks. The client is the
+- **Protocol, with an actual compatible MCP client:** `tools/acceptance/mcp-e2e.mjs`, 41 checks (34 before the review's corrections; 41/41 in `step2325fix/mcp-e2e/checks.json`). The client is the
   official TypeScript SDK's `Client` (1.32.2, protocol 2025-11-25) over its stdio transport, against the actual
   reference runtime. It checks:
   - start, input, time and state;
@@ -111,7 +142,14 @@ A tool the server's profile may not use is **not offered**: it is still reachabl
   - a structured `E_VERSION` and `E_SCHEMA` recovery;
   - a cancelled long call stopping the clock in the gateway;
   - the observe profile;
-  - the log.
+  - the log;
+  - since the review: with no gateway, `workspace_inventory` and `studio.version` in-process and `studio_call
+    daemon.start` starting it (F-3); the server exiting when its client closes stdin; the probe-5b chain refused —
+    an agent declaring itself the owner, a person, cannot dismiss an independent QA defect (F-1); a 50 000-deep
+    message answered -32600 with the server alive (F-2); a cancel written with its call, and a client that leaves
+    mid-call, stopping their jobs (F-4); 24 parallel calls, those over the bound `E_BUSY` while the CLI is served (F-5);
+    a raw `"__proto__"` key really sent (F-13: the old check built it as an object literal, which sets the prototype
+    and sends nothing).
 
   The SDK is not a Studio dependency: it is installed next to the test (`$GAMO_STUDIO_MCP_CLIENT`).
 - **An actual AI agent:** `tools/acceptance/mcp-agent.mjs`, 10 checks. Claude Code headless (`claude -p`, model
@@ -126,10 +164,28 @@ A tool the server's profile may not use is **not offered**: it is still reachabl
   One run cost about $0.01 (`--max-budget-usd` bounds it).
 - **Unit:** `tests/unit/mcp25.test.mjs`. Negotiation, malformed and oversized messages, tools by profile, the policy,
   grants before the call, the log shape, bounded results and links, an older protocol, cancellation reaching the job,
-  progress.
+  progress. Since the review: no person's decision (T-MCP-PERSON), a deep message and an unsendable value
+  (T-MCP-DEEP), no gateway (T-MCP-NOGATEWAY), early and orphaned cancels (T-MCP-CANCEL-EARLY), the bound on calls in
+  flight (T-MCP-BUSY), notifications, ids and batches (T-MCP-WIRE), `--allow fixture` and the offered tools
+  (T-MCP-ALLOW), hashes in links (T-MCP-LINKS), summaries and recovery (T-MCP-SUMMARY), others' runs (T-MCP-RUNS), and
+  the daemon's connection share and depth bound on a real daemon (T-GATEWAY-SHARE). Every wait has a deadline: a lost
+  message fails a test instead of hanging the suite (review F-13: M03 and M18 hung it). Each correction's mutation and
+  the test that kills it: `~/Workspace/gamo-studio-artifacts/step2325fix/mutations.txt`.
+- **The record of how the acceptance got to green** (review F-14). In Step 25, `e2e-1` to `e2e-4` failed the
+  cancel-job check, which was reworded until `e2e-5` passed (`stopped` is the runner's own reason for a cancelled
+  advance). `agent-1` failed two checks — a ToolSearch call (Claude Code's own schema loader) and reading the frame
+  with `artifact_get` instead of the resource link — and both were widened for `agent-2`. The reports said only 34/34
+  and 10/10. An actual agent reading the frame through the `gstudio://artifact/…` link was first shown by the
+  independent review's own agent run.
 
 ## 6. Not done, stated
 
 - No HTTP transport: stdio only, which local clients prefer.
 - MCP sampling, elicitation and prompts are not used: approvals stay with people at the CLI.
 - No subscription to resource changes.
+- A call over the server's bound of 16 is refused (`E_BUSY`), not queued: a queue behind long waits would look like a
+  hang to an agent.
+- Kept as they were, with the reason (review lows):
+  - `daemon.status` and `run.list` name the Studio home's absolute path (F-15): it is not a secret, no environment
+    value leaks, and these answers are the CLI's own (CLI output equivalence);
+  - `input_send {tick: "9223372036854775807"}` answers `E_TICK_PAST` (F-15): the runner's code, outside this step.

@@ -127,3 +127,13 @@ runtime failed) and `E_CLOCK_OVERRUN` (the clock fell behind): the game did some
 forbids, and the run is not evidence. Runners may answer with it; one list of runner error codes
 (`RUNNER_ERRORS`, `src/protocol/wire.mjs`) now serves native and Web — before Step 08 the native
 list lacked `E_TICK_PAST`, so a past-tick input surfaced as `E_RUNTIME` natively (fixed, tested).
+
+## Addendum 4 (Steps 23/25 review corrections): `E_BUSY`
+
+`E_BUSY` (exit code 5, the session class): the call was refused before it ran, because a bound on calls in flight was
+reached — one MCP server's (16 at once), the front ends' share of the gateway's connections (48 of 64, so 16 always
+stay for the CLI), or the gateway's connections themselves (64). Nothing ran, so calling again when an earlier call has
+answered is safe. It is distinct from `E_SESSION` (the session, job or gateway is gone): before it existed a full
+gateway surfaced as `E_SESSION` with the recovery "start the gateway", which could not help (Step 25 review F-5). The
+gateway client (`callDaemon`) reports it as the rejection's `studioCode`, as it does `E_SCHEMA` for a request it will
+not send (nested deeper than 100 levels, or over the daemon's 8 MiB bound).

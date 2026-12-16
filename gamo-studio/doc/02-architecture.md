@@ -8,9 +8,9 @@ id: architecture
 ## 구조
 
 ```
-gstudio (CLI) ─┐                     ┌─ 세션 1: Godot (헤드리스 / Xvfb 렌더 / 웹 Chromium)
-웹 에디터 (계획) ─┼─ 명령 레지스트리 ─ 게이트웨이 ─┼─ 세션 2 ...
-MCP (계획) ─────┘   (스키마·권한)    (데몬·잡)   └─ 각 세션: Studio runner(SDK) + 게임 어댑터 + 게임
+gstudio (CLI) ──────────┐                     ┌─ 세션 1: Godot (헤드리스 / Xvfb 렌더 / 웹 Chromium)
+웹 에디터 (gstudio-editor) ─┼─ 명령 레지스트리 ─ 게이트웨이 ─┼─ 세션 2 ...
+MCP (gstudio-mcp) ───────┘   (스키마·권한)    (데몬·잡)   └─ 각 세션: Studio runner(SDK) + 게임 어댑터 + 게임
 ```
 
 - **레지스트리**: 모든 명령의 입력·출력 스키마, 부수효과(read / capture / input / control / authoring), 권한, 오류 코드, 예제. 문서([명령 레퍼런스](04-commands.md))는 레지스트리에서 생성된다.
