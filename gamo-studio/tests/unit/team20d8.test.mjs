@@ -168,11 +168,12 @@ test('T-TEAM-LINE-JUDGED (delta-8 T-1): a failing or blocking record any run of 
   assert.equal(ok(await trivial(w, w.commit({ 'notes/n.md': 'w\n' }, 'docs on G'))).trivial, true, 'a docs child of G is a trivial pass');
 
   // control: a fresh run of G in ANOTHER line (R1 is not superseded) that fails G holds G by its own holds; R1's line is
-  // judged by its own records (a contradiction across lines would hold each line's builds against the other's fix)
+  // judged by its own records for the holds (a contradiction across lines would hold each line's builds against the
+  // other's fix), and since delta-9 (V-1) no row reports G passed: R1's row says fail, its line's pass kept as line_gate
   const e = await passedOnG(); const E3 = ok(await start(e.s, e.G, { author: rm })).run;
   ok(await review(e.s, E3, 'gameplay-qa', e.G, 'fail', [Z]));
   const er = ok(await e.s.call('team.runs', { commit: e.G }));
-  assert.deepEqual([er.state, er.runs.find((x) => x.run === E3)?.gate, er.runs.find((x) => x.run === e.R1)?.gate], ['fail', 'fail', 'pass'], 'each line its own state; the commit fails');
+  assert.deepEqual([er.state, er.runs.find((x) => x.run === E3)?.gate, er.runs.find((x) => x.run === e.R1)?.gate, er.runs.find((x) => x.run === e.R1)?.line_gate], ['fail', 'fail', 'fail', 'pass'], 'each line its own state for the holds; the commit fails, and no row says pass');
   e.s.g('checkout', '-q', '-b', 'docs-ctl', e.G);
   refused(await trivial(e.s, e.s.commit({ 'notes/n.md': 'ctl\n' }, 'docs')), 'a docs child of G is held by the other line');
   // and that line moves onto its fix: nothing of R1's line holds it back

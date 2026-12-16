@@ -496,9 +496,10 @@ const judged = new WeakMap();
  *   pass on it relied on).
  * So the latest word about a build in the line decides: a later failure withdraws every earlier pass of it, whichever
  * run recorded either; a later pass (a role's review after the failure, the defect verified there) restores it. Lines
- * are judged apart: another line's records hold a build through that line's own holds (holdsOf), and a pass of one line
- * never covers another's (a contradiction across lines would hold both lines' builds against each other: neither could
- * move onto its fix). Memoised per scan.
+ * are judged apart for the holds: another line's records hold a build through that line's own holds (holdsOf), and a
+ * pass of one line never covers another's (a contradiction across lines would hold both lines' builds against each
+ * other: neither could move onto its fix). What is REPORTED reads every line (`across`, `reported`; delta-9 V-1): no
+ * view calls a build passed while another line knows it is broken. Memoised per scan.
  */
 export function judgeLines(scan, policy) {
   const memo = judged.get(scan); if (memo?.policy === policy) return memo.J;
@@ -573,6 +574,24 @@ export function judgeLines(scan, policy) {
     },
     /** A build's state in a run's line: `fail` or `unmet` when the line holds a contradiction about it, `pass` when the line passed on it (or an amend) and holds none, else null (the line has not judged it). */
     state: (id, c) => { const w = contraOf(id, c); if (w.length) return w.some((z) => z.fail) ? 'fail' : 'unmet'; const line = lineOf.get(id); return line && typeof c === 'string' && passed.get(line)?.has(cls(c)) ? 'pass' : null; },
+    /** What every OTHER line holds against a build (its class): the same contradictions, each with its line (delta-9 V-1). */
+    across: (id, c) => {
+      if (typeof c !== 'string') return [];
+      const own = lineOf.get(id); const k = cls(c); const out = [];
+      for (const [line, C] of contra) if (line !== own) for (const w of C.get(k) ?? []) out.push({ ...w, line });
+      return out;
+    },
+    /**
+     * A run's gate as it is REPORTED (team.gate, team.runs, the gate a command returns; delta-9 V-1): its line's gate
+     * (`gate` above), except that a pass of a build another line knows is broken or blocked is not reported as a pass —
+     * `fail` (or `unmet` for a blocked review) naming that line and its reason, with `line_state: 'pass'`. The holds keep
+     * reading the line's own gate: judging across lines there would hold each line's fix against the other's.
+     */
+    reported: (id) => {
+      const g = J.gate(id); if (!g || g.state !== 'pass') return g;
+      const c = byId.get(id)?.r?.change?.build?.commit; const w = J.across(id, c); if (!w.length) return g;
+      return { state: w.some((z) => z.fail) ? 'fail' : 'unmet', why: [`its line passes ${String(c).slice(0, 8)}, but another line has recorded otherwise about that very build (delta-9 V-1): ${w.map((z) => `line ${z.line}: ${z.detail}`).join('; ')}`], ...(g.own ? { own: g.own } : {}), line_state: 'pass' };
+    },
   };
   judged.set(scan, { policy, J });
   return J;
@@ -703,32 +722,75 @@ export function readClaims(home) {
 
 const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 const PAIR = /^[0-9a-f]{40} [0-9a-f]{40}$/;
+/** A path as git prints it (C-quoted when it holds a `"`, a `\`, a control character or, with core.quotePath, a byte outside ASCII) back to the path itself, or null when it cannot be read back. */
+function unquoted(p) {
+  if (!p.startsWith('"')) return p;
+  if (!p.endsWith('"') || p.length < 2) return null;
+  const bytes = []; const s = p.slice(1, -1); const esc = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13, '"': 34, '\\': 92 };
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] !== '\\') { const ch = String.fromCodePoint(s.codePointAt(i)); bytes.push(...Buffer.from(ch, 'utf8')); i += ch.length - 1; continue; }
+    const c = s[++i]; if (c in esc) { bytes.push(esc[c]); continue; }
+    if (/^[0-7]{3}$/.test(s.slice(i, i + 3))) { bytes.push(parseInt(s.slice(i, i + 3), 8)); i += 2; continue; }
+    return null;
+  }
+  return Buffer.from(bytes).toString('utf8');
+}
+/** A pathspec in groups small enough for one command line each (delta-9 V-2), or null (the whole diff) when a path cannot be named literally. */
+function pathGroups(paths) {
+  const lit = [...paths].map(unquoted); if (lit.some((p) => p === null || p === '')) return null;
+  const out = [[]]; let size = 0;
+  for (const p of lit.sort()) { if (out.at(-1).length && (size + p.length > 100000 || out.at(-1).length >= 2000)) { out.push([]); size = 0; } out.at(-1).push(p); size += p.length + 1; }
+  return out;
+}
+/** The path a `diff --git a/<p> b/<p>` header names, as the name-only listing prints it (C-quoted names included). */
+const headerPath = (line) => { if (line.endsWith('"')) { const i = line.lastIndexOf(' "b/'); return i >= 0 ? `"${line.slice(i + 4)}` : line; } const i = line.lastIndexOf(' b/'); return i >= 0 ? line.slice(i + 3) : line; };
 /**
  * Diffs between tree pairs (`"<from> <to>"`), asked in one batch (`git diff-tree --stdin` compares two trees on a line;
  * commit pairs would rewrite the commits' parents in git's memory). Each: the files it changes and, with `lines`, the
  * multiset of its changed lines (`path \0 sign \0 text`, whitespace removed as `git patch-id` does; a blank line is no
  * evidence).
  */
-function treeDiffs(repo, keys, lines) {
+function treeDiffs(repo, keys, lines, scope = null) {
   const out = new Map(); const ask = [...new Set(keys.filter((k) => PAIR.test(k)))]; if (!ask.length) return out;
   for (const k of ask) out.set(k, { files: new Set(), lines: new Map(), n: 0 });
-  const r = git(repo, ['diff-tree', '--stdin', '-r', '--no-renames', '--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/', ...(lines ? ['-p', '-U0'] : ['--name-only'])], `${ask.join('\n')}\n`);
-  let cur = null; let file = null;
-  for (const line of (r.stdout ?? '').split('\n')) {
-    if (out.has(line)) { cur = out.get(line); file = null; continue; }
-    if (!cur || !line) continue;
-    if (!lines) { cur.files.add(line); continue; }
-    if (line.startsWith('diff --git ')) { const i = line.lastIndexOf(' b/'); file = i >= 0 ? line.slice(i + 3) : line; cur.files.add(file); continue; }
-    if (file === null || line.startsWith('+++ ') || line.startsWith('--- ') || (line[0] !== '+' && line[0] !== '-')) continue;
-    const t = line.slice(1).replace(/\s+/g, ''); if (!t) continue;
-    const key = `${file}\0${line[0]}\0${t}`; cur.lines.set(key, (cur.lines.get(key) ?? 0) + 1); cur.n += 1;
+  // a line diff can be limited to the files a comparison reads (delta-9 V-2): the pathspec, in groups (one git process
+  // each, all of them asking every pair), as literal paths
+  const groups = lines && scope ? pathGroups(scope) : null;
+  for (const ps of groups ?? [null]) {
+    if (ps && !ps.length) continue;
+    const r = git(repo, [...(ps ? ['--literal-pathspecs'] : []), 'diff-tree', '--stdin', '-r', '--no-renames', '--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/', ...(lines ? ['-p', '-U0'] : ['--name-only']), ...(ps ? ['--', ...ps] : [])], `${ask.join('\n')}\n`);
+    // a comparison git could not finish (its output past the buffer, a failed process) is not "no line in common": who
+    // built what is unknown, so nothing is decided on it (delta-9 V-2)
+    if (r.error || r.status !== 0) throw new StudioError('E_CHECK_FAILED', `the changes could not be compared line by line (git diff-tree: ${r.error?.code ?? `exit ${r.status}`}): who built which commit is unknown, so nothing is decided on it — try again`, { git: r.error?.code ?? r.status });
+    let cur = null; let file = null;
+    for (const line of (r.stdout ?? '').split('\n')) {
+      if (out.has(line)) { cur = out.get(line); file = null; continue; }
+      if (!cur || !line) continue;
+      if (!lines) { cur.files.add(line); continue; }
+      if (line.startsWith('diff --git ')) { file = headerPath(line); cur.files.add(file); continue; }
+      if (file === null || line.startsWith('+++ ') || line.startsWith('--- ') || (line[0] !== '+' && line[0] !== '-')) continue;
+      const t = line.slice(1).replace(/\s+/g, ''); if (!t) continue;
+      const key = `${file}\0${line[0]}\0${t}`; cur.lines.set(key, (cur.lines.get(key) ?? 0) + 1); cur.n += 1;
+    }
   }
   return out;
 }
-/** treeDiffs, each pair asked once per command (the facts object's cache). */
-function diffsOf(repo, f, keys, lines) {
-  const memo = f.cache ?? new Map(); const mode = lines ? 'lines' : 'names'; const ask = [...new Set(keys)].filter((k) => !memo.has(`${mode} ${k}`));
-  if (ask.length) for (const [k, v] of treeDiffs(repo, ask, lines)) memo.set(`${mode} ${k}`, v);
+/**
+ * treeDiffs, each pair asked once per command (the facts object's cache). A line diff asked with `paths` (delta-9 V-2) is
+ * limited to them: its entry covers those paths (`scope`), and is asked again, with both sets, only for a path it does not
+ * cover — so a start's reviewer check, its remedies and its learning, which ask the same files, share one diff.
+ */
+function diffsOf(repo, f, keys, lines, paths = null) {
+  const memo = f.cache ?? new Map(); const mode = lines ? 'lines' : 'names';
+  const P = lines && paths ? [...paths] : null;
+  const covers = (v) => !!v && (v.scope === null || (!!P && P.every((p) => v.scope.has(p))));
+  const ask = [...new Set(keys)].filter((k) => !covers(memo.get(`${mode} ${k}`)));
+  if (ask.length) {
+    let scope = P ? new Set(P) : null;
+    if (scope) for (const k of ask) for (const p of memo.get(`${mode} ${k}`)?.scope ?? []) scope.add(p);
+    if (scope && !pathGroups(scope)) scope = null;   // a path git cannot be given literally: the whole diff
+    for (const [k, v] of treeDiffs(repo, ask, lines, scope)) memo.set(`${mode} ${k}`, { ...v, scope });
+  }
   const out = new Map(); for (const k of keys) { const v = memo.get(`${mode} ${k}`); if (v) out.set(k, v); }
   return out;
 }
@@ -840,24 +902,57 @@ export function sourcesInMany(repo, f, pairs, src) {
   const names = diffsOf(repo, f, [...changes.values(), ...[...parts.values()].flat(), ...[...srcPairs.values()].flat()], false);
   const filesOf = (k) => names.get(k)?.files ?? new Set();
   const subset = (a, b) => a.size > 0 && [...a].every((x) => b.has(x));
+  const shared = (a, b) => { const o = new Set(); for (const x of a) if (b.has(x)) o.add(x); return o; };
   const fromNothing = (k) => k.startsWith(`${EMPTY_TREE} `);
-  const ask = new Map();   // pair index -> [{ s, k (a source pair), dir: 'fold' | 'part', part (the change or a commit's own diff) }]
+  // pair index -> [{ s, k (a source pair), dir: 'fold' | 'part', part (the change or a commit's own diff), files (the files
+  // the comparison reads), within (for a part: whether every file of it is one of the source's) }]
+  const ask = new Map(); const read = new Set();
+  const push = (i, a) => { if (!ask.has(i)) ask.set(i, []); ask.get(i).push(a); for (const p of a.files) read.add(p); };
   for (const [i, ch] of changes) {
     const cf = filesOf(ch); if (!cf.size) continue;
     for (const s of rest.get(i)) for (const k of srcPairs.get(s)) {
-      const sf = filesOf(k);
-      if (subset(sf, cf)) { if (!ask.has(i)) ask.set(i, []); ask.get(i).push({ s, k, dir: 'fold', part: ch }); }
-      if (!fromNothing(k)) for (const part of [ch, ...parts.get(i)]) if (subset(filesOf(part), sf)) { if (!ask.has(i)) ask.set(i, []); ask.get(i).push({ s, k, dir: 'part', part }); }
+      const sf = filesOf(k); if (!sf.size) continue;
+      if (subset(sf, cf)) push(i, { s, k, dir: 'fold', part: ch, files: sf });
+      // a part (T-2), or the source's work carried with lines of the carrier's own (V-3): any part sharing a file
+      if (!fromNothing(k)) for (const part of [ch, ...parts.get(i)]) { const pf = filesOf(part); const F = shared(pf, sf); if (F.size) push(i, { s, k, dir: 'part', part, files: F, within: F.size === pf.size }); }
     }
   }
   if (!ask.size) return out;
-  const lines = diffsOf(repo, f, [...new Set([...ask.values()].flat().flatMap((a) => [a.k, a.part]))], true);
+  // every comparison reads only the files both of its sides touch (a fold: the source's; a part: those it shares with the
+  // source), so the line diffs are limited to those files (delta-9 V-2): what a start asks no longer grows with the size of
+  // the reviewed changes, only with their lines in the started commit's files
+  const lines = diffsOf(repo, f, [...new Set([...ask.values()].flat().flatMap((a) => [a.k, a.part]))], true, read);
   for (const [i, xs] of ask) {
     const hit = new Map();
-    for (const a of xs) if (!hit.has(a.s) && (a.dir === 'fold' ? within(lines.get(a.k), lines.get(a.part)) : within(lines.get(a.part), lines.get(a.k)))) hit.set(a.s, a.dir);
-    for (const s of rest.get(i)) if (hit.has(s)) out[i].push({ ...s, folded: true, ...(hit.get(s) === 'part' ? { part: true } : {}) });
+    for (const a of xs) {
+      if (hit.has(a.s)) continue;
+      const S = lines.get(a.k); const C = lines.get(a.part);
+      const how = a.dir === 'fold' ? (within(S, C) ? 'fold' : null) : a.within && within(C, S) ? 'part' : carried(C, S, a.files) ? 'carried' : null;
+      if (how) hit.set(a.s, how);
+    }
+    for (const s of rest.get(i)) if (hit.has(s)) out[i].push({ ...s, folded: true, ...(hit.get(s) !== 'fold' ? { part: true } : {}), ...(hit.get(s) === 'carried' ? { carried: true } : {}) });
   }
   return out;
+}
+/** A changed line that is evidence of who wrote it (delta-9 V-3): at least 8 characters without whitespace, one of them a letter or a digit — not a brace, `else:`, `pass`, `end`. */
+const telling = (key) => { const t = key.slice(key.indexOf('\0', key.indexOf('\0') + 1) + 1); return t.length >= 8 && /[\p{L}\p{N}]/u.test(t); };
+/**
+ * Whether `C` (a change, or one commit inside it) carries the source's work `S` together with lines of the carrier's own
+ * in the same commit (delta-9 V-3: `cherry-pick -n` and a version bump, one line of a fix beside an edit), read over the
+ * files both touch (`F`) and their telling lines (path, sign and text, without whitespace or position, as the fold and
+ * part rules read them): the lines in common hold at least two added lines of the source, or one, when the lines in
+ * common are at least half of the telling lines of either side there. Two people changing the same line differently
+ * share only its removal, which is not an added line of the source.
+ */
+function carried(C, S, F) {
+  if (!C || !S) return false;
+  const fileOf = (k) => k.slice(0, k.indexOf('\0')); const added = (k) => k[k.indexOf('\0') + 1] === '+';
+  const src = new Map(); let sn = 0;
+  for (const [k, n] of S.lines) if (F.has(fileOf(k)) && telling(k)) { src.set(k, n); sn += n; }
+  if (!sn) return false;
+  let cn = 0; let both = 0; let plus = 0;
+  for (const [k, n] of C.lines) { if (!F.has(fileOf(k)) || !telling(k)) continue; cn += n; const m = Math.min(n, src.get(k) ?? 0); both += m; if (added(k)) plus += m; }
+  return plus >= 2 || (plus >= 1 && (2 * both >= cn || 2 * both >= sn));
 }
 
 /**

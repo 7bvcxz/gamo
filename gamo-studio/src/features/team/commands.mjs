@@ -60,24 +60,31 @@ function commitOf(ctx, rev) {
 }
 const roleDocs = () => { const rs = loadRoles(); const bad = rs.filter((r) => r.problems.length); if (bad.length) throw new StudioError('E_SCHEMA', `invalid role contracts: ${bad.map((r) => `${r.id}: ${r.problems[0].detail}`).join('; ')}`); return rs; };
 const roleOf = (rs, id) => rs.find((r) => r.id === id)?.doc ?? null;
+/** The builds a run's line passed on that another line knows are broken or blocked (delta-9 V-1): { commit, why } each. */
+const contestedOf = (J, id) => J.passed(id).flatMap((c) => { const w = J.across(id, c); return w.length ? [{ commit: c, why: w.map((z) => `line ${z.line}: ${z.detail}`) }] : []; });
 /**
  * A run's record for team.gate. With its line's judgment (store.judgeLines, delta-8 T-1), the gate, the builds it passed
  * on and the passes withdrawn are as the line knows them: a pass the line has since contradicted is not reported as one.
+ * And as every line knows them (delta-9 V-1): a pass of a build another line knows is broken is reported `fail` (or
+ * `unmet`), naming that line (`gate.line_state` keeps the line's own `pass`), such a build is listed under
+ * `contested_passes`, not `passed_builds`, and `commit_state` gives the current build's state over every run that
+ * reviews it, as team.runs {commit} computes it.
  */
-const view = (r, policy, J = null) => ({ run: r.id, task: r.task, change: r.change, author: r.author, trivial: r.trivial, trivial_commit: r.trivial_commit ?? null, roles: r.roles, reviews: r.reviews, defects: r.defects, builds: r.builds,
+const view = (r, policy, J = null, commitState = null) => ({ run: r.id, task: r.task, change: r.change, author: r.author, trivial: r.trivial, trivial_commit: r.trivial_commit ?? null, roles: r.roles, reviews: r.reviews, defects: r.defects, builds: r.builds,
   escalations: r.escalations ?? [], supersedes: r.supersedes ?? null, also_supersedes: r.also_supersedes ?? [], superseded_by: r.superseded_by ?? null, carried_attempts: r.carried_attempts ?? {}, carried_grants: r.carried_grants ?? {}, carried_authors: r.carried_authors ?? [],
-  integrity: r.integrity ?? null, revision: r.revision ?? null, gate: J?.gate(r.id) ?? gateState(r, policy), learned_authors: learnedOf(r),
+  integrity: r.integrity ?? null, revision: r.revision ?? null, gate: J?.reported(r.id) ?? gateState(r, policy), learned_authors: learnedOf(r),
   // the builds it passed on (a `passed` mark the record has since contradicted is withdrawn: delta-6 Q-1; a pass its line
-  // has since contradicted, the current build's too: delta-8 T-1)
-  passed_builds: J ? J.passed(r.id) : passesOf(r, policy), withdrawn_passes: [...(J ? J.withdrawn(r.id) : withdrawnOf(r, policy))].map(([commit, why]) => ({ commit, why: why.map((w) => w.detail) })),
-  ...(J ? { line: J.lineOf(r.id) ?? null } : {}) });
+  // has since contradicted, the current build's too: delta-8 T-1; a build another line knows is broken: delta-9 V-1)
+  passed_builds: J ? J.passed(r.id).filter((c) => !J.across(r.id, c).length) : passesOf(r, policy), withdrawn_passes: [...(J ? J.withdrawn(r.id) : withdrawnOf(r, policy))].map(([commit, why]) => ({ commit, why: why.map((w) => w.detail) })),
+  ...(J ? { contested_passes: contestedOf(J, r.id), line: J.lineOf(r.id) ?? null } : {}), ...(commitState ? { commit_state: commitState } : {}) });
 /**
- * A run's gate as its line knows it now (store.judgeLines, delta-8 T-1), read after a write: the result of a review, a
- * defect update or an escalation never says pass where team.gate would not. When the home cannot be read now (a writer
- * stalled past the wait), a pass is not confirmed and is reported unmet, saying so.
+ * A run's gate as team.gate reports it now (store.judgeLines `reported`: its line's judgment, and no pass of a build
+ * another line knows is broken; delta-8 T-1, delta-9 V-1), read after a write: the result of a review, a defect update,
+ * an escalation or a move never says pass where team.gate would not. When the home cannot be read now (a writer stalled
+ * past the wait), a pass is not confirmed and is reported unmet, saying so.
  */
 function gateNow(home, policy, run, own) {
-  try { return judgeLines(scanRuns(home), policy).gate(run) ?? own; } catch (e) {
+  try { return judgeLines(scanRuns(home), policy).reported(run) ?? own; } catch (e) {
     return own.state === 'pass' ? { state: 'unmet', why: [`its own record passes, but its line could not be read to confirm it (${e.code ?? e.message}): ask team.gate again`], own: own.state } : own;
   }
 }
@@ -313,6 +320,72 @@ function predecessorsOf(home, r) {
   return out;
 }
 
+/**
+ * A row of team.runs: the run, its commit, and its gate as team.gate reports it (store.judgeLines `reported`: its line's
+ * judgment, and no pass of a build another line knows is broken; delta-8 T-1, delta-9 V-1) — `line_gate` is the line's
+ * own state when the two differ, `passed_builds` leaves out a build another line knows is broken (`contested_passes`).
+ */
+function runRow(x, byId, J) {
+  if (x.error) return { run: x.id, error: x.error.message, commits: x.commits };
+  const g = J.reported(x.id).state; const lg = J.gate(x.id).state; const succ = successorIn(byId, x); const W = J.withdrawn(x.id); const contested = contestedOf(J, x.id);
+  return { run: x.id, line: J.lineOf(x.id) ?? null, task: x.r.task?.title ?? null, commit: x.r.change.build.commit, builds: x.r.builds.map((b) => b.commit), gate: g, ...(g !== lg ? { line_gate: lg } : {}), passed_on: g === 'pass' ? x.r.change.build.commit : null,
+    passed_builds: J.passed(x.id).filter((c) => !contested.some((y) => y.commit === c)), ...(contested.length ? { contested_passes: contested.map((y) => y.commit) } : {}),
+    ...(W.size ? { withdrawn_passes: [...W.keys()] } : {}),
+    superseded_by: succ ? succ.id : null, ...(x.r.superseded_by && !succ ? { superseded_mark: x.r.superseded_by } : {}), supersedes: x.r.supersedes ?? null, integrity: x.r.integrity };
+}
+/**
+ * team.runs of a commit (`want`, resolved): the runs with a build that is it, has its tree (an amend, or that snapshot
+ * elsewhere — never an older state the build recreated, at or below its base: store.factsOf sameCode, delta-6 Q-4), or
+ * makes its change (its patch, as team.run.start matches: delta-4 N-2), and every run that cannot be read and may be one
+ * of them — never hidden for being unreadable (delta-3 R-2). Each says which build matched and that build's own state
+ * (delta-4 N-1): a run's gate is its current build's. Of an earlier build: `fail` first, where the run passed on it and
+ * left it but the record has since withdrawn that pass (a later failing review of it, a blocking defect on it, a fix it
+ * relied on reopened: delta-6 Q-1); `pass` where the run passed on it and left it (delta-5 P-2); else `fail` where a
+ * review of it failed or a blocking defect was found on it, or `unmet`. A pass vouches for a build — a change from its
+ * base, with the roles its diff selected — so only the build itself or an amend of it (the same tree on the same parent
+ * tree) gets that build's state: a commit with the same patch (delta-5 P-4) or the same tree on another parent (another
+ * diff, which nobody reviewed: delta-6 Q-5) is `build: copy`, its gate `fail` where the build it copies failed, else
+ * `unmet` — never `pass`. The build's state is its line's (delta-8 T-1), and a row never says pass for a build another
+ * line knows is broken (delta-9 V-1: `fail`, or `unmet` for a blocked review, with `line_gate: 'pass'` and the other
+ * lines' reasons). team.gate reads the same rows for its `commit_state`.
+ */
+function commitRows(ctx, scan, policy, J, want) {
+  const byId = byIdOf(scan); const row = (x) => runRow(x, byId, J);
+  const blocking = new Set((policy.severities ?? []).filter((x) => x.blocks_gate).map((x) => x.id));
+  const f = factsOf(repoOf(ctx), knownFacts(scan)); const all = scan.flatMap((x) => x.commits ?? []);
+  f.trees([want, ...all]); const same = f.samePatch([want], all);
+  // 0 the commit, 1 an amend of it, 2 its tree elsewhere, 3 its patch
+  const rank = (c, bases) => (c === want ? 0 : f.amend(want, c) ? 1 : f.sameCode(want, c, bases ? bases.get(c) : undefined) ? 2 : same.has(c) ? 3 : null);
+  const HOW = ['commit', 'tree', 'tree', 'patch'];
+  const out = [];
+  for (const x of scan) {
+    if (!x.commits) { out.push({ ...row(x), matched_by: 'unknown' }); continue; }
+    const bases = x.r ? basesOf(x.r) : null; let best = null;
+    for (const c of x.commits) { const m = rank(c, bases); if (m !== null && (!best || m < best.rank)) best = { rank: m, build: c }; }
+    if (!best) continue;
+    if (x.error) { out.push({ ...row(x), matched_by: HOW[best.rank], matched_build: best.build }); continue; }
+    const cur = x.r.change.build.commit; const curRank = rank(cur, bases);
+    if (curRank !== null && curRank <= 1) best = { rank: curRank, build: cur };   // the current build itself, or an amend of it: the run's gate is its gate
+    const base = row(x); const current = best.build === cur; const copy = best.rank >= 2;
+    const failed = (x.r.reviews ?? []).some((v) => v.commit === best.build && v.verdict === 'fail') || (x.r.defects ?? []).some((d) => d.found_on === best.build && blocking.has(d.severity)) || (current && base.gate === 'fail');
+    const withdrawn = J.withdrawn(x.id).get(best.build) ?? null;
+    // the build's own state is its line's (delta-8 T-1): one build, one state in a line, whichever of its runs is asked
+    const line = J.state(x.id, best.build);
+    let gate = copy ? (failed || withdrawn?.some((w) => w.fail) || line === 'fail' ? 'fail' : 'unmet') : line ?? (current ? base.gate : withdrawn ? (withdrawn.some((w) => w.fail) ? 'fail' : 'unmet') : J.passed(x.id).includes(best.build) ? 'pass' : failed ? 'fail' : 'unmet');
+    // ... and never reported passed while another line knows that build is broken or blocked (delta-9 V-1)
+    const other = gate === 'pass' ? J.across(x.id, best.build) : []; const lineGate = other.length ? gate : null;
+    if (other.length) gate = other.some((w) => w.fail) ? 'fail' : 'unmet';
+    out.push({ ...base, matched_by: HOW[best.rank], matched_build: best.build, build: copy ? 'copy' : current ? 'current' : 'earlier', ...(copy ? { copy_of: current ? 'current' : 'earlier' } : {}), ...(withdrawn ? { withdrawn: withdrawn.map((w) => w.detail) } : {}), run_gate: base.gate, gate,
+      ...(lineGate ? { line_gate: lineGate, other_lines: other.map((w) => `line ${w.line}: ${w.detail}`) } : {}) });
+  }
+  // the commit's state over every row (delta-8 T-1): `fail` when any row fails; else `unmet` when a row that is the build
+  // itself or an amend is not a pass, or a run that may review it cannot be read; else `pass` when such a row passes;
+  // else `unmet`. A copy's `unmet` says only that nobody reviewed the copy.
+  const own = out.filter((x) => !x.build || x.build !== 'copy');
+  const state = out.some((x) => x.gate === 'fail') ? 'fail' : own.some((x) => x.error || x.gate !== 'pass') ? 'unmet' : own.some((x) => x.gate === 'pass') ? 'pass' : 'unmet';
+  return { runs: out, state };
+}
+
 export function register(reg) {
   const common = { capability: 'team', session: 'none', errors: ['E_SCHEMA', 'E_PATH', 'E_UNSUPPORTED', 'E_CHECK_FAILED', 'E_REVISION'] };
 
@@ -357,23 +430,27 @@ export function register(reg) {
     const policy = loadPolicy(); const commit = commitOf(ctx, inp.change.commit);
     // a refused start is still the author saying it built this commit: recorded, so it is not independent for a run that
     // later takes the commit in (store.othersOf; delta-6 Q-2). A busy lock (E_REVISION) is a retry, not a refusal.
-    try { return startRun(ctx, inp, home, repo, policy, commit); } catch (e) {
+    const kept = {};   // the start's base and the facts its checks computed: the refusal's learning asks them again (delta-9 V-2)
+    try { return startRun(ctx, inp, home, repo, policy, commit, kept); } catch (e) {
       if (['E_SCHEMA', 'E_CHECK_FAILED', 'E_PERMISSION'].includes(e?.code)) {
         const author = { kind: inp.author.kind, id: inp.author.id, context: inp.author.context };
         recordClaim(home, { commit, author, at: new Date().toISOString(), refused: e.code });
-        // ... and what the record learns from it (delta-7 S-2): best effort, never in place of the refusal
-        try { const learned = learnFrom(ctx, scanRuns(home), [author], commit); if (learned.length && e.details && typeof e.details === 'object') e.details.learned = learned; } catch { /* the refusal stands */ }
+        // ... and what the record learns from it (delta-7 S-2): best effort, never in place of the refusal. It asks the
+        // question the checks asked — the change from the start's base, so a reviewer refused for a change it reviewed is
+        // learned there, as the refusal says — and reads the runs again (the claim is new) but not git: the ranges, trees,
+        // file lists and line diffs the checks asked are kept in the start's facts (delta-9 V-2), not made twice
+        try { const learned = learnFrom(ctx, scanRuns(home), [author], commit, { ...('base' in kept ? { base: kept.base } : {}), ...(kept.f ? { f: kept.f } : {}) }); if (learned.length && e.details && typeof e.details === 'object') e.details.learned = learned; } catch { /* the refusal stands */ }
       }
       throw e;
     }
   });
-  function startRun(ctx, inp, home, repo, policy, commit) {
-    const x = examine(ctx, inp.change, commit, policy);
+  function startRun(ctx, inp, home, repo, policy, commit, kept = {}) {
+    const x = examine(ctx, inp.change, commit, policy); kept.base = x.base;
     const sel = selectRoles(roleDocs(), { ...inp.change, paths: x.paths, risk: x.risk.risk }, policy);
     // one decision at a time about which runs review which commits: the checks and the new record under the home's start lock (delta NEW-5, R-2)
     return withStartLock(home, () => {
-    const scan = scanRuns(home);
-    const { facts, taken, f } = startChecks(ctx, scan, policy, commit, { supersedes: inp.supersedes ?? null, trivial: sel.trivial, caller: inp.author, base: x.base });
+    const scan = scanRuns(home); kept.f = factsOf(repo, knownFacts(scan));
+    const { facts, taken, f } = startChecks(ctx, scan, policy, commit, { supersedes: inp.supersedes ?? null, trivial: sel.trivial, caller: inp.author, base: x.base, f: kept.f });
     const id = `team-${stamp()}`; const at = new Date().toISOString();
     // superseding takes over every unfinished run of the change, each marked under its lock; their unresolved defects,
     // roles, attempts and grants come along (review M-3, delta-3 R-7). A start that dies after marking leaves runs whose
@@ -497,7 +574,8 @@ export function register(reg) {
     const home = homeOf(ctx); const repo = repoOf(ctx); const commit = commitOf(ctx, inp.commit); const policy = loadPolicy();
     // a refused move is still `by` saying it built this commit, as a refused start is (delta-6 Q-2): recorded, and what
     // the record learns from it written (delta-8 T-6). A busy lock (E_REVISION) is a retry, not a refusal.
-    try { return moveRun(ctx, inp, home, repo, commit, policy); } catch (e) {
+    let res;
+    try { res = moveRun(ctx, inp, home, repo, commit, policy); } catch (e) {
       if (['E_SCHEMA', 'E_CHECK_FAILED', 'E_PERMISSION'].includes(e?.code)) {
         const by = { kind: inp.by.kind, id: inp.by.id, context: inp.by.context };
         recordClaim(home, { commit, author: by, at: new Date().toISOString(), refused: e.code, via: 'team.build.update' });
@@ -505,6 +583,10 @@ export function register(reg) {
       }
       throw e;
     }
+    // the gate as team.gate reports it (delta-9 V-4): read through the line's judgment after the move and what it
+    // learned, outside the start lock — a move back onto a build the line has since failed does not return pass
+    res.gate = gateNow(home, policy, inp.run, res.gate);
+    return res;
   });
   function moveRun(ctx, inp, home, repo, commit, policy) {
     return withStartLock(home, () => {
@@ -587,11 +669,14 @@ export function register(reg) {
     output: { type: 'object', required: ['gate'], properties: { gate: { type: 'object' }, run: { type: 'string' } } },
     examples: [{ input: { run: 'team-20261216t000000-abcdef' }, cli: 'gstudio team.gate --run <run>' }],
   }, (inp, ctx) => {
-    // the run as its line knows it (delta-8 T-1): read with every run of the home
+    // the run as its line knows it (delta-8 T-1), and as every line knows its build (delta-9 V-1): read with every run of
+    // the home; `commit_state` is the current build's state over every run that reviews it (team.runs {commit} `state`)
     const home = homeOf(ctx); const policy = loadPolicy(); const scan = scanRuns(home); const x = scan.find((y) => y.id === inp.run);
     if (!x) return view(readRun(home, inp.run), policy);   // no such run: readRun says so
     if (x.error) throw x.error;
-    return view(x.r, policy, judgeLines(scan, policy));
+    const J = judgeLines(scan, policy); const cur = x.r.change.build.commit; const c = commitRows(ctx, scan, policy, J, cur);
+    const commitState = { commit: cur, state: c.state, runs: c.runs.map((y) => (y.error ? { run: y.run, error: y.error } : { run: y.run, line: y.line, build: y.build, matched_by: y.matched_by, gate: y.gate, ...(y.line_gate ? { line_gate: y.line_gate } : {}) })) };
+    return view(x.r, policy, J, commitState);
   });
 
   reg.register({ ...common, id: 'team.escalate', version: '1.0.0', stateful: true, summary: 'Record an escalation decision on a run (the role\'s escalates_to, never the author): grant a role one more attempt, reject or uphold a disputed defect',
@@ -629,56 +714,8 @@ export function register(reg) {
     examples: [{ input: {}, cli: 'gstudio team.runs' }],
   }, (inp, ctx) => {
     const home = homeOf(ctx); const policy = loadPolicy(); const want = inp.commit ? commitOf(ctx, inp.commit) : null;
-    const scan = scanRuns(home); const byId = byIdOf(scan); const J = judgeLines(scan, policy);
-    const blocking = new Set((policy.severities ?? []).filter((x) => x.blocks_gate).map((x) => x.id));
-    // every gate, pass and withdrawal as the run's line knows it (store.judgeLines, delta-8 T-1)
-    const row = (x) => {
-      if (x.error) return { run: x.id, error: x.error.message, commits: x.commits };
-      const g = J.gate(x.id).state; const succ = successorIn(byId, x); const W = J.withdrawn(x.id);
-      return { run: x.id, task: x.r.task?.title ?? null, commit: x.r.change.build.commit, builds: x.r.builds.map((b) => b.commit), gate: g, passed_on: g === 'pass' ? x.r.change.build.commit : null, passed_builds: J.passed(x.id),
-        ...(W.size ? { withdrawn_passes: [...W.keys()] } : {}),
-        superseded_by: succ ? succ.id : null, ...(x.r.superseded_by && !succ ? { superseded_mark: x.r.superseded_by } : {}), supersedes: x.r.supersedes ?? null, integrity: x.r.integrity };
-    };
-    if (!want) return { runs: scan.map(row) };
-    // of a commit: the runs with a build that is it, has its tree (an amend, or that snapshot elsewhere — never an older
-    // state the build recreated, at or below its base: store.factsOf sameCode, delta-6 Q-4), or makes its change
-    // (its patch, as team.run.start matches: delta-4 N-2), and every run that cannot be read and may be one of them —
-    // never hidden for being unreadable (delta-3 R-2). Each says which build matched and that build's own state (delta-4
-    // N-1): a run's gate is its current build's. Of an earlier build: `fail` first, where the run passed on it and left it
-    // but the record has since withdrawn that pass (a later failing review of it, a blocking defect on it, a fix it
-    // relied on reopened: delta-6 Q-1); `pass` where the run passed on it and left it (delta-5 P-2); else `fail` where a
-    // review of it failed or a blocking defect was found on it, or `unmet`. A pass vouches for a build — a change from
-    // its base, with the roles its diff selected — so only the build itself or an amend of it (the same tree on the same
-    // parent tree) gets that build's state: a commit with the same patch (delta-5 P-4) or the same tree on another parent
-    // (another diff, which nobody reviewed: delta-6 Q-5) is `build: copy`, its gate `fail` where the build it copies
-    // failed, else `unmet` — never `pass`.
-    const f = factsOf(repoOf(ctx), knownFacts(scan)); const all = scan.flatMap((x) => x.commits ?? []);
-    f.trees([want, ...all]); const same = f.samePatch([want], all);
-    // 0 the commit, 1 an amend of it, 2 its tree elsewhere, 3 its patch
-    const rank = (c, bases) => (c === want ? 0 : f.amend(want, c) ? 1 : f.sameCode(want, c, bases ? bases.get(c) : undefined) ? 2 : same.has(c) ? 3 : null);
-    const HOW = ['commit', 'tree', 'tree', 'patch'];
-    const out = [];
-    for (const x of scan) {
-      if (!x.commits) { out.push({ ...row(x), matched_by: 'unknown' }); continue; }
-      const bases = x.r ? basesOf(x.r) : null; let best = null;
-      for (const c of x.commits) { const m = rank(c, bases); if (m !== null && (!best || m < best.rank)) best = { rank: m, build: c }; }
-      if (!best) continue;
-      if (x.error) { out.push({ ...row(x), matched_by: HOW[best.rank], matched_build: best.build }); continue; }
-      const cur = x.r.change.build.commit; const curRank = rank(cur, bases);
-      if (curRank !== null && curRank <= 1) best = { rank: curRank, build: cur };   // the current build itself, or an amend of it: the run's gate is its gate
-      const base = row(x); const current = best.build === cur; const copy = best.rank >= 2;
-      const failed = (x.r.reviews ?? []).some((v) => v.commit === best.build && v.verdict === 'fail') || (x.r.defects ?? []).some((d) => d.found_on === best.build && blocking.has(d.severity)) || (current && base.gate === 'fail');
-      const withdrawn = J.withdrawn(x.id).get(best.build) ?? null;
-      // the build's own state is its line's (delta-8 T-1): one build, one state in a line, whichever of its runs is asked
-      const line = J.state(x.id, best.build);
-      const gate = copy ? (failed || withdrawn?.some((w) => w.fail) || line === 'fail' ? 'fail' : 'unmet') : line ?? (current ? base.gate : withdrawn ? (withdrawn.some((w) => w.fail) ? 'fail' : 'unmet') : base.passed_builds.includes(best.build) ? 'pass' : failed ? 'fail' : 'unmet');
-      out.push({ ...base, matched_by: HOW[best.rank], matched_build: best.build, build: copy ? 'copy' : current ? 'current' : 'earlier', ...(copy ? { copy_of: current ? 'current' : 'earlier' } : {}), ...(withdrawn ? { withdrawn: withdrawn.map((w) => w.detail) } : {}), run_gate: base.gate, gate });
-    }
-    // the commit's state over every row (delta-8 T-1): `fail` when any row fails; else `unmet` when a row that is the
-    // build itself or an amend is not a pass, or a run that may review it cannot be read; else `pass` when such a row
-    // passes; else `unmet`. A copy's `unmet` says only that nobody reviewed the copy.
-    const own = out.filter((x) => !x.build || x.build !== 'copy');
-    const state = out.some((x) => x.gate === 'fail') ? 'fail' : own.some((x) => x.error || x.gate !== 'pass') ? 'unmet' : own.some((x) => x.gate === 'pass') ? 'pass' : 'unmet';
-    return { runs: out, state };
+    const scan = scanRuns(home); const J = judgeLines(scan, policy);
+    if (!want) { const byId = byIdOf(scan); return { runs: scan.map((x) => runRow(x, byId, J)) }; }
+    return commitRows(ctx, scan, policy, J, want);
   });
 }

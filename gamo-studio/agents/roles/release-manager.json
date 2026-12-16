@@ -16,7 +16,7 @@
     {
       "name": "gates",
       "required": true,
-      "description": "every gate of the run with its reviews"
+      "description": "every gate of the run with its reviews, as team.gate reports it: a build another line of the same commit knows is broken is not a pass there (gate.line_state keeps the line's own), and commit_state gives the build's state over every run that reviews it (team.runs {commit} state)"
     },
     {
       "name": "build",
@@ -39,7 +39,7 @@
     ]
   },
   "evidence": [
-    "the gate states and the commit released"
+    "the gate states, each build's commit_state, and the commit released"
   ],
   "escalates_to": "owner"
 }
