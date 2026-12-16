@@ -1,0 +1,1626 @@
+{
+  "format": "gamo-scenario",
+  "format_version": 1,
+  "id": "natural-route",
+  "title": "Corn's time-equivalence route (Step 28 part 2): a fresh game, movement keys only - the tutorial and its key, the gate, the first farm, a basket sold, the farm's nearest golden ear picked up (tools/route_gen.gd)",
+  "tags": [
+    "timescale",
+    "equivalence",
+    "natural",
+    "corn"
+  ],
+  "kind": "play",
+  "start": {
+    "fresh": true
+  },
+  "session": {
+    "mode": "step",
+    "runtime": "native-headless"
+  },
+  "preconditions": [
+    {
+      "path": "area.name",
+      "op": "==",
+      "value": "tutorial"
+    },
+    {
+      "path": "tick",
+      "op": "==",
+      "value": 0
+    }
+  ],
+  "fixtures": [],
+  "artifacts": {
+    "replay": "on_failure",
+    "checkpoint_on_failure": true,
+    "screenshot_on_failure": false
+  },
+  "inputs": [
+    {
+      "tick": 38,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 2
+    },
+    {
+      "tick": 69,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 2
+    },
+    {
+      "tick": 69,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 2
+    },
+    {
+      "tick": 100,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 2
+    },
+    {
+      "tick": 100,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 131,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 6
+    },
+    {
+      "tick": 134,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 136,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 162,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 162,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 2
+    },
+    {
+      "tick": 165,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 193,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 224,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 224,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 255,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 256,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 258,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 286,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 6
+    },
+    {
+      "tick": 286,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 6
+    },
+    {
+      "tick": 317,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 2
+    },
+    {
+      "tick": 348,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 348,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 5
+    },
+    {
+      "tick": 379,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 410,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 8
+    },
+    {
+      "tick": 441,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 441,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 5
+    },
+    {
+      "tick": 445,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 472,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 472,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 8
+    },
+    {
+      "tick": 477,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 479,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 534,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 534,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 565,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 596,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 596,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 627,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 5
+    },
+    {
+      "tick": 658,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 5
+    },
+    {
+      "tick": 658,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 5
+    },
+    {
+      "tick": 689,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 689,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 720,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 5
+    },
+    {
+      "tick": 722,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 724,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 751,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 751,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 782,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 813,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 813,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 844,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 5
+    },
+    {
+      "tick": 846,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 848,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 875,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 878,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 906,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 11
+    },
+    {
+      "tick": 937,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 968,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 968,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 999,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 5
+    },
+    {
+      "tick": 1030,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 6
+    },
+    {
+      "tick": 1030,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 6
+    },
+    {
+      "tick": 1061,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 14
+    },
+    {
+      "tick": 1069,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 1071,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 1073,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 1092,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 5
+    },
+    {
+      "tick": 1123,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 1154,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 1155,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 1185,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 6
+    },
+    {
+      "tick": 1216,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 1216,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 1247,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 2
+    },
+    {
+      "tick": 1278,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 7
+    },
+    {
+      "tick": 1309,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 5
+    },
+    {
+      "tick": 1309,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 5
+    },
+    {
+      "tick": 1340,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 9
+    },
+    {
+      "tick": 1345,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 1347,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 1371,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 1371,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 7
+    },
+    {
+      "tick": 1373,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 1375,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 1377,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 1402,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 1402,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 1433,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 1433,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 6
+    },
+    {
+      "tick": 1435,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 1437,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 1464,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 6
+    },
+    {
+      "tick": 1464,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 5
+    },
+    {
+      "tick": 1495,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 2
+    },
+    {
+      "tick": 1495,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 1526,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 9
+    },
+    {
+      "tick": 1557,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 6
+    },
+    {
+      "tick": 1557,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 6
+    },
+    {
+      "tick": 1588,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 2
+    },
+    {
+      "tick": 1588,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 1619,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 5
+    },
+    {
+      "tick": 1619,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 5
+    },
+    {
+      "tick": 1650,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 5
+    },
+    {
+      "tick": 1652,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 1654,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 1681,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 1681,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 1712,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 1712,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 1743,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 1743,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 1774,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 9
+    },
+    {
+      "tick": 1805,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 1805,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 1836,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 1867,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 7
+    },
+    {
+      "tick": 1898,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 5
+    },
+    {
+      "tick": 1898,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 1902,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 1929,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 2
+    },
+    {
+      "tick": 1960,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 8
+    },
+    {
+      "tick": 1991,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 2022,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 2
+    },
+    {
+      "tick": 2053,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 2084,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 2084,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 2115,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 14
+    },
+    {
+      "tick": 2124,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2126,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2128,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2146,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 8
+    },
+    {
+      "tick": 2148,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2150,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2152,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2177,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 2208,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 6
+    },
+    {
+      "tick": 2239,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 2270,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 2
+    },
+    {
+      "tick": 2301,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 2301,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 2332,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 2
+    },
+    {
+      "tick": 2333,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2363,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 8
+    },
+    {
+      "tick": 2363,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 6
+    },
+    {
+      "tick": 2370,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2394,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 6
+    },
+    {
+      "tick": 2425,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2425,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2456,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 11
+    },
+    {
+      "tick": 2466,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2487,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 5
+    },
+    {
+      "tick": 2518,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 2
+    },
+    {
+      "tick": 2549,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 6
+    },
+    {
+      "tick": 2549,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 6
+    },
+    {
+      "tick": 2580,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 2580,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 2611,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 5
+    },
+    {
+      "tick": 2613,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2615,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2642,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 2673,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 2675,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2704,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 8
+    },
+    {
+      "tick": 2704,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 2
+    },
+    {
+      "tick": 2707,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2709,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2711,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2735,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 11
+    },
+    {
+      "tick": 2740,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2742,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2744,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2766,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 23
+    },
+    {
+      "tick": 2797,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 72
+    },
+    {
+      "tick": 2797,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 22
+    },
+    {
+      "tick": 2820,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2822,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2824,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2826,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2828,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2830,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2832,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2834,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2836,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2838,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2840,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2842,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2844,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2846,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2848,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2851,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2853,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2855,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2857,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2859,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2861,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2863,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2865,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2867,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2873,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 10
+    },
+    {
+      "tick": 2904,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 2905,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2907,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 2935,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 2966,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 12
+    },
+    {
+      "tick": 2966,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 12
+    },
+    {
+      "tick": 2997,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 104
+    },
+    {
+      "tick": 3096,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 3098,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 3100,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 3104,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 6
+    },
+    {
+      "tick": 3108,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 3135,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 11
+    },
+    {
+      "tick": 3166,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 10
+    },
+    {
+      "tick": 3168,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 3170,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 3172,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 3174,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 3197,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 19
+    },
+    {
+      "tick": 3197,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 78
+    },
+    {
+      "tick": 3220,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 55
+    },
+    {
+      "tick": 3339,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 3429,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 3519,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 3519,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 3609,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 3699,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 3699,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 3789,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 3
+    },
+    {
+      "tick": 3879,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 2
+    },
+    {
+      "tick": 3879,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 2
+    },
+    {
+      "tick": 3969,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 3969,
+      "action": "move_up",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 4059,
+      "action": "move_left",
+      "kind": "hold",
+      "hold_ticks": 4
+    },
+    {
+      "tick": 4149,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 49
+    },
+    {
+      "tick": 4149,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 17
+    },
+    {
+      "tick": 4167,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 4169,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 4171,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 4173,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 4175,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 4178,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 4180,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 4182,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 4184,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 4186,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 4188,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 4190,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 4192,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 4194,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 4196,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 4198,
+      "action": "move_right",
+      "kind": "hold",
+      "hold_ticks": 108
+    },
+    {
+      "tick": 4300,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 4302,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    },
+    {
+      "tick": 4304,
+      "action": "move_down",
+      "kind": "hold",
+      "hold_ticks": 1
+    }
+  ],
+  "end": {
+    "until": {
+      "path": "tick",
+      "op": ">=",
+      "value": 4585
+    },
+    "max_ticks": 4585,
+    "wall_deadline_ms": 1800000,
+    "stall_ms": 60000
+  },
+  "assertions": [
+    {
+      "at": "end",
+      "path": "area.name",
+      "op": "==",
+      "value": "farm_1"
+    },
+    {
+      "at": "end",
+      "path": "keys.tutorial_key_awarded",
+      "op": "==",
+      "value": true
+    },
+    {
+      "at": "end",
+      "path": "golden.held",
+      "op": ">=",
+      "value": 1
+    },
+    {
+      "at": "end",
+      "path": "economy.sale_count",
+      "op": ">=",
+      "value": 1
+    },
+    {
+      "event": "key",
+      "count": 1
+    },
+    {
+      "event": "gate_open",
+      "count": 1
+    },
+    {
+      "event": "area_change",
+      "count": 1
+    },
+    {
+      "event": "sale",
+      "min": 1
+    },
+    {
+      "event": "golden_drop",
+      "min": 1
+    },
+    {
+      "event": "golden_pickup",
+      "min": 1
+    },
+    {
+      "event": "hit",
+      "min": 100
+    },
+    {
+      "event": "pickup",
+      "min": 100
+    }
+  ]
+}

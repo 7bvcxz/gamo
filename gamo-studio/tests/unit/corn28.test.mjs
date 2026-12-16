@@ -134,7 +134,16 @@ test('T-CORN-MANIFEST-28: the manifest contract takes file:Class.function and th
   const m = manifest();
   assert.deepEqual(m.modes, ['realtime', 'engine-fixed-step', 'step']);
   assert.equal(m.capabilities.engine_fixed_step.level, 'exact');
-  for (const k of ['exact_step', 'snapshot']) assert.ok(m.capabilities[k].level === 'unsupported' && m.capabilities[k].reason.length > 40, k);
+  assert.ok(m.capabilities.exact_step.level === 'unsupported' && m.capabilities.exact_step.reason.length > 40, 'exact_step');
+  // part 2: checkpoints are built (the save plus every other variable of the simulation), with a reason that names what a
+  // save leaves out; the route and the matrix are declared beside the adapter
+  assert.equal(m.capabilities.snapshot.level, 'exact');
+  for (const w of ['swings', 'proc_cd', '_full_notice', '_rates_cache', 'stuck', 'completed_at_tick', 'chunk cache']) assert.ok(m.capabilities.snapshot.reason.includes(w), `snapshot reason names ${w}`);
+  assert.equal(m.capabilities.presentation_binding.level, 'tolerance');
+  for (const [k, f] of [['scenarios', 'natural-route.json'], ['timescale', 'corn-matrix.json']]) assert.ok(fs.existsSync(path.join(STUDIO_ROOT, 'adapters', 'quadrillion-corn', m[k].dir, f)), `${k}: ${f}`);
+  // the adapter says what its manifest says (part-1 review F7: the runtime reported exact)
+  const ad = fs.readFileSync(path.join(STUDIO_ROOT, 'adapters', 'quadrillion-corn', 'adapter.gd'), 'utf8');
+  assert.match(ad, /"presentation_binding": "tolerance"/);
   assert.ok(m.clock_domains.some((d) => d.where === 'scripts/WorldView.gd:BandNode._draw'));
   const where = new Set(); for (const d of m.clock_domains) { assert.ok(!where.has(d.where), `one domain per site: ${d.where}`); where.add(d.where); }
   const bad = (mut) => { const dir = tmp('gs-corn28m-'); fs.mkdirSync(path.join(dir, 'quadrillion-corn'), { recursive: true }); const x = structuredClone(m); mut(x); fs.writeFileSync(path.join(dir, 'quadrillion-corn', 'studio.json'), JSON.stringify(x)); return loadManifests(dir, ps.filter((p) => p.id === 'quadrillion-corn'))['quadrillion-corn'].error; };

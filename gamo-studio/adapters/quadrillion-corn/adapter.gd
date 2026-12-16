@@ -24,6 +24,7 @@ var _seam: bool = false               # the game has the clock seam (Main.studio
 var _telemetry_only: bool = false     # ctx.event_tap == "telemetry": the fallback tap even where the seam exists (self-test)
 var footsteps: int = 0                # "step" events (a footstep's sound cue while walking): counted, not kept in the ring
 var _reload_pending: bool = false     # load_save asked the engine to reload the scene: a barrier until the new scene attaches
+var bypass: Dictionary = {}           # seeded faults (control.seed, fixture sessions only): wall_pacer (Step 28 part 2)
 const RING := 512
 ## The detail an event carries (the same fields the game's own telemetry records, Main._dispatch).
 const DETAIL_KEYS := ["hp", "max", "id", "banked", "n", "cents", "unit", "cost", "level", "dmg", "area", "from", "to", "crit", "spill", "k", "on", "kind", "refunded", "tool", "pattern", "radius", "slot"]
@@ -36,7 +37,7 @@ class Tap extends Node:
 			adapter.pull()
 
 func capabilities() -> Dictionary:
-	return {"modes": ["realtime", "engine-fixed-step", "step"] if _seam else ["realtime"], "exact_step": false, "engine_fixed_step": _seam,
+	return {"modes": ["realtime", "engine-fixed-step", "step"] if _seam else ["realtime"], "exact_step": false, "engine_fixed_step": _seam, "snapshot": _seam,
 		"hold_reasons": ["modal", "portrait"], "projection": true, "events": true, "event_tap": "telemetry" if (_telemetry_only or not _seam) else "seam",
 		# the manifest's presentation_binding (part-1 review F7): the world layer follows the tick, the HUD's flashes, notices,
 		# the key's bob and audio playback stay on the wall clock, so a frame is presentation within a tolerance, not exactly
@@ -80,7 +81,28 @@ func clock_mode(mode: String) -> void:
 ## The event sink is set in every mode (it observes; it decides nothing).
 func _apply_mode() -> void:
 	if _seam:
-		game.studio_seam(_mode != "realtime", Callable() if _telemetry_only else _on_event)
+		# the wall_pacer fault (a test control) leaves the game's own wall-clock pacer ticking under Studio's clock: the
+		# time-equivalence matrix must catch it as a clock that depends on the speed (timescale/corn-matrix.json)
+		game.studio_seam(_mode != "realtime" and not bool(bypass.get("wall_pacer", false)), Callable() if _telemetry_only else _on_event)
+
+## The test controls in force (control.seed): a recording or a checkpoint taken over one is marked (Step 13 delta R2).
+func active_controls() -> Array:
+	var out: Array = []
+	for k in bypass.keys():
+		if bool(bypass[k]):
+			out.append(String(k))
+	out.sort()
+	return out
+
+## Seeded faults (fixture sessions only). wall_pacer: the clock seam stays off under Studio's clock, so the game's own pacer
+## ticks on the wall clock (30 a wall second, at most 8 a frame) — what Corn did before the seam (Step 28 part 1).
+func seed_bypass(rule: String, on: bool, _args := {}) -> void:
+	if rule != "wall_pacer":
+		push_error("no Corn control %s" % rule)
+		return
+	bypass[rule] = on
+	if attached():
+		_apply_mode()
 
 ## The game's event sink (Main._dispatch offers each simulation event once, as it dispatches it): copied into the ring
 ## with a sequence number. The event is the game's: read, never written.
@@ -309,6 +331,112 @@ func entity(id: String) -> Dictionary:
 				if int(b["id"]) == n:
 					return {"kind": "robot", "role": String(b["role"]), "area": String(b["area"]), "x": snappedf(b["pos"].x, 0.0001), "y": snappedf(b["pos"].y, 0.0001), "state": String(b.get("st", ""))}
 	return {}
+
+## ---- Checkpoints (Step 28 part 2; architecture/SNAPSHOTS.md, PILOT_CORN.md §9) -------------------------------------
+## A Corn checkpoint is the game's own save file (SaveStore.encode: what a save holds, in the game's format) plus every other
+## script variable of the simulation, exactly (var_to_bytes, base64): the Sim, its Robots, its Frontier and its World, and
+## the Main fields that decide when the game writes (the autosave cadence) and the area fade. A save leaves out, by design,
+## what a load starts fresh — the swing and pickup schedulers (cooldowns, targets, a swing in flight), the footstep and idle
+## counters, Sim.swings (the Finale and Shockwave talents count it), proc_cd, _full_notice, robots' stuck and age and
+## reservations, Frontier._rates_cache and completed_at_tick (the audit's list, §5.1) — so a reload of a save diverges from a
+## continuous run; a checkpoint carries them, and a restore continues exactly. The game's save format is not changed.
+## Left out, and never compared: the World's chunk cache (_cache, _lru, chunks_built: rebuilt on demand from the area's seed
+## and the cut sets, which are carried), the event list (empty at a tick boundary: refused otherwise), and the object
+## references between them.
+const SKIP := {"sim": ["world", "frontier", "robots", "_events"], "robots": ["_ref", "sim"], "frontier": ["_ref", "sim"], "world": ["_cache", "_lru", "chunks_built"]}
+
+## Why the state cannot be checkpointed exactly now, or "".
+func unsupported_snapshot_state(_for_rollback := false) -> String:
+	if _reload_pending:
+		return "a save is being loaded (the scene is reloading)"
+	if game.hud.modal_open():
+		return "a HUD panel is open: its UI state is not checkpointed, and under it the stick gives no command"
+	if game.hud.stick.active() or not (game.hud._owned as Dictionary).is_empty():
+		return "a pointer is held on the HUD (the stick or a card)"
+	if game.portrait:
+		return "held: portrait"
+	if game._dev_move != null:
+		return "the dev bridge drives the stick"
+	if String(game.reset_state) == "flushing":
+		return "a reset is still flushing"
+	if not (game.sim._events as Array).is_empty():
+		return "events of the last tick are not dispatched yet"
+	return ""
+
+## Every script variable of `o` but `skip`, exactly; an object inside one is refused (it cannot be carried by value).
+func _vars(o: Object, skip: Array) -> Dictionary:
+	var out := {}
+	for p in o.get_property_list():
+		if (int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE) == 0:
+			continue
+		var n := String(p["name"])
+		if n in skip:
+			continue
+		var v: Variant = o.get(n)
+		if _holds_object(v):
+			return {"__error": "%s holds an object" % n}
+		out[n] = Marshalls.raw_to_base64(var_to_bytes(v))
+	return out
+
+func _holds_object(v: Variant) -> bool:
+	if typeof(v) == TYPE_OBJECT:
+		return v != null
+	if v is Array:
+		for x in v:
+			if _holds_object(x):
+				return true
+	elif v is Dictionary:
+		for k in v:
+			if _holds_object(k) or _holds_object(v[k]):
+				return true
+	return false
+
+func snapshot(opts := {}) -> Dictionary:
+	var why := unsupported_snapshot_state(bool(opts.get("for_rollback", false)))
+	if why != "":
+		return {"error": why}
+	var sim = game.sim
+	var store = load("res://scripts/SaveStore.gd")
+	var out := {"tick": int(sim.tick), "save": store.encode(sim),
+		"sim": _vars(sim, SKIP["sim"]), "robots": _vars(sim.robots, SKIP["robots"]), "frontier": _vars(sim.frontier, SKIP["frontier"]), "world": _vars(sim.world, SKIP["world"]),
+		"main": {"_save_t": Marshalls.raw_to_base64(var_to_bytes(game._save_t)), "_saved_area": Marshalls.raw_to_base64(var_to_bytes(game._saved_area)),
+			"_fade_t": Marshalls.raw_to_base64(var_to_bytes(game._fade_t)), "cmd_now": Marshalls.raw_to_base64(var_to_bytes(game.cmd_now))}}
+	for k in ["sim", "robots", "frontier", "world"]:
+		if (out[k] as Dictionary).has("__error"):
+			return {"error": "%s: %s" % [k, out[k]["__error"]]}
+	return out
+
+## Apply a checkpoint. First the game's own load: its save file is written into this session's folder and the scene is rebuilt
+## (Main._ready → _load_game reads it, as a player's load does); then, in the rebuilt scene, every carried variable is set.
+func restore(data: Dictionary, opts := {}) -> Dictionary:
+	for k in ["tick", "save", "sim", "robots", "frontier", "world", "main"]:
+		if not data.has(k):
+			return {"error": "the checkpoint has no %s" % k}
+	if not bool(opts.get("rebuilt", false)):
+		var f := FileAccess.open(game.save_path, FileAccess.WRITE)
+		if f == null:
+			return {"error": "cannot write the session's save file"}
+		f.store_string(String(data["save"]))
+		f.close()
+		_reload_pending = true
+		return {"reload": String(game.scene_file_path)}
+	if String(game.load_status) != "ok":
+		return {"error": "the game did not load the checkpoint's save (%s: %s)" % [String(game.load_status), String(game.load_error)]}
+	var sim = game.sim
+	for pair in [[sim, data["sim"]], [sim.robots, data["robots"]], [sim.frontier, data["frontier"]], [sim.world, data["world"]]]:
+		var o: Object = pair[0]
+		for n in (pair[1] as Dictionary):
+			if not (String(n) in o):
+				return {"error": "the checkpoint names %s, which this build's %s does not have" % [String(n), o.get_script().resource_path.get_file()]}
+			o.set(String(n), bytes_to_var(Marshalls.base64_to_raw(String(pair[1][n]))))
+	var m: Dictionary = data["main"]
+	game._save_t = bytes_to_var(Marshalls.base64_to_raw(String(m["_save_t"])))
+	game._saved_area = bytes_to_var(Marshalls.base64_to_raw(String(m["_saved_area"])))
+	game._fade_t = bytes_to_var(Marshalls.base64_to_raw(String(m["_fade_t"])))
+	game.cmd_now = bytes_to_var(Marshalls.base64_to_raw(String(m["cmd_now"])))
+	if int(sim.tick) != int(data["tick"]):
+		return {"error": "restored at tick %d, not the checkpoint's %d" % [int(sim.tick), int(data["tick"])]}
+	return {"ok": true}
 
 ## ---- Commands (studio.json `commands`): the game's own handlers, as a tap on its UI calls them --------------------
 ## buy_upgrade / tool / robot / frontier / talent call Main's signal handlers (Main._on_buy …): the sim decides, the

@@ -1,0 +1,350 @@
+{
+  "format": "gamo-timescale-suite",
+  "format_version": 1,
+  "id": "corn-matrix",
+  "title": "Corn's time-equivalence matrix (Step 28 part 2): a natural fresh run with legal input only (tutorial, gate, first farm, a sale, the first golden ear), stepped, 1x, 10x, 20x and max, headless and rendered, with transitions, a pause, overload, save and resume, visual phases",
+  "route": {
+    "scenario": "natural-route"
+  },
+  "probes": [
+    600,
+    1800,
+    3300,
+    4300
+  ],
+  "dimensions": {
+    "clock": {
+      "paths": [
+        "tick"
+      ],
+      "note": "the game's own tick (Sim.tick): a tick the scheduler counted and the game did not run, or a tick the game ran on the wall clock, shows here",
+      "whole": [
+        "game.tick"
+      ]
+    },
+    "movement": {
+      "paths": [
+        "player.x",
+        "player.y",
+        "player.facing_right"
+      ],
+      "note": "the player walked by the movement keys (positions to 1e-4 per tick; every bit at the probes through the Sim's own variables)",
+      "whole": [
+        "game.sim",
+        "game.main"
+      ]
+    },
+    "harvest": {
+      "paths": [
+        "drops"
+      ],
+      "events": [
+        "swing",
+        "hit",
+        "drop",
+        "pickup",
+        "full"
+      ],
+      "note": "the tool's swings and hits on the plants, the ears they drop and the pickups (the auto-harvest and auto-pickup schedulers, which a save does not hold: at the probes through the Sim's and the World's variables)",
+      "whole": [
+        "game.world"
+      ]
+    },
+    "ledger": {
+      "paths": [
+        "economy.money_cents",
+        "economy.carried",
+        "economy.sold",
+        "economy.sale_count",
+        "economy.capacity"
+      ],
+      "events": [
+        "sale"
+      ],
+      "note": "money (integer cents), the basket and the corn sold: the ledger the issue names; the game's own save of it at the probes",
+      "whole": [
+        "game.save"
+      ]
+    },
+    "progression": {
+      "paths": [
+        "area",
+        "keys.tutorial_key_awarded",
+        "keys.has_key"
+      ],
+      "events": [
+        "key",
+        "gate_open",
+        "area_change",
+        "area_cleared"
+      ],
+      "note": "the tutorial's key, its gate and the area change into the first farm; robots and the Frontier (none on this route) at the probes",
+      "whole": [
+        "game.robots",
+        "game.frontier"
+      ]
+    },
+    "golden": {
+      "paths": [
+        "golden.held",
+        "golden.earned",
+        "golden.sources",
+        "golden_drops"
+      ],
+      "events": [
+        "golden_drop",
+        "golden_pickup"
+      ],
+      "note": "the rare reveal: the farm's golden plant cut and its golden ear picked up (Corn has no RNG: golden plants are at fixed, hashed places, AreaGen.golden_ids)"
+    },
+    "background": {
+      "note": "the autosave (every 900 game ticks, and at once on an area change) and the file it writes, at the probes",
+      "whole": [
+        "files"
+      ]
+    },
+    "ordering": {
+      "events": [
+        "swing",
+        "hit",
+        "drop",
+        "pickup",
+        "full",
+        "sale",
+        "key",
+        "gate_open",
+        "area_change",
+        "area_cleared",
+        "golden_drop",
+        "golden_pickup"
+      ],
+      "note": "every event in (tick, sequence) order, with its data; the runner's queue of inputs at the probes",
+      "whole": [
+        "runner.pending_inputs"
+      ]
+    }
+  },
+  "baseline": {
+    "runtime": "native-headless",
+    "mode": "step"
+  },
+  "cells": [
+    {
+      "id": "h-step",
+      "why": "the baseline's own cell again: a repetition",
+      "runtime": "native-headless",
+      "mode": "step"
+    },
+    {
+      "id": "h-1x",
+      "why": "real time",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "1"
+    },
+    {
+      "id": "h-10x",
+      "why": "ten times real time",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "10"
+    },
+    {
+      "id": "h-20x",
+      "why": "twenty times real time",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "20"
+    },
+    {
+      "id": "h-max",
+      "why": "as fast as the engine runs while the matrix records every tick",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "max"
+    },
+    {
+      "id": "h-transitions",
+      "why": "speed changes mid-play: 1x, 20x in the tutorial, 10x, a live phase at 2500 (running at 1x, switched to 10x while running, then paused for 1.5 s), 1x as the farm begins, 20x, stepped for the golden ear",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "1",
+      "program": [
+        {
+          "at": 600,
+          "speed": "20"
+        },
+        {
+          "at": 1700,
+          "speed": "10"
+        },
+        {
+          "at": 2500,
+          "speed": "1",
+          "pause_ms": 1500,
+          "run_ms": 200,
+          "live_speed": "10"
+        },
+        {
+          "at": 3250,
+          "speed": "1"
+        },
+        {
+          "at": 3400,
+          "speed": "20"
+        },
+        {
+          "at": 4400,
+          "mode": "step"
+        }
+      ]
+    },
+    {
+      "id": "h-overload",
+      "why": "lag overload at 20x: 25 ms a tick from 1000 to 1120 (at most 40 ticks a second): degrade, nothing dropped",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "20",
+      "program": [
+        {
+          "at": 1000,
+          "load_ms": 25
+        },
+        {
+          "at": 1120,
+          "load_ms": 0
+        }
+      ]
+    },
+    {
+      "id": "h-save-resume",
+      "why": "a checkpoint saved at 20x as the farm begins (tick 3300: schedulers, cooldowns and the autosave timer in flight) and resumed in a new rendered session at 10x",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "20",
+      "program": [
+        {
+          "at": 3300,
+          "save_resume": {
+            "runtime": "native-rendered",
+            "mode": "engine-fixed-step",
+            "speed": "10",
+            "viewport": "640x360"
+          }
+        }
+      ]
+    },
+    {
+      "id": "r-1x",
+      "why": "rendered, real time",
+      "runtime": "native-rendered",
+      "mode": "engine-fixed-step",
+      "speed": "1",
+      "viewport": "640x360"
+    },
+    {
+      "id": "r-20x",
+      "why": "rendered at 20x, drawing at 60 Hz: every tick simulated, a frame every 1/60 s",
+      "runtime": "native-rendered",
+      "mode": "engine-fixed-step",
+      "speed": "20",
+      "viewport": "640x360",
+      "draw_hz": 60
+    },
+    {
+      "id": "r-visual",
+      "why": "three slow visual phases inside a 20x run, each one tick stepped and drawn at a time: walking (200), the tool's swings (1000), the golden ear revealed and picked up (4532)",
+      "runtime": "native-rendered",
+      "mode": "engine-fixed-step",
+      "speed": "20",
+      "viewport": "1280x720",
+      "program": [
+        {
+          "at": 200,
+          "capture_frames": 12
+        },
+        {
+          "at": 1000,
+          "capture_frames": 12
+        },
+        {
+          "at": 4532,
+          "capture_frames": 24
+        }
+      ]
+    }
+  ],
+  "faults": [
+    {
+      "id": "wall-pacer",
+      "control": "wall_pacer",
+      "cells": [
+        "h-1x",
+        "h-20x"
+      ],
+      "dimension": "clock",
+      "why": "the clock seam left off under Studio's clock: the game's own pacer ticks on the wall clock (what Corn did before Step 28), a different number of ticks at every speed"
+    },
+    {
+      "id": "skipped-tick",
+      "control": "skip_tick",
+      "tick": 2000,
+      "against": "baseline",
+      "cells": [
+        "h-20x"
+      ],
+      "dimension": "clock",
+      "why": "a tick the scheduler counts and the game does not run (a dropped QA tick) must never pass as equal"
+    }
+  ],
+  "release": [
+    {
+      "capability": "exact equivalence on native headless: step, 1x, 10x, 20x, max, transitions, a pause, overload, save and resume",
+      "cells": [
+        "h-step",
+        "h-1x",
+        "h-10x",
+        "h-20x",
+        "h-max",
+        "h-transitions",
+        "h-overload",
+        "h-save-resume"
+      ],
+      "advertised": true
+    },
+    {
+      "capability": "10x on native headless (measured outside holds)",
+      "cells": [
+        "h-10x"
+      ],
+      "advertised": true,
+      "min_effective": 9.5
+    },
+    {
+      "capability": "20x on native headless (measured outside holds)",
+      "cells": [
+        "h-20x"
+      ],
+      "advertised": true,
+      "min_effective": 19
+    },
+    {
+      "capability": "exact equivalence on native rendered: 1x, 20x at 60 Hz, stepped visual phases",
+      "cells": [
+        "r-1x",
+        "r-20x",
+        "r-visual"
+      ],
+      "advertised": true
+    },
+    {
+      "capability": "20x on native rendered (640x360), drawing at 60 Hz (measured outside holds)",
+      "cells": [
+        "r-20x"
+      ],
+      "advertised": false,
+      "min_effective": 19,
+      "limitation": "decided by this run's measurement only after it: see PILOT_CORN.md §9 (set from the measured effective speed, never assumed)"
+    }
+  ]
+}

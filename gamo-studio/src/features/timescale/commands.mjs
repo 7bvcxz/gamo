@@ -143,7 +143,7 @@ async function playRoute(ctx, port, project, { cell, route, probes, paths, entri
     let cur = 0;
     for (const T of stops) {
       if (T > cur) {
-        const w0 = Date.now(); const before = clockOf(await call(ctx, 'time.state', { session: sid }));
+        const w0 = Date.now(); const before = clockOf(await call(ctx, 'time.state', { session: sid })); out.rate = before.rate;
         // exactly T - cur scheduler ticks: a stop is the scheduler's tick, never the game's own (a tick counted and not run
         // leaves the game's tick behind, and that difference is what the matrix must see)
         const a = await call(ctx, 'time.advance', { session: sid, ticks: T - cur }); const after = clockOf(a);
@@ -256,7 +256,7 @@ async function playRoute(ctx, port, project, { cell, route, probes, paths, entri
   out.recording = { ticks, inputs: inputs.filter((e) => !left(e)), events, end_tick: String(route.end), start_tick: '0' };
   out.ticks = { ...droppedTicks(0, route.end, ticks), game_tick_at_end: Number(out.probes.at(-1)?.body?.game?.tick ?? NaN) };
   out.ticks.game_tick_matches = out.ticks.game_tick_at_end === route.end;
-  out.speed = speedOf(out.segments, cell);
+  out.speed = speedOf(out.segments, cell, out.rate ?? 60);
   return out;
 }
 /** The clock totals a segment is measured with: its tick, running wall time outside pauses and holds, held time and rate. */
@@ -300,18 +300,19 @@ function processCost(stats) {
   return { measured: true, cpu_ms: Math.round(cpu), peak_rss_mb: peak, sessions: by.size, processes: names };
 }
 /** The measured speed: executed ticks over the clock's own running time, over the segments at a speed (step is reported as ticks a second). */
-function speedOf(segments, cell) {
+function speedOf(segments, cell, rate = 60) {
   const timed = segments.filter((s) => s.speed !== 'step' && typeof s.effective_speed === 'number' && s.effective_speed > 0 && s.ticks > 0);
   const ticks = timed.reduce((n, s) => n + s.ticks, 0); const weighted = timed.reduce((n, s) => n + s.ticks / s.effective_speed, 0);
   const stepped = segments.filter((s) => s.speed === 'step' && s.ticks > 0); const sTicks = stepped.reduce((n, s) => n + s.ticks, 0); const sMs = stepped.reduce((n, s) => n + s.wall_ms, 0);
   // with the holds (a level load) counted in, as a player waiting at a loading screen would see it (review L-1)
-  const heldS = timed.reduce((n, s) => n + (s.held_ms ?? 0) / 1000, 0); const inc = ticks ? ticks / (weighted / 1 + heldS * 60) : null;
+  const heldS = timed.reduce((n, s) => n + (s.held_ms ?? 0) / 1000, 0); const inc = ticks ? ticks / (weighted / 1 + heldS * rate) : null;
   return { requested: cell.mode === 'step' ? 'step' : (cell.speed ?? '1'), changes: segments.map((s) => (s.mode === 'step' ? 'step' : s.clock_speed ?? s.speed)).filter((x, i, a) => i === 0 || x !== a[i - 1]),
     effective: ticks ? Number((ticks / weighted).toFixed(3)) : null, effective_including_holds: inc ? Number(inc.toFixed(3)) : null, effective_over_ticks: ticks,
     stepped_ticks_per_s: sTicks && sMs ? Math.round((sTicks * 1000) / sMs) : null };
 }
 
-const summary = (r) => ({ id: r.cell, runtime: r.runtime, segments: r.segments, program: r.program, speed: r.speed, ticks: r.ticks, wall_ms: r.wall_ms, game_seconds: r.ticks ? r.ticks.expected / 60 : null,
+// game seconds from the game's own rate (Step 28 part 2: Corn's quantum is 1/30 s; the reference's 1/60 was written in)
+const summary = (r) => ({ id: r.cell, runtime: r.runtime, segments: r.segments, program: r.program, speed: r.speed, ticks: r.ticks, wall_ms: r.wall_ms, game_seconds: r.ticks ? r.ticks.expected / (r.rate ?? 60) : null, rate_hz: r.rate ?? null,
   clock_end: r.clock_end, process: r.process, captures: r.captures, cpu_limit: r.cpu_limit ?? null, pacing: r.pacing, excluded_inputs: r.excluded_inputs, end_state_hash: r.end_state_hash,
   sessions: r.sessions, identities: r.identities, violations: r.violations, load: r.load });
 
@@ -406,7 +407,7 @@ export function register(reg) {
       adapter_script_sha256: baseId.adapter_script_sha256, engine_version: baseId.engine_version, engine_binary_sha256: baseId.engine_binary_sha256, include_dirty: inp.include_dirty ?? true };
     const releaseEligible = pass && identity.dirty === false;
     const report = { format: 'gamo-timescale-report', format_version: 1, run, suite: suite.id, project: inp.project, title: suite.title, started_at: new Date(t0).toISOString(), finished_at: new Date().toISOString(),
-      suite_sha256: crypto.createHash('sha256').update(fs.readFileSync(s.file)).digest('hex'), route: { scenario: route.doc.id, sha256: route.sha256, ticks: route.end, game_seconds: route.end / 60 },
+      suite_sha256: crypto.createHash('sha256').update(fs.readFileSync(s.file)).digest('hex'), route: { scenario: route.doc.id, sha256: route.sha256, ticks: route.end, game_seconds: route.end / (base.rate ?? 60) },
       host: { before: hostBefore, after: hostContext() }, pass, why: verdict.why, identity, release_eligible: releaseEligible,
       baseline: { ...summary(base), ok: baseOk, route_checks: routeChecks, probe_hashes: base.probes.map((p) => ({ tick: p.tick, state_hash: p.state_hash })) },
       exercised: ex, cells: results, faults: faultResults, release, wall_ms: Date.now() - t0,
