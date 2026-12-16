@@ -87,7 +87,14 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
   - docs agree on the rule; the reviewer's evidence folder copied whole (`step20/qa-review-full`, 225/225).
   Verified: unit team20 6/6, integration 4/4 (T-TEAM-FLOW, TRIVIAL-ROLES, CONCURRENT, ESCALATE); mutations in
   `step20/delta/mutations.txt`.
-- Next: a delta review, the regression, push, report.
+- Delta re-review (of `f17f7f53`): **not met** — H-1 still open by two routes (a `base` the author picks; a trivial run
+  moved to another build), supersede across commits, an optional checksum, non-atomic starts, and surviving mutations.
+  Delta-2 corrects all of it (`REVIEW_STEP20.md`, second table): a base must be an ancestor and trivial takes none; a
+  new build is examined like the first; supersede only within a commit; a journal behind the checksum; the commit's
+  lock around starts; tokens spent by verification; the owner a person; bounded grants; an upheld defect stays.
+  Verified: unit team20 6/6, integration 4/4; mutations `step20/delta2-mutations.txt` (the re-reviewer's own N01–N18
+  re-applied, plus D01–D14).
+- Next: a second delta review, the regression, push, report.
 
 ## Step 11\* — Shared QA knowledge base and the GAMO Studio documentation portal (#229) — 2026-12-15
 

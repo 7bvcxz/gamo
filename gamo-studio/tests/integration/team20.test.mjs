@@ -23,6 +23,11 @@ const cliAsync = (cmd, input, h = home) => new Promise((resolve) => { const p = 
 const ok = (e) => { assert.equal(e.ok, true, JSON.stringify(e.error)); return e.result; };
 const git = (...a) => execFileSync('git', ['-C', REPO_ROOT, ...a], { encoding: 'utf8' }).trim();
 const [c2, c1, c0] = git('log', '--format=%H', '-3').split('\n');
+// a fixed code commit of the history (Step 20's own implementation: Studio code, the gateway): what "a code commit" means
+// does not depend on whatever HEAD~1 happens to be (delta review NEW-11)
+const CODE = git('rev-parse', '753fbae2');
+// the latest commit that changed the SDK runner: time-qa is selected for it by its files alone (N08)
+const SDK = git('log', '-1', '--format=%H', '--', 'gamo-studio/sdk/godot/studio/runner.gd');
 const author = { kind: 'agent', id: 'builder-session', context: 'ctx-builder' };
 const qa = { kind: 'agent', id: 'qa-agent', context: 'ctx-qa', launched_by: 'the test', label: 'separate context, same model family' };
 const as = (role) => ({ ...qa, id: `${role}-agent`, context: `ctx-${role}` });
@@ -48,11 +53,19 @@ test('T-TEAM-FLOW: a run from selection to a passing gate through the CLI — se
   // the independent review finds a defect; its token is spent
   const rv = ok(cli('team.review.record', { run: run.run, role: 'gameplay-qa', assignment: pk.assignment, reviewer: qa, commit: c1, verdict: 'fail', commands_run: ['gstudio scenario.run --id completion'], findings: [FINDING] }));
   assert.deepEqual([rv.gate.state, rv.defects[0].status], ['fail', 'open']);
+  assert.deepEqual(ok(cli('team.packet', { run: run.run, role: 'regression-qa' })).packet.to_verify, [], 'an open defect is not handed over to verify (N15)');
+  // an unnamed finding takes the next free id, never one already taken or named beside it (NEW-8)
+  const named = ok(cli('team.review.record', { run: run.run, role: 'functional-qa', assignment: ok(cli('team.packet', { run: run.run, role: 'functional-qa' })).packet.assignment, reviewer: as('functional-qa'), commit: c1, verdict: 'fail', commands_run: ['gstudio scenario.run'],
+    findings: [{ ...FINDING, id: undefined, severity: 'minor', title: 'an unnamed minor finding' }, { ...FINDING, id: 'D2', severity: 'minor', title: 'a named one' }] }));
+  assert.deepEqual(named.defects.map((d) => d.id), ['D3', 'D2']);
   assert.match(cli('team.review.record', { run: run.run, role: 'gameplay-qa', assignment: pk.assignment, reviewer: qa, commit: c1, verdict: 'fail', commands_run: ['again'] }).error.message, /already answered/, 'a token answers one review');
   // the author cannot reject the defect found in its change (review H-2)
   assert.equal(cli('team.defect.update', { run: run.run, defect: 'D1', status: 'rejected', by: author, evidence: 'not a bug' }).error.code, 'E_PERMISSION');
   // the author fixes it on a new commit; it cannot verify its own fix; the reviewer cannot verify without a packet for the new commit
+  const early = ok(cli('team.packet', { run: run.run, role: 'functional-qa' })).packet;   // a packet of the old commit
   ok(cli('team.build.update', { run: run.run, commit: c2, by: author, notes: 'the cooldown fixed' }));
+  assert.match(cli('team.review.record', { run: run.run, role: 'functional-qa', assignment: early.assignment, reviewer: as('functional-qa'), commit: c2, verdict: 'pass', commands_run: ['gstudio scenario.run'] }).error.message, /was for/, 'a token of the old commit does not review the new one (N04)');
+  assert.match(cli('team.defect.update', { run: run.run, defect: 'D1', status: 'fixed', by: author, evidence: 'fixed' }).error.message, /names the commit/, 'a fix names its commit (N11)');
   ok(cli('team.defect.update', { run: run.run, defect: 'D1', status: 'fixed', by: author, commit: c2, evidence: 'the fix commit' }));
   const pk2 = ok(cli('team.packet', { run: run.run, role: 'gameplay-qa' })).packet; assert.equal(pk2.build.commit, c2); assert.deepEqual(pk2.to_verify.map((d) => d.id), ['D1'], 'the retest packet hands over the defect to verify');
   assert.equal(cli('team.defect.update', { run: run.run, defect: 'D1', status: 'verified', by: author, commit: c2, assignment: pk2.assignment, evidence: 'I checked my own fix' }).error.code, 'E_PERMISSION');
@@ -60,18 +73,20 @@ test('T-TEAM-FLOW: a run from selection to a passing gate through the CLI — se
   assert.match(cli('team.defect.update', { run: run.run, defect: 'D1', status: 'verified', by: qa, commit: c2, assignment: pk.assignment, evidence: 'checked' }).error.message, /was for/, 'an assignment of the old commit');
   assert.match(cli('team.defect.update', { run: run.run, defect: 'D1', status: 'verified', by: qa, commit: c1, assignment: pk2.assignment, evidence: 'checked' }).error.message, /commit under review/);
   ok(cli('team.defect.update', { run: run.run, defect: 'D1', status: 'verified', by: qa, commit: c2, assignment: pk2.assignment, evidence: 'the scenario now gives 1 dash' }));
+  assert.match(cli('team.review.record', { run: run.run, role: 'gameplay-qa', assignment: pk2.assignment, reviewer: qa, commit: c2, verdict: 'pass', commands_run: ['gstudio scenario.run'] }).error.message, /already answered/, 'the verification spent the token (NEW-9)');
   // every selected independent role passes the new commit: the gate passes, and not before
   let gate;
   const indep = run.roles.filter((r) => r.independent).map((r) => r.role);
   for (const role of indep) {
-    const p = role === 'gameplay-qa' ? pk2 : ok(cli('team.packet', { run: run.run, role })).packet;
+    const p = ok(cli('team.packet', { run: run.run, role })).packet;
     gate = ok(cli('team.review.record', { run: run.run, role, assignment: p.assignment, reviewer: as(role), commit: c2, verdict: 'pass', commands_run: ['gstudio scenario.run --id completion'] })).gate;
     assert.equal(gate.state, role === indep.at(-1) ? 'pass' : 'unmet', `${role}: ${JSON.stringify(gate)}`);
   }
   const full = ok(cli('team.gate', { run: run.run }));
-  assert.equal(full.gate.state, 'pass'); assert.equal(full.defects[0].history.map((h) => h.status).join(), 'open,fixed,verified'); assert.equal(full.reviews.length, indep.length + 1);
-  // one run per commit: a second run of c2 is refused while this one is open… it passed, so a new one may start
+  assert.equal(full.gate.state, 'pass'); assert.equal(full.defects[0].history.map((h) => h.status).join(), 'open,fixed,verified'); assert.equal(full.reviews.length, indep.length + 2, 'two failing reviews of the old commit, then one pass per role');
+  // a passed run does not hold its commit: a new run may start (N09)
   assert.equal(ok(cli('team.runs', { commit: c2 })).runs.length, 1);
+  ok(cli('team.run.start', { task: task('Again, after a pass'), change: { commit: c2, kinds: ['code'], risk: 'medium' }, author }));
 });
 
 /** A commit of the repository whose own files are all prose a trivial change may touch, by the policy. */
@@ -89,9 +104,25 @@ test('T-TEAM-TRIVIAL-ROLES (review H-1): trivial is checked against the commit �
   const docs = docsOnlyCommit(); if (!docs) { t.skip('no docs-only commit in the last 400'); return; }
   const run = ok(cli('team.run.start', { task: { title: 'A typo', requirements: 'Fix a typo in a document.' }, change: { commit: docs.commit, paths: docs.files, kinds: ['docs'], trivial: true }, author }, h));
   assert.deepEqual([run.trivial, run.roles, run.gate.state], [true, [], 'pass']);
-  // the author calls a code commit (this repository's HEAD~1, Studio code) trivial: refused, with the files that say otherwise
-  const lie = cli('team.run.start', { task: { title: 'A typo', requirements: 'Fix a typo in a document.' }, change: { commit: c1, paths: ['README.md'], kinds: ['docs'], trivial: true }, author }, h);
+  // the author calls a code commit (Step 20's implementation) trivial: refused, with the files that say otherwise
+  const lie = cli('team.run.start', { task: { title: 'A typo', requirements: 'Fix a typo in a document.' }, change: { commit: CODE, paths: ['README.md'], kinds: ['docs'], trivial: true }, author }, h);
   assert.equal(lie.ok, false); assert.equal(lie.error.code, 'E_SCHEMA'); assert.match(lie.error.message, /not a trivial change/);
+  // nor by naming a base (delta NEW-1): a base is an ancestor, and trivial takes none
+  const docsChild = git('rev-list', '--ancestry-path', `${CODE}..HEAD`).split('\n').at(-1);
+  assert.match(cli('team.run.start', { task: task('Base'), change: { commit: CODE, base: docsChild, kinds: ['docs'], trivial: true }, author }, h).error.message, /not an earlier commit/);
+  assert.match(cli('team.run.start', { task: task('Base'), change: { commit: CODE, base: git('rev-parse', `${CODE}^`), kinds: ['docs'], trivial: true }, author }, h).error.message, /base is not taken with trivial/);
+  // honestly declared as README only, the commit's files still select the roles and raise the risk (N08)
+  const under = ok(cli('team.run.start', { task: task('Declared small'), change: { commit: CODE, paths: ['README.md'], kinds: ['docs'], risk: 'low' }, author }, h));
+  assert.ok(under.undeclared_paths.length > 0 && under.risk.risk === 'high' && under.roles.some((r) => r.role === 'time-qa' || r.role === 'performance-qa'), JSON.stringify([under.risk, under.roles.map((r) => r.role)]));
+  // the runner's last change, declared as README only: time-qa comes from its files alone (N08)
+  const sdk = ok(cli('team.run.start', { task: task('The runner'), change: { commit: SDK, paths: ['README.md'], kinds: ['docs'], risk: 'low' }, author }, h));
+  assert.ok(sdk.roles.some((r) => r.role === 'time-qa'), JSON.stringify(sdk.roles.map((r) => r.role)));
+  // a record that is not a run's (another format) is refused, not read (N13)
+  fs.writeFileSync(path.join(h, 'team', 'runs', 'team-20000101t000000-abcdef.json'), JSON.stringify({ format: 'not-a-run', id: 'team-20000101t000000-abcdef', roles: [], reviews: [], defects: [], change: { build: { commit: 'x' } } }));
+  assert.equal(cli('team.gate', { run: 'team-20000101t000000-abcdef' }, h).error.code, 'E_SCHEMA');
+  // a trivial run moved to a later build that is not prose loses trivial and gets its roles (delta NEW-2)
+  const moved = ok(cli('team.build.update', { run: run.run, commit: c2, by: author, notes: 'a later build' }, h));
+  assert.equal(moved.trivial, false); assert.ok(moved.roles_added.length >= 2); assert.notEqual(moved.gate.state, 'pass');
   assert.equal(cli('team.select', { paths: ['README.md'], kinds: ['docs'], trivial: true }, h).error.code, 'E_SCHEMA', 'trivial without a commit is refused');
   const roles = ok(cli('team.roles', {}, h)).roles; assert.equal(roles.length, 19); assert.ok(roles.every((r) => r.valid));
   assert.equal(ok(cli('team.roles', { role: 'time-qa' }, h)).roles[0].independent, true);
@@ -108,9 +139,23 @@ test('T-TEAM-CONCURRENT (review H-3): reviews and updates recorded at the same m
   for (const r of res) assert.equal(r.ok, true, JSON.stringify(r.error));
   const g = ok(cli('team.gate', { run: run.run }, h));
   assert.equal(g.reviews.length, indep.length, 'no review lost'); assert.deepEqual(g.defects.map((d) => d.id), ['B1'], 'the blocker kept'); assert.equal(g.gate.state, 'fail');
-  // an edit outside team.* is seen
-  const f = path.join(h, 'team', 'runs', `${run.run}.json`); const doc = JSON.parse(fs.readFileSync(f, 'utf8')); doc.defects = []; fs.writeFileSync(f, JSON.stringify(doc));
+  // an edit outside team.* is seen: an edit; the checksum key removed; a rollback to an earlier revision; a record copied over another (NEW-4)
+  const f = path.join(h, 'team', 'runs', `${run.run}.json`); const good = fs.readFileSync(f);
+  const doc = JSON.parse(good); doc.defects = []; fs.writeFileSync(f, JSON.stringify(doc));
   assert.equal(cli('team.gate', { run: run.run }, h).error.code, 'E_CHECK_FAILED', 'a record edited outside team.* is refused');
+  const bare = JSON.parse(good); delete bare.checksum; bare.defects = []; fs.writeFileSync(f, JSON.stringify(bare));
+  assert.equal(cli('team.gate', { run: run.run }, h).error.code, 'E_CHECK_FAILED', 'nor with its checksum removed');
+  fs.writeFileSync(f, good); const before = fs.readFileSync(f);
+  ok(cli('team.packet', { run: run.run, role: indep[0] }, h));   // revision + 1
+  fs.writeFileSync(f, before); assert.equal(cli('team.gate', { run: run.run }, h).error.code, 'E_CHECK_FAILED', 'a rolled-back record is refused');
+  const other = ok(cli('team.run.start', { task: task('Other'), change: { commit: c0, kinds: ['code'], risk: 'medium' }, author }, h));
+  fs.copyFileSync(path.join(h, 'team', 'runs', `${other.run}.json`), path.join(h, 'team', 'runs', `${run.run}.json`));
+  assert.equal(cli('team.gate', { run: run.run }, h).error.code, 'E_CHECK_FAILED', 'a record copied over another is refused');
+  assert.equal(cli('team.gate', { run: 'team-20000101t000000-abcdef' }, h).error.code, 'E_PATH');
+  // eight starts of one commit at once: one run (NEW-5)
+  const h2 = tmp('gs-team20-start-');
+  const starts = await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map((i) => cliAsync('team.run.start', { task: task(`Race ${i}`), change: { commit: c1, kinds: ['code'], risk: 'medium' }, author }, h2)));
+  assert.equal(starts.filter((x) => x.ok).length, 1, JSON.stringify(starts.map((x) => x.error?.code ?? 'ok')));
 });
 
 test('T-TEAM-ESCALATE (review M-3): an escalation decision by the role\'s escalates_to (never the author) grants an attempt or rejects a disputed defect; a commit with an unfinished run is continued or superseded, never started clean', () => {
@@ -119,6 +164,10 @@ test('T-TEAM-ESCALATE (review M-3): an escalation decision by the role\'s escala
   const p = ok(cli('team.packet', { run: run.run, role: 'gameplay-qa' }, h)).packet;
   ok(cli('team.review.record', { run: run.run, role: 'gameplay-qa', assignment: p.assignment, reviewer: as('gameplay-qa'), commit: c0, verdict: 'fail', commands_run: ['gstudio scenario.run'], findings: [{ ...FINDING, id: 'E1' }] }, h));
   const td = { kind: 'human', id: 'owner-td', context: 'ctx-owner' };
+  assert.equal(cli('team.escalate', { run: run.run, role: 'gameplay-qa', by: { kind: 'agent', id: 'some-agent', context: 'ctx-x' }, as_role: 'owner', decision: 'reject_defect', defect: 'E1', reason: 'an agent calling itself the owner of the game' }, h).error.code, 'E_PERMISSION', 'the owner is a person (NEW-10)');
+  assert.match(cli('team.escalate', { run: run.run, role: 'regression-qa', by: td, as_role: 'technical-director', decision: 'reject_defect', defect: 'E1', reason: 'deciding a defect another role found' }, h).error.message, /found by gameplay-qa/, 'a decision is about the role\'s own defects (N07)');
+  const unselected = ok(cli('team.roles', {}, h)).roles.find((r) => r.independent && !run.roles.some((x) => x.role === r.id));
+  assert.match(cli('team.escalate', { run: run.run, role: unselected.id, by: td, as_role: unselected.escalates_to, decision: 'extra_attempt', reason: 'a role this run never selected' }, h).error.message, /not selected/, 'only a selected role escalates (N14)');
   assert.equal(cli('team.escalate', { run: run.run, role: 'gameplay-qa', by: author, as_role: 'designer', decision: 'reject_defect', defect: 'E1', reason: 'the author would like this defect to go away' }, h).error.code, 'E_PERMISSION', 'the author decides nothing');
   const wrong = cli('team.escalate', { run: run.run, role: 'gameplay-qa', by: td, as_role: 'release-manager', decision: 'reject_defect', defect: 'E1', reason: 'a role this one does not escalate to' }, h);
   assert.equal(wrong.error.code, 'E_PERMISSION');
@@ -129,7 +178,9 @@ test('T-TEAM-ESCALATE (review M-3): an escalation decision by the role\'s escala
   ok(cli('team.review.record', { run: run.run, role: 'gameplay-qa', assignment: ok(cli('team.packet', { run: run.run, role: 'gameplay-qa' }, h)).packet.assignment, reviewer: as('gameplay-qa'), commit: c0, verdict: 'fail', commands_run: ['gstudio scenario.run'], findings: [{ ...FINDING, id: 'E2', severity: 'blocker' }] }, h));
   const again = cli('team.run.start', { task: task('Again'), change: { commit: c0, kinds: ['code'], risk: 'medium' }, author }, h);
   assert.equal(again.error.code, 'E_SCHEMA'); assert.match(again.error.message, /already reviews/);
+  assert.match(cli('team.run.start', { task: task('Elsewhere'), change: { commit: c1, kinds: ['code'], risk: 'medium' }, author, supersedes: run.run }, h).error.message, /same commit/, 'a run is superseded by a run of its own commit (NEW-3)');
   const next = ok(cli('team.run.start', { task: task('Again'), change: { commit: c0, kinds: ['code'], risk: 'medium' }, author, supersedes: run.run }, h));
+  assert.match(cli('team.run.start', { task: task('Twice'), change: { commit: c0, kinds: ['code'], risk: 'medium' }, author, supersedes: run.run }, h).error.message, /already superseded/, 'superseded once (N06)');
   assert.deepEqual(next.carried, ['E2'], 'the open blocker comes along'); assert.equal(next.gate.state, 'fail');
   assert.equal(ok(cli('team.runs', { commit: c0 }, h)).runs.find((r) => r.run === run.run).superseded_by, next.run);
   // budget: three attempts, then one more only by decision
@@ -138,4 +189,17 @@ test('T-TEAM-ESCALATE (review M-3): an escalation decision by the role\'s escala
   assert.match(g2(4).error.message, /attempts/);
   ok(cli('team.escalate', { run: next.run, role: 'gameplay-qa', by: td, as_role: 'designer', decision: 'extra_attempt', reason: 'the host was overloaded; one quiet attempt is allowed' }, h));
   ok(g2(4));
+  // at most two granted attempts (NEW-10): a third grant is recorded but gives none
+  for (const k of [1, 2]) ok(cli('team.escalate', { run: next.run, role: 'gameplay-qa', by: td, as_role: 'designer', decision: 'extra_attempt', reason: `asking again, grant number ${k + 1} of the run` }, h));
+  ok(g2(5)); assert.match(g2(6).error.message, /attempts/);
+});
+
+test('T-TEAM-SUPERSEDE (N05): a superseded run no longer holds its commit — once the run that superseded it passes, a new run of the commit may start', () => {
+  const h = tmp('gs-team20-sup-');
+  const a = ok(cli('team.run.start', { task: task('First'), change: { commit: c0, kinds: ['code'], risk: 'medium' }, author }, h));
+  ok(cli('team.review.record', { run: a.run, role: 'gameplay-qa', assignment: ok(cli('team.packet', { run: a.run, role: 'gameplay-qa' }, h)).packet.assignment, reviewer: as('gameplay-qa'), commit: c0, verdict: 'fail', commands_run: ['gstudio scenario.run'], findings: [{ ...FINDING, id: 'S1', severity: 'minor' }] }, h));
+  const b = ok(cli('team.run.start', { task: task('Second'), change: { commit: c0, kinds: ['code'], risk: 'medium' }, author, supersedes: a.run }, h));
+  for (const r of b.roles.filter((x) => x.independent)) ok(cli('team.review.record', { run: b.run, role: r.role, assignment: ok(cli('team.packet', { run: b.run, role: r.role }, h)).packet.assignment, reviewer: as(r.role), commit: c0, verdict: 'pass', commands_run: ['gstudio scenario.run'] }, h));
+  assert.equal(ok(cli('team.gate', { run: b.run }, h)).gate.state, 'pass');
+  ok(cli('team.run.start', { task: task('Third'), change: { commit: c0, kinds: ['code'], risk: 'medium' }, author }, h));
 });

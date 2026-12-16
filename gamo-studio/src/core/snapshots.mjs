@@ -66,6 +66,7 @@ export function withLock(file, fn) {
       const seen = read(lock); if (seen === null) continue;          // released in between: try again
       const [p0, , , st] = seen.split(' '); const pid = Number(p0); let alive = true;
       if (Number.isInteger(pid) && pid > 0) { try { process.kill(pid, 0); } catch (k) { alive = k.code === 'EPERM'; } }
+      else { try { alive = Date.now() - fs.statSync(lock).mtimeMs < 5000; } catch { continue; } }   // empty or garbage: a writer between open and write, or debris once it is 5 s old (Step 20 delta-2 NEW-6)
       // a reused pid: a live process that is not the writer (a lock from before start times were recorded has none)
       if (alive && st && st !== '-') { const now = processStart(pid); if (now !== null && now !== st) alive = false; }
       if (!alive) { breakStaleLock(lock, seen); continue; }

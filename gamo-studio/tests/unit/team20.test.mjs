@@ -65,6 +65,16 @@ test('T-TEAM-REVIEW: a review is refused when the author reviews its own work fo
   const other = { kind: 'agent', id: 'td', context: 'ctx-td' };
   assert.deepEqual(defectUpdateProblems({ status: 'rejected', by: other }, withAsg, D).map((p) => p.code), ['not_finder']);
   assert.deepEqual(defectUpdateProblems({ status: 'rejected', by: other, decision: 'esc-1' }, { ...withAsg, escalations: [{ id: 'esc-1', decision: 'reject_defect', defect: 'D1' }] }, D), [], 'or an escalation decision rejects it');
+  // the decision is that defect's, and a rejection (delta review N01, N02); an upheld defect is not rejected, not even by its finder
+  assert.deepEqual(defectUpdateProblems({ status: 'rejected', by: other, decision: 'esc-1' }, { ...withAsg, escalations: [{ id: 'esc-1', decision: 'reject_defect', defect: 'D2' }] }, D).map((p) => p.code), ['not_finder'], 'another defect\'s decision');
+  assert.deepEqual(defectUpdateProblems({ status: 'rejected', by: other, decision: 'esc-1' }, { ...withAsg, escalations: [{ id: 'esc-1', decision: 'extra_attempt', defect: 'D1' }] }, D).map((p) => p.code), ['not_finder'], 'a decision that is not a rejection');
+  assert.deepEqual(defectUpdateProblems({ status: 'rejected', by: qa }, { ...withAsg, escalations: [{ id: 'esc-1', decision: 'uphold_defect', defect: 'D1' }] }, D).map((p) => p.code), ['upheld']);
+  // reopening is not the author's (N03); a spent assignment does not verify (NEW-9); a non-independent role's token does not either (N12)
+  assert.deepEqual(defectUpdateProblems({ status: 'reopened', by: author }, withAsg, fixed).map((p) => p.code), ['self_review']);
+  assert.deepEqual(defectUpdateProblems({ status: 'verified', by: qa, assignment: 'asg-000000000001' }, { ...withAsg, assignments: { 'gameplay-qa': [{ token: 'asg-000000000001', commit: 'c1', used: true }] } }, fixed).map((p) => p.code), ['used_assignment']);
+  assert.deepEqual(defectUpdateProblems({ status: 'verified', by: qa, assignment: 'asg-000000000003' }, { ...withAsg, roles: [...run.roles, { role: 'technical-director', independent: false }], assignments: { 'technical-director': [{ token: 'asg-000000000003', commit: 'c1' }] } }, fixed).map((p) => p.code), ['not_independent']);
+  // NFKC: the author's id in full-width letters is still the author (N10)
+  assert.deepEqual(defectUpdateProblems({ status: 'verified', by: { kind: 'agent', id: 'ｂｕｉｌｄｅｒ－１' }, assignment: 'asg-000000000001' }, withAsg, fixed).map((p) => p.code), ['self_review']);
   // a review that finds a blocker does not pass (L-1); a defect id is used once per run (L-4)
   assert.deepEqual(reviewProblems({ ...ok, verdict: 'pass', findings: [{ id: 'X1', severity: 'blocker', title: 'x', reproduction: 'r r r r r r r r', expected: 'a', actual: 'b' }] }, run, role, policy).map((p) => p.code), ['inconsistent']);
   assert.deepEqual(reviewProblems({ ...ok, verdict: 'fail', findings: [{ id: 'D1', severity: 'minor', title: 'x', reproduction: 'r r r r r r r r', expected: 'a', actual: 'b' }] }, { ...run, defects: [D] }, role, policy).map((p) => p.code), ['duplicate_defect']);
@@ -93,7 +103,8 @@ test('T-TEAM-GATE: unmet without an independent review (never pass); fail with a
   const done = { ...old, reviews: [...old.reviews, review('gameplay-qa', 'pass')] }; assert.equal(gateState(done, policy).state, 'pass');
   assert.equal(gateState({ ...done, defects: [{ id: 'D2', severity: 'minor', status: 'open' }] }, policy).state, 'pass', 'a minor defect does not block');
   assert.equal(gateState({ ...done, defects: [{ id: 'D1', severity: 'blocker', status: 'fixed' }] }, policy).state, 'fail', 'fixed is not verified');
-  assert.equal(gateState({ ...base, roles: [], trivial: true }, policy).state, 'pass');
+  assert.equal(gateState({ ...base, roles: [], trivial: true, trivial_commit: 'c2' }, policy).state, 'pass');
+  assert.equal(gateState({ ...base, roles: [], trivial: true, trivial_commit: 'c1' }, policy).state, 'unmet', 'trivial holds for the commit it was checked on, not a later build (delta NEW-2)');
   // the rule the acceptance rests on (review M-4): a blocked review is not a pass, and it is not a fail either — unmet
   const blocked = { ...done, reviews: [review('gameplay-qa', 'pass'), { ...review('regression-qa', 'blocked') }] };
   assert.deepEqual([gateState(blocked, policy).state, gateState(blocked, policy).why.join()], ['unmet', 'regression-qa: blocked']);

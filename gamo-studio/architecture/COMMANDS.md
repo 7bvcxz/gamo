@@ -1846,7 +1846,7 @@ side effect **control** · timeout 10000 ms · runs in the daemon
 | `--by` | object | yes |  |
 | `--notes` | string |  |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`.
 
 ### `team.defect.update` (v1.0.0)
 
@@ -1865,7 +1865,7 @@ side effect **control** · timeout 10000 ms · runs in the daemon
 | `--assignment` | string |  | verified: the assignment of a packet for the commit under review |
 | `--decision` | string |  | rejected by escalation: the decision (team.escalate) |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PERMISSION`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`, `E_PERMISSION`.
 
 ### `team.escalate` (v1.0.0)
 
@@ -1883,7 +1883,7 @@ side effect **control** · timeout 10000 ms · runs in the daemon
 | `--defect` | string |  |  |
 | `--reason` | string | yes |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PERMISSION`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`, `E_PERMISSION`.
 
 ### `team.gate` (v1.0.0)
 
@@ -1895,7 +1895,7 @@ side effect **read** · timeout 10000 ms · idempotent
 |---|---|---|---|
 | `--run` | string | yes |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`.
 
 ```
 gstudio team.gate --run <run>
@@ -1912,7 +1912,7 @@ side effect **control** · timeout 10000 ms · runs in the daemon
 | `--run` | string | yes |  |
 | `--role` | string | yes |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`.
 
 ### `team.review.record` (v1.0.0)
 
@@ -1932,7 +1932,7 @@ side effect **control** · timeout 10000 ms · runs in the daemon
 | `--commands-run` | array | yes |  |
 | `--notes` | string |  |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PERMISSION`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`, `E_PERMISSION`.
 
 ### `team.roles` (v1.0.0)
 
@@ -1944,7 +1944,7 @@ side effect **read** · timeout 10000 ms · idempotent
 |---|---|---|---|
 | `--role` | string |  |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`.
 
 ```
 gstudio team.roles
@@ -1965,7 +1965,7 @@ side effect **control** · timeout 20000 ms · runs in the daemon
 | `--author-notes` | string |  | the author's own reasoning: handed only to roles that see author_notes, never to an independent role |
 | `--artifacts` | array |  |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`.
 
 ### `team.runs` (v1.0.0)
 
@@ -1977,7 +1977,7 @@ side effect **read** · timeout 10000 ms · idempotent
 |---|---|---|---|
 | `--commit` | string |  |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`.
 
 ```
 gstudio team.runs
@@ -1998,7 +1998,7 @@ side effect **read** · timeout 10000 ms · idempotent
 | `--commit` | string |  | with a commit, its own diff is read too: trivial is checked and the risk its files imply applies |
 | `--base` | string |  |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`.
 
 ## time
 

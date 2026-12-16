@@ -128,7 +128,7 @@ export function reviewProblems(review, run, role, policy) {
   if (!run.roles.some((r) => r.role === role.id)) out.push({ code: 'not_selected', detail: `role ${role.id} was not selected for run ${run.id}` });
   if (role.independent && sameIdentity(review.reviewer, run.author)) out.push({ code: 'self_review', detail: 'the author cannot review its own work for an independent role (another identity and another context are required)' });
   const attempts = (run.reviews ?? []).filter((r) => r.role === role.id).length;
-  const grants = (run.escalations ?? []).filter((e) => e.decision === 'extra_attempt' && e.role === role.id).length;   // an escalation decision may grant one more (review M-3)
+  const grants = Math.min((run.escalations ?? []).filter((e) => e.decision === 'extra_attempt' && e.role === role.id).length, policy?.budgets?.max_extra_attempts_per_role ?? 2);   // escalation may grant more, bounded (review M-3, delta NEW-10)
   if (attempts >= (policy?.budgets?.max_attempts_per_role ?? 3) + grants) out.push({ code: 'budget', detail: `role ${role.id} has used its ${attempts} attempts: escalate to ${role.escalates_to} (team.escalate)` });
   for (const f of review.findings ?? []) {
     if (!f.reproduction || !f.expected || !f.actual) out.push({ code: 'no_reproduction', detail: `finding ${f.id ?? f.title}: a defect needs a reproduction, the expected and the actual result` });
@@ -157,6 +157,8 @@ export function defectUpdateProblems(update, run, defect = null) {
   if (update.status === 'rejected' && defect) {
     const finder = sameIdentity(update.by, defect.found_by);
     const decided = (run.escalations ?? []).some((e) => e.decision === 'reject_defect' && e.defect === defect.id && e.id === update.decision);
+    const upheld = (run.escalations ?? []).some((e) => e.decision === 'uphold_defect' && e.defect === defect.id);
+    if (upheld) out.push({ code: 'upheld', detail: 'an escalation upheld this defect: it is fixed and verified, not rejected' });
     if (!finder && !decided) out.push({ code: 'not_finder', detail: 'a defect is rejected by the reviewer who found it, or by a recorded escalation decision (team.escalate, then quote it as decision)' });
   }
   if (update.status === 'verified') {
@@ -164,6 +166,7 @@ export function defectUpdateProblems(update, run, defect = null) {
     if (!issued) out.push({ code: 'no_assignment', detail: 'a verification quotes an assignment token of a packet for this run (team.packet)' });
     else if (issued.commit !== run.change.build.commit) out.push({ code: 'stale_assignment', detail: `that assignment was for ${issued.commit}, not the commit under review ${run.change.build.commit}` });
     else if (!(run.roles ?? []).some((r) => r.role === issued.role && r.independent)) out.push({ code: 'not_independent', detail: `${issued.role} is not an independent role of this run` });
+    else if (issued.used) out.push({ code: 'used_assignment', detail: 'that assignment already answered a review or a verification: take a new packet (delta NEW-9)' });
   }
   return out;
 }
@@ -176,7 +179,8 @@ export function defectUpdateProblems(update, run, defect = null) {
 export function gateState(run, policy) {
   const blocking = new Set((policy?.severities ?? []).filter((s) => s.blocks_gate).map((s) => s.id));
   const why = []; let failed = false;
-  if (run.trivial) return { state: 'pass', why: ['a trivial change: no independent role was needed'] };
+  // trivial holds only for the commit it was checked against (delta NEW-2): a new build is examined again
+  if (run.trivial) return run.trivial_commit === run.change.build.commit ? { state: 'pass', why: ['a trivial change: no independent role was needed'] } : { state: 'unmet', why: [`trivial was checked for ${String(run.trivial_commit).slice(0, 8)}, not for the commit under review ${String(run.change.build.commit).slice(0, 8)}`] };
   const defects = run.defects ?? [];
   // a blocking defect resolves only verified, or rejected by its finder or an escalation decision (defectUpdateProblems)
   for (const d of defects.filter((x) => blocking.has(x.severity) && x.status !== 'verified' && x.status !== 'rejected')) { why.push(`defect ${d.id} (${d.severity}) is ${d.status}`); failed = true; }

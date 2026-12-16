@@ -48,9 +48,15 @@ join the declared paths, the run records any it did not declare (`undeclared_pat
 high.
 - **A trivial change** takes no independent role, and the answer says so: prose that describes no command, number or
   rule. Not every change has to wear every role. Trivial is **checked**: declared docs at low risk, and every file the
-  commit changes is under `risk.trivial_paths` (`*.md`, `*.txt`) and none under `risk.trivial_never` (normative
-  architecture, role contracts, `AGENTS.md`, `CLAUDE.md`, design documents). Otherwise `E_SCHEMA` names the files;
-  trivial without a commit is refused.
+  commit changes against **its own first parent** is under `risk.trivial_paths` (`*.md`) and none under
+  `risk.trivial_never` (normative architecture, role contracts, `AGENTS.md`, `CLAUDE.md`, design documents, the
+  published `docs/`, `.claude/`, test lists, skills). Otherwise `E_SCHEMA` names the files; trivial without a commit,
+  or with a `base`, is refused (delta-2 NEW-1).
+- **A `base`** (to measure a change of several commits) must be an earlier commit of the change: never the commit
+  itself or a later one.
+- **A new build is examined like the first** (`team.build.update`, delta-2 NEW-2): the diff from the run's base to the
+  new commit. A trivial run whose new diff is not prose loses trivial; every run re-selects, and a role once needed
+  stays needed. Trivial passes only for the commit it was checked on.
 - **Any other change** takes functional QA and regression QA (`always`). It also takes the roles whose paths globs it
   touches, whose kinds it is (code, data, art, animation, audio, clock, save, physics, ui, build, release, balance,
   performance), and whose risk threshold it reaches.
@@ -104,15 +110,29 @@ statuses are open, fixed, verified, rejected and reopened.
   non-trivial run with no independent role at all. Unmet is never pass.
 
 **Escalation and conflict** have a command (review M-3): `team.escalate` records a decision by the role's
-`escalates_to` (or the owner), never by the author — one more attempt for a role whose budget is spent, a disputed
-defect rejected or upheld — with its reason. A commit with an unfinished run (gate not pass) cannot get a clean new
-run: the new one names the run it `supersedes`, and every unresolved defect comes along. `team.runs` lists the runs,
-per commit.
+`escalates_to`, or by the owner (a person: an agent is refused as owner), never by the author, about that role's own
+defects:
+- one more attempt for a role whose budget is spent (at most two per role and run);
+- a disputed defect rejected (the rejection quotes the decision, which must be a rejection of that defect);
+- a disputed defect upheld (then nobody rejects it, not even its finder).
+
+A commit with an unfinished run (gate not pass) cannot get a clean new run: the new one names the run it `supersedes`,
+which must be a run **of the same commit** and not superseded already, and every unresolved defect comes along; a run
+carrying unresolved defects is never trivial. The check and the new record happen under the commit's lock, so
+concurrent starts make one run. `team.runs` lists the runs, per commit; `team.gate` shows escalations and the
+supersede chain.
 
 **The records.** A run is read, changed and written under its lock, so concurrent `team.*` calls keep every update
 (review H-3: without it, two of four races lost a failing review and its blocker). Each write stores a revision and a
-checksum; a record changed outside `team.*`, damaged or without a run's shape is refused (`E_CHECK_FAILED`,
-`E_SCHEMA`) rather than read (review L-5).
+checksum and appends both to a journal (`team/journal.jsonl`). A record is refused (`E_CHECK_FAILED`, `E_SCHEMA`) when:
+- it was changed outside `team.*`, or its checksum was removed;
+- it was rolled back to an earlier revision, or recomputed by hand (it no longer matches the journal);
+- it was copied over another run's file;
+- it is damaged, or does not have a run's shape.
+
+**What this does not protect against:** someone who rewrites the journal as well. A local file is forged by whoever can
+write it; git history and the audit log are the defence there (delta-2 NEW-4). A busy lock is `E_REVISION` (try
+again), and an empty or garbage lock is broken once it is five seconds old (NEW-6).
 
 **Conflict.** The builder answers a defect with evidence or fixes it. A disagreement evidence does not settle goes to
 the role's `escalates_to` (the technical director, or the designer for gameplay and balance), who decides and records
