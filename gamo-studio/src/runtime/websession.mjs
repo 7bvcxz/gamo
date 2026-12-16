@@ -41,7 +41,9 @@ export class WebSession extends EventEmitter {
       this.browserVersion = browser.version();
       const [w, h] = this.viewport.split('x').map(Number);
       this.context = await browser.newContext({ viewport: { width: w, height: h } }); this.#check();
-      const cfg = { session: this.id, mode: this.mode, adapter: this.build.adapter, fixed_fps: !!this.fixedFps, test_hooks: this.testHooks, game_commit: this.gameCommit, ...(this.attachFrame !== null ? { attach_frame: String(this.attachFrame) } : {}) };
+      // fixed_fps is the rate itself (Step 28 part 2): the runner sets the physics rate from it before any game code runs, as it
+      // does natively from GAMO_STUDIO_FIXED_FPS — the engine's own --fixed-fps option is not among the arguments a script can read
+      const cfg = { session: this.id, mode: this.mode, adapter: this.build.adapter, fixed_fps: this.fixedFps ? Number(this.fixedFps) : false, test_hooks: this.testHooks, game_commit: this.gameCommit, ...(this.attachFrame !== null ? { attach_frame: String(this.attachFrame) } : {}) };
       await this.context.exposeBinding('__gamoStudioEmitNode', (_src, line) => this.#onLine(line)); this.#check();
       await this.context.addInitScript(({ cfg, token, args }) => {
         window.__gamoStudio = cfg; window.__gamoStudioArgs = args;

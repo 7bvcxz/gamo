@@ -2706,10 +2706,16 @@ static func parse_speed(text: String) -> Dictionary:
 		return {"error": "speed %s is above 1000x" % text}
 	return {"num": num, "den": den}
 
-## The rate Studio launched the engine with: GAMO_STUDIO_FIXED_FPS natively, else the number after --fixed-fps; 0 if none.
+## The rate Studio launched the engine with: GAMO_STUDIO_FIXED_FPS natively, the page's fixed_fps on the Web, else the number after
+## --fixed-fps; 0 if none. (Step 28 part 2: on the Web the engine consumes --fixed-fps and the script never saw it, so Corn's
+## physics rate stayed 60 under a 30 fps clock — two physics steps a frame, every tick counted hidden; the page now says the rate.)
 func _launch_fixed_fps() -> int:
 	if OS.get_environment("GAMO_STUDIO_FIXED_FPS") != "":
 		return int(OS.get_environment("GAMO_STUDIO_FIXED_FPS"))
+	if _web:
+		var w: Variant = _web_cfg.get("fixed_fps", false)
+		if (typeof(w) == TYPE_INT or typeof(w) == TYPE_FLOAT) and int(w) > 1:
+			return int(w)
 	var args := OS.get_cmdline_args()
 	var i := args.find("--fixed-fps")
 	return int(args[i + 1]) if i >= 0 and i + 1 < args.size() else 0
