@@ -86,16 +86,24 @@ export function buildRegistry({ repo = REPO_ROOT, adaptersDir = path.join(STUDIO
     const defs = e.manifest.commands.map((c) => [{
         id: `game.${game}.${c.id}`, version: e.manifest.adapter_version, capability: `game:${game}`,
         summary: c.summary ?? `${game}: ${c.id} (${c.level})`, ...(c.ui_equivalent ? { description: `UI equivalent: ${c.ui_equivalent}` } : {}),
-        side_effect: c.side_effect, session: 'required', timeout_ms: c.timeout_ms ?? 30000, errors: ['E_SESSION'], ...(c.dry_run === true ? { dry_run: true } : {}),
+        side_effect: c.side_effect, session: 'required', stateful: true, timeout_ms: c.timeout_ms ?? 30000, errors: ['E_SESSION', 'E_SCHEMA', 'E_UNSUPPORTED', 'E_RUNTIME'], ...(c.dry_run === true ? { dry_run: true } : {}),
         ...(c.side_effect !== 'read' ? { idempotent: c.idempotent === true } : {}),
-        ...(c.side_effect === 'authoring' ? { revisioned: true, errors: ['E_SESSION', 'E_REVISION'] } : {}),
+        ...(c.side_effect === 'authoring' ? { revisioned: true, errors: ['E_SESSION', 'E_SCHEMA', 'E_UNSUPPORTED', 'E_RUNTIME', 'E_REVISION'] } : {}),
         // closed AFTER the manifest's own keys, so a manifest cannot open its input (review H1)
         input: { ...c.input, type: 'object', additionalProperties: false }, output: c.output ?? { type: 'object' }, examples: c.examples,
       }, c]);
     try { const trial = new Registry(); for (const [d] of defs) trial.register(structuredClone(d), () => {}); }
     catch (err) { registrationErrors[game] = `a manifest command does not pass registration: ${err.message}`; continue; }
     for (const [d, c] of defs) {
-      reg.register(d, () => { throw new StudioError('E_SESSION', `game.${game}.${c.id} needs a running ${game} session; sessions arrive with the gateway (Step 05) and the SDK runner (Step 07)`, { game }); });
+      // a game's own command (Step 27): in a session of that game, the runner asks its adapter (`command`), which calls
+      // the game's handler; the answer is the adapter's
+      reg.register(d, async (inp, ctx) => {
+        if (!ctx.sessions) throw new StudioError('E_SESSION', `game.${game}.${c.id} runs in a ${game} session: sessions live in the gateway daemon (gstudio daemon.start)`, { game });
+        const { session, ...args } = inp;
+        const view = ctx.sessions.get(session);
+        if (view.project !== game) throw new StudioError('E_SCHEMA', `${session} is a session of ${view.project}, not ${game}`, { session, project: view.project });
+        return ctx.sessions.request(session, 'game.command', { name: c.id, args }, { timeoutMs: c.timeout_ms ?? 30000 });
+      });
     }
   }
   return reg;

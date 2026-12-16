@@ -142,7 +142,8 @@ test('game-specific support is discovered from adapter manifests: adopted games 
   const real = await buildRegistry().invoke('capabilities.get', {});
   const { discover } = await import('../../src/workspace/discover.mjs'); const { REPO_ROOT } = await import('../../src/core/paths.mjs');
   assert.equal(real.result.games.length, discover(REPO_ROOT).projects.filter((p) => p.kind === 'game' || p.kind === 'nested').length, 'every game and nested project is listed');
-  assert.ok(real.result.games.every((g) => g.adopted === false), 'no game is adopted yet (Steps 27–30)');
+  // Step 27 adopted Quadrillion Corn; the others arrive in Steps 29–30
+  assert.deepEqual(real.result.games.filter((g) => g.adopted).map((g) => g.id), ['quadrillion-corn'], 'only Corn is adopted (Steps 29–30 adopt the others)');
 });
 
 test('structured output: every CLI outcome is one JSON envelope on stdout with the ADR-0011 exit code', () => {

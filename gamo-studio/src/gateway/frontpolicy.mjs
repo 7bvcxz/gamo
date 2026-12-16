@@ -52,6 +52,8 @@ const TABLE = {
   refuse: ['daemon.stop', 'run.clean'],
 };
 export const SCOPE_OF = Object.fromEntries(Object.entries(TABLE).flatMap(([scope, ids]) => ids.map((id) => [id, scope])));
+/** The scope of a command: the table's, and every game's own command (game.<id>.*, Step 27) acts on the session it names. */
+export const scopeOf = (id) => SCOPE_OF[id] ?? (/^game\.[a-z0-9-]+\.[a-z][a-z0-9_]*$/.test(id) ? 'session' : undefined);
 const REFUSE_WHY = { 'daemon.stop': 'stops every session of the gateway, including ones this editor does not own: use the CLI', 'run.clean': 'deletes runs of every owner: use the CLI' };
 
 /** Every session id named anywhere in a value (any key, any depth). */
@@ -84,7 +86,7 @@ export function checkCall(reg, id, input, who, { depth = 0, created = null } = {
   // replacing a named record (a checkpoint, a recording, a clip) is a CLI operation (Step 23 re-review P3: who made the
   // record now cannot be told from its name — the CLI may have replaced it since)
   if (input?.overwrite === true) return deny(`${id} with overwrite replaces a named record: that is done from the CLI; use another name here`, { record: RECORD_OF[id]?.(input) ?? null });
-  const scope = SCOPE_OF[id];
+  const scope = scopeOf(id);
   if (!scope) return deny(`this editor does not know whose thing ${id} changes, so it refuses it (fail closed); use the CLI`);
   if (scope === 'refuse') return deny(`${id} ${REFUSE_WHY[id]}`);
   if (scope === 'nested') {

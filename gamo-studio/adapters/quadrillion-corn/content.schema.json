@@ -1,0 +1,120 @@
+{
+ "format": "gamo-content-schema",
+ "format_version": 1,
+ "note": "Step 27: Quadrillion Corn's art manifest (assets/art/manifest.json), the one data file the game reads at start that Studio may draft: animation speeds and loops, sprite anchors and rectangles. Everything else in the file (atlases, runtime camera, reports) is kept as it is. The game's balance (prices, tools, talents, robots) is GDScript constants (scripts/Defs.gd), read through state, never edited as data. Sprite and atlas names are keys of maps, not ids of lists: they are checked by the game's own art tests (test_art), not by content references.",
+ "files": {
+  "art": {
+   "type": "object",
+   "additionalProperties": true,
+   "required": [
+    "version",
+    "spec_version",
+    "sprites",
+    "animations",
+    "atlases"
+   ],
+   "properties": {
+    "version": {
+     "const": 1,
+     "x-role": "format"
+    },
+    "spec_version": {
+     "const": 1,
+     "x-role": "format"
+    },
+    "animations": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "fps",
+       "frames",
+       "loop"
+      ],
+      "properties": {
+       "fps": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 30,
+        "x-role": "balance",
+        "x-unit": "fps"
+       },
+       "frames": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 64,
+        "items": {
+         "type": "string",
+         "pattern": "^[a-z0-9_/]+$"
+        }
+       },
+       "loop": {
+        "type": "boolean",
+        "x-role": "balance"
+       }
+      }
+     }
+    },
+    "sprites": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+       "atlas",
+       "rect",
+       "anchor"
+      ],
+      "properties": {
+       "atlas": {
+        "type": "string",
+        "pattern": "^[a-z0-9_]+$"
+       },
+       "rect": {
+        "type": "array",
+        "minItems": 4,
+        "maxItems": 4,
+        "items": {
+         "type": "integer",
+         "minimum": 0,
+         "maximum": 8192
+        },
+        "x-role": "area",
+        "x-unit": "px"
+       },
+       "anchor": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+         "type": "number",
+         "minimum": -4096,
+         "maximum": 4096
+        },
+        "x-role": "area",
+        "x-unit": "px"
+       },
+       "status": {
+        "type": "string",
+        "enum": [
+         "supplied",
+         "placeholder",
+         "derived",
+         "generated"
+        ],
+        "x-role": "text"
+       }
+      }
+     }
+    },
+    "atlases": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object"
+     }
+    }
+   }
+  }
+ }
+}

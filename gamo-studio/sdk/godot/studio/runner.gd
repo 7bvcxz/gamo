@@ -2087,6 +2087,16 @@ func _request(m: Dictionary) -> void:
 			_ok(id, _probe())
 		"capture.frame":
 			_capture_one(id, String(args.get("path", "")), bool(args.get("observer", false)))
+		"game.command":
+			# a game's own command (studio.json `commands`, Step 27): the adapter calls the game's handler and answers
+			if _adapter == null or not _adapter.has_method("command"):
+				_err(id, "E_UNSUPPORTED", "this game's adapter has no commands")
+				return
+			var gr: Variant = _adapter.command(String(args.get("name", "")), args.get("args", {}) as Dictionary)
+			if gr is Dictionary and (gr as Dictionary).has("error"):
+				_err(id, String(gr["error"]), String(gr.get("message", "")))
+			else:
+				_ok(id, gr if gr is Dictionary else {"value": gr})
 		"capture.cancel":
 			# the gateway stopped waiting (Step 14 review M3): the capture ends here; the files it wrote are the gateway's to remove.
 			# Only the capture the cancel names (its token) is stopped: a late cancel never stops a capture another

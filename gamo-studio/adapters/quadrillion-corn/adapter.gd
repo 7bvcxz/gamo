@@ -1,0 +1,289 @@
+extends RefCounted
+## GAMO Studio adapter for Quadrillion Corn (Step 27, architecture/PILOT_CORN.md). A thin, read-mostly view of the game:
+## the authoritative Sim stays the game's. The adapter reads its state, its events (through the game's own telemetry
+## tap, Debug.note), and its entities. Its commands are the game's own UI handlers (what a tap on a card calls), plus
+## two fixtures that act only on the session's private save file (load a save, reset): an isolated copy, never the
+## player's. The game's clock is its own wall-clock driver (Main._process, 30 ticks a second, at most 8 a frame): this
+## adapter supports realtime only. Stepped and accelerated clocks are Step 28.
+
+var game: Node = null                 # Main
+var events: Array = []                # {seq, t, tick, ...}: the newest 512 the telemetry tap saw
+var event_count: int = 0
+var _tap: Node = null
+var _defs: Dictionary = {}            # the game's Defs.gd constants (loaded at attach: the adapter lives outside the project)
+var _loc: Script = null               # the game's Loc.gd (static methods, called by name)
+const RING := 512
+
+## The frame tap: a node added to the scene that pulls the telemetry each frame (it reads, never writes the game).
+class Tap extends Node:
+	var adapter = null
+	func _process(_d: float) -> void:
+		if adapter != null:
+			adapter.pull()
+
+func capabilities() -> Dictionary:
+	return {"modes": ["realtime"], "exact_step": false, "hold_reasons": ["modal", "portrait"], "projection": true, "events": true}
+
+func attach(scene: Node, _ctx: Dictionary) -> void:
+	game = scene
+	_defs = (load("res://scripts/Defs.gd") as Script).get_script_constant_map()
+	_loc = load("res://scripts/Loc.gd") as Script
+	# the game's own telemetry tap: Debug.note records every simulation event it dispatches (Main._dispatch). The
+	# adapter turns it on (a log, no rule changes) and copies new entries each frame into a ring with sequence numbers.
+	game.dbg.telemetry = true
+	_tap = Tap.new()
+	_tap.name = "StudioEventTap"
+	_tap.process_priority = 1000           # after Main: its _process dispatched this frame's events
+	_tap.adapter = self
+	game.add_child(_tap)
+
+func attached() -> bool:
+	return game != null and is_instance_valid(game) and not game.is_queued_for_deletion()
+
+func clock() -> int:
+	return int(game.sim.tick)
+
+## What holds the game's clock (Main._process banks no time): an open modal panel, or a portrait window.
+func hold() -> Array:
+	var out := []
+	if game.hud.modal_open() and bool(_defs.get("UPGRADE_PANEL_PAUSES", true)):
+		out.append("modal")
+	if game.portrait:
+		out.append("portrait")
+	return out
+
+func barrier() -> String:
+	return ""
+
+func before_tick() -> void:
+	pass
+
+## Copy new telemetry entries into the ring (called by the tap each frame, and before each read).
+func pull() -> void:
+	if game == null:
+		return
+	# each telemetry entry is taken once: it is marked (a private key in the game's debug log entry, nothing else)
+	for e in game.dbg.ev_log:
+		if e.get("_studio_seen", false):
+			continue
+		e["_studio_seen"] = true
+		var k := String(e.get("k", ""))
+		if not k.begins_with("event:"):
+			continue
+		event_count += 1
+		var ev := {"seq": event_count, "kind": k.substr(6), "tick": int(e.get("tick", -1))}
+		var data := {}
+		for key in e.keys():
+			if not String(key) in ["k", "ms", "tick", "_studio_seen"]:
+				data[key] = e[key]
+		ev["data"] = data
+		events.append(ev)
+	while events.size() > RING:
+		events.remove_at(0)
+
+func _area_summary(sim) -> Dictionary:
+	return {"name": sim.area, "gates_open": sim.gates_open.keys(), "completed": sim.completed.keys(), "cleared": sim.cleared.keys()}
+
+func project(select: String) -> Dictionary:
+	pull()
+	var sim = game.sim
+	var bots := []
+	for b in sim.robots.bots:
+		bots.append({"id": int(b["id"]), "role": String(b["role"]), "area": String(b["area"])})
+	var all := {
+		"tick": int(sim.tick), "area": _area_summary(sim),
+		"player": {"x": snappedf(sim.pos.x, 0.0001), "y": snappedf(sim.pos.y, 0.0001), "facing_right": sim.facing_right},
+		"economy": {"money_cents": str(sim.money), "carried": int(sim.carried), "capacity": int(sim.capacity), "sold": str(sim.sold),
+			"sale_count": int(sim.sale_count), "levels": sim.levels.duplicate(), "owned_tools": sim.owned.keys(), "equipped": sim.equipped.duplicate()},
+		"golden": {"held": int(sim.golden), "earned": int(sim.golden_earned), "sources": sim.golden_sources.size()},
+		"talents": sim.talents.keys(),
+		"keys": {"tutorial_key_awarded": sim.key_awarded, "has_key": sim.has_key, "keys": int(sim.keys)},
+		"processor": {"held_pop": int(sim.held_pop), "held_sea": int(sim.held_sea), "made_pop": int(sim.made_pop), "made_sea": int(sim.made_sea)},
+		"robots": {"count": bots.size(), "bots": bots},
+		"frontier": {"teams": int(sim.frontier.teams), "fleet": int(sim.frontier.fleet), "complete": sim.frontier.complete},
+		"drops": sim.drops.size(), "golden_drops": sim.golden_drops.size(),
+	}
+	all["talents"].sort()
+	all["economy"]["owned_tools"].sort()
+	if select == "" or select == "all":
+		return all
+	if select == "game" or select.begins_with("game."):
+		# the game's own runtime facts (never hashed): its version, save status, dropped ticks, the frame loop
+		var g := {"version": str(ProjectSettings.get_setting("application/config/version", "")), "load_status": game.load_status, "saves": int(game.saves),
+			"save_ok": game.save_ok, "dropped_ticks": int(game.dropped_ticks), "frames": int(game.frames), "locale": "ko" if bool(_loc.call("is_ko")) else "en",
+			"fixture_mode": game.fixture_mode, "reset_state": game.reset_state, "portrait": game.portrait, "modal_open": game.hud.modal_open(),
+			"art": _art_loaded()}
+		if select == "game":
+			return {"value": g}
+		var gk := select.substr(5)
+		return {"value": g[gk]} if g.has(gk) else {"error": "no field %s" % select}
+	var cur: Variant = all
+	for part in select.split("."):
+		if cur is Dictionary and (cur as Dictionary).has(part):
+			cur = cur[part]
+		else:
+			return {"error": "no field %s" % select}
+	return {"value": cur}
+
+## What the running game loaded from its art manifest (Atlas, once, at start): the animations' speeds and loops, read
+## back so a draft of the manifest can be seen in the game that loaded it (never hashed: diagnostic).
+func _art_loaded() -> Dictionary:
+	var atlas: Script = load("res://scripts/Atlas.gd") as Script
+	var inst: Variant = atlas.call("get_instance")
+	var out := {}
+	if inst != null:
+		for name in (inst.manifest.get("animations", {}) as Dictionary).keys():
+			var a: Dictionary = inst.manifest["animations"][name]
+			out[name] = {"fps": int(a.get("fps", 0)), "loop": bool(a.get("loop", false)), "frames": (a.get("frames", []) as Array).size()}
+	return {"animations": out}
+
+func state_hash() -> String:
+	return JSON.stringify(project("all"), "", true).sha256_text()
+
+func event_window() -> Dictionary:
+	pull()
+	return {"oldest": event_count - events.size() + 1, "last": event_count}
+
+func events_since(seq: int) -> Array:
+	pull()
+	var out: Array = []
+	for e in events:
+		if int(e["seq"]) > seq:
+			out.append(e.duplicate(true))
+	return out
+
+## Stable ids: player, drop:<id>, golden:<id>, robot:<id>. A page is built from the requested kind only.
+const ENTITY_KINDS := ["player", "drop", "golden", "robot"]
+
+func _ids(kind: String) -> Array:
+	var sim = game.sim
+	var ids: Array = []
+	match kind:
+		"player":
+			ids = ["player"]
+		"drop":
+			for d in sim.drops:
+				if String(d["area"]) == sim.area:
+					ids.append("drop:%d" % int(d["id"]))
+		"golden":
+			for d in sim.golden_drops:
+				if String(d["area"]) == sim.area:
+					ids.append("golden:%d" % int(d["id"]))
+		"robot":
+			for b in sim.robots.bots:
+				ids.append("robot:%d" % int(b["id"]))
+	return ids
+
+func entities(kind: String, offset: int, limit: int) -> Dictionary:
+	var ids: Array = []
+	for k in (ENTITY_KINDS if kind == "" else [kind]):
+		ids.append_array(_ids(k))
+	var items: Array = []
+	for i in range(offset, mini(ids.size(), offset + limit)):
+		var e: Dictionary = entity(ids[i])
+		items.append({"id": ids[i], "kind": e.get("kind", ""), "summary": {"x": e.get("x"), "y": e.get("y")}})
+	return {"items": items, "total": ids.size()}
+
+func entities_after(kind: String, after: String, limit: int) -> Dictionary:
+	var all := entities(kind, 0, 1000000)
+	var out: Array = []
+	for it in all["items"]:
+		if after == "" or String(it["id"]) > after:
+			out.append(it)
+			if out.size() >= limit:
+				break
+	return {"items": out, "total": all["total"]}
+
+func entity(id: String) -> Dictionary:
+	var sim = game.sim
+	var kind := id.get_slice(":", 0)
+	match kind:
+		"player":
+			return {"kind": "player", "x": snappedf(sim.pos.x, 0.0001), "y": snappedf(sim.pos.y, 0.0001), "area": sim.area, "carried": int(sim.carried), "capacity": int(sim.capacity)}
+		"drop", "golden":
+			var n := int(id.get_slice(":", 1))
+			for d in (sim.drops if kind == "drop" else sim.golden_drops):
+				if int(d["id"]) == n:
+					return {"kind": kind, "x": snappedf(d["pos"].x, 0.0001), "y": snappedf(d["pos"].y, 0.0001), "area": String(d["area"]), "uid": str(d.get("uid", ""))}
+		"robot":
+			var n := int(id.get_slice(":", 1))
+			for b in sim.robots.bots:
+				if int(b["id"]) == n:
+					return {"kind": "robot", "role": String(b["role"]), "area": String(b["area"]), "x": snappedf(b["pos"].x, 0.0001), "y": snappedf(b["pos"].y, 0.0001), "state": String(b.get("st", ""))}
+	return {}
+
+## ---- Commands (studio.json `commands`): the game's own handlers, as a tap on its UI calls them --------------------
+## buy_upgrade / tool / robot / frontier / talent call Main's signal handlers (Main._on_buy …): the sim decides, the
+## wallet is the game's. settings sets the language or sound as the settings panel does. load_save and reset act on
+## the session's private user folder only (an isolated copy): the player's own save is never reachable from here.
+func command(name: String, args: Dictionary) -> Dictionary:
+	var sim = game.sim
+	var before := {"money_cents": str(sim.money), "tick": int(sim.tick)}
+	match name:
+		"buy_upgrade":
+			var i := int(args.get("index", -1))
+			var ups: Array = _defs["UPGRADES"]
+			if i < 0 or i >= ups.size():
+				return {"error": "E_SCHEMA", "message": "no upgrade %d (0..%d)" % [i, ups.size() - 1]}
+			var lv := int(sim.levels[i])
+			game._on_buy(i)
+			return {"done": int(sim.levels[i]) > lv, "upgrade": String(ups[i]["id"]), "level": int(sim.levels[i]), "before": before, "money_cents": str(sim.money)}
+		"tool":
+			var id := String(args.get("id", ""))
+			if sim.tool_index(id) < 0:
+				return {"error": "E_SCHEMA", "message": "no tool %s" % id}
+			var owned0: bool = sim.owned.has(id)
+			var eq0: Dictionary = sim.equipped.duplicate()
+			game._on_tool(id)
+			return {"done": sim.owned.has(id) != owned0 or sim.equipped != eq0, "owned": sim.owned.has(id), "equipped": sim.equipped.duplicate(), "before": before, "money_cents": str(sim.money)}
+		"robot":
+			var n0: int = sim.robots.bots.size()
+			var lv0: Dictionary = sim.robots.levels.duplicate()
+			game._on_robot(String(args.get("role", "")), String(args.get("upgrade", "")))
+			return {"done": sim.robots.bots.size() != n0 or sim.robots.levels != lv0, "robots": sim.robots.bots.size(), "before": before, "money_cents": str(sim.money)}
+		"frontier":
+			var t0: int = sim.frontier.teams
+			var f0: int = sim.frontier.fleet
+			game._on_frontier(String(args.get("kind", "")))
+			return {"done": sim.frontier.teams != t0 or sim.frontier.fleet != f0, "teams": int(sim.frontier.teams), "fleet": int(sim.frontier.fleet), "before": before, "money_cents": str(sim.money)}
+		"talent":
+			var tl0: Array = sim.talents.keys()
+			game._on_talent(String(args.get("id", "")))
+			var tl: Array = sim.talents.keys()
+			tl.sort()
+			return {"done": tl.size() != tl0.size() or tl != tl0, "talents": tl, "golden": int(sim.golden)}
+		"settings":
+			var out := {}
+			if args.has("locale"):
+				var want := String(args["locale"])
+				if not want in ["en", "ko"]:
+					return {"error": "E_SCHEMA", "message": "locale is en or ko"}
+				_loc.call("set_locale", want)
+				out["locale"] = want
+			if args.has("sound"):
+				var a: Node = game._audio()
+				if a == null:
+					return {"error": "E_UNSUPPORTED", "message": "no audio in this session"}
+				a.set_muted(not bool(args["sound"]))
+				out["sound"] = bool(args["sound"])
+			return {"done": true, "settings": out}
+		"load_save":
+			# the session's own user folder only (user:// of this isolated run): writes the given save text, then
+			# reloads the scene so the game's own loader (and its migrations) reads it
+			var text := String(args.get("text", ""))
+			if text == "":
+				return {"error": "E_SCHEMA", "message": "text is the save file's content"}
+			var f := FileAccess.open(game.save_path, FileAccess.WRITE)
+			if f == null:
+				return {"error": "E_RUNTIME", "message": "cannot write the session's save file"}
+			f.store_string(text)
+			f.close()
+			game.get_tree().call_deferred("reload_current_scene")
+			return {"done": true, "path": ProjectSettings.globalize_path(game.save_path), "reloading": true}
+		"reset":
+			# the game's own confirmed reset path (Main._reset_game), in this isolated session
+			if not game.has_method("_reset_game"):
+				return {"error": "E_UNSUPPORTED", "message": "this build has no reset"}
+			game._reset_game()
+			return {"done": true, "reset_state": game.reset_state}
+	return {"error": "E_SCHEMA", "message": "no command %s" % name}

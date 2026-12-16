@@ -11,7 +11,7 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { tmp } from '../helpers/tmp.mjs';
 import { startEditor, cliFor } from '../../src/editor/server.mjs';
-import { SCOPE_OF, OBSERVE_CAPTURES, checkCall } from '../../src/editor/policy.mjs';
+import { SCOPE_OF, OBSERVE_CAPTURES, checkCall, scopeOf } from '../../src/editor/policy.mjs';
 import { buildRegistry } from '../../src/gateway/compose.mjs';
 import { evidenceBytes } from '../../src/core/evidence.mjs';
 
@@ -66,7 +66,7 @@ test('T-EDITOR-GATES: only its own host, its own origin and its token reach the 
 
 test('T-EDITOR-POLICY: every command that is not a read is classified (an unknown one is refused); read-only observes and nothing else; a write editor writes only what it started or attached — under any key, inside a batch or a job — and never the gateway itself', async () => {
   const reg = buildRegistry();
-  const unclassified = reg.list().map((d) => reg.describe(d.id)).filter((d) => d.side_effect !== 'read' && !SCOPE_OF[d.id]).map((d) => d.id);
+  const unclassified = reg.list().map((d) => reg.describe(d.id)).filter((d) => d.side_effect !== 'read' && !scopeOf(d.id)).map((d) => d.id);
   assert.deepEqual(unclassified, [], 'a new command must be classified in src/editor/policy.mjs');
   const fake = { describe: (id) => (id === 'new.writer' ? { id, side_effect: 'control' } : reg.describe(id)) };
   const whoW = { mode: 'write', classes: new Set(['read', 'capture', 'input', 'control']), owned: new Set(), attached: new Set(), jobs: new Set(), playRuns: new Set() };

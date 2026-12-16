@@ -816,6 +816,113 @@ side effect **capture** · timeout 300000 ms · runs in the daemon · session re
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
 
+## game:quadrillion-corn
+
+### `game.quadrillion-corn.buy_upgrade` (v0.1.0)
+
+Buy the next level of an upgrade (Defs.UPGRADES index), as a tap on its Upgrade card does.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--index` | integer [upgrade index (Defs.UPGRADES)] | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.quadrillion-corn.frontier` (v0.1.0)
+
+One more Frontier crew or fleet level, as a tap on the World tab's card does.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--kind` | "team" \| "fleet" | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.quadrillion-corn.load_save` (v0.1.0)
+
+Write a save file's text into this isolated session's own user folder, then reload the scene so the game's loader and migrations read it.
+
+side effect **fixture** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--text` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.quadrillion-corn.reset` (v0.1.0)
+
+The game's confirmed reset (Main._reset_game) in this isolated session: its own save files only, never the player's.
+
+side effect **fixture** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.quadrillion-corn.robot` (v0.1.0)
+
+Hire a robot of a role, or buy one of its upgrades, as a tap on a Robots card does.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--role` | string | yes |  |
+| `--upgrade` | string |  |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.quadrillion-corn.settings` (v0.1.0)
+
+The settings panel: the language (en or ko) and the sound, as its buttons do.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--locale` | "en" \| "ko" |  |  |
+| `--sound` | boolean |  |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.quadrillion-corn.talent` (v0.1.0)
+
+Learn, forget or respec a talent with golden corn, as a tap on the Talents tab does.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--id` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.quadrillion-corn.tool` (v0.1.0)
+
+A tool card: buy it, equip it, or give its slot back to the hand, as a tap on the card does.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--id` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
 ## gateway
 
 ### `daemon.start` (v1.0.0)

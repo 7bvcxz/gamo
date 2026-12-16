@@ -1,0 +1,535 @@
+{
+ "schema": "gamo-studio.adapter/1",
+ "game": "quadrillion-corn",
+ "adapter_version": "0.1.0",
+ "sdk_range": "^0.2.0",
+ "verified_game_commit": "427335f8",
+ "quantum": {
+  "unit": "tick",
+  "value": {
+   "num": 1,
+   "den": 30
+  }
+ },
+ "modes": [
+  "realtime"
+ ],
+ "speeds": [
+  "1"
+ ],
+ "capabilities": {
+  "engine_fixed_step": {
+   "level": "unsupported",
+   "reason": "the game drives its own clock from the wall clock (Main._process: an accumulator, 30 ticks a second, at most 8 a frame, the rest counted as dropped): Step 28 adapts it"
+  },
+  "exact_step": {
+   "level": "unsupported",
+   "reason": "Step 28 (the game's clock is not yet Studio's to step)"
+  },
+  "presentation_binding": {
+   "level": "unsupported",
+   "reason": "Step 28: the view interpolates by the wall-clock remainder (alpha)"
+  },
+  "snapshot": {
+   "level": "unsupported",
+   "reason": "the game's own save file is its checkpoint (load_save, in an isolated session); a Studio checkpoint needs the stepped clock of Step 28"
+  }
+ },
+ "clock_domains": [
+  {
+   "consumer": "the game clock (Sim.tick) and every rule it steps",
+   "where": "scripts/Main.gd:_process",
+   "domain": "game"
+  },
+  {
+   "consumer": "harvest and pickup cooldowns, swings, robots, processor stages, Frontier counters",
+   "where": "scripts/Sim.gd:step",
+   "domain": "game"
+  },
+  {
+   "consumer": "robots",
+   "where": "scripts/Robots.gd:step",
+   "domain": "game"
+  },
+  {
+   "consumer": "the view's interpolation between ticks (alpha = wall remainder)",
+   "where": "scripts/Main.gd:_process",
+   "domain": "presentation-free"
+  },
+  {
+   "consumer": "area fade-in",
+   "where": "scripts/Main.gd:_process",
+   "domain": "presentation-free"
+  },
+  {
+   "consumer": "autosave every AUTOSAVE_SECONDS of wall time",
+   "where": "scripts/Main.gd:_process",
+   "domain": "wall-operational"
+  },
+  {
+   "consumer": "animation frames and FX",
+   "where": "scripts/FxLayer.gd:*",
+   "domain": "presentation-free"
+  },
+  {
+   "consumer": "HUD pulses and notices",
+   "where": "scripts/Hud.gd:*",
+   "domain": "presentation-free"
+  }
+ ],
+ "commands": [
+  {
+   "id": "buy_upgrade",
+   "level": "action",
+   "side_effect": "input",
+   "summary": "Buy the next level of an upgrade (Defs.UPGRADES index), as a tap on its Upgrade card does",
+   "input": {
+    "properties": {
+     "session": {
+      "type": "string",
+      "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+     },
+     "index": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 31,
+      "x-unit": "upgrade index (Defs.UPGRADES)"
+     }
+    },
+    "required": [
+     "session",
+     "index"
+    ]
+   },
+   "examples": [
+    {
+     "input": {
+      "session": "session-20261216T000000000Z-abcdef",
+      "index": 0
+     }
+    }
+   ],
+   "ui_equivalent": "Upgrade panel: an upgrade card",
+   "calls": "Main._on_buy"
+  },
+  {
+   "id": "tool",
+   "level": "action",
+   "side_effect": "input",
+   "summary": "A tool card: buy it, equip it, or give its slot back to the hand, as a tap on the card does",
+   "input": {
+    "properties": {
+     "session": {
+      "type": "string",
+      "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+     },
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z_]{2,24}$"
+     }
+    },
+    "required": [
+     "session",
+     "id"
+    ]
+   },
+   "examples": [
+    {
+     "input": {
+      "session": "session-20261216T000000000Z-abcdef",
+      "id": "pitchfork"
+     }
+    }
+   ],
+   "ui_equivalent": "Upgrade panel, Tools tab: a tool card",
+   "calls": "Main._on_tool"
+  },
+  {
+   "id": "robot",
+   "level": "action",
+   "side_effect": "input",
+   "summary": "Hire a robot of a role, or buy one of its upgrades, as a tap on a Robots card does",
+   "input": {
+    "properties": {
+     "session": {
+      "type": "string",
+      "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+     },
+     "role": {
+      "type": "string",
+      "pattern": "^[a-z_]{2,24}$"
+     },
+     "upgrade": {
+      "type": "string",
+      "pattern": "^[a-z_]{0,24}$"
+     }
+    },
+    "required": [
+     "session",
+     "role"
+    ]
+   },
+   "examples": [
+    {
+     "input": {
+      "session": "session-20261216T000000000Z-abcdef",
+      "role": "harvester"
+     }
+    }
+   ],
+   "ui_equivalent": "Upgrade panel, Robots tab",
+   "calls": "Main._on_robot"
+  },
+  {
+   "id": "frontier",
+   "level": "action",
+   "side_effect": "input",
+   "summary": "One more Frontier crew or fleet level, as a tap on the World tab's card does",
+   "input": {
+    "properties": {
+     "session": {
+      "type": "string",
+      "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+     },
+     "kind": {
+      "enum": [
+       "team",
+       "fleet"
+      ]
+     }
+    },
+    "required": [
+     "session",
+     "kind"
+    ]
+   },
+   "examples": [
+    {
+     "input": {
+      "session": "session-20261216T000000000Z-abcdef",
+      "kind": "team"
+     }
+    }
+   ],
+   "ui_equivalent": "Upgrade panel, World tab",
+   "calls": "Main._on_frontier"
+  },
+  {
+   "id": "talent",
+   "level": "action",
+   "side_effect": "input",
+   "summary": "Learn, forget or respec a talent with golden corn, as a tap on the Talents tab does",
+   "input": {
+    "properties": {
+     "session": {
+      "type": "string",
+      "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+     },
+     "id": {
+      "type": "string",
+      "pattern": "^[a-z_]{2,32}$"
+     }
+    },
+    "required": [
+     "session",
+     "id"
+    ]
+   },
+   "examples": [
+    {
+     "input": {
+      "session": "session-20261216T000000000Z-abcdef",
+      "id": "respec"
+     }
+    }
+   ],
+   "ui_equivalent": "Upgrade panel, Talents tab",
+   "calls": "Main._on_talent"
+  },
+  {
+   "id": "settings",
+   "level": "action",
+   "side_effect": "input",
+   "summary": "The settings panel: the language (en or ko) and the sound, as its buttons do",
+   "input": {
+    "properties": {
+     "session": {
+      "type": "string",
+      "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+     },
+     "locale": {
+      "enum": [
+       "en",
+       "ko"
+      ]
+     },
+     "sound": {
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "session"
+    ]
+   },
+   "examples": [
+    {
+     "input": {
+      "session": "session-20261216T000000000Z-abcdef",
+      "locale": "ko"
+     }
+    }
+   ],
+   "ui_equivalent": "Settings (gear) panel",
+   "calls": "Loc.set_locale, Audio.set_muted"
+  },
+  {
+   "id": "load_save",
+   "level": "fixture",
+   "side_effect": "fixture",
+   "summary": "Write a save file's text into this isolated session's own user folder, then reload the scene so the game's loader and migrations read it",
+   "input": {
+    "properties": {
+     "session": {
+      "type": "string",
+      "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+     },
+     "text": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 4000000
+     }
+    },
+    "required": [
+     "session",
+     "text"
+    ]
+   },
+   "examples": [
+    {
+     "input": {
+      "session": "session-20261216T000000000Z-abcdef",
+      "text": "{}"
+     }
+    }
+   ],
+   "calls": "FileAccess on user:// of the session copy; reload_current_scene"
+  },
+  {
+   "id": "reset",
+   "level": "fixture",
+   "side_effect": "fixture",
+   "summary": "The game's confirmed reset (Main._reset_game) in this isolated session: its own save files only, never the player's",
+   "input": {
+    "properties": {
+     "session": {
+      "type": "string",
+      "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+     }
+    },
+    "required": [
+     "session"
+    ]
+   },
+   "examples": [
+    {
+     "input": {
+      "session": "session-20261216T000000000Z-abcdef"
+     }
+    }
+   ],
+   "ui_equivalent": "Settings: Reset Game, confirmed",
+   "calls": "Main._reset_game"
+  }
+ ],
+ "seams": [
+  {
+   "file": "scripts/Main.gd",
+   "symbol": "sim",
+   "purpose": "the authoritative Sim the adapter reads"
+  },
+  {
+   "file": "scripts/Debug.gd",
+   "symbol": "ev_log",
+   "purpose": "the telemetry tap: every simulation event Main dispatches"
+  },
+  {
+   "file": "scripts/Main.gd",
+   "symbol": "_on_buy",
+   "purpose": "the UI handlers the commands call (also _on_tool, _on_robot, _on_frontier, _on_talent)"
+  },
+  {
+   "file": "scripts/Main.gd",
+   "symbol": "save_path",
+   "purpose": "the session's save file (user:// of the isolated copy)"
+  }
+ ],
+ "hold_reasons": [
+  "modal",
+  "portrait"
+ ],
+ "user_dirs": [
+  "~/.local/share/godot/app_userdata/quadrillion-corn",
+  "~/.local/share/quadrillion-corn"
+ ],
+ "frame_loop_inventory": [
+  {
+   "where": "scripts/Main.gd:_process",
+   "class": "rule",
+   "note": "the game clock: a wall-clock accumulator steps the Sim at 30 Hz, at most 8 ticks a frame (the rest are dropped and counted)"
+  },
+  {
+   "where": "scripts/Main.gd:_process",
+   "class": "hold",
+   "note": "an open modal (UPGRADE_PANEL_PAUSES) or a portrait window banks no time",
+   "hold_reasons": [
+    "modal",
+    "portrait"
+   ]
+  },
+  {
+   "where": "scripts/Main.gd:_process",
+   "class": "io",
+   "note": "autosave every AUTOSAVE_SECONDS of wall time, and on an area change"
+  },
+  {
+   "where": "scripts/Main.gd:_process",
+   "class": "presentation",
+   "note": "the view, the fade, the HUD, the debug panel"
+  }
+ ],
+ "projection": {
+  "version": "1.0.0",
+  "note": "state.get reads only declared paths; 'all' is the canonical projection and the input of state.hash; game.* is diagnostic (never hashed)",
+  "fields": [
+   {
+    "path": "tick",
+    "type": "integer",
+    "class": "canonical",
+    "unit": "ticks"
+   },
+   {
+    "path": "area",
+    "type": "object",
+    "class": "canonical"
+   },
+   {
+    "path": "area.*",
+    "type": "object",
+    "class": "canonical"
+   },
+   {
+    "path": "player",
+    "type": "object",
+    "class": "canonical"
+   },
+   {
+    "path": "player.*",
+    "type": "object",
+    "class": "canonical"
+   },
+   {
+    "path": "economy",
+    "type": "object",
+    "class": "canonical"
+   },
+   {
+    "path": "economy.*",
+    "type": "object",
+    "class": "canonical"
+   },
+   {
+    "path": "golden",
+    "type": "object",
+    "class": "canonical"
+   },
+   {
+    "path": "golden.*",
+    "type": "object",
+    "class": "canonical"
+   },
+   {
+    "path": "talents",
+    "type": "array",
+    "class": "canonical"
+   },
+   {
+    "path": "keys",
+    "type": "object",
+    "class": "canonical"
+   },
+   {
+    "path": "keys.*",
+    "type": "object",
+    "class": "canonical"
+   },
+   {
+    "path": "processor",
+    "type": "object",
+    "class": "canonical"
+   },
+   {
+    "path": "processor.*",
+    "type": "object",
+    "class": "canonical"
+   },
+   {
+    "path": "robots",
+    "type": "object",
+    "class": "canonical"
+   },
+   {
+    "path": "robots.*",
+    "type": "object",
+    "class": "canonical"
+   },
+   {
+    "path": "frontier",
+    "type": "object",
+    "class": "canonical"
+   },
+   {
+    "path": "frontier.*",
+    "type": "object",
+    "class": "canonical"
+   },
+   {
+    "path": "drops",
+    "type": "integer",
+    "class": "canonical"
+   },
+   {
+    "path": "golden_drops",
+    "type": "integer",
+    "class": "canonical"
+   },
+   {
+    "path": "game",
+    "type": "object",
+    "class": "diagnostic"
+   },
+   {
+    "path": "game.*",
+    "type": "object",
+    "class": "diagnostic"
+   }
+  ]
+ },
+ "persistence": {
+  "note": "Step 27: the player's save and settings live in the game's user folder; in a Studio session that folder is the session's own (an isolated copy). load_save and reset write only there.",
+  "gameplay_saves": [
+   "user://quadrillion_corn_save.json"
+  ],
+  "preferences": [
+   "user://settings.cfg"
+  ],
+  "qa_checkpoints": "not yet: Step 28"
+ },
+ "content": {
+  "files": {
+   "art": "assets/art/manifest.json"
+  },
+  "schema": "content.schema.json",
+  "reload": "restart",
+  "note": "Step 27: the art manifest the game reads at start (Atlas, Iso, ArtCheck): animation speeds and loops, sprite anchors and rectangles. The balance is GDScript constants in Defs.gd: read through state, never edited as data."
+ }
+}
