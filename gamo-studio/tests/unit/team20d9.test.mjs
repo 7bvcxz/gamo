@@ -80,7 +80,7 @@ test('T-TEAM-LINES-REPORTED (delta-9 V-1): a fresh run of G in another line fail
   const R2 = ok(await start(s, G, { author: rm })).run;
   let g1 = await gateOf(s, R1);
   assert.equal(g1.gate.state, 'pass', 'a second line that has recorded nothing about G contradicts nothing');
-  assert.deepEqual([g1.commit_state.commit, g1.commit_state.state], [G, 'unmet'], 'the commit\'s state over every run of G: R2 has not reviewed it yet');
+  assert.deepEqual([g1.commit_state?.commit, g1.commit_state?.state], [G, 'unmet'], 'the commit\'s state over every run of G: R2 has not reviewed it yet');
   assert.deepEqual(g1.passed_builds, [G]);
 
   ok(await review(s, R2, 'gameplay-qa', G, 'fail', [Z]));
@@ -88,10 +88,10 @@ test('T-TEAM-LINES-REPORTED (delta-9 V-1): a fresh run of G in another line fail
   assert.equal(g1.gate.state, 'fail', 'team.gate R1: another line knows G is broken');
   assert.equal(g1.gate.line_state, 'pass', 'R1\'s own line still passes G (the holds read that)');
   assert.ok(g1.gate.why.some((w) => w.includes(`line ${R2}`) && w.includes('gameplay-qa')), `why names the other line and its reason: ${g1.gate.why}`);
-  assert.equal(g1.commit_state.state, 'fail', 'commit_state: G over every run');
-  assert.deepEqual(g1.commit_state.runs.map((x) => [x.run, x.gate]).sort(), [[R1, 'fail'], [R2, 'fail']].sort());
+  assert.equal(g1.commit_state?.state, 'fail', 'commit_state: G over every run');
+  assert.deepEqual((g1.commit_state?.runs ?? []).map((x) => [x.run, x.gate]).sort(), [[R1, 'fail'], [R2, 'fail']].sort());
   assert.ok(!g1.passed_builds.includes(G), 'G is not listed as passed');
-  assert.deepEqual(g1.contested_passes.map((x) => x.commit), [G], 'G is listed as contested, with the other line\'s reason');
+  assert.deepEqual((g1.contested_passes ?? []).map((x) => x.commit), [G], 'G is listed as contested, with the other line\'s reason');
   // team.runs: every run, and of G
   const all = ok(await s.call('team.runs', {})).runs.find((x) => x.run === R1);
   assert.deepEqual([all.gate, all.line_gate, all.passed_on, all.passed_builds.includes(G), all.contested_passes], ['fail', 'pass', null, false, [G]], 'team.runs: R1\'s row');
@@ -109,14 +109,14 @@ test('T-TEAM-LINES-REPORTED (delta-9 V-1): a fresh run of G in another line fail
   await fixAndPass(s, R2, G3, rm);
   assert.equal((await gateOf(s, R2)).gate.state, 'pass', 'line 2 passes on its fix');
   const after = await gateOf(s, R1);
-  assert.deepEqual([after.gate.state, after.commit_state.state], ['fail', 'fail'], 'G itself still has Z (found on G, fixed on G3): R1 still does not say pass for G');
+  assert.deepEqual([after.gate.state, after.commit_state?.state], ['fail', 'fail'], 'G itself still has Z (found on G, fixed on G3): R1 still does not say pass for G');
   assert.equal(ok(await docsChild(s, G3)).trivial, true, 'a docs child of G3 is a trivial pass: nothing deadlocks');
 
   // a blocked review in the other line: unmet, not pass
   const b = await passedOnG(); const B3 = ok(await start(b.s, b.G, { author: rm })).run;
   ok(await review(b.s, B3, 'regression-qa', b.G, 'blocked'));
   const gb = await gateOf(b.s, b.R1);
-  assert.deepEqual([gb.gate.state, gb.gate.line_state, gb.commit_state.state], ['unmet', 'pass', 'unmet'], 'another line\'s blocked review: R1 says unmet');
+  assert.deepEqual([gb.gate.state, gb.gate.line_state, gb.commit_state?.state], ['unmet', 'pass', 'unmet'], 'another line\'s blocked review: R1 says unmet');
   const rb = ok(await b.s.call('team.runs', { commit: b.G }));
   assert.deepEqual([rb.state, rb.runs.find((x) => x.run === b.R1).gate], ['unmet', 'unmet']);
 });
