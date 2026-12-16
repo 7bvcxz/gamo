@@ -13,7 +13,7 @@ import { REPO_ROOT } from '../../core/paths.mjs';
 import { studioHome } from '../../workspace/home.mjs';
 import { discover } from '../../workspace/discover.mjs';
 import { loadRoles, loadPolicy, selectRoles, packetFor, reviewProblems, defectUpdateProblems, gateState, trivialProblems, impliedRisk, sameIdentity, grantsOf, isAuthorOf, authorsOf, moveProblems, independentActorsOf, learnedOf, identityOf } from '../../core/team.mjs';
-import { readRun, readRunLocked, runFile, writeRun, updateRun, withStartLock, scanRuns, byIdOf, successorIn, successorOf, lineRunOf, supersededRefusal, unfinishedOf, heldAncestor, refuseUnattributed, factsOf, knownFacts, passesOf, withdrawnOf, baseIn, basesOf, othersOf, recordClaim, sourcesIn, learnTargets } from './store.mjs';
+import { readRun, readRunLocked, runFile, writeRun, updateRun, withStartLock, scanRuns, byIdOf, successorIn, successorOf, lineRunOf, supersededRefusal, unfinishedOf, heldAncestor, refuseUnattributed, factsOf, knownFacts, passesOf, withdrawnOf, judgeLines, baseIn, basesOf, othersOf, recordClaim, sourcesIn, learnTargets } from './store.mjs';
 import { withLock } from '../../core/snapshots.mjs';
 
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
@@ -60,11 +60,27 @@ function commitOf(ctx, rev) {
 }
 const roleDocs = () => { const rs = loadRoles(); const bad = rs.filter((r) => r.problems.length); if (bad.length) throw new StudioError('E_SCHEMA', `invalid role contracts: ${bad.map((r) => `${r.id}: ${r.problems[0].detail}`).join('; ')}`); return rs; };
 const roleOf = (rs, id) => rs.find((r) => r.id === id)?.doc ?? null;
-const view = (r, policy) => ({ run: r.id, task: r.task, change: r.change, author: r.author, trivial: r.trivial, trivial_commit: r.trivial_commit ?? null, roles: r.roles, reviews: r.reviews, defects: r.defects, builds: r.builds,
+/**
+ * A run's record for team.gate. With its line's judgment (store.judgeLines, delta-8 T-1), the gate, the builds it passed
+ * on and the passes withdrawn are as the line knows them: a pass the line has since contradicted is not reported as one.
+ */
+const view = (r, policy, J = null) => ({ run: r.id, task: r.task, change: r.change, author: r.author, trivial: r.trivial, trivial_commit: r.trivial_commit ?? null, roles: r.roles, reviews: r.reviews, defects: r.defects, builds: r.builds,
   escalations: r.escalations ?? [], supersedes: r.supersedes ?? null, also_supersedes: r.also_supersedes ?? [], superseded_by: r.superseded_by ?? null, carried_attempts: r.carried_attempts ?? {}, carried_grants: r.carried_grants ?? {}, carried_authors: r.carried_authors ?? [],
-  integrity: r.integrity ?? null, revision: r.revision ?? null, gate: gateState(r, policy), learned_authors: learnedOf(r),
-  // the builds it passed on (a `passed` mark the record has since contradicted is withdrawn: delta-6 Q-1)
-  passed_builds: passesOf(r, policy), withdrawn_passes: [...withdrawnOf(r, policy)].map(([commit, why]) => ({ commit, why: why.map((w) => w.detail) })) });
+  integrity: r.integrity ?? null, revision: r.revision ?? null, gate: J?.gate(r.id) ?? gateState(r, policy), learned_authors: learnedOf(r),
+  // the builds it passed on (a `passed` mark the record has since contradicted is withdrawn: delta-6 Q-1; a pass its line
+  // has since contradicted, the current build's too: delta-8 T-1)
+  passed_builds: J ? J.passed(r.id) : passesOf(r, policy), withdrawn_passes: [...(J ? J.withdrawn(r.id) : withdrawnOf(r, policy))].map(([commit, why]) => ({ commit, why: why.map((w) => w.detail) })),
+  ...(J ? { line: J.lineOf(r.id) ?? null } : {}) });
+/**
+ * A run's gate as its line knows it now (store.judgeLines, delta-8 T-1), read after a write: the result of a review, a
+ * defect update or an escalation never says pass where team.gate would not. When the home cannot be read now (a writer
+ * stalled past the wait), a pass is not confirmed and is reported unmet, saying so.
+ */
+function gateNow(home, policy, run, own) {
+  try { return judgeLines(scanRuns(home), policy).gate(run) ?? own; } catch (e) {
+    return own.state === 'pass' ? { state: 'unmet', why: [`its own record passes, but its line could not be read to confirm it (${e.code ?? e.message}): ask team.gate again`], own: own.state } : own;
+  }
+}
 const short = (c) => String(c).slice(0, 8);
 const shorts = (cs) => cs.map(short).join(', ');
 /** Where a held build (store.heldAncestor) is, and why it is held, in words. */
@@ -97,7 +113,7 @@ const heldRefusal = (h, commit, verb, remedies = []) => new StudioError(h.kind =
 function sameChangeRefusal(commit, same, policy, prior = null) {
   const lost = same.find((o) => o.error);
   if (lost) return new StudioError('E_CHECK_FAILED', `run ${lost.id} reviews ${short(commit)}${lost.how === 'commit' ? '' : ` (a commit with the same ${lost.how})`} and cannot be read (${lost.error.message}): a commit whose run was changed or removed outside team.* gets no new run until that record is restored`, { run: lost.id });
-  if (same.length && !(prior && same.some((o) => o.id === prior.id))) { const o = same[0]; return new StudioError('E_SCHEMA', `run ${o.id} already reviews ${short(commit)}${o.how === 'commit' ? '' : ` (a commit with the same ${o.how})`} and its gate is ${gateState(o.r, policy).state}: continue it, or start a new one with supersedes`, { runs: same.slice(0, 10).map((o2) => o2.id) }); }
+  if (same.length && !(prior && same.some((o) => o.id === prior.id))) { const o = same[0]; return new StudioError('E_SCHEMA', `run ${o.id} already reviews ${short(commit)}${o.how === 'commit' ? '' : ` (a commit with the same ${o.how})`} and its gate is ${(o.gate ?? gateState(o.r, policy)).state}: continue it, or start a new one with supersedes`, { runs: same.slice(0, 10).map((o2) => o2.id) }); }
   return null;
 }
 /**
@@ -154,7 +170,7 @@ function moveChecks(ctx, scan, policy, run, commit, by, { remedies = true, f: kn
   const self = byIdOf(scan).get(run);
   if (self?.r) { const pr = moveProblems(by, self.r); if (pr.length) throw new StudioError('E_PERMISSION', `${run} does not move to ${short(commit)}: ${pr.map((p) => p.detail).join('; ')}`, { problems: pr }); }
   const { runs: others, facts, f } = unfinishedOf(repo, scan, policy, commit, { exclude: run, facts: known });
-  if (others.length) { const o = others[0]; throw new StudioError(o.error ? 'E_CHECK_FAILED' : 'E_SCHEMA', `${commit.slice(0, 8)} is under review in run ${o.id}${o.how === 'commit' ? '' : ` (a commit with the same ${o.how})`}${o.error ? `, whose record cannot be read (${o.error.message})` : `, whose gate is ${gateState(o.r, policy).state}`}: a commit has one unfinished run — continue that one, or supersede it`, { runs: others.slice(0, 10).map((y) => y.id) }); }
+  if (others.length) { const o = others[0]; throw new StudioError(o.error ? 'E_CHECK_FAILED' : 'E_SCHEMA', `${commit.slice(0, 8)} is under review in run ${o.id}${o.how === 'commit' ? '' : ` (a commit with the same ${o.how})`}${o.error ? `, whose record cannot be read (${o.error.message})` : `, whose gate is ${(o.gate ?? gateState(o.r, policy)).state}`}: a commit has one unfinished run — continue that one, or supersede it`, { runs: others.slice(0, 10).map((y) => y.id) }); }
   const held = heldAncestor(repo, scan, policy, commit, { exclude: [run], facts: f });
   if (held) throw heldRefusal(held, commit, `${run} does not move to ${short(commit)}`, remedies ? remediesFor(ctx, scan, policy, held, commit, by, f) : []);
   return { facts, f };
@@ -189,7 +205,7 @@ function remediesFor(ctx, scan, policy, h, commit, caller, f) {
   // wait: the line's run is unfinished on a build the commit descends from, and once it passes there nothing of that line
   // is held in the commit's ancestry any more (checked by the same rule with that build counted as passed: delta-6 Q-6)
   const cur = y.r.change.build.commit;
-  if (y.r.integrity === 'journal' && gateState(y.r, policy).state !== 'pass' && f.ancestry(commit).graph.has(cur)
+  if (y.r.integrity === 'journal' && judgeLines(scan, policy).gate(y.id).state !== 'pass' && f.ancestry(commit).graph.has(cur)
     && accepted(() => { if (heldAncestor(repo, scan, policy, commit, { facts: f, assume: { line: y.id, passes: [cur] }, line: y.id })) throw new Error('held after the pass'); })) out.push({ remedy: 'wait', run: y.id, author: y.r.author?.id ?? null });
   return out;
 }
@@ -453,6 +469,7 @@ export function register(reg) {
     }, { allowSuperseded: true });
     // what a late review found reaches the line's run, whose gate would hold it had no supersede happened (delta-7 S-1)
     if (late?.ids.length) out.carried_to = carryLate(home, late.from, late.ids);
+    out.gate = gateNow(home, policy, inp.run, out.gate);
     return out;
   });
 
@@ -532,6 +549,7 @@ export function register(reg) {
       return { defect: d, gate: gateState(r, loadPolicy()), ...(successor ? { superseded_by: r.superseded_by, line: line.id } : {}) };
     }, { allowSuperseded: true });
     if (late) out.carried_to = carryLate(home, late.from, late.ids);
+    out.gate = gateNow(home, loadPolicy(), inp.run, out.gate);
     return out;
   });
 
@@ -539,7 +557,13 @@ export function register(reg) {
     side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ run: RUN }, ['run']),
     output: { type: 'object', required: ['gate'], properties: { gate: { type: 'object' }, run: { type: 'string' } } },
     examples: [{ input: { run: 'team-20261216t000000-abcdef' }, cli: 'gstudio team.gate --run <run>' }],
-  }, (inp, ctx) => view(readRun(homeOf(ctx), inp.run), loadPolicy()));
+  }, (inp, ctx) => {
+    // the run as its line knows it (delta-8 T-1): read with every run of the home
+    const home = homeOf(ctx); const policy = loadPolicy(); const scan = scanRuns(home); const x = scan.find((y) => y.id === inp.run);
+    if (!x) return view(readRun(home, inp.run), policy);   // no such run: readRun says so
+    if (x.error) throw x.error;
+    return view(x.r, policy, judgeLines(scan, policy));
+  });
 
   reg.register({ ...common, id: 'team.escalate', version: '1.0.0', stateful: true, summary: 'Record an escalation decision on a run (the role\'s escalates_to, never the author): grant a role one more attempt, reject or uphold a disputed defect',
     side_effect: 'control', timeout_ms: 10000, idempotent: false, errors: [...common.errors, 'E_PERMISSION'],
@@ -551,7 +575,7 @@ export function register(reg) {
     if (inp.as_role !== role.escalates_to && inp.as_role !== 'owner') throw new StudioError('E_PERMISSION', `${inp.role} escalates to ${role.escalates_to}, not ${inp.as_role}`);
     if (inp.as_role === 'owner' && inp.by.kind !== 'human') throw new StudioError('E_PERMISSION', 'the owner is a person: an agent decides as the role\'s escalates_to, not as the owner (delta NEW-10)');
     const others = othersFor(ctx, inp.run, inp.by);
-    return updateRun(homeOf(ctx), inp.run, (r) => {
+    const out = updateRun(homeOf(ctx), inp.run, (r) => {
       if (isAuthorOf(inp.by, r, others(r))) throw new StudioError('E_PERMISSION', 'the author cannot decide an escalation of its own change (a developer cannot approve its own gate)');
       if (!r.roles.some((x) => x.role === inp.role)) throw new StudioError('E_SCHEMA', `role ${inp.role} was not selected for run ${r.id}`);
       // a decision that could never take effect is refused, not recorded (delta-3 R-10)
@@ -566,20 +590,23 @@ export function register(reg) {
       r.escalations.push(e);
       return { escalation: e, gate: gateState(r, loadPolicy()) };
     });
+    out.gate = gateNow(homeOf(ctx), loadPolicy(), inp.run, out.gate);
+    return out;
   });
 
   reg.register({ ...common, id: 'team.runs', version: '1.0.0', stateful: false, summary: 'The team runs in the Studio home: each with its commit, gate, the build it passed on and whether a later run superseded it; of a commit, the state of that build in each run',
     side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ commit: { type: 'string', minLength: 4, maxLength: 64 } }),
-    output: { type: 'object', required: ['runs'], properties: { runs: { type: 'array', items: { type: 'object' } } } },
+    output: { type: 'object', required: ['runs'], properties: { runs: { type: 'array', items: { type: 'object' } }, state: { enum: ['pass', 'fail', 'unmet'], description: 'of a commit: its state over every row (fail, else unmet, else pass)' } } },
     examples: [{ input: {}, cli: 'gstudio team.runs' }],
   }, (inp, ctx) => {
     const home = homeOf(ctx); const policy = loadPolicy(); const want = inp.commit ? commitOf(ctx, inp.commit) : null;
-    const scan = scanRuns(home); const byId = byIdOf(scan);
+    const scan = scanRuns(home); const byId = byIdOf(scan); const J = judgeLines(scan, policy);
     const blocking = new Set((policy.severities ?? []).filter((x) => x.blocks_gate).map((x) => x.id));
+    // every gate, pass and withdrawal as the run's line knows it (store.judgeLines, delta-8 T-1)
     const row = (x) => {
       if (x.error) return { run: x.id, error: x.error.message, commits: x.commits };
-      const g = gateState(x.r, policy).state; const succ = successorIn(byId, x); const W = withdrawnOf(x.r, policy);
-      return { run: x.id, task: x.r.task?.title ?? null, commit: x.r.change.build.commit, builds: x.r.builds.map((b) => b.commit), gate: g, passed_on: g === 'pass' ? x.r.change.build.commit : null, passed_builds: passesOf(x.r, policy),
+      const g = J.gate(x.id).state; const succ = successorIn(byId, x); const W = J.withdrawn(x.id);
+      return { run: x.id, task: x.r.task?.title ?? null, commit: x.r.change.build.commit, builds: x.r.builds.map((b) => b.commit), gate: g, passed_on: g === 'pass' ? x.r.change.build.commit : null, passed_builds: J.passed(x.id),
         ...(W.size ? { withdrawn_passes: [...W.keys()] } : {}),
         superseded_by: succ ? succ.id : null, ...(x.r.superseded_by && !succ ? { superseded_mark: x.r.superseded_by } : {}), supersedes: x.r.supersedes ?? null, integrity: x.r.integrity };
     };
@@ -612,10 +639,17 @@ export function register(reg) {
       if (curRank !== null && curRank <= 1) best = { rank: curRank, build: cur };   // the current build itself, or an amend of it: the run's gate is its gate
       const base = row(x); const current = best.build === cur; const copy = best.rank >= 2;
       const failed = (x.r.reviews ?? []).some((v) => v.commit === best.build && v.verdict === 'fail') || (x.r.defects ?? []).some((d) => d.found_on === best.build && blocking.has(d.severity)) || (current && base.gate === 'fail');
-      const withdrawn = withdrawnOf(x.r, policy).get(best.build) ?? null;
-      const gate = copy ? (failed || withdrawn?.some((w) => w.fail) ? 'fail' : 'unmet') : current ? base.gate : withdrawn ? (withdrawn.some((w) => w.fail) ? 'fail' : 'unmet') : base.passed_builds.includes(best.build) ? 'pass' : failed ? 'fail' : 'unmet';
+      const withdrawn = J.withdrawn(x.id).get(best.build) ?? null;
+      // the build's own state is its line's (delta-8 T-1): one build, one state in a line, whichever of its runs is asked
+      const line = J.state(x.id, best.build);
+      const gate = copy ? (failed || withdrawn?.some((w) => w.fail) || line === 'fail' ? 'fail' : 'unmet') : line ?? (current ? base.gate : withdrawn ? (withdrawn.some((w) => w.fail) ? 'fail' : 'unmet') : base.passed_builds.includes(best.build) ? 'pass' : failed ? 'fail' : 'unmet');
       out.push({ ...base, matched_by: HOW[best.rank], matched_build: best.build, build: copy ? 'copy' : current ? 'current' : 'earlier', ...(copy ? { copy_of: current ? 'current' : 'earlier' } : {}), ...(withdrawn ? { withdrawn: withdrawn.map((w) => w.detail) } : {}), run_gate: base.gate, gate });
     }
-    return { runs: out };
+    // the commit's state over every row (delta-8 T-1): `fail` when any row fails; else `unmet` when a row that is the
+    // build itself or an amend is not a pass, or a run that may review it cannot be read; else `pass` when such a row
+    // passes; else `unmet`. A copy's `unmet` says only that nobody reviewed the copy.
+    const own = out.filter((x) => !x.build || x.build !== 'copy');
+    const state = out.some((x) => x.gate === 'fail') ? 'fail' : own.some((x) => x.error || x.gate !== 'pass') ? 'unmet' : own.some((x) => x.gate === 'pass') ? 'pass' : 'unmet';
+    return { runs: out, state };
   });
 }

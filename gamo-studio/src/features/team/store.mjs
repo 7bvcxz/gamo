@@ -18,7 +18,7 @@ import { spawnSync } from 'node:child_process';
 import { StudioError } from '../../core/errors.mjs';
 import { withLock } from '../../core/snapshots.mjs';
 import { canonicalJSON } from '../../core/canonical.mjs';
-import { gateState, passVoid, authorsOf, identityOf, sameIdentity } from '../../core/team.mjs';
+import { gateState, passVoid, authorsOf, identityOf, sameIdentity, resolution, voidAct } from '../../core/team.mjs';
 
 const RUN_ID = /^team-[0-9]{8}t[0-9]{6}-[0-9a-f]{6}$/;
 export const runsDir = (home) => path.join(home, 'team', 'runs');
@@ -254,7 +254,7 @@ export function lastOf(byId, x) {
  * superseded only by a successor that really did it (successorIn): a start that died after marking it left none, and a
  * file at that name nobody journaled is none either (delta-4 N-3).
  */
-export const isUnfinished = (x, policy, byId) => !!x.error || (!successorIn(byId, x) && gateState(x.r, policy).state !== 'pass');
+export const isUnfinished = (x, policy, byId, J = null) => !!x.error || (!successorIn(byId, x) && (J?.gate(x.id) ?? gateState(x.r, policy)).state !== 'pass');
 
 // ---- what a commit is: its tree, the files it changes, its patch --------------------------------------------------
 
@@ -382,7 +382,7 @@ export function basesOf(r) {
  * commit's own facts and the fact source, for the caller to reuse.
  */
 export function unfinishedOf(repo, scan, policy, commit, { exclude = null, facts = null } = {}) {
-  const byId = byIdOf(scan); const open = scan.filter((x) => x.id !== exclude && x.commits && isUnfinished(x, policy, byId));
+  const byId = byIdOf(scan); const J = judgeLines(scan, policy); const open = scan.filter((x) => x.id !== exclude && x.commits && isUnfinished(x, policy, byId, J));
   const f = facts ?? factsOf(repo, knownFacts(scan)); const all = open.flatMap((x) => x.commits);
   f.trees([commit, ...all]); f.patches([commit]); const same = f.samePatch([commit], all);
   const me = { tree: f.tree(commit), parent_tree: f.parentTree(commit), patch: f.patch(commit) }; const out = [];
@@ -393,7 +393,7 @@ export function unfinishedOf(repo, scan, policy, commit, { exclude = null, facts
       if (f.sameCode(commit, c, x.r ? bases.get(c) : undefined)) how ??= 'tree';   // an amend, or c's snapshot elsewhere — never an old state c recreated (delta-5 P-2, delta-6 Q-4)
       if (same.has(c)) how ??= 'patch';
     }
-    if (how) out.push({ ...x, how });
+    if (how) out.push({ ...x, how, gate: x.error ? null : J.gate(x.id) });
   }
   return { runs: out, facts: me, f };
 }
@@ -431,6 +431,112 @@ export function withdrawnOf(r, policy) {
   return m;
 }
 
+// ---- what a line knows about each of its builds (delta-8 T-1) -------------------------------------------------------
+
+/** A build's class: the commit and its amends (the same tree on the same parent tree), by the facts journaled records hold. A commit whose facts no record holds is a class of its own. */
+const classOf = (facts, c) => { const k = facts.get(c); return k?.tree && 'parent_tree' in k ? `t ${k.tree} ${k.parent_tree ?? '-'}` : `c ${c}`; };
+const defectOrigin = (d, run) => d?.origin ?? `${d?.carried_from ?? run}/${d?.carried_id ?? d?.id}`;
+const atOf = (e) => (typeof e?.at === 'string' ? e.at : '');
+const judged = new WeakMap();
+/**
+ * The one answer to "is this build passed?" (delta-8 T-1). Each run judges its own builds (passesOf: its gate on the
+ * current build, a `passed` mark the record has not withdrawn: passVoid); a line — a run and every run that really
+ * superseded it — then reads ALL its runs' records about each build, where a build is the commit and every amend of it
+ * (the same tree on the same parent tree): a re-review of the same commit or of an amend by supersede, a late review on a
+ * superseded run, a defect a later run found. A pass any run of the line recorded on a build stands only while the line
+ * holds no contradiction about that build:
+ * - `review`: an independent role's LAST review of that build across the line's runs (by time; one run's reviews in its
+ *   own order; on a tie the one that is not a pass) is not a pass, or is a pass that no longer counts on its run
+ *   (voidAct: the record has since learned its reviewer built the change);
+ * - `defect`: a blocking defect found on that build — its latest copy across the line (a supersede or a late carry copies
+ *   a defect; the copy with the latest history entry is its state) — that is neither rejected (by an act that still
+ *   counts) nor verified on that build without a later reopen naming it or no build;
+ * - `reopened`: a blocking defect verified on that build and then reopened naming it or no build (a verification any
+ *   pass on it relied on).
+ * So the latest word about a build in the line decides: a later failure withdraws every earlier pass of it, whichever
+ * run recorded either; a later pass (a role's review after the failure, the defect verified there) restores it. Lines
+ * are judged apart: another line's records hold a build through that line's own holds (holdsOf), and a pass of one line
+ * never covers another's (a contradiction across lines would hold both lines' builds against each other: neither could
+ * move onto its fix). Memoised per scan.
+ */
+export function judgeLines(scan, policy) {
+  const memo = judged.get(scan); if (memo?.policy === policy) return memo.J;
+  const byId = byIdOf(scan); const facts = knownFacts(scan); const cls = (c) => classOf(facts, c);
+  const blocking = new Set((policy?.severities ?? []).filter((s) => s.blocks_gate).map((s) => s.id));
+  const lineOf = new Map(); const members = new Map();
+  for (const x of scan) if (!x.error) { const y = lastOf(byId, x).id; lineOf.set(x.id, y); if (!members.has(y)) members.set(y, []); members.get(y).push(x); }
+  const contra = new Map(); const passes = new Map(); const passed = new Map();
+  for (const [line, xs] of members) {
+    const C = new Map(); const add = (k, w) => { if (!C.has(k)) C.set(k, []); C.get(k).push(w); };
+    // the line's last review of each build, per independent role
+    const last = new Map();
+    for (const x of xs) {
+      const indep = new Set((x.r.roles ?? []).filter((y) => y?.independent).map((y) => y.role));
+      (x.r.reviews ?? []).forEach((v, i) => {
+        if (!indep.has(v?.role) || typeof v.commit !== 'string') return;
+        const key = `${cls(v.commit)}\0${v.role}`; const cur = last.get(key);
+        const later = !cur || (cur.x === x ? i > cur.i : atOf(v) > atOf(cur.v) || (atOf(v) === atOf(cur.v) && v.verdict !== 'pass'));
+        if (later) last.set(key, { v, x, i });
+      });
+    }
+    for (const [key, { v, x }] of last) {
+      const k = key.slice(0, key.indexOf('\0'));
+      if (v.verdict !== 'pass') add(k, { code: 'review', fail: v.verdict !== 'blocked', run: x.id, detail: `${v.role}'s last review of ${String(v.commit).slice(0, 8)} in this line is ${v.verdict} (${x.id})` });
+      else if (voidAct(x.r, v.reviewer, v.commit)) add(k, { code: 'review', fail: false, run: x.id, detail: `${v.role}'s last review of ${String(v.commit).slice(0, 8)} in this line is a pass by ${identityOf(v.reviewer)?.id ?? '?'} that no longer counts (${x.id}: it built a commit of that change)` });
+    }
+    // each blocking defect by its origin: the copy with the latest history entry is its state
+    const copies = new Map();
+    for (const x of xs) for (const d of x.r.defects ?? []) {
+      if (!blocking.has(d?.severity)) continue;
+      const o = defectOrigin(d, x.id); const t = atOf((Array.isArray(d.history) ? d.history : []).at(-1)); const cur = copies.get(o);
+      const open = d.status !== 'verified' && d.status !== 'rejected';
+      if (!cur || t > cur.t || (t === cur.t && open && !cur.open)) copies.set(o, { d, x, t, open });
+    }
+    for (const { d, x } of copies.values()) {
+      const h = Array.isArray(d.history) ? d.history : [];
+      if (d.status === 'rejected' && resolution(x.r, d) === true) continue;
+      const verified = new Map();   // class -> index of its last verification that still counts
+      h.forEach((e, i) => { if (e?.status === 'verified' && typeof e.commit === 'string' && !voidAct(x.r, e.by, e.commit)) verified.set(cls(e.commit), i); });
+      const reopenedAfter = (k, i) => h.slice(i + 1).some((e) => e?.status === 'reopened' && (e.commit == null || (typeof e.commit === 'string' && cls(e.commit) === k)));
+      const found = typeof d.found_on === 'string' ? cls(d.found_on) : null;
+      if (found && (!verified.has(found) || reopenedAfter(found, verified.get(found)))) add(found, { code: 'defect', fail: true, run: x.id, detail: `blocking defect ${d.id} (${d.severity}) found on ${String(d.found_on).slice(0, 8)} is ${d.status} (${x.id}), not verified on that build` });
+      for (const [k, i] of verified) if (k !== found && reopenedAfter(k, i)) add(k, { code: 'reopened', fail: true, run: x.id, detail: `blocking defect ${d.id} (${d.severity}) was verified on ${String(h[i].commit).slice(0, 8)} and then reopened (${x.id})` });
+    }
+    contra.set(line, C);
+    const P = []; for (const x of xs) for (const c of passesOf(x.r, policy)) if (!P.includes(c) && !C.has(cls(c))) P.push(c);
+    passes.set(line, P); passed.set(line, new Set(P.map(cls)));
+  }
+  const contraOf = (id, c) => (typeof c === 'string' ? contra.get(lineOf.get(id))?.get(cls(c)) ?? [] : []);
+  const J = {
+    /** The line a readable run belongs to (its last run's id), or undefined. */
+    lineOf: (id) => lineOf.get(id),
+    /** The builds a line passed on and still passes on: its runs' passes the line has not contradicted. */
+    passes: (line) => passes.get(line) ?? [],
+    /** What the line holds against a build (its class), each { code, fail, run, detail }: [] when nothing. */
+    contradictions: contraOf,
+    /** The builds a run passed on (passesOf) that still stand in its line. */
+    passed: (id) => { const x = byId.get(id); return x?.r ? passesOf(x.r, policy).filter((c) => !contraOf(id, c).length) : []; },
+    /** The passes a run recorded that no longer stand, commit -> reasons: withdrawn on its own record (withdrawnOf), or by its line (any build, the current one too). */
+    withdrawn: (id) => {
+      const x = byId.get(id); if (!x?.r) return new Map();
+      const m = withdrawnOf(x.r, policy);
+      for (const c of passesOf(x.r, policy)) { const w = contraOf(id, c); if (w.length) m.set(c, [...(m.get(c) ?? []), ...w]); }
+      return m;
+    },
+    /** A run's gate as its line knows it: its own gate, except that a pass the line has since contradicted about its current build is not a pass (never the other way). */
+    gate: (id) => {
+      const x = byId.get(id); if (!x?.r) return null;
+      const own = gateState(x.r, policy); if (own.state !== 'pass') return own;
+      const c = x.r.change?.build?.commit; const w = contraOf(id, c); if (!w.length) return own;
+      return { state: w.some((z) => z.fail) ? 'fail' : 'unmet', why: [`its own reviews pass ${String(c).slice(0, 8)}, but its line has since recorded otherwise about that build (delta-8 T-1): ${w.map((z) => z.detail).join('; ')}`], own: own.state };
+    },
+    /** A build's state in a run's line: `fail` or `unmet` when the line holds a contradiction about it, `pass` when the line passed on it (or an amend) and holds none, else null (the line has not judged it). */
+    state: (id, c) => { const w = contraOf(id, c); if (w.length) return w.some((z) => z.fail) ? 'fail' : 'unmet'; const line = lineOf.get(id); return line && typeof c === 'string' && passed.get(line)?.has(cls(c)) ? 'pass' : null; },
+  };
+  judged.set(scan, { policy, J });
+  return J;
+}
+
 /**
  * The builds each run holds open (delta-4 N-1, delta-5 P-2). A run's line is the run and each run that really superseded
  * it. A pass vouches for the build it passed on, not for the builds before it: every build of every run is held, except
@@ -441,15 +547,16 @@ export function withdrawnOf(r, policy) {
  * line passed), `superseded`, `unreadable`; `passes`, the builds its line passed on; and `passed_on`, the last of them.
  */
 export function holdsOf(scan, policy, exclude = new Set(), assume = null) {
-  const byId = byIdOf(scan); const out = []; const passes = new Map();
-  for (const x of scan) if (!x.error) { const y = lastOf(byId, x).id; const p = passes.get(y) ?? []; for (const c of passesOf(x.r, policy)) if (!p.includes(c)) p.push(c); passes.set(y, p); }
+  const byId = byIdOf(scan); const out = []; const passes = new Map(); const J = judgeLines(scan, policy);
+  // what each line passed on and still passes on: its runs' passes, less what the line has since contradicted (delta-8 T-1)
+  for (const x of scan) if (!x.error) { const y = lastOf(byId, x).id; if (!passes.has(y)) passes.set(y, [...J.passes(y)]); }
   // a remedy's check (commands remediesFor, delta-6 Q-6): what would still be held if that line passed on its current build
   if (assume) passes.set(assume.line, [...(passes.get(assume.line) ?? []), ...assume.passes]);
   for (const x of scan) {
     if (exclude.has(x.id)) continue;
     if (x.error) { for (const c of x.commits ?? []) out.push({ commit: c, run: x.id, line: null, kind: 'unreadable', passes: [], passed_on: null }); continue; }
     const y = lastOf(byId, x); if (exclude.has(y.id)) continue;
-    const r = x.r; const journaled = r.integrity === 'journal'; const P = passes.get(y.id) ?? []; const bases = basesOf(r); const W = withdrawnOf(r, policy);
+    const r = x.r; const journaled = r.integrity === 'journal'; const P = passes.get(y.id) ?? []; const bases = basesOf(r); const W = J.withdrawn(x.id);
     const builds = (r.builds ?? []).map((b) => b?.commit).filter((c) => typeof c === 'string');
     let checked = 0;
     if (journaled && r.trivial) checked = builds.length;
@@ -457,8 +564,9 @@ export function holdsOf(scan, policy, exclude = new Set(), assume = null) {
     const held = new Set(builds.slice(checked)); if (!(journaled && r.trivial)) held.add(r.change.build.commit);
     for (const c of held) {
       if (P.includes(c)) continue;
-      // a withdrawn pass says so also on a superseded run: late evidence lands there (delta-7 S-1)
-      const kind = W.has(c) ? 'withdrawn' : x !== y ? 'superseded' : P.length && c !== r.change.build.commit ? 'earlier' : 'unfinished';
+      // a withdrawn pass says so also on a superseded run: late evidence lands there (delta-7 S-1); the line's run is
+      // unfinished on its current build, whatever withdrew its pass there (delta-8 T-1)
+      const kind = x === y && c === r.change.build.commit ? 'unfinished' : W.has(c) ? 'withdrawn' : x !== y ? 'superseded' : P.length ? 'earlier' : 'unfinished';
       out.push({ commit: c, run: x.id, line: y.id, kind, passes: P, passed_on: P.at(-1) ?? null, base: bases.get(c), ...(W.has(c) ? { withdrawn: W.get(c).map((w) => w.detail) } : {}) });
     }
   }
