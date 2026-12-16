@@ -254,6 +254,14 @@ test('T-TEAM-BASE-EXEMPT (delta-6 Q-4): a commit inside a reviewed change with t
   const t = scratch(); const TB = t.commit({ 'src/a.gd': 'v1\n' }, 'B'); t.g('checkout', '-q', '-b', 'f'); const TF = t.commit({ 'src/a.gd': 'v2\n' }, 'F');
   t.g('revert', '--no-edit', TF); const TV = t.g('rev-parse', 'HEAD'); await failing(t, TV, { change: { base: TB } });
   t.g('checkout', '-q', '-b', 'side', TB); ok(await start(t, t.commit({ 'src/s.gd': 's\n' }, 'S on B'))); assert.ok(TF);
+  // a run moved onto a backport copy is measured from the copy's parent (builds[].base): reverted there to the release's
+  // own base, it holds nothing on a hotfix branch of that release — the base there is B0, not the change's first base
+  const u = scratch(); u.commit({ 'src/a.gd': 'a = 1\n', 'src/b.gd': 'b = 1\n' }, 'R0'); u.g('checkout', '-q', '-b', 'release'); const UB0 = u.commit({ 'src/c.gd': 'release only\n' }, 'B0: the release');
+  u.g('checkout', '-q', 'main'); u.commit({ 'src/b.gd': 'b = 2\n' }, 'B'); const UF = u.commit({ 'src/a.gd': 'a = 2  # the bug\n' }, 'F'); const UR = await failing(u, UF);
+  u.g('checkout', '-q', 'release'); u.g('cherry-pick', UF); ok(await u.call('team.build.update', { run: UR, commit: u.g('rev-parse', 'HEAD'), by: author }));
+  u.g('revert', '--no-edit', 'HEAD'); const UV = u.g('rev-parse', 'HEAD'); assert.equal(u.g('rev-parse', `${UV}^{tree}`), u.g('rev-parse', `${UB0}^{tree}`));
+  ok(await u.call('team.build.update', { run: UR, commit: UV, by: author }));
+  u.g('checkout', '-q', '-b', 'hotfix', UB0); ok(await start(u, u.commit({ 'src/d.gd': 'd\n' }, 'H on B0')));
 });
 
 test('T-TEAM-RUNS-TREE (delta-6 Q-5): team.runs {commit} gives a build\'s gate only to that build or an amend of it — the same tree on another parent is another diff, a copy: unmet, never pass', async () => {
@@ -298,7 +306,7 @@ test('T-TEAM-WAIT-CHECKED (delta-6 Q-6): `wait` is named only when the line pass
   assert.deepEqual(await everyRemedyAccepted(setup, 'E6'), ['build_on']);
 });
 
-test('T-TEAM-PINS6 (the delta-5 re-review\'s surviving mutations Z01, Z04, Z06, Z07, Z08, Z10, Z11)', async () => {
+test('T-TEAM-PINS6 (the delta-5 re-review\'s surviving mutations Z01, Z04, Z06, Z07, Z08, Z10, Z11; and D6-M19)', async () => {
   // Z04: a reviewed tree recreated on a new parent does not inherit its cover — the cover is the passing build or an amend of it
   const a = scratch(); const AB = a.commit({ 'src/a.gd': 'a = 1\n', 'src/b.gd': 'b = 1\n', 'src/c.gd': 'c = 1\n' }, 'B');
   const AF = a.commit({ 'src/a.gd': 'a = 2  # the bug\n' }, 'F'); const AR = await failing(a, AF);
@@ -351,4 +359,10 @@ test('T-TEAM-PINS6 (the delta-5 re-review\'s surviving mutations Z01, Z04, Z06, 
   g.g('checkout', '-q', '-b', 'other', GB); g.commit({ 'notes/x.md': 'x\n' }, 'B2');
   g.g('reset', '-q', '--hard', g.g('commit-tree', g.g('rev-parse', `${GF}^{tree}`), '-p', 'HEAD', '-m', 'F\'s tree on B2'));
   assert.match((await start(g, g.g('rev-parse', 'HEAD'))).error.message, new RegExp(`${GR} already reviews .*same tree`), 'Z11');
+  // D6-M19: an unverified record lends no authorship either — a legacy record that names a reviewer as the author of the
+  // run's own build does not make that reviewer a builder of it
+  const h = scratch(); h.commit({ 'src/a.gd': 'v1\n' }); const HX = h.commit({ 'src/a.gd': 'v2\n' }, 'X'); const HR = ok(await start(h, HX)).run;
+  const L3 = 'team-20000101t000003-abcdef';
+  fs.writeFileSync(h.file(L3), JSON.stringify({ ...legacy, id: L3, author: as('functional-qa'), change: { commit: HX, build: { commit: HX } }, builds: [{ commit: HX }] }));
+  ok(await review(h, HR, 'functional-qa', HX, 'pass'));
 });
