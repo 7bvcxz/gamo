@@ -131,6 +131,8 @@ export function register(reg) {
     if (c.game_clock !== null && c.game_clock_at_attach !== undefined && BigInt(c.game_clock) - BigInt(c.game_clock_at_attach) !== BigInt(c.tick) && mode !== 'realtime')
       fail.push(`the game's clock moved ${BigInt(c.game_clock) - BigInt(c.game_clock_at_attach)} ticks for ${c.tick} scheduled ticks`);
     if (c.reattach_jumps > 0) fail.push(`${c.reattach_jumps} re-attaches found the game's clock elsewhere`);
+    // a pointer gesture into input the game decides by wall time (Step 28 part 2, Corn's wall guards): the run's outcome depends on the speed
+    if (mode !== 'realtime' && (c.wall_guarded_inputs ?? 0) > 0) fail.push(`${c.wall_guarded_inputs} gestures went to input the game decides by wall time (${c.wall_guarded_last?.why ?? ''}): the outcome depends on the speed`);
     const verdict = reasons.length ? 'NOT-MEASURED' : fail.length ? 'FAIL' : 'PASS';
     // presentation is evidence of its own: a frame is by construction only under its conditions (PRESENTATION.md §5)
     const presentation = c.presentation ? { exact: c.presentation.exact, reasons: c.presentation.reasons } : null;

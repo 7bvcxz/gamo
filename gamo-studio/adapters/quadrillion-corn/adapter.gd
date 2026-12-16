@@ -332,6 +332,22 @@ func entity(id: String) -> Dictionary:
 					return {"kind": "robot", "role": String(b["role"]), "area": String(b["area"]), "x": snappedf(b["pos"].x, 0.0001), "y": snappedf(b["pos"].y, 0.0001), "state": String(b.get("st", ""))}
 	return {}
 
+## ---- Wall-guarded input (Step 28 part 2) -------------------------------------------------------------------------------
+## Two of Corn's input paths are decided by wall time on purpose (TIME_DOMAINS wall-guard: a person must be able to read and
+## confirm at any speed; production unchanged): Hud.handle ignores mouse events for 750 ms of wall time after any touch (a
+## browser synthesises a mouse event after each touch), and the reset confirmation's Reset button takes no press for 450 ms of
+## wall time after it opens. Under Studio's clock the wall time between two ticks depends on the speed, so a gesture into
+## either path could replay differently at 1x and 20x. The runner asks this for every pointer gesture it delivers under
+## Studio's clock and counts the ones named (wall_guarded_inputs; the verdict fails): Studio's Corn replays use one pointer
+## kind, the movement keys for walking, the game's own handlers (action commands) for cards, and the reset fixture for a reset.
+func wall_guarded_input(e: Dictionary) -> String:
+	var k := String(e.get("kind", ""))
+	if k == "mouse" and int(game.hud.last_touch_msec) > -100000:
+		return "a mouse event in a session that has had a touch: Corn ignores mouse events for 750 ms of wall time after a touch (Hud.handle)"
+	if bool(e.get("pressed", false)) and (k == "mouse" or k == "touch") and bool(game.hud.confirm_open):
+		return "a press into the reset confirmation, whose Reset button takes no press for 450 ms of wall time after it opens (Hud._press)"
+	return ""
+
 ## ---- Checkpoints (Step 28 part 2; architecture/SNAPSHOTS.md, PILOT_CORN.md §9) -------------------------------------
 ## A Corn checkpoint is the game's own save file (SaveStore.encode: what a save holds, in the game's format) plus every other
 ## script variable of the simulation, exactly (var_to_bytes, base64): the Sim, its Robots, its Frontier and its World, and

@@ -98,6 +98,9 @@ var _rebase_on_reattach := ""        # a fixture asked the engine to reload the 
 var _realtime_mismatches := 0        # mismatches counted while the game's own driver ran: never clock evidence (§10.5, part-1 review F5)
 var _rt_mismatch_base := 0           # _mismatches when the current realtime segment began
 var _pres_binding := "exact"         # the adapter's declared presentation binding (capabilities): tolerance is reported (part-1 review F7)
+var _wall_guarded := 0               # pointer gestures delivered under Studio's clock into game input the game decides by wall time
+var _wall_guarded_last: Dictionary = {}
+var _wall_guarded_seqs: Dictionary = {}   # counted once per input (an un-commit re-applies it)
 var _pres_binding_reason := ""
 var _seg_run_us := 0                 # running wall time since the anchor (effective_speed: the segment)
 var _run_total_us := 0               # running wall time, cumulative (the window samples it, not the wall clock)
@@ -1289,7 +1292,8 @@ func _clock_view() -> Dictionary:
 		"held": {"reasons": _held_reasons, "frames": _held_frames_total, "ticks_while_held": _ticks_while_held},
 		"debt_ticks": str(_debt), "debt_rebased_ticks_total": str(_debt_rebased_total), "effective_speed": snappedf(eff, 0.001),
 		"clock_mismatches": _mismatches, "hidden_ticks": _hidden_ticks, "reattach_jumps": _reattach_jumps, "game_clock_at_attach": str(_game_clock0),
-		"rebases": _rebases, "rebase_last": _rebase_last if not _rebase_last.is_empty() else null, "realtime_mismatches": _realtime_mismatches, "uncommitted": _uncommitted, "late_inputs": _late_inputs,
+		"rebases": _rebases, "rebase_last": _rebase_last if not _rebase_last.is_empty() else null, "realtime_mismatches": _realtime_mismatches,
+		"wall_guarded_inputs": _wall_guarded, "wall_guarded_last": _wall_guarded_last if not _wall_guarded_last.is_empty() else null, "uncommitted": _uncommitted, "late_inputs": _late_inputs,
 		"overrun": {"policy": _overrun, "debt_bound_ticks": _bound(), "bound_set": _debt_bound > 0, "degraded": _degraded, "tripped_at_tick": str(_overrun_tripped) if _overrun_tripped >= 0 else null, "load_us": _load_us},
 		"audio": {"policy": _audio_policy, "master_muted": _audio_muted, "bus_muted": AudioServer.is_bus_mute(0), "bus_volume_db": snappedf(AudioServer.get_bus_volume_db(0), 0.01),
 			"game_volume_db": snappedf(_audio_game_db if _audio_muted else AudioServer.get_bus_volume_db(0), 0.01), "game_changes_while_silenced": _audio_game_changes, "audible_unpaced_ticks": _audible_unpaced},
@@ -1351,6 +1355,16 @@ func _apply_inputs(tick: int, held := false) -> void:
 				# gesture level (Step 13): a keyboard, mouse or touch event through the game's own input handling
 				# (the input map turns a key into its action; a button takes the mouse; touch emulates the mouse);
 				# delivered with the pause lifted, so a GUI control takes it as in a running game (review H3)
+				if _mode != "realtime" and String(e["kind"]) in ["mouse", "touch"] and _adapter.has_method("wall_guarded_input"):
+					# a gesture the game itself decides by wall time (Corn: its synthetic-mouse guard, its reset confirmation's
+					# arming: TIME_DOMAINS wall-guard) has an outcome that depends on the speed. It is delivered as it would be,
+					# and counted and reported, never silent (Step 28 part 2): such a run is not speed-independent evidence
+					var why := String(_adapter.wall_guarded_input(e))
+					if why != "" and not _wall_guarded_seqs.has(int(e.get("seq", 0))):
+						_wall_guarded_seqs[int(e.get("seq", 0))] = true
+						_wall_guarded += 1
+						_wall_guarded_last = {"tick": str(tick), "kind": String(e["kind"]), "why": why}
+						_event("input_wall_guarded", _wall_guarded_last)
 				_gesture_deliver(_gesture_event(e, bool(e["pressed"])))
 				if not held:
 					_last_applied.append(e)

@@ -15,10 +15,12 @@ extends SceneTree
 ##   adapter (the fallback log keeps 64), in order, with no gap.
 ## The entities and talents set here are a test fixture in a throwaway copy, never a save.
 ##   CORN_ADAPTER=/abs/adapter.gd QC_NO_SAVE=1 XDG_DATA_HOME=<scratch> godot --headless --path <copy> --script /abs/adapter_selftest.gd
-## Prints `ok`/`FAIL` lines and `SELFTEST <passed>/<total> of 7`; exits with the number of failures. A script error ends a
-## function early, so a caller must also require all 7 checks and no SCRIPT ERROR line.
+## Step 28 part 2: the wall-guarded input paths are named for the runner (a mouse after a touch, a press into the reset
+## confirmation), and nothing else is.
+## Prints `ok`/`FAIL` lines and `SELFTEST <passed>/<total> of 8`; exits with the number of failures. A script error ends a
+## function early, so a caller must also require all 8 checks and no SCRIPT ERROR line.
 
-const EXPECTED := 7
+const EXPECTED := 8
 var main: Node
 var frame := 0
 var passed := 0
@@ -145,6 +147,18 @@ func _run() -> void:
 	var b: Dictionary = adapter.command("talent", {"id": "magnet"})
 	var c: Dictionary = adapter.command("talent", {"id": "no_such_talent"})
 	ok(bool(a["done"]) and bool(b["done"]) and not bool(c["done"]), "talent: overkill, then magnet, done; an unknown talent changes nothing and says so (done %s)" % str(c["done"]))
+
+	# ---- the wall-guarded input paths (Step 28 part 2): a mouse after a touch, a press into the reset confirmation
+	var tap := {"kind": "touch", "pressed": true}
+	var click := {"kind": "mouse", "pressed": true}
+	var w0 := [adapter.wall_guarded_input(tap), adapter.wall_guarded_input(click)]
+	main.hud.last_touch_msec = Time.get_ticks_msec()
+	var w1 := [adapter.wall_guarded_input(tap), adapter.wall_guarded_input(click)]
+	main.hud.last_touch_msec = -100000
+	main.hud.confirm_open = true
+	var w2 := [adapter.wall_guarded_input(tap), adapter.wall_guarded_input({"kind": "mouse", "pressed": false}), adapter.wall_guarded_input({"kind": "key", "pressed": true})]
+	main.hud.confirm_open = false
+	ok(w0[0] == "" and w0[1] == "" and w1[0] == "" and w1[1].contains("750 ms") and w2[0].contains("450 ms") and w2[1] == "" and w2[2] == "", "wall-guarded input: none at first; a mouse after a touch (%s); a press into the confirmation (%s); its release and a key are not" % [str(w1[1] != ""), str(w2[0] != "")])
 
 	# ---- the fallback tap (the game's telemetry log): its turnover between two reads is a gap; a new log (a reloaded scene)
 	# is not. A second adapter, told to use the log, on a second Main (the first one's sink stays the first adapter's)

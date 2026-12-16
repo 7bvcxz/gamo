@@ -14,7 +14,9 @@
 //    - F5: after the realtime segments the verdict is PASS (the relation re-based, their mismatches set apart);
 //    - F6: a save loaded idle and while the clock runs at 20x, and a reset: declared re-bases, no hidden tick, no jump, PASS;
 //    - F7: the verdict reports the adapter's declared tolerance (presentation exact false, adapter_tolerance).
-// Usage: GAMO_STUDIO_TEST_TMP=<dir> node gamo-studio/tools/acceptance/corn-clock-28.mjs <out dir> [--only 1,2,3,4,5]
+// 6. Part 2, the wall guards: under Studio's clock a mouse gesture after a touch (Corn's 750 ms synthetic-mouse guard) is
+//    delivered and counted (wall_guarded_inputs), and the verdict fails; one pointer kind alone is neither.
+// Usage: GAMO_STUDIO_TEST_TMP=<dir> node gamo-studio/tools/acceptance/corn-clock-28.mjs <out dir> [--only 1,2,3,4,5,6]
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -125,6 +127,23 @@ function section5() {
   check('F6: the verdict of a session with two loads and a reset is PASS (three declared re-bases, no hidden tick)', v2.ok && v2.result.verdict === 'PASS' && v2.result.rebases === 3, results.part2.reload_verdict);
   cli('session.stop', { session: sid2 });
 }
+function section6() {
+  const run = (name, gestures) => {
+    const s = cli('session.start', { project: GAME, runtime: 'native-headless', mode: 'step', include_dirty: false }); const sid = s.result?.session; started.push(sid);
+    if (!s.ok) return { error: s.error };
+    // a neutral spot of the field (no card, no stick): what matters is which input path the game takes, not what it hits
+    for (const [device, tick] of gestures) cli('input.gesture', { session: sid, device, x: 480, y: 200, tick: String(tick) });
+    const a = cli('time.advance', { session: sid, ticks: 60 }); const v = cli('session.verdict', { session: sid });
+    cli('session.stop', { session: sid });
+    return { name, advance: a.ok ? { tick: a.result.tick, game_clock: a.result.game_clock, wall_guarded: a.result.wall_guarded_inputs, last: a.result.wall_guarded_last } : a.error, verdict: v.result ? { verdict: v.result.verdict, reasons: v.result.reasons } : v.error };
+  };
+  const mixed = run('touch at 10, mouse at 40', [['touch', 10], ['mouse', 40]]);
+  const mouse = run('mouse at 10 and 40', [['mouse', 10], ['mouse', 40]]);
+  const touch = run('touch at 10 and 40', [['touch', 10], ['touch', 40]]);
+  results.wall_guard = { mixed, mouse, touch };
+  check('wall guards: a mouse gesture after a touch under Studio\'s clock is delivered and counted (Corn\'s 750 ms synthetic-mouse guard decides it by wall time), and the verdict fails with the reason', mixed.advance?.wall_guarded > 0 && /750 ms/.test(mixed.advance?.last?.why ?? '') && mixed.verdict?.verdict === 'FAIL' && mixed.verdict.reasons.some((r) => /wall time/.test(r)), mixed);
+  check('wall guards: one pointer kind alone (mouse only, touch only) reaches no wall-guarded path: nothing counted, verdict PASS', mouse.advance?.wall_guarded === 0 && touch.advance?.wall_guarded === 0 && mouse.verdict?.verdict === 'PASS' && touch.verdict?.verdict === 'PASS', { mouse, touch });
+}
 try {
   const commit = spawnSync('git', ['-C', REPO, 'log', '-1', '--format=%H', '--', GAME], { encoding: 'utf8' }).stdout.trim();
   const version = /config\/version="([^"]+)"/.exec(fs.readFileSync(path.join(REPO, GAME, 'project.godot'), 'utf8'))?.[1];
@@ -187,6 +206,7 @@ try {
   cli('session.stop', { session: rt.result?.session });
   }
   if (part(5)) section5();
+  if (part(6)) section6();
   check('the player\'s real Corn folders: unchanged (files and folder mtimes)', JSON.stringify(REAL.map(treeHash)) === JSON.stringify(real0));
 } catch (e) { check(`the run did not crash: ${e.message}`, false, String(e.stack).slice(0, 800)); }
 finally {
