@@ -29,7 +29,9 @@ export function register(reg) {
     if (ctx.daemon || daemonInfo()) return status(ctx);
     const home = studioHome(); fs.mkdirSync(home, { recursive: true, mode: 0o700 });
     const log = fs.openSync(path.join(home, 'gateway.log'), 'a');
-    const env = {}; for (const k of [...ENV_ALLOWLIST, 'HOME', 'GODOT', 'GAMO_STUDIO_HOME', 'PLAYWRIGHT_BROWSERS_PATH', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME']) if (process.env[k] !== undefined) env[k] = process.env[k];
+    // the evidence budgets are the daemon's to apply (captures run there): their knobs go with it, or they set nothing
+    const env = {}; for (const k of [...ENV_ALLOWLIST, 'HOME', 'GODOT', 'GAMO_STUDIO_HOME', 'PLAYWRIGHT_BROWSERS_PATH', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME',
+      'GAMO_STUDIO_EVIDENCE_MAX_BYTES', 'GAMO_STUDIO_EVIDENCE_TOTAL_MAX_BYTES', 'GAMO_STUDIO_OBSERVER_MAX_BYTES']) if (process.env[k] !== undefined) env[k] = process.env[k];
     env.GAMO_STUDIO_HOME = home;
     const child = spawn(process.execPath, [path.join(STUDIO_ROOT, 'bin', 'gstudio-daemon')], { detached: true, stdio: ['ignore', log, log], env, shell: false });
     child.unref(); fs.closeSync(log);

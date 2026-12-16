@@ -10,7 +10,12 @@
 //   or a job must be one it started; a named record (a checkpoint, a recording, a clip) is replaced (`overwrite`) only
 //   when this editor made it; the gateway's own lifecycle (daemon.stop: every session) and run.clean (others' runs) are
 //   refused — they stay CLI operations. A project's shared records (asset sets, QA baselines and defects, team packets)
-//   are written as the CLI's default ceiling writes them: they belong to the project, not to a session.
+//   are written as the CLI's default ceiling writes them: they belong to the project, not to a session. A run named to
+//   be written into (a workspace snapshot's run, a reproduction's QA run, a superseded team run) must be one it made.
+// - neither front end records a person: an identity field given as kind `human` (an author, a reviewer, `by`), or a
+//   decision as the `owner`, is refused — directly, in a batch step or in a job's command.
+//   An MCP caller is an agent by construction, and the editor's API cannot tell a person from a program holding its
+//   token; a person's decision (the owner's escalation, a person's review) is recorded at the CLI (Step 25 review F-1).
 // - `--allow CLASS` adds a class exactly as the CLI's does; the scope rules still apply.
 import { DEFAULT_CEILING } from '../registry/registry.mjs';
 
@@ -20,6 +25,11 @@ export const OBSERVE_CAPTURES = new Set(['capture.frame']);
 const CAPTURES = ['capture.frame', 'capture.frames', 'capture.screenshot', 'capture.contact_sheet', 'capture.video'];
 /** Commands that create a session and always answer with it (result.session): what they start becomes this editor's. */
 export const SESSION_CREATORS = new Set(['session.start', 'session.restart', 'snapshot.restore', 'scenario.load']);
+/** Commands that write into an existing run they name (by this key) when it is given: the run must be one this front end
+ * made (Step 23 re-review Q2–Q4). Without the key they make a run of their own. */
+const WRITES_INTO_RUN = { 'workspace.snapshot': 'run', 'qa.reproduce': 'run', 'team.run.start': 'supersedes' };
+/** Commands whose answer names the run they made (result key): it becomes this front end's. */
+const RUN_MAKERS = { 'run.create': 'id', 'workspace.snapshot': 'run', 'qa.run': 'run', 'team.run.start': 'run' };
 /** Commands that may keep the session they started (keep_session) and then answer with it. */
 const MAY_KEEP = new Set(['replay.play', 'capture.ticks']);
 /** The record a call with `overwrite` replaces: only one this editor made may be replaced. */
@@ -33,15 +43,15 @@ const TABLE = {
   session: ['time.advance', 'time.pause', 'time.resume', 'time.set', 'time.step', 'trace.start', 'session.stop', 'session.restart', 'snapshot.load', 'replay.seek',
     'input.send', 'input.batch', 'input.gesture', 'env.send', 'capture.fault', 'control.seed', 'capture.audio.start', 'capture.audio.stop', 'replay.record.start', 'replay.record.stop',
     'snapshot.save', 'state.keep', 'animation.play', 'animation.stop', 'animation.capture', 'animation.observe', 'asset.preview', ...CAPTURES],
-  // starts its own sessions or runs and changes nothing that exists; a session it answers with (SESSION_CREATORS, or a
-  // kept one) becomes this editor's
+  // starts its own sessions or runs and changes nothing that exists, except a run it names to write into (WRITES_INTO_RUN:
+  // one this front end made); a session it answers with (SESSION_CREATORS, or a kept one) becomes this editor's
   new: ['session.start', 'balance.simulate', 'balance.sweep', 'capture.ticks', 'play.run', 'play.replay', 'qa.run', 'qa.reproduce', 'replay.play', 'scenario.load', 'scenario.reproduce',
-    'scenario.run', 'snapshot.restore', 'timescale.run', 'run.create', 'team.run.start', 'build.export', 'release.rehearse'],
+    'scenario.run', 'snapshot.restore', 'timescale.run', 'run.create', 'team.run.start', 'build.export', 'release.rehearse', 'workspace.snapshot'],
   // through the daemon, daemon.start starts nothing: it answers the gateway's status (every session). It grants nothing.
   status: ['daemon.start'],
-  // a project's records in the Studio home (asset sets, clips, QA baselines and defects, a run's workspace snapshot) or,
-  // with --allow authoring, its data files: an explicit write of the editor's user
-  project: ['asset.import', 'asset.slice', 'asset.validate', 'asset.pack', 'asset.export', 'animation.define', 'qa.baseline.set', 'qa.defect.create', 'qa.defect.update', 'workspace.snapshot',
+  // a project's records in the Studio home (asset sets, clips, QA baselines and defects) or, with --allow authoring, its
+  // data files: an explicit write of the editor's user
+  project: ['asset.import', 'asset.slice', 'asset.validate', 'asset.pack', 'asset.export', 'animation.define', 'qa.baseline.set', 'qa.defect.create', 'qa.defect.update',
     'content.apply', 'content.revert', 'content.migrate', 'adapter.conform', 'qa.quarantine.set', 'qa.quarantine.clear', 'build.verify'],
   // a team run's records: written as the CLI's default ceiling writes them (team.packet mints an assignment for any run;
   // a review needs that assignment's token, and a decision its escalation role) — the team's own rules decide
@@ -56,6 +66,25 @@ export const SCOPE_OF = Object.fromEntries(Object.entries(TABLE).flatMap(([scope
 export const scopeOf = (id) => SCOPE_OF[id] ?? (/^game\.[a-z0-9-]+\.[a-z][a-z0-9_]*$/.test(id) ? 'session' : undefined);
 const REFUSE_WHY = { 'daemon.stop': 'stops every session of the gateway, including ones this editor does not own: use the CLI', 'run.clean': 'deletes runs of every owner: use the CLI' };
 
+/**
+ * A person declared in a call's input: an identity field (one whose schema takes `kind: "human"`: a team run's author, a
+ * reviewer, `by` of a team or QA record) given as a human, or a decision taken as the `owner` (`as_role`). The schema
+ * says where identities are, so a game's free-form data (an entity of kind human) is never mistaken for one.
+ */
+export function personClaims(reg, id, input) {
+  let d; try { d = reg.describe(id); } catch { return []; }
+  const out = [];
+  const isIdentity = (sc) => Array.isArray(sc?.properties?.kind?.enum) && sc.properties.kind.enum.includes('human');
+  const walk = (sc, v, at, depth) => {
+    if (!sc || v === null || typeof v !== 'object' || depth > 6) return;
+    if (isIdentity(sc) && v.kind === 'human') out.push({ at, claim: 'an identity of kind human' });
+    if (Array.isArray(v)) { if (sc.items) v.forEach((x, i) => walk(sc.items, x, `${at}[${i}]`, depth + 1)); return; }
+    for (const [k, s2] of Object.entries(sc.properties ?? {})) if (k in v) walk(s2, v[k], `${at}.${k}`, depth + 1);
+  };
+  walk(d.input, input, '$', 0);
+  if (input && typeof input === 'object' && input.as_role === 'owner') out.push({ at: '$.as_role', claim: 'a decision as the owner' });
+  return out;
+}
 /** Every session id named anywhere in a value (any key, any depth). */
 export function sessionsIn(v, out = new Set()) {
   if (typeof v === 'string') { if (SESSION_ID.test(v)) out.add(v); } else if (Array.isArray(v)) v.forEach((x) => sessionsIn(x, out)); else if (v && typeof v === 'object') Object.values(v).forEach((x) => sessionsIn(x, out));
@@ -83,6 +112,11 @@ export function checkCall(reg, id, input, who, { depth = 0, created = null } = {
   if (!(who.classes.has(d.side_effect) || observe)) {
     return deny(`${id} is a ${d.side_effect} command and this editor was started ${who.mode === 'write' ? `without --allow ${d.side_effect}` : 'read-only (it may read, and look at a frame as an observer)'}`, { allowed: [...who.classes] });
   }
+  // a person's identity or the owner's decision is recorded at the CLI only (Step 25 review F-1: an agent over MCP declared
+  // itself the owner, a person, and dismissed an independent QA defect from the gate). A batch step and a job's command
+  // are checked as calls of their own (below), with their own schemas.
+  const claims = personClaims(reg, id, input);
+  if (claims.length) return deny(`${id} declares ${claims[0].claim} (${claims[0].at}): ${who.actor === 'agent' ? 'an MCP caller is an agent and records nothing as a person' : 'this front end cannot tell a person from a program holding its token'}; a person records it at the CLI (gstudio ${id} …)`, { claims });
   // replacing a named record (a checkpoint, a recording, a clip) is a CLI operation (Step 23 re-review P3: who made the
   // record now cannot be told from its name — the CLI may have replaced it since)
   if (input?.overwrite === true) return deny(`${id} with overwrite replaces a named record: that is done from the CLI; use another name here`, { record: RECORD_OF[id]?.(input) ?? null });
@@ -112,11 +146,13 @@ export function checkCall(reg, id, input, who, { depth = 0, created = null } = {
   if (!observe) {
     for (const sid of sessionsIn(input)) {
       if (who.owned.has(sid) || who.attached.has(sid) || created?.has(sid)) continue;
-      return deny(`session ${sid} was not started or attached by this editor: it is read-only here (attach it first, on purpose)`, { session: sid });
+      return deny(who.attach ? `session ${sid} was not started or attached by this editor: it is read-only here (attach it first, on purpose)` : `session ${sid} is not one this MCP server started: it is read-only here (start a session of its own with session_start)`, { session: sid });
     }
   }
-  if (scope === 'play-run' && !who.playRuns.has(input?.run)) return deny(`play run ${input?.run} was not started by this editor`, { run: input?.run });
-  if (scope === 'job' && !who.jobs.has(input?.job)) return deny(`job ${input?.job} was not submitted by this editor`, { job: input?.job });
+  const runKey = WRITES_INTO_RUN[id]; const run = runKey ? input?.[runKey] : undefined;
+  if (run !== undefined && !(who.runs?.has(run) || who.owned.has(run) || who.attached.has(run))) return deny(`${id} writes into run ${run} (${runKey}), which this front end did not make: a run is written by whoever made it; use the CLI${id === 'qa.reproduce' ? ', or reproduce from a qa.run made here' : ''}`, { run, key: runKey });
+  if (scope === 'play-run' && !who.playRuns.has(input?.run)) return deny(`play run ${input?.run} was not started by this front end`, { run: input?.run });
+  if (scope === 'job' && !who.jobs.has(input?.job)) return deny(`job ${input?.job} was not submitted by this front end`, { job: input?.job });
   return null;
 }
 
@@ -128,11 +164,26 @@ export function recordResult(id, input, env, who) {
   // only the session a call created (Step 23 re-review N1: never a status's list of every session)
   if (SESSION_CREATORS.has(id) || (MAY_KEEP.has(id) && input?.keep_session === true)) own(r.session);
   if (id === 'play.run' && typeof r.run === 'string') who.playRuns.add(r.run);
+  if (RUN_MAKERS[id] && typeof r[RUN_MAKERS[id]] === 'string') who.runs?.add(r[RUN_MAKERS[id]]);
   if (id === 'job.submit' && typeof r.job === 'string') { who.jobs.add(r.job); who.jobCommands.set(r.job, { command: input?.command, input: input?.input ?? null }); }
   if ((id === 'job.wait' || id === 'job.get') && who.jobs.has(input?.job) && r.envelope) recordResult(who.jobCommands.get(input.job)?.command ?? r.command, who.jobCommands.get(input.job)?.input ?? null, r.envelope, who);
   if (id === 'batch.run') for (const s of r.steps ?? []) if (s.status === 'passed' && s.envelope) recordResult(s.command, s.input ?? input?.steps?.[s.index]?.input ?? null, s.envelope, who);
   if (id === 'session.stop' && input?.session) { who.owned.delete(input.session); who.attached.delete(input.session); }
 }
 
-/** Privileged classes (beyond the CLI's default ceiling) a call needs, from the ones the editor was started with. */
-export const privilegedFor = (reg, id, input, allow) => [...classesNeeded(reg, id, input)].filter((c) => !DEFAULT_CEILING.includes(c) && allow.includes(c));
+/** Whether a front end offers a command (a tool, a page's enabled command): what this front end may call at all. */
+export function mayOffer(reg, id, who) {
+  let d; try { d = reg.describe(id); } catch { return false; }
+  if (d.side_effect === 'read') return true;
+  if (OBSERVE_CAPTURES.has(id) && checkCall(reg, id, { observer: true }, who) === null) return true;
+  const scope = scopeOf(id);
+  return who.classes.has(d.side_effect) && !!scope && scope !== 'refuse';
+}
+/**
+ * Classes the gateway asks for by what an input or its data holds, not by the command's side effect: fixture knobs, a
+ * checkpoint made with fixture help, a fixture replay, a suite that seeds faults. Granted, they go with every call, as
+ * the CLI's --allow does (Step 25 review F-7: --allow fixture never reached session.start {fixture_env}).
+ */
+const BY_DATA = ['fixture'];
+/** Privileged classes (beyond the CLI's default ceiling) a call needs, from the ones the front end was started with. */
+export const privilegedFor = (reg, id, input, allow) => [...new Set([...classesNeeded(reg, id, input), ...BY_DATA])].filter((c) => !DEFAULT_CEILING.includes(c) && allow.includes(c));

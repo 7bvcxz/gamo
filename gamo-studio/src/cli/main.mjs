@@ -152,7 +152,7 @@ export async function main(argv, { stdout = process.stdout, stderr = process.std
       env = await callDaemon(args.id, { input: args.input, allow: args.allow, registry_version: args.registryVersion, dry_run: args.dryRun, stream: true },
         // as long as the command itself may run, and a minute more (Step 18 review F7: a long scenario was cut at 11 min)
         { timeoutMs: (def.timeout_ms ?? 600000) + 60000, onProgress: (p) => { if (!jobId) { jobId = p.job; if (cancelled) callDaemon('job.cancel', { input: { job: jobId } }).catch(() => {}); } if (args.stream && p.message !== '__job') stderr.write(JSON.stringify(p) + '\n'); } });
-    } catch (e) { env = cliEnvelope(args.id, 'E_SESSION', `the gateway daemon did not answer: ${e.message}`, { hint: 'gstudio daemon.status' }); }
+    } catch (e) { env = e.studioCode ? cliEnvelope(args.id, e.studioCode, e.message) : cliEnvelope(args.id, 'E_SESSION', `the gateway daemon did not answer: ${e.message}`, { hint: 'gstudio daemon.status' }); }
     finally { process.off('SIGINT', onInt); }
   } else {
     const ac = new AbortController(); const onInt = () => { if (ac.signal.aborted) process.exit(130); stderr.write('cancelling…\n'); ac.abort(); };

@@ -2,6 +2,8 @@
 // gates; read-only and write modes; whose session, run or job a call touches (any key, inside a batch or a job), with
 // unknown commands refused; the CLI equivalent of every call as a shell actually reads it, with its --allow; the command
 // log in the CLI's replayable shape, grants recorded, the editor's own events apart; the frame read confined and checked.
+// The re-review's corrections (Q1–Q5) and the shared policy's (Step 25 review F-1, F-2, F-8): an observer's own quota,
+// no write into another's run, no person recorded, overwrite refused for every record, a deep input refused.
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,7 +15,8 @@ import { tmp } from '../helpers/tmp.mjs';
 import { startEditor, cliFor } from '../../src/editor/server.mjs';
 import { SCOPE_OF, OBSERVE_CAPTURES, checkCall, scopeOf } from '../../src/editor/policy.mjs';
 import { buildRegistry } from '../../src/gateway/compose.mjs';
-import { evidenceBytes } from '../../src/core/evidence.mjs';
+import { evidenceBytes, EVIDENCE_DIRS } from '../../src/core/evidence.mjs';
+import { blank, encodePng } from '../../src/core/png.mjs';
 
 const S = (c) => `session-20261216T000000000Z-${c.repeat(6)}`;
 const MINE = S('a'); const OTHER = S('b'); const NEW2 = S('c');
@@ -29,6 +32,9 @@ const daemon = {
     if (id === 'capture.frame') return frameReply ?? { ok: false, command: id, error: { code: 'E_UNSUPPORTED', message: 'no pixels' } };
     if (id === 'daemon.start') return { ok: true, command: id, result: { running: true, sessions: [{ session: OTHER }, OTHER] } };   // the gateway's status: every session
     if (id === 'qa.run') return { ok: true, command: id, result: { run: 'qa-20261216t000000-abcdef', session: OTHER } };   // a 'new' command that names a session it did not create
+    if (id === 'workspace.snapshot') return { ok: true, command: id, result: { run: p.input.run ?? 'snapshot-20261216T000000000Z-aaaaaa' } };
+    if (id === 'run.create') return { ok: true, command: id, result: { id: 'probe-20261216T000000000Z-aaaaaa', dir: '/x' } };
+    if (id === 'team.run.start') return { ok: true, command: id, result: { run: 'team-20261216t000000-aaaaaa' } };
     if (id === 'job.wait') return { ok: true, command: id, result: { job: p.input.job, command: 'session.start', state: 'done', envelope: { ok: true, command: 'session.start', result: { session: S('e') } } } };
     if (id === 'batch.run') { const idMap = {}; for (const st of p.input.steps) if (st.command === 'session.start' && st.result_ids?.session) idMap[st.result_ids.session] = S('d'); return { ok: true, command: id, request_id: 'req-b', result: { id_map: idMap, steps: p.input.steps.map((st, i) => ({ index: i, command: st.command, status: 'passed', request_id: `req-b${i}`, ...(st.command === 'session.start' ? { result_ids: { session: S('d') } } : {}), envelope: { ok: true, command: st.command, request_id: `req-b${i}`, result: st.command === 'session.start' ? { session: S('d') } : {} } })), passed: p.input.steps.length, failed: 0, skipped: 0 } }; }
     if (id === 'content.apply') { const g = fs.existsSync(path.join(home, 'logs', 'grants.ndjson')) ? fs.readFileSync(path.join(home, 'logs', 'grants.ndjson'), 'utf8') : ''; grantSeenAtCall.push(/"command":"content\.apply"/.test(g)); }
@@ -173,7 +179,12 @@ test('T-EDITOR-CLI-LOG: the shown CLI is what a shell runs (quotes and all) with
   assert.ok(log.some((l) => l.command === 'session.start' && l.in_batch === 'req-b' && l.result_ids.session === S('d')), 'a batch is logged as its steps, with the ids they made');
   assert.ok(log.some((l) => l.command === 'time.advance' && l.in_batch && l.input.session === S('d')) && !log.some((l) => l.input?.session === OLD), 'the remapped step is logged on the session it ran on, never the old id');
   assert.ok(!log.some((l) => l.ok === false && l.code === 'E_PERMISSION'), 'refusals never reached the gateway: not in the replayable log');
-  const ev = lines('editor.ndjson'); assert.ok(ev.some((l) => l.event === 'refused' && l.code === 'E_PERMISSION') && ev.some((l) => l.event === 'attached'), 'they are in the editor\'s own log');
+  // a refusal and an attach of this test's own (re-review Q5: this check used to lean on T-EDITOR-POLICY's)
+  const evBefore = lines('editor.ndjson').length; const LOGGED = S('9');
+  assert.equal((await inv(a, 'time.advance', { session: LOGGED, ticks: 1 })).json.error.code, 'E_PERMISSION');
+  assert.equal((await req(a.port, '/api/attach', { token: a.token, method: 'POST', body: { session: LOGGED } })).json.ok, true);
+  const ev = lines('editor.ndjson').slice(evBefore); assert.ok(ev.some((l) => l.event === 'refused' && l.code === 'E_PERMISSION' && l.input?.session === LOGGED) && ev.some((l) => l.event === 'attached' && l.session === LOGGED), 'they are in the editor\'s own log');
+  assert.ok(!lines('commands.ndjson').some((l) => l.input?.session === LOGGED && l.command === 'time.advance' && l.ok === false), 'the refusal is not in the replayable log');
 });
 
 test('T-EDITOR-FRAME: the preview\'s capture.frame is a logged call with its CLI; the picture is read only inside the session\'s run, never through a link, and only when it hashes to what the runtime said', async () => {
@@ -189,8 +200,71 @@ test('T-EDITOR-FRAME: the preview\'s capture.frame is a logged call with its CLI
   frameReply = { ok: true, command: 'capture.frame', result: { path: 'artifacts/f.png', sha256: 'f'.repeat(64), tick: '7' } }; assert.equal((await get()).json.error.code, 'E_CHECK_FAILED');
   frameReply = { ok: true, command: 'capture.frame', result: { path: '../../secret.txt', sha256: sha, tick: '7' } }; assert.equal((await get()).json.error.code, 'E_PATH', 'outside the run');
   frameReply = { ok: true, command: 'capture.frame', result: { path: 'artifacts/link.png', sha256: sha, tick: '7' } }; assert.equal((await get()).json.error.code, 'E_PATH', 'a link');
-  // an observer's frames count against the run's evidence budget (re-review P2)
-  const obs = path.join(home, 'runs', OTHER, 'artifacts', 'observer'); fs.mkdirSync(obs, { recursive: true }); const b0 = evidenceBytes(path.join(home, 'runs', OTHER));
-  fs.writeFileSync(path.join(obs, 'o.png'), Buffer.alloc(1000)); assert.equal(evidenceBytes(path.join(home, 'runs', OTHER)) - b0, 1000);
+  // an observer's frames are on disk in the home's total, but not in the owner's evidence (re-review Q1; T-EDITOR-OBSERVER-QUOTA)
+  const obs = path.join(home, 'runs', OTHER, 'artifacts', 'observer'); fs.mkdirSync(obs, { recursive: true }); const b0 = evidenceBytes(path.join(home, 'runs', OTHER)); const a0 = evidenceBytes(path.join(home, 'runs', OTHER), EVIDENCE_DIRS);
+  fs.writeFileSync(path.join(obs, 'o.png'), Buffer.alloc(1000)); assert.equal(evidenceBytes(path.join(home, 'runs', OTHER)) - b0, 0); assert.equal(evidenceBytes(path.join(home, 'runs', OTHER), EVIDENCE_DIRS) - a0, 1000);
   frameReply = null; const un = await get(); assert.deepEqual([un.status, un.json.error.code], [200, 'E_UNSUPPORTED'], 'a command error is an answer, not a transport failure');
+});
+
+test('T-EDITOR-RECORDS (re-review Q2–Q5, Step 25 review F-1/F-2/F-8): a write editor writes into no run it did not make, records no person, replaces no named record of any kind; a deep input is 400; the read-only page offers no cancel', async () => {
+  const w = await startEditor({ home, daemon, mode: 'write' }); servers.push(w);
+  const code = async (ed, id, input) => { const r = await inv(ed, id, input); const e = r.json?.error?.code; return r.status === 400 ? 400 : !e || e === 'E_UNSUPPORTED' ? 'ok' : e; };
+  const THEIRS = { probe: 'probe-20261216T000000000Z-bbbbbb', qa: 'qa-20261216t000000-bbbbbb', team: 'team-20261216t000000-bbbbbb' };
+  const ID_AGENT = { kind: 'agent', id: 'qa-agent', context: 'ctx-qa' }; const ID_HUMAN = { kind: 'human', id: 'owner', context: 'ctx-owner' };
+  const task = { title: 'x x x', requirements: 'r r r r r r' };
+  // Q2–Q4: another owner's run is not written: a workspace snapshot, a reproduction, a supersession
+  for (const [id, input, why] of [
+    ['workspace.snapshot', { run: THEIRS.probe }, 'Q2: a workspace snapshot into a run the CLI created'],
+    ['qa.reproduce', { project: 'p', run: THEIRS.qa, check: 'unit/x' }, 'Q4: a reproduction into another\'s QA run'],
+    ['team.run.start', { task, change: { commit: 'HEAD' }, author: ID_AGENT, supersedes: THEIRS.team }, 'Q3: superseding another\'s team run'],
+    ['batch.run', { steps: [{ command: 'workspace.snapshot', input: { run: THEIRS.probe } }] }, 'Q2 inside a batch'],
+  ]) assert.equal(await code(w, id, input), 'E_PERMISSION', why);
+  assert.equal(await code(w, 'workspace.snapshot', {}), 'ok', 'a snapshot makes a run of its own'); assert.equal(await code(w, 'workspace.snapshot', { run: 'snapshot-20261216T000000000Z-aaaaaa' }), 'ok', 'and writes into it again');
+  assert.equal(await code(w, 'run.create', { kind: 'probe' }), 'ok'); assert.equal(await code(w, 'workspace.snapshot', { run: 'probe-20261216T000000000Z-aaaaaa' }), 'ok', 'a run it created');
+  assert.equal(await code(w, 'qa.run', { project: 'p' }), 'ok'); assert.equal(await code(w, 'qa.reproduce', { project: 'p', run: 'qa-20261216t000000-abcdef', check: 'unit/x' }), 'ok', 'a reproduction of its own QA run');
+  assert.equal(await code(w, 'team.run.start', { task, change: { commit: 'HEAD' }, author: ID_AGENT }), 'ok'); assert.equal(await code(w, 'team.run.start', { task, change: { commit: 'HEAD' }, author: ID_AGENT, supersedes: 'team-20261216t000000-aaaaaa' }), 'ok', 'superseding its own');
+  // F-1: no person, here either: the editor's API cannot tell a person from a program holding the token
+  for (const [id, input] of [['team.escalate', { run: THEIRS.team, role: 'functional-qa', by: ID_HUMAN, as_role: 'owner', decision: 'reject_defect', defect: 'D1', reason: 'the owner decides, through the editor' }],
+    ['team.review.record', { run: THEIRS.team, role: 'functional-qa', reviewer: ID_HUMAN, commit: 'abcdef0', verdict: 'pass', commands_run: ['x x'] }],
+    ['job.submit', { command: 'qa.defect.update', input: { project: 'p', defect: 'D-1', status: 'rejected', by: ID_HUMAN } }]]) assert.equal(await code(w, id, input), 'E_PERMISSION', `a person, ${id}`);
+  assert.equal(await code(w, 'team.escalate', { run: THEIRS.team, role: 'functional-qa', by: ID_AGENT, as_role: 'technical-director', decision: 'extra_attempt', reason: 'the escalation role decides, as an agent' }), 'ok');
+  // Q5/E6: overwrite is refused for every named record, not only checkpoints (an editor allowed authoring, so the class passes)
+  const a = await startEditor({ home, daemon, mode: 'write', allow: ['authoring'] }); servers.push(a); await inv(a, 'session.start', { project: 'p' });
+  for (const [id, input] of [['replay.record.start', { session: MINE, name: 'rec', overwrite: true }], ['replay.record.stop', { session: MINE, overwrite: true }], ['animation.define', { project: 'p', clip: 'c', overwrite: true }], ['snapshot.save', { session: MINE, name: 'n', overwrite: true }]])
+    assert.equal(await code(a, id, input), 'E_PERMISSION', `${id} with overwrite`);
+  assert.equal(await code(a, 'replay.record.start', { session: MINE, name: 'rec' }), 'ok', 'without overwrite, its own session');
+  // F-2: an input nested deeper than any command takes is a 400, not a 500
+  const deep = await req(w.port, '/api/invoke', { token: w.token, method: 'POST', raw: `{"id":"state.get","input":${JSON.stringify({ x: 1 }).slice(0, -1)},"y":${'['.repeat(30000)}${']'.repeat(30000)}}}` });
+  assert.equal(deep.status, 400); assert.equal(deep.json.error.code, 'E_SCHEMA');
+  assert.equal((await req(w.port, '/api/health', { token: w.token })).status, 200, 'and the editor goes on');
+  // F-8: the read-only page offers no cancel (it may not use one)
+  const ro = await startEditor({ home, daemon }); servers.push(ro);
+  const cmds = (await req(ro.port, '/api/commands', { token: ro.token })).json.commands; const allowed = new Set(cmds.filter((c) => c.allowed).map((c) => c.id));
+  assert.ok(!allowed.has('job.cancel') && !allowed.has('play.pause') && allowed.has('capture.frame'), 'read-only: no job.cancel, no play.pause');
+  const wc = new Set((await req(w.port, '/api/commands', { token: w.token })).json.commands.filter((c) => c.allowed).map((c) => c.id)); assert.ok(wc.has('job.cancel') && wc.has('play.pause'), 'a write editor does');
+});
+
+test('T-EDITOR-OBSERVER-QUOTA (re-review Q1, E14): an observer\'s frames have their own quota per run and are refused at it; the owner\'s capture still runs, its budget untouched by them', async () => {
+  const SID = S('7'); const h = tmp('gs-ed23-q1-'); const runDir = path.join(h, 'runs', SID); fs.mkdirSync(runDir, { recursive: true }); fs.writeFileSync(path.join(runDir, 'manifest.json'), '{}');
+  let n = 0;
+  const port = { get: () => ({ session: SID, runtime: 'native-rendered', renderer: 'gl_compatibility' }), runDir: () => runDir,
+    async request(sid, cmd, args) { if (cmd !== 'capture.frame') throw new Error(cmd); const b = encodePng(blank(32, 32, [n++ % 255, 7, 9, 255])); fs.writeFileSync(args.path, b); return { frame: String(n), tick: String(n), sha256: crypto.createHash('sha256').update(b).digest('hex'), width: 32, height: 32, first_capture_of_tick: true }; } };
+  const reg = buildRegistry(); const frame = (observer) => reg.invoke('capture.frame', { session: SID, ...(observer ? { observer: true } : {}) }, { sessions: port, home: h });
+  const one = await frame(false); assert.equal(one.ok, true, JSON.stringify(one.error)); const per = fs.statSync(path.join(runDir, one.result.path)).size;
+  const keep = { o: process.env.GAMO_STUDIO_OBSERVER_MAX_BYTES, e: process.env.GAMO_STUDIO_EVIDENCE_MAX_BYTES };
+  process.env.GAMO_STUDIO_OBSERVER_MAX_BYTES = String(per * 5); process.env.GAMO_STUDIO_EVIDENCE_MAX_BYTES = String(per * 4);
+  try {
+    let looks = 0; let refused = null;
+    for (let i = 0; i < 40 && !refused; i++) { const r = await frame(true); if (r.ok) { looks++; assert.equal(r.result.observer, true); } else refused = r.error; }
+    assert.ok(refused, 'the observer is refused at its quota (it does not skip the check)'); assert.equal(refused.code, 'E_SESSION'); assert.match(refused.message, /observer frames of this run/);
+    assert.equal(looks, 5, 'exactly its quota of frames'); assert.ok(evidenceBytes(runDir, ['observer']) > per * 4, 'the observer holds more than the owner\'s whole budget');
+    const own = await frame(false); assert.equal(own.ok, true, `the owner's capture still runs: ${JSON.stringify(own.error)}`); assert.equal(own.result.observer, false);
+    const own2 = await frame(false); const own3 = await frame(false); assert.equal(own2.ok && own3.ok, true);
+    const over = await frame(false); assert.equal(over.ok, false, 'the owner is still held to its own budget'); assert.match(over.error.message, /its budget is/);
+  } finally { for (const [k, v] of [['GAMO_STUDIO_OBSERVER_MAX_BYTES', keep.o], ['GAMO_STUDIO_EVIDENCE_MAX_BYTES', keep.e]]) if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  // the home's total: observers stop first, at 90 %, so owners keep the rest
+  const keepT = process.env.GAMO_STUDIO_EVIDENCE_TOTAL_MAX_BYTES; const total = evidenceBytes(runDir, EVIDENCE_DIRS);
+  process.env.GAMO_STUDIO_EVIDENCE_TOTAL_MAX_BYTES = String(Math.ceil(total / 0.95));
+  try { const o = await frame(true); assert.equal(o.ok, false); assert.match(o.error.message, /observers stop at/); const w2 = await frame(false); assert.equal(w2.ok, true, JSON.stringify(w2.error)); }
+  finally { if (keepT === undefined) delete process.env.GAMO_STUDIO_EVIDENCE_TOTAL_MAX_BYTES; else process.env.GAMO_STUDIO_EVIDENCE_TOTAL_MAX_BYTES = keepT; }
 });

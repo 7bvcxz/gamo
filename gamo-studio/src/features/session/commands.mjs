@@ -90,7 +90,10 @@ export function register(reg) {
     output: obj({ presentation: { type: ['object', 'null'], description: 'whether the frame is presentation by construction (PRESENTATION §1): exact, reasons' }, frame: { type: 'string', format: 'int64' }, tick: { type: 'string', format: 'int64' }, game_clock: { type: ['string', 'null'], description: 'the game\'s own clock at the drawn frame (its adapter\'s clock(); null without an adapter). In realtime it is not `tick`: Corn keeps its own wall-clock accumulator (Step 27)' }, first_capture_of_tick: { type: 'boolean', description: 'the evidence of its tick (PRESENTATION §3); always false for an observer' }, observer: { type: 'boolean' }, width_px: { type: 'integer' }, height_px: { type: 'integer' }, path: { type: 'string' }, sha256: { type: 'string' } }, ['frame', 'path', 'sha256']),
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef' } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => {
-    const p = port(ctx); const runDir = p.runDir(inp.session); checkBudget(runDir);   // the evidence budget holds for the single-frame capture too (Step 14 review M4)
+    const p = port(ctx); const runDir = p.runDir(inp.session);
+    // the evidence budget holds for the single-frame capture too (Step 14 review M4); an observer's frame has its own quota
+    // and never counts against the owner's (Step 23 re-review Q1)
+    checkBudget(runDir, { observer: !!inp.observer });
     const dir = path.join(runDir, 'artifacts', inp.observer ? 'observer' : 'frames'); fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, `frame-${Date.now()}-${process.hrtime.bigint() % 1000000n}.png`);
     const r = await p.request(inp.session, 'capture.frame', { path: file, ...(inp.observer ? { observer: true } : {}) }, { timeoutMs: 15000 });

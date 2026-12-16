@@ -7,18 +7,32 @@ import { spawnSync } from 'node:child_process';
 import { StudioError } from './errors.mjs';
 import { decodePng, encodePng, blank, blit } from './png.mjs';
 
-export const EVIDENCE_DIRS = ['frames', 'screens', 'video', 'audio', 'sheets', 'observer'];   // observer: frames a front end looked at (Step 23 re-review P2: they count)
+/** The owner's evidence of a run: what its budget counts. */
+export const OWNER_EVIDENCE_DIRS = ['frames', 'screens', 'video', 'audio', 'sheets'];
+/**
+ * Every evidence file on disk, the observer's frames too (frames a front end looked at that are never the owner's
+ * evidence): the home's total counts them all. Observer frames have a small quota per run of their own, so a look at
+ * someone's session can never use up the owner's budget (Step 23 re-review Q1: a read-only editor's loop of frames did).
+ */
+export const EVIDENCE_DIRS = [...OWNER_EVIDENCE_DIRS, 'observer'];
 export const EVIDENCE_MAX_BYTES_DEFAULT = 2 * 1024 * 1024 * 1024;
+export const OBSERVER_MAX_BYTES_DEFAULT = 256 * 1024 * 1024;
+export const observerMaxBytes = () => {
+  const v = Number(process.env.GAMO_STUDIO_OBSERVER_MAX_BYTES ?? '');
+  return Number.isFinite(v) && v > 0 ? v : OBSERVER_MAX_BYTES_DEFAULT;
+};
+/** Observers stop when the home's evidence passes this share of its total budget; owners may still use the rest. */
+export const OBSERVER_HOME_SHARE = 0.9;
 export const evidenceMaxBytes = () => {
   const v = Number(process.env.GAMO_STUDIO_EVIDENCE_MAX_BYTES ?? '');
   return Number.isFinite(v) && v > 0 ? v : EVIDENCE_MAX_BYTES_DEFAULT;
 };
 
-/** Bytes of evidence a run holds (frames, screenshots, video, audio, contact sheets). */
-export function evidenceBytes(runDir) {
+/** Bytes of evidence a run holds: by default the owner's (frames, screenshots, video, audio, contact sheets). */
+export function evidenceBytes(runDir, dirs = OWNER_EVIDENCE_DIRS) {
   let total = 0;
   const walk = (d) => { if (!fs.existsSync(d)) return; for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else if (e.isFile()) total += fs.statSync(p).size; } };
-  for (const k of EVIDENCE_DIRS) walk(path.join(runDir, 'artifacts', k));
+  for (const k of dirs) walk(path.join(runDir, 'artifacts', k));
   return total;
 }
 export const EVIDENCE_TOTAL_MAX_BYTES_DEFAULT = 20 * 1024 * 1024 * 1024;
@@ -31,12 +45,20 @@ export const evidenceTotalMaxBytes = () => {
  * and each capture.ticks call is a new run, so a per-run budget alone bounds nothing; review M4). `remaining` is
  * what a capture may still write: the runner stops a frame set there (a hard bound, not a check before).
  */
-export function checkBudget(runDir) {
+export function checkBudget(runDir, { observer = false } = {}) {
+  const runs = path.dirname(runDir); let total = 0;
+  for (const r of fs.existsSync(runs) ? fs.readdirSync(runs) : []) total += evidenceBytes(path.join(runs, r), EVIDENCE_DIRS);
+  const tmax = evidenceTotalMaxBytes();
+  if (observer) {
+    // an observer's frame: its own quota in this run, and the home's total before the owners' (refused first)
+    const used = evidenceBytes(runDir, ['observer']); const max = observerMaxBytes();
+    if (used >= max) throw new StudioError('E_SESSION', `observer frames of this run hold ${used} bytes, their quota is ${max}: no more observer frames here (the owner's own captures are not affected; GAMO_STUDIO_OBSERVER_MAX_BYTES sets the quota, run.clean deletes old runs)`, { used, max, observer: true });
+    const share = Math.floor(tmax * OBSERVER_HOME_SHARE);
+    if (total >= share) throw new StudioError('E_SESSION', `the Studio home holds ${total} bytes of evidence; observers stop at ${share} (${OBSERVER_HOME_SHARE * 100} % of ${tmax}) so the owners keep the rest (run.clean deletes old runs)`, { total, max: share, observer: true });
+    return { used, max, total, total_max: share, remaining: Math.min(max - used, share - total) };
+  }
   const used = evidenceBytes(runDir); const max = evidenceMaxBytes();
   if (used >= max) throw new StudioError('E_SESSION', `this run holds ${used} bytes of evidence, its budget is ${max} (run.clean deletes old runs; GAMO_STUDIO_EVIDENCE_MAX_BYTES sets the budget)`, { used, max });
-  const runs = path.dirname(runDir); let total = 0;
-  for (const r of fs.existsSync(runs) ? fs.readdirSync(runs) : []) total += evidenceBytes(path.join(runs, r));
-  const tmax = evidenceTotalMaxBytes();
   if (total >= tmax) throw new StudioError('E_SESSION', `the Studio home holds ${total} bytes of evidence over all runs, its budget is ${tmax} (run.clean deletes old runs; GAMO_STUDIO_EVIDENCE_TOTAL_MAX_BYTES sets it)`, { total, max: tmax });
   return { used, max, total, total_max: tmax, remaining: Math.min(max - used, tmax - total) };
 }

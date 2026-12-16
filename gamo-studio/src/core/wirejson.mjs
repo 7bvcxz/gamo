@@ -40,3 +40,21 @@ export function assertWireSafe(value, at = '$', seen = new WeakSet()) {
   if (typeof value === 'object') { for (const [k, v] of Object.entries(value)) if (v !== undefined) assertWireSafe(v, `${at}.${k}`, seen); seen.delete(value); return; }
   throw new WireError(`${typeof value} cannot travel as JSON (at ${at})`, { at });
 }
+
+/**
+ * How deep a message may nest (objects and arrays). Every walker over an input — JSON.stringify, the schema check, the
+ * front ends' policy — is recursive, and a value nested tens of thousands deep (a few hundred KB) overflows the stack:
+ * one such message killed gstudio-mcp (Step 25 review F-2). No command's input comes near this depth.
+ */
+export const MAX_JSON_DEPTH = 100;
+/** Whether a parsed value nests deeper than `max` (iterative: it cannot overflow the stack itself). */
+export function jsonDeeperThan(value, max = MAX_JSON_DEPTH) {
+  const stack = [[value, 1]];
+  while (stack.length) {
+    const [v, d] = stack.pop();
+    if (!v || typeof v !== 'object') continue;
+    if (d > max) return true;
+    for (const x of Array.isArray(v) ? v : Object.values(v)) if (x && typeof x === 'object') stack.push([x, d + 1]);
+  }
+  return false;
+}

@@ -14,4 +14,10 @@ for (let i = 0; i < argv.length; i++) {
   else if (argv[i] === '--help' || argv[i] === '-h') { process.stderr.write('gstudio-mcp [--profile observe|play] [--allow CLASS,…]  (MCP over stdio)\n'); process.exit(0); }
   else { process.stderr.write(`gstudio-mcp: unknown argument ${argv[i]}\n`); process.exit(2); }
 }
-try { serveMcp({ profile, allow }); } catch (e) { process.stderr.write(`gstudio-mcp: ${e.message}\n`); process.exit(2); }
+let server; try { server = serveMcp({ profile, allow }); } catch (e) { process.stderr.write(`gstudio-mcp: ${e.message}\n`); process.exit(2); }
+// the client gone (stdin closed) or a signal: every call in flight is cancelled, its gateway job too, and the server exits
+// when they have settled — at most 10 s later (Step 25 review F-4)
+server.done.then(() => process.exit(0));
+const leave = (why) => { setTimeout(() => process.exit(0), 10000).unref(); server.shutdown(why); };
+process.stdin.on('end', () => leave('the client closed stdin'));
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => leave(sig));

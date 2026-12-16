@@ -208,7 +208,7 @@ test('M8: a handler failing with a code it does not declare is a Studio defect; 
 });
 
 test('L1: the exit-code table and the error-code lists agree everywhere', () => {
-  assert.deepEqual(EXIT_CODES, { ok: 0, failed: 1, E_CHECK_FAILED: 1, E_REVISION: 1, E_CANCELLED: 1, E_SCHEMA: 2, E_UNKNOWN_COMMAND: 2, E_VERSION: 2, E_PATH: 2, E_TICK_PAST: 2, E_UNSUPPORTED: 3, E_PERMISSION: 4, E_SESSION: 5, E_RUNTIME: 5, E_CLOCK_OVERRUN: 5, E_CLOCK_GUARD: 5, E_TIMEOUT: 6, E_NOT_RUN: 7, E_INTERNAL: 10 });
+  assert.deepEqual(EXIT_CODES, { ok: 0, failed: 1, E_CHECK_FAILED: 1, E_REVISION: 1, E_CANCELLED: 1, E_SCHEMA: 2, E_UNKNOWN_COMMAND: 2, E_VERSION: 2, E_PATH: 2, E_TICK_PAST: 2, E_UNSUPPORTED: 3, E_PERMISSION: 4, E_SESSION: 5, E_BUSY: 5, E_RUNTIME: 5, E_CLOCK_OVERRUN: 5, E_CLOCK_GUARD: 5, E_TIMEOUT: 6, E_NOT_RUN: 7, E_INTERNAL: 10 });
   const env = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'architecture', 'contracts', 'envelope.schema.json'), 'utf8'));
   assert.deepEqual([...env.properties.error.properties.code.enum].sort(), Object.keys(ERROR_CODES).sort());
 });

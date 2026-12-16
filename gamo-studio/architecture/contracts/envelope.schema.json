@@ -49,6 +49,7 @@
             "E_UNSUPPORTED",
             "E_PERMISSION",
             "E_SESSION",
+            "E_BUSY",
             "E_TIMEOUT",
             "E_CANCELLED",
             "E_REVISION",
