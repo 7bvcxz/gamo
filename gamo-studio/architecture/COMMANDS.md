@@ -941,7 +941,7 @@ side effect **capture** · timeout 20000 ms · runs in the daemon
 | `--run` | string | yes |  |
 | `--checks` | array |  |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
 
 ### `qa.compare` (v1.0.0)
 
@@ -955,7 +955,7 @@ side effect **read** · timeout 20000 ms · idempotent
 | `--run` | string | yes |  |
 | `--against` | string | yes |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
 
 ### `qa.defect.create` (v1.0.0)
 
@@ -973,7 +973,7 @@ side effect **capture** · timeout 10000 ms · runs in the daemon
 | `--by` | object | yes |  |
 | `--notes` | string |  |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
 
 ### `qa.defect.list` (v1.0.0)
 
@@ -987,7 +987,7 @@ side effect **read** · timeout 10000 ms · idempotent
 | `--defect` | string |  |  |
 | `--open` | boolean |  |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
 
 ```
 gstudio qa.defect.list --project gamo-studio-reference-sandbox --open
@@ -1024,7 +1024,7 @@ side effect **read** · timeout 20000 ms · idempotent
 | `--project` | string | yes |  |
 | `--change` | object |  |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
 
 ```
 gstudio qa.discover --project gamo-studio-reference-sandbox
@@ -1078,7 +1078,7 @@ side effect **read** · timeout 30000 ms · idempotent
 | `--run` | string |  |  |
 | `--verify` | boolean |  |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`.
 
 ```
 gstudio qa.report --project gamo-studio-reference-sandbox
@@ -1096,7 +1096,7 @@ side effect **control** · timeout 7200000 ms · cancellable · runs in the daem
 | `--run` | string | yes |  |
 | `--check` | string | yes |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_RUNTIME`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_RUNTIME`, `E_CHECK_FAILED`.
 
 ### `qa.run` (v1.0.0)
 
@@ -1114,7 +1114,7 @@ side effect **control** · timeout 21600000 ms · cancellable · runs in the dae
 | `--rerun-of` | string |  |  |
 | `--label` | string |  |  |
 
-Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_RUNTIME`, `E_TIMEOUT`, `E_CANCELLED`.
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_RUNTIME`, `E_TIMEOUT`, `E_NOT_RUN`, `E_CANCELLED`.
 
 ```
 gstudio qa.run --project gamo-studio-reference-sandbox --suites functional

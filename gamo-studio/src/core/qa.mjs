@@ -16,8 +16,8 @@ export const SEVERITIES = Object.freeze(['blocker', 'major', 'minor', 'trivial']
 export const DEFECT_STATUSES = Object.freeze(['open', 'diagnosed', 'fixed', 'verified', 'reopened', 'rejected']);
 export const QUARANTINE_MAX_DAYS = 30;
 const RANK = Object.freeze({ passed: 0, 'not-run': 1, unsupported: 2, blocked: 3, failed: 4 });
-// One error code per gate status, so the exit code tells them apart (ADR-0011): failed 1, unsupported 3, blocked 5, not-run 6.
-export const GATE_ERROR = Object.freeze({ failed: 'E_CHECK_FAILED', blocked: 'E_RUNTIME', unsupported: 'E_UNSUPPORTED', 'not-run': 'E_TIMEOUT' });
+// One error code per gate status, so the exit code tells them apart (ADR-0011): failed 1, unsupported 3, blocked 5, not-run 7.
+export const GATE_ERROR = Object.freeze({ failed: 'E_CHECK_FAILED', blocked: 'E_RUNTIME', unsupported: 'E_UNSUPPORTED', 'not-run': 'E_NOT_RUN' });
 
 const schema = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'architecture', 'contracts', 'qa-suite.schema.json'), 'utf8'));
 const ajv = new Ajv2020({ allErrors: true, strict: false, allowUnionTypes: true }); const validate = ajv.compile(schema);
@@ -52,7 +52,7 @@ export function requirementsProblems(doc) {
 const dayMs = 86400000;
 const isDate = (s) => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`));
 /** The quarantine file: every entry names a check that exists, an owner, a reason and an expiry no more than QUARANTINE_MAX_DAYS after it began. */
-export function quarantineProblems(doc, { checks = null } = {}) {
+export function quarantineProblems(doc, { checks = null, now = new Date() } = {}) {
   const out = [];
   if (!doc || doc.format !== 'gamo-qa-quarantine' || doc.format_version !== 1 || !Array.isArray(doc.entries)) return [{ code: 'schema', path: '', detail: 'expected {format: "gamo-qa-quarantine", format_version: 1, entries: [...]}' }];
   const seen = new Set();
@@ -64,15 +64,21 @@ export function quarantineProblems(doc, { checks = null } = {}) {
     if (typeof e.owner !== 'string' || e.owner.trim().length < 2) out.push({ code: 'no_owner', path: at, detail: 'a quarantine has an owner' });
     if (typeof e.reason !== 'string' || e.reason.trim().length < 10) out.push({ code: 'no_reason', path: at, detail: 'a quarantine says why (10 characters or more)' });
     if (!isDate(e.since) || !isDate(e.expires)) out.push({ code: 'no_expiry', path: at, detail: 'since and expires are dates (YYYY-MM-DD)' });
-    else if ((Date.parse(e.expires) - Date.parse(e.since)) / dayMs > QUARANTINE_MAX_DAYS || Date.parse(e.expires) < Date.parse(e.since)) out.push({ code: 'expiry_too_far', path: at, detail: `a quarantine lasts at most ${QUARANTINE_MAX_DAYS} days from its start` });
+    else {
+      if ((Date.parse(e.expires) - Date.parse(e.since)) / dayMs > QUARANTINE_MAX_DAYS || Date.parse(e.expires) < Date.parse(e.since)) out.push({ code: 'expiry_too_far', path: at, detail: `a quarantine lasts at most ${QUARANTINE_MAX_DAYS} days from its start` });
+      // a quarantine starts today or earlier, and ends within 30 days of today: a future start would stretch it (Step 21 review F4)
+      const today = Date.parse(`${now.toISOString().slice(0, 10)}T00:00:00Z`);
+      if (Date.parse(e.since) > today) out.push({ code: 'future_start', path: at, detail: `a quarantine starts no later than today (${e.since} is in the future)` });
+      else if ((Date.parse(e.expires) - today) / dayMs > QUARANTINE_MAX_DAYS && !out.some((x) => x.path === at && x.code === 'expiry_too_far')) out.push({ code: 'expiry_too_far', path: at, detail: `a quarantine ends within ${QUARANTINE_MAX_DAYS} days of today` });
+    }
   });
   return out;
 }
 /** A check's quarantine at a moment: null, or the entry and whether it is still in force (it expires at the end of its day, UTC). */
 export function quarantineState(doc, key, now = new Date()) {
   const e = (doc?.entries ?? []).find((x) => x.check === key); if (!e) return null;
-  const end = Date.parse(`${e.expires}T23:59:59.999Z`);
-  return { owner: e.owner, reason: e.reason, since: e.since, expires: e.expires, defect: e.defect ?? null, active: now.getTime() <= end, expired: now.getTime() > end };
+  const end = Date.parse(`${e.expires}T23:59:59.999Z`); const start = Date.parse(`${e.since}T00:00:00Z`);
+  return { owner: e.owner, reason: e.reason, since: e.since, expires: e.expires, defect: e.defect ?? null, active: now.getTime() >= start && now.getTime() <= end, expired: now.getTime() > end, not_started: now.getTime() < start };
 }
 
 /** Requirement → checks; requirements no check covers; checks citing no listed requirement. */
@@ -178,7 +184,8 @@ export function perfVerdict(summary, budgets = {}) {
     if (v === null || v === undefined) return { budget: k, metric, limit, value: null, ok: null, note: 'unmeasured in this runtime' };
     return { budget: k, metric, limit, value: v, ok: dir === 'max' ? v <= limit : v >= limit };
   });
-  return { ok: rows.every((r) => r.ok !== false), rows };
+  // nothing measured is not a pass (Step 21 review F5): the check says unsupported
+  return { ok: rows.every((r) => r.ok !== false), measured: rows.filter((r) => r.ok !== null).length, rows };
 }
 const WORSE_WHEN_HIGHER = ['frame_ms_p50', 'frame_ms_p95', 'frame_ms_p99', 'cpu_cores', 'rss_mb_peak', 'nodes_max', 'draw_calls_p95', 'texture_mb', 'startup_ms'];
 const WORSE_WHEN_LOWER = ['fps_p50', 'fps_p5'];
@@ -310,6 +317,7 @@ export function contentInvariants(doc, invariants = []) {
   return invariants.map((inv) => {
     const scopes = inv.each ? (Array.isArray(getPath(doc, inv.each)) ? getPath(doc, inv.each).map((e, i) => ({ at: `${inv.each}.${i}`, doc: e })) : null) : [{ at: '', doc }];
     if (!scopes) return { id: inv.id, title: inv.title ?? null, ok: false, failures: [{ at: inv.each, detail: `${inv.each} is not an array` }] };
+    if (!scopes.length && !inv.allow_empty) return { id: inv.id, title: inv.title ?? null, ok: false, checked: 0, failures: [{ at: inv.each, detail: `${inv.each} is empty: a rule over each of nothing proves nothing (allow_empty to accept it)` }] };
     const failures = [];
     for (const s of scopes) {
       const l = operand(s.doc, inv.left); const r = operand(s.doc, inv.right);
@@ -327,7 +335,7 @@ const sameWho = (a, b) => !!a && !!b && (a.id === b.id || (!!a.context && a.cont
  * needs a permanent regression check that failed on the defect's build and passed on another commit, both in
  * recorded gate runs, and someone other than the one who fixed it; rejected needs a reason.
  */
-export function defectUpdateProblems(defect, up, { runOf = () => null, checkExists = () => false } = {}) {
+export function defectUpdateProblems(defect, up, { runOf = () => null, checkExists = () => false, requirementsOf = null } = {}) {
   const out = []; const from = defect.status; const to = up.status;
   const allowed = { open: ['diagnosed', 'fixed', 'rejected'], diagnosed: ['fixed', 'rejected'], fixed: ['verified', 'reopened'], verified: ['reopened'], reopened: ['diagnosed', 'fixed', 'rejected'], rejected: ['reopened'] };
   if (!allowed[from]?.includes(to)) out.push({ code: 'transition', detail: `a defect goes from ${from} to ${(allowed[from] ?? []).join(' or ') || 'nothing'}, not ${to}` });
@@ -338,6 +346,7 @@ export function defectUpdateProblems(defect, up, { runOf = () => null, checkExis
   if (to === 'verified') {
     const rg = up.regression;
     if (!rg?.check || !checkExists(rg.check)) out.push({ code: 'no_regression', detail: 'verification names a permanent regression check that exists in a suite manifest' });
+    else if (defect.found?.check && rg.check !== defect.found.check && !(defect.found.requirements ?? []).some((q) => (requirementsOf?.(rg.check) ?? []).includes(q))) out.push({ code: 'regression_unrelated', detail: `${rg.check} is neither the check that found the defect (${defect.found.check}) nor one covering its requirements` });
     else {
       const bad = runOf(rg.failing_run); const good = runOf(rg.passing_run);
       const st = (run) => run?.results?.find((r) => r.key === rg.check)?.status;
@@ -345,6 +354,8 @@ export function defectUpdateProblems(defect, up, { runOf = () => null, checkExis
       if (!bad || st(bad) !== 'failed') { badOk = false; out.push({ code: 'regression_not_failing', detail: `the regression check ${rg.check} must have failed in run ${rg.failing_run ?? '(none)'}` }); }
       else if (defect.found?.build?.commit && bad.build?.commit !== defect.found.build.commit) { badOk = false; out.push({ code: 'regression_wrong_build', detail: `run ${rg.failing_run} is of ${bad.build?.commit}, not the defect's build ${defect.found.build.commit}` }); }
       if (!good || st(good) !== 'passed') out.push({ code: 'regression_not_passing', detail: `the regression check ${rg.check} must have passed in run ${rg.passing_run ?? '(none)'}` });
+      else if (good.build?.release_eligible === false) out.push({ code: 'regression_dirty', detail: `run ${rg.passing_run} ran on uncommitted code (${(good.build.dirty ?? []).slice(0, 3).join(', ')}): a fix is proven on a commit` });
+      else if (bad && Date.parse(good.started) < Date.parse(bad.started)) out.push({ code: 'regression_older', detail: `the passing run ${rg.passing_run} is older than the failing one: it proves nothing about the fix` });
       else if (badOk && good.build?.commit === bad.build?.commit) out.push({ code: 'regression_same_build', detail: 'the passing run is of the same commit as the failing one: nothing was fixed between them' });
     }
     const fixer = (defect.history ?? []).filter((h) => h.status === 'fixed').at(-1)?.by;

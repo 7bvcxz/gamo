@@ -122,9 +122,9 @@ export class Gateway {
       identity: (id) => this.#session(id).identity ?? null,
       manifest: (id) => this.#session(id).adapter?.manifest ?? null,
       // Godot's importer on a scratch project of Studio's (asset.export's proof, Step 15); features do not import the runtime layer
-      importScratch: (run, dir) => importProject(run, dir, {}),
+      importScratch: (run, dir, opts = {}) => importProject(run, dir, { signal: opts.signal ?? null }),
       // a game's own test script and its Web export in an isolated copy, and the files of a pack (qa.run, Step 21)
-      runScript: (run, dir, opts) => runHeadless(run, dir, opts),
+      runScript: (run, dir, opts) => runHeadless(run, dir, opts),   // opts.signal stops it at the check's timeout
       exportWeb: (run, dir, out, opts) => exportWeb(run, dir, out, opts),
       packFiles: (file) => readPck(file).entries.map((e) => e.path),
       adapterHashes: (id) => { const a = this.#session(id).adapter; return a ? { manifest_sha256: a.manifest_sha256 ?? null, script_sha256: a.script_sha256 ?? null } : null; },

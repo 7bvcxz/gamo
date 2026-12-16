@@ -12,7 +12,7 @@ Command First: no capability reachable only through a GUI.
 
 **Decision.** A. The CLI exposes every command, generated help, `--json` and NDJSON output and stable
 exit codes (0 ok, 1 command failed, 2 usage/schema, 3 unsupported, 4 permission, 5 runtime/session,
-6 timeout, 10 internal). The Web Editor is a static app served by an `editor/server` transport over
+6 timeout, 7 not run — a quality gate that judged nothing, added in Step 21, 10 internal). The Web Editor is a static app served by an `editor/server` transport over
 the gateway on loopback; every GUI action shows the equivalent CLI invocation and goes through the
 registry. MCP exposes registry commands as tools with the same schemas and returns artifact handles,
 not bulk data.

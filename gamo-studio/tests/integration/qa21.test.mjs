@@ -57,7 +57,11 @@ test('T-QA-SEEDED-BALANCE: a seeded resource-balance bug (level 1 costs more coi
   assert.equal(bad.error?.code, 'E_CHECK_FAILED'); const r = gateOf(bad);
   assert.deepEqual(r.results.filter((x) => x.selected).map((x) => [x.key, x.status]).sort(), [['functional/completion', 'failed'], ['regression/economy', 'failed']]);
   const eco = r.results.find((x) => x.key === 'regression/economy'); assert.match(eco.reason, /exit-1-payable: 4 <= 3 is false/);
-  const comp = r.results.find((x) => x.key === 'functional/completion'); assert.ok(comp.evidence.package, 'the failed scenario left a replay package'); assert.ok(comp.evidence.expected.length > 0);
+  const comp = r.results.find((x) => x.key === 'functional/completion'); assert.ok(comp.evidence.package, 'the failed scenario left a replay package');
+  // expected and actual are the assertion and what the run got (review F2), and the package travels with the run
+  assert.ok(comp.evidence.expected.some((a) => a?.event === 'exit' && a.count === 1), JSON.stringify(comp.evidence.expected));
+  assert.ok(comp.evidence.actual.some((a) => a?.got === 0 && /exit/.test(a.detail)), JSON.stringify(comp.evidence.actual));
+  assert.ok(comp.artifacts.some((a) => a.kind === 'scenario-package') && comp.artifacts.length > 1);
   assert.equal(r.requirements.find((q) => q.id === 'REQ-ECONOMY').status, 'failed');
   restore();
   const good = ok(await g.invoke('qa.run', { project: REF, checks, label: 'repaired' }));
@@ -115,6 +119,15 @@ test('T-QA-STATUSES: passed, failed, blocked, unsupported and not-run counted ap
   const rep = ok(await g.invoke('qa.report', { project: REF, run: r.run, verify: true })); assert.equal(rep.verified.ok, true); assert.ok(rep.verified.artifacts >= 3);
   const art = rep.report.results.find((x) => x.check === 'breaks').artifacts[0]; const f = path.join(qaHome, 'runs', r.run, art.path); fs.chmodSync(f, 0o644); fs.appendFileSync(f, ' ');
   assert.deepEqual(ok(await g.invoke('qa.report', { project: REF, run: r.run, verify: true })).verified.problems.map((p) => p.problem), ['changed']);
+  fs.unlinkSync(f); assert.deepEqual(ok(await g.invoke('qa.report', { project: REF, run: r.run, verify: true })).verified.problems.map((p) => p.problem), ['missing']);
+  // the report itself is sealed (review F3): a copy, an edit, or one the journal never saw is refused wherever it is read
+  const runs = path.join(qaHome, 'runs'); const forged = 'qa-20000101t000001-abcdef'; fs.mkdirSync(path.join(runs, forged));
+  const body = JSON.parse(fs.readFileSync(path.join(runs, r.run, 'report.json'), 'utf8')); fs.writeFileSync(path.join(runs, forged, 'report.json'), JSON.stringify({ ...body, run: forged }));
+  assert.equal((await g.invoke('qa.report', { project: REF, run: forged })).error.code, 'E_CHECK_FAILED', 'a report qa.run did not seal');
+  const own = path.join(runs, r.run, 'report.json'); const orig = fs.readFileSync(own); fs.chmodSync(own, 0o644);
+  fs.writeFileSync(own, JSON.stringify({ ...JSON.parse(orig), gate: { ...JSON.parse(orig).gate, status: 'passed' } }));
+  assert.equal((await g.invoke('qa.report', { project: REF, run: r.run })).error.code, 'E_CHECK_FAILED', 'an edited report'); fs.writeFileSync(own, orig);
+  assert.equal(ok(await g.invoke('qa.report', { project: REF, run: r.run })).report.run, r.run, 'restored, it reads again');
   // a rerun runs what did not pass, as a new run that names the first; the first keeps its verdict
   const again = gateOf(await g.invoke('qa.run', { project: REF, suites: ['probe'], change, rerun_of: r.run }));
   assert.equal(again.rerun_of, r.run); assert.deepEqual(again.results.filter((x) => x.selected).map((x) => x.check).sort(), ['breaks', 'headless-pixels', 'optional', 'writes']);
@@ -162,7 +175,7 @@ test('T-QA-PERF-AUDIO-SCRIPT: frame times, CPU, memory, nodes and draw calls fro
     with: { scenario: 'equivalence-route', ticks: 120, warmup_ticks: 20, soak_ticks: 300, runtime: 'native-rendered', viewport: '640x360', budgets: { frame_ms_p95: 200, rss_mb_max: 4096, nodes_max: 1000, soak_node_growth_max: 50 }, ...extra } });
   ownSuite({ format: 'gamo-qa-suite', format_version: 1, id: 'measure', kind: 'performance', title: 'short measurements', checks: [
     perf('frames'), perf('crowded', { load_bound: 0.5 }),
-    { id: 'sounds', type: 'audio', title: 'three coins', requirements: ['REQ-PROBE'], always: true, timeout_s: 300, with: { scenario: 'equivalence-route', ticks: 300, sounds: { coin: { trigger: 'coin', hz: 880, seconds: 0.06 }, dash: { trigger: 'dash', hz: 880, seconds: 0.06 } }, max_polyphony: 4, onset_tolerance_ms: 80 } },
+    { id: 'sounds', type: 'audio', title: 'coins and dashes across the level change (its banner holds the clock: only the measured clock finds the later sounds)', requirements: ['REQ-PROBE'], always: true, timeout_s: 300, with: { scenario: 'equivalence-route', ticks: 620, sounds: { coin: { trigger: 'coin', hz: 880, seconds: 0.06 }, dash: { trigger: 'dash', hz: 880, seconds: 0.06 } }, max_polyphony: 4, onset_tolerance_ms: 130, max_latency_ms: 130 } },
     { id: 'unit', type: 'godot-script', title: 'the game\'s unit test', requirements: ['REQ-PROBE'], always: true, timeout_s: 600, with: { script: 'res://tests/unit_rules.gd' } },
     { id: 'no-script', type: 'godot-script', title: 'a script that does not exist', requirements: ['REQ-PROBE'], always: true, timeout_s: 600, with: { script: 'res://tests/nowhere.gd' } }] });
   const e = await g.invoke('qa.run', { project: REF, suites: ['measure'] }); const r = gateOf(e);

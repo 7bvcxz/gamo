@@ -42,7 +42,7 @@ A gate with problems does not run (`E_SCHEMA`).
 | `scenario` | `scenario.run` (its runtime, mode, speed, repeat) | the scenario passes, the same in every repeat (or fails, when `expect: fail`) |
 | `timescale` | `timescale.run` (some cells; faults off unless the caller allows fixtures) | every cell equals the stepped baseline; a subset of cells does not decide the suite's release claims, and the report says so |
 | `animation` | `animation.define` (the clip, into the run's home), then `animation.validate` (pixels) or `animation.observe` (the game's own sprite, tick by tick, in a rendered session at the game's viewport) | the frames, pixels, timing and placement are the clip's |
-| `content` | `content.validate`, then invariants over the data: `get`, `count`, `sum … of`, `add`, a literal, `times`, per element with `each` | the schema holds and every invariant holds; a missing value fails, never skips |
+| `content` | `content.validate`, then invariants over the data: `get`, `count`, `sum … of`, `add`, a literal, `times`, per element with `each` | the schema holds and every invariant holds; a missing value fails, never skips; an `each` over an empty array fails unless `allow_empty` (review F11) |
 | `save` | checkpoints (`snapshot.save` at ticks, `snapshot.restore` in a fresh session, both continued); the game's own save carried across a boundary | the restore is exact and continues identically; the carried paths are the same the tick before the save and once loaded |
 | `perf` | §6 | every budget holds and nothing regressed against this host's baseline |
 | `audio` | §7 | every audio check holds |
@@ -93,7 +93,7 @@ not-run > passed.
 | failed | `E_CHECK_FAILED` | 1 |
 | unsupported | `E_UNSUPPORTED` | 3 |
 | blocked | `E_RUNTIME` | 5 |
-| not-run | `E_TIMEOUT` | 6 |
+| not-run | `E_NOT_RUN` | 7 (added to ADR-0011 in Step 21: a timeout said the wrong thing; review F12) |
 
 Whatever the status, the full report is in the error's details.
 
@@ -102,6 +102,8 @@ it never overwrites the first, and the first run's gate keeps its verdict.
 
 **Quarantine.** A flaky check can be quarantined with `qa.quarantine.set`:
 - by name, with an owner, a reason (10 characters or more) and an expiry at most 30 days after the start;
+- starting today or earlier, and ending within 30 days of today: a hand-written entry dated in the future is a problem,
+  and an entry is in force only between its start and its end (review F4);
 - against the revision of the quarantine file the caller read (`E_REVISION` if it changed);
 - dry-runnable, and an authoring command.
 
@@ -124,6 +126,16 @@ What quarantine does:
 **What the report adds:** the host (machine, CPU, cores, memory, load at start and end), the gate, the requirements'
 statuses, and each suite file's hash.
 
+**The report is sealed** (review F3):
+- written once and read-only, with the SHA-256 of its canonical body inside it and in the project's journal of runs
+  (`runs.jsonl`);
+- a report that changed, was copied over another, or is not in the journal is refused wherever it is read:
+  `qa.report`, `qa.compare`, `qa.baseline.set`, and a defect's failing or passing run;
+- this does not stop someone who rewrites the journal too: git and the audit log are the defence there.
+
+**Measuring checks run alone** (review F7): with `parallel` 2–3, perf and audio checks run after the others, one at a
+time, so no other session shares the host while they measure (`ran_alone` in each result).
+
 **Commands:**
 - `qa.report --verify` hashes every artifact again and names any that is missing or changed;
 - `qa.reproduce` plays a scenario failure back from its package (`scenario.reproduce`), or runs any other check
@@ -144,13 +156,18 @@ records `ticks` ticks with the runner's `perf.start`/`perf.stop`.
 - frame time p50, p95, p99 and max, and FPS at p50 and p5;
 - process and physics time p95;
 - the most nodes and objects; draw calls and primitives at p95; texture and video MiB;
-- CPU in cores; peak, start and end resident memory;
+- CPU in cores; resident memory of the session's process tree at the start and the end of the window, and its peak,
+  sampled every 250 ms over the window (`rss_mb_peak`); the largest process's own peak since it started, startup and
+  import included, is `rss_mb_process_hwm` (review F6);
+- the frame times include every frame of the window, the frames of a hold too (a level hand-off runs 255 short frames
+  at one tick on the reference): a mean FPS above the median is that;
 - startup: from the request to a ready session with its inputs scheduled.
 
 **Soak:** an optional run of `soak_ticks` more ticks at max speed, measuring node and memory growth.
 
 **Judged:**
 - **Budgets**, each `ok`, exceeded, or unmeasured when the runtime has no such counter (a headless run draws nothing).
+  A manifest declares at least one; when none could be measured, the check is `unsupported`, not passed (review F5).
 - **The baseline.** Compared only when it is of the same machine, CPU, core count, engine, runtime and renderer, and
   both loads are under the bound. A metric that worsens by more than its tolerance (default 25%) is a regression and
   fails the check.
@@ -177,11 +194,34 @@ The analysis (`audioAnalyze`):
 | polyphony | at most `max_polyphony` sounds at once (game time) |
 | clipping | no more than the allowed full-scale samples; the peak is reported in dBFS |
 
-**Calibration (the reference).** On this host, under a load of about 10 on 16 cores, the spread of onsets around their
-median reached 65 ms in the first acceptance run (`step21/home`, runs `qa-20261216t015216-300338` and `…020637-b5bf91`):
-the 60 ms first chosen failed the repaired reference. The tolerance is 100 ms, as is the window. A sound 150 ms late
-(T-QA-SEEDED, a dash played from a 0.15 s timer) still fails the window. That is the discrimination the check claims; it
-cannot see an error under about 100 ms on a loaded host.
+**Calibration (the reference), corrected after the independent review (F1).** The first explanation, host load, was
+wrong.
+
+**What the recordings show.** The onset errors are systematic and repeat run to run:
+- each tick has its own offset from its measured time, −45 to +15 ms on the reference's route (tick 163 −30 ms, 257 −20,
+  376 +15, 440 −30, 600 −5);
+- the first coin and the last dash sometimes move by one step of about 92 ms. That matches one chunk of the headless
+  mix: 4,096 frames at 44.1 kHz is 92.9 ms. The chunk size is inferred from the step, not read from Godot's source;
+- load does not order the results. A run at load 12 had a 35 ms spread, one at load 10 had 65 ms: the difference was
+  the first coin's step.
+
+**Margins.**
+- With 60 ms the repaired reference failed.
+- With 100 ms it passed the window by only 15 ms, and a step at a −30 ms tick would have failed a healthy build.
+
+**What it is now.**
+- The tolerance and the window are **130 ms**: the worst per-tick offset (45 ms) plus one chunk step (93 ms) fits,
+  with the step's sign.
+- **It can tell** a sound 150 ms late (T-QA-SEEDED, a dash played from a 0.15 s timer): the dash at tick 376 lands
+  about 165 ms from its time.
+- **It cannot tell** a single sound late by less than about 130 ms plus that tick's own offset, up to about 145 ms.
+- The window is required in a manifest (`max_latency_ms`): without it, a constant tone at the right pitch passed every
+  audio check (review F10).
+
+**Blind spots that remain.**
+- **Merged sounds:** a sound within its length plus the tolerance of the same sound is merged and is not tested for
+  presence on its own.
+- **Polyphony** is the game's events against declared lengths, not voices measured in the mix.
 
 **Subjective listening is not measured:** the result says `not-run` and why. Studio claims timing, presence, voices
 and clipping, nothing else. Web sessions cannot record audio (EVIDENCE.md §5): the check is `unsupported` there.
@@ -204,7 +244,7 @@ problem, not a product defect, and is refused. The record carries, from the run:
 |---|---|---|
 | diagnosed | open, reopened | a root cause (15 characters or more) |
 | fixed | open, diagnosed, reopened | a root cause and the fix commit |
-| verified | fixed | a permanent regression check from a suite manifest that **failed** in a recorded run of the defect's build and **passed** in a recorded run of another commit; by someone other than who fixed it (`E_PERMISSION` otherwise) |
+| verified | fixed | a permanent regression check from a suite manifest — the check that found the defect, or one covering its requirements — that **failed** in a recorded run of the defect's build and **passed** in a later, sealed run of another commit with no uncommitted changes; by someone other than who fixed it (`E_PERMISSION` otherwise; review F9) |
 | reopened | fixed, verified, rejected | — |
 | rejected | open, diagnosed, reopened | a reason |
 

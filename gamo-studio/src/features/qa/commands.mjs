@@ -22,6 +22,7 @@ import { adapterPaths } from '../../workspace/conformance.mjs';
 import { studioHome, createRun } from '../../workspace/home.mjs';
 import { makeSessionCopy } from '../../workspace/sessioncopy.mjs';
 import { sessionPort } from '../../core/sessionargs.mjs';
+import { canonicalJSON } from '../../core/canonical.mjs';
 import { procStats, processTree } from '../../core/timescale.mjs';
 import { scenarioProblems } from '../../core/scenarios.mjs';
 import { suiteProblems, requirementsProblems, quarantineProblems, quarantineState, coverage, selectChecks, gateOf, statusOfError, perfSummary, perfVerdict, perfCompare,
@@ -139,10 +140,11 @@ const EXEC = {
     const failed = (first.assertions ?? []).filter((a) => !a.ok);
     const ok = r.pass === want && r.runs.every((x) => x.pass === r.runs[0].pass);
     const artifacts = [];
-    if (first.package) { const man = path.join(homeOf(ctx), first.package, 'package.json'); if (fs.existsSync(man)) artifacts.push({ ...keep(runDir, man, `${c.id}/package.json`, 'scenario-package'), source: first.package }); }
+    // the failure package travels with the gate run: its manifest, report, replay and checkpoints (review F2)
+    if (first.package) { const pk = path.join(homeOf(ctx), first.package); if (fs.existsSync(pk)) for (const f of fs.readdirSync(pk).filter((n) => fs.statSync(path.join(pk, n)).isFile()).sort()) artifacts.push({ ...keep(runDir, path.join(pk, f), `${c.id}/package/${f}`, f === 'package.json' ? 'scenario-package' : /replay/.test(f) ? 'replay' : 'scenario-package-file'), source: `${first.package}/${f}` }); }
     return { status: ok ? 'passed' : 'failed', reason: ok ? null : want ? `the scenario failed: ${failed.slice(0, 3).map((a) => a.detail ?? a.path).join('; ')}` : 'the scenario was expected to fail and passed',
       evidence: { scenario: w.scenario, scenario_runs: r.runs.map((x) => x.run), repeatable: r.repeatable ?? null, tick: first.end?.tick ?? null, end: first.end ?? null, provenance: first.provenance ?? null,
-        replay: first.replay ?? null, package: first.package ?? null, identity: first.identity ?? null, expected: failed.map((a) => ({ path: a.path ?? null, op: a.op ?? null, value: a.value ?? null })), actual: failed.map((a) => a.actual ?? null) }, artifacts };
+        replay: first.replay ?? null, package: first.package ?? null, identity: first.identity ?? null, expected: failed.map((a) => a.assertion ?? null), actual: failed.map((a) => ({ got: a.got ?? null, detail: a.detail ?? null })) }, artifacts };
   },
   async timescale(ctx, g, c, runDir, signal) {
     const w = c.with;
@@ -244,10 +246,12 @@ const EXEC = {
       if (w.warmup_ticks) await call(ctx, 'time.advance', { session: sid, ticks: w.warmup_ticks }, { signal });
       const pids = processTree(s.pid); const p = sessionPort(ctx);
       const c0 = procStats(s.pid)?.cpu_ms ?? null; const rss0 = rssNowMb(pids); const w0 = Date.now();
+      // the tree's resident memory sampled every 250 ms over the window: the peak of the window, not a process's since start (review F6)
+      let treePeak = rss0; const sampler = setInterval(() => { treePeak = Math.max(treePeak, rssNowMb(processTree(s.pid))); }, 250);
       await p.request(sid, 'perf.start', { every: 30 });
-      await call(ctx, 'time.advance', { session: sid, ticks: w.ticks }, { signal });
+      try { await call(ctx, 'time.advance', { session: sid, ticks: w.ticks }, { signal }); } finally { clearInterval(sampler); }
       const rec = await p.request(sid, 'perf.stop', {}, { timeoutMs: 30000 });
-      const wallMs = Date.now() - w0; const ps = procStats(s.pid); const rss1 = rssNowMb(processTree(s.pid)); const loadAfter = os.loadavg()[0];
+      const wallMs = Date.now() - w0; const ps = procStats(s.pid); const rss1 = rssNowMb(processTree(s.pid)); treePeak = Math.max(treePeak, rss1); const loadAfter = os.loadavg()[0];
       let soak = null;
       if (w.soak_ticks) {
         await call(ctx, 'time.set', { session: sid, speed: 'max' }, { signal });
@@ -256,13 +260,15 @@ const EXEC = {
         const n1 = (await call(ctx, 'runtime.inspect', { session: sid })).runtime?.node_count ?? null; const r1 = rssNowMb(processTree(s.pid));
         soak = { ticks: w.soak_ticks, wall_ms: Date.now() - ts, rss_start_mb: r0, rss_end_mb: r1, rss_growth_mb: r1 - r0, node_start: n0, node_end: n1, node_growth: n0 !== null && n1 !== null ? n1 - n0 : null };
       }
-      const summary = perfSummary(rec, { cpuMs: c0 !== null && ps ? ps.cpu_ms - c0 : null, wallMs, rssPeakMb: ps?.peak_rss_mb ?? null, rssStartMb: rss0, rssEndMb: rss1, startupMs, soak });
+      const summary = perfSummary(rec, { cpuMs: c0 !== null && ps ? ps.cpu_ms - c0 : null, wallMs, rssPeakMb: treePeak, rssStartMb: rss0, rssEndMb: rss1, startupMs, soak });
+      summary.rss_mb_process_hwm = ps?.peak_rss_mb ?? null;   // the largest process's own peak since it started (startup and import included)
       const verdict = perfVerdict(summary, w.budgets);
       const engine = (await call(ctx, 'session.probe', { session: sid })).engine ?? null;
       const host = hostFingerprint({ engine, runtime, renderingDriver: rec.rendering_driver ?? null });
       const bfile = path.join(qaHome(ctx, g.p.id), 'baselines', `${c.suite}--${c.id}.json`); const base = fs.existsSync(bfile) ? JSON.parse(fs.readFileSync(bfile, 'utf8')) : null;
       const comparable = !!base && sameHost(base.host, host) && (base.load ?? 0) <= bound && loadAfter <= bound;
       const cmp = base ? perfCompare(base.summary, summary, w.baseline_tolerance ?? {}, { comparable, why: comparable ? null : !sameHost(base.host, host) ? 'the baseline is of another host, engine, runtime or renderer' : 'a load above the bound' }) : { comparable: false, why: 'no baseline for this check (qa.baseline.set)', regressions: [], rows: [] };
+      if (!verdict.measured) return { status: 'unsupported', reason: 'no budget could be measured in this runtime: nothing was judged', evidence: { metrics: summary, budgets: verdict.rows, host }, metrics: summary, host };
       const ok = verdict.ok && !cmp.regressions.length;
       const raw = keepJson(runDir, `${c.id}/perf.json`, { summary, verdict, baseline: cmp, host, load: { before: loadBefore, after: loadAfter, bound }, recording: rec }, 'perf');
       return { status: ok ? 'passed' : 'failed', reason: ok ? null : [...verdict.rows.filter((r) => r.ok === false).map((r) => `${r.metric} ${r.value} vs budget ${r.limit}`), ...cmp.regressions.map((m) => `${m} regressed over this host's baseline`)].join('; '),
@@ -301,9 +307,11 @@ const EXEC = {
     const run = createRun({ kind: 'qa', home: homeOf(ctx), repo: g.repo, meta: { gate: path.basename(runDir), check: c.id }, templates: false });
     const copy = path.join(run.dir, 'copy');
     try { makeSessionCopy({ repo: g.repo, gamePath: g.p.path, commit: 'HEAD', dest: copy, includeDirty: true, keepExcluded: true }); } catch (e) { return { status: 'blocked', reason: `the session copy failed: ${e.message}` }; }
-    const imp = await ctx.sessions.importScratch(run, copy);
+    const imp = await ctx.sessions.importScratch(run, copy, { signal });
+    if (signal?.aborted) return { status: 'blocked', reason: `the check's timeout passed during the import` };
     if (!imp.ok) return { status: 'blocked', reason: `the import failed: ${imp.first_error ?? `exit ${imp.exit_code}`}`, artifacts: [keep(runDir, imp.log, `${c.id}/import.log`, 'log')] };
-    const r = await ctx.sessions.runScript(run, copy, { frames: c.with.frames ?? 600, name: 'script', script: c.with.script });
+    const r = await ctx.sessions.runScript(run, copy, { frames: c.with.frames ?? 600, name: 'script', script: c.with.script, signal });
+    if (signal?.aborted || r.timed_out) return { status: 'blocked', reason: 'the script ran past its timeout: a timeout is blocked, not a verdict (QA_GATES.md §4)', artifacts: [keep(runDir, r.log, `${c.id}/script.log`, 'log')] };
     return { status: r.ok ? 'passed' : 'failed', reason: r.ok ? null : `exit ${r.exit_code}${r.timed_out ? ' (timed out)' : ''}, ${r.script_errors} script error(s): ${r.first_error ?? ''}`.trim(),
       evidence: { script: c.with.script, exit_code: r.exit_code, script_errors: r.script_errors, engine_errors: r.engine_errors, leaks: r.leaks, wall_ms: r.wall_ms, studio_run: run.id, expected: 'exit 0, no script or engine error, no leak', actual: r.first_error },
       artifacts: [keep(runDir, r.log, `${c.id}/script.log`, 'log')] };
@@ -313,7 +321,7 @@ const EXEC = {
     const w = c.with ?? {}; const run = createRun({ kind: 'qa', home: homeOf(ctx), repo: g.repo, meta: { gate: path.basename(runDir), check: c.id } });
     const copy = path.join(run.dir, 'copy');
     try { makeSessionCopy({ repo: g.repo, gamePath: g.p.path, commit: 'HEAD', dest: copy, includeDirty: true }); } catch (e) { return { status: 'blocked', reason: `the session copy failed: ${e.message}` }; }
-    const imp = await ctx.sessions.importScratch(run, copy); if (!imp.ok) return { status: 'blocked', reason: `the import failed: ${imp.first_error ?? `exit ${imp.exit_code}`}` };
+    const imp = await ctx.sessions.importScratch(run, copy, { signal }); if (!imp.ok) return { status: 'blocked', reason: `the import failed: ${imp.first_error ?? `exit ${imp.exit_code}`}` };
     const t0 = Date.now(); const ex = await ctx.sessions.exportWeb(run, copy, path.join(run.dir, 'web'), { preset: w.preset ?? 'Web', signal }); const exportMs = Date.now() - t0;
     if (!ex.ok && !ex.pck) return { status: ex.templates && !ex.templates.ok ? 'unsupported' : 'failed', reason: `the export failed: ${ex.first_error ?? `exit ${ex.exit_code}`}`, artifacts: ex.log ? [keep(runDir, ex.log, `${c.id}/export.log`, 'log')] : [] };
     let paths = []; try { paths = ctx.sessions.packFiles(ex.pck); } catch (e) { return { status: 'blocked', reason: `the pack could not be read: ${e.message}` }; }
@@ -344,7 +352,27 @@ function gitBuild(repo, gamePath) {
 }
 async function pool(items, n, fn) { const out = new Array(items.length); let i = 0; const worker = async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k]); } }; await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker)); return out; }
 const runsDir = (ctx, project) => path.join(qaHome(ctx, project), 'runs');
-function readReport(ctx, project, run) { const f = path.join(runsDir(ctx, project), run, 'report.json'); if (!fs.existsSync(f)) throw new StudioError('E_PATH', `no QA run ${run} of ${project}`); return JSON.parse(fs.readFileSync(f, 'utf8')); }
+/**
+ * A gate run's report is sealed (review F3): written once, read-only, with the SHA-256 of its canonical body inside it
+ * and in the project's journal of runs. Reading checks both; a changed, copied or unjournalled report is refused, so a
+ * forged run cannot verify a defect. (Someone who rewrites the journal too is not stopped by a checksum: git and the
+ * audit log are the defence there.)
+ */
+const journalOfRuns = (ctx, project) => path.join(qaHome(ctx, project), 'runs.jsonl');
+function sealReport(ctx, project, runDir, report) {
+  const body = canonicalJSON(report); const seal = sha(body); const f = path.join(runDir, 'report.json');
+  fs.writeFileSync(f, `${JSON.stringify({ ...report, seal: { sha256: seal, of: 'the canonical JSON of the report without this field' } }, null, 1)}\n`, { flag: 'wx', mode: 0o444 });
+  fs.appendFileSync(journalOfRuns(ctx, project), `${JSON.stringify({ run: report.run, sha256: seal, at: new Date().toISOString() })}\n`);
+}
+function readReport(ctx, project, run) {
+  const f = path.join(runsDir(ctx, project), run, 'report.json'); if (!fs.existsSync(f)) throw new StudioError('E_PATH', `no QA run ${run} of ${project}`);
+  const doc = JSON.parse(fs.readFileSync(f, 'utf8')); const { seal, ...body } = doc;
+  if (body.run !== run) throw new StudioError('E_CHECK_FAILED', `the report of ${run} names run ${body.run}: a report copied over another`);
+  if (!seal || sha(canonicalJSON(body)) !== seal.sha256) throw new StudioError('E_CHECK_FAILED', `the report of ${run} is not the one qa.run sealed (its seal does not match)`);
+  const j = fs.existsSync(journalOfRuns(ctx, project)) ? fs.readFileSync(journalOfRuns(ctx, project), 'utf8').split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter((e) => e?.run === run) : [];
+  if (!j.length || j.at(-1).sha256 !== seal.sha256) throw new StudioError('E_CHECK_FAILED', `the report of ${run} is not in the journal of runs (or not as it was sealed)`);
+  return body;
+}
 const defFile = (ctx, project, id) => path.join(qaHome(ctx, project), 'defects', `${id}.json`);
 function readDefect(ctx, project, id) { const f = defFile(ctx, project, id); if (!fs.existsSync(f)) throw new StudioError('E_PATH', `no defect ${id} of ${project}`); return JSON.parse(fs.readFileSync(f, 'utf8')); }
 
@@ -362,7 +390,9 @@ async function runGate(ctx, inp) {
   const run = `qa-${stamp()}`; const runDir = path.join(runsDir(ctx, inp.project), run); fs.mkdirSync(path.join(runDir, 'artifacts'), { recursive: true });
   const build = gitBuild(g.repo, g.p.path); const t0 = Date.now(); const loadStart = os.loadavg();
   const now = new Date(); const parallel = Math.min(3, Math.max(1, inp.parallel ?? 1));
-  const results = await pool(sel, parallel, async (s) => {
+  // measuring checks (perf, audio) run alone, after the others: a measurement beside another session measures both (review F7)
+  const MEASURING = new Set(['perf', 'audio']);
+  const runOne = async (s) => {
     const base = { key: s.key, suite: s.suite, check: s.check.id, type: s.check.type, title: s.check.title, requirements: s.check.requirements, required: s.check.required !== false, selected: s.selected, why_selected: s.why, quarantine: quarantineState(g.quarantine, s.key, now) };
     if (!s.selected) return { ...base, status: 'not-run', reason: s.why };
     if (ctx.signal?.aborted) return { ...base, status: 'not-run', reason: 'the gate run was cancelled before this check started' };
@@ -372,8 +402,11 @@ async function runGate(ctx, inp) {
     try { r = await EXEC[s.check.type](ctx, g, { ...s.check, suite: s.suite }, runDir, ac.signal); }
     catch (e) { r = { status: ac.signal.aborted && !ctx.signal?.aborted ? 'blocked' : e.code === 'E_CANCELLED' ? 'not-run' : statusOfError(e.code), reason: `${e.code ?? 'error'}: ${e.message}`, error_code: e.code ?? 'E_INTERNAL' }; }
     finally { clearTimeout(timer); ctx.signal?.removeEventListener('abort', onAbort); }
-    return { ...base, ...r, artifacts: r.artifacts ?? [], wall_ms: Date.now() - c0, load_at_end: Math.round(os.loadavg()[0] * 100) / 100 };
-  });
+    return { ...base, ...r, artifacts: r.artifacts ?? [], wall_ms: Date.now() - c0, load_at_end: Math.round(os.loadavg()[0] * 100) / 100, ran_alone: MEASURING.has(s.check.type) || parallel === 1 };
+  };
+  const first = await pool(sel.filter((s) => !MEASURING.has(s.check.type)), parallel, runOne);
+  const alone = await pool(sel.filter((s) => MEASURING.has(s.check.type)), 1, runOne);
+  const byKey = new Map([...first, ...alone].map((r) => [r.key, r])); const results = sel.map((s) => byKey.get(s.key));
   const gate = gateOf(results);
   const req = coverage(g.requirements, suites).requirements.map((rq) => {
     const rs = results.filter((r) => r.requirements.includes(rq.id) && r.selected); const worst = rs.reduce((w, r) => (['failed', 'blocked', 'unsupported', 'not-run', 'passed'].indexOf(r.status) < ['failed', 'blocked', 'unsupported', 'not-run', 'passed'].indexOf(w) ? r.status : w), rs.length ? 'passed' : 'not-run');
@@ -382,12 +415,12 @@ async function runGate(ctx, inp) {
   const report = { format: 'gamo-qa-report', format_version: 1, run, project: inp.project, label: inp.label ?? null, rerun_of: inp.rerun_of ?? null, started: new Date(t0).toISOString(), wall_ms: Date.now() - t0, build,
     change: inp.change ?? null, parallel, host: { ...hostFingerprint(), load_start: loadStart.map((x) => Math.round(x * 100) / 100), load_end: os.loadavg().map((x) => Math.round(x * 100) / 100), mem_available_mb: Math.round(os.freemem() / 1048576) },
     gate, results, requirements: req, suites: g.suites.map((s) => ({ id: s.id, file: s.file, source: s.source, sha256: s.sha256 })), quarantine_entries: g.quarantine?.entries?.length ?? 0 };
-  writeJson(path.join(runDir, 'report.json'), report);
+  sealReport(ctx, inp.project, runDir, report);
   return { report, runDir };
 }
 
 export function register(reg) {
-  const common = { capability: 'qa', session: 'none', errors: ['E_SCHEMA', 'E_PATH', 'E_UNSUPPORTED'] };
+  const common = { capability: 'qa', session: 'none', errors: ['E_SCHEMA', 'E_PATH', 'E_UNSUPPORTED', 'E_CHECK_FAILED'] };
   const REPORT = { type: 'object', required: ['run', 'gate', 'results'], properties: { run: { type: 'string' }, project: { type: 'string' }, gate: { type: 'object' }, results: { type: 'array', items: { type: 'object' } }, requirements: { type: 'array', items: { type: 'object' } },
     build: { type: 'object' }, host: { type: 'object' }, wall_ms: { type: 'number', 'x-unit': 'ms' }, rerun_of: { type: ['string', 'null'] }, change: { type: ['object', 'null'] }, parallel: { type: 'integer', 'x-unit': 'checks' }, report_path: { type: 'string' } } };
   const CHANGE = obj({ paths: { type: 'array', maxItems: 500, items: { type: 'string', minLength: 1, maxLength: 300 } }, kinds: KINDS, risk: { enum: ['low', 'medium', 'high'] } });
@@ -405,7 +438,7 @@ export function register(reg) {
   });
 
   reg.register({ ...common, id: 'qa.run', version: '1.0.0', stateful: true, summary: 'Run a game\'s quality gate (all, some suites or checks, or what a change selects): each check passed, failed, blocked, not-run or unsupported, with evidence; no silent retries',
-    side_effect: 'control', timeout_ms: 21600000, cancellable: true, idempotent: false, artifacts: ['report'], errors: ['E_SCHEMA', 'E_PATH', 'E_UNSUPPORTED', 'E_CHECK_FAILED', 'E_RUNTIME', 'E_TIMEOUT', 'E_CANCELLED'],
+    side_effect: 'control', timeout_ms: 21600000, cancellable: true, idempotent: false, artifacts: ['report'], errors: ['E_SCHEMA', 'E_PATH', 'E_UNSUPPORTED', 'E_CHECK_FAILED', 'E_RUNTIME', 'E_TIMEOUT', 'E_NOT_RUN', 'E_CANCELLED'],
     input: obj({ project: PROJECT, suites: { type: 'array', minItems: 1, items: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,47}$' } }, checks: { type: 'array', minItems: 1, items: KEY }, change: CHANGE,
       parallel: { type: 'integer', minimum: 1, maximum: 3, 'x-unit': 'checks' }, rerun_of: RUN, label: { type: 'string', maxLength: 120 } }, ['project']),
     output: REPORT,
@@ -423,7 +456,7 @@ export function register(reg) {
     examples: [{ input: { project: REF }, cli: `gstudio qa.report --project ${REF}` }, { input: { project: REF, run: 'qa-20261216t010203-abcdef', verify: true } }],
   }, (inp, ctx) => {
     const dir = runsDir(ctx, inp.project);
-    const runs = (fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter((n) => /^qa-/.test(n) && fs.existsSync(path.join(dir, n, 'report.json'))).sort().map((n) => { const r = JSON.parse(fs.readFileSync(path.join(dir, n, 'report.json'), 'utf8')); return { run: n, started: r.started, gate: r.gate.status, counts: r.gate.counts, commit: r.build?.commit ?? null, label: r.label, rerun_of: r.rerun_of }; });
+    const runs = (fs.existsSync(dir) ? fs.readdirSync(dir) : []).filter((n) => /^qa-/.test(n) && fs.existsSync(path.join(dir, n, 'report.json'))).sort().map((n) => { try { const r = readReport(ctx, inp.project, n); return { run: n, started: r.started, gate: r.gate.status, counts: r.gate.counts, commit: r.build?.commit ?? null, label: r.label, rerun_of: r.rerun_of, sealed: true }; } catch (e) { return { run: n, sealed: false, problem: e.message }; } });
     if (!inp.run) return { runs, report: null, verified: null };
     const report = readReport(ctx, inp.project, inp.run); let verified = null;
     if (inp.verify) {
@@ -435,7 +468,7 @@ export function register(reg) {
   });
 
   reg.register({ ...common, id: 'qa.reproduce', version: '1.0.0', stateful: true, summary: 'Reproduce a recorded check: a scenario failure from its replay package (scenario.reproduce), any other check by running it again; says whether the verdict repeats',
-    side_effect: 'control', timeout_ms: 7200000, cancellable: true, idempotent: false, errors: ['E_SCHEMA', 'E_PATH', 'E_UNSUPPORTED', 'E_RUNTIME'],
+    side_effect: 'control', timeout_ms: 7200000, cancellable: true, idempotent: false, errors: ['E_SCHEMA', 'E_PATH', 'E_UNSUPPORTED', 'E_RUNTIME', 'E_CHECK_FAILED'],
     input: obj({ project: PROJECT, run: RUN, check: KEY }, ['project', 'run', 'check']),
     output: { type: 'object', required: ['reproduced', 'how'], properties: { reproduced: { type: 'boolean' }, how: { type: 'string' }, recorded: { type: 'object' }, now: { type: 'object' } } },
     examples: [{ input: { project: REF, run: 'qa-20261216t010203-abcdef', check: 'functional/dash-cooldown' } }],
@@ -547,7 +580,8 @@ export function register(reg) {
     examples: [{ input: { project: REF, defect: 'qad-20261216t010203-abcdef', status: 'fixed', by: { kind: 'agent', id: 'builder' }, root_cause: 'player.gd decremented the cooldown by two per tick', fix_commit: '71349d08' } }],
   }, (inp, ctx) => {
     const d = readDefect(ctx, inp.project, inp.defect); const g = loadGate(ctx, inp.project);
-    const pr = defectUpdateProblems(d, inp, { runOf: (run) => { try { return run ? readReport(ctx, inp.project, run) : null; } catch { return null; } }, checkExists: (k) => g.keys.has(k) });
+    const reqOf = (k) => { const [su, ch] = k.split('/'); return g.suites.find((x) => x.id === su)?.doc?.checks?.find((x) => x.id === ch)?.requirements ?? []; };
+    const pr = defectUpdateProblems(d, inp, { runOf: (run) => { try { return run ? readReport(ctx, inp.project, run) : null; } catch { return null; } }, checkExists: (k) => g.keys.has(k), requirementsOf: reqOf });
     if (pr.length) throw new StudioError(pr.some((p) => p.code === 'self_verification') ? 'E_PERMISSION' : 'E_SCHEMA', `update refused: ${pr.map((p) => p.detail).join('; ')}`, { problems: pr });
     const at = new Date().toISOString();
     const next = { ...d, status: inp.status, ...(inp.severity ? { severity: inp.severity } : {}), ...(inp.root_cause ? { root_cause: inp.root_cause } : {}), ...(inp.fix_commit ? { fix: { commit: inp.fix_commit, at, by: inp.by } } : {}),

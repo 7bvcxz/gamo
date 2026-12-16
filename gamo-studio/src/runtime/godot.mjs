@@ -38,8 +38,8 @@ async function godot(run, name, args, { timeoutMs = 600000, extraEnv = {}, allow
 const heavy = (name, fn, opts) => (opts?.heavy === false ? fn(null) : withHeavySlot(name, fn));
 export const importProject = (run, dir, opts = {}) => heavy('import', (track) => godot(run, 'import', ['--headless', '--path', dir, '--import'], { signal: opts.signal, onSpawn: opts.onSpawn ?? track }), opts);
 export const editorLoad = (run, dir) => godot(run, 'editor_load', ['--headless', '--path', dir, '--editor', '--quit']);
-export const runHeadless = (run, dir, { frames = 120, name = 'run_headless', script = null, extraEnv = {} } = {}) =>
-  godot(run, name, ['--headless', '--path', dir, '--quit-after', String(frames), ...(script ? ['--script', script] : [])], { extraEnv });
+export const runHeadless = (run, dir, { frames = 120, name = 'run_headless', script = null, extraEnv = {}, signal = null } = {}) =>
+  godot(run, name, ['--headless', '--path', dir, '--quit-after', String(frames), ...(script ? ['--script', script] : [])], { extraEnv, signal });
 export async function exportWeb(run, dir, outDir, { preset = 'Web', release = true, heavy: h, signal = null, onSpawn = null } = {}) {
   const tpl = verifyRunTemplates(run);            // immediately before the export (review F-B1)
   if (!tpl.ok) return { step: 'export_web', ok: false, templates: tpl, first_error: tpl.reason };

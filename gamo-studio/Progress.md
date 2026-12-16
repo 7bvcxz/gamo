@@ -3,6 +3,52 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 21 — Quality gate, regression, performance, audio and defect lifecycle (#217) — 2026-12-16
+
+- Built (`76072ca6`, `db57093b`, corrections after the review; normative `architecture/QA_GATES.md`):
+  - `qa.*` on suite manifests in the adapter's qa folder (`contracts/qa-suite.schema.json`): ten kinds; checks cite
+    requirements (coverage, uncovered named); selection by paths, kinds and risk.
+  - Statuses passed, failed, blocked, not-run and unsupported, counted apart, each with its own exit code (1, 5, 3, 7).
+  - No silent retries (`rerun_of` is a new run beside the first). Quarantine: an owner, a reason, at most 30 days,
+    revisioned.
+  - Evidence with hashes; reports sealed (`runs.jsonl`); `qa.report --verify`, `qa.reproduce`, `qa.compare`,
+    `qa.baseline.set`.
+  - Check types: scenario, timescale, animation (validate and observe), content (balance invariants), save
+    (checkpoints, and the game's own save read the tick before it and once loaded), perf, audio, godot-script,
+    export, command.
+    - perf: the runner's perf.start/stop, process-tree CPU and memory, budgets and this host's baseline; a loaded
+      host blocks.
+    - audio: the mix beside the frames' clock — pairing, onsets, window, polyphony, clipping; listening is not
+      claimed.
+  - Defects: from a failed run with its evidence; verified only with a regression of that defect that failed on its
+    build and passed later on a clean commit, by someone other than the fixer.
+- Verified:
+  - unit 200/0 (qa21 8/8); integration qa21 6/6;
+  - mutations: 20/20 caught (`step21/mutations.txt`).
+- Acceptance (`~/Workspace/gamo-studio-artifacts/step21/run2/`):
+  - the repaired reference passed the whole gate twice, 18/18;
+  - five seeded commits each failed the gate that claims them:
+    - the wall-clock dash: `unit/time-rules`;
+    - the per-frame cooldown: `functional/dash-cooldown` and `unit/time-rules`;
+    - the hand-off losing hits: `save/level-carry`;
+    - the beacon 3 px off: `visual/landmark-observed`;
+    - level 1 priced at 4: `regression/economy`, completion, real play, last coin and level-carry.
+  - Every artifact re-hashed. Five defects recorded, fixed, and verified by the independent reviewer.
+  - Host: k12, 16 cores, 57 GB, opengl3, load 8–12; no device or human check claimed.
+- Independent review (`architecture/REVIEW_STEP21.md`): met after listed non-blocking corrections. All corrected:
+  - the audio calibration's cause (a mix chunk, not load) and a 130 ms window;
+  - scenario expected/actual and packages;
+  - sealed reports;
+  - quarantine dates;
+  - perf without measures;
+  - memory sampled over the window;
+  - measuring checks alone;
+  - script timeouts;
+  - stricter verification;
+  - `E_NOT_RUN`.
+- First found by the acceptance itself: a wall-clock bug was "unsupported" everywhere (sessions refused), with no
+  check saying "failed"; and a 60 ms audio tolerance failed the repaired build. Both are corrected (db57093b).
+
 ## Step 20 — The AI development team: roles, independent QA and orchestration (#216) — 2026-12-16
 
 - Built (`753fbae2`; normative `architecture/TEAM.md`):

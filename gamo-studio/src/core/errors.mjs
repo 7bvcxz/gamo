@@ -15,6 +15,7 @@ export const ERROR_CODES = Object.freeze({
   E_PATH: 'a path is outside the allowed roots',
   E_RUNTIME: 'the game runtime failed',
   E_CHECK_FAILED: 'a check or gate ran to completion and its verdict is fail (the report is in details)',
+  E_NOT_RUN: 'a gate judged nothing: no required check was selected and run (the report is in details)',
   E_INTERNAL: 'a Studio defect',
 });
 // Exit codes per ADR-0011.
@@ -24,7 +25,7 @@ export const EXIT_CODES = Object.freeze({ ok: 0, failed: 1,
   E_SCHEMA: 2, E_UNKNOWN_COMMAND: 2, E_VERSION: 2, E_PATH: 2, E_TICK_PAST: 2,
   E_UNSUPPORTED: 3, E_PERMISSION: 4,
   E_SESSION: 5, E_RUNTIME: 5, E_CLOCK_OVERRUN: 5, E_CLOCK_GUARD: 5,
-  E_TIMEOUT: 6, E_INTERNAL: 10 });
+  E_TIMEOUT: 6, E_NOT_RUN: 7, E_INTERNAL: 10 });
 
 export class StudioError extends Error {
   constructor(code, message, details) {

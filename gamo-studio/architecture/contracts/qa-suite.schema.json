@@ -111,6 +111,7 @@
               "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,47}$" },
               "title": { "type": "string", "maxLength": 200 },
               "each": { "type": "string", "description": "an array path: the operands are read relative to each element" },
+              "allow_empty": { "type": "boolean", "description": "an empty array passes (default: it fails: a rule over each of nothing proves nothing)" },
               "left": { "$ref": "#/$defs/operand" }, "op": { "enum": ["==", "!=", ">=", "<=", ">", "<"] }, "right": { "$ref": "#/$defs/operand" }
             }
           }
@@ -142,7 +143,7 @@
         "speed": { "$ref": "#/$defs/session_opts/speed" },
         "load_bound": { "type": "number", "minimum": 0.5, "description": "a 1-minute load above this (default: the core count) blocks the measurement instead of judging it" },
         "budgets": {
-          "type": "object", "additionalProperties": false,
+          "type": "object", "additionalProperties": false, "minProperties": 1,
           "properties": {
             "frame_ms_p50": { "type": "number", "description": "in ms" }, "frame_ms_p95": { "type": "number", "description": "in ms" }, "frame_ms_p99": { "type": "number", "description": "in ms" },
             "fps_p50_min": { "type": "number", "description": "in frames per second" }, "fps_p5_min": { "type": "number", "description": "in frames per second" },
@@ -155,7 +156,7 @@
       }
     },
     "with_audio": {
-      "type": "object", "additionalProperties": false, "required": ["scenario", "ticks", "sounds"],
+      "type": "object", "additionalProperties": false, "required": ["scenario", "ticks", "sounds", "max_latency_ms"],
       "properties": {
         "scenario": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" },
         "ticks": { "type": "integer", "minimum": 30, "maximum": 36000, "description": "in ticks" },

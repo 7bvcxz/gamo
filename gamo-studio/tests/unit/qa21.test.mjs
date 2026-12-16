@@ -22,11 +22,16 @@ test('T-QA-MANIFEST: a suite is checked against its schema and meaning — uniqu
   assert.deepEqual(requirementsProblems({ format: 'gamo-qa-requirements', format_version: 1, requirements: [{ id: 'REQ-A', text: 'the thing' }, { id: 'REQ-A', text: 'the game does the thing' }] }).map((p) => p.code).sort(), ['duplicate_requirement', 'schema']);
   const q = (e) => ({ format: 'gamo-qa-quarantine', format_version: 1, entries: [e] });
   const good = { check: 'functional/a', owner: 'td', reason: 'flaky under load; see defect', since: '2026-12-16', expires: '2026-12-30' };
-  assert.deepEqual(quarantineProblems(q(good), { checks: new Set(['functional/a']) }), []);
-  assert.deepEqual(quarantineProblems(q({ ...good, owner: '' }), {}).map((p) => p.code), ['no_owner'], 'an owner');
-  assert.deepEqual(quarantineProblems(q({ ...good, expires: undefined }), {}).map((p) => p.code), ['no_expiry'], 'an expiry');
-  assert.deepEqual(quarantineProblems(q({ ...good, expires: '2027-03-01' }), {}).map((p) => p.code), ['expiry_too_far'], 'at most 30 days');
-  assert.deepEqual(quarantineProblems(q(good), { checks: new Set(['functional/b']) }).map((p) => p.code), ['unknown_check']);
+  const now = new Date('2026-12-16T12:00:00Z');
+  assert.deepEqual(quarantineProblems(q(good), { checks: new Set(['functional/a']), now }), []);
+  assert.deepEqual(quarantineProblems(q({ ...good, owner: '' }), { now }).map((p) => p.code), ['no_owner'], 'an owner');
+  assert.deepEqual(quarantineProblems(q({ ...good, expires: undefined }), { now }).map((p) => p.code), ['no_expiry'], 'an expiry');
+  assert.deepEqual(quarantineProblems(q({ ...good, expires: '2027-03-01' }), { now }).map((p) => p.code), ['expiry_too_far'], 'at most 30 days');
+  assert.deepEqual(quarantineProblems(q(good), { checks: new Set(['functional/b']), now }).map((p) => p.code), ['unknown_check']);
+  // a start in the future stretches the exemption (review F4): refused, and not in force before it starts
+  assert.deepEqual(quarantineProblems(q({ ...good, since: '2029-01-01', expires: '2029-01-31' }), { now }).map((p) => p.code), ['future_start']);
+  assert.deepEqual(quarantineProblems(q({ ...good, since: '2026-11-01', expires: '2026-11-30' }), { now }), [], 'an old entry is a valid record (it has simply expired)');
+  assert.equal(quarantineState(q({ ...good, since: '2029-01-01', expires: '2029-01-31' }), 'functional/a', now).active, false, 'not in force before its start');
   assert.deepEqual(quarantineState(q(good), 'functional/a', new Date('2026-12-30T23:00:00Z')).active, true, 'in force through its last day');
   assert.deepEqual(quarantineState(q(good), 'functional/a', new Date('2026-12-31T00:00:01Z')).expired, true);
 });
@@ -68,6 +73,8 @@ test('T-QA-PERF: frame percentiles, FPS, counters, CPU and memory from a recordi
   assert.equal(s.frames, 99); assert.equal(s.frame_ms_p50, 16.67); assert.equal(s.frame_ms_max, 50); assert.equal(s.fps_p50, 60);
   assert.deepEqual([s.nodes_max, s.draw_calls_p95, s.texture_mb, s.cpu_cores], [52, 14, 4, 0.5]);
   assert.equal(percentile([1, 2, 3, 4], 50), 2); assert.equal(percentile([], 50), null);
+  assert.equal(perfVerdict({ frame_ms_p95: null }, { frame_ms_p95: 20 }).measured, 0, 'nothing measured is said (review F5)');
+  assert.deepEqual(perfVerdict(s, { fps_p5_min: 61 }).rows.map((x) => [x.metric, x.ok]), [['fps_p5', false]], 'the 5th-percentile frame rate has its own budget');
   const v = perfVerdict(s, { frame_ms_p95: 20, fps_p50_min: 55, nodes_max: 40, rss_mb_max: 300, soak_rss_growth_mb_max: 10 });
   assert.deepEqual(v.rows.map((x) => [x.budget, x.ok]), [['frame_ms_p95', true], ['fps_p50_min', true], ['nodes_max', false], ['rss_mb_max', true], ['soak_rss_growth_mb_max', null]]); assert.equal(v.ok, false);
   const worse = { ...s, frame_ms_p95: s.frame_ms_p95 * 1.6 };
@@ -129,6 +136,8 @@ test('T-QA-INVARIANTS: balance rules over the data — get, count, sum, add, eac
   const r = contentInvariants(bad, inv); assert.deepEqual(r.map((x) => x.ok), [false, true, true, true]); assert.match(r[0].failures[0].detail, /4 <= 3/);
   const each = contentInvariants({ levels: [{ exit: { price_coins: 0 } }] }, [inv[2]])[0]; assert.equal(each.failures[0].at, 'levels.0');
   assert.equal(contentInvariants(doc, [{ id: 'm', left: { get: 'nowhere.x' }, op: '>=', right: { value: 1 } }])[0].ok, false, 'a missing value fails');
+  assert.equal(contentInvariants({ levels: [] }, [inv[2]])[0].ok, false, 'each over an empty array fails (review F11)');
+  assert.equal(contentInvariants({ levels: [] }, [{ ...inv[2], allow_empty: true }])[0].ok, true);
 });
 
 test('T-QA-DEFECT: a defect moves only as the lifecycle allows — a root cause for a diagnosis or a fix, a fix commit, and verification only with a regression check that failed on the defect\'s build and passed on another, by someone who did not fix it', () => {
@@ -150,6 +159,18 @@ test('T-QA-DEFECT: a defect moves only as the lifecycle allows — a root cause 
   assert.deepEqual(codes(fixed, rg('qa-other', 'qa-good')), ['regression_wrong_build'], 'the failing run must be of the defect\'s build');
   assert.deepEqual(codes(fixed, rg('qa-bad', 'qa-good', 'functional/y')), ['no_regression']);
   assert.deepEqual(codes(fixed, { ...rg('qa-bad', 'qa-good'), by: builder }), ['self_verification']);
+  // the regression is the defect's own check or covers its requirements; the passing run is clean and later (review F9)
+  const found = { ...fixed, found: { ...fixed.found, check: 'functional/x', requirements: ['REQ-A'] } };
+  const env2 = { ...env, checkExists: () => true, requirementsOf: (k) => (k === 'unit/y' ? ['REQ-A'] : []) };
+  const codes2 = (def, up) => defectUpdateProblems(def, up, env2).map((p) => p.code);
+  runs['qa-y-bad'] = { build: { commit: 'aaaaaaa' }, started: '2026-12-16T01:00:00Z', results: [{ key: 'unit/y', status: 'failed' }, { key: 'unit/z', status: 'failed' }] };
+  runs['qa-y-good'] = { build: { commit: 'bbbbbbb', release_eligible: true }, started: '2026-12-16T02:00:00Z', results: [{ key: 'unit/y', status: 'passed' }, { key: 'unit/z', status: 'passed' }] };
+  runs['qa-y-dirty'] = { build: { commit: 'bbbbbbb', release_eligible: false, dirty: ['scripts/x.gd'] }, started: '2026-12-16T02:00:00Z', results: [{ key: 'unit/y', status: 'passed' }] };
+  runs['qa-y-old'] = { build: { commit: 'bbbbbbb', release_eligible: true }, started: '2026-12-15T02:00:00Z', results: [{ key: 'unit/y', status: 'passed' }] };
+  assert.deepEqual(codes2(found, rg('qa-y-bad', 'qa-y-good', 'unit/y')), [], 'a check covering the defect\'s requirement');
+  assert.deepEqual(codes2(found, rg('qa-y-bad', 'qa-y-good', 'unit/z')), ['regression_unrelated']);
+  assert.deepEqual(codes2(found, rg('qa-y-bad', 'qa-y-dirty', 'unit/y')), ['regression_dirty']);
+  assert.deepEqual(codes2(found, rg('qa-y-bad', 'qa-y-old', 'unit/y')), ['regression_older']);
   assert.deepEqual(codes({ ...d, status: 'verified' }, { status: 'fixed', by: builder, root_cause: 'x'.repeat(20), fix_commit: 'bbbbbbb' }), ['transition']);
   assert.deepEqual(codes(d, { status: 'rejected', by: qa }), ['no_reason']);
 });

@@ -57,7 +57,7 @@
             "E_VERSION",
             "E_PATH",
             "E_RUNTIME",
-            "E_CHECK_FAILED",
+            "E_CHECK_FAILED", "E_NOT_RUN",
             "E_INTERNAL"
           ]
         },
