@@ -221,7 +221,9 @@ const unresolved = (d) => d?.status !== 'verified' && d?.status !== 'rejected';
  * found, as it would had no supersede happened. Returns the ids it added to `to`.
  */
 function carryInto(home, to, from, ids) {
-  const pick = (from.defects ?? []).filter((d) => ids.includes(d.id)); if (!pick.length) return [];
+  const pick = (from.defects ?? []).filter((d) => ids.includes(d.id) && unresolved(d)); if (!pick.length) return [];
+  // nothing to add (the supersede carried it already): no write
+  const have0 = new Set(readRun(home, to).defects.map((x) => originOf(x, to))); if (pick.every((d) => have0.has(originOf(d, from.id)))) return [];
   return updateRun(home, to, (o) => {
     const have = new Map(o.defects.map((x) => [originOf(x, o.id), x])); const taken = new Set(o.defects.map((x) => x.id)); const out = [];
     for (const d of pick) {
