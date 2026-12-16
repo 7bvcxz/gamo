@@ -747,5 +747,28 @@ The review: `~/Workspace/gamo-studio-review/step28p1/REVIEW.md`. Each correction
 | acceptance corn-ab-1x, events (F4) | the sink's stream equals the game's own telemetry log tick by tick and kind by kind, no log turnover, 71 events, in every adapter walk (realtime and the seam) | the sink drops a kind (M3: 53 against the log's 71; the old check compared the sink with itself) |
 | reference integration clock.test.mjs (rerun on the changed runner) | the scheduler's contract on the reference (T-CLK-*) | the re-base or the presentation binding changed the reference's clock |
 
+### Step 28 part 2: Corn at 1x, 10x and 20x (#224)
+
+Run, from the repository root (the committed game, copied; the checkout is never opened by the engine):
+- the whole of part 2: `GAMO_STUDIO_TEST_TMP=<dir> node gamo-studio/tools/acceptance/corn-speed-28.mjs <out> [--only A,B,C,D,E,F] [--long-s 240]`
+  (A runs `gstudio timescale.run --project quadrillion-corn --suite corn-matrix --allow fixture`; F needs
+  `PLAYWRIGHT_BROWSERS_PATH`)
+- the route again (deterministic): `QC_NO_SAVE=1 XDG_*=<scratch> godot --headless --audio-driver Dummy --fixed-fps 30 --path <copy> --script gamo-studio/adapters/quadrillion-corn/tools/route_gen.gd -- <out.json> <abs adapter.gd>`
+
+Normative: `architecture/PILOT_CORN.md` §9, `TIME_EQUIVALENCE.md` (the lab), `SNAPSHOTS.md` (checkpoints),
+`TIME_DOMAINS.md` §4 (wall-guarded input), `CLOCK_CONTRACT.md` §11 (declared re-bases).
+
+| Test | Protects | Fails when |
+|---|---|---|
+| unit corn28 T-CORN-MANIFEST-28 (updated) | Corn's checkpoints are declared `exact` with what is carried and what is left out (each audit field named); the presentation binding is `tolerance` in the manifest and in the adapter; the route and the matrix exist | a capability is claimed without its reason, or the runtime and the manifest disagree |
+| adapter self-test (8 checks) | adds: the wall-guarded input paths are a mouse after a touch and a press into the reset confirmation, and nothing else | a wall-timed input path goes unnamed |
+| acceptance corn-clock-28 section 6 | under Studio's clock a mouse gesture after a touch is delivered, counted (`wall_guarded_inputs`) and fails the verdict with the reason; one pointer kind alone is neither | a speed-dependent input outcome passes as evidence |
+| acceptance corn-speed-28 A (the matrix, `timescale/corn-matrix.json`) | the natural route — the tutorial, its gate, the first farm, a sale, the first golden ear, keys only — stepped and at 1x, 10x, 20x, max, through transitions, a live pause, overload, save and resume, rendered at 1x and 20x and in stepped visual phases: equal tick by tick (hash, ledger, golden, position values), event by event, in whole state at the probes (the checkpoint: the save and every other variable); faults `wall-pacer` and `skipped-tick` caught; claims decided from measured speeds | a speed changes an outcome, a tick is dropped, or a claim is not measured |
+| acceptance corn-speed-28 B | the later fixture (labelled), the pad walk, robots, Frontier, upgrades and a talent at fixed ticks through the game's handlers, 3,600 ticks at step, 1x, 10x and 20x: `replay.compare` equal over every tick, inputs and events; the whole checkpoint at the end equal (`snapshot.diff`); the ledger at 600/1,800/3,600; nothing dropped, hidden or mismatched | an earned progression diverges with the speed |
+| acceptance corn-speed-28 C | a 20x checkpoint at 1,800 restored in a new session ends in the stepped state; the game's own save reloaded under Studio's clock equals the game loading that file in a fresh session; a reset gives a fresh game's projection and next 600 ticks; what a save leaves out and what a reset leaks are listed | a restore is not exact, a reload under Studio differs from the game's own load, or a reset is not a new game |
+| acceptance corn-speed-28 D | a long session (robots and the Frontier at work) at 10x and 20x: no tick dropped by the game, none hidden, no mismatch; effective speed, CPU and memory measured and reported | a long run loses a tick; a speed is claimed without being measured |
+| acceptance corn-speed-28 E | stepped one tick a picture: walking (12), the tool's swings (12), the golden ear revealed and picked up (24), consecutive; 1/4x running: 12 consecutive ticks; tick 1000 reached at 1x and 20x draws the stepped picture of tick 1000 | frames are not consecutive ticks, or a speed draws another picture of the same tick |
+| acceptance corn-speed-28 F | a Corn Web QA session under Studio's step clock: the seam on in the browser, every advance exact, the same state hashes as native | the Web runs another clock (found: the physics rate was not set on the Web) |
+
 ## Not yet built
-Step 28 part 2 onward. See `architecture/ROADMAP.md`.
+Step 28's independent QA (the Step 20 team gate) — Step 20 (#216) is open. See `architecture/ROADMAP.md`.

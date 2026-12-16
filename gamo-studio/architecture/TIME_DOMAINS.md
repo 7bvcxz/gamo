@@ -105,6 +105,15 @@ its wall milliseconds and its own effective speed.
   changes game state, and is declared `wall-guard`. The reference slice has one: the coin toast
   (`reference/sandbox/scripts/toast.gd`): 1.5 s of wall time is ~90 game ticks at 1x and ~1800 at
   20x, and it still hides on time while game time is paused (T-CLK-DOMAIN).
+- **Wall-guarded input** (Step 28 part 2, Corn): a wall-guard that decides whether an *input* is taken
+  changes what a tick does, so its outcome depends on the speed. Corn has two: `Hud.handle` ignores
+  mouse events for 750 ms of wall time after a touch (a browser synthesises a mouse event after each
+  touch), and the reset confirmation's Reset button takes no press for 450 ms after it opens. They stay
+  wall time (a person must be able to confirm at any speed; the shipped game is unchanged). Under
+  Studio's clock the runner asks the adapter (`wall_guarded_input`) for every pointer gesture it
+  delivers; one the adapter names is delivered as it would be, counted (`wall_guarded_inputs`) and
+  fails `session.verdict` — never a silent divergence. Corn's replays are therefore single-pointer and
+  reset through the `reset` fixture (PILOT_CORN.md §9).
 - **A wall-timed hold** is the other combination: a wall-guard node decides when a game hold ends.
   The reference's level banner (`scripts/banner.gd`) holds game time for 0.75 s of wall time when
   level 2 starts — zero game ticks pass during it at any speed (the scheduler sees the hold reason
