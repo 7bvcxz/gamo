@@ -16,6 +16,8 @@ import { efsLint, physicsUses, functions } from '../../src/workspace/gdscan.mjs'
 import { discover } from '../../src/workspace/discover.mjs';
 import { loadManifests } from '../../src/gateway/compose.mjs';
 import { backdropBox } from '../../src/core/animation.mjs';
+import { suiteProblems } from '../../src/core/timescale.mjs';
+import { scenarioProblems } from '../../src/core/scenarios.mjs';
 import { STUDIO_ROOT, REPO_ROOT } from '../../src/core/paths.mjs';
 
 const GAME = path.join(REPO_ROOT, 'quadrillion-corn');
@@ -151,6 +153,12 @@ test('T-CORN-MANIFEST-28: the manifest contract takes file:Class.function and th
   for (const w of ['swings', 'proc_cd', '_full_notice', '_rates_cache', 'stuck', 'completed_at_tick', 'chunk cache']) assert.ok(m.capabilities.snapshot.reason.includes(w), `snapshot reason names ${w}`);
   assert.equal(m.capabilities.presentation_binding.level, 'tolerance');
   for (const [k, f] of [['scenarios', 'natural-route.json'], ['timescale', 'corn-matrix.json']]) assert.ok(fs.existsSync(path.join(STUDIO_ROOT, 'adapters', 'quadrillion-corn', m[k].dir, f)), `${k}: ${f}`);
+  // and both are valid (part 3: a 301-character "why" in the matrix made timescale.run refuse the suite at run time, and no
+  // test had read it): the suite against its schema and rules, the route against the scenario contract
+  const suite = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'adapters', 'quadrillion-corn', m.timescale.dir, 'corn-matrix.json'), 'utf8'));
+  const route = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'adapters', 'quadrillion-corn', m.scenarios.dir, 'natural-route.json'), 'utf8'));
+  assert.deepEqual(suiteProblems(suite, { endTick: route.end.max_ticks }), [], 'corn-matrix is a valid suite');
+  assert.deepEqual(scenarioProblems(route), [], 'natural-route is a valid scenario');
   // the adapter says what its manifest says (part-1 review F7: the runtime reported exact)
   const ad = fs.readFileSync(path.join(STUDIO_ROOT, 'adapters', 'quadrillion-corn', 'adapter.gd'), 'utf8');
   assert.match(ad, /"presentation_binding": "tolerance"/);
