@@ -512,6 +512,11 @@ context: independent of the author, not of each other, and each record says so.
   per command: 2.1 s / 0.56 s at 200, 2.3 s / 0.64 s at 1,000 and 2,000 (`bench10-after-*.log`, same home and load).
   What remains grows with the union's ancestry (one walk, as the start's own ancestry walk) and the total size of those
   changes (in memory). The work still runs inside the start lock; at these figures it does not need to leave it.
+- **What the line's judgment costs** (delta-8 T-1): `team.gate` and the gate a review, a defect update or an
+  escalation returns now read every run of the home (its line, and the build classes in it). With 2,000 runs, a
+  20,000-line journal and 500 claims (`delta8/logs/bench8.log`, load 12–17): `team.gate` 135–143 ms (18–22 ms when it
+  read the run alone), a QA review 287–306 ms (137–156 ms), a review refused to the identity that built a commit of the
+  change 197–207 / 349–359 / 1,751–1,836 ms for changes of 4 / 45 / 200 commits (181–188 / 288–291 / 1,602–1,637 ms).
 - **Lines are judged apart** (delta-8 T-1): a pass is withdrawn by its own line's records, not by another line's.
   Another line that fails the same commit holds it through its own holds (a docs child, a start on it, a move onto it
   are refused), and `team.runs {commit}` says `fail` for the commit (`state`); but the first line's rows and
