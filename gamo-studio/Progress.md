@@ -3,6 +3,27 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Steps 23 and 25 re-review corrections — R-1…R-8; Steps 23, 24 and 25 closed (#219, #220, #221) — 2026-12-16
+
+- The combined re-review was met after listed non-blocking corrections for both steps; all are applied (`b2774881`,
+  `c25abcdc`; cherry-picks of `s2325fix2`).
+- **R-1:** a cancel is never lost. Cancels have their own connections, are retried, and the client is told if one
+  never lands.
+- **R-2:** a reused in-flight id is refused.
+- **R-3:** observer frames reserve their quota before they are drawn.
+- **R-4:** MCP's `daemon.start` goes through the front ends' share; a full gateway is `E_BUSY`.
+- **R-5:** one bound for the CLI, editor and MCP logs: large or refused input is kept as a digest.
+- **R-6:** hyphenated game command ids (`game.quadrillion-corn.*`) work through the editor and MCP.
+- **R-7:** an observe profile without a gateway gets a recovery it can use.
+- **R-8:** the three escaped mutations are caught.
+- Verified on main (load 16–18):
+  - unit 309/0;
+  - corn-pilot-e2e 42/42;
+  - mcp-e2e 41/41;
+  - the fixer's editor-e2e 44/44 and editor-modules-e2e 57/57;
+  - 34/34 mutations (`step2325fix2/mutations.txt`).
+- Closed #219 (Step 23), #220 (Step 24, which closes with Step 23) and #221 (Step 25).
+
 ## Step 26 re-review corrections — N1–N7 (#222) — 2026-12-16
 
 - The re-review was met after listed non-blocking corrections; all are applied (`623a90c8`, `c7ba2072`; cherry-picks
