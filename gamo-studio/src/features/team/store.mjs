@@ -318,9 +318,12 @@ export function factsOf(repo, known = new Map()) {
     const q = ask.filter((c) => tree.get(c)); if (!q.length) return;
     stats.files += q.length;
     const out = (git(repo, ['diff-tree', '--stdin', '-r', '--name-only', '--root', '--no-renames', '--always', '-z'], `${q.join('\n')}\n`).stdout ?? '').split('\0');
-    let i = 0; let cur = null; let paths = [];
+    // a commit the repository does not have (a record's tree is known, the object is gone) is skipped by git without a
+    // word: a section starts at any asked commit, never at "the next one in order", or every later commit of the batch
+    // would get the skipped one's place (delta-7, found while verifying: it hid patch copies and refused a backport)
+    const asked = new Set(q); let cur = null; let paths = [];
     const flush = () => { if (cur) files.set(cur, [...paths].sort().join('\0')); };
-    for (const tok of out) { if (i < q.length && tok === q[i]) { flush(); cur = tok; paths = []; i += 1; } else if (tok && cur) paths.push(tok); }
+    for (const tok of out) { if (asked.has(tok) && tok !== cur) { flush(); cur = tok; paths = []; } else if (tok && cur) paths.push(tok); }
     flush();
   };
   /** Patch ids of `cs`, computed for those no record holds. */

@@ -15,6 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { tmp } from '../helpers/tmp.mjs';
 import { buildRegistry } from '../../src/gateway/compose.mjs';
 import { updateRun } from '../../src/features/team/store.mjs';
+import { canonicalJSON } from '../../src/core/canonical.mjs';
 
 const reg = buildRegistry();
 const author = { kind: 'agent', id: 'builder-d7', context: 'ctx-builder-d7' };
@@ -28,6 +29,7 @@ const BLOCKER = { id: 'B1', severity: 'blocker', title: 'a second dash is accept
 const L1 = { id: 'L1', severity: 'blocker', title: 'the 1.0 save crashes on load', reproduction: 'load the save from 1.0 on the build', expected: 'the game loads', actual: 'a crash' };
 const ok = (e) => { assert.equal(e.ok, true, JSON.stringify(e.error)); return e.result; };
 const rnd = () => crypto.randomBytes(3).toString('hex');
+const s8 = (c) => String(c).slice(0, 8);
 
 function scratch() {
   const repo = tmp('gs-team-d7-repo-'); const home = tmp('gs-team-d7-home-');
@@ -400,4 +402,30 @@ test('T-TEAM-PINS7 (the delta-6 re-review\'s surviving mutations M7-01, -02, -03
   ok(await h.s.call('team.defect.update', { run: h.R1, defect: 'B1', status: 'reopened', by: as('functional-qa'), evidence: 'the fix does not hold' }));
   h.s.g('checkout', '-q', '-b', 'other', h.s.g('rev-parse', `${h.F}^`)); h.s.commit({ 'src/z.gd': 'z\n' }, 'B2'); h.s.g('cherry-pick', h.F); h.s.g('cherry-pick', h.G);
   const hr = await rowOf(h.s, h.s.g('rev-parse', 'HEAD'), h.R1); assert.deepEqual([hr.build, hr.gate], ['copy', 'fail'], 'M7-09');
+});
+
+test('T-TEAM-FOREIGN-COMMITS (delta-7, found while verifying): a record naming a commit the repository does not have (a run of another clone, a commit gone with its branch) does not shift the file lists of a batch — a patch copy of a held commit stays held, and a backport by move is accepted', async () => {
+  // a run recorded, as team.* records one, on a commit this repository does not have — the home's first run by id, so its
+  // commit comes first in the batches (a run of another clone, or a commit gone with its branch)
+  const s = scratch(); const hex = () => crypto.randomBytes(20).toString('hex'); const QF = hex(); const fid = 'team-20000101t000000-000000';
+  const rec = { format: 'gamo-team-run', format_version: 1, id: fid, created_at: '2000-01-01T00:00:00.000Z', task: task('Elsewhere'), supersedes: null,
+    change: { commit: QF, kinds: ['code'], risk: 'medium', build: { commit: QF }, base: null, actual_paths: [], undeclared_paths: [] }, author: dev3, author_notes: null, artifacts: [], trivial: false, trivial_commit: null,
+    selection: 'elsewhere', roles: [{ role: 'functional-qa', kind: 'qa', independent: true, why: ['always'] }], assignments: {}, reviews: [], defects: [], escalations: [],
+    builds: [{ commit: QF, tree: hex(), parent_tree: hex(), patch0: hex(), at: '2000-01-01T00:00:00.000Z', by: dev3.id, builder: dev3 }], revision: 1 };
+  const sum = crypto.createHash('sha256').update(canonicalJSON(rec)).digest('hex');
+  fs.mkdirSync(path.dirname(s.file(fid)), { recursive: true }); fs.writeFileSync(s.file(fid), JSON.stringify({ ...rec, checksum: sum }, null, 2));
+  fs.appendFileSync(s.journal, `${JSON.stringify({ run: fid, revision: 1, checksum: sum, commits: [QF], at: rec.created_at })}\n`);
+  const repo2 = tmp('gs-team-d7-repo2-'); const g = (...a) => execFileSync('git', ['-C', repo2, ...a], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim();
+  g('init', '-q', '-b', 'main'); g('config', 'user.email', 'test@example.invalid'); g('config', 'user.name', 'test'); g('config', 'commit.gpgsign', 'false');
+  const commit = (files, msg) => { for (const [f, c] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(repo2, f)), { recursive: true }); fs.writeFileSync(path.join(repo2, f), c); } g('add', '-A'); g('commit', '-q', '-m', msg); return g('rev-parse', 'HEAD'); };
+  const t = { repo: repo2, home: s.home, g, commit, call: (id, input) => reg.invoke(id, input, { home: s.home, repo: repo2 }) };
+  const B = t.commit({ 'src/a.gd': 'a = 1\n', 'src/z.gd': 'z = 1\n' }, 'B'); const F = t.commit({ 'src/a.gd': 'a = 2\n' }, 'F'); const RF = await failing(t, F);
+  t.g('checkout', '-q', '-b', 'other', B); t.commit({ 'src/z.gd': 'z = 2\n' }, 'Z'); t.g('cherry-pick', F);
+  const D = t.commit({ 'notes/n.md': 'n\n' }, 'docs on the copy of F');
+  assert.match(refused(await trivial(t, D), 'a docs child of a cherry-pick of the failing F').message, new RegExp(`the same patch as ${s8(F)}.*${RF}`));
+  // the backport by move of the delta-7 legitimate flows: R passes on G, its author moves it onto the cherry-pick of F and G
+  t.g('checkout', '-q', 'main'); const G = t.commit({ 'src/a.gd': 'a = 3\n' }, 'G'); ok(await t.call('team.build.update', { run: RF, commit: G, by: author })); await passCurrent(t, RF);
+  t.g('checkout', '-q', '-b', 'release', B); t.g('cherry-pick', F, G);
+  const mv = await t.call('team.build.update', { run: RF, commit: t.g('rev-parse', 'HEAD'), by: author });
+  assert.equal(mv.ok, true, `the backport by move is accepted: ${JSON.stringify(mv.error)}`);
 });
