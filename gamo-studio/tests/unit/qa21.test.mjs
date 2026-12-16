@@ -108,6 +108,8 @@ test('T-QA-AUDIO: on synthetic recordings — sounds found at their ticks with t
   assert.equal(by(audioAnalyze({ ...base, wav: wav({ beeps: [1.04, 2.04] }), maxPolyphony: 1, events: ev([60, 61, 120]) })).polyphony, false, 'two at once, one voice');
   assert.equal(by(audioAnalyze({ ...base, wav: wav({ beeps: [1.04, 2.04], clip: 3 }) })).clipping, false, 'full-scale samples');
   assert.equal(by(audioAnalyze({ ...base, wav: wav({ beeps: [1.04, 2.04], amp: 0.01 }) })).available, false, 'too quiet to be heard');
+  const shared = audioAnalyze({ ...base, wav: wav({ beeps: [1.2, 2.2] }), maxLatencyMs: 100 }); assert.equal(by(shared).onset_timing, true, 'a shared delay is invisible to the spread'); assert.equal(by(shared).onset_window, false, 'but not to the window');
+  assert.equal(by(audioAnalyze({ ...base, wav: wav({ beeps: [1.04, 2.04] }), maxLatencyMs: 100 })).onset_window, true);
   // measured tick times (a hold of 1.5 s after tick 90): the second sound is expected where the frames say, not where the rate implies
   const held = audioAnalyze({ ...base, wav: wav({ seconds: 5, beeps: [1.04, 3.54] }), wallOf: (t) => (t <= 90 ? (t / 60) * 1000 : (t / 60) * 1000 + 1500) });
   assert.equal(held.ok, true, JSON.stringify(held.checks));

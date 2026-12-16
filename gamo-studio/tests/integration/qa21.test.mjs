@@ -18,7 +18,10 @@ import { STUDIO_ROOT, REPO_ROOT } from '../../src/core/paths.mjs';
 const REF = 'gamo-studio-reference-sandbox';
 const DATA = path.join(STUDIO_ROOT, 'reference', 'sandbox', 'data', 'content.json'); const DATA0 = fs.readFileSync(DATA);
 const QUAR = path.join(STUDIO_ROOT, 'reference', 'adapter', 'qa', 'quarantine.json'); const QUAR0 = fs.readFileSync(QUAR);
-const restore = () => { for (const [f, b] of [[DATA, DATA0], [QUAR, QUAR0]]) if (Buffer.compare(fs.readFileSync(f), b) !== 0) fs.writeFileSync(f, b); };
+const MAIN = path.join(STUDIO_ROOT, 'reference', 'sandbox', 'scripts', 'main.gd'); const MAIN0 = fs.readFileSync(MAIN);
+const PLAYER = path.join(STUDIO_ROOT, 'reference', 'sandbox', 'scripts', 'player.gd'); const PLAYER0 = fs.readFileSync(PLAYER);
+const restore = () => { for (const [f, b] of [[DATA, DATA0], [QUAR, QUAR0], [MAIN, MAIN0], [PLAYER, PLAYER0]]) if (Buffer.compare(fs.readFileSync(f), b) !== 0) fs.writeFileSync(f, b); };
+const seed = (file, orig, from, to) => { const t = orig.toString(); assert.equal(t.split(from).length, 2, `the seed's anchor is in ${path.basename(file)} once`); fs.writeFileSync(file, t.replace(from, to)); };
 const home = tmp('gs-q21-'); const g = new Gateway({ registry: buildRegistry(), home });
 after(async () => { restore(); await g.close(); });
 afterEach(() => restore());
@@ -62,6 +65,29 @@ test('T-QA-SEEDED-BALANCE: a seeded resource-balance bug (level 1 costs more coi
   const cmp = ok(await g.invoke('qa.compare', { project: REF, run: good.run, against: r.run })); assert.deepEqual(cmp.fixed.sort(), checks.slice().sort());
 });
 
+test('T-QA-SEEDED: timing bugs (the cooldown counted per frame; the dash on the wall clock), a save bug (the level hand-off drops hits) and a sprite-anchor bug (the beacon drawn 3 px off its anchor) each fail the check that covers them; restored, each passes', async () => {
+  const one = async (check) => { const e = await g.invoke('qa.run', { project: REF, checks: [check] }); return gateOf(e).results.find((x) => x.key === check); };
+  // timing, dynamic: the cooldown also counts down once per drawn frame (frame-rate dependent, no wall-clock read)
+  seed(PLAYER, PLAYER0, 'func _draw() -> void:\n', 'func _process(_delta: float) -> void:\n\tif cooldown > 0:\n\t\tcooldown -= 1\n\nfunc _draw() -> void:\n');
+  const t = await one('functional/dash-cooldown'); assert.equal(t.status, 'failed', t.reason); assert.ok(t.evidence.package, 'a replay package');
+  const tr0 = await one('unit/time-rules'); assert.equal(tr0.status, 'failed', `the new frame-loop site is not in the inventory: ${tr0.reason}`);
+  restore(); assert.equal((await one('functional/dash-cooldown')).status, 'passed');
+  seed(MAIN, MAIN0, '\t\thits = int(hand["hits"])\n', '');
+  const s = await one('save/level-carry'); assert.equal(s.status, 'failed', s.reason); assert.match(s.reason, /hits 1 → 0/);
+  restore(); assert.equal((await one('save/level-carry')).status, 'passed');
+  seed(MAIN, MAIN0, '\t\tbeacon.offset = -Vector2(ax, beacon_anchor.y)\n', '\t\tbeacon.offset = -Vector2(ax, beacon_anchor.y - 3.0)\n');
+  const v = await one('visual/landmark-observed'); assert.equal(v.status, 'failed', v.reason); assert.equal(v.evidence.placement_ok, false); assert.ok(v.evidence.actual.every((f) => f.residual >= 2.9));
+  restore(); assert.equal((await one('visual/landmark-observed')).status, 'passed');
+  // the static rules: the wall-clock dash fails the conformance check (and the sessions it would need are refused as ineligible)
+  seed(PLAYER, PLAYER0, '\t\tif Input.is_action_just_pressed("dash") and cooldown == 0:\n', '\t\tif Input.is_action_just_pressed("dash") and Time.get_ticks_msec() > 0 and cooldown == 0:\n');
+  const tr = await one('unit/time-rules'); assert.equal(tr.status, 'failed', tr.reason); assert.match(tr.reason, /eligible for engine-fixed-step/);
+  restore(); assert.equal((await one('unit/time-rules')).status, 'passed');
+  // audio: the dash sound 150 ms late (a timer in process time): its onset is outside its window
+  seed(MAIN, MAIN0, '\tsfx_played += 1\n\tsfx.play()\n', '\tsfx_played += 1\n\tif sound == "dash":\n\t\tget_tree().create_timer(0.15, false).timeout.connect(sfx.play)\n\telse:\n\t\tsfx.play()\n');
+  const au = await one('audio/sfx'); assert.equal(au.status, 'failed', au.reason); assert.match(au.reason, /onset_window/);
+  restore();
+});
+
 test('T-QA-STATUSES: passed, failed, blocked, unsupported and not-run counted apart, each gate status with its own error; optional and unselected checks never decide; a report re-hashed; a rerun beside the first; defects move only as their lifecycle allows', async () => {
   ownReqs(['REQ-PROBE']);
   const c = (id, extra) => ({ id, title: `probe ${id}`, requirements: ['REQ-PROBE'], always: true, ...extra });
@@ -79,6 +105,7 @@ test('T-QA-STATUSES: passed, failed, blocked, unsupported and not-run counted ap
   assert.deepEqual(r.gate.counts, { passed: 1, failed: 2, blocked: 1, 'not-run': 0, unsupported: 1 }); assert.equal(r.gate.not_selected, 1);
   const st = Object.fromEntries(r.results.map((x) => [x.check, x.status]));
   assert.deepEqual(st, { holds: 'passed', breaks: 'failed', writes: 'blocked', 'headless-pixels': 'unsupported', optional: 'failed', elsewhere: 'not-run' });
+  assert.match(r.results.find((x) => x.check === 'writes').reason, /may only run read commands/, 'refused before it runs, not by the command');
   assert.ok(!r.gate.why.some((w) => /optional/.test(w)), 'an optional failure does not decide');
   // each gate status has its own error: blocked, unsupported, and a pass
   assert.equal((await g.invoke('qa.run', { project: REF, checks: ['probe/holds', 'probe/writes'] })).error.code, 'E_RUNTIME');

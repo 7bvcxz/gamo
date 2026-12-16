@@ -241,7 +241,7 @@ const rmsLevel = (x, start, len) => { const s = Math.max(0, start); const n = Ma
  * or too low a level is unavailable; polyphony is the most sounds the game had playing at once; clipping counts
  * full-scale samples. Subjective quality is not measured here: that needs a listener.
  */
-export function audioAnalyze({ wav, events, eventKind = 'sfx', sounds, startTick, tickHz = 60, speed = 1, wallOf = null, maxPolyphony = null, onsetToleranceMs = 60, minLevel = 0.05, maxClipped = 0, searchMs = [-150, 600] }) {
+export function audioAnalyze({ wav, events, eventKind = 'sfx', sounds, startTick, tickHz = 60, speed = 1, wallOf = null, maxPolyphony = null, onsetToleranceMs = 60, maxLatencyMs = null, minLevel = 0.05, maxClipped = 0, searchMs = [-150, 600] }) {
   const ev = events.map((e) => ({ tick: Number(e.tick), kind: e.kind, data: e.data ?? {} }));
   const sfx = ev.filter((e) => e.kind === eventKind && sounds[e.data.sound]);
   const pairing = [];
@@ -273,6 +273,8 @@ export function audioAnalyze({ wav, events, eventKind = 'sfx', sounds, startTick
   const latency = percentile(offsets, 50);
   for (const o of timed) o.error_ms = r2(o.onset_ms - o.expected_ms - latency);
   const late = timed.filter((o) => Math.abs(o.error_ms) > onsetToleranceMs);
+  // the spread alone cannot see a delay every sound shares (the median takes it): each onset is also bounded from its tick's own time
+  const outside = maxLatencyMs === null ? [] : timed.filter((o) => Math.abs(o.onset_ms - o.expected_ms) > maxLatencyMs);
   const unavailable = onsets.filter((o) => !o.merged && !o.outside && o.onset_ms === null);
   // polyphony: how many sounds the game had playing at once (game time), against the voices it allows
   let poly = 0; const spans = sfx.map((e) => [e.tick, e.tick + Math.max(1, Math.round((sounds[e.data.sound].seconds ?? 0.05) * tickHz))]);
@@ -281,6 +283,7 @@ export function audioAnalyze({ wav, events, eventKind = 'sfx', sounds, startTick
     { id: 'pairing', ok: pairing.every((p) => p.ok), detail: pairing.filter((p) => !p.ok).map((p) => `${p.sound}: ${p.missing_at.length} trigger(s) without the sound, ${p.unprompted_at.length} sound(s) without the trigger`).join('; ') || 'every trigger sounds at its tick' },
     { id: 'available', ok: sfx.length > 0 && !unavailable.length && !onsets.some((o) => o.outside), detail: sfx.length ? `${onsets.length - unavailable.length - onsets.filter((o) => o.outside).length}/${onsets.length} sounds found in the recording at level ≥ ${minLevel}${onsets.some((o) => o.outside) ? ` (${onsets.filter((o) => o.outside).length} outside the timed frames)` : ''}` : 'no sound event in the run' },
     { id: 'onset_timing', ok: !late.length && timed.length > 0, detail: `${timed.length} timed onsets, latency ${r2(latency)} ms, worst error ${r2(timed.length ? Math.max(...timed.map((o) => Math.abs(o.error_ms))) : null)} ms (tolerance ${onsetToleranceMs} ms)` },
+    { id: 'onset_window', ok: maxLatencyMs === null || (timed.length > 0 && !outside.length), detail: maxLatencyMs === null ? 'not bounded (no max_latency_ms)' : `${timed.length - outside.length}/${timed.length} onsets within ${maxLatencyMs} ms of their tick's time${outside.length ? ` (worst ${r2(Math.max(...outside.map((o) => Math.abs(o.onset_ms - o.expected_ms))))} ms)` : ''}` },
     { id: 'polyphony', ok: maxPolyphony === null || poly <= maxPolyphony, detail: `at most ${poly} sounds at once${maxPolyphony === null ? '' : ` (allowed ${maxPolyphony})`}` },
     { id: 'clipping', ok: wav.clipped_samples <= maxClipped, detail: `${wav.clipped_samples} full-scale samples, peak ${r2(wav.peak > 0 ? 20 * Math.log10(wav.peak) : -Infinity)} dBFS` },
   ];

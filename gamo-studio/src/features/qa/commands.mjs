@@ -288,7 +288,7 @@ const EXEC = {
       const q = g.m?.quantum?.value ?? { num: 1, den: 60 }; const tickHz = q.den / q.num;
       const startTick = Number(st.start_tick); const endTick = Number(rec.end_tick);
       const inside = events.filter((e) => Number(e.tick) >= startTick && Number(e.tick) <= endTick - 10);
-      const a = audioAnalyze({ wav, events: inside, eventKind: w.event ?? 'sfx', sounds: w.sounds, startTick, tickHz, speed: 1, wallOf, maxPolyphony: w.max_polyphony ?? null, onsetToleranceMs: w.onset_tolerance_ms ?? 60, minLevel: w.min_level ?? 0.05, maxClipped: w.max_clipped_samples ?? 0 });
+      const a = audioAnalyze({ wav, events: inside, eventKind: w.event ?? 'sfx', sounds: w.sounds, startTick, tickHz, speed: 1, wallOf, maxPolyphony: w.max_polyphony ?? null, onsetToleranceMs: w.onset_tolerance_ms ?? 60, maxLatencyMs: w.max_latency_ms ?? null, minLevel: w.min_level ?? 0.05, maxClipped: w.max_clipped_samples ?? 0 });
       const artifacts = [keep(runDir, wavFile, `${c.id}/audio.wav`, 'audio'), keepJson(runDir, `${c.id}/audio-analysis.json`, { ...a, recording: { ...rec, start_tick: st.start_tick, driver: st.driver ?? null } }, 'audio-analysis')];
       const bad = a.checks.filter((x) => !x.ok);
       return { status: a.ok ? 'passed' : 'failed', reason: a.ok ? null : bad.map((x) => `${x.id}: ${x.detail}`).join('; '),
@@ -329,7 +329,9 @@ const EXEC = {
     if (def.side_effect !== 'read') return { status: 'blocked', reason: `${w.command} is a ${def.side_effect} command: a gate check may only run read commands` };
     const e = await ctx.invoke(w.command, { ...(w.input ?? {}) }, { signal }); if (!e.ok) return fromError(e.error, w.command);
     const bad = Object.entries(w.expect ?? {}).filter(([k, v]) => JSON.stringify(pick(e.result, k)) !== JSON.stringify(v)).map(([k, v]) => ({ path: k, expected: v, actual: pick(e.result, k) ?? null }));
-    return { status: bad.length ? 'failed' : 'passed', reason: bad.length ? bad.map((b) => `${b.path}: ${JSON.stringify(b.actual)} ≠ ${JSON.stringify(b.expected)}`).join('; ') : null,
+    // a result with its own checks (adapter.conformance, doctor.run) says which of them failed
+    const sub = Array.isArray(e.result?.checks) ? e.result.checks.filter((x) => x && x.ok === false).map((x) => String(x.id ?? x.name ?? '').slice(0, 120)) : [];
+    return { status: bad.length ? 'failed' : 'passed', reason: bad.length ? [...bad.map((b) => `${b.path}: ${JSON.stringify(b.actual)} ≠ ${JSON.stringify(b.expected)}`), ...sub.slice(0, 4)].join('; ') : null,
       evidence: { command: w.command, expected: w.expect ?? {}, actual: bad }, artifacts: [keepJson(runDir, `${c.id}/result.json`, e.result, 'command-result')] };
   },
 };

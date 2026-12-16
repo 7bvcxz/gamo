@@ -168,6 +168,7 @@
           }
         },
         "max_polyphony": { "type": "integer", "minimum": 1, "maximum": 64, "description": "in voices" },
+        "max_latency_ms": { "type": "number", "minimum": 1, "description": "each onset within this of its tick's measured time (catches a delay every sound shares; in ms)" },
         "onset_tolerance_ms": { "type": "number", "minimum": 1, "description": "in ms" },
         "min_level": { "type": "number", "minimum": 0, "description": "the tone's minimum level (fraction of full scale) in the window after each event: the sound is available" },
         "max_clipped_samples": { "type": "integer", "minimum": 0, "description": "in samples" }

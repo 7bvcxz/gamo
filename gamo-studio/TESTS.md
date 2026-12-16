@@ -492,5 +492,28 @@ Normative: `architecture/TEAM.md`. Evidence of the independent review of a broke
 | T-TEAM-CONCURRENT | every independent role records at once, one with a blocker: every review and the blocker are kept and the gate fails; a record edited outside `team.*` is refused (`E_CHECK_FAILED`) | lost updates turn a failed gate into a pass (review H-3) |
 | T-TEAM-ESCALATE | an escalation decision only by the role's `escalates_to`, never the author; a rejection quotes it; a second run of a commit with an unfinished run is refused, superseding carries the open blocker; three attempts, then one more by decision | a spent budget or a clean restart launders a failure (review M-3) |
 
+## Step 21 — Quality gate, regression, performance, audio and defect lifecycle
+
+Run: `node --test tests/unit/qa21.test.mjs` and `node --test --test-concurrency=1 tests/integration/qa21.test.mjs`.
+Normative: `architecture/QA_GATES.md`. Acceptance (seeded bugs and the repaired reference, the whole gate):
+`~/Workspace/gamo-studio-artifacts/step21/`.
+
+| Test | Protects | Fails when |
+|---|---|---|
+| unit T-QA-MANIFEST | suite schema and meaning (unique checks, known requirements, selectable, typed `with`); requirements and quarantine files (owner, reason, expiry ≤ 30 days) | a malformed gate runs, or a quarantine without an owner or an end |
+| unit T-QA-COVERAGE-SELECT | requirement → checks, uncovered named; selection by paths, kinds, risk with why | a requirement silently untested; a check selected for no reason |
+| unit T-QA-GATE | the five statuses counted apart; the worst decides; optional and unselected never decide; quarantine active vs expired; one exit code per status | blocked or unsupported reported as passed or failed; a rerun or quarantine hides a failure |
+| unit T-QA-PERF | frame percentiles, FPS, counters, CPU, memory; budgets ok/exceeded/unmeasured; baseline regression beyond tolerance; another host not comparable | a slow frame averaged away; a baseline of another machine judged |
+| unit T-QA-AUDIO | synthetic recordings: latency removed; a late, missing, unprompted, polyphonic, clipped or too-quiet sound each fails its own check; measured tick times follow a hold | a sound check that passes silence, or fails a hold |
+| unit T-QA-INVARIANTS | get, count, sum, add, each over the data; a missing value fails | a balance rule skipped because a value is absent |
+| unit T-QA-DEFECT | the lifecycle: root cause, fix commit, verification only with a regression check failing on the defect's build and passing on another commit, not by the fixer | a defect closed without proof |
+| unit T-QA-COMPARE | regressed, fixed, unchanged between runs | — |
+| T-QA-DISCOVER | the reference's ten suites, one per kind, 14 requirements covered; selection for a change; a local suite citing an unknown requirement is a problem and the gate does not run | — |
+| T-QA-SEEDED-BALANCE | the reference's data with level 1 costing 4 coins: regression/economy and functional/completion fail with their evidence (the invariant, the failure package); restored, both pass; compare names them fixed | a balance bug passes the gate |
+| T-QA-SEEDED | timing per frame (a `_process` that also counts the cooldown down): functional/dash-cooldown and unit/time-rules fail; timing on the wall clock: unit/time-rules fails; the level hand-off dropping hits: save/level-carry fails (hits 1 → 0); the beacon 3 px off its anchor: visual/landmark-observed fails (placement); the dash sound 150 ms late: audio/sfx fails its onset window; each restored passes | a bug class slips past the gate that claims it |
+| T-QA-STATUSES | a local suite with one check of each status: passed, failed, blocked (a write command), unsupported (pixels headless), optional failed, not selected; each gate status's error; report re-hashed and a changed artifact named; a rerun beside the first; a defect from the failure (not from a blocked check), its fix and refused verifications | statuses merged; evidence altered unseen; a rerun overwrites |
+| T-QA-QUARANTINE | revision, expiry and reason enforced; a dry run writes nothing; a quarantined failure reported and not deciding; cleared, it decides | — |
+| T-QA-PERF-AUDIO-SCRIPT | rendered frame times, CPU, memory, nodes, draw calls, soak growth; a load over the bound blocks; the mix's sounds all checked; the game's own unit script passes and a missing one fails; a baseline compared on the same host | — |
+
 ## Not yet built
-Steps 21 onward. See `architecture/ROADMAP.md`.
+Steps 22 onward. See `architecture/ROADMAP.md`.

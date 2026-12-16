@@ -2,9 +2,9 @@
   "format": "gamo-qa-suite", "format_version": 1, "id": "audio", "kind": "audio",
   "title": "Audio: coin and dash sounds at their event's tick, audible, within four voices, without clipping (measured; listening is not claimed)",
   "checks": [
-    { "id": "sfx", "type": "audio", "title": "The route at 1x for 900 ticks, recorded from the mix", "requirements": ["REQ-AUDIO"],
+    { "id": "sfx", "type": "audio", "title": "The route at 1x for 900 ticks, recorded from the mix; onsets within 100 ms of each other and of their tick (QA_GATES.md §7: the measured spread on this host under load reached 65 ms)", "requirements": ["REQ-AUDIO"],
       "paths": ["scripts/main.gd", "scripts/player.gd"], "kinds": ["audio", "code"], "risk": "medium", "timeout_s": 600,
       "with": { "scenario": "equivalence-route", "ticks": 900, "sounds": { "coin": { "trigger": "coin", "hz": 880, "seconds": 0.06 }, "dash": { "trigger": "dash", "hz": 880, "seconds": 0.06 } },
-        "max_polyphony": 4, "onset_tolerance_ms": 60, "min_level": 0.05, "max_clipped_samples": 0 } }
+        "max_polyphony": 4, "onset_tolerance_ms": 100, "max_latency_ms": 100, "min_level": 0.05, "max_clipped_samples": 0 } }
   ]
 }

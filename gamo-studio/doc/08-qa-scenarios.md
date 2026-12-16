@@ -25,6 +25,10 @@ id: qa-scenarios
 
 각 Step은 만든 에이전트와 다른 리뷰어가 실제로 실행해 판정하고(met / met after listed corrections / not met), 그 보고서를 원문 그대로 저장소에 붙인다(`architecture/REVIEW_STEP*.md`). 게임 변경에 대한 역할·꾸러미·리뷰·게이트는 [AI 개발 팀과 독립 QA](11-team.md)에 있다(Step 20). 공유 QA 지식은 [QA 묶음](../../qa-docs/01-overview.md)에 쌓는다.
 
+## 품질 게이트 (Step 21)
+
+- 열 가지 스위트, 다섯 가지 상태, 격리, 성능·오디오 측정, 결함 수명 주기: [품질 게이트](12-qa-gates.md)
+
 ## 계획
 
-품질 게이트·회귀·성능·오디오·결함 수명 주기(Step 21), 자율 합법 플레이·밸런스(Step 22).
+자율 합법 플레이·밸런스(Step 22).
