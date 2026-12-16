@@ -875,9 +875,11 @@ func _command_rebase(reason: String, before: int, reloading: bool, expect_to: in
 ## A declared re-base trusts the game's clock only as far as the fixture stated it (part-2 review P9: an adapter whose reset
 ## also ran three ticks was re-based to 3 and passed). A fixture names the clock the game must be at after it
 ## (`clock_rebase_to`: a reset 0, a load the save's tick); any other clock is counted as hidden ticks and a mismatch, and the
-## verdict fails. A fixture that states none is re-based as before (and says so: `rebase_last.expected` is absent).
+## verdict fails. A fixture that states none is re-based as before (and says so: `rebase_last.expected` is absent). Under
+## the game's own driver (realtime) the reloaded game may tick by itself before the re-attach: realtime is never clock
+## evidence (§10.5), so the check is Studio's clock's only.
 func _check_rebase_to(reason: String, expect_to: int, now: int) -> void:
-	if expect_to < 0 or now == expect_to:
+	if expect_to < 0 or now == expect_to or _mode == "realtime":
 		return
 	_rebase_wrong += 1
 	_mismatches += 1
