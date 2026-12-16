@@ -1,0 +1,12 @@
+{
+  "format": "gamo-qa-suite", "format_version": 1, "id": "visual", "kind": "visual",
+  "title": "Visual: the landmark's frame, pixels and anchor, observed in the engine tick by tick",
+  "checks": [
+    { "id": "landmark-observed", "type": "animation", "title": "The beacon the game draws is its clip's frame, pixels and anchor at every tick (40 ticks)", "requirements": ["REQ-LANDMARK"],
+      "paths": ["scripts/main.gd", "assets/**", "data/**", "main.tscn", "level2.tscn"], "kinds": ["art", "animation", "ui"], "risk": "medium",
+      "with": { "clip": "qa-beacon", "check": "observe", "node": "Beacon", "entity": "beacon", "ticks": 40, "runtime": "native-rendered", "viewport": "640x360",
+        "define": { "kind": "idle", "facing": "right", "facing_source": "a symmetric landmark: either way is the same", "atlas": "gamo-studio/reference/sandbox/assets/beacon.png",
+          "frames": [ { "rect": [0, 0, 12, 12], "anchor": [6, 6], "duration_ticks": 15 }, { "rect": [12, 0, 12, 12], "anchor": [6, 6], "duration_ticks": 15 } ],
+          "spec": { "anchor_tolerance": 0, "bob": 0, "height_tolerance": 1 } } } }
+  ]
+}

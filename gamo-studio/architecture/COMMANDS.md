@@ -927,6 +927,199 @@ Errors: `E_SCHEMA`.
 gstudio protocol.echo --json '{"counts":["9223372036854775806","1"]}'
 ```
 
+## qa
+
+### `qa.baseline.set` (v1.0.0)
+
+Make a gate run's passing checks the project's baseline on this host (status, and performance figures with the host they were measured on).
+
+side effect **capture** · timeout 20000 ms · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--run` | string | yes |  |
+| `--checks` | array |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+
+### `qa.compare` (v1.0.0)
+
+Compare a gate run with another run or with the project's baseline: what regressed, what was fixed, and each performance metric against this host's baseline.
+
+side effect **read** · timeout 20000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--run` | string | yes |  |
+| `--against` | string | yes |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+
+### `qa.defect.create` (v1.0.0)
+
+Record a defect from a failed check of a gate run: the build, run, seed, tick, inputs, replay, frames, expected and actual come from the run.
+
+side effect **capture** · timeout 10000 ms · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--run` | string | yes |  |
+| `--check` | string | yes |  |
+| `--title` | string | yes |  |
+| `--severity` | "blocker" \| "major" \| "minor" \| "trivial" | yes |  |
+| `--by` | object | yes |  |
+| `--notes` | string |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+
+### `qa.defect.list` (v1.0.0)
+
+A project's defects (one in full with its history, or all with status and severity), optionally only open ones.
+
+side effect **read** · timeout 10000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--defect` | string |  |  |
+| `--open` | boolean |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+
+```
+gstudio qa.defect.list --project gamo-studio-reference-sandbox --open
+```
+
+### `qa.defect.update` (v1.0.0)
+
+Move a defect on: diagnosed or fixed (with its root cause and fix commit), verified (with a regression check that failed on its build and passes on the fix), reopened or rejected.
+
+side effect **capture** · timeout 10000 ms · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--defect` | string | yes |  |
+| `--status` | "diagnosed" \| "fixed" \| "verified" \| "reopened" \| "rejected" | yes |  |
+| `--by` | object | yes |  |
+| `--root-cause` | string |  |  |
+| `--fix-commit` | string |  |  |
+| `--regression` | object |  |  |
+| `--reason` | string |  |  |
+| `--severity` | "blocker" \| "major" \| "minor" \| "trivial" |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_PERMISSION`.
+
+### `qa.discover` (v1.0.0)
+
+A game's quality gate as declared: its suites and checks, its requirements and which checks cover each, its quarantine, and every problem found.
+
+side effect **read** · timeout 20000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--change` | object |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+
+```
+gstudio qa.discover --project gamo-studio-reference-sandbox
+```
+
+### `qa.quarantine.clear` (v1.0.0)
+
+Take a check out of quarantine: it decides the gate again.
+
+side effect **authoring** · timeout 10000 ms · idempotent · revisioned · dry run · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--check` | string | yes |  |
+| `--expected-revision` | string | yes | the quarantine file's revision you read (qa.discover quarantine_revision) |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_REVISION`.
+
+### `qa.quarantine.set` (v1.0.0)
+
+Quarantine a flaky check by name: it still runs and is reported, but does not decide the gate until its expiry (an owner, a reason, at most 30 days).
+
+side effect **authoring** · timeout 10000 ms · revisioned · dry run · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--check` | string | yes |  |
+| `--owner` | string | yes |  |
+| `--reason` | string | yes |  |
+| `--expires` | string | yes |  |
+| `--defect` | string |  |  |
+| `--expected-revision` | string | yes | the quarantine file's revision you read (qa.discover quarantine_revision) |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_REVISION`.
+
+```
+gstudio qa.quarantine.set --project gamo-studio-reference-sandbox --json '{"check":"performance/frame-time","owner":"technical-director","reason":"…","expires":"2026-12-30","expected_revision":"…"}' --allow authoring
+```
+
+### `qa.report` (v1.0.0)
+
+A recorded gate run's report; with verify, every artifact is hashed again and a missing or changed one is named.
+
+side effect **read** · timeout 30000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--run` | string |  |  |
+| `--verify` | boolean |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`.
+
+```
+gstudio qa.report --project gamo-studio-reference-sandbox
+```
+
+### `qa.reproduce` (v1.0.0)
+
+Reproduce a recorded check: a scenario failure from its replay package (scenario.reproduce), any other check by running it again; says whether the verdict repeats.
+
+side effect **control** · timeout 7200000 ms · cancellable · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--run` | string | yes |  |
+| `--check` | string | yes |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `qa.run` (v1.0.0)
+
+Run a game's quality gate (all, some suites or checks, or what a change selects): each check passed, failed, blocked, not-run or unsupported, with evidence; no silent retries.
+
+side effect **control** · timeout 21600000 ms · cancellable · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes |  |
+| `--suites` | array |  |  |
+| `--checks` | array |  |  |
+| `--change` | object |  |  |
+| `--parallel` | integer [checks] |  |  |
+| `--rerun-of` | string |  |  |
+| `--label` | string |  |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_RUNTIME`, `E_TIMEOUT`, `E_CANCELLED`.
+
+```
+gstudio qa.run --project gamo-studio-reference-sandbox --suites functional
+```
+
 ## registry
 
 ### `capabilities.get` (v1.0.0)

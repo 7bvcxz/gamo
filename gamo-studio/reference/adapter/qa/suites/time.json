@@ -1,0 +1,9 @@
+{
+  "format": "gamo-qa-suite", "format_version": 1, "id": "time", "kind": "time",
+  "title": "Time: the route stepped, at 1x, 20x and max against its stepped baseline (the planted faults are the timescale suite's own tests)",
+  "checks": [
+    { "id": "equivalence", "type": "timescale", "title": "reference-matrix: headless step, 1x, 20x, max, compared tick by tick", "requirements": ["REQ-TIME-EQUIV"],
+      "paths": ["scripts/**", "data/**"], "kinds": ["code", "clock", "physics"], "risk": "medium", "timeout_s": 3600,
+      "with": { "suite": "reference-matrix", "cells": ["h-step", "h-1x", "h-20x", "h-max"], "faults": false } }
+  ]
+}

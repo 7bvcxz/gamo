@@ -11,6 +11,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { WALL_READ, PROCESS_ALWAYS } from './timepatterns.mjs';
+import { readProject } from './godotproject.mjs';
+import { excludePredicate } from './sessioncopy.mjs';
 
 function walkFiles(dir, exts) {
   const out = [];
@@ -83,9 +85,15 @@ const SITE_PATTERNS = [
 const KEYWORDS = new Set(['if', 'elif', 'while', 'for', 'match', 'return', 'func', 'print', 'printerr', 'push_error', 'push_warning', 'assert', 'await', 'preload', 'load', 'str', 'int', 'float', 'bool', 'len', 'range', 'super', 'Vector2', 'Vector2i', 'Vector3', 'Rect2', 'Color', 'Callable', 'Array', 'Dictionary', 'String', 'StringName', 'NodePath', 'is_instance_valid', 'clamp', 'clampi', 'clampf', 'min', 'max', 'mini', 'maxi', 'abs', 'absi', 'sign', 'floor', 'ceil', 'round', 'snappedf', 'lerp', 'randi', 'randf', 'typeof', 'not', 'and', 'or', 'in']);
 
 /** Every function of a project, with what it calls and which handlers it wires: {file, name, start, lines, calls, handlers}. */
+/** The scripts the game ships: what its export preset leaves out (tests, tools) never runs in a session or a release (Step 21). */
+function shippedGd(dir) {
+  let excluded = () => false;
+  try { const p = readProject(dir); const pre = p.exports.find((e) => e.name === 'Web') ?? p.exports[0]; if (pre) excluded = excludePredicate(pre.exclude_filter ?? ''); } catch {}
+  return gdFiles(dir).filter((f) => !excluded(f.split(path.sep).join('/')));
+}
 function projectFunctions(dir) {
   const fns = [];
-  for (const f of gdFiles(dir)) {
+  for (const f of shippedGd(dir)) {
     for (const fn of functions(fs.readFileSync(path.join(dir, f), 'utf8'))) {
       const calls = new Set(); const handlers = new Set();
       for (const [, raw] of fn.lines.slice(1)) {

@@ -1,0 +1,10 @@
+{
+  "format": "gamo-qa-suite", "format_version": 1, "id": "functional", "kind": "functional",
+  "title": "Functional: the rules through legal input, stepped and headless",
+  "checks": [
+    { "id": "movement", "type": "scenario", "title": "The player walks and stops at a block", "requirements": ["REQ-MOVE"], "paths": ["scripts/player.gd", "scripts/main.gd", "data/**"], "kinds": ["code", "physics"], "risk": "high", "with": { "scenario": "movement-collision" } },
+    { "id": "dash-cooldown", "type": "scenario", "title": "Dashes 15, 29 and 30 ticks after the first: only the one 30 ticks after is accepted", "requirements": ["REQ-DASH-COOLDOWN"], "always": true, "with": { "scenario": "dash-cooldown-exact" } },
+    { "id": "completion", "type": "scenario", "title": "Level 1's coins open the exit and level 2 begins", "requirements": ["REQ-COINS-EXIT"], "always": true, "with": { "scenario": "completion" } },
+    { "id": "locked-gate", "type": "scenario", "title": "A short wallet keeps the exit locked", "requirements": ["REQ-COINS-EXIT"], "paths": ["scripts/main.gd", "data/**"], "kinds": ["code", "data", "balance"], "risk": "high", "with": { "scenario": "locked-gate" } }
+  ]
+}

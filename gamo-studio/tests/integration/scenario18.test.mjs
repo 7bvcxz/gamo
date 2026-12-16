@@ -33,7 +33,7 @@ test('T-SCN-CLI: the CLI alone lists the library and runs the reference scenario
   assert.equal(cli(['daemon.start']).ok, true, 'sessions live in the gateway daemon');
   try {
   const l = cli(['scenario.list', '--project', REF]); assert.equal(l.ok, true, JSON.stringify(l.error));
-  assert.deepEqual(l.result.scenarios.map((s) => s.id).sort(), ['automation-stress', 'completion', 'content-valid', 'equivalence-route', 'full-inventory', 'last-item', 'locked-gate', 'movement-collision', 'rare-reward', 'rare-reward-forced', 'save-mid-action']);
+  assert.deepEqual(l.result.scenarios.map((s) => s.id).sort(), ['automation-stress', 'completion', 'content-valid', 'dash-cooldown-exact', 'equivalence-route', 'full-inventory', 'last-item', 'locked-gate', 'movement-collision', 'rare-reward', 'rare-reward-forced', 'save-mid-action']);
   const c = cli(['scenario.run', '--project', REF, '--id', 'completion', '--json', JSON.stringify({ repeat: 2 })]); assert.equal(c.ok, true, JSON.stringify(c.error));
   assert.deepEqual([c.result.pass, c.result.repeatable, c.result.runs[0].end.tick, c.result.runs[0].provenance.label, c.result.runs[0].provenance.earned], [true, true, '338', 'headless-simulation', true]);
   const denied = cli(['scenario.run', '--project', REF, '--id', 'full-inventory']); assert.equal(denied.ok, false); assert.equal(denied.error.code, 'E_PERMISSION', 'a fixture runs only in a fixture session, asked for');
@@ -45,13 +45,13 @@ test('T-SCN-CLI: the CLI alone lists the library and runs the reference scenario
 
 test('T-SCN-LIBRARY: every reference scenario passes with its label — the same sparkle earned at tick 360 in legal (headless) play and only forced at 60 with a fixture; a synthetic check is synthetic; rendered at 1x the run is natural, at 20x accelerated, and the verdict and state are the same', async () => {
   const runs = {};
-  for (const id of ['movement-collision', 'last-item', 'full-inventory', 'rare-reward', 'rare-reward-forced', 'save-mid-action', 'locked-gate', 'automation-stress', 'completion', 'content-valid']) {
+  for (const id of ['movement-collision', 'last-item', 'full-inventory', 'rare-reward', 'rare-reward-forced', 'save-mid-action', 'locked-gate', 'automation-stress', 'completion', 'content-valid', 'dash-cooldown-exact']) {
     const r = ok(await g.invoke('scenario.run', { project: REF, id }, FIX)).runs[0]; runs[id] = r;
     assert.equal(r.pass, true, `${id}: ${JSON.stringify(r.assertions.filter((a) => !a.ok).map((a) => a.detail))} ${JSON.stringify(r.end)}`);
   }
   const labels = Object.fromEntries(Object.entries(runs).map(([k, r]) => [k, [r.provenance.label, r.provenance.earned]]));
   assert.deepEqual(labels, { 'movement-collision': ['headless-simulation', true], 'last-item': ['headless-simulation', true], 'full-inventory': ['fixture-assisted', false], 'rare-reward': ['headless-simulation', true],
-    'rare-reward-forced': ['fixture-assisted', false], 'save-mid-action': ['headless-simulation', true], 'locked-gate': ['headless-simulation', true], 'automation-stress': ['headless-simulation', true], completion: ['headless-simulation', true], 'content-valid': ['synthetic-unit', false] });
+    'rare-reward-forced': ['fixture-assisted', false], 'save-mid-action': ['headless-simulation', true], 'locked-gate': ['headless-simulation', true], 'automation-stress': ['headless-simulation', true], completion: ['headless-simulation', true], 'content-valid': ['synthetic-unit', false], 'dash-cooldown-exact': ['headless-simulation', true] });
   const nat = ok(await g.invoke('scenario.run', { project: REF, id: 'movement-collision', runtime: 'native-rendered', mode: 'engine-fixed-step', speed: '1' })).runs[0];
   const acc = ok(await g.invoke('scenario.run', { project: REF, id: 'movement-collision', runtime: 'native-rendered', mode: 'engine-fixed-step', speed: '20' })).runs[0];
   // stepped while rendered: the label comes from the clock as it ran (stepped), never from a declaration

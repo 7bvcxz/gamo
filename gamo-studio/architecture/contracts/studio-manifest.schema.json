@@ -685,6 +685,23 @@
           "type": "string"
         }
       }
+    },
+    "qa": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dir"
+      ],
+      "description": "Step 21: the game's quality gate (a folder beside the adapter: requirements.json, suites/*.json, quarantine.json)",
+      "properties": {
+        "dir": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.-]*$"
+        },
+        "note": {
+          "type": "string"
+        }
+      }
     }
   }
 }

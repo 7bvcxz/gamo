@@ -20,7 +20,8 @@ import { REPO_ROOT, STUDIO_ROOT, homeRelative } from '../core/paths.mjs';
 import { NativeSession, RUNNER } from '../runtime/native.mjs';
 import { WebSession } from '../runtime/websession.mjs';
 import { qaBuild } from '../runtime/webqa.mjs';
-import { importProject } from '../runtime/godot.mjs';
+import { importProject, runHeadless, exportWeb } from '../runtime/godot.mjs';
+import { readPck } from '../runtime/pck.mjs';
 import { DEFAULT_CEILING } from '../registry/registry.mjs';
 
 const SDK_DIR = path.dirname(RUNNER);
@@ -122,6 +123,10 @@ export class Gateway {
       manifest: (id) => this.#session(id).adapter?.manifest ?? null,
       // Godot's importer on a scratch project of Studio's (asset.export's proof, Step 15); features do not import the runtime layer
       importScratch: (run, dir) => importProject(run, dir, {}),
+      // a game's own test script and its Web export in an isolated copy, and the files of a pack (qa.run, Step 21)
+      runScript: (run, dir, opts) => runHeadless(run, dir, opts),
+      exportWeb: (run, dir, out, opts) => exportWeb(run, dir, out, opts),
+      packFiles: (file) => readPck(file).entries.map((e) => e.path),
       adapterHashes: (id) => { const a = this.#session(id).adapter; return a ? { manifest_sha256: a.manifest_sha256 ?? null, script_sha256: a.script_sha256 ?? null } : null; },
       // what a checkpoint records about the build and what a restore checks against (Step 12)
       build: (id) => { const s = this.#session(id); return { project: s.project.id, rate: s.rate ?? null, runtime: s.runtime, identity_sha256: s.identity?.identity_sha256 ?? null,

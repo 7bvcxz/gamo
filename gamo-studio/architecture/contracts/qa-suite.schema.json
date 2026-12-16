@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/7bvcxz/gamo/gamo-studio/architecture/contracts/qa-suite.schema.json",
+  "title": "GAMO Studio QA suite manifest (Step 21, QA_GATES.md)",
+  "description": "One suite of a game's quality gate: a kind and its checks. Each check names the requirements it covers, when a change selects it, and how it runs (its type and `with`).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "format_version", "id", "kind", "title", "checks"],
+  "properties": {
+    "format": { "const": "gamo-qa-suite" },
+    "format_version": { "const": 1 },
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,47}$" },
+    "kind": { "enum": ["unit", "functional", "real-play", "visual", "time", "save", "regression", "performance", "audio", "release"] },
+    "title": { "type": "string", "minLength": 3, "maxLength": 200 },
+    "checks": { "type": "array", "minItems": 1, "maxItems": 64, "items": { "$ref": "#/$defs/check" } }
+  },
+  "$defs": {
+    "requirement_id": { "type": "string", "pattern": "^[A-Z][A-Z0-9-]{1,47}$" },
+    "glob": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^[^/][^\\0]*$" },
+    "predicate": {
+      "type": "object", "additionalProperties": false, "required": ["path", "op", "value"],
+      "properties": { "path": { "type": "string", "minLength": 1, "maxLength": 120 }, "op": { "enum": ["==", "!=", ">=", "<=", ">", "<"] }, "value": {} }
+    },
+    "operand": {
+      "description": "A content value: `get` reads a dotted path (array indices are numbers), `count` the length of an array, `sum` adds a numeric field over an array (`sum: path`, `of: field`), `add` adds operands, `value` is a literal; `times` scales it.",
+      "type": "object", "additionalProperties": false,
+      "properties": { "get": { "type": "string" }, "count": { "type": "string" }, "sum": { "type": "string" }, "of": { "type": "string" }, "add": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/operand" } }, "value": { "type": "number" }, "times": { "type": "number" } },
+      "oneOf": [
+        { "required": ["get"], "properties": { "get": { "type": "string" } } },
+        { "required": ["count"], "properties": { "count": { "type": "string" } } },
+        { "required": ["sum", "of"], "properties": { "sum": { "type": "string" }, "of": { "type": "string" } } },
+        { "required": ["add"], "properties": { "add": { "type": "array" } } },
+        { "required": ["value"], "properties": { "value": { "type": "number" } } }
+      ]
+    },
+    "check": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "type", "title", "requirements"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,47}$" },
+        "type": { "enum": ["scenario", "timescale", "animation", "content", "save", "perf", "audio", "godot-script", "export", "command"] },
+        "title": { "type": "string", "minLength": 3, "maxLength": 200 },
+        "requirements": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/requirement_id" } },
+        "required": { "type": "boolean", "description": "default true: the check decides the gate; false: reported, never deciding it" },
+        "always": { "type": "boolean", "description": "selected for every change, whatever it touches" },
+        "paths": { "type": "array", "items": { "$ref": "#/$defs/glob" }, "description": "globs over the game's files (relative to the game folder) that select this check" },
+        "kinds": { "type": "array", "items": { "enum": ["code", "data", "art", "animation", "audio", "clock", "save", "physics", "ui", "build", "release", "balance", "performance"] } },
+        "risk": { "enum": ["low", "medium", "high"], "description": "a change at this risk or higher selects the check" },
+        "timeout_s": { "type": "integer", "minimum": 5, "maximum": 7200, "description": "in seconds" },
+        "with": { "type": "object" }
+      },
+      "allOf": [
+        { "if": { "properties": { "type": { "const": "scenario" } } }, "then": { "properties": { "with": { "$ref": "#/$defs/with_scenario" } }, "required": ["with"] } },
+        { "if": { "properties": { "type": { "const": "timescale" } } }, "then": { "properties": { "with": { "$ref": "#/$defs/with_timescale" } }, "required": ["with"] } },
+        { "if": { "properties": { "type": { "const": "animation" } } }, "then": { "properties": { "with": { "$ref": "#/$defs/with_animation" } }, "required": ["with"] } },
+        { "if": { "properties": { "type": { "const": "content" } } }, "then": { "properties": { "with": { "$ref": "#/$defs/with_content" } }, "required": ["with"] } },
+        { "if": { "properties": { "type": { "const": "save" } } }, "then": { "properties": { "with": { "$ref": "#/$defs/with_save" } }, "required": ["with"] } },
+        { "if": { "properties": { "type": { "const": "perf" } } }, "then": { "properties": { "with": { "$ref": "#/$defs/with_perf" } }, "required": ["with"] } },
+        { "if": { "properties": { "type": { "const": "audio" } } }, "then": { "properties": { "with": { "$ref": "#/$defs/with_audio" } }, "required": ["with"] } },
+        { "if": { "properties": { "type": { "const": "godot-script" } } }, "then": { "properties": { "with": { "$ref": "#/$defs/with_godot_script" } }, "required": ["with"] } },
+        { "if": { "properties": { "type": { "const": "export" } } }, "then": { "properties": { "with": { "$ref": "#/$defs/with_export" } }, "required": ["with"] } },
+        { "if": { "properties": { "type": { "const": "command" } } }, "then": { "properties": { "with": { "$ref": "#/$defs/with_command" } }, "required": ["with"] } }
+      ]
+    },
+    "session_opts": {
+      "runtime": { "enum": ["native-headless", "native-rendered"] },
+      "mode": { "enum": ["step", "engine-fixed-step"] },
+      "speed": { "type": "string", "pattern": "^(max|[1-9][0-9]{0,3}(/[1-9][0-9]{0,3})?)$" },
+      "viewport": { "type": "string", "pattern": "^[1-9][0-9]{1,4}x[1-9][0-9]{1,4}$", "description": "the rendered window, WxH (a pixel check needs the game's own scale)" }
+    },
+    "with_scenario": {
+      "type": "object", "additionalProperties": false, "required": ["scenario"],
+      "properties": {
+        "scenario": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" },
+        "repeat": { "type": "integer", "minimum": 1, "maximum": 5, "description": "in runs" },
+        "runtime": { "$ref": "#/$defs/session_opts/runtime" }, "mode": { "$ref": "#/$defs/session_opts/mode" }, "speed": { "$ref": "#/$defs/session_opts/speed" },
+        "expect": { "enum": ["pass", "fail"], "description": "default pass; `fail`: a scenario that must fail (a refusal kept honest)" }
+      }
+    },
+    "with_timescale": {
+      "type": "object", "additionalProperties": false, "required": ["suite"],
+      "properties": {
+        "suite": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" },
+        "cells": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,47}$" } },
+        "faults": { "type": "boolean", "description": "run the suite's planted faults (default false: they seed fixture controls, which need --allow fixture)" }
+      }
+    },
+    "with_animation": {
+      "type": "object", "additionalProperties": false, "required": ["clip", "check"],
+      "properties": {
+        "clip": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" },
+        "define": { "type": "object", "description": "an animation.define input (without project and clip): the clip this check measures, written into the run's home first" },
+        "check": { "enum": ["validate", "observe"] },
+        "node": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "entity": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ticks": { "type": "integer", "minimum": 1, "maximum": 3600, "description": "in ticks" },
+        "runtime": { "$ref": "#/$defs/session_opts/runtime" },
+        "viewport": { "$ref": "#/$defs/session_opts/viewport" }
+      }
+    },
+    "with_content": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "validate": { "type": "boolean", "description": "default true: content.validate must pass" },
+        "invariants": {
+          "type": "array", "maxItems": 64,
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["id", "left", "op", "right"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,47}$" },
+              "title": { "type": "string", "maxLength": 200 },
+              "each": { "type": "string", "description": "an array path: the operands are read relative to each element" },
+              "left": { "$ref": "#/$defs/operand" }, "op": { "enum": ["==", "!=", ">=", "<=", ">", "<"] }, "right": { "$ref": "#/$defs/operand" }
+            }
+          }
+        }
+      }
+    },
+    "with_save": {
+      "type": "object", "additionalProperties": false, "required": ["scenario"],
+      "properties": {
+        "scenario": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$", "description": "the legal inputs to play (a fresh-start play scenario of the library)" },
+        "checkpoints": { "type": "array", "maxItems": 8, "items": { "type": "integer", "minimum": 1, "description": "in ticks" }, "description": "ticks at which a checkpoint is saved, restored in a fresh session, and both continued to `until`" },
+        "until": { "type": "integer", "minimum": 1, "description": "in ticks" },
+        "carry": {
+          "type": "object", "additionalProperties": false, "required": ["saved_when", "loaded_when", "paths"],
+          "description": "the game's own save and load: the paths must hold the same values when the save is written and once it is loaded",
+          "properties": { "saved_when": { "$ref": "#/$defs/predicate" }, "loaded_when": { "$ref": "#/$defs/predicate" }, "paths": { "type": "array", "minItems": 1, "items": { "type": "string" } }, "max_ticks": { "type": "integer", "minimum": 1, "description": "in ticks" } }
+        }
+      }
+    },
+    "with_perf": {
+      "type": "object", "additionalProperties": false, "required": ["scenario", "ticks", "budgets"],
+      "properties": {
+        "scenario": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" },
+        "ticks": { "type": "integer", "minimum": 30, "maximum": 216000, "description": "in ticks" },
+        "warmup_ticks": { "type": "integer", "minimum": 0, "maximum": 3600, "description": "in ticks" },
+        "soak_ticks": { "type": "integer", "minimum": 0, "maximum": 216000, "description": "after the measured window, this many more ticks at max speed: memory and node growth (in ticks)" },
+        "runtime": { "$ref": "#/$defs/session_opts/runtime" },
+        "viewport": { "$ref": "#/$defs/session_opts/viewport" },
+        "speed": { "$ref": "#/$defs/session_opts/speed" },
+        "load_bound": { "type": "number", "minimum": 0.5, "description": "a 1-minute load above this (default: the core count) blocks the measurement instead of judging it" },
+        "budgets": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "frame_ms_p50": { "type": "number", "description": "in ms" }, "frame_ms_p95": { "type": "number", "description": "in ms" }, "frame_ms_p99": { "type": "number", "description": "in ms" },
+            "fps_p50_min": { "type": "number", "description": "in frames per second" }, "fps_p5_min": { "type": "number", "description": "in frames per second" },
+            "cpu_cores_max": { "type": "number", "description": "in cores" }, "rss_mb_max": { "type": "number", "description": "in MiB" },
+            "nodes_max": { "type": "integer", "description": "in nodes" }, "draw_calls_p95_max": { "type": "number", "description": "in draw calls" }, "texture_mb_max": { "type": "number", "description": "in MiB" },
+            "startup_ms_max": { "type": "number", "description": "in ms" }, "soak_rss_growth_mb_max": { "type": "number", "description": "in MiB" }, "soak_node_growth_max": { "type": "integer", "description": "in nodes" }
+          }
+        },
+        "baseline_tolerance": { "type": "object", "additionalProperties": { "type": "number", "minimum": 0 }, "description": "per metric: the fraction it may grow over the baseline of this host before it is a regression" }
+      }
+    },
+    "with_audio": {
+      "type": "object", "additionalProperties": false, "required": ["scenario", "ticks", "sounds"],
+      "properties": {
+        "scenario": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$" },
+        "ticks": { "type": "integer", "minimum": 30, "maximum": 36000, "description": "in ticks" },
+        "event": { "type": "string", "description": "the game's sound event kind (default sfx); its data names the sound (`sound`)" },
+        "sounds": {
+          "type": "object", "minProperties": 1,
+          "additionalProperties": {
+            "type": "object", "additionalProperties": false, "required": ["trigger"],
+            "properties": { "trigger": { "type": "string", "description": "the game event that must sound at the same tick" }, "hz": { "type": "number", "description": "the sound's tone, for onset detection against other audio (in hertz)" }, "seconds": { "type": "number", "description": "in seconds" } }
+          }
+        },
+        "max_polyphony": { "type": "integer", "minimum": 1, "maximum": 64, "description": "in voices" },
+        "onset_tolerance_ms": { "type": "number", "minimum": 1, "description": "in ms" },
+        "min_level": { "type": "number", "minimum": 0, "description": "the tone's minimum level (fraction of full scale) in the window after each event: the sound is available" },
+        "max_clipped_samples": { "type": "integer", "minimum": 0, "description": "in samples" }
+      }
+    },
+    "with_godot_script": {
+      "type": "object", "additionalProperties": false, "required": ["script"],
+      "properties": { "script": { "type": "string", "pattern": "^res://[A-Za-z0-9_./-]+\\.gd$" }, "frames": { "type": "integer", "minimum": 1, "maximum": 100000, "description": "in frames" } }
+    },
+    "with_export": {
+      "type": "object", "additionalProperties": false,
+      "properties": { "preset": { "type": "string", "minLength": 1, "maxLength": 64 }, "forbid_paths": { "type": "array", "items": { "type": "string" }, "description": "substrings no path in the exported pack may contain (standalone: no Studio files)" }, "max_pck_bytes": { "type": "integer", "minimum": 1, "description": "in bytes" }, "max_export_ms": { "type": "number", "description": "in ms" } }
+    },
+    "with_command": {
+      "type": "object", "additionalProperties": false, "required": ["command"],
+      "properties": { "command": { "type": "string", "pattern": "^[a-z][a-z0-9_.]*$" }, "input": { "type": "object" }, "expect": { "type": "object", "description": "dotted result paths and the values they must equal" } }
+    }
+  }
+}

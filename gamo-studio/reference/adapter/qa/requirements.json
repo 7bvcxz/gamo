@@ -1,0 +1,21 @@
+{
+  "format": "gamo-qa-requirements",
+  "format_version": 1,
+  "_why": "What the reference sandbox must do (Step 21): each requirement is covered by the checks that cite it in suites/*.json; qa.discover shows the coverage and any requirement no check covers.",
+  "requirements": [
+    { "id": "REQ-RULES", "risk": "medium", "text": "The pure rules hold: the landmark's place and frame follow the tick, and the data loads in its current format", "source": "scripts/main.gd beacon_at, beacon_frame; data/content.json" },
+    { "id": "REQ-CONTENT-VALID", "risk": "medium", "text": "The game data passes its schema: types, ranges, unique ids, references and assets", "source": "adapter/content.schema.json" },
+    { "id": "REQ-MOVE", "risk": "medium", "text": "The player walks at the data's speed and stops at blocks and walls", "source": "content player.speed_px_s; scenario movement-collision" },
+    { "id": "REQ-DASH-COOLDOWN", "risk": "high", "text": "A dash is refused for exactly dash_cooldown_ticks game ticks after the last accepted one, at every speed", "source": "content player.dash_cooldown_ticks (30); Step 20 defect D1" },
+    { "id": "REQ-COINS-EXIT", "risk": "high", "text": "Collecting a level's coins pays the exit's price, the exit opens and leads to the next level; a short wallet keeps it locked", "source": "content levels[].exit.price_coins; scenarios completion, locked-gate" },
+    { "id": "REQ-ECONOMY", "risk": "high", "text": "Every exit price can be paid with the coins the run can have collected by then, and the wallet can hold the price", "source": "content levels[].coins, levels[].exit.price_coins, player.wallet_max" },
+    { "id": "REQ-SAVE-CARRY", "risk": "high", "text": "The level change saves the run and loads it in the next level: coins, shots, hits, sparkles and autosaves carry over unchanged", "source": "scripts/main.gd _on_exit and _ready (the hand-off)" },
+    { "id": "REQ-CHECKPOINT", "risk": "high", "text": "A QA checkpoint restores exactly and the restored run continues identically to the original", "source": "SNAPSHOTS.md; adapter snapshot and restore" },
+    { "id": "REQ-TIME-EQUIV", "risk": "high", "text": "The game's state is identical stepped, at 1x, at 20x and as fast as possible: nothing in the rules reads wall time", "source": "TIME_EQUIVALENCE.md; timescale suite reference-matrix" },
+    { "id": "REQ-LANDMARK", "risk": "medium", "text": "The landmark is drawn with its clip's frame, its clip's pixels and its anchor on its place at every tick", "source": "ANIMATION.md; the beacon (Step 14 landmark)" },
+    { "id": "REQ-AUDIO", "risk": "medium", "text": "The coin and dash sounds play at their event's tick, audibly, within four voices and without clipping", "source": "scripts/main.gd play_sfx (max_polyphony 4)" },
+    { "id": "REQ-PERF", "risk": "medium", "text": "Played at 1x rendered, frame times stay within budget, and memory and nodes do not grow over a long run", "source": "QA_GATES.md §6" },
+    { "id": "REQ-EXPORT", "risk": "high", "text": "The game exports for the Web on its own: the pack holds no Studio file, no test and no adapter", "source": "export_presets.cfg; ROADMAP M1/M2" },
+    { "id": "REQ-REAL-PLAY", "risk": "medium", "text": "The whole route plays at real time in the rendered runtime with legal input only", "source": "scenario equivalence-route" }
+  ]
+}

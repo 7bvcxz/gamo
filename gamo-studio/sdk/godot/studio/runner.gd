@@ -402,6 +402,8 @@ func _process(delta: float) -> bool:
 func _process_body(_delta: float) -> bool:
 	_frames += 1
 	_in_process_phase = true
+	if not _perf.is_empty():
+		_perf_sample()
 	if _audio_rec != null and _audio_rec.is_recording_active() and Time.get_ticks_msec() - int(_audio_rec_info["start_msec"]) > int(float(_audio_rec_info["max_seconds"]) * 1000.0):
 		_audio_rec.set_recording_active(false)   # bounded: the recording stops at max_seconds and keeps what it has
 	if _quit_at_frame >= 0 and _frames >= _quit_at_frame and Time.get_ticks_usec() >= _quit_after_us:
@@ -1713,6 +1715,54 @@ var _audio_rec: AudioEffectRecord = null
 var _capture_fault: Dictionary = {}       # test hooks: drawn frames the next capture misses or fails to read
 var _audio_rec_info: Dictionary = {}
 
+## Performance recording (Step 21, QA_GATES.md §6): every frame's wall duration (the time since the previous
+## frame began, so the frame rate is 1e6 / that), and every `every` frames the engine's counters — process and
+## physics time, nodes and objects, draw calls, objects and primitives drawn, texture and video memory, static
+## memory. Bounded by max_frames; frames past the bound are counted, not kept. Wall time: a measurement, never a rule.
+const PERF_MAX_FRAMES := 40000
+var _perf: Dictionary = {}
+
+func _perf_start(id: String, args: Dictionary) -> void:
+	if not _perf.is_empty():
+		_err(id, "E_SESSION", "a performance recording is already running")
+		return
+	var max_frames := clampi(int(args.get("max_frames", PERF_MAX_FRAMES)), 1, PERF_MAX_FRAMES)
+	var every := clampi(int(args.get("every", 30)), 1, 3600)
+	_perf = {"max": max_frames, "every": every, "last_us": Time.get_ticks_usec(), "start_us": Time.get_ticks_usec(), "start_tick": _executed,
+		"start_frames": _frames, "frame_us": [], "ticks": [], "counters": [], "beyond": 0, "n": 0}   # Arrays: a packed array in a Dictionary is copied on every cast
+	_ok(id, {"start_tick": str(_executed), "max_frames": max_frames, "every": every, "rendering_driver": RenderingServer.get_current_rendering_driver_name(),
+		"display_server": DisplayServer.get_name()})
+
+func _perf_sample() -> void:
+	var now := Time.get_ticks_usec()
+	var n := int(_perf["n"]) + 1
+	_perf["n"] = n
+	if (_perf["frame_us"] as Array).size() >= int(_perf["max"]):
+		_perf["beyond"] = int(_perf["beyond"]) + 1
+	else:
+		(_perf["frame_us"] as Array).append(now - int(_perf["last_us"]))
+		(_perf["ticks"] as Array).append(_executed)
+		if n % int(_perf["every"]) == 0:
+			(_perf["counters"] as Array).append([n, _executed, int(Performance.get_monitor(Performance.TIME_PROCESS) * 1e6), int(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1e6),
+				int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_COUNT)),
+				int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TOTAL_OBJECTS_IN_FRAME)),
+				int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)), int(Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED)),
+				int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)), int(Performance.get_monitor(Performance.MEMORY_STATIC))])
+	_perf["last_us"] = now
+
+func _perf_stop(id: String) -> void:
+	if _perf.is_empty():
+		_err(id, "E_SESSION", "no performance recording is running")
+		return
+	var p := _perf
+	_perf = {}
+	var fu: Array = p["frame_us"]
+	var tk: Array = p["ticks"]
+	_ok(id, {"start_tick": str(p["start_tick"]), "end_tick": str(_executed), "frames": int(p["n"]), "frames_beyond_bound": int(p["beyond"]),
+		"wall_us": Time.get_ticks_usec() - int(p["start_us"]), "frame_us": fu, "ticks": tk, "every": int(p["every"]),
+		"counters_columns": ["frame", "tick", "process_us", "physics_us", "nodes", "objects", "draw_calls", "drawn_objects", "primitives", "texture_bytes", "video_bytes", "static_bytes"],
+		"counters": p["counters"], "rendering_driver": RenderingServer.get_current_rendering_driver_name(), "display_server": DisplayServer.get_name()}, true)
+
 ## Records the game's mix on the master bus (an AudioEffectRecord added last in its chain, so before the
 ## master fader: Studio's silence, which is the fader, does not silence the recording). Wall-time audio.
 func _audio_start(id: String, args: Dictionary) -> void:
@@ -2113,6 +2163,10 @@ func _request(m: Dictionary) -> void:
 			_audio_start(id, args)
 		"capture.audio.stop":
 			_audio_stop(id, args)
+		"perf.start":
+			_perf_start(id, args)
+		"perf.stop":
+			_perf_stop(id)
 		"clock.state":
 			if _need_adapter(id): _ok(id, _clock_view())
 		"clock.set":

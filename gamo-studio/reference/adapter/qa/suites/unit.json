@@ -1,0 +1,9 @@
+{
+  "format": "gamo-qa-suite", "format_version": 1, "id": "unit", "kind": "unit",
+  "title": "Unit: the pure rules in the engine, and the data against its schema",
+  "checks": [
+    { "id": "rules", "type": "godot-script", "title": "The game's own unit test of its pure rules (tests/unit_rules.gd, headless, isolated copy)", "requirements": ["REQ-RULES"],
+      "paths": ["scripts/**", "data/**", "tests/**"], "kinds": ["code", "data"], "risk": "medium", "timeout_s": 600, "with": { "script": "res://tests/unit_rules.gd", "frames": 120 } },
+    { "id": "content-schema", "type": "content", "title": "The data passes its schema", "requirements": ["REQ-CONTENT-VALID"], "always": true, "with": { "validate": true } }
+  ]
+}

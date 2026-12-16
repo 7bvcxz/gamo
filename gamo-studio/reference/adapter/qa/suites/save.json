@@ -1,0 +1,12 @@
+{
+  "format": "gamo-qa-suite", "format_version": 1, "id": "save", "kind": "save",
+  "title": "Save: checkpoints restore exactly and continue identically; the level change carries the run",
+  "checks": [
+    { "id": "checkpoint-roundtrip", "type": "save", "title": "Checkpoints at ticks 300 and 700 of the route: restored exactly, continued to 900 identically", "requirements": ["REQ-CHECKPOINT"],
+      "paths": ["scripts/**", "data/**"], "kinds": ["code", "save"], "risk": "medium", "timeout_s": 900,
+      "with": { "scenario": "equivalence-route", "checkpoints": [300, 700], "until": 900 } },
+    { "id": "level-carry", "type": "save", "title": "The level change saves and loads coins, shots, hits, sparkles and autosaves unchanged (read the tick before the save, and once loaded)", "requirements": ["REQ-SAVE-CARRY"],
+      "always": true, "timeout_s": 600,
+      "with": { "scenario": "equivalence-route", "carry": { "saved_when": { "path": "saves", "op": ">=", "value": 1 }, "loaded_when": { "path": "level", "op": "==", "value": 2 }, "paths": ["coins", "shots", "hits", "sparkles", "autosaves"], "max_ticks": 1210 } } }
+  ]
+}

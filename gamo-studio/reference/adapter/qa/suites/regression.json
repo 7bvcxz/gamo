@@ -1,0 +1,15 @@
+{
+  "format": "gamo-qa-suite", "format_version": 1, "id": "regression", "kind": "regression",
+  "title": "Regression: the permanent checks of past defects and the balance they protect",
+  "checks": [
+    { "id": "economy", "type": "content", "title": "Every level's exit can be paid with its own coins and the wallet holds the price", "requirements": ["REQ-ECONOMY"], "always": true,
+      "with": { "validate": false, "invariants": [
+        { "id": "exit-1-payable", "title": "level 1's exit price ≤ level 1's coins (a coin is worth 1; the price counts the run's coins)", "left": { "get": "levels.0.exit.price_coins" }, "op": "<=", "right": { "count": "levels.0.coins" } },
+        { "id": "exit-2-payable", "title": "level 2's exit price ≤ the coins of levels 1 and 2", "left": { "get": "levels.1.exit.price_coins" }, "op": "<=", "right": { "add": [ { "count": "levels.0.coins" }, { "count": "levels.1.coins" } ] } },
+        { "id": "price-positive", "title": "every exit costs something", "each": "levels", "left": { "get": "exit.price_coins" }, "op": ">=", "right": { "value": 1 } },
+        { "id": "wallet-holds-price", "title": "the wallet holds the dearest price", "left": { "get": "player.wallet_max" }, "op": ">=", "right": { "get": "levels.1.exit.price_coins" } },
+        { "id": "coin-worth-one", "title": "a coin is worth 1 (the price counts coins)", "left": { "get": "items.0.value" }, "op": "==", "right": { "value": 1 } } ] } },
+    { "id": "save-mid-dash", "type": "scenario", "title": "A save in the middle of a dash (Step 12)", "requirements": ["REQ-CHECKPOINT"], "paths": ["scripts/**"], "kinds": ["save", "code"], "risk": "medium", "with": { "scenario": "save-mid-action" } },
+    { "id": "last-coin", "type": "scenario", "title": "The last coin of the level is collected and counted (Step 18)", "requirements": ["REQ-COINS-EXIT"], "paths": ["scripts/main.gd", "data/**"], "kinds": ["data", "balance", "code"], "risk": "medium", "with": { "scenario": "last-item" } }
+  ]
+}

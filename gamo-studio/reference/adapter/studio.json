@@ -967,5 +967,9 @@
   "timescale": {
     "dir": "timescale",
     "note": "Step 19: the reference's time-equivalence matrix (reference-matrix): one legal route at every runtime, mode and speed, with its faults and release claims"
+  },
+  "qa": {
+    "dir": "qa",
+    "note": "Step 21: the reference's quality gate: its requirements, ten suites (unit, functional, real play, visual, time, save, regression, performance, audio, release) and the quarantine"
   }
 }

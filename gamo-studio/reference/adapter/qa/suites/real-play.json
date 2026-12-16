@@ -1,0 +1,8 @@
+{
+  "format": "gamo-qa-suite", "format_version": 1, "id": "real-play", "kind": "real-play",
+  "title": "Real play: the whole route at real time, rendered, legal input only",
+  "checks": [
+    { "id": "route-1x-rendered", "type": "scenario", "title": "The equivalence route at 1x in the rendered runtime", "requirements": ["REQ-REAL-PLAY", "REQ-COINS-EXIT"], "kinds": ["code", "physics", "ui", "clock"], "risk": "medium", "timeout_s": 900,
+      "with": { "scenario": "equivalence-route", "runtime": "native-rendered", "mode": "engine-fixed-step", "speed": "1" } }
+  ]
+}

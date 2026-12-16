@@ -49,17 +49,17 @@ function hashTree(dir) {
  * opts.importCache: 'reimport' (default: no .godot copied; the copy imports itself) or
  *   'cache-hashed' (copy the game's .godot and hash it into the identity).
  */
-export function makeSessionCopy({ repo, gamePath, commit = 'HEAD', dest, includeDirty = false, importCache = 'reimport', preset = 'Web', _onRead = null }) {
+export function makeSessionCopy({ repo, gamePath, commit = 'HEAD', dest, includeDirty = false, importCache = 'reimport', preset = 'Web', keepExcluded = false, _onRead = null }) {
   if (fs.existsSync(dest)) throw new Error(`session copy target exists: ${dest}`);
   const rev = git(repo, ['rev-parse', '--verify', `${commit}^{commit}`], { encoding: 'utf8' }).trim();
   const stage = `${dest}.stage`;
   fs.rmSync(stage, { recursive: true, force: true });       // a stage left by an interrupted copy is never reused (F-M6)
   fs.mkdirSync(stage, { recursive: true });
-  try { return copyInto({ repo, gamePath, rev, dest, stage, includeDirty, importCache, preset, _onRead }); }
+  try { return copyInto({ repo, gamePath, rev, dest, stage, includeDirty, importCache, preset, keepExcluded, _onRead }); }
   finally { fs.rmSync(stage, { recursive: true, force: true }); }
 }
 
-function copyInto({ repo, gamePath, rev, dest, stage, includeDirty, importCache, preset, _onRead }) {
+function copyInto({ repo, gamePath, rev, dest, stage, includeDirty, importCache, preset, keepExcluded, _onRead }) {
   const inCommit = git(repo, ['ls-tree', '--name-only', rev, '--', gamePath], { encoding: 'utf8' }).trim().length > 0;
   if (inCommit) {
     const tar = git(repo, ['archive', '--format=tar', rev, '--', gamePath]);
@@ -105,7 +105,8 @@ function copyInto({ repo, gamePath, rev, dest, stage, includeDirty, importCache,
   const p = info.exports.find((e) => e.name === preset) ?? info.exports[0] ?? { exclude_filter: '' };
   const excluded = excludePredicate(p.exclude_filter);
   const { files, links } = walk(dest);
-  const removed = files.filter((r) => excluded(r));
+  // keepExcluded (Step 21, a game's own unit tests): the source as the developer has it, not as the export ships it
+  const removed = keepExcluded ? [] : files.filter((r) => excluded(r));
   for (const r of removed) fs.rmSync(path.join(dest, r));
   for (const l of links) fs.rmSync(path.join(dest, l));          // listed below, never followed
   const tree = hashTree(dest);

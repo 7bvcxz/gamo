@@ -1,0 +1,25 @@
+{
+  "format": "gamo-scenario",
+  "format_version": 1,
+  "id": "dash-cooldown-exact",
+  "title": "Dash presses 15, 29 and 30 ticks after an accepted dash: only the one 30 ticks after is accepted (the cooldown is exactly dash_cooldown_ticks)",
+  "tags": ["dash", "cooldown", "regression"],
+  "kind": "play",
+  "start": { "fresh": true },
+  "session": { "mode": "step", "runtime": "native-headless" },
+  "preconditions": [ { "path": "level", "op": "==", "value": 1 } ],
+  "fixtures": [],
+  "artifacts": { "replay": "on_failure", "checkpoint_on_failure": true, "screenshot_on_failure": false },
+  "inputs": [
+    { "tick": 1, "action": "dash", "kind": "tap" },
+    { "tick": 16, "action": "dash", "kind": "tap" },
+    { "tick": 30, "action": "dash", "kind": "tap" },
+    { "tick": 31, "action": "dash", "kind": "tap" }
+  ],
+  "end": { "max_ticks": 40, "wall_deadline_ms": 60000, "stall_ms": 15000 },
+  "assertions": [
+    { "event": "dash", "count": 2 },
+    { "event": "dash", "tick": 1, "count": 1 },
+    { "event": "dash", "tick": 31, "count": 1 }
+  ]
+}
