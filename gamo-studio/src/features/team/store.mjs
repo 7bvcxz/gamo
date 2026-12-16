@@ -239,26 +239,47 @@ const SHA40 = /^[0-9a-f]{40}$/;
 const git = (repo, args, input) => spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8', input, maxBuffer: 1 << 28 });
 
 /**
- * Facts about commits, asked in batches and kept for one command: each commit's tree, the files its first-parent diff
- * changes, and its patch id (`git patch-id --stable`; none for a merge or an empty diff). Two commits with the same tree
- * hold the same code (an amend, a no-op rebase); two with the same patch make the same change (a rebase, a cherry-pick)
- * (R-2). A patch id needs a full diff — 9.7 s over this repository's 1,059 commits — while the file list is a tree
- * comparison (0.11 s for the same commits); two commits with the same patch change the same files, so a patch id is
- * computed only for commits whose file list another side shares (the prefilter git's own --cherry-pick uses; delta-4
- * N-2, N-5). `known` holds the trees and patches journaled records already hold (knownFacts).
+ * Facts about commits, asked in batches and kept for one command: each commit's tree and its first parent's tree, the
+ * files its first-parent diff changes, its patch id, and the ancestry of a commit. A commit with a build's tree holds
+ * that build's code (an amend, a no-op rebase, the snapshot committed elsewhere) — unless it is an ancestor of the build,
+ * whose tree the build recreated (a revert, an empty commit: sameCode, delta-5 P-2); two with the same patch make the
+ * same change (a rebase, a cherry-pick) (R-2). A patch id is `git patch-id --stable` of the zero-context diff (delta-5 P-3: a nearby line edited
+ * on the base, which changes a three-line context, does not change it; none for a merge or an empty diff). A patch id
+ * needs a full diff — 9.7 s over this repository's 1,059 commits — while the file list is a tree comparison (0.11 s for
+ * the same commits); two commits with the same patch change the same files, so a patch id is computed only for commits
+ * whose file list another side shares (the prefilter git's own --cherry-pick uses; delta-4 N-2, N-5). `known` holds the
+ * facts journaled records already hold (knownFacts).
  */
 export function factsOf(repo, known = new Map()) {
-  const tree = new Map(); const patch = new Map(); const files = new Map(); const stats = { trees: 0, files: 0, patches: 0 };
-  for (const [c, k] of known) { if (k?.tree) { tree.set(c, k.tree); if (k.patch !== undefined) patch.set(c, k.patch ?? null); } }
+  const tree = new Map(); const ptree = new Map(); const patch = new Map(); const files = new Map(); const anc = new Map(); const stats = { trees: 0, files: 0, patches: 0 };
+  for (const [c, k] of known) { if (k?.tree) { tree.set(c, k.tree); if (k.parent_tree !== undefined) ptree.set(c, k.parent_tree ?? null); if (k.patch !== undefined) patch.set(c, k.patch ?? null); } }
   const uniq = (cs) => [...new Set(cs.filter((c) => typeof c === 'string'))];
-  /** Trees of `cs` (null for a commit this repository does not have, or a damaged record's garbage). */
+  /** Trees of `cs` and of their first parents (null for a commit this repository does not have, a damaged record's garbage, a root's parent). */
   const trees = (cs) => {
-    const ask = uniq(cs).filter((c) => !tree.has(c)); for (const c of ask) tree.set(c, null);
+    const ask = uniq(cs).filter((c) => !tree.has(c) || !ptree.has(c)); for (const c of ask) { if (!tree.has(c)) tree.set(c, null); ptree.set(c, null); }
     // answered line by line: one missing commit never empties the batch (as `git log --stdin` would)
     const q = ask.filter((c) => SHA40.test(c)); if (!q.length) return;
     stats.trees += q.length;
-    const answers = (git(repo, ['cat-file', '--batch-check=%(objectname)'], q.map((c) => `${c}^{tree}\n`).join('')).stdout ?? '').split('\n');
-    q.forEach((c, i) => { if (SHA40.test(answers[i] ?? '')) tree.set(c, answers[i]); });
+    const answers = (git(repo, ['cat-file', '--batch-check=%(objectname)'], q.map((c) => `${c}^{tree}\n${c}^^{tree}\n`).join('')).stdout ?? '').split('\n');
+    q.forEach((c, i) => { if (SHA40.test(answers[2 * i] ?? '')) tree.set(c, answers[2 * i]); if (SHA40.test(answers[2 * i + 1] ?? '')) ptree.set(c, answers[2 * i + 1]); });
+  };
+  /** Whether `a` is an amend of `b`, or `b` itself: the same tree on the same first-parent tree (delta-5 P-2). */
+  const amend = (a, b) => { trees([a, b]); const t = tree.get(a); return !!t && t === tree.get(b) && (ptree.get(a) ?? null) === (ptree.get(b) ?? null); };
+  const anc2 = new Map();
+  /** Whether commit `a` is an ancestor of commit `b` (asked once per pair). */
+  const ancestorOf = (a, b) => { const k = `${a} ${b}`; if (!anc2.has(k)) anc2.set(k, SHA40.test(a ?? '') && SHA40.test(b ?? '') && git(repo, ['merge-base', '--is-ancestor', a, b]).status === 0); return anc2.get(k); };
+  /**
+   * Whether `a` holds the code of build `b` by its tree (delta-5 P-2): `b` itself, an amend of it, or the same snapshot
+   * on another line (a squash, a copy committed elsewhere) — but never an ancestor of `b` whose tree `b` recreated (a
+   * revert, an empty commit): that old snapshot is not `b`'s change, and it recurs on every branch that holds it.
+   */
+  const sameCode = (a, b) => a === b || amend(a, b) || (!!tree.get(a) && tree.get(a) === tree.get(b) && !ancestorOf(a, b));
+  /** The ancestry of `commit`, newest first: `order`, and each commit's tree and parents (`graph`). Kept for the command. */
+  const ancestry = (commit) => {
+    if (anc.has(commit)) return anc.get(commit);
+    const order = []; const graph = new Map();
+    for (const line of (git(repo, ['log', '--format=%H %T %P', commit]).stdout ?? '').split('\n')) { if (!line) continue; const [h, t, ...ps] = line.split(' '); order.push(h); graph.set(h, { tree: t, parents: ps.filter(Boolean) }); }
+    const out = { order, graph }; anc.set(commit, out); return out;
   };
   /** The files each commit's first-parent diff changes, as one key ('' for a merge, an empty diff, a missing commit). */
   const fileKeys = (cs) => {
@@ -276,7 +297,7 @@ export function factsOf(repo, known = new Map()) {
     trees(cs); const ask = uniq(cs).filter((c) => !patch.has(c)); for (const c of ask) patch.set(c, null);
     const q = ask.filter((c) => tree.get(c)); if (!q.length) return;
     stats.patches += q.length;
-    const p = spawnSync('sh', ['-c', 'git -C "$1" diff-tree --stdin -p --root --no-renames | git -C "$1" patch-id --stable', 'sh', repo], { input: `${q.join('\n')}\n`, encoding: 'utf8', maxBuffer: 1 << 28 });
+    const p = spawnSync('sh', ['-c', 'git -C "$1" diff-tree --stdin -p -U0 --root --no-renames | git -C "$1" patch-id --stable', 'sh', repo], { input: `${q.join('\n')}\n`, encoding: 'utf8', maxBuffer: 1 << 28 });
     for (const line of (p.stdout ?? '').split('\n')) { const [id, c] = line.split(' '); if (id && patch.has(c)) patch.set(c, id); }
   };
   /** Of `candidates`, those that make the same change as one of `targets` (another commit with the same patch): candidate -> [targets]. */
@@ -290,18 +311,27 @@ export function factsOf(repo, known = new Map()) {
     for (const c of cand) { const p = patch.get(c); if (!p) continue; const hit = byKey.get(files.get(c)).filter((t) => t !== c && patch.get(t) === p); if (hit.length) out.set(c, hit); }
     return out;
   };
-  return { trees, fileKeys, patches, samePatch, stats, tree: (c) => tree.get(c) ?? null, patch: (c) => patch.get(c) ?? null };
+  return { trees, fileKeys, patches, samePatch, amend, sameCode, ancestorOf, ancestry, stats, tree: (c) => tree.get(c) ?? null, parentTree: (c) => ptree.get(c) ?? null, patch: (c) => patch.get(c) ?? null };
 }
 
-/** The trees and patches the scan's journaled records hold (each build entry records them since delta-3). An unverified record (legacy, unreadable) is never a source: it could name a false patch for another commit. */
+/**
+ * The facts the scan's journaled records hold: each build entry records its tree (since delta-3), its parent's tree and
+ * its zero-context patch id (`parent_tree`, `patch0`, since delta-5; the three-line-context `patch` of delta-3 and
+ * delta-4 is not this patch id and is never used). An unverified record (legacy, unreadable) is never a source: it
+ * could name a false patch for another commit.
+ */
 export function knownFacts(scan) {
   const m = new Map();
-  for (const x of scan) if (x.r?.integrity === 'journal') for (const b of x.r.builds ?? []) if (b?.commit && b.tree) m.set(b.commit, { tree: b.tree, patch: b.patch ?? null });
+  for (const x of scan) {
+    if (x.r?.integrity !== 'journal') continue;
+    for (const b of x.r.builds ?? []) if (b?.commit && b.tree) m.set(b.commit, { tree: b.tree, ...('parent_tree' in b ? { parent_tree: b.parent_tree } : {}), ...('patch0' in b ? { patch: b.patch0 } : {}) });
+  }
   return m;
 }
 
 /**
- * The unfinished runs that review `commit` — by its id, its tree or its patch, in any of their builds — except `exclude`.
+ * The unfinished runs that review `commit` — by its id, its tree (sameCode: an amend, or the snapshot elsewhere, never
+ * an older state the build recreated) or its patch, in any of their builds — except `exclude`.
  * Each comes with how it matched. Unreadable runs are included by the commits the journal gives them. Returns the
  * commit's own facts and the fact source, for the caller to reuse.
  */
@@ -309,12 +339,12 @@ export function unfinishedOf(repo, scan, policy, commit, { exclude = null, facts
   const byId = byIdOf(scan); const open = scan.filter((x) => x.id !== exclude && x.commits && isUnfinished(x, policy, byId));
   const f = facts ?? factsOf(repo, knownFacts(scan)); const all = open.flatMap((x) => x.commits);
   f.trees([commit, ...all]); f.patches([commit]); const same = f.samePatch([commit], all);
-  const me = { tree: f.tree(commit), patch: f.patch(commit) }; const out = [];
+  const me = { tree: f.tree(commit), parent_tree: f.parentTree(commit), patch: f.patch(commit) }; const out = [];
   for (const x of open) {
     let how = null;
     for (const c of x.commits) {
       if (c === commit) { how = 'commit'; break; }
-      if (me.tree && f.tree(c) === me.tree) how ??= 'tree';
+      if (f.sameCode(commit, c)) how ??= 'tree';   // an amend, or c's snapshot elsewhere — never an old state c recreated (delta-5 P-2)
       if (same.has(c)) how ??= 'patch';
     }
     if (how) out.push({ ...x, how });
@@ -328,68 +358,106 @@ export function refuseUnattributed(scan, exclude = null) {
   if (lost) throw new StudioError('E_CHECK_FAILED', `run ${lost.id} cannot be read (${lost.error.message}) and nothing tells which commit it reviews: no run starts or moves in this home until its record is restored`, { run: lost.id });
 }
 
-// ---- which builds a run holds open, and the ancestry of a commit (R-1, delta-4 N-1, N-2, N-4) ---------------------
+// ---- which builds a run holds open, and the ancestry of a commit (R-1, delta-4 N-1, N-2, N-4, delta-5 P-2) ----------
 
 /**
- * The builds each run holds open (delta-4 N-1). A run's line is the run and each run that really superseded it; the
- * line passed when its last run passed (non-trivial, journaled). A pass vouches for the build it passed on, not for the
- * builds before it: every build of every run is held, except the build its line passed on, and the builds checked
- * trivial (prose, their ancestry clean at the time: all of a journaled trivial run's, and those before the build that
- * lost trivial). Runs in `exclude`, and the lines that end in one of them, are left out (the run being moved, the runs
- * being superseded). Each hold says why: `unfinished`, `earlier` (a passed run's earlier build), `superseded`,
- * `unreadable`; and `passed_on`, the build its line passed on, if any.
+ * The builds a run passed on (delta-5 P-2): its current build when its gate passes (non-trivial, journaled), and each
+ * earlier build it was moved off while passing (`builds[].passed`, written by team.build.update). A pass vouches for the
+ * build it passed on; a run that passed on G and was then moved to H, or superseded by a run that passed on a backport
+ * of G, still passed on G.
+ */
+export function passesOf(r, policy) {
+  if (r?.integrity !== 'journal') return [];
+  const out = (r.builds ?? []).filter((b) => b?.passed === true && typeof b.commit === 'string').map((b) => b.commit);
+  if (!r.trivial && gateState(r, policy).state === 'pass') out.push(r.change.build.commit);
+  return [...new Set(out)];
+}
+
+/**
+ * The builds each run holds open (delta-4 N-1, delta-5 P-2). A run's line is the run and each run that really superseded
+ * it. A pass vouches for the build it passed on, not for the builds before it: every build of every run is held, except
+ * the builds its line passed on (passesOf, of every run of the line: a pass on a backport does not undo the pass on main)
+ * and the builds checked trivial (prose, their ancestry clean at the time: all of a journaled trivial run's, and those
+ * before the build that lost trivial). Runs in `exclude`, and the lines that end in one of them, are left out (the run
+ * being moved, the runs being superseded). Each hold says why: `unfinished`, `earlier` (an earlier build of a run whose
+ * line passed), `superseded`, `unreadable`; `passes`, the builds its line passed on; and `passed_on`, the last of them.
  */
 export function holdsOf(scan, policy, exclude = new Set()) {
-  const byId = byIdOf(scan); const out = [];
+  const byId = byIdOf(scan); const out = []; const passes = new Map();
+  for (const x of scan) if (!x.error) { const y = lastOf(byId, x).id; const p = passes.get(y) ?? []; for (const c of passesOf(x.r, policy)) if (!p.includes(c)) p.push(c); passes.set(y, p); }
   for (const x of scan) {
     if (exclude.has(x.id)) continue;
-    if (x.error) { for (const c of x.commits ?? []) out.push({ commit: c, run: x.id, line: null, kind: 'unreadable', passed_on: null }); continue; }
+    if (x.error) { for (const c of x.commits ?? []) out.push({ commit: c, run: x.id, line: null, kind: 'unreadable', passes: [], passed_on: null }); continue; }
     const y = lastOf(byId, x); if (exclude.has(y.id)) continue;
-    const r = x.r; const journaled = r.integrity === 'journal';
-    const passedOn = y.r.integrity === 'journal' && !y.r.trivial && gateState(y.r, policy).state === 'pass' ? y.r.change.build.commit : null;
+    const r = x.r; const journaled = r.integrity === 'journal'; const P = passes.get(y.id) ?? [];
     const builds = (r.builds ?? []).map((b) => b?.commit).filter((c) => typeof c === 'string');
     let checked = 0;
     if (journaled && r.trivial) checked = builds.length;
     else if (journaled) { const k = (r.builds ?? []).findIndex((b) => b?.trivial_lost); if (k > 0) checked = k; }
     const held = new Set(builds.slice(checked)); if (!(journaled && r.trivial)) held.add(r.change.build.commit);
-    const kind = x !== y ? 'superseded' : passedOn ? 'earlier' : 'unfinished';
-    for (const c of held) if (c !== passedOn) out.push({ commit: c, run: x.id, line: y.id, kind, passed_on: passedOn });
+    for (const c of held) {
+      if (P.includes(c)) continue;
+      const kind = x !== y ? 'superseded' : P.length && c !== r.change.build.commit ? 'earlier' : 'unfinished';
+      out.push({ commit: c, run: x.id, line: y.id, kind, passes: P, passed_on: P.at(-1) ?? null });
+    }
   }
   return out;
 }
 
 /**
  * The first build held open (holdsOf) in `commit`'s ancestry — `commit` itself, its first parent and every earlier one,
- * merged branches included — matched by commit, tree or patch (a rebase or a cherry-pick of a held commit is the same
- * change, as team.run.start says: delta-4 N-2), that its line's passing build does not cover. A held build is covered
- * only when its line passed on a build — that commit, or a commit with its tree — that is in `commit`'s ancestry and
- * descends from the held one: the build holds the change and what the line passed with it. Another run's pass covers
- * nothing (it was never told what the line found), nor does a trivial pass. Returns { commit, held, run, how, kind,
- * passed_on } or null.
+ * merged branches included — that its line's passes do not cover. A held build is matched by commit, by tree (an amend:
+ * the same tree on the same parent tree; or the same snapshot on another line — but never an ancestor of the held build
+ * whose tree it recreated, as a revert or an empty commit does: delta-5 P-2) or by patch (a rebase or a cherry-pick of
+ * a held commit is the same change, as team.run.start says: delta-4 N-2). It is covered only when a build its line passed on — that commit, or an amend of
+ * it — is in `commit`'s ancestry and descends from the matched ancestor: that build holds the change and what the line
+ * passed with it. Every pass of the line counts (delta-5 P-2). Another run's pass covers nothing (it was never told what
+ * the line found), nor does a trivial pass. Returns { commit, held, run, line, how, kind, passes, passed_on } or null.
  */
 export function heldAncestor(repo, scan, policy, commit, { exclude = [], facts = null } = {}) {
   const holds = holdsOf(scan, policy, new Set(exclude)); if (!holds.length) return null;
-  const order = []; const graph = new Map();
-  for (const line of (git(repo, ['log', '--format=%H %T %P', commit]).stdout ?? '').split('\n')) { if (!line) continue; const [h, t, ...ps] = line.split(' '); order.push(h); graph.set(h, { tree: t, parents: ps.filter(Boolean) }); }
-  if (!order.length) return null;
-  const f = facts ?? factsOf(repo, knownFacts(scan)); f.trees([...holds.map((h) => h.commit), ...holds.map((h) => h.passed_on)]);
+  const f = facts ?? factsOf(repo, knownFacts(scan));
+  const { order, graph } = f.ancestry(commit); if (!order.length) return null;
+  f.trees([...holds.map((h) => h.commit), ...holds.flatMap((h) => h.passes)]);
   const group = (xs, key) => { const m = new Map(); for (const x of xs) { const k = key(x); if (!k) continue; if (!m.has(k)) m.set(k, []); m.get(k).push(x); } return m; };
-  const byCommit = group(holds, (h) => h.commit); const byTree = group(holds, (h) => f.tree(h.commit));
-  // what a line's passing build covers in this ancestry: every ancestor of a commit that is that build or has its tree
+  const byCommit = group(holds, (h) => h.commit); const byTree = group(holds, (h) => f.tree(h.commit)); const inOrder = group(order, (n) => graph.get(n).tree);
+  const ptreeOf = (n) => { const p = graph.get(n).parents[0]; return p ? graph.get(p)?.tree ?? null : null; };
+  /** Whether the ancestor `n` is `c` or an amend of it: the same tree on the same parent tree. */
+  const amendOf = (n, c) => n === c || (!!f.tree(c) && graph.get(n).tree === f.tree(c) && ptreeOf(n) === f.parentTree(c));
+  // what a passing build covers in this ancestry: every ancestor of a commit that is that build or an amend of it
   const reach = new Map();
   const coveredBy = (p) => {
     if (reach.has(p)) return reach.get(p);
-    const tp = f.tree(p); const seen = new Set(); const todo = order.filter((n) => n === p || (tp && graph.get(n).tree === tp));
+    const seen = new Set(); const todo = [...new Set([...(graph.has(p) ? [p] : []), ...(inOrder.get(f.tree(p)) ?? []).filter((n) => amendOf(n, p))])];
     while (todo.length) { const n = todo.pop(); if (seen.has(n) || !graph.has(n)) continue; seen.add(n); todo.push(...graph.get(n).parents); }
     reach.set(p, seen); return seen;
   };
-  const open = (n, h) => !h.passed_on || !coveredBy(h.passed_on).has(n);
-  const hit = (n, h, how) => ({ commit: n, held: h.commit, run: h.run, line: h.line, how, kind: h.kind, passed_on: h.passed_on });
+  const open = (n, h) => !h.passes.some((p) => coveredBy(p).has(n));
+  const hit = (n, h, how) => ({ commit: n, held: h.commit, run: h.run, line: h.line, how, kind: h.kind, passes: h.passes, passed_on: h.passed_on });
   for (const n of order) {
     for (const h of byCommit.get(n) ?? []) if (open(n, h)) return hit(n, h, 'commit');
-    for (const h of byTree.get(graph.get(n).tree) ?? []) if (h.commit !== n && open(n, h)) return hit(n, h, 'tree');
+    for (const h of byTree.get(graph.get(n).tree) ?? []) if (h.commit !== n && (amendOf(n, h.commit) || !f.ancestorOf(n, h.commit)) && open(n, h)) return hit(n, h, 'tree');
   }
   const same = f.samePatch([...byCommit.keys()], order);
   for (const n of order) for (const c of same.get(n) ?? []) for (const h of byCommit.get(c)) if (open(n, h)) return hit(n, h, 'patch');
   return null;
+}
+
+/**
+ * Where a commit's own change starts in `commit`'s ancestry, for a run moved there (team.build.update, delta-5 P-2): the
+ * run's base when `commit` descends from it; otherwise — the change rebased or backported onto another branch — the first
+ * parent of the ancestor that is the run's first build, an amend of it, or the same patch (the copy of the change there).
+ * Returns { base, rebased } or null when `commit` holds no copy of the change.
+ */
+export function baseIn(repo, r, commit, f) {
+  const base = [...(r.builds ?? [])].reverse().find((b) => typeof b?.base === 'string')?.base ?? r.change.base ?? r.change.build.commit;
+  if (base && base !== commit && spawnSync('git', ['-C', repo, 'merge-base', '--is-ancestor', base, commit]).status === 0) return { base, rebased: false };
+  const first = r.builds?.[0]?.commit; if (typeof first !== 'string') return null;
+  const { order, graph } = f.ancestry(commit); if (!order.length) return null;
+  f.trees([first]); const tf = f.tree(first); const ptf = f.parentTree(first);
+  const ptreeOf = (c) => { const p = graph.get(c).parents[0]; return p ? graph.get(p)?.tree ?? null : null; };
+  let n = tf ? order.find((c) => graph.get(c).tree === tf && ptreeOf(c) === ptf) : null;
+  if (!n) { const same = f.samePatch([first], order); n = order.find((c) => same.has(c)); }
+  const p = n ? graph.get(n).parents[0] : null;
+  return p ? { base: p, rebased: true } : null;
 }

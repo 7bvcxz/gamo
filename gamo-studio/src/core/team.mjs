@@ -122,12 +122,50 @@ const norm = (x) => (typeof x === 'string' ? x.normalize('NFKC').trim().toLowerC
 /** Two identities are the same reviewer when their ids or their contexts match, compared trimmed, case-folded and NFKC-normalised (review M-1). */
 export const sameIdentity = (a, b) => !!a && !!b && ((!!norm(a.id) && norm(a.id) === norm(b.id)) || (!!norm(a.context) && norm(a.context) === norm(b.context)));
 
+/** An identity as a record may hold it: kind, id and context, each a string; anything else (a forged record's garbage) is nothing. */
+const identityOf = (a) => (a && typeof a === 'object' && (typeof a.id === 'string' || typeof a.context === 'string') ? { kind: typeof a.kind === 'string' ? a.kind : null, id: typeof a.id === 'string' ? a.id : null, context: typeof a.context === 'string' ? a.context : null } : null);
+/**
+ * Who is not independent for a run (delta-5 P-1): its author, every identity that put a build of it under review
+ * (`builds[].builder`; a record written before delta-5 kept only the id, `builds[].by`), and the authors and builders of
+ * the runs it superseded (`carried_authors`: a run of the same change, so its builds are theirs).
+ */
+export function authorsOf(run) {
+  const out = [identityOf(run?.author)];
+  for (const b of run?.builds ?? []) out.push(identityOf(b?.builder) ?? (typeof b?.by === 'string' ? { kind: null, id: b.by, context: null } : null));
+  for (const a of Array.isArray(run?.carried_authors) ? run.carried_authors : []) out.push(identityOf(a));
+  return out.filter(Boolean);
+}
+/** Whether `who` is the run's author, one of its builders, or an author of a run it superseded: never an independent reviewer of it (delta-5 P-1). */
+export const isAuthorOf = (who, run) => authorsOf(run).some((a) => sameIdentity(who, a));
+/** The identities that acted for an independent role on a run: its independent reviews, the defects they found, the fixes they verified. */
+export function independentActorsOf(run) {
+  const indep = new Set((run?.roles ?? []).filter((r) => r.independent).map((r) => r.role));
+  const out = (run?.reviews ?? []).filter((v) => indep.has(v.role)).map((v) => identityOf(v.reviewer));
+  for (const d of run?.defects ?? []) {
+    if (indep.has(d.role)) out.push(identityOf(d.found_by));
+    for (const h of d.history ?? []) if (h?.status === 'verified' && typeof h.by === 'string') out.push({ kind: null, id: h.by, context: null });
+  }
+  return out.filter(Boolean);
+}
+/**
+ * Why `by` may not put a new build under review in `run` (team.build.update; delta-5 P-1), or []: only the run's author
+ * moves it — another identity's change gets a run of its own, where that identity is the author and cannot review it —
+ * and never an identity that acted for an independent role on it.
+ */
+export function moveProblems(by, run) {
+  const out = [];
+  if (!sameIdentity(by, run.author)) out.push({ code: 'not_author', detail: `only the run's author (${run.author?.id ?? '?'}) puts a new build under review in ${run.id}: a change of another identity gets a run of its own, where it is the author and cannot review it` });
+  if (independentActorsOf(run).some((a) => sameIdentity(by, a))) out.push({ code: 'reviewer', detail: `an identity that reviewed ${run.id} for an independent role does not put builds under review in it` });
+  return out;
+}
+
 /** Why a review cannot be recorded (an independent role reviewed by its author, over budget, a defect without a reproduction), or []. */
 export function reviewProblems(review, run, role, policy) {
   const out = [];
   if (!role) return [{ code: 'unknown_role', detail: `no role ${review.role}` }];
   if (!run.roles.some((r) => r.role === role.id)) out.push({ code: 'not_selected', detail: `role ${role.id} was not selected for run ${run.id}` });
-  if (role.independent && sameIdentity(review.reviewer, run.author)) out.push({ code: 'self_review', detail: 'the author cannot review its own work for an independent role (another identity and another context are required)' });
+  // the author, and whoever put a build of the run under review, are not independent for it (delta-5 P-1)
+  if (role.independent && isAuthorOf(review.reviewer, run)) out.push({ code: 'self_review', detail: sameIdentity(review.reviewer, run.author) ? 'the author cannot review its own work for an independent role (another identity and another context are required)' : 'an identity that put a build of this run under review (or authored a run it superseded) cannot review it for an independent role' });
   // attempts and grants count across a supersede chain (delta-3 R-7): a new run of the same change does not reset them
   const attempts = (run.reviews ?? []).filter((r) => r.role === role.id).length + (run.carried_attempts?.[role.id] ?? 0);
   const maxGrants = policy?.budgets?.max_extra_attempts_per_role ?? 2;
@@ -154,12 +192,12 @@ export const grantsOf = (run, role) => (run.escalations ?? []).filter((e) => e.d
  * (review H-2); reopening is not the author's either.
  */
 export function defectUpdateProblems(update, run, defect = null) {
-  const out = []; const author = run.author;
+  const out = [];
   if (!['fixed', 'verified', 'rejected', 'reopened'].includes(update.status)) return [{ code: 'status', detail: `no status ${update.status}` }];
   const from = defect?.status ?? null;
   const allowed = { fixed: ['open', 'reopened'], verified: ['fixed'], rejected: ['open', 'reopened', 'fixed'], reopened: ['fixed', 'verified', 'rejected'] };
   if (defect && !allowed[update.status].includes(from)) out.push({ code: 'transition', detail: `a defect becomes ${update.status} from ${allowed[update.status].join(' or ')}, not from ${from}` });
-  if (['verified', 'rejected', 'reopened'].includes(update.status) && sameIdentity(update.by, author)) out.push({ code: 'self_review', detail: update.status === 'verified' ? 'a fix is verified by an independent reviewer, not by its author' : `the author cannot mark its own change's defect ${update.status}` });
+  if (['verified', 'rejected', 'reopened'].includes(update.status) && isAuthorOf(update.by, run)) out.push({ code: 'self_review', detail: update.status === 'verified' ? 'a fix is verified by an independent reviewer, not by its author' : `the author cannot mark its own change's defect ${update.status}` });
   if (update.status === 'rejected' && defect) {
     const finder = sameIdentity(update.by, defect.found_by);
     const decided = (run.escalations ?? []).some((e) => e.decision === 'reject_defect' && e.defect === defect.id && e.id === update.decision);
