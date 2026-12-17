@@ -797,4 +797,4 @@ The review: `~/Workspace/gamo-studio-review/step28p2/REVIEW.md` (P1–P11). Each
 | acceptance corn-earned-28 H (P1) | the aggregate endgame: the 20x session continues at 20x to the world's completion (`world_complete`; every farm cleared, the Frontier's 10^12 ears) with nothing set: every card taken, the generator's state hash at every 30,000 ticks and at the end; no tick dropped, hidden or mismatched; the effective rate over the running time, CPU and resident memory measured | the endgame diverges from its stepped generation, loses a tick, or does not hold 20x |
 
 ## Not yet built
-Step 28's independent QA (the Step 20 team gate) — Step 20 (#216) is open. See `architecture/ROADMAP.md`.
+Step 28's independent QA (the Step 20 team gate) — next, now that Step 20 (#216) is closed. See `architecture/ROADMAP.md`.

@@ -866,7 +866,7 @@ and got 10 fresh ticks among its 14 frames (four ticks drawn twice), where the c
 game and the capture were both right; the frame count depended on the host's draw rate. `70ed697a` asks for 24 frames
 (`final/speed-613a27d7.log`).
 
-**Not done in part 3:** the independent QA of Step 28 (Step 20, #216, is open; #224 stays open); Corn's reset defect (§9.5) is
+**Not done in part 3:** the independent QA of Step 28 (Step 20, #216, was open while part 3 ran; it closed 2026-12-16 and the QA is next; #224 stays open for it); Corn's reset defect (§9.5) is
 reported, not fixed; rendered 20x and any Web speed are measured, not claimed (§9.4) and now answer `speed_verified: false`; the
 manifest's verified speeds are written by hand (checked against the run's release decision, not derived from it); no lint ties a
 wall-guard input site to `wall_guarded_input` (P11); Corn is not redeployed (0.1.13 unpublished).
