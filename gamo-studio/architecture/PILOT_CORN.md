@@ -934,3 +934,18 @@ farm (12/12) browser tests; a 0.1.12 save made by play loads exactly. The public
 deployed (no deployment in this run), so the live check of 0.1.13 waits for a deploy. Outside Step 28: Corn's developer
 bridge (`DEV_BRIDGE`) is on, as it has been since Step 03 and in the public 0.1.12; Studio's build check refuses a build with
 it, so shipping Corn through Studio's release gate needs the owner's decision on it.
+
+**Regression QA: fail on D10 (major), corrected; no regression in the game.** The regression QA ran Studio's unit suite
+(339/339), its whole integration suite (231/235 on the first run), Corn's own suite (37/37), Corn's Foundation and
+Playability gates on a scratch Web build of 0.1.13 beside 0.1.12, corn-ab-1x 19/19 (the plain 1x path on Step 27's pinned
+hashes), corn-clock-28 29/29 and corn-pilot-e2e 43/43; every Corn gate failure also failed on 0.1.12, under load only, or
+was its own harness, and a broken variant (the seam left on in the shipped game) was caught three ways. D10: Step 28 part 2
+added `rebases` and `realtime_mismatches` to `session.verdict`, and T-ADP-DRIFT (`tests/integration/slice.test.mjs`) still
+asserted the old exact shape, so the integration suite was red on `1d4544ec`; the author's chains ran only the clock,
+timescale and snapshot integration files. The assertion now states the two fields (`step28/qa/fix-d10/`: before 0/1, after
+1/1), and the fixed build's checks run the whole integration suite. Not from Step 28: two `present10` timing tests fail at
+load 8–17 and pass at load 3 (the old and new runner draw at the same rate), and the workspace test "the sandbox never has a
+real user folder" failed because `~/.local/share/godot/app_userdata/GAMO Studio Reference Sandbox` existed, created
+2026-12-16 06:04:40 UTC (during Step 25's review probes and Step 26's browser run; the command that created it is not
+identified) and holding only an empty `objectdb_snapshots`. The two empty folders were removed (listing in
+`step28/qa/fix-d10/sandbox-real-folder-before.txt`), so the test again guards against a run that creates it.

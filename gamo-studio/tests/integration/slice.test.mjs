@@ -337,7 +337,7 @@ test('T-ADP-DRIFT, session.verdict and the SDK pin: conform → verified/PASS; o
   assert.equal((await conform(false)).recorded, true);
   const v = ok(await g.invoke('session.start', { project: REF, mode: 'step' })); assert.equal(v.conformance, 'verified');
   ok(await g.invoke('time.advance', { session: v.session, ticks: 30 }));
-  assert.deepEqual(await verdict(v.session), { verdict: 'PASS', reasons: [], conformance: 'verified', mode: 'step', tick: '30', presentation: { exact: true, reasons: [] } });
+  assert.deepEqual(await verdict(v.session), { verdict: 'PASS', reasons: [], conformance: 'verified', mode: 'step', tick: '30', presentation: { exact: true, reasons: [] }, rebases: 0, realtime_mismatches: 0 });
   ok(await g.invoke('session.stop', { session: v.session }));
   // one changed line in the game
   fs.appendFileSync(path.join(repo, 'gamo-studio', 'reference', 'sandbox', 'scripts', 'player.gd'), '\n# changed\n');
