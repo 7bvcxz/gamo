@@ -163,16 +163,34 @@ unobserved.
   - its file's `_ready` switches physics processing off **unconditionally**: `set_physics_process(false)`
     as a statement of `_ready`'s own top level, with no `return` or `await` before it;
   - no other `set_physics_process` in the game passes anything but a literal `false`, except inside the
-    declared `switch` function, and no game code calls that switch;
+    declared `switch` function, and no game code calls that switch — **by name either** (amended at
+    Step 28 part 3, the part-2 review's P4 R2): a string naming the switch (`call("studio_seam", …)`,
+    `call_deferred(&"studio_seam", …)`, `Callable(self, "studio_seam")`) counts as a call;
   - nothing else depends on the physics step (`gdscan.mjs` `physicsUses`): physics callbacks, bodies and
     areas, the physics servers, the physics delta, rate or frame count, the `physics_frame` signal (an
     `await` or a handler), timers, tweens, animation players and cameras processed in the physics step
     (in scripts and in scenes), tile physics layers, physics interpolation (a read of its fraction, a
-    node mode, the project setting).
+    node mode, the project setting); and (part 3, P4 R12 and R4) the engine's **internal** physics step —
+    `set_physics_process_internal` with anything but a literal `false`, `NOTIFICATION_PHYSICS_PROCESS`
+    and `NOTIFICATION_INTERNAL_PHYSICS_PROCESS` — and navigation agents and obstacles (their path and
+    avoidance run on the physics step).
 
   Without a declared seam a project rate other than R is refused as before Step 28. The review planted
   each of these in a copy of Corn; the first version accepted five of them (`corn28.test.mjs`
-  T-EFS-PHYSRATE-PLANTS). Corn (quantum 1/30, project rate 60,
+  T-EFS-PHYSRATE-PLANTS), the part-1 correction five of the part-2 review's (R1, R2, R4, R12; all
+  refused since part 3, the same test, and T-CORN-SEAM-INERT for the shipped game).
+
+  **What the lint cannot see** (stated at part 3): it reads GDScript text and scene files. It does not
+  see (a) an engine class not on its list whose built-in processing runs on the physics step — it names
+  the physics bodies, areas, casts, shapes, joints' bones, vehicles, soft bodies, navigation agents and
+  obstacles, and the process-callback properties of timers, tweens, animation players and trees and
+  cameras; a node type outside these that processes internally on the physics step would pass;
+  (b) C# or GDExtension code; (c) a call built at run time from pieces (`call("studio_" + "seam")`,
+  `str_to_var`, an expression evaluated from data). It also over-refuses harmlessly: the word
+  `physics_frame` in a string is refused (review P4 R7). The runtime checks are the backstop for all
+  three: the pinned 1x A/B (`corn-ab-1x`: the production path against Step 27's hashes) and the
+  time-equivalence matrix (a rule on the physics step diverges at another speed; the part-2 review's
+  M-A, a wall-time rule hidden in a declared wall-guard function, was caught there at tick 98). Corn (quantum 1/30, project rate 60,
   no engine physics) is eligible on these terms: its own pacer reads the wall clock only in
   `Main._realtime_ticks`, which never runs under Studio's clock (PILOT_CORN.md §2.1). The adapter
   learns the runner's mode at attach (`ctx.mode`) and on every change (`clock_mode(mode)`,
@@ -333,6 +351,18 @@ game clock are in `TIME_DOMAINS.md`.
     `clock_rebase` (Corn: `load_save`, whose reloaded scene starts at the save's tick, re-based at its
     re-attach; `reset`, re-based at once, a tick of the same iteration judged against the clock it
     reached before the reset).
+  - **A fixture states the clock it re-bases to** (Step 28 part 3, the part-2 review's P9): its answer
+    carries `clock_rebase_to` (Corn: `reset` 0, `load_save` the tick in the save's payload). The runner
+    compares the game's clock with it — at once for a reset, at the re-attach for a reload — and a
+    different clock is counted: one mismatch, the difference as hidden ticks, `rebases_off_target`, a
+    `clock_rebase_mismatch` event, so the verdict fails. `rebase_last.expected` names the stated clock. Under Studio's clock
+    only: in realtime the reloaded game's own pacer may tick before the re-attach, and realtime is never evidence (§10.5).
+    The review's M-C (an adapter whose reset also ran three ticks) was re-based to 3 with the verdict PASS;
+    corn-clock-28 §5 now plants it (the adapter's fixture-only `reset_ticks` control) and requires FAIL.
+    A fixture that states no clock is re-based to whatever the game's clock is, as before: the trust is
+    then the adapter's. Not changed (P9's second note): a reload the session asked for re-bases at the next
+    re-attach; if that reload never re-attaches, the flag stays set — the adapter's barrier holds every
+    tick until a re-attach, so no tick can run in between, and the first re-attach is then re-based.
 
   Every tick after a re-base must again move the clock by exactly one; `session.verdict` reports the
   re-bases and is PASS when nothing else was counted. A re-attach the session did not ask for, a clock

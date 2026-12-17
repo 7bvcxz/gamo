@@ -26,7 +26,10 @@ calls it. It is pinned to the game state it was verified against (§6).
   presentation on the wall clock that no tick binds (Corn's HUD flashes and notices): the runner then reports
   `presentation.exact: false` with `adapter_tolerance` (Step 28 part 2, review F7). A game command's answer may carry
   `clock_rebase: <reason>` when the fixture moved the game's clock by design (a save loaded, a reset; with `reloading`,
-  at the next re-attach): a declared re-base, CLOCK_CONTRACT §11.
+  at the next re-attach): a declared re-base, CLOCK_CONTRACT §11 — and should carry `clock_rebase_to: <tick>`, the clock
+  the game must be at after it (Step 28 part 3, review P9): any other clock is counted as hidden ticks and fails the verdict.
+- The manifest may name the speeds verified on each runtime, `speeds_by_runtime` (Step 28 part 3, review P5):
+  `time.set` answers `speed_verified` only for a speed the session's own runtime lists; `speeds` stays the capability list.
 - `wall_guarded_input(e) -> String` (optional, Step 28 part 2): asked for every pointer gesture the runner delivers under
   Studio's clock; a reason means the game decides that input by wall time (TIME_DOMAINS §4), and the gesture is counted
   (`wall_guarded_inputs`) and fails the verdict.

@@ -214,7 +214,14 @@ that host's report.
 - The Web cells have no save and resume, load or CPU pinning; the suite format refuses them.
 - **Stated, not built** (review L-7, L-8):
   - the report has a format and version, but no JSON schema of its own in `contracts/`;
-  - the adapter manifest's `speeds` list is not reconciled with the claims (it names no runtime);
+  - the adapter manifest's `speeds` list is not reconciled with the claims (it names no runtime). **Partly built at Step 28
+    part 3** (the part-2 review's P5): a manifest may name the speeds verified on each runtime (`speeds_by_runtime`), and
+    `time.set` then answers `speed_verified` for the session's own runtime only (`speeds` stays the capability list: `max`
+    needs it). Corn's manifest verifies 1, 10, 20 and max on native headless, 1 on native rendered, nothing on the Web, so a
+    rendered or Web session at 20x answers false with the reason (T-TIME-VERIFIED-RUNTIME). The manifest is still written
+    by hand, not derived from a report: corn-speed-28 A checks that the run's release decision says what the manifest says
+    (every non-1x speed the manifest verifies is an advertised claim that holds; no unclaimed speed is verified), and fails
+    otherwise. A game without `speeds_by_runtime` keeps the old answer (its `speeds` on every runtime);
   - a matrix is cancelled between plays, not in the middle of one.
 
 ## 8. Second adopter: Quadrillion Corn (Step 28 part 2)

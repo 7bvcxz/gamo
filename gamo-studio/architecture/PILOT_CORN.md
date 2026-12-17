@@ -371,11 +371,16 @@ Done in part 1:
   without changing a rule (§4: the seam's walk reaches the production run's persisted state).
 - **Presentation from ticks** in the world layer; the HUD's wall-time consumers are declared (§2.1).
 
-Part 1 left these for part 2. Part 2 (§9) built all of them but the independent QA:
+Part 1 left these for part 2. Part 2 (§9) built most of them; it did **not** build the earned progression or the aggregate
+endgame run (corrected after the part-2 review, P1: this paragraph said "built all of them but the independent QA", and part
+2's later segment, bought with hand-set money, was called an earned progression). Part 3 (§9.10) built both. Still open: the
+independent QA.
 - **10x and 20x as supported speeds**: matched replays at 1x, 10x and 20x with exact ledger, RNG, event and state
-  checkpoints; a natural tutorial-to-first-farm run and a representative earned progression at each speed; long
-  accelerated sessions with the effective rate, CPU and memory, and no dropped tick. Part 1's runs at 10x and 20x
-  (§2.3) are a preview, not that claim; the manifest's `speeds` stays `[1, max]` until then.
+  checkpoints; a natural tutorial-to-first-farm run (part 2, §9.1, §9.4) and a representative earned progression at each
+  speed (part 3, §9.10); separate later-fixture (part 2, §9.8) and aggregate endgame runs (part 3, §9.10); long accelerated
+  sessions with the effective rate, CPU and memory, and no dropped tick. Part 1's runs at 10x and 20x (§2.3) are a preview,
+  not that claim; the manifest's `speeds` stays `[1, max]` until then (part 2 made it `[1, 10, 20, max]`, part 3 per
+  runtime: §9.11).
 - **Snapshots and exact save/reload** (§5.1), then replays across a reload, and scenarios on top.
 - **Independent QA** of the whole, and the issue's applicable gate. **Still open**: it needs Step 20's team gate (#216,
   open at part 2); #224 stays open for it.
@@ -473,7 +478,10 @@ time), 253 holds:
 - the tutorial's 100 corn and its key (tick 3,196), the gate, the first farm (3,238);
 - a basket of 10 sold (4,197);
 - the golden plant nearest the seller cut and its golden ear picked up (4,540): the rare reveal. Corn has no RNG; golden
-  plants are at fixed hashed places (`AreaGen.golden_ids`), so "rare" means three plants in 3,000.
+  plants are at fixed hashed places (`AreaGen.golden_ids`), so "rare" means three plants in 3,000. Walking straight to the
+golden plant uses knowledge a player does not have (a golden source plant "looks exactly like any other … until it is cut",
+`WorldView.gd:413`; the part-2 review's P10): the inputs are legal, the route is scripted. The earned route (§9.10) does not
+read those places.
 
 The route's own assertions (the key, the gate and the area change once each, a sale, the golden drop and pickup, at least
 100 hits and pickups) are checked on the stepped baseline.
@@ -525,7 +533,9 @@ equal means every tick, every event and, at the probes (600, 1,800, 3,300, 4,300
 must change along the route, or the matrix fails: all eight did.
 
 Final run `tsm-corn-matrix-20261216t145205-466431` (corn-speed-28 A on `5b0b03d8`, committed and clean: **release
-eligible**; 1,121 s; host load 24.9 → 14.3, swap full; `final/speed/timescale-report.json`): **pass**. The stepped baseline
+eligible**; `5b0b03d8` is on the branch `s28p2` only — its patch is main's `94857f48`, and main differs from it only by Step
+20's team files, `~/Workspace/gamo-studio-artifacts/step28/part3/commit-map.txt`; the same suites rerun on main
+`002638d2` passed, `part2/on-main/`, and again at part 3, §9.11; 1,121 s; host load 24.9 → 14.3, swap full; `final/speed/timescale-report.json`): **pass**. The stepped baseline
 recorded every tick once (4,585; the game's tick at the end 4,585) and met the route's checks. Every cell is equal to it
 tick by tick, event by event (518 events) and in whole state at the five probes:
 
@@ -539,7 +549,7 @@ tick by tick, event by event (518 events) and in whole state at the five probes:
 | h-save-resume | 20x, a checkpoint at 3,300 resumed in a **rendered** session at 10x | 20.0x, then 4.9x (rendered, drawing every iteration: host-bound, measured) | 24 s | 41 s / 333 MB |
 | r-1x | rendered 640×360 at 1x | 0.998x | 154 s | 215 s / 362 MB |
 | r-20x | rendered at 20x drawing at 60 Hz | 18.88x (not claimed: below 19) | 9 s | 17 s |
-| r-visual | 20x with three stepped visual phases (walking 201–212, the tool 1,001–1,012, the golden reveal 4,533–4,556: consecutive ticks, 12, 12 and 23 distinct pictures) | 3.4x between them (1280×720, every iteration drawn) | 62 s | 356 s / 374 MB |
+| r-visual | 20x with three stepped visual phases (labelled walking 201–212, the tool 1,001–1,012, the golden reveal 4,533–4,556: consecutive ticks, 12, 12 and 23 distinct pictures; the "walking" phase held no key — the player stood and swung, part-2 review P2; part 3 moved it to 4,211–4,222, §9.11) | 3.4x between them (1280×720, every iteration drawn) | 62 s | 356 s / 374 MB |
 | w-step, w-20x | the Web QA build in Chromium, stepped and asked for 20x | 30 ticks/s; 0.97x (one tick per browser frame) | 152, 159 s | (the browser) |
 
 Faults: `wall-pacer` (the seam left off: the game's own wall-clock pacer) caught at 1x and 20x, attributed to clock (and
@@ -550,7 +560,8 @@ Web hold; **not claimed**: 20x rendered at 60 Hz (18.9x: the bottleneck is drawi
 renderer, Xvfb/llvmpipe, under the shared host's load — not the simulation, which runs 41x headless), and any Web speed
 (frame-bound). The manifest's `speeds` is therefore `[1, 10, 20, max]` (`speed_verified: true` for each).
 
-A development run earlier the same day (`lab-2/`, on `c6da368d`, load 11.8 → 21.2) gave the same equality and 9.996x /
+A development run earlier the same day (`lab-2/`, on `c6da368d` — branch `s28p2`; main `df6bb89f` is the same patch —
+load 11.8 → 21.2) gave the same equality and 9.996x /
 19.992x; it failed only h-save-resume, by the lab's runtime defect named below, which this run no longer has.
 
 What the lab needed for Corn, fixed in Studio (not in the game): it read a `presentation` projection Corn does not have
@@ -575,10 +586,41 @@ drawing every iteration was floored as if headless); its game seconds assumed 60
   schedulers fresh); a checkpoint carries all of it, which is why replays and the matrix use checkpoints, never the save.
 - **A reset is a new game in the projection, and leaks counters.** After the natural route to the first farm, `reset`
   against a fresh session: the same state hash, and the same keys give the same hash every 100 ticks for 600; verdict PASS
-  (a declared re-base). What `Sim.adopt` keeps from the old game, measured: `swings` 131, `hits` 131, `pickups_auto` 110,
-  `sales` 1, `last_correction`. `swings` decides when the Finale and Shockwave talents fire (every 20th and 8th swing), so
-  after a reset their timing depends on the previous game's swings — a game defect, reported to the owner, not changed in
-  this step. `proc_cd` and `_full_notice` (the audit's other two) were equal on this route: not exercised by it.
+  (a declared re-base). What `Sim.adopt` kept on this route, measured: `swings` 131, `hits` 131, `pickups_auto` 110,
+  `sales` 1, `last_correction`. **That list was incomplete, and so was its effect** (corrected at part 3, the part-2 review's
+  P3); the full report follows.
+
+**The reset defect, in full** (a game defect: reported to the owner, **not fixed** — fixing it changes the shipped game's
+reset, the owner's call). `Main._reset_game` calls `Sim.reset()`, which is `adopt(Sim.new())` into the same object.
+`adopt` assigns 57 of the Sim's 76 script variables and recomputes two (`_drop_cells`, `mods`); it leaves **17** as the old
+game had them (read from `Sim.gd`'s own text by the probe below, so the list is complete):
+
+| Kept | What it does | Effect after a reset |
+|---|---|---|
+| `_full_notice` | the tick before which the full-basket signal stays silent (`Sim.gd:1102-1104`: `full` only when `tick >= _full_notice`) | **player-visible**: no `full` event, so no FULL popup (`FxLayer.gd:84-85`) and no basket pulse (`Main.gd:273-274`), until the new game's tick passes the old game's last notice — up to the old game's whole length (a 100,000-tick game: 100,045 ticks, **55.6 game minutes**) |
+| `swings` | the Finale and Shockwave talents fire on every 20th and 8th swing (`Sim.gd:929-932`) | **gameplay**: their timing depends on the old game's swings (131 kept: the first Shockwave at the new game's 5th swing, not its 8th) |
+| `proc_cd` | the popcorn processor's transfer cooldown (`Sim.gd:656-687`, at most `xfer_ticks` = 3) | gameplay, minor: the first transfer of the new game is up to 3 ticks late |
+| `hits`, `whiffs`, `pickups_auto`, `sales`, `purchases`, `wasted_damage`, `corrections`, `last_correction` | session counters and the collision diagnostic, shown in the Debug panel and telemetry (none saved) | diagnostics only: they count both games |
+| `golden_robot_notes` | a counter of golden ears robots found (bounded at 15) | diagnostic only (nothing reads it back) |
+| `migration_note`, `legacy_converted` | what a load's schema migration did (Debug discloses it) | diagnostic: the new game still reports the old save's migration |
+| `_inv_cache`, `_inv_tick` | the cached ledger-invariant check | none: it is recomputed when the tick goes back (`Sim.gd:1328`) |
+| `auto_work` | the fixture switch for a quiet world (`Main.gd:763`, `?qa=fixture` only) | none in play: always true outside fixtures |
+
+The probe (Step 28 part 3, `~/Workspace/gamo-studio-artifacts/step28/part3/tools/reset_leak_all.gd`, run on a `git archive`
+copy of the committed game with scratch XDG folders; output `reset_leak_all.log`) contains the part-2 review's own probe
+(`~/Workspace/gamo-studio-review/step28p2/probes/reset_leak.gd`) and extends it:
+```
+RESET_ALL kept from the old game by a reset: ["last_correction","corrections","sales","migration_note","golden_robot_notes",
+  "legacy_converted","proc_cd","auto_work","_full_notice","hits","swings","whiffs","pickups_auto","purchases","wasted_damage",
+  "_inv_cache","_inv_tick"]
+RESET_ALL full events in 120 ticks with a full basket and an ear in reach: fresh=[1, 46, 91] reset=[]
+  (the reset game is silent until its tick passes 100045: 55.6 game minutes)
+RESET_ALL shockwave (every 8 swings): fresh fires at swings [8, 16, 24, 32, 40, 48, 56]; after a reset that kept 131 swings,
+  at the new game's swings [5, 13, 21, 29, 37, 45, 53]
+```
+The review's own run: `RESET_LEAK full events in 120 ticks …: fresh=[1, 46, 91] reset=[]` (its `reset_leak.log`). A load is
+not affected (a new scene and a new `Sim`, §9.2). A fix in the game would assign these in `adopt` (or build a new `Sim`);
+Studio's checkpoints carry all of them (§9.2), so Studio's replays across a reset are exact either way.
 
 ### 9.6 Gestures at speed: Corn's wall-guarded input
 
@@ -592,7 +634,11 @@ mouse event in a session that has had a touch, and a press into the open confirm
 be, counted (`wall_guarded_inputs`, an `input_wall_guarded` event) and fails `session.verdict` with the reason
 (`corn-clock-28` section 6: touch then mouse → 2 counted, FAIL; mouse only, touch only → 0, PASS). Studio's Corn replays are
 therefore single-pointer: the movement keys for walking, the game's own handlers (action commands) for cards, and the
-`reset` fixture for a reset. The adapter self-test checks that exactly these two paths are named (8/8).
+`reset` fixture for a reset. The adapter self-test checks that exactly these two paths are named (8/8). The guard is
+conservative (part-2 review P11, stated at part 3): any mouse gesture after any touch is counted, even 100,000 ticks later —
+loud, never silent. No lint ties a game's wall-guard input site to `wall_guarded_input`: a future adapter that forgets the
+hook would be silent; for Corn both paths are complete (`Hud.handle` and `Hud._press`; the keyboard cannot confirm a reset;
+the runner has no drag gesture).
 
 ### 9.7 The Web
 
@@ -605,7 +651,11 @@ native at 150, 300 and 600, verdict PASS. In the matrix the Web cells play the w
 the baseline tick by tick and in whole state (§9.4). Speed on the Web is one tick per browser frame (30 ticks/s here;
 SCHEDULER.md): no Web speed is claimed.
 
-### 9.8 The later earned progression, a long accelerated session, and rendered frames
+### 9.8 The later fixture-assisted segment, a long accelerated session, and rendered frames
+
+(Corrected at part 3, the part-2 review's P1: this section was titled "the later earned progression". Every purchase in it is
+paid with hand-set money, so it is a **fixture-assisted** segment, as the acceptance's own label and Studio's taxonomy say
+(T-SCN-LAUNDER). The earned progression is §9.10.)
 
 **The later segment (corn-speed-28 B).** From `tools/make_save.gd`'s later-stage fixture — LABELLED: farm_1 played by the
 game's own robots under its rules (389,756 ticks), money ($10^9) and golden corn (5) set by hand, the tutorial skipped —
@@ -640,7 +690,10 @@ the simulation uses under half a core (headless `max` ran the route at 41x, §9.
 
 **Rendered frames (corn-speed-28 E; `final/speed/frames/`).** A rendered session (1280×720, Xvfb) stepped one tick a
 picture along the route:
-- walking: ticks 200–211, 12 consecutive, 12 distinct pictures;
+- "walking": ticks 200–211, 12 consecutive, 12 distinct pictures — **but no key is held there**: the player stands at
+  (4.1634, 10.957) from 199 to 212, and the 12 pictures differ by the swing and a fading "+1" (the part-2 review's P2,
+  `probes/walk_probe.mjs`). The check accepted any two different pictures. Part 3 takes walking at 4,211–4,222, inside the
+  route's longest key hold, and requires the player to move at every step (§9.11);
 - the tool's swings: 1,000–1,011, 12 consecutive, 12 distinct (swing, hit and drop events among them);
 - the golden reveal: 4,533–4,556, 24 consecutive, 23 distinct (the golden plant's hits, `golden_drop`, `golden_pickup`).
   At this scale the reveal is small: the golden ear lands and a "+1" rises over the player; the events are the evidence
@@ -657,7 +710,9 @@ them on 0.1.13 (smoke 39/39, visual 39/39).
 ### 9.9 Evidence and what is not done
 
 Under `~/Workspace/gamo-studio-artifacts/step28/part2/`:
-- `final/` — the final runs on `5b0b03d8` (committed, clean), with `loads.txt` (load, memory and swap at each start and end):
+- `final/` — the final runs on `5b0b03d8` (committed, clean; branch `s28p2` — its patch is main's `94857f48`,
+  `part3/commit-map.txt`; `on-main/` holds the same suites rerun on main `002638d2`, all passing), with `loads.txt` (load,
+  memory and swap at each start and end):
   `unit.log`, `ab/` and `ab.log` (corn-ab-1x), `clock/` and `clock.log` (corn-clock-28), `e2e/` and `e2e.log`
   (corn-pilot-e2e), `speed/` and `speed.log` (corn-speed-28: `timescale-report.json`, `results.json`, `frames/`, the
   fixture and the pad walk);
@@ -667,9 +722,151 @@ Under `~/Workspace/gamo-studio-artifacts/step28/part2/`:
   `clock-A`, `f4/` (the event cross-check's walks, M3), `corn-unit.log` (the game's own tests, 37/37, in a `git archive`
   copy with scratch XDG folders), `adapter-conform.json`.
 
-Not done in part 2:
+Not done in part 2 (as part 2 left it; part 3 updates this in §9.11):
 - **The independent QA** of Step 28 (the issue's last item, the Step 20 team gate): Step 20 (#216) is open. #224 stays
-  open for it; nothing here is reviewed by a separate agent yet.
+  open for it. Part 2 itself was reviewed by a separate agent (`~/Workspace/gamo-studio-review/step28p2/REVIEW.md`: met after
+  listed non-blocking corrections, P1–P11; part 3 applies them).
+- **The earned progression at speed and the aggregate endgame run** (#224's run list; the part-2 review's P1): not built
+  in part 2, and not listed as open then. Built in part 3 (§9.10).
 - Corn's reset leak (§9.5) is reported, not fixed (a game change). Corn is not redeployed; 0.1.13 stays unpublished, as
   part 1 left it.
 - Rendered 20x and any Web speed are measured, not claimed (§9.4).
+
+### 9.10 Step 28 part 3: the earned progression at 1x, 10x and 20x, and the aggregate endgame (the part-2 review's P1)
+
+#224 asks for "a representative legal earned progression at 1/10/20" and "separate later fixture and aggregate endgame runs".
+Part 2 had the natural route (tutorial to the first sale and the first golden ear, nothing bought) and the later fixture
+(§9.8: every purchase paid with hand-set money). Part 3 adds the other two, with nothing set.
+
+**The route** (`tools/route_gen.gd`, `ROUTE_GOAL=earned ROUTE_ENDGAME=1`; the header states the policy). A bot plays the
+committed game in an isolated copy under the clock seam, one tick a frame (Studio's step clock), with **legal input only**:
+the movement keys, recorded as tick-indexed holds, and the game's own card handlers (`Main._on_buy`, `_on_tool`,
+`_on_robot`, `_on_frontier`, `_on_talent`: what a tap on a card calls; the sim refuses what the wallet cannot pay), recorded
+as commands at the tick the bot chose them. **Earned money only**: no state is set. It reads the state to decide (as the
+natural route does, it knows where plants and ears are and which a robot has reserved: review P10; it does *not* read the
+golden plants' hidden places — it walks to a golden ear only once one lies on the ground, drawn gold). The spending policy
+is fixed: a talent whenever the golden corn held pays for it; an opening build order (basket, damage, the three robot roles,
+damage to one swing a plant, pickup, the second robots, the pitchfork, pickup amount, harvester damage, the rake), then
+always the cheapest card on offer, saving for it; once the Frontier is open, the first crew first. Its paths go around the
+props by the nearest corner.
+- **The earned part**: the tutorial's key at tick 3,196, farm_1 at 3,238, the first sale and the first upgrade at 4,198, a
+  robot at 8,882, a talent (Overkill, with the farm's first golden ear) at 9,146, the pitchfork at 24,884, farm_1 cleared at
+  66,173 (all 3,000 ears, by the player and five robots), the pad to farm_2 at 66,642, a Frontier crew at 67,880; the part
+  ends at **67,925 (37.7 game minutes)**: 107 cards (35 upgrades, 67 robot hires and upgrades, 2 tools, 2 talents, 1 crew)
+  at 89 ticks, 9,225 holds.
+- **The endgame part** (the same process and rules, from 67,925): robots hired in farm_2, the walk back through farm_1 to
+  farm_3 (70,102) and robots there, beside the pad to farm_4 until it opens (farm_2 cleared at 163,435), farm_4 (163,447)
+  and robots there; the Frontier bought by the game's own projection rule (`tools/balance/frontier_projection.gd`: the crew,
+  fleet level or robot upgrade that raises the pipeline's throughput most per cent, among the affordable); talents with the
+  golden corn the farms and the Frontier give. farm_3 cleared at 175,581, farm_4 at 283,479; **the world complete
+  (`world_complete`: every ear of the hand-made farms and of the Frontier's 10^12) at tick 515,598 — 4.77 game hours**; 44
+  more cards, 200 holds. At the end: 8 crews, fleet 13, 20 robots, all 15 golden earned, $573 billion.
+- Two generations gave the same earned part (cards and holds identical; the generator is deterministic). It records the
+  adapter's state hash every 30,000 ticks and at both ends: its own stepped run of the committed game, for the sessions to
+  match.
+
+**G. The earned part at step, 1x, 10x and 20x** (`corn-earned-28` final run on `db7d58cc`, committed and clean, in a
+detached worktree; `~/Workspace/gamo-studio-artifacts/step28/part3/final/earned/`; the route generated by that run from the
+committed game and generator, 819 s, the same as two earlier generations). Each session starts fresh, schedules the 9,225
+holds (`input.batch`, every one accepted), records a replay (`replay.record`, every tick), and calls each of the 107 cards
+through `game.quadrillion-corn.<command>` paused at its tick; it stops at the cards' 89 ticks and at 13 checkpoints (every
+6,000 ticks, the generator's hashes and the end):
+
+| Run | Effective while running | Running / wall | CPU / peak RSS | Cards | Generator's hash at 0, 30,000, 60,000, 67,925 | `replay.compare` against step (67,925 ticks, 15,442 events, 0 lost) | Whole checkpoint at the end | Dropped / hidden / mismatches | Verdict | Load (1-min, end) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| step | 25.0x (as fast as it runs) | 91 s / 563 s | 118 s / 462 MB | 107/107 done | equal | the reference | — | 0 / 0 / 0 | PASS | 10.7 |
+| 1x | **1.000x** | 2,264 s / 2,766 s | 218 s / 462 MB | 107/107 | equal | **equal** | 0 leaves differ | 0 / 0 / 0 | PASS | 7.3 |
+| 10x | **9.994x** | 227 s / 699 s | 144 s / 462 MB | 107/107 | equal | **equal** | 0 leaves differ | 0 / 0 / 0 | PASS | 9.3 |
+| 20x | **19.52x** | 116 s / 588 s | 126 s / 462 MB | 107/107 | equal | **equal** | 0 leaves differ | 0 / 0 / 0 | PASS | 12.1 |
+
+The ledger and the state hash are equal at every checkpoint in all four; e.g. at 30,000 ticks $95.00, 668 sold in 46 sales,
+the pitchfork, five robots, Overkill; at the end (67,925, in farm_2) $24.89, 3,139 sold in 155 sales, levels
+[5, 2, 3, 5, 6, 2, 7, 5], the pitchfork and the rake, six robots, one Frontier crew, Overkill and Magnet, 3 golden earned. The
+wall time includes the 102 stops (each a few CLI round trips under this load); "while running" is the session's running time,
+which excludes them. Corn has no RNG to compare (its variety is hashed from fixed seeds).
+
+**H. The aggregate endgame at 20x**, the 20x session of G continued (nothing set), 44 more cards and 200 holds, stopping at the
+cards, every 30,000 ticks for the generator's hash and every 18,000 ticks (30 s) for a sample:
+- **The world completed**: `frontier.complete` true at tick 515,598 (4.77 game hours of play from a fresh game; 447,718 ticks,
+  4.15 game hours, in H). Every farm cleared, 8 crews at fleet 13, 20 robots, all 15 golden corn earned (7 held), talents
+  Overkill, Magnet, Critical Sale and Overclock, 999,999,999,871 ears sold in 12,500,000,477 sales, **$573,235,435,483.35**.
+  The generator's state hash matched at all 16 ticks (every 30,000 and the end); every card done.
+- **The clock**: **19.98x** over 747 s of running time (14.0x over 1,066 s of wall time with its 73 stops); the 1-s windows
+  19.89–20.15x; **0 ticks dropped by the game, 0 hidden, 0 mismatches**, the game's clock equal to Studio's tick throughout,
+  verdict PASS. Under this load the scheduler fell behind its 20x pace past its 100 ms bound 4 times in H (17 times in the
+  session with G's 20x part, its `degrade` policy: 1,901 ticks of wall-pacing debt voided in all, 276 of them in H) — the pace
+  slipped, no tick was skipped (CLOCK_CONTRACT §4).
+- **The process**: 52.9 % of one core over the wall time (25–71 % per 30-s sample, rising with the Frontier's rates), resident
+  memory 468 MB flat from the first sample to the last (the 20x session holds G's 68k-tick recording).
+- Host load 8.5–11.6 (1-min) during H, swap full (8,191/8,191 MB), 6.6–7.4 GB of memory free; other sessions' runs alongside.
+
+What remains a fixture anywhere here: nothing is set in G or H. The route's choices come from a scripted policy that reads
+exact positions (as the natural route does: P10), and its cards are the game's own handlers called at a tick rather than a
+pointer on a card (single-pointer replays, §9.6).
+
+### 9.11 Step 28 part 3: the part-2 review's corrections
+
+The review (`~/Workspace/gamo-studio-review/step28p2/REVIEW.md`: met after listed non-blocking corrections) and what part 3
+did for each. Every code fix's test was run on the old code (`~/Workspace/gamo-studio-artifacts/step28/part3/mutations.txt`).
+
+| Finding | Change | Test (fails on the old code) |
+|---|---|---|
+| P1 (Medium) — no earned progression at speed, no aggregate endgame run; the fixture called "earned"; "built all of them" | the earned route and the endgame (§9.10, `corn-earned-28`); §5, §9.8, Progress and TESTS corrected: B is a fixture-assisted segment | corn-earned-28 G and H (new runs) |
+| P2 — the stepped "walking" frames showed a player standing still | corn-speed-28 E and the matrix's r-visual cell take walking at 4,211–4,222, inside the route's longest key hold; E reads the player's position at every picture and requires a move at every step, ≥ 0.8 tiles, 12 distinct pictures | the new check on the old phase (199): FAIL — "the player moved at 0 of 11 steps, 0 tiles" |
+| P3 — the reset leak understated | §9.5: all 17 variables `Sim.adopt` keeps, each with its effect; the silenced full-basket signal (55.6 game minutes after a 100,000-tick game) and the shifted Shockwave; the review's probe and an extended one (`part3/tools/reset_leak_all.gd`). The game is not changed | (a report: the probe's output) |
+| P4 — lint gaps (R1, R2, R4, R12) | `physicsUses`: the internal physics step, `NOTIFICATION_(INTERNAL_)PHYSICS_PROCESS`, navigation agents and obstacles, and any string naming the seam switch; T-CORN-SEAM-INERT the same for the shipped game; what the lint cannot see is stated (CLOCK_CONTRACT §6) | T-EFS-PHYSRATE-PLANTS (the old lint accepted all five plants), T-CORN-SEAM-INERT (passed R2 and R12) |
+| P5 — `speed_verified` runtime-blind; D's sustained line hard-coded | the manifest's `speeds_by_runtime` (Corn: 1/10/20/max on native headless, 1 on rendered, none on the Web); `time.set` answers for the session's runtime; D gates ≥ 9.5x and ≥ 19x; A checks the manifest against the run's release decision | T-TIME-VERIFIED-RUNTIME (rendered 20x answered true); D with 4 ms of planted load a tick: the old line PASSes at 6.4x, the new one FAILs ("6.412x … at least 19x") |
+| P6 — branch-only commits cited | the citations name main's commits (`part3/commit-map.txt`: every `s28p2` commit and its main cherry-pick, the same patch) | — |
+| P7 — seam purposes | `sim` is written by a checkpoint restore; `hud`'s nested reads (`last_touch_msec`, `confirm_open`, `stick`, `_owned`) and `Sim._events`, `robots`, `frontier`, `world` declared | — (T-ADP-SYMBOLS sees only the first level: stated) |
+| P8 — the checkpoint's skip list unpinned | T-CORN-CKPT-SKIP pins `SKIP` to the documented set and requires every counter a save leaves out to be carried | the review's M-B2 (`swings` skipped): FAIL |
+| P9 (Info, built) — a re-base trusts the game's clock | a fixture states `clock_rebase_to`; any other clock is hidden time and fails the verdict (CLOCK_CONTRACT §11) | corn-clock-28 §5 with the old runner: 12/14 (the planted reset at clock 3: verdict PASS) |
+| P10 (Info) — the natural route knows the golden plants' places | stated (§9.1, §9.10); the earned route does not use them | — |
+| P11 (Info) — `wall_guarded_input` conservative; no lint ties a wall-guard site to it | stated: any mouse gesture after any touch is counted, loudly; for Corn both paths are complete (§9.6); a future adapter that forgets the hook would be silent — not built | — |
+
+**Part 3's final runs** (`~/Workspace/gamo-studio-artifacts/step28/part3/final/`, `loads.txt` with the load, free memory and
+swap at each start and end; a detached worktree, committed and clean; scratch XDG folders with the real export templates linked
+read-only, as Studio's home provisioning links them; `PLAYWRIGHT_BROWSERS_PATH` set; one suite at a time; other sessions' runs
+alongside, swap full throughout). The code is `db7d58cc`; `613a27d7` changes only the matrix's r-visual text and a unit test,
+`70ed697a` only corn-speed-28 E's frame count (both below); the worktree moved to `613a27d7` during corn-clock-28, whose files
+it does not touch:
+- `corn-earned-28` on `db7d58cc`: **17/17** (G and H above; load 7–13).
+- `corn-speed-28` on `70ed697a`: **51/51** (load 5.0 → 8.0, the host quiet for once: 1–8 during the run). A: the matrix
+  `tsm-corn-matrix-20261217t002938-da77c1` passes and is release-eligible (commit `70ed697a`, not dirty): every cell equal to the
+  stepped baseline (h-1x 1.000x, h-10x 9.998x, h-20x 19.997x, h-max 70.0x; rendered r-1x 1.000x, r-20x 19.65x — above the 19x
+  line on this quiet host, still not advertised: the claim is decided per host and the manifest verifies only 1x rendered; the
+  Web cells equal, w-20x 1.44x), both faults caught, and the manifest's verified speeds match the release decision (the new P5
+  check). B: the later fixture-assisted segment equal at 1x, 10x (9.993x) and 20x (19.982x). C: restore exact, the reload equal
+  to the game's own load, a reset a new game (its leaks listed). D: **10.00x and 20.00x sustained** over 252 s each in the heavy
+  state (75,024 and 150,032 ticks; windows 9.996–10.006x and 19.988–20.033x; 26 % and 24 % of a core; 166 MB flat; 0 dropped,
+  hidden or mismatched; never degraded) — the gate that was hard-coded now passes on its own. E: walking 4,211–4,222 (the player
+  moved at 11 of 11 steps, 1.04 tiles), the tool and the golden reveal stepped, 1/4x with 18 fresh consecutive ticks, tick 1,000
+  at 1x and 20x 0 pixels from stepped. F: the Web exact.
+- `corn-clock-28`: **29/29** (load 8.6 → 13.2): 1x, 10x and 20x reach the step run's hashes at 300/900/1,800 (effective
+  0.998–0.999x, 9.965–9.988x, 19.927–19.975x); F2/F5/F6/F7 hold; the two P9 checks pass (each re-base checked against its stated
+  clock; the planted `reset_ticks` counted, verdict FAIL).
+- `corn-ab-1x`: **19/19** (load 13.2 → 17.6): the plain production path reaches Step 27's hashes (`79ac928c…`, `87897b49…`,
+  `64dd8473…`); the sink equals the game's telemetry log (71 events); 1x holds 29.99 ticks/s plain, 0 dropped.
+- `corn-pilot-e2e`: **43/43** (load 17.6 → 23.5).
+- Studio unit suite: **333/333** on `613a27d7` (load 23.5 → 15.4) and again on `70ed697a`, with T-TIME-VERIFIED-RUNTIME,
+  T-CORN-CKPT-SKIP and the extended corn28 tests.
+- The reference game's integration tests touched by the runner (`clock.test.mjs`, `timescale19.test.mjs`,
+  `snapshot12.test.mjs`): **40/40** (load 14.4 → 12.5).
+- Corn's own `tests/run.sh` in a `git archive` copy with scratch XDG folders: **37/37**.
+- The player's real Corn folders: unchanged (every file and folder mtime, `final/real-before-1.txt` and `real-after-1.txt`;
+  each acceptance's own check passed too).
+
+**Found while running the final suites** (and fixed, with a test): the first final `corn-speed-28` stopped at A because the
+r-visual cell's new "why" was 301 characters (the suite schema allows 300) and no unit test read the suite; `613a27d7` shortens
+it and T-CORN-MANIFEST-28 now validates the suite and the route (`final/speed-aborted-1.log`; `mutations.txt`). The first dev run
+of corn-earned-28 scheduled 2,000 holds per `input.batch`: a single argument over Linux's 128 KiB limit, refused before the CLI
+ran, so it played no keys and every card was refused (0/107); `893842a7` batches 400 and requires every hold accepted. The
+second final `corn-speed-28` (on `613a27d7`, load 19 → 5: the host went quiet) passed 50 of 51 — A's matrix passed and was
+release-eligible (h-10x 9.998x, h-20x 19.996x), D held 10.00x and 20x — but E's 1/4x capture drew faster than the game ticked
+and got 10 fresh ticks among its 14 frames (four ticks drawn twice), where the check needs 12; part 2 had 13 under load. The
+game and the capture were both right; the frame count depended on the host's draw rate. `70ed697a` asks for 24 frames
+(`final/speed-613a27d7.log`).
+
+**Not done in part 3:** the independent QA of Step 28 (Step 20, #216, is open; #224 stays open); Corn's reset defect (§9.5) is
+reported, not fixed; rendered 20x and any Web speed are measured, not claimed (§9.4) and now answer `speed_verified: false`; the
+manifest's verified speeds are written by hand (checked against the run's release decision, not derived from it); no lint ties a
+wall-guard input site to `wall_guarded_input` (P11); Corn is not redeployed (0.1.13 unpublished).
