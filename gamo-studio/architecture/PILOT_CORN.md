@@ -870,3 +870,26 @@ game and the capture were both right; the frame count depended on the host's dra
 reported, not fixed; rendered 20x and any Web speed are measured, not claimed (§9.4) and now answer `speed_verified: false`; the
 manifest's verified speeds are written by hand (checked against the run's release decision, not derived from it); no lint ties a
 wall-guard input site to `wall_guarded_input` (P11); Corn is not redeployed (0.1.13 unpublished).
+
+### 9.12 Step 28's independent QA (the Step 20 team gate)
+
+The QA runs through Step 20's team gate: team run `team-20261217t040005-e026d7` (a fresh Studio home,
+`~/Workspace/gamo-studio-artifacts/step28/qa/home`) reviews `1d4544ec` against `1029faf0` (the commit before Corn 0.1.13),
+the 44 paths Step 28's own commits changed. The gate selected seven independent QA roles (functional, gameplay, performance,
+regression, release, save, time) and two roles that are not independent (release manager, technical director). Each
+independent role is a separate agent handed only its packet (`step28/qa/<role>/packet.json`) and the run rules
+(`step28/qa/BRIEF.md`); they are launched by the author's session, which is the limit of that independence.
+
+**Save QA D1 (major), fixed.** A checkpoint carried only `quadrillion_corn_save.json`. The game's loader falls back to the
+`.bak` when the main file is refused, so a session rewound with `snapshot.load` kept the abandoned run's `.bak` (tick 3,216),
+a continuous one held tick 900 and a restored one none: the same damaged save recovered three different games while
+`snapshot.load` said `exact` (`step28/qa/save-qa/repro-bak.log`). The manifest's `gameplay_saves` now lists the game's own
+recovery files (`SaveStore.RECOVERY_SUFFIXES` on `Defs.SAVE_FILE`: the save, `.bak`, `.tmp`, `.legacy.bak`, `.erased`), each
+carried as its bytes or as absent and removed on apply. T-CORN-CKPT-FILES and corn-clock-28 section 7 (`step28/qa/fix-d1/`:
+`fixed-57` 19/19; `old-manifest` 3/8).
+
+**load_save's stated clock (found with D1), fixed.** `load_save` stated the tick the given text names; a damaged save is
+refused and the game recovers its `.bak` (or starts a new game), so the runner counted an off-target re-base and the verdict
+failed a correct session (900 and 2,700 hidden ticks: `fix-d1/old-adapter`). The adapter now asks the game's loader
+(`SaveStore.load_file`, which only reads) what the reload will load and states that tick, or 0; the manifest declares the
+`persist` seam it reads.
