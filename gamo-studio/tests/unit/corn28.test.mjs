@@ -190,6 +190,23 @@ test('T-CORN-CKPT-SKIP (part-2 review P8): a Corn checkpoint leaves out exactly 
   for (const w of ['chunk cache', 'swings', '_full_notice']) assert.ok(reason.includes(w), w);
 });
 
+test('T-CORN-CKPT-FILES (Step 28 save QA D1): a Corn checkpoint carries every file of the save the game could bring progress back from', () => {
+  // the QA found the checkpoint carrying only the main file: a rewind kept the abandoned run's .bak, which the game's own
+  // loader falls back to when the main file is refused, so three sessions at one checkpoint state recovered three games.
+  // The list is the game's own (SaveStore.RECOVERY_SUFFIXES on Defs.SAVE_FILE), read from its source, not copied here.
+  const src = (f) => fs.readFileSync(path.join(GAME, 'scripts', f), 'utf8');
+  const base = /^const SAVE_FILE := "([^"]+)"/m.exec(src('Defs.gd'))?.[1]; assert.ok(base?.startsWith('user://'), 'Defs.SAVE_FILE');
+  const sm = /^const RECOVERY_SUFFIXES := (\[.*\])\s*$/m.exec(src('SaveStore.gd')); assert.ok(sm, 'SaveStore.RECOVERY_SUFFIXES on one line');
+  const want = JSON.parse(sm[1]).map((s) => base + s);
+  // the loader's own fallback is among them (a list that lost it would pass the comparison below by changing both sides)
+  assert.match(src('SaveStore.gd'), /load_file[\s\S]*?get_file_as_string\(path \+ "\.bak"\)/, 'load_file reads <save>.bak');
+  assert.ok(want.includes(`${base}.bak`), `${base}.bak is a recovery file`);
+  const saves = manifest().persistence.gameplay_saves;
+  for (const f of want) assert.ok(saves.includes(f), `the checkpoint carries ${f} (persistence.gameplay_saves: ${JSON.stringify(saves)})`);
+  // preferences are the player's settings and survive every load: never a gameplay save
+  for (const p of manifest().persistence.preferences) assert.ok(!saves.includes(p), `${p} is a preference, not a save`);
+});
+
 test('T-TIME-VERIFIED-RUNTIME (part-2 review P5): time.set answers speed_verified per runtime — Corn\'s 20x on native headless only, nothing on the Web', async () => {
   // the real gateway port (speeds, verifiedSpeeds, get) over sessions that carry Corn's real manifest; the runner is faked
   const { Registry } = await import('../../src/registry/registry.mjs');

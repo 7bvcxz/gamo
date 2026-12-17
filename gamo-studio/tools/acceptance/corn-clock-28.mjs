@@ -16,7 +16,12 @@
 //    - F7: the verdict reports the adapter's declared tolerance (presentation exact false, adapter_tolerance).
 // 6. Part 2, the wall guards: under Studio's clock a mouse gesture after a touch (Corn's 750 ms synthetic-mouse guard) is
 //    delivered and counted (wall_guarded_inputs), and the verdict fails; one pointer kind alone is neither.
-// Usage: GAMO_STUDIO_TEST_TMP=<dir> node gamo-studio/tools/acceptance/corn-clock-28.mjs <out dir> [--only 1,2,3,4,5,6]
+// 7. The Step 28 save QA's D1: a checkpoint carries every file of the game's save that the game could bring progress back
+//    from (SaveStore.RECOVERY_SUFFIXES): after a rewind (snapshot.load) and a restore (snapshot.restore) the session's save
+//    files are the checkpoint's, byte for byte (the abandoned run's .bak and left-over files gone), and the same damaged
+//    save recovers the same game in both. Before the fix the rewound session kept the abandoned run's .bak and the
+//    restored one had none: they recovered different games.
+// Usage: GAMO_STUDIO_TEST_TMP=<dir> node gamo-studio/tools/acceptance/corn-clock-28.mjs <out dir> [--only 1,2,3,4,5,6,7]
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -142,6 +147,50 @@ function section5() {
   check('P9: a reset fixture that also ran three ticks (planted) is counted — the game at 3 against the stated 0: one off-target re-base, 3 hidden ticks — and the verdict FAILs', seed.ok && RR.ok && q1.game_clock === 3 && q1.rebase_expected === '0' && q1.off_target === 1 && q1.hidden - q0.hidden === 3 && v3.ok && v3.result.verdict === 'FAIL', planted);
   cli('session.stop', { session: sid3 });
 }
+function section7() {
+  const SUFFIXES = ['', '.bak', '.tmp', '.legacy.bak', '.erased']; const BASE = 'quadrillion_corn_save.json';
+  const udir = (sid) => path.join(home, 'runs', sid, 'env', 'data', GAME);
+  const filesOf = (sid) => Object.fromEntries(SUFFIXES.map((x) => { const p = path.join(udir(sid), BASE + x); return [x || 'save', fs.existsSync(p) ? sha(fs.readFileSync(p)) : null]; }));
+  const tickOf = (sid, x) => { try { return Number(JSON.parse(JSON.parse(fs.readFileSync(path.join(udir(sid), BASE + x), 'utf8')).payload).tick); } catch { return null; } };
+  const sortKeys = (o) => o && Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)));   // the runner writes its answer with sorted keys
+  const r = results.ckpt_files = {};
+  const s = cli('session.start', { project: GAME, runtime: 'native-headless', mode: 'step', include_dirty: false }); const sidA = s.result?.session; started.push(sidA);
+  if (!s.ok) { check('a step session starts (7)', false, s.error); return; }
+  cli('input.batch', { session: sidA, inputs: WALK });
+  cli('time.advance', { session: sidA, ticks: 2000 });   // autosaves at 900 and 1,800 game ticks: the save at 1,800, its .bak at 900
+  r.before = { files: filesOf(sidA), save_tick: tickOf(sidA, ''), bak_tick: tickOf(sidA, '.bak') };
+  const sv = cli('snapshot.save', { session: sidA, name: 'd1-x2000', overwrite: true });
+  const snapFile = sv.ok ? (path.isAbsolute(sv.result.path ?? '') ? sv.result.path : path.join(home, 'snapshots', GAME, sv.result.namespace ?? 'qa', 'd1-x2000.snap.json')) : null;
+  const body = snapFile && fs.existsSync(snapFile) ? JSON.parse(fs.readFileSync(snapFile, 'utf8')).body : null;
+  const carried = body ? Object.fromEntries(Object.entries(body.files ?? {}).map(([k, v]) => [k, v === null ? null : sha(Buffer.from(v, 'base64'))])) : null;
+  r.checkpoint = { save: sv.ok ? { tick: sv.result.tick, state_hash: sv.result.state_hash } : sv.error, carried };
+  const want = Object.fromEntries(SUFFIXES.map((x) => [`user://${BASE}${x}`, r.before.files[x || 'save']]));
+  check('D1: the checkpoint carries every recovery file of the game\'s save — the save and its .bak as bytes, the absent ones as absent', sv.ok && r.before.save_tick === 1800 && r.before.bak_tick === 900 && JSON.stringify(sortKeys(carried)) === JSON.stringify(sortKeys(want)), { before: r.before, carried });
+  // the abandoned run: 2,000 more ticks (autosaves at 2,700 and 3,600 move the .bak on), and files the game leaves behind elsewhere
+  cli('time.advance', { session: sidA, ticks: 2000 });
+  for (const x of ['.tmp', '.erased']) fs.writeFileSync(path.join(udir(sidA), BASE + x), '{"left_by":"the abandoned run"}');
+  r.abandoned = { files: filesOf(sidA), save_tick: tickOf(sidA, ''), bak_tick: tickOf(sidA, '.bak') };
+  const ld = cli('snapshot.load', { session: sidA, name: 'd1-x2000' }, ['fixture']);
+  r.rewound = { load: ld.ok ? { tick: ld.result.tick, exact: ld.result.exact } : ld.error, files: filesOf(sidA) };
+  const same = (got) => JSON.stringify(got) === JSON.stringify(r.before.files);
+  check('D1: a rewind (snapshot.load) puts back exactly the checkpoint\'s save files: the abandoned run\'s .bak and its left-over .tmp and .erased gone', ld.ok && ld.result.exact === true && r.abandoned.bak_tick > 900 && same(r.rewound.files), { abandoned: r.abandoned, rewound: r.rewound });
+  const rs = cli('snapshot.restore', { project: GAME, name: 'd1-x2000', include_dirty: false, mode: 'step' }, ['fixture']); const sidC = rs.result?.session; started.push(sidC);
+  r.restored = { restore: rs.ok ? { session: sidC, tick: rs.result.tick } : rs.error, files: sidC ? filesOf(sidC) : null };
+  check('D1: a restore in a new session (snapshot.restore) has exactly the checkpoint\'s save files, its .bak too', rs.ok && same(r.restored.files), r.restored);
+  // the game's own damaged-file path: the checkpoint's save with its checksum broken; the game refuses it and loads the .bak
+  const t = body ? JSON.parse(Buffer.from(body.files[`user://${BASE}`], 'base64').toString('utf8')) : null;
+  if (!t || !sidC) return;
+  t.sha256 = '0'.repeat(64); const damaged = JSON.stringify(t);
+  const rec = {};
+  for (const [k, sid] of [['rewound', sidA], ['restored', sidC]]) {
+    const a0 = pick(ts(sid)); const L = cli(`game.${GAME}.load_save`, { session: sid, text: damaged }, ['fixture']);
+    waitAttach(sid, (a0?.attach ?? 0) + 1, null, 30000);
+    const g = gm(sid); rec[k] = { load: L.ok ? L.result : L.error, load_status: g?.load_status ?? null, sim_tick: g?.sim_tick ?? null, hash: cli('state.hash', { session: sid }).result?.sha256 ?? null };
+  }
+  r.damaged = rec;
+  check('D1: the same damaged save in the rewound and the restored session recovers the same game — the checkpoint\'s .bak (tick 900), the same state', rec.rewound.load_status === 'recovered' && rec.restored.load_status === 'recovered' && rec.rewound.sim_tick === 900 && rec.restored.sim_tick === 900 && !!rec.rewound.hash && rec.rewound.hash === rec.restored.hash, rec);
+  cli('session.stop', { session: sidA }); cli('session.stop', { session: sidC });
+}
 function section6() {
   const run = (name, gestures) => {
     const s = cli('session.start', { project: GAME, runtime: 'native-headless', mode: 'step', include_dirty: false }); const sid = s.result?.session; started.push(sid);
@@ -223,6 +272,7 @@ try {
   }
   if (part(5)) section5();
   if (part(6)) section6();
+  if (part(7)) section7();
   check('the player\'s real Corn folders: unchanged (files and folder mtimes)', JSON.stringify(REAL.map(treeHash)) === JSON.stringify(real0));
 } catch (e) { check(`the run did not crash: ${e.message}`, false, String(e.stack).slice(0, 800)); }
 finally {

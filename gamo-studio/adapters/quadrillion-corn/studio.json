@@ -3357,9 +3357,13 @@
     ]
   },
   "persistence": {
-    "note": "the player's save and settings live in the game's user folder; in a Studio session that folder is the session's own (an isolated copy). load_save and reset write only there. Autosave cadence (CLOCK_CONTRACT §8): game time under Studio's clock — Main._process sums the frame delta, one quantum per tick frame, so a save every AUTOSAVE_SECONDS x 30 ticks, and at once on an area change, a cleared area, a key or an opened gate; engine frame time in the game as shipped.",
+    "note": "the player's save and settings live in the game's user folder; in a Studio session that folder is the session's own (an isolated copy). load_save and reset write only there. A checkpoint carries every file of the save that the game could bring progress back from (SaveStore.RECOVERY_SUFFIXES: the save, its previous generation .bak that load_file falls back to, .tmp, .legacy.bak, .erased), each as its bytes or as absent: a rewind or a restore leaves none of the abandoned run's (Step 28 save QA D1). Autosave cadence (CLOCK_CONTRACT §8): game time under Studio's clock — Main._process sums the frame delta, one quantum per tick frame, so a save every AUTOSAVE_SECONDS x 30 ticks, and at once on an area change, a cleared area, a key or an opened gate; engine frame time in the game as shipped.",
     "gameplay_saves": [
-      "user://quadrillion_corn_save.json"
+      "user://quadrillion_corn_save.json",
+      "user://quadrillion_corn_save.json.bak",
+      "user://quadrillion_corn_save.json.tmp",
+      "user://quadrillion_corn_save.json.legacy.bak",
+      "user://quadrillion_corn_save.json.erased"
     ],
     "preferences": [
       "user://quadrillion_corn_settings.cfg"
