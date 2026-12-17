@@ -8,9 +8,10 @@ The reference state of every project before Studio touches anything. A later ste
   `4.7.stable.official.5b4e0cb0f`, Node v24.20.0, Playwright 1.64.1 (from the `gamo-popcorn`
   worktree's install; recorded in `web_smoke.json`), Chromium 156.0.8078.4 headless with software
   GL — **not a phone, not a GPU**
-- **Checkout used:** the detached worktree `~/Workspace/gamo-studio-baseline` (kept for later
-  baselines; after the runs it carries four modified tracked files, all Godot caches of gunslinger
-  and looproom, described in §2 and §3b)
+- **Checkout used:** the detached worktree `~/Workspace/gamo-studio-baseline` (after the runs it
+  carried four modified tracked files, all Godot caches of gunslinger and looproom, described in §2
+  and §3b). It was removed on 2026-12-17 when the workspace was tidied; the same checkout is
+  `git worktree add --detach <path> 427335f8`
 - **Isolation:** `XDG_DATA_HOME`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME` redirected into the artifact
   folder. After the run the real folders were searched for files modified during it:
   **0 files** under `~/.local/share/godot`, `~/.config/godot`, `~/.cache/godot` and

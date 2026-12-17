@@ -71,8 +71,8 @@ means in-game debug surfaces only; those are in each appendix §7.
 Seven worktrees share this repository's object store on the machine: the primary checkout
 (`gamo`, whose local `main` is 214 commits behind `origin/main`), `gamo-popcorn`, `gamo-windup`,
 `gamo-incre`, `gamo-qc`, and the two this step created: `gamo-studio-wt` (branch `studio-work`)
-and `gamo-studio-baseline` (detached at `427335f8`, used only for measurements and kept for
-later baselines). The other sessions' worktrees may hold uncommitted work; their branches are
+and `gamo-studio-baseline` (detached at `427335f8`, used only for measurements; removed on
+2026-12-17, recreated with `git worktree add --detach <path> 427335f8`). The other sessions' worktrees may hold uncommitted work; their branches are
 not ahead of `origin/main`. This audit covers `origin/main` only.
 
 ## 3. The findings that shape the design
