@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { STUDIO_ROOT } from '../../src/core/paths.mjs';
-import { suiteProblems, dimensionPaths, attribute, exercised, droppedTicks, releaseVerdicts, identityProblems, matrixVerdict, compareCell, undeclaredKeys, speedProblems } from '../../src/core/timescale.mjs';
+import { suiteProblems, dimensionPaths, attribute, exercised, droppedTicks, releaseVerdicts, identityProblems, matrixVerdict, compareCell, refineWhole, undeclaredKeys, speedProblems } from '../../src/core/timescale.mjs';
 
 const SUITE = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'reference', 'adapter', 'timescale', 'reference-matrix.json'), 'utf8'));
 const ROUTE = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'reference', 'adapter', 'scenarios', 'equivalence-route.json'), 'utf8'));
@@ -55,6 +55,37 @@ test('T-TS-ATTRIBUTE: a divergence is attributed by the recorded values of the d
   assert.ok(attribute(dims, { whole: ['files.user://autosave.json'] }).includes('background'));
   assert.deepEqual(attribute(dims, { presentation: ['beacon.frame'] }), ['animation_phase']);
   assert.deepEqual(attribute(dims, {}), []);
+});
+
+test('T-TS-WHOLE-FINE (Step 28 time QA D2): a whole-state key whose fields the dimensions declare is compared field by field, so a difference is attributed to the dimension that owns the field', () => {
+  // Corn's Main carries its autosave timer, its last saved area, the area fade and the movement command in one key (game.main);
+  // the QA's wall-clock autosave variant differed there and the matrix named only movement, the dimension that held game.main
+  const dims = { movement: { whole: ['game.sim', 'game.main.cmd_now'] }, background: { whole: ['files', 'game.main._save_t'] }, progression: { whole: ['game.main._fade_t'] } };
+  const body = (main) => ({ game: { sim: { x: 1 }, main: { cmd_now: 'AA', _save_t: 'BB', _fade_t: 'CC', ...main } } });
+  const base = body({});
+  assert.deepEqual(refineWhole(dims, ['game.main'], base, body({ _save_t: 'BX' })), ['game.main._save_t']);
+  assert.deepEqual(attribute(dims, { whole: refineWhole(dims, ['game.main'], base, body({ _save_t: 'BX' })) }), ['background']);
+  assert.deepEqual(attribute(dims, { whole: refineWhole(dims, ['game.main'], base, body({ cmd_now: 'AX', _fade_t: 'CX' })) }), ['movement', 'progression']);
+  // a field no dimension names differs: the key stays (attributed by prefix), so compareCell names it unattributed
+  assert.deepEqual(refineWhole(dims, ['game.main'], base, body({ other: 1 })), ['game.main']);
+  assert.deepEqual(refineWhole(dims, ['game.main'], base, body({ other: 1, _save_t: 'BX' })), ['game.main', 'game.main._save_t']);
+  // a key with no declared fields is left as it is; numbers compare to 12 significant digits, as bodyDifferences does
+  assert.deepEqual(refineWhole(dims, ['game.sim', 'files.user://a'], base, base), ['game.sim', 'files.user://a']);
+  assert.deepEqual(refineWhole({ d: { whole: ['game.main.v'] } }, ['game.main'], { game: { main: { v: 228.73000000000002, w: 1 } } }, { game: { main: { v: 228.73, w: 2 } } }), ['game.main']);
+  // Corn's matrix: each of Main's fields belongs to exactly the dimension that owns it
+  const corn = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'adapters', 'quadrillion-corn', 'timescale', 'corn-matrix.json'), 'utf8')).dimensions;
+  const cb = { game: { main: { _save_t: 'a', _saved_area: 'b', _fade_t: 'c', cmd_now: 'd' } } };
+  for (const [field, owner] of [['_save_t', 'background'], ['_saved_area', 'background'], ['_fade_t', 'progression'], ['cmd_now', 'movement']]) {
+    const other = { game: { main: { ...cb.game.main, [field]: 'z' } } };
+    assert.deepEqual(attribute(corn, { whole: refineWhole(corn, ['game.main'], cb, other) }), [owner], `Main.${field} is ${owner}'s`);
+  }
+  // through compareCell, as a matrix run compares a cell's probes: the field named, the owner alone, nothing unattributed
+  const cell = (main) => ({ recording: { ticks: [{ tick: '1', hash: 'a', fields: {}, values: {} }], inputs: [], events: [], end_tick: '1', start_tick: '0' },
+    probes: [{ tick: 1, state_hash: 'h', body: { game: { sim: { x: 1 }, main }, runner: { pending_inputs: [] }, files: null }, presentation: {} }], ticks: { dropped: 0, game_tick_matches: true } });
+  const c = compareCell({ dimensions: corn }, cell(cb.game.main), cell({ ...cb.game.main, _save_t: 'z' }));
+  assert.deepEqual([c.equal, c.probes[0].whole_state_differs, c.dimensions], [false, ['game.main._save_t'], ['background']]);
+  const u = compareCell({ dimensions: corn }, cell(cb.game.main), cell({ ...cb.game.main, planted: 1 }));
+  assert.deepEqual([u.equal, u.probes[0].whole_state_differs, u.dimensions.includes('unattributed')], [false, ['game.main'], true], 'a field of Main no dimension names');
 });
 
 test('T-TS-EXERCISED: a dimension whose values never change and whose events never happen was not exercised (an equality of it proves nothing)', () => {

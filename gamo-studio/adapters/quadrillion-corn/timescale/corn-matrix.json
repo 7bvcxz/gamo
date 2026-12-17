@@ -28,10 +28,10 @@
         "player.y",
         "player.facing_right"
       ],
-      "note": "the player walked by the movement keys (positions to 1e-4 per tick; every bit at the probes through the Sim's own variables)",
+      "note": "the player walked by the movement keys (positions to 1e-4 per tick; every bit at the probes through the Sim's own variables); Main.cmd_now, the movement command given to the last tick",
       "whole": [
         "game.sim",
-        "game.main"
+        "game.main.cmd_now"
       ]
     },
     "harvest": {
@@ -78,10 +78,11 @@
         "area_change",
         "area_cleared"
       ],
-      "note": "the tutorial's key, its gate and the area change into the first farm; robots and the Frontier (none on this route) at the probes",
+      "note": "the tutorial's key, its gate and the area change into the first farm; robots and the Frontier (none on this route) at the probes; the area change's fade-in timer (Main._fade_t)",
       "whole": [
         "game.robots",
-        "game.frontier"
+        "game.frontier",
+        "game.main._fade_t"
       ]
     },
     "golden": {
@@ -98,9 +99,11 @@
       "note": "the rare reveal: the farm's golden plant cut and its golden ear picked up (Corn has no RNG: golden plants are at fixed, hashed places, AreaGen.golden_ids)"
     },
     "background": {
-      "note": "the autosave (every 900 game ticks, and at once on an area change) and the file it writes, at the probes",
+      "note": "the autosave (every 900 game ticks, and at once on an area change) and the file it writes, at the probes: its timer (Main._save_t) and the area it last saved in (Main._saved_area)",
       "whole": [
-        "files"
+        "files",
+        "game.main._save_t",
+        "game.main._saved_area"
       ]
     },
     "ordering": {

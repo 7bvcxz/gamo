@@ -212,6 +212,26 @@ export function procStats(pid) {
   return { cpu_ms: cpu, peak_rss_mb: Math.round(peak), peak_rss_mb_sum: Math.round(peakSum), processes: procs };
 }
 
+/**
+ * The whole-state keys that differ, as finely as the dimensions declare them (Step 28 time QA D2). bodyDifferences names a
+ * top-level key (`game.main`); when dimensions declare keys inside it (`game.main._save_t`), each of those is compared and
+ * the ones that differ replace it, so a difference is attributed to the dimension that owns that field and no other. The
+ * key itself stays when its other fields (no dimension names them) differ too: it is then attributed by prefix and named
+ * unattributed. Numbers are compared as bodyDifferences compares them (12 significant digits).
+ */
+export function refineWhole(dims, keys, a, b) {
+  const declared = Object.values(dims).flatMap((d) => d.whole ?? []);
+  const norm = (v) => (typeof v === 'number' ? Number(v.toPrecision(12)) : Array.isArray(v) ? v.map(norm) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0)).map(([k, x]) => [k, norm(x)])) : v);
+  const same = (x, y) => JSON.stringify(norm(x ?? null)) === JSON.stringify(norm(y ?? null));
+  return keys.flatMap((k) => {
+    const subs = declared.filter((w) => w.startsWith(`${k}.`)); if (!subs.length) return [k];
+    const out = subs.filter((w) => !same(pick(a, w), pick(b, w)));
+    // the fields no dimension names: the key without its declared children (one level down; deeper ones are compared above)
+    const rest = (v) => { if (!v || typeof v !== 'object' || Array.isArray(v)) return v; const c = { ...v }; for (const w of subs) { const t = w.slice(k.length + 1); if (!t.includes('.')) delete c[t]; } return c; };
+    return !same(rest(pick(a, k)), rest(pick(b, k))) || !out.length ? [k, ...out] : out;
+  });
+}
+
 /** One cell against the baseline: tick by tick (hash and dimension paths), event and input order, and the whole state and presentation at every probe. */
 export function compareCell(suite, base, play) {
   const cmp = compareRuns({ ...base.recording, header: {} }, { ...play.recording, header: {} });
@@ -222,7 +242,7 @@ export function compareCell(suite, base, play) {
     // The queue is the same inputs in the same (tick, seq) order; the seq numbers themselves only order inputs and are
     // allocated in the order they were sent (a scenario's list, a recording's entries), so they are not compared
     const queue = (b) => [...(b.runner?.pending_inputs ?? [])].sort((x, y) => Number(x.tick) - Number(y.tick) || Number(x.seq ?? 0) - Number(y.seq ?? 0)).map(({ seq, ...rest }) => { void seq; return rest; });
-    const whole = bodyDifferences({ game: bp.body.game, runner: { pending_inputs: queue(bp.body) }, files: bp.body.files }, { game: pp.body.game, runner: { pending_inputs: queue(pp.body) }, files: pp.body.files });
+    const whole = refineWhole(suite.dimensions, bodyDifferences({ game: bp.body.game, runner: { pending_inputs: queue(bp.body) }, files: bp.body.files }, { game: pp.body.game, runner: { pending_inputs: queue(pp.body) }, files: pp.body.files }), bp.body, pp.body);
     const presPaths = Object.values(suite.dimensions).flatMap((d) => d.presentation ?? []);
     const pres = presPaths.filter((p) => JSON.stringify(pick(bp.presentation, p) ?? null) !== JSON.stringify(pick(pp.presentation, p) ?? null));
     const short = (v) => { const t = JSON.stringify(v ?? null); return t.length > 400 ? `${t.slice(0, 400)}…` : t; };
@@ -247,7 +267,8 @@ export function compareCell(suite, base, play) {
   // a whole-state key no dimension declares is still a difference, named as unattributed, never dropped
   if (firstProbe) {
     const declared = Object.values(suite.dimensions).flatMap((d) => d.whole ?? []);
-    if ((firstProbe.whole_state_differs ?? []).some((k) => !declared.some((w) => k === w || k.startsWith(`${w}.`) || w.startsWith(`${k}.`)))) dims.push('unattributed');
+    // a key only its children are declared for, differing in its other fields (refineWhole kept it), is unattributed too
+    if ((firstProbe.whole_state_differs ?? []).some((k) => !declared.some((w) => k === w || k.startsWith(`${w}.`)))) dims.push('unattributed');
   }
   const equal = cmp.equal && !firstProbe && !play.ticks.dropped && !play.ticks.duplicates && play.ticks.game_tick_matches;
   return { equal, ticks_compared: cmp.compared, state_equal: cmp.state_equal, log_equal: cmp.log_equal, first_divergence: cmp.first_divergence ? { tick: cmp.first_divergence.tick, fields: cmp.first_divergence.fields, missing: cmp.first_divergence.missing ?? false, by: cmp.first_divergence.by ?? 'hash' } : null,
