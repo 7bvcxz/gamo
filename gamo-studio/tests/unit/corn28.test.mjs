@@ -140,6 +140,22 @@ test('T-CORN-AUDIT: a planted frame-loop function or time site outside the manif
   assert.ok(failing(inv.report()).includes('T-ADP-CENSUS'));
 });
 
+test('T-CORN-AUDIT-FPS (Step 28 functional QA D8): a frame-rate read deciding a rule is a wall read — both lints refuse it; Corn\'s own diagnostic reads are declared wall-operational', () => {
+  // the QA's variant: Main's tick stops the player every 50th tick when the engine draws fewer than 45 frames a second. It
+  // passed adapter.conformance (T-EFS-LINT and T-CLK-LINT) and diverged at 20x, where the frame rate is not 1x's
+  for (const read of ['Engine.get_frames_per_second() < 45', 'Performance.get_monitor(Performance.TIME_FPS) < 45', 'Performance.get_monitor(Performance.TIME_PROCESS) > 0.02', 'Performance.get_monitor(0) < 45']) {
+    const v = scratch({ game: (d) => edit(path.join(d, 'scripts', 'Main.gd'), '\tsim.step()\n', `\tsim.step()\n\tif ${read} and sim.tick % 50 == 0: sim.money += 1\n`) });
+    const f = failing(v.report());
+    assert.ok(f.includes('T-EFS-LINT'), `${read}: not eligible for engine-fixed-step (${JSON.stringify(f)})`);
+  }
+  // a monitor that is not time (a node count, memory) is not a clock read
+  const nodes = scratch({ game: (d) => edit(path.join(d, 'scripts', 'Main.gd'), '\tsim.step()\n', '\tsim.step()\n\tif Performance.get_monitor(Performance.OBJECT_NODE_COUNT) < 0: sim.money += 1\n') });
+  assert.deepEqual(failing(nodes.report()), [], 'a node count is not time');
+  // Corn reads its process time in two diagnostic dumps: declared, and only those
+  const cd = manifest().clock_domains.filter((c) => ['scripts/Debug.gd:block', 'scripts/Main.gd:snapshot'].includes(c.where));
+  assert.deepEqual(cd.map((c) => [c.where, c.domain]).sort(), [['scripts/Debug.gd:block', 'wall-operational'], ['scripts/Main.gd:snapshot', 'wall-operational']]);
+});
+
 test('T-CORN-MANIFEST-28: the manifest contract takes file:Class.function and the clock seam; Corn offers Studio\'s clocks', () => {
   const ps = discover(REPO_ROOT).projects;
   assert.equal(loadManifests(path.join(STUDIO_ROOT, 'adapters'), ps)['quadrillion-corn'].error, undefined);

@@ -195,6 +195,16 @@
       "domain": "wall-operational"
     },
     {
+      "consumer": "the debug panel's perf block: process_ms from Performance.TIME_PROCESS (the last frame's process time, a wall measurement), shown and exported; diagnostics only, never read by a rule (a frame-rate read is a wall read since Step 28's functional QA, D8)",
+      "where": "scripts/Debug.gd:block",
+      "domain": "wall-operational"
+    },
+    {
+      "consumer": "Main.snapshot, the dev bridge's state dump for the game's own browser tests (window.__qc): process_ms from Performance.TIME_PROCESS, a wall measurement; diagnostics only, never read by a rule or by Studio's projection",
+      "where": "scripts/Main.gd:snapshot",
+      "domain": "wall-operational"
+    },
+    {
       "consumer": "get_ticks_usec brackets a rebuild: rebuild_usec_max/load_usec_max/rebuild_recent, read only by Main perf telemetry.",
       "where": "scripts/WorldView.gd:_rebuild",
       "domain": "wall-operational"
