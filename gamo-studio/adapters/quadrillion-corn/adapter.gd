@@ -525,13 +525,20 @@ func command(name: String, args: Dictionary) -> Dictionary:
 			f.close()
 			_reload_pending = true
 			game.get_tree().call_deferred("reload_current_scene")
-			# the reloaded scene starts at the save's clock: a re-base the session asked for, declared (CLOCK_CONTRACT §11),
-			# to the tick the save names (clock_rebase_to: the runner counts any other clock at the re-attach, review P9)
+			# the reloaded scene starts at the clock the game's own loader reaches: a re-base the session asked for, declared
+			# (CLOCK_CONTRACT §11), to that tick (clock_rebase_to: the runner counts any other clock at the re-attach, review
+			# P9). The loader only reads, so asked now it answers what the reload will do: the given save's tick when the game
+			# takes it, its previous generation's (.bak) when the game refuses it and recovers, 0 when it refuses both and
+			# starts a new game. Reading the tick from the text instead stated 1800 for a damaged save the game recovered at
+			# 900, and the verdict failed a correct session (found with the save QA's D1, Step 28)
 			var out_l := {"done": true, "path": ProjectSettings.globalize_path(game.save_path), "reloading": true, "clock_rebase": "load_save"}
-			var doc: Variant = JSON.parse_string(text)
-			var pay: Variant = JSON.parse_string(String(doc.get("payload", ""))) if doc is Dictionary else null
-			if pay is Dictionary and (pay as Dictionary).has("tick"):
-				out_l["clock_rebase_to"] = int(pay["tick"])
+			var pre: Dictionary = (load("res://scripts/SaveStore.gd") as GDScript).call("load_file", game.save_path) if game.persist else {"status": "disabled"}
+			out_l["load_status"] = String(pre.get("status", ""))
+			match out_l["load_status"]:
+				"ok", "recovered":
+					out_l["clock_rebase_to"] = int(pre["sim"].tick)
+				_:
+					out_l["clock_rebase_to"] = 0
 			return out_l
 		"reset":
 			# the game's own confirmed reset path (Main._reset_game), in this isolated session
