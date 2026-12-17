@@ -207,6 +207,7 @@ export function register(reg) {
     output: { type: 'object', required: ['equal', 'compared'], properties: { session: { type: ['string', 'null'] }, equal: { type: 'boolean', description: 'state, logs, build and end tick all equal' },
       state_equal: { type: 'boolean' }, log_equal: { type: 'boolean', description: 'inputs and events equal' }, same_end: { type: 'boolean' }, compare: { enum: ['exact', 'tolerance'] }, compared: { type: 'integer', 'x-unit': 'ticks' }, within_tolerance: { type: 'integer', 'x-unit': 'ticks' },
       first_divergence: { type: ['object', 'null'] }, first_input_difference: { type: ['object', 'null'] }, first_event_difference: { type: ['object', 'null'] }, config: { type: 'array', items: { type: 'object' } },
+      events_through: { type: 'string', description: 'the last tick whose events were compared: the end, or the tick before when the play is cut where a game command runs (its events carry the tick before its input)' },
       tick: TICK, type: { type: 'string' }, effective_speed: { type: ['number', 'null'], 'x-unit': 'ratio' } } },
     examples: [{ input: { project: 'gamo-studio-reference-sandbox', name: 'level1-route', mode: 'engine-fixed-step', speed: '20' } }],
   }, async (inp, ctx) => {
@@ -227,18 +228,28 @@ export function register(reg) {
       // keep_session was NOT-MEASURED — "the runner runs engine-fixed-step while the gateway recorded step")
       if (inp.mode === 'engine-fixed-step' || inp.speed) { await port.request(sid, 'clock.set', { mode: 'engine-fixed-step', speed: inp.speed ?? '1' }, { mutation: true, control: true }); port.setMode?.(sid, 'engine-fixed-step'); }
       const end = inp.until_tick ?? Number(doc.body.end_tick);
-      const a = await port.request(sid, 'clock.advance', { until: { path: 'tick', op: '>=', value: end }, max_ticks: Math.max(1, end - Number(doc.body.start_tick)) + 10 }, { mutation: true, timeoutMs: 590000 });
+      // the replay's start, end, until_tick and per-tick hashes count Studio's tick: the playback runs that many of them (Step
+      // 28 save QA round 3, D18). It ran until the game's `tick` reached the end, and after a load_save or reset re-based the
+      // game's own clock (CLOCK_CONTRACT §10) that clock is not Studio's: a recording made from a checkpoint taken after the
+      // fixture (§1's advice) ran past its end, or not at all
+      const now0 = Number((await port.request(sid, 'clock.state')).tick);
+      const a = await port.request(sid, 'clock.advance', { ticks: Math.max(1, end - now0) }, { mutation: true, timeoutMs: 590000 });
       const adv = a.result ?? a;
       const ins = await pages(port, sid, 'inputs'); const ticks = await pages(port, sid, 'ticks'); const evs = await eventsOf(port, sid);
       const played = { header: header(port, sid, doc.header.start, hasFixture(doc), levelsOf(ins.items), { mode: doc.header.mode, pendingAtStart: doc.header.pending_at_start ?? 0, profile: prof }), ticks: ticks.items, inputs: ins.items, events: evs, end_tick: end };
       const recorded = { ...ref.body, header: ref.header, end_tick: Math.min(end, Number(ref.body.end_tick)), ticks: ref.body.ticks.filter((t) => Number(t.tick) <= end),
         inputs: ref.body.inputs.filter((e) => Number(e.applied_tick ?? e.tick) <= end), events: ref.body.events.filter((e) => Number(e.tick) <= end) };
+      // a game command runs between ticks and its events carry the tick before its input's (D19): a playback cut at that tick
+      // (until_tick) has not run the command, the recording logged its events there. The events are then compared through the
+      // tick before; that tick's state hash is still compared
+      const cutAtCommand = inp.until_tick !== undefined && ref.body.inputs.some((e) => e.kind === 'game' && Number(e.applied_tick ?? e.tick) === end + 1);
+      if (cutAtCommand) { recorded.events = recorded.events.filter((e) => Number(e.tick) < end); played.events = played.events.filter((e) => Number(e.tick) < end); }
       // the profile is the recording's, not the adapter's of today; exact unless it declared tolerance (review M1)
       const cmp = compareRuns(recorded, played, { tolerance: prof.compare === 'tolerance' ? prof.tolerance : null });
       await port.request(sid, 'replay.rec.clear', {});
       const keep = inp.keep_session === true || inp.until_tick !== undefined;
       if (!keep) { await port.stop(sid); playing.delete(sid); }
-      return withMeta({ session: keep ? sid : null, ...cmp, tick: adv.tick, type: doc.type, compare: prof.compare, effective_speed: adv.request?.effective_speed ?? null }, { session: sid });
+      return withMeta({ session: keep ? sid : null, ...cmp, tick: adv.tick, type: doc.type, compare: prof.compare, effective_speed: adv.request?.effective_speed ?? null, events_through: cutAtCommand ? String(end - 1) : String(end) }, { session: sid });
     } catch (e) { await port.stop(sid).catch(() => {}); playing.delete(sid); throw e; }
   });
 
@@ -272,7 +283,7 @@ export function register(reg) {
       await scheduleInputs(port, sid, p.doc.body.inputs.filter((e) => Number(e.tick) > Number(p.t0.tick)));
     }
     const from = rewound ? Number(p.t0.tick) : now;
-    if (inp.tick > from) await port.request(sid, 'clock.advance', { until: { path: 'tick', op: '>=', value: inp.tick }, max_ticks: inp.tick + 10 }, { mutation: true, timeoutMs: 590000 });
+    if (inp.tick > from) await port.request(sid, 'clock.advance', { ticks: inp.tick - from }, { mutation: true, timeoutMs: 590000 });   // Studio's ticks (D18)
     const h = await port.request(sid, 'state.hash');
     // the start tick has no recorded row: it is checked against the play's start, itself checked against the checkpoint (review L3)
     const rec = inp.tick === Number(p.doc.body.start_tick) ? p.t0.state_hash : (p.doc.body.ticks.find((t) => Number(t.tick) === inp.tick)?.hash ?? null);

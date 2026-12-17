@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { gdFiles, functions } from './gdscan.mjs';
-import { WALL_READ, PROCESS_ALWAYS, TIME_SCALE_WRITE, FRAME_COUNTER, FRAME_AWAIT, stripComment } from './timepatterns.mjs';
+import { WALL_READ, PROCESS_ALWAYS, TIME_SCALE_WRITE, FRAME_COUNTER, FRAME_AWAIT, stripComment, callForm } from './timepatterns.mjs';
 
 const WALL = ['wall-guard', 'wall-operational', 'presentation-free'];
 const PRESENTATION_OR_WALL = ['presentation-game', 'presentation-free', 'wall-guard', 'wall-operational'];
@@ -99,7 +99,7 @@ export function timeSites(dir) {
         // function that builds a shader, TIME in a line of its code; a UI label "TIME LEFT" is neither (delta N-5)
         if (strs[i].some((x) => TIME_OPERAND.test(x) || (shaderFn && strs[i].inside && /\bTIME\b/.test(x)))) out.push({ rule: 'shader_time', where: `${f}:${fn.name}`, line: n, text: l.trim().slice(0, 160), need: 'classify', allowed: ['presentation-free', 'presentation-game'], why: 'shader TIME (in a GDScript string) is engine time', scope: scopeOf(f) });
         if (strs[i].inside) continue;   // a line of a triple-quoted string is text, not code
-        const code = strip(l); if (!code.trim()) continue;
+        const code = callForm(strip(l)); if (!code.trim()) continue;   // one call form (R3-F1)
         for (const [rule, re, need, allowed, why] of GD_RULES) if (re.test(code)) out.push({ rule, where: `${f}:${fn.name}`, line: n, text: l.trim().slice(0, 160), need, allowed, why, scope: scopeOf(f) });
       }
     }

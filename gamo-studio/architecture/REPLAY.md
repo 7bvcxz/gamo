@@ -36,8 +36,14 @@ written atomically with a SHA-256 checksum (like a checkpoint):
 gameplay QA, D4: a recording of Corn's earned play held its 18,450 key holds and none of its 107 cards, and played back
 diverged at the first card). A command runs between ticks; it is recorded as the first entry of the next tick (seq 0, in
 the order the commands happened), with its name, arguments and side effect, and a playback calls it there through the
-adapter, before that tick's other inputs. A recorded command the game refuses at playback is counted
-(`replay_command_failures`) and fails the session's verdict. A command whose side effect is `fixture` (a save loaded, a
+adapter, before that tick's other inputs. The entry keeps whether the game took it (`done`; Step 28 round 2, D11: a card
+the wallet could not pay was recorded, refused again at playback, and the equal playback failed its verdict). A playback
+compares the outcome with the recording's: taken then and refused now (or answered with an error), or refused then and
+taken now, is counted (`replay_command_failures`) and fails the session's verdict; refused both times is the recording.
+A recording made before `done` was kept (Studio `f67043d7`..`96d46c24`) does not say, and a playback treats its commands as
+taken: a refusal recorded then fails now — re-record it. A command the game answers with an error is not recorded. When the
+scheduler takes the tick back (below), a command already applied stays applied once: it has no inverse event and is never
+queued again (D13: it used to abort the take-back and lose the tick's presses). A command whose side effect is `fixture` (a save loaded, a
 reset) reloads or rebuilds the scene: it is recorded and labelled (the replay is typed `fixture`; a replay typed normal
 that carries one is refused as a document), and `replay.play` refuses it with its name and tick — a reload is not a tick
 input; play from a checkpoint taken after it. Recorded inputs reach the runner in chunks under its line limit (1 MiB):
@@ -45,7 +51,8 @@ one line of 18,450 inputs was refused without an id, and the play timed out (D5)
 
 **The schedule, not the order of delivery** (review H1). The scheduler is deterministic: an input inside
 a hold waits for the tick that runs (actions and gestures alike, review H3), and an input of a tick the
-scheduler takes back (a focus-out at the same tick) is applied again. Playing the schedule re-creates
+scheduler takes back (a focus-out at the same tick) is applied again — except a game command, which stays applied once.
+Playing the schedule re-creates
 all of that; recording the re-applications instead put a `mark` after a focus-in it had come before.
 Inputs applied while the game holds (the focus-in that ends a focus hold) are part of the schedule.
 **Inputs pending at a checkpoint start** belong to the checkpoint (it restores them) and are not in the
@@ -95,7 +102,12 @@ different seed shows as a divergence at the first draw.
 
 `replay.play` starts a new isolated session (from tick 0, or by restoring the start checkpoint),
 queues the recorded inputs at their ticks in their recorded order, runs to the end (or `until_tick`)
-in step mode or at a speed, records its own hashes, inputs and events, and compares:
+in step mode or at a speed, records its own hashes, inputs and events, and compares. The start, the end, `until_tick` and
+a seek's tick are Studio's ticks, and a play or seek runs that many of them (Step 28 save QA round 3, D18: it ran until the
+game's own `tick` reached them, and after a load_save or reset re-based the game's clock a recording made from a checkpoint
+taken after it ran past its end, or not at all). A play cut where a recorded game command runs (`until_tick` the tick
+before the command's input) compares the events through the tick before: the command runs between ticks and its events
+carry the tick before its input (D19); `events_through` says which tick. It compares:
 
 - **equal** — every recorded tick hash matches (`state_equal`), the input and event logs match
   (`log_equal`), the build matches and the runs end at the same tick (review M5);

@@ -299,7 +299,8 @@ export function register(reg) {
       const rec = JSON.parse(fs.readFileSync(path.join(ctx.home ?? studioHome(), 'replays', inp.project, `${inp.name}.replay.json`), 'utf8')).body.ticks;
       const byTick = new Map(rec.map((t) => [Number(t.tick), t.hash]));
       for (let t = inp.from_tick; t <= inp.to_tick; t++) {
-        if (t > inp.from_tick) await p.request(sid, 'clock.advance', { until: { path: 'tick', op: '>=', value: t }, max_ticks: 2 }, { mutation: true, timeoutMs: 60000 });
+        // one of Studio's ticks a frame (D18: the game's `tick` is not Studio's after a load_save or reset re-based it)
+        if (t > inp.from_tick) await p.request(sid, 'clock.advance', { ticks: 1 }, { mutation: true, timeoutMs: 60000 });
         const c = await captureSet(ctx, sid, path.join('frames', `ticks-${inp.name}-${t}-${stamp()}`), { count: 1, withState: true, scenario: `replay ${inp.name} tick ${t}` });
         const f = c.frames[0]; artifacts.push(...c.artifacts); lastManifest = c.manifest.path;
         const recHash = byTick.get(Number(f.tick)) ?? null; const same = recHash ? String(f.state_hash).startsWith(recHash) : null; if (same === false) matches = false; if (same !== null) compared += 1;

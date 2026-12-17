@@ -10,7 +10,7 @@
 // Step 07 review H-1/H-2/L-3: the first version read only top-level functions of .gd files.
 import fs from 'node:fs';
 import path from 'node:path';
-import { WALL_READ, PROCESS_ALWAYS } from './timepatterns.mjs';
+import { WALL_READ, PROCESS_ALWAYS, callForm } from './timepatterns.mjs';
 import { readProject } from './godotproject.mjs';
 import { excludePredicate } from './sessioncopy.mjs';
 
@@ -190,7 +190,7 @@ export function efsLint(dir, { rate = 60, domainOf = null, holdSite = null, cloc
     for (const fn of functions(fs.readFileSync(path.join(dir, f), 'utf8'))) {
       for (const [n, l] of fn.lines) {
         if (/^\s*#/.test(l)) continue;
-        const c = l.replace(/#.*$/, '');
+        const c = callForm(l.replace(/#.*$/, ''));   // one call form (R3-F1)
         for (const [rule, re] of LINT) {
           if (!re.test(c)) continue;
           const site = `${f}:${fn.name}`; const d = domainOf ? domainOf(site) : null;

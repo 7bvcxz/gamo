@@ -160,14 +160,29 @@ test('T-CORN-AUDIT-FPS (Step 28 functional QA D8): a frame-rate read deciding a 
   assert.deepEqual(cd.map((c) => [c.where, c.domain]).sort(), [['scripts/Debug.gd:block', 'wall-operational'], ['scripts/Main.gd:snapshot', 'wall-operational']]);
 });
 
-test('T-CORN-SLOW-LABEL (Step 28 time QA D3, reopened in round 2): the slow capture\'s repeats are named as they happened', async () => {
+test('T-CORN-AUDIT-SPACING (Step 28 round 3: functional QA R3-F1, time QA D17): a time-relevant call is found however it is spaced or called — a space before the parenthesis, a method reference', () => {
+  // round 3's variant: Main's tick reads the physics frame counter with a space before the parenthesis; it passed both lints
+  // and session.start and replayed unequal at 1x and 20x, while the same line without the space was refused
+  for (const [read, line] of [['Engine.get_physics_frames () % 50 == 0', 'if'], ['Engine.get_process_frames () % 50 == 0', 'if'], ['Engine.get_frames_drawn () % 50 == 0', 'if'],
+    ['Engine.get_physics_frames.call() % 50 == 0', 'if'], ['OS.delay_msec (1)', 'do'],
+    // round 3's D17 (time QA): the frame-rate monitor through its Callable, by number
+    ['Performance.get_monitor.call(0) < 45', 'if'], ['Performance.get_monitor.callv([0]) < 45', 'if'], ['Performance.get_monitor.call(Performance.Monitor.TIME_FPS) < 45', 'if']]) {
+    const body = line === 'if' ? `\tif ${read} and sim.tick % 7 == 0: sim.money += 1\n` : `\tif sim.tick % 500 == 0: ${read}\n`;
+    const v = scratch({ game: (d) => edit(path.join(d, 'scripts', 'Main.gd'), '\tsim.step()\n', `\tsim.step()\n${body}`) });
+    const f = failing(v.report());
+    assert.ok(f.includes('T-CLK-LINT'), `${read}: the time lint refuses it (${JSON.stringify(f)})`);
+  }
+});
+
+test('T-CORN-SLOW-LABEL (Step 28 time QA D3, reopened in rounds 2 and 3): the slow capture\'s repeats are named as they happened', async () => {
   const { slowRepeats } = await import('../../tools/acceptance/repeats.mjs');
-  // time QA round 2's capture (corn-speed-28 E at 1/4x, 24 frames): repeated 7, fresh 18 — the first frame is the paused tick
-  // (a repeat and fresh), 3202 is drawn again, and five ticks are drawn twice while running
+  // time QA round 2's capture (corn-speed-28 E at 1/4x, 24 frames): repeated 7, fresh 18 — the first frame repeats a picture
+  // drawn before the capture began (a repeat and fresh; round 3: not the paused tick 3,196), 3202 is drawn again, and five
+  // ticks are drawn twice while running
   const ticks = ['3202', '3202', '3203', '3204', '3205', '3205', '3206', '3207', '3208', '3208', '3209', '3210', '3211', '3211', '3212', '3213', '3214', '3214', '3215', '3216', '3217', '3217', '3218', '3219'];
-  assert.match(slowRepeats({ repeated: 7, ticks }), /^7 reported as repeats: 1 the paused tick shown as the capture began, 1 the first tick drawn again, 5 ticks drawn twice while running/);
-  // a quiet capture: the paused tick only
-  assert.match(slowRepeats({ repeated: 1, ticks: ['10', '11', '12', '13'] }), /^1 reported as repeats: 1 the paused tick shown as the capture began, 0 the first tick drawn again, 0 ticks drawn twice/);
+  assert.match(slowRepeats({ repeated: 7, ticks }), /^7 reported as repeats: 1 the first frame \(its tick already drawn before the capture began\), 1 the first tick drawn again, 5 ticks drawn twice while running/);
+  // a quiet capture: the first frame only
+  assert.match(slowRepeats({ repeated: 1, ticks: ['10', '11', '12', '13'] }), /^1 reported as repeats: 1 the first frame \(its tick already drawn before the capture began\), 0 the first tick drawn again, 0 ticks drawn twice/);
   assert.equal(slowRepeats({}), '? repeats');
 });
 

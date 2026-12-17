@@ -974,3 +974,22 @@ both, and each later reviewer got a token per move. New in round 2, each with a 
   20x). The un-commit leaves a game command applied once and never queues it again (corn-clock-28 §8).
 - **The playback verdict at a speed** (Time QA's note): `replay.play` set the runner's clock without telling the gateway,
   so every playback kept at 10x or 20x was NOT-MEASURED; it records the mode as `time.set` does (T-RPL-VERDICT-MODE).
+
+**Round 3 (`9ef7ce41`): D11–D15 verified; Save QA failed it on D18 (major), older than round 3; fixed with the
+round's trivial findings.** Functional, Time, Gameplay, Regression and Performance QA passed (the full corn matrix equal in
+all 13 cells at 9.998x and 19.995x; Studio unit 344/344, integration 234/236 with two failures from the reviewer's own
+scratch setup, corn-clock-28 41/41, corn-ab-1x 19/19, corn-pilot-e2e 43/43; no measurable cost: about 1 µs per played game
+command). New, each with a check that fails without its fix (`step28/qa/fix-r3/`):
+- **D18 (major, Save QA; since Step 28 part 2).** `replay.play` and `replay.seek` ran until the game's own `tick` reached the
+  replay's end or the seek's tick, but a replay counts Studio's ticks: after a load_save or reset re-based the game's clock,
+  a recording made from a checkpoint taken after it (REPLAY.md's own advice) ran 1,000 ticks past its end, or not at all,
+  and a seek landed 1,000 ticks away. Both now run Studio's ticks, and so does `evidence` frame capture (corn-clock-28 §8:
+  a reset at 1,000 and a damaged load at 2,000).
+- **D16 (minor, Time QA).** The D13 check used an idempotent command, so a runner that took a command twice passed; it uses
+  the talent card, which a second tap forgets.
+- **D19 (trivial, Save QA).** A play cut at the tick before a recorded card reported a log difference (the card's events carry
+  the tick before its input); the events are compared through the tick before (`events_through`).
+- **D3 (trivial, reopened again), D17, R3-F1, R3-F2 = D20 = D21 (trivial).** The slow label's first frame is "already drawn
+  before the capture began", not the paused tick; the lints read each line in one call form (`callForm`: no space before a
+  parenthesis, `.call()`/`.callv([…])` as the call), so `Engine.get_physics_frames ()` and `Performance.get_monitor.callv([0])`
+  are found, every project's counts unchanged; REPLAY.md states `done`, the playback comparison and the un-commit.
