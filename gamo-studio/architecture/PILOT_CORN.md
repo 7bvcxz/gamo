@@ -920,3 +920,17 @@ is recorded and labelled and refused at playback (REPLAY.md). D5: the earned rec
 runner's 1 MiB and the playback timed out; recorded inputs now go in chunks. D6: the stepped walking frames at 4,211–4,222
 showed the player behind the seller's crate; the phase is now the walk to the gate (3,200–3,211). D7: §9.10 states that the
 route's cards cost no panel time (`step28/qa/fix-d1/`: `d4-old-code` 3/7, `d4-fixed` 7/7).
+
+**Functional QA: pass, with D8 (minor) and D9 (trivial), corrected.** The functional QA ran its own parity checks with inputs
+the author did not choose (a seeded random walk equal at 1x, 10x, 20x and max; 28 random cards on the later save equal at
+step, 1x, 10x and 20x), corn-earned-28 17/17, corn-clock-28 29/29, corn-pilot-e2e 43/43, corn-ab-1x 19/19, a 0.1.12/0.1.13
+A/B equal at 16 checkpoints, and broken variants caught (the seam left on, a wall read in the tick, a frame counter). D8: a
+rule that read the engine's frame rate passed both lints and diverged at 20x; a frame-rate read is now a wall read
+(TIME_DOMAINS §5), and Corn's two diagnostic reads of its process time are declared. D9 is D6.
+
+**Release QA: pass.** The 0.1.13 pack differs from 0.1.12 only in the version and the three scripts that carry the seam;
+nothing private or from Studio ships; a local export of the commit passes the game's own smoke (39/39), tutorial (21/21) and
+farm (12/12) browser tests; a 0.1.12 save made by play loads exactly. The public URL still serves 0.1.12: 0.1.13 is not
+deployed (no deployment in this run), so the live check of 0.1.13 waits for a deploy. Outside Step 28: Corn's developer
+bridge (`DEV_BRIDGE`) is on, as it has been since Step 03 and in the public 0.1.12; Studio's build check refuses a build with
+it, so shipping Corn through Studio's release gate needs the owner's decision on it.

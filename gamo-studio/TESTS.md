@@ -810,6 +810,7 @@ The review: `~/Workspace/gamo-studio-review/step28p2/REVIEW.md` (P1–P11). Each
 | unit corn27 T-CORN-ROUTING, front2325 T-FRONT-GAME-COMMANDS (updated) | a game command reaches the runner with its side effect (the class a replay records) | the wire arguments change |
 | acceptance corn-earned-28 G playback (gameplay QA D4, D5) | the stepped earned recording holds every card as a game input at the tick after its call, and `replay.play` plays its 18,000+ inputs back from a fresh session equal | a card missing from the recording, or the inputs refused as one line |
 | acceptance corn-speed-28 E and corn-matrix r-visual walking (gameplay QA D6) | the stepped walking phase is 3,200–3,211, the walk to the gate with both keys held (moving every tick, 1.74 tiles): the player is seen walking | (the phase at 4,211–4,222 passed the movement checks with the player behind the seller's crate) |
+| unit corn28 T-CORN-AUDIT-FPS (functional QA D8) | a frame-rate read deciding a rule in Corn's tick (`Engine.get_frames_per_second()`, `Performance.get_monitor` of `TIME_FPS`, `TIME_PROCESS`, or 0 by number) is a wall read: not eligible for engine-fixed-step; a node-count monitor is not time; Corn's two diagnostic `TIME_PROCESS` reads are declared wall-operational | the old `WALL_READ` (the QA's variant passed both lints and diverged at 20x) |
 
 ## Not yet built
 Step 28's independent QA (the Step 20 team gate) — under way (team run `team-20261217t040005-e026d7`). See `architecture/ROADMAP.md`.
