@@ -22,7 +22,10 @@
 //    save recovers the same game in both. Before the fix the rewound session kept the abandoned run's .bak and the
 //    restored one had none: they recovered different games. And load_save states the clock the game's own loader reaches
 //    (the .bak's tick when the game recovers it, 0 when it refuses both), so a damaged-save session's verdict passes.
-// Usage: GAMO_STUDIO_TEST_TMP=<dir> node gamo-studio/tools/acceptance/corn-clock-28.mjs <out dir> [--only 1,2,3,4,5,6,7]
+// 8. The Step 28 gameplay QA's D4: a replay records the game's own commands (a card bought through
+//    game.quadrillion-corn.buy_upgrade) as inputs at their tick, and plays back as recorded at step and at 10x; a recording
+//    with a game fixture command (a reset) is typed fixture, and its playback is refused with the reason.
+// Usage: GAMO_STUDIO_TEST_TMP=<dir> node gamo-studio/tools/acceptance/corn-clock-28.mjs <out dir> [--only 1,2,3,4,5,6,7,8]
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -203,6 +206,41 @@ function section7() {
     && rec.rewound.verdict === 'PASS' && rec.restored.verdict === 'PASS' && rec.rewound.clock?.hidden === 0 && rec.restored.clock?.hidden === 0, rec);
   cli('session.stop', { session: sidA }); cli('session.stop', { session: sidC });
 }
+function section8() {
+  const r = results.replay_commands = {};
+  const route = JSON.parse(fs.readFileSync(path.join(STUDIO, 'adapters', GAME, 'scenarios', 'natural-route.json'), 'utf8'));
+  const ins = route.inputs.map((i) => ({ action: i.action, kind: 'hold', hold_ticks: i.hold_ticks, tick: String(i.tick) }));
+  const s = cli('session.start', { project: GAME, runtime: 'native-headless', mode: 'step', include_dirty: false }); const sid = s.result?.session; started.push(sid);
+  if (!s.ok) { check('a step session starts (8)', false, s.error); return; }
+  for (let i = 0; i < ins.length; i += 200) cli('input.batch', { session: sid, inputs: ins.slice(i, i + 200) });
+  const rs = cli('replay.record.start', { session: sid, name: 'd4-card', every: 1, overwrite: true });
+  cli('time.advance', { session: sid, ticks: 4198 });   // the first sale is at 4,197: $10 in the wallet
+  const buy = cli(`game.${GAME}.buy_upgrade`, { session: sid, index: 6 });
+  cli('time.advance', { session: sid, ticks: 102 });
+  const stop = cli('replay.record.stop', { session: sid, overwrite: true }); cli('session.stop', { session: sid });
+  const file = path.join(home, 'replays', GAME, 'd4-card.replay.json'); const doc = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null;
+  const games = doc ? doc.body.inputs.filter((e) => e.kind === 'game') : [];
+  r.recorded = { start: rs.ok, buy: buy.result ?? buy.error, stop: stop.result ?? stop.error, type: doc?.type, input_levels: doc?.header.input_levels, game_inputs: games };
+  check('D4: a card bought through the game\'s command is recorded as an input at the next tick (4,199), before that tick\'s keys; the recording is normal, its levels action and game', buy.result?.done === true && games.length === 1 && games[0].name === 'buy_upgrade' && Number(games[0].tick) === 4199
+    && Number(games[0].args?.index) === 6 && doc.type === 'normal' && JSON.stringify(doc.header.input_levels) === JSON.stringify(['action', 'game']) && doc.body.inputs.findIndex((e) => Number(e.tick) === 4199) === doc.body.inputs.indexOf(games[0]), r.recorded);
+  for (const [k, sp] of [['step', null], ['10x', '10']]) {
+    const pl = cli('replay.play', { project: GAME, name: 'd4-card', ...(sp ? { mode: 'engine-fixed-step', speed: sp } : { mode: 'step' }) });
+    r[k] = pl.ok ? { equal: pl.result.equal, compared: pl.result.compared, first_divergence: pl.result.first_divergence, first_input_difference: pl.result.first_input_difference, first_event_difference: pl.result.first_event_difference } : pl.error;
+    const v = pl.result?.session ? cli('session.verdict', { session: pl.result.session }) : null; if (pl.result?.session) cli('session.stop', { session: pl.result.session });
+    check(`D4: the recording plays back from a fresh session as recorded at ${k} — the card taken at 4,199 again, every tick's hash, every input and event equal`, pl.ok && pl.result.equal === true && pl.result.compared === 4300, r[k]);
+  }
+  // a game fixture command in a recording: recorded, typed fixture, refused at playback with the reason
+  const f = cli('session.start', { project: GAME, runtime: 'native-headless', mode: 'step', include_dirty: false }); const fid = f.result?.session; started.push(fid);
+  if (!f.ok) { check('a step session starts (8, fixture)', false, f.error); return; }
+  cli('replay.record.start', { session: fid, name: 'd4-reset', every: 1, overwrite: true }); cli('time.advance', { session: fid, ticks: 50 });
+  const rr = cli(`game.${GAME}.reset`, { session: fid }, ['fixture']); cli('time.advance', { session: fid, ticks: 20 });
+  const fstop = cli('replay.record.stop', { session: fid, overwrite: true }); cli('session.stop', { session: fid });
+  const fdoc = JSON.parse(fs.readFileSync(path.join(home, 'replays', GAME, 'd4-reset.replay.json'), 'utf8'));
+  const fp = cli('replay.play', { project: GAME, name: 'd4-reset', mode: 'step' }, ['fixture']);
+  r.fixture = { reset: rr.ok, stop: fstop.result ?? fstop.error, type: fdoc.type, game_inputs: fdoc.body.inputs.filter((e) => e.kind === 'game'), play: fp.ok ? fp.result : fp.error };
+  check('D4: a recording with a game fixture command (a reset at 51) is typed fixture, the command labelled; its playback is refused with the reason (a reload is not a tick input)', rr.ok && fdoc.type === 'fixture'
+    && r.fixture.game_inputs.length === 1 && r.fixture.game_inputs[0].side_effect === 'fixture' && !fp.ok && fp.error?.code === 'E_UNSUPPORTED' && /reset at tick 51/.test(fp.error?.message ?? ''), r.fixture);
+}
 function section6() {
   const run = (name, gestures) => {
     const s = cli('session.start', { project: GAME, runtime: 'native-headless', mode: 'step', include_dirty: false }); const sid = s.result?.session; started.push(sid);
@@ -285,6 +323,7 @@ try {
   if (part(5)) section5();
   if (part(6)) section6();
   if (part(7)) section7();
+  if (part(8)) section8();
   check('the player\'s real Corn folders: unchanged (files and folder mtimes)', JSON.stringify(REAL.map(treeHash)) === JSON.stringify(real0));
 } catch (e) { check(`the run did not crash: ${e.message}`, false, String(e.stack).slice(0, 800)); }
 finally {

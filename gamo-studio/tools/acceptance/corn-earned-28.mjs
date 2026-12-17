@@ -158,6 +158,16 @@ try {
     results.earned = G;
     const base = G.step;
     if (base && part('G')) {
+      // the gameplay QA's D4 and D5: the stepped recording holds the cards as game inputs (each at its tick, before that tick's
+      // keys) and plays back from a fresh session as recorded: its 18,000 and more inputs scheduled in chunks the runner takes
+      const recFile = path.join(home, 'replays', GAME, 'earned-step.replay.json');
+      const recDoc = fs.existsSync(recFile) ? JSON.parse(fs.readFileSync(recFile, 'utf8')) : null;
+      const gameIns = recDoc ? recDoc.body.inputs.filter((e) => e.kind === 'game') : [];
+      const pl = cli('replay.play', { project: GAME, name: 'earned-step', mode: 'step' });
+      G.playback = { inputs: recDoc?.body.inputs.length ?? null, game_inputs: gameIns.length, input_levels: recDoc?.header.input_levels ?? null, type: recDoc?.type ?? null,
+        play: pl.ok ? { equal: pl.result.equal, compared: pl.result.compared, first_divergence: pl.result.first_divergence, first_input_difference: pl.result.first_input_difference, first_event_difference: pl.result.first_event_difference } : pl.error };
+      check(`G. the stepped recording holds every card as a game input (${gameIns.length}/${earnedCmds.length}, input levels ${(recDoc?.header.input_levels ?? []).join(', ')}) and replay.play plays it back from a fresh session as recorded (${pl.result?.compared ?? '?'} ticks, ${recDoc?.body.inputs.length ?? '?'} inputs)`,
+        gameIns.length === earnedCmds.length && gameIns.every((e, i) => e.name === earnedCmds[i].name && Number(e.tick) === earnedCmds[i].tick + 1) && recDoc.type === 'normal' && (recDoc.header.input_levels ?? []).includes('game') && pl.ok && pl.result.equal === true, G.playback);
       for (const label of SPEEDS.filter((l) => l !== 'step')) {
         const x = G[label]; if (!x) continue;
         const cmp = cli('replay.compare', { project: GAME, a: 'earned-step', b: `earned-${label}` }).result ?? null;
