@@ -368,8 +368,10 @@ try {
     if (s2.ok) {
       const sid = s2.result.session; routeIn(sid); advanceTo(sid, 3196);
       cli('time.set', { session: sid, mode: 'engine-fixed-step', speed: '1/4' }); cli('time.resume', { session: sid });
-      // 14 frames: the first frame drawn after the resume can show the paused tick again (reported as a repeat, never evidence)
-      const fr = cli('capture.frames', { session: sid, count: 14, with_state: true }); cli('time.pause', { session: sid });
+      // the first frame drawn after the resume can show the paused tick again, and a host that draws faster than 7.5 ticks a
+      // second draws some ticks twice (reported as repeats, never evidence). 14 frames gave 13 fresh ticks under load and 10 on
+      // a quiet host (part 3's final run: 4 ticks drawn twice); 24 leave room for twelve fresh ticks at up to 2 frames a tick
+      const fr = cli('capture.frames', { session: sid, count: 24, with_state: true }); cli('time.pause', { session: sid });
       const fresh = fr.ok ? fr.result.frames.filter((f) => !f.failed && f.first_capture_of_tick).map((f) => Number(f.tick)) : [];
       E.slow = fr.ok ? { consecutive: fr.result.consecutive, ticks_consecutive: fr.result.ticks_consecutive, distinct_ticks: fr.result.distinct_ticks, fresh: fr.result.fresh_frames, repeated: fr.result.repeated_frames, ticks: fr.result.frames.map((f) => f.tick), fresh_ticks: fresh, presentation: fr.result.presentation } : fr.error;
       if (fr.ok) for (const f of fr.result.frames) { if (f.path) try { copyShot(sid, f.path, `slow-quarter-${String(f.tick).padStart(5, '0')}.png`); } catch {} }
