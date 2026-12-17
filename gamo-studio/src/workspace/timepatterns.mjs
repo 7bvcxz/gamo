@@ -3,8 +3,10 @@
 // A frame rate (Engine.get_frames_per_second, the Performance time monitors: TIME_FPS, TIME_PROCESS, TIME_PHYSICS_PROCESS,
 // TIME_NAVIGATION_PROCESS, 0–3 by number) is frames or seconds per WALL second: it changes with Studio's speed and the host
 // as a clock read does, so it is one (Step 28 functional QA D8: a rule that read the frame rate passed both lints and
-// diverged at 20x)
-export const WALL_READ = /Time\.get_ticks_(msec|usec)|Time\.get_unix_time_from_system|Time\.get_(datetime|date|time)_[a-z_]*from_system|OS\.get_ticks_(msec|usec)|OS\.get_unix_time|OS\.get_system_time|Engine\.get_frames_per_second\(|Performance\.get_monitor\(\s*(Performance\.TIME_(FPS|PROCESS|PHYSICS_PROCESS|NAVIGATION_PROCESS)|[0-3]\s*\))|Performance\.TIME_(FPS|PROCESS|PHYSICS_PROCESS|NAVIGATION_PROCESS)\b/;
+// diverged at 20x). Round 2's D12: the monitor named through its enum (Performance.Monitor.TIME_FPS), a space before the
+// parenthesis and a method reference (Engine.get_frames_per_second.call()) are the same reads; an alias of the singleton
+// (var e = Engine) is not seen (CLOCK_CONTRACT §6, what the lint cannot see)
+export const WALL_READ = /Time\.get_ticks_(msec|usec)|Time\.get_unix_time_from_system|Time\.get_(datetime|date|time)_[a-z_]*from_system|OS\.get_ticks_(msec|usec)|OS\.get_unix_time|OS\.get_system_time|Engine\.get_frames_per_second\b|Performance\.get_monitor\s*\(\s*(Performance\.(Monitor\.)?TIME_(FPS|PROCESS|PHYSICS_PROCESS|NAVIGATION_PROCESS)|[0-3]\s*\))|Performance\.(Monitor\.)?TIME_(FPS|PROCESS|PHYSICS_PROCESS|NAVIGATION_PROCESS)\b/;
 export const PROCESS_ALWAYS = /PROCESS_MODE_ALWAYS|PROCESS_MODE_WHEN_PAUSED|process_mode\s*=\s*[23]\b|set_process_mode\(\s*[23]\s*\)|\.?set\(\s*["&]*"process_mode"\s*,\s*[23]\b/;
 export const TIME_SCALE_WRITE = /\.time_scale\s*[-+*/]?=(?!=)|Engine\.set_time_scale\(|\.set\(\s*["&]*time_scale"/;
 export const FRAME_COUNTER = /Engine\.get_(physics|process)_frames\(|Engine\.get_frames_drawn\(|get_tree\(\)\.get_frame\(/;

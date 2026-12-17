@@ -34,6 +34,7 @@ import { fileURLToPath } from 'node:url';
 import { decodePng } from '../../src/core/png.mjs';
 import { procStats } from '../../src/core/timescale.mjs';
 import { removeTree } from './scratch.mjs';
+import { slowRepeats } from './repeats.mjs';
 
 const STUDIO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'); const REPO = path.dirname(STUDIO);
 const out = path.resolve(process.argv[2] ?? fs.mkdtempSync(path.join(os.tmpdir(), 'gs-corn-speed-'))); fs.mkdirSync(out, { recursive: true });
@@ -375,10 +376,7 @@ try {
       const fr = cli('capture.frames', { session: sid, count: 24, with_state: true }); cli('time.pause', { session: sid });
       const fresh = fr.ok ? fr.result.frames.filter((f) => !f.failed && f.first_capture_of_tick).map((f) => Number(f.tick)) : [];
       E.slow = fr.ok ? { consecutive: fr.result.consecutive, ticks_consecutive: fr.result.ticks_consecutive, distinct_ticks: fr.result.distinct_ticks, fresh: fr.result.fresh_frames, repeated: fr.result.repeated_frames, ticks: fr.result.frames.map((f) => f.tick), fresh_ticks: fresh, presentation: fr.result.presentation } : fr.error;
-      // the repeats as they happened (Step 28 time QA D3: the label said all were of the paused tick at the start; most were
-      // ticks drawn twice mid-run): the frames that show the first frame's tick again, and the rest
-      const slowRepeats = (x) => { if (!x?.ticks) return '? repeats'; const t = x.ticks.map(Number); const lead = t.findIndex((v) => v !== t[0]); const atStart = (lead < 0 ? t.length : lead) - 1;
-        return `${x.repeated} drawn again: ${atStart} of the first tick, ${x.repeated - atStart} while running (the host drew faster than the game ticked)`; };
+      // the repeats as they happened (Step 28 time QA D3 and its round-2 reopen): repeats.mjs names each kind from the frames
       if (fr.ok) for (const f of fr.result.frames) { if (f.path) try { copyShot(sid, f.path, `slow-quarter-${String(f.tick).padStart(5, '0')}.png`); } catch {} }
       check(`E. slow (1/4x, running): frames captured as they ran, one picture per tick — ${fresh.length} fresh consecutive ticks ${fresh[0]}–${fresh.at(-1)} (${slowRepeats(E.slow)}, reported, never evidence) — the walk to the gate with the key`, fr.ok && fr.result.consecutive && fresh.length >= 12 && fresh.every((t, i) => i === 0 || t === fresh[i - 1] + 1), E.slow);
       stop(sid);

@@ -126,7 +126,7 @@ reads or drives time and checks it against the adapter manifest:
 
 | Rule | Finds | Needs |
 |---|---|---|
-| `wall_read` | `Time.get_ticks_*`, `Time.get_unix_time_from_system`, `Time.get_*_from_system`, `OS.get_ticks_*`; and frame rates, which are per wall second: `Engine.get_frames_per_second()`, `Performance.get_monitor(Performance.TIME_FPS / TIME_PROCESS / TIME_PHYSICS_PROCESS / TIME_NAVIGATION_PROCESS)` (or 0–3 by number) — Step 28 functional QA D8: a rule reading the frame rate passed both lints and diverged at 20x | a wall or presentation-free domain |
+| `wall_read` | `Time.get_ticks_*`, `Time.get_unix_time_from_system`, `Time.get_*_from_system`, `OS.get_ticks_*`; and frame rates, which are per wall second: `Engine.get_frames_per_second()`, `Performance.get_monitor(Performance.TIME_FPS / TIME_PROCESS / TIME_PHYSICS_PROCESS / TIME_NAVIGATION_PROCESS)` (or 0–3 by number; also spelled through the enum, `Performance.Monitor.TIME_FPS`, with a space before the parenthesis, or as a method reference `.call()` — round-2 D12) — Step 28 functional QA D8: a rule reading the frame rate passed both lints and diverged at 20x | a wall or presentation-free domain |
 | `time_scale_write` | `….time_scale =` (also through an alias of `Engine`), `Engine.set_time_scale(`, `set("time_scale", …)` | forbidden (exception only) |
 | `frame_counter` | `Engine.get_physics_frames()`, `get_process_frames()`, `get_frames_drawn()`, `get_tree().get_frame()` (they keep counting while Studio pauses game time) | a presentation or wall domain |
 | `engine_rate_write` | writes to `Engine.physics_ticks_per_second`, `max_physics_steps_per_frame`, `max_fps` | forbidden (exception only) |

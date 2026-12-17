@@ -143,7 +143,11 @@ test('T-CORN-AUDIT: a planted frame-loop function or time site outside the manif
 test('T-CORN-AUDIT-FPS (Step 28 functional QA D8): a frame-rate read deciding a rule is a wall read — both lints refuse it; Corn\'s own diagnostic reads are declared wall-operational', () => {
   // the QA's variant: Main's tick stops the player every 50th tick when the engine draws fewer than 45 frames a second. It
   // passed adapter.conformance (T-EFS-LINT and T-CLK-LINT) and diverged at 20x, where the frame rate is not 1x's
-  for (const read of ['Engine.get_frames_per_second() < 45', 'Performance.get_monitor(Performance.TIME_FPS) < 45', 'Performance.get_monitor(Performance.TIME_PROCESS) > 0.02', 'Performance.get_monitor(0) < 45']) {
+  // round 2's D12: the monitor named through its enum (Performance.Monitor.TIME_FPS, valid in Godot 4.7) passed both lints and
+  // diverged at 20x; so did a space before the parenthesis and a method reference (Engine.get_frames_per_second.call())
+  for (const read of ['Engine.get_frames_per_second() < 45', 'Performance.get_monitor(Performance.TIME_FPS) < 45', 'Performance.get_monitor(Performance.TIME_PROCESS) > 0.02', 'Performance.get_monitor(0) < 45',
+    'Performance.get_monitor(Performance.Monitor.TIME_FPS) < 45', 'Performance.get_monitor (Performance.Monitor.TIME_PROCESS) > 0.02', 'Performance.get_monitor (1) > 0.02',
+    'Engine.get_frames_per_second () < 45', 'Engine.get_frames_per_second.call() < 45']) {
     const v = scratch({ game: (d) => edit(path.join(d, 'scripts', 'Main.gd'), '\tsim.step()\n', `\tsim.step()\n\tif ${read} and sim.tick % 50 == 0: sim.money += 1\n`) });
     const f = failing(v.report());
     assert.ok(f.includes('T-EFS-LINT'), `${read}: not eligible for engine-fixed-step (${JSON.stringify(f)})`);
@@ -154,6 +158,17 @@ test('T-CORN-AUDIT-FPS (Step 28 functional QA D8): a frame-rate read deciding a 
   // Corn reads its process time in two diagnostic dumps: declared, and only those
   const cd = manifest().clock_domains.filter((c) => ['scripts/Debug.gd:block', 'scripts/Main.gd:snapshot'].includes(c.where));
   assert.deepEqual(cd.map((c) => [c.where, c.domain]).sort(), [['scripts/Debug.gd:block', 'wall-operational'], ['scripts/Main.gd:snapshot', 'wall-operational']]);
+});
+
+test('T-CORN-SLOW-LABEL (Step 28 time QA D3, reopened in round 2): the slow capture\'s repeats are named as they happened', async () => {
+  const { slowRepeats } = await import('../../tools/acceptance/repeats.mjs');
+  // time QA round 2's capture (corn-speed-28 E at 1/4x, 24 frames): repeated 7, fresh 18 — the first frame is the paused tick
+  // (a repeat and fresh), 3202 is drawn again, and five ticks are drawn twice while running
+  const ticks = ['3202', '3202', '3203', '3204', '3205', '3205', '3206', '3207', '3208', '3208', '3209', '3210', '3211', '3211', '3212', '3213', '3214', '3214', '3215', '3216', '3217', '3217', '3218', '3219'];
+  assert.match(slowRepeats({ repeated: 7, ticks }), /^7 reported as repeats: 1 the paused tick shown as the capture began, 1 the first tick drawn again, 5 ticks drawn twice while running/);
+  // a quiet capture: the paused tick only
+  assert.match(slowRepeats({ repeated: 1, ticks: ['10', '11', '12', '13'] }), /^1 reported as repeats: 1 the paused tick shown as the capture began, 0 the first tick drawn again, 0 ticks drawn twice/);
+  assert.equal(slowRepeats({}), '? repeats');
 });
 
 test('T-CORN-MANIFEST-28: the manifest contract takes file:Class.function and the clock seam; Corn offers Studio\'s clocks', () => {

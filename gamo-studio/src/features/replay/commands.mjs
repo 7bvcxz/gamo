@@ -223,7 +223,9 @@ export function register(reg) {
       const prof = { compare: doc.header.compare ?? 'exact', tolerance: doc.header.tolerance ?? null };
       await port.request(sid, 'replay.rec.start', { every: doc.body.every ?? 1, tolerance_paths: Object.keys(prof.tolerance?.fields ?? {}), skip_pending: !doc.header.start.fresh }, { mutation: true });
       await scheduleInputs(port, sid, doc.body.inputs);
-      if (inp.mode === 'engine-fixed-step' || inp.speed) await port.request(sid, 'clock.set', { mode: 'engine-fixed-step', speed: inp.speed ?? '1' }, { mutation: true, control: true });
+      // the gateway records the mode it set, as time.set does (Step 28 time QA round 2: a playback at 10x or 20x kept with
+      // keep_session was NOT-MEASURED — "the runner runs engine-fixed-step while the gateway recorded step")
+      if (inp.mode === 'engine-fixed-step' || inp.speed) { await port.request(sid, 'clock.set', { mode: 'engine-fixed-step', speed: inp.speed ?? '1' }, { mutation: true, control: true }); port.setMode?.(sid, 'engine-fixed-step'); }
       const end = inp.until_tick ?? Number(doc.body.end_tick);
       const a = await port.request(sid, 'clock.advance', { until: { path: 'tick', op: '>=', value: end }, max_ticks: Math.max(1, end - Number(doc.body.start_tick)) + 10 }, { mutation: true, timeoutMs: 590000 });
       const adv = a.result ?? a;
@@ -264,7 +266,7 @@ export function register(reg) {
     } else if (rewound) {
       // a replay from a checkpoint rewinds by restoring that checkpoint in place, checked whole (particles restart:
       // SNAPSHOTS §7); the inputs pending at the start come back with it, the recorded ones are scheduled after (review B1)
-      await port.request(sid, 'clock.set', { mode: 'step' }, { mutation: true, control: true });
+      await port.request(sid, 'clock.set', { mode: 'step' }, { mutation: true, control: true }); port.setMode?.(sid, 'step');
       const { failure } = await port.exclusive(sid, (send) => applyCheckpoint(send, port.manifest(sid), port.runDir(sid), snapshotBody(p.t0), p.t0.state_hash), { signal: ctx.signal, critical: ctx.critical });
       if (failure) throw new StudioError('E_CHECK_FAILED', `the replay start did not restore exactly: ${failure.message}`);
       await scheduleInputs(port, sid, p.doc.body.inputs.filter((e) => Number(e.tick) > Number(p.t0.tick)));

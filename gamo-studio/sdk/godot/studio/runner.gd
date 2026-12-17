@@ -100,7 +100,7 @@ var _rebase_wrong := 0               # declared re-bases whose game clock was no
 var _realtime_mismatches := 0        # mismatches counted while the game's own driver ran: never clock evidence (§10.5, part-1 review F5)
 var _rt_mismatch_base := 0           # _mismatches when the current realtime segment began
 var _pres_binding := "exact"         # the adapter's declared presentation binding (capabilities): tolerance is reported (part-1 review F7)
-var _replay_command_failures := 0     # recorded game commands a playback called and the game refused (Step 28 gameplay QA D4)
+var _replay_command_failures := 0     # recorded game commands whose playback outcome differs from the recording's (Step 28 gameplay QA D4, round-2 D11)
 var _wall_guarded := 0               # pointer gestures delivered under Studio's clock into game input the game decides by wall time
 var _wall_guarded_last: Dictionary = {}
 var _wall_guarded_seqs: Dictionary = {}   # counted once per input (an un-commit re-applies it)
@@ -1036,6 +1036,12 @@ func _uncommit() -> void:
 		paused = true                    # the inverse events must reach no game handler (Step 07 delta N-1)
 	for k in range(_last_applied.size() - 1, -1, -1):
 		var e: Dictionary = _last_applied[k]
+		if String(e["kind"]) == "game":
+			# a recorded game command (D4) has taken effect through the adapter before the tick: there is no inverse event,
+			# and applying it again would take it twice. It stays applied, before the tick that really runs, as when it was
+			# recorded (between ticks). Round-2 D13: it fell through to the action branch, a script error aborted the
+			# un-commit after the tick's later presses were inverted and before they were queued again: they were lost
+			continue
 		if String(e["kind"]) == "key":
 			Input.parse_input_event(_gesture_event(e, not bool(e["pressed"])))   # paused: the input map takes it, no game handler (N-1)
 			continue
@@ -1058,7 +1064,8 @@ func _uncommit() -> void:
 		Input.parse_input_event(inv)
 	Input.flush_buffered_events()
 	for e in _last_applied:
-		_inputs.append(e)
+		if String(e["kind"]) != "game":   # taken once (D13): never queued again
+			_inputs.append(e)
 	_inputs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["tick"]) < int(b["tick"]) or (int(a["tick"]) == int(b["tick"]) and int(a["seq"]) < int(b["seq"])))
 	_applied_through = mini(_applied_through, _executed)
 	_last_applied = []
@@ -1404,11 +1411,15 @@ func _apply_inputs(tick: int, held := false) -> void:
 				_env_frames_left = int(e.get("frames", 0))
 			"game":
 				# a recorded game command (Step 28 gameplay QA D4) at its tick, before the tick's other inputs, through the
-				# adapter as game.command ran it; a refusal now that the recording took is a divergence, counted and reported
+				# adapter as game.command ran it. Its outcome is compared with the recording's (round-2 D11): taken then and
+				# refused now, or the other way, is a divergence, counted and reported; refused both times is the recording.
+				# A recording made before `done` was kept took every command it recorded (a refusal was not told apart)
 				var gc: Variant = _adapter.command(String(e.get("name", "")), e.get("args", {}) as Dictionary)
-				if gc is Dictionary and ((gc as Dictionary).has("error") or (gc as Dictionary).get("done", true) == false):
+				var want: bool = bool(e.get("done", true))
+				var got: bool = not (gc is Dictionary and ((gc as Dictionary).has("error") or (gc as Dictionary).get("done", true) == false))
+				if (gc is Dictionary and (gc as Dictionary).has("error")) or got != want:
 					_replay_command_failures += 1
-					_event("replay_command_failed", {"tick": tick, "name": String(e.get("name", "")), "answer": gc})
+					_event("replay_command_failed", {"tick": tick, "name": String(e.get("name", "")), "recorded_done": want, "answer": gc})
 				if not held:
 					_last_applied.append(e)
 		if not _rec.is_empty() and String(_rec["stopped"]) == "":
@@ -2229,8 +2240,11 @@ func _request(m: Dictionary) -> void:
 					# between ticks, before the next tick's inputs: it is that tick's first entry (seq 0), and a playback calls it
 					# there through the adapter. A fixture command (a save loaded, a reset) reloads the scene: it is recorded,
 					# labelled, and refused at playback (a reload is not a tick input)
+					# The entry keeps whether the game took it (`done`, round-2 D11): a card the wallet could not pay is refused
+					# then and is refused again at playback, which is the recording, not a divergence
 					var se := String(args.get("side_effect", "input"))
-					(_rec["inputs"] as Array).append({"tick": _executed + 1, "applied_tick": _executed + 1, "seq": 0, "kind": "game", "name": String(args.get("name", "")), "args": args.get("args", {}), "side_effect": se})
+					var taken: bool = not (gr is Dictionary and (gr as Dictionary).get("done", true) == false)
+					(_rec["inputs"] as Array).append({"tick": _executed + 1, "applied_tick": _executed + 1, "seq": 0, "kind": "game", "name": String(args.get("name", "")), "args": args.get("args", {}), "side_effect": se, "done": taken})
 					if se == "fixture":
 						_rec["fixture"] = true
 				_ok(id, gr if gr is Dictionary else {"value": gr})

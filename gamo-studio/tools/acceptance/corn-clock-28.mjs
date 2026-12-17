@@ -25,6 +25,11 @@
 // 8. The Step 28 gameplay QA's D4: a replay records the game's own commands (a card bought through
 //    game.quadrillion-corn.buy_upgrade) as inputs at their tick, and plays back as recorded at step and at 10x; a recording
 //    with a game fixture command (a reset) is typed fixture, and its playback is refused with the reason.
+//    Round 2's D11: a command the game refused while recording (a card with $0) is recorded with `done: false` and plays
+//    back refused again with a passing verdict; a recording that says it took a command the playback refuses fails
+//    (replay_command_failures 1, verdict FAIL). Every playback's verdict is read (keep_session).
+//    Round 2's D13: a recorded game command and an environment (focus) input at the same tick play back equal at step and
+//    10x (the un-commit the focus interval causes keeps the command applied once and re-queues the tick's presses).
 // Usage: GAMO_STUDIO_TEST_TMP=<dir> node gamo-studio/tools/acceptance/corn-clock-28.mjs <out dir> [--only 1,2,3,4,5,6,7,8]
 import fs from 'node:fs';
 import os from 'node:os';
@@ -32,6 +37,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { makeReplay, writeReplay } from '../../src/core/replays.mjs';
 
 const STUDIO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'); const REPO = path.dirname(STUDIO);
 const out = path.resolve(process.argv[2] ?? fs.mkdtempSync(path.join(os.tmpdir(), 'gs-corn-clock-'))); fs.mkdirSync(out, { recursive: true });
@@ -224,11 +230,65 @@ function section8() {
   check('D4: a card bought through the game\'s command is recorded as an input at the next tick (4,199), before that tick\'s keys; the recording is normal, its levels action and game', buy.result?.done === true && games.length === 1 && games[0].name === 'buy_upgrade' && Number(games[0].tick) === 4199
     && Number(games[0].args?.index) === 6 && doc.type === 'normal' && JSON.stringify(doc.header.input_levels) === JSON.stringify(['action', 'game']) && doc.body.inputs.findIndex((e) => Number(e.tick) === 4199) === doc.body.inputs.indexOf(games[0]), r.recorded);
   for (const [k, sp] of [['step', null], ['10x', '10']]) {
-    const pl = cli('replay.play', { project: GAME, name: 'd4-card', ...(sp ? { mode: 'engine-fixed-step', speed: sp } : { mode: 'step' }) });
+    const pl = cli('replay.play', { project: GAME, name: 'd4-card', keep_session: true, ...(sp ? { mode: 'engine-fixed-step', speed: sp } : { mode: 'step' }) });
     r[k] = pl.ok ? { equal: pl.result.equal, compared: pl.result.compared, first_divergence: pl.result.first_divergence, first_input_difference: pl.result.first_input_difference, first_event_difference: pl.result.first_event_difference } : pl.error;
-    const v = pl.result?.session ? cli('session.verdict', { session: pl.result.session }) : null; if (pl.result?.session) cli('session.stop', { session: pl.result.session });
-    check(`D4: the recording plays back from a fresh session as recorded at ${k} — the card taken at 4,199 again, every tick's hash, every input and event equal`, pl.ok && pl.result.equal === true && pl.result.compared === 4300, r[k]);
+    const psid = pl.result?.session ?? null; if (psid) started.push(psid);
+    const v = psid ? cli('session.verdict', { session: psid }) : null; const pts = psid ? ts(psid) : null; if (psid) cli('session.stop', { session: psid });
+    if (pl.ok) Object.assign(r[k], { session: psid, verdict: v?.ok ? v.result.verdict : v?.error ?? null, reasons: v?.result?.reasons ?? null, replay_command_failures: pts?.replay_command_failures ?? null });
+    check(`D4: the recording plays back from a fresh session as recorded at ${k} — the card taken at 4,199 again, every tick's hash, every input and event equal; the playback session's verdict PASS at step (not FAIL at 10x), no command came out differently`, pl.ok && pl.result.equal === true && pl.result.compared === 4300
+      && (k === 'step' ? r[k].verdict === 'PASS' : r[k].verdict !== 'FAIL') && r[k].replay_command_failures === 0, r[k]);
   }
+  // round 2's D11: a card the game refuses while recording ($0 in the wallet) is the recording's too. Recorded with done
+  // false, it plays back refused again: equal, no failure, verdict PASS. The same recording told that the card was taken
+  // (done true, re-checksummed as a document of the format) plays back refused where the recording "took" it: one failure,
+  // verdict FAIL. Before the fix a refusal was recorded without its answer and every playback refusal counted: the honest
+  // recording's playback failed (functional QA r2: replay.play equal, verdict FAIL)
+  const q = cli('session.start', { project: GAME, runtime: 'native-headless', mode: 'step', include_dirty: false }); const qid = q.result?.session; started.push(qid);
+  if (!q.ok) { check('a step session starts (8, refused card)', false, q.error); return; }
+  cli('replay.record.start', { session: qid, name: 'd11-refused', every: 1, overwrite: true }); cli('time.advance', { session: qid, ticks: 30 });
+  const nb = cli(`game.${GAME}.buy_upgrade`, { session: qid, index: 0 }); cli('time.advance', { session: qid, ticks: 270 });
+  const qstop = cli('replay.record.stop', { session: qid, overwrite: true }); const qv = cli('session.verdict', { session: qid }); cli('session.stop', { session: qid });
+  const qfile = path.join(home, 'replays', GAME, 'd11-refused.replay.json'); const qdoc = fs.existsSync(qfile) ? JSON.parse(fs.readFileSync(qfile, 'utf8')) : null;
+  const qgames = qdoc ? qdoc.body.inputs.filter((e) => e.kind === 'game') : [];
+  const playOf = (name) => {
+    const pl = cli('replay.play', { project: GAME, name, mode: 'step', keep_session: true }); const psid = pl.result?.session ?? null; if (psid) started.push(psid);
+    const v = psid ? cli('session.verdict', { session: psid }) : null; const pts = psid ? ts(psid) : null; if (psid) cli('session.stop', { session: psid });
+    return pl.ok ? { equal: pl.result.equal, compared: pl.result.compared, verdict: v?.ok ? v.result.verdict : v?.error ?? null, reasons: v?.result?.reasons ?? null, replay_command_failures: pts?.replay_command_failures ?? null } : { error: pl.error };
+  };
+  r.refused = { buy: nb.result ?? nb.error, stop: qstop.result ?? qstop.error, recording_verdict: qv.ok ? qv.result.verdict : qv.error, type: qdoc?.type, game_inputs: qgames, play: playOf('d11-refused') };
+  check('D11: a card refused while recording ($0) is recorded at 31 with done false; it plays back refused again — equal, no command came out differently, the playback\'s verdict PASS (as the recording\'s)', nb.result?.done === false
+    && qgames.length === 1 && qgames[0].name === 'buy_upgrade' && Number(qgames[0].tick) === 31 && qgames[0].done === false && r.refused.recording_verdict === 'PASS'
+    && r.refused.play.equal === true && r.refused.play.replay_command_failures === 0 && r.refused.play.verdict === 'PASS', r.refused);
+  if (qdoc) {
+    const { checksum, ...rest } = qdoc; const told = JSON.parse(JSON.stringify(rest)); for (const e of told.body.inputs) if (e.kind === 'game') e.done = true;
+    writeReplay(path.join(home, 'replays', GAME, 'd11-told-taken.replay.json'), makeReplay(told.header, told.type, told.body));
+    r.told_taken = playOf('d11-told-taken');
+    check('D11: the same recording saying the card was taken plays back refused: the outcome differs — one failure, the verdict FAIL with the reason', r.told_taken.replay_command_failures === 1 && r.told_taken.verdict === 'FAIL'
+      && (r.told_taken.reasons ?? []).some((x) => /came out differently/.test(x)), r.told_taken);
+  }
+  // round 2's D13 (time QA): a game command recorded at 100 (seq 0) and a focus interval at 100 (after the route's presses at
+  // 100). The interval holds the committed tick, the runner un-commits it: before the fix the game entry fell through to the
+  // action branch, a script error aborted the un-commit after the tick's later presses were inverted and before they were
+  // queued again — the playback lost them (not equal at step, 10x and 20x; first divergence 100, field player)
+  const cf = cli('session.start', { project: GAME, runtime: 'native-headless', mode: 'step', include_dirty: false }); const cfid = cf.result?.session; started.push(cfid);
+  if (!cf.ok) { check('a step session starts (8, command and focus)', false, cf.error); return; }
+  cli('replay.record.start', { session: cfid, name: 'd13-cmd-focus', every: 1, overwrite: true });
+  cli('input.batch', { session: cfid, inputs: ins.filter((i) => Number(i.tick) <= 400) });
+  cli('time.advance', { session: cfid, ticks: 99 });
+  const cset = cli(`game.${GAME}.settings`, { session: cfid, locale: 'en' });
+  const foc = cli('env.send', { session: cfid, kind: 'focus', value: true, tick: '100', frames: 3 });
+  cli('time.advance', { session: cfid, ticks: 301 });
+  const cstop = cli('replay.record.stop', { session: cfid, overwrite: true }); const crec = pick(ts(cfid)); cli('session.stop', { session: cfid });
+  const cdoc = JSON.parse(fs.readFileSync(path.join(home, 'replays', GAME, 'd13-cmd-focus.replay.json'), 'utf8'));
+  r.cmd_focus = { settings: cset.ok ? cset.result : cset.error, focus: foc.ok ? foc.result : foc.error, stop: cstop.result ?? cstop.error, at_100: cdoc.body.inputs.filter((e) => Number(e.tick) === 100).map(({ kind, action, pressed, name, value, frames }) => ({ kind, action, pressed, name, value, frames })), plays: {} };
+  for (const [k, args] of [['step', { mode: 'step' }], ['10x', { mode: 'engine-fixed-step', speed: '10' }]]) {
+    const pl = cli('replay.play', { project: GAME, name: 'd13-cmd-focus', keep_session: true, ...args }); const psid = pl.result?.session ?? null; if (psid) started.push(psid);
+    const c = psid ? ts(psid) : null; if (psid) cli('session.stop', { session: psid });
+    r.cmd_focus.plays[k] = pl.ok ? { equal: pl.result.equal, compared: pl.result.compared, first_divergence: pl.result.first_divergence, uncommitted: c?.uncommitted ?? null, replay_command_failures: c?.replay_command_failures ?? null } : { error: pl.error };
+  }
+  check('D13: a game command and a focus interval at the same tick (100) are recorded; the playback un-commits the tick and plays back equal at step and at 10x, every press kept, the command taken once', cset.ok && foc.ok
+    && r.cmd_focus.at_100.some((e) => e.kind === 'game') && r.cmd_focus.at_100.some((e) => e.kind === 'focus')
+    && ['step', '10x'].every((k) => r.cmd_focus.plays[k].equal === true && r.cmd_focus.plays[k].compared === 400 && Number(r.cmd_focus.plays[k].uncommitted) >= 1 && r.cmd_focus.plays[k].replay_command_failures === 0), r.cmd_focus);
   // a game fixture command in a recording: recorded, typed fixture, refused at playback with the reason
   const f = cli('session.start', { project: GAME, runtime: 'native-headless', mode: 'step', include_dirty: false }); const fid = f.result?.session; started.push(fid);
   if (!f.ok) { check('a step session starts (8, fixture)', false, f.error); return; }

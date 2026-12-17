@@ -64,6 +64,15 @@ test('T-RPL-EQUAL: a recorded run of the reference (held moves, a dash, a key ge
   assert.deepEqual([long.equal, long.compared], [true, 3000]); assert.ok(long.effective_speed >= 15, `effective ${long.effective_speed}`);
 });
 
+test('T-RPL-VERDICT-MODE (Step 28 time QA round 2): a playback at a speed records its mode with the gateway — the kept session\'s verdict does not call it a switch outside time.set (every playback at 10x or 20x was NOT-MEASURED for it)', async () => {
+  await record('verdict-mode', async (sid) => { ok(await g.invoke('input.send', { session: sid, action: 'move_right', kind: 'hold', hold_ticks: 20, tick: '5' })); }, 120);
+  const p = await play('verdict-mode', { mode: 'engine-fixed-step', speed: '10', keep_session: true });
+  assert.deepEqual([p.equal, p.compared], [true, 120]);
+  const v = ok(await g.invoke('session.verdict', { session: p.session }));
+  assert.equal(v.mode, 'engine-fixed-step');
+  assert.ok(!v.reasons.some((x) => /switched outside time\.set/.test(x)), JSON.stringify(v));
+});
+
 test('T-RPL-DIVERGE: a replay with one input moved by a tick, played against the recording, names the first divergence — the tick, the fields, the inputs at that tick — and the first different input and event', async () => {
   await ensureRoute();
   rewrite('route', 'route-late-dash', (d) => { for (const e of d.body.inputs) if (e.kind === 'action' && e.action === 'dash') { e.tick = Number(e.tick) + 1; e.applied_tick = Number(e.applied_tick) + 1; } });

@@ -949,3 +949,28 @@ real user folder" failed because `~/.local/share/godot/app_userdata/GAMO Studio 
 2026-12-16 06:04:40 UTC (during Step 25's review probes and Step 26's browser run; the command that created it is not
 identified) and holding only an empty `objectdb_snapshots`. The two empty folders were removed (listing in
 `step28/qa/fix-d10/sandbox-real-folder-before.txt`), so the test again guards against a run that creates it.
+
+**Round 2 (the fixed build `96d46c24`): D1, D2 and D4–D10 verified, D3 reopened; four new findings, fixed.** Each role was
+handed a new packet (`step28/qa/BRIEF-r2.md`). Performance QA (it had not reviewed in round 1) passed: no measurable cost of
+the seam in the shipped game natively or in the browser, 10x and 20x exact with nothing dropped, memory flat in long
+sessions, every measurement shown to catch a planted slowdown. Save QA verified D1; Time QA D2; Gameplay QA D4–D7 (the
+107-card earned recording equal over 67,925 ticks at step, 10x and 20x); Functional QA D8 and D9; Regression QA D10
+(Studio unit 343/343, integration 232/235 with three host-timing failures that fail the same on round 1's code at the same
+load and pass at load 2–3, Corn 37/37, corn-ab-1x 19/19, corn-clock-28 38/38, corn-pilot-e2e 43/43, the standalone export
+without Studio in its pack, the Web save test failing the same on 0.1.12 and 0.1.13). The gate's rule that one
+assignment answers one move (delta NEW-9) refused Save QA's review after its D1 move: the brief had said one token served
+both, and each later reviewer got a token per move. New in round 2, each with a check that fails on `96d46c24`
+(`step28/qa/fix-d11-d12/`):
+- **D3 reopened (trivial).** The slow label counted the paused tick shown as the capture began as "while running"; the
+  label is now computed from the frames (`tools/acceptance/repeats.mjs`, T-CORN-SLOW-LABEL).
+- **D11 (minor; Gameplay QA's D14 and Regression QA's D15 are the same).** A card the game refused while recording was recorded without its answer,
+  and every playback refusal counted as a divergence: the honest playback of a $0 tap was equal and its verdict FAIL. The
+  recording keeps `done`; a playback fails only when the outcome differs (corn-clock-28 §8: 8/10 on the old runner).
+- **D12 (trivial).** The frame-rate monitor spelled through its enum (`Performance.Monitor.TIME_FPS`), with a space before
+  the parenthesis, or as `.call()` passed both lints; `WALL_READ` takes them, and CLOCK_CONTRACT §6 states that an alias of
+  the singleton is not seen.
+- **D13 (minor, from the D4 fix).** A recorded game command and a focus interval at the same tick: the un-commit treated the
+  game entry as an action, a script error aborted it, and that tick's later presses were lost (unequal at step, 10x and
+  20x). The un-commit leaves a game command applied once and never queues it again (corn-clock-28 §8).
+- **The playback verdict at a speed** (Time QA's note): `replay.play` set the runner's clock without telling the gateway,
+  so every playback kept at 10x or 20x was NOT-MEASURED; it records the mode as `time.set` does (T-RPL-VERDICT-MODE).
