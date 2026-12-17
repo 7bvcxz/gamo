@@ -20,7 +20,8 @@
 //    from (SaveStore.RECOVERY_SUFFIXES): after a rewind (snapshot.load) and a restore (snapshot.restore) the session's save
 //    files are the checkpoint's, byte for byte (the abandoned run's .bak and left-over files gone), and the same damaged
 //    save recovers the same game in both. Before the fix the rewound session kept the abandoned run's .bak and the
-//    restored one had none: they recovered different games.
+//    restored one had none: they recovered different games. And load_save states the clock the game's own loader reaches
+//    (the .bak's tick when the game recovers it, 0 when it refuses both), so a damaged-save session's verdict passes.
 // Usage: GAMO_STUDIO_TEST_TMP=<dir> node gamo-studio/tools/acceptance/corn-clock-28.mjs <out dir> [--only 1,2,3,4,5,6,7]
 import fs from 'node:fs';
 import os from 'node:os';
@@ -189,6 +190,17 @@ function section7() {
   }
   r.damaged = rec;
   check('D1: the same damaged save in the rewound and the restored session recovers the same game — the checkpoint\'s .bak (tick 900), the same state', rec.rewound.load_status === 'recovered' && rec.restored.load_status === 'recovered' && rec.rewound.sim_tick === 900 && rec.restored.sim_tick === 900 && !!rec.rewound.hash && rec.rewound.hash === rec.restored.hash, rec);
+  // the damaged load is a re-base to the clock the game's loader reached (the .bak's 900, not the 1,800 the damaged text
+  // names), and a load the game refuses whole (no .bak left) one to 0, a new game: each stated, so no verdict fails a
+  // correct session for it (before, load_save stated the text's tick and the runner counted an off-target re-base)
+  const bakC = path.join(udir(sidC), `${BASE}.bak`); if (fs.existsSync(bakC)) fs.unlinkSync(bakC);
+  const c0 = pick(ts(sidC)); const LC = cli(`game.${GAME}.load_save`, { session: sidC, text: damaged }, ['fixture']);
+  waitAttach(sidC, (c0?.attach ?? 0) + 1, null, 30000); const gc = gm(sidC);
+  rec.refused_whole = { load: LC.ok ? LC.result : LC.error, load_status: gc?.load_status ?? null, sim_tick: gc?.sim_tick ?? null };
+  for (const [k, sid] of [['rewound', sidA], ['restored', sidC]]) { const v = cli('session.verdict', { session: sid }); rec[k].verdict = v.ok ? v.result.verdict : v.error; rec[k].clock = pick(ts(sid)); }
+  check('the damaged load states the clock the game reaches — 900 when it recovers the .bak (not the 1,800 the damaged text names), 0 when it refuses both and starts anew — and both sessions\' verdicts PASS', rec.rewound.load?.clock_rebase_to === 900 && rec.rewound.load?.load_status === 'recovered' && rec.restored.load?.clock_rebase_to === 900
+    && rec.refused_whole.load?.clock_rebase_to === 0 && rec.refused_whole.load?.load_status === 'corrupt' && rec.refused_whole.load_status === 'corrupt' && rec.refused_whole.sim_tick === 0
+    && rec.rewound.verdict === 'PASS' && rec.restored.verdict === 'PASS' && rec.rewound.clock?.hidden === 0 && rec.restored.clock?.hidden === 0, rec);
   cli('session.stop', { session: sidA }); cli('session.stop', { session: sidC });
 }
 function section6() {
