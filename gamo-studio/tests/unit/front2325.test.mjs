@@ -67,7 +67,7 @@ test('T-FRONT-GAME-COMMANDS (re-review R-6): a game command (game.quadrillion-co
   const w = await startEditor({ home, daemon, mode: 'write' }); servers.push(w); await inv(w, 'session.start', { project: 'quadrillion-corn' });
   const ok = await inv(w, `${GAME}.settings`, { session: MINE, sound: false });
   assert.equal(ok.status, 200, JSON.stringify(ok.json)); assert.equal(ok.json.ok, true, JSON.stringify(ok.json.error)); assert.deepEqual(ok.json.result, { applied: { sound: false } });
-  assert.deepEqual(port.asked.at(-1), { sid: MINE, cmd: 'game.command', args: { name: 'settings', args: { sound: false } }, mutation: true }, 'the game\'s handler asked its session, through the mutation queue');
+  assert.deepEqual(port.asked.at(-1), { sid: MINE, cmd: 'game.command', args: { name: 'settings', args: { sound: false }, side_effect: 'input' }, mutation: true }, 'the game\'s handler asked its session, through the mutation queue');
   assert.match(ok.json.cli, /^gstudio game\.quadrillion-corn\.settings --json /);
   assert.ok(lines(home).some((l) => l.command === `${GAME}.settings` && l.via === 'editor' && l.ok === true), 'in the command log');
   const before = port.asked.length;
@@ -89,7 +89,7 @@ test('T-FRONT-GAME-COMMANDS (re-review R-6): a game command (game.quadrillion-co
   for (const t of ['studio_call', 'studio_describe']) assert.ok(new RegExp(tools.find((x) => x.name === t).inputSchema.properties.id.pattern).test(`${GAME}.settings`), `${t} advertises an id pattern that takes a game command`);
   await m.tool('session_start', { project: 'quadrillion-corn' });
   const mc = await m.tool('studio_call', { id: `${GAME}.settings`, input: { session: MINE, locale: 'ko' } });
-  assert.equal(m.code(mc), 'ok', JSON.stringify(mc.result?.structuredContent?.error)); assert.deepEqual(mport.asked.at(-1).args, { name: 'settings', args: { locale: 'ko' } });
+  assert.equal(m.code(mc), 'ok', JSON.stringify(mc.result?.structuredContent?.error)); assert.deepEqual(mport.asked.at(-1).args, { name: 'settings', args: { locale: 'ko' }, side_effect: 'input' });
   assert.equal(m.code(await m.tool('studio_call', { id: `${GAME}.settings`, input: { session: OTHER, locale: 'ko' } })), 'E_PERMISSION', 'another\'s session');
   assert.equal(m.code(await m.tool('studio_call', { id: `${GAME}.reset`, input: { session: MINE } })), 'E_PERMISSION', 'a fixture command without --allow fixture');
   assert.equal(mport.asked.length, 1, 'only the allowed call reached the game');

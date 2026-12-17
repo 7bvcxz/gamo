@@ -68,7 +68,7 @@ test('T-CORN-ROUTING: a Corn command reaches only a Corn session, through its mu
   const corn = port('quadrillion-corn');
   const r2 = await reg.invoke('game.quadrillion-corn.settings', { session: SID, locale: 'ko' }, { sessions: corn.sessions });
   assert.equal(r2.ok, true, JSON.stringify(r2)); assert.deepEqual(r2.result, { done: true }, 'the answer is the adapter\'s, unwrapped from the queue');
-  assert.deepEqual(corn.calls.request.map((c) => [c.cmd, c.args, c.opts.mutation]), [['game.command', { name: 'settings', args: { locale: 'ko' } }, true]]);
+  assert.deepEqual(corn.calls.request.map((c) => [c.cmd, c.args, c.opts.mutation]), [['game.command', { name: 'settings', args: { locale: 'ko' }, side_effect: 'input' }, true]]);
   assert.equal(corn.calls.taint.length, 0, 'an ordinary command does not taint');
   const r3 = await reg.invoke('game.quadrillion-corn.load_save', { session: SID, text: '{}' }, { sessions: corn.sessions, ceiling: [...DEFAULT_CEILING, 'fixture'] });
   assert.equal(r3.ok, true, JSON.stringify(r3));

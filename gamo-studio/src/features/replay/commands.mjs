@@ -9,7 +9,7 @@ import { withMeta, createAjv } from '../../registry/registry.mjs';
 import { STUDIO_ROOT } from '../../core/paths.mjs';
 import { StudioError } from '../../core/errors.mjs';
 import { SID, TICK, obj, sessionPort, sessionMeta } from '../../core/sessionargs.mjs';
-import { replayPath, makeReplay, writeReplay, readReplay, compareRuns, listReplays } from '../../core/replays.mjs';
+import { replayPath, makeReplay, writeReplay, readReplay, compareRuns, listReplays, inputChunks } from '../../core/replays.mjs';
 import { snapshotPath, makeDocument, writeSnapshot, snapshotBody, takeArgs, applyArgs, applyCheckpoint, loadSnapshot } from '../../core/snapshots.mjs';
 import { studioHome } from '../../workspace/home.mjs';
 
@@ -58,9 +58,18 @@ function header(port, sid, start, fixture, levels, { mode = 'step', pendingAtSta
     display: { viewport: id.display?.viewport ?? '0x0', locale: String(id.launch?.env?.LANG ?? id.launch?.env?.LC_ALL ?? 'C') },
     identity_sha256: b.identity_sha256, mode, pending_at_start: pendingAtStart, compare: prof.compare, ...(prof.tolerance ? { tolerance: prof.tolerance } : {}) };
 }
-const levelsOf = (inputs) => [...new Set(inputs.map((e) => (e.kind === 'action' ? 'action' : e.kind === 'fixture' ? 'fixture' : e.kind === 'focus' ? 'environment' : 'gesture')))].sort();
-const hasFixture = (doc) => doc.type === 'fixture' || doc.body.inputs.some((e) => e.kind === 'fixture') || (doc.header.fixture_controls ?? []).length > 0;
+// a game's own command (game.<id>.<command>) is its own level: recorded as an input since Step 28's gameplay QA (D4)
+const levelsOf = (inputs) => [...new Set(inputs.map((e) => (e.kind === 'action' ? 'action' : e.kind === 'fixture' ? 'fixture' : e.kind === 'focus' ? 'environment' : e.kind === 'game' ? 'game' : 'gesture')))].sort();
+/** A game command that reloads the scene (side effect fixture): recorded and labelled, never played back as a tick input. */
+const gameFixtureOf = (doc) => doc.body.inputs.find((e) => e.kind === 'game' && e.side_effect === 'fixture') ?? null;
+const hasFixture = (doc) => doc.type === 'fixture' || doc.body.inputs.some((e) => e.kind === 'fixture' || (e.kind === 'game' && e.side_effect === 'fixture')) || (doc.header.fixture_controls ?? []).length > 0;
 const FIXTURE_ENV = { GAMO_STUDIO_TEST_HOOKS: '1' };
+
+/** The recorded inputs scheduled in the session, chunked under the runner's line limit (Step 28 gameplay QA D5). */
+async function scheduleInputs(port, sid, entries) {
+  for (const chunk of inputChunks(entries)) await port.request(sid, 'replay.inputs', { entries: chunk }, { mutation: true });
+}
+
 
 /**
  * A new isolated session at a replay's start: a fresh one, or one with the start checkpoint applied and
@@ -203,6 +212,9 @@ export function register(reg) {
   }, async (inp, ctx) => {
     const port = sessionPort(ctx); const home = homeOf(ctx);
     const doc = readReplay(replayPath(home, inp.project, inp.name), validHeader); const ref = inp.against ? readReplay(replayPath(home, inp.project, inp.against), validHeader) : doc;
+    // a game command that reloads the scene (a save loaded, a reset) is recorded and labelled, never played as a tick input
+    const gf = gameFixtureOf(doc);
+    if (gf) throw new StudioError('E_UNSUPPORTED', `${inp.name} carries a game fixture command (${gf.name} at tick ${gf.tick}): it reloads the scene, which a playback does not repeat as a tick input; play from a checkpoint taken after it`, { tick: Number(gf.tick), command: gf.name });
     const sid = await startAt(port, ctx, inp.project, doc, inp);
     try {
       // the start of a seek: a checkpoint of this session at the replay's start (restore + replay, never backwards)
@@ -210,7 +222,7 @@ export function register(reg) {
       playing.set(sid, { project: inp.project, name: inp.name, doc, t0, opts: { runtime: inp.runtime, viewport: inp.viewport, include_dirty: inp.include_dirty } });
       const prof = { compare: doc.header.compare ?? 'exact', tolerance: doc.header.tolerance ?? null };
       await port.request(sid, 'replay.rec.start', { every: doc.body.every ?? 1, tolerance_paths: Object.keys(prof.tolerance?.fields ?? {}), skip_pending: !doc.header.start.fresh }, { mutation: true });
-      await port.request(sid, 'replay.inputs', { entries: doc.body.inputs }, { mutation: true });
+      await scheduleInputs(port, sid, doc.body.inputs);
       if (inp.mode === 'engine-fixed-step' || inp.speed) await port.request(sid, 'clock.set', { mode: 'engine-fixed-step', speed: inp.speed ?? '1' }, { mutation: true, control: true });
       const end = inp.until_tick ?? Number(doc.body.end_tick);
       const a = await port.request(sid, 'clock.advance', { until: { path: 'tick', op: '>=', value: end }, max_ticks: Math.max(1, end - Number(doc.body.start_tick)) + 10 }, { mutation: true, timeoutMs: 590000 });
@@ -248,14 +260,14 @@ export function register(reg) {
       // a replay from tick 0 rewinds in a fresh copy of the session (exact in everything, particles included:
       // no engine API sets a particle system to a past state), then replays to the tick
       const r = await port.restart(sid, ctx); playing.delete(sid); sid = r.session; playing.set(sid, p);
-      await port.request(sid, 'replay.inputs', { entries: p.doc.body.inputs }, { mutation: true });
+      await scheduleInputs(port, sid, p.doc.body.inputs);
     } else if (rewound) {
       // a replay from a checkpoint rewinds by restoring that checkpoint in place, checked whole (particles restart:
       // SNAPSHOTS §7); the inputs pending at the start come back with it, the recorded ones are scheduled after (review B1)
       await port.request(sid, 'clock.set', { mode: 'step' }, { mutation: true, control: true });
       const { failure } = await port.exclusive(sid, (send) => applyCheckpoint(send, port.manifest(sid), port.runDir(sid), snapshotBody(p.t0), p.t0.state_hash), { signal: ctx.signal, critical: ctx.critical });
       if (failure) throw new StudioError('E_CHECK_FAILED', `the replay start did not restore exactly: ${failure.message}`);
-      await port.request(sid, 'replay.inputs', { entries: p.doc.body.inputs.filter((e) => Number(e.tick) > Number(p.t0.tick)) }, { mutation: true });
+      await scheduleInputs(port, sid, p.doc.body.inputs.filter((e) => Number(e.tick) > Number(p.t0.tick)));
     }
     const from = rewound ? Number(p.t0.tick) : now;
     if (inp.tick > from) await port.request(sid, 'clock.advance', { until: { path: 'tick', op: '>=', value: inp.tick }, max_ticks: inp.tick + 10 }, { mutation: true, timeoutMs: 590000 });

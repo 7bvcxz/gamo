@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { tmp } from '../helpers/tmp.mjs';
-import { compareRuns, configDifferences, makeReplay, writeReplay, readReplay, replayPath } from '../../src/core/replays.mjs';
+import { compareRuns, configDifferences, makeReplay, writeReplay, readReplay, replayPath, inputChunks } from '../../src/core/replays.mjs';
 
 const H = { game: 'g', source_tree_sha256: 'a'.repeat(64), adapter: '1', sdk: '0.2.0', platform: 'native-x86_64', quantum: { unit: 'tick', value: { num: 1, den: 60 } }, engine: { version: '4.7', binary_sha256: 'b'.repeat(64) } };
 const tick = (t, hash, fields, values) => ({ tick: t, hash, fields, ...(values ? { values } : {}) });
@@ -73,4 +73,26 @@ test('T-RPL-M7 (delta-2): a replay whose header the contract refuses is refused 
   const base = { game: 'g', adapter: { id: 'a', version: '1.0.0' }, sdk: { version: '0.13.0' } };
   assert.deepEqual(configDifferences(base, { ...base, adapter: { id: 'a', version: '1.0.1' } }).map((d) => d.field), ['adapter']);
   assert.deepEqual(configDifferences(base, { ...base, sdk: { version: '0.14.0' } }).map((d) => d.field), ['sdk']);
+});
+
+test('T-RPL-GAMECMD (Step 28 gameplay QA D4, D5): a game command is a recorded input compared by its name and arguments; a normal replay carries no game fixture command; recorded inputs reach the runner in lines it takes', () => {
+  // D4: two runs that bought different cards at the same tick are not equal (the input key holds the command and its arguments)
+  const run = (index) => ({ header: H, ticks: [tick(1, 'h1', { p: 'a' })], inputs: [{ tick: 1, kind: 'game', name: 'buy_upgrade', args: { index }, side_effect: 'input' }], events: [] });
+  assert.equal(compareRuns(run(6), run(6)).equal, true);
+  const c = compareRuns(run(6), run(7)); assert.deepEqual([c.equal, c.first_input_difference?.index], [false, 0]);
+  const d = tmp('gs-rpl-gc-'); const f = path.join(d, 'x.replay.json');
+  writeReplay(f, makeReplay({ schema: 'x' }, 'normal', { inputs: [{ tick: 3, kind: 'game', name: 'reset', args: {}, side_effect: 'fixture' }], ticks: [] }));
+  assert.throws(() => readReplay(f), (e) => e.code === 'E_SCHEMA' && /game fixture command/.test(e.message));
+  const g = path.join(d, 'y.replay.json');
+  writeReplay(g, makeReplay({ schema: 'x' }, 'normal', { inputs: [{ tick: 3, kind: 'game', name: 'buy_upgrade', args: { index: 6 }, side_effect: 'input' }], ticks: [] }));
+  assert.equal(readReplay(g).type, 'normal');
+  // D5: the earned route's 18,450 inputs were one 1.8 MB line; the runner takes at most 1 MiB a line and refused it without an id
+  const entries = Array.from({ length: 18450 }, (_, i) => ({ tick: String(i + 1), applied_tick: String(i + 1), seq: i + 1, kind: 'action', action: i % 2 ? 'move_left' : 'move_right', pressed: i % 3 === 0, strength: 1 }));
+  assert.ok(Buffer.byteLength(JSON.stringify({ entries })) > 1048576, 'the whole list is longer than one line');
+  const chunks = inputChunks(entries);
+  assert.ok(chunks.length > 1 && chunks.every((ch) => Buffer.byteLength(JSON.stringify({ entries: ch })) < 600 * 1024), chunks.map((ch) => Buffer.byteLength(JSON.stringify(ch))).join(','));
+  assert.deepEqual(chunks.flat(), entries, 'every entry once, in order');
+  assert.deepEqual(inputChunks([]), []);
+  const big = { tick: '1', kind: 'game', name: 'x', args: { blob: 'z'.repeat(700 * 1024) } };
+  assert.deepEqual(inputChunks([entries[0], big, entries[1]]).map((ch) => ch.length), [1, 1, 1], 'an entry larger than a chunk goes alone');
 });

@@ -6,6 +6,7 @@
 // game's files) and presentation (the animation phase). Deliberate faults (a wall-clock timer, a wall-clock RNG) must
 // diverge. Every number is measured: requested and effective speed, game and wall time, ticks executed and dropped,
 // the divergence tick, CPU and memory, capture costs, and the host. The release claims are decided from the matrix.
+import { inputChunks } from '../../core/replays.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -122,7 +123,8 @@ async function playRoute(ctx, port, project, { cell, route, probes, paths, entri
     stats.push({ pid, at: 'start', ...procStats(pid) });
     await port.request(sid, 'replay.rec.start', { every: 1, tolerance_paths: paths, skip_pending: false }, { mutation: true });
     if (fault) await call(ctx, 'control.seed', { session: sid, rule: fault.control, on: true, ...(fault.tick !== undefined ? { tick: fault.tick } : {}), ...(fault.value !== undefined ? { value: fault.value } : {}) });
-    if (entries) await port.request(sid, 'replay.inputs', { entries }, { mutation: true });
+    // chunked under the runner's line limit (Step 28 gameplay QA D5)
+    if (entries) for (const chunk of inputChunks(entries)) await port.request(sid, 'replay.inputs', { entries: chunk }, { mutation: true });
     else for (const i of route.doc.inputs) {
       await call(ctx, 'input.send', { session: sid, ...(i.action ? { action: i.action, kind: i.kind ?? 'tap', ...(i.hold_ticks ? { hold_ticks: i.hold_ticks } : {}) } : { gesture: i.gesture }), tick: String(i.tick) });
     }

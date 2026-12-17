@@ -742,7 +742,12 @@ Part 2 had the natural route (tutorial to the first sale and the first golden ea
 committed game in an isolated copy under the clock seam, one tick a frame (Studio's step clock), with **legal input only**:
 the movement keys, recorded as tick-indexed holds, and the game's own card handlers (`Main._on_buy`, `_on_tool`,
 `_on_robot`, `_on_frontier`, `_on_talent`: what a tap on a card calls; the sim refuses what the wallet cannot pay), recorded
-as commands at the tick the bot chose them. **Earned money only**: no state is set. It reads the state to decide (as the
+as commands at the tick the bot chose them. **A card costs no panel time**: a player opens the Upgrade panel, which stops
+the player (`Main._command` returns no movement while the HUD is modal) while the world runs on (`UPGRADE_PANEL_PAUSES` is
+false), taps, and closes it; the bot calls the handler between two ticks with the movement keys still held, so 97 of the 107
+earned cards are bought while walking and up to 3 in one tick (the gameplay QA's D7). That is legal under the step clock —
+the handler is what the tap calls, and the wallet refuses what it cannot pay — but it is not a human tempo: the route proves
+the clock's equivalence over an earned economy, not how fast a person would get there. **Earned money only**: no state is set. It reads the state to decide (as the
 natural route does, it knows where plants and ears are and which a robot has reserved: review P10; it does *not* read the
 golden plants' hidden places — it walks to a golden ear only once one lies on the ground, drawn gold). The spending policy
 is fixed: a talent whenever the golden corn held pays for it; an opening build order (basket, damage, the three robot roles,

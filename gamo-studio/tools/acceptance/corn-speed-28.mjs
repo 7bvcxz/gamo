@@ -18,9 +18,9 @@
 // D. A long accelerated session (B's farm_2 with five robots and the Frontier at work): 10x, then 20x, several minutes each;
 //    the effective speed (session and window), CPU, resident memory, the game's dropped ticks, hidden ticks and mismatches;
 //    the speed must hold (≥ 9.5x, ≥ 19x over the run: part-2 review P5 — the check was hard-coded to pass).
-// E. Rendered evidence: a rendered session stepped one tick a picture — the tool's swings (12), walking (12, ticks 4,211–4,222
-//    with the route's longest key hold: the player must move every tick — part-2 review P2: the first walking phase stood
-//    still), the golden ear revealed and picked up (24) — and a slow run (1/4x) captured frame by frame; a visual regression:
+// E. Rendered evidence: a rendered session stepped one tick a picture — the tool's swings (12), walking (12, ticks 3,200–3,211
+//    on the walk to the gate, both keys held: the player must move every tick — part-2 review P2: the first walking phase
+//    stood still; the gameplay QA's D6: the second, 4,211–4,222, walked behind the seller's crate), the golden ear revealed and picked up (24) — and a slow run (1/4x) captured frame by frame; a visual regression:
 //    the frame at tick 1000 reached stepped, at 1x and at 20x.
 // F. The Web: a Corn Web QA session under Studio's step clock, if the SDK builds one (its first 600 ticks against native).
 // The player's real Corn folders must be unchanged.
@@ -335,10 +335,11 @@ try {
     const s = start({ runtime: 'native-rendered', viewport: '1280x720', mode: 'step' });
     if (s.ok) {
       const sid = s.result.session; routeIn(sid);
-      // walking is taken inside the route's longest key hold (move_right from 4,198 for 108 ticks): the first version took
-      // 200–211, where no key is held and the player stood swinging (part-2 review P2); the player's position is read at
-      // every picture and must change at every tick
-      for (const [name, at, n] of [['tool-swings', 999, 12], ['walking', 4210, 12], ['golden-reveal', 4532, 24]]) {
+      // walking is taken on the walk to the gate (move_up and move_left held from 3,197): the first version took 200–211,
+      // where no key is held and the player stood swinging (part-2 review P2); the second took 4,211–4,222 inside the route's
+      // longest hold, where the player walks behind the seller's crate and only the hat shows (Step 28 gameplay QA D6). The
+      // player's position is read at every picture and must change at every tick
+      for (const [name, at, n] of [['tool-swings', 999, 12], ['walking', 3199, 12], ['golden-reveal', 4532, 24]]) {
         advanceTo(sid, at); const shots = [];
         for (let k = 0; k < n; k++) {
           const stp = cli('time.step', { session: sid, ticks: 1 }); const sh = cli('capture.screenshot', { session: sid });

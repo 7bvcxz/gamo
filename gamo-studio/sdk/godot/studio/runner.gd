@@ -100,6 +100,7 @@ var _rebase_wrong := 0               # declared re-bases whose game clock was no
 var _realtime_mismatches := 0        # mismatches counted while the game's own driver ran: never clock evidence (§10.5, part-1 review F5)
 var _rt_mismatch_base := 0           # _mismatches when the current realtime segment began
 var _pres_binding := "exact"         # the adapter's declared presentation binding (capabilities): tolerance is reported (part-1 review F7)
+var _replay_command_failures := 0     # recorded game commands a playback called and the game refused (Step 28 gameplay QA D4)
 var _wall_guarded := 0               # pointer gestures delivered under Studio's clock into game input the game decides by wall time
 var _wall_guarded_last: Dictionary = {}
 var _wall_guarded_seqs: Dictionary = {}   # counted once per input (an un-commit re-applies it)
@@ -1316,7 +1317,7 @@ func _clock_view() -> Dictionary:
 		"debt_ticks": str(_debt), "debt_rebased_ticks_total": str(_debt_rebased_total), "effective_speed": snappedf(eff, 0.001),
 		"clock_mismatches": _mismatches, "hidden_ticks": _hidden_ticks, "reattach_jumps": _reattach_jumps, "game_clock_at_attach": str(_game_clock0),
 		"rebases": _rebases, "rebases_off_target": _rebase_wrong, "rebase_last": _rebase_last if not _rebase_last.is_empty() else null, "realtime_mismatches": _realtime_mismatches,
-		"wall_guarded_inputs": _wall_guarded, "wall_guarded_last": _wall_guarded_last if not _wall_guarded_last.is_empty() else null, "uncommitted": _uncommitted, "late_inputs": _late_inputs,
+		"wall_guarded_inputs": _wall_guarded, "wall_guarded_last": _wall_guarded_last if not _wall_guarded_last.is_empty() else null, "replay_command_failures": _replay_command_failures, "uncommitted": _uncommitted, "late_inputs": _late_inputs,
 		"overrun": {"policy": _overrun, "debt_bound_ticks": _bound(), "bound_set": _debt_bound > 0, "degraded": _degraded, "tripped_at_tick": str(_overrun_tripped) if _overrun_tripped >= 0 else null, "load_us": _load_us},
 		"audio": {"policy": _audio_policy, "master_muted": _audio_muted, "bus_muted": AudioServer.is_bus_mute(0), "bus_volume_db": snappedf(AudioServer.get_bus_volume_db(0), 0.01),
 			"game_volume_db": snappedf(_audio_game_db if _audio_muted else AudioServer.get_bus_volume_db(0), 0.01), "game_changes_while_silenced": _audio_game_changes, "audible_unpaced_ticks": _audible_unpaced},
@@ -1401,6 +1402,15 @@ func _apply_inputs(tick: int, held := false) -> void:
 			"focus":
 				root.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_IN if bool(e["value"]) else NOTIFICATION_APPLICATION_FOCUS_OUT)
 				_env_frames_left = int(e.get("frames", 0))
+			"game":
+				# a recorded game command (Step 28 gameplay QA D4) at its tick, before the tick's other inputs, through the
+				# adapter as game.command ran it; a refusal now that the recording took is a divergence, counted and reported
+				var gc: Variant = _adapter.command(String(e.get("name", "")), e.get("args", {}) as Dictionary)
+				if gc is Dictionary and ((gc as Dictionary).has("error") or (gc as Dictionary).get("done", true) == false):
+					_replay_command_failures += 1
+					_event("replay_command_failed", {"tick": tick, "name": String(e.get("name", "")), "answer": gc})
+				if not held:
+					_last_applied.append(e)
 		if not _rec.is_empty() and String(_rec["stopped"]) == "":
 			# the recording is the input schedule (Step 13 review H1): every input once, at its tick, in queue order
 			# (sorted by tick and seq when read). Held or not; one taken back by an un-commit and applied again is
@@ -2213,6 +2223,16 @@ func _request(m: Dictionary) -> void:
 			else:
 				if gr is Dictionary and String((gr as Dictionary).get("clock_rebase", "")) != "":
 					_command_rebase(String(gr["clock_rebase"]), c_before, bool(gr.get("reloading", false)), int(gr.get("clock_rebase_to", -1)))
+				if not _rec.is_empty() and String(_rec["stopped"]) == "":
+					# a replay records the game's commands as inputs (ARCHITECTURE §3.2; Step 28 gameplay QA D4: a recording of earned
+					# play held its keys and none of its 107 cards, and played back diverged at the first card). The command ran
+					# between ticks, before the next tick's inputs: it is that tick's first entry (seq 0), and a playback calls it
+					# there through the adapter. A fixture command (a save loaded, a reset) reloads the scene: it is recorded,
+					# labelled, and refused at playback (a reload is not a tick input)
+					var se := String(args.get("side_effect", "input"))
+					(_rec["inputs"] as Array).append({"tick": _executed + 1, "applied_tick": _executed + 1, "seq": 0, "kind": "game", "name": String(args.get("name", "")), "args": args.get("args", {}), "side_effect": se})
+					if se == "fixture":
+						_rec["fixture"] = true
 				_ok(id, gr if gr is Dictionary else {"value": gr})
 		"capture.cancel":
 			# the gateway stopped waiting (Step 14 review M3): the capture ends here; the files it wrote are the gateway's to remove.
@@ -2440,8 +2460,20 @@ func _request(m: Dictionary) -> void:
 			var what := String(args.get("what", "ticks"))
 			var src: Array = _rec["ticks"]
 			if what == "inputs":
-				src = (_rec["inputs"] as Array).duplicate()
-				src.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["tick"]) < int(b["tick"]) or (int(a["tick"]) == int(b["tick"]) and int(a.get("seq", 0)) < int(b.get("seq", 0))))
+				# sorted by tick and seq, and STABLY: entries that share both (game commands and fixture edits are seq 0, several
+				# cards can be bought in one tick) keep the order they happened in, the same order on every page (Godot's
+				# sort_custom is not stable; Step 28 gameplay QA D4)
+				var deco: Array = []
+				var rin: Array = _rec["inputs"]
+				for k in rin.size():
+					deco.append([rin[k], k])
+				deco.sort_custom(func(a: Array, b: Array) -> bool:
+					var ta := int(a[0]["tick"]); var tb := int(b[0]["tick"])
+					if ta != tb: return ta < tb
+					var sa := int(a[0].get("seq", 0)); var sb := int(b[0].get("seq", 0))
+					if sa != sb: return sa < sb
+					return int(a[1]) < int(b[1]))
+				src = deco.map(func(x: Array) -> Dictionary: return x[0])
 			elif what == "events":
 				src = _rec["events"]
 			var since := maxi(0, int(args.get("since", 0)))
@@ -2466,6 +2498,14 @@ func _request(m: Dictionary) -> void:
 				# a privileged edit plays only in a fixture session, whatever the replay says it is (Step 13 review H2)
 				if not _test_hooks and entries.any(func(x: Variant) -> bool: return x is Dictionary and String((x as Dictionary).get("kind", "")) == "fixture"):
 					_err(id, "E_PERMISSION", "this replay carries privileged edits (fixture entries): it plays only in a fixture session")
+					return
+				var gfix: Variant = null
+				for x in entries:
+					if x is Dictionary and String((x as Dictionary).get("kind", "")) == "game" and String((x as Dictionary).get("side_effect", "")) == "fixture":
+						gfix = x
+						break
+				if gfix != null:
+					_err(id, "E_UNSUPPORTED", "this replay carries a game fixture command (%s at tick %s): it reloads the scene, which a playback does not repeat as a tick input; play from a checkpoint taken after it" % [String(gfix.get("name", "")), str(gfix.get("tick", "?"))])
 					return
 				var n := 0
 				for raw in entries:

@@ -27,10 +27,21 @@ written atomically with a SHA-256 checksum (like a checkpoint):
   that tick (review M2).
 - `body` — `inputs`: **the input schedule** — every input once, at the tick it was addressed to, in
   queue order (tick, then the order it was queued), with the tick it was first applied at (actions,
-  key / mouse / touch gestures, focus, fixture edits); `ticks`: per tick (or every N), the canonical
+  key / mouse / touch gestures, focus, fixture edits, and the game's own commands); `ticks`: per tick (or every N), the canonical
   hash (first 16 hex) and a short hash of each top-level field of the canonical projection; `events`:
   the game's events, drained every tick from the seq the recording began at (≤ 200,000; the ones the
   game's own buffer dropped between two ticks are counted).
+
+**The game's own commands** (`game.<id>.<command>`, a game's manifest `commands`) are inputs of level `game` (Step 28's
+gameplay QA, D4: a recording of Corn's earned play held its 18,450 key holds and none of its 107 cards, and played back
+diverged at the first card). A command runs between ticks; it is recorded as the first entry of the next tick (seq 0, in
+the order the commands happened), with its name, arguments and side effect, and a playback calls it there through the
+adapter, before that tick's other inputs. A recorded command the game refuses at playback is counted
+(`replay_command_failures`) and fails the session's verdict. A command whose side effect is `fixture` (a save loaded, a
+reset) reloads or rebuilds the scene: it is recorded and labelled (the replay is typed `fixture`; a replay typed normal
+that carries one is refused as a document), and `replay.play` refuses it with its name and tick — a reload is not a tick
+input; play from a checkpoint taken after it. Recorded inputs reach the runner in chunks under its line limit (1 MiB):
+one line of 18,450 inputs was refused without an id, and the play timed out (D5).
 
 **The schedule, not the order of delivery** (review H1). The scheduler is deterministic: an input inside
 a hold waits for the tick that runs (actions and gestures alike, review H3), and an input of a tick the

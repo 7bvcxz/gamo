@@ -256,7 +256,7 @@
     },
     {
       "id": "r-visual",
-      "why": "three slow visual phases inside a 20x run, one tick stepped and drawn at a time: the tool's swings (1000), walking (4210, inside the route's longest key hold; part-2 review P2: the phase at 200 held no key), the golden ear revealed and picked up (4532)",
+      "why": "three slow visual phases inside a 20x run, one tick stepped and drawn at a time: the tool's swings (1000), walking (3199, the walk to the gate, both keys held; at 4210 the player was behind the seller's crate: gameplay QA D6), the golden ear revealed and picked up (4532)",
       "runtime": "native-rendered",
       "mode": "engine-fixed-step",
       "speed": "20",
@@ -267,7 +267,7 @@
           "capture_frames": 12
         },
         {
-          "at": 4210,
+          "at": 3199,
           "capture_frames": 12
         },
         {

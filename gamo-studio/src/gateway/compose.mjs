@@ -105,7 +105,9 @@ export function buildRegistry({ repo = REPO_ROOT, adaptersDir = path.join(STUDIO
         // a game command changes the game: it goes through the session's mutation queue and bumps the revision, like
         // any input (Step 27 review). A fixture taints the session first, so even a failed attempt leaves its mark
         if (c.side_effect === 'fixture') ctx.sessions.addTaint?.(session, [`game.${game}.${c.id}`]);
-        const r = await ctx.sessions.request(session, 'game.command', { name: c.id, args }, { mutation: true, timeoutMs: c.timeout_ms ?? 30000 });
+        // its class travels with it: the runner records the command into a replay as an input, and labels a fixture (Step 28
+        // gameplay QA D4: a replay of earned play held its keys and none of its cards)
+        const r = await ctx.sessions.request(session, 'game.command', { name: c.id, args, side_effect: c.side_effect }, { mutation: true, timeoutMs: c.timeout_ms ?? 30000 });
         return r.result;   // the queue answers {result, revision}: the command's answer is the adapter's, as before
       });
     }

@@ -41,7 +41,24 @@ export function readReplay(file, validHeader = () => null) {
   if (!['normal', 'fixture'].includes(rest.type)) throw new StudioError('E_SCHEMA', `${path.basename(file)}: type ${rest.type} (normal or fixture)`);
   if (!Array.isArray(rest.body.inputs) || !Array.isArray(rest.body.ticks)) throw new StudioError('E_SCHEMA', `${path.basename(file)}: the body has no inputs or ticks`);
   if (rest.type === 'normal' && rest.body.inputs.some((e) => e?.kind === 'fixture')) throw new StudioError('E_SCHEMA', `${path.basename(file)} is typed normal but carries privileged edits (fixture entries)`);
+  if (rest.type === 'normal' && rest.body.inputs.some((e) => e?.kind === 'game' && e.side_effect === 'fixture')) throw new StudioError('E_SCHEMA', `${path.basename(file)} is typed normal but carries a game fixture command`);
   return rest;
+}
+
+/**
+ * Recorded inputs in requests the runner takes, in their order: one wire line holds at most 1 MiB (runner MAX_LINE), and a
+ * longer one is refused without an id, so the request waited until it timed out (Step 28 gameplay QA D5: the earned route's
+ * 18,450 inputs in one line). Each chunk's JSON stays under `maxBytes`; an entry larger than that goes alone.
+ */
+export function inputChunks(entries, maxBytes = 512 * 1024) {
+  const out = []; let cur = []; let used = 0;
+  for (const e of entries) {
+    const b = Buffer.byteLength(JSON.stringify(e)) + 1;
+    if (cur.length && used + b > maxBytes) { out.push(cur); cur = []; used = 0; }
+    cur.push(e); used += b;
+  }
+  if (cur.length) out.push(cur);
+  return out;
 }
 
 /** The build fields two runs must share to be compared exactly (ARCHITECTURE §6.4). */
@@ -53,7 +70,8 @@ export function configDifferences(a, b) {
   return out;
 }
 
-const inputKey = (e) => canonicalJSON({ tick: Number(e.tick), kind: e.kind, action: e.action, pressed: e.pressed, keycode: e.keycode, x: e.x, y: e.y, index: e.index, value: e.value, frames: e.frames, rule: e.rule, on: e.on, at: e.at });
+// a game command is its name and arguments (Step 28 gameplay QA D4)
+const inputKey = (e) => canonicalJSON({ tick: Number(e.tick), kind: e.kind, action: e.action, pressed: e.pressed, keycode: e.keycode, x: e.x, y: e.y, index: e.index, value: e.value, frames: e.frames, rule: e.rule, on: e.on, at: e.at, name: e.name, args: e.args });
 const eventKey = (e) => canonicalJSON({ tick: Number(e.tick), kind: e.kind, data: e.data ?? null });
 
 /**
