@@ -693,6 +693,11 @@
     },
     {
       "file": "scripts/Main.gd",
+      "symbol": "persist",
+      "purpose": "whether the game loads and saves at all (QC_NO_SAVE): load_save states the clock its reload reaches, 0 when the game does not load"
+    },
+    {
+      "file": "scripts/Main.gd",
       "symbol": "portrait",
       "purpose": "a hold reason: the window is taller than wide and the game pauses"
     },
