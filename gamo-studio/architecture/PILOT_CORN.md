@@ -908,3 +908,15 @@ autosave timer, last saved area, area fade and movement command in one key (`gam
 corn-matrix gives each of Main's fields to its owner: the same variant is attributed to background at step, 10x and 20x
 (`step28/qa/fix-d1/d2-matrix-V1b/`). D3: corn-speed-28 E's 1/4x label said its repeats were all of the paused tick at the
 start; it now counts those of the first tick and those drawn twice while running.
+
+**Gameplay QA: fail on D4 (major), with D5, D6 (minor) and D7 (trivial); all corrected.** The gameplay QA confirmed the
+natural route equal at step, 1x, 10x and 20x (4,585 ticks, 518 events, the player's moments on the same ticks), the earned
+route regenerated identically twice and earned only, corn-earned-28 G and H 14/14, corn-ab-1x 19/19, Corn's suite 37/37,
+fixture help refused without `--allow fixture` and labelled with it, and the golden reveal reached at 20x byte-identical to
+step. D4: a replay recorded no game command, so a recording of earned play held its keys and none of its cards and played
+back diverged at the first card (ARCHITECTURE §3.2 says game commands are recorded as replay inputs). A game command is now a
+recorded input of level `game` at the next tick, played back through the adapter; a fixture command (a save loaded, a reset)
+is recorded and labelled and refused at playback (REPLAY.md). D5: the earned recording's 18,450 inputs were one line past the
+runner's 1 MiB and the playback timed out; recorded inputs now go in chunks. D6: the stepped walking frames at 4,211–4,222
+showed the player behind the seller's crate; the phase is now the walk to the gate (3,200–3,211). D7: §9.10 states that the
+route's cards cost no panel time (`step28/qa/fix-d1/`: `d4-old-code` 3/7, `d4-fixed` 7/7).
