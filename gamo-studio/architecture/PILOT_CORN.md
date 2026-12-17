@@ -893,3 +893,13 @@ refused and the game recovers its `.bak` (or starts a new game), so the runner c
 failed a correct session (900 and 2,700 hidden ticks: `fix-d1/old-adapter`). The adapter now asks the game's loader
 (`SaveStore.load_file`, which only reads) what the reload will load and states that tick, or 0; the manifest declares the
 `persist` seam it reads.
+
+**Time QA: pass, with D2 and D3 (trivial), both corrected.** The time QA reproduced the matrix (every cell equal to step;
+9.998x, 19.996x and 70x headless), the verified speeds per runtime, a free-run at 10x, 20x and max paused at arbitrary
+ticks, and the earned route and endgame at 10x and 20x (14/14). D2: its wall-clock autosave variant (V1b, a read the lint
+states it cannot see) failed the matrix, as it must, but was attributed to movement, because Corn's checkpoint holds Main's
+autosave timer, last saved area, area fade and movement command in one key (`game.main`) declared under movement.
+`compareCell` now compares a differing key field by field where the dimensions declare its fields (`refineWhole`), and
+corn-matrix gives each of Main's fields to its owner: the same variant is attributed to background at step, 10x and 20x
+(`step28/qa/fix-d1/d2-matrix-V1b/`). D3: corn-speed-28 E's 1/4x label said its repeats were all of the paused tick at the
+start; it now counts those of the first tick and those drawn twice while running.
