@@ -14,7 +14,7 @@ at step, 1x, 10x, 20x and max (§4).
 | What | Value |
 |---|---|
 | Game commit audited in Step 00 and unchanged until this step | `567dd486` (1.0.45); no commit touched `motorio/` in between |
-| Game commit this step verifies | `@@GAME_COMMIT@@`, version 1.0.46 (§2.4: three loops made faster, no behaviour changed) |
+| Game commit this step verifies | `444e7de5`, version 1.0.46 (§2.4: three loops made faster, no behaviour changed) |
 | Save schema | 13; 11 and 12 are migrated by the game (`SaveMigration.gd`) |
 | The game's own suite | 163/163 on 1.0.45, 164/164 on 1.0.46 (`step29/suite-base`, `step29/suite-final`), by its own rule: PASS and no `SCRIPT ERROR` |
 | The player's real folder | `~/.local/share/godot/app_userdata/Motorio`, every file hashed before and after every run. The game deletes all 31 save slots on a new run and on a death: no run of it may ever see that folder |

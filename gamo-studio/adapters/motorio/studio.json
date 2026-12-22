@@ -3,7 +3,7 @@
   "game": "motorio",
   "adapter_version": "0.1.0",
   "sdk_range": "^0.2.1",
-  "verified_game_commit": "567dd486",
+  "verified_game_commit": "444e7de59e5e4709b8dba6b60a3ad24684062dc8",
   "quantum": {
     "unit": "dt",
     "value": {
@@ -6802,5 +6802,6 @@
   "timescale": {
     "dir": "timescale",
     "note": "Motorio's time-equivalence matrix"
-  }
+  },
+  "verified_source_tree_sha256": "48b19adce07cabf1dc2060d6bbfac06c052704aa1b5235c523474fc9e693d364"
 }
