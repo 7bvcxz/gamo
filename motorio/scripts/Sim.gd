@@ -1298,7 +1298,20 @@ func _place_edge_frozen() -> void:
 func _tick_frozen_drift(delta: float) -> void:
 	if frozen_cats.is_empty():
 		return
+	# Asked of the belts rather than of the ice. A world has near two hundred
+	# frozen cats and almost none of them is ever on a belt, and asking each one
+	# what is under it cost more than the rest of the tick put together. The
+	# answer is the same: only a block with a belt under it drifts, and a block
+	# that has come off one stands in the middle of its cell again.
+	var riding: Dictionary[Vector2i, bool] = _blocks_on_belts()
+	for cell: Vector2i in frozen_offset.keys():
+		if not riding.has(cell) and frozen_cats.has(cell):
+			frozen_offset.erase(cell)
+	if riding.is_empty():
+		return
 	for cell: Vector2i in frozen_cats.keys():
+		if not riding.has(cell):
+			continue
 		var drift: Vector2 = _prop_drift(cell)
 		if drift == Vector2.ZERO:
 			frozen_offset.erase(cell)
@@ -1332,6 +1345,19 @@ func _tick_frozen_drift(delta: float) -> void:
 		if thawed.has(cell):
 			thawed[ahead] = true
 		frozen_offset[ahead] = offset - Vector2(step) * float(Grid.CELL)
+
+## The frozen cats with a belt somewhere under them, by the cell that names them.
+func _blocks_on_belts() -> Dictionary[Vector2i, bool]:
+	var out: Dictionary[Vector2i, bool] = {}
+	for anchor: Vector2i in machines:
+		if machines[anchor].type != Defs.M_BELT:
+			continue
+		for dy in Defs.PROP_SIZE.y:
+			for dx in Defs.PROP_SIZE.x:
+				var origin: Vector2i = anchor - Vector2i(dx, dy)
+				if frozen_cats.has(origin):
+					out[origin] = true
+	return out
 
 ## Which way the belts under a block drag it. The block is a tile across and
 ## a belt is a cell, so it is whichever belt under it is found first -- in
@@ -1866,6 +1892,19 @@ func is_warm(cell: Vector2i) -> bool:
 func is_warm_at(point: Vector2) -> bool:
 	return base_placed and tiles_from_core_at(point) <= warm_radius
 
+## Whether the fire's ground reaches any frozen cat yet. `is_warm` decides; the
+## square around the fire only spares asking it about ice far outside the circle.
+func frozen_in_warmth() -> bool:
+	if not base_placed:
+		return false
+	var reach: int = ceili(Grid.cells(warm_radius)) + 1
+	var near := Rect2i(Grid.cell_at(core_centre()) - Vector2i.ONE * reach,
+		Vector2i.ONE * (reach * 2 + 1))
+	for cell: Vector2i in frozen_cats:
+		if near.has_point(cell) and is_warm(cell):
+			return true
+	return false
+
 ## Whether Grim is already carrying something. Asked in one place because there
 ## are three things she can be holding and only one pair of arms -- and because
 ## the last time a rule like this was written per case, six of nine handlers
@@ -2359,8 +2398,12 @@ static func frozen_stage(progress: float) -> int:
 ## stops, so carrying a half-melted one the rest of the way home works.
 func _tick_thaw(delta: float) -> void:
 	var woken: Array[Vector2i] = []
+	# `can_thaw` is the rule and still has the last word. The rectangle only
+	# spares asking it about the hundred and eighty that are nowhere near: it
+	# reaches past the thaw radius by a whole block on every side.
+	var near: Rect2i = base_rect().grow(ceili(Grid.cells(Defs.THAW_RADIUS)) + Defs.PROP_SIZE.x)
 	for cell: Vector2i in frozen_cats:
-		if not can_thaw(cell):
+		if not near.has_point(cell) or not can_thaw(cell):
 			continue
 		var progress: float = frozen_cats[cell] + delta / Defs.THAW_SECONDS
 		if progress >= 1.0:

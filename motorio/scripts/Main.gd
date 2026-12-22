@@ -2138,10 +2138,7 @@ func _update_missions() -> void:
 	if not Zone.has_world(zone()):
 		return
 	if not frozen_seen:
-		for cell: Vector2i in sim.frozen_cats:
-			if sim.is_warm(cell):
-				frozen_seen = true
-				break
+		frozen_seen = sim.frozen_in_warmth()
 	for row: Dictionary in Defs.MISSIONS:
 		var id: String = String(row["id"])
 		if bool(missions_done.get(id, false)):
