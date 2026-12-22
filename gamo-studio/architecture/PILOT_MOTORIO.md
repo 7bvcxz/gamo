@@ -55,14 +55,14 @@ no frame can be seen (CLOCK_CONTRACT §12).
 That is only honest if drawing decides nothing. 479 functions are reached from the game's 129 draw functions; what they write is
 four caches, each rebuilt from the state (`T-MOT-DRAW-PURE`, which fails on a planted write). The HUD's rectangles, which decide
 what a tap hits, are laid out in `HUD._process`. And measured: the same run with the gate held open ends in the same state, to the
-bit (§4.1).
+bit (acceptance part 6).
 
 ### 2.4 Three loops in the game (1.0.46)
 
 The rules themselves were still too slow for 20x in a factory, and two thirds of their cost was one habit in three places: asking
 each of a world's ~185 frozen cats, every tick, whether it is on a belt, near the fire, or in the warm circle. 1.0.46 asks the
-belts and a square around the fire first; the old rules still decide. `sim.tick` in a crowd went from 831 to 103 µs. The
-game's new test runs the old loops, word for word, beside the new ones for 1,800 ticks in five worlds and compares places, order,
+belts and a square around the fire first; the old rules still decide. `sim.tick` in a crowd went from 817 to 75 µs, in a
+43-machine belt loop from 1,023 to 287, and a whole frame without painting from 1.9 ms to 0.73 and 0.94. The game's new test runs the old loops, word for word, beside the new ones for 1,800 ticks in five worlds and compares places, order,
 offsets to the bit and who woke; four wrong versions of the change fail it. Players get the same saving in every frame.
 
 This is the only change to the game, and it is not needed for exactness: 1.0.45 runs the same ticks, slower.
@@ -126,7 +126,69 @@ transport is numbers on belt cells. The profile is about the length of a frame.
 
 ## 4. Results
 
-@@RESULTS@@
+Evidence: `~/Workspace/gamo-studio-artifacts/step29/`. Every run is of the committed game in sessions of its own user folder.
+
+### 4.1 The same ticks at every speed
+
+The matrix (`motorio-matrix`, `adapters/motorio/timescale/`) plays the fresh route, 17,302 ticks from the title to the first cat at
+the first mining post, and compares every tick, event and, at the probes, every variable with the stepped run.
+
+| Cell | Equal on every tick | Effective speed, every tick recorded |
+|---|---|---|
+| headless, step | the baseline | |
+| headless, 1x · 10x · 20x · max | yes | 1.0x · 10.0x · 19.4x · 19.8x |
+| headless, speeds changed on the way · overloaded on one core · saved and resumed | yes | |
+| rendered, 1x · 10x · 20x | yes | 1.0x · 9.9x · 15.2x |
+| rendered 10x with slow phases captured | yes | 9.9x |
+| fault: cold taken by the wall clock | caught, at tick 2 | |
+| fault: one tick skipped at 5,000 | caught, at tick 5,000 | |
+
+The longest run is the first day (§4.2): 118,780 ticks at 20x, median 20.0x, least 19.6x.
+
+**How fast is bounded by the game, not by the clock.** 20x leaves a tick 833 µs. Outdoors, with nothing painted, the game takes 730 to
+940 of them on this machine. A crowd of eight cats runs at 19.8x when asked for 20 (22.8x at max). A 43-machine belt loop, asked for
+20x, ran at 16.1 to 17.6x over three minutes and at 19.7x over a longer run; its states are the stepped run's either way, and the session
+says what it owes (`effective_speed`, `debt_ticks`). On a loaded machine 20x is less: a second process at full load on another core
+cost the recorded run a tenth. Rendered 20x (15.2x here, software GL) and the Web are not claimed at their speed.
+
+### 4.2 Actual play
+
+Two routes, by the keyboard only, from the title, with no fixture: `earned`. They were generated outside Studio (`route_gen.gd`: the
+game's own planner, with keys for hands) and played back in sessions; the states are the generator's.
+
+- **fresh-play**: 4.8 minutes, 599 inputs: the case, the fire, the hut, the pickaxe, the first stones, a cat thawed and put to work.
+- **first-day**: 33 minutes, 5,016 inputs, to the second morning: eight mining posts, a generator, belts, six cats, dusk, the night in the hut.
+
+### 4.3 1x is still the game
+
+`plain_play.gd` plays both routes in the engine's own loop with no runner of Studio in it. The states of 1.0.45 and of 1.0.46 are the
+same at every 600th tick of both, and they are the ones the sessions reach (`step29/ab-1x/`). What this does not say: a player's frames are
+as long as their display makes them; here, as in the sessions, each is 1/60 s.
+
+### 4.4 Situations
+
+Each stepped and at 20x, the whole fingerprint compared (`tools/acceptance/motorio-29.mjs`, parts 3 to 9):
+
+- saves of schema 11 and 12, migrated by the game, ten minutes on from each; a save of a schema it does not know, refused;
+- three minutes each of a belt loop, a line that spills and a crowd; two minutes of sprinting at walls and machines: never inside one;
+- a night: carried home, the door, the morning;
+- checkpoints with a cat in her arms and a key held, with a window open, and indoors at night: rewound in place and restored in a
+  new session at 20x, the run goes on to the bit; refused while a thing is flying into her hands;
+- a recording of keys, holds and commands, played back equal at step, 10x and 20x;
+- eleven commands against the keys they stand for: the same state;
+- F2 pressed: the clock stops with `E_CLOCK_GUARD`.
+
+### 4.5 The Web
+
+The QA build in Chromium reaches the native run's state every 600 ticks to 4,800 (the first cat at work), stepped and asked for 20x. It runs
+one tick a browser frame: 0.88 to 0.97x whatever is asked. No speed is claimed there.
+
+### 4.6 A build without Studio
+
+Exported from the commit as a player gets it: nothing of Studio in the pack; the engine starts and draws in Chromium, desktop and phone-sized
+(emulated: no phone was used). Built twice, 325 of 326 packed files are the same bytes; the other is `Main.tscn`, whose nodes have no
+fixed ids, so Godot writes random ones on every export. **The release gate still refuses the game**, for a reason older than Studio: three
+of its own debug actions (`debug_speed`, `debug_unlock`, `debug_scenario`) answer any player's key.
 
 ## 5. Coverage
 
@@ -142,6 +204,7 @@ transport is numbers on belt cells. The profile is about the length of a frame.
 | Research, box makers, smelters, collision-layer block traits | named in `AGENTS.md` | not in this game's code (the audit, §13): nothing to adopt |
 | The slot machine (gacha) | off in the shipped game (`Defs.GACHA_ENABLED`) | not offered |
 | Balance as data | the game's numbers are GDScript constants | not covered by design, as for Corn |
+| A touch device | the game shows its pad from the start, scales differently and sorts echoes of a tap by the wall clock (750 ms) only on one; no Studio session is one | **not covered**: declared in the adapter (`wall_guarded_input`), never met in a session |
 | Presentation | everything that follows the frame delta is exact; four HUD pulses and all sound are wall time | declared (`tolerance`) |
 
 ## 6. Adopting the next game of this shape
@@ -171,3 +234,4 @@ with the one that matters reproduced:
 - `shelter_age` survives a new run and a load, so after one hut the next game's second task comes without its wait; `build_dir` survives too.
 - A cat saved while carrying loses what it carried; the three generators start over on a load.
 - The save list opens 31 files in every redraw while it is on screen.
+- Its debug keys are live in the shipped game, and `Main.tscn` has no fixed node ids (§4.6).

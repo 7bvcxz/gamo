@@ -150,6 +150,13 @@ try {
     const steps = r.step.states; const far = new Set(steps.map((x) => `${Math.round(x.x / 16)},${Math.round(x.y / 16)}`)).size;
     check('6. she runs at walls and machines for two minutes: the same place at 20x as stepped, and never inside a machine', equalRuns(r) && steps.every((x) => !x.inside.length) && far > 12, { places: far, inside: steps.flatMap((x) => x.inside).slice(0, 3), eff: r['20'].eff.slice(0, 4) });
   }
+  if (part(6)) {
+    // the canvas gate changes no state: the same busy run with every frame painted
+    const run = (paint) => { const s = start({ mode: 'engine-fixed-step', ...(paint ? { fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } } : {}) }); game(s, 'new_world', { seed: 4207 }); game(s, 'situation', { name: 'crowd' }); if (paint) must('control.seed', { session: s, rule: 'draw_always', on: true }); must('time.set', { session: s, speed: 'max' });
+      must('input.batch', { session: s, inputs: [hold('move_right', 30, 60), hold('move_down', 100, 50), hold('move_left', 160, 120), key('2', 300), key('M', 400), key('M', 520)] }); const r = adv(s, 3600); const o = { ...both(s), gated: Number(r.render.canvas_gated_ticks), effective: r.request.effective_speed }; stop(s); return o; };
+    const off = run(false); const on = run(true); results.paint = { off, on };
+    check('6. a minute in the crowd with every frame painted and with none: the same state, every variable of it', same([off.tick, off.hash, off.whole], [on.tick, on.hash, on.whole]) && off.gated >= 3598 && on.gated <= 2, { off, on });
+  }
   if (part(7)) {
     const r = twice((s) => { game(s, 'new_world', { seed: 4207 }); game(s, 'situation', { name: 'starter_factory' }); game(s, 'set_day_clock', { time_left: 260 }); }, 21000, { chunk: 1500, probe: (s) => ({ ...both(s), day: get(s, 'run.day'), screen: get(s, 'run.screen'), left: Math.round(get(s, 'run.time_left')) }) }); results.night = r;
     const days = r.step.states.map((x) => x.day); const screens = new Set(r.step.states.map((x) => x.screen));
