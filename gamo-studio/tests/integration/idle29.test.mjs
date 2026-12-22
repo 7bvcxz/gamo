@@ -1,0 +1,122 @@
+// Step 29 (#225): a game whose rules run in _process(delta) under Studio's clock (Motorio's shape), on a small fixture game.
+// - T-TICK-IDLE: with `tick_phase: "idle"` a tick ends after the last node's _process: the game's clock moves by exactly one in
+//   each, a key addressed to tick T is first seen by the rule in the T-th frame, a checkpoint holds whole ticks, and step, 1x,
+//   20x and max give the same hash at every tick. The control says the tick ends at the physics step (what every session
+//   assumed before): the clock is off in every tick and the key arrives a frame early.
+// - T-DRAW-GATE: while no frame can be seen the adapter's canvas gate is closed: _draw does not run (it runs on every tick when
+//   the adapter has no gate), the state is the same; a rendered session at a draw rate paints only the frames it draws; a
+//   capture shows the state of its own tick.
+// - T-ENTROPY-PIN: a number the game draws from the global generator when a key goes down is the same in every session and after
+//   a restore, though the game calls randomize() and its _draw draws from the same generator.
+// - T-RPL-NOT-FRESH: tick 0 is a fresh start only while nothing has set the state (found by Motorio's acceptance).
+// - T-ENT-GRID-IDS: entity.list, entity.inspect and the after_id cursor agree on what an id is, for things named by their cell.
+// - T-BATCH-GESTURE: input.batch takes gestures with their hold, in its own order.
+import { tmp } from '../helpers/tmp.mjs';
+import { readPng } from '../helpers/png.mjs';
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { Gateway } from '../../src/gateway/gateway.mjs';
+import { buildRegistry } from '../../src/gateway/compose.mjs';
+
+const GAME = 'gamo-studio-tests-fixtures-idle-game';
+const FIX = { ceiling: ['read', 'capture', 'input', 'control', 'fixture'] };
+const HOME = tmp('gs-idle29-'); const g = new Gateway({ registry: buildRegistry(), home: HOME }); after(async () => { await g.close(); });
+const ok = (e) => { assert.equal(e.ok, true, JSON.stringify(e.error)); return e.result; };
+const start = async (o = {}) => ok(await g.invoke('session.start', { project: GAME, mode: 'step', include_dirty: true, ...o }, FIX)).session;
+const stop = (s) => g.invoke('session.stop', { session: s });
+const all = async (s) => ok(await g.invoke('state.get', { session: s, select: 'all' })).state;
+const adv = async (s, ticks) => ok(await g.invoke('time.advance', { session: s, ticks }));
+const hash = async (s) => ok(await g.invoke('state.hash', { session: s })).sha256;
+// D held 40 ticks from 5; Z held 30 ticks from 10, then tapped at 60 and 61
+const INPUTS = [{ tick: '5', action: 'go', kind: 'hold', hold_ticks: 40 }, { tick: '10', device: 'key', key: 'Z', kind: 'hold', hold_ticks: 30 }, { tick: '60', device: 'key', key: 'Z' }, { tick: '62', device: 'key', key: 'Z', kind: 'hold', hold_ticks: 3 }];
+const batch = (s) => g.invoke('input.batch', { session: s, inputs: INPUTS });
+
+async function run(o, { speed = null } = {}) {
+  const s = await start(o); const hashes = [];
+  if (speed) ok(await g.invoke('time.set', { session: s, speed }));
+  ok(await batch(s)); let last;
+  for (let i = 0; i < 12; i++) { last = await adv(s, 10); hashes.push(await hash(s)); }
+  const st = await all(s); const game = ok(await g.invoke('state.get', { session: s, select: 'game' })).state.value;
+  const v = ok(await g.invoke('session.verdict', { session: s })); await stop(s);
+  return { hashes, st, game, last, v };
+}
+
+test('T-TICK-IDLE: a tick of a _process game ends after its last node: exact at step, 1x, 20x and max, the key first seen in its own frame; the old boundary is off by a frame and is counted', async () => {
+  const base = await run({ mode: 'step' });
+  assert.deepEqual([base.last.tick, base.last.game_clock, base.last.clock_mismatches, base.last.hidden_ticks], ['120', '120', 0, 0]);
+  assert.equal(base.st.held_from, 10, 'the key of tick 10 is first down in the tenth frame');
+  assert.equal(base.st.luck.length, 3);
+  for (const speed of ['1', '20', 'max']) {
+    const r = await run({ mode: 'engine-fixed-step' }, { speed });
+    assert.deepEqual(r.hashes, base.hashes, `the same hash every ten ticks at ${speed}x`);
+    assert.deepEqual([r.last.clock_mismatches, r.last.hidden_ticks], [0, 0], speed);
+  }
+  // the control: the same game, its tick said to end with the physics step
+  const c = await run({ mode: 'step', fixture_env: { IDLE_FIXTURE_PHASE: 'physics' } });
+  assert.ok(c.last.clock_mismatches > 0, `the old boundary finds the clock off (${c.last.clock_mismatches} mismatches)`);
+  assert.equal(c.st.held_from, 9, 'and delivers the key of tick 10 inside tick 9');
+  assert.notDeepEqual(c.hashes, base.hashes);
+});
+
+test('T-TICK-IDLE: a checkpoint of a _process game holds whole ticks: rewound and restored, it goes on as the straight run did', async () => {
+  const s = await start(); ok(await batch(s)); await adv(s, 33);
+  ok(await g.invoke('snapshot.save', { session: s, name: 'mid' })); const at = await all(s);
+  assert.equal(at.tick, 33);
+  await adv(s, 87); const straight = await hash(s);
+  ok(await g.invoke('snapshot.load', { session: s, name: 'mid' })); assert.deepEqual(await all(s), at);
+  await adv(s, 87); assert.equal(await hash(s), straight, 'rewound in place');
+  const r = ok(await g.invoke('snapshot.restore', { project: GAME, name: 'mid', mode: 'engine-fixed-step', include_dirty: true }));
+  ok(await g.invoke('time.set', { session: r.session, speed: '20' }));
+  const last = await adv(r.session, 87); assert.equal(await hash(r.session), straight, 'restored in a new session, at 20x');
+  assert.deepEqual([last.clock_mismatches, last.hidden_ticks], [0, 0]);
+  await stop(s); await stop(r.session);
+});
+
+test('T-DRAW-GATE: no frame, no _draw: a headless run paints nothing and has the same state; a rendered run at a draw rate paints the frames it draws, and a capture shows its own tick', async () => {
+  const h = await run({ mode: 'engine-fixed-step' }, { speed: '20' });
+  assert.ok(h.game.painted <= 3, `headless painted ${h.game.painted} times in 120 ticks`);
+  assert.equal(h.last.render.canvas_open, false); assert.ok(Number(h.last.render.canvas_gated_ticks) >= 118, h.last.render.canvas_gated_ticks);
+  const s = await start({ mode: 'engine-fixed-step', runtime: 'native-rendered', viewport: '320x240' });
+  ok(await g.invoke('time.set', { session: s, speed: '20', draw_hz: 10 })); ok(await batch(s));
+  const r = await adv(s, 120); const game = ok(await g.invoke('state.get', { session: s, select: 'game' })).state.value;
+  assert.equal(await hash(s), h.hashes.at(-1), 'rendered, the same state');
+  assert.ok(game.painted < 60, `rendered at 10 drawn frames a second painted ${game.painted} times in 120 ticks`);
+  assert.ok(Number(r.render.canvas_gated_ticks) > 60, r.render.canvas_gated_ticks);
+  // the ball stands where the state says: x is 40 (D held 40 ticks), drawn at 100 + x, whatever was painted before
+  const shot = ok(await g.invoke('capture.frame', { session: s })); const png = readPng(path.join(HOME, 'runs', s, shot.path));
+  const lit = []; for (let x = 0; x < png.w; x++) if (png.px[(100 * png.w + x) * 4] > 200) lit.push(x);
+  assert.ok(lit.length > 8 && lit[0] >= 130 && lit.at(-1) <= 150, `the ball is drawn at 132..149: ${lit[0]}..${lit.at(-1)}`);
+  await stop(s);
+});
+
+test('T-ENTROPY-PIN: what the game draws from the global generator at a key press is the tick\'s, in every session', async () => {
+  const a = await run({ mode: 'step' }); const b = await run({ mode: 'engine-fixed-step' }, { speed: 'max' });
+  assert.equal(a.st.luck.length, 3); assert.deepEqual(a.st.luck, b.st.luck); assert.equal(new Set(a.st.luck).size, 3, 'and is not one number');
+});
+
+test('T-BATCH-GESTURE: a batch refuses an entry that is neither or both, a key it does not know, and takes nothing then', async () => {
+  const s = await start();
+  for (const bad of [{ tick: '5' }, { tick: '5', action: 'go', device: 'key', key: 'Z' }, { tick: '5', device: 'key', key: 'NoSuchKey' }]) {
+    const e = await g.invoke('input.batch', { session: s, inputs: [{ tick: '4', action: 'go' }, bad] }); assert.equal(e.ok, false); assert.equal(e.error.code, 'E_SCHEMA');
+  }
+  assert.equal(ok(await g.invoke('time.state', { session: s })).pending_inputs, 0, 'all or none');
+  await stop(s);
+});
+
+test('T-RPL-NOT-FRESH: a recording begun at tick 0 after a command set the state starts from a checkpoint and plays back equal; with nothing set it is a fresh start', async () => {
+  const s = await start({ project: 'motorio' }); ok(await g.invoke('game.motorio.new_world', { session: s, seed: 77 }, FIX));
+  const r = ok(await g.invoke('replay.record.start', { session: s, name: 'set-first' }, FIX)); assert.equal(r.start.fresh, undefined, 'the world is in no input: not a fresh start'); assert.ok(r.start.snapshot_sha256);
+  ok(await g.invoke('input.batch', { session: s, inputs: [{ tick: '5', action: 'move_right', kind: 'hold', hold_ticks: 40 }] })); await adv(s, 60); ok(await g.invoke('replay.record.stop', { session: s })); await stop(s);
+  const p = ok(await g.invoke('replay.play', { project: 'motorio', name: 'set-first', include_dirty: true }, FIX)); assert.equal(p.equal, true, JSON.stringify(p.first_divergence)); assert.equal(p.compared, 60);
+  const f = await start({ project: 'motorio' }); assert.deepEqual(ok(await g.invoke('replay.record.start', { session: f, name: 'nothing-set' })).start, { fresh: true }); await stop(f);
+});
+
+test('T-ENT-GRID-IDS: every entity a grid game lists can be inspected by its id and paged past, negative cells too', async () => {
+  const s = await start({ project: 'motorio' }); ok(await g.invoke('game.motorio.new_world', { session: s, seed: 4207 }, FIX)); ok(await g.invoke('game.motorio.situation', { session: s, name: 'crowd' }, FIX));
+  const seen = []; let after = null; let total;
+  for (let i = 0; i < 100; i++) { const r = ok(await g.invoke('entity.list', { session: s, kind: 'ore', limit: 40, ...(after ? { after_id: after } : {}) })); total = Number(r.total); seen.push(...r.items.map((x) => x.id)); if (!r.items.length || seen.length >= total) break; after = r.items.at(-1).id; }
+  assert.equal(seen.length, total, 'the cursor walks every seam'); assert.equal(new Set(seen).size, total); assert.ok(seen.some((x) => /-/.test(x)), 'some are at negative cells');
+  for (const m of ok(await g.invoke('entity.list', { session: s, kind: 'machine' })).items) { const e = ok(await g.invoke('entity.inspect', { session: s, id: m.id })); assert.equal(e.found, true, m.id); assert.equal(typeof e.state.machine, 'string'); }
+  await stop(s);
+});

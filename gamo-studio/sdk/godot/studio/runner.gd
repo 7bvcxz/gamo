@@ -23,7 +23,7 @@ extends SceneTree
 ## counted and reported, never hidden.
 
 const PROTOCOL := "1.0"
-const SDK_VERSION := "0.2.0"
+const SDK_VERSION := "0.2.1"
 const WATCHDOG_MS := 10000
 const MAX_LINE := 1048576
 
@@ -62,6 +62,7 @@ var _speed_den := 1
 var _speed_max := false
 var _rate := 60
 var _executed := 0                   # scheduler ticks run (= game ticks expected)
+var _changed_by_hand := false        # a game command, a test control or a checkpoint has set this session's state: at tick 0 it is not a fresh start any more (Step 29)
 var _exec_since_anchor := 0
 var _anchor_us := 0
 var _debt := 0
@@ -122,6 +123,8 @@ var _load_us := 0                    # test hook: wall time each tick costs (a s
 var _draw_hz := 0                    # rendered sessions: draw at most this many frames per wall second (0 = every iteration)
 var _last_draw_us := 0
 var _frames_skipped := 0
+var _canvas_open := true             # the adapter's canvas is drawn (Step 29: draw_gate); false: its _draw callbacks are held back
+var _canvas_gated_ticks := 0         # ticks whose frame nobody could see and whose canvas was not drawn either
 var _audio_policy := "auto"          # auto: mute the master bus above 1x (no voice storm, no pitch-shifted claim); mute; play
 var _audio_muted := false            # Studio holds the master bus silent (its own state, not the game's)
 var _audio_game_db := 0.0            # the game's master volume while Studio holds it silent (restored on release)
@@ -432,6 +435,23 @@ func _process_body(_delta: float) -> bool:
 		return true
 	if _quit_at_frame >= 0:
 		OS.delay_usec(2000)              # closing: no spin while the mixer lets go
+	if _boundary_is_late():
+		return false                     # this tick is not over: the game's own _process callbacks are its second half
+	return _boundary()
+
+## Where a tick ends (Step 29, CLOCK_CONTRACT §6 "tick phase"). The main loop's _process runs BEFORE any node's _process
+## (measured: loop physics, node physics, loop process, node process). A game whose rules run in the physics step (the
+## reference, Corn's seam) has finished its tick by then. A game whose rules run in _process(delta) (Motorio) has not: its
+## clock has not moved, a hash, a checkpoint or an `until` read there is half a tick old, and the next tick's inputs would
+## reach it inside the present one. Its adapter says `tick_phase: "idle"`, and the same boundary runs after the last node's
+## _process instead (the late node). Everything else is unchanged: one physics step, one idle phase, then the boundary.
+var _tick_idle := false
+var _late_node: Node = null
+
+func _boundary_is_late() -> bool:
+	return _tick_idle and _late_node != null and is_instance_valid(_late_node) and _late_node.is_inside_tree()
+
+func _boundary() -> bool:
 	_link()
 	if _adapter != null and _attached_scene != null:
 		_after_tick()
@@ -444,7 +464,7 @@ func _process_body(_delta: float) -> bool:
 	_gate_draw()
 	return false
 
-## Decide at the END of an iteration whether the next one runs a tick, so the physics server is
+## Decide at the END of an iteration (the boundary, _boundary_is_late) whether the next one runs a tick, so the physics server is
 ## already active when the next iteration flushes its queries (Area2D signals of the previous step):
 ## the flush then happens exactly where it happens in an ungated run. The next iteration's first
 ## callback still applies inputs and asks hold()/barrier(), and may pause it after all.
@@ -728,6 +748,7 @@ func _apply_snapshot(id: String, data: Dictionary, rebuilt: bool = false) -> voi
 		return
 	var tick := int(String(data.get("tick", "0")))
 	var run: Dictionary = data.get("runner", {})
+	_changed_by_hand = true
 	_executed = tick
 	_applied_through = tick
 	_last_applied = []
@@ -786,9 +807,11 @@ func _attach_if_needed() -> void:
 	var caps: Dictionary = _adapter.capabilities() if _adapter.has_method("capabilities") else {}
 	_hold_actions = caps.get("hold_actions", [])
 	_pres_binding = String(caps.get("presentation_binding", "exact"))
+	_tick_idle = String(caps.get("tick_phase", "physics")) == "idle"
 	_pres_binding_reason = String(caps.get("presentation_reason", ""))
 	_attached_scene = scene
 	_attach_count += 1
+	_canvas_open = true                  # a new scene is shown: the gate closes it again at the end of this iteration
 	_scan_presentation()
 	if first:
 		_attach_us = Time.get_ticks_usec()
@@ -1104,23 +1127,48 @@ func _check_overrun() -> void:
 ## iteration but draws only `_draw_hz` frames per wall second (RenderingServer.render_loop_enabled),
 ## so simulation steps and rendered frames are distinct and both are reported. A capture draws every
 ## iteration (its frames show consecutive ticks) unless it is `natural`, which keeps the draw rate and
-## captures the frames the screen showed (Step 14); headless and the Web draw as they do.
+## captures the frames the screen showed (Step 14); headless draws nothing; the Web draws every browser frame unless a draw rate
+## was asked for (Step 29: a frame not drawn there is a tick that costs no picture; still at most one tick a browser frame).
 func _gate_draw() -> void:
-	if _web or DisplayServer.get_name() == "headless":
+	if _web and _draw_hz <= 0:
+		if not _canvas_open:
+			RenderingServer.render_loop_enabled = true
+			_gate_canvas(true)
+		return
+	if DisplayServer.get_name() == "headless":
+		_gate_canvas(_mode == "realtime")    # nothing is ever drawn here: the canvas can stay closed under Studio's clock
 		return
 	if _draw_hz <= 0 or (not _capture.is_empty() and not bool(_capture.get("natural", false))) or _mode == "realtime":
 		if not RenderingServer.render_loop_enabled:
 			RenderingServer.render_loop_enabled = true
+		_gate_canvas(true)
 		return
 	var now := Time.get_ticks_usec()
 	var draw := now - _last_draw_us >= 1000000 / _draw_hz
 	RenderingServer.render_loop_enabled = draw
+	# a stopped clock draws the same picture again: its canvas stays open (a re-open redraws all of it)
+	_gate_canvas(draw or paused or not _committed)
 	if draw:
 		_last_draw_us = now
 	else:
 		_frames_skipped += 1
 		if _tick_ran and _has_gpu_particles():
 			_gpu_draw_skipped += 1           # a tick whose frame is not drawn: GPU particles skip its step (paused frames do not count)
+
+## The canvas gate (Step 29, ADAPTER_CONTRACT §2 `draw_gate`). RenderingServer.render_loop_enabled stops the renderer, not the
+## game: every CanvasItem that queued a redraw still runs its _draw, drawn or not, headless included. A game that paints itself
+## in _draw pays for a picture nobody sees on every tick (Motorio: 4.7 ms of a 5.6 ms tick). An adapter whose _draw code writes
+## nothing a rule reads may take `draw_gate(open)`: closed, it holds its canvas back; open, it shows it again, and showing it
+## queues a redraw of all of it, so the frame about to be drawn is painted from the state of its own tick. Without the method
+## nothing changes. It is asked only when the answer changes, and a new scene starts open.
+func _gate_canvas(open: bool) -> void:
+	if _adapter == null or _attached_scene == null or not _adapter.has_method("draw_gate"):
+		return
+	if open != _canvas_open:
+		_adapter.draw_gate(open)
+		_canvas_open = open
+	if not open and _tick_ran:
+		_canvas_gated_ticks += 1
 
 func _count_held(reasons: Array) -> void:
 	if _held_reasons.is_empty():
@@ -1319,7 +1367,7 @@ func _clock_view() -> Dictionary:
 		"wall": {"since_attach_ms": str((now - _attach_us) / 1000) if _attach_count > 0 else "0", "running_ms": str(_wall_running_us / 1000),
 			"paused_ms": str(_wall_paused_us / 1000), "held_ms": str(_wall_held_us / 1000), "idle_ms": str(_wall_idle_us / 1000), "unix_ms": str(int(Time.get_unix_time_from_system() * 1000.0))},
 		"guards": {"violations": _guard_violations, "last": _guard_last if not _guard_last.is_empty() else null, "time_scale": Engine.time_scale, "off": _guard_off() if _guard_off() != "" else null},
-		"tick": str(_executed), "game_clock": str(_adapter.clock()) if _attached_scene else null,
+		"tick": str(_executed), "game_clock": str(_adapter.clock()) if _attached_scene else null, "changed_by_hand": _changed_by_hand,
 		"held": {"reasons": _held_reasons, "frames": _held_frames_total, "ticks_while_held": _ticks_while_held},
 		"debt_ticks": str(_debt), "debt_rebased_ticks_total": str(_debt_rebased_total), "effective_speed": snappedf(eff, 0.001),
 		"clock_mismatches": _mismatches, "hidden_ticks": _hidden_ticks, "reattach_jumps": _reattach_jumps, "game_clock_at_attach": str(_game_clock0),
@@ -1329,7 +1377,7 @@ func _clock_view() -> Dictionary:
 		"audio": {"policy": _audio_policy, "master_muted": _audio_muted, "bus_muted": AudioServer.is_bus_mute(0), "bus_volume_db": snappedf(AudioServer.get_bus_volume_db(0), 0.01),
 			"game_volume_db": snappedf(_audio_game_db if _audio_muted else AudioServer.get_bus_volume_db(0), 0.01), "game_changes_while_silenced": _audio_game_changes, "audible_unpaced_ticks": _audible_unpaced},
 		"presentation": _presentation_exact(),
-		"render": {"draw_hz": _draw_hz, "frames_drawn": str(Engine.get_frames_drawn()), "frames_skipped": _frames_skipped, "iterations": str(_frames)}, "barriers": _barriers, "attached": _attached_scene != null, "attach_count": _attach_count,
+		"render": {"draw_hz": _draw_hz, "frames_drawn": str(Engine.get_frames_drawn()), "frames_skipped": _frames_skipped, "iterations": str(_frames), "canvas_open": _canvas_open, "canvas_gated_ticks": str(_canvas_gated_ticks)}, "barriers": _barriers, "attached": _attached_scene != null, "attach_count": _attach_count,
 		"attach_refused": _attach_refused, "scene": current_scene.scene_file_path if current_scene else "",
 		"pending_inputs": _inputs.size(),
 	}
@@ -1357,6 +1405,8 @@ func _apply_inputs(tick: int, held := false) -> void:
 	if not held:
 		_applied_through = maxi(_applied_through, tick)
 		_last_applied = []
+		if _adapter.has_method("before_inputs"):
+			_adapter.before_inputs(tick)     # Step 29: a game whose event handlers draw from the global generator has it pinned to the tick here
 	var i := 0
 	while i < _inputs.size() and int(_inputs[i]["tick"]) <= tick:
 		if _env_frames_left > 0:
@@ -1471,11 +1521,14 @@ func _record_tick() -> void:
 		# field's hash with its declared paths taken out — what must still be equal (Step 13 review M1)
 		var vals := {}
 		var groups := {}
+		var with_rest: bool = _rec.get("rest", true)
 		for path in _rec["tolerance_paths"]:
-			var v: Dictionary = _adapter.project(String(path))
-			vals[String(path)] = v.get("value", null)
+			# a path inside the canonical projection is read from the one just taken: asking the adapter again builds all of it
+			# again, once per path per tick (Step 29: 25 paths were 3 ms of a tick); only a path outside it is asked for
+			var hit := _value_in(all, String(path))
+			vals[String(path)] = hit[0] if not hit.is_empty() else _adapter.project(String(path)).get("value", null)
 			var top := String(path).get_slice(".", 0)
-			if String(path).contains("."):
+			if with_rest and String(path).contains("."):
 				if not groups.has(top):
 					groups[top] = []
 				(groups[top] as Array).append(String(path).substr(top.length() + 1))
@@ -1483,14 +1536,25 @@ func _record_tick() -> void:
 		for top in groups:
 			var c: Variant = all.get(top, null)
 			if c is Dictionary:
-				c = (c as Dictionary).duplicate(true)
+				# a copy as deep as the deepest path taken out of it (Step 29: ten deep copies were a third of a recorded tick)
+				c = (c as Dictionary).duplicate((groups[top] as Array).any(func(x: String) -> bool: return x.contains(".")))
 				for sub in groups[top]:
 					_erase_path(c, String(sub))
 			rest[top] = JSON.stringify(c, "", true, true).sha256_text().substr(0, 8)
 		row["values"] = vals
-		row["rest"] = rest
+		if with_rest:
+			row["rest"] = rest
 	(_rec["ticks"] as Array).append(row)
 	_obs_work_ticks += 1
+
+## The value at a dotted path of a projection, in a list of one; an empty list when the path is not there.
+func _value_in(d: Dictionary, path: String) -> Array:
+	var cur: Variant = d
+	for part in path.split("."):
+		if not (cur is Dictionary) or not (cur as Dictionary).has(part):
+			return []
+		cur = cur[part]
+	return [cur]
 
 func _erase_path(d: Dictionary, path: String) -> void:
 	var parts := path.split(".")
@@ -2232,6 +2296,7 @@ func _request(m: Dictionary) -> void:
 			if gr is Dictionary and (gr as Dictionary).has("error"):
 				_err(id, String(gr["error"]), String(gr.get("message", "")))
 			else:
+				_changed_by_hand = true
 				if gr is Dictionary and String((gr as Dictionary).get("clock_rebase", "")) != "":
 					_command_rebase(String(gr["clock_rebase"]), c_before, bool(gr.get("reloading", false)), int(gr.get("clock_rebase_to", -1)))
 				if not _rec.is_empty() and String(_rec["stopped"]) == "":
@@ -2458,7 +2523,7 @@ func _request(m: Dictionary) -> void:
 						skip[int(pe.get("seq", 0))] = true
 				_rec = {"start_tick": _executed, "inputs": [], "ticks": [], "fixture": false, "stopped": "", "every": maxi(1, int(args.get("every", 1))),
 					"tolerance_paths": args.get("tolerance_paths", []) if args.get("tolerance_paths", []) is Array else [],
-					"skip_seqs": skip, "seen_seqs": {}, "events": [], "events_lost": 0, "event_seq": int(_event_window().get("last", 0)), "mode": _mode}
+					"rest": bool(args.get("rest", true)), "skip_seqs": skip, "seen_seqs": {}, "events": [], "events_lost": 0, "event_seq": int(_event_window().get("last", 0)), "mode": _mode}
 				_ok(id, {"start_tick": str(_executed), "pending_inputs": _inputs.size(), "mode": _mode})
 		"replay.rec.stop":
 			if _rec.is_empty():
@@ -2732,6 +2797,11 @@ func _late_frame() -> void:
 	if _tick_ran and not _real_time() and heard and not _tick_audible:
 		_audible_unpaced += 1
 	_tick_audible = false
+	if _boundary_is_late():
+		_in_process_phase = false        # every consumer of this tick has run: a read is answered now, not deferred
+		var t0 := Time.get_ticks_usec()
+		_boundary()                      # a watchdog that ends the session has already asked the tree to quit
+		_runner_us += Time.get_ticks_usec() - t0
 
 func _make_late_node() -> void:
 	var gs := GDScript.new()
@@ -2743,6 +2813,7 @@ func _make_late_node() -> void:
 	n.name = "StudioLateFrame"
 	n.process_mode = Node.PROCESS_MODE_ALWAYS
 	n.process_priority = 1 << 30
+	_late_node = n
 	root.add_child.call_deferred(n, false, Node.INTERNAL_MODE_BACK)   # internal: root.get_children() is the game's (Step 11 delta NEW-5)
 
 ## What the master bus would let through right now (not what Studio intends).
@@ -2867,6 +2938,14 @@ func _input_batch(id: String, args: Dictionary) -> void:
 		return
 	var plan: Array = []
 	for it in items:
+		if typeof(it) == TYPE_DICTIONARY and it.has("device"):
+			# a gesture in the batch (Step 29): a key, a click or a touch, in the order the batch gives, with its hold
+			var g := _gesture_plan(it)
+			if g.has("error"):
+				_err(id, String(g["code"]), String(g["error"]))
+				return
+			plan.append_array(g["plan"])
+			continue
 		if typeof(it) != TYPE_DICTIONARY or not InputMap.has_action(String(it.get("action", ""))):
 			_err(id, "E_SCHEMA", "every input needs an action the game has: %s" % str(it))
 			return
@@ -2919,17 +2998,25 @@ func _input_send(id: String, args: Dictionary) -> void:
 ## A gesture (Step 13): a key by name, a mouse button at a viewport position, or a touch, pressed at a tick
 ## and released after hold_ticks (durations are ticks; a wall duration is converted by the caller).
 func _gesture_send(id: String, args: Dictionary) -> void:
+	var g := _gesture_plan(args)
+	if g.has("error"):
+		_err(id, String(g["code"]), String(g["error"]))
+		return
+	for e in g["plan"]:
+		_schedule(e)
+	_ok(id, {"at_tick": str(g["at"]), "pending": _inputs.size()})
+
+## The entries one gesture is (its press, its release), or why it is refused.
+func _gesture_plan(args: Dictionary) -> Dictionary:
 	var at := int(args.get("tick", _applied_through + 1))
 	if at <= _applied_through:
-		_err(id, "E_TICK_PAST", "inputs for tick %d were already applied (inputs are applied up to %d)" % [at, _applied_through])
-		return
+		return {"code": "E_TICK_PAST", "error": "inputs for tick %d were already applied (inputs are applied up to %d)" % [at, _applied_through]}
 	var e := {"kind": String(args.get("device", "key"))}
 	match String(e["kind"]):
 		"key":
 			var code := OS.find_keycode_from_string(String(args.get("key", "")))
 			if code == KEY_NONE:
-				_err(id, "E_SCHEMA", "no key named %s" % String(args.get("key", "")))
-				return
+				return {"code": "E_SCHEMA", "error": "no key named %s" % String(args.get("key", ""))}
 			e["keycode"] = int(code)
 		"mouse", "touch":
 			e["x"] = float(args.get("x", 0.0))
@@ -2939,20 +3026,20 @@ func _gesture_send(id: String, args: Dictionary) -> void:
 			else:
 				e["index"] = int(args.get("index", 0))
 		_:
-			_err(id, "E_SCHEMA", "device must be key, mouse or touch")
-			return
+			return {"code": "E_SCHEMA", "error": "device must be key, mouse or touch"}
 	var kind := String(args.get("kind", "tap"))
+	var plan: Array = []
 	var press := e.duplicate()
 	press["tick"] = at
 	press["pressed"] = true
 	if kind != "release":
-		_schedule(press)
+		plan.append(press)
 	if kind == "tap" or kind == "hold" or kind == "release":
 		var rel := e.duplicate()
 		rel["tick"] = at + (0 if kind == "release" else maxi(1, int(args.get("hold_ticks", 1))))
 		rel["pressed"] = false
-		_schedule(rel)
-	_ok(id, {"at_tick": str(at), "pending": _inputs.size()})
+		plan.append(rel)
+	return {"at": at, "plan": plan}
 
 func _env_send(id: String, args: Dictionary) -> void:
 	var kind := String(args.get("kind", ""))
@@ -2973,6 +3060,7 @@ func _seed(id: String, args: Dictionary) -> void:
 	if why != "":
 		_err(id, "E_UNSUPPORTED", why)
 		return
+	_changed_by_hand = true
 	if rule in _RUNNER_RULES:
 		if on:
 			_runner_controls[rule] = true

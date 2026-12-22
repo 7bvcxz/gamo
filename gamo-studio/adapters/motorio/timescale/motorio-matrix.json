@@ -1,0 +1,422 @@
+{
+  "format": "gamo-timescale-suite",
+  "format_version": 1,
+  "id": "motorio-matrix",
+  "title": "Motorio time-equivalence matrix (Step 29): a fresh game from the title to the first mining post by keyboard only, stepped, at 1x, 10x, 20x and max, headless and rendered, with speed changes, a pause, overload, save and resume, and visual phases",
+  "route": {
+    "scenario": "fresh-play"
+  },
+  "probes": [
+    700,
+    4700,
+    9000,
+    15300
+  ],
+  "dimensions": {
+    "clock": {
+      "paths": [
+        "tick"
+      ],
+      "whole": [
+        "game.tick"
+      ],
+      "note": "the game's own sum of the frame deltas it was given, in frames of 1/60 s: a frame the scheduler counted and the game did not get, or a longer one, shows here"
+    },
+    "body": {
+      "paths": [
+        "player.x",
+        "player.y",
+        "player.vx",
+        "player.vy",
+        "player.warmth",
+        "player.facing"
+      ],
+      "whole": [
+        "game.position",
+        "game.vars.player"
+      ],
+      "note": "her body: walked by the movement keys and Shift in the physics step, stopped by cells, slowed by the cold; every bit, every tick"
+    },
+    "hands": {
+      "paths": [
+        "player.z_held",
+        "player.tool",
+        "player.holding",
+        "base.kit_progress",
+        "windows"
+      ],
+      "note": "what Z is doing and what she holds, the search of the case, the open windows and their cursor: the holds and the menus"
+    },
+    "run": {
+      "paths": [
+        "run.screen",
+        "run.time_left",
+        "run.missions_open",
+        "run.missions_done",
+        "base.crafting",
+        "base.craft_left"
+      ],
+      "whole": [
+        "game.vars.main"
+      ],
+      "note": "the screen, the day clock, the missions, the craft at the fire, and every other variable of Main"
+    },
+    "fire": {
+      "paths": [
+        "base.stones_in",
+        "base.level",
+        "base.warm_radius"
+      ],
+      "events": [
+        "fuel_added",
+        "base_upgraded",
+        "warmth_changed"
+      ],
+      "note": "the fire: what was fed to it, its level and its reach"
+    },
+    "economy": {
+      "paths": [
+        "economy.stock",
+        "economy.collected",
+        "loose.digest"
+      ],
+      "events": [
+        "item_delivered",
+        "recipe_produced"
+      ],
+      "whole": [
+        "game.vars.sim"
+      ],
+      "note": "the purse, everything ever gathered, what lies on the snow; at the probes every variable of the Sim"
+    },
+    "factory": {
+      "paths": [
+        "factory.digest"
+      ],
+      "events": [
+        "machine_built",
+        "machine_worked",
+        "machine_removed",
+        "machine_rotated",
+        "build_rejected"
+      ],
+      "whole": [
+        "game.machines"
+      ],
+      "note": "every variable of every machine, every tick"
+    },
+    "crew": {
+      "paths": [
+        "cats.digest"
+      ],
+      "events": [
+        "cat_adopted",
+        "cat_thawed"
+      ],
+      "whole": [
+        "game.cats",
+        "game.carried_cat"
+      ],
+      "note": "every variable of every cat, every tick: where it walks, what it carries, its hunger, its path"
+    },
+    "ice": {
+      "paths": [
+        "ice.digest"
+      ],
+      "note": "the frozen cats: where, how far thawed, how far slid on a belt"
+    },
+    "rng": {
+      "paths": [
+        "rng.wander",
+        "rng.debris",
+        "rng.gacha",
+        "run.seed"
+      ],
+      "whole": [
+        "game.rng"
+      ],
+      "note": "the three generators of the simulation, and the world the game drew when the new game was chosen (the entropy pin)"
+    },
+    "layers": {
+      "whole": [
+        "game.vars.hud",
+        "game.vars.touch",
+        "game.vars.machine_layer",
+        "game.vars.world_layer",
+        "game.vars.cats_layer",
+        "game.vars.fx"
+      ],
+      "note": "the timers and lists of the painted layers and the HUD: presentation, and equal too, because it follows the frame delta"
+    },
+    "background": {
+      "paths": [
+        "run.autosave_elapsed"
+      ],
+      "whole": [
+        "files"
+      ],
+      "note": "the autosave every 30 seconds of play and the file it writes (without the date on its card)"
+    },
+    "ordering": {
+      "events": [
+        "fuel_added",
+        "item_delivered",
+        "recipe_produced",
+        "machine_worked",
+        "machine_built",
+        "machine_removed",
+        "machine_rotated",
+        "build_rejected",
+        "warmth_changed",
+        "cat_adopted",
+        "cat_thawed",
+        "base_upgraded",
+        "said"
+      ],
+      "whole": [
+        "runner.pending_inputs"
+      ],
+      "note": "every event in (tick, sequence) order with its data, the play log included; the inputs still to come at the probes"
+    }
+  },
+  "baseline": {
+    "runtime": "native-headless",
+    "mode": "step"
+  },
+  "cells": [
+    {
+      "id": "h-step",
+      "why": "the baseline's own cell again: a repetition",
+      "runtime": "native-headless",
+      "mode": "step"
+    },
+    {
+      "id": "h-1x",
+      "why": "real time",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "1"
+    },
+    {
+      "id": "h-10x",
+      "why": "ten times real time",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "10"
+    },
+    {
+      "id": "h-20x",
+      "why": "twenty times real time: 1,200 frames of 1/60 s a second",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "20"
+    },
+    {
+      "id": "h-max",
+      "why": "as fast as the engine runs while the matrix records every tick",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "max"
+    },
+    {
+      "id": "h-transitions",
+      "why": "speed changes mid-play: 20x through the opening, 10x while the hut is put up, a live switch and a pause of 1.5 s while she mines, 1x at the thaw, 20x, stepped for the first post",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "20",
+      "program": [
+        {
+          "at": 500,
+          "speed": "10"
+        },
+        {
+          "at": 2000,
+          "speed": "1",
+          "run_ms": 200,
+          "pause_ms": 1500,
+          "live_speed": "10"
+        },
+        {
+          "at": 4000,
+          "speed": "1"
+        },
+        {
+          "at": 4300,
+          "speed": "20"
+        },
+        {
+          "at": 16600,
+          "mode": "step"
+        }
+      ]
+    },
+    {
+      "id": "h-overload",
+      "why": "lag overload at 20x: 25 ms a tick from 9000 to 9120 (at most 40 ticks a second): degrade, nothing dropped",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "20",
+      "program": [
+        {
+          "at": 9000,
+          "load_ms": 25
+        },
+        {
+          "at": 9120,
+          "load_ms": 0
+        }
+      ]
+    },
+    {
+      "id": "h-save-resume",
+      "why": "a checkpoint saved at 20x while cats work and the crew walks (tick 12,000), resumed in a new rendered session at 10x",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "20",
+      "program": [
+        {
+          "at": 12000,
+          "save_resume": {
+            "runtime": "native-rendered",
+            "mode": "engine-fixed-step",
+            "speed": "10",
+            "viewport": "640x360"
+          }
+        }
+      ]
+    },
+    {
+      "id": "r-1x",
+      "why": "rendered, real time",
+      "runtime": "native-rendered",
+      "mode": "engine-fixed-step",
+      "speed": "1",
+      "viewport": "640x360",
+      "draw_hz": 20
+    },
+    {
+      "id": "r-10x",
+      "why": "rendered at 10x, drawing 10 frames a second: every tick simulated, the canvas painted only for the frames drawn",
+      "runtime": "native-rendered",
+      "mode": "engine-fixed-step",
+      "speed": "10",
+      "viewport": "640x360",
+      "draw_hz": 10
+    },
+    {
+      "id": "r-20x",
+      "why": "rendered at 20x, drawing 10 frames a second",
+      "runtime": "native-rendered",
+      "mode": "engine-fixed-step",
+      "speed": "20",
+      "viewport": "640x360",
+      "draw_hz": 10
+    },
+    {
+      "id": "r-visual",
+      "why": "three slow visual phases inside a 10x run, one tick stepped and drawn at a time: the case unfolding into the fire (450), a frozen cat carried (3700), the first mining post built (16702)",
+      "runtime": "native-rendered",
+      "mode": "engine-fixed-step",
+      "speed": "10",
+      "viewport": "1280x720",
+      "draw_hz": 10,
+      "program": [
+        {
+          "at": 450,
+          "capture_frames": 12
+        },
+        {
+          "at": 3700,
+          "capture_frames": 12
+        },
+        {
+          "at": 16690,
+          "capture_frames": 24
+        }
+      ]
+    }
+  ],
+  "faults": [
+    {
+      "id": "wall-warmth",
+      "control": "wall_warmth",
+      "cells": [
+        "h-1x",
+        "h-20x"
+      ],
+      "dimension": "body",
+      "why": "a rule on the wall clock (the cold taken by elapsed real time): another amount at every speed, so she walks at another pace and the run comes apart"
+    },
+    {
+      "id": "skipped-tick",
+      "control": "skip_tick",
+      "tick": 5000,
+      "against": "baseline",
+      "cells": [
+        "h-20x"
+      ],
+      "dimension": "clock",
+      "why": "a tick the scheduler counts and the game does not run must never pass as equal"
+    }
+  ],
+  "release": [
+    {
+      "capability": "exact equivalence on native headless: step, 1x, 10x, 20x, max, speed changes, a pause, overload, save and resume",
+      "cells": [
+        "h-step",
+        "h-1x",
+        "h-10x",
+        "h-20x",
+        "h-max",
+        "h-transitions",
+        "h-overload",
+        "h-save-resume"
+      ],
+      "advertised": true
+    },
+    {
+      "capability": "10x on native headless at its speed",
+      "cells": [
+        "h-10x"
+      ],
+      "advertised": true,
+      "min_effective": 9.5
+    },
+    {
+      "capability": "20x on native headless at its speed",
+      "cells": [
+        "h-20x"
+      ],
+      "advertised": true,
+      "min_effective": 19
+    },
+    {
+      "capability": "rendered runs equal at 1x, 10x and 20x",
+      "cells": [
+        "r-1x",
+        "r-10x",
+        "r-20x",
+        "r-visual"
+      ],
+      "advertised": true
+    },
+    {
+      "capability": "rendered 10x at its speed",
+      "cells": [
+        "r-10x"
+      ],
+      "advertised": false,
+      "min_effective": 9.5,
+      "limitation": "bound by the host renderer (software GL on this machine) and the draw rate"
+    },
+    {
+      "capability": "rendered 20x at its speed",
+      "cells": [
+        "r-20x"
+      ],
+      "advertised": false,
+      "min_effective": 19,
+      "limitation": "bound by the host renderer (software GL on this machine) and the draw rate"
+    }
+  ]
+}

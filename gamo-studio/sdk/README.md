@@ -1,7 +1,7 @@
 # GAMO Studio SDK — integrating a game
 
 The SDK is one GDScript file, `godot/studio/runner.gd` (`class_name GamoStudioRunner`, version
-`0.2.0`), plus one **adapter** per game. Neither is ever part of a game's own files or its release
+`0.2.1`), plus one **adapter** per game. Neither is ever part of a game's own files or its release
 build. Normative contracts: `../architecture/CLOCK_CONTRACT.md`, `../architecture/ADAPTER_CONTRACT.md`.
 
 ## How Studio attaches to a game (no change to the game)
@@ -34,6 +34,21 @@ not add the runner to its project. To run under Studio it needs (1) an adapter f
 `sdk/godot/studio/runner.gd` declares a version in that range — pin it by checking out the Studio
 commit or tag whose `SDK_VERSION` matches, never by copying the runner into the game. Studio injects
 the runner into session copies and QA builds only; `T-WEB-PACKDIFF` shows what a QA build adds.
+
+## Which shape is the game? (Step 29)
+
+Two games are adopted, built differently on purpose. Start from the one that is nearer:
+
+| The game… | Declare | Example |
+|---|---|---|
+| runs its rules in `_physics_process`, or has a tick function its frame loop calls | `tick_phase` left out; a clock seam if its own pacer reads the wall clock | Corn (`adapters/quadrillion-corn/`) |
+| runs its rules in `_process(delta)` | `tick_phase: "idle"`, a quantum of `1/60` with unit `dt`; its clock is a sum it keeps of the deltas it was given | Motorio (`adapters/motorio/`) |
+| paints itself in `_draw`, and drawing writes nothing | `draw_gate(open)` | Motorio |
+| draws its luck from `randi()`/`randf()` | `before_inputs(tick)`, pinning the generator | Motorio |
+| never pauses its own clock (menus are states in which frames still run) | no hold | Motorio |
+| pauses it (a panel, a portrait window) | `hold()` with declared reasons | Corn |
+
+`architecture/PILOT_MOTORIO.md` §6 is the list of steps the second adoption took, in order.
 
 ## Holds and inputs
 

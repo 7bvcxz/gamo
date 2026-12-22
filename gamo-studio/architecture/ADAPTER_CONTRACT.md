@@ -33,6 +33,15 @@ calls it. It is pinned to the game state it was verified against (§6).
 - `wall_guarded_input(e) -> String` (optional, Step 28 part 2): asked for every pointer gesture the runner delivers under
   Studio's clock; a reason means the game decides that input by wall time (TIME_DOMAINS §4), and the gesture is counted
   (`wall_guarded_inputs`) and fails the verdict.
+- `tick_phase` in `capabilities()` and in the manifest (optional, Step 29): `idle` for a game whose rules run in
+  `_process(delta)`; the runner's tick boundary is then after the last node's `_process` (CLOCK_CONTRACT §6). Without it, or
+  `physics`, the boundary is after the physics step.
+- `draw_gate(open: bool)` (optional, Step 29): hold the game's `_draw` callbacks back while no frame can be seen, show them
+  again when one will be (CLOCK_CONTRACT §12). Only for a game whose drawing writes nothing a rule, a save or a hit test
+  reads: the adoption shows it (Motorio: T-MOT-DRAW-PURE). Corn's drawing creates saved entries, so Corn's adapter has none.
+- `before_inputs(tick: int)` (optional, Step 29): called at the boundary, before the inputs of `tick` are delivered. A game
+  that draws from the global generator (`randi()` after `randomize()`: the world's seed, an effect) has it pinned to the tick
+  here, so what an input draws does not depend on what drew before it, on how many frames were painted, or on a restore.
 - `snapshot()`/`restore()` for a game whose save leaves state out (Corn, Step 28 part 2): the game's own save text plus every
   other script variable of its simulation, exactly; a restore loads the save through the game's own loader in a rebuilt
   scene, then sets the rest (SNAPSHOTS.md §9).

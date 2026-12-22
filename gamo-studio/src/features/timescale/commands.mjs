@@ -20,7 +20,7 @@ import { adapterPaths } from '../../workspace/conformance.mjs';
 import { studioHome } from '../../workspace/home.mjs';
 import { sessionPort } from '../../core/sessionargs.mjs';
 import { takeArgs } from '../../core/snapshots.mjs';
-import { scenarioProblems } from '../../core/scenarios.mjs';
+import { scenarioProblems, batchInputs } from '../../core/scenarios.mjs';
 import { suiteProblems, dimensionPaths, exercised, droppedTicks, releaseVerdicts, hostContext, procStats, processTree, compareCell, identityProblems, matrixVerdict, undeclaredKeys, speedProblems } from '../../core/timescale.mjs';
 import { checkAssertions } from '../../core/scenarios.mjs';
 import { startCompetitor, stopCompetitor } from '../../core/competitor.mjs';
@@ -121,12 +121,14 @@ async function playRoute(ctx, port, project, { cell, route, probes, paths, entri
   try {
     if (cell.cpu === 'one-core-lowest-priority') { if (!pid) throw new StudioError('E_UNSUPPORTED', 'the session has no process to pin'); out.cpu_limit = lowCpu(pid, competitors); }
     stats.push({ pid, at: 'start', ...procStats(pid) });
-    await port.request(sid, 'replay.rec.start', { every: 1, tolerance_paths: paths, skip_pending: false }, { mutation: true });
+    await port.request(sid, 'replay.rec.start', { every: 1, tolerance_paths: paths, rest: false, skip_pending: false }, { mutation: true });
     if (fault) await call(ctx, 'control.seed', { session: sid, rule: fault.control, on: true, ...(fault.tick !== undefined ? { tick: fault.tick } : {}), ...(fault.value !== undefined ? { value: fault.value } : {}) });
     // chunked under the runner's line limit (Step 28 gameplay QA D5)
     if (entries) for (const chunk of inputChunks(entries)) await port.request(sid, 'replay.inputs', { entries: chunk }, { mutation: true });
-    else for (const i of route.doc.inputs) {
-      await call(ctx, 'input.send', { session: sid, ...(i.action ? { action: i.action, kind: i.kind ?? 'tap', ...(i.hold_ticks ? { hold_ticks: i.hold_ticks } : {}) } : { gesture: i.gesture }), tick: String(i.tick) });
+    else {
+      // in one batch, gestures included (Step 29: a route's gesture was sent to input.send, which has none and refused it)
+      const acts = batchInputs(route.doc.inputs);
+      for (let i = 0; i < acts.length; i += 5000) await call(ctx, 'input.batch', { session: sid, inputs: acts.slice(i, i + 5000) });
     }
     let mode = cell.mode; let speed = cell.speed ?? '1'; let drawHz = cell.draw_hz ?? null; let loaded = false;
     // what the clock must say it is doing, and whether a segment's measured speed fits what it was asked (Step 19 review
@@ -235,7 +237,7 @@ async function playRoute(ctx, port, project, { cell, route, probes, paths, entri
           await port.request(sid, 'replay.rec.clear', {}).catch(() => {}); await port.stop(sid);
           const rr = await call(ctx, 'snapshot.restore', { project, name: ck, namespace: 'timescale', include_dirty: includeDirty, mode: 'step', ...(sr.runtime ? { runtime: sr.runtime } : {}), ...(sr.viewport ? { viewport: sr.viewport } : sr.runtime === 'native-rendered' ? { viewport: '640x360' } : {}), ...(needFix ? { fixture_env: HOOKS } : {}) });
           sid = rr.session; out.sessions.push(sid); out.identities.push(identityOf(port, sid)); pid = port.get(sid)?.pid ?? null; stats.push({ pid, at: `resume ${T}`, ...procStats(pid) });
-          await port.request(sid, 'replay.rec.start', { every: 1, tolerance_paths: paths, skip_pending: false }, { mutation: true });
+          await port.request(sid, 'replay.rec.start', { every: 1, tolerance_paths: paths, rest: false, skip_pending: false }, { mutation: true });
           if (sr.mode) mode = sr.mode; if (sr.speed) speed = sr.speed;
           if (mode === 'engine-fixed-step') await call(ctx, 'time.set', { session: sid, mode, speed });
           Object.assign(did, { saved: ck, resumed_in: sr.runtime ?? runtime, mode, speed, restored_exact: rr.exact ?? null });
@@ -353,6 +355,7 @@ export function register(reg) {
     examples: [{ input: { project: REF, suite: 'reference-matrix' }, cli: `gstudio timescale.run --project ${REF} --suite reference-matrix --allow fixture` }],
   }, async (inp, ctx) => {
     const s = loadSuite(ctx, inp.project, inp.suite); const suite = s.doc; const route = s.route;
+    const wallText = projectOf(ctx, inp.project).m?.persistence?.wall_text ?? [];   // wall time inside the game's save files (Step 29)
     const cells = inp.cells ? suite.cells.filter((c) => inp.cells.includes(c.id)) : suite.cells;
     if (inp.cells) for (const c of inp.cells) if (!suite.cells.some((x) => x.id === c)) throw new StudioError('E_PATH', `suite ${suite.id} has no cell ${c}`);
     const faults = inp.faults === false ? [] : suite.faults;
@@ -379,7 +382,7 @@ export function register(reg) {
         const play = await playRoute(ctx, port, inp.project, { ...opts, cell: c, entries: base.recording.inputs });
         // every session of the cell ran what the baseline ran (review M-4)
         for (const idn of play.identities) for (const d of identityProblems(baseId, idn)) play.violations.push({ segment: `session ${idn.session}`, detail: `another build: ${d.key} ${d.cell} (baseline ${d.baseline})` });
-        const cmp = compareCell(suite, base, play);
+        const cmp = compareCell(suite, base, play, { wallText });
         results.push({ ...summary(play), why: c.why, ...cmp, pass: cmp.equal && play.violations.length === 0 });
       } catch (e) { results.push({ id: c.id, runtime: c.runtime, why: c.why, equal: false, pass: false, error: { code: e.code ?? 'E_INTERNAL', message: e.message } }); }
     }
@@ -396,7 +399,7 @@ export function register(reg) {
           try {
             const play = await playRoute(ctx, port, inp.project, { ...opts, cell: { ...c, program: (c.program ?? []).filter((p) => p.load_ms === undefined) }, entries: fb.recording.inputs,
               ...(against === 'baseline' ? { fault: f, exclude: [f.control] } : {}) });
-            const cmp = compareCell(suite, fb, play);
+            const cmp = compareCell(suite, fb, play, { wallText });
             fr.cells.push({ cell: cid, equal: cmp.equal, first_divergence: cmp.first_divergence, first_probe_difference: cmp.first_probe_difference, dimensions: cmp.dimensions, speed: play.speed,
               caught: !cmp.equal && cmp.dimensions.includes(f.dimension) });
           } catch (e) { fr.cells.push({ cell: cid, error: { code: e.code ?? 'E_INTERNAL', message: e.message }, caught: false }); }

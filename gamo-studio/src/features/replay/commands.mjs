@@ -135,7 +135,10 @@ export function register(reg) {
     const active = (await send('control.active').catch(() => ({ active: [] }))).active ?? [];
     if (active.length) throw new StudioError('E_SESSION', `fixture controls are active (${active.join(', ')}): a recording would not replay them — turn them off (control.seed … on: false) first, or seed them after record.start (recorded as fixture entries)`, { active });
     let start;
-    if (tick === '0') start = { fresh: true };
+    // Tick 0 is a fresh start only while nothing has set the session's state: a save loaded or a world built by a command at
+    // tick 0 is in no input, and a playback from a fresh session began somewhere else and differed from its first tick
+    // (Step 29). Such a recording starts from a checkpoint, like one begun later
+    if (tick === '0' && !st.changed_by_hand) start = { fresh: true };
     else {   // the checkpoint the replay starts from, kept beside it under a name of its own
       const t = await send('snapshot.take', takeArgs(port.manifest(inp.session)), { timeoutMs: 15000 });
       const snap = `${inp.name}-start-${crypto.randomBytes(4).toString('hex')}`; const f = snapshotPath(home, b.project, 'replay', snap);

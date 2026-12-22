@@ -34,7 +34,8 @@ A scenario has these parts:
 - **session:** mode, speed, runtime, viewport.
 - **preconditions:** state checks at the start. If one does not hold, nothing runs (`E_CHECK_FAILED`).
 - **fixtures:** test controls, applied after the recording starts and before the first tick.
-- **inputs:** legal input only (actions, gestures), addressed to ticks.
+- **inputs:** legal input only (actions, gestures), addressed to ticks, sent in the order they are written, each with its
+  `kind` and `hold_ticks` (Step 29: before, a gesture was always a tap, and went out after every action).
 - **end:** an `until` predicate on the game's projection, `max_ticks`, a `wall_deadline_ms` and a
   `stall_ms` watchdog.
 - **assertions:** a state path at the end (with `near` and a tolerance); an event's count, minimum,

@@ -818,5 +818,33 @@ The review: `~/Workspace/gamo-studio-review/step28p2/REVIEW.md` (P1–P11). Each
 | acceptance corn-clock-28 section 8 (round-2 D11 = D14 = D15, D13; round-3 D16, D18, D19; the playback verdicts read) | a card refused while recording ($0) is recorded with `done: false` and plays back refused again: equal, no failure, verdict PASS; the same recording saying it was taken fails (one failure, verdict FAIL); a toggling game command (the talent card at 4,570: taken twice it is forgotten again) and a focus interval at the same tick play back equal at step and 10x with the tick un-committed (D16: the check used an idempotent settings command, so a runner that took it twice passed); after a reset at 1,000 and a damaged load at 2,000 (the game's clock re-based to 0 and 900) a recording from a checkpoint taken after it plays back equal over exactly its 100 ticks and seeks land on Studio's tick (D18); a play cut at 4,198, the tick before a recorded card, is equal with its events compared through 4,197 (D19); every playback's verdict is read (`keep_session`) | the runner of `96d46c24` (8/10: the refused card's playback FAIL, the command-and-focus playback unequal: `c8-reverted.log`) |
 | integration replay13 T-RPL-VERDICT-MODE (time QA round 2) | a playback at 10x kept with `keep_session` records its mode with the gateway: the verdict does not call it a switch outside time.set | `replay.play` setting the runner's clock without telling the gateway (every kept playback at a speed was NOT-MEASURED) |
 
+## Step 29 — Motorio pilot (#225)
+
+Motorio's rules run in `_process(delta)`; the SDK (0.2.1) had to learn where such a game's tick ends. `architecture/PILOT_MOTORIO.md`.
+Run, from `gamo-studio/`:
+- unit: `node --test tests/unit/motorio29.test.mjs`; the fixture game: `node --test tests/integration/idle29.test.mjs`;
+- acceptance, in sessions of the committed game: `GAMO_STUDIO_TEST_TMP=<dir> node tools/acceptance/motorio-29.mjs <out> [--only 1,…,13] [--dirty]`;
+- the matrix: `gstudio timescale.run --project motorio --suite motorio-matrix --allow fixture` (about 25 minutes);
+- the routes again: `adapters/motorio/tools/route_gen.gd` on a scratch copy (its header has the command); what a longer frame does: `adapters/motorio/tools/dt_probe.gd`.
+
+| Test | Protects | Fails when |
+|---|---|---|
+| unit motorio29 T-MOT-CONFORM | Motorio's adapter passes every static check, with 1,042 functions classified one by one (no note copied), no hold, no clock seam; four things broken one at a time each fail the check that is for them | a function appears that nobody classified, a rule reads the wall clock, a read writes, a seam is not declared |
+| unit motorio29 T-ADP-CENSUS-CALLS | the census follows a call nested inside another's parenthesis and `other.call("name")` | the scanner loses them again: 55 of Motorio's functions and 3 of Corn's were in no list before Step 29 |
+| unit motorio29 T-TICK-PHASE | the manifest and the adapter say the same tick phase; a game whose tick ends with `_process` polls no `is_action_just_*` there | they disagree, or such a game is accepted: Godot does not show it an input delivered at the idle boundary, and every tap would be lost |
+| unit motorio29 T-MOT-DRAW-PURE | what the game's draw functions reach writes four caches and nothing else, so a frame that is not painted changes nothing | a rule moves into a `_draw` (a planted write in the HUD is caught) |
+| unit motorio29 T-MOT-NO-TIME-SCALE | `Engine.time_scale` is written only in the two declared places and advertised as unsupported; the game has no engine physics | another writer appears, or the manifest stops saying so |
+| unit motorio29 T-SCN-BATCH, T-MOT-ROUTES | a scenario's held gesture stays held, in the scenario's order; Motorio's routes are keys only, from a fresh start, with no fixture | a held key becomes a tap (it did), or a route is helped |
+| unit motorio29 T-TSM-WALL-TEXT | the lab compares save files without the text declared wall time, and with everything else | a card's date makes two equal runs differ, or the mask hides another field |
+| unit motorio29 T-RPL-QUANTUM | a replay header takes every quantum a manifest may write | a manifest with `rate_hz` cannot record a replay (it could not) |
+| integration idle29 T-TICK-IDLE | a fixture game of Motorio's shape: exact at step, 1x, 20x and max; a key of tick 10 first down in the tenth frame; a checkpoint holds whole ticks | the boundary goes back between the two callbacks (the control: the clock is off in every tick, the key arrives in frame 9) |
+| integration idle29 T-DRAW-GATE | headless paints nothing and has the same state; rendered at a draw rate paints the frames it draws; a capture shows its own tick | `_draw` runs for frames nobody sees, or the gate shows an old picture |
+| integration idle29 T-ENTROPY-PIN, T-BATCH-GESTURE | what a key press draws from the global generator is the tick's, in every session; a batch with one bad entry takes nothing | a new game's world depends on what was drawn or painted before it |
+| integration idle29 T-RPL-NOT-FRESH | tick 0 is a fresh start only while nothing has set the state: a recording begun after a command at tick 0 starts from a checkpoint and plays back equal | the old rule comes back: such a recording said `fresh` and differed from its first tick when played |
+| integration idle29 T-ENT-GRID-IDS | an id `entity.list` gives out is an id `entity.inspect` and the `after_id` cursor take, for things named by a negative cell too | the id's schema shuts out a grid game's names again (`machine:8,-2` was refused) |
+| acceptance motorio-29 | PILOT_MOTORIO.md §4, part by part: the clock, the fresh route, old saves, checkpoints in awkward moments, a replay with commands, belts and collision at speed, a night, the blocked F2 speed, commands against their keys, the measured speed, the first day at 20x, the Web, a standalone build | any of them stops holding |
+| matrix motorio-matrix | the fresh route at step, 1x, 10x, 20x, max, through speed changes, a pause, overload, save and resume, rendered too: every tick, event and variable equal; two faults caught | the game's state depends on the speed anywhere |
+| the game's `test_frozen_scan_same_answer` | 1.0.46's faster loops answer what the old ones answered (`motorio/TESTS.md`) | the shortcut skips a cat it should ask |
+
 ## Not yet built
 Step 28's independent QA (the Step 20 team gate) — under way (team run `team-20261217t040005-e026d7`). See `architecture/ROADMAP.md`.

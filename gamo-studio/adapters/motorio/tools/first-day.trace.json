@@ -1,0 +1,110 @@
+{
+ "end": 118780,
+ "end_fingerprint": "b7d1c49fd69d8437",
+ "end_hash": "6ba076d9f54b5806bfa06a8e9c9db96285db1a41685a93d0b64fbd372fb9b26c",
+ "failures": 3,
+ "hashes": [
+  {
+   "sha256": "9547f67bd5474080ba5452fc238db59fd52b082c48c7b45d1afa0f28b964fdb4",
+   "tick": 6000
+  },
+  {
+   "sha256": "2459fca19dd97dfa517651d16fb5f6799ff98ff49d4f09d67a4a6c33b4131d4b",
+   "tick": 12000
+  },
+  {
+   "sha256": "5fe154ef3b33f64032587fb8368eb4e6666a54f1e4e4f5160d77bb62b2eb90fe",
+   "tick": 18000
+  },
+  {
+   "sha256": "745e60655edb2e9cf9c99a4add1f21dcca3a5206bde30d777a457a79d19f7e55",
+   "tick": 24000
+  },
+  {
+   "sha256": "7cfd7dd6a9c1f3a9f83e52a4db9e91309e0540047ec76eff504f322cb0a034e4",
+   "tick": 30000
+  },
+  {
+   "sha256": "40d925a62166828d1ac1160b3bb5c144b241c6eb98454ae794179934e450fad6",
+   "tick": 36000
+  },
+  {
+   "sha256": "828150623368989f93d710e0cf23b89769ce86e499145a7f18fe7b72a4123ac7",
+   "tick": 42000
+  },
+  {
+   "sha256": "b983230bf96f7f11b8d071c96e36e8ad52c5c822c4f00121c343d0928c7af910",
+   "tick": 48000
+  },
+  {
+   "sha256": "57028f407698604bc82861142e13b07e16fc0a52d11e48579e208601869b44e4",
+   "tick": 54000
+  },
+  {
+   "sha256": "09639b97c47a44248cc372f8b58ed8edf115f9bc3643131f60ee51609b4f3217",
+   "tick": 60000
+  },
+  {
+   "sha256": "dfc6ddaa00d3b00774d29fab57965bec675462f84fe6de0987df15962530990d",
+   "tick": 66000
+  },
+  {
+   "sha256": "1b0727a1c468d153f959013fbe1e8c809c8175d773022c80c4005df3a5ac793c",
+   "tick": 72000
+  },
+  {
+   "sha256": "46f7e31ff4fd2e5cba2d833de15472813b78b69180bf9d55875f837b8a7723b7",
+   "tick": 78000
+  },
+  {
+   "sha256": "bb6f2db26a57168ceccd20f753dd8c4f6af54b71a8a7dc7ae28ce1c05fc823cd",
+   "tick": 84000
+  },
+  {
+   "sha256": "2831cc27ce6e80d7c27da5daa0f32c5d9fc3344566e91257ece3240555113e20",
+   "tick": 90000
+  },
+  {
+   "sha256": "d7477bddd4ff355b7d942a5689be92c397170165e3399de580720619a74fed02",
+   "tick": 96000
+  },
+  {
+   "sha256": "182f88d52ac65fdd2b92497a0528dde42809084699c0986131b3ee3155461f6e",
+   "tick": 102000
+  },
+  {
+   "sha256": "2495247cfe13711dc67d7ee2259839df781a9da3099d527849991b2d6d0ffda2",
+   "tick": 108000
+  },
+  {
+   "sha256": "1317dd39b36f8752114b14b2d9aefb76f17f1296ccf447e4e6f832413f5eb1c7",
+   "tick": 114000
+  }
+ ],
+ "inputs": 5016,
+ "milestones": {
+  "base_deployed": 430,
+  "base_lv2": 2971,
+  "base_lv3": 7352,
+  "base_lv4": 14403,
+  "construction_gun": 15505,
+  "conveyor": 23351,
+  "copper": 15164,
+  "energy_core": 16195,
+  "first_automation": 4648,
+  "first_cat": 4247,
+  "generator": 16736,
+  "heat19": 36449,
+  "heat21": 40511,
+  "mining_rig": 16702,
+  "pickaxe": 1002,
+  "power": 17053,
+  "second_day": 116980,
+  "shelter": 762,
+  "torch": 16195
+ },
+ "replans": 4,
+ "result": "completed",
+ "seed": 4098558887,
+ "until": "second_day"
+}

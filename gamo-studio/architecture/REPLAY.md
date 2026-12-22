@@ -14,11 +14,15 @@ written atomically with a SHA-256 checksum (like a checkpoint):
 - `header` — `contracts/replay-header.schema.json`: the game and its commit (dirty or not), the source
   tree hash, the adapter version, the SDK, the engine version and binary hash, the quantum, the
   platform, the session's build identity, its launch and display, the initial data home (empty), the
-  **start** (`{fresh: true}` at tick 0, or `{snapshot_sha256, snapshot}`: a QA checkpoint taken when the
+  **start** (`{fresh: true}` at tick 0 when nothing has set the state yet, or `{snapshot_sha256, snapshot}`:
+  a QA checkpoint taken when the
   recording began, kept in the `replay` namespace under a name of its own and verified by its SHA-256 at
   play and in `replay.list`), the inputs it carries (`pending_at_start`), the input levels used, whether
   privileged edits were used (`fixture_assisted`), the clock mode, the **content hashes of the SDK, the
   adapter manifest and the adapter script**, and the comparison profile (`compare`, `tolerance`).
+  A game command, a test control or a checkpoint used at tick 0 before the recording began is in none of
+  its inputs, so such a recording starts from a checkpoint too (Step 29: it said `fresh`, and differed from
+  its first tick when played).
 - `type` — `normal`, or `fixture` when a privileged edit (`control.seed`) happened during the
   recording: a fixture replay is labelled, starts a fixture session (refused without the fixture
   permission, from a fresh start or a checkpoint alike), and is never mixed with normal ones — a

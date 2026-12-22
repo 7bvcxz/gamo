@@ -12,7 +12,7 @@ import { withMeta } from '../../registry/registry.mjs';
 import { REPO_ROOT } from '../../core/paths.mjs';
 import { discover } from '../../workspace/discover.mjs';
 import { adapterPaths } from '../../workspace/conformance.mjs';
-import { scenarioProblems, provenanceOf, checkAssertions, repeatableOf } from '../../core/scenarios.mjs';
+import { scenarioProblems, provenanceOf, checkAssertions, repeatableOf, batchInputs } from '../../core/scenarios.mjs';
 import { snapshotPath, readDocument } from '../../core/snapshots.mjs';
 import { replayPath } from '../../core/replays.mjs';
 import { studioHome } from '../../workspace/home.mjs';
@@ -91,9 +91,9 @@ async function prepare(ctx, project, doc, opts = {}) {
     let replay = null;
     if (opts.record !== false) { replay = `scn-${doc.id}-${stampOf()}`; await call(ctx, 'replay.record.start', { session: sid, name: replay }); }
     for (const f of doc.fixtures ?? []) await call(ctx, 'control.seed', { session: sid, rule: f.rule, on: f.on, ...(f.value !== undefined ? { value: f.value } : {}) });
-    const acts = (doc.inputs ?? []).filter((i) => i.action).map((i) => ({ action: i.action, kind: i.kind ?? 'tap', tick: String(i.tick), ...(i.hold_ticks ? { hold_ticks: i.hold_ticks } : {}) }));
+    // in the order the scenario writes them, a gesture with its kind and hold (Step 29: a held key was sent as a tap, and every gesture after every action)
+    const acts = batchInputs(doc.inputs);
     for (let i = 0; i < acts.length; i += 5000) await call(ctx, 'input.batch', { session: sid, inputs: acts.slice(i, i + 5000) });
-    for (const i of (doc.inputs ?? []).filter((x) => x.gesture)) await call(ctx, 'input.gesture', { session: sid, ...i.gesture, tick: String(i.tick) });
     if ((sess.mode ?? 'step') === 'engine-fixed-step') await call(ctx, 'time.set', { session: sid, mode: 'engine-fixed-step', speed: sess.speed ?? '1' });
     // the label comes from the clock as it is, not from what the scenario declared (a stepped run is never called natural)
     const cs = await call(ctx, 'time.state', { session: sid });

@@ -1,0 +1,173 @@
+# Motorio — the second pilot (Step 29, #225)
+
+Motorio was chosen because it is not Corn. Corn has an integer tick, its rules in one `step()`, its own wall-clock pacer and
+holds. Motorio has no tick, no clock of its own and no pause: its body moves in `_physics_process(delta)`, its rules run in
+`Main._process(delta)`, everything it shows is painted in `_draw`, its world's seed comes from the machine's entropy, and its
+save is not a snapshot. The question of this step is whether Studio fits such a game, or only ever fitted Corn.
+
+**It did not fit, in one place that mattered** (§2.2): the runner's tick ended between the two callbacks, in the middle of a
+Motorio tick. That is fixed in the SDK, as something an adapter declares, and Corn runs as before. With it Motorio runs exactly
+at step, 1x, 10x, 20x and max (§4).
+
+## 1. The baseline, pinned
+
+| What | Value |
+|---|---|
+| Game commit audited in Step 00 and unchanged until this step | `567dd486` (1.0.45); no commit touched `motorio/` in between |
+| Game commit this step verifies | `@@GAME_COMMIT@@`, version 1.0.46 (§2.4: three loops made faster, no behaviour changed) |
+| Save schema | 13; 11 and 12 are migrated by the game (`SaveMigration.gd`) |
+| The game's own suite | 163/163 on 1.0.45, 164/164 on 1.0.46 (`step29/suite-base`, `step29/suite-final`), by its own rule: PASS and no `SCRIPT ERROR` |
+| The player's real folder | `~/.local/share/godot/app_userdata/Motorio`, every file hashed before and after every run. The game deletes all 31 save slots on a new run and on a death: no run of it may ever see that folder |
+
+Not one line of the game is there for Studio. There is no seam in it, and a build of it contains nothing of Studio (§4.6).
+
+## 2. What is different, and what it took
+
+### 2.1 The quantum is a frame
+
+One tick is one engine frame of 1/60 s: one physics step and one `_process` of every node. 1/60 is the engine's physics default
+and the game ships with it. Studio launches `--fixed-fps 60`; there is no clock seam and no physics rate to change.
+
+The clock is a number the game keeps: `MachineLayer.pulse`, the sum of every frame delta it was given, never reset, on every
+screen. `clock()` is that sum in sixtieths. A frame of another length is not one tick in it, so a stretched frame shows as hidden
+ticks, not as speed.
+
+There are no holds. On the title and in the settings, frames run and no rule advances: they are screens of the game, not pauses
+of its clock, and a key pressed there needs a tick to arrive in.
+
+### 2.2 Where a tick ends (`tick_phase: "idle"`)
+
+The main loop's `_process` runs before any node's `_process`. The runner's boundary was there: read the state, hash it, stop an
+advance, take a checkpoint, hand over the next tick's inputs. For rules in the physics step the tick is over by then. For Motorio
+it was half done. With an adapter that said nothing about it, the clock was off by one in every tick, a key addressed to tick T
+reached the rules of T−1, and a checkpoint would have held half of one tick and half of the next.
+
+`tick_phase: "idle"` moves that boundary behind the last node's `_process` (CLOCK_CONTRACT §6). It is declared by the adapter, not
+detected, and physics stays the default. A small fixture game of Motorio's shape carries the proof and the failing control
+(`tests/integration/idle29.test.mjs`), so the next such game does not depend on Motorio to show it.
+
+### 2.3 Painting (`draw_gate`)
+
+A headless tick of 1.0.45 cost 4.7 to 6.9 ms, and only 1.0 to 1.7 ms of it was rules; at 1/60, 20x leaves 0.83 ms. The rest was `_draw`:
+Godot runs it headless too, for a picture nobody sees. The adapter's `draw_gate` hides the three roots of what is painted while
+no frame can be seen (CLOCK_CONTRACT §12).
+
+That is only honest if drawing decides nothing. 479 functions are reached from the game's 129 draw functions; what they write is
+four caches, each rebuilt from the state (`T-MOT-DRAW-PURE`, which fails on a planted write). The HUD's rectangles, which decide
+what a tap hits, are laid out in `HUD._process`. And measured: the same run with the gate held open ends in the same state, to the
+bit (§4.1).
+
+### 2.4 Three loops in the game (1.0.46)
+
+The rules themselves were still too slow for 20x in a factory, and two thirds of their cost was one habit in three places: asking
+each of a world's ~185 frozen cats, every tick, whether it is on a belt, near the fire, or in the warm circle. 1.0.46 asks the
+belts and a square around the fire first; the old rules still decide. `sim.tick` in a crowd went from 831 to 103 µs. The
+game's new test runs the old loops, word for word, beside the new ones for 1,800 ticks in five worlds and compares places, order,
+offsets to the bit and who woke; four wrong versions of the change fail it. Players get the same saving in every frame.
+
+This is the only change to the game, and it is not needed for exactness: 1.0.45 runs the same ticks, slower.
+
+### 2.5 Entropy (`before_inputs`)
+
+`Main._ready` calls `randomize()`, and a new game's world is `randi()` at the moment it is chosen. The same generator feeds the
+camera's shake, the sparks and a jitter inside a `_draw`. So two launches were two worlds, and a world also depended on how many
+frames had been painted before the choice.
+
+The adapter pins that one input from outside, as a viewport is pinned: at attach the game's own `_start_run` draws the title's
+world again from a fixed seed, and before each tick's inputs the generator is seeded from the pin and the tick. Which world it is
+remains the game's draw: a new game chosen at tick 30 is one world, at tick 31 another. The simulation's three private generators
+are the game's own and are carried by a checkpoint.
+
+### 2.6 A checkpoint is not a save
+
+A Motorio save keeps durable facts. It leaves out what a cat carries and where it was walking, every hold in progress, open
+windows, the phase of the night, her velocity, and the generators. A Studio checkpoint is every script variable of the
+simulation, the run, the body, the HUD, the pad and the painted layers' clocks, to the bit, with the machines and the crew as
+tables (about 90 KB). A restore rebuilds the scene and sets them. It is refused while something flies into her hands (its landing
+is a function the game holds, at most a second and a half), while a finger is on the pad, and while a slider is dragged.
+
+The save files hold a date (`saved_at`), so two equal runs write different files. The manifest names that text
+(`persistence.wall_text`), and the lab compares the files without it and with everything else.
+
+### 2.7 What else assumed Corn
+
+Smaller places where Studio had only ever met one kind of game, each found by running this one, each with a test:
+
+- **A recording begun at tick 0 said it began fresh**, whatever had been done to the session before. A world built or a save loaded by a
+  command at tick 0 was in none of its inputs, so it played back unequal from the first tick. It starts from a checkpoint now.
+- **Entity ids**: a grid game names a thing by its cell (`machine:8,-2`). `entity.list` gave such ids out; `entity.inspect` and the
+  page cursor refused them.
+- **A held gesture became a tap** when a scenario or the lab sent it (Corn's routes hold actions, never keys).
+- **The census lost calls** nested in another call's parenthesis, and calls by name on another object: 55 functions here, 3 in Corn.
+- **A replay header refused `rate_hz`** in the quantum, which a manifest may write.
+
+## 3. The physics profile
+
+Motorio has no engine physics: no body, no area, no server call. Its collision tests an 18 px box against 16 px cells, and its
+transport is numbers on belt cells. The profile is about the length of a frame.
+
+- **Exact at 1/60 s**, whatever the speed: 10x and 20x are more frames, never longer ones.
+- **Across frame lengths: tolerance, not equality.** Timers drop what is left over when they fire, a belt hands on at most one
+  item a frame, and a blocked step is dropped whole. Measured on the game's own code (`adapters/motorio/tools/dt_probe.gd`,
+  `step29/dt-probe.txt`):
+
+| Frame length | Belt, items a minute | Splitter, items a minute | Ran through a wall two cells thick (of 100) | Stops short of a wall by at most |
+|---|---|---|---|---|
+| 1/60 s | 47.5 | 225 | 0 | 1.0 px |
+| 2/60 s | 47.5 | 225 | 0 | 2.8 px |
+| 10/60 s | 43.0 | 180 | 0 | 29.4 px |
+| 20/60 s | 40.5 | 180.5 | 14 | 58.7 px |
+
+- **20x by a longer frame is blocked, not offered.** The game's own debug speed (F2) is `Engine.time_scale`, and it is live in the
+  shipped game. Studio never sends it; if it is pressed, the runner stops the clock (`E_CLOCK_GUARD`) and the verdict fails. The
+  manifest says `time_scale: unsupported`.
+- **What a 60 Hz player sees is this.** A player on another refresh rate plays with other frame lengths; that is the game as
+  shipped and is not changed here.
+
+## 4. Results
+
+@@RESULTS@@
+
+## 5. Coverage
+
+| Area | Through Studio | Status |
+|---|---|---|
+| Ordinary input | `input.send`, `input.gesture`, `input.batch`: the movement actions, every key, clicks and touches | covered; tick-addressed; held keys stay held |
+| Meaningful actions | 15 commands: title, skip_opening, interact, hold, demolish, rotate, meter, tool, load_gun, window, fire, machine, settings, save_slot, load_slot. Each calls what the key, the tap or the pad calls | covered; eleven are checked against their key |
+| Situations | 4 fixtures: new_world (a named seed), load_save, situation (the game's own F-key builders), set_day_clock | covered; they taint the session and never count as earned |
+| State | the canonical projection: run, body, base, economy, factory, crew, loose items, ice, world, generators, windows; digests cover every variable of every machine and cat | covered |
+| Entities | player, machines, cats, items, drops, ice, wreckage, ore, HUD controls (where a tap lands) | covered |
+| Events | the simulation's twelve signals and every line of the play log (`said`) | covered |
+| Checkpoints, replays | §2.6 | covered |
+| Research, box makers, smelters, collision-layer block traits | named in `AGENTS.md` | not in this game's code (the audit, §13): nothing to adopt |
+| The slot machine (gacha) | off in the shipped game (`Defs.GACHA_ENABLED`) | not offered |
+| Balance as data | the game's numbers are GDScript constants | not covered by design, as for Corn |
+| Presentation | everything that follows the frame delta is exact; four HUD pulses and all sound are wall time | declared (`tolerance`) |
+
+## 6. Adopting the next game of this shape
+
+What the second adoption took, in the order that worked:
+
+1. Copy the committed game into scratch and time one frame, rules and painting apart. It decides the rest.
+2. Find which callback the rules run in: `tick_phase`. Find a number the game already keeps that moves with every frame: `clock()`.
+3. List what reads the wall clock, the global generator, the frame rate and the viewport. Declare the first, pin the second, fix
+   the frame length, fix the viewport.
+4. Take the census (`adapter.conformance`) and have every function read and classified; then check the classes mechanically (who
+   writes what a presentation function writes, and who reads it).
+5. Write the projection with digests of everything that moves by itself. A run that is wrong shows in a digest first.
+6. Run one busy situation at step and at 20x. If the hashes agree, go on; if not, the first unequal field names the reason.
+7. Checkpoint, rewind, restore, in the worst moments the game has.
+8. A route by legal input from the first screen: that is what the matrix plays.
+
+## 7. What the audit found in the game (not changed here)
+
+Reading every function turned up defects of the game itself. None touches this step's results. They are listed for the owner,
+with the one that matters reproduced:
+
+- **Loading a save from inside the hut leaves the keys in the hut.** `load_game` and `confirm_slot` never clear `room_open`. She
+  stands outside, and B, 2, R, X and Z-to-build do nothing until the title or the day's end. Reproduced in a session
+  (`step29/defect-room-open.txt`).
+- `Sim.story_enabled`, once set by an old save, stays set for the next new game: the same seed then gives another world.
+- `shelter_age` survives a new run and a load, so after one hut the next game's second task comes without its wait; `build_dir` survives too.
+- A cat saved while carrying loses what it carried; the three generators start over on a load.
+- The save list opens 31 files in every redraw while it is on screen.

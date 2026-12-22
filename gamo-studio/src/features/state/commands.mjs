@@ -13,6 +13,9 @@ import { SID, TICK, obj, sessionPort, sessionMeta } from '../../core/sessionargs
 import { resolveSelect, redact, summarize, leaves } from '../../core/projection.mjs';
 const common = { capability: 'state', stateful: true, session: 'required', errors: ['E_SESSION', 'E_RUNTIME', 'E_UNSUPPORTED'] };
 const SELECT = { type: 'string', pattern: '^[a-z_][a-z0-9_]*(\\.[a-z_][a-z0-9_]*){0,7}$', maxLength: 200, description: 'all, or a dotted path declared by the adapter projection (at most 8 levels)' };
+// An entity's id: its kind, and the name the adapter gives it. A game on a grid names things by their cell, and cells are negative
+// (`machine:8,-2`): entity.list gave out such ids and entity.inspect and the after_id cursor refused them (Step 29)
+const ENTITY_ID = '^[a-z_]{1,32}(:[A-Za-z0-9_.,-]{1,64})?$';
 const KINDS = { type: 'array', maxItems: 32, items: { type: 'string', pattern: '^[a-z_]{1,32}$' }, description: 'only these event kinds' };
 const PAGE = (def) => ({ type: 'integer', minimum: 1, maximum: 1000, default: def, 'x-unit': 'items' });
 const MAX_BYTES = 900000;   // under the 1 MiB wire limit: the runner bounds every answer (Step 11 review H-1)
@@ -168,9 +171,9 @@ export function register(reg) {
     return withMeta({ ...r, cursor: tl ? `${inp.session}:${r.next_seq}@${tl}` : `${inp.session}:${r.next_seq}` }, sessionMeta(ctx, inp.session));
   });
 
-  reg.register({ ...common, id: 'entity.list', version: '1.0.0', summary: 'One page of the game\'s entities with stable ids (kind, offset, limit ≤ 1000) and the total; the adapter builds the page, nothing walks every entity',
+  reg.register({ ...common, id: 'entity.list', version: '1.1.0', summary: 'One page of the game\'s entities with stable ids (kind, offset, limit ≤ 1000) and the total; the adapter builds the page, nothing walks every entity',
     side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ session: SID, kind: { type: 'string', pattern: '^[a-z_]{1,32}$' }, offset: { type: 'integer', minimum: 0, maximum: 1000000000000, default: 0, 'x-unit': 'items' }, limit: PAGE(100),
-      after_id: { type: 'string', pattern: '^[a-z_]{1,32}(:[A-Za-z0-9_]{1,64})?$', description: 'a cursor: the page after this id in id order (stable over a live set; an offset skips entities that left)' } }, ['session']),
+      after_id: { type: 'string', pattern: ENTITY_ID, description: 'a cursor: the page after this id in id order (stable over a live set; an offset skips entities that left)' } }, ['session']),
     output: { type: 'object', required: ['items', 'total', 'truncated'], properties: { tick: TICK, generation: { type: 'integer', 'x-unit': 'attaches', description: 'ids are scoped to this scene generation' }, scene: { type: 'string' },
       items: { type: 'array', items: { type: 'object' } }, offset: { type: 'integer', 'x-unit': 'items' }, limit: { type: 'integer', 'x-unit': 'items' }, total: TICK, truncated: { type: 'boolean' } } },
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', kind: 'coin' } }], cli: { positional: ['session'] },
@@ -180,8 +183,8 @@ export function register(reg) {
     return withMeta(await sessionPort(ctx).request(inp.session, 'entity.list', { kind: inp.kind ?? '', offset: inp.offset ?? 0, limit: inp.limit ?? 100, ...(inp.after_id ? { after_id: inp.after_id } : {}) }), sessionMeta(ctx, inp.session));
   });
 
-  reg.register({ ...common, id: 'entity.inspect', version: '1.0.0', summary: 'One entity\'s state by its stable id; found: false when it does not exist (a collected coin, a bullet gone) — never an empty object taken for zero',
-    side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ session: SID, id: { type: 'string', pattern: '^[a-z_]{1,32}(:[A-Za-z0-9_]{1,64})?$' },
+  reg.register({ ...common, id: 'entity.inspect', version: '1.1.0', summary: 'One entity\'s state by its stable id; found: false when it does not exist (a collected coin, a bullet gone) — never an empty object taken for zero',
+    side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ session: SID, id: { type: 'string', pattern: ENTITY_ID },
       generation: { type: 'integer', minimum: 0, 'x-unit': 'attaches', description: 'the generation the id was listed in: another one answers found: false, scene_changed: true (a level change reuses names)' } }, ['session', 'id']),
     output: { type: 'object', required: ['id', 'found'], properties: { tick: TICK, id: { type: 'string' }, found: { type: 'boolean' }, generation: { type: 'integer', 'x-unit': 'attaches' }, scene: { type: 'string' }, scene_changed: { type: 'boolean' }, state: { type: 'object' } } },
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', id: 'player' } }], cli: { positional: ['session', 'id'] },

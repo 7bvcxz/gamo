@@ -31,6 +31,11 @@ export function scenarioProblems(doc, { startTick = 0 } = {}) {
   return out;
 }
 
+/** A scenario's inputs as input.batch takes them, in the scenario's own order: an action or a gesture, each with its kind and hold. */
+export function batchInputs(inputs) {
+  return (inputs ?? []).map((i) => ({ ...(i.action ? { action: i.action } : i.gesture), kind: i.kind ?? 'tap', tick: String(i.tick), ...(i.hold_ticks ? { hold_ticks: i.hold_ticks } : {}) }));
+}
+
 /**
  * What a run is (ARCHITECTURE: QA gates; Step 18): fixture-assisted when any fixture touched it (its own controls,
  * a start checkpoint or replay that carried them); synthetic when no game ran; a headless simulation when no

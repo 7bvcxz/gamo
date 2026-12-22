@@ -833,6 +833,254 @@ side effect **capture** · timeout 300000 ms · runs in the daemon · session re
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
 
+## game:motorio
+
+### `game.motorio.demolish` (v0.1.0)
+
+Press X on the touch pad: take back the machine she faces.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.motorio.fire` (v0.1.0)
+
+Take a row of the open fire window: fuel, or a craft by its id (shelter, pickaxe, gun, torch, food_bin).
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--row` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.motorio.hold` (v0.1.0)
+
+Hold or release Z on the touch pad: searching, mining and thawing are holds that advance every tick it is down.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--on` | boolean | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.motorio.interact` (v0.1.0)
+
+Tap Z once on the touch pad: what it does depends on what she faces and holds (search, lift, put down, build, open a window).
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.motorio.load_gun` (v0.1.0)
+
+Load the build gun with a machine from the build list; refused while it is not unlocked.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--machine` | "miner" \| "belt" \| "generator" \| "splitter" \| "manufacturer" \| "assembler" \| "miner_mk2" | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.motorio.load_save` (v0.1.0)
+
+Write a save file text into a slot of this isolated session and load it with the game loader and its migrations.
+
+side effect **fixture** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--text` | string | yes |  |
+| `--slot` | integer [save slot] |  |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.motorio.load_slot` (v0.1.0)
+
+Load a slot of this isolated session through the title list or the settings screen: the run on file is played on.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--slot` | integer [save slot (0 is the autosave)] | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.motorio.machine` (v0.1.0)
+
+List the rows of the open machine window, or take one by its place: put in, take out, choose a recipe.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--row` | integer [row (0 is the first; -1 lists)] | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.motorio.meter` (v0.1.0)
+
+Press C: open or close the throughput card of the machine she faces.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.motorio.new_world` (v0.1.0)
+
+Start a new run in the world of a given seed, with the opening or straight in the snow (the game draws the seed itself in play).
+
+side effect **fixture** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--seed` | integer [world seed] | yes |  |
+| `--opening` | boolean |  |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.motorio.rotate` (v0.1.0)
+
+Press R: turn the machine she faces, or the ghost of the one she is about to build.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.motorio.save_slot` (v0.1.0)
+
+Save the run into a slot of this isolated session through the settings screen, and go back to play.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--slot` | integer [save slot (0 is the autosave)] | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.motorio.set_day_clock` (v0.1.0)
+
+Set the seconds left of the day, to reach dusk, night and morning without playing the day.
+
+side effect **fixture** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--time-left` | number [game seconds] | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.motorio.settings` (v0.1.0)
+
+Set the size of the UI or of the game view, as the settings sliders do; the game writes its settings file.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--ui-scale` | number [ratio] |  |  |
+| `--game-scale` | number [ratio] |  |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.motorio.situation` (v0.1.0)
+
+Build one of the game debug situations in the present run (its F-keys): unlocks, a starter factory, a crowd, belts, ice, wreckage.
+
+side effect **fixture** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--name` | "unlock_all" \| "starter_factory" \| "crowd" \| "belt_loop" \| "spill" \| "rescue" \| "debris" \| "village" \| "room" | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.motorio.skip_opening` (v0.1.0)
+
+Leave the opening pictures at once, as Escape does; she then wakes in the snow.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.motorio.title` (v0.1.0)
+
+Take a row of the title menu, as a tap on it does: continue opens the save list, new_game starts a new crash with its opening.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--choice` | "continue" \| "new_game" \| "settings" | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.motorio.tool` (v0.1.0)
+
+Take a tool in her hand by its number key; refused while she does not have it.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--tool` | "pickaxe" \| "build_gun" \| "torch" | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.motorio.window` (v0.1.0)
+
+Open or close the build list, the map, the log or the quest list.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--name` | "build" \| "map" \| "log" \| "quests" | yes |  |
+| `--open` | boolean | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
 ## game:quadrillion-corn
 
 ### `game.quadrillion-corn.buy_upgrade` (v0.2.0)
@@ -1016,9 +1264,9 @@ side effect **input** · timeout 10000 ms · runs in the daemon · session requi
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_TICK_PAST`, `E_SCHEMA`.
 
-### `input.batch` (v1.0.0)
+### `input.batch` (v1.1.0)
 
-Schedule many tick-addressed inputs in one round trip (all or none): presses, releases, taps and holds.
+Schedule many tick-addressed inputs in one round trip (all or none), actions and gestures in the order given: presses, releases, taps and holds.
 
 side effect **input** · timeout 10000 ms · runs in the daemon · session required
 
@@ -2062,7 +2310,7 @@ gstudio snapshot.save <session> --name before-boss
 
 ## state
 
-### `entity.inspect` (v1.0.0)
+### `entity.inspect` (v1.1.0)
 
 One entity's state by its stable id; found: false when it does not exist (a collected coin, a bullet gone) — never an empty object taken for zero.
 
@@ -2076,7 +2324,7 @@ side effect **read** · timeout 10000 ms · idempotent · runs in the daemon · 
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
 
-### `entity.list` (v1.0.0)
+### `entity.list` (v1.1.0)
 
 One page of the game's entities with stable ids (kind, offset, limit ≤ 1000) and the total; the adapter builds the page, nothing walks every entity.
 

@@ -232,8 +232,19 @@ export function refineWhole(dims, keys, a, b) {
   });
 }
 
+/** A checkpoint's save files as text with what the manifest declares wall time (persistence.wall_text) taken out; without a declaration, as they are. */
+export function maskFiles(files, wallText = []) {
+  if (!files || !wallText.length) return files;
+  const res = wallText.map((w) => new RegExp(w.match, 'g'));
+  return Object.fromEntries(Object.entries(files).map(([k, v]) => [k, typeof v === 'string' ? res.reduce((t, re) => t.replace(re, '<wall time>'), Buffer.from(v, 'base64').toString('utf8')) : v]));
+}
+
 /** One cell against the baseline: tick by tick (hash and dimension paths), event and input order, and the whole state and presentation at every probe. */
-export function compareCell(suite, base, play) {
+export function compareCell(suite, base, play, { wallText = [] } = {}) {
+  if (wallText.length) {
+    const masked = (r) => ({ ...r, probes: r.probes.map((p) => ({ ...p, body: { ...p.body, files: maskFiles(p.body?.files, wallText) } })) });
+    base = masked(base); play = masked(play);
+  }
   const cmp = compareRuns({ ...base.recording, header: {} }, { ...play.recording, header: {} });
   const probes = base.probes.map((bp) => {
     const pp = play.probes.find((x) => x.tick === bp.tick);

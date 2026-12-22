@@ -159,6 +159,29 @@ export function projectionProblems(proj) {
   return out;
 }
 
+/**
+ * The tick phase (Step 29, CLOCK_CONTRACT §6). The runner takes it from the adapter's capabilities(); the manifest is what
+ * people and lints read, so both must say it. Under `idle` the next tick's inputs are delivered after the last _process: a key
+ * event reaches its handler, a held key and a physics-step poll see it in its tick, but Input.is_action_just_pressed (or
+ * _released) polled in _process does not (Godot stamps the press with the frame it was parsed in; measured, tests/unit/
+ * motorio29). Such a game would lose every tap, so it is refused: an event handler or the physics step instead.
+ */
+export function tickPhaseProblems(manifest, adapterText, gameDir) {
+  const out = []; const said = manifest.tick_phase ?? 'physics';
+  const code = adapterText.split('\n').map(stripComment).join('\n');
+  const has = /["']tick_phase["']\s*:/.test(code); const idle = /["']tick_phase["']\s*:[^,}]*["']idle["']/.test(code);
+  if (said === 'idle' && !idle) out.push('the manifest says tick_phase idle, the adapter\'s capabilities() does not');
+  if (said !== 'idle' && has) out.push(`the adapter's capabilities() gives a tick_phase, the manifest says ${said}`);
+  if (said !== 'idle') return out;
+  for (const f of gdFiles(gameDir).filter((x) => !/^(tests|tools)\//.test(x))) {
+    for (const fn of functions(fs.readFileSync(path.join(gameDir, f), 'utf8'))) {
+      if (fn.name.split('.').at(-1) === '_physics_process') continue;
+      for (const [n, l] of fn.lines) if (/\bis_action_just_(pressed|released)\s*\(/.test(stripComment(l))) out.push(`${f}:${n} ${fn.name} polls an edge outside the physics step: ${l.trim().slice(0, 100)}`);
+    }
+  }
+  return out;
+}
+
 export function staticConformance(project, repo = REPO_ROOT) {
   const a = adapterPaths(project, repo); const gameDir = path.join(repo, project.path);
   if (!fs.existsSync(a.script) || !fs.existsSync(a.manifest)) throw new StudioError('E_UNSUPPORTED', `${project.id} has no adapter (expected ${path.relative(repo, a.script)})`);
@@ -186,6 +209,8 @@ export function staticConformance(project, repo = REPO_ROOT) {
   const named = new Set((m.frame_loop_inventory ?? []).filter((e) => e.class === 'hold' || e.class === 'environment').flatMap((e) => e.hold_reasons ?? []));
   const missing = [...declared].filter((r) => !named.has(r)); const undeclared = [...named].filter((r) => !declared.has(r));
   add('hold reasons: each declared reason has an inventory site, and each site\'s reason is declared', missing.length === 0 && undeclared.length === 0, { hold_reasons: [...declared], without_site: missing, undeclared });
+  const tp = tickPhaseProblems(m, fs.readFileSync(a.script, 'utf8'), gameDir);
+  add('T-TICK-PHASE the manifest and the adapter say the same tick phase, and a game whose tick ends with _process polls no edge there', tp.length === 0, { tick_phase: m.tick_phase ?? 'physics', problems: tp });
   if ((m.modes ?? []).some((x) => x === 'engine-fixed-step' || x === 'step')) {
     const lint = efsLint(gameDir, efsOptions(m, project));
     add('T-EFS-LINT the game is eligible for engine-fixed-step', lint.length === 0, { findings: lint });

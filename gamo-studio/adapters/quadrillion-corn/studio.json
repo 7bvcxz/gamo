@@ -1140,6 +1140,11 @@
       "note": "a refused decode's result"
     },
     {
+      "where": "scripts/SaveStore.gd:_robot_max",
+      "class": "io",
+      "note": "a robot upgrade level cap from Defs.ROBOTS; a payload with a level above it is refused"
+    },
+    {
       "where": "scripts/SaveStore.gd:decode",
       "class": "io",
       "note": "parses and checks a save (schema, checksum, migrations) into a staged sim; nothing touches the live game unless all holds"
@@ -2195,6 +2200,11 @@
       "note": "every golden source id in fixed order (plant uids by area id 1..4, then frontier slots); cap_golden"
     },
     {
+      "where": "scripts/Sim.gd:bank",
+      "class": "rule",
+      "note": "the tutorial pickup: takes the drop, counts it in banked and in its area (no basket room, no money), emits pickup, asks for the key and the cleared area; called by the pickup step"
+    },
+    {
       "where": "scripts/Hud.gd:HudCanvas._draw",
       "class": "presentation",
       "note": "Draw callback of the HUD canvas: calls hud.paint(self). Draws only; no time read, writes no state."
@@ -2562,6 +2572,11 @@
       "where": "scripts/Loc.gd:initial",
       "class": "environment",
       "note": "Start locale: QC_LOCALE env override, else saved ui/locale (Settings.read, io), else the browser/OS language tag."
+    },
+    {
+      "where": "scripts/Loc.gd:_system_tag",
+      "class": "environment",
+      "note": "the browser language list (web) or OS.get_locale(): what initial() falls back to when nothing is forced or saved"
     },
     {
       "where": "scripts/Loc.gd:install_font",

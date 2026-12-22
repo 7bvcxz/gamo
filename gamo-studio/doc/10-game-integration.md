@@ -5,13 +5,13 @@ id: game-integration
 ---
 # 게임 통합
 
-Studio가 다루는 게임은 레퍼런스 샌드박스와, Step 27부터 **Quadrillion Corn**(어댑터만 붙인 파일럿)이다. 실제 게임은 아래 순서로 하나씩 이관하며, 이관해도 게임의 단독 실행·Web export·플레이어 저장은 바뀌지 않아야 한다.
+Studio가 다루는 게임은 레퍼런스 샌드박스와, Step 27부터 **Quadrillion Corn**, Step 29부터 **Motorio**다(둘 다 어댑터만 붙였다). 실제 게임은 아래 순서로 하나씩 이관하며, 이관해도 게임의 단독 실행·Web export·플레이어 저장은 바뀌지 않아야 한다.
 
 | Step | 내용 | 상태 |
 |---|---|---|
 | 27 · [#223](https://github.com/7bvcxz/gamo/issues/223) | Quadrillion Corn 파일럿 — 기준선, 어댑터, 명령 범위 | 어댑터·명령·수락 완료, 독립 리뷰 대기 ([PILOT_CORN](../architecture/PILOT_CORN.md)) |
 | 28 · [#224](https://github.com/7bvcxz/gamo/issues/224) | Quadrillion Corn 파일럿 — 게임 시계, 20배 플레이, 독립 QA | 계획 |
-| 29 · [#225](https://github.com/7bvcxz/gamo/issues/225) | Motorio 파일럿 — 물리, 생존, 자동화, 게임 간 증명 | 계획 |
+| 29 · [#225](https://github.com/7bvcxz/gamo/issues/225) | Motorio 파일럿 — 물리, 생존, 자동화, 게임 간 증명 | 어댑터·시계·수락 ([PILOT_MOTORIO](../architecture/PILOT_MOTORIO.md)) |
 | 30 · [#226](https://github.com/7bvcxz/gamo/issues/226) | 나머지 게임 — 인벤토리 순서대로 이관 | 계획 |
 | 31 · [#227](https://github.com/7bvcxz/gamo/issues/227) | 새 게임 템플릿, SDK 문서, 이관 절차 | 계획 |
 
@@ -32,3 +32,15 @@ Quadrillion Corn은 이관 전에 그 게임의 열린 이슈(#188, #192, #193)�
 - **게임 명령**: `game.quadrillion-corn.{buy_upgrade,tool,robot,frontier,talent,settings}` — 게임의 UI 처리기를 그대로 부른다. `load_save`와 `reset`은 격리 세션의 사용자 폴더에서만, `--allow fixture`로.
 - **데이터 초안**: 아트 매니페스트(애니메이션 fps·loop, 스프라이트 rect·anchor)만 초안 대상이다. 초안은 자기 세션에서만 돌고, 적용과 되돌리기는 깨끗한 클론에서 같은 바이트로 돌아온다. 밸런스는 GDScript 상수라 읽기만 한다.
 - **아직 안 되는 것**: 스텝·고정 스텝·배속(20배), 스냅샷, 정확한 리플레이, 시나리오 — Step 28. 자세한 것은 [PILOT_CORN.md](../architecture/PILOT_CORN.md).
+
+## Motorio가 Corn과 다른 점 (Step 29)
+
+Motorio는 일부러 고른 다른 모양의 게임이다. Corn에는 정수 틱과 `step()`이 있지만, Motorio는 몸이 `_physics_process(delta)`에서, 규칙이 `Main._process(delta)`에서 돌고, 화면은 전부 `_draw`로 그리며, 세계의 시드가 기계의 난수에서 온다. 그래서 Studio가 정말 게임을 가리지 않는지 여기서 드러난다.
+
+- **드러난 것 하나**: 러너의 틱 경계가 `_process` 게임에서는 틱의 한가운데였다. 어댑터가 `tick_phase: "idle"`을 선언하면 경계가 마지막 노드의 `_process` 뒤로 간다. Corn과 레퍼런스는 기본값이라 바뀌지 않는다.
+- **그리기**: 보이지 않는 프레임은 그리지 않는다(`draw_gate`). 그리는 코드가 규칙이 읽는 것을 쓰지 않을 때만 정직하므로, 그것을 검사한다.
+- **난수**: 게임이 시계에서 얻던 시드를 어댑터가 밖에서 고정한다(`before_inputs`). 어떤 세계인지는 여전히 게임이 뽑는다.
+- **배속은 더 많은 프레임이지 더 긴 프레임이 아니다.** 게임의 디버그 배속(F2, `Engine.time_scale`)은 프레임을 늘린다. 재 보면 분배기가 5분의 1 덜 보내고 20배에서는 벽을 뚫는다. 그래서 막고, 눌리면 시계가 멈추고 판정이 실패한다.
+- **저장은 스냅샷이 아니다.** Motorio의 저장은 고양이가 들고 있던 것, 진행 중인 홀드, 밤의 단계를 뺀다. Studio 체크포인트는 그것까지 비트 단위로 되돌린다.
+
+다음에 비슷한 게임을 붙일 때의 순서는 [PILOT_MOTORIO §6](../architecture/PILOT_MOTORIO.md)에 있다.

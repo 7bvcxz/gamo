@@ -98,12 +98,13 @@ function projectFunctions(dir) {
       const calls = new Set(); const handlers = new Set();
       for (const [, raw] of fn.lines.slice(1)) {
         const l = code(raw); if (!l.trim()) continue;
-        for (const m of l.matchAll(/(?:^|[^.\w])([A-Za-z_]\w*)\s*\(/g)) if (!KEYWORDS.has(m[1])) calls.add(m[1]);
+        for (const m of l.matchAll(/(?<![.\w])([A-Za-z_]\w*)\s*\(/g)) if (!KEYWORDS.has(m[1])) calls.add(m[1]);   // a look-behind: a call nested right inside another's parenthesis, f(g(x)), was swallowed with it (Step 29)
         for (const m of l.matchAll(/\.([A-Za-z_]\w*)\s*\(/g)) calls.add(m[1]);
         for (const m of l.matchAll(/\.connect\(\s*(?:self\.)?([A-Za-z_]\w*)\s*(?:[,).]|$)/g)) if (m[1] !== 'func' && m[1] !== 'Callable') handlers.add(m[1]);
         for (const m of l.matchAll(/Callable\(\s*[A-Za-z_][\w.]*(?:\(\))?\s*,\s*["&]*"?([A-Za-z_]\w*)"/g)) handlers.add(m[1]);   // Callable(self or another object, "m")
         for (const m of l.matchAll(/\.connect\(\s*["&]*"[A-Za-z_]\w*"\s*,\s*(?:self\.)?([A-Za-z_]\w*)/g)) if (m[1] !== 'func' && m[1] !== 'Callable') handlers.add(m[1]);   // connect("signal", handler)
         for (const m of l.matchAll(/(?:^|[^.\w])call\(\s*["&]*"([A-Za-z_]\w*)"/g)) handlers.add(m[1]);   // call("m")
+        for (const m of l.matchAll(/\bcallv?\(\s*["&]*"([A-Za-z_]\w*)"/g)) calls.add(m[1]);   // other.call("m"): a call by name on another object (Step 29: Motorio's HUD, audio and pad are reached so)
         for (const m of l.matchAll(/tween_callback\(\s*(?:self\.)?([A-Za-z_]\w*)/g)) if (m[1] !== 'func' && m[1] !== 'Callable') handlers.add(m[1]);
         for (const m of l.matchAll(/(?:^|[^.\w])([A-Za-z_]\w*)\.call_deferred\(/g)) handlers.add(m[1]);
         for (const m of l.matchAll(/call_deferred\(\s*"([A-Za-z_]\w*)"/g)) handlers.add(m[1]);

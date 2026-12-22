@@ -78,6 +78,8 @@
             "dt"
           ]
         },
+        "rate_hz": { "type": "number" },
+        "batching": { "type": "object", "properties": { "allowed": { "type": "boolean" }, "evidence_test": { "type": "string" } } },
         "value": {
           "type": "object",
           "required": [

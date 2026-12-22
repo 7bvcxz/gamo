@@ -197,6 +197,22 @@ unobserved.
   `Main._realtime_ticks`, which never runs under Studio's clock (PILOT_CORN.md §2.1). The adapter
   learns the runner's mode at attach (`ctx.mode`) and on every change (`clock_mode(mode)`,
   ADAPTER_CONTRACT §2); in realtime the game's own driver stays untouched (§1).
+- **Tick phase: where a tick ends** (Step 29, SDK 0.2.1). One iteration of the engine is: the main loop's
+  `_physics_process`, every node's `_physics_process`, the main loop's `_process`, every node's `_process`, deferred
+  calls, drawing (measured; `step29/`). Until Step 29 the runner's tick boundary (the state read, the hash, `until`,
+  checkpoints, the next tick's inputs) was in the main loop's `_process`: after the physics step, **before** the nodes'
+  `_process`. That is the end of a tick for a game whose rules run in the physics step (the reference, Corn's seam). For a
+  game whose rules run in `_process(delta)` (Motorio) it is the middle of one: its clock had not moved, a hash was half a
+  tick old, a checkpoint tore the tick in two and a key addressed to tick T reached the rules of tick T−1. An adapter
+  declares which it is, in the manifest (`tick_phase`) and in `capabilities()`:
+  - `physics` (the default): as before.
+  - `idle`: the boundary runs after the last node's `_process` (a node of the runner's with the last priority). One tick is
+    then one physics step and one `_process` of every node, whole.
+  Everything else in this contract is unchanged. **Limit:** `Input.is_action_just_pressed`/`_released` polled in `_process`
+  does not see an input delivered at the idle boundary (Godot stamps the edge with the frame it was parsed in; the physics
+  step of the next tick does see it, and events reach their handlers). A game that polls edges there is refused under `idle`
+  (T-TICK-PHASE, `conformance.mjs`). Tests: **T-TICK-IDLE** (a fixture game, with the old boundary as the failing control),
+  **T-TICK-PHASE**.
 - **Adapter-stepped `exact` mode cannot step Godot physics** (Godot 4.7 has no script-level physics
   step; the engine runs at most `max_physics_steps_per_frame` wall-paced steps per frame). A game that
   uses Godot physics uses this mode. **Decided now: the reference project uses engine physics**, so
@@ -432,6 +448,13 @@ Added at Step 09 (#205). Measured numbers live in `architecture/SCHEDULER.md`.
   `render.frames_skipped`, `render.iterations`). A capture draws every iteration (its frames are
   consecutive) and therefore runs at the draw rate. Frames from a fast run are presentation at a tick,
   not evidence of the ticks in between (THREAT T-09).
+- **The canvas gate** (Step 29). `render_loop_enabled` stops the renderer, not the game: every `CanvasItem` that asked for a
+  redraw still runs its `_draw`, headless included. A game that paints itself in `_draw` pays for pictures nobody sees
+  (Motorio: about 4 of 5.6 ms a tick). An adapter with `draw_gate(open)` (ADAPTER_CONTRACT §2) is told when no frame can be
+  seen — always in a headless session, between drawn frames under `draw_hz` — and holds its canvas back; it is opened in the
+  iteration whose frame is drawn, which repaints all of it from that tick's state. `render.canvas_open` and
+  `render.canvas_gated_ticks` report it. On the Web a `draw_hz` now takes effect too (still at most one tick a browser frame).
+  Test: **T-DRAW-GATE**.
 - **Responsiveness.** The runner answers reads in every iteration; a long advance at `max` does not
   block `time.state` or `session.ping` (they bypass the per-session mutation queue).
 - **I/O cadence (§8).** The reference autosaves every 600 game ticks (game-time cadence): the same

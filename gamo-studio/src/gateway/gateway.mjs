@@ -45,7 +45,7 @@ function sdkIdentity() {
   const files = fs.readdirSync(SDK_DIR).filter((f) => f.endsWith('.gd')).sort();
   const h = crypto.createHash('sha256');
   for (const f of files) h.update(`${f}\0`).update(fs.readFileSync(path.join(SDK_DIR, f)));
-  return { version: '0.2.0', sha256: h.digest('hex'), files };
+  return { version: SDK_VERSION, sha256: h.digest('hex'), files };
 }
 
 export class Gateway {
