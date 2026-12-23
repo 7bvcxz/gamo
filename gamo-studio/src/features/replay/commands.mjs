@@ -60,7 +60,7 @@ function header(port, sid, start, fixture, levels, { mode = 'step', pendingAtSta
 }
 // a game's own command (game.<id>.<command>) is its own level: recorded as an input since Step 28's gameplay QA (D4)
 const levelsOf = (inputs) => [...new Set(inputs.map((e) => (e.kind === 'action' ? 'action' : e.kind === 'fixture' ? 'fixture' : e.kind === 'focus' ? 'environment' : e.kind === 'game' ? 'game' : 'gesture')))].sort();
-/** A game command that reloads the scene (side effect fixture): recorded and labelled, never played back as a tick input. */
+/** A game command that sets a state no input made (side effect fixture: a save loaded, a reset, a new world): recorded and labelled, never played back as a tick input. */
 const gameFixtureOf = (doc) => doc.body.inputs.find((e) => e.kind === 'game' && e.side_effect === 'fixture') ?? null;
 const hasFixture = (doc) => doc.type === 'fixture' || doc.body.inputs.some((e) => e.kind === 'fixture' || (e.kind === 'game' && e.side_effect === 'fixture')) || (doc.header.fixture_controls ?? []).length > 0;
 const FIXTURE_ENV = { GAMO_STUDIO_TEST_HOOKS: '1' };
@@ -216,9 +216,9 @@ export function register(reg) {
   }, async (inp, ctx) => {
     const port = sessionPort(ctx); const home = homeOf(ctx);
     const doc = readReplay(replayPath(home, inp.project, inp.name), validHeader); const ref = inp.against ? readReplay(replayPath(home, inp.project, inp.against), validHeader) : doc;
-    // a game command that reloads the scene (a save loaded, a reset) is recorded and labelled, never played as a tick input
+    // a game command that sets a state (a save loaded, a reset, a new world) is recorded and labelled, never played as a tick input
     const gf = gameFixtureOf(doc);
-    if (gf) throw new StudioError('E_UNSUPPORTED', `${inp.name} carries a game fixture command (${gf.name} at tick ${gf.tick}): it reloads the scene, which a playback does not repeat as a tick input; play from a checkpoint taken after it`, { tick: Number(gf.tick), command: gf.name });
+    if (gf) throw new StudioError('E_UNSUPPORTED', `${inp.name} carries a game fixture command (${gf.name} at tick ${gf.tick}): it sets a state that no input made (a save loaded, a reset, a new world), which a playback does not repeat as a tick input; play from a checkpoint taken after it`, { tick: Number(gf.tick), command: gf.name });
     const sid = await startAt(port, ctx, inp.project, doc, inp);
     try {
       // the start of a seek: a checkpoint of this session at the replay's start (restore + replay, never backwards)

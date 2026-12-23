@@ -1,0 +1,38 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "release",
+  "kind": "release",
+  "title": "Release: a standalone Web export with nothing of Studio in it, within its size",
+  "checks": [
+    {
+      "id": "web-export",
+      "type": "export",
+      "title": "The Web preset exports; the pack holds no Studio, test or adapter file and stays under 6 MB",
+      "requirements": [
+        "REQ-EXPORT"
+      ],
+      "kinds": [
+        "build",
+        "release"
+      ],
+      "paths": [
+        "export_presets.cfg",
+        "project.godot",
+        "assets/**"
+      ],
+      "risk": "high",
+      "timeout_s": 1800,
+      "with": {
+        "preset": "Web",
+        "forbid_paths": [
+          "gamo-studio",
+          "studio/runner",
+          "adapter.gd",
+          "design/"
+        ],
+        "max_pck_bytes": 6291456
+      }
+    }
+  ]
+}

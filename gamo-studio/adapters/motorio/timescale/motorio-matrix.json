@@ -8,6 +8,9 @@
   },
   "probes": [
     700,
+    1380,
+    1480,
+    1660,
     4700,
     9000,
     15300
@@ -43,9 +46,16 @@
         "player.tool",
         "player.holding",
         "base.kit_progress",
-        "windows"
+        "windows",
+        "view",
+        "rest.hud"
       ],
-      "note": "what Z is doing and what she holds, the search of the case, the open windows and their cursor: the holds and the menus"
+      "whole": [
+        "game.pad_up",
+        "game.sliders_laid_out",
+        "game.layout"
+      ],
+      "note": "what Z is doing and what she holds, the search of the case, the open windows and their cursor, whether the touch pad is up, how large the player set things and, in a window of the same size, where every control is: what a key or a tap will do"
     },
     "run": {
       "paths": [
@@ -54,12 +64,15 @@
         "run.missions_open",
         "run.missions_done",
         "base.crafting",
-        "base.craft_left"
+        "base.craft_left",
+        "rest.run",
+        "rest.sim",
+        "rest.body"
       ],
       "whole": [
         "game.vars.main"
       ],
-      "note": "the screen, the day clock, the missions, the craft at the fire, and every other variable of Main"
+      "note": "the screen, the day clock, the missions, the craft at the fire, and every other variable of the run, the simulation and her body by digest, every tick"
     },
     "fire": {
       "paths": [
@@ -146,7 +159,7 @@
         "game.vars.cats_layer",
         "game.vars.fx"
       ],
-      "note": "the timers and lists of the painted layers and the HUD: presentation, and equal too, because it follows the frame delta"
+      "note": "the timers and lists of the painted layers and the HUD: presentation, and equal too: it follows the frame delta, and its random numbers are pinned to the tick after the last picture. Probed inside hand mining (1,380 to 1,660), where a painted frame draws from the same generator"
     },
     "background": {
       "paths": [
@@ -313,6 +326,15 @@
       "draw_hz": 10
     },
     {
+      "id": "r-every",
+      "why": "rendered with every tick painted: what a picture does must reach no later tick (the independent review found the sparks of a dig did, on 33 of 120 ticks)",
+      "runtime": "native-rendered",
+      "mode": "engine-fixed-step",
+      "speed": "max",
+      "viewport": "640x360",
+      "draw_hz": 0
+    },
+    {
       "id": "r-visual",
       "why": "three slow visual phases inside a 10x run, one tick stepped and drawn at a time: the case unfolding into the fire (450), a frozen cat carried (3700), the first mining post built (16702)",
       "runtime": "native-rendered",
@@ -391,11 +413,12 @@
       "min_effective": 19
     },
     {
-      "capability": "rendered runs equal at 1x, 10x and 20x",
+      "capability": "rendered runs equal at 1x, 10x and 20x, and with every tick painted",
       "cells": [
         "r-1x",
         "r-10x",
         "r-20x",
+        "r-every",
         "r-visual"
       ],
       "advertised": true

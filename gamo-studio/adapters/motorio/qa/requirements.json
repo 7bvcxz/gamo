@@ -1,0 +1,97 @@
+{
+  "format": "gamo-qa-requirements",
+  "format_version": 1,
+  "_why": "What Motorio must do for a release (Step 29, #225; the independent review's F6: the game declared no gate, and that alone blocks one). Each is covered by the checks that cite it; the two that nothing here covers are listed so that qa.discover shows them.",
+  "requirements": [
+    {
+      "id": "REQ-FIRST-MINUTES",
+      "risk": "high",
+      "text": "From the title, by keyboard only, she leaves the opening, lights the fire, puts up the hut, mines, thaws a cat and builds the first mining post",
+      "source": "scenario fresh-play; motorio/design/VERTICAL_SLICE.md"
+    },
+    {
+      "id": "REQ-FIRST-DAY",
+      "risk": "high",
+      "text": "The first day can be played to the second morning: power, belts, dusk, the bed",
+      "source": "scenario first-day; motorio/design/CORE_LOOP.md"
+    },
+    {
+      "id": "REQ-TIME-EQUIV",
+      "risk": "high",
+      "text": "The same inputs give the same run at every speed",
+      "source": "timescale motorio-matrix; architecture/PILOT_MOTORIO.md 4.1"
+    },
+    {
+      "id": "REQ-CHECKPOINT",
+      "risk": "high",
+      "text": "A checkpoint restores the run exactly and it goes on as it would have",
+      "source": "architecture/PILOT_MOTORIO.md 2.6"
+    },
+    {
+      "id": "REQ-ORE-IDENTITY",
+      "risk": "high",
+      "text": "A seam gives what it is: the ore in the world, in the hand, on the belt and on the screen is one",
+      "source": "AGENTS.md, the lessons of 2026-09-29"
+    },
+    {
+      "id": "REQ-GRID",
+      "risk": "medium",
+      "text": "Buildings cover the cells their row says, nodes do not overlap, distances are the old world's",
+      "source": "motorio/design/GRID_V2.md"
+    },
+    {
+      "id": "REQ-PORTS",
+      "risk": "high",
+      "text": "Machines take and give at their ports only, whichever way they are turned",
+      "source": "motorio/design/FACTORY_INTERACTION_PASS_01.md"
+    },
+    {
+      "id": "REQ-BELTS",
+      "risk": "high",
+      "text": "Belts and splitters carry every item at their rate and stop when there is no room",
+      "source": "motorio/tests test_belt, test_splitter_*"
+    },
+    {
+      "id": "REQ-CREW",
+      "risk": "medium",
+      "text": "Cats find their way round buildings, work at their post and come home",
+      "source": "motorio/tests test_cat_*, test_workers"
+    },
+    {
+      "id": "REQ-ICE",
+      "risk": "medium",
+      "text": "Frozen cats thaw where it is warm and ride belts, and the scan that finds them answers what the old one did",
+      "source": "motorio/tests test_frozen_scan_same_answer"
+    },
+    {
+      "id": "REQ-FIRE",
+      "risk": "medium",
+      "text": "The fire takes heat stones by its ladder and its reach grows in one step a level",
+      "source": "motorio/tests test_fire, test_heat_world_radius_preserved"
+    },
+    {
+      "id": "REQ-PERF",
+      "risk": "medium",
+      "text": "The game holds its frame rate on this host with its memory bounded",
+      "source": "the performance suite's budgets"
+    },
+    {
+      "id": "REQ-EXPORT",
+      "risk": "high",
+      "text": "The Web build exports with nothing of Studio in it, within its size",
+      "source": "architecture/RELEASE.md"
+    },
+    {
+      "id": "REQ-OLD-SAVES",
+      "risk": "high",
+      "text": "Saves of schema 11 and 12 are migrated and a save of an unknown schema is kept and refused",
+      "source": "tools/acceptance/motorio-29.mjs part 3: NOT covered by a check of this gate (the game's own save tests print the errors they provoke, which a godot-script check counts)"
+    },
+    {
+      "id": "REQ-LOOK",
+      "risk": "medium",
+      "text": "Sprites stand where the game puts them and animate as drawn",
+      "source": "NOT covered: no clip of Motorio is defined for the animation checks yet"
+    }
+  ]
+}

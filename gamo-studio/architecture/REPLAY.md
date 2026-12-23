@@ -48,9 +48,9 @@ A recording made before `done` was kept (Studio `f67043d7`..`96d46c24`) does not
 taken: a refusal recorded then fails now — re-record it. A command the game answers with an error is not recorded. When the
 scheduler takes the tick back (below), a command already applied stays applied once: it has no inverse event and is never
 queued again (D13: it used to abort the take-back and lose the tick's presses). A command whose side effect is `fixture` (a save loaded, a
-reset) reloads or rebuilds the scene: it is recorded and labelled (the replay is typed `fixture`; a replay typed normal
-that carries one is refused as a document), and `replay.play` refuses it with its name and tick — a reload is not a tick
-input; play from a checkpoint taken after it. Recorded inputs reach the runner in chunks under its line limit (1 MiB):
+reset, a new world) sets a state no input made: it is recorded and labelled (the replay is typed `fixture`; a replay typed normal
+that carries one is refused as a document), and `replay.play` refuses it with its name and tick — a playback repeats
+inputs; play from a checkpoint taken after it. Recorded inputs reach the runner in chunks under its line limit (1 MiB):
 one line of 18,450 inputs was refused without an id, and the play timed out (D5).
 
 **The schedule, not the order of delivery** (review H1). The scheduler is deterministic: an input inside

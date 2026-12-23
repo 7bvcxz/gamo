@@ -54,8 +54,11 @@ no frame can be seen (CLOCK_CONTRACT §12).
 
 That is only honest if drawing decides nothing. 479 functions are reached from the game's 129 draw functions; what they write is
 four caches, each rebuilt from the state (`T-MOT-DRAW-PURE`, which fails on a planted write). The HUD's rectangles, which decide
-what a tap hits, are laid out in `HUD._process`. And measured: the same run with the gate held open ends in the same state, to the
-bit (acceptance part 6).
+what a tap hits, are laid out in `HUD._process`. One of them does take something: `MachineLayer._draw_hand_progress` draws two numbers
+from the global generator each time a dig is painted, and the next tick's sparks came out different for it. No rule reads them, but
+the run was not the same to the bit, and the first version of this page said it was; the independent review measured 33 of 120
+probes apart. The generator is pinned again after each picture, before the nodes run (§2.5). With every tick painted the route is now
+the unpainted one in every variable: `T-MOT-PAINT`, the matrix cell `r-every`, acceptance part 6.
 
 ### 2.4 Three loops in the game (1.0.46)
 
@@ -74,7 +77,8 @@ camera's shake, the sparks and a jitter inside a `_draw`. So two launches were t
 frames had been painted before the choice.
 
 The adapter pins that one input from outside, as a viewport is pinned: at attach the game's own `_start_run` draws the title's
-world again from a fixed seed, and before each tick's inputs the generator is seeded from the pin and the tick. Which world it is
+world again from a fixed seed, and the generator is seeded from the pin and the tick twice in each: before its inputs (what an event
+handler draws) and before its nodes run (what a picture drew in between is gone, §2.3). Which world it is
 remains the game's draw: a new game chosen at tick 30 is one world, at tick 31 another. The simulation's three private generators
 are the game's own and are carried by a checkpoint.
 
@@ -83,7 +87,11 @@ are the game's own and are carried by a checkpoint.
 A Motorio save keeps durable facts. It leaves out what a cat carries and where it was walking, every hold in progress, open
 windows, the phase of the night, her velocity, and the generators. A Studio checkpoint is every script variable of the
 simulation, the run, the body, the HUD, the pad and the painted layers' clocks, to the bit, with the machines and the crew as
-tables (about 90 KB). A restore rebuilds the scene and sets them. It is refused while something flies into her hands (its landing
+tables (about 90 KB). Beside them it has what is in no variable or is laid out only now and then: whether the touch pad is up,
+where every control of the HUD is and for a window of what size. The independent review found the last two missing: a restore was called
+exact, and the same click opened the map in one run and not in the other. In a window of the same size the places are
+restored to the bit; in another the game lays them out again. Keys are restored as keys: two that hold one direction are two after a
+restore. A restore rebuilds the scene and sets all of it. It is refused while something flies into her hands (its landing
 is a function the game holds, at most a second and a half), while a finger is on the pad, and while a slider is dragged.
 
 The save files hold a date (`saved_at`), so two equal runs write different files. The manifest names that text
@@ -100,6 +108,14 @@ Smaller places where Studio had only ever met one kind of game, each found by ru
 - **A held gesture became a tap** when a scenario or the lab sent it (Corn's routes hold actions, never keys).
 - **The census lost calls** nested in another call's parenthesis, and calls by name on another object: 55 functions here, 3 in Corn.
 - **A replay header refused `rate_hz`** in the quantum, which a manifest may write.
+
+The independent review found two more, both older than this step and both every game's, and they are fixed in the SDK:
+
+- **A request to a running clock could meet half of the next tick.** The next tick's inputs are in the game before the iteration that runs it,
+  and a game that acts in its event handler has begun it: 229 of 704 reads held the next tick's key, and a command ran after keys it
+  was recorded before, so that recording did not play back. What reads or changes the game now has one place, between two ticks
+  (OBSERVABILITY §3; `T-BETWEEN-TICKS`).
+- **A checkpoint knew which actions were held, not by which keys** (`T-SNAP-TWO-KEYS`).
 
 ## 3. The physics profile
 
@@ -146,9 +162,9 @@ the first mining post, and compares every tick, event and, at the probes, every 
 The longest run is the first day (§4.2): 118,780 ticks at 20x, median 20.0x, least 19.6x.
 
 **How fast is bounded by the game, not by the clock.** 20x leaves a tick 833 µs. Outdoors, with nothing painted, the game takes 730 to
-940 of them on this machine. A crowd of eight cats runs at 19.8x when asked for 20 (22.8x at max). A 43-machine belt loop, asked for
-20x, ran at 16.1 to 17.6x over three minutes and at 19.7x over a longer run; its states are the stepped run's either way, and the session
-says what it owes (`effective_speed`, `debt_ticks`). On a loaded machine 20x is less: a second process at full load on another core
+940 of them on this machine. A crowd of eight cats runs at 19.8x when asked for 20 (22.8x at max), a belt loop of 41 machines at 19.7x.
+**A factory of 43 machines with the same loop does not hold 20x: about 17x** (16 to 17.6). Its states are the stepped run's all the same, and
+the session says what it owes (`effective_speed`, `debt_ticks`). On a loaded machine 20x is less: a second process at full load on another core
 cost the recorded run a tenth. Rendered 20x (15.2x here, software GL) and the Web are not claimed at their speed.
 
 ### 4.2 Actual play
@@ -175,7 +191,8 @@ Each stepped and at 20x, the whole fingerprint compared (`tools/acceptance/motor
 - checkpoints with a cat in her arms and a key held, with a window open, and indoors at night: rewound in place and restored in a
   new session at 20x, the run goes on to the bit; refused while a thing is flying into her hands;
 - a recording of keys, holds and commands, played back equal at step, 10x and 20x;
-- eleven commands against the keys they stand for: the same state;
+- all fifteen commands against the keys they stand for, in nineteen pairs: the same state. `interact` and `hold` are the touch pad's Z,
+  which acts when it is pressed; the keyboard's acts when it is let go, unless it dug: a tap by key is the command one tick later;
 - F2 pressed: the clock stops with `E_CLOCK_GUARD`.
 
 ### 4.5 The Web
@@ -187,23 +204,32 @@ one tick a browser frame: 0.88 to 0.97x whatever is asked. No speed is claimed t
 
 Exported from the commit as a player gets it: nothing of Studio in the pack; the engine starts and draws in Chromium, desktop and phone-sized
 (emulated: no phone was used). Built twice, 325 of 326 packed files are the same bytes; the other is `Main.tscn`, whose nodes have no
-fixed ids, so Godot writes random ones on every export. **The release gate still refuses the game**, for a reason older than Studio: three
-of its own debug actions (`debug_speed`, `debug_unlock`, `debug_scenario`) answer any player's key.
+fixed ids, so Godot writes random ones on every export.
+
+**The release gate refuses the game** for its bridges: three of its own debug actions (`debug_speed`, `debug_unlock`, `debug_scenario`)
+answer any player's key in the shipped game. That is older than Studio and is the owner's to decide. A second reason was this step's: the
+game declared no quality gate, which alone blocks a release, and this page did not say so. It declares one now (`adapters/motorio/qa`,
+eight suites, §4.7).
+
+### 4.7 The quality gate
+
+@@GATE@@
 
 ## 5. Coverage
 
 | Area | Through Studio | Status |
 |---|---|---|
 | Ordinary input | `input.send`, `input.gesture`, `input.batch`: the movement actions, every key, clicks and touches | covered; tick-addressed; held keys stay held |
-| Meaningful actions | 15 commands: title, skip_opening, interact, hold, demolish, rotate, meter, tool, load_gun, window, fire, machine, settings, save_slot, load_slot. Each calls what the key, the tap or the pad calls | covered; eleven are checked against their key |
+| Meaningful actions | 15 commands: title, skip_opening, interact, hold, demolish, rotate, meter, tool, load_gun, window, fire, machine, settings, save_slot, load_slot. Each calls what the key, the tap or the pad calls | covered; each is compared with its keys (acceptance part 9) |
 | Situations | 4 fixtures: new_world (a named seed), load_save, situation (the game's own F-key builders), set_day_clock | covered; they taint the session and never count as earned |
-| State | the canonical projection: run, body, base, economy, factory, crew, loose items, ice, world, generators, windows; digests cover every variable of every machine and cat | covered |
+| State | the canonical projection: run, body, base, economy, factory, crew, loose items, ice, world, generators, windows, view (the pad, the scales, the settings' page); digests cover every variable of every machine and cat, and, one each, every other variable of the run, the simulation, her body and the HUD | covered. Not in the hash: the painted layers' own timers and the effects, and what is large and counted instead (the seams, what is explored); both are in `game.fingerprint` and compared at the matrix's probes |
 | Entities | player, machines, cats, items, drops, ice, wreckage, ore, HUD controls (where a tap lands) | covered |
 | Events | the simulation's twelve signals and every line of the play log (`said`) | covered |
 | Checkpoints, replays | §2.6 | covered |
 | Research, box makers, smelters, collision-layer block traits | named in `AGENTS.md` | not in this game's code (the audit, §13): nothing to adopt |
 | The slot machine (gacha) | off in the shipped game (`Defs.GACHA_ENABLED`) | not offered |
 | Balance as data | the game's numbers are GDScript constants | not covered by design, as for Corn |
+| Quality gate | eight suites (`qa.run`): the game's own tests, the routes, the matrix, checkpoints, performance, the export | covered, but for old saves (acceptance part 3 has them) and the look of the sprites: two requirements no check of the gate covers |
 | A touch device | the game shows its pad from the start, scales differently and sorts echoes of a tap by the wall clock (750 ms) only on one; no Studio session is one | **not covered**: declared in the adapter (`wall_guarded_input`), never met in a session |
 | Presentation | everything that follows the frame delta is exact; four HUD pulses and all sound are wall time | declared (`tolerance`) |
 
@@ -224,7 +250,7 @@ What the second adoption took, in the order that worked:
 
 ## 7. What the audit found in the game (not changed here)
 
-Reading every function turned up defects of the game itself. None touches this step's results. They are listed for the owner,
+Reading every function, and the review's clicks, turned up defects of the game itself. None touches this step's results. They are listed for the owner,
 with the one that matters reproduced:
 
 - **Loading a save from inside the hut leaves the keys in the hut.** `load_game` and `confirm_slot` never clear `room_open`. She
@@ -232,6 +258,8 @@ with the one that matters reproduced:
   (`step29/defect-room-open.txt`).
 - `Sim.story_enabled`, once set by an old save, stays set for the next new game: the same seed then gives another world.
 - `shelter_age` survives a new run and a load, so after one hut the next game's second task comes without its wait; `build_dir` survives too.
+- On the settings' guide page a click where a slider was last laid out still moves it (found by the review: `HUD.slider_at` tests the sliders on
+  every page), so the size of the HUD changes under a click on a picture of a keyboard.
 - A cat saved while carrying loses what it carried; the three generators start over on a load.
 - The save list opens 31 files in every redraw while it is on screen.
 - Its debug keys are live in the shipped game, and `Main.tscn` has no fixed node ids (§4.6).

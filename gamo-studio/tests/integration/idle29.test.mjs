@@ -10,6 +10,10 @@
 //   a restore, though the game calls randomize() and its _draw draws from the same generator.
 // - T-RPL-NOT-FRESH: tick 0 is a fresh start only while nothing has set the state (found by Motorio's acceptance).
 // - T-ENT-GRID-IDS: entity.list, entity.inspect and the after_id cursor agree on what an id is, for things named by their cell.
+// - T-BETWEEN-TICKS (review F3): with the clock running and keys arriving, every read is the stepped run's state at the tick it
+//   names, whichever phase the game's tick ends in, and a command is recorded where it ran: the recording plays back equal.
+// - T-SNAP-TWO-KEYS (review F4): two keys that hold one action are two keys after a restore: letting one go does not stop her.
+// - T-REC-ONE-TEXT: a lab recording's row hash, put together from its fields, is the hash state.hash gives and a replay's row holds.
 // - T-BATCH-GESTURE: input.batch takes gestures with their hold, in its own order.
 import { tmp } from '../helpers/tmp.mjs';
 import { readPng } from '../helpers/png.mjs';
@@ -118,5 +122,43 @@ test('T-ENT-GRID-IDS: every entity a grid game lists can be inspected by its id 
   for (let i = 0; i < 100; i++) { const r = ok(await g.invoke('entity.list', { session: s, kind: 'ore', limit: 40, ...(after ? { after_id: after } : {}) })); total = Number(r.total); seen.push(...r.items.map((x) => x.id)); if (!r.items.length || seen.length >= total) break; after = r.items.at(-1).id; }
   assert.equal(seen.length, total, 'the cursor walks every seam'); assert.equal(new Set(seen).size, total); assert.ok(seen.some((x) => /-/.test(x)), 'some are at negative cells');
   for (const m of ok(await g.invoke('entity.list', { session: s, kind: 'machine' })).items) { const e = ok(await g.invoke('entity.inspect', { session: s, id: m.id })); assert.equal(e.found, true, m.id); assert.equal(typeof e.state.machine, 'string'); }
+  await stop(s);
+});
+
+test('T-BETWEEN-TICKS: a read on a running clock is the state between two ticks, never with a key of the next one in it', async () => {
+  const N = 240; const keys = []; for (let t = 6; t < N; t += 3) keys.push({ tick: String(t), device: 'key', key: 'Z' });
+  for (const phase of ['idle', 'physics']) {
+    const env = { fixture_env: { IDLE_FIXTURE_PHASE: phase, IDLE_FIXTURE_RULES: phase } }; const at = new Map();
+    const b = await start({ mode: 'step', ...env }); ok(await g.invoke('input.batch', { session: b, inputs: keys })); for (let t = 1; t <= N; t++) { await adv(b, 1); at.set(t, await hash(b)); } await stop(b);
+    const s = await start({ mode: 'engine-fixed-step', ...env }); ok(await g.invoke('time.set', { session: s, speed: '1' })); ok(await g.invoke('input.batch', { session: s, inputs: keys })); ok(await g.invoke('time.resume', { session: s }));
+    let reads = 0; const torn = []; for (;;) { const h = ok(await g.invoke('state.hash', { session: s })); const t = Number(h.tick); if (t >= N) break; if (t > 0) { reads++; if (h.sha256 !== at.get(t)) torn.push(t); } await new Promise((r) => setTimeout(r, 5)); }
+    await stop(s); assert.ok(reads > 60, `${phase}: ${reads} reads`); assert.deepEqual(torn, [], `${phase}: ${torn.length} of ${reads} reads held part of the next tick`);
+  }
+});
+
+test('T-BETWEEN-TICKS: commands sent to a running clock while keys arrive are recorded where they ran: the recording plays back equal', async () => {
+  const s = await start({ project: 'motorio', mode: 'engine-fixed-step' }); const cmd = (n, i) => g.invoke(`game.motorio.${n}`, { session: s, ...i }, FIX); ok(await cmd('new_world', { seed: 4207 })); ok(await cmd('situation', { name: 'starter_factory' })); await adv(s, 60);
+  ok(await g.invoke('time.set', { session: s, speed: '1' })); ok(await g.invoke('replay.record.start', { session: s, name: 'live' }, FIX)); const keys = []; for (let t = 65; t < 500; t += 3) keys.push({ tick: String(t), device: 'key', key: 'M' }); ok(await g.invoke('input.batch', { session: s, inputs: keys })); ok(await g.invoke('time.resume', { session: s }));
+  let sent = 0; while (Number(ok(await g.invoke('time.state', { session: s })).tick) < 480) { ok(await cmd('window', { name: 'map', open: true })); sent++; await new Promise((r) => setTimeout(r, 40)); }
+  ok(await g.invoke('time.pause', { session: s })); ok(await g.invoke('replay.record.stop', { session: s })); await stop(s); assert.ok(sent > 20, `${sent} commands`);
+  for (const mode of ['step', 'engine-fixed-step']) { const p = ok(await g.invoke('replay.play', { project: 'motorio', name: 'live', mode, ...(mode === 'step' ? {} : { speed: '20' }), include_dirty: true }, FIX)); assert.equal(p.equal, true, `${mode}: ${JSON.stringify(p.first_divergence)}`); }
+});
+
+test('T-SNAP-TWO-KEYS: two keys that hold one action are two keys after a rewind and a restore', async () => {
+  const s = await start(); ok(await g.invoke('input.batch', { session: s, inputs: [{ tick: '3', device: 'key', key: 'D', kind: 'hold', hold_ticks: 60 }, { tick: '6', device: 'key', key: 'Right', kind: 'hold', hold_ticks: 100 }] })); await adv(s, 20);
+  ok(await g.invoke('snapshot.save', { session: s, name: 'two' })); await adv(s, 70); const straight = await all(s); assert.ok(straight.x > 80, `she was still going at 90: ${straight.x}`);
+  ok(await g.invoke('snapshot.load', { session: s, name: 'two' })); await adv(s, 70); assert.deepEqual(await all(s), straight, 'rewound'); await stop(s);
+  const r = ok(await g.invoke('snapshot.restore', { project: GAME, name: 'two', include_dirty: true })).session; await adv(r, 70); assert.deepEqual(await all(r), straight, 'restored'); await stop(r);
+});
+
+test('T-REC-ONE-TEXT: the row a lab recording keeps has the hash state.hash gives, for a game with every kind of field', async () => {
+  const s = await start({ project: 'motorio' }); ok(await g.invoke('game.motorio.new_world', { session: s, seed: 4207 }, FIX)); ok(await g.invoke('game.motorio.situation', { session: s, name: 'crowd' }, FIX));
+  const port = g.port();
+  for (const rest of [false, true]) {
+    await port.request(s, 'replay.rec.start', { every: 1, tolerance_paths: ['player.x', 'economy.stock'], rest, skip_pending: false }, { mutation: true });
+    await adv(s, 5); const h = await hash(s); const rows = (await port.request(s, 'replay.rec.get', { what: 'ticks', since: 0, limit: 10 })).items;
+    assert.equal(rows.length, 5); assert.equal(rows.at(-1).hash, h.slice(0, 16), `rest ${rest}`); assert.equal(Object.keys(rows.at(-1).fields).length, 15); assert.equal(rows.at(-1).rest === undefined, !rest);
+    await port.request(s, 'replay.rec.stop', {}); await port.request(s, 'replay.rec.clear', {}, { mutation: true });
+  }
   await stop(s);
 });

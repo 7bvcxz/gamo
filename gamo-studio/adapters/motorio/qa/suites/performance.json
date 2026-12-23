@@ -1,0 +1,55 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "performance",
+  "kind": "performance",
+  "title": "Performance: frame times, CPU, memory and nodes at 1x rendered, then a soak at max",
+  "checks": [
+    {
+      "id": "frame-time",
+      "type": "perf",
+      "title": "1,200 ticks of the fresh route at 1x, rendered at 640x360 (software GL here), then 6,000 ticks at max",
+      "requirements": [
+        "REQ-PERF"
+      ],
+      "paths": [
+        "scripts/**",
+        "assets/**",
+        "scenes/**"
+      ],
+      "kinds": [
+        "code",
+        "art",
+        "performance"
+      ],
+      "risk": "medium",
+      "timeout_s": 900,
+      "with": {
+        "scenario": "fresh-play",
+        "ticks": 1200,
+        "warmup_ticks": 600,
+        "soak_ticks": 6000,
+        "runtime": "native-rendered",
+        "viewport": "640x360",
+        "speed": "1",
+        "budgets": {
+          "frame_ms_p95": 50,
+          "frame_ms_p99": 100,
+          "fps_p50_min": 45,
+          "cpu_cores_max": 4,
+          "rss_mb_max": 1536,
+          "nodes_max": 400,
+          "startup_ms_max": 120000,
+          "soak_rss_growth_mb_max": 96,
+          "soak_node_growth_max": 60
+        },
+        "baseline_tolerance": {
+          "frame_ms_p95": 0.5,
+          "frame_ms_p99": 0.75,
+          "cpu_cores": 0.5,
+          "startup_ms": 1.0
+        }
+      }
+    }
+  ]
+}

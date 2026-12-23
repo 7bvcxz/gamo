@@ -42,6 +42,13 @@ calls it. It is pinned to the game state it was verified against (§6).
 - `before_inputs(tick: int)` (optional, Step 29): called at the boundary, before the inputs of `tick` are delivered. A game
   that draws from the global generator (`randi()` after `randomize()`: the world's seed, an effect) has it pinned to the tick
   here, so what an input draws does not depend on what drew before it, on how many frames were painted, or on a restore.
+  **Pin it again in `before_tick()`** if any `_draw` draws from it: a frame is painted between the inputs and the nodes, and what it
+  took would show in the next tick (the Step 29 review: sparks, at 33 of 120 ticks).
+- `snapshot()["layout"]` (optional, Step 29): `{"view": [w, h], ...}`, where the window puts the controls. It decides what a tap hits, so a
+  checkpoint carries it, apart from the state because another window lays it out otherwise: restore it to the bit in a window of that
+  size and by the game's own code in another. The time-equivalence lab compares it between equal windows only. What is laid out
+  only now and then (a page's controls that stay where they were), and a node property no variable holds, belong in the checkpoint
+  too: compare a restored session with the one that went on by a click, not only by a hash.
 - `snapshot()`/`restore()` for a game whose save leaves state out (Corn, Step 28 part 2): the game's own save text plus every
   other script variable of its simulation, exactly; a restore loads the save through the game's own loader in a rebuilt
   scene, then sets the rest (SNAPSHOTS.md §9).

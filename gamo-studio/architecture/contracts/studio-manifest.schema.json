@@ -613,12 +613,12 @@
         },
         "wall_text": {
           "type": "array",
-          "description": "Step 29: text in the game's save files that is wall time (a save card's date): two equal runs write it differently. Each entry is a regular expression; the time-equivalence lab compares the files with its matches taken out. Everything else in them must be equal, byte for byte",
+          "description": "Step 29: text in the game's save files that is wall time (a save card's date): two equal runs write it differently. Each entry is a regular expression; the time-equivalence lab compares the files with its matches taken out. It is matched on the bytes, so it is plain ASCII. Everything else in them must be equal, byte for byte",
           "items": {
             "type": "object",
             "additionalProperties": false,
             "required": ["match", "reason"],
-            "properties": { "match": { "type": "string", "minLength": 3, "maxLength": 200 }, "reason": { "type": "string", "minLength": 10 } }
+            "properties": { "match": { "type": "string", "minLength": 3, "maxLength": 200, "pattern": "^[\\x20-\\x7e]+$" }, "reason": { "type": "string", "minLength": 10 } }
           }
         },
         "preferences": {

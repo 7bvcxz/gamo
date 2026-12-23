@@ -101,6 +101,11 @@ func before_inputs(tick: int) -> void:
 func before_tick() -> void:
 	pull()
 	_tick = clock() + 1
+	if _mode != "realtime" and not bool(bypass.get("free_entropy", false)):
+		# again, after the last tick's picture and before this tick's nodes (review F2): one draw function takes two numbers from
+		# the generator each time it runs (MachineLayer._draw_hand_progress), so what this tick's sparks drew depended on whether
+		# the last tick had been painted
+		seed(hash([PIN, _tick, "nodes"]))
 	if bool(bypass.get("wall_warmth", false)):
 		# a planted fault: the cold taken by the wall clock (what a rule read from Time would do), a different amount at
 		# every speed. The time-equivalence matrix must catch it
@@ -249,6 +254,28 @@ func _digest(values: Array) -> String:
 	h.update(var_to_bytes(values))
 	return h.finish().hex_encode().substr(0, 16)
 
+## The variables a state hash does not name one by one, as one digest each for the run, the simulation, the body and the HUD: the
+## opening's picture, a dig half done, the seconds of a collapse, a key the game holds. Without them two runs with another
+## future shared a hash until it came (review F8). Left out: what the named fields hold already and is large, the log (its lines
+## are events), and where the window puts things.
+const REST_LEFT_OUT := {
+	"main": ["play_log", "messages", "migration_report"],
+	"sim": ["ore_nodes", "_ore_cell", "purity", "mined_rocks", "shards", "frozen_cats", "village", "trail", "ground", "ground_stack", "stock", "collected", "delivered", "frozen_offset", "thawed",
+		"debris", "drops", "explored", "unlocked", "learned", "_rate_history"],
+	"player": [],
+	"hud": [],
+}
+var _rest_names: Dictionary = {}
+
+func _rest(part: String, o: Object) -> String:
+	if not _rest_names.has(part):
+		_rest_names[part] = _names_of(o).filter(func(n: StringName) -> bool:
+			return not (String(n) in SKIP[part] or String(n) in REST_LEFT_OUT[part] or _laid_out(part, String(n))))
+	var out: Array = []
+	for n in _rest_names[part]:
+		out.append(o.get(n))
+	return _digest(out)
+
 func _object_values(o: Object) -> Array:
 	var out: Array = []
 	for n in _names_of(o):
@@ -331,6 +358,9 @@ func project(select: String) -> Dictionary:
 		"rng": {"wander": str(sim.wander_rng.state), "debris": str(sim.debris_rng.state), "gacha": str(sim.gacha_rng.state)},
 		"windows": {"build": bool(game.build_menu_open), "base": bool(game.base_menu_open), "machine": bool(game.machine_menu_open), "map": bool(game.map_open), "log": bool(game.log_open),
 			"quests": bool(game.quest_open), "gacha": bool(game.gacha_open), "room": bool(game.room_open), "cursor": int(game.menu_index)},
+		"view": {"pad": bool(game.touch.visible), "ui_scale": float(game.ui_scale), "game_scale": float(game.game_scale), "sliders_laid_out": _sliders_laid_out(),
+			"settings_tab": int(game.hud.settings_tab), "slot_picker": int(game.hud.slot_picker), "slot": int(game.hud.slot_index)},
+		"rest": {"run": _rest("main", game), "sim": _rest("sim", sim), "body": _rest("player", p), "hud": _rest("hud", game.hud)},
 	}
 	if select == "" or select == "all":
 		return all
@@ -542,9 +572,9 @@ const SKIP := {
 	"fx": ["_flights"],
 }
 
-## What the size of the window decides, laid out again in every frame: where the HUD's controls and the pad are, what the camera
-## sees. It is not the game's state, and a checkpoint may be restored in a window of another shape: left out, and laid out again
-## by the game's own code when a checkpoint is applied, so a tap in the first tick after it lands where it is drawn.
+## What the size of the window decides: where the HUD's controls and the pad are, what the camera sees. A tap is decided by it, so a
+## checkpoint carries it, apart from the state (`layout`, with the size of the window it is for): restored to the bit in a window
+## of that size, laid out by the game's own code in another one.
 func _laid_out(part: String, name: String) -> bool:
 	match part:
 		"hud":
@@ -552,6 +582,46 @@ func _laid_out(part: String, name: String) -> bool:
 		"touch":
 			return name in ["joystick_center", "joystick_knob", "button_centers", "_effective"]
 	return name == "view_rect"
+
+const LAID_OUT_PARTS := ["hud", "touch", "machine_layer", "world_layer", "cats_layer"]
+
+## The two sliders of the settings are laid out only while their page is up, and stay where they were when it is not: the HUD tests
+## a tap against them on every page (HUD.slider_at), so whether they have a place is state (review F1).
+func _sliders_laid_out() -> bool:
+	return (game.hud.slider_hit_rects[0] as Rect2).has_area()
+
+func _layout() -> Dictionary:
+	var view: Vector2 = game.get_viewport_rect().size
+	var out := {"view": [view.x, view.y], "vars": {}}
+	var parts := _parts()
+	for k in LAID_OUT_PARTS:
+		var v := {}
+		for n in _names_of(parts[k]):
+			if _laid_out(k, String(n)):
+				v[String(n)] = Marshalls.raw_to_base64(var_to_bytes(parts[k].get(n)))
+		out["vars"][k] = v
+	return out
+
+## After the state is set: the pad's and the HUD's places as they were, or as this window has them. An empty string, or why not.
+func _lay_out(layout: Dictionary, sliders: bool) -> String:
+	var hud: Control = game.hud
+	game.touch._update_layout()
+	hud._apply_scale()
+	var view: Vector2 = game.get_viewport_rect().size
+	if is_equal_approx(view.x, float(layout["view"][0])) and is_equal_approx(view.y, float(layout["view"][1])):
+		var parts := _parts()
+		for k in layout["vars"]:
+			for n in layout["vars"][k]:
+				parts[k].set(String(n), bytes_to_var(Marshalls.base64_to_raw(String(layout["vars"][k][n]))))
+		return ""
+	if sliders:
+		# their page as the game lays it out in this window, then the page that was up
+		var tab: int = hud.settings_tab
+		hud.settings_tab = int((hud.get_script() as Script).get_script_constant_map()["TAB_GAME"])
+		hud._layout_settings()
+		hud.settings_tab = tab
+	hud._layout()
+	return "" if _sliders_laid_out() == sliders else "the settings' sliders cannot be laid out in this window as they were in the checkpoint's"
 
 func _parts() -> Dictionary:
 	return {"sim": game.sim, "main": game, "player": game.player, "hud": game.hud, "touch": game.touch, "machine_layer": game.machine_layer, "world_layer": game.world_layer,
@@ -624,6 +694,10 @@ func _collect() -> Dictionary:
 	if sim.carried_cat != null and arms < 0:
 		return {"error": "the cat in her arms is not one of the crew"}
 	out["carried_cat"] = arms
+	# node properties that no variable holds and no frame sets again: whether the pad is up decides the HUD's scale, the zoom and
+	# what a tap hits (review F1)
+	out["pad_up"] = bool(game.touch.visible)
+	out["sliders_laid_out"] = _sliders_laid_out()
 	out["rng"] = {}
 	for g in ["gacha_rng", "wander_rng", "debris_rng"]:
 		var r: RandomNumberGenerator = sim.get(g)
@@ -631,10 +705,13 @@ func _collect() -> Dictionary:
 	return out
 
 func snapshot(_opts := {}) -> Dictionary:
-	return _collect()
+	var out := _collect()
+	if not out.has("error"):
+		out["layout"] = _layout()
+	return out
 
 func restore(data: Dictionary, opts := {}) -> Dictionary:
-	for k in ["tick", "vars", "machines", "cats", "carried_cat", "rng", "position"]:
+	for k in ["tick", "vars", "machines", "cats", "carried_cat", "rng", "position", "pad_up", "sliders_laid_out", "layout"]:
 		if not data.has(k):
 			return {"error": "the checkpoint has no %s" % k}
 	if not bool(opts.get("rebuilt", false)):
@@ -676,9 +753,10 @@ func restore(data: Dictionary, opts := {}) -> Dictionary:
 	sim._occupied_count = -1
 	game.player.position = bytes_to_var(Marshalls.base64_to_raw(String(data["position"])))
 	game.camera.reset_smoothing()
-	game.touch._update_layout()
-	game.hud._apply_scale()
-	game.hud._layout()
+	game.touch.visible = bool(data["pad_up"])
+	var why := _lay_out(data["layout"], bool(data["sliders_laid_out"]))
+	if why != "":
+		return {"error": why}
 	_tick = clock()
 	_mark_log()
 	if clock() != int(data["tick"]):
@@ -771,7 +849,13 @@ func _command(name: String, args: Dictionary) -> Dictionary:
 				return _bad("no buildable machine %s" % String(args.get("machine", "")))
 			if not (game.build_list() as Array).has(row):
 				return {"done": false, "why": "not on the build list yet"}
+			# as she does it: the list opened (which marks what is new in it as seen), the row, Z
+			if not bool(game.build_menu_open):
+				game.toggle_build_menu()
+			game.menu_index = row
 			game._load_build_gun(row)
+			if bool(game.build_menu_open):
+				game.toggle_build_menu()
 			# the list also shows machines that are still locked, and the row may have been selected all along: done is a gun that holds it
 			var open: bool = bool(game.sim.is_unlocked(type))
 			var res := {"done": open and int(game.selected_index) == row, "loaded": _machine(int(game.selected_type()))}

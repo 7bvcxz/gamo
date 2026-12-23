@@ -11,6 +11,8 @@ var held_from := -1       # the frame in which the rule first saw the key down
 var score := 0.0
 var luck: Array = []
 var painted := 0
+## IDLE_FIXTURE_RULES=physics: the same rules in the physics step instead, so that what must hold for both shapes is tried on both.
+var by_physics := OS.get_environment("IDLE_FIXTURE_RULES") == "physics"
 
 func _ready() -> void:
 	randomize()
@@ -18,8 +20,14 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if Input.is_action_pressed("go"):
 		x += 60.0 * delta
+	if by_physics:
+		_rules(delta)
 
 func _process(delta: float) -> void:
+	if not by_physics:
+		_rules(delta)
+
+func _rules(delta: float) -> void:
 	given += delta
 	frames += 1
 	if held:

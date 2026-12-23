@@ -1,0 +1,367 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "unit",
+  "kind": "unit",
+  "title": "Unit: the game's own tests of its rules, headless in an isolated copy, and the adapter against the code",
+  "checks": [
+    {
+      "id": "conformance",
+      "type": "command",
+      "title": "Static conformance: every function classified, no rule on the wall clock, eligible for engine-fixed-step (adapter.conformance)",
+      "requirements": [
+        "REQ-TIME-EQUIV"
+      ],
+      "paths": [
+        "scripts/**",
+        "*.tscn",
+        "project.godot"
+      ],
+      "kinds": [
+        "code",
+        "clock"
+      ],
+      "risk": "medium",
+      "with": {
+        "command": "adapter.conformance",
+        "input": {
+          "project": "motorio"
+        },
+        "expect": {
+          "ok": true
+        }
+      }
+    },
+    {
+      "id": "sim",
+      "type": "godot-script",
+      "title": "The simulation's rules",
+      "requirements": [
+        "REQ-FIRE",
+        "REQ-BELTS"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_sim.gd",
+        "frames": 120
+      }
+    },
+    {
+      "id": "ore-types",
+      "type": "godot-script",
+      "title": "Every ore gives its own item",
+      "requirements": [
+        "REQ-ORE-IDENTITY"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_all_registered_ores_output_correct_item.gd",
+        "frames": 120
+      }
+    },
+    {
+      "id": "ore-overwrites",
+      "type": "godot-script",
+      "title": "World generation never overwrites a seam's type",
+      "requirements": [
+        "REQ-ORE-IDENTITY"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_ore_generation_does_not_overwrite_type.gd",
+        "frames": 120
+      }
+    },
+    {
+      "id": "post-identity",
+      "type": "godot-script",
+      "title": "A mining post keeps the seam it was built on",
+      "requirements": [
+        "REQ-ORE-IDENTITY"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_mining_post_preserves_target_ore_identity.gd",
+        "frames": 120
+      }
+    },
+    {
+      "id": "grid",
+      "type": "godot-script",
+      "title": "The grid's scale",
+      "requirements": [
+        "REQ-GRID"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_grid_v2_cell_scale.gd",
+        "frames": 120
+      }
+    },
+    {
+      "id": "nodes-apart",
+      "type": "godot-script",
+      "title": "Seams do not overlap",
+      "requirements": [
+        "REQ-GRID"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_ore_nodes_do_not_overlap.gd",
+        "frames": 120
+      }
+    },
+    {
+      "id": "old-distances",
+      "type": "godot-script",
+      "title": "The old world's distances",
+      "requirements": [
+        "REQ-GRID"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_old_world_distance_preserved.gd",
+        "frames": 120
+      }
+    },
+    {
+      "id": "ports",
+      "type": "godot-script",
+      "title": "Ports turn with the machine",
+      "requirements": [
+        "REQ-PORTS"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_ports_rotate_with_machine.gd",
+        "frames": 120
+      }
+    },
+    {
+      "id": "wrong-side",
+      "type": "godot-script",
+      "title": "Nothing goes in at the wrong side",
+      "requirements": [
+        "REQ-PORTS"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_wrong_side_does_not_insert.gd",
+        "frames": 120
+      }
+    },
+    {
+      "id": "belts",
+      "type": "godot-script",
+      "title": "Belts",
+      "requirements": [
+        "REQ-BELTS"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_belt.gd",
+        "frames": 120
+      }
+    },
+    {
+      "id": "splitter-blocked",
+      "type": "godot-script",
+      "title": "A splitter stops when both ways are blocked",
+      "requirements": [
+        "REQ-BELTS"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_splitter_stops_when_both_blocked.gd",
+        "frames": 120
+      }
+    },
+    {
+      "id": "cat-paths",
+      "type": "godot-script",
+      "title": "Cats go round buildings",
+      "requirements": [
+        "REQ-CREW"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_cat_path_around_multitile_building.gd",
+        "frames": 120
+      }
+    },
+    {
+      "id": "workers",
+      "type": "godot-script",
+      "title": "The crew at work",
+      "requirements": [
+        "REQ-CREW"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_workers.gd",
+        "frames": 120
+      }
+    },
+    {
+      "id": "ice",
+      "type": "godot-script",
+      "title": "The scan of the frozen cats answers what the old one did (1.0.46)",
+      "requirements": [
+        "REQ-ICE"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_frozen_scan_same_answer.gd",
+        "frames": 120
+      }
+    },
+    {
+      "id": "fire",
+      "type": "godot-script",
+      "title": "The fire's ladder",
+      "requirements": [
+        "REQ-FIRE"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_fire.gd",
+        "frames": 120
+      }
+    }
+  ]
+}

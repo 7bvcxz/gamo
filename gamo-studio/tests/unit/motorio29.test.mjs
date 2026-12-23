@@ -9,16 +9,21 @@
 // - T-MOT-NO-TIME-SCALE: the game's delta-scaling debug speed stays where it was declared, and nothing else writes time_scale.
 // - T-SCN-BATCH, T-TSM-WALL-TEXT, T-RPL-QUANTUM: a scenario's held gesture stays held and in its place; wall time inside a save
 //   file is taken out of the lab's comparison and nothing else is; a replay header carries the manifest's quantum as it is.
+// - T-TSM-MASK-BYTES (review F11), T-TSM-WINDOW: the mask works on bytes, so two binary saves that differ stay different; where the
+//   window puts things is compared between equal windows and left out between two sizes, and nothing else is.
+// - T-INP-GESTURE-WHOLE (review F12): a click has a place, a key a name, an action neither.
+// - T-MOT-GATE (review F6): the game declares a quality gate that qa.discover takes, and what it does not cover is named.
 import { tmp } from '../helpers/tmp.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs'; import path from 'node:path';
+import fs from 'node:fs'; import path from 'node:path'; import { spawnSync } from 'node:child_process';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { staticConformance, tickPhaseProblems } from '../../src/workspace/conformance.mjs';
 import { census, functions, physicsUses } from '../../src/workspace/gdscan.mjs';
 import { discover } from '../../src/workspace/discover.mjs';
 import { batchInputs, scenarioProblems } from '../../src/core/scenarios.mjs';
-import { maskFiles, compareCell, suiteProblems } from '../../src/core/timescale.mjs';
+import { maskFiles, compareCell, suiteProblems, sameWindow } from '../../src/core/timescale.mjs';
+import { gestureProblem } from '../../src/core/gestures.mjs';
 import { STUDIO_ROOT, REPO_ROOT } from '../../src/core/paths.mjs';
 
 const GAME = path.join(REPO_ROOT, 'motorio'); const AD = path.join(STUDIO_ROOT, 'adapters', 'motorio');
@@ -73,16 +78,20 @@ test('T-TICK-PHASE: both places say it, and an edge polled in _process is refuse
   write('extends Node\nfunc _process(_d):\n\tif Input.is_action_just_pressed("a"): pass\n');
   assert.match(tickPhaseProblems({ tick_phase: 'idle' }, 'return {"tick_phase": "idle"}', d)[0], /m\.gd:3 _process polls an edge/);
   assert.deepEqual(tickPhaseProblems({}, 'return {}', d), [], 'and is nobody\'s business in a physics-phase game');
+  for (const late of ['call_deferred("rule")', 'set_deferred("score", 1)', 'get_tree().create_timer(1.0).timeout.connect(rule)', 'create_tween().tween_property(self, "x", 1.0, 1.0)', 'pressed.connect(rule, CONNECT_DEFERRED)']) {
+    write(`extends Node\nfunc _process(_d):\n\t${late}\n`); assert.match(tickPhaseProblems({ tick_phase: 'idle' }, 'return {"tick_phase": "idle"}', d)[0] ?? '', /m\.gd:3 _process runs something after the tick's boundary/, late); assert.deepEqual(tickPhaseProblems({}, 'return {}', d), []);
+  }
 });
 
 /** Every write to something other than a local in a function a _draw reaches: [file:line text]. */
-function drawWrites(dir) {
+function drawWrites(dir, { random = false } = {}) {
   const fns = fs.readdirSync(dir).filter((x) => x.endsWith('.gd')).flatMap((f) => functions(fs.readFileSync(path.join(dir, f), 'utf8')).filter((x) => x.name !== '<top>').map((x) => ({ f, ...x })));
   const by = new Map(); for (const fn of fns) { const k = fn.name.split('.').at(-1); by.set(k, [...(by.get(k) ?? []), fn]); }
   const res = (n, f) => { const a = by.get(n) ?? []; const s = a.filter((x) => x.f === f); return s.length ? s : a; };
   const seen = new Set(fns.filter((x) => /^_draw/.test(x.name.split('.').at(-1)))); const q = [...seen]; assert.ok(q.length > 100, 'the draw functions are found');
   while (q.length) { const fn = q.pop(); for (const [, raw] of fn.lines) { const l = raw.replace(/#.*$/, ''); for (const re of [/(?<![.\w])([A-Za-z_]\w*)\s*\(/g, /\.([A-Za-z_]\w*)\s*\(/g, /\bcall\(\s*"(\w+)"/g]) for (const m of l.matchAll(re)) for (const t of res(m[1], fn.f)) if (!seen.has(t)) { seen.add(t); q.push(t); } } }
   const out = [];
+  if (random) return [...seen].filter((fn) => fn.lines.some(([, l]) => /(?<![.\w])(randi|randf|randi_range|randf_range|randfn|randomize|seed)\s*\(|\.(shuffle|pick_random)\s*\(/.test(l.replace(/#.*$/, '')))).map((fn) => `${fn.f}:${fn.name}`).sort();
   for (const fn of seen) {
     const text = fn.lines.map(([, l]) => l.replace(/#.*$/, '')).join('\n'); const local = new Set([...text.matchAll(/\b(?:var|for)\s+(\w+)/g)].map((m) => m[1]));
     for (const m of (/\(([\s\S]*?)\)\s*(?:->[^:]*)?:/.exec(text)?.[1] ?? '').matchAll(/(?:^|,)\s*(\w+)/g)) local.add(m[1]);
@@ -93,10 +102,13 @@ function drawWrites(dir) {
   return out.sort();
 }
 
-test('T-MOT-DRAW-PURE: what a _draw reaches writes caches only, so a frame that is not painted changes nothing', () => {
+test('T-MOT-DRAW-PURE: what a _draw reaches writes caches only and draws from the global generator in one place, whose draws are pinned away before the next tick', () => {
   const caches = [/^GroundLayer\.gd:_ensure_rock _(blocks|rock)\[/, /^MachineLayer\.gd:_(un)?scale(_about)? _xf_(at|k) = /, /^HudStyle\.gd:box _boxes\[/, /^Sim\.gd:_rebuild_occupancy _occup/];
   const w = drawWrites(path.join(GAME, 'scripts')); assert.ok(w.length >= 8, 'the caches are found');
   assert.deepEqual(w.filter((x) => !caches.some((c) => c.test(x))), []);
+  // a draw from the global generator is a write to it (review F2): one function does, so the adapter seeds it again before the nodes run
+  assert.deepEqual(drawWrites(path.join(GAME, 'scripts'), { random: true }), ['MachineLayer.gd:_draw_hand_progress']);
+  const ad = fs.readFileSync(path.join(AD, 'adapter.gd'), 'utf8'); assert.match(/func before_tick\(\)[\s\S]*?\nfunc /.exec(ad)[0], /seed\(hash\(\[PIN, _tick, "nodes"\]\)\)/);
   const d = tmp('gs-draw29-'); fs.cpSync(path.join(GAME, 'scripts'), d, { recursive: true });
   edit(path.join(d, 'HUD.gd'), 'func _draw_status() -> void:\n', 'func _draw_status() -> void:\n\tmain.sim.food -= 1\n');
   assert.deepEqual(drawWrites(d).filter((x) => !caches.some((c) => c.test(x))), ['HUD.gd:_draw_status main.sim.food -= 1'], 'a rule moved into a draw is caught');
@@ -140,4 +152,30 @@ test('T-RPL-QUANTUM: a replay header takes a manifest\'s quantum as the manifest
   const root = path.join(STUDIO_ROOT, 'architecture', 'contracts'); const props = (f) => JSON.parse(fs.readFileSync(path.join(root, f), 'utf8')).properties.quantum;
   const ajv = new Ajv2020({ strict: false }); const header = ajv.compile(props('replay-header.schema.json')); const man = ajv.compile(props('studio-manifest.schema.json'));
   for (const q of [manifest().quantum, { unit: 'tick', value: { num: 1, den: 30 } }, { unit: 'dt', value: { num: 1, den: 60 }, batching: { allowed: false } }]) assert.deepEqual([man(q), header(q)], [true, true], JSON.stringify(q));
+});
+
+test('T-TSM-MASK-BYTES: only the declared text is taken out of a save, and a file is compared by its bytes', () => {
+  const wall = [{ match: '"saved_at": [0-9.]+' }]; const b64 = (b) => Buffer.from(b).toString('base64');
+  const a = maskFiles({ 'user://a.bin': b64([0xff, 0xfe, 0x80, 0x01]) }, wall); const b = maskFiles({ 'user://a.bin': b64([0xff, 0xfe, 0x81, 0x01]) }, wall);
+  assert.notDeepEqual(a, b, 'two bytes that are no UTF-8 are not one replacement character');
+  const text = (at, x) => maskFiles({ 'user://s.cfg': b64(Buffer.from(`"saved_at": ${at}, "name": "겨울", "x": ${x}`, 'utf8')) }, wall);
+  assert.deepEqual(text(1.5, 3), text(2.25, 3)); assert.notDeepEqual(text(1.5, 3), text(1.5, 4)); assert.equal(maskFiles({ 'user://gone': null }, wall)['user://gone'], null);
+});
+
+test('T-TSM-WINDOW: where the window put things is compared between windows of one size only', () => {
+  const g = (w, x, more = {}) => ({ vars: { hud: 1 }, layout: { view: [w, 540], vars: { hud: { map: x } } }, ...more });
+  assert.deepEqual(sameWindow(g(960, 1), g(960, 2)), [g(960, 1), g(960, 2)], 'one size: as they are, so a difference shows');
+  assert.deepEqual(sameWindow(g(960, 1), g(640, 2)), [{ vars: { hud: 1 } }, { vars: { hud: 1 } }]); assert.deepEqual(sameWindow({ a: 1 }, g(640, 2)), [{ a: 1 }, g(640, 2)], 'a checkpoint without one is not touched');
+});
+
+test('T-INP-GESTURE-WHOLE: a gesture is one thing with everything it needs', () => {
+  for (const good of [{ action: 'go' }, { device: 'key', key: 'Z' }, { device: 'mouse', x: 0, y: 0 }, { device: 'touch', x: 5, y: 6, index: 1 }]) assert.equal(gestureProblem(good), null, JSON.stringify(good));
+  for (const [bad, why] of [[{ device: 'mouse' }, /click with no place/], [{ device: 'touch', x: 4 }, /touch with no place/], [{ device: 'key' }, /no key/], [{ action: 'go', key: 'Z' }, /also has key/], [{ device: 'key', key: 'Z', x: 1, y: 2 }, /also has x, y/], [{ device: 'mouse', x: 1, y: 2, index: 0 }, /also has index/]]) assert.match(gestureProblem(bad) ?? '', why, JSON.stringify(bad));
+});
+
+test('T-MOT-GATE: Motorio declares a quality gate; what it does not cover is two requirements that say so', () => {
+  const r = JSON.parse(spawnSync(process.execPath, [path.join(STUDIO_ROOT, 'bin', 'gstudio'), 'qa.discover', '--project', 'motorio'], { encoding: 'utf8', env: { ...process.env, GAMO_STUDIO_HOME: tmp('gs-gate29-') }, maxBuffer: 1 << 26 }).stdout);
+  assert.equal(r.ok, true, JSON.stringify(r.error)); assert.deepEqual(r.result.problems, []);
+  const un = [...(r.result.coverage.uncovered ?? r.result.uncovered)].sort(); assert.deepEqual(un, ['REQ-LOOK', 'REQ-OLD-SAVES']);
+  const req = JSON.parse(fs.readFileSync(path.join(AD, 'qa', 'requirements.json'), 'utf8')).requirements; for (const id of un) assert.match(req.find((x) => x.id === id).source, /NOT covered/);
 });

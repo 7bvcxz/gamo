@@ -1,0 +1,25 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "functional",
+  "kind": "functional",
+  "title": "Functional: the first minutes by keyboard, as fast as the engine runs",
+  "checks": [
+    {
+      "id": "first-minutes",
+      "type": "scenario",
+      "title": "fresh-play: the title to the first mining post",
+      "requirements": [
+        "REQ-FIRST-MINUTES"
+      ],
+      "always": true,
+      "timeout_s": 900,
+      "with": {
+        "scenario": "fresh-play",
+        "runtime": "native-headless",
+        "mode": "engine-fixed-step",
+        "speed": "max"
+      }
+    }
+  ]
+}

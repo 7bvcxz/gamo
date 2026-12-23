@@ -1,0 +1,30 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "real-play",
+  "kind": "real-play",
+  "title": "Real play: the first minutes at real time, rendered, by keyboard only",
+  "checks": [
+    {
+      "id": "first-minutes-1x",
+      "type": "scenario",
+      "title": "fresh-play at 1x in the rendered runtime (4.8 minutes)",
+      "requirements": [
+        "REQ-FIRST-MINUTES"
+      ],
+      "kinds": [
+        "code",
+        "ui",
+        "clock"
+      ],
+      "risk": "medium",
+      "timeout_s": 1200,
+      "with": {
+        "scenario": "fresh-play",
+        "runtime": "native-rendered",
+        "mode": "engine-fixed-step",
+        "speed": "1"
+      }
+    }
+  ]
+}

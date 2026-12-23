@@ -12,6 +12,13 @@ class Late extends Node:
 	func _process(_delta: float) -> void:
 		on_end.call()
 
+## The first node of the frame: after the last picture and before the game's own nodes, where the runner calls the adapter's
+## before_tick (it pins the global generator there: what a picture drew from it must reach no tick).
+class Early extends Node:
+	var on_begin: Callable
+	func _physics_process(_delta: float) -> void:
+		on_begin.call()
+
 var main: Node2D
 var adapter: RefCounted
 var board: RefCounted
@@ -45,6 +52,10 @@ func _begin() -> void:
 	late.process_priority = 1 << 20
 	late.on_end = _end_of_frame
 	root.add_child(late)
+	var early := Early.new()
+	early.process_physics_priority = -(1 << 20)
+	early.on_begin = func() -> void: adapter.before_tick()
+	root.add_child(early)
 	t0 = Time.get_ticks_usec()
 	_deliver(1)
 
@@ -54,7 +65,6 @@ func _deliver(t: int) -> void:
 		board._send(n, false)
 	for n in down.get(t, []):
 		board._send(n, true)
-	adapter.before_tick()
 
 func _end_of_frame() -> void:
 	tick += 1

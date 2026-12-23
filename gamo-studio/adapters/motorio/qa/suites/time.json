@@ -1,0 +1,36 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "time",
+  "kind": "time",
+  "title": "Time: the fresh route stepped, at 1x, 20x and max against its stepped baseline, tick by tick",
+  "checks": [
+    {
+      "id": "equivalence",
+      "type": "timescale",
+      "title": "motorio-matrix: headless step, 1x, 20x, max",
+      "requirements": [
+        "REQ-TIME-EQUIV"
+      ],
+      "paths": [
+        "scripts/**"
+      ],
+      "kinds": [
+        "code",
+        "clock"
+      ],
+      "risk": "medium",
+      "timeout_s": 3600,
+      "with": {
+        "suite": "motorio-matrix",
+        "cells": [
+          "h-step",
+          "h-1x",
+          "h-20x",
+          "h-max"
+        ],
+        "faults": false
+      }
+    }
+  ]
+}

@@ -34,6 +34,7 @@ import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readPck } from '../../src/workspace/pck.mjs';
+import { batchInputs } from '../../src/core/scenarios.mjs';
 
 const STUDIO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'); const REPO = path.dirname(STUDIO);
 const out = path.resolve(process.argv[2] ?? fs.mkdtempSync(path.join(os.tmpdir(), 'gs-motorio-'))); fs.mkdirSync(out, { recursive: true });
@@ -181,7 +182,28 @@ try {
     for (const [name, setup, command, keys] of pairs) {
       const a = start(); const b = start(); try { setup?.(a); setup?.(b); const t = get(b, 'tick'); command(a); keys.forEach(([k], i) => must('input.gesture', { session: b, device: 'key', key: k, tick: String(t + 1 + i) })); adv(a, 8); adv(b, 8); const A = get(a, 'all'); const B = get(b, 'all'); const d = Object.keys(A).filter((k) => !same(A[k], B[k])); rows.push({ name, equal: !d.length, differs: d.map((k) => [k, A[k], B[k]]) }); } finally { stop(a); stop(b); }
     }
-    results.parity = rows; check('9. each action command leaves the state its key leaves (eleven pairs)', rows.every((r) => r.equal), rows.filter((r) => !r.equal).slice(0, 3));
+    // The commands whose keys take more than one tick, or that need more before them. Where the keys go through the settings (which stop
+    // the run, not the clock) the run by keys is given as many ticks more; the clock and the digests that hold it are left out there.
+    const FRESH = JSON.parse(fs.readFileSync(path.join(STUDIO, 'adapters', GAME, 'scenarios', 'fresh-play.json'), 'utf8')); const DIG = FRESH.inputs.find((i) => i.gesture?.key === 'Z' && i.hold_ticks >= 300 && i.tick > 1000);
+    const T = (s) => Number(get(s, 'tick')); const type = (s, list) => { const t = T(s); must('input.batch', { session: s, inputs: list.map(([k, d, h]) => key(k, t + d, h)) }); };
+    const gun = (s) => { base(s); must('input.batch', { session: s, inputs: [hold('move_left', T(s) + 1, 90), hold('move_up', T(s) + 105, 20)] }); adv(s, 140); /* away from the fire: Z would open its window, and nothing is built that close to it */ game(s, 'tool', { tool: 'build_gun' }); adv(s, 2); game(s, 'load_gun', { machine: 'generator' }); adv(s, 2); }; const named = ['tick', 'rest'];
+    const more = [
+      ['interact (build what is in the gun) / Z', gun, (s) => game(s, 'interact'), [['Z', 1]], { lag: 1 }],   // a tapped Z acts when it is let go, a tick later; the command and the pad act at once
+      ['machine (put fuel in) / Z', (s) => { gun(s); game(s, 'interact'); adv(s, 4); game(s, 'interact'); adv(s, 4); if (!get(s, 'windows.machine')) throw new Error('no machine window'); }, (s) => game(s, 'machine', { row: 0 }), [['Z', 1]]],
+      [`hold (the first dig of the fresh route) / Z held ${DIG.hold_ticks} ticks`, (s) => { must('input.batch', { session: s, inputs: batchInputs(FRESH.inputs.filter((i) => i.tick < DIG.tick)) }); adv(s, DIG.tick - 1); }, (s) => { game(s, 'hold', { on: true }); adv(s, DIG.hold_ticks); game(s, 'hold', { on: false }); }, [['Z', 1, DIG.hold_ticks]], { used: DIG.hold_ticks }],
+      ['load_gun / B, Down, Z', base, (s) => game(s, 'load_gun', { machine: 'belt' }), [['B', 1], ['Down', 3], ['Z', 5]], { lag: 4, omit: ['rest.body'] }],   // the list is up for no tick: the prompt over her head does not blink, and its age is all that differs
+      ['fire (feed it) / Z', (s) => { base(s); type(s, [['F1', 1]]); adv(s, 6); if (!get(s, 'windows.base')) throw new Error('no fire window'); }, (s) => game(s, 'fire', { row: 'fuel' }), [['Z', 1]]],
+      ['settings / Escape, =, =, Down, =, Escape', base, (s, k) => { const v = get(k, 'view'); game(s, 'settings', { ui_scale: v.ui_scale, game_scale: v.game_scale }); }, [['Escape', 1], ['Equal', 3], ['Equal', 5], ['Down', 7], ['Equal', 9], ['Escape', 11]], { stopped: 10, omit: named, moved: (b, a) => b.view.ui_scale !== a.view.ui_scale && b.view.game_scale !== a.view.game_scale }],
+      ['save_slot / Escape, Left, Left, Z, Z, Escape, Escape', base, (s) => game(s, 'save_slot', { slot: 1 }), [['Escape', 1], ['Left', 3], ['Left', 5], ['Z', 7], ['Z', 9], ['Escape', 11], ['Escape', 13]], { stopped: 12, omit: [...named, 'view'], files: true }],
+      ['load_slot / Escape, Left, Z, Z', (s) => { base(s); game(s, 'save_slot', { slot: 1 }); adv(s, 200); }, (s) => game(s, 'load_slot', { slot: 1 }), [['Escape', 1], ['Left', 3], ['Z', 5], ['Z', 7]], { stopped: 6, omit: [...named, 'view'] }],
+    ];
+    for (const [name, setup, command, keys, o = {}] of more) {
+      const a = start(); const b = start(); try { setup(a); setup(b); const from = get(b, 'all'); type(b, keys); if (!o.used) adv(b, (o.stopped ?? 0) + 20); if (o.lag) adv(a, o.lag); command(a, b); if (o.used) adv(b, o.used); adv(a, 20 - (o.lag ?? 0)); if (o.used) adv(b, 20);
+        const A = get(a, 'all'); const B = get(b, 'all'); for (const k of (o.omit ?? []).filter((x) => x.includes('.'))) { const [t, f] = k.split('.'); delete A[t][f]; delete B[t][f]; } const d = Object.keys(A).filter((k) => !(o.omit ?? []).includes(k) && !same(A[k], B[k])); if (o.files && get(a, 'game.saves_digest') !== get(b, 'game.saves_digest')) d.push('the saved files'); if (o.moved && !o.moved(from, B)) d.push('the keys changed nothing'); if (o.omit?.includes('view') && !same([A.view.ui_scale, A.view.game_scale, A.view.pad], [B.view.ui_scale, B.view.game_scale, B.view.pad])) d.push('view');
+        rows.push({ name, equal: !d.length, differs: d.map((k) => [k, A[k], B[k]]) });
+      } finally { stop(a); stop(b); }
+    }
+    results.parity = rows; const commands = new Set(rows.map((r) => r.name.split(' ')[0])); check(`9. each of the ${commands.size} action commands leaves the state its keys leave (${rows.length} pairs)`, rows.every((r) => r.equal) && commands.size === 15, rows.filter((r) => !r.equal).slice(0, 4));
     const q = start(); game(q, 'new_world', { seed: 4207 }); const first = must('game.motorio.load_gun', { session: q, machine: 'miner' }); stop(q);
     check('9. a machine that is still locked is never reported as loaded, even where its row was selected all along', first.done === false && typeof first.why === 'string', first);
     const s = start(); base(s); const at = must('entity.inspect', { session: s, id: 'ui:map' }).state; must('input.gesture', { session: s, device: 'mouse', x: at.x, y: at.y }); adv(s, 4);
@@ -196,9 +218,9 @@ try {
   }
   if (part(10)) {
     const rows = {}; for (const speed of ['10', '20', 'max']) { rows[speed] = []; for (let i = 0; i < 3; i++) { const s = start({ mode: 'engine-fixed-step' }); game(s, 'new_world', { seed: 4207 }); game(s, 'situation', { name: 'crowd' }); must('time.set', { session: s, speed }); const l = load(); const r = adv(s, speed === '10' ? 6000 : 12000); rows[speed].push({ effective: r.request.effective_speed, load: l, debt: r.debt_rebased_ticks_total }); stop(s); } }
-    { const s = start({ mode: 'engine-fixed-step' }); game(s, 'new_world', { seed: 4207 }); game(s, 'situation', { name: 'belt_loop' }); must('time.set', { session: s, speed: '20' }); const r = adv(s, 12000); results.speed_belt_loop = { effective: r.request.effective_speed, load: load(), machines: get(s, 'factory.machines') }; stop(s); } // the heaviest situation: measured, not a bar
+    { const s = start({ mode: 'engine-fixed-step' }); game(s, 'new_world', { seed: 4207 }); game(s, 'situation', { name: 'starter_factory' }); game(s, 'situation', { name: 'belt_loop' }); must('time.set', { session: s, speed: '20' }); const r = adv(s, 12000); results.speed_belt_loop = { effective: r.request.effective_speed, load: load(), machines: get(s, 'factory.machines') }; stop(s); } // the heaviest situation: measured, not a bar
     results.speed = rows; const med = (k) => [...rows[k].map((x) => x.effective)].sort((a, b) => a - b)[1];
-    check(`10. the crowd, headless, medians of three: 10x runs at ${med('10')}x, 20x at ${med('20')}x (max ${med('max')}x); the 43-machine belt loop at 20x runs at ${results.speed_belt_loop.effective}x`, med('10') >= 9.5 && med('20') >= 19, rows);
+    check(`10. the crowd, headless, medians of three: 10x runs at ${med('10')}x, 20x at ${med('20')}x (max ${med('max')}x); the belt loop of ${results.speed_belt_loop.machines} machines at 20x runs at ${results.speed_belt_loop.effective}x`, med('10') >= 9.5 && med('20') >= 19, rows);
   }
   if (part(11)) {
     const doc = JSON.parse(fs.readFileSync(path.join(STUDIO, 'adapters', GAME, 'scenarios', 'first-day.json'), 'utf8')); const want = JSON.parse(fs.readFileSync(path.join(STUDIO, 'adapters', GAME, 'tools', 'first-day.trace.json'), 'utf8'));

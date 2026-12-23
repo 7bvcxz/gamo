@@ -232,11 +232,18 @@ export function refineWhole(dims, keys, a, b) {
   });
 }
 
-/** A checkpoint's save files as text with what the manifest declares wall time (persistence.wall_text) taken out; without a declaration, as they are. */
+/** Two checkpoints of the same game without where the window put things, when their windows are of two sizes (`layout.view`, ADAPTER_CONTRACT §2): a rendered cell and its headless baseline. In windows of one size the places are compared like everything else. */
+export function sameWindow(a, b) {
+  const [x, y] = [a?.layout?.view, b?.layout?.view];
+  if (!x || !y || (x[0] === y[0] && x[1] === y[1])) return [a, b];
+  const { layout: _x, ...ra } = a; const { layout: _y, ...rb } = b; void _x; void _y; return [ra, rb];
+}
+
+/** A checkpoint's save files with what the manifest declares wall time (persistence.wall_text) taken out; without a declaration, as they are. By bytes: only a file that holds the text is changed, and nothing but the text in it. */
 export function maskFiles(files, wallText = []) {
   if (!files || !wallText.length) return files;
   const res = wallText.map((w) => new RegExp(w.match, 'g'));
-  return Object.fromEntries(Object.entries(files).map(([k, v]) => [k, typeof v === 'string' ? res.reduce((t, re) => t.replace(re, '<wall time>'), Buffer.from(v, 'base64').toString('utf8')) : v]));
+  return Object.fromEntries(Object.entries(files).map(([k, v]) => [k, typeof v === 'string' ? res.reduce((t, re) => t.replace(re, '<wall time>'), Buffer.from(v, 'base64').toString('latin1')) : v]));
 }
 
 /** One cell against the baseline: tick by tick (hash and dimension paths), event and input order, and the whole state and presentation at every probe. */
@@ -253,7 +260,8 @@ export function compareCell(suite, base, play, { wallText = [] } = {}) {
     // The queue is the same inputs in the same (tick, seq) order; the seq numbers themselves only order inputs and are
     // allocated in the order they were sent (a scenario's list, a recording's entries), so they are not compared
     const queue = (b) => [...(b.runner?.pending_inputs ?? [])].sort((x, y) => Number(x.tick) - Number(y.tick) || Number(x.seq ?? 0) - Number(y.seq ?? 0)).map(({ seq, ...rest }) => { void seq; return rest; });
-    const whole = refineWhole(suite.dimensions, bodyDifferences({ game: bp.body.game, runner: { pending_inputs: queue(bp.body) }, files: bp.body.files }, { game: pp.body.game, runner: { pending_inputs: queue(pp.body) }, files: pp.body.files }), bp.body, pp.body);
+    const [gb, gp] = sameWindow(bp.body.game, pp.body.game);
+    const whole = refineWhole(suite.dimensions, bodyDifferences({ game: gb, runner: { pending_inputs: queue(bp.body) }, files: bp.body.files }, { game: gp, runner: { pending_inputs: queue(pp.body) }, files: pp.body.files }), bp.body, pp.body);
     const presPaths = Object.values(suite.dimensions).flatMap((d) => d.presentation ?? []);
     const pres = presPaths.filter((p) => JSON.stringify(pick(bp.presentation, p) ?? null) !== JSON.stringify(pick(pp.presentation, p) ?? null));
     const short = (v) => { const t = JSON.stringify(v ?? null); return t.length > 400 ? `${t.slice(0, 400)}…` : t; };

@@ -165,6 +165,9 @@ export function projectionProblems(proj) {
  * event reaches its handler, a held key and a physics-step poll see it in its tick, but Input.is_action_just_pressed (or
  * _released) polled in _process does not (Godot stamps the press with the frame it was parsed in; measured, tests/unit/
  * motorio29). Such a game would lose every tap, so it is refused: an event handler or the physics step instead.
+ * And the engine runs deferred calls, scene-tree timers and tweens after every node's _process, so after that boundary (measured,
+ * review F10): what they do to the game is in no hash of the tick that asked for it, and a checkpoint loses it. Refused too, under
+ * `idle` only: a game that needs one there wants its boundary somewhere this SDK does not have yet.
  */
 export function tickPhaseProblems(manifest, adapterText, gameDir) {
   const out = []; const said = manifest.tick_phase ?? 'physics';
@@ -175,6 +178,7 @@ export function tickPhaseProblems(manifest, adapterText, gameDir) {
   if (said !== 'idle') return out;
   for (const f of gdFiles(gameDir).filter((x) => !/^(tests|tools)\//.test(x))) {
     for (const fn of functions(fs.readFileSync(path.join(gameDir, f), 'utf8'))) {
+      for (const [n, l] of fn.lines) { const c = stripComment(l); if (/\b(call_deferred|set_deferred|call_deferred_thread_group|create_timer|create_tween)\s*\(|\bCONNECT_DEFERRED\b/.test(c)) out.push(`${f}:${n} ${fn.name} runs something after the tick's boundary: ${l.trim().slice(0, 100)}`); }
       if (fn.name.split('.').at(-1) === '_physics_process') continue;
       for (const [n, l] of fn.lines) if (/\bis_action_just_(pressed|released)\s*\(/.test(stripComment(l))) out.push(`${f}:${n} ${fn.name} polls an edge outside the physics step: ${l.trim().slice(0, 100)}`);
     }
@@ -210,7 +214,7 @@ export function staticConformance(project, repo = REPO_ROOT) {
   const missing = [...declared].filter((r) => !named.has(r)); const undeclared = [...named].filter((r) => !declared.has(r));
   add('hold reasons: each declared reason has an inventory site, and each site\'s reason is declared', missing.length === 0 && undeclared.length === 0, { hold_reasons: [...declared], without_site: missing, undeclared });
   const tp = tickPhaseProblems(m, fs.readFileSync(a.script, 'utf8'), gameDir);
-  add('T-TICK-PHASE the manifest and the adapter say the same tick phase, and a game whose tick ends with _process polls no edge there', tp.length === 0, { tick_phase: m.tick_phase ?? 'physics', problems: tp });
+  add('T-TICK-PHASE the manifest and the adapter say the same tick phase, and a game whose tick ends with _process polls no edge there and runs nothing after it', tp.length === 0, { tick_phase: m.tick_phase ?? 'physics', problems: tp });
   if ((m.modes ?? []).some((x) => x === 'engine-fixed-step' || x === 'step')) {
     const lint = efsLint(gameDir, efsOptions(m, project));
     add('T-EFS-LINT the game is eligible for engine-fixed-step', lint.length === 0, { findings: lint });

@@ -153,7 +153,9 @@ A refused file changes nothing (T-SNAP-REFUSE checks the state hash).
   The checksum detects damage, not intent: a document edited and resealed is a different, valid
   checkpoint, and restoring it exactly is correct.
 - What an apply sets: the game (through the adapter), the tick and game clock, the anchor, the queued
-  inputs, the held actions (pressed without an edge, as at the tick), the presentation driven by the
+  inputs, what the inputs hold down (`runner.down`: the keys, mouse buttons and actions, pressed again by the same events in
+  their order with no edge and with no node of the game seeing one, Step 29: two keys can hold one action, and a
+  checkpoint that knew only the action let go of both; then any other action found pressed), the presentation driven by the
   tick, the game's save files. **Every apply rebuilds the scene first** (review B-2): the adapter asks
   the runner to rebuild the level through the game's own hand-off, and the checkpoint is applied once
   that scene is attached. A scene that ran on from the checkpoint keeps physics-server state no setter

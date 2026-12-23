@@ -39,7 +39,7 @@
   "capabilities": {
     "engine_fixed_step": {
       "level": "exact",
-      "reason": "Motorio has no tick of its own: its body moves in _physics_process and its rules run in Main._process, each with the frame delta. Under Studio every engine iteration is one of each at exactly 1/60 s (--fixed-fps 60, the physics rate the project has), so a run is a sequence of equal frames. Exact at this quantum only: several timers drop what is left over when they fire and a belt hands on one item a frame, so another frame length gives other numbers (tolerance across dt, PILOT_MOTORIO.md §3). How fast is another matter: 20x leaves a tick 833 us and the game takes 740 to 920 of them outdoors on this machine, so its release route and a crowd of eight cats hold 20x and a 43-machine belt loop runs at 16 to 20x, with the same states; a session reports its effective speed and what it owes"
+      "reason": "Motorio has no tick of its own: its body moves in _physics_process and its rules run in Main._process, each with the frame delta. Under Studio every engine iteration is one of each at exactly 1/60 s (--fixed-fps 60, the physics rate the project has), so a run is a sequence of equal frames. Exact at this quantum only: several timers drop what is left over when they fire and a belt hands on one item a frame, so another frame length gives other numbers (tolerance across dt, PILOT_MOTORIO.md §3). How fast is another matter: 20x leaves a tick 833 us and the game takes 730 to 940 of them outdoors on this machine, so its release route, a crowd of eight cats and a loop of 41 machines hold 20x and a factory of 43 machines runs at about 17x, with the same states; a session reports its effective speed and what it owes"
     },
     "time_scale": {
       "level": "unsupported",
@@ -56,11 +56,11 @@
     "presentation_binding": {
       "level": "tolerance",
       "metric": "pixels of four HUD pulses",
-      "reason": "four HUD draws read the wall clock (the title cursor, the cold vignette, the snow over the screen, the warmth bar when it is low) and audio plays in wall time; every other animation, the camera easing and the effects follow the frame delta, and their random numbers follow the tick (the entropy pin)"
+      "reason": "four HUD draws read the wall clock (the title cursor, the cold vignette, the snow over the screen, the warmth bar when it is low) and audio plays in wall time; every other animation, the camera easing and the effects follow the frame delta, and their random numbers follow the tick, whatever was painted before it (the entropy pin, set again after each picture)"
     },
     "snapshot": {
       "level": "exact",
-      "reason": "a checkpoint is every script variable of the simulation, the run, the body, the HUD and the painted layers clocks, to the bit, with the machines and the crew as tables and the three generators by their state. A Motorio save is not that: it leaves out what a cat carries, holds in progress, open windows, the phase of the night and the generators. Left out, and laid out again on a restore: where the window size puts the HUD, the pad and the view. Refused for the second and a half in which a thing flies into her hands, and while a finger is on the pad or a slider"
+      "reason": "a checkpoint is every script variable of the simulation, the run, the body, the HUD and the painted layers clocks, to the bit, with the machines and the crew as tables and the three generators by their state. A Motorio save is not that: it leaves out what a cat carries, holds in progress, open windows, the phase of the night and the generators. With them, whether the pad is up, and where the window put the HUD, the pad and the view: restored to the bit in a window of the same size, laid out again by the game in another. Refused for the second and a half in which a thing flies into her hands, and while a finger is on the pad or a slider"
     }
   },
   "clock_domains": [
@@ -1015,6 +1015,11 @@
       "symbol": "get_script",
       "purpose": "the enums of Main (names of the screen, the mission, the night phase)",
       "query": true
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "get_viewport_rect",
+      "purpose": "?"
     },
     {
       "file": "scripts/Main.gd",
@@ -6672,6 +6677,26 @@
         "class": "canonical"
       },
       {
+        "path": "view",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "view.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "rest",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "rest.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
         "path": "presentation",
         "type": "object",
         "class": "presentation"
@@ -6802,6 +6827,10 @@
   "timescale": {
     "dir": "timescale",
     "note": "Motorio's time-equivalence matrix"
+  },
+  "qa": {
+    "dir": "qa",
+    "note": "Step 29: Motorio's quality gate: its requirements and eight suites (unit, functional, real play, time, save, regression, performance, release)"
   },
   "verified_source_tree_sha256": "48b19adce07cabf1dc2060d6bbfac06c052704aa1b5235c523474fc9e693d364"
 }

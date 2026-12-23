@@ -1,0 +1,35 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "regression",
+  "kind": "regression",
+  "title": "Regression: the whole first day at 20x",
+  "checks": [
+    {
+      "id": "first-day",
+      "type": "scenario",
+      "title": "first-day: 33 minutes of play to the second morning, by keyboard only",
+      "requirements": [
+        "REQ-FIRST-DAY",
+        "REQ-BELTS",
+        "REQ-CREW"
+      ],
+      "paths": [
+        "scripts/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 2400,
+      "with": {
+        "scenario": "first-day",
+        "runtime": "native-headless",
+        "mode": "engine-fixed-step",
+        "speed": "20"
+      }
+    }
+  ]
+}

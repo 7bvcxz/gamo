@@ -208,10 +208,15 @@ unobserved.
   - `physics` (the default): as before.
   - `idle`: the boundary runs after the last node's `_process` (a node of the runner's with the last priority). One tick is
     then one physics step and one `_process` of every node, whole.
-  Everything else in this contract is unchanged. **Limit:** `Input.is_action_just_pressed`/`_released` polled in `_process`
+  Everything else in this contract is unchanged. Its cost to every game, asked for or not: 1.7 µs a tick at `max` (the
+  reference, headless: 45,400 ticks/s before, 42,200 after; three alternating runs, `step29/regress/overhead-ab.log`).
+  **Limit:** `Input.is_action_just_pressed`/`_released` polled in `_process`
   does not see an input delivered at the idle boundary (Godot stamps the edge with the frame it was parsed in; the physics
   step of the next tick does see it, and events reach their handlers). A game that polls edges there is refused under `idle`
-  (T-TICK-PHASE, `conformance.mjs`). Tests: **T-TICK-IDLE** (a fixture game, with the old boundary as the failing control),
+  (T-TICK-PHASE, `conformance.mjs`). **A second limit:** deferred calls, `SceneTreeTimer`s and tweens run after every node's `_process`,
+  so after this boundary (measured by the Step 29 review: `until later >= 72` on a value a deferred call sets stopped at tick
+  73). "Whole" above means the nodes' callbacks. A game that uses any of them is refused under `idle` by the same check, until
+  the SDK has a boundary behind them. Tests: **T-TICK-IDLE** (a fixture game, with the old boundary as the failing control),
   **T-TICK-PHASE**.
 - **Adapter-stepped `exact` mode cannot step Godot physics** (Godot 4.7 has no script-level physics
   step; the engine runs at most `max_physics_steps_per_frame` wall-paced steps per frame). A game that

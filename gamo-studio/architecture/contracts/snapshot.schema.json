@@ -78,6 +78,19 @@
               "type": "array",
               "items": { "type": "object", "required": ["action"], "properties": { "action": { "type": "string" }, "strength": { "type": "number" } } }
             },
+            "down": {
+              "type": "array",
+              "description": "the keys, mouse buttons and actions Studio's inputs held down, in the order they went down (Step 29): two keys can hold one action, and letting one go must leave the other. Absent in a checkpoint made before it: `pressed` alone",
+              "items": {
+                "type": "object", "additionalProperties": false, "required": ["kind"],
+                "properties": { "kind": { "enum": ["action", "key", "mouse"] }, "action": { "type": "string", "minLength": 1 }, "keycode": { "type": "integer" }, "button": { "type": "integer" }, "x": { "type": "number" }, "y": { "type": "number" } },
+                "allOf": [
+                  { "if": { "properties": { "kind": { "const": "action" } } }, "then": { "required": ["action"], "properties": { "action": { "type": "string", "minLength": 1 } } } },
+                  { "if": { "properties": { "kind": { "const": "key" } } }, "then": { "required": ["keycode"], "properties": { "keycode": { "type": "integer" } } } },
+                  { "if": { "properties": { "kind": { "const": "mouse" } } }, "then": { "required": ["x", "y"], "properties": { "x": { "type": "number" }, "y": { "type": "number" } } } }
+                ]
+              }
+            },
             "input_seq": { "type": "integer", "minimum": 0 },
             "env_frames_left": { "type": "integer", "minimum": 0 }
           }

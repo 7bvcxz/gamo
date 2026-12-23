@@ -80,7 +80,21 @@ idle tweens, CPU particles). A read arriving there in an iteration that ran a ti
 the start of the next iteration's physics phase, before the next tick; reads in iterations without a
 tick are answered at once (the tree is paused). Measured at `max`: 0 torn reads, with the deferral
 exercised (T-OBS-TORN: the idle-phase coin spin and the physics-phase shader uniform both match the
-tick of every read). A deferred read waits at most one iteration. A read during a scene change waits
+tick of every read).
+
+"Tick T+1 has not" was not true of a game that acts in its event handlers (Step 29 review F3): T+1's inputs are
+handed over at the boundary that ends T, so at the start of the next physics phase such a game had begun T+1. With the
+clock at 1x and a key every third tick, 229 of 704 reads of Motorio held the next tick's key. So:
+- **what reads the game** (the reads) **and what changes it between ticks** (`game.command`, `control.seed`) is answered after the
+  tick that ran is accounted for (its clock checked, its row recorded) and before the next one's inputs. A request that arrives
+  elsewhere waits for that place, in the order it came. A command is therefore recorded where it ran (REPLAY.md);
+- in a game whose tick ends with the physics step a read still waits for the idle phase too, and the next tick is not
+  committed while one waits if inputs are due for it: one iteration runs no tick (`iterations_held_for_reads` in
+  `runtime.inspect`). In a game whose tick ends with `_process` the boundary itself is that place;
+- in realtime the game's own driver runs the ticks and this does not apply (such a session is not evidence).
+Tests: T-BETWEEN-TICKS, both game shapes, and a recording of commands sent to a running clock.
+
+A deferred read waits at most one iteration, or two when it holds one back. A read during a scene change waits
 for the next scene to attach instead of being refused — at most 2 s and at most 256 reads (then
 `E_SESSION`: a game that freed its scene and added none is answered, not waited on forever), each
 counted once (Step 11 delta NEW-1). All answer bounds are UTF-8 bytes, strings are cut on a character

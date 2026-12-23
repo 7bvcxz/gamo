@@ -4,6 +4,7 @@
 import { withMeta } from '../../registry/registry.mjs';
 import { StudioError } from '../../core/errors.mjs';
 import { SID, TICK, obj, sessionPort, sessionMeta } from '../../core/sessionargs.mjs';
+import { gestureProblem } from '../../core/gestures.mjs';
 
 const ACK = { type: 'object', required: ['at_tick'], properties: { at_tick: TICK, pending: { type: 'integer', 'x-unit': 'inputs' } } };
 const common = { capability: 'input', stateful: true, session: 'required', errors: ['E_SESSION', 'E_RUNTIME', 'E_UNSUPPORTED', 'E_TICK_PAST', 'E_SCHEMA'] };
@@ -33,6 +34,7 @@ export function register(reg) {
     const port = sessionPort(ctx);
     // a duration is a number of ticks; a wall duration is converted once, here, at the session's rate (ARCHITECTURE §6.3)
     const rate = port.build?.(inp.session)?.rate ?? 60;
+    const bad = gestureProblem(inp); if (bad) throw new StudioError('E_SCHEMA', `a gesture ${bad}`, { path: '/device' });
     const holdTicks = inp.hold_ticks ?? (inp.hold_ms ? Math.max(1, Math.round((inp.hold_ms * rate) / 1000)) : 1);
     const r = (await port.request(inp.session, 'input.gesture', { device: inp.device, key: inp.key, x: inp.x, y: inp.y, index: inp.index, kind: inp.kind ?? 'tap', hold_ticks: holdTicks, tick: inp.tick !== undefined ? Number(inp.tick) : undefined }, { mutation: true })).result;
     return withMeta({ ...r, hold_ticks: holdTicks }, sessionMeta(ctx, inp.session));
@@ -47,6 +49,7 @@ export function register(reg) {
   }, async (inp, ctx) => {
     const both = inp.inputs.findIndex((x) => (x.action === undefined) === (x.device === undefined));
     if (both >= 0) throw new StudioError('E_SCHEMA', `input ${both} is an action or a gesture (a device), not ${inp.inputs[both].action === undefined ? 'neither' : 'both'}`, { path: `/inputs/${both}` });
+    for (const [i, x] of inp.inputs.entries()) { const bad = gestureProblem(x); if (bad) throw new StudioError('E_SCHEMA', `input ${i} ${bad}`, { path: `/inputs/${i}` }); }
     return withMeta((await sessionPort(ctx).request(inp.session, 'input.batch', { inputs: inp.inputs.map((x) => ({ ...x, tick: Number(x.tick) })) }, { mutation: true })).result, sessionMeta(ctx, inp.session));
   });
 

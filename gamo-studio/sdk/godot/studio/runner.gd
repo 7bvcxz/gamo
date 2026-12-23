@@ -334,13 +334,9 @@ func _physics_body(_delta: float) -> bool:
 	_account_wall()
 	_link()
 	_attach_if_needed()
-	if not _deferred_reads.is_empty():
-		# reads that arrived between the last tick's physics and idle phases, answered now: every consumer of
-		# that tick (physics and idle) has run and the next tick has not started (Step 11: no torn reads)
-		var reads := _deferred_reads
-		_deferred_reads = []
-		for m in reads:
-			_request(m)
+	# reads that arrived between the last tick's physics and idle phases, answered now: every consumer of
+	# that tick (physics and idle) has run and the next tick has not started (Step 11: no torn reads)
+	_answer_deferred()
 	if _adapter == null or _attached_scene == null:
 		return false
 	_check_guards()
@@ -452,17 +448,48 @@ func _boundary_is_late() -> bool:
 	return _tick_idle and _late_node != null and is_instance_valid(_late_node) and _late_node.is_inside_tree()
 
 func _boundary() -> bool:
+	_accounted = false
 	_link()
 	if _adapter != null and _attached_scene != null:
 		_after_tick()
 		if not _subs.is_empty():
 			_check_subs()
+	_accounted = true
+	_answer_deferred()
 	if _watchdog():
 		return true
 	_pace()
 	_predecide()
 	_gate_draw()
 	return false
+
+## Between two ticks (Step 29 review F3). The next tick's inputs are handed over at the boundary, and a game that acts on a key in
+## its event handler has part of that tick done at once. So what reads the state, and what changes it (a game command, a test
+## control), has one place: after the tick that ran is accounted for (its row recorded, its clock checked) and before the next
+## one's inputs. A request that arrives anywhere else waits for it:
+## - in the iteration's own boundary, before the accounting: a command answered there was in the row of a tick it came after;
+## - at the start of an iteration whose inputs are already in: 229 of 704 reads held the next tick's key there, and a command ran
+##   after the keys it was recorded before;
+## - a read, in a game whose tick ends with the physics step: for the idle phase too, as since Step 11; then the next tick is not
+##   committed while it waits if inputs are due for it (_predecide), so one iteration runs no tick.
+const AT_BOUNDARY := ["game.command", "control.seed"]
+var _accounted := true
+var _iterations_held_for_reads := 0
+
+func _must_wait(cmd: String) -> bool:
+	if _mode == "realtime" or _attached_scene == null:
+		return cmd in READS and _in_process_phase and _tick_ran      # the game's own driver runs: as before Step 29
+	if _tick_ran:                        # in the boundary of the tick that ran: first its accounting; a read, in a physics-phase game, after its idle phase too
+		return not _accounted or (_in_process_phase and cmd in READS)
+	return _committed and not _last_applied.is_empty()   # at the start of an iteration: the next tick's inputs are in the game
+
+func _answer_deferred() -> void:
+	if _deferred_reads.is_empty():
+		return
+	var waiting := _deferred_reads
+	_deferred_reads = []
+	for m in waiting:
+		_request(m)                      # still too early: it waits again, in its place
 
 ## Decide at the END of an iteration (the boundary, _boundary_is_late) whether the next one runs a tick, so the physics server is
 ## already active when the next iteration flushes its queries (Area2D signals of the previous step):
@@ -535,6 +562,9 @@ func _predecide() -> void:
 			will = _step_budget > 0       # paused: only time.step runs ticks, as fast as the engine can
 		elif _mode == "engine-fixed-step":
 			will = _speed_max or _due(Time.get_ticks_usec()) > 0
+	if will and not _deferred_reads.is_empty() and not _inputs.is_empty() and int(_inputs[0]["tick"]) <= _executed + 1:
+		will = false                     # reads wait for this tick's idle phase: the next one's inputs stay out until they are answered
+		_iterations_held_for_reads += 1
 	if will:
 		# unpaused BEFORE the inputs are parsed: Godot skips _input/_unhandled_input of paused nodes, so a
 		# game that handles input in event callbacks got Studio's inputs only by chance (Step 07 delta N-1)
@@ -580,6 +610,60 @@ func _pressed_actions() -> Array:
 			out.append({"action": n, "strength": Input.get_action_strength(n)})
 	return out
 
+## The keys, mouse buttons and actions Studio's inputs hold down now, in the order they went down. An action knows only that it is
+## pressed; which keys press it decides what a release does (Step 29 review F4: D and Right held, D let go after a restore that
+## pressed the action alone, and she stopped).
+var _down: Array = []
+
+static func _down_id(e: Dictionary) -> String:
+	match String(e["kind"]):
+		"action": return "action:" + String(e["action"])
+		"key": return "key:%d" % int(e["keycode"])
+		"mouse": return "mouse:%d" % int(e.get("button", MOUSE_BUTTON_LEFT))
+	return ""
+
+func _track_down(e: Dictionary, pressed: bool) -> void:
+	var k := _down_id(e)
+	if k == "":
+		return
+	_down = _down.filter(func(d: Dictionary) -> bool: return _down_id(d) != k)
+	if pressed:
+		var d := {}
+		for f in ["kind", "action", "keycode", "button", "x", "y"]:
+			if e.has(f):
+				d[f] = e[f]
+		_down.append(d)
+
+func _down_event(d: Dictionary, pressed: bool) -> InputEvent:
+	if String(d["kind"]) == "action":
+		var a := InputEventAction.new()
+		a.action = String(d["action"])
+		a.pressed = pressed
+		a.strength = 1.0 if pressed else 0.0
+		return a
+	return _gesture_event(d, pressed)
+
+## What a checkpoint holds down is held down again through the engine's input, by the same events, and no node of the game sees
+## one: they were pressed before the checkpoint. An action something else pressed is pressed as an action, as before.
+func _hold_again(run: Dictionary) -> void:
+	var was := root.gui_disable_input
+	root.gui_disable_input = true
+	for d in _down:
+		Input.parse_input_event(_down_event(d, false))
+	Input.flush_buffered_events()
+	for a in InputMap.get_actions():
+		if not String(a).begins_with("ui_"):
+			Input.action_release(a)
+	_down = []
+	for d in run.get("down", []):
+		Input.parse_input_event(_down_event(d, true))
+		_track_down(d, true)
+	Input.flush_buffered_events()
+	root.gui_disable_input = was
+	for pa in run.get("pressed", []):
+		if not Input.is_action_pressed(String(pa["action"])):
+			Input.action_press(String(pa["action"]), float(pa.get("strength", 1.0)))
+
 func _take_snapshot(id: String, args: Dictionary = {}) -> void:
 	if not _held_reasons.is_empty():
 		_err(id, "E_UNSUPPORTED", "snapshot refused: unsupported state: held: %s" % ", ".join(_held_reasons))
@@ -608,7 +692,7 @@ func _take_snapshot(id: String, args: Dictionary = {}) -> void:
 		_err(id, "E_UNSUPPORTED", "snapshot refused: unsupported state: %s" % files["error"])
 		return
 	var answer := {"tick": str(_executed), "game_clock": str(_adapter.clock()), "state_hash": _adapter.state_hash(), "rate": _rate, "mode": _mode, "speed": _speed_text(),
-		"runner": {"pending_inputs": _inputs.duplicate(true), "pressed": _pressed_actions(), "input_seq": _input_seq, "env_frames_left": _env_frames_left},
+		"runner": {"pending_inputs": _inputs.duplicate(true), "pressed": _pressed_actions(), "down": _down.duplicate(true), "input_seq": _input_seq, "env_frames_left": _env_frames_left},
 		"game": g, "files": files["files"], "timeline": _timeline}   # presentation is not part of a checkpoint: a restore derives it from the tick
 	var size := JSON.stringify(answer, "", true, true).to_utf8_buffer().size()
 	if size > ANSWER_MAX_BYTES:
@@ -762,11 +846,8 @@ func _apply_snapshot(id: String, data: Dictionary, rebuilt: bool = false) -> voi
 	_inputs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["tick"]) < int(b["tick"]) or (int(a["tick"]) == int(b["tick"]) and int(a["seq"]) < int(b["seq"])))
 	_input_seq = maxi(_input_seq, int(run.get("input_seq", 0)))
 	_env_frames_left = int(run.get("env_frames_left", 0))
-	for a in InputMap.get_actions():
-		if not String(a).begins_with("ui_"):
-			Input.action_release(a)
-	for pa in run.get("pressed", []):
-		Input.action_press(String(pa["action"]), float(pa.get("strength", 1.0)))
+	_hold_again(run)
+	_last_applied = []
 	_last_clock = _adapter.clock()
 	_game_clock0 = _last_clock - _executed
 	_paused_at_tick = _executed
@@ -1065,6 +1146,7 @@ func _uncommit() -> void:
 			# recorded (between ticks). Round-2 D13: it fell through to the action branch, a script error aborted the
 			# un-commit after the tick's later presses were inverted and before they were queued again: they were lost
 			continue
+		_track_down(e, not bool(e["pressed"]))
 		if String(e["kind"]) == "key":
 			Input.parse_input_event(_gesture_event(e, not bool(e["pressed"])))   # paused: the input map takes it, no game handler (N-1)
 			continue
@@ -1425,6 +1507,7 @@ func _apply_inputs(tick: int, held := false) -> void:
 				ev.strength = 1.0 if ev.pressed else 0.0
 				Input.parse_input_event(ev)
 				Input.flush_buffered_events()
+				_track_down(e, ev.pressed)
 				if not held:
 					_last_applied.append(e)
 					if int(e["tick"]) < tick:
@@ -1447,6 +1530,7 @@ func _apply_inputs(tick: int, held := false) -> void:
 						_wall_guarded_last = {"tick": str(tick), "kind": String(e["kind"]), "why": why}
 						_event("input_wall_guarded", _wall_guarded_last)
 				_gesture_deliver(_gesture_event(e, bool(e["pressed"])))
+				_track_down(e, bool(e["pressed"]))
 				if not held:
 					_last_applied.append(e)
 			"fixture":
@@ -1513,9 +1597,23 @@ func _record_tick() -> void:
 		return
 	var all: Dictionary = _adapter.project("all")
 	var subs := {}
-	for k in all.keys():
-		subs[k] = JSON.stringify(all[k], "", true, true).sha256_text().substr(0, 8)
-	var row := {"tick": _executed, "hash": JSON.stringify(all, "", true).sha256_text().substr(0, 16), "fields": subs}
+	var whole := ""
+	if bool(_rec.get("rest", true)):
+		for k in all.keys():
+			subs[k] = JSON.stringify(all[k], "", true, true).sha256_text().substr(0, 8)
+		whole = JSON.stringify(all, "", true)
+	else:
+		# the lab's recordings compare the hash and name the fields that differ, against each other only: one serialisation gives
+		# both (Step 29). Put together from its fields in key order it is the text state.hash hashes (T-REC-ONE-TEXT)
+		var keys := all.keys()
+		keys.sort()
+		var parts := PackedStringArray()
+		for k in keys:
+			var piece := JSON.stringify(all[k], "", true)
+			subs[k] = piece.sha256_text().substr(0, 8)
+			parts.append("%s:%s" % [JSON.stringify(String(k)), piece])
+		whole = "{%s}" % ",".join(parts)
+	var row := {"tick": _executed, "hash": whole.sha256_text().substr(0, 16), "fields": subs}
 	if not (_rec["tolerance_paths"] as Array).is_empty():
 		# the values a tolerance profile compares (only the declared paths: values, not just hashes), and each
 		# field's hash with its declared paths taken out — what must still be equal (Step 13 review M1)
@@ -2270,15 +2368,18 @@ func _request(m: Dictionary) -> void:
 				return
 			_deferred_reads.append(m)
 			return
-		if _in_process_phase and _tick_ran:
-			# a tick ran in this iteration and its idle phase (animation, tweens, particles) has not: answered at
-			# the start of the next iteration, before the next tick (Step 11, snapshot consistency)
+		if _must_wait(cmd):
+			# a tick ran in this iteration and its idle phase (animation, tweens, particles) has not, or the next tick's
+			# inputs are in: answered between the two ticks (Step 11, snapshot consistency; Step 29 review F3)
 			if not m.has("_deferred_at"):
 				m["_deferred_at"] = Time.get_ticks_msec()
 				_reads_deferred += 1
 			_deferred_reads.append(m)
 			return
 		_reads += 1
+	elif cmd in AT_BOUNDARY and _adapter != null and _attached_scene != null and _must_wait(cmd):
+		_deferred_reads.append(m)
+		return
 	match cmd:
 		"ping":
 			_ok(id, {"frame": str(_frames), "physics_frame": str(_physics_frames), "msec": str(Time.get_ticks_msec())})
@@ -2303,8 +2404,8 @@ func _request(m: Dictionary) -> void:
 					# a replay records the game's commands as inputs (ARCHITECTURE §3.2; Step 28 gameplay QA D4: a recording of earned
 					# play held its keys and none of its 107 cards, and played back diverged at the first card). The command ran
 					# between ticks, before the next tick's inputs: it is that tick's first entry (seq 0), and a playback calls it
-					# there through the adapter. A fixture command (a save loaded, a reset) reloads the scene: it is recorded,
-					# labelled, and refused at playback (a reload is not a tick input)
+					# there through the adapter. A fixture command (a save loaded, a reset, a new world) sets a state no input made: it is recorded,
+					# labelled, and refused at playback
 					# The entry keeps whether the game took it (`done`, round-2 D11): a card the wallet could not pay is refused
 					# then and is refused again at playback, which is the recording, not a divergence
 					var se := String(args.get("side_effect", "input"))
@@ -2584,7 +2685,7 @@ func _request(m: Dictionary) -> void:
 						gfix = x
 						break
 				if gfix != null:
-					_err(id, "E_UNSUPPORTED", "this replay carries a game fixture command (%s at tick %s): it reloads the scene, which a playback does not repeat as a tick input; play from a checkpoint taken after it" % [String(gfix.get("name", "")), str(gfix.get("tick", "?"))])
+					_err(id, "E_UNSUPPORTED", "this replay carries a game fixture command (%s at tick %s): it sets a state that no input made (a save loaded, a reset, a new world), which a playback does not repeat as a tick input; play from a checkpoint taken after it" % [String(gfix.get("name", "")), str(gfix.get("tick", "?"))])
 					return
 				var n := 0
 				for raw in entries:
@@ -3343,7 +3444,7 @@ func _check_subs() -> void:
 func _runtime_view() -> Dictionary:
 	return {"tick": str(_executed), "mode": _mode, "speed": _speed_text(), "frames": str(_frames), "physics_frames": str(_physics_frames),
 		"requests": _requests, "malformed": _malformed, "reads": _reads, "reads_deferred": _reads_deferred, "bytes_in": str(_bytes_in), "bytes_out": str(_bytes_out),
-		"events_delivered": _events_delivered, "subscriptions": _subs.size(), "deferred_reads_pending": _deferred_reads.size(),
+		"events_delivered": _events_delivered, "subscriptions": _subs.size(), "deferred_reads_pending": _deferred_reads.size(), "iterations_held_for_reads": _iterations_held_for_reads,
 		"trace": {"on": not _trace.is_empty(), "every": int(_trace.get("every", 0)), "rows": (_trace.get("rows", []) as Array).size()},
 		"observation_work_ticks": _obs_work_ticks, "pending_inputs": _inputs.size(), "capture_active": not _capture.is_empty(),
 		"root_children": root.get_children().map(func(n: Node) -> String: return String(n.name)),
