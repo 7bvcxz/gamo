@@ -3,7 +3,7 @@
   "game": "motorio",
   "adapter_version": "0.1.0",
   "sdk_range": "^0.2.1",
-  "verified_game_commit": "444e7de59e5e4709b8dba6b60a3ad24684062dc8",
+  "verified_game_commit": "14222d0955e1a53b251f4a820f6afefa55d79644",
   "quantum": {
     "unit": "dt",
     "value": {
