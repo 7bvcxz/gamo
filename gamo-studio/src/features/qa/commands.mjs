@@ -30,6 +30,7 @@ import { suiteProblems, requirementsProblems, quarantineProblems, quarantineStat
   hostFingerprint, sameHost, rssNowMb, readWav, audioAnalyze, contentInvariants, defectUpdateProblems, compareReports, STATUSES, SUITE_KINDS, SEVERITIES, QUARANTINE_MAX_DAYS } from '../../core/qa.mjs';
 
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
+const SCRIPT_ERROR_GRACE_MS = 5000;   // what a test that has met a script error may still print before it is ended
 const PROJECT = { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,63}$' };
 const KEY = { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,47}/[a-z0-9][a-z0-9-]{0,47}$' };
 const RUN = { type: 'string', pattern: '^qa-[0-9]{8}t[0-9]{6}-[0-9a-f]{6}$' };
@@ -311,8 +312,14 @@ const EXEC = {
     const imp = await ctx.sessions.importScratch(run, copy, { signal });
     if (signal?.aborted) return { status: 'blocked', reason: `the check's timeout passed during the import` };
     if (!imp.ok) return { status: 'blocked', reason: `the import failed: ${imp.first_error ?? `exit ${imp.exit_code}`}`, artifacts: [keep(runDir, imp.log, `${c.id}/import.log`, 'log')] };
-    const r = await ctx.sessions.runScript(run, copy, { name: 'script', script: c.with.script, signal });
-    if (signal?.aborted || r.timed_out) return { status: 'blocked', reason: 'the script ran past its timeout: a timeout is blocked, not a verdict (QA_GATES.md §4)', artifacts: [keep(runDir, r.log, `${c.id}/script.log`, 'log')] };
+    // a script error ends the function it happens in, so a test that dies of one never reaches its quit(): it has failed already, and is
+    // ended soon after (Step 29 re-check P1: it ran on to its timeout and was called blocked, its error only in the log)
+    const died = new AbortController(); let since = null; const log = path.join(run.logs, 'script.log');
+    const watch = setInterval(() => { try { if (since === null && fs.readFileSync(log, 'utf8').includes('SCRIPT ERROR')) since = Date.now(); } catch { /* not there yet */ } if (since !== null && Date.now() - since > SCRIPT_ERROR_GRACE_MS) died.abort(); }, 1000);
+    let r; try { r = await ctx.sessions.runScript(run, copy, { name: 'script', script: c.with.script, signal: AbortSignal.any([died.signal, ...(signal ? [signal] : [])]) }); } finally { clearInterval(watch); }
+    const cut = died.signal.aborted || signal?.aborted || r.timed_out;
+    if (cut && r.script_errors > 0) return { status: 'failed', reason: `it did not end itself: ${r.script_errors} script error(s): ${r.first_error ?? ''}`, evidence: { script: c.with.script, exit_code: null, script_errors: r.script_errors, engine_errors: r.engine_errors, leaks: r.leaks, wall_ms: r.wall_ms, studio_run: run.id, expected: 'the script ends itself with exit 0, no script or engine error, no leak', actual: r.first_error }, artifacts: [keep(runDir, r.log, `${c.id}/script.log`, 'log')] };
+    if (cut) return { status: 'blocked', reason: 'the script ran past its timeout: a timeout is blocked, not a verdict (QA_GATES.md §4)', artifacts: [keep(runDir, r.log, `${c.id}/script.log`, 'log')] };
     return { status: r.ok ? 'passed' : 'failed', reason: r.ok ? null : `exit ${r.exit_code}${r.timed_out ? ' (timed out)' : ''}, ${r.script_errors} script error(s): ${r.first_error ?? ''}`.trim(),
       evidence: { script: c.with.script, exit_code: r.exit_code, script_errors: r.script_errors, engine_errors: r.engine_errors, leaks: r.leaks, wall_ms: r.wall_ms, studio_run: run.id, expected: 'the script ends itself with exit 0, no script or engine error, no leak', actual: r.first_error },
       artifacts: [keep(runDir, r.log, `${c.id}/script.log`, 'log')] };

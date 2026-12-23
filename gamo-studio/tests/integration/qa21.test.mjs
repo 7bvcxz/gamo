@@ -170,14 +170,15 @@ test('T-QA-QUARANTINE: a quarantine needs the revision read, an owner, a reason 
 });
 
 // Step 29: the check gave a script 120 frames, and Godot ends a script at its frame limit with exit 0, so what it would have found later passed.
-test('T-QA-SCRIPT-END: a test script is judged when it ends itself: one that fails in its 300th frame fails, one that never ends is blocked by its timeout, never passed', async () => {
-  ownReqs(['REQ-PROBE']); const dir = path.join(REPO_ROOT, 'gamo-studio', 'reference', 'sandbox', 'tests'); const files = { zz_late_fail: '\tfor i in 300:\n\t\tawait process_frame\n\tprint("FAIL found in frame 300")\n\tquit(1)\n', zz_never_ends: '\tpass\n' };
+test('T-QA-SCRIPT-END: a test script is judged when it ends itself: one that fails in its 300th frame fails, one that never ends is blocked by its timeout, never passed; one that dies of a script error has failed, soon and by name', async () => {
+  ownReqs(['REQ-PROBE']); const dir = path.join(REPO_ROOT, 'gamo-studio', 'reference', 'sandbox', 'tests'); const files = { zz_late_fail: '\tfor i in 300:\n\t\tawait process_frame\n\tprint("FAIL found in frame 300")\n\tquit(1)\n', zz_never_ends: '\tpass\n', zz_dies: '\tvar nobody: Node = null\n\tnobody.get_child_count()\n\tquit(0)\n' };
   try {
     for (const [n, body] of Object.entries(files)) fs.writeFileSync(path.join(dir, `${n}.gd`), `extends SceneTree\nfunc _initialize() -> void:\n\tcall_deferred("_run")\nfunc _run() -> void:\n${body}`);
     ownSuite({ format: 'gamo-qa-suite', format_version: 1, id: 'ends', kind: 'unit', title: 'how a script ends', checks: Object.keys(files).map((n) => ({ id: n.replaceAll('_', '-'), type: 'godot-script', title: `the script ${n}`, requirements: ['REQ-PROBE'], always: true, timeout_s: n === 'zz_never_ends' ? 25 : 300, with: { script: `res://tests/${n}.gd` } })) });
     const by = Object.fromEntries(gateOf(await g.invoke('qa.run', { project: REF, suites: ['ends'] })).results.map((x) => [x.check, x]));
     assert.equal(by['zz-late-fail'].status, 'failed', JSON.stringify(by['zz-late-fail'].evidence)); assert.match(by['zz-late-fail'].reason, /exit 1/);
     assert.equal(by['zz-never-ends'].status, 'blocked', by['zz-never-ends'].reason); assert.match(by['zz-never-ends'].reason, /timeout/);
+    const dead = by['zz-dies']; assert.equal(dead.status, 'failed', dead.reason); assert.match(dead.reason, /did not end itself.*SCRIPT ERROR/s); assert.ok(dead.evidence.wall_ms < 120000, `ended after ${dead.evidence.wall_ms} ms of its 300 s`);
   } finally { for (const n of Object.keys(files)) for (const x of ['.gd', '.gd.uid']) fs.rmSync(path.join(dir, n + x), { force: true }); dropOwn(); }
 });
 

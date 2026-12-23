@@ -46,7 +46,7 @@ A gate with problems does not run (`E_SCHEMA`).
 | `save` | checkpoints (`snapshot.save` at ticks, `snapshot.restore` in a fresh session, both continued); the game's own save carried across a boundary | the restore is exact and continues identically; the carried paths are the same the tick before the save and once loaded |
 | `perf` | §6 | every budget holds and nothing regressed against this host's baseline |
 | `audio` | §7 | every audio check holds |
-| `godot-script` | the game's own test script, headless, in an isolated session copy (excluded files kept, private user dirs), until it quits itself; `timeout_s` bounds it (Step 29: it had a frame limit, and Godot ends a script there with exit 0, so a test that failed later passed) | exit 0, no script or engine error, no leak |
+| `godot-script` | the game's own test script, headless, in an isolated session copy (excluded files kept, private user dirs), until it quits itself; `timeout_s` bounds it (Step 29: it had a frame limit, and Godot ends a script there with exit 0, so a test that failed later passed). A script error ends the function it happens in, so such a script seldom reaches its `quit()`: it has failed, and is ended five seconds after the error | exit 0, no script or engine error, no leak |
 | `export` | the game's Web preset exported from an isolated copy | the export succeeds and the pack holds none of the forbidden paths, under its size and time bounds |
 | `command` | one **read** command of the registry | every expected result path holds |
 

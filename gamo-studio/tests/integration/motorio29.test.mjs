@@ -44,15 +44,18 @@ test('T-MOT-CKPT-VIEW: the touch pad and the settings\' sliders are in a checkpo
   }
 });
 
-test('T-MOT-PICTURE: right after a rewind and a restore, and a second later, the picture is the straight run\'s', async () => {
+test('T-MOT-PICTURE: right after a rewind and a restore, and a second later, the picture is the straight run\'s, by day and at dusk', async () => {
   const W = { runtime: 'native-rendered', viewport: '640x360' }; const shot = async (s) => { const c = await inv('capture.frame', { session: s }); return readPng(path.join(HOME, 'runs', s, c.path)); };
   const look = async (s) => { const out = [await shot(s)]; await adv(s, 1); out.push(await shot(s)); await adv(s, 60); out.push(await shot(s)); return out; };
   // she walks (the camera eases after her) beside a fire whose fog was baked a while ago
-  const s = await factory(W); await inv('input.batch', { session: s, inputs: [{ device: 'key', key: 'A', kind: 'hold', hold_ticks: 60, tick: String(Number(await get(s, 'tick')) + 1) }] }); await adv(s, 40);
-  await inv('snapshot.save', { session: s, name: 'pic' }); const straight = await look(s);
-  const l = await inv('snapshot.load', { session: s, name: 'pic' }); assert.deepEqual([l.exact, l.picture], [true, true]); const rewound = await look(s); await stop(s);
-  const r = await inv('snapshot.restore', { project: 'motorio', name: 'pic', mode: 'step', include_dirty: true, ...W }); assert.equal(r.picture, true); const restored = await look(r.session); await stop(r.session);
-  for (const [name, got] of Object.entries({ rewound, restored })) { const apart = got.map((p, i) => clearlyApart(straight[i], p)); assert.ok(apart.every((n) => n <= 20), `${name}: ${apart} pixels clearly apart at the restored tick, one on and 61 on`); }
+  // and at dusk the whole screen is graded by a shader's values, which the game sets now and then (re-check P4: by day nobody would miss them)
+  for (const [when, time_left] of [['by day', null], ['at dusk', 300]]) {
+  const s = await factory(W); if (time_left) { await inv('game.motorio.set_day_clock', { session: s, time_left }); await adv(s, 100); } await inv('input.batch', { session: s, inputs: [{ device: 'key', key: 'A', kind: 'hold', hold_ticks: 60, tick: String(Number(await get(s, 'tick')) + 1) }] }); await adv(s, 40);
+  await inv('snapshot.save', { session: s, name: time_left ? 'dusk' : 'day' }); const straight = await look(s);
+  const l = await inv('snapshot.load', { session: s, name: time_left ? 'dusk' : 'day' }); assert.deepEqual([l.exact, l.picture], [true, true]); const rewound = await look(s); await stop(s);
+  const r = await inv('snapshot.restore', { project: 'motorio', name: time_left ? 'dusk' : 'day', mode: 'step', include_dirty: true, ...W }); assert.equal(r.picture, true); const restored = await look(r.session); await stop(r.session);
+  for (const [name, got] of Object.entries({ rewound, restored })) { const apart = got.map((p, i) => clearlyApart(straight[i], p)); assert.ok(apart.every((n) => n <= 20), `${when}, ${name}: ${apart} pixels clearly apart at the restored tick, one on and 61 on`); }
+  }
 });
 
 test('T-MOT-PAINT: with every tick painted the first digging of the fresh route is the unpainted run, every variable, at every tenth tick', async () => {

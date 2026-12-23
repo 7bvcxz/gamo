@@ -180,3 +180,16 @@ requirement comes from the roadmap's contract and the history only supports part
   (N-3); a forged legacy record could also lend a false patch id to a commit another run held. **Rule:** a link counts
   only when its target is a record the journal saw and names the source in return; facts are read only from records
   that check.
+
+- **2026-12-23, Step 29: a state that is equal to the bit is not a picture that is equal.** Every comparison of a restored session with the
+  one that went on said "equal", in Corn for a whole step and in Motorio through its first review, because every comparison looked at the
+  state. The reviewer looked at the screen: 227,078 of 230,400 pixels of Motorio were another picture at the restored tick, and its fog
+  stayed another one for good. **Rule:** a claim about a restore, a rewind or a speed names what was compared. When people will look at the
+  result, compare pixels too: at the tick, one tick on and some seconds on.
+- **2026-12-23, Step 29: a second pilot is worth it for what does not fit.** Nothing of Corn's adoption showed that the runner's tick ended
+  between the engine's two callbacks, because Corn has an integer tick of its own. The first game whose rules run in `_process(delta)` had
+  every hash taken in the middle of a tick. **Rule:** a mechanism proved on one game is proved for that shape of game. Say which shape, and
+  choose the next game because it is another one.
+- **2026-12-23, Step 29: a speed measured beside other work measures the other work.** The same commit ran a crowd at 9.7x at a load of 26 to
+  45 and at 19.8x at a load of 2, with equal states both times. **Rule:** a speed check waits for a quiet machine and writes the load beside
+  every number; the failed run stays beside the repeated one; equality is never excused by load, because it does not depend on it.

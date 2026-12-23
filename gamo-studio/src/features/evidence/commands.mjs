@@ -219,7 +219,7 @@ export function register(reg) {
     // a sheet hides nothing: an incomplete set (gaps, failed reads, a stopped capture) is said in the answer (review M5)
     const an = mf.analysis ?? {}; const complete = an.complete !== false && !(an.gaps ?? []).length && !(an.failed ?? []).length;
     if (!complete) ctx.warn?.(`the frame set ${inp.dir} is incomplete: ${(an.gaps ?? []).length} gaps, ${(an.failed ?? []).length} failed reads${an.stopped ? `, stopped: ${an.stopped}` : ''}`);
-    return withMeta({ path: a.path, sha256: a.sha256, width_px: sheet.width, height_px: sheet.height, cells, complete, gaps: an.gaps ?? [], failed: an.failed ?? [], repeats: an.repeated_images ?? [] }, { run: inp.run, artifacts: [a, describeArtifact(side, { runDir, runId: inp.run, kind: 'manifest' })] });
+    return withMeta({ path: a.path, sha256: a.sha256, width_px: sheet.width, height_px: sheet.height, cells, complete, gaps: an.gaps ?? [], failed: an.failed ?? [], repeats: an.repeated_images ?? [] }, { run: inp.run, ...(pictureWarnings(mf.presentation?.reasons).length ? { warnings: pictureWarnings(mf.presentation.reasons) } : {}), artifacts: [a, describeArtifact(side, { runDir, runId: inp.run, kind: 'manifest' })] });
   });
 
   reg.register({ ...common, id: 'capture.video', version: '1.0.0', summary: 'Record N consecutive rendered frames and encode them as a bounded video (ffv1/apng lossless, vp9/h264 lossy) with the frame set kept beside it; needs an encoder (capture.capabilities)',
@@ -245,7 +245,7 @@ export function register(reg) {
     const a = describeArtifact(out, { runDir: c.runDir, runId: c.run, kind: 'video' });
     const side = path.join(dir, 'video.json'); writeJson(side, { format: 'gamo-studio-evidence', format_version: 1, kind: 'video', codec, lossless: spec.lossless, fps: inp.fps ?? 60, encoder: `ffmpeg ${ff.version}`, frames: c.frames.map((f) => ({ frame: f.frame, tick: f.tick, sha256: f.sha256 })), frames_manifest: c.manifest.path, audio: 'none (capture.audio records sound separately)' });
     return withMeta({ path: a.path, sha256: a.sha256, codec, lossless: spec.lossless, frames: c.frames.length, fps: inp.fps ?? 60, encoder: `ffmpeg ${ff.version}`, analysis: c.analysis, frames_dir: c.dir, audio: 'none: capture.audio records sound separately' },
-      sessionMeta(ctx, inp.session, { run: c.run, artifacts: [a, describeArtifact(side, { runDir: c.runDir, runId: c.run, kind: 'manifest' }), ...c.artifacts] }));
+      sessionMeta(ctx, inp.session, { run: c.run, warnings: pictureWarnings(c.presentation?.reasons), artifacts: [a, describeArtifact(side, { runDir: c.runDir, runId: c.run, kind: 'manifest' }), ...c.artifacts] }));
   });
 
   reg.register({ ...common, id: 'capture.audio.start', version: '1.0.0', summary: 'Start recording the game\'s mix (native: the master bus before Studio\'s silence, wall time); bounded by max_seconds',
@@ -295,7 +295,7 @@ export function register(reg) {
     const p = sessionPort(ctx);
     const play = await ctx.invoke('replay.play', { project: inp.project, name: inp.name, runtime: 'native-rendered', viewport: inp.viewport ?? '640x360', until_tick: inp.from_tick, ...(inp.include_dirty ? { include_dirty: true } : {}) });
     if (!play.ok) throw new StudioError(play.error.code, `replay.play: ${play.error.message}`, play.error.details);
-    const sid = play.result.session; const frames = []; const artifacts = []; let matches = true; let compared = 0; let lastManifest = null;
+    const sid = play.result.session; const frames = []; const artifacts = []; const said = new Set(); let matches = true; let compared = 0; let lastManifest = null;
     try {
       const rec = JSON.parse(fs.readFileSync(path.join(ctx.home ?? studioHome(), 'replays', inp.project, `${inp.name}.replay.json`), 'utf8')).body.ticks;
       const byTick = new Map(rec.map((t) => [Number(t.tick), t.hash]));
@@ -303,13 +303,13 @@ export function register(reg) {
         // one of Studio's ticks a frame (D18: the game's `tick` is not Studio's after a load_save or reset re-based it)
         if (t > inp.from_tick) await p.request(sid, 'clock.advance', { ticks: 1 }, { mutation: true, timeoutMs: 60000 });
         const c = await captureSet(ctx, sid, path.join('frames', `ticks-${inp.name}-${t}-${stamp()}`), { count: 1, withState: true, scenario: `replay ${inp.name} tick ${t}` });
-        const f = c.frames[0]; artifacts.push(...c.artifacts); lastManifest = c.manifest.path;
+        const f = c.frames[0]; artifacts.push(...c.artifacts); lastManifest = c.manifest.path; for (const w of pictureWarnings(c.presentation?.reasons)) said.add(w);
         const recHash = byTick.get(Number(f.tick)) ?? null; const same = recHash ? String(f.state_hash).startsWith(recHash) : null; if (same === false) matches = false; if (same !== null) compared += 1;
         frames.push({ ...f, recorded_hash: recHash, matches_recording: same });
       }
     } finally { if (inp.keep_session === false || inp.keep_session === undefined) await p.stop(sid).catch(() => {}); }
     // a tick the recording has no hash for is not a match (review M1): null when nothing could be compared
-    return withMeta({ session: inp.keep_session ? sid : null, frames, matches_recording: compared === 0 ? null : matches, compared_ticks: compared, uncompared_ticks: frames.length - compared, manifest: lastManifest }, { artifacts });
+    return withMeta({ session: inp.keep_session ? sid : null, frames, matches_recording: compared === 0 ? null : matches, compared_ticks: compared, uncompared_ticks: frames.length - compared, manifest: lastManifest }, { artifacts, ...(said.size ? { warnings: [...said] } : {}) });
   });
 
   reg.register({ id: 'capture.capabilities', version: '1.0.0', capability: 'evidence', stateful: false, session: 'none', summary: 'What evidence each runtime can give on this machine: pictures, frame sets, video (and with which encoder), audio — and why not where not',

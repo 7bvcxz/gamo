@@ -14,7 +14,7 @@ at step, 1x, 10x, 20x and max (§4).
 | What | Value |
 |---|---|
 | Game commit audited in Step 00 and unchanged until this step | `567dd486` (1.0.45); no commit touched `motorio/` in between |
-| Game commit this step verifies | `444e7de5`, version 1.0.46 (§2.4: three loops made faster, no behaviour changed) |
+| Game commit this step verifies | `11f299f3`, version 1.0.46 (`444e7de5` made three loops faster, §2.4, no behaviour changed; after it only tests changed) |
 | Save schema | 13; 11 and 12 are migrated by the game (`SaveMigration.gd`) |
 | The game's own suite | 163/163 on 1.0.45, 164/164 on 1.0.46 (`step29/suite-base`, `step29/suite-final`), by its own rule: PASS and no `SCRIPT ERROR` |
 | The player's real folder | `~/.local/share/godot/app_userdata/Motorio`, every file hashed before and after every run. The game deletes all 31 save slots on a new run and on a death: no run of it may ever see that folder |
@@ -98,8 +98,9 @@ fog's bake, what the painted ground and the grade were last told. The re-check f
 restored tick 227,078 of 230,400 pixels were others (a black screen with a lit disc), and 29,430 for good, because the fog is baked
 again only when the fire's reach has moved by a step. Nothing in the answer said so. It was the same in Corn and older than this step
 (§2.7). In nine situations, right after a rewind and a restore, one tick on, one second on and five seconds on, no pixel is clearly
-another now, but for what is wall time: the title's cursor and the cold vignette's pulse, 61 pixels in the worst frame
-(`T-MOT-PICTURE`, `step29/picture-after-restore.txt`). The HUD paints 30 times a second, so right after a restore it may be one frame newer.
+another now, but for what is wall time: the title's cursor and the cold vignette's pulse, 51 pixels in the worst frame
+(`T-MOT-PICTURE`, by day and at dusk; `step29/final/picture-after-restore.txt`). The HUD paints 30 times a second and the world layer 24, so right
+after a restore either may be a painting newer: 2,624 pixels of the circle of the fire's reach while the camera zooms (second re-check), gone a tick on.
 
 A restore rebuilds the scene and sets all of it. It is refused while something flies into her hands (its landing
 is a function the game holds, at most a second and a half), while a finger is on the pad, and while a slider is dragged.
@@ -166,31 +167,33 @@ Evidence: `~/Workspace/gamo-studio-artifacts/step29/`. Every run is of the commi
 
 The matrix (`motorio-matrix`, `adapters/motorio/timescale/`) plays the fresh route, 17,302 ticks from the title to the first cat at
 the first mining post, and compares every tick, event and, at seven probes, every variable with the stepped run. One run of all of
-it on the clean commit `29c2784a`, load 1 to 2 (`step29/final/matrix.log`): it passes and is release-eligible.
+it on the clean commit `226a9ffc`, load 1 to 3 (`step29/final/matrix.log`): it passes and is release-eligible.
 
 | Cell | Equal on every tick | Effective speed, every tick recorded |
 |---|---|---|
 | headless, step | the baseline | |
-| headless, 1x · 10x · 20x · max | yes | 1.0x · 10.0x · 19.5x · 20.1x |
+| headless, 1x · 10x · 20x · max | yes | 1.0x · 10.0x · 19.4x · 20.0x |
 | headless, speeds changed on the way · overloaded on one core · saved and resumed | yes | |
-| rendered, 1x · 10x · 20x | yes | 1.0x · 9.9x · 15.1x |
+| rendered, 1x · 10x · 20x | yes | 1.0x · 9.9x · 15.2x |
 | rendered at max with every tick painted | yes | 1.6x |
 | rendered 10x with slow phases captured | yes | 9.9x |
 | fault: cold taken by the wall clock | caught, at tick 2 | |
 | fault: one tick skipped at 5,000 | caught, at tick 5,000 | |
 
-The margin over the bar for 20x (19x) is thin while every tick is recorded: recording costs a third of a tick. The run before this one, on
-`ca4ebe74`, failed (`matrix-ca4ebe74-failed.log`): a checkpoint restored into another window was refused for where its controls were,
-and 20x measured 11.6x, then 18.7x when repeated. The first was fixed, the recorder made cheaper; the 11.6x did not come back and is
-not explained.
+The margin over the bar for 20x (19x) is thin while every tick is recorded: recording costs a third of a tick. Two runs before this one failed,
+each with every cell equal. On `ca4ebe74` (`matrix-ca4ebe74-failed.log`) a checkpoint restored into another window was refused for where its
+controls were, and 20x measured 11.6x, then 18.7x when repeated; the first was fixed, the recorder made cheaper, and the 11.6x did not come back
+and is not explained. On `14a11404` (`final/matrix-14a11404-failed.log`) the matrix asked which dimension the checkpoint's picture belongs to,
+which nothing compares (fixed in `226a9ffc`), and 20x measured 18.7x beside two other jobs. **A speed is a promise about a quiet machine:** at a
+load of 26 to 45 the crowd ran at 9.7x when asked for 20 (`final/motorio-29.log`), with the same states.
 
-The longest run is the first day (§4.2): 118,780 ticks at 20x, median 20.0x, least 19.6x.
+The longest run is the first day (§4.2): 118,780 ticks at 20x, median 20.0x, least 19.5x.
 
 **How fast is bounded by the game, not by the clock.** 20x leaves a tick 833 µs. Outdoors, with nothing painted, the game takes 730 to
-940 of them on this machine. A crowd of eight cats runs at 19.8x when asked for 20 (22.8x at max), a belt loop of 41 machines at 19.7x.
-**A factory of 43 machines with the same loop does not hold 20x: about 17x** (16 to 17.6). Its states are the stepped run's all the same, and
+940 of them on this machine. A crowd of eight cats runs at 19.8x when asked for 20 (22.6x at max), medians of three.
+**A belt loop of 43 machines does not hold 20x: 17.1x, and 16 to 17.6x in earlier runs.** Its states are the stepped run's all the same, and
 the session says what it owes (`effective_speed`, `debt_ticks`). On a loaded machine 20x is less: a second process at full load on another core
-cost the recorded run a tenth. Rendered 20x (15.1x here, software GL) and the Web are not claimed at their speed.
+cost the recorded run a tenth. Rendered 20x (15.2x here, software GL) and the Web are not claimed at their speed.
 
 ### 4.2 Actual play
 
@@ -242,7 +245,10 @@ eight suites, §4.7).
 
 ### 4.7 The quality gate
 
-@@GATE@@
+`qa.run motorio` on the clean commit `226a9ffc`: **passed, 37 of 37 checks in 26 minutes, release-eligible** (`final/gate.json`), at a load of 5 to 18.
+Eight suites: 29 of the game's own test files and the adapter's conformance (unit), the first minutes stepped (functional) and at 1x in a rendered
+session (real play), the first day at 20x (regression), the matrix's headless cells (time), a checkpoint gone on with (save), frame times and a
+soak (performance), a standalone export (release). It is a gate, not a release: the release gate still names the three debug keys above.
 
 ## 5. Coverage
 
@@ -279,7 +285,7 @@ What the second adoption took, in the order that worked:
 
 ## 7. What the audit found in the game (not changed here)
 
-Reading every function, and the review's clicks, turned up defects of the game itself. None touches this step's results. They are listed for the owner,
+Reading every function, and the review's clicks, turned up defects of the game itself. None touches this step's results. They are issue #230 (Step 33),
 with the one that matters reproduced:
 
 - **Loading a save from inside the hut leaves the keys in the hut.** `load_game` and `confirm_slot` never clear `room_open`. She

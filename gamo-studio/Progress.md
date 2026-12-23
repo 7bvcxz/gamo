@@ -3,6 +3,34 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 29 — Motorio, the second pilot (#225) — 2026-12-23
+
+- Motorio was chosen because it is not Corn: no integer tick, rules in `Main._process(delta)`, everything painted in `_draw`, a world seeded by
+  the machine's entropy, a save that is not a snapshot. What it took and what was measured: `architecture/PILOT_MOTORIO.md`.
+- **One thing of the architecture did not fit**: the runner's tick ended between the two callbacks, in the middle of a tick of such a game. An
+  adapter now says where its tick ends (`tick_phase`, SDK 0.2.1; CLOCK_CONTRACT §6). Corn and the reference run as before.
+- Also new: a canvas gate (nobody pays for pictures nobody sees), a generator pinned to the tick, checkpoints that carry the picture or say
+  that they do not, a game's own test scripts judged when they end themselves (one that failed after its frame limit passed a gate before).
+- **The game**: 1.0.46, three loops of its scan made faster with the same answers; fourteen of its tests end without a leaking sound. Not one line
+  is there for Studio. Nothing was deployed. Defects found in the game while reading it are an issue of their own (PILOT_MOTORIO §7).
+- **Verified** on the clean commit `226a9ffc` (integration, the game's tests and the pictures on `14a11404`, one function of the lab earlier;
+  `~/Workspace/gamo-studio-artifacts/step29/final/`, loads in `loads.txt`):
+  - the matrix: 17,302 ticks of a natural route equal at every tick, event and variable, stepped, at 1x, 10x, 20x and max, through speed changes, a pause,
+    lag, save and resume, rendered too; both planted faults caught; 10x at 10.0x, 20x at 19.4x;
+  - `motorio-29` 38/38 (two of them speeds, measured again on a quiet machine: the crowd 19.8x at 20x, the first day 20.0x); the quality gate 37/37, release-eligible; the game's own tests 164/164;
+  - Studio: unit 361/361, integration 254/254; Corn unchanged: `corn-clock-28` 44/44, `corn-ab-1x` 19/19, `corn-pilot-e2e` 43/43, `corn-speed-28` 51/51, its own tests 37/37;
+  - the player's real Motorio folder unchanged, hashed before and after every run.
+- **Speeds are a promise about a quiet machine.** Beside another session's renders (load 26–45) 20x ran at 9.7x, with the same states. Both the failed
+  and the repeated runs are kept.
+- **Independent review** (a fresh context, `~/Workspace/gamo-studio-review/step29/`): REVIEW (F1–F15), RECHECK (13 closed, N1–N9 new), RECHECK2 (N1–N9 closed;
+  P1–P5, none of them major). P1 (a test that dies of a script error was "blocked" after ten minutes; it is "failed", with the error, after five
+  seconds), P2 (a video, a contact sheet and `capture.ticks` say when the picture is not the run's), P4 (a dusk scene) and P5 are answered here; P3
+  (conformance passes a manifest the gateway refuses) is answered by Step 30's T-ADP-COMMANDS.
+- After those answers: unit 361/361; the six integration files they touch 60/64 beside other browsers at a load of 24 to 34, and the four again on a
+  quiet machine 4/4 (`step29/final/last/`). The reference's T-TS-MATRIX, too, failed once at a load of 54 (18.97x) and passed when repeated.
+- **New issues**: #230 (Step 33, Motorio's own defects), #231 (Step 34, touch sessions), #232 (Step 35, Corn's picture after a restore)
+- Next: Step 30 (#226), the remaining games.
+
 ## Step 28 part 3 — the part-2 review's corrections; Corn's earned progression and the aggregate endgame (#224) — 2026-12-16
 
 - Part 3 of Step 28, on branch `s28p3` from main `4e046164`. **Not done: the independent QA** (Step 20's team gate), which Step 20
