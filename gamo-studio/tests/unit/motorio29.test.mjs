@@ -22,7 +22,8 @@ import { staticConformance, tickPhaseProblems } from '../../src/workspace/confor
 import { census, functions, physicsUses } from '../../src/workspace/gdscan.mjs';
 import { discover } from '../../src/workspace/discover.mjs';
 import { batchInputs, scenarioProblems } from '../../src/core/scenarios.mjs';
-import { maskFiles, compareCell, suiteProblems, sameWindow } from '../../src/core/timescale.mjs';
+import { maskFiles, compareCell, suiteProblems } from '../../src/core/timescale.mjs';
+import { bodyDifferences, sameWindow } from '../../src/core/snapshots.mjs';
 import { gestureProblem } from '../../src/core/gestures.mjs';
 import { STUDIO_ROOT, REPO_ROOT } from '../../src/core/paths.mjs';
 
@@ -166,6 +167,7 @@ test('T-TSM-WINDOW: where the window put things is compared between windows of o
   const g = (w, x, more = {}) => ({ vars: { hud: 1 }, layout: { view: [w, 540], vars: { hud: { map: x } } }, ...more });
   assert.deepEqual(sameWindow(g(960, 1), g(960, 2)), [g(960, 1), g(960, 2)], 'one size: as they are, so a difference shows');
   assert.deepEqual(sameWindow(g(960, 1), g(640, 2)), [{ vars: { hud: 1 } }, { vars: { hud: 1 } }]); assert.deepEqual(sameWindow({ a: 1 }, g(640, 2)), [{ a: 1 }, g(640, 2)], 'a checkpoint without one is not touched');
+  assert.deepEqual(bodyDifferences({ game: g(960, 1) }, { game: g(960, 2) }), ['game.layout']); assert.deepEqual(bodyDifferences({ game: g(960, 1) }, { game: g(640, 2) }), [], 'a restore into another window is not a failed restore');
 });
 
 test('T-INP-GESTURE-WHOLE: a gesture is one thing with everything it needs', () => {

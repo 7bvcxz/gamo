@@ -254,6 +254,17 @@ func _digest(values: Array) -> String:
 	h.update(var_to_bytes(values))
 	return h.finish().hex_encode().substr(0, 16)
 
+## A digest of what seldom changes and is large (near two hundred frozen cats): hashed again only when its bytes are others.
+var _kept: Dictionary = {}
+
+func _digest_kept(key: String, values: Array) -> String:
+	var b := var_to_bytes(values)
+	var last: Array = _kept.get(key, [])
+	if last.is_empty() or last[0] != b:
+		last = [b, _digest(values)]
+		_kept[key] = last
+	return last[1]
+
 ## The variables a state hash does not name one by one, as one digest each for the run, the simulation, the body and the HUD: the
 ## opening's picture, a dig half done, the seconds of a collapse, a key the game holds. Without them two runs with another
 ## future shared a hash until it came (review F8). Left out: what the named fields hold already and is large, the log (its lines
@@ -353,7 +364,7 @@ func project(select: String) -> Dictionary:
 			"power_ever": bool(sim.power_ever), "digest": _digest([_machine_rows()])},
 		"cats": {"count": sim.cats.size(), "working": (sim.cats as Array).filter(func(c: Object) -> bool: return int(c.get("state")) == 2).size(), "digest": _digest([_cat_rows()])},
 		"loose": {"ground": sim.ground.size(), "drops": sim.drops.size(), "digest": _digest([sim.ground, sim.ground_stack, sim.drops])},
-		"ice": {"frozen": sim.frozen_cats.size(), "digest": _digest([sim.frozen_cats, sim.frozen_offset, sim.thawed, sim.thaw_progress])},
+		"ice": {"frozen": sim.frozen_cats.size(), "digest": _digest_kept("ice", [sim.frozen_cats, sim.frozen_offset, sim.thawed, sim.thaw_progress])},
 		"world": {"ore": sim.ore_nodes.size(), "debris": sim.debris.size(), "explored": sim.explored.size(), "learned": learned, "walked": float(sim.walked)},
 		"rng": {"wander": str(sim.wander_rng.state), "debris": str(sim.debris_rng.state), "gacha": str(sim.gacha_rng.state)},
 		"windows": {"build": bool(game.build_menu_open), "base": bool(game.base_menu_open), "machine": bool(game.machine_menu_open), "map": bool(game.map_open), "log": bool(game.log_open),

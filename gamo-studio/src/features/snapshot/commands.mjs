@@ -127,7 +127,7 @@ export function register(reg) {
     side_effect: 'control', timeout_ms: 60000, idempotent: false, session: 'required', cancellable: false,
     input: obj({ session: SID, name: NAME, namespace: NS, allow_build_mismatch: { type: 'boolean', description: 'apply a checkpoint of another build (marked exact: false; no hash check)' } }, ['session', 'name']),
     output: { type: 'object', required: ['tick', 'state_hash', 'exact'], properties: { tick: TICK, game_clock: TICK, state_hash: { type: 'string' }, exact: { type: 'boolean' }, mismatches: { type: 'array', items: { type: 'object' } },
-      recovered_from: { type: ['string', 'null'] }, migrated_from: { type: ['integer', 'null'], 'x-unit': 'format version' }, runtime_changed: { type: ['object', 'null'] },
+      recovered_from: { type: ['string', 'null'] }, migrated_from: { type: ['integer', 'null'], 'x-unit': 'format version' }, runtime_changed: { type: ['object', 'null'] }, window_changed: { type: ['object', 'null'], description: 'the checkpoint is of a window of another size: the game laid its controls out again in this one, so a click at the same place may meet another control (Step 29)' },
       files: { type: ['array', 'null'], items: { type: 'string' }, description: 'the game\'s save files put back as they were at the checkpoint tick (null: the checkpoint did not record them)' }, timeline: { type: ['integer', 'null'], 'x-unit': 'applies' }, presentation: { type: 'object' } } },
     examples: [{ input: { session: EX, name: 'before-boss' }, cli: 'gstudio snapshot.load <session> --name before-boss' }], cli: { positional: ['session'] },
   }, async (inp, ctx) => {
@@ -136,7 +136,7 @@ export function register(reg) {
     carryTaint(port, inp.session, r.doc, ctx);
     const c = compatibility(r.doc, info, { allowBuildMismatch: !!inp.allow_build_mismatch });
     const res = await applyTransactional(port, inp.session, r.doc, c.exact, { signal: ctx.signal, critical: ctx.critical });
-    return withMeta({ tick: res.tick, game_clock: res.game_clock, state_hash: res.state_hash, exact: c.exact && res.state_hash === r.doc.header.state_hash, mismatches: c.mismatches, runtime_changed: c.runtime_changed, recovered_from: r.recovered_from, migrated_from: r.migrated_from,
+    return withMeta({ tick: res.tick, game_clock: res.game_clock, state_hash: res.state_hash, exact: c.exact && res.state_hash === r.doc.header.state_hash, mismatches: c.mismatches, runtime_changed: c.runtime_changed, window_changed: res.window_changed ?? null, recovered_from: r.recovered_from, migrated_from: r.migrated_from,
       files: r.doc.body.files ? Object.keys(r.doc.body.files) : null, timeline: res.timeline ?? null, presentation: res.presentation },
       sessionMeta(ctx, inp.session, { tick: res.tick, ...(r.recovered_from ? { warnings: recoveryWarning(r) } : {}) }));
   });
@@ -148,7 +148,7 @@ export function register(reg) {
       fixture_env: { type: 'object', additionalProperties: { type: 'string' }, propertyNames: { pattern: '^[A-Z][A-Z0-9_]{1,40}$' }, description: 'restore into a fixture session (with --allow fixture): what a scenario with fixtures and a checkpoint start needs' } }, ['project', 'name']),
     output: { type: 'object', required: ['session', 'tick', 'state_hash', 'exact'], properties: { session: SID, tick: TICK, game_clock: TICK, state_hash: { type: 'string' }, exact: { type: 'boolean' },
       mismatches: { type: 'array', items: { type: 'object' } }, recovered_from: { type: ['string', 'null'] }, migrated_from: { type: ['integer', 'null'], 'x-unit': 'format version' },
-      runtime_changed: { type: ['object', 'null'] }, files: { type: ['array', 'null'], items: { type: 'string' } }, presentation: { type: 'object' } } },
+      runtime_changed: { type: ['object', 'null'] }, window_changed: { type: ['object', 'null'], description: 'the checkpoint is of a window of another size: the game laid its controls out again in this one, so a click at the same place may meet another control (Step 29)' }, files: { type: ['array', 'null'], items: { type: 'string' } }, presentation: { type: 'object' } } },
     examples: [{ input: { project: 'gamo-studio-reference-sandbox', name: 'before-boss' } }],
   }, async (inp, ctx) => {
     const port = sessionPort(ctx); const ns = inp.namespace ?? 'qa';
@@ -163,7 +163,7 @@ export function register(reg) {
       const c = compatibility(r.doc, info, { allowBuildMismatch: !!inp.allow_build_mismatch });
       const { res, failure } = await port.exclusive(s.session, (send) => applyChecked(send, port.manifest(s.session), port.runDir(s.session), r.doc.body, c.exact ? r.doc.header.state_hash : null), { signal: ctx.signal, critical: ctx.critical });
       if (failure) throw new StudioError('E_CHECK_FAILED', failure.message, { session: s.session, differs: failure.differs ?? null, values: failure.values ?? null });
-      return withMeta({ session: s.session, tick: res.tick, game_clock: res.game_clock, state_hash: res.state_hash, exact: c.exact, mismatches: c.mismatches, runtime_changed: c.runtime_changed, recovered_from: r.recovered_from, migrated_from: r.migrated_from,
+      return withMeta({ session: s.session, tick: res.tick, game_clock: res.game_clock, state_hash: res.state_hash, exact: c.exact, mismatches: c.mismatches, runtime_changed: c.runtime_changed, window_changed: res.window_changed ?? null, recovered_from: r.recovered_from, migrated_from: r.migrated_from,
         files: r.doc.body.files ? Object.keys(r.doc.body.files) : null, presentation: res.presentation }, { session: s.session, run: s.run, ...(r.recovered_from ? { warnings: recoveryWarning(r) } : {}) });
     } catch (e) { await port.stop(s.session).catch(() => {}); throw e; }
   });

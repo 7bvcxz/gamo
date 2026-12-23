@@ -1571,6 +1571,9 @@ func _apply_inputs(tick: int, held := false) -> void:
 
 ## One recorded tick: the canonical hash (first 16 hex) and a short hash of each top-level field of the
 ## canonical projection, so a divergence names the field it began in (Step 13).
+var _row_keys: Array = []             # the canonical projection's keys in order, and each as the head of its field in the JSON text
+var _row_heads: Array = []
+
 func _record_tick() -> void:
 	if String(_rec["stopped"]) != "":
 		return
@@ -1581,7 +1584,7 @@ func _record_tick() -> void:
 	# the game's events, drained every tick from the seq the recording began at (review M4: read once at the
 	# end, a 256-event ring had dropped two thirds of a long run)
 	var w := _event_window()
-	var evs: Array = _adapter.events_since(int(_rec["event_seq"])) if _adapter.has_method("events_since") else []
+	var evs: Array = _adapter.events_since(int(_rec["event_seq"])) if int(w.get("last", -1)) != int(_rec["event_seq"]) and _adapter.has_method("events_since") else []
 	var oldest := int(w.get("oldest", int(_rec["event_seq"]) + 1))
 	if oldest > int(_rec["event_seq"]) + 1:
 		_rec["events_lost"] = int(_rec["events_lost"]) + oldest - int(_rec["event_seq"]) - 1
@@ -1605,14 +1608,16 @@ func _record_tick() -> void:
 	else:
 		# the lab's recordings compare the hash and name the fields that differ, against each other only: one serialisation gives
 		# both (Step 29). Put together from its fields in key order it is the text state.hash hashes (T-REC-ONE-TEXT)
-		var keys := all.keys()
-		keys.sort()
+		if _row_keys.size() != all.size() or not all.has_all(_row_keys):
+			_row_keys = all.keys()
+			_row_keys.sort()
+			_row_heads = _row_keys.map(func(k: Variant) -> String: return JSON.stringify(String(k)) + ":")
 		var parts := PackedStringArray()
-		for k in keys:
-			var piece := JSON.stringify(all[k], "", true)
-			subs[k] = piece.sha256_text().substr(0, 8)
-			parts.append("%s:%s" % [JSON.stringify(String(k)), piece])
-		whole = "{%s}" % ",".join(parts)
+		for i in _row_keys.size():
+			var piece := JSON.stringify(all[_row_keys[i]], "", true)
+			subs[_row_keys[i]] = piece.hash()      # names the field; the row's hash decides
+			parts.append(_row_heads[i] + piece)
+		whole = "{" + ",".join(parts) + "}"
 	var row := {"tick": _executed, "hash": whole.sha256_text().substr(0, 16), "fields": subs}
 	if not (_rec["tolerance_paths"] as Array).is_empty():
 		# the values a tolerance profile compares (only the declared paths: values, not just hashes), and each
@@ -1620,16 +1625,26 @@ func _record_tick() -> void:
 		var vals := {}
 		var groups := {}
 		var with_rest: bool = _rec.get("rest", true)
-		for path in _rec["tolerance_paths"]:
+		for row_path in _rec["path_parts"]:
 			# a path inside the canonical projection is read from the one just taken: asking the adapter again builds all of it
-			# again, once per path per tick (Step 29: 25 paths were 3 ms of a tick); only a path outside it is asked for
-			var hit := _value_in(all, String(path))
-			vals[String(path)] = hit[0] if not hit.is_empty() else _adapter.project(String(path)).get("value", null)
-			var top := String(path).get_slice(".", 0)
-			if with_rest and String(path).contains("."):
+			# again, once per path per tick (Step 29: 25 paths were 3 ms of a tick); only a path outside it is asked for. The
+			# paths are taken apart once, when the recording begins (37 of them were 60 us of every tick)
+			var path: String = row_path[0]
+			var parts: PackedStringArray = row_path[1]
+			var cur: Variant = all
+			var there := true
+			for part in parts:
+				if cur is Dictionary and (cur as Dictionary).has(part):
+					cur = cur[part]
+				else:
+					there = false
+					break
+			vals[path] = cur if there else _adapter.project(path).get("value", null)
+			if with_rest and parts.size() > 1:
+				var top := parts[0]
 				if not groups.has(top):
 					groups[top] = []
-				(groups[top] as Array).append(String(path).substr(top.length() + 1))
+				(groups[top] as Array).append(path.substr(top.length() + 1))
 		var rest := {}
 		for top in groups:
 			var c: Variant = all.get(top, null)
@@ -1644,15 +1659,6 @@ func _record_tick() -> void:
 			row["rest"] = rest
 	(_rec["ticks"] as Array).append(row)
 	_obs_work_ticks += 1
-
-## The value at a dotted path of a projection, in a list of one; an empty list when the path is not there.
-func _value_in(d: Dictionary, path: String) -> Array:
-	var cur: Variant = d
-	for part in path.split("."):
-		if not (cur is Dictionary) or not (cur as Dictionary).has(part):
-			return []
-		cur = cur[part]
-	return [cur]
 
 func _erase_path(d: Dictionary, path: String) -> void:
 	var parts := path.split(".")
@@ -2622,7 +2628,10 @@ func _request(m: Dictionary) -> void:
 				if bool(args.get("skip_pending", true)):
 					for pe in _inputs:
 						skip[int(pe.get("seq", 0))] = true
-				_rec = {"start_tick": _executed, "inputs": [], "ticks": [], "fixture": false, "stopped": "", "every": maxi(1, int(args.get("every", 1))),
+				var path_parts: Array = []
+				for tp in (args.get("tolerance_paths", []) if args.get("tolerance_paths", []) is Array else []):
+					path_parts.append([String(tp), String(tp).split(".")])
+				_rec = {"path_parts": path_parts, "start_tick": _executed, "inputs": [], "ticks": [], "fixture": false, "stopped": "", "every": maxi(1, int(args.get("every", 1))),
 					"tolerance_paths": args.get("tolerance_paths", []) if args.get("tolerance_paths", []) is Array else [],
 					"rest": bool(args.get("rest", true)), "skip_seqs": skip, "seen_seqs": {}, "events": [], "events_lost": 0, "event_seq": int(_event_window().get("last", 0)), "mode": _mode}
 				_ok(id, {"start_tick": str(_executed), "pending_inputs": _inputs.size(), "mode": _mode})

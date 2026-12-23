@@ -152,6 +152,9 @@ A refused file changes nothing (T-SNAP-REFUSE checks the state hash).
   The game's wall-time section (`game.wall`: sound playback) is put back best-effort and not compared.
   The checksum detects damage, not intent: a document edited and resealed is a different, valid
   checkpoint, and restoring it exactly is correct.
+- A checkpoint may say where the window put the game's controls (`game.layout`, ADAPTER_CONTRACT §2, Step 29). Restored into a window
+  of another size the game lays them out again: the state is the checkpoint's (`exact: true`), the places are not, and the answer
+  says so (`window_changed: {checkpoint, session}`), since a click at the same place may meet another control.
 - What an apply sets: the game (through the adapter), the tick and game clock, the anchor, the queued
   inputs, what the inputs hold down (`runner.down`: the keys, mouse buttons and actions, pressed again by the same events in
   their order with no edge and with no node of the game seeing one, Step 29: two keys can hold one action, and a

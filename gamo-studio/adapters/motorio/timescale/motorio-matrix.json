@@ -29,16 +29,13 @@
       "paths": [
         "player.x",
         "player.y",
-        "player.vx",
-        "player.vy",
-        "player.warmth",
-        "player.facing"
+        "player.warmth"
       ],
       "whole": [
         "game.position",
         "game.vars.player"
       ],
-      "note": "her body: walked by the movement keys and Shift in the physics step, stopped by cells, slowed by the cold; every bit, every tick"
+      "note": "her body: walked by the movement keys and Shift in the physics step, stopped by cells, slowed by the cold; where she is and how warm by value, every other field of her by the hash, every tick"
     },
     "hands": {
       "paths": [
@@ -61,9 +58,6 @@
       "paths": [
         "run.screen",
         "run.time_left",
-        "run.missions_open",
-        "run.missions_done",
-        "base.crafting",
         "base.craft_left",
         "rest.run",
         "rest.sim",

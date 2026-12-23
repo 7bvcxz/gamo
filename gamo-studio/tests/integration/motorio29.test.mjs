@@ -1,7 +1,7 @@
 // Step 29 (#225), the independent review's findings on Motorio's adapter, each on the committed game in sessions:
 // - T-MOT-CKPT-VIEW (F1): a checkpoint carries what decides a click and is in no script variable or is laid out only now and then:
 //   whether the touch pad is up, and where the settings' sliders are. The same click after a rewind and after a restore does what
-//   it does in the run that went on. Before: called exact, and the click opened the map in one and not in the other.
+//   it does in the run that went on; in a window of another size the game lays them out again and the restore says so. Before: called exact, and the click opened the map in one and not in the other.
 // - T-MOT-PAINT (F2): the fresh route through its first digging with every tick painted is, at every tenth tick, the unpainted run to the
 //   bit. Before: 33 of 120 probes differed (the sparks), because the picture of a dig draws from the global generator.
 // - T-MOT-HASH-FUTURE (F8): two runs with another future have another state.hash. Before: two openings, one a picture ahead, shared it.
@@ -34,7 +34,10 @@ test('T-MOT-CKPT-VIEW: the touch pad and the settings\' sliders are in a checkpo
     const s = await factory(); await c.set(s); const before = await all(s); const [x, y] = await c.at(s); await inv('snapshot.save', { session: s, name: 'view', overwrite: true });
     await click(s, x, y); const straight = await all(s); assert.ok(c.did(straight, before), `${name}: the click does something in the run that goes on: ${JSON.stringify([before.view, straight.view, straight.windows])}`);
     const l = await inv('snapshot.load', { session: s, name: 'view' }); assert.equal(l.exact, true); await click(s, x, y); assert.deepEqual(await all(s), straight, `${name}: rewound`); await stop(s);
-    const r = await inv('snapshot.restore', { project: 'motorio', name: 'view', mode: 'step', include_dirty: true }); assert.equal(r.exact, true); await click(r.session, x, y); assert.deepEqual(await all(r.session), straight, `${name}: restored`); await stop(r.session);
+    const r = await inv('snapshot.restore', { project: 'motorio', name: 'view', mode: 'step', include_dirty: true }); assert.deepEqual([r.exact, r.window_changed], [true, null]); await click(r.session, x, y); assert.deepEqual(await all(r.session), straight, `${name}: restored`); await stop(r.session);
+    // into a window of another size: the state is the checkpoint's, the controls are where this window has them, and the answer says so
+    const w = await inv('snapshot.restore', { project: 'motorio', name: 'view', mode: 'step', include_dirty: true, runtime: 'native-rendered', viewport: '640x360' }); assert.equal(w.exact, true); assert.deepEqual(w.window_changed.session.map(Math.round), [960, 540]); assert.notDeepEqual(w.window_changed.checkpoint, w.window_changed.session);
+    const there = await all(w.session); assert.deepEqual([there.view, there.rest, there.windows], [before.view, before.rest, before.windows]); await stop(w.session);
   }
 });
 

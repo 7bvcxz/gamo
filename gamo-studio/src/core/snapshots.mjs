@@ -240,7 +240,7 @@ export function bodyDifferences(body, after) {
   const norm = (v) => (typeof v === 'number' ? Number(v.toPrecision(12)) : Array.isArray(v) ? v.map(norm) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, norm(x)])) : v);
   const same = (x, y) => canonicalJSON(norm(x ?? null)) === canonicalJSON(norm(y ?? null));
   // the game's wall-time section (sound playback) is put back best-effort and never compared
-  const { wall: _w1, ...g1 } = body.game ?? {}; const { wall: _w2, ...g2 } = after.game ?? {};
+  const [ga, gb] = sameWindow(body.game ?? {}, after.game ?? {}); const { wall: _w1, ...g1 } = ga; const { wall: _w2, ...g2 } = gb;
   for (const k of new Set([...Object.keys(g1), ...Object.keys(g2)])) if (!same(g1[k], g2[k])) out.push(`game.${k}`);
   const r1 = { ...(body.runner ?? {}) }; const r2 = { ...(after.runner ?? {}) }; delete r1.input_seq; delete r2.input_seq;
   // queued inputs compared in the runner's own order (tick, seq): a hand-written checkpoint need not be sorted (review NEW-8)
@@ -249,6 +249,13 @@ export function bodyDifferences(body, after) {
   for (const k of new Set([...Object.keys(r1), ...Object.keys(r2)])) if (!same(r1[k], r2[k])) out.push(`runner.${k}`);
   if (body.files) for (const [f, v] of Object.entries(body.files)) if ((after.files ?? {})[f] !== v) out.push(`files.${f}`);
   return out;
+}
+
+/** Two checkpoints of the same game without where the window put things, when their windows are of two sizes (`layout.view`, ADAPTER_CONTRACT §2): a restore into another window, a rendered cell and its headless baseline. In windows of one size the places are compared like everything else. */
+export function sameWindow(a, b) {
+  const [x, y] = [a?.layout?.view, b?.layout?.view];
+  if (!x || !y || (x[0] === y[0] && x[1] === y[1])) return [a, b];
+  const { layout: _x, ...ra } = a; const { layout: _y, ...rb } = b; void _x; void _y; return [ra, rb];
 }
 
 /**
@@ -260,6 +267,8 @@ export async function applyCheckpoint(send, manifest, runDir, body, expectHash) 
   if (expectHash && res.state_hash !== expectHash) return { res, failure: { code: 'E_CHECK_FAILED', message: `the restored state hash ${res.state_hash} is not the checkpoint's ${expectHash}` } };
   if (expectHash) {
     const after = await send('snapshot.take', takeArgs(manifest, { for_rollback: true }), { timeoutMs: 10000 });
+    const [was, now] = [body.game?.layout?.view, after.game?.layout?.view];
+    if (was && now && (was[0] !== now[0] || was[1] !== now[1])) res.window_changed = { checkpoint: was, session: now };   // the game laid its controls out again: told, not hidden
     const diff = bodyDifferences(body, after);
     if (diff.length) {
       const pick = (b, k) => { const [sec, ...rest] = k.split('.'); const v = sec === 'files' ? b.files?.[rest.join('.')] : b[sec]?.[rest.join('.')]; const t = JSON.stringify(v ?? null); return t.length > 600 ? `${t.slice(0, 600)}…` : t; };
