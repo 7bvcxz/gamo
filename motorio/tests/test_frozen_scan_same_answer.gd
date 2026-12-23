@@ -196,4 +196,20 @@ func _test_edges() -> void:
 	sim.frozen_cats.clear()
 	sim.frozen_cats[sim.core_cell] = 0.0
 	_assert(not sim.frozen_in_warmth(), "불이 없으면 아무도 따뜻하지 않다")
+	# The slide of a cell whose cat has woken or been picked up was never touched
+	# by the old loop: it only ever asked about cells that still hold a cat.
+	var left := Vector2(3.25, -1.5)
+	var gone: Vector2i = sim.core_cell + Vector2i(40, 0)
+	sim.frozen_offset[gone] = left
+	sim.frozen_offset[sim.core_cell] = left
+	var asked: Sim = _world(5)
+	asked.frozen_cats.clear()
+	asked.frozen_cats[asked.core_cell] = 0.0
+	asked.frozen_offset[gone] = left
+	asked.frozen_offset[asked.core_cell] = left
+	sim._tick_frozen_drift(1.0 / 60.0)
+	_old_drift(asked, 1.0 / 60.0)
+	_assert(_offsets(sim) == _offsets(asked) and sim.frozen_offset.get(gone) == left,
+		"고양이가 떠난 칸에 남은 미끄러짐은 예전처럼 그대로 둔다")
+	asked.free()
 	sim.free()
