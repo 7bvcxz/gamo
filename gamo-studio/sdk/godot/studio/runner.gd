@@ -137,6 +137,7 @@ var _snap_reqs: Array = []           # snapshot.take / snapshot.apply requests, 
 var _restore_wait: Dictionary = {}   # an apply waiting for a scene the adapter asked to rebuild (another level)
 var _timeline := 0                    # applies so far: event seqs after a checkpoint are reused by the new run (review L-6)
 var _restored_particles := false     # particles restarted by a restore: presentation is not exact for them (no engine API)
+var _restored_bare := -1              # the tick of an apply whose adapter does not put the picture back (restore answers no `picture`), or -1
 var _in_process_phase := false       # between the runner's _process and the next _physics_process (Step 11)
 var _deferred_reads: Array = []      # reads that arrived after a tick's physics phase and before its idle phase
 var _subs: Array = []                # events.subscribe long-polls [{id, seq, kinds, limit, deadline_us}]
@@ -855,6 +856,9 @@ func _apply_snapshot(id: String, data: Dictionary, rebuilt: bool = false) -> voi
 	_last_captured_tick = -1
 	_gpu_draw_skipped = 0
 	_restored_particles = not _particles.is_empty()
+	_restored_bare = -1 if bool(r.get("picture", false)) else _executed
+	if _restored_bare < 0:
+		_redraw_all()                    # what is painted in _draw was painted from the scene as it was built, a frame before its state was set
 	_rebase(Time.get_ticks_usec())
 	# a new timeline (Step 12 review L-6): event seqs after the checkpoint are reused by the new run, so a
 	# cursor from before the apply is refused and pending subscriptions are answered as rewound
@@ -862,7 +866,21 @@ func _apply_snapshot(id: String, data: Dictionary, rebuilt: bool = false) -> voi
 	for sub in _subs:
 		_ok(String(sub["id"]), {"events": [], "next_seq": int(sub["seq"]), "rewound": true, "timeline": _timeline, "tick": str(_executed)})
 	_subs = []
-	_ok(id, {"tick": str(_executed), "game_clock": str(_last_clock), "state_hash": _adapter.state_hash(), "presentation": _adapter.project("presentation"), "timeline": _timeline})
+	_ok(id, {"tick": str(_executed), "game_clock": str(_last_clock), "state_hash": _adapter.state_hash(), "presentation": _adapter.project("presentation"), "timeline": _timeline, "picture": _restored_bare < 0})
+
+## The picture after an apply (Step 29 re-check N1). Studio rebuilds the scene and the adapter sets its state; what is drawn is a
+## third thing: a camera, a sprite's frame, a layer's view are set by the game's own frame code, and none has run. Measured on both
+## games: at the restored tick nearly every pixel was another one, and one tick on a camera that eases was still elsewhere. An
+## adapter that puts those back answers `picture: true` from restore(), and everything is painted again here. Without it the frames
+## say so: `restored_not_drawn` until a tick has run, `restored_picture` from then on (what eases or is baked is not the run's).
+func _redraw_all() -> void:
+	var stack: Array = [current_scene]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		if n is CanvasItem:
+			(n as CanvasItem).queue_redraw()
+		for c in n.get_children(true):
+			stack.append(c)
 
 func _gate(will: bool) -> void:
 	paused = not _tick_ran
@@ -891,6 +909,7 @@ func _attach_if_needed() -> void:
 	_tick_idle = String(caps.get("tick_phase", "physics")) == "idle"
 	_pres_binding_reason = String(caps.get("presentation_reason", ""))
 	_attached_scene = scene
+	_restored_bare = -1                  # a scene the game built itself (the next level): the straight run builds it too
 	_attach_count += 1
 	_canvas_open = true                  # a new scene is shown: the gate closes it again at the end of this iteration
 	_scan_presentation()
@@ -1048,6 +1067,8 @@ func _presentation_exact() -> Dictionary:
 		reasons.append("gpu_particles_skipped_draws")
 	if _restored_particles:
 		reasons.append("restored_particles")
+	if _restored_bare >= 0:
+		reasons.append("restored_not_drawn" if _executed == _restored_bare else "restored_picture")
 	if _mode == "realtime":
 		reasons.append("realtime")
 	if _pres_binding == "tolerance":

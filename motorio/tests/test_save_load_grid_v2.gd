@@ -38,7 +38,7 @@ func _run() -> void:
 		print("PASS test_save_load_grid_v2")
 	else:
 		print("FAIL test_save_load_grid_v2 (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:

@@ -87,12 +87,22 @@ handed over at the boundary that ends T, so at the start of the next physics pha
 clock at 1x and a key every third tick, 229 of 704 reads of Motorio held the next tick's key. So:
 - **what reads the game** (the reads) **and what changes it between ticks** (`game.command`, `control.seed`) is answered after the
   tick that ran is accounted for (its clock checked, its row recorded) and before the next one's inputs. A request that arrives
-  elsewhere waits for that place, in the order it came. A command is therefore recorded where it ran (REPLAY.md);
+  elsewhere waits for that place. A command is therefore recorded where it ran (REPLAY.md). Reads keep their order among
+  themselves and changes among themselves. In a game whose tick ends with the physics step a read waits longer than a change
+  (next point), so of a read and a change sent together, without waiting for the first answer, the read is answered last and
+  shows the change (150 of 150 on the reference; re-check N3). Who needs the order waits for each answer, as every client here does;
 - in a game whose tick ends with the physics step a read still waits for the idle phase too, and the next tick is not
   committed while one waits if inputs are due for it: one iteration runs no tick (`iterations_held_for_reads` in
-  `runtime.inspect`). In a game whose tick ends with `_process` the boundary itself is that place;
+  `runtime.inspect`). The price is that iteration: one constant reader costs nothing measurable at 20x (19.98x), twelve
+  reading without a pause, with a key on every tick, brought the reference from 20x to 13x; the speed is reported as it is.
+  In a game whose tick ends with `_process` the boundary itself is that place, and twelve readers cost nothing;
+- **what the engine delivers late is read late.** Godot hands a tick's area and body signals over at the start of the next
+  iteration, before the runner reads there. In a game with such signals (the reference; not Corn, not Motorio) a read on a
+  running clock can show a contact one tick label early: on the reference's route the hit of tick 57 and the coins of 69, 163, 257
+  and 517 (re-check N3). The recorded rows and the final states are the stepped run's;
 - in realtime the game's own driver runs the ticks and this does not apply (such a session is not evidence).
-Tests: T-BETWEEN-TICKS, both game shapes, and a recording of commands sent to a running clock.
+Tests: T-BETWEEN-TICKS: both game shapes (without physics signals), a key on every tick and one reader, and a recording of
+commands sent to a running clock.
 
 A deferred read waits at most one iteration, or two when it holds one back. A read during a scene change waits
 for the next scene to attach instead of being refused — at most 2 s and at most 256 reads (then

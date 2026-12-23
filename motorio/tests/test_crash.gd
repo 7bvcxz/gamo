@@ -24,7 +24,7 @@ func _run() -> void:
 		print("CRASH: PASS")
 	else:
 		print("CRASH: FAIL (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:

@@ -31,13 +31,23 @@ no skipped frame). Particle nodes are tracked as they enter and leave the tree (
 spawns at a dash counts from that moment), and every report reads the live set (Step 10 delta N-3).
 `time.state`, `capture.frames` and `session.verdict` report `presentation.exact`
 with the reasons (`unseeded_particles`, `physics_interpolation`, `gpu_particles_skipped_draws`,
-`realtime`), and `time.set` warns (T-PRES-CONDITIONS). This was the CLOCK §7 open item
+`restored_particles`, `restored_not_drawn`, `restored_picture`, `realtime`, `adapter_tolerance`), and `time.set` warns (T-PRES-CONDITIONS). This was the CLOCK §7 open item
 ("verified on the reference in Step 10"): measured — the coin spin is at 25/60 of its loop at tick 25
 in step, 1x, 10x, 20x and max, and the rendered frame at tick 30 and at tick 100 (particles, spinning
 coins, the shader pulse, the game-time notice, the HUD) is pixel-identical in step, 1x, 10x and 20x
 (T-PRES-FRAME-AT-TICK). The explicit mechanisms of CLOCK §7 (manual `advance(dt)`, `custom_step`) are
 for games that run in `exact` mode (an adapter-stepped tick, Corn); they are bound through that game's
 seams at its adoption.
+
+**After a restore** (Step 29, re-check N1). A checkpoint is the state; the picture is a third thing. The scene is rebuilt and its state
+set, and a camera's place, a sprite's frame, a layer's view are set by the game's own frame code, which has not run. Measured: at
+the restored tick 227,078 of 230,400 pixels of Motorio were not the run's (a black screen with a lit disc), 223,378 of Corn's; one tick
+on 42,617 and 33,464 (a camera that eases started again); in Motorio 29,430 for good (its fog is baked now and then). Nothing said so.
+So an adapter that puts the picture back answers `picture: true` from `restore()`, and the runner paints everything again; the
+reference and Motorio do (T-SNAP-PICTURE, T-MOT-PICTURE: no pixel clearly apart but for restarted particles). For one that does not
+(Corn), `snapshot.restore` and `snapshot.load` answer `picture: false` with a warning, and every frame carries the reason:
+`restored_not_drawn` until a tick has run (the frame is not the picture of its tick: advance one before looking), then
+`restored_picture` (what eases went on from the restore: not pixel evidence against a session that was never restored).
 
 ## 2. Consumer by consumer
 

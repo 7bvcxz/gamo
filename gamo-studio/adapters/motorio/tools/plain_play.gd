@@ -30,8 +30,13 @@ var hashes: Array = []
 var out := ""
 var t0 := 0
 
-func _initialize() -> void:
-	call_deferred("_begin")
+## The scene comes in at the start of an iteration, before the nodes' physics step, as the engine's own first scene does: added from
+## a deferred call it had its first _process without a physics step before it, and her idle clock stood one frame behind for good
+## (the re-check of Step 29, N2).
+func _physics_process(_delta: float) -> bool:
+	if main == null:
+		_begin()
+	return false
 
 func _begin() -> void:
 	var args := OS.get_cmdline_user_args()

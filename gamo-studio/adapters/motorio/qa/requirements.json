@@ -1,7 +1,7 @@
 {
   "format": "gamo-qa-requirements",
   "format_version": 1,
-  "_why": "What Motorio must do for a release (Step 29, #225; the independent review's F6: the game declared no gate, and that alone blocks one). Each is covered by the checks that cite it; the two that nothing here covers are listed so that qa.discover shows them.",
+  "_why": "What Motorio must do for a release (Step 29, #225; the independent review's F6: the game declared no gate, and that alone blocks one; the re-check's N4: what it left out was not all named). Each is covered by the checks that cite it; what nothing here covers is listed, so that qa.discover shows it. The gate runs 29 of the game's 164 test files; the others are run by its own rule (motorio/TESTS.md).",
   "requirements": [
     {
       "id": "REQ-FIRST-MINUTES",
@@ -30,13 +30,13 @@
     {
       "id": "REQ-ORE-IDENTITY",
       "risk": "high",
-      "text": "A seam gives what it is: the ore in the world, in the hand, on the belt and on the screen is one",
+      "text": "A seam gives what it is: the ore in the world, by hand, from a mining post and on the screen is one",
       "source": "AGENTS.md, the lessons of 2026-09-29"
     },
     {
       "id": "REQ-GRID",
       "risk": "medium",
-      "text": "Buildings cover the cells their row says, nodes do not overlap, distances are the old world's",
+      "text": "Buildings stand on whole cells with a solid wall, nodes do not overlap, distances are the old world's",
       "source": "motorio/design/GRID_V2.md"
     },
     {
@@ -85,13 +85,49 @@
       "id": "REQ-OLD-SAVES",
       "risk": "high",
       "text": "Saves of schema 11 and 12 are migrated and a save of an unknown schema is kept and refused",
-      "source": "tools/acceptance/motorio-29.mjs part 3: NOT covered by a check of this gate (the game's own save tests print the errors they provoke, which a godot-script check counts)"
+      "source": "motorio/tests test_save_load_grid_v2, test_mining_post_save_load_preserves_target, test_save"
     },
     {
       "id": "REQ-LOOK",
       "risk": "medium",
-      "text": "Sprites stand where the game puts them and animate as drawn",
-      "source": "NOT covered: no clip of Motorio is defined for the animation checks yet"
+      "text": "A building's picture stands on its cells and her sheet is the one of her direction and speed",
+      "source": "motorio/tests test_building_visual_inside_footprint, test_sheets"
+    },
+    {
+      "id": "REQ-COLD",
+      "risk": "high",
+      "text": "The cold takes her warmth as a slope she can feel and answer; the first minute can be won and can be lost",
+      "source": "AGENTS.md (CRASH_DRAIN, GAMEOVER_SECONDS); motorio/tests test_cold, test_crash"
+    },
+    {
+      "id": "REQ-SAVES",
+      "risk": "high",
+      "text": "A save of this version brings back the run: what she built, carries and earned, and the crew",
+      "source": "AGENTS.md; motorio/tests test_save"
+    },
+    {
+      "id": "REQ-TOUCH",
+      "risk": "medium",
+      "text": "On a touch screen every window can be opened, used and closed, and a hold is a press and a release",
+      "source": "AGENTS.md, the lessons of 2026-08-13; motorio/tests test_touch, test_touch_windows"
+    },
+    {
+      "id": "REQ-HUD",
+      "risk": "medium",
+      "text": "The HUD's cards do not cover each other",
+      "source": "motorio/tests test_hud_layout"
+    },
+    {
+      "id": "REQ-ANIMATION",
+      "risk": "medium",
+      "text": "Clips animate as drawn: frames, pace, feet",
+      "source": "NOT covered: no clip of Motorio is defined for the animation checks yet (Step 33)"
+    },
+    {
+      "id": "REQ-WEB-RUNS",
+      "risk": "high",
+      "text": "The Web build runs in a browser",
+      "source": "NOT covered by this gate, which only exports it: tools/acceptance/motorio-29.mjs part 12 runs it in Chromium"
     }
   ]
 }

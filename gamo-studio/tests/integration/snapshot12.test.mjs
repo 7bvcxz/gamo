@@ -333,6 +333,25 @@ test('T-SNAP-HUD: the restored session draws the HUD the straight run drew at th
   await stop(a); await stop(r.session);
 });
 
+// Step 29 re-check N1: a restore gave the checkpoint's state and a picture of neither run (Motorio: 227,078 of 230,400 pixels; Corn
+// alike), and nothing in the answer or in the frame said so.
+test('T-SNAP-PICTURE: right after a restore the frame is the straight run\'s, but for restarted particles; an adapter that does not put the picture back is said to, in the answer, in the frame and in every later one', async () => {
+  const { readPng, clearlyApart } = await import('../helpers/png.mjs'); const W = { runtime: 'native-rendered', viewport: '640x360' };
+  const shot = async (sid) => { const e = await g.invoke('capture.frame', { session: sid }); const c = ok(e); return { tick: c.tick, reasons: c.presentation.reasons, warnings: e.warnings ?? [], png: readPng(path.join(home, 'runs', ok(await g.invoke('session.get', { session: sid })).run, c.path)) }; };
+  const a = (await start({ ...W, ...HOOKS }, FIX)).session; await hold(a, 'move_right', 1, 30); await adv(a, 20);
+  ok(await g.invoke('snapshot.save', { session: a, name: 'pic', overwrite: true })); const a0 = await shot(a); await adv(a, 1); const a1 = await shot(a);
+  const e = await g.invoke('snapshot.load', { session: a, name: 'pic' }, FIX); assert.equal(ok(e).picture, true); assert.doesNotMatch((e.warnings ?? []).join(' '), /picture/);
+  const b0 = await shot(a); await adv(a, 1); const b1 = await shot(a);
+  assert.deepEqual([b0.tick, b1.tick], [a0.tick, a1.tick]); const apart = [clearlyApart(a0.png, b0.png), clearlyApart(a1.png, b1.png)]; assert.ok(apart.every((n) => n <= 20), `${apart} pixels clearly apart at the restored tick and one on: the emitter's sparks restart, and are said to (restored_particles)`); assert.ok(!b0.reasons.some((x) => /^restored_(not_drawn|picture)$/.test(x)), String(b0.reasons));
+  // the control: the same restore by an adapter that does not say it put the picture back
+  ok(await g.invoke('control.seed', { session: a, rule: 'restore_bare', on: true }, FIX));
+  const c = await g.invoke('snapshot.load', { session: a, name: 'pic' }, FIX); assert.equal(ok(c).picture, false); assert.match(c.warnings.join(' '), /not the picture of its tick/);
+  const c0 = await shot(a); assert.ok(c0.reasons.includes('restored_not_drawn'), String(c0.reasons)); assert.match(c0.warnings.join(' '), /not the picture of its tick/);
+  await adv(a, 1); const c1 = await shot(a); assert.ok(c1.reasons.includes('restored_picture') && !c1.reasons.includes('restored_not_drawn'), String(c1.reasons)); assert.match(c1.warnings.join(' '), /not pixel evidence/);
+  assert.equal((await T(a)).presentation.exact, false);
+  await stop(a);
+});
+
 test('T-SNAP-WEB: a checkpoint of a Web session is taken, loaded in place (120 ticks exact) and restored natively (another runtime, reported) and continues exactly', async () => {
   const w = (await start({ runtime: 'web', viewport: '640x360' })).session;
   await hold(w, 'move_right', 1, 40); await tap(w, 'dash', 20); await hold(w, 'move_down', 30, 60); await tap(w, 'fire', 35); await adv(w, 38);

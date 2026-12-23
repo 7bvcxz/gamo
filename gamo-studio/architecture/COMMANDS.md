@@ -2250,7 +2250,7 @@ side effect **read** · timeout 10000 ms · idempotent · runs in the daemon
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_CHECK_FAILED`, `E_PATH`.
 
-### `snapshot.load` (v1.1.0)
+### `snapshot.load` (v1.2.0)
 
 Apply a checkpoint to this (paused) session in place, or nothing: on a failure or a state that is not the checkpoint's, the state before is restored.
 
@@ -2269,7 +2269,7 @@ Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_C
 gstudio snapshot.load <session> --name before-boss
 ```
 
-### `snapshot.restore` (v1.1.0)
+### `snapshot.restore` (v1.2.0)
 
 Start a new isolated session of the checkpoint's project and continue from the checkpoint (its own run, data home and clock, paused at the checkpoint tick).
 

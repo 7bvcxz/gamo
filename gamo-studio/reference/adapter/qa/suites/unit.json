@@ -3,7 +3,7 @@
   "title": "Unit: the pure rules in the engine, and the data against its schema",
   "checks": [
     { "id": "rules", "type": "godot-script", "title": "The game's own unit test of its pure rules (tests/unit_rules.gd, headless, isolated copy)", "requirements": ["REQ-RULES"],
-      "paths": ["scripts/**", "data/**", "tests/**"], "kinds": ["code", "data"], "risk": "medium", "timeout_s": 600, "with": { "script": "res://tests/unit_rules.gd", "frames": 120 } },
+      "paths": ["scripts/**", "data/**", "tests/**"], "kinds": ["code", "data"], "risk": "medium", "timeout_s": 600, "with": { "script": "res://tests/unit_rules.gd" } },
     { "id": "time-rules", "type": "command", "title": "Static conformance: no rule reads wall time, every time site in a declared domain, eligible for engine-fixed-step (adapter.conformance)", "requirements": ["REQ-TIME-EQUIV"],
       "paths": ["scripts/**", "*.tscn", "project.godot"], "kinds": ["code", "clock"], "risk": "medium", "with": { "command": "adapter.conformance", "input": { "project": "gamo-studio-reference-sandbox" }, "expect": { "ok": true } } },
     { "id": "content-schema", "type": "content", "title": "The data passes its schema", "requirements": ["REQ-CONTENT-VALID"], "always": true, "with": { "validate": true } }

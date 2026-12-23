@@ -51,8 +51,7 @@
       "risk": "high",
       "timeout_s": 600,
       "with": {
-        "script": "res://tests/test_sim.gd",
-        "frames": 120
+        "script": "res://tests/test_sim.gd"
       }
     },
     {
@@ -73,8 +72,7 @@
       "risk": "high",
       "timeout_s": 600,
       "with": {
-        "script": "res://tests/test_all_registered_ores_output_correct_item.gd",
-        "frames": 120
+        "script": "res://tests/test_all_registered_ores_output_correct_item.gd"
       }
     },
     {
@@ -95,8 +93,7 @@
       "risk": "high",
       "timeout_s": 600,
       "with": {
-        "script": "res://tests/test_ore_generation_does_not_overwrite_type.gd",
-        "frames": 120
+        "script": "res://tests/test_ore_generation_does_not_overwrite_type.gd"
       }
     },
     {
@@ -117,8 +114,7 @@
       "risk": "high",
       "timeout_s": 600,
       "with": {
-        "script": "res://tests/test_mining_post_preserves_target_ore_identity.gd",
-        "frames": 120
+        "script": "res://tests/test_mining_post_preserves_target_ore_identity.gd"
       }
     },
     {
@@ -139,8 +135,7 @@
       "risk": "medium",
       "timeout_s": 600,
       "with": {
-        "script": "res://tests/test_grid_v2_cell_scale.gd",
-        "frames": 120
+        "script": "res://tests/test_grid_v2_cell_scale.gd"
       }
     },
     {
@@ -161,8 +156,7 @@
       "risk": "medium",
       "timeout_s": 600,
       "with": {
-        "script": "res://tests/test_ore_nodes_do_not_overlap.gd",
-        "frames": 120
+        "script": "res://tests/test_ore_nodes_do_not_overlap.gd"
       }
     },
     {
@@ -183,8 +177,7 @@
       "risk": "medium",
       "timeout_s": 600,
       "with": {
-        "script": "res://tests/test_old_world_distance_preserved.gd",
-        "frames": 120
+        "script": "res://tests/test_old_world_distance_preserved.gd"
       }
     },
     {
@@ -205,8 +198,7 @@
       "risk": "high",
       "timeout_s": 600,
       "with": {
-        "script": "res://tests/test_ports_rotate_with_machine.gd",
-        "frames": 120
+        "script": "res://tests/test_ports_rotate_with_machine.gd"
       }
     },
     {
@@ -227,8 +219,7 @@
       "risk": "high",
       "timeout_s": 600,
       "with": {
-        "script": "res://tests/test_wrong_side_does_not_insert.gd",
-        "frames": 120
+        "script": "res://tests/test_wrong_side_does_not_insert.gd"
       }
     },
     {
@@ -249,8 +240,7 @@
       "risk": "high",
       "timeout_s": 600,
       "with": {
-        "script": "res://tests/test_belt.gd",
-        "frames": 120
+        "script": "res://tests/test_belt.gd"
       }
     },
     {
@@ -271,8 +261,7 @@
       "risk": "medium",
       "timeout_s": 600,
       "with": {
-        "script": "res://tests/test_splitter_stops_when_both_blocked.gd",
-        "frames": 120
+        "script": "res://tests/test_splitter_stops_when_both_blocked.gd"
       }
     },
     {
@@ -293,8 +282,7 @@
       "risk": "medium",
       "timeout_s": 600,
       "with": {
-        "script": "res://tests/test_cat_path_around_multitile_building.gd",
-        "frames": 120
+        "script": "res://tests/test_cat_path_around_multitile_building.gd"
       }
     },
     {
@@ -315,8 +303,7 @@
       "risk": "medium",
       "timeout_s": 600,
       "with": {
-        "script": "res://tests/test_workers.gd",
-        "frames": 120
+        "script": "res://tests/test_workers.gd"
       }
     },
     {
@@ -337,8 +324,7 @@
       "risk": "medium",
       "timeout_s": 600,
       "with": {
-        "script": "res://tests/test_frozen_scan_same_answer.gd",
-        "frames": 120
+        "script": "res://tests/test_frozen_scan_same_answer.gd"
       }
     },
     {
@@ -359,8 +345,304 @@
       "risk": "medium",
       "timeout_s": 600,
       "with": {
-        "script": "res://tests/test_fire.gd",
-        "frames": 120
+        "script": "res://tests/test_fire.gd"
+      }
+    },
+    {
+      "id": "ore-by-hand",
+      "type": "godot-script",
+      "title": "Every ore comes out of its own seam by hand, beside a seam of another kind",
+      "requirements": [
+        "REQ-ORE-IDENTITY"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_all_registered_ores_direct_output_correct.gd"
+      }
+    },
+    {
+      "id": "ore-look",
+      "type": "godot-script",
+      "title": "What a seam looks like is what it is, in forty worlds",
+      "requirements": [
+        "REQ-ORE-IDENTITY"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "art"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_ore_visual_matches_logical_type.gd"
+      }
+    },
+    {
+      "id": "base-cells",
+      "type": "godot-script",
+      "title": "The base is all of its sixty-four cells",
+      "requirements": [
+        "REQ-GRID"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_base_occupies_8x8.gd"
+      }
+    },
+    {
+      "id": "walls",
+      "type": "godot-script",
+      "title": "Walking into a building stops at its whole wall, and nothing is built into it",
+      "requirements": [
+        "REQ-GRID"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_multitile_collision.gd"
+      }
+    },
+    {
+      "id": "cold",
+      "type": "godot-script",
+      "title": "Cold is a slope she feels early, and fainting leaves a window to run",
+      "requirements": [
+        "REQ-COLD"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_cold.gd"
+      }
+    },
+    {
+      "id": "crash",
+      "type": "godot-script",
+      "title": "The first minute can be won: the errand fits in the warmth she wakes with, and losing it ends the run",
+      "requirements": [
+        "REQ-COLD"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_crash.gd"
+      }
+    },
+    {
+      "id": "save",
+      "type": "godot-script",
+      "title": "A save of this version brings back what she built and earned; one of an unknown schema is refused and kept",
+      "requirements": [
+        "REQ-SAVES",
+        "REQ-OLD-SAVES"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "save"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_save.gd"
+      }
+    },
+    {
+      "id": "save-11",
+      "type": "godot-script",
+      "title": "A real save of schema 11 (1.0.42) is copied aside and goes on",
+      "requirements": [
+        "REQ-OLD-SAVES",
+        "REQ-SAVES"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "save"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_save_load_grid_v2.gd"
+      }
+    },
+    {
+      "id": "save-12",
+      "type": "godot-script",
+      "title": "A real save of schema 12 (1.0.43) goes on with every post on its seam",
+      "requirements": [
+        "REQ-OLD-SAVES"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "save"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_mining_post_save_load_preserves_target.gd"
+      }
+    },
+    {
+      "id": "touch",
+      "type": "godot-script",
+      "title": "The touch pad: a press and its release, the stick, every button",
+      "requirements": [
+        "REQ-TOUCH"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "ui"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_touch.gd"
+      }
+    },
+    {
+      "id": "touch-windows",
+      "type": "godot-script",
+      "title": "Every window a phone can open it can use and close",
+      "requirements": [
+        "REQ-TOUCH"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "ui"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_touch_windows.gd"
+      }
+    },
+    {
+      "id": "hud",
+      "type": "godot-script",
+      "title": "The HUD's cards do not overlap in the sizes people play at",
+      "requirements": [
+        "REQ-HUD"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "ui"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_hud_layout.gd"
+      }
+    },
+    {
+      "id": "building-pictures",
+      "type": "godot-script",
+      "title": "Every building's picture stands on its own cells",
+      "requirements": [
+        "REQ-LOOK"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "art"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_building_visual_inside_footprint.gd"
+      }
+    },
+    {
+      "id": "sheets",
+      "type": "godot-script",
+      "title": "The sheet of every direction and speed",
+      "requirements": [
+        "REQ-LOOK"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "art"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_sheets.gd"
       }
     }
   ]

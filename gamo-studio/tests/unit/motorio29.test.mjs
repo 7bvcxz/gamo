@@ -13,6 +13,9 @@
 //   window puts things is compared between equal windows and left out between two sizes, and nothing else is.
 // - T-INP-GESTURE-WHOLE (review F12): a click has a place, a key a name, an action neither.
 // - T-MOT-GATE (review F6): the game declares a quality gate that qa.discover takes, and what it does not cover is named.
+// - T-SNAP-PICTURE-APART (re-check N1): what is drawn is carried beside the state: no comparison fails for it, and a frame that is not
+//   the run's is told in words.
+// - T-ADP-PURPOSE (re-check N7): a seam says what it is for; "?" is refused.
 import { tmp } from '../helpers/tmp.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,7 +26,7 @@ import { census, functions, physicsUses } from '../../src/workspace/gdscan.mjs';
 import { discover } from '../../src/workspace/discover.mjs';
 import { batchInputs, scenarioProblems } from '../../src/core/scenarios.mjs';
 import { maskFiles, compareCell, suiteProblems } from '../../src/core/timescale.mjs';
-import { bodyDifferences, sameWindow } from '../../src/core/snapshots.mjs';
+import { bodyDifferences, sameWindow, pictureWarnings } from '../../src/core/snapshots.mjs';
 import { gestureProblem } from '../../src/core/gestures.mjs';
 import { STUDIO_ROOT, REPO_ROOT } from '../../src/core/paths.mjs';
 
@@ -175,9 +178,20 @@ test('T-INP-GESTURE-WHOLE: a gesture is one thing with everything it needs', () 
   for (const [bad, why] of [[{ device: 'mouse' }, /click with no place/], [{ device: 'touch', x: 4 }, /touch with no place/], [{ device: 'key' }, /no key/], [{ action: 'go', key: 'Z' }, /also has key/], [{ device: 'key', key: 'Z', x: 1, y: 2 }, /also has x, y/], [{ device: 'mouse', x: 1, y: 2, index: 0 }, /also has index/]]) assert.match(gestureProblem(bad) ?? '', why, JSON.stringify(bad));
 });
 
+test('T-SNAP-PICTURE-APART: the picture a checkpoint carries is no part of the state, and a frame of another picture says so', () => {
+  const g = (x, camera) => ({ game: { vars: { x }, picture: { looking_at: camera } } });
+  assert.deepEqual(bodyDifferences(g(1, 'a'), g(1, 'b')), []); assert.deepEqual(bodyDifferences(g(1, 'a'), { game: { vars: { x: 1 } } }), []); assert.deepEqual(bodyDifferences(g(1, 'a'), g(2, 'a')), ['game.vars']);
+  assert.match(pictureWarnings(['restored_not_drawn'])[0], /not the picture of its tick/); assert.match(pictureWarnings(['adapter_tolerance', 'restored_picture'])[0], /not pixel evidence/); assert.deepEqual(pictureWarnings(['adapter_tolerance', 'restored_particles']), []); assert.deepEqual(pictureWarnings(), []);
+});
+
+test('T-ADP-PURPOSE: every seam of every adapter says what it is for, and a "?" is refused', () => {
+  const ajv = new Ajv2020({ strict: false, allErrors: true, validateFormats: false }); const ok = ajv.compile(JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'architecture', 'contracts', 'studio-manifest.schema.json'), 'utf8')));
+  const m = manifest(); assert.equal(ok(m), true, JSON.stringify(ok.errors?.slice(0, 3))); m.seams[0].purpose = '?'; assert.equal(ok(m), false); assert.match(ok.errors.map((e) => e.instancePath).join(), /seams\/0\/purpose/);
+});
+
 test('T-MOT-GATE: Motorio declares a quality gate; what it does not cover is two requirements that say so', () => {
   const r = JSON.parse(spawnSync(process.execPath, [path.join(STUDIO_ROOT, 'bin', 'gstudio'), 'qa.discover', '--project', 'motorio'], { encoding: 'utf8', env: { ...process.env, GAMO_STUDIO_HOME: tmp('gs-gate29-') }, maxBuffer: 1 << 26 }).stdout);
   assert.equal(r.ok, true, JSON.stringify(r.error)); assert.deepEqual(r.result.problems, []);
-  const un = [...(r.result.coverage.uncovered ?? r.result.uncovered)].sort(); assert.deepEqual(un, ['REQ-LOOK', 'REQ-OLD-SAVES']);
+  const un = [...(r.result.coverage.uncovered ?? r.result.uncovered)].sort(); assert.deepEqual(un, ['REQ-ANIMATION', 'REQ-WEB-RUNS']);
   const req = JSON.parse(fs.readFileSync(path.join(AD, 'qa', 'requirements.json'), 'utf8')).requirements; for (const id of un) assert.match(req.find((x) => x.id === id).source, /NOT covered/);
 });

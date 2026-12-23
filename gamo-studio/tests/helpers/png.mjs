@@ -16,6 +16,12 @@ export function readPng(file) {
     prev = line; }
   return { w, h, px };
 }
+/** Pixels a person would see differ (the three channels apart by more than `by` in all). */
+export function clearlyApart(a, b, by = 24) {
+  if (a.w !== b.w || a.h !== b.h) return a.w * a.h; let n = 0;
+  for (let o = 0; o < a.px.length; o += 4) if (Math.abs(a.px[o] - b.px[o]) + Math.abs(a.px[o + 1] - b.px[o + 1]) + Math.abs(a.px[o + 2] - b.px[o + 2]) > by) n++;
+  return n;
+}
 /** Pixels that differ between two images inside a box [x0, y0, x1, y1] (inclusive). */
 export function diffIn(a, b, [x0, y0, x1, y1]) {
   let n = 0;

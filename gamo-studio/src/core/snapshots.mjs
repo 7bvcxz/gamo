@@ -239,8 +239,9 @@ export function bodyDifferences(body, after) {
   // the adapter's float fingerprint, and a real divergence (an RNG state, an event, a counter) is not that small
   const norm = (v) => (typeof v === 'number' ? Number(v.toPrecision(12)) : Array.isArray(v) ? v.map(norm) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, norm(x)])) : v);
   const same = (x, y) => canonicalJSON(norm(x ?? null)) === canonicalJSON(norm(y ?? null));
-  // the game's wall-time section (sound playback) is put back best-effort and never compared
-  const [ga, gb] = sameWindow(body.game ?? {}, after.game ?? {}); const { wall: _w1, ...g1 } = ga; const { wall: _w2, ...g2 } = gb;
+  // the game's wall-time section (sound playback) is put back best-effort and never compared; what is drawn (`picture`, Step 29:
+  // where an eased camera stood, which frame a sprite showed) decides no rule and is checked in pixels, not here
+  const [ga, gb] = sameWindow(body.game ?? {}, after.game ?? {}); const { wall: _w1, picture: _p1, ...g1 } = ga; const { wall: _w2, picture: _p2, ...g2 } = gb;
   for (const k of new Set([...Object.keys(g1), ...Object.keys(g2)])) if (!same(g1[k], g2[k])) out.push(`game.${k}`);
   const r1 = { ...(body.runner ?? {}) }; const r2 = { ...(after.runner ?? {}) }; delete r1.input_seq; delete r2.input_seq;
   // queued inputs compared in the runner's own order (tick, seq): a hand-written checkpoint need not be sorted (review NEW-8)
@@ -256,6 +257,13 @@ export function sameWindow(a, b) {
   const [x, y] = [a?.layout?.view, b?.layout?.view];
   if (!x || !y || (x[0] === y[0] && x[1] === y[1])) return [a, b];
   const { layout: _x, ...ra } = a; const { layout: _y, ...rb } = b; void _x; void _y; return [ra, rb];
+}
+
+/** What a reader of a frame, or of a restore's answer, is told when the picture is not the checkpoint's (PRESENTATION.md §1; `reasons` of the runner's presentation). */
+export function pictureWarnings(reasons = []) {
+  if (reasons.includes('restored_not_drawn')) return ['this frame is not the picture of its tick: a checkpoint was applied, no tick has run since, and the adapter does not put the picture back. The state is the checkpoint\'s; advance one tick before looking'];
+  if (reasons.includes('restored_picture')) return ['a checkpoint was applied in this session and its adapter does not put the picture back: what eases or is baked (a camera, a fade) goes on from the restore, so this frame is not pixel evidence against a session that was never restored'];
+  return [];
 }
 
 /**

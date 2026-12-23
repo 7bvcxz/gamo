@@ -16,6 +16,7 @@ import { SID, obj, sessionPort, sessionMeta } from '../../core/sessionargs.mjs';
 import { analyzeFrames, checkBudget, contactSheet, findFfmpeg, VIDEO_CODECS, evidenceMaxBytes } from '../../core/evidence.mjs';
 import { decodePng, encodePng, fill } from '../../core/png.mjs';
 import { RUN_ID_RE } from '../../core/ids.mjs';
+import { pictureWarnings } from '../../core/snapshots.mjs';
 import { studioHome } from '../../workspace/home.mjs';
 
 const VIDEO_MAX_BYTES = 512 * 1024 * 1024;
@@ -166,7 +167,7 @@ export function register(reg) {
     const ok = c.frames.filter((f) => !f.failed);
     return withMeta({ frames: c.frames, consecutive: c.analysis.complete, ticks_consecutive: c.frames.every((f, i) => i === 0 || f.ticks_since_previous === 1),
       distinct_ticks: new Set(ok.map((f) => f.tick)).size, repeated_frames: c.frames.filter((f) => f.repeat_of_previous_tick).length, fresh_frames: ok.filter((f) => f.first_capture_of_tick).length,
-      presentation: c.presentation, analysis: c.analysis, manifest: c.manifest.path, dir: c.dir }, sessionMeta(ctx, inp.session, { run: c.run, artifacts: c.artifacts }));
+      presentation: c.presentation, analysis: c.analysis, manifest: c.manifest.path, dir: c.dir }, sessionMeta(ctx, inp.session, { run: c.run, artifacts: c.artifacts, warnings: pictureWarnings(c.presentation?.reasons) }));
   });
 
   reg.register({ ...common, id: 'capture.screenshot', version: '1.0.0', summary: 'Capture the next rendered frame (native window or Web canvas) as a hashed PNG with what it shows: tick, frame, transforms, sizes, DPR, sprites; optional redaction boxes',
@@ -186,7 +187,7 @@ export function register(reg) {
     const { path: rel, sha256 } = f;
     if (redacted.length) { const side = path.join(c.runDir, path.dirname(rel), 'redaction.json'); writeJson(side, { redacted, note: 'blacked out in the engine before the picture was written; no unredacted copy or hash exists' }); c.artifacts.push(describeArtifact(side, { runDir: c.runDir, runId: c.run, kind: 'manifest' })); }
     const { index, ...metadata } = f;
-    return withMeta({ path: rel, sha256, tick: f.tick, frame: f.frame, width_px: f.width_px, height_px: f.height_px, manifest: c.manifest.path, metadata, redacted }, sessionMeta(ctx, inp.session, { run: c.run, artifacts: c.artifacts }));
+    return withMeta({ path: rel, sha256, tick: f.tick, frame: f.frame, width_px: f.width_px, height_px: f.height_px, manifest: c.manifest.path, metadata, redacted }, sessionMeta(ctx, inp.session, { run: c.run, artifacts: c.artifacts, warnings: pictureWarnings(c.presentation?.reasons) }));
   });
 
   reg.register({ id: 'capture.contact_sheet', version: '1.0.0', capability: 'evidence', summary: 'Lay a captured frame set out 1:1 in one lossless PNG grid (no scaling, no drawn labels; the cells are listed with their frames and ticks)',

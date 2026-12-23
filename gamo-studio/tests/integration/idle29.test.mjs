@@ -11,7 +11,9 @@
 // - T-RPL-NOT-FRESH: tick 0 is a fresh start only while nothing has set the state (found by Motorio's acceptance).
 // - T-ENT-GRID-IDS: entity.list, entity.inspect and the after_id cursor agree on what an id is, for things named by their cell.
 // - T-BETWEEN-TICKS (review F3): with the clock running and keys arriving, every read is the stepped run's state at the tick it
-//   names, whichever phase the game's tick ends in, and a command is recorded where it ran: the recording plays back equal.
+//   names, whichever phase the game's tick ends in (a game with physics signals apart: OBSERVABILITY §3), and a command is recorded
+//   where it ran: the recording plays back equal. With a key on every tick, in a physics-phase game, a read is still answered within
+//   a tick or two (re-check N6): the runner holds a tick back for it. Before: 2 reads in a whole advance.
 // - T-SNAP-TWO-KEYS (review F4): two keys that hold one action are two keys after a restore: letting one go does not stop her.
 // - T-REC-ONE-TEXT: a lab recording's row hash, put together from its fields, is the hash state.hash gives and a replay's row holds.
 // - T-BATCH-GESTURE: input.batch takes gestures with their hold, in its own order.
@@ -134,6 +136,14 @@ test('T-BETWEEN-TICKS: a read on a running clock is the state between two ticks,
     let reads = 0; const torn = []; for (;;) { const h = ok(await g.invoke('state.hash', { session: s })); const t = Number(h.tick); if (t >= N) break; if (t > 0) { reads++; if (h.sha256 !== at.get(t)) torn.push(t); } await new Promise((r) => setTimeout(r, 5)); }
     await stop(s); assert.ok(reads > 60, `${phase}: ${reads} reads`); assert.deepEqual(torn, [], `${phase}: ${torn.length} of ${reads} reads held part of the next tick`);
   }
+});
+
+test('T-BETWEEN-TICKS: with a key on every tick of a physics-phase game a read is still answered at once: a tick is held back for it', async () => {
+  const s = await start({ mode: 'engine-fixed-step', fixture_env: { IDLE_FIXTURE_PHASE: 'physics', IDLE_FIXTURE_RULES: 'physics' } }); const N = 1200;
+  const keys = []; for (let t = 2; t <= N; t++) keys.push({ tick: String(t), action: 'go', kind: 'hold', hold_ticks: 1 }); for (let i = 0; i < keys.length; i += 600) ok(await g.invoke('input.batch', { session: s, inputs: keys.slice(i, i + 600) }));
+  ok(await g.invoke('time.set', { session: s, speed: '5' })); let on = true; let reads = 0; const seen = new Set(); const reader = (async () => { while (on) { seen.add(ok(await g.invoke('state.hash', { session: s })).tick); reads++; } })();
+  const a = await adv(s, 600); on = false; await reader; await stop(s);
+  assert.ok(reads > 60, `${reads} reads in 600 ticks`); assert.ok(seen.size > 60, `at ${seen.size} different ticks`); assert.deepEqual([a.clock_mismatches, a.hidden_ticks], [0, 0]);
 });
 
 test('T-BETWEEN-TICKS: commands sent to a running clock while keys arrive are recorded where they ran: the recording plays back equal', async () => {

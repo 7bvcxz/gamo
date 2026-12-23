@@ -91,7 +91,17 @@ tables (about 90 KB). Beside them it has what is in no variable or is laid out o
 where every control of the HUD is and for a window of what size. The independent review found the last two missing: a restore was called
 exact, and the same click opened the map in one run and not in the other. In a window of the same size the places are
 restored to the bit; in another the game lays them out again. Keys are restored as keys: two that hold one direction are two after a
-restore. A restore rebuilds the scene and sets all of it. It is refused while something flies into her hands (its landing
+restore.
+
+It also has what is drawn (`game.picture`), apart from the state and in no comparison: her sprite, the camera's zoom and place, the
+fog's bake, what the painted ground and the grade were last told. The re-check found the picture after a restore to be neither run's: at the
+restored tick 227,078 of 230,400 pixels were others (a black screen with a lit disc), and 29,430 for good, because the fog is baked
+again only when the fire's reach has moved by a step. Nothing in the answer said so. It was the same in Corn and older than this step
+(§2.7). In nine situations, right after a rewind and a restore, one tick on, one second on and five seconds on, no pixel is clearly
+another now, but for what is wall time: the title's cursor and the cold vignette's pulse, 61 pixels in the worst frame
+(`T-MOT-PICTURE`, `step29/picture-after-restore.txt`). The HUD paints 30 times a second, so right after a restore it may be one frame newer.
+
+A restore rebuilds the scene and sets all of it. It is refused while something flies into her hands (its landing
 is a function the game holds, at most a second and a half), while a finger is on the pad, and while a slider is dragged.
 
 The save files hold a date (`saved_at`), so two equal runs write different files. The manifest names that text
@@ -116,6 +126,14 @@ The independent review found two more, both older than this step and both every 
   was recorded before, so that recording did not play back. What reads or changes the game now has one place, between two ticks
   (OBSERVABILITY §3; `T-BETWEEN-TICKS`).
 - **A checkpoint knew which actions were held, not by which keys** (`T-SNAP-TWO-KEYS`).
+
+And its re-check one more, with one found while answering it:
+
+- **A restored session's frames were taken for the run's** (PRESENTATION §1). An adapter now says whether it puts the picture back; the
+  reference and Motorio do. Corn's does not yet, so its frames after a restore carry the reason and a warning (`T-SNAP-PICTURE`).
+- **A gate could pass a game's test that would have failed.** A `godot-script` check gave the script a number of frames, and Godot ends a
+  script at its frame limit with exit 0. The script now runs until it ends itself, and time bounds it (`T-QA-SCRIPT-END`). The fifteen
+  checks this game had all ended by themselves; no verdict changes.
 
 ## 3. The physics profile
 
@@ -147,17 +165,24 @@ Evidence: `~/Workspace/gamo-studio-artifacts/step29/`. Every run is of the commi
 ### 4.1 The same ticks at every speed
 
 The matrix (`motorio-matrix`, `adapters/motorio/timescale/`) plays the fresh route, 17,302 ticks from the title to the first cat at
-the first mining post, and compares every tick, event and, at the probes, every variable with the stepped run.
+the first mining post, and compares every tick, event and, at seven probes, every variable with the stepped run. One run of all of
+it on the clean commit `29c2784a`, load 1 to 2 (`step29/final/matrix.log`): it passes and is release-eligible.
 
 | Cell | Equal on every tick | Effective speed, every tick recorded |
 |---|---|---|
 | headless, step | the baseline | |
-| headless, 1x · 10x · 20x · max | yes | 1.0x · 10.0x · 19.4x · 19.8x |
+| headless, 1x · 10x · 20x · max | yes | 1.0x · 10.0x · 19.5x · 20.1x |
 | headless, speeds changed on the way · overloaded on one core · saved and resumed | yes | |
-| rendered, 1x · 10x · 20x | yes | 1.0x · 9.9x · 15.2x |
+| rendered, 1x · 10x · 20x | yes | 1.0x · 9.9x · 15.1x |
+| rendered at max with every tick painted | yes | 1.6x |
 | rendered 10x with slow phases captured | yes | 9.9x |
 | fault: cold taken by the wall clock | caught, at tick 2 | |
 | fault: one tick skipped at 5,000 | caught, at tick 5,000 | |
+
+The margin over the bar for 20x (19x) is thin while every tick is recorded: recording costs a third of a tick. The run before this one, on
+`ca4ebe74`, failed (`matrix-ca4ebe74-failed.log`): a checkpoint restored into another window was refused for where its controls were,
+and 20x measured 11.6x, then 18.7x when repeated. The first was fixed, the recorder made cheaper; the 11.6x did not come back and is
+not explained.
 
 The longest run is the first day (§4.2): 118,780 ticks at 20x, median 20.0x, least 19.6x.
 
@@ -165,7 +190,7 @@ The longest run is the first day (§4.2): 118,780 ticks at 20x, median 20.0x, le
 940 of them on this machine. A crowd of eight cats runs at 19.8x when asked for 20 (22.8x at max), a belt loop of 41 machines at 19.7x.
 **A factory of 43 machines with the same loop does not hold 20x: about 17x** (16 to 17.6). Its states are the stepped run's all the same, and
 the session says what it owes (`effective_speed`, `debt_ticks`). On a loaded machine 20x is less: a second process at full load on another core
-cost the recorded run a tenth. Rendered 20x (15.2x here, software GL) and the Web are not claimed at their speed.
+cost the recorded run a tenth. Rendered 20x (15.1x here, software GL) and the Web are not claimed at their speed.
 
 ### 4.2 Actual play
 
@@ -178,7 +203,9 @@ game's own planner, with keys for hands) and played back in sessions; the states
 ### 4.3 1x is still the game
 
 `plain_play.gd` plays both routes in the engine's own loop with no runner of Studio in it. The states of 1.0.45 and of 1.0.46 are the
-same at every 600th tick of both, and they are the ones the sessions reach (`step29/ab-1x/`). What this does not say: a player's frames are
+same at every 600th tick of both (29 and 198 points, every variable of the run in the hash), and at all 49 points where the sessions'
+traces hold one they are the sessions' (`step29/ab-1x/`). The first version of the tool added the scene in mid-frame, so its first tick
+had no physics step and her idle clock stood one frame behind for good; the re-check found that at every point. What this does not say: a player's frames are
 as long as their display makes them; here, as in the sessions, each is 1/60 s.
 
 ### 4.4 Situations
@@ -191,7 +218,9 @@ Each stepped and at 20x, the whole fingerprint compared (`tools/acceptance/motor
 - checkpoints with a cat in her arms and a key held, with a window open, and indoors at night: rewound in place and restored in a
   new session at 20x, the run goes on to the bit; refused while a thing is flying into her hands;
 - a recording of keys, holds and commands, played back equal at step, 10x and 20x;
-- all fifteen commands against the keys they stand for, in nineteen pairs: the same state. `interact` and `hold` are the touch pad's Z,
+- all fifteen commands against the keys they stand for, in nineteen pairs: every named field the same. Left out are digests of what the
+  keys themselves move: for `settings`, `save_slot` and `load_slot` the rest of the run, the clock and the settings' page (the keys walk through a
+  menu), for `load_gun` her body's (the age of the prompt over her head). `interact` and `hold` are the touch pad's Z,
   which acts when it is pressed; the keyboard's acts when it is let go, unless it dug: a tap by key is the command one tick later;
 - F2 pressed: the clock stops with `E_CLOCK_GUARD`.
 
@@ -229,9 +258,9 @@ eight suites, §4.7).
 | Research, box makers, smelters, collision-layer block traits | named in `AGENTS.md` | not in this game's code (the audit, §13): nothing to adopt |
 | The slot machine (gacha) | off in the shipped game (`Defs.GACHA_ENABLED`) | not offered |
 | Balance as data | the game's numbers are GDScript constants | not covered by design, as for Corn |
-| Quality gate | eight suites (`qa.run`): the game's own tests, the routes, the matrix, checkpoints, performance, the export | covered, but for old saves (acceptance part 3 has them) and the look of the sprites: two requirements no check of the gate covers |
+| Quality gate | eight suites (`qa.run`): 29 of the game's 164 test files, the routes, the matrix, checkpoints, performance, the export | covered, but for two requirements that say so: clips that animate as drawn (no clip is defined for the checks yet), and the Web build running (the gate exports it; acceptance part 12 runs it) |
 | A touch device | the game shows its pad from the start, scales differently and sorts echoes of a tap by the wall clock (750 ms) only on one; no Studio session is one | **not covered**: declared in the adapter (`wall_guarded_input`), never met in a session |
-| Presentation | everything that follows the frame delta is exact; four HUD pulses and all sound are wall time | declared (`tolerance`) |
+| Presentation | everything that follows the frame delta is exact, after a restore too; four HUD pulses and all sound are wall time | declared (`tolerance`) |
 
 ## 6. Adopting the next game of this shape
 
@@ -245,7 +274,7 @@ What the second adoption took, in the order that worked:
    writes what a presentation function writes, and who reads it).
 5. Write the projection with digests of everything that moves by itself. A run that is wrong shows in a digest first.
 6. Run one busy situation at step and at 20x. If the hashes agree, go on; if not, the first unequal field names the reason.
-7. Checkpoint, rewind, restore, in the worst moments the game has.
+7. Checkpoint, rewind, restore, in the worst moments the game has. Compare the state, a click and the pixels.
 8. A route by legal input from the first screen: that is what the matrix plays.
 
 ## 7. What the audit found in the game (not changed here)

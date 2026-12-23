@@ -43,9 +43,11 @@ Floats in checkpoint payloads travel at full precision (17 significant digits; o
 review L-1), and the adapter's float fingerprint (the raw bits of positions and velocities) refuses a
 lossy round trip.
 
-**Not in a checkpoint**: wall UI (a toast), sound playback, preferences, presentation (a restore
-derives tick-driven presentation from the tick: coin spins, tweens, shader uniforms, the notice fade;
-the HUD text is kept as it was drawn, review M-1).
+**Not in a checkpoint**: wall UI (a toast), sound playback, preferences, and what is drawn, as state: no hash and no
+comparison looks at it. An adapter puts the picture back or does not, and the answer says which (`picture`, PRESENTATION.md §1): the
+reference derives its tick-driven presentation from the tick (coin spins, tweens, shader uniforms, the notice fade; the HUD text is
+kept as it was drawn, review M-1); Motorio carries what its frame code had set (`game.picture`: her sprite, the camera's place and
+zoom, the fog's bake); Corn does neither yet, and says so.
 
 ## 3. Taking one
 
@@ -184,7 +186,9 @@ A refused file changes nothing (T-SNAP-REFUSE checks the state hash).
 - **Contact and coins**: checkpoints on the floor, sliding and in the corner continue exactly (in a new
   session and in place, T-SNAP-CONTACT); a rewind after a pickup does not pick up again (T-SNAP-PHANTOM).
 - **Presentation right after a restore**: equal to the straight run at each of 36 ticks during the
-  notice fade (T-SNAP-PRESENTATION); the HUD region of the rendered frame is pixel-identical (T-SNAP-HUD).
+  notice fade (T-SNAP-PRESENTATION); the HUD region of the rendered frame is pixel-identical (T-SNAP-HUD); the whole frame at the
+  restored tick and one on is the straight run's but for the emitter's restarted sparks, and an adapter that does not put the
+  picture back is said to in the answer and in every frame (T-SNAP-PICTURE).
 - **Not exact, stated**: particles. No engine API sets a particle system to a past simulation state;
   a restore restarts them as if emitting since the level began, and the session reports
   `presentation.exact: false` with `restored_particles` from then on.

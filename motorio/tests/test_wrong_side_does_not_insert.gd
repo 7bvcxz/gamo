@@ -20,7 +20,7 @@ func _run() -> void:
 		print("PASS test_wrong_side_does_not_insert")
 	else:
 		print("FAIL test_wrong_side_does_not_insert (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:

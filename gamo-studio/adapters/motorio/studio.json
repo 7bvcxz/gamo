@@ -55,7 +55,7 @@
     },
     "presentation_binding": {
       "level": "tolerance",
-      "metric": "pixels of four HUD pulses",
+      "metric": "pixels of four HUD pulses; right after a restore also of the HUD, which paints 30 times a second and may be one frame newer",
       "reason": "four HUD draws read the wall clock (the title cursor, the cold vignette, the snow over the screen, the warmth bar when it is low) and audio plays in wall time; every other animation, the camera easing and the effects follow the frame delta, and their random numbers follow the tick, whatever was painted before it (the entropy pin, set again after each picture)"
     },
     "snapshot": {
@@ -148,6 +148,11 @@
       "consumer": "a mouse press within 750 ms of a touch is the browser echo of it and does not put the pad away (wall_guarded_input names it)",
       "where": "scripts/TouchControls.gd:_input",
       "domain": "wall-guard"
+    },
+    {
+      "consumer": "tooling, never shipped (export-excluded): a test waits for the mixer before it quits",
+      "where": "tests/helpers/quiet_exit.gd:*",
+      "domain": "wall-operational"
     },
     {
       "consumer": "tooling, never shipped (export-excluded): a test that reads a voice",
@@ -909,6 +914,16 @@
     },
     {
       "file": "scripts/Main.gd",
+      "symbol": "_view_rect",
+      "purpose": "what the camera sees, for a picture restored into another window"
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "atmosphere",
+      "purpose": "the grade over the screen: what its shader was last given, carried with the picture of a checkpoint"
+    },
+    {
+      "file": "scripts/Main.gd",
       "symbol": "autosave_elapsed",
       "purpose": "read: seconds since the last autosave"
     },
@@ -947,7 +962,7 @@
     {
       "file": "scripts/Main.gd",
       "symbol": "camera",
-      "purpose": "its smoothing is restarted after a restore"
+      "purpose": "its zoom, its shake and where it was looking, carried with the picture of a checkpoint"
     },
     {
       "file": "scripts/Main.gd",
@@ -967,7 +982,7 @@
     {
       "file": "scripts/Main.gd",
       "symbol": "cold_fog",
-      "purpose": "whether the fog is drawn (presentation, diagnostic)"
+      "purpose": "whether the fog is drawn; its bake, its view and the torch, carried with the picture of a checkpoint"
     },
     {
       "file": "scripts/Main.gd",
@@ -1019,7 +1034,12 @@
     {
       "file": "scripts/Main.gd",
       "symbol": "get_viewport_rect",
-      "purpose": "?"
+      "purpose": "the size of the window, for the layout and the picture of a checkpoint"
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "ground_layer",
+      "purpose": "the painted ground: its night, its view and the torch, carried with the picture of a checkpoint"
     },
     {
       "file": "scripts/Main.gd",

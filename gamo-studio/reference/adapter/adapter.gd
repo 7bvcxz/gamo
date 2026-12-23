@@ -420,7 +420,7 @@ func restore(data: Dictionary, opts: Dictionary = {}) -> Dictionary:
 	if bypass.get("restore_corrupt", false):
 		bypass.erase("restore_corrupt")  # test control, once: a restore that reaches another state than the checkpoint's
 		game.coins += 1
-	return {"ok": true}
+	return {"ok": true, "picture": not bypass.get("restore_bare", false)}   # restore_presentation put back what is drawn (T-SNAP-PICTURE); restore_bare: a test control, an adapter that does not
 
 ## Seeded bypass of the coin dispatch: disconnect the coins' signal (test control only).
 func seed_bypass(rule: String, on: bool, args := {}) -> void:

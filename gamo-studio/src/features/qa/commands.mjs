@@ -311,10 +311,10 @@ const EXEC = {
     const imp = await ctx.sessions.importScratch(run, copy, { signal });
     if (signal?.aborted) return { status: 'blocked', reason: `the check's timeout passed during the import` };
     if (!imp.ok) return { status: 'blocked', reason: `the import failed: ${imp.first_error ?? `exit ${imp.exit_code}`}`, artifacts: [keep(runDir, imp.log, `${c.id}/import.log`, 'log')] };
-    const r = await ctx.sessions.runScript(run, copy, { frames: c.with.frames ?? 600, name: 'script', script: c.with.script, signal });
+    const r = await ctx.sessions.runScript(run, copy, { name: 'script', script: c.with.script, signal });
     if (signal?.aborted || r.timed_out) return { status: 'blocked', reason: 'the script ran past its timeout: a timeout is blocked, not a verdict (QA_GATES.md §4)', artifacts: [keep(runDir, r.log, `${c.id}/script.log`, 'log')] };
     return { status: r.ok ? 'passed' : 'failed', reason: r.ok ? null : `exit ${r.exit_code}${r.timed_out ? ' (timed out)' : ''}, ${r.script_errors} script error(s): ${r.first_error ?? ''}`.trim(),
-      evidence: { script: c.with.script, exit_code: r.exit_code, script_errors: r.script_errors, engine_errors: r.engine_errors, leaks: r.leaks, wall_ms: r.wall_ms, studio_run: run.id, expected: 'exit 0, no script or engine error, no leak', actual: r.first_error },
+      evidence: { script: c.with.script, exit_code: r.exit_code, script_errors: r.script_errors, engine_errors: r.engine_errors, leaks: r.leaks, wall_ms: r.wall_ms, studio_run: run.id, expected: 'the script ends itself with exit 0, no script or engine error, no leak', actual: r.first_error },
       artifacts: [keep(runDir, r.log, `${c.id}/script.log`, 'log')] };
   },
   async export(ctx, g, c, runDir, signal) {

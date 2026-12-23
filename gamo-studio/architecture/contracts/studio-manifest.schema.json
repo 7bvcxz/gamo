@@ -366,7 +366,9 @@
             "type": "string"
           },
           "purpose": {
-            "type": "string"
+            "type": "string",
+            "minLength": 4,
+            "description": "what the adapter reads or calls it for, in words (Step 29: a \"?\" had been conformed)"
           },
           "symbol": {
             "type": "string",

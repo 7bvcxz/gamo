@@ -126,7 +126,7 @@ func _init() -> void:
 			print("  ok  : %s 시트의 곡괭이질은 8프레임에 1회" % sheet[1])
 
 	print("SHEETS: %s" % ("PASS" if failures == 0 else "FAIL %d" % failures))
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 
 ## Swings in one sheet, from the top of the silhouette frame by frame.

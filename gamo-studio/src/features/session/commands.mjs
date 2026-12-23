@@ -6,6 +6,7 @@ import { StudioError } from '../../core/errors.mjs';
 import { homeRelative } from '../../core/paths.mjs';
 import { describeArtifact } from '../../core/artifacts.mjs';
 import { checkBudget, reserveObserverFrame } from '../../core/evidence.mjs';
+import { pictureWarnings } from '../../core/snapshots.mjs';
 import { withMeta } from '../../registry/registry.mjs';
 
 const SID = { type: 'string', pattern: '^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$' };
@@ -104,7 +105,8 @@ export function register(reg) {
       if (a.sha256 !== r.sha256) throw new StudioError('E_RUNTIME', 'the frame file is not what the runner wrote (hash differs)', { runner: r.sha256, file: a.sha256 });
       fs.chmodSync(file, 0o444);                                     // artifacts are read-only once described
     } finally { ticket?.release(); }
-    return withMeta({ frame: r.frame, tick: r.tick, game_clock: r.game_clock ?? null, first_capture_of_tick: inp.observer ? false : r.first_capture_of_tick, observer: !!inp.observer, width_px: r.width, height_px: r.height, path: a.path, sha256: a.sha256, presentation: r.presentation ?? null }, { session: inp.session, run: path.basename(runDir), artifacts: [a], renderer: p.get(inp.session).renderer });
+    return withMeta({ frame: r.frame, tick: r.tick, game_clock: r.game_clock ?? null, first_capture_of_tick: inp.observer ? false : r.first_capture_of_tick, observer: !!inp.observer, width_px: r.width, height_px: r.height, path: a.path, sha256: a.sha256, presentation: r.presentation ?? null },
+      { session: inp.session, run: path.basename(runDir), artifacts: [a], renderer: p.get(inp.session).renderer, ...(pictureWarnings(r.presentation?.reasons).length ? { warnings: pictureWarnings(r.presentation?.reasons) } : {}) });
   });
 
   // ADAPTER_CONTRACT §6 (T-ADP-DRIFT): a verdict on a session's clock evidence. NOT-MEASURED when the

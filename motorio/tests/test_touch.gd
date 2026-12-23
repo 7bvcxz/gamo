@@ -45,7 +45,7 @@ func _init() -> void:
 	_same_as_keyboard(main)
 
 	print("TOUCH: %s" % ("PASS" if failures == 0 else "FAIL %d" % failures))
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 ## Tapping the row picks a tool, the same tool the number key would pick.
 func _tools(main: Node2D) -> void:

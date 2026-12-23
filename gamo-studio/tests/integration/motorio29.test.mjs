@@ -5,7 +5,10 @@
 // - T-MOT-PAINT (F2): the fresh route through its first digging with every tick painted is, at every tenth tick, the unpainted run to the
 //   bit. Before: 33 of 120 probes differed (the sparks), because the picture of a dig draws from the global generator.
 // - T-MOT-HASH-FUTURE (F8): two runs with another future have another state.hash. Before: two openings, one a picture ahead, shared it.
+// - T-MOT-PICTURE (the re-check's N1): what is drawn right after a rewind and a restore, and a second later, is what the run that went
+//   on drew. Before: 227,078 of 230,400 pixels were others at the restored tick, 42,617 one tick on, and 29,430 for good (the fog's bake).
 import { tmp } from '../helpers/tmp.mjs';
+import { readPng, clearlyApart } from '../helpers/png.mjs';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path';
@@ -39,6 +42,17 @@ test('T-MOT-CKPT-VIEW: the touch pad and the settings\' sliders are in a checkpo
     const w = await inv('snapshot.restore', { project: 'motorio', name: 'view', mode: 'step', include_dirty: true, runtime: 'native-rendered', viewport: '640x360' }); assert.equal(w.exact, true); assert.deepEqual(w.window_changed.session.map(Math.round), [960, 540]); assert.notDeepEqual(w.window_changed.checkpoint, w.window_changed.session);
     const there = await all(w.session); assert.deepEqual([there.view, there.rest, there.windows], [before.view, before.rest, before.windows]); await stop(w.session);
   }
+});
+
+test('T-MOT-PICTURE: right after a rewind and a restore, and a second later, the picture is the straight run\'s', async () => {
+  const W = { runtime: 'native-rendered', viewport: '640x360' }; const shot = async (s) => { const c = await inv('capture.frame', { session: s }); return readPng(path.join(HOME, 'runs', s, c.path)); };
+  const look = async (s) => { const out = [await shot(s)]; await adv(s, 1); out.push(await shot(s)); await adv(s, 60); out.push(await shot(s)); return out; };
+  // she walks (the camera eases after her) beside a fire whose fog was baked a while ago
+  const s = await factory(W); await inv('input.batch', { session: s, inputs: [{ device: 'key', key: 'A', kind: 'hold', hold_ticks: 60, tick: String(Number(await get(s, 'tick')) + 1) }] }); await adv(s, 40);
+  await inv('snapshot.save', { session: s, name: 'pic' }); const straight = await look(s);
+  const l = await inv('snapshot.load', { session: s, name: 'pic' }); assert.deepEqual([l.exact, l.picture], [true, true]); const rewound = await look(s); await stop(s);
+  const r = await inv('snapshot.restore', { project: 'motorio', name: 'pic', mode: 'step', include_dirty: true, ...W }); assert.equal(r.picture, true); const restored = await look(r.session); await stop(r.session);
+  for (const [name, got] of Object.entries({ rewound, restored })) { const apart = got.map((p, i) => clearlyApart(straight[i], p)); assert.ok(apart.every((n) => n <= 20), `${name}: ${apart} pixels clearly apart at the restored tick, one on and 61 on`); }
 });
 
 test('T-MOT-PAINT: with every tick painted the first digging of the fresh route is the unpainted run, every variable, at every tenth tick', async () => {

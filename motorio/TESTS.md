@@ -31,6 +31,10 @@ godot --headless --path . --script res://tests/test_touch.gd
 > 출력의 `PASS`/`FAIL`과 `SCRIPT ERROR`를 함께 본다. 결과 없이 멈추면 타임아웃을 늘리지
 > 말고 `timeout -s KILL`로 로그를 파일에 받아 마지막 `SCRIPT ERROR`부터 읽는다.
 
+> **끝낼 때는 `tests/helpers/quiet_exit.gd`의 `leave(self, failures)`를 쓴다** (Main을 띄우는 새 테스트). 바람 소리가 나는 채로
+> `quit()`하면 "resources still in use at exit"가 가끔 찍히고, 엔진 오류를 세는 실행기(GAMO Studio 품질 게이트)는 통과한
+> 테스트를 실패로 센다. 게이트가 부르는 29개 중 Main을 띄우는 것은 이미 이렇게 끝난다. 나머지 파일은 아직 `quit()`이다.
+
 ---
 
 > **HUD 화면 캡처**: `DISPLAY=:99 godot --path motorio --audio-driver Dummy --script res://tools/hud_capture.gd -- --out <절대경로> [--size 1280x720] [--only a,b]`

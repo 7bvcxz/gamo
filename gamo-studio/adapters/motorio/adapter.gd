@@ -634,6 +634,76 @@ func _lay_out(layout: Dictionary, sliders: bool) -> String:
 	hud._layout()
 	return "" if _sliders_laid_out() == sliders else "the settings' sliders cannot be laid out in this window as they were in the checkpoint's"
 
+## What is drawn at a tick and no variable of the state holds (the re-check of Step 29, N1). The frame code sets it, and none has run
+## in a scene just rebuilt: at the restored tick 227,078 of 230,400 pixels were others (her sprite, the zoom, the camera's place,
+## the fog), and two of them stay: the camera eases towards her, and the fog is baked again only when the fire's reach has moved
+## by a step. None of it decides a rule, so it is apart from the state and in no hash; a checkpoint carries it so that a look at a
+## restored session is a look at the run. Not carried: the HUD paints 30 times a second, so its picture here may be one frame newer.
+const DRAWN_NODES := {
+	"Player": ["visible"],
+	"Player/Character": ["region_rect", "position", "rotation", "scale", "flip_h", "modulate"],
+	"Player/Camera2D": ["zoom", "offset"],
+	"ColdFog": ["visible"],
+	"UI/HUD": ["modulate"],
+}
+const DRAWN_VARS := {
+	"ground_layer": ["night", "sky_night", "view_rect", "torch_at", "torch_radius"],
+	"cold_fog": ["night", "view_rect", "torch_at", "torch_radius"],
+}
+const ATMOSPHERE := {"_night": "night", "_vignette": "vignette_strength"}   # what its shader was last given: it is given again only when it has moved by 0.01
+
+func _picture() -> Dictionary:
+	var out := {"nodes": {}, "vars": {}, "atmosphere": {}, "sheet": String(game.player.character.texture.resource_path), "fog_baked": float(game.cold_fog._baked_radius)}
+	for at in DRAWN_NODES:
+		var n: Node = game.get_node(NodePath(String(at)))
+		for p in DRAWN_NODES[at]:
+			out["nodes"]["%s:%s" % [at, p]] = Marshalls.raw_to_base64(var_to_bytes(n.get(p)))
+	for k in DRAWN_VARS:
+		for p in DRAWN_VARS[k]:
+			out["vars"]["%s:%s" % [k, p]] = Marshalls.raw_to_base64(var_to_bytes((game.get(k) as Object).get(p)))
+	for p in ATMOSPHERE:
+		out["atmosphere"][p] = float(game.atmosphere.get(p))
+	# where the camera was looking: its easing has no name in the engine's API, its place on the screen has
+	out["looking_at"] = Marshalls.raw_to_base64(var_to_bytes(game.camera.get_screen_center_position() - game.camera.offset))
+	return out
+
+func _draw_as(p: Dictionary, same_window: bool) -> String:
+	for k in ["nodes", "vars", "atmosphere", "sheet", "fog_baked", "looking_at"]:
+		if not p.has(k):
+			return "the checkpoint's picture has no %s" % k
+	for at in p["nodes"]:
+		var where := String(at).rsplit(":", true, 1)
+		game.get_node(NodePath(where[0])).set(where[1], bytes_to_var(Marshalls.base64_to_raw(String(p["nodes"][at]))))
+	var sheet := load(String(p["sheet"])) as Texture2D
+	if sheet == null:
+		return "this build has no picture %s" % p["sheet"]
+	game.player.character.texture = sheet
+	# the camera is taken to where it was looking, told to be there, and let go again: from here it eases as it would have
+	var camera: Camera2D = game.camera
+	var own: Vector2 = camera.position
+	camera.global_position = bytes_to_var(Marshalls.base64_to_raw(String(p["looking_at"])))
+	camera.reset_smoothing()
+	camera.force_update_scroll()
+	camera.position = own
+	for at in p["vars"]:
+		var where := String(at).rsplit(":", true, 1)
+		(game.get(where[0]) as Object).set(where[1], bytes_to_var(Marshalls.base64_to_raw(String(p["vars"][at]))))
+	if not same_window:
+		var view: Rect2 = game._view_rect()       # this window sees another piece of the world: the game's own answer
+		for layer in [game.ground_layer, game.cold_fog, game.machine_layer, game.cats_layer]:
+			layer.view_rect = view
+		game.world_layer.set_view(view)
+	for n in ATMOSPHERE:
+		if float(p["atmosphere"][n]) >= 0.0:
+			game.atmosphere.set(n, float(p["atmosphere"][n]))
+			game.atmosphere.material.set_shader_parameter(ATMOSPHERE[n], float(p["atmosphere"][n]))
+	if float(p["fog_baked"]) > 0.0:
+		game.cold_fog.rebake(float(p["fog_baked"]))
+	# the two layers whose frame code only draws: a frame of no length gives the fog's shader the torch and every cat its view
+	game.cold_fog._process(0.0)
+	game.cats_layer._process(0.0)
+	return ""
+
 func _parts() -> Dictionary:
 	return {"sim": game.sim, "main": game, "player": game.player, "hud": game.hud, "touch": game.touch, "machine_layer": game.machine_layer, "world_layer": game.world_layer,
 		"cats_layer": game.cats_layer, "fx": game.fx}
@@ -719,10 +789,11 @@ func snapshot(_opts := {}) -> Dictionary:
 	var out := _collect()
 	if not out.has("error"):
 		out["layout"] = _layout()
+		out["picture"] = _picture()
 	return out
 
 func restore(data: Dictionary, opts := {}) -> Dictionary:
-	for k in ["tick", "vars", "machines", "cats", "carried_cat", "rng", "position", "pad_up", "sliders_laid_out", "layout"]:
+	for k in ["tick", "vars", "machines", "cats", "carried_cat", "rng", "position", "pad_up", "sliders_laid_out", "layout", "picture"]:
 		if not data.has(k):
 			return {"error": "the checkpoint has no %s" % k}
 	if not bool(opts.get("rebuilt", false)):
@@ -763,16 +834,19 @@ func restore(data: Dictionary, opts := {}) -> Dictionary:
 	sim._grid_dirty = true
 	sim._occupied_count = -1
 	game.player.position = bytes_to_var(Marshalls.base64_to_raw(String(data["position"])))
-	game.camera.reset_smoothing()
 	game.touch.visible = bool(data["pad_up"])
 	var why := _lay_out(data["layout"], bool(data["sliders_laid_out"]))
+	if why != "":
+		return {"error": why}
+	var view: Vector2 = game.get_viewport_rect().size
+	why = _draw_as(data["picture"], is_equal_approx(view.x, float(data["layout"]["view"][0])) and is_equal_approx(view.y, float(data["layout"]["view"][1])))
 	if why != "":
 		return {"error": why}
 	_tick = clock()
 	_mark_log()
 	if clock() != int(data["tick"]):
 		return {"error": "restored at tick %d, not the checkpoint's %d" % [clock(), int(data["tick"])]}
-	return {"ok": true}
+	return {"ok": true, "picture": true}
 
 # ---- Commands (studio.json `commands`) ---------------------------------------------------------------------------------------
 ## `action` commands call what the keyboard, a click or the touch pad calls; where the game has only a key branch (picking a

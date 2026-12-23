@@ -8,5 +8,6 @@ export const sessionPort = (ctx) => { if (!ctx.sessions) throw new StudioError('
 export function sessionMeta(ctx, sid, extra = {}) {
   const v = sessionPort(ctx).get(sid);
   const warnings = v.conformance === 'stale' ? ['conformance: stale — the adapter was not verified on this source tree; time and state results are not evidence until `adapter.conform` passes'] : [];
-  return { session: sid, renderer: v.renderer, ...(warnings.length ? { warnings } : {}), ...extra };
+  const { warnings: more = [], ...rest } = extra; const all = [...warnings, ...more];
+  return { session: sid, renderer: v.renderer, ...(all.length ? { warnings: all } : {}), ...rest };
 }

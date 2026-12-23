@@ -38,8 +38,10 @@ async function godot(run, name, args, { timeoutMs = 600000, extraEnv = {}, allow
 const heavy = (name, fn, opts) => (opts?.heavy === false ? fn(null) : withHeavySlot(name, fn));
 export const importProject = (run, dir, opts = {}) => heavy('import', (track) => godot(run, 'import', ['--headless', '--path', dir, '--import'], { signal: opts.signal, onSpawn: opts.onSpawn ?? track }), opts);
 export const editorLoad = (run, dir) => godot(run, 'editor_load', ['--headless', '--path', dir, '--editor', '--quit']);
+// a project is run for a number of frames; a script (a test) runs until it quits itself: ended by --quit-after it exits 0 whatever it
+// was about to find (Step 29: a test that fails in its 300th frame passed a gate that gave it 120). Time bounds it (signal, timeoutMs)
 export const runHeadless = (run, dir, { frames = 120, name = 'run_headless', script = null, extraEnv = {}, signal = null } = {}) =>
-  godot(run, name, ['--headless', '--path', dir, '--quit-after', String(frames), ...(script ? ['--script', script] : [])], { extraEnv, signal });
+  godot(run, name, ['--headless', '--path', dir, ...(script ? ['--script', script] : ['--quit-after', String(frames)])], { extraEnv, signal });
 export async function exportWeb(run, dir, outDir, { preset = 'Web', release = true, heavy: h, signal = null, onSpawn = null } = {}) {
   const tpl = verifyRunTemplates(run);            // immediately before the export (review F-B1)
   if (!tpl.ok) return { step: 'export_web', ok: false, templates: tpl, first_error: tpl.reason };

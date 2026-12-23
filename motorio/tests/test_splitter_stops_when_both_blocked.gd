@@ -17,7 +17,7 @@ func _run() -> void:
 		print("PASS test_splitter_stops_when_both_blocked")
 	else:
 		print("FAIL test_splitter_stops_when_both_blocked (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:
