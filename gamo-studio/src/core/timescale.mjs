@@ -124,10 +124,10 @@ export function speedProblems({ runtime, drawHz = null, mode, speed, effective, 
   return out;
 }
 
-/** The whole-state keys of a probe body (game.*, the runner's queue, files) that no dimension declares (delta N-4). */
+/** The whole-state keys of a probe body (game.*, the runner's queue, files) that no dimension declares (delta N-4). What is compared by nothing (sound's wall time, the picture beside the state: snapshots.mjs) needs no dimension. */
 export function undeclaredKeys(dims, body) {
   const declared = Object.values(dims).flatMap((d) => d.whole ?? []);
-  const keys = [...Object.keys(body?.game ?? {}).filter((k) => k !== 'wall').map((k) => `game.${k}`), 'runner.pending_inputs', ...(body?.files ? ['files'] : [])];
+  const keys = [...Object.keys(body?.game ?? {}).filter((k) => k !== 'wall' && k !== 'picture').map((k) => `game.${k}`), 'runner.pending_inputs', ...(body?.files ? ['files'] : [])];
   return keys.filter((k) => !declared.some((w) => k === w || k.startsWith(`${w}.`) || w.startsWith(`${k}.`)));
 }
 

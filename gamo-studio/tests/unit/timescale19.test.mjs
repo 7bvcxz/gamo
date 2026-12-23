@@ -170,7 +170,7 @@ test('T-TS-DELTA (Step 19 delta N-1, N-2, N-4, R3): the speed floor holds headle
   assert.deepEqual(speedProblems({ ...seg, runtime: 'web' }), []);
   assert.match(speedProblems({ ...seg, runtime: 'native-rendered', drawHz: 0, effective: 26 }).join(' '), /faster than asked/);
   assert.deepEqual(speedProblems({ ...seg, runtime: 'native-headless', loaded: true }), [], 'a seeded load is a measured slowdown');
-  assert.deepEqual(undeclaredKeys({ a: { whole: ['game.x', 'runner.pending_inputs'] } }, { game: { x: 1, y: 2, wall: {} }, runner: {}, files: null }), ['game.y']);
+  assert.deepEqual(undeclaredKeys({ a: { whole: ['game.x', 'runner.pending_inputs'] } }, { game: { x: 1, y: 2, wall: {}, picture: {} }, runner: {}, files: null }), ['game.y'], 'what is compared by nothing (sound, the picture beside the state) needs no dimension: Motorio\'s matrix failed for its picture (Step 29)');
   assert.match(matrixVerdict({ undeclared: ['game.y'] }).why.join(' '), /game\.y belongs to no dimension/);
   const suite = { dimensions: SUITE.dimensions };
   const run = (save) => ({ recording: { ticks: [{ tick: '1', hash: 'a', fields: {} }], inputs: [], events: [], end_tick: '1', start_tick: '0' },
