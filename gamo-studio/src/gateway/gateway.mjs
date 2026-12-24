@@ -48,6 +48,9 @@ function sdkIdentity() {
   return { version: SDK_VERSION, sha256: h.digest('hex'), files };
 }
 
+/** Mutations that can end a game's hold: they may go ahead of an advance that waits for the end of one. */
+const ENDS_A_HOLD = new Set(['env.send', 'input.send', 'input.batch', 'input.gesture', 'game.command']);
+
 export class Gateway {
   constructor({ registry, home = studioHome(), repo = REPO_ROOT, heavyWaitMs = 120000, minMemMb = null, webHelloTimeoutMs = null } = {}) {
     Object.assign(this, { registry, home, repo, heavyWaitMs, minMemMb, webHelloTimeoutMs });
@@ -113,6 +116,8 @@ export class Gateway {
       request: (id, cmd, args, opts) => this.request(id, cmd, args, opts),
       exclusive: (id, fn, opts) => this.exclusive(id, fn, opts),
       taint: (id) => [...this.#session(id).taint].sort(),
+      // a restore that failed and could not be undone: what the session holds from then on is no run's (Step 30 review C1: its verdict went on saying PASS)
+      breakSession: (id, why) => { const s = this.#session(id); s.broken ??= String(why).slice(0, 400); return s.broken; }, brokenBy: (id) => this.#session(id).broken ?? null,
       addTaint: (id, items) => { const s = this.#session(id); for (const x of items ?? []) s.taint.add(String(x)); return [...s.taint].sort(); },
       isFixture: (id) => !!this.#session(id).fixture,
       checkMode: (id, mode) => this.checkMode(this.#session(id), mode),
@@ -213,7 +218,7 @@ export class Gateway {
       if (adapter?.manifest?.sdk_range && !inRange(SDK_VERSION, adapter.manifest.sdk_range)) throw new StudioError('E_VERSION', `the ${pid} adapter declares sdk_range ${adapter.manifest.sdk_range}; this Studio's SDK is ${SDK_VERSION}`, { sdk: SDK_VERSION, sdk_range: adapter.manifest.sdk_range });
       // eligibility is decided once per session, whatever mode it starts in, and every later mode change is checked
       // against it (time.set used to bypass the lint; review H-1). A declared wall-guard site is not a game rule.
-      s.efs = adapter ? efsLint(copyDir, efsOptions(adapter.manifest, project)) : null;
+      s.efs = adapter ? efsLint(copyDir, efsOptions(adapter.manifest, project, this.repo)) : null;
       this.checkMode(s, mode, adapter);
       s.mode = mode; s.adapter = adapter;
       // drift (ADAPTER_CONTRACT §6): the adapter was verified on one source tree; another tree makes every result "stale"
@@ -237,7 +242,7 @@ export class Gateway {
         s.heavyRelease = () => { try { hostLease.release(`web-${id}`); } catch {} };
         s.native = new WebSession({ id, build: s.build, mode, fixedFps, viewport, testHooks: fixture_env.GAMO_STUDIO_TEST_HOOKS === '1', attachFrame: fixture_env.GAMO_STUDIO_TEST_ATTACH_FRAME ?? null, gameCommit: s.copy.source.commit, ...(this.webHelloTimeoutMs ? { helloTimeoutMs: this.webHelloTimeoutMs } : {}) });
       } else {
-        s.native = new NativeSession({ id, run, copyDir, runtime, viewport, extraEnv: fixture_env, gameCommit: s.copy.source.commit, mode, fixedFps, adapter: adapter?.script ?? null });
+        s.native = new NativeSession({ id, run, copyDir, runtime, viewport, headlessViewport: input.viewport ?? null, extraEnv: fixture_env, gameCommit: s.copy.source.commit, mode, fixedFps, adapter: adapter?.script ?? null });
       }
       const abort = () => s.native.stop({ graceMs: 0 });
       signal.addEventListener('abort', abort, { once: true });
@@ -250,7 +255,7 @@ export class Gateway {
       s.renderer = `${probe.display_server}/${probe.rendering_driver}`;
       s.identity = buildIdentity({ copy: s.copy, engine: engineIdentity(), sdk: sdkIdentity(), adapterManifestSha256: s.adapter?.manifest_sha256 ?? null,
         launch: normaliseLaunch(s.native.launch.argv, fixture_env, { '<run>': run.dir, '<sdk>': SDK_DIR }),
-        display: { viewport: runtime === 'native-rendered' ? viewport : null, runtime },
+        display: { viewport: runtime === 'native-rendered' ? viewport : runtime === 'native-headless' ? input.viewport ?? null : null, runtime },
         runtime: { display_server: probe.display_server, rendering_driver: probe.rendering_driver, browser: runtime === 'web' ? { name: 'chromium', version: s.native.browserVersion } : null },
         pack: runtime === 'web' ? { sha256: s.build.pck_sha256, loaded_sha256: s.native.record.pck_sha256, shell: 'default (args from the page)' } : null });
       if (runtime === 'web' && s.native.record.pck_sha256 !== s.build.pck_sha256) throw new StudioError('E_RUNTIME', 'the page loaded a pack that is not the QA build', { built: s.build.pck_sha256, loaded: s.native.record.pck_sha256 });
@@ -310,15 +315,28 @@ export class Gateway {
     if (control && s.exclusive) return Promise.reject(new StudioError('E_SESSION', `session ${id} is applying a checkpoint; send ${cmd} after it answers`, { exclusive: s.exclusive }));
     if (control && expectedRevision === undefined) return s.native.request(cmd, args, { timeoutMs }).then((r) => { s.revision += 1n; return { result: r, revision: String(s.revision) }; });
     if (s.queueLength >= MAX_QUEUE) return Promise.reject(new StudioError('E_SESSION', `session ${id} has ${MAX_QUEUE} mutations queued; try again later`, { queue: s.queueLength }));
-    s.queueLength++;
+    s.queueLength++; const me = { cmd }; const line = (s.line ??= []); line.push(me);
     const run = async () => {
       try {
         if (expectedRevision !== undefined && String(s.revision) !== String(expectedRevision)) throw new StudioError('E_REVISION', `session ${id} is at revision ${s.revision}, not ${expectedRevision}`, { revision: String(s.revision), expected: String(expectedRevision) });
         const r = await s.native.request(cmd, args, { timeoutMs });
         s.revision += 1n; return { result: r, revision: String(s.revision) };
-      } finally { s.queueLength--; }
+      } finally { s.queueLength--; line.splice(line.indexOf(me), 1); }
     };
-    const p = s.chain.then(run, run); s.chain = p.catch(() => {}); return p;
+    // What is sent while the game holds can be what ends the hold: a focus given back, a tap on the pause card, a game's own command. Behind an advance that waits
+    // for exactly that it would wait for ever (Step 30's re-check: the step had not answered after 100 s). It keeps its place in the queue, and goes ahead of
+    // advances once the runner says that the game is held; of nothing else (a checkpoint's load, an input sent before it), and never while ticks run.
+    let begun = null; const once = () => (begun ??= run()); const waits = s.queueLength > 1 && ENDS_A_HOLD.has(cmd);
+    const p = s.chain.then(once, once); s.chain = p.catch(() => {}); if (!waits) return p;
+    const ahead = async () => {
+      for (let ms = 60; !begun; ms = Math.min(ms * 1.5, 500)) {
+        await new Promise((r) => setTimeout(r, ms)); if (begun || line.slice(0, line.indexOf(me)).some((e) => e.cmd !== 'clock.advance')) continue;
+        const st = await s.native.request('clock.state', {}, { timeoutMs: 5000 }).catch(() => null); if (!st && s.native?.state !== 'ready') return p;   // no answer (a scene changes): asked again
+        if (!begun && st?.held?.reasons?.some((r) => r !== 'environment')) return once();   // the frames of an env.send end by themselves, and nothing sent ends them
+      }
+      return p;
+    };
+    return Promise.race([p, ahead()]);
   }
 
   /**
@@ -334,7 +352,7 @@ export class Gateway {
     if (signal && typeof critical !== 'function') return Promise.reject(new StudioError('E_INTERNAL', 'a session transaction under a command\'s signal must pass the command\'s ctx.critical (its commit point)'));
     const s = this.#session(id);
     if (s.queueLength >= MAX_QUEUE) return Promise.reject(new StudioError('E_SESSION', `session ${id} has ${MAX_QUEUE} mutations queued; try again later`, { queue: s.queueLength }));
-    s.queueLength++;
+    s.queueLength++; const me = { cmd: 'exclusive' }; const line = (s.line ??= []); line.push(me); const left = () => { s.queueLength--; line.splice(line.indexOf(me), 1); };
     const direct = (cmd, args = {}, { mutation = false, timeoutMs = 10000 } = {}) => {
       if (!s.native || s.native.state !== 'ready') return Promise.reject(new StudioError('E_SESSION', `session ${id} is ${s.native?.state ?? s.state}`, this.view(s)));
       return s.native.request(cmd, args, { timeoutMs }).then((r) => { if (mutation) s.revision += 1n; return r; });
@@ -342,10 +360,10 @@ export class Gateway {
     // a command that ended while it waited in the queue (its timeout, a cancel) never starts its transaction: a load
     // answered E_TIMEOUT is never applied later (Step 12 delta-2 NEW-10)
     const run = async () => {
-      if (signal?.aborted) { s.queueLength--; throw new StudioError(signal.reason?.code === 'E_CANCELLED' ? 'E_CANCELLED' : 'E_TIMEOUT', `the command ended while it waited for session ${id} (an advance or another mutation ran first): nothing was applied`, { session: id, applied: false }); }
+      if (signal?.aborted) { left(); throw new StudioError(signal.reason?.code === 'E_CANCELLED' ? 'E_CANCELLED' : 'E_TIMEOUT', `the command ended while it waited for session ${id} (an advance or another mutation ran first): nothing was applied`, { session: id, applied: false }); }
       // checked and entered in the same synchronous step: no timer can fire in between
       const leave = typeof critical === 'function' ? critical(`session ${id}: a checkpoint transaction`) : null;
-      s.exclusive = 'checkpoint'; try { return await fn(direct); } finally { s.exclusive = null; s.queueLength--; leave?.(); }
+      s.exclusive = 'checkpoint'; try { return await fn(direct); } finally { s.exclusive = null; left(); leave?.(); }
     };
     const p = s.chain.then(run, run); s.chain = p.catch(() => {}); return p;
   }

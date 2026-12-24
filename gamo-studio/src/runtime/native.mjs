@@ -24,11 +24,12 @@ export class NativeSession extends EventEmitter {
    * @param {object} o.run createRun() result (private homes, logs, artifacts)
    * @param {string} o.copyDir session copy (the game's res://)
    * @param {'native-headless'|'native-rendered'} o.runtime
+   * @param {string|null} [o.headlessViewport] the window a headless session is given when one is asked for (Step 30: the engine's own is 64x64, so a portrait game was laid out square)
    * @param {object} [o.extraEnv] recorded game knobs (fixture knobs only for fixture sessions)
    */
-  constructor({ id, run, copyDir, runtime = 'native-headless', extraEnv = {}, viewport = '960x540', helloTimeoutMs = 60000, gameCommit = '', mode = 'realtime', fixedFps = null, adapter = null }) {
+  constructor({ id, run, copyDir, runtime = 'native-headless', extraEnv = {}, viewport = '960x540', headlessViewport = null, helloTimeoutMs = 60000, gameCommit = '', mode = 'realtime', fixedFps = null, adapter = null }) {
     super();
-    Object.assign(this, { id, run, copyDir, runtime, extraEnv, viewport, helloTimeoutMs, gameCommit, mode, fixedFps, adapter });
+    Object.assign(this, { id, run, copyDir, runtime, extraEnv, viewport, headlessViewport, helloTimeoutMs, gameCommit, mode, fixedFps, adapter });
     this.token = crypto.randomBytes(24).toString('hex');
     this.state = 'new'; this.pending = new Map(); this.nextId = 1; this.events = []; this.rejected = 0; this.malformed = 0; this.hello = null;
   }
@@ -48,7 +49,7 @@ export class NativeSession extends EventEmitter {
     await new Promise((ok, no) => { this.server.once('error', no); this.server.listen(0, '127.0.0.1', ok); });
     this.port = this.server.address().port;
     const env = gameEnv(this.run, { ...this.extraEnv, GAMO_STUDIO_PORT: String(this.port), GAMO_STUDIO_TOKEN: this.token, GAMO_STUDIO_SESSION: this.id, GAMO_STUDIO_GAME_COMMIT: this.gameCommit,
-      GAMO_STUDIO_MODE: this.mode, ...(this.adapter ? { GAMO_STUDIO_ADAPTER: this.adapter } : {}), ...(this.fixedFps ? { GAMO_STUDIO_FIXED_FPS: String(this.fixedFps) } : {}) });
+      GAMO_STUDIO_MODE: this.mode, ...(this.adapter ? { GAMO_STUDIO_ADAPTER: this.adapter } : {}), ...(this.runtime === 'native-headless' && this.headlessViewport ? { GAMO_STUDIO_VIEWPORT: this.headlessViewport } : {}), ...(this.fixedFps ? { GAMO_STUDIO_FIXED_FPS: String(this.fixedFps) } : {}) });
     const [cmd, args] = this.argv();
     this.launch = { argv: [cmd, ...args], env_keys: Object.keys(env).sort() };
     this.logFile = path.join(this.run.logs, `session-${this.id}.log`);

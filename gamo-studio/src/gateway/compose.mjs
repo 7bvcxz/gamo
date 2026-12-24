@@ -8,10 +8,11 @@
 // required`), and until a session runtime exists (Step 05/07) invoking one fails E_SESSION.
 import fs from 'node:fs';
 import path from 'node:path';
-import { Registry, REGISTRY_VERSION, createAjv } from '../registry/registry.mjs';
+import { Registry, REGISTRY_VERSION } from '../registry/registry.mjs';
 import { STUDIO_ROOT, REPO_ROOT } from '../core/paths.mjs';
 import { StudioError } from '../core/errors.mjs';
 import { discover } from '../workspace/discover.mjs';
+import { loadManifests, commandDefs, registrationProblem } from '../registry/manifests.mjs';
 export { studioHome } from '../workspace/home.mjs';   // front ends reach workspace facts only through the gateway (ARCHITECTURE §3.1)
 import * as meta from '../features/meta/commands.mjs';
 import * as workspace from '../features/workspace/commands.mjs';
@@ -41,21 +42,7 @@ import * as build from '../features/build/commands.mjs';
 
 export const STUDIO_CAPABILITIES = Object.freeze(['registry', 'protocol', 'doctor', 'workspace', 'runs', 'gateway', 'sessions', 'jobs', 'artifacts', 'cli', 'time', 'input', 'state', 'evidence', 'adapters', 'snapshot', 'replay', 'assets', 'animation', 'content', 'scenarios', 'timescale', 'team', 'qa', 'play', 'build']);
 const FEATURES = [meta, protocol, workspace, session, artifacts, jobs, gatewayCommands, batch, docs, time, input, state, evidence, adapters, snapshot, replay, asset, animation, content, scenario, timescale, team, qa, play, build];
-const manifestSchema = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'architecture', 'contracts', 'studio-manifest.schema.json'), 'utf8'));
-
-/** Read and validate every adapter manifest. Returns {id -> {manifest} | {error}}. */
-export function loadManifests(adaptersDir, projects) {
-  const ajv = createAjv(); const validate = ajv.compile(manifestSchema); const out = {};
-  for (const p of projects) {
-    const f = path.join(adaptersDir, p.id, 'studio.json');
-    if (!fs.existsSync(f)) continue;
-    let m; try { m = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { out[p.id] = { error: `studio.json is not JSON: ${e.message}` }; continue; }
-    if (!validate(m)) { out[p.id] = { error: `studio.json does not match the manifest contract: ${ajv.errorsText(validate.errors)}` }; continue; }
-    if (m.game !== p.id) { out[p.id] = { error: `studio.json names game ${m.game}, but it is in adapters/${p.id}` }; continue; }
-    out[p.id] = { manifest: m };
-  }
-  return out;
-}
+export { loadManifests };
 
 export function buildRegistry({ repo = REPO_ROOT, adaptersDir = path.join(STUDIO_ROOT, 'adapters') } = {}) {
   const reg = new Registry({ capabilities: STUDIO_CAPABILITIES });
@@ -83,17 +70,8 @@ export function buildRegistry({ repo = REPO_ROOT, adaptersDir = path.join(STUDIO
   for (const [game, e] of Object.entries(loadManifests(adaptersDir, projects()))) {
     if (!e.manifest) continue;
     // all or nothing: a manifest whose commands do not pass registration registers none of them
-    const defs = e.manifest.commands.map((c) => [{
-        id: `game.${game}.${c.id}`, version: e.manifest.adapter_version, capability: `game:${game}`,
-        summary: c.summary ?? `${game}: ${c.id} (${c.level})`, ...(c.ui_equivalent ? { description: `UI equivalent: ${c.ui_equivalent}` } : {}),
-        side_effect: c.side_effect, session: 'required', stateful: true, timeout_ms: c.timeout_ms ?? 30000, errors: ['E_SESSION', 'E_SCHEMA', 'E_UNSUPPORTED', 'E_RUNTIME'], ...(c.dry_run === true ? { dry_run: true } : {}),
-        ...(c.side_effect !== 'read' ? { idempotent: c.idempotent === true } : {}),
-        ...(c.side_effect === 'authoring' ? { revisioned: true, errors: ['E_SESSION', 'E_SCHEMA', 'E_UNSUPPORTED', 'E_RUNTIME', 'E_REVISION'] } : {}),
-        // closed AFTER the manifest's own keys, so a manifest cannot open its input (review H1)
-        input: { ...c.input, type: 'object', additionalProperties: false }, output: c.output ?? { type: 'object' }, examples: c.examples,
-      }, c]);
-    try { const trial = new Registry(); for (const [d] of defs) trial.register(structuredClone(d), () => {}); }
-    catch (err) { registrationErrors[game] = `a manifest command does not pass registration: ${err.message}`; continue; }
+    const defs = commandDefs(game, e.manifest);
+    const refused = registrationProblem(defs); if (refused) { registrationErrors[game] = refused; continue; }
     for (const [d, c] of defs) {
       // a game's own command (Step 27): in a session of that game, the runner asks its adapter (`command`), which calls
       // the game's handler; the answer is the adapter's

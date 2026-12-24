@@ -12,16 +12,19 @@ import { importProject, exportWeb } from './godot.mjs';
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 
 export function qaKey({ sourceTreeSha256, runnerFile, adapterFile, engine }) {
-  return sha(JSON.stringify({ source: sourceTreeSha256, runner: sha(fs.readFileSync(runnerFile)), adapter: adapterFile ? sha(fs.readFileSync(adapterFile)) : null,
+  return sha(JSON.stringify({ source: sourceTreeSha256, runner: sha(sdkFiles(runnerFile).map((f) => sha(fs.readFileSync(f))).join()), adapter: adapterFile ? sha(fs.readFileSync(adapterFile)) : null,
     engine: engine ? { version: engine.version, binary_sha256: engine.binary_sha256, templates: engine.templates } : null, preset: 'Web', format: 1 }));
 }
+
+/** The SDK's scripts: the runner and what lies beside it (Step 30: carry.gd). */
+const sdkFiles = (runnerFile) => fs.readdirSync(path.dirname(runnerFile)).filter((f) => f.endsWith('.gd')).sort().map((f) => path.join(path.dirname(runnerFile), f));
 
 /** Make the QA project next to a session copy: a copy of it with the runner and adapter under res://studio/. */
 export function makeQaProject(copyDir, qaDir, { runnerFile, adapterFile }) {
   fs.cpSync(copyDir, qaDir, { recursive: true, filter: (src) => !src.includes(`${path.sep}.godot`) });
   if (fs.existsSync(path.join(qaDir, 'studio'))) throw new Error('the game already has a res://studio/ folder (T-ADP-NAMES)');
   fs.mkdirSync(path.join(qaDir, 'studio'));
-  fs.copyFileSync(runnerFile, path.join(qaDir, 'studio', 'runner.gd'));
+  for (const f of sdkFiles(runnerFile)) fs.copyFileSync(f, path.join(qaDir, 'studio', path.basename(f)));
   if (adapterFile) fs.copyFileSync(adapterFile, path.join(qaDir, 'studio', 'adapter.gd'));
   const pj = path.join(qaDir, 'project.godot'); let text = fs.readFileSync(pj, 'utf8');
   if (!/^\[application\]$/m.test(text)) throw new Error('project.godot has no [application] section');

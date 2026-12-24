@@ -1,0 +1,1128 @@
+{
+ "format": "gamo-scenario",
+ "format_version": 1,
+ "id": "first-dolls",
+ "title": "Windup, three minutes from a fresh atelier by the mouse and Space: the first dolls, every refusal and every button once, a confirmed restart near the end (tools/route.mjs)",
+ "kind": "play",
+ "tags": [
+  "timescale",
+  "equivalence",
+  "natural",
+  "windup"
+ ],
+ "session": {
+  "runtime": "native-headless",
+  "mode": "step",
+  "viewport": "1280x720"
+ },
+ "start": {
+  "fresh": true
+ },
+ "preconditions": [
+  {
+   "path": "tick",
+   "op": "==",
+   "value": 0
+  }
+ ],
+ "fixtures": [],
+ "inputs": [
+  {
+   "tick": 30,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 54,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 78,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 102,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 126,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 150,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 174,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 198,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 222,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 246,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 270,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 294,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 318,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 342,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 366,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 390,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 410,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 420
+  },
+  {
+   "tick": 900,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 300
+  },
+  {
+   "tick": 1000,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 90
+  },
+  {
+   "tick": 1300,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 2
+  },
+  {
+   "tick": 1305,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 2
+  },
+  {
+   "tick": 1310,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 2
+  },
+  {
+   "tick": 1315,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 2
+  },
+  {
+   "tick": 1320,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 2
+  },
+  {
+   "tick": 1325,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 2
+  },
+  {
+   "tick": 1330,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 2
+  },
+  {
+   "tick": 1335,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 2
+  },
+  {
+   "tick": 1340,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 2
+  },
+  {
+   "tick": 1345,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 2
+  },
+  {
+   "tick": 1350,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 2
+  },
+  {
+   "tick": 1355,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 2
+  },
+  {
+   "tick": 1400,
+   "gesture": {
+    "device": "mouse",
+    "x": 430,
+    "y": 610
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 1440,
+   "gesture": {
+    "device": "mouse",
+    "x": 490,
+    "y": 275
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 1480,
+   "gesture": {
+    "device": "mouse",
+    "x": 900,
+    "y": 120
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 1500,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 900
+  },
+  {
+   "tick": 2420,
+   "gesture": {
+    "device": "mouse",
+    "x": 40,
+    "y": 40
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 2450,
+   "gesture": {
+    "device": "mouse",
+    "x": 40,
+    "y": 40
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 2480,
+   "gesture": {
+    "device": "mouse",
+    "x": 40,
+    "y": 40
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 2510,
+   "gesture": {
+    "device": "mouse",
+    "x": 92,
+    "y": 40
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 2540,
+   "gesture": {
+    "device": "mouse",
+    "x": 92,
+    "y": 40
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 2600,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 700
+  },
+  {
+   "tick": 3400,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 3430,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 3460,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 3490,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 3520,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 3550,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 3580,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 3610,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 3640,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 3670,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 3700,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 3730,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 3760,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 3790,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 3820,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 3850,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 3880,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 3910,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 3940,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 3970,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 4000,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 4030,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 4060,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 4090,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 4120,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 4150,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 4180,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 4210,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 4240,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 4270,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 4300,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 4330,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 4360,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 4390,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 4420,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 4450,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 4480,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 4510,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 4540,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 4570,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 4620,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 700
+  },
+  {
+   "tick": 6900,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 900
+  },
+  {
+   "tick": 7850,
+   "gesture": {
+    "device": "mouse",
+    "x": 1240,
+    "y": 40
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 8100,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 500
+  },
+  {
+   "tick": 8700,
+   "gesture": {
+    "device": "mouse",
+    "x": 1240,
+    "y": 40
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 8760,
+   "gesture": {
+    "device": "mouse",
+    "x": 1240,
+    "y": 40
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 8800,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 8826,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 8852,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 8878,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 8904,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 8930,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 8956,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 8982,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 9008,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 9034,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 9060,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 9086,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 9112,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 9138,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 9164,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 9190,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 3
+  },
+  {
+   "tick": 9220,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 380
+   },
+   "kind": "hold",
+   "hold_ticks": 1200
+  }
+ ],
+ "assertions": [
+  {
+   "at": "end",
+   "path": "run.session",
+   "op": "==",
+   "value": 2
+  },
+  {
+   "at": "end",
+   "path": "run.presses",
+   "op": "==",
+   "value": 17
+  },
+  {
+   "at": "end",
+   "path": "dolls.awake",
+   "op": "==",
+   "value": 1
+  },
+  {
+   "at": "end",
+   "path": "key.turns",
+   "op": "==",
+   "value": 115
+  },
+  {
+   "at": "end",
+   "path": "view.volume",
+   "op": "==",
+   "value": 0
+  },
+  {
+   "at": "end",
+   "path": "view.reduced_motion",
+   "op": "==",
+   "value": false
+  },
+  {
+   "at": "end",
+   "path": "view.restart_armed",
+   "op": "==",
+   "value": 0
+  },
+  {
+   "event": "doll_awake",
+   "count": 5
+  },
+  {
+   "event": "poke",
+   "count": 3
+  },
+  {
+   "event": "setting",
+   "count": 5
+  },
+  {
+   "event": "restart",
+   "count": 1
+  }
+ ],
+ "end": {
+  "max_ticks": 10800,
+  "until": {
+   "path": "tick",
+   "op": ">=",
+   "value": 10800
+  },
+  "stall_ms": 60000,
+  "wall_deadline_ms": 1200000
+ },
+ "artifacts": {
+  "replay": "on_failure",
+  "checkpoint_on_failure": true,
+  "screenshot_on_failure": false
+ }
+}

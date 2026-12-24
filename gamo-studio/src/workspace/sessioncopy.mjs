@@ -11,7 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { readProject } from './godotproject.mjs';
+import { readProject, readIni } from './godotproject.mjs';
 import { canonicalJSON } from '../core/canonical.mjs';
 
 const git = (repo, args, opts = {}) => execFileSync('git', ['-C', repo, ...args], { maxBuffer: 1 << 30, ...opts });
@@ -27,6 +27,12 @@ export function excludePredicate(filter) {
   const pats = String(filter || '').split(',').map((p) => p.trim()).filter(Boolean);
   const res = pats.map((p) => new RegExp('^' + p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.') + '$', 'is'));
   return (rel) => res.some((re) => re.test(rel));
+}
+
+/** The HTML page a preset exports with (`html/custom_html_shell`), as a path in the game; null for the engine's own. */
+function pageOf(dir, preset) {
+  const ini = readIni(path.join(dir, 'export_presets.cfg')) ?? {}; const at = Object.keys(ini).find((k) => /^preset\.\d+$/.test(k) && ini[k].name === preset);
+  return (at && ini[`${at}.options`]?.['html/custom_html_shell'] || '').replace(/^res:\/\//, '') || null;
 }
 
 function walk(root, rel = '', out = { files: [], links: [] }) {
@@ -125,7 +131,10 @@ function copyInto({ repo, gamePath, rev, dest, stage, includeDirty, importCache,
   const excluded = excludePredicate(p.exclude_filter);
   const { files, links } = walk(dest);
   // keepExcluded (Step 21, a game's own unit tests): the source as the developer has it, not as the export ships it
-  const removed = keepExcluded ? [] : files.filter((r) => excluded(r));
+  // the page a preset names is no part of the pack, and the export reads it from the project all the same: without it a game with a
+  // page of its own has no Web build (Step 30: Momonium's web/shell.html, under a filter that leaves web/* out)
+  const page = pageOf(dest, p.name);
+  const removed = keepExcluded ? [] : files.filter((r) => excluded(r) && r !== page);
   for (const r of removed) fs.rmSync(path.join(dest, r));
   for (const l of links) fs.rmSync(path.join(dest, l));          // listed below, never followed
   // a data variant (Step 22, balance simulation): JSON-pointer changes to the copy's data files, applied before the tree

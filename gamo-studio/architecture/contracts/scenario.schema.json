@@ -153,7 +153,8 @@
               "tap",
               "hold",
               "press",
-              "release"
+              "release",
+              "drag"
             ]
           },
           "hold_ticks": {
@@ -183,6 +184,29 @@
               },
               "y": {
                 "type": "number"
+              },
+              "to": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "x",
+                  "y"
+                ],
+                "properties": {
+                  "x": {
+                    "type": "number"
+                  },
+                  "y": {
+                    "type": "number"
+                  }
+                },
+                "description": "drag: where it goes, in a straight line over hold_ticks (Step 30)"
+              },
+              "index": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9,
+                "description": "touch: which finger (Step 30)"
               }
             }
           }

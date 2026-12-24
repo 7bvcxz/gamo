@@ -1,0 +1,558 @@
+{
+ "format": "gamo-scenario",
+ "format_version": 1,
+ "id": "first-minutes",
+ "title": "Momonium, a new player's first three minutes by touch from the fresh island: the first harvests by hand, the first Momo hired and given a tile, the four panels, a pan (played by tools/play_route.mjs)",
+ "kind": "play",
+ "tags": [
+  "timescale",
+  "equivalence",
+  "natural",
+  "momonium"
+ ],
+ "session": {
+  "runtime": "native-headless",
+  "mode": "step",
+  "viewport": "720x1280"
+ },
+ "start": {
+  "fresh": true
+ },
+ "preconditions": [
+  {
+   "path": "tick",
+   "op": "==",
+   "value": 0
+  }
+ ],
+ "fixtures": [],
+ "inputs": [
+  {
+   "tick": 41,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 675,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 1309,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 1943,
+   "gesture": {
+    "device": "touch",
+    "x": 670,
+    "y": 717
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 1973,
+   "gesture": {
+    "device": "touch",
+    "x": 539,
+    "y": 747
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 2003,
+   "gesture": {
+    "device": "touch",
+    "x": 454,
+    "y": 775
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 2025,
+   "gesture": {
+    "device": "touch",
+    "x": 360,
+    "y": 628
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 2035,
+   "gesture": {
+    "device": "touch",
+    "x": 444,
+    "y": 770
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 2057,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 2091,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 2125,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 4031,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 4065,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 4099,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 4133,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 4167,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 4201,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 4883,
+   "gesture": {
+    "device": "touch",
+    "x": 670,
+    "y": 388
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 4933,
+   "gesture": {
+    "device": "touch",
+    "x": 562,
+    "y": 216
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 4943,
+   "gesture": {
+    "device": "touch",
+    "x": 670,
+    "y": 236
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 4993,
+   "gesture": {
+    "device": "touch",
+    "x": 588,
+    "y": 216
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 5003,
+   "gesture": {
+    "device": "touch",
+    "x": 670,
+    "y": 312
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 5053,
+   "gesture": {
+    "device": "touch",
+    "x": 562,
+    "y": 216
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 5063,
+   "gesture": {
+    "device": "touch",
+    "x": 50,
+    "y": 1230
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 5113,
+   "gesture": {
+    "device": "touch",
+    "x": 562,
+    "y": 216
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 5123,
+   "gesture": {
+    "device": "touch",
+    "x": 560,
+    "y": 900,
+    "to": {
+     "x": 420,
+     "y": 760
+    }
+   },
+   "kind": "drag",
+   "hold_ticks": 24
+  },
+  {
+   "tick": 5153,
+   "gesture": {
+    "device": "touch",
+    "x": 420,
+    "y": 760,
+    "to": {
+     "x": 560,
+     "y": 900
+    }
+   },
+   "kind": "drag",
+   "hold_ticks": 24
+  },
+  {
+   "tick": 6095,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 6129,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 6163,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 6197,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 6231,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 6265,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 8171,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 8205,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 8239,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 8273,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 8307,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 8341,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 10151,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 10185,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 10219,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 10253,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 10287,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 10321,
+   "gesture": {
+    "device": "touch",
+    "x": 359,
+    "y": 602
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  }
+ ],
+ "assertions": [
+  {
+   "at": "end",
+   "path": "island.day",
+   "op": "==",
+   "value": 7
+  },
+  {
+   "at": "end",
+   "path": "economy.money",
+   "op": "==",
+   "value": 25
+  },
+  {
+   "at": "end",
+   "path": "population.momos",
+   "op": "==",
+   "value": 1
+  },
+  {
+   "at": "end",
+   "path": "population.buildings",
+   "op": "==",
+   "value": 1
+  },
+  {
+   "at": "end",
+   "path": "view.tutorial",
+   "op": "==",
+   "value": "later"
+  },
+  {
+   "at": "end",
+   "path": "hands.selected",
+   "op": "==",
+   "value": "building"
+  },
+  {
+   "event": "sold",
+   "count": 5
+  },
+  {
+   "event": "momo_hired",
+   "count": 1
+  },
+  {
+   "event": "task_completed",
+   "count": 15
+  },
+  {
+   "event": "day_started",
+   "count": 6
+  }
+ ],
+ "end": {
+  "max_ticks": 10800,
+  "until": {
+   "path": "tick",
+   "op": ">=",
+   "value": 10800
+  },
+  "stall_ms": 60000,
+  "wall_deadline_ms": 1200000
+ },
+ "artifacts": {
+  "replay": "on_failure",
+  "checkpoint_on_failure": true,
+  "screenshot_on_failure": false
+ }
+}

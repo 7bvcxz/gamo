@@ -1,0 +1,329 @@
+{
+  "format": "gamo-timescale-suite",
+  "format_version": 1,
+  "id": "popcorn-matrix",
+  "title": "Popcorn & Glory time-equivalence matrix (Step 30): a shift of two and a half minutes, stepped, at 1x, 2x, 4x and max, headless and rendered, with speed changes, a pause, overload and save and resume",
+  "route": {
+    "scenario": "factory-shift"
+  },
+  "probes": [
+    600,
+    1800,
+    3000,
+    4500,
+    6000,
+    7500
+  ],
+  "dimensions": {
+    "clock": {
+      "paths": [
+        "tick"
+      ],
+      "whole": [
+        "game.tick"
+      ],
+      "note": "the frame deltas its purchase button keeps for its own shine, in sixtieths: on every screen, never started again"
+    },
+    "rules": {
+      "paths": [
+        "run",
+        "kettle",
+        "shop"
+      ],
+      "events": [
+        "heat_start",
+        "outcome",
+        "pop",
+        "sale",
+        "earn",
+        "buy",
+        "upgrade"
+      ],
+      "note": "the money, the kettle, the queue, the shelf and the machines: the rules, every tick"
+    },
+    "hands": {
+      "paths": [
+        "view"
+      ],
+      "events": [
+        "input",
+        "release",
+        "refused"
+      ],
+      "note": "what is pressed, what is open and what is offered: what a tap does"
+    },
+    "session": {
+      "paths": [
+        "app",
+        "rest"
+      ],
+      "events": [
+        "milestone"
+      ],
+      "note": "the screen, the sound and the motion, and every other variable of the rules by digest"
+    },
+    "whole": {
+      "whole": [
+        "game.vars",
+        "game.objects",
+        "game.given",
+        "game.shared",
+        "game.props",
+        "game.tree",
+        "game.timers",
+        "game.looking_at",
+        "game.experiment",
+        "game.button_t",
+        "game.sound"
+      ],
+      "note": "every variable of the app, the run, its clock and log, the six generators, and what of the open screen decides a tap, to the bit, at the probes"
+    },
+    "ordering": {
+      "events": [
+        "input",
+        "release",
+        "refused",
+        "heat_start",
+        "crescendo",
+        "outcome",
+        "pop",
+        "lot_popped",
+        "lot_lifted",
+        "lot_binned",
+        "pack_started",
+        "pack_shelved",
+        "customer_arrived",
+        "serve_started",
+        "sale",
+        "earn",
+        "buy",
+        "upgrade",
+        "station_upgrade",
+        "milestone",
+        "burst"
+      ],
+      "whole": [
+        "runner.pending_inputs",
+        "files"
+      ],
+      "note": "every event in order with its data, the inputs still to come, the files written"
+    }
+  },
+  "baseline": {
+    "runtime": "native-headless",
+    "mode": "step",
+    "viewport": "720x1280"
+  },
+  "cells": [
+    {
+      "id": "h-step",
+      "why": "the baseline again: a repetition",
+      "runtime": "native-headless",
+      "mode": "step",
+      "viewport": "720x1280"
+    },
+    {
+      "id": "h-1x",
+      "why": "real time",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "1",
+      "viewport": "720x1280"
+    },
+    {
+      "id": "h-2x",
+      "why": "twice real time",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "2",
+      "viewport": "720x1280"
+    },
+    {
+      "id": "h-4x",
+      "why": "four times real time",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "4",
+      "viewport": "720x1280"
+    },
+    {
+      "id": "h-max",
+      "why": "as fast as the engine runs while every tick is recorded",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "max",
+      "viewport": "720x1280"
+    },
+    {
+      "id": "h-transitions",
+      "why": "speeds changed on the way: 4x, 2x, a live switch and a pause of a second and a half, 1x, 4x, stepped to the end",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "4",
+      "program": [
+        {
+          "at": 900,
+          "speed": "2"
+        },
+        {
+          "at": 2250,
+          "speed": "1",
+          "run_ms": 200,
+          "pause_ms": 1500,
+          "live_speed": "2"
+        },
+        {
+          "at": 3600,
+          "speed": "1"
+        },
+        {
+          "at": 4050,
+          "speed": "4"
+        },
+        {
+          "at": 8100,
+          "mode": "step"
+        }
+      ],
+      "viewport": "720x1280"
+    },
+    {
+      "id": "h-overload",
+      "why": "lag at 4x: 25 ms a tick for 120 ticks: slower, nothing dropped",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "4",
+      "program": [
+        {
+          "at": 4500,
+          "load_ms": 25
+        },
+        {
+          "at": 4620,
+          "load_ms": 0
+        }
+      ],
+      "viewport": "720x1280"
+    },
+    {
+      "id": "h-save-resume",
+      "why": "a checkpoint at 4x, gone on with in a new rendered session at 2x",
+      "runtime": "native-headless",
+      "mode": "engine-fixed-step",
+      "speed": "4",
+      "program": [
+        {
+          "at": 5400,
+          "save_resume": {
+            "runtime": "native-rendered",
+            "mode": "engine-fixed-step",
+            "speed": "2",
+            "viewport": "720x1280"
+          }
+        }
+      ],
+      "viewport": "720x1280"
+    },
+    {
+      "id": "r-1x",
+      "why": "rendered, real time",
+      "runtime": "native-rendered",
+      "mode": "engine-fixed-step",
+      "speed": "1",
+      "draw_hz": 20,
+      "viewport": "720x1280"
+    },
+    {
+      "id": "r-4x",
+      "why": "rendered at 4x, drawing ten frames a second",
+      "runtime": "native-rendered",
+      "mode": "engine-fixed-step",
+      "speed": "4",
+      "draw_hz": 10,
+      "viewport": "720x1280"
+    },
+    {
+      "id": "r-every",
+      "why": "rendered with every tick painted: what a picture does must reach no later tick",
+      "runtime": "native-rendered",
+      "mode": "engine-fixed-step",
+      "speed": "max",
+      "draw_hz": 0,
+      "viewport": "720x1280"
+    }
+  ],
+  "faults": [
+    {
+      "id": "hitch-rule",
+      "control": "wall_hitch",
+      "cells": [
+        "h-1x",
+        "h-4x"
+      ],
+      "dimension": "rules",
+      "why": "the app's own hitch rule left on: a frame more than 0.05 s of wall time apart counts the wall clock instead of its delta"
+    },
+    {
+      "id": "skipped-tick",
+      "control": "skip_tick",
+      "tick": 2700,
+      "against": "baseline",
+      "cells": [
+        "h-4x"
+      ],
+      "dimension": "clock",
+      "why": "a tick the scheduler counts and the game does not run must never pass as equal"
+    }
+  ],
+  "release": [
+    {
+      "capability": "exact equivalence on native headless: step, 1x, 2x, 4x, max, speed changes, a pause, overload, save and resume",
+      "cells": [
+        "h-step",
+        "h-1x",
+        "h-2x",
+        "h-4x",
+        "h-max",
+        "h-transitions",
+        "h-overload",
+        "h-save-resume"
+      ],
+      "advertised": true
+    },
+    {
+      "capability": "2x on native headless at its speed",
+      "cells": [
+        "h-2x"
+      ],
+      "advertised": true,
+      "min_effective": 1.9
+    },
+    {
+      "capability": "4x on native headless at its speed",
+      "cells": [
+        "h-4x"
+      ],
+      "advertised": false,
+      "min_effective": 3.8,
+      "limitation": "the game's own view does its work in every frame, painted or not: about 4.7 ms a tick on this route, 3.3x reached"
+    },
+    {
+      "capability": "rendered runs equal at 1x and 4x, and with every tick painted",
+      "cells": [
+        "r-1x",
+        "r-4x",
+        "r-every"
+      ],
+      "advertised": true
+    },
+    {
+      "capability": "rendered 4x at its speed",
+      "cells": [
+        "r-4x"
+      ],
+      "advertised": false,
+      "min_effective": 3.8,
+      "limitation": "bound by the host renderer (software GL on this machine) and the draw rate"
+    }
+  ]
+}

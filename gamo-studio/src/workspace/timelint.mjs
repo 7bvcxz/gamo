@@ -82,7 +82,7 @@ function stringsByLine(lines) {
 const TIME_OPERAND = /[=(*+\-/,]\s*TIME\b|\bTIME\s*[*+\-/);,]/;
 
 /** Test and tool scripts are counted apart from the game's own code in an audit. */
-export const scopeOf = (f) => (/^(tests?|tools|addons|experiments?)\//.test(f) ? 'tooling' : 'game');
+export const scopeOf = (f) => (/^(tests?|tools|addons)\//.test(f)   /* not experiments/: a nested project has its own project.godot and is not in this scan; the Fun Lab ships a folder of that name (Step 30) */ ? 'tooling' : 'game');
 
 /** Every time-relevant site of a project: [{rule, where, line, text, need, allowed, why}]. */
 export function timeSites(dir) {

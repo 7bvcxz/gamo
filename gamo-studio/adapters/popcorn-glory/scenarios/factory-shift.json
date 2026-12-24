@@ -1,0 +1,1846 @@
+{
+ "format": "gamo-scenario",
+ "format_version": 1,
+ "id": "factory-shift",
+ "title": "Popcorn & Glory, two and a half minutes at the kettle of the factory by touch and Space from the chooser: thirteen batches, the first purchases (played by tools/play_route.mjs)",
+ "kind": "play",
+ "tags": [
+  "timescale",
+  "equivalence",
+  "natural",
+  "popcorn-glory"
+ ],
+ "session": {
+  "runtime": "native-headless",
+  "mode": "step",
+  "viewport": "720x1280"
+ },
+ "start": {
+  "fresh": true
+ },
+ "preconditions": [
+  {
+   "path": "tick",
+   "op": "==",
+   "value": 0
+  }
+ ],
+ "fixtures": [],
+ "inputs": [
+  {
+   "tick": 21,
+   "gesture": {
+    "device": "touch",
+    "x": 360,
+    "y": 192
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 59,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 98
+  },
+  {
+   "tick": 185,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 102
+  },
+  {
+   "tick": 315,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 94
+  },
+  {
+   "tick": 413,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 421,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 429,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 437,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 445,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 98
+  },
+  {
+   "tick": 571,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 106
+  },
+  {
+   "tick": 703,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 98
+  },
+  {
+   "tick": 805,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 813,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 821,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 829,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 837,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 92
+  },
+  {
+   "tick": 957,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 99
+  },
+  {
+   "tick": 1084,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 98
+  },
+  {
+   "tick": 1186,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 1194,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 1202,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 1210,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 1218,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 30
+  },
+  {
+   "tick": 1256,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 94
+  },
+  {
+   "tick": 1354,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 98
+  },
+  {
+   "tick": 1456,
+   "gesture": {
+    "device": "touch",
+    "x": 360,
+    "y": 1149
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 1464,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 1472,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 1480,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 1488,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 1496,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 107
+  },
+  {
+   "tick": 1631,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 99
+  },
+  {
+   "tick": 1734,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 162
+  },
+  {
+   "tick": 1904,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 1912,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 1920,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 1928,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 1936,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 101
+  },
+  {
+   "tick": 2041,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 99
+  },
+  {
+   "tick": 2144,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 103
+  },
+  {
+   "tick": 2251,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 2259,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 2267,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 2275,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 2283,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 95
+  },
+  {
+   "tick": 2406,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 99
+  },
+  {
+   "tick": 2513,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 107
+  },
+  {
+   "tick": 2624,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 2632,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 2640,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 2648,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 2656,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 99
+  },
+  {
+   "tick": 2759,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 94
+  },
+  {
+   "tick": 2857,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 101
+  },
+  {
+   "tick": 2962,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 2970,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 2978,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 2986,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 2994,
+   "gesture": {
+    "device": "touch",
+    "x": 562,
+    "y": 70
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 3002,
+   "gesture": {
+    "device": "touch",
+    "x": 470,
+    "y": 70
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 3010,
+   "gesture": {
+    "device": "touch",
+    "x": 662,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 3078,
+   "gesture": {
+    "device": "touch",
+    "x": 662,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 3086,
+   "gesture": {
+    "device": "touch",
+    "x": 470,
+    "y": 70
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 3094,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 99
+  },
+  {
+   "tick": 3219,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 103
+  },
+  {
+   "tick": 3326,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 95
+  },
+  {
+   "tick": 3425,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 3433,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 3441,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 3449,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 3457,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 99
+  },
+  {
+   "tick": 3560,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 107
+  },
+  {
+   "tick": 3671,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 99
+  },
+  {
+   "tick": 3778,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 3786,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 3794,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 3802,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 3810,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 94
+  },
+  {
+   "tick": 3908,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 101
+  },
+  {
+   "tick": 4013,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 99
+  },
+  {
+   "tick": 4116,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 4124,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 4132,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 4140,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 4148,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 103
+  },
+  {
+   "tick": 4255,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 95
+  },
+  {
+   "tick": 4358,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 99
+  },
+  {
+   "tick": 4461,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 4469,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 4477,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 4485,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 4493,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 107
+  },
+  {
+   "tick": 4604,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 99
+  },
+  {
+   "tick": 4707,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 94
+  },
+  {
+   "tick": 4805,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 4813,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 4821,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 4829,
+   "gesture": {
+    "device": "touch",
+    "x": 360,
+    "y": 1149
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 4837,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 4845,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 101
+  },
+  {
+   "tick": 4954,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 99
+  },
+  {
+   "tick": 5057,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 103
+  },
+  {
+   "tick": 5164,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 5172,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 5180,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 5188,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 5196,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 95
+  },
+  {
+   "tick": 5295,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 99
+  },
+  {
+   "tick": 5398,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 107
+  },
+  {
+   "tick": 5513,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 5521,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 5529,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 5537,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 5545,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 99
+  },
+  {
+   "tick": 5648,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 94
+  },
+  {
+   "tick": 5746,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 101
+  },
+  {
+   "tick": 5851,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 5859,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 5867,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 5875,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 5883,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 99
+  },
+  {
+   "tick": 5986,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 103
+  },
+  {
+   "tick": 6097,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 95
+  },
+  {
+   "tick": 6196,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 6204,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 6212,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 6220,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 6228,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 99
+  },
+  {
+   "tick": 6331,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 107
+  },
+  {
+   "tick": 6442,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 99
+  },
+  {
+   "tick": 6545,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 6553,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 6561,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 6569,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 6577,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 94
+  },
+  {
+   "tick": 6679,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 101
+  },
+  {
+   "tick": 6784,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 99
+  },
+  {
+   "tick": 6887,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 6895,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 6903,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 6911,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 6919,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 103
+  },
+  {
+   "tick": 7026,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 95
+  },
+  {
+   "tick": 7125,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 99
+  },
+  {
+   "tick": 7232,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 7240,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 7248,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 7256,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 7264,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 107
+  },
+  {
+   "tick": 7375,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 99
+  },
+  {
+   "tick": 7478,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 94
+  },
+  {
+   "tick": 7576,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 7584,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 7592,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 7600,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 7608,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 101
+  },
+  {
+   "tick": 7713,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 99
+  },
+  {
+   "tick": 7820,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 103
+  },
+  {
+   "tick": 7927,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 7935,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 7943,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 7951,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 7959,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 95
+  },
+  {
+   "tick": 8058,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 99
+  },
+  {
+   "tick": 8185,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 107
+  },
+  {
+   "tick": 8296,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 8304,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 8312,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 8320,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 8328,
+   "gesture": {
+    "device": "key",
+    "key": "Space"
+   },
+   "kind": "hold",
+   "hold_ticks": 99
+  },
+  {
+   "tick": 8435,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 94
+  },
+  {
+   "tick": 8533,
+   "gesture": {
+    "device": "touch",
+    "x": 312,
+    "y": 820
+   },
+   "kind": "hold",
+   "hold_ticks": 101
+  },
+  {
+   "tick": 8638,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 8646,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 406
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 8654,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  },
+  {
+   "tick": 8662,
+   "gesture": {
+    "device": "touch",
+    "x": 58,
+    "y": 176
+   },
+   "kind": "hold",
+   "hold_ticks": 4
+  }
+ ],
+ "assertions": [
+  {
+   "at": "end",
+   "path": "app.experiment",
+   "op": "==",
+   "value": "factory"
+  },
+  {
+   "at": "end",
+   "path": "run.money",
+   "op": "==",
+   "value": 60
+  },
+  {
+   "at": "end",
+   "path": "run.level",
+   "op": "==",
+   "value": 1
+  },
+  {
+   "at": "end",
+   "path": "run.presses",
+   "op": "==",
+   "value": 13
+  },
+  {
+   "at": "end",
+   "path": "run.ms",
+   "op": "==",
+   "value": 149600
+  },
+  {
+   "at": "end",
+   "path": "shop.sign",
+   "op": "==",
+   "value": 1
+  },
+  {
+   "event": "outcome",
+   "count": 13
+  },
+  {
+   "event": "sale",
+   "count": 13
+  },
+  {
+   "event": "buy",
+   "count": 2
+  },
+  {
+   "event": "refused",
+   "count": 118
+  }
+ ],
+ "end": {
+  "max_ticks": 9000,
+  "until": {
+   "path": "tick",
+   "op": ">=",
+   "value": 9000
+  },
+  "stall_ms": 60000,
+  "wall_deadline_ms": 1200000
+ },
+ "artifacts": {
+  "replay": "on_failure",
+  "checkpoint_on_failure": true,
+  "screenshot_on_failure": false
+ }
+}

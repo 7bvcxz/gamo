@@ -75,6 +75,13 @@ different seed shows as a divergence at the first draw.
   Positions are the game's **canvas** coordinates, the ones `entity.inspect` answers; the runner maps
   them through the window's stretch transform (a 640×360 game in a 960×540 window), which the first
   version did not, so its clicks missed the button.
+- **A drag** (Step 30, `kind: "drag"` with `to`): a press, a move at every tick in a straight line and at an even pace, and a release
+  where it was going, over `hold_ticks` (12 when none are given). A second finger is `index` 1. No hand presses a finger, a pointer or a
+  key that is already down: two of Step 30's routes did, and the engine merges the moves of one finger in a frame, so the game's own
+  loop and a session disagreed. T-ROUTE-HANDS checks every committed route; T-DRAG-MOVES a swipe and its recording.
+- **The window** (Step 30): a headless session has the window it names (`viewport`; without one, the engine's own 64 by 64), and a
+  replay is played in the window it was recorded in unless another is asked for. A game that lays itself out by its window differed from
+  its first tick otherwise.
 - **Environment** (`env.send`): focus, with a duration in frames.
 - Durations are **ticks**. A wall duration (`hold_ms`) is converted once at the session's rate and
   recorded as ticks (500 ms = 30 ticks at 60 Hz), so a replay is the same at every speed.

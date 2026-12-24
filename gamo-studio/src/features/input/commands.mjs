@@ -4,7 +4,7 @@
 import { withMeta } from '../../registry/registry.mjs';
 import { StudioError } from '../../core/errors.mjs';
 import { SID, TICK, obj, sessionPort, sessionMeta } from '../../core/sessionargs.mjs';
-import { gestureProblem } from '../../core/gestures.mjs';
+import { gestureProblem, gestureForRunner, DRAG_TICKS } from '../../core/gestures.mjs';
 
 const ACK = { type: 'object', required: ['at_tick'], properties: { at_tick: TICK, pending: { type: 'integer', 'x-unit': 'inputs' } } };
 const common = { capability: 'input', stateful: true, session: 'required', errors: ['E_SESSION', 'E_RUNTIME', 'E_UNSUPPORTED', 'E_TICK_PAST', 'E_SCHEMA'] };
@@ -22,11 +22,11 @@ export function register(reg) {
     output: ACK, examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', kind: 'focus', value: false, frames: 120 } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => withMeta((await sessionPort(ctx).request(inp.session, 'env.send', { kind: inp.kind, value: inp.value, tick: inp.tick !== undefined ? Number(inp.tick) : undefined, frames: inp.frames ?? 0 }, { mutation: true })).result, sessionMeta(ctx, inp.session)));
 
-  reg.register({ ...common, id: 'input.gesture', version: '1.0.0', summary: 'Send a gesture at a tick: a key by name, a mouse click or a touch at a viewport position — through the game\'s own input handling (UI buttons included); durations in ticks',
+  reg.register({ ...common, id: 'input.gesture', version: '1.1.0', summary: 'Send a gesture at a tick: a key by name, a mouse click, a touch or a drag at a viewport position — through the game\'s own input handling (UI buttons included); durations in ticks',
     side_effect: 'input', timeout_ms: 10000, idempotent: false,
     input: obj({ session: SID, device: { enum: ['key', 'mouse', 'touch'] }, key: { type: 'string', pattern: '^[A-Za-z0-9 _+-]{1,32}$', description: 'key: a Godot key name (Space, Right, F, Escape)' },
       x: { type: 'number', minimum: 0, maximum: 16384, 'x-unit': 'px' }, y: { type: 'number', minimum: 0, maximum: 16384, 'x-unit': 'px' }, index: { type: 'integer', minimum: 0, maximum: 9, 'x-unit': 'finger' },
-      kind: { enum: ['tap', 'hold', 'press', 'release'] }, tick: TICK, hold_ticks: { type: 'integer', minimum: 1, maximum: 100000, 'x-unit': 'ticks' },
+      kind: { enum: ['tap', 'hold', 'press', 'release', 'drag'] }, to: { type: 'object', additionalProperties: false, required: ['x', 'y'], properties: { x: { type: 'number', minimum: 0, maximum: 16384, 'x-unit': 'px' }, y: { type: 'number', minimum: 0, maximum: 16384, 'x-unit': 'px' } }, description: 'drag: where it goes, in a straight line over hold_ticks (12 when none are given), a move event at every tick (Step 30)' }, tick: TICK, hold_ticks: { type: 'integer', minimum: 1, maximum: 100000, 'x-unit': 'ticks' },
       hold_ms: { type: 'integer', minimum: 1, maximum: 3600000, 'x-unit': 'ms', description: 'a wall duration, converted to ticks at the session rate (recorded as ticks)' } }, ['session', 'device']),
     output: { ...ACK, properties: { ...ACK.properties, hold_ticks: { type: 'integer', 'x-unit': 'ticks' } } },
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', device: 'key', key: 'Space' }, cli: 'gstudio input.gesture <session> --device key --key Space' }, { input: { session: 'session-20261214T000000000Z-abcdef', device: 'touch', x: 595, y: 328 } }], cli: { positional: ['session'] },
@@ -35,22 +35,22 @@ export function register(reg) {
     // a duration is a number of ticks; a wall duration is converted once, here, at the session's rate (ARCHITECTURE §6.3)
     const rate = port.build?.(inp.session)?.rate ?? 60;
     const bad = gestureProblem(inp); if (bad) throw new StudioError('E_SCHEMA', `a gesture ${bad}`, { path: '/device' });
-    const holdTicks = inp.hold_ticks ?? (inp.hold_ms ? Math.max(1, Math.round((inp.hold_ms * rate) / 1000)) : 1);
-    const r = (await port.request(inp.session, 'input.gesture', { device: inp.device, key: inp.key, x: inp.x, y: inp.y, index: inp.index, kind: inp.kind ?? 'tap', hold_ticks: holdTicks, tick: inp.tick !== undefined ? Number(inp.tick) : undefined }, { mutation: true })).result;
+    const holdTicks = inp.hold_ticks ?? (inp.hold_ms ? Math.max(1, Math.round((inp.hold_ms * rate) / 1000)) : inp.kind === 'drag' ? DRAG_TICKS : 1);
+    const r = (await port.request(inp.session, 'input.gesture', gestureForRunner({ device: inp.device, key: inp.key, x: inp.x, y: inp.y, index: inp.index, kind: inp.kind ?? 'tap', ...(inp.to ? { to: inp.to } : {}), hold_ticks: holdTicks, tick: inp.tick !== undefined ? Number(inp.tick) : undefined }), { mutation: true })).result;
     return withMeta({ ...r, hold_ticks: holdTicks }, sessionMeta(ctx, inp.session));
   });
 
-  reg.register({ ...common, id: 'input.batch', version: '1.1.0', summary: 'Schedule many tick-addressed inputs in one round trip (all or none), actions and gestures in the order given: presses, releases, taps and holds',
+  reg.register({ ...common, id: 'input.batch', version: '1.2.0', summary: 'Schedule many tick-addressed inputs in one round trip (all or none), actions and gestures in the order given: presses, releases, taps and holds',
     side_effect: 'input', timeout_ms: 10000, idempotent: false,
     input: obj({ session: SID, inputs: { type: 'array', minItems: 1, maxItems: 10000, items: obj({ action: { type: 'string', pattern: '^[A-Za-z_][A-Za-z0-9_]{0,63}$', description: 'an action of the game\'s input map; or a gesture (device and key, or x and y) instead' }, device: { enum: ['key', 'mouse', 'touch'] }, key: { type: 'string', pattern: '^[A-Za-z0-9 _+-]{1,32}$', description: 'key: a Godot key name' },
-      x: { type: 'number', minimum: 0, maximum: 16384, 'x-unit': 'px' }, y: { type: 'number', minimum: 0, maximum: 16384, 'x-unit': 'px' }, index: { type: 'integer', minimum: 0, maximum: 9, 'x-unit': 'finger' }, kind: { enum: ['tap', 'hold', 'press', 'release'] }, tick: TICK, hold_ticks: { type: 'integer', minimum: 1, maximum: 1000000, 'x-unit': 'ticks' } }, ['tick']) } }, ['session', 'inputs']),
+      x: { type: 'number', minimum: 0, maximum: 16384, 'x-unit': 'px' }, y: { type: 'number', minimum: 0, maximum: 16384, 'x-unit': 'px' }, index: { type: 'integer', minimum: 0, maximum: 9, 'x-unit': 'finger' }, kind: { enum: ['tap', 'hold', 'press', 'release', 'drag'] }, to: { type: 'object', additionalProperties: false, required: ['x', 'y'], properties: { x: { type: 'number', minimum: 0, maximum: 16384, 'x-unit': 'px' }, y: { type: 'number', minimum: 0, maximum: 16384, 'x-unit': 'px' } }, description: 'drag: where it goes, in a straight line over hold_ticks (12 when none are given), a move event at every tick (Step 30)' }, tick: TICK, hold_ticks: { type: 'integer', minimum: 1, maximum: 1000000, 'x-unit': 'ticks' } }, ['tick']) } }, ['session', 'inputs']),
     output: { type: 'object', required: ['accepted'], properties: { accepted: { type: 'integer', 'x-unit': 'inputs' }, pending: { type: 'integer', 'x-unit': 'inputs' }, first_tick: TICK } },
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', inputs: [{ action: 'dash', kind: 'tap', tick: '20' }, { action: 'move_right', kind: 'hold', tick: '30', hold_ticks: 60 }] } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => {
     const both = inp.inputs.findIndex((x) => (x.action === undefined) === (x.device === undefined));
     if (both >= 0) throw new StudioError('E_SCHEMA', `input ${both} is an action or a gesture (a device), not ${inp.inputs[both].action === undefined ? 'neither' : 'both'}`, { path: `/inputs/${both}` });
     for (const [i, x] of inp.inputs.entries()) { const bad = gestureProblem(x); if (bad) throw new StudioError('E_SCHEMA', `input ${i} ${bad}`, { path: `/inputs/${i}` }); }
-    return withMeta((await sessionPort(ctx).request(inp.session, 'input.batch', { inputs: inp.inputs.map((x) => ({ ...x, tick: Number(x.tick) })) }, { mutation: true })).result, sessionMeta(ctx, inp.session));
+    return withMeta((await sessionPort(ctx).request(inp.session, 'input.batch', { inputs: inp.inputs.map((x) => ({ ...gestureForRunner(x), tick: Number(x.tick) })) }, { mutation: true })).result, sessionMeta(ctx, inp.session));
   });
 
   reg.register({ ...common, id: 'control.seed', version: '1.1.0', summary: 'Test-only, fixture sessions only: switch a seeded bypass (skip a rule or tick, ignore holds or barriers, set a value) so a must-fail control can fail',

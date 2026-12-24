@@ -26,6 +26,7 @@
         "speed": { "type": ["string", "number", "null"] },
         "state_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
         "runtime": { "type": ["string", "null"] },
+        "window": { "type": "array", "description": "the window the session had, in pixels (Step 30): a restore opens one of this size unless another is asked for, and says so when it is another", "items": { "type": "integer", "minimum": 1 }, "minItems": 2, "maxItems": 2 },
         "identity_sha256": { "type": ["string", "null"] },
         "build": {
           "type": "object",
@@ -80,14 +81,14 @@
             },
             "down": {
               "type": "array",
-              "description": "the keys, mouse buttons and actions Studio's inputs held down, in the order they went down (Step 29): two keys can hold one action, and letting one go must leave the other. Absent in a checkpoint made before it: `pressed` alone",
+              "description": "the keys, mouse buttons, fingers (Step 30) and actions Studio's inputs held down, in the order they went down (Step 29): two keys can hold one action, and letting one go must leave the other; a control hears a finger lift only if it was pressed on it. Absent in a checkpoint made before it: `pressed` alone",
               "items": {
                 "type": "object", "additionalProperties": false, "required": ["kind"],
-                "properties": { "kind": { "enum": ["action", "key", "mouse"] }, "action": { "type": "string", "minLength": 1 }, "keycode": { "type": "integer" }, "button": { "type": "integer" }, "x": { "type": "number" }, "y": { "type": "number" } },
+                "properties": { "kind": { "enum": ["action", "key", "mouse", "touch"] }, "action": { "type": "string", "minLength": 1 }, "keycode": { "type": "integer" }, "button": { "type": "integer" }, "index": { "type": "integer", "minimum": 0 }, "x": { "type": "number" }, "y": { "type": "number" }, "is_mouse": { "type": "boolean", "description": "a finger the engine lets be the mouse too: the first that is down, until it lifts (Step 30). Absent: it is" }, "on_control": { "type": "boolean", "description": "whether the press began on a control: one that began on none must meet none when it is pressed again (Step 30). Absent: not known, as before" } },
                 "allOf": [
                   { "if": { "properties": { "kind": { "const": "action" } } }, "then": { "required": ["action"], "properties": { "action": { "type": "string", "minLength": 1 } } } },
                   { "if": { "properties": { "kind": { "const": "key" } } }, "then": { "required": ["keycode"], "properties": { "keycode": { "type": "integer" } } } },
-                  { "if": { "properties": { "kind": { "const": "mouse" } } }, "then": { "required": ["x", "y"], "properties": { "x": { "type": "number" }, "y": { "type": "number" } } } }
+                  { "if": { "properties": { "kind": { "enum": ["mouse", "touch"] } } }, "then": { "required": ["x", "y"], "properties": { "x": { "type": "number" }, "y": { "type": "number" } } } }
                 ]
               }
             },

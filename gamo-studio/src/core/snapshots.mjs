@@ -224,7 +224,10 @@ export const snapshotBody = (t) => ({ tick: t.tick, game_clock: t.game_clock, ru
 /** What a take asks the runner to record of the game's own files: its declared gameplay saves (never its preferences). */
 export const takeArgs = (manifest, extra = {}) => ({ files: manifest?.persistence?.gameplay_saves ?? [], ...extra });
 /** What an apply sends: the body, and the session's private run folder (the only place its files may be written). */
-export const applyArgs = (body, runDir) => ({ snapshot: { ...body, files: body.files ?? {}, allowed_root: runDir } });
+export const applyArgs = (body, runDir, window = null) => ({ snapshot: { ...body, files: body.files ?? {}, allowed_root: runDir, ...(window ? { window } : {}) } });
+
+/** The window a checkpoint is restored into when none is asked for: the one it was taken in (Step 30 review M2: another one laid the controls out elsewhere, and nothing said so). Undefined for a headless session that named none (the engine's own 64 by 64). */
+export const windowOf = (doc) => { const w = doc?.header?.window; return Array.isArray(w) && w[0] > 64 && w[1] > 64 && w[0] < 10000 && w[1] < 10000 ? `${w[0]}x${w[1]}` : undefined; };
 
 /**
  * Does the state after an apply hold everything the checkpoint holds (Step 12 review M-2: the state hash
@@ -270,12 +273,14 @@ export function pictureWarnings(reasons = []) {
  * Apply a checkpoint body and check the result against everything the checkpoint holds: the state hash
  * (when exact) and, by a fresh take, the game and runner sections and the game's files (review M-2).
  */
-export async function applyCheckpoint(send, manifest, runDir, body, expectHash) {
-  const res = await send('snapshot.apply', applyArgs(body, runDir), { mutation: true, timeoutMs: 20000 });
+export async function applyCheckpoint(send, manifest, runDir, body, expectHash, window = null) {
+  const res = await send('snapshot.apply', applyArgs(body, runDir, window), { mutation: true, timeoutMs: 20000 });
   if (expectHash && res.state_hash !== expectHash) return { res, failure: { code: 'E_CHECK_FAILED', message: `the restored state hash ${res.state_hash} is not the checkpoint's ${expectHash}` } };
   if (expectHash) {
-    const after = await send('snapshot.take', takeArgs(manifest, { for_rollback: true }), { timeoutMs: 10000 });
-    const [was, now] = [body.game?.layout?.view, after.game?.layout?.view];
+    // a refusal here is no refusal of the restore: the checkpoint is applied already, and what cannot be looked at is taken back (Step 30: it was passed on as
+    // "refused before anything changed", and the session stood at the checkpoint's tick with its finger down)
+    let after; try { after = await send('snapshot.take', takeArgs(manifest, { for_rollback: true }), { timeoutMs: 10000 }); } catch (e) { return { res, failure: { code: 'E_CHECK_FAILED', message: `the restored state cannot be looked at: ${e.message}` } }; }
+    const [was, now] = body.game?.layout?.view && after.game?.layout?.view ? [body.game.layout.view, after.game.layout.view] : [window, after.window ?? null];
     if (was && now && (was[0] !== now[0] || was[1] !== now[1])) res.window_changed = { checkpoint: was, session: now };   // the game laid its controls out again: told, not hidden
     const diff = bodyDifferences(body, after);
     if (diff.length) {
@@ -285,4 +290,35 @@ export async function applyCheckpoint(send, manifest, runDir, body, expectHash) 
     }
   }
   return { res, failure: null };
+}
+
+// take 10 s + apply 20 s + check 10 s + rollback 15 s + a look at it 4 s: a load ends inside its 60 s (Step 12 delta NEW-10)
+export const take = (send, manifest, extra = {}, timeoutMs = 10000) => send('snapshot.take', takeArgs(manifest, extra), { timeoutMs });
+const doApply = (send, body, runDir, timeoutMs = 15000) => send('snapshot.apply', applyArgs(body, runDir), { mutation: true, timeoutMs });
+
+/**
+ * Apply `doc` to a paused session, or nothing: holding the session (no other mutation runs in between,
+ * review M-4), the state before is taken first; if the apply fails or reaches another state than the
+ * checkpoint recorded, the state before is applied again (rollback).
+ */
+export async function applyTransactional(port, sid, doc, exact, opts) {
+  const manifest = port.manifest(sid); const runDir = port.runDir(sid);
+  return port.exclusive(sid, async (send) => {
+    let before;
+    try { before = await take(send, manifest, { for_rollback: true }); } catch (e) { throw new StudioError('E_SESSION', `the current state cannot be checkpointed for a rollback, so nothing is applied: ${e.message}`, { cause: e.code }); }
+    let res; let failure = null;
+    try { ({ res, failure } = await applyCheckpoint(send, manifest, runDir, doc.body, exact ? doc.header.state_hash : null, doc.header.window ?? null)); } catch (e) {
+      if (['E_SESSION', 'E_UNSUPPORTED', 'E_SCHEMA'].includes(e.code)) throw e;   // refused before anything changed: nothing to roll back
+      failure = { code: e.code ?? 'E_RUNTIME', message: e.message };
+    }
+    if (!failure) return res;
+    let back;
+    try { back = await doApply(send, snapshotBody(before), runDir); } catch (e) { port.breakSession?.(sid, e.message); throw new StudioError('E_CHECK_FAILED', `${failure.message}; the rollback failed too: ${e.message} — stop this session`, { failure, rolled_back: false }); }
+    // looked at once more, as after a load: what the way back has put off has run by now (Step 30's second re-check: nobody looked, and the next load was refused for it)
+    // a slow answer is no answer: the state is the one it was, and the session is not called broken for it
+    let other = back.state_hash === before.state_hash ? null : 'came back as another one'; let unseen = '';
+    if (!other) await take(send, manifest, { for_rollback: true }, 4000).catch((e) => { if (e.code === 'E_TIMEOUT') unseen = ' (not looked at once more: no answer in 4 s)'; else other = `cannot be looked at: ${e.message}`; });
+    const whole = !other; if (other) port.breakSession?.(sid, `the state at tick ${before.tick} ${other}`);
+    throw new StudioError('E_CHECK_FAILED', whole ? `${failure.message}; rolled back to tick ${before.tick}${unseen}` : `${failure.message}; put back to tick ${before.tick}, but not to the state it had: stop this session`, { failure, rolled_back: whole, tick: before.tick, state_hash: back.state_hash });
+  }, opts);
 }

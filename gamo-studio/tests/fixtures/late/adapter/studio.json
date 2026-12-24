@@ -1,0 +1,6 @@
+{
+  "schema": "gamo-studio.adapter/1", "game": "fixture", "adapter_version": "0.1.0", "sdk_range": "^0.2.0", "verified_game_commit": "0000000",
+  "quantum": { "unit": "dt", "value": { "num": 1, "den": 60 } }, "tick_phase": "deferred", "modes": ["realtime", "engine-fixed-step", "step"], "speeds": ["1", "20", "max"],
+  "capabilities": {}, "clock_domains": [{ "consumer": "tick", "domain": "game" }], "commands": [], "seams": [{ "symbol": "given" }, { "symbol": "frames" }, { "symbol": "first" }, { "symbol": "second" }, { "symbol": "third" }, { "symbol": "seen" }, { "symbol": "dragged" }],
+  "hold_reasons": [], "user_dirs": ["~/.local/share/godot/app_userdata/GAMO Studio Fixture Late"], "frame_loop_inventory": [{ "where": "main.gd:_process", "class": "rule" }, { "where": "main.gd:lay", "class": "rule" }, { "where": "main.gd:lay_again", "class": "rule" }, { "where": "main.gd:lay_last", "class": "rule" }, { "where": "main.gd:_unhandled_input", "class": "rule" }]
+}

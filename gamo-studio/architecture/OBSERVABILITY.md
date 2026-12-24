@@ -64,7 +64,9 @@ name, so a caller that remembers ids passes the generation it saw and is told `s
 collected coin answers `found: false`. The runner asks the adapter for one page, never for every
 entity, and cuts a page that is longer than asked; how the adapter builds that page is the adapter's
 (the reference filters its node's children; a game with a huge entity space computes the page). Over
-a live set an offset can skip an entity that left; `after_id` is a cursor that cannot.
+a live set an offset can skip an entity that left; `after_id` is a cursor that cannot. With no `kind` every kind is listed. An adapter without
+`entities_after` lists its ids in their order and the runner finds the place; one that answers `{"error": …}` is told as `E_UNSUPPORTED`, never as an empty page
+(Step 30, **T-LIST-ALL**).
 
 **Bounded buffers, explicit truncation.** The game's event buffer is bounded (the reference keeps the
 newest 256). Every event read reports the window (`oldest_seq`, `last_seq`) and `lost`: how many
@@ -107,7 +109,7 @@ commands sent to a running clock.
 A deferred read waits at most one iteration, or two when it holds one back. A read during a scene change waits
 for the next scene to attach instead of being refused — at most 2 s and at most 256 reads (then
 `E_SESSION`: a game that freed its scene and added none is answered, not waited on forever), each
-counted once (Step 11 delta NEW-1). All answer bounds are UTF-8 bytes, strings are cut on a character
+counted once (Step 11 delta NEW-1). Advances, inputs, game commands and checkpoints wait in the same queue (Step 30). All answer bounds are UTF-8 bytes, strings are cut on a character
 boundary, and the gateway's line reader counts bytes (delta NEW-2: Korean data used to pass the
 character count and fail the wire limit).
 

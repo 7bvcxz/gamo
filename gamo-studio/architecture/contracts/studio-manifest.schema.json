@@ -89,8 +89,34 @@
       }
     },
     "tick_phase": {
-      "enum": ["physics", "idle"],
+      "enum": [
+        "physics",
+        "idle",
+        "deferred"
+      ],
       "description": "where one tick of the game ends (Step 29, CLOCK_CONTRACT §6): physics (the default) when its rules run in the physics step, idle when they run in _process(delta): the runner then reads the state, takes checkpoints and delivers the next tick's inputs after the last node's _process. The adapter's capabilities() says the same"
+    },
+    "after_boundary": {
+      "type": "array",
+      "description": "under tick_phase idle: functions that defer something past the last _process (a deferred call, a scene timer, a tween), each with why that may be (Step 30). What it does is seen one tick later, at the same tick in every mode",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "where",
+          "reason"
+        ],
+        "properties": {
+          "where": {
+            "type": "string",
+            "pattern": "^[^:]+:[^:]+$"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 20
+          }
+        }
+      }
     },
     "modes": {
       "type": "array",
@@ -116,9 +142,27 @@
       "additionalProperties": false,
       "description": "Step 28 part 3 (the part-2 review's P5): the speeds verified on each runtime. `speeds` stays the capability list (what may be asked: max needs it); a session answers speed_verified only for a speed its own runtime lists here. A runtime missing from this object verifies no speed. Absent, `speeds` holds for every runtime (as before).",
       "properties": {
-        "native-headless": { "type": "array", "items": { "type": "string", "pattern": "^(0|[0-9]+(/[0-9]+)?|max)$" } },
-        "native-rendered": { "type": "array", "items": { "type": "string", "pattern": "^(0|[0-9]+(/[0-9]+)?|max)$" } },
-        "web": { "type": "array", "items": { "type": "string", "pattern": "^(0|[0-9]+(/[0-9]+)?|max)$" } }
+        "native-headless": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(0|[0-9]+(/[0-9]+)?|max)$"
+          }
+        },
+        "native-rendered": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(0|[0-9]+(/[0-9]+)?|max)$"
+          }
+        },
+        "web": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(0|[0-9]+(/[0-9]+)?|max)$"
+          }
+        }
       }
     },
     "capabilities": {
@@ -619,8 +663,22 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["match", "reason"],
-            "properties": { "match": { "type": "string", "minLength": 3, "maxLength": 200, "pattern": "^[\\x20-\\x7e]+$" }, "reason": { "type": "string", "minLength": 10 } }
+            "required": [
+              "match",
+              "reason"
+            ],
+            "properties": {
+              "match": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 200,
+                "pattern": "^[\\x20-\\x7e]+$"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 10
+              }
+            }
           }
         },
         "preferences": {

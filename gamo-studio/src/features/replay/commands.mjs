@@ -78,12 +78,14 @@ async function scheduleInputs(port, sid, entries) {
  */
 async function startAt(port, ctx, project, doc, opts) {
   const ckpt = startCheckpoint(homeOf(ctx), project, doc.header.start);
-  const s = await port.start({ project, mode: 'step', ...(opts.runtime ? { runtime: opts.runtime } : {}), ...(opts.viewport ? { viewport: opts.viewport } : {}), ...(opts.include_dirty ? { include_dirty: true } : {}),
+  // in the window it was recorded in, unless another is asked for (Step 30: a game that lays itself out by its window was played back in the engine's own 64 by 64, and differed from its first tick)
+  const recorded = /^[1-9][0-9]{1,3}x[1-9][0-9]{1,3}$/.test(doc.header.display?.viewport ?? '') ? doc.header.display.viewport : undefined; const viewport = opts.viewport ?? recorded;
+  const s = await port.start({ project, mode: 'step', ...(opts.runtime ? { runtime: opts.runtime } : {}), ...(viewport ? { viewport } : {}), ...(opts.include_dirty ? { include_dirty: true } : {}),
     ...(hasFixture(doc) ? { fixture_env: FIXTURE_ENV } : {}) }, ctx);
   port.addTaint?.(s.session, [...(doc.header.fixture_controls ?? []), ...(ckpt?.header?.fixture_controls ?? [])]);   // what it plays is as tainted as what it plays from
   if (!ckpt) return s.session;
   try {
-    const { failure } = await port.exclusive(s.session, (send) => applyCheckpoint(send, port.manifest(s.session), port.runDir(s.session), ckpt.body, ckpt.header.state_hash), { signal: ctx.signal, critical: ctx.critical });
+    const { failure } = await port.exclusive(s.session, (send) => applyCheckpoint(send, port.manifest(s.session), port.runDir(s.session), ckpt.body, ckpt.header.state_hash, ckpt.header.window ?? null), { signal: ctx.signal, critical: ctx.critical });
     if (failure) throw new StudioError('E_CHECK_FAILED', `the replay's start checkpoint: ${failure.message}`, { differs: failure.differs ?? null });
     return s.session;
   } catch (e) { await port.stop(s.session).catch(() => {}); throw e; }
@@ -146,7 +148,7 @@ export function register(reg) {
       // ordinary caller restored it, saved it clean and earned a run made with fixture coins)
       const taint = port.taint?.(inp.session) ?? [];
       const w = writeSnapshot(f, makeDocument({ kind: 'replay_start', project: b.project, namespace: 'replay', name: snap, session: inp.session, taken_at: new Date().toISOString(),
-        tick: t.tick, game_clock: t.game_clock, rate: t.rate, mode: t.mode, speed: t.speed, state_hash: t.state_hash, runtime: b.runtime, identity_sha256: b.identity_sha256, build: b.build,
+        tick: t.tick, game_clock: t.game_clock, rate: t.rate, mode: t.mode, speed: t.speed, state_hash: t.state_hash, runtime: b.runtime, identity_sha256: b.identity_sha256, build: b.build, ...(t.window ? { window: t.window } : {}),
         ...(taint.length ? { fixture_controls: taint } : {}) }, snapshotBody(t)));
       start = { snapshot_sha256: w.sha256, snapshot: snap, tick: t.tick };
     }
@@ -222,7 +224,7 @@ export function register(reg) {
     const sid = await startAt(port, ctx, inp.project, doc, inp);
     try {
       // the start of a seek: a checkpoint of this session at the replay's start (restore + replay, never backwards)
-      const t0 = await port.request(sid, 'snapshot.take', takeArgs(port.manifest(sid), { for_rollback: true }), { timeoutMs: 15000 });
+      const t0 = await port.request(sid, 'snapshot.take', takeArgs(port.manifest(sid), { for_rollback: true, ...(doc.header.start.fresh ? { probe: true } : {}) }), { timeoutMs: 15000 });   // from tick 0 a seek back starts a fresh copy: a game without checkpoints is only read (Step 30)
       playing.set(sid, { project: inp.project, name: inp.name, doc, t0, opts: { runtime: inp.runtime, viewport: inp.viewport, include_dirty: inp.include_dirty } });
       const prof = { compare: doc.header.compare ?? 'exact', tolerance: doc.header.tolerance ?? null };
       await port.request(sid, 'replay.rec.start', { every: doc.body.every ?? 1, tolerance_paths: Object.keys(prof.tolerance?.fields ?? {}), skip_pending: !doc.header.start.fresh }, { mutation: true });

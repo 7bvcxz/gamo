@@ -417,6 +417,8 @@ func restore(data: Dictionary, opts: Dictionary = {}) -> Dictionary:
 	if bypass.get("restore_rng", false):
 		bypass.erase("restore_rng")      # test control, once: a restore that leaves the RNG state behind (not in the state hash: review M-2)
 		game.rng.state = game.rng.state + 1
+	if bypass.get("restore_broken", false):
+		return {"error": "broken on purpose"}      # test control, for good: neither a checkpoint nor the state before it can be applied (Step 30 review C1)
 	if bypass.get("restore_corrupt", false):
 		bypass.erase("restore_corrupt")  # test control, once: a restore that reaches another state than the checkpoint's
 		game.coins += 1

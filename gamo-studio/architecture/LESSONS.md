@@ -193,3 +193,30 @@ requirement comes from the roadmap's contract and the history only supports part
 - **2026-12-23, Step 29: a speed measured beside other work measures the other work.** The same commit ran a crowd at 9.7x at a load of 26 to
   45 and at 19.8x at a load of 2, with equal states both times. **Rule:** a speed check waits for a quiet machine and writes the load beside
   every number; the failed run stays beside the repeated one; equality is never excused by load, because it does not depend on it.
+
+- **2026-12-23, Step 30: eight adopted games find what two could not.** Two pilots had left the SDK with a clock, a checkpoint and a matrix that
+  passed for both. Six more games found a finger nobody pressed again after a restore, a window of 64 by 64 pixels in every headless session,
+  a scene whose list and dictionary were one before a checkpoint and two after it, and a game with a page of its own that could not be
+  opened on the Web. Each looked like a defect of the game until the game's own loop was run beside the session. **Rule:** an adoption compares
+  with the game run by the engine alone (`plain_play.gd`), first; only what differs there is Studio's.
+- **2026-12-23, Step 30: "nothing yet" is not "not part of it".** The digest of a script's other variables was asked once which of them hold
+  plain values, at the first tick. One that held nothing then was left out for good, so a choice made a minute later was in no state hash, and no
+  matrix could have noticed. **Rule:** what a hash leaves out is named, with its reason. A test sets every kind of value it skips and sees
+  the hash move.
+- **2026-12-23, Step 30: a restore compared by the fields one named finds what one thought of.** Momonium's checkpoints were compared by the hash, by every
+  variable of the island and by the view's named fields, in three situations, and all were equal. The independent review found eight situations,
+  by hand and by a random hand, where another game came back: a tutorial step, a tile asked for once, a schedule open. None was in a named field, so every
+  comparison said "equal", and after the first Momo's stroll no checkpoint could be restored at all, though each had been saved without a word.
+  **Rule:** what is not carried is asked about whole (`carry.look`), and what may differ is named, not what must be equal. A checkpoint that cannot be put
+  back is refused when it is saved. Situations are chosen by a seeded hand as well as by the author.
+- **2026-12-23, Step 30: a test nobody has seen fail is a sentence.** Seventeen of twenty-three changes the review took out were noticed by no test, among
+  them one whose test was said to guard it. Written again, one of the new tests still passed without its change: the move it was about had never been in the
+  game when the tick was taken back. **Rule:** every answer to a finding is taken out once in a worktree of its own, and the test named for it is seen to
+  fail; the list is kept beside the evidence (`step30/mutations.log`).
+- **2026-12-23, Step 30: an empty answer is taken for "there is nothing".** The first random hand asked each game what lies on its screen, was told "0" by six
+  adapters that wanted a kind named, and tapped about for an hour with every run passing. Nobody would have noticed; a script of mine that needed one
+  button did. **Rule:** a question an adapter cannot answer is an error, never an empty list; and a tool that measures says how much of what it was
+  meant to do it did ("on what is listed: 41 of 93").
+- **2026-12-23, Step 30: two jobs of one's own are "another session" too.** Four tests of Step 29 failed because my own Web comparison held the one
+  browser and my own acceptance run held the processor. **Rule:** what needs the browser or the clock runs alone, one line in one queue; what is
+  only read or compared may run beside it.

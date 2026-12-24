@@ -7,9 +7,11 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { StudioError } from '../core/errors.mjs';
 import { REPO_ROOT, STUDIO_ROOT } from '../core/paths.mjs';
-import { census, unclassified, efsLint, adapterSymbols, namesCheck, ENGINE_API, functions, gdFiles } from './gdscan.mjs';
+import { census, unclassified, efsLint, adapterSymbols, namesCheck, ENGINE_API, functions, gdFiles, shippedGd } from './gdscan.mjs';
 import { stripComment } from './timepatterns.mjs';
 import { timeLint, domainOf } from './timelint.mjs';
+import { readProject } from './godotproject.mjs';
+import { userDirsOf } from './discover.mjs';
 
 export function adapterPaths(project, repo = REPO_ROOT) {
   const dir = project.kind === 'studio' ? path.join(repo, path.dirname(project.path), 'adapter') : path.join(repo === REPO_ROOT ? STUDIO_ROOT : path.join(repo, 'gamo-studio'), 'adapters', project.id);
@@ -21,11 +23,16 @@ export function quantumRate(manifest, project) {
   const q = manifest?.quantum?.value; return q && q.num > 0 ? q.den / q.num : project.physics_ticks_per_second;
 }
 
+const EFS_RULE = { wall_read: 'wall-clock read', process_always: 'process mode ALWAYS / WHEN_PAUSED', scene_timer: 'create_timer without process_always=false', tree_pause: 'the game pauses the tree' };
+
 /** The efsLint options an adapter's declarations give: its rate, the time domain of a site, and its declared hold sites. */
-export function efsOptions(manifest, project) {
+export function efsOptions(manifest, project, repo = REPO_ROOT) {
+  let ships = null; const shipped = (f) => { if (!ships) { try { ships = new Set(shippedGd(path.join(repo, project.path))); } catch { ships = { has: () => true }; } } return ships.has(f); };   // by the export's own filter: a folder of the name `tests` that ships is the game's, and an add-on ships (Step 30 review m6)
+  // a documented exception of the time lint is one here too (Step 30): the adapter answers for the site, and says how (Popcorn: a root that runs while paused is put back, a hitch rule is told there was no hitch)
+  const excepted = new Set((manifest?.time_exceptions ?? []).map((e) => `${e.where}|${EFS_RULE[e.rule] ?? e.rule}`));
   const holds = new Set((manifest?.frame_loop_inventory ?? []).filter((e) => (e.class === 'hold' || e.class === 'environment') && (e.hold_reasons ?? []).length).map((e) => e.where));
   return { rate: quantumRate(manifest, project), domainOf: (w) => domainOf(manifest, w), holdSite: (w) => holds.has(w), clockSeam: manifest?.clock_seam?.where ?? null,
-    clockSwitch: manifest?.clock_seam?.switch ?? null };
+    clockSwitch: manifest?.clock_seam?.switch ?? null, excepted: (site, rule) => excepted.has(`${site}|${rule}`), tooling: (f) => !shipped(f) };
 }
 
 // The adapter functions that answer reads (state.get, state.hash, events.*, entity.*, snapshot.take) and the
@@ -172,17 +179,22 @@ export function projectionProblems(proj) {
 export function tickPhaseProblems(manifest, adapterText, gameDir) {
   const out = []; const said = manifest.tick_phase ?? 'physics';
   const code = adapterText.split('\n').map(stripComment).join('\n');
-  const has = /["']tick_phase["']\s*:/.test(code); const idle = /["']tick_phase["']\s*:[^,}]*["']idle["']/.test(code);
-  if (said === 'idle' && !idle) out.push('the manifest says tick_phase idle, the adapter\'s capabilities() does not');
-  if (said !== 'idle' && has) out.push(`the adapter's capabilities() gives a tick_phase, the manifest says ${said}`);
-  if (said !== 'idle') return out;
+  const has = /["']tick_phase["']\s*:/.test(code); const late = said === 'idle' || said === 'deferred'; const same = new RegExp(`["']tick_phase["']\\s*:[^,}]*["']${said}["']`).test(code);
+  if (late && !same) out.push(`the manifest says tick_phase ${said}, the adapter's capabilities() does not`);
+  if (!late && has) out.push(`the adapter's capabilities() gives a tick_phase, the manifest says ${said}`);
+  if (!late) return out;
+  // under `deferred` the boundary comes after the deferred calls of the frame: only scene timers and tweens run after it
+  const AFTER = said === 'deferred' ? /\b(create_timer|create_tween)\s*\(/ : /\b(call_deferred|set_deferred|call_deferred_thread_group|create_timer|create_tween)\s*\(|\bCONNECT_DEFERRED\b/;
+  // what runs after the boundary and may: named with its reason (Step 30, `after_boundary`), and none named that is not there
+  const may = new Map((manifest.after_boundary ?? []).map((e) => [e.where, false]));
   for (const f of gdFiles(gameDir).filter((x) => !/^(tests|tools)\//.test(x))) {
     for (const fn of functions(fs.readFileSync(path.join(gameDir, f), 'utf8'))) {
-      for (const [n, l] of fn.lines) { const c = stripComment(l); if (/\b(call_deferred|set_deferred|call_deferred_thread_group|create_timer|create_tween)\s*\(|\bCONNECT_DEFERRED\b/.test(c)) out.push(`${f}:${n} ${fn.name} runs something after the tick's boundary: ${l.trim().slice(0, 100)}`); }
+      for (const [n, l] of fn.lines) { const c = stripComment(l); if (AFTER.test(c)) { if (may.has(`${f}:${fn.name}`)) may.set(`${f}:${fn.name}`, true); else out.push(`${f}:${n} ${fn.name} runs something after the tick's boundary: ${l.trim().slice(0, 100)}`); } }
       if (fn.name.split('.').at(-1) === '_physics_process') continue;
       for (const [n, l] of fn.lines) if (/\bis_action_just_(pressed|released)\s*\(/.test(stripComment(l))) out.push(`${f}:${n} ${fn.name} polls an edge outside the physics step: ${l.trim().slice(0, 100)}`);
     }
   }
+  for (const [w, used] of may) if (!used) out.push(`after_boundary names ${w}, where nothing is deferred`);
   return out;
 }
 
@@ -207,6 +219,9 @@ export function staticConformance(project, repo = REPO_ROOT) {
   }
   const names = namesCheck(gameDir);
   add('T-ADP-NAMES no GamoStudioRunner class and no res://studio/ in the game', names.length === 0, { names });
+  // the player's own folder, which nothing may touch: named wrongly, every check that it was left alone looks at a folder that is not there (Step 30 review m5)
+  const own = project.kind === 'studio' ? [] : userDirsOf(readProject(gameDir)); const left = own.filter((d) => !(m.user_dirs ?? []).includes(d));
+  add('T-ADP-USERDIR the player\'s folder the manifest names is the one the game has', left.length === 0, { user_dirs: m.user_dirs ?? [], missing: left });
   // every declared hold reason is raised or ended at an inventoried hold/environment site, and every
   // reason a site names is declared (the first version passed any list once one site existed; review H-2)
   const declared = new Set(m.hold_reasons ?? []);
@@ -216,7 +231,7 @@ export function staticConformance(project, repo = REPO_ROOT) {
   const tp = tickPhaseProblems(m, fs.readFileSync(a.script, 'utf8'), gameDir);
   add('T-TICK-PHASE the manifest and the adapter say the same tick phase, and a game whose tick ends with _process polls no edge there and runs nothing after it', tp.length === 0, { tick_phase: m.tick_phase ?? 'physics', problems: tp });
   if ((m.modes ?? []).some((x) => x === 'engine-fixed-step' || x === 'step')) {
-    const lint = efsLint(gameDir, efsOptions(m, project));
+    const lint = efsLint(gameDir, efsOptions(m, project, repo));
     add('T-EFS-LINT the game is eligible for engine-fixed-step', lint.length === 0, { findings: lint });
   }
   const tl = timeLint(gameDir, m);

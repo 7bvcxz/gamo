@@ -71,7 +71,7 @@ export function configDifferences(a, b) {
 }
 
 // a game command is its name and arguments (Step 28 gameplay QA D4)
-const inputKey = (e) => canonicalJSON({ tick: Number(e.tick), kind: e.kind, action: e.action, pressed: e.pressed, keycode: e.keycode, x: e.x, y: e.y, index: e.index, value: e.value, frames: e.frames, rule: e.rule, on: e.on, at: e.at, name: e.name, args: e.args });
+const inputKey = (e) => canonicalJSON({ tick: Number(e.tick), kind: e.kind, action: e.action, pressed: e.pressed, keycode: e.keycode, x: e.x, y: e.y, index: e.index, moved: e.moved, value: e.value, frames: e.frames, rule: e.rule, on: e.on, at: e.at, name: e.name, args: e.args });
 const eventKey = (e) => canonicalJSON({ tick: Number(e.tick), kind: e.kind, data: e.data ?? null });
 
 /**

@@ -23,7 +23,7 @@ extends SceneTree
 ## counted and reported, never hidden.
 
 const PROTOCOL := "1.0"
-const SDK_VERSION := "0.2.1"
+const SDK_VERSION := "0.2.2"
 const WATCHDOG_MS := 10000
 const MAX_LINE := 1048576
 
@@ -50,6 +50,8 @@ var _adapter_error := ""
 var _attached_scene: Node = null
 var _attach_count := 0
 var _attach_refused := ""
+var _win_want := Vector2i.ZERO       # the window a headless session was asked for
+var _win_kept := false
 var _attach_frame_override := -1     # test hook: attach late (T-ADP-ATTACH control)
 var _game_clock0 := 0
 var _clock_at_ready_read := false
@@ -150,6 +152,9 @@ var _obs_work_ticks := 0             # ticks on which observation did work (trac
 const READS := ["state.get", "state.hash", "events.since", "events.tail", "events.subscribe", "entity.list", "entity.inspect"]
 const PAGE_MAX := 1000
 const REC_MAX_EVENTS := 200000       # events a recording keeps (then counted as lost)
+## What needs a scene waits for one like a read does (Step 30): a command that leaves for another scene is answered before that scene is there, and an advance
+## sent after it was refused or not by how busy the machine was.
+const NEEDS_A_SCENE := ["clock.advance", "input.send", "input.batch", "input.gesture", "env.send", "game.command", "snapshot.take", "control.seed"]
 const DEFER_MS := 2000               # a read waits at most this long for a scene to attach (Step 11 delta NEW-1)
 const DEFER_MAX := 256
 const ANSWER_MAX_BYTES := 900000     # every answer stays under the 1 MiB wire limit (Step 11 review H-1)
@@ -197,6 +202,16 @@ func _initialize() -> void:
 		OS.unset_environment("GAMO_STUDIO_TOKEN")      # game code cannot read the session token (Step 05 review L-05-4)
 		_test_hooks = OS.get_environment("GAMO_STUDIO_TEST_HOOKS") == "1"
 		_session = OS.get_environment("GAMO_STUDIO_SESSION")
+	# a headless window is 64x64 whatever the project says, so what the window decides (where a control is, what a tap hits) was
+	# another game than the one a player sees; a session that names its viewport gets that window headless too (Step 30)
+	var win := OS.get_environment("GAMO_STUDIO_VIEWPORT") if not _web and DisplayServer.get_name() == "headless" else ""
+	if win.contains("x"):
+		_win_want = Vector2i(int(win.get_slice("x", 0)), int(win.get_slice("x", 1)))
+		root.size = _win_want
+		# the window takes the engine's own headless size when it enters the tree, and the scene is made ready right after: it is given the
+		# session's size between the two, or the game lays itself out by a window of 64 by 64 and is then told of another (Momonium's camera
+		# kept the zoom of the first)
+		root.tree_entered.connect(func() -> void: root.size = _win_want, CONNECT_ONE_SHOT)
 	# Studio's clock owns the physics rate (TIME_DOMAINS §6): launched with --fixed-fps R, every engine frame must be exactly
 	# one physics step, so the rate is R before any game code runs (Step 28: Corn's project rate is 60, its quantum 1/30).
 	# A game that runs engine physics at another rate is refused by the eligibility lint (CLOCK_CONTRACT §6).
@@ -268,7 +283,9 @@ func _initialize() -> void:
 	print("STUDIO runner %s session %s mode %s connecting to 127.0.0.1:%d" % [SDK_VERSION, _session, _mode, port])
 
 func _read_clock_at_ready(scene: Node) -> void:
-	_adapter.attach(scene, {"session": _session, "rate": _rate, "provisional": true, "mode": _mode})
+	_adapter.attach(scene, {"session": _session, "rate": _rate, "provisional": true, "mode": _mode, "carry": _carry()})
+	if not _adapter.attached():
+		return                           # told at the first frame (_attach_if_needed)
 	_game_clock0 = _adapter.clock()
 	_clock_at_ready_read = true
 
@@ -315,6 +332,11 @@ func _load_adapter(path: String) -> void:
 			_adapter = null
 			return
 
+## The adapter's helper (Step 30): the script beside this one, given to attach() as ctx["carry"]. An adapter that needs it says
+## ctx["carry"].new(); it is loaded for every adapter, and costs nothing until it is asked.
+func _carry() -> Script:
+	return load((get_script() as Script).resource_path.get_base_dir() + "/carry.gd") as Script
+
 # ------------------------------------------------------------------ main loop callbacks
 
 ## The runner's own time (Step 11 delta H-2): every iteration's two callbacks are timed, so a cost inside
@@ -329,6 +351,10 @@ func _physics_process(delta: float) -> bool:
 	return r
 
 func _physics_body(_delta: float) -> bool:
+	if _win_want != Vector2i.ZERO and root.size != _win_want and not _win_kept:
+		root.size = _win_want            # the engine takes its own size once, on the first frame: before the scene is attached
+	elif _attached_scene != null:
+		_win_kept = true              # from then on a size is the game's to change
 	_physics_frames += 1
 	_in_process_phase = false
 	_tick_ran = false
@@ -442,7 +468,11 @@ func _process_body(_delta: float) -> bool:
 ## clock has not moved, a hash, a checkpoint or an `until` read there is half a tick old, and the next tick's inputs would
 ## reach it inside the present one. Its adapter says `tick_phase: "idle"`, and the same boundary runs after the last node's
 ## _process instead (the late node). Everything else is unchanged: one physics step, one idle phase, then the boundary.
+## `deferred` (Step 30): the same, and the boundary is itself a deferred call made last, so what the nodes put off to the end of the
+## frame (call_deferred, set_deferred) has run before it. A game that lays its controls out in such a call is asked where they are after
+## it, as a player's next tap would find them. Scene timers and tweens still run after it (CLOCK_CONTRACT §6).
 var _tick_idle := false
+var _tick_deferred := false
 var _late_node: Node = null
 
 func _boundary_is_late() -> bool:
@@ -615,24 +645,31 @@ func _pressed_actions() -> Array:
 ## pressed; which keys press it decides what a release does (Step 29 review F4: D and Right held, D let go after a restore that
 ## pressed the action alone, and she stopped).
 var _down: Array = []
+var _began_on := {}                  # _down_id of a finger or a mouse button -> the control it was pressed on (its instance id; 0: on none)
 
 static func _down_id(e: Dictionary) -> String:
 	match String(e["kind"]):
 		"action": return "action:" + String(e["action"])
 		"key": return "key:%d" % int(e["keycode"])
 		"mouse": return "mouse:%d" % int(e.get("button", MOUSE_BUTTON_LEFT))
+		"touch": return "touch:%d" % int(e.get("index", 0))
 	return ""
 
-func _track_down(e: Dictionary, pressed: bool) -> void:
+func _track_down(e: Dictionary, pressed: bool, on := -1) -> void:
 	var k := _down_id(e)
-	if k == "":
-		return
+	if k == "" or bool(e.get("moved", false)):
+		return                           # where a finger was pressed is what is kept: the control it was pressed on gets its release
 	_down = _down.filter(func(d: Dictionary) -> bool: return _down_id(d) != k)
 	if pressed:
 		var d := {}
-		for f in ["kind", "action", "keycode", "button", "x", "y"]:
+		for f in ["kind", "action", "keycode", "button", "index", "x", "y", "is_mouse", "on_control"]:
 			if e.has(f):
 				d[f] = e[f]
+		if k.begins_with("touch") and not d.has("is_mouse"):
+			d["is_mouse"] = not _down.any(func(o: Dictionary) -> bool: return bool(o.get("is_mouse", false)))      # the engine lets one finger be the mouse too: the first, until it lifts
+		if on >= 0:
+			_began_on[k] = on
+			d["on_control"] = on != 0
 		_down.append(d)
 
 func _down_event(d: Dictionary, pressed: bool) -> InputEvent:
@@ -646,8 +683,13 @@ func _down_event(d: Dictionary, pressed: bool) -> InputEvent:
 
 ## What a checkpoint holds down is held down again through the engine's input, by the same events, and no node of the game sees
 ## one: they were pressed before the checkpoint. An action something else pressed is pressed as an action, as before.
+## A finger or a mouse button is pressed again with the window's GUI listening (Step 30): the GUI remembers which control a press began
+## on and gives that one the release. The tree stands meanwhile, so no control is told of the press. Without it a rebuilt scene never heard
+## the finger lift: a kettle held down at the checkpoint went on heating until it burned.
 func _hold_again(run: Dictionary) -> void:
 	var was := root.gui_disable_input
+	var stood := paused
+	paused = true
 	root.gui_disable_input = true
 	for d in _down:
 		Input.parse_input_event(_down_event(d, false))
@@ -656,11 +698,25 @@ func _hold_again(run: Dictionary) -> void:
 		if not String(a).begins_with("ui_"):
 			Input.action_release(a)
 	_down = []
-	for d in run.get("down", []):
-		Input.parse_input_event(_down_event(d, true))
-		_track_down(d, true)
-	Input.flush_buffered_events()
+	var held: Array = run.get("down", [])
+	var on_one := func(d: Dictionary) -> bool: return String(d["kind"]) in ["mouse", "touch"] and bool(d.get("on_control", true))
+	for gui in [false, true]:            # those that met a control last: a window that listens no more forgets what was pressed on it
+		for d in held:
+			if on_one.call(d) != gui:
+				continue                 # a press that met no control must meet none now
+			root.gui_disable_input = not gui
+			var also_mouse := Input.emulate_mouse_from_touch
+			if String(d["kind"]) == "touch" and not bool(d.get("is_mouse", true)):
+				Input.emulate_mouse_from_touch = false      # a second finger that stayed when the first lifted is no mouse: pressed alone it would become one
+			Input.parse_input_event(_down_event(d, true))
+			Input.flush_buffered_events()
+			Input.emulate_mouse_from_touch = also_mouse
+	for d in held:
+		var pointer := String(d["kind"]) in ["mouse", "touch"]
+		var under := control_under(root, Vector2(float(d["x"]), float(d["y"]))) if pointer and bool(d.get("on_control", false)) else null
+		_track_down(d, true, -1 if not d.has("on_control") else under.get_instance_id() if under != null else 0 if not bool(d["on_control"]) else -1)
 	root.gui_disable_input = was
+	paused = stood
 	for pa in run.get("pressed", []):
 		if not Input.is_action_pressed(String(pa["action"])):
 			Input.action_press(String(pa["action"]), float(pa.get("strength", 1.0)))
@@ -678,13 +734,25 @@ func _take_snapshot(id: String, args: Dictionary = {}) -> void:
 	# a rollback capture (Step 12 review L-5): no physics step runs between the apply and the rollback, so a
 	# pending area contact cannot fire twice — the adapter skips its geometric refusals (holds still refuse)
 	var held_ui := _held_controls()
-	if not held_ui.is_empty():
+	if not held_ui.is_empty() and _adapter.has_method("snapshot"):
 		# a GUI control's pressed state is the GUI's, not the game's: every apply rebuilds the scene, and the new
 		# control never saw the press (Step 12 delta NEW-1) — refused, also for a rollback capture
 		_err(id, "E_UNSUPPORTED", "snapshot refused: unsupported state: a GUI control is held (%s): its pressed state cannot be checkpointed" % ", ".join(held_ui))
 		return
+	for d in _down:
+		var began: int = _began_on.get(_down_id(d), 0) if String(d["kind"]) in ["mouse", "touch"] and bool(d.get("on_control", false)) else 0
+		if began != 0 and _adapter.has_method("snapshot"):
+			# the window remembers which control a press began on and gives it the release. Pressed again after an apply, a finger meets what lies there then
+			var now_there := control_under(root, Vector2(float(d["x"]), float(d["y"])))
+			if now_there == null or now_there.get_instance_id() != began:
+				_err(id, "E_UNSUPPORTED", "snapshot refused: unsupported state: a finger is still down on a control that is no longer under it: which one hears it lift cannot be given back")
+				return
 	var rollback := bool(args.get("for_rollback", false))
-	var g: Dictionary = _adapter.snapshot({"for_rollback": rollback}) if _adapter.get_method_argument_count("snapshot") >= 1 else _adapter.snapshot()
+	var g: Dictionary
+	if not _adapter.has_method("snapshot"):
+		g = {"tick": _adapter.clock(), "read": (_adapter.project("game") as Dictionary).get("value", {})}      # a probe of a game that keeps nothing (Step 30): to be compared, never applied
+	else:
+		g = _adapter.snapshot({"for_rollback": rollback}) if _adapter.get_method_argument_count("snapshot") >= 1 else _adapter.snapshot()
 	if g.has("error"):
 		_err(id, "E_UNSUPPORTED", "snapshot refused: unsupported state: %s" % g["error"])
 		return
@@ -694,7 +762,7 @@ func _take_snapshot(id: String, args: Dictionary = {}) -> void:
 		return
 	var answer := {"tick": str(_executed), "game_clock": str(_adapter.clock()), "state_hash": _adapter.state_hash(), "rate": _rate, "mode": _mode, "speed": _speed_text(),
 		"runner": {"pending_inputs": _inputs.duplicate(true), "pressed": _pressed_actions(), "down": _down.duplicate(true), "input_seq": _input_seq, "env_frames_left": _env_frames_left},
-		"game": g, "files": files["files"], "timeline": _timeline}   # presentation is not part of a checkpoint: a restore derives it from the tick
+		"game": g, "files": files["files"], "timeline": _timeline, "window": [root.size.x, root.size.y]}   # presentation is not part of a checkpoint: a restore derives it from the tick
 	var size := JSON.stringify(answer, "", true, true).to_utf8_buffer().size()
 	if size > ANSWER_MAX_BYTES:
 		# one answer is one wire line (< 1 MiB): a larger checkpoint is refused with its size, not lost in a timeout (Step 12 delta NEW-4)
@@ -710,6 +778,52 @@ const HELD_SCAN_MAX := 4096
 func _held_controls() -> Array:
 	# the whole tree under the root: the scene and the game's autoloads (a HUD can live in one: Step 12 delta-4)
 	return held_controls_in(root, HELD_SCAN_MAX)
+
+## The control a press at `p` (the viewport's own coordinates) begins on, as the engine's window finds it: the last one drawn of those that take a
+## press, by canvas layer and then by place in the tree. Null: none. The engine does not say, so it is looked for the same way (static: tested on its own).
+static func control_under(scene: Node, p: Vector2) -> Control:
+	var tops: Array = []                # [layer, control], in the order of the tree
+	var stack: Array = [[scene, 0]]
+	while not stack.is_empty():
+		var at: Array = stack.pop_back()
+		var n: Node = at[0]
+		var layer: int = at[1]
+		if n is CanvasLayer:
+			if not (n as CanvasLayer).visible:
+				continue
+			layer = (n as CanvasLayer).layer
+		elif n is SubViewport or (n is CanvasItem and not (n as CanvasItem).visible):
+			continue
+		elif n is Control:
+			tops.append([layer, tops.size(), n])
+			continue
+		var kids := n.get_children(true)
+		kids.reverse()
+		for c in kids:
+			stack.append([c, layer])
+	tops.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0] if a[0] != b[0] else a[1] < b[1])
+	for i in range(tops.size() - 1, -1, -1):
+		var hit := _hit_in(tops[i][2], p)
+		if hit != null:
+			return hit
+	return null
+
+static func _hit_in(n: CanvasItem, p: Vector2) -> Control:
+	if not n.visible:
+		return null
+	var c := n as Control
+	var inside := false
+	if c != null:
+		var local := c.get_global_transform_with_canvas().affine_inverse() * p
+		inside = bool(c.call("_has_point", local)) if c.get_script() != null and c.has_method("_has_point") else Rect2(Vector2.ZERO, c.size).has_point(local)
+	if c == null or inside or not c.clip_contents:
+		var kids := n.get_children(true)
+		for i in range(kids.size() - 1, -1, -1):
+			if kids[i] is CanvasItem and not (kids[i] as CanvasItem).top_level:
+				var hit := _hit_in(kids[i], p)
+				if hit != null:
+					return hit
+	return c if inside and c.mouse_filter != Control.MOUSE_FILTER_IGNORE else null
 
 ## The buttons held down under `scene`, walking at most `limit` nodes; past the limit the answer says so, so a
 ## checkpoint is refused rather than guessed (static: tested on its own, tests/fixtures/held_controls_test.gd).
@@ -804,6 +918,11 @@ func _snapshot_problem(data: Variant) -> String:
 		return "the checkpoint has no tick"
 	return ""
 
+## Whether this session's window is of the size of the one the checkpoint was taken in; true when it does not say (one made before Step 30).
+func _same_window(data: Dictionary) -> bool:
+	var w: Variant = data.get("window", null)
+	return not (w is Array and w.size() == 2) or (int(w[0]) == root.size.x and int(w[1]) == root.size.y)
+
 func _apply_snapshot(id: String, data: Dictionary, rebuilt: bool = false) -> void:
 	var problem := _snapshot_problem(data)
 	if problem != "":
@@ -813,7 +932,12 @@ func _apply_snapshot(id: String, data: Dictionary, rebuilt: bool = false) -> voi
 	# every apply rebuilds the scene first (Step 12 review B-2): a scene that ran on from the checkpoint keeps
 	# physics-server state no setter rewinds (contacts, a body's place in the broadphase); the adapter asks for
 	# the rebuild through the game's own hand-off and the checkpoint is applied again into the new scene
-	var r: Dictionary = _adapter.restore(g, {"rebuilt": rebuilt}) if _adapter.get_method_argument_count("restore") >= 2 else _adapter.restore(g)
+	if rebuilt:
+		# the window lets go of the control its pointer lies on, before the game's own buttons are told that they are held: told after, they would hear it leave
+		var listens := not root.gui_disable_input
+		root.gui_disable_input = true
+		root.gui_disable_input = not listens
+	var r: Dictionary = _adapter.restore(g, {"rebuilt": rebuilt, "other_window": not _same_window(data)}) if _adapter.get_method_argument_count("restore") >= 2 else _adapter.restore(g)
 	if r.has("reload") and rebuilt:
 		# the scene was just rebuilt for this checkpoint and the adapter asks again: a level this build does not
 		# have would loop forever (Step 12 delta NEW-3)
@@ -893,20 +1017,29 @@ func _attach_if_needed() -> void:
 	if _adapter == null:
 		return
 	var scene := current_scene
-	if scene == null or not is_instance_valid(scene) or not scene.is_node_ready():
-		_attached_scene = null           # between scenes: no tick may run (barrier)
+	if scene == null or not is_instance_valid(scene) or scene.is_queued_for_deletion() or not scene.is_node_ready():
+		# between scenes: no tick may run (barrier). One that is on its way out is no scene to attach to: every adapter says no to it, which was
+		# taken for an attach() that fails, and the session lost its adapter for good (T-OBS-BOUNDS, Step 30's own final run)
+		_attached_scene = null
 		return
 	if scene == _attached_scene and _adapter.attached():
 		return
 	if _attach_frame_override >= 0 and _physics_frames < _attach_frame_override:
 		return
 	var first := _attach_count == 0
-	_adapter.attach(scene, {"session": _session, "rate": _rate, "mode": _mode})
+	_adapter.attach(scene, {"session": _session, "rate": _rate, "mode": _mode, "carry": _carry()})
+	if not _adapter.attached():
+		# an error inside attach() ends it and nothing else: every later call then failed on every frame, and the session hung (Step 30)
+		_adapter_error = "its attach() did not take the scene %s: read the session's log for the script error" % scene.scene_file_path
+		_adapter = null
+		push_error("STUDIO adapter: %s" % _adapter_error)
+		return
 	_apply_audio_policy()
 	var caps: Dictionary = _adapter.capabilities() if _adapter.has_method("capabilities") else {}
 	_hold_actions = caps.get("hold_actions", [])
 	_pres_binding = String(caps.get("presentation_binding", "exact"))
-	_tick_idle = String(caps.get("tick_phase", "physics")) == "idle"
+	_tick_idle = String(caps.get("tick_phase", "physics")) in ["idle", "deferred"]
+	_tick_deferred = String(caps.get("tick_phase", "physics")) == "deferred"
 	_pres_binding_reason = String(caps.get("presentation_reason", ""))
 	_attached_scene = scene
 	_restored_bare = -1                  # a scene the game built itself (the next level): the straight run builds it too
@@ -934,6 +1067,8 @@ func _attach_if_needed() -> void:
 			_declare_rebase(_rebase_on_reattach, expect, c, _rebase_expect)
 			_rebase_on_reattach = ""
 			_rebase_expect = -1
+		elif not _restore_wait.is_empty():
+			pass                             # rebuilt for a checkpoint, at whatever clock the game starts with: no tick runs until it is applied, and applying it checks the clock (Step 30)
 		elif c != expect:
 			# a re-attach must find the game's clock where the scheduler left it (CLOCK §2, review H-2)
 			_reattach_jumps += 1
@@ -1166,6 +1301,9 @@ func _uncommit() -> void:
 			# and applying it again would take it twice. It stays applied, before the tick that really runs, as when it was
 			# recorded (between ticks). Round-2 D13: it fell through to the action branch, a script error aborted the
 			# un-commit after the tick's later presses were inverted and before they were queued again: they were lost
+			continue
+		if bool(e.get("moved", false)):
+			_gesture_deliver(_move_event(e, true))   # back to where it was: the finger is still down
 			continue
 		_track_down(e, not bool(e["pressed"]))
 		if String(e["kind"]) == "key":
@@ -1540,7 +1678,7 @@ func _apply_inputs(tick: int, held := false) -> void:
 				# gesture level (Step 13): a keyboard, mouse or touch event through the game's own input handling
 				# (the input map turns a key into its action; a button takes the mouse; touch emulates the mouse);
 				# delivered with the pause lifted, so a GUI control takes it as in a running game (review H3)
-				if _mode != "realtime" and String(e["kind"]) in ["mouse", "touch"] and _adapter.has_method("wall_guarded_input"):
+				if _mode != "realtime" and String(e["kind"]) in ["mouse", "touch"] and not bool(e.get("moved", false)) and _adapter.has_method("wall_guarded_input"):
 					# a gesture the game itself decides by wall time (Corn: its synthetic-mouse guard, its reset confirmation's
 					# arming: TIME_DOMAINS wall-guard) has an outcome that depends on the speed. It is delivered as it would be,
 					# and counted and reported, never silent (Step 28 part 2): such a run is not speed-independent evidence
@@ -1550,8 +1688,10 @@ func _apply_inputs(tick: int, held := false) -> void:
 						_wall_guarded += 1
 						_wall_guarded_last = {"tick": str(tick), "kind": String(e["kind"]), "why": why}
 						_event("input_wall_guarded", _wall_guarded_last)
+				var press := String(e["kind"]) != "key" and bool(e["pressed"]) and not bool(e.get("moved", false))
+				var under := control_under(root, Vector2(float(e["x"]), float(e["y"]))) if press else null      # before the press: what it does may put another there
 				_gesture_deliver(_gesture_event(e, bool(e["pressed"])))
-				_track_down(e, bool(e["pressed"]))
+				_track_down(e, bool(e["pressed"]), (under.get_instance_id() if under != null else 0) if press else -1)
 				if not held:
 					_last_applied.append(e)
 			"fixture":
@@ -1703,8 +1843,27 @@ func _gesture_deliver(ev: InputEvent) -> void:
 	Input.flush_buffered_events()
 	paused = was
 
+## The pointer or the finger moving while it is down: from where it was, by dx and dy, to x and y.
+func _move_event(e: Dictionary, back := false) -> InputEvent:
+	var by := root.get_final_transform().basis_xform(Vector2(float(e["dx"]), float(e["dy"])))
+	var to := root.get_final_transform() * Vector2(float(e["x"]), float(e["y"]))
+	if String(e["kind"]) == "mouse":
+		var m := InputEventMouseMotion.new()
+		m.position = to - by if back else to
+		m.global_position = m.position
+		m.relative = -by if back else by
+		m.button_mask = MOUSE_BUTTON_MASK_LEFT
+		return m
+	var t := InputEventScreenDrag.new()
+	t.index = int(e.get("index", 0))
+	t.position = to - by if back else to
+	t.relative = -by if back else by
+	return t
+
 ## A gesture event from a recorded entry (pressed or its inverse).
 func _gesture_event(e: Dictionary, pressed: bool) -> InputEvent:
+	if bool(e.get("moved", false)):
+		return _move_event(e)
 	match String(e["kind"]):
 		"key":
 			var k := InputEventKey.new()
@@ -2380,8 +2539,8 @@ func _request(m: Dictionary) -> void:
 		return
 	var args: Dictionary = m.get("args", {}) if typeof(m.get("args", {})) == TYPE_DICTIONARY else {}
 	var cmd := String(m.get("cmd", ""))
-	if cmd in READS:
-		if _adapter != null and _attached_scene == null and _adapter_error == "" and _state != "closing":
+	if cmd in READS or cmd in NEEDS_A_SCENE:
+		if _adapter != null and _attached_scene == null and _adapter_error == "" and _attach_refused == "" and _state != "closing":
 			# a scene change in progress: answered once the next scene is attached (review L-9) — but never forever
 			# (Step 11 delta NEW-1): a read waits at most 2 s, at most 256 wait, and each is counted once
 			if not m.has("_deferred_at"):
@@ -2395,6 +2554,7 @@ func _request(m: Dictionary) -> void:
 				return
 			_deferred_reads.append(m)
 			return
+	if cmd in READS:
 		if _must_wait(cmd):
 			# a tick ran in this iteration and its idle phase (animation, tweens, particles) has not, or the next tick's
 			# inputs are in: answered between the two ticks (Step 11, snapshot consistency; Step 29 review F3)
@@ -2615,8 +2775,18 @@ func _request(m: Dictionary) -> void:
 				if after != "" and _adapter.has_method("entities_after"):
 					page = _adapter.entities_after(String(args.get("kind", "")), after, lim)   # a cursor over a live set (review L-2)
 					off = int(page.get("offset", 0))
+				elif after != "":
+					# an adapter with no cursor of its own lists its ids in their order: the page after this one is found in the whole list, never the first again
+					var whole: Dictionary = _adapter.entities(String(args.get("kind", "")), 0, 1000000)
+					var rows: Array = whole.get("items", [])
+					while off < rows.size() and String(rows[off]["id"]) <= after:
+						off += 1
+					page = {"items": rows.slice(off, off + lim), "total": rows.size()} if not whole.has("error") else whole
 				else:
 					page = _adapter.entities(String(args.get("kind", "")), off, lim)
+				if page.has("error"):
+					_err(id, "E_UNSUPPORTED", "the adapter cannot list them: %s" % page["error"])     # it was an empty list before: "there is nothing" (Step 30)
+					return
 				var items: Array = page.get("items", [])
 				if items.size() > lim:
 					items = items.slice(0, lim)   # an adapter that returns more than a page is cut, and says so
@@ -2733,7 +2903,7 @@ func _request(m: Dictionary) -> void:
 				_ok(id, {"scheduled": n, "pending": _inputs.size()})
 		"snapshot.take", "snapshot.apply":
 			if _need_adapter(id):
-				if not _adapter.has_method("snapshot") or not _adapter.has_method("restore"):
+				if (not _adapter.has_method("snapshot") or not _adapter.has_method("restore")) and not (cmd == "snapshot.take" and bool(args.get("probe", false))):
 					_err(id, "E_UNSUPPORTED", "the adapter takes no checkpoints")
 				elif _mode == "realtime":
 					_err(id, "E_UNSUPPORTED", "checkpoints need Studio's clock (step or engine-fixed-step): under the game's own driver there is no tick boundary to capture or restore at")
@@ -2929,10 +3099,25 @@ func _late_frame() -> void:
 		_audible_unpaced += 1
 	_tick_audible = false
 	if _boundary_is_late():
-		_in_process_phase = false        # every consumer of this tick has run: a read is answered now, not deferred
-		var t0 := Time.get_ticks_usec()
-		_boundary()                      # a watchdog that ends the session has already asked the tree to quit
-		_runner_us += Time.get_ticks_usec() - t0
+		if _tick_deferred:
+			_put_off.call_deferred(LATE_ROUNDS)
+		else:
+			_late_boundary()
+
+## Under `deferred` the boundary waits for what the frame put off, and for what that puts off in turn (a call made in a deferred call joins
+## the end of the same queue): so many rounds, which is as deep as a tick may nest them (CLOCK_CONTRACT §6).
+const LATE_ROUNDS := 3
+func _put_off(rounds: int) -> void:
+	if rounds > 0:
+		_put_off.call_deferred(rounds - 1)
+	else:
+		_late_boundary()
+
+func _late_boundary() -> void:
+	_in_process_phase = false            # every consumer of this tick has run: a read is answered now, not deferred
+	var t0 := Time.get_ticks_usec()
+	_boundary()                          # a watchdog that ends the session has already asked the tree to quit
+	_runner_us += Time.get_ticks_usec() - t0
 
 func _make_late_node() -> void:
 	var gs := GDScript.new()
@@ -3165,6 +3350,19 @@ func _gesture_plan(args: Dictionary) -> Dictionary:
 	press["pressed"] = true
 	if kind != "release":
 		plan.append(press)
+	# a drag (Step 30): where the finger or the pointer is at ticks after its press, an event for each; it lets go at the last place
+	for mv in args.get("moves", []):
+		var m := e.duplicate()
+		m["tick"] = at + int(mv[0])
+		m["pressed"] = true
+		m["moved"] = true
+		m["dx"] = float(mv[1]) - float(e["x"])
+		m["dy"] = float(mv[2]) - float(e["y"])
+		m["x"] = float(mv[1])
+		m["y"] = float(mv[2])
+		e["x"] = m["x"]
+		e["y"] = m["y"]
+		plan.append(m)
 	if kind == "tap" or kind == "hold" or kind == "release":
 		var rel := e.duplicate()
 		rel["tick"] = at + (0 if kind == "release" else maxi(1, int(args.get("hold_ticks", 1))))

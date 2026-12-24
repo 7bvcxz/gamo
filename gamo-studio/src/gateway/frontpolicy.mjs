@@ -46,7 +46,7 @@ const TABLE = {
   // starts its own sessions or runs and changes nothing that exists, except a run it names to write into (WRITES_INTO_RUN:
   // one this front end made); a session it answers with (SESSION_CREATORS, or a kept one) becomes this editor's
   new: ['session.start', 'balance.simulate', 'balance.sweep', 'capture.ticks', 'play.run', 'play.replay', 'qa.run', 'qa.reproduce', 'replay.play', 'scenario.load', 'scenario.reproduce',
-    'scenario.run', 'snapshot.restore', 'timescale.run', 'run.create', 'team.run.start', 'build.export', 'release.rehearse', 'workspace.snapshot'],
+    'scenario.run', 'snapshot.restore', 'snapshot.prove', 'timescale.run', 'run.create', 'team.run.start', 'build.export', 'release.rehearse', 'workspace.snapshot'],
   // through the daemon, daemon.start starts nothing: it answers the gateway's status (every session). It grants nothing.
   status: ['daemon.start'],
   // a project's records in the Studio home (asset sets, clips, QA baselines and defects) or, with --allow authoring, its

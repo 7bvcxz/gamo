@@ -68,7 +68,13 @@ applied) — while paused, stepping or running at any speed (T-SNAP-EXACT takes 
   GUI's, the rebuilt scene's control never saw the press, and the release would not reach it (delta NEW-1:
   a mouse hold on the DASH button across a checkpoint lost the next dash). A held `TouchScreenButton` (a
   Node2D, not a Control) counts too. The walk covers at most 4096 nodes; past that the checkpoint is refused,
-  not guessed. T-SNAP-GUI-HELD drives a touch-screen button, a push button and a pressed toggle with real
+  not guessed. A finger or a mouse button held over a control that is **no button** (a `_gui_input` of the game's own) is
+  carried (Step 30): after the apply it is pressed again with the tree standing, so the window's GUI knows which control the press
+  began on and gives that one its release, and no control is told of the press. Before, a kettle held down at the checkpoint never
+  heard the finger lift and burned (Popcorn & Glory, T-ADOPT-popcorn-glory). A finger remembers whether it began on a control
+  (`on_control`) and whether the engine lets it be the mouse too (`is_mouse`: the first that is down, until it lifts); pressed again, one that began on none
+  meets none, and a second finger stays no mouse. One that began on a control which is no longer under it is refused: nothing can give that control the
+  release (Step 30, found by a random hand; T-CONTROL-UNDER, T-MOMO-SCREEN). T-SNAP-GUI-HELD drives a touch-screen button, a push button and a pressed toggle with real
   input in headless Godot, plus a tree past the limit (delta-3: these had no test);
 - a checkpoint **larger than one answer** (900 KB as JSON: one wire line): refused with its size, not lost
   in a timeout (delta NEW-4); the game's save files count at most 512 KB of it;
@@ -157,6 +163,15 @@ A refused file changes nothing (T-SNAP-REFUSE checks the state hash).
 - A checkpoint may say where the window put the game's controls (`game.layout`, ADAPTER_CONTRACT §2, Step 29). Restored into a window
   of another size the game lays them out again: the state is the checkpoint's (`exact: true`), the places are not, and the answer
   says so (`window_changed: {checkpoint, session}`), since a click at the same place may meet another control.
+- Every checkpoint says which window it was taken in (`window`, Step 30 review M2). A restore that names no `viewport` opens one of that size, so a
+  route's tap meets the control it met; one that names another is told `window_changed`. In place (`snapshot.load`) the session's own window stays, and
+  the answer says the same when it is another. A checkpoint of an older Studio has no window and is opened as before. **T-RESTORE-WINDOW**.
+- Whether a checkpoint can be put back is known when it has been. `snapshot.prove` does it once, in a session of its own that is stopped after, and says what is
+  not back; it is for a checkpoint that will be needed later, and for an adapter that shows its screen again instead of carrying it (Step 30, **T-PROVE**).
+- An apply that failed, and whose rollback failed too, leaves a session that is no run at all. It answers what it is asked, its verdict is `FAIL` with
+  the reason, and it stays so (`session.verdict`, Step 30 review C1; **T-BROKEN-SESSION**).
+- After every apply Studio takes the state once more and compares it with the checkpoint, section by section; what differs refuses the apply by name.
+  The adapter's `picture` section is in no comparison of states: it is what the adapter itself asks about its screen (ADAPTER_CONTRACT §2, `carry.look`).
 - What an apply sets: the game (through the adapter), the tick and game clock, the anchor, the queued
   inputs, what the inputs hold down (`runner.down`: the keys, mouse buttons and actions, pressed again by the same events in
   their order with no edge and with no node of the game seeing one, Step 29: two keys can hold one action, and a

@@ -14,8 +14,8 @@ calls it. It is pinned to the game state it was verified against (§6).
 - `attach(scene, ctx)` at the attach point of CLOCK_CONTRACT §2 (the runner's first `MainLoop`
   callback after `_ready`; natively the runner instances the main scene in its `_initialize`, in a Web QA build it adopts
   the `current_scene` the engine created); again after every
-  `SceneTree.scene_changed` (re-attach). While no adapter is attached, time commands answer
-  `E_SESSION` (`reattaching`). Test **T-ADP-REATTACH**: a game-initiated scene change at 20x is
+  `SceneTree.scene_changed` (re-attach). While no scene is attached, whatever needs one waits for the next, two seconds at
+  most, and then answers `E_SESSION` (Step 30, **T-WAITS-FOR-SCENE**; before, a time command was refused at once). Test **T-ADP-REATTACH**: a game-initiated scene change at 20x is
   followed by re-attach before the next tick; the new scene's own driver never advances game time
   [07; Momonium 30].
 - `clock_mode(mode)` (optional, Step 28): the runner's clock mode (`realtime`, `engine-fixed-step`,
@@ -35,7 +35,29 @@ calls it. It is pinned to the game state it was verified against (§6).
   (`wall_guarded_inputs`) and fails the verdict.
 - `tick_phase` in `capabilities()` and in the manifest (optional, Step 29): `idle` for a game whose rules run in
   `_process(delta)`; the runner's tick boundary is then after the last node's `_process` (CLOCK_CONTRACT §6). Without it, or
-  `physics`, the boundary is after the physics step.
+  `physics`, the boundary is after the physics step. `deferred` (Step 30): as `idle`, and after the frame's deferred calls too.
+- `ctx["carry"]` in `attach` (Step 30, SDK 0.2.2): the SDK's helper script (`sdk/README.md`). An adapter that needs it declares
+  `sdk_range: "^0.2.2"`.
+- An `attach()` that ends in an error leaves `attached()` false: the runner says so (`its attach() did not take the scene …`), the
+  session answers every command with it, and nothing waits (Step 30, **T-ATTACH-TOLD**; before, the session hung).
+- `after_boundary` in the manifest (Step 30): the functions whose timer, tween or, under `idle`, deferred call runs after the tick's
+  boundary and may, each with the reason (what it changes is a picture no rule, save or tap reads). T-TICK-PHASE refuses one that is not
+  named, and a name where nothing is deferred.
+- `snapshot()`/`restore()` are optional (Step 30). A game that keeps nothing declares `snapshot: {"level": "unsupported", "reason": …}`.
+  A checkpoint is then refused; a replay from tick 0 plays and seeks (back in a fresh copy); a time-equivalence matrix reads
+  `project("game")` at its probes in place of a checkpoint's body.
+- What a checkpoint does not carry whole it has to **ask about** (Step 30 review C1, M1). An adapter that puts back only what of a screen decides a tap
+  writes `carry.look(root, PICTURE)` into the checkpoint and compares it with the screen after its `restore()` (`carry.apart`): which touchable
+  controls are there and where, whether each is asleep, and every plain script variable. What is not back is named and the restore is refused; what may differ is
+  named in `PICTURE` with its reason, and T-NAMES-REAL holds every such name against the game's scripts. An object that cannot be made again
+  without being told how (its `_init` asks for arguments) is refused when the checkpoint is **saved**, unless `make` says how.
+  A screen is laid out by what it said at the time, so a control lies where an earlier moment left it: `carry.places(root)` goes into the checkpoint and
+  `carry.put(root, places)` lays everything back, words included, called again behind what containers have put off until nothing moves. After it a control's
+  place tells only of one that could not be laid back. The adapter looks once more in the take that follows a restore (`for_rollback`), when all of it has run
+  (T-LATE-LOOK).
+- A tap the game judges by the wall clock is told by `wall_guarded_input(e)` (Step 28), and such a run is no evidence. Better is a rule that counts ticks: an
+  adapter that writes the noted wall time again before every tick's inputs makes the same tap the same tap at every speed, and a checkpoint can carry what is
+  left of the wait (Popcorn's restart and its contests, Step 30; T-POP-SECOND-TAP).
 - `draw_gate(open: bool)` (optional, Step 29): hold the game's `_draw` callbacks back while no frame can be seen, show them
   again when one will be (CLOCK_CONTRACT §12). Only for a game whose drawing writes nothing a rule, a save or a hit test
   reads: the adoption shows it (Motorio: T-MOT-DRAW-PURE). Corn's drawing creates saved entries, so Corn's adapter has none.
@@ -72,7 +94,10 @@ calls it. It is pinned to the game state it was verified against (§6).
 Declared once in the manifest (`contracts/studio-manifest.schema.json`), implemented by
 `commands()`; levels `action` (calls the function the player's UI handler calls), `gesture`
 (InputEvents at a tick, flushed — CLOCK_CONTRACT §5), `fixture` (state injection, separately
-permitted), `read`, `authoring`. Conformance: implemented set = declared set; **T-ADP-ACTION-UI**:
+permitted), `read`, `authoring`. A command's input closes its properties and gives a number its unit, as
+any command of Studio's does; a field that must stay open says why (`x-open`). **T-ADP-COMMANDS** (Step
+30, part of `adapter.conformance`): the manifest matches its contract and every command it declares can be
+registered. Before it, two adapters passed conformance and had no commands: only the registry had looked. Conformance: implemented set = declared set; **T-ADP-ACTION-UI**:
 each action command and its UI equivalent produce the same state [07 reference; each adoption].
 
 ## 4. Frame-loop rule inventory, census and T-LOOP-EQUIV v2 (C-5; corrected after re-review N-2, N-4)

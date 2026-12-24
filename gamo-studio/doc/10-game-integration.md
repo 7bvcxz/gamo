@@ -5,14 +5,14 @@ id: game-integration
 ---
 # 게임 통합
 
-Studio가 다루는 게임은 레퍼런스 샌드박스와, Step 27부터 **Quadrillion Corn**, Step 29부터 **Motorio**다(둘 다 어댑터만 붙였다). 실제 게임은 아래 순서로 하나씩 이관하며, 이관해도 게임의 단독 실행·Web export·플레이어 저장은 바뀌지 않아야 한다.
+Studio가 다루는 게임은 레퍼런스 샌드박스와 실제 게임 여덟이다: **Quadrillion Corn**(Step 27), **Motorio**(Step 29), 그리고 Step 30의 여섯. 모두 어댑터만 붙였다. 게임은 하나씩 이관하며, 이관해도 게임의 단독 실행·Web export·플레이어 저장은 바뀌지 않아야 한다.
 
 | Step | 내용 | 상태 |
 |---|---|---|
-| 27 · [#223](https://github.com/7bvcxz/gamo/issues/223) | Quadrillion Corn 파일럿 — 기준선, 어댑터, 명령 범위 | 어댑터·명령·수락 완료, 독립 리뷰 대기 ([PILOT_CORN](../architecture/PILOT_CORN.md)) |
-| 28 · [#224](https://github.com/7bvcxz/gamo/issues/224) | Quadrillion Corn 파일럿 — 게임 시계, 20배 플레이, 독립 QA | 계획 |
-| 29 · [#225](https://github.com/7bvcxz/gamo/issues/225) | Motorio 파일럿 — 물리, 생존, 자동화, 게임 간 증명 | 어댑터·시계·수락 ([PILOT_MOTORIO](../architecture/PILOT_MOTORIO.md)) |
-| 30 · [#226](https://github.com/7bvcxz/gamo/issues/226) | 나머지 게임 — 인벤토리 순서대로 이관 | 계획 |
+| 27 · [#223](https://github.com/7bvcxz/gamo/issues/223) | Quadrillion Corn 파일럿 — 기준선, 어댑터, 명령 범위 | 닫힘 ([PILOT_CORN](../architecture/PILOT_CORN.md)) |
+| 28 · [#224](https://github.com/7bvcxz/gamo/issues/224) | Quadrillion Corn 파일럿 — 게임 시계, 20배 플레이, 독립 QA | 열림: 만들고 잰 것은 끝났고, 팀 게이트의 마지막 결함(D25)을 다시 리뷰할지가 소유자의 결정으로 남아 있다 |
+| 29 · [#225](https://github.com/7bvcxz/gamo/issues/225) | Motorio 파일럿 — 물리, 생존, 자동화, 게임 간 증명 | 닫힘 ([PILOT_MOTORIO](../architecture/PILOT_MOTORIO.md)) |
+| 30 · [#226](https://github.com/7bvcxz/gamo/issues/226) | 나머지 게임 — 인벤토리 순서대로 이관 | 여섯을 붙이고 셋은 이유와 함께 붙이지 않음 ([ADOPTION](../architecture/ADOPTION.md)) |
 | 31 · [#227](https://github.com/7bvcxz/gamo/issues/227) | 새 게임 템플릿, SDK 문서, 이관 절차 | 계획 |
 
 ## 게임 하나를 이관한다는 것
@@ -44,3 +44,13 @@ Motorio는 일부러 고른 다른 모양의 게임이다. Corn에는 정수 틱
 - **저장은 스냅샷이 아니다.** Motorio의 저장은 고양이가 들고 있던 것, 진행 중인 홀드, 밤의 단계를 뺀다. Studio 체크포인트는 그것까지 비트 단위로 되돌린다.
 
 다음에 비슷한 게임을 붙일 때의 순서는 [PILOT_MOTORIO §6](../architecture/PILOT_MOTORIO.md)에 있다.
+
+## 나머지 게임을 붙이며 (Step 30)
+
+저장소의 게임을 다시 세어 여섯을 더 붙였다: Momonium, Momonium Fun Lab, Popcorn & Glory, Windup, Bubble Wrap Empire, Snowball Relay. **게임 코드는 한 줄도 바꾸지 않았다.** 게임마다 무엇이 되고 무엇이 안 되는지, 붙이지 않은 셋(Gunslinger, Looproom, Nowhere)의 이유는 [ADOPTION.md](../architecture/ADOPTION.md)가 원본이다.
+
+- **속도는 정확함과 다른 약속이다.** 여섯 모두 어떤 속도에서도 틱마다 같은 게임이다. 그러나 20배를 실제로 내는 것은 넷이고, Momonium은 10배, Popcorn은 2배까지다. 한 프레임의 화면 계산이 무겁기 때문이다. Studio는 못 내는 속도를 낸다고 말하지 않고, 프레임을 늘려 맞추지도 않는다.
+- **체크포인트가 없는 게임도 있다.** Fun Lab은 아무것도 저장하지 않는다. 억지로 만들지 않고 '없음'을 이유와 함께 선언했고, 기록한 입력을 처음부터 20배로 다시 돌려 같은 판을 얻는다.
+- **게임 자신의 루프와 비교한다.** Studio 없이 엔진이 돌린 판과 세션의 판이 같은지를 게임마다 확인했다. 세션끼리만 비교할 때는 보이지 않던 결함 넷이 여기서 나왔다: 한 손가락이 두 번 눌리는 경로, 창 크기를 늦게 받은 화면, 사라진 조작 배치, 다시 세기 시작한 시계.
+- **복원은 어색한 순간에 해 본다.** 손가락이 눌린 채, 패널이 열린 채, 섬을 판 직후. 주전자를 누른 채 복원하면 손을 떼도 끓던 결함과, 두 변수가 함께 쥔 목록이 둘로 갈라지던 결함이 그렇게 드러났다.
+- **아무 손이나 시켜 본다.** 고른 순간에는 고른 사람이 떠올린 것만 있다. `tools/acceptance/random-hand.mjs`는 시드로 정해진 손이 규칙 안에서 아무렇게나 누르며 체크포인트를 뜨고, 되돌린 판이 이어 간 판과 같은 곳에서 끝나는지 본다. 리뷰어의 이런 손이 찾은 결함이 사람이 고른 상황보다 많았다. 되돌릴 수 없는 순간은 이유를 말하고 저장을 거절한다.

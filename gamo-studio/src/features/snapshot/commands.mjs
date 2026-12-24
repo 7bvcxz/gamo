@@ -7,7 +7,7 @@ import path from 'node:path';
 import { withMeta, createAjv } from '../../registry/registry.mjs';
 import { StudioError } from '../../core/errors.mjs';
 import { SID, TICK, obj, sessionPort, sessionMeta } from '../../core/sessionargs.mjs';
-import { snapshotPath, makeDocument, writeSnapshot, loadSnapshot, compatibility, listSnapshots, snapshotBody, takeArgs, applyArgs, applyCheckpoint, pictureWarnings } from '../../core/snapshots.mjs';
+import { snapshotPath, makeDocument, writeSnapshot, loadSnapshot, compatibility, listSnapshots, snapshotBody, take, applyCheckpoint, applyTransactional, pictureWarnings, windowOf } from '../../core/snapshots.mjs';
 import { leaves } from '../../core/projection.mjs';
 import { studioHome } from '../../workspace/home.mjs';
 import { STUDIO_ROOT } from '../../core/paths.mjs';
@@ -41,33 +41,6 @@ const validDoc = (d) => {
 };
 const load = (file) => loadSnapshot(file, validDoc);
 
-// take 10 s + apply 20 s + check 10 s + rollback 15 s: a load ends inside its 60 s (Step 12 delta NEW-10)
-const take = (send, manifest, extra = {}) => send('snapshot.take', takeArgs(manifest, extra), { timeoutMs: 10000 });
-const doApply = (send, body, runDir, timeoutMs = 15000) => send('snapshot.apply', applyArgs(body, runDir), { mutation: true, timeoutMs });
-
-const applyChecked = applyCheckpoint;
-
-/**
- * Apply `doc` to a paused session, or nothing: holding the session (no other mutation runs in between,
- * review M-4), the state before is taken first; if the apply fails or reaches another state than the
- * checkpoint recorded, the state before is applied again (rollback).
- */
-async function applyTransactional(port, sid, doc, exact, opts) {
-  const manifest = port.manifest(sid); const runDir = port.runDir(sid);
-  return port.exclusive(sid, async (send) => {
-    let before;
-    try { before = await take(send, manifest, { for_rollback: true }); } catch (e) { throw new StudioError('E_SESSION', `the current state cannot be checkpointed for a rollback, so nothing is applied: ${e.message}`, { cause: e.code }); }
-    let res; let failure = null;
-    try { ({ res, failure } = await applyChecked(send, manifest, runDir, doc.body, exact ? doc.header.state_hash : null)); } catch (e) {
-      if (['E_SESSION', 'E_UNSUPPORTED', 'E_SCHEMA'].includes(e.code)) throw e;   // refused before anything changed: nothing to roll back
-      failure = { code: e.code ?? 'E_RUNTIME', message: e.message };
-    }
-    if (!failure) return res;
-    let back;
-    try { back = await doApply(send, snapshotBody(before), runDir); } catch (e) { throw new StudioError('E_CHECK_FAILED', `${failure.message}; the rollback failed too: ${e.message} — stop this session`, { failure, rolled_back: false }); }
-    throw new StudioError('E_CHECK_FAILED', `${failure.message}; rolled back to tick ${before.tick}`, { failure, rolled_back: back.state_hash === before.state_hash, tick: before.tick, state_hash: back.state_hash });
-  }, opts);
-}
 const recoveryWarning = (r) => (r.recovered_from ? [`the checkpoint file was unusable (${r.primary_error.message}); its ${r.recovered_from === 'temporary' ? 'complete temporary from an interrupted save' : 'backup (an older checkpoint)'} was used`] : []);
 const bareWarning = (res) => (res.picture === false ? pictureWarnings(['restored_not_drawn']) : []);
 
@@ -83,7 +56,7 @@ export function register(reg) {
     const file = snapshotPath(homeOf(ctx), info.project, ns, inp.name);
     const t = await take((c, a, o) => port.request(inp.session, c, a, o), port.manifest(inp.session));
     const header = { kind: 'qa_checkpoint', project: info.project, namespace: ns, name: inp.name, session: inp.session, taken_at: new Date().toISOString(),
-      tick: t.tick, game_clock: t.game_clock, rate: t.rate, mode: t.mode, speed: t.speed, state_hash: t.state_hash, runtime: info.runtime, identity_sha256: info.identity_sha256, build: info.build };
+      tick: t.tick, game_clock: t.game_clock, rate: t.rate, mode: t.mode, speed: t.speed, state_hash: t.state_hash, runtime: info.runtime, identity_sha256: info.identity_sha256, build: info.build, ...(t.window ? { window: t.window } : {}) };
     // the session's fixture taint (every control it ever took, on or off, and what was restored into it) and the controls
     // in force now: what starts from this checkpoint is fixture-assisted, never earned (Step 18; review F1: the controls
     // in force alone were cleared by turning a control off before the save)
@@ -156,16 +129,30 @@ export function register(reg) {
     const r = load(snapshotPath(homeOf(ctx), inp.project, ns, inp.name));   // refuse a bad file before starting anything
     if (r.doc.header.project !== inp.project) throw new StudioError('E_VERSION', `the checkpoint is of ${r.doc.header.project}`);
     carryTaint(port, null, r.doc, ctx);   // refused before anything starts
-    const s = await port.start({ project: inp.project, mode: inp.mode ?? 'step', ...(inp.runtime ? { runtime: inp.runtime } : {}), ...(inp.include_dirty ? { include_dirty: true } : {}), ...(inp.viewport ? { viewport: inp.viewport } : {}),
+    const s = await port.start({ project: inp.project, mode: inp.mode ?? 'step', ...(inp.runtime ? { runtime: inp.runtime } : {}), ...(inp.include_dirty ? { include_dirty: true } : {}), ...(inp.viewport ?? windowOf(r.doc) ? { viewport: inp.viewport ?? windowOf(r.doc) } : {}),
       ...(inp.fixture_env ? { fixture_env: inp.fixture_env } : {}) }, ctx);
     try {
       carryTaint(port, s.session, r.doc, ctx);
       const info = port.build(s.session);
       const c = compatibility(r.doc, info, { allowBuildMismatch: !!inp.allow_build_mismatch });
-      const { res, failure } = await port.exclusive(s.session, (send) => applyChecked(send, port.manifest(s.session), port.runDir(s.session), r.doc.body, c.exact ? r.doc.header.state_hash : null), { signal: ctx.signal, critical: ctx.critical });
+      const { res, failure } = await port.exclusive(s.session, (send) => applyCheckpoint(send, port.manifest(s.session), port.runDir(s.session), r.doc.body, c.exact ? r.doc.header.state_hash : null, r.doc.header.window ?? null), { signal: ctx.signal, critical: ctx.critical });
       if (failure) throw new StudioError('E_CHECK_FAILED', failure.message, { session: s.session, differs: failure.differs ?? null, values: failure.values ?? null });
       return withMeta({ session: s.session, tick: res.tick, game_clock: res.game_clock, state_hash: res.state_hash, exact: c.exact, mismatches: c.mismatches, runtime_changed: c.runtime_changed, window_changed: res.window_changed ?? null, recovered_from: r.recovered_from, migrated_from: r.migrated_from,
         files: r.doc.body.files ? Object.keys(r.doc.body.files) : null, picture: res.picture ?? null, presentation: res.presentation }, { session: s.session, run: s.run, ...(r.recovered_from || res.picture === false ? { warnings: [...recoveryWarning(r), ...bareWarning(res)] } : {}) });
     } catch (e) { await port.stop(s.session).catch(() => {}); throw e; }
+  });
+
+  // A checkpoint is taken by what an adapter knows of its game; whether it can be put back is known when it has been (Step 30's re-check: Momonium took several
+  // that it could not). For one that matters later, this is asked now.
+  reg.register({ ...common, id: 'snapshot.prove', version: '1.0.0', summary: 'Put a checkpoint back once in a session of its own, which is then stopped: whether it can be, and if not, what is not back',
+    side_effect: 'control', timeout_ms: 300000, idempotent: true, session: 'none', cancellable: true, errors: [...common.errors, 'E_PERMISSION', 'E_CANCELLED'],
+    input: obj({ project: PROJECT, name: NAME, namespace: NS, include_dirty: { type: 'boolean' } }, ['project', 'name']),
+    output: { type: 'object', required: ['name', 'proved'], properties: { name: { type: 'string' }, tick: { type: ['string', 'null'] }, proved: { type: 'boolean' }, exact: { type: ['boolean', 'null'] }, why: { type: ['string', 'null'], description: 'what is not back, by name' } } },
+    examples: [{ input: { project: 'gamo-studio-reference-sandbox', name: 'before-boss' } }],
+  }, async (inp, ctx) => {
+    const r = await ctx.invoke('snapshot.restore', { project: inp.project, name: inp.name, ...(inp.namespace ? { namespace: inp.namespace } : {}), ...(inp.include_dirty ? { include_dirty: true } : {}) });
+    if (r.ok) { await sessionPort(ctx).stop(r.result.session).catch(() => {}); return { name: inp.name, tick: r.result.tick, proved: true, exact: r.result.exact, why: null }; }
+    if (r.error.code !== 'E_CHECK_FAILED') throw new StudioError(r.error.code, r.error.message, r.error.details);      // nothing was learned of the checkpoint
+    return { name: inp.name, tick: null, proved: false, exact: null, why: r.error.message };
   });
 }

@@ -1,0 +1,3204 @@
+{
+  "schema": "gamo-studio.adapter/1",
+  "game": "momonium-experiments",
+  "adapter_version": "0.1.0",
+  "sdk_range": "^0.2.2",
+  "verified_game_commit": "bc23e30bb970f5cc2053fafabc47dd0d90fd189b",
+  "quantum": {
+    "unit": "dt",
+    "value": {
+      "num": 1,
+      "den": 60
+    },
+    "rate_hz": 60
+  },
+  "tick_phase": "idle",
+  "after_boundary": [
+    {
+      "where": "experiments/evolution/evolution.gd:_apply",
+      "reason": "the new work spot grows in: the picture of a level already counted"
+    },
+    {
+      "where": "experiments/harvest/harvest.gd:_wave",
+      "reason": "the cut crops fly off: ghosts made for it"
+    },
+    {
+      "where": "experiments/harvest/harvest.gd:_frame",
+      "reason": "the view eases to a bigger field; the button is not in it"
+    },
+    {
+      "where": "experiments/island/island.gd:_apply",
+      "reason": "a new Momo's first stroll begins at the frame's end: pictures only"
+    },
+    {
+      "where": "experiments/island/island.gd:_pop_in",
+      "reason": "a new thing grows in: the picture of a level already counted"
+    },
+    {
+      "where": "experiments/island/island.gd:_wander",
+      "reason": "a Momo rests before its next stroll: pictures only"
+    },
+    {
+      "where": "experiments/island/island.gd:_frame",
+      "reason": "the view eases to a bigger island"
+    },
+    {
+      "where": "experiments/rock/rock.gd:hit",
+      "reason": "the rock's squash; where a tap counts does not read it"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:hit",
+      "reason": "the rock's squash; where a tap counts does not read it"
+    },
+    {
+      "where": "experiments/tree/tree.gd:_show",
+      "reason": "the new tree grows while the old one fades"
+    },
+    {
+      "where": "experiments/tree/tree.gd:_frame",
+      "reason": "the view draws back from a taller tree"
+    },
+    {
+      "where": "experiments/tycoon/tycoon.gd:_apply",
+      "reason": "the machine and the helper grow in"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_apply",
+      "reason": "the building, the machine and the helper grow in"
+    },
+    {
+      "where": "lab/art/fx.gd:float_text",
+      "reason": "a word rises and fades over the screen"
+    },
+    {
+      "where": "lab/art/fx.gd:coins",
+      "reason": "coins fly; they were counted before"
+    },
+    {
+      "where": "lab/art/fx.gd:shake",
+      "reason": "a wiggle nothing calls now"
+    },
+    {
+      "where": "lab/art/island.gd:add_cells",
+      "reason": "land rises: the picture of a level already counted"
+    },
+    {
+      "where": "lab/art/momo.gd:cheer",
+      "reason": "a hop of joy: a picture that no rule reads"
+    },
+    {
+      "where": "lab/host.gd:press_action",
+      "reason": "a refused button shakes: it moves by up to 10 px of its 560 for 0.2 s of game time, the same at the same tick in every mode; refused again while it shakes, it settles where it was (forty refusals in a row left it 58 px to the left: the game's own slip, the same in every mode)"
+    }
+  ],
+  "modes": [
+    "realtime",
+    "engine-fixed-step",
+    "step"
+  ],
+  "speeds": [
+    "1",
+    "10",
+    "20",
+    "max"
+  ],
+  "speeds_by_runtime": {
+    "native-headless": [
+      "1",
+      "10",
+      "20",
+      "max"
+    ],
+    "native-rendered": [
+      "1"
+    ],
+    "web": []
+  },
+  "capabilities": {
+    "engine_fixed_step": {
+      "level": "exact",
+      "reason": "every experiment moves by tick(dt), dt a frame of 1/60 s, once a frame; nothing is carried between frames and no generator reaches a rule"
+    },
+    "exact_step": {
+      "level": "unsupported",
+      "reason": "the adapter-stepped exact mode is not built (CLOCK_CONTRACT §7)"
+    },
+    "time_scale": {
+      "level": "unsupported",
+      "reason": "the Lab has its own factor on play time (LabHost.time_scale, a test hook), which makes one long piece of time, not many: another run. Studio does not use it: 20x is more frames, never longer ones"
+    },
+    "presentation_binding": {
+      "level": "tolerance",
+      "metric": "pixels of Harvest's swaying crops",
+      "reason": "the crops sway by the wall clock, and of two hit sounds within 40 ms of wall time one is played; the rest follows the frame delta"
+    },
+    "snapshot": {
+      "level": "unsupported",
+      "reason": "the Lab keeps nothing: it has no save, and every experiment makes its picture in the calls that change its level. A run is had again from its start by its inputs, at any speed: three minutes of play take a few seconds"
+    }
+  },
+  "clock_domains": [
+    {
+      "where": "lab/art/fx.gd:float_text",
+      "domain": "presentation-game",
+      "consumer": "a word rises and fades on a tween bound to the paused layer"
+    },
+    {
+      "where": "lab/art/fx.gd:coins",
+      "domain": "presentation-game",
+      "consumer": "coins fly on tweens; the count was changed before they start"
+    },
+    {
+      "where": "lab/art/fx.gd:shake",
+      "domain": "presentation-game",
+      "consumer": "a wiggle on a tween; no caller now"
+    },
+    {
+      "where": "lab/art/island.gd:add_cells",
+      "domain": "presentation-game",
+      "consumer": "land rises on a 0.6 s tween; only the drawing reads it"
+    },
+    {
+      "where": "lab/art/momo.gd:cheer",
+      "domain": "presentation-game",
+      "consumer": "the hop's tween"
+    },
+    {
+      "where": "lab/audio.gd:<top>",
+      "domain": "presentation-free",
+      "consumer": "the music, sea and effect players: playback is wall time"
+    },
+    {
+      "where": "lab/audio.gd:_ready",
+      "domain": "presentation-free",
+      "consumer": "sound nodes keep running while the tree is paused, so music and sea sound through a pause"
+    },
+    {
+      "where": "lab/audio.gd:_player",
+      "domain": "presentation-free",
+      "consumer": "makes one player on its bus"
+    },
+    {
+      "where": "lab/audio.gd:_loop",
+      "domain": "presentation-free",
+      "consumer": "sets a stream to loop"
+    },
+    {
+      "where": "lab/audio.gd:play",
+      "domain": "presentation-free",
+      "consumer": "one effect with a random pitch from a never-seeded generator; heard only"
+    },
+    {
+      "where": "lab/host.gd:start",
+      "domain": "wall-operational",
+      "consumer": "the start second names the download and the stored record; no rule reads it"
+    },
+    {
+      "where": "lab/host.gd:set_pause",
+      "domain": "game",
+      "consumer": "the pause itself: the tree under the frame stops with the play clock"
+    },
+    {
+      "where": "lab/host.gd:press_action",
+      "domain": "presentation-game",
+      "consumer": "the refused button shakes on a tween; it moves the button's rectangle by up to 10 px for 0.2 s"
+    },
+    {
+      "where": "lab/host.gd:t15_record",
+      "domain": "wall-operational",
+      "consumer": "the frame rate kept in the 15-minute record"
+    },
+    {
+      "where": "lab/session.gd:advance",
+      "domain": "wall-operational",
+      "consumer": "the frame rate noted at each checkpoint; the clock beside it is play time"
+    },
+    {
+      "where": "experiments/harvest/harvest.gd:_process",
+      "domain": "presentation-free",
+      "consumer": "the crops sway on Time.get_ticks_msec: the picture differs at the same tick, nothing else does"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_hit_sound",
+      "domain": "presentation-free",
+      "consumer": "two hit sounds closer than 40 ms of wall time are one; under faster than real time more sounds and hit_sounds are dropped"
+    },
+    {
+      "where": "experiments/harvest/harvest.gd:_wave",
+      "domain": "presentation-game",
+      "consumer": "the harvested crops pop on tweens"
+    },
+    {
+      "where": "experiments/harvest/harvest.gd:_frame",
+      "domain": "presentation-game",
+      "consumer": "the view eases to a bigger field"
+    },
+    {
+      "where": "experiments/island/island.gd:_pop_in",
+      "domain": "presentation-game",
+      "consumer": "a new thing grows on a tween"
+    },
+    {
+      "where": "experiments/island/island.gd:_wander",
+      "domain": "presentation-game",
+      "consumer": "the rest before a stroll is a tween interval"
+    },
+    {
+      "where": "experiments/island/island.gd:_frame",
+      "domain": "presentation-game",
+      "consumer": "the view eases to a bigger island"
+    },
+    {
+      "where": "experiments/evolution/evolution.gd:_apply",
+      "domain": "presentation-game",
+      "consumer": "the new spot pops in"
+    },
+    {
+      "where": "experiments/rock/rock.gd:hit",
+      "domain": "presentation-game",
+      "consumer": "the squash after a hit; the hit area does not read it"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:hit",
+      "domain": "presentation-game",
+      "consumer": "the squash of a C+ rock; not part of the hit area"
+    },
+    {
+      "where": "experiments/tree/tree.gd:_show",
+      "domain": "presentation-game",
+      "consumer": "the new tree grows while the old fades"
+    },
+    {
+      "where": "experiments/tree/tree.gd:_frame",
+      "domain": "presentation-game",
+      "consumer": "the view draws back"
+    },
+    {
+      "where": "experiments/tycoon/tycoon.gd:_apply",
+      "domain": "presentation-game",
+      "consumer": "machine and helper pop in"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_apply",
+      "domain": "presentation-game",
+      "consumer": "building, machine and helper pop in"
+    },
+    {
+      "where": "tests/framework/runner.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game (frame_await, scene_timer, wall_read): never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/integration/test_evolution.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game (frame_await, scene_timer): never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/integration/test_launcher.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game (audio): never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/integration/test_rock_plus.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game (time_scale_write): never shipped, the export leaves it out"
+    },
+    {
+      "where": "tools/capture.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a tool of the game (engine_rate_write, frame_await): never shipped, the export leaves it out"
+    },
+    {
+      "where": "tools/compare_grid.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a tool of the game (frame_await): never shipped, the export leaves it out"
+    },
+    {
+      "where": "tools/e_frame.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a tool of the game (engine_rate_write, frame_await): never shipped, the export leaves it out"
+    },
+    {
+      "where": "tools/runs30.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a tool of the game (wall_read): never shipped, the export leaves it out"
+    }
+  ],
+  "time_exceptions": [
+    {
+      "where": "lab/main.gd:_ready",
+      "rule": "process_always",
+      "reason": "the app hears focus and visibility while the tree is paused. Under Studio's clock the adapter makes it an ordinary node (_own_clock): a frame between two ticks is no play time. Left out (control runs_while_paused), the launcher's and the frame's hidden ticks are counted"
+    },
+    {
+      "where": "lab/host.gd:_ready",
+      "rule": "process_always",
+      "reason": "the frame's overlay and buttons work while the tree is paused; the same answer, when the frame is ready"
+    },
+    {
+      "where": "lab/bridge.gd:query",
+      "rule": "time_scale_write",
+      "reason": "the Lab's own factor on play time (LabHost.time_scale), not the engine's: a browser test asks for it; the prepare command does not offer it"
+    },
+    {
+      "where": "lab/host.gd:_exit_tree",
+      "rule": "tree_pause",
+      "reason": "only lifts a pause, when the frame leaves: Studio's own pause is set again at the end of the same tick"
+    },
+    {
+      "where": "lab/main.gd:_clear",
+      "rule": "tree_pause",
+      "reason": "only lifts a pause, when an experiment is left: Studio's own pause is set again at the end of the same tick"
+    },
+    {
+      "where": "tests/integration/test_rock_plus.gd:test_hold_repeats_only_in_the_hold_experiment_and_only_while_held",
+      "rule": "time_scale_write",
+      "reason": "tests/integration/test_rock_plus.gd paces its own process (host.time_scale = 0.0): a tool of the game, never shipped and never in a session"
+    },
+    {
+      "where": "tools/capture.gd:_init",
+      "rule": "engine_rate_write",
+      "reason": "tools/capture.gd paces its own process (Engine.max_fps = 60): a tool of the game, never shipped and never in a session"
+    },
+    {
+      "where": "tools/e_frame.gd:_init",
+      "rule": "engine_rate_write",
+      "reason": "tools/e_frame.gd paces its own process (Engine.max_fps = 60): a tool of the game, never shipped and never in a session"
+    }
+  ],
+  "commands": [
+    {
+      "id": "open",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Open an experiment, as its tile on the launcher does; `way` is the track's alternative the address can name (?alt=)",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          },
+          "experiment": {
+            "enum": [
+              "island",
+              "evolution",
+              "rock",
+              "harvest",
+              "tycoon",
+              "tree",
+              "rock-plus",
+              "tycoon-plus",
+              "stub"
+            ]
+          },
+          "way": {
+            "enum": [
+              "",
+              "light",
+              "hold",
+              "grand"
+            ]
+          }
+        },
+        "required": [
+          "session",
+          "experiment"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef",
+            "experiment": "rock-plus"
+          }
+        }
+      ],
+      "ui_equivalent": "the tile, or the address",
+      "calls": "LabApp.open"
+    },
+    {
+      "id": "back",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Back to the launcher: the run is over",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef"
+          }
+        }
+      ],
+      "ui_equivalent": "the back button",
+      "calls": "LabApp.back"
+    },
+    {
+      "id": "press",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Press the experiment's one button",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef"
+          }
+        }
+      ],
+      "ui_equivalent": "the button",
+      "calls": "LabHost.press_action"
+    },
+    {
+      "id": "strike",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Tap the rock in the middle (Break & Upgrade)",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef"
+          }
+        }
+      ],
+      "ui_equivalent": "a tap on the rock",
+      "calls": "the experiment's tap_at"
+    },
+    {
+      "id": "answer",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Answer the card that asks at three minutes",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          },
+          "answer": {
+            "enum": [
+              "yes",
+              "no"
+            ]
+          }
+        },
+        "required": [
+          "session",
+          "answer"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef",
+            "answer": "yes"
+          }
+        }
+      ],
+      "ui_equivalent": "the card's buttons",
+      "calls": "LabHost.answer_intent"
+    },
+    {
+      "id": "restart",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Start this experiment again from nothing",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef"
+          }
+        }
+      ],
+      "ui_equivalent": "the restart button",
+      "calls": "LabHost.restart"
+    },
+    {
+      "id": "sound",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Sound on or off",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef"
+          }
+        }
+      ],
+      "ui_equivalent": "the speaker button",
+      "calls": "its pressed signal"
+    },
+    {
+      "id": "background",
+      "level": "fixture",
+      "side_effect": "fixture",
+      "summary": "The page loses its focus, or gets it back: the run stands",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          },
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "session",
+          "on"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef",
+            "on": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "prepare",
+      "level": "fixture",
+      "side_effect": "fixture",
+      "summary": "A prepared situation by the experiment's own test hooks",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          },
+          "what": {
+            "enum": [
+              "coins",
+              "level",
+              "stage",
+              "rock",
+              "pick",
+              "hits",
+              "ripen"
+            ]
+          },
+          "value": {
+            "type": "number",
+            "x-unit": "coins, or the number of a level, a stage, a rock"
+          }
+        },
+        "required": [
+          "session",
+          "what"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef",
+            "what": "coins",
+            "value": 100
+          }
+        }
+      ]
+    }
+  ],
+  "seams": [
+    {
+      "file": "lab/main.gd",
+      "symbol": "_ui",
+      "purpose": "where the launcher or the run is put: a new one is an ordinary node under Studio's clock"
+    },
+    {
+      "file": "lab/experiment.gd",
+      "symbol": "action_info",
+      "purpose": "what the one button offers",
+      "query": true
+    },
+    {
+      "file": "lab/main.gd",
+      "symbol": "audio",
+      "purpose": "whether the sound is on"
+    },
+    {
+      "file": "lab/main.gd",
+      "symbol": "back",
+      "purpose": "the back button"
+    },
+    {
+      "file": "lab/main.gd",
+      "symbol": "bridge",
+      "purpose": "the test hooks (prepare fixture)"
+    },
+    {
+      "file": "lab/launcher.gd",
+      "symbol": "focus_rects",
+      "purpose": "the launcher's big buttons",
+      "query": true
+    },
+    {
+      "file": "lab/main.gd",
+      "symbol": "history",
+      "purpose": "the runs that ended this visit"
+    },
+    {
+      "file": "lab/main.gd",
+      "symbol": "host",
+      "purpose": "the frame around the open experiment: the run, its record, its buttons"
+    },
+    {
+      "file": "lab/host.gd",
+      "symbol": "is_paused",
+      "purpose": "whether the run stands: the hold",
+      "query": true
+    },
+    {
+      "file": "lab/main.gd",
+      "symbol": "launcher",
+      "purpose": "the tiles, and the sea whose time is the clock there"
+    },
+    {
+      "file": "lab/main.gd",
+      "symbol": "open",
+      "purpose": "a tile (open command)"
+    },
+    {
+      "file": "lab/main.gd",
+      "symbol": "process_mode",
+      "purpose": "an ordinary node under Studio's clock"
+    },
+    {
+      "file": "lab/host.gd",
+      "symbol": "rects",
+      "purpose": "the places a tap lands, as the Lab lists them",
+      "query": true
+    },
+    {
+      "file": "lab/main.gd",
+      "symbol": "reduced_motion",
+      "purpose": "calm motion"
+    },
+    {
+      "file": "lab/main.gd",
+      "symbol": "route",
+      "purpose": "the address: the track's alternative (open command)"
+    }
+  ],
+  "hold_reasons": [
+    "paused"
+  ],
+  "user_dirs": [
+    "~/.local/share/godot/app_userdata/Momonium Fun Lab"
+  ],
+  "frame_loop_inventory": [
+    {
+      "where": "experiments/evolution/evolution.gd:_Bubble._draw",
+      "class": "presentation",
+      "note": "the thought bubble with the next tool, stronger when it can be paid"
+    },
+    {
+      "where": "experiments/evolution/evolution.gd:_Spot._draw",
+      "class": "presentation",
+      "note": "the anvil or the desk, which the atlas does not have"
+    },
+    {
+      "where": "experiments/evolution/evolution.gd:_apply",
+      "class": "presentation",
+      "note": "dresses the Momo, its spot, the teaser and the bubble for the level"
+    },
+    {
+      "where": "experiments/evolution/evolution.gd:_layout",
+      "class": "environment",
+      "note": "on a resize sizes the world and stands the Momo in the play area; B has nothing to tap in it"
+    },
+    {
+      "where": "experiments/evolution/evolution.gd:_paid",
+      "class": "rule",
+      "note": "one finished pass: adds the level's pay to coins and earned and counts it, with a number, a flying item and every second time a sound"
+    },
+    {
+      "where": "experiments/evolution/evolution.gd:_ready",
+      "class": "presentation",
+      "note": "builds the one-cell island with the Momo, its spot, the pale teaser copy, the bubble and the chip at level 0"
+    },
+    {
+      "where": "experiments/evolution/evolution.gd:_tool",
+      "class": "presentation",
+      "note": "the cached picture of a tool"
+    },
+    {
+      "where": "experiments/evolution/evolution.gd:_update_chip",
+      "class": "presentation",
+      "note": "level number and name of the Momo on its chip"
+    },
+    {
+      "where": "experiments/evolution/evolution.gd:action_info",
+      "class": "rule",
+      "note": "the Upgrade Momo button: price, whether it can be paid, the next tool's picture or the Momo's"
+    },
+    {
+      "where": "experiments/evolution/evolution.gd:do_action",
+      "class": "rule",
+      "note": "pays the next Momo level and rescales the pass under way to the new pass length; then the new look and the fanfare"
+    },
+    {
+      "where": "experiments/evolution/evolution.gd:hud",
+      "class": "presentation",
+      "note": "the evolving Momo's coins and average rate for the counter"
+    },
+    {
+      "where": "experiments/evolution/evolution.gd:state",
+      "class": "presentation",
+      "note": "Tells the frame where evolution is: its level, its coins and where its Momo stands on the screen."
+    },
+    {
+      "where": "experiments/evolution/evolution.gd:tick",
+      "class": "rule",
+      "note": "adds dt to the pass clock and pays for every finished pass; then sets pose time, tap sound, teaser strength and metrics from it"
+    },
+    {
+      "where": "experiments/evolution/evolution_levels.gd:cost",
+      "class": "rule",
+      "note": "price of a Momo level"
+    },
+    {
+      "where": "experiments/evolution/evolution_levels.gd:cycle",
+      "class": "rule",
+      "note": "seconds of play per work pass: the loop's length divided by the level's speed"
+    },
+    {
+      "where": "experiments/evolution/evolution_levels.gd:new_tool",
+      "class": "presentation",
+      "note": "whether a level brings a new tool; chooses icon, sound and the record's mark"
+    },
+    {
+      "where": "experiments/evolution/evolution_levels.gd:rate",
+      "class": "presentation",
+      "note": "average coins a second of a level, for the counter and the record only"
+    },
+    {
+      "where": "experiments/evolution/evolution_levels.gd:row",
+      "class": "rule",
+      "note": "a Momo level with everything carried over: pose, speed, pay, cost, tool; computed past the Scholar"
+    },
+    {
+      "where": "experiments/evolution/evolution_levels.gd:wearing",
+      "class": "presentation",
+      "note": "what the Momo has on at a level, one thing per place"
+    },
+    {
+      "where": "experiments/harvest/harvest.gd:_apply",
+      "class": "presentation",
+      "note": "lays out land, soil, plant sprites and Momo for the level; payouts come from the table, not from the sprites"
+    },
+    {
+      "where": "experiments/harvest/harvest.gd:_field_centre",
+      "class": "presentation",
+      "note": "the middle of the field on screen, for words and coins"
+    },
+    {
+      "where": "experiments/harvest/harvest.gd:_frame",
+      "class": "presentation",
+      "note": "fits the field's island into the play area, eased on a tween after an upgrade"
+    },
+    {
+      "where": "experiments/harvest/harvest.gd:_harvest",
+      "class": "rule",
+      "note": "pays the whole field once, clears ripe and progress and starts the 0.6 s rest; then wave, number, coins and sounds"
+    },
+    {
+      "where": "experiments/harvest/harvest.gd:_island_cells",
+      "class": "presentation",
+      "note": "the drawn land: the field and one cell of grass around it"
+    },
+    {
+      "where": "experiments/harvest/harvest.gd:_notification",
+      "class": "environment",
+      "note": "on a resize keeps the field's chip centred"
+    },
+    {
+      "where": "experiments/harvest/harvest.gd:_process",
+      "class": "presentation",
+      "note": "sways and bobs the crops on the wall clock (Time.get_ticks_msec), and plays the Momo's harvest motion on the frame delta"
+    },
+    {
+      "where": "experiments/harvest/harvest.gd:_ready",
+      "class": "presentation",
+      "note": "builds the island with its field, plants and Momo at level 0 and the chip, and follows resizes"
+    },
+    {
+      "where": "experiments/harvest/harvest.gd:_show_growth",
+      "class": "presentation",
+      "note": "changes every plant's picture when the crop stage changes, golden from level 3"
+    },
+    {
+      "where": "experiments/harvest/harvest.gd:_stage_of",
+      "class": "presentation",
+      "note": "which of four crop pictures a ripeness shows"
+    },
+    {
+      "where": "experiments/harvest/harvest.gd:_update_chip",
+      "class": "presentation",
+      "note": "field level, plants and payout on the chip"
+    },
+    {
+      "where": "experiments/harvest/harvest.gd:_upgrade",
+      "class": "rule",
+      "note": "takes the price, raises the field's level, records it and rebuilds the field; do_action checked the coins"
+    },
+    {
+      "where": "experiments/harvest/harvest.gd:_wave",
+      "class": "presentation",
+      "note": "the crops popping up corner to corner on tweens after a harvest already paid"
+    },
+    {
+      "where": "experiments/harvest/harvest.gd:action_info",
+      "class": "rule",
+      "note": "what the button is now: Harvest All, the resting \"+n!\", Bigger Field when it can be paid, or a refusing \"Growing n%\""
+    },
+    {
+      "where": "experiments/harvest/harvest.gd:do_action",
+      "class": "rule",
+      "note": "ignores a press during the rest (recorded), harvests when ripe, else buys a bigger field when coins allow"
+    },
+    {
+      "where": "experiments/harvest/harvest.gd:hud",
+      "class": "presentation",
+      "note": "the harvest coins for the counter, no rate"
+    },
+    {
+      "where": "experiments/harvest/harvest.gd:state",
+      "class": "presentation",
+      "note": "Tells the frame where the field is: ripe, how far, what was paid last."
+    },
+    {
+      "where": "experiments/harvest/harvest.gd:tick",
+      "class": "rule",
+      "note": "counts down the 0.6 s rest, ripens the field over 14 s and marks it ripe, or adds up the wait; then the crops' stage and metrics"
+    },
+    {
+      "where": "experiments/harvest/harvest_levels.gd:cells",
+      "class": "presentation",
+      "note": "the field's cells for soil and plant sprites"
+    },
+    {
+      "where": "experiments/harvest/harvest_levels.gd:cost",
+      "class": "rule",
+      "note": "price of a bigger field"
+    },
+    {
+      "where": "experiments/harvest/harvest_levels.gd:payout",
+      "class": "rule",
+      "note": "coins one harvest pays at a level"
+    },
+    {
+      "where": "experiments/harvest/harvest_levels.gd:plants",
+      "class": "rule",
+      "note": "how many plants a level has, two a cell; payout() multiplies with it"
+    },
+    {
+      "where": "experiments/harvest/harvest_levels.gd:row",
+      "class": "rule",
+      "note": "a field level: size, coins a plant and price, computed past the table"
+    },
+    {
+      "where": "experiments/island/island.gd:_Pips._draw",
+      "class": "presentation",
+      "note": "ten dots up to the Monument, the last a star"
+    },
+    {
+      "where": "experiments/island/island.gd:_apply",
+      "class": "presentation",
+      "note": "puts a level's land, props, path, crop and Momo on screen; the economy reads none of them"
+    },
+    {
+      "where": "experiments/island/island.gd:_celebrate",
+      "class": "presentation",
+      "note": "fanfare, the stage's name, ring and stars when a new stage opens"
+    },
+    {
+      "where": "experiments/island/island.gd:_dress",
+      "class": "presentation",
+      "note": "gives a sprite its picture, size and ground point"
+    },
+    {
+      "where": "experiments/island/island.gd:_frame",
+      "class": "presentation",
+      "note": "fits the island between counter and button, eased on a tween after an upgrade"
+    },
+    {
+      "where": "experiments/island/island.gd:_free_cells",
+      "class": "presentation",
+      "note": "land cells without a prop or field, where a Momo may stroll"
+    },
+    {
+      "where": "experiments/island/island.gd:_ghost",
+      "class": "presentation",
+      "note": "one pale preview sprite with its strength"
+    },
+    {
+      "where": "experiments/island/island.gd:_notification",
+      "class": "environment",
+      "note": "on a resize keeps the island's level chip centred"
+    },
+    {
+      "where": "experiments/island/island.gd:_pop_in",
+      "class": "presentation",
+      "note": "grows a new thing from nothing on a tween, later if its land is still rising"
+    },
+    {
+      "where": "experiments/island/island.gd:_pulse_ghosts",
+      "class": "presentation",
+      "note": "brightens the previews, breathing once the next level can be paid"
+    },
+    {
+      "where": "experiments/island/island.gd:_ready",
+      "class": "presentation",
+      "note": "builds the island picture at level 0, its containers and chip, seeds the stroll generator with 87, follows resizes"
+    },
+    {
+      "where": "experiments/island/island.gd:_show_ghosts",
+      "class": "presentation",
+      "note": "rebuilds the pale preview of what the next level brings, and the Monument's from the Town on"
+    },
+    {
+      "where": "experiments/island/island.gd:_show_income",
+      "class": "presentation",
+      "note": "a \"+n\" and a flying coin from one of the Momo or buildings in turn; pays nothing"
+    },
+    {
+      "where": "experiments/island/island.gd:_sprite",
+      "class": "presentation",
+      "note": "makes the sprite of a prop on a cell"
+    },
+    {
+      "where": "experiments/island/island.gd:_update_chip",
+      "class": "presentation",
+      "note": "level number, stage name and pips of the island's chip"
+    },
+    {
+      "where": "experiments/island/island.gd:_wander",
+      "class": "presentation",
+      "note": "sends a Momo on a stroll after a random rest, on a tween and the generator seeded 87; pictures only"
+    },
+    {
+      "where": "experiments/island/island.gd:action_info",
+      "class": "rule",
+      "note": "the Upgrade Island button: price, whether coins cover it, the next thing's icon"
+    },
+    {
+      "where": "experiments/island/island.gd:do_action",
+      "class": "rule",
+      "note": "pays the next level when coins cover it, raises it, then shows and records what changed"
+    },
+    {
+      "where": "experiments/island/island.gd:hud",
+      "class": "presentation",
+      "note": "the island's coins and coins a second for the counter"
+    },
+    {
+      "where": "experiments/island/island.gd:next_cost",
+      "class": "rule",
+      "note": "price of the next island level, compared with the coins"
+    },
+    {
+      "where": "experiments/island/island.gd:state",
+      "class": "presentation",
+      "note": "Tells the frame where the island is: its stage, its rate and its place on the screen."
+    },
+    {
+      "where": "experiments/island/island.gd:tick",
+      "class": "rule",
+      "note": "adds rate(level) times dt to coins and earned; every 1.4 s shows the income, and pulses the ghosts"
+    },
+    {
+      "where": "experiments/island/island_levels.gd:cells",
+      "class": "presentation",
+      "note": "every land cell drawn at a level, in the order it came"
+    },
+    {
+      "where": "experiments/island/island_levels.gd:coast_of",
+      "class": "presentation",
+      "note": "the cells one level turns into land"
+    },
+    {
+      "where": "experiments/island/island_levels.gd:cost",
+      "class": "rule",
+      "note": "price of an island level"
+    },
+    {
+      "where": "experiments/island/island_levels.gd:field",
+      "class": "presentation",
+      "note": "which crop picture the two field cells show at a level"
+    },
+    {
+      "where": "experiments/island/island_levels.gd:momos",
+      "class": "presentation",
+      "note": "the cells where Momo stand at a level, one per helper"
+    },
+    {
+      "where": "experiments/island/island_levels.gd:paths",
+      "class": "presentation",
+      "note": "the cells drawn as sandy path at a level"
+    },
+    {
+      "where": "experiments/island/island_levels.gd:props",
+      "class": "presentation",
+      "note": "which sprites stand on which cells at a level"
+    },
+    {
+      "where": "experiments/island/island_levels.gd:rate",
+      "class": "rule",
+      "note": "coins a second at an island level"
+    },
+    {
+      "where": "experiments/island/island_levels.gd:row",
+      "class": "rule",
+      "note": "the table row of a level, or a computed one past the Monument (cost x1.55, rate x1.3)"
+    },
+    {
+      "where": "experiments/island/island_levels.gd:stage",
+      "class": "presentation",
+      "note": "the stage name of a level (islet, village, town, monument) for chip, record and fanfare"
+    },
+    {
+      "where": "experiments/rock/rock.gd:_Bits._draw",
+      "class": "presentation",
+      "note": "C's chips as discs and pieces as inked polygons, fading at the end"
+    },
+    {
+      "where": "experiments/rock/rock.gd:_Bits._process",
+      "class": "presentation",
+      "note": "moves C's chips and pieces by the frame delta under gravity and drops the old ones"
+    },
+    {
+      "where": "experiments/rock/rock.gd:_Bits.burst",
+      "class": "presentation",
+      "note": "throws six chips from a hit, on a generator seeded 88"
+    },
+    {
+      "where": "experiments/rock/rock.gd:_Bits.shatter",
+      "class": "presentation",
+      "note": "sends eight wedges of C's broken rock flying outwards"
+    },
+    {
+      "where": "experiments/rock/rock.gd:_HpBar._draw",
+      "class": "presentation",
+      "note": "C's health bar with its number, red under a third"
+    },
+    {
+      "where": "experiments/rock/rock.gd:_HpBar._process",
+      "class": "presentation",
+      "note": "lets the white part of C's bar follow the drop"
+    },
+    {
+      "where": "experiments/rock/rock.gd:_HpBar.set_hp",
+      "class": "presentation",
+      "note": "gives C's bar the hit points to show; without animation the white lag jumps along"
+    },
+    {
+      "where": "experiments/rock/rock.gd:_Swing._angle",
+      "class": "presentation",
+      "note": "the pickaxe's angle through strike and return in C"
+    },
+    {
+      "where": "experiments/rock/rock.gd:_Swing._draw",
+      "class": "presentation",
+      "note": "C's pickaxe with its tip on the tapped point, fading after 0.6 s"
+    },
+    {
+      "where": "experiments/rock/rock.gd:_Swing._draw_tool",
+      "class": "presentation",
+      "note": "the tinted tool picture of C with the glove on its grip"
+    },
+    {
+      "where": "experiments/rock/rock.gd:_Swing._process",
+      "class": "presentation",
+      "note": "ages C's swing and the show-off by the frame delta and redraws"
+    },
+    {
+      "where": "experiments/rock/rock.gd:_Swing.show_off",
+      "class": "presentation",
+      "note": "holds C's new pickaxe up over the rock for a second"
+    },
+    {
+      "where": "experiments/rock/rock.gd:_Swing.strike",
+      "class": "presentation",
+      "note": "C's pickaxe starts its swing at the tapped point; the damage is already done"
+    },
+    {
+      "where": "experiments/rock/rock.gd:_break",
+      "class": "rule",
+      "note": "pays the rock's reward, counts the break, sets up the next rock and starts its 0.5 s rise (none in reduced motion)"
+    },
+    {
+      "where": "experiments/rock/rock.gd:_gui_input",
+      "class": "rule",
+      "note": "a left press on the play area becomes one tap at that point; releases and other buttons do nothing"
+    },
+    {
+      "where": "experiments/rock/rock.gd:_layout",
+      "class": "rule",
+      "note": "scales and places the world for the window, so where the rock is tapped; the far islet and chip too"
+    },
+    {
+      "where": "experiments/rock/rock.gd:_place_rock",
+      "class": "rule",
+      "note": "sets the rock's position from how far it has risen, which the tap test goes through; also its fade and the bar's place"
+    },
+    {
+      "where": "experiments/rock/rock.gd:_ready",
+      "class": "rule",
+      "note": "builds C: a control that takes taps, both islands, the first rock with full hit points, pickaxe, bar and chip, and lays them out"
+    },
+    {
+      "where": "experiments/rock/rock.gd:_set_rock",
+      "class": "rule",
+      "note": "makes rock n the current one: full hit points and a new shape to tap; hides the distant goal once it is reached"
+    },
+    {
+      "where": "experiments/rock/rock.gd:_update_chip",
+      "class": "presentation",
+      "note": "rock number, name and damage per hit on C's chip"
+    },
+    {
+      "where": "experiments/rock/rock.gd:action_info",
+      "class": "rule",
+      "note": "C's Pickaxe Power button: price and whether it can be paid, refusing at the last level"
+    },
+    {
+      "where": "experiments/rock/rock.gd:do_action",
+      "class": "rule",
+      "note": "pays the next pickaxe level in C and raises it, up to the last; shows it off"
+    },
+    {
+      "where": "experiments/rock/rock.gd:hit",
+      "class": "rule",
+      "note": "takes the pickaxe's damage off the hit points and breaks the rock at zero; plus swing, chips, squash tween, number and sound"
+    },
+    {
+      "where": "experiments/rock/rock.gd:hud",
+      "class": "presentation",
+      "note": "C's coins for the counter, no rate"
+    },
+    {
+      "where": "experiments/rock/rock.gd:rock_rect",
+      "class": "presentation",
+      "note": "Where the boulder lies on the screen, for a finger and for the hint."
+    },
+    {
+      "where": "experiments/rock/rock.gd:state",
+      "class": "presentation",
+      "note": "Tells the frame which rock it is, what is left of it and where it lies."
+    },
+    {
+      "where": "experiments/rock/rock.gd:tap_at",
+      "class": "rule",
+      "note": "counts the tap; off the rock it is a miss, while the next rock rises it is only recorded, else hit()"
+    },
+    {
+      "where": "experiments/rock/rock.gd:tick",
+      "class": "rule",
+      "note": "counts the rise down in play time and moves the rock with it; the rest is metrics"
+    },
+    {
+      "where": "experiments/rock/rock_levels.gd:cost",
+      "class": "rule",
+      "note": "price of a pickaxe level in C, -1 past the last"
+    },
+    {
+      "where": "experiments/rock/rock_levels.gd:damage",
+      "class": "rule",
+      "note": "damage per hit at a pickaxe level, from C's table of eleven"
+    },
+    {
+      "where": "experiments/rock/rock_levels.gd:max_pick",
+      "class": "rule",
+      "note": "the last pickaxe level C has; the button stops offering there"
+    },
+    {
+      "where": "experiments/rock/rock_levels.gd:rock",
+      "class": "rule",
+      "note": "rock n of C: name, hit points, reward, colours and radius; past the tenth the crystal again, 1.6 times harder each time"
+    },
+    {
+      "where": "experiments/rock/rock_levels.gd:rock_count",
+      "class": "presentation",
+      "note": "how many rocks C lists, for the \"Rock 1/10\" chip"
+    },
+    {
+      "where": "experiments/rock/rock_levels.gd:tint",
+      "class": "presentation",
+      "note": "the pickaxe's colour at a level in C"
+    },
+    {
+      "where": "experiments/rock/rock_view.gd:_build",
+      "class": "rule",
+      "note": "the rock's outline, centre, cracks, veins and crystal shards from a generator seeded per rock; centre and shard height set the hit area"
+    },
+    {
+      "where": "experiments/rock/rock_view.gd:_crystal_ring",
+      "class": "presentation",
+      "note": "a twelve-point ring standing in for the crystal's outline when it is cut up"
+    },
+    {
+      "where": "experiments/rock/rock_view.gd:_draw",
+      "class": "presentation",
+      "note": "shadow and then the boulder or the crystal, squashed by the last hit"
+    },
+    {
+      "where": "experiments/rock/rock_view.gd:_draw_boulder",
+      "class": "presentation",
+      "note": "the shaded boulder with its lit side, veins, cracks and ink rim"
+    },
+    {
+      "where": "experiments/rock/rock_view.gd:_draw_cracks",
+      "class": "presentation",
+      "note": "the cracks whose damage threshold has been passed, growing with the damage"
+    },
+    {
+      "where": "experiments/rock/rock_view.gd:_draw_crystal",
+      "class": "presentation",
+      "note": "the crystal's shards with a light and a dark face each"
+    },
+    {
+      "where": "experiments/rock/rock_view.gd:hit_test",
+      "class": "rule",
+      "note": "whether a point is on the rock: an ellipse about its size round its middle, stretched by a slack of 1.25"
+    },
+    {
+      "where": "experiments/rock/rock_view.gd:pieces",
+      "class": "presentation",
+      "note": "cuts the outline into wedges for the pieces that fly at a break"
+    },
+    {
+      "where": "experiments/rock/rock_view.gd:setup",
+      "class": "rule",
+      "note": "takes a rock's radius, colours and crystal flag and builds its shape; radius, crystal and centre are what a tap is tested against"
+    },
+    {
+      "where": "experiments/rock/rock_view.gd:top",
+      "class": "rule",
+      "note": "how high the rock stands; part of the crystal's hit area, also where the bar hangs"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_Bits._add",
+      "class": "presentation",
+      "note": "adds one flying thing and drops the oldest past 140"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_Bits._disc",
+      "class": "presentation",
+      "note": "adds a disc to C+'s flying batch"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_Bits._draw",
+      "class": "presentation",
+      "note": "everything flying in C+ as one triangle array"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_Bits._process",
+      "class": "presentation",
+      "note": "moves C+'s chips and pieces by the frame delta, bounces them once on the island and puffs dust"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_Bits._shape",
+      "class": "presentation",
+      "note": "adds a turned, scaled piece to the batch"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_Bits._stroke",
+      "class": "presentation",
+      "note": "adds a straight spark streak to the batch"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_Bits._triangles",
+      "class": "presentation",
+      "note": "a piece's triangle indices, worked out once"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_Bits.chunk",
+      "class": "presentation",
+      "note": "the broken-off chunk and six chips flying from the rim"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_Bits.impact",
+      "class": "presentation",
+      "note": "flash, chips and sparks of a hit, on a generator seeded 95"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_Bits.shatter",
+      "class": "presentation",
+      "note": "all pieces of a C+ rock flying apart with a flash and dust"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_HpBar._draw",
+      "class": "presentation",
+      "note": "C+'s health bar, its lag and the number in it"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_HpBar._process",
+      "class": "presentation",
+      "note": "eases the white lag and the little kick of C+'s bar back to its home place"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_HpBar.set_hp",
+      "class": "presentation",
+      "note": "gives C+'s bar the hit points to show and optionally jumps its lag"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_Swing._draw",
+      "class": "presentation",
+      "note": "C+'s pickaxe waiting, in contact, recoiling or shown off, with glow, ring and shards of its tier"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_Swing._draw_smear",
+      "class": "presentation",
+      "note": "the curved band from the waiting place to the hit"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_Swing._draw_tool",
+      "class": "presentation",
+      "note": "the tinted C+ tool with the glove on it"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_Swing._grip_for",
+      "class": "presentation",
+      "note": "where the grip must be so the tip is at a point"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_Swing._process",
+      "class": "presentation",
+      "note": "ages contact, recoil, display and bobbing of C+'s pickaxe by the frame delta"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_Swing.in_contact",
+      "class": "presentation",
+      "note": "Whether the pick is on the stone in this frame of its swing."
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_Swing.set_pick",
+      "class": "presentation",
+      "note": "takes the look of a pickaxe level"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_Swing.show_off",
+      "class": "presentation",
+      "note": "starts the new pickaxe's short display, longer at a milestone"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_Swing.strike",
+      "class": "presentation",
+      "note": "puts C+'s pickaxe tip on the tapped point at once with the hit's force"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_break",
+      "class": "rule",
+      "note": "pays the rest of the reward, counts it, makes the next rock's hit points current and blocks hits for the held moment plus 0.5 s"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_burst",
+      "class": "rule",
+      "note": "ends the held moment: the next rock's shape and place become what can be tapped; pieces, coins, words and sounds"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_chunk",
+      "class": "rule",
+      "note": "pays a chunk's share, remembers it as paid for this rock and shows it breaking off"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_floor_y",
+      "class": "presentation",
+      "note": "the height at which chips and pieces land"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_gui_input",
+      "class": "rule",
+      "note": "a left press is one tap (device -1 marks a finger); with ?alt=hold a press that hit keeps hitting, motion moves it, the release ends it"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_hit_sound",
+      "class": "presentation",
+      "note": "plays the hit's one or two sounds unless the last came under 40 ms ago on the wall clock; counts hit_sounds for the readout"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_layout",
+      "class": "rule",
+      "note": "scales and places C+'s world for the window and the rock in it, so where taps hit"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_on_rock",
+      "class": "rule",
+      "note": "whether a point of the play area is on the rock, through the rock's and the world's transforms"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_place_rock",
+      "class": "rule",
+      "note": "the C+ rock's height from the rise, still while the break is held; also the bar's home and the waiting pickaxe"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_process",
+      "class": "presentation",
+      "note": "fades the rock's flash and jolt by the frame delta; neither moves the hit area"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_ready",
+      "class": "rule",
+      "note": "builds C+: a control that takes taps, islands, rock 0 with its hit points and shape, waiting pickaxe, bar and chip"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_set_rock_state",
+      "class": "rule",
+      "note": "the hit points of rock n (60% with ?alt=light) and nothing paid yet; optionally the bar and chip"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_show_rock",
+      "class": "rule",
+      "note": "gives the rock node the shape of rock n, its new hit area, and the far islet the next big one"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:_update_chip",
+      "class": "presentation",
+      "note": "rock name, place in its kind, damage and the running alternative on C+'s chip"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:action_info",
+      "class": "rule",
+      "note": "C+'s Pickaxe Power button: price of the next level and whether coins cover it, never a last one"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:do_action",
+      "class": "rule",
+      "note": "pays and raises the C+ pickaxe level, with a bigger show at a milestone"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:hit",
+      "class": "rule",
+      "note": "takes damage off, breaks at zero, pays a chunk at a third and two thirds; plus mark, flash, jolt, swing, chips, number and sound"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:hud",
+      "class": "presentation",
+      "note": "C+'s coins for the counter"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:rock_rect",
+      "class": "presentation",
+      "note": "Where the second boulder lies on the screen."
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:state",
+      "class": "presentation",
+      "note": "Tells the frame which stone it is, its kind, its cracks and its place."
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:tap_at",
+      "class": "rule",
+      "note": "counts a C+ tap and whether a finger made it; a miss or a tap during hold and rise is only recorded, else hit()"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:tick",
+      "class": "rule",
+      "note": "runs the held moment and the rise down in play time, repeats held hits every 0.45 s with ?alt=hold, then metrics"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus.gd:tint",
+      "class": "presentation",
+      "note": "the colour of a pickaxe level's tier"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_feel.gd:break_hold",
+      "class": "rule",
+      "note": "the held moment after the last hit, 0.06 s and more for heavier rocks; it delays when the next rock can be hit"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_feel.gd:hit_sound",
+      "class": "presentation",
+      "note": "name, pitch and loudness of a hit from rock weight, kind, pickaxe and impact"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_feel.gd:is_milestone",
+      "class": "presentation",
+      "note": "whether a level brings a new pickaxe look, for the fanfare and the record"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_feel.gd:number_size",
+      "class": "presentation",
+      "note": "the font size of a damage number by impact"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_feel.gd:shatter_pieces",
+      "class": "presentation",
+      "note": "how many pieces a rock flies into, 8 to 16 by weight"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_feel.gd:tier",
+      "class": "presentation",
+      "note": "the look and sound row of a pickaxe level: head, trail, sparks, pitch"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_feel.gd:tier_index",
+      "class": "presentation",
+      "note": "which of thirteen pickaxe looks a level has"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_feel.gd:weight",
+      "class": "rule",
+      "note": "how heavy a rock is from its radius and kind; break_hold() turns it into the time no hit counts, the rest is look and sound"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_levels.gd:chunk_pay",
+      "class": "rule",
+      "note": "the 15% of a rock's reward one broken-off chunk pays"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_levels.gd:cost",
+      "class": "rule",
+      "note": "price of a pickaxe level in C+, cheaper for the first eight, without a last one"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_levels.gd:damage",
+      "class": "rule",
+      "note": "C+'s damage per hit at a level, 1.2 times more each and at least one more; kept in a static table once computed"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_levels.gd:growth",
+      "class": "rule",
+      "note": "the factor from one rock to the next, the third root of 1.2"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_levels.gd:is_big",
+      "class": "rule",
+      "note": "whether rock n is its kind's sixth, with 2.4 times the hit points and 3 times the reward"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_levels.gd:kind_index",
+      "class": "rule",
+      "note": "which kind rock n belongs to, six rocks a kind; its row sets shape and crystal hit area"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_levels.gd:rock",
+      "class": "rule",
+      "note": "rock n of C+: hit points and reward growing by growth() each, every sixth big, with kind, shape, radius and names"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_view.gd:_Tris.disc",
+      "class": "presentation",
+      "note": "adds a small disc of a rock's glint to the batch"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_view.gd:_Tris.draw",
+      "class": "presentation",
+      "note": "sends the rock's gathered triangles as one draw command"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_view.gd:_Tris.fan",
+      "class": "presentation",
+      "note": "adds a star-shaped polygon to the rock's triangle batch from its middle"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_view.gd:_Tris.poly",
+      "class": "presentation",
+      "note": "adds any simple polygon to the batch, triangulated"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_view.gd:_area",
+      "class": "presentation",
+      "note": "the signed area of a polygon, to compare sizes"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_view.gd:_build",
+      "class": "presentation",
+      "note": "Builds the boulder and presses its outline, cracks and veins into the shape of its kind."
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_view.gd:_build_stages",
+      "class": "presentation",
+      "note": "cuts the two chunks that will break off and the outlines left behind, from a generator seeded per rock"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_view.gd:_closed",
+      "class": "presentation",
+      "note": "a polygon with its first point repeated at the end"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_view.gd:_draw",
+      "class": "presentation",
+      "note": "the C+ rock with shadow, jolt and squash; the jolt moves the drawing, not the node a tap is tested on"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_view.gd:_draw_all_cracks",
+      "class": "presentation",
+      "note": "the opening cracks and the hit cracks, clipped to the rock, shining on glowing kinds"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_view.gd:_draw_boulder_plus",
+      "class": "presentation",
+      "note": "a C+ boulder with bands, veins or crystals, dents, cracks, bitten edges and the white flash"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_view.gd:_draw_crystal_plus",
+      "class": "presentation",
+      "note": "the C+ crystal without the shards already lost"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_view.gd:_draw_marks",
+      "class": "presentation",
+      "note": "all dents in one triangle batch and their lit rims in one line batch"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_view.gd:_drawable",
+      "class": "presentation",
+      "note": "a polygon that triangulates, else its convex hull"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_view.gd:_largest",
+      "class": "presentation",
+      "note": "the biggest of several polygons"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_view.gd:_offset",
+      "class": "presentation",
+      "note": "the same points moved by a little, for the light side of cracks"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_view.gd:_segments",
+      "class": "presentation",
+      "note": "a line's segments inside a polygon, as point pairs"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_view.gd:_shard_polygon",
+      "class": "presentation",
+      "note": "the five corners of a crystal shard"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_view.gd:add_mark",
+      "class": "presentation",
+      "note": "leaves a dent and a short crack where a hit landed, on the rock's own seeded generator"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_view.gd:pieces",
+      "class": "presentation",
+      "note": "wedges of what is left of a C+ rock, each made drawable"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_view.gd:setup",
+      "class": "rule",
+      "note": "takes a C+ rock, clears its marks and stages and rebuilds outline and centre by kind; centre and radius are the hit area"
+    },
+    {
+      "where": "experiments/rock_plus/rock_plus_view.gd:stage_outline",
+      "class": "presentation",
+      "note": "the rock's outline after the chunks lost so far"
+    },
+    {
+      "where": "experiments/stub/stub.gd:_layout",
+      "class": "environment",
+      "note": "on a resize centres the placeholder island and its card; nothing there can be tapped"
+    },
+    {
+      "where": "experiments/stub/stub.gd:_ready",
+      "class": "presentation",
+      "note": "builds the placeholder scene: island, Momo, plant and the COMING SOON or FRAME DEMO card"
+    },
+    {
+      "where": "experiments/stub/stub.gd:_show_plant",
+      "class": "presentation",
+      "note": "swaps the plant's picture for the level's"
+    },
+    {
+      "where": "experiments/stub/stub.gd:action_info",
+      "class": "rule",
+      "note": "the Grow button: price, whether it can be paid, none past the last plant"
+    },
+    {
+      "where": "experiments/stub/stub.gd:cost",
+      "class": "rule",
+      "note": "price of the next plant step, 5 times 1.6 to the level"
+    },
+    {
+      "where": "experiments/stub/stub.gd:do_action",
+      "class": "rule",
+      "note": "pays and raises the level, shows the next plant, cheers"
+    },
+    {
+      "where": "experiments/stub/stub.gd:hud",
+      "class": "presentation",
+      "note": "the stub's coins and rate for the counter"
+    },
+    {
+      "where": "experiments/stub/stub.gd:rate",
+      "class": "rule",
+      "note": "coins a second: 1 plus half per level"
+    },
+    {
+      "where": "experiments/stub/stub.gd:state",
+      "class": "presentation",
+      "note": "Tells the frame the empty experiment's coins, level and plant."
+    },
+    {
+      "where": "experiments/stub/stub.gd:tick",
+      "class": "rule",
+      "note": "adds rate times dt to the coins, a float, and reports coins and level"
+    },
+    {
+      "where": "experiments/tree/tree.gd:_frame",
+      "class": "presentation",
+      "note": "fits tree and island above the button, eased on a tween after growing"
+    },
+    {
+      "where": "experiments/tree/tree.gd:_notification",
+      "class": "environment",
+      "note": "on a resize keeps the tree's stage chip centred"
+    },
+    {
+      "where": "experiments/tree/tree.gd:_ready",
+      "class": "presentation",
+      "note": "builds the island with the tree, its fading predecessor, the silhouette of the next one, a Momo and the chip"
+    },
+    {
+      "where": "experiments/tree/tree.gd:_show",
+      "class": "presentation",
+      "note": "gives the tree its new shape growing on a tween while the old one fades, and the silhouette the next"
+    },
+    {
+      "where": "experiments/tree/tree.gd:_show_income",
+      "class": "presentation",
+      "note": "a \"+n\" and a coin from one of the tree's branch tips; pays nothing"
+    },
+    {
+      "where": "experiments/tree/tree.gd:_update_chip",
+      "class": "presentation",
+      "note": "stage number and name of the tree on its chip"
+    },
+    {
+      "where": "experiments/tree/tree.gd:action_info",
+      "class": "rule",
+      "note": "the Grow Tree button: price and whether the coins cover it"
+    },
+    {
+      "where": "experiments/tree/tree.gd:do_action",
+      "class": "rule",
+      "note": "pays and raises the tree's stage, then the new shape, words, ring and stars"
+    },
+    {
+      "where": "experiments/tree/tree.gd:hud",
+      "class": "presentation",
+      "note": "the tree's coins and rate for the counter"
+    },
+    {
+      "where": "experiments/tree/tree.gd:intent_question",
+      "class": "presentation",
+      "note": "the tree's own three-minute question, \"See the next tree?\""
+    },
+    {
+      "where": "experiments/tree/tree.gd:next_cost",
+      "class": "rule",
+      "note": "what the next tree stage costs"
+    },
+    {
+      "where": "experiments/tree/tree.gd:state",
+      "class": "presentation",
+      "note": "Tells the frame how far the tree has grown and where it stands."
+    },
+    {
+      "where": "experiments/tree/tree.gd:tick",
+      "class": "rule",
+      "note": "adds the stage's rate times dt to coins and earned; every 1.3 s shows income, and sets the silhouette's strength"
+    },
+    {
+      "where": "experiments/tree/tree.gd:tree_rect",
+      "class": "presentation",
+      "note": "The box the tree fills on the screen, from its foot to its top."
+    },
+    {
+      "where": "experiments/tree/tree_levels.gd:cost",
+      "class": "rule",
+      "note": "price of the tree's next stage"
+    },
+    {
+      "where": "experiments/tree/tree_levels.gd:rate",
+      "class": "rule",
+      "note": "coins a second the tree makes at a stage"
+    },
+    {
+      "where": "experiments/tree/tree_levels.gd:stage",
+      "class": "rule",
+      "note": "the tree's table row (price, rate and shape), or a computed wonder past the Rainbow"
+    },
+    {
+      "where": "experiments/tree/tree_view.gd:_branch",
+      "class": "presentation",
+      "note": "one branch and its forks, until the shape's depth"
+    },
+    {
+      "where": "experiments/tree/tree_view.gd:_draw",
+      "class": "presentation",
+      "note": "the tree at its growth, or its flat silhouette"
+    },
+    {
+      "where": "experiments/tree/tree_view.gd:_draw_clusters",
+      "class": "presentation",
+      "note": "the leaf clusters in three layers, in rainbow colours for that shape"
+    },
+    {
+      "where": "experiments/tree/tree_view.gd:_draw_house",
+      "class": "presentation",
+      "note": "the treehouse on its platform"
+    },
+    {
+      "where": "experiments/tree/tree_view.gd:_draw_silhouette",
+      "class": "presentation",
+      "note": "the whole next tree in one pale colour"
+    },
+    {
+      "where": "experiments/tree/tree_view.gd:_draw_tree",
+      "class": "presentation",
+      "note": "bark, crown by kind, blossoms, fruit, lanterns, fireflies and clouds"
+    },
+    {
+      "where": "experiments/tree/tree_view.gd:_ellipse",
+      "class": "presentation",
+      "note": "an ellipse for leaf clusters and pagoda tiers"
+    },
+    {
+      "where": "experiments/tree/tree_view.gd:_heart",
+      "class": "presentation",
+      "note": "forty points of a heart outline"
+    },
+    {
+      "where": "experiments/tree/tree_view.gd:_heart_centre",
+      "class": "presentation",
+      "note": "the heart crown's middle for this tree"
+    },
+    {
+      "where": "experiments/tree/tree_view.gd:_leaf",
+      "class": "presentation",
+      "note": "one pointed leaf with its vein"
+    },
+    {
+      "where": "experiments/tree/tree_view.gd:_process",
+      "class": "presentation",
+      "note": "adds the frame delta to the tree's sway time and redraws"
+    },
+    {
+      "where": "experiments/tree/tree_view.gd:_quad",
+      "class": "presentation",
+      "note": "the four corners of a tapering branch"
+    },
+    {
+      "where": "experiments/tree/tree_view.gd:_shard",
+      "class": "presentation",
+      "note": "the outline of a crystal leaf"
+    },
+    {
+      "where": "experiments/tree/tree_view.gd:_sway",
+      "class": "presentation",
+      "note": "a point moved sideways a little by time and height"
+    },
+    {
+      "where": "experiments/tree/tree_view.gd:_tiers",
+      "class": "presentation",
+      "note": "centre and size of the pagoda's four layers"
+    },
+    {
+      "where": "experiments/tree/tree_view.gd:build",
+      "class": "presentation",
+      "note": "trunk, branches, tips, blossoms, fruit, lanterns, fireflies and clouds of a shape, always the same for a seed"
+    },
+    {
+      "where": "experiments/tree/tree_view.gd:extent",
+      "class": "presentation",
+      "note": "half the tree's width and its height, for framing"
+    },
+    {
+      "where": "experiments/tree/tree_view.gd:heart_centre",
+      "class": "presentation",
+      "note": "where a heart crown sits for a height and size"
+    },
+    {
+      "where": "experiments/tree/tree_view.gd:set_shape",
+      "class": "presentation",
+      "note": "takes a stage's shape and builds its geometry from a seed"
+    },
+    {
+      "where": "experiments/tycoon/tycoon.gd:_Arms._draw",
+      "class": "presentation",
+      "note": "E's machine arms, moving while an item is inside"
+    },
+    {
+      "where": "experiments/tycoon/tycoon.gd:_Belts._draw",
+      "class": "presentation",
+      "note": "E's belts with chevrons and the items at their line positions"
+    },
+    {
+      "where": "experiments/tycoon/tycoon.gd:_apply",
+      "class": "rule",
+      "note": "configures the line for the level at once (items stay on it), then machine, hopper, crate and helpers with their pop-in tweens"
+    },
+    {
+      "where": "experiments/tycoon/tycoon.gd:_dress",
+      "class": "presentation",
+      "note": "gives a machine, hopper or crate its picture and size"
+    },
+    {
+      "where": "experiments/tycoon/tycoon.gd:_frame",
+      "class": "environment",
+      "note": "on a resize fits E's island into the play area; nothing in it can be tapped"
+    },
+    {
+      "where": "experiments/tycoon/tycoon.gd:_notification",
+      "class": "environment",
+      "note": "on a resize keeps E's line chip centred"
+    },
+    {
+      "where": "experiments/tycoon/tycoon.gd:_process",
+      "class": "presentation",
+      "note": "runs the helper Momo's work loops on the frame delta"
+    },
+    {
+      "where": "experiments/tycoon/tycoon.gd:_ready",
+      "class": "rule",
+      "note": "builds E's island and line picture and, through _apply(false), sets the line up for level 0; follows resizes"
+    },
+    {
+      "where": "experiments/tycoon/tycoon.gd:_show_delivery",
+      "class": "presentation",
+      "note": "the summed \"+n\" over the crate with a coin, and a coin sound at most every 1.2 s"
+    },
+    {
+      "where": "experiments/tycoon/tycoon.gd:_unique",
+      "class": "presentation",
+      "note": "Whether no two of these goods have one number, for the tests."
+    },
+    {
+      "where": "experiments/tycoon/tycoon.gd:_update_chip",
+      "class": "presentation",
+      "note": "line level, name and lanes on E's chip"
+    },
+    {
+      "where": "experiments/tycoon/tycoon.gd:action_info",
+      "class": "rule",
+      "note": "E's Improve Line button: price, whether it can be paid and what kind of change comes"
+    },
+    {
+      "where": "experiments/tycoon/tycoon.gd:at",
+      "class": "presentation",
+      "note": "where a line position of a lane is on E's island, in pixels"
+    },
+    {
+      "where": "experiments/tycoon/tycoon.gd:deliveries_per_min",
+      "class": "presentation",
+      "note": "deliveries of the last 10 s as a rate, for counter and record"
+    },
+    {
+      "where": "experiments/tycoon/tycoon.gd:do_action",
+      "class": "rule",
+      "note": "pays the next line level in E and applies it to the running line"
+    },
+    {
+      "where": "experiments/tycoon/tycoon.gd:hud",
+      "class": "presentation",
+      "note": "E's coins and the measured coins a second"
+    },
+    {
+      "where": "experiments/tycoon/tycoon.gd:lane_y",
+      "class": "presentation",
+      "note": "the tile row a lane runs along in E"
+    },
+    {
+      "where": "experiments/tycoon/tycoon.gd:state",
+      "class": "presentation",
+      "note": "Tells the frame the line's lanes, arms, helpers and what it earns."
+    },
+    {
+      "where": "experiments/tycoon/tycoon.gd:tick",
+      "class": "rule",
+      "note": "advances the line, adds value per delivery to coins and earned, paces the \"+n\" and the coin sound, redraws belts and arms"
+    },
+    {
+      "where": "experiments/tycoon/tycoon_levels.gd:cost",
+      "class": "rule",
+      "note": "price of a line improvement in E"
+    },
+    {
+      "where": "experiments/tycoon/tycoon_levels.gd:row",
+      "class": "rule",
+      "note": "a line level with everything carried over: lanes, speed, spawn, process, arms, value; computed past the Car Factory"
+    },
+    {
+      "where": "experiments/tycoon/tycoon_line.gd:_room_at_start",
+      "class": "rule",
+      "note": "whether a lane's first 0.45 tiles are free for a new item"
+    },
+    {
+      "where": "experiments/tycoon/tycoon_line.gd:_step",
+      "class": "rule",
+      "note": "one piece: new items at the hopper, movement with spacing, waiting and work at the machine, deliveries with their coins"
+    },
+    {
+      "where": "experiments/tycoon/tycoon_line.gd:advance",
+      "class": "rule",
+      "note": "clears just_delivered and runs the line in pieces of 0.05 s with a shorter last one, so results depend on the caller's steps"
+    },
+    {
+      "where": "experiments/tycoon/tycoon_line.gd:configure",
+      "class": "rule",
+      "note": "takes lanes, speed, spawn, process, arms and value from a level row; a new lane's hopper is ready at once"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_Arms._draw",
+      "class": "presentation",
+      "note": "E+'s pressing arms with a ring showing each item's work done"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_Belts._arch",
+      "class": "presentation",
+      "note": "the paint arch over all lanes, solid or as a faint preview"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_Belts._draw",
+      "class": "presentation",
+      "note": "E+'s belts, rails, chevrons, paint arch and the chute to the second crate"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_Ghost._draw",
+      "class": "presentation",
+      "note": "the next building, lane, crate, arch or helper as a faint shape in its place"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_Ghost.kind",
+      "class": "presentation",
+      "note": "which kind of preview the next upgrade gets, or none"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_Items._draw",
+      "class": "presentation",
+      "note": "raw items dropping in, goods popping out, painted and wrapped past the arch, and the falling ones"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_Items._process",
+      "class": "presentation",
+      "note": "ages the falling goods by the frame delta and drops them after 0.25 s"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_Items.delivered",
+      "class": "presentation",
+      "note": "starts one delivered item's fall into a crate; it was paid already"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_Tris.disc",
+      "class": "presentation",
+      "note": "adds a disc for a belt end or arm joint"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_Tris.draw",
+      "class": "presentation",
+      "note": "sends E+'s gathered triangles in one command"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_Tris.line",
+      "class": "presentation",
+      "note": "adds a straight thick stroke to the batch"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_Tris.lines",
+      "class": "presentation",
+      "note": "adds strokes given as point pairs"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_Tris.quad",
+      "class": "presentation",
+      "note": "adds a four-cornered shape to E+'s triangle batch"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_apply",
+      "class": "rule",
+      "note": "configures the line for the level (new lanes run at once), then land, buildings, machine, crates, helpers and framing"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_celebrate",
+      "class": "presentation",
+      "note": "a new era's name, big ring, fanfare and cheering Momo, and its milestone in the record"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_crate2_spot",
+      "class": "presentation",
+      "note": "where the second crate stands"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_decor_spot",
+      "class": "presentation",
+      "note": "where a building rises beside the lanes"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_dress",
+      "class": "presentation",
+      "note": "picture, size and ground point of an E+ line part"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_frame",
+      "class": "presentation",
+      "note": "fits the line into the play area, easing there after an upgrade"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_ground",
+      "class": "presentation",
+      "note": "the land cells needed under the line for a number of lanes"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_helper_spot",
+      "class": "presentation",
+      "note": "where the i-th helper stands: hopper, crate, then along the line"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_layout",
+      "class": "environment",
+      "note": "on a resize chooses the line's direction for the window's shape and frames it again; nothing in it can be tapped"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_orient",
+      "class": "presentation",
+      "note": "turns the drawn line down, right or into an L, rebuilds the land under it and moves its parts"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_overlay",
+      "class": "presentation",
+      "note": "the lit-window picture laid over a building"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_place_things",
+      "class": "presentation",
+      "note": "puts machine, hopper, crates, helpers and buildings beside the drawn line"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_point_at_change",
+      "class": "presentation",
+      "note": "a ring and the upgrade's name on the part that changed"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_process",
+      "class": "presentation",
+      "note": "helpers' work loops, the crate's bump and the camera easing, all on the frame delta"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_ready",
+      "class": "rule",
+      "note": "builds E+'s layers, lays the line out for the window and, through _apply(false), configures it for level 0"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_say",
+      "class": "presentation",
+      "note": "a floating word kept inside the screen's width"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_show_delivery",
+      "class": "presentation",
+      "note": "the summed \"+n\" over E+'s crate, a coin, and a sound at most every 0.35 s"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_sprite_rect",
+      "class": "presentation",
+      "note": "a sprite's rectangle at a given scale"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_tell_change",
+      "class": "presentation",
+      "note": "says and records deliveries a minute before and after an upgrade, once 15 s of new goods arrived"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_unique",
+      "class": "presentation",
+      "note": "Whether every good on the longer line has a number of its own, for the tests."
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:_update_chip",
+      "class": "presentation",
+      "note": "line level, name, lanes and the grand test on E+'s chip"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:action_info",
+      "class": "rule",
+      "note": "E+'s Improve Line button: summed price to the target, whether it can be paid, the change's picture"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:at",
+      "class": "presentation",
+      "note": "the pixel on E+'s island of a line position"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:deliveries_per_min",
+      "class": "presentation",
+      "note": "E+'s recent deliveries a minute for the counter and the before/after line"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:do_action",
+      "class": "rule",
+      "note": "pays up to the target level, configures the line for it, points at the change and starts measuring its effect"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:hud",
+      "class": "presentation",
+      "note": "E+'s coins and measured coins a second"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:item_gap",
+      "class": "presentation",
+      "note": "how large an item is drawn, from the spacing on the belt"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:line_bounds",
+      "class": "presentation",
+      "note": "the rectangle of line, machine, crates, buildings and helpers the camera frames"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:line_rect",
+      "class": "presentation",
+      "note": "The box the line fills on the screen, which the camera frames."
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:logical",
+      "class": "presentation",
+      "note": "the island point of a line position on a lane, straight or round the corner"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:per_min_from",
+      "class": "presentation",
+      "note": "a rate from arrival times by their spacing, -1 when there are too few"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:play_area",
+      "class": "presentation",
+      "note": "the free rectangle between counter and button the line is framed in"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:state",
+      "class": "presentation",
+      "note": "Tells the frame the longer line's arms, gaps, play area and what it earns."
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:target",
+      "class": "rule",
+      "note": "the level the E+ button would reach now"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus.gd:tick",
+      "class": "rule",
+      "note": "advances the line and adds value per delivery to coins; then falling goods, cheers, the paced \"+n\", the effect measurement and metrics"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus_levels.gd:_raw",
+      "class": "rule",
+      "note": "one level's own table row, from E's table or the longer one"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus_levels.gd:capacity",
+      "class": "presentation",
+      "note": "deliveries a second a level could make at most; only decides whether an upgrade's effect is measured and told"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus_levels.gd:cost",
+      "class": "rule",
+      "note": "price of one E+ level"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus_levels.gd:count",
+      "class": "rule",
+      "note": "how many levels E+ lists, E's eleven and twenty more; past them rows are computed"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus_levels.gd:era",
+      "class": "presentation",
+      "note": "the era a level opens, for the celebration"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus_levels.gd:next_target",
+      "class": "rule",
+      "note": "the level the button buys up to: the next, or with ?alt=grand the end of the next bundle"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus_levels.gd:price_to",
+      "class": "rule",
+      "note": "the summed price from one level to another"
+    },
+    {
+      "where": "experiments/tycoon_plus/tycoon_plus_levels.gd:row",
+      "class": "rule",
+      "note": "an E+ level with everything carried over, buildings as a list; computed Grand Line levels past the last"
+    },
+    {
+      "where": "lab/art/atlas.gd:has",
+      "class": "presentation",
+      "note": "whether the atlas has a picture of that name"
+    },
+    {
+      "where": "lab/art/atlas.gd:pivot",
+      "class": "presentation",
+      "note": "where a sprite touches the ground, used to offset its picture"
+    },
+    {
+      "where": "lab/art/atlas.gd:size",
+      "class": "presentation",
+      "note": "a sprite's size in atlas pixels"
+    },
+    {
+      "where": "lab/art/atlas.gd:sprites",
+      "class": "presentation",
+      "note": "the sprite table from sprites.json, read once and kept in a static variable"
+    },
+    {
+      "where": "lab/art/atlas.gd:texture",
+      "class": "presentation",
+      "note": "the cached region of the atlas for a sprite"
+    },
+    {
+      "where": "lab/art/atlas.gd:world_scale",
+      "class": "presentation",
+      "note": "how big a sprite is drawn beside a 128 px tile"
+    },
+    {
+      "where": "lab/art/fx.gd:_Ring._draw",
+      "class": "presentation",
+      "note": "the ring as an arc growing outwards and thinning"
+    },
+    {
+      "where": "lab/art/fx.gd:_Ring._process",
+      "class": "presentation",
+      "note": "ages the ring by the frame delta and frees it after 0.55 s"
+    },
+    {
+      "where": "lab/art/fx.gd:coins",
+      "class": "presentation",
+      "note": "up to 18 coins that spray out and fly to the counter on tweens; their spread is seeded from position and count, nothing is paid here"
+    },
+    {
+      "where": "lab/art/fx.gd:float_text",
+      "class": "presentation",
+      "note": "a number or word that rises and fades on a tween, then frees itself; without the movement in reduced motion"
+    },
+    {
+      "where": "lab/art/fx.gd:ring",
+      "class": "presentation",
+      "note": "adds a spreading ring node at a point, none in reduced motion"
+    },
+    {
+      "where": "lab/art/fx.gd:shake",
+      "class": "presentation",
+      "note": "wiggles a node's position on a tween and puts it back; nothing in the Lab calls it now"
+    },
+    {
+      "where": "lab/art/glove.gd:_ellipse",
+      "class": "presentation",
+      "note": "a turned ellipse for the glove's thumb"
+    },
+    {
+      "where": "lab/art/glove.gd:_grown",
+      "class": "presentation",
+      "note": "pushes an outline outwards from its centre to make the ink rim"
+    },
+    {
+      "where": "lab/art/glove.gd:_rounded",
+      "class": "presentation",
+      "note": "the outline of a rounded rectangle for palm and cuff"
+    },
+    {
+      "where": "lab/art/glove.gd:draw",
+      "class": "presentation",
+      "note": "the player's fist with cuff, fingers and thumb at a point"
+    },
+    {
+      "where": "lab/art/glove.gd:tool",
+      "class": "presentation",
+      "note": "a tool's picture region, grip and tip from hand_tools.json, read once"
+    },
+    {
+      "where": "lab/art/glove.gd:tool_texture",
+      "class": "presentation",
+      "note": "a tool's picture alone, for the button and the thought bubble"
+    },
+    {
+      "where": "lab/art/island.gd:_draw",
+      "class": "presentation",
+      "note": "cliffs, grass tops, edges and lips of every cell, then the overlays"
+    },
+    {
+      "where": "lab/art/island.gd:_lip",
+      "class": "presentation",
+      "note": "the lighter grass edge over an open near side"
+    },
+    {
+      "where": "lab/art/island.gd:_offset",
+      "class": "presentation",
+      "note": "how far below its place a rising cell is drawn"
+    },
+    {
+      "where": "lab/art/island.gd:_overlays",
+      "class": "presentation",
+      "note": "tilled soil with furrows, sandy paths and the pale outlines of land to come"
+    },
+    {
+      "where": "lab/art/island.gd:_solid",
+      "class": "presentation",
+      "note": "whether a cell has risen fully, so it hides the cliff behind it"
+    },
+    {
+      "where": "lab/art/island.gd:_sorted",
+      "class": "presentation",
+      "note": "the land cells from far to near for drawing"
+    },
+    {
+      "where": "lab/art/island.gd:add_cells",
+      "class": "presentation",
+      "note": "adds land cells that rise out of the sea on a 0.6 s tween; only the drawing reads their height"
+    },
+    {
+      "where": "lab/art/island.gd:bounds",
+      "class": "presentation",
+      "note": "the land's extent in cells, for the coast texture"
+    },
+    {
+      "where": "lab/art/island.gd:cell_list",
+      "class": "presentation",
+      "note": "the land cells as a list"
+    },
+    {
+      "where": "lab/art/island.gd:screen_bounds",
+      "class": "presentation",
+      "note": "the land's extent in pixels with its cliffs, for framing the view"
+    },
+    {
+      "where": "lab/art/island.gd:set_cells",
+      "class": "presentation",
+      "note": "replaces the drawn land with these cells at full height and tells the sea"
+    },
+    {
+      "where": "lab/art/iso.gd:cell_center",
+      "class": "rule",
+      "note": "the pixel centre of a cell; both rock experiments put the tappable rock there"
+    },
+    {
+      "where": "lab/art/iso.gd:cell_corners",
+      "class": "presentation",
+      "note": "the four corners of a cell's top for drawing and framing"
+    },
+    {
+      "where": "lab/art/iso.gd:drop",
+      "class": "presentation",
+      "note": "how many pixels the cliffs go down"
+    },
+    {
+      "where": "lab/art/iso.gd:to_logical",
+      "class": "presentation",
+      "note": "pixels back to tile coordinates, used to find where a strolling Momo is"
+    },
+    {
+      "where": "lab/art/iso.gd:to_screen",
+      "class": "rule",
+      "note": "logical tile coordinates to pixels; mostly drawing, but the rock's position that taps are measured against comes through it"
+    },
+    {
+      "where": "lab/art/momo.gd:_draw",
+      "class": "presentation",
+      "note": "the standing or walking Momo with shadow, face, breath and hop, or its work picture"
+    },
+    {
+      "where": "lab/art/momo.gd:_draw_work",
+      "class": "presentation",
+      "note": "one frame of a work loop at work_t with sparkles and the things it wears"
+    },
+    {
+      "where": "lab/art/momo.gd:_process",
+      "class": "presentation",
+      "note": "frame delta: breathing time, blinking from a generator seeded 86, and a stroll across the island that ends with arrived (only a new stroll follows)"
+    },
+    {
+      "where": "lab/art/momo.gd:cell_info",
+      "class": "presentation",
+      "note": "finds a pose's place in the sheet by name"
+    },
+    {
+      "where": "lab/art/momo.gd:cheer",
+      "class": "presentation",
+      "note": "a happy face for a while and a small hop on a tween"
+    },
+    {
+      "where": "lab/art/momo.gd:frame_at",
+      "class": "presentation",
+      "note": "which picture of a work loop is due at a time, and its number"
+    },
+    {
+      "where": "lab/art/momo.gd:height",
+      "class": "presentation",
+      "note": "the Momo's drawn height in pixels, for placing words over it"
+    },
+    {
+      "where": "lab/art/momo.gd:look",
+      "class": "presentation",
+      "note": "shows a named face for some seconds"
+    },
+    {
+      "where": "lab/art/momo.gd:loop_seconds",
+      "class": "rule",
+      "note": "the length of a work loop; experiment B pays once per loop, so this sets its income"
+    },
+    {
+      "where": "lab/art/momo.gd:sheet",
+      "class": "presentation",
+      "note": "the pose sheet's table from JSON, read once"
+    },
+    {
+      "where": "lab/art/momo.gd:walking",
+      "class": "presentation",
+      "note": "whether a stroll is under way; its own frame code asks"
+    },
+    {
+      "where": "lab/art/momo.gd:work",
+      "class": "rule",
+      "note": "the work loops' table with head marks, read once; loop_seconds takes the durations that time experiment B's pay from it"
+    },
+    {
+      "where": "lab/art/momo.gd:work_frame",
+      "class": "presentation",
+      "note": "one work frame's rectangle and marks by name"
+    },
+    {
+      "where": "lab/art/ocean.gd:_process",
+      "class": "presentation",
+      "note": "feeds the sea shader its own summed frame time, the window size and the island's transform"
+    },
+    {
+      "where": "lab/art/ocean.gd:_rebuild_shore",
+      "class": "presentation",
+      "note": "makes the small texture that says how near land is and hands it to the shader"
+    },
+    {
+      "where": "lab/art/ocean.gd:follow",
+      "class": "presentation",
+      "note": "ties the sea to an island and rebuilds the coast whenever its land changes"
+    },
+    {
+      "where": "lab/art/wear.gd:_box",
+      "class": "presentation",
+      "note": "a small rounded box with an ink edge for worn things"
+    },
+    {
+      "where": "lab/art/wear.gd:_ellipse",
+      "class": "presentation",
+      "note": "a turned ellipse for the leaf hat"
+    },
+    {
+      "where": "lab/art/wear.gd:draw",
+      "class": "presentation",
+      "note": "draws one worn thing (bag, hat, apron, scarf, helmet, medal, crown) on the Momo's marks and returns where"
+    },
+    {
+      "where": "lab/audio.gd:_loop",
+      "class": "presentation",
+      "note": "switches the looping flag of an Ogg stream on"
+    },
+    {
+      "where": "lab/audio.gd:play",
+      "class": "presentation",
+      "note": "starts a named effect on the next of 8 players with a pitch jitter from its own never-seeded generator; counts it in played"
+    },
+    {
+      "where": "lab/audio.gd:start_ambience",
+      "class": "presentation",
+      "note": "starts the music and the sea loops if they are not sounding yet"
+    },
+    {
+      "where": "lab/audio.gd:stop_ambience",
+      "class": "presentation",
+      "note": "stops music and sea when the launcher returns or a test asks for quiet"
+    },
+    {
+      "where": "lab/experiment.gd:action_info",
+      "class": "rule",
+      "note": "the base's empty button; press_action() decides on the \"affordable\" its overrides return"
+    },
+    {
+      "where": "lab/experiment.gd:do_action",
+      "class": "rule",
+      "note": "the base's empty button press; overrides spend and level up"
+    },
+    {
+      "where": "lab/experiment.gd:hud",
+      "class": "presentation",
+      "note": "the base's empty counter (no resource box); each experiment returns value, rate and icon"
+    },
+    {
+      "where": "lab/experiment.gd:intent_question",
+      "class": "presentation",
+      "note": "the text of the three-minute card, \"Keep playing?\" unless an experiment says otherwise"
+    },
+    {
+      "where": "lab/experiment.gd:probe",
+      "class": "presentation",
+      "note": "picks the progress numbers out of state() for the session's checkpoints"
+    },
+    {
+      "where": "lab/experiment.gd:state",
+      "class": "presentation",
+      "note": "the base's empty readout; overrides describe the run for tests and the page and change nothing"
+    },
+    {
+      "where": "lab/experiment.gd:tick",
+      "class": "rule",
+      "note": "the base class's empty play step; host.step() calls the running experiment's own version with at most 0.25 s"
+    },
+    {
+      "where": "lab/experiment.gd:to_fx",
+      "class": "presentation",
+      "note": "turns a canvas point into the flourishes layer's coordinates"
+    },
+    {
+      "where": "lab/host.gd:_T15Bar._draw",
+      "class": "presentation",
+      "note": "the thin 15-minute bar with its notches at 3 and 15 minutes and the played time, from session.active_ms"
+    },
+    {
+      "where": "lab/host.gd:_build_chrome",
+      "class": "rule",
+      "note": "makes back, restart, sound, report and the action button with their rectangles and handlers (the action acts on press), then the overlays"
+    },
+    {
+      "where": "lab/host.gd:_build_intent",
+      "class": "rule",
+      "note": "makes the hidden three-minute card with its Yes and Not now buttons wired to answer_intent"
+    },
+    {
+      "where": "lab/host.gd:_build_pause",
+      "class": "hold",
+      "note": "makes the dark overlay for a pause; a press anywhere on it clears the \"focus\" reason and is not passed on",
+      "hold_reasons": [
+        "paused"
+      ]
+    },
+    {
+      "where": "lab/host.gd:_build_report",
+      "class": "rule",
+      "note": "makes the hidden dev report panel, which takes taps over the play area when open, with JSON, CSV download and Close buttons"
+    },
+    {
+      "where": "lab/host.gd:_check_intent",
+      "class": "rule",
+      "note": "opens the \"keep playing?\" card over the lower play area at 3 minutes of play, where it takes the taps; answers \"none\" 20 s of play later"
+    },
+    {
+      "where": "lab/host.gd:_clock",
+      "class": "presentation",
+      "note": "seconds as minutes:seconds for the clock labels and the report"
+    },
+    {
+      "where": "lab/host.gd:_compact",
+      "class": "io",
+      "note": "cuts a session summary down to the dozen numbers the stored 15-minute record keeps per checkpoint"
+    },
+    {
+      "where": "lab/host.gd:_process",
+      "class": "rule",
+      "note": "the frame: unless paused, step() with the engine delta (0.25 s at most) times time_scale, then the refresh; also hides the 15-minute note after 4 s"
+    },
+    {
+      "where": "lab/host.gd:_refresh",
+      "class": "rule",
+      "note": "after every frame: coin count, rate, clock label and where coins fly to; asks for the button to be redone when its label, cost or price state changed"
+    },
+    {
+      "where": "lab/host.gd:_refresh_action",
+      "class": "rule",
+      "note": "fills the action button from action_info() and hides it when there is none, which lets a tap through to the experiment"
+    },
+    {
+      "where": "lab/host.gd:_short",
+      "class": "presentation",
+      "note": "a number as text with K, M or B from ten thousand up"
+    },
+    {
+      "where": "lab/host.gd:_short_rate",
+      "class": "presentation",
+      "note": "a rate as text, one decimal under ten"
+    },
+    {
+      "where": "lab/host.gd:_t15_check",
+      "class": "io",
+      "note": "with ?t15=1: says the 3 and 15 minute notes with a sound and stores the record each time a checkpoint was added"
+    },
+    {
+      "where": "lab/host.gd:_t15_keep",
+      "class": "io",
+      "note": "with ?t15=1: counts and stores the current 15-minute record in the browser through LabWeb.keep_run; also called on restart and on leaving"
+    },
+    {
+      "where": "lab/host.gd:answer_intent",
+      "class": "rule",
+      "note": "closes the three-minute card for good in this run and records yes, no or none as continue_intent and a milestone"
+    },
+    {
+      "where": "lab/host.gd:is_paused",
+      "class": "rule",
+      "note": "whether any pause reason is set; the frame loop and the button both stop on it"
+    },
+    {
+      "where": "lab/host.gd:press_action",
+      "class": "rule",
+      "note": "the one button: nothing while paused; unaffordable is recorded as button_refused and the button shakes (its rectangle moves 10 px); else the experiment acts"
+    },
+    {
+      "where": "lab/host.gd:report_lines",
+      "class": "presentation",
+      "note": "the report panel's text from the session summary: times, actions, idle, last six minutes, metrics"
+    },
+    {
+      "where": "lab/host.gd:restart",
+      "class": "rule",
+      "note": "keeps the 15-minute record, stores the run's summary in finished, frees the experiment and its flourishes and calls start()"
+    },
+    {
+      "where": "lab/host.gd:set_pause",
+      "class": "hold",
+      "note": "sets or clears a reason (\"focus\", \"hidden\"), records it, switches get_tree().paused and shows the overlay that swallows every tap",
+      "hold_reasons": [
+        "paused"
+      ]
+    },
+    {
+      "where": "lab/host.gd:setup",
+      "class": "rule",
+      "note": "takes the experiment id, dev, reduced motion, alternative and 15-minute options before the host enters the tree; id and alternative decide the rules"
+    },
+    {
+      "where": "lab/host.gd:start",
+      "class": "rule",
+      "note": "begins a run: new LabSession stamped with the wall-clock second, new experiment of the id with its alternative, new flourishes layer; starts the ambience"
+    },
+    {
+      "where": "lab/host.gd:step",
+      "class": "rule",
+      "note": "moves play time: pieces of at most 0.25 s to session.advance and experiment.tick, then the intent card and 15-minute checks; does not ask whether it is paused"
+    },
+    {
+      "where": "lab/host.gd:t15_record",
+      "class": "io",
+      "note": "builds what the browser keeps of a 15-minute run: id, alternative, start, each checkpoint and how the run stands now with FPS"
+    },
+    {
+      "where": "lab/host.gd:toggle_report",
+      "class": "rule",
+      "note": "opens or closes the report panel in the middle of the screen, over whatever could be tapped there, and fills in its text"
+    },
+    {
+      "where": "lab/launcher.gd:_layout",
+      "class": "rule",
+      "note": "places tiles and picks for the window (three columns or six), which is where they can be tapped; also titles and the islet"
+    },
+    {
+      "where": "lab/launcher.gd:_ready",
+      "class": "rule",
+      "note": "builds the front page: sea, islet with a Momo, two picks with two buttons each, six tiles, texts, and lays them out"
+    },
+    {
+      "where": "lab/launcher.gd:_tile",
+      "class": "rule",
+      "note": "one of the six experiment tiles: a button with letter, picture, title and PLAY badge that asks to open its id"
+    },
+    {
+      "where": "lab/launcher.gd:_way",
+      "class": "rule",
+      "note": "one of a pick's two buttons, Baseline or Improved, that asks to open that id"
+    },
+    {
+      "where": "lab/main.gd:_clear",
+      "class": "rule",
+      "note": "throws the running experiment away with its summaries kept in history, unpauses the tree, or removes the launcher"
+    },
+    {
+      "where": "lab/main.gd:_fit",
+      "class": "environment",
+      "note": "on a window resize sets content_scale_factor to 1.3 for a landscape window, else 1; every layout and tap position follows from it"
+    },
+    {
+      "where": "lab/main.gd:_input",
+      "class": "rule",
+      "note": "stops every touch and drag event before the UI, so only its emulated mouse copy counts as a press"
+    },
+    {
+      "where": "lab/main.gd:_notification",
+      "class": "hold",
+      "note": "off the web: the window losing or gaining focus sets or clears the \"focus\" pause",
+      "hold_reasons": [
+        "paused"
+      ]
+    },
+    {
+      "where": "lab/main.gd:_pause",
+      "class": "hold",
+      "note": "passes a pause reason on to the running host; with only the launcher open it is dropped, not remembered",
+      "hold_reasons": [
+        "paused"
+      ]
+    },
+    {
+      "where": "lab/main.gd:_ready",
+      "class": "rule",
+      "note": "boot: reads the route from address or command line, sets reduced motion and mute, hooks up hash, visibility, focus and window size, and opens the route's screen"
+    },
+    {
+      "where": "lab/main.gd:back",
+      "class": "rule",
+      "note": "clears the address (whose event already returns to the launcher on the web) and shows the launcher"
+    },
+    {
+      "where": "lab/main.gd:open",
+      "class": "rule",
+      "note": "a tile was pressed: writes the id into the address and shows that experiment, ignoring an unknown id"
+    },
+    {
+      "where": "lab/main.gd:show_route",
+      "class": "rule",
+      "note": "puts the launcher or one experiment's host on screen, nothing when it is already there; the old one is thrown away first"
+    },
+    {
+      "where": "lab/main.gd:version",
+      "class": "presentation",
+      "note": "config/version as text for the state readout, the session records and window.funlab.version"
+    },
+    {
+      "where": "lab/registry.gd:base_of",
+      "class": "presentation",
+      "note": "the baseline an improved track grew from, for the readout and the stored record"
+    },
+    {
+      "where": "lab/registry.gd:find",
+      "class": "rule",
+      "note": "the registry row of an id, or an empty one; the script to run comes from it"
+    },
+    {
+      "where": "lab/registry.gd:has",
+      "class": "rule",
+      "note": "whether an id is one of the six originals"
+    },
+    {
+      "where": "lab/registry.gd:ids",
+      "class": "rule",
+      "note": "the six original experiment ids in order; has() decides with it what may be opened"
+    },
+    {
+      "where": "lab/registry.gd:is_track",
+      "class": "rule",
+      "note": "whether an id is one of the improved tracks"
+    },
+    {
+      "where": "lab/registry.gd:label",
+      "class": "presentation",
+      "note": "letter and title of an experiment for the frame's heading and the report"
+    },
+    {
+      "where": "lab/registry.gd:routable",
+      "class": "rule",
+      "note": "whether an address or tile may open an id: an original, a track, or the hidden stub"
+    },
+    {
+      "where": "lab/registry.gd:script_path",
+      "class": "rule",
+      "note": "the script file start() loads for an id, the stub's when the row has none"
+    },
+    {
+      "where": "lab/registry.gd:track_ids",
+      "class": "rule",
+      "note": "the two improved tracks' ids, rock-plus and tycoon-plus; is_track() checks against them"
+    },
+    {
+      "where": "lab/route.gd:_query",
+      "class": "rule",
+      "note": "splits the address's query into decoded pairs, a bare name counting as \"1\""
+    },
+    {
+      "where": "lab/route.gd:parse",
+      "class": "rule",
+      "note": "reads experiment id, dev, motion, sound, alternative and t15 from hash and query or the command line; unknown ids go to \"unknown\""
+    },
+    {
+      "where": "lab/session.gd:_close_idle",
+      "class": "presentation",
+      "note": "when an action comes 5 s or more after the last one, stores that gap as an idle interval"
+    },
+    {
+      "where": "lab/session.gd:_event",
+      "class": "presentation",
+      "note": "appends one row with the play time to the event list the CSV is made of"
+    },
+    {
+      "where": "lab/session.gd:_s",
+      "class": "presentation",
+      "note": "milliseconds as seconds rounded to a tenth for the summary"
+    },
+    {
+      "where": "lab/session.gd:action",
+      "class": "presentation",
+      "note": "records a tap or button by kind and minute and closes an idle interval; the rules never read it back"
+    },
+    {
+      "where": "lab/session.gd:action_count",
+      "class": "presentation",
+      "note": "the sum of all recorded actions"
+    },
+    {
+      "where": "lab/session.gd:advance",
+      "class": "rule",
+      "note": "adds the step to active_ms, the play clock the three-minute card waits for; freezes a summary with FPS at 0, 3, 7, 10, 15, 20 and 30 minutes"
+    },
+    {
+      "where": "lab/session.gd:file_stem",
+      "class": "presentation",
+      "note": "the download's file name from the experiment and the wall-clock start time"
+    },
+    {
+      "where": "lab/session.gd:idle_intervals",
+      "class": "presentation",
+      "note": "the stored idle gaps plus the one still open at the end"
+    },
+    {
+      "where": "lab/session.gd:metric",
+      "class": "presentation",
+      "note": "keeps the latest value of one of the experiment's numbers for the report"
+    },
+    {
+      "where": "lab/session.gd:milestone",
+      "class": "presentation",
+      "note": "records a named moment; a \"name\" inside the details loses against the milestone's own"
+    },
+    {
+      "where": "lab/session.gd:paused",
+      "class": "presentation",
+      "note": "counts a pause and logs its reason; the pausing itself is the host's"
+    },
+    {
+      "where": "lab/session.gd:resumed",
+      "class": "presentation",
+      "note": "logs that a pause reason ended"
+    },
+    {
+      "where": "lab/session.gd:rewards",
+      "class": "presentation",
+      "note": "how many upgrades, breaks and eras came and the median and longest wait between them"
+    },
+    {
+      "where": "lab/session.gd:summary",
+      "class": "presentation",
+      "note": "the whole run as one dictionary (times, actions, upgrades, waits, milestones, metrics, checkpoints) for report, readout and record; formats the start time"
+    },
+    {
+      "where": "lab/session.gd:upgrade",
+      "class": "presentation",
+      "note": "records a bought level with its cost and play time in the run's list and events"
+    },
+    {
+      "where": "lab/ui/icon_button.gd:_draw",
+      "class": "presentation",
+      "note": "the round button's shape: arrow, circular arrow, speaker, lines or play triangle by its icon name"
+    },
+    {
+      "where": "lab/ui/style.gd:box",
+      "class": "presentation",
+      "note": "a rounded style box with colour, border and soft shadow for cards and buttons"
+    },
+    {
+      "where": "lab/ui/style.gd:button",
+      "class": "presentation",
+      "note": "dresses a button for all its states in one colour and font size"
+    },
+    {
+      "where": "lab/ui/style.gd:label",
+      "class": "presentation",
+      "note": "makes a label in the Lab's look that lets taps through"
+    },
+    {
+      "where": "lab/web.gd:available",
+      "class": "environment",
+      "note": "whether this is the web build; every browser call asks it first"
+    },
+    {
+      "where": "lab/web.gd:eval",
+      "class": "environment",
+      "note": "runs a piece of JavaScript in the page and returns its value, null off the web"
+    },
+    {
+      "where": "lab/web.gd:keep_run",
+      "class": "io",
+      "note": "puts a 15-minute record into localStorage under funlab.play15.runs.v1, replacing its own earlier copy, newest 40 kept"
+    },
+    {
+      "where": "lab/web.gd:set_route",
+      "class": "environment",
+      "note": "writes the id into location.hash, or for \"\" pushes the bare address and sends hashchange, whose handler runs before this returns"
+    }
+  ],
+  "projection": {
+    "version": "1.0.0",
+    "note": "state.get reads declared paths; all is the canonical projection and the input of state.hash (run.record: a digest of the run's record without its date and frame rates; line.rest: of the production line)",
+    "fields": [
+      {
+        "path": "tick",
+        "type": "integer",
+        "class": "canonical",
+        "unit": "ticks"
+      },
+      {
+        "path": "app",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "app.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "run",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "run.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "rules",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "rules.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "line",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "line.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "offer",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "offer.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "view",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "view.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "presentation.*",
+        "type": "object",
+        "class": "presentation"
+      },
+      {
+        "path": "game.*",
+        "type": "object",
+        "class": "diagnostic"
+      }
+    ],
+    "entities": [
+      {
+        "kind": "ui",
+        "id_pattern": "^ui:[a-z0-9_-]+$"
+      }
+    ],
+    "events": {
+      "ring": 2048,
+      "kinds": [
+        "button",
+        "button_refused",
+        "hit",
+        "hold_hit",
+        "tap_miss",
+        "tap_wait",
+        "tap_after_harvest",
+        "upgrade",
+        "milestone",
+        "pause",
+        "resume"
+      ]
+    }
+  },
+  "persistence": {
+    "note": "nothing is kept: a reload starts over. With ?t15=1 a browser keeps the last forty records of the 15-minute test in localStorage, which the Lab never reads",
+    "gameplay_saves": [],
+    "preferences": []
+  },
+  "scenarios": {
+    "dir": "scenarios",
+    "note": "a visit to the Lab by taps: C+, E+ and the harvest, from the launcher"
+  },
+  "timescale": {
+    "dir": "timescale",
+    "note": "that visit at every speed against its stepped run"
+  },
+  "verified_source_tree_sha256": "b562136fc6fa7f365b6c76f6ba530594c0b0b7d47716ec80510a716e5ea1934d"
+}

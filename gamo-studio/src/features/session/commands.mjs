@@ -126,6 +126,7 @@ export function register(reg) {
     if (mode === 'realtime') reasons.push('realtime: the game\'s own driver owns time; its runs are not clock evidence (CLOCK_CONTRACT §10.5)');
     if (mode !== (v.mode ?? 'realtime')) reasons.push(`the runner runs ${mode} while the gateway recorded ${v.mode}: switched outside time.set`);
     const fail = [];
+    const broken = p.brokenBy?.(inp.session); if (broken) fail.push(`a checkpoint could not be applied, and the state before it could not be put back: ${broken}`);
     if (c.clock_mismatches > 0) fail.push(`${c.clock_mismatches} clock mismatches (${c.hidden_ticks ?? 0} hidden ticks)`);
     if (c.held?.ticks_while_held > 0) fail.push(`${c.held.ticks_while_held} ticks while held`);
     if (mode !== 'realtime' && c.guards?.violations > 0) fail.push(`${c.guards.violations} engine time knob changes (${c.guards.last?.knob})`);

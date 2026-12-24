@@ -36,7 +36,22 @@ async function godot(run, name, args, { timeoutMs = 600000, extraEnv = {}, allow
 
 // imports and exports take the host-wide heavy slot unless the caller already holds it ({ heavy: false }) — Step 03 review F-L8
 const heavy = (name, fn, opts) => (opts?.heavy === false ? fn(null) : withHeavySlot(name, fn));
-export const importProject = (run, dir, opts = {}) => heavy('import', (track) => godot(run, 'import', ['--headless', '--path', dir, '--import'], { signal: opts.signal, onSpawn: opts.onSpawn ?? track }), opts);
+/**
+ * Whether an import's only errors are those of a project theme read before it was imported: the engine opens the font or theme that
+ * project.godot names (gui/theme/custom, custom_font) before the first scan of a fresh copy has made it (Step 30, the Fun Lab; Motorio
+ * met the same in 2026-07). Every error line must be about that file.
+ */
+export function coldThemeOnly(projectFile, logText) {
+  const named = [...projectFile.matchAll(/^(?:gui\/)?theme\/custom(?:_font)?="(res:\/\/[^"]+)"/gm)].map((m) => m[1]); const lines = logText.split('\n').filter((l) => /^\s*(SCRIPT )?ERROR:/.test(l));
+  return named.length > 0 && lines.length > 0 && lines.every((l) => /^\s*ERROR: (Cannot open file|Failed loading resource:|Error loading custom project (font|theme)|Unable to open file:)/.test(l) && named.some((n) => l.includes(`'${n}'`) || l.includes(`: ${n}.`) || l.includes(`res://.godot/imported/${n.split('/').at(-1)}-`)));
+}
+/** Imports a copy. A theme read too early is imported by then: the import is run again and that second run is what is judged. */
+export const importProject = (run, dir, opts = {}) => heavy('import', async (track) => {
+  const once = (name) => godot(run, name, ['--headless', '--path', dir, '--import'], { signal: opts.signal, onSpawn: opts.onSpawn ?? track });
+  const first = await once('import'); const project = path.join(dir, 'project.godot');
+  if (first.ok || first.exit_code !== 0 || first.timed_out || first.script_errors || first.leaks || !fs.existsSync(project) || !coldThemeOnly(fs.readFileSync(project, 'utf8'), fs.readFileSync(first.log, 'utf8'))) return first;
+  return { ...await once('import_again'), cold_theme: first.first_error };
+}, opts);
 export const editorLoad = (run, dir) => godot(run, 'editor_load', ['--headless', '--path', dir, '--editor', '--quit']);
 // a project is run for a number of frames; a script (a test) runs until it quits itself: ended by --quit-after it exits 0 whatever it
 // was about to find (Step 29: a test that fails in its 300th frame passed a gate that gave it 120). Time bounds it (signal, timeoutMs)

@@ -86,7 +86,7 @@ const KEYWORDS = new Set(['if', 'elif', 'while', 'for', 'match', 'return', 'func
 
 /** Every function of a project, with what it calls and which handlers it wires: {file, name, start, lines, calls, handlers}. */
 /** The scripts the game ships: what its export preset leaves out (tests, tools) never runs in a session or a release (Step 21). */
-function shippedGd(dir) {
+export function shippedGd(dir) {
   let excluded = () => false;
   try { const p = readProject(dir); const pre = p.exports.find((e) => e.name === 'Web') ?? p.exports[0]; if (pre) excluded = excludePredicate(pre.exclude_filter ?? ''); } catch {}
   return gdFiles(dir).filter((f) => !excluded(f.split(path.sep).join('/')));
@@ -124,10 +124,18 @@ function sceneConnections(dir) {
   return out;
 }
 
+/** For every script that ships, the scripts that extend it, at any depth: file -> Set of files. */
+function heirsOf(dir) {
+  const files = shippedGd(dir); const by = new Map(); const base = new Map();
+  for (const f of files) { const t = fs.readFileSync(path.join(dir, f), 'utf8'); const c = /^class_name\s+(\w+)/m.exec(t)?.[1]; if (c) by.set(c, f); by.set(`res://${f}`, f); base.set(f, /^extends\s+"?([^"\s#]+)"?/m.exec(t)?.[1] ?? null); }
+  const out = new Map(); for (const f of files) { let at = by.get(base.get(f)); for (let i = 0; at && at !== f && i < 16; i++) { (out.get(at) ?? out.set(at, new Set()).get(at)).add(f); at = by.get(base.get(at)); } } return out;
+}
 export function census(dir) {
   const fns = projectFunctions(dir); const sites = [];
   const byName = new Map(); for (const fn of fns) { const k = last(fn.name); if (!byName.has(k)) byName.set(k, []); byName.get(k).push(fn); }
-  const resolve = (name, from) => { const all = byName.get(name) ?? []; const same = all.filter((x) => x.file === from); return same.length ? same : all; };
+  // a call to a function of one's own reaches what a script that extends this one made of it (Step 30 review m4: every rule of Popcorn's factory moves in
+  // a `_tick` that only its base class calls, and no inventory had it)
+  const heirs = heirsOf(dir); const resolve = (name, from) => { const all = byName.get(name) ?? []; const own = heirs.get(from); const same = all.filter((x) => x.file === from || own?.has(x.file)); return same.some((x) => x.file === from) || same.length ? same : all; };
   const roots = new Map();   // where -> kind
   for (const fn of fns) {
     if (fn.name === '<top>') continue;
@@ -167,12 +175,21 @@ export function unclassified(sites, inventory) {
 }
 
 const WALL = WALL_READ;
+/** Whether a line calls `name(…)` with exactly one argument, whatever brackets are in it: the tree's own set_pause takes one, a game's set_pause(reason, on) is not the tree's. */
+function oneArgument(line, name) {
+  for (const m of line.matchAll(new RegExp(`(?:^|[^\\w])${name}\\(`, 'g'))) {
+    let depth = 1; let commas = 0; let any = false; let quote = null;
+    for (let i = m.index + m[0].length; i < line.length && depth > 0; i++) { const ch = line[i]; if (quote) { if (ch === '\\') i++; else if (ch === quote) quote = null; continue; } if (ch === '"' || ch === "'") { quote = ch; any = true; } else if ('([{'.includes(ch)) { depth++; any = true; } else if (')]}'.includes(ch)) depth--; else if (ch === ',' && depth === 1) commas++; else if (/\S/.test(ch)) any = true; }
+    if (any && commas === 0) return true;
+  }
+  return false;
+}
 const LINT = [
   ['wall-clock read', WALL],
   ['process mode ALWAYS / WHEN_PAUSED', PROCESS_ALWAYS],
   ['create_timer without process_always=false', /create_timer\((?![^)]*,\s*false)/],
   ['tween that runs while paused', /TWEEN_PAUSE_PROCESS|set_pause_mode\(\s*Tween\.TWEEN_PAUSE_PROCESS/],
-  ['the game pauses the tree', /get_tree\(\)\.paused\s*=(?!=)|\bpaused\s*=\s*(true|false)\b|\.set_pause\(|(?:^|[^.\w])set_pause\(/],
+  ['the game pauses the tree', { test: (c) => /get_tree\(\)\.paused\s*=(?!=)|\bpaused\s*=\s*(true|false)\b/.test(c) || oneArgument(c, 'set_pause') }],   // the tree's takes one argument; a game's own set_pause(reason, on) is not the tree (Step 30: Windup, Popcorn, the Fun Lab)
 ];
 const SCENE_LINT = [['process mode ALWAYS / WHEN_PAUSED', /^\s*process_mode\s*=\s*[23]\b/]];
 
@@ -185,7 +202,7 @@ const NON_GAME_OK = new Set(['wall-clock read', 'process mode ALWAYS / WHEN_PAUS
  * (the adapter's quantum). `domainOf(where)` gives a site's declared time domain; `holdSite(where)`
  * says whether the inventory declares it as a hold (a declared hold may pause the tree, §6).
  */
-export function efsLint(dir, { rate = 60, domainOf = null, holdSite = null, clockSeam = null, clockSwitch = null } = {}) {
+export function efsLint(dir, { rate = 60, domainOf = null, holdSite = null, clockSeam = null, clockSwitch = null, excepted = null, tooling = null } = {}) {
   const findings = [];
   for (const f of gdFiles(dir)) {
     for (const fn of functions(fs.readFileSync(path.join(dir, f), 'utf8'))) {
@@ -197,6 +214,8 @@ export function efsLint(dir, { rate = 60, domainOf = null, holdSite = null, cloc
           const site = `${f}:${fn.name}`; const d = domainOf ? domainOf(site) : null;
           if (d && d !== 'game' && NON_GAME_OK.has(rule)) continue;   // declared outside game time: the time lint checks it
           if (rule === 'the game pauses the tree' && holdSite?.(site)) continue;   // a declared hold the gate never overrides
+          if (excepted?.(site, rule)) continue;       // a time_exception of the manifest, with its reason
+          if (rule === 'the game pauses the tree' && tooling?.(f)) continue;   // a test or a tool that puts the tree back between its cases (Step 30, the Fun Lab): never shipped, never in a session
           findings.push({ rule, where: `${f}:${n}`, site, line: l.trim().slice(0, 160) });
         }
       }

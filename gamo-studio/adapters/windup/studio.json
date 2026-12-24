@@ -1,0 +1,1507 @@
+{
+  "schema": "gamo-studio.adapter/1",
+  "game": "windup",
+  "adapter_version": "0.1.0",
+  "sdk_range": "^0.2.2",
+  "verified_game_commit": "ef00680c5fd1bc6d52dae246ad9c1547a6087e25",
+  "quantum": {
+    "unit": "dt",
+    "value": {
+      "num": 1,
+      "den": 60
+    },
+    "rate_hz": 60
+  },
+  "tick_phase": "idle",
+  "after_boundary": [
+    {
+      "where": "src/app/main.gd:_ready",
+      "reason": "the --smoke run of the command line, which no session gives: it is never deferred there"
+    }
+  ],
+  "modes": [
+    "realtime",
+    "engine-fixed-step",
+    "step"
+  ],
+  "speeds": [
+    "1",
+    "10",
+    "20",
+    "max"
+  ],
+  "speeds_by_runtime": {
+    "native-headless": [
+      "1",
+      "10",
+      "20",
+      "max"
+    ],
+    "native-rendered": [
+      "1"
+    ],
+    "web": []
+  },
+  "capabilities": {
+    "engine_fixed_step": {
+      "level": "exact",
+      "reason": "one function moves the rules, the picture and the scheduled sound by the frame's delta (WindupMain.advance), in one piece at 1/60 s. The rules integrate the delta they get, and a held key loses turns in long pieces, so another frame length gives another run (tolerance across frame lengths)"
+    },
+    "exact_step": {
+      "level": "unsupported",
+      "reason": "the adapter-stepped exact mode is not built (CLOCK_CONTRACT §7)"
+    },
+    "time_scale": {
+      "level": "unsupported",
+      "reason": "a longer frame is cut into pieces of 0.25 s in which a held key loses turns: 20x is more frames, never longer ones"
+    },
+    "presentation_binding": {
+      "level": "exact",
+      "reason": "the picture moves by the same delta as the rules and nothing in it is random; playback of a started sound is wall time"
+    },
+    "snapshot": {
+      "level": "exact",
+      "reason": "every script variable of every object of the scene, to the bit, the dolls' places included (carry.gd). The game's own save is less: it leaves out the turn cap, held input, the log and the dolls' places, and pays out a coiled spring"
+    }
+  },
+  "clock_domains": [
+    {
+      "where": "src/app/main.gd:state",
+      "domain": "wall-operational",
+      "consumer": "the frame rate as a number in the readout; nothing decides on it"
+    },
+    {
+      "where": "src/app/main.gd:_run_smoke",
+      "domain": "wall-operational",
+      "consumer": "the --smoke tool lets a frame be drawn every ten presses; game time moves only through its own advance calls"
+    },
+    {
+      "where": "src/audio/ambient_bed.gd:<top>",
+      "domain": "presentation-free",
+      "consumer": "the three ambience players: playback runs on the audio device"
+    },
+    {
+      "where": "src/audio/ambient_bed.gd:_ready",
+      "domain": "presentation-free",
+      "consumer": "makes the heartbeat player once and starts the two loops, which sound on wall time, also while paused"
+    },
+    {
+      "where": "src/audio/ambient_bed.gd:_loop_player",
+      "domain": "presentation-free",
+      "consumer": "makes and starts one endless loop; its level alone follows game time"
+    },
+    {
+      "where": "src/audio/music_box.gd:<top>",
+      "domain": "presentation-free",
+      "consumer": "the ten note players; when a note starts is game time, how it sounds is wall time"
+    },
+    {
+      "where": "src/audio/music_box.gd:_ready",
+      "domain": "presentation-free",
+      "consumer": "makes the note players once"
+    },
+    {
+      "where": "src/audio/music_box.gd:_play",
+      "domain": "presentation-free",
+      "consumer": "plays one note that game time asked for"
+    },
+    {
+      "where": "src/audio/sfx.gd:<top>",
+      "domain": "presentation-free",
+      "consumer": "the eight effect players"
+    },
+    {
+      "where": "src/audio/sfx.gd:_ready",
+      "domain": "presentation-free",
+      "consumer": "makes the effect players once"
+    },
+    {
+      "where": "src/audio/sfx.gd:_play",
+      "domain": "presentation-free",
+      "consumer": "starts one sound; the tick or press that asked is game time, its playback is not"
+    },
+    {
+      "where": "src/core/save_store.gd:save",
+      "domain": "wall-operational",
+      "consumer": "saved_unix in the save header; load_atelier never reads it"
+    },
+    {
+      "where": "tests/framework/runner.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game (frame_await, scene_timer, wall_read): never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/integration/test_robustness.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game (wall_read): never shipped, the export leaves it out"
+    },
+    {
+      "where": "tools/capture.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a tool of the game (engine_rate_write, frame_await, scene_timer): never shipped, the export leaves it out"
+    }
+  ],
+  "time_exceptions": [
+    {
+      "where": "tools/capture.gd:_init",
+      "rule": "engine_rate_write",
+      "reason": "tools/capture.gd paces its own process (Engine.max_fps = 60): a tool of the game, never shipped and never in a session"
+    }
+  ],
+  "commands": [
+    {
+      "id": "key",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Press the key (one quarter turn, and more while it is held) or let it go, as the mouse on it does",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          },
+          "down": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef",
+            "down": true
+          }
+        }
+      ],
+      "ui_equivalent": "the left button on the key, or Space",
+      "calls": "WindupMain.press, release"
+    },
+    {
+      "id": "poke",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Click something that is not the key: a doll or the spirit (it reacts, nothing is earned)",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          },
+          "what": {
+            "type": "string",
+            "pattern": "^(doll:[0-9]+|ui:spirit)$"
+          }
+        },
+        "required": [
+          "session",
+          "what"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef",
+            "what": "doll:0"
+          }
+        }
+      ],
+      "ui_equivalent": "a click on it",
+      "calls": "AtelierView.poke"
+    },
+    {
+      "id": "restart",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Press the restart button: the first press arms it for three seconds, the second starts a new game",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef"
+          }
+        }
+      ],
+      "ui_equivalent": "the circular arrow, top right",
+      "calls": "Hud.press_restart"
+    },
+    {
+      "id": "comfort",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Step the volume, or turn reduced motion on or off",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          },
+          "setting": {
+            "enum": [
+              "volume",
+              "motion"
+            ]
+          }
+        },
+        "required": [
+          "session",
+          "setting"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef",
+            "setting": "volume"
+          }
+        }
+      ],
+      "ui_equivalent": "the speaker and the star, top left",
+      "calls": "the signals of Hud the buttons emit"
+    },
+    {
+      "id": "variant",
+      "level": "fixture",
+      "side_effect": "fixture",
+      "summary": "A new game in another variant (base, a, b, c), which a player chooses by the address",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          },
+          "id": {
+            "enum": [
+              "base",
+              "a",
+              "b",
+              "c"
+            ]
+          },
+          "seed": {
+            "type": "integer",
+            "minimum": 0,
+            "x-unit": "seed"
+          }
+        },
+        "required": [
+          "session",
+          "id"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef",
+            "id": "a"
+          }
+        }
+      ]
+    },
+    {
+      "id": "energy",
+      "level": "fixture",
+      "side_effect": "fixture",
+      "summary": "Give energy that was not wound, counted as wound by hand",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          },
+          "add": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000000,
+            "x-unit": "energy"
+          }
+        },
+        "required": [
+          "session",
+          "add"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef",
+            "add": 500
+          }
+        }
+      ]
+    }
+  ],
+  "seams": [
+    {
+      "file": "src/app/main.gd",
+      "symbol": "_since_save",
+      "purpose": "game seconds since the last save"
+    },
+    {
+      "file": "src/view/atelier_view.gd",
+      "symbol": "_spirit_home",
+      "purpose": "where the spirit floats",
+      "query": true
+    },
+    {
+      "file": "src/app/main.gd",
+      "symbol": "ambient",
+      "purpose": "the ambience, by stage and rate"
+    },
+    {
+      "file": "src/app/main.gd",
+      "symbol": "atelier",
+      "purpose": "the rules"
+    },
+    {
+      "file": "src/game/atelier.gd",
+      "symbol": "auto_rate",
+      "purpose": "energy a second from the dolls",
+      "query": true
+    },
+    {
+      "file": "src/app/main.gd",
+      "symbol": "balance",
+      "purpose": "the numbers of the variant"
+    },
+    {
+      "file": "src/app/main.gd",
+      "symbol": "build_id",
+      "purpose": "the version and variant",
+      "query": true
+    },
+    {
+      "file": "src/game/atelier.gd",
+      "symbol": "can_turn",
+      "purpose": "whether a turn would count now",
+      "query": true
+    },
+    {
+      "file": "src/app/main.gd",
+      "symbol": "clock",
+      "purpose": "the game's clock: its time and its reasons to pause"
+    },
+    {
+      "file": "src/app/main.gd",
+      "symbol": "config",
+      "purpose": "how the run was started: the variant"
+    },
+    {
+      "file": "src/game/atelier.gd",
+      "symbol": "doll_state",
+      "purpose": "where a doll is in its life",
+      "query": true
+    },
+    {
+      "file": "src/view/atelier_view.gd",
+      "symbol": "gears_shown",
+      "purpose": "how many gears turn",
+      "query": true
+    },
+    {
+      "file": "src/game/wind_input.gd",
+      "symbol": "holding",
+      "purpose": "whether the key is held",
+      "query": true
+    },
+    {
+      "file": "src/app/main.gd",
+      "symbol": "hud",
+      "purpose": "the number and the three buttons"
+    },
+    {
+      "file": "src/app/main.gd",
+      "symbol": "input",
+      "purpose": "which source holds the key"
+    },
+    {
+      "file": "src/app/main.gd",
+      "symbol": "inputs",
+      "purpose": "presses"
+    },
+    {
+      "file": "src/view/atelier_view.gd",
+      "symbol": "key_center",
+      "purpose": "where the key is",
+      "query": true
+    },
+    {
+      "file": "src/view/atelier_view.gd",
+      "symbol": "key_hit",
+      "purpose": "whether a point is on the key",
+      "query": true
+    },
+    {
+      "file": "src/view/hud.gd",
+      "symbol": "motion_center",
+      "purpose": "where the star is",
+      "query": true
+    },
+    {
+      "file": "src/app/main.gd",
+      "symbol": "music",
+      "purpose": "the notes, scheduled in game time"
+    },
+    {
+      "file": "src/app/main.gd",
+      "symbol": "new_game",
+      "purpose": "the one way a game starts (variant fixture)"
+    },
+    {
+      "file": "src/app/main.gd",
+      "symbol": "press",
+      "purpose": "the mouse on the key (key command)"
+    },
+    {
+      "file": "src/app/main.gd",
+      "symbol": "release",
+      "purpose": "the mouse let go (key command)"
+    },
+    {
+      "file": "src/view/hud.gd",
+      "symbol": "restart_center",
+      "purpose": "where the restart button is",
+      "query": true
+    },
+    {
+      "file": "src/app/main.gd",
+      "symbol": "session",
+      "purpose": "which game of this visit it is"
+    },
+    {
+      "file": "src/app/main.gd",
+      "symbol": "settings",
+      "purpose": "volume and reduced motion; put on the bus again after a restore"
+    },
+    {
+      "file": "src/app/main.gd",
+      "symbol": "sfx",
+      "purpose": "the short sounds"
+    },
+    {
+      "file": "src/view/hud.gd",
+      "symbol": "shown",
+      "purpose": "the number on screen",
+      "query": true
+    },
+    {
+      "file": "src/app/main.gd",
+      "symbol": "store",
+      "purpose": "the save file of the variant (variant fixture)"
+    },
+    {
+      "file": "src/game/atelier.gd",
+      "symbol": "target",
+      "purpose": "which doll the energy fills",
+      "query": true
+    },
+    {
+      "file": "src/game/atelier.gd",
+      "symbol": "target_fill",
+      "purpose": "how full its cost is",
+      "query": true
+    },
+    {
+      "file": "src/app/main.gd",
+      "symbol": "telemetry",
+      "purpose": "the game's event log, read by place"
+    },
+    {
+      "file": "src/app/main.gd",
+      "symbol": "view",
+      "purpose": "the picture, whose time is the clock; the dolls' places and the hit tests"
+    },
+    {
+      "file": "src/view/hud.gd",
+      "symbol": "volume_center",
+      "purpose": "where the speaker is",
+      "query": true
+    },
+    {
+      "file": "src/app/main.gd",
+      "symbol": "winds",
+      "purpose": "turns that counted"
+    }
+  ],
+  "hold_reasons": [
+    "focus",
+    "hidden"
+  ],
+  "user_dirs": [
+    "~/.local/share/godot/app_userdata/Windup"
+  ],
+  "frame_loop_inventory": [
+    {
+      "where": "src/app/main.gd:_let_go",
+      "class": "rule",
+      "note": "variant A only: atelier.release() turns the coiled spring into energy, then the rush of light, whoosh and a release event"
+    },
+    {
+      "where": "src/app/main.gd:_notification",
+      "class": "hold",
+      "note": "window focus out and in set and clear the \"focus\" pause; a close request ends the session with a save; does nothing before the clock exists",
+      "hold_reasons": [
+        "focus"
+      ]
+    },
+    {
+      "where": "src/app/main.gd:_on_awake",
+      "class": "presentation",
+      "note": "atelier.awake_changed handler: plays the chirp and logs doll_ready with the new energy rate"
+    },
+    {
+      "where": "src/app/main.gd:_on_awakening",
+      "class": "rule",
+      "note": "atelier.awakening handler: starts the doll's wake-up in the view (it gates walking), the price drain in the HUD, the chime and a doll_awake log line"
+    },
+    {
+      "where": "src/app/main.gd:_process",
+      "class": "rule",
+      "note": "one frame: passes the engine delta to advance(), then ages the HUD by the same delta even while the clock is paused"
+    },
+    {
+      "where": "src/app/main.gd:_ready",
+      "class": "rule",
+      "note": "boot: reads the run config, loads the variant's balance, builds view, HUD and audio, wires signals, loads settings and save, starts the game, attaches page hooks"
+    },
+    {
+      "where": "src/app/main.gd:_run_smoke",
+      "class": "rule",
+      "note": "--smoke only: 100 dev presses 0.2 s apart with a drawn frame every ten, 3 s more, then prints its checks and quits with their count"
+    },
+    {
+      "where": "src/app/main.gd:_step",
+      "class": "rule",
+      "note": "one step: HUD drain, due held turns, hints, atelier.tick, view, music and ambience advance, then the autosave and trace counters in game seconds"
+    },
+    {
+      "where": "src/app/main.gd:_unhandled_input",
+      "class": "rule",
+      "note": "Space presses and releases the key (echo ignored); with dev on, F5 starts a new game and E exports the event log"
+    },
+    {
+      "where": "src/app/main.gd:_write_trace",
+      "class": "io",
+      "note": "native runs with --trace-out: rewrites that file with the whole event log as JSON lines, every 2 game seconds"
+    },
+    {
+      "where": "src/app/main.gd:advance",
+      "class": "rule",
+      "note": "cuts the seconds into pieces of at most 0.25 s, asks GameClock how much of each passed and runs _step for it; a paused clock drops the piece"
+    },
+    {
+      "where": "src/app/main.gd:build_id",
+      "class": "presentation",
+      "note": "version plus variant name, used in the session_start log line, the readout and the name of an exported trace"
+    },
+    {
+      "where": "src/app/main.gd:end_session",
+      "class": "io",
+      "note": "builds the session totals; the first time in a run it logs session_end and writes the save, later calls only answer the totals"
+    },
+    {
+      "where": "src/app/main.gd:new_game",
+      "class": "rule",
+      "note": "the only way a run starts: resets clock, log, counters and hints, makes Atelier and WindInput, restores the saved dictionary or deletes the save file"
+    },
+    {
+      "where": "src/app/main.gd:press",
+      "class": "rule",
+      "note": "one press: clears a lone focus pause or refuses while paused, counts inputs, marks the source held in WindInput and winds once"
+    },
+    {
+      "where": "src/app/main.gd:release",
+      "class": "rule",
+      "note": "ends one source's hold in WindInput; when it was the last one, lets the variant A spring go through _let_go"
+    },
+    {
+      "where": "src/app/main.gd:save",
+      "class": "io",
+      "note": "restarts the autosave counter and writes the atelier through SaveStore; called every 10 game seconds, on a pause and at session end"
+    },
+    {
+      "where": "src/app/main.gd:set_pause",
+      "class": "rule",
+      "note": "adds or removes one pause reason; when the game goes to paused it also drops every held source, lets the A spring go and saves"
+    },
+    {
+      "where": "src/app/main.gd:state",
+      "class": "presentation",
+      "note": "the readout for the page bridge and the smoke run: clock, energy, dolls, hints, picture counters and FPS; reads everything, changes nothing"
+    },
+    {
+      "where": "src/app/main.gd:version",
+      "class": "rule",
+      "note": "the project's config/version as text; written into the save header (never read back), the corner label and the session log"
+    },
+    {
+      "where": "src/app/main.gd:wind",
+      "class": "rule",
+      "note": "one quarter turn from any source: atelier.wind() decides; on success counts winds and moves key, gears, click sound, HUD and log; clears the idle hint"
+    },
+    {
+      "where": "src/audio/ambient_bed.gd:advance",
+      "class": "presentation",
+      "note": "fades hush and hum towards the stage's levels and strikes the heartbeat when _beat_t passes a period taken from the energy rate"
+    },
+    {
+      "where": "src/audio/ambient_bed.gd:levels",
+      "class": "presentation",
+      "note": "the hush and hum volumes in dB for a stage: hush falls from -26 to -48, hum rises from silence to -18"
+    },
+    {
+      "where": "src/audio/music_box.gd:_play",
+      "class": "presentation",
+      "note": "takes the next of 10 players in turn, sets stream, pitch and volume and starts it; counts notes_played"
+    },
+    {
+      "where": "src/audio/music_box.gd:_play_step",
+      "class": "presentation",
+      "note": "plays the notes of one of 16 steps for the stage's layers, plus the big clock's tick on even steps from stage 5"
+    },
+    {
+      "where": "src/audio/music_box.gd:advance",
+      "class": "presentation",
+      "note": "adds game seconds to its own _t and plays every 0.42 s step that has come due, so a long step plays several at once"
+    },
+    {
+      "where": "src/audio/music_box.gd:layers",
+      "class": "presentation",
+      "note": "which patterns (melody, bass, counter-line) with which shift and volume a stage plays"
+    },
+    {
+      "where": "src/audio/sfx.gd:_play",
+      "class": "presentation",
+      "note": "counts the sound by name in played and starts it on the next of 8 players in turn, cutting off what that one was playing"
+    },
+    {
+      "where": "src/audio/sfx.gd:chime",
+      "class": "presentation",
+      "note": "the bell sound of a doll starting to wake"
+    },
+    {
+      "where": "src/audio/sfx.gd:chirp",
+      "class": "presentation",
+      "note": "the small sound of a doll that is up and working"
+    },
+    {
+      "where": "src/audio/sfx.gd:ping",
+      "class": "presentation",
+      "note": "variant C's bell for a kick, 6% higher in pitch for each doll index"
+    },
+    {
+      "where": "src/audio/sfx.gd:tick",
+      "class": "presentation",
+      "note": "the ratchet click: steps through four pitches and raises the pitch by up to 32% with the tension it is given"
+    },
+    {
+      "where": "src/audio/sfx.gd:whoosh",
+      "class": "presentation",
+      "note": "variant A's half-second noise sweep when the spring is let go"
+    },
+    {
+      "where": "src/core/game_clock.gd:advance",
+      "class": "rule",
+      "note": "adds at most 0.25 s to time and returns what was added; returns 0 while any pause reason is set or for a non-positive step"
+    },
+    {
+      "where": "src/core/game_clock.gd:reasons",
+      "class": "rule",
+      "note": "the list of pause reasons now set; press() compares it with [\"focus\"] to decide whether a press may resume"
+    },
+    {
+      "where": "src/core/game_clock.gd:reset",
+      "class": "rule",
+      "note": "a new run's clock: time back to 0 and every pause reason forgotten, the page being hidden included"
+    },
+    {
+      "where": "src/core/game_clock.gd:set_paused",
+      "class": "hold",
+      "note": "adds or removes a reason in _reasons, emits paused_changed and answers true only when the clock went between running and paused",
+      "hold_reasons": [
+        "focus",
+        "hidden"
+      ]
+    },
+    {
+      "where": "src/core/run_config.gd:to_dict",
+      "class": "presentation",
+      "note": "the run's fresh, seed, variant, dev and smoke options as a dictionary for the state readout; leaves trace_out out"
+    },
+    {
+      "where": "src/core/save_store.gd:clear",
+      "class": "io",
+      "note": "deletes the save file at its path if there is one; new_game calls it whenever it starts without saved data"
+    },
+    {
+      "where": "src/core/save_store.gd:save",
+      "class": "io",
+      "note": "writes schema, version, the wall-clock second and atelier.to_dict() as JSON to its path; answers false when the file cannot be opened"
+    },
+    {
+      "where": "src/core/settings.gd:save",
+      "class": "io",
+      "note": "writes volume_step and reduced_motion to user://windup_settings.json after either icon is pressed"
+    },
+    {
+      "where": "src/core/settings.gd:volume",
+      "class": "presentation",
+      "note": "the volume factor for the current step: 1, 0.5 or 0"
+    },
+    {
+      "where": "src/core/telemetry.gd:clear",
+      "class": "presentation",
+      "note": "empties the event log, its per-name counts and the dropped counter at the start of a run"
+    },
+    {
+      "where": "src/core/telemetry.gd:count",
+      "class": "presentation",
+      "note": "how many events of a name this run logged; only the smoke run and tests ask"
+    },
+    {
+      "where": "src/core/telemetry.gd:emit",
+      "class": "presentation",
+      "note": "appends one event stamped with the game clock (rounded to 1 ms) to the in-memory log, counts its name, drops the oldest past 50,000; no rule reads it"
+    },
+    {
+      "where": "src/core/telemetry.gd:to_jsonl",
+      "class": "presentation",
+      "note": "the event log as one JSON object per line for the page, the export and the trace file"
+    },
+    {
+      "where": "src/game/atelier.gd:_check",
+      "class": "rule",
+      "note": "when no doll is waking and energy covers the target's cost, pays it, sets waking and wake_left and emits awakening"
+    },
+    {
+      "where": "src/game/atelier.gd:_update_stage",
+      "class": "rule",
+      "note": "sets stage from the awake count and emits stage_changed when it moved; only sounds, lights and the log follow it"
+    },
+    {
+      "where": "src/game/atelier.gd:accounted_energy",
+      "class": "rule",
+      "note": "manual + auto - spent; from_dict repairs spent when it disagrees with the saved energy, the smoke run checks it"
+    },
+    {
+      "where": "src/game/atelier.gd:auto_rate",
+      "class": "rule",
+      "note": "the sum of the awake dolls' rates; tick() turns it into income, the view and the heartbeat also read it"
+    },
+    {
+      "where": "src/game/atelier.gd:can_turn",
+      "class": "rule",
+      "note": "whether 1/max_turns_per_second seconds of rules time have passed since _last_turn"
+    },
+    {
+      "where": "src/game/atelier.gd:doll_count",
+      "class": "rule",
+      "note": "number of dolls in the balance; the limit target, _check and from_dict compare with"
+    },
+    {
+      "where": "src/game/atelier.gd:doll_state",
+      "class": "rule",
+      "note": "DORMANT, WINDING, AWAKENING or WORKING from awake, waking and target; the click-away hit test and the dolls' walking read it"
+    },
+    {
+      "where": "src/game/atelier.gd:from_dict",
+      "class": "rule",
+      "note": "restores a save with every field clamped, a coiled spring paid out as energy, the turn cap reset, the stage recomputed and spent repaired"
+    },
+    {
+      "where": "src/game/atelier.gd:spring_capacity",
+      "class": "rule",
+      "note": "variant A: how much the spring may hold, the next doll's cost times a factor, or 50 turns when all are awake"
+    },
+    {
+      "where": "src/game/atelier.gd:spring_fill",
+      "class": "presentation",
+      "note": "variant A: the spring's level as 0 to 1; only the drawn coil and the click's pitch use it, the refusal in wind() compares amounts"
+    },
+    {
+      "where": "src/game/atelier.gd:stage_for",
+      "class": "rule",
+      "note": "the highest stage whose doll threshold the given count reaches; sets stage at an awakening and on load"
+    },
+    {
+      "where": "src/game/atelier.gd:target",
+      "class": "rule",
+      "note": "the index of the doll being filled: awake, plus one while a doll is waking"
+    },
+    {
+      "where": "src/game/atelier.gd:target_cost",
+      "class": "rule",
+      "note": "the cost of the doll being filled, or infinity when none is left"
+    },
+    {
+      "where": "src/game/atelier.gd:target_fill",
+      "class": "presentation",
+      "note": "0 to 1, how much of the next cost the energy covers; read by the ring, the shiver, the click's pitch and the readout only"
+    },
+    {
+      "where": "src/game/atelier.gd:tick",
+      "class": "rule",
+      "note": "the rules' step: time, income of the awake dolls times dt, the waking countdown, on its end one more awake doll and variant C's kick, then _check once"
+    },
+    {
+      "where": "src/game/atelier.gd:to_dict",
+      "class": "rule",
+      "note": "the eleven fields the save stores; leaves out _last_turn, spring_full_refusals and stage"
+    },
+    {
+      "where": "src/game/atelier.gd:wind",
+      "class": "rule",
+      "note": "one turn: refused by the 1/6 s cap (counts blocked) or by a full spring; else adds wind_power to energy or, in A, to the spring"
+    },
+    {
+      "where": "src/game/atelier.gd:wind_power",
+      "class": "rule",
+      "note": "energy of one turn now: energy_per_turn times 1 + 0.25 per awake doll"
+    },
+    {
+      "where": "src/game/balance.gd:doll_count",
+      "class": "rule",
+      "note": "how many dolls the data lists (size of costs)"
+    },
+    {
+      "where": "src/game/balance.gd:from_dict",
+      "class": "rule",
+      "note": "builds the rule numbers from the parsed JSON: turn, hold, wake, costs, rates, positions, stages, spring and kick, with a variant's first cost"
+    },
+    {
+      "where": "src/game/wind_input.gd:advance",
+      "class": "rule",
+      "note": "adds dt to the hold counter and returns how many turns at 5 a second have come due, 0 when nothing is held"
+    },
+    {
+      "where": "src/game/wind_input.gd:holding",
+      "class": "presentation",
+      "note": "whether any source is held; only the idle hint in _step asks, to stay away while the key is held"
+    },
+    {
+      "where": "src/game/wind_input.gd:release_all",
+      "class": "rule",
+      "note": "forgets every held source at a pause and answers whether there was one"
+    },
+    {
+      "where": "src/game/wind_input.gd:reset",
+      "class": "rule",
+      "note": "would clear held sources and the hold counter; nothing in the game calls it, new_game makes a new WindInput instead"
+    },
+    {
+      "where": "src/game/wind_input.gd:wants_hold_hint",
+      "class": "presentation",
+      "note": "whether a slow clicker should see the hold hint: 20 s after the first press, never held, under 1.2 presses a second; decides a picture and a log line"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_advance_life",
+      "class": "rule",
+      "note": "stamps when a doll started working (_ready_at gates its first walk), then tints, motes, temperament timers, prices, stirs, clock hand and dust"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_advance_variant",
+      "class": "rule",
+      "note": "ages the A release, B sheets and C kicks, and moves _zoom, the B lean that scales the node the key is hit in"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_anticipate",
+      "class": "presentation",
+      "note": "the filled doll's shiver and fluttering eyes near its cost, a touched sleeper's tilt, and hiding dolls under sheets"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_bez",
+      "class": "presentation",
+      "note": "a point on a cubic curve, for the outline of the machine's cover"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_doll_tint",
+      "class": "presentation",
+      "note": "cold for a sleeping doll, brighter for the one being filled, white for an awake one"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_dot",
+      "class": "presentation",
+      "note": "a soft round light from the shared glow texture at a point"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_draw",
+      "class": "presentation",
+      "note": "paints the art or the fallback shapes and the version text in the lower right corner"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_draw_art",
+      "class": "presentation",
+      "note": "backdrop covering the window, props, clock, dust, lamp, gears, the turning key and the ratchet pawl"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_draw_chains",
+      "class": "presentation",
+      "note": "variant C: lines with moving light beads from every awake doll to the target, and the flash of each kick"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_draw_clock",
+      "class": "presentation",
+      "note": "the grandfather clock's face and hands, and the swinging pendulum from stage 5"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_draw_dust",
+      "class": "presentation",
+      "note": "grey discs in the four corners while _dust is above zero"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_draw_foreground",
+      "class": "presentation",
+      "note": "the dark thread spool at the lower right and the cloth edge at the upper left"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_draw_fx",
+      "class": "presentation",
+      "note": "the effects layer: thread and fill ring to the target doll, flows, motes, prices, sparks, bursts, the variant extras, the spirit and both hints"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_draw_gears",
+      "class": "presentation",
+      "note": "the big gear and one small gear per popped slot, spun by gear_angle"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_draw_glow",
+      "class": "presentation",
+      "note": "additive warm discs for the lit lamps from _light and a pool of light under each awake doll"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_draw_hold_hand",
+      "class": "presentation",
+      "note": "the pointing hand with its shadow, pressed with a filling ring or lifted a little aside"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_draw_lamp",
+      "class": "presentation",
+      "note": "the desk lamp's stand, shade and bulb, shown from stage 1"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_draw_props",
+      "class": "presentation",
+      "note": "the sewing machine or its cover, and the finished jacket from stage 3; the wheel turns with gear_angle"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_draw_shapes",
+      "class": "presentation",
+      "note": "plain rectangles and circles of the room, one doll and the key when the art files are missing"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_draw_sheet",
+      "class": "presentation",
+      "note": "one sheet outline at a point with sway, lift, transparency and turn"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_draw_sheets",
+      "class": "presentation",
+      "note": "variant B: a dust sheet over each sheeted doll, trembling as the next one fills, and the sheet flying off a woken one"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_draw_spirit",
+      "class": "presentation",
+      "note": "the spirit: a glow, a pale disc and two eyes at the given point"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_draw_spring",
+      "class": "presentation",
+      "note": "variant A: the coil round the key, more turns and redder as the spring fills, held up briefly after a release"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_dust_for",
+      "class": "presentation",
+      "note": "how much corner dust is left for a number of awake dolls, none from six on"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_hand_for",
+      "class": "presentation",
+      "note": "the grandfather clock's hour hand angle for a number of awake dolls"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_layout",
+      "class": "rule",
+      "note": "on a window resize or new dolls moves every doll by the change of the centring offset; doll positions are what a click-away hit test measures"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_layout_offset",
+      "class": "rule",
+      "note": "half the difference between the visible size and 1280x720, floored: the origin of the key, the dolls and every hit test"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_make_dolls",
+      "class": "rule",
+      "note": "frees the old dolls and makes one DollRig per position, facing the middle; makes none when the art is missing, so no doll can be touched"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_move_dolls",
+      "class": "rule",
+      "note": "walks the three nearest awake dolls to the target and the rest home at 110 px/s; positions feed the click-away hit test, arrival emits helping"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_pop_scale",
+      "class": "presentation",
+      "note": "a gear's size while it clicks into place: overshoots and settles at 1"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_quirk",
+      "class": "presentation",
+      "note": "plays the look, bow or cheer of a doll's temperament and sets the wait until the next one from its index"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_ready",
+      "class": "rule",
+      "note": "loads the art (or falls back), builds the light, effect and tint nodes, makes one doll when there are no rules yet, lays out and follows window resizes"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_spirit_home",
+      "class": "rule",
+      "note": "where the spirit floats beside the key, bobbing with _anim; poke() measures a click against it, _draw_fx draws it there"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_stir_tilt",
+      "class": "presentation",
+      "note": "the tilt angle of a touched sleeper from its 0..1 stir value, with a small shiver"
+    },
+    {
+      "where": "src/view/atelier_view.gd:_unhandled_input",
+      "class": "rule",
+      "note": "left button: on the key it emits key_pressed(\"click\"), elsewhere it pokes; any release of the button emits key_released"
+    },
+    {
+      "where": "src/view/atelier_view.gd:advance",
+      "class": "rule",
+      "note": "the picture's step in game time: key spring in 1/240 s pieces, effects, dolls; in variant B it writes this node's scale and position, which the key hit test goes through"
+    },
+    {
+      "where": "src/view/atelier_view.gd:bind",
+      "class": "rule",
+      "note": "takes a new Atelier to show, makes its dolls anew at the data's positions and puts them in the state of the rules"
+    },
+    {
+      "where": "src/view/atelier_view.gd:gear_slot",
+      "class": "presentation",
+      "note": "the centre of the k-th small gear relative to the key, first ring then second"
+    },
+    {
+      "where": "src/view/atelier_view.gd:gears_shown",
+      "class": "presentation",
+      "note": "how many gears have started to appear, for the state readout"
+    },
+    {
+      "where": "src/view/atelier_view.gd:helper_spot",
+      "class": "rule",
+      "note": "where the k-th helper stands behind the target doll, on the other side when that would leave the room; _move_dolls walks it there"
+    },
+    {
+      "where": "src/view/atelier_view.gd:hold_hint_phase",
+      "class": "presentation",
+      "note": "the hold hint's 3 s cycle from the animation time: hand down or up, and how full its ring is"
+    },
+    {
+      "where": "src/view/atelier_view.gd:key_center",
+      "class": "rule",
+      "note": "the key's centre in this node's space; the hit test, the page's key_point answer and the drawing share it"
+    },
+    {
+      "where": "src/view/atelier_view.gd:key_hit",
+      "class": "rule",
+      "note": "whether a point in this node's space is within 120 px of the key's centre"
+    },
+    {
+      "where": "src/view/atelier_view.gd:on_awakening",
+      "class": "rule",
+      "note": "starts the doll's wake animation, which decides when it may walk, and aims variant B's lean; adds the price light, burst, sparks, gear and chain"
+    },
+    {
+      "where": "src/view/atelier_view.gd:on_kick",
+      "class": "presentation",
+      "note": "variant C: queues the light arc from the doll just awake to the current target"
+    },
+    {
+      "where": "src/view/atelier_view.gd:on_release",
+      "class": "presentation",
+      "note": "variant A: starts the unwinding flash, spins the gear train on and sends up to 12 lights down the thread"
+    },
+    {
+      "where": "src/view/atelier_view.gd:on_spring_full",
+      "class": "presentation",
+      "note": "variant A: sets the 0.35 s in which the key trembles because the spring is full"
+    },
+    {
+      "where": "src/view/atelier_view.gd:on_wind",
+      "class": "presentation",
+      "note": "one turn's feedback: key kick, pawl flick, gear nudge and one more light on the thread (32 at most)"
+    },
+    {
+      "where": "src/view/atelier_view.gd:poke",
+      "class": "rule",
+      "note": "a click off the key: finds the spirit (42 px) or nearest doll (58 px) and makes it react; reports what was touched, never adds energy"
+    },
+    {
+      "where": "src/view/atelier_view.gd:reset",
+      "class": "rule",
+      "note": "a new run's picture: key and gears at rest, idle hint off, then sync() puts the dolls back"
+    },
+    {
+      "where": "src/view/atelier_view.gd:set_layers",
+      "class": "presentation",
+      "note": "dev_layers only: shows or hides glow, tint, effects, dolls, backdrop, props and gears to find what costs frames"
+    },
+    {
+      "where": "src/view/atelier_view.gd:set_variant",
+      "class": "rule",
+      "note": "stores the variant, which switches B's sheets and lean, and gives B's dolls their hats and longer wake gestures"
+    },
+    {
+      "where": "src/view/atelier_view.gd:sheeted",
+      "class": "presentation",
+      "note": "variant B: whether a doll is still under its sheet; decides only what is drawn and visible"
+    },
+    {
+      "where": "src/view/atelier_view.gd:spends_in_flight",
+      "class": "presentation",
+      "note": "how many prices are still travelling to a doll, for the state readout"
+    },
+    {
+      "where": "src/view/atelier_view.gd:sync",
+      "class": "rule",
+      "note": "places every doll at home standing or asleep as the rules say, clears all effects, helpers and settle times, and jumps lights and tint to the stage"
+    },
+    {
+      "where": "src/view/atelier_view.gd:turn",
+      "class": "presentation",
+      "note": "moves the key's target angle on by a quarter; the drawn key springs after it"
+    },
+    {
+      "where": "src/view/doll_rig.gd:_activity_pose",
+      "class": "presentation",
+      "note": "the standing pose with walking, winding, working or idling arms, legs and head from the phase"
+    },
+    {
+      "where": "src/view/doll_rig.gd:_apply",
+      "class": "presentation",
+      "note": "writes the pose's angles to the joints, the key's spin and which eye picture shows; never moves the doll itself"
+    },
+    {
+      "where": "src/view/doll_rig.gd:_attach_hat",
+      "class": "presentation",
+      "note": "removes the old hat node and adds one that draws the current hat on the head"
+    },
+    {
+      "where": "src/view/doll_rig.gd:_blend",
+      "class": "presentation",
+      "note": "mixes two poses number by number"
+    },
+    {
+      "where": "src/view/doll_rig.gd:_draw_hat",
+      "class": "presentation",
+      "note": "variant B's hat (top hat, beret, flower, bow, crown or cap) in head coordinates"
+    },
+    {
+      "where": "src/view/doll_rig.gd:_local",
+      "class": "presentation",
+      "note": "returns SVG coordinates unchanged (the rig draws at 1x)"
+    },
+    {
+      "where": "src/view/doll_rig.gd:_named",
+      "class": "presentation",
+      "note": "looks a pose up by name in the base poses, else in variant B's gestures"
+    },
+    {
+      "where": "src/view/doll_rig.gd:_timeline_pose",
+      "class": "presentation",
+      "note": "the blended pose at a time of a wake timeline, eased between its keys"
+    },
+    {
+      "where": "src/view/doll_rig.gd:advance",
+      "class": "rule",
+      "note": "a doll's step: runs the wake timeline and ends it as \"stand\", which lets it walk and work; else activity pose, gesture and breathing"
+    },
+    {
+      "where": "src/view/doll_rig.gd:awake_now",
+      "class": "rule",
+      "note": "standing and not waking: the gate _move_dolls asks before a doll walks"
+    },
+    {
+      "where": "src/view/doll_rig.gd:back_key_global",
+      "class": "presentation",
+      "note": "where the doll's own key is on screen, for threads, rings and light arcs"
+    },
+    {
+      "where": "src/view/doll_rig.gd:play_quirk",
+      "class": "presentation",
+      "note": "starts a short named upper-body gesture over what the doll is doing; ignores unknown names"
+    },
+    {
+      "where": "src/view/doll_rig.gd:reveal_timeline",
+      "class": "rule",
+      "note": "variant B's wake: asleep, stirring, awake, look, the gesture twice, stand; its last time decides when the doll may walk"
+    },
+    {
+      "where": "src/view/doll_rig.gd:set_hat",
+      "class": "presentation",
+      "note": "stores the hat's name and redraws the head's hat if the rig is built"
+    },
+    {
+      "where": "src/view/doll_rig.gd:set_pose",
+      "class": "rule",
+      "note": "sets a named pose at once and ends any waking; pose_name is what awake_now() checks"
+    },
+    {
+      "where": "src/view/doll_rig.gd:start_wake",
+      "class": "rule",
+      "note": "puts the doll to sleep pose with waking on and picks the plain or variant B timeline; counts wake_count"
+    },
+    {
+      "where": "src/view/doll_rig.gd:wake_length",
+      "class": "rule",
+      "note": "when the current wake timeline ends; advance() then lets the doll stand (1.6 s, or 3.2 s in variant B)"
+    },
+    {
+      "where": "src/view/hud.gd:_draw_hud",
+      "class": "presentation",
+      "note": "the energy number on its plate, the coil, warm flash, the three round buttons and the red shake while restart is armed"
+    },
+    {
+      "where": "src/view/hud.gd:_draw_motion",
+      "class": "presentation",
+      "note": "the burst icon, crossed out when motion is reduced"
+    },
+    {
+      "where": "src/view/hud.gd:_draw_volume",
+      "class": "presentation",
+      "note": "the speaker icon with two, one or no waves, crossed out at off"
+    },
+    {
+      "where": "src/view/hud.gd:_ready",
+      "class": "rule",
+      "note": "puts the HUD on layer 10 with one full-window canvas; its width is where the restart button is hit"
+    },
+    {
+      "where": "src/view/hud.gd:_unhandled_input",
+      "class": "rule",
+      "note": "left press within the restart, volume or motion circle does that control and stops the event before the key gets it"
+    },
+    {
+      "where": "src/view/hud.gd:advance",
+      "class": "wall-guard",
+      "note": "every frame, paused or not: counts the 3 s restart arming down on the frame delta; also fades the two flashes and redraws"
+    },
+    {
+      "where": "src/view/hud.gd:clear_spend",
+      "class": "presentation",
+      "note": "forgets prices still leaving the number when a run starts"
+    },
+    {
+      "where": "src/view/hud.gd:motion_center",
+      "class": "rule",
+      "note": "the motion icon's centre at (92, 40), used by the hit test and the drawing"
+    },
+    {
+      "where": "src/view/hud.gd:press_restart",
+      "class": "rule",
+      "note": "the first press arms the restart for 3 s, a second one while armed emits restart_requested, which starts a new game"
+    },
+    {
+      "where": "src/view/hud.gd:restart_center",
+      "class": "rule",
+      "note": "the restart circle's centre, 40 px in from the top right of the canvas; used to hit, to draw and to answer the page"
+    },
+    {
+      "where": "src/view/hud.gd:set_energy",
+      "class": "presentation",
+      "note": "takes the energy to show and flashes the number when it passes a whole unit"
+    },
+    {
+      "where": "src/view/hud.gd:shown",
+      "class": "presentation",
+      "note": "the number on screen: the energy plus prices still on their way"
+    },
+    {
+      "where": "src/view/hud.gd:spend",
+      "class": "presentation",
+      "note": "adds a paid price to _pending and sets the rate at which it leaves the shown number"
+    },
+    {
+      "where": "src/view/hud.gd:step",
+      "class": "presentation",
+      "note": "lets the pending price drain by game seconds, so it stands still in a pause"
+    },
+    {
+      "where": "src/view/hud.gd:volume_center",
+      "class": "rule",
+      "note": "the speaker's centre at (40, 40), used by the hit test and the drawing"
+    },
+    {
+      "where": "src/web/bridge.gd:dev_allowed",
+      "class": "rule",
+      "note": "whether dev_ calls may act: always off the web, else ?dev=1 or window.WINDUP_E2E set before the start"
+    },
+    {
+      "where": "src/web/bridge.gd:query",
+      "class": "rule",
+      "note": "answers window.windup.call by name: readouts always; with dev allowed also new game, turns, advance, restart, wake picture, layers and pause, which change the run"
+    }
+  ],
+  "projection": {
+    "version": "1.0.0",
+    "note": "state.get reads declared paths; all is the canonical projection and the input of state.hash (rest: digests of every other variable of Main, the rules, the view, the HUD, the input and the music)",
+    "fields": [
+      {
+        "path": "tick",
+        "type": "integer",
+        "class": "canonical",
+        "unit": "ticks"
+      },
+      {
+        "path": "run",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "run.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "energy",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "energy.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "dolls",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "dolls.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "key",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "key.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "view",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "view.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "log",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "log.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "rest",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "rest.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "presentation.*",
+        "type": "object",
+        "class": "presentation"
+      },
+      {
+        "path": "game.*",
+        "type": "object",
+        "class": "diagnostic"
+      }
+    ],
+    "entities": [
+      {
+        "kind": "ui",
+        "id_pattern": "^ui:[a-z]+$"
+      },
+      {
+        "kind": "doll",
+        "id_pattern": "^doll:[0-9]+$"
+      }
+    ],
+    "events": {
+      "ring": 2048,
+      "kinds": [
+        "session_start",
+        "session_end",
+        "wind",
+        "release",
+        "kick",
+        "stage",
+        "doll_awake",
+        "doll_ready",
+        "help",
+        "poke",
+        "hint",
+        "idle",
+        "pause",
+        "resume",
+        "setting",
+        "restart"
+      ]
+    }
+  },
+  "persistence": {
+    "note": "progress is saved every ten seconds of game time, on every pause and at the end, to one file per variant; the settings to another. The file holds the date it was written",
+    "gameplay_saves": [
+      "user://windup_save.json",
+      "user://windup_save_a.json",
+      "user://windup_save_b.json",
+      "user://windup_save_c.json",
+      "user://windup_settings.json"
+    ],
+    "wall_text": [
+      {
+        "match": "\"saved_unix\":[0-9]+",
+        "reason": "the date of the save (Time.get_unix_time_from_system): never read back"
+      }
+    ]
+  },
+  "scenarios": {
+    "dir": "scenarios",
+    "note": "the first dolls, wound by the mouse and Space only, from a fresh atelier"
+  },
+  "timescale": {
+    "dir": "timescale",
+    "note": "that play at every speed against its stepped run"
+  },
+  "verified_source_tree_sha256": "ba6980240e0cc3eaa74bc7be21107ca7c803791d267e6375d3e0a0b920c0fe9d"
+}

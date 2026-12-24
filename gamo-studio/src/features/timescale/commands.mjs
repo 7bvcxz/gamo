@@ -167,7 +167,7 @@ async function playRoute(ctx, port, project, { cell, route, probes, paths, entri
         if (cur !== T) throw new StudioError('E_RUNTIME', `the advance to ${T} stopped at ${cur}`);
       }
       if (probes.includes(T) || T === route.end) {
-        const take = await port.request(sid, 'snapshot.take', takeArgs(port.manifest(sid)), { timeoutMs: 20000 });
+        const take = await port.request(sid, 'snapshot.take', takeArgs(port.manifest(sid), { probe: true }), { timeoutMs: 20000 });   // read, never applied: a game without checkpoints answers what it can read (Step 30)
         // a suite that declares no presentation path does not read one (Step 28 part 2: Corn's projection has no presentation
         // section — its presentation follows the tick within a declared tolerance, and its frames are checked by the visual phases)
         const pres = presentation ? (await call(ctx, 'state.get', { session: sid, select: 'presentation' })).state?.value ?? null : null;

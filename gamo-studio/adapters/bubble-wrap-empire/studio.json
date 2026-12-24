@@ -1,0 +1,879 @@
+{
+  "schema": "gamo-studio.adapter/1",
+  "game": "bubble-wrap-empire",
+  "adapter_version": "0.1.0",
+  "sdk_range": "^0.2.2",
+  "verified_game_commit": "2333c889de28cac1e3d9c811a555892bf2cfe64e",
+  "quantum": {
+    "unit": "dt",
+    "value": {
+      "num": 1,
+      "den": 60
+    },
+    "rate_hz": 60
+  },
+  "tick_phase": "idle",
+  "modes": [
+    "realtime",
+    "engine-fixed-step",
+    "step"
+  ],
+  "speeds": [
+    "1",
+    "10",
+    "20",
+    "max"
+  ],
+  "speeds_by_runtime": {
+    "native-headless": [
+      "1",
+      "10",
+      "20",
+      "max"
+    ],
+    "native-rendered": [
+      "1"
+    ],
+    "web": []
+  },
+  "capabilities": {
+    "engine_fixed_step": {
+      "level": "exact",
+      "reason": "the rules are stepped by Main._process with the frame delta; under Studio every frame is 1/60 s. A delta of up to 0.1 s is cut into pieces of 0.05 s, so another frame length gives other pop times (tolerance across frame lengths)"
+    },
+    "exact_step": {
+      "level": "unsupported",
+      "reason": "the adapter-stepped exact mode is not built (CLOCK_CONTRACT §7)"
+    },
+    "time_scale": {
+      "level": "unsupported",
+      "reason": "the game clamps a frame to 0.1 s, so a stretched frame loses time: 20x is more frames, never longer ones"
+    },
+    "presentation_binding": {
+      "level": "exact",
+      "reason": "every effect is aged by the same delta as the rules, and sparks draw from the global generator, which is pinned to the tick"
+    },
+    "snapshot": {
+      "level": "exact",
+      "reason": "the game keeps no save. A checkpoint is every script variable of Main, the rules and the metrics, to the bit, with the generator's state (carry.gd); sounds are not carried"
+    },
+    "save": {
+      "level": "unsupported",
+      "reason": "the game has no save: a prototype played in one sitting"
+    }
+  },
+  "clock_domains": [
+    {
+      "consumer": "the audio players: which sound starts follows the tick, how it sounds is wall time",
+      "where": "scripts/Main.gd:*",
+      "domain": "presentation-free"
+    }
+  ],
+  "commands": [
+    {
+      "id": "trigger",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Pop: a wave from the full bubble nearest a spot of the sheet, as a tap there does",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          },
+          "x": {
+            "type": "number",
+            "description": "bubble units, 0 to 6.5",
+            "x-unit": "bubbles"
+          },
+          "y": {
+            "type": "number",
+            "description": "bubble units, 0 to 7.8",
+            "x-unit": "bubbles"
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef",
+            "x": 3,
+            "y": 4
+          }
+        }
+      ],
+      "ui_equivalent": "a tap on the sheet",
+      "calls": "Main._trigger"
+    },
+    {
+      "id": "buy",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Buy one level of an upgrade, as its button does",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          },
+          "upgrade": {
+            "enum": [
+              "radius",
+              "chain",
+              "value",
+              "refill",
+              "mega"
+            ]
+          }
+        },
+        "required": [
+          "session",
+          "upgrade"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef",
+            "upgrade": "chain"
+          }
+        }
+      ],
+      "ui_equivalent": "a tap on the upgrade, or its number key",
+      "calls": "Main._buy"
+    },
+    {
+      "id": "view",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Toggle the numbers panel, the mirrored layout, the numbers or the sound",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          },
+          "toggle": {
+            "enum": [
+              "panel",
+              "mirror",
+              "numbers",
+              "sound"
+            ]
+          }
+        },
+        "required": [
+          "session",
+          "toggle"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef",
+            "toggle": "mirror"
+          }
+        }
+      ],
+      "ui_equivalent": "the small buttons",
+      "calls": "Main._press_button"
+    },
+    {
+      "id": "new_session",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Start the sheet again from nothing, as the confirmed reset does",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef"
+          }
+        }
+      ],
+      "ui_equivalent": "the reset button, twice",
+      "calls": "Main._reset"
+    }
+  ],
+  "seams": [
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "Sim",
+      "purpose": "the names of the upgrades"
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "_buy",
+      "purpose": "the tap on an upgrade (buy command)"
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "_clock",
+      "purpose": "the sum of the frame deltas: the clock"
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "_g_pad",
+      "purpose": "whether it began on the pad"
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "_g_t0",
+      "purpose": "when it began"
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "_g_target",
+      "purpose": "the button it began on"
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "_gid",
+      "purpose": "which finger is down"
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "_particles",
+      "purpose": "the sparks on screen"
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "_press_button",
+      "purpose": "the tap on a small button (view command)"
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "_rects",
+      "purpose": "where every control is: the ui entities"
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "_reset",
+      "purpose": "the confirmed reset (new_session command)"
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "_rings",
+      "purpose": "the rings on screen"
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "_session_t0",
+      "purpose": "when the session began"
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "_shown",
+      "purpose": "the count as it is shown, easing to the real one"
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "_trigger",
+      "purpose": "the tap on the sheet (trigger command)"
+    },
+    {
+      "file": "scripts/Sim.gd",
+      "symbol": "can_buy",
+      "purpose": "whether it can be bought",
+      "query": true
+    },
+    {
+      "file": "scripts/Sim.gd",
+      "symbol": "cost",
+      "purpose": "the price of an upgrade",
+      "query": true
+    },
+    {
+      "file": "scripts/Sim.gd",
+      "symbol": "full_count",
+      "purpose": "how many bubbles are full",
+      "query": true
+    },
+    {
+      "file": "scripts/Sim.gd",
+      "symbol": "maxed",
+      "purpose": "whether it is at its last level",
+      "query": true
+    },
+    {
+      "file": "scripts/Sim.gd",
+      "symbol": "mega_ready",
+      "purpose": "whether the next is one",
+      "query": true
+    },
+    {
+      "file": "scripts/Sim.gd",
+      "symbol": "mega_unlocked",
+      "purpose": "whether mega waves are bought",
+      "query": true
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "metrics",
+      "purpose": "the counts of presses"
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "mirror",
+      "purpose": "the layout is mirrored"
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "muted",
+      "purpose": "whether the master bus is muted: put back after a restore"
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "numbers_hidden",
+      "purpose": "the numbers are hidden"
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "panel_open",
+      "purpose": "the numbers panel is up"
+    },
+    {
+      "file": "scripts/Sim.gd",
+      "symbol": "refill_time",
+      "purpose": "seconds for a bubble to fill",
+      "query": true
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "sim",
+      "purpose": "the rules"
+    },
+    {
+      "file": "scripts/Sim.gd",
+      "symbol": "value",
+      "purpose": "what a bubble pays",
+      "query": true
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "visible",
+      "purpose": "hides the picture while no frame can be seen (draw_gate)"
+    }
+  ],
+  "hold_reasons": [],
+  "user_dirs": [
+    "~/.local/share/godot/app_userdata/Bubble Wrap Empire"
+  ],
+  "frame_loop_inventory": [
+    {
+      "where": "scripts/Main.gd:_abort",
+      "class": "rule",
+      "note": "counts the gesture as cancelled and forgets it"
+    },
+    {
+      "where": "scripts/Main.gd:_aim",
+      "class": "rule",
+      "note": "the spot on the sheet a point means: the pad is a small map of the sheet"
+    },
+    {
+      "where": "scripts/Main.gd:_blip",
+      "class": "presentation",
+      "note": "a named sound, not more often than its gap in game time"
+    },
+    {
+      "where": "scripts/Main.gd:_bp",
+      "class": "presentation",
+      "note": "where a bubble is on the screen"
+    },
+    {
+      "where": "scripts/Main.gd:_buy",
+      "class": "rule",
+      "note": "asks the rules for an upgrade; a flash and a sound"
+    },
+    {
+      "where": "scripts/Main.gd:_buzz",
+      "class": "presentation",
+      "note": "the phone's vibration where the browser has it"
+    },
+    {
+      "where": "scripts/Main.gd:_cancel_gesture",
+      "class": "rule",
+      "note": "forgets the gesture"
+    },
+    {
+      "where": "scripts/Main.gd:_column",
+      "class": "rule",
+      "note": "the middle column the game is laid out in"
+    },
+    {
+      "where": "scripts/Main.gd:_costs",
+      "class": "presentation",
+      "note": "the five prices for the bridge"
+    },
+    {
+      "where": "scripts/Main.gd:_down",
+      "class": "rule",
+      "note": "begins the one gesture there can be: where it began and on which button"
+    },
+    {
+      "where": "scripts/Main.gd:_draw",
+      "class": "presentation",
+      "note": "paints everything, after computing the layout once more"
+    },
+    {
+      "where": "scripts/Main.gd:_draw_aim",
+      "class": "presentation",
+      "note": "the ring where the pop will start"
+    },
+    {
+      "where": "scripts/Main.gd:_draw_hud",
+      "class": "presentation",
+      "note": "the count, the small buttons, the panel"
+    },
+    {
+      "where": "scripts/Main.gd:_draw_pad",
+      "class": "presentation",
+      "note": "the thumb pad"
+    },
+    {
+      "where": "scripts/Main.gd:_draw_panel",
+      "class": "presentation",
+      "note": "the numbers panel"
+    },
+    {
+      "where": "scripts/Main.gd:_draw_sheet",
+      "class": "presentation",
+      "note": "the sheet and its bubbles"
+    },
+    {
+      "where": "scripts/Main.gd:_draw_upgrades",
+      "class": "presentation",
+      "note": "the five upgrade buttons"
+    },
+    {
+      "where": "scripts/Main.gd:_fmt",
+      "class": "presentation",
+      "note": "a number with k and M"
+    },
+    {
+      "where": "scripts/Main.gd:_gcancel_now",
+      "class": "environment",
+      "note": "how many touchcancels the browser has reported; 0 outside a browser"
+    },
+    {
+      "where": "scripts/Main.gd:_hit",
+      "class": "rule",
+      "note": "which button a point is on, four pixels grown"
+    },
+    {
+      "where": "scripts/Main.gd:_icon",
+      "class": "presentation",
+      "note": "an upgrade's icon"
+    },
+    {
+      "where": "scripts/Main.gd:_icon_button",
+      "class": "presentation",
+      "note": "a small button with its icon"
+    },
+    {
+      "where": "scripts/Main.gd:_input",
+      "class": "rule",
+      "note": "touch, drag, mouse and keys: a press begins a gesture, its release acts; 1 to 5 buy, Space triggers the middle, M and H toggle"
+    },
+    {
+      "where": "scripts/Main.gd:_layout",
+      "class": "rule",
+      "note": "where the buttons, the pad and the sheet are in this window: decides what a tap hits"
+    },
+    {
+      "where": "scripts/Main.gd:_live_down",
+      "class": "presentation",
+      "note": "how long the finger has been down, for the panel"
+    },
+    {
+      "where": "scripts/Main.gd:_move",
+      "class": "rule",
+      "note": "adds the path of the finger to the gesture"
+    },
+    {
+      "where": "scripts/Main.gd:_notification",
+      "class": "environment",
+      "note": "the window losing focus drops the gesture"
+    },
+    {
+      "where": "scripts/Main.gd:_on_event",
+      "class": "presentation",
+      "note": "sparks, rings, floating numbers and sounds for what the rules did"
+    },
+    {
+      "where": "scripts/Main.gd:_play",
+      "class": "presentation",
+      "note": "the next of the players, round robin"
+    },
+    {
+      "where": "scripts/Main.gd:_pop_sound",
+      "class": "presentation",
+      "note": "a pop, higher the further the wave has come"
+    },
+    {
+      "where": "scripts/Main.gd:_press_button",
+      "class": "rule",
+      "note": "what each button does: buy, mute, panel, mirror, numbers, copy, and reset on the second tap within 2.5 s"
+    },
+    {
+      "where": "scripts/Main.gd:_process",
+      "class": "rule",
+      "note": "one frame: drops a gesture held over 8 s, adds the clamped delta to _clock, steps the rules, hands their events to the picture"
+    },
+    {
+      "where": "scripts/Main.gd:_publish",
+      "class": "presentation",
+      "note": "the state as a JSON string on window.__bubble, five times a second, in a browser only"
+    },
+    {
+      "where": "scripts/Main.gd:_reset",
+      "class": "rule",
+      "note": "a new Sim with the same seed; _clock runs on, the session starts again from it"
+    },
+    {
+      "where": "scripts/Main.gd:_scale",
+      "class": "presentation",
+      "note": "the UI scale the layout chose"
+    },
+    {
+      "where": "scripts/Main.gd:_short_side",
+      "class": "rule",
+      "note": "the shorter side, to express a path without pixels"
+    },
+    {
+      "where": "scripts/Main.gd:_spawn",
+      "class": "presentation",
+      "note": "one spark, at most 220"
+    },
+    {
+      "where": "scripts/Main.gd:_summary",
+      "class": "presentation",
+      "note": "the session as text, for the clipboard and the panel"
+    },
+    {
+      "where": "scripts/Main.gd:_t",
+      "class": "rule",
+      "note": "seconds since the session began, for the metrics"
+    },
+    {
+      "where": "scripts/Main.gd:_tick_fx",
+      "class": "presentation",
+      "note": "ages the sparks, rings, flashes and numbers"
+    },
+    {
+      "where": "scripts/Main.gd:_to_cell",
+      "class": "rule",
+      "note": "a point of the screen in bubble units"
+    },
+    {
+      "where": "scripts/Main.gd:_toggle_mute",
+      "class": "rule",
+      "note": "flips muted and the master bus"
+    },
+    {
+      "where": "scripts/Main.gd:_trigger",
+      "class": "rule",
+      "note": "asks the rules for a wave at a spot; a tick sound when they refuse"
+    },
+    {
+      "where": "scripts/Main.gd:_up",
+      "class": "rule",
+      "note": "ends the gesture: a button if it began and ended on it, else a trigger at the spot aimed at"
+    },
+    {
+      "where": "scripts/Main.gd:_version",
+      "class": "presentation",
+      "note": "the version in the project settings"
+    },
+    {
+      "where": "scripts/Main.gd:_view",
+      "class": "rule",
+      "note": "the size of the window"
+    },
+    {
+      "where": "scripts/Main.gd:_wide",
+      "class": "rule",
+      "note": "whether the window is nearly as wide as high"
+    },
+    {
+      "where": "scripts/Metrics.gd:_bucket",
+      "class": "rule",
+      "note": "the row of this minute"
+    },
+    {
+      "where": "scripts/Metrics.gd:input_fraction",
+      "class": "presentation",
+      "note": "the share of the session a finger was down"
+    },
+    {
+      "where": "scripts/Metrics.gd:per_minute",
+      "class": "presentation",
+      "note": "a count over the session's minutes"
+    },
+    {
+      "where": "scripts/Metrics.gd:press",
+      "class": "rule",
+      "note": "counts one finished press by what it landed on"
+    },
+    {
+      "where": "scripts/Metrics.gd:reset",
+      "class": "rule",
+      "note": "every count to zero, for a new session"
+    },
+    {
+      "where": "scripts/Metrics.gd:summary",
+      "class": "presentation",
+      "note": "the counts as text"
+    },
+    {
+      "where": "scripts/Sim.gd:_pop",
+      "class": "rule",
+      "note": "pays for a bubble and closes its wave when it is the last"
+    },
+    {
+      "where": "scripts/Sim.gd:_schedule",
+      "class": "rule",
+      "note": "one bubble's pop at a time"
+    },
+    {
+      "where": "scripts/Sim.gd:_step",
+      "class": "rule",
+      "note": "one piece of time: the mega clock, the pops that are due, the refill"
+    },
+    {
+      "where": "scripts/Sim.gd:buy",
+      "class": "rule",
+      "note": "takes the price and raises a level"
+    },
+    {
+      "where": "scripts/Sim.gd:can_buy",
+      "class": "rule",
+      "note": "price and level"
+    },
+    {
+      "where": "scripts/Sim.gd:chance",
+      "class": "rule",
+      "note": "the chance of each jump"
+    },
+    {
+      "where": "scripts/Sim.gd:cost",
+      "class": "rule",
+      "note": "the price of the next level"
+    },
+    {
+      "where": "scripts/Sim.gd:drain_events",
+      "class": "rule",
+      "note": "hands over the queue and starts a new one"
+    },
+    {
+      "where": "scripts/Sim.gd:full_count",
+      "class": "rule",
+      "note": "how many bubbles are full"
+    },
+    {
+      "where": "scripts/Sim.gd:hops",
+      "class": "rule",
+      "note": "how many jumps a wave makes"
+    },
+    {
+      "where": "scripts/Sim.gd:maxed",
+      "class": "rule",
+      "note": "level ten"
+    },
+    {
+      "where": "scripts/Sim.gd:mega_period",
+      "class": "rule",
+      "note": "seconds between mega waves"
+    },
+    {
+      "where": "scripts/Sim.gd:mega_ready",
+      "class": "rule",
+      "note": "whether the next wave is mega"
+    },
+    {
+      "where": "scripts/Sim.gd:mega_unlocked",
+      "class": "rule",
+      "note": "whether the fifth upgrade was bought"
+    },
+    {
+      "where": "scripts/Sim.gd:poppable",
+      "class": "rule",
+      "note": "full and not already due"
+    },
+    {
+      "where": "scripts/Sim.gd:radius",
+      "class": "rule",
+      "note": "how far a wave jumps"
+    },
+    {
+      "where": "scripts/Sim.gd:refill_time",
+      "class": "rule",
+      "note": "seconds for a bubble to fill"
+    },
+    {
+      "where": "scripts/Sim.gd:step",
+      "class": "rule",
+      "note": "cuts a delta into pieces of at most 0.05 s; at 1/60 s it is one piece"
+    },
+    {
+      "where": "scripts/Sim.gd:trigger",
+      "class": "rule",
+      "note": "a wave from the full bubble nearest the spot: who pops when, by the seeded generator"
+    },
+    {
+      "where": "scripts/Sim.gd:value",
+      "class": "rule",
+      "note": "what a bubble pays before depth"
+    }
+  ],
+  "projection": {
+    "version": "1.0.0",
+    "note": "state.get reads declared paths; all is the canonical projection and the input of state.hash (rest: digests of every other variable of Main, the rules and the metrics)",
+    "fields": [
+      {
+        "path": "tick",
+        "type": "integer",
+        "class": "canonical",
+        "unit": "ticks"
+      },
+      {
+        "path": "economy",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "economy.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "upgrades",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "upgrades.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "sheet",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "sheet.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "mega",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "mega.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "totals",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "totals.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "gesture",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "gesture.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "view",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "view.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "rest",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "rest.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "session_s",
+        "type": "number",
+        "class": "canonical",
+        "unit": "seconds"
+      },
+      {
+        "path": "presentation.*",
+        "type": "object",
+        "class": "presentation"
+      },
+      {
+        "path": "game.*",
+        "type": "object",
+        "class": "diagnostic"
+      }
+    ],
+    "entities": [
+      {
+        "kind": "ui",
+        "id_pattern": "^ui:[a-z0-9]+$"
+      }
+    ],
+    "events": {
+      "ring": 2048,
+      "kinds": [
+        "trigger",
+        "pop",
+        "wave",
+        "buy",
+        "reset"
+      ]
+    }
+  },
+  "persistence": {
+    "note": "the game writes no file: a session is one sitting",
+    "gameplay_saves": []
+  },
+  "scenarios": {
+    "dir": "scenarios",
+    "note": "a sitting by touch only, from the fresh sheet"
+  },
+  "timescale": {
+    "dir": "timescale",
+    "note": "the sitting at every speed against its stepped run"
+  },
+  "verified_source_tree_sha256": "135123bcf69c38f0121c2ac72ca34003815c56563995e1cc22503fee4c010e79"
+}

@@ -833,6 +833,283 @@ side effect **capture** · timeout 300000 ms · runs in the daemon · session re
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`.
 
+## game:bubble-wrap-empire
+
+### `game.bubble-wrap-empire.buy` (v0.1.0)
+
+Buy one level of an upgrade, as its button does.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--upgrade` | "radius" \| "chain" \| "value" \| "refill" \| "mega" | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.bubble-wrap-empire.new_session` (v0.1.0)
+
+Start the sheet again from nothing, as the confirmed reset does.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.bubble-wrap-empire.trigger` (v0.1.0)
+
+Pop: a wave from the full bubble nearest a spot of the sheet, as a tap there does.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--x` | number [bubbles] |  | bubble units, 0 to 6.5 |
+| `--y` | number [bubbles] |  | bubble units, 0 to 7.8 |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.bubble-wrap-empire.view` (v0.1.0)
+
+Toggle the numbers panel, the mirrored layout, the numbers or the sound.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--toggle` | "panel" \| "mirror" \| "numbers" \| "sound" | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+## game:momonium
+
+### `game.momonium.background` (v0.1.0)
+
+The game leaves the screen (it saves and stands), or comes back.
+
+side effect **fixture** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--on` | boolean | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.momonium.close` (v0.1.0)
+
+Close the panel that is open.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.momonium.demo` (v0.1.0)
+
+Go to a demo island (never saved), or back to one's own.
+
+side effect **fixture** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--on` | boolean |  |  |
+| `--kind` | "full" \| "large" |  |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.momonium.do` (v0.1.0)
+
+Send one of the island's 23 commands (tap a building, build, hire, assign, research, buy land …), as the controls do.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--command` | object | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.momonium.prepare` (v0.1.0)
+
+A prepared situation by the game's own test hooks (dev_*): add_money, add_momo, place_building, level, tier, add_land, add_items, research_done, advance_ms ….
+
+side effect **fixture** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--what` | string | yes |  |
+| `--value` | any |  |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.momonium.press` (v0.1.0)
+
+Press a button of the HUD: status, research, mailbox, settings, hire, shop, power ….
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--button` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.momonium.select` (v0.1.0)
+
+Tap a building or a Momo of the island: it is selected, and a building begins its work; or let the selection go.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--kind` | "building" \| "momo" \| "none" | yes |  |
+| `--id` | integer [id] |  |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.momonium.sell_island` (v0.1.0)
+
+Sell the island after its two confirmations: another one begins.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+## game:momonium-experiments
+
+### `game.momonium-experiments.answer` (v0.1.0)
+
+Answer the card that asks at three minutes.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--answer` | "yes" \| "no" | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.momonium-experiments.back` (v0.1.0)
+
+Back to the launcher: the run is over.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.momonium-experiments.background` (v0.1.0)
+
+The page loses its focus, or gets it back: the run stands.
+
+side effect **fixture** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--on` | boolean | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.momonium-experiments.open` (v0.1.0)
+
+Open an experiment, as its tile on the launcher does; `way` is the track's alternative the address can name (?alt=).
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--experiment` | "island" \| "evolution" \| "rock" \| "harvest" \| "tycoon" \| "tree" \| "rock-plus" \| "tycoon-plus" \| "stub" | yes |  |
+| `--way` | "" \| "light" \| "hold" \| "grand" |  |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.momonium-experiments.prepare` (v0.1.0)
+
+A prepared situation by the experiment's own test hooks.
+
+side effect **fixture** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--what` | "coins" \| "level" \| "stage" \| "rock" \| "pick" \| "hits" \| "ripen" | yes |  |
+| `--value` | number [coins, or the number of a level, a stage, a rock] |  |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.momonium-experiments.press` (v0.1.0)
+
+Press the experiment's one button.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.momonium-experiments.restart` (v0.1.0)
+
+Start this experiment again from nothing.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.momonium-experiments.sound` (v0.1.0)
+
+Sound on or off.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.momonium-experiments.strike` (v0.1.0)
+
+Tap the rock in the middle (Break & Upgrade).
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
 ## game:motorio
 
 ### `game.motorio.demolish` (v0.1.0)
@@ -1081,6 +1358,117 @@ side effect **input** · timeout 30000 ms · runs in the daemon · session requi
 
 Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
 
+## game:popcorn-glory
+
+### `game.popcorn-glory.act` (v0.1.0)
+
+Send what a tap on the open screen sends: build, sell or pause a machine, pick a flavor, enter a contest.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--type` | "press" \| "release" \| "shake" \| "recipe" \| "build" \| "buy_line" \| "pause_all" \| "sell_machine" \| "upgrade_machine" \| "pause_machine" \| "pause_floor" \| "select_machine" \| "refill" \| "set_flavor" \| "finish_press" \| "finish_release" \| "news_read" \| "news_focus" \| "contest_enter" \| "contest_cancel" \| "contests_seen" | yes |  |
+| `--machine` | string |  |  |
+| `--floor` | string |  |  |
+| `--slot` | integer [place] |  |  |
+| `--flavor` | string |  |  |
+| `--id` | string |  |  |
+| `--paused` | boolean |  |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.popcorn-glory.back` (v0.1.0)
+
+Back to the chooser.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.popcorn-glory.buy` (v0.1.0)
+
+Buy what the purchase button offers, or the helper.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--helper` | boolean |  |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.popcorn-glory.comfort` (v0.1.0)
+
+Step the sound level, or turn calm motion on or off.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--setting` | "sound" \| "motion" | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.popcorn-glory.kettle` (v0.1.0)
+
+Press the kettle or let it go: the main action of every experiment.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--down` | boolean |  |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.popcorn-glory.open` (v0.1.0)
+
+Open an experiment, as its tile on the chooser does.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--experiment` | "factory" \| "stand" \| "click" \| "perfect" \| "explosion" | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.popcorn-glory.prepare` (v0.1.0)
+
+A prepared situation by the app's own test hooks: money, level, news, contest, build, fill_bin.
+
+side effect **fixture** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--what` | "money" \| "level" \| "news" \| "contest" \| "build" \| "fill_bin" | yes |  |
+| `--value` | any |  |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.popcorn-glory.restart` (v0.1.0)
+
+Start this experiment again from nothing, as the confirmed restart does (two taps on it within 2.5 s; the command is what they lead to).
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
 ## game:quadrillion-corn
 
 ### `game.quadrillion-corn.buy_upgrade` (v0.2.0)
@@ -1188,6 +1576,139 @@ side effect **input** · timeout 30000 ms · runs in the daemon · session requi
 
 Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
 
+## game:snowball-relay
+
+### `game.snowball-relay.buy` (v0.1.0)
+
+Buy one level of an upgrade, as its button does.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--upgrade` | "mass" \| "power" \| "momentum" \| "attraction" \| "impact" | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.snowball-relay.new_session` (v0.1.0)
+
+Start the road again from nothing, as the confirmed reset does.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.snowball-relay.push` (v0.1.0)
+
+Push the ball, as a swipe of that strength does (a tap is 0.45, a key 0.7, the longest swipe 1).
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--strength` | number [of a full push] |  |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.snowball-relay.view` (v0.1.0)
+
+Toggle the numbers panel, the mirrored layout, the numbers or the sound.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--toggle` | "panel" \| "mirror" \| "numbers" \| "sound" | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+## game:windup
+
+### `game.windup.comfort` (v0.1.0)
+
+Step the volume, or turn reduced motion on or off.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--setting` | "volume" \| "motion" | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.windup.energy` (v0.1.0)
+
+Give energy that was not wound, counted as wound by hand.
+
+side effect **fixture** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--add` | number [energy] | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.windup.key` (v0.1.0)
+
+Press the key (one quarter turn, and more while it is held) or let it go, as the mouse on it does.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--down` | boolean |  |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.windup.poke` (v0.1.0)
+
+Click something that is not the key: a doll or the spirit (it reacts, nothing is earned).
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--what` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.windup.restart` (v0.1.0)
+
+Press the restart button: the first press arms it for three seconds, the second starts a new game.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.windup.variant` (v0.1.0)
+
+A new game in another variant (base, a, b, c), which a player chooses by the address.
+
+side effect **fixture** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--id` | "base" \| "a" \| "b" \| "c" | yes |  |
+| `--seed` | integer [seed] |  |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
 ## gateway
 
 ### `daemon.start` (v1.0.0)
@@ -1264,7 +1785,7 @@ side effect **input** · timeout 10000 ms · runs in the daemon · session requi
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_TICK_PAST`, `E_SCHEMA`.
 
-### `input.batch` (v1.1.0)
+### `input.batch` (v1.2.0)
 
 Schedule many tick-addressed inputs in one round trip (all or none), actions and gestures in the order given: presses, releases, taps and holds.
 
@@ -1277,9 +1798,9 @@ side effect **input** · timeout 10000 ms · runs in the daemon · session requi
 
 Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_TICK_PAST`, `E_SCHEMA`.
 
-### `input.gesture` (v1.0.0)
+### `input.gesture` (v1.1.0)
 
-Send a gesture at a tick: a key by name, a mouse click or a touch at a viewport position — through the game's own input handling (UI buttons included); durations in ticks.
+Send a gesture at a tick: a key by name, a mouse click, a touch or a drag at a viewport position — through the game's own input handling (UI buttons included); durations in ticks.
 
 side effect **input** · timeout 10000 ms · runs in the daemon · session required
 
@@ -1291,7 +1812,8 @@ side effect **input** · timeout 10000 ms · runs in the daemon · session requi
 | `--x` | number [px] |  |  |
 | `--y` | number [px] |  |  |
 | `--index` | integer [finger] |  |  |
-| `--kind` | "tap" \| "hold" \| "press" \| "release" |  |  |
+| `--kind` | "tap" \| "hold" \| "press" \| "release" \| "drag" |  |  |
+| `--to` | object |  | drag: where it goes, in a straight line over hold_ticks (12 when none are given), a move event at every tick (Step 30) |
 | `--tick` | string (int64) |  |  |
 | `--hold-ticks` | integer [ticks] |  |  |
 | `--hold-ms` | integer [ms] |  | a wall duration, converted to ticks at the session rate (recorded as ticks) |
@@ -2268,6 +2790,21 @@ Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_C
 ```
 gstudio snapshot.load <session> --name before-boss
 ```
+
+### `snapshot.prove` (v1.0.0)
+
+Put a checkpoint back once in a session of its own, which is then stopped: whether it can be, and if not, what is not back.
+
+side effect **control** · timeout 300000 ms · cancellable · idempotent · runs in the daemon
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--project` | string | yes | project id |
+| `--name` | string | yes | checkpoint name (lowercase, digits, . _ -) |
+| `--namespace` | string |  | namespace: qa (checkpoints) or fixture (Step 18) |
+| `--include-dirty` | boolean |  |  |
+
+Errors: `E_SESSION`, `E_RUNTIME`, `E_UNSUPPORTED`, `E_SCHEMA`, `E_VERSION`, `E_CHECK_FAILED`, `E_PATH`, `E_PERMISSION`, `E_CANCELLED`.
 
 ### `snapshot.restore` (v1.2.0)
 

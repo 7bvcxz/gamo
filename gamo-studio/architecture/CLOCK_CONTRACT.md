@@ -208,6 +208,10 @@ unobserved.
   - `physics` (the default): as before.
   - `idle`: the boundary runs after the last node's `_process` (a node of the runner's with the last priority). One tick is
     then one physics step and one `_process` of every node, whole.
+  - `deferred` (Step 30, SDK 0.2.2): the boundary is itself a deferred call, made by that last node, so what the nodes put off to
+    the end of the frame (`call_deferred`, `set_deferred`) has run before it, and what that puts off in turn, three deep (**T-LATE-BOUNDARY**).
+    A call put off a fourth time runs after the boundary. For a game that lays its controls out in such calls:
+    asked where a button is under `idle`, it answered with the place before the layout (Momonium). **T-DEFERRED-LAYOUT**.
   Everything else in this contract is unchanged. Its cost to every game, asked for or not, with everything else Step 29 added to
   the runner: about 0.8 µs a tick at `max` (the reference, headless: 46,100 ticks/s before, 44,500 after, means of three alternating
   runs each; the runs of one side lie as far apart; `step29/regress/overhead-ab2.log`).
@@ -218,8 +222,9 @@ unobserved.
   so after this boundary (measured by the Step 29 review: `until later >= 72` on a value a deferred call sets stopped at tick
   73). "Whole" above means the nodes' callbacks. The same check refuses a game under `idle` when it finds one of them in the code
   (`call_deferred`, `set_deferred`, a timer, a tween, a connection made `CONNECT_DEFERRED`); it does not see a deferred connection
-  written in a scene file or as a number, nor `queue_free()`, whose node is gone after the boundary. So it is refused, until
-  the SDK has a boundary behind them. Tests: **T-TICK-IDLE** (a fixture game, with the old boundary as the failing control),
+  written in a scene file or as a number, nor `queue_free()`, whose node is gone after the boundary. `deferred` moves the boundary
+  behind deferred calls (Step 30); timers and tweens still run after it. One that only moves a picture is named in the manifest's
+  `after_boundary` with that reason; any other is refused. Tests: **T-TICK-IDLE** (a fixture game, with the old boundary as the failing control),
   **T-TICK-PHASE**.
 - **Adapter-stepped `exact` mode cannot step Godot physics** (Godot 4.7 has no script-level physics
   step; the engine runs at most `max_physics_steps_per_frame` wall-paced steps per frame). A game that
@@ -445,7 +450,11 @@ Added at Step 09 (#205). Measured numbers live in `architecture/SCHEDULER.md`.
   Controls overtake queued requests: a pause ends the running advance only — an advance queued behind
   it then runs from the paused clock, as any `time.advance` on a paused clock does (delta D-4). Reads
   are answered between ticks, so a read waits at most one tick (a 200 ms tick delays a read by up to
-  200 ms).
+  200 ms). Inputs and game commands wait behind a running advance, in the order they were sent. Behind
+  one that stands because the game **holds** (any reason but the frames of an `env.send`, which end by
+  themselves), what can end the hold goes ahead of the advances (a focus, a tap, the game's own command;
+  Step 30, **T-WAY-OUT**), in the order it was sent and ahead of nothing else (**T-LINE-ORDER**): it
+  would wait for itself otherwise.
 - **Production lag policy is different and is not QA.** The game's own driver (realtime) lets Godot
   run at most `max_physics_steps_per_frame` (8) physics steps a frame and drops the rest of the
   elapsed time: under load, game time falls behind wall time for good (measured in T-SCHED-OVERLOAD).

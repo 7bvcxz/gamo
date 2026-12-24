@@ -1,0 +1,9 @@
+; Step 30: a game whose checkpoint cannot always be put back.
+config_version=5
+
+[application]
+
+config/name="GAMO Studio Fixture Oneway"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7")
+

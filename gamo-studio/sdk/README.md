@@ -1,8 +1,8 @@
 # GAMO Studio SDK — integrating a game
 
-The SDK is one GDScript file, `godot/studio/runner.gd` (`class_name GamoStudioRunner`, version
-`0.2.1`), plus one **adapter** per game. Neither is ever part of a game's own files or its release
-build. Normative contracts: `../architecture/CLOCK_CONTRACT.md`, `../architecture/ADAPTER_CONTRACT.md`.
+The SDK is two GDScript files: `godot/studio/runner.gd` (`class_name GamoStudioRunner`, version
+`0.2.2`) and `godot/studio/carry.gd`, a helper an adapter may use (Step 30). Beside them stands one
+**adapter** per game. None of them is ever part of a game's own files or its release build. Normative contracts: `../architecture/CLOCK_CONTRACT.md`, `../architecture/ADAPTER_CONTRACT.md`.
 
 ## How Studio attaches to a game (no change to the game)
 
@@ -37,7 +37,8 @@ the runner into session copies and QA builds only; `T-WEB-PACKDIFF` shows what a
 
 ## Which shape is the game? (Step 29)
 
-Two games are adopted, built differently on purpose. Start from the one that is nearer:
+Two games were adopted first, built differently on purpose; Step 30 added six more
+(`architecture/ADOPTION.md`). Start from the one that is nearer:
 
 | The game… | Declare | Example |
 |---|---|---|
@@ -45,10 +46,29 @@ Two games are adopted, built differently on purpose. Start from the one that is 
 | runs its rules in `_process(delta)` | `tick_phase: "idle"`, a quantum of `1/60` with unit `dt`; its clock is a sum it keeps of the deltas it was given | Motorio (`adapters/motorio/`) |
 | paints itself in `_draw`, and drawing writes nothing | `draw_gate(open)` | Motorio |
 | draws its luck from `randi()`/`randf()` | `before_inputs(tick)`, pinning the generator | Motorio |
+| lays its controls out in `call_deferred` | `tick_phase: "deferred"` | Momonium (`adapters/momonium/`) |
+| is small, and keeps no save or an incomplete one | `ctx["carry"]`: the whole scene to the bit | Windup, Bubble Wrap Empire, Snowball Relay |
+| makes its nodes as it goes, over rules kept apart | `ctx["carry"]` with `only`: the rules and what of the screen decides a tap | Popcorn & Glory, Momonium |
+| keeps nothing at all | `snapshot` unsupported, said with its reason; a run is had again by its inputs | the Momonium Fun Lab |
+| runs while the tree is paused (`PROCESS_MODE_ALWAYS`) | an ordinary node under Studio's clock, set in `attach`/`clock_mode`; a `time_exceptions` row | Popcorn & Glory, the Fun Lab |
+| replaces its scene in the middle of a run | go on counting from the tick it was at | Momonium's sale |
 | never pauses its own clock (menus are states in which frames still run) | no hold | Motorio |
 | pauses it (a panel, a portrait window) | `hold()` with declared reasons | Corn |
 
 `architecture/PILOT_MOTORIO.md` §6 is the list of steps the second adoption took, in order.
+
+## The adapter's helper (Step 30)
+
+`ctx["carry"]` in `attach` is the script `carry.gd`; an adapter makes one with `.new()`. It holds what the second and third adoption
+wrote again: `digest` and `rest` (sixteen digits over values, or over every plain variable of an object), `pick` (a value by its dotted
+path), `Ring` (the event ring), and `pack`/`unpack`/`fingerprint` (a checkpoint of the scene's script variables, engine properties,
+random generators, timers, eased cameras and script objects, to the bit), and `look`/`apart`/`lay_out` (what of a screen that is not carried whole has to
+be back, and what is not). It carries or it refuses, and names the variable; what could not be made again is refused at the save. `leave`, `keep`, `only`,
+`shown`, `make` and `objects` are explained at the head of the file. What it does not see, an adoption must look for: static variables, a
+coroutine waiting in `await`. A list or a dictionary that two variables share stays one. Tests: T-CARRY, T-ADOPT-<game> on six games, T-MOMO-SCREEN and T-POP-SCREEN.
+
+Situations chosen by hand show what their author thought of. `tools/acceptance/random-hand.mjs <game> <seed>,…` plays a seeded legal hand, takes checkpoints
+wherever it is, a finger down or not, and asks each to end where the straight run did. Run it for a new adapter before anything else is believed.
 
 ## Holds and inputs
 
@@ -74,6 +94,7 @@ gameplay class to inherit):
 | `capabilities()` | Dictionary | modes and features offered |
 | `events_since(seq)` (optional) | Array | game events stamped with the game tick |
 | `before_tick()`, `seed_bypass(rule, on)` (optional, tests) | — | the seeded controls of T-LOOP-EQUIV v2 |
+| `snapshot()`/`restore()` (optional) | Dictionary | a checkpoint; without them the manifest says `snapshot: unsupported` with the reason, and Studio refuses one in the same words |
 
 The adapter reads the game only through the symbols listed under `seams` in its manifest
 (T-ADP-SYMBOLS). Every frame-loop site of the game (callbacks, signal wiring, deferred calls,

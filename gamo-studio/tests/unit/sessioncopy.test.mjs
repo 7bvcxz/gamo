@@ -39,6 +39,14 @@ test('copy of a commit: export-included files only, links listed not followed, m
   assert.ok(!fs.existsSync(path.join(out, 'other')), 'only the game path is materialised');
 });
 
+// Step 30: Momonium keeps its page in web/, which its preset leaves out of the pack; the copy had none, and no Web session of it could be built.
+test('T-COPY-PAGE: the page a preset names stays in the copy though its filter leaves the folder out; nothing else of the folder does, and another preset\'s page does not', () => {
+  const r = repo(); const f = path.join(r, 'game', 'export_presets.cfg'); fs.mkdirSync(path.join(r, 'game', 'web')); for (const n of ['shell.html', 'other.html', 'notes.txt']) fs.writeFileSync(path.join(r, 'game', 'web', n), n);
+  fs.writeFileSync(f, '[preset.0]\nname="Web"\nplatform="Web"\nexclude_filter="tests/*, web/*"\n\n[preset.0.options]\nhtml/custom_html_shell="res://web/shell.html"\n\n[preset.1]\nname="Web Tests"\nplatform="Web"\nexclude_filter="web/*"\n\n[preset.1.options]\nhtml/custom_html_shell="res://web/other.html"\n');
+  execFileSync('git', ['-C', r, 'add', '-A']); execFileSync('git', ['-C', r, 'commit', '-qm', 'a page']); const out = tmp('gs-copy-'); const pages = (n, o = {}) => { makeSessionCopy({ repo: r, gamePath: 'game', dest: path.join(out, n), ...o }); const d = path.join(out, n, 'web'); return fs.existsSync(d) ? fs.readdirSync(d) : []; };
+  assert.deepEqual(pages('web'), ['shell.html']); assert.deepEqual(pages('tests', { preset: 'Web Tests' }), ['other.html']);
+});
+
 test('T-PROV-002: two copies of one commit from different worktrees have equal identity', () => {
   const r = repo(); const wt = tmp('gs-wt-'); fs.rmSync(wt, { recursive: true });
   execFileSync('git', ['-C', r, 'worktree', 'add', '-q', '--detach', wt, 'HEAD']);
