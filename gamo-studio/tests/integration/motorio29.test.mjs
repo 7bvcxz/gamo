@@ -29,13 +29,16 @@ const factory = async (o) => { const s = await start(o); await inv('game.motorio
 const click = async (s, x, y) => { await inv('input.batch', { session: s, inputs: [{ device: 'mouse', x, y, tick: String(Number(await get(s, 'tick')) + 1) }] }); await adv(s, 10); };
 
 test('T-MOT-CKPT-VIEW: the touch pad and the settings\' sliders are in a checkpoint: the same click does the same after a rewind and a restore', async () => {
+  const settings = async (s, right) => { const t = Number(await get(s, 'tick')); const inputs = [{ device: 'key', key: 'Escape', tick: String(t + 1) }]; if (right) inputs.push({ device: 'key', key: 'Right', tick: String(t + 4) }); await inv('input.batch', { session: s, inputs }); await adv(s, 10); };
   const cases = {
     'the pad is up': { set: async (s) => { await inv('input.gesture', { session: s, device: 'touch', x: 480, y: 200 }); await adv(s, 30); }, at: async (s) => { const m = (await inv('entity.inspect', { session: s, id: 'ui:map' })).state; return [m.x, m.y]; }, did: (a) => a.windows.map === true && a.view.pad },
-    'the guide is open over where the sliders were': { set: async (s) => { const t = Number(await get(s, 'tick')); await inv('input.batch', { session: s, inputs: [{ device: 'key', key: 'Escape', tick: String(t + 1) }, { device: 'key', key: 'Right', tick: String(t + 4) }] }); await adv(s, 10); }, at: async () => [590, 520], did: (a, b) => a.view.ui_scale !== b.view.ui_scale },
+    'the sliders are up': { set: (s) => settings(s, 0), at: async () => [590, 520], did: (a, b) => a.view.sliders_laid_out && a.view.ui_scale !== b.view.ui_scale },
+    // until 1.0.47 this click took hold of a slider that was on another page (#230); now it does nothing, and nothing is what it does after a rewind and a restore
+    'the guide is open over where the sliders were': { set: (s) => settings(s, 1), at: async () => [590, 520], did: (a, b) => !a.view.sliders_laid_out && a.view.ui_scale === b.view.ui_scale },
   };
   for (const [name, c] of Object.entries(cases)) {
     const s = await factory(); await c.set(s); const before = await all(s); const [x, y] = await c.at(s); await inv('snapshot.save', { session: s, name: 'view', overwrite: true });
-    await click(s, x, y); const straight = await all(s); assert.ok(c.did(straight, before), `${name}: the click does something in the run that goes on: ${JSON.stringify([before.view, straight.view, straight.windows])}`);
+    await click(s, x, y); const straight = await all(s); assert.ok(c.did(straight, before), `${name}: the click does what it should in the run that goes on: ${JSON.stringify([before.view, straight.view, straight.windows])}`);
     const l = await inv('snapshot.load', { session: s, name: 'view' }); assert.equal(l.exact, true); await click(s, x, y); assert.deepEqual(await all(s), straight, `${name}: rewound`); await stop(s);
     const r = await inv('snapshot.restore', { project: 'motorio', name: 'view', mode: 'step', include_dirty: true }); assert.deepEqual([r.exact, r.window_changed], [true, null]); await click(r.session, x, y); assert.deepEqual(await all(r.session), straight, `${name}: restored`); await stop(r.session);
     // into a window of another size: the state is the checkpoint's, the controls are where this window has them, and the answer says so
