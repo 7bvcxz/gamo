@@ -28,6 +28,9 @@ import { fileURLToPath } from 'node:url';
 import { procStats } from '../../src/core/timescale.mjs';
 import { removeTree } from './scratch.mjs';
 
+// two checkpoints of one tick are the same whole: every leaf, but how long ago a notice was put up, which the picture keeps in wall time (Step 35: `game.picture.ages`, compared
+// with nothing) and which no two runs have in common
+const sameWhole = (d) => !!d?.same_state && !d.truncated && d.changes.every((c) => c.path === 'game.picture.ages');
 const STUDIO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'); const REPO = path.dirname(STUDIO);
 const out = path.resolve(process.argv[2] ?? fs.mkdtempSync(path.join(os.tmpdir(), 'gs-corn-earned-'))); fs.mkdirSync(out, { recursive: true });
 const arg = (k, d = null) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
@@ -176,7 +179,7 @@ try {
         x.diff = diff && { same_state: diff.same_state, changed: diff.changed, changes: (diff.changes ?? []).slice(0, 10) };
         const ckSame = CK.every((T) => x.at[T]?.hash === base.at[T]?.hash && JSON.stringify(x.at[T]?.ledger) === JSON.stringify(base.at[T]?.ledger));
         check(`G. the earned part at ${label} is the stepped one: every tick's hash, every input and event (replay.compare over ${cmp?.compared ?? '?'} ticks, ${x.record?.events ?? '?'} events), the ledger and state hash at ${CK.length} checkpoints, the whole checkpoint at the end`,
-          cmp?.equal && diff?.same_state && diff.changed === 0 && ckSame, { compare: x.compare, diff: x.diff, ck_same: ckSame });
+          cmp?.equal && sameWhole(diff) && ckSame, { compare: x.compare, diff: x.diff, ck_same: ckSame });
         if (label !== 'step') {
           const want = Number(label.replace('x', '')); const min = want === 1 ? 0.95 : want === 10 ? 9.5 : 19;
           check(`G. (measured) ${label} held its speed while running: ${x.effective_over_running}x over ${x.running_s?.toFixed(0)} s of running time (at least ${min}x; ${x.stops} stops for cards and checkpoints, load ${x.load})`, x.effective_over_running >= min, { effective: x.effective_over_running, running_s: x.running_s, wall_s: x.wall_s, cpu_ms: x.cpu_ms, peak_rss_mb: x.peak_rss_mb });

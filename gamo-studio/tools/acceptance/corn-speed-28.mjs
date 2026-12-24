@@ -36,6 +36,9 @@ import { procStats } from '../../src/core/timescale.mjs';
 import { removeTree } from './scratch.mjs';
 import { slowRepeats } from './repeats.mjs';
 
+// two checkpoints of one tick are the same whole: every leaf, but how long ago a notice was put up, which the picture keeps in wall time (Step 35: `game.picture.ages`, compared
+// with nothing) and which no two runs have in common
+const sameWhole = (d) => !!d?.same_state && !d.truncated && d.changes.every((c) => c.path === 'game.picture.ages');
 const STUDIO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'); const REPO = path.dirname(STUDIO);
 const out = path.resolve(process.argv[2] ?? fs.mkdtempSync(path.join(os.tmpdir(), 'gs-corn-speed-'))); fs.mkdirSync(out, { recursive: true });
 const arg = (k, d = null) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
@@ -208,7 +211,7 @@ try {
         x.diff = diff && { same_state: diff.same_state, changed: diff.changed, changes: (diff.changes ?? []).slice(0, 10) };
         const ledgerSame = [600, LATER_MID, LATER_END].every((T) => JSON.stringify(x.at[T]?.ledger) === JSON.stringify(base.at[T]?.ledger) && x.at[T]?.hash === base.at[T]?.hash);
         check(`B. the later segment at ${label} is the stepped one: every tick's hash, every input and event (replay.compare over ${cmp?.compared ?? '?'} ticks), the ledger and state hash at 600/1,800/3,600, the whole checkpoint at the end; no tick dropped, hidden or mismatched (effective ${x.clock?.effective_speed_session}x)`,
-          cmp?.equal && diff?.same_state && diff.changed === 0 && ledgerSame && x.dropped === 0 && x.clock?.mismatches === 0 && x.clock?.hidden === 0 && x.record?.events_lost === 0 && x.verdict?.verdict === 'PASS', { compare: x.compare, diff: x.diff, ledgerSame, dropped: x.dropped, clock: x.clock, record: x.record && { ticks: x.record.ticks, events: x.record.events, lost: x.record.events_lost }, verdict: x.verdict });
+          cmp?.equal && sameWhole(diff) && ledgerSame && x.dropped === 0 && x.clock?.mismatches === 0 && x.clock?.hidden === 0 && x.record?.events_lost === 0 && x.verdict?.verdict === 'PASS', { compare: x.compare, diff: x.diff, ledgerSame, dropped: x.dropped, clock: x.clock, record: x.record && { ticks: x.record.ticks, events: x.record.events, lost: x.record.events_lost }, verdict: x.verdict });
       }
     }
   }
@@ -227,7 +230,7 @@ try {
       cli('snapshot.save', { session: L.sid, name: 'later-end-restored', overwrite: true });
       const diff = cli('snapshot.diff', { project: GAME, a: 'later-end-step', b: 'later-end-restored' }).result ?? null;
       C.restored = { samples, base: { [LATER_END]: B.step.at[LATER_END]?.hash }, diff: diff && { same_state: diff.same_state, changed: diff.changed, changes: (diff.changes ?? []).slice(0, 10) }, verdict: cli('session.verdict', { session: L.sid }).result?.verdict };
-      check('C. a checkpoint taken at 20x at 1,800 (schedulers, robots and the Frontier in flight), restored in a new session and continued stepped: the stepped run\'s state at 3,600, whole (snapshot.diff), verdict PASS', rr.result.exact !== false && samples[LATER_END] === B.step.at[LATER_END]?.hash && diff?.same_state && diff.changed === 0 && C.restored.verdict === 'PASS', C.restored);
+      check('C. a checkpoint taken at 20x at 1,800 (schedulers, robots and the Frontier in flight), restored in a new session and continued stepped: the stepped run\'s state at 3,600, whole (snapshot.diff), verdict PASS', rr.result.exact !== false && samples[LATER_END] === B.step.at[LATER_END]?.hash && sameWhole(diff) && C.restored.verdict === 'PASS', C.restored);
       stop(L.sid);
     } else check('C. the 20x checkpoint restores', false, rr.error);
     if (B.sid20) stop(B.sid20);
