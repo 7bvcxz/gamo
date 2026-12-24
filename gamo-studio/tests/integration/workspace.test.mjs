@@ -49,6 +49,9 @@ test('discovery: the real repository satisfies every invariant, and the sandbox 
 test('reference sandbox: clean import, editor load, headless run, Web export (reproducible) and browser smoke, all isolated', async (t) => {
   const projects = discover(REPO_ROOT).projects;
   const watch = watchRealDirs(realUserDirs(projects));
+  // the person's own folder of the sandbox, if there is one (the final audit's first finding made one on this machine): it is as it was when this is over
+  const own = path.join(os.homedir(), '.local', 'share', 'godot', 'app_userdata', 'GAMO Studio Reference Sandbox');
+  const seen = (d) => (fs.existsSync(d) ? [d, ...fs.readdirSync(d, { recursive: true }).sort().map((f) => path.join(d, f))].map((f) => { const st = fs.statSync(f); return `${f} ${st.size} ${st.mtimeMs}`; }) : null); const ownBefore = seen(own);
   // work on a copy so the import cache never lands in the repository
   const run = createRun({ home, kind: 'test' });
   // a session copy from the current commit plus uncommitted changes (ADAPTER_CONTRACT §8), re-imported from scratch
@@ -90,7 +93,7 @@ test('reference sandbox: clean import, editor load, headless run, Web export (re
   const changed = attributeChanges(watchChanges(watch), projects);
   for (const c of changed) t.diagnostic(`real-folder change (${c.project ?? 'unattributed'}): ${c.path}`);
   assert.deepEqual(changed.filter((c) => c.project === 'gamo-studio-reference-sandbox' || (!c.project && !fs.existsSync(c.path))), [], 'the sandbox touched a real user folder');
-  assert.ok(!fs.existsSync(path.join(os.homedir(), '.local', 'share', 'godot', 'app_userdata', 'GAMO Studio Reference Sandbox')), 'the sandbox never has a real user folder');
+  assert.deepEqual(seen(own), ownBefore, 'the sandbox neither makes a real user folder nor touches the one there is');
   // positive proof the redirect was in effect: Godot created the project's user folder in the private home
   assert.ok(fs.existsSync(path.join(run.env.data, 'godot', 'app_userdata', 'GAMO Studio Reference Sandbox')), 'the private data home was not used');
   // the editor writes its settings into the CONFIG home: positive proof that this redirect held too (Step 03 delta N-1)

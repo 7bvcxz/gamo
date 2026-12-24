@@ -92,7 +92,8 @@ test('T-CLK-PAUSE: pause stops at a final tick boundary, no tick and no debt whi
   const f0 = ok(await g.invoke('session.probe', { session: sid })).physics_frames;
   await sleep(1000);
   const q = await T(sid); const f1 = ok(await g.invoke('session.probe', { session: sid })).physics_frames;
-  assert.deepEqual([q.tick, q.game_clock, q.debt_ticks], [p.tick, p.tick, '0'], 'no tick ran while paused');
+  // what the clock was behind at the pause (0 where the machine keeps up) stays what it was: a pause adds none, and the resume voids it (CLOCK_CONTRACT §4)
+  assert.deepEqual([q.tick, q.game_clock, q.debt_ticks], [p.tick, p.tick, p.debt_ticks], 'no tick ran while paused, and no debt grew');
   assert.ok(BigInt(f1) - BigInt(f0) > 50n, `the engine kept iterating (${f0} → ${f1}): the pause is gating, not a stopped process`);
   assert.ok(Number(q.wall.paused_ms) >= 900, `paused wall ${q.wall.paused_ms}`);
   const s5 = ok(await g.invoke('time.step', { session: sid, ticks: 5 }));

@@ -320,6 +320,8 @@ test('T-ADP-DRIFT, session.verdict and the SDK pin: conform → verified/PASS; o
   const repo = tmp('gs-drift-repo-'); fs.mkdirSync(path.join(repo, 'gamo-studio'), { recursive: true });
   fs.cpSync(path.join(STUDIO_ROOT, 'reference'), path.join(repo, 'gamo-studio', 'reference'), { recursive: true });
   const git = (...a) => execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
+  // the reference is conformed in this checkout since Step 32: here it begins as a game that nobody has conformed
+  const mf = path.join(repo, 'gamo-studio', 'reference', 'adapter', 'studio.json'); const bare = JSON.parse(fs.readFileSync(mf, 'utf8')); for (const k of Object.keys(bare)) if (/^verified_.*_sha256$/.test(k)) delete bare[k]; fs.writeFileSync(mf, `${JSON.stringify(bare, null, 2)}\n`);
   git('init', '-q'); git('add', '-A'); git('commit', '-q', '-m', 'reference');
   const g = new Gateway({ registry: buildRegistry(), home: tmp('gs-drift-home-'), repo }); gws.push(g);
   const AUTH = { ceiling: ['read', 'capture', 'input', 'control', 'authoring', 'fixture'] };

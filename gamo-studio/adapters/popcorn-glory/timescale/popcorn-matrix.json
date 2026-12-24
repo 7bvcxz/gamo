@@ -50,7 +50,12 @@
         "release",
         "refused"
       ],
-      "note": "what is pressed, what is open and what is offered: what a tap does"
+      "note": "what is pressed, what is open and what is offered: what a tap does; at the probes the buttons held, the restart asked for and what a finger has moved",
+      "whole": [
+        "game.held",
+        "game.asked",
+        "game.moved"
+      ]
     },
     "session": {
       "paths": [
@@ -74,7 +79,8 @@
         "game.looking_at",
         "game.experiment",
         "game.button_t",
-        "game.sound"
+        "game.sound",
+        "game.last_view"
       ],
       "note": "every variable of the app, the run, its clock and log, the six generators, and what of the open screen decides a tap, to the bit, at the probes"
     },

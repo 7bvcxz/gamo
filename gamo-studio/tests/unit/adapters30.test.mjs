@@ -111,3 +111,11 @@ test('T-LINE-ORDER: what goes ahead of an advance that waits goes in the order i
   assert.deepEqual(await play(async (m, on) => { on.deaf(1); m('clock.advance', 'advance'); m('env.send', 'focus'); on.hold(); await sleep(1500); on.end(); }), ['focus', 'advance']);
   assert.deepEqual(await play(async (m, on) => { m('clock.advance', 'advance'); m('input.send', 'press'); on.hold('environment'); await sleep(900); on.end(); }), ['advance', 'press']);
 });
+
+test('T-TS-WHOLE: what a checkpoint holds beside the scene belongs to a dimension of the game\'s matrix', () => {
+  for (const id of fs.readdirSync(path.join(STUDIO_ROOT, 'adapters'))) {
+    const dir = path.join(STUDIO_ROOT, 'adapters', id, 'timescale'); if (!fs.existsSync(dir)) continue; const suite = JSON.parse(fs.readFileSync(path.join(dir, fs.readdirSync(dir)[0]), 'utf8')); const declared = Object.values(suite.dimensions).flatMap((d) => d.whole ?? []);
+    const code = fs.readFileSync(path.join(STUDIO_ROOT, 'adapters', id, 'adapter.gd'), 'utf8'); const body = /^func snapshot\([\s\S]*?(?=^func )/m.exec(code)?.[0] ?? ''; const keys = [...new Set([...body.matchAll(/^\tout\["(\w+)"\] =|^\t+out\["(\w+)"\] =/gm)].map((m) => m[1] ?? m[2]))].filter((k) => !['wall', 'picture'].includes(k));      // compared by nothing (timescale.mjs)
+    for (const k of keys) assert.ok(declared.some((w) => w === `game.${k}` || w.startsWith(`game.${k}.`)), `${id}: game.${k} belongs to no dimension of ${suite.id}`);
+  }
+});
