@@ -20,6 +20,7 @@
 // - T-COVERED, T-CANNOT-LIST: two refusals of the runner that no test noticed the loss of (the re-check).
 // - T-LIST-ALL: entity.list with no kind lists every kind (it said there was nothing: a hand that asked played blind), and a cursor does not begin again.
 // - T-MATRIX-PROBE: a game that keeps nothing is compared at the probes of a matrix (the Fun Lab).
+// - T-VALUES-THEN: a recorded tick holds the values it had, though the game hands out a dictionary that it goes on writing in (Popcorn's outcomes and its shop's counts).
 // - T-LAYOUT-UNDRAWN: Snowball's buttons are where a rendered session has them, though nothing is drawn.
 import { tmp } from '../helpers/tmp.mjs';
 import { test, after } from 'node:test';
@@ -221,4 +222,11 @@ test('T-MATRIX-PROBE: two cells of the Fun Lab\'s matrix, which keeps no checkpo
 test('T-LAYOUT-UNDRAWN: Snowball\'s buttons are where a rendered session has them', async () => {
   const at = {}; for (const runtime of ['native-headless', 'native-rendered']) { const s = await start('snowball-relay', { runtime }); await cmd('snowball-relay')(s, 'view', { toggle: 'panel' }); await adv(s, 3); at[runtime] = {}; for (const e of (await ok('entity.list', { session: s, kind: 'ui', limit: 60 })).items) at[runtime][e.id] = [e.x, e.y]; await stop(s); }
   assert.ok(Object.keys(at['native-headless']).length > 5); assert.deepEqual(at['native-headless'], at['native-rendered']);
+});
+
+test('T-VALUES-THEN: every recorded tick has the values of that tick, of the game\'s own dictionaries too', async () => {
+  const s = await start('popcorn-glory'); const port = g.port(); const doc = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'adapters', 'popcorn-glory', 'scenarios', 'factory-shift.json'), 'utf8')); await send(s, batchInputs(doc.inputs.filter((i) => i.tick < 1200)));
+  await port.request(s, 'replay.rec.start', { every: 1, tolerance_paths: ['kettle', 'shop'], rest: false, skip_pending: false }, { mutation: true }); const live = {}; for (const t of [300, 700, 1200]) { await adv(s, t - (await now(s))); live[t] = { kettle: await get(s, 'kettle'), shop: await get(s, 'shop') }; }
+  const rows = []; for (let since = 0; ;) { const r = await port.request(s, 'replay.rec.get', { what: 'ticks', since, limit: 2000 }); rows.push(...r.items); since = r.next; if (!r.truncated) break; } await stop(s);
+  assert.notDeepEqual(live[300].kettle.outcomes, live[1200].kettle.outcomes, 'something was popped between them'); for (const t of [300, 700, 1200]) assert.deepEqual(rows.find((r) => Number(r.tick) === t).values, live[t], `tick ${t} as it was`);
 });

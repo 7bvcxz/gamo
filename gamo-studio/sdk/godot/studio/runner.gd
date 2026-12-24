@@ -1830,7 +1830,11 @@ func _record_tick() -> void:
 				else:
 					there = false
 					break
-			vals[path] = cur if there else _adapter.project(path).get("value", null)
+			if not there:
+				cur = _adapter.project(path).get("value", null)
+			# the value as it is in this tick: an adapter that hands out one of the game's own dictionaries had every row show how that one ended (Popcorn's
+			# outcomes; a matrix's save and resume, read halfway, was "not equal" for it, and every other cell compared the end with the end)
+			vals[path] = (cur as Dictionary).duplicate(true) if cur is Dictionary else (cur as Array).duplicate(true) if cur is Array else cur
 			if with_rest and parts.size() > 1:
 				var top := parts[0]
 				if not groups.has(top):

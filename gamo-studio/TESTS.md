@@ -963,6 +963,7 @@ Each fails on the code the audit saw; each answer was taken out once and its tes
 | unit final32 T-MCP-WARNINGS, acceptance editor-modules-e2e | what a command warns of reaches an agent, with a result, a summary and an error, and the editor's status line | an agent plays on a stale adapter and is not told (recheck N11) |
 | unit final32 T-TRACE-BORDER | an id is an id of its own | `NOT-MEASURED` proves a clause as "T-MEASURED" (M1) |
 | integration final32 T-FRAME-PLACES, acceptance editor-modules-e2e | a frame says how places lie on it, a list which kind of place each is; the editor marks a portrait game's buttons and a camera game's world where they are | the World view of six games is empty and says nothing (M5) |
+| integration review30 T-VALUES-THEN | a recorded tick holds the values it had, of a dictionary that the game goes on writing in too | every tick of a recording shows how the run ended; a matrix compares the end with the end, and a resumed cell, read halfway, is "not equal" |
 | unit final32 T-HOME-OWNER, T-CLI-SWITCH, T-QA-SAYS | a Studio home is its owner's alone; a word that belongs to nothing is named; a failed script's reason is what it wrote | L6, L5, L4 |
 
 ## Not yet built
