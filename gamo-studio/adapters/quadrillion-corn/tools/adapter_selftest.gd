@@ -46,7 +46,10 @@ func _process(_d: float) -> bool:
 
 ## The page order the adapter promises: the kind's place, then the number (computed here, not borrowed from the adapter).
 func _key(id: String) -> Array:
-	return [["player", "drop", "golden", "robot"].find(id.get_slice(":", 0)), int(id.get_slice(":", 1)) if id.contains(":") else -1]
+	var kind := id.get_slice(":", 0)
+	var rest := id.get_slice(":", 1) if id.contains(":") else ""
+	# after the things of the field the HUD's buttons, in the order the adapter names them (Step 35)
+	return [["player", "drop", "golden", "robot", "ui"].find(kind), ["upgrade", "gear", "close", "settings_done", "world"].find(rest) if kind == "ui" else (int(rest) if rest != "" else -1)]
 
 func _payload_hash() -> String:
 	return JSON.stringify((load("res://scripts/SaveStore.gd") as GDScript).call("payload", main.sim), "", true).sha256_text()
