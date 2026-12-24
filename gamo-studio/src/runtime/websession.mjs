@@ -10,7 +10,6 @@
 // the runner freezes its holder (review M-4). Game code itself is unsandboxed (THREAT_MODEL T-02).
 import { EventEmitter } from 'node:events';
 import crypto from 'node:crypto';
-import { chromium } from 'playwright';
 import { StudioError } from '../core/errors.mjs';
 import { checkHello, PROTOCOL_VERSION, RUNNER_ERRORS } from '../protocol/wire.mjs';
 import { serveDir } from './web.mjs';
@@ -35,7 +34,7 @@ export class WebSession extends EventEmitter {
     try {
       this.server = await serveDir(this.build.dir);
       if (this.#stopped()) { await this.server.close().catch(() => {}); this.#check(); }
-      const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+      const { chromium } = await import('playwright'); const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
       this.browser = browser;
       if (this.#stopped()) { await browser.close().catch(() => {}); this.#check(); }   // launched after a stop: close it now
       this.browserVersion = browser.version();

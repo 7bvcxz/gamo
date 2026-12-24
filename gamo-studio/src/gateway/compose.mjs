@@ -45,8 +45,8 @@ export const STUDIO_CAPABILITIES = Object.freeze(['registry', 'protocol', 'docto
 const FEATURES = [meta, protocol, workspace, session, artifacts, jobs, gatewayCommands, batch, docs, time, input, state, evidence, adapters, snapshot, replay, asset, animation, content, scenario, timescale, team, qa, play, build, games];
 export { loadManifests };
 
-export function buildRegistry({ repo = REPO_ROOT, adaptersDir = path.join(STUDIO_ROOT, 'adapters') } = {}) {
-  const reg = new Registry({ capabilities: STUDIO_CAPABILITIES });
+export function buildRegistry({ repo = REPO_ROOT, adaptersDir = path.join(STUDIO_ROOT, 'adapters'), eager = false } = {}) {
+  const reg = new Registry({ capabilities: STUDIO_CAPABILITIES, eager });
   const studioVersion = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'package.json'), 'utf8')).version;
   const projects = () => discover(repo).projects.filter((p) => p.kind === 'game' || p.kind === 'nested');
   const registrationErrors = {};

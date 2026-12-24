@@ -42,7 +42,10 @@ export function commandDefs(game, manifest) {
 }
 
 /** Why the registry would refuse them, or null. All or nothing: one refused command keeps them all out. */
+let trial = null;                     // one for all games: making one is most of what a trial costs (Step 32)
 export function registrationProblem(defs) {
-  try { const trial = new Registry(); for (const [d] of defs) trial.register(structuredClone(d), () => {}); return null; }
+  trial ??= new Registry();
+  try { for (const [d] of defs) trial.register(structuredClone(d), () => {}); return null; }
   catch (err) { return `a manifest command does not pass registration: ${err.message}`; }
+  finally { trial.forget(() => true); }
 }

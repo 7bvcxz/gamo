@@ -1,0 +1,1337 @@
+{
+ "format": "gamo-traceability",
+ "format_version": 1,
+ "owner": [
+  {
+   "asks": "U-01 every feature, operation and detailed setting is reached by a command",
+   "tests": [
+    "REG-COV",
+    "REG-SCHEMA",
+    "CLI-DOCS",
+    "EDITOR-MODULES-COMMANDS",
+    "ADP-COMMANDS"
+   ],
+   "runs": [
+    "corn-pilot-e2e.mjs",
+    "motorio-29.mjs",
+    "adopt-30.mjs"
+   ]
+  },
+  {
+   "asks": "U-02 commands have discoverable schemas, structured results, artifacts that can be fetched",
+   "tests": [
+    "REG-SCHEMA",
+    "CLI-DOCS",
+    "QA-ARTIFACT",
+    "EVD-CLI-WEB"
+   ],
+   "runs": [
+    "mcp-e2e.mjs"
+   ]
+  },
+  {
+   "asks": "U-03 the CLI, the editor and MCP are one command architecture",
+   "tests": [
+    "PARITY-CLI",
+    "PARITY-CLI-EDITOR",
+    "MCP-TOOLS",
+    "EDITOR-POLICY",
+    "MCP-POLICY"
+   ],
+   "runs": [
+    "editor-e2e.mjs",
+    "mcp-e2e.mjs"
+   ]
+  },
+  {
+   "asks": "U-04 time-dependent systems run at 10x and 20x",
+   "tests": [
+    "CLK-RATE",
+    "SCHED-30HZ-20X",
+    "TS-MATRIX",
+    "ADOPT"
+   ],
+   "runs": [
+    "corn-speed-28.mjs",
+    "motorio-29.mjs",
+    "adopt-30.mjs"
+   ],
+   "open": "what a game's own frame costs bounds it: Popcorn & Glory reaches 4x, Momonium about 12x, a 43-machine factory of Motorio 17x; rendered and Web speeds are not promised (ADOPTION.md, PILOT_*.md)"
+  },
+  {
+   "asks": "U-05 accelerated QA loses no tick and goes round no rule",
+   "tests": [
+    "CLK-NODROP",
+    "SCHED-OVERLOAD",
+    "LOOP-EQUIV",
+    "TS-MATRIX",
+    "ADP-CENSUS"
+   ],
+   "runs": [
+    "corn-clock-28.mjs",
+    "motorio-29.mjs",
+    "adopt-30.mjs"
+   ]
+  },
+  {
+   "asks": "U-06 input replays exactly",
+   "tests": [
+    "RPL-EQUAL",
+    "RPL-DIVERGE",
+    "RPL-INPUT-EQUIV",
+    "NO-CHECKPOINT"
+   ],
+   "runs": [
+    "corn-clock-28.mjs",
+    "motorio-29.mjs"
+   ]
+  },
+  {
+   "asks": "U-07 snapshots",
+   "tests": [
+    "SNAP-EXACT",
+    "SNAP-ROLLBACK",
+    "SNAP-REFUSE",
+    "SNAP-PICTURE",
+    "MOT-PICTURE",
+    "CARRY"
+   ],
+   "runs": [
+    "motorio-29.mjs",
+    "adopt-30.mjs"
+   ],
+   "open": "the Fun Lab keeps nothing and says so; Corn's and Momonium's picture after a restore is not the run's, and is said not to be (#232 for Corn)"
+  },
+  {
+   "asks": "U-08 state can be inspected",
+   "tests": [
+    "OBS-INPUT",
+    "OBS-LIMITS",
+    "OBS-TORN",
+    "OBS-READONLY-RUN",
+    "OBS-COST"
+   ]
+  },
+  {
+   "asks": "U-09 analysis frame by frame",
+   "tests": [
+    "EVD-CONSEC",
+    "EVD-GAPS",
+    "EVD-LANDMARK",
+    "ANIM-OBSERVE"
+   ]
+  },
+  {
+   "asks": "U-10 a defect report reproduces its defect",
+   "tests": [
+    "QA-DEFECT",
+    "SCN-REGRESSION",
+    "QA-SEEDED"
+   ],
+   "runs": [
+    "qa-run.mjs"
+   ]
+  },
+  {
+   "asks": "U-11 AI roles for development and an independent QA",
+   "tests": [
+    "TEAM-GATE",
+    "TEAM-SELF-PASS",
+    "TEAM-PACKET",
+    "TEAM-ESCALATE",
+    "MCP-PERSON"
+   ],
+   "runs": [
+    "mcp-agent.mjs"
+   ]
+  },
+  {
+   "asks": "U-12 each game stays independent of Studio",
+   "tests": [
+    "WEB-PACKDIFF",
+    "ADP-NAMES",
+    "B26-SCAN"
+   ],
+   "runs": [
+    "release-e2e.mjs",
+    "motorio-29.mjs",
+    "adopt-30.mjs"
+   ]
+  },
+  {
+   "asks": "U-13 a game plays as it did",
+   "tests": [
+    "CORN-SEAM-INERT"
+   ],
+   "runs": [
+    "corn-ab-1x.mjs",
+    "motorio-29.mjs"
+   ],
+   "docs": [
+    "architecture/PILOT_CORN.md",
+    "architecture/PILOT_MOTORIO.md",
+    "architecture/ADOPTION.md"
+   ]
+  },
+  {
+   "asks": "U-14 saves of players go on loading and are never touched",
+   "tests": [
+    "ISO-HOME",
+    "SNAP-FILES"
+   ],
+   "runs": [
+    "realdirs.mjs",
+    "corn-pilot-e2e.mjs",
+    "motorio-29.mjs"
+   ]
+  },
+  {
+   "asks": "U-15 a standalone export is what it was",
+   "tests": [
+    "WEB-PACKDIFF",
+    "B26-PACK",
+    "B26-VERBATIM"
+   ],
+   "runs": [
+    "release-e2e.mjs"
+   ]
+  },
+  {
+   "asks": "U-16 existing and future games take the architecture up",
+   "tests": [
+    "ADOPT",
+    "GAME-INIT",
+    "SCAFFOLD",
+    "TPL-STANDS"
+   ],
+   "runs": [
+    "adopt-30.mjs",
+    "new-game-31.mjs"
+   ],
+   "docs": [
+    "architecture/ADOPTION.md"
+   ],
+   "open": "gunslinger, looproom and nowhere are dormant prototypes and are not adopted, with the reason"
+  },
+  {
+   "asks": "U-17 real runs, browser tests, pictures, deterministic comparison and independent QA; no success made up",
+   "tests": [
+    "MEASURED",
+    "TEAM-GATE",
+    "EVD-GAPS"
+   ],
+   "runs": [
+    "editor-e2e.mjs",
+    "mcp-e2e.mjs"
+   ],
+   "docs": [
+    "architecture/LESSONS.md"
+   ]
+  }
+ ],
+ "contract": [
+  {
+   "asks": "C-01 game, presentation and wall time are explicit",
+   "tests": [
+    "CLK-DOMAIN",
+    "CLK-LINT",
+    "CLK-SYSTIME"
+   ],
+   "docs": [
+    "architecture/TIME_DOMAINS.md"
+   ]
+  },
+  {
+   "asks": "C-02 exact ticks, nothing lost in silence",
+   "tests": [
+    "CLK-NODROP",
+    "SCHED-OVERLOAD",
+    "CLK-ACCUM"
+   ]
+  },
+  {
+   "asks": "C-03 1x, 10x and 20x are one run, with the speed measured",
+   "tests": [
+    "TS-MATRIX",
+    "TS-CLI",
+    "TSM-WALL-TEXT"
+   ]
+  },
+  {
+   "asks": "C-04 what an adapter cannot do it says",
+   "tests": [
+    "REG-SCHEMA",
+    "SNAP-UNSUPPORTED",
+    "NO-CHECKPOINT",
+    "ATTACH-TOLD"
+   ]
+  },
+  {
+   "asks": "C-05 evidence cannot be changed; QA is independent",
+   "tests": [
+    "EVD-GAPS",
+    "QA-ARTIFACT",
+    "TEAM-GATE"
+   ]
+  },
+  {
+   "asks": "C-06 writes stay in their place; saves apart; no deploy, spend or credential",
+   "tests": [
+    "ISO-HOME",
+    "ISO-CROSS",
+    "SEC-ARGV",
+    "MCP-LINKS",
+    "B26-FAILCLOSED"
+   ],
+   "runs": [
+    "realdirs.mjs"
+   ],
+   "docs": [
+    "architecture/THREAT_MODEL.md"
+   ]
+  },
+  {
+   "asks": "C-07, C-08 reversible decisions are taken and logged; irreversible ones wait for the owner",
+   "tests": [
+    "TEAM-ESCALATE"
+   ],
+   "docs": [
+    "architecture/DECISIONS.md",
+    "architecture/adr/README.md"
+   ]
+  },
+  {
+   "asks": "C-09 tests first, real runtime and browser, negative tests",
+   "tests": [
+    "QA-SEEDED",
+    "TS-MATRIX"
+   ],
+   "docs": [
+    "TESTS.md"
+   ]
+  },
+  {
+   "asks": "C-10 a review before closing, never one's own",
+   "tests": [
+    "TEAM-SELF-PASS",
+    "TEAM-PACKET"
+   ],
+   "docs": [
+    "Progress.md"
+   ]
+  },
+  {
+   "asks": "C-11 every run names its commit, tree and pack",
+   "tests": [
+    "PROV-002",
+    "RPL-PROVENANCE",
+    "B26-SOURCE",
+    "COPY-PAGE"
+   ]
+  },
+  {
+   "asks": "C-12 Studio drives the game's own code, and a bypass is seen",
+   "tests": [
+    "LOOP-EQUIV",
+    "ADP-REATTACH",
+    "TICK-PHASE"
+   ],
+   "runs": [
+    "adopt-30.mjs"
+   ]
+  },
+  {
+   "asks": "C-13 the presentation is right at speed",
+   "tests": [
+    "PRES-PHASE",
+    "PRES-FRAME-AT-TICK",
+    "PRES-AUDIO"
+   ]
+  },
+  {
+   "asks": "C-14 the clock contract",
+   "tests": [
+    "ADP-ATTACH",
+    "CLK-HOLD",
+    "CLK-RATE",
+    "CLK-BARRIER",
+    "INPUT-GESTURE-AT-TICK",
+    "CLK-UNTIL",
+    "PHY-STEP",
+    "EFS-LINT",
+    "EVD-ALPHA",
+    "IO-CADENCE",
+    "RPL-ENV",
+    "TICK-IDLE",
+    "TICK-DEFERRED"
+   ],
+   "docs": [
+    "architecture/CLOCK_CONTRACT.md"
+   ]
+  },
+  {
+   "asks": "C-15 the adapter contract",
+   "tests": [
+    "ADP-REATTACH",
+    "RUN-EXIT",
+    "ADP-DRIFT",
+    "ADP-CENSUS",
+    "ADP-SYMBOLS",
+    "ADP-PURPOSE",
+    "ADP-COMMANDS"
+   ],
+   "docs": [
+    "architecture/ADAPTER_CONTRACT.md"
+   ]
+  },
+  {
+   "asks": "C-16 isolation and provenance of the workspace",
+   "tests": [
+    "PROV-002",
+    "ISO-CROSS",
+    "ISO-HOME",
+    "ISO-TPL"
+   ]
+  },
+  {
+   "asks": "C-17 the gateway stands, and the Web is bound to its build",
+   "tests": [
+    "GW-ORPHAN",
+    "GATEWAY-SHARE",
+    "WEB-CACHE",
+    "WEB-PACKDIFF"
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "id": "Step 00",
+   "issue": 196,
+   "title": "Roadmap and audit",
+   "clauses": [
+    {
+     "asks": "a complete inventory of the projects, baselines, known defects, a capability matrix with sources",
+     "docs": [
+      "architecture/AUDIT.md",
+      "architecture/BASELINES.md",
+      "architecture/CAPABILITY_MATRIX.md"
+     ]
+    },
+    {
+     "asks": "risks and priorities; no game changed; a procedure another can repeat",
+     "docs": [
+      "architecture/RISKS.md",
+      "architecture/ROADMAP.md",
+      "architecture/REVIEW_STEP00.md"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 01",
+   "issue": 197,
+   "title": "Architecture",
+   "clauses": [
+    {
+     "asks": "every requirement mapped to a component and a test",
+     "docs": [
+      "architecture/TRACEABILITY.md",
+      "architecture/ARCHITECTURE.md"
+     ]
+    },
+    {
+     "asks": "no dependency cycle; no game forced into an engine of Studio's",
+     "tests": [
+      "ARCH-IMPORTS"
+     ]
+    },
+    {
+     "asks": "open choices and mitigations written down",
+     "docs": [
+      "architecture/DECISIONS.md",
+      "architecture/RISKS.md"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 02",
+   "issue": 198,
+   "title": "Design freeze",
+   "clauses": [
+    {
+     "asks": "every blocking finding resolved, traceably",
+     "docs": [
+      "architecture/REVIEW_STEP02.md",
+      "architecture/DECISIONS.md"
+     ]
+    },
+    {
+     "asks": "clock and command semantics without ambiguity; spikes that repeat; exit criteria",
+     "tests": [
+      "LOOP-EQUIV",
+      "CLK-NODROP"
+     ],
+     "docs": [
+      "architecture/CLOCK_CONTRACT.md",
+      "architecture/SPIKES.md",
+      "architecture/ROADMAP.md"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 03",
+   "issue": 199,
+   "title": "Workspace",
+   "clauses": [
+    {
+     "asks": "one command sets it up; a doctor reports",
+     "tests": [
+      "ISO-TPL"
+     ],
+     "runs": [
+      "clean_checkout.sh",
+      "new-game-31.mjs"
+     ]
+    },
+    {
+     "asks": "the inventory is deterministic; the reference builds alone; finding the old games is unaffected",
+     "tests": [
+      "B26-REAL-GAMES",
+      "GAME-REMOVE"
+     ],
+     "runs": [
+      "clean_checkout.sh"
+     ]
+    },
+    {
+     "asks": "no real save is touched",
+     "tests": [
+      "ISO-HOME",
+      "ISO-CROSS"
+     ],
+     "runs": [
+      "realdirs.mjs"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 04",
+   "issue": 200,
+   "title": "Command registry",
+   "clauses": [
+    {
+     "asks": "commands and a game's support are found from the registry",
+     "tests": [
+      "REG-COV",
+      "REG-SCHEMA"
+     ]
+    },
+    {
+     "asks": "invalid, unsupported and unauthorized calls fail clearly",
+     "tests": [
+      "REG-SCHEMA",
+      "MCP-POLICY"
+     ]
+    },
+    {
+     "asks": "large integers survive; versions that do not fit are refused",
+     "tests": [
+      "REG-INT64",
+      "REG-VERSION"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 05",
+   "issue": 201,
+   "title": "Gateway and sessions",
+   "clauses": [
+    {
+     "asks": "a round trip with the real runtime; sessions apart; interrupted jobs; malformed commands",
+     "tests": [
+      "GW-RT",
+      "ISO-CROSS",
+      "MCP-CANCEL-EARLY",
+      "MCP-WIRE"
+     ]
+    },
+    {
+     "asks": "fixtures and public access denied; artifacts whole; no orphan",
+     "tests": [
+      "SEC-ARGV",
+      "GW-ORPHAN",
+      "QA-ARTIFACT"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 06",
+   "issue": 202,
+   "title": "CLI",
+   "clauses": [
+    {
+     "asks": "an agent finds and runs the reference by commands alone, gets verified files and handles errors",
+     "tests": [
+      "CLI-DOCS",
+      "PARITY-CLI",
+      "EVD-CLI-WEB"
+     ],
+     "runs": [
+      "qa-run.mjs"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 07",
+   "issue": 203,
+   "title": "SDK and slice",
+   "clauses": [
+    {
+     "asks": "the CLI starts the reference, plays it, reads it, captures it and leaves safely",
+     "tests": [
+      "SLICE-001",
+      "RUN-EXIT",
+      "INPUT-EVENT-HANDLERS"
+     ]
+    },
+    {
+     "asks": "no game file changed",
+     "tests": [
+      "WEB-PACKDIFF",
+      "ADP-NAMES"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 08",
+   "issue": 204,
+   "title": "Clock",
+   "clauses": [
+    {
+     "asks": "pause, resume and speed changes are deterministic; fractions add up",
+     "tests": [
+      "CLK-PAUSE",
+      "CLK-TRANSITION",
+      "CLK-ACCUM",
+      "CLK-ORDER"
+     ]
+    },
+    {
+     "asks": "exact counts at 1x, 10x, 20x; nothing hidden in a pause or a reload",
+     "tests": [
+      "CLK-RATE",
+      "CLK-NODROP",
+      "CLK-COMMIT",
+      "ADP-REATTACH",
+      "SCENE-CLOCK"
+     ]
+    },
+    {
+     "asks": "Engine.time_scale is not the way",
+     "tests": [
+      "CLK-TIMESCALE",
+      "MOT-NO-TIME-SCALE",
+      "CLK-GUARD"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 09",
+   "issue": 205,
+   "title": "Scheduler",
+   "clauses": [
+    {
+     "asks": "30 Hz at 20x: 600 ticks a second, measured",
+     "tests": [
+      "SCHED-30HZ-20X"
+     ]
+    },
+    {
+     "asks": "overloaded, no tick is missing; the collision is at its tick",
+     "tests": [
+      "SCHED-OVERLOAD",
+      "PHY-PROJECTILE"
+     ]
+    },
+    {
+     "asks": "limits measured honestly; a matrix of runtimes",
+     "tests": [
+      "MEASURED",
+      "SCHED-RESPONSIVE"
+     ],
+     "docs": [
+      "architecture/SCHEDULER.md"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 10",
+   "issue": 206,
+   "title": "Presentation",
+   "clauses": [
+    {
+     "asks": "animation, particles and sound at 1x, 10x, 20x; phases equal at a tick",
+     "tests": [
+      "PRES-PHASE",
+      "PRES-AUDIO",
+      "PRES-FRAME-AT-TICK"
+     ]
+    },
+    {
+     "asks": "real consecutive frames; what is not supported and what it costs",
+     "tests": [
+      "EVD-CONSEC",
+      "PRES-SLOWMO-PAUSE"
+     ],
+     "docs": [
+      "architecture/PRESENTATION.md"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 11",
+   "issue": 207,
+   "title": "Observability",
+   "clauses": [
+    {
+     "asks": "an input changes state and events; one view across render and physics",
+     "tests": [
+      "OBS-INPUT",
+      "OBS-TORN",
+      "BETWEEN-TICKS"
+     ]
+    },
+    {
+     "asks": "no cost when off; sessions apart; queries bounded",
+     "tests": [
+      "OBS-COST",
+      "OBS-LIMITS",
+      "OBS-BOUNDS",
+      "OBS-PRIVATE"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 12",
+   "issue": 208,
+   "title": "Snapshots",
+   "clauses": [
+    {
+     "asks": "it goes on exactly",
+     "tests": [
+      "SNAP-EXACT",
+      "SNAP-WHOLE",
+      "SNAP-INPLACE",
+      "CARRY"
+     ]
+    },
+    {
+     "asks": "damaged, cut and foreign ones refused; a backup recovers",
+     "tests": [
+      "SNAP-REFUSE",
+      "SNAP-BACKUP",
+      "SNAP-CRASH",
+      "SNAP-COMPAT"
+     ]
+    },
+    {
+     "asks": "preferences kept; nothing stale written; no other game touched",
+     "tests": [
+      "SNAP-FILES",
+      "SNAP-STALE-LOCK",
+      "SNAP-MIGRATE"
+     ],
+     "docs": [
+      "architecture/SNAPSHOTS.md"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 13",
+   "issue": 209,
+   "title": "Replay",
+   "clauses": [
+    {
+     "asks": "recorded and played at 1x, 10x, 20x and headless with equal state",
+     "tests": [
+      "RPL-EQUAL",
+      "RPL-CHECKPOINT"
+     ]
+    },
+    {
+     "asks": "an altered input names the first divergence",
+     "tests": [
+      "RPL-DIVERGE"
+     ]
+    },
+    {
+     "asks": "seeking gives the state and the picture",
+     "tests": [
+      "RPL-SEEK",
+      "EVD-R-TICKS",
+      "SNAP-PICTURE-TICKS"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 14",
+   "issue": 210,
+   "title": "Evidence",
+   "clauses": [
+    {
+     "asks": "a real canvas captured, native and Web, its hash checked",
+     "tests": [
+      "EVD-CLI-WEB",
+      "EVD-HEADLESS"
+     ]
+    },
+    {
+     "asks": "a moving landmark checked by its pixels; gaps found",
+     "tests": [
+      "EVD-LANDMARK",
+      "EVD-GAPS"
+     ]
+    },
+    {
+     "asks": "sound and video labelled for what they are",
+     "tests": [
+      "EVD-AUDIO",
+      "EVD-VIDEO"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 15",
+   "issue": 211,
+   "title": "Assets",
+   "clauses": [
+    {
+     "asks": "a known bad atlas is refused; hashes repeat",
+     "tests": [
+      "AST-REJECT",
+      "AST-GOOD"
+     ]
+    },
+    {
+     "asks": "margins and scale confirmed in the rendered game; sources mapped",
+     "tests": [
+      "AST-PREVIEW",
+      "AST-FLOW",
+      "AST-EXPORT"
+     ],
+     "docs": [
+      "architecture/ASSETS.md"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 16",
+   "issue": 212,
+   "title": "Animation",
+   "clauses": [
+    {
+     "asks": "a misregistered or mirrored sprite fails; a good one passes",
+     "tests": [
+      "ANIM-BAD",
+      "ANIM-REFUSE"
+     ]
+    },
+    {
+     "asks": "the tool's grip; exact phases; the data is the same in the editor and the CLI",
+     "tests": [
+      "ANIM-PHASE-GRIP",
+      "ANIM-CLI",
+      "ANIM-OBSERVE",
+      "EDITOR-MODULES-COMMANDS"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 17",
+   "issue": 213,
+   "title": "Content",
+   "clauses": [
+    {
+     "asks": "a price, a cooldown, an asset, an area changed by command and seen in the running game; undone exactly",
+     "tests": [
+      "CNT-RUNTIME",
+      "CNT-PRICE",
+      "CNT-CRASH"
+     ]
+    },
+    {
+     "asks": "bad references, units, roles, stale revisions and half transactions refused",
+     "tests": [
+      "CNT-REFUSE",
+      "CNT-LINKS-DRYRUN"
+     ]
+    },
+    {
+     "asks": "still equal at 1x, 10x, 20x after it",
+     "tests": [
+      "CNT-SPEEDS"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 18",
+   "issue": 214,
+   "title": "Scenarios",
+   "clauses": [
+    {
+     "asks": "scenarios repeat from the CLI; what is a fixture is said",
+     "tests": [
+      "SCN-CLI",
+      "SCN-REPEATABLE",
+      "SCN-TAINT",
+      "SCN-LAUNDER"
+     ]
+    },
+    {
+     "asks": "a replay shows an injected regression",
+     "tests": [
+      "SCN-REGRESSION"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 19",
+   "issue": 215,
+   "title": "Time equivalence",
+   "clauses": [
+    {
+     "asks": "the whole matrix on native, headless and Web",
+     "tests": [
+      "TS-MATRIX",
+      "TS-CLI"
+     ]
+    },
+    {
+     "asks": "a faulty timer or generator fails",
+     "tests": [
+      "TS-MATRIX"
+     ]
+    },
+    {
+     "asks": "10x and 20x measured, or a limitation; hard release criteria",
+     "tests": [
+      "TIME-VERIFIED-RUNTIME",
+      "TS-SUITE"
+     ],
+     "docs": [
+      "architecture/TIME_EQUIVALENCE.md"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 20",
+   "issue": 216,
+   "title": "AI team",
+   "clauses": [
+    {
+     "asks": "a broken change is found by an independent review, repaired and tested again",
+     "tests": [
+      "TEAM-FLOW",
+      "TEAM-PACKET",
+      "TEAM-GATE"
+     ],
+     "docs": [
+      "architecture/TEAM.md"
+     ]
+    },
+    {
+     "asks": "no simulated success; trivial changes are not burdened",
+     "tests": [
+      "TEAM-SELF-PASS",
+      "TEAM-TRIVIAL-ROLES",
+      "TEAM-TRIVIAL-CHECKED"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 21",
+   "issue": 217,
+   "title": "Quality gate",
+   "clauses": [
+    {
+     "asks": "seeded bugs of timing, saves, anchors and balance fail their gates; repaired they pass",
+     "tests": [
+      "QA-SEEDED",
+      "QA-SEEDED-BALANCE",
+      "QA-GATE"
+     ],
+     "runs": [
+      "qa-run.mjs"
+     ]
+    },
+    {
+     "asks": "artifacts retrievable; the real hardware named; no device or person made up",
+     "tests": [
+      "QA-ARTIFACT",
+      "QA-PERF-AUDIO-SCRIPT",
+      "QA-SCRIPT-END"
+     ],
+     "docs": [
+      "architecture/QA_GATES.md"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 22",
+   "issue": 218,
+   "title": "Gameplay QA",
+   "clauses": [
+    {
+     "asks": "a fresh run plays itself forward by legal input",
+     "tests": [
+      "PLAY-RUN",
+      "PLAY-POLICY"
+     ],
+     "runs": [
+      "play-run.mjs"
+     ]
+    },
+    {
+     "asks": "equal at 1x, 10x, 20x; a seeded bottleneck found; tuning before and after",
+     "tests": [
+      "PLAY-REPLAY",
+      "PLAY-BALANCE",
+      "PLAY-COMPARE"
+     ]
+    },
+    {
+     "asks": "what only people can tell is said",
+     "docs": [
+      "architecture/GAMEPLAY_QA.md"
+     ],
+     "open": "no person has played for Studio: whether a game is fun is measured by nobody here"
+    }
+   ]
+  },
+  {
+   "id": "Step 23",
+   "issue": 219,
+   "title": "Editor",
+   "clauses": [
+    {
+     "asks": "from a clean checkout: start, run, pause, step, capture, in the editor and the CLI alike",
+     "tests": [
+      "PARITY-CLI-EDITOR",
+      "EDITOR-CLI-LOG"
+     ],
+     "runs": [
+      "editor-e2e.mjs"
+     ]
+    },
+    {
+     "asks": "nobody writes into another's session",
+     "tests": [
+      "EDITOR-POLICY",
+      "EDITOR-OBSERVER-QUOTA",
+      "FRONT-GAME-COMMANDS"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 24",
+   "issue": 220,
+   "title": "Editor modules",
+   "clauses": [
+    {
+     "asks": "a real edit in every supported family, the same by the CLI, seen and saved; bad data refused",
+     "tests": [
+      "EDITOR-MODULES-COMMANDS",
+      "EDITOR-MODULES-NO-OWN-IO"
+     ],
+     "runs": [
+      "editor-modules-e2e.mjs"
+     ]
+    },
+    {
+     "asks": "ten frames in the evidence viewer; nothing overlaps at the supported size",
+     "tests": [
+      "QA-ARTIFACT"
+     ],
+     "runs": [
+      "editor-modules-e2e.mjs"
+     ]
+    },
+    {
+     "asks": "partial modules named one by one",
+     "docs": [
+      "architecture/EDITOR.md"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 25",
+   "issue": 221,
+   "title": "MCP",
+   "clauses": [
+    {
+     "asks": "a real client starts, plays, reads, captures and fetches; the answers are the CLI's",
+     "tests": [
+      "MCP-PROTOCOL",
+      "MCP-TOOLS",
+      "MCP-RESULTS"
+     ],
+     "runs": [
+      "mcp-e2e.mjs"
+     ]
+    },
+    {
+     "asks": "mutations of production, traversal and hostile data refused",
+     "tests": [
+      "MCP-POLICY",
+      "MCP-DEEP",
+      "MCP-LINKS",
+      "MCP-PERSON"
+     ]
+    },
+    {
+     "asks": "a protocol test is not called an agent's",
+     "runs": [
+      "mcp-agent.mjs"
+     ],
+     "docs": [
+      "architecture/MCP.md"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 26",
+   "issue": 222,
+   "title": "Build and release",
+   "clauses": [
+    {
+     "asks": "a clean clone exports the reference, without Studio running",
+     "tests": [
+      "B26-SOURCE",
+      "B26-SOURCECOPY",
+      "B26-PASS"
+     ],
+     "runs": [
+      "release-e2e.mjs"
+     ]
+    },
+    {
+     "asks": "a failing gate stops a release; the artifact repeats; a rollback rehearsed",
+     "tests": [
+      "B26-FAILCLOSED",
+      "B26-ROLLBACK",
+      "B26-MATRIX",
+      "B26-QA"
+     ]
+    },
+    {
+     "asks": "the games are found as before; what depends on the platform",
+     "tests": [
+      "B26-REAL-GAMES"
+     ],
+     "docs": [
+      "architecture/RELEASE.md"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 27",
+   "issue": 223,
+   "title": "Corn, the first pilot",
+   "clauses": [
+    {
+     "asks": "Corn's features found, played, inspected, captured; a safe edit undone",
+     "tests": [
+      "CORN-CONFORM"
+     ],
+     "runs": [
+      "corn-pilot-e2e.mjs"
+     ]
+    },
+    {
+     "asks": "old saves in copies; 1x and the visuals as before; no save touched",
+     "runs": [
+      "corn-ab-1x.mjs",
+      "realdirs.mjs"
+     ],
+     "docs": [
+      "architecture/PILOT_CORN.md"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 28",
+   "issue": 224,
+   "title": "Corn on the universal clock",
+   "clauses": [
+    {
+     "asks": "10x and 20x exact, no tick lost",
+     "tests": [
+      "TS-WHOLE-FINE",
+      "CORN-SEAM-INERT"
+     ],
+     "runs": [
+      "corn-clock-28.mjs",
+      "corn-speed-28.mjs",
+      "corn-earned-28.mjs"
+     ]
+    },
+    {
+     "asks": "no regression at 1x or of saves",
+     "tests": [
+      "CORN-CKPT-FILES"
+     ],
+     "runs": [
+      "corn-ab-1x.mjs"
+     ]
+    },
+    {
+     "asks": "the whole applicable gate",
+     "docs": [
+      "architecture/PILOT_CORN.md"
+     ],
+     "open": "#224 is open: its independent team gate is at `fail` (R4-T1, D25); a fifth attempt is the owner's decision"
+    },
+    {
+     "asks": "a public deployment only if authorized",
+     "open": "none was authorized and none was made"
+    }
+   ]
+  },
+  {
+   "id": "Step 29",
+   "issue": 225,
+   "title": "Motorio, the second pilot",
+   "clauses": [
+    {
+     "asks": "another kind of game passes its gates",
+     "tests": [
+      "MOT-CONFORM",
+      "MOT-GATE",
+      "MOT-ROUTES"
+     ],
+     "runs": [
+      "motorio-29.mjs"
+     ]
+    },
+    {
+     "asks": "a standalone build, old saves, speeds measured",
+     "runs": [
+      "motorio-29.mjs"
+     ],
+     "docs": [
+      "architecture/PILOT_MOTORIO.md"
+     ]
+    },
+    {
+     "asks": "the architecture is not Corn's",
+     "tests": [
+      "TICK-PHASE",
+      "TICK-IDLE",
+      "DRAW-GATE",
+      "ENTROPY-PIN"
+     ],
+     "docs": [
+      "architecture/PILOT_MOTORIO.md"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 30",
+   "issue": 226,
+   "title": "The remaining games",
+   "clauses": [
+    {
+     "asks": "every active game has a status, commands, clocks and measured evidence",
+     "tests": [
+      "ADOPT",
+      "ROUTE-HANDS"
+     ],
+     "runs": [
+      "adopt-30.mjs"
+     ],
+     "docs": [
+      "architecture/ADOPTION.md"
+     ]
+    },
+    {
+     "asks": "none skipped in silence; no deployment",
+     "docs": [
+      "architecture/ADOPTION.md"
+     ]
+    },
+    {
+     "asks": "earlier adoptions still pass; the SDK is pinned and can go back",
+     "tests": [
+      "ADP-DRIFT",
+      "GAME-DOCTOR"
+     ],
+     "runs": [
+      "motorio-29.mjs",
+      "corn-pilot-e2e.mjs"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 31",
+   "issue": 227,
+   "title": "New games",
+   "clauses": [
+    {
+     "asks": "a throwaway game made, extended by data, run by the CLI and the editor",
+     "tests": [
+      "GAME-INIT",
+      "TPL-STANDS"
+     ],
+     "runs": [
+      "new-game-31.mjs"
+     ]
+    },
+    {
+     "asks": "exact at 1x, 10x, 20x; replay, gate and export from a clean checkout",
+     "runs": [
+      "new-game-31.mjs"
+     ]
+    },
+    {
+     "asks": "taken away with the catalogue as it was; upgrades checked; no key and no public address",
+     "tests": [
+      "GAME-REMOVE",
+      "GAME-DOCTOR",
+      "GAME-REGISTER"
+     ],
+     "runs": [
+      "new-game-31.mjs"
+     ]
+    }
+   ]
+  }
+ ]
+}

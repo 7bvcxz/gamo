@@ -17,7 +17,7 @@ const featureAllowed = ['core', 'registry', 'workspace'];
 
 function files(dir, out = []) { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) files(p, out); else if (p.endsWith('.mjs')) out.push(p); } return out; }
 
-test('no forbidden import edge and no cycle between layers', () => {
+test('T-ARCH-IMPORTS: no forbidden import edge and no cycle between layers', () => {
   const edges = new Set(); const bad = [];
   for (const f of files(SRC)) {
     const from = layer(path.relative(SRC, f));

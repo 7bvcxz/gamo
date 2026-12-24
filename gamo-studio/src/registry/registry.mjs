@@ -103,8 +103,8 @@ export function lintDefinition(def) {
 }
 
 export class Registry {
-  constructor({ version = REGISTRY_VERSION, capabilities = [], criticalGraceMs = CRITICAL_GRACE_MS } = {}) {
-    this.version = version; this.ajv = createAjv(); this.defs = new Map(); this.criticalGraceMs = criticalGraceMs;
+  constructor({ version = REGISTRY_VERSION, capabilities = [], criticalGraceMs = CRITICAL_GRACE_MS, eager = true } = {}) {
+    this.eager = eager; this.version = version; this.ajv = createAjv(); this.defs = new Map(); this.criticalGraceMs = criticalGraceMs;
     this.capabilities = new Set(capabilities);          // what `requires` is checked against when the caller does not say (review L10)
     this.validateDef = this.ajv.compile(defSchema);
     this.validateEnvelope = this.ajv.compile(envSchema);
@@ -117,16 +117,20 @@ export class Registry {
     const problems = lintDefinition(def);
     if (problems.length) throw new TypeError(`${def.id}: ${problems.join('; ')}`);
     for (const code of def.errors ?? []) if (!(code in ERROR_CODES)) throw new TypeError(`${def.id}: unknown error code ${code}`);
-    let vin, vout;
-    // compiled without an $id, so a failed registration leaves nothing behind in Ajv's cache
-    try { vin = this.ajv.compile(def.input); vout = this.ajv.compile(def.output); }
-    catch (e) { throw new TypeError(`${def.id}: schema does not compile: ${e.message}`); }
-    def.examples.forEach((ex, i) => {
-      if (!vin(ex.input)) throw new TypeError(`${def.id}: example ${i} input invalid: ${this.ajv.errorsText(vin.errors)}`);
-      if ('output' in ex && !vout(ex.output)) throw new TypeError(`${def.id}: example ${i} output invalid: ${this.ajv.errorsText(vout.errors)}`);
-    });
+    // compiled without an $id, so a failed registration leaves nothing behind in Ajv's cache; and only when it is first asked for: a CLI call uses one of
+    // some 230 commands, and compiling all of them was a third of its second (Step 32). `eager` (a test's registry, and the trial of a game's commands)
+    // compiles at once and holds every example against its schema.
+    const { ajv } = this; const mine = Object.freeze(structuredClone(def)); const made = {}; const lazy = (k, schema) => () => { try { return (made[k] ??= ajv.compile(schema)); } catch (e) { throw new TypeError(`${def.id}: schema does not compile: ${e.message}`); } };
+    const entry = { def: mine, handler, vin: lazy('in', mine.input), vout: lazy('out', mine.output) };
+    if (this.eager) {
+      const vin = entry.vin(); const vout = entry.vout();
+      def.examples.forEach((ex, i) => {
+        if (!vin(ex.input)) throw new TypeError(`${def.id}: example ${i} input invalid: ${this.ajv.errorsText(vin.errors)}`);
+        if ('output' in ex && !vout(ex.output)) throw new TypeError(`${def.id}: example ${i} output invalid: ${this.ajv.errorsText(vout.errors)}`);
+      });
+    }
     if (typeof handler !== 'function') throw new TypeError(`${def.id}: handler missing`);
-    this.defs.set(def.id, Object.freeze({ def: Object.freeze(structuredClone(def)), handler, vin, vout }));
+    this.defs.set(def.id, Object.freeze(entry));
     return this;
   }
 
@@ -176,7 +180,7 @@ export class Registry {
     }
     const entry = typeof id === 'string' && this.defs.has(id) ? this.defs.get(id) : null;
     if (!entry) return fail('E_UNKNOWN_COMMAND', `no command ${String(id).slice(0, 200)}`, { id: String(id).slice(0, 200), hint: 'registry.list shows every command' });
-    const { def, handler, vin, vout } = entry;
+    const { def, handler } = entry; let vin; let vout; try { vin = entry.vin(); vout = entry.vout(); } catch (e) { return fail('E_INTERNAL', e.message); }
     const depth = Number.isInteger(ctx.depth) && ctx.depth >= 0 ? ctx.depth : 0;   // a negative or odd depth is treated as the top
     if (depth > MAX_CALL_DEPTH) return fail('E_PERMISSION', `${id}: commands nested deeper than ${MAX_CALL_DEPTH} levels are refused`, { depth });
     const ceiling = (ctx.ceiling ?? DEFAULT_CEILING).filter((c) => SIDE_EFFECTS.includes(c));
