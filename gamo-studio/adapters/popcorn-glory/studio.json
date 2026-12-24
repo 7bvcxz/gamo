@@ -5410,6 +5410,72 @@
         "match": "\"saved_unix\": ?[0-9]+",
         "reason": "the date of the save (Time.get_unix_time_from_system): read by no rule"
       }
+    ],
+    "outside": [
+      {
+        "in": "app/save_store.gd",
+        "names": [
+          "_js"
+        ],
+        "how": "cache",
+        "why": "the browser's local storage, asked for once; the saves in it are the player's"
+      },
+      {
+        "in": "art/atlas.gd",
+        "names": [
+          "_texture",
+          "_regions",
+          "_loaded",
+          "_has_png"
+        ],
+        "how": "cache",
+        "why": "the atlas and its rows, read once"
+      },
+      {
+        "in": "art/atlas.gd",
+        "names": [
+          "audit",
+          "peak"
+        ],
+        "how": "picture",
+        "why": "a tool's measurement of how large sprites are drawn, off in the game"
+      },
+      {
+        "in": "art/env_art.gd",
+        "names": [
+          "_baked"
+        ],
+        "how": "cache",
+        "why": "backgrounds drawn once into textures"
+      },
+      {
+        "in": "variants/factory/actor.gd",
+        "names": [
+          "_baked",
+          "bakes_made",
+          "_holder",
+          "_extras"
+        ],
+        "how": "cache",
+        "why": "people drawn once into textures, and how many were"
+      },
+      {
+        "in": "variants/factory/actor.gd",
+        "names": [
+          "bake_enabled"
+        ],
+        "how": "picture",
+        "why": "whether people are drawn from baked textures or from shapes; the game's own bridge sets it for a measurement (dev_bake), and it changes the picture only"
+      },
+      {
+        "in": "variants/factory/factory_view.gd",
+        "names": [
+          "_belt_shader",
+          "_glow_tex"
+        ],
+        "how": "cache",
+        "why": "a shader and a glow, made once"
+      }
     ]
   },
   "scenarios": {

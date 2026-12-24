@@ -7,7 +7,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { StudioError } from '../core/errors.mjs';
 import { REPO_ROOT, STUDIO_ROOT } from '../core/paths.mjs';
-import { census, unclassified, efsLint, adapterSymbols, namesCheck, ENGINE_API, functions, gdFiles, shippedGd } from './gdscan.mjs';
+import { census, unclassified, efsLint, adapterSymbols, namesCheck, ENGINE_API, functions, gdFiles, shippedGd, outsideState, madeInPlay } from './gdscan.mjs';
 import { stripComment } from './timepatterns.mjs';
 import { timeLint, domainOf } from './timelint.mjs';
 import { readProject } from './godotproject.mjs';
@@ -217,6 +217,14 @@ export function staticConformance(project, repo = REPO_ROOT) {
   if (m.projection) {
     add('T-OBS-PROJECTION redacted fields are leaves and never canonical (a private value cannot be part of the state hash; a wildcard cannot be masked)', projectionProblems(m.projection).length === 0, { problems: projectionProblems(m.projection) });
   }
+  // what is kept outside the scene is in no checkpoint of the scene: each is answered for, and none is answered for that is not there (Step 31's review, C3)
+  const kept = outsideState(gameDir); const said = (m.persistence?.outside ?? []).flatMap((r) => r.names.map((name) => ({ in: r.in, name }))); const key = (x) => `${x.in}:${x.name}`; const has = new Set(said.map(key)); const there = new Set(kept.map(key));
+  const open = kept.map(key).filter((k) => !has.has(k)); const gone = [...has].filter((k) => !there.has(k));
+  // carried means that the adapter does it: it names the node, or whose variable it is and the variable, as one is reached (.name, "name"): a word somewhere in its text is not that
+  const code = fs.readFileSync(a.script, 'utf8').split('\n').map((l) => l.replace(/#.*$/, '')).join('\n'); const whose = (f) => { const c = fs.existsSync(path.join(gameDir, f)) ? /^class_name\s+(\w+)/m.exec(fs.readFileSync(path.join(gameDir, f), 'utf8'))?.[1] : null; return code.includes(f) || (c && new RegExp(`\\b${c}\\b`).test(code)); };
+  const unnamed = (m.persistence?.outside ?? []).filter((r) => r.how === 'carried').flatMap((r) => r.names.filter((n) => !(r.in === 'autoload' ? code.includes(`/root/${n}`) : whose(r.in) && new RegExp(`\\.${n}\\b|"${n}"`).test(code))).map((n) => `${r.in}:${n}`));
+  const notInScene = (m.persistence?.outside ?? []).filter((r) => r.how === 'scene' && !(r.in !== 'autoload' && fs.existsSync(path.join(gameDir, r.in)) && madeInPlay(gameDir, r.in) && kept.some((k) => k.in === r.in && k.resource) && r.names.every((n) => kept.some((k) => k.in === r.in && k.name === n && k.resource)) && /\bcarry\b/i.test(code))).map((r) => r.in);
+  add('T-ADP-OUTSIDE every autoload, static variable and variable of a Resource script is answered for (persistence.outside): a checkpoint of the scene does not see them', open.length === 0 && gone.length === 0 && unnamed.length === 0 && notInScene.length === 0, { found: kept.length, unanswered: open, not_there: gone, carried_by_nobody: unnamed, ...(notInScene.length ? { not_of_the_scene: notInScene } : {}) });
   const names = namesCheck(gameDir);
   add('T-ADP-NAMES no GamoStudioRunner class and no res://studio/ in the game', names.length === 0, { names });
   // the player's own folder, which nothing may touch: named wrongly, every check that it was left alone looks at a folder that is not there (Step 30 review m5)

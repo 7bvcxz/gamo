@@ -138,12 +138,13 @@ test('game-specific support is discovered from adapter manifests: adopted games 
   const badReg = buildRegistry({ repo, adaptersDir: path.join(FIX, 'adapters-bad') });
   const bad = (await badReg.invoke('capabilities.get', { game: 'demo' })).result.games[0];
   assert.equal(bad.adopted, false); assert.match(bad.manifest_error, /manifest contract/);
-  assert.ok(!badReg.ids().some((id) => id.startsWith('game.')), 'an invalid manifest registers nothing');
+  assert.ok(!badReg.ids().some((id) => /^game\.[^.]+\./.test(id)), 'an invalid manifest registers nothing');
   const real = await buildRegistry().invoke('capabilities.get', {});
   const { discover } = await import('../../src/workspace/discover.mjs'); const { REPO_ROOT } = await import('../../src/core/paths.mjs');
   assert.equal(real.result.games.length, discover(REPO_ROOT).projects.filter((p) => p.kind === 'game' || p.kind === 'nested').length, 'every game and nested project is listed');
-  // Step 27 adopted Quadrillion Corn, Step 29 Motorio; the others arrive in Step 30
-  assert.deepEqual(real.result.games.filter((g) => g.adopted).map((g) => g.id), ['bubble-wrap-empire', 'momonium', 'momonium-experiments', 'motorio', 'popcorn-glory', 'quadrillion-corn', 'snowball-relay', 'windup'], 'every game that is worked on is adopted (Step 30); gunslinger, looproom and nowhere are not, and architecture/ADOPTION.md §4 says why');
+  // adopted is what has a manifest in the checkout, a game made this morning too (Step 31's review, M3: a list written here failed for every new game); the eight of Steps 27 to 30 are among them
+  const adopted = real.result.games.filter((g) => g.adopted).map((g) => g.id); const made = fs.readdirSync(path.join(STUDIO_ROOT, 'adapters')).filter((d) => fs.existsSync(path.join(STUDIO_ROOT, 'adapters', d, 'studio.json'))).sort();
+  assert.deepEqual([...adopted].sort(), made, 'every game with a manifest is adopted, and no other'); for (const id of ['bubble-wrap-empire', 'momonium', 'momonium-experiments', 'motorio', 'popcorn-glory', 'quadrillion-corn', 'snowball-relay', 'windup']) assert.ok(adopted.includes(id), id);
 });
 
 test('structured output: every CLI outcome is one JSON envelope on stdout with the ADR-0011 exit code', () => {

@@ -1,0 +1,124 @@
+extends Node2D
+## The screen: hands to the rules, and the rules to a picture. It decides nothing.
+## The rules step in _physics_process, sixty times a second, whatever the frame rate. The picture is drawn from their state.
+
+const Rules := preload("res://src/rules.gd")
+const Save := preload("res://src/save.gd")
+const SAVE_EVERY := 600              # ticks between two saves
+
+var rules := Rules.new()
+var paused := false
+var luck_seed := 0                   # 0: each new game draws its own luck. In Studio the adapter names one, so that two runs can be compared
+var shown := 0.0                     # the number on the screen on its way to the points
+var _wobble: Dictionary = {}         # id -> how far it has settled since it was touched, 1 to 0
+var _said := 0                       # the news already shown
+
+var _on_leave: JavaScriptObject       # the page's own word that it is going away: kept, or it is never called
+
+func _ready() -> void:
+	get_tree().auto_accept_quit = false
+	if OS.has_feature("web"):
+		# a tab that is closed tells the game nothing: the page does, just before
+		_on_leave = JavaScriptBridge.create_callback(func(_args: Array) -> void: save())
+		JavaScriptBridge.get_interface("window").addEventListener("pagehide", _on_leave)
+		JavaScriptBridge.get_interface("document").addEventListener("visibilitychange", _on_leave)
+	new_game(false)
+
+func save() -> void:
+	Save.write(rules.to_save())
+
+## A new run, or the saved one.
+func new_game(fresh: bool) -> void:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
+	rules.begin(data, luck_seed if luck_seed != 0 else randi())
+	if fresh:
+		Save.clear()
+	var saved := {} if fresh else Save.read()
+	if not saved.is_empty():
+		rules.from_save(saved)
+	shown = rules.points
+	_wobble = {}
+	_said = rules.news_count
+	_place_spark()
+	queue_redraw()
+
+func _physics_process(delta: float) -> void:
+	if paused:
+		return
+	rules.step()
+	if rules.tick % SAVE_EVERY == 0:
+		save()
+	_show_news()
+	shown = lerpf(shown, rules.points, 0.2) if absf(shown - rules.points) > 0.05 else float(rules.points)
+	for id in _wobble.keys():
+		_wobble[id] = maxf(0.0, float(_wobble[id]) - delta * 4.0)
+	_place_spark()
+	queue_redraw()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save()
+		get_tree().quit()
+	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		if is_node_ready():
+			save()                   # a phone puts the game away and may never bring it back
+
+func _unhandled_input(event: InputEvent) -> void:
+	# a finger arrives as a mouse too (emulate_mouse_from_touch): one path, one press
+	var press := event as InputEventMouseButton
+	if press != null and press.pressed and press.button_index == MOUSE_BUTTON_LEFT:
+		touch(press.position)
+	elif event.is_action_pressed("act"):
+		act(String(rules.things[0]["id"]))
+	elif event.is_action_pressed("pause"):
+		set_paused(not paused)
+
+func set_paused(on: bool) -> void:
+	paused = on
+	queue_redraw()
+
+func touch(at: Vector2) -> void:
+	for t in rules.things:
+		if at.distance_to(Vector2(t["x"], t["y"])) <= float(t["radius"]):
+			act(String(t["id"]))
+			return
+
+func act(id: String) -> Dictionary:
+	if paused:
+		return {"ok": false, "why": "paused"}
+	return rules.act(id)
+
+func _show_news() -> void:
+	for n in rules.news:
+		if int(n["seq"]) > _said and String(n["kind"]) in ["touched", "refused"]:
+			_wobble[n["thing"]] = 1.0 if String(n["kind"]) == "touched" else 0.35
+	_said = rules.news_count
+
+# ---- the picture: _draw only draws. What it wrote would depend on whether anybody was looking ------------------------------------
+
+func _draw() -> void:
+	for t in rules.things:
+		var id := String(t["id"])
+		var is_open: bool = rules.open(id)
+		var resting: bool = rules.tick < int(rules.rested[id])
+		var r := float(t["radius"]) * (1.0 + 0.18 * float(_wobble.get(id, 0.0)))
+		var at := Vector2(t["x"], t["y"])
+		var color := Color("ffd166") if is_open else Color("3a4356")
+		draw_circle(at, r, color.darkened(0.25) if resting else color)
+		if is_open and int(rules.touched[id]) > 0:
+			draw_arc(at, float(t["radius"]) + 18.0, -PI / 2.0, -PI / 2.0 + TAU * float(int(rules.touched[id]) % int(t["every"])) / float(t["every"]), 48, Color("ef8354"), 10.0)
+	var font := ThemeDB.fallback_font
+	draw_string(font, Vector2(0, 220), str(roundi(shown)), HORIZONTAL_ALIGNMENT_CENTER, 720.0, 96, Color.WHITE)
+	if paused:
+		draw_rect(Rect2(310, 960, 34, 110), Color.WHITE)
+		draw_rect(Rect2(376, 960, 34, 110), Color.WHITE)
+
+## A strip of ten frames, one after another while the first thing settles: what the asset pipeline and the animation checks look at.
+func _place_spark() -> void:
+	var spark: Sprite2D = $Spark
+	var first: Dictionary = rules.things[0]
+	var left := int(rules.rested[first["id"]]) - rules.tick
+	spark.visible = left > 0
+	if left > 0:
+		spark.position = Vector2(first["x"], float(first["y"]) - float(first["radius"]) - 40.0)
+		spark.frame = clampi(int((1.0 - float(left) / float(first["rest_ticks"])) * 10.0), 0, 9)

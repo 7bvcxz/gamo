@@ -6838,7 +6838,53 @@
     "preferences": [
       "user://motorio_settings.cfg"
     ],
-    "qa_checkpoints": "Studio home: snapshots/motorio/<namespace>/"
+    "qa_checkpoints": "Studio home: snapshots/motorio/<namespace>/",
+    "outside": [
+      {
+        "in": "scripts/Defs.gd",
+        "names": [
+          "ITEM_NAMES",
+          "ITEM_SHORT",
+          "ITEM_COLORS",
+          "_items_by_id",
+          "_items_by_key",
+          "RECIPE_MACHINES",
+          "_recipes_by_id",
+          "_recipes_by_key",
+          "COUNTED_ITEMS",
+          "ORE_TIERS",
+          "MACHINE_NAMES",
+          "MACHINE_SHORT",
+          "MACHINE_COSTS",
+          "MACHINE_HINTS",
+          "MACHINE_UNLOCK_ITEMS",
+          "BUILDABLE",
+          "WALKABLE_MACHINES",
+          "DIRECTIONAL_MACHINES",
+          "MINER_MACHINES",
+          "_machines_by_id",
+          "_machines_by_key"
+        ],
+        "how": "constant",
+        "why": "columns and indexes of the item, recipe and machine tables, made once from constants when the script is loaded"
+      },
+      {
+        "in": "scripts/Defs.gd",
+        "names": [
+          "GACHA_ENABLED"
+        ],
+        "how": "constant",
+        "why": "a switch of the build, false, which nothing in the game sets"
+      },
+      {
+        "in": "scripts/HudStyle.gd",
+        "names": [
+          "_boxes"
+        ],
+        "how": "cache",
+        "why": "style boxes by colour and radius, made when they are first drawn"
+      }
+    ]
   },
   "scenarios": {
     "dir": "scenarios",

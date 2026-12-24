@@ -1,0 +1,463 @@
+{
+  "schema": "gamo-studio.adapter/1",
+  "game": "{{id}}",
+  "adapter_version": "0.1.0",
+  "sdk_range": "^{{sdk_version}}",
+  "verified_game_commit": "0000000000000000000000000000000000000000",
+  "quantum": {
+    "unit": "tick",
+    "value": {
+      "num": 1,
+      "den": 60
+    },
+    "rate_hz": 60
+  },
+  "modes": [
+    "realtime",
+    "engine-fixed-step",
+    "step"
+  ],
+  "speeds": [
+    "1",
+    "10",
+    "20",
+    "max"
+  ],
+  "speeds_by_runtime": {
+    "native-headless": [],
+    "native-rendered": [],
+    "web": []
+  },
+  "capabilities": {
+    "engine_fixed_step": {
+      "level": "exact",
+      "reason": "the rules step once in every physics step of 1/60 s and count their ticks; luck is a seeded generator of theirs"
+    },
+    "exact_step": {
+      "level": "unsupported",
+      "reason": "the adapter-stepped exact mode is not built (CLOCK_CONTRACT §7)"
+    },
+    "time_scale": {
+      "level": "unsupported",
+      "reason": "20x is more ticks, never longer ones"
+    },
+    "presentation_binding": {
+      "level": "exact",
+      "reason": "the picture follows the tick; nothing in it reads the wall clock"
+    },
+    "snapshot": {
+      "level": "exact",
+      "reason": "the whole scene, every variable and engine property to the bit (carry.gd), with its picture"
+    }
+  },
+  "clock_domains": [
+    {
+      "where": "src/main.gd:_physics_process",
+      "domain": "game",
+      "consumer": "rules.tick"
+    }
+  ],
+  "commands": [
+    {
+      "id": "touch",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Touch one thing, as a finger on it does",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          },
+          "thing": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{0,31}$"
+          }
+        },
+        "required": [
+          "session",
+          "thing"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef",
+            "thing": "spark"
+          }
+        }
+      ],
+      "ui_equivalent": "a tap on it; Space for the first",
+      "calls": "Main.act"
+    },
+    {
+      "id": "pause",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Let the game stand, or go on",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          },
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "session",
+          "on"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef",
+            "on": true
+          }
+        }
+      ],
+      "ui_equivalent": "Escape",
+      "calls": "Main.set_paused"
+    },
+    {
+      "id": "new_game",
+      "level": "fixture",
+      "side_effect": "fixture",
+      "summary": "Begin again from nothing: the save is removed",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef"
+          }
+        }
+      ]
+    }
+  ],
+  "seams": [
+    {
+      "file": "src/main.gd",
+      "symbol": "rules",
+      "purpose": "the rules: the clock, the points, the things, the news"
+    },
+    {
+      "file": "src/main.gd",
+      "symbol": "luck_seed",
+      "purpose": "one luck for every run in Studio, named before the run begins"
+    },
+    {
+      "file": "src/main.gd",
+      "symbol": "paused",
+      "purpose": "whether the game stands: the hold"
+    },
+    {
+      "file": "src/main.gd",
+      "symbol": "shown",
+      "purpose": "the number on the screen on its way to the points"
+    },
+    {
+      "file": "src/main.gd",
+      "symbol": "act",
+      "purpose": "a touch of one thing (touch command)"
+    },
+    {
+      "file": "src/main.gd",
+      "symbol": "set_paused",
+      "purpose": "stand or go on (pause command)"
+    },
+    {
+      "file": "src/main.gd",
+      "symbol": "new_game",
+      "purpose": "a new run (new_game fixture)"
+    },
+    {
+      "file": "src/main.gd",
+      "symbol": "visible",
+      "purpose": "hides the picture while no frame can be seen (draw_gate)"
+    },
+    {
+      "file": "src/main.gd",
+      "symbol": "node:Spark",
+      "purpose": "the ten frames over the first thing"
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "open",
+      "purpose": "whether a thing can be touched yet",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "thing",
+      "purpose": "a row of the data by its id",
+      "query": true
+    }
+  ],
+  "hold_reasons": [
+    "paused"
+  ],
+  "user_dirs": [
+    "~/.local/share/godot/app_userdata/{{name}}"
+  ],
+  "frame_loop_inventory": [
+    {
+      "where": "src/main.gd:_draw",
+      "class": "presentation",
+      "note": "draws the things, the points and the pause from the state; writes nothing"
+    },
+    {
+      "where": "src/main.gd:_notification",
+      "class": "io",
+      "note": "saves when the window is asked to close, loses the focus or is put away"
+    },
+    {
+      "where": "src/main.gd:_physics_process",
+      "class": "rule",
+      "note": "one tick: the rules step, every ten seconds the game is saved, the picture's numbers settle"
+    },
+    {
+      "where": "src/main.gd:_place_spark",
+      "class": "presentation",
+      "note": "puts the ten frames over the first thing while it rests"
+    },
+    {
+      "where": "src/main.gd:_ready",
+      "class": "environment",
+      "note": "takes the quit into its own hands (to save first), asks the web page to say when it goes, and begins a game"
+    },
+    {
+      "where": "src/main.gd:_show_news",
+      "class": "presentation",
+      "note": "what happened sets a wobble that settles"
+    },
+    {
+      "where": "src/main.gd:_unhandled_input",
+      "class": "environment",
+      "note": "a press of the mouse or a finger, and the two actions, go to touch, act and set_paused"
+    },
+    {
+      "where": "src/main.gd:act",
+      "class": "rule",
+      "note": "asks the rules for a touch of one thing; nothing while the game stands"
+    },
+    {
+      "where": "src/main.gd:new_game",
+      "class": "rule",
+      "note": "reads the data, begins the rules with luck_seed or a seed of their own, and goes on from the save when there is one"
+    },
+    {
+      "where": "src/main.gd:save",
+      "class": "io",
+      "note": "the run into the player's file"
+    },
+    {
+      "where": "src/main.gd:set_paused",
+      "class": "hold",
+      "note": "the game stands, or goes on: no tick passes while it stands",
+      "hold_reasons": [
+        "paused"
+      ]
+    },
+    {
+      "where": "src/main.gd:touch",
+      "class": "rule",
+      "note": "which thing a point is on"
+    },
+    {
+      "where": "src/rules.gd:_like",
+      "class": "rule",
+      "note": "the saved value where it is of the kind the game has, a table row by row"
+    },
+    {
+      "where": "src/rules.gd:_tell",
+      "class": "rule",
+      "note": "writes what happened into the news, the last 256"
+    },
+    {
+      "where": "src/rules.gd:act",
+      "class": "rule",
+      "note": "a touch: refused while it rests or is closed, else points, and more every so many"
+    },
+    {
+      "where": "src/rules.gd:begin",
+      "class": "rule",
+      "note": "a new run: everything at nought, the generator seeded"
+    },
+    {
+      "where": "src/rules.gd:from_save",
+      "class": "rule",
+      "note": "a run from its save; a thing that is new since begins as in a new game"
+    },
+    {
+      "where": "src/rules.gd:open",
+      "class": "rule",
+      "note": "whether the points have reached what a thing asks"
+    },
+    {
+      "where": "src/rules.gd:step",
+      "class": "rule",
+      "note": "the clock goes one tick on"
+    },
+    {
+      "where": "src/rules.gd:thing",
+      "class": "rule",
+      "note": "a row of the data by its id"
+    },
+    {
+      "where": "src/rules.gd:to_save",
+      "class": "rule",
+      "note": "every variable named in SAVED, and the generator"
+    },
+    {
+      "where": "src/save.gd:_browser",
+      "class": "io",
+      "note": "the browser's localStorage, or nothing elsewhere"
+    },
+    {
+      "where": "src/save.gd:_text",
+      "class": "io",
+      "note": "the text of a save, from the browser or the file"
+    },
+    {
+      "where": "src/save.gd:_kept",
+      "class": "io",
+      "note": "the name a save that was not read is kept under"
+    },
+    {
+      "where": "src/save.gd:_keep",
+      "class": "io",
+      "note": "writes a text: the browser's storage, or a file beside its place and moved into it"
+    },
+    {
+      "where": "src/save.gd:clear",
+      "class": "io",
+      "note": "removes the save for a new game"
+    },
+    {
+      "where": "src/save.gd:exact",
+      "class": "io",
+      "note": "the values of a save as they were"
+    },
+    {
+      "where": "src/save.gd:plain",
+      "class": "io",
+      "note": "the values of a save as JSON can hold them, others as their bytes"
+    },
+    {
+      "where": "src/save.gd:read",
+      "class": "io",
+      "note": "the save, or nothing when it is of another schema or broken: then it is kept"
+    },
+    {
+      "where": "src/save.gd:write",
+      "class": "io",
+      "note": "one save, with its schema"
+    }
+  ],
+  "projection": {
+    "version": "1.0.0",
+    "note": "state.get reads declared paths; all is the canonical projection and the input of state.hash (rest: a digest of every other variable of the rules)",
+    "fields": [
+      {
+        "path": "tick",
+        "type": "integer",
+        "class": "canonical",
+        "unit": "ticks"
+      },
+      {
+        "path": "points",
+        "type": "integer",
+        "class": "canonical",
+        "unit": "points"
+      },
+      {
+        "path": "paused",
+        "type": "boolean",
+        "class": "canonical"
+      },
+      {
+        "path": "things",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "things.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "rest",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "rest.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "presentation.*",
+        "type": "object",
+        "class": "presentation"
+      },
+      {
+        "path": "game.*",
+        "type": "object",
+        "class": "diagnostic"
+      }
+    ],
+    "entities": [
+      {
+        "kind": "thing",
+        "id_pattern": "^thing:[a-z][a-z0-9_]*$"
+      }
+    ],
+    "events": {
+      "ring": 2048,
+      "kinds": [
+        "begun",
+        "touched",
+        "refused"
+      ]
+    }
+  },
+  "persistence": {
+    "note": "saved every ten seconds of play, when the window closes or loses the focus, and when the web page goes away",
+    "gameplay_saves": [
+      "user://{{id}}_save.json"
+    ],
+    "preferences": []
+  },
+  "content": {
+    "files": {
+      "rules": "data/rules.json"
+    },
+    "schema": "content.schema.json",
+    "reload": "restart",
+    "note": "main.gd reads data/rules.json when a run begins; a running session keeps what it began with"
+  },
+  "scenarios": {
+    "dir": "scenarios",
+    "note": "the first half minute by hand; add one for every rule that can go wrong"
+  },
+  "timescale": {
+    "dir": "timescale",
+    "note": "that half minute at every speed against its stepped run"
+  },
+  "qa": {
+    "dir": "qa",
+    "note": "the quality gate: requirements and six suites"
+  }
+}

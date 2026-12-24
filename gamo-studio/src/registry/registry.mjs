@@ -130,9 +130,18 @@ export class Registry {
     return this;
   }
 
-  list() { return [...this.defs.values()].map(({ def }) => ({ id: def.id, version: def.version, summary: def.summary, side_effect: def.side_effect, session: def.session ?? 'none', capability: def.capability, dry_run: def.dry_run === true })).sort((a, b) => a.id.localeCompare(b.id)); }
-  describe(id) { const e = Object.hasOwn(Object.fromEntries(this.defs), id) ? this.defs.get(id) : null; if (!e) throw new StudioError('E_UNKNOWN_COMMAND', `no command ${id}`, { id }); return e.def; }
-  ids() { return [...this.defs.keys()].sort(); }
+  /**
+   * Commands that come from files (the games' manifests) are read again when the files changed: the daemon, an MCP server and an editor live longer than
+   * the list of games does (Step 32's audit: a game made while the daemon ran had no commands in it until somebody restarted it). `look` is asked
+   * before every answer about commands and before a game's command runs; it is a few `stat`s when nothing changed.
+   */
+  watch(look) { this.look = look; return this; }
+  /** Forget the commands of the capabilities `which` names. A call under way keeps the definition it began with. */
+  forget(which) { for (const [id, { def }] of this.defs) if (which(def.capability)) this.defs.delete(id); }
+
+  list() { this.look?.(); return [...this.defs.values()].map(({ def }) => ({ id: def.id, version: def.version, summary: def.summary, side_effect: def.side_effect, session: def.session ?? 'none', capability: def.capability, dry_run: def.dry_run === true })).sort((a, b) => a.id.localeCompare(b.id)); }
+  describe(id) { this.look?.(); const e = Object.hasOwn(Object.fromEntries(this.defs), id) ? this.defs.get(id) : null; if (!e) throw new StudioError('E_UNKNOWN_COMMAND', `no command ${id}`, { id }); return e.def; }
+  ids() { this.look?.(); return [...this.defs.keys()].sort(); }
 
   /**
    * Run a command. `ctx`: { ceiling, requestId, registryVersion, capabilities, signal, dryRun, depth, renderer, … }
@@ -145,7 +154,7 @@ export class Registry {
     let requestId = ctx.requestId;
     if (requestId !== undefined && !(typeof requestId === 'string' && requestId.length >= 1 && requestId.length <= 128)) { warnings0.push('request_id ignored: it must be a string of 1–128 characters'); requestId = undefined; }
     requestId ??= `req-${started.getTime().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    const command = typeof id === 'string' && ID_RE.test(id) ? id : 'registry.unknown';
+    const command = typeof id === 'string' && ID_RE.test(id) ? id : 'registry.unknown'; if (/^(game|registry|capabilities)\./.test(command)) this.look?.();
     const timing = () => ({ started: started.toISOString(), wall_ms: Math.round((performance.now() - t0) * 1000) / 1000 });
     let renderer = typeof ctx.renderer === 'string' ? ctx.renderer : 'none';   // 'none' for commands without a runtime; session commands name theirs (review M3)
     const envOf = () => ({ ...envSnapshot(), renderer });

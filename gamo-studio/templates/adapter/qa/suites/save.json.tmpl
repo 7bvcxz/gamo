@@ -1,0 +1,35 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "save",
+  "kind": "save",
+  "title": "Save: a checkpoint goes on as the run did",
+  "checks": [
+    {
+      "id": "checkpoint",
+      "type": "save",
+      "title": "Checkpoints at ticks 312 and 905, gone on with to 1,500",
+      "requirements": [
+        "REQ-SAVE"
+      ],
+      "paths": [
+        "src/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "save"
+      ],
+      "risk": "medium",
+      "timeout_s": 900,
+      "with": {
+        "scenario": "first-minute",
+        "checkpoints": [
+          312,
+          905
+        ],
+        "until": 1500
+      }
+    }
+  ]
+}

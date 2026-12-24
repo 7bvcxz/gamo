@@ -1,0 +1,173 @@
+extends RefCounted
+## GAMO Studio adapter for {{name}}: how Studio reads the game and sends it what a player's hands would. The game knows nothing of
+## this file and a build does not contain it. Contract: gamo-studio/architecture/ADAPTER_CONTRACT.md.
+##
+## What is asked of it, in the order it is asked: where the clock is (clock), whether the game stands (hold), what its state is
+## (project), where things are on the screen (entity), what may be done to it (command), and the state whole (snapshot, restore).
+## A new thing in data/rules.json needs nothing here. A new variable of the rules is in `rest` from the first run on; give it a name in
+## project() when a test should ask for it.
+
+var game: Node = null
+var bypass := {}
+var carry: RefCounted = null         # the SDK's helper (sdk/godot/studio/carry.gd)
+var ring: RefCounted = null
+var canvas_open := true
+var _said := 0                       # the news already in the ring
+var _reload_pending := false
+
+func capabilities() -> Dictionary:
+	return {"modes": ["realtime", "engine-fixed-step", "step"], "exact_step": false, "engine_fixed_step": true, "snapshot": true, "hold_reasons": ["paused"],
+		"hold_actions": ["pause"], "projection": true, "events": true, "draw_gate": true, "presentation_binding": "exact"}
+
+func attach(scene: Node, ctx: Dictionary) -> void:
+	if game == scene and attached():
+		return
+	if carry == null:
+		carry = ctx["carry"].new()
+		ring = carry.Ring.new()
+	game = scene
+	_reload_pending = false
+	canvas_open = true
+	_said = 0
+	_same_luck()
+	pull()
+
+## A player's luck is their own (main.gd new_game). Here every run begins with the same, or no two could be compared. The run that began before
+## the adapter was there is begun again with it: what the rules drew in begin() was drawn with another.
+func _same_luck() -> void:
+	game.luck_seed = 1
+	if clock() == 0:                     # a run read from a save has its luck in it
+		game.new_game(false)
+
+func attached() -> bool:
+	return game != null and is_instance_valid(game) and not game.is_queued_for_deletion()
+
+## The game's own count of its ticks. Studio compares it with its own at every one.
+func clock() -> int:
+	return int(game.rules.tick)
+
+func hold() -> Array:
+	return ["paused"] if game.paused else []
+
+func barrier() -> String:
+	return "scene_change_pending" if _reload_pending else ""
+
+func before_inputs(_tick: int) -> void:
+	pull()
+
+func before_tick() -> void:
+	if bool(bypass.get("wall_points", false)):
+		# a planted fault: points by the wall clock, another number at every speed. The time-equivalence matrix must catch it
+		var now := Time.get_ticks_msec()
+		game.rules.points += now - int(bypass.get("_wall_last", now))
+		bypass["_wall_last"] = now
+
+## The picture is drawn from the state and writes nothing: held back while nobody can see it.
+func draw_gate(open: bool) -> void:
+	canvas_open = open
+	if attached():
+		game.visible = open
+
+func seed_bypass(rule: String, on: bool, _args := {}) -> void:
+	bypass[rule] = on
+
+# ---- events: the game's own news -----------------------------------------------------------------------------------------------
+
+func pull() -> void:
+	if not attached():
+		return
+	if int(game.rules.news_count) < _said:
+		_said = 0                        # a new game tells its news from the beginning
+	for n in game.rules.news:
+		if int(n["seq"]) > _said:
+			var what: Dictionary = n.duplicate()
+			var kind := String(what["kind"])
+			for k in ["kind", "tick", "seq"]:
+				what.erase(k)
+			ring.add(kind, int(n["tick"]), what)
+	_said = int(game.rules.news_count)
+
+func event_window() -> Dictionary:
+	pull()
+	return ring.window()
+
+func events_since(seq: int) -> Array:
+	pull()
+	return ring.since(seq)
+
+# ---- state -------------------------------------------------------------------------------------------------------------------
+
+func project(select: String) -> Dictionary:
+	if select == "presentation" or select.begins_with("presentation."):
+		return carry.pick({"presentation": {"canvas_open": canvas_open, "shown": game.shown, "spark_frame": game.get_node("Spark").frame if game.get_node("Spark").visible else -1}}, select)
+	if select == "game" or select.begins_with("game."):
+		return carry.pick({"game": {"fingerprint": carry.fingerprint(_state(), _opts()), "version": str(ProjectSettings.get_setting("application/config/version", ""))}}, select)
+	var r: Object = game.rules
+	var things := {}
+	for t in r.things:
+		var id := String(t["id"])
+		things[id] = {"open": r.open(id), "touched": r.touched[id], "rest_left": maxi(0, int(r.rested[id]) - int(r.tick))}
+	var all := {"tick": clock(), "points": r.points, "paused": game.paused, "things": things, "rest": {"rules": carry.rest(r, ["news"]), "luck": str(r.luck.state)}}
+	return all if select == "" or select == "all" else carry.pick(all, select)
+
+func state_hash() -> String:
+	return JSON.stringify(project("all"), "", true, true).sha256_text()
+
+## Where a tap lands: every thing of the data.
+func entities(kind: String, offset: int, limit: int) -> Dictionary:
+	if not kind in ["", "thing"]:        # no kind asks for every kind
+		return {"error": "no kind %s" % kind}
+	var ids: Array = (game.rules.things as Array).map(func(t: Dictionary) -> String: return "thing:%s" % t["id"])
+	return {"items": ids.slice(offset, offset + limit).map(entity), "total": ids.size()}
+
+func entity(id: String) -> Dictionary:
+	var t: Dictionary = game.rules.thing(id.trim_prefix("thing:"))
+	return {} if t.is_empty() or not id.begins_with("thing:") else {"id": id, "kind": "thing", "x": t["x"], "y": t["y"], "r": t["radius"], "open": game.rules.open(String(t["id"]))}
+
+# ---- checkpoints: the whole scene, every variable and engine property to the bit (carry.gd) ----------------------------------------
+
+## Where the game's state is: its scene. An autoload is not in it, nor is a `static var` of any script: adapter.conformance names each one that
+## studio.json (`persistence.outside`) does not answer for, and every variable of a script that extends Resource: such a resource comes back as
+## its file has it. An autoload is carried by naming its node here, [game, game.get_node("/root/Purse")], and in studio.json as a seam
+## (file `src/purse.gd`, symbol `node:/root/Purse`).
+func _state() -> Array:
+	return [game]
+
+func _opts() -> Dictionary:
+	return {"shown": [game]}
+
+func snapshot(_o := {}) -> Dictionary:
+	var out: Dictionary = carry.pack(_state(), _opts())
+	if not out.has("error"):
+		out["tick"] = clock()
+	return out
+
+func restore(data: Dictionary, opts := {}) -> Dictionary:
+	if not data.has("tree") or not data.has("tick"):
+		return {"error": "not a checkpoint of this adapter"}
+	if not bool(opts.get("rebuilt", false)):
+		_reload_pending = true
+		return {"reload": String(game.scene_file_path)}
+	var why: String = carry.unpack(_state(), data, _opts())
+	if why != "":
+		return {"error": why}
+	_said = int(game.rules.news_count)
+	if clock() != int(data["tick"]):
+		return {"error": "restored at tick %d, not the checkpoint's %d" % [clock(), int(data["tick"])]}
+	return {"ok": true, "picture": true}
+
+# ---- commands: what the finger and the keys call ----------------------------------------------------------------------------------
+
+func command(name: String, args: Dictionary) -> Dictionary:
+	match name:
+		"touch":
+			var r: Dictionary = game.act(String(args.get("thing", "")))
+			return {"done": bool(r["ok"]), "points": game.rules.points, "why": r.get("why", "")}
+		"pause":
+			game.set_paused(bool(args.get("on", true)))
+			return {"done": true, "paused": game.paused}
+		"new_game":
+			game.new_game(true)          # with the luck _same_luck named
+			_said = 0
+			return {"done": true, "clock_rebase": "a new game", "clock_rebase_to": 0}
+	return {"error": "E_UNKNOWN_COMMAND", "message": "no command %s" % name}

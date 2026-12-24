@@ -1,0 +1,49 @@
+{
+ "format": "gamo-qa-requirements",
+ "format_version": 1,
+ "_why": "What {{name}} must do. Each requirement is covered by the checks that cite it in suites/*.json; qa.discover shows any that no check covers. Write the next one here before the code.",
+ "requirements": [
+  {
+   "id": "REQ-RULES",
+   "risk": "high",
+   "text": "A touch gives what the data says; too soon is refused with its reason; every so many touches there is more",
+   "source": "src/rules.gd act; data/rules.json"
+  },
+  {
+   "id": "REQ-HANDS",
+   "risk": "high",
+   "text": "A finger, the mouse and a key do the same, once a press",
+   "source": "src/main.gd _unhandled_input"
+  },
+  {
+   "id": "REQ-DATA",
+   "risk": "medium",
+   "text": "The data passes its schema: types, ranges, unique ids",
+   "source": "content.schema.json"
+  },
+  {
+   "id": "REQ-TIME",
+   "risk": "high",
+   "text": "The same inputs at the same ticks give the same game at every speed",
+   "source": "src/rules.gd step; timescale/{{id}}-matrix.json"
+  },
+  {
+   "id": "REQ-SAVE",
+   "risk": "high",
+   "text": "A checkpoint, and the game's own save, go on as the run did",
+   "source": "src/rules.gd SAVED; tests/test_rules.gd (the player's file, every variable); qa/suites/save.json (the checkpoint)"
+  },
+  {
+   "id": "REQ-PERF",
+   "risk": "medium",
+   "text": "It runs at its frame rate on this machine and does not grow",
+   "source": "qa/suites/performance.json"
+  },
+  {
+   "id": "REQ-EXPORT",
+   "risk": "high",
+   "text": "A build stands alone: nothing of Studio, no test, no tool in it",
+   "source": "export_presets.cfg"
+  }
+ ]
+}

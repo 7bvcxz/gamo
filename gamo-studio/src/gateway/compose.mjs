@@ -39,9 +39,10 @@ import * as team from '../features/team/commands.mjs';
 import * as qa from '../features/qa/commands.mjs';
 import * as play from '../features/play/commands.mjs';
 import * as build from '../features/build/commands.mjs';
+import * as games from '../features/game/commands.mjs';
 
-export const STUDIO_CAPABILITIES = Object.freeze(['registry', 'protocol', 'doctor', 'workspace', 'runs', 'gateway', 'sessions', 'jobs', 'artifacts', 'cli', 'time', 'input', 'state', 'evidence', 'adapters', 'snapshot', 'replay', 'assets', 'animation', 'content', 'scenarios', 'timescale', 'team', 'qa', 'play', 'build']);
-const FEATURES = [meta, protocol, workspace, session, artifacts, jobs, gatewayCommands, batch, docs, time, input, state, evidence, adapters, snapshot, replay, asset, animation, content, scenario, timescale, team, qa, play, build];
+export const STUDIO_CAPABILITIES = Object.freeze(['registry', 'protocol', 'doctor', 'workspace', 'runs', 'gateway', 'sessions', 'jobs', 'artifacts', 'cli', 'time', 'input', 'state', 'evidence', 'adapters', 'snapshot', 'replay', 'assets', 'animation', 'content', 'scenarios', 'timescale', 'team', 'qa', 'play', 'build', 'games']);
+const FEATURES = [meta, protocol, workspace, session, artifacts, jobs, gatewayCommands, batch, docs, time, input, state, evidence, adapters, snapshot, replay, asset, animation, content, scenario, timescale, team, qa, play, build, games];
 export { loadManifests };
 
 export function buildRegistry({ repo = REPO_ROOT, adaptersDir = path.join(STUDIO_ROOT, 'adapters') } = {}) {
@@ -67,7 +68,7 @@ export function buildRegistry({ repo = REPO_ROOT, adaptersDir = path.join(STUDIO
     };
   };
   for (const f of FEATURES) f.register(reg, { capabilities });
-  for (const [game, e] of Object.entries(loadManifests(adaptersDir, projects()))) {
+  const games = () => { for (const k of Object.keys(registrationErrors)) delete registrationErrors[k]; for (const [game, e] of Object.entries(loadManifests(adaptersDir, projects()))) {
     if (!e.manifest) continue;
     // all or nothing: a manifest whose commands do not pass registration registers none of them
     const defs = commandDefs(game, e.manifest);
@@ -89,6 +90,9 @@ export function buildRegistry({ repo = REPO_ROOT, adaptersDir = path.join(STUDIO
         return r.result;   // the queue answers {result, revision}: the command's answer is the adapter's, as before
       });
     }
-  }
+  } };
+  // what the games' commands are made from: each manifest as it lies there, and whether its game does
+  const stamp = () => { let names = []; try { names = fs.readdirSync(adaptersDir).sort(); } catch { /* no adapters */ } return names.map((n) => { let s = null; try { s = fs.statSync(path.join(adaptersDir, n, 'studio.json')); } catch { /* none yet */ } return `${n}:${s ? `${s.ino}:${s.mtimeMs}:${s.size}` : '-'}:${fs.existsSync(path.join(repo, n, 'project.godot'))}`; }).join(' '); };
+  let was = stamp(); games(); reg.watch(() => { const now = stamp(); if (now === was) return; was = now; reg.forget((c) => String(c).startsWith('game:')); games(); });
   return reg;
 }

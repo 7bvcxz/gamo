@@ -3,14 +3,10 @@
 An AI-native development, authoring, simulation, testing and QA platform for the games in this
 repository. Everything Studio owns lives in this folder.
 
-**Status: Steps 03–06.** Audit and baselines (Step 00), the frozen architecture and ADRs
-(Steps 01–02), the workspace (Step 03: pinned toolchain, `doctor`, discovery with the repository's
-deploy invariants, isolated runs and session copies with build identity), the typed command
-registry (Step 04), and the gateway (Step 05): runtime sessions of a project started from a
-session copy with the SDK runner, jobs with progress, wait and cancel, verified artifacts, and a
-daemon for sessions that outlive one command; and the complete CLI (Step 06: generated help and
-`architecture/COMMANDS.md`, batches, replayable command logs, dry runs, Ctrl-C cancellation). No clock control, adapters or Web sessions yet
-(Steps 07–09).
+**What is built** is in `architecture/ROADMAP.md`, step by step, with the issue of each; this page does not repeat it.
+**What each game of the repository can do under it** is in `architecture/ADOPTION.md`. **A new game** starts with
+`gstudio game.init` (`doc/15-new-game.md`, in Korean); a game that exists is adopted by `sdk/README.md`. Every command, with its
+input, side effect and errors, is in `architecture/COMMANDS.md`, which is generated from the registry.
 
 Platform: Linux is the only tested platform (process-group kill, `/proc` lease liveness and
 `statfs` are Linux-specific; `doctor` warns elsewhere). Paths inside Studio use `node:path`;

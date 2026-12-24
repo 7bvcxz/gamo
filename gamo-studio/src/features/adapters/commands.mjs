@@ -22,6 +22,8 @@ function conformanceOf(project, repo) {
   r.checks.unshift({ id: 'T-ADP-COMMANDS the manifest matches its contract and every command it declares can be registered', ok: !problem, detail: { problem } }); r.ok = r.ok && !problem; return r;
 }
 
+const adapterEntities = (project, repo) => { try { return JSON.parse(fs.readFileSync(adapterPaths(project, repo).manifest, 'utf8')).projection?.entities ?? []; } catch { return []; } };
+
 export function register(reg) {
   reg.register({ id: 'adapter.conformance', version: '1.0.0', capability: 'adapters', summary: 'Static adapter conformance of a project: census, seams, names, engine-fixed-step eligibility, verified source',
     side_effect: 'read', timeout_ms: 30000, idempotent: true, errors: ['E_UNSUPPORTED'], input: obj({ project: { type: 'string' } }, ['project']), output: REPORT,
@@ -42,17 +44,25 @@ export function register(reg) {
     // the live check runs even in a dry run: it changes no file
     const call = async (id, input) => { const e = await ctx.invoke(id, input, { ceiling: ctx.ceiling, dryRun: false }); if (!e.ok) throw new StudioError('E_CHECK_FAILED', `${id} failed during conformance: ${e.error.code} ${e.error.message}`, { report, failed: id }); return e.result; };
     const s = await call('session.start', { project: project.id, mode: 'step', include_dirty: !!inp.include_dirty });
-    let live;
+    let live; let lists; let twice;
     try {
       const a = await call('time.advance', { session: s.session, ticks: 300 });
       await call('env.send', { session: s.session, kind: 'focus', value: false, frames: 30 });
       await call('env.send', { session: s.session, kind: 'focus', value: true });
       const b = await call('time.advance', { session: s.session, ticks: 30 });
+      // no kind asks for every kind: the editor's list and the random hand do (Step 30, T-LIST-ALL; Step 31's review, M2)
+      const e = await ctx.invoke('entity.list', { session: s.session }, { ceiling: ctx.ceiling, dryRun: false }); const none = !e.ok && e.error.code === 'E_UNSUPPORTED' && !(adapterEntities(project, repo)?.length > 0); lists = { ok: e.ok || none, ...(none ? { none_declared: true } : {}), ...(e.ok ? { total: e.result.total ?? e.result.items?.length ?? 0 } : { error: `${e.error.code} ${e.error.message}` }) };
       live = { attach_count: a.attach_count, tick: b.tick, game_clock: b.game_clock, clock_mismatches: b.clock_mismatches, ticks_while_held: b.held.ticks_while_held, held_frames: b.held.frames };
+      const first = (await call('state.hash', { session: s.session })).sha256;
+      // a second session of the same game, given nothing: another state means that something of it came from the clock or from a luck nobody named (Step 31's re-check, R2)
+      const t = await call('session.start', { project: project.id, mode: 'step', include_dirty: !!inp.include_dirty });
+      try { const c = []; for (const n of [300, 30]) { await call('time.advance', { session: t.session, ticks: n }); if (n === 300) { await call('env.send', { session: t.session, kind: 'focus', value: false, frames: 30 }); await call('env.send', { session: t.session, kind: 'focus', value: true }); } } c.push((await call('state.hash', { session: t.session })).sha256); twice = { ok: c[0] === first, first: first.slice(0, 12), second: c[0].slice(0, 12) }; }
+      finally { await ctx.invoke('session.stop', { session: t.session }, { ceiling: ctx.ceiling, dryRun: false }); }
     } finally { await ctx.invoke('session.stop', { session: s.session }, { ceiling: ctx.ceiling, dryRun: false }); }
     const liveOk = live.attach_count === 1 && live.tick === live.game_clock && live.clock_mismatches === 0 && live.ticks_while_held === 0 && live.held_frames >= 30;
     report.checks.push({ id: 'live: attach once, game clock = scheduler tick, a held interval does not tick', ok: liveOk, detail: live });
-    report.live = live; report.source_tree_sha256 = s.source_tree_sha256; report.ok = report.ok && liveOk;
+    report.checks.push({ id: 'live: entity.list without a kind lists every kind', ok: lists.ok, detail: lists }, { id: 'live: two sessions that are given nothing are the same game', ok: twice.ok, detail: twice });
+    report.live = live; report.source_tree_sha256 = s.source_tree_sha256; report.ok = report.ok && liveOk && lists.ok && twice.ok;
     if (!report.ok) throw new StudioError('E_CHECK_FAILED', 'live conformance failed', report);
     report.recorded = false;
     if (!ctx.dryRun) {

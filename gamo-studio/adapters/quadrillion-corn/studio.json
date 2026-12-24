@@ -3398,7 +3398,71 @@
     "preferences": [
       "user://quadrillion_corn_settings.cfg"
     ],
-    "qa_checkpoints": "Studio home: snapshots/quadrillion-corn/<namespace>/ (Step 28 part 2; capabilities.snapshot)"
+    "qa_checkpoints": "Studio home: snapshots/quadrillion-corn/<namespace>/ (Step 28 part 2; capabilities.snapshot)",
+    "outside": [
+      {
+        "in": "autoload",
+        "names": [
+          "Audio"
+        ],
+        "how": "picture",
+        "why": "sound follows the simulation's events and decides nothing (its head says so); mute and volume are the player's settings"
+      },
+      {
+        "in": "scripts/Atlas.gd",
+        "names": [
+          "_inst"
+        ],
+        "how": "cache",
+        "why": "the atlas, loaded once"
+      },
+      {
+        "in": "scripts/HudStyle.gd",
+        "names": [
+          "_boxes"
+        ],
+        "how": "cache",
+        "why": "style boxes, made when they are first drawn"
+      },
+      {
+        "in": "scripts/Iso.gd",
+        "names": [
+          "_loaded",
+          "ax",
+          "ay",
+          "px_per_unit",
+          "elevation_deg",
+          "yaw_deg"
+        ],
+        "how": "constant",
+        "why": "the view's angles, read once from the data of the build"
+      },
+      {
+        "in": "scripts/Loc.gd",
+        "names": [
+          "locale"
+        ],
+        "how": "picture",
+        "why": "the language of the screen, which no rule reads: a checkpoint does not put it back, as it does not the picture (issue #232)"
+      },
+      {
+        "in": "scripts/Loc.gd",
+        "names": [
+          "_bus",
+          "_font_done"
+        ],
+        "how": "cache",
+        "why": "who is told when the language changes, and whether the font is set"
+      },
+      {
+        "in": "scripts/Settings.gd",
+        "names": [
+          "path"
+        ],
+        "how": "constant",
+        "why": "where the player's settings are; only a test points it elsewhere"
+      }
+    ]
   },
   "content": {
     "files": {

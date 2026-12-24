@@ -690,6 +690,50 @@
         },
         "qa_checkpoints": {
           "type": "string"
+        },
+        "outside": {
+          "type": "array",
+          "description": "Step 31: what the game keeps outside its scene, where a checkpoint of the scene does not see it: autoloads and static variables of the scripts it ships. Each is answered for here, or adapter.conformance fails: a checkpoint that leaves one out would say it is exact and restore another game",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "in",
+              "names",
+              "how",
+              "why"
+            ],
+            "properties": {
+              "in": {
+                "type": "string",
+                "minLength": 1,
+                "description": "the script's path in the project, or `autoload`"
+              },
+              "names": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                }
+              },
+              "how": {
+                "enum": [
+                  "constant",
+                  "cache",
+                  "picture",
+                  "setting",
+                  "scene",
+                  "carried"
+                ],
+                "description": "constant: read once and never another value in a build; cache: made again when it is asked for, from what is carried; picture: decides nothing a rule reads; setting: the adapter puts it back with the player's settings; scene: a Resource made in play and held by a variable of the scene, which the checkpoint has with it; carried: the adapter carries it in its checkpoint"
+              },
+              "why": {
+                "type": "string",
+                "minLength": 10
+              }
+            }
+          }
         }
       }
     },

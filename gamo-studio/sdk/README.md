@@ -4,6 +4,11 @@ The SDK is two GDScript files: `godot/studio/runner.gd` (`class_name GamoStudioR
 `0.2.2`) and `godot/studio/carry.gd`, a helper an adapter may use (Step 30). Beside them stands one
 **adapter** per game. None of them is ever part of a game's own files or its release build. Normative contracts: `../architecture/CLOCK_CONTRACT.md`, `../architecture/ADAPTER_CONTRACT.md`.
 
+**A new game** gets all of this from the template (`gstudio game.init`, `doc/15-new-game.md`): a tick of its own, an adapter with a
+checkpoint, a scenario, a matrix and a gate, conformed on the first commit. This page is for a game that exists already, and for
+what the template's adapter does. `gstudio game.scaffold` begins the adapter of such a game: it only watches, and its `SCAFFOLD.md`
+lists what the game's files say and the six questions a reader of the game has to answer.
+
 ## How Studio attaches to a game (no change to the game)
 
 - **Native**: Studio makes a session copy of a commit and starts

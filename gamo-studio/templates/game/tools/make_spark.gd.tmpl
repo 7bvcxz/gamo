@@ -1,0 +1,16 @@
+extends SceneTree
+## Where assets/spark.png comes from: ten frames of 64x64, a ring that opens and fades. Drawn here, so it belongs to this repository.
+##   godot --headless --path . --script res://tools/make_spark.gd     then import the project again
+func _init() -> void:
+	var sheet := Image.create(640, 64, false, Image.FORMAT_RGBA8)
+	for f in 10:
+		var r := 8.0 + 2.2 * f
+		var a := 1.0 - f / 11.0
+		for y in 64:
+			for x in 64:
+				var d := absf(Vector2(x + 0.5 - 32.0, y + 0.5 - 32.0).length() - r)
+				var cover := clampf(4.5 - d, 0.0, 1.0)
+				if cover > 0.0:
+					sheet.set_pixel(f * 64 + x, y, Color(1.0, 0.82, 0.4, cover * a))
+	sheet.save_png("res://assets/spark.png")
+	quit()

@@ -7923,6 +7923,50 @@
         "match": "\"saved_unix\": ?[0-9.]+",
         "reason": "the date of the save (Time.get_unix_time_from_system): it picks the newer of two copies in a browser, and nothing else"
       }
+    ],
+    "outside": [
+      {
+        "in": "src/actors/momo_sheet.gd",
+        "names": [
+          "_shared"
+        ],
+        "how": "cache",
+        "why": "the sheet of the Momos' drawings, loaded once"
+      },
+      {
+        "in": "src/agents/momo_mood.gd",
+        "names": [
+          "_cycle",
+          "_cycle_data"
+        ],
+        "how": "cache",
+        "why": "the day's hours read from the data, made again when it is asked with another data"
+      },
+      {
+        "in": "src/render/building_view.gd",
+        "names": [
+          "ambient"
+        ],
+        "how": "picture",
+        "why": "the light of the hour, set from the clock in every frame (day_night.gd)"
+      },
+      {
+        "in": "src/render/fx_prefs.gd",
+        "names": [
+          "enabled",
+          "reduced_motion"
+        ],
+        "how": "setting",
+        "why": "read from the player's settings: a restore puts the settings back and has the game apply them (adapter.gd); they decide effects only"
+      },
+      {
+        "in": "src/ui/locale_service.gd",
+        "names": [
+          "_fonts"
+        ],
+        "how": "cache",
+        "why": "fonts by language, loaded when they are asked for"
+      }
     ]
   },
   "scenarios": {

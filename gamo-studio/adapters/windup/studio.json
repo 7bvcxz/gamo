@@ -1493,6 +1493,17 @@
         "match": "\"saved_unix\":[0-9]+",
         "reason": "the date of the save (Time.get_unix_time_from_system): never read back"
       }
+    ],
+    "outside": [
+      {
+        "in": "src/view/doll_rig.gd",
+        "names": [
+          "_atlas",
+          "_rects"
+        ],
+        "how": "cache",
+        "why": "the dolls' atlas and its pieces, loaded once"
+      }
     ]
   },
   "scenarios": {

@@ -52,14 +52,15 @@ const TABLE = {
   // a project's records in the Studio home (asset sets, clips, QA baselines and defects) or, with --allow authoring, its
   // data files: an explicit write of the editor's user
   project: ['asset.import', 'asset.slice', 'asset.validate', 'asset.pack', 'asset.export', 'animation.define', 'qa.baseline.set', 'qa.defect.create', 'qa.defect.update',
-    'content.apply', 'content.revert', 'content.migrate', 'adapter.conform', 'qa.quarantine.set', 'qa.quarantine.clear', 'build.verify', 'release.verify'],
+    'content.apply', 'content.revert', 'content.migrate', 'adapter.conform', 'qa.quarantine.set', 'qa.quarantine.clear', 'build.verify', 'release.verify',
+    'game.init', 'game.scaffold', 'game.register'],   // a new folder of the checkout, or the site's five places (Step 31): authoring, asked for by name
   // a team run's records: written as the CLI's default ceiling writes them (team.packet mints an assignment for any run;
   // a review needs that assignment's token, and a decision its escalation role) — the team's own rules decide
   team: ['team.build.update', 'team.defect.update', 'team.escalate', 'team.packet', 'team.review.record'],
   'play-run': ['play.pause', 'play.resume'],
   job: ['job.cancel'],
   nested: ['batch.run', 'job.submit'],
-  refuse: ['daemon.stop', 'run.clean'],
+  refuse: ['daemon.stop', 'run.clean', 'game.remove'],   // taking a game away is done at the command line, by its id twice
 };
 export const SCOPE_OF = Object.fromEntries(Object.entries(TABLE).flatMap(([scope, ids]) => ids.map((id) => [id, scope])));
 /** The scope of a command: the table's, and every game's own command (game.<id>.*, Step 27) acts on the session it names. */

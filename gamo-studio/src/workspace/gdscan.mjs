@@ -91,6 +91,26 @@ export function shippedGd(dir) {
   try { const p = readProject(dir); const pre = p.exports.find((e) => e.name === 'Web') ?? p.exports[0]; if (pre) excluded = excludePredicate(pre.exclude_filter ?? ''); } catch {}
   return gdFiles(dir).filter((f) => !excluded(f.split(path.sep).join('/')));
 }
+/**
+ * What the project keeps where a checkpoint of its main scene does not see it: [{in, name}] (Step 31's review, C3 and R4): autoloads, static variables of the scripts
+ * it ships, and the variables of a script that is a Resource (a .tres that is changed in play comes back as its file has it).
+ */
+export function outsideState(dir) {
+  const out = (readProject(dir).autoloads ?? []).map((name) => ({ in: 'autoload', name })); const files = shippedGd(dir); const text = new Map(files.map((f) => [f, fs.readFileSync(path.join(dir, f), 'utf8')])); const by = new Map();
+  for (const [f, t] of text) { const c = /^class_name\s+(\w+)/m.exec(t)?.[1]; if (c) by.set(c, f); by.set(`res://${f}`, f); }
+  const isResource = (f, seen = new Set()) => { const base = /^(?:class_name\s+\w+\s+)?extends\s+"?([^"\s#]+)"?/m.exec(text.get(f))?.[1]; return base === 'Resource' || (by.has(base) && !seen.has(base) && isResource(by.get(base), seen.add(base))); };
+  for (const [f, t] of text) {
+    const own = isResource(f); let triple = null;
+    for (const l of t.split('\n')) { const inside = triple !== null; triple = tripleAfter(l, triple); if (inside) continue; const m = /^\s*(?:@\w+(?:\([^)]*\))?\s+)*static\s+var\s+([A-Za-z_]\w*)/.exec(l) ?? (own ? /^(?:@\w+(?:\([^)]*\))?\s+)*var\s+([A-Za-z_]\w*)/.exec(l) : null); if (m) out.push({ in: f, name: m[1], ...(/\bstatic\s+var\b/.test(l) ? {} : { resource: true }) }); }
+  }
+  return out;
+}
+/** Whether a Resource script is made in play and is in no file of the project: then it hangs on a variable, and a checkpoint has it with that variable. */
+export function madeInPlay(dir, f) {
+  const text = (x) => fs.readFileSync(path.join(dir, x), 'utf8'); const cls = /^class_name\s+(\w+)/m.exec(text(f))?.[1]; const from = new RegExp(`(?:${cls ? `\\b${cls}|` : ''}load\\("res://${f.replace(/[.]/g, '\\.')}"\\))\\.new\\(`);
+  const consts = (t) => [...t.matchAll(/^const\s+(\w+)\s*:?=\s*preload\("res:\/\/([^"]+)"\)/gm)].filter((m) => m[2] === f).map((m) => m[1]); const makes = (t) => from.test(t) || consts(t).some((c) => new RegExp(`\\b${c}\\.new\\(`).test(t));
+  return shippedGd(dir).some((x) => makes(text(x))) && !sceneFiles(dir).some((x) => text(x).includes(`"res://${f}"`));
+}
 function projectFunctions(dir) {
   const fns = [];
   for (const f of shippedGd(dir)) {

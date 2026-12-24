@@ -1709,6 +1709,98 @@ side effect **fixture** · timeout 30000 ms · runs in the daemon · session req
 
 Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
 
+## games
+
+### `game.doctor` (v1.0.0)
+
+What a game has and what it still lacks: project, export, tests, adapter, SDK, scenarios, gate, addresses and keys, registration.
+
+side effect **read** · timeout 120000 ms · idempotent
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--game` | string | yes |  |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`.
+
+```
+gstudio game.doctor --game motorio
+```
+
+### `game.init` (v1.0.0)
+
+Make a new game from the template: its folder, its Studio adapter, a scenario, a matrix and a quality gate; nothing is committed, deployed or registered.
+
+side effect **authoring** · timeout 60000 ms · revisioned · dry run
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--id` | string | yes | the folder, the address and the Studio id: small letters, digits and hyphens |
+| `--name` | string | yes | the name a player reads; it also names the folder of the player's saves, so it begins and ends with neither a blank nor a dot (the engine drops them) |
+| `--blurb` | string |  | one sentence: what the player does and what happens |
+| `--expected-revision` | string | yes | inventory_sha256 of workspace.inventory: the games as they were when this one was thought of |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`.
+
+```
+gstudio game.init --id paper-boat --name "Paper Boat" --expected-revision <sha256> --allow authoring --dry-run
+```
+
+### `game.register` (v1.0.0)
+
+Register an approved game on the repository's site: the list, the documents, the card, the redirects and its page; run it dry first for the revision.
+
+side effect **authoring** · timeout 60000 ms · revisioned · dry run
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--game` | string | yes | the folder, the address and the Studio id: small letters, digits and hyphens |
+| `--name` | string | yes | the name a player reads; it also names the folder of the player's saves, so it begins and ends with neither a blank nor a dot (the engine drops them) |
+| `--blurb` | string | yes |  |
+| `--question` | string | yes | what this game is there to find out: the first line of its page |
+| `--approved` | string | yes | where the owner approved it: the address of an issue or a comment, #<issue>, or Decision #<number>. It is written into the game's page. Studio does not approve games, and does not look whether the place says so |
+| `--expected-revision` | string | yes | revision of the dry run; any 64 zeros for the dry run itself |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`.
+
+```
+gstudio game.register --game paper-boat … --allow authoring --dry-run
+```
+
+### `game.remove` (v1.0.0)
+
+Take a throwaway game away again (its folder, its adapter, its page): moved into the Studio home, never deleted; refused for a game that a remote branch has or had, or that was deployed or registered.
+
+side effect **destructive** · timeout 60000 ms · dry run
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--game` | string | yes | the folder, the address and the Studio id: small letters, digits and hyphens |
+| `--confirm` | string | yes | the game's id again |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`.
+
+```
+gstudio game.remove --game paper-boat --confirm paper-boat --allow destructive --dry-run
+```
+
+### `game.scaffold` (v1.0.0)
+
+Begin an adapter for a game that exists already: a manifest that claims nothing yet, a script that only watches, a page of what is still to be answered; the game is not touched.
+
+side effect **authoring** · timeout 60000 ms · revisioned · dry run
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--game` | string | yes |  |
+| `--expected-revision` | string | yes | inventory_sha256 of workspace.inventory |
+
+Errors: `E_SCHEMA`, `E_PATH`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_REVISION`.
+
+```
+gstudio game.scaffold --game gunslinger --expected-revision <sha256> --allow authoring --dry-run
+```
+
 ## gateway
 
 ### `daemon.start` (v1.0.0)

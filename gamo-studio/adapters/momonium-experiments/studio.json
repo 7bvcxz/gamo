@@ -3190,7 +3190,44 @@
   "persistence": {
     "note": "nothing is kept: a reload starts over. With ?t15=1 a browser keeps the last forty records of the 15-minute test in localStorage, which the Lab never reads",
     "gameplay_saves": [],
-    "preferences": []
+    "preferences": [],
+    "outside": [
+      {
+        "in": "experiments/rock_plus/rock_plus_levels.gd",
+        "names": [
+          "_damage"
+        ],
+        "how": "cache",
+        "why": "the damage of each pick, worked out from constants up to the one that is asked for"
+      },
+      {
+        "in": "lab/art/atlas.gd",
+        "names": [
+          "_sprites",
+          "_cache"
+        ],
+        "how": "cache",
+        "why": "the atlas's rows and the pieces cut from it"
+      },
+      {
+        "in": "lab/art/glove.gd",
+        "names": [
+          "_data"
+        ],
+        "how": "cache",
+        "why": "the glove's drawing, read once from its file"
+      },
+      {
+        "in": "lab/art/momo.gd",
+        "names": [
+          "_data",
+          "_work",
+          "_work_frames"
+        ],
+        "how": "cache",
+        "why": "the Momos' drawings, read once from their files"
+      }
+    ]
   },
   "scenarios": {
     "dir": "scenarios",

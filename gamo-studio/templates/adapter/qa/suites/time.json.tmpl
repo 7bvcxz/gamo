@@ -1,0 +1,37 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "time",
+  "kind": "time",
+  "title": "Time: the same half minute at every speed",
+  "checks": [
+    {
+      "id": "equivalence",
+      "type": "timescale",
+      "title": "The matrix, headless: step, 1x, 20x and max, tick by tick",
+      "requirements": [
+        "REQ-TIME"
+      ],
+      "paths": [
+        "src/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "clock"
+      ],
+      "risk": "medium",
+      "timeout_s": 1800,
+      "with": {
+        "suite": "{{id}}-matrix",
+        "cells": [
+          "h-step",
+          "h-1x",
+          "h-20x",
+          "h-max"
+        ],
+        "faults": false
+      }
+    }
+  ]
+}

@@ -1,0 +1,71 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "unit",
+  "kind": "unit",
+  "title": "Unit: the rules without a screen, the data against its schema, the adapter against the game",
+  "checks": [
+    {
+      "id": "rules",
+      "type": "godot-script",
+      "title": "The game's own test of its rules (tests/test_rules.gd), in a private copy",
+      "requirements": [
+        "REQ-RULES",
+        "REQ-SAVE"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_rules.gd"
+      }
+    },
+    {
+      "id": "conformance",
+      "type": "command",
+      "title": "No rule reads wall time, every function is classified, every command can be called (adapter.conformance)",
+      "requirements": [
+        "REQ-TIME"
+      ],
+      "paths": [
+        "src/**",
+        "scenes/**",
+        "project.godot"
+      ],
+      "kinds": [
+        "code",
+        "clock"
+      ],
+      "risk": "medium",
+      "with": {
+        "command": "adapter.conformance",
+        "input": {
+          "project": "{{id}}"
+        },
+        "expect": {
+          "ok": true
+        }
+      }
+    },
+    {
+      "id": "data",
+      "type": "content",
+      "title": "The data passes its schema",
+      "requirements": [
+        "REQ-DATA"
+      ],
+      "always": true,
+      "with": {
+        "validate": true
+      }
+    }
+  ]
+}

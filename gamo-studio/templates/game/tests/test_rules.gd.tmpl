@@ -1,0 +1,99 @@
+extends SceneTree
+## The rules without a screen. A run: godot --headless --path . --script res://tests/test_rules.gd (exit 0, no FAIL, no SCRIPT ERROR).
+const Rules := preload("res://src/rules.gd")
+const Save := preload("res://src/save.gd")
+var failures := 0
+var save_tested := false
+
+func ok(condition: bool, what: String) -> void:
+	print("%s %s" % ["ok" if condition else "FAIL", what])
+	failures += 0 if condition else 1
+
+func fresh(luck_seed := 1) -> RefCounted:
+	var r := Rules.new()
+	r.begin(JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json")), luck_seed)
+	return r
+
+func _init() -> void:
+	var r := fresh()
+	var id := String(r.things[0]["id"])
+	var t: Dictionary = r.thing(id)
+	ok(r.act(id)["ok"] and r.points == int(t["gives"]), "a touch gives what the data says")
+	ok(r.act(id)["why"] == "resting", "a second one at once is refused, with the reason")
+	for i in int(t["rest_ticks"]) - 1:
+		r.step()
+	ok(not r.act(id)["ok"], "one tick before its rest is over it still refuses")
+	r.step()
+	ok(r.act(id)["ok"], "and at the tick it is over it answers")
+	r = fresh()
+	for n in int(t["every"]):
+		r.act(id)
+		for i in int(t["rest_ticks"]):
+			r.step()
+	ok(r.points == int(t["every"]) * int(t["gives"]) + int(t["bonus"]), "every so many touches there is more")
+	ok(r.act("no such thing")["why"] == "nothing", "what is not there is said not to be")
+	_test_save(r)
+	ok(save_tested, "the test of the save ran to its end")      # an error ends a function, not the script
+	print("rules %s" % ("OK" if failures == 0 else "FAILED %d" % failures))
+	quit(failures)
+
+## Every variable of the rules that is not saved, and why. All others have to come back.
+const NOT_SAVED := {"things": "the data", "news": "what the screen has shown already", "news_count": "the count of it"}
+
+func variables(r: RefCounted) -> Dictionary:
+	var out := {"luck": str(r.luck.state)}
+	for p in r.get_property_list():
+		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE and p["name"] != "luck" and not NOT_SAVED.has(p["name"]):
+			out[p["name"]] = var_to_str(r.get(p["name"]))
+	return out
+
+## A run that goes on from its save is the run that went on: every variable, through the player's own kind of file.
+func _test_save(r: RefCounted) -> void:
+	var id := String(r.things[0]["id"])
+	r.act(id)
+	r.luck.randi()
+	var other := fresh(2)                # another player's run: what it began with is what a variable that is not saved comes back as
+	var first := variables(other)
+	var now := variables(r)
+	for k in now:
+		ok(now[k] != first[k], "at the save %s is another than in a run that has just begun (one that is not cannot be tested here: play on until it changes)" % k)
+	const FILE := "user://test_rules_save.json"
+	ok(Save.write(r.to_save(), FILE), "the save is written")
+	var again := fresh(2)
+	again.from_save(Save.read(FILE))
+	var back := variables(again)
+	for k in now:
+		ok(back[k] == now[k], "%s comes back from the save%s" % [k, "" if back[k] == now[k] else " as %s, and was %s: %s" % [back[k], now[k], "from_save changes it" if k in Rules.SAVED else "its name is not in SAVED (rules.gd)"]])
+	for one in [r, again]:
+		for i in 200:
+			one.act(id)
+			one.step()
+	ok(variables(r) == variables(again), "two hundred ticks on, the run read back is the run that went on")
+	# whatever kind of value a rule keeps, the file gives it back to the bit
+	var kinds := [3, -7, 9007199254741015, -9223372036854775807 - 1, 0.1 + 0.2, 1.0999999999999999, 2.0, true, "ü\"", Vector2(0.1, -3.0), Vector2i(4, 5), Color(0.1, 0.2, 0.3), &"name", [1, 2.5, "x", [3]], {"a": 1, "b": {"c": 2.5}}, {7: "seven"}, PackedInt32Array([1, 2]), [1, 2] as Array[int], null]
+	Save.write({"kinds": kinds}, FILE)
+	ok(var_to_str(Save.read(FILE).get("kinds")) == var_to_str(kinds), "every kind of value comes back as it was")
+	# a save from before a variable was there, and one with nonsense in it
+	var old := fresh()
+	old.from_save({"tick": 5000, "points": "many", "touched": {id: 7, "gone from the data": 3}})
+	ok(old.tick == 5000 and old.touched[id] == 7 and not old.touched.has("gone from the data") and old.points == 0 and int(old.rested[id]) == 0, "an old save keeps what it has, and the rest begins as in a new game")
+	old = fresh()
+	old.from_save({"touched": {}, "points": 77.0})
+	ok(old.touched.get(id) == 0, "a thing that is new in the data has the row a new game gives it")
+	ok(var_to_str([old.points, old._like(777, 0.0), old._like("one", 0)]) == var_to_str([77, 777.0, 0]), "a number stays the player's when its variable changes from whole to fraction or back")
+	ok(old._like({"a": 1.5, "won": 2}, {"a": 0, "used up": 5}) == {"a": 1.5, "won": 2}, "any other table is taken as it was saved: what was won, and not what was used up")
+	for k in Rules.SAVED:
+		var table: Variant = fresh().get(k)
+		if table is Dictionary and not table.is_empty() and table.keys().all(func(x: Variant) -> bool: return not old.thing(str(x)).is_empty()):
+			ok(k in Rules.DATA_ROWS, "%s has a row for each thing of the data, and DATA_ROWS (rules.gd) says so" % k)
+	# another schema, or none: a new game, and each file is kept
+	for text in ["{\"schema\": 999, \"rules\": {\"tick\": 1}}", "{\"schema\": null, \"rules\": {}}", "{\"schema\": 1, \"ru"]:
+		var f := FileAccess.open(FILE, FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+		ok(Save.read(FILE).is_empty() and Save.read(FILE).is_empty(), "a save that is not this game's is not read: %s" % text.left(16))
+	var kept := [".kept", ".kept-2", ".kept-3"].map(func(x: String) -> String: return FileAccess.get_file_as_string(FILE + x).left(16))
+	ok(kept == ["{\"schema\": 999, ", "{\"schema\": null,", "{\"schema\": 1, \"r"] and not FileAccess.file_exists(FILE + ".kept-4"), "each of them is kept once: %s" % [kept])
+	for x in ["", ".kept", ".kept-2", ".kept-3"]:
+		Save.clear(FILE + x)
+	save_tested = true

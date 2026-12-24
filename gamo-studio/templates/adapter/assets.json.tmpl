@@ -1,0 +1,33 @@
+{
+ "_why": "What a sprite of {{name}} is (architecture/ASSETS.md). asset.validate reads `gates` for every cell and `cells.<kind>` when asked for a kind.",
+ "version": 1,
+ "density": 1,
+ "draw_scale": 1,
+ "viewport": [
+  720,
+  1280
+ ],
+ "camera": {
+  "projection": "orthographic",
+  "view": "front"
+ },
+ "light": {
+  "direction": "none (flat colours)",
+  "shadow": "none"
+ },
+ "gates": {
+  "min_margin": 0,
+  "max_fringe": 0.04
+ },
+ "cells": {
+  "spark": {
+   "size": [
+    64,
+    64
+   ],
+   "min_margin": 0,
+   "tolerance": 0,
+   "_why": "res://assets/spark.png: a strip of ten 64x64 frames, made by tools/make_spark.gd"
+  }
+ }
+}

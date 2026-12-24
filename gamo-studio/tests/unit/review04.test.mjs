@@ -44,7 +44,7 @@ test('H1/H4/L1: a manifest that breaks any rule registers nothing, is reported, 
   for (const [name, m] of Object.entries(bad)) {
     const { repo, ad } = demo(m);
     let reg; assert.doesNotThrow(() => { reg = buildRegistry({ repo, adaptersDir: ad }); }, name);
-    assert.ok(!reg.ids().some((id) => id.startsWith('game.')), `${name}: nothing registered`);
+    assert.ok(!reg.ids().some((id) => /^game\.[^.]+\./.test(id)), `${name}: nothing registered`);
     const caps = await reg.invoke('capabilities.get', {}); assert.equal(caps.ok, true, name);
     const g = caps.result.games.find((x) => x.id === 'demo'); assert.equal(g.adopted, false, name); assert.ok(g.manifest_error, name);
     assert.equal((await reg.invoke('registry.list', {})).ok, true, `${name}: the registry still answers`);

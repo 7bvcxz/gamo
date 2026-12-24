@@ -1,0 +1,117 @@
+extends RefCounted
+## The rules, with no screen in them. One call of step() is one tick (a sixtieth of a second); what a player does goes through act().
+## Everything a rule needs is a variable of this object, so a save, a test and Studio see the same game the player does.
+##
+## Rules here never ask for the time of day, a frame's length or the global random generator: count ticks, and draw luck from `luck`.
+## What there is to touch is data (data/rules.json): a new thing is a new row, not new code.
+
+const TICKS_PER_SECOND := 60
+
+var things: Array = []               # the rows of the data
+var tick := 0                        # ticks since the run began: the game's one clock
+var points := 0
+var rested: Dictionary = {}          # id -> the tick from which it answers again
+var touched: Dictionary = {}         # id -> how often it answered
+var luck := RandomNumberGenerator.new()
+var news: Array = []                 # what happened, for the screen and for Studio: {kind, tick, ...}; the last 256
+var news_count := 0
+
+func begin(data: Dictionary, luck_seed: int) -> void:
+	things = data["things"]
+	tick = 0
+	points = 0
+	rested = {}
+	touched = {}
+	news = []
+	news_count = 0
+	luck.seed = luck_seed
+	for t in things:
+		rested[t["id"]] = 0
+		touched[t["id"]] = 0
+	_tell("begun", {})
+
+func thing(id: String) -> Dictionary:
+	for t in things:
+		if String(t["id"]) == id:
+			return t
+	return {}
+
+func open(id: String) -> bool:
+	var t := thing(id)
+	return not t.is_empty() and points >= int(t["opens_at"])
+
+## What a touch of one thing does. Refused is an answer too: the screen shows it.
+func act(id: String) -> Dictionary:
+	var t := thing(id)
+	if t.is_empty():
+		return {"ok": false, "why": "nothing"}
+	if not open(id):
+		_tell("refused", {"thing": id, "why": "closed"})
+		return {"ok": false, "why": "closed"}
+	if tick < int(rested[id]):
+		_tell("refused", {"thing": id, "why": "resting"})
+		return {"ok": false, "why": "resting"}
+	rested[id] = tick + int(t["rest_ticks"])
+	touched[id] = int(touched[id]) + 1
+	var gained := int(t["gives"])
+	var more: bool = int(touched[id]) % int(t["every"]) == 0
+	if more:
+		gained += int(t["bonus"])
+	points += gained
+	_tell("touched", {"thing": id, "gained": gained, "bonus": more})
+	return {"ok": true, "gained": gained, "bonus": more}
+
+func step() -> void:
+	tick += 1
+
+func _tell(kind: String, what: Dictionary) -> void:
+	news_count += 1
+	what["kind"] = kind
+	what["tick"] = tick
+	what["seq"] = news_count
+	news.append(what)
+	if news.size() > 256:
+		news.pop_front()
+
+# ---- the save: every variable that is not data -------------------------------------------------------------------------------
+
+## The variables of a run, by name. A new variable of the rules is added here and is saved: tests/test_rules.gd names the one that is not.
+## A save from before it was there keeps what a new game gives it.
+const SAVED: Array[String] = ["tick", "points", "rested", "touched"]
+## The tables among them that have a row for each thing of the data. A thing that is new in the data gets the row a new game gives it, one that
+## is gone from it loses its row. Any other table is taken as it was saved: what play used up stays used up.
+const DATA_ROWS: Array[String] = ["rested", "touched"]
+
+func to_save() -> Dictionary:
+	var out := {"luck_seed": str(luck.seed), "luck_state": str(luck.state)}
+	for k in SAVED:
+		out[k] = get(k)
+	return out
+
+## Called on a run that has just begun. What the save does not have, or has as another kind of value, stays as it began: it is never half read.
+func from_save(s: Dictionary) -> void:
+	var begun := {}
+	for k in DATA_ROWS:
+		begun[k] = get(k)
+	for k in SAVED:
+		if s.has(k):
+			set(k, _like(s[k], get(k)))
+	for k in DATA_ROWS:
+		var table: Dictionary = get(k)
+		for id in table.keys():
+			if thing(String(id)).is_empty():
+				table.erase(id)
+		for id in begun[k]:
+			table[id] = _like(table.get(id), begun[k][id])
+	if s.get("luck_seed") is String and s.get("luck_state") is String:
+		luck.seed = String(s["luck_seed"]).to_int()
+		luck.state = String(s["luck_state"]).to_int()
+
+## The saved value where it is of the kind the game has there, else what the game began with. A number is a number: one that was whole when it was
+## saved and is a fraction in the game now (or the other way round) is still the player's.
+func _like(got: Variant, mine: Variant) -> Variant:
+	if got is int and mine is float:
+		return float(got)
+	if got is float and mine is int:
+		return int(got)
+	return got if mine == null or typeof(got) == typeof(mine) else mine

@@ -1,0 +1,22 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "functional",
+  "kind": "functional",
+  "title": "Functional: the first half minute by hand, stepped and headless",
+  "checks": [
+    {
+      "id": "first-minute",
+      "type": "scenario",
+      "title": "Touches answer, one too soon is refused, one beside does nothing",
+      "requirements": [
+        "REQ-RULES",
+        "REQ-HANDS"
+      ],
+      "always": true,
+      "with": {
+        "scenario": "first-minute"
+      }
+    }
+  ]
+}

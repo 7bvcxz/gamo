@@ -1,0 +1,51 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "performance",
+  "kind": "performance",
+  "title": "Performance: 600 ticks of the route at 1x, rendered",
+  "checks": [
+    {
+      "id": "frame-time",
+      "type": "perf",
+      "title": "Frame times, memory and nodes at 1x, then 3,000 ticks at max",
+      "requirements": [
+        "REQ-PERF"
+      ],
+      "paths": [
+        "src/**",
+        "assets/**",
+        "scenes/**"
+      ],
+      "kinds": [
+        "code",
+        "art",
+        "performance"
+      ],
+      "risk": "medium",
+      "timeout_s": 900,
+      "with": {
+        "scenario": "first-minute",
+        "ticks": 600,
+        "warmup_ticks": 60,
+        "soak_ticks": 3000,
+        "runtime": "native-rendered",
+        "viewport": "720x1280",
+        "speed": "1",
+        "budgets": {
+          "frame_ms_p95": 50,
+          "frame_ms_p99": 100,
+          "fps_p50_min": 45,
+          "cpu_cores_max": 2.5,
+          "rss_mb_max": 1024,
+          "nodes_max": 200,
+          "draw_calls_p95_max": 200,
+          "texture_mb_max": 64,
+          "startup_ms_max": 90000,
+          "soak_rss_growth_mb_max": 64,
+          "soak_node_growth_max": 20
+        }
+      }
+    }
+  ]
+}

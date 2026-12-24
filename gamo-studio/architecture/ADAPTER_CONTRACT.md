@@ -198,6 +198,18 @@ Tests **T-ISO-CROSS** (a seeded write into another game's real dir is reported),
 (a seeded write via `$HOME` lands in the private home), **T-ISO-TPL** (templates cannot be modified
 through the private home) [03, 05].
 
+**What lies outside the scene** (Step 31): a checkpoint carries the main scene. An autoload, a `static var` of a script that ships and a
+variable of a script that extends `Resource` (its `.tres` comes back as the file has it) are not in it, and a game that keeps its purse there would
+be restored without it while the checkpoint says `exact`. So each one is answered
+for in `persistence.outside`: where it is (`in`: the script, or `autoload`), its `names`, `how` (`constant`, `cache`, `picture`, `setting`,
+`scene` for a Resource that is made in play, or `carried` by the adapter) and `why`. `adapter.conformance` finds them by itself (**T-ADP-OUTSIDE**): one that nobody answers for fails, and so
+does an answer for one that is not there. `carried` has to be done: the adapter names the node, or the script and the variable (`.name` or `"name"`). `scene` has to be true: a
+script makes the thing with `.new()`, and no scene and no `.tres` has it. The rest of an answer it cannot judge: `how` is a reader's word. And it is an answer about checkpoints; whether
+the player's own save has the thing is another question, which the game's own test has to ask.
+
+`adapter.conform` also starts the game twice and gives neither session anything: the two have to be in one state (**live: two sessions that are given
+nothing are the same game**), or a recording made here cannot be played back.
+
 ## 8. Build identity (C-8)
 
 A session's identity is the tuple:

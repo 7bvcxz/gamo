@@ -1,0 +1,7 @@
+{
+  "format": "gamo-game-template",
+  "format_version": 1,
+  "version": "1.0.0",
+  "_why": "What `gstudio game.init` writes (Step 31, doc/15-new-game.md). A file named *.tmpl is written without that ending, with {{id}}, {{name}}, {{blurb}}, {{template_version}} and {{sdk_version}} filled in; any other file is copied to the byte. The ending also keeps project discovery from taking the template for a game.",
+  "changes": { "1.0.0": "the first: rules apart from the screen, one thing to touch, a save, ten frames, an adapter with a checkpoint, a scenario, a matrix and a gate" }
+}

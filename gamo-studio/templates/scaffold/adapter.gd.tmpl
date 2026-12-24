@@ -1,0 +1,47 @@
+extends RefCounted
+## GAMO Studio adapter for {{name}}, begun by `gstudio game.scaffold` from the game's own files. The game knows nothing of this file and
+## a build does not contain it. Contract: gamo-studio/architecture/ADAPTER_CONTRACT.md. What to do next, in order: SCAFFOLD.md beside it.
+##
+## So far it only watches: the scene is found, its variables are read, frames can be taken and a hand can play, at the game's own pace.
+## It claims no exact tick, no speed, no checkpoint and no command. Each of these is an answer somebody has to give after reading the game;
+## until then Studio says "unsupported", which is true.
+
+var game: Node = null
+var carry: RefCounted = null         # the SDK's helper (sdk/godot/studio/carry.gd)
+
+func capabilities() -> Dictionary:
+	return {"modes": ["realtime"], "exact_step": false, "engine_fixed_step": false, "snapshot": false, "hold_reasons": [], "projection": true, "events": false}
+
+func attach(scene: Node, ctx: Dictionary) -> void:
+	if game == scene and attached():
+		return
+	if carry == null:
+		carry = ctx["carry"].new()
+	game = scene
+
+func attached() -> bool:
+	return game != null and is_instance_valid(game) and not game.is_queued_for_deletion()
+
+## The game's own count of its ticks. Nobody has said yet which that is (SCAFFOLD.md §1): it stays 0, and every tick counts as a mismatch.
+func clock() -> int:
+	return 0
+
+## Why the game's time stands still (a menu, a panel), or nothing. SCAFFOLD.md §2.
+func hold() -> Array:
+	return []
+
+func barrier() -> String:
+	return ""
+
+## What can be asked for. `vars` is every variable of the main scene's script as it is found; give what matters a name and a type of its own.
+func project(select: String) -> Dictionary:
+	var vars := {}
+	for p in game.get_property_list():
+		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var v: Variant = game.get(p["name"])
+			vars[String(p["name"])] = v if v is bool or v is int or v is String or (v is float and is_finite(v)) else str(v).left(200)
+	var all := {"vars": vars}
+	return all if select == "" or select == "all" else carry.pick(all, select)
+
+func state_hash() -> String:
+	return JSON.stringify(project("all"), "", true, true).sha256_text()
