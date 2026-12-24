@@ -477,6 +477,16 @@
       "type": "string",
       "pattern": "^[0-9a-f]{64}$"
     },
+    "verified_adapter_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "the adapter that conformance saw live: its script, and this manifest without the verified_ fields (written by adapter.conform)"
+    },
+    "verified_sdk_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "the SDK that conformance saw live (every .gd of sdk/godot/studio, written by adapter.conform)"
+    },
     "clock_seam": {
       "type": "object",
       "additionalProperties": false,
@@ -614,6 +624,13 @@
               },
               "id_pattern": {
                 "type": "string"
+              },
+              "space": {
+                "enum": [
+                  "screen",
+                  "world"
+                ],
+                "description": "where x and y of this kind are: a point of the game's canvas (where a finger goes), or a place under its camera. Without it: screen for ui, world for the rest"
               },
               "fields": {
                 "type": "array",

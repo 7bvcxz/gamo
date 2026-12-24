@@ -354,7 +354,7 @@ export function defectUpdateProblems(defect, up, { runOf = () => null, checkExis
       if (!bad || st(bad) !== 'failed') { badOk = false; out.push({ code: 'regression_not_failing', detail: `the regression check ${rg.check} must have failed in run ${rg.failing_run ?? '(none)'}` }); }
       else if (defect.found?.build?.commit && bad.build?.commit !== defect.found.build.commit) { badOk = false; out.push({ code: 'regression_wrong_build', detail: `run ${rg.failing_run} is of ${bad.build?.commit}, not the defect's build ${defect.found.build.commit}` }); }
       if (!good || st(good) !== 'passed') out.push({ code: 'regression_not_passing', detail: `the regression check ${rg.check} must have passed in run ${rg.passing_run ?? '(none)'}` });
-      else if (good.build?.release_eligible === false) out.push({ code: 'regression_dirty', detail: `run ${rg.passing_run} ran on uncommitted code (${(good.build.dirty ?? []).slice(0, 3).join(', ')}): a fix is proven on a commit` });
+      else if ((good.build?.dirty ?? []).length) out.push({ code: 'regression_dirty', detail: `run ${rg.passing_run} ran on uncommitted code (${(good.build.dirty ?? []).slice(0, 3).join(', ')}): a fix is proven on a commit` });
       else if (bad && Date.parse(good.started) < Date.parse(bad.started)) out.push({ code: 'regression_older', detail: `the passing run ${rg.passing_run} is older than the failing one: it proves nothing about the fix` });
       else if (badOk && good.build?.commit === bad.build?.commit) out.push({ code: 'regression_same_build', detail: 'the passing run is of the same commit as the failing one: nothing was fixed between them' });
     }
@@ -374,4 +374,10 @@ export function compareReports(a, b) {
   });
   return { from: { run: a.run, commit: a.build?.commit ?? null, gate: a.gate?.status }, to: { run: b.run, commit: b.build?.commit ?? null, gate: b.gate?.status }, rows,
     regressed: rows.filter((r) => r.change === 'regressed').map((r) => r.key), fixed: rows.filter((r) => r.change === 'fixed').map((r) => r.key) };
+}
+
+/** What a test script wrote about its failure: its lines that say so, else its last ones (AUDIT L4: "exit 1, 0 script error(s):" and nothing more). */
+export function whatItSaid(text) {
+  if (text === null) return 'its log could not be read'; const l = text.split('\n').map((x) => x.replace(/\x1b\[[0-9;]*m/g, '').trim()).filter(Boolean);
+  const bad = l.filter((x) => /\bnot ok\b|\bFAIL(?:ED|URE)?\b|✗|✖|\bassert/i.test(x) && !/\b0 (?:failed|failures)\b/i.test(x)); return (bad.length ? bad.slice(0, 3) : l.slice(-2)).join(' | ').slice(0, 400);
 }

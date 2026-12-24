@@ -74,12 +74,14 @@ export function parseArgs(argv, reg) {
       const next = rest[i + 1];
       const isFlag = next === undefined || (next.startsWith('--') && (CLI_FLAGS.has(next) || props[next.slice(2).replace(/-/g, '_')] !== undefined)) || props[key]?.type === 'boolean';
       if (key in out.input) throw new UsageError(`--${key.replace(/_/g, '-')} given twice`);
+      // a switch may be written out (--overwrite true); it takes no other value (AUDIT L5)
+      if (props[key]?.type === 'boolean' && (next === 'true' || next === 'false')) { out.input[key] = rest[++i] === 'true'; continue; }
       out.input[key] = coerce(isFlag ? true : rest[++i], props[key]);
       continue;
     }
     if (id === 'batch.run' && !out.input.steps) { out.input.steps = readSteps(a); continue; }
-    if (positional.length) { const k = positional.shift(); if (k in out.input) throw new UsageError(`${k} given twice (as a flag and as a positional)`); out.input[k] = coerce(a, props[k]); continue; }
-    out.input.__unexpected_positional = a;      // let schema validation reject it with E_SCHEMA
+    if (positional.length) { const k = positional.shift(); if (k in out.input) throw new UsageError(`${k} given twice (as a flag and as a positional: "${a}")`); out.input[k] = coerce(a, props[k]); continue; }
+    throw new UsageError(`"${a}" belongs to nothing: ${id} ${def ? `takes ${def.cli?.positional?.length ? `${def.cli.positional.join(', ')} without a name, and ` : ''}the rest as --name value (gstudio help ${id})` : 'is no command of this Studio (gstudio help)'}${/^--/.test(rest[i - 1] ?? '') && props[rest[i - 1].slice(2).replace(/-/g, '_')]?.type === 'boolean' ? `; ${rest[i - 1]} is a switch and takes no value but true or false` : ''}`);
   }
   return out;
 }

@@ -7830,19 +7830,23 @@
     "entities": [
       {
         "kind": "button",
-        "id_pattern": "^button:.+$"
+        "id_pattern": "^button:.+$",
+        "space": "screen"
       },
       {
         "kind": "building",
-        "id_pattern": "^building:[0-9]+$"
+        "id_pattern": "^building:[0-9]+$",
+        "space": "screen"
       },
       {
         "kind": "momo",
-        "id_pattern": "^momo:[0-9]+$"
+        "id_pattern": "^momo:[0-9]+$",
+        "space": "screen"
       },
       {
         "kind": "tile",
-        "id_pattern": "^tile:-?[0-9]+,-?[0-9]+$"
+        "id_pattern": "^tile:-?[0-9]+,-?[0-9]+$",
+        "space": "screen"
       }
     ],
     "events": {

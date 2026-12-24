@@ -1454,7 +1454,8 @@
       },
       {
         "kind": "doll",
-        "id_pattern": "^doll:[0-9]+$"
+        "id_pattern": "^doll:[0-9]+$",
+        "space": "screen"
       }
     ],
     "events": {

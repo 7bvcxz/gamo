@@ -40,8 +40,8 @@ export function register(reg) {
     // only the run's artifacts/ folder is served; read through ONE file descriptor (no second open by
     // path), hashed in chunks, content only up to max_bytes; hard links are refused (Step 05 review)
     const dir = runDir(inp.run, ctx.home ?? studioHome());
-    const rel = String(inp.path).replace(/^\.\//, '');
-    if (!rel.startsWith('artifacts/')) throw new StudioError('E_PATH', `only files under artifacts/ are served (got ${inp.path})`, { path: inp.path });
+    const rel = path.posix.normalize(String(inp.path));   // where it leads, not how it begins: artifacts/../session.json was served (AUDIT M2)
+    if (!rel.startsWith('artifacts/') || rel.includes('\\')) throw new StudioError('E_PATH', `only files under artifacts/ are served (got ${inp.path})`, { path: inp.path });
     const { fd, size, target } = openConfined(dir, rel);
     try {
       const st = fs.fstatSync(fd);

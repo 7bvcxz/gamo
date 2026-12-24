@@ -17,7 +17,7 @@ import { snapshotPath, readDocument } from '../../core/snapshots.mjs';
 import { replayPath } from '../../core/replays.mjs';
 import { deviceKind } from '../../core/device.mjs';
 import { studioHome } from '../../workspace/home.mjs';
-import { sessionPort } from '../../core/sessionargs.mjs';
+import { sessionPort, driftSays } from '../../core/sessionargs.mjs';
 import { canonicalJSON } from '../../core/canonical.mjs';
 
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
@@ -168,7 +168,7 @@ async function runOnce(ctx, project, s, opts) {
   const p = await prepare(ctx, project, doc, opts); const sid = p.sid;
   // what produced this run (review F6): the session's build and source, the scenario's bytes, its start
   const b = ctx.sessions.build(sid); const view = ctx.sessions.get(sid);
-  const identity = { identity_sha256: b.identity_sha256, source_tree_sha256: b.build?.source_tree_sha256 ?? null, include_dirty: opts.include_dirty ?? true, sdk_version: b.build?.sdk_version ?? null, adapter_manifest_sha256: b.build?.adapter_manifest_sha256 ?? null, runtime: view.runtime };
+  const identity = { identity_sha256: b.identity_sha256, source_tree_sha256: b.build?.source_tree_sha256 ?? null, include_dirty: opts.include_dirty ?? true, sdk_version: b.build?.sdk_version ?? null, adapter_manifest_sha256: b.build?.adapter_manifest_sha256 ?? null, runtime: view.runtime, conformance: view.conformance, ...(view.drift ? { drift: view.drift } : {}) };
   let report;
   try {
     const end = await advanceToEnd(ctx, sid, doc.end, p.sess, ctx.signal);
@@ -279,7 +279,8 @@ export function register(reg) {
   }, async (inp, ctx) => {
     const s = loadScenario(ctx, inp.project, inp.id); const runs = [];
     for (let i = 0; i < (inp.repeat ?? 1); i++) runs.push(await runOnce(ctx, inp.project, s, { include_dirty: inp.include_dirty, runtime: inp.runtime, mode: inp.mode, speed: inp.speed, keep_session: inp.keep_session && i === (inp.repeat ?? 1) - 1 }));
-    return { runs, pass: runs.every((r) => r.pass), repeatable: repeatableOf(runs) };
+    const old = runs.find((r) => r.identity?.conformance === 'stale');
+    return withMeta({ runs, pass: runs.every((r) => r.pass), repeatable: repeatableOf(runs) }, old ? { warnings: [`conformance: stale — ${driftSays(old.identity.drift)} (gstudio adapter.conform)`] } : {});
   });
 
   reg.register({ ...common, id: 'scenario.report', version: '1.1.0', stateful: false, summary: 'Read the reports of a project\'s scenario runs: one by its run id, a scenario\'s newest first, or the newest of each scenario',

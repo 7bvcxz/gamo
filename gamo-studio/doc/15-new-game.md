@@ -147,7 +147,7 @@ node bin/gstudio game.remove --game paper-boat --confirm paper-boat --allow dest
 
 - 게임은 복사본이다. 템플릿이 새 버전이 되어도 이미 만든 게임은 바뀌지 않는다. 무엇이 달라졌는지는 `gamo-studio/templates/template.json`의 `changes`에 있다.
 - 어댑터는 쓸 수 있는 SDK의 범위를 적어 둔다(`sdk_range`). Studio가 그 밖으로 가면 세션은 `E_VERSION`으로 거절하고 `game.doctor`가 `sdk`를 `broken`이라고 말한다. 조용히 다르게 돌지 않는다.
-- 게임이나 어댑터가 바뀌면 `adapter.conform`을 다시 한다. 하지 않은 세션의 판정은 `NOT-MEASURED`다.
+- 게임이나 어댑터나 SDK가 바뀌면 `adapter.conform`을 다시 한다. 하지 않은 세션의 판정은 `NOT-MEASURED`이고, 무엇이 바뀌었는지는 세션의 `drift`가 말한다. 그 상태로 돌린 품질 게이트는 통과해도 릴리스에 쓸 수 없다(`release_eligible: false`).
 
 ## 8. 이미 있는 게임이라면
 

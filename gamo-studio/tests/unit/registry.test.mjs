@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Registry, DEFAULT_CEILING } from '../../src/registry/registry.mjs';
+import { Registry, DEFAULT_CEILING, REGISTRY_VERSION } from '../../src/registry/registry.mjs';
 import { buildRegistry } from '../../src/gateway/compose.mjs';
 import { parseInt64, formatInt64 } from '../../src/core/int64.mjs';
 import { exitCodeFor } from '../../src/core/errors.mjs';
@@ -82,5 +82,5 @@ test('T-REG-INT64 + contracts: every contract compiles in Ajv strict mode; int64
   assert.equal(v({ ...base, error: { code: 'E_INTERNAL', message: 'x' } }), false, 'ok:true must not carry an error');
   assert.equal(v({ ...base, ok: false }), false, 'ok:false must carry an error');
   const env = await buildRegistry().invoke('registry.list', {});
-  assert.equal(env.registry_version, '0.1.0'); assert.equal(env.env.load.length, 3);
+  assert.equal(env.registry_version, REGISTRY_VERSION); assert.equal(env.env.load.length, 3);
 });

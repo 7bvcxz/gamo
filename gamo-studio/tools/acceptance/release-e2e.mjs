@@ -75,8 +75,11 @@ try {
   save('verify-A.json', V.result ?? V.error);
   for (const f of ['browser-desktop.png', 'browser-mobile.png', 'browser-desktop-settled.png', 'browser-mobile-settled.png']) { const p = path.join(home, 'runs', A.result.build, 'artifacts', f); if (fs.existsSync(p)) fs.copyFileSync(p, path.join(out, f)); }
   // ---- the gates: passed, and still not released (the reference is never public)
-  const Q = cli('qa.run', { project: REF, checks: ['release/web-export', 'unit/content-schema', 'regression/economy'], label: 'release acceptance' });
-  check('the QA gate of that commit passed, and is release-eligible (clean)', Q.ok && Q.result.gate.status === 'passed' && Q.result.build.release_eligible === true, Q.result?.build ?? Q.error);
+  // a run of three checks passes, and decides no release: this acceptance itself took one for the gate until the final audit (H4)
+  const QP = cli('qa.run', { project: REF, checks: ['release/web-export', 'unit/content-schema', 'regression/economy'], label: 'release acceptance, three checks' }); const RP = cli('release.verify', { project: REF, build: A.result.build, qa_run: QP.result?.run });
+  check('a passed run of three checks is not the gate: release.verify names what it left out', QP.ok && !RP.ok && failedGates(RP).includes('qa-gate') && /left out [0-9]+ required checks/.test(JSON.stringify(RP.error.details.gates.find((x) => x.id === 'qa-gate'))), RP.error?.details?.gates?.find((x) => x.id === 'qa-gate') ?? RP);
+  const Q = cli('qa.run', { project: REF, label: 'release acceptance' });
+  check('the whole QA gate of that commit passed, left nothing out, and is release-eligible (clean, its adapter seen live)', Q.ok && Q.result.gate.status === 'passed' && Q.result.left_out.length === 0 && Q.result.build.release_eligible === true, Q.result ? { build: Q.result.build, left_out: Q.result.left_out } : { code: Q.error?.code, why: Q.error?.message });
   const RHA = cli('release.rehearse', { project: REF, build: A.result.build, current: B.result.build });
   const RV = cli('release.verify', { project: REF, build: A.result.build, qa_run: Q.result.run });
   check('release.verify: every gate passed (outputs, verification, pack, bridges, QA, same commit and source, version, rollback); not released only because the reference is not public', RHA.ok && RHA.result.ok && RV.ok && RV.result.gates_ok === true && RV.result.ready === false && RV.result.blocked_by?.[0] === 'public' && ['same-source', 'version', 'rollback', 'bridges'].every((id) => RV.result.gates.some((g) => g.id === id && g.ok)), RV.result ?? RV.error);

@@ -43,6 +43,10 @@ verification and a push that deploys it — while Corn's own issues #188, #192 a
 open. Who approves that push, and may it happen before those issues close? Until the owner
 answers, Studio does not push seam commits for any game; it prepares them on a branch and reports.
 
+**What was done (written at Step 32).** The question is still open. The rule above was not kept to the letter: Corn's seam (0.1.13, `6112cc23`, Step 28) and Motorio's fixes
+(1.0.46 in Step 29, 1.0.47 in Step 33) were pushed to `main` as source, with their games' own tests passed. None was deployed: `docs/` still serves Corn 0.1.12 and Motorio
+1.0.45. Whether and when they are published is the owner's.
+
 ## Findings of the Step 02 challenge → resolution
 
 | Finding | Rank | Resolution |

@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { STUDIO_ROOT } from '../../src/core/paths.mjs';
 
-const at = (...p) => path.join(STUDIO_ROOT, ...p); const ID = /T-[A-Z][A-Z0-9]*(?:-[A-Za-z0-9]+)*/g;
+const at = (...p) => path.join(STUDIO_ROOT, ...p); const ID = /(?<![A-Za-z0-9-])T-[A-Z][A-Z0-9]*(?:-[A-Za-z0-9]+)*/g;   // the border: NOT-MEASURED holds no test T-MEASURED (AUDIT M1)
 /** Every test id in the title of a test: a test that runs, not one that a comment remembers. */
 export function knownTests() {
   const ids = new Set(); const walk = (d) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { const f = path.join(d, e.name); if (e.isDirectory()) { if (e.name !== 'node_modules') walk(f); } else if (e.name.endsWith('.test.mjs')) for (const t of fs.readFileSync(f, 'utf8').matchAll(/\btest\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g)) for (const m of t[2].matchAll(ID)) ids.add(m[0].replace(/-$/, '')); } };

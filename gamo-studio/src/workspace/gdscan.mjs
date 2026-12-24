@@ -85,6 +85,12 @@ const SITE_PATTERNS = [
 const KEYWORDS = new Set(['if', 'elif', 'while', 'for', 'match', 'return', 'func', 'print', 'printerr', 'push_error', 'push_warning', 'assert', 'await', 'preload', 'load', 'str', 'int', 'float', 'bool', 'len', 'range', 'super', 'Vector2', 'Vector2i', 'Vector3', 'Rect2', 'Color', 'Callable', 'Array', 'Dictionary', 'String', 'StringName', 'NodePath', 'is_instance_valid', 'clamp', 'clampi', 'clampf', 'min', 'max', 'mini', 'maxi', 'abs', 'absi', 'sign', 'floor', 'ceil', 'round', 'snappedf', 'lerp', 'randi', 'randf', 'typeof', 'not', 'and', 'or', 'in']);
 
 /** Every function of a project, with what it calls and which handlers it wires: {file, name, start, lines, calls, handlers}. */
+/** The names a game's scripts could read from the environment: every upper-case literal of a script that asks for one (`files`: scripts beside the game, its adapter). */
+export function knobsOf(dir, files = []) {
+  const out = new Set();
+  for (const f of [...gdFiles(dir).map((x) => path.join(dir, x)), ...files]) { const t = fs.readFileSync(f, 'utf8'); if (/\b(get|has)_environment\s*\(/.test(t)) for (const m of t.matchAll(/["']([A-Z][A-Z0-9_]{1,40})["']/g)) out.add(m[1]); }
+  return out;
+}
 /** The scripts the game ships: what its export preset leaves out (tests, tools) never runs in a session or a release (Step 21). */
 export function shippedGd(dir) {
   let excluded = () => false;

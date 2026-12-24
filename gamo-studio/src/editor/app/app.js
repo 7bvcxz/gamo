@@ -5,6 +5,8 @@
 const $ = (id) => document.getElementById(id);
 // game- and log-controlled strings are text, never markup
 const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+// where an entity says it is: in its summary (Corn, Motorio, the reference) or beside its id (the rest); null when it says nothing
+const placeOf = (e) => { const x = e?.summary?.x ?? e?.x; const y = e?.summary?.y ?? e?.y; return typeof x === 'number' && typeof y === 'number' ? [Math.round(x * 10) / 10, Math.round(y * 10) / 10] : null; };
 const token = new URLSearchParams(location.hash.slice(1)).get('token') ?? sessionStorage.getItem('studio-token') ?? '';
 if (token) { sessionStorage.setItem('studio-token', token); history.replaceState(null, '', location.pathname); }
 const H = { 'Content-Type': 'application/json', 'X-Studio-Token': token };
@@ -21,7 +23,7 @@ function hint(err) {
 }
 async function api(pathname, opts = {}) {
   const r = await fetch(pathname, { ...opts, headers: { ...H, ...(opts.headers ?? {}) } });
-  if (r.headers.get('Content-Type')?.startsWith('image/')) return { ok: r.ok, blob: await r.blob(), tick: r.headers.get('X-Studio-Tick'), cli: decodeURIComponent(r.headers.get('X-Studio-CLI') ?? '') };
+  if (r.headers.get('Content-Type')?.startsWith('image/')) return { ok: r.ok, blob: await r.blob(), tick: r.headers.get('X-Studio-Tick'), to_image: JSON.parse(r.headers.get('X-Studio-To-Image') ?? 'null'), cli: decodeURIComponent(r.headers.get('X-Studio-CLI') ?? '') };
   return r.json();
 }
 /** Disable each command button the editor does not allow, saying why. */
@@ -113,7 +115,7 @@ $('setspeed').onclick = need(() => run('time.set', { ...S(), speed: $('speed').v
 $('capture').onclick = async () => { if (!state.session) { say('select a session first', true); return; } await frame(true); };
 $('refresh').onclick = async () => { if (!state.session) { say('select a session first', true); return; } await refresh(true); };
 $('filter').oninput = () => refresh();
-$('entities').onclick = need(async () => { const env = await run('entity.list', { ...S(), limit: 200 }); if (env.ok) $('entity-list').innerHTML = (env.result.items ?? []).map((i) => `<li><span>${escHtml(i.id)}</span><span class="dim">${escHtml(i.kind)} ${escHtml(i.summary?.x ?? '')},${escHtml(i.summary?.y ?? '')}</span></li>`).join(''); });
+$('entities').onclick = need(async () => { const env = await run('entity.list', { ...S(), limit: 200 }); if (env.ok) $('entity-list').innerHTML = (env.result.items ?? []).map((i) => `<li><span>${escHtml(i.id)}</span><span class="dim">${escHtml(i.kind)} ${escHtml(placeOf(i)?.join(',') ?? '')}</span></li>`).join(''); });
 // live: capture.frame and state.get once a second, one after the other (never overlapping), each logged like any call;
 // it stops by itself after five minutes (300 frames in the run, about 900 log lines) — a long watch is a capture.video
 const LIVE_MS = 1000; const LIVE_LIMIT_MS = 5 * 60 * 1000;

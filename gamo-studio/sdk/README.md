@@ -15,8 +15,8 @@ lists what the game's files say and the six questions a reader of the game has t
   `godot --path <copy> [--fixed-fps R] --script <abs>/runner.gd`. The runner instances the game's main
   scene, connects out to the gateway on loopback with a session token, and loads the adapter from
   `GAMO_STUDIO_ADAPTER` (an absolute path outside the game).
-- **Web**: Studio builds a *QA* export from the session copy with exactly two additions —
-  `res://studio/runner.gd` + `res://studio/adapter.gd`, and `run/main_loop_type="GamoStudioRunner"`
+- **Web**: Studio builds a *QA* export from the session copy with two kinds of additions —
+  `res://studio/` (`runner.gd`, `carry.gd` and the game's `adapter.gd`), and `run/main_loop_type="GamoStudioRunner"`
   in the copy's `project.godot`. The engine adds the main scene; the runner adopts it. Messages use a
   `JavaScriptBridge` callback that only enqueues; requests run in the runner's own callbacks.
 - **Release builds never contain Studio.** The game's own export command (`./deploy-web.sh <game>`)
@@ -30,8 +30,9 @@ A game's adapter manifest (`gamo-studio/adapters/<game>/studio.json`, contract
 `architecture/contracts/studio-manifest.schema.json`) declares `sdk_range` (e.g. `^0.2.0`).
 `session.start` refuses an adapter whose range excludes the runner's `SDK_VERSION` (`E_VERSION`),
 and the gateway refuses a runner outside its own protocol range at the handshake. The manifest also
-records `verified_source_tree_sha256`: sessions on any other source tree carry `conformance: stale`
-and `session.verdict` answers `NOT-MEASURED` until `gstudio adapter.conform` passes again.
+records what conformance saw live: the game's source tree, the adapter and this SDK (`verified_*_sha256`). A session on another of any of them
+carries `conformance: stale` and says which (`drift`), and `session.verdict` answers `NOT-MEASURED` until `gstudio adapter.conform` passes
+again. So a change here makes every adapter stale: run it for each, after their tests.
 
 **A game outside this repository** keeps its release build free of Studio exactly as here: it does
 not add the runner to its project. To run under Studio it needs (1) an adapter folder with
@@ -121,13 +122,10 @@ guards `Engine.time_scale` and the physics rate (`E_CLOCK_GUARD`). The reference
 
 ## What is not there yet (capability gaps, stated)
 
-- **Adapter-stepped exact mode** (games whose time is a counter Studio steps through a seam, e.g.
-  Quadrillion Corn) is specified (CLOCK_CONTRACT §1, §4–§5) and exercised with the first adopted
-  game (Steps 27–28); the reference uses engine physics, which only engine-fixed-step can step.
+- **Adapter-stepped exact mode** (games whose time is a counter Studio steps through a seam) is specified (CLOCK_CONTRACT §1, §4–§5) and
+  no game uses it: Corn, for which it was written, is stepped by the engine's own fixed step through its seam (Step 28).
 - **Web speed** is bound by the browser's frame pacing (`requestAnimationFrame`): engine-fixed-step
   on the Web measured 0.65–0.75× at "1×" on this host and cannot reach 10×/20×. Effective speed is
   always reported; accelerated QA runs natively.
-- **Presentation binding** (AnimationPlayer/tween time under acceleration) is Step 10; snapshots are
-  Step 12; replay is Step 13.
 - The reference declares no game action commands, so T-ADP-ACTION-UI has nothing to compare on it;
   it applies to each adopted game.

@@ -18,7 +18,7 @@ import { REPO_ROOT, STUDIO_ROOT } from '../../core/paths.mjs';
 import { discover } from '../../workspace/discover.mjs';
 import { adapterPaths } from '../../workspace/conformance.mjs';
 import { studioHome } from '../../workspace/home.mjs';
-import { sessionPort } from '../../core/sessionargs.mjs';
+import { sessionPort, driftSays } from '../../core/sessionargs.mjs';
 import { takeArgs } from '../../core/snapshots.mjs';
 import { scenarioProblems, batchInputs } from '../../core/scenarios.mjs';
 import { suiteProblems, dimensionPaths, exercised, droppedTicks, releaseVerdicts, hostContext, procStats, processTree, compareCell, cellSession, identityProblems, matrixVerdict, undeclaredKeys, speedProblems } from '../../core/timescale.mjs';
@@ -289,7 +289,7 @@ function identityOf(port, sid) {
   const b = port.build(sid) ?? {}; const id = port.identity(sid) ?? {}; const ah = port.adapterHashes?.(sid) ?? {};
   return { session: sid, runtime: b.runtime ?? null, identity_sha256: b.identity_sha256 ?? null, source_tree_sha256: b.build?.source_tree_sha256 ?? null, sdk_sha256: id.sdk?.sha256 ?? null,
     adapter_manifest_sha256: ah.manifest_sha256 ?? null, adapter_script_sha256: ah.script_sha256 ?? null, engine_version: id.engine?.version ?? null, engine_binary_sha256: id.engine?.binary_sha256 ?? null,
-    source_commit: id.source?.commit ?? null };
+    source_commit: id.source?.commit ?? null, conformance: port.get(sid)?.conformance ?? null, ...(port.get(sid)?.drift ? { drift: port.get(sid).drift } : {}) };
 }
 async function pages(port, sid, what) {
   const items = []; let since = 0;
@@ -413,8 +413,8 @@ export function register(reg) {
     // decides nothing for a release: its claims are reported, not eligible
     const dirt = checkoutDirty(ctx, inp.project);
     const identity = { commit: baseId.source_commit, dirty: dirt.dirty, dirty_paths: dirt.paths, dirty_checked: dirt.checked ?? [], source_tree_sha256: baseId.source_tree_sha256, sdk_sha256: baseId.sdk_sha256, adapter_manifest_sha256: baseId.adapter_manifest_sha256,
-      adapter_script_sha256: baseId.adapter_script_sha256, engine_version: baseId.engine_version, engine_binary_sha256: baseId.engine_binary_sha256, include_dirty: inp.include_dirty ?? true };
-    const releaseEligible = pass && identity.dirty === false;
+      adapter_script_sha256: baseId.adapter_script_sha256, engine_version: baseId.engine_version, engine_binary_sha256: baseId.engine_binary_sha256, include_dirty: inp.include_dirty ?? true, conformance: baseId.conformance, ...(baseId.drift ? { drift: baseId.drift } : {}) };
+    const releaseEligible = pass && identity.dirty === false && identity.conformance === 'verified';   // and an adapter that nobody saw live on this game decides none (AUDIT H3)
     const report = { format: 'gamo-timescale-report', format_version: 1, run, suite: suite.id, project: inp.project, title: suite.title, started_at: new Date(t0).toISOString(), finished_at: new Date().toISOString(),
       suite_sha256: crypto.createHash('sha256').update(fs.readFileSync(s.file)).digest('hex'), route: { scenario: route.doc.id, sha256: route.sha256, ticks: route.end, game_seconds: route.end / (base.rate ?? 60) },
       host: { before: hostBefore, after: hostContext() }, pass, why: verdict.why, identity, release_eligible: releaseEligible,
@@ -422,7 +422,7 @@ export function register(reg) {
       exercised: ex, cells: results, faults: faultResults, release, wall_ms: Date.now() - t0,
       cells_skipped: suite.cells.filter((c) => !cells.includes(c)).map((c) => c.id), faults_skipped: inp.faults === false ? suite.faults.map((f) => f.id) : [] };
     const file = path.join(dir, `${run}.json`); fs.writeFileSync(file, JSON.stringify(report, null, 2));
-    return withMeta({ run, pass, why: verdict.why, identity, release_eligible: releaseEligible, report: path.relative(home, file), baseline: report.baseline, cells: results.map(brief), faults: faultResults, release, exercised: ex, host: report.host, wall_ms: report.wall_ms }, {});
+    return withMeta({ run, pass, why: verdict.why, identity, release_eligible: releaseEligible, report: path.relative(home, file), baseline: report.baseline, cells: results.map(brief), faults: faultResults, release, exercised: ex, host: report.host, wall_ms: report.wall_ms }, identity.conformance === 'stale' ? { warnings: [`conformance: stale — ${driftSays(identity.drift)}: the cells are compared, and the matrix decides no release (gstudio adapter.conform)`] } : {});
   });
 
   reg.register({ ...common, id: 'timescale.report', version: '1.0.0', stateful: false, summary: 'A past time-equivalence report: one by its run id, or a suite\'s newest',

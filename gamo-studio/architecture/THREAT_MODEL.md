@@ -43,6 +43,8 @@ as part of this threat model. Where a row there names a gap in a row here, the r
 | T-21 | **Path TOCTOU** — a path checked by the allowlist is swapped for a symlink before it is opened | open with no-follow and compare device/inode of the opened file with the checked one | T-SEC-PATH (race case) | 05 | H |
 | T-22 | **Adapter reaches private game internals that change** | adapters call only seam symbols listed in the manifest; conformance lists the symbols actually called; drift policy (ADAPTER_CONTRACT §6) | T-ADP-SYMBOLS, T-ADP-DRIFT | 07 | M |
 | T-23 | **Export cost per session** — a QA export per session (Web) exhausts time or disk | QA builds cached by build identity; budget per run | T-WEB-CACHE | 07b | L |
+| T-24 | **A caller's own environment** — a fixture session's knobs name another home, another program or a library (final audit H1: the reference ran on the real user folder, and a stranger's `godot` in the engine's place) | names of the system, the engine and Studio are refused, and every name that neither the game nor its adapter reads; the private homes and the path come last in the child's environment | T-KNOB-RESERVED, T-KNOB-SESSION | 32 | H |
+| T-25 | **A call without its record** — a privileged call goes on when its grant cannot be written | recorded first at all three doors, or refused | T-MCP-GRANT | 32 | M |
 
 Row T-08 (high-speed physics) is superseded by CLOCK_CONTRACT §6: Godot physics is stepped only in
 engine-fixed-step mode, never by an adapter; its test is T-PHY-STEP. Row T-04 (stale build) is

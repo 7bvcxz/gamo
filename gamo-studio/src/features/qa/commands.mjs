@@ -19,15 +19,16 @@ import { StudioError } from '../../core/errors.mjs';
 import { openConfined } from '../../core/confined.mjs';
 import { REPO_ROOT, STUDIO_ROOT } from '../../core/paths.mjs';
 import { discover } from '../../workspace/discover.mjs';
-import { adapterPaths } from '../../workspace/conformance.mjs';
+import { withMeta } from '../../registry/registry.mjs';
+import { adapterPaths, conformanceNow } from '../../workspace/conformance.mjs';
 import { studioHome, createRun } from '../../workspace/home.mjs';
 import { makeSessionCopy } from '../../workspace/sessioncopy.mjs';
-import { sessionPort } from '../../core/sessionargs.mjs';
+import { sessionPort, driftSays } from '../../core/sessionargs.mjs';
 import { canonicalJSON } from '../../core/canonical.mjs';
 import { procStats, processTree } from '../../core/timescale.mjs';
 import { scenarioProblems, sessionOf } from '../../core/scenarios.mjs';
 import { suiteProblems, requirementsProblems, quarantineProblems, quarantineState, coverage, selectChecks, gateOf, statusOfError, perfSummary, perfVerdict, perfCompare,
-  hostFingerprint, sameHost, rssNowMb, readWav, audioAnalyze, contentInvariants, defectUpdateProblems, compareReports, STATUSES, SUITE_KINDS, SEVERITIES, QUARANTINE_MAX_DAYS } from '../../core/qa.mjs';
+  hostFingerprint, sameHost, rssNowMb, readWav, audioAnalyze, contentInvariants, defectUpdateProblems, compareReports, STATUSES, SUITE_KINDS, SEVERITIES, QUARANTINE_MAX_DAYS, whatItSaid } from '../../core/qa.mjs';
 
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
 const SCRIPT_ERROR_GRACE_MS = 5000;   // what a test that has met a script error may still print before it is ended
@@ -320,7 +321,7 @@ const EXEC = {
     const cut = died.signal.aborted || signal?.aborted || r.timed_out;
     if (cut && r.script_errors > 0) return { status: 'failed', reason: `it did not end itself: ${r.script_errors} script error(s): ${r.first_error ?? ''}`, evidence: { script: c.with.script, exit_code: null, script_errors: r.script_errors, engine_errors: r.engine_errors, leaks: r.leaks, wall_ms: r.wall_ms, studio_run: run.id, expected: 'the script ends itself with exit 0, no script or engine error, no leak', actual: r.first_error }, artifacts: [keep(runDir, r.log, `${c.id}/script.log`, 'log')] };
     if (cut) return { status: 'blocked', reason: 'the script ran past its timeout: a timeout is blocked, not a verdict (QA_GATES.md §4)', artifacts: [keep(runDir, r.log, `${c.id}/script.log`, 'log')] };
-    return { status: r.ok ? 'passed' : 'failed', reason: r.ok ? null : `exit ${r.exit_code}${r.timed_out ? ' (timed out)' : ''}, ${r.script_errors} script error(s): ${r.first_error ?? ''}`.trim(),
+    return { status: r.ok ? 'passed' : 'failed', reason: r.ok ? null : `exit ${r.exit_code}${r.timed_out ? ' (timed out)' : ''}, ${r.script_errors} script error(s): ${r.first_error ?? whatItSaid(readOr(r.log))}`.trim(),
       evidence: { script: c.with.script, exit_code: r.exit_code, script_errors: r.script_errors, engine_errors: r.engine_errors, leaks: r.leaks, wall_ms: r.wall_ms, studio_run: run.id, expected: 'the script ends itself with exit 0, no script or engine error, no leak', actual: r.first_error },
       artifacts: [keep(runDir, r.log, `${c.id}/script.log`, 'log')] };
   },
@@ -353,11 +354,18 @@ const EXEC = {
   },
 };
 
-function gitBuild(repo, gamePath) {
+const readOr = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { return null; } };
+/**
+ * What a gate run stands on: the commit, what in it is not committed (the game, Studio, and the adapter's folder, where the gate itself lies: suites,
+ * requirements, budgets, quarantine. AUDIT H5: a gate weakened on disk was the clean gate of its commit), and whether the adapter was seen live on this game (H3).
+ */
+function gitBuild(repo, project) {
   const git = (args) => spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8' });
   const commit = git(['rev-parse', 'HEAD']).stdout.trim() || null;
-  const dirty = git(['status', '--porcelain', '--', gamePath, 'gamo-studio/sdk', 'gamo-studio/src', 'gamo-studio/reference/adapter']).stdout.split('\n').filter(Boolean).map((l) => l.slice(3));
-  return { commit, dirty, release_eligible: dirty.length === 0 };
+  const dirty = git(['status', '--porcelain', '--', project.path, path.relative(repo, adapterPaths(project, repo).dir), 'gamo-studio/sdk', 'gamo-studio/src', 'gamo-studio/bin']).stdout.split('\n').filter(Boolean).map((l) => l.slice(3));
+  const conformance = conformanceNow(project, repo);
+  const why = [...(dirty.length ? [`not committed: ${dirty.slice(0, 3).join(', ')}${dirty.length > 3 ? ` and ${dirty.length - 3} more` : ''}`] : []), ...(conformance.state === 'verified' ? [] : [conformance.state === 'none' ? 'no adapter' : `conformance: stale — ${driftSays(conformance.drift)} (gstudio adapter.conform)`])];
+  return { commit, dirty, conformance, release_eligible: why.length === 0, ...(why.length ? { not_eligible: why } : {}) };
 }
 async function pool(items, n, fn) { const out = new Array(items.length); let i = 0; const worker = async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k]); } }; await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker)); return out; }
 const runsDir = (ctx, project) => path.join(qaHome(ctx, project), 'runs');
@@ -397,7 +405,7 @@ async function runGate(ctx, inp) {
     sel = sel.map((s) => (failed.has(s.key) ? { ...s, selected: true, why: `rerun of ${inp.rerun_of}: it was ${first.results.find((r) => r.key === s.key).status} there` } : { ...s, selected: false, why: `rerun of ${inp.rerun_of}: it did not fail there` }));
   }
   const run = `qa-${stamp()}`; const runDir = path.join(runsDir(ctx, inp.project), run); fs.mkdirSync(path.join(runDir, 'artifacts'), { recursive: true });
-  const build = gitBuild(g.repo, g.p.path); const t0 = Date.now(); const loadStart = os.loadavg();
+  const build = gitBuild(g.repo, g.p); const t0 = Date.now(); const loadStart = os.loadavg();
   const now = new Date(); const parallel = Math.min(3, Math.max(1, inp.parallel ?? 1));
   // measuring checks (perf, audio) run alone, after the others: a measurement beside another session measures both (review F7)
   const MEASURING = new Set(['perf', 'audio']);
@@ -421,9 +429,11 @@ async function runGate(ctx, inp) {
     const rs = results.filter((r) => r.requirements.includes(rq.id) && r.selected); const worst = rs.reduce((w, r) => (['failed', 'blocked', 'unsupported', 'not-run', 'passed'].indexOf(r.status) < ['failed', 'blocked', 'unsupported', 'not-run', 'passed'].indexOf(w) ? r.status : w), rs.length ? 'passed' : 'not-run');
     return { id: rq.id, status: rs.length ? worst : 'not-run', checks: rs.map((r) => r.key), covered: rq.checks.length > 0 };
   });
+  // what the gate requires and this run did not run, over every suite of the gate: a release needs none (AUDIT H4: a run of one check was "every check it selected")
+  const ran = new Set(results.filter((r) => r.selected).map((r) => r.key)); const leftOut = g.suites.flatMap((s) => (s.doc?.checks ?? []).filter((c) => c.required !== false).map((c) => `${s.id}/${c.id}`)).filter((k) => !ran.has(k));
   const report = { format: 'gamo-qa-report', format_version: 1, run, project: inp.project, label: inp.label ?? null, rerun_of: inp.rerun_of ?? null, started: new Date(t0).toISOString(), wall_ms: Date.now() - t0, build,
     change: inp.change ?? null, parallel, host: { ...hostFingerprint(), load_start: loadStart.map((x) => Math.round(x * 100) / 100), load_end: os.loadavg().map((x) => Math.round(x * 100) / 100), mem_available_mb: Math.round(os.freemem() / 1048576) },
-    gate, results, requirements: req, suites: g.suites.map((s) => ({ id: s.id, file: s.file, source: s.source, sha256: s.sha256 })), quarantine_entries: g.quarantine?.entries?.length ?? 0 };
+    gate, left_out: leftOut, uncovered: req.filter((x) => !x.covered).map((x) => x.id), results, requirements: req, suites: g.suites.map((s) => ({ id: s.id, file: s.file, source: s.source, sha256: s.sha256 })), quarantine_entries: g.quarantine?.entries?.length ?? 0 };
   sealReport(ctx, inp.project, runDir, report);
   return { report, runDir };
 }
@@ -431,7 +441,7 @@ async function runGate(ctx, inp) {
 export function register(reg) {
   const common = { capability: 'qa', session: 'none', errors: ['E_SCHEMA', 'E_PATH', 'E_UNSUPPORTED', 'E_CHECK_FAILED'] };
   const REPORT = { type: 'object', required: ['run', 'gate', 'results'], properties: { run: { type: 'string' }, project: { type: 'string' }, gate: { type: 'object' }, results: { type: 'array', items: { type: 'object' } }, requirements: { type: 'array', items: { type: 'object' } },
-    build: { type: 'object' }, host: { type: 'object' }, wall_ms: { type: 'number', 'x-unit': 'ms' }, rerun_of: { type: ['string', 'null'] }, change: { type: ['object', 'null'] }, parallel: { type: 'integer', 'x-unit': 'checks' }, report_path: { type: 'string' } } };
+    build: { type: 'object' }, host: { type: 'object' }, wall_ms: { type: 'number', 'x-unit': 'ms' }, left_out: { type: 'array', items: { type: 'string' }, description: 'required checks of the gate that this run did not run: release.verify refuses a run with any' }, uncovered: { type: 'array', items: { type: 'string' }, description: 'requirements of the gate that no check covers: a passed gate says nothing of them' }, rerun_of: { type: ['string', 'null'] }, change: { type: ['object', 'null'] }, parallel: { type: 'integer', 'x-unit': 'checks' }, report_path: { type: 'string' } } };
   const CHANGE = obj({ paths: { type: 'array', maxItems: 500, items: { type: 'string', minLength: 1, maxLength: 300 } }, kinds: KINDS, risk: { enum: ['low', 'medium', 'high'] } });
 
   reg.register({ ...common, id: 'qa.discover', version: '1.0.0', stateful: false, summary: 'A game\'s quality gate as declared: its suites and checks, its requirements and which checks cover each, its quarantine, and every problem found',
@@ -456,7 +466,9 @@ export function register(reg) {
     const { report, runDir } = await runGate(ctx, inp);
     const out = { ...report, report_path: path.relative(homeOf(ctx), path.join(runDir, 'report.json')).split(path.sep).join('/') };
     if (report.gate.status !== 'passed') throw new StudioError(report.gate.error_code, `the gate is ${report.gate.status}: ${report.gate.why.slice(0, 3).join('; ')}`, out);
-    return out;
+    const stale = report.build.conformance.state === 'stale' ? [report.build.not_eligible.at(-1)] : [];
+    const say = [...stale, ...(report.uncovered.length ? [`no check covers ${report.uncovered.join(', ')}: the gate says nothing of ${report.uncovered.length > 1 ? 'them' : 'it'}`] : [])];
+    return withMeta(out, say.length ? { warnings: say } : {});
   });
 
   reg.register({ ...common, id: 'qa.report', version: '1.0.0', stateful: false, summary: 'A recorded gate run\'s report; with verify, every artifact is hashed again and a missing or changed one is named',

@@ -8,7 +8,7 @@ import path from 'node:path';
 import { StudioError } from '../../core/errors.mjs';
 import { REPO_ROOT, STUDIO_ROOT } from '../../core/paths.mjs';
 import { discover } from '../../workspace/discover.mjs';
-import { adapterPaths, staticConformance, gameCommitAt } from '../../workspace/conformance.mjs';
+import { adapterPaths, staticConformance, gameCommitAt, adapterFingerprint, sdkFingerprint } from '../../workspace/conformance.mjs';
 import { readManifest, commandDefs, registrationProblem } from '../../registry/manifests.mjs';
 
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
@@ -40,6 +40,7 @@ export function register(reg) {
     const repo = ctx.repo ?? REPO_ROOT; const project = findProject(inp.project, repo); const report = conformanceOf(project, repo);
     if (report.manifest_sha256 !== inp.expected_revision) throw new StudioError('E_REVISION', `the manifest is at ${report.manifest_sha256}, not ${inp.expected_revision}`, { revision: report.manifest_sha256 });
     if (!report.ok) throw new StudioError('E_CHECK_FAILED', 'static conformance failed', report);
+    const seen = () => { const a = adapterPaths(project, repo); return { adapter: adapterFingerprint(a.script, JSON.parse(fs.readFileSync(a.manifest, 'utf8'))), sdk: sdkFingerprint().sha256 }; }; const before = seen();
     // live: attach clean, 300 ticks with the game clock equal to the scheduler (step), a 20x burst, a hold
     // the live check runs even in a dry run: it changes no file
     const call = async (id, input) => { const e = await ctx.invoke(id, input, { ceiling: ctx.ceiling, dryRun: false }); if (!e.ok) throw new StudioError('E_CHECK_FAILED', `${id} failed during conformance: ${e.error.code} ${e.error.message}`, { report, failed: id }); return e.result; };
@@ -72,7 +73,9 @@ export function register(reg) {
       const a = adapterPaths(project, repo); const text = fs.readFileSync(a.manifest, 'utf8');
       const now = crypto.createHash('sha256').update(text).digest('hex');
       if (now !== inp.expected_revision) throw new StudioError('E_REVISION', `the manifest changed during conformance (now ${now})`, { revision: now });
+      const last = seen(); if (last.adapter !== before.adapter || last.sdk !== before.sdk) throw new StudioError('E_REVISION', `the ${last.sdk !== before.sdk ? 'SDK' : 'adapter'} changed during conformance: what was seen live is not what is there now`, last);
       const m = JSON.parse(text); m.verified_source_tree_sha256 = s.source_tree_sha256; m.verified_game_commit = gameCommitAt(repo, s.source.slice(0, 40), project.path);
+      m.verified_adapter_sha256 = before.adapter; m.verified_sdk_sha256 = before.sdk;
       const tmp = `${a.manifest}.tmp-${process.pid}`; fs.writeFileSync(tmp, JSON.stringify(m, null, 2) + '\n'); fs.renameSync(tmp, a.manifest); report.recorded = true;
     }
     return report;

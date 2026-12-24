@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { Gateway } from './gateway.mjs';
 import { buildRegistry } from './compose.mjs';
-import { studioHome } from '../workspace/home.mjs';
+import { studioHome, ownHome } from '../workspace/home.mjs';
 import { processStart } from '../workspace/lease.mjs';
 import { DEFAULT_CEILING, SIDE_EFFECTS } from '../registry/registry.mjs';
 import { jsonDeeperThan, MAX_JSON_DEPTH } from '../core/wirejson.mjs';
@@ -39,7 +39,7 @@ export function daemonInfo(home = studioHome()) {
 }
 
 export async function runDaemon({ home = studioHome() } = {}) {
-  fs.mkdirSync(home, { recursive: true, mode: 0o700 });
+  ownHome(home);
   if (daemonInfo(home)) throw new Error(`a gateway daemon is already running (${pidPath(home)})`);
   const sock = socketPath(home);
   try { fs.unlinkSync(sock); } catch {}
@@ -59,8 +59,9 @@ export async function runDaemon({ home = studioHome() } = {}) {
     const beat = setInterval(() => { if (pending > 0 && !c.destroyed) c.write(JSON.stringify({ jsonrpc: '2.0', method: 'alive', params: { pending } }) + '\n'); }, 5000);
     c.on('close', () => { clearInterval(beat); if (front) fronts--; });
     const send = (m) => { if (!c.destroyed) c.write(JSON.stringify(m) + '\n'); };
+    c.setEncoding('utf8');   // text by whole characters: one that lies across two chunks became U+FFFD, without a word (AUDIT M3)
     c.on('data', async (d) => {
-      buf += d.toString('utf8'); bytes += d.length;
+      buf += d; bytes += Buffer.byteLength(d);
       if (bytes > MAX_BUF && buf.indexOf('\n') < 0) { send({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'request too large' } }); buf = ''; bytes = 0; c.end(); return; }
       let i;
       while ((i = buf.indexOf('\n')) >= 0) {
@@ -132,9 +133,10 @@ export function callDaemon(method, params = {}, { home = studioHome(), onProgres
     // the daemon sends a heartbeat every 5 s while it works: silence means it is stopped or gone (L-05-7)
     let quiet = setTimeout(() => { c.destroy(); no(new Error(`the daemon sent nothing for ${silenceMs} ms (stopped or not responding)`)); }, silenceMs);
     const alive = () => { clearTimeout(quiet); quiet = setTimeout(() => { c.destroy(); no(new Error(`the daemon sent nothing for ${silenceMs} ms (stopped or not responding)`)); }, silenceMs); };
+    c.setEncoding('utf8');
     c.on('connect', () => c.write(line));
     c.on('data', (d) => {
-      alive(); buf += d.toString('utf8'); let i;
+      alive(); buf += d; let i;
       while ((i = buf.indexOf('\n')) >= 0) {
         let m; try { m = JSON.parse(buf.slice(0, i)); } catch { clearTimeout(t); clearTimeout(quiet); c.destroy(); no(new Error(`the daemon sent a line that is not JSON while answering ${method}`)); return; }
         buf = buf.slice(i + 1);

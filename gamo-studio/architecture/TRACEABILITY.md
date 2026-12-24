@@ -4,16 +4,16 @@
 The owner's requirements, the contract of every step (#196) and every clause of every step's acceptance, shortened from the issue's words. **Tests** are ids in `tests/` (what each fails on is in `TESTS.md`),
 **runs** are tools in `tools/acceptance/`. A citation says where the proof is, not that it passed today: the audit's runs say that (`FINAL_AUDIT.md`).
 
-115 clauses, 6 of them open or partly open.
+115 clauses, 8 of them open or partly open.
 
 ## The owner's requirements
 
 | Asked | Tests | Runs and documents | Open |
 |---|---|---|---|
-| U-01 every feature, operation and detailed setting is reached by a command | T-REG-COV, T-REG-SCHEMA, T-CLI-DOCS, T-EDITOR-MODULES-COMMANDS, T-ADP-COMMANDS | `corn-pilot-e2e.mjs`, `motorio-29.mjs`, `adopt-30.mjs` |  |
+| U-01 every feature, operation and detailed setting is reached by a command | T-REG-COV, T-REG-SCHEMA, T-CLI-DOCS, T-EDITOR-MODULES-COMMANDS, T-ADP-COMMANDS | `corn-pilot-e2e.mjs`, `motorio-29.mjs`, `adopt-30.mjs` | every operation of Studio is a command; not every number of every game: Corn and the reference have data commands (content.*), the other seven games keep theirs in files or code, and six have no settings command beyond a press or a toggle (ADOPTION.md, issue in the backlog of FINAL_AUDIT.md) |
 | U-02 commands have discoverable schemas, structured results, artifacts that can be fetched | T-REG-SCHEMA, T-CLI-DOCS, T-QA-ARTIFACT, T-EVD-CLI-WEB | `mcp-e2e.mjs` |  |
 | U-03 the CLI, the editor and MCP are one command architecture | T-PARITY-CLI, T-PARITY-CLI-EDITOR, T-MCP-TOOLS, T-EDITOR-POLICY, T-MCP-POLICY | `editor-e2e.mjs`, `mcp-e2e.mjs` |  |
-| U-04 time-dependent systems run at 10x and 20x | T-CLK-RATE, T-SCHED-30HZ-20X, T-TS-MATRIX, T-ADOPT | `corn-speed-28.mjs`, `motorio-29.mjs`, `adopt-30.mjs` | what a game's own frame costs bounds it: Popcorn & Glory reaches 4x, Momonium about 12x, a 43-machine factory of Motorio 17x; rendered and Web speeds are not promised (ADOPTION.md, PILOT_*.md) |
+| U-04 time-dependent systems run at 10x and 20x | T-CLK-RATE, T-SCHED-30HZ-20X, T-TS-MATRIX, T-ADOPT | `corn-speed-28.mjs`, `motorio-29.mjs`, `adopt-30.mjs` | what a game's own frame costs bounds it: Popcorn & Glory keeps 2x, Momonium about 12x, a 43-machine factory of Motorio 17x; rendered and Web speeds are not promised (ADOPTION.md, PILOT_*.md) |
 | U-05 accelerated QA loses no tick and goes round no rule | T-CLK-NODROP, T-SCHED-OVERLOAD, T-LOOP-EQUIV, T-TS-MATRIX, T-ADP-CENSUS | `corn-clock-28.mjs`, `motorio-29.mjs`, `adopt-30.mjs` |  |
 | U-06 input replays exactly | T-RPL-EQUAL, T-RPL-DIVERGE, T-RPL-INPUT-EQUIV, T-NO-CHECKPOINT | `corn-clock-28.mjs`, `motorio-29.mjs` |  |
 | U-07 snapshots | T-SNAP-EXACT, T-SNAP-ROLLBACK, T-SNAP-REFUSE, T-SNAP-PICTURE, T-MOT-PICTURE, T-CARRY | `motorio-29.mjs`, `adopt-30.mjs` | the Fun Lab keeps nothing and says so; Momonium's and Popcorn's picture right after a restore is not the run's, and is said not to be |
@@ -23,10 +23,10 @@ The owner's requirements, the contract of every step (#196) and every clause of 
 | U-11 AI roles for development and an independent QA | T-TEAM-GATE, T-TEAM-SELF-PASS, T-TEAM-PACKET, T-TEAM-ESCALATE, T-MCP-PERSON | `mcp-agent.mjs` |  |
 | U-12 each game stays independent of Studio | T-WEB-PACKDIFF, T-ADP-NAMES, T-B26-SCAN | `release-e2e.mjs`, `motorio-29.mjs`, `adopt-30.mjs` |  |
 | U-13 a game plays as it did | T-CORN-SEAM-INERT | `corn-ab-1x.mjs`, `motorio-29.mjs`, `architecture/PILOT_CORN.md`, `architecture/PILOT_MOTORIO.md`, `architecture/ADOPTION.md` |  |
-| U-14 saves of players go on loading and are never touched | T-ISO-HOME, T-SNAP-FILES | `realdirs.mjs`, `corn-pilot-e2e.mjs`, `motorio-29.mjs` |  |
+| U-14 saves of players go on loading and are never touched | T-ISO-HOME, T-SNAP-FILES, T-KNOB-RESERVED, T-KNOB-SESSION | `realdirs.mjs`, `corn-pilot-e2e.mjs`, `motorio-29.mjs` |  |
 | U-15 a standalone export is what it was | T-WEB-PACKDIFF, T-B26-PACK, T-B26-VERBATIM | `release-e2e.mjs` |  |
 | U-16 existing and future games take the architecture up | T-ADOPT, T-GAME-INIT, T-SCAFFOLD, T-TPL-STANDS | `adopt-30.mjs`, `new-game-31.mjs`, `architecture/ADOPTION.md` | gunslinger, looproom and nowhere are dormant prototypes and are not adopted, with the reason |
-| U-17 real runs, browser tests, pictures, deterministic comparison and independent QA; no success made up | T-MEASURED, T-TEAM-GATE, T-EVD-GAPS | `editor-e2e.mjs`, `mcp-e2e.mjs`, `architecture/LESSONS.md` |  |
+| U-17 real runs, browser tests, pictures, deterministic comparison and independent QA; no success made up | T-QA-SEEDED, T-TS-MATRIX, T-TEAM-GATE, T-EVD-GAPS | `editor-e2e.mjs`, `mcp-e2e.mjs`, `architecture/LESSONS.md` |  |
 
 ## The contract of every step
 
@@ -37,7 +37,7 @@ The owner's requirements, the contract of every step (#196) and every clause of 
 | C-03 1x, 10x and 20x are one run, with the speed measured | T-TS-MATRIX, T-TS-CLI, T-TSM-WALL-TEXT | — |  |
 | C-04 what an adapter cannot do it says | T-REG-SCHEMA, T-SNAP-UNSUPPORTED, T-NO-CHECKPOINT, T-ATTACH-TOLD | — |  |
 | C-05 evidence cannot be changed; QA is independent | T-EVD-GAPS, T-QA-ARTIFACT, T-TEAM-GATE | — |  |
-| C-06 writes stay in their place; saves apart; no deploy, spend or credential | T-ISO-HOME, T-ISO-CROSS, T-SEC-ARGV, T-MCP-LINKS, T-B26-FAILCLOSED | `realdirs.mjs`, `architecture/THREAT_MODEL.md` |  |
+| C-06 writes stay in their place; saves apart; no deploy, spend or credential | T-ISO-HOME, T-ISO-CROSS, T-SEC-ARGV, T-MCP-LINKS, T-B26-FAILCLOSED, T-KNOB-RESERVED, T-KNOB-SESSION, T-ARTIFACT-CONFINED | `realdirs.mjs`, `architecture/THREAT_MODEL.md` |  |
 | C-07, C-08 reversible decisions are taken and logged; irreversible ones wait for the owner | T-TEAM-ESCALATE | `architecture/DECISIONS.md`, `architecture/adr/README.md` |  |
 | C-09 tests first, real runtime and browser, negative tests | T-QA-SEEDED, T-TS-MATRIX | `TESTS.md` |  |
 | C-10 a review before closing, never one's own | T-TEAM-SELF-PASS, T-TEAM-PACKET | `Progress.md` |  |
@@ -45,7 +45,7 @@ The owner's requirements, the contract of every step (#196) and every clause of 
 | C-12 Studio drives the game's own code, and a bypass is seen | T-LOOP-EQUIV, T-ADP-REATTACH, T-TICK-PHASE | `adopt-30.mjs` |  |
 | C-13 the presentation is right at speed | T-PRES-PHASE, T-PRES-FRAME-AT-TICK, T-PRES-AUDIO | — |  |
 | C-14 the clock contract | T-ADP-ATTACH, T-CLK-HOLD, T-CLK-RATE, T-CLK-BARRIER, T-INPUT-GESTURE-AT-TICK, T-CLK-UNTIL, T-PHY-STEP, T-EFS-LINT, T-EVD-ALPHA, T-IO-CADENCE, T-RPL-ENV, T-TICK-IDLE, T-TICK-DEFERRED | `architecture/CLOCK_CONTRACT.md` |  |
-| C-15 the adapter contract | T-ADP-REATTACH, T-RUN-EXIT, T-ADP-DRIFT, T-ADP-CENSUS, T-ADP-SYMBOLS, T-ADP-PURPOSE, T-ADP-COMMANDS | `architecture/ADAPTER_CONTRACT.md` |  |
+| C-15 the adapter contract | T-ADP-REATTACH, T-RUN-EXIT, T-ADP-DRIFT, T-ADP-CENSUS, T-ADP-SYMBOLS, T-ADP-PURPOSE, T-ADP-COMMANDS, T-DRIFT-ADAPTER, T-QA-STANDS-ON | `architecture/ADAPTER_CONTRACT.md` |  |
 | C-16 isolation and provenance of the workspace | T-PROV-002, T-ISO-CROSS, T-ISO-HOME, T-ISO-TPL | — |  |
 | C-17 the gateway stands, and the Web is bound to its build | T-GW-ORPHAN, T-GATEWAY-SHARE, T-WEB-CACHE, T-WEB-PACKDIFF | — |  |
 
@@ -92,7 +92,7 @@ The owner's requirements, the contract of every step (#196) and every clause of 
 | Asked | Tests | Runs and documents | Open |
 |---|---|---|---|
 | a round trip with the real runtime; sessions apart; interrupted jobs; malformed commands | T-GW-RT, T-ISO-CROSS, T-MCP-CANCEL-EARLY, T-MCP-WIRE | — |  |
-| fixtures and public access denied; artifacts whole; no orphan | T-SEC-ARGV, T-GW-ORPHAN, T-QA-ARTIFACT | — |  |
+| fixtures and public access denied; artifacts whole; no orphan | T-SEC-ARGV, T-GW-ORPHAN, T-QA-ARTIFACT, T-SCN-LAUNDER, T-KNOB-SESSION | — |  |
 
 ## Step 06 · CLI (#202)
 
@@ -121,7 +121,7 @@ The owner's requirements, the contract of every step (#196) and every clause of 
 |---|---|---|---|
 | 30 Hz at 20x: 600 ticks a second, measured | T-SCHED-30HZ-20X | — |  |
 | overloaded, no tick is missing; the collision is at its tick | T-SCHED-OVERLOAD, T-PHY-PROJECTILE | — |  |
-| limits measured honestly; a matrix of runtimes | T-MEASURED, T-SCHED-RESPONSIVE | `architecture/SCHEDULER.md` |  |
+| limits measured honestly; a matrix of runtimes | T-CLK-RATE, T-SCHED-RESPONSIVE | `architecture/SCHEDULER.md` |  |
 
 ## Step 10 · Presentation (#206)
 
@@ -173,7 +173,7 @@ The owner's requirements, the contract of every step (#196) and every clause of 
 | Asked | Tests | Runs and documents | Open |
 |---|---|---|---|
 | a misregistered or mirrored sprite fails; a good one passes | T-ANIM-BAD, T-ANIM-REFUSE | — |  |
-| the tool's grip; exact phases; the data is the same in the editor and the CLI | T-ANIM-PHASE-GRIP, T-ANIM-CLI, T-ANIM-OBSERVE, T-EDITOR-MODULES-COMMANDS | — |  |
+| the tool's grip; exact phases; the data is the same in the editor and the CLI | T-ANIM-PHASE-GRIP, T-ANIM-CLI, T-ANIM-OBSERVE, T-EDITOR-MODULES-COMMANDS | `editor-modules-e2e.mjs` |  |
 
 ## Step 17 · Content (#213)
 
@@ -248,8 +248,8 @@ The owner's requirements, the contract of every step (#196) and every clause of 
 | Asked | Tests | Runs and documents | Open |
 |---|---|---|---|
 | a clean clone exports the reference, without Studio running | T-B26-SOURCE, T-B26-SOURCECOPY, T-B26-PASS | `release-e2e.mjs` |  |
-| a failing gate stops a release; the artifact repeats; a rollback rehearsed | T-B26-FAILCLOSED, T-B26-ROLLBACK, T-B26-MATRIX, T-B26-QA | — |  |
-| the games are found as before; what depends on the platform | T-B26-REAL-GAMES | `architecture/RELEASE.md` |  |
+| a failing gate stops a release; the artifact repeats; a rollback rehearsed | T-B26-FAILCLOSED, T-B26-ROLLBACK, T-B26-MATRIX, T-B26-QA, T-B26-LEFT-OUT, T-QA-STANDS-ON | — |  |
+| the games are found as before; what depends on the platform | T-B26-REAL-GAMES | `release-e2e.mjs`, `architecture/RELEASE.md` |  |
 
 ## Step 27 · Corn, the first pilot (#223)
 
@@ -271,7 +271,7 @@ The owner's requirements, the contract of every step (#196) and every clause of 
 
 | Asked | Tests | Runs and documents | Open |
 |---|---|---|---|
-| another kind of game passes its gates | T-MOT-CONFORM, T-MOT-GATE, T-MOT-ROUTES | `motorio-29.mjs` |  |
+| another kind of game passes its gates | T-MOT-CONFORM, T-MOT-GATE, T-MOT-ROUTES | `motorio-29.mjs` | two of the gate's 21 requirements are covered by no check and say so: the look of the animations (REQ-ANIMATION) and the browser (REQ-WEB-RUNS, which motorio-29.mjs runs outside the gate) |
 | a standalone build, old saves, speeds measured | — | `motorio-29.mjs`, `architecture/PILOT_MOTORIO.md` |  |
 | the architecture is not Corn's | T-TICK-PHASE, T-TICK-IDLE, T-DRAW-GATE, T-ENTROPY-PIN | `architecture/PILOT_MOTORIO.md` |  |
 

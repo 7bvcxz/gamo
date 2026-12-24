@@ -29,7 +29,7 @@ const MAX_LINE := 1048576
 
 # --- link
 var _tcp := StreamPeerTCP.new()
-var _buf := ""
+var _buf := PackedByteArray()
 var _token := ""
 var _session := ""
 var _state := "connecting"          # connecting -> hello_sent -> ready -> closing
@@ -2529,17 +2529,17 @@ func _read_lines() -> void:
 		var got := _tcp.get_data(n)
 		if got[0] == OK:
 			_bytes_in += (got[1] as PackedByteArray).size()
-			_buf += (got[1] as PackedByteArray).get_string_from_utf8()
+			_buf.append_array(got[1] as PackedByteArray)     # bytes until the line is whole: a character that lies across two reads was lost (AUDIT M3)
 	while true:
-		var i := _buf.find("\n")
+		var i := _buf.find(10)
 		if i < 0:
-			if _buf.length() > MAX_LINE:
+			if _buf.size() > MAX_LINE:
 				_malformed += 1
-				_buf = ""
+				_buf.clear()
 				_send({"type": "res", "id": null, "ok": false, "error": {"code": "E_SCHEMA", "message": "line longer than %d bytes" % MAX_LINE}})
 			return
-		var line := _buf.substr(0, i)
-		_buf = _buf.substr(i + 1)
+		var line := _buf.slice(0, i).get_string_from_utf8()
+		_buf = _buf.slice(i + 1)
 		if line.strip_edges() != "":
 			_handle(line)
 			_last_link_ms = Time.get_ticks_msec()   # the time spent answering a request is not a lost link (Step 09 review H-3)
@@ -3764,7 +3764,7 @@ func _capture_one(id: String, path: String, observer: bool = false) -> void:
 	# the game's own clock at the drawn frame (read after the draw: no tick runs between the draw and here). In realtime it is not
 	# the runner's tick: a game such as Corn keeps its own wall-clock accumulator (Step 27)
 	var gclock: Variant = str(_adapter.clock()) if _adapter != null and _adapter.has_method("clock") else null
-	_ok(id, {"path": path, "sha256": FileAccess.get_sha256(path), "width": img.get_width(), "height": img.get_height(), "frame": str(frame), "tick": str(_executed), "game_clock": gclock,
+	_ok(id, {"path": path, "to_image": {"world": _xf(root.get_final_transform() * root.get_canvas_transform()), "screen": _xf(root.get_final_transform())}, "sha256": FileAccess.get_sha256(path), "width": img.get_width(), "height": img.get_height(), "frame": str(frame), "tick": str(_executed), "game_clock": gclock,
 		"first_capture_of_tick": (false if observer else _first_capture()), "observer": observer, "presentation": _presentation_exact()})   # a single capture counts as the tick's evidence too (Step 10 delta N-4); the verdict rides along (Step 12 review M-1)
 
 ## Shutdown frees the scene and waits a few frames before quitting so exit logs no leaks (ADAPTER_CONTRACT §2, T-RUN-EXIT).

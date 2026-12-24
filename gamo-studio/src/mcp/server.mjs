@@ -86,7 +86,8 @@ export function serveMcp({ input = process.stdin, output = process.stdout, log =
   // a response goes to `out`: the stream, or a batch's collection (answered as one array)
   const reply = (id, result, out = send) => out({ jsonrpc: '2.0', id, result });
   const fail = (id, code, message, data, out = send) => out({ jsonrpc: '2.0', id: validId(id) ? id : null, error: { code, message, ...(data ? { data } : {}) } });
-  const append = (name, line) => { try { if (insideRepository(home)) return; const dir = path.join(home, 'logs'); fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); fs.appendFileSync(path.join(dir, name), `${JSON.stringify(line)}\n`, { mode: 0o600 }); } catch {} };
+  const write = (name, line) => { const dir = path.join(home, 'logs'); fs.mkdirSync(dir, { recursive: true, mode: 0o700 }); fs.appendFileSync(path.join(dir, name), `${JSON.stringify(line)}\n`, { mode: 0o600 }); };
+  const append = (name, line) => { try { if (!insideRepository(home)) write(name, line); } catch { /* a log that cannot be written stops no call; a grant does (below) */ } };
   const mcpLog = (line) => append('mcp.ndjson', { at: new Date().toISOString(), pid: process.pid, profile, ...line });
   const resultIds = (env) => { const r = env?.ok && env.result && typeof env.result === 'object' ? env.result : {}; const ids = {}; for (const k of ['session', 'run', 'job', 'id']) if (typeof r[k] === 'string') ids[k] = r[k]; return ids; };
   const modern = () => negotiated && negotiated >= '2025-06-18';
@@ -147,7 +148,11 @@ export function serveMcp({ input = process.stdin, output = process.stdout, log =
     if (no) { mcpLog({ event: 'refused', command: id, code: no.code, message: no.message }); return { ok: false, command: id, error: no }; }
     if (active >= MAX_IN_FLIGHT) { mcpLog({ event: 'busy', command: id, active }); return { ok: false, command: id, error: { code: 'E_BUSY', message: `this MCP server has ${active} calls in flight, its bound is ${MAX_IN_FLIGHT}: wait for one to answer, then call again`, details: { in_flight: active, max: MAX_IN_FLIGHT } } }; }
     const priv = privilegedFor(reg, id, input, allow);
-    if (priv.length) { try { append('grants.ndjson', { at: new Date().toISOString(), command: id, allow: priv, via: 'mcp', pid: process.pid }); } catch {} }
+    // every privileged grant is on record before it is used, as at the CLI and in the editor; no record, no call (AUDIT M6: the agents' door went on)
+    if (priv.length) {
+      try { if (insideRepository(home)) throw new Error('the Studio home is inside the repository'); write('grants.ndjson', { at: new Date().toISOString(), command: id, allow: priv, via: 'mcp', pid: process.pid }); }
+      catch (e) { mcpLog({ event: 'refused', command: id, code: 'E_PATH', message: 'the grant could not be recorded' }); return { ok: false, command: id, error: { code: 'E_PATH', message: `privileged grants must be recorded and the grant log cannot be written: ${e.code ?? e.message}` } }; }
+    }
     const def = reg.describe(id); let env; active++;
     try {
       // through the gateway whenever it runs — daemon.start too: there it answers the gateway's status in the gateway's own

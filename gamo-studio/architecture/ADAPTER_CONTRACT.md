@@ -174,11 +174,16 @@ declares a `class_name`. Conformance check before export: the game declares no
 
 ## 6. Drift (C-14)
 
-The manifest pins `verified_source_tree_sha256` (and the game commit). At session start the
-launcher compares the session copy's source-tree hash with it. If they differ, the session still
-starts, but **every result** of an `exact` or `engine-fixed-step` session on it carries
-`conformance: stale`, and QA verdicts are `NOT-MEASURED`, until the conformance suite is re-run on
-that source and recorded (`adapter.conform`). Test **T-ADP-DRIFT**: one changed line in an adopted
+The manifest pins three things that conformance saw live together: the game (`verified_source_tree_sha256`, and its
+commit), the adapter (`verified_adapter_sha256`: the script, and the manifest without its `verified_` fields) and the SDK
+(`verified_sdk_sha256`). At session start the launcher compares all three. If one differs, the session still starts, but every
+result of a session on it carries `conformance: stale` with `drift` (`game`, `adapter`, `sdk`), and `session.verdict` is `NOT-MEASURED`, until
+the conformance suite is run again and recorded (`adapter.conform`). Until Step 32 only the game was compared: an adapter
+that reported wrong points stayed `verified` with the verdict `PASS` (final audit, H2).
+
+What stands on no session of its own says it too. A gate (`qa.run`), a scenario's run and a matrix on a stale adapter are
+judged as they are, for a changed game is what they are run on, and carry the word: `conformance`, `drift`, a warning, and
+`release_eligible: false` with why (`not_eligible`). `release.verify` takes none of them (**T-DRIFT-ADAPTER**, **T-DRIFT-LIVE**, **T-QA-STANDS-ON**). Test **T-ADP-DRIFT**: one changed line in an adopted
 reference game makes a verdict command return `NOT-MEASURED` until conformance re-runs [07]. The
 verdict command is `session.verdict` (PASS / FAIL / NOT-MEASURED with reasons; Step 07 review M-1).
 
@@ -189,7 +194,8 @@ games may add to them in `adapters/<game>/studio.json`:
 `id`, `path`, `kind`, `config/name`, `use_custom_user_dir` + `custom_user_dir_name` → the real
 user-dir path(s), export presets with their exclude filters, the deploy command
 (`./deploy-web.sh <game>` or the game's wrapper), environment knobs the game reads
-(`QC_NO_SAVE`, `QC_FIXTURE`, `QC_LOCALE`, `MOMONIUM_E2E`…; the launcher never sets fixture knobs
+(`QC_NO_SAVE`, `QC_FIXTURE`, `QC_LOCALE`, `MOMONIUM_E2E`…; a fixture session takes only names that the game or its adapter reads, and
+never a home, a path, a library, a display or a name of Studio's: T-KNOB-RESERVED, T-KNOB-SESSION; the launcher never sets fixture knobs
 unless the session is a fixture session — C-23), and Engine-meta keys used across scene changes
 (`momonium_handoff`…). After every session the launcher scans **every** discovered game's real user
 dirs (not only the session game's) and reports changes as `isolation suspect`, failing the session

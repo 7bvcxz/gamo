@@ -178,8 +178,10 @@ verdict — passed, or the failing gates — is journalled (`release_verify`), a
   do not pass;
 - **pack-clean:** the pack read, nothing forbidden in it;
 - **bridges:** every opener gated, every release rule met (§1.2);
-- **qa-gate:** the named QA run passed every check it selected;
-- **same-commit:** that QA run judged the build's commit, `release_eligible` (clean), and the build is not dirty;
+- **qa-gate:** the named QA run ran every required check of the gate, and they passed. A run of some checks passes what it ran and is refused here, with
+  what it left out (`left_out`); requirements that no check covers are named beside a passed gate (T-B26-LEFT-OUT; final audit H4);
+- **same-commit:** that QA run judged the build's commit, `release_eligible` (the game, Studio and the adapter's folder with the gate in it are committed, and
+  the adapter was seen live on this game: T-QA-STANDS-ON; H3, H5), and the build is not dirty;
 - **same-source:** the build's source tree is the clean tree of the QA run's commit (recomputed from git in a temporary
   copy under the home's `tmp/`, removed, never from the worktree), **and** every file of the build's pack that Godot
   ships verbatim (data, text: not scripts, scenes, resources, import metadata or remaps, which the export rewrites) is
@@ -191,8 +193,8 @@ verdict — passed, or the failing gates — is journalled (`release_verify`), a
   `docs/<game>/` as it is now (a rehearsal older than the last deploy does not count).
 
 A project that is not public passes its gates and is still not released (`ready: false`, `blocked_by: ["public"]`).
-**No public game declares a QA gate today** (`qa.discover` answers `E_UNSUPPORTED`; `release.plan` says so), so
-`release.verify` blocks every real game at `qa-gate` until it has one.
+**One public game declares a QA gate today, Motorio** (Step 29); for the others `qa.discover` answers `E_UNSUPPORTED`, `release.plan` says so, and
+`release.verify` blocks them at `qa-gate` until they have one.
 
 ### 2.3 `release.rehearse {project, build, current?}` — a rollback artifact and its restore
 

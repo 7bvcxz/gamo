@@ -94,9 +94,9 @@ function sealVerify(home, build, { browser = PASSED, ok = true, p = 'toy', manif
 }
 let qaN = 0;
 /** A gate run sealed as qa.run seals one (report + seal + the journal of runs). */
-function sealQa(home, { commit, status = 'passed', eligible = true, p = 'toy' }) {
+function sealQa(home, { commit, status = 'passed', eligible = true, p = 'toy', left_out = [] }) {
   const run = `qa-20261216t${String(100000 + (++qaN)).padStart(6, '0')}-abcdef`; const dir = path.join(home, 'qa', p, 'runs', run);
-  const body = { format: 'gamo-qa-report', format_version: 1, run, project: p, gate: { status }, build: { commit, dirty: [], release_eligible: eligible }, results: [{ key: 'unit/x', status, selected: true, required: true }] };
+  const body = { format: 'gamo-qa-report', format_version: 1, run, project: p, gate: { status }, ...(left_out ? { left_out } : {}), build: { commit, dirty: [], release_eligible: eligible }, results: [{ key: 'unit/x', status, selected: true, required: true }] };
   const seal = { sha256: sha(canonicalJSON(body)) }; w(path.join(dir, 'report.json'), JSON.stringify({ ...body, seal }));
   fs.appendFileSync(path.join(home, 'qa', p, 'runs.jsonl'), `${JSON.stringify({ run, sha256: seal.sha256 })}\n`);
   return run;
@@ -356,12 +356,15 @@ test('T-B26-BROWSERGATE (F3): only a passed browser check on desktop and mobile,
   assert.equal(browserGate({ ...PASSED, viewports: PASSED.viewports.map((v) => ({ ...v, engine_started: false })) }).ok, false);
 });
 
-test('T-B26-QA (F6): no QA run, a failed one and another commit\'s block the release', async () => {
+test('T-B26-QA (F6) and T-B26-LEFT-OUT: no QA run, a failed one, one that left a check out and another commit\'s block the release', async () => {
   const repo = toyRepo(); const home = tmp('gs-b26-home-'); const { c, build } = await releasable(repo, home);
   const head = git(repo, 'rev-parse', 'HEAD').trim();
   const none = gatesOf(await call('release.verify', { project: 'toy', build }, c)); assert.equal(none['qa-gate'].ok, false);
   const failed = gatesOf(await call('release.verify', { project: 'toy', build, qa_run: sealQa(home, { commit: head, status: 'failed' }) }, c)); assert.equal(failed['qa-gate'].ok, false);
   const other = gatesOf(await call('release.verify', { project: 'toy', build, qa_run: sealQa(home, { commit: 'f'.repeat(40) }) }, c)); assert.equal(other['same-commit'].ok, false);
+  // a run that left a required check out decides nothing, and one from before Studio wrote that down says so (T-B26-LEFT-OUT, the final audit's H4)
+  const part = gatesOf(await call('release.verify', { project: 'toy', build, qa_run: sealQa(home, { commit: head, left_out: ['functional/first-minute'] }) }, c)); assert.equal(part['qa-gate'].ok, false); assert.match(part['qa-gate'].detail, /left out 1 required checks: functional\/first-minute/);
+  const old = gatesOf(await call('release.verify', { project: 'toy', build, qa_run: sealQa(home, { commit: head, left_out: null }) }, c)); assert.equal(old['qa-gate'].ok, false); assert.match(old['qa-gate'].detail, /does not say/);
   const dirtyQa = gatesOf(await call('release.verify', { project: 'toy', build, qa_run: sealQa(home, { commit: head, eligible: false }) }, c)); assert.equal(dirtyQa['same-commit'].ok, false);
 });
 

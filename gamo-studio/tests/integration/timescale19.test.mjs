@@ -87,7 +87,7 @@ test('T-TS-MATRIX: the reference matrix — every cell equal to the stepped base
   assert.ok(r.baseline.route_checks.length === 4 && r.baseline.route_checks.every((c) => c.ok), JSON.stringify(r.baseline.route_checks));
   assert.match(r.identity.commit, /^[0-9a-f]{40}$/); assert.equal(typeof r.identity.dirty, 'boolean');
   for (const d of ['gamo-studio/sdk', 'gamo-studio/src', 'gamo-studio/bin']) assert.ok(r.identity.dirty_checked.includes(d), `the dirty check covers ${d} (delta N-3): ${r.identity.dirty_checked}`);
-  assert.equal(r.release_eligible, r.pass && r.identity.dirty === false);
+  assert.equal(r.release_eligible, r.pass && r.identity.dirty === false && r.identity.conformance === 'verified'); assert.ok(['verified', 'stale'].includes(r.identity.conformance));
   // the report: reproducible inputs (suite and route hashes), the host before and after, every measurement
   assert.match(rep.suite_sha256, /^[0-9a-f]{64}$/); assert.match(rep.route.sha256, /^[0-9a-f]{64}$/);
   assert.ok(rep.host.before.cores > 0 && rep.host.before.cpu_model && Array.isArray(rep.host.after.load));

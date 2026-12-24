@@ -296,7 +296,7 @@ export function register(reg) {
       { id: 'build-verified', how: 'build.verify of the build: hashes, pack, bridges, version, Chromium desktop and mobile (a verification with browser:false does not count)' },
       { id: 'pack-clean', how: 'the pack read, nothing of Studio, no test, no adapter' },
       { id: 'bridges', how: 'every QA, fixture and dev opener gated, and the game\'s own release rules on its constants met' },
-      { id: 'qa-gate', how: `qa.run on the build's commit: every check it selected passed${qa_gate.declared ? '' : ` — this project declares no QA gate yet, so its releases are blocked here (${qa_gate.why})`}` },
+      { id: 'qa-gate', how: `qa.run on the build's commit: every required check of the gate ran and passed${qa_gate.declared ? '' : ` — this project declares no QA gate yet, so its releases are blocked here (${qa_gate.why})`}` },
       { id: 'same-commit', how: 'that QA run judged the build\'s commit, clean, and the build is not dirty' },
       { id: 'same-source', how: 'the build\'s source tree is the clean tree of the QA run\'s commit' },
       { id: 'version', how: now ? `application/config/version ${info.version} → ${next} (${bump}): the build carries the deployed version bumped` : why ?? 'no version' },
@@ -328,9 +328,10 @@ export function register(reg) {
       else {
         const rep = r.result.report; const qc = rep.build?.commit ?? null; const sameCommit = qc && m.inputs.commit ? qc === m.inputs.commit : null;
         const failed = rep.results.filter((x) => x.selected !== false && x.required !== false && x.status !== 'passed').map((x) => `${x.key}: ${x.status}`);   // the checks the run selected
-        gates.push({ id: 'qa-gate', ok: rep.gate?.status === 'passed' && failed.length === 0, detail: rep.gate?.status === 'passed' && !failed.length ? `${inp.qa_run} passed` : `${inp.qa_run} ${rep.gate?.status}: ${failed.slice(0, 5).join('; ')}` });
+        const left = rep.left_out ?? null; const passed = rep.gate?.status === 'passed' && !failed.length;
+        gates.push({ id: 'qa-gate', ok: passed && left !== null && left.length === 0, detail: !passed ? `${inp.qa_run} ${rep.gate?.status}: ${failed.slice(0, 5).join('; ')}` : left === null ? `${inp.qa_run} does not say what it left out (made before Studio asked): run the gate again` : left.length ? `${inp.qa_run} passed what it ran and left out ${left.length} required checks: ${left.slice(0, 5).join(', ')}${left.length > 5 ? ', …' : ''}` : `${inp.qa_run} passed${rep.uncovered?.length ? ` (no check covers ${rep.uncovered.join(', ')})` : ''}` });
         // the gate judged the commit the build was made from, clean (a gate run on uncommitted files is not release-eligible)
-        gates.push({ id: 'same-commit', ok: sameCommit === true && rep.build?.release_eligible === true && m.inputs.dirty === false, detail: { build: m.inputs.commit, qa: qc, qa_release_eligible: rep.build?.release_eligible ?? null, build_dirty: m.inputs.dirty } });
+        gates.push({ id: 'same-commit', ok: sameCommit === true && rep.build?.release_eligible === true && m.inputs.dirty === false, detail: { build: m.inputs.commit, qa: qc, qa_release_eligible: rep.build?.release_eligible ?? null, ...(rep.build?.not_eligible ? { qa_not_eligible: rep.build.not_eligible } : {}), build_dirty: m.inputs.dirty } });
         // and the bytes the build was made from are that commit's clean tree, as the QA run's copies were
         let want = null; let err = null; const pack = readPack(path.join(dir, 'artifacts', 'web', 'index.pck'));
         if (qc) { try { want = cleanTree(ctx, o, qc, m.inputs.preset, pack); } catch (e) { err = String(e.message).split('\n')[0]; } }

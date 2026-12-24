@@ -8,12 +8,13 @@ import { describeArtifact } from '../../core/artifacts.mjs';
 import { checkBudget, reserveObserverFrame } from '../../core/evidence.mjs';
 import { pictureWarnings } from '../../core/snapshots.mjs';
 import { withMeta } from '../../registry/registry.mjs';
+import { driftSays } from '../../core/sessionargs.mjs';
 import { DEVICE, DEVICE_SCALE } from '../../core/device.mjs';
 
 const SID = { type: 'string', pattern: '^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$' };
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
 const sessionView = { type: 'object', required: ['session', 'project', 'runtime', 'state', 'run', 'revision'], properties: {
-  session: { type: 'string' }, project: { type: 'string' }, runtime: { type: 'string' }, mode: { type: 'string' }, conformance: { enum: ['verified', 'stale', 'none'] }, state: { type: 'string' }, run: { type: 'string' }, renderer: { type: 'string' },
+  session: { type: 'string' }, project: { type: 'string' }, runtime: { type: 'string' }, mode: { type: 'string' }, conformance: { enum: ['verified', 'stale', 'none'] }, drift: { type: 'array', items: { enum: ['game', 'adapter', 'sdk'] }, description: 'what is not as conformance saw it live (stale only)' }, state: { type: 'string' }, run: { type: 'string' }, renderer: { type: 'string' },
   revision: { type: 'string', format: 'int64' }, pid: { type: ['integer', 'null'], 'x-unit': 'pid' }, queue: { type: 'integer', 'x-unit': 'requests' },
   content_stale: { type: ['object', 'null'], description: 'a data change made after this session was built (content.apply records it): {transaction, revision, at, picks_up}' },
   fixture: { type: 'boolean', description: 'a fixture session (started with fixture environment knobs): the only kind that takes control.seed' },
@@ -90,7 +91,7 @@ export function register(reg) {
   reg.register({ ...common, id: 'capture.frame', version: '1.3.0', summary: 'Capture the next drawn frame inside the engine into the session run as a hashed PNG artifact',
     side_effect: 'capture', timeout_ms: 20000, idempotent: false, artifacts: ['frame'], errors: ['E_SESSION', 'E_UNSUPPORTED', 'E_RUNTIME'],
     input: obj({ session: SID, observer: { type: 'boolean', description: 'a look by someone who is not the session\'s owner (Step 23): the frame is never the owner\'s evidence of its tick — first_capture_of_tick is false and the session\'s record of captured ticks is unchanged; it is kept under artifacts/observer/' } }, ['session']),
-    output: obj({ presentation: { type: ['object', 'null'], description: 'whether the frame is presentation by construction (PRESENTATION §1): exact, reasons' }, frame: { type: 'string', format: 'int64' }, tick: { type: 'string', format: 'int64' }, game_clock: { type: ['string', 'null'], description: 'the game\'s own clock at the drawn frame (its adapter\'s clock(); null without an adapter). In realtime it is not `tick`: Corn keeps its own wall-clock accumulator (Step 27)' }, first_capture_of_tick: { type: 'boolean', description: 'the evidence of its tick (PRESENTATION §3); always false for an observer' }, observer: { type: 'boolean' }, width_px: { type: 'integer' }, height_px: { type: 'integer' }, path: { type: 'string' }, sha256: { type: 'string' } }, ['frame', 'path', 'sha256']),
+    output: obj({ presentation: { type: ['object', 'null'], description: 'whether the frame is presentation by construction (PRESENTATION §1): exact, reasons' }, to_image: { type: 'object', description: 'the 2x3 transforms [xx, xy, yx, yy, ox, oy] from a place in the world and from a point of the game\'s canvas (screen) to the picture\'s pixels' }, frame: { type: 'string', format: 'int64' }, tick: { type: 'string', format: 'int64' }, game_clock: { type: ['string', 'null'], description: 'the game\'s own clock at the drawn frame (its adapter\'s clock(); null without an adapter). In realtime it is not `tick`: Corn keeps its own wall-clock accumulator (Step 27)' }, first_capture_of_tick: { type: 'boolean', description: 'the evidence of its tick (PRESENTATION §3); always false for an observer' }, observer: { type: 'boolean' }, width_px: { type: 'integer' }, height_px: { type: 'integer' }, path: { type: 'string' }, sha256: { type: 'string' } }, ['frame', 'path', 'sha256']),
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef' } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => {
     const p = port(ctx); const runDir = p.runDir(inp.session);
@@ -107,7 +108,7 @@ export function register(reg) {
       if (a.sha256 !== r.sha256) throw new StudioError('E_RUNTIME', 'the frame file is not what the runner wrote (hash differs)', { runner: r.sha256, file: a.sha256 });
       fs.chmodSync(file, 0o444);                                     // artifacts are read-only once described
     } finally { ticket?.release(); }
-    return withMeta({ frame: r.frame, tick: r.tick, game_clock: r.game_clock ?? null, first_capture_of_tick: inp.observer ? false : r.first_capture_of_tick, observer: !!inp.observer, width_px: r.width, height_px: r.height, path: a.path, sha256: a.sha256, presentation: r.presentation ?? null },
+    return withMeta({ frame: r.frame, tick: r.tick, game_clock: r.game_clock ?? null, first_capture_of_tick: inp.observer ? false : r.first_capture_of_tick, observer: !!inp.observer, width_px: r.width, height_px: r.height, path: a.path, sha256: a.sha256, presentation: r.presentation ?? null, ...(r.to_image ? { to_image: r.to_image } : {}) },
       { session: inp.session, run: path.basename(runDir), artifacts: [a], renderer: p.get(inp.session).renderer, ...(pictureWarnings(r.presentation?.reasons).length ? { warnings: pictureWarnings(r.presentation?.reasons) } : {}) });
   });
 
@@ -124,7 +125,7 @@ export function register(reg) {
     const v = p.get(inp.session); const reasons = [];
     const c = await p.request(inp.session, 'clock.state');
     const mode = c.mode ?? v.mode ?? 'realtime';   // the runner's own mode: a page script that switched it behind the gateway is seen (Step 07 delta L-D1)
-    if (v.conformance !== 'verified') reasons.push(v.conformance === 'stale' ? 'conformance: stale — the adapter was not verified on this source tree (gstudio adapter.conform)' : 'no adapter: only the game\'s own driver runs');
+    if (v.conformance !== 'verified') reasons.push(v.conformance === 'stale' ? `conformance: stale — ${driftSays(v.drift)} (gstudio adapter.conform)` : 'no adapter: only the game\'s own driver runs');
     if (mode === 'realtime') reasons.push('realtime: the game\'s own driver owns time; its runs are not clock evidence (CLOCK_CONTRACT §10.5)');
     if (mode !== (v.mode ?? 'realtime')) reasons.push(`the runner runs ${mode} while the gateway recorded ${v.mode}: switched outside time.set`);
     const fail = [];

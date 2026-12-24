@@ -10,7 +10,7 @@ import { StudioError } from '../../core/errors.mjs';
 import { REPO_ROOT } from '../../core/paths.mjs';
 import { discover } from '../../workspace/discover.mjs';
 import { studioHome } from '../../workspace/home.mjs';
-import { staticConformance, adapterPaths } from '../../workspace/conformance.mjs';
+import { staticConformance, adapterPaths, drift, sameTree } from '../../workspace/conformance.mjs';
 import { readManifest, commandDefs, registrationProblem } from '../../registry/manifests.mjs';
 import { planGame, describe, templateInfo, sdkVersion, sdkInRange, endpointsIn, keysIn } from '../../workspace/template.mjs';
 import { planRegistration, registeredIn } from '../../workspace/siteregister.mjs';
@@ -32,11 +32,6 @@ function gameOf(repo, id) { const p = discover(repo).projects.find((x) => x.id =
 function changedSince(repo, commit, dir) {
   if (git(repo, 'cat-file', '-e', `${commit}^{commit}`).status !== 0) return 'unknown'; const d = git(repo, 'diff', '--name-only', commit, '--', dir).stdout.split('\n').filter(Boolean); const n = git(repo, 'ls-files', '--others', '--exclude-standard', '--', dir).stdout.split('\n').filter(Boolean);
   const all = [...new Set([...d, ...n])]; return all.length ? `${all.slice(0, 3).join(', ')}${all.length > 3 ? ` and ${all.length - 3} more` : ''}` : 'same';
-}
-
-/** Whether the game as a session would copy it now is the tree that was seen live: asked when the commits differ (conformed with uncommitted files that were committed since). */
-function sameTree(repo, dir, sha256, includeDirty = true) {
-  const at = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-tree-')); try { return makeSessionCopy({ repo, gamePath: dir, dest: path.join(at, 'copy'), includeDirty }).source_tree_sha256 === sha256; } catch { return false; } finally { fs.rmSync(at, { recursive: true, force: true }); }
 }
 
 /** Why a game may not be made under this id and name, or null. */
@@ -123,7 +118,8 @@ export function register(reg) {
         const r = staticConformance(p, repo); const bad = r.checks.filter((c) => !c.ok); say('conformance', bad.length ? 'broken' : 'ok', bad.length ? `${bad.length} of ${r.checks.length} static checks fail: ${bad.map((c) => c.id.split(' ')[0]).join(', ')}` : `${r.checks.length} static checks hold`, `gstudio adapter.conformance --project ${p.id}`);
         const at = m.verified_game_commit?.slice(0, 8); const quick = !m.verified_source_tree_sha256 ? null : changedSince(repo, m.verified_game_commit, p.path); const since = quick === null || quick === 'same' || !sameTree(repo, p.path, m.verified_source_tree_sha256) ? quick : 'same';
         const committed = since && !['same', 'unknown'].includes(since) && sameTree(repo, p.path, m.verified_source_tree_sha256, false);   // a session starts from the commit: that one was seen, and what lies beside it was not
-        say('verified', since === 'same' ? 'ok' : 'missing', committed ? `a live session was seen on this game as it is committed; what is changed since and not committed was not (${since}): a session has it only with include_dirty, and says NOT-MEASURED` : since === null ? 'no live session has been seen yet' : since === 'same' ? `a live session was seen on this game (commit ${at})` : since === 'unknown' ? `a live session was seen on commit ${at}, which this checkout does not have: whether the game is still that one is not known` : `a live session was seen on commit ${at}, and the game has changed since (${since}): its sessions say NOT-MEASURED`, `gstudio adapter.conform --project ${p.id}, then commit studio.json`);
+        const other = m.verified_source_tree_sha256 ? drift(m, { tree: m.verified_source_tree_sha256, script: a.script }) : [];
+        say('verified', since === 'same' && !other.length ? 'ok' : 'missing', since === 'same' && other.length ? `a live session was seen on this game, with another ${other.join(' and another ')}: its sessions say NOT-MEASURED` : committed ? `a live session was seen on this game as it is committed; what is changed since and not committed was not (${since}): a session has it only with include_dirty, and says NOT-MEASURED` : since === null ? 'no live session has been seen yet' : since === 'same' ? `a live session was seen on this game (commit ${at})` : since === 'unknown' ? `a live session was seen on commit ${at}, which this checkout does not have: whether the game is still that one is not known` : `a live session was seen on commit ${at}, and the game has changed since (${since}): its sessions say NOT-MEASURED`, `gstudio adapter.conform --project ${p.id}, then commit studio.json`);
         const count = (d) => { const x = d ? path.join(path.dirname(a.manifest), d) : null; return x && fs.existsSync(x) ? fs.readdirSync(x).filter((f) => f.endsWith('.json')).length : 0; };
         const sc = count(m.scenarios?.dir); say('scenarios', sc ? 'ok' : 'missing', `${sc} routes through the game`, 'adapters/<game>/scenarios/'); const ts = count(m.timescale?.dir); say('time', ts ? 'ok' : 'missing', `${ts} time-equivalence matrices`, 'adapters/<game>/timescale/');
         const qa = m.qa?.dir ? count(`${m.qa.dir}/suites`) : 0; say('gate', qa ? 'ok' : 'missing', qa ? `${qa} suites of a quality gate (gstudio qa.discover)` : 'no quality gate', 'adapters/<game>/qa/');

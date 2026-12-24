@@ -73,12 +73,23 @@ export function verifyRunTemplates(run, { engine = null, files = ['web_nothreads
   return bad.length ? { ok: false, reason: 'export templates differ from the machine\'s own', files: bad, dir } : { ok: true, dir };
 }
 
+const OURS = new Set(['animations', 'assets', 'builds', 'content', 'gateway.log', 'gateway.pid', 'gateway.sock', 'logs', 'play', 'qa', 'qa-builds', 'removed-games', 'replays', 'runs', 'scenarios', 'snapshots', 'team', 'timescale', 'tmp', 'toolchain']);
+/**
+ * The Studio home, for its owner alone. A folder that somebody made before naming it (README says to name one) kept the permissions it was made with,
+ * and what was put in it could be read by all (AUDIT L6): it is closed too, when nothing but Studio's own lies in it. Another folder is left as it is.
+ */
+export function ownHome(home) {
+  fs.mkdirSync(home, { recursive: true, mode: 0o700 });
+  try { const st = fs.statSync(home); if (st.uid === process.getuid?.() && (st.mode & 0o077) && fs.readdirSync(home).every((n) => OURS.has(n) || n.startsWith('lease.'))) fs.chmodSync(home, 0o700); } catch { /* it stays as it is */ }
+  return home;
+}
+
 export function createRun({ kind = 'run', home = studioHome(), repo = REPO_ROOT, meta = {}, templates = true, id: givenId = null } = {}) {
   const id = givenId ?? newRunId(kind.replace(/[^a-z]/g, '') || 'run');
   if (!RUN_ID_RE.test(id)) throw new Error(`bad run id ${id}`);
   const dir = path.join(home, 'runs', id);
   const env = { home: path.join(dir, 'env', 'home'), data: path.join(dir, 'env', 'data'), config: path.join(dir, 'env', 'config'), cache: path.join(dir, 'env', 'cache') };
-  fs.mkdirSync(home, { recursive: true, mode: 0o700 });            // the Studio home is owner-only (Step 05 review L-05-3)
+  ownHome(home);            // owner-only (Step 05 review L-05-3)
   for (const d of [env.home, env.data, env.config, env.cache, path.join(dir, 'logs'), path.join(dir, 'artifacts')]) fs.mkdirSync(d, { recursive: true, mode: 0o700 });
   let tplInfo = null;
   if (templates) {

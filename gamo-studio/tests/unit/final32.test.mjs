@@ -1,0 +1,123 @@
+// Step 32 (#228): what the final audit found (~/Workspace/gamo-studio-review/step32/AUDIT.md), the parts that need no engine. Each fails on the code it found.
+// - T-KNOB-RESERVED (H1): a fixture session's knobs name no home, path, library or display, whatever the game reads; what is private comes last.
+// - T-DRIFT-ADAPTER (H2): an adapter or an SDK that conformance did not see is drift, as another game is; what conform writes into the manifest is none.
+// - T-QA-STANDS-ON (H3, H4, H5): a gate run says what it left out; a gate changed on disk is not the gate of its commit; a stale adapter is told and decides no release.
+// - T-ARTIFACT-CONFINED (M2): artifact.get serves what lies in artifacts/, wherever the path begins.
+// - T-WIRE-UTF8 (M3): a character that lies across two chunks of the gateway's socket arrives whole, both ways.
+// - T-MCP-GRANT (M6): no record of the grant, no call; and a command of the CLI alone says why (L2).
+// - T-TRACE-BORDER (M1): NOT-MEASURED holds no test T-MEASURED.
+// - T-HOME-OWNER (L6): a Studio home that somebody made is closed to others when only Studio's own lies in it; another folder is left as it is.
+// - T-CLI-SWITCH (L5): a switch may be written out, and a word that belongs to nothing is named.
+// - T-QA-SAYS (L4): a failed test script's reason is what it wrote about its failure.
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import net from 'node:net';
+import path from 'node:path';
+import { spawnSync, spawn } from 'node:child_process';
+import { PassThrough } from 'node:stream';
+import { tmp } from '../helpers/tmp.mjs';
+import { STUDIO_ROOT } from '../../src/core/paths.mjs';
+import { gameEnv, reservedKnob } from '../../src/core/proc.mjs';
+import { knobsOf } from '../../src/workspace/gdscan.mjs';
+import { drift, adapterFingerprint, sdkFingerprint } from '../../src/workspace/conformance.mjs';
+import { makeSessionCopy } from '../../src/workspace/sessioncopy.mjs';
+import { buildRegistry } from '../../src/gateway/compose.mjs';
+import { callDaemon, daemonInfo, pidPath, socketPath } from '../../src/gateway/daemon.mjs';
+import { processStart } from '../../src/workspace/lease.mjs';
+import { serveMcp } from '../../src/mcp/server.mjs';
+import { ownHome } from '../../src/workspace/home.mjs';
+import { parseArgs } from '../../src/cli/main.mjs';
+import { whatItSaid } from '../../src/core/qa.mjs';
+import { knownTests } from '../../tools/docs/traceability.mjs';
+
+const w = (f, t) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, t); };
+const reg = buildRegistry(); const started = []; after(() => { for (const c of started) { try { c.kill('SIGTERM'); } catch { /* gone */ } } });
+
+test('T-KNOB-RESERVED: a knob is the game\'s own, and what is private comes last', () => {
+  for (const k of ['HOME', 'PATH', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'LD_PRELOAD', 'LD_LIBRARY_PATH', 'GODOT', 'GODOT_SILENCE_ROOT_WARNING', 'DISPLAY', 'TMPDIR', 'GAMO_STUDIO_ADAPTER', 'GAMO_STUDIO_TOKEN', 'NODE_OPTIONS', 'LIBGL_DRIVERS_PATH', 'VK_ICD_FILENAMES']) assert.equal(reservedKnob(k), true, k);
+  for (const k of ['QC_FIXTURE', 'QC_NO_SAVE', 'MOMONIUM_TIER', 'IDLE_FIXTURE_PHASE', 'GAMO_STUDIO_TEST_HOOKS', 'GAMO_STUDIO_TEST_ATTACH_FRAME', 'HOMEWORK', 'PATHS']) assert.equal(reservedKnob(k), false, k);
+  const run = { env: { home: '/r/home', data: '/r/data', config: '/r/config', cache: '/r/cache' } };
+  const env = gameEnv(run, { HOME: '/real', XDG_DATA_HOME: '/real/share', PATH: '/mine', QC_FIXTURE: '1' });
+  assert.deepEqual([env.HOME, env.XDG_DATA_HOME, env.PATH, env.QC_FIXTURE], ['/r/home', '/r/data', process.env.PATH, '1']);
+  const d = tmp('gs-knobs-'); w(path.join(d, 'project.godot'), ''); w(path.join(d, 'a.gd'), 'var a := OS.get_environment("MY_KNOB")\nconst K := "KNOB_BY_NAME"\n'); w(path.join(d, 'b.gd'), 'const X := "NOT_READ_HERE"\n'); assert.deepEqual([...knobsOf(d)].sort(), ['KNOB_BY_NAME', 'MY_KNOB']);
+});
+
+test('T-DRIFT-ADAPTER: another game, another adapter and another SDK are drift, each by name', () => {
+  const d = tmp('gs-drift-unit-'); const script = path.join(d, 'adapter.gd'); w(script, 'extends RefCounted\n'); const said = { schema: 'gamo-studio.adapter/1', speeds: ['1'] }; const tree = 'a'.repeat(64);
+  assert.deepEqual(drift(said, { tree, script }), ['game', 'adapter', 'sdk'], 'nothing was ever seen');
+  const seen = { ...said, verified_game_commit: 'b'.repeat(40), verified_source_tree_sha256: tree, verified_adapter_sha256: adapterFingerprint(script, said), verified_sdk_sha256: sdkFingerprint().sha256 };
+  assert.deepEqual(drift(seen, { tree, script }), [], 'what conform writes is not the adapter');
+  assert.deepEqual(drift(seen, { tree: 'c'.repeat(64), script }), ['game']); assert.deepEqual(drift({ ...seen, speeds: ['1', '20'] }, { tree, script }), ['adapter'], 'a manifest that promises more');
+  assert.deepEqual(drift(seen, { tree, script, sdk: 'd'.repeat(64) }), ['sdk']); fs.appendFileSync(script, 'func points() -> int:\n\treturn 7\n'); assert.deepEqual(drift(seen, { tree, script }), ['adapter']);
+  const sdk = path.join(d, 'sdk'); fs.cpSync(path.join(STUDIO_ROOT, 'sdk', 'godot', 'studio'), sdk, { recursive: true }); assert.equal(sdkFingerprint(sdk).sha256, sdkFingerprint().sha256); fs.appendFileSync(path.join(sdk, 'carry.gd'), '# another line\n'); assert.notEqual(sdkFingerprint(sdk).sha256, sdkFingerprint().sha256);
+});
+
+test('T-QA-STANDS-ON: a gate run says what it left out, a gate changed on disk is not its commit\'s, and a stale adapter decides no release', async () => {
+  const repo = tmp('gs-gate-repo-'); const git = (...a) => { const r = spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@invalid', ...a], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
+  w(path.join(repo, 'toy', 'project.godot'), 'config_version=5\n\n[application]\n\nconfig/name="Toy"\n'); w(path.join(repo, 'toy', 'main.gd'), 'extends Node\n');
+  const A = path.join(repo, 'gamo-studio', 'adapters', 'toy'); const M = path.join(A, 'studio.json'); w(path.join(A, 'adapter.gd'), 'extends RefCounted\n'); w(M, `${JSON.stringify({ schema: 'gamo-studio.adapter/1', game: 'toy', qa: { dir: 'qa' } }, null, 2)}\n`);
+  w(path.join(A, 'qa', 'requirements.json'), JSON.stringify({ format: 'gamo-qa-requirements', format_version: 1, requirements: [{ id: 'REQ-ONE', risk: 'low', text: 'the first thing holds', source: 'toy/main.gd' }] })); w(path.join(A, 'qa', 'quarantine.json'), JSON.stringify({ format: 'gamo-qa-quarantine', format_version: 1, entries: [] }));
+  const check = (id, extra = {}) => ({ id, type: 'command', title: `the check ${id} of the toy's gate`, requirements: ['REQ-ONE'], risk: 'low', with: { command: 'studio.version', input: {}, expect: {} }, ...extra }); const suite = (id, checks) => JSON.stringify({ format: 'gamo-qa-suite', format_version: 1, id, kind: 'unit', title: `the suite ${id} of the toy`, checks });
+  const one = path.join(A, 'qa', 'suites', 'one.json'); w(one, suite('one', [check('a'), check('b'), check('c', { required: false })])); w(path.join(A, 'qa', 'suites', 'two.json'), suite('two', [check('d')]));
+  spawnSync('git', ['init', '-q', repo]); git('add', '-A'); git('commit', '-qm', 'toy'); const home = tmp('gs-gate-home-'); const run = async (i = {}) => { const e = await reg.invoke('qa.run', { project: 'toy', ...i }, { repo, home, ceiling: ['read', 'control'] }); assert.equal(e.ok, true, JSON.stringify(e.error ?? '').slice(0, 900)); return e; };
+  // nobody has seen this adapter live: the gate passes, says so, and is no release's
+  const stale = await run(); assert.equal(stale.result.gate.status, 'passed'); assert.deepEqual([stale.result.build.dirty, stale.result.build.conformance.state, stale.result.build.release_eligible], [[], 'stale', false]); assert.match(stale.result.build.not_eligible.join(), /conformance: stale/); assert.match((stale.warnings ?? []).join(), /conformance: stale/);
+  const m = JSON.parse(fs.readFileSync(M, 'utf8')); const tree = makeSessionCopy({ repo, gamePath: 'toy', dest: path.join(tmp('gs-gate-copy-'), 'c'), includeDirty: false }).source_tree_sha256;
+  w(M, `${JSON.stringify({ ...m, verified_game_commit: git('rev-parse', 'HEAD').trim(), verified_source_tree_sha256: tree, verified_adapter_sha256: adapterFingerprint(path.join(A, 'adapter.gd'), m), verified_sdk_sha256: sdkFingerprint().sha256 }, null, 2)}\n`); git('commit', '-qam', 'toy: conformed');
+  const whole = await run(); assert.deepEqual([whole.result.build.conformance, whole.result.build.release_eligible, whole.result.left_out, whole.warnings ?? []], [{ state: 'verified', drift: [] }, true, [], []]);
+  // a run of some checks says which required ones it did not run, those of suites it was not asked for included; an optional one is not missed
+  assert.deepEqual((await run({ checks: ['one/a'] })).result.left_out, ['one/b', 'two/d']); assert.deepEqual((await run({ suites: ['one'] })).result.left_out, ['two/d']);
+  // a requirement that no check covers is named beside the passed gate (L3)
+  const R = path.join(A, 'qa', 'requirements.json'); const q = JSON.parse(fs.readFileSync(R, 'utf8')); w(R, JSON.stringify({ ...q, requirements: [...q.requirements, { id: 'REQ-TWO', risk: 'low', text: 'the second thing holds', source: 'toy/main.gd' }] })); const two = await run(); assert.deepEqual([two.result.gate.status, two.result.uncovered], ['passed', ['REQ-TWO']]); assert.match(two.warnings.join(), /no check covers REQ-TWO/); w(R, JSON.stringify(q)); assert.deepEqual((await run()).result.build.dirty, []);
+  // the gate itself weakened, and not committed
+  w(one, suite('one', [check('a')])); const weak = await run(); assert.equal(weak.result.gate.status, 'passed'); assert.deepEqual([weak.result.build.release_eligible, weak.result.build.dirty], [false, ['gamo-studio/adapters/toy/qa/suites/one.json']]);
+});
+
+test('T-ARTIFACT-CONFINED: artifact.get serves the artifacts and nothing beside them, wherever the path begins', async () => {
+  const home = tmp('gs-art-'); const run = 'session-20261224T000000000Z-abcdef'; const D = path.join(home, 'runs', run); w(path.join(D, 'manifest.json'), '{}'); w(path.join(D, 'session.json'), '{"path":"/home/somebody"}'); w(path.join(D, 'artifacts', 'frames', 'a.txt'), 'a frame');
+  const get = (p) => reg.invoke('artifact.get', { run, path: p }, { home });
+  for (const p of ['artifacts/frames/a.txt', './artifacts/frames/a.txt', 'artifacts/frames/../frames/a.txt']) { const e = await get(p); assert.equal(e.ok, true, p); assert.equal(e.result.artifact.path, 'artifacts/frames/a.txt'); }
+  for (const p of ['artifacts/../session.json', 'artifacts/frames/../../session.json', 'artifacts/../manifest.json', 'artifacts/..', 'session.json', '../x']) assert.equal((await get(p)).error?.code, 'E_PATH', p);
+});
+
+test('T-WIRE-UTF8: a character across two chunks of the gateway\'s socket is one character, in a request and in an answer', async () => {
+  const home = tmp('gs-utf8-'); const child = spawn(process.execPath, [path.join(STUDIO_ROOT, 'bin', 'gstudio-daemon')], { env: { ...process.env, GAMO_STUDIO_HOME: home }, stdio: 'ignore' }); started.push(child);
+  const t0 = Date.now(); while (!daemonInfo(home) && Date.now() - t0 < 20000) await new Promise((ok) => setTimeout(ok, 50)); assert.ok(daemonInfo(home), 'the gateway runs');
+  const line = Buffer.from(`${JSON.stringify({ jsonrpc: '2.0', id: 'x', method: '가나다라', params: {} })}\n`); const cut = line.indexOf(Buffer.from('나')) + 1;   // inside the character
+  const answer = await new Promise((ok, no) => { const c = net.createConnection(socketPath(home)); let buf = Buffer.alloc(0); c.on('error', no); c.on('connect', () => { c.setNoDelay(true); c.write(line.subarray(0, cut)); setTimeout(() => c.write(line.subarray(cut)), 80); }); c.on('data', (d) => { buf = Buffer.concat([buf, d]); if (buf.includes(10)) { c.destroy(); ok(buf.toString('utf8')); } }); });
+  assert.match(answer, /가나다라/); assert.doesNotMatch(answer, /�/); child.kill('SIGTERM');
+  // and the client: a gateway whose answer comes in two pieces
+  const other = tmp('gs-utf8-c-'); fs.writeFileSync(pidPath(other), JSON.stringify({ pid: process.pid, start: processStart(process.pid) }));
+  const server = net.createServer((c) => { c.on('error', () => {}); c.once('data', (d) => { const { id } = JSON.parse(d.toString('utf8')); const out = Buffer.from(`${JSON.stringify({ jsonrpc: '2.0', id, result: { ok: true, text: '가나다라' } })}\n`); const at = out.indexOf(Buffer.from('다')) + 2; c.write(out.subarray(0, at)); setTimeout(() => c.write(out.subarray(at)), 80); }); });
+  await new Promise((ok) => server.listen(socketPath(other), ok)); try { assert.deepEqual(await callDaemon('studio.version', { input: {} }, { home: other }), { ok: true, text: '가나다라' }); } finally { server.close(); }
+});
+
+test('T-MCP-GRANT: a privileged call that cannot be put on record is not made; a command of the CLI alone says why', async () => {
+  const home = tmp('gs-grant-'); const input = new PassThrough(); const output = new PassThrough(); const msgs = []; let buf = ''; output.on('data', (d) => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { msgs.push(JSON.parse(buf.slice(0, i))); buf = buf.slice(i + 1); } });
+  const made = []; const daemon = { info: () => ({ pid: 1 }), call: async (id) => { made.push(id); return { ok: true, command: id, result: {} }; } }; serveMcp({ input, output, log: new PassThrough(), home, profile: 'play', allow: ['authoring', 'destructive'], daemon });
+  let n = 0; const rpc = async (method, params) => { const id = ++n; input.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`); const t0 = Date.now(); while (!msgs.some((x) => x.id === id) && Date.now() - t0 < 5000) await new Promise((ok) => setTimeout(ok, 10)); return msgs.find((x) => x.id === id); };
+  await rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'unit', version: '0' } }); const call = (id, i) => rpc('tools/call', { name: 'studio_call', arguments: { id, input: i } }); const init = { id: 'paper-boat', name: 'Paper Boat', expected_revision: 'a'.repeat(64) };
+  const log = path.join(home, 'logs', 'grants.ndjson'); fs.mkdirSync(log, { recursive: true });   // a folder where the log should be: it cannot be written
+  const no = await call('game.init', init); assert.equal(no.result.isError, true); assert.equal(no.result.structuredContent.error.code, 'E_PATH'); assert.match(no.result.structuredContent.error.message, /grants must be recorded/); assert.deepEqual(made, []);
+  fs.rmdirSync(log); const yes = await call('game.init', init); assert.equal(yes.result.isError ?? false, false, JSON.stringify(yes)); assert.deepEqual(made, ['game.init']); assert.equal(JSON.parse(fs.readFileSync(log, 'utf8')).command, 'game.init');
+  const rm = await call('game.remove', { id: 'paper-boat', confirm: 'paper-boat', expected_revision: 'a'.repeat(64) }); assert.equal(rm.result.structuredContent.error.code, 'E_PERMISSION'); assert.match(rm.result.structuredContent.error.message, /use the CLI/); assert.doesNotMatch(rm.result.structuredContent.error.message, /undefined/);
+});
+
+test('T-TRACE-BORDER: an id is an id of its own, not the end of another word', () => { const ids = knownTests(); assert.ok(ids.has('T-TRACE-BORDER')); assert.equal(ids.has('T-MEASURED'), false); });
+
+test('T-HOME-OWNER: a home of Studio\'s own is the owner\'s alone, whoever made the folder', () => {
+  const mode = (d) => fs.statSync(d).mode & 0o777; const d = tmp('gs-own-'); fs.chmodSync(d, 0o775); ownHome(d); assert.equal(mode(d), 0o700, 'an empty folder named for it');
+  for (const n of ['runs', 'replays', 'lease.json']) fs.mkdirSync(path.join(d, n)); fs.chmodSync(d, 0o755); ownHome(d); assert.equal(mode(d), 0o700); fs.writeFileSync(path.join(d, 'letter.txt'), ''); fs.chmodSync(d, 0o775); ownHome(d); assert.equal(mode(d), 0o775, 'a folder with somebody\'s own things is not touched');
+  const n = path.join(d, 'new'); ownHome(n); assert.equal(mode(n), 0o700);
+});
+
+test('T-CLI-SWITCH: a switch written out, and a word that belongs to nothing', () => {
+  const a = (...w) => parseArgs(['snapshot.save', 's', ...w], reg).input; assert.deepEqual([a('--overwrite').overwrite, a('--overwrite', 'true').overwrite, a('--overwrite', 'false').overwrite, a('--overwrite', '--name', 'x').name], [true, true, false, 'x']);
+  assert.throws(() => a('--overwrite', 'yes'), /"yes" belongs to nothing: snapshot\.save .*--overwrite is a switch and takes no value but true or false/); assert.throws(() => parseArgs(['studio.version', 'hello'], reg), /"hello" belongs to nothing/); assert.throws(() => parseArgs(['no.such', 'hello'], reg), /no command of this Studio/);
+});
+
+test('T-QA-SAYS: the reason of a failed script is what it wrote', () => {
+  const says = whatItSaid;
+  assert.equal(says('Godot Engine v4.7\nok 1 the first\n\u001b[31mFAIL the second: 3 is not 4\u001b[0m\ndone, 1 failed\n'), 'FAIL the second: 3 is not 4 | done, 1 failed'); assert.equal(says('one\ntwo\nthree\n'), 'two | three'); assert.equal(says('all: 0 failed\nbye\n'), 'all: 0 failed | bye'); assert.match(whatItSaid(null), /could not be read/);
+});

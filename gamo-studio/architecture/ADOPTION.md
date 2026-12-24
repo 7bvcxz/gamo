@@ -12,7 +12,7 @@ contains nothing of Studio (§3, column 8).
 | Project | State of the game | In Studio | Clock and speed (headless) | Checkpoint |
 |---|---|---|---|---|
 | `quadrillion-corn` 0.1.13 | in development | adopted in Steps 27–28 (its team gate is open, #224) | exact; 20x at its speed | exact, with its picture (Step 35) |
-| `motorio` 1.0.46 | in development, the main game | adopted in Step 29 | exact; 20x at its speed | exact, with its picture |
+| `motorio` 1.0.47 | in development, the main game | adopted in Step 29 | exact; 20x at its speed | exact, with its picture |
 | `momonium` 0.85.0 | in development, shipped on Pages | **adopted** | exact; 10x at its speed | exact; the picture is not put back, and says so |
 | `momonium/experiments` 0.101.0 (the Fun Lab) | nine small experiments; how they go on is the owner's open decision (`DECISION.md`) | **adopted** (project id `momonium-experiments`) | exact; 20x at its speed | none: the Lab keeps nothing; a run is had again by its inputs |
 | `popcorn-glory` 0.48.1 | a release candidate that waits for the owner's word (`RELEASE_CHECKLIST.md`), on Pages | **adopted** | exact; 2x at its speed (§2.4) | exact; the picture is not put back, and says so |
@@ -190,6 +190,9 @@ that asks for the new SDK says so (`sdk_range: "^0.2.2"`), and an older Studio r
   back (Momonium); a finger still down on a control that something else has covered since (every game). With the finger up, or when the HUD is done, it is taken: on the busiest
   island tried the longest wait was 17 ticks, and 68 of 600 ticks were refused. How often a random hand meets that is in §3.
 - The three routes that were played (`popcorn-glory`, `momonium`, the Lab) are first minutes. Nobody has asked these games about an hour.
+- **Not every number and setting of these games is reached by a command.** `content.*` (read, plan, apply, undo) works for Corn and the reference. Motorio and the six keep
+  their numbers in code or in files that no manifest declares, though Momonium's, Popcorn's and Windup's are JSON already. A command for the settings screen exists for Corn and
+  Motorio; the six have a toggle (`sound`, `comfort`) or a general `press`. It is the owner's first requirement (U-01), and the largest thing left (FINAL_AUDIT.md §6).
 - No quality gate (`qa/`) was written for the six. Their own tests run as they are (§3, column 9).
 - The six routes are played in one window, 720 by 1280. Another window is another layout; a checkpoint carries its own (SNAPSHOTS §6).
 - Rendered speed is the host's (software GL here); nothing is promised about it.

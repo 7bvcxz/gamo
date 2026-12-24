@@ -34,11 +34,16 @@ export function killGroup(pid, signal = 'SIGKILL') {
 /**
  * The environment for a game process (ADAPTER_CONTRACT §7, ADR-0008): an allowlist of the parent's
  * variables (no credentials, no game knobs), then a private HOME and private XDG homes. Game
- * environment knobs (QC_*, MOMONIUM_*) only through `extra`, which the launcher records.
+ * environment knobs (QC_*, MOMONIUM_*) only through `extra`, which the launcher records. What is private comes last: nothing in `extra` can
+ * name another home or another program (AUDIT H1: a fixture session was given the player's own folder this way, and another `godot`).
  */
 export const ENV_ALLOWLIST = Object.freeze(['PATH', 'LANG', 'LC_ALL', 'TZ', 'DISPLAY', 'XAUTHORITY']);
 export function gameEnv(run, extra = {}) {
   const base = {};
   for (const k of ENV_ALLOWLIST) if (process.env[k] !== undefined) base[k] = process.env[k];
-  return { ...base, HOME: run.env.home, XDG_DATA_HOME: run.env.data, XDG_CONFIG_HOME: run.env.config, XDG_CACHE_HOME: run.env.cache, ...extra };
+  return { ...extra, ...base, HOME: run.env.home, XDG_DATA_HOME: run.env.data, XDG_CONFIG_HOME: run.env.config, XDG_CACHE_HOME: run.env.cache };
 }
+/** The knobs of Studio's own tests that a caller may set in a fixture session. */
+export const TEST_KNOBS = Object.freeze(['GAMO_STUDIO_TEST_HOOKS', 'GAMO_STUDIO_TEST_ATTACH_FRAME']);
+/** Whether a name belongs to the system, the engine or Studio: no game's knob, even where a game reads it. */
+export const reservedKnob = (name) => !TEST_KNOBS.includes(name) && (ENV_ALLOWLIST.includes(name) || /^(HOME|SHELL|USER|LOGNAME|PWD|IFS|ENV|TMP|TEMP|TMPDIR)$|^(XDG|LD|DYLD|GODOT|GAMO_STUDIO|BASH|LC|WAYLAND|X11|SDL|VK|MESA|LIBGL|GALLIUM|EGL|GL|DBUS|PULSE|ALSA|PIPEWIRE|NODE|PYTHON|PLAYWRIGHT)(_|$)/.test(name));

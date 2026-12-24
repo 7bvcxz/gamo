@@ -144,12 +144,12 @@ test('denied fixture access and the child environment allowlist', async () => {
   const g = gateway();
   process.env.GITHUB_TOKEN_TEST_CANARY = 'must-not-reach-the-game';
   try {
-    assert.equal((await g.invoke('session.start', { project: SANDBOX, fixture_env: { QC_FIXTURE: '1' } })).error.code, 'E_PERMISSION');
-    const s = ok(await g.invoke('session.start', { project: SANDBOX, fixture_env: { QC_FIXTURE: '1' } }, { ceiling: ['read', 'capture', 'input', 'control', 'fixture'] }));
+    assert.equal((await g.invoke('session.start', { project: SANDBOX, fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } })).error.code, 'E_PERMISSION');
+    const s = ok(await g.invoke('session.start', { project: SANDBOX, fixture_env: { GAMO_STUDIO_TEST_HOOKS: '1' } }, { ceiling: ['read', 'capture', 'input', 'control', 'fixture'] }));
     const env = environOf(s.pid);
-    const allowed = new Set([...ENV_ALLOWLIST, 'HOME', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'QC_FIXTURE', 'GAMO_STUDIO_PORT', 'GAMO_STUDIO_TOKEN', 'GAMO_STUDIO_SESSION', 'GAMO_STUDIO_GAME_COMMIT', 'GAMO_STUDIO_MODE', 'GAMO_STUDIO_ADAPTER', 'GAMO_STUDIO_FIXED_FPS']);
+    const allowed = new Set([...ENV_ALLOWLIST, 'HOME', 'XDG_DATA_HOME', 'XDG_CONFIG_HOME', 'XDG_CACHE_HOME', 'GAMO_STUDIO_TEST_HOOKS', 'GAMO_STUDIO_PORT', 'GAMO_STUDIO_TOKEN', 'GAMO_STUDIO_SESSION', 'GAMO_STUDIO_GAME_COMMIT', 'GAMO_STUDIO_MODE', 'GAMO_STUDIO_ADAPTER', 'GAMO_STUDIO_FIXED_FPS']);
     assert.deepEqual(Object.keys(env).filter((k) => !allowed.has(k)), [], 'only allowlisted variables reach the game');
-    assert.equal(env.QC_FIXTURE, '1'); assert.ok(!('GITHUB_TOKEN_TEST_CANARY' in env));
+    assert.equal(env.GAMO_STUDIO_TEST_HOOKS, '1'); assert.ok(!('GITHUB_TOKEN_TEST_CANARY' in env));
     assert.ok(env.HOME.startsWith(path.join(g.home, 'runs', s.session)));
     ok(await g.invoke('session.stop', { session: s.session }));
   } finally { delete process.env.GITHUB_TOKEN_TEST_CANARY; }

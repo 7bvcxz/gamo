@@ -117,7 +117,7 @@ What quarantine does:
 
 **What a check's result carries:**
 - its status and reason;
-- its evidence: the build (commit, the game's uncommitted paths, `release_eligible`), the scenario and its runs, the
+- its evidence: the build (commit, what of it is not committed, `conformance`, `release_eligible`), the scenario and its runs, the
   seed and provenance, the tick, the replay and the failure package, the frames, expected and actual;
 - its metrics;
 - its artifacts, each with path, size, kind and SHA-256, copied into the run's folder;
@@ -125,6 +125,13 @@ What quarantine does:
 
 **What the report adds:** the host (machine, CPU, cores, memory, load at start and end), the gate, the requirements'
 statuses, and each suite file's hash.
+
+**What a passed gate does not say, the report says** (Step 32, the final audit's H3 to H5 and L3; T-QA-STANDS-ON):
+- `left_out`: the required checks of the whole gate that this run did not run, those of suites it was not asked for included;
+- `uncovered`: the requirements that no check covers (Motorio's gate has two: `REQ-ANIMATION`, `REQ-WEB-RUNS`);
+- `build.conformance`: whether the adapter was seen live on this game with this SDK. On a stale one the checks are judged as they are, with a warning;
+- `build.release_eligible`, and `not_eligible` with why it is not: something is not committed (the game, Studio, or the adapter's folder, where the gate itself
+  lies), or the adapter is stale. `release.verify` wants it `true` and `left_out` empty.
 
 **The report is sealed** (review F3):
 - written once and read-only, with the SHA-256 of its canonical body inside it and in the project's journal of runs

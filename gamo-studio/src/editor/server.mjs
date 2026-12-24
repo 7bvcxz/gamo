@@ -137,7 +137,7 @@ export async function startEditor({ home = studioHome(), port = 0, mode = 'read'
         let buf; try { buf = Buffer.alloc(o.size); fs.readSync(o.fd, buf, 0, o.size, 0); } finally { fs.closeSync(o.fd); }
         const sha = crypto.createHash('sha256').update(buf).digest('hex');
         if (env.result.sha256 && sha !== env.result.sha256) return send(res, 200, { ok: false, command: 'capture.frame', error: { code: 'E_CHECK_FAILED', message: 'the frame file does not hash to what the runtime reported', details: { expected: env.result.sha256, actual: sha } }, cli });
-        return send(res, 200, buf, 'image/png', { 'X-Studio-Tick': String(env.result.tick ?? ''), 'X-Studio-CLI': encodeURIComponent(cli) });
+        return send(res, 200, buf, 'image/png', { 'X-Studio-Tick': String(env.result.tick ?? ''), 'X-Studio-To-Image': JSON.stringify(env.result.to_image ?? null), 'X-Studio-CLI': encodeURIComponent(cli) });
       }
       return refuse(res, 404, 'E_PATH', 'not found');
     } catch (e) {

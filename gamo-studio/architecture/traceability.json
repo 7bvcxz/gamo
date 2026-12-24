@@ -15,7 +15,8 @@
     "corn-pilot-e2e.mjs",
     "motorio-29.mjs",
     "adopt-30.mjs"
-   ]
+   ],
+   "open": "every operation of Studio is a command; not every number of every game: Corn and the reference have data commands (content.*), the other seven games keep theirs in files or code, and six have no settings command beyond a press or a toggle (ADOPTION.md, issue in the backlog of FINAL_AUDIT.md)"
   },
   {
    "asks": "U-02 commands have discoverable schemas, structured results, artifacts that can be fetched",
@@ -56,7 +57,7 @@
     "motorio-29.mjs",
     "adopt-30.mjs"
    ],
-   "open": "what a game's own frame costs bounds it: Popcorn & Glory reaches 4x, Momonium about 12x, a 43-machine factory of Motorio 17x; rendered and Web speeds are not promised (ADOPTION.md, PILOT_*.md)"
+   "open": "what a game's own frame costs bounds it: Popcorn & Glory keeps 2x, Momonium about 12x, a 43-machine factory of Motorio 17x; rendered and Web speeds are not promised (ADOPTION.md, PILOT_*.md)"
   },
   {
    "asks": "U-05 accelerated QA loses no tick and goes round no rule",
@@ -177,7 +178,9 @@
    "asks": "U-14 saves of players go on loading and are never touched",
    "tests": [
     "ISO-HOME",
-    "SNAP-FILES"
+    "SNAP-FILES",
+    "KNOB-RESERVED",
+    "KNOB-SESSION"
    ],
    "runs": [
     "realdirs.mjs",
@@ -216,7 +219,8 @@
   {
    "asks": "U-17 real runs, browser tests, pictures, deterministic comparison and independent QA; no success made up",
    "tests": [
-    "MEASURED",
+    "QA-SEEDED",
+    "TS-MATRIX",
     "TEAM-GATE",
     "EVD-GAPS"
    ],
@@ -281,7 +285,10 @@
     "ISO-CROSS",
     "SEC-ARGV",
     "MCP-LINKS",
-    "B26-FAILCLOSED"
+    "B26-FAILCLOSED",
+    "KNOB-RESERVED",
+    "KNOB-SESSION",
+    "ARTIFACT-CONFINED"
    ],
    "runs": [
     "realdirs.mjs"
@@ -378,7 +385,9 @@
     "ADP-CENSUS",
     "ADP-SYMBOLS",
     "ADP-PURPOSE",
-    "ADP-COMMANDS"
+    "ADP-COMMANDS",
+    "DRIFT-ADAPTER",
+    "QA-STANDS-ON"
    ],
    "docs": [
     "architecture/ADAPTER_CONTRACT.md"
@@ -564,7 +573,9 @@
      "tests": [
       "SEC-ARGV",
       "GW-ORPHAN",
-      "QA-ARTIFACT"
+      "QA-ARTIFACT",
+      "SCN-LAUNDER",
+      "KNOB-SESSION"
      ]
     }
    ]
@@ -664,7 +675,7 @@
     {
      "asks": "limits measured honestly; a matrix of runtimes",
      "tests": [
-      "MEASURED",
+      "CLK-RATE",
       "SCHED-RESPONSIVE"
      ],
      "docs": [
@@ -858,6 +869,9 @@
       "ANIM-CLI",
       "ANIM-OBSERVE",
       "EDITOR-MODULES-COMMANDS"
+     ],
+     "runs": [
+      "editor-modules-e2e.mjs"
      ]
     }
    ]
@@ -1144,7 +1158,9 @@
       "B26-FAILCLOSED",
       "B26-ROLLBACK",
       "B26-MATRIX",
-      "B26-QA"
+      "B26-QA",
+      "B26-LEFT-OUT",
+      "QA-STANDS-ON"
      ]
     },
     {
@@ -1154,6 +1170,9 @@
      ],
      "docs": [
       "architecture/RELEASE.md"
+     ],
+     "runs": [
+      "release-e2e.mjs"
      ]
     }
    ]
@@ -1237,7 +1256,8 @@
      ],
      "runs": [
       "motorio-29.mjs"
-     ]
+     ],
+     "open": "two of the gate's 21 requirements are covered by no check and say so: the look of the animations (REQ-ANIMATION) and the browser (REQ-WEB-RUNS, which motorio-29.mjs runs outside the gate)"
     },
     {
      "asks": "a standalone build, old saves, speeds measured",

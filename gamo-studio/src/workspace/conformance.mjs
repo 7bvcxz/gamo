@@ -3,6 +3,7 @@
 // through commands (adapter.conform).
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { StudioError } from '../core/errors.mjs';
@@ -12,6 +13,7 @@ import { stripComment } from './timepatterns.mjs';
 import { timeLint, domainOf } from './timelint.mjs';
 import { readProject } from './godotproject.mjs';
 import { userDirsOf } from './discover.mjs';
+import { makeSessionCopy } from './sessioncopy.mjs';
 
 export function adapterPaths(project, repo = REPO_ROOT) {
   const dir = project.kind === 'studio' ? path.join(repo, path.dirname(project.path), 'adapter') : path.join(repo === REPO_ROOT ? STUDIO_ROOT : path.join(repo, 'gamo-studio'), 'adapters', project.id);
@@ -19,6 +21,39 @@ export function adapterPaths(project, repo = REPO_ROOT) {
 }
 
 /** The rate Studio launches engine-fixed-step with: the adapter's quantum (CLOCK §6), else the project setting. */
+/** The runner and what it brings, as one hash: what a session of any game is run by. */
+export function sdkFingerprint(dir = path.join(STUDIO_ROOT, 'sdk', 'godot', 'studio')) {
+  const files = fs.readdirSync(dir).filter((f) => f.endsWith('.gd')).sort(); const h = crypto.createHash('sha256');
+  for (const f of files) h.update(`${f}\0`).update(fs.readFileSync(path.join(dir, f)));
+  return { sha256: h.digest('hex'), files };
+}
+/** The adapter as one hash: its script, and its manifest without what conformance itself writes into it. */
+export function adapterFingerprint(script, manifest) {
+  const said = Object.fromEntries(Object.entries(manifest ?? {}).filter(([k]) => !k.startsWith('verified_')));
+  return crypto.createHash('sha256').update(fs.readFileSync(script)).update('\0').update(JSON.stringify(said)).digest('hex');
+}
+/**
+ * What of a session is not what conformance saw live (ADAPTER_CONTRACT §6): the game's tree, the adapter, the SDK. Empty: verified. Until the
+ * final audit only the game was compared: an adapter that reported wrong points went on being "verified", and its verdict was PASS (AUDIT H2).
+ */
+export function drift(manifest, { tree, script, sdk = sdkFingerprint().sha256 }) {
+  const out = []; if (manifest?.verified_source_tree_sha256 !== tree) out.push('game');
+  if (manifest?.verified_adapter_sha256 !== adapterFingerprint(script, manifest)) out.push('adapter');
+  if (manifest?.verified_sdk_sha256 !== sdk) out.push('sdk'); return out;
+}
+/** Whether the game as a session would copy it now is the tree that was seen live: asked when the commits differ (conformed with uncommitted files that were committed since). */
+export function sameTree(repo, dir, sha256, includeDirty = true) {
+  const at = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-tree-')); try { return makeSessionCopy({ repo, gamePath: dir, dest: path.join(at, 'copy'), includeDirty }).source_tree_sha256 === sha256; } catch { return false; } finally { fs.rmSync(at, { recursive: true, force: true }); }
+}
+
+/** The conformance of a project as it lies in the checkout, without a session: what a gate or a report says it stood on ('none' without an adapter). */
+export function conformanceNow(project, repo = REPO_ROOT, includeDirty = true) {
+  const a = adapterPaths(project, repo); if (!fs.existsSync(a.script)) return { state: 'none', drift: [] };
+  let m = null; try { m = JSON.parse(fs.readFileSync(a.manifest, 'utf8')); } catch { /* no manifest: nothing was verified */ }
+  const seen = m?.verified_source_tree_sha256; const d = drift(m, { tree: seen && sameTree(repo, project.path, seen, includeDirty) ? seen : null, script: a.script });
+  return { state: d.length ? 'stale' : 'verified', drift: d };
+}
+
 export function quantumRate(manifest, project) {
   const q = manifest?.quantum?.value; return q && q.num > 0 ? q.den / q.num : project.physics_ticks_per_second;
 }

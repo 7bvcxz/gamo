@@ -9,14 +9,14 @@ import crypto from 'node:crypto';
 import { studioHome, createRun, finishRun, realUserDirs, watchRealDirs, watchChanges, attributeChanges } from '../workspace/home.mjs';
 import { discover } from '../workspace/discover.mjs';
 import { makeSessionCopy, buildIdentity, normaliseLaunch } from '../workspace/sessioncopy.mjs';
-import { efsLint } from '../workspace/gdscan.mjs';
-import { efsOptions, quantumRate, adapterPaths } from '../workspace/conformance.mjs';
+import { efsLint, knobsOf } from '../workspace/gdscan.mjs';
+import { efsOptions, quantumRate, adapterPaths, sdkFingerprint, drift } from '../workspace/conformance.mjs';
 import { engineIdentity } from '../workspace/engine.mjs';
 import { Lease, processStart, withHeavySlot, HeavyBusy, reapHostLease, hostLeaseDir } from '../workspace/lease.mjs';
 import { inRange } from '../protocol/wire.mjs';
 import { newRunId } from '../core/ids.mjs';
 import { StudioError } from '../core/errors.mjs';
-import { killGroup } from '../core/proc.mjs';
+import { killGroup, reservedKnob, TEST_KNOBS } from '../core/proc.mjs';
 import { REPO_ROOT, STUDIO_ROOT, homeRelative } from '../core/paths.mjs';
 import { NativeSession, RUNNER } from '../runtime/native.mjs';
 import { WebSession } from '../runtime/websession.mjs';
@@ -43,10 +43,8 @@ export function adapterFor(project, repo = REPO_ROOT) {
 }
 
 function sdkIdentity() {
-  const files = fs.readdirSync(SDK_DIR).filter((f) => f.endsWith('.gd')).sort();
-  const h = crypto.createHash('sha256');
-  for (const f of files) h.update(`${f}\0`).update(fs.readFileSync(path.join(SDK_DIR, f)));
-  return { version: SDK_VERSION, sha256: h.digest('hex'), files };
+  const { sha256, files } = sdkFingerprint(SDK_DIR);
+  return { version: SDK_VERSION, sha256, files };
 }
 
 /** Mutations that can end a game's hold: they may go ahead of an advance that waits for the end of one. */
@@ -148,7 +146,7 @@ export class Gateway {
   #session(id) { const s = this.sessions.get(id); if (!s) throw new StudioError('E_SESSION', `no session ${id}`, { session: id, known: [...this.sessions.keys()] }); return s; }
 
   view(s) {
-    return { session: s.id, project: s.project.id, runtime: s.runtime, mode: s.mode ?? 'realtime', conformance: s.conformance ?? 'none', renderer: s.renderer ?? 'none', state: s.native?.state ?? s.state, run: s.run.id, revision: String(s.revision),
+    return { session: s.id, project: s.project.id, runtime: s.runtime, mode: s.mode ?? 'realtime', conformance: s.conformance ?? 'none', ...(s.drift?.length ? { drift: s.drift } : {}), renderer: s.renderer ?? 'none', state: s.native?.state ?? s.state, run: s.run.id, revision: String(s.revision),
       pid: s.native?.pid ?? null, started: s.started, identity_sha256: s.identity?.identity_sha256 ?? null, queue: s.queueLength, exit: s.native?.exit ?? null,
       // a data change made since this session's copy was built, if any (content.apply marks it: Step 17 review M-1)
       content_stale: this.lease.list().find((h) => h.id === s.id)?.content_stale ?? null,
@@ -165,6 +163,9 @@ export class Gateway {
     const device = deviceOf(input, runtime); const viewport = input.viewport ?? (device ? PHONE_VIEWPORT : '960x540');
     const ceiling = ctx.ceiling ?? DEFAULT_CEILING;
     if (Object.keys(fixture_env).length && !ceiling.includes('fixture')) throw new StudioError('E_PERMISSION', 'fixture environment knobs make this a fixture session; request it explicitly (--allow fixture)', { fixture_env: Object.keys(fixture_env) });
+    // a knob is the game's own: never a home, a path, a library or a display (AUDIT H1: XDG_DATA_HOME led a session to the player's saves, PATH to another program)
+    const reserved = Object.keys(fixture_env).filter(reservedKnob);
+    if (reserved.length) throw new StudioError('E_PERMISSION', `${reserved.join(', ')}: the system's, the engine's or Studio's own; a fixture session sets only what the game itself reads`, { fixture_env: reserved });
     // sessions still starting count too, so concurrent starts cannot pass the cap (Step 05 review)
     if ([...this.sessions.values()].filter((x) => ['starting', 'ready'].includes(x.state) && !['stopped', 'crashed'].includes(x.native?.state)).length >= MAX_SESSIONS) throw new StudioError('E_SESSION', `at most ${MAX_SESSIONS} live sessions per gateway`);
     // resource limit (review F-L8): this host has lost its network to memory exhaustion before
@@ -208,6 +209,8 @@ export class Gateway {
       try { s.copy = makeSessionCopy({ repo: this.repo, gamePath: project.path, commit, dest: copyDir, includeDirty: include_dirty, variant }); }
       catch (e) { throw new StudioError('E_RUNTIME', `session copy of ${project.path} at ${commit} failed: ${String(e.message).split('\n')[0]}`, { commit, include_dirty }); }
       signal.throwIfAborted();
+      const strangers = Object.keys(fixture_env).filter((k) => !TEST_KNOBS.includes(k));
+      if (strangers.length) { const known = knobsOf(copyDir, [adapterPaths(project, this.repo).script].filter((f) => fs.existsSync(f))); const no = strangers.filter((k) => !known.has(k)); if (no.length) throw new StudioError('E_UNSUPPORTED', `${pid} reads no ${no.join(', ')} from the environment`, { fixture_env: no, known: [...known].sort().slice(0, 40) }); }
       if (runtime !== 'web') {
         progress('import', {});
         const imp = await this.#heavy(`import-${id}`, (track) => importProject(run, copyDir, { heavy: false, signal, onSpawn: track }), signal);
@@ -223,8 +226,9 @@ export class Gateway {
       s.efs = adapter ? efsLint(copyDir, efsOptions(adapter.manifest, project, this.repo)) : null;
       this.checkMode(s, mode, adapter);
       s.mode = mode; s.adapter = adapter;
-      // drift (ADAPTER_CONTRACT §6): the adapter was verified on one source tree; another tree makes every result "stale"
-      s.conformance = !adapter ? 'none' : (adapter.manifest?.verified_source_tree_sha256 === s.copy.source_tree_sha256 ? 'verified' : 'stale');
+      // drift (ADAPTER_CONTRACT §6): one game, one adapter and one SDK were seen live together; another of any of them makes every result "stale"
+      s.drift = adapter ? drift(adapter.manifest, { tree: s.copy.source_tree_sha256, script: adapter.script }) : [];
+      s.conformance = !adapter ? 'none' : s.drift.length ? 'stale' : 'verified';
       const fixedFps = mode === 'realtime' && !fixed_fps ? null : quantumRate(adapter?.manifest, project);   // the adapter's quantum (CLOCK §6)
       s.rate = quantumRate(adapter?.manifest, project);
       if (runtime === 'web') {

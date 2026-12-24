@@ -6813,7 +6813,8 @@
       },
       {
         "kind": "pad",
-        "id_pattern": "^pad:(stick|run|z|x|c)$"
+        "id_pattern": "^pad:(stick|run|z|x|c)$",
+        "space": "screen"
       }
     ],
     "events": {

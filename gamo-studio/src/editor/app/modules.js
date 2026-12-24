@@ -226,22 +226,33 @@ async function renderAnimation(box) {
 }
 // ---- world: entities over the runtime's own frame, with the data's areas -------------------------------------------
 async function renderWorld(box) {
-  box.innerHTML = `<p class="dim">Entities from the running game (entity.list) as markers at their positions — not their engine shapes — over its last frame, with the data's areas: rectangles in red, points in yellow. Positions and rectangles are edited in the table below: there is no drag-and-drop on the overlay.</p><div class="overlay"><img id="world-img" alt="the runtime frame under the overlay"><canvas id="world-ov" width="640" height="360" aria-label="entities and areas"></canvas></div><div id="world-fields"></div>`;
+  box.innerHTML = `<p class="dim">Entities from the running game (entity.list) as markers at their positions — not their engine shapes — over its last frame, with the data's areas: rectangles in red, points in yellow. Positions and rectangles are edited in the table below: there is no drag-and-drop on the overlay.</p><div class="overlay"><img id="world-img" alt="the runtime frame under the overlay"><canvas id="world-ov" width="640" height="360" aria-label="entities and areas"></canvas></div><p class="dim" id="world-count" aria-live="polite"></p><div id="world-fields"></div>`;
   renderFamily(FAMILIES.find((f) => f.id === 'world'), document.getElementById('world-fields'));
   if (!state.session) { box.querySelector('p').textContent += ' Select a rendered session to see the overlay.'; return; }
-  const fr = await api(`/api/frame?session=${encodeURIComponent(state.session)}`); if (fr.blob) document.getElementById('world-img').src = URL.createObjectURL(fr.blob);
+  const fr = await api(`/api/frame?session=${encodeURIComponent(state.session)}`); const img = document.getElementById('world-img'); const ov = document.getElementById('world-ov');
+  // the overlay is the picture's own pixels, whatever its size and shape (a portrait game was drawn over as if it were 640 by 360)
+  if (fr.blob) { img.src = URL.createObjectURL(fr.blob); try { await img.decode(); ov.width = img.naturalWidth; ov.height = img.naturalHeight; ov.parentElement.style.aspectRatio = `${ov.width} / ${ov.height}`; } catch { /* no picture: the markers are drawn on nothing */ } }
   const el = await run('entity.list', { session: state.session, limit: 500 }, { quiet: true }); const st = await run('state.get', { session: state.session, select: 'all' }, { quiet: true });
-  const g = document.getElementById('world-ov').getContext('2d'); g.clearRect(0, 0, 640, 360); g.lineWidth = 2;
+  const g = ov.getContext('2d'); g.clearRect(0, 0, ov.width, ov.height); g.lineWidth = 2;
+  // a place in the game (under its camera, or on its canvas) to the picture's pixels, by the frame's own transforms
+  const onto = (space, x, y) => { const t = fr.to_image?.[space]; return t ? [t[0] * x + t[2] * y + t[4], t[1] * x + t[3] * y + t[5]] : [x, y]; };
   // the areas of the level being played, when the data lists levels with a number and the game says which; else all
   let rows = M.schema ? expand(M.schema.fields, M.docs).filter((f) => f.role === 'area' && Array.isArray(f.value) && f.value.every((n) => typeof n === 'number')) : [];
   const levels = M.docs.content?.levels; const lvl = st.result?.state?.level;
   if (Array.isArray(levels) && typeof lvl === 'number') { const k = levels.findIndex((x) => x?.level === lvl); if (k >= 0) rows = rows.filter((r) => !/^\/levels\//.test(r.path) || r.path.startsWith(`/levels/${k}/`)); }
   for (const r of rows) {
-    if (r.value.length === 4) { g.strokeStyle = '#ff7b72'; g.strokeRect(r.value[0], r.value[1], r.value[2], r.value[3]); }
-    else if (r.value.length === 2) { g.strokeStyle = '#e3b341'; g.beginPath(); g.moveTo(r.value[0] - 5, r.value[1]); g.lineTo(r.value[0] + 5, r.value[1]); g.moveTo(r.value[0], r.value[1] - 5); g.lineTo(r.value[0], r.value[1] + 5); g.stroke(); }
+    const [x, y] = onto('world', r.value[0], r.value[1]);
+    if (r.value.length === 4) { const [x2, y2] = onto('world', r.value[0] + r.value[2], r.value[1] + r.value[3]); g.strokeStyle = '#ff7b72'; g.strokeRect(x, y, x2 - x, y2 - y); }
+    else if (r.value.length === 2) { g.strokeStyle = '#e3b341'; g.beginPath(); g.moveTo(x - 5, y); g.lineTo(x + 5, y); g.moveTo(x, y - 5); g.lineTo(x, y + 5); g.stroke(); }
   }
   g.fillStyle = 'rgba(108,182,255,.9)'; g.font = '10px monospace';
-  for (const e of el.result?.items ?? []) { const x = e.summary?.x; const y = e.summary?.y; if (typeof x !== 'number') continue; g.strokeStyle = '#6cb6ff'; g.strokeRect(x - 8, y - 8, 16, 16); g.fillText(e.id, x + 10, y - 10); }
+  // a marker for each entity that says where it is and is in the picture; how many are not is written, for a view without markers explains nothing (AUDIT M5)
+  let drawn = 0; let away = 0; let nowhere = 0;
+  for (const e of el.result?.items ?? []) {
+    const at = placeOf(e); if (!at) { nowhere += 1; continue; } const [x, y] = onto(el.result.spaces?.[e.kind] ?? 'world', ...at); if (x < 0 || y < 0 || x > ov.width || y > ov.height) { away += 1; continue; }
+    drawn += 1; g.strokeStyle = '#6cb6ff'; g.strokeRect(x - 8, y - 8, 16, 16); g.fillText(e.id, x + 10, y - 10);
+  }
+  document.getElementById('world-count').textContent = el.ok ? `${drawn} entities marked${away ? `, ${away} outside the picture` : ''}${nowhere ? `, ${nowhere} without a place` : ''}${el.result.truncated ? ` (the first ${el.result.items.length} of ${el.result.total})` : ''}` : `entity.list: ${el.error?.code} ${el.error?.message ?? ''}`;
 }
 // ---- audio and FX --------------------------------------------------------------------------------------------------
 async function renderAudio(box) {

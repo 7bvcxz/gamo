@@ -846,7 +846,7 @@ Run, from `gamo-studio/`:
 | integration idle29 T-BETWEEN-TICKS (review F3) | with the clock running and keys arriving, every read is the state between two ticks, in both game shapes, and a command is recorded where it ran (the recording plays back equal) | a request is answered after the next tick's inputs are in (78 of 239 reads on the old runner), or a command before the tick it follows is accounted for |
 | integration idle29 T-SNAP-TWO-KEYS (review F4) | two keys that hold one action are two keys after a rewind and a restore | a checkpoint keeps the action alone: letting one key go stops her |
 | integration idle29 T-REC-ONE-TEXT | a lab recording's row, serialised once, has the hash `state.hash` gives | the text put together from the fields is not the one the state hash hashes |
-| integration motorio29 T-MOT-CKPT-VIEW (review F1) | the same click does the same after a rewind and a restore, with the touch pad up, and on the settings' guide over where the sliders were | a checkpoint leaves out the pad or the sliders' places (called exact, and the click opened the map in one run and not in the other) |
+| integration motorio29 T-MOT-CKPT-VIEW (review F1) | the same click does the same after a rewind and a restore, with the touch pad up, on a slider of the settings, and on their guide over where the sliders were (nothing happens there since 1.0.47) | a checkpoint leaves out the pad or the sliders' places (called exact, and the click opened the map in one run and not in the other); the game's fix of #230 is lost |
 | integration motorio29 T-MOT-PAINT (review F2) | with every tick painted, the first digging of the fresh route is the unpainted run in every variable, at 40 ticks | what a picture draws from the global generator reaches the next tick |
 | integration motorio29 T-MOT-HASH-FUTURE (review F8) | two openings, one a picture ahead, have two state hashes | the hash leaves out what decides the future (they shared one for 1,400 ticks) |
 | unit motorio29 T-TSM-MASK-BYTES (F11), T-TSM-WINDOW, T-INP-GESTURE-WHOLE (F12), T-MOT-GATE (F6) | the save mask works on bytes; the window's layout is compared between equal windows only; a click has a place; the game declares a quality gate and names what it leaves out | two different binary saves compare equal; a layout difference in one window is dropped; a click lands at 0,0; the gate has a problem or a silent gap |
@@ -944,5 +944,22 @@ Run, from `gamo-studio/`:
 | integration corn35 T-CORN-PICTURE-LOST, T-CORN-PICTURE-SAVE | a picture that is missing, damaged, broken off in the middle or of another build never costs the state, is never claimed and is told with why; an open panel is open again without it | `picture: true` over an empty picture; or no checkpoint at all, because of one variable of the HUD |
 | acceptance corn-picture-35 (rendered) | fourteen situations of Corn, each restored and drawn as the run it is of: at the restored tick, one and two ticks and five seconds later; every carried value read again; another window; a notice's age; a checkpoint from before keeps its state and says that its picture is another | the reviewer's: the basket's count half a pixel off, the sound button saying On |
 
+### Step 32: what the final audit found
+
+Each fails on the code the audit saw; each answer was taken out once and its test seen to fail (`step32/mutations.log`).
+
+| Test | Guards | Fails when |
+|---|---|---|
+| unit final32 T-KNOB-RESERVED, integration final32 T-KNOB-SESSION | a fixture session takes only names that the game or its adapter reads, never a home, a path, a library, a display or a name of Studio's; what is private comes last | `XDG_DATA_HOME` leads a game to the player's saves, `PATH` to another program (H1) |
+| unit final32 T-DRIFT-ADAPTER, integration final32 T-DRIFT-LIVE | the game, the adapter and the SDK are each compared with what conformance saw; a session, its verdict, a scenario's run and `game.doctor` say which is another | an adapter that reports wrong points stays `verified`, its verdict `PASS` (H2) |
+| unit final32 T-QA-STANDS-ON | a gate run says what it left out, what no check covers, what is not committed (the gate itself included) and that its adapter is stale | a gate weakened on disk is the clean gate of its commit; a stale one is green without a word (H3, H5, L3) |
+| unit build26 T-B26-LEFT-OUT | `release.verify` takes only a whole gate, and names what was left out | a passed run of one check passes for the gate of a build with a known bug (H4) |
+| unit final32 T-ARTIFACT-CONFINED | `artifact.get` serves what lies in `artifacts/` | `artifacts/../session.json` is served, to a read-only agent too (M2) |
+| unit final32 T-WIRE-UTF8, integration final32 T-WIRE-UTF8-RUNNER | a character across two chunks of a socket is one character: into the gateway, out of it, and into the runner | Korean text of more than a chunk is damaged without a word (M3) |
+| unit final32 T-MCP-GRANT | no record of the grant, no call; a command of the CLI alone says why | the agents' door goes on when the grant log cannot be written (M6); "game.remove undefined" (L2) |
+| unit final32 T-TRACE-BORDER | an id is an id of its own | `NOT-MEASURED` proves a clause as "T-MEASURED" (M1) |
+| integration final32 T-FRAME-PLACES, acceptance editor-modules-e2e | a frame says how places lie on it, a list which kind of place each is; the editor marks a portrait game's buttons and a camera game's world where they are | the World view of six games is empty and says nothing (M5) |
+| unit final32 T-HOME-OWNER, T-CLI-SWITCH, T-QA-SAYS | a Studio home is its owner's alone; a word that belongs to nothing is named; a failed script's reason is what it wrote | L6, L5, L4 |
+
 ## Not yet built
-Step 28's independent QA (the Step 20 team gate) — under way (team run `team-20261217t040005-e026d7`). See `architecture/ROADMAP.md`.
+Nothing of a step. Step 28's independent QA (the Step 20 team gate, team run `team-20261217t040005-e026d7`) says `fail` and waits for the owner's word (#224); see `architecture/ROADMAP.md`.
