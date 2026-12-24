@@ -70,10 +70,10 @@ func before_inputs(_tick: int) -> void:
 
 func before_tick() -> void:
 	if bool(bypass.get("wall_energy", false)):
-		# a planted fault: the dolls' work counted by the wall clock, another amount at every speed. The matrix must catch it. Ten times over: on a quiet
-		# machine the stepped run and 20x are five seconds of wall time apart, in which no doll had earned anything
+		# a planted fault: energy that the wall clock gives, another amount at every speed. The matrix must catch it. (It moved the atelier's time before, which
+		# only says when the next turn may come: at two speeds that let every turn come the energy was the same, and the fault went by.)
 		var now := Time.get_ticks_usec()
-		game.atelier.time += 10.0 * float(now - int(bypass.get("_wall_last", now))) / 1000000.0
+		game.atelier.energy += float(now - int(bypass.get("_wall_last", now))) / 1000000.0
 		bypass["_wall_last"] = now
 
 ## Its _draw functions paint; what a tap hits is laid out in _layout and advance().

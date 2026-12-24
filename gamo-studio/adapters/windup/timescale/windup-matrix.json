@@ -263,7 +263,7 @@
         "h-20x"
       ],
       "dimension": "energy",
-      "why": "a rule on the wall clock (the atelier's time moved by elapsed real time): another amount at every speed"
+      "why": "a rule on the wall clock (energy given by elapsed real time): another amount at every speed"
     },
     {
       "id": "skipped-tick",
