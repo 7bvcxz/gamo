@@ -29,7 +29,7 @@ func _run() -> void:
 		print("PASS test_golden_power")
 	else:
 		print("FAIL test_golden_power (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:

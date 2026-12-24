@@ -150,7 +150,7 @@ func _run() -> void:
 
 	if failures == 0:
 		print("BUILD_TEST: PASS")
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, message: String) -> void:
 	if not condition:

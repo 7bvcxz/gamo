@@ -32,7 +32,7 @@ func _run() -> void:
 		print("PASS test_workbench")
 	else:
 		print("FAIL test_workbench (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:

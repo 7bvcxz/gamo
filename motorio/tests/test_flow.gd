@@ -417,7 +417,7 @@ func _run() -> void:
 
 	if failures == 0:
 		print("FLOW_TEST: PASS")
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 ## Runs the night sequence forward until it reaches the state being waited for.
 ## The sequence advances on _process, so a test cannot skip it by calling the

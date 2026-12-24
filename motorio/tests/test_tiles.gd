@@ -276,7 +276,7 @@ func _run() -> void:
 
 	if failures == 0:
 		print("TILES_TEST: PASS")
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 ## The shelter doorstep is where the player is put down every single morning, and
 ## the food bin is where cats queue. Ore is scattered from the seed, so a bad roll

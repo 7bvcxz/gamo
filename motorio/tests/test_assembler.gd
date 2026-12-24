@@ -39,7 +39,7 @@ func _run() -> void:
 		print("PASS test_assembler")
 	else:
 		print("FAIL test_assembler (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:
@@ -580,8 +580,9 @@ func _world() -> Node2D:
 	main._start_run()
 	var sim = main.sim
 	if not sim.base_placed:
-		sim.carried_kit = Defs.KIT_BASE
-		sim.place_base(sim.core_cell)
+		# Where the opening puts it: on the case, which lies at the origin. Put down where she landed instead, every cell below was four off
+		# from the ones this file is written in, and it said so in an error nobody read.
+		sim.deploy_base()
 	sim.stones_in = maxi(sim.stones_in, int(Defs.BASE_LEVELS[-1]["stones"]))
 	sim._refresh_radius()
 	for item_id: int in [Defs.ITEM_HEATSTONE, Defs.ITEM_COPPER, Defs.ITEM_IRON,

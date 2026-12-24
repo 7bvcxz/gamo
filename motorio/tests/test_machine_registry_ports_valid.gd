@@ -70,11 +70,13 @@ func _test_resolved() -> void:
 			var rect: Rect2i = Defs.machine_footprint(type, Vector2i(40, 40), dir)
 			var ports: Array[Dictionary] = Defs.resolve_ports(Defs.machine_port_specs(type), rect, dir)
 			var inside_in: Dictionary = {}
+			var within: Rect2i = rect.grow(-1)          # what is not its edge; a machine of one cell has none
+			var has_within: bool = within.size.x > 0 and within.size.y > 0
 			for port: Dictionary in ports:
 				checked += 1
 				var inside: Vector2i = port["inside"]
 				var outside: Vector2i = port["outside"]
-				if not rect.has_point(inside) or rect.grow(-1).has_point(inside):
+				if not rect.has_point(inside) or (has_within and within.has_point(inside)):
 					bad_edge += 1
 				if rect.has_point(outside) or Grid.steps(inside, outside) != 1 \
 						or inside + (port["dir"] as Vector2i) != outside:

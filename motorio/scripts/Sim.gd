@@ -362,6 +362,9 @@ var _cached_radius := -1.0
 const EXPLORED_CHUNK := 2
 
 var explored: Dictionary[Vector2i, bool] = {}
+var _marked_at := NONE
+var _marked_radius: int = -1
+var _marked_size: int = 0
 
 static func chunk_of(cell: Vector2i) -> Vector2i:
 	# Floor division, not integer division: the world has negative coordinates
@@ -380,13 +383,21 @@ static func chunk_of(cell: Vector2i) -> Vector2i:
 ## `radius` is in tiles and the walk is a tile at a time: a chunk is two tiles
 ## across, so stepping by cells would mark every chunk four times over for
 ## nothing.
+##
+## Asked every frame for where she stands, and she mostly stands where she stood: what was marked last is not marked again. A map that has
+## since been emptied is smaller than it was, and is marked.
 func mark_explored(centre: Vector2i, radius: int) -> void:
+	if centre == _marked_at and radius == _marked_radius and explored.size() >= _marked_size:
+		return
 	var span: int = radius
 	for dy in range(-span, span + 1):
 		for dx in range(-span, span + 1):
 			if dx * dx + dy * dy > radius * radius:
 				continue
 			explored[chunk_of(centre + Vector2i(dx, dy) * Grid.SCALE)] = true
+	_marked_at = centre
+	_marked_radius = radius
+	_marked_size = explored.size()
 
 func is_explored(cell: Vector2i) -> bool:
 	return explored.has(chunk_of(cell))
@@ -420,6 +431,9 @@ func to_save() -> Dictionary:
 			"ax": cat.assigned.x, "ay": cat.assigned.y,
 			"hunger": cat.hunger, "eat": cat.eat_timer,
 			"rarity": cat.rarity,
+			# What is in its paws. Without it the stone was gone: a cat saved on
+			# its way home came back walking the same way with nothing (#230).
+			"carrying": cat.carrying,
 		})
 	var mined_rows := PackedInt32Array()
 	for cell: Vector2i in mined_rocks:
@@ -453,6 +467,9 @@ func to_save() -> Dictionary:
 		seen.append(chunk.y)
 	return {
 		"explored": seen,
+		# Where the three streams were. They start from the run's seed, so a run
+		# read back used to draw the same pulls again from the first one.
+		"rng": {"gacha": gacha_rng.state, "wander": wander_rng.state, "debris": debris_rng.state},
 		"stones_in": stones_in, "delivered": delivered_rows,
 		"belt_fed": delivered_by_belt,
 		"drops": _drop_rows(), "has_gun": has_gun, "has_pickaxe": has_pickaxe,
@@ -485,12 +502,18 @@ func to_save() -> Dictionary:
 	}
 
 func from_save(data: Dictionary) -> void:
+	# The village first, for a world that was made without it: it clears its ground and sets its ice down, and what the player has carried off
+	# since is taken away again below. After the ice, every load brought all seven back (#230's review).
+	if bool(data.get("story_enabled", false)) and not story_enabled:
+		story_enabled = true
+		_generate_village()
 	# Absent in saves written before the map existed, and that is fine: a run
 	# reloaded from one of those starts with only the base revealed and fills in
 	# again as it is walked. Adding this without moving SAVE_SCHEMA is deliberate
 	# -- a schema bump throws away every save anyone is in the middle of, and a
 	# missing key that reads as "nothing explored yet" costs a player nothing.
 	explored.clear()
+	_marked_radius = -1
 	var seen: PackedInt32Array = data.get("explored", PackedInt32Array())
 	for index in range(0, seen.size() - 1, 2):
 		explored[Vector2i(seen[index], seen[index + 1])] = true
@@ -587,9 +610,6 @@ func from_save(data: Dictionary) -> void:
 	kit_searched = mini(int(data.get("kit_searched", 1)), 1)
 	torches = int(data.get("torches", 0))
 	power_ever = bool(data.get("power_ever", false))
-	if bool(data.get("story_enabled", false)) and not story_enabled:
-		story_enabled = true
-		_generate_village()
 	torch_left = float(data.get("torch_left", 0.0))
 	learned.clear()
 	torch_hints = int(data.get("torch_hints", 0))
@@ -617,9 +637,16 @@ func from_save(data: Dictionary) -> void:
 		cat.hunger = float(row.get("hunger", 1.0))
 		cat.eat_timer = float(row.get("eat", 0.0))
 		cat.rarity = int(row.get("rarity", Defs.RARITY_O))
+		cat.carrying = int(row.get("carrying", -1))      # absent before 1.0.47: it had been dropped, and stays so
 		cats.append(cat)
 	_refresh_radius()
 	shown_radius = warm_radius
+	# Last: `setup` has seeded them and rolled a world. Absent before 1.0.47, where
+	# the streams begin again as they always did.
+	var streams: Dictionary = data.get("rng", {})
+	gacha_rng.state = int(streams.get("gacha", gacha_rng.state))
+	wander_rng.state = int(streams.get("wander", wander_rng.state))
+	debris_rng.state = int(streams.get("debris", debris_rng.state))
 
 func setup(seed_value: int) -> void:
 	# A new world is outdoors. 처음부터 from the settings panel while she stood in
@@ -628,12 +655,19 @@ func setup(seed_value: int) -> void:
 	# (found by tools/presentation_capture.gd, Quality Pass 01).
 	indoors = false
 	_grid_dirty = true
+	# What her hands were in the middle of, in the world before this one.
+	cancel_hand_mine()
+	kit_progress = 0.0
+	torch_lit = false
+	drop_from = NONE
+	last_collected = 0
 	clear_ore()
 	machines.clear()
 	# The base is on the map from the first frame. A player who opens the map
 	# before walking anywhere should see where they are, not a black square --
 	# the fog is there to make exploring worth something, not to hide the start.
 	explored.clear()
+	_marked_radius = -1
 	stones_in = 0
 	delivered_by_belt = false
 	drops.clear()

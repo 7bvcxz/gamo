@@ -26,7 +26,7 @@ func _run() -> void:
 	await _test_reading()
 	if failures == 0:
 		print("VILLAGE: PASS")
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _sim() -> Node:
 	var sim = load("res://scripts/Sim.gd").new()

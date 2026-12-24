@@ -18,7 +18,7 @@ func _run() -> void:
 		print("BASE_MENU: PASS")
 	else:
 		print("BASE_MENU: FAIL (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:

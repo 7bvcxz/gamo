@@ -237,7 +237,7 @@ func _run() -> void:
 
 	if failures == 0:
 		print("SETTINGS_TEST: PASS")
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 ## The HUD is its own node, so ticking the orchestrator alone leaves its layout
 ## and scale a frame behind. Both have to run for a layout assertion to mean

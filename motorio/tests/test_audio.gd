@@ -94,7 +94,7 @@ func _init() -> void:
 
 	if failures == 0:
 		print("AUDIO_TEST: PASS")
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 
 func _collect(folder: String, into: Array[String]) -> void:

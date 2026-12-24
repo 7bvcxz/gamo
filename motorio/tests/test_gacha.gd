@@ -65,7 +65,7 @@ func _init() -> void:
 
 	_gacha_switch(false)
 	print("GACHA: %s" % ("PASS" if failures == 0 else "FAIL %d" % failures))
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 ## The five percentages are the ones the player was promised, and they add up.
 ## A table that sums to 99 or 101 still rolls -- it just quietly stops being the

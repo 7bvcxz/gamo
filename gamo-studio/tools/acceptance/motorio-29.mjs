@@ -250,9 +250,9 @@ try {
     const failed = v.ok ? v.result.checks.filter((c) => !c.ok) : null;
     check('13. a standalone build of the committed game: nothing of Studio in its pack, the engine started and drew in Chromium on desktop and mobile', v.ok && v.result.browser?.status === 'passed' && v.result.browser.viewports.length === 2 && v.result.checks.find((c) => c.id === 'pack')?.ok === true && failed.every((c) => c.id === 'bridges'), v.ok ? { build: a.build, viewports: v.result.browser?.viewports?.map((x) => [x.name ?? x.viewport, x.ok ?? x.pass]), failed: failed.map((c) => c.id) } : v.error);
     check('13. what the release gate still refuses is only the game\'s own debug keys, and it names them', v.ok && failed.length === 1 && failed[0].detail.split('; ').every((x) => /^input:debug_[a-z]+ ungated at project\.godot:\d+$/.test(x)), failed);
-    // Godot writes random node ids into a hand-written scene that has none on every fresh export (RELEASE.md §4): Main.tscn is one
+    // Godot writes random node ids into a scene that has none on every fresh export (RELEASE.md §4): Main.tscn has had its own since 1.0.47 (#230)
     const c = must('build.compare', { project: GAME, a: a.build, b: b.build }); const pack = (id) => new Map(readPck(path.join(home, 'runs', id, 'artifacts', 'web', 'index.pck')).entries.map((e) => [e.path, e.md5])); const A = pack(a.build); const B = pack(b.build);
-    const differ = [...new Set([...A.keys(), ...B.keys()])].filter((f) => A.get(f) !== B.get(f)); check(`13. exported twice from the same commit: every output and every one of the ${A.size} packed files the same but the one scene with no fixed node ids`, c.same_inputs && c.differing.every((f) => f === 'index.pck') && differ.every((f) => /-Main\.scn$/.test(f)), { outputs: c.differing, packed: differ });
+    const differ = [...new Set([...A.keys(), ...B.keys()])].filter((f) => A.get(f) !== B.get(f)); check(`13. exported twice from the same commit: every output and every one of the ${A.size} packed files the same`, c.same_inputs && c.differing.length === 0 && differ.length === 0, { outputs: c.differing, packed: differ });
   }
 } catch (e) { check(`ran to its end (${e.message.slice(0, 600)})`, false, { stack: e.stack?.split('\n').slice(0, 4) }); } finally {
   for (const s of live) cli('session.stop', { session: s }); cli('daemon.stop');

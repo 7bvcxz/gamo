@@ -35,7 +35,7 @@ func _run() -> void:
 		print("PASS test_multitile_placement_preview")
 	else:
 		print("FAIL test_multitile_placement_preview (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:

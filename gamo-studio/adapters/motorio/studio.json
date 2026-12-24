@@ -3,7 +3,7 @@
   "game": "motorio",
   "adapter_version": "0.1.0",
   "sdk_range": "^0.2.1",
-  "verified_game_commit": "11f299f36e33b552183c019c8689d93445d5bdda",
+  "verified_game_commit": "d09cae7a5d3f49dda25554e7980f490e52d409b7",
   "quantum": {
     "unit": "dt",
     "value": {
@@ -60,7 +60,7 @@
     },
     "snapshot": {
       "level": "exact",
-      "reason": "a checkpoint is every script variable of the simulation, the run, the body, the HUD and the painted layers clocks, to the bit, with the machines and the crew as tables and the three generators by their state. A Motorio save is not that: it leaves out what a cat carries, holds in progress, open windows, the phase of the night and the generators. With them, whether the pad is up, and where the window put the HUD, the pad and the view: restored to the bit in a window of the same size, laid out again by the game in another. Refused for the second and a half in which a thing flies into her hands, and while a finger is on the pad or a slider"
+      "reason": "a checkpoint is every script variable of the simulation, the run, the body, the HUD and the painted layers clocks, to the bit, with the machines and the crew as tables and the three generators by their state. A Motorio save is not that: it leaves out holds in progress, open windows, the phase of the night and where a cat was going (and, before 1.0.47, what it carried and the generators). Beside the variables, whether the pad is up, and where the window put the HUD, the pad and the view: restored to the bit in a window of the same size, laid out again by the game in another. Refused for the second and a half in which a thing flies into her hands, and while a finger is on the pad or a slider"
     }
   },
   "clock_domains": [
@@ -1233,6 +1233,11 @@
       "symbol": "slot_path",
       "purpose": "where a slot is kept (load_save, the digest of the saves)",
       "query": true
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "slot_list",
+      "purpose": "the list of saves on the screen, read for the fingerprint without the time of day of each"
     },
     {
       "file": "scripts/Main.gd",
@@ -2478,7 +2483,7 @@
     {
       "where": "scripts/HUD.gd:_draw_slot_picker",
       "class": "presentation",
-      "note": "draws the save slot list; calls main.slot_cards(), which opens all 31 slot files on every redraw"
+      "note": "draws the save slot list Main.slot_list, which was read when the list was opened"
     },
     {
       "where": "scripts/HUD.gd:_draw_slot_row",
@@ -3676,6 +3681,11 @@
       "note": "craft_making = \"\", craft_left = craft_total = 0: drops a running make; also clears presenting_tools, base_fresh and fx flights"
     },
     {
+      "where": "scripts/Main.gd:_forget_the_moment",
+      "class": "rule",
+      "note": "what was open, held, playing, fading or about to be said is forgotten, for a new run and for a loaded one: windows, the night, the tool and the way the gun is turned, timers, messages and the log"
+    },
+    {
       "where": "scripts/Main.gd:_collect_and_adopt",
       "class": "rule",
       "note": "calls _collect_ground and _collect_shard, in that order"
@@ -4048,7 +4058,7 @@
     {
       "where": "scripts/Main.gd:_start_run",
       "class": "rule",
-      "note": "run_seed = argument or global randi(); sim.setup, begin_crash, and resets day, missions, quests, windows, room and night fields and the player's position and warmth"
+      "note": "run_seed = argument or global randi(); the hidden route as the game ships it, sim.setup, _forget_the_moment, begin_crash, and resets day, missions, quests and the player's position and warmth"
     },
     {
       "where": "scripts/Main.gd:_step_clear",
@@ -4493,7 +4503,7 @@
     {
       "where": "scripts/Main.gd:load_game",
       "class": "rule",
-      "note": "replaces the run: sim.setup, sim.from_save, day, clock, position, warmth, missions, seen flags. Io half: ConfigFile read, migration, backup"
+      "note": "replaces the run: the hidden route as the game ships it, sim.setup, sim.from_save, _forget_the_moment, day, clock, position, warmth, missions, seen flags. Io half: ConfigFile read, migration, backup"
     },
     {
       "where": "scripts/Main.gd:load_settings",
@@ -4854,6 +4864,11 @@
       "where": "scripts/Music.gd:stop",
       "class": "presentation",
       "note": "clears the requested and current score and stops every note voice"
+    },
+    {
+      "where": "scripts/PlayerActor.gd:forget_the_moment",
+      "class": "rule",
+      "note": "her body as a run begins: velocity, lock, pose, facing, what she carries as drawn, the prompt"
     },
     {
       "where": "scripts/PlayerActor.gd:_animate",
@@ -5978,7 +5993,7 @@
     {
       "where": "scripts/Sim.gd:mark_explored",
       "class": "rule",
-      "note": "adds every chunk within radius tiles of a cell to explored, which is saved; only the map drawing reads it"
+      "note": "adds every chunk within radius tiles of a cell to explored, which is saved; only the map drawing reads it. The cell and radius marked last are not marked again"
     },
     {
       "where": "scripts/Sim.gd:meter_buffer",
@@ -6898,5 +6913,5 @@
     "dir": "qa",
     "note": "Step 29: Motorio's quality gate: its requirements and eight suites (unit, functional, real play, time, save, regression, performance, release)"
   },
-  "verified_source_tree_sha256": "cf5e4f412dd0862e3964772ca4d9c39cc421ade003fc1ce9e07ecbc1ecd97ce2"
+  "verified_source_tree_sha256": "a53097741897117976efb02c3da081c791302bb1d7461374d1d7eb87e242a56b"
 }

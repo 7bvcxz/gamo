@@ -270,9 +270,9 @@ func _digest_kept(key: String, values: Array) -> String:
 ## future shared a hash until it came (review F8). Left out: what the named fields hold already and is large, the log (its lines
 ## are events), and where the window puts things.
 const REST_LEFT_OUT := {
-	"main": ["play_log", "messages", "migration_report"],
+	"main": ["play_log", "messages", "migration_report", "slot_list"],      # slot_list: what the disk said when the list was opened, with the time of day in it
 	"sim": ["ore_nodes", "_ore_cell", "purity", "mined_rocks", "shards", "frozen_cats", "village", "trail", "ground", "ground_stack", "stock", "collected", "delivered", "frozen_offset", "thawed",
-		"debris", "drops", "explored", "unlocked", "learned", "_rate_history"],
+		"debris", "drops", "explored", "unlocked", "learned", "_rate_history", "_marked_at", "_marked_radius", "_marked_size"],      # _marked_*: which ground was marked last, so that it is not marked again
 	"player": [],
 	"hud": [],
 }
@@ -408,6 +408,12 @@ func _diagnostic(select: String) -> Dictionary:
 ## state, to the bit. "" when the state cannot be checkpointed now.
 func _fingerprint() -> String:
 	var s := _collect()
+	if not s.has("error") and not (game.slot_list as Array).is_empty():
+		# the list of saves on the screen has the time of day of each in it: another for two runs that are the same
+		var cards: Array = (game.slot_list as Array).duplicate(true)
+		for card in cards:
+			(card as Dictionary).erase("saved_at")
+		s["vars"]["main"]["slot_list"] = Marshalls.raw_to_base64(var_to_bytes(cards))
 	return "" if s.has("error") else JSON.stringify(s, "", true).sha256_text().substr(0, 16)
 
 ## The save files of this session's folder without the one thing in them that is wall time (the card's saved_at).
@@ -565,8 +571,8 @@ func _ui(name: String) -> Dictionary:
 	return {"kind": "ui", "x": r.get_center().x * k, "y": r.get_center().y * k, "w": r.size.x * k, "h": r.size.y * k, "shown": r.has_area()}
 
 # ---- Checkpoints (SNAPSHOTS.md) --------------------------------------------------------------------------------------------
-## A Motorio save is a checkpoint of durable facts, not of the moment: it leaves out what a cat is carrying and where it was
-## going, every hold in progress, the windows, the night's phase, her velocity and all three generators (audit §8). A Studio
+## A Motorio save is a checkpoint of durable facts, not of the moment: it leaves out where a cat was going, every hold in progress, the
+## windows, the night's phase and her velocity (audit §8; what a cat carries and the generators are in it since 1.0.47). A Studio
 ## checkpoint is every script variable of the simulation, the run, the body, the HUD and the painted layers' clocks, to the
 ## bit (var_to_bytes), with the crew and the machines as tables and the generators by their state. A restore rebuilds the
 ## scene and sets them. Left out: references to nodes, what is rebuilt from the rest (the path grid, the occupancy map), what
@@ -596,8 +602,8 @@ func _laid_out(part: String, name: String) -> bool:
 
 const LAID_OUT_PARTS := ["hud", "touch", "machine_layer", "world_layer", "cats_layer"]
 
-## The two sliders of the settings are laid out only while their page is up, and stay where they were when it is not: the HUD tests
-## a tap against them on every page (HUD.slider_at), so whether they have a place is state (review F1).
+## The two sliders of the settings have a place only while their page is up (since 1.0.47; before, they stayed where they were and a tap on
+## another page took hold of them), and a tap is tested against it (HUD.slider_at): whether they have one is state (review F1).
 func _sliders_laid_out() -> bool:
 	return (game.hud.slider_hit_rects[0] as Rect2).has_area()
 

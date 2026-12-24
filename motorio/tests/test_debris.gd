@@ -32,7 +32,7 @@ func _run() -> void:
 		print("DEBRIS_TEST: PASS")
 	else:
 		print("DEBRIS_TEST: FAIL (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:

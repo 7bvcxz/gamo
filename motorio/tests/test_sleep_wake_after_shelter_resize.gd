@@ -25,7 +25,7 @@ func _run() -> void:
 		print("PASS test_sleep_wake_after_shelter_resize")
 	else:
 		print("FAIL test_sleep_wake_after_shelter_resize (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:

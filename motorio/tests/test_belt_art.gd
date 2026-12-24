@@ -44,7 +44,7 @@ func _init() -> void:
 	_art(layer)
 
 	print("BELT ART: %s" % ("PASS" if failures == 0 else "FAIL %d" % failures))
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 ## A belt with nothing behind it draws straight. The head of a line is a real and
 ## common state -- a miner drops onto it, a cat drops onto it -- and it must not

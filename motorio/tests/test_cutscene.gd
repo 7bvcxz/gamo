@@ -34,7 +34,7 @@ func _run() -> void:
 		print("PASS test_cutscene")
 	else:
 		print("FAIL test_cutscene (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 
 # --- The caption ---------------------------------------------------------------

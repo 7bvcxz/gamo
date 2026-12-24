@@ -21,7 +21,7 @@ func _run() -> void:
 		print("PASS test_agent_can_manual_fuel_generator")
 	else:
 		print("FAIL test_agent_can_manual_fuel_generator (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:

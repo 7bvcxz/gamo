@@ -28,7 +28,7 @@ func _run() -> void:
 		print("PASS test_wire")
 	else:
 		print("FAIL test_wire (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:
@@ -250,8 +250,7 @@ func _run_with_a_machine() -> Node2D:
 	main._start_run()
 	var sim = main.sim
 	if not sim.base_placed:
-		sim.carried_kit = Defs.KIT_BASE
-		sim.place_base(sim.core_cell)
+		sim.deploy_base()      # on the case, at the origin, as the opening does: the cells below are written from there
 	sim.stones_in = maxi(sim.stones_in, int(Defs.BASE_LEVELS[-1]["stones"]))
 	sim._refresh_radius()
 	for item_id: int in [Defs.ITEM_HEATSTONE, Defs.ITEM_COPPER, Defs.ITEM_IRON,

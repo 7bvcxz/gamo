@@ -30,7 +30,7 @@ func _init() -> void:
 	_persistence(main)
 
 	print("MAP: %s" % ("PASS" if failures == 0 else "FAIL %d" % failures))
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 ## Every window, and the character refusing input while any of them is up.
 ##
@@ -161,6 +161,8 @@ func _persistence(main: Node2D) -> void:
 	older.from_save(old_shape)
 	_check(not older.is_explored(walked), "옛 저장은 탐사 기록이 없다")
 	_check(older.stones_in == int(saved.get("stones_in", -1)), "옛 저장의 나머지는 그대로 불러온다")
+	fresh.free()
+	older.free()
 
 func _key(code: int) -> InputEventKey:
 	var event := InputEventKey.new()

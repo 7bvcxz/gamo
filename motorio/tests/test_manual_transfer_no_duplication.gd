@@ -21,7 +21,7 @@ func _run() -> void:
 		print("PASS test_manual_transfer_no_duplication")
 	else:
 		print("FAIL test_manual_transfer_no_duplication (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:

@@ -321,7 +321,7 @@ func _run() -> void:
 
 	if failures == 0:
 		print("ANIMATION_TEST: PASS")
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 ## The average silhouette height of the frames where the pickaxe is down. The
 ## swing frames are not comparable between angles -- the tool is somewhere else

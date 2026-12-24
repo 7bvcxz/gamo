@@ -17,7 +17,7 @@ func _run() -> void:
 		print("PASS test_camera_zoom_input")
 	else:
 		print("FAIL test_camera_zoom_input (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:

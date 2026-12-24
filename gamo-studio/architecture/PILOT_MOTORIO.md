@@ -84,8 +84,8 @@ are the game's own and are carried by a checkpoint.
 
 ### 2.6 A checkpoint is not a save
 
-A Motorio save keeps durable facts. It leaves out what a cat carries and where it was walking, every hold in progress, open
-windows, the phase of the night, her velocity, and the generators. A Studio checkpoint is every script variable of the
+A Motorio save keeps durable facts. It leaves out where a cat was walking, every hold in progress, open windows, the phase of the
+night and her velocity (until 1.0.47 also what a cat carried, and the generators). A Studio checkpoint is every script variable of the
 simulation, the run, the body, the HUD, the pad and the painted layers' clocks, to the bit, with the machines and the crew as
 tables (about 90 KB). Beside them it has what is in no variable or is laid out only now and then: whether the touch pad is up,
 where every control of the HUD is and for a window of what size. The independent review found the last two missing: a restore was called
@@ -264,7 +264,7 @@ soak (performance), a standalone export (release). It is a gate, not a release: 
 | Research, box makers, smelters, collision-layer block traits | named in `AGENTS.md` | not in this game's code (the audit, §13): nothing to adopt |
 | The slot machine (gacha) | off in the shipped game (`Defs.GACHA_ENABLED`) | not offered |
 | Balance as data | the game's numbers are GDScript constants | not covered by design, as for Corn |
-| Quality gate | eight suites (`qa.run`): 29 of the game's 164 test files, the routes, the matrix, checkpoints, performance, the export | covered, but for two requirements that say so: clips that animate as drawn (no clip is defined for the checks yet), and the Web build running (the gate exports it; acceptance part 12 runs it) |
+| Quality gate | eight suites (`qa.run`): 33 of the game's 169 test files, the routes, the matrix, checkpoints, performance, the export | covered, but for two requirements that say so: clips that animate as drawn (no clip is defined for the checks yet), and the Web build running (the gate exports it; acceptance part 12 runs it) |
 | A touch device | the game shows its pad from the start, scales differently and sorts echoes of a tap by the wall clock (750 ms) only on one; no Studio session is one | **not covered**: declared in the adapter (`wall_guarded_input`), never met in a session |
 | Presentation | everything that follows the frame delta is exact, after a restore too; four HUD pulses and all sound are wall time | declared (`tolerance`) |
 
@@ -286,7 +286,9 @@ What the second adoption took, in the order that worked:
 ## 7. What the audit found in the game (not changed here)
 
 Reading every function, and the review's clicks, turned up defects of the game itself. None touches this step's results. They are issue #230 (Step 33),
-with the one that matters reproduced:
+with the one that matters reproduced. **All but the debug keys were mended in 1.0.47** (Step 33): both doors into a run go through one list
+(`Main._forget_the_moment`), and `tests/test_into_a_run.gd` compares every plain variable with a game just started. The debug keys are the owner's
+decision (#33 of the decisions). They are kept here as what an audit finds:
 
 - **Loading a save from inside the hut leaves the keys in the hut.** `load_game` and `confirm_slot` never clear `room_open`. She
   stands outside, and B, 2, R, X and Z-to-build do nothing until the title or the day's end. Reproduced in a session

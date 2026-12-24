@@ -22,7 +22,7 @@ func _finish(name: String) -> void:
 		print("PASS %s" % name)
 	else:
 		print("FAIL %s (%d)" % [name, failures])
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 var main: Node2D
 

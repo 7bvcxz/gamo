@@ -37,7 +37,7 @@ func _run() -> void:
 		print("PASS test_opening")
 	else:
 		print("FAIL test_opening (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 
 ## Through the opening's first two sentences: the case unfolds into the base,

@@ -23,7 +23,7 @@ func _run() -> void:
 	await _test_outdoors_again()
 	if failures == 0:
 		print("ZONE: PASS")
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 ## Both rows answer every question. Adding a rule to one place and forgetting the
 ## other is how `false` gets to mean "nobody wrote this down".

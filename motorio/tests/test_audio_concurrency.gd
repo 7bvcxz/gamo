@@ -31,7 +31,7 @@ func _run() -> void:
 		print("PASS test_audio_concurrency")
 	else:
 		print("FAIL test_audio_concurrency (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:

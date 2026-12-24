@@ -269,7 +269,7 @@ func _run() -> void:
 	main.clear_save()
 	if failures == 0:
 		print("METER_TEST: PASS")
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 
 # --- Nothing follows her around ------------------------------------------------

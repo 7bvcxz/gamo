@@ -1,7 +1,7 @@
 {
   "format": "gamo-qa-requirements",
   "format_version": 1,
-  "_why": "What Motorio must do for a release (Step 29, #225; the independent review's F6: the game declared no gate, and that alone blocks one; the re-check's N4: what it left out was not all named). Each is covered by the checks that cite it; what nothing here covers is listed, so that qa.discover shows it. The gate runs 29 of the game's 164 test files; the others are run by its own rule (motorio/TESTS.md).",
+  "_why": "What Motorio must do for a release (Step 29, #225; the independent review's F6: the game declared no gate, and that alone blocks one; the re-check's N4: what it left out was not all named). Each is covered by the checks that cite it; what nothing here covers is listed, so that qa.discover shows it. The gate runs 33 of the game's 169 test files; the others are run by its own rule (motorio/TESTS.md).",
   "requirements": [
     {
       "id": "REQ-FIRST-MINUTES",

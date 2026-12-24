@@ -24,7 +24,7 @@ func _run() -> void:
 		print("PASS test_audio_mix")
 	else:
 		print("FAIL test_audio_mix (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:

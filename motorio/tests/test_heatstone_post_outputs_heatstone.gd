@@ -31,7 +31,7 @@ func _run() -> void:
 		print("PASS test_heatstone_post_outputs_heatstone")
 	else:
 		print("FAIL test_heatstone_post_outputs_heatstone (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:

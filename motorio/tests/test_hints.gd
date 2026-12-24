@@ -38,7 +38,7 @@ func _init() -> void:
 	_particles(main)
 
 	print("HINTS: %s" % ("PASS" if failures == 0 else "FAIL %d" % failures))
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 ## The letters the interface uses are bound to the actions it means by them.
 ## Written against the keycode constants rather than the numbers, which is the

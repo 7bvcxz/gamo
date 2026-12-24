@@ -105,7 +105,7 @@ func _init() -> void:
 	main.gacha_open = false
 
 	print("ZOOM: %s" % ("PASS" if failures == 0 else "FAIL %d" % failures))
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 ## A real key event, with the shifted character in `keycode` the way the platform
 ## delivers it. Passing the event to _unhandled_input rather than calling the

@@ -239,6 +239,34 @@ func _ready() -> void:
 ## looked at the event.
 var modal: bool = false
 
+## As she is when a run begins, by either door (Main._forget_the_moment). What the pad says about the thumb on it is the pad's
+## (`touch_direction`, `touch_sprint`), and the clock her breathing is drawn from only runs.
+func forget_the_moment() -> void:
+	velocity = Vector2.ZERO
+	locked = false
+	modal = false
+	collapse = 0.0
+	mining = 0.0
+	mine_frame = -1
+	step_frame = -1
+	step_running = false
+	_stride = 0.0
+	_walk_input = Vector2.ZERO
+	facing = Vector2i.RIGHT
+	facing8 = Defs.DIR_S
+	_face_left = false
+	overlay = 1.0
+	carrying_cat = false
+	carrying_frozen = false
+	carrying_kit = Defs.KIT_NONE
+	carried_cat_pos = Vector2.ZERO
+	carried_cat_heading = Vector2.DOWN
+	carried_cat_rarity = Defs.RARITY_O
+	prompt = ""
+	main_keys = []
+	_prompt_shown = ""
+	_prompt_age = 0.0
+
 ## The one question both of the above answer. Asked in one place so a third kind
 ## of "not now" cannot be added to one of the two things that need it.
 func takes_input() -> bool:
@@ -298,6 +326,8 @@ func _physics_process(delta: float) -> void:
 ## Axis-separated movement: try each axis on its own so sliding along a wall
 ## works instead of sticking the moment one direction is blocked.
 func _move(step: Vector2) -> void:
+	if step == Vector2.ZERO:
+		return      # nowhere to go, so nothing to be stopped by
 	# Already inside a structure? Suspend collision until the body is clear. A
 	# save written before a tile gained the attribute can leave the player here,
 	# and blocking every way out would seal them in permanently.

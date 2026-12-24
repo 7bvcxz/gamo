@@ -485,6 +485,11 @@ func _layout_settings() -> void:
 
 	var rows: Array[int] = settings_rows()
 	settings_row_rects.resize(rows.size())
+	# A slider is where this tab draws it, or nowhere: its place on another tab was still being hit, so a click on the keyboard's picture
+	# changed the size of the HUD (#230).
+	for index in slider_hit_rects.size():
+		slider_hit_rects[index] = Rect2()
+		slider_track_rects[index] = Rect2()
 	var y: float = body_top
 	for index in rows.size():
 		var kind: int = rows[index]
@@ -2867,7 +2872,7 @@ func _draw_slot_picker() -> void:
 	var card: Rect2 = _card(SLOT_CARD_H)
 	_text_in(Rect2(card.position + Vector2(0, 30.0), Vector2(card.size.x, 22)),
 		"저장할 슬롯" if slot_picker == 1 else "불러올 슬롯", 17, Defs.COL_TEXT)
-	var cards: Array[Dictionary] = main.slot_cards()
+	var cards: Array[Dictionary] = main.slot_list
 	for row in slot_rects.size():
 		var index: int = slot_scroll + row
 		if index < cards.size():

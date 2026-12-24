@@ -34,7 +34,7 @@ func _run() -> void:
 		print("PASS test_log")
 	else:
 		print("FAIL test_log (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:

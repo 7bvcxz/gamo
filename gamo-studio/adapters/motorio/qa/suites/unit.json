@@ -328,6 +328,90 @@
       }
     },
     {
+      "id": "idle-frame",
+      "type": "godot-script",
+      "title": "A frame in which nothing happens does less and answers the same (1.0.47)",
+      "requirements": [
+        "REQ-PERF"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_idle_frame_same_answer.gd"
+      }
+    },
+    {
+      "id": "into-a-run",
+      "type": "godot-script",
+      "title": "A new game and a loaded one begin with nothing of the run before (1.0.47)",
+      "requirements": [
+        "REQ-SAVES"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_into_a_run.gd"
+      }
+    },
+    {
+      "id": "carried-saved",
+      "type": "godot-script",
+      "title": "What a cat carries and where the dice were are in the save (1.0.47)",
+      "requirements": [
+        "REQ-SAVES"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_save_keeps_what_was_carried.gd"
+      }
+    },
+    {
+      "id": "panel-places",
+      "type": "godot-script",
+      "title": "A slider is held only where it is drawn; the slot list reads the disk once (1.0.47)",
+      "requirements": [
+        "REQ-HUD"
+      ],
+      "paths": [
+        "scripts/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_settings_and_slots.gd"
+      }
+    },
+    {
       "id": "fire",
       "type": "godot-script",
       "title": "The fire's ladder",

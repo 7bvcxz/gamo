@@ -438,15 +438,15 @@ func _end_wake() -> void:
 ## test that failed on one world (it prints the seed) is looked at again.
 func _start_run(seed_value: int = -1) -> void:
 	run_seed = seed_value if seed_value >= 0 else randi()
+	# The world this seed makes, not the one the last run had been shown: an old save switches the hidden route on for itself (Sim.from_save).
+	sim.story_enabled = Defs.STORY_ON_MAIN_PATH
 	sim.setup(run_seed)
-	_clear_presentations()
+	_forget_the_moment()
 	missions_open.clear()
 	missions_done.clear()
 	base_seen.clear()
 	quests_at.clear()
 	quest_order = 0
-	quest_done_flash = 0.0
-	quest_done_title = ""
 	frozen_seen = false
 	day_number = 1
 	day_start_stones = 0
@@ -457,28 +457,51 @@ func _start_run(seed_value: int = -1) -> void:
 	# She wakes where she landed, beside the kit rather than on top of it.
 	player.position = sim.core_centre()
 	player.warmth = Defs.CRASH_WARMTH
-	player.locked = false
-	player.velocity = Vector2.ZERO
+
+## Everything of the moment, forgotten: what was open, held, playing, fading or about to be said.
+##
+## Both doors into a run come through here -- a new game (`_start_run`) and a save read back (`load_game`). Each used to keep a list of its
+## own, and what one list had the other lacked: a save loaded from inside the hut kept the hut's keys, so B, 2, R, X and Z did nothing under
+## an open sky; loaded during a dawn it kept the dawn. A variable that belongs to the moment is added here, once, and
+## `tests/test_into_a_run.gd` names it if it is not. So a load in the same sitting is a load after a restart: the log is empty and the first
+## tool is in her hand.
+func _forget_the_moment() -> void:
+	_clear_presentations()
 	collapse_timer = -1.0
-	player.collapse = 0.0
+	gameover_timer = 0.0
 	wake_time = -1.0
 	hud_reveal = 1.0
 	_first_work_heard = false
 	deploy_time = -1.0
 	slide_time = -1.0
+	slide_from = Vector2.ZERO
+	slide_to = Vector2.ZERO
 	machine_layer.core_unfold = 1.0
 	blackout = 0.0
-	night_warned = false
-	meter_cell = Vector2i(9999, 9999)
+	shake = 0.0
+	autosave_elapsed = 0.0
+	# Windows, and where their cursors were.
+	meter_cell = Sim.NONE
 	build_menu_open = false
 	base_menu_open = false
 	machine_menu_open = false
+	machine_menu_cell = Sim.NONE
 	room_open = false
 	map_open = false
 	log_open = false
-	play_log.clear()
+	quest_open = false
+	slot_list = []
 	menu_index = 0
+	selected_index = 0
+	# What she had in her hand, and which way the gun was turned.
 	tool_index = 0
+	build_dir = Vector2i.RIGHT
+	build_held = false
+	mine_held = false
+	mine_swung = false
+	last_mine_frame = -1
+	last_step_frame = -1
+	nibble_timer = 0.0
 	# A run that was reloaded or restarted mid-sequence would otherwise keep the
 	# sky pinned at night and the player locked indoors -- and the room's fade to
 	# black, which is drawn over the world: a new game started during a dawn
@@ -489,19 +512,33 @@ func _start_run(seed_value: int = -1) -> void:
 	night_override = -1.0
 	night_phase = Phase.GATHER
 	night_timer = 0.0
+	night_warned = false
+	night_rest_sent = false
 	cinema_zoom = 1.0
 	rescued_tonight = false
-	selected_index = 0
-	shake = 0.0
+	last_warmth = 100.0
+	# What was said, and what was about to be.
 	message = ""
 	message_life = 0.0
 	messages.clear()
+	play_log.clear()
 	_said_produced.clear()
+	quest_done_flash = 0.0
+	quest_done_title = ""
+	frozen_said = 0.0
+	sign_label = 0.0
+	sign_reading = false
+	pickaxe_hint_until = 0.0
+	# How long the hut has stood: the breath before the second mission is this
+	# run's to take, and a run that began after another used to find it spent.
+	shelter_age = 0.0
+	_deposit_level_before = 0
 	gacha_open = false
 	gacha_index = 0
 	gacha_spin = -1.0
 	gacha_pending = 0
 	gacha_results.clear()
+	player.forget_the_moment()
 
 ## The goal, and only the goal: the rung of the ladder she is on.
 ##
@@ -692,7 +729,8 @@ func selected_type() -> int:
 ## `selected_index` and the cursor's `menu_index` both point into BUILDABLE, and
 ## a second numbering of the same list is a second thing to keep in step.
 ## Machines the player has not yet seen in the open list, for the NEW tag.
-## Session-local on purpose: it is a reading aid, not a fact about the run.
+## Session-local on purpose: it is a reading aid, not a fact about the run. A
+## second run in the same sitting shows no NEW: the player has seen those rows.
 var build_seen: Dictionary = {}
 var new_in_menu: Dictionary = {}
 
@@ -1838,8 +1876,10 @@ func _update_hand_mining(delta: float) -> void:
 		player.mining = 0.0
 		last_mine_frame = -1
 		return
-	var facing: Vector2i = _hand_target()
-	if not holding_pickaxe() or not mine_held or not sim.can_hand_mine(facing):
+	# Asked in this order: finding what she is aiming at looks through the ground
+	# ahead of her, and there is no need to look while she is not swinging.
+	var facing: Vector2i = _hand_target() if holding_pickaxe() and mine_held else Sim.NONE
+	if facing == Sim.NONE or not sim.can_hand_mine(facing):
 		sim.cancel_hand_mine()
 		player.mining = 0.0
 		last_mine_frame = -1
@@ -3424,6 +3464,9 @@ func _nudge_slider(row: int, delta: float) -> void:
 
 ## One row's worth of slider, so touch, drag and the keyboard share a path.
 func _apply_slider(row: int, local_x: float) -> void:
+	if (hud.slider_track_rects[row] as Rect2).size.x <= 0.0:
+		hud.call("end_slider_drag")      # the tab it was on has gone from under the finger
+		return
 	var value: float = float(hud.call("slider_value_at", row, local_x))
 	if row == 0:
 		set_ui_scale(value)
@@ -4262,6 +4305,7 @@ func _clear_presentations() -> void:
 	craft_making = ""
 	craft_left = 0.0
 	craft_total = 0.0
+	craft_tick_at = 0.0
 	if fx != null:
 		fx.clear_flights()
 
@@ -4936,8 +4980,13 @@ func _slot_thumbnail() -> Array:
 			break
 	return cells
 
+var slot_list: Array[Dictionary] = []
+
 ## What is in each slot, for the picker. Empty slots come back with exists false
 ## rather than being skipped, so the list always shows every slot a player has.
+##
+## It opens every slot's file, so the list on screen is not this but `slot_list`: what it said when the list was opened, or after a save
+## into it. Drawn from here, the picker read thirty-one files every time it was painted (#230).
 func slot_cards() -> Array[Dictionary]:
 	var cards: Array[Dictionary] = []
 	for slot in SAVE_SLOTS:
@@ -5007,12 +5056,15 @@ func load_game(slot: int = 0) -> bool:
 		pending = SaveMigration.convert(data)
 		data = pending["state"]
 	run_seed = int(data.get("seed", run_seed))
+	# As for a new run, but for a save that had been shown the hidden route: its village is part of the world from the start, before what the
+	# player has moved since is put where they left it.
+	sim.story_enabled = Defs.STORY_ON_MAIN_PATH or bool((data.get("sim", {}) as Dictionary).get("story_enabled", false))
 	sim.setup(run_seed)
 	sim.from_save(data.get("sim", {}))
 	if not pending.is_empty():
 		migration_report = SaveMigration.settle(sim, pending)
 	SaveMigration.settle_nodes(sim, migration_report, schema)
-	_clear_presentations()
+	_forget_the_moment()
 	day_number = int(data.get("day", 1))
 	time_left = float(data.get("time_left", Defs.DAY_SECONDS))
 	day_start_stones = int(data.get("day_start_stones", 0))
@@ -5022,11 +5074,9 @@ func load_game(slot: int = 0) -> bool:
 	# moment rather than a fact about the world, so it is not saved -- and
 	# loading into the room without it would put her in an unlit void six hundred
 	# cells from anything, with the door drawn by a layer that is switched off.
-	if Defs.in_room(player.cell()):
+	var was_inside: bool = Defs.in_room(player.cell())
+	if was_inside:
 		player.position = shelter_doorstep()
-		for cat: Sim.Cat in sim.cats:
-			if Defs.in_room(sim.cell_of(cat.pos)):
-				cat.pos = shelter_doorstep()
 	player.warmth = float(data.get("warmth", 100.0))
 	mission = int(data.get("mission", Mission.DONE))
 	missions_open = data.get("missions_open", {})
@@ -5035,9 +5085,15 @@ func load_game(slot: int = 0) -> bool:
 	quests_at = data.get("quests_at", {})
 	quest_order = int(data.get("quest_order", 0))
 	frozen_seen = bool(data.get("frozen_seen", false))
-	player.locked = false
-	player.collapse = 0.0
-	collapse_timer = -1.0
+	# And the crew goes where the door would have sent it. Going in had stood every
+	# cat down, and only going out put them back to work: a run saved in the hut
+	# -- the autosave does it by itself -- came back with nobody at their posts for
+	# the rest of the day, and one saved while they woke with all of them asleep in
+	# broad daylight (#230's review).
+	if was_inside:
+		sim.leave_room(shelter_doorstep(), not is_night())
+	elif not is_night():
+		sim.rouse_cats()
 	if schema != SAVE_SCHEMA:
 		# Out of whatever grew round her, and told what happened -- once.
 		_step_clear()
@@ -5243,6 +5299,7 @@ func settings_load() -> void:
 	_open_slot_picker(2)
 
 func _open_slot_picker(mode: int) -> void:
+	slot_list = slot_cards()
 	hud.slot_picker = mode
 	hud.restart_armed = 0.0
 	# Never start on the autosave: for saving it is the slot the timer owns, and
@@ -5252,6 +5309,7 @@ func _open_slot_picker(mode: int) -> void:
 
 func close_slot_picker() -> void:
 	hud.slot_picker = 0
+	slot_list = []
 	audio.call("play", "select")
 	# Opened from the title there is no settings panel behind it to fall back to
 	# -- 이어하기 goes straight to the list -- so cancelling returns to the menu
@@ -5265,6 +5323,7 @@ func close_slot_picker() -> void:
 func confirm_slot(slot: int) -> void:
 	if hud.slot_picker == 1:
 		if save_game(false, slot):
+			slot_list = slot_cards()
 			hud.saved_flash = 2.0
 			audio.call("play", "confirm")
 		else:
@@ -5277,11 +5336,6 @@ func confirm_slot(slot: int) -> void:
 	hud.slot_picker = 0
 	hud.call("end_slider_drag")
 	hud.call("end_map_drag")
-	build_menu_open = false
-	map_open = false
-	meter_cell = Vector2i(9999, 9999)
-	night_override = -1.0
-	cinema_zoom = 1.0
 	state = State.PLAY
 	state_before_settings = State.PLAY
 	_notify("%d일차부터 이어서 진행합니다" % day_number, Defs.COL_CORE)

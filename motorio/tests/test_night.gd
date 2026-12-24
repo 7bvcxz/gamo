@@ -184,7 +184,7 @@ func _run() -> void:
 	main.clear_save()
 	if failures == 0:
 		print("NIGHT_TEST: PASS")
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 ## The sequence advances on _process, so a test cannot skip past it by calling
 ## the transition directly -- and must not be able to, since the whole point of

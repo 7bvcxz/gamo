@@ -111,7 +111,7 @@ func _run() -> void:
 
 	if failures == 0:
 		print("FOG_TEST: PASS")
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 ## Distance from the centre at which the fog first becomes visible, in world px.
 func _hole_radius(image: Image, extent_px: float) -> float:

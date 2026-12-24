@@ -18,7 +18,7 @@ func _run() -> void:
 		print("PASS test_splitter_rotation_save_load")
 	else:
 		print("FAIL test_splitter_rotation_save_load (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:

@@ -29,7 +29,7 @@ func _run() -> void:
 		print("PASS test_mining_post_save_load_preserves_target_ore")
 	else:
 		print("FAIL test_mining_post_save_load_preserves_target_ore (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:

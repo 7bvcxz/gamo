@@ -21,7 +21,7 @@ func _run() -> void:
 		print("PASS test_machine_rotation_four_directions")
 	else:
 		print("FAIL test_machine_rotation_four_directions (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:

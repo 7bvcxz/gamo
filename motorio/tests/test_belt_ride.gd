@@ -19,7 +19,7 @@ func _run() -> void:
 		print("BELT_RIDE: PASS")
 	else:
 		print("BELT_RIDE: FAIL (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:

@@ -31,7 +31,7 @@ func _run() -> void:
 		print("PASS test_copper_direct_mining_outputs_copper")
 	else:
 		print("FAIL test_copper_direct_mining_outputs_copper (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:

@@ -29,7 +29,7 @@ func _run() -> void:
 		print("PASS test_cold_sound_does_not_spam")
 	else:
 		print("FAIL test_cold_sound_does_not_spam (%d)" % failures)
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _assert(condition: bool, label: String) -> void:
 	if condition:

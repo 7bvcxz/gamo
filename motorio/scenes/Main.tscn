@@ -25,61 +25,61 @@ shader_parameter/edge_tint = Color(0.05, 0.07, 0.13, 1)
 shader_parameter/sky_tint = Color(0.42, 0.55, 0.86, 1)
 
 
-[node name="Main" type="Node2D"]
+[node name="Main" type="Node2D" unique_id=817230867]
 script = ExtResource("1_main")
 
-[node name="Sim" type="Node" parent="."]
+[node name="Sim" type="Node" parent="." unique_id=1189487015]
 script = ExtResource("2_sim")
 
-[node name="Ground" type="Node2D" parent="."]
+[node name="Ground" type="Node2D" parent="." unique_id=564645231]
 z_index = -20
 script = ExtResource("9_ground")
 
-[node name="World" type="Node2D" parent="."]
+[node name="World" type="Node2D" parent="." unique_id=985018260]
 z_index = -10
 script = ExtResource("3_world")
 
-[node name="Machines" type="Node2D" parent="."]
+[node name="Machines" type="Node2D" parent="." unique_id=921747621]
 z_index = 0
 script = ExtResource("4_machines")
 
-[node name="Cats" type="Node2D" parent="."]
+[node name="Cats" type="Node2D" parent="." unique_id=1791093961]
 z_index = 2
 script = ExtResource("15_cats")
 
-[node name="Player" type="Node2D" parent="."]
+[node name="Player" type="Node2D" parent="." unique_id=507589732]
 z_index = 12
 script = ExtResource("6_player")
 
-[node name="Character" type="Sprite2D" parent="Player"]
+[node name="Character" type="Sprite2D" parent="Player" unique_id=1195707360]
 texture_filter = 1
 texture = ExtResource("10_mechanic")
 scale = Vector2(0.105, 0.105)
 region_enabled = true
 region_rect = Rect2(155, 42, 187, 297)
 
-[node name="Camera2D" type="Camera2D" parent="Player"]
+[node name="Camera2D" type="Camera2D" parent="Player" unique_id=1666632259]
 position_smoothing_enabled = true
 position_smoothing_speed = 9.0
 
-[node name="ColdFog" type="Node2D" parent="."]
+[node name="ColdFog" type="Node2D" parent="." unique_id=589409548]
 z_index = 8
 script = ExtResource("11_fog")
 
-[node name="Fx" type="Node2D" parent="."]
+[node name="Fx" type="Node2D" parent="." unique_id=1723520259]
 z_index = 20
 script = ExtResource("5_fx")
 
-[node name="Audio" type="Node" parent="."]
+[node name="Audio" type="Node" parent="." unique_id=481054790]
 script = ExtResource("8_audio")
 
-[node name="Music" type="Node" parent="."]
+[node name="Music" type="Node" parent="." unique_id=1187967131]
 script = ExtResource("8_music")
 
-[node name="Grade" type="CanvasLayer" parent="."]
+[node name="Grade" type="CanvasLayer" parent="." unique_id=1536223461]
 layer = 0
 
-[node name="Atmosphere" type="ColorRect" parent="Grade"]
+[node name="Atmosphere" type="ColorRect" parent="Grade" unique_id=64531177]
 material = SubResource("ShaderMaterial_atmos")
 anchors_preset = 15
 anchor_right = 1.0
@@ -87,16 +87,16 @@ anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("13_atmos")
 
-[node name="UI" type="CanvasLayer" parent="."]
+[node name="UI" type="CanvasLayer" parent="." unique_id=1988859051]
 
-[node name="TouchControls" type="Control" parent="UI"]
+[node name="TouchControls" type="Control" parent="UI" unique_id=1374641520]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("12_touch")
 
-[node name="HUD" type="Control" parent="UI"]
+[node name="HUD" type="Control" parent="UI" unique_id=1828251168]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0

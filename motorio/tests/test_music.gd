@@ -107,7 +107,7 @@ func _run() -> void:
 
 	if failures == 0:
 		print("MUSIC_TEST: PASS")
-	quit(failures)
+	preload("res://tests/helpers/quiet_exit.gd").leave(self, failures)
 
 func _run_for(music: Node, seconds: float, step: float) -> void:
 	var elapsed: float = 0.0
