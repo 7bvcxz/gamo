@@ -38,7 +38,7 @@ import { slowRepeats } from './repeats.mjs';
 
 // two checkpoints of one tick are the same whole: every leaf, but how long ago a notice was put up, which the picture keeps in wall time (Step 35: `game.picture.ages`, compared
 // with nothing) and which no two runs have in common
-const sameWhole = (d) => !!d?.same_state && !d.truncated && d.changes.every((c) => c.path === 'game.picture.ages');
+const AGE = 'game.picture.ages'; const sameWhole = (d) => !!d?.same_state && !d.truncated && d.changes.every((c) => c.path === AGE);
 const STUDIO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'); const REPO = path.dirname(STUDIO);
 const out = path.resolve(process.argv[2] ?? fs.mkdtempSync(path.join(os.tmpdir(), 'gs-corn-speed-'))); fs.mkdirSync(out, { recursive: true });
 const arg = (k, d = null) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
@@ -236,6 +236,7 @@ try {
     if (B.sid20) stop(B.sid20);
     // the leaves of a diff that are game state (the scheduler's own tick and input allocator are the session's, not the game's)
     const gameLeaves = (d) => (d?.changes ?? []).map((c) => c.path).filter((p) => !['header.tick', 'runner.input_seq'].includes(p));
+    const rules = (d) => gameLeaves(d).filter((p) => !p.startsWith('game.picture.'));   // of the simulation: what is drawn is made from it again
     const snapDoc = (name) => JSON.parse(fs.readFileSync(path.join(home, 'snapshots', GAME, 'qa', `${name}.snap.json`), 'utf8'));
     // C2. the game's own save at tick T (the checkpoint's `save`: SaveStore.encode, what the game writes) reloaded under Studio's
     // clock in the session that ran to T, and in a fresh session: both the game's own loader in a new scene, so equal
@@ -260,8 +261,8 @@ try {
         h1.push(hash(S1.sid)); h2.push(hash(S2.result.session)); hc.push(R.ok ? hash(R.result.session) : null);
       }
       const firstApart = hc.findIndex((x, k) => x !== h2[k]);
-      C.reload = { save_tick: ownTick, la: La.ok, lb: Lb.ok, hash_after_load: [ha, hb], hashes_equal_600: JSON.stringify(h1) === JSON.stringify(h2), a_vs_b_game_leaves: gameLeaves(ab),
-        save_omits: gameLeaves(omit), continuation_vs_reload: { first_apart_after_ticks: firstApart < 0 ? null : (firstApart + 1) * 30, compared_every: 30, over: 600 } };
+      C.reload = { save_tick: ownTick, la: La.ok, lb: Lb.ok, hash_after_load: [ha, hb], hashes_equal_600: JSON.stringify(h1) === JSON.stringify(h2), a_vs_b_game_leaves: gameLeaves(ab).filter((p) => p !== AGE),
+        save_omits: rules(omit), continuation_vs_reload: { first_apart_after_ticks: firstApart < 0 ? null : (firstApart + 1) * 30, compared_every: 30, over: 600 } };
       check('C. the game\'s own save loaded under Studio\'s clock (a declared re-base) is the game loading that file in a fresh session: the same state, whole (every game leaf), and the same state hash every 30 ticks for 600', La.ok && Lb.ok && ha === hb && ab?.same_state && C.reload.a_vs_b_game_leaves.length === 0 && C.reload.hashes_equal_600, C.reload);
       check(`C. (reported) what the shipped save leaves out, at the same tick: ${C.reload.save_omits.length} variables of the simulation a checkpoint carries; the exact continuation and the reloaded save ${firstApart < 0 ? 'stay equal in the projection for 600 ticks' : `part after ${(firstApart + 1) * 30} ticks`}`, !!omit && R.ok, { save_omits: C.reload.save_omits, continuation_vs_reload: C.reload.continuation_vs_reload });
       for (const sid of [S1.sid, S2.result.session, ...(R.ok ? [R.result.session] : [])]) stop(sid);
@@ -283,7 +284,7 @@ try {
       const h1 = []; const h2 = [];
       for (let k = 100; k <= 600; k += 100) { advanceTo(r1, t1 + k); advanceTo(r2, t2 + k); h1.push(hash(r1)); h2.push(hash(r2)); }
       const v2 = cli('session.verdict', { session: r2 }).result ?? null;
-      const leaks = gameLeaves(d0);
+      const leaks = rules(d0);
       C.reset = { before_reset: before, reset: Rr.ok ? Rr.result : Rr.error, leaked: leaks, leaked_values: (d0?.changes ?? []).filter((c) => leaks.includes(c.path)).map((c) => ({ path: c.path, fresh: c.a, after_reset: c.b })), hashes_fresh: h1, hashes_reset: h2, verdict: v2 && { verdict: v2.verdict, rebases: v2.rebases } };
       check('C. a reset under Studio\'s clock (a declared re-base) after the route\'s first farm gives a new game: its projection is a fresh session\'s, and the same keys give the same state hash at every 100 ticks for 600; verdict PASS', Rr.ok && d0?.same_state && JSON.stringify(h1) === JSON.stringify(h2) && v2?.verdict === 'PASS', { ...C.reset, leaked_values: undefined });
       check(`C. (reported) what a reset leaves behind from the old game, against a fresh session: ${leaks.join(', ') || 'nothing'} (Sim.adopt keeps them: a game defect reported to the owner; Corn is not changed in this step; a checkpoint carries them)`, !!d0, C.reset.leaked_values);
