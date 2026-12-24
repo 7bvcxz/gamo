@@ -946,7 +946,7 @@ Run, from `gamo-studio/`:
 
 ### Step 32: what the final audit found
 
-Each fails on the code the audit saw; each answer was taken out once and its test seen to fail (`step32/mutations.log`).
+Each fails on the code the audit saw; each answer was taken out once and its test seen to fail (`step32/mutations.log`; three were missed at first, and their tests sharpened).
 
 | Test | Guards | Fails when |
 |---|---|---|
@@ -954,11 +954,12 @@ Each fails on the code the audit saw; each answer was taken out once and its tes
 | unit final32 T-DRIFT-ADAPTER, integration final32 T-DRIFT-LIVE | the game, the adapter and the SDK are each compared with what conformance saw; a session, its verdict, a scenario's run and `game.doctor` say which is another | an adapter that reports wrong points stays `verified`, its verdict `PASS` (H2) |
 | unit final32 T-QA-STANDS-ON | a gate run says what it left out, what no check covers, what is not committed (the gate itself included) and that its adapter is stale | a gate weakened on disk is the clean gate of its commit; a stale one is green without a word (H3, H5, L3) |
 | unit build26 T-B26-LEFT-OUT | `release.verify` takes only a whole gate, and names what was left out | a passed run of one check passes for the gate of a build with a known bug (H4) |
-| unit final32 T-QA-MOVED | a checkout that changes while its gate runs, be it put back, committed or seen only by one check's session, is told and decides nothing | a commit with a known bug passes, "clean, verified, eligible", because the file was mended on disk between two checks (recheck N1) |
+| unit final32 T-QA-MOVED | a checkout that changes while its gate runs, be it put back, committed or seen only by one check's session (another tree, another adapter), is told and decides nothing; a commit of another game is no change | a commit with a known bug passes, "clean, verified, eligible", because the file was mended on disk between two checks (recheck N1) |
 | unit final32 T-SAME-ADAPTER, integration final32 T-DRIFT-LIVE | conforming again is no other build of a checkpoint or a recording; another adapter script is; a replay, a restore and a matrix on a stale adapter say so | every change of the SDK throws every checkpoint away and blames the manifest, and another script restores as `exact` (N4, N2) |
 | unit final32 T-ARTIFACT-CONFINED | `artifact.get` serves what lies in `artifacts/`, by where a link leads too | `artifacts/../session.json` is served, to a read-only agent too (M2) |
 | unit final32 T-WIRE-UTF8, integration final32 T-WIRE-UTF8-RUNNER | a character across two chunks of a socket is one character: into the gateway, out of it, and into the runner | Korean text of more than a chunk is damaged without a word (M3) |
 | unit final32 T-MCP-GRANT | no record of the grant, no call; a command of the CLI alone says why | the agents' door goes on when the grant log cannot be written (M6); "game.remove undefined" (L2) |
+| unit final32 T-MCP-WARNINGS, acceptance editor-modules-e2e | what a command warns of reaches an agent, with a result, a summary and an error, and the editor's status line | an agent plays on a stale adapter and is not told (recheck N11) |
 | unit final32 T-TRACE-BORDER | an id is an id of its own | `NOT-MEASURED` proves a clause as "T-MEASURED" (M1) |
 | integration final32 T-FRAME-PLACES, acceptance editor-modules-e2e | a frame says how places lie on it, a list which kind of place each is; the editor marks a portrait game's buttons and a camera game's world where they are | the World view of six games is empty and says nothing (M5) |
 | unit final32 T-HOME-OWNER, T-CLI-SWITCH, T-QA-SAYS | a Studio home is its owner's alone; a word that belongs to nothing is named; a failed script's reason is what it wrote | L6, L5, L4 |

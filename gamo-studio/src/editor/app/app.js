@@ -36,7 +36,7 @@ async function run(id, input = {}, { quiet = false } = {}) {
   const env = await api('/api/invoke', { method: 'POST', body: JSON.stringify({ id, input }) });
   if (!quiet) $('cli').textContent = env.cli ?? '';
   if (!quiet) $('out').textContent = JSON.stringify(env.ok ? env.result : env.error, null, 1);
-  if (!env.ok) { say(`${id}: ${env.error?.code} ${env.error?.message ?? ''}${hint(env.error)}`, true); if (env.error?.code === 'E_SESSION' && id !== 'session.list') loadSessions(); } else if (!quiet) say(`${id}: ok`);
+  if (!env.ok) { say(`${id}: ${env.error?.code} ${env.error?.message ?? ''}${hint(env.error)}`, true); if (env.error?.code === 'E_SESSION' && id !== 'session.list') loadSessions(); } else if (!quiet) say(`${id}: ok${env.warnings?.length ? ` — ${env.warnings.join(' · ')}` : ''}`, !!env.warnings?.length);
   return env;
 }
 

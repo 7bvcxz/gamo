@@ -373,17 +373,18 @@ function gitBuild(repo, project) {
  * once at its start, it passed a commit with a known bug that somebody mended on disk meanwhile (the final audit's recheck, N1). Asked again after every check.
  */
 function lies(repo, project) {
-  const git = (args) => spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8' }); const out = new Map([['HEAD', git(['rev-parse', 'HEAD']).stdout.trim()]]);
+  const git = (args) => spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8' }); const out = new Map(); for (const d of gateDirs(repo, project)) out.set(`${d} as committed`, git(['rev-parse', `HEAD:${d}`]).stdout.trim());   // of what the gate judges: a commit of another game meanwhile is no change of it (N12)
+ 
   for (const l of git(['status', '--porcelain', '-z', '--untracked-files=all', '--no-renames', '--', ...gateDirs(repo, project)]).stdout.split('\0').filter(Boolean)) { const f = l.slice(3); let h = 'gone'; try { h = sha(fs.readFileSync(path.join(repo, f))); } catch { /* it is gone */ } out.set(f, h); }
   return out;
 }
 const movedSince = (a, b) => [...new Set([...a.keys(), ...b.keys()])].filter((k) => a.get(k) !== b.get(k));
 /** The commands of a check that run the game, and say which tree. */
 const RUNS = new Set(['session.start', 'scenario.run', 'timescale.run']);
-/** Every source tree that a check's sessions ran, from the answers on the way (the session's own, a scenario's, a matrix's). */
-function treesIn(v, out = new Set(), depth = 0) {
+/** Every source tree that a check's sessions ran, and whether each was the verified one, from the answers on the way (the session's own, a scenario's, a matrix's). */
+function treesIn(v, out, depth = 0) {
   if (!v || typeof v !== 'object' || depth > 4) return out;
-  for (const [k, x] of Object.entries(v)) { if (k === 'source_tree_sha256' && typeof x === 'string') out.add(x); else if (['result', 'identity', 'runs', 'source', 'error', 'details', 'report'].includes(k) || Array.isArray(v)) treesIn(x, out, depth + 1); }
+  for (const [k, x] of Object.entries(v)) { if (k === 'source_tree_sha256' && typeof x === 'string') out.trees.add(x); else if (k === 'conformance' && typeof x === 'string') out.said.add(x); else if (['result', 'identity', 'runs', 'source', 'error', 'details', 'report'].includes(k) || Array.isArray(v)) treesIn(x, out, depth + 1); }
   return out;
 }
 async function pool(items, n, fn) { const out = new Array(items.length); let i = 0; const worker = async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k]); } }; await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker)); return out; }
@@ -414,6 +415,7 @@ function readDefect(ctx, project, id) { const f = defFile(ctx, project, id); if 
 
 /** Run selected checks of a gate and write the report; the caller decides what a non-passing gate means. */
 async function runGate(ctx, inp) {
+  const here = projectOf(ctx, inp.project); const first0 = lies(here.repo, here.p);   // before anything of the gate is read: what is read later is held against it
   const g = loadGate(ctx, inp.project); requireValid(g);
   let suites = g.suites.map((s) => ({ ...s.doc, id: s.id }));
   if (inp.suites) { const miss = inp.suites.filter((s) => !suites.some((x) => x.id === s)); if (miss.length) throw new StudioError('E_PATH', `no suite ${miss.join(', ')} in ${inp.project}`); suites = suites.filter((s) => inp.suites.includes(s.id)); }
@@ -425,7 +427,7 @@ async function runGate(ctx, inp) {
   }
   const run = `qa-${stamp()}`; const runDir = path.join(runsDir(ctx, inp.project), run); fs.mkdirSync(path.join(runDir, 'artifacts'), { recursive: true });
   const build = gitBuild(g.repo, g.p); const t0 = Date.now(); const loadStart = os.loadavg();
-  const first0 = lies(g.repo, g.p); const moved = new Map(); const now = new Date(); const parallel = Math.min(3, Math.max(1, inp.parallel ?? 1));
+  const moved = new Map(); const now = new Date(); const parallel = Math.min(3, Math.max(1, inp.parallel ?? 1));
   // measuring checks (perf, audio) run alone, after the others: a measurement beside another session measures both (review F7)
   const MEASURING = new Set(['perf', 'audio']);
   const runOne = async (s) => {
@@ -435,11 +437,11 @@ async function runGate(ctx, inp) {
     const c0 = Date.now(); const timeout = (s.check.timeout_s ?? 1800) * 1000; const ac = new AbortController(); const onAbort = () => ac.abort(); ctx.signal?.addEventListener('abort', onAbort, { once: true });
     const timer = setTimeout(() => ac.abort(new StudioError('E_TIMEOUT', `${s.key} exceeded ${timeout} ms`)), timeout);
     let r;
-    const trees = new Set(); const seeing = { ...ctx, invoke: async (...a) => { const e = await ctx.invoke(...a); if (RUNS.has(a[0])) treesIn(e, trees); return e; } };
+    const ran = { trees: new Set(), said: new Set() }; const { trees } = ran; const seeing = { ...ctx, invoke: async (...a) => { const e = await ctx.invoke(...a); if (RUNS.has(a[0])) treesIn(e, ran); return e; } };
     try { r = await EXEC[s.check.type](seeing, g, { ...s.check, suite: s.suite }, runDir, ac.signal); }
     catch (e) { r = { status: ac.signal.aborted && !ctx.signal?.aborted ? 'blocked' : e.code === 'E_CANCELLED' ? 'not-run' : statusOfError(e.code), reason: `${e.code ?? 'error'}: ${e.message}`, error_code: e.code ?? 'E_INTERNAL' }; }
     finally { clearTimeout(timer); ctx.signal?.removeEventListener('abort', onAbort); }
-    const other = [...trees].filter((t) => t !== build.conformance.source_tree_sha256); const at = [...movedSince(first0, lies(g.repo, g.p)), ...(other.length ? [`${g.p.path} (a session of this check ran another tree)`] : [])]; if (at.length) moved.set(s.key, at);
+    const other = [...trees].filter((t) => t !== build.conformance.source_tree_sha256); const at = [...movedSince(first0, lies(g.repo, g.p)), ...(other.length ? [`${g.p.path} (a session of this check ran another tree)`] : []), ...([...ran.said].some((x) => x !== build.conformance.state) ? [`${path.relative(g.repo, g.a.dir)} or the SDK (a session of this check found the adapter ${[...ran.said].filter((x) => x !== build.conformance.state).join(', ')}, the gate had found it ${build.conformance.state})`] : [])]; if (at.length) moved.set(s.key, at);
     return { ...base, ...r, ...(trees.size ? { source_trees: [...trees] } : {}), artifacts: r.artifacts ?? [], wall_ms: Date.now() - c0, load_at_end: Math.round(os.loadavg()[0] * 100) / 100, ran_alone: MEASURING.has(s.check.type) || parallel === 1 };
   };
   const first = await pool(sel.filter((s) => !MEASURING.has(s.check.type)), parallel, runOne);

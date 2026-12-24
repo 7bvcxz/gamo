@@ -180,7 +180,7 @@ commit), the adapter (`verified_adapter_sha256`: the script, and the manifest wi
 every command that names it, or that starts such a session on its way (a replay, a restore, a play run, a capture of ticks), carries a warning,
 `conformance: stale`, which says what is another; the session's own view has it as `drift` (`game`, `adapter`, `sdk`), and `session.verdict` is
 `NOT-MEASURED`, until the conformance suite is run again and recorded (`adapter.conform`). The gateway says it in one place, for every command
-(`gateway.mjs` `invoke`), so no feature can forget to. Until Step 32 only the game was compared: an adapter
+(`gateway.mjs` `invoke`), so no feature can forget to; the command line, an agent's answer and the editor's status line show it. Until Step 32 only the game was compared: an adapter
 that reported wrong points stayed `verified` with the verdict `PASS` (final audit, H2).
 
 What stands on no session of its own says it too. A gate (`qa.run`), a scenario's run and a matrix on a stale adapter are

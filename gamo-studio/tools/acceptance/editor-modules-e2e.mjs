@@ -108,6 +108,7 @@ try {
   // ---- world: a coin moved in the data is where the engine puts it, and back
   await mod('world'); await planApply('world', 'content:/levels/0/coins/0/at', '[120,300]'); await restartFollow();
   const coin = (cli('entity.list', { session: cur, limit: 200 }).result.items ?? []).find((e) => e.id === 'coin:Coin0');   // the adapter names coins by their index in the level's data: coin-1a is Coin0
+  await page.click('#step'); await page.waitForFunction(() => /^time\.advance: /.test(document.getElementById('status').textContent), null, { timeout: 30000 }); check('a session of changed data says so on the status line, as the command line does', /conformance: stale/.test(await page.textContent('#status')), await page.textContent('#status'));
   check('world: a coin moved in the data stands there in the engine', coin && Math.round(coin.summary.x) === 120 && Math.round(coin.summary.y) === 300, coin);
   await mod('world'); await undo('world'); check('world: undone byte for byte', Buffer.compare(fs.readFileSync(DATA), DATA0) === 0);
   // ---- UI: the button's label, rendered by the engine, changed and back

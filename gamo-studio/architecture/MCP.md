@@ -109,6 +109,8 @@ refused, through `studio_call`. One rule decides it for the tools, the catalogue
 | `--allow fixture` / `--allow authoring` | add those classes exactly as the CLI's `--allow`: `fixture` goes with every call (the gateway asks for it by what the input holds: fixture knobs, a checkpoint made with fixture help, a fixture replay, a suite's faults), `authoring` with the calls whose class needs it (review F-7); grants are recorded in `logs/grants.ndjson` **before** the call |
 
 - **Destructive operations stay at the CLI:** `run.clean` and `game.remove` (with the CLI's `--allow destructive`), and `daemon.stop`.
+- **What a command warns of is part of its answer** (`warnings` in the structured result, and a text of its own): that an adapter is stale, that a picture is not the
+  run's (T-MCP-WARNINGS). Until Step 32 the command line alone showed them.
 - **A privileged call is on record first.** `grants.ndjson` has the line before the call is made; when it cannot be written the call is refused (`E_PATH`), as at
   the CLI and in the editor (T-MCP-GRANT; final audit M6: this door went on).
 - **No person's decision.** An MCP caller is an agent by construction: an identity field given as kind `human` (a

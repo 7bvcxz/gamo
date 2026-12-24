@@ -153,7 +153,7 @@ export function register(reg) {
     examples: [{ input: { project: 'gamo-studio-reference-sandbox', name: 'before-boss' } }],
   }, async (inp, ctx) => {
     const r = await ctx.invoke('snapshot.restore', { project: inp.project, name: inp.name, ...(inp.namespace ? { namespace: inp.namespace } : {}), ...(inp.include_dirty ? { include_dirty: true } : {}) });
-    if (r.ok) { await sessionPort(ctx).stop(r.result.session).catch(() => {}); return { name: inp.name, tick: r.result.tick, proved: true, exact: r.result.exact, why: null }; }
+    if (r.ok) { await sessionPort(ctx).stop(r.result.session).catch(() => {}); return withMeta({ name: inp.name, tick: r.result.tick, proved: true, exact: r.result.exact, why: null }, r.warnings?.length ? { warnings: r.warnings } : {}); }
     if (r.error.code !== 'E_CHECK_FAILED') throw new StudioError(r.error.code, r.error.message, r.error.details);      // nothing was learned of the checkpoint
     return { name: inp.name, tick: null, proved: false, exact: null, why: r.error.message };
   });

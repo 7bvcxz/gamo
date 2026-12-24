@@ -124,6 +124,8 @@ applied) — while paused, stepping or running at any speed (T-SNAP-EXACT takes 
 | newer format | `E_VERSION` |
 | another game, another tick rate | `E_VERSION` (always) |
 | another build (source tree, adapter manifest, adapter, SDK, engine version) | `E_VERSION`; `allow_build_mismatch` applies it marked `exact: false` |
+| other files of the SDK under the same version | applied; a warning says so (`sdk_changed`) |
+| a checkpoint from before Step 32 | `E_VERSION` on `adapter_manifest_sha256`, and the message says why: the hash held what conformance writes, too. `allow_build_mismatch` applies it |
 | another runtime of the same build (a Web checkpoint restored natively) | allowed, reported as `runtime_changed` (T-SNAP-WEB) |
 | a body the contract refuses (a pending input without a tick, …) or nested too deeply | `E_SCHEMA`, before anything is sent |
 

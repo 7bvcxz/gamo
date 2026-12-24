@@ -188,9 +188,11 @@ export function serveMcp({ input = process.stdin, output = process.stdout, log =
   }
   /** A call's answer as MCP content: bounded, with its artifacts as links, its error with how to recover. */
   function toolResult(id, env) {
+    // what the command warns of is part of its answer: an agent on a stale adapter, or before a picture that is not the run's, was told by the CLI alone (recheck N11)
+    const warned = env.warnings?.length ? { type: 'text', text: `Warnings:\n${env.warnings.map((w) => `- ${w}`).join('\n')}` } : null; const also = warned ? { warnings: env.warnings } : {};
     if (!env.ok) {
       const e = env.error ?? {}; const recovery = e.details?.grant_log ? 'nothing ran: the Studio home does not take the record of this privileged call; ask the person running the server to look at its logs folder (GAMO_STUDIO_HOME), or call what needs no grant' : recoveryOf(e.code);
-      return { isError: true, content: [{ type: 'text', text: `${e.code}: ${e.message}\nRecovery: ${recovery}` }], ...(modern() ? { structuredContent: { ok: false, command: id, error: { code: e.code, message: e.message, details: e.details ?? null, recovery } } } : {}) };
+      return { isError: true, content: [{ type: 'text', text: `${e.code}: ${e.message}\nRecovery: ${recovery}` }, ...(warned ? [warned] : [])], ...(modern() ? { structuredContent: { ok: false, command: id, error: { code: e.code, message: e.message, details: e.details ?? null, recovery }, ...also } } : {}) };
     }
     const text = JSON.stringify(env.result ?? null); const key = env.request_id ?? `r-${crypto.randomBytes(6).toString('hex')}`;
     results.set(key, { command: id, result: env.result }); while (results.size > KEEP_RESULTS) results.delete(results.keys().next().value);
@@ -203,9 +205,10 @@ export function serveMcp({ input = process.stdin, output = process.stdout, log =
     const summary = big ? { truncated: true, bytes: Buffer.byteLength(text), keys: Object.fromEntries(Object.entries(env.result ?? {}).map(([k, v]) => [k, shape(v)])), ...(Object.keys(items).length ? { items } : {}), full: `gstudio://result/${key}` } : null;
     const links = artifactLinks(env.result, env);
     const content = [{ type: 'text', text: big ? `${id}: ok — ${summary.bytes} bytes, summarised; read ${summary.full} for all of it.\n${JSON.stringify(summary.keys)}${summary.items ? `\n${JSON.stringify(summary.items)}` : ''}` : text }];
+    if (warned) content.push(warned);
     if (modern()) content.push(...links, ...(big ? [{ type: 'resource_link', uri: summary.full, name: `${id} result`, mimeType: 'application/json' }] : []));
     else if (links.length || big) content.push({ type: 'text', text: `resources: ${[...links.map((l) => l.uri), ...(big ? [summary.full] : [])].join(' ')}` });
-    return { content, ...(modern() ? { structuredContent: big ? { ok: true, command: id, summary } : { ok: true, command: id, result: env.result ?? null } } : {}) };
+    return { content, ...(modern() ? { structuredContent: { ok: true, command: id, ...(big ? { summary } : { result: env.result ?? null }), ...also } } : {}) };
   }
 
   const RESOURCES = [
