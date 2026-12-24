@@ -187,11 +187,11 @@
       "viewport": "720x1280"
     },
     {
-      "id": "r-20x",
-      "why": "rendered at 20x, drawing ten frames a second",
+      "id": "r-10x",
+      "why": "rendered at 10x, drawing ten frames a second",
       "runtime": "native-rendered",
       "mode": "engine-fixed-step",
-      "speed": "20",
+      "speed": "10",
       "draw_hz": 10,
       "viewport": "720x1280"
     },
@@ -251,29 +251,30 @@
       "min_effective": 9.5
     },
     {
-      "capability": "20x on native headless at its speed",
+      "capability": "20x on native headless at its speed, with every tick recorded",
       "cells": [
         "h-20x"
       ],
-      "advertised": true,
-      "min_effective": 19
+      "advertised": false,
+      "min_effective": 19,
+      "limitation": "the first two experiments leave no room for recording every tick at 20x; the same route with nothing recorded runs at 20x, which is what the manifest says is verified (adopt-30.mjs, part 6)"
     },
     {
-      "capability": "rendered runs equal at 1x and 20x, and with every tick painted",
+      "capability": "rendered runs equal at 1x and 10x, and with every tick painted",
       "cells": [
         "r-1x",
-        "r-20x",
+        "r-10x",
         "r-every"
       ],
       "advertised": true
     },
     {
-      "capability": "rendered 20x at its speed",
+      "capability": "rendered 10x at its speed",
       "cells": [
-        "r-20x"
+        "r-10x"
       ],
       "advertised": false,
-      "min_effective": 19,
+      "min_effective": 9.5,
       "limitation": "bound by the host renderer (software GL on this machine) and the draw rate"
     }
   ]

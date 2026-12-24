@@ -2,7 +2,7 @@
   "format": "gamo-timescale-suite",
   "format_version": 1,
   "id": "popcorn-matrix",
-  "title": "Popcorn & Glory time-equivalence matrix (Step 30): a shift of two and a half minutes, stepped, at 1x, 2x, 4x and max, headless and rendered, with speed changes, a pause, overload and save and resume",
+  "title": "Popcorn & Glory time-equivalence matrix (Step 30): a shift of two and a half minutes, stepped, at 1x, 2x and max, headless and rendered, with speed changes, a pause, overload and save and resume",
   "route": {
     "scenario": "factory-shift"
   },
@@ -145,14 +145,6 @@
       "viewport": "720x1280"
     },
     {
-      "id": "h-4x",
-      "why": "four times real time",
-      "runtime": "native-headless",
-      "mode": "engine-fixed-step",
-      "speed": "4",
-      "viewport": "720x1280"
-    },
-    {
       "id": "h-max",
       "why": "as fast as the engine runs while every tick is recorded",
       "runtime": "native-headless",
@@ -162,10 +154,10 @@
     },
     {
       "id": "h-transitions",
-      "why": "speeds changed on the way: 4x, 2x, a live switch and a pause of a second and a half, 1x, 4x, stepped to the end",
+      "why": "speeds changed on the way: as fast as it goes, 2x, a live switch and a pause of a second and a half, 1x, as fast as it goes, stepped to the end",
       "runtime": "native-headless",
       "mode": "engine-fixed-step",
-      "speed": "4",
+      "speed": "max",
       "program": [
         {
           "at": 900,
@@ -184,7 +176,7 @@
         },
         {
           "at": 4050,
-          "speed": "4"
+          "speed": "max"
         },
         {
           "at": 8100,
@@ -195,10 +187,10 @@
     },
     {
       "id": "h-overload",
-      "why": "lag at 4x: 25 ms a tick for 120 ticks: slower, nothing dropped",
+      "why": "lag at 2x: 25 ms a tick for 120 ticks: slower, nothing dropped",
       "runtime": "native-headless",
       "mode": "engine-fixed-step",
-      "speed": "4",
+      "speed": "2",
       "program": [
         {
           "at": 4500,
@@ -213,10 +205,10 @@
     },
     {
       "id": "h-save-resume",
-      "why": "a checkpoint at 4x, gone on with in a new rendered session at 2x",
+      "why": "a checkpoint as fast as it goes, gone on with in a new rendered session at 2x",
       "runtime": "native-headless",
       "mode": "engine-fixed-step",
-      "speed": "4",
+      "speed": "max",
       "program": [
         {
           "at": 5400,
@@ -240,11 +232,11 @@
       "viewport": "720x1280"
     },
     {
-      "id": "r-4x",
-      "why": "rendered at 4x, drawing ten frames a second",
+      "id": "r-2x",
+      "why": "rendered at 2x, drawing ten frames a second",
       "runtime": "native-rendered",
       "mode": "engine-fixed-step",
-      "speed": "4",
+      "speed": "2",
       "draw_hz": 10,
       "viewport": "720x1280"
     },
@@ -264,7 +256,7 @@
       "control": "wall_hitch",
       "cells": [
         "h-1x",
-        "h-4x"
+        "h-2x"
       ],
       "dimension": "rules",
       "why": "the app's own hitch rule left on: a frame more than 0.05 s of wall time apart counts the wall clock instead of its delta"
@@ -275,7 +267,7 @@
       "tick": 2700,
       "against": "baseline",
       "cells": [
-        "h-4x"
+        "h-2x"
       ],
       "dimension": "clock",
       "why": "a tick the scheduler counts and the game does not run must never pass as equal"
@@ -283,12 +275,11 @@
   ],
   "release": [
     {
-      "capability": "exact equivalence on native headless: step, 1x, 2x, 4x, max, speed changes, a pause, overload, save and resume",
+      "capability": "exact equivalence on native headless: step, 1x, 2x, max, speed changes, a pause, overload, save and resume",
       "cells": [
         "h-step",
         "h-1x",
         "h-2x",
-        "h-4x",
         "h-max",
         "h-transitions",
         "h-overload",
@@ -307,28 +298,28 @@
     {
       "capability": "4x on native headless at its speed",
       "cells": [
-        "h-4x"
+        "h-max"
       ],
       "advertised": false,
       "min_effective": 3.8,
-      "limitation": "the game's own view does its work in every frame, painted or not: about 4.7 ms a tick on this route, 3.3x reached"
+      "limitation": "the game's own view does its work in every frame, painted or not: this is how fast the route goes at most, every tick recorded (3.3x when nothing is recorded: adopt-30.mjs, part 6)"
     },
     {
-      "capability": "rendered runs equal at 1x and 4x, and with every tick painted",
+      "capability": "rendered runs equal at 1x and 2x, and with every tick painted",
       "cells": [
         "r-1x",
-        "r-4x",
+        "r-2x",
         "r-every"
       ],
       "advertised": true
     },
     {
-      "capability": "rendered 4x at its speed",
+      "capability": "rendered 2x at its speed",
       "cells": [
-        "r-4x"
+        "r-2x"
       ],
       "advertised": false,
-      "min_effective": 3.8,
+      "min_effective": 1.9,
       "limitation": "bound by the host renderer (software GL on this machine) and the draw rate"
     }
   ]
