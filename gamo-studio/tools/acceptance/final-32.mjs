@@ -7,7 +7,7 @@
 //  5. A known bug is planted and committed: the gate refuses it and names the check. A defect is recorded from that run.
 //  6. The bug is taken out: the gate passes; another party verifies the defect with the run that failed and the run that passes; the one who fixed it may not.
 //  7. A build is exported and verified on its own.
-//  8. Each adopted game, in this clone, on its own route: stepped, at 1x, 10x and 20x the same states, the asked speed or the speed it reaches.
+//  8. Each adopted game, in this clone, on its own route: stepped, at 1x and at every speed its matrix asks for the same states, the asked speed or the speed it reaches.
 //  9. What it costs: p50 and p95 of the everyday commands through the daemon and through a new process, memory of the daemon and of a session, bytes on disk,
 //     and the number of commands from nothing to the verified build.
 // 10. This checkout and the players' folders are unchanged; the clone's games are the ones it had, once the new one is taken away.
@@ -72,10 +72,10 @@ try {
   results.steps = { commands: steps.length, by: steps.reduce((m, [id]) => ({ ...m, [id]: (m[id] ?? 0) + 1 }), {}), wall_s: Math.round(steps.reduce((n, [, ms]) => n + ms, 0) / 1000), slowest: [...steps].sort((x, y) => y[1] - x[1]).slice(0, 5).map(([id, ms]) => [id, Math.round(ms / 1000)]) }; counting = false;
   if (part(8)) {
     const rows = {}; for (const p of inv0.projects.filter((x) => x.adopted && (!GAMES || GAMES.has(x.id)))) {
-      const suite = must('timescale.list', { project: p.id }).suites?.[0]; const doc = must('timescale.inspect', { project: p.id, suite: suite.id ?? suite }); const cells = (doc.cells ?? doc.suite?.cells ?? []).filter((c) => /headless/.test(c.runtime ?? 'native-headless') && !(c.load || c.faults)).map((c) => c.id); const want = ['step', '1x', '10x', '20x'].map((k) => cells.find((c) => new RegExp(`(^|[-_])${k}$`).test(c))).filter(Boolean);
+      const suite = must('timescale.list', { project: p.id }).suites?.[0]; const doc = must('timescale.inspect', { project: p.id, suite: suite.id ?? suite }); const cells = (doc.cells ?? doc.suite?.cells ?? []).filter((c) => /headless/.test(c.runtime ?? 'native-headless') && !(c.load || c.faults)).map((c) => c.id); const want = cells.filter((c) => /(^|[-_])(step|\d+x)$/.test(c));
       const e = cli('timescale.run', { project: p.id, suite: suite.id ?? suite, cells: want, faults: false }); const r = e.result ?? e.error?.details?.report ?? {}; rows[p.id] = { suite: suite.id ?? suite, asked: want, cells: (r.cells ?? []).map((c) => [c.id, c.equal, c.speed?.effective ?? null, c.ticks?.recorded]), load: Math.round(os.loadavg()[0] * 10) / 10, error: e.ok ? undefined : e.error?.message?.slice(0, 200) }; process.stdout.write(`  ${p.id} ${JSON.stringify(rows[p.id])}\n`);
     }
-    results.games = rows; check(`8. ${Object.keys(rows).length} adopted games in this clone, each on its own route: stepped and at 1x, 10x and 20x the same at every tick`, Object.keys(rows).length > 0 && Object.values(rows).every((r) => r.asked.length >= 3 && r.cells.length === r.asked.length && r.cells.every((c) => c[1] === true)), Object.fromEntries(Object.entries(rows).map(([k, r]) => [k, r.cells.map((c) => c[2])])));
+    results.games = rows; check(`8. ${Object.keys(rows).length} adopted games in this clone, each on its own route: stepped and at every speed its matrix asks for the same at every tick`, Object.keys(rows).length > 0 && Object.values(rows).every((r) => r.asked.length >= 3 && r.cells.length === r.asked.length && r.cells.every((c) => c[1] === true)), Object.fromEntries(Object.entries(rows).map(([k, r]) => [k, r.cells.map((c) => c[2])])));
   }
   if (part(9)) results.cost = await costs();
   { const g = cli('game.remove', { game: ID, confirm: ID }, ['destructive']); commit(`${ID}: gone`); const inv = must('workspace.inventory', {}); if (part(10)) check('10. the new game taken away, the clone has the games it had', g.ok && inv.inventory_sha256 === inv0.inventory_sha256, { error: g.error }); }
