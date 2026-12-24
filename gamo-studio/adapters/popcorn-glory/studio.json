@@ -5486,5 +5486,7 @@
     "dir": "timescale",
     "note": "that shift at every speed against its stepped run"
   },
-  "verified_source_tree_sha256": "fc5534bb46507065a426bb5763240b4b0979a1dc8af9692bb81ffff82625617f"
+  "verified_source_tree_sha256": "fc5534bb46507065a426bb5763240b4b0979a1dc8af9692bb81ffff82625617f",
+  "verified_adapter_sha256": "d2027311d53b647cd4b3e6f2abe86e23be210a1642d744879e852b1683e83558",
+  "verified_sdk_sha256": "b1190cca1b854388f55a998b6b0dd49e646b73ce411c2e78278c1f6856f5befb"
 }

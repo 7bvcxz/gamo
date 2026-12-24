@@ -7981,5 +7981,7 @@
     "dir": "timescale",
     "note": "those minutes at every speed against their stepped run"
   },
-  "verified_source_tree_sha256": "dc710088732f27ec4d94485ae5d9d1d7e39bbd7629a009510be323a6107bc621"
+  "verified_source_tree_sha256": "dc710088732f27ec4d94485ae5d9d1d7e39bbd7629a009510be323a6107bc621",
+  "verified_adapter_sha256": "16139576a0819bc3dc31f37fc0f84224703e4a3a69cadf50206feb9af13590e3",
+  "verified_sdk_sha256": "b1190cca1b854388f55a998b6b0dd49e646b73ce411c2e78278c1f6856f5befb"
 }

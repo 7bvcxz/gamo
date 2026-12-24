@@ -3,7 +3,7 @@
   "game": "gamo-studio-reference-sandbox",
   "adapter_version": "0.1.0",
   "sdk_range": "^0.2.0",
-  "verified_game_commit": "0000000",
+  "verified_game_commit": "76072ca6b93830c3d57842095d1741318aa82370",
   "quantum": {
     "unit": "tick",
     "value": {
@@ -975,5 +975,8 @@
   "qa": {
     "dir": "qa",
     "note": "Step 21: the reference's quality gate: its requirements, ten suites (unit, functional, real play, visual, time, save, regression, performance, audio, release) and the quarantine"
-  }
+  },
+  "verified_source_tree_sha256": "fb9f88e05118d29cc005c12cb0d2a5081f220fe1b869c43d686f55f7376c77d3",
+  "verified_adapter_sha256": "904103623ec369afd69abb2d426cf7d12ffa3cd0b8f44c1688e4ad64da21b670",
+  "verified_sdk_sha256": "b1190cca1b854388f55a998b6b0dd49e646b73ce411c2e78278c1f6856f5befb"
 }
