@@ -188,7 +188,8 @@ unobserved.
   (b) C# or GDExtension code; (c) a call built at run time from pieces (`call("studio_" + "seam")`,
   `str_to_var`, an expression evaluated from data), including a clock or frame-rate read through an alias of the
   singleton (`var e = Engine; e.get_frames_per_second()`, Step 28 round-2 D12 — the enum spelling
-  `Performance.Monitor.TIME_FPS`, a space before the parenthesis and a method reference `.call()` are found). It also over-refuses harmlessly: the word
+  `Performance.Monitor.TIME_FPS`, a space before the parenthesis or around the member dot, and a method reference
+  `.call()`/`.callv([…])` are found: every line is read in one call form, `callForm`). It also over-refuses harmlessly: the word
   `physics_frame` in a string is refused (review P4 R7). The runtime checks are the backstop for all
   three: the pinned 1x A/B (`corn-ab-1x`: the production path against Step 27's hashes) and the
   time-equivalence matrix (a rule on the physics step diverges at another speed; the part-2 review's

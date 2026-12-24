@@ -166,11 +166,25 @@ test('T-CORN-AUDIT-SPACING (Step 28 round 3: functional QA R3-F1, time QA D17): 
   for (const [read, line] of [['Engine.get_physics_frames () % 50 == 0', 'if'], ['Engine.get_process_frames () % 50 == 0', 'if'], ['Engine.get_frames_drawn () % 50 == 0', 'if'],
     ['Engine.get_physics_frames.call() % 50 == 0', 'if'], ['OS.delay_msec (1)', 'do'],
     // round 3's D17 (time QA): the frame-rate monitor through its Callable, by number
-    ['Performance.get_monitor.call(0) < 45', 'if'], ['Performance.get_monitor.callv([0]) < 45', 'if'], ['Performance.get_monitor.call(Performance.Monitor.TIME_FPS) < 45', 'if']]) {
+    ['Performance.get_monitor.call(0) < 45', 'if'], ['Performance.get_monitor.callv([0]) < 45', 'if'], ['Performance.get_monitor.call(Performance.Monitor.TIME_FPS) < 45', 'if'],
+    // round 4's R4-F2 (functional QA): a space around the member dot
+    ['Time .get_ticks_msec() % 50 == 0', 'if'], ['Engine. get_frames_per_second() < 45', 'if']]) {
     const body = line === 'if' ? `\tif ${read} and sim.tick % 7 == 0: sim.money += 1\n` : `\tif sim.tick % 500 == 0: ${read}\n`;
     const v = scratch({ game: (d) => edit(path.join(d, 'scripts', 'Main.gd'), '\tsim.step()\n', `\tsim.step()\n${body}`) });
     const f = failing(v.report());
     assert.ok(f.includes('T-CLK-LINT'), `${read}: the time lint refuses it (${JSON.stringify(f)})`);
+  }
+});
+
+test('T-CORN-AUDIT-PHYSICS-SPACING (Step 28 release QA round 4): the engine-fixed-step physics check reads a line in the same call form — a spaced or .call() physics delta read in a rule is refused as the plain one is', () => {
+  // release QA's variant: the tick reads get_physics_process_delta_time with a space before the parenthesis (1/60 as
+  // shipped, 1/30 under Studio); the plain spelling was refused, the spaced one passed adapter.conformance and time.lint
+  const failsOf = (read) => failing(scratch({ game: (d) => edit(path.join(d, 'scripts', 'Main.gd'), '\tsim.step()\n', `\tsim.step()\n\tif ${read} > 0.02 and sim.tick % 7 == 0: sim.money += 1\n`) }).report());
+  const plain = failsOf('get_physics_process_delta_time()');
+  assert.ok(plain.length > 0, `the plain spelling is refused (${JSON.stringify(plain)})`);
+  for (const read of ['get_physics_process_delta_time ()', 'get_physics_process_delta_time.call()']) {
+    const f = failsOf(read);
+    assert.deepEqual(f, plain, `${read}: refused by the same checks as the plain spelling`);
   }
 });
 

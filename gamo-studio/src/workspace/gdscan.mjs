@@ -333,7 +333,7 @@ export function physicsUses(dir, clockSeam = null, clockSwitch = null) {
     const off = f === seamFile && !!ready && switchesOffAtTop(ready);
     const offLine = off ? topLevel(ready).lines.find(([, l]) => /^\s*set_physics_process\(\s*false\s*\)\s*$/.test(l.replace(/#.*$/, '')))[0] : -1;
     for (const fn of fns) for (const [n, l] of fn.lines) {
-      const c = l.replace(/#.*$/, '');
+      const c = callForm(l.replace(/#.*$/, ''));   // the one call form of both lints (release QA round 4: a spaced read passed)
       if (/\bset_physics_process\b/.test(c)) {
         const inSwitch = f === seamFile && switchFn && fn.name === switchFn;
         const literalOff = /^\s*set_physics_process\(\s*false\s*\)\s*$/.test(c);

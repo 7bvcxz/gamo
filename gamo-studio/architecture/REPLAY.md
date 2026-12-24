@@ -114,7 +114,8 @@ different seed shows as a divergence at the first draw.
 `replay.play` starts a new isolated session (from tick 0, or by restoring the start checkpoint),
 queues the recorded inputs at their ticks in their recorded order, runs to the end (or `until_tick`)
 in step mode or at a speed, records its own hashes, inputs and events, and compares. The start, the end, `until_tick` and
-a seek's tick are Studio's ticks, and a play or seek runs that many of them (Step 28 save QA round 3, D18: it ran until the
+a seek's tick are Studio's ticks, and a play or seek runs that many of them (and cuts the game's events, which carry the
+game's own clock, on Studio's tick: the two differ by one constant within a playable replay, round 4's R4-T1) (Step 28 save QA round 3, D18: it ran until the
 game's own `tick` reached them, and after a load_save or reset re-based the game's clock a recording made from a checkpoint
 taken after it ran past its end, or not at all). A play cut where a recorded game command runs (`until_tick` the tick
 before the command's input) compares the events through the tick before: the command runs between ticks and its events

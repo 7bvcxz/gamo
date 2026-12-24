@@ -237,17 +237,24 @@ export function register(reg) {
       // game's own clock (CLOCK_CONTRACT §10) that clock is not Studio's: a recording made from a checkpoint taken after the
       // fixture (§1's advice) ran past its end, or not at all
       const now0 = Number((await port.request(sid, 'clock.state')).tick);
-      const a = await port.request(sid, 'clock.advance', { ticks: Math.max(1, end - now0) }, { mutation: true, timeoutMs: 590000 });
+      // a play cut at its own start runs no tick (round 4's D24: `Math.max(1, …)` ran one past it)
+      const a = end > now0 ? await port.request(sid, 'clock.advance', { ticks: end - now0 }, { mutation: true, timeoutMs: 590000 }) : await port.request(sid, 'clock.state');
       const adv = a.result ?? a;
       const ins = await pages(port, sid, 'inputs'); const ticks = await pages(port, sid, 'ticks'); const evs = await eventsOf(port, sid);
       const played = { header: header(port, sid, doc.header.start, hasFixture(doc), levelsOf(ins.items), { mode: doc.header.mode, pendingAtStart: doc.header.pending_at_start ?? 0, profile: prof }), ticks: ticks.items, inputs: ins.items, events: evs, end_tick: end };
+      // an event carries the game's own clock, which after a load_save or reset re-base is not Studio's tick (round 4's R4-T1:
+      // after a load that raised the clock no playback was equal, and a cut after a reset reported an event difference). Within
+      // a playable replay the two differ by one constant (a command that re-bases the clock is a fixture, refused at playback),
+      // the same in the recording and the play, which starts from the recording's checkpoint: events are cut on Studio's tick
+      const cs = await port.request(sid, 'clock.state'); const off = Number(cs.game_clock) - Number(cs.tick);
+      const studioTick = (e) => Number(e.tick) - off;
       const recorded = { ...ref.body, header: ref.header, end_tick: Math.min(end, Number(ref.body.end_tick)), ticks: ref.body.ticks.filter((t) => Number(t.tick) <= end),
-        inputs: ref.body.inputs.filter((e) => Number(e.applied_tick ?? e.tick) <= end), events: ref.body.events.filter((e) => Number(e.tick) <= end) };
+        inputs: ref.body.inputs.filter((e) => Number(e.applied_tick ?? e.tick) <= end), events: ref.body.events.filter((e) => studioTick(e) <= end) };
       // a game command runs between ticks and its events carry the tick before its input's (D19): a playback cut at that tick
       // (until_tick) has not run the command, the recording logged its events there. The events are then compared through the
       // tick before; that tick's state hash is still compared
       const cutAtCommand = inp.until_tick !== undefined && ref.body.inputs.some((e) => e.kind === 'game' && Number(e.applied_tick ?? e.tick) === end + 1);
-      if (cutAtCommand) { recorded.events = recorded.events.filter((e) => Number(e.tick) < end); played.events = played.events.filter((e) => Number(e.tick) < end); }
+      if (cutAtCommand) { recorded.events = recorded.events.filter((e) => studioTick(e) < end); played.events = played.events.filter((e) => studioTick(e) < end); }
       // the profile is the recording's, not the adapter's of today; exact unless it declared tolerance (review M1)
       const cmp = compareRuns(recorded, played, { tolerance: prof.compare === 'tolerance' ? prof.tolerance : null });
       await port.request(sid, 'replay.rec.clear', {});

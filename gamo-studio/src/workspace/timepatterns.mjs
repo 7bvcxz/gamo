@@ -16,11 +16,11 @@ export const FRAME_AWAIT = /await\s+get_tree\(\)\.(process_frame|physics_frame)|
  * A line of GDScript code in the one call form the patterns are written for (Step 28 functional QA round 3, R3-F1): no
  * space before a call's parenthesis (`Engine.get_physics_frames ()` passed both lints while `Engine.get_physics_frames()`
  * was refused) and a method reference called through its Callable (`Engine.get_physics_frames.call()`, `.callv([])`) as the
- * call itself (`.callv([args])` as `(args`, so `get_monitor.callv([0])` is `get_monitor(0]` and the monitor pattern takes
+ * call itself, and no space around a member's dot (`Time .get_ticks_msec()`, round 4's R4-F2) (`.callv([args])` as `(args`, so `get_monitor.callv([0])` is `get_monitor(0]` and the monitor pattern takes
  * `0]` as it takes `0)`: round 3's D17). Matching only — the line's text in a finding is the original.
  */
 export function callForm(code) {
-  return code.replace(/\.callv\s*\(\s*\[/g, '(').replace(/\.call\s*\(/g, '(').replace(/([\w)\]])\s+\(/g, '$1(');
+  return code.replace(/([\w)\]])\s*\.\s*([A-Za-z_])/g, '$1.$2').replace(/\.callv\s*\(\s*\[/g, '(').replace(/\.call\s*\(/g, '(').replace(/([\w)\]])\s+\(/g, '$1(');
 }
 
 /** A GDScript line without its comment (a "#" inside a string is not a comment). */

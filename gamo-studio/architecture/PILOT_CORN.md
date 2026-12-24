@@ -982,8 +982,8 @@ scratch setup, corn-clock-28 41/41, corn-ab-1x 19/19, corn-pilot-e2e 43/43; no m
 command). New, each with a check that fails without its fix (`step28/qa/fix-r3/`):
 - **D18 (major, Save QA; since Step 28 part 2).** `replay.play` and `replay.seek` ran until the game's own `tick` reached the
   replay's end or the seek's tick, but a replay counts Studio's ticks: after a load_save or reset re-based the game's clock,
-  a recording made from a checkpoint taken after it (REPLAY.md's own advice) ran 1,000 ticks past its end, or not at all,
-  and a seek landed 1,000 ticks away. Both now run Studio's ticks, and so does `evidence` frame capture (corn-clock-28 §8:
+  a recording made from a checkpoint taken after it (REPLAY.md's own advice) ran past its end (up to the 10-tick margin:
+  2,310 for 2,300) or not at all, and a seek landed 1,000 ticks away. Both now run Studio's ticks, and so does `evidence` frame capture (corn-clock-28 §8:
   a reset at 1,000 and a damaged load at 2,000).
 - **D16 (minor, Time QA).** The D13 check used an idempotent command, so a runner that took a command twice passed; it uses
   the talent card, which a second tap forgets.
@@ -993,6 +993,23 @@ command). New, each with a check that fails without its fix (`step28/qa/fix-r3/`
   before the capture began", not the paused tick; the lints read each line in one call form (`callForm`: no space before a
   parenthesis, `.call()`/`.callv([…])` as the call), so `Engine.get_physics_frames ()` and `Performance.get_monitor.callv([0])`
   are found, every project's counts unchanged; REPLAY.md states `done`, the playback comparison and the un-commit.
+
+**Round 4 (`01d4896a`): D3, D16–D21, R3-F2 verified; Time and Save QA failed it on one major defect (R4-T1 = D25), the
+fifth attempt is the owner's decision.** Release, Performance, Functional and Regression QA passed (Studio unit 345/345,
+integration 235/236 with H-4's stop timing 6,140 ms over 6,000 passing on rerun, corn-clock-28 44/44, corn-ab-1x 19/19,
+corn-pilot-e2e 43/43, Corn's suite 37/37; every project's lint unchanged). Gameplay QA was not run on it: its granted attempt
+would have reviewed a commit already failing. The owner allowed the fifth attempt on 2026-12-25; the follow-up below went to `main` for it.
+Each fix has a check that fails without it (`step28/qa/fix-r4/`):
+- **R4-T1 = D25 = D27 (major, Time and Save QA; from the D18 fix).** The play ran Studio's ticks but still cut the
+  recording's events, which carry the game's own clock, on Studio's tick: after a load that raised the game's clock every
+  recorded event was dropped (no play equal; D19's cut compared none), after a reset a cut reported a difference. Events are
+  cut on Studio's tick (the two clocks differ by one constant within a playable replay). corn-clock-28 §8 records with
+  walking so the game emits events (at least one is required: without them the raised case was equal with nothing
+  compared) and adds a load that raises the clock and a cut halfway: 15/15, and 12/15 with `01d4896a`'s replay.
+- **D24 = R4-F1 = R4-T2 = D26 (minor).** A play cut at its own start ran one tick (`Math.max(1, …)`); it runs none.
+- **D22 = R3-F1 reopened, R4-F2, D23, R4-T3 (trivial).** The physics check reads lines in the lints' call form, which also
+  closes a space around a member's dot (`Time .get_ticks_msec()`); the D18 sentence above; §8 reads the talents with
+  `state.get`.
 
 ## 10. The picture after a restore (Step 35, #232)
 
