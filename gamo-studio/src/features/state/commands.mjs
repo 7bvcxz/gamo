@@ -175,12 +175,12 @@ export function register(reg) {
     side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ session: SID, kind: { type: 'string', pattern: '^[a-z_]{1,32}$' }, offset: { type: 'integer', minimum: 0, maximum: 1000000000000, default: 0, 'x-unit': 'items' }, limit: PAGE(100),
       after_id: { type: 'string', pattern: ENTITY_ID, description: 'a cursor: the page after this id in id order (stable over a live set; an offset skips entities that left)' } }, ['session']),
     output: { type: 'object', required: ['items', 'total', 'truncated'], properties: { tick: TICK, generation: { type: 'integer', 'x-unit': 'attaches', description: 'ids are scoped to this scene generation' }, scene: { type: 'string' },
-      items: { type: 'array', items: { type: 'object' } }, offset: { type: 'integer', 'x-unit': 'items' }, limit: { type: 'integer', 'x-unit': 'items' }, total: TICK, truncated: { type: 'boolean' }, spaces: { type: 'object', description: 'where the x and y of each kind are: screen (the canvas: where a finger goes) or world (under the game\'s camera)' } } },
+      items: { type: 'array', items: { type: 'object' } }, offset: { type: 'integer', 'x-unit': 'items' }, limit: { type: 'integer', 'x-unit': 'items' }, total: TICK, truncated: { type: 'boolean' }, spaces: { type: 'object', description: 'where the x and y of each kind are: screen (the canvas: where a finger goes), world (under the game\'s camera, in pixels) or rules (the game\'s own units: no place on a picture)' } } },
     examples: [{ input: { session: 'session-20261214T000000000Z-abcdef', kind: 'coin' } }], cli: { positional: ['session'] },
   }, async (inp, ctx) => {
     const kinds = (sessionPort(ctx).projection?.(inp.session)?.entities ?? null)?.map((e) => e.kind);
     if (inp.kind && kinds && !kinds.includes(inp.kind)) throw new StudioError('E_UNSUPPORTED', `entity kind ${inp.kind} is not declared (kinds: ${kinds.join(', ')})`, { kinds });
-    // where x and y are: 'screen' is a point of the game's canvas (where a finger goes), 'world' a place under its camera. The editor puts its markers by it
+    // where x and y are: 'screen' is a point of the game's canvas (where a finger goes), 'world' a place under its camera, 'rules' the game's own units. The editor puts its markers by it
     const declared = sessionPort(ctx).projection?.(inp.session)?.entities ?? []; const spaces = Object.fromEntries([['ui', 'screen'], ...declared.map((e) => [e.kind, e.space ?? (e.kind === 'ui' ? 'screen' : 'world')])]);
     const page = await sessionPort(ctx).request(inp.session, 'entity.list', { kind: inp.kind ?? '', offset: inp.offset ?? 0, limit: inp.limit ?? 100, ...(inp.after_id ? { after_id: inp.after_id } : {}) });
     return withMeta({ ...page, spaces }, sessionMeta(ctx, inp.session));

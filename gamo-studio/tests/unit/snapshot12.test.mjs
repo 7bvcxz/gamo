@@ -60,7 +60,7 @@ test('T-SNAP-MIGRATE: a format-0 document (no runner section) is migrated on rea
 
 test('T-SNAP-COMPAT: another game and another rate are always refused; another build is refused unless allowed, then not exact', () => {
   const doc = makeDocument(header, body); const target = { project: 'p', rate: 60, build: header.build };
-  assert.deepEqual(compatibility(doc, target), { exact: true, mismatches: [], runtime_changed: null });
+  assert.deepEqual(compatibility(doc, target), { exact: true, mismatches: [], sdk_changed: false, runtime_changed: null });
   assert.throws(() => compatibility(doc, { ...target, project: 'q' }), (e) => e.code === 'E_VERSION');
   assert.throws(() => compatibility(doc, { ...target, rate: 30 }), (e) => e.code === 'E_VERSION');
   const other = { ...target, build: { ...header.build, source_tree_sha256: 't' } };

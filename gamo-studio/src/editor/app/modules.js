@@ -247,12 +247,13 @@ async function renderWorld(box) {
   }
   g.fillStyle = 'rgba(108,182,255,.9)'; g.font = '10px monospace';
   // a marker for each entity that says where it is and is in the picture; how many are not is written, for a view without markers explains nothing (AUDIT M5)
-  let drawn = 0; let away = 0; let nowhere = 0;
+  let drawn = 0; let away = 0; let nowhere = 0; let own = 0; let hidden = 0;
   for (const e of el.result?.items ?? []) {
-    const at = placeOf(e); if (!at) { nowhere += 1; continue; } const [x, y] = onto(el.result.spaces?.[e.kind] ?? 'world', ...at); if (x < 0 || y < 0 || x > ov.width || y > ov.height) { away += 1; continue; }
+    const space = el.result.spaces?.[e.kind] ?? 'world'; if (space === 'rules') { own += 1; continue; } if ((e.summary?.shown ?? e.shown) === false) { hidden += 1; continue; }
+    const at = placeOf(e); if (!at) { nowhere += 1; continue; } const [x, y] = onto(space, ...at); if (x < 0 || y < 0 || x > ov.width || y > ov.height) { away += 1; continue; }
     drawn += 1; g.strokeStyle = '#6cb6ff'; g.strokeRect(x - 8, y - 8, 16, 16); g.fillText(e.id, x + 10, y - 10);
   }
-  document.getElementById('world-count').textContent = el.ok ? `${drawn} entities marked${away ? `, ${away} outside the picture` : ''}${nowhere ? `, ${nowhere} without a place` : ''}${el.result.truncated ? ` (the first ${el.result.items.length} of ${el.result.total})` : ''}` : `entity.list: ${el.error?.code} ${el.error?.message ?? ''}`;
+  document.getElementById('world-count').textContent = el.ok ? `${drawn} entities marked${away ? `, ${away} outside the picture` : ''}${hidden ? `, ${hidden} not on the screen now` : ''}${own ? `, ${own} in the game's own units, which are no place on a picture` : ''}${nowhere ? `, ${nowhere} without a place` : ''}${el.result.truncated ? ` (the first ${el.result.items.length} of ${el.result.total})` : ''}` : `entity.list: ${el.error?.code} ${el.error?.message ?? ''}`;
 }
 // ---- audio and FX --------------------------------------------------------------------------------------------------
 async function renderAudio(box) {

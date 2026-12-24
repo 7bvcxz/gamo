@@ -74,13 +74,15 @@ export function verifyRunTemplates(run, { engine = null, files = ['web_nothreads
 }
 
 const OURS = new Set(['animations', 'assets', 'builds', 'content', 'gateway.log', 'gateway.pid', 'gateway.sock', 'logs', 'play', 'qa', 'qa-builds', 'removed-games', 'replays', 'runs', 'scenarios', 'snapshots', 'team', 'timescale', 'tmp', 'toolchain']);
+/** What lies in a Studio home and is not Studio's. */
+export const foreignIn = (home) => fs.readdirSync(home).filter((n) => !OURS.has(n) && !n.startsWith('lease.'));
 /**
  * The Studio home, for its owner alone. A folder that somebody made before naming it (README says to name one) kept the permissions it was made with,
  * and what was put in it could be read by all (AUDIT L6): it is closed too, when nothing but Studio's own lies in it. Another folder is left as it is.
  */
 export function ownHome(home) {
   fs.mkdirSync(home, { recursive: true, mode: 0o700 });
-  try { const st = fs.statSync(home); if (st.uid === process.getuid?.() && (st.mode & 0o077) && fs.readdirSync(home).every((n) => OURS.has(n) || n.startsWith('lease.'))) fs.chmodSync(home, 0o700); } catch { /* it stays as it is */ }
+  try { const st = fs.statSync(home); if (st.uid === process.getuid?.() && (st.mode & 0o077) && !foreignIn(home).length) fs.chmodSync(home, 0o700); } catch { /* it stays as it is */ }
   return home;
 }
 

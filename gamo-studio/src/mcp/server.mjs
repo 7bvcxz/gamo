@@ -151,7 +151,7 @@ export function serveMcp({ input = process.stdin, output = process.stdout, log =
     // every privileged grant is on record before it is used, as at the CLI and in the editor; no record, no call (AUDIT M6: the agents' door went on)
     if (priv.length) {
       try { if (insideRepository(home)) throw new Error('the Studio home is inside the repository'); write('grants.ndjson', { at: new Date().toISOString(), command: id, allow: priv, via: 'mcp', pid: process.pid }); }
-      catch (e) { mcpLog({ event: 'refused', command: id, code: 'E_PATH', message: 'the grant could not be recorded' }); return { ok: false, command: id, error: { code: 'E_PATH', message: `privileged grants must be recorded and the grant log cannot be written: ${e.code ?? e.message}` } }; }
+      catch (e) { mcpLog({ event: 'refused', command: id, code: 'E_PATH', message: 'the grant could not be recorded' }); return { ok: false, command: id, error: { code: 'E_PATH', message: `privileged grants must be recorded and the grant log cannot be written: ${e.code ?? e.message}`, details: { grant_log: 'logs/grants.ndjson' } } }; }
     }
     const def = reg.describe(id); let env; active++;
     try {
@@ -189,7 +189,7 @@ export function serveMcp({ input = process.stdin, output = process.stdout, log =
   /** A call's answer as MCP content: bounded, with its artifacts as links, its error with how to recover. */
   function toolResult(id, env) {
     if (!env.ok) {
-      const e = env.error ?? {}; const recovery = recoveryOf(e.code);
+      const e = env.error ?? {}; const recovery = e.details?.grant_log ? 'nothing ran: the Studio home does not take the record of this privileged call; ask the person running the server to look at its logs folder (GAMO_STUDIO_HOME), or call what needs no grant' : recoveryOf(e.code);
       return { isError: true, content: [{ type: 'text', text: `${e.code}: ${e.message}\nRecovery: ${recovery}` }], ...(modern() ? { structuredContent: { ok: false, command: id, error: { code: e.code, message: e.message, details: e.details ?? null, recovery } } } : {}) };
     }
     const text = JSON.stringify(env.result ?? null); const key = env.request_id ?? `r-${crypto.randomBytes(6).toString('hex')}`;

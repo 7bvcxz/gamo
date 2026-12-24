@@ -42,7 +42,7 @@ export function register(reg) {
     const dir = runDir(inp.run, ctx.home ?? studioHome());
     const rel = path.posix.normalize(String(inp.path));   // where it leads, not how it begins: artifacts/../session.json was served (AUDIT M2)
     if (!rel.startsWith('artifacts/') || rel.includes('\\')) throw new StudioError('E_PATH', `only files under artifacts/ are served (got ${inp.path})`, { path: inp.path });
-    const { fd, size, target } = openConfined(dir, rel);
+    const { fd, size, target } = openConfined(path.join(dir, 'artifacts'), rel.slice('artifacts/'.length));   // confined to artifacts/, by where a link leads too
     try {
       const st = fs.fstatSync(fd);
       if (st.nlink > 1) throw new StudioError('E_PATH', `${rel} has ${st.nlink} hard links; artifacts are single files`, { path: rel });

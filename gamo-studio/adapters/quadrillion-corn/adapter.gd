@@ -300,7 +300,10 @@ func entities(kind: String, offset: int, limit: int) -> Dictionary:
 	var items: Array = []
 	for i in range(offset, mini(ids.size(), offset + limit)):
 		var e: Dictionary = entity(ids[i])
-		items.append({"id": ids[i], "kind": e.get("kind", ""), "summary": {"x": e.get("x"), "y": e.get("y")}})
+		var s := {"x": e.get("x"), "y": e.get("y")}
+		if e.has("shown"):
+			s["shown"] = e["shown"]      # a button of a panel that is closed has its place, and nobody sees it
+		items.append({"id": ids[i], "kind": e.get("kind", ""), "summary": s})
 	return {"items": items, "total": ids.size()}
 
 ## The page order: the kind's place in ENTITY_KINDS, then the id's number. Ids compare by this key, never as strings

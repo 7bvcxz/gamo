@@ -6,7 +6,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { STUDIO_ROOT, REPO_ROOT } from '../core/paths.mjs';
-import { studioHome } from './home.mjs';
+import { studioHome, foreignIn } from './home.mjs';
 import { discover } from './discover.mjs';
 import { checkInvariants } from './invariants.mjs';
 import { engineIdentity } from './engine.mjs';
@@ -51,6 +51,8 @@ export async function doctor({ repo = REPO_ROOT, env = process.env } = {}) {
 
   const home = studioHome(env);
   let writable = false; try { fs.mkdirSync(home, { recursive: true }); fs.accessSync(home, fs.constants.W_OK); writable = true; } catch {}
+  // a home with somebody else's things in it is left as open as it is (ownHome), and it is told here (recheck of L6)
+  try { const st = fs.statSync(home); const foreign = foreignIn(home); const open = (st.mode & 0o077) !== 0; add('studio home closed to others', open ? 'warn' : 'pass', { mode: (st.mode & 0o777).toString(8), ...(open ? { beside_studios_own: foreign.slice(0, 10), fix: foreign.length ? `chmod 700 ${home}, or name a folder of Studio's own (GAMO_STUDIO_HOME): replays, checkpoints and logs in it can be read by others` : 'it is closed when the gateway starts' } : {}) }); } catch { /* the next check says that there is none */ }
   let freeGb = null; try { const s = fs.statfsSync(home); freeGb = Math.round((s.bavail * s.bsize) / 1e9); } catch {}
   add('studio home', !writable ? 'fail' : (freeGb !== null && freeGb < pins.disk.min_free_gb_studio_home ? 'warn' : 'pass'), { home, writable, free_gb: freeGb, set_by: env.GAMO_STUDIO_HOME ? 'GAMO_STUDIO_HOME' : 'default' });
 

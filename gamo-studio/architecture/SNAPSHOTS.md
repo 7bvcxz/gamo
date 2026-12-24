@@ -28,7 +28,7 @@ before anything reaches a runtime; a malformed body is `E_SCHEMA` at once, revie
 - `header`: kind, project, namespace, name, the session it came from, wall time taken (informative),
   tick, game clock, rate, mode and speed it was taken at, the canonical **state hash** at that tick,
   the runtime, the session's build identity hash and the **build** it requires (source tree hash,
-  adapter manifest hash, SDK version, adapter version, engine version).
+  adapter manifest hash (without what conformance writes), adapter script hash, SDK version and hash, adapter version, engine version).
 - `body.game`: the adapter's checkpoint of the game — for the reference: level, tick, the tick the
   level was built at, counters, the seeded **RNG** (seed and state, as strings: 64-bit), the event
   ring, the coins left, **bullets in flight**, the player (position, velocity, dash under way, cooldown,

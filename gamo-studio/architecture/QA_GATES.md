@@ -131,7 +131,11 @@ statuses, and each suite file's hash.
 - `uncovered`: the requirements that no check covers (Motorio's gate has two: `REQ-ANIMATION`, `REQ-WEB-RUNS`);
 - `build.conformance`: whether the adapter was seen live on this game with this SDK. On a stale one the checks are judged as they are, with a warning;
 - `build.release_eligible`, and `not_eligible` with why it is not: something is not committed (the game, Studio, or the adapter's folder, where the gate itself
-  lies), or the adapter is stale. `release.verify` wants it `true` and `left_out` empty.
+  lies), the adapter is stale, or the checkout changed meanwhile. `release.verify` wants it `true` and `left_out` empty;
+- `build.moved`: a gate runs check after check on the checkout as it lies, for an hour or more. After every check it is asked again whether the commit and every
+  uncommitted file are what they were at the start, and whether the check's sessions ran that tree (`source_trees`); if not, the checks did not judge one build, and the
+  run decides no release and verifies no defect, though the change was put back (T-QA-MOVED). The recheck of the final audit had passed a commit with a known bug
+  that was mended on disk while the gate ran. What is changed and put back within one check that runs no session of its own is not seen.
 
 **The report is sealed** (review F3):
 - written once and read-only, with the SHA-256 of its canonical body inside it and in the project's journal of runs

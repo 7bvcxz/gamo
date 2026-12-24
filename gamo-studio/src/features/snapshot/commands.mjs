@@ -43,6 +43,7 @@ const validDoc = (d) => {
 const load = (file) => loadSnapshot(file, validDoc);
 
 const recoveryWarning = (r) => (r.recovered_from ? [`the checkpoint file was unusable (${r.primary_error.message}); its ${r.recovered_from === 'temporary' ? 'complete temporary from an interrupted save' : 'backup (an older checkpoint)'} was used`] : []);
+const sdkWarning = (c) => (c.sdk_changed ? ['the checkpoint was taken with other files of the SDK (of the same version): its state was compared and is the same, and what the runner does from here may not be'] : []);
 const bareWarning = (res) => (res.picture === false ? pictureWarnings(['restored_not_drawn']).map((w) => (res.picture_why ? `${w}. The adapter: ${res.picture_why}` : w)) : []);
 
 export function register(reg) {
@@ -113,7 +114,7 @@ export function register(reg) {
     const res = await applyTransactional(port, inp.session, r.doc, c.exact, { signal: ctx.signal, critical: ctx.critical });
     return withMeta({ tick: res.tick, game_clock: res.game_clock, state_hash: res.state_hash, exact: c.exact && res.state_hash === r.doc.header.state_hash, mismatches: c.mismatches, runtime_changed: c.runtime_changed, window_changed: res.window_changed ?? null, recovered_from: r.recovered_from, migrated_from: r.migrated_from,
       files: r.doc.body.files ? Object.keys(r.doc.body.files) : null, timeline: res.timeline ?? null, picture: res.picture ?? null, picture_why: res.picture_why || null, presentation: res.presentation },
-      sessionMeta(ctx, inp.session, { tick: res.tick, warnings: [...recoveryWarning(r), ...bareWarning(res)] }));
+      sessionMeta(ctx, inp.session, { tick: res.tick, warnings: [...recoveryWarning(r), ...sdkWarning(c), ...bareWarning(res)] }));
   });
 
   reg.register({ ...common, id: 'snapshot.restore', version: '1.2.0', summary: 'Start a new isolated session of the checkpoint\'s project and continue from the checkpoint (its own run, data home and clock, paused at the checkpoint tick)',
@@ -139,7 +140,7 @@ export function register(reg) {
       const { res, failure } = await port.exclusive(s.session, (send) => applyCheckpoint(send, port.manifest(s.session), port.runDir(s.session), r.doc.body, c.exact ? r.doc.header.state_hash : null, r.doc.header.window ?? null), { signal: ctx.signal, critical: ctx.critical });
       if (failure) throw new StudioError('E_CHECK_FAILED', failure.message, { session: s.session, differs: failure.differs ?? null, values: failure.values ?? null });
       return withMeta({ session: s.session, tick: res.tick, game_clock: res.game_clock, state_hash: res.state_hash, exact: c.exact, mismatches: c.mismatches, runtime_changed: c.runtime_changed, window_changed: res.window_changed ?? null, recovered_from: r.recovered_from, migrated_from: r.migrated_from,
-        files: r.doc.body.files ? Object.keys(r.doc.body.files) : null, picture: res.picture ?? null, picture_why: res.picture_why || null, presentation: res.presentation }, { session: s.session, run: s.run, ...(r.recovered_from || res.picture === false ? { warnings: [...recoveryWarning(r), ...bareWarning(res)] } : {}) });
+        files: r.doc.body.files ? Object.keys(r.doc.body.files) : null, picture: res.picture ?? null, picture_why: res.picture_why || null, presentation: res.presentation }, { session: s.session, run: s.run, ...(r.recovered_from || res.picture === false || c.sdk_changed ? { warnings: [...recoveryWarning(r), ...sdkWarning(c), ...bareWarning(res)] } : {}) });
     } catch (e) { await port.stop(s.session).catch(() => {}); throw e; }
   });
 

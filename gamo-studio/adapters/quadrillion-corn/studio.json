@@ -3447,6 +3447,33 @@
   "projection": {
     "version": "1.0.0",
     "note": "state.get reads only declared paths; 'all' is the canonical projection and the input of state.hash; game.* is diagnostic (never hashed)",
+    "entities": [
+      {
+        "kind": "player",
+        "id_pattern": "^player$",
+        "space": "rules"
+      },
+      {
+        "kind": "drop",
+        "id_pattern": "^drop:[0-9]+$",
+        "space": "rules"
+      },
+      {
+        "kind": "golden",
+        "id_pattern": "^golden:[0-9]+$",
+        "space": "rules"
+      },
+      {
+        "kind": "robot",
+        "id_pattern": "^robot:[0-9]+$",
+        "space": "rules"
+      },
+      {
+        "kind": "ui",
+        "id_pattern": "^ui:(upgrade|gear|close|settings_done|world)$",
+        "space": "screen"
+      }
+    ],
     "fields": [
       {
         "path": "tick",

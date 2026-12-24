@@ -359,13 +359,32 @@ const readOr = (f) => { try { return fs.readFileSync(f, 'utf8'); } catch { retur
  * What a gate run stands on: the commit, what in it is not committed (the game, Studio, and the adapter's folder, where the gate itself lies: suites,
  * requirements, budgets, quarantine. AUDIT H5: a gate weakened on disk was the clean gate of its commit), and whether the adapter was seen live on this game (H3).
  */
+const gateDirs = (repo, project) => [project.path, path.relative(repo, adapterPaths(project, repo).dir), 'gamo-studio/sdk', 'gamo-studio/src', 'gamo-studio/bin'];
 function gitBuild(repo, project) {
   const git = (args) => spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8' });
   const commit = git(['rev-parse', 'HEAD']).stdout.trim() || null;
-  const dirty = git(['status', '--porcelain', '--', project.path, path.relative(repo, adapterPaths(project, repo).dir), 'gamo-studio/sdk', 'gamo-studio/src', 'gamo-studio/bin']).stdout.split('\n').filter(Boolean).map((l) => l.slice(3));
+  const dirty = git(['status', '--porcelain', '--', ...gateDirs(repo, project)]).stdout.split('\n').filter(Boolean).map((l) => l.slice(3));
   const conformance = conformanceNow(project, repo);
   const why = [...(dirty.length ? [`not committed: ${dirty.slice(0, 3).join(', ')}${dirty.length > 3 ? ` and ${dirty.length - 3} more` : ''}`] : []), ...(conformance.state === 'verified' ? [] : [conformance.state === 'none' ? 'no adapter' : `conformance: stale — ${driftSays(conformance.drift)} (gstudio adapter.conform)`])];
   return { commit, dirty, conformance, release_eligible: why.length === 0, ...(why.length ? { not_eligible: why } : {}) };
+}
+/**
+ * The checkout as it lies: the commit, and every file that is not as committed with what is in it. A gate takes the checkout check by check, for an hour or more; asked
+ * once at its start, it passed a commit with a known bug that somebody mended on disk meanwhile (the final audit's recheck, N1). Asked again after every check.
+ */
+function lies(repo, project) {
+  const git = (args) => spawnSync('git', ['-C', repo, ...args], { encoding: 'utf8' }); const out = new Map([['HEAD', git(['rev-parse', 'HEAD']).stdout.trim()]]);
+  for (const l of git(['status', '--porcelain', '-z', '--untracked-files=all', '--no-renames', '--', ...gateDirs(repo, project)]).stdout.split('\0').filter(Boolean)) { const f = l.slice(3); let h = 'gone'; try { h = sha(fs.readFileSync(path.join(repo, f))); } catch { /* it is gone */ } out.set(f, h); }
+  return out;
+}
+const movedSince = (a, b) => [...new Set([...a.keys(), ...b.keys()])].filter((k) => a.get(k) !== b.get(k));
+/** The commands of a check that run the game, and say which tree. */
+const RUNS = new Set(['session.start', 'scenario.run', 'timescale.run']);
+/** Every source tree that a check's sessions ran, from the answers on the way (the session's own, a scenario's, a matrix's). */
+function treesIn(v, out = new Set(), depth = 0) {
+  if (!v || typeof v !== 'object' || depth > 4) return out;
+  for (const [k, x] of Object.entries(v)) { if (k === 'source_tree_sha256' && typeof x === 'string') out.add(x); else if (['result', 'identity', 'runs', 'source', 'error', 'details', 'report'].includes(k) || Array.isArray(v)) treesIn(x, out, depth + 1); }
+  return out;
 }
 async function pool(items, n, fn) { const out = new Array(items.length); let i = 0; const worker = async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k]); } }; await Promise.all(Array.from({ length: Math.min(n, items.length) }, worker)); return out; }
 const runsDir = (ctx, project) => path.join(qaHome(ctx, project), 'runs');
@@ -406,7 +425,7 @@ async function runGate(ctx, inp) {
   }
   const run = `qa-${stamp()}`; const runDir = path.join(runsDir(ctx, inp.project), run); fs.mkdirSync(path.join(runDir, 'artifacts'), { recursive: true });
   const build = gitBuild(g.repo, g.p); const t0 = Date.now(); const loadStart = os.loadavg();
-  const now = new Date(); const parallel = Math.min(3, Math.max(1, inp.parallel ?? 1));
+  const first0 = lies(g.repo, g.p); const moved = new Map(); const now = new Date(); const parallel = Math.min(3, Math.max(1, inp.parallel ?? 1));
   // measuring checks (perf, audio) run alone, after the others: a measurement beside another session measures both (review F7)
   const MEASURING = new Set(['perf', 'audio']);
   const runOne = async (s) => {
@@ -416,15 +435,21 @@ async function runGate(ctx, inp) {
     const c0 = Date.now(); const timeout = (s.check.timeout_s ?? 1800) * 1000; const ac = new AbortController(); const onAbort = () => ac.abort(); ctx.signal?.addEventListener('abort', onAbort, { once: true });
     const timer = setTimeout(() => ac.abort(new StudioError('E_TIMEOUT', `${s.key} exceeded ${timeout} ms`)), timeout);
     let r;
-    try { r = await EXEC[s.check.type](ctx, g, { ...s.check, suite: s.suite }, runDir, ac.signal); }
+    const trees = new Set(); const seeing = { ...ctx, invoke: async (...a) => { const e = await ctx.invoke(...a); if (RUNS.has(a[0])) treesIn(e, trees); return e; } };
+    try { r = await EXEC[s.check.type](seeing, g, { ...s.check, suite: s.suite }, runDir, ac.signal); }
     catch (e) { r = { status: ac.signal.aborted && !ctx.signal?.aborted ? 'blocked' : e.code === 'E_CANCELLED' ? 'not-run' : statusOfError(e.code), reason: `${e.code ?? 'error'}: ${e.message}`, error_code: e.code ?? 'E_INTERNAL' }; }
     finally { clearTimeout(timer); ctx.signal?.removeEventListener('abort', onAbort); }
-    return { ...base, ...r, artifacts: r.artifacts ?? [], wall_ms: Date.now() - c0, load_at_end: Math.round(os.loadavg()[0] * 100) / 100, ran_alone: MEASURING.has(s.check.type) || parallel === 1 };
+    const other = [...trees].filter((t) => t !== build.conformance.source_tree_sha256); const at = [...movedSince(first0, lies(g.repo, g.p)), ...(other.length ? [`${g.p.path} (a session of this check ran another tree)`] : [])]; if (at.length) moved.set(s.key, at);
+    return { ...base, ...r, ...(trees.size ? { source_trees: [...trees] } : {}), artifacts: r.artifacts ?? [], wall_ms: Date.now() - c0, load_at_end: Math.round(os.loadavg()[0] * 100) / 100, ran_alone: MEASURING.has(s.check.type) || parallel === 1 };
   };
   const first = await pool(sel.filter((s) => !MEASURING.has(s.check.type)), parallel, runOne);
   const alone = await pool(sel.filter((s) => MEASURING.has(s.check.type)), 1, runOne);
   const byKey = new Map([...first, ...alone].map((r) => [r.key, r])); const results = sel.map((s) => byKey.get(s.key));
   const gate = gateOf(results);
+  if (moved.size) {
+    const files = [...new Set([...moved.values()].flat())]; build.moved = { seen_after: [...moved.keys()], what: files.slice(0, 20) }; build.release_eligible = false;
+    build.not_eligible = [...(build.not_eligible ?? []), `the checkout changed while the gate ran (${files.slice(0, 3).join(', ')}${files.length > 3 ? ` and ${files.length - 3} more` : ''}; first seen after ${[...moved.keys()][0]}): its checks did not judge one build`];
+  }
   const req = coverage(g.requirements, suites).requirements.map((rq) => {
     const rs = results.filter((r) => r.requirements.includes(rq.id) && r.selected); const worst = rs.reduce((w, r) => (['failed', 'blocked', 'unsupported', 'not-run', 'passed'].indexOf(r.status) < ['failed', 'blocked', 'unsupported', 'not-run', 'passed'].indexOf(w) ? r.status : w), rs.length ? 'passed' : 'not-run');
     return { id: rq.id, status: rs.length ? worst : 'not-run', checks: rs.map((r) => r.key), covered: rq.checks.length > 0 };
@@ -466,7 +491,7 @@ export function register(reg) {
     const { report, runDir } = await runGate(ctx, inp);
     const out = { ...report, report_path: path.relative(homeOf(ctx), path.join(runDir, 'report.json')).split(path.sep).join('/') };
     if (report.gate.status !== 'passed') throw new StudioError(report.gate.error_code, `the gate is ${report.gate.status}: ${report.gate.why.slice(0, 3).join('; ')}`, out);
-    const stale = report.build.conformance.state === 'stale' ? [report.build.not_eligible.at(-1)] : [];
+    const stale = (report.build.not_eligible ?? []).filter((x) => /^conformance: stale|^the checkout changed/.test(x));
     const say = [...stale, ...(report.uncovered.length ? [`no check covers ${report.uncovered.join(', ')}: the gate says nothing of ${report.uncovered.length > 1 ? 'them' : 'it'}`] : [])];
     return withMeta(out, say.length ? { warnings: say } : {});
   });

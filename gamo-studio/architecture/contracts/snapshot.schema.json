@@ -34,6 +34,8 @@
           "properties": {
             "source_tree_sha256": { "type": ["string", "null"] },
             "adapter_manifest_sha256": { "type": ["string", "null"] },
+            "adapter_script_sha256": { "type": ["string", "null"], "description": "the adapter's script (Step 32); absent before" },
+            "sdk_sha256": { "type": ["string", "null"], "description": "every .gd of the SDK (Step 32): told when it is another, not refused; sdk_version is" },
             "sdk_version": { "type": ["string", "null"] },
             "adapter_version": { "type": ["string", "null"] },
             "engine_version": { "type": ["string", "null"] }

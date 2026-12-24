@@ -202,12 +202,14 @@ export function compatibility(doc, target, { allowBuildMismatch = false } = {}) 
   const h = doc.header; const out = [];
   if (h.project !== target.project) throw new StudioError('E_VERSION', `the checkpoint is of ${h.project}; this session runs ${target.project} (a checkpoint never crosses games)`, { snapshot_project: h.project, project: target.project });
   if (h.rate !== target.rate) throw new StudioError('E_VERSION', `the checkpoint was taken at ${h.rate} ticks/s; this session runs ${target.rate}`, { snapshot_rate: h.rate, rate: target.rate });
-  for (const k of ['source_tree_sha256', 'adapter_manifest_sha256', 'sdk_version', 'adapter_version', 'engine_version']) if (h.build?.[k] !== target.build?.[k]) out.push({ field: k, snapshot: h.build?.[k] ?? null, session: target.build?.[k] ?? null });
+  // the adapter's script puts the state back: another one is another build. A checkpoint from before Step 32 does not name it (nor the SDK's content): what it names is compared
+  for (const k of ['source_tree_sha256', 'adapter_manifest_sha256', ...(h.build?.adapter_script_sha256 ? ['adapter_script_sha256'] : []), 'sdk_version', 'adapter_version', 'engine_version']) if (h.build?.[k] !== target.build?.[k]) out.push({ field: k, snapshot: h.build?.[k] ?? null, session: target.build?.[k] ?? null });
   // what a game decides by its device (a pad on the screen, how large things are) is in its state: a phone's checkpoint is not a desktop's (Step 34)
   if (deviceKind(h.device) !== deviceKind(target.device)) out.push({ field: 'device', snapshot: deviceKind(h.device), session: deviceKind(target.device) });
   if (out.length && !allowBuildMismatch) throw new StudioError('E_VERSION', `the checkpoint was taken on another ${out.every((x) => x.field === 'device') ? 'device' : 'build'} (${out.map((x) => (x.field === 'device' ? `${x.snapshot}, not ${x.session}` : x.field)).join(', ')}); allow_build_mismatch restores it as not exact`, { mismatches: out });
   // another runtime of the same build (a Web checkpoint restored natively) is allowed and reported (review L-2)
-  return { exact: out.length === 0, mismatches: out, runtime_changed: h.runtime && target.runtime && h.runtime !== target.runtime ? { snapshot: h.runtime, session: target.runtime } : null };
+  const sdk = h.build?.sdk_sha256 && target.build?.sdk_sha256 && h.build.sdk_sha256 !== target.build.sdk_sha256;   // the same version with other content: the state is compared all the same, and it is told
+  return { exact: out.length === 0, mismatches: out, sdk_changed: !!sdk, runtime_changed: h.runtime && target.runtime && h.runtime !== target.runtime ? { snapshot: h.runtime, session: target.runtime } : null };
 }
 
 /** Every checkpoint of a project and namespace, with its state (ok, recovered from backup, unusable). */

@@ -10,7 +10,7 @@ import { studioHome, createRun, finishRun, realUserDirs, watchRealDirs, watchCha
 import { discover } from '../workspace/discover.mjs';
 import { makeSessionCopy, buildIdentity, normaliseLaunch } from '../workspace/sessioncopy.mjs';
 import { efsLint, knobsOf } from '../workspace/gdscan.mjs';
-import { efsOptions, quantumRate, adapterPaths, sdkFingerprint, drift } from '../workspace/conformance.mjs';
+import { efsOptions, quantumRate, adapterPaths, sdkFingerprint, drift, manifestFingerprint } from '../workspace/conformance.mjs';
 import { engineIdentity } from '../workspace/engine.mjs';
 import { Lease, processStart, withHeavySlot, HeavyBusy, reapHostLease, hostLeaseDir } from '../workspace/lease.mjs';
 import { inRange } from '../protocol/wire.mjs';
@@ -18,6 +18,7 @@ import { newRunId } from '../core/ids.mjs';
 import { StudioError } from '../core/errors.mjs';
 import { killGroup, reservedKnob, TEST_KNOBS } from '../core/proc.mjs';
 import { REPO_ROOT, STUDIO_ROOT, homeRelative } from '../core/paths.mjs';
+import { staleWarning } from '../core/sessionargs.mjs';
 import { NativeSession, RUNNER } from '../runtime/native.mjs';
 import { WebSession } from '../runtime/websession.mjs';
 import { qaBuild } from '../runtime/webqa.mjs';
@@ -39,7 +40,7 @@ export function adapterFor(project, repo = REPO_ROOT) {
   const { script, manifest } = adapterPaths(project, repo);   // one rule for where an adapter lives (conformance.mjs)
   if (!fs.existsSync(script)) return null;
   let m = null; try { m = JSON.parse(fs.readFileSync(manifest, 'utf8')); } catch {}
-  return { script, script_sha256: crypto.createHash('sha256').update(fs.readFileSync(script)).digest('hex'), manifest_path: manifest, manifest: m, manifest_sha256: fs.existsSync(manifest) ? crypto.createHash('sha256').update(fs.readFileSync(manifest)).digest('hex') : null };
+  return { script, script_sha256: crypto.createHash('sha256').update(fs.readFileSync(script)).digest('hex'), manifest_path: manifest, manifest: m, manifest_sha256: fs.existsSync(manifest) ? manifestFingerprint(m) : null };   // what the adapter says; what conform writes into it is no other build (recheck N4)
 }
 
 function sdkIdentity() {
@@ -70,7 +71,11 @@ export class Gateway {
 
   // ---------------------------------------------------------------- invoke and jobs
   async invoke(id, input, ctx = {}) {
-    const env = await this.registry.invoke(id, input, { ...ctx, sessions: this.port(), jobs: this.jobPort(), home: this.home, repo: this.repo });   // nested calls use the registry's bounded dispatcher
+    // the word "stale" is said here, once, for every command: of the session it names, and of those it starts on the way (a replay, a restore, a
+    // play run, a capture answered without it: the final audit's recheck, N2)
+    const notes = new Set(); const env = await this.registry.invoke(id, input, { ...ctx, notes, sessions: this.port(), jobs: this.jobPort(), home: this.home, repo: this.repo });   // nested calls use the registry's bounded dispatcher
+    const named = typeof input?.session === 'string' ? this.sessions.get(input.session)?.drift : null; if (named?.length) notes.add(staleWarning(named));
+    if (notes.size && !(env.warnings ?? []).some((w) => /^conformance: stale/.test(w))) env.warnings = [...(env.warnings ?? []), ...notes];
     if (env.ok) {
       const bytes = Buffer.byteLength(JSON.stringify(env.result));
       if (bytes > MAX_RESULT_BYTES) return { ...env, ok: false, result: undefined, artifacts: env.artifacts, error: { code: 'E_INTERNAL', message: `${id} returned ${bytes} bytes; results are bounded to ${MAX_RESULT_BYTES} bytes — large data belongs in artifacts`, details: { bytes, limit: MAX_RESULT_BYTES } } };
@@ -136,7 +141,7 @@ export class Gateway {
       adapterHashes: (id) => { const a = this.#session(id).adapter; return a ? { manifest_sha256: a.manifest_sha256 ?? null, script_sha256: a.script_sha256 ?? null } : null; },
       // what a checkpoint records about the build and what a restore checks against (Step 12)
       build: (id) => { const s = this.#session(id); return { project: s.project.id, rate: s.rate ?? null, runtime: s.runtime, device: s.device ?? null, identity_sha256: s.identity?.identity_sha256 ?? null,
-        build: { source_tree_sha256: s.copy?.source_tree_sha256 ?? null, adapter_manifest_sha256: s.adapter?.manifest_sha256 ?? null, sdk_version: s.identity?.sdk?.version ?? null,
+        build: { source_tree_sha256: s.copy?.source_tree_sha256 ?? null, adapter_manifest_sha256: s.adapter?.manifest_sha256 ?? null, sdk_version: s.identity?.sdk?.version ?? null, adapter_script_sha256: s.adapter?.script_sha256 ?? null, sdk_sha256: s.identity?.sdk?.sha256 ?? null,
           adapter_version: s.adapter?.manifest?.adapter_version ?? null, engine_version: s.identity?.engine?.version ?? null } }; },
       setMode: (id, mode) => { this.#session(id).mode = mode; },
       runDir: (id) => this.#session(id).run.dir,
@@ -228,7 +233,7 @@ export class Gateway {
       s.mode = mode; s.adapter = adapter;
       // drift (ADAPTER_CONTRACT §6): one game, one adapter and one SDK were seen live together; another of any of them makes every result "stale"
       s.drift = adapter ? drift(adapter.manifest, { tree: s.copy.source_tree_sha256, script: adapter.script }) : [];
-      s.conformance = !adapter ? 'none' : s.drift.length ? 'stale' : 'verified';
+      s.conformance = !adapter ? 'none' : s.drift.length ? 'stale' : 'verified'; if (s.drift.length) ctx.notes?.add(staleWarning(s.drift));
       const fixedFps = mode === 'realtime' && !fixed_fps ? null : quantumRate(adapter?.manifest, project);   // the adapter's quantum (CLOCK §6)
       s.rate = quantumRate(adapter?.manifest, project);
       if (runtime === 'web') {

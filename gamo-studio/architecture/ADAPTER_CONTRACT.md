@@ -176,14 +176,21 @@ declares a `class_name`. Conformance check before export: the game declares no
 
 The manifest pins three things that conformance saw live together: the game (`verified_source_tree_sha256`, and its
 commit), the adapter (`verified_adapter_sha256`: the script, and the manifest without its `verified_` fields) and the SDK
-(`verified_sdk_sha256`). At session start the launcher compares all three. If one differs, the session still starts, but every
-result of a session on it carries `conformance: stale` with `drift` (`game`, `adapter`, `sdk`), and `session.verdict` is `NOT-MEASURED`, until
-the conformance suite is run again and recorded (`adapter.conform`). Until Step 32 only the game was compared: an adapter
+(`verified_sdk_sha256`). At session start the launcher compares all three. If one differs, the session still starts, but the answer to
+every command that names it, or that starts such a session on its way (a replay, a restore, a play run, a capture of ticks), carries a warning,
+`conformance: stale`, which says what is another; the session's own view has it as `drift` (`game`, `adapter`, `sdk`), and `session.verdict` is
+`NOT-MEASURED`, until the conformance suite is run again and recorded (`adapter.conform`). The gateway says it in one place, for every command
+(`gateway.mjs` `invoke`), so no feature can forget to. Until Step 32 only the game was compared: an adapter
 that reported wrong points stayed `verified` with the verdict `PASS` (final audit, H2).
 
 What stands on no session of its own says it too. A gate (`qa.run`), a scenario's run and a matrix on a stale adapter are
-judged as they are, for a changed game is what they are run on, and carry the word: `conformance`, `drift`, a warning, and
-`release_eligible: false` with why (`not_eligible`). `release.verify` takes none of them (**T-DRIFT-ADAPTER**, **T-DRIFT-LIVE**, **T-QA-STANDS-ON**). Test **T-ADP-DRIFT**: one changed line in an adopted
+judged as they are, for a changed game is what they are run on, and their reports carry `conformance` and `drift` besides the warning; a gate's and a matrix's
+`release_eligible` is `false`, and the gate says why (`not_eligible`). `release.verify` takes none of them (**T-DRIFT-ADAPTER**, **T-DRIFT-LIVE**, **T-QA-STANDS-ON**).
+
+**Conforming again is no other build.** What `adapter.conform` writes (`verified_*`) is left out of the manifest's hash that a session's identity, a checkpoint and a
+recording carry (`adapter_manifest_sha256`), so they outlive it. Another adapter script is another build: a checkpoint names it since Step 32
+(`adapter_script_sha256`) and is refused in a session of another, as with another manifest, game, engine or SDK version. Other files of the SDK under the same
+version are told with the restore (`sdk_sha256`) and not refused: the state is compared there, and what follows is the runner's (**T-SAME-ADAPTER**). Test **T-ADP-DRIFT**: one changed line in an adopted
 reference game makes a verdict command return `NOT-MEASURED` until conformance re-runs [07]. The
 verdict command is `session.verdict` (PASS / FAIL / NOT-MEASURED with reasons; Step 07 review M-1).
 

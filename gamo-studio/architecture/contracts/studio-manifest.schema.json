@@ -628,9 +628,10 @@
               "space": {
                 "enum": [
                   "screen",
-                  "world"
+                  "world",
+                  "rules"
                 ],
-                "description": "where x and y of this kind are: a point of the game's canvas (where a finger goes), or a place under its camera. Without it: screen for ui, world for the rest"
+                "description": "where x and y of this kind are: a point of the game's canvas (where a finger goes), a place under its camera in pixels, or units of the game's own rules, which it draws in a way of its own (Corn): those are marked on no picture. Without it: screen for ui, world for the rest"
               },
               "fields": {
                 "type": "array",
