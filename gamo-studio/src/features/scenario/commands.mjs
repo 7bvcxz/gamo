@@ -12,9 +12,10 @@ import { withMeta } from '../../registry/registry.mjs';
 import { REPO_ROOT } from '../../core/paths.mjs';
 import { discover } from '../../workspace/discover.mjs';
 import { adapterPaths } from '../../workspace/conformance.mjs';
-import { scenarioProblems, provenanceOf, checkAssertions, repeatableOf, batchInputs } from '../../core/scenarios.mjs';
+import { scenarioProblems, sessionOf, provenanceOf, checkAssertions, repeatableOf, batchInputs } from '../../core/scenarios.mjs';
 import { snapshotPath, readDocument } from '../../core/snapshots.mjs';
 import { replayPath } from '../../core/replays.mjs';
+import { deviceKind } from '../../core/device.mjs';
 import { studioHome } from '../../workspace/home.mjs';
 import { sessionPort } from '../../core/sessionargs.mjs';
 import { canonicalJSON } from '../../core/canonical.mjs';
@@ -76,12 +77,13 @@ async function prepare(ctx, project, doc, opts = {}) {
   let sid;
   if (doc.start.checkpoint) {
     const ns = doc.start.checkpoint.namespace ?? 'qa'; const f = snapshotPath(homeOf(ctx), project, ns, doc.start.checkpoint.name); const d = readDocument(f).doc;
+    if (sess.device && sess.device !== deviceKind(d.header.device)) throw new StudioError('E_VERSION', `the scenario asks for a ${sess.device} device and starts from a checkpoint of a ${deviceKind(d.header.device)} device: take the checkpoint on that device, or leave the scenario's device out`, { scenario: doc.id, checkpoint: doc.start.checkpoint.name });
     startFixture = d.header.fixture_controls ?? [];
     startInfo = { checkpoint: doc.start.checkpoint.name, namespace: ns, tick: d.header.tick, sha256: sha(fs.readFileSync(f)), fixture_controls: startFixture };
     // a scenario with fixtures runs in a fixture session, from a checkpoint too (review F5)
     sid = (await call(ctx, 'snapshot.restore', { project, name: doc.start.checkpoint.name, namespace: ns, include_dirty: opts.include_dirty ?? true, mode: 'step', ...(sess.runtime ? { runtime: sess.runtime } : {}), ...(fixture ? { fixture_env: HOOKS } : {}) })).session;
   } else {
-    sid = (await call(ctx, 'session.start', { project, mode: 'step', include_dirty: opts.include_dirty ?? true, runtime: sess.runtime ?? 'native-headless', ...(sess.viewport ? { viewport: sess.viewport } : {}),
+    sid = (await call(ctx, 'session.start', { ...sessionOf(doc, project, { runtime: sess.runtime, include_dirty: opts.include_dirty }),
       ...(fixture ? { fixture_env: HOOKS } : {}) })).session;
   }
   try {

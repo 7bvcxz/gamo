@@ -194,6 +194,32 @@
         },
         "stretch": {
           "type": "string"
+        },
+        "device": {
+          "type": "object",
+          "description": "the touch device the session was (Step 34); absent for a desktop, as in everything recorded before",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "emulated"
+          ],
+          "properties": {
+            "kind": {
+              "const": "touch"
+            },
+            "emulated": {
+              "enum": [
+                "chromium",
+                "engine"
+              ],
+              "description": "by whom: no session is a real phone"
+            },
+            "scale": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 4
+            }
+          }
         }
       }
     },

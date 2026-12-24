@@ -31,6 +31,10 @@ export function scenarioProblems(doc, { startTick = 0 } = {}) {
   return out;
 }
 
+/** The session a route is played in from its fresh start: what it names of the window and the device, unless the caller names a window. One place for the lab, the gate and the matrix: the gate had one of its own, and dropped the device (Step 34, review M2). */
+export const sessionOf = (doc, project, { runtime = 'native-headless', viewport = null, include_dirty = true } = {}) => { const vp = viewport ?? doc.session?.viewport ?? null; const device = doc.session?.device;
+  return { project, mode: 'step', include_dirty, runtime, ...(vp ? { viewport: vp } : {}), ...(device ? { device } : {}) }; };
+
 /** A scenario's inputs as input.batch takes them, in the scenario's own order: an action or a gesture, each with its kind and hold. */
 export function batchInputs(inputs) {
   return (inputs ?? []).map((i) => ({ ...(i.action ? { action: i.action } : i.gesture), kind: i.kind ?? 'tap', tick: String(i.tick), ...(i.hold_ticks ? { hold_ticks: i.hold_ticks } : {}) }));

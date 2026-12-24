@@ -50,6 +50,12 @@ test('Web slice (07b): one game scene, legal input, the same state as natively, 
   ok(await g.invoke('session.stop', { session: w.session }));
 });
 
+test('T-TOUCH-WEB (Step 34): a Web touch session is the page of a phone, as Chromium emulates one, and the game is told of the touchscreen; a desktop\'s page is what it was', async () => {
+  const look = async (o) => { const s = ok(await g.invoke('session.start', { project: REF, runtime: 'web', mode: 'step', include_dirty: true, viewport: '390x844', ...o })).session; const page = g.sessions.get(s).native.page;
+    const seen = await page.evaluate(() => ({ fingers: navigator.maxTouchPoints > 0, coarse: matchMedia('(pointer: coarse)').matches, ratio: devicePixelRatio, phone: /Android|iPhone/.test(navigator.userAgent), wide: innerWidth, turns: typeof window.orientation })); const told = ok(await g.invoke('session.probe', { session: s })).touchscreen; ok(await g.invoke('session.stop', { session: s })); return { ...seen, told }; };
+  assert.deepEqual(await look({ device: 'touch', device_scale: 2 }), { fingers: true, coarse: true, ratio: 2, phone: true, wide: 390, turns: 'number', told: true }); assert.deepEqual(await look({}), { fingers: false, coarse: false, ratio: 1, phone: false, wide: 390, turns: 'undefined', told: false });
+});
+
 test('T-WEB-CACHE: a second Web session of the same source reuses the QA build; a tampered cached file is never served (review M-5)', async () => {
   const a = ok(await g.invoke('session.start', { project: REF, runtime: 'web', mode: 'step', include_dirty: true }));
   ok(await g.invoke('session.stop', { session: a.session }));

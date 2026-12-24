@@ -25,7 +25,7 @@ import { makeSessionCopy } from '../../workspace/sessioncopy.mjs';
 import { sessionPort } from '../../core/sessionargs.mjs';
 import { canonicalJSON } from '../../core/canonical.mjs';
 import { procStats, processTree } from '../../core/timescale.mjs';
-import { scenarioProblems } from '../../core/scenarios.mjs';
+import { scenarioProblems, sessionOf } from '../../core/scenarios.mjs';
 import { suiteProblems, requirementsProblems, quarantineProblems, quarantineState, coverage, selectChecks, gateOf, statusOfError, perfSummary, perfVerdict, perfCompare,
   hostFingerprint, sameHost, rssNowMb, readWav, audioAnalyze, contentInvariants, defectUpdateProblems, compareReports, STATUSES, SUITE_KINDS, SEVERITIES, QUARANTINE_MAX_DAYS } from '../../core/qa.mjs';
 
@@ -107,7 +107,7 @@ function scenarioDoc(ctx, g, id) {
 async function playSession(ctx, g, doc, { runtime = 'native-headless', viewport = null, signal } = {}) {
   if (!doc.start?.fresh) throw new StudioError('E_SCHEMA', `scenario ${doc.id} does not start fresh: a gate check plays from a fresh start`);
   if ((doc.fixtures ?? []).length) throw new StudioError('E_SCHEMA', `scenario ${doc.id} has fixtures: performance, audio and save checks play legal input only`);
-  const s = await call(ctx, 'session.start', { project: g.p.id, mode: 'step', include_dirty: true, runtime, ...(viewport ? { viewport } : {}) }, { signal });
+  const s = await call(ctx, 'session.start', sessionOf(doc, g.p.id, { runtime, viewport }), { signal });
   const acts = (doc.inputs ?? []).filter((i) => i.action).map((i) => ({ action: i.action, kind: i.kind ?? 'tap', tick: String(i.tick), ...(i.hold_ticks ? { hold_ticks: i.hold_ticks } : {}) }));
   for (let i = 0; i < acts.length; i += 5000) await call(ctx, 'input.batch', { session: s.session, inputs: acts.slice(i, i + 5000) }, { signal });
   for (const i of (doc.inputs ?? []).filter((x) => x.gesture)) await call(ctx, 'input.gesture', { session: s.session, ...i.gesture, tick: String(i.tick) }, { signal });

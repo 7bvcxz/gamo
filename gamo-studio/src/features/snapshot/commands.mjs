@@ -7,7 +7,8 @@ import path from 'node:path';
 import { withMeta, createAjv } from '../../registry/registry.mjs';
 import { StudioError } from '../../core/errors.mjs';
 import { SID, TICK, obj, sessionPort, sessionMeta } from '../../core/sessionargs.mjs';
-import { snapshotPath, makeDocument, writeSnapshot, loadSnapshot, compatibility, listSnapshots, snapshotBody, take, applyCheckpoint, applyTransactional, pictureWarnings, windowOf } from '../../core/snapshots.mjs';
+import { snapshotPath, headerOf, makeDocument, writeSnapshot, loadSnapshot, compatibility, listSnapshots, snapshotBody, take, applyCheckpoint, applyTransactional, pictureWarnings, windowOf } from '../../core/snapshots.mjs';
+import { deviceInput } from '../../core/device.mjs';
 import { leaves } from '../../core/projection.mjs';
 import { studioHome } from '../../workspace/home.mjs';
 import { STUDIO_ROOT } from '../../core/paths.mjs';
@@ -55,8 +56,7 @@ export function register(reg) {
     const port = sessionPort(ctx); const info = port.build(inp.session); const ns = inp.namespace ?? 'qa';
     const file = snapshotPath(homeOf(ctx), info.project, ns, inp.name);
     const t = await take((c, a, o) => port.request(inp.session, c, a, o), port.manifest(inp.session));
-    const header = { kind: 'qa_checkpoint', project: info.project, namespace: ns, name: inp.name, session: inp.session, taken_at: new Date().toISOString(),
-      tick: t.tick, game_clock: t.game_clock, rate: t.rate, mode: t.mode, speed: t.speed, state_hash: t.state_hash, runtime: info.runtime, identity_sha256: info.identity_sha256, build: info.build, ...(t.window ? { window: t.window } : {}) };
+    const header = headerOf(t, info, { kind: 'qa_checkpoint', project: info.project, namespace: ns, name: inp.name, session: inp.session });
     // the session's fixture taint (every control it ever took, on or off, and what was restored into it) and the controls
     // in force now: what starts from this checkpoint is fixture-assisted, never earned (Step 18; review F1: the controls
     // in force alone were cleared by turning a control off before the save)
@@ -129,7 +129,7 @@ export function register(reg) {
     const r = load(snapshotPath(homeOf(ctx), inp.project, ns, inp.name));   // refuse a bad file before starting anything
     if (r.doc.header.project !== inp.project) throw new StudioError('E_VERSION', `the checkpoint is of ${r.doc.header.project}`);
     carryTaint(port, null, r.doc, ctx);   // refused before anything starts
-    const s = await port.start({ project: inp.project, mode: inp.mode ?? 'step', ...(inp.runtime ? { runtime: inp.runtime } : {}), ...(inp.include_dirty ? { include_dirty: true } : {}), ...(inp.viewport ?? windowOf(r.doc) ? { viewport: inp.viewport ?? windowOf(r.doc) } : {}),
+    const s = await port.start({ project: inp.project, mode: inp.mode ?? 'step', ...(inp.runtime ? { runtime: inp.runtime } : {}), ...(inp.include_dirty ? { include_dirty: true } : {}), ...(inp.viewport ?? windowOf(r.doc) ? { viewport: inp.viewport ?? windowOf(r.doc) } : {}), ...deviceInput(r.doc.header.device),
       ...(inp.fixture_env ? { fixture_env: inp.fixture_env } : {}) }, ctx);
     try {
       carryTaint(port, s.session, r.doc, ctx);

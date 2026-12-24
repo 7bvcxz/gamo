@@ -32,6 +32,8 @@ const CLOCK = { type: 'object', required: ['mode', 'tick', 'held'], properties: 
   realtime_mismatches: { type: 'integer', 'x-unit': 'ticks', description: 'mismatches counted while the game\'s own driver ran, set apart when it ended: realtime is never clock evidence' },
   wall_guarded_inputs: { type: 'integer', 'x-unit': 'inputs', description: 'pointer gestures delivered under Studio\'s clock into input the game decides by wall time (the adapter\'s wall_guarded_input): their outcome depends on the speed, and the verdict fails' },
   wall_guarded_last: { type: ['object', 'null'] },
+  impossible_inputs: { type: 'integer', 'x-unit': 'inputs', description: 'pointer gestures no hand can make: a finger or a mouse button pressed again without having been lifted, or lifted without having been pressed. They are delivered as asked, and the verdict fails' },
+  impossible_last: { type: ['object', 'null'] },
   replay_command_failures: { type: 'integer', 'x-unit': 'commands', description: 'recorded game commands a replay playback called at their tick whose outcome differs from the recording\'s — refused (or an error) where the recording took it, taken where it refused it (Step 28 gameplay QA D4, round-2 D11): the playback is not the recording; the verdict fails. A command refused both times is the recording' },
   guards: { type: 'object', properties: { violations: { type: 'integer', 'x-unit': 'changes' }, last: { type: ['object', 'null'] }, time_scale: { type: 'number', 'x-unit': 'ratio' } } },
   clock_mismatches: { type: 'integer', 'x-unit': 'ticks' }, hidden_ticks: { type: 'integer', 'x-unit': 'ticks' }, uncommitted: { type: 'integer', 'x-unit': 'ticks' }, late_inputs: { type: 'integer', 'x-unit': 'inputs' },

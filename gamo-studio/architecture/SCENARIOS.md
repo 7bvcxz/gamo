@@ -31,7 +31,8 @@ A Studio home may hold more (`<home>/scenarios/<project>/library/`): the adapter
 A scenario has these parts:
 
 - **start:** `fresh` (tick 0), or a QA `checkpoint`.
-- **session:** mode, speed, runtime, viewport.
+- **session:** mode, speed, runtime, viewport, device (`desktop` or `touch`, Step 34). A scenario that names a device and starts from a
+  checkpoint of another one is refused; one that names none takes the checkpoint's.
 - **preconditions:** state checks at the start. If one does not hold, nothing runs (`E_CHECK_FAILED`).
 - **fixtures:** test controls, applied after the recording starts and before the first tick.
 - **inputs:** legal input only (actions, gestures), addressed to ticks, sent in the order they are written, each with its

@@ -21,7 +21,7 @@ import { studioHome } from '../../workspace/home.mjs';
 import { sessionPort } from '../../core/sessionargs.mjs';
 import { takeArgs } from '../../core/snapshots.mjs';
 import { scenarioProblems, batchInputs } from '../../core/scenarios.mjs';
-import { suiteProblems, dimensionPaths, exercised, droppedTicks, releaseVerdicts, hostContext, procStats, processTree, compareCell, identityProblems, matrixVerdict, undeclaredKeys, speedProblems } from '../../core/timescale.mjs';
+import { suiteProblems, dimensionPaths, exercised, droppedTicks, releaseVerdicts, hostContext, procStats, processTree, compareCell, cellSession, identityProblems, matrixVerdict, undeclaredKeys, speedProblems } from '../../core/timescale.mjs';
 import { checkAssertions } from '../../core/scenarios.mjs';
 import { startCompetitor, stopCompetitor } from '../../core/competitor.mjs';
 
@@ -108,10 +108,9 @@ function lowCpu(pid, competitors) {
  * program tick at the cell's speed, the program applied there, the whole state and presentation taken at each probe.
  */
 async function playRoute(ctx, port, project, { cell, route, probes, paths, entries = null, fault = null, exclude = [], includeDirty = true, presentation = true }) {
-  const runtime = cell.runtime ?? 'native-headless';
   const needFix = !!fault || (cell.program ?? []).some((p) => p.load_ms !== undefined) || (entries ?? []).some((e) => e.kind === 'fixture');
-  const viewport = cell.viewport ?? (runtime === 'native-rendered' ? '640x360' : undefined);
-  const startArgs = (rt, vp) => ({ project, mode: 'step', runtime: rt, ...(vp ? { viewport: vp } : {}), include_dirty: includeDirty, ...(needFix ? { fixture_env: HOOKS } : {}) });
+  const { runtime, viewport, device } = cellSession(cell, route.doc);
+  const startArgs = (rt, vp) => ({ project, mode: 'step', runtime: rt, ...(vp ? { viewport: vp } : {}), ...(device ? { device } : {}), include_dirty: includeDirty, ...(needFix ? { fixture_env: HOOKS } : {}) });
   let sid = (await port.start(startArgs(runtime, viewport), ctx)).session;
   const out = { cell: cell.id ?? 'baseline', runtime, segments: [], probes: [], program: [], captures: [], pacing: [], sessions: [sid], identities: [identityOf(port, sid)], violations: [],
     load: { start: os.loadavg().map((x) => Number(x.toFixed(2))) } };
@@ -235,7 +234,7 @@ async function playRoute(ctx, port, project, { cell, route, probes, paths, entri
           await call(ctx, 'snapshot.save', { session: sid, name: ck, namespace: 'timescale', overwrite: true });
           parts.push(await recordingOf(port, sid)); stats.push({ pid, at: `stop ${T}`, ...procStats(pid) });
           await port.request(sid, 'replay.rec.clear', {}).catch(() => {}); await port.stop(sid);
-          const rr = await call(ctx, 'snapshot.restore', { project, name: ck, namespace: 'timescale', include_dirty: includeDirty, mode: 'step', ...(sr.runtime ? { runtime: sr.runtime } : {}), ...(sr.viewport ? { viewport: sr.viewport } : sr.runtime === 'native-rendered' ? { viewport: '640x360' } : {}), ...(needFix ? { fixture_env: HOOKS } : {}) });
+          const rr = await call(ctx, 'snapshot.restore', { project, name: ck, namespace: 'timescale', include_dirty: includeDirty, mode: 'step', ...(sr.runtime ? { runtime: sr.runtime } : {}), ...(sr.viewport ? { viewport: sr.viewport } : sr.runtime === 'native-rendered' && device !== 'touch' ? { viewport: '640x360' } : {}), ...(needFix ? { fixture_env: HOOKS } : {}) });
           sid = rr.session; out.sessions.push(sid); out.identities.push(identityOf(port, sid)); pid = port.get(sid)?.pid ?? null; stats.push({ pid, at: `resume ${T}`, ...procStats(pid) });
           await port.request(sid, 'replay.rec.start', { every: 1, tolerance_paths: paths, rest: false, skip_pending: false }, { mutation: true });
           if (sr.mode) mode = sr.mode; if (sr.speed) speed = sr.speed;

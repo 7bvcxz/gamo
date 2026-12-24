@@ -8,6 +8,7 @@ import { describeArtifact } from '../../core/artifacts.mjs';
 import { checkBudget, reserveObserverFrame } from '../../core/evidence.mjs';
 import { pictureWarnings } from '../../core/snapshots.mjs';
 import { withMeta } from '../../registry/registry.mjs';
+import { DEVICE, DEVICE_SCALE } from '../../core/device.mjs';
 
 const SID = { type: 'string', pattern: '^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$' };
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
@@ -25,6 +26,7 @@ export function register(reg) {
     side_effect: 'control', timeout_ms: 300000, cancellable: true, idempotent: false, errors: ['E_SESSION', 'E_UNSUPPORTED', 'E_RUNTIME', 'E_PERMISSION', 'E_CANCELLED', 'E_VERSION'],
     input: obj({ project: { type: 'string', description: 'project id from workspace.inventory' }, runtime: { enum: ['native-headless', 'native-rendered', 'web'], description: 'web = a Web QA build in Studio\'s pinned Chromium (Step 07b)' },
       commit: { type: 'string', pattern: '^[A-Za-z0-9_./^~-]{1,80}$' }, include_dirty: { type: 'boolean' }, viewport: { type: 'string', pattern: '^[0-9]{2,4}x[0-9]{2,4}$' },
+      device: DEVICE, device_scale: DEVICE_SCALE,
       fixture_env: { type: 'object', additionalProperties: { type: 'string' }, propertyNames: { pattern: '^[A-Z][A-Z0-9_]{1,40}$' }, description: 'game knobs that make this a fixture session (needs --allow fixture)' },
       fixed_fps: { type: 'boolean', description: 'realtime only: launch with --fixed-fps (the "realtime-fixed" reference driver of T-LOOP-EQUIV v2)' },
       mode: { enum: ['realtime', 'engine-fixed-step', 'step'], description: 'clock mode (CLOCK_CONTRACT §1): realtime = the game\'s own driver; engine-fixed-step and step need an adapter and launch with --fixed-fps' },
@@ -136,6 +138,8 @@ export function register(reg) {
     if (c.reattach_jumps > 0) fail.push(`${c.reattach_jumps} re-attaches found the game's clock elsewhere`);
     // a pointer gesture into input the game decides by wall time (Step 28 part 2, Corn's wall guards): the run's outcome depends on the speed
     if (mode !== 'realtime' && (c.wall_guarded_inputs ?? 0) > 0) fail.push(`${c.wall_guarded_inputs} gestures went to input the game decides by wall time (${c.wall_guarded_last?.why ?? ''}): the outcome depends on the speed`);
+    // a run played by a hand that cannot be is evidence of nothing a player meets (Step 34, review m4)
+    if ((c.impossible_inputs ?? 0) > 0) fail.push(`${c.impossible_inputs} gestures of a hand that cannot be (${c.impossible_last?.why ?? ''}, tick ${c.impossible_last?.tick ?? '?'})`);
     if ((c.replay_command_failures ?? 0) > 0) fail.push(`${c.replay_command_failures} recorded game commands came out differently when played back (refused now where the recording took them — a recording made before Studio kept done counts every command as taken — an error, or taken where it refused them): the playback is not the recording`);
     const verdict = reasons.length ? 'NOT-MEASURED' : fail.length ? 'FAIL' : 'PASS';
     // presentation is evidence of its own: a frame is by construction only under its conditions (PRESENTATION.md §5)

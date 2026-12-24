@@ -27,6 +27,7 @@
         "state_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
         "runtime": { "type": ["string", "null"] },
         "window": { "type": "array", "description": "the window the session had, in pixels (Step 30): a restore opens one of this size unless another is asked for, and says so when it is another", "items": { "type": "integer", "minimum": 1 }, "minItems": 2, "maxItems": 2 },
+        "device": {"type": "object", "description": "the touch device the session was (Step 34); absent for a desktop, as in everything recorded before", "additionalProperties": false, "required": ["kind", "emulated"], "properties": {"kind": {"const": "touch"}, "emulated": {"enum": ["chromium", "engine"], "description": "by whom: no session is a real phone"}, "scale": {"type": "number", "minimum": 1, "maximum": 4}}},
         "identity_sha256": { "type": ["string", "null"] },
         "build": {
           "type": "object",

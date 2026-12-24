@@ -129,6 +129,10 @@ applied) — while paused, stepping or running at any speed (T-SNAP-EXACT takes 
 
 A refused file changes nothing (T-SNAP-REFUSE checks the state hash).
 
+- **Another device** (Step 34): what a game decides by its device (a pad on the screen, how large things are, which rules of wall time it has) is in its
+  state, so a checkpoint of a touch session is refused in a desktop session, and the other way round, by name (`E_VERSION`); `allow_build_mismatch`
+  applies it as not exact. `snapshot.restore` opens the device the checkpoint is of, natively: a checkpoint of a phone emulated by Chromium opens a native touch device. A desktop's checkpoint says nothing of a device, as before.
+
 ## 6. Applying one
 
 - **`snapshot.restore`**: a new session of the checkpoint's project — its own run, private data home

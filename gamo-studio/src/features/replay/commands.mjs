@@ -10,7 +10,8 @@ import { STUDIO_ROOT } from '../../core/paths.mjs';
 import { StudioError } from '../../core/errors.mjs';
 import { SID, TICK, obj, sessionPort, sessionMeta } from '../../core/sessionargs.mjs';
 import { replayPath, makeReplay, writeReplay, readReplay, compareRuns, listReplays, inputChunks } from '../../core/replays.mjs';
-import { snapshotPath, makeDocument, writeSnapshot, snapshotBody, takeArgs, applyArgs, applyCheckpoint, loadSnapshot } from '../../core/snapshots.mjs';
+import { snapshotPath, headerOf, makeDocument, writeSnapshot, snapshotBody, takeArgs, applyArgs, applyCheckpoint, loadSnapshot } from '../../core/snapshots.mjs';
+import { deviceInput } from '../../core/device.mjs';
 import { studioHome } from '../../workspace/home.mjs';
 
 const homeOf = (ctx) => ctx.home ?? studioHome();
@@ -55,7 +56,7 @@ function header(port, sid, start, fixture, levels, { mode = 'step', pendingAtSta
     quantum: m.quantum, platform: b.runtime === 'web' ? 'wasm' : 'native-x86_64', start, initial_data_home_sha256: EMPTY_HOME, fixture_assisted: fixture, input_levels: levels,
     launch: id.launch ?? { argv: [], env: {} },
     // headless sessions draw nothing: viewport 0x0; the locale is the one the session was launched with
-    display: { viewport: id.display?.viewport ?? '0x0', locale: String(id.launch?.env?.LANG ?? id.launch?.env?.LC_ALL ?? 'C') },
+    display: { viewport: id.display?.viewport ?? '0x0', locale: String(id.launch?.env?.LANG ?? id.launch?.env?.LC_ALL ?? 'C'), ...(b.device ? { device: b.device } : {}) },
     identity_sha256: b.identity_sha256, mode, pending_at_start: pendingAtStart, compare: prof.compare, ...(prof.tolerance ? { tolerance: prof.tolerance } : {}) };
 }
 // a game's own command (game.<id>.<command>) is its own level: recorded as an input since Step 28's gameplay QA (D4)
@@ -80,7 +81,7 @@ async function startAt(port, ctx, project, doc, opts) {
   const ckpt = startCheckpoint(homeOf(ctx), project, doc.header.start);
   // in the window it was recorded in, unless another is asked for (Step 30: a game that lays itself out by its window was played back in the engine's own 64 by 64, and differed from its first tick)
   const recorded = /^[1-9][0-9]{1,3}x[1-9][0-9]{1,3}$/.test(doc.header.display?.viewport ?? '') ? doc.header.display.viewport : undefined; const viewport = opts.viewport ?? recorded;
-  const s = await port.start({ project, mode: 'step', ...(opts.runtime ? { runtime: opts.runtime } : {}), ...(viewport ? { viewport } : {}), ...(opts.include_dirty ? { include_dirty: true } : {}),
+  const s = await port.start({ project, mode: 'step', ...(opts.runtime ? { runtime: opts.runtime } : {}), ...(viewport ? { viewport } : {}), ...deviceInput(doc.header.display?.device), ...(opts.include_dirty ? { include_dirty: true } : {}),
     ...(hasFixture(doc) ? { fixture_env: FIXTURE_ENV } : {}) }, ctx);
   port.addTaint?.(s.session, [...(doc.header.fixture_controls ?? []), ...(ckpt?.header?.fixture_controls ?? [])]);   // what it plays is as tainted as what it plays from
   if (!ckpt) return s.session;
@@ -147,9 +148,7 @@ export function register(reg) {
       // the start checkpoint carries the session's sticky taint like any checkpoint (Step 18 delta N1: it carried none, so an
       // ordinary caller restored it, saved it clean and earned a run made with fixture coins)
       const taint = port.taint?.(inp.session) ?? [];
-      const w = writeSnapshot(f, makeDocument({ kind: 'replay_start', project: b.project, namespace: 'replay', name: snap, session: inp.session, taken_at: new Date().toISOString(),
-        tick: t.tick, game_clock: t.game_clock, rate: t.rate, mode: t.mode, speed: t.speed, state_hash: t.state_hash, runtime: b.runtime, identity_sha256: b.identity_sha256, build: b.build, ...(t.window ? { window: t.window } : {}),
-        ...(taint.length ? { fixture_controls: taint } : {}) }, snapshotBody(t)));
+      const w = writeSnapshot(f, makeDocument(headerOf(t, b, { kind: 'replay_start', project: b.project, namespace: 'replay', name: snap, session: inp.session, ...(taint.length ? { fixture_controls: taint } : {}) }), snapshotBody(t)));
       start = { snapshot_sha256: w.sha256, snapshot: snap, tick: t.tick };
     }
     const prof = profileOf(port.manifest(inp.session));

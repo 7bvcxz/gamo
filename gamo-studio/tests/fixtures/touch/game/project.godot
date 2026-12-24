@@ -1,0 +1,13 @@
+; Step 34: a game that writes down what it is told of its device.
+config_version=5
+
+[application]
+
+config/name="GAMO Studio Fixture Touch"
+run/main_scene="res://main.tscn"
+config/features=PackedStringArray("4.7")
+
+[autoload]
+
+Early="*res://early.gd"
+

@@ -1235,6 +1235,28 @@
       "query": true
     },
     {
+      "file": "scripts/TouchControls.gd",
+      "symbol": "joystick_center",
+      "purpose": "where the pad's stick is (pad entities)"
+    },
+    {
+      "file": "scripts/TouchControls.gd",
+      "symbol": "button_centers",
+      "purpose": "where the pad's buttons are (pad entities)"
+    },
+    {
+      "file": "scripts/TouchControls.gd",
+      "symbol": "wheel_radius",
+      "purpose": "how far the stick goes",
+      "query": true
+    },
+    {
+      "file": "scripts/TouchControls.gd",
+      "symbol": "button_hit_radius",
+      "purpose": "the circle that takes a tap",
+      "query": true
+    },
+    {
       "file": "scripts/Main.gd",
       "symbol": "slot_list",
       "purpose": "the list of saves on the screen, read for the fingerprint without the time of day of each"
@@ -6788,6 +6810,10 @@
       {
         "kind": "ui",
         "id_pattern": "^ui:[a-z_0-9]+$"
+      },
+      {
+        "kind": "pad",
+        "id_pattern": "^pad:(stick|run|z|x|c)$"
       }
     ],
     "events": {

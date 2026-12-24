@@ -135,8 +135,8 @@ func draw_gate(open: bool) -> void:
 ## the browser's echo of it and does not put the pad away (TouchControls._input). The pad changes the zoom and what a tap hits,
 ## so such a press could replay differently at another speed: the runner counts it and the verdict fails.
 func wall_guarded_input(e: Dictionary) -> String:
-	if String(e.get("kind", "")) == "mouse" and bool(game.touch.visible) and not bool(game.touch.forced):
-		return "a mouse press while the touch pad is up: within 750 ms of wall time of a touch the pad stays, later it goes (TouchControls._input)"
+	if String(e.get("kind", "")) == "mouse" and bool(game.touch.visible) and not bool(game.touch.forced) and int(game.touch.last_touch_msec) > -100000:      # -100000: no touch yet, and the pad goes whatever the time
+		return "a mouse press after a touch while the pad is up: within 750 ms of wall time of the touch the pad stays, later it goes (TouchControls._input)"
 	return ""
 
 func active_controls() -> Array:
@@ -437,7 +437,8 @@ func state_hash() -> String:
 
 # ---- Entities -----------------------------------------------------------------------------------------------------------
 
-const ENTITY_KINDS := ["player", "machine", "cat", "item", "drop", "frozen", "debris", "ore", "ui"]
+const ENTITY_KINDS := ["player", "machine", "cat", "item", "drop", "frozen", "debris", "ore", "ui", "pad"]
+const PAD_IDS := ["stick", "run", "z", "x", "c"]      # the buttons in the order of TouchControls.button_centers, after the stick
 const UI_IDS := ["settings", "map", "log", "tool_0", "tool_1", "tool_2", "minimap"]
 
 func _source(kind: String) -> Dictionary:
@@ -463,6 +464,9 @@ func _ids(kind: String) -> Array:
 		"ui":
 			for n in UI_IDS:
 				ids.append("ui:%s" % n)
+		"pad":
+			for n in PAD_IDS:
+				ids.append("pad:%s" % n)
 		_:
 			var cells: Array = _source(kind).keys()
 			cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.y < b.y or (a.y == b.y and a.x < b.x))
@@ -477,6 +481,8 @@ func _key(id: String) -> Array:
 	var k := ENTITY_KINDS.find(kind)
 	if kind == "ui":
 		return [k, UI_IDS.find(rest), 0]
+	if kind == "pad":
+		return [k, PAD_IDS.find(rest), 0]
 	if rest.contains(","):
 		return [k, int(rest.get_slice(",", 1)), int(rest.get_slice(",", 0))]
 	return [k, int(rest) if rest != "" else 0, 0]
@@ -528,6 +534,8 @@ func entity(id: String) -> Dictionary:
 				"carrying": _item(int(c.carrying)) if int(c.carrying) >= 0 else null, "rarity": int(c.rarity)}
 		"ui":
 			return _ui(rest)
+		"pad":
+			return _pad(rest)
 	if not kind in ENTITY_KINDS or not rest.contains(","):
 		return {}
 	var cell := Vector2i(int(rest.get_slice(",", 0)), int(rest.get_slice(",", 1)))
@@ -551,6 +559,15 @@ func entity(id: String) -> Dictionary:
 		"drop", "debris":
 			out["shape"] = int(src[cell])
 	return out
+
+## Where a thumb presses the touch pad, in viewport pixels: the stick's centre and how far it goes, a button's centre and the circle that
+## takes a tap. There whether it is on the screen or not (`shown`): on a touch device it is from the start.
+func _pad(name: String) -> Dictionary:
+	var i: int = PAD_IDS.find(name)
+	if i < 0:
+		return {}
+	var at: Vector2 = game.touch.joystick_center if i == 0 else game.touch.button_centers[i - 1]
+	return {"kind": "pad", "x": at.x, "y": at.y, "r": float(game.touch.wheel_radius() if i == 0 else game.touch.button_hit_radius()), "shown": bool(game.touch.visible)}
 
 ## Where a mouse or a touch presses a HUD control: its centre and size in viewport pixels (the HUD lays out in its own scale).
 func _ui(name: String) -> Dictionary:

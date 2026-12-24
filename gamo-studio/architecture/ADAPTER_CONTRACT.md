@@ -198,6 +198,15 @@ Tests **T-ISO-CROSS** (a seeded write into another game's real dir is reported),
 (a seeded write via `$HOME` lands in the private home), **T-ISO-TPL** (templates cannot be modified
 through the private home) [03, 05].
 
+**A touch device** (Step 34, `session.start --device touch`; `src/core/device.mjs`). The game is told of a touchscreen before its first line, an autoload's static variable included: on the Web by
+Chromium's emulation of a phone (touchscreen, mobile page, pixel ratio, a phone's user agent), natively by the engine
+(`DisplayServer.is_touchscreen_available()`; `OS.has_feature("mobile")` stays false: it is no phone). Studio gives its touches to the engine, on the Web too: the page's own handling of a
+finger (its listeners, `touch-action`, the mouse a browser makes after a touch) is not in the way and not tested; who wants that mouse sends it. A finger pressed again without having been
+lifted, or lifted without having been pressed, is delivered as asked, counted (`impossible_inputs`), and the verdict fails. A mouse that Studio sends there is a mouse and no
+finger besides. The device is in the identity, the recording and the checkpoint. An adapter whose game has a pad lists it as entities (Motorio: `pad:stick`,
+`pad:z`, …), and names the inputs the game decides by the wall clock (`wall_guarded_input`): browsers send a mouse after a touch, and games sort it out by
+milliseconds. What only a real phone shows (its bars, a thumb's drift, its speed) is not seen in either.
+
 **What lies outside the scene** (Step 31): a checkpoint carries the main scene. An autoload, a `static var` of a script that ships and a
 variable of a script that extends `Resource` (its `.tres` comes back as the file has it) are not in it, and a game that keeps its purse there would
 be restored without it while the checkpoint says `exact`. So each one is answered

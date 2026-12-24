@@ -15,9 +15,9 @@ import { checkHello, PROTOCOL_VERSION, RUNNER_ERRORS } from '../protocol/wire.mj
 import { serveDir } from './web.mjs';
 
 export class WebSession extends EventEmitter {
-  constructor({ id, build, mode = 'realtime', fixedFps = null, viewport = '640x360', testHooks = false, attachFrame = null, gameCommit = '', helloTimeoutMs = 90000 }) {
+  constructor({ id, build, mode = 'realtime', fixedFps = null, viewport = '640x360', testHooks = false, attachFrame = null, gameCommit = '', device = null, helloTimeoutMs = 90000 }) {
     super();
-    Object.assign(this, { id, build, mode, fixedFps, viewport, testHooks, attachFrame, gameCommit, helloTimeoutMs });
+    Object.assign(this, { id, build, mode, fixedFps, viewport, testHooks, attachFrame, gameCommit, device, helloTimeoutMs });
     this.token = crypto.randomBytes(24).toString('hex');
     this.state = 'new'; this.pending = new Map(); this.events = []; this.record = { console_errors: [], page_errors: [], external: [], pck_sha256: null };
     this.pid = null;   // a launched browser exits when its Playwright pipe closes (a killed gateway takes it down)
@@ -34,12 +34,12 @@ export class WebSession extends EventEmitter {
     try {
       this.server = await serveDir(this.build.dir);
       if (this.#stopped()) { await this.server.close().catch(() => {}); this.#check(); }
-      const { chromium } = await import('playwright'); const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+      const { chromium, devices } = await import('playwright'); const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
       this.browser = browser;
       if (this.#stopped()) { await browser.close().catch(() => {}); this.#check(); }   // launched after a stop: close it now
       this.browserVersion = browser.version();
       const [w, h] = this.viewport.split('x').map(Number);
-      this.context = await browser.newContext({ viewport: { width: w, height: h } }); this.#check();
+      this.context = await browser.newContext({ viewport: { width: w, height: h }, ...(this.device?.kind === 'touch' ? { hasTouch: true, isMobile: true, deviceScaleFactor: this.device.scale, userAgent: devices['Pixel 7'].userAgent } : {}) }); this.#check();
       // fixed_fps is the rate itself (Step 28 part 2): the runner sets the physics rate from it before any game code runs, as it
       // does natively from GAMO_STUDIO_FIXED_FPS — the engine's own --fixed-fps option is not among the arguments a script can read
       const cfg = { session: this.id, mode: this.mode, adapter: this.build.adapter, fixed_fps: this.fixedFps ? Number(this.fixedFps) : false, test_hooks: this.testHooks, game_commit: this.gameCommit, ...(this.attachFrame !== null ? { attach_frame: String(this.attachFrame) } : {}) };

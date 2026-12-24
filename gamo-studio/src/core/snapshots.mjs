@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import { canonicalJSON } from './canonical.mjs';
 import { StudioError } from './errors.mjs';
 import { processStart } from './procid.mjs';
+import { deviceKind } from './device.mjs';
 
 export const SNAPSHOT_FORMAT = 'gamo-studio-snapshot';
 export const SNAPSHOT_VERSION = 2;
@@ -25,6 +26,9 @@ export function snapshotPath(home, project, namespace, name) {
   return path.join(storeDir(home, project, namespace), `${name}.snap.json`);
 }
 
+/** The header of a checkpoint just taken (`t`) of a session (`info`: what it runs on). One place: the start of a recording had one of its own, and said that a phone's was a desktop's (Step 34, review M1). */
+export const headerOf = (t, info, more) => ({ ...more, taken_at: new Date().toISOString(), tick: t.tick, game_clock: t.game_clock, rate: t.rate, mode: t.mode, speed: t.speed, state_hash: t.state_hash, runtime: info.runtime,
+  identity_sha256: info.identity_sha256, build: info.build, ...(t.window ? { window: t.window } : {}), ...(info.device ? { device: info.device } : {}) });
 /** A checkpoint document: the checksum covers the canonical JSON of header and body. */
 export function makeDocument(header, body) {
   const doc = { format: SNAPSHOT_FORMAT, format_version: SNAPSHOT_VERSION, header, body };
@@ -199,7 +203,9 @@ export function compatibility(doc, target, { allowBuildMismatch = false } = {}) 
   if (h.project !== target.project) throw new StudioError('E_VERSION', `the checkpoint is of ${h.project}; this session runs ${target.project} (a checkpoint never crosses games)`, { snapshot_project: h.project, project: target.project });
   if (h.rate !== target.rate) throw new StudioError('E_VERSION', `the checkpoint was taken at ${h.rate} ticks/s; this session runs ${target.rate}`, { snapshot_rate: h.rate, rate: target.rate });
   for (const k of ['source_tree_sha256', 'adapter_manifest_sha256', 'sdk_version', 'adapter_version', 'engine_version']) if (h.build?.[k] !== target.build?.[k]) out.push({ field: k, snapshot: h.build?.[k] ?? null, session: target.build?.[k] ?? null });
-  if (out.length && !allowBuildMismatch) throw new StudioError('E_VERSION', `the checkpoint was taken on another build (${out.map((x) => x.field).join(', ')}); allow_build_mismatch restores it as not exact`, { mismatches: out });
+  // what a game decides by its device (a pad on the screen, how large things are) is in its state: a phone's checkpoint is not a desktop's (Step 34)
+  if (deviceKind(h.device) !== deviceKind(target.device)) out.push({ field: 'device', snapshot: deviceKind(h.device), session: deviceKind(target.device) });
+  if (out.length && !allowBuildMismatch) throw new StudioError('E_VERSION', `the checkpoint was taken on another ${out.every((x) => x.field === 'device') ? 'device' : 'build'} (${out.map((x) => (x.field === 'device' ? `${x.snapshot}, not ${x.session}` : x.field)).join(', ')}); allow_build_mismatch restores it as not exact`, { mismatches: out });
   // another runtime of the same build (a Web checkpoint restored natively) is allowed and reported (review L-2)
   return { exact: out.length === 0, mismatches: out, runtime_changed: h.runtime && target.runtime && h.runtime !== target.runtime ? { snapshot: h.runtime, session: target.runtime } : null };
 }

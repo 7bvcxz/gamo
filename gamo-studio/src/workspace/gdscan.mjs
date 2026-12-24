@@ -248,7 +248,7 @@ export function efsLint(dir, { rate = 60, domainOf = null, holdSite = null, cloc
       for (const [rule, re] of SCENE_LINT) {
         if (!re.test(l)) continue;
         const site = `${f}:${node}`; const d = domainOf ? domainOf(site) : null;
-        if (d && d !== 'game') continue;
+        if ((d && d !== 'game') || excepted?.(site, rule)) continue;       // a node of a scene can be an exception with its reason too
         findings.push({ rule, where: `${f}:${i + 1}`, site, line: l.trim().slice(0, 160) });
       }
     });

@@ -293,7 +293,9 @@ export function register(reg) {
   }, async (inp, ctx) => {
     if (inp.to_tick < inp.from_tick || inp.to_tick - inp.from_tick > 240) throw new StudioError('E_SCHEMA', 'to_tick must be from_tick … from_tick + 240');
     const p = sessionPort(ctx);
-    const play = await ctx.invoke('replay.play', { project: inp.project, name: inp.name, runtime: 'native-rendered', viewport: inp.viewport ?? '640x360', until_tick: inp.from_tick, ...(inp.include_dirty ? { include_dirty: true } : {}) });
+    // in the window it was recorded in, where it says one (Step 34: a phone's recording drawn in a desktop's window was another run from its first tick)
+    let own = null; try { own = JSON.parse(fs.readFileSync(path.join(ctx.home ?? studioHome(), 'replays', inp.project, `${inp.name}.replay.json`), 'utf8')).header.display?.viewport ?? null; } catch { /* replay.play says what is wrong with the file */ }
+    const play = await ctx.invoke('replay.play', { project: inp.project, name: inp.name, runtime: 'native-rendered', viewport: inp.viewport ?? (own && own !== '0x0' ? own : '640x360'), until_tick: inp.from_tick, ...(inp.include_dirty ? { include_dirty: true } : {}) });
     if (!play.ok) throw new StudioError(play.error.code, `replay.play: ${play.error.message}`, play.error.details);
     const sid = play.result.session; const frames = []; const artifacts = []; const said = new Set(); let matches = true; let compared = 0; let lastManifest = null;
     try {

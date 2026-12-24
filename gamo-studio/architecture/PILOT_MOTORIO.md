@@ -265,7 +265,7 @@ soak (performance), a standalone export (release). It is a gate, not a release: 
 | The slot machine (gacha) | off in the shipped game (`Defs.GACHA_ENABLED`) | not offered |
 | Balance as data | the game's numbers are GDScript constants | not covered by design, as for Corn |
 | Quality gate | eight suites (`qa.run`): 33 of the game's 169 test files, the routes, the matrix, checkpoints, performance, the export | covered, but for two requirements that say so: clips that animate as drawn (no clip is defined for the checks yet), and the Web build running (the gate exports it; acceptance part 12 runs it) |
-| A touch device | the game shows its pad from the start, scales differently and sorts echoes of a tap by the wall clock (750 ms) only on one; no Studio session is one | **not covered**: declared in the adapter (`wall_guarded_input`), never met in a session |
+| A touch device | the game shows its pad from the start, scales differently and sorts echoes of a tap by the wall clock (750 ms) only on one | covered since Step 34: `session.start --device touch`, native and on a phone emulated by Chromium; the opening is played with thumbs alone, the 750 ms rule is met, counted and fails the verdict (`tools/acceptance/touch-34.mjs`). No real phone was used |
 | Presentation | everything that follows the frame delta is exact, after a restore too; four HUD pulses and all sound are wall time | declared (`tolerance`) |
 
 ## 6. Adopting the next game of this shape

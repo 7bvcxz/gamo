@@ -7,6 +7,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { canonicalJSON } from './canonical.mjs';
 import { StudioError } from './errors.mjs';
+import { deviceKind } from './device.mjs';
 import { writeSnapshot } from './snapshots.mjs';
 
 export const REPLAY_FORMAT = 'gamo-studio-replay';
@@ -66,6 +67,7 @@ export function configDifferences(a, b) {
   const out = [];
   // the tooling's content, not only its version strings (Step 13 review M3)
   for (const k of ['game', 'source_tree_sha256', 'adapter', 'adapter_manifest_sha256', 'adapter_script_sha256', 'sdk', 'sdk_sha256', 'platform']) if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) out.push({ field: k, a: a[k] ?? null, b: b[k] ?? null });
+  const [da, db] = [a, b].map((h) => deviceKind(h.display?.device)); if (da !== db) out.push({ field: 'device', a: da, b: db });   // a phone's run and a desktop's (Step 34)
   for (const k of ['quantum', 'engine']) if (canonicalJSON(a[k] ?? null) !== canonicalJSON(b[k] ?? null)) out.push({ field: k, a: a[k] ?? null, b: b[k] ?? null });
   return out;
 }

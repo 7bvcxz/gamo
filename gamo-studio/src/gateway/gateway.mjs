@@ -3,6 +3,7 @@
 // events, wait and cancel), the host-wide lease, and the SessionPort that features use. It never
 // runs a shell; every child gets an allowlisted environment with private homes.
 import fs from 'node:fs';
+import { deviceOf, PHONE_VIEWPORT } from '../core/device.mjs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { studioHome, createRun, finishRun, realUserDirs, watchRealDirs, watchChanges, attributeChanges } from '../workspace/home.mjs';
@@ -136,7 +137,7 @@ export class Gateway {
       packFiles: (file) => readPck(file).entries.map((e) => e.path),
       adapterHashes: (id) => { const a = this.#session(id).adapter; return a ? { manifest_sha256: a.manifest_sha256 ?? null, script_sha256: a.script_sha256 ?? null } : null; },
       // what a checkpoint records about the build and what a restore checks against (Step 12)
-      build: (id) => { const s = this.#session(id); return { project: s.project.id, rate: s.rate ?? null, runtime: s.runtime, identity_sha256: s.identity?.identity_sha256 ?? null,
+      build: (id) => { const s = this.#session(id); return { project: s.project.id, rate: s.rate ?? null, runtime: s.runtime, device: s.device ?? null, identity_sha256: s.identity?.identity_sha256 ?? null,
         build: { source_tree_sha256: s.copy?.source_tree_sha256 ?? null, adapter_manifest_sha256: s.adapter?.manifest_sha256 ?? null, sdk_version: s.identity?.sdk?.version ?? null,
           adapter_version: s.adapter?.manifest?.adapter_version ?? null, engine_version: s.identity?.engine?.version ?? null } }; },
       setMode: (id, mode) => { this.#session(id).mode = mode; },
@@ -151,7 +152,7 @@ export class Gateway {
       pid: s.native?.pid ?? null, started: s.started, identity_sha256: s.identity?.identity_sha256 ?? null, queue: s.queueLength, exit: s.native?.exit ?? null,
       // a data change made since this session's copy was built, if any (content.apply marks it: Step 17 review M-1)
       content_stale: this.lease.list().find((h) => h.id === s.id)?.content_stale ?? null,
-      fixture: !!s.fixture, taint: [...(s.taint ?? [])].sort() };
+      fixture: !!s.fixture, taint: [...(s.taint ?? [])].sort(), ...(s.device ? { device: s.device } : {}) };
   }
 
   async #heavy(name, fn, signal) {
@@ -160,7 +161,8 @@ export class Gateway {
   }
 
   async startSession(input, ctx = {}) {
-    const { project: pid, runtime = 'native-headless', commit = 'HEAD', include_dirty = false, viewport = '960x540', fixture_env = {}, mode = 'realtime', fixed_fps = false } = input;
+    const { project: pid, runtime = 'native-headless', commit = 'HEAD', include_dirty = false, fixture_env = {}, mode = 'realtime', fixed_fps = false } = input;
+    const device = deviceOf(input, runtime); const viewport = input.viewport ?? (device ? PHONE_VIEWPORT : '960x540');
     const ceiling = ctx.ceiling ?? DEFAULT_CEILING;
     if (Object.keys(fixture_env).length && !ceiling.includes('fixture')) throw new StudioError('E_PERMISSION', 'fixture environment knobs make this a fixture session; request it explicitly (--allow fixture)', { fixture_env: Object.keys(fixture_env) });
     // sessions still starting count too, so concurrent starts cannot pass the cap (Step 05 review)
@@ -240,9 +242,9 @@ export class Gateway {
         const br = hostLease.acquire('browser', `web-${id}`, { what: 'web session browser', home: this.home }, { limit: 1 });
         if (!br.ok) throw new StudioError('E_SESSION', `a Web session is already running on this host (${br.busy.map((h) => h.id).join(', ')}); one browser at a time`, { busy: br.busy.map((h) => h.id) });
         s.heavyRelease = () => { try { hostLease.release(`web-${id}`); } catch {} };
-        s.native = new WebSession({ id, build: s.build, mode, fixedFps, viewport, testHooks: fixture_env.GAMO_STUDIO_TEST_HOOKS === '1', attachFrame: fixture_env.GAMO_STUDIO_TEST_ATTACH_FRAME ?? null, gameCommit: s.copy.source.commit, ...(this.webHelloTimeoutMs ? { helloTimeoutMs: this.webHelloTimeoutMs } : {}) });
+        s.native = new WebSession({ id, build: s.build, mode, fixedFps, viewport, testHooks: fixture_env.GAMO_STUDIO_TEST_HOOKS === '1', attachFrame: fixture_env.GAMO_STUDIO_TEST_ATTACH_FRAME ?? null, gameCommit: s.copy.source.commit, device, ...(this.webHelloTimeoutMs ? { helloTimeoutMs: this.webHelloTimeoutMs } : {}) });
       } else {
-        s.native = new NativeSession({ id, run, copyDir, runtime, viewport, headlessViewport: input.viewport ?? null, extraEnv: fixture_env, gameCommit: s.copy.source.commit, mode, fixedFps, adapter: adapter?.script ?? null });
+        s.native = new NativeSession({ id, run, copyDir, runtime, viewport, headlessViewport: input.viewport ?? (device ? viewport : null), device, extraEnv: fixture_env, gameCommit: s.copy.source.commit, mode, fixedFps, adapter: adapter?.script ?? null });
       }
       const abort = () => s.native.stop({ graceMs: 0 });
       signal.addEventListener('abort', abort, { once: true });
@@ -252,10 +254,11 @@ export class Gateway {
       signal.throwIfAborted();
       if (s.native.pid) this.lease.update(id, { child: { pid: s.native.pid, start: processStart(s.native.pid), marker: run.dir } });
       const probe = await s.native.request('probe');
-      s.renderer = `${probe.display_server}/${probe.rendering_driver}`;
+      s.renderer = `${probe.display_server}/${probe.rendering_driver}`; s.device = device;
+      if (device && probe.touchscreen !== true) throw new StudioError('E_RUNTIME', 'a touch device was asked for, and the game would be told that it has no touchscreen', { runtime });
       s.identity = buildIdentity({ copy: s.copy, engine: engineIdentity(), sdk: sdkIdentity(), adapterManifestSha256: s.adapter?.manifest_sha256 ?? null,
         launch: normaliseLaunch(s.native.launch.argv, fixture_env, { '<run>': run.dir, '<sdk>': SDK_DIR }),
-        display: { viewport: runtime === 'native-rendered' ? viewport : runtime === 'native-headless' ? input.viewport ?? null : null, runtime },
+        display: { viewport: runtime === 'native-rendered' || device ? viewport : runtime === 'native-headless' ? input.viewport ?? null : null, runtime, ...(device ? { device } : {}) },
         runtime: { display_server: probe.display_server, rendering_driver: probe.rendering_driver, browser: runtime === 'web' ? { name: 'chromium', version: s.native.browserVersion } : null },
         pack: runtime === 'web' ? { sha256: s.build.pck_sha256, loaded_sha256: s.native.record.pck_sha256, shell: 'default (args from the page)' } : null });
       if (runtime === 'web' && s.native.record.pck_sha256 !== s.build.pck_sha256) throw new StudioError('E_RUNTIME', 'the page loaded a pack that is not the QA build', { built: s.build.pck_sha256, loaded: s.native.record.pck_sha256 });

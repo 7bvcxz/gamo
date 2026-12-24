@@ -2809,6 +2809,8 @@ side effect **control** · timeout 300000 ms · cancellable · runs in the daemo
 | `--commit` | string |  |  |
 | `--include-dirty` | boolean |  |  |
 | `--viewport` | string |  |  |
+| `--device` | "desktop" \| "touch" |  | the device the session is: touch gives the game a touchscreen (Web: a phone emulated by Chromium; native: the engine reports one, but it is no phone). Default desktop |
+| `--device-scale` | number [device pixels per page pixel] |  | Web touch sessions only: the phone's pixel ratio (default 1; a phone has 2 to 3, and drawing costs as much more) |
 | `--fixture-env` | object |  | game knobs that make this a fixture session (needs --allow fixture) |
 | `--fixed-fps` | boolean |  | realtime only: launch with --fixed-fps (the "realtime-fixed" reference driver of T-LOOP-EQUIV v2) |
 | `--mode` | "realtime" \| "engine-fixed-step" \| "step" |  | clock mode (CLOCK_CONTRACT §1): realtime = the game's own driver; engine-fixed-step and step need an adapter and launch with --fixed-fps |

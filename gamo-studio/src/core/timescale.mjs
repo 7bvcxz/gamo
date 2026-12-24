@@ -7,6 +7,7 @@ import path from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { STUDIO_ROOT } from './paths.mjs';
 import { compareRuns } from './replays.mjs';
+import { PHONE_VIEWPORT } from './device.mjs';
 import { bodyDifferences } from './snapshots.mjs';
 
 export const SUITE_FORMAT = 'gamo-timescale-suite';
@@ -237,6 +238,12 @@ export function maskFiles(files, wallText = []) {
   if (!files || !wallText.length) return files;
   const res = wallText.map((w) => new RegExp(w.match, 'g'));
   return Object.fromEntries(Object.entries(files).map(([k, v]) => [k, typeof v === 'string' ? res.reduce((t, re) => t.replace(re, '<wall time>'), Buffer.from(v, 'base64').toString('latin1')) : v]));
+}
+
+/** The window and the device a route is played in, in one cell. A finger's place is a place in one window: a touch route has the window it names, or a phone's, in every cell; a desktop's route has the two it always had (Step 34, review m7). */
+export function cellSession(cell, route) {
+  const runtime = cell.runtime ?? 'native-headless'; const device = route?.session?.device; const viewport = cell.viewport ?? (device === 'touch' ? route.session.viewport ?? PHONE_VIEWPORT : runtime === 'native-rendered' ? '640x360' : undefined);
+  return { runtime, viewport, device: device ?? null };
 }
 
 /** One cell against the baseline: tick by tick (hash and dimension paths), event and input order, and the whole state and presentation at every probe. */

@@ -38,6 +38,7 @@ var _requests := 0
 var _malformed := 0
 var _seq := 0
 var _quit_at_frame := -1
+var _touch_screen := false            # a native session that is a touch device (Step 34): the engine reports a touchscreen
 var _test_hooks := false             # the `block` stall exists only in fixture sessions (GAMO_STUDIO_TEST_HOOKS=1)
 
 # --- engine counters
@@ -107,6 +108,11 @@ var _replay_command_failures := 0     # recorded game commands whose playback ou
 var _wall_guarded := 0               # pointer gestures delivered under Studio's clock into game input the game decides by wall time
 var _wall_guarded_last: Dictionary = {}
 var _wall_guarded_seqs: Dictionary = {}   # counted once per input (an un-commit re-applies it)
+var _impossible := 0                 # pointer gestures no hand can make: a finger pressed again without being lifted, or lifted without having been pressed (Step 34, review m4)
+var _impossible_last: Dictionary = {}
+var _impossible_seqs: Dictionary = {}
+var _overtaken: Dictionary = {}      # _down_id -> lifts still to come of presses that a press went ahead of, to end a hold (re-check N1): the hand was right, the runner changed the order
+var _down_known := true              # false after a checkpoint from before what is held down was written (Step 29): a lift may be of a finger it did not name
 var _pres_binding_reason := ""
 var _seg_run_us := 0                 # running wall time since the anchor (effective_speed: the segment)
 var _run_total_us := 0               # running wall time, cumulative (the window samples it, not the wall clock)
@@ -192,6 +198,13 @@ var _web_cfg: Dictionary = {}
 var _js_in: Array[String] = []
 var _js_cb: JavaScriptObject = null
 var _js_bridge: JavaScriptObject = null
+
+## A touch device is one before the first line of the game, an autoload's static variables included (Step 34, review m1):
+## DisplayServer.is_touchscreen_available() answers from this where the display has no touchscreen of its own.
+func _init() -> void:
+	if not OS.has_feature("web") and OS.get_environment("GAMO_STUDIO_DEVICE") == "touch":
+		_touch_screen = true
+		Input.emulate_touch_from_mouse = true
 
 func _initialize() -> void:
 	_web = OS.has_feature("web")
@@ -681,8 +694,8 @@ func _down_event(d: Dictionary, pressed: bool) -> InputEvent:
 		return a
 	return _gesture_event(d, pressed)
 
-## What a checkpoint holds down is held down again through the engine's input, by the same events, and no node of the game sees
-## one: they were pressed before the checkpoint. An action something else pressed is pressed as an action, as before.
+## What a checkpoint holds down is held down again through the engine's input, by the same events, and no node that stands with the tree sees
+## one: they were pressed before the checkpoint. (A node that never pauses hears the press once more, on a control.) An action something else pressed is pressed as an action, as before.
 ## A finger or a mouse button is pressed again with the window's GUI listening (Step 30): the GUI remembers which control a press began
 ## on and gives that one the release. The tree stands meanwhile, so no control is told of the press. Without it a rebuilt scene never heard
 ## the finger lift: a kettle held down at the checkpoint went on heating until it burned.
@@ -692,13 +705,15 @@ func _hold_again(run: Dictionary) -> void:
 	paused = true
 	root.gui_disable_input = true
 	for d in _down:
-		Input.parse_input_event(_down_event(d, false))
+		_parse(_down_event(d, false))
 	Input.flush_buffered_events()
 	for a in InputMap.get_actions():
 		if not String(a).begins_with("ui_"):
 			Input.action_release(a)
 	_down = []
 	var held: Array = run.get("down", [])
+	_down_known = run.has("down")
+	_overtaken = {}
 	var on_one := func(d: Dictionary) -> bool: return String(d["kind"]) in ["mouse", "touch"] and bool(d.get("on_control", true))
 	for gui in [false, true]:            # those that met a control last: a window that listens no more forgets what was pressed on it
 		for d in held:
@@ -708,7 +723,7 @@ func _hold_again(run: Dictionary) -> void:
 			var also_mouse := Input.emulate_mouse_from_touch
 			if String(d["kind"]) == "touch" and not bool(d.get("is_mouse", true)):
 				Input.emulate_mouse_from_touch = false      # a second finger that stayed when the first lifted is no mouse: pressed alone it would become one
-			Input.parse_input_event(_down_event(d, true))
+			_parse(_down_event(d, true))
 			Input.flush_buffered_events()
 			Input.emulate_mouse_from_touch = also_mouse
 	for d in held:
@@ -1613,7 +1628,7 @@ func _clock_view() -> Dictionary:
 		"debt_ticks": str(_debt), "debt_rebased_ticks_total": str(_debt_rebased_total), "effective_speed": snappedf(eff, 0.001),
 		"clock_mismatches": _mismatches, "hidden_ticks": _hidden_ticks, "reattach_jumps": _reattach_jumps, "game_clock_at_attach": str(_game_clock0),
 		"rebases": _rebases, "rebases_off_target": _rebase_wrong, "rebase_last": _rebase_last if not _rebase_last.is_empty() else null, "realtime_mismatches": _realtime_mismatches,
-		"wall_guarded_inputs": _wall_guarded, "wall_guarded_last": _wall_guarded_last if not _wall_guarded_last.is_empty() else null, "replay_command_failures": _replay_command_failures, "uncommitted": _uncommitted, "late_inputs": _late_inputs,
+		"wall_guarded_inputs": _wall_guarded, "wall_guarded_last": _wall_guarded_last if not _wall_guarded_last.is_empty() else null, "impossible_inputs": _impossible, "impossible_last": _impossible_last if not _impossible_last.is_empty() else null, "replay_command_failures": _replay_command_failures, "uncommitted": _uncommitted, "late_inputs": _late_inputs,
 		"overrun": {"policy": _overrun, "debt_bound_ticks": _bound(), "bound_set": _debt_bound > 0, "degraded": _degraded, "tripped_at_tick": str(_overrun_tripped) if _overrun_tripped >= 0 else null, "load_us": _load_us},
 		"audio": {"policy": _audio_policy, "master_muted": _audio_muted, "bus_muted": AudioServer.is_bus_mute(0), "bus_volume_db": snappedf(AudioServer.get_bus_volume_db(0), 0.01),
 			"game_volume_db": snappedf(_audio_game_db if _audio_muted else AudioServer.get_bus_volume_db(0), 0.01), "game_changes_while_silenced": _audio_game_changes, "audible_unpaced_ticks": _audible_unpaced},
@@ -1688,6 +1703,21 @@ func _apply_inputs(tick: int, held := false) -> void:
 						_wall_guarded += 1
 						_wall_guarded_last = {"tick": str(tick), "kind": String(e["kind"]), "why": why}
 						_event("input_wall_guarded", _wall_guarded_last)
+				if String(e["kind"]) != "key" and not bool(e.get("moved", false)):
+					var was_down := _down.any(func(d: Dictionary) -> bool: return _down_id(d) == _down_id(e))
+					var id := _down_id(e)
+					var excused := false
+					if was_down and bool(e["pressed"]) and held and _inputs.any(func(o: Dictionary) -> bool: return not bool(o.get("pressed", true)) and not bool(o.get("moved", false)) and _down_id(o) == id):
+						_overtaken[id] = int(_overtaken.get(id, 0)) + 1      # its lift waits behind the hold that this press ends
+						excused = true
+					elif not was_down and not bool(e["pressed"]) and int(_overtaken.get(id, 0)) > 0:
+						_overtaken[id] = int(_overtaken[id]) - 1
+						excused = true
+					if was_down == bool(e["pressed"]) and (was_down or _down_known) and not excused and not _impossible_seqs.has(int(e.get("seq", 0))):
+						_impossible_seqs[int(e.get("seq", 0))] = true
+						_impossible += 1
+						_impossible_last = {"tick": str(tick), "kind": String(e["kind"]), "why": "%s was %s" % ["finger %d" % int(e.get("index", 0)) if String(e["kind"]) == "touch" else "mouse button %d" % int(e.get("button", MOUSE_BUTTON_LEFT)), "pressed again without having been lifted" if was_down else "lifted without having been pressed"]}
+						_event("input_impossible", _impossible_last)
 				var press := String(e["kind"]) != "key" and bool(e["pressed"]) and not bool(e.get("moved", false))
 				var under := control_under(root, Vector2(float(e["x"]), float(e["y"]))) if press else null      # before the press: what it does may put another there
 				_gesture_deliver(_gesture_event(e, bool(e["pressed"])))
@@ -1839,9 +1869,21 @@ func _erase_path(d: Dictionary, path: String) -> void:
 func _gesture_deliver(ev: InputEvent) -> void:
 	var was := paused
 	paused = false
-	Input.parse_input_event(ev)
+	_parse(ev)
 	Input.flush_buffered_events()
 	paused = was
+
+## An event as it is. On a native touch device the engine would make a touch of every mouse (that is how it comes to report a touchscreen):
+## a mouse Studio sends stays one.
+func _parse(ev: InputEvent) -> void:
+	if not (_touch_screen and ev is InputEventMouse):
+		Input.parse_input_event(ev)
+		return
+	Input.flush_buffered_events()
+	Input.emulate_touch_from_mouse = false
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+	Input.emulate_touch_from_mouse = true
 
 ## The pointer or the finger moving while it is down: from where it was, by dx and dy, to x and y.
 func _move_event(e: Dictionary, back := false) -> InputEvent:
@@ -3693,6 +3735,7 @@ func _probe() -> Dictionary:
 		"physics_step_api": ClassDB.class_has_method("PhysicsServer2D", "step") or ClassDB.class_has_method("PhysicsServer3D", "step"),
 		"max_physics_steps_per_frame": Engine.max_physics_steps_per_frame,
 		"hold_actions": _hold_actions,
+		"touchscreen": DisplayServer.is_touchscreen_available(),
 		"game_scenes": root.get_children().filter(func(n: Node) -> bool: return n.scene_file_path != "").size(),
 	}
 
