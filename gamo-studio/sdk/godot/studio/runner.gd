@@ -1005,7 +1005,7 @@ func _apply_snapshot(id: String, data: Dictionary, rebuilt: bool = false) -> voi
 	for sub in _subs:
 		_ok(String(sub["id"]), {"events": [], "next_seq": int(sub["seq"]), "rewound": true, "timeline": _timeline, "tick": str(_executed)})
 	_subs = []
-	_ok(id, {"tick": str(_executed), "game_clock": str(_last_clock), "state_hash": _adapter.state_hash(), "presentation": _adapter.project("presentation"), "timeline": _timeline, "picture": _restored_bare < 0})
+	_ok(id, {"tick": str(_executed), "game_clock": str(_last_clock), "state_hash": _adapter.state_hash(), "presentation": _adapter.project("presentation"), "timeline": _timeline, "picture": _restored_bare < 0, "picture_why": String(r.get("why", "")) if _restored_bare >= 0 else ""})
 
 ## The picture after an apply (Step 29 re-check N1). Studio rebuilds the scene and the adapter sets its state; what is drawn is a
 ## third thing: a camera, a sprite's frame, a layer's view are set by the game's own frame code, and none has run. Measured on both

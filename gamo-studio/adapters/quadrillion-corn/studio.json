@@ -50,7 +50,7 @@
     },
     "snapshot": {
       "level": "exact",
-      "reason": "Step 28 part 2: a checkpoint is the game's own save file (SaveStore.encode, its format unchanged) plus every other script variable of the Sim, its Robots, its Frontier and its World, exactly (var_to_bytes), and the Main fields that time the autosave and the area fade: what a save leaves out by design (the schedulers' cooldowns, targets and swing in flight, Sim.swings, proc_cd, _full_notice, robots' stuck, age and reservations, Frontier._rates_cache and completed_at_tick) is carried, so a restore continues exactly. A restore loads the save through the game's own loader in a rebuilt scene, then sets the rest. Not carried and never compared: the World's chunk cache (rebuilt on demand from the area's seed and the carried cut sets). Refused while a HUD panel is open or a pointer is held on the HUD, while held, during a reload or a reset's flush"
+      "reason": "Step 28 part 2: a checkpoint is the game's own save file (SaveStore.encode, its format unchanged) plus every other script variable of the Sim, its Robots, its Frontier and its World, exactly (var_to_bytes), and the Main fields that time the autosave and the area fade: what a save leaves out by design (the schedulers' cooldowns, targets and swing in flight, Sim.swings, proc_cd, _full_notice, robots' stuck, age and reservations, Frontier._rates_cache and completed_at_tick) is carried, so a restore continues exactly. A restore loads the save through the game's own loader in a rebuilt scene, then sets the rest. Not carried and never compared: the World's chunk cache (rebuilt on demand from the area's seed and the carried cut sets). The picture is put back too (Step 35): the camera, the effects in flight, the two figures, the ears in the order they lie, the HUD with an open panel, wall time as an age. Refused while a pointer is held on the HUD, while held, during a reload or a reset's flush"
     }
   },
   "clock_seam": {
@@ -597,6 +597,21 @@
     },
     {
       "file": "scripts/Main.gd",
+      "symbol": "view",
+      "purpose": "the picture of a checkpoint (Step 35): the variables of the view, its effects and its two figures are read, and put back by a restore, which then has the view draw the tick without time passing"
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "_fade_rect",
+      "purpose": "the picture of a checkpoint: how dark the area fade is"
+    },
+    {
+      "file": "scripts/Main.gd",
+      "symbol": "get_viewport_rect",
+      "purpose": "the size of the window a picture is of: in another one the HUD lays itself out"
+    },
+    {
+      "file": "scripts/Main.gd",
       "symbol": "studio_clock",
       "purpose": "diagnostic: the clock seam is on (Studio's clock gives the ticks)"
     },
@@ -613,22 +628,22 @@
     {
       "file": "scripts/Main.gd",
       "symbol": "hud",
-      "purpose": "the HUD, read, never written: whether a modal is open (a hold reason; a checkpoint is refused under one), the wall-guard's two reads (last_touch_msec: the session has had a touch; confirm_open: the reset confirmation is open), and the checkpoint refusal's pointer reads (stick.active(), _owned: a finger or the mouse held on the stick or a card)"
+      "purpose": "the HUD. Read: whether a modal is open (a hold reason), the wall-guard's two reads (last_touch_msec: the session has had a touch; confirm_open: the reset confirmation is open), and the checkpoint refusal's pointer reads (stick.active(), _owned: a finger or the mouse held on the stick or a card). WRITTEN by a checkpoint restore only (Step 35): which panel is open and on which tab, and with the picture every other variable but its nodes, by reflection; layout() is asked for in a window of another size"
     },
     {
       "file": "scripts/Hud.gd",
       "symbol": "last_touch_msec",
-      "purpose": "wall-guarded input (Step 28 part 2): read, never written — the session has had a touch, so Hud.handle ignores mouse events for 750 ms of wall time (wall_guarded_input names such a gesture)"
+      "purpose": "wall-guarded input (Step 28 part 2): read, and written by a checkpoint restore only, as the age it had — the session has had a touch, so Hud.handle ignores mouse events for 750 ms of wall time (wall_guarded_input names such a gesture)"
     },
     {
       "file": "scripts/Hud.gd",
       "symbol": "confirm_open",
-      "purpose": "wall-guarded input: read, never written — the reset confirmation is open, and its Reset button takes no press for 450 ms of wall time (wall_guarded_input names a press into it)"
+      "purpose": "wall-guarded input: read, and written by a checkpoint restore only — the reset confirmation is open, and its Reset button takes no press for 450 ms of wall time (wall_guarded_input names a press into it)"
     },
     {
       "file": "scripts/Hud.gd",
       "symbol": "stick",
-      "purpose": "checkpoint refusal: the on-screen stick, asked active() (a finger or the mouse on it); read, never written"
+      "purpose": "checkpoint refusal: the on-screen stick, asked active() (a finger or the mouse on it); read, and its variables written by a checkpoint restore only (where its ring stands)"
     },
     {
       "file": "scripts/Hud.gd",
@@ -781,6 +796,166 @@
       "file": "scripts/Main.gd",
       "symbol": "load_error",
       "purpose": "diagnostic: why the game's loader refused a save (a restore that did not load says so)"
+    },
+    {
+      "file": "scripts/WorldView.gd",
+      "symbol": "_bands",
+      "purpose": "the picture of a checkpoint (Step 35): read (what stands where in the view, which bands wait to be drawn, which ears lie there and which are in the air)"
+    },
+    {
+      "file": "scripts/WorldView.gd",
+      "symbol": "_band",
+      "purpose": "the picture of a checkpoint (Step 35), at its restore only: the node of a band that she has walked away from, where ears still lie or plants wait to be cleared"
+    },
+    {
+      "file": "scripts/WorldView.gd",
+      "symbol": "_pending",
+      "purpose": "the picture of a checkpoint (Step 35): read (what stands where in the view, which bands wait to be drawn, which ears lie there and which are in the air)"
+    },
+    {
+      "file": "scripts/WorldView.gd",
+      "symbol": "_ears",
+      "purpose": "the picture of a checkpoint (Step 35): read (what stands where in the view, which bands wait to be drawn, which ears lie there and which are in the air)"
+    },
+    {
+      "file": "scripts/WorldView.gd",
+      "symbol": "_ear_band",
+      "purpose": "the picture of a checkpoint (Step 35), at its restore only: an ear that lies in the field and that the run did not draw is taken out of the view"
+    },
+    {
+      "file": "scripts/WorldView.gd",
+      "symbol": "remove_ear",
+      "purpose": "the picture of a checkpoint (Step 35), at its restore only: an ear that lies in the field and that the run did not draw is taken out of the view"
+    },
+    {
+      "file": "scripts/WorldView.gd",
+      "symbol": "hidden_ears",
+      "purpose": "the picture of a checkpoint (Step 35): read (what stands where in the view, which bands wait to be drawn, which ears lie there and which are in the air)"
+    },
+    {
+      "file": "scripts/WorldView.gd",
+      "symbol": "_ground",
+      "purpose": "the picture of a checkpoint (Step 35): read (what stands where in the view, which bands wait to be drawn, which ears lie there and which are in the air)"
+    },
+    {
+      "file": "scripts/WorldView.gd",
+      "symbol": "_player",
+      "purpose": "the picture of a checkpoint (Step 35): the player's two figures, their variables read and put back"
+    },
+    {
+      "file": "scripts/WorldView.gd",
+      "symbol": "_ghost",
+      "purpose": "the picture of a checkpoint (Step 35): the player's two figures, their variables read and put back"
+    },
+    {
+      "file": "scripts/WorldView.gd",
+      "symbol": "camera",
+      "purpose": "the picture of a checkpoint (Step 35): where the camera stands, read and put back"
+    },
+    {
+      "file": "scripts/WorldView.gd",
+      "symbol": "fx",
+      "purpose": "the picture of a checkpoint (Step 35): the effects, their variables read and put back"
+    },
+    {
+      "file": "scripts/WorldView.gd",
+      "symbol": "enter_area",
+      "purpose": "the picture of a checkpoint (Step 35), at its restore only: the view draws the area it is in anew, as when a player walks into it"
+    },
+    {
+      "file": "scripts/WorldView.gd",
+      "symbol": "update",
+      "purpose": "the picture of a checkpoint (Step 35), at its restore only: the view draws the area it is in anew, as when a player walks into it"
+    },
+    {
+      "file": "scripts/WorldView.gd",
+      "symbol": "_apply_pending",
+      "purpose": "the picture of a checkpoint (Step 35), at its restore only: the view draws the area it is in anew, as when a player walks into it"
+    },
+    {
+      "file": "scripts/WorldView.gd",
+      "symbol": "_redraw_tree",
+      "purpose": "the picture of a checkpoint (Step 35), at its restore only: the view draws the area it is in anew, as when a player walks into it"
+    },
+    {
+      "file": "scripts/WorldView.gd",
+      "symbol": "set_suppressed",
+      "purpose": "the picture of a checkpoint (Step 35), at its restore only: a plant that sways is drawn by its own node and not by its band"
+    },
+    {
+      "file": "scripts/WorldView.gd",
+      "symbol": "player_screen",
+      "purpose": "the picture of a checkpoint (Step 35), at its restore only: where the count of the basket stands in a window of another size"
+    },
+    {
+      "file": "scripts/FxLayer.gd",
+      "symbol": "wobbles",
+      "purpose": "the picture of a checkpoint (Step 35): the plants that sway, read and put back with a node each"
+    },
+    {
+      "file": "scripts/FxLayer.gd",
+      "symbol": "_take_node",
+      "purpose": "the picture of a checkpoint (Step 35): the plants that sway, read and put back with a node each"
+    },
+    {
+      "file": "scripts/FxLayer.gd",
+      "symbol": "clear",
+      "purpose": "the picture of a checkpoint (Step 35), at its restore only: the effects are taken off when the picture could not be put back"
+    },
+    {
+      "file": "scripts/Hud.gd",
+      "symbol": "_canvas",
+      "purpose": "the picture of a checkpoint (Step 35): its draw signal says where the count of the basket was last drawn; asked to draw again after a restore"
+    },
+    {
+      "file": "scripts/Hud.gd",
+      "symbol": "carry_at",
+      "purpose": "the picture of a checkpoint (Step 35): its draw signal says where the count of the basket was last drawn; asked to draw again after a restore"
+    },
+    {
+      "file": "scripts/Hud.gd",
+      "symbol": "layout",
+      "purpose": "the picture of a checkpoint (Step 35), at its restore only: the HUD lays itself out in a window of another size"
+    },
+    {
+      "file": "scripts/Audio.gd",
+      "symbol": "node:/root/Audio",
+      "purpose": "the picture of a checkpoint (Step 35): an open Settings panel shows whether the sound is on; read and put back, the player's settings not written"
+    },
+    {
+      "file": "scripts/Audio.gd",
+      "symbol": "muted",
+      "purpose": "the picture of a checkpoint (Step 35): an open Settings panel shows whether the sound is on; read and put back, the player's settings not written"
+    },
+    {
+      "file": "scripts/Audio.gd",
+      "symbol": "volume",
+      "purpose": "the picture of a checkpoint (Step 35): an open Settings panel shows whether the sound is on; read and put back, the player's settings not written"
+    },
+    {
+      "file": "scripts/Audio.gd",
+      "symbol": "_apply_master",
+      "purpose": "the picture of a checkpoint (Step 35): an open Settings panel shows whether the sound is on; read and put back, the player's settings not written"
+    },
+    {
+      "file": "scripts/Debug.gd",
+      "symbol": "panel_on",
+      "purpose": "whether the developer's panel (F3) and overlay (F4) are open: read with a checkpoint and put back (an open panel swallows what is pressed on it)"
+    },
+    {
+      "file": "scripts/Debug.gd",
+      "symbol": "overlay_on",
+      "purpose": "whether the developer's panel (F3) and overlay (F4) are open: read with a checkpoint and put back (an open panel swallows what is pressed on it)"
+    },
+    {
+      "file": "scripts/Debug.gd",
+      "symbol": "toggle_panel",
+      "purpose": "whether the developer's panel (F3) and overlay (F4) are open: read with a checkpoint and put back (an open panel swallows what is pressed on it)"
+    },
+    {
+      "file": "scripts/Debug.gd",
+      "symbol": "toggle_overlay",
+      "purpose": "whether the developer's panel (F3) and overlay (F4) are open: read with a checkpoint and put back (an open panel swallows what is pressed on it)"
     }
   ],
   "hold_reasons": [
@@ -3443,7 +3618,7 @@
           "locale"
         ],
         "how": "picture",
-        "why": "the language of the screen, which no rule reads: a checkpoint does not put it back, as it does not the picture (issue #232)"
+        "why": "the language of the screen, which no rule reads: put back with the picture of a checkpoint, and not written into the player's settings"
       },
       {
         "in": "scripts/Loc.gd",

@@ -43,7 +43,7 @@ const validDoc = (d) => {
 const load = (file) => loadSnapshot(file, validDoc);
 
 const recoveryWarning = (r) => (r.recovered_from ? [`the checkpoint file was unusable (${r.primary_error.message}); its ${r.recovered_from === 'temporary' ? 'complete temporary from an interrupted save' : 'backup (an older checkpoint)'} was used`] : []);
-const bareWarning = (res) => (res.picture === false ? pictureWarnings(['restored_not_drawn']) : []);
+const bareWarning = (res) => (res.picture === false ? pictureWarnings(['restored_not_drawn']).map((w) => (res.picture_why ? `${w}. The adapter: ${res.picture_why}` : w)) : []);
 
 export function register(reg) {
   reg.register({ ...common, id: 'snapshot.save', version: '1.0.0', summary: 'Take a QA checkpoint of a session at the next tick boundary (game state, RNG, entities, queued inputs, held actions, build) and write it atomically with a checksum',
@@ -64,9 +64,10 @@ export function register(reg) {
     const taint = [...new Set([...active, ...(port.taint?.(inp.session) ?? [])])].sort();
     if (taint.length) header.fixture_controls = taint;
     const existed = fs.existsSync(file) || fs.existsSync(`${file}.bak`);
-    const w = writeSnapshot(file, makeDocument(header, snapshotBody(t)), { overwrite: !!inp.overwrite });
+    const body = snapshotBody(t); const missing = body.game?.picture?.missing ?? null;   // an adapter that could not take the picture says why (Step 35); the state is a checkpoint without it
+    const w = writeSnapshot(file, makeDocument(header, body), { overwrite: !!inp.overwrite });
     return withMeta({ name: inp.name, namespace: ns, path: path.relative(homeOf(ctx), file).split(path.sep).join('/'), tick: t.tick, game_clock: t.game_clock, state_hash: t.state_hash, sha256: w.sha256, bytes: w.bytes, replaced: existed,
-      files: Object.keys(t.files ?? {}) }, sessionMeta(ctx, inp.session, { tick: t.tick }));
+      files: Object.keys(t.files ?? {}) }, sessionMeta(ctx, inp.session, { tick: t.tick, ...(missing ? { warnings: [`the checkpoint is taken without its picture: ${missing}. Its state is whole; a restore will say that what is drawn is another`] } : {}) }));
   });
 
   reg.register({ ...common, id: 'snapshot.list', version: '1.0.0', summary: 'The QA checkpoints of a project: name, tick, state hash, status (ok, recovered from its backup, unusable with the reason)',
@@ -102,7 +103,7 @@ export function register(reg) {
     input: obj({ session: SID, name: NAME, namespace: NS, allow_build_mismatch: { type: 'boolean', description: 'apply a checkpoint of another build (marked exact: false; no hash check)' } }, ['session', 'name']),
     output: { type: 'object', required: ['tick', 'state_hash', 'exact'], properties: { tick: TICK, game_clock: TICK, state_hash: { type: 'string' }, exact: { type: 'boolean' }, mismatches: { type: 'array', items: { type: 'object' } },
       recovered_from: { type: ['string', 'null'] }, migrated_from: { type: ['integer', 'null'], 'x-unit': 'format version' }, runtime_changed: { type: ['object', 'null'] }, window_changed: { type: ['object', 'null'], description: 'the checkpoint is of a window of another size: the game laid its controls out again in this one, so a click at the same place may meet another control (Step 29)' },
-      files: { type: ['array', 'null'], items: { type: 'string' }, description: 'the game\'s save files put back as they were at the checkpoint tick (null: the checkpoint did not record them)' }, timeline: { type: ['integer', 'null'], 'x-unit': 'applies' }, picture: { type: ['boolean', 'null'], description: 'what is drawn at this tick is what was drawn at the checkpoint\'s, and what eases goes on from where it was (the adapter puts it back; PRESENTATION.md §1). false: the state is the checkpoint\'s and the picture is not, until a tick has run; frames say so (Step 29)' }, presentation: { type: 'object' } } },
+      files: { type: ['array', 'null'], items: { type: 'string' }, description: 'the game\'s save files put back as they were at the checkpoint tick (null: the checkpoint did not record them)' }, timeline: { type: ['integer', 'null'], 'x-unit': 'applies' }, picture: { type: ['boolean', 'null'], description: 'what is drawn at this tick is what was drawn at the checkpoint\'s, and what eases goes on from where it was (the adapter puts it back; PRESENTATION.md §1). false: the state is the checkpoint\'s and the picture is not, until a tick has run; frames say so (Step 29)' }, picture_why: { type: ['string', 'null'], description: 'why the picture is not the checkpoint\'s, where the adapter says it (Step 35)' }, presentation: { type: 'object' } } },
     examples: [{ input: { session: EX, name: 'before-boss' }, cli: 'gstudio snapshot.load <session> --name before-boss' }], cli: { positional: ['session'] },
   }, async (inp, ctx) => {
     const port = sessionPort(ctx); const info = port.build(inp.session);
@@ -111,7 +112,7 @@ export function register(reg) {
     const c = compatibility(r.doc, info, { allowBuildMismatch: !!inp.allow_build_mismatch });
     const res = await applyTransactional(port, inp.session, r.doc, c.exact, { signal: ctx.signal, critical: ctx.critical });
     return withMeta({ tick: res.tick, game_clock: res.game_clock, state_hash: res.state_hash, exact: c.exact && res.state_hash === r.doc.header.state_hash, mismatches: c.mismatches, runtime_changed: c.runtime_changed, window_changed: res.window_changed ?? null, recovered_from: r.recovered_from, migrated_from: r.migrated_from,
-      files: r.doc.body.files ? Object.keys(r.doc.body.files) : null, timeline: res.timeline ?? null, picture: res.picture ?? null, presentation: res.presentation },
+      files: r.doc.body.files ? Object.keys(r.doc.body.files) : null, timeline: res.timeline ?? null, picture: res.picture ?? null, picture_why: res.picture_why || null, presentation: res.presentation },
       sessionMeta(ctx, inp.session, { tick: res.tick, warnings: [...recoveryWarning(r), ...bareWarning(res)] }));
   });
 
@@ -122,7 +123,7 @@ export function register(reg) {
       fixture_env: { type: 'object', additionalProperties: { type: 'string' }, propertyNames: { pattern: '^[A-Z][A-Z0-9_]{1,40}$' }, description: 'restore into a fixture session (with --allow fixture): what a scenario with fixtures and a checkpoint start needs' } }, ['project', 'name']),
     output: { type: 'object', required: ['session', 'tick', 'state_hash', 'exact'], properties: { session: SID, tick: TICK, game_clock: TICK, state_hash: { type: 'string' }, exact: { type: 'boolean' },
       mismatches: { type: 'array', items: { type: 'object' } }, recovered_from: { type: ['string', 'null'] }, migrated_from: { type: ['integer', 'null'], 'x-unit': 'format version' },
-      runtime_changed: { type: ['object', 'null'] }, window_changed: { type: ['object', 'null'], description: 'the checkpoint is of a window of another size: the game laid its controls out again in this one, so a click at the same place may meet another control (Step 29)' }, files: { type: ['array', 'null'], items: { type: 'string' } }, picture: { type: ['boolean', 'null'], description: 'what is drawn at this tick is what was drawn at the checkpoint\'s, and what eases goes on from where it was (the adapter puts it back; PRESENTATION.md §1). false: the state is the checkpoint\'s and the picture is not, until a tick has run; frames say so (Step 29)' }, presentation: { type: 'object' } } },
+      runtime_changed: { type: ['object', 'null'] }, window_changed: { type: ['object', 'null'], description: 'the checkpoint is of a window of another size: the game laid its controls out again in this one, so a click at the same place may meet another control (Step 29)' }, files: { type: ['array', 'null'], items: { type: 'string' } }, picture: { type: ['boolean', 'null'], description: 'what is drawn at this tick is what was drawn at the checkpoint\'s, and what eases goes on from where it was (the adapter puts it back; PRESENTATION.md §1). false: the state is the checkpoint\'s and the picture is not, until a tick has run; frames say so (Step 29)' }, picture_why: { type: ['string', 'null'], description: 'why the picture is not the checkpoint\'s, where the adapter says it (Step 35)' }, presentation: { type: 'object' } } },
     examples: [{ input: { project: 'gamo-studio-reference-sandbox', name: 'before-boss' } }],
   }, async (inp, ctx) => {
     const port = sessionPort(ctx); const ns = inp.namespace ?? 'qa';
@@ -138,7 +139,7 @@ export function register(reg) {
       const { res, failure } = await port.exclusive(s.session, (send) => applyCheckpoint(send, port.manifest(s.session), port.runDir(s.session), r.doc.body, c.exact ? r.doc.header.state_hash : null, r.doc.header.window ?? null), { signal: ctx.signal, critical: ctx.critical });
       if (failure) throw new StudioError('E_CHECK_FAILED', failure.message, { session: s.session, differs: failure.differs ?? null, values: failure.values ?? null });
       return withMeta({ session: s.session, tick: res.tick, game_clock: res.game_clock, state_hash: res.state_hash, exact: c.exact, mismatches: c.mismatches, runtime_changed: c.runtime_changed, window_changed: res.window_changed ?? null, recovered_from: r.recovered_from, migrated_from: r.migrated_from,
-        files: r.doc.body.files ? Object.keys(r.doc.body.files) : null, picture: res.picture ?? null, presentation: res.presentation }, { session: s.session, run: s.run, ...(r.recovered_from || res.picture === false ? { warnings: [...recoveryWarning(r), ...bareWarning(res)] } : {}) });
+        files: r.doc.body.files ? Object.keys(r.doc.body.files) : null, picture: res.picture ?? null, picture_why: res.picture_why || null, presentation: res.presentation }, { session: s.session, run: s.run, ...(r.recovered_from || res.picture === false ? { warnings: [...recoveryWarning(r), ...bareWarning(res)] } : {}) });
     } catch (e) { await port.stop(s.session).catch(() => {}); throw e; }
   });
 

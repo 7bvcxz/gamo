@@ -16,7 +16,7 @@ The owner's requirements, the contract of every step (#196) and every clause of 
 | U-04 time-dependent systems run at 10x and 20x | T-CLK-RATE, T-SCHED-30HZ-20X, T-TS-MATRIX, T-ADOPT | `corn-speed-28.mjs`, `motorio-29.mjs`, `adopt-30.mjs` | what a game's own frame costs bounds it: Popcorn & Glory reaches 4x, Momonium about 12x, a 43-machine factory of Motorio 17x; rendered and Web speeds are not promised (ADOPTION.md, PILOT_*.md) |
 | U-05 accelerated QA loses no tick and goes round no rule | T-CLK-NODROP, T-SCHED-OVERLOAD, T-LOOP-EQUIV, T-TS-MATRIX, T-ADP-CENSUS | `corn-clock-28.mjs`, `motorio-29.mjs`, `adopt-30.mjs` |  |
 | U-06 input replays exactly | T-RPL-EQUAL, T-RPL-DIVERGE, T-RPL-INPUT-EQUIV, T-NO-CHECKPOINT | `corn-clock-28.mjs`, `motorio-29.mjs` |  |
-| U-07 snapshots | T-SNAP-EXACT, T-SNAP-ROLLBACK, T-SNAP-REFUSE, T-SNAP-PICTURE, T-MOT-PICTURE, T-CARRY | `motorio-29.mjs`, `adopt-30.mjs` | the Fun Lab keeps nothing and says so; Corn's and Momonium's picture after a restore is not the run's, and is said not to be (#232 for Corn) |
+| U-07 snapshots | T-SNAP-EXACT, T-SNAP-ROLLBACK, T-SNAP-REFUSE, T-SNAP-PICTURE, T-MOT-PICTURE, T-CARRY | `motorio-29.mjs`, `adopt-30.mjs` | the Fun Lab keeps nothing and says so; Momonium's and Popcorn's picture right after a restore is not the run's, and is said not to be |
 | U-08 state can be inspected | T-OBS-INPUT, T-OBS-LIMITS, T-OBS-TORN, T-OBS-READONLY-RUN, T-OBS-COST | — |  |
 | U-09 analysis frame by frame | T-EVD-CONSEC, T-EVD-GAPS, T-EVD-LANDMARK, T-ANIM-OBSERVE | — |  |
 | U-10 a defect report reproduces its defect | T-QA-DEFECT, T-SCN-REGRESSION, T-QA-SEEDED | `qa-run.mjs` |  |

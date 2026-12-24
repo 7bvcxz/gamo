@@ -49,6 +49,7 @@ func attach(scene: Node, ctx: Dictionary) -> void:
 	# taps ran); a reloaded scene (load_save) is a new Main with a new log, and the old tap was freed with the old scene
 	if game == scene and attached() and (_seam or (_tap != null and is_instance_valid(_tap) and _tap.get_parent() == scene)):
 		_apply_mode()
+		_watch_canvas()
 		return
 	game = scene
 	_last = null
@@ -59,6 +60,7 @@ func attach(scene: Node, ctx: Dictionary) -> void:
 	_telemetry_only = String(ctx.get("event_tap", "")) == "telemetry"
 	_seam = scene.has_method("studio_seam")
 	_apply_mode()
+	_watch_canvas()
 	if _seam and not _telemetry_only:
 		return
 	# the fallback: the game's own telemetry tap. Debug.note records every simulation event Main dispatches; the adapter
@@ -264,7 +266,8 @@ func events_since(seq: int) -> Array:
 	return out
 
 ## Stable ids: player, drop:<id>, golden:<id>, robot:<id>. A page is built from the requested kind only.
-const ENTITY_KINDS := ["player", "drop", "golden", "robot"]
+const ENTITY_KINDS := ["player", "drop", "golden", "robot", "ui"]
+const UI := {"upgrade": "r_upgrade", "gear": "r_gear", "close": "r_close", "settings_done": "r_set_done", "world": "r_tab_world"}      # the HUD's buttons, by the rectangle each is drawn in
 
 func _ids(kind: String) -> Array:
 	var sim = game.sim
@@ -272,6 +275,9 @@ func _ids(kind: String) -> Array:
 	match kind:
 		"player":
 			ids = ["player"]
+		"ui":
+			for n in UI:
+				ids.append("ui:%s" % n)
 		"drop":
 			for d in sim.drops:
 				if String(d["area"]) == sim.area:
@@ -300,7 +306,8 @@ func entities(kind: String, offset: int, limit: int) -> Dictionary:
 ## The page order: the kind's place in ENTITY_KINDS, then the id's number. Ids compare by this key, never as strings
 ## ("drop:10" < "drop:9" as text: the first version's pages repeated and skipped entities).
 func _key(id: String) -> Array:
-	return [ENTITY_KINDS.find(id.get_slice(":", 0)), int(id.get_slice(":", 1)) if id.contains(":") else -1]
+	var rest := id.get_slice(":", 1) if id.contains(":") else ""
+	return [ENTITY_KINDS.find(id.get_slice(":", 0)), UI.keys().find(rest) if id.begins_with("ui:") else (int(rest) if rest != "" else -1)]
 
 func _key_after(a: Array, b: Array) -> bool:
 	return a[0] > b[0] or (a[0] == b[0] and a[1] > b[1])
@@ -320,6 +327,14 @@ func entity(id: String) -> Dictionary:
 	var sim = game.sim
 	var kind := id.get_slice(":", 0)
 	match kind:
+		"ui":
+			var name := id.get_slice(":", 1)
+			if not UI.has(name):
+				return {}
+			var hud: Node = game.hud
+			var r: Rect2 = hud.get(UI[name])
+			var shown: bool = {"upgrade": bool(hud.show_upgrade) and not hud.modal_open(), "gear": not hud.modal_open(), "close": bool(hud.panel_open), "settings_done": bool(hud.settings_open), "world": bool(hud.panel_open)}[name]
+			return {"kind": "ui", "x": r.get_center().x, "y": r.get_center().y, "w": r.size.x, "h": r.size.y, "shown": shown}
 		"player":
 			return {"kind": "player", "x": snappedf(sim.pos.x, 0.0001), "y": snappedf(sim.pos.y, 0.0001), "area": sim.area, "carried": int(sim.carried), "capacity": int(sim.capacity)}
 		"drop", "golden":
@@ -367,8 +382,6 @@ const SKIP := {"sim": ["world", "frontier", "robots", "_events"], "robots": ["_r
 func unsupported_snapshot_state(_for_rollback := false) -> String:
 	if _reload_pending:
 		return "a save is being loaded (the scene is reloading)"
-	if game.hud.modal_open():
-		return "a HUD panel is open: its UI state is not checkpointed, and under it the stick gives no command"
 	if game.hud.stick.active() or not (game.hud._owned as Dictionary).is_empty():
 		return "a pointer is held on the HUD (the stick or a card)"
 	if game.portrait:
@@ -419,9 +432,19 @@ func snapshot(opts := {}) -> Dictionary:
 		"sim": _vars(sim, SKIP["sim"]), "robots": _vars(sim.robots, SKIP["robots"]), "frontier": _vars(sim.frontier, SKIP["frontier"]), "world": _vars(sim.world, SKIP["world"]),
 		"main": {"_save_t": Marshalls.raw_to_base64(var_to_bytes(game._save_t)), "_saved_area": Marshalls.raw_to_base64(var_to_bytes(game._saved_area)),
 			"_fade_t": Marshalls.raw_to_base64(var_to_bytes(game._fade_t)), "cmd_now": Marshalls.raw_to_base64(var_to_bytes(game.cmd_now))}}
+	# an open panel, and the tab it opens on, decide what a tap does (Step 35): state, compared, not only a picture. Written only when it says something:
+	# a checkpoint from before could not be taken with a panel open
+	var modal := [game.hud.panel_open, game.hud.settings_open, game.hud.confirm_open, int(game.hud.panel_tab)]
+	if modal != [false, false, false, 0]:
+		out["main"]["modal"] = modal
 	for k in ["sim", "robots", "frontier", "world"]:
 		if (out[k] as Dictionary).has("__error"):
 			return {"error": "%s: %s" % [k, out[k]["__error"]]}
+	if game.dbg.panel_on or game.dbg.overlay_on:
+		out["main"]["developer"] = [game.dbg.panel_on, game.dbg.overlay_on]      # an open panel swallows what is pressed on it
+	# the picture is no state, and never costs the checkpoint: one that cannot be taken is said to be missing, and why
+	var picture := _picture()
+	out["picture"] = picture if bool(picture.get("whole", false)) or picture.has("missing") else {"missing": "reading it ended in an error (the session's log has it)"}
 	return out
 
 ## Apply a checkpoint. First the game's own load: its save file is written into this session's folder and the scene is rebuilt
@@ -454,7 +477,359 @@ func restore(data: Dictionary, opts := {}) -> Dictionary:
 	game.cmd_now = bytes_to_var(Marshalls.base64_to_raw(String(m["cmd_now"])))
 	if int(sim.tick) != int(data["tick"]):
 		return {"error": "restored at tick %d, not the checkpoint's %d" % [int(sim.tick), int(data["tick"])]}
-	return {"ok": true}
+	var modal: Array = m.get("modal", [false, false, false, 0])
+	game.hud.panel_open = bool(modal[0])
+	game.hud.settings_open = bool(modal[1])
+	game.hud.confirm_open = bool(modal[2])
+	game.hud.panel_tab = int(modal[3])
+	var developer: Array = m.get("developer", [false, false])
+	if game.dbg.panel_on != bool(developer[0]):
+		game.dbg.toggle_panel()
+	if game.dbg.overlay_on != bool(developer[1]):
+		game.dbg.toggle_overlay()
+	return _put_picture_back(data["picture"] if data.get("picture") is Dictionary else {})
+
+# ---- The picture (Step 35, #232) ----------------------------------------------------------------------------------------------
+## What is drawn follows the state, but not at once: the camera eases, an ear bounces, the panel is open. Those are variables of the view, its effects,
+## the player's two figures and the HUD; a rebuilt scene begins them anew, and at the restored tick nine pixels in ten were others. They are carried beside
+## the state (`picture`, never compared with it) and put back, and the scene is drawn once more without any time passing.
+##
+## The picture never decides whether there is a checkpoint: one that cannot be taken is `missing`, with why; one that cannot be put back leaves the state and
+## the answer `picture: false`, with why. And `picture: true` is not a hope: what is back is read again and compared, value by value.
+##
+## Left out: nodes and what is made from the state when it is drawn (bands of plants, tiles, chunk lists), and how long that took.
+## Wall time is carried as an age: a notice that had two seconds left has two seconds left.
+const PICTURE_LEFT := {
+	"view": ["sim", "atlas", "camera", "fx", "origin", "_ground", "_bands", "_player", "_ghost", "_item_cache", "_static_cache", "_chunk_rects", "_window_chunks", "_window_area",
+		"_pending", "_ears", "_ear_band", "ears_drawn", "suppressed", "hidden_ears", "_built_centre", "_built_size", "_ground_for", "_ground_window", "_ground_rect", "_chunk_ver", "_static_ver", "_view_size",
+		"rebuild_usec_max", "load_usec_max", "rebuild_recent", "rebuilds", "built_items", "band_nodes", "tick_clock", "interpolate"],
+	"fx": ["view", "atlas", "_font", "wobbles", "_wobble_nodes"],
+	"figure": ["atlas", "view_ref", "_hand"],
+	"hud": ["stick", "sim", "_canvas", "_font", "_owned", "_icon_tex", "_icon_rects", "last_touch_msec", "_conf_opened_msec", "_notice_until_msec", "_card_flash", "_tool_flash"],
+	"stick": [],
+}
+## The HUD's variables that are the window's (with every r_ rectangle): in a window of another size they are that window's own.
+const WINDOWS_OWN := ["css_per_px", "insets", "view_size", "carry_at"]
+const HUD_AGES := ["last_touch_msec", "_conf_opened_msec", "_notice_until_msec"]
+const HUD_FLASHES := ["_card_flash", "_tool_flash"]
+const NEVER := -100000               # what the HUD writes for "it has not happened". What is older than the process that restores it lies beyond that, and has happened
+const PICTURE_KINDS := {"window": TYPE_ARRAY, "ghost_shown": TYPE_BOOL, "locale": TYPE_STRING, "order": TYPE_ARRAY, "view": TYPE_DICTIONARY, "fx": TYPE_DICTIONARY, "player": TYPE_DICTIONARY, "ghost": TYPE_DICTIONARY, "hud": TYPE_DICTIONARY, "stick": TYPE_DICTIONARY}
+const PICTURE_VALUES := {"camera": TYPE_VECTOR2, "fade": TYPE_FLOAT, "ears": TYPE_ARRAY, "queue": TYPE_ARRAY, "wobbles": TYPE_ARRAY, "ages": TYPE_DICTIONARY, "sound": TYPE_ARRAY}
+
+var _chip_at := Vector2.ZERO         # where the count of the basket stands on the screen: the HUD follows her every frame, and is drawn again only when she has moved two pixels
+var _chip_of: Node = null            # the HUD that was drawn
+
+func _watch_canvas() -> void:
+	var canvas: CanvasItem = game.hud._canvas if game.hud != null else null
+	if canvas != null and not canvas.draw.is_connected(_on_canvas_drawn):
+		canvas.draw.connect(_on_canvas_drawn)
+
+func _on_canvas_drawn() -> void:
+	if attached():
+		_chip_of = game.hud
+		_chip_at = game.hud.carry_at
+
+func _b64(v: Variant) -> String:
+	return Marshalls.raw_to_base64(var_to_bytes(v))
+
+func _val(s: Variant) -> Variant:
+	return bytes_to_var(Marshalls.base64_to_raw(String(s)))
+
+func _window() -> Array:
+	var size: Vector2 = game.get_viewport_rect().size
+	return [size.x, size.y]
+
+func _sound() -> Node:
+	return game.get_node_or_null("/root/Audio")
+
+func _picture_parts() -> Dictionary:
+	return {"view": game.view, "fx": game.view.fx, "player": game.view._player, "ghost": game.view._ghost, "hud": game.hud, "stick": game.hud.stick}
+
+## Every script variable of `o` but `skip`, exactly. One that holds an object is a loss, and is named.
+func _shown_vars(o: Object, skip: Array, who: String, lost: Array) -> Dictionary:
+	var out := {}
+	for p in o.get_property_list():
+		var n := String(p["name"])
+		if (int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE) == 0 or n in skip:
+			continue
+		var v: Variant = o.get(n)
+		if _holds_object(v):
+			lost.append("%s.%s holds an object" % [who, n])
+		else:
+			out[n] = _b64(v)
+	return out
+
+## The children of the view that share a depth are drawn in the order of the tree: who stands where in it.
+func _drawn_order(view: Node) -> Array:
+	var who := {view._ground: "ground", view._player: "player", view._ghost: "ghost", view.fx: "fx"}
+	for i in view._bands:
+		if not (view._bands[i].parts as Array).is_empty() or not (view._bands[i].ears as Array).is_empty():      # one that draws nothing stands nowhere
+			who[view._bands[i]] = "band:%d" % i
+	for w in view.fx.wobbles:
+		who[w["node"]] = "wobble:%d" % int(w["uid"])
+	var out: Array = []
+	for c in view.get_children():
+		if who.has(c):
+			out.append(who[c])
+	return out
+
+## The plants that a waiting band still draws as they were: cut or hit since, and not drawn so yet.
+func _not_yet(drawn: Array, coming: Array) -> Array:
+	var next := {}
+	for part in coming:
+		for it in part:
+			if it.has("uid"):
+				next[it["uid"]] = it["src"]
+	var out: Array = []
+	for part in drawn:
+		for it in part:
+			if it.has("uid") and next.has(it["uid"]) and next[it["uid"]] != it["src"]:
+				out.append([it["uid"], it["src"], it["dst"]])
+	return out
+
+## What is drawn, `whole`, or {"missing": why}. An error in the middle gives neither: the engine ends the function there and returns nothing.
+func _picture() -> Dictionary:
+	var view: Node = game.view
+	var fx: Node = view.fx
+	var hud: Node = game.hud
+	var lost: Array = []
+	var out := {"window": _window(), "camera": _b64(view.camera.centre), "ghost_shown": bool(view._ghost.visible), "fade": _b64(float(game._fade_rect.color.a)), "locale": "ko" if bool(_loc.call("is_ko")) else "en", "order": _drawn_order(view)}
+	var parts := _picture_parts()
+	for k in parts:
+		out[k] = _shown_vars(parts[k], PICTURE_LEFT["figure" if k in ["player", "ghost"] else k], k, lost)
+	if _chip_of == hud:
+		out["hud"]["carry_at"] = _b64(_chip_at)
+	var sound := _sound()
+	out["sound"] = _b64([] if sound == null else [bool(sound.muted), float(sound.volume)])      # an open Settings panel shows it
+	# ears lie in the order they fell; one that is still in the air is hidden where it will lie
+	var ears := {}
+	var bands: Array = view._ears.keys()
+	bands.sort()
+	for band in bands:
+		if not (view._ears[band] as Array).is_empty():
+			ears[band] = (view._ears[band] as Array).map(func(e: Dictionary) -> int: return int(e["id"]))
+			if view._bands.has(band) and (view._ears[band] as Array).any(func(e: Dictionary) -> bool: return bool(e.get("gold", false))):
+				view._bands[band].queue_redraw()      # its star stands at the height of the tick it was last drawn at, which nobody keeps: drawn again now, here and after a restore
+	var hidden: Array = view.hidden_ears.keys()
+	hidden.sort()
+	out["ears"] = _b64([ears, hidden])
+	# after a load or a walk into another area the bands come in forty a frame: which are still to come, in their order, and what stands there until then
+	out["queue"] = _b64((view._pending as Array).map(func(u: Array) -> Array:
+		var band: Node = view._bands.get(u[0])
+		return [int(u[0]), "none" if band == null else ("empty" if band.sig == "" else "old"), String(u[2]) == "", _not_yet(band.parts, u[1]) if band != null else []]))
+	out["wobbles"] = _b64(fx.wobbles.map(func(w: Dictionary) -> Dictionary: var c: Dictionary = w.duplicate(); c.erase("node"); c["angle"] = float((w["node"] as Node).get_meta("angle", 0.0)); return c))
+	var now := Time.get_ticks_msec()
+	var ages := {}
+	for n in HUD_AGES:
+		ages[n] = null if int(hud.get(n)) == NEVER else now - int(hud.get(n))
+	for n in HUD_FLASHES:
+		var f := {}
+		for k in hud.get(n):
+			f[k] = now - int(hud.get(n)[k])
+		ages[n] = f
+	out["ages"] = _b64(ages)
+	if game.dbg.panel_on:
+		lost.append("the developer's panel (F3) is open, and shows wall time")
+	if not lost.is_empty():
+		return {"missing": "; ".join(lost)}
+	out["whole"] = true
+	return out
+
+## Why a picture cannot be drawn by this build at all, or "": something is not there, or is not the kind of thing it is here. Asked before anything is set.
+func _no_picture(p: Dictionary) -> String:
+	for k in PICTURE_KINDS:
+		if typeof(p.get(k)) != PICTURE_KINDS[k]:
+			return "its picture has no %s" % k
+	for k in PICTURE_VALUES:
+		if typeof(p.get(k)) != TYPE_STRING or typeof(_val(p[k])) != PICTURE_VALUES[k]:
+			return "its picture has no %s that can be read" % k
+	if not String(p["locale"]) in ["en", "ko"]:
+		return "its picture is in a language this build does not have (%s)" % p["locale"]
+	var parts := _picture_parts()
+	for k in parts:
+		for n in p[k]:
+			var got: Variant = _val(p[k][n]) if p[k][n] is String else null
+			var mine: Variant = parts[k].get(String(n)) if String(n) in parts[k] else null
+			if got != null and mine != null and typeof(got) != typeof(mine):
+				return "in its picture %s.%s is another kind of thing" % [k, n]
+	return ""
+
+## The variables of the checkpoint that this build does not have: they are not put back, and are named.
+func _gone(p: Dictionary) -> Array:
+	var out: Array = []
+	var parts := _picture_parts()
+	for k in parts:
+		for n in p[k]:
+			if not (String(n) in parts[k]):
+				out.append("%s.%s" % [k, n])
+	return out
+
+func _set_all(o: Object, values: Dictionary, leave := []) -> void:
+	for n in values:
+		if not n in leave and String(n) in o:
+			o.set(String(n), _val(values[n]))
+
+## Draws the restored tick as it was drawn. "drawn" when it came to its end, and nothing else: an error on the way returns "".
+func _draw_as(p: Dictionary) -> String:
+	var view: Node = game.view
+	var fx: Node = view.fx
+	var hud: Node = game.hud
+	var same_window: bool = p["window"] == _window()
+	_loc.call("set_locale", String(p["locale"]), false)
+	var sound := _sound()
+	var heard: Array = _val(p["sound"])
+	if sound != null and heard.size() == 2 and (sound.muted != heard[0] or sound.volume != heard[1]):
+		sound.muted = heard[0]                     # as set_muted does, but the player's settings are not written
+		sound.volume = heard[1]
+		sound._apply_master()
+	view.enter_area(game.sim.area)                 # the bands, tiles and ears of the state that is there now
+	_set_all(view, p["view"])
+	_set_all(fx, p["fx"])
+	view.camera.centre = _val(p["camera"])
+	view.update(0.0, game.get_viewport_rect().size, 1.0)
+	while not (view._pending as Array).is_empty():
+		view._apply_pending()
+	for u in _val(p["queue"]):
+		var i: int = u[0]
+		var band: Node = view._bands.get(i)
+		view._pending.append([i, band.parts if band != null and not u[2] else [], band.sig if band != null and not u[2] else ""])
+		if u[2] and u[1] == "old":
+			view._band(i).set_parts([[]], "left behind")       # a band she walked away from: outside the window, still there until its turn comes
+		elif band != null and not (u[3] as Array).is_empty():
+			var was := {}
+			for x in u[3]:
+				was[x[0]] = x
+			var drawn: Array = []
+			for part in band.parts:
+				drawn.append((part as Array).map(func(it: Dictionary) -> Dictionary:
+					if not it.has("uid") or not was.has(it["uid"]):
+						return it
+					var c := it.duplicate()
+					c["src"] = was[it["uid"]][1]
+					c["dst"] = was[it["uid"]][2]
+					return c))
+			band.set_parts(drawn, "as it was")
+		elif band != null and u[1] == "none":
+			view.remove_child(band)
+			band.free()
+			view._bands.erase(i)
+		elif band != null and u[1] == "empty":
+			band.set_parts([], "")
+	var ears: Array = _val(p["ears"])
+	for band in ears[0]:
+		if view._ears.has(band):
+			var at := {}
+			for i in (ears[0][band] as Array).size():
+				at[int(ears[0][band][i])] = i
+			(view._ears[band] as Array).sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(at.get(int(a["id"]), 1 << 30)) < int(at.get(int(b["id"]), 1 << 30)))
+	# an ear that lies there and that the run did not draw is not drawn here either: the plain ear of a golden plant is one until the area is loaded again
+	# (Sim.cut_plant tells its "drop" with the golden ear's number, and the view has that one already)
+	var seen := {}
+	for band in ears[0]:
+		for id in ears[0][band]:
+			seen[int(id)] = true
+	for id in view._ear_band.keys():
+		if not seen.has(int(id)):
+			view.remove_ear(int(id))
+	view.hidden_ears.clear()
+	for id in ears[1]:
+		view.hidden_ears[id] = true
+	for w in _val(p["wobbles"]):
+		var node: Node2D = fx._take_node()
+		node.z_index = int(w["band"])
+		node.position = w["at"]
+		node.set_meta("sprite", w["sprite"])
+		node.set_meta("angle", w["angle"])
+		node.visible = true
+		view.set_suppressed(int(w["uid"]), int(w["band"]), true)
+		w.erase("angle")
+		w["node"] = node
+		fx.wobbles.append(w)
+	# once more, exactly: a frame of no time still moves what eases by a ten-thousandth
+	_set_all(view, p["view"])
+	_set_all(fx, p["fx"])
+	_set_all(view._player, p["player"])
+	_set_all(view._ghost, p["ghost"])
+	view._ghost.visible = bool(p["ghost_shown"])
+	for who in p["order"]:
+		if String(who).begins_with("band:"):
+			view._band(int(String(who).get_slice(":", 1)))     # ears lie in fields she has left, too: their bands have no plants, and are there
+	var there := {"ground": view._ground, "player": view._player, "ghost": view._ghost, "fx": fx}
+	for i in view._bands:
+		there["band:%d" % i] = view._bands[i]
+	for w in fx.wobbles:
+		there["wobble:%d" % int(w["uid"])] = w["node"]
+	var place := 0
+	for who in p["order"]:
+		if there.has(who):
+			view.move_child(there[who], place)
+			place += 1
+	# the HUD: what is open and what it says; where it lies is the window's
+	_set_all(hud, p["hud"], [] if same_window else (p["hud"] as Dictionary).keys().filter(func(n: String) -> bool: return n.begins_with("r_") or n in WINDOWS_OWN))
+	if same_window:
+		_set_all(hud.stick, p["stick"])
+	else:
+		hud.layout()
+		hud.carry_at = view.player_screen()
+	var now := Time.get_ticks_msec()
+	var ages: Dictionary = _val(p["ages"])
+	for n in HUD_AGES:
+		hud.set(n, NEVER if ages[n] == null else now - int(ages[n]) - (1 if now - int(ages[n]) == NEVER else 0))
+	for n in HUD_FLASHES:
+		var f := {}
+		for k in ages[n]:
+			f[k] = now - int(ages[n][k])
+		hud.set(n, f)
+	_chip_of = hud
+	_chip_at = hud.carry_at
+	game._fade_rect.color.a = _val(p["fade"])
+	view._redraw_tree(view)
+	hud._canvas.queue_redraw()
+	return "drawn"
+
+## What of the picture is not back: read again, and compared value by value. The ages of wall time may have moved on by the moment this took.
+func _not_back(p: Dictionary) -> Array:
+	var now := _picture()
+	if not bool(now.get("whole", false)):
+		return [String(now.get("missing", "it cannot be read again"))]
+	now = JSON.parse_string(JSON.stringify(now, "", true, true))
+	var out: Array = []
+	for k in p:
+		if k == "ages":
+			var a: Dictionary = _val(p[k])
+			var b: Dictionary = _val(now[k])
+			for n in a:
+				if a[n] is Dictionary and a[n].keys() != b[n].keys() or not a[n] is Dictionary and (a[n] == null) != (b[n] == null) or not a[n] is Dictionary and a[n] != null and absi(int(a[n]) - int(b[n])) > 250:
+					out.append("ages.%s" % n)
+		elif p[k] is Dictionary:
+			for n in p[k]:
+				if p[k][n] != now[k].get(n):
+					out.append("%s.%s" % [k, n])
+		elif p[k] != now.get(k):
+			out.append(k)
+	return out
+
+## The picture of a checkpoint, put back after its state: {"ok": true, "picture": true}, or false with why. The state stands either way.
+func _put_picture_back(p: Dictionary) -> Dictionary:
+	if p.is_empty():
+		return {"ok": true, "picture": false, "why": "the checkpoint is from before Corn's picture was carried (Step 35)"}
+	if p.has("missing"):
+		return {"ok": true, "picture": false, "why": "the checkpoint was taken without it: %s" % p["missing"]}
+	var why := "it is not whole" if not bool(p.get("whole", false)) else _no_picture(p)
+	if why == "":
+		var end := _draw_as(p)
+		if end == "drawn":
+			var gone := _gone(p)
+			var apart: Array = _not_back(p) if gone.is_empty() and p["window"] == _window() else []
+			if gone.is_empty() and apart.is_empty():
+				return {"ok": true, "picture": true}
+			return {"ok": true, "picture": false, "why": "this build does not have %s; the rest is drawn" % ", ".join(gone) if not gone.is_empty() else "it is not all back: %s" % ", ".join(apart.slice(0, 8))}
+		why = "drawing it ended in an error (the session's log has it)"
+	# no half picture: what the game itself draws of this state
+	game.view.fx.clear()
+	game.view.enter_area(game.sim.area)
+	game.view._redraw_tree(game.view)
+	return {"ok": true, "picture": false, "why": why}
 
 ## ---- Commands (studio.json `commands`): the game's own handlers, as a tap on its UI calls them --------------------
 ## buy_upgrade / tool / robot / frontier / talent call Main's signal handlers (Main._on_buy …): the sim decides, the

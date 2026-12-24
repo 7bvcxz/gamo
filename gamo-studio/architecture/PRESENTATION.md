@@ -44,8 +44,8 @@ set, and a camera's place, a sprite's frame, a layer's view are set by the game'
 the restored tick 227,078 of 230,400 pixels of Motorio were not the run's (a black screen with a lit disc), 223,378 of Corn's; one tick
 on 42,617 and 33,464 (a camera that eases started again); in Motorio 29,430 for good (its fog is baked now and then). Nothing said so.
 So an adapter that puts the picture back answers `picture: true` from `restore()`, and the runner paints everything again; the
-reference and Motorio do (T-SNAP-PICTURE, T-MOT-PICTURE: no pixel clearly apart but for restarted particles). For one that does not
-(Corn), `snapshot.restore` and `snapshot.load` answer `picture: false` with a warning, and every frame, frame set, contact sheet, video and `capture.ticks` carries the reason:
+reference and Motorio do (T-SNAP-PICTURE, T-MOT-PICTURE: no pixel clearly apart but for restarted particles), and Corn since Step 35
+(corn-picture-35: none in fourteen situations; PILOT_CORN.md §10). For one that does not (Momonium and Popcorn right after the restore), `snapshot.restore` and `snapshot.load` answer `picture: false` with a warning, and every frame, frame set, contact sheet, video and `capture.ticks` carries the reason:
 `restored_not_drawn` until a tick has run (the frame is not the picture of its tick: advance one before looking), then
 `restored_picture` (what eases went on from the restore: not pixel evidence against a session that was never restored).
 

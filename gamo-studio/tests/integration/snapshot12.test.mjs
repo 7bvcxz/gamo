@@ -355,10 +355,12 @@ test('T-SNAP-PICTURE: right after a restore the frame is the straight run\'s, bu
   await stop(a);
 });
 
-test('T-SNAP-PICTURE-TICKS: the ticks drawn from a recording that begins at a checkpoint say that they are not the recorded session\'s pictures, in a game whose adapter does not put the picture back (Corn)', async () => {
-  const P = 'quadrillion-corn'; const W = { mode: 'step', runtime: 'native-rendered', viewport: '640x360', include_dirty: true }; const s = ok(await g.invoke('session.start', { project: P, ...W })).session; await adv(s, 60);
-  ok(await g.invoke('snapshot.save', { session: s, name: 'cornpic', overwrite: true })); ok(await g.invoke('replay.record.start', { session: s, name: 'cornticks', overwrite: true })); await adv(s, 6); ok(await g.invoke('replay.record.stop', { session: s })); await stop(s);
-  const t = await g.invoke('capture.ticks', { project: P, name: 'cornticks', from_tick: 60, to_tick: 62, include_dirty: true }, { ceiling: ['read', 'capture', 'input', 'control', 'fixture'] }); assert.equal(ok(t).frames.length, 3); assert.match((t.warnings ?? []).join(' '), /picture/, JSON.stringify(t.warnings ?? null));
+test('T-SNAP-PICTURE-TICKS: the ticks drawn from a recording that begins at a checkpoint say that they are not the recorded session\'s pictures where the adapter does not put the picture back (Momonium), and say nothing where it does (Corn, Step 35)', async () => {
+  const W = { mode: 'step', runtime: 'native-rendered', viewport: '640x360', include_dirty: true };
+  for (const [P, back] of [['momonium', false], ['quadrillion-corn', true]]) {
+    const s = ok(await g.invoke('session.start', { project: P, ...W })).session; await adv(s, 60); ok(await g.invoke('snapshot.save', { session: s, name: 'pic', overwrite: true })); ok(await g.invoke('replay.record.start', { session: s, name: 'ticks', overwrite: true })); await adv(s, 6); ok(await g.invoke('replay.record.stop', { session: s })); await stop(s);
+    const t = await g.invoke('capture.ticks', { project: P, name: 'ticks', from_tick: 60, to_tick: 62, include_dirty: true }, { ceiling: ['read', 'capture', 'input', 'control', 'fixture'] }); assert.equal(ok(t).frames.length, 3); const said = (t.warnings ?? []).join(' '); if (back) assert.doesNotMatch(said, /picture/, P); else assert.match(said, /picture/, `${P} ${JSON.stringify(t.warnings ?? null)}`);
+  }
 });
 
 test('T-SNAP-WEB: a checkpoint of a Web session is taken, loaded in place (120 ticks exact) and restored natively (another runtime, reported) and continues exactly', async () => {

@@ -71,12 +71,14 @@ calls it. It is pinned to the game state it was verified against (§6).
   size and by the game's own code in another. The time-equivalence lab compares it between equal windows only. What is laid out
   only now and then (a page's controls that stay where they were), and a node property no variable holds, belong in the checkpoint
   too: compare a restored session with the one that went on by a click, not only by a hash.
-- `restore() -> {"ok": true, "picture": bool}` (`picture` optional, Step 29): true says that what is drawn now is what was drawn at the
+- `restore() -> {"ok": true, "picture": bool, "why": text}` (`picture` optional, Step 29; `why` with a false one, Step 35, told as `picture_why`): true says that what is drawn now is what was drawn at the
   checkpoint's tick, and that what eases goes on from where it was. The scene was rebuilt and none of the game's frame code has run, so
   this takes more than the state: node properties that code sets (a sprite's frame, a modulate, a zoom), an eased camera's place, whatever
   is baked now and then. Carry them beside the state (`snapshot()["picture"]`: no hash and no comparison looks at it) or derive them, and
   prove it with pixels: a rendered frame at the restored tick, one tick on and a second on, against the run that went on. The runner
-  queues a redraw of everything after such a restore. Without it Studio says of every frame that it is not the run's (PRESENTATION §1).
+  queues a redraw of everything after such a restore. The picture never costs the state: one that cannot be taken is `{"missing": why}`, which the save tells, and one that
+  cannot be put back is a false `picture` with why. An error ends a GDScript function and returns nothing, so "no complaint" is not success: let the drawing answer a word at its
+  end, and read the picture again before claiming it (Corn's `_put_picture_back`). Without it Studio says of every frame that it is not the run's (PRESENTATION §1).
 - `snapshot()`/`restore()` for a game whose save leaves state out (Corn, Step 28 part 2): the game's own save text plus every
   other script variable of its simulation, exactly; a restore loads the save through the game's own loader in a rebuilt
   scene, then sets the rest (SNAPSHOTS.md §9).

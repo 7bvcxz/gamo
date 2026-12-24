@@ -47,7 +47,7 @@ lossy round trip.
 comparison looks at it. An adapter puts the picture back or does not, and the answer says which (`picture`, PRESENTATION.md §1): the
 reference derives its tick-driven presentation from the tick (coin spins, tweens, shader uniforms, the notice fade; the HUD text is
 kept as it was drawn, review M-1); Motorio carries what its frame code had set (`game.picture`: her sprite, the camera's place and
-zoom, the fog's bake); Corn does neither yet, and says so.
+zoom, the fog's bake); Corn carries the variables of its view, effects, figures and HUD (Step 35, PILOT_CORN.md §10).
 
 ## 3. Taking one
 

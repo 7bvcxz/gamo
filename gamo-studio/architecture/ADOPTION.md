@@ -11,7 +11,7 @@ contains nothing of Studio (§3, column 8).
 
 | Project | State of the game | In Studio | Clock and speed (headless) | Checkpoint |
 |---|---|---|---|---|
-| `quadrillion-corn` 0.1.13 | in development | adopted in Steps 27–28 (its team gate is open, #224) | exact; 20x at its speed | exact; its picture is not put back, and says so |
+| `quadrillion-corn` 0.1.13 | in development | adopted in Steps 27–28 (its team gate is open, #224) | exact; 20x at its speed | exact, with its picture (Step 35) |
 | `motorio` 1.0.46 | in development, the main game | adopted in Step 29 | exact; 20x at its speed | exact, with its picture |
 | `momonium` 0.85.0 | in development, shipped on Pages | **adopted** | exact; 10x at its speed | exact; the picture is not put back, and says so |
 | `momonium/experiments` 0.101.0 (the Fun Lab) | nine small experiments; how they go on is the owner's open decision (`DECISION.md`) | **adopted** (project id `momonium-experiments`) | exact; 20x at its speed | none: the Lab keeps nothing; a run is had again by its inputs |

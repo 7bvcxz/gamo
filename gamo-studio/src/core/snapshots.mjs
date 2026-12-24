@@ -270,8 +270,8 @@ export function sameWindow(a, b) {
 
 /** What a reader of a frame, or of a restore's answer, is told when the picture is not the checkpoint's (PRESENTATION.md §1; `reasons` of the runner's presentation). */
 export function pictureWarnings(reasons = []) {
-  if (reasons.includes('restored_not_drawn')) return ['this frame is not the picture of its tick: a checkpoint was applied, no tick has run since, and the adapter does not put the picture back. The state is the checkpoint\'s; advance one tick before looking'];
-  if (reasons.includes('restored_picture')) return ['a checkpoint was applied in this session and its adapter does not put the picture back: what eases or is baked (a camera, a fade) goes on from the restore, so this frame is not pixel evidence against a session that was never restored'];
+  if (reasons.includes('restored_not_drawn')) return ['this frame is not the picture of its tick: a checkpoint was applied, no tick has run since, and the picture was not put back. The state is the checkpoint\'s; advance one tick before looking'];
+  if (reasons.includes('restored_picture')) return ['a checkpoint was applied in this session and the picture was not put back with it: what eases or is baked (a camera, a fade) goes on from the restore, so this frame is not pixel evidence against a session that was never restored'];
   return [];
 }
 

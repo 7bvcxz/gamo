@@ -131,7 +131,7 @@ The independent review found two more, both older than this step and both every 
 And its re-check one more, with one found while answering it:
 
 - **A restored session's frames were taken for the run's** (PRESENTATION §1). An adapter now says whether it puts the picture back; the
-  reference and Motorio do. Corn's does not yet, so its frames after a restore carry the reason and a warning (`T-SNAP-PICTURE`).
+  reference and Motorio do, and Corn's since Step 35. One that does not has its frames after a restore carry the reason and a warning (`T-SNAP-PICTURE`).
 - **A gate could pass a game's test that would have failed.** A `godot-script` check gave the script a number of frames, and Godot ends a
   script at its frame limit with exit 0. The script now runs until it ends itself, and time bounds it (`T-QA-SCRIPT-END`). The fifteen
   checks this game had all ended by themselves; no verdict changes.

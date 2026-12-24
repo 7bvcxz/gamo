@@ -497,8 +497,8 @@ exactly (`var_to_bytes`), and Main's autosave timer, last saved area, fade and l
 and reservations, `Frontier._rates_cache` and `completed_at_tick` — and everything else a save leaves out. Not carried and
 never compared: the World's chunk cache (rebuilt on demand from the area's seed and the carried cut sets). A restore loads
 the save text through the game's own loader in a rebuilt scene (the runner's rebuild, SNAPSHOTS §6), then sets the rest.
-Refused, with the reason: a HUD panel open (its UI is not checkpointed, and under it the stick gives no command), a pointer
-held on the HUD, a hold, a reload or a reset's flush in progress.
+What is drawn is put back with it since Step 35 (§10). Refused, with the reason: a pointer held on the HUD, a hold, a reload or a
+reset's flush in progress.
 
 A correction to §5.1: a **load** does not leak the previous run's fields. The game loads in a new scene (`Main._ready`, a new
 `Sim`) at start and through `load_save`, so the fields start fresh; a reloaded save differs from the continuous run by what
@@ -993,3 +993,50 @@ command). New, each with a check that fails without its fix (`step28/qa/fix-r3/`
   before the capture began", not the paused tick; the lints read each line in one call form (`callForm`: no space before a
   parenthesis, `.call()`/`.callv([…])` as the call), so `Engine.get_physics_frames ()` and `Performance.get_monitor.callv([0])`
   are found, every project's counts unchanged; REPLAY.md states `done`, the playback comparison and the un-commit.
+
+## 10. The picture after a restore (Step 35, #232)
+
+A restored Corn was the right game under the wrong picture: at the restored tick 223,187 of 230,400 pixels were clearly
+other ones, because the rebuilt scene begins its camera, its effects and its panel anew. The state never depended on it; a
+frame captured there showed a moment that never was.
+
+A checkpoint now carries what the frame code had set, beside the state and compared with nothing (`game.picture`): the
+variables of the view, of its effects, of the player's two figures, of the HUD and its stick, the camera's place, the fade,
+the language and the sound setting (the player's own settings are not written), the order in which the ears lie and the nodes
+are drawn, the plants that sway, and which bands of the field are still to come (after a load, or when she crosses into another piece of the field, the game builds forty a frame) and how a plant
+cut meanwhile still stands in them.
+Wall time is carried as an age. Two things are kept that no variable has: where the count of the basket was last drawn (the
+HUD follows her every frame and is drawn again only when she has moved two pixels), and the height of a golden ear's star,
+which is drawn again at the tick of the checkpoint in both runs. Left out is what is made from the state when it is drawn.
+
+**The picture is never worth the state.** The first version refused the whole checkpoint when a variable of the HUD held a
+node, and answered `picture: true` when its own drawing had broken off in the middle, with 223,169 pixels of another picture
+(the review's M1, M2: GDScript ends a function at an error and returns nothing). Now a picture that cannot be taken is
+written as `missing`, with why, and the save says so; one that cannot be put back leaves the state exact and answers
+`picture: false` with why (`picture_why`), and the game draws the state its own way. A variable that this build has no longer
+is named and the rest is drawn, so a scene saved before a fix can still be looked at after it. And `picture: true` is not a
+hope: the picture is read again after it is drawn and compared, value by value, before the adapter says it.
+
+An open panel is state, not only a picture: a tap means something else under it. `main.modal` says which one is open and on
+which tab, and is compared; a checkpoint may now be taken with a panel open. It is written only when it says something, so
+a checkpoint from before Step 35 is still restored, exactly as it was, and Studio says that its picture is not its tick's.
+
+`tools/acceptance/corn-picture-35.mjs` (native, rendered, 640x360) saves in fourteen situations, lets that run go on, restores
+in a new session, and compares the two at the restored tick, one and two ticks later and five seconds later: the six of the
+issue (an empty field, an ear in the air, robots at work, the shop open, the Frontier with every crew and twelve fleet
+levels, two ticks after a save was loaded) and eight in which everything moves or the review had found a difference (a new
+game, a walk with plants swaying in Korean, a walk with corn in the basket, the fade of a gate, the settings with the sound off,
+a golden ear, ears left in a field she has gone from, plants cut by the cannon while the field is still coming in). It does the same for a restore in place, reads every carried value again, and restores into a window of another size.
+
+What is left, by name:
+- the wall clock. The line "Game loaded" goes five seconds after it came, in the run that goes on and in the restored one, and they reach a tick at other moments of
+  it: up to 1,289 pixels, counted apart. When it goes the HUD is drawn again, and with it the count of the basket. The bob of the key on the HUD and the 450 ms flash
+  of a card are of the same kind;
+- a digit now and then one level of 255 off in a few pixels (4 of 230,400 once: where the font's glyph lies in its texture);
+- the developer's panel (F3) shows wall time: a checkpoint taken with it open says that it has no picture;
+- the sound that was playing.
+
+**A defect of the game, found by this comparison and not changed here.** When she cuts a golden plant two ears fall, a plain and a golden one, and
+`Sim.cut_plant` tells the `drop` of the plain one with the golden one's number (`next_drop_id - 1`, after that was raised for the golden ear). The view knows the number
+already and draws one ear: the plain one lies there unseen until the area is loaded again. It can be picked up and is counted, so nothing is lost but the
+picture. The number noted before it is raised would do (`Sim.gd:189-204`). A restored session draws what the run drew: one ear.
