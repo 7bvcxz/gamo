@@ -150,5 +150,5 @@ test('T-CLI-SWITCH: a switch written out, and a word that belongs to nothing', (
 
 test('T-QA-SAYS: the reason of a failed script is what it wrote', () => {
   const says = whatItSaid;
-  assert.equal(says('Godot Engine v4.7\nok 1 the first\n\u001b[31mFAIL the second: 3 is not 4\u001b[0m\ndone, 1 failed\n'), 'FAIL the second: 3 is not 4 | done, 1 failed'); assert.equal(says('one\ntwo\nthree\n'), 'two | three'); assert.equal(says('all: 0 failed\nbye\n'), 'all: 0 failed | bye'); assert.match(whatItSaid(null), /could not be read/);
+  assert.equal(says('Godot Engine v4.7\nok 1 the first\n\u001b[31mFAIL the second: 3 is not 4\u001b[0m\nok 3 the third\nbye\ngone\n'), 'FAIL the second: 3 is not 4'); assert.equal(says('one\ntwo\nthree\n'), 'two | three'); assert.equal(says('all: 0 failed\nbye\n'), 'all: 0 failed | bye'); assert.match(whatItSaid(null), /could not be read/);
 });
