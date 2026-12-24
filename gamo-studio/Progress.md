@@ -3,6 +3,99 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 32 — the final audit (#228) — 2026-12-25, **open**
+
+- **#228 stays open**: Step 28's team gate (#224) says `fail`. The owner allowed the fifth round of reviews on 2026-12-25; it is run on the pushed commit. Everything else of the audit is done.
+- What was asked and what proves it: `architecture/TRACEABILITY.md`, generated and held by T-TRACE. What was measured on one commit, what was found and what is left:
+  `architecture/FINAL_AUDIT.md`; for the owner, in Korean: `doc/16-final-report.md`.
+- **From nothing to a verified build** in one run from the command line: `tools/acceptance/final-32.mjs`. The editor and MCP have acceptances of their own (`editor-e2e`, `editor-modules-e2e`, `mcp-e2e`).
+- **A command line call takes 0.4 s, not 1.0 s** (it compiles its own schema and no longer loads the browser library).
+- **The audit** (a fresh context, `~/Workspace/gamo-studio-review/step32/`): no critical finding, five high, eight medium, eight low; then two rechecks. The high ones had one shape: the
+  word "verified" covered more than had been looked at (a changed adapter or SDK, a gate of one check, a gate weakened on disk or mended while it ran), and a fixture could name the player's real
+  folder. All closed; the last four answers (two medium, two low) were not looked at again. Registry 0.2.0. Forty-five answers taken out one by one, forty-five noticed.
+- **The last whole run** found six more in Studio, none in a game: a recording's rows showed how a dictionary had ended and not how it was in their tick (Popcorn's matrix, T-VALUES-THEN), four
+  undeclared parts of Popcorn's checkpoint (T-TS-WHOLE), a planted fault of Windup's that moved nothing it was said to move, three tests with a stale premise, and three matrices that asked for what
+  their game cannot do: Popcorn for 4x, the Fun Lab for 20x and Momonium for 10x with every tick recorded, and Momonium for its whole state in a tick in which the money swells. They ask for what fits now; the claims that do not hold stand as limitations.
+  And Corn's own acceptance wanted two checkpoints equal in every leaf, one of which holds, since Step 35, how long ago a notice was put up in wall time.
+- **Verified**: FINAL_AUDIT §2, which says of every run which commit it is of. Unit 416/416; integration 326 of 331 on `08bbd7f0`, the five passed after the mends; from nothing to a verified build
+  14 of 15 (`tools/acceptance/final-32.mjs` asked Popcorn & Glory for speeds that it does not have; asked rightly it passes on `a8218a24`) on `81f7d467`, the last commit with code in it. Not passed whole beside other work, and tried again when the machine is quiet: the matrices of Momonium, Motorio and Bubble Wrap Empire (every cell equal, every planted fault caught, too slow at load 8 to 14).
+- New issue: #233 (Step 36), data, settings and a quality gate by command for the remaining games. Next: #233.
+
+## Step 35 — Corn's picture after a restore (#232) — 2026-12-25
+
+- A restored Corn was the right game under the wrong picture: 223,187 of 230,400 pixels at the restored tick. Its checkpoint now carries what the frame code had set
+  (`game.picture`, compared with nothing), and the restore answers `picture: true`. Not a line of the game was changed.
+- Fourteen situations, each compared with the run that went on at the restored tick, one and two ticks and five seconds later: no pixel clearly another (PILOT_CORN §10, which also names what
+  is left). `picture: true` is said only after what is back was read again and compared; a picture that is lost never costs the state, and is told with why.
+- A checkpoint can be taken with a panel open; which one it is is part of the state now.
+- **Independent review** (a fresh context, `~/Workspace/gamo-studio-review/step35/`): REVIEW (4 major, 8 minor: a broken picture called true, a HUD variable that stopped every checkpoint, a test left failing, the basket's count),
+  RECHECK (all four closed; two new, both a true picture called false: a session older than a hundred seconds, ears in a field she had left). Answered with tests; those two were not looked at again.
+- **A defect of the game, found by the comparison and left to it**: of the two ears of a golden plant one is not drawn until the area is loaded again (PILOT_CORN §10).
+- **Verified**: `corn-picture-35` 65/65 and `corn-pilot-e2e` 43/43 on `08bbd7f0`; on `2cafa97f` Corn's matrix whole (13 cells equal, two planted faults caught, 20x at 19.996x), the 1x
+  comparison with the plain game 19/19, and `corn35` 4/4. The step's own commit is `ae5e6d89`.
+
+## Step 34 — a session that is a phone (#231) — 2026-12-25
+
+- `session.start` takes a `device`: in the browser a phone emulated by Chromium (touch, a phone's screen, scale and user agent), natively an engine that is told
+  before the game starts that it has a touch screen. It is part of what a session, a recording and a checkpoint say they are; one that names none is what it was.
+- Two fingers at once are sent by tick: Motorio is played from its title to the fire with the stick and the buttons alone, stepped and at speed, with one result.
+- The rule that drops a mouse within 750 ms of a touch was met for the first time: it is counted, and the verdict fails, because the wall clock decided it.
+- **Not a phone.** Everything here is emulated. No hand on glass was tried, and the documents say so.
+- **Independent review** (a fresh context, `~/Workspace/gamo-studio-review/step34/`): REVIEW (3 major, 8 minor), the two in the code: the start of a recording made on a phone called itself a desktop's; a scenario's device was dropped
+  without a word. RECHECK: both closed, one new minor finding (a hand blamed for an order that the runner had changed), answered with a test and not looked at again. The third was the Web's proof, below.
+  Eighteen parts taken out one by one, eighteen noticed.
+- **Verified**: `touch-34` 11/11 on `a3f8c9ef` (`step34/touch-34/`, with a picture of the phone): the opening ends in one state on a native touch device and on the emulated phone. Asked for 20x the Web
+  stays exact and runs at 0.2x beside other work: no speed is promised there. Again 11/11 on `08bbd7f0`; `touch34` 7/7 on `2cafa97f`. The step's own commit is `babd7b12`.
+- Seen on the way, the game's own: Motorio's hint for walking shows the arrow keys to a thumb.
+
+## Step 33 — the defects of Motorio found while piloting it (#230) — 2026-12-25
+
+- **Nine defects, each gone from the game** (1.0.47; not deployed, that is the owner's): a load out of the hut left the hut's keys on; a story switch, the
+  shelter's age and the build direction of one run reached the next; a save forgot what she carried and where the generators of chance stood, so a loaded
+  run drew other numbers; thirty-one files opened at every redraw of the settings; a click on the guide moved a slider; one scene without ids, so that
+  no two builds were the same; an idle frame that did its work twice; tests that ended with a sound playing.
+- Every defect a player can meet has a test that fails on the old code. The idle frame's test compares answers, which were right before too, and the
+  sounds are held by every test's own exit: both said, not hidden.
+- Old saves (schemas 11, 12, 13) load to the same run. The schema stays 13: the new fields are read when they are there.
+- **Independent review** (a fresh context, `~/Workspace/gamo-studio-review/step33/REVIEW.md`): all nine gone; one major found beside them (a save written in the hut brought
+  the whole crew back idle) and six minor, answered with tests; the answers were not looked at again by the reviewer.
+- The debug keys that a player of the public page can press are the owner's to decide: decision 33 on the decisions page.
+- **Verified**: the game's own tests 169/169 without a `SCRIPT ERROR` and `motorio-29` 30/30 (`~/Workspace/gamo-studio-artifacts/step33/`), before the steps were joined; no file of the game has changed since
+  (`e6e59ad9`). On `2cafa97f`: the whole first day at 20x (118,780 ticks, median 19.98x), and `motorio29` 4/4.
+
+## Step 31 — a new game from nothing, and back out (#227) — 2026-12-25
+
+- **`game.init`** writes a small game that is whole: rules without a screen, a save that says what it keeps, its own test, an adapter, a route, a matrix and a quality gate; or it writes
+  nothing. `game.scaffold` begins an adapter for a game that exists and says what is open, `game.doctor` names what is missing and what is broken, `game.register` plans the site's
+  five places, `game.remove` takes a throwaway away whole and refuses what others have. The page to begin with: `doc/15-new-game.md`.
+- **Two questions every adapter answers now.** What a game keeps outside its scene (an autoload, a static variable, a resource that changes) is in no checkpoint, so each is answered for by name
+  (`persistence.outside`, T-ADP-OUTSIDE); and two sessions that are given nothing have to be the same game, or a recording cannot be played back. All eight adopted games answer both.
+- **Independent review** (a fresh context, `~/Workspace/gamo-studio-review/step31/`): REVIEW (3 critical, 6 major, 16 minor), RECHECK (R1–R4, r1–r8), RECHECK2 (nothing open as reported; three new, two of them
+  made by the answers: a player's points lost when their variable became a fraction, a game that would not start where the browser refuses to store, a used thing that came back). All answered with tests;
+  the last three were not looked at again. 48 parts taken out one by one, 48 noticed.
+- **Verified**: `new-game-31` 33/33 on `a3f8c9ef` (the joined tree of Steps 31 to 35, `step31/new-game-31/`): from an empty directory by data, by an adapter's code, from the command line and in the
+  editor; exact at 1x, 10x and 20x; recorded, judged, exported twice the same; played in a browser, with a closed tab and with storage refused; taken away without a trace.
+
+## Step 30 — the remaining games, one after another (#226) — 2026-12-24
+
+- **Every folder with a project is on a list made from the repository** (`workspace.inventory`), with its state, what Studio can do with it and what was measured:
+  `architecture/ADOPTION.md`. Six games were adopted: Bubble Wrap Empire, Snowball Relay, Windup, Popcorn & Glory, Momonium and its Fun Lab. Gunslinger, Looproom
+  and Nowhere are dormant prototypes; they are not adopted, with the reason and what was measured of them. **No line of any of these games was changed**, nothing was deployed.
+- **SDK 0.2.2**: `carry.gd` (a checkpoint of a scene that keeps no save, and what of a screen has to be back after one), a tick that ends after the frame's deferred calls
+  (`tick_phase: "deferred"`), a finger that moves, games that keep nothing, a session in the window it names. Adapters written before run unchanged.
+- **What each can do** (ADOPTION §1, §3): all six exact at every speed asked for on their routes. At their speed: four of them 20x, Momonium 10x, Popcorn 2x; the last
+  two pay for their own frame's work, which is theirs to change. Five have checkpoints that are exact; the Lab keeps nothing and says so.
+- **Independent review** (a fresh context, `~/Workspace/gamo-studio-review/step30/REVIEW.md`): "not met yet". One critical (after a Momo's first stroll Momonium's checkpoints
+  were saved without a word and none could be restored), four major, ten minor. All answered; each answer was taken out once and the test named for it seen to fail
+  (34 of 34, `step30/mutations.log`).
+- **A random hand** (`tools/acceptance/random-hand.mjs`), written because of that review, then found six more: a restart asked for once at 20x made every later checkpoint
+  of Popcorn impossible (its two rules of wall time are counted in ticks now); two panels opened by two fingers; a finger pressed again on a panel that had opened under it; a
+  second finger that became the mouse; a button that forgot it was held; a restore that failed after it had been applied and was reported as "refused before anything changed".
+  On this tree: 186 runs played on after a restore were equal, none was not, and six checkpoints were refused with the reason.
+- **Verified** on clean commits (`~/Workspace/gamo-studio-artifacts/`, loads in each `loads.txt`): the six adoptions 89/89 on `2153688d` (`last/`); on `2cafa97f` the speed of each at a low load (2 to 7), `adopt30` 13/13
+  and `review30` 48/48 (`tip4/`). The matrices, with the commit each is of: ADOPTION §3. The step's own commit is `28edcc41`.
+- Next: Step 31 (#227), the new game template.
+
 ## Step 29 — Motorio, the second pilot (#225) — 2026-12-23
 
 - Motorio was chosen because it is not Corn: no integer tick, rules in `Main._process(delta)`, everything painted in `_draw`, a world seeded by

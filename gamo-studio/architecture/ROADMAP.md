@@ -49,16 +49,17 @@ Phases: **A** design · **B** foundation (workspace, registry, gateway, CLI, SDK
 | 27 | [#223](https://github.com/7bvcxz/gamo/issues/223) | Quadrillion Corn Pilot - Baseline, Adapter and Command Coverage | H | 00, 07–26 + Corn blockers | **closed** 2026-12-16 (`ca31407a`, `40fdfb70`, corrections `c69f85e6`; review met after corrections, all applied; e2e 42/42, 1x A/B 11/11; game folder untouched; full migration is Step 28) |
 | 28 | [#224](https://github.com/7bvcxz/gamo/issues/224) | Quadrillion Corn Pilot - Universal Clock, 20x Play and Independent QA | H | 27, 19–22, 26 | open: part 1 (clock audit, seam, Corn 0.1.13) and part 2 (the part-1 review's corrections; the time-equivalence matrix on a natural route, 10x/20x verified on native headless; checkpoints; later progression, save/reload/reset, long sessions, rendered and Web evidence; PILOT_CORN §9) and part 3 (the part-2 review's corrections P1–P11; an earned progression at step/1x/10x/20x and the aggregate endgame to the world's completion at 20x, nothing set; speeds verified per runtime; PILOT_CORN §9.10–9.11) built; the independent QA, through Step 20's team gate (#216 closed 2026-12-16), is next |
 | 29 | [#225](https://github.com/7bvcxz/gamo/issues/225) | Motorio Pilot - Physics, Survival, Automation and Cross-Game Proof | H | 28, 19–26 | **closed** 2026-12-23: the matrix over 17,302 ticks of a natural route equal at every speed, 10x and 20x verified headless, the quality gate 37/37, Corn unchanged; the adapter says where its tick ends (SDK 0.2.1); three review rounds, every finding answered; PILOT_MOTORIO.md. Left over: #230, #231, #232 |
-| 30 | [#226](https://github.com/7bvcxz/gamo/issues/226) | Remaining Games - Inventory-Driven Sequential Adoption | I | 28–29 | open |
-| 31 | [#227](https://github.com/7bvcxz/gamo/issues/227) | New Game Template, SDK Documentation and Adoption Workflow | I | 28–30, 26 | open |
+| 30 | [#226](https://github.com/7bvcxz/gamo/issues/226) | Remaining Games - Inventory-Driven Sequential Adoption | I | 28–29 | open: built, reviewed and pushed 2026-12-25; left are the matrices of two games on a quiet machine (ADOPTION §3). Every folder with a project on a list made from the repository; six games adopted without a line of them changed, exact at every speed (four at 20x, Momonium at 10x, Popcorn at 2x), three dormant prototypes not, with the reason; SDK 0.2.2; four looks of a reviewer; ADOPTION.md |
+| 31 | [#227](https://github.com/7bvcxz/gamo/issues/227) | New Game Template, SDK Documentation and Adoption Workflow | I | 28–30, 26 | **closed** 2026-12-25: `game.init`, `scaffold`, `doctor`, `register`, `remove`; a game made from an empty directory, played, judged, exported and taken away; three looks of a reviewer; `doc/15-new-game.md` |
 | 32 | [#228](https://github.com/7bvcxz/gamo/issues/228) | Final Independent Studio Audit, Performance and Release Readiness | J | 00–31 | open |
-| 33 | [#230](https://github.com/7bvcxz/gamo/issues/230) | Motorio - Defects Found While Piloting | — | 29 | open |
-| 34 | [#231](https://github.com/7bvcxz/gamo/issues/231) | Touch Sessions - Phone Input, Layout and Wall-Clock Rules under Studio | — | 07, 29, 30 | open |
-| 35 | [#232](https://github.com/7bvcxz/gamo/issues/232) | Quadrillion Corn - The Picture After a Restore | — | 28, 29 | open |
+| 33 | [#230](https://github.com/7bvcxz/gamo/issues/230) | Motorio - Defects Found While Piloting | — | 29 | **closed** 2026-12-25: nine defects gone (Motorio 1.0.47, not deployed); the debug keys of the public page are decision 33, the owner's |
+| 34 | [#231](https://github.com/7bvcxz/gamo/issues/231) | Touch Sessions - Phone Input, Layout and Wall-Clock Rules under Studio | — | 07, 29, 30 | **closed** 2026-12-25: a session can be a phone, emulated; no real phone was tried; two looks of a reviewer |
+| 35 | [#232](https://github.com/7bvcxz/gamo/issues/232) | Quadrillion Corn - The Picture After a Restore | — | 28, 29 | **closed** 2026-12-25: a checkpoint brings its picture back; fourteen situations compared in pixels; two looks of a reviewer; PILOT_CORN §10 |
+| 36 | [#233](https://github.com/7bvcxz/gamo/issues/233) | Game Data, Settings and a Quality Gate by Command for the Remaining Games | — | 17, 21, 24, 26, 30, 32 | open: what the final audit found left of the owner's first requirement (M4) |
 
 The numeric order is a valid topological order of the dependency lists above (checked:
 every dependency number is lower than the step that names it), so the default execution
-order is 00 → 32. Issue creation time is not used for ordering.
+order is 00 → 32; 33 to 35 came out of the work on 29 and were done before 32. Issue creation time is not used for ordering.
 
 ## 2. Dependency shape
 

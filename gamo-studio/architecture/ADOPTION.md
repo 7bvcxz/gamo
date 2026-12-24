@@ -106,8 +106,27 @@ time its sea has moved, one after the other.
 
 `tools/acceptance/adopt-30.mjs <game>` on the committed code, and each game's matrix. Evidence: `~/Workspace/gamo-studio-artifacts/step30/`.
 
-@@table@@
+| Game | 1 clock | 2 the engine alone | 3 commands | 4 checkpoints | 5 hold | 6 speed asked for, reached | 7 Web, ticks | 8 build | 9 its tests | the matrix |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Bubble Wrap Empire | yes | 24 points, 7,200 ticks | 9 pairs | 3 moments | has none | 10x runs at 9.998x, 20x runs at 19.997x, max runs at 308.147x | to 3,000 | yes | yes | 11/11 cells equal, 2/2 faults caught |
+| Snowball Relay | yes | 24 points, 7,200 ticks | 10 pairs | 3 moments | has none | 10x runs at 9.998x, 20x runs at 19.997x, max runs at 387.929x | to 3,000 | yes | yes | 11/11 cells equal, 2/2 faults caught |
+| Windup | yes | 36 points, 10,800 ticks | 6 pairs | 3 moments | yes | 10x runs at 9.999x, 20x runs at 19.998x, max runs at 157.453x | to 3,000 | yes | yes | 11/11 cells equal, 2/2 faults caught |
+| Momonium | yes | 36 points, 10,800 ticks | 7 pairs | 3 moments | yes | 5x runs at 5x, 10x runs at 9.999x, max runs at 11.516x | to 3,000 | yes | yes | 11/11 cells equal, 2/2 faults caught |
+| Popcorn & Glory | yes | 30 points, 9,000 ticks | 8 pairs | 3 moments | has none | 2x runs at 1.988x, 4x runs at 3.073x, max runs at 3.288x | to 3,000 | yes | yes | 10/10 cells equal, 2/2 faults caught |
+| Fun Lab | yes | 30 points, 9,000 ticks | 8 pairs | 1 moment | yes | 10x runs at 9.999x, 20x runs at 19.997x, max runs at 45.9x | to 3,000 | yes | yes | 10/10 cells equal, 2/2 faults caught |
 
+Columns 1 to 5 and 7 to 9 are of commit `2153688d` (`last/`), column 6 of `2cafa97f` (`tip4/`), the matrices of `2cafa97f` (Bubble Wrap Empire, Snowball Relay, Windup), `eb0dedd5`
+(Popcorn & Glory, the Fun Lab; `tip5/`) and `81f7d467` (Momonium; `tip6/`). What came between them, for these six: in the runner a recorded tick's values, a letter that lies across
+two reads, and where a captured picture says the world lies in it; Windup's planted fault, what the manifests declare, the matrices, tests. No file of a game.
+
+**The matrices of Bubble Wrap Empire and Momonium have not passed whole yet.** Every cell was equal and both faults were caught, but another session's video rendering shared the machine (load 8 to 14),
+and recorded runs were slower than the matrices claim. They are tried again when it is quiet; a first result is never taken away.
+
+- **The matrix** records every tick, which costs time too, so its speeds are lower than those of column 6. On the first quiet run three matrices failed, and what
+  they ask for was changed, not how they judge: Popcorn & Glory asked for 4x, which its view does not reach (1.6x to 3.8x while recorded; its speeds are 1x, 2x and max); the Fun Lab
+  claimed 20x while every tick is recorded, and its first two experiments go at 16x to 19x then (unrecorded the route runs at 20x: column 6); in both every cell was equal. Momonium was read in one of the twenty ticks
+  in which its money swells, where the adapter refuses with the reason: its matrix stopped before the first cell. Run whole for the first time after that, every cell was equal and both faults were caught, and its
+  claim of 10x with every tick recorded did not hold either (11.5x is all the route has when nothing is recorded). The claims that do not hold stand in the matrices as limitations, with what was measured.
 - **1** The clock: 300 stepped ticks are 300 of the game's own, none hidden; the verdict on the verified source tree is PASS.
 - **2** The route played in the engine's own loop with no runner in it goes through the session's states (24 to 36 points each).
 - **3** Every action command leaves the state its tap or key leaves. For Bubble Wrap Empire and Snowball Relay the comparison leaves out the digest of
@@ -192,7 +211,7 @@ that asks for the new SDK says so (`sdk_range: "^0.2.2"`), and an older Studio r
 - The three routes that were played (`popcorn-glory`, `momonium`, the Lab) are first minutes. Nobody has asked these games about an hour.
 - **Not every number and setting of these games is reached by a command.** `content.*` (read, plan, apply, undo) works for Corn and the reference. Motorio and the six keep
   their numbers in code or in files that no manifest declares, though Momonium's, Popcorn's and Windup's are JSON already. A command for the settings screen exists for Corn and
-  Motorio; the six have a toggle (`sound`, `comfort`) or a general `press`. It is the owner's first requirement (U-01), and the largest thing left (FINAL_AUDIT.md §6).
+  Motorio; the six have a toggle (`sound`, `comfort`) or a general `press`. It is the owner's first requirement (U-01), and the largest thing left ([#233](https://github.com/7bvcxz/gamo/issues/233)).
 - No quality gate (`qa/`) was written for the six. Their own tests run as they are (§3, column 9).
 - The six routes are played in one window, 720 by 1280. Another window is another layout; a checkpoint carries its own (SNAPSHOTS §6).
 - Rendered speed is the host's (software GL here); nothing is promised about it.

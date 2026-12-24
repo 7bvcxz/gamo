@@ -1022,7 +1022,8 @@ variables of the view, of its effects, of the player's two figures, of the HUD a
 the language and the sound setting (the player's own settings are not written), the order in which the ears lie and the nodes
 are drawn, the plants that sway, and which bands of the field are still to come (after a load, or when she crosses into another piece of the field, the game builds forty a frame) and how a plant
 cut meanwhile still stands in them.
-Wall time is carried as an age. Two things are kept that no variable has: where the count of the basket was last drawn (the
+Wall time is carried as an age, so `snapshot.diff` of two runs shows one leaf, `game.picture.ages`, once a notice has been up (`same_state` stays true); corn-speed-28 and corn-earned-28 leave
+that one out by its name. Two things are kept that no variable has: where the count of the basket was last drawn (the
 HUD follows her every frame and is drawn again only when she has moved two pixels), and the height of a golden ear's star,
 which is drawn again at the tick of the checkpoint in both runs. Left out is what is made from the state when it is drawn.
 

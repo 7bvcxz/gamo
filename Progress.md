@@ -668,3 +668,12 @@ GridPack v03에서 도구 아이콘(02_tool_icons) 10종을 Tools 탭에 통합(
   틱이 한가운데서 끝나던 곳이 드러나 어댑터가 틱의 끝을 선언하게 했다. 스텝·1·10·20배가 틱마다 같다. 게임은 **1.0.46**(얼어붙은
   고양이를 훑는 세 반복문이 같은 답을 더 빨리 낸다. 배포하지 않음, 공개 빌드는 1.0.45). 측정과 한계는
   `gamo-studio/architecture/PILOT_MOTORIO.md`, 읽으며 찾은 게임의 결함은 별도 이슈에 있다.
+- 2026-12-25 Step 30(#226): 나머지 게임 여섯(Bubble Wrap Empire, Snowball Relay, Windup, Popcorn & Glory, Momonium, Fun Lab)을 붙였다. 게임 코드는 한 줄도
+  바꾸지 않았다. 여섯 모두 어느 배속에서나 틱마다 같다. 넷은 20배, Momonium은 10배, Popcorn은 2배까지 실제로 낸다. 멈춘 프로토타입 셋(Gunslinger,
+  Looproom, Nowhere)은 이유를 적고 붙이지 않았다. 게임별 상태와 한계는 `gamo-studio/architecture/ADOPTION.md`.
+- 2026-12-25 Step 31(#227): 빈 폴더에서 게임을 만들고(`game.init`), 등록하고, 통째로 되돌리는(`game.remove`) 명령과 안내 `gamo-studio/doc/15-new-game.md`.
+- 2026-12-25 Step 33(#230): Motorio를 붙이며 찾은 결함 아홉을 고쳤다. 게임은 **1.0.47**이고 배포하지 않았다(공개 빌드는 1.0.45). 공개 페이지의 디버그 키를
+  어떻게 할지는 Decision 33에 있다.
+- 2026-12-25 Step 34(#231): 세션이 폰일 수 있다(터치, 폰의 화면). 에뮬레이션이며 실제 폰은 쓰지 않았다.
+- 2026-12-25 Step 35(#232): Corn의 체크포인트를 복원하면 화면도 돌아온다. 게임은 바꾸지 않았다. 비교하다 찾은 게임의 결함 하나(황금 작물의 두 이삭 중 하나가
+  구역을 다시 부르기 전까지 그려지지 않음)는 `gamo-studio/architecture/PILOT_CORN.md` §10에 적었다.

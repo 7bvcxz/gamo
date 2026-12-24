@@ -16,7 +16,7 @@
     "motorio-29.mjs",
     "adopt-30.mjs"
    ],
-   "open": "every operation of Studio is a command; not every number of every game: Corn and the reference have data commands (content.*), the other seven games keep theirs in files or code, and six have no settings command beyond a press or a toggle (ADOPTION.md, issue in the backlog of FINAL_AUDIT.md)"
+   "open": "every operation of Studio is a command; not every number of every game: Corn and the reference have data commands (content.*), the other seven games keep theirs in files or code, and six have no settings command beyond a press or a toggle (ADOPTION.md; #233)"
   },
   {
    "asks": "U-02 commands have discoverable schemas, structured results, artifacts that can be fetched",
