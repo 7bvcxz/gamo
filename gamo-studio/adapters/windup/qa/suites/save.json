@@ -8,7 +8,7 @@
     {
       "id": "checkpoint-roundtrip",
       "type": "save",
-      "title": "Checkpoints while a doll wakes and between two (1,450 and 3,000), gone on with to 5,400",
+      "title": "Checkpoints while a doll wakes and between two (2,070 and 3,000), gone on with to 5,400",
       "requirements": [
         "REQ-CHECKPOINT"
       ],
@@ -26,8 +26,28 @@
       "with": {
         "scenario": "first-dolls",
         "checkpoints": [
-          1450,
+          2070,
           3000
+        ],
+        "moments": [
+          {
+            "at": 2070,
+            "path": "dolls.waking",
+            "op": ">=",
+            "value": 0
+          },
+          {
+            "at": 3000,
+            "path": "dolls.waking",
+            "op": "==",
+            "value": -1
+          },
+          {
+            "at": 3000,
+            "path": "dolls.awake",
+            "op": ">=",
+            "value": 2
+          }
         ],
         "until": 5400
       }

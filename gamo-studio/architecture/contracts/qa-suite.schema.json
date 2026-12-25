@@ -124,6 +124,11 @@
         "scenario": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$", "description": "the legal inputs to play (a fresh-start play scenario of the library)" },
         "checkpoints": { "type": "array", "maxItems": 8, "items": { "type": "integer", "minimum": 1, "description": "in ticks" }, "description": "ticks at which a checkpoint is saved, restored in a fresh session, and both continued to `until`" },
         "until": { "type": "integer", "minimum": 1, "description": "in ticks" },
+        "moments": {
+          "type": "array", "maxItems": 16, "description": "what the state says at a checkpoint: the moment that the check's title names. One that is not there fails the check",
+          "items": { "type": "object", "additionalProperties": false, "required": ["at", "path", "op", "value"],
+            "properties": { "at": { "type": "integer", "minimum": 1, "description": "in ticks: one of the checkpoints" }, "path": { "type": "string", "minLength": 1, "maxLength": 120 }, "op": { "enum": ["==", "!=", ">=", "<=", ">", "<"] }, "value": {} } }
+        },
         "carry": {
           "type": "object", "additionalProperties": false, "required": ["saved_when", "loaded_when", "paths"],
           "description": "the game's own save and load: the paths must hold the same values when the save is written and once it is loaded",

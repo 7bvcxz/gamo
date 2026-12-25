@@ -8,7 +8,7 @@
     {
       "id": "checkpoint-roundtrip",
       "type": "save",
-      "title": "Checkpoints in a chain and after an upgrade (1,570 and 2,920), gone on with to 4,305",
+      "title": "Checkpoints in a chain (1,600) and between two with more upgrades (2,920), gone on with to 4,305",
       "requirements": [
         "REQ-CHECKPOINT"
       ],
@@ -26,8 +26,28 @@
       "with": {
         "scenario": "first-sitting",
         "checkpoints": [
-          1570,
+          1600,
           2920
+        ],
+        "moments": [
+          {
+            "at": 1600,
+            "path": "sheet.scheduled",
+            "op": ">=",
+            "value": 2
+          },
+          {
+            "at": 2920,
+            "path": "sheet.scheduled",
+            "op": "==",
+            "value": 0
+          },
+          {
+            "at": 2920,
+            "path": "upgrades.radius.level",
+            "op": ">=",
+            "value": 2
+          }
         ],
         "until": 4305
       }

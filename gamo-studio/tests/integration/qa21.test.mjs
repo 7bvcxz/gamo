@@ -50,16 +50,30 @@ test('T-QA-DISCOVER: the reference declares ten suites, one per kind, and covers
   dropOwn();
 });
 
-test('T-QA-INPUTS: a gate\'s check plays a scenario\'s inputs as scenario.run does: a key that is held is held, a finger that is drawn is drawn, each where the scenario has it', async () => {
-  const held = [{ tick: 10, gesture: { device: 'key', key: 'Right' }, kind: 'hold', hold_ticks: 60 }]; const drawn = [{ tick: 20, gesture: { device: 'mouse', x: 200, y: 200, to: { x: 260, y: 220 } }, kind: 'drag', hold_ticks: 8 }, ...held];
-  const lib = path.join(home, 'scenarios', REF, 'library'); fs.mkdirSync(lib, { recursive: true }); ownReqs(['REQ-PROBE']);
-  for (const [id, inputs] of [['held-key', held], ['drawn-finger', drawn]]) {
-    fs.writeFileSync(path.join(lib, `${id}.json`), JSON.stringify({ format: 'gamo-scenario', format_version: 1, id, title: 'inputs with a hold, for this test', tags: ['probe'], kind: 'play', start: { fresh: true }, session: { mode: 'step', runtime: 'native-headless' }, preconditions: [], fixtures: [], artifacts: { replay: 'on_failure', checkpoint_on_failure: false, screenshot_on_failure: false }, inputs, end: { max_ticks: 90, wall_deadline_ms: 60000, stall_ms: 15000 }, assertions: [{ at: 'end', path: 'tick', op: '>=', value: 0 }] }));
-    const s = ok(await g.invoke('session.start', { project: REF, runtime: 'native-headless', mode: 'step', include_dirty: true })).session; ok(await g.invoke('input.batch', { session: s, inputs: inputs.map(({ gesture, ...i }) => ({ ...gesture, ...i, tick: String(i.tick) })) })); ok(await g.invoke('time.advance', { session: s, ticks: 90 })); const want = ok(await g.invoke('state.hash', { session: s })).sha256; ok(await g.invoke('session.stop', { session: s }));
-    ownSuite({ format: 'gamo-qa-suite', format_version: 1, id: 'probe', kind: 'save', title: 'a local suite', checks: [{ id: 'held', type: 'save', title: 'a checkpoint in a play with a hold', requirements: ['REQ-PROBE'], always: true, with: { scenario: id, checkpoints: [90], until: 100 } }] });
-    const r = gateOf(await g.invoke('qa.run', { project: REF, checks: ['probe/held'], label: id })); const x = r.results.find((y) => y.key === 'probe/held'); dropOwn();
-    assert.equal(x.status, 'passed', `${id}: ${x.reason}`); assert.equal(x.evidence.checkpoints[0].checkpoint_hash, want, `${id}: the check played something else`);
-  }
+// a scenario and a save check of this test's own
+const probeScenario = (id, inputs) => { const lib = path.join(home, 'scenarios', REF, 'library'); fs.mkdirSync(lib, { recursive: true }); fs.writeFileSync(path.join(lib, `${id}.json`), JSON.stringify({ format: 'gamo-scenario', format_version: 1, id, title: 'inputs of every kind, for this test', tags: ['probe'], kind: 'play', start: { fresh: true }, session: { mode: 'step', runtime: 'native-headless' }, preconditions: [], fixtures: [], artifacts: { replay: 'on_failure', checkpoint_on_failure: false, screenshot_on_failure: false }, inputs, end: { max_ticks: 90, wall_deadline_ms: 60000, stall_ms: 15000 }, assertions: [{ at: 'end', path: 'tick', op: '>=', value: 0 }] })); };
+const probeCheck = async (w) => { ownReqs(['REQ-PROBE']); ownSuite({ format: 'gamo-qa-suite', format_version: 1, id: 'probe', kind: 'save', title: 'a local suite', checks: [{ id: 'held', type: 'save', title: 'a checkpoint in a play with a hold', requirements: ['REQ-PROBE'], always: true, with: w }] }); const r = gateOf(await g.invoke('qa.run', { project: REF, checks: ['probe/held'] })); dropOwn(); return r.results.find((y) => y.key === 'probe/held'); };
+
+test('T-QA-INPUTS: a gate\'s check plays a scenario\'s inputs as they are written: a held key is held, a drawn finger is drawn, an action and a gesture of one tick keep their order; and a check whose inputs are refused leaves no session behind', async () => {
+  probeScenario('every-kind', [{ tick: 10, gesture: { device: 'key', key: 'Right' }, kind: 'hold', hold_ticks: 60 }, { tick: 20, gesture: { device: 'mouse', x: 200, y: 200, to: { x: 260, y: 220 } }, kind: 'drag', hold_ticks: 8 }, { tick: 30, gesture: { device: 'key', key: 'F9' }, kind: 'tap' }, { tick: 30, action: 'dash', kind: 'tap' }, { tick: 40, action: 'move_down', kind: 'hold', hold_ticks: 12 }]);
+  const x = await probeCheck({ scenario: 'every-kind', checkpoints: [1, 90], until: 100 }); assert.equal(x.status, 'passed', x.reason);
+  // the same play sent by hand, one input after the other
+  const s = ok(await g.invoke('session.start', { project: REF, runtime: 'native-headless', mode: 'step', include_dirty: true })).session; const send = async (id, i) => ok(await g.invoke(id, { session: s, ...i }));
+  await send('input.gesture', { device: 'key', key: 'Right', kind: 'hold', hold_ticks: 60, tick: '10' }); await send('input.gesture', { device: 'mouse', x: 200, y: 200, to: { x: 260, y: 220 }, kind: 'drag', hold_ticks: 8, tick: '20' });
+  await send('input.gesture', { device: 'key', key: 'F9', kind: 'tap', tick: '30' }); await send('input.send', { action: 'dash', kind: 'tap', tick: '30' }); await send('input.send', { action: 'move_down', kind: 'hold', hold_ticks: 12, tick: '40' });
+  ok(await g.invoke('time.advance', { session: s, ticks: 1 })); ok(await g.invoke('snapshot.save', { session: s, name: 'by-hand', namespace: 'qa-gate' })); ok(await g.invoke('time.advance', { session: s, ticks: 89 })); const want = ok(await g.invoke('state.hash', { session: s })).sha256; ok(await g.invoke('session.stop', { session: s }));
+  // a checkpoint at tick 1 holds every input that is still to come: in kind, in place and in order
+  const taken = ok(await g.invoke('snapshot.list', { project: REF, namespace: 'qa-gate' })).snapshots.map((y) => y.name).filter((n) => /-held-1$/.test(n)); assert.equal(taken.length, 1, taken.join());
+  const d = ok(await g.invoke('snapshot.diff', { project: REF, namespace: 'qa-gate', a: 'by-hand', b: taken[0] })); assert.deepEqual(d.changes, [], 'what the gate sent is what was written'); assert.equal(x.evidence.checkpoints[1].checkpoint_hash, want, 'and it was played');
+  const live = async () => ok(await g.invoke('session.list', {})).sessions.filter((y) => !['stopped', 'dead', 'failed', 'crashed'].includes(y.state)).length; const before = await live();
+  probeScenario('refused', [{ tick: 5, gesture: { device: 'key', key: 'NoSuchKey' }, kind: 'hold', hold_ticks: 5 }]); const no = await probeCheck({ scenario: 'refused', checkpoints: [30], until: 40 }); assert.notEqual(no.status, 'passed'); assert.match(no.reason, /NoSuchKey/); assert.equal(await live(), before, 'its session is stopped');
+});
+
+test('T-QA-MOMENT: a save check that names a moment is failed where the state has another, in its words; a moment without a checkpoint is a problem of the suite', async () => {
+  probeScenario('stands', [{ tick: 10, gesture: { device: 'key', key: 'Right' }, kind: 'hold', hold_ticks: 60 }]); const at = (path_, op, value) => ({ scenario: 'stands', checkpoints: [90], until: 100, moments: [{ at: 90, path: path_, op, value }] });
+  const yes = await probeCheck(at('level', '==', 1)); assert.equal(yes.status, 'passed', yes.reason); assert.deepEqual(yes.evidence.checkpoints[0].moments, [{ ok: true, path: 'level', op: '==', value: 1, got: 1 }]);
+  const no = await probeCheck(at('level', '==', 7)); assert.equal(no.status, 'failed'); assert.match(no.reason, /checkpoint at 90: not the moment it names: level is 1, not == 7/);
+  ownReqs(['REQ-PROBE']); ownSuite({ format: 'gamo-qa-suite', format_version: 1, id: 'probe', kind: 'save', title: 'a local suite', checks: [{ id: 'held', type: 'save', title: 'a moment at no checkpoint', requirements: ['REQ-PROBE'], always: true, with: { ...at('level', '==', 1), checkpoints: [80] } }] }); const d = ok(await g.invoke('qa.discover', { project: REF })); dropOwn(); assert.ok(d.problems.some((p) => p.code === 'moment_without_checkpoint' && /at 90/.test(p.detail)), JSON.stringify(d.problems));
 });
 
 test('T-QA-SEEDED-BALANCE: a seeded resource-balance bug (level 1 costs more coins than it has) fails the regression and functional gates with its evidence; the repaired data passes the same checks again', async () => {

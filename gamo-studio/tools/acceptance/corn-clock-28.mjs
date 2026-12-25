@@ -335,7 +335,7 @@ function section8() {
     waitAttach(aid, (a0?.attach ?? 0) + 1, null, 30000);
     // walking inside the recording (save QA round 4's D25 probe): the game emits events in both halves of it, so the whole
     // play and the cut at its middle compare events — without them a raised clock's play was equal with nothing compared
-    // (after the lowering load the walk of the other two gives events in one half only; this one gives them in both, and `halves` is the proof)
+    // (after the lowering load she stands in corn and swings: she stays there for the first half and walks on for the second; `halves` is the proof)
     const w0 = at + 200; const walk = k === 'load_save' ? [['move_left', 45, 50]] : [['move_right', 5, 40], ['move_left', 55, 40]];
     cli('input.batch', { session: aid, inputs: walk.map(([action, t, h]) => ({ action, kind: 'hold', tick: String(w0 + t), hold_ticks: h })) });
     cli('time.advance', { session: aid, ticks: 200 });

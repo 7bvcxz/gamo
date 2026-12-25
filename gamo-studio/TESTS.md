@@ -570,7 +570,8 @@ Normative: `architecture/QA_GATES.md`. Acceptance (seeded bugs and the repaired 
 | T-QA-SEEDED | timing per frame (a `_process` that also counts the cooldown down): functional/dash-cooldown and unit/time-rules fail; timing on the wall clock: unit/time-rules fails; the level hand-off dropping hits: save/level-carry fails (hits 1 → 0); the beacon 3 px off its anchor: visual/landmark-observed fails (placement); the dash sound 150 ms late: audio/sfx fails its onset window; each restored passes | a bug class slips past the gate that claims it |
 | T-QA-STATUSES | a local suite with one check of each status: passed, failed, blocked (a write command), unsupported (pixels headless), optional failed, not selected; each gate status's error; report re-hashed and a changed artifact named; a rerun beside the first; a defect from the failure (not from a blocked check), its fix and refused verifications | statuses merged; evidence altered unseen; a rerun overwrites |
 | T-QA-QUARANTINE | revision, expiry and reason enforced; a dry run writes nothing; a quarantined failure reported and not deciding; cleared, it decides | — |
-| T-QA-INPUTS (Step 36) | a gate's check that plays a scenario sends its inputs as `scenario.run` does: a held key is held, a drawn finger is drawn; the checkpoint has the hash of the same play made by hand | every hold sent as a tap (Steps 21 to 35: a save, speed or sound check of a game played by finger or key measured another play); a drag refused, the check blocked |
+| T-QA-INPUTS (Step 36) | a gate's check that plays a scenario sends its inputs as they are written: a held key, a drawn finger, an action and a gesture of one tick in their order, compared with the same inputs sent by hand; a check whose inputs are refused leaves no session behind | every hold sent as a tap (Steps 21 to 35: a save, speed or sound check of a game played by finger or key measured another play); a drag refused, the check blocked; after four refused checks no session to be had |
+| T-QA-MOMENT (Step 36) | a save check that names a moment (`moments`) fails where the state has another; a moment at no checkpoint is a problem of the suite | a title that says what no state had: "a frozen cat in her arms", on the title screen |
 | T-QA-PERF-AUDIO-SCRIPT | rendered frame times, CPU, memory, nodes, draw calls, soak growth; a load over the bound blocks; the mix's sounds all checked; the game's own unit script passes and a missing one fails; a baseline compared on the same host | — |
 
 ## Step 22 — Gameplay QA, autonomous legal play and balance
@@ -1004,4 +1005,4 @@ Each fails on the code the audit saw; each answer was taken out once and its tes
 | integration T-TS-PROBE | a matrix whose probe falls in a tick in which the game cannot be read whole is stopped with that tick and the game's own reason | an answer that says a checkpoint is refused, and not where, after which one looks for the tick by hand |
 
 ## Not yet built
-Nothing of a step. Step 28's independent QA said `pass` in its fifth round (#224).
+Nothing of a step.

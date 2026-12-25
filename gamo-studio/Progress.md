@@ -14,8 +14,12 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
 - **Found on the way**: Popcorn's matrix failed for its own list since the random hand's answers (four things that its checkpoint holds belonged to no dimension); a game's script never had
   more than ten minutes, whatever its check said; a slow clock on a busy host was called "diverged"; a command whose adapter died was "done"; an export was said to hold no test and nobody looked.
 - **Found by the last run itself**, after the reviews: three gates were refused (Momonium, Bubble Wrap Empire, Snowball Relay). A gate's save, speed and sound checks sent every held key and finger of a scenario as a tap since
-  Step 21, and refused a drag; `scenario.run` had been mended in Step 29, this second copy of the same rule had not. Both use one now (`batchInputs`), T-QA-INPUTS fails on the code as it was, and the checks were made again
-  on the mended code. Two acceptance scripts of this step failed by their own premise (a walk that met no corn; a number looked for in the wrong script) and were mended. No reviewer has seen these last changes yet.
+  Step 21, and refused a drag; `scenario.run` had been mended in Step 29, this second copy of the same rule had not. **Four more checks had passed on a play that was not the scenario**: the save checks of Motorio, Windup and
+  Popcorn & Glory, and Motorio's frame times (its first checkpoint stood on the title screen). There is one rule now (`batchInputs`), and all of them pass on the plays as they are written.
+  Two acceptance scripts of this step failed by their own premise (a walk that met no corn in one half; a number looked for in the wrong script) and were mended.
+- **A third review**, of those last changes alone (`step36-r5/LASTFIX.md`): they may be pushed; four minor findings and six trivial. Answered: three save checks named moments that their ticks did not have (two more were doubtful), so a check can say
+  what the state holds there (`moments`) and fails without it, and the ticks stand where the moments are; a check whose inputs are refused stops its session (after four, no check could start); the new test compares every
+  input's kind, place and order with the same inputs sent by hand. Six answers taken out one by one, six noticed. Left as they are: a stored baseline does not name its scenario; a very long list of drags may pass the runner's line limit.
 - **Independent review** (a fresh context, `~/Workspace/gamo-studio-review/step36/REVIEW.md`): one critical (a removal could not be undone), six major (three older tests red, two gates silent about
   what they left out, "every number is read" was not true, Motorio's least size refused, tests not looked for in a pack), seventeen minor. RECHECK: all closed but for five small ones that the answers had brought (two unit tests red
   among them), answered with tests and not looked at again. Forty-five answers taken out one by one, forty-five noticed.

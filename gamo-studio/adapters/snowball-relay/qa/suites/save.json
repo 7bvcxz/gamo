@@ -8,7 +8,7 @@
     {
       "id": "checkpoint-roundtrip",
       "type": "save",
-      "title": "Checkpoints while it rolls and after an upgrade (990 and 2,990), gone on with to 4,305",
+      "title": "Checkpoints while it rolls, before and after the upgrades (900 and 2,990), gone on with to 4,305",
       "requirements": [
         "REQ-CHECKPOINT"
       ],
@@ -26,8 +26,28 @@
       "with": {
         "scenario": "first-sitting",
         "checkpoints": [
-          990,
+          900,
           2990
+        ],
+        "moments": [
+          {
+            "at": 900,
+            "path": "ball.rolling",
+            "op": "==",
+            "value": true
+          },
+          {
+            "at": 2990,
+            "path": "ball.rolling",
+            "op": "==",
+            "value": true
+          },
+          {
+            "at": 2990,
+            "path": "upgrades.power.level",
+            "op": ">=",
+            "value": 2
+          }
         ],
         "until": 4305
       }

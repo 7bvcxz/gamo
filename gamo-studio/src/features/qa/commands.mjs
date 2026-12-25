@@ -26,7 +26,7 @@ import { makeSessionCopy } from '../../workspace/sessioncopy.mjs';
 import { sessionPort, driftSays } from '../../core/sessionargs.mjs';
 import { canonicalJSON } from '../../core/canonical.mjs';
 import { procStats, processTree } from '../../core/timescale.mjs';
-import { scenarioProblems, sessionOf, batchInputs } from '../../core/scenarios.mjs';
+import { scenarioProblems, sessionOf, batchInputs, checkAssertions } from '../../core/scenarios.mjs';
 import { suiteProblems, requirementsProblems, quarantineProblems, quarantineState, coverage, selectChecks, gateOf, statusOfError, perfSummary, perfVerdict, perfCompare,
   hostFingerprint, sameHost, rssNowMb, readWav, audioAnalyze, contentInvariants, defectUpdateProblems, compareReports, judgeCells, forbiddenIn, STATUSES, SUITE_KINDS, SEVERITIES, QUARANTINE_MAX_DAYS, whatItSaid } from '../../core/qa.mjs';
 
@@ -111,7 +111,8 @@ async function playSession(ctx, g, doc, { runtime = 'native-headless', viewport 
   const s = await call(ctx, 'session.start', sessionOf(doc, g.p.id, { runtime, viewport }), { signal });
   // as scenario.run sends them, one after the other with their kind and hold (Step 36: a finger held or drawn was sent here as a tap, after every action)
   const acts = batchInputs(doc.inputs);
-  for (let i = 0; i < acts.length; i += 5000) await call(ctx, 'input.batch', { session: s.session, inputs: acts.slice(i, i + 5000) }, { signal });
+  // nobody has this session's id yet: one whose inputs are refused is stopped here, or four of them and no check starts
+  try { for (let i = 0; i < acts.length; i += 5000) await call(ctx, 'input.batch', { session: s.session, inputs: acts.slice(i, i + 5000) }, { signal }); } catch (e) { await stop(ctx, s.session); throw e; }
   return s;
 }
 const stop = async (ctx, sid) => { if (sid) { try { await ctx.invoke('session.stop', { session: sid }); } catch {} } };
@@ -199,14 +200,16 @@ const EXEC = {
         const name = `qa-${path.basename(runDir)}-${c.id}-${at}`.slice(0, 64).replace(/[^a-z0-9._-]/g, '-');
         const saved = await call(ctx, 'snapshot.save', { session: a.session, name, namespace: 'qa-gate' }, { signal });
         const r = await call(ctx, 'snapshot.restore', { project: g.p.id, name, namespace: 'qa-gate', mode: 'step', include_dirty: true }, { signal }); sids.push(r.session);
-        const row = { at, checkpoint_hash: saved.state_hash, restored_hash: r.state_hash, exact: r.exact, mismatches: r.mismatches ?? [] };
+        // is it the moment that the check names (Step 36: a title said what no state had, and the play was another one)
+        const moments = (w.moments ?? []).filter((m) => m.at === at); const judged = moments.length ? checkAssertions(moments.map(({ path: p, op, value }) => ({ at: 'end', path: p, op, value })), { state: await stateOf(ctx, a.session), events: [], entities: {}, files: {} }) : [];
+        const row = { at, ...(moments.length ? { moments: judged.map((j) => ({ ok: j.ok, path: j.assertion.path, op: j.assertion.op, value: j.assertion.value, got: j.got ?? null })) } : {}), checkpoint_hash: saved.state_hash, restored_hash: r.state_hash, exact: r.exact, mismatches: r.mismatches ?? [] };
         if (w.until && w.until > at) {
           await call(ctx, 'time.advance', { session: a.session, ticks: w.until - at }, { signal }); await call(ctx, 'time.advance', { session: r.session, ticks: w.until - at }, { signal });
           const [ha, hb] = [await call(ctx, 'state.hash', { session: a.session }), await call(ctx, 'state.hash', { session: r.session })];
           row.until = w.until; row.continued_hash = ha.sha256; row.restored_continued_hash = hb.sha256; row.continued_equal = row.continued_hash === row.restored_continued_hash;
           if (!row.continued_equal) { const [sa, sb] = [await stateOf(ctx, a.session), await stateOf(ctx, r.session)]; row.differs = Object.keys({ ...sa, ...sb }).filter((k) => JSON.stringify(sa[k]) !== JSON.stringify(sb[k])).slice(0, 20); }
         }
-        row.ok = row.exact === true && row.continued_equal !== false; results.push(row);
+        row.ok = row.exact === true && row.continued_equal !== false && judged.every((j) => j.ok); results.push(row);
         await stop(ctx, a.session); await stop(ctx, r.session);
       }
       let carry = null;
@@ -228,7 +231,7 @@ const EXEC = {
         await stop(ctx, s2.session);
       }
       const bad = results.filter((r) => !r.ok); const ok = !bad.length && (carry ? carry.ok : true);
-      const why = [...bad.map((r) => `checkpoint at ${r.at}: ${r.exact ? `continued differently (${(r.differs ?? []).join(', ')})` : `restore not exact (${r.mismatches.slice(0, 3).map((m) => m.path ?? JSON.stringify(m)).join(', ')})`}`),
+      const why = [...bad.map((r) => `checkpoint at ${r.at}: ${(r.moments ?? []).some((m) => !m.ok) ? `not the moment it names: ${r.moments.filter((m) => !m.ok).map((m) => `${m.path} is ${JSON.stringify(m.got)}, not ${m.op} ${JSON.stringify(m.value)}`).join(', ')}` : r.exact ? `continued differently (${(r.differs ?? []).join(', ')})` : `restore not exact (${r.mismatches.slice(0, 3).map((m) => m.path ?? JSON.stringify(m)).join(', ')})`}`),
         ...(carry && !carry.ok ? [carry.reached ? `the save did not carry: ${carry.rows.filter((r) => !r.ok).map((r) => `${r.path} ${JSON.stringify(r.saved)} → ${JSON.stringify(r.loaded)}`).join(', ')}` : 'the save or the load never happened within the bound'] : [])];
       return { status: ok ? 'passed' : 'failed', reason: ok ? null : why.join('; '),
         evidence: { scenario: w.scenario, tick: bad[0]?.at ?? carry?.loaded_tick ?? null, checkpoints: results, carry, expected: 'a restored checkpoint is the saved state and continues identically; the game\'s save carries every listed value', actual: why },

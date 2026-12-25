@@ -8,7 +8,7 @@
     {
       "id": "checkpoint-roundtrip",
       "type": "save",
-      "title": "Checkpoints with the kettle on and with customers in the queue (1,800 and 4,500), gone on with to 7,500",
+      "title": "Checkpoints with the kettle on and customers in the queue (380) and with it on late in the shift (4,750), gone on with to 7,500",
       "requirements": [
         "REQ-CHECKPOINT"
       ],
@@ -26,8 +26,28 @@
       "with": {
         "scenario": "factory-shift",
         "checkpoints": [
-          1800,
-          4500
+          380,
+          4750
+        ],
+        "moments": [
+          {
+            "at": 380,
+            "path": "kettle.heating",
+            "op": "==",
+            "value": true
+          },
+          {
+            "at": 380,
+            "path": "shop.queue",
+            "op": ">=",
+            "value": 1
+          },
+          {
+            "at": 4750,
+            "path": "kettle.heating",
+            "op": "==",
+            "value": true
+          }
         ],
         "until": 7500
       }

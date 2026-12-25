@@ -31,6 +31,7 @@ export function suiteProblems(doc, { requirements = null } = {}) {
   const ids = doc.checks.map((c) => c.id); const dup = ids.filter((x, i) => ids.indexOf(x) !== i);
   if (dup.length) out.push({ code: 'duplicate_check', path: '/checks', detail: `check ids are not unique: ${[...new Set(dup)].join(', ')}` });
   if (requirements) doc.checks.forEach((c, i) => c.requirements.forEach((r) => { if (!requirements.has(r)) out.push({ code: 'unknown_requirement', path: `/checks/${i}`, detail: `check ${c.id} cites ${r}, which the requirements file does not list` }); }));
+  doc.checks.forEach((c, i) => (c.type === 'save' ? c.with?.moments ?? [] : []).forEach((m) => { if (!(c.with.checkpoints ?? []).includes(m.at)) out.push({ code: 'moment_without_checkpoint', path: `/checks/${i}/with/moments`, detail: `check ${c.id} says what is there at ${m.at}, where it takes no checkpoint` }); }));
   doc.checks.forEach((c, i) => { if (!c.always && !(c.paths ?? []).length && !(c.kinds ?? []).length && !c.risk) out.push({ code: 'never_selected', path: `/checks/${i}`, detail: `check ${c.id} has no always, paths, kinds or risk: no change would select it` }); });
   return out;
 }

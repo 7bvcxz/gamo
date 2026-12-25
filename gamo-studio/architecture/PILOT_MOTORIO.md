@@ -250,6 +250,9 @@ Eight suites: 29 of the game's own test files and the adapter's conformance (uni
 session (real play), the first day at 20x (regression), the matrix's headless cells (time), a checkpoint gone on with (save), frame times and a
 soak (performance), a standalone export (release). It is a gate, not a release: the release gate still names the three debug keys above.
 
+**Two of the 37 had not played the fresh route** (found in Step 36, #233): the save check and the frame times sent every held key as a tap, so the first checkpoint stood on the title screen. Mended there; both
+pass on the route as it is written, and the save check now proves the two moments it names (she digs at 1,480, a frozen cat is in her arms at 3,300). The other 35 played what they say.
+
 ## 5. Coverage
 
 | Area | Through Studio | Status |
