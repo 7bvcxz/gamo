@@ -1,0 +1,55 @@
+{
+  "format": "gamo-qa-requirements",
+  "format_version": 1,
+  "_why": "What Momonium must do for a release (Step 36, #233). What nothing here covers is listed so that qa.discover shows it: the browser is the game's own suite's (its tests/e2e, by its own tools).",
+  "requirements": [
+    {
+      "id": "REQ-FIRST-PLAY",
+      "risk": "high",
+      "text": "A new player's first minutes by taps: a field sown and harvested, money earned, a Momo hired",
+      "source": "momonium/design/BALANCE.md; scenario first-minutes"
+    },
+    {
+      "id": "REQ-RULES",
+      "risk": "high",
+      "text": "The island's rules: work, money, research, power, prestige, saves",
+      "source": "momonium/tests/unit"
+    },
+    {
+      "id": "REQ-SCREEN",
+      "risk": "medium",
+      "text": "The panels, the hands and the tutorial do what they say",
+      "source": "momonium/tests/integration"
+    },
+    {
+      "id": "REQ-DATA",
+      "risk": "high",
+      "text": "Every table holds what its loader asks of it",
+      "source": "momonium/src/data/game_data.gd"
+    },
+    {
+      "id": "REQ-TIME-EQUIV",
+      "risk": "high",
+      "text": "The same inputs give the same run at every speed asked for",
+      "source": "architecture/ADOPTION.md 3"
+    },
+    {
+      "id": "REQ-CHECKPOINT",
+      "risk": "high",
+      "text": "A checkpoint restores the run exactly and it goes on as it would have",
+      "source": "architecture/ADOPTION.md 3"
+    },
+    {
+      "id": "REQ-EXPORT",
+      "risk": "high",
+      "text": "The Web build holds the game alone (nothing of Studio, no test, no tool) and is as small as it is meant to be",
+      "source": "root AGENTS.md, Deployment"
+    },
+    {
+      "id": "REQ-BROWSER",
+      "risk": "medium",
+      "text": "It plays in a browser, by mouse and by finger, without an error on the page",
+      "source": "momonium/tests/e2e"
+    }
+  ]
+}

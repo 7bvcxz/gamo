@@ -219,6 +219,18 @@ try {
     const own = l.items.filter((e) => l.spaces[e.kind] === 'rules').length; const inside = l.items.filter((e) => l.spaces[e.kind] !== 'rules' && e.summary?.shown !== false).map((e) => ({ id: e.id, at: at(e) })).filter((e) => e.at[0] >= 9 && e.at[1] >= 1 && e.at[0] < f.width_px - 9 && e.at[1] < f.height_px - 1); const drawn = await page.evaluate((es) => { const c = document.getElementById('world-ov'); const g = c.getContext('2d'); return { size: [c.width, c.height], lost: es.filter((e) => ![-1, 0, 1].some((d) => g.getImageData(Math.round(e.at[0]) - 8 + d, Math.round(e.at[1]), 1, 1).data[3] > 0)).map((e) => e.id) }; }, inside);
     check(`world: ${id}'s entities are marked where they are on its own picture, and the count is told`, inside.length >= least && drawn.lost.length === 0 && drawn.size.join() === [f.width_px, f.height_px].join() && /^[0-9]+ entities marked/.test(said) && !said.startsWith('0 ') && (id !== 'quadrillion-corn' || (own > 0 && said.includes(`${own} in the game's own units`))), { said, inside: inside.length, ...drawn });
   }
+  // ---- a game with a thousand numbers (Step 36): found by words, judged by its own loader before anything is written; and numbers that are code, to read
+  await page.selectOption('#project', 'momonium'); await mod('data');
+  check('a large game: as many fields as can be read, and how many there are', await page.$$eval('#mod-body table.fields tbody tr', (r) => r.length) === 150 && /150 shown of (\d{4}) found/.test(await page.textContent('#found-data')), await page.textContent('#found-data'));
+  await page.fill('#find-data', 'momo hire first'); await page.press('#find-data', 'Enter'); await page.waitForFunction(() => document.querySelectorAll('#mod-body table.fields tbody tr').length === 1, null, { timeout: 10000 });
+  const preview = async (family, v) => { const f = `#mod-body table.fields tbody input`; await page.fill(f, v); await page.dispatchEvent(f, 'change'); await page.click(`#plan-${family}`); await page.waitForFunction((x) => /"ok"/.test(document.getElementById(`diff-${x}`).textContent), family, { timeout: 30000 }); return JSON.parse(await page.textContent(`#diff-${family}`)); };
+  const fine = await preview('data', '25.5'); check('a change is put to the game\'s own loader, and a fraction among whole numbers is told', fine.ok && fine.game_check?.ok === true && /GameData/.test(fine.game_check.by) && /whole/.test(fine.warnings?.[0]?.detail ?? ''), fine);
+  await page.screenshot({ path: path.join(out, 'data-momonium.png') }); await page.click('#discard-data');
+  await page.selectOption('#project', 'windup'); await mod('data'); await page.evaluate(() => { const l = [...document.querySelectorAll('#mod-body label')].find((x) => x.textContent === 'balance:/dolls/1/cost'); const i = document.getElementById(l.htmlFor); i.value = '50'; i.dispatchEvent(new Event('change')); document.getElementById('plan-data').click(); });
+  await page.waitForFunction(() => /"ok"/.test(document.getElementById('diff-data').textContent), null, { timeout: 30000 }); check('what the game refuses is refused in its words, and cannot be applied', /costs must rise/.test(await page.textContent('#diff-data')) && await page.isDisabled('#apply-data'), await page.textContent('#diff-data')); await page.click('#discard-data');
+  await page.selectOption('#project', 'motorio'); await mod('code'); await page.waitForFunction(() => /constants of motorio/.test(document.getElementById('code-count').textContent), null, { timeout: 30000 }); await page.fill('#code-find', 'day_seconds'); await page.press('#code-find', 'Enter'); await page.waitForFunction(() => document.querySelectorAll('#code-rows tr').length === 1, null, { timeout: 30000 });
+  check('the numbers of a game that keeps them in code are read, with where they stand, and nothing there can be edited', /DAY_SECONDS/.test(await page.textContent('#code-rows')) && /motorio\/scripts\/Defs\.gd/.test(await page.textContent('#code-count')) && await page.$$eval('#code-rows input', (i) => i.length) === 0, await page.textContent('#code-rows')); await page.screenshot({ path: path.join(out, 'code-motorio.png') });
+  check('and no game\'s data was written', spawnSync('git', ['-C', REPO, 'status', '--porcelain', '--', 'momonium', 'windup', 'motorio'], { encoding: 'utf8' }).stdout.trim() === '');
   await page.selectOption('#project', REF);
   // ---- a project without a data schema: the modules that do not need one still work (review M-2)
   // any game not yet adopted has no adapter and so no data schema (Corn was the example until Step 27 adopted it)
@@ -231,7 +243,7 @@ try {
     await page.selectOption('#project', REF);
   } else check('a game without a data schema (not yet adopted) is in the checkout', false, unadopted);
   // ---- layout: no overlap, nothing clipped, nothing wider than the screen — every module, three widths (review M-6, L-1)
-  for (const vp of [{ width: 1400, height: 900 }, { width: 1280, height: 800 }, { width: 390, height: 844 }]) for (const m of ['abilities', 'economy', 'world', 'ui', 'assets', 'animation', 'audio', 'qa', 'data']) {
+  for (const vp of [{ width: 1400, height: 900 }, { width: 1280, height: 800 }, { width: 390, height: 844 }]) for (const m of ['abilities', 'economy', 'world', 'ui', 'assets', 'animation', 'audio', 'qa', 'data', 'code']) {
     await page.setViewportSize(vp); await mod(m);
     const lay = await page.evaluate(() => {
       const rects = [...document.querySelectorAll('main > section')].map((s) => s.getBoundingClientRect());
@@ -240,7 +252,7 @@ try {
       return { overlap, clipped, page: document.documentElement.scrollWidth, vw: window.innerWidth };
     });
     if (lay.overlap || lay.clipped.length || lay.page > lay.vw + 1) check(`layout of ${m} at ${vp.width}×${vp.height}`, false, lay);
-    if (m === 'data' && vp.width === 390) check('every module at 1400, 1280 and 390: no overlap, no clipped control, no sideways scroll', !checks.some((c) => /^layout of /.test(c.name)));
+    if (m === 'code' && vp.width === 390) check('every module at 1400, 1280 and 390: no overlap, no clipped control, no sideways scroll', !checks.some((c) => /^layout of /.test(c.name)));
   }
   await page.setViewportSize({ width: 1400, height: 900 });
   check('no console error in the editor page', errors.length === 0, errors);

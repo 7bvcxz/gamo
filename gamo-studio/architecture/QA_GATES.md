@@ -47,7 +47,7 @@ A gate with problems does not run (`E_SCHEMA`).
 | `perf` | §6 | every budget holds and nothing regressed against this host's baseline |
 | `audio` | §7 | every audio check holds |
 | `godot-script` | the game's own test script, headless, in an isolated session copy (excluded files kept, private user dirs), until it quits itself; `timeout_s` bounds it (Step 29: it had a frame limit, and Godot ends a script there with exit 0, so a test that failed later passed). A script error ends the function it happens in, so such a script seldom reaches its `quit()`: it has failed, and is ended five seconds after the error | exit 0, no script or engine error, no leak |
-| `export` | the game's Web preset exported from an isolated copy | the export succeeds and the pack holds none of the forbidden paths, under its size and time bounds |
+| `export` | the game's Web preset exported from an isolated copy | the export succeeds and the pack holds none of the forbidden paths (one written `res://…` stands at the game's root), under its size and time bounds |
 | `command` | one **read** command of the registry | every expected result path holds |
 
 A `save` carry is read twice: the tick before the save (found by a first play), and once the load completes. A save
@@ -279,6 +279,19 @@ problem, not a product defect, and is refused. The record carries, from the run:
 | release | `release` | the Web export, with no Studio, test or adapter file, under 8 MB |
 
 There are 14 requirements, all covered.
+
+## 9a. The other games' gates (Step 36)
+
+Every adopted game has a gate. Motorio's is Step 29's. The other seven hold at least: the game's own tests, static conformance, a new player's first
+minutes, the same play at four speeds, a checkpoint that goes on as the play did (not the Fun Lab: it keeps nothing), the data by the game's own loader
+where it has any, and a standalone Web export within its size. A runner of many tests takes its suite by `args`.
+
+Each names what nothing in it covers (`REQ-BROWSER`: the game's own browser tests are its own tools'), and in `_why` every test file of the game that it leaves
+out: one of Corn's 36 (it measures speed) and two of the Lab's unit files (they compare it with the game in the folder above). Corn's does not speak for the
+team gate of #224.
+
+**A speed on a busy host is no verdict.** A cell of a matrix that is equal at every tick and only did not reach the speed asked for is *blocked* and not failed when the
+host carried more than it has cores for, as §6 has it for frames. A cell that differs fails, whatever the load.
 
 ## 10. Not done, stated
 

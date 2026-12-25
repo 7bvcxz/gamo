@@ -786,11 +786,9 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "files",
-        "schema",
         "reload"
       ],
-      "description": "Step 17: the game's canonical data files (paths in the game folder), the schema that annotates every field (relative to the adapter folder), how a change reaches a running game, and the adapter's format migrations.",
+      "description": "Step 17, 36: the game's canonical data files (paths in the game folder) with the schema that annotates their fields (relative to the adapter folder), the game's own code that judges a change, the scripts whose numbers can be read, how a change reaches a running game, and the adapter's format migrations.",
       "properties": {
         "files": {
           "type": "object",
@@ -816,9 +814,96 @@
           ],
           "description": "restart: a running session keeps the values it was built with; a new session (or a committed change) uses the new ones. level: read again at each level load. live: read every tick."
         },
+        "check": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "script",
+            "by"
+          ],
+          "description": "Step 36: the game's own loader, asked about every change on the proposed bytes. script (in the adapter folder) prints STUDIO_CHECK {\"problems\": [...]}; needs are the game's scripts it runs, copied beside the data; by names them in the answers.",
+          "properties": {
+            "script": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_][A-Za-z0-9_./-]*\\.gd$"
+            },
+            "needs": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_][A-Za-z0-9_./-]*\\.gd$"
+              }
+            },
+            "by": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 120
+            }
+          }
+        },
+        "code": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[a-z0-9_-]{1,32}$"
+          },
+          "description": "Step 36: scripts whose constants content.get reads (never written): one by its path, or every script of a folder that has a constant, named by its file.",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "minProperties": 1,
+            "maxProperties": 1,
+            "properties": {
+              "script": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_][A-Za-z0-9_./-]*\\.gd$"
+              },
+              "folder": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_][A-Za-z0-9_/-]*$"
+              }
+            }
+          }
+        },
         "note": {
           "type": "string"
         }
+      },
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "files": true,
+            "schema": true
+          },
+          "required": [
+            "files",
+            "schema"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "code": true
+          },
+          "required": [
+            "code"
+          ]
+        }
+      ],
+      "dependentRequired": {
+        "files": [
+          "schema"
+        ],
+        "schema": [
+          "files"
+        ],
+        "check": [
+          "files"
+        ],
+        "migrations": [
+          "files"
+        ]
       }
     },
     "scenarios": {

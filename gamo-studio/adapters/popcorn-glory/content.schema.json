@@ -1,0 +1,235 @@
+{
+  "format": "gamo-content-schema",
+  "format_version": 1,
+  "note": "What the game's own loader says of its numbers (core/economy.gd), and their units. Everything it does not say is left to the file itself (x-by-data): each field is a number, a text or a flag as it stands there. No range here is Studio's: the loader itself is asked about every change too (content.check).",
+  "files": {
+    "economy": {
+      "x-by-data": true,
+      "type": "object",
+      "properties": {
+        "stub": {
+          "type": "object",
+          "properties": {
+            "max_level": {
+              "type": "integer",
+              "minimum": 1,
+              "x-role": "balance",
+              "x-why": "core/economy.gd: max_level must be at least 1"
+            },
+            "pops": {
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "x-unit": "coins",
+                "x-role": "balance"
+              }
+            },
+            "cost": {
+              "type": "object",
+              "properties": {
+                "base": {
+                  "type": "number",
+                  "minimum": 1,
+                  "x-role": "balance",
+                  "x-unit": "coins",
+                  "x-why": "core/economy.gd: cost needs base >= 1"
+                },
+                "growth": {
+                  "type": "number",
+                  "exclusiveMinimum": 1,
+                  "x-role": "balance",
+                  "x-why": "core/economy.gd: cost needs growth > 1"
+                }
+              }
+            }
+          }
+        },
+        "click": {
+          "type": "object",
+          "properties": {
+            "max_level": {
+              "type": "integer",
+              "minimum": 1,
+              "x-role": "balance",
+              "x-why": "core/economy.gd: max_level must be at least 1"
+            },
+            "pops": {
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "x-unit": "coins",
+                "x-role": "balance"
+              }
+            },
+            "cost": {
+              "type": "object",
+              "properties": {
+                "base": {
+                  "type": "number",
+                  "minimum": 1,
+                  "x-role": "balance",
+                  "x-unit": "coins",
+                  "x-why": "core/economy.gd: cost needs base >= 1"
+                },
+                "growth": {
+                  "type": "number",
+                  "exclusiveMinimum": 1,
+                  "x-role": "balance",
+                  "x-why": "core/economy.gd: cost needs growth > 1"
+                }
+              }
+            }
+          }
+        },
+        "perfect": {
+          "type": "object",
+          "properties": {
+            "max_level": {
+              "type": "integer",
+              "minimum": 1,
+              "x-role": "balance",
+              "x-why": "core/economy.gd: max_level must be at least 1"
+            },
+            "batch": {
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "x-unit": "coins",
+                "x-role": "balance"
+              }
+            },
+            "cost": {
+              "type": "object",
+              "properties": {
+                "base": {
+                  "type": "number",
+                  "minimum": 1,
+                  "x-role": "balance",
+                  "x-unit": "coins",
+                  "x-why": "core/economy.gd: cost needs base >= 1"
+                },
+                "growth": {
+                  "type": "number",
+                  "exclusiveMinimum": 1,
+                  "x-role": "balance",
+                  "x-why": "core/economy.gd: cost needs growth > 1"
+                }
+              }
+            }
+          }
+        },
+        "explosion": {
+          "type": "object",
+          "properties": {
+            "max_level": {
+              "type": "integer",
+              "minimum": 1,
+              "x-role": "balance",
+              "x-why": "core/economy.gd: max_level must be at least 1"
+            },
+            "burst": {
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "x-unit": "coins",
+                "x-role": "balance"
+              }
+            },
+            "cost": {
+              "type": "object",
+              "properties": {
+                "base": {
+                  "type": "number",
+                  "minimum": 1,
+                  "x-role": "balance",
+                  "x-unit": "coins",
+                  "x-why": "core/economy.gd: cost needs base >= 1"
+                },
+                "growth": {
+                  "type": "number",
+                  "exclusiveMinimum": 1,
+                  "x-role": "balance",
+                  "x-why": "core/economy.gd: cost needs growth > 1"
+                }
+              }
+            }
+          }
+        },
+        "factory": {
+          "type": "object",
+          "properties": {
+            "max_level": {
+              "type": "integer",
+              "minimum": 1,
+              "x-role": "balance",
+              "x-why": "core/economy.gd: max_level must be at least 1"
+            },
+            "batch": {
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "x-unit": "coins",
+                "x-role": "balance"
+              }
+            },
+            "costs": {
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "x-unit": "coins",
+                "x-role": "balance"
+              }
+            }
+          }
+        },
+        "stand": {
+          "type": "object",
+          "properties": {
+            "max_level": {
+              "type": "integer",
+              "minimum": 1,
+              "x-role": "balance",
+              "x-why": "core/economy.gd: max_level must be at least 1"
+            },
+            "batch": {
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "x-unit": "coins",
+                "x-role": "balance"
+              }
+            },
+            "costs": {
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "x-unit": "coins",
+                "x-role": "balance"
+              }
+            }
+          }
+        }
+      }
+    },
+    "machines": {
+      "x-by-data": true,
+      "type": "object",
+      "properties": {
+        "machines": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "x-from-data": true,
+            "properties": {
+              "cost": {
+                "type": "number",
+                "x-role": "balance",
+                "x-unit": "coins"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -16,6 +16,10 @@ test('T-RPL-COMPARE: the first tick whose hash differs, its fields, the inputs a
   const c = compareRuns(rec, played);
   assert.deepEqual([c.equal, c.first_divergence.tick, c.first_divergence.fields, c.first_divergence.recorded_inputs.length, c.first_divergence.played_inputs.length], [false, 2, ['p'], 1, 0]);
   assert.deepEqual([c.first_input_difference.index, c.first_event_difference.index, c.compared], [0, 0, 2]);
+  // after a load the game's own clock is another than Studio's: the events of the diverging tick are those that ran at it (Step 28 regression QA round 5)
+  const swing = [{ tick: 1700, at: 1, kind: 'other', data: {} }, { tick: 1701, at: 2, kind: 'swing', data: {} }, { tick: 2, at: 3, kind: 'reset', data: {} }];
+  const l = compareRuns({ ...rec, events: swing }, { ...played, events: swing }).first_divergence;
+  assert.deepEqual([l.recorded_events.map((e) => e.kind), l.played_events.map((e) => e.kind)], [['swing'], ['swing']]);
 });
 
 test('T-RPL-TOLERANCE: a profile accepts a declared path within epsilon and nothing else — not another path of the same field, not a value missing on one side, not without the profile; a shorter play is a divergence (review M1)', () => {

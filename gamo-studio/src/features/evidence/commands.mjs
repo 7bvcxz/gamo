@@ -44,7 +44,7 @@ function header(ctx, port, sid, scenario) {
  * each PNG; every file is hashed again here, made read-only, and listed in a manifest with its metadata and the
  * set's analysis. Returns {frames, artifacts, analysis, presentation, manifest}.
  */
-async function captureSet(ctx, sid, rel, { count, withState = false, scenario = null, kind = 'frame', natural = false, redact = null }) {
+async function captureSet(ctx, sid, rel, { count, withState = false, scenario = null, kind = 'frame', natural = false, redact = null, sinceSeq = null }) {
   const p = sessionPort(ctx); const runDir = p.runDir(sid); const run = path.basename(runDir);
   needPictures(p, sid); const budget = checkBudget(runDir);
   const dir = path.join(runDir, 'artifacts', rel); fs.mkdirSync(dir, { recursive: true });
@@ -108,8 +108,15 @@ async function captureSet(ctx, sid, rel, { count, withState = false, scenario = 
     transport: viaFile ? 'file' : 'line',   // how the runner's frame list came: one wire line, or its file (review L5)
     presentation: r.presentation ?? null, analysis, frames };
   if (withState && frames.some((f) => f.last_event_seq != null)) {
-    // the game's events over the captured ticks, paired with the frames by tick (bounded by the game's ring)
-    const first = Math.min(...frames.filter((f) => f.last_event_seq != null).map((f) => f.last_event_seq));
+    // the game's events over the captured ticks, the first frame's own tick with them (bounded by the game's ring). That tick had run when the set began: its events
+    // are those after `sinceSeq`, where the caller looked before it ran (capture.ticks), else those before the frame's last that carry the game's clock of that frame
+    // (a set of one frame said "events: [], lost: 0" of a tick with two: the review of round 5's answers)
+    const seen = frames.find((f) => f.last_event_seq != null); let first = Math.min(...frames.filter((f) => f.last_event_seq != null).map((f) => f.last_event_seq));
+    if (sinceSeq !== null) first = Math.min(first, sinceSeq);
+    else if (first > 0 && seen.game_clock != null) {
+      const before = (await p.request(sid, 'events.since', { seq: Math.max(0, first - 200), limit: 1000 })).events ?? [];
+      for (const e of before.filter((x) => Number(x.seq) <= first).reverse()) { if (Number(e.tick) !== Number(seen.game_clock)) break; first = Number(e.seq) - 1; }
+    }
     const lastTick = Number(frames.at(-1).tick); const all = []; let seq = Math.max(0, first); let lost = 0; let truncated = false;
     for (let page = 0; page < 20; page++) {
       const ev = await p.request(sid, 'events.since', { seq, limit: 1000 });
@@ -117,8 +124,11 @@ async function captureSet(ctx, sid, rel, { count, withState = false, scenario = 
       // events.since answers the events AFTER its cursor: the next cursor is the last seq received (Step 14 delta N1: +1 skipped one event a page)
       if (!ev.truncated || !got.length) break; seq = Number(got.at(-1).seq); if (page === 19) truncated = true;
     }
-    // the events of the captured ticks only: a later tick's event is not paired with any frame (review L4)
-    manifest.events = { since_seq: Math.max(0, first), until_tick: String(lastTick), events: all.filter((e) => Number(e.tick) <= lastTick), lost, truncated };
+    // the events of the captured ticks only: a later tick's event is not paired with any frame (review L4). Cut at the number of the last
+    // event the last frame saw, never on a clock: an event carries the game's own, which a load or a reset moves (Step 28 QA round 5: a set
+    // taken after a load that raised it had no event and said "lost 0")
+    const lastSeq = Math.max(...frames.filter((f) => f.last_event_seq != null).map((f) => f.last_event_seq));
+    manifest.events = { since_seq: Math.max(0, first), until_tick: String(lastTick), until_seq: lastSeq, events: all.filter((e) => Number(e.seq) <= lastSeq), lost, truncated };
   }
   const mf = path.join(dir, 'manifest.json'); writeJson(mf, manifest);
   artifacts.push(describeArtifact(mf, { runDir, runId: run, kind: 'manifest' }));
@@ -294,17 +304,21 @@ export function register(reg) {
     if (inp.to_tick < inp.from_tick || inp.to_tick - inp.from_tick > 240) throw new StudioError('E_SCHEMA', 'to_tick must be from_tick … from_tick + 240');
     const p = sessionPort(ctx);
     // in the window it was recorded in, where it says one (Step 34: a phone's recording drawn in a desktop's window was another run from its first tick)
-    let own = null; try { own = JSON.parse(fs.readFileSync(path.join(ctx.home ?? studioHome(), 'replays', inp.project, `${inp.name}.replay.json`), 'utf8')).header.display?.viewport ?? null; } catch { /* replay.play says what is wrong with the file */ }
-    const play = await ctx.invoke('replay.play', { project: inp.project, name: inp.name, runtime: 'native-rendered', viewport: inp.viewport ?? (own && own !== '0x0' ? own : '640x360'), until_tick: inp.from_tick, ...(inp.include_dirty ? { include_dirty: true } : {}) });
+    let own = null; let own_start = null; try { const d = JSON.parse(fs.readFileSync(path.join(ctx.home ?? studioHome(), 'replays', inp.project, `${inp.name}.replay.json`), 'utf8')); own = d.header.display?.viewport ?? null; own_start = Number(d.body.start_tick); } catch { /* replay.play says what is wrong with the file */ }
+    // played to the tick before the first one drawn, where there is one: what came with that tick is then known, the events too that the game stamps with the tick before
+    const before = own_start !== null && inp.from_tick > own_start ? inp.from_tick - 1 : inp.from_tick;
+    const play = await ctx.invoke('replay.play', { project: inp.project, name: inp.name, runtime: 'native-rendered', viewport: inp.viewport ?? (own && own !== '0x0' ? own : '640x360'), until_tick: before, ...(inp.include_dirty ? { include_dirty: true } : {}) });
     if (!play.ok) throw new StudioError(play.error.code, `replay.play: ${play.error.message}`, play.error.details);
     const sid = play.result.session; const frames = []; const artifacts = []; const said = new Set(); let matches = true; let compared = 0; let lastManifest = null;
     try {
       const rec = JSON.parse(fs.readFileSync(path.join(ctx.home ?? studioHome(), 'replays', inp.project, `${inp.name}.replay.json`), 'utf8')).body.ticks;
       const byTick = new Map(rec.map((t) => [Number(t.tick), t.hash]));
+      let sinceSeq = before < inp.from_tick ? Number((await p.request(sid, 'events.since', { seq: 0, limit: 1 })).last_seq) : null; if (!Number.isFinite(sinceSeq)) sinceSeq = null;
       for (let t = inp.from_tick; t <= inp.to_tick; t++) {
         // one of Studio's ticks a frame (D18: the game's `tick` is not Studio's after a load_save or reset re-based it)
-        if (t > inp.from_tick) await p.request(sid, 'clock.advance', { ticks: 1 }, { mutation: true, timeoutMs: 60000 });
-        const c = await captureSet(ctx, sid, path.join('frames', `ticks-${inp.name}-${t}-${stamp()}`), { count: 1, withState: true, scenario: `replay ${inp.name} tick ${t}` });
+        if (t > before) await p.request(sid, 'clock.advance', { ticks: 1 }, { mutation: true, timeoutMs: 60000 });
+        const c = await captureSet(ctx, sid, path.join('frames', `ticks-${inp.name}-${t}-${stamp()}`), { count: 1, withState: true, sinceSeq, scenario: `replay ${inp.name} tick ${t}` });
+        sinceSeq = c.frames[0].last_event_seq ?? sinceSeq;
         const f = c.frames[0]; artifacts.push(...c.artifacts); lastManifest = c.manifest.path; for (const w of pictureWarnings(c.presentation?.reasons)) said.add(w);
         const recHash = byTick.get(Number(f.tick)) ?? null; const same = recHash ? String(f.state_hash).startsWith(recHash) : null; if (same === false) matches = false; if (same !== null) compared += 1;
         frames.push({ ...f, recorded_hash: recHash, matches_recording: same });

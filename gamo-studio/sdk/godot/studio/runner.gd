@@ -23,7 +23,7 @@ extends SceneTree
 ## counted and reported, never hidden.
 
 const PROTOCOL := "1.0"
-const SDK_VERSION := "0.2.2"
+const SDK_VERSION := "0.2.3"
 const WATCHDOG_MS := 10000
 const MAX_LINE := 1048576
 
@@ -65,6 +65,7 @@ var _speed_den := 1
 var _speed_max := false
 var _rate := 60
 var _executed := 0                   # scheduler ticks run (= game ticks expected)
+var _ran := 0                        # ticks this session ran itself: a checkpoint put back moves _executed and not this
 var _changed_by_hand := false        # a game command, a test control or a checkpoint has set this session's state: at tick 0 it is not a fresh start any more (Step 29)
 var _exec_since_anchor := 0
 var _anchor_us := 0
@@ -89,7 +90,7 @@ var _paused_at_tick := -1
 var _pause_us := 0                   # when the current Studio pause began (effective speed excludes it)
 var _pending_pause: Array[String] = []   # pause requests answered at the end of the iteration, once the tick boundary is final
 var _committed := false              # the next iteration runs a tick: decided (and its inputs applied) in _predecide
-var _window: Array = []              # [[usec, executed]] samples of the last second (effective_speed_window)
+var _window: Array = []              # [[usec, ticks run here]] samples of the last second (effective_speed_window)
 var _guard_violations := 0           # Engine.time_scale / physics rate changed under Studio (SDK guard, Step 08)
 var _guard_last: Dictionary = {}
 var _guard_base: Dictionary = {}
@@ -407,7 +408,7 @@ func _account_wall() -> void:
 	_run_total_us += dt
 	# the window samples running time, so a pause neither decays it nor counts in it (review M-3)
 	if _window.is_empty() or _run_total_us - int(_window[-1][0]) >= 10000:
-		_window.append([_run_total_us, _executed])
+		_window.append([_run_total_us, _ran])     # not _executed: a checkpoint put back moves that one (-16.6x at 10x: the review of round 5's answers)
 		while _window.size() > 2 and _run_total_us - int(_window[1][0]) >= 1000000:
 			_window.pop_front()
 
@@ -1278,6 +1279,7 @@ func _decide_tick() -> void:
 		_last_clock = pre
 		_clock_before = pre
 		_executed += 1
+		_ran += 1
 		_exec_since_anchor += 1
 		if _step_budget > 0 and (_mode == "step" or _studio_paused):
 			_step_budget -= 1
@@ -1607,7 +1609,7 @@ func _clock_view() -> Dictionary:
 		eff = float(maxi(_exec_since_anchor, 0)) / wall_s / _rate
 	var eff_session := 0.0
 	if _wall_running_us > 0:
-		eff_session = float(_executed) / (float(_wall_running_us) / 1000000.0) / _rate
+		eff_session = float(_ran) / (float(_wall_running_us) / 1000000.0) / _rate
 	var eff_window := 0.0
 	if _window.size() >= 2 and int(_window[-1][0]) - int(_window[0][0]) > 0:
 		eff_window = float(int(_window[-1][1]) - int(_window[0][1])) / (float(int(_window[-1][0]) - int(_window[0][0])) / 1000000.0) / _rate
@@ -1619,7 +1621,7 @@ func _clock_view() -> Dictionary:
 		"paused": _studio_paused, "paused_at_tick": str(_paused_at_tick) if _studio_paused else null,
 		"target_ticks_since_anchor": str(target) if target >= 0 else null, "executed_since_anchor": str(maxi(_exec_since_anchor, 0)),
 		"effective_speed_session": snappedf(eff_session, 0.001), "effective_speed_window": snappedf(eff_window, 0.001),
-		"simulated": {"ticks": str(_executed), "seconds": _game_seconds()},
+		"simulated": {"ticks": str(_executed), "ran_here": str(_ran), "seconds": _game_seconds()},
 		"wall": {"since_attach_ms": str((now - _attach_us) / 1000) if _attach_count > 0 else "0", "running_ms": str(_wall_running_us / 1000),
 			"paused_ms": str(_wall_paused_us / 1000), "held_ms": str(_wall_held_us / 1000), "idle_ms": str(_wall_idle_us / 1000), "unix_ms": str(int(Time.get_unix_time_from_system() * 1000.0))},
 		"guards": {"violations": _guard_violations, "last": _guard_last if not _guard_last.is_empty() else null, "time_scale": Engine.time_scale, "off": _guard_off() if _guard_off() != "" else null},
@@ -1779,9 +1781,15 @@ func _record_tick() -> void:
 	var oldest := int(w.get("oldest", int(_rec["event_seq"]) + 1))
 	if oldest > int(_rec["event_seq"]) + 1:
 		_rec["events_lost"] = int(_rec["events_lost"]) + oldest - int(_rec["event_seq"]) - 1
+	var clock_now: int = _adapter.clock() if not evs.is_empty() else 0
 	for ev in evs:
 		if (_rec["events"] as Array).size() < REC_MAX_EVENTS:
-			(_rec["events"] as Array).append({"seq": int(ev.get("seq", 0)), "tick": ev.get("tick"), "kind": ev.get("kind"), "data": ev.get("data", null)})
+			# `at` is Studio's tick; `tick` is the game's own clock, which a load or a reset inside the recording moves (Step 28 QA round 5).
+			# What happens between two ticks (a command, a finger on the HUD, a sound played late) the game stamps with the one before: said, as `early`
+			var row := {"seq": int(ev.get("seq", 0)), "tick": ev.get("tick"), "at": _executed, "kind": ev.get("kind"), "data": ev.get("data", null)}
+			if int(ev.get("tick", clock_now)) == clock_now - 1:
+				row["early"] = true
+			(_rec["events"] as Array).append(row)
 		else:
 			_rec["events_lost"] = int(_rec["events_lost"]) + 1
 		_rec["event_seq"] = int(ev.get("seq", int(_rec["event_seq"])))
@@ -2955,6 +2963,8 @@ func _request(m: Dictionary) -> void:
 					_err(id, "E_UNSUPPORTED", "checkpoints need Studio's clock (step or engine-fixed-step): under the game's own driver there is no tick boundary to capture or restore at")
 				elif cmd == "snapshot.apply" and (not (_studio_paused or _mode == "step") or not _advance.is_empty() or _step_budget > 0):
 					_err(id, "E_SESSION", "a checkpoint is applied to a paused clock with no advance running (time.pause first)")
+				elif cmd == "snapshot.apply" and not _rec.is_empty() and String(_rec["stopped"]) == "":
+					_err(id, "E_SESSION", "a replay is being recorded, and a recording is one run from its start to its end: stop it before a checkpoint is put back")
 				else:
 					_snap_reqs.append({"id": id, "kind": "take" if cmd == "snapshot.take" else "apply", "data": args.get("snapshot", {}), "args": args})
 		"control.seed":

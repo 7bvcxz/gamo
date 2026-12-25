@@ -10,7 +10,7 @@
 // Step 07 review H-1/H-2/L-3: the first version read only top-level functions of .gd files.
 import fs from 'node:fs';
 import path from 'node:path';
-import { WALL_READ, PROCESS_ALWAYS, callForm } from './timepatterns.mjs';
+import { WALL_READ, PROCESS_ALWAYS, callForm, stripComment } from './timepatterns.mjs';
 import { readProject } from './godotproject.mjs';
 import { excludePredicate } from './sessioncopy.mjs';
 
@@ -73,7 +73,7 @@ export function functions(text) {
   fns.push(cur);
   return fns;
 }
-const code = (l) => l.replace(/#.*$/, '').replace(/"(?:[^"\\]|\\.)*"/g, (s) => s);   // comments out; strings kept (handler names live in them)
+const code = (l) => stripComment(l).replace(/"(?:[^"\\]|\\.)*"/g, (s) => s);   // comments out; strings kept (handler names live in them)
 const last = (n) => n.split('.').at(-1);
 
 const CALLBACKS = new Set(['_process', '_physics_process', '_input', '_unhandled_input', '_unhandled_key_input', '_gui_input', '_notification', '_shortcut_input', '_integrate_forces', '_draw']);
@@ -234,7 +234,7 @@ export function efsLint(dir, { rate = 60, domainOf = null, holdSite = null, cloc
     for (const fn of functions(fs.readFileSync(path.join(dir, f), 'utf8'))) {
       for (const [n, l] of fn.lines) {
         if (/^\s*#/.test(l)) continue;
-        const c = callForm(l.replace(/#.*$/, ''));   // one call form (R3-F1)
+        const c = callForm(stripComment(l));   // one call form (R3-F1); a '#' inside a string is no comment (Step 28 release QA round 5)
         for (const [rule, re] of LINT) {
           if (!re.test(c)) continue;
           const site = `${f}:${fn.name}`; const d = domainOf ? domainOf(site) : null;
@@ -296,7 +296,7 @@ const PHYSICS_SCENE = /\[node [^\]]*type="(RigidBody|CharacterBody|StaticBody|An
 
 /** The statements of a function's body at its own top level: [lineNo, text] of lines indented exactly as its first statement. */
 function topLevel(fn) {
-  const body = fn.lines.slice(1).filter(([, l]) => l.replace(/#.*$/, '').trim() !== '');
+  const body = fn.lines.slice(1).filter(([, l]) => stripComment(l).trim() !== '');
   if (!body.length) return { lines: [], body };
   const ind = (l) => /^(\s*)/.exec(l)[1].replace(/\t/g, '    ').length; const base = ind(body[0][1]);
   return { lines: body.filter(([, l]) => ind(l) === base), body };
@@ -308,9 +308,9 @@ function topLevel(fn) {
  */
 function switchesOffAtTop(fn) {
   const { lines, body } = topLevel(fn);
-  const at = lines.find(([, l]) => /^\s*set_physics_process\(\s*false\s*\)\s*$/.test(l.replace(/#.*$/, '')));
+  const at = lines.find(([, l]) => /^\s*set_physics_process\(\s*false\s*\)\s*$/.test(stripComment(l)));
   if (!at) return false;
-  return !body.some(([n, l]) => n < at[0] && /\b(return|await)\b/.test(l.replace(/#.*$/, '')));
+  return !body.some(([n, l]) => n < at[0] && /\b(return|await)\b/.test(stripComment(l)));
 }
 
 /**
@@ -331,9 +331,9 @@ export function physicsUses(dir, clockSeam = null, clockSwitch = null) {
     const text = fs.readFileSync(path.join(dir, f), 'utf8'); const fns = functions(text);
     const ready = fns.find((fn) => fn.name === '_ready');
     const off = f === seamFile && !!ready && switchesOffAtTop(ready);
-    const offLine = off ? topLevel(ready).lines.find(([, l]) => /^\s*set_physics_process\(\s*false\s*\)\s*$/.test(l.replace(/#.*$/, '')))[0] : -1;
+    const offLine = off ? topLevel(ready).lines.find(([, l]) => /^\s*set_physics_process\(\s*false\s*\)\s*$/.test(stripComment(l)))[0] : -1;
     for (const fn of fns) for (const [n, l] of fn.lines) {
-      const c = callForm(l.replace(/#.*$/, ''));   // the one call form of both lints (release QA round 4: a spaced read passed)
+      const c = callForm(stripComment(l));   // the one call form of both lints (release QA round 4: a spaced read passed)
       if (/\bset_physics_process\b/.test(c)) {
         const inSwitch = f === seamFile && switchFn && fn.name === switchFn;
         const literalOff = /^\s*set_physics_process\(\s*false\s*\)\s*$/.test(c);
@@ -362,7 +362,7 @@ export const ENGINE_API = new Set(['get_children', 'get_child', 'get_child_count
  * by that seam (the seam names an object the adapter may read).
  */
 export function adapterSymbols(adapterFile) {
-  const text = fs.readFileSync(adapterFile, 'utf8').split('\n').map((l) => l.replace(/#.*$/, '')).join('\n');
+  const text = fs.readFileSync(adapterFile, 'utf8').split('\n').map((l) => stripComment(l)).join('\n');
   const names = new Set(['game']);
   for (const m of text.matchAll(/\bvar\s+([A-Za-z_]\w*)\s*(?::\s*[A-Za-z_][\w.]*\s*)?:?=\s*game\s*$/gm)) names.add(m[1]);
   for (const m of text.matchAll(/^\s*([A-Za-z_]\w*)\s*=\s*game\s*$/gm)) if (m[1] !== 'game') names.add(m[1]);

@@ -192,6 +192,13 @@ func command(name: String, args: Dictionary) -> Dictionary:
 			if i < 0:
 				return {"error": "E_SCHEMA", "message": "no upgrade %s" % args.get("upgrade")}
 			return {"done": bool(game._buy(i)), "level": game.sim.lv[i], "pop": game.sim.pop}
+		"settings":
+			var now := {"panel": game.panel_open, "mirror": game.mirror, "numbers": not game.numbers_hidden, "sound": not game.muted}
+			var keys := {"panel": "info", "mirror": "mirror", "numbers": "num", "sound": "mute"}
+			for k: String in keys:
+				if args.has(k) and bool(args[k]) != bool(now[k]):
+					game._press_button(keys[k])
+			return {"done": true, "settings": {"panel": game.panel_open, "mirror": game.mirror, "numbers": not game.numbers_hidden, "sound": not game.muted}}
 		"view":
 			var which := String(args.get("toggle", ""))
 			var key: String = {"panel": "info", "mirror": "mirror", "numbers": "num", "sound": "mute"}.get(which, "")

@@ -958,6 +958,11 @@
     "schema": "content.schema.json",
     "migrations": "content.migrations.mjs",
     "reload": "restart",
+    "code": {
+      "scripts": {
+        "folder": "scripts"
+      }
+    },
     "note": "Step 17: main.gd reads data/content.json and data/strings.json when a scene is built. A running session keeps the values it was built with; content.apply never claims a live update."
   },
   "scenarios": {
@@ -977,6 +982,6 @@
     "note": "Step 21: the reference's quality gate: its requirements, ten suites (unit, functional, real play, visual, time, save, regression, performance, audio, release) and the quarantine"
   },
   "verified_source_tree_sha256": "fb9f88e05118d29cc005c12cb0d2a5081f220fe1b869c43d686f55f7376c77d3",
-  "verified_adapter_sha256": "904103623ec369afd69abb2d426cf7d12ffa3cd0b8f44c1688e4ad64da21b670",
-  "verified_sdk_sha256": "a4b8544c6a13ffa28f249ee64d74a096b84051874103fe13e89908bb9b08198a"
+  "verified_adapter_sha256": "3465b7bb3baf5ba41f545bf07dc2fd01b3358ceaa8e9f246b6092198999d22ae",
+  "verified_sdk_sha256": "c4d674a687d200fd09c79925117bc7558f0df78ec38c827f5473f2f37849ac54"
 }

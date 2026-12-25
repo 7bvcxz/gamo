@@ -74,6 +74,13 @@ export function configDifferences(a, b) {
 
 // a game command is its name and arguments (Step 28 gameplay QA D4)
 const inputKey = (e) => canonicalJSON({ tick: Number(e.tick), kind: e.kind, action: e.action, pressed: e.pressed, keycode: e.keycode, x: e.x, y: e.y, index: e.index, moved: e.moved, value: e.value, frames: e.frames, rule: e.rule, on: e.on, at: e.at, name: e.name, args: e.args });
+/** The Studio tick an event of a recording ran at: `at`, beside the game's own clock, which a load or a reset moves (SDK 0.2.3).
+ *  A recording made before has the game's clock alone. */
+export const eventTick = (e) => Number(e.at ?? e.tick);
+/** The game's stamp moved onto Studio's clock by one offset: what a recording without `at` is cut by (SDK before 0.2.3). Wrong before a jump of the game's clock. */
+export const studioStamp = (e, offset) => Number(e.tick) - offset;
+/** The Studio tick that the game's stamp names, as `events.since` shows it where the two clocks are one: the tick before `at` for what happened between two ticks. */
+export const namedTick = (e) => eventTick(e) - (e.early ? 1 : 0);
 const eventKey = (e) => canonicalJSON({ tick: Number(e.tick), kind: e.kind, data: e.data ?? null });
 
 /**
@@ -109,9 +116,11 @@ export function compareRuns(recorded, played, { tolerance = null } = {}) {
   let eventAt = -1; for (let i = 0; i < Math.max(re.length, pe.length); i++) if (re[i] !== pe[i]) { eventAt = i; break; }
   if (first) {
     // listed by the tick an input was applied at (a held input lands later than it was addressed: review L7)
-    const at = (list, applied) => (list ?? []).filter((e) => Number(applied ? (e.applied_tick ?? e.tick) : e.tick) === first.tick);
-    first.recorded_inputs = at(recorded.inputs, true); first.played_inputs = at(played.inputs, true);
-    first.recorded_events = at(recorded.events); first.played_events = at(played.events);
+    const inputs = (list) => (list ?? []).filter((e) => Number(e.applied_tick ?? e.tick) === first.tick);
+    first.recorded_inputs = inputs(recorded.inputs); first.played_inputs = inputs(played.inputs);
+    // the diverging tick is Studio's, and so is an event's here (regression QA round 5: after a load none was named)
+    const events = (list) => (list ?? []).filter((e) => eventTick(e) === first.tick);
+    first.recorded_events = events(recorded.events); first.played_events = events(played.events);
   }
   const endR = recorded.end_tick ?? recorded.ticks.at(-1)?.tick ?? null; const endP = played.end_tick ?? played.ticks.at(-1)?.tick ?? null;
   const sameEnd = endR === null || endP === null || Number(endR) === Number(endP);
@@ -124,6 +133,9 @@ export function compareRuns(recorded, played, { tolerance = null } = {}) {
     config,
   };
 }
+
+/** Two recordings whose ticks never meet: a comparison would call them equal with nothing compared (the review of round 5's answers). One without any tick says nothing of that. */
+export const noTickInCommon = (a, b) => { if (!a.ticks.length || !b.ticks.length) return false; const t = new Set(a.ticks.map((x) => Number(x.tick))); return !b.ticks.some((x) => t.has(Number(x.tick))); };
 
 export function listReplays(home, project, validHeader = () => null) {
   const dir = path.join(home, 'replays', project);

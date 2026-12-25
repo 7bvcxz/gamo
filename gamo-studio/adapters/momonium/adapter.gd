@@ -277,6 +277,7 @@ func project(select: String) -> Dictionary:
 		"economy": {"money": eco.money, "today": _plain(eco.today)},
 		"population": {"buildings": (sim.system(&"buildings").buildings as Dictionary).size(), "momos": (sim.system(&"momo").momos as Dictionary).size()},
 		"systems": parts,
+		"settings": _preferences(),
 		"queue": carry.digest([sim.scheduler._heap, sim.scheduler._next_seq]),
 		"hands": {"selected": sel.kind, "id": sel.selected_id, "cell": _plain(sel.selected_cell), "building": game.build_strip.open, "scheduling": game.watch_editor.active, "fingers": (game.router._points as Dictionary).size(), "mode": int(game.router.mode)},
 		"view": {"panel": _open_frame(), "panels_under_it": _open_frames().slice(1), "hire": game.hire_menu.visible, "erase_asked": game.reset_dialog.visible, "camera": [game.camera.position.x, game.camera.position.y, game.camera.zoom.x], "tutorial": game.tutorial.step if game.tutorial.running else "", "autosave_left": game._autosave_left},
@@ -678,6 +679,37 @@ func _tip_place(tip: String) -> Rect2:
 
 # ---- commands ------------------------------------------------------------------------------------------------------------------
 
+## The settings panel by name: its own controls are moved, so whatever a player's finger on them does happens here too.
+func _settings(args: Dictionary) -> Dictionary:
+	var v: Object = game.settings_view
+	v.refresh()
+	if args.has("language"):
+		(v.lang_buttons[String(args["language"])] as Button).pressed.emit()
+	for k: String in v.sliders:
+		if args.has(k):
+			(v.sliders[k] as HSlider).value = float(args[k])
+	if args.has("ui_scale"):
+		(v.scale_slider as HSlider).value = float(args["ui_scale"])
+	var flags := {"muted": v.mute_toggle, "mute_unfocused": v.background_toggle, "low_power": v.low_power_toggle, "camera_buttons": v.camera_toggle,
+		"tips": v.tips_toggle, "effects": v.effects_toggle, "reduce_motion": v.motion_toggle, "perf_overlay": v.perf_toggle}
+	for k: String in flags:
+		if args.has(k):
+			(flags[k] as CheckButton).button_pressed = bool(args[k])
+	if args.has("press"):
+		({"replay_tutorial": v.tutorial_button, "replay_tips": v.tips_button, "save_now": v.save_button, "reset": v.reset_button}[String(args["press"])] as Button).pressed.emit()
+	v.refresh()
+	return {"done": true, "settings": _preferences()}
+
+
+## What the panel shows, without what the game notes for itself beside it (the tips already seen, the tutorial done).
+func _preferences() -> Dictionary:
+	var out := {"language": TranslationServer.get_locale()}
+	for k: String in game.settings.values:
+		if not k in ["language", "tips_seen", "tutorial_done"]:
+			out[k] = game.settings.values[k]
+	return out
+
+
 func command(name: String, args: Dictionary) -> Dictionary:
 	match name:
 		"do":
@@ -698,6 +730,8 @@ func command(name: String, args: Dictionary) -> Dictionary:
 				return {"done": false, "why": "no button %s to press on this screen" % which}
 			game._on_hud_action(which)
 			return {"done": true, "panel": _open_frame()[0]}
+		"settings":
+			return _settings(args)
 		"close":
 			if _open_frame()[0] == "":
 				return {"done": false, "why": "no panel is open"}

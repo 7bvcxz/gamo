@@ -133,11 +133,18 @@ export function undeclaredKeys(dims, body) {
 }
 
 /**
+ * Whether a matrix decides a release: it passed, on committed code (a checkout git cannot judge, `dirty: null`, is not that),
+ * with an adapter that conformance saw live on this game (AUDIT H3).
+ */
+export const decidesRelease = (pass, identity) => pass === true && identity.dirty === false && identity.conformance === 'verified';
+
+/**
  * The matrix's verdict (Step 19 review M-5: an unexercised dimension did not fail it): the baseline whole and its route's
  * own checks holding, every declared dimension exercised, every cell passing (equal, and run as its program says), every
- * fault caught, every advertised claim holding. Returns {pass, why}.
+ * fault caught, every advertised claim holding. `identity` says what was tested. Returns {pass, why, release_eligible}; without an
+ * identity no release is decided.
  */
-export function matrixVerdict({ baseOk = true, routeChecks = [], exercisedBy = {}, cells = [], faults = [], release = [], undeclared = [] }) {
+export function matrixVerdict({ baseOk = true, routeChecks = [], exercisedBy = {}, cells = [], faults = [], release = [], undeclared = [], identity = {} }) {
   const why = [];
   for (const k of undeclared) why.push(`whole-state key ${k} belongs to no dimension: declare it, so a difference in it is attributed`);
   if (!baseOk) why.push('the baseline is not whole (a tick dropped or duplicated, or the game\'s tick behind)');
@@ -146,7 +153,7 @@ export function matrixVerdict({ baseOk = true, routeChecks = [], exercisedBy = {
   for (const c of cells) if (!c.pass) why.push(`cell ${c.id}: ${c.error ? c.error.code : !c.equal ? 'not equal' : (c.violations ?? []).map((v) => v.detail).join('; ') || 'failed'}`);
   for (const f of faults) if (!f.caught) why.push(`fault ${f.id} was not caught`);
   for (const r of release.filter((x) => x.advertised && !x.holds)) why.push(`claim "${r.capability}" does not hold`);
-  return { pass: why.length === 0, why };
+  return { pass: why.length === 0, why, release_eligible: decidesRelease(why.length === 0, identity) };
 }
 
 /**

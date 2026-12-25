@@ -1,0 +1,113 @@
+{
+  "format": "gamo-content-schema",
+  "format_version": 1,
+  "note": "What the game's own loader says of its numbers (src/game/balance.gd, problems()), and their units. Everything it does not say is left to the file itself (x-by-data): each field is a number, a text or a flag as it stands there. The dolls' rectangle is the data file's own; every other range is the loader's, which is asked about every change too (content.check).",
+  "files": {
+    "balance": {
+      "x-by-data": true,
+      "type": "object",
+      "properties": {
+        "wind": {
+          "type": "object",
+          "properties": {
+            "energy_per_turn": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "x-role": "balance",
+              "x-why": "src/game/balance.gd: energy_per_turn must be positive"
+            },
+            "hold_delay": {
+              "type": "number",
+              "x-role": "balance",
+              "x-unit": "s"
+            },
+            "max_turns_per_second": {
+              "type": "number",
+              "x-role": "balance",
+              "x-unit": "turns/s"
+            },
+            "hold_turns_per_second": {
+              "type": "number",
+              "x-role": "balance",
+              "x-unit": "turns/s"
+            }
+          }
+        },
+        "dolls": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "x-from-data": true,
+            "properties": {
+              "cost": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "x-role": "balance",
+                "x-why": "src/game/balance.gd: cost must be positive",
+                "x-unit": "energy"
+              },
+              "rate": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "x-role": "balance",
+                "x-why": "src/game/balance.gd: rate must be positive",
+                "x-unit": "energy/s"
+              },
+              "pos": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "number"
+                },
+                "x-role": "area",
+                "x-unit": "px",
+                "x-bounds": [
+                  0,
+                  0,
+                  1280,
+                  720
+                ],
+                "x-why": "data/balance.json itself: positions in the 1280x720 design rectangle; the loader does not look"
+              }
+            }
+          }
+        },
+        "stages": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "x-from-data": true,
+            "properties": {
+              "dolls": {
+                "type": "integer",
+                "minimum": 0,
+                "x-role": "balance"
+              }
+            }
+          }
+        }
+      }
+    },
+    "variants": {
+      "x-by-data": true,
+      "type": "object",
+      "properties": {
+        "c": {
+          "type": "object",
+          "properties": {
+            "first_cost": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "x-role": "balance",
+              "x-why": "src/game/balance.gd: cost must be positive",
+              "x-unit": "energy"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -10,7 +10,7 @@ const placeOf = (e) => { const x = e?.summary?.x ?? e?.x; const y = e?.summary?.
 const token = new URLSearchParams(location.hash.slice(1)).get('token') ?? sessionStorage.getItem('studio-token') ?? '';
 if (token) { sessionStorage.setItem('studio-token', token); history.replaceState(null, '', location.pathname); }
 const H = { 'Content-Type': 'application/json', 'X-Studio-Token': token };
-const state = { session: null, sessions: [], commands: new Map(), health: null, live: null, seq: 0, events: [], failures: 0 };
+const state = { session: null, sessions: [], commands: new Map(), health: null, live: null, seq: 0, events: [], seen: 0, failures: 0 };
 
 function say(msg, bad = false) { const s = $('status'); s.textContent = msg; s.classList.toggle('bad', bad); }
 function hint(err) {
@@ -80,7 +80,7 @@ async function loadSessions() {
   }
   gate(ul);
 }
-function select(sid) { state.session = sid; state.seq = 0; state.events = []; $('session-label').textContent = sid ? `— ${sid}` : ''; loadSessions(); refresh(); frame(); }
+function select(sid) { state.session = sid; state.seq = 0; state.events = []; state.seen = 0; $('session-label').textContent = sid ? `— ${sid}` : ''; loadSessions(); refresh(); frame(); }
 
 // ---- the session: state, frame, clock, events ---------------------------------------------------------------------
 async function refresh(show = false) {
@@ -90,12 +90,11 @@ async function refresh(show = false) {
   const f = $('filter').value.trim().toLowerCase(); const st = env.result.state ?? {};
   const shown = f ? Object.fromEntries(Object.entries(st).filter(([k]) => k.toLowerCase().includes(f))) : st;
   $('state').textContent = JSON.stringify(shown, null, 1);
-  const ev = await run('events.since', { session: state.session, seq: state.seq, limit: 500 }, { quiet: true });
-  if (ev.ok) { state.events.push(...(ev.result.events ?? [])); if (ev.result.next_seq !== undefined) state.seq = ev.result.next_seq; drawEvents(Number(env.result.tick)); }
+  if (await lookAtEvents(run, state, env.result.tick) !== null) drawEvents(Number(env.result.tick));
 }
 function drawEvents(tick) {
   const c = $('events-bar'); const g = c.getContext('2d'); g.clearRect(0, 0, c.width, c.height); const end = Math.max(60, tick);
-  g.fillStyle = '#6cb6ff'; for (const e of state.events) { const x = (Number(e.tick) / end) * (c.width - 2); g.fillRect(x, 3, 2, 12); }
+  g.fillStyle = '#6cb6ff'; for (const e of state.events) { const x = (e.at / end) * (c.width - 2); g.fillRect(x, 3, 2, 12); }
   g.fillStyle = '#56d364'; g.fillRect(c.width - 2, 0, 2, c.height);
 }
 async function frame(show = false) {
@@ -117,7 +116,7 @@ $('refresh').onclick = async () => { if (!state.session) { say('select a session
 $('filter').oninput = () => refresh();
 $('entities').onclick = need(async () => { const env = await run('entity.list', { ...S(), limit: 200 }); if (env.ok) $('entity-list').innerHTML = (env.result.items ?? []).map((i) => `<li><span>${escHtml(i.id)}</span><span class="dim">${escHtml(i.kind)} ${escHtml(placeOf(i)?.join(',') ?? '')}</span></li>`).join(''); });
 // live: capture.frame and state.get once a second, one after the other (never overlapping), each logged like any call;
-// it stops by itself after five minutes (300 frames in the run, about 900 log lines) — a long watch is a capture.video
+// it stops by itself after five minutes (300 frames in the run, about 1,200 log lines) — a long watch is a capture.video
 const LIVE_MS = 1000; const LIVE_LIMIT_MS = 5 * 60 * 1000;
 async function liveLoop(token) {
   const t0 = Date.now();

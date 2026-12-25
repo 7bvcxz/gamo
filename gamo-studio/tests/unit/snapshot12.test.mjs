@@ -224,3 +224,9 @@ test('T-SNAP-DEADLINE-EDGE (delta-3 NEW-10): a checkpoint transaction that start
   // the guard: a transaction under a command's signal without its commit point is refused (fail closed)
   await assert.rejects(gw.exclusive(sid, async () => assert.fail('ran without a commit point'), { signal: new AbortController().signal }), (e) => e.code === 'E_INTERNAL' && /ctx.critical/.test(e.message));
 });
+
+test('T-SNAP-DOWN-OLD: a checkpoint from before Studio said what is held down is compared in what it does say (Step 28 QA round 5, D33)', () => {
+  const after = { ...body, runner: { ...body.runner, down: [] } }; assert.deepEqual(bodyDifferences(body, after), []); assert.deepEqual(bodyDifferences(body, { ...after, runner: { ...after.runner, down: ['touch:0'] } }), []);
+  assert.deepEqual(bodyDifferences(after, { ...after, runner: { ...after.runner, down: ['touch:0'] } }), ['runner.down'], 'one that says it is compared');
+  assert.deepEqual(bodyDifferences(body, { ...after, runner: { ...after.runner, pressed: ['a'] } }), ['runner.pressed'], 'and the rest of an old one is, too');
+});

@@ -162,7 +162,8 @@ and templates, a Studio adapter, public or not, **how it is deployed** (`deploy-
 ### 2.1 `release.plan {project, bump?, owner_request?}`
 
 The version policy and what a release would take: the gates, the rollback, the deploy steps (in the order above) and
-whether the project declares a QA gate. The policy is the root rules': patch `+0.0.1`; `minor`/`major` only with
+whether the project declares a QA gate. The policy is the root rules': the patch goes up by `0.0.1` with each push, and not every push is deployed, so the version of a patch
+release is any later patch of the deployed one: `next` is the source's own version where that is one already, else the deployed one `+0.0.1`; `minor`/`major` only with
 `owner_request` — where the owner asked (an issue or comment URL, a Decision id), recorded in the plan — else
 `E_SCHEMA` (`owner_asked: true` alone is not a record). Versions are `MAJOR.MINOR[.PATCH]`; a suffix (`0.1.12-rc`) or no
 version is not guessed at: `releasable: false` with the reason.
@@ -188,7 +189,8 @@ verdict — passed, or the failing gates — is journalled (`release_verify`), a
   byte for byte that tree's file (`pack_files_as_in_that_tree`). The second half ties the recorded tree hash to the pack:
   a dirty build whose manifest is rewritten clean still carries its changed data (re-review R3);
 - **version:** for a public game, the build's version is the deployed one (read from the pack `docs/<game>/version.json`
-  names) bumped by `bump` (patch by default; minor and major with `owner_request`). Not public: a valid version;
+  names) bumped by `bump` (patch by default, any later patch of it; minor and major, by one, with `owner_request`). A source that stands above what the bump gives (a minor above, for a patch; two
+  minors above, for a minor) is `releasable: false` in the plan: nobody is told to lower a version. Not public: a valid version;
 - **rollback:** the journal's last rehearsal of the build, opened and hash-checked, passed; for a public game it saved
   `docs/<game>/` as it is now (a rehearsal older than the last deploy does not count).
 

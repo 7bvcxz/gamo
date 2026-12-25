@@ -109,9 +109,10 @@ export function register(reg) {
   }, async (inp, ctx) => {
     const port = sessionPort(ctx); const info = port.build(inp.session);
     const r = load(snapshotPath(homeOf(ctx), info.project, inp.namespace ?? 'qa', inp.name));
-    carryTaint(port, inp.session, r.doc, ctx);
+    carryTaint(port, null, r.doc, ctx);   // may it be applied at all
     const c = compatibility(r.doc, info, { allowBuildMismatch: !!inp.allow_build_mismatch });
     const res = await applyTransactional(port, inp.session, r.doc, c.exact, { signal: ctx.signal, critical: ctx.critical });
+    carryTaint(port, inp.session, r.doc, ctx);   // it is in the session now; one that was refused leaves no mark (a clean recording was called a fixture's)
     return withMeta({ tick: res.tick, game_clock: res.game_clock, state_hash: res.state_hash, exact: c.exact && res.state_hash === r.doc.header.state_hash, mismatches: c.mismatches, runtime_changed: c.runtime_changed, window_changed: res.window_changed ?? null, recovered_from: r.recovered_from, migrated_from: r.migrated_from,
       files: r.doc.body.files ? Object.keys(r.doc.body.files) : null, timeline: res.timeline ?? null, picture: res.picture ?? null, picture_why: res.picture_why || null, presentation: res.presentation },
       sessionMeta(ctx, inp.session, { tick: res.tick, warnings: [...recoveryWarning(r), ...sdkWarning(c), ...bareWarning(res)] }));

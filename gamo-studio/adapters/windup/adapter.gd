@@ -224,6 +224,17 @@ func command(name: String, args: Dictionary) -> Dictionary:
 		"restart":
 			game.hud.press_restart()
 			return {"done": true, "armed": game.hud.armed > 0.0, "session": game.session}
+		"settings":
+			# by name and value; the buttons step from one to the next, so they are pressed until it is there
+			var steps := ["full", "half", "off"]
+			if args.has("volume"):
+				for _i in steps.size():
+					if steps[game.settings.volume_step] == String(args["volume"]):
+						break
+					game.hud.volume_pressed.emit()
+			if args.has("reduced_motion") and bool(args["reduced_motion"]) != game.settings.reduced_motion:
+				game.hud.motion_pressed.emit()
+			return {"done": true, "settings": {"volume": steps[game.settings.volume_step], "reduced_motion": game.settings.reduced_motion}}
 		"comfort":
 			if String(args.get("setting", "")) == "volume":
 				game.hud.volume_pressed.emit()

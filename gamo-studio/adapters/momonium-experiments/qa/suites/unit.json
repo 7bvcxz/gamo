@@ -1,0 +1,345 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "unit",
+  "kind": "unit",
+  "title": "Unit: the game's own tests, headless in an isolated copy, and the adapter against the code",
+  "checks": [
+    {
+      "id": "conformance",
+      "type": "command",
+      "title": "Static conformance: every function classified, no rule on the wall clock, eligible for engine-fixed-step (adapter.conformance)",
+      "requirements": [
+        "REQ-TIME-EQUIV"
+      ],
+      "paths": [
+        "**/*.gd",
+        "*.tscn",
+        "project.godot"
+      ],
+      "kinds": [
+        "code",
+        "clock"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "command": "adapter.conformance",
+        "input": {
+          "project": "momonium-experiments"
+        },
+        "expect": {
+          "ok": true
+        }
+      }
+    },
+    {
+      "id": "levels",
+      "type": "godot-script",
+      "title": "The levels and the numbers of every experiment (tests/unit, *_levels)",
+      "requirements": [
+        "REQ-RULES"
+      ],
+      "paths": [
+        "**/*.gd",
+        "*.tscn",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "high",
+      "timeout_s": 900,
+      "with": {
+        "script": "res://tests/framework/runner.gd",
+        "args": [
+          "--suite",
+          "unit",
+          "--filter",
+          "_levels"
+        ]
+      }
+    },
+    {
+      "id": "baselines",
+      "type": "godot-script",
+      "title": "The frozen versions have not moved",
+      "requirements": [
+        "REQ-RULES"
+      ],
+      "paths": [
+        "**/*.gd",
+        "*.tscn",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/framework/runner.gd",
+        "args": [
+          "--suite",
+          "unit",
+          "--filter",
+          "test_baselines"
+        ]
+      }
+    },
+    {
+      "id": "decision",
+      "type": "godot-script",
+      "title": "The memo says what the runs said",
+      "requirements": [
+        "REQ-RULES"
+      ],
+      "paths": [
+        "**/*.gd",
+        "*.tscn",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/framework/runner.gd",
+        "args": [
+          "--suite",
+          "unit",
+          "--filter",
+          "test_decision"
+        ]
+      }
+    },
+    {
+      "id": "font",
+      "type": "godot-script",
+      "title": "Every letter shown is in the font",
+      "requirements": [
+        "REQ-RULES"
+      ],
+      "paths": [
+        "**/*.gd",
+        "*.tscn",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/framework/runner.gd",
+        "args": [
+          "--suite",
+          "unit",
+          "--filter",
+          "test_font"
+        ]
+      }
+    },
+    {
+      "id": "registry",
+      "type": "godot-script",
+      "title": "The register of experiments",
+      "requirements": [
+        "REQ-RULES"
+      ],
+      "paths": [
+        "**/*.gd",
+        "*.tscn",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/framework/runner.gd",
+        "args": [
+          "--suite",
+          "unit",
+          "--filter",
+          "test_registry"
+        ]
+      }
+    },
+    {
+      "id": "rock-plus-feel",
+      "type": "godot-script",
+      "title": "The second rock's blow: its sound, its shake, its time",
+      "requirements": [
+        "REQ-RULES"
+      ],
+      "paths": [
+        "**/*.gd",
+        "*.tscn",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/framework/runner.gd",
+        "args": [
+          "--suite",
+          "unit",
+          "--filter",
+          "test_rock_plus_feel"
+        ]
+      }
+    },
+    {
+      "id": "route",
+      "type": "godot-script",
+      "title": "The address of every experiment",
+      "requirements": [
+        "REQ-RULES"
+      ],
+      "paths": [
+        "**/*.gd",
+        "*.tscn",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/framework/runner.gd",
+        "args": [
+          "--suite",
+          "unit",
+          "--filter",
+          "test_route"
+        ]
+      }
+    },
+    {
+      "id": "session",
+      "type": "godot-script",
+      "title": "A session begins, ends and is told whole",
+      "requirements": [
+        "REQ-RULES"
+      ],
+      "paths": [
+        "**/*.gd",
+        "*.tscn",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/framework/runner.gd",
+        "args": [
+          "--suite",
+          "unit",
+          "--filter",
+          "test_session"
+        ]
+      }
+    },
+    {
+      "id": "tycoon-line",
+      "type": "godot-script",
+      "title": "The line of the factory",
+      "requirements": [
+        "REQ-RULES"
+      ],
+      "paths": [
+        "**/*.gd",
+        "*.tscn",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/framework/runner.gd",
+        "args": [
+          "--suite",
+          "unit",
+          "--filter",
+          "test_tycoon_line"
+        ]
+      }
+    },
+    {
+      "id": "screen",
+      "type": "godot-script",
+      "title": "The launcher, the host and every experiment (tests/integration)",
+      "requirements": [
+        "REQ-SCREEN"
+      ],
+      "paths": [
+        "**/*.gd",
+        "*.tscn",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 2400,
+      "with": {
+        "script": "res://tests/framework/runner.gd",
+        "args": [
+          "--suite",
+          "integration"
+        ]
+      }
+    }
+  ]
+}

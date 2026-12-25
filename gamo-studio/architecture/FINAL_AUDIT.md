@@ -12,7 +12,7 @@ it holds today is said by the runs of §2.
 ## 2. Measured, and on which commit
 
 Host: AMD Ryzen 7 H 255 (16 threads), 57 GB, Linux 6.8, Godot 4.7 stable, Node 24, Chromium of Playwright 1.64, software GL. **No physical phone and no person was
-part of any run.** Evidence: `~/Workspace/gamo-studio-artifacts/step32/`.
+part of any run.** Evidence, under `~/Workspace/gamo-studio-artifacts/`: `tip4/` (the runs on `2cafa97f`), `tip5/` (`eb0dedd5`), `tip6/` (`81f7d467`), `tip2/` (`08bbd7f0`), `last/` (`2153688d`), and `step32/` (the mutations, the editor's modules).
 
 Not everything ran on one commit: each whole run found something in Studio's tests or suites (§5), and only what the mend touched ran again. `81f7d467` is the last commit with code in it.
 What a run is of is in its `loads.txt`, with the load of the machine, which another session's video rendering shared for most of the time.
@@ -91,7 +91,8 @@ its own now, and takes 0.4 s (**T-CLI-LIGHT**). An agent that asks many question
 | State | read, hashed, compared, streamed; checkpoints of seven games, five of them with their own save too | the Fun Lab (it keeps nothing); Momonium's and Popcorn's picture right after a restore, which is said not to be the run's |
 | Input | actions, keys, mouse, fingers, drags; recorded and played back tick for tick | a gamepad; a hand on glass |
 | Evidence | frames, consecutive frames, video, sound, contact sheets, each with its hash | a judgement of beauty or of fun: that stays a person's |
-| Quality gate | the reference, Motorio, and any game made from the template | the other games have no gate of their own yet; their own tests run as they are |
+| Data and settings | the data files of Popcorn & Glory, Windup, Momonium, Corn and the reference, read, changed and undone by a command; every item of the settings screen of every game that has one | a number that stands in a game's code is read and not changed (`ADOPTION.md` §6 says what each game would need) |
+| Quality gate | all eight games, the reference, and any game made from the template (Step 36) | each gate names what it covers nothing of; none runs the Web build in a browser (`build.verify` does that) |
 | Front ends | the CLI, the Web editor and MCP over one registry | `daemon.stop`, `run.clean` and `game.remove` from the editor or MCP; an agent acting as a person |
 | Release | a local export, its verification, a plan, a rehearsal of the rollback | deploying: a person does it |
 
@@ -134,8 +135,8 @@ In order. "Blocks" means that #228 cannot be closed with it.
 
 1. **#224: done.** The team gate of Corn's independent QA said `fail` (R4-T1, D25) when this was written. The owner allowed a fifth round of reviews; it was run on `241ba4b3`, and seven roles of
    seven pass (2026-12-25, Progress.md).
-2. **#233.** Not every number and setting of every game is reached by a command: data commands for Corn and the reference alone, a settings command for Corn and Motorio, a quality gate
-   for the reference and Motorio (U-01, M4).
+2. **Numbers in code.** #233 (Step 36) closed what this audit found (M4) as far as Studio reaches: data, settings and a gate for every game. The numbers that stand in the scripts of Motorio, Corn, the Fun Lab,
+   Bubble Wrap Empire and Snowball Relay are read by a command and not changed by one: moving them into files changes the game, and is its owner's to decide (`ADOPTION.md` §6).
 3. **The owner's to decide**: publishing Motorio 1.0.47 (Corn's public build was allowed on 2026-12-25, for #188, #192 and #193); Motorio's debug keys on the public page (decision 33); `?dev=1` of Windup, Popcorn & Glory and the Fun Lab; who
    approves a game's change that Studio needs (DECISIONS.md, C-15).
 4. **Not done**: a real phone, another browser than Chromium, an Android export, a person's play. An hour of the six games of Step 30.

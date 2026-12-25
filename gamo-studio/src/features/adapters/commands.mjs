@@ -55,6 +55,8 @@ export function register(reg) {
       const e = await ctx.invoke('entity.list', { session: s.session }, { ceiling: ctx.ceiling, dryRun: false }); const none = !e.ok && e.error.code === 'E_UNSUPPORTED' && !(adapterEntities(project, repo)?.length > 0); lists = { ok: e.ok || none, ...(none ? { none_declared: true } : {}), ...(e.ok ? { total: e.result.total ?? e.result.items?.length ?? 0 } : { error: `${e.error.code} ${e.error.message}` }) };
       live = { attach_count: a.attach_count, tick: b.tick, game_clock: b.game_clock, clock_mismatches: b.clock_mismatches, ticks_while_held: b.held.ticks_while_held, held_frames: b.held.frames };
       const first = (await call('state.hash', { session: s.session })).sha256;
+      // which events it still holds: a window that names its oldest otherwise says "lost: 0" of every event that has rotated out (six games did: the recheck of Step 36's answers)
+      const w = (await call('runtime.inspect', { session: s.session })).runtime?.event_window ?? {}; live.event_window = w; const windowOk = !Object.keys(w).length || (Number.isInteger(w.oldest) && Number.isInteger(w.last)); lists.window = windowOk;
       // a second session of the same game, given nothing: another state means that something of it came from the clock or from a luck nobody named (Step 31's re-check, R2)
       const t = await call('session.start', { project: project.id, mode: 'step', include_dirty: !!inp.include_dirty });
       try { const c = []; for (const n of [300, 30]) { await call('time.advance', { session: t.session, ticks: n }); if (n === 300) { await call('env.send', { session: t.session, kind: 'focus', value: false, frames: 30 }); await call('env.send', { session: t.session, kind: 'focus', value: true }); } } c.push((await call('state.hash', { session: t.session })).sha256); twice = { ok: c[0] === first, first: first.slice(0, 12), second: c[0].slice(0, 12) }; }
@@ -62,8 +64,10 @@ export function register(reg) {
     } finally { await ctx.invoke('session.stop', { session: s.session }, { ceiling: ctx.ceiling, dryRun: false }); }
     const liveOk = live.attach_count === 1 && live.tick === live.game_clock && live.clock_mismatches === 0 && live.ticks_while_held === 0 && live.held_frames >= 30;
     report.checks.push({ id: 'live: attach once, game clock = scheduler tick, a held interval does not tick', ok: liveOk, detail: live });
-    report.checks.push({ id: 'live: entity.list without a kind lists every kind', ok: lists.ok, detail: lists }, { id: 'live: two sessions that are given nothing are the same game', ok: twice.ok, detail: twice });
-    report.live = live; report.source_tree_sha256 = s.source_tree_sha256; report.ok = report.ok && liveOk && lists.ok && twice.ok;
+    report.checks.push({ id: 'live: entity.list without a kind lists every kind', ok: lists.ok, detail: lists }, { id: 'live: two sessions that are given nothing are the same game', ok: twice.ok, detail: twice }, { id: 'live: the event window names its oldest and its last event', ok: lists.window, detail: live.event_window });
+    // the game's data, as it is, by the schema and by the judge that the adapter names: a judge that cannot be asked is found here and not at the first change (Step 36)
+    let data = { ok: true }; if (report.checks.some((c) => c.id.startsWith('T-ADP-DATA'))) { const v = await ctx.invoke('content.validate', { project: project.id }, { ceiling: ctx.ceiling, dryRun: false }); data = v.ok ? { ok: v.result.ok, problems: v.result.problems.slice(0, 5), game_check: v.result.game_check ?? null } : { ok: false, error: `${v.error.code} ${v.error.message}` }; report.checks.push({ id: 'live: the game\'s data passes its schema and its own judge', ok: data.ok, detail: data }); }
+    report.live = live; report.source_tree_sha256 = s.source_tree_sha256; report.ok = report.ok && liveOk && lists.ok && lists.window && twice.ok && data.ok;
     if (!report.ok) throw new StudioError('E_CHECK_FAILED', 'live conformance failed', report);
     report.recorded = false;
     if (!ctx.dryRun) {

@@ -19,6 +19,7 @@ const failing = (r) => r.checks.filter((c) => !c.ok).map((c) => c.id.split(' ')[
 function scratchRepo(mutate) {
   const repo = tmp('gs-corn27-'); const game = path.join(REPO_ROOT, 'quadrillion-corn');
   fs.cpSync(game, path.join(repo, 'quadrillion-corn'), { recursive: true, filter: (src) => { const r = path.relative(game, src); return r === '' || !/^(\.godot|assets|art_src|docs|evidence|tests|tools|test-results)(\/|$)/.test(r); } });
+  fs.mkdirSync(path.join(repo, 'quadrillion-corn', 'assets', 'art'), { recursive: true }); fs.copyFileSync(path.join(game, 'assets', 'art', 'manifest.json'), path.join(repo, 'quadrillion-corn', 'assets', 'art', 'manifest.json'));      // the data file that its adapter names
   const ad = path.join(repo, 'gamo-studio', 'adapters', 'quadrillion-corn'); fs.mkdirSync(ad, { recursive: true });
   for (const f of ['adapter.gd', 'studio.json', 'content.schema.json']) fs.copyFileSync(path.join(STUDIO_ROOT, 'adapters', 'quadrillion-corn', f), path.join(ad, f));
   mutate?.(ad);

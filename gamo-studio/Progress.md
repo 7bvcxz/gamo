@@ -3,12 +3,31 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 36 — data, settings and a gate for every game (#233) — 2026-12-26
+
+- **Numbers.** Popcorn & Glory, Windup and Momonium: every value of their data files is read, planned, changed and undone by `content.*`, and by the editor. A schema leaves to the file what it
+  does not say (`x-by-data`), a hand-made layout keeps every byte but the changed one's, and the game's own loader is asked about the proposed bytes before anything is written.
+  The numbers that stand in code are read, in all eight games (`content.code`: constants and static variables, by the engine, in 0.2 s); to change one is to change the game, and `ADOPTION.md` §6
+  says what each would need. No line of any game was changed.
+- **Settings.** One command a game, `settings`: it says what every item of the screen is and sets any of them by name, through the control that a finger moves.
+- **Gates.** Seven games have one: their own tests, conformance, the first minutes, four speeds, a checkpoint, the data, the export. Each names what it leaves out and what it covers nothing of.
+- **Found on the way**: Popcorn's matrix failed for its own list since the random hand's answers (four things that its checkpoint holds belonged to no dimension); a game's script never had
+  more than ten minutes, whatever its check said; a slow clock on a busy host was called "diverged"; a command whose adapter died was "done"; an export was said to hold no test and nobody looked.
+- **Independent review** (a fresh context, `~/Workspace/gamo-studio-review/step36/REVIEW.md`): one critical (a removal could not be undone), six major (three older tests red, two gates silent about
+  what they left out, "every number is read" was not true, Motorio's least size refused, tests not looked for in a pack), seventeen minor. RECHECK: all closed but for five small ones that the answers had brought (two unit tests red
+  among them), answered with tests and not looked at again. Forty-five answers taken out one by one, forty-five noticed.
+- **The 24 findings of Step 28's fifth round** (D28 to D51, #224) are answered here, SDK 0.2.3. An event of a recording carries Studio's tick beside the game's own clock, and frame sets, cuts, divergences, scenarios and the
+  editor's timeline go by it. A second reviewer looked at those answers three times (`step36-r5/REVIEW.md`, `RECHECK.md`): one major (`talent respec`, a command's own example, was refused for an unknown name), then nothing above
+  minor, then three trivial points. The last three were answered with tests and not looked at again. Found with them, older than all of this: the SDK's event ring named its oldest event otherwise than the runner reads it, so six games
+  said `lost: 0` whatever had rotated out; every adapter's live conformance asks for it now.
+- **Verified**: the runs on the commit of this entry are told in the commit after it.
+
 ## Step 28, round 5 — Corn's independent QA passes (#224) — 2026-12-25, **closed**
 
 - The team gate says `pass`: seven roles of seven on `241ba4b3`, each in a context of its own, no finding above minor. Four rounds had ended in `fail`; the owner allowed this one more
   ("응 모두 허용해줘.", 2026-12-25). What the fourth had found (D22 to D27, one of them major: after a load that raised the game's clock no playback was equal) is mended, and seen to be so by its own reversal.
-- **Run by the reviewers on that commit**: Studio's unit suite 416/416 and integration 328 of 332; Corn's tests 37/37; corn-clock-28 46/46, corn-ab-1x 19/19, corn-pilot-e2e 43/43, corn-picture-35 65/65; 9.98x and 19.95x over
-  18 of 18 equal playbacks. The four: three are the host's (load 8 to 46; a rerun or round 4's build shows it), one was the reviewer's own folder.
+- **Run by the reviewers on that commit**: Studio's unit suite 416/416 and integration 328 of 332; Corn's tests 37/37; corn-clock-28 46/46, corn-ab-1x 19/19, corn-pilot-e2e 43/43, corn-picture-35 65/65; 9.98x and 19.95x, and
+  9 of 9 playbacks equal (three each at 10x, 20x and max, 12,000 ticks a time). The four: three are the host's (load 8 to 46; a rerun or round 4's build shows it), one was the reviewer's own folder.
 - **Corn's two browser gates did not pass whole on this host** (load 13 to 38): Foundation 11 of 13 suites, Playability 14 of 20. The game they ran is byte for byte the one of round 4, so nothing here changed it. Most read
   a save before the browser had stored it, and pass when they wait; a frame-time budget and the cost of the debug telemetry want a quiet machine; the walk on a slow phone screen was not settled. They are run again for Corn 0.1.14 (#188, #192, #193).
 - **24 findings (D28 to D51), 9 minor and 15 trivial.** They are answered in Step 36 (#233).
@@ -30,7 +49,7 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
   And Corn's own acceptance wanted two checkpoints equal in every leaf, one of which holds, since Step 35, how long ago a notice was put up in wall time.
 - **Verified**: FINAL_AUDIT §2, which says of every run which commit it is of. Unit 416/416; integration 326 of 331 on `08bbd7f0`, the five passed after the mends; from nothing to a verified build
   14 of 15 (`tools/acceptance/final-32.mjs` asked Popcorn & Glory for speeds that it does not have; asked rightly it passes on `a8218a24`) on `81f7d467`, the last commit with code in it. Not passed whole beside other work, and tried again when the machine is quiet: the matrices of Momonium, Motorio and Bubble Wrap Empire (every cell equal, every planted fault caught, too slow at load 8 to 14).
-- New issue: #233 (Step 36), data, settings and a quality gate by command for the remaining games. Next: #233.
+- New issue: #233 (Step 36), data, settings and a quality gate by command for the remaining games.
 
 ## Step 35 — Corn's picture after a restore (#232) — 2026-12-25
 
@@ -55,7 +74,7 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
 - **Independent review** (a fresh context, `~/Workspace/gamo-studio-review/step34/`): REVIEW (3 major, 8 minor), the two in the code: the start of a recording made on a phone called itself a desktop's; a scenario's device was dropped
   without a word. RECHECK: both closed, one new minor finding (a hand blamed for an order that the runner had changed), answered with a test and not looked at again. The third was the Web's proof, below.
   Eighteen parts taken out one by one, eighteen noticed.
-- **Verified**: `touch-34` 11/11 on `a3f8c9ef` (`step34/touch-34/`, with a picture of the phone): the opening ends in one state on a native touch device and on the emulated phone. Asked for 20x the Web
+- **Verified**: `touch-34` 11/11 on `a3f8c9ef` (a local commit of the joined tree, not on `main`) (`step34/touch-34/`, with a picture of the phone): the opening ends in one state on a native touch device and on the emulated phone. Asked for 20x the Web
   stays exact and runs at 0.2x beside other work: no speed is promised there. Again 11/11 on `08bbd7f0`; `touch34` 7/7 on `2cafa97f`. The step's own commit is `babd7b12`.
 - Seen on the way, the game's own: Motorio's hint for walking shows the arrow keys to a thumb.
 
@@ -84,7 +103,7 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
 - **Independent review** (a fresh context, `~/Workspace/gamo-studio-review/step31/`): REVIEW (3 critical, 6 major, 16 minor), RECHECK (R1–R4, r1–r8), RECHECK2 (nothing open as reported; three new, two of them
   made by the answers: a player's points lost when their variable became a fraction, a game that would not start where the browser refuses to store, a used thing that came back). All answered with tests;
   the last three were not looked at again. 48 parts taken out one by one, 48 noticed.
-- **Verified**: `new-game-31` 33/33 on `a3f8c9ef` (the joined tree of Steps 31 to 35, `step31/new-game-31/`): from an empty directory by data, by an adapter's code, from the command line and in the
+- **Verified**: `new-game-31` 33/33 on `a3f8c9ef` (a local commit of the joined tree, not on `main`) (`step31/new-game-31/`): from an empty directory by data, by an adapter's code, from the command line and in the
   editor; exact at 1x, 10x and 20x; recorded, judged, exported twice the same; played in a browser, with a closed tab and with storage refused; taken away without a trace.
 
 ## Step 30 — the remaining games, one after another (#226) — 2026-12-24

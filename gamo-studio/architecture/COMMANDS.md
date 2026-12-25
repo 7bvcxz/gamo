@@ -1,6 +1,6 @@
 # GAMO Studio — command reference
 
-Generated from the registry (version 0.2.0) by `npm --prefix gamo-studio run docs`. Do not edit by hand: a test fails when this file differs from the registry.
+Generated from the registry (version 0.2.1) by `npm --prefix gamo-studio run docs`. Do not edit by hand: a test fails when this file differs from the registry.
 
 Every command: `gstudio <id> [--key value …] [--json OBJ] [--allow CLASS,…] [--dry-run] [--ndjson] [--stream] [--no-log] [--registry-version V]`; `artifact.get` also takes `--output FILE` (written only when the bytes hash to the descriptor). Help: `gstudio help <id>`. Result: one JSON envelope on stdout; progress (`--stream`) and diagnostics on stderr; exit codes per ADR-0011. Every invocation is logged to `$GAMO_STUDIO_HOME/logs/commands.ndjson` (`--no-log` skips it; privileged `--allow` grants are always recorded in `grants.ndjson`); a log replays with `gstudio batch <log>`.
 
@@ -512,7 +512,7 @@ gstudio docs.commands
 
 ## content
 
-### `content.apply` (v1.0.0)
+### `content.apply` (v1.1.0)
 
 Change the game's data as one transaction: all files or none, against the revision you read; recorded for undo and in the audit log; says when the game sees it.
 
@@ -525,7 +525,7 @@ side effect **authoring** · timeout 30000 ms · revisioned · dry run
 | `--expected-revision` | string | yes | the content revision this change applies to (content.get shows it) |
 | `--reason` | string |  |  |
 
-Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`, `E_REVISION`, `E_RUNTIME`.
+Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`, `E_RUNTIME`, `E_REVISION`.
 
 ```
 gstudio content.apply --project gamo-studio-reference-sandbox --json '{"changes":[{"path":"/player/dash_cooldown_ticks","value":10}]}' --expected-revision <rev> --allow authoring
@@ -544,13 +544,13 @@ side effect **read** · timeout 20000 ms · idempotent
 | `--against` | "HEAD" |  |  |
 | `--transaction` | string |  |  |
 
-Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`.
+Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`, `E_RUNTIME`.
 
-### `content.get` (v1.0.0)
+### `content.get` (v1.1.0)
 
-Read the game's data (a file, or one field by JSON pointer) with the revision to change it against, its role and unit, and whether the files are canonical and committed.
+Read the game's data (a file, or one field by JSON pointer) with the revision to change it against, its role and unit; or the constants of a script that the adapter names (read only).
 
-side effect **read** · timeout 10000 ms · idempotent
+side effect **read** · timeout 30000 ms · idempotent
 
 | Input | Type | Required | Description |
 |---|---|---|---|
@@ -558,7 +558,7 @@ side effect **read** · timeout 10000 ms · idempotent
 | `--file` | string |  | a data file the game declares (default: content) |
 | `--path` | string |  | a JSON pointer into the file, e.g. /player/dash_cooldown_ticks |
 
-Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`.
+Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`, `E_RUNTIME`.
 
 ```
 gstudio content.get --project gamo-studio-reference-sandbox --path /player/dash_cooldown_ticks
@@ -575,7 +575,7 @@ side effect **read** · timeout 10000 ms · idempotent
 | `--project` | string | yes |  |
 | `--limit` | integer [entries] |  |  |
 
-Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`.
+Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`, `E_RUNTIME`.
 
 ```
 gstudio content.history --project gamo-studio-reference-sandbox
@@ -592,13 +592,13 @@ side effect **read** · timeout 10000 ms · idempotent
 | `--project` | string | yes |  |
 | `--kind` | string |  |  |
 
-Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`.
+Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`, `E_RUNTIME`.
 
 ```
 gstudio content.list --project gamo-studio-reference-sandbox
 ```
 
-### `content.migrate` (v1.0.0)
+### `content.migrate` (v1.1.0)
 
 Bring a data file to its current format with the adapter's own migrations, as one transaction (dry run: the plan).
 
@@ -611,13 +611,13 @@ side effect **authoring** · timeout 30000 ms · revisioned · dry run
 | `--expected-revision` | string | yes | the content revision this change applies to (content.get shows it) |
 | `--reason` | string |  |  |
 
-Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`, `E_REVISION`, `E_RUNTIME`.
+Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`, `E_RUNTIME`, `E_REVISION`.
 
-### `content.plan` (v1.0.0)
+### `content.plan` (v1.1.0)
 
 Plan changes without writing: the field diff, the problems, the files and their new hashes, the new revision, how the change reaches a running game.
 
-side effect **read** · timeout 20000 ms · idempotent
+side effect **read** · timeout 30000 ms · idempotent
 
 | Input | Type | Required | Description |
 |---|---|---|---|
@@ -625,9 +625,9 @@ side effect **read** · timeout 20000 ms · idempotent
 | `--changes` | array | yes |  |
 | `--expected-revision` | string |  | the content revision this change applies to (content.get shows it) |
 
-Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`.
+Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`, `E_RUNTIME`.
 
-### `content.revert` (v1.0.0)
+### `content.revert` (v1.1.0)
 
 Undo a committed transaction: the files get back their exact bytes, as one new transaction; refused if the data changed since (revert the later ones first).
 
@@ -640,36 +640,37 @@ side effect **authoring** · timeout 30000 ms · revisioned · dry run
 | `--expected-revision` | string | yes | the content revision this change applies to (content.get shows it) |
 | `--reason` | string |  |  |
 
-Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`, `E_REVISION`, `E_RUNTIME`.
+Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`, `E_RUNTIME`, `E_REVISION`.
 
-### `content.schema` (v1.0.0)
+### `content.schema` (v1.1.0)
 
-The game's data files and every field: role (id, format, balance, area, asset, ref, text), unit, reference target, asset kind and bounds; how a change reaches a running game.
+The game's data files and every field: role, unit, range, reference, asset kind, bounds; the scripts whose numbers can be read; who judges a change; how it reaches a running game.
 
 side effect **read** · timeout 10000 ms · idempotent
 
 | Input | Type | Required | Description |
 |---|---|---|---|
 | `--project` | string | yes |  |
+| `--file` | string |  | the fields of this data file alone |
 
-Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`.
+Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`, `E_RUNTIME`.
 
 ```
 gstudio content.schema --project gamo-studio-reference-sandbox
 ```
 
-### `content.validate` (v1.0.0)
+### `content.validate` (v1.1.0)
 
-Check the game's data — as it is, or with proposed changes — against its schema: types and ranges, unique ids, references, assets present, areas in bounds.
+Check the game's data, as it is or with proposed changes: types and ranges, unique ids, references, assets, bounds; then by the game's own loader, where the adapter names it.
 
-side effect **read** · timeout 20000 ms · idempotent
+side effect **read** · timeout 30000 ms · idempotent
 
 | Input | Type | Required | Description |
 |---|---|---|---|
 | `--project` | string | yes |  |
 | `--changes` | array |  |  |
 
-Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`.
+Errors: `E_SCHEMA`, `E_UNSUPPORTED`, `E_CHECK_FAILED`, `E_PATH`, `E_RUNTIME`.
 
 ```
 gstudio content.validate --project gamo-studio-reference-sandbox
@@ -860,6 +861,22 @@ side effect **input** · timeout 30000 ms · runs in the daemon · session requi
 
 Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
 
+### `game.bubble-wrap-empire.settings` (v0.1.0)
+
+Show or hide the numbers panel, the mirrored layout, the numbers, and turn the sound on or off, by name; with nothing named it only says.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--panel` | boolean |  |  |
+| `--mirror` | boolean |  |  |
+| `--numbers` | boolean |  |  |
+| `--sound` | boolean |  |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
 ### `game.bubble-wrap-empire.trigger` (v0.1.0)
 
 Pop: a wave from the full bubble nearest a spot of the sheet, as a tap there does.
@@ -994,6 +1011,32 @@ side effect **input** · timeout 30000 ms · runs in the daemon · session requi
 
 Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
 
+### `game.momonium.settings` (v0.1.0)
+
+Set what the settings panel holds by name, or press one of its buttons, and say what all of it is; with nothing named it only says.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--language` | "en" \| "ko" \| "ja" \| "zh_CN" |  |  |
+| `--music-volume` | number [of full] |  |  |
+| `--ambience-volume` | number [of full] |  |  |
+| `--sfx-volume` | number [of full] |  |  |
+| `--muted` | boolean |  |  |
+| `--mute-unfocused` | boolean |  |  |
+| `--ui-scale` | number [ratio] |  |  |
+| `--low-power` | boolean |  |  |
+| `--camera-buttons` | boolean |  |  |
+| `--tips` | boolean |  |  |
+| `--effects` | boolean |  |  |
+| `--reduce-motion` | boolean |  |  |
+| `--perf-overlay` | boolean |  |  |
+| `--press` | "replay_tutorial" \| "replay_tips" \| "save_now" \| "reset" |  | a button of the panel; reset only opens its two questions. The demo islands are the command demo |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
 ## game:momonium-experiments
 
 ### `game.momonium-experiments.answer` (v0.1.0)
@@ -1083,6 +1126,19 @@ side effect **input** · timeout 30000 ms · runs in the daemon · session requi
 | Input | Type | Required | Description |
 |---|---|---|---|
 | `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.momonium-experiments.settings` (v0.1.0)
+
+Turn the sound on or off, and say what it is; without a value it only says.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--sound` | boolean |  |  |
 
 Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
 
@@ -1288,8 +1344,8 @@ side effect **input** · timeout 30000 ms · runs in the daemon · session requi
 | Input | Type | Required | Description |
 |---|---|---|---|
 | `--session` | string | yes |  |
-| `--ui-scale` | number [ratio] |  |  |
-| `--game-scale` | number [ratio] |  |  |
+| `--ui-scale` | number [ratio] |  | the slider's own ends (Defs.UI_SCALE_*); it goes in steps, and the answer says where it is |
+| `--game-scale` | number [ratio] |  | the slider's own ends (Defs.GAME_SCALE_*); it goes in steps, and the answer says where it is |
 
 Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
 
@@ -1469,6 +1525,20 @@ side effect **input** · timeout 30000 ms · runs in the daemon · session requi
 
 Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
 
+### `game.popcorn-glory.settings` (v0.1.0)
+
+Set the sound level or calm motion by name, and say what both are; with neither it only says.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--sound` | "loud" \| "soft" \| "calm" \| "off" |  |  |
+| `--calm-motion` | boolean |  |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
 ## game:quadrillion-corn
 
 ### `game.quadrillion-corn.buy_upgrade` (v0.2.0)
@@ -1538,7 +1608,7 @@ Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
 
 ### `game.quadrillion-corn.settings` (v0.2.0)
 
-The settings panel: the language (en or ko) and the sound, as its buttons do.
+The settings panel: the language (en or ko) and the sound, as its buttons do; it answers what both are, and with neither named it only says.
 
 side effect **input** · timeout 30000 ms · runs in the daemon · session required
 
@@ -1613,6 +1683,22 @@ side effect **input** · timeout 30000 ms · runs in the daemon · session requi
 |---|---|---|---|
 | `--session` | string | yes |  |
 | `--strength` | number [of a full push] |  |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.snowball-relay.settings` (v0.1.0)
+
+Show or hide the numbers panel, the mirrored layout, the numbers, and turn the sound on or off, by name; with nothing named it only says.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--panel` | boolean |  |  |
+| `--mirror` | boolean |  |  |
+| `--numbers` | boolean |  |  |
+| `--sound` | boolean |  |  |
 
 Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
 
@@ -1692,6 +1778,20 @@ side effect **input** · timeout 30000 ms · runs in the daemon · session requi
 | Input | Type | Required | Description |
 |---|---|---|---|
 | `--session` | string | yes |  |
+
+Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
+
+### `game.windup.settings` (v0.1.0)
+
+Set the volume or reduced motion by name, and say what both are; with neither it only says.
+
+side effect **input** · timeout 30000 ms · runs in the daemon · session required
+
+| Input | Type | Required | Description |
+|---|---|---|---|
+| `--session` | string | yes |  |
+| `--volume` | "full" \| "half" \| "off" |  |  |
+| `--reduced-motion` | boolean |  |  |
 
 Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
 

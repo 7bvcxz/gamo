@@ -65,8 +65,9 @@ Three rules follow:
   T-CLK-NODROP), `simulated.seconds` (ticks ÷ rate as a reduced rational, e.g. `401/10`);
 - **requested and effective speed**: `speed` (reduced: `20`, `1/4`, `max`), `effective_speed` over
   the current segment (since the last speed change, resume or hold end), `effective_speed_window`
-  (last second of running time), `effective_speed_session` (all ticks ÷ wall time outside pauses
-  and holds; ticks run by `time.step` count, so it can exceed the requested speed);
+  (last second of running time), `effective_speed_session` (all ticks this session ran, `simulated.ran_here`, ÷ wall time outside pauses
+  and holds; ticks run by `time.step` count, so it can exceed the requested speed; those a restored checkpoint had behind it do
+  not: Step 28 QA round 5);
   `target_ticks_since_anchor` and `executed_since_anchor` (their difference is the due tick plus
   debt, CLOCK §4); `debt_ticks`, `debt_rebased_ticks_total`;
 - **wall**: `wall.since_attach_ms`, `running_ms`, `paused_ms`, `held_ms` (the three add up to the

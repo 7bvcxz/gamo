@@ -1413,6 +1413,104 @@
       "calls": "Main._on_hud_action"
     },
     {
+      "id": "settings",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Set what the settings panel holds by name, or press one of its buttons, and say what all of it is; with nothing named it only says",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          },
+          "language": {
+            "enum": [
+              "en",
+              "ko",
+              "ja",
+              "zh_CN"
+            ]
+          },
+          "music_volume": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "x-unit": "of full"
+          },
+          "ambience_volume": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "x-unit": "of full"
+          },
+          "sfx_volume": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "x-unit": "of full"
+          },
+          "muted": {
+            "type": "boolean"
+          },
+          "mute_unfocused": {
+            "type": "boolean"
+          },
+          "ui_scale": {
+            "type": "number",
+            "minimum": 0.85,
+            "maximum": 1.25,
+            "x-unit": "ratio"
+          },
+          "low_power": {
+            "type": "boolean"
+          },
+          "camera_buttons": {
+            "type": "boolean"
+          },
+          "tips": {
+            "type": "boolean"
+          },
+          "effects": {
+            "type": "boolean"
+          },
+          "reduce_motion": {
+            "type": "boolean"
+          },
+          "perf_overlay": {
+            "type": "boolean"
+          },
+          "press": {
+            "enum": [
+              "replay_tutorial",
+              "replay_tips",
+              "save_now",
+              "reset"
+            ],
+            "description": "a button of the panel; reset only opens its two questions. The demo islands are the command demo"
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261224T000000000Z-abcdef",
+            "language": "ko",
+            "reduce_motion": true
+          }
+        },
+        {
+          "input": {
+            "session": "session-20261224T000000000Z-abcdef"
+          }
+        }
+      ],
+      "ui_equivalent": "the settings panel, item by item",
+      "calls": "the controls of SettingsView, which emit what a finger on them does"
+    },
+    {
       "id": "select",
       "level": "action",
       "side_effect": "input",
@@ -7973,6 +8071,33 @@
       }
     ]
   },
+  "content": {
+    "files": {
+      "balance": "data/balance.json",
+      "art": "data/art.json",
+      "buildings": "data/buildings.json",
+      "items": "data/items.json",
+      "letters": "data/letters.json",
+      "recipes": "data/recipes.json",
+      "research": "data/research.json",
+      "store": "data/store.json"
+    },
+    "schema": "content.schema.json",
+    "check": {
+      "script": "tools/check_data.gd",
+      "needs": [
+        "src/data/game_data.gd"
+      ],
+      "by": "src/data/game_data.gd GameData.validate()"
+    },
+    "reload": "restart",
+    "code": {
+      "src": {
+        "folder": "src"
+      }
+    },
+    "note": "The eight tables GameData names. The words of other languages (data/i18n) follow the English ones and have their own tests."
+  },
   "scenarios": {
     "dir": "scenarios",
     "note": "a new player's first minutes by taps, from the fresh island"
@@ -7981,7 +8106,11 @@
     "dir": "timescale",
     "note": "those minutes at every speed against their stepped run"
   },
+  "qa": {
+    "dir": "qa",
+    "note": "the game's gate: data, functional, release, save, time, unit"
+  },
   "verified_source_tree_sha256": "dc710088732f27ec4d94485ae5d9d1d7e39bbd7629a009510be323a6107bc621",
-  "verified_adapter_sha256": "16139576a0819bc3dc31f37fc0f84224703e4a3a69cadf50206feb9af13590e3",
-  "verified_sdk_sha256": "a4b8544c6a13ffa28f249ee64d74a096b84051874103fe13e89908bb9b08198a"
+  "verified_adapter_sha256": "331a4b900b9a81abd951841cd702790c5e81d0743c7cd1d54ff600dfb32540b5",
+  "verified_sdk_sha256": "c4d674a687d200fd09c79925117bc7558f0df78ec38c827f5473f2f37849ac54"
 }

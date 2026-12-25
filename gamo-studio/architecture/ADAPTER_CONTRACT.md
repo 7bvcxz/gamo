@@ -231,6 +231,9 @@ does an answer for one that is not there. `carried` has to be done: the adapter 
 script makes the thing with `.new()`, and no scene and no `.tres` has it. The rest of an answer it cannot judge: `how` is a reader's word. And it is an answer about checkpoints; whether
 the player's own save has the thing is another question, which the game's own test has to ask.
 
+**Data** (Step 36, CONTENT.md §2a, §4a, §4b): `content` names the data files with their schema, the game's own loader that judges a change (`check`) and the scripts
+whose numbers can be read (`code`). `adapter.conformance` misses what is not there, by name (**T-ADP-DATA**).
+
 `adapter.conform` also starts the game twice and gives neither session anything: the two have to be in one state (**live: two sessions that are given
 nothing are the same game**), or a recording made here cannot be played back.
 

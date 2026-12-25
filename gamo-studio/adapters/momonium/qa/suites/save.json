@@ -1,0 +1,36 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "save",
+  "kind": "save",
+  "title": "Save: a checkpoint of that play goes on as the play did",
+  "checks": [
+    {
+      "id": "checkpoint-roundtrip",
+      "type": "save",
+      "title": "Checkpoints with a field growing and with a Momo at work (2,000 and 5,400), gone on with to 7,200",
+      "requirements": [
+        "REQ-CHECKPOINT"
+      ],
+      "paths": [
+        "**/*.gd",
+        "*.tscn",
+        "project.godot"
+      ],
+      "kinds": [
+        "code",
+        "save"
+      ],
+      "risk": "medium",
+      "timeout_s": 1800,
+      "with": {
+        "scenario": "first-minutes",
+        "checkpoints": [
+          2000,
+          5400
+        ],
+        "until": 7200
+      }
+    }
+  ]
+}

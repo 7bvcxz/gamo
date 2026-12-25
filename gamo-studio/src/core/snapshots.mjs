@@ -255,6 +255,7 @@ export function bodyDifferences(body, after) {
   const [ga, gb] = sameWindow(body.game ?? {}, after.game ?? {}); const { wall: _w1, picture: _p1, ...g1 } = ga; const { wall: _w2, picture: _p2, ...g2 } = gb;
   for (const k of new Set([...Object.keys(g1), ...Object.keys(g2)])) if (!same(g1[k], g2[k])) out.push(`game.${k}`);
   const r1 = { ...(body.runner ?? {}) }; const r2 = { ...(after.runner ?? {}) }; delete r1.input_seq; delete r2.input_seq;
+  if (!('down' in r1)) delete r2.down;   // a checkpoint from before Step 29 does not say what was held down: nothing to compare (Step 28 QA round 5, D33)
   // queued inputs compared in the runner's own order (tick, seq): a hand-written checkpoint need not be sorted (review NEW-8)
   const order = (l) => [...(l ?? [])].sort((a, b) => Number(a.tick) - Number(b.tick) || Number(a.seq ?? 0) - Number(b.seq ?? 0));
   r1.pending_inputs = order(r1.pending_inputs); r2.pending_inputs = order(r2.pending_inputs);

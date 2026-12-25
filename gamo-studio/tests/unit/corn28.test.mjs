@@ -30,6 +30,7 @@ const failing = (r) => r.checks.filter((c) => !c.ok).map((c) => c.id.split(' ')[
 function scratch({ game, adapter } = {}) {
   const repo = tmp('gs-corn28-');
   fs.cpSync(GAME, path.join(repo, 'quadrillion-corn'), { recursive: true, filter: (src) => { const r = path.relative(GAME, src); return r === '' || !/^(\.godot|assets|art_src|docs|evidence|test-results)(\/|$)/.test(r); } });
+  fs.mkdirSync(path.join(repo, 'quadrillion-corn', 'assets', 'art'), { recursive: true }); fs.copyFileSync(path.join(GAME, 'assets', 'art', 'manifest.json'), path.join(repo, 'quadrillion-corn', 'assets', 'art', 'manifest.json'));      // the data file that its adapter names
   const ad = path.join(repo, 'gamo-studio', 'adapters', 'quadrillion-corn'); fs.mkdirSync(ad, { recursive: true });
   for (const f of ['adapter.gd', 'studio.json', 'content.schema.json']) fs.copyFileSync(path.join(STUDIO_ROOT, 'adapters', 'quadrillion-corn', f), path.join(ad, f));
   game?.(path.join(repo, 'quadrillion-corn')); adapter?.(ad);
@@ -186,6 +187,9 @@ test('T-CORN-AUDIT-PHYSICS-SPACING (Step 28 release QA round 4): the engine-fixe
     const f = failsOf(read);
     assert.deepEqual(f, plain, `${read}: refused by the same checks as the plain spelling`);
   }
+  // a '#' inside a string is no comment: what follows it on the line is read (release QA round 5)
+  const hash = failing(scratch({ game: (d) => edit(path.join(d, 'scripts', 'Main.gd'), '\tsim.step()\n', '\tsim.step()\n\tvar hue := "#"; if get_physics_process_delta_time() > 0.02 and sim.tick % 7 == 0: sim.money += hue.length()\n') }).report());
+  assert.deepEqual(hash, plain, 'after a # in a string: refused by the same checks');
 });
 
 test('T-CORN-SLOW-LABEL (Step 28 time QA D3, reopened in rounds 2 and 3): the slow capture\'s repeats are named as they happened', async () => {
@@ -315,4 +319,17 @@ test('T-ANIM-BACKDROP-STRETCH: animation.capture measures only the pixels its ba
   // at an integer stretch (the reference sandbox) the box is the rect scaled, as before
   for (const st of [1, 2]) assert.deepEqual(backdropBox([179, 191, 272, 169], st, 1280, 720), [179 * st, 191 * st, 272 * st, Math.min(169 * st, 720 - 191 * st)]);
   assert.deepEqual(backdropBox([600, 300, 100, 100], 1, 640, 360), [600, 300, 40, 60], 'clipped to the picture');
+});
+
+test('T-LINT-HASH (the review of Step 28 round 5\'s answers): a # inside a string hides nothing from any of the lints: a clock read, an early return, a caller, a handler, a name the adapter reaches', async () => {
+  const D = await import('../../src/workspace/gdscan.mjs'); const dir = tmp('gs-hash-'); fs.mkdirSync(path.join(dir, 'scripts')); fs.writeFileSync(path.join(dir, 'project.godot'), 'config_version=5\n[application]\nconfig/name="x"\n');
+  const put = (t) => fs.writeFileSync(path.join(dir, 'scripts', 'Main.gd'), t); const same = (make, look) => { put(make('x')); const plain = JSON.stringify(look()); put(make('#')); const hash = JSON.stringify(look()).replaceAll('#', 'x'); return [plain, hash]; };
+  const cases = {
+    'a clock read': [(c) => `extends Node\nfunc _process(_d):\n\tvar h := "${c}"; Time.get_ticks_msec()\n`, () => D.efsLint(dir, { rate: 60 }), /wall-clock read/],
+    'an early return before the switch-off': [(c) => `extends Node2D\n\nfunc _ready() -> void:\n\tif name == "${c}": return\n\tset_physics_process(false)\n\nfunc studio_seam(on: bool) -> void:\n\tset_physics_process(on)\n\nfunc _physics_process(_d: float) -> void:\n\tpass\n`, () => D.physicsUses(dir, 'scripts/Main.gd:_physics_process', 'Main.studio_seam'), /set_physics_process|_physics_process/],
+    'a function called from the frame': [(c) => `extends Node2D\n\nfunc _process(_d: float) -> void:\n\tvar c := "${c}"; grow()\n\nfunc grow() -> void:\n\tposition.x += 1\n`, () => D.census(dir), /grow/],
+    'a handler': [(c) => `extends Node2D\n\nfunc _ready() -> void:\n\tvar c := Color("${c}"); $B.pressed.connect(_on_it)\n\nfunc _on_it() -> void:\n\tposition.x += 1\n`, () => D.census(dir), /_on_it/],
+  };
+  for (const [what, [make, look, says]] of Object.entries(cases)) { const [plain, hash] = same(make, look); assert.match(plain, says, what); assert.equal(hash, plain, what); }
+  const a = path.join(dir, 'adapter.gd'); const names = (c) => { fs.writeFileSync(a, `extends RefCounted\nvar game\nfunc f():\n\tvar x := "${c}"; game.secret_var = 1\n`); return JSON.stringify(D.adapterSymbols(a)); }; assert.match(names('x'), /secret_var/); assert.equal(names('#'), names('x'), 'a name of the game');
 });

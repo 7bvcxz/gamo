@@ -379,8 +379,19 @@ test('T-B26-VERSION (F8, F15): the build must carry the deployed version bumped;
   assert.equal((await call('release.verify', { project: 'toy', build: r.build, qa_run: r.qa, bump: 'minor', owner_request: 'https://github.com/7bvcxz/gamo/issues/1' }, r.c)).ok, true);
   assert.deepEqual([parseVersion('0.1.12-rc'), parseVersion('1.0'), parseVersion('0.1.12')], [null, [1, 0, 0], [0, 1, 12]]);
   const P = (i) => call('release.plan', { project: 'toy', ...i }, { home, repo });
-  assert.equal((await P({})).result.version.next, '0.3.1'); assert.equal((await P({ bump: 'minor' })).error.code, 'E_SCHEMA');
+  const up = (await P({})).result; assert.deepEqual([up.version.now, up.version.deployed, up.version.next, up.releasable], ['0.3.0', '0.2.3', '0.2.4', false], 'what the gate would refuse is not planned'); assert.match(up.why_not, /0\.3\.0 stands above 0\.2\.4, the patch bump of the deployed 0\.2\.3.*owner/); assert.match(up.deploy.steps[0], /settle the version first/); assert.match(up.gates.find((x) => x.id === 'version').how, /stands above/);
+  assert.equal((await P({ bump: 'minor' })).error.code, 'E_SCHEMA');
   assert.match((await P({ bump: 'major', owner_asked: true })).error.message, /not a record/);
+  // pushed twice and never deployed: what the plan names is what the gate takes (Step 28 release QA round 5)
+  const twice = toyRepo({ version: '0.2.3' }); w(path.join(twice, 'toy', 'project.godot'), PROJECT('Toy', '0.2.5')); git(twice, 'commit', '-q', '-am', 'two pushes later'); const th = tmp('gs-b26-home-');
+  const tp = (await call('release.plan', { project: 'toy' }, { home: th, repo: twice })).result; assert.deepEqual([tp.version.now, tp.version.deployed, tp.version.next], ['0.2.5', '0.2.3', '0.2.5']); assert.match(tp.deploy.steps[0], /0\.2\.5 already, above the deployed 0\.2\.3/);
+  const t2 = await releasable(twice, th); assert.equal(gatesOf(await call('release.verify', { project: 'toy', build: t2.build, qa_run: t2.qa }, t2.c)).version.ok, true, 'a later patch is a bump of the deployed one');
+  w(path.join(twice, 'toy', 'project.godot'), PROJECT('Toy', '0.2.2')); git(twice, 'commit', '-q', '-am', 'back'); const t3 = await releasable(twice, th);
+  assert.equal(gatesOf(await call('release.verify', { project: 'toy', build: t3.build, qa_run: t3.qa }, t3.c)).version.ok, false, 'an earlier one is not');
+  // the deployed version itself is no plan, and a minor counts from what is deployed, wherever the source stands
+  assert.equal((await call('release.plan', { project: 'toy' }, { home: th, repo: twice })).result.version.next, '0.2.4');
+  w(path.join(twice, 'toy', 'project.godot'), PROJECT('Toy', '0.5.0')); const over = (await call('release.plan', { project: 'toy', bump: 'minor', owner_request: 'decision dec-0042' }, { home: th, repo: twice })).result; assert.deepEqual([over.version.next, over.releasable], ['0.3.0', false], 'and nobody is told to lower a version'); assert.doesNotMatch(over.deploy.steps[0], /bump application/);
+  w(path.join(twice, 'toy', 'project.godot'), PROJECT('Toy', '0.2.9')); assert.equal((await call('release.plan', { project: 'toy', bump: 'minor', owner_request: 'decision dec-0042' }, { home: th, repo: twice })).result.releasable, true);
   const pm = await P({ bump: 'major', owner_request: 'decision dec-0042' }); assert.deepEqual([pm.result.version.next, pm.result.version.owner_request], ['1.0.0', 'decision dec-0042']);
   assert.equal(pm.result.qa_gate.declared, false);
   for (const [v, why] of [[null, /not set/], ['0.1.12-rc', /not MAJOR/]]) {

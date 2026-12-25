@@ -209,9 +209,13 @@ that asks for the new SDK says so (`sdk_range: "^0.2.2"`), and an older Studio r
   back (Momonium); a finger still down on a control that something else has covered since (every game). With the finger up, or when the HUD is done, it is taken: on the busiest
   island tried the longest wait was 17 ticks, and 68 of 600 ticks were refused. How often a random hand meets that is in §3.
 - The three routes that were played (`popcorn-glory`, `momonium`, the Lab) are first minutes. Nobody has asked these games about an hour.
-- **Not every number and setting of these games is reached by a command.** `content.*` (read, plan, apply, undo) works for Corn and the reference. Motorio and the six keep
-  their numbers in code or in files that no manifest declares, though Momonium's, Popcorn's and Windup's are JSON already. A command for the settings screen exists for Corn and
-  Motorio; the six have a toggle (`sound`, `comfort`) or a general `press`. It is the owner's first requirement (U-01), and the largest thing left ([#233](https://github.com/7bvcxz/gamo/issues/233)).
-- No quality gate (`qa/`) was written for the six. Their own tests run as they are (§3, column 9).
+- **Numbers that stand in code are read by a command and not changed by one** (Step 36, CONTENT.md §4b). To change them by `content.apply` each game would have to read them
+  from a file, which is a change of the game and its owner's to decide:
+  - `motorio`: `scripts/Defs.gd` (368 constants) into data files, read before the world is made. `Defs` is also types, colours and pictures: only the balance would move.
+  - `bubble-wrap-empire`, `snowball-relay`: `scripts/Sim.gd` (`BASE_COST`, `COST_GROWTH`, the effects), one small file each.
+  - the Fun Lab: each experiment's levels stand in its own script, so that one can be thrown away whole. One file per experiment would keep that.
+  - `quadrillion-corn`: `scripts/Defs.gd` (105 constants), whose numbers its catalogue test holds against the design (it is in the gate).
+  - `popcorn-glory`, `windup`, `momonium`: their balance is in files already; what is left in code is how things look and move.
+- Settings are named and set by one command a game (`settings`, Step 36). The Lab's speaker is on an experiment's page, so its command says so on the launcher.
 - The six routes are played in one window, 720 by 1280. Another window is another layout; a checkpoint carries its own (SNAPSHOTS §6).
 - Rendered speed is the host's (software GL here); nothing is promised about it.

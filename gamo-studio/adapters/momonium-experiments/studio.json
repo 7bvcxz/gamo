@@ -581,6 +581,41 @@
       "calls": "its pressed signal"
     },
     {
+      "id": "settings",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Turn the sound on or off, and say what it is; without a value it only says",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          },
+          "sound": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261224T000000000Z-abcdef",
+            "sound": false
+          }
+        },
+        {
+          "input": {
+            "session": "session-20261224T000000000Z-abcdef"
+          }
+        }
+      ],
+      "ui_equivalent": "the speaker button",
+      "calls": "its pressed signal"
+    },
+    {
       "id": "background",
       "level": "fixture",
       "side_effect": "fixture",
@@ -3229,6 +3264,18 @@
       }
     ]
   },
+  "content": {
+    "code": {
+      "experiments": {
+        "folder": "experiments"
+      },
+      "lab": {
+        "folder": "lab"
+      }
+    },
+    "reload": "restart",
+    "note": "Each experiment keeps its numbers in its scripts, so that one can be thrown away whole: read here, changed there (ADOPTION.md)."
+  },
   "scenarios": {
     "dir": "scenarios",
     "note": "a visit to the Lab by taps: C+, E+ and the harvest, from the launcher"
@@ -3237,7 +3284,11 @@
     "dir": "timescale",
     "note": "that visit at every speed against its stepped run"
   },
+  "qa": {
+    "dir": "qa",
+    "note": "the game's gate: functional, release, time, unit"
+  },
   "verified_source_tree_sha256": "b562136fc6fa7f365b6c76f6ba530594c0b0b7d47716ec80510a716e5ea1934d",
-  "verified_adapter_sha256": "7ad7dabb9586fe6912945d74947d7fcd4f708e4bd9ef4bf0d88def8c1dea0bc2",
-  "verified_sdk_sha256": "a4b8544c6a13ffa28f249ee64d74a096b84051874103fe13e89908bb9b08198a"
+  "verified_adapter_sha256": "a792f8f90ebd27bb09c936cfd6f9d483e7115e5173fdf237c041f7d151758b4c",
+  "verified_sdk_sha256": "c4d674a687d200fd09c79925117bc7558f0df78ec38c827f5473f2f37849ac54"
 }

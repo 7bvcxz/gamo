@@ -144,6 +144,9 @@ function deployedVersion(o) {
   if (!/^game-[0-9a-f]{12}\.pck$/.test(String(pack)) || !fs.existsSync(path.join(o.docs, pack))) return { version: null, error: `version.json names ${String(pack).slice(0, 60)}, which is not a deployed pack` };
   const r = readPack(path.join(o.docs, pack)); return { version: r.version, pack, error: r.readable ? (r.version ? null : 'the deployed pack has no application/config/version') : r.error, read: r };
 }
+/** Is `v` the deployed version `dv` bumped this way? A patch may be any later one: the root rules bump it with each PUSH, and not every push
+ *  deploys (Step 28 release QA round 5: Corn stood at 0.1.13 over a deployed 0.1.12, the plan said 0.1.14 and this gate refused it). */
+const bumpedFrom = (dv, v, bump) => (bump === 'major' ? v[0] === dv[0] + 1 && v[1] === 0 : bump === 'minor' ? v[0] === dv[0] && v[1] === dv[1] + 1 : v[0] === dv[0] && v[1] === dv[1] && v[2] > dv[2]);
 /** The version a release would ship: the build's must be the deployed one bumped (patch unless the owner asked). */
 function versionGate(o, m, { bump = 'patch', owner_request: req = null } = {}) {
   const v = parseVersion(m.inputs.game_version);
@@ -153,7 +156,7 @@ function versionGate(o, m, { bump = 'patch', owner_request: req = null } = {}) {
   const d = deployedVersion(o); const dv = parseVersion(d.version);
   if (!dv) return { ok: false, detail: `the deployed version cannot be read: ${d.error ?? d.version}` };
   const want = nextVersion(dv, bump);
-  return { ok: want.join('.') === v.join('.'), detail: { deployed: dv.join('.'), build: v.join('.'), expected: want.join('.'), bump, ...(req ? { owner_request: req } : {}) } };
+  return { ok: bumpedFrom(dv, v, bump), detail: { deployed: dv.join('.'), build: v.join('.'), expected: want.join('.'), or: 'a later patch of it (each push bumps the patch, not every push deploys)', bump, ...(req ? { owner_request: req } : {}) } };
 }
 /** Pack entries Godot rewrites on export (import metadata, remaps, scenes and resources it may convert, scripts it may
  *  compile, uid sidecars): never compared byte for byte with the source. */
@@ -287,11 +290,16 @@ export function register(reg) {
   }, async (inp, ctx) => {
     const o = projectOf(ctx, inp.project); const info = readProject(o.dir); const bump = inp.bump ?? 'patch';
     if (bump !== 'patch' && !inp.owner_request) throw new StudioError('E_SCHEMA', `a ${bump} version change needs the owner's explicit request, recorded: name where the owner asked (owner_request)${inp.owner_asked ? '; owner_asked alone is not a record' : ''} (the root rules: patch +0.0.1 otherwise)`);
-    const now = parseVersion(info.version); const next = now ? nextVersion(now, bump).join('.') : null;
+    const now = parseVersion(info.version); const deployed = o.public && now ? parseVersion(deployedVersion(o).version) : null;
+    // the source may be ahead of what is deployed already (pushed, not deployed): that version can go out as it is
+    const ahead = !!deployed && bumpedFrom(deployed, now, bump); const next = !now ? null : ahead ? now.join('.') : nextVersion(deployed ?? now, bump).join('.');
+    // a source that stands above what this bump gives (a minor above, for a patch) is not brought down to it: no version is lowered, and what stands there was somebody's to ask for
+    const above = !!deployed && !!now && !ahead && (() => { const n = parseVersion(next); const i = [0, 1, 2].find((k) => now[k] !== n[k]); return i !== undefined && now[i] > n[i]; })();
     const qd = await ctx.invoke('qa.discover', { project: inp.project });
     const qa_gate = qd.ok ? { declared: true } : { declared: false, why: `${qd.error.code}: ${qd.error.message}`.slice(0, 300) };
     const why = !o.public ? 'Studio\'s reference and nested projects are never released to the public catalogue'
-      : !now ? `application/config/version ${info.version === null ? 'is not set' : `${info.version} is not MAJOR.MINOR[.PATCH]`}: the patch policy has nothing to bump` : null;
+      : !now ? `application/config/version ${info.version === null ? 'is not set' : `${info.version} is not MAJOR.MINOR[.PATCH]`}: the patch policy has nothing to bump`
+      : above ? `application/config/version ${info.version} stands above ${next}, the ${bump} bump of the deployed ${deployed.join('.')}: a version is not lowered, and a minor or major one needs the owner's recorded request (bump, owner_request)` : null;
     const gates = [
       { id: 'build-verified', how: 'build.verify of the build: hashes, pack, bridges, version, Chromium desktop and mobile (a verification with browser:false does not count)' },
       { id: 'pack-clean', how: 'the pack read, nothing of Studio, no test, no adapter' },
@@ -299,12 +307,12 @@ export function register(reg) {
       { id: 'qa-gate', how: `qa.run on the build's commit: every required check of the gate ran and passed${qa_gate.declared ? '' : ` — this project declares no QA gate yet, so its releases are blocked here (${qa_gate.why})`}` },
       { id: 'same-commit', how: 'that QA run judged the build\'s commit, clean, and the build is not dirty' },
       { id: 'same-source', how: 'the build\'s source tree is the clean tree of the QA run\'s commit' },
-      { id: 'version', how: now ? `application/config/version ${info.version} → ${next} (${bump}): the build carries the deployed version bumped` : why ?? 'no version' },
+      { id: 'version', how: above ? why : now ? `application/config/version ${ahead ? `${info.version}, above the deployed ${deployed.join('.')}` : `${info.version} → ${next}`} (${bump}): the build carries the deployed version bumped` : why ?? 'no version' },
       { id: 'rollback', how: `release.rehearse of the build: docs/${o.p.path}/ as deployed now saved, hashed and restored byte for byte` },
     ];
-    return { releasable: o.public && !!now, why_not: why, version: { now: info.version, next, bump, ...(inp.owner_request ? { owner_request: inp.owner_request } : {}) }, gates, qa_gate,
+    return { releasable: !why, why_not: why, version: { now: info.version, deployed: deployed ? deployed.join('.') : null, next, bump, ...(inp.owner_request ? { owner_request: inp.owner_request } : {}) }, gates, qa_gate,
       deploy: o.public ? { by: 'a person, or a session the owner authorized; Studio does not deploy',
-        steps: [`bump application/config/version to ${next ?? '(set a version first)'} and commit it`, 'build.export that commit (clean)', 'build.verify the build (with the browser)', 'qa.run on that commit', `release.rehearse (docs/${o.p.path}/ as deployed now)`, 'release.verify {build, qa_run}',
+        steps: [above ? `settle the version first: ${why}` : ahead ? `application/config/version is ${info.version} already, above the deployed ${deployed.join('.')}: it can go out as it is (a push that changes the game bumps the patch again)` : `bump application/config/version to ${next ?? '(set a version first)'} and commit it`, 'build.export that commit (clean)', 'build.verify the build (with the browser)', 'qa.run on that commit', `release.rehearse (docs/${o.p.path}/ as deployed now)`, 'release.verify {build, qa_run}',
           `./deploy-web.sh ${o.p.path}: it re-exports the game in place, so what it writes is a new artifact, not the verified build`, 'release.check-deployed {build}: the deployed pack holds the verified build\'s files byte for byte and its version, and the deployed page runs in Chromium',
           'commit the game and docs/ paths, push main', `check https://7bvcxz.github.io/gamo/${o.p.path}/index.html loads the new pack`] } : null,
       rollback: o.public ? { what: `docs/${o.p.path}/ as deployed now, hashed (release.rehearse); the shared docs/engine/ is content-addressed and not part of it`, restore: 'git revert of the release commit, or the rollback artifact copied back' } : null };

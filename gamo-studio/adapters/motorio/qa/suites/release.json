@@ -29,7 +29,9 @@
           "gamo-studio",
           "studio/runner",
           "adapter.gd",
-          "design/"
+          "res://tests/",
+          "res://tools/",
+          "res://design/"
         ],
         "max_pck_bytes": 6291456
       }

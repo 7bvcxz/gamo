@@ -138,7 +138,10 @@ data families say why they have nothing.
 - **all data:** everything but the file format.
 
 Each field is listed with its role, unit and bounds, one row per instance. An id is shown, not edited (ids are
-immutable). An emptied number is not a change.
+immutable). An emptied number is not a change. A module with more than 150 fields shows 150 and has a field to find the
+others by the words of their names, or by a value (Step 36).
+
+**Numbers in code** (Step 36): the constants of the scripts that the adapter names (CONTENT.md §4b), to read. Nothing there can be edited.
 
 The editing loop:
 - **Edit → Preview** (`content.plan`: the diff and the problems; nothing written).

@@ -177,6 +177,50 @@
       "calls": "Main._press_button"
     },
     {
+      "id": "settings",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Show or hide the numbers panel, the mirrored layout, the numbers, and turn the sound on or off, by name; with nothing named it only says",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          },
+          "panel": {
+            "type": "boolean"
+          },
+          "mirror": {
+            "type": "boolean"
+          },
+          "numbers": {
+            "type": "boolean"
+          },
+          "sound": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261224T000000000Z-abcdef",
+            "mirror": true
+          }
+        },
+        {
+          "input": {
+            "session": "session-20261224T000000000Z-abcdef"
+          }
+        }
+      ],
+      "ui_equivalent": "the small buttons",
+      "calls": "Main._press_button"
+    },
+    {
       "id": "new_session",
       "level": "action",
       "side_effect": "input",
@@ -830,6 +874,15 @@
     "note": "the game writes no file: a session is one sitting",
     "gameplay_saves": []
   },
+  "content": {
+    "code": {
+      "scripts": {
+        "folder": "scripts"
+      }
+    },
+    "reload": "restart",
+    "note": "The game keeps its numbers in its scripts: read here, changed there. Moving them to a data file is a change of the game (ADOPTION.md)."
+  },
   "scenarios": {
     "dir": "scenarios",
     "note": "a sitting by swipes and taps only, from the start of the road"
@@ -838,7 +891,11 @@
     "dir": "timescale",
     "note": "the sitting at every speed against its stepped run"
   },
+  "qa": {
+    "dir": "qa",
+    "note": "the game's gate: functional, release, save, time, unit"
+  },
   "verified_source_tree_sha256": "1213c105c1eb225d0b24ddd86baf496438fefa1cfe7a0757b65dfdace9f107a0",
-  "verified_adapter_sha256": "ad63cefb344c23eb982ad2535530350f5dc79072fe07e962ddf44bf48e142009",
-  "verified_sdk_sha256": "a4b8544c6a13ffa28f249ee64d74a096b84051874103fe13e89908bb9b08198a"
+  "verified_adapter_sha256": "c3e3cc9d1940d13893bee9e9e731dde1b7197926024167f0c8fc6cb668f7dd5a",
+  "verified_sdk_sha256": "c4d674a687d200fd09c79925117bc7558f0df78ec38c827f5473f2f37849ac54"
 }

@@ -57,7 +57,8 @@ code { font-family: ui-monospace, monospace; font-size: 12px; background: #0e101
 .anim-frame b { color: var(--accent); }
 #an-def { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; }
 .pair { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
-.pair input { min-width: 0; max-width: 100%; }
+.pair input, .pair select { min-width: 0; max-width: 100%; }
+table.fields td code, table.fields th { overflow-wrap: anywhere; }
 .scroll-x { max-width: 100%; overflow-x: auto; }
 .fields.wrap td, .fields.wrap th { overflow-wrap: anywhere; word-break: break-word; }
 .engine-shot img.sheet { width: auto; max-width: 100%; }

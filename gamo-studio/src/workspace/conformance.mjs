@@ -14,6 +14,7 @@ import { timeLint, domainOf } from './timelint.mjs';
 import { readProject } from './godotproject.mjs';
 import { userDirsOf } from './discover.mjs';
 import { makeSessionCopy } from './sessioncopy.mjs';
+import { codeScripts } from './gamescript.mjs';
 
 export function adapterPaths(project, repo = REPO_ROOT) {
   const dir = project.kind === 'studio' ? path.join(repo, path.dirname(project.path), 'adapter') : path.join(repo === REPO_ROOT ? STUDIO_ROOT : path.join(repo, 'gamo-studio'), 'adapters', project.id);
@@ -258,10 +259,20 @@ export function staticConformance(project, repo = REPO_ROOT) {
   const kept = outsideState(gameDir); const said = (m.persistence?.outside ?? []).flatMap((r) => r.names.map((name) => ({ in: r.in, name }))); const key = (x) => `${x.in}:${x.name}`; const has = new Set(said.map(key)); const there = new Set(kept.map(key));
   const open = kept.map(key).filter((k) => !has.has(k)); const gone = [...has].filter((k) => !there.has(k));
   // carried means that the adapter does it: it names the node, or whose variable it is and the variable, as one is reached (.name, "name"): a word somewhere in its text is not that
-  const code = fs.readFileSync(a.script, 'utf8').split('\n').map((l) => l.replace(/#.*$/, '')).join('\n'); const whose = (f) => { const c = fs.existsSync(path.join(gameDir, f)) ? /^class_name\s+(\w+)/m.exec(fs.readFileSync(path.join(gameDir, f), 'utf8'))?.[1] : null; return code.includes(f) || (c && new RegExp(`\\b${c}\\b`).test(code)); };
+  const code = fs.readFileSync(a.script, 'utf8').split('\n').map((l) => stripComment(l)).join('\n'); const whose = (f) => { const c = fs.existsSync(path.join(gameDir, f)) ? /^class_name\s+(\w+)/m.exec(fs.readFileSync(path.join(gameDir, f), 'utf8'))?.[1] : null; return code.includes(f) || (c && new RegExp(`\\b${c}\\b`).test(code)); };
   const unnamed = (m.persistence?.outside ?? []).filter((r) => r.how === 'carried').flatMap((r) => r.names.filter((n) => !(r.in === 'autoload' ? code.includes(`/root/${n}`) : whose(r.in) && new RegExp(`\\.${n}\\b|"${n}"`).test(code))).map((n) => `${r.in}:${n}`));
   const notInScene = (m.persistence?.outside ?? []).filter((r) => r.how === 'scene' && !(r.in !== 'autoload' && fs.existsSync(path.join(gameDir, r.in)) && madeInPlay(gameDir, r.in) && kept.some((k) => k.in === r.in && k.resource) && r.names.every((n) => kept.some((k) => k.in === r.in && k.name === n && k.resource)) && /\bcarry\b/i.test(code))).map((r) => r.in);
   add('T-ADP-OUTSIDE every autoload, static variable and variable of a Resource script is answered for (persistence.outside): a checkpoint of the scene does not see them', open.length === 0 && gone.length === 0 && unnamed.length === 0 && notInScene.length === 0, { found: kept.length, unanswered: open, not_there: gone, carried_by_nobody: unnamed, ...(notInScene.length ? { not_of_the_scene: notInScene } : {}) });
+  // what the data commands are told to read, to write and to ask is there (Step 36): a script that the game renamed is missed here and not at the first question
+  if (m.content) {
+    const c = m.content; const isFile = (d, f) => fs.existsSync(path.join(d, f)) && fs.statSync(path.join(d, f)).isFile(); const lost = [];
+    for (const f of Object.values(c.files ?? {})) if (!isFile(gameDir, f)) lost.push(`${project.path}/${f}`); else try { JSON.parse(fs.readFileSync(path.join(gameDir, f), 'utf8')); } catch (e) { lost.push(`${project.path}/${f}: ${e.message}`); }
+    for (const f of [c.schema, c.migrations, c.check?.script].filter(Boolean)) if (!isFile(a.dir, f)) lost.push(`the adapter's ${f}`);
+    for (const f of c.check?.needs ?? []) if (!isFile(gameDir, f)) lost.push(`${project.path}/${f}`);
+    for (const [n, x] of Object.entries(c.code ?? {})) if (x.script ? !isFile(gameDir, x.script) : !fs.existsSync(path.join(gameDir, x.folder)) || !Object.keys(codeScripts(gameDir, { [n]: x })).length) lost.push(`${project.path}/${x.script ?? `${x.folder} (no script with a constant)`}`);
+    codeScripts(gameDir, c.code, Object.keys(c.files ?? {}), lost);
+    add('T-ADP-DATA the data files, the schema, the judge and the scripts that content names are there', lost.length === 0, { missing: lost });
+  }
   const names = namesCheck(gameDir);
   add('T-ADP-NAMES no GamoStudioRunner class and no res://studio/ in the game', names.length === 0, { names });
   // the player's own folder, which nothing may touch: named wrongly, every check that it was left alone looks at a folder that is not there (Step 30 review m5)

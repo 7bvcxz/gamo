@@ -150,7 +150,7 @@ func _run() -> void:
 	ring.size = 3
 	for i in 5:
 		ring.add("e", i, {"i": i})
-	ok(ring.window() == {"first": 3, "last": 5, "size": 3} and ring.since(4).size() == 1 and ring.since(0).size() == 3, "the ring keeps the last and says which", ring.window())
+	ok(ring.window() == {"oldest": 3, "last": 5, "size": 3} and ring.since(4).size() == 1 and ring.since(0).size() == 3, "the ring keeps the last and says which", ring.window())
 	ok(carry.pick({"a": {"b": 2}}, "a.b") == {"value": 2} and carry.pick({"a": {}}, "a.c").has("error"), "a value by its path, or why not")
 	for n in [b, d]:
 		n.free()

@@ -33,7 +33,8 @@ written atomically with a SHA-256 checksum (like a checkpoint):
   queue order (tick, then the order it was queued), with the tick it was first applied at (actions,
   key / mouse / touch gestures, focus, fixture edits, and the game's own commands); `ticks`: per tick (or every N), the canonical
   hash (first 16 hex) and a short hash of each top-level field of the canonical projection; `events`:
-  the game's events, drained every tick from the seq the recording began at (≤ 200,000; the ones the
+  the game's events, drained every tick from the seq the recording began at, each with `tick`, the game's own clock, and `at`, Studio's
+  tick, and `early: true` where the game stamped it with the tick before (SDK 0.2.3) (≤ 200,000; the ones the
   game's own buffer dropped between two ticks are counted).
 
 **The game's own commands** (`game.<id>.<command>`, a game's manifest `commands`) are inputs of level `game` (Step 28's
@@ -114,17 +115,21 @@ different seed shows as a divergence at the first draw.
 `replay.play` starts a new isolated session (from tick 0, or by restoring the start checkpoint),
 queues the recorded inputs at their ticks in their recorded order, runs to the end (or `until_tick`)
 in step mode or at a speed, records its own hashes, inputs and events, and compares. The start, the end, `until_tick` and
-a seek's tick are Studio's ticks, and a play or seek runs that many of them (and cuts the game's events, which carry the
-game's own clock, on Studio's tick: the two differ by one constant within a playable replay, round 4's R4-T1) (Step 28 save QA round 3, D18: it ran until the
-game's own `tick` reached them, and after a load_save or reset re-based the game's clock a recording made from a checkpoint
-taken after it ran past its end, or not at all). A play cut where a recorded game command runs (`until_tick` the tick
-before the command's input) compares the events through the tick before: the command runs between ticks and its events
-carry the tick before its input (D19); `events_through` says which tick. It compares:
+a seek's tick are Studio's ticks, and a play or seek runs that many of them. A recorded event carries both clocks: `tick`, the
+game's own, which is compared, and `at`, Studio's, on which a play is cut (SDK 0.2.3; round 4's R4-T1, round 5's D29: a finger can
+reset the game inside a recording, so the two do not differ by one constant). (Step 28 save QA round 3, D18: a play ran until the
+game's own `tick` reached the end, and after a load_save or reset re-based the game's clock a recording made from a checkpoint
+taken after it ran past its end, or not at all.) An `until_tick` before the start is refused, as a seek's is, and so is a comparison of two
+recordings that have no tick in common, up to the cut where there is one (`replay.compare`, `against`): "equal" with nothing compared is no answer. While a recording runs no
+checkpoint is put back in the session (`E_SESSION`): it is one run from its start to its end. A game command, or a finger on the HUD, acts between ticks, and the game stamps its events with the tick before
+its input (D19); `at` is the tick of the input, so a play cut just before it (`until_tick`) has neither the input nor its events. In a
+recording without `at` both sides are cut by the game's stamp, and such a play compares the events through the tick before; `events_through` says which tick. It compares:
 
 - **equal** — every recorded tick hash matches (`state_equal`), the input and event logs match
   (`log_equal`), the build matches and the runs end at the same tick (review M5);
 - **first divergence** — the first tick whose hash differs, the top-level fields whose hashes differ,
-  the inputs and events recorded and played at that tick;
+  the inputs and events recorded and played at that tick (Studio's: `at`; in a recording without it, the
+  game's own, which after a load is another: Step 28 regression QA round 5);
 - **first input difference** and **first event difference** in the two logs;
 - **configuration differences** in the header (source tree, adapter, SDK, platform, quantum, engine).
   Exact replay is promised only for the same build, platform, quantum and adapter (ARCHITECTURE §6.4).

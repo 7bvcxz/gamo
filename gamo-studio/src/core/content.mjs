@@ -7,12 +7,15 @@
 //   x-ref    "<file>:<pointer with *>" — the value must be one of the ids found there (typed cross-references)
 //   x-asset  {ext} — a res:// path that must exist in the game folder with that extension
 //   x-bounds [x, y, w, h] — a point or rect (area) that must lie inside
+//   x-by-data true on a file (or a part of it): what the schema does not describe there is described by the data itself (Step 36)
 // Gameplay rules are not modelled here: they stay in the game, which reads the files.
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { StudioError } from './errors.mjs';
+import { layout } from './jsontext.mjs';
+import { whole, marked } from './bydata.mjs';
 
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 /** Test hook (in-process tests only): fail the n-th file replacement of the next content commit, to prove the rollback. */
@@ -47,22 +50,33 @@ export function parsePointer(p) {
   return p.slice(1).split('/').map((t) => t.replace(/~1/g, '/').replace(/~0/g, '~'));
 }
 const ptr = (tokens) => (tokens.length ? `/${tokens.map((t) => String(t).replace(/~/g, '~0').replace(/\//g, '~1')).join('/')}` : '');
-export function getAt(doc, tokens) { let v = doc; for (const t of tokens) { if (v === null || typeof v !== 'object' || !(Array.isArray(v) ? /^\d+$/.test(t) && Number(t) < v.length : Object.hasOwn(v, t))) return undefined; v = v[Array.isArray(v) ? Number(t) : t]; } return v; }
+export function getAt(doc, tokens) { let v = doc; for (const t of tokens) { if (v === null || typeof v !== 'object' || !(Array.isArray(v) ? INDEX.test(t) && Number(t) < v.length : Object.hasOwn(v, t))) return undefined; v = v[Array.isArray(v) ? Number(t) : t]; } return v; }
 
+const INDEX = /^(?:0|[1-9]\d*)$/;      // /l/01 is no element of /l
 /** The schema node for a path (following properties and items), and the nearest annotated role/unit. */
 export function schemaAt(schema, tokens) {
   let s = schema; const trail = [s];
   for (const t of tokens) {
     if (!s) return { node: null, trail };
-    if (s.type === 'array' || s.items) s = /^\d+$/.test(t) || t === '-' ? s.items : null;
+    if (s.type === 'array' || s.items) s = INDEX.test(t) ? s.prefixItems?.[Number(t)] ?? s.items : t === '-' ? s.items : null;
     else s = s.properties?.[t] ?? (typeof s.additionalProperties === 'object' ? s.additionalProperties : null);
     trail.push(s);
   }
   return { node: s, trail };
 }
 
+const ready = new Map();   // the last few, by what they were made of: a schema is compiled once
+/** The adapter's schema of a file with what `x-by-data` leaves to the file (bydata.mjs); the schema itself when it leaves nothing. */
+export function completeSchema(schema, text) {
+  if (!marked(schema)) return schema;
+  const key = sha(`${JSON.stringify(schema)}\0${text}`); if (ready.has(key)) return ready.get(key);
+  const done = whole(schema, layout(text)); ready.set(key, done);
+  if (ready.size > 24) { const [old, s] = ready.entries().next().value; ready.delete(old); ajv.removeSchema(s); compiled.delete(s); }
+  return done;
+}
+
 // ---------------------------------------------------------------- validation
-const ajv = new Ajv2020({ allErrors: true, strict: false, allowUnionTypes: true });
+const ajv = new Ajv2020({ allErrors: true, strict: false, allowUnionTypes: true, verbose: true });
 const compiled = new WeakMap();
 const compile = (s) => { if (!compiled.has(s)) compiled.set(s, ajv.compile(s)); return compiled.get(s); };
 
@@ -70,7 +84,7 @@ const compile = (s) => { if (!compiled.has(s)) compiled.set(s, ajv.compile(s)); 
 function walk(doc, schema, fn, tokens = []) {
   if (!schema) return;
   if (schema['x-role'] || schema['x-ref'] || schema['x-asset'] || schema['x-bounds'] || schema['x-unit'] || schema['x-centred-bounds'] || schema['x-scene-sets']) fn(doc, tokens, schema);
-  if (Array.isArray(doc)) { if (schema.items) doc.forEach((e, i) => walk(e, schema.items, fn, [...tokens, String(i)])); return; }
+  if (Array.isArray(doc)) { if (schema.items || schema.prefixItems) doc.forEach((e, i) => walk(e, schema.prefixItems?.[i] ?? schema.items, fn, [...tokens, String(i)])); return; }
   if (doc && typeof doc === 'object') for (const [k, v] of Object.entries(doc)) walk(v, schema.properties?.[k] ?? (typeof schema.additionalProperties === 'object' ? schema.additionalProperties : null), fn, [...tokens, k]);
 }
 const idsAt = (docs, sel) => {
@@ -88,14 +102,15 @@ export function validateDocs(docs, schemas, { gameDir } = {}) {
   const problems = [];
   for (const [file, schema] of Object.entries(schemas)) {
     const doc = docs[file]; if (doc === undefined) { problems.push({ code: 'schema', file, path: '', detail: `the file ${file} is missing` }); continue; }
-    const v = compile(schema); if (!v(doc)) for (const e of v.errors) problems.push({ code: 'schema', file, path: e.instancePath, detail: e.message + (e.params?.allowedValues ? ` (${e.params.allowedValues.join(', ')})` : '') });
+    const v = compile(schema); if (!v(doc)) for (const e of v.errors) problems.push({ code: 'schema', file, path: e.instancePath, detail: e.message + (e.params?.allowedValues ? ` (${e.params.allowedValues.join(', ')})` : '') + (e.keyword === 'additionalProperties' ? ` (${e.params.additionalProperty})` : '') + (e.keyword === 'type' && e.parentSchema?.['x-from-data'] ? ', as the game\'s file has it' : '') + (e.parentSchema?.['x-why'] && e.keyword !== 'type' ? `: ${e.parentSchema['x-why']}` : '') });
     const seen = new Map();
     walk(doc, schema, (val, tokens, s) => {
       const at = ptr(tokens);
       // unique ids: a string id across the whole file; a number id (a level's number) within its collection — every
       // scalar type is checked (Step 17 review H-2: a second "level 1" was never caught)
       if (s['x-role'] === 'id' && (typeof val === 'string' || typeof val === 'number')) {
-        const key = typeof val === 'string' ? `s:${val}` : `n:${tokens.map((t) => (/^\d+$/.test(t) ? '*' : t)).join('/')}:${val}`;
+        // an id that the data alone declares names its record in its own list (Momonium's stages: every kind of building has a `sow`)
+        const key = s['x-from-data'] ? `l:${ptr(tokens.slice(0, -2))}:${val}` : typeof val === 'string' ? `s:${val}` : `n:${tokens.map((t) => (/^\d+$/.test(t) ? '*' : t)).join('/')}:${val}`;
         if (seen.has(key)) problems.push({ code: 'duplicate_id', file, path: at, detail: `id ${JSON.stringify(val)} is also at ${seen.get(key)}` }); else seen.set(key, at);
       }
       if (s['x-ref'] && val !== null && val !== undefined) { const ids = idsAt(docs, s['x-ref']); if (!ids.includes(val)) problems.push({ code: 'dangling_ref', file, path: at, detail: `${JSON.stringify(val)} names nothing in ${s['x-ref']} (${ids.join(', ')})` }); }
@@ -144,6 +159,7 @@ export function applyChanges(docs, changes, schemas, { allowFormat = false } = {
     const tokens = parsePointer(c.path); if (!tokens.length) throw new StudioError('E_SCHEMA', `change ${i}: a whole file is not one change`, { violation: 'path', change: i });
     const { node, trail } = schemaAt(schemas[file], tokens);
     if (!node) throw new StudioError('E_SCHEMA', `change ${i}: ${file}:${c.path} is not a field of the game's schema`, { violation: 'path', change: i, path: c.path });
+    if (op !== 'remove' && c.value === undefined) throw new StudioError('E_SCHEMA', `change ${i}: ${op} of ${file}:${c.path} names no value`, { violation: 'value', change: i, path: c.path });
     const role = node['x-role'] ?? null; const unit = node['x-unit'] ?? null;
     const parentTokens = tokens.slice(0, -1); const key = tokens.at(-1); const parent = getAt(next[file], parentTokens);
     if (parent === undefined || parent === null || typeof parent !== 'object') throw new StudioError('E_SCHEMA', `change ${i}: ${c.path} has no parent in ${file}`, { violation: 'path', change: i });
@@ -168,6 +184,29 @@ export function applyChanges(docs, changes, schemas, { allowFormat = false } = {
     diff.push({ file, path: c.path, op, before: before === undefined ? null : before, after: op === 'remove' ? null : c.value, role, unit });
   }
   return { docs: next, diff };
+}
+
+/**
+ * What a change does that nothing refuses and its maker may not mean, told beside the plan: a fraction where the file has whole numbers alone and the
+ * adapter does not say what the loader makes of them; a value where the file shows no example of one; fields that are taken away.
+ */
+export function toldOf(changes, schemas, before, after) {
+  const out = []; const at = (o, file, p) => getAt(o[file], parsePointer(p));
+  for (const c of changes) { const file = c.file ?? 'content'; const tokens = parsePointer(c.path); const { node } = schemaAt(schemas[file], tokens); if (!node) continue;
+    if (c.op !== 'remove') {
+      const go = (v, s, t) => { if (s?.['x-no-example'] && v !== null) out.push({ code: 'no_example', file, path: ptr(t), detail: 'the file shows no value of this kind here: what the game makes of it only the game can say' });
+        else if (typeof v === 'number') { if (s?.['x-whole'] && s.type === 'number' && !Number.isInteger(v)) out.push({ code: 'fraction', file, path: ptr(t), detail: `${v}: every number here is whole in the game's file; a loader that reads whole numbers cuts the fraction off` }); }
+        else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) go(x, Array.isArray(v) ? s?.prefixItems?.[Number(k)] ?? s?.items : s?.properties?.[k], [...t, k]); };
+      go(c.value, node, tokens);
+    }
+    // an element taken from a list is what it says; a name taken from a record is a field that something may read
+    const was = at(before, file, c.path); const now = c.op === 'remove' ? undefined : at(after, file, c.path); const gone = [];
+    const missing = (x, y, t) => { if (Array.isArray(x) || !x || typeof x !== 'object') return; for (const [k, v] of Object.entries(x)) { if (!y || typeof y !== 'object' || !Object.hasOwn(y, k)) gone.push(ptr([...t, k])); else missing(v, y[k], [...t, k]); } };
+    const list = Array.isArray(getAt(before[file], tokens.slice(0, -1)));
+    if (c.op === 'remove') { if (was !== undefined && !list && at(after, file, c.path) === undefined) gone.push(c.path); } else if (was !== undefined) missing(was, now, tokens);
+    if (gone.length) out.push({ code: 'removed', file, path: c.path, detail: `${gone.slice(0, 6).join(', ')}${gone.length > 6 ? ` and ${gone.length - 6} more` : ''}: no longer in the file; a game that reads ${gone.length > 1 ? 'them' : 'it'} finds nothing, and content.revert is what brings ${gone.length > 1 ? 'them' : 'it'} back`, removed: gone });
+  }
+  return out;
 }
 
 /** Compare two document sets field by field (leaves only): [{file, path, before, after}]. */

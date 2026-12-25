@@ -1,0 +1,36 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "save",
+  "kind": "save",
+  "title": "Save: a checkpoint of that play goes on as the play did",
+  "checks": [
+    {
+      "id": "checkpoint-roundtrip",
+      "type": "save",
+      "title": "Checkpoints in the first rows and with a full basket (1,800 and 3,300), gone on with to 4,300",
+      "requirements": [
+        "REQ-CHECKPOINT"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot"
+      ],
+      "kinds": [
+        "code",
+        "save"
+      ],
+      "risk": "medium",
+      "timeout_s": 1800,
+      "with": {
+        "scenario": "natural-route",
+        "checkpoints": [
+          1800,
+          3300
+        ],
+        "until": 4300
+      }
+    }
+  ]
+}

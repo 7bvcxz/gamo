@@ -20,11 +20,13 @@ import { engineIdentity } from '../../src/workspace/engine.mjs';
 const home = tmp('gs-int-home-');
 const SANDBOX = path.join(STUDIO_ROOT, 'reference', 'sandbox');
 
-test('doctor: every check passes on this machine (a memory warning is host state, reported, not failed — F-L4)', async (t) => {
+test('doctor: every check passes on this machine (a warning about the host is reported, not failed — F-L4)', async (t) => {
   const d = await doctor();
   const notPass = d.checks.filter((c) => c.status !== 'pass');
   for (const c of notPass) t.diagnostic(`${c.status}: ${c.id} ${JSON.stringify(c.detail)}`);
-  assert.deepEqual(notPass.filter((c) => !(c.id === 'memory available' && c.status === 'warn')).map((c) => c.id), []);
+  // little memory, or a Studio home that a person made and others may read, is the host's state: said, with what to do (Step 28 regression QA round 5)
+  const HOST = ['memory available', 'studio home closed to others'];
+  assert.deepEqual(notPass.filter((c) => !(HOST.includes(c.id) && c.status === 'warn')).map((c) => c.id), []);
 });
 
 test('NEGATIVE (F-M1): doctor fails the browser check when Playwright would look in an empty cache', () => {

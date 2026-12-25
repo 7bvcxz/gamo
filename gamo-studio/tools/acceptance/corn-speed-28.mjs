@@ -38,7 +38,8 @@ import { slowRepeats } from './repeats.mjs';
 
 // two checkpoints of one tick are the same whole: every leaf, but how long ago a notice was put up, which the picture keeps in wall time (Step 35: `game.picture.ages`, compared
 // with nothing) and which no two runs have in common
-const AGE = 'game.picture.ages'; const sameWhole = (d) => !!d?.same_state && !d.truncated && d.changes.every((c) => c.path === AGE);
+// …and the notice's text with it, which the HUD takes down after five seconds of wall time, and the HUD's redraw key that holds it
+const WALL = ['game.picture.ages', 'game.picture.hud._notice', 'game.picture.hud._sig']; const sameWhole = (d) => !!d?.same_state && !d.truncated && d.changes.every((c) => WALL.includes(c.path));
 const STUDIO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'); const REPO = path.dirname(STUDIO);
 const out = path.resolve(process.argv[2] ?? fs.mkdtempSync(path.join(os.tmpdir(), 'gs-corn-speed-'))); fs.mkdirSync(out, { recursive: true });
 const arg = (k, d = null) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
@@ -261,7 +262,7 @@ try {
         h1.push(hash(S1.sid)); h2.push(hash(S2.result.session)); hc.push(R.ok ? hash(R.result.session) : null);
       }
       const firstApart = hc.findIndex((x, k) => x !== h2[k]);
-      C.reload = { save_tick: ownTick, la: La.ok, lb: Lb.ok, hash_after_load: [ha, hb], hashes_equal_600: JSON.stringify(h1) === JSON.stringify(h2), a_vs_b_game_leaves: gameLeaves(ab).filter((p) => p !== AGE),
+      C.reload = { save_tick: ownTick, la: La.ok, lb: Lb.ok, hash_after_load: [ha, hb], hashes_equal_600: JSON.stringify(h1) === JSON.stringify(h2), a_vs_b_game_leaves: gameLeaves(ab).filter((p) => !WALL.includes(p)),
         save_omits: rules(omit), continuation_vs_reload: { first_apart_after_ticks: firstApart < 0 ? null : (firstApart + 1) * 30, compared_every: 30, over: 600 } };
       check('C. the game\'s own save loaded under Studio\'s clock (a declared re-base) is the game loading that file in a fresh session: the same state, whole (every game leaf), and the same state hash every 30 ticks for 600', La.ok && Lb.ok && ha === hb && ab?.same_state && C.reload.a_vs_b_game_leaves.length === 0 && C.reload.hashes_equal_600, C.reload);
       check(`C. (reported) what the shipped save leaves out, at the same tick: ${C.reload.save_omits.length} variables of the simulation a checkpoint carries; the exact continuation and the reloaded save ${firstApart < 0 ? 'stay equal in the projection for 600 ticks' : `part after ${(firstApart + 1) * 30} ticks`}`, !!omit && R.ok, { save_omits: C.reload.save_omits, continuation_vs_reload: C.reload.continuation_vs_reload });

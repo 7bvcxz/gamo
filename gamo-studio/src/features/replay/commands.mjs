@@ -9,7 +9,7 @@ import { withMeta, createAjv } from '../../registry/registry.mjs';
 import { STUDIO_ROOT } from '../../core/paths.mjs';
 import { StudioError } from '../../core/errors.mjs';
 import { SID, TICK, obj, sessionPort, sessionMeta } from '../../core/sessionargs.mjs';
-import { replayPath, makeReplay, writeReplay, readReplay, compareRuns, listReplays, inputChunks } from '../../core/replays.mjs';
+import { replayPath, makeReplay, writeReplay, readReplay, compareRuns, listReplays, inputChunks, studioStamp, noTickInCommon } from '../../core/replays.mjs';
 import { snapshotPath, headerOf, makeDocument, writeSnapshot, snapshotBody, takeArgs, applyArgs, applyCheckpoint, loadSnapshot } from '../../core/snapshots.mjs';
 import { deviceInput } from '../../core/device.mjs';
 import { studioHome } from '../../workspace/home.mjs';
@@ -34,7 +34,7 @@ async function pages(port, sid, what) {
   for (;;) { const r = await port.request(sid, 'replay.rec.get', { what, since, limit: 2000 }); out.push(...r.items); since = r.next; if (!r.truncated) return { items: out, fixture: r.fixture, start_tick: r.start_tick }; }
 }
 /** The recording's events (drained by the runner every tick from the recording's start: review M4). */
-const eventsOf = async (port, sid) => (await pages(port, sid, 'events')).items.map((e) => ({ seq: e.seq, tick: e.tick, kind: e.kind, data: e.data ?? null }));
+const eventsOf = async (port, sid) => (await pages(port, sid, 'events')).items.map((e) => ({ seq: e.seq, tick: e.tick, ...(e.at != null ? { at: Number(e.at) } : {}), ...(e.early ? { early: true } : {}), kind: e.kind, data: e.data ?? null }));
 /** The tolerance profile a recording is compared with: the adapter's at record time, kept in the header (review M1). */
 const profileOf = (m) => (m?.replay?.compare === 'tolerance' && m?.replay?.tolerance?.fields ? { compare: 'tolerance', tolerance: { fields: m.replay.tolerance.fields } } : { compare: 'exact', tolerance: null });
 /** The start checkpoint as recorded, or why it cannot be used (review H4: a name reused rewrote it). */
@@ -211,12 +211,17 @@ export function register(reg) {
     output: { type: 'object', required: ['equal', 'compared'], properties: { session: { type: ['string', 'null'] }, equal: { type: 'boolean', description: 'state, logs, build and end tick all equal' },
       state_equal: { type: 'boolean' }, log_equal: { type: 'boolean', description: 'inputs and events equal' }, same_end: { type: 'boolean' }, compare: { enum: ['exact', 'tolerance'] }, compared: { type: 'integer', 'x-unit': 'ticks' }, within_tolerance: { type: 'integer', 'x-unit': 'ticks' },
       first_divergence: { type: ['object', 'null'] }, first_input_difference: { type: ['object', 'null'] }, first_event_difference: { type: ['object', 'null'] }, config: { type: 'array', items: { type: 'object' } },
-      events_through: { type: 'string', description: 'the last tick whose events were compared: the end, or the tick before when the play is cut where a game command runs (its events carry the tick before its input)' },
+      events_through: { type: 'string', description: 'the last tick whose events were compared: the end, or the tick before when a recording made before SDK 0.2.3 is cut where a game command or a pointer acts (its events carry the tick before its input)' },
       tick: TICK, type: { type: 'string' }, effective_speed: { type: ['number', 'null'], 'x-unit': 'ratio' } } },
     examples: [{ input: { project: 'gamo-studio-reference-sandbox', name: 'level1-route', mode: 'engine-fixed-step', speed: '20' } }],
   }, async (inp, ctx) => {
     const port = sessionPort(ctx); const home = homeOf(ctx);
     const doc = readReplay(replayPath(home, inp.project, inp.name), validHeader); const ref = inp.against ? readReplay(replayPath(home, inp.project, inp.against), validHeader) : doc;
+    // "equal" with nothing compared is no answer (the third way to round 5's D32)
+    if (inp.against) {
+      const upTo = (d) => ({ ticks: d.body.ticks.filter((t) => Number(t.tick) <= (inp.until_tick ?? Infinity)) }); const [x, y] = [upTo(doc), upTo(ref)];
+      if (!x.ticks.length || !y.ticks.length || noTickInCommon(x, y)) throw new StudioError('E_SCHEMA', `${inp.name} (ticks ${doc.body.start_tick} to ${doc.body.end_tick}) and ${inp.against} (${ref.body.start_tick} to ${ref.body.end_tick}) have no recorded tick in common${inp.until_tick === undefined ? '' : ` up to ${inp.until_tick}`}: nothing can be compared`);
+    }
     // a game command that sets a state (a save loaded, a reset, a new world) is recorded and labelled, never played as a tick input
     const gf = gameFixtureOf(doc);
     if (gf) throw new StudioError('E_UNSUPPORTED', `${inp.name} carries a game fixture command (${gf.name} at tick ${gf.tick}): it sets a state that no input made (a save loaded, a reset, a new world), which a playback does not repeat as a tick input; play from a checkpoint taken after it`, { tick: Number(gf.tick), command: gf.name });
@@ -232,6 +237,8 @@ export function register(reg) {
       // keep_session was NOT-MEASURED — "the runner runs engine-fixed-step while the gateway recorded step")
       if (inp.mode === 'engine-fixed-step' || inp.speed) { await port.request(sid, 'clock.set', { mode: 'engine-fixed-step', speed: inp.speed ?? '1' }, { mutation: true, control: true }); port.setMode?.(sid, 'engine-fixed-step'); }
       const end = inp.until_tick ?? Number(doc.body.end_tick);
+      // as replay.seek answers: nothing was compared, and "equal" was the answer (Step 28 QA round 5, D32)
+      if (end < Number(doc.body.start_tick)) throw new StudioError('E_SCHEMA', `tick ${end} is before the replay's start (${doc.body.start_tick}): a replay has nothing before its start`);
       // the replay's start, end, until_tick and per-tick hashes count Studio's tick: the playback runs that many of them (Step
       // 28 save QA round 3, D18). It ran until the game's `tick` reached the end, and after a load_save or reset re-based the
       // game's own clock (CLOCK_CONTRACT §10) that clock is not Studio's: a recording made from a checkpoint taken after the
@@ -243,17 +250,21 @@ export function register(reg) {
       const ins = await pages(port, sid, 'inputs'); const ticks = await pages(port, sid, 'ticks'); const evs = await eventsOf(port, sid);
       const played = { header: header(port, sid, doc.header.start, hasFixture(doc), levelsOf(ins.items), { mode: doc.header.mode, pendingAtStart: doc.header.pending_at_start ?? 0, profile: prof }), ticks: ticks.items, inputs: ins.items, events: evs, end_tick: end };
       // an event carries the game's own clock, which after a load_save or reset re-base is not Studio's tick (round 4's R4-T1:
-      // after a load that raised the clock no playback was equal, and a cut after a reset reported an event difference). Within
-      // a playable replay the two differ by one constant (a command that re-bases the clock is a fixture, refused at playback),
-      // the same in the recording and the play, which starts from the recording's checkpoint: events are cut on Studio's tick
+      // after a load that raised the clock no playback was equal, and a cut after a reset reported an event difference). Events
+      // are cut on Studio's tick: `at`, which the runner writes beside the game's (SDK 0.2.3). A recording made before has none:
+      // there the two clocks differ by one constant, unless a finger reset the game inside it (round 5's D29, D37), and a whole
+      // play is not cut at all
       const cs = await port.request(sid, 'clock.state'); const off = Number(cs.game_clock) - Number(cs.tick);
-      const studioTick = (e) => Number(e.tick) - off;
+      const whole = end >= Number(ref.body.end_tick);
+      // one clock for both sides: the play has `at` whatever the recording has (two cards on two ticks in a row were "not equal" for it)
+      const stamped = ref.body.events.some((e) => e.at === undefined); const studioTick = (e) => (!stamped ? e.at : whole ? 0 : studioStamp(e, off));
       const recorded = { ...ref.body, header: ref.header, end_tick: Math.min(end, Number(ref.body.end_tick)), ticks: ref.body.ticks.filter((t) => Number(t.tick) <= end),
         inputs: ref.body.inputs.filter((e) => Number(e.applied_tick ?? e.tick) <= end), events: ref.body.events.filter((e) => studioTick(e) <= end) };
-      // a game command runs between ticks and its events carry the tick before its input's (D19): a playback cut at that tick
-      // (until_tick) has not run the command, the recording logged its events there. The events are then compared through the
-      // tick before; that tick's state hash is still compared
-      const cutAtCommand = inp.until_tick !== undefined && ref.body.inputs.some((e) => e.kind === 'game' && Number(e.applied_tick ?? e.tick) === end + 1);
+      // a game command, or a finger or a mouse on the HUD, runs between ticks, and the game stamps its events with the tick before its
+      // input's (D19; round 5's gameplay QA for the pointer). `at` is the tick of the input, and the cut is right by itself. In a recording
+      // without it a playback cut at that tick (until_tick) has not taken the input whose events the recording logged there: the
+      // events are then compared through the tick before; that tick's state hash is still compared
+      const cutAtCommand = inp.until_tick !== undefined && stamped && ref.body.inputs.some((e) => ['game', 'mouse', 'touch'].includes(e.kind) && Number(e.applied_tick ?? e.tick) === end + 1);
       if (cutAtCommand) { recorded.events = recorded.events.filter((e) => studioTick(e) < end); played.events = played.events.filter((e) => studioTick(e) < end); }
       // the profile is the recording's, not the adapter's of today; exact unless it declared tolerance (review M1)
       const cmp = compareRuns(recorded, played, { tolerance: prof.compare === 'tolerance' ? prof.tolerance : null });
@@ -309,6 +320,7 @@ export function register(reg) {
     examples: [{ input: { project: 'gamo-studio-reference-sandbox', a: 'route', b: 'route-altered' } }],
   }, (inp, ctx) => {
     const home = homeOf(ctx); const A = readReplay(replayPath(home, inp.project, inp.a), validHeader); const B = readReplay(replayPath(home, inp.project, inp.b), validHeader);
+    if (noTickInCommon(A.body, B.body)) throw new StudioError('E_SCHEMA', `${inp.a} (ticks ${A.body.start_tick} to ${A.body.end_tick}) and ${inp.b} (${B.body.start_tick} to ${B.body.end_tick}) have no recorded tick in common: nothing can be compared`);
     return compareRuns({ ...A.body, header: A.header }, { ...B.body, header: B.header, end_tick: B.body.end_tick }, { tolerance: inp.tolerance ?? null });
   });
 }

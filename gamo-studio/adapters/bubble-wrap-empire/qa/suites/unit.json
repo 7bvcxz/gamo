@@ -1,0 +1,62 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "unit",
+  "kind": "unit",
+  "title": "Unit: the game's own tests, headless in an isolated copy, and the adapter against the code",
+  "checks": [
+    {
+      "id": "conformance",
+      "type": "command",
+      "title": "Static conformance: every function classified, no rule on the wall clock, eligible for engine-fixed-step (adapter.conformance)",
+      "requirements": [
+        "REQ-TIME-EQUIV"
+      ],
+      "paths": [
+        "**/*.gd",
+        "*.tscn",
+        "project.godot"
+      ],
+      "kinds": [
+        "code",
+        "clock"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "command": "adapter.conformance",
+        "input": {
+          "project": "bubble-wrap-empire"
+        },
+        "expect": {
+          "ok": true
+        }
+      }
+    },
+    {
+      "id": "rules",
+      "type": "godot-script",
+      "title": "The rules (tests/test_sim.gd)",
+      "requirements": [
+        "REQ-RULES"
+      ],
+      "paths": [
+        "**/*.gd",
+        "*.tscn",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_sim.gd"
+      }
+    }
+  ]
+}

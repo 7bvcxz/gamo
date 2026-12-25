@@ -1,0 +1,95 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "unit",
+  "kind": "unit",
+  "title": "Unit: the game's own tests, headless in an isolated copy, and the adapter against the code",
+  "checks": [
+    {
+      "id": "conformance",
+      "type": "command",
+      "title": "Static conformance: every function classified, no rule on the wall clock, eligible for engine-fixed-step (adapter.conformance)",
+      "requirements": [
+        "REQ-TIME-EQUIV"
+      ],
+      "paths": [
+        "**/*.gd",
+        "*.tscn",
+        "project.godot"
+      ],
+      "kinds": [
+        "code",
+        "clock"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "command": "adapter.conformance",
+        "input": {
+          "project": "windup"
+        },
+        "expect": {
+          "ok": true
+        }
+      }
+    },
+    {
+      "id": "rules",
+      "type": "godot-script",
+      "title": "The rules, the balance, the variants, the input (tests/unit)",
+      "requirements": [
+        "REQ-RULES"
+      ],
+      "paths": [
+        "**/*.gd",
+        "*.tscn",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "high",
+      "timeout_s": 900,
+      "with": {
+        "script": "res://tests/framework/runner.gd",
+        "args": [
+          "--suite",
+          "unit"
+        ]
+      }
+    },
+    {
+      "id": "screen",
+      "type": "godot-script",
+      "title": "The scene: boot, failures, variants, animation (tests/integration)",
+      "requirements": [
+        "REQ-SCREEN"
+      ],
+      "paths": [
+        "**/*.gd",
+        "*.tscn",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 900,
+      "with": {
+        "script": "res://tests/framework/runner.gd",
+        "args": [
+          "--suite",
+          "integration"
+        ]
+      }
+    }
+  ]
+}

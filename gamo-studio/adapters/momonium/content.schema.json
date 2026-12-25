@@ -1,0 +1,295 @@
+{
+  "format": "gamo-content-schema",
+  "format_version": 1,
+  "note": "What the game's own loader says of its numbers (src/data/game_data.gd), and their units. Everything it does not say is left to the file itself (x-by-data): each field is a number, a text or a flag as it stands there. No range here is Studio's: the loader itself is asked about every change too (content.check).",
+  "files": {
+    "balance": {
+      "x-by-data": true,
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "object",
+          "properties": {
+            "money": {
+              "type": "number",
+              "minimum": 0,
+              "x-role": "balance",
+              "x-unit": "money"
+            },
+            "level": {
+              "type": "integer",
+              "minimum": 1,
+              "x-role": "balance"
+            },
+            "exp": {
+              "type": "number",
+              "minimum": 0,
+              "x-role": "balance"
+            },
+            "island": {
+              "type": "object",
+              "properties": {
+                "origin": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "size": {
+                  "type": "array",
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              }
+            }
+          }
+        },
+        "clock": {
+          "type": "object",
+          "properties": {
+            "day_seconds": {
+              "type": "number",
+              "minimum": 1,
+              "x-role": "balance",
+              "x-unit": "s"
+            },
+            "phases": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "object",
+                "x-from-data": true,
+                "properties": {
+                  "from": {
+                    "type": "number",
+                    "minimum": 0,
+                    "exclusiveMaximum": 1,
+                    "x-role": "balance",
+                    "x-unit": "day"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "land": {
+          "type": "object",
+          "properties": {
+            "base": {
+              "type": "number",
+              "minimum": 1,
+              "x-role": "balance",
+              "x-unit": "money"
+            },
+            "growth": {
+              "type": "number",
+              "minimum": 1,
+              "x-role": "balance"
+            },
+            "round_to": {
+              "type": "number",
+              "minimum": 1,
+              "x-role": "balance"
+            }
+          }
+        }
+      }
+    },
+    "art": {
+      "x-by-data": true,
+      "type": "object",
+      "properties": {
+        "projection": {
+          "type": "object",
+          "properties": {
+            "tile_width": {
+              "type": "integer",
+              "minimum": 16,
+              "multipleOf": 2,
+              "x-role": "balance",
+              "x-unit": "px"
+            },
+            "elevation_deg": {
+              "type": "number",
+              "minimum": 50,
+              "maximum": 60,
+              "x-role": "balance",
+              "x-unit": "deg"
+            },
+            "cliff_height": {
+              "type": "number",
+              "minimum": 0,
+              "x-role": "balance"
+            }
+          }
+        }
+      }
+    },
+    "buildings": {
+      "x-by-data": true,
+      "type": "object",
+      "properties": {
+        "types": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "x-from-data": true,
+            "properties": {
+              "size": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "x-role": "balance",
+                  "x-unit": "tiles"
+                }
+              },
+              "build_seconds": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "x-role": "balance",
+                "x-why": "src/data/game_data.gd: build_seconds must be > 0",
+                "x-unit": "s"
+              },
+              "cost": {
+                "type": "object",
+                "x-from-data": true,
+                "properties": {
+                  "money": {
+                    "type": "number",
+                    "minimum": 0,
+                    "x-role": "balance",
+                    "x-unit": "money",
+                    "x-why": "src/data/game_data.gd: cost must be money >= 0"
+                  }
+                }
+              },
+              "unlock": {
+                "type": "object",
+                "x-from-data": true,
+                "properties": {
+                  "level": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "x-role": "balance"
+                  }
+                }
+              },
+              "cycle": {
+                "type": "object",
+                "x-from-data": true,
+                "properties": {
+                  "stages": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "x-from-data": true,
+                      "properties": {
+                        "seconds": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "x-role": "balance",
+                          "x-why": "src/data/game_data.gd: a stage must take time (seconds > 0)",
+                          "x-unit": "s"
+                        },
+                        "cooldown": {
+                          "type": "number",
+                          "minimum": 0,
+                          "x-role": "balance",
+                          "x-unit": "s"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "housing": {
+                "type": "object",
+                "x-from-data": true,
+                "properties": {
+                  "capacity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "x-role": "balance"
+                  },
+                  "rest": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 1,
+                    "x-role": "balance"
+                  }
+                }
+              },
+              "amenity": {
+                "type": "object",
+                "x-from-data": true,
+                "properties": {
+                  "happiness": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "x-role": "balance",
+                    "x-why": "src/data/game_data.gd: amenity needs happiness > 0"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "items": {
+      "x-by-data": true
+    },
+    "letters": {
+      "x-by-data": true
+    },
+    "recipes": {
+      "x-by-data": true,
+      "type": "object",
+      "properties": {
+        "recipes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "x-from-data": true,
+            "properties": {
+              "seconds": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "x-role": "balance",
+                "x-why": "src/data/game_data.gd: seconds must be > 0",
+                "x-unit": "s"
+              }
+            }
+          }
+        }
+      }
+    },
+    "research": {
+      "x-by-data": true,
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "x-from-data": true,
+            "properties": {
+              "seconds": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "x-role": "balance",
+                "x-why": "src/data/game_data.gd: seconds must be > 0",
+                "x-unit": "s"
+              }
+            }
+          }
+        }
+      }
+    },
+    "store": {
+      "x-by-data": true
+    }
+  }
+}

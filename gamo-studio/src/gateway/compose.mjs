@@ -87,6 +87,9 @@ export function buildRegistry({ repo = REPO_ROOT, adaptersDir = path.join(STUDIO
         // its class travels with it: the runner records the command into a replay as an input, and labels a fixture (Step 28
         // gameplay QA D4: a replay of earned play held its keys and none of its cards)
         const r = await ctx.sessions.request(session, 'game.command', { name: c.id, args, side_effect: c.side_effect }, { mutation: true, timeoutMs: c.timeout_ms ?? 30000 });
+        // a function of the adapter that dies of a script error answers an empty record: that is no answer, and was passed on as done (Step 36: the
+        // Fun Lab's speaker, asked for where there is none)
+        if (r.result && typeof r.result === 'object' && !Object.keys(r.result).length) throw new StudioError('E_RUNTIME', `game.${game}.${c.id} answered nothing: its code failed (the session's log says where)`, { session });
         return r.result;   // the queue answers {result, revision}: the command's answer is the adapter's, as before
       });
     }

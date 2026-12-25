@@ -15,7 +15,7 @@ that reason (`E_UNSUPPORTED`) and writes nothing; audio can still be recorded th
 | Command | Gives |
 |---|---|
 | `capture.screenshot` | the next drawn frame as a PNG, with its metadata (below); optional `redact` boxes |
-| `capture.frames` | N consecutive drawn frames (≤ 600 per request) and a `manifest.json`; `with_state` pairs each frame with the canonical state hash and the last event of its tick, and the events over the set |
+| `capture.frames` | N consecutive drawn frames (≤ 600 per request) and a `manifest.json`; `with_state` pairs each frame with the canonical state hash and the last event of its tick, and the events over the set, the first frame's tick with them. `capture.ticks` looks at the tick before its first, so every tick has its own. `capture.frames` begins on a tick that has run: what the game stamped with the tick before it (a command, a finger on the HUD, a sound played late, the reference's coins) is not among its first tick's |
 | `capture.contact_sheet` | a frame set laid out 1:1 in one lossless PNG grid; the cells listed with their frames and ticks |
 | `capture.video` | a frame set encoded by an encoder on this machine (ffv1 or APNG lossless; VP9 or H.264 lossy, said so); the frame set is kept beside it |
 | `capture.audio.start` / `.stop` | the game's mix as a WAV (native) |

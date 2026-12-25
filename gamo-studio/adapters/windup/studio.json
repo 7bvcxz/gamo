@@ -272,6 +272,48 @@
       "calls": "the signals of Hud the buttons emit"
     },
     {
+      "id": "settings",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Set the volume or reduced motion by name, and say what both are; with neither it only says",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          },
+          "volume": {
+            "enum": [
+              "full",
+              "half",
+              "off"
+            ]
+          },
+          "reduced_motion": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261224T000000000Z-abcdef",
+            "reduced_motion": true
+          }
+        },
+        {
+          "input": {
+            "session": "session-20261224T000000000Z-abcdef"
+          }
+        }
+      ],
+      "ui_equivalent": "the speaker and the star, top left",
+      "calls": "the signals of Hud the buttons emit"
+    },
+    {
       "id": "variant",
       "level": "fixture",
       "side_effect": "fixture",
@@ -1507,6 +1549,27 @@
       }
     ]
   },
+  "content": {
+    "files": {
+      "balance": "data/balance.json",
+      "variants": "data/variants.json"
+    },
+    "schema": "content.schema.json",
+    "check": {
+      "script": "tools/check_data.gd",
+      "needs": [
+        "src/game/balance.gd"
+      ],
+      "by": "src/game/balance.gd Balance.problems()"
+    },
+    "reload": "restart",
+    "code": {
+      "src": {
+        "folder": "src"
+      }
+    },
+    "note": "The game plays a variant over the balance (C, unless the page's address names another)."
+  },
   "scenarios": {
     "dir": "scenarios",
     "note": "the first dolls, wound by the mouse and Space only, from a fresh atelier"
@@ -1515,7 +1578,11 @@
     "dir": "timescale",
     "note": "that play at every speed against its stepped run"
   },
+  "qa": {
+    "dir": "qa",
+    "note": "the game's gate: data, functional, release, save, time, unit"
+  },
   "verified_source_tree_sha256": "ba6980240e0cc3eaa74bc7be21107ca7c803791d267e6375d3e0a0b920c0fe9d",
-  "verified_adapter_sha256": "d2c8cc4d6fde9f3d7a5de6dd3df5e7eaaf0f5cefc6314f429d3570c9a50af6af",
-  "verified_sdk_sha256": "a4b8544c6a13ffa28f249ee64d74a096b84051874103fe13e89908bb9b08198a"
+  "verified_adapter_sha256": "884dc2ce0554e3d2128dcf23a843d2a64c92a470ac0fa77ba661c26fa3f9b79d",
+  "verified_sdk_sha256": "c4d674a687d200fd09c79925117bc7558f0df78ec38c827f5473f2f37849ac54"
 }

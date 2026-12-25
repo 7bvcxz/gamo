@@ -30,7 +30,8 @@ import { removeTree } from './scratch.mjs';
 
 // two checkpoints of one tick are the same whole: every leaf, but how long ago a notice was put up, which the picture keeps in wall time (Step 35: `game.picture.ages`, compared
 // with nothing) and which no two runs have in common
-const sameWhole = (d) => !!d?.same_state && !d.truncated && d.changes.every((c) => c.path === 'game.picture.ages');
+// …and the notice's text with it, which the HUD takes down after five seconds of wall time, and the HUD's redraw key that holds it
+const WALL = ['game.picture.ages', 'game.picture.hud._notice', 'game.picture.hud._sig']; const sameWhole = (d) => !!d?.same_state && !d.truncated && d.changes.every((c) => WALL.includes(c.path));
 const STUDIO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'); const REPO = path.dirname(STUDIO);
 const out = path.resolve(process.argv[2] ?? fs.mkdtempSync(path.join(os.tmpdir(), 'gs-corn-earned-'))); fs.mkdirSync(out, { recursive: true });
 const arg = (k, d = null) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };

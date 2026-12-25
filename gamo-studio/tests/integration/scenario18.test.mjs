@@ -264,3 +264,8 @@ test('T-SCN-DELTA-LOWS (Step 18 delta L-D3: SM-R, SM-B): a rendered-clock run lo
   const o = ok(await g.invoke('scenario.run', { project: REF, id: off }, FIX)).runs[0];
   assert.deepEqual([o.provenance.label, o.provenance.earned], ['fixture-assisted', false], JSON.stringify(o.provenance));
 });
+
+test('T-SCN-EARLY (the reviews of Step 28 round 5\'s answers): an event that happens between two ticks is asserted at the tick it ran at or at the one the game stamped on it, which is what events.since shows; no other', async () => {
+  const at = (id, tick) => own({ ...ref('completion'), id, title: `the first coin at tick ${tick}`, assertions: [{ event: 'coin', tick, count: 1 }] }); const got = [];
+  for (const tick of [68, 69, 70, 71]) got.push(ok(await g.invoke('scenario.run', { project: REF, id: at(`coin-at-${tick}`, tick) })).runs[0].pass); assert.deepEqual(got, [false, true, true, false]);
+});

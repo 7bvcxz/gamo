@@ -1,0 +1,36 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "save",
+  "kind": "save",
+  "title": "Save: a checkpoint of that play goes on as the play did",
+  "checks": [
+    {
+      "id": "checkpoint-roundtrip",
+      "type": "save",
+      "title": "Checkpoints with the kettle on and with customers in the queue (1,800 and 4,500), gone on with to 7,500",
+      "requirements": [
+        "REQ-CHECKPOINT"
+      ],
+      "paths": [
+        "**/*.gd",
+        "*.tscn",
+        "project.godot"
+      ],
+      "kinds": [
+        "code",
+        "save"
+      ],
+      "risk": "medium",
+      "timeout_s": 1800,
+      "with": {
+        "scenario": "factory-shift",
+        "checkpoints": [
+          1800,
+          4500
+        ],
+        "until": 7500
+      }
+    }
+  ]
+}

@@ -488,7 +488,7 @@
       "id": "settings",
       "level": "action",
       "side_effect": "input",
-      "summary": "The settings panel: the language (en or ko) and the sound, as its buttons do",
+      "summary": "The settings panel: the language (en or ko) and the sound, as its buttons do; it answers what both are, and with neither named it only says",
       "input": {
         "properties": {
           "session": {
@@ -3470,7 +3470,7 @@
       },
       {
         "kind": "ui",
-        "id_pattern": "^ui:(upgrade|gear|close|settings_done|world)$",
+        "id_pattern": "^ui:(upgrade|gear|close|settings_done|world|settings_en|settings_ko|settings_sound|settings_reset|confirm_reset|confirm_cancel)$",
         "space": "screen"
       }
     ],
@@ -3672,7 +3672,12 @@
     },
     "schema": "content.schema.json",
     "reload": "restart",
-    "note": "Step 27: the art manifest the game reads at start (Atlas, Iso, ArtCheck): animation speeds and loops, sprite anchors and rectangles. The balance is GDScript constants in Defs.gd: read through state, never edited as data."
+    "code": {
+      "scripts": {
+        "folder": "scripts"
+      }
+    },
+    "note": "Step 27: the art manifest the game reads at start (Atlas, Iso, ArtCheck): animation speeds and loops, sprite anchors and rectangles. The balance is GDScript constants in Defs.gd: read with content.get --file defs, never edited as data."
   },
   "scenarios": {
     "dir": "scenarios",
@@ -3682,7 +3687,11 @@
     "dir": "timescale",
     "note": "Step 28 part 2: Corn's time-equivalence matrix (corn-matrix): the route at step, 1x, 10x, 20x and max, headless and rendered, with its faults and release claims"
   },
+  "qa": {
+    "dir": "qa",
+    "note": "the game's gate: data, functional, release, save, time, unit"
+  },
   "verified_source_tree_sha256": "b9041b0cbd4b3f95e1fbca34f007da9633bcb87a7a07666ff8376dd3552a01c3",
-  "verified_adapter_sha256": "4d9b214d76ee9dfcb560dcedeb2ac6595bd26b245cfbb10833cf3cb050f21eea",
-  "verified_sdk_sha256": "a4b8544c6a13ffa28f249ee64d74a096b84051874103fe13e89908bb9b08198a"
+  "verified_adapter_sha256": "692e249b5edb7058beed97f4348dfd31acaef6759b53dac743b1ffb466c5d59a",
+  "verified_sdk_sha256": "c4d674a687d200fd09c79925117bc7558f0df78ec38c827f5473f2f37849ac54"
 }

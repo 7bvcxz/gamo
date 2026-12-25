@@ -11,7 +11,7 @@ import { blank, encodePng } from '../../src/core/png.mjs';
 import { tmp } from '../helpers/tmp.mjs';
 
 const SID = 'session-20261215T000000000Z-abcdef';
-function fakePort(runDir, events) {
+function fakePort(runDir, events, clocks = null) {
   return {
     get: () => ({ session: SID, runtime: 'native-rendered', renderer: 'gl_compatibility', conformance: 'verified', run: path.basename(runDir) }),
     build: () => ({ project: 'p', rate: 60, identity_sha256: 'a'.repeat(64), build: {} }),
@@ -19,7 +19,7 @@ function fakePort(runDir, events) {
     async request(sid, cmd, args) {
       if (cmd === 'capture.frames') {
         const frames = [10, 11].map((t, i) => { const f = path.join(args.dir, `frame-${String(i).padStart(6, '0')}.png`); const b = encodePng(blank(4, 4, [i * 50, 0, 0, 255])); fs.writeFileSync(f, b);
-          return { frame: String(100 + i), source_frame: String(100 + i), tick: String(t), path: f, sha256: crypto.createHash('sha256').update(b).digest('hex'), width: 4, height: 4, state_hash: 'b'.repeat(64), last_event_seq: 3 + i }; });
+          return { frame: String(100 + i), source_frame: String(100 + i), tick: String(t), path: f, sha256: crypto.createHash('sha256').update(b).digest('hex'), width: 4, height: 4, state_hash: 'b'.repeat(64), last_event_seq: [3, 6][i], ...(clocks ? { game_clock: String(clocks[i]) } : {}) }; });
         return { frames, presentation: { exact: true, reasons: [] } };
       }
       if (cmd === 'events.since') return events(args);
@@ -32,14 +32,19 @@ test('T-EVD-R-EVENTS (L4): the paired events are those of the captured ticks, ov
   const home = tmp('gs-e14u-'); const runDir = path.join(home, 'runs', SID); fs.mkdirSync(runDir, { recursive: true });
   const reg = buildRegistry(); const asked = [];
   // the runner's own paging: the events AFTER the cursor, two at most a page (adapter.gd events_since); the read happens after
-  // the clock ran on to tick 12
-  const all = [{ seq: 4, tick: 10, kind: 'a' }, { seq: 5, tick: 11, kind: 'b' }, { seq: 6, tick: 11, kind: 'c' }, { seq: 7, tick: 12, kind: 'late' }];
+  // the clock ran on to tick 12. The events carry the game's own clock, which a load had raised: they are cut by number (Step 28 QA round 5)
+  const all = [{ seq: 4, tick: 1810, kind: 'a' }, { seq: 5, tick: 1811, kind: 'b' }, { seq: 6, tick: 1811, kind: 'c' }, { seq: 7, tick: 1812, kind: 'late' }];
   const port = fakePort(runDir, ({ seq, limit }) => { asked.push(seq); const after = all.filter((e) => e.seq > seq); const n = Math.min(2, limit ?? 1000); return { events: after.slice(0, n), truncated: after.length > n }; });
   const r = await reg.invoke('capture.frames', { session: SID, count: 2, with_state: true }, { sessions: port, home });
   assert.equal(r.ok, true, JSON.stringify(r.error));
   const man = JSON.parse(fs.readFileSync(path.join(runDir, r.result.manifest), 'utf8'));
   assert.deepEqual(man.events.events.map((e) => e.kind), ['a', 'b', 'c'], 'every page, no event skipped at a page boundary, and not the later tick');
   assert.deepEqual([man.events.until_tick, asked], ['11', [3, 5]], 'the second cursor is the last seq received');
+  // the first frame's own tick is one of them: its events are those before its last that carry its clock, in one piece; one of the same number from before a reset is not
+  const ring = [{ seq: 1, tick: 1810, kind: 'before a reset' }, { seq: 2, tick: 1809, kind: 'a tick earlier' }, { seq: 3, tick: 1810, kind: 'its own' }, ...all.map((e) => ({ ...e, tick: e.tick + 1 }))];
+  const whole = fakePort(runDir, ({ seq }) => ({ events: ring.filter((e) => e.seq > seq), truncated: false }), [1810, 1812]);
+  const w = await reg.invoke('capture.frames', { session: SID, count: 2, with_state: true }, { sessions: whole, home }); assert.equal(w.ok, true, JSON.stringify(w.error));
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(runDir, w.result.manifest), 'utf8')).events.events.map((e) => e.kind), ['its own', 'a', 'b', 'c'], 'the first tick\'s own event too (the review of round 5\'s answers)');
   const sets = () => fs.readdirSync(path.join(runDir, 'artifacts', 'frames'));
   const before = sets();
   const bad = fakePort(runDir, () => { throw Object.assign(new Error('link lost'), { code: 'E_RUNTIME' }); });

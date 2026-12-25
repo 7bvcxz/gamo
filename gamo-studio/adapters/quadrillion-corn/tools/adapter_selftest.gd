@@ -49,7 +49,7 @@ func _key(id: String) -> Array:
 	var kind := id.get_slice(":", 0)
 	var rest := id.get_slice(":", 1) if id.contains(":") else ""
 	# after the things of the field the HUD's buttons, in the order the adapter names them (Step 35)
-	return [["player", "drop", "golden", "robot", "ui"].find(kind), ["upgrade", "gear", "close", "settings_done", "world"].find(rest) if kind == "ui" else (int(rest) if rest != "" else -1)]
+	return [["player", "drop", "golden", "robot", "ui"].find(kind), ["upgrade", "gear", "close", "settings_done", "world", "settings_en", "settings_ko", "settings_sound", "settings_reset"].find(rest) if kind == "ui" else (int(rest) if rest != "" else -1)]
 
 func _payload_hash() -> String:
 	return JSON.stringify((load("res://scripts/SaveStore.gd") as GDScript).call("payload", main.sim), "", true).sha256_text()

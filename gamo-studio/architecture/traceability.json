@@ -9,14 +9,18 @@
     "REG-SCHEMA",
     "CLI-DOCS",
     "EDITOR-MODULES-COMMANDS",
-    "ADP-COMMANDS"
+    "ADP-COMMANDS",
+    "CNT-BY-DATA",
+    "CNT-CODE",
+    "CNT-GAMES",
+    "SET-BY-NAME"
    ],
    "runs": [
     "corn-pilot-e2e.mjs",
     "motorio-29.mjs",
     "adopt-30.mjs"
    ],
-   "open": "every operation of Studio is a command; not every number of every game: Corn and the reference have data commands (content.*), the other seven games keep theirs in files or code, and six have no settings command beyond a press or a toggle (ADOPTION.md; #233)"
+   "open": "the named numbers in the games' scripts (constants, static variables) are read by a command and not changed by one; a number written in the middle of a function is not reached. Motorio, Corn's balance, the Fun Lab, Bubble Wrap Empire and Snowball Relay would have to read theirs from a file to have them changed, which is their owner's to decide (ADOPTION.md §6)"
   },
   {
    "asks": "U-02 commands have discoverable schemas, structured results, artifacts that can be fetched",

@@ -629,15 +629,17 @@
           },
           "ui_scale": {
             "type": "number",
-            "minimum": 0.5,
-            "maximum": 3,
-            "x-unit": "ratio"
+            "minimum": 0.45,
+            "maximum": 1.6,
+            "x-unit": "ratio",
+            "description": "the slider's own ends (Defs.UI_SCALE_*); it goes in steps, and the answer says where it is"
           },
           "game_scale": {
             "type": "number",
-            "minimum": 0.5,
-            "maximum": 3,
-            "x-unit": "ratio"
+            "minimum": 0.6,
+            "maximum": 1.6,
+            "x-unit": "ratio",
+            "description": "the slider's own ends (Defs.GAME_SCALE_*); it goes in steps, and the answer says where it is"
           }
         },
         "required": [
@@ -6928,6 +6930,15 @@
       }
     ]
   },
+  "content": {
+    "code": {
+      "scripts": {
+        "folder": "scripts"
+      }
+    },
+    "reload": "restart",
+    "note": "The game keeps its numbers in its scripts, most of them in Defs.gd: read here, changed there. Moving them to a data file is a change of the game (ADOPTION.md)."
+  },
   "scenarios": {
     "dir": "scenarios",
     "note": "Motorio plays legally from the title: see the scenario files"
@@ -6941,6 +6952,6 @@
     "note": "Step 29: Motorio's quality gate: its requirements and eight suites (unit, functional, real play, time, save, regression, performance, release)"
   },
   "verified_source_tree_sha256": "a53097741897117976efb02c3da081c791302bb1d7461374d1d7eb87e242a56b",
-  "verified_adapter_sha256": "7fc210b7d3b0d16bc936c0a4e579c12b9545ab90e82ef64d7287da04bb6d86a7",
-  "verified_sdk_sha256": "a4b8544c6a13ffa28f249ee64d74a096b84051874103fe13e89908bb9b08198a"
+  "verified_adapter_sha256": "0779b35188b3fa22075e80670d80d18b71e8daf47d870d24ec4fc952b9ca92f6",
+  "verified_sdk_sha256": "c4d674a687d200fd09c79925117bc7558f0df78ec38c827f5473f2f37849ac54"
 }

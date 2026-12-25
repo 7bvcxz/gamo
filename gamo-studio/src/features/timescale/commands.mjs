@@ -166,7 +166,9 @@ async function playRoute(ctx, port, project, { cell, route, probes, paths, entri
         if (cur !== T) throw new StudioError('E_RUNTIME', `the advance to ${T} stopped at ${cur}`);
       }
       if (probes.includes(T) || T === route.end) {
-        const take = await port.request(sid, 'snapshot.take', takeArgs(port.manifest(sid), { probe: true }), { timeoutMs: 20000 });   // read, never applied: a game without checkpoints answers what it can read (Step 30)
+        // read, never applied: a game without checkpoints answers what it can read (Step 30). A game that cannot be read whole in this tick (an animation that nothing can carry) says why; which tick it was is said here
+        const take = await port.request(sid, 'snapshot.take', takeArgs(port.manifest(sid), { probe: true }), { timeoutMs: 20000 })
+          .catch((e) => { throw e instanceof StudioError ? new StudioError(e.code, `the probe at tick ${T} of the ${cell.id ?? 'baseline'}: ${e.message}; choose another tick for it in the suite`, { ...e.details, tick: T }) : e; });
         // a suite that declares no presentation path does not read one (Step 28 part 2: Corn's projection has no presentation
         // section — its presentation follows the tick within a declared tolerance, and its frames are checked by the visual phases)
         const pres = presentation ? (await call(ctx, 'state.get', { session: sid, select: 'presentation' })).state?.value ?? null : null;
@@ -269,8 +271,9 @@ async function playRoute(ctx, port, project, { cell, route, probes, paths, entri
 /** The clock totals a segment is measured with: its tick, running wall time outside pauses and holds, held time and rate. */
 function clockOf(c) {
   const rate = Number(c.rate_hz ?? 60); const tick = Number(c.tick); const eff = typeof c.effective_speed_session === 'number' ? c.effective_speed_session : null;
-  // all executed ticks / (wall outside pauses and holds) / rate: the running wall time is tick / (eff * rate)
-  const running = eff && eff > 0 && tick > 0 ? (tick / (eff * rate)) * 1000 : Number(c.wall?.running_ms ?? 0) - Number(c.wall?.held_ms ?? 0);
+  // the ticks the session ran / (wall outside pauses and holds) / rate: the running wall time is ran / (eff * rate)
+  const ran = Number(c.simulated?.ran_here ?? tick);
+  const running = eff && eff > 0 && ran > 0 ? (ran / (eff * rate)) * 1000 : Number(c.wall?.running_ms ?? 0) - Number(c.wall?.held_ms ?? 0);
   return { tick, rate, running_ms: running, held_ms: Number(c.wall?.held_ms ?? 0), held_ticks: Number(c.held?.ticks_while_held ?? 0),
     frames: c.render?.frames_drawn !== undefined ? Number(c.render.frames_drawn) : null, mode: c.mode ?? null, speed: c.speed !== undefined ? String(c.speed) : null, draw_hz: c.render?.draw_hz ?? null, paused: c.paused ?? null };
 }
@@ -296,7 +299,7 @@ async function pages(port, sid, what) {
   for (;;) { const r = await port.request(sid, 'replay.rec.get', { what, since, limit: 2000 }); items.push(...r.items); since = r.next; if (!r.truncated) return items; }
 }
 async function recordingOf(port, sid) {
-  return { ticks: await pages(port, sid, 'ticks'), inputs: await pages(port, sid, 'inputs'), events: (await pages(port, sid, 'events')).map((e) => ({ seq: e.seq, tick: e.tick, kind: e.kind, data: e.data ?? null })) };
+  return { ticks: await pages(port, sid, 'ticks'), inputs: await pages(port, sid, 'inputs'), events: (await pages(port, sid, 'events')).map((e) => ({ seq: e.seq, tick: e.tick, ...(e.at != null ? { at: Number(e.at) } : {}), ...(e.early ? { early: true } : {}), kind: e.kind, data: e.data ?? null })) };
 }
 /** CPU time and peak memory of the sessions' process trees over the play (each session measured from its first to its last read). */
 function processCost(stats) {
@@ -408,21 +411,20 @@ export function register(reg) {
       faultResults.push(fr);
     }
     const release = releaseVerdicts(suite.release, results);
-    const verdict = matrixVerdict({ baseOk, routeChecks, exercisedBy: ex, cells: results, faults: faultResults, release, undeclared }); const pass = verdict.pass;
     // what was tested: the commit, whether uncommitted files were in it, every session's build (review M-4). A dirty run
     // decides nothing for a release: its claims are reported, not eligible
     const dirt = checkoutDirty(ctx, inp.project);
     const identity = { commit: baseId.source_commit, dirty: dirt.dirty, dirty_paths: dirt.paths, dirty_checked: dirt.checked ?? [], source_tree_sha256: baseId.source_tree_sha256, sdk_sha256: baseId.sdk_sha256, adapter_manifest_sha256: baseId.adapter_manifest_sha256,
       adapter_script_sha256: baseId.adapter_script_sha256, engine_version: baseId.engine_version, engine_binary_sha256: baseId.engine_binary_sha256, include_dirty: inp.include_dirty ?? true, conformance: baseId.conformance, ...(baseId.drift ? { drift: baseId.drift } : {}) };
-    const releaseEligible = pass && identity.dirty === false && identity.conformance === 'verified';   // and an adapter that nobody saw live on this game decides none (AUDIT H3)
+    const verdict = matrixVerdict({ baseOk, routeChecks, exercisedBy: ex, cells: results, faults: faultResults, release, undeclared, identity }); const pass = verdict.pass;
     const report = { format: 'gamo-timescale-report', format_version: 1, run, suite: suite.id, project: inp.project, title: suite.title, started_at: new Date(t0).toISOString(), finished_at: new Date().toISOString(),
       suite_sha256: crypto.createHash('sha256').update(fs.readFileSync(s.file)).digest('hex'), route: { scenario: route.doc.id, sha256: route.sha256, ticks: route.end, game_seconds: route.end / (base.rate ?? 60) },
-      host: { before: hostBefore, after: hostContext() }, pass, why: verdict.why, identity, release_eligible: releaseEligible,
+      host: { before: hostBefore, after: hostContext() }, pass, why: verdict.why, identity, release_eligible: verdict.release_eligible,
       baseline: { ...summary(base), ok: baseOk, route_checks: routeChecks, probe_hashes: base.probes.map((p) => ({ tick: p.tick, state_hash: p.state_hash })) },
       exercised: ex, cells: results, faults: faultResults, release, wall_ms: Date.now() - t0,
       cells_skipped: suite.cells.filter((c) => !cells.includes(c)).map((c) => c.id), faults_skipped: inp.faults === false ? suite.faults.map((f) => f.id) : [] };
     const file = path.join(dir, `${run}.json`); fs.writeFileSync(file, JSON.stringify(report, null, 2));
-    return withMeta({ run, pass, why: verdict.why, identity, release_eligible: releaseEligible, report: path.relative(home, file), baseline: report.baseline, cells: results.map(brief), faults: faultResults, release, exercised: ex, host: report.host, wall_ms: report.wall_ms }, identity.conformance === 'stale' ? { warnings: [`conformance: stale — ${driftSays(identity.drift)}: the cells are compared, and the matrix decides no release (gstudio adapter.conform)`] } : {});
+    return withMeta({ run, pass, why: verdict.why, identity, release_eligible: verdict.release_eligible, report: path.relative(home, file), baseline: report.baseline, cells: results.map(brief), faults: faultResults, release, exercised: ex, host: report.host, wall_ms: report.wall_ms }, identity.conformance === 'stale' ? { warnings: [`conformance: stale — ${driftSays(identity.drift)}: the cells are compared, and the matrix decides no release (gstudio adapter.conform)`] } : {});
   });
 
   reg.register({ ...common, id: 'timescale.report', version: '1.0.0', stateful: false, summary: 'A past time-equivalence report: one by its run id, or a suite\'s newest',

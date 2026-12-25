@@ -244,11 +244,11 @@ function section8() {
       && (k === 'step' ? r[k].verdict === 'PASS' : r[k].verdict !== 'FAIL') && r[k].replay_command_failures === 0, r[k]);
   }
   // round 3's D19 (save QA): a play cut at the tick before a recorded card (until_tick 4,198; the card's input is at 4,199)
-  // has not run the card, while the recording logged the card's events at 4,198 (a command runs between ticks): the events
-  // are compared through 4,197 and the play is equal; before the fix it reported a log difference
+  // has not run the card, while the game stamps the card's events with 4,198 (a command runs between ticks): the recording has
+  // them at Studio's tick 4,199 and the play is equal, events and all; before the fix it reported a log difference
   const cut = cli('replay.play', { project: GAME, name: 'd4-card', mode: 'step', until_tick: 4198 }); const cutSid = cut.result?.session ?? null; if (cutSid) { started.push(cutSid); cli('session.stop', { session: cutSid }); }
   r.cut_before_card = cut.ok ? { equal: cut.result.equal, log_equal: cut.result.log_equal, state_equal: cut.result.state_equal, compared: cut.result.compared, events_through: cut.result.events_through ?? null, first_event_difference: cut.result.first_event_difference } : cut.error;
-  check('D19: a play cut at 4,198, the tick before the recorded card, is equal — its events compared through 4,197, its state through 4,198', cut.ok && cut.result.equal === true && cut.result.log_equal === true && cut.result.events_through === '4197', r.cut_before_card);
+  check('D19: a play cut at 4,198, the tick before the recorded card, is equal — its events and its state compared through 4,198', cut.ok && cut.result.equal === true && cut.result.log_equal === true && cut.result.events_through === '4198', r.cut_before_card);
   // round 4's D24 (performance QA): a play cut at its own start (until_tick 0) runs no tick — it ran one past it (tick 1,
   // unequal) once the play counted Studio's ticks with `Math.max(1, …)`; evidence capture from a replay's start too
   const at0 = cli('replay.play', { project: GAME, name: 'd4-card', mode: 'step', until_tick: 0 }); const at0Sid = at0.result?.session ?? null; if (at0Sid) { started.push(at0Sid); cli('session.stop', { session: at0Sid }); }
@@ -335,7 +335,7 @@ function section8() {
     waitAttach(aid, (a0?.attach ?? 0) + 1, null, 30000);
     // walking inside the recording (save QA round 4's D25 probe): the game emits events in both halves of it, so the whole
     // play and the cut at its middle compare events — without them a raised clock's play was equal with nothing compared
-    const w0 = at + 200; cli('input.batch', { session: aid, inputs: [['move_right', 5, 20], ['move_down', 30, 20], ['move_left', 55, 20], ['move_up', 75, 15]].map(([action, t, h]) => ({ action, kind: 'hold', tick: String(w0 + t), hold_ticks: h })) });
+    const w0 = at + 200; cli('input.batch', { session: aid, inputs: [['move_right', 5, 40], ['move_left', 55, 40]].map(([action, t, h]) => ({ action, kind: 'hold', tick: String(w0 + t), hold_ticks: h })) });
     cli('time.advance', { session: aid, ticks: 200 });
     const before = pick(ts(aid)); const name = `d18-${k.replace('_', '-')}`;
     const rs = cli('replay.record.start', { session: aid, name, every: 1, overwrite: true }); cli('time.advance', { session: aid, ticks: 100 });
@@ -347,13 +347,16 @@ function section8() {
     const s30 = psid ? cli('replay.seek', { session: psid, tick: start + 30 }, ['fixture']) : null; if (s30?.result?.session) { psid = s30.result.session; started.push(psid); }
     const s0 = psid ? cli('replay.seek', { session: psid, tick: start }, ['fixture']) : null; if (s0?.result?.session) { psid = s0.result.session; started.push(psid); }
     if (psid) cli('session.stop', { session: psid });
-    r.rebased[k] = { fixture: fx.ok ? fx.result : fx.error, before_recording: before, record: rs.ok ? { start: rs.result.start_tick ?? null } : rs.error, stop: st.ok ? { type: st.result.type, start_tick: st.result.start_tick ?? null, end_tick: st.result.end_tick ?? null, events: st.result.events ?? null } : st.error,
+    // an event in each half, or the cut compares nothing (round 5's D30: after the lowering load she stood against the fence)
+    const evs = st.ok ? JSON.parse(fs.readFileSync(path.join(home, 'replays', GAME, `${name}.replay.json`), 'utf8')).body.events : [];
+    const halves = [evs.filter((e) => e.at <= start + 50).length, evs.filter((e) => e.at > start + 50).length];
+    r.rebased[k] = { halves, fixture: fx.ok ? fx.result : fx.error, before_recording: before, record: rs.ok ? { start: rs.result.start_tick ?? null } : rs.error, stop: st.ok ? { type: st.result.type, start_tick: st.result.start_tick ?? null, end_tick: st.result.end_tick ?? null, events: st.result.events ?? null } : st.error,
       play: pl.ok ? { equal: pl.result.equal, log_equal: pl.result.log_equal, compared: pl.result.compared, tick: pl.result.tick, first_divergence: pl.result.first_divergence, first_event_difference: pl.result.first_event_difference } : pl.error,
       cut: cut.ok ? { equal: cut.result.equal, log_equal: cut.result.log_equal, tick: cut.result.tick, first_event_difference: cut.result.first_event_difference } : cut.error,
       seek30: s30?.ok ? { tick: s30.result.tick, matches_recording: s30.result.matches_recording } : s30?.error ?? null, seek0: s0?.ok ? { tick: s0.result.tick, matches_recording: s0.result.matches_recording } : s0?.error ?? null };
     const x = r.rebased[k];
     check(`D18, R4-T1: after a ${k} at ${at} (the game's clock re-based to ${k === 'reset' ? 0 : k === 'load_up' ? '1,800, above Studio\'s tick' : 900}), a recording from a checkpoint at ${start}, with walking that makes the game emit events, plays back equal — state and events — over exactly its 100 ticks, ending at Studio's tick ${end}; a play cut at ${start + 50} is equal; a seek to ${start + 30} and back to ${start} lands there and matches the recording`, fx.ok
-      && before?.game_clock !== before?.tick && Number(x.stop?.events) > 0 && pl.ok && pl.result.equal === true && pl.result.compared === 100 && Number(pl.result.tick) === end
+      && before?.game_clock !== before?.tick && halves.every((n) => n > 0) && pl.ok && pl.result.equal === true && pl.result.compared === 100 && Number(pl.result.tick) === end
       && cut.ok && cut.result.equal === true && Number(cut.result.tick) === start + 50
       && x.seek30?.tick === String(start + 30) && x.seek30?.matches_recording === true && x.seek0?.tick === String(start) && x.seek0?.matches_recording === true, x);
   }

@@ -437,6 +437,16 @@ func command(name: String, args: Dictionary) -> Dictionary:
 			else:
 				game.buy()
 			return {"done": game.rules.money < had, "money": game.rules.money, "level": game.rules.level}
+		"settings":
+			# by name and value; the buttons step from one to the next, so they are pressed until it is there
+			if args.has("sound"):
+				for _i in 4:
+					if game.audio.level_name() == String(args["sound"]):
+						break
+					game.toggle_sound()
+			if args.has("calm_motion") and bool(args["calm_motion"]) != game.reduced_motion:
+				game.toggle_motion()
+			return {"done": true, "settings": {"sound": game.audio.level_name(), "calm_motion": game.reduced_motion}}
 		"comfort":
 			if String(args.get("setting", "")) == "sound":
 				game.toggle_sound()

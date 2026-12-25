@@ -1,0 +1,36 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "save",
+  "kind": "save",
+  "title": "Save: a checkpoint of that play goes on as the play did",
+  "checks": [
+    {
+      "id": "checkpoint-roundtrip",
+      "type": "save",
+      "title": "Checkpoints while it rolls and after an upgrade (990 and 2,990), gone on with to 4,305",
+      "requirements": [
+        "REQ-CHECKPOINT"
+      ],
+      "paths": [
+        "**/*.gd",
+        "*.tscn",
+        "project.godot"
+      ],
+      "kinds": [
+        "code",
+        "save"
+      ],
+      "risk": "medium",
+      "timeout_s": 1800,
+      "with": {
+        "scenario": "first-sitting",
+        "checkpoints": [
+          990,
+          2990
+        ],
+        "until": 4305
+      }
+    }
+  ]
+}

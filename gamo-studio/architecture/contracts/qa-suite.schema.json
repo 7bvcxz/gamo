@@ -177,11 +177,11 @@
     },
     "with_godot_script": {
       "type": "object", "additionalProperties": false, "required": ["script"],
-      "properties": { "script": { "type": "string", "pattern": "^res://[A-Za-z0-9_./-]+\\.gd$" } }
+      "properties": { "script": { "type": "string", "pattern": "^res://[A-Za-z0-9_./-]+\\.gd$" }, "args": { "type": "array", "minItems": 1, "maxItems": 16, "items": { "type": "string", "pattern": "^[A-Za-z0-9_=.,:/-]{1,120}$" }, "description": "what a runner of many tests is told after `--` (its suite, a filter)" } }
     },
     "with_export": {
       "type": "object", "additionalProperties": false,
-      "properties": { "preset": { "type": "string", "minLength": 1, "maxLength": 64 }, "forbid_paths": { "type": "array", "items": { "type": "string" }, "description": "substrings no path in the exported pack may contain (standalone: no Studio files)" }, "max_pck_bytes": { "type": "integer", "minimum": 1, "description": "in bytes" }, "max_export_ms": { "type": "number", "description": "in ms" } }
+      "properties": { "preset": { "type": "string", "minLength": 1, "maxLength": 64 }, "forbid_paths": { "type": "array", "items": { "type": "string" }, "description": "what no path in the exported pack may contain (standalone: no Studio files, no tests); written res://…, what none may begin with" }, "max_pck_bytes": { "type": "integer", "minimum": 1, "description": "in bytes" }, "max_export_ms": { "type": "number", "description": "in ms" } }
     },
     "with_command": {
       "type": "object", "additionalProperties": false, "required": ["command"],

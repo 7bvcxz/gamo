@@ -26,12 +26,13 @@ function expand(fields, docs) {
   }
   return out;
 }
+const MOST = 150;
 const TIME_OR_SPEED = /(^|\/)(s|ms|ticks|px\/s|px\/tick|deg\/s)$/;
 const declares = (re) => (M.schema?.fields ?? []).some((f) => re.test(f.path));
 // the families of the issue, each picked from the roles and units the game's schema declares (the rule is said in each)
 const FAMILIES = [
   { id: 'abilities', title: 'Tools and abilities', rule: 'balance fields measured in speed or time (px/s, ticks, s)', pick: (f) => f.role === 'balance' && TIME_OR_SPEED.test(f.unit ?? '') },
-  { id: 'economy', title: 'Economy', rule: 'balance fields counted in a currency (coins)', pick: (f) => f.role === 'balance' && /^(coins?|gold|money|credits)$/.test(f.unit ?? ''),
+  { id: 'economy', title: 'Economy', rule: 'balance fields counted in a currency (coins, money, energy)', pick: (f) => f.role === 'balance' && /^(coins?|gold|money|credits|energy)$/.test(f.unit ?? ''),
     absent: () => [['upgrades', /upgrade/i], ['talents', /talent/i], ['robots', /robot/i], ['production', /produc/i]].filter(([, re]) => !declares(re)).map(([n]) => n) },
   { id: 'world', title: 'World, entities and collision', rule: 'fields with the role area (positions and rectangles)', pick: (f) => f.role === 'area' },
   { id: 'ui', title: 'UI and localization', rule: 'fields with the role text (the strings files)', pick: (f) => f.role === 'text' },
@@ -50,15 +51,19 @@ const noData = (what) => `<p class="dim" data-unsupported="schema">${esc(what)}:
 function renderFamily(fam, box) {
   if (!M.schema) { box.innerHTML = noData(fam.title); return; }
   const E = editsOf(fam.id);
-  const rows = expand(M.schema.fields, M.docs).filter(fam.pick);
+  const all = expand(M.schema.fields, M.docs).filter(fam.pick);
+  // a game with a thousand fields: those that carry the words looked for, and as many as can be read
+  const words = (M.find?.[fam.id] ?? '').toLowerCase().split(/\s+/).filter(Boolean); const found = all.filter((r) => words.every((w) => `${r.file}:${r.path}`.toLowerCase().includes(w) || String(r.value).toLowerCase() === w)); const rows = found.slice(0, MOST);
   const missing = fam.absent?.() ?? [];
   const absent = missing.length ? `<p class="dim" data-unsupported="${fam.id}">This game's schema declares no ${missing.join(', ')}: nothing to edit for them.</p>` : '';
   const note = `<p class="dim">Fields: ${esc(fam.rule)}. Limits beyond the type and bounds shown are checked at preview. A field the schema declares but the data lacks cannot be added here (content.apply from the console can).</p>`;
-  if (!rows.length) { box.innerHTML = `${note}<p class="dim" data-unsupported="${fam.id}">This game declares no ${esc(fam.title.toLowerCase())} fields.</p>${absent}`; return; }
-  box.innerHTML = `${note}${absent}<table class="fields"><thead><tr><th scope="col">field</th><th scope="col">value</th><th scope="col">unit / bounds</th></tr></thead><tbody>${rows.map((r, i) => {
+  if (!all.length) { box.innerHTML = `${note}<p class="dim" data-unsupported="${fam.id}">This game declares no ${esc(fam.title.toLowerCase())} fields.</p>${absent}`; return; }
+  const finder = all.length > MOST ? `<div class="row"><span class="pair"><label for="find-${fam.id}">Find a field</label><input id="find-${fam.id}" type="search" value="${esc(M.find?.[fam.id] ?? '')}" size="28" placeholder="words of its name, or its value"></span><span class="dim" id="found-${fam.id}">${rows.length} shown of ${found.length} found, ${all.length} in all</span></div>` : '';
+  box.innerHTML = `${note}${absent}${finder}<table class="fields"><thead><tr><th scope="col">field</th><th scope="col">value</th><th scope="col">unit / bounds</th></tr></thead><tbody>${rows.map((r, i) => {
     const id = `f-${fam.id}-${i}`; const v = E.has(`${r.file}:${r.path}`) ? E.get(`${r.file}:${r.path}`) : r.value;
     // an id is immutable (content.apply refuses it): shown, not edited
-    const input = r.role === 'id' || r.type === 'const' ? `<code>${esc(JSON.stringify(v))}</code>` : r.type === 'boolean' ? `<input id="${id}" type="checkbox" ${v ? 'checked' : ''}>` : (r.type === 'number' || r.type === 'integer') ? `<input id="${id}" type="number" step="${r.type === 'integer' ? 1 : 'any'}" value="${esc(v)}">` : `<input id="${id}" value="${esc(typeof v === 'string' ? v : JSON.stringify(v))}" data-json="${typeof v === 'string' ? '0' : '1'}">`;
+    const input = r.role === 'id' || r.type === 'const' ? `<code>${esc(JSON.stringify(v))}</code>` : r.type === 'boolean' ? `<input id="${id}" type="checkbox" ${v ? 'checked' : ''}>` : (r.type === 'number' || r.type === 'integer') ? `<input id="${id}" type="number" step="${r.type === 'integer' ? 1 : 'any'}" value="${esc(v)}">` : typeof v === 'string' && /[\r\n]/.test(v) ? `<textarea id="${id}" rows="3" data-json="0">\n${esc(v)}</textarea>`      // a one-line field takes the line ends out
+        : `<input id="${id}" value="${esc(typeof v === 'string' ? v : JSON.stringify(v))}" data-json="${typeof v === 'string' ? '0' : '1'}">`;
     return `<tr><th scope="row"><label for="${id}">${esc(r.file)}:${esc(r.path)}</label><span class="dim"> ${esc(r.role)}</span></th><td>${input}</td><td class="dim">${esc(r.unit ?? '')} ${r.bounds ? esc(JSON.stringify(r.bounds)) : ''}</td></tr>`;
   }).join('')}</tbody></table>
   <div class="row"><span class="pair"><label for="reason-${fam.id}">Reason</label><input id="reason-${fam.id}" value="edited in the editor" size="24"></span>
@@ -66,6 +71,8 @@ function renderFamily(fam, box) {
   <button id="discard-${fam.id}" title="forget the unsaved edits in this module (nothing was written)">Discard edits</button><button data-command="content.revert" id="undo-${fam.id}" title="revert this module's last change: it says which transaction first and asks you to confirm">Undo last…</button><button data-command="content.history" id="hist-${fam.id}">History</button></div>
   <pre class="tree" id="diff-${fam.id}" tabindex="0" aria-live="polite"></pre><div id="confirm-${fam.id}" class="row"></div>`;
   const out = document.getElementById(`diff-${fam.id}`);
+  const find = document.getElementById(`find-${fam.id}`);
+  if (find) find.onchange = () => { M.find = { ...M.find, [fam.id]: find.value }; renderFamily(fam, box); document.getElementById(`find-${fam.id}`).focus(); if (E.size) say(`${E.size} unsaved edit(s) kept, shown or not`); };
   rows.forEach((r, i) => {
     const el = document.getElementById(`f-${fam.id}-${i}`); if (!el) return;
     el.onchange = () => {
@@ -81,7 +88,8 @@ function renderFamily(fam, box) {
   document.getElementById(`plan-${fam.id}`).onclick = async () => {
     const env = await run('content.plan', { project: project(), changes: changes(), expected_revision: M.revision });
     if (!env.ok) { out.textContent = JSON.stringify(env.error, null, 1); return; }
-    out.textContent = JSON.stringify({ ok: env.result.ok, problems: env.result.problems, diff: env.result.diff, takes_effect: env.result.takes_effect }, null, 1);
+    out.textContent = JSON.stringify({ ok: env.result.ok, problems: env.result.problems, ...(env.result.warnings ? { warnings: env.result.warnings } : {}), ...(env.result.game_check ? { game_check: env.result.game_check } : {}), diff: env.result.diff, takes_effect: env.result.takes_effect }, null, 1);
+    for (const w of env.result.warnings ?? []) say(`${w.path}: ${w.detail}`, true);
     document.getElementById(`apply-${fam.id}`).disabled = !(env.result.ok && changes().length);
     if (!env.result.ok) say(`the change is refused: ${(env.result.problems ?? []).map((p) => p.detail).join('; ')}`, true);
   };
@@ -91,7 +99,7 @@ function renderFamily(fam, box) {
   };
   // Undo: this module's last change, else the newest committed change in the history that touches this module's fields
   // and is not reverted yet — said (which transaction, its reason, what it changed) before anything is reverted
-  const mine = new Set(rows.map((r) => `${r.file}:${r.path}`));
+  const mine = new Set(all.map((r) => `${r.file}:${r.path}`));
   document.getElementById(`undo-${fam.id}`).onclick = async () => {
     const h = await run('content.history', { project: project(), limit: 200 }, { quiet: true }); const entries = h.result?.entries ?? [];
     const reverted = new Set(entries.filter((e) => e.outcome === 'committed' && e.reverts).map((e) => e.reverts));
@@ -112,12 +120,29 @@ function renderFamily(fam, box) {
   document.getElementById(`hist-${fam.id}`).onclick = async () => { const h = await run('content.history', { project: project(), limit: 20 }); out.textContent = JSON.stringify(h.result?.entries ?? h.error, null, 1); };
 }
 
+// ---- the numbers that a game keeps in its scripts: read, never written (content.get on a name of content.schema's `code`) ----
+async function renderCode(box) {
+  const names = Object.entries(M.schema?.code ?? {});
+  if (!names.length) { box.innerHTML = `<p class="dim" data-unsupported="code">This project names no scripts whose numbers can be read${M.schema ? '' : ` (${esc(M.noSchema?.code ?? '')} ${esc(M.noSchema?.message ?? '')})`}.</p>`; return; }
+  box.innerHTML = `<p class="dim">The constants of the game's own scripts, as its engine reads them. They are read only: to change one is to change the game's code.</p>
+  <div class="row"><span class="pair"><label for="code-file">Script</label><select id="code-file">${names.map(([n, p]) => `<option value="${esc(n)}">${esc(p)}</option>`).join('')}</select></span><span class="pair"><label for="code-find">Find</label><input id="code-find" type="search" size="24" placeholder="words of its name"></span><button data-command="content.get" id="code-read">Read</button><span class="dim" id="code-count"></span></div>
+  <table class="fields"><thead><tr><th scope="col">constant</th><th scope="col">value</th></tr></thead><tbody id="code-rows"></tbody></table>`;
+  const show = async () => {
+    const file = val('code-file'); const r = await run('content.get', { project: project(), file }); const body = document.getElementById('code-rows'); if (!body) return;
+    if (!r.ok) { body.innerHTML = `<tr><td colspan="2">${esc(r.error.message)}</td></tr>`; return; }
+    const words = val('code-find').toLowerCase().split(/\s+/).filter(Boolean); const rows = Object.entries(r.result.value).filter(([k]) => words.every((w) => k.toLowerCase().includes(w)));
+    document.getElementById('code-count').textContent = `${rows.length} of ${Object.keys(r.result.value).length} constants of ${r.result.in_code}`;
+    body.innerHTML = rows.map(([k, v]) => { const t = JSON.stringify(v); return `<tr><th scope="row">${esc(k)}</th><td><code>${esc(t.length > 600 ? `${t.slice(0, 600)}… (${t.length} characters: content.get --file ${file} --path /${k})` : t)}</code></td></tr>`; }).join('');
+  };
+  document.getElementById('code-read').onclick = show; document.getElementById('code-file').onchange = show; document.getElementById('code-find').onchange = show; await show();
+}
+
 // ---- assets: provenance, the grid, validation and the engine's own drawing --------------------------------------
 const field = (id, label, value, size = 30, ph = '') => `<span class="pair"><label for="${id}">${esc(label)}</label><input id="${id}" value="${esc(value)}" size="${size}"${ph ? ` placeholder="${esc(ph)}"` : ''}></span>`;
 const val = (id) => document.getElementById(id).value.trim();
 const jsonVal = (id) => { const t = val(id); if (!t) return undefined; try { return JSON.parse(t); } catch { say(`${id}: not JSON`, true); throw new Error('not JSON'); } };
 async function artifactUrl(runId, rel, sha256) { const a = await run('artifact.get', { run: runId, path: rel, ...(sha256 ? { sha256 } : {}) }, { quiet: true }); return a.ok && a.result.content_base64 ? `data:image/png;base64,${a.result.content_base64}` : ''; }
-const gameRoot = () => (M.schema?.files?.content ?? '').replace(/data\/content\.json$/, '');
+const gameRoot = () => (M.schema?.game ? `${M.schema.game}/` : '');
 /** Images the data names, with an image of N frames side by side where a sibling field says how many. */
 async function dataImages() {
   if (!M.schema) return [];
@@ -325,6 +350,7 @@ const MODULES = [
   { id: 'audio', title: 'Audio & FX', render: renderAudio },
   { id: 'qa', title: 'Scenarios, QA & evidence', render: renderQA },
   { id: 'data', title: 'All data', data: true, render: (b) => renderFamily(FAMILIES[4], b) },
+  { id: 'code', title: 'Numbers in code', data: true, render: renderCode },
 ];
 async function openModule(id) {
   for (const t of document.querySelectorAll('#mod-tabs [role=tab]')) { t.setAttribute('aria-selected', String(t.dataset.mod === id)); t.tabIndex = t.dataset.mod === id ? 0 : -1; }
@@ -333,7 +359,7 @@ async function openModule(id) {
   const box = document.createElement('div');
   // the data is read again each time a module opens: a change made by the CLI or another editor is what it shows.
   // Only the data families need it; the others work for a project without a data schema.
-  if (M.project !== project()) { M.project = project(); M.edits.clear(); M.lastTx = {}; }
+  if (M.project !== project()) { M.project = project(); M.edits.clear(); M.lastTx = {}; M.find = {}; }
   const prev = M.revision;
   await loadData();
   if (prev && M.revision && prev !== M.revision && [...M.edits.values()].some((e) => e.size)) say('the data changed since you read it: your unsaved edits are kept — preview again before applying', true);

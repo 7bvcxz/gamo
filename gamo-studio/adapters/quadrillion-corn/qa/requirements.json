@@ -1,0 +1,73 @@
+{
+  "format": "gamo-qa-requirements",
+  "format_version": 1,
+  "_why": "What Quadrillion Corn must do for a release (Step 36, #233). The gate runs 35 of the game's 36 test files; the one left out measures speed (test_perf), which a busy machine fails: the game's own rule runs it (quadrillion-corn/tests/run.sh). The team gate of Step 28 (#224) is another matter: this one does not speak for it. What nothing here covers is listed so that qa.discover shows it: the browser is the game's own suite's (its tests/e2e, by its own tools).",
+  "requirements": [
+    {
+      "id": "REQ-FIRST-PLAY",
+      "risk": "high",
+      "text": "The first field, harvested by hand, by a natural route",
+      "source": "quadrillion-corn/design/CORE_LOOP.md; scenario natural-route"
+    },
+    {
+      "id": "REQ-HARVEST",
+      "risk": "high",
+      "text": "What is pulled is what the field loses and what is carried",
+      "source": "quadrillion-corn/design/CORE_LOOP.md"
+    },
+    {
+      "id": "REQ-ECONOMY",
+      "risk": "high",
+      "text": "Prices, tools, talents, robots and the processor follow the tables",
+      "source": "quadrillion-corn/design/PROGRESSION.md"
+    },
+    {
+      "id": "REQ-SAVE",
+      "risk": "high",
+      "text": "A save is read back whole, an old one is brought forward, a reset asks first",
+      "source": "quadrillion-corn/design/SAVE_AND_STATE.md"
+    },
+    {
+      "id": "REQ-WORLD",
+      "risk": "medium",
+      "text": "Every area is there and can be reached",
+      "source": "quadrillion-corn/design/ARCHITECTURE.md"
+    },
+    {
+      "id": "REQ-SCREEN",
+      "risk": "medium",
+      "text": "The screen says what the rules say, in both languages",
+      "source": "quadrillion-corn/design/HUD_AND_INPUT.md"
+    },
+    {
+      "id": "REQ-DATA",
+      "risk": "medium",
+      "text": "The art manifest holds what the game reads from it",
+      "source": "quadrillion-corn/design/ART_PIPELINE.md"
+    },
+    {
+      "id": "REQ-TIME-EQUIV",
+      "risk": "high",
+      "text": "The same inputs give the same run at every speed asked for",
+      "source": "architecture/ADOPTION.md 3"
+    },
+    {
+      "id": "REQ-CHECKPOINT",
+      "risk": "high",
+      "text": "A checkpoint restores the run exactly and it goes on as it would have",
+      "source": "architecture/ADOPTION.md 3"
+    },
+    {
+      "id": "REQ-EXPORT",
+      "risk": "high",
+      "text": "The Web build holds the game alone (nothing of Studio, no test, no tool) and is as small as it is meant to be",
+      "source": "root AGENTS.md, Deployment"
+    },
+    {
+      "id": "REQ-BROWSER",
+      "risk": "medium",
+      "text": "It plays in a browser, by mouse and by finger, without an error on the page",
+      "source": "quadrillion-corn/tests/e2e"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "time",
+  "kind": "time",
+  "title": "Time: that play stepped, at 1x, at the highest speed asked for and as fast as it goes, against its stepped run, tick by tick",
+  "checks": [
+    {
+      "id": "equivalence",
+      "type": "timescale",
+      "title": "corn-matrix: h-step, h-1x, h-20x, h-max",
+      "requirements": [
+        "REQ-TIME-EQUIV"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot"
+      ],
+      "kinds": [
+        "code",
+        "clock"
+      ],
+      "risk": "medium",
+      "timeout_s": 3600,
+      "with": {
+        "suite": "corn-matrix",
+        "cells": [
+          "h-step",
+          "h-1x",
+          "h-20x",
+          "h-max"
+        ],
+        "faults": false
+      }
+    }
+  ]
+}

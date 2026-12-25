@@ -11,7 +11,8 @@ import { assertWireSafe, WireError } from '../core/wirejson.mjs';
 
 // 0.2.0 (Step 32): a release needs a whole gate and a gate an adapter that was seen live; a fixture session takes only the game's own knobs. The first change of this
 // number since Step 04: until then a client that pinned a version was protected from nothing (AUDIT L7). What moves it: FINAL_AUDIT.md §7
-export const REGISTRY_VERSION = '0.2.0';
+// 0.2.1 (Step 36): content.* also tells the game's own word, the numbers in code and what a fraction may lose; every game has `settings`. Nothing that worked is refused.
+export const REGISTRY_VERSION = '0.2.1';
 export const SIDE_EFFECTS = ['read', 'capture', 'input', 'control', 'authoring', 'fixture', 'destructive', 'release'];
 export const DEFAULT_CEILING = Object.freeze(['read', 'capture', 'input', 'control']);
 

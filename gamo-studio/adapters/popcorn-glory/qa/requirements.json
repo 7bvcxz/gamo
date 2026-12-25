@@ -1,0 +1,55 @@
+{
+  "format": "gamo-qa-requirements",
+  "format_version": 1,
+  "_why": "What Popcorn & Glory must do for a release (Step 36, #233). What nothing here covers is listed so that qa.discover shows it: the browser is the game's own suite's (its tests/e2e, by its own tools).",
+  "requirements": [
+    {
+      "id": "REQ-FIRST-PLAY",
+      "risk": "high",
+      "text": "A first shift at the factory's kettle: popped, packed, sold and an upgrade bought by taps and Space",
+      "source": "popcorn-glory/design/FACTORY_FLOW.md; scenario factory-shift"
+    },
+    {
+      "id": "REQ-RULES",
+      "risk": "high",
+      "text": "The kettle, the flow, the prices and the saves follow the rules",
+      "source": "popcorn-glory/tests/unit"
+    },
+    {
+      "id": "REQ-SCREEN",
+      "risk": "medium",
+      "text": "Every experiment opens, plays, draws and comes back to the chooser",
+      "source": "popcorn-glory/tests/integration"
+    },
+    {
+      "id": "REQ-DATA",
+      "risk": "high",
+      "text": "Every table holds what its loader asks of it",
+      "source": "popcorn-glory/core/economy.gd"
+    },
+    {
+      "id": "REQ-TIME-EQUIV",
+      "risk": "high",
+      "text": "The same inputs give the same run at every speed asked for",
+      "source": "architecture/ADOPTION.md 3"
+    },
+    {
+      "id": "REQ-CHECKPOINT",
+      "risk": "high",
+      "text": "A checkpoint restores the run exactly and it goes on as it would have",
+      "source": "architecture/ADOPTION.md 3"
+    },
+    {
+      "id": "REQ-EXPORT",
+      "risk": "high",
+      "text": "The Web build holds the game alone (nothing of Studio, no test, no tool) and is as small as it is meant to be",
+      "source": "root AGENTS.md, Deployment"
+    },
+    {
+      "id": "REQ-BROWSER",
+      "risk": "medium",
+      "text": "It plays in a browser, by mouse and by finger, without an error on the page",
+      "source": "popcorn-glory/tests/e2e"
+    }
+  ]
+}

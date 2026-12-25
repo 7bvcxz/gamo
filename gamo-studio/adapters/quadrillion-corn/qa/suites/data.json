@@ -1,0 +1,30 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "data",
+  "kind": "unit",
+  "title": "Data: the files the game reads, by the schema",
+  "checks": [
+    {
+      "id": "data-valid",
+      "type": "content",
+      "title": "The art manifest by its schema (content.validate); the game has no loader that judges it, its test_art does",
+      "requirements": [
+        "REQ-DATA"
+      ],
+      "paths": [
+        "assets/art/manifest.json"
+      ],
+      "kinds": [
+        "data",
+        "balance",
+        "art"
+      ],
+      "risk": "high",
+      "timeout_s": 120,
+      "with": {
+        "validate": true
+      }
+    }
+  ]
+}

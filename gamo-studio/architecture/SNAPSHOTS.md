@@ -142,7 +142,7 @@ A refused file changes nothing (T-SNAP-REFUSE checks the state hash).
   checkpoint tick. The answer has the state hash, which must equal the checkpoint's (else the session
   is stopped and `E_CHECK_FAILED`). A restored session's files are its own: nothing of the source
   session's user folder is carried.
-- **`snapshot.load`**: in place, on a paused session (a running clock or an advance is refused,
+- **`snapshot.load`**: in place, on a paused session that records no replay (a recording, a running clock or an advance is refused,
   `E_SESSION`). **Transactional and exclusive** (review M-4): the load holds the session's mutation
   queue — a step sent alongside runs before or after it, never in between (T-SNAP-RACE) — and clock
   controls (pause, resume, speed) are refused while it holds it (delta NEW-5, T-SNAP-CONTROLS); its steps
@@ -242,13 +242,18 @@ design less than its state (a load starts the harvest and pickup schedulers fres
 - `sim`, `robots`, `frontier`, `world`: every other script variable of those objects, each as `var_to_bytes` in base64
   (exact: ints, floats, vectors, packed arrays); the World's chunk cache (`_cache`, `_lru`, `chunks_built`) is left out —
   rebuilt on demand from the area's seed and the carried cut sets — and so are the object references between them;
-- `main`: Main's autosave timer, last saved area, area fade and last command.
+- `main`: Main's autosave timer, last saved area, area fade and last command; when a panel is open, `modal` (which one, on
+  which tab: a tap means something else under it, so it is state and compared), and `developer` when the developer's panel is;
+- `picture` (Step 35): what the frame code had set, compared with nothing: the camera, the effects in flight, the two
+  figures, the ears in the order they lie, the HUD, wall time as an age. It never costs the checkpoint: one that cannot be
+  taken is written as `missing`, with why, and one that cannot be put back answers `picture: false` (PILOT_CORN.md §10).
 
 A restore writes the save text into the session's own save file and asks for a rebuild: the new scene's `Main._ready` loads
-it through the game's loader and migrations, as a player's load does; the rebuilt scene then gets every carried variable.
-Refused with the reason: a HUD panel open, a pointer held on the HUD, a hold, a reload or a reset's flush in progress, a
-variable holding an object. Whole-state comparison is by these keys; the matrix's dimensions declare each
-(`adapters/quadrillion-corn/timescale/corn-matrix.json`). Measured: a checkpoint of route tick 3,300 is 14.6 KB; restored in a
+it through the game's loader and migrations, as a player's load does; the rebuilt scene then gets every carried variable,
+and the picture last. Refused with the reason: a pointer held on the HUD, the portrait hold (an open panel is carried), the dev bridge driving the
+stick, a reload or a reset's flush in progress, a tick's events not dispatched yet, a variable holding an object. Whole-state comparison is by these keys; the matrix's dimensions declare each
+(`adapters/quadrillion-corn/timescale/corn-matrix.json`). Measured: a checkpoint of route tick 3,300 is 28.6 KB, 12.1 KB of it the picture (Step 28 QA round 5, D43; 14.6 KB before
+Step 35); restored in a
 new session and loaded in place it continues with the same state hash; one taken at 20x with robots and the Frontier at
 work, restored and stepped, ends in the stepped run's whole state (PILOT_CORN.md §9).
 

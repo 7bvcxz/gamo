@@ -180,7 +180,10 @@ unobserved.
   T-EFS-PHYSRATE-PLANTS), the part-1 correction five of the part-2 review's (R1, R2, R4, R12; all
   refused since part 3, the same test, and T-CORN-SEAM-INERT for the shipped game).
 
-  **What the lint cannot see** (stated at part 3): it reads GDScript text and scene files. It does not
+  **What the lint cannot see** (stated at part 3; round 5's D41 added one): it reads GDScript text and scene files, a line at a time: a read broken over
+  two lines (at its dot, or before its parenthesis after a backslash) passes, and so do
+  `(Time).get_ticks_msec()`, `Time.call("get_ticks_msec")`, a method kept in a variable (`var f = Engine.get_physics_frames`) and `.callv(Array())`. (What follows a `#` inside a string
+  was hidden from the lints; every one of them reads past it now, T-LINT-HASH.) It does not
   see (a) an engine class not on its list whose built-in processing runs on the physics step — it names
   the physics bodies, areas, casts, shapes, joints' bones, vehicles, soft bodies, navigation agents and
   obstacles, and the process-callback properties of timers, tweens, animation players and trees and

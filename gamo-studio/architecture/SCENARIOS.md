@@ -48,7 +48,11 @@ A scenario has these parts:
 
 `scenario.validate` checks the format and its meaning: every input after the start and inside the end,
 something checked, one start, and each input an action or a gesture. Ticks count from a checkpoint start's own
-tick in the library, in validate and in run alike (review F9, delta L-D1). An input before the start is
+tick in the library, in validate and in run alike (review F9, delta L-D1). They are Studio's ticks, an event's `tick` in an
+assertion too, wherever a load or a reset put the game's own clock (Step 28 regression QA round 5). What happens between two ticks (a command, a
+finger on the HUD, a sound that is played late) is stamped by the game with the tick before the one it is recorded at. An assertion's `tick` is the one it ran at; where none of its kind ran
+in that tick, the stamp is taken, which is what `events.since` shows (never both at once: two cards on two ticks in a row are one event a tick). The answer names the stamps. A matrix
+(`timescale.run`) checks its route's assertions the same way. An input before the start is
 refused before any session starts (`E_SCHEMA`, `input_before_start`). A runtime asked to schedule an input in
 the past answers `E_TICK_PAST`.
 

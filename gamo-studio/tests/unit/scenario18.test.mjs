@@ -49,6 +49,14 @@ test('T-SCN-CHECKS: state, event (count, min, at a tick, absent), entity, save-f
   const missing = v({ file: 'user://none.json', path: '/tick', op: '==', value: 600 }); assert.equal(missing.ok, false); assert.match(missing.detail, /does not exist/);
   assert.equal(v({ path: '/ok', op: '==', value: true }).ok, true);
   assert.match(v({ event: 'coin', count: 3 }).detail, /2 "coin" events \(ticks 69, 163\)/);
+  // the ticks of a scenario are Studio's, wherever a load put the game's own clock (Step 28 regression QA round 5)
+  const seen = (events, x) => { const r = checkAssertions([{ event: 'coin', ...x }], { ...facts, events: events.map((e) => ({ kind: 'coin', ...e })) })[0]; return [r.ok, r.got, r.detail]; }; const loaded = [{ tick: 1840, at: 140 }];
+  assert.deepEqual([seen(loaded, { tick: 140 })[0], seen(loaded, { tick: 1840 })[0]], [true, false]); assert.match(seen(loaded, { tick: 1840 })[2], /at tick 1840 \(ticks 140\)/);
+  // what happens between two ticks is stamped with the one before, and events.since shows that one: either names it (the review of these answers)
+  const between = [{ tick: 69, at: 70, early: true }]; assert.deepEqual([68, 69, 70, 71].map((tick) => seen(between, { tick })[0]), [false, true, true, false]); assert.match(seen(between, { tick: 68 })[2], /\(ticks 69\)/);
+  // never both at once: two cards on two ticks in a row are one event a tick; and no tick is named that nothing happened in, whatever moved the clock later (the recheck)
+  const row = [{ tick: 35, at: 36, early: true }, { tick: 36, at: 37, early: true }]; assert.deepEqual([35, 36, 37].map((tick) => seen(row, { tick, count: 1 })[0]), [true, true, true]);
+  const reset = [{ tick: 100, at: 100 }, { tick: 40, at: 340 }]; assert.deepEqual([100, 400, 340, 40].map((tick) => seen(reset, { tick })[0]), [true, false, true, false]);
 });
 
 test('T-SCN-REPEATABLE (review F14): repeated runs are repeatable only when every run ends at the same tick with the same hash and verdict; one run is not a repetition', () => {

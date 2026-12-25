@@ -9,13 +9,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { StudioError } from '../../core/errors.mjs';
 import { REPO_ROOT } from '../../core/paths.mjs';
 import { discover } from '../../workspace/discover.mjs';
 import { adapterPaths } from '../../workspace/conformance.mjs';
 import { withLock } from '../../core/snapshots.mjs';
-import { canonicalJson, revisionOf, parsePointer, getAt, schemaAt, validateDocs, applyChanges, diffDocs, faults } from '../../core/content.mjs';
+import { canonicalJson, revisionOf, parsePointer, getAt, schemaAt, validateDocs, applyChanges, diffDocs, completeSchema, toldOf, faults } from '../../core/content.mjs';
+import { edit } from '../../core/jsontext.mjs';
+import { runBeside, scriptsOf, codeScripts } from '../../workspace/gamescript.mjs';
 import { studioHome } from '../../workspace/home.mjs';
 import { Lease, processStart } from '../../workspace/lease.mjs';
 
@@ -36,9 +38,9 @@ function load(ctx, projectId) {
   const a = adapterPaths(project, repo); if (!fs.existsSync(a.manifest)) throw new StudioError('E_UNSUPPORTED', `${projectId} has no adapter`);
   const decl = JSON.parse(fs.readFileSync(a.manifest, 'utf8')).content;
   if (!decl) throw new StudioError('E_UNSUPPORTED', `${projectId}'s adapter declares no data files (studio.json content)`);
-  const gameDir = path.join(repo, project.path); const schemaDoc = JSON.parse(fs.readFileSync(path.join(a.dir, decl.schema), 'utf8'));
+  const gameDir = path.join(repo, project.path); decl.code = codeScripts(gameDir, decl.code, Object.keys(decl.files ?? {})); const schemaDoc = decl.schema ? JSON.parse(fs.readFileSync(path.join(a.dir, decl.schema), 'utf8')) : { files: {} };
   const realGame = fs.realpathSync(gameDir);
-  const files = Object.fromEntries(Object.entries(decl.files).map(([name, rel]) => {
+  const files = Object.fromEntries(Object.entries(decl.files ?? {}).map(([name, rel]) => {
     const abs = path.resolve(gameDir, rel); if (!abs.startsWith(gameDir + path.sep)) throw new StudioError('E_PATH', `${rel} leaves the game folder`);
     // links resolved: a data folder that is a link out of the game, or a data file that is a link, is refused — a write
     // would leave the game or replace the link (Step 17 review L-5)
@@ -49,14 +51,18 @@ function load(ctx, projectId) {
   }));
   const read = () => {
     const bytes = {}; const docs = {};
-    for (const f of Object.values(files)) { bytes[f.name] = fs.readFileSync(f.abs); try { docs[f.name] = JSON.parse(bytes[f.name].toString('utf8')); } catch (e) { throw new StudioError('E_CHECK_FAILED', `${f.rel} is not JSON: ${e.message}`, { file: f.rel }); } }
+    for (const f of Object.values(files)) { bytes[f.name] = fs.readFileSync(f.abs); if (!Buffer.from(bytes[f.name].toString('utf8')).equals(bytes[f.name])) throw new StudioError('E_CHECK_FAILED', `${f.rel} is not UTF-8 all through: a change would write its other bytes anew`, { file: f.rel }); try { docs[f.name] = JSON.parse(bytes[f.name].toString('utf8')); } catch (e) { throw new StudioError('E_CHECK_FAILED', `${f.rel} is not JSON: ${e.message}`, { file: f.rel }); } }
+    // what the adapter leaves to the data is described by the data as it is now (x-by-data, Step 36)
+    L.schemas = L.schemasOf(bytes);
     return { bytes, docs, revision: revisionOf(bytes) };
   };
+  const now = () => Object.fromEntries(Object.values(files).map((f) => [f.name, fs.readFileSync(f.abs)]));
   const dir = path.join(homeOf(ctx), 'content', projectId);
   // the lock and the write-ahead journal live beside the data, not in a Studio home: every writer of these files,
   // from any home, takes the same lock and sees the same journal (Step 17 review M-4: two homes lost writes; H-1)
   const key = sha(Buffer.from(realGame)).slice(0, 16); const lockDir = repoLockDir(repo);
-  const L = { repo, project, adapterDir: a.dir, decl, gameDir, schemas: schemaDoc.files, files, read, dir, lockFile: path.join(lockDir, `content-${key}`), journal: path.join(lockDir, `content-${key}.journal.json`) };
+  const L = { repo, project, adapterDir: a.dir, decl, gameDir, home: homeOf(ctx), declared: schemaDoc.files, schemas: schemaDoc.files, files, now, read, dir, lockFile: path.join(lockDir, `content-${key}`), journal: path.join(lockDir, `content-${key}.journal.json`) };
+  L.schemasOf = (bytes) => Object.fromEntries(Object.entries(L.declared).map(([n, s]) => [n, bytes[n] ? completeSchema(s, bytes[n].toString('utf8')) : s]));
   // a dead writer's change is recovered only by a command that writes (apply, revert, migrate, recover), under the lock;
   // a read reports it pending and changes nothing (Step 17 delta N-1: a plain content.get rewrote the game's files)
   L.recovered = null; L.pending_recovery = fs.existsSync(L.journal);
@@ -136,13 +142,57 @@ const takesEffect = (L, ctx) => {
   return { reload: L.decl.reload, when: how, stale_sessions: L.decl.reload === 'live' ? [] : live.map((x) => x.session), sessions: L.decl.reload === 'live' ? [] : live };
 };
 
+/**
+ * The new text of a changed file. One in Studio's own layout stays in it; one that a person laid out keeps every byte but those of
+ * the values changed (Step 36: Popcorn's prices are tables on one line under notes). Should the two ever disagree (null), the whole file is written, and the answer says so.
+ */
+function textOf(name, cur, doc, changes) {
+  const was = cur.bytes[name].toString('utf8'); if (was === canonicalJson(cur.docs[name])) return canonicalJson(doc);
+  let text = was; for (const c of changes.filter((x) => (x.file ?? 'content') === name)) text = edit(text, { tokens: parsePointer(c.path), op: c.op ?? 'set', value: c.value });
+  return JSON.stringify(JSON.parse(text)) === JSON.stringify(doc) ? text : null;
+}
+
+/**
+ * The game's own word on the data (`content.check`, Step 36): its loader reads the proposed bytes in a project of their own and says
+ * what is wrong. Null when the adapter names no such script. A game that fails on them has refused them.
+ */
+async function gameSays(L, bytes) {
+  const c = L.decl.check; if (!c) return null; const by = c.by ?? c.script;
+  const ask = (b) => runBeside({ gameDir: L.gameDir, home: L.home, script: path.join(L.adapterDir, c.script), needs: c.needs ?? [], files: Object.fromEntries(Object.values(L.files).map((f) => [f.rel, b[f.name]])) });
+  try {
+    const r = await ask(bytes); const said = r.answer?.problems;
+    if (!Array.isArray(said)) throw new StudioError('E_RUNTIME', `${by} could not be asked: its script (${c.script}) gives no list of problems`, { script: c.script });
+    return { by, wall_ms: r.wall_ms, problems: said.map((d) => ({ code: 'game', file: '', path: '', detail: String(d) })) };
+  } catch (e) {
+    if (!(e instanceof StudioError) || e.code !== 'E_CHECK_FAILED') throw e;
+    // it failed: on this data, or whatever it is given (a loader that the game has moved)? The data as it lies there tells the two apart
+    const now = L.now(); if (Object.keys(bytes).some((n) => !bytes[n].equals(now[n]))) await ask(now).catch((x) => { throw new StudioError('E_RUNTIME', `${by} could not be asked: it fails on the data as it is, too (${x.message})`, { script: c.script }); });
+    return { by, problems: [{ code: 'game', file: '', path: '', detail: e.message }] };
+  }
+}
+/** What is wrong with a set of bytes: the schema's word, then, where that has nothing to say, the game's. */
+async function judged(L, problems, bytes) {
+  if (problems.length) return { problems, ...(L.decl.check ? { game_check: { skipped: 'the schema refuses it already' } } : {}) };
+  const g = await gameSays(L, bytes); return g ? { problems: g.problems, game_check: { by: g.by, ...(g.wall_ms ? { wall_ms: g.wall_ms } : {}), ok: g.problems.length === 0 } } : { problems };
+}
+const CONSTANTS = fileURLToPath(new URL('../../workspace/constants.gd', import.meta.url));
+/** The numbers a game keeps in its code (`content.code`, Step 36): read by the engine from the scripts as they are on disk, never written. */
+async function inCode(L, name) {
+  const c = L.decl.code[name];
+  const r = await runBeside({ gameDir: L.gameDir, home: L.home, script: CONSTANTS, needs: scriptsOf(L.gameDir, c.script), numbersOnly: true, args: [`${name}=res://${c.script}`] });
+  return r.answer.constants[name];
+}
+const codeRefusal = (L, name) => new StudioError('E_UNSUPPORTED', `${name} is ${L.decl.code[name].script}, code of the game: its numbers are read here and changed there, by whoever works on the game`, { in_code: L.decl.code[name].script });
+
 /** The plan of a change set: the new documents and bytes, the field diff, the problems, the files that change. */
 function plan(L, cur, changes, opts = {}) {
+  const code = changes.find((c) => Object.hasOwn(L.decl.code, c.file ?? 'content')); if (code) throw codeRefusal(L, code.file ?? 'content');
   const { docs, diff } = applyChanges(cur.docs, changes, L.schemas, opts);
   const problems = validateDocs(docs, L.schemas, { gameDir: L.gameDir });
-  const after = {}; for (const n of Object.keys(cur.bytes)) after[n] = JSON.stringify(docs[n]) === JSON.stringify(cur.docs[n]) ? cur.bytes[n] : Buffer.from(canonicalJson(docs[n]));
+  const after = {}; const reformatted = [];
+  for (const n of Object.keys(cur.bytes)) { if (JSON.stringify(docs[n]) === JSON.stringify(cur.docs[n])) { after[n] = cur.bytes[n]; continue; } const t = textOf(n, cur, docs[n], changes); if (t === null) reformatted.push(n); after[n] = Buffer.from(t ?? canonicalJson(docs[n])); }
   const files = Object.keys(after).filter((n) => Buffer.compare(after[n], cur.bytes[n]) !== 0).map((n) => ({ file: n, path: path.relative(L.repo, L.files[n].abs).split(path.sep).join('/'), before_sha256: sha(cur.bytes[n]), after_sha256: sha(after[n]) }));
-  return { docs, diff, problems, after, files, new_revision: revisionOf(after) };
+  return { docs, diff, problems, warnings: [...toldOf(changes, L.schemas, cur.docs, docs), ...reformatted.map((file) => ({ code: 'reformatted', file, path: '', detail: `${L.files[file].rel} is written anew in Studio's own layout` }))], after, files, new_revision: revisionOf(after) };
 }
 
 /**
@@ -175,19 +225,28 @@ function commitFiles(L, entries) {
  * Run a transaction under the data's lock: recover a dead writer's change first, re-check the revision, journal,
  * write, read back, and only then record it committed. A dry run takes no lock and writes nothing (review L-3).
  */
-function transact(L, ctx, { kind, expected, reason, build }) {
+async function transact(L, ctx, { kind, expected, reason, build }) {
   const lc = localChanges(L);   // git, before the lock: the lock is held for the write only (review M-4)
   const decide = (cur) => {
     if (cur.revision !== expected) throw new StudioError('E_REVISION', `the data is at revision ${cur.revision}, not ${expected} (${L.recovered ? 'a dead writer\'s change was just put back first' : 'someone changed it'}: read it again)`, { revision: cur.revision, ...(L.recovered ? { recovered: L.recovered } : {}) });
     const p = build(cur);
     if (p.problems.length) throw new StudioError('E_CHECK_FAILED', `the change leaves the data invalid: ${p.problems.slice(0, 3).map((x) => `${x.code} ${x.file}:${x.path} ${x.detail}`).join('; ')}`, { problems: p.problems });
-    return { p, out: { revision: cur.revision, new_revision: p.new_revision, diff: p.diff, files: p.files, problems: [], takes_effect: takesEffect(L, ctx), local_changes: lc, ...(L.recovered ? { recovered: L.recovered } : {}) } };
+    return { p, out: { revision: cur.revision, new_revision: p.new_revision, diff: p.diff, files: p.files, problems: [], ...(p.warnings?.length ? { warnings: p.warnings } : {}), takes_effect: takesEffect(L, ctx), local_changes: lc, ...(L.recovered ? { recovered: L.recovered } : {}) } };
   };
-  if (ctx.dryRun) { const { out } = decide(L.read()); return { ...out, dry_run: true, transaction: null, applied: false }; }
+  // the game is asked before the lock (an engine starts for it), about the very bytes that are written under it: the revision is compared
+  // again there, and the same change on the same revision is the same bytes
+  let asked = null;
+  if (L.decl.check && !L.pending_recovery) {
+    const { p } = decide(L.read()); const j = await judged(L, [], p.after); asked = { revision: p.new_revision, game_check: j.game_check };
+    if (j.problems.length) throw new StudioError('E_CHECK_FAILED', `the game refuses this data: ${j.problems.slice(0, 3).map((x) => x.detail).join('; ')}`, { problems: j.problems });
+  }
+  const said = asked ? { game_check: asked.game_check } : L.decl.check ? { game_check: { skipped: 'a writer died in its transaction: the next change puts back what it wrote first, and asks the game then' }, pending_recovery: true } : {};
+  if (ctx.dryRun) { const { out } = decide(L.read()); return { ...out, ...said, dry_run: true, transaction: null, applied: false }; }
   return withLock(L.lockFile, () => {
     const rec0 = recover(L); if (rec0) L.recovered = rec0;
     const cur = L.read(); const { p, out } = decide(cur);
     if (rec0) out.recovered = rec0;
+    if (L.decl.check && asked?.revision !== p.new_revision) throw new StudioError('E_REVISION', rec0 ? 'a dead writer\'s change was just put back: read the data again' : 'the data changed while the game was asked about it: read it again', { revision: cur.revision, recovered: rec0 ?? null });
     if (!p.files.length) return { ...out, transaction: null, applied: false, note: 'no file changes' };
     const id = `tx-${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}-${crypto.randomBytes(3).toString('hex')}`;
     fs.mkdirSync(path.join(L.dir, 'tx'), { recursive: true });
@@ -220,29 +279,31 @@ function transact(L, ctx, { kind, expected, reason, build }) {
       if (p.reverts && was?.transaction === p.reverts) lease.update(s.session, { content_stale: null });
       else lease.update(s.session, { content_stale: { transaction: id, revision: p.new_revision, at: rec.created_at, picks_up: s.picks_up } });
     }
-    return { ...out, transaction: id, applied: true };
+    return { ...out, ...said, transaction: id, applied: true };
   });
 }
 
 const PLAN_OUT = { type: 'object', required: ['revision', 'diff'], properties: { revision: { type: 'string' }, new_revision: { type: 'string' }, diff: { type: 'array', items: { type: 'object' } }, files: { type: 'array', items: { type: 'object' } },
-  problems: { type: 'array', items: { type: 'object' } }, ok: { type: 'boolean' }, takes_effect: { type: 'object' }, local_changes: { type: 'array', items: { type: 'object' } }, transaction: { type: ['string', 'null'] }, applied: { type: 'boolean' }, dry_run: { type: 'boolean' }, note: { type: 'string' } } };
+  pending_recovery: { type: 'boolean', description: 'a writer died during a transaction: see content.get' }, problems: { type: 'array', items: { type: 'object' } }, warnings: { type: 'array', items: { type: 'object' }, description: 'told, not refused: a fraction where the file has whole numbers alone, fields that are taken away, a value that the file shows no example of, a file written anew' }, ok: { type: 'boolean' }, game_check: { type: 'object', description: 'what the game\'s own loader said of the new data (by, ok), or why it was not asked' }, takes_effect: { type: 'object' }, local_changes: { type: 'array', items: { type: 'object' } }, transaction: { type: ['string', 'null'] }, applied: { type: 'boolean' }, dry_run: { type: 'boolean' }, note: { type: 'string' } } };
 
 export function register(reg) {
-  const common = { capability: 'content', session: 'none', stateful: false, errors: ['E_SCHEMA', 'E_UNSUPPORTED', 'E_CHECK_FAILED', 'E_PATH'] };
+  const common = { capability: 'content', session: 'none', stateful: false, errors: ['E_SCHEMA', 'E_UNSUPPORTED', 'E_CHECK_FAILED', 'E_PATH', 'E_RUNTIME'] };
   const REF = 'gamo-studio-reference-sandbox';
 
-  reg.register({ ...common, id: 'content.schema', version: '1.0.0', summary: 'The game\'s data files and every field: role (id, format, balance, area, asset, ref, text), unit, reference target, asset kind and bounds; how a change reaches a running game',
-    side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ project: PROJECT }, ['project']),
-    output: { type: 'object', required: ['files', 'fields', 'reload'], properties: { files: { type: 'object' }, fields: { type: 'array', items: { type: 'object' } }, reload: { type: 'string' }, schemas: { type: 'object' }, migrations: { type: 'object' } } },
+  reg.register({ ...common, id: 'content.schema', version: '1.1.0', summary: 'The game\'s data files and every field: role, unit, range, reference, asset kind, bounds; the scripts whose numbers can be read; who judges a change; how it reaches a running game',
+    side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ project: PROJECT, file: { ...FILE, description: 'the fields of this data file alone' } }, ['project']),
+    output: { type: 'object', required: ['files', 'fields', 'reload'], properties: { files: { type: 'object' }, game: { type: 'string', description: 'the game\'s folder in the repository' }, fields: { type: 'array', items: { type: 'object' } }, reload: { type: 'string' }, schemas: { type: 'object', description: 'what the adapter says of each file; x-by-data leaves the rest to the file itself, and fields has it whole' }, migrations: { type: 'object' },
+      code: { type: 'object', description: 'the scripts whose constants content.get reads (never written): {name: path}' }, judge: { type: ['string', 'null'], description: 'the game\'s own code that is asked about every change' } } },
     examples: [{ input: { project: REF }, cli: `gstudio content.schema --project ${REF}` }],
   }, async (inp, ctx) => {
-    const L = load(ctx, inp.project); const fields = [];
+    const L = load(ctx, inp.project); const fields = []; if (inp.file && !L.files[inp.file]) throw L.decl.code[inp.file] ? codeRefusal(L, inp.file) : new StudioError('E_SCHEMA', `no data file ${inp.file} (${Object.keys(L.files).join(', ')})`);
+    if (Object.values(L.declared).some((x) => x['x-by-data'])) L.read();
     const walk = (s, file, tokens) => { if (!s) return; const r = s.$ref ? { ...L.schemas[file].$defs?.[s.$ref.split('/').pop()], ...s } : s;
-      if (r['x-role']) fields.push({ file, path: `/${tokens.join('/')}`, role: r['x-role'], unit: r['x-unit'] ?? null, ref: r['x-ref'] ?? null, asset: r['x-asset'] ?? null, bounds: r['x-bounds'] ?? null, type: r.type ?? (r.const !== undefined ? 'const' : null) });
-      for (const [k, v] of Object.entries(r.properties ?? {})) walk(v, file, [...tokens, k]); if (r.items) walk(r.items, file, [...tokens, '*']); };
-    for (const [f, s] of Object.entries(L.schemas)) walk(s, f, []);
+      if (r['x-role'] && tokens.length) fields.push({ file, path: `/${tokens.join('/')}`, role: r['x-role'], unit: r['x-unit'] ?? null, ref: r['x-ref'] ?? null, asset: r['x-asset'] ?? null, bounds: r['x-bounds'] ?? null, type: r.type ?? (r.const !== undefined ? 'const' : null), range: ['minimum', 'exclusiveMinimum', 'maximum', 'exclusiveMaximum'].some((k) => r[k] !== undefined) ? Object.fromEntries(['minimum', 'exclusiveMinimum', 'maximum', 'exclusiveMaximum'].filter((k) => r[k] !== undefined).map((k) => [k, r[k]])) : null });
+      for (const [k, v] of Object.entries(r.properties ?? {})) walk(v, file, [...tokens, k]); if (r.prefixItems) r.prefixItems.forEach((x, i) => walk(x, file, [...tokens, String(i)])); else if (r.items) walk(r.items, file, [...tokens, '*']); };
+    for (const [f, s] of Object.entries(L.schemas)) if (!inp.file || f === inp.file) walk(s, f, []);
     const mig = L.decl.migrations ? (await import(pathToFileURL(path.join(L.adapterDir, L.decl.migrations)).href)).migrations : {};
-    return { files: Object.fromEntries(Object.values(L.files).map((f) => [f.name, path.relative(L.repo, f.abs).split(path.sep).join('/')])), reload: L.decl.reload, fields, schemas: L.schemas,
+    return { files: Object.fromEntries(Object.values(L.files).map((f) => [f.name, path.relative(L.repo, f.abs).split(path.sep).join('/')])), game: L.project.path, reload: L.decl.reload, fields, schemas: L.declared, code: Object.fromEntries(Object.entries(L.decl.code).map(([n, c]) => [n, path.posix.join(L.project.path, c.script)])), judge: L.decl.check?.by ?? null,
       migrations: Object.fromEntries(Object.entries(mig).map(([f, steps]) => [f, steps.map((s) => `${s.from} → ${s.to}`)])) };
   });
 
@@ -257,14 +318,18 @@ export function register(reg) {
     return { revision: cur.revision, entities: inp.kind ? out.filter((e) => e.kind === inp.kind) : out };
   });
 
-  reg.register({ ...common, id: 'content.get', version: '1.0.0', summary: 'Read the game\'s data (a file, or one field by JSON pointer) with the revision to change it against, its role and unit, and whether the files are canonical and committed',
-    side_effect: 'read', timeout_ms: 10000, idempotent: true, input: obj({ project: PROJECT, file: FILE, path: POINTER }, ['project']),
-    output: { type: 'object', required: ['revision'], properties: { revision: { type: 'string' }, value: {}, role: { type: ['string', 'null'] }, unit: { type: ['string', 'null'] }, files: { type: 'object' }, local_changes: { type: 'array', items: { type: 'object' } },
+  reg.register({ ...common, id: 'content.get', version: '1.1.0', summary: 'Read the game\'s data (a file, or one field by JSON pointer) with the revision to change it against, its role and unit; or the constants of a script that the adapter names (read only)',
+    side_effect: 'read', timeout_ms: 30000, idempotent: true, input: obj({ project: PROJECT, file: FILE, path: POINTER }, ['project']),
+    output: { type: 'object', required: ['revision'], properties: { revision: { type: 'string' }, value: {}, role: { type: ['string', 'null'] }, unit: { type: ['string', 'null'] }, files: { type: 'object' }, in_code: { type: 'string', description: 'the script these numbers stand in: read, never written by Studio' }, local_changes: { type: 'array', items: { type: 'object' } },
       pending_recovery: { type: 'boolean', description: 'a writer died during a transaction: the next apply, revert or migrate puts back what it wrote first (a read changes nothing: Step 17 delta N-1)' } } },
     examples: [{ input: { project: REF, path: '/player/dash_cooldown_ticks' }, cli: `gstudio content.get --project ${REF} --path /player/dash_cooldown_ticks` }],
-  }, (inp, ctx) => {
+  }, async (inp, ctx) => {
     const L = load(ctx, inp.project); const cur = L.read(); const file = inp.file ?? 'content';
-    if (!cur.docs[file]) throw new StudioError('E_SCHEMA', `no data file ${file} (${Object.keys(cur.docs).join(', ')})`);
+    if (Object.hasOwn(L.decl.code, file)) {
+      const value = getAt(await inCode(L, file), parsePointer(inp.path ?? '')); if (value === undefined) throw new StudioError('E_SCHEMA', `nothing at ${file}:${inp.path}`);
+      return { revision: cur.revision, file, path: inp.path ?? '', value, role: null, unit: null, files: {}, in_code: path.posix.join(L.project.path, L.decl.code[file].script), local_changes: localChanges(L) };
+    }
+    if (!cur.docs[file]) throw new StudioError('E_SCHEMA', `no data file ${file} (${[...Object.keys(cur.docs), ...Object.keys(L.decl.code)].join(', ')})`);
     const tokens = parsePointer(inp.path ?? ''); const value = getAt(cur.docs[file], tokens);
     if (value === undefined) throw new StudioError('E_SCHEMA', `nothing at ${file}:${inp.path}`);
     const node = schemaAt(L.schemas[file], tokens).node ?? {};
@@ -272,14 +337,14 @@ export function register(reg) {
       files: Object.fromEntries(Object.entries(cur.bytes).map(([n, b]) => [n, { sha256: sha(b), canonical: b.toString('utf8') === canonicalJson(cur.docs[n]) }])), local_changes: localChanges(L), ...(L.pending_recovery ? { pending_recovery: true } : {}) };
   });
 
-  reg.register({ ...common, id: 'content.validate', version: '1.0.0', summary: 'Check the game\'s data — as it is, or with proposed changes — against its schema: types and ranges, unique ids, references, assets present, areas in bounds',
-    side_effect: 'read', timeout_ms: 20000, idempotent: true, input: obj({ project: PROJECT, changes: CHANGES }, ['project']),
-    output: { type: 'object', required: ['ok', 'problems', 'revision'], properties: { ok: { type: 'boolean' }, problems: { type: 'array', items: { type: 'object' } }, revision: { type: 'string' } } },
+  reg.register({ ...common, id: 'content.validate', version: '1.1.0', summary: 'Check the game\'s data, as it is or with proposed changes: types and ranges, unique ids, references, assets, bounds; then by the game\'s own loader, where the adapter names it',
+    side_effect: 'read', timeout_ms: 30000, idempotent: true, input: obj({ project: PROJECT, changes: CHANGES }, ['project']),
+    output: { type: 'object', required: ['ok', 'problems', 'revision'], properties: { ok: { type: 'boolean' }, problems: { type: 'array', items: { type: 'object' } }, warnings: { type: 'array', items: { type: 'object' } }, game_check: { type: 'object' }, note: { type: 'string' }, revision: { type: 'string' } } },
     examples: [{ input: { project: REF }, cli: `gstudio content.validate --project ${REF}` }],
-  }, (inp, ctx) => {
-    const L = load(ctx, inp.project); const cur = L.read();
-    const problems = inp.changes ? plan(L, cur, inp.changes).problems : validateDocs(cur.docs, L.schemas, { gameDir: L.gameDir });
-    return { ok: problems.length === 0, problems, revision: cur.revision };
+  }, async (inp, ctx) => {
+    const L = load(ctx, inp.project); const cur = L.read(); const p = inp.changes ? plan(L, cur, inp.changes) : null;
+    const j = await judged(L, p ? p.problems : validateDocs(cur.docs, L.schemas, { gameDir: L.gameDir }), p ? p.after : cur.bytes);
+    return { ok: j.problems.length === 0, ...(Object.keys(L.files).length ? {} : { note: 'this game keeps no data in files: nothing was looked at' }), ...j, ...(p?.warnings.length ? { warnings: p.warnings } : {}), revision: cur.revision };
   });
 
   reg.register({ ...common, id: 'content.diff', version: '1.0.0', summary: 'Field-by-field difference: proposed changes against the data, or the data against the committed files (HEAD), or a transaction\'s before and after',
@@ -296,23 +361,23 @@ export function register(reg) {
     return { revision: cur.revision, diff: diffDocs(head, cur.docs) };
   });
 
-  reg.register({ ...common, id: 'content.plan', version: '1.0.0', summary: 'Plan changes without writing: the field diff, the problems, the files and their new hashes, the new revision, how the change reaches a running game',
-    side_effect: 'read', timeout_ms: 20000, idempotent: true, input: obj({ project: PROJECT, changes: CHANGES, expected_revision: REV }, ['project', 'changes']),
+  reg.register({ ...common, id: 'content.plan', version: '1.1.0', summary: 'Plan changes without writing: the field diff, the problems, the files and their new hashes, the new revision, how the change reaches a running game',
+    side_effect: 'read', timeout_ms: 30000, idempotent: true, input: obj({ project: PROJECT, changes: CHANGES, expected_revision: REV }, ['project', 'changes']),
     output: PLAN_OUT, examples: [{ input: { project: REF, changes: [{ path: '/player/dash_cooldown_ticks', value: 10, unit: 'ticks' }] } }],
-  }, (inp, ctx) => {
-    const L = load(ctx, inp.project); const cur = L.read(); const p = plan(L, cur, inp.changes);
+  }, async (inp, ctx) => {
+    const L = load(ctx, inp.project); const cur = L.read(); const p = plan(L, cur, inp.changes); const j = await judged(L, p.problems, p.after); p.problems = j.problems;
     const stale = inp.expected_revision && inp.expected_revision !== cur.revision;
     return { ok: p.problems.length === 0 && !stale, revision: cur.revision, new_revision: p.new_revision, diff: p.diff, files: p.files,
-      problems: stale ? [...p.problems, { code: 'stale_revision', file: '', path: '', detail: `the data is at ${cur.revision}, not ${inp.expected_revision}` }] : p.problems, takes_effect: takesEffect(L, ctx), local_changes: localChanges(L) };
+      problems: stale ? [...p.problems, { code: 'stale_revision', file: '', path: '', detail: `the data is at ${cur.revision}, not ${inp.expected_revision}` }] : p.problems, ...(j.game_check ? { game_check: j.game_check } : {}), ...(p.warnings.length ? { warnings: p.warnings } : {}), ...(L.pending_recovery ? { pending_recovery: true } : {}), takes_effect: takesEffect(L, ctx), local_changes: localChanges(L) };
   });
 
-  const AUTH = { ...common, side_effect: 'authoring', revisioned: true, dry_run: true, idempotent: false, timeout_ms: 30000, errors: [...common.errors, 'E_REVISION', 'E_RUNTIME'] };
-  reg.register({ ...AUTH, id: 'content.apply', version: '1.0.0', summary: 'Change the game\'s data as one transaction: all files or none, against the revision you read; recorded for undo and in the audit log; says when the game sees it',
+  const AUTH = { ...common, side_effect: 'authoring', revisioned: true, dry_run: true, idempotent: false, timeout_ms: 30000, errors: [...common.errors, 'E_REVISION'] };
+  reg.register({ ...AUTH, id: 'content.apply', version: '1.1.0', summary: 'Change the game\'s data as one transaction: all files or none, against the revision you read; recorded for undo and in the audit log; says when the game sees it',
     input: obj({ project: PROJECT, changes: CHANGES, expected_revision: REV, reason: { type: 'string', minLength: 3, maxLength: 300 } }, ['project', 'changes', 'expected_revision']),
     output: PLAN_OUT, examples: [{ input: { project: REF, changes: [{ path: '/player/dash_cooldown_ticks', value: 10, unit: 'ticks' }], expected_revision: 'a'.repeat(64), reason: 'faster dash' }, cli: `gstudio content.apply --project ${REF} --json '{"changes":[{"path":"/player/dash_cooldown_ticks","value":10}]}' --expected-revision <rev> --allow authoring` }],
   }, (inp, ctx) => { const L = load(ctx, inp.project); return transact(L, ctx, { kind: 'apply', expected: inp.expected_revision, reason: inp.reason, build: (cur) => plan(L, cur, inp.changes) }); });
 
-  reg.register({ ...AUTH, id: 'content.revert', version: '1.0.0', summary: 'Undo a committed transaction: the files get back their exact bytes, as one new transaction; refused if the data changed since (revert the later ones first)',
+  reg.register({ ...AUTH, id: 'content.revert', version: '1.1.0', summary: 'Undo a committed transaction: the files get back their exact bytes, as one new transaction; refused if the data changed since (revert the later ones first)',
     input: obj({ project: PROJECT, transaction: TX, expected_revision: REV, reason: { type: 'string', minLength: 3, maxLength: 300 } }, ['project', 'transaction', 'expected_revision']),
     output: PLAN_OUT, examples: [{ input: { project: REF, transaction: 'tx-20261215T050000-abcdef', expected_revision: 'a'.repeat(64) } }],
   }, (inp, ctx) => {
@@ -325,11 +390,12 @@ export function register(reg) {
       const after = { ...cur.bytes }; for (const [n, x] of Object.entries(t.files)) after[n] = Buffer.from(x.before, 'base64');
       const docs = Object.fromEntries(Object.entries(after).map(([n, b]) => [n, JSON.parse(b.toString('utf8'))]));
       const files = Object.entries(t.files).map(([n, x]) => ({ file: n, path: x.path, before_sha256: sha(cur.bytes[n]), after_sha256: x.before_sha256 }));
-      return { docs, diff: diffDocs(cur.docs, docs), problems: validateDocs(docs, L.schemas, { gameDir: L.gameDir }), after, files, new_revision: revisionOf(after), reverts: t.id };
+      // judged by what the data says of itself once it is back: a field that the change took away is none of the data as it is now (review C1)
+      return { docs, diff: diffDocs(cur.docs, docs), problems: validateDocs(docs, L.schemasOf(after), { gameDir: L.gameDir }), after, files, new_revision: revisionOf(after), reverts: t.id };
     } });
   });
 
-  reg.register({ ...AUTH, id: 'content.migrate', version: '1.0.0', summary: 'Bring a data file to its current format with the adapter\'s own migrations, as one transaction (dry run: the plan)',
+  reg.register({ ...AUTH, id: 'content.migrate', version: '1.1.0', summary: 'Bring a data file to its current format with the adapter\'s own migrations, as one transaction (dry run: the plan)',
     input: obj({ project: PROJECT, file: FILE, expected_revision: REV, reason: { type: 'string', minLength: 3, maxLength: 300 } }, ['project', 'expected_revision']),
     output: PLAN_OUT, examples: [{ input: { project: REF, expected_revision: 'a'.repeat(64) } }],
   }, async (inp, ctx) => {

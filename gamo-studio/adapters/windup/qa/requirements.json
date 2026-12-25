@@ -1,0 +1,55 @@
+{
+  "format": "gamo-qa-requirements",
+  "format_version": 1,
+  "_why": "What Windup must do for a release (Step 36, #233). What nothing here covers is listed so that qa.discover shows it: the browser is the game's own suite's (its tests/e2e, by its own tools).",
+  "requirements": [
+    {
+      "id": "REQ-FIRST-PLAY",
+      "risk": "high",
+      "text": "A new player winds the key by the mouse and Space, and the first dolls wake",
+      "source": "windup/design/FIRST_3_MINUTES.md; scenario first-dolls"
+    },
+    {
+      "id": "REQ-RULES",
+      "risk": "high",
+      "text": "Energy, prices, awakenings and stages follow the balance",
+      "source": "windup/design/CORE_LOOP.md; tests/unit"
+    },
+    {
+      "id": "REQ-SCREEN",
+      "risk": "medium",
+      "text": "The atelier shows what the rules say, in every variant, and survives a broken save",
+      "source": "windup/tests/integration"
+    },
+    {
+      "id": "REQ-DATA",
+      "risk": "high",
+      "text": "Every table holds what its loader asks of it",
+      "source": "windup/src/game/balance.gd problems()"
+    },
+    {
+      "id": "REQ-TIME-EQUIV",
+      "risk": "high",
+      "text": "The same inputs give the same run at every speed asked for",
+      "source": "architecture/ADOPTION.md 3"
+    },
+    {
+      "id": "REQ-CHECKPOINT",
+      "risk": "high",
+      "text": "A checkpoint restores the run exactly and it goes on as it would have",
+      "source": "architecture/ADOPTION.md 3"
+    },
+    {
+      "id": "REQ-EXPORT",
+      "risk": "high",
+      "text": "The Web build holds the game alone (nothing of Studio, no test, no tool) and is as small as it is meant to be",
+      "source": "root AGENTS.md, Deployment"
+    },
+    {
+      "id": "REQ-BROWSER",
+      "risk": "medium",
+      "text": "It plays in a browser, by mouse and by finger, without an error on the page",
+      "source": "windup/tests/e2e"
+    }
+  ]
+}

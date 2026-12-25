@@ -381,3 +381,24 @@ export function whatItSaid(text) {
   if (text === null) return 'its log could not be read'; const l = text.split('\n').map((x) => x.replace(/\x1b\[[0-9;]*m/g, '').trim()).filter(Boolean);
   const bad = l.filter((x) => /\bnot ok\b|\bFAIL(?:ED|URE)?\b|✗|✖|\bassert/i.test(x) && !/\b0 (?:failed|failures)\b/i.test(x)); return (bad.length ? bad.slice(0, 3) : l.slice(-2)).join(' | ').slice(0, 400);
 }
+
+const TOO_SLOW = /the speed did not take effect$/;
+/**
+ * What a matrix's cells say for a gate. A cell whose states are the baseline's and whose clock only did not reach the speed asked for has not
+ * diverged; and where the host carried more than it has cores for, that is no measurement of the game (§6 has it so for frames): blocked, not failed.
+ */
+export function judgeCells({ cells = [], why = [], partial = false, baseOk = true, pass = false, cores }) {
+  // a subset of cells decides its cells (and the baseline and the route's checks), not release claims that need the cells it skipped
+  const bad = cells.filter((x) => x.equal === false || x.pass === false); const slow = bad.filter((x) => x.equal === true && (x.violations ?? []).length > 0 && x.violations.every((v) => TOO_SLOW.test(v.detail)));
+  const loaded = slow.filter((x) => Math.max(x.load?.start?.[0] ?? 0, x.load?.end?.[0] ?? 0) > cores); const rest = why.filter((x) => !(partial && /^claim "/.test(x)) && !bad.some((c) => x.startsWith(`cell ${c.id}: `)));
+  if (partial ? baseOk && !bad.length && !rest.length : pass) return { status: 'passed', reason: null };
+  const of = (x) => (x.equal === false ? `${x.id} diverged${x.first_divergence?.tick !== undefined ? ` at tick ${x.first_divergence.tick}` : ''}` : slow.includes(x) ? `${x.id}: equal at every tick, but ${x.violations[0].detail}${loaded.includes(x) ? ` (load ${Math.max(x.load.start[0], x.load.end[0])} on ${cores} cores: no measurement)` : ''}` : `${x.id}: ${x.error?.code ?? (x.violations ?? []).map((v) => v.detail).join(', ') ?? 'failed'}`);
+  const onlyLoad = bad.length > 0 && bad.length === loaded.length && baseOk && !rest.filter((x) => !/^claim "/.test(x)).length;
+  return { status: onlyLoad ? 'blocked' : 'failed', reason: [...bad.map(of), ...rest].slice(0, 6).join('; ') };
+}
+
+/**
+ * The paths of a pack that a gate forbids. A pattern is a part of a path wherever it stands; one written `res://…` stands at the game's root (a game's own
+ * assets/…/tools/ is not its tools/). Pack paths have no res:// of their own (Godot 4.7; Step 26 review F5).
+ */
+export const forbiddenIn = (paths, patterns = []) => paths.filter((p) => patterns.some((s) => (String(s).startsWith('res://') ? p.startsWith(s.slice(6)) : p.includes(s))));

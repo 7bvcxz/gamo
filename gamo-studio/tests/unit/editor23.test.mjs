@@ -316,3 +316,26 @@ test('T-EDITOR-OBSERVER-BURST (re-review R-3): a burst of parallel observer fram
     assert.ok([...both[0].refused, ...both[1].refused].some((r) => /observers stop at/.test(r.error.message)));
   } finally { for (const [k, v] of [['GAMO_STUDIO_OBSERVER_MAX_BYTES', keep.o], ['GAMO_STUDIO_EVIDENCE_TOTAL_MAX_BYTES', keep.t]]) if (v === undefined) delete process.env[k]; else process.env[k] = v; }
 });
+
+test('T-EDT-TIMELINE (the review of Step 28 round 5\'s answers): the timeline places an event on Studio\'s clock, wherever a load or a reset put the game\'s own; one look takes every page of what is new, and the page gets the script', async () => {
+  const at = (f) => fs.readFileSync(new URL(`../../src/editor/app/${f}`, import.meta.url), 'utf8'); const { placeEvents, lookAtEvents } = new Function(`${at('timeline.js')}; return { placeEvents, lookAtEvents };`)();
+  const places = (ticks, look) => placeEvents(ticks.map((tick) => ({ tick })), look).map((e) => e.at);
+  assert.deepEqual(places([69, 163], { tick: '200', game_clock: '200', since: 0 }), [69, 163], 'one clock');
+  assert.deepEqual(places([1907, 1984], { tick: '293', game_clock: '1993', since: 200 }), [207, 284], 'a load raised the game\'s clock (they lay at 3,892 of a bar 600 wide)');
+  assert.deepEqual(places([90, 100], { tick: '1100', game_clock: '100', since: 1000 }), [1090, 1100], 'a reset set it back');
+  assert.deepEqual(places([195, 1903], { tick: '205', game_clock: '1905', since: 190 }), [190, 203], 'one from before the load, in the same look: not outside the ticks since the last look');
+  assert.deepEqual(places([110], { tick: '110', game_clock: '110', since: 900 }), [110], 'a checkpoint put Studio\'s tick back'); assert.deepEqual(places([5], { tick: '9', game_clock: null, since: 0 }), [5]);
+  const page = at('index.html'); assert.ok(page.indexOf('/timeline.js') > 0 && page.indexOf('/timeline.js') < page.indexOf('/app.js'), 'the page loads it before what uses it'); assert.match(at('app.js'), /await lookAtEvents\(run, state, /);
+  // a session that ran to 4,640 before anybody looked, 700 events: two pages, one look; then a reset, and a second look
+  const all = Array.from({ length: 700 }, (_, k) => ({ seq: k + 1, tick: 100 + k * 6 })); let clock = { tick: '4640', game_clock: '4640' }; const asked = [];
+  const run = async (id, input) => { asked.push(id); if (id === 'time.state') return { ok: true, result: clock }; const page = all.filter((e) => e.seq > input.seq).slice(0, input.limit); return { ok: true, result: { events: page, next_seq: page.at(-1)?.seq ?? input.seq, truncated: all.at(-1).seq > (page.at(-1)?.seq ?? input.seq) } }; };
+  const state = { session: 's', seq: 0, seen: 0, events: [] }; assert.equal(await lookAtEvents(run, state, '4640'), 4640); assert.deepEqual([state.events.length, state.seq, state.events.every((e) => e.at === e.tick), asked], [700, 700, true, ['events.since', 'events.since', 'time.state']], 'none stands at the edge for having come second');
+  all.push({ seq: 701, tick: 30 }); clock = { tick: '4700', game_clock: '50' }; await lookAtEvents(run, state, '4700'); assert.equal(state.events.at(-1).at, 4680, 'placed by the clocks of the second look'); assert.equal(await lookAtEvents(async () => ({ ok: false }), state, '4701'), null);
+  // a look that breaks off on its second page takes nothing, and the next one has it all; one that ends after another session was chosen, or after another look, is dropped
+  for (let k = 0; k < 600; k++) all.push({ seq: 702 + k, tick: 60 }); let n = 0; const had = [state.seq, state.events.length];
+  assert.equal(await lookAtEvents(async (id, x) => (++n === 2 ? { ok: false } : run(id, x)), state, '4710'), null); assert.deepEqual([state.seq, state.events.length], had);
+  const other = { ...state, events: [] }; assert.equal(await lookAtEvents(async (id, x) => { if (id === 'time.state') { other.session = 'another'; other.seq = 0; } return run(id, x); }, other, '4710'), null); assert.deepEqual([other.seq, other.events], [0, []]);
+  await Promise.all([lookAtEvents(run, state, '4710'), lookAtEvents(run, state, '4710')]); assert.deepEqual([state.seq, state.events.length], [1301, 1301], 'two looks at once: each event once');
+  // every script that the page asks for is handed out
+  const ed = await startEditor({ home, daemon }); servers.push(ed); for (const [, src] of page.matchAll(/<script src="([^"]+)"/g)) { const r = await req(ed.port, src); assert.deepEqual([src, r.status, r.headers['content-type']], [src, 200, 'text/javascript; charset=utf-8']); }
+});

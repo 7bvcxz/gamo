@@ -1,0 +1,38 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "functional",
+  "kind": "functional",
+  "title": "Functional: a new player's first minutes, as fast as the engine runs",
+  "checks": [
+    {
+      "id": "first-play",
+      "type": "scenario",
+      "title": "first-dolls: three minutes, the first dolls wound awake",
+      "requirements": [
+        "REQ-FIRST-PLAY"
+      ],
+      "always": true,
+      "paths": [
+        "**/*.gd",
+        "*.tscn",
+        "project.godot",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance",
+        "ui"
+      ],
+      "risk": "high",
+      "timeout_s": 900,
+      "with": {
+        "scenario": "first-dolls",
+        "runtime": "native-headless",
+        "mode": "engine-fixed-step",
+        "speed": "max"
+      }
+    }
+  ]
+}

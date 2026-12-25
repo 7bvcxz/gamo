@@ -218,7 +218,7 @@ func entity(id: String) -> Dictionary:
 
 func command(name: String, args: Dictionary) -> Dictionary:
 	var h: Node = game.host
-	if h == null and name in ["press", "strike", "answer", "restart", "background", "prepare"]:
+	if h == null and name in ["press", "strike", "answer", "restart", "sound", "background", "prepare"]:
 		return {"done": false, "why": "no experiment is open"}
 	match name:
 		"open":
@@ -248,6 +248,13 @@ func command(name: String, args: Dictionary) -> Dictionary:
 		"restart":
 			h.restart()
 			return {"done": true, "run": h.runs}
+		"settings":
+			var now := {"sound": not game.audio.muted}
+			if args.has("sound") and bool(args["sound"]) != bool(now["sound"]):
+				if h == null:
+					return {"done": false, "why": "no experiment is open: the speaker is on an experiment's page", "settings": now}
+				h.sound_button.pressed.emit()
+			return {"done": true, "settings": {"sound": not game.audio.muted}}
 		"sound":
 			h.sound_button.pressed.emit()
 			return {"done": true, "muted": game.audio.muted}

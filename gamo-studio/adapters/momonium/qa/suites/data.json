@@ -1,0 +1,29 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "data",
+  "kind": "unit",
+  "title": "Data: the files the game reads, by the schema and by the game's own loader",
+  "checks": [
+    {
+      "id": "data-valid",
+      "type": "content",
+      "title": "Every number, name and reference the loader checks (content.validate)",
+      "requirements": [
+        "REQ-DATA"
+      ],
+      "paths": [
+        "data/**"
+      ],
+      "kinds": [
+        "data",
+        "balance"
+      ],
+      "risk": "high",
+      "timeout_s": 120,
+      "with": {
+        "validate": true
+      }
+    }
+  ]
+}

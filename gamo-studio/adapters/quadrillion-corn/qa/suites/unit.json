@@ -1,0 +1,913 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "unit",
+  "kind": "unit",
+  "title": "Unit: the game's own tests, headless in an isolated copy, and the adapter against the code",
+  "checks": [
+    {
+      "id": "conformance",
+      "type": "command",
+      "title": "Static conformance: every function classified, no rule on the wall clock, eligible for engine-fixed-step (adapter.conformance)",
+      "requirements": [
+        "REQ-TIME-EQUIV"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot"
+      ],
+      "kinds": [
+        "code",
+        "clock"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "command": "adapter.conformance",
+        "input": {
+          "project": "quadrillion-corn"
+        },
+        "expect": {
+          "ok": true
+        }
+      }
+    },
+    {
+      "id": "sim",
+      "type": "godot-script",
+      "title": "The harvest's rules",
+      "requirements": [
+        "REQ-HARVEST"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_sim.gd"
+      }
+    },
+    {
+      "id": "harvest",
+      "type": "godot-script",
+      "title": "What a pull and a scythe take",
+      "requirements": [
+        "REQ-HARVEST"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_harvest.gd"
+      }
+    },
+    {
+      "id": "ledger",
+      "type": "godot-script",
+      "title": "No ear is counted twice or lost",
+      "requirements": [
+        "REQ-HARVEST"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_ledger.gd"
+      }
+    },
+    {
+      "id": "golden",
+      "type": "godot-script",
+      "title": "Golden corn",
+      "requirements": [
+        "REQ-HARVEST"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_golden.gd"
+      }
+    },
+    {
+      "id": "adversarial",
+      "type": "godot-script",
+      "title": "The harvest played against its rules",
+      "requirements": [
+        "REQ-HARVEST"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_adversarial.gd"
+      }
+    },
+    {
+      "id": "economy",
+      "type": "godot-script",
+      "title": "Prices and income",
+      "requirements": [
+        "REQ-ECONOMY"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_economy.gd"
+      }
+    },
+    {
+      "id": "upgrades",
+      "type": "godot-script",
+      "title": "Upgrades",
+      "requirements": [
+        "REQ-ECONOMY"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_upgrades.gd"
+      }
+    },
+    {
+      "id": "tool-ladder",
+      "type": "godot-script",
+      "title": "The ladder of tools",
+      "requirements": [
+        "REQ-ECONOMY"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_tool_ladder.gd"
+      }
+    },
+    {
+      "id": "tool-adversarial",
+      "type": "godot-script",
+      "title": "The tools played against their rules",
+      "requirements": [
+        "REQ-ECONOMY"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_tool_adversarial.gd"
+      }
+    },
+    {
+      "id": "equipment",
+      "type": "godot-script",
+      "title": "The equipment, its prices and what it does",
+      "requirements": [
+        "REQ-ECONOMY"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_equipment.gd"
+      }
+    },
+    {
+      "id": "catalog",
+      "type": "godot-script",
+      "title": "The catalogue against the design",
+      "requirements": [
+        "REQ-ECONOMY"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_catalog.gd"
+      }
+    },
+    {
+      "id": "progression",
+      "type": "godot-script",
+      "title": "The way through the game",
+      "requirements": [
+        "REQ-ECONOMY"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_progression.gd"
+      }
+    },
+    {
+      "id": "talents",
+      "type": "godot-script",
+      "title": "Talents",
+      "requirements": [
+        "REQ-ECONOMY"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_talents.gd"
+      }
+    },
+    {
+      "id": "talent-tree",
+      "type": "godot-script",
+      "title": "The tree of talents",
+      "requirements": [
+        "REQ-ECONOMY"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_talent_tree.gd"
+      }
+    },
+    {
+      "id": "robots",
+      "type": "godot-script",
+      "title": "Robots",
+      "requirements": [
+        "REQ-ECONOMY"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_robots.gd"
+      }
+    },
+    {
+      "id": "processor",
+      "type": "godot-script",
+      "title": "The processor",
+      "requirements": [
+        "REQ-ECONOMY"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_processor.gd"
+      }
+    },
+    {
+      "id": "frontier",
+      "type": "godot-script",
+      "title": "The frontier",
+      "requirements": [
+        "REQ-ECONOMY"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_frontier.gd"
+      }
+    },
+    {
+      "id": "num",
+      "type": "godot-script",
+      "title": "Numbers up to a quadrillion",
+      "requirements": [
+        "REQ-ECONOMY"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_num.gd"
+      }
+    },
+    {
+      "id": "save",
+      "type": "godot-script",
+      "title": "Saves and their migrations",
+      "requirements": [
+        "REQ-SAVE"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_save.gd"
+      }
+    },
+    {
+      "id": "reset",
+      "type": "godot-script",
+      "title": "The confirmed reset",
+      "requirements": [
+        "REQ-SAVE"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_reset.gd"
+      }
+    },
+    {
+      "id": "world",
+      "type": "godot-script",
+      "title": "The land and its areas",
+      "requirements": [
+        "REQ-WORLD"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_world.gd"
+      }
+    },
+    {
+      "id": "view",
+      "type": "godot-script",
+      "title": "What the field's picture is made of",
+      "requirements": [
+        "REQ-SCREEN"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_view.gd"
+      }
+    },
+    {
+      "id": "view-live",
+      "type": "godot-script",
+      "title": "The picture follows the field",
+      "requirements": [
+        "REQ-SCREEN"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_view_live.gd"
+      }
+    },
+    {
+      "id": "anim",
+      "type": "godot-script",
+      "title": "Animations",
+      "requirements": [
+        "REQ-SCREEN"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_anim.gd"
+      }
+    },
+    {
+      "id": "fx",
+      "type": "godot-script",
+      "title": "Effects",
+      "requirements": [
+        "REQ-SCREEN"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_fx.gd"
+      }
+    },
+    {
+      "id": "hud",
+      "type": "godot-script",
+      "title": "The HUD, its panels and buttons",
+      "requirements": [
+        "REQ-SCREEN"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_hud.gd"
+      }
+    },
+    {
+      "id": "loc",
+      "type": "godot-script",
+      "title": "English and Korean",
+      "requirements": [
+        "REQ-SCREEN"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_loc.gd"
+      }
+    },
+    {
+      "id": "main-scene",
+      "type": "godot-script",
+      "title": "The scene as a player has it",
+      "requirements": [
+        "REQ-SCREEN"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "high",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_main_scene.gd"
+      }
+    },
+    {
+      "id": "tutorial-flow",
+      "type": "godot-script",
+      "title": "The first lessons",
+      "requirements": [
+        "REQ-SCREEN"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_tutorial_flow.gd"
+      }
+    },
+    {
+      "id": "audio",
+      "type": "godot-script",
+      "title": "Sounds",
+      "requirements": [
+        "REQ-SCREEN"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_audio.gd"
+      }
+    },
+    {
+      "id": "audio-assets",
+      "type": "godot-script",
+      "title": "The sound files",
+      "requirements": [
+        "REQ-SCREEN"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_audio_assets.gd"
+      }
+    },
+    {
+      "id": "art",
+      "type": "godot-script",
+      "title": "The atlas and its manifest",
+      "requirements": [
+        "REQ-SCREEN",
+        "REQ-DATA"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_art.gd"
+      }
+    },
+    {
+      "id": "project",
+      "type": "godot-script",
+      "title": "The project's own settings",
+      "requirements": [
+        "REQ-EXPORT"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_project.gd"
+      }
+    },
+    {
+      "id": "foundation-quality",
+      "type": "godot-script",
+      "title": "What the foundation promised",
+      "requirements": [
+        "REQ-SCREEN"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_foundation_quality.gd"
+      }
+    },
+    {
+      "id": "studio-seam",
+      "type": "godot-script",
+      "title": "The seam that Studio's clock uses is still the game's own",
+      "requirements": [
+        "REQ-TIME-EQUIV"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_studio_seam.gd"
+      }
+    }
+  ]
+}

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { STUDIO_ROOT } from '../../src/core/paths.mjs';
-import { suiteProblems, dimensionPaths, attribute, exercised, droppedTicks, releaseVerdicts, identityProblems, matrixVerdict, compareCell, refineWhole, undeclaredKeys, speedProblems } from '../../src/core/timescale.mjs';
+import { suiteProblems, dimensionPaths, attribute, exercised, droppedTicks, releaseVerdicts, identityProblems, matrixVerdict, decidesRelease, compareCell, refineWhole, undeclaredKeys, speedProblems } from '../../src/core/timescale.mjs';
 
 const SUITE = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'reference', 'adapter', 'timescale', 'reference-matrix.json'), 'utf8'));
 const ROUTE = JSON.parse(fs.readFileSync(path.join(STUDIO_ROOT, 'reference', 'adapter', 'scenarios', 'equivalence-route.json'), 'utf8'));
@@ -192,4 +192,12 @@ test('T-TS-DELTA (Step 19 delta N-1, N-2, N-4, R3): the speed floor holds headle
   assert.ok(all.length >= 2, `timeout and the loop: ${all}`); stopCompetitor(c);
   let none = false; for (let i = 0; i < 30 && !none; i++) { await new Promise((r) => setTimeout(r, 100)); none = all.every((p) => !alive(p)); }
   assert.ok(none, `every process of the competitor stopped: ${all.filter(alive)}`);
+});
+
+test('T-TS-ELIGIBLE: a matrix decides a release only when it passed, on committed code, with an adapter that was seen live (AUDIT H3; Step 28 regression QA round 5)', () => {
+  const good = { dirty: false, conformance: 'verified' }; assert.equal(decidesRelease(true, good), true); assert.equal(decidesRelease(false, good), false);
+  for (const no of [{ conformance: 'stale' }, { conformance: 'unverified' }, { conformance: undefined }, { dirty: true }, { dirty: null }]) assert.equal(decidesRelease(true, { ...good, ...no }), false, JSON.stringify(no));
+  // the matrix's own verdict carries it, and one that is not told what was tested decides nothing
+  const V = (identity, more = {}) => { const v = matrixVerdict({ ...more, ...(identity ? { identity } : {}) }); return [v.pass, v.release_eligible]; };
+  assert.deepEqual([V(good), V({ ...good, conformance: 'stale' }), V(null), V(good, { baseOk: false })], [[true, true], [true, false], [true, false], [false, false]]);
 });

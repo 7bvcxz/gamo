@@ -1011,6 +1011,36 @@ Each fix has a check that fails without it (`step28/qa/fix-r4/`):
   closes a space around a member's dot (`Time .get_ticks_msec()`); the D18 sentence above; §8 reads the talents with
   `state.get`.
 
+**Round 5 (`241ba4b3`, the owner's allowed fifth attempt): the gate passes, seven roles of seven.** They verified D22 to D27, the major one (R4-T1) by its own reversal (with `92840127` taken
+out, every whole play after a load that raises the clock is unequal, and so are the cuts after a reset or a lowering load). Performance QA measured 9.98x and 19.95x, 9 of 9 playbacks equal (three each at 10x, 20x and max), none dropping a tick; Release QA
+ran Studio's unit suite (416/416), Corn's (37/37), corn-clock-28 (46/46), corn-ab-1x (19/19) and corn-pilot-e2e (43/43). Regression QA ran Studio's
+whole integration suite (328 of 332: three failures are the host's at load 8 to 46, one the reviewer's own folder), took 31 changes out one by one (28 noticed by a test, two by an acceptance tool alone, one by nothing),
+and ran Corn's two browser gates on a fresh export of the same game files: Foundation 11 of 13 suites, Playability 14 of 20, none of the failures the change's (Progress.md).
+The reviewed commit also holds Steps 29 to 35. No finding is major. Each was
+answered in Step 36 (#233, SDK 0.2.3), after the commit under review; a fix of code has a check that fails without it:
+- **D28 = D34 = D40 (minor).** `capture.frames with_state` paired events with frames by the game's clock against Studio's, the
+  cause of R4-T1 in a second place. **D29 = D37 (minor).** R4-T1's fix took the two clocks to differ by one constant; a finger
+  that resets the game inside a recording changes it. A recorded event now carries both clocks (`at`, Studio's, is what a cut
+  goes by: REPLAY.md; T-CORN-EVENT-FRAMES, T-CORN-EVENT-RESET).
+- **D32 = D39 (minor).** A play, or a drawn range, asked for a tick before the recording was "equal" with nothing compared; it is
+  refused (T-CORN-REPLAY-BEFORE). **D33 (minor).** A checkpoint from before Step 29 was refused for not saying what was held down
+  (T-SNAP-DOWN-OLD).
+- **D47, D48, D49 (minor, trivial), gameplay QA.** `effective_speed_session` counted a restored checkpoint's ticks as run (`ran_here`,
+  T-CORN-SPEED-RESTORED); a play cut at the tick before a purchase tapped on the HUD said "not equal" (T-CORN-CUT-TAP).
+- **D42 (trivial).** `robot` and `talent` answered an unknown name as a purchase not made (T-CORN-CARD-UNKNOWN). **D35, D36
+  (trivial).** Words that a damaged picture can break, and leaves that it does not name (corn35). **D30, D31 (trivial).** An
+  acceptance case with nothing in its second half; two more leaves in wall time (§10). **D41 (trivial).** What the lints cannot see (CLOCK_CONTRACT §6).
+- **D50 (minor).** The first divergence of a play, and a scenario's event at a tick, looked for events by the game's clock (T-RPL-COMPARE, T-SCN-CHECKS). **D51 (trivial).** No test held the rule that an adapter
+  nobody saw decides no release (T-TS-ELIGIBLE). The camera of a restored picture is now held by T-CORN-PICTURE too.
+- **D43 to D46 (minor and trivial): documents** that were behind the code: SNAPSHOTS §9, §10 here, the Studio pages of the site, FINAL_AUDIT §2.
+
+These answers were reviewed on their own (`~/Workspace/gamo-studio-review/step36-r5/REVIEW.md`: one major, seven minor, five trivial; 22 answers taken out, 18 noticed). The major one was the answer to
+D42: `talent respec`, the command's own example, was refused as an unknown name. The others were places the answers had not reached (the figure of the last second, the editor's timeline, the
+first tick of a frame set, six more readings of a line in the lints, a comparison of recordings that never meet) and two new wrong answers (a scenario that names the game's stamp, an older recording cut
+between two cards in a row). The recheck (`RECHECK.md` beside it) found nothing major open and four minor ones, two of them in the new answers (either tick of an event counted at once; the second page of a long session's
+events at the edge of the editor's timeline) and one older than all of this: the SDK's event ring named its oldest event otherwise than the runner reads it, so six games said `lost: 0` whatever had rotated
+out. All are mended; a last look found three trivial points, mended too. What holds each is in TESTS.md.
+
 ## 10. The picture after a restore (Step 35, #232)
 
 A restored Corn was the right game under the wrong picture: at the restored tick 223,187 of 230,400 pixels were clearly
@@ -1022,8 +1052,10 @@ variables of the view, of its effects, of the player's two figures, of the HUD a
 the language and the sound setting (the player's own settings are not written), the order in which the ears lie and the nodes
 are drawn, the plants that sway, and which bands of the field are still to come (after a load, or when she crosses into another piece of the field, the game builds forty a frame) and how a plant
 cut meanwhile still stands in them.
-Wall time is carried as an age, so `snapshot.diff` of two runs shows one leaf, `game.picture.ages`, once a notice has been up (`same_state` stays true); corn-speed-28 and corn-earned-28 leave
-that one out by its name. Two things are kept that no variable has: where the count of the basket was last drawn (the
+Wall time is carried as an age, so `snapshot.diff` of two runs can show three leaves once a notice has been up (`same_state` stays true): `game.picture.ages`,
+and, when one of the two was saved after the notice's five seconds, its text and the HUD's redraw key (`game.picture.hud._notice`, `hud._sig`). Once a card was tapped by hand
+the redraw key alone holds wall time as well, and is a second leaf (round 5's gameplay QA; a purchase by command does not do it). corn-speed-28 and corn-earned-28 leave
+those out by their names. Two things are kept that no variable has: where the count of the basket was last drawn (the
 HUD follows her every frame and is drawn again only when she has moved two pixels), and the height of a golden ear's star,
 which is drawn again at the tick of the checkpoint in both runs. Left out is what is made from the state when it is drawn.
 
@@ -1037,7 +1069,8 @@ hope: the picture is read again after it is drawn and compared, value by value, 
 
 An open panel is state, not only a picture: a tap means something else under it. `main.modal` says which one is open and on
 which tab, and is compared; a checkpoint may now be taken with a panel open. It is written only when it says something, so
-a checkpoint from before Step 35 is still restored, exactly as it was, and Studio says that its picture is not its tick's.
+the adapter can still read a checkpoint from before Step 35. Studio refuses such a one by itself, though: it was taken with another adapter
+(`E_VERSION`, Step 32). `allow_build_mismatch` restores it with the same state hash, marked not exact, and says that its picture is not its tick's.
 
 `tools/acceptance/corn-picture-35.mjs` (native, rendered, 640x360) saves in fourteen situations, lets that run go on, restores
 in a new session, and compares the two at the restored tick, one and two ticks later and five seconds later: the six of the

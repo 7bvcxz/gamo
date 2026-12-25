@@ -1,0 +1,43 @@
+{
+  "format": "gamo-qa-requirements",
+  "format_version": 1,
+  "_why": "What Bubble Wrap Empire must do for a release (Step 36, #233). What nothing here covers is listed so that qa.discover shows it: the browser is the game's own suite's (its tests/e2e, by its own tools).",
+  "requirements": [
+    {
+      "id": "REQ-FIRST-PLAY",
+      "risk": "high",
+      "text": "A first sitting by touch: bubbles popped in chains and upgrades bought",
+      "source": "bubble-wrap-empire/README.md; scenario first-sitting"
+    },
+    {
+      "id": "REQ-RULES",
+      "risk": "high",
+      "text": "The rules hold: prices, effects, growth, what a tap or a push does",
+      "source": "bubble-wrap-empire/tests/test_sim.gd"
+    },
+    {
+      "id": "REQ-TIME-EQUIV",
+      "risk": "high",
+      "text": "The same inputs give the same run at every speed asked for",
+      "source": "architecture/ADOPTION.md 3"
+    },
+    {
+      "id": "REQ-CHECKPOINT",
+      "risk": "high",
+      "text": "A checkpoint restores the run exactly and it goes on as it would have",
+      "source": "architecture/ADOPTION.md 3"
+    },
+    {
+      "id": "REQ-EXPORT",
+      "risk": "high",
+      "text": "The Web build holds the game alone (nothing of Studio, no test, no tool) and is as small as it is meant to be",
+      "source": "root AGENTS.md, Deployment"
+    },
+    {
+      "id": "REQ-BROWSER",
+      "risk": "medium",
+      "text": "It plays in a browser, by mouse and by finger, without an error on the page",
+      "source": "bubble-wrap-empire/tests/e2e"
+    }
+  ]
+}

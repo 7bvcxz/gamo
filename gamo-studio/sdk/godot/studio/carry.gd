@@ -133,7 +133,8 @@ class Ring extends RefCounted:
 		if rows.size() > size:
 			rows.pop_front()
 	func window() -> Dictionary:
-		return {"first": int(rows[0]["seq"]) if not rows.is_empty() else count + 1, "last": count, "size": size}
+		# `oldest`, as the runner reads it: under another name six games never said that events had been lost (the recheck of Step 36's answers)
+		return {"oldest": int(rows[0]["seq"]) if not rows.is_empty() else count + 1, "last": count, "size": size}
 	func since(seq: int) -> Array:
 		var i := rows.size()
 		while i > 0 and int(rows[i - 1]["seq"]) > seq:

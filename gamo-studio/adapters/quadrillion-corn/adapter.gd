@@ -267,7 +267,9 @@ func events_since(seq: int) -> Array:
 
 ## Stable ids: player, drop:<id>, golden:<id>, robot:<id>. A page is built from the requested kind only.
 const ENTITY_KINDS := ["player", "drop", "golden", "robot", "ui"]
-const UI := {"upgrade": "r_upgrade", "gear": "r_gear", "close": "r_close", "settings_done": "r_set_done", "world": "r_tab_world"}      # the HUD's buttons, by the rectangle each is drawn in
+const UI := {"upgrade": "r_upgrade", "gear": "r_gear", "close": "r_close", "settings_done": "r_set_done", "world": "r_tab_world",
+	"settings_en": "r_set_en", "settings_ko": "r_set_ko", "settings_sound": "r_set_sound", "settings_reset": "r_set_reset",
+	"confirm_reset": "r_conf_reset", "confirm_cancel": "r_conf_cancel"}      # the HUD's buttons, by the rectangle each is drawn in
 
 func _ids(kind: String) -> Array:
 	var sim = game.sim
@@ -336,7 +338,7 @@ func entity(id: String) -> Dictionary:
 				return {}
 			var hud: Node = game.hud
 			var r: Rect2 = hud.get(UI[name])
-			var shown: bool = {"upgrade": bool(hud.show_upgrade) and not hud.modal_open(), "gear": not hud.modal_open(), "close": bool(hud.panel_open), "settings_done": bool(hud.settings_open), "world": bool(hud.panel_open)}[name]
+			var shown: bool = {"upgrade": bool(hud.show_upgrade) and not hud.modal_open(), "gear": not hud.modal_open(), "close": bool(hud.panel_open), "world": bool(hud.panel_open), "confirm_reset": bool(hud.confirm_open), "confirm_cancel": bool(hud.confirm_open)}.get(name, bool(hud.settings_open) and not bool(hud.confirm_open))
 			return {"kind": "ui", "x": r.get_center().x, "y": r.get_center().y, "w": r.size.x, "h": r.size.y, "shown": shown}
 		"player":
 			return {"kind": "player", "x": snappedf(sim.pos.x, 0.0001), "y": snappedf(sim.pos.y, 0.0001), "area": sim.area, "carried": int(sim.carried), "capacity": int(sim.capacity)}
@@ -655,6 +657,10 @@ func _no_picture(p: Dictionary) -> String:
 			var mine: Variant = parts[k].get(String(n)) if String(n) in parts[k] else null
 			if got != null and mine != null and typeof(got) != typeof(mine):
 				return "in its picture %s.%s is another kind of thing" % [k, n]
+	# what the state puts back itself is not the picture's to say: a picture that disagrees is not drawn, and never costs the state
+	for x in [["hud", "panel_open"], ["hud", "settings_open"], ["hud", "confirm_open"], ["hud", "panel_tab"], ["stick", "finger"]]:
+		if p[x[0]].has(x[1]) and _val(p[x[0]][x[1]]) != parts[x[0]].get(x[1]):
+			return "its picture and its state do not agree on %s.%s" % x
 	return ""
 
 ## The variables of the checkpoint that this build does not have: they are not put back, and are named.
@@ -808,6 +814,9 @@ func _not_back(p: Dictionary) -> Array:
 			for n in p[k]:
 				if p[k][n] != now[k].get(n):
 					out.append("%s.%s" % [k, n])
+			for n in now[k]:
+				if not p[k].has(n):
+					out.append("%s.%s (not in the checkpoint)" % [k, n])      # it stands as the new session has it: nothing to put back
 		elif p[k] != now.get(k):
 			out.append(k)
 	return out
@@ -818,7 +827,8 @@ func _put_picture_back(p: Dictionary) -> Dictionary:
 		return {"ok": true, "picture": false, "why": "the checkpoint is from before Corn's picture was carried (Step 35)"}
 	if p.has("missing"):
 		return {"ok": true, "picture": false, "why": "the checkpoint was taken without it: %s" % p["missing"]}
-	var why := "it is not whole" if not bool(p.get("whole", false)) else _no_picture(p)
+	var whole: Variant = p.get("whole")
+	var why := "it is not whole" if not (whole is bool and whole) else _no_picture(p)
 	if why == "":
 		var end := _draw_as(p)
 		if end == "drawn":
@@ -859,6 +869,13 @@ func command(name: String, args: Dictionary) -> Dictionary:
 			game._on_tool(id)
 			return {"done": sim.owned.has(id) != owned0 or sim.equipped != eq0, "owned": sim.owned.has(id), "equipped": sim.equipped.duplicate(), "before": before, "money_cents": str(sim.money)}
 		"robot":
+			# a name the game does not have is not a purchase it refused (Step 28 QA round 5, D42)
+			var role := String(args.get("role", ""))
+			if not _defs["ROBOTS"].has(role):
+				return {"error": "E_SCHEMA", "message": "no robot %s (%s)" % [role, ", ".join(PackedStringArray(_defs["ROBOTS"].keys()))]}
+			var ups: Array = (_defs["ROBOTS"][role]["ups"] as Array).map(func(u: Dictionary) -> String: return String(u["id"]))
+			if String(args.get("upgrade", "")) != "" and not String(args["upgrade"]) in ups:
+				return {"error": "E_SCHEMA", "message": "no upgrade %s of the %s (%s)" % [args["upgrade"], role, ", ".join(PackedStringArray(ups))]}
 			var n0: int = sim.robots.bots.size()
 			var lv0: Dictionary = sim.robots.levels.duplicate()
 			game._on_robot(String(args.get("role", "")), String(args.get("upgrade", "")))
@@ -869,6 +886,9 @@ func command(name: String, args: Dictionary) -> Dictionary:
 			game._on_frontier(String(args.get("kind", "")))
 			return {"done": sim.frontier.teams != t0 or sim.frontier.fleet != f0, "teams": int(sim.frontier.teams), "fleet": int(sim.frontier.fleet), "before": before, "money_cents": str(sim.money)}
 		"talent":
+			var known: Array = (_defs["TALENTS"] as Array).map(func(t: Dictionary) -> String: return String(t["id"])) + ["respec"]   # the button that gives them all back
+			if not String(args.get("id", "")) in known and not sim.unlocks.has(String(args.get("id", ""))):
+				return {"error": "E_SCHEMA", "message": "no talent %s (%s)" % [args.get("id", ""), ", ".join(PackedStringArray(known))]}
 			var tl0: Array = sim.talents.keys()
 			tl0.sort()
 			game._on_talent(String(args.get("id", "")))
@@ -876,20 +896,17 @@ func command(name: String, args: Dictionary) -> Dictionary:
 			tl.sort()
 			return {"done": tl.size() != tl0.size() or tl != tl0, "talents": tl, "golden": int(sim.golden)}
 		"settings":
-			var out := {}
 			if args.has("locale"):
 				var want := String(args["locale"])
 				if not want in ["en", "ko"]:
 					return {"error": "E_SCHEMA", "message": "locale is en or ko"}
 				_loc.call("set_locale", want)
-				out["locale"] = want
+			var a: Node = game._audio()
 			if args.has("sound"):
-				var a: Node = game._audio()
 				if a == null:
 					return {"error": "E_UNSUPPORTED", "message": "no audio in this session"}
 				a.set_muted(not bool(args["sound"]))
-				out["sound"] = bool(args["sound"])
-			return {"done": true, "settings": out}
+			return {"done": true, "settings": {"locale": "ko" if bool(_loc.call("is_ko")) else "en", "sound": null if a == null else not bool(a.muted)}}
 		"load_save":
 			# the session's own user folder only (user:// of this isolated run): writes the given save text, then
 			# reloads the scene so the game's own loader (and its migrations) reads it

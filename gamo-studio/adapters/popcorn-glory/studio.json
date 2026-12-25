@@ -546,6 +546,49 @@
       "calls": "PopApp.toggle_sound, toggle_motion"
     },
     {
+      "id": "settings",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Set the sound level or calm motion by name, and say what both are; with neither it only says",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          },
+          "sound": {
+            "enum": [
+              "loud",
+              "soft",
+              "calm",
+              "off"
+            ]
+          },
+          "calm_motion": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261224T000000000Z-abcdef",
+            "sound": "soft"
+          }
+        },
+        {
+          "input": {
+            "session": "session-20261224T000000000Z-abcdef"
+          }
+        }
+      ],
+      "ui_equivalent": "the speaker and the motion button",
+      "calls": "PopApp.toggle_sound, toggle_motion"
+    },
+    {
       "id": "restart",
       "level": "action",
       "side_effect": "input",
@@ -5478,6 +5521,36 @@
       }
     ]
   },
+  "content": {
+    "files": {
+      "economy": "data/economy.json",
+      "machines": "data/machines.json"
+    },
+    "schema": "content.schema.json",
+    "check": {
+      "script": "tools/check_data.gd",
+      "needs": [
+        "core/economy.gd"
+      ],
+      "by": "core/economy.gd PopEconomy"
+    },
+    "reload": "restart",
+    "code": {
+      "app": {
+        "folder": "app"
+      },
+      "art": {
+        "folder": "art"
+      },
+      "core": {
+        "folder": "core"
+      },
+      "variants": {
+        "folder": "variants"
+      }
+    },
+    "note": "Both files are read when the game starts. machines.json has no loader that judges it: the game's unit tests do."
+  },
   "scenarios": {
     "dir": "scenarios",
     "note": "a shift at the kettle of the factory, by taps and Space from the chooser"
@@ -5486,7 +5559,11 @@
     "dir": "timescale",
     "note": "that shift at every speed against its stepped run"
   },
+  "qa": {
+    "dir": "qa",
+    "note": "the game's gate: data, functional, release, save, time, unit"
+  },
   "verified_source_tree_sha256": "fc5534bb46507065a426bb5763240b4b0979a1dc8af9692bb81ffff82625617f",
-  "verified_adapter_sha256": "d2027311d53b647cd4b3e6f2abe86e23be210a1642d744879e852b1683e83558",
-  "verified_sdk_sha256": "a4b8544c6a13ffa28f249ee64d74a096b84051874103fe13e89908bb9b08198a"
+  "verified_adapter_sha256": "33b8f33c1e7ad4101b6e3c4fbf42429f4bbc020e985e9da93aa219b38e6251ce",
+  "verified_sdk_sha256": "c4d674a687d200fd09c79925117bc7558f0df78ec38c827f5473f2f37849ac54"
 }

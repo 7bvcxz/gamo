@@ -1,4 +1,4 @@
-# GAMO Studio — game data, transactional config and content authoring (normative, Step 17)
+# GAMO Studio — game data, transactional config and content authoring (normative, Steps 17 and 36)
 
 A game's canonical data is the files the game itself reads. Studio reads, checks and changes them, as
 transactions. CLI, MCP and the editor reach the same commands. The commands are in `COMMANDS.md`, the runs
@@ -15,7 +15,17 @@ in `~/Workspace/gamo-studio-artifacts/step17/`.
 
 Gameplay rules are not modelled in Studio: the reference keeps its exit rule, its dash and its collisions in
 its own code, and reads only their numbers, places and assets from the data. A game that has no data file
-declares none and has no `content.*` commands (`E_UNSUPPORTED`).
+declares the scripts that hold its numbers instead (§4b): they are read, never written.
+
+| Game | Files that can be changed | Its own judge (§4a) | Scripts that can be read (§4b) |
+|---|---|---|---|
+| the reference | `content.json`, `strings.json` | the schema alone | its scripts |
+| Quadrillion Corn | the art manifest | the schema alone | `scripts/` |
+| Popcorn & Glory | `economy.json`, `machines.json` | `PopEconomy` (of the economy; the machines by type and the game's tests) | `app/`, `art/`, `core/`, `variants/` |
+| Windup | `balance.json`, `variants.json` | `Balance.problems()`, for the balance and each variant over it | `src/` |
+| Momonium | its eight tables | `GameData.validate()` | `src/` |
+| Motorio | none | — | `scripts/` |
+| the Fun Lab, Bubble Wrap Empire, Snowball Relay | none | — | their scripts |
 
 ## 2. What each field is
 
@@ -28,6 +38,25 @@ declares none and has no `content.*` commands (`E_UNSUPPORTED`).
 | `x-ref: "<file>:<pointer with *>"` | a typed reference: the value must be one of the ids found there (a coin's item, an exit's next level) |
 | `x-asset: {ext}` | a `res://` file that must exist in the game folder with that extension |
 | `x-bounds: [x, y, w, h]` | a point or rect that must stay in the arena |
+
+### 2a. What the data says of itself (Step 36)
+
+Three games keep about 4,000 values in their files, half of them numbers, and their rules in their own loaders. A second description of every field would be stale the
+day a table grows, so a schema may leave a file, or a part of it, to the file: **`x-by-data: true`**.
+
+- What the schema does not describe there is what the file has: a number, a text, a flag, a record with these names. A name that the file
+  does not have is no field, and a value of another type is refused ("must be number, as the game's file has it"). In a list whose values are of
+  several kinds (a colour and its share) each keeps the kind of its own place.
+- A number's unit is read from its name where the name says it (`_ms`, `_seconds`, `_ticks`, `_px`, `_deg`).
+- A list whose records each have a text `id` of their own has identities in it; one added to the list needs what all of them have.
+- **Told and not refused** (`warnings`, by plan, validate and apply):
+  - a *fraction* where the file has whole numbers alone: a loader that reads whole numbers cuts it off without a word, one that does not takes it (where
+    the adapter knows, `type: integer`, it is refused);
+  - fields that a change *removes*: the game may read them, and once they are gone they are no fields; `content.revert` brings them back;
+  - a value where the file shows *no example* (an empty list, a `null` that is the only one): what it may be only the game can say.
+- What the adapter does say of a field wins, with where it is from (`x-why`, in the refusal). **No range is Studio's own**: each number's range in the three
+  schemas is one that the game's loader keeps too (T-CNT-JUDGE asks the loader about every one of them). One bound is not the loader's: Windup's dolls
+  stand in the 1280 by 720 rectangle that its data file names.
 
 Runtime state is not data: the player's position, coins carried and saves live in the game and its saves.
 Studio never writes a save (§4).
@@ -94,14 +123,44 @@ removes an element or a key.
 - **Recorded after the read-back**: a transaction is `committed` only once the data reads back at its new
   revision, and `unverified` otherwise (review L-3). A dry run takes no lock and writes nothing, not even
   in the Studio home.
-- **Canonical text.** Studio writes 2-space JSON with number arrays on one line and a final newline, so the
-  game's files stay diff-friendly. The reference files are already canonical.
-- **Undo**: `content.revert` writes the exact before-bytes, as a new transaction. It is refused if the data
+- **Canonical text.** A file in Studio's own layout (2-space JSON, number arrays on one line, a final newline) stays in it: the reference's are.
+- **A file that a person laid out keeps its layout** (Step 36, `core/jsontext.mjs`): only the bytes of the values changed are written, so one number is
+  one line of the diff. `10.0` replaced by 12 is written `12.0`, and a record keeps the line ends of the place it is written in. Should the text and the values ever
+  disagree, the whole file is written instead and the answer says so (`reformatted`). A file that is not UTF-8 all through is refused.
+- **Undo**: `content.revert` writes the exact before-bytes, as a new transaction. They are judged by what the data says of itself once they are back, and by
+  the game: a field that the change took away is none of the data as it is now (review C1 of Step 36: such an undo was refused). It is refused if the data
   changed after the reverted one (revert later ones first), and a transaction is reverted at most once.
 - **Audit**: every transaction (apply, revert, migrate; committed or rolled back) with its reason,
   revisions, files and changes.
 - **Never a save**: only the declared data files can be written, and only inside the game folder. Studio
   never writes saves, preferences or anything else.
+
+## 4a. The game's own judge (Step 36)
+
+An adapter may name the game's own loader (`content.check`: a small script beside the adapter, the game's scripts it needs, and who that is).
+`content.validate`, `plan`, `apply`, `revert` and `migrate` ask it about the **proposed** bytes and refuse what it refuses, in its words
+(`game: click.pops: must rise strictly, 3 after 3`). It knows what no schema says: that prices rise, that a recipe's building lists it, that
+every letter's research exists.
+
+- It runs in a project of its own that holds those scripts and the files and nothing else: no import, no scene, about 0.2 s. It never sees the
+  player's folders, and the project is removed.
+- It is asked before the lock is taken; under the lock the revision is compared again, so what is written is what it judged.
+- A loader that dies on the data has refused it (`the game's own code fails on this data: …`), unless it dies on the data as it is, too.
+- **That it could not be asked is no judgement** (`E_RUNTIME`, nothing is written): the engine does not start or is stopped, the script does not end in 15 s, gives no
+  answer, two, or one without a list of problems, or needs a script that the game has moved. `adapter.conform` asks it once about the data as it is.
+- While a dead writer's journal waits, a dry run cannot ask and says so (`game_check.skipped`, `pending_recovery`).
+- It is not asked about what the schema refuses already (`game_check.skipped`).
+
+## 4b. Numbers in code (Step 36)
+
+`content.code` names scripts (or a folder of them) whose constants `content.get` reads, as the engine evaluates them: `gstudio content.get --project motorio
+--file defs --path /DAY_SECONDS`. So is what a `static var` begins as (not a private one), and the constants of a class within the script, under its name. A script
+comes with the classes it names; a picture, a scene or another script is `null`. They are **read only**: a change to one of these names is refused with where it
+stands, because it is a change of the game's code. A whole number beyond 2^53 is given as text, and of the keys `1` and `"1"` the later is named with its type.
+
+To load a script is to run what its constants and static variables are made with: in the small project, with private folders. **Not read**: a number written in the
+middle of a function, and what a variable of an instance begins as (Corn's `Audio.gd` `volume`). A static variable that the game sets as it starts is given as it is before
+that (Corn's `Iso.px_per_unit`: 0).
 
 ## 5. When the game sees a change
 
@@ -150,6 +209,7 @@ T-CNT-MIGRATE-SCHEMA).
 - Live reload: the reference reads at scene build only (`restart`).
 - Merging two people's concurrent edits: the revision refuses the second; nothing is merged.
 - The editor (Step 23) uses these same commands.
+- Moving a game's numbers out of its code: each is a change of that game and its owner's to decide (ADOPTION.md §6).
 - Content categories the brief lists (upgrades, tools, abilities, talents, robots, audio, FX) are each game's
   own schema; the reference has none of them (review L-8).
 - Entities are not reordered by a replacement: a reorder changes the id at a place, and is refused. Remove

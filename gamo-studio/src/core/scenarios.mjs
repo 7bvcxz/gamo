@@ -5,6 +5,7 @@ import path from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { StudioError } from './errors.mjs';
 import { STUDIO_ROOT } from './paths.mjs';
+import { eventTick, namedTick } from './replays.mjs';
 
 export const SCENARIO_FORMAT = 'gamo-scenario';
 export const SCENARIO_VERSION = 1;
@@ -82,13 +83,16 @@ const ptr = (v, p) => p.split('/').slice(1).map((t) => t.replace(/~1/g, '/').rep
  * Returns [{assertion, ok, got, detail}].
  */
 export function checkAssertions(assertions, facts) {
+  // a scenario's ticks are Studio's: the one an event ran at. Only where none of its kind ran, the one that the game stamped on it (what happens between two
+  // ticks has the one before, and events.since shows that): never both at once, or two cards in a row would be two events of one tick
+  const during = (evs, tick) => { const ran = evs.filter((e) => eventTick(e) === tick); return ran.length ? ran : evs.filter((e) => namedTick(e) === tick); };
   return assertions.map((a) => {
     let ok; let got; let detail;
     if (a.path !== undefined && a.at !== undefined) { got = at(facts.state, a.path); ok = cmp(got, a.op, a.value, a.tolerance); detail = `${a.path} is ${JSON.stringify(got)} at the end`; }
     else if (a.event !== undefined) {
-      const evs = facts.events.filter((e) => e.kind === a.event && (a.tick === undefined || Number(e.tick) === a.tick)); got = evs.length;
+      const kind = facts.events.filter((e) => e.kind === a.event); const evs = a.tick === undefined ? kind : during(kind, a.tick); got = evs.length;
       ok = (a.count === undefined || got === a.count) && (a.min === undefined || got >= a.min) && (a.max === undefined || got <= a.max) && (a.tick === undefined || got > 0);
-      detail = `${got} "${a.event}" event${got === 1 ? '' : 's'}${a.tick !== undefined ? ` at tick ${a.tick}` : ''} (ticks ${facts.events.filter((e) => e.kind === a.event).map((e) => e.tick).slice(0, 8).join(', ') || 'none'})`;
+      detail = `${got} "${a.event}" event${got === 1 ? '' : 's'}${a.tick !== undefined ? ` at tick ${a.tick}` : ''} (ticks ${facts.events.filter((e) => e.kind === a.event).map(namedTick).slice(0, 8).join(', ') || 'none'})`;
     } else if (a.not_event !== undefined) { got = facts.events.filter((e) => e.kind === a.not_event).length; ok = got === 0; detail = `${got} "${a.not_event}" events`; }
     else if (a.entity !== undefined) { got = facts.entities[a.entity]?.[a.field]; ok = cmp(got, a.op, a.value, a.tolerance); detail = `${a.entity}.${a.field} is ${JSON.stringify(got)}`; }
     else if (a.file !== undefined) {

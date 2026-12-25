@@ -28,7 +28,7 @@ import { canonicalJSON } from '../../core/canonical.mjs';
 import { procStats, processTree } from '../../core/timescale.mjs';
 import { scenarioProblems, sessionOf } from '../../core/scenarios.mjs';
 import { suiteProblems, requirementsProblems, quarantineProblems, quarantineState, coverage, selectChecks, gateOf, statusOfError, perfSummary, perfVerdict, perfCompare,
-  hostFingerprint, sameHost, rssNowMb, readWav, audioAnalyze, contentInvariants, defectUpdateProblems, compareReports, STATUSES, SUITE_KINDS, SEVERITIES, QUARANTINE_MAX_DAYS, whatItSaid } from '../../core/qa.mjs';
+  hostFingerprint, sameHost, rssNowMb, readWav, audioAnalyze, contentInvariants, defectUpdateProblems, compareReports, judgeCells, forbiddenIn, STATUSES, SUITE_KINDS, SEVERITIES, QUARANTINE_MAX_DAYS, whatItSaid } from '../../core/qa.mjs';
 
 const obj = (props = {}, required = []) => ({ type: 'object', additionalProperties: false, required, properties: props });
 const SCRIPT_ERROR_GRACE_MS = 5000;   // what a test that has met a script error may still print before it is ended
@@ -153,12 +153,9 @@ const EXEC = {
     const w = c.with;
     const e = await ctx.invoke('timescale.run', { project: g.p.id, suite: w.suite, ...(w.cells ? { cells: w.cells } : {}), faults: w.faults ?? false }, { signal });
     if (!e.ok) return fromError(e.error, `timescale.run ${w.suite}`);
-    const r = e.result; const diverged = (r.cells ?? []).filter((x) => x.equal === false || x.pass === false);
-    // a subset of cells decides its cells (and the baseline and the route's checks), not release claims that need the cells it skipped
-    const partial = !!w.cells; const whys = (r.why ?? []).filter((x) => !(partial && /^claim "/.test(x)));
-    const ok = partial ? r.baseline?.ok !== false && !diverged.length && !whys.length : r.pass;
+    const r = e.result; const partial = !!w.cells; const judged = judgeCells({ cells: r.cells, why: r.why, partial, baseOk: r.baseline?.ok !== false, pass: r.pass, cores: os.cpus().length }); const diverged = (r.cells ?? []).filter((x) => x.equal === false || x.pass === false);
     const artifacts = []; const rep = typeof r.report === 'string' ? (path.isAbsolute(r.report) ? r.report : path.join(homeOf(ctx), r.report)) : null; if (rep && fs.existsSync(rep)) artifacts.push({ ...keep(runDir, rep, `${c.id}/timescale-report.json`, 'timescale-report'), source: r.report });
-    return { status: ok ? 'passed' : 'failed', reason: ok ? null : [...diverged.map((x) => `${x.id} diverged`), ...whys].slice(0, 4).join('; '),
+    return { ...judged,
       evidence: { timescale_run: r.run, cells: (r.cells ?? []).map((x) => ({ id: x.id, equal: x.equal ?? null, first_divergence: x.first_divergence ?? null, effective_speed: x.effective_speed ?? null })),
         claims: partial ? 'not decided: a subset of cells cannot decide the suite\'s release claims' : (r.release ?? []).map((x) => ({ capability: x.capability, holds: x.holds ?? x.pass ?? null })),
         tick: diverged[0]?.first_divergence?.tick ?? null, expected: 'every cell equal to the stepped baseline', actual: diverged.map((x) => x.id) }, artifacts };
@@ -317,7 +314,7 @@ const EXEC = {
     // ended soon after (Step 29 re-check P1: it ran on to its timeout and was called blocked, its error only in the log)
     const died = new AbortController(); let since = null; const log = path.join(run.logs, 'script.log');
     const watch = setInterval(() => { try { if (since === null && fs.readFileSync(log, 'utf8').includes('SCRIPT ERROR')) since = Date.now(); } catch { /* not there yet */ } if (since !== null && Date.now() - since > SCRIPT_ERROR_GRACE_MS) died.abort(); }, 1000);
-    let r; try { r = await ctx.sessions.runScript(run, copy, { name: 'script', script: c.with.script, signal: AbortSignal.any([died.signal, ...(signal ? [signal] : [])]) }); } finally { clearInterval(watch); }
+    let r; try { r = await ctx.sessions.runScript(run, copy, { name: 'script', script: c.with.script, args: c.with.args ?? [], timeoutMs: ((c.timeout_s ?? 1800) + 60) * 1000, signal: AbortSignal.any([died.signal, ...(signal ? [signal] : [])]) }); } finally { clearInterval(watch); }
     const cut = died.signal.aborted || signal?.aborted || r.timed_out;
     if (cut && r.script_errors > 0) return { status: 'failed', reason: `it did not end itself: ${r.script_errors} script error(s): ${r.first_error ?? ''}`, evidence: { script: c.with.script, exit_code: null, script_errors: r.script_errors, engine_errors: r.engine_errors, leaks: r.leaks, wall_ms: r.wall_ms, studio_run: run.id, expected: 'the script ends itself with exit 0, no script or engine error, no leak', actual: r.first_error }, artifacts: [keep(runDir, r.log, `${c.id}/script.log`, 'log')] };
     if (cut) return { status: 'blocked', reason: 'the script ran past its timeout: a timeout is blocked, not a verdict (QA_GATES.md §4)', artifacts: [keep(runDir, r.log, `${c.id}/script.log`, 'log')] };
@@ -334,8 +331,7 @@ const EXEC = {
     const t0 = Date.now(); const ex = await ctx.sessions.exportWeb(run, copy, path.join(run.dir, 'web'), { preset: w.preset ?? 'Web', signal }); const exportMs = Date.now() - t0;
     if (!ex.ok && !ex.pck) return { status: ex.templates && !ex.templates.ok ? 'unsupported' : 'failed', reason: `the export failed: ${ex.first_error ?? `exit ${ex.exit_code}`}`, artifacts: ex.log ? [keep(runDir, ex.log, `${c.id}/export.log`, 'log')] : [] };
     let paths = []; try { paths = ctx.sessions.packFiles(ex.pck); } catch (e) { return { status: 'blocked', reason: `the pack could not be read: ${e.message}` }; }
-    // pack paths have no res:// prefix (Godot 4.7): a forbidden path written with one is matched without it (Step 26 review F5)
-    const forbidden = paths.filter((p) => (w.forbid_paths ?? []).some((s) => p.includes(String(s).replace(/^res:\/\//, ''))));
+    const forbidden = forbiddenIn(paths, w.forbid_paths);
     const tooBig = w.max_pck_bytes && ex.pck_bytes > w.max_pck_bytes; const tooSlow = w.max_export_ms && exportMs > w.max_export_ms;
     const ok = ex.ok && !forbidden.length && !tooBig && !tooSlow;
     return { status: ok ? 'passed' : 'failed', reason: ok ? null : [!ex.ok ? `export: ${ex.first_error}` : null, forbidden.length ? `the pack holds ${forbidden.slice(0, 3).join(', ')}` : null, tooBig ? `pack ${ex.pck_bytes} B > ${w.max_pck_bytes}` : null, tooSlow ? `export ${exportMs} ms > ${w.max_export_ms}` : null].filter(Boolean).join('; '),

@@ -18,6 +18,6 @@ id: asset-animation
 - 예외는 크기를 가진다: 2 px 기울임을 허용한 예외가 30 px 점프를 덮지 못한다. flicker 예외의 크기는 픽셀 비율(0–1)이다.
 - 원본: [ANIMATION.md](../architecture/ANIMATION.md). 이 기능이 생긴 이유인 실제 결함(Quadrillion Corn H-001)은 QA 묶음의 [교훈](../../qa-docs/02-lessons.md)에 있다.
 
-## 아직 아닌 것
+## 실제 게임과 에디터
 
-각 게임의 실제 스프라이트와 Corn의 그리기 경로 검사는 이관 단계(Step 27–30)에서 한다. 에디터 화면(Step 24)은 계획이다.
+게임마다 그림을 어디까지 검사했는지는 [게임 통합](10-game-integration.md)과 그 원본에 있다. 같은 명령을 부르는 화면은 [웹 에디터와 MCP](09-editor-mcp.md)에 있다.
