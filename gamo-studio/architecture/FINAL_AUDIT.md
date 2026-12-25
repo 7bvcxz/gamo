@@ -22,7 +22,7 @@ What a run is of is in its `loads.txt`, with the load of the machine, which anot
 | `81f7d467` | the whole of §2.1 | 14 of 15; the fifteenth, a question of the run itself, passes on `a8218a24` (§2.1) |
 | | Corn's later segment, checkpoint and reloaded save (`corn-speed-28` B, C) | 13/13 |
 | | Corn's earned route to the end of the world (`corn-earned-28`) | 18/18; the last part 20x for twelve minutes at 19.97x |
-| | the matrices of Momonium (here), Motorio and Bubble Wrap Empire (on `2cafa97f`) | **not passed whole yet**: every cell equal, every planted fault caught, but beside other work (load 8 to 14) slower than the matrix claims. They are tried again when the machine is quiet; the speeds measured at a low load are in `ADOPTION.md` §3, Motorio's below |
+| | the matrices of Motorio, Bubble Wrap Empire and Momonium, on a quiet machine (load 1 to 3, 2026-12-25 20:20 to 21:16 UTC) | pass, 13, 11 and 11 cells, both planted faults of each caught, release-eligible. Before, beside other work (load 8 to 14; Motorio's and Bubble Wrap Empire's on `2cafa97f`), every cell was equal and the speeds fell short of what the matrices claim |
 | `eb0dedd5` | the matrices of Popcorn & Glory and of the Fun Lab | pass |
 | `2cafa97f` | unit tests | 416/416 |
 | | the matrices of Windup and Snowball Relay | pass |

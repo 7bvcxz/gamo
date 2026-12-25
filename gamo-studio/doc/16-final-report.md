@@ -93,11 +93,13 @@ GAMO Studio는 이 저장소의 게임을 **틱 단위로 정확하게** 돌리�
 
 ## 끝나지 않은 것
 
-1. **배속을 보증하는 검사 셋이 아직 통째로 통과하지 않았다**([#226](https://github.com/7bvcxz/gamo/issues/226)). Momonium, Motorio, Bubble Wrap Empire는 모든 배속에서 상태가 같지만, 다른 작업과 함께 도는 머신에서는 약속한 배속에 못 미친다. 머신이 한가할 때 다시 잰다. (이 자리에 있던 Corn의 독립 QA, #224는 2026-12-25에 통과했다.)
-2. **게임 코드 안에 적힌 수치는 명령으로 읽기만 하고 바꾸지는 못한다.** 데이터 파일이 있는 게임(Popcorn & Glory, Windup, Momonium, Corn)의 데이터, 모든 게임의 설정과 품질 게이트는 36단계([#233](https://github.com/7bvcxz/gamo/issues/233))에서 명령으로 닿게 했다. 나머지는 게임이 수치를 파일에서 읽도록 바꿔야 하므로 소유자가 정한다(`ADOPTION.md` §6).
-3. 새로 붙인 여섯 게임은 첫 몇 분만 확인했다. 한 시간을 돌려 보지는 않았다.
-4. 게임의 결함 가운데 고치지 않고 적어 둔 것이 있다. Corn의 황금 작물에서 이삭 하나가 그려지지 않고, Motorio는 폰에서도 화살표 키를 안내한다.
-5. 정리 명령(`run.clean`)이 `qa-builds/`와 `removed-games/`에는 닿지 않아 계속 쌓인다.
+이 자리에 있던 둘은 끝났다. Corn의 독립 QA([#224](https://github.com/7bvcxz/gamo/issues/224))는 2026-12-25에 통과했고, 배속을 보증하는 검사 셋(Momonium, Motorio, Bubble Wrap Empire, [#226](https://github.com/7bvcxz/gamo/issues/226))은
+2026-12-26 새벽 조용한 머신에서 통째로 통과했다.
+
+1. **게임 코드 안에 적힌 수치는 명령으로 읽기만 하고 바꾸지는 못한다.** 데이터 파일이 있는 게임(Popcorn & Glory, Windup, Momonium, Corn)의 데이터, 모든 게임의 설정과 품질 게이트는 36단계([#233](https://github.com/7bvcxz/gamo/issues/233))에서 명령으로 닿게 했다. 나머지는 게임이 수치를 파일에서 읽도록 바꿔야 하므로 소유자가 정한다(`ADOPTION.md` §6).
+2. 새로 붙인 여섯 게임은 첫 몇 분만 확인했다. 한 시간을 돌려 보지는 않았다.
+3. 게임의 결함 가운데 고치지 않고 적어 둔 것이 있다. Corn의 황금 작물에서 이삭 하나가 그려지지 않고, Motorio는 폰에서도 화살표 키를 안내한다.
+4. 정리 명령(`run.clean`)이 `qa-builds/`와 `removed-games/`에는 닿지 않아 계속 쌓인다.
 
 ## 확인하지 않은 것
 

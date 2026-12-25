@@ -30,6 +30,13 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
   said `lost: 0` whatever had rotated out; every adapter's live conformance asks for it now.
 - **Verified**: the runs on the commit of this entry are told in the commit after it.
 
+## Step 30 closed — the last matrices on a quiet machine (#226) — 2026-12-26
+
+- The matrices of Motorio (13 cells), Bubble Wrap Empire (11) and Momonium (11) passed whole on `81f7d467`, one after the other, between 20:20 and 21:16 UTC on 2026-12-25, at a load of 1 to 3 before each: every state equal at
+  every tick, every claimed speed held, both planted faults of each caught, release-eligible. No code of Studio's or of a game's lay between that commit and `20d54943`. Reports: `~/Workspace/gamo-studio-artifacts/tip6/`
+  (SHA-256 `9cb5f639b911a14b…`, `4d192ba9c6bfae63…`, `062f9afb9d9a27c5…`), beside the runs that a busy machine had failed.
+- They had waited a day for a load under 4: a waiter tried each three times and ran none while another session's renders went on. Nothing in the matrices was changed for it.
+
 ## Step 28, round 5 — Corn's independent QA passes (#224) — 2026-12-25, **closed**
 
 - The team gate says `pass`: seven roles of seven on `241ba4b3`, each in a context of its own, no finding above minor. Four rounds had ended in `fail`; the owner allowed this one more

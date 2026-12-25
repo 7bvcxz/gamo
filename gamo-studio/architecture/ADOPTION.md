@@ -115,12 +115,13 @@ time its sea has moved, one after the other.
 | Popcorn & Glory | yes | 30 points, 9,000 ticks | 8 pairs | 3 moments | has none | 2x runs at 1.988x, 4x runs at 3.073x, max runs at 3.288x | to 3,000 | yes | yes | 10/10 cells equal, 2/2 faults caught |
 | Fun Lab | yes | 30 points, 9,000 ticks | 8 pairs | 1 moment | yes | 10x runs at 9.999x, 20x runs at 19.997x, max runs at 45.9x | to 3,000 | yes | yes | 10/10 cells equal, 2/2 faults caught |
 
-Columns 1 to 5 and 7 to 9 are of commit `2153688d` (`last/`), column 6 of `2cafa97f` (`tip4/`), the matrices of `2cafa97f` (Bubble Wrap Empire, Snowball Relay, Windup), `eb0dedd5`
-(Popcorn & Glory, the Fun Lab; `tip5/`) and `81f7d467` (Momonium; `tip6/`). What came between them, for these six: in the runner a recorded tick's values, a letter that lies across
+Columns 1 to 5 and 7 to 9 are of commit `2153688d` (`last/`), column 6 of `2cafa97f` (`tip4/`), the matrices of `2cafa97f` (Snowball Relay, Windup), `eb0dedd5`
+(Popcorn & Glory, the Fun Lab; `tip5/`) and `81f7d467` (Bubble Wrap Empire, Momonium; `tip6/`). What came between them, for these six: in the runner a recorded tick's values, a letter that lies across
 two reads, and where a captured picture says the world lies in it; Windup's planted fault, what the manifests declare, the matrices, tests. No file of a game.
 
-**The matrices of Bubble Wrap Empire and Momonium have not passed whole yet.** Every cell was equal and both faults were caught, but another session's video rendering shared the machine (load 8 to 14),
-and recorded runs were slower than the matrices claim. They are tried again when it is quiet; a first result is never taken away.
+**The matrices of Bubble Wrap Empire and Momonium passed whole on a quiet machine** (2026-12-25, `81f7d467`, load 1 to 3 before each; release-eligible), Motorio's with them. The runs before had every cell equal and both
+faults caught too, but beside another session's video rendering (load 8 to 14) they were slower than the matrices claim; they are kept beside the new ones (`tip4/`, `tip6/*.before-*`). Drawn and with every tick
+recorded, 20x reaches 16.9x in Bubble Wrap Empire and 17.7x in Motorio: limitations, not claims.
 
 - **The matrix** records every tick, which costs time too, so its speeds are lower than those of column 6. On the first quiet run three matrices failed, and what
   they ask for was changed, not how they judge: Popcorn & Glory asked for 4x, which its view does not reach (1.6x to 3.8x while recorded; its speeds are 1x, 2x and max); the Fun Lab
