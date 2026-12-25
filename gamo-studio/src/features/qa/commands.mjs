@@ -26,7 +26,7 @@ import { makeSessionCopy } from '../../workspace/sessioncopy.mjs';
 import { sessionPort, driftSays } from '../../core/sessionargs.mjs';
 import { canonicalJSON } from '../../core/canonical.mjs';
 import { procStats, processTree } from '../../core/timescale.mjs';
-import { scenarioProblems, sessionOf } from '../../core/scenarios.mjs';
+import { scenarioProblems, sessionOf, batchInputs } from '../../core/scenarios.mjs';
 import { suiteProblems, requirementsProblems, quarantineProblems, quarantineState, coverage, selectChecks, gateOf, statusOfError, perfSummary, perfVerdict, perfCompare,
   hostFingerprint, sameHost, rssNowMb, readWav, audioAnalyze, contentInvariants, defectUpdateProblems, compareReports, judgeCells, forbiddenIn, STATUSES, SUITE_KINDS, SEVERITIES, QUARANTINE_MAX_DAYS, whatItSaid } from '../../core/qa.mjs';
 
@@ -109,9 +109,9 @@ async function playSession(ctx, g, doc, { runtime = 'native-headless', viewport 
   if (!doc.start?.fresh) throw new StudioError('E_SCHEMA', `scenario ${doc.id} does not start fresh: a gate check plays from a fresh start`);
   if ((doc.fixtures ?? []).length) throw new StudioError('E_SCHEMA', `scenario ${doc.id} has fixtures: performance, audio and save checks play legal input only`);
   const s = await call(ctx, 'session.start', sessionOf(doc, g.p.id, { runtime, viewport }), { signal });
-  const acts = (doc.inputs ?? []).filter((i) => i.action).map((i) => ({ action: i.action, kind: i.kind ?? 'tap', tick: String(i.tick), ...(i.hold_ticks ? { hold_ticks: i.hold_ticks } : {}) }));
+  // as scenario.run sends them, one after the other with their kind and hold (Step 36: a finger held or drawn was sent here as a tap, after every action)
+  const acts = batchInputs(doc.inputs);
   for (let i = 0; i < acts.length; i += 5000) await call(ctx, 'input.batch', { session: s.session, inputs: acts.slice(i, i + 5000) }, { signal });
-  for (const i of (doc.inputs ?? []).filter((x) => x.gesture)) await call(ctx, 'input.gesture', { session: s.session, ...i.gesture, tick: String(i.tick) }, { signal });
   return s;
 }
 const stop = async (ctx, sid) => { if (sid) { try { await ctx.invoke('session.stop', { session: sid }); } catch {} } };

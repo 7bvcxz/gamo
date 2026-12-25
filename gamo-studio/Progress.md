@@ -13,6 +13,9 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
 - **Gates.** Seven games have one: their own tests, conformance, the first minutes, four speeds, a checkpoint, the data, the export. Each names what it leaves out and what it covers nothing of.
 - **Found on the way**: Popcorn's matrix failed for its own list since the random hand's answers (four things that its checkpoint holds belonged to no dimension); a game's script never had
   more than ten minutes, whatever its check said; a slow clock on a busy host was called "diverged"; a command whose adapter died was "done"; an export was said to hold no test and nobody looked.
+- **Found by the last run itself**, after the reviews: three gates were refused (Momonium, Bubble Wrap Empire, Snowball Relay). A gate's save, speed and sound checks sent every held key and finger of a scenario as a tap since
+  Step 21, and refused a drag; `scenario.run` had been mended in Step 29, this second copy of the same rule had not. Both use one now (`batchInputs`), T-QA-INPUTS fails on the code as it was, and the checks were made again
+  on the mended code. Two acceptance scripts of this step failed by their own premise (a walk that met no corn; a number looked for in the wrong script) and were mended. No reviewer has seen these last changes yet.
 - **Independent review** (a fresh context, `~/Workspace/gamo-studio-review/step36/REVIEW.md`): one critical (a removal could not be undone), six major (three older tests red, two gates silent about
   what they left out, "every number is read" was not true, Motorio's least size refused, tests not looked for in a pack), seventeen minor. RECHECK: all closed but for five small ones that the answers had brought (two unit tests red
   among them), answered with tests and not looked at again. Forty-five answers taken out one by one, forty-five noticed.

@@ -50,6 +50,18 @@ test('T-QA-DISCOVER: the reference declares ten suites, one per kind, and covers
   dropOwn();
 });
 
+test('T-QA-INPUTS: a gate\'s check plays a scenario\'s inputs as scenario.run does: a key that is held is held, a finger that is drawn is drawn, each where the scenario has it', async () => {
+  const held = [{ tick: 10, gesture: { device: 'key', key: 'Right' }, kind: 'hold', hold_ticks: 60 }]; const drawn = [{ tick: 20, gesture: { device: 'mouse', x: 200, y: 200, to: { x: 260, y: 220 } }, kind: 'drag', hold_ticks: 8 }, ...held];
+  const lib = path.join(home, 'scenarios', REF, 'library'); fs.mkdirSync(lib, { recursive: true }); ownReqs(['REQ-PROBE']);
+  for (const [id, inputs] of [['held-key', held], ['drawn-finger', drawn]]) {
+    fs.writeFileSync(path.join(lib, `${id}.json`), JSON.stringify({ format: 'gamo-scenario', format_version: 1, id, title: 'inputs with a hold, for this test', tags: ['probe'], kind: 'play', start: { fresh: true }, session: { mode: 'step', runtime: 'native-headless' }, preconditions: [], fixtures: [], artifacts: { replay: 'on_failure', checkpoint_on_failure: false, screenshot_on_failure: false }, inputs, end: { max_ticks: 90, wall_deadline_ms: 60000, stall_ms: 15000 }, assertions: [{ at: 'end', path: 'tick', op: '>=', value: 0 }] }));
+    const s = ok(await g.invoke('session.start', { project: REF, runtime: 'native-headless', mode: 'step', include_dirty: true })).session; ok(await g.invoke('input.batch', { session: s, inputs: inputs.map(({ gesture, ...i }) => ({ ...gesture, ...i, tick: String(i.tick) })) })); ok(await g.invoke('time.advance', { session: s, ticks: 90 })); const want = ok(await g.invoke('state.hash', { session: s })).sha256; ok(await g.invoke('session.stop', { session: s }));
+    ownSuite({ format: 'gamo-qa-suite', format_version: 1, id: 'probe', kind: 'save', title: 'a local suite', checks: [{ id: 'held', type: 'save', title: 'a checkpoint in a play with a hold', requirements: ['REQ-PROBE'], always: true, with: { scenario: id, checkpoints: [90], until: 100 } }] });
+    const r = gateOf(await g.invoke('qa.run', { project: REF, checks: ['probe/held'], label: id })); const x = r.results.find((y) => y.key === 'probe/held'); dropOwn();
+    assert.equal(x.status, 'passed', `${id}: ${x.reason}`); assert.equal(x.evidence.checkpoints[0].checkpoint_hash, want, `${id}: the check played something else`);
+  }
+});
+
 test('T-QA-SEEDED-BALANCE: a seeded resource-balance bug (level 1 costs more coins than it has) fails the regression and functional gates with its evidence; the repaired data passes the same checks again', async () => {
   const checks = ['regression/economy', 'functional/completion'];
   const doc = JSON.parse(DATA0); doc.levels[0].exit.price_coins = 4; fs.writeFileSync(DATA, `${JSON.stringify(doc, null, 2)}\n`);

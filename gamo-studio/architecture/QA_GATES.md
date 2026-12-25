@@ -158,7 +158,8 @@ time, so no other session shares the host while they measure (`ran_alone` in eac
 
 ## 6. Performance
 
-A `perf` check plays a scenario's legal inputs in a session, by default rendered at 1x. After warm-up ticks it
+A `perf` check plays a scenario's legal inputs in a session, by default rendered at 1x. (It, a `save` check and an `audio` check send
+them as `scenario.run` does, in the scenario's order, each with its kind and hold: `batchInputs`.) After warm-up ticks it
 records `ticks` ticks with the runner's `perf.start`/`perf.stop`.
 - **Per frame:** the frame's wall duration.
 - **Every 30 frames:** the engine's counters (process and physics time, nodes, objects, draw calls, objects and
