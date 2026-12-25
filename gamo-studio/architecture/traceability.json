@@ -1232,9 +1232,9 @@
     {
      "asks": "the whole applicable gate",
      "docs": [
-      "architecture/PILOT_CORN.md"
-     ],
-     "open": "#224 is open: its independent team gate is at `fail` (R4-T1, D25); a fifth attempt is the owner's decision"
+      "architecture/PILOT_CORN.md",
+      "Progress.md"
+     ]
     },
     {
      "asks": "a public deployment only if authorized",

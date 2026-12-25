@@ -4,7 +4,7 @@
 The owner's requirements, the contract of every step (#196) and every clause of every step's acceptance, shortened from the issue's words. **Tests** are ids in `tests/` (what each fails on is in `TESTS.md`),
 **runs** are tools in `tools/acceptance/`. A citation says where the proof is, not that it passed today: the audit's runs say that (`FINAL_AUDIT.md`).
 
-115 clauses, 8 of them open or partly open.
+115 clauses, 7 of them open or partly open.
 
 ## The owner's requirements
 
@@ -264,7 +264,7 @@ The owner's requirements, the contract of every step (#196) and every clause of 
 |---|---|---|---|
 | 10x and 20x exact, no tick lost | T-TS-WHOLE-FINE, T-CORN-SEAM-INERT | `corn-clock-28.mjs`, `corn-speed-28.mjs`, `corn-earned-28.mjs` |  |
 | no regression at 1x or of saves | T-CORN-CKPT-FILES | `corn-ab-1x.mjs` |  |
-| the whole applicable gate | — | `architecture/PILOT_CORN.md` | #224 is open: its independent team gate is at `fail` (R4-T1, D25); a fifth attempt is the owner's decision |
+| the whole applicable gate | — | `architecture/PILOT_CORN.md`, `Progress.md` |  |
 | a public deployment only if authorized | — | — | none was authorized and none was made |
 
 ## Step 29 · Motorio, the second pilot (#225)

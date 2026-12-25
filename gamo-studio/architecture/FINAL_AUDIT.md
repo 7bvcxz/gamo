@@ -132,8 +132,8 @@ which decides equality, was right throughout. These answers were made after the 
 
 In order. "Blocks" means that #228 cannot be closed with it.
 
-1. **#224, blocks.** The team gate of Corn's independent QA says `fail` (R4-T1, D25). The mend is in this line; the owner allowed the fifth round of reviews on 2026-12-25, and it is to be run
-   on the pushed commit.
+1. **#224: done.** The team gate of Corn's independent QA said `fail` (R4-T1, D25) when this was written. The owner allowed a fifth round of reviews; it was run on `241ba4b3`, and seven roles of
+   seven pass (2026-12-25, Progress.md).
 2. **#233.** Not every number and setting of every game is reached by a command: data commands for Corn and the reference alone, a settings command for Corn and Motorio, a quality gate
    for the reference and Motorio (U-01, M4).
 3. **The owner's to decide**: publishing Motorio 1.0.47 (Corn's public build was allowed on 2026-12-25, for #188, #192 and #193); Motorio's debug keys on the public page (decision 33); `?dev=1` of Windup, Popcorn & Glory and the Fun Lab; who

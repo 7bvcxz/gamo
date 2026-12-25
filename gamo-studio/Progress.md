@@ -3,9 +3,20 @@
 One entry per step: what was done, how it was verified, what is next. Newest first.
 Order, dependencies and gates: `architecture/ROADMAP.md`.
 
+## Step 28, round 5 — Corn's independent QA passes (#224) — 2026-12-25, **closed**
+
+- The team gate says `pass`: seven roles of seven on `241ba4b3`, each in a context of its own, no finding above minor. Four rounds had ended in `fail`; the owner allowed this one more
+  ("응 모두 허용해줘.", 2026-12-25). What the fourth had found (D22 to D27, one of them major: after a load that raised the game's clock no playback was equal) is mended, and seen to be so by its own reversal.
+- **Run by the reviewers on that commit**: Studio's unit suite 416/416 and integration 328 of 332; Corn's tests 37/37; corn-clock-28 46/46, corn-ab-1x 19/19, corn-pilot-e2e 43/43, corn-picture-35 65/65; 9.98x and 19.95x over
+  18 of 18 equal playbacks. The four: three are the host's (load 8 to 46; a rerun or round 4's build shows it), one was the reviewer's own folder.
+- **Corn's two browser gates did not pass whole on this host** (load 13 to 38): Foundation 11 of 13 suites, Playability 14 of 20. The game they ran is byte for byte the one of round 4, so nothing here changed it. Most read
+  a save before the browser had stored it, and pass when they wait; a frame-time budget and the cost of the debug telemetry want a quiet machine; the walk on a slow phone screen was not settled. They are run again for Corn 0.1.14 (#188, #192, #193).
+- **24 findings (D28 to D51), 9 minor and 15 trivial.** They are answered in Step 36 (#233).
+- Evidence: `~/Workspace/gamo-studio-artifacts/step28/qa/` (a review and its record for each role in `<role>/r5/`; `gate-final-r5.json`).
+
 ## Step 32 — the final audit (#228) — 2026-12-25, **open**
 
-- **#228 stays open**: Step 28's team gate (#224) says `fail`. The owner allowed the fifth round of reviews on 2026-12-25; it is run on the pushed commit. Everything else of the audit is done.
+- **#228 stayed open** for Step 28's team gate (#224), which said `fail`. It passes since 2026-12-25 (the entry above).
 - What was asked and what proves it: `architecture/TRACEABILITY.md`, generated and held by T-TRACE. What was measured on one commit, what was found and what is left:
   `architecture/FINAL_AUDIT.md`; for the owner, in Korean: `doc/16-final-report.md`.
 - **From nothing to a verified build** in one run from the command line: `tools/acceptance/final-32.mjs`. The editor and MCP have acceptances of their own (`editor-e2e`, `editor-modules-e2e`, `mcp-e2e`).

@@ -10,7 +10,7 @@ Studio가 다루는 게임은 레퍼런스 샌드박스와 실제 게임 여덟�
 | Step | 내용 | 상태 |
 |---|---|---|
 | 27 · [#223](https://github.com/7bvcxz/gamo/issues/223) | Quadrillion Corn 파일럿 — 기준선, 어댑터, 명령 범위 | 닫힘 ([PILOT_CORN](../architecture/PILOT_CORN.md)) |
-| 28 · [#224](https://github.com/7bvcxz/gamo/issues/224) | Quadrillion Corn 파일럿 — 게임 시계, 20배 플레이, 독립 QA | 열림: 만들고 잰 것은 끝났고, 팀 게이트의 마지막 결함(D25)을 다시 리뷰할지가 소유자의 결정으로 남아 있다 |
+| 28 · [#224](https://github.com/7bvcxz/gamo/issues/224) | Quadrillion Corn 파일럿 — 게임 시계, 20배 플레이, 독립 QA | 닫힘. 독립 QA 일곱 역할이 다섯 번째 라운드에서 모두 통과했다 ([PILOT_CORN](../architecture/PILOT_CORN.md) §9) |
 | 29 · [#225](https://github.com/7bvcxz/gamo/issues/225) | Motorio 파일럿 — 물리, 생존, 자동화, 게임 간 증명 | 닫힘 ([PILOT_MOTORIO](../architecture/PILOT_MOTORIO.md)) |
 | 30 · [#226](https://github.com/7bvcxz/gamo/issues/226) | 나머지 게임 — 인벤토리 순서대로 이관 | 여섯을 붙이고 셋은 이유와 함께 붙이지 않음 ([ADOPTION](../architecture/ADOPTION.md)) |
 | 31 · [#227](https://github.com/7bvcxz/gamo/issues/227) | 새 게임 템플릿, SDK 문서, 이관 절차 | 계획 |
