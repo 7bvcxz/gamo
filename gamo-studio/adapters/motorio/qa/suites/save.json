@@ -35,6 +35,12 @@
             "value": true
           },
           {
+            "at": 1480,
+            "path": "player.tool",
+            "op": "==",
+            "value": "pickaxe"
+          },
+          {
             "at": 3300,
             "path": "player.holding",
             "op": "==",

@@ -19,7 +19,8 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
   Two acceptance scripts of this step failed by their own premise (a walk that met no corn in one half; a number looked for in the wrong script) and were mended.
 - **A third review**, of those last changes alone (`step36-r5/LASTFIX.md`): they may be pushed; four minor findings and six trivial. Answered: three save checks named moments that their ticks did not have (two more were doubtful), so a check can say
   what the state holds there (`moments`) and fails without it, and the ticks stand where the moments are; a check whose inputs are refused stops its session (after four, no check could start); the new test compares every
-  input's kind, place and order with the same inputs sent by hand. Six answers taken out one by one, six noticed. Left as they are: a stored baseline does not name its scenario; a very long list of drags may pass the runner's line limit.
+  input's kind, place and order with the same inputs sent by hand. Six answers taken out one by one, six noticed; the reviewer took out nine, nine noticed, and found one more title of that kind (Corn's basket was empty
+  at 3,300; it is full at 4,180) and four trivial points, answered and not looked at again. Left as they are: a stored baseline does not name its scenario; a very long list of drags may pass the runner's line limit.
 - **Independent review** (a fresh context, `~/Workspace/gamo-studio-review/step36/REVIEW.md`): one critical (a removal could not be undone), six major (three older tests red, two gates silent about
   what they left out, "every number is read" was not true, Motorio's least size refused, tests not looked for in a pack), seventeen minor. RECHECK: all closed but for five small ones that the answers had brought (two unit tests red
   among them), answered with tests and not looked at again. Forty-five answers taken out one by one, forty-five noticed.

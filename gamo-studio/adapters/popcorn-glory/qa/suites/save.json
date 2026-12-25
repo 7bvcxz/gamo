@@ -8,7 +8,7 @@
     {
       "id": "checkpoint-roundtrip",
       "type": "save",
-      "title": "Checkpoints with the kettle on and customers in the queue (380) and with it on late in the shift (4,750), gone on with to 7,500",
+      "title": "Checkpoints with the kettle on and customers in the queue (380) and with it on again, later in the shift (4,750), gone on with to 7,500",
       "requirements": [
         "REQ-CHECKPOINT"
       ],

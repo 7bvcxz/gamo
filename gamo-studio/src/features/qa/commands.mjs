@@ -201,7 +201,8 @@ const EXEC = {
         const saved = await call(ctx, 'snapshot.save', { session: a.session, name, namespace: 'qa-gate' }, { signal });
         const r = await call(ctx, 'snapshot.restore', { project: g.p.id, name, namespace: 'qa-gate', mode: 'step', include_dirty: true }, { signal }); sids.push(r.session);
         // is it the moment that the check names (Step 36: a title said what no state had, and the play was another one)
-        const moments = (w.moments ?? []).filter((m) => m.at === at); const judged = moments.length ? checkAssertions(moments.map(({ path: p, op, value }) => ({ at: 'end', path: p, op, value })), { state: await stateOf(ctx, a.session), events: [], entities: {}, files: {} }) : [];
+        const moments = (w.moments ?? []).filter((m) => m.at === at); const now = moments.length ? await stateOf(ctx, a.session) : null;
+        const judged = checkAssertions(moments.map(({ path: p, op, value }) => ({ at: 'end', path: p, op, value })), { state: now, events: [], entities: {}, files: {} }).map((x) => ({ ...x, ok: x.ok && pick(now, x.assertion.path) !== undefined }));   // a path that is not there is no moment, whatever it is not
         const row = { at, ...(moments.length ? { moments: judged.map((j) => ({ ok: j.ok, path: j.assertion.path, op: j.assertion.op, value: j.assertion.value, got: j.got ?? null })) } : {}), checkpoint_hash: saved.state_hash, restored_hash: r.state_hash, exact: r.exact, mismatches: r.mismatches ?? [] };
         if (w.until && w.until > at) {
           await call(ctx, 'time.advance', { session: a.session, ticks: w.until - at }, { signal }); await call(ctx, 'time.advance', { session: r.session, ticks: w.until - at }, { signal });
@@ -209,7 +210,7 @@ const EXEC = {
           row.until = w.until; row.continued_hash = ha.sha256; row.restored_continued_hash = hb.sha256; row.continued_equal = row.continued_hash === row.restored_continued_hash;
           if (!row.continued_equal) { const [sa, sb] = [await stateOf(ctx, a.session), await stateOf(ctx, r.session)]; row.differs = Object.keys({ ...sa, ...sb }).filter((k) => JSON.stringify(sa[k]) !== JSON.stringify(sb[k])).slice(0, 20); }
         }
-        row.ok = row.exact === true && row.continued_equal !== false && judged.every((j) => j.ok); results.push(row);
+        row.ok = row.exact === true && row.continued_equal !== false && (row.moments ?? []).every((m) => m.ok); results.push(row);
         await stop(ctx, a.session); await stop(ctx, r.session);
       }
       let carry = null;
@@ -231,7 +232,10 @@ const EXEC = {
         await stop(ctx, s2.session);
       }
       const bad = results.filter((r) => !r.ok); const ok = !bad.length && (carry ? carry.ok : true);
-      const why = [...bad.map((r) => `checkpoint at ${r.at}: ${(r.moments ?? []).some((m) => !m.ok) ? `not the moment it names: ${r.moments.filter((m) => !m.ok).map((m) => `${m.path} is ${JSON.stringify(m.got)}, not ${m.op} ${JSON.stringify(m.value)}`).join(', ')}` : r.exact ? `continued differently (${(r.differs ?? []).join(', ')})` : `restore not exact (${r.mismatches.slice(0, 3).map((m) => m.path ?? JSON.stringify(m)).join(', ')})`}`),
+      const wrong = (r) => [ // what a checkpoint is not, each thing in its words
+        ...(r.moments ?? []).filter((m) => !m.ok).map((m) => `not the moment it names: ${m.path} is ${JSON.stringify(m.got)}, not ${m.op} ${JSON.stringify(m.value)}`),
+        ...(r.exact ? [] : [`restore not exact (${r.mismatches.slice(0, 3).map((m) => m.path ?? JSON.stringify(m)).join(', ')})`]), ...(r.exact && r.continued_equal === false ? [`continued differently (${(r.differs ?? []).join(', ')})`] : [])];
+      const why = [...bad.map((r) => `checkpoint at ${r.at}: ${wrong(r).join('; ')}`),
         ...(carry && !carry.ok ? [carry.reached ? `the save did not carry: ${carry.rows.filter((r) => !r.ok).map((r) => `${r.path} ${JSON.stringify(r.saved)} → ${JSON.stringify(r.loaded)}`).join(', ')}` : 'the save or the load never happened within the bound'] : [])];
       return { status: ok ? 'passed' : 'failed', reason: ok ? null : why.join('; '),
         evidence: { scenario: w.scenario, tick: bad[0]?.at ?? carry?.loaded_tick ?? null, checkpoints: results, carry, expected: 'a restored checkpoint is the saved state and continues identically; the game\'s save carries every listed value', actual: why },

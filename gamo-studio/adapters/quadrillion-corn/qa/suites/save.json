@@ -8,7 +8,7 @@
     {
       "id": "checkpoint-roundtrip",
       "type": "save",
-      "title": "Checkpoints in the first rows and with a full basket (1,800 and 3,300), gone on with to 4,300",
+      "title": "Checkpoints in the tutorial and with a full basket (1,800 and 4,180), gone on with to 4,300",
       "requirements": [
         "REQ-CHECKPOINT"
       ],
@@ -27,7 +27,21 @@
         "scenario": "natural-route",
         "checkpoints": [
           1800,
-          3300
+          4180
+        ],
+        "moments": [
+          {
+            "at": 1800,
+            "path": "area.name",
+            "op": "==",
+            "value": "tutorial"
+          },
+          {
+            "at": 4180,
+            "path": "economy.carried",
+            "op": ">=",
+            "value": 10
+          }
         ],
         "until": 4300
       }
