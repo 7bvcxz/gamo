@@ -335,7 +335,9 @@ function section8() {
     waitAttach(aid, (a0?.attach ?? 0) + 1, null, 30000);
     // walking inside the recording (save QA round 4's D25 probe): the game emits events in both halves of it, so the whole
     // play and the cut at its middle compare events — without them a raised clock's play was equal with nothing compared
-    const w0 = at + 200; cli('input.batch', { session: aid, inputs: [['move_right', 5, 40], ['move_left', 55, 40]].map(([action, t, h]) => ({ action, kind: 'hold', tick: String(w0 + t), hold_ticks: h })) });
+    // (after the lowering load the walk of the other two gives events in one half only; this one gives them in both, and `halves` is the proof)
+    const w0 = at + 200; const walk = k === 'load_save' ? [['move_left', 45, 50]] : [['move_right', 5, 40], ['move_left', 55, 40]];
+    cli('input.batch', { session: aid, inputs: walk.map(([action, t, h]) => ({ action, kind: 'hold', tick: String(w0 + t), hold_ticks: h })) });
     cli('time.advance', { session: aid, ticks: 200 });
     const before = pick(ts(aid)); const name = `d18-${k.replace('_', '-')}`;
     const rs = cli('replay.record.start', { session: aid, name, every: 1, overwrite: true }); cli('time.advance', { session: aid, ticks: 100 });
@@ -350,7 +352,7 @@ function section8() {
     // an event in each half, or the cut compares nothing (round 5's D30: after the lowering load she stood against the fence)
     const evs = st.ok ? JSON.parse(fs.readFileSync(path.join(home, 'replays', GAME, `${name}.replay.json`), 'utf8')).body.events : [];
     const halves = [evs.filter((e) => e.at <= start + 50).length, evs.filter((e) => e.at > start + 50).length];
-    r.rebased[k] = { halves, fixture: fx.ok ? fx.result : fx.error, before_recording: before, record: rs.ok ? { start: rs.result.start_tick ?? null } : rs.error, stop: st.ok ? { type: st.result.type, start_tick: st.result.start_tick ?? null, end_tick: st.result.end_tick ?? null, events: st.result.events ?? null } : st.error,
+    r.rebased[k] = { halves, events_at: evs.map((e) => e.at), fixture: fx.ok ? fx.result : fx.error, before_recording: before, record: rs.ok ? { start: rs.result.start_tick ?? null } : rs.error, stop: st.ok ? { type: st.result.type, start_tick: st.result.start_tick ?? null, end_tick: st.result.end_tick ?? null, events: st.result.events ?? null } : st.error,
       play: pl.ok ? { equal: pl.result.equal, log_equal: pl.result.log_equal, compared: pl.result.compared, tick: pl.result.tick, first_divergence: pl.result.first_divergence, first_event_difference: pl.result.first_event_difference } : pl.error,
       cut: cut.ok ? { equal: cut.result.equal, log_equal: cut.result.log_equal, tick: cut.result.tick, first_event_difference: cut.result.first_event_difference } : cut.error,
       seek30: s30?.ok ? { tick: s30.result.tick, matches_recording: s30.result.matches_recording } : s30?.error ?? null, seek0: s0?.ok ? { tick: s0.result.tick, matches_recording: s0.result.matches_recording } : s0?.error ?? null };
