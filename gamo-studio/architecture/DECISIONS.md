@@ -45,7 +45,7 @@ answers, Studio does not push seam commits for any game; it prepares them on a b
 
 **What was done (written at Step 32).** The question is still open. The rule above was not kept to the letter: Corn's seam (0.1.13, `6112cc23`, Step 28) and Motorio's fixes
 (1.0.46 in Step 29, 1.0.47 in Step 33) were pushed to `main` as source, with their games' own tests passed. None was deployed: `docs/` still serves Corn 0.1.12 and Motorio
-1.0.45. Whether and when they are published is the owner's.
+1.0.45. Whether and when they are published is the owner's. On 2026-12-25 he allowed the public build of Corn, for #188, #192 and #193.
 
 ## Findings of the Step 02 challenge → resolution
 

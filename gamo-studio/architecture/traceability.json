@@ -61,7 +61,7 @@
     "motorio-29.mjs",
     "adopt-30.mjs"
    ],
-   "open": "what a game's own frame costs bounds it: Popcorn & Glory keeps 2x, Momonium about 12x, a 43-machine factory of Motorio 17x; rendered and Web speeds are not promised (ADOPTION.md, PILOT_*.md)"
+   "open": "what a game's own frame costs bounds it: Popcorn & Glory keeps 2x, Momonium 10x (11.5x at most), a 43-machine belt loop of Motorio went at 17x in 1.0.46 and at 19.8x in the one run of 1.0.47; rendered and Web speeds are not promised (ADOPTION.md, PILOT_*.md)"
   },
   {
    "asks": "U-05 accelerated QA loses no tick and goes round no rule",
@@ -1242,7 +1242,7 @@
     },
     {
      "asks": "a public deployment only if authorized",
-     "open": "none was authorized and none was made"
+     "open": "none was made in this step, which had no leave for one; on 2026-12-25 the owner allowed Corn's public build, for #188, #192 and #193, and it belongs to them"
     }
    ]
   },
@@ -1353,6 +1353,382 @@
      ],
      "runs": [
       "new-game-31.mjs"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 32",
+   "issue": 228,
+   "title": "The final audit",
+   "clauses": [
+    {
+     "asks": "an independent audit of architecture, code, security and QA, in a fresh context",
+     "docs": [
+      "architecture/FINAL_AUDIT.md"
+     ],
+     "open": "every auditor was the same model as the author, in a context of its own (RISKS.md R-48)"
+    },
+    {
+     "asks": "every requirement with what proves it",
+     "tests": [
+      "TRACE",
+      "TRACE-BORDER"
+     ]
+    },
+    {
+     "asks": "every capability by a command; the CLI, the editor and MCP alike; artifacts really fetched",
+     "tests": [
+      "REG-COV",
+      "PARITY-CLI-EDITOR",
+      "MCP-TOOLS",
+      "QA-ARTIFACT"
+     ],
+     "runs": [
+      "final-32.mjs",
+      "editor-modules-e2e.mjs",
+      "mcp-e2e.mjs"
+     ],
+     "open": "three commands are of the CLI alone, and each says why: daemon.stop, run.clean, game.remove"
+    },
+    {
+     "asks": "the clock domains of every game, and 1x, 10x, 20x equal in each",
+     "tests": [
+      "ADP-CENSUS",
+      "CLK-LINT",
+      "TS-WHOLE"
+     ],
+     "runs": [
+      "final-32.mjs",
+      "adopt-30.mjs",
+      "corn-speed-28.mjs",
+      "motorio-29.mjs"
+     ],
+     "open": "every speed that a game's own frame allows: Popcorn & Glory keeps 2x and Momonium 10x. Which run is of which commit and which SDK: FINAL_AUDIT.md §2"
+    },
+    {
+     "asks": "saves apart, builds that stand alone, defects that repeat",
+     "tests": [
+      "ISO-HOME",
+      "KNOB-RESERVED",
+      "KNOB-SESSION",
+      "B26-SCAN",
+      "QA-DEFECT",
+      "SCN-REGRESSION"
+     ],
+     "runs": [
+      "final-32.mjs",
+      "release-e2e.mjs"
+     ]
+    },
+    {
+     "asks": "where every asset comes from; ten consecutive frames looked at",
+     "tests": [
+      "AST-FLOW",
+      "EVD-CONSEC",
+      "EVD-GAPS"
+     ],
+     "runs": [
+      "final-32.mjs"
+     ],
+     "open": "of the new game and the reference: nobody has looked at where the adopted games' own art and fonts come from"
+    },
+    {
+     "asks": "from a clean checkout: a game made, given data and a picture, played, paused, played back, a bug refused, mended, exported and verified",
+     "tests": [
+      "GAME-INIT",
+      "TPL-STANDS"
+     ],
+     "runs": [
+      "final-32.mjs"
+     ]
+    },
+    {
+     "asks": "speed, 95th percentile, memory, storage and steps, held against the baseline",
+     "tests": [
+      "CLI-LIGHT"
+     ],
+     "runs": [
+      "final-32.mjs"
+     ],
+     "docs": [
+      "architecture/FINAL_AUDIT.md",
+      "architecture/BASELINES.md"
+     ]
+    },
+    {
+     "asks": "unauthorized changes, secrets, fixture leaks, licences, recovery",
+     "tests": [
+      "MCP-GRANT",
+      "MCP-POLICY",
+      "ARTIFACT-CONFINED",
+      "KNOB-SESSION",
+      "SCN-LAUNDER",
+      "GW-ORPHAN",
+      "SNAP-BACKUP"
+     ],
+     "docs": [
+      "architecture/THREAT_MODEL.md",
+      "architecture/FINAL_AUDIT.md"
+     ]
+    },
+    {
+     "asks": "a Korean report; what is supported and what is not; how versions move; what is left; nothing made up",
+     "docs": [
+      "doc/16-final-report.md",
+      "architecture/FINAL_AUDIT.md"
+     ],
+     "open": "no person played and no real phone was used, and the report says so"
+    },
+    {
+     "asks": "critical and high findings mended and looked at again; the other risks written down",
+     "tests": [
+      "KNOB-RESERVED",
+      "DRIFT-ADAPTER",
+      "DRIFT-LIVE",
+      "QA-STANDS-ON",
+      "QA-MOVED",
+      "B26-LEFT-OUT"
+     ],
+     "docs": [
+      "architecture/RISKS.md",
+      "architecture/FINAL_AUDIT.md"
+     ]
+    },
+    {
+     "asks": "no release and no spending outside without leave",
+     "tests": [
+      "B26-FAILCLOSED"
+     ],
+     "docs": [
+      "architecture/RELEASE.md",
+      "architecture/FINAL_AUDIT.md"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 11*",
+   "issue": 229,
+   "title": "Shared QA knowledge and the documentation portal",
+   "clauses": [
+    {
+     "asks": "two groups in the site's documents, in its style; the menu and the games as they were",
+     "runs": [
+      "doc-groups-browser.cjs"
+     ],
+     "docs": [
+      "architecture/REVIEW_STEP11s.md"
+     ]
+    },
+    {
+     "asks": "a Markdown file added, changed or taken away changes the menu without code; order, double ids, Korean, links",
+     "docs": [
+      "../web/scripts/test/doc-groups.test.mjs"
+     ]
+    },
+    {
+     "asks": "both builds in a browser: clicks, reloads, back, a phone; nothing private in them; the public address",
+     "runs": [
+      "doc-groups-browser.cjs"
+     ],
+     "docs": [
+      "architecture/REVIEW_STEP11s.md",
+      "Progress.md"
+     ]
+    },
+    {
+     "asks": "a real defect with its source and its check; the command reference is the registry's",
+     "tests": [
+      "ANIM-OBSERVE-MIRROR",
+      "CLI-DOCS"
+     ],
+     "docs": [
+      "../qa-docs/02-lessons.md"
+     ]
+    },
+    {
+     "asks": "no server, no writing from the public side, no game changed",
+     "docs": [
+      "architecture/REVIEW_STEP11s.md"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 33",
+   "issue": 230,
+   "title": "Motorio, the defects found while piloting",
+   "clauses": [
+    {
+     "asks": "each defect with a test that fails on the code before",
+     "docs": [
+      "../motorio/tests/test_into_a_run.gd",
+      "../motorio/tests/test_idle_frame_same_answer.gd",
+      "../motorio/TESTS.md"
+     ],
+     "open": "two of the nine are held otherwise: the idle frame's answers were right before too, so its test compares answers; that no test ends with a sound playing is held by every test's own exit"
+    },
+    {
+     "asks": "the game's own tests whole; saves of schema 11, 12 and 13 load to the same run",
+     "runs": [
+      "motorio-29.mjs"
+     ],
+     "docs": [
+      "../motorio/TESTS.md",
+      "Progress.md"
+     ]
+    },
+    {
+     "asks": "in Studio, the way that showed the first defect shows it no more",
+     "docs": [
+      "../motorio/tests/test_into_a_run.gd"
+     ],
+     "open": "seen in a session by the step's reviewer; no acceptance of Studio's asks it again, the game's own test does"
+    },
+    {
+     "asks": "publishing is the owner's",
+     "docs": [
+      "architecture/DECISIONS.md"
+     ],
+     "open": "Motorio 1.0.47 is not published, and the debug keys of the public page are decision 33"
+    }
+   ]
+  },
+  {
+   "id": "Step 34",
+   "issue": 231,
+   "title": "A session that is a phone",
+   "clauses": [
+    {
+     "asks": "Motorio on a touch device: the pad from the start, the opening by thumbs alone, equal stepped and at speed",
+     "tests": [
+      "TOUCH-NATIVE",
+      "TOUCH-WEB"
+     ],
+     "runs": [
+      "touch-34.mjs"
+     ]
+    },
+    {
+     "asks": "the 750 ms rule is really met, counted, and fails the verdict",
+     "tests": [
+      "TOUCH-GUARD"
+     ],
+     "runs": [
+      "touch-34.mjs"
+     ]
+    },
+    {
+     "asks": "sessions that name no device are what they were, in identity and in result",
+     "tests": [
+      "DEVICE",
+      "TOUCH-CARRIED"
+     ],
+     "runs": [
+      "corn-ab-1x.mjs",
+      "corn-pilot-e2e.mjs"
+     ]
+    },
+    {
+     "asks": "what no real phone was used for is called an emulation",
+     "docs": [
+      "architecture/FINAL_AUDIT.md",
+      "doc/16-final-report.md"
+     ],
+     "open": "no real phone was tried"
+    }
+   ]
+  },
+  {
+   "id": "Step 35",
+   "issue": 232,
+   "title": "Corn's picture after a restore",
+   "clauses": [
+    {
+     "asks": "six situations and more: no pixel clearly another at the restored tick, one tick later and five seconds later; what is left has a name",
+     "tests": [
+      "CORN-PICTURE",
+      "CORN-PICTURE-OLD"
+     ],
+     "runs": [
+      "corn-picture-35.mjs"
+     ],
+     "docs": [
+      "architecture/PILOT_CORN.md"
+     ],
+     "open": "what goes by the wall clock is left, by name: a line that leaves after five seconds, the bob of the key, the flash of a card"
+    },
+    {
+     "asks": "it answers that the picture is back, and a test fails when that is not so",
+     "tests": [
+      "CORN-PICTURE",
+      "CORN-PICTURE-LOST",
+      "CORN-PICTURE-SAVE"
+     ]
+    },
+    {
+     "asks": "the matrix, the comparison at 1x and older checkpoints as before",
+     "runs": [
+      "corn-speed-28.mjs",
+      "corn-ab-1x.mjs",
+      "corn-picture-35.mjs"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "Step 36",
+   "issue": 233,
+   "title": "Data, settings and a gate for every game",
+   "clauses": [
+    {
+     "asks": "in three games a number changed by command is what a new session plays by, and the revert is byte for byte; one out of range is refused with the reason",
+     "tests": [
+      "CNT-GAMES",
+      "CNT-UNDO",
+      "CNT-JUDGE",
+      "CNT-UNASKED",
+      "CNT-LAYOUT"
+     ]
+    },
+    {
+     "asks": "every item of a settings screen read and set by command, with the state that a finger leaves",
+     "tests": [
+      "SET-BY-NAME",
+      "SET-MOMONIUM",
+      "SET-SLIDER"
+     ]
+    },
+    {
+     "asks": "every game has a gate; it refuses a planted defect by name and passes when it is mended",
+     "tests": [
+      "GATE-DEFECT",
+      "QA-GATES-WHOLE",
+      "MOT-GATE"
+     ],
+     "runs": [
+      "gates-36.mjs"
+     ],
+     "open": "the browser is covered by none of them, and each says so"
+    },
+    {
+     "asks": "what would need a game changed is written down for each and not changed",
+     "tests": [
+      "CNT-CODE"
+     ],
+     "docs": [
+      "architecture/ADOPTION.md"
+     ],
+     "open": "the numbers that stand in the scripts of five games wait for their owner (ADOPTION.md §6)"
+    },
+    {
+     "asks": "the first requirement is proven, or only the games that are left stand in it with the reason",
+     "tests": [
+      "TRACE"
+     ],
+     "docs": [
+      "architecture/TRACEABILITY.md"
      ]
     }
    ]

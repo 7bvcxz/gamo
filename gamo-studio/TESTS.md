@@ -963,7 +963,8 @@ Run, from `gamo-studio/`:
 
 ### Step 32: what the final audit found
 
-Each fails on the code the audit saw; each answer was taken out once and its test seen to fail (`step32/mutations.log`; three were missed at first, and their tests sharpened).
+Each fails on the code the audit saw; each answer was taken out once and its test seen to fail (`step32/mutations.log`; three were missed at first, and their tests sharpened). The audit's
+last look (FINAL.md, L2) took out four parts that this had not, and nothing noticed: they have tests since, and were taken out again (`step32/mutations-final.log`).
 
 | Test | Guards | Fails when |
 |---|---|---|
@@ -972,11 +973,17 @@ Each fails on the code the audit saw; each answer was taken out once and its tes
 | unit final32 T-QA-STANDS-ON | a gate run says what it left out, what no check covers, what is not committed (the gate itself included) and that its adapter is stale | a gate weakened on disk is the clean gate of its commit; a stale one is green without a word (H3, H5, L3) |
 | unit build26 T-B26-LEFT-OUT | `release.verify` takes only a whole gate, and names what was left out | a passed run of one check passes for the gate of a build with a known bug (H4) |
 | unit final32 T-QA-MOVED | a checkout that changes while its gate runs, be it put back, committed or seen only by one check's session (another tree, another adapter), is told and decides nothing; a commit of another game is no change | a commit with a known bug passes, "clean, verified, eligible", because the file was mended on disk between two checks (recheck N1) |
+| unit final32 T-QA-FIRST-LOOK (last look, L2) | the gate looks at the checkout before it reads anything of it: a suite that was weaker while it was read, or since git was asked what is not committed, is told and decides nothing | the first look comes after git was asked: a gate of one check for three is clean, eligible and "nothing moved" |
+| unit final32 T-QA-WATCHED (L2) | a session that a check starts itself (`session.start`: the save, speed and sound checks) is asked which tree and which adapter it ran | only a scenario's and a matrix's sessions are, and a swapped adapter passes under a save check |
+| unit final32 T-QA-EACH-WRONG (L2; Step 36, R4) | of a checkpoint that is wrong in two things both are said: two moments, or a moment and a restore that is not exact | a wrong moment hides that the restore failed |
+| unit snapshot12 T-SNAP-PROVE-WARNS (L2; recheck N13) | `snapshot.prove` says what the restore warned of, stops the session that it opened, and tells a checkpoint that cannot be put back from a restore that never began | a checkpoint is "proved" on a stale adapter or another SDK, without a word |
+| unit snapshot12 T-SNAP-OLD-WORDS (L2; recheck N13) | a checkpoint from before Step 32 that is refused for its manifest's hash is told why; one that names its adapter's script, or is refused for the game alone, is not | an old checkpoint is refused as another build, and nobody knows that nothing else is wrong; or a new one is excused as old |
 | unit final32 T-SAME-ADAPTER, integration final32 T-DRIFT-LIVE | conforming again is no other build of a checkpoint or a recording; another adapter script is; a replay, a restore and a matrix on a stale adapter say so | every change of the SDK throws every checkpoint away and blames the manifest, and another script restores as `exact` (N4, N2) |
 | unit final32 T-ARTIFACT-CONFINED | `artifact.get` serves what lies in `artifacts/`, by where a link leads too | `artifacts/../session.json` is served, to a read-only agent too (M2) |
 | unit final32 T-WIRE-UTF8, integration final32 T-WIRE-UTF8-RUNNER | a character across two chunks of a socket is one character: into the gateway, out of it, and into the runner | Korean text of more than a chunk is damaged without a word (M3) |
 | unit final32 T-MCP-GRANT | no record of the grant, no call; a command of the CLI alone says why | the agents' door goes on when the grant log cannot be written (M6); "game.remove undefined" (L2) |
 | unit final32 T-MCP-WARNINGS, acceptance editor-modules-e2e | what a command warns of reaches an agent, with a result, a summary and an error, and the editor's status line | an agent plays on a stale adapter and is not told (recheck N11) |
+| unit traceability32 T-TRACE | every clause of every step from 00 to 36 and of the audit cites a test, a run or a document that exists, or says that it is open | a test is renamed, a step has no row, or a clause stands without a proof |
 | unit final32 T-TRACE-BORDER | an id is an id of its own | `NOT-MEASURED` proves a clause as "T-MEASURED" (M1) |
 | integration final32 T-FRAME-PLACES, acceptance editor-modules-e2e | a frame says how places lie on it, a list which kind of place each is; the editor marks a portrait game's buttons and a camera game's world where they are | the World view of six games is empty and says nothing (M5) |
 | integration review30 T-VALUES-THEN | a recorded tick holds the values it had, of a dictionary that the game goes on writing in too | every tick of a recording shows how the run ended; a matrix compares the end with the end, and a resumed cell, read halfway, is "not equal" |

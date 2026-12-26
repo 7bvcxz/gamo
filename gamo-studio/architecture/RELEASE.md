@@ -195,8 +195,8 @@ verdict — passed, or the failing gates — is journalled (`release_verify`), a
   `docs/<game>/` as it is now (a rehearsal older than the last deploy does not count).
 
 A project that is not public passes its gates and is still not released (`ready: false`, `blocked_by: ["public"]`).
-**One public game declares a QA gate today, Motorio** (Step 29); for the others `qa.discover` answers `E_UNSUPPORTED`, `release.plan` says so, and
-`release.verify` blocks them at `qa-gate` until they have one.
+**All eight adopted games declare a QA gate** (Motorio since Step 29, the others since Step 36). For a game that has none (Gunslinger, Looproom, Nowhere) `qa.discover` answers `E_UNSUPPORTED`, `release.plan` says so, and
+`release.verify` blocks it at `qa-gate`.
 
 ### 2.3 `release.rehearse {project, build, current?}` — a rollback artifact and its restore
 
@@ -269,7 +269,7 @@ Every Godot `ci.sh` starts (the unit tests' and Studio's) gets XDG data, config 
 with the export templates linked in read-only; a home `ci.sh` made itself is removed at the end (made writable first).
 The workflow runs on pull requests that touch `gamo-studio/` and by hand, with `permissions: contents: read`; it does not
 run on every push to `main`, and it builds no game and deploys nothing. The games keep their own workflows. **It has not
-run on GitHub yet** (an external action left to the owner); the local run is the evidence.
+run on GitHub yet** (0 runs on 2026-12-26; an external action left to the owner). The evidence is a local run of `ci.sh`, and the last one on record is of Step 26 (`step26fix2/ci-release.log`).
 
 ## 4. Reproducibility, and its limits
 
@@ -332,4 +332,4 @@ starts outside Studio in scratch HOME/XDG folders; the scratch removed at the en
   every top-level game and nothing of Studio; no Studio game in the catalogue or among the deployed folders; the
   repository's own `docs/` unwritten.
 
-Result: see `~/Workspace/gamo-studio-artifacts/step26fix2/` (the re-review's corrections, 2026-12-16).
+Result: `~/Workspace/gamo-studio-artifacts/step26fix2/` (the re-review's corrections, 2026-12-16), and again whole on `2cafa97f`, 42/42 (`tip4/release-e2e.log`, 2026-12-24).

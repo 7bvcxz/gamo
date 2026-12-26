@@ -3,6 +3,9 @@
 // - T-DRIFT-ADAPTER (H2): an adapter or an SDK that conformance did not see is drift, as another game is; what conform writes into the manifest is none.
 // - T-QA-STANDS-ON (H3, H4, H5): a gate run says what it left out; a gate changed on disk is not the gate of its commit; a stale adapter is told and decides no release.
 // - T-QA-MOVED (recheck N1): a checkout that changes while the gate runs, and be it put back, is no one build: told, and no release's; so is a session that ran another tree.
+// - T-QA-FIRST-LOOK (recheck N10): the gate looks at the checkout before it reads anything of it: a gate weakened while it was read, and one weakened right after git was asked.
+// - T-QA-WATCHED (recheck N10): a session that a check starts itself is asked too which tree and which adapter it ran.
+// - T-QA-EACH-WRONG (Step 36, R4): of a checkpoint that is wrong in two things, both are said.
 // - T-SAME-ADAPTER (recheck N4): conforming again makes no other build of a checkpoint; another adapter script does; other files of the SDK are told.
 // - T-ARTIFACT-CONFINED (M2): artifact.get serves what lies in artifacts/, wherever the path begins.
 // - T-WIRE-UTF8 (M3): a character that lies across two chunks of the gateway's socket arrives whole, both ways.
@@ -98,6 +101,46 @@ test('T-QA-MOVED: a checkout that changes while its gate runs is no one build, a
   gate(check('a', { type: 'scenario', with: { scenario: 'first' } })); const fake = (tree, conformance = 'verified') => { mine.defs.set('scenario.run', { ...mine.defs.get('scenario.run'), handler: async () => ({ runs: [{ run: 'scn-x', scenario: 'first', pass: true, provenance: {}, identity: { source_tree_sha256: tree, conformance } }], pass: true, repeatable: null }) }); };
   const tree = (await run({ checks: ['two/d'] })).result.build.conformance.source_tree_sha256; fake(tree); const same = await run(); assert.deepEqual([same.result.build.release_eligible, same.result.results[0].source_trees], [true, [tree]], JSON.stringify(same.result.build)); fake('e'.repeat(64)); const other = await run(); assert.equal(other.result.build.release_eligible, false); assert.match(other.result.build.moved.what.join(), /another tree/);
   fake(tree, 'stale'); const swapped = await run(); assert.equal(swapped.result.build.release_eligible, false, 'an adapter swapped while the session started, and put back (N10)'); assert.match(swapped.result.build.moved.what.join(), /found the adapter stale, the gate had found it verified/);
+});
+
+test('T-QA-FIRST-LOOK: the gate looks at the checkout before it reads anything: what was another while it was read, or since git was asked, is told', async () => {
+  const { repo, git, one, suite, check, conform } = gateRepo(); conform(); const home = tmp('gs-first-home-'); const strong = fs.readFileSync(one); const weak = suite('one', [check('a')]);
+  // a hand that acts in the moment in which the gate asks git what is not committed: once before git looks, once right after it has
+  const bin = tmp('gs-first-bin-'); const real = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim(); const [before, behind] = [path.join(bin, 'before'), path.join(bin, 'behind')];
+  w(path.join(bin, 'git'), `#!/bin/sh\ncase "$*" in *"status --porcelain -- "*) [ -f '${before}' ] && cp '${before}' '${one}'; '${real}' "$@"; code=$?; [ -f '${behind}' ] && cp '${behind}' '${one}'; exit $code;; esac\nexec '${real}' "$@"\n`); fs.chmodSync(path.join(bin, 'git'), 0o755);
+  const was = process.env.PATH; process.env.PATH = `${bin}${path.delimiter}${was}`; const run = async () => { const e = await reg.invoke('qa.run', { project: 'toy' }, { repo, home, ceiling: ['read', 'control'] }); assert.equal(e.ok, true, JSON.stringify(e.error ?? '').slice(0, 900)); return e.result; }; const says = (r) => [r.build.dirty, r.build.release_eligible, r.build.moved?.what ?? null]; const file = 'gamo-studio/adapters/toy/qa/suites/one.json';
+  try {
+    assert.deepEqual(says(await run()), [[], true, null], 'nobody touches it');
+    // the weak gate is read, and the committed one lies there again when git is asked: git sees nothing, and one check of three ran
+    fs.writeFileSync(one, weak); fs.writeFileSync(before, strong); const read = await run(); assert.deepEqual([read.results.map((x) => x.key), says(read)], [['one/a', 'two/d'], [[], false, [file]]], 'weakened while it was read'); assert.equal(git('status', '--porcelain'), ''); fs.unlinkSync(before);
+    fs.writeFileSync(behind, weak); assert.deepEqual(says(await run()), [[], false, [file]], 'weakened right after git was asked'); fs.unlinkSync(behind);
+  } finally { process.env.PATH = was; }
+});
+
+/** The sessions of a check without an engine: the commands that a save check calls answer as told. Gives how many of them stand. */
+function pretendSessions(r, { identity = {}, state = {}, exact = true, mismatches = [] } = {}) {
+  let n = 0; const live = new Set(); const set = (id, handler) => r.defs.set(id, { ...r.defs.get(id), handler }); const start = () => { const s = `session-20261226T000000000Z-00000${n += 1}`; live.add(s); return s; }; const view = (session, now) => ({ session, project: 'toy', runtime: 'native-headless', state: now, run: `run-${session.slice(-1)}`, revision: '0', ...identity });
+  set('session.start', async () => view(start(), 'ready')); set('session.stop', async ({ session }) => { live.delete(session); return view(session, 'stopped'); }); set('time.advance', async () => ({ mode: 'step', tick: '1', held: {} })); set('state.get', async () => ({ tick: '1', state })); set('state.hash', async () => ({ tick: '1', sha256: 'a'.repeat(64) }));
+  set('snapshot.save', async ({ name }) => ({ name, tick: '1', state_hash: 'a'.repeat(64) })); set('snapshot.restore', async () => ({ session: start(), tick: '1', state_hash: 'a'.repeat(64), exact, mismatches })); return live;
+}
+/** A play of nothing, and a save check of it. */
+const stillPlay = (home) => w(path.join(home, 'scenarios', 'toy', 'library', 'still.json'), JSON.stringify({ format: 'gamo-scenario', format_version: 1, id: 'still', title: 'nobody touches it', tags: ['probe'], kind: 'play', start: { fresh: true }, session: { mode: 'step', runtime: 'native-headless' }, preconditions: [], fixtures: [], artifacts: { replay: 'on_failure', checkpoint_on_failure: false, screenshot_on_failure: false }, inputs: [], end: { max_ticks: 9, wall_deadline_ms: 60000, stall_ms: 15000 }, assertions: [{ at: 'end', path: 'tick', op: '>=', value: 0 }] }));
+const saveCheck = (check, more = {}) => check('a', { type: 'save', with: { scenario: 'still', checkpoints: [1], until: 2, ...more } });
+
+test('T-QA-WATCHED: a session that a check starts itself says which tree and which adapter it ran, as a scenario\'s does', async () => {
+  const { repo, git, one, suite, check, conform } = gateRepo(); const home = tmp('gs-watched-home-'); stillPlay(home); w(one, suite('one', [saveCheck(check)])); git('commit', '-qam', 'the gate'); const tree = conform(); const mine = buildRegistry();
+  const run = async (identity) => { const live = pretendSessions(mine, { identity }); const e = await mine.invoke('qa.run', { project: 'toy' }, { repo, home, ceiling: ['read', 'capture', 'control'] }); assert.equal(e.ok, true, JSON.stringify(e.error ?? '').slice(0, 900)); assert.equal(live.size, 0, 'every session is stopped'); return e.result; };
+  const same = await run({ source_tree_sha256: tree, conformance: 'verified' }); assert.deepEqual([same.build.release_eligible, same.results[0].source_trees], [true, [tree]], JSON.stringify(same.build));
+  const other = await run({ source_tree_sha256: 'e'.repeat(64), conformance: 'verified' }); assert.equal(other.build.release_eligible, false); assert.match(other.build.moved.what.join(), /another tree/);
+  const stale = await run({ source_tree_sha256: tree, conformance: 'stale' }); assert.equal(stale.build.release_eligible, false); assert.match(stale.build.moved.what.join(), /found the adapter stale, the gate had found it verified/);
+});
+
+test('T-QA-EACH-WRONG: of a checkpoint that is wrong in two things, both are said', async () => {
+  const { repo, git, one, suite, check, conform } = gateRepo(); const home = tmp('gs-each-home-'); stillPlay(home); const mine = buildRegistry(); const moments = [{ at: 1, path: 'level', op: '==', value: 7 }, { at: 1, path: 'coins', op: '>=', value: 9 }];
+  w(one, suite('one', [saveCheck(check, { moments })])); git('commit', '-qam', 'the gate'); conform(); const run = async (o) => { pretendSessions(mine, o); const e = await mine.invoke('qa.run', { project: 'toy' }, { repo, home, ceiling: ['read', 'capture', 'control'] }); return (e.ok ? e.result : e.error.details).results.find((x) => x.key === 'one/a'); };
+  const good = await run({ state: { level: 7, coins: 9 } }); assert.equal(good.status, 'passed', good.reason);
+  assert.equal((await run({ state: { level: 1, coins: 2 } })).reason, 'checkpoint at 1: not the moment it names: level is 1, not == 7; not the moment it names: coins is 2, not >= 9');
+  assert.equal((await run({ state: { level: 1, coins: 9 }, exact: false, mismatches: [{ path: 'game.coins' }] })).reason, 'checkpoint at 1: not the moment it names: level is 1, not == 7; restore not exact (game.coins)', 'a wrong moment does not hide a restore that failed');
 });
 
 test('T-SAME-ADAPTER: what conform writes is no other build of a checkpoint, another script is, and other files of the SDK are told', () => {

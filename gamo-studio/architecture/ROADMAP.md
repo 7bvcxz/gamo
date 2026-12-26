@@ -164,7 +164,8 @@ limitation that is independent of the adapter, clock and save work.
 
 Baselines come from `BASELINES.md` and carry its labels (measured in Step 00, or historical);
 targets are commitments to measure, and a target that the hardware cannot sustain is reported as
-a limitation, never as met.
+a limitation, never as met. **What was reached, with a verdict for each: `FINAL_AUDIT.md` §2.3** (Step 32).
+The last column names the steps that built it.
 
 | # | Area | Baseline at Step 00 | Target | Verified in |
 |---|---|---|---|---|

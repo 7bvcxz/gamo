@@ -4,7 +4,7 @@
 The owner's requirements, the contract of every step (#196) and every clause of every step's acceptance, shortened from the issue's words. **Tests** are ids in `tests/` (what each fails on is in `TESTS.md`),
 **runs** are tools in `tools/acceptance/`. A citation says where the proof is, not that it passed today: the audit's runs say that (`FINAL_AUDIT.md`).
 
-115 clauses, 7 of them open or partly open.
+148 clauses, 19 of them open or partly open.
 
 ## The owner's requirements
 
@@ -13,7 +13,7 @@ The owner's requirements, the contract of every step (#196) and every clause of 
 | U-01 every feature, operation and detailed setting is reached by a command | T-REG-COV, T-REG-SCHEMA, T-CLI-DOCS, T-EDITOR-MODULES-COMMANDS, T-ADP-COMMANDS, T-CNT-BY-DATA, T-CNT-CODE, T-CNT-GAMES, T-SET-BY-NAME | `corn-pilot-e2e.mjs`, `motorio-29.mjs`, `adopt-30.mjs` | the named numbers in the games' scripts (constants, static variables) are read by a command and not changed by one; a number written in the middle of a function is not reached. Motorio, Corn's balance, the Fun Lab, Bubble Wrap Empire and Snowball Relay would have to read theirs from a file to have them changed, which is their owner's to decide (ADOPTION.md §6) |
 | U-02 commands have discoverable schemas, structured results, artifacts that can be fetched | T-REG-SCHEMA, T-CLI-DOCS, T-QA-ARTIFACT, T-EVD-CLI-WEB | `mcp-e2e.mjs` |  |
 | U-03 the CLI, the editor and MCP are one command architecture | T-PARITY-CLI, T-PARITY-CLI-EDITOR, T-MCP-TOOLS, T-EDITOR-POLICY, T-MCP-POLICY | `editor-e2e.mjs`, `mcp-e2e.mjs` |  |
-| U-04 time-dependent systems run at 10x and 20x | T-CLK-RATE, T-SCHED-30HZ-20X, T-TS-MATRIX, T-ADOPT | `corn-speed-28.mjs`, `motorio-29.mjs`, `adopt-30.mjs` | what a game's own frame costs bounds it: Popcorn & Glory keeps 2x, Momonium about 12x, a 43-machine factory of Motorio 17x; rendered and Web speeds are not promised (ADOPTION.md, PILOT_*.md) |
+| U-04 time-dependent systems run at 10x and 20x | T-CLK-RATE, T-SCHED-30HZ-20X, T-TS-MATRIX, T-ADOPT | `corn-speed-28.mjs`, `motorio-29.mjs`, `adopt-30.mjs` | what a game's own frame costs bounds it: Popcorn & Glory keeps 2x, Momonium 10x (11.5x at most), a 43-machine belt loop of Motorio went at 17x in 1.0.46 and at 19.8x in the one run of 1.0.47; rendered and Web speeds are not promised (ADOPTION.md, PILOT_*.md) |
 | U-05 accelerated QA loses no tick and goes round no rule | T-CLK-NODROP, T-SCHED-OVERLOAD, T-LOOP-EQUIV, T-TS-MATRIX, T-ADP-CENSUS | `corn-clock-28.mjs`, `motorio-29.mjs`, `adopt-30.mjs` |  |
 | U-06 input replays exactly | T-RPL-EQUAL, T-RPL-DIVERGE, T-RPL-INPUT-EQUIV, T-NO-CHECKPOINT | `corn-clock-28.mjs`, `motorio-29.mjs` |  |
 | U-07 snapshots | T-SNAP-EXACT, T-SNAP-ROLLBACK, T-SNAP-REFUSE, T-SNAP-PICTURE, T-MOT-PICTURE, T-CARRY | `motorio-29.mjs`, `adopt-30.mjs` | the Fun Lab keeps nothing and says so; Momonium's and Popcorn's picture right after a restore is not the run's, and is said not to be |
@@ -265,7 +265,7 @@ The owner's requirements, the contract of every step (#196) and every clause of 
 | 10x and 20x exact, no tick lost | T-TS-WHOLE-FINE, T-CORN-SEAM-INERT | `corn-clock-28.mjs`, `corn-speed-28.mjs`, `corn-earned-28.mjs` |  |
 | no regression at 1x or of saves | T-CORN-CKPT-FILES | `corn-ab-1x.mjs` |  |
 | the whole applicable gate | — | `architecture/PILOT_CORN.md`, `Progress.md` |  |
-| a public deployment only if authorized | — | — | none was authorized and none was made |
+| a public deployment only if authorized | — | — | none was made in this step, which had no leave for one; on 2026-12-25 the owner allowed Corn's public build, for #188, #192 and #193, and it belongs to them |
 
 ## Step 29 · Motorio, the second pilot (#225)
 
@@ -290,3 +290,66 @@ The owner's requirements, the contract of every step (#196) and every clause of 
 | a throwaway game made, extended by data, run by the CLI and the editor | T-GAME-INIT, T-TPL-STANDS | `new-game-31.mjs` |  |
 | exact at 1x, 10x, 20x; replay, gate and export from a clean checkout | — | `new-game-31.mjs` |  |
 | taken away with the catalogue as it was; upgrades checked; no key and no public address | T-GAME-REMOVE, T-GAME-DOCTOR, T-GAME-REGISTER | `new-game-31.mjs` |  |
+
+## Step 32 · The final audit (#228)
+
+| Asked | Tests | Runs and documents | Open |
+|---|---|---|---|
+| an independent audit of architecture, code, security and QA, in a fresh context | — | `architecture/FINAL_AUDIT.md` | every auditor was the same model as the author, in a context of its own (RISKS.md R-48) |
+| every requirement with what proves it | T-TRACE, T-TRACE-BORDER | — |  |
+| every capability by a command; the CLI, the editor and MCP alike; artifacts really fetched | T-REG-COV, T-PARITY-CLI-EDITOR, T-MCP-TOOLS, T-QA-ARTIFACT | `final-32.mjs`, `editor-modules-e2e.mjs`, `mcp-e2e.mjs` | three commands are of the CLI alone, and each says why: daemon.stop, run.clean, game.remove |
+| the clock domains of every game, and 1x, 10x, 20x equal in each | T-ADP-CENSUS, T-CLK-LINT, T-TS-WHOLE | `final-32.mjs`, `adopt-30.mjs`, `corn-speed-28.mjs`, `motorio-29.mjs` | every speed that a game's own frame allows: Popcorn & Glory keeps 2x and Momonium 10x. Which run is of which commit and which SDK: FINAL_AUDIT.md §2 |
+| saves apart, builds that stand alone, defects that repeat | T-ISO-HOME, T-KNOB-RESERVED, T-KNOB-SESSION, T-B26-SCAN, T-QA-DEFECT, T-SCN-REGRESSION | `final-32.mjs`, `release-e2e.mjs` |  |
+| where every asset comes from; ten consecutive frames looked at | T-AST-FLOW, T-EVD-CONSEC, T-EVD-GAPS | `final-32.mjs` | of the new game and the reference: nobody has looked at where the adopted games' own art and fonts come from |
+| from a clean checkout: a game made, given data and a picture, played, paused, played back, a bug refused, mended, exported and verified | T-GAME-INIT, T-TPL-STANDS | `final-32.mjs` |  |
+| speed, 95th percentile, memory, storage and steps, held against the baseline | T-CLI-LIGHT | `final-32.mjs`, `architecture/FINAL_AUDIT.md`, `architecture/BASELINES.md` |  |
+| unauthorized changes, secrets, fixture leaks, licences, recovery | T-MCP-GRANT, T-MCP-POLICY, T-ARTIFACT-CONFINED, T-KNOB-SESSION, T-SCN-LAUNDER, T-GW-ORPHAN, T-SNAP-BACKUP | `architecture/THREAT_MODEL.md`, `architecture/FINAL_AUDIT.md` |  |
+| a Korean report; what is supported and what is not; how versions move; what is left; nothing made up | — | `doc/16-final-report.md`, `architecture/FINAL_AUDIT.md` | no person played and no real phone was used, and the report says so |
+| critical and high findings mended and looked at again; the other risks written down | T-KNOB-RESERVED, T-DRIFT-ADAPTER, T-DRIFT-LIVE, T-QA-STANDS-ON, T-QA-MOVED, T-B26-LEFT-OUT | `architecture/RISKS.md`, `architecture/FINAL_AUDIT.md` |  |
+| no release and no spending outside without leave | T-B26-FAILCLOSED | `architecture/RELEASE.md`, `architecture/FINAL_AUDIT.md` |  |
+
+## Step 11* · Shared QA knowledge and the documentation portal (#229)
+
+| Asked | Tests | Runs and documents | Open |
+|---|---|---|---|
+| two groups in the site's documents, in its style; the menu and the games as they were | — | `doc-groups-browser.cjs`, `architecture/REVIEW_STEP11s.md` |  |
+| a Markdown file added, changed or taken away changes the menu without code; order, double ids, Korean, links | — | `../web/scripts/test/doc-groups.test.mjs` |  |
+| both builds in a browser: clicks, reloads, back, a phone; nothing private in them; the public address | — | `doc-groups-browser.cjs`, `architecture/REVIEW_STEP11s.md`, `Progress.md` |  |
+| a real defect with its source and its check; the command reference is the registry's | T-ANIM-OBSERVE-MIRROR, T-CLI-DOCS | `../qa-docs/02-lessons.md` |  |
+| no server, no writing from the public side, no game changed | — | `architecture/REVIEW_STEP11s.md` |  |
+
+## Step 33 · Motorio, the defects found while piloting (#230)
+
+| Asked | Tests | Runs and documents | Open |
+|---|---|---|---|
+| each defect with a test that fails on the code before | — | `../motorio/tests/test_into_a_run.gd`, `../motorio/tests/test_idle_frame_same_answer.gd`, `../motorio/TESTS.md` | two of the nine are held otherwise: the idle frame's answers were right before too, so its test compares answers; that no test ends with a sound playing is held by every test's own exit |
+| the game's own tests whole; saves of schema 11, 12 and 13 load to the same run | — | `motorio-29.mjs`, `../motorio/TESTS.md`, `Progress.md` |  |
+| in Studio, the way that showed the first defect shows it no more | — | `../motorio/tests/test_into_a_run.gd` | seen in a session by the step's reviewer; no acceptance of Studio's asks it again, the game's own test does |
+| publishing is the owner's | — | `architecture/DECISIONS.md` | Motorio 1.0.47 is not published, and the debug keys of the public page are decision 33 |
+
+## Step 34 · A session that is a phone (#231)
+
+| Asked | Tests | Runs and documents | Open |
+|---|---|---|---|
+| Motorio on a touch device: the pad from the start, the opening by thumbs alone, equal stepped and at speed | T-TOUCH-NATIVE, T-TOUCH-WEB | `touch-34.mjs` |  |
+| the 750 ms rule is really met, counted, and fails the verdict | T-TOUCH-GUARD | `touch-34.mjs` |  |
+| sessions that name no device are what they were, in identity and in result | T-DEVICE, T-TOUCH-CARRIED | `corn-ab-1x.mjs`, `corn-pilot-e2e.mjs` |  |
+| what no real phone was used for is called an emulation | — | `architecture/FINAL_AUDIT.md`, `doc/16-final-report.md` | no real phone was tried |
+
+## Step 35 · Corn's picture after a restore (#232)
+
+| Asked | Tests | Runs and documents | Open |
+|---|---|---|---|
+| six situations and more: no pixel clearly another at the restored tick, one tick later and five seconds later; what is left has a name | T-CORN-PICTURE, T-CORN-PICTURE-OLD | `corn-picture-35.mjs`, `architecture/PILOT_CORN.md` | what goes by the wall clock is left, by name: a line that leaves after five seconds, the bob of the key, the flash of a card |
+| it answers that the picture is back, and a test fails when that is not so | T-CORN-PICTURE, T-CORN-PICTURE-LOST, T-CORN-PICTURE-SAVE | — |  |
+| the matrix, the comparison at 1x and older checkpoints as before | — | `corn-speed-28.mjs`, `corn-ab-1x.mjs`, `corn-picture-35.mjs` |  |
+
+## Step 36 · Data, settings and a gate for every game (#233)
+
+| Asked | Tests | Runs and documents | Open |
+|---|---|---|---|
+| in three games a number changed by command is what a new session plays by, and the revert is byte for byte; one out of range is refused with the reason | T-CNT-GAMES, T-CNT-UNDO, T-CNT-JUDGE, T-CNT-UNASKED, T-CNT-LAYOUT | — |  |
+| every item of a settings screen read and set by command, with the state that a finger leaves | T-SET-BY-NAME, T-SET-MOMONIUM, T-SET-SLIDER | — |  |
+| every game has a gate; it refuses a planted defect by name and passes when it is mended | T-GATE-DEFECT, T-QA-GATES-WHOLE, T-MOT-GATE | `gates-36.mjs` | the browser is covered by none of them, and each says so |
+| what would need a game changed is written down for each and not changed | T-CNT-CODE | `architecture/ADOPTION.md` | the numbers that stand in the scripts of five games wait for their owner (ADOPTION.md §6) |
+| the first requirement is proven, or only the games that are left stand in it with the reason | T-TRACE | `architecture/TRACEABILITY.md` |  |

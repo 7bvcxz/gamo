@@ -28,9 +28,10 @@ import { fileURLToPath } from 'node:url';
 import { procStats } from '../../src/core/timescale.mjs';
 import { removeTree } from './scratch.mjs';
 
-// two checkpoints of one tick are the same whole: every leaf, but how long ago a notice was put up, which the picture keeps in wall time (Step 35: `game.picture.ages`, compared
-// with nothing) and which no two runs have in common
-// …and the notice's text with it, which the HUD takes down after five seconds of wall time, and the HUD's redraw key that holds it
+// two checkpoints of one tick are the same whole: every leaf, but three of the picture that hold wall time (Step 35), which no two runs have in common. None is in the state's hash.
+// `game.picture.ages` is five values: how long ago she last touched the screen, how long ago the question about the reset opened, until when the notice stands, which cards flash and
+// which tools flash. The first two can decide a press (a mouse is dropped for 750 ms after a touch, the reset takes no press for 450 ms): a difference in them passes this comparison
+// unseen, and only such a press itself is counted (wall_guarded_input). The other two leaves: the notice's text, which the HUD takes down after five seconds of wall time, and the HUD's redraw key that holds it
 const WALL = ['game.picture.ages', 'game.picture.hud._notice', 'game.picture.hud._sig']; const sameWhole = (d) => !!d?.same_state && !d.truncated && d.changes.every((c) => WALL.includes(c.path));
 const STUDIO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'); const REPO = path.dirname(STUDIO);
 const out = path.resolve(process.argv[2] ?? fs.mkdtempSync(path.join(os.tmpdir(), 'gs-corn-earned-'))); fs.mkdirSync(out, { recursive: true });

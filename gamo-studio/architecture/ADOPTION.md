@@ -68,7 +68,7 @@ in one place by the frame's delta.
   with every comparison equal, and one after which no checkpoint could be restored at all. Now each checkpoint holds where every control lies and every
   plain variable of every script on the screen; after a restore everything is laid where it lay, the variables are read again, and what is not back refuses it by name. Eighty-three
   names may differ, each with its reason (`PICTURE` in the adapter): clocks of pictures, caches, what the finger last hovered.
-- **Speed:** a frame of its interface costs about 1.1 ms on a fresh island, the simulation about 1 µs. So it keeps 10x, and 12.8x is the most there is.
+- **Speed:** a frame of its interface costs about 1.1 ms on a fresh island, the simulation about 1 µs. So it keeps 10x, and 11.5x is the most there is (§3, column 6).
 
 ### 2.4 Popcorn & Glory
 
@@ -86,8 +86,8 @@ Five experiments in one app; the factory is the game. The rules count whole mill
 - **A kettle held at a checkpoint never heard the finger lift.** The window's GUI remembers which control a press began on; a rebuilt scene
   had no such memory, and the kettle burned. The runner now presses a held finger again after an apply, with the tree standing.
 - **Speed:** its view does its work in every frame (customers, goods and their places, whether painted or not); the rules take 0.035 ms. A tick of
-  the route takes about 4.7 ms, with or without what the adapter does in it. So it is exact at every speed and keeps 2x; asked for 4x it reached
-  3.3x, and 3.6x is the most there is. An earlier build of the game had kept 4x, and the claim was taken back when it was measured again. That is the
+  the route takes about 4.7 ms, with or without what the adapter does in it. So it is exact at every speed and keeps 2x; asked for 4x it reaches
+  3.1x, and 3.3x is the most there is (§3, column 6). An earlier build of the game had kept 4x, and the claim was taken back when it was measured again. That is the
   game's to change, not Studio's; nothing was changed.
 
 ### 2.5 The Fun Lab
@@ -119,6 +119,9 @@ Columns 1 to 5 and 7 to 9 are of commit `2153688d` (`last/`), column 6 of `2cafa
 (Popcorn & Glory, the Fun Lab; `tip5/`) and `81f7d467` (Bubble Wrap Empire, Momonium; `tip6/`). What came between them, for these six: in the runner a recorded tick's values, a letter that lies across
 two reads, and where a captured picture says the world lies in it; Windup's planted fault, what the manifests declare, the matrices, tests. No file of a game.
 
+**All of this table is of SDK 0.2.2.** Step 36 made 0.2.3 of it (`runner.gd`, `carry.gd`) and gave these six adapters a `settings` command. Each was conformed live again, and its gate ran the first minutes, a checkpoint (not the Lab) and four headless cells of its matrix on that code, equal at every tick
+(`step36/`). Which whole matrix ran on which commit: `FINAL_AUDIT.md` §2.
+
 **The matrices of Bubble Wrap Empire and Momonium passed whole on a quiet machine** (2026-12-25, `81f7d467`, load 1 to 3 before each; release-eligible), Motorio's with them. The runs before had every cell equal and both
 faults caught too, but beside another session's video rendering (load 8 to 14) they were slower than the matrices claim; they are kept beside the new ones (`tip4/`, `tip6/*.before-*`). Drawn and with every tick
 recorded, 20x reaches 16.9x in Bubble Wrap Empire and 17.7x in Motorio: limitations, not claims.
@@ -126,8 +129,8 @@ recorded, 20x reaches 16.9x in Bubble Wrap Empire and 17.7x in Motorio: limitati
 - **The matrix** records every tick, which costs time too, so its speeds are lower than those of column 6. On the first quiet run three matrices failed, and what
   they ask for was changed, not how they judge: Popcorn & Glory asked for 4x, which its view does not reach (1.6x to 3.8x while recorded; its speeds are 1x, 2x and max); the Fun Lab
   claimed 20x while every tick is recorded, and its first two experiments go at 16x to 19x then (unrecorded the route runs at 20x: column 6); in both every cell was equal. Momonium was read in one of the twenty ticks
-  in which its money swells, where the adapter refuses with the reason: its matrix stopped before the first cell. Run whole for the first time after that, every cell was equal and both faults were caught, and its
-  claim of 10x with every tick recorded did not hold either (11.5x is all the route has when nothing is recorded). The claims that do not hold stand in the matrices as limitations, with what was measured.
+  in which its money swells, where the adapter refuses with the reason: its matrix stopped before the first cell. Run whole for the first time after that (load 5 to 6.5), every cell was equal and both faults were caught, and
+  10x with every tick recorded came to 6.25x; the claim was taken back. On a quiet machine (load 1.1, `tip6/momonium.matrix.json`) it is met, at 9.986x: the matrix does not advertise it, though it can do it. The claims of the other two that do not hold stand in their matrices as limitations, with what was measured.
 - **1** The clock: 300 stepped ticks are 300 of the game's own, none hidden; the verdict on the verified source tree is PASS.
 - **2** The route played in the engine's own loop with no runner in it goes through the session's states (24 to 36 points each).
 - **3** Every action command leaves the state its tap or key leaves. For Bubble Wrap Empire and Snowball Relay the comparison leaves out the digest of

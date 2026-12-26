@@ -13,8 +13,10 @@ import { hashOf } from '../../src/core/canonical.mjs';
 import { createAjv } from '../../src/registry/registry.mjs';
 import { STUDIO_ROOT } from '../../src/core/paths.mjs';
 import { processStart } from '../../src/core/procid.mjs';
-import { Registry } from '../../src/registry/registry.mjs';
+import { Registry, withMeta } from '../../src/registry/registry.mjs';
+import { StudioError } from '../../src/core/errors.mjs';
 import { Gateway } from '../../src/gateway/gateway.mjs';
+import { buildRegistry } from '../../src/gateway/compose.mjs';
 
 const header = { kind: 'qa_checkpoint', project: 'p', tick: '10', state_hash: 'h', rate: 60, build: { source_tree_sha256: 's', adapter_manifest_sha256: 'm', sdk_version: '0.2.0', adapter_version: '1', engine_version: '4.7' } };
 const body = { tick: '10', game: { coins: 1, x: 12.345678901234567 }, runner: { pending_inputs: [], pressed: [], input_seq: 0, env_frames_left: 0 } };
@@ -72,6 +74,21 @@ test('T-SNAP-COMPAT: another game and another rate are always refused; another b
   }
   // another runtime of the same build is allowed and said
   assert.deepEqual(compatibility(makeDocument({ ...header, runtime: 'web' }, body), { ...target, runtime: 'native-headless' }).runtime_changed, { snapshot: 'web', session: 'native-headless' });
+});
+
+test('T-SNAP-OLD-WORDS: a checkpoint from before the manifest\'s hash left out what conformance writes is refused with that reason, and only where it may be one (Step 32, recheck N13)', () => {
+  const why = /it is from before Step 32, when the manifest's hash held what conformance writes too, and is refused for that alone if nothing else is named/; const said = (build, target) => { try { compatibility(makeDocument({ ...header, build }, body), { project: 'p', rate: 60, build: target }); } catch (e) { assert.equal(e.code, 'E_VERSION'); return e.message; } return assert.fail('it was taken'); };
+  assert.match(said(header.build, { ...header.build, adapter_manifest_sha256: 'other' }), why); assert.doesNotMatch(said(header.build, { ...header.build, source_tree_sha256: 'other' }), why, 'an old one of another game is refused for the game');
+  const now = { ...header.build, adapter_script_sha256: 's1' }; assert.doesNotMatch(said(now, { ...now, adapter_manifest_sha256: 'other' }), why, 'one that names its script is from after it: its adapter promises something else');
+});
+
+test('T-SNAP-PROVE-WARNS: what the restore warned of is said by snapshot.prove, whose session is stopped; a restore that ends in another state proves nothing, and one that never began is an error (Step 32, recheck N13)', async () => {
+  const sid = 'session-20261226T000000000Z-abcdef'; const stopped = []; const r = buildRegistry(); let answer; r.defs.set('snapshot.restore', { ...r.defs.get('snapshot.restore'), handler: async () => answer() });
+  const prove = () => r.invoke('snapshot.prove', { project: 'p', name: 'a' }, { home: tmp('gs-prove-'), ceiling: ['read', 'capture', 'control'], sessions: { stop: async (s) => { stopped.push(s); } } }); const back = { session: sid, tick: '20', state_hash: 'a'.repeat(64), exact: true }; const warnings = ['the checkpoint was taken with other files of the SDK (of the same version)', 'conformance: stale — the live check was of another SDK'];
+  answer = () => withMeta(back, { warnings }); const told = await prove(); assert.equal(told.ok, true, JSON.stringify(told.error)); assert.deepEqual([told.result, told.warnings, stopped], [{ name: 'a', tick: '20', proved: true, exact: true, why: null }, warnings, [sid]]);
+  answer = () => back; const quiet = await prove(); assert.deepEqual([quiet.result.proved, 'warnings' in quiet, stopped.length], [true, false, 2]);
+  answer = () => { throw new StudioError('E_CHECK_FAILED', 'game.coins is not back'); }; assert.deepEqual((await prove()).result, { name: 'a', tick: null, proved: false, exact: null, why: 'game.coins is not back' });
+  answer = () => { throw new StudioError('E_VERSION', 'another build'); }; assert.equal((await prove()).error.code, 'E_VERSION');
 });
 
 test('T-SNAP-CRASH: a crash between the write and the renames leaves a complete temporary newer than the backup — it is recovered and put in place; a name that survives only as its backup still exists; overwriting a damaged file keeps the good backup (review L-3)', () => {

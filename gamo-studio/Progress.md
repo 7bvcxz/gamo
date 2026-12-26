@@ -22,8 +22,8 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
   input's kind, place and order with the same inputs sent by hand. Six answers taken out one by one, six noticed; the reviewer took out nine, nine noticed, and found one more title of that kind (Corn's basket was empty
   at 3,300; it is full at 4,180) and four trivial points, answered and not looked at again. Left as they are: a stored baseline does not name its scenario; a very long list of drags may pass the runner's line limit.
 - **Independent review** (a fresh context, `~/Workspace/gamo-studio-review/step36/REVIEW.md`): one critical (a removal could not be undone), six major (three older tests red, two gates silent about
-  what they left out, "every number is read" was not true, Motorio's least size refused, tests not looked for in a pack), seventeen minor. RECHECK: all closed but for five small ones that the answers had brought (two unit tests red
-  among them), answered with tests and not looked at again. Forty-five answers taken out one by one, forty-five noticed.
+  what they left out, "every number is read" was not true, Motorio's least size refused, tests not looked for in a pack), seventeen minor. RECHECK: all closed but for five that the answers had brought, two of them major by the reviewer's
+  rule (a renamed folder of numbers broke conformance and every data command, N1; `COMMANDS.md` was not made again, N2; a unit test was red for each) and three minor. Answered with tests; the last look of #228 went over the two major ones, and both are closed. Forty-five answers taken out one by one, forty-five noticed.
 - **The 24 findings of Step 28's fifth round** (D28 to D51, #224) are answered here, SDK 0.2.3. An event of a recording carries Studio's tick beside the game's own clock, and frame sets, cuts, divergences, scenarios and the
   editor's timeline go by it. A second reviewer looked at those answers three times (`step36-r5/REVIEW.md`, `RECHECK.md`): one major (`talent respec`, a command's own example, was refused for an unknown name), then nothing above
   minor, then three trivial points. The last three were answered with tests and not looked at again. Found with them, older than all of this: the SDK's event ring named its oldest event otherwise than the runner reads it, so six games
@@ -65,10 +65,12 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
   folder. All closed; the last four answers (two medium, two low) were not looked at again. Registry 0.2.0. Forty-five answers taken out one by one, forty-five noticed.
 - **The last whole run** found six more in Studio, none in a game: a recording's rows showed how a dictionary had ended and not how it was in their tick (Popcorn's matrix, T-VALUES-THEN), four
   undeclared parts of Popcorn's checkpoint (T-TS-WHOLE), a planted fault of Windup's that moved nothing it was said to move, three tests with a stale premise, and three matrices that asked for what
-  their game cannot do: Popcorn for 4x, the Fun Lab for 20x and Momonium for 10x with every tick recorded, and Momonium for its whole state in a tick in which the money swells. They ask for what fits now; the claims that do not hold stand as limitations.
-  And Corn's own acceptance wanted two checkpoints equal in every leaf, one of which holds, since Step 35, how long ago a notice was put up in wall time.
+  their game cannot do: Popcorn for 4x, the Fun Lab for 20x with every tick recorded, and Momonium for its whole state in a tick in which the money swells. They ask for what fits now; the claims that do not hold stand as limitations.
+  (Momonium's 10x with every tick recorded was taken back too, after a run at load 5 to 6.5. That was wrong: on a quiet machine it does 9.986x.)
+  And Corn's own acceptance wanted two checkpoints equal in every leaf, three of which can hold wall time since Step 35: five times and ages (her last touch, the opening of the reset's question, the notice, the flashes of cards and of tools),
+  the notice's text and the HUD's redraw key. The first two of the five can decide a press.
 - **Verified**: FINAL_AUDIT §2, which says of every run which commit it is of. Unit 416/416; integration 326 of 331 on `08bbd7f0`, the five passed after the mends; from nothing to a verified build
-  14 of 15 (`tools/acceptance/final-32.mjs` asked Popcorn & Glory for speeds that it does not have; asked rightly it passes on `a8218a24`) on `81f7d467`, the last commit with code in it. Not passed whole beside other work, and tried again when the machine is quiet: the matrices of Momonium, Motorio and Bubble Wrap Empire (every cell equal, every planted fault caught, too slow at load 8 to 14).
+  14 of 15 (`tools/acceptance/final-32.mjs` asked Popcorn & Glory for speeds that it does not have; asked rightly it passes on `a8218a24`) on `81f7d467`, the last commit with code in it at the time (Step 36 changed code after it). Not passed whole beside other work, and tried again when the machine is quiet: the matrices of Momonium, Motorio and Bubble Wrap Empire (every cell equal, every planted fault caught, too slow at load 8 to 14).
 - New issue: #233 (Step 36), data, settings and a quality gate by command for the remaining games.
 
 ## Step 35 — Corn's picture after a restore (#232) — 2026-12-25

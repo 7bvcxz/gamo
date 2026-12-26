@@ -192,7 +192,7 @@ The longest run is the first day (§4.2): 118,780 ticks at 20x, median 20.0x, le
 **How fast is bounded by the game, not by the clock.** 20x leaves a tick 833 µs. Outdoors, with nothing painted, the game takes 730 to
 940 of them on this machine. A crowd of eight cats runs at 19.8x when asked for 20 (22.6x at max), medians of three.
 **A belt loop of 43 machines does not hold 20x: 17.1x, and 16 to 17.6x in earlier runs.** Its states are the stepped run's all the same, and
-the session says what it owes (`effective_speed`, `debt_ticks`). On a loaded machine 20x is less: a second process at full load on another core
+the session says what it owes (`effective_speed`, `debt_ticks`). (Since Motorio 1.0.47, Step 33: 19.8x, one run, `tip4/motorio-29-10_11.log`.) On a loaded machine 20x is less: a second process at full load on another core
 cost the recorded run a tenth. Rendered 20x (15.2x here, software GL) and the Web are not claimed at their speed.
 
 ### 4.2 Actual play

@@ -1052,7 +1052,8 @@ variables of the view, of its effects, of the player's two figures, of the HUD a
 the language and the sound setting (the player's own settings are not written), the order in which the ears lie and the nodes
 are drawn, the plants that sway, and which bands of the field are still to come (after a load, or when she crosses into another piece of the field, the game builds forty a frame) and how a plant
 cut meanwhile still stands in them.
-Wall time is carried as an age, so `snapshot.diff` of two runs can show three leaves once a notice has been up (`same_state` stays true): `game.picture.ages`,
+Wall time is carried as an age, so `snapshot.diff` of two runs can show three leaves once a notice has been up (`same_state` stays true): `game.picture.ages`
+(five values: her last touch of the screen, the opening of the question about the reset, the end of the notice, the flashes of the cards and those of the tools; the first two can decide a press),
 and, when one of the two was saved after the notice's five seconds, its text and the HUD's redraw key (`game.picture.hud._notice`, `hud._sig`). Once a card was tapped by hand
 the redraw key alone holds wall time as well, and is a second leaf (round 5's gameplay QA; a purchase by command does not do it). corn-speed-28 and corn-earned-28 leave
 those out by their names. Two things are kept that no variable has: where the count of the basket was last drawn (the
