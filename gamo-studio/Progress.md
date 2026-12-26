@@ -28,7 +28,12 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
   editor's timeline go by it. A second reviewer looked at those answers three times (`step36-r5/REVIEW.md`, `RECHECK.md`): one major (`talent respec`, a command's own example, was refused for an unknown name), then nothing above
   minor, then three trivial points. The last three were answered with tests and not looked at again. Found with them, older than all of this: the SDK's event ring named its oldest event otherwise than the runner reads it, so six games
   said `lost: 0` whatever had rotated out; every adapter's live conformance asks for it now.
-- **Verified**: the runs on the commit of this entry are told in the commit after it.
+- **Verified**, with the commit and the load of each run beside it (`~/Workspace/gamo-studio-artifacts/step36/`; the last code commit is `83862b6b`):
+  - On `83862b6b`: unit 431/431; `qa21` 9/9, `review30` 48/48, `team20` 6/6, `adopt30` 13/13, `present10` 6/6, `observe11` 16/16, `timescale19` 2/2, `evidence14` 10/10; the editor's modules in a browser 66/66; Corn's earned route
+    18/18 and its later speeds 13/13 (10x 9.99, 20x 19.98, equal at every tick). The other integration files (27 more) and `editor-e2e` (44/44) ran on `f2f51104`, `corn-clock-28` (46/46) on `a0ac7c68`; what lies between touches the gate's checks and two scripts.
+  - The gates of the seven games: 35 checks of 35, in two runs. The first, beside a browser gate of ours (load 15), had 32: the Fun Lab's 20x cell was equal at every tick and reached 9.96x, under half of what was asked, and a gate calls that failed below one
+    load for each core. Alone (load 3.4) its gate passed whole, 5 of 5. Motorio's gate: 41 checks of 41 (load 1.2 to 4.7). Before that it had been started once without a gateway, by our own script, and said so: blocked, not passed.
+  - `present10` had failed twice on `f2f51104` at load 12 to 13 (416 and 454 ticks a second drawn, 600 asked). On a quiet machine the main branch and this step were run three times each, in turn: six of six pass, so it was the machine.
 
 ## Step 30 closed — the last matrices on a quiet machine (#226) — 2026-12-26
 
