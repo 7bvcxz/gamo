@@ -189,6 +189,26 @@ func _initialize() -> void:
 	k.eq(rec["status"], "recovered", "a damaged main file falls back to the previous save")
 	k.ok(str(rec["error"]) != "", "and carries why the main file was refused")
 	k.ok(FileAccess.get_file_as_string(TMP).begins_with("{ this is not"), "the damaged file itself is left untouched")
+	# the next save over a file that is refused: the good previous one stays the previous one, whatever is wrong with the file
+	var good: String = FileAccess.get_file_as_string(TMP + ".bak")
+	var digit: String = good.replace("9007199254740993", "9007199254740994")
+	k.ok(digit != good, "a digit of the money can be changed in the file")
+	var later: Dictionary = JSON.parse_string(good)
+	later["schema"] = Defs.SAVE_SCHEMA + 1
+	var odd: Dictionary = JSON.parse_string(good)
+	odd["schema"] = null
+	for bad: Array in [["cut short", "{ this is not a save"], ["empty", ""], ["one digit changed", digit], ["of a newer version", JSON.stringify(later)], ["with a schema that is no number", JSON.stringify(odd)]]:
+		fh = FileAccess.open(TMP, FileAccess.WRITE)
+		fh.store_string(bad[1])
+		fh.close()
+		k.eq(Store.load_file(TMP)["status"], "recovered", "a main file %s: the previous save is used" % bad[0])
+		k.ok(Store.save(s3, TMP) and Store.load_file(TMP)["status"] == "ok", "a save over a file %s writes a good one" % bad[0])
+		k.ok(FileAccess.get_file_as_string(TMP + ".bak") == good, "and the file %s does not replace the good previous save" % bad[0])
+	k.ok(Store.save(s3, TMP), "a save over a good one")
+	k.ok(Store.load_file(TMP + ".bak")["status"] == "ok", "and the previous save is a good one again")
+	fh = FileAccess.open(TMP, FileAccess.WRITE)
+	fh.store_string("{ this is not a save")
+	fh.close()
 	# both damaged: refused, nothing deleted, nothing silently reset
 	var fb := FileAccess.open(TMP + ".bak", FileAccess.WRITE)
 	fb.store_string("garbage")

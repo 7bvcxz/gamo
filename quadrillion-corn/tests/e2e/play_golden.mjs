@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import { chromium, snap, fresh, sleep, walkTo, canvasBox } from './play.mjs';
-import { check, open, dev, BASE } from './lib.mjs';
+import { check, open, dev, background, BASE } from './lib.mjs';
 import { installCapture, record, consecutive, savePngs } from './visual_lib.mjs';
 
 const out = process.argv[2] || '';
@@ -37,7 +37,7 @@ report.golden_plant = target;
 // stand a few units away, in view, and look at it: it must look exactly like corn
 await dev(page, { area: 'farm_1', pos: [target.pos[0] + 2.5, target.pos[1] + 2.5], move: null, auto: false }); await sleep(1200);
 await shot('50-source-plant-looks-ordinary');
-check(results, true, 'screenshot: the source plant is drawn exactly like its neighbours (no tint, no star)');
+console.log('  (that it is drawn as its neighbours are is checked on the draw lists: tests/unit/test_tool_look.gd, _golden_is_plain)');
 // ---- real play: walk to it; record >= 10 consecutive rendered frames while the game harvests it and drops the golden ear
 await dev(page, { auto: true });
 const t0 = Date.now();
@@ -110,7 +110,7 @@ check(results, s.debug.counts.picked_in_area >= 100 && s.debug.golden.earned ===
 check(results, s.debug.golden.recent_sources.every((x) => x.startsWith('plant:') || x.startsWith('frontier:')), 'every provenance id is a catalog id');
 // ---- reload: nothing is paid twice, nothing is rerolled
 const snapshot = { held: s.debug.golden.held, earned: s.debug.golden.earned, src: s.debug.golden.sources, talents: s.debug.golden.talents };
-await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await sleep(1700);
+await background(page, results);
 await page.goto(BASE + '?qa=fixture&debug=telemetry');
 await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 }); await sleep(1300);
 s = await snap(page);

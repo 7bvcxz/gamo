@@ -24,11 +24,17 @@ const BANK := {
 	"drop": ["drop_1", "drop_2"], "pickup": ["pickup_1", "pickup_2", "pickup_3"], "sale": ["sale_1", "sale_2"],
 	"key": ["key"], "upgrade": ["upgrade"], "gate": ["gate"], "pop": ["pop_1", "pop_2"],
 	"ui_tap": ["ui_tap"], "ui_open": ["ui_open"], "ui_close": ["ui_close"], "leaf": ["leaf_1", "leaf_2"],
+	"tool_pitchfork": ["tool_pitchfork"], "tool_knife": ["tool_knife"], "tool_boomerang": ["tool_boomerang"], "tool_grenade": ["tool_grenade"],
+	"tool_cannon": ["tool_cannon"], "tool_laser": ["tool_laser"], "tool_airstrike": ["tool_airstrike"], "tool_giant_bomb": ["tool_giant_bomb"],
+	"rake": ["rake"], "vacuum": ["vacuum"], "golden_found": ["golden_found"], "golden_pickup": ["golden_pickup"],
 }
 const BUS_OF := {
 	"hit": "Character", "swing": "Character", "step": "Character",
 	"drop": "SFX", "pickup": "SFX", "sale": "SFX", "key": "SFX", "pop": "Machine", "gate": "Machine",
 	"upgrade": "UI", "ui_tap": "UI", "ui_open": "UI", "ui_close": "UI", "leaf": "Ambient",
+	"tool_pitchfork": "Character", "tool_knife": "Character", "tool_boomerang": "Character", "tool_grenade": "Character", "tool_cannon": "Character",
+	"tool_laser": "Character", "tool_airstrike": "Character", "tool_giant_bomb": "Character", "rake": "Character", "vacuum": "Character",
+	"golden_found": "SFX", "golden_pickup": "SFX",
 }
 ## cooldown (s) between two plays, polyphony cap, priority (higher wins a full pool),
 ## pitch jitter (+-), level in dB before the bus
@@ -47,6 +53,19 @@ const RULES := {
 	"ui_open": {"cd": 0.1, "max": 1, "pri": 100, "pitch": 0.0, "db": -8.0},
 	"ui_close": {"cd": 0.1, "max": 1, "pri": 100, "pitch": 0.0, "db": -8.0},
 	"leaf": {"cd": 3.0, "max": 1, "pri": 5, "pitch": 0.1, "db": -14.0},
+	# a tool may swing five times a second: the heavy ones overlap themselves once at most, and never crowd out a sale or a golden ear
+	"tool_pitchfork": {"cd": 0.08, "max": 2, "pri": 32, "pitch": 0.05, "db": -8.0},
+	"tool_knife": {"cd": 0.08, "max": 2, "pri": 32, "pitch": 0.05, "db": -9.0},
+	"tool_boomerang": {"cd": 0.10, "max": 2, "pri": 32, "pitch": 0.05, "db": -9.0},
+	"tool_grenade": {"cd": 0.12, "max": 2, "pri": 34, "pitch": 0.05, "db": -8.0},
+	"tool_cannon": {"cd": 0.14, "max": 2, "pri": 34, "pitch": 0.04, "db": -7.0},
+	"tool_laser": {"cd": 0.12, "max": 2, "pri": 34, "pitch": 0.03, "db": -11.0},
+	"tool_airstrike": {"cd": 0.20, "max": 2, "pri": 34, "pitch": 0.03, "db": -8.0},
+	"tool_giant_bomb": {"cd": 0.25, "max": 2, "pri": 36, "pitch": 0.03, "db": -6.0},
+	"rake": {"cd": 0.18, "max": 1, "pri": 28, "pitch": 0.06, "db": -11.0},
+	"vacuum": {"cd": 0.24, "max": 1, "pri": 28, "pitch": 0.03, "db": -12.0},
+	"golden_found": {"cd": 0.5, "max": 1, "pri": 95, "pitch": 0.0, "db": -4.0},
+	"golden_pickup": {"cd": 0.2, "max": 1, "pri": 90, "pitch": 0.0, "db": -5.0},
 }
 ## Sounds that happen somewhere are full volume inside NEAR world units of the
 ## listener, silent at FAR, and not started at all beyond it.

@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import { chromium, snap, sleep, canvasBox } from './play.mjs';
-import { check, open, dev, BASE } from './lib.mjs';
+import { check, open, dev, background, BASE } from './lib.mjs';
 import { installCapture, record, consecutive, savePngs } from './visual_lib.mjs';
 
 const out = process.argv[2] || '';
@@ -15,7 +15,7 @@ const browser = await chromium.launch();
 console.log('environment:', os.cpus()[0].model.trim(), `x${os.cpus().length}`, '| load', os.loadavg().map((v) => v.toFixed(1)).join(' '), '| headless Chromium, software GL (NOT a phone)');
 console.log('--- FIXTURE: money granted and the player placed in the first farm; purchases, equip taps and all harvesting/collecting are real ---');
 const order = ['pitchfork', 'rake', 'knife', 'boomerang', 'vacuum', 'grenade', 'cannon', 'laser', 'airstrike', 'giant_bomb'];
-const price = { pitchfork: 15000, rake: 20000, knife: 60000, boomerang: 100000, vacuum: 250000, grenade: 600000, cannon: 1500000, laser: 2500000, airstrike: 5000000, giant_bomb: 12000000 };
+const price = { pitchfork: 10000, rake: 15000, knife: 45000, boomerang: 80000, vacuum: 150000, grenade: 300000, cannon: 600000, laser: 1000000, airstrike: 1700000, giant_bomb: 3000000 };
 const slotOf = { pitchfork: 'harvest', rake: 'pickup', knife: 'harvest', boomerang: 'harvest', vacuum: 'pickup', grenade: 'harvest', cannon: 'harvest', laser: 'harvest', airstrike: 'harvest', giant_bomb: 'harvest' };
 const { ctx, page, errors } = await open(browser, { w: 1280, h: 720, touch: false, dpr: 1, auto: true });
 const shot = async (name) => { if (out) await page.screenshot({ path: `${out}/${name}.jpg`, type: 'jpeg', quality: 86 }); };
@@ -81,7 +81,7 @@ check(results, fin.debug.equipment.owned.length === 10, 'all ten tools are owned
 // harvest-only tools never picked up: every pickup event while a harvest tool was the only tool came from the hand (checked per tool above)
 // reload keeps ownership and equipment
 const keep = JSON.stringify(fin.debug.equipment);
-await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await sleep(1700);
+await background(page, results);
 await page.goto(BASE + '?qa=fixture&debug=telemetry');
 await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 }); await sleep(1500);
 fin = await snap(page);

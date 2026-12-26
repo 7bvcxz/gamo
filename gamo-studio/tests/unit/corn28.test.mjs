@@ -99,7 +99,7 @@ test('T-EFS-PHYSRATE-PLANTS (part-1 review F1): every physics-step dependency pl
     'L1 await get_tree().physics_frame in the tick': (d) => edit(MAIN(d), '\tsim.step()\n', '\tsim.step()\n\tawait get_tree().physics_frame\n'),
     'L2 a scene Timer processed in the physics step': (d) => fs.appendFileSync(path.join(d, 'scenes', 'Main.tscn'), '\n[node name="RuleTimer" type="Timer" parent="."]\nprocess_callback = 0\nwait_time = 0.05\nautostart = true\n'),
     'L3 a tween processed in the physics step': (d) => fs.appendFileSync(MAIN(d), '\nfunc _planted_tween() -> void:\n\tvar t := create_tween()\n\tt.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)\n\tt.tween_callback(sim.step)\n'),
-    'L4 a handler on the physics_frame signal': (d) => edit(MAIN(d), '\t_load_game()\n\n\nfunc _process', '\t_load_game()\n\tget_tree().physics_frame.connect(_on_pf)\n\n\nfunc _on_pf() -> void:\n\tsim.step()\n\n\nfunc _process'),
+    'L4 a handler on the physics_frame signal': (d) => edit(MAIN(d), '\n\n\nfunc _process', '\n\tget_tree().physics_frame.connect(_on_pf)\n\n\nfunc _on_pf() -> void:\n\tsim.step()\n\n\nfunc _process'),
     'L5 the game switches its own seam on (set_physics_process(true) in _process)': (d) => edit(MAIN(d), '\tframes += 1\n', '\tframes += 1\n\tif frames == 10:\n\t\tset_physics_process(true)\n'),
     'L5b the game calls its own seam switch': (d) => edit(MAIN(d), '\tframes += 1\n', '\tframes += 1\n\tif frames == 10:\n\t\tstudio_seam(true, Callable())\n'),
     'L6 the switch-off made conditional in _ready': (d) => edit(MAIN(d), '\tset_physics_process(false)           # the clock seam', '\tif OS.has_feature("editor"):\n\t\tset_physics_process(false)           # the clock seam'),
@@ -109,7 +109,7 @@ test('T-EFS-PHYSRATE-PLANTS (part-1 review F1): every physics-step dependency pl
     'L9 an AnimationPlayer processed in the physics step': (d) => fs.appendFileSync(path.join(d, 'scenes', 'Main.tscn'), '\n[node name="RuleAnim" type="AnimationPlayer" parent="."]\ncallback_mode_process = 0\n'),
     'L10 a CharacterBody2D (control: refused before F1 too)': (d) => fs.appendFileSync(MAIN(d), '\nfunc _planted() -> void:\n\tvar b := CharacterBody2D.new()\n\tb.free()\n'),
     // part-2 review P4 (its probes/lint_mutations.mjs plants, verbatim)
-    'R1 set_physics_process_internal(true) and a NOTIFICATION_INTERNAL_PHYSICS_PROCESS tick in a new Main._notification': (d) => edit(MAIN(d), '\t_load_game()\n\n\nfunc _process', '\t_load_game()\n\tset_physics_process_internal(true)\n\n\nfunc _notification(what: int) -> void:\n\tif what == NOTIFICATION_INTERNAL_PHYSICS_PROCESS:\n\t\tsim.step()\n\n\nfunc _process'),
+    'R1 set_physics_process_internal(true) and a NOTIFICATION_INTERNAL_PHYSICS_PROCESS tick in a new Main._notification': (d) => edit(MAIN(d), '\n\n\nfunc _process', '\n\tset_physics_process_internal(true)\n\n\nfunc _notification(what: int) -> void:\n\tif what == NOTIFICATION_INTERNAL_PHYSICS_PROCESS:\n\t\tsim.step()\n\n\nfunc _process'),
     'R2 the seam switch called by name (call("studio_seam", true, Callable()))': (d) => edit(MAIN(d), '\tframes += 1\n', '\tframes += 1\n\tif frames == 10:\n\t\tcall("studio_seam", true, Callable())\n'),
     'R2b the seam switch deferred by name (&"studio_seam")': (d) => edit(MAIN(d), '\tframes += 1\n', '\tframes += 1\n\tif frames == 10:\n\t\tcall_deferred(&"studio_seam", true, Callable())\n'),
     'R4 a NavigationAgent2D in the main scene (its avoidance runs on the physics step)': (d) => fs.appendFileSync(path.join(d, 'scenes', 'Main.tscn'), '\n[node name="Nav" type="NavigationAgent2D" parent="."]\navoidance_enabled = true\n'),
@@ -226,7 +226,7 @@ test('T-CORN-MANIFEST-28: the manifest contract takes file:Class.function and th
   // the adapter says what its manifest says (part-1 review F7: the runtime reported exact)
   const ad = fs.readFileSync(path.join(STUDIO_ROOT, 'adapters', 'quadrillion-corn', 'adapter.gd'), 'utf8');
   assert.match(ad, /"presentation_binding": "tolerance"/);
-  assert.ok(m.clock_domains.some((d) => d.where === 'scripts/WorldView.gd:BandNode._draw'));
+  assert.ok(m.clock_domains.some((d) => d.where === 'scripts/WorldView.gd:frame_no'));
   const where = new Set(); for (const d of m.clock_domains) { assert.ok(!where.has(d.where), `one domain per site: ${d.where}`); where.add(d.where); }
   const bad = (mut) => { const dir = tmp('gs-corn28m-'); fs.mkdirSync(path.join(dir, 'quadrillion-corn'), { recursive: true }); const x = structuredClone(m); mut(x); fs.writeFileSync(path.join(dir, 'quadrillion-corn', 'studio.json'), JSON.stringify(x)); return loadManifests(dir, ps.filter((p) => p.id === 'quadrillion-corn'))['quadrillion-corn'].error; };
   assert.match(bad((x) => { x.clock_seam.where = 'scripts/Main.gd:_process'; }) ?? '', /clock_seam/);

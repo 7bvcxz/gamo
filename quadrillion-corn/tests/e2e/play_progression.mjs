@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import { chromium, snap, fresh, sleep, walkTo } from './play.mjs';
-import { check, open, dev, BASE } from './lib.mjs';
+import { check, open, dev, background, BASE } from './lib.mjs';
 
 const out = process.argv[2] || '';
 if (out) fs.mkdirSync(out, { recursive: true });
@@ -65,7 +65,7 @@ check(results, s.debug.areas.pads.every((p) => p.open === true), 'both pads are 
 check(results, s.debug.economy.ledger_bad.length === 0, 'ledger invariants hold');
 
 // ---- a reload while cleared: nothing is granted twice
-await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await sleep(1700);
+await background(page, results);
 await page.goto(BASE + '?qa=fixture&debug=telemetry');
 await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 }); await sleep(1300);
 s = await snap(page);
@@ -85,7 +85,7 @@ await shot('43-arrived-in-farm-3');
 await sleep(2500); s = await snap(page);
 check(results, s.area === 'farm_3', 'arrival does not bounce back through the pad');
 // ---- save/reload between areas
-await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await sleep(1700);
+await background(page, results);
 await page.goto(BASE + '?qa=fixture&debug=telemetry');
 await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 }); await sleep(1300);
 s = await snap(page);

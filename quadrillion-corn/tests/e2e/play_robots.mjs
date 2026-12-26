@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import { chromium, snap, fresh, sleep, walkTo, canvasBox } from './play.mjs';
-import { check, open, dev, BASE } from './lib.mjs';
+import { check, open, dev, background, BASE } from './lib.mjs';
 
 const out = process.argv[2] || '';
 if (out) fs.mkdirSync(out, { recursive: true });
@@ -131,7 +131,7 @@ await dev(page, { area: 'farm_1', move: null }); await sleep(800);
 const pre = await snap(page);
 const preBots = pre.debug.robots.bots.map((b) => `${b.id}:${b.role}`).join(',');
 const preSt = pre.debug.robots.stats.farm_1;
-await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await sleep(1700);
+await background(page, results);
 await page.goto(BASE + '?qa=fixture&debug=telemetry');
 await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 }); await sleep(1500);
 s = await snap(page);

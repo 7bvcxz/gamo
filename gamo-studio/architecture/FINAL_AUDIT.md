@@ -140,7 +140,7 @@ In order. "Blocks" means that #228 cannot be closed with it.
 3. **The owner's to decide**: publishing Motorio 1.0.47 (Corn's public build was allowed on 2026-12-25, for #188, #192 and #193); Motorio's debug keys on the public page (decision 33); `?dev=1` of Windup, Popcorn & Glory and the Fun Lab; who
    approves a game's change that Studio needs (DECISIONS.md, C-15).
 4. **Not done**: a real phone, another browser than Chromium, an Android export, a person's play. An hour of the six games of Step 30.
-5. **Defects of the games, told and not mended**: Corn's second ear of a golden plant (PILOT_CORN §10); Motorio's walking hint shows arrow keys to a thumb; the cost of Popcorn's and
+5. **Defects of the games, told and not mended**: Motorio's walking hint shows arrow keys to a thumb; the cost of Popcorn's and
    Momonium's frames, which bounds their speed.
 6. **Small**: `run.clean` does not reach `qa-builds/` and `removed-games/`, which only grow (L8); no drag and drop in the editor's World view.
 

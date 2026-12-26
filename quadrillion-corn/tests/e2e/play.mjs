@@ -3,14 +3,14 @@
 // state: no teleport, no granted corn, no injected events, no hidden speed-up. The fixture bridge
 // (?qa=fixture) is NOT opened by launchReal; suites that need it use lib.mjs `open` and say so.
 //   BASE=http://localhost:8861/quadrillion-corn/  node tests/e2e/step07star.mjs [evidenceDir]
-import { chromium, BASE, sleep } from './lib.mjs';
+import { chromium, BASE, sleep, watchCopies } from './lib.mjs';
 export { chromium, sleep, BASE };
 
 export async function launchReal(browser, { w = 1280, h = 720, touch = false, dpr = 1, query = 'debug=telemetry', video = '' } = {}) {
   const opts = { viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: touch, isMobile: touch };
   if (video) opts.recordVideo = { dir: video, size: { width: Math.min(w, 960), height: Math.round(Math.min(w, 960) * h / w) } };
   const ctx = await browser.newContext(opts);          // a new context = empty storage = a fresh save
-  const page = await ctx.newPage();
+  const page = await ctx.newPage(); await watchCopies(page);
   const errors = [];
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
@@ -118,7 +118,7 @@ export function pct(a, q) { const s = [...a].sort((x, y) => x - y); return s.len
 // what was actually drawn (foot on screen + the camera offset), not from the simulation.
 export function motion(tr, viewW, viewH, speedPxS) {
   const I = tr.idx; const rows = tr.rows;
-  const out = { frames: 0, ratios: [], dts: [], stalled: 0, maxStepPx: 0, camSteps: [], footSteps: [] };
+  const out = { frames: 0, ratios: [], dts: [], stalled: 0, maxStepPx: 0, camSteps: [], lurches: [], footSteps: [] };
   let prev = null;
   for (const r of rows) {
     const origin = [Math.round(viewW / 2 - r[I.cam_x]), Math.round(viewH / 2 - r[I.cam_y])];
@@ -130,7 +130,10 @@ export function motion(tr, viewW, viewH, speedPxS) {
       out.frames++; out.ratios.push(step / expected); out.dts.push(r[I.dt_ms]);
       out.maxStepPx = Math.max(out.maxStepPx, step);
       if (step < 0.2 * expected) out.stalled++;
-      out.camSteps.push(Math.hypot(r[I.cam_x] - prev.cam[0], r[I.cam_y] - prev.cam[1]));
+      const c = [r[I.cam_x] - prev.cam[0], r[I.cam_y] - prev.cam[1]]; const cam = Math.hypot(...c); out.camSteps.push(cam);
+      // a lurch: 14 px in a frame, and more than she walked in it (its easing gives up to a quarter more after a long frame), or the other way than she
+      // walked. A frame of 110 ms (a busy machine) at Move Speed 3.2 is 15 px of plain walking
+      if (cam >= 14 && (cam > 1.35 * step || c[0] * (v[0] - prev.v[0]) + c[1] * (v[1] - prev.v[1]) < 0)) out.lurches.push(+cam.toFixed(1));
       out.footSteps.push(Math.hypot(r[I.foot_sx] - prev.foot[0], r[I.foot_sy] - prev.foot[1]));
     }
     prev = { v, moving, cam: [r[I.cam_x], r[I.cam_y]], foot: [r[I.foot_sx], r[I.foot_sy]] };

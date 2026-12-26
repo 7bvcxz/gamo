@@ -1,0 +1,1205 @@
+{
+ "_doc": "Written by tools/art/pack3_spec.py; do not edit.",
+ "sources": {
+  "v02/A": "new_pack_v02/QC_AssetPack_v02_A.png",
+  "v03/03_handheld_tools": "gridpack_v03/03_handheld_tools.png",
+  "v03/04_large_tools": "gridpack_v03/04_large_tools.png",
+  "v03/09_fence_and_small_props": "gridpack_v03/09_fence_and_small_props.png",
+  "v03/08_buildings": "gridpack_v03/08_buildings.png",
+  "v03/01_character_group_3": "gridpack_v03/01_character_group_3.png",
+  "v03/06_corn_items": "gridpack_v03/06_corn_items.png",
+  "v03/15_factory_products": "gridpack_v03/15_factory_products.png",
+  "v03/13_logistics": "gridpack_v03/13_logistics.png",
+  "v03/10_trees": "gridpack_v03/10_trees.png"
+ },
+ "sprites": [
+  {
+   "name": "tool/pitchfork",
+   "src": "v03/03_handheld_tools",
+   "size": 0.42,
+   "at": [
+    345,
+    182
+   ],
+   "cell": "pitchfork",
+   "to": [
+    428,
+    82
+   ]
+  },
+  {
+   "name": "tool/knife",
+   "src": "v03/03_handheld_tools",
+   "size": 0.4,
+   "at": [
+    855,
+    200
+   ],
+   "cell": "knife",
+   "to": [
+    958,
+    92
+   ]
+  },
+  {
+   "name": "tool/boomerang",
+   "src": "v03/03_handheld_tools",
+   "size": 0.32,
+   "at": [
+    152,
+    402
+   ],
+   "cell": "boomerang",
+   "to": [
+    152,
+    352
+   ],
+   "cut": [
+    [
+     [
+      0,
+      340
+     ],
+     [
+      120,
+      340
+     ],
+     [
+      122,
+      349
+     ],
+     [
+      108,
+      362
+     ],
+     [
+      84,
+      380
+     ],
+     [
+      64,
+      396
+     ],
+     [
+      48,
+      412
+     ],
+     [
+      37,
+      432
+     ],
+     [
+      0,
+      432
+     ]
+    ]
+   ],
+   "why": "the painted star trail is cut: it points one way while the boomerang spins"
+  },
+  {
+   "name": "tool/grenade",
+   "src": "v03/03_handheld_tools",
+   "size": 0.4,
+   "at": [
+    655,
+    436
+   ],
+   "cell": "grenade_launcher",
+   "to": [
+    572,
+    398
+   ]
+  },
+  {
+   "name": "tool/rake",
+   "src": "v03/03_handheld_tools",
+   "size": 0.5,
+   "at": [
+    622,
+    204
+   ],
+   "cell": "rake",
+   "to": [
+    626,
+    222
+   ],
+   "tail": [
+    676,
+    52
+   ]
+  },
+  {
+   "name": "tool/vacuum",
+   "src": "v03/03_handheld_tools",
+   "size": 0.42,
+   "at": [
+    330,
+    462
+   ],
+   "cell": "vacuum_cleaner",
+   "to": [
+    322,
+    488
+   ],
+   "tail": [
+    362,
+    384
+   ],
+   "keep": [
+    [
+     [
+      345,
+      380
+     ],
+     [
+      349,
+      378
+     ],
+     [
+      371,
+      384
+     ],
+     [
+      368,
+      402
+     ],
+     [
+      363,
+      420
+     ],
+     [
+      360,
+      436
+     ],
+     [
+      359,
+      444
+     ],
+     [
+      373,
+      456
+     ],
+     [
+      373,
+      474
+     ],
+     [
+      356,
+      490
+     ],
+     [
+      290,
+      474
+     ],
+     [
+      290,
+      464
+     ],
+     [
+      302,
+      444
+     ],
+     [
+      321,
+      437
+     ],
+     [
+      328,
+      430
+     ],
+     [
+      331,
+      417
+     ],
+     [
+      339,
+      417
+     ],
+     [
+      346,
+      392
+     ]
+    ]
+   ],
+   "why": "only the nozzle and its pipe: the canister is painted full of corn, which would be a false count"
+  },
+  {
+   "name": "tool/cannon",
+   "src": "v03/04_large_tools",
+   "size": 0.5,
+   "at": [
+    214,
+    466
+   ],
+   "cell": "cannon",
+   "to": [
+    150,
+    344
+   ],
+   "cut": [
+    [
+     [
+      322,
+      400
+     ],
+     [
+      315,
+      406
+     ],
+     [
+      304,
+      414
+     ],
+     [
+      295,
+      412
+     ],
+     [
+      298,
+      418
+     ],
+     [
+      311,
+      426
+     ],
+     [
+      300,
+      432
+     ],
+     [
+      298,
+      480
+     ],
+     [
+      400,
+      480
+     ],
+     [
+      400,
+      383
+     ],
+     [
+      331,
+      385
+     ],
+     [
+      327,
+      393
+     ]
+    ]
+   ],
+   "why": "the tray of cannonballs is cut: a painted stock of ammunition the game does not count"
+  },
+  {
+   "name": "tool/laser",
+   "src": "v03/04_large_tools",
+   "size": 0.48,
+   "at": [
+    790,
+    466
+   ],
+   "cell": "laser_cannon",
+   "to": [
+    668,
+    352
+   ]
+  },
+  {
+   "name": "fx/plane",
+   "src": "v03/04_large_tools",
+   "size": 0.55,
+   "at": [
+    245,
+    870
+   ],
+   "cell": "airstrike",
+   "to": [
+    200,
+    895
+   ],
+   "cut": [
+    [
+     [
+      260,
+      911
+     ],
+     [
+      277,
+      914
+     ],
+     [
+      310,
+      922
+     ],
+     [
+      310,
+      990
+     ],
+     [
+      245,
+      990
+     ],
+     [
+      246,
+      935
+     ],
+     [
+      250,
+      933
+     ],
+     [
+      259,
+      927
+     ],
+     [
+      261,
+      920
+     ]
+    ]
+   ],
+   "why": "the painted exhaust is cut: it trails downwards while the plane flies level"
+  },
+  {
+   "name": "fx/bomb",
+   "src": "v03/04_large_tools",
+   "size": 0.44,
+   "at": [
+    757,
+    966
+   ],
+   "cell": "giant_bomb",
+   "to": [
+    852,
+    748
+   ],
+   "cut": [
+    [
+     [
+      645,
+      910
+     ],
+     [
+      669,
+      910
+     ],
+     [
+      675,
+      923
+     ],
+     [
+      683,
+      940
+     ],
+     [
+      698,
+      952
+     ],
+     [
+      722,
+      963
+     ],
+     [
+      755,
+      972
+     ],
+     [
+      778,
+      972
+     ],
+     [
+      805,
+      967
+     ],
+     [
+      825,
+      958
+     ],
+     [
+      842,
+      943
+     ],
+     [
+      853,
+      928
+     ],
+     [
+      863,
+      910
+     ],
+     [
+      890,
+      910
+     ],
+     [
+      890,
+      985
+     ],
+     [
+      645,
+      985
+     ]
+    ]
+   ],
+   "why": "the leaves lying round its foot are cut: the bomb is carried and falls from the sky"
+  },
+  {
+   "name": "fence/post",
+   "src": "v03/09_fence_and_small_props",
+   "size": 0.8,
+   "at": [
+    127,
+    479
+   ],
+   "cell": "fence_post"
+  },
+  {
+   "name": "fence/rail",
+   "src": "v03/09_fence_and_small_props",
+   "size": 0.8,
+   "at": [
+    76,
+    217
+   ],
+   "rect": [
+    76,
+    172,
+    106,
+    46
+   ],
+   "opaque_edges": true,
+   "why": "between the posts of fence_short, sheared to the two slopes of the boundary"
+  },
+  {
+   "name": "gate/door",
+   "src": "v03/08_buildings",
+   "size": 1.0,
+   "at": [
+    724,
+    972
+   ],
+   "rect": [
+    724,
+    883,
+    88,
+    89
+   ],
+   "opaque_edges": true,
+   "why": "only the door of gate_locked: its roof cannot be sheared"
+  },
+  {
+   "name": "gate/leaf",
+   "src": "v03/08_buildings",
+   "size": 1.0,
+   "at": [
+    208,
+    1482
+   ],
+   "to": [
+    231,
+    1468
+   ],
+   "rect": [
+    207,
+    1405,
+    27,
+    80
+   ],
+   "why": "one open leaf of gate_open"
+  },
+  {
+   "name": "item/key",
+   "src": "v03/09_fence_and_small_props",
+   "size": 0.72,
+   "at": [
+    641,
+    456
+   ],
+   "cell": "key",
+   "to": [
+    620,
+    482
+   ]
+  },
+  {
+   "name": "char/back_idle_0",
+   "src": "v03/01_character_group_3",
+   "size": 0.6,
+   "at": [
+    119,
+    231
+   ],
+   "cell": "pose_group3_row1_1",
+   "pin": "corn",
+   "mag": 1.6667
+  },
+  {
+   "name": "char/back_idle_1",
+   "src": "v03/01_character_group_3",
+   "size": 0.6,
+   "at": [
+    631,
+    231
+   ],
+   "cell": "pose_group3_row1_3",
+   "pin": "corn",
+   "mag": 1.6667
+  },
+  {
+   "name": "char/back_walk_0",
+   "src": "v03/01_character_group_3",
+   "size": 0.6,
+   "at": [
+    119,
+    487
+   ],
+   "cell": "pose_group3_row2_1",
+   "pin": "corn",
+   "mag": 1.6667
+  },
+  {
+   "name": "char/back_walk_1",
+   "src": "v03/01_character_group_3",
+   "size": 0.6,
+   "at": [
+    375,
+    487
+   ],
+   "cell": "pose_group3_row2_2",
+   "pin": "corn",
+   "mag": 1.6667
+  },
+  {
+   "name": "char/back_walk_2",
+   "src": "v03/01_character_group_3",
+   "size": 0.6,
+   "at": [
+    631,
+    487
+   ],
+   "cell": "pose_group3_row2_3",
+   "pin": "corn",
+   "mag": 1.6667
+  },
+  {
+   "name": "char/back_walk_3",
+   "src": "v03/01_character_group_3",
+   "size": 0.6,
+   "at": [
+    887,
+    743
+   ],
+   "cell": "pose_group3_row3_4",
+   "pin": "corn",
+   "mag": 1.6667
+  },
+  {
+   "name": "corn/golden",
+   "src": "v03/06_corn_items",
+   "size": 0.8,
+   "at": [
+    192,
+    106
+   ],
+   "cell": "golden_ear_revealed",
+   "why": "drawn only after the cut: nothing marks a golden plant before it (#189, #192)"
+  },
+  {
+   "name": "corn/pile_small",
+   "src": "v03/06_corn_items",
+   "size": 0.62,
+   "at": [
+    448,
+    236
+   ],
+   "cell": "small_pile"
+  },
+  {
+   "name": "corn/pile_large",
+   "src": "v03/06_corn_items",
+   "size": 0.62,
+   "at": [
+    64,
+    364
+   ],
+   "cell": "large_pile"
+  },
+  {
+   "name": "item/popcorn",
+   "src": "v03/15_factory_products",
+   "size": 0.62,
+   "at": [
+    446,
+    102
+   ],
+   "cell": "plain_tub"
+  },
+  {
+   "name": "item/seasoned",
+   "src": "v03/15_factory_products",
+   "size": 0.62,
+   "at": [
+    318,
+    230
+   ],
+   "cell": "spicy_tub"
+  },
+  {
+   "name": "depot/crate_empty",
+   "src": "v02/A",
+   "size": 0.72,
+   "at": [
+    560,
+    929
+   ],
+   "rect": [
+    529,
+    866,
+    61,
+    66
+   ]
+  },
+  {
+   "name": "depot/crate_part",
+   "src": "v02/A",
+   "size": 0.72,
+   "at": [
+    619,
+    929
+   ],
+   "rect": [
+    590,
+    866,
+    59,
+    66
+   ]
+  },
+  {
+   "name": "depot/crate_full",
+   "src": "v02/A",
+   "size": 0.72,
+   "at": [
+    678,
+    929
+   ],
+   "rect": [
+    649,
+    866,
+    60,
+    66
+   ]
+  },
+  {
+   "name": "depot/pallet",
+   "src": "v03/13_logistics",
+   "size": 0.62,
+   "at": [
+    128,
+    486
+   ],
+   "cell": "pallet_single"
+  },
+  {
+   "name": "machine/popcorn",
+   "src": "v02/A",
+   "size": 1.25,
+   "at": [
+    1098,
+    685
+   ],
+   "rect": [
+    1044,
+    540,
+    110,
+    150
+   ]
+  },
+  {
+   "name": "machine/popcorn_on",
+   "src": "v02/A",
+   "size": 1.25,
+   "at": [
+    1221,
+    685
+   ],
+   "rect": [
+    1167,
+    560,
+    110,
+    130
+   ],
+   "paint": [
+    [
+     [
+      165,
+      155,
+      148
+     ],
+     [
+      [
+       1203.5,
+       570.5
+      ],
+      [
+       1223.8,
+       564
+      ],
+      [
+       1242.5,
+       570.5
+      ],
+      [
+       1240,
+       572
+      ],
+      [
+       1223.8,
+       567
+      ],
+      [
+       1206,
+       572
+      ]
+     ]
+    ],
+    [
+     [
+      72,
+      62,
+      57
+     ],
+     [
+      [
+       1206,
+       571.5
+      ],
+      [
+       1223.8,
+       566.5
+      ],
+      [
+       1240,
+       571.5
+      ],
+      [
+       1222.5,
+       576.5
+      ]
+     ]
+    ]
+   ],
+   "why": "the painted steam is cut (the engine draws steam only while it pops) and the rim it hid is painted in"
+  },
+  {
+   "name": "machine/seasoner",
+   "src": "v02/A",
+   "size": 1.25,
+   "at": [
+    1342,
+    680
+   ],
+   "rect": [
+    1286,
+    556,
+    111,
+    128
+   ]
+  },
+  {
+   "name": "machine/seasoner_on",
+   "src": "v02/A",
+   "size": 1.25,
+   "at": [
+    1465,
+    680
+   ],
+   "rect": [
+    1407,
+    549,
+    116,
+    135
+   ]
+  },
+  {
+   "name": "robot/harvester",
+   "src": "v02/A",
+   "size": 0.8,
+   "at": [
+    599,
+    660
+   ],
+   "rect": [
+    530,
+    542,
+    138,
+    124
+   ]
+  },
+  {
+   "name": "robot/harvester_load",
+   "src": "v02/A",
+   "size": 0.8,
+   "at": [
+    600,
+    794
+   ],
+   "rect": [
+    530,
+    675,
+    140,
+    125
+   ]
+  },
+  {
+   "name": "robot/collector",
+   "src": "v02/A",
+   "size": 0.8,
+   "at": [
+    756,
+    660
+   ],
+   "rect": [
+    684,
+    542,
+    145,
+    124
+   ]
+  },
+  {
+   "name": "robot/collector_load",
+   "src": "v02/A",
+   "size": 0.8,
+   "at": [
+    758,
+    792
+   ],
+   "rect": [
+    684,
+    674,
+    148,
+    124
+   ]
+  },
+  {
+   "name": "robot/hauler",
+   "src": "v02/A",
+   "size": 0.8,
+   "at": [
+    923,
+    665
+   ],
+   "rect": [
+    848,
+    543,
+    150,
+    128
+   ]
+  },
+  {
+   "name": "robot/hauler_load",
+   "src": "v02/A",
+   "size": 0.8,
+   "at": [
+    924,
+    798
+   ],
+   "rect": [
+    849,
+    677,
+    151,
+    127
+   ]
+  },
+  {
+   "name": "deco/rock_a",
+   "src": "v03/09_fence_and_small_props",
+   "size": 0.8,
+   "at": [
+    896,
+    484
+   ],
+   "cell": "rock_large"
+  },
+  {
+   "name": "deco/rock_b",
+   "src": "v03/09_fence_and_small_props",
+   "size": 0.8,
+   "at": [
+    128,
+    740
+   ],
+   "cell": "rock_medium"
+  },
+  {
+   "name": "deco/bush_green",
+   "src": "v03/09_fence_and_small_props",
+   "size": 0.8,
+   "at": [
+    896,
+    740
+   ],
+   "cell": "bush_green"
+  },
+  {
+   "name": "deco/bush_yellow",
+   "src": "v03/09_fence_and_small_props",
+   "size": 0.8,
+   "at": [
+    128,
+    996
+   ],
+   "cell": "bush_yellow"
+  },
+  {
+   "name": "deco/bush_orange",
+   "src": "v03/09_fence_and_small_props",
+   "size": 0.8,
+   "at": [
+    382,
+    996
+   ],
+   "cell": "bush_orange"
+  },
+  {
+   "name": "deco/bush_berries",
+   "src": "v03/09_fence_and_small_props",
+   "size": 0.8,
+   "at": [
+    641,
+    996
+   ],
+   "cell": "bush_berries"
+  },
+  {
+   "name": "deco/flowers_white",
+   "src": "v03/09_fence_and_small_props",
+   "size": 0.7,
+   "at": [
+    895,
+    997
+   ],
+   "cell": "flowers_white"
+  },
+  {
+   "name": "deco/flowers_yellow",
+   "src": "v03/09_fence_and_small_props",
+   "size": 0.7,
+   "at": [
+    127,
+    1254
+   ],
+   "cell": "flowers_yellow"
+  },
+  {
+   "name": "deco/flowers_pink",
+   "src": "v03/09_fence_and_small_props",
+   "size": 0.7,
+   "at": [
+    383,
+    1254
+   ],
+   "cell": "flowers_pink"
+  },
+  {
+   "name": "deco/sunflowers",
+   "src": "v03/09_fence_and_small_props",
+   "size": 0.8,
+   "at": [
+    638,
+    1252
+   ],
+   "cell": "sunflowers"
+  },
+  {
+   "name": "deco/pebbles",
+   "src": "v03/09_fence_and_small_props",
+   "size": 0.7,
+   "at": [
+    640,
+    741
+   ],
+   "cell": "pebbles"
+  },
+  {
+   "name": "deco/tree_red",
+   "src": "v03/10_trees",
+   "size": 0.9,
+   "at": [
+    386,
+    226
+   ],
+   "cell": "tree_2"
+  },
+  {
+   "name": "deco/tree_yellow",
+   "src": "v03/10_trees",
+   "size": 0.9,
+   "at": [
+    384,
+    484
+   ],
+   "cell": "tree_6"
+  }
+ ],
+ "rejected": [
+  {
+   "source": "v03/01_character_group_1, _4",
+   "ids": "all",
+   "reason": "front views: the game has them in the supplied sheet, at a higher resolution"
+  },
+  {
+   "source": "v03/01_character_group_2",
+   "ids": "all",
+   "reason": "group 3 seen in a mirror; the game mirrors"
+  },
+  {
+   "source": "v03/01_character_group_3",
+   "ids": "the other six poses",
+   "reason": "a walk of four frames, as the front view has"
+  },
+  {
+   "source": "v03/02_tool_icons",
+   "ids": "hand",
+   "reason": "the hand has no card (the other ten are in assets/art/gridpack since 0.1.9)"
+  },
+  {
+   "source": "v03/03_handheld_tools",
+   "ids": "hand",
+   "reason": "a glove without an arm; the farmer's own hand is bare"
+  },
+  {
+   "source": "v03/05_crop_states_soil_reference",
+   "ids": "all",
+   "reason": "soil is painted into every crop state"
+  },
+  {
+   "source": "v03/06_corn_items",
+   "ids": "normal_ear_upright, ear_ground_a..e",
+   "reason": "the ear in the field is the supplied one (corn/drop); a second style of the same thing beside it reads as a different item"
+  },
+  {
+   "source": "v03/07_crop_containers",
+   "ids": "all",
+   "reason": "always full: the game shows counts"
+  },
+  {
+   "source": "v03/08_buildings",
+   "ids": "house, greenhouse",
+   "reason": "the farm has its supplied house; a greenhouse stands for nothing in the game"
+  },
+  {
+   "source": "v03/08_buildings",
+   "ids": "sell_bin",
+   "reason": "always full, and a blank sign; the sell crate is the supplied one"
+  },
+  {
+   "source": "v03/08_buildings",
+   "ids": "gate_locked, gate_open",
+   "reason": "roof, pillars and lanterns face the viewer and the game's edges slope 0.42 and 0.60; only door and leaf are used"
+  },
+  {
+   "source": "v03/09_fence_and_small_props",
+   "ids": "fence_long, fence_corner_a, fence_corner_b",
+   "reason": "flat, or at 30 degrees: neither slope is the game's"
+  },
+  {
+   "source": "v03/09_fence_and_small_props",
+   "ids": "lamp, rock_small",
+   "reason": "a lamp glows by day; the small rock is unreadable at game size"
+  },
+  {
+   "source": "v03/10_trees",
+   "ids": "tree_1, tree_3, tree_4, tree_5, tree_7",
+   "reason": "two are enough; each costs 20 to 40 KB of a 4 MB budget"
+  },
+  {
+   "source": "v03/11_projected_tiles_REFERENCE",
+   "ids": "all",
+   "reason": "projected for another angle; the pack itself says reference only"
+  },
+  {
+   "source": "v03/12_robots",
+   "ids": "all",
+   "reason": "the work poses have corn and soil painted in, and every robot a painted shadow under the engine's own; v02 has empty and loaded pairs without either"
+  },
+  {
+   "source": "v03/13_logistics",
+   "ids": "basket_empty, basket_full",
+   "reason": "the farmer's basket is part of the supplied farmer"
+  },
+  {
+   "source": "v03/13_logistics",
+   "ids": "crate_empty, crate_full",
+   "reason": "no half-full crate; v02 has all three"
+  },
+  {
+   "source": "v03/13_logistics",
+   "ids": "pallet_stack, handcart",
+   "reason": "stand for nothing in the game"
+  },
+  {
+   "source": "v03/14_factory_buildings",
+   "ids": "all",
+   "reason": "one picture each, with steam and popcorn painted in: idle and working cannot be told apart. v02 has a pair for both machines"
+  },
+  {
+   "source": "v03/15_factory_products",
+   "ids": "raw_bowl, plain_bowl, plain_tub_small, butter_tub, cheese_tub, herb_tub",
+   "reason": "the game has two products; one tub each"
+  },
+  {
+   "source": "v03/15_factory_products",
+   "ids": "coins",
+   "reason": "money is a number in this game"
+  },
+  {
+   "source": "v03/16_factory_props",
+   "ids": "all",
+   "reason": "stand for nothing in the game"
+  },
+  {
+   "source": "v03/17_fx_candidates",
+   "ids": "all",
+   "reason": "one frame each; the engine's rings follow the real radius of a hit, a picture cannot"
+  },
+  {
+   "source": "v02/A..F",
+   "ids": "the farmer",
+   "reason": "113 px tall, so enlarged x2.2 on a phone, and another farmer: no basket, thinner outline (evidence/step20-25/farmer-directions.png)"
+  },
+  {
+   "source": "v02/A",
+   "ids": "gate, key, fence, rock, bushes, trees, flowers",
+   "reason": "the same things are in v03 at a higher resolution"
+  },
+  {
+   "source": "v02/A, v02/C",
+   "ids": "the four ground blocks",
+   "reason": "blocks seen from the side; the ground is drawn from the top"
+  },
+  {
+   "source": "v02/B, v02/D, v02/E",
+   "ids": "the flat ground tiles",
+   "reason": "frayed edges on paper: opposite edges differ by 46 to 135 of 255 where neighbours differ by 2 to 11, so they do not tile; 84 px for four units is also a third of the present tile"
+  },
+  {
+   "source": "v02/A",
+   "ids": "sickle, cutter, combine",
+   "reason": "tools the owner replaced (#191)"
+  },
+  {
+   "source": "v02/A",
+   "ids": "corn plants, golden plant",
+   "reason": "the supplied corn stays; a sparkling plant would mark a golden one before the cut"
+  },
+  {
+   "source": "v02/A",
+   "ids": "pallet, shed, container, conveyors, trays, stall, packer, box",
+   "reason": "stand for nothing in the game"
+  },
+  {
+   "source": "v02/B..F",
+   "ids": "the rest",
+   "reason": "other renderings of sheet A's groups; robots, crates and machines are taken from one sheet so that one site has one hand"
+  }
+ ]
+}

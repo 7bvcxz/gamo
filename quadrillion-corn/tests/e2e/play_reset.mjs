@@ -304,6 +304,7 @@ async function lateRun(lang) {
   page.__mark = 'late state';
   const send = (cmd) => dev(page, { ...cmd, n: ++nDev });
   await send({ area: 'farm_1', move: null, auto: false });
+  await waitFor(async () => (await snap(page)).area === 'farm_1', 30000);      // the bridge holds one command: the next one, sent within the same frame, would take its place
   await send({ frontier: { unlock: true, finish_world: true, money: 5_000_000_000, teams: 2, fleet: 2, sold_to: 3000 }, move: null, auto: false });
   await waitFor(async () => (await snap(page)).debug.frontier.fleet === 2, 30000);
   await send({ talents: { golden: 8, learn: ['overkill', 'magnet', 'critical'] }, robots: { hire: ['harvester', 'collector'] }, tools: { own: ['pitchfork', 'rake', 'knife', 'vacuum'], equip: { harvest: 'knife', pickup: 'vacuum' } }, levels: { carry_capacity: 3, harvest_speed: 2 }, move: null, auto: false });

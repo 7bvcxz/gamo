@@ -297,6 +297,31 @@ func _run() -> void:
 	k.eq(main.hud._notice, Loc.t("notice.reset_failed"), "with the localized notice")
 	for key in ["reset.question", "reset.cancel", "reset.confirm", "settings.reset", "notice.resetting", "notice.reset_failed", "notice.other_tab"]:
 		k.ok(Loc.has_key(key, "en") and Loc.has_key(key, "ko") and Loc.KO[key] != Loc.EN[key], "%s is translated" % key)
+	# --- a damaged main file with a good previous one, through the real game: the refused file is kept, and the good one stays the previous one
+	Store.erase_all(SAVE)
+	main.sim.money = 700
+	main.save_now("test")
+	main.sim.money = 701
+	main.save_now("test")
+	_write(SAVE, "{\"schema\": 1, \"cut short")
+	var main3: Node = load("res://scenes/Main.tscn").instantiate()
+	root.add_child(main3)
+	for n in 3:
+		await process_frame
+	main3.persist = true
+	main3.save_path = SAVE
+	main3._load_game()
+	k.eq([main3.load_status, main3.sim.money], ["recovered", 700], "a damaged save: the previous one is loaded")
+	var refused: Array = []
+	for n in DirAccess.open("user://").get_files():
+		if n.begins_with(SAVE.get_file() + ".corrupt-") and not n.ends_with("-1"):
+			refused.append("user://" + n)
+	k.eq(refused.map(func(p: String) -> String: return FileAccess.get_file_as_string(p)), ["{\"schema\": 1, \"cut short"], "and the refused file is kept, as it was")
+	k.ok(main3.save_now("test") and Store.load_file(SAVE)["status"] == "ok", "the next save is whole")
+	k.eq(Store.load_file(SAVE + ".bak")["status"], "ok", "and the previous save beside it still is")
+	for p: String in refused:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+	main3.queue_free()
 	if au != null:
 		au._exit_tree()
 	main.queue_free()

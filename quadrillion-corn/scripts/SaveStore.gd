@@ -98,6 +98,18 @@ static func _err(msg: String) -> Dictionary:
 ## Parses and validates `text` and, only if all of it holds, returns {"ok": true,
 ## "sim": a staged Sim carrying the saved state}. Otherwise {"ok": false, "error"}.
 static func decode(text: String) -> Dictionary:
+	var h: Dictionary = _envelope(text)
+	if not h["ok"]:
+		return h
+	var p: Variant = _parse(h["payload"])
+	if typeof(p) != TYPE_DICTIONARY:
+		return _err("payload is not an object")
+	return _stage(p, h["schema"])
+
+
+## The file around the state: its form, a schema and a generator that this build reads, and a payload that is what was written
+## (its checksum). {"ok", "error", "schema", "payload"}. Not the state in it: that is `_stage`'s to refuse.
+static func _envelope(text: String) -> Dictionary:
 	var parsed: Variant = _parse(text)
 	if typeof(parsed) != TYPE_DICTIONARY:
 		return _err("not a JSON object")
@@ -123,10 +135,7 @@ static func decode(text: String) -> Dictionary:
 	var body: String = f["payload"]
 	if body.sha256_text() != f["sha256"]:
 		return _err("checksum mismatch: the file was changed or damaged")
-	var p: Variant = _parse(body)
-	if typeof(p) != TYPE_DICTIONARY:
-		return _err("payload is not an object")
-	return _stage(p, int(schema["v"]))
+	return {"ok": true, "error": "", "schema": int(schema["v"]), "payload": body}
 
 
 static func _int(d: Dictionary, key: String, lo: int, hi: int) -> Dictionary:
@@ -522,11 +531,14 @@ static func write_atomic(path: String, text: String) -> bool:
 		DirAccess.remove_absolute(_abs(tmp))
 		return false
 	if FileAccess.file_exists(path):
-		# Step 21: a pre-cap (schema < 10) save is kept ONCE, untouched, beside the new file before it is replaced
-		var old: Variant = JSON.parse_string(FileAccess.get_file_as_string(path))
-		if typeof(old) == TYPE_DICTIONARY and int(old.get("schema", 99)) < 10 and not FileAccess.file_exists(path + ".legacy.bak"):
-			DirAccess.copy_absolute(_abs(path), _abs(path + ".legacy.bak"))
-		DirAccess.copy_absolute(_abs(path), _abs(path + ".bak"))
+		# a file that this build refuses (cut short, changed, of a newer version) is no previous save: it does not take the place of
+		# the good one that the game was just read from. The game keeps such a file apart when it meets it (quarantine)
+		var old: Dictionary = _envelope(FileAccess.get_file_as_string(path))
+		if old["ok"]:
+			# Step 21: a pre-cap (schema < 10) save is kept ONCE, untouched, beside the new file before it is replaced
+			if int(old["schema"]) < 10 and not FileAccess.file_exists(path + ".legacy.bak"):
+				DirAccess.copy_absolute(_abs(path), _abs(path + ".legacy.bak"))
+			DirAccess.copy_absolute(_abs(path), _abs(path + ".bak"))
 	return DirAccess.rename_absolute(_abs(tmp), _abs(path)) == OK
 
 

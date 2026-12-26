@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import { chromium, launchReal, snap, fresh, sleep, MouseStick, toScreenDir, canvasBox } from './play.mjs';
-import { check, BASE } from './lib.mjs';
+import { check, background, BASE } from './lib.mjs';
 
 const out = process.argv[2] || '';
 if (out) fs.mkdirSync(out, { recursive: true });
@@ -57,7 +57,7 @@ while (!done) {
   if (t.has_key && !t.gate_open && !reloadedAtKey) {
     reloadedAtKey = true;
     await stk.release();
-    await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await sleep(1600);
+    await background(page, results);
     const pre = await snap(page);
     await page.goto(BASE + '?debug=telemetry');
     await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 }); await sleep(1200);
@@ -110,7 +110,7 @@ check(results, s.debug.counts.planted_in_area === 3000 && s.debug.counts.cut_in_
 check(results, elapsed < 540, 'the tutorial was done in under 9 minutes of real time (target about 2-3 min)', `${elapsed.toFixed(0)} s`);
 await shot(page, '05-first-farm');
 // leaving through the gate is final: a reload puts the player in the farm with no key and the tutorial finished
-await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await sleep(1600);
+await background(page, results);
 await page.goto(BASE + '?debug=telemetry');
 await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 }); await sleep(1200);
 const rl = await snap(page);

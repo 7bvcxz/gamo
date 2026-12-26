@@ -8,7 +8,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import { chromium, launchReal, snap, fresh, sleep, MouseStick, toScreenDir, canvasBox, getTrace, motion } from './play.mjs';
-import { check, BASE } from './lib.mjs';
+import { check, background, BASE } from './lib.mjs';
 
 const out = process.argv[2] || '';
 const FARM_MIN = Number(process.env.FARM_MINUTES || 8);
@@ -52,7 +52,7 @@ while (!bad) {
   if (false && inFarm && farmS >= 150 && !reloaded && d.counts.carried > 0) {
     // a real "tab to the background" save, then a new page load: money, sold, basket and the ears on the ground come back exactly
     reloaded = true; await stk.release();
-    await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await sleep(1700);
+    await background(page, results);
     const a = await snap(page);
     await page.goto(BASE + '?debug=telemetry'); await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 }); await sleep(1300);
     const b = await snap(page);
@@ -67,7 +67,7 @@ while (!bad) {
     const pc = (arr, q) => { const t = [...arr].sort((x, y) => x - y); return t.length ? t[Math.min(t.length - 1, Math.floor(t.length * q))] : 0; };
     report.speed_smoothness = { move_speed: speedBought.value, walking_frames: mv.frames, ratio_p5: +pc(mv.ratios, 0.05).toFixed(2), ratio_p95: +pc(mv.ratios, 0.95).toFixed(2), ratio_max: +Math.max(...mv.ratios, 0).toFixed(2), max_camera_step_px: +Math.max(...mv.camSteps, 0).toFixed(1) };
     check(results, mv.frames >= 15 && pc(mv.ratios, 0.05) >= 0.75 && Math.max(...mv.ratios) <= 1.35, `after the Move Speed upgrade (${speedBought.value}) walking is still smooth: per-frame distance stays at the new speed x elapsed time`, JSON.stringify(report.speed_smoothness));
-    check(results, Math.max(...mv.camSteps, 0) < 14, 'and the camera does not lurch at the new speed', `max camera step ${Math.max(...mv.camSteps, 0).toFixed(1)} px`);
+    check(results, mv.lurches.length === 0, 'and the camera does not lurch at the new speed', `max camera step ${Math.max(...mv.camSteps, 0).toFixed(1)} px`);
   }
   // ---- spending: when the wallet can pay for something, stop, open the panel with the Upgrade button, tap the cheapest
   // affordable card, look at it, close the panel. All with the mouse on the real UI.

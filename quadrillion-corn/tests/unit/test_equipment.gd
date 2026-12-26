@@ -18,7 +18,7 @@ func _field(at: Vector2 = Vector2(72.0, 24.0)) -> Sim:
 func _initialize() -> void:
 	var k := Kit.new("test_equipment")
 	# ---- the table (user-specified prices; names/mods are drafts)
-	var price := {"pitchfork": 15000, "rake": 20000, "knife": 60000, "boomerang": 100000, "vacuum": 250000, "grenade": 600000, "cannon": 1500000, "laser": 2500000, "airstrike": 5000000, "giant_bomb": 12000000}
+	var price := {"pitchfork": 10000, "rake": 15000, "knife": 45000, "boomerang": 80000, "vacuum": 150000, "grenade": 300000, "cannon": 600000, "laser": 1000000, "airstrike": 1700000, "giant_bomb": 3000000}
 	var slot := {"pitchfork": "harvest", "rake": "pickup", "knife": "harvest", "boomerang": "harvest", "vacuum": "pickup", "grenade": "harvest", "cannon": "harvest", "laser": "harvest", "airstrike": "harvest", "giant_bomb": "harvest"}
 	k.eq(Defs.TOOLS.size(), 10, "ten tools, in the owner's exact order")
 	var order: Array = []

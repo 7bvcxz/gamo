@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import { chromium, launchReal, snap, fresh, sleep, MouseStick, TouchStick, walkTo, toScreenDir, canvasBox, pct } from './play.mjs';
-import { check, open, dev, BASE } from './lib.mjs';
+import { check, open, dev, background, BASE } from './lib.mjs';
 
 const out = process.argv[2] || '';
 if (out) fs.mkdirSync(out, { recursive: true });
@@ -103,9 +103,7 @@ const of = (evs, k) => evs.filter((e) => e.k === 'event:' + k);
   await shot(page, 'tutorial-harvesting');
   // persistence: a real browser "tab went to the background" event saves; a new page load in the same browser restores
   const before = { cut: s.debug.counts.cut_in_area, picked: s.debug.counts.picked_in_area, ground: s.debug.counts.on_ground, banked: s.debug.counts.banked };
-  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-  await sleep(1500);
-  const saved = await fresh(page);
+  const saved = await background(page, results);          // the state as it was saved: the game goes on while the browser stores it
   const afterSave = { cut: saved.debug.counts.cut_in_area, picked: saved.debug.counts.picked_in_area, ground: saved.debug.counts.on_ground, banked: saved.debug.counts.banked };
   await page.goto(BASE + '?debug=telemetry');
   await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 }); await sleep(900);
@@ -174,14 +172,16 @@ const of = (evs, k) => evs.filter((e) => e.k === 'event:' + k);
   await shot(page, 'fixture-full-basket');
   // partial HP and the ears on the ground survive a save + reload
   const damaged = s.debug.harvest.damaged_plants;
-  await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await sleep(1500);
-  const sv = await fresh(page);
+  // the field stands still from here on: she goes on swinging, one plant a second, and a blow between the save and either reading is no fault of the save
+  await dev(page, { auto: false }); await sleep(1500);
+  const sv = await background(page, results);
   const keep = { dam: sv.debug.harvest.damaged_plants, ground: sv.debug.counts.on_ground, carried: sv.debug.counts.carried, cut: sv.debug.counts.cut_in_area };
+  await page.addInitScript(() => { window.__qc_dev = JSON.stringify({ auto: false }); });      // and from the first frame after it
   await page.goto(BASE + '?qa=fixture&debug=telemetry');
   await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 }); await sleep(1200);
   const r = await snap(page);
   const now = { dam: r.debug.harvest.damaged_plants, ground: r.debug.counts.on_ground, carried: r.debug.counts.carried, cut: r.debug.counts.cut_in_area };
-  check(results, r.save.load === 'ok' && JSON.stringify(now) === JSON.stringify(keep), '[fixture] after a reload: damaged plants, ears on the ground, the basket and the cut count are exactly as saved', `${JSON.stringify(keep)} -> ${JSON.stringify(now)}`);
+  check(results, r.save.load === 'ok' && keep.dam >= 1 && JSON.stringify(now) === JSON.stringify(keep), '[fixture] after a reload: damaged plants, ears on the ground, the basket and the cut count are exactly as saved', `${JSON.stringify(keep)} -> ${JSON.stringify(now)}`);
   check(results, r.debug.economy.ledger_bad.length === 0, '[fixture] ledger holds after the reload');
   check(results, errors.length === 0, '[fixture] no console/page errors', errors.join('|'));
   await ctx.close();

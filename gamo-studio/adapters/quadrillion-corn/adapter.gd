@@ -19,6 +19,7 @@ var _log_ref: Variant = null          # the game's log array itself: a different
 var upstream_gaps: Array = []         # seqs after which the game's 64-entry log turned over between two reads
 var _defs: Dictionary = {}            # the game's Defs.gd constants (loaded at attach: the adapter lives outside the project)
 var _loc: Script = null               # the game's Loc.gd (static methods, called by name)
+var _settings: Script = null         # Corn 0.1.14: the screen shake lives in the settings file, as a static variable
 var _mode: String = "realtime"        # Studio's clock mode, from the runner (attach ctx.mode, clock_mode)
 var _seam: bool = false               # the game has the clock seam (Main.studio_seam): events come through its sink
 var _telemetry_only: bool = false     # ctx.event_tap == "telemetry": the fallback tap even where the seam exists (self-test)
@@ -57,6 +58,7 @@ func attach(scene: Node, ctx: Dictionary) -> void:
 	_reload_pending = false
 	_defs = (load("res://scripts/Defs.gd") as Script).get_script_constant_map()
 	_loc = load("res://scripts/Loc.gd") as Script
+	_settings = load("res://scripts/Settings.gd") as Script
 	_telemetry_only = String(ctx.get("event_tap", "")) == "telemetry"
 	_seam = scene.has_method("studio_seam")
 	_apply_mode()
@@ -268,7 +270,7 @@ func events_since(seq: int) -> Array:
 ## Stable ids: player, drop:<id>, golden:<id>, robot:<id>. A page is built from the requested kind only.
 const ENTITY_KINDS := ["player", "drop", "golden", "robot", "ui"]
 const UI := {"upgrade": "r_upgrade", "gear": "r_gear", "close": "r_close", "settings_done": "r_set_done", "world": "r_tab_world",
-	"settings_en": "r_set_en", "settings_ko": "r_set_ko", "settings_sound": "r_set_sound", "settings_reset": "r_set_reset",
+	"settings_en": "r_set_en", "settings_ko": "r_set_ko", "settings_sound": "r_set_sound", "settings_shake": "r_set_shake", "settings_reset": "r_set_reset",
 	"confirm_reset": "r_conf_reset", "confirm_cancel": "r_conf_cancel"}      # the HUD's buttons, by the rectangle each is drawn in
 
 func _ids(kind: String) -> Array:
@@ -568,7 +570,7 @@ func _shown_vars(o: Object, skip: Array, who: String, lost: Array) -> Dictionary
 func _drawn_order(view: Node) -> Array:
 	var who := {view._ground: "ground", view._player: "player", view._ghost: "ghost", view.fx: "fx"}
 	for i in view._bands:
-		if not (view._bands[i].parts as Array).is_empty() or not (view._bands[i].ears as Array).is_empty():      # one that draws nothing stands nowhere
+		if not (view._bands[i].parts as Array).is_empty() or not (view._bands[i].ears as Array).is_empty() or not (view._bands[i].actors as Array).is_empty():      # one that draws nothing stands nowhere
 			who[view._bands[i]] = "band:%d" % i
 	for w in view.fx.wobbles:
 		who[w["node"]] = "wobble:%d" % int(w["uid"])
@@ -605,7 +607,7 @@ func _picture() -> Dictionary:
 	if _chip_of == hud:
 		out["hud"]["carry_at"] = _b64(_chip_at)
 	var sound := _sound()
-	out["sound"] = _b64([] if sound == null else [bool(sound.muted), float(sound.volume)])      # an open Settings panel shows it
+	out["sound"] = _b64([false, 1.0, bool(_settings.get("shake"))] if sound == null else [bool(sound.muted), float(sound.volume), bool(_settings.get("shake"))])      # an open Settings panel shows it
 	# ears lie in the order they fell; one that is still in the air is hidden where it will lie
 	var ears := {}
 	var bands: Array = view._ears.keys()
@@ -614,7 +616,7 @@ func _picture() -> Dictionary:
 		if not (view._ears[band] as Array).is_empty():
 			ears[band] = (view._ears[band] as Array).map(func(e: Dictionary) -> int: return int(e["id"]))
 			if view._bands.has(band) and (view._ears[band] as Array).any(func(e: Dictionary) -> bool: return bool(e.get("gold", false))):
-				view._bands[band].queue_redraw()      # its star stands at the height of the tick it was last drawn at, which nobody keeps: drawn again now, here and after a restore
+				view._bands[band].queue_redraw()
 	var hidden: Array = view.hidden_ears.keys()
 	hidden.sort()
 	out["ears"] = _b64([ears, hidden])
@@ -687,7 +689,9 @@ func _draw_as(p: Dictionary) -> String:
 	_loc.call("set_locale", String(p["locale"]), false)
 	var sound := _sound()
 	var heard: Array = _val(p["sound"])
-	if sound != null and heard.size() == 2 and (sound.muted != heard[0] or sound.volume != heard[1]):
+	if heard.size() == 3:
+		_settings.set("shake", heard[2])           # what the picture does after a heavy blow; the player's settings are not written
+	if sound != null and heard.size() >= 2 and (sound.muted != heard[0] or sound.volume != heard[1]):
 		sound.muted = heard[0]                     # as set_muted does, but the player's settings are not written
 		sound.volume = heard[1]
 		sound._apply_master()
@@ -732,7 +736,7 @@ func _draw_as(p: Dictionary) -> String:
 				at[int(ears[0][band][i])] = i
 			(view._ears[band] as Array).sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(at.get(int(a["id"]), 1 << 30)) < int(at.get(int(b["id"]), 1 << 30)))
 	# an ear that lies there and that the run did not draw is not drawn here either: the plain ear of a golden plant is one until the area is loaded again
-	# (Sim.cut_plant tells its "drop" with the golden ear's number, and the view has that one already)
+	# (up to Corn 0.1.13 Sim.cut_plant told its "drop" with the golden ear's number, and the view had that one already)
 	var seen := {}
 	for band in ears[0]:
 		for id in ears[0][band]:
@@ -906,7 +910,9 @@ func command(name: String, args: Dictionary) -> Dictionary:
 				if a == null:
 					return {"error": "E_UNSUPPORTED", "message": "no audio in this session"}
 				a.set_muted(not bool(args["sound"]))
-			return {"done": true, "settings": {"locale": "ko" if bool(_loc.call("is_ko")) else "en", "sound": null if a == null else not bool(a.muted)}}
+			if args.has("shake"):
+				_settings.call("set_shake", bool(args["shake"]))
+			return {"done": true, "settings": {"locale": "ko" if bool(_loc.call("is_ko")) else "en", "sound": null if a == null else not bool(a.muted), "shake": bool(_settings.get("shake"))}}
 		"load_save":
 			# the session's own user folder only (user:// of this isolated run): writes the given save text, then
 			# reloads the scene so the game's own loader (and its migrations) reads it

@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import { chromium, snap, fresh, sleep, walkTo } from './play.mjs';
-import { check, open, dev, BASE } from './lib.mjs';
+import { check, open, dev, background, BASE } from './lib.mjs';
 
 const out = process.argv[2] || '';
 if (out) fs.mkdirSync(out, { recursive: true });
@@ -105,7 +105,7 @@ check(results, s.debug.processor.sold.seasoned >= 1 && s.debug.processor.held.se
 check(results, s.debug.processor.prices_cents.seasoned > s.debug.processor.prices_cents.popcorn, 'seasoned > popcorn > raw per ear', JSON.stringify(s.debug.processor.prices_cents));
 // ---- reload: the machine state survives
 const before = JSON.stringify({ a: s.debug.processor.area, d: s.debug.processor.deposited, m: s.debug.processor.made, c: s.debug.processor.collected, sold: s.debug.processor.sold });
-await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await sleep(1700);
+await background(page, results);
 await page.goto(BASE + '?qa=fixture&debug=telemetry');
 await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 }); await sleep(1300);
 s = await snap(page);

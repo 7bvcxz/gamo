@@ -18,6 +18,7 @@ const Defs = preload("res://scripts/Defs.gd")
 const Iso = preload("res://scripts/Iso.gd")
 const Anim = preload("res://scripts/Anim.gd")
 const HudStyle = preload("res://scripts/HudStyle.gd")
+const ToolLook = preload("res://scripts/ToolLook.gd")
 
 signal landed(kind: String)         # an item reached the basket / the player
 
@@ -34,11 +35,6 @@ var stats: Dictionary = {"merged": 0, "dropped": 0, "started": 0, "landed": 0}
 var _wobble_nodes: Array = []       # pooled Node2D, fixed after first use
 
 
-## A sprite of the supplied art, or a LABELLED placeholder drawn from primitives
-## where the supplied sheets have none (there is no key and no gate in them).
-const PLACEHOLDER_KEY := "placeholder: key (no supplied art)"
-
-
 func setup(view_: Object) -> void:
 	view = view_
 	atlas = view.atlas
@@ -47,6 +43,9 @@ func setup(view_: Object) -> void:
 
 func clear() -> void:
 	hint_kind = ""
+	for f: Dictionary in flights:
+		if f["kind"] == "golden":
+			landed.emit("golden")                # she left before it reached her: it is hers all the same
 	for w: Dictionary in wobbles:
 		_end_wobble(w)
 	popups.clear()
@@ -58,11 +57,12 @@ func clear() -> void:
 	wobbles.clear()
 	keys.clear()
 	gates.clear()
+	glints.clear()
 	queue_redraw()
 
 
 func alive() -> int:
-	return popups.size() + flights.size() + bounces.size() + wobbles.size() + keys.size() + gates.size() + pops.size() + pulls.size() + shots.size()
+	return popups.size() + flights.size() + bounces.size() + wobbles.size() + keys.size() + gates.size() + pops.size() + pulls.size() + shots.size() + glints.size()
 
 
 # --- events -> effects ------------------------------------------------------------------------
@@ -87,7 +87,7 @@ func handle(ev: Dictionary) -> void:
 			if String(ev.get("tool", "hand")) != "hand" and ev.has("from"):
 				_pull(String(ev["tool"]), view.player_view() + Vector2(0.0, -26.0), at)
 			_flight(at, "pickup", "corn/drop")
-			_popup("+%d" % int(ev.get("n", 1)), view.player_view() + Vector2(0.0, -86.0), "corn")
+			_popup("+%d" % int(ev.get("n", 1)), view.player_view() + Vector2(-34.0, -86.0), "corn")      # beside the count of the basket, not under it
 		"sale":
 			# the ears leave the basket one after another and fly to the sell point; the money appears there. Presentation only:
 			# the ledger paid the whole sale on the tick it happened, whatever happens (or does not) on screen.
@@ -97,12 +97,16 @@ func handle(ev: Dictionary) -> void:
 				_flight(view.player_view() + Vector2(20.0, -44.0), "sale", "corn/drop", to_at + Vector2(0.0, -16.0), 0.05 * float(i))
 			_popup("+" + (Fmt.money(int(ev["cents"])) if ev.has("cents") else str(ev.get("text", "$"))), to_at + Vector2(0.0, -58.0), "money")
 		"golden_pickup":
-			_flight(at, "pickup", "corn/drop")
-			_popup("+1", view.player_view() + Vector2(0.0, -96.0), "golden")
+			# She picks it up on the very tick it falls, nearly always. It is seen to fall first, then it flies: found, then taken.
+			var wait: float = 0.0
+			for b: Dictionary in bounces:
+				if int(b["id"]) == int(ev.get("id", -2)):
+					wait = (1.0 - float(b["t"])) * float(b["dur"])
+			_flight(at, "golden", "corn/golden", null, wait)
 		"proc_in":
 			_flight(view.player_view() + Vector2(20.0, -44.0), "pickup", "corn/drop", view._to_view(ev["pos"]) + Vector2(0.0, -40.0))
 		"proc_out":
-			_flight(view._to_view(ev["pos"]) + Vector2(0.0, -40.0), "pickup", "corn/drop", view.player_view() + Vector2(20.0, -44.0))
+			_flight(view._to_view(ev["pos"]) + Vector2(0.0, -40.0), "pickup", "item/seasoned" if ev.get("kind", "") == "seasoned" else "item/popcorn", view.player_view() + Vector2(20.0, -44.0))
 		"world_complete":
 			_popup(Loc.t("popup.all"), view.player_view() + Vector2(0.0, -110.0), "golden")
 		"proc_pop":
@@ -113,9 +117,9 @@ func handle(ev: Dictionary) -> void:
 			var pk: String = String(ev.get("pattern", ""))
 			var tl: String = String(ev.get("tool", "hand"))
 			if ["burst", "wave", "line", "strike", "boomerang"].has(pk):
-				_shot(tl, pk, ev["from"], ev["pos"], float(ev.get("radius", 0.0)), {"burst": 0.5, "wave": 0.9, "line": 0.35, "strike": 0.8, "boomerang": 0.5}[pk])
+				_shot(tl, pk, ev["from"], ev["pos"], float(ev.get("radius", 0.0)), int(ev.get("tick", view.sim.tick)) + Defs.HARVEST_HIT_DELAY_TICKS, float(ToolLook.of(tl)["after"]))
 		"boomerang_back":
-			_shot("boomerang", "back", ev["pos"], ev["from"], 0.0, 0.3)
+			_shot("boomerang", "back", ev["pos"], ev["from"], 0.0, int(ev.get("tick", view.sim.tick)) + BACK_TICKS, 0.0, BACK_TICKS)
 		"talent_fx":
 			var kn: String = String(ev.get("kind", ""))
 			_gate(view._to_view(ev["pos"]))             # the expanding ring of a gate, at the swing: seen as a pulse across the reach
@@ -123,12 +127,16 @@ func handle(ev: Dictionary) -> void:
 		"respec":
 			_popup(Loc.t("popup.refund"), view.player_view() + Vector2(0.0, -86.0), "golden")
 		"golden_drop":
-			_bounce(at, view._to_view(ev.get("ear", ev.get("pos", Vector2.ZERO))), int(ev.get("id", -1)))
+			_bounce(at, view._to_view(ev.get("ear", ev.get("pos", Vector2.ZERO))), int(ev.get("id", -1)), "corn/golden")
+			_glint(at)
 		"area_cleared":
 			_gate(view.player_view())              # the same expanding ring as a gate opening, at the player: this area is DONE
 			_popup(Loc.t("popup.cleared"), view.player_view() + Vector2(0.0, -86.0), "corn")
+			var gift: Dictionary = ev.get("reward", {})
+			if gift.get("kind", "") == "tool" and bool(gift.get("new", false)):
+				_key(GIFT_ART.get(gift["id"], "item/key"))        # the tool itself comes up over her head and goes into her basket
 		"key":
-			_key()
+			_key("item/key")
 		"gate_open":
 			_gate(at)
 
@@ -154,7 +162,7 @@ func _popup(text: String, at: Vector2, kind: String) -> void:
 
 
 func _flight(from: Vector2, kind: String, sprite: String, to: Variant = null, delay: float = 0.0) -> void:
-	if flights.size() >= Defs.FX_MAX_FLIGHTS:
+	if flights.size() >= Defs.FX_MAX_FLIGHTS and kind != "golden":      # there are fifteen of those in a whole game: none is dropped
 		stats["dropped"] += 1
 		return
 	flights.append({"sprite": sprite, "from": from, "to": to, "delay": delay, "t": 0.0, "dur": 0.38 if to == null else 0.5, "lift": 46.0 if to == null else 60.0, "kind": kind})
@@ -163,36 +171,74 @@ func _flight(from: Vector2, kind: String, sprite: String, to: Variant = null, de
 
 ## The ear leaves the plant and bounces to where it will lie; only then does the ear that stays
 ## on the ground become visible (view.reveal_ear), so there is one ear, never two.
-func _bounce(at: Vector2, to: Vector2, id: int) -> void:
-	if bounces.size() >= Defs.FX_MAX_FLIGHTS:
+func _bounce(at: Vector2, to: Vector2, id: int, sprite: String = "corn/drop") -> void:
+	if bounces.size() >= Defs.FX_MAX_FLIGHTS and sprite != "corn/golden":
 		stats["dropped"] += 1
 		if id >= 0:
 			view.reveal_ear(id)
 		return
-	bounces.append({"sprite": "corn/drop", "at": at + Vector2(0.0, -30.0), "to": to, "id": id, "t": 0.0, "dur": 0.62})
+	bounces.append({"sprite": sprite, "at": at + Vector2(0.0, -30.0), "to": to, "id": id, "t": 0.0, "dur": 0.62})
 	stats["started"] += 1
 
 
 var pops: Array = []              # {at, t, dur}: the plant that was cut, for a moment
-var pulls: Array = []             # {tool, from, to, t, dur}: a rake dragging an ear in / a vacuum's stream (bounded)
-var shots: Array = []             # Step 23 harvest-tool shapes: {tool, kind, from (world), to (world), r, t, dur} (at most 4 alive)
+var pulls: Array = []             # {tool, from, to, ears, t, dur}: the rake dragging ears in / the vacuum's stream (one: the tool in use)
+var shots: Array = []             # Step 23 harvest-tool shapes: {tool, kind, from (world), to (world), mz (view), r, t, dur, hit} (at most 4 alive)
+var glints: Array = []            # {at, t, dur}: a golden ear has just been found (at most 2: a second one in the same second is rare)
 
 
 ## A harvest tool's visible action, drawn from the swing event (world positions; the draw projects them). Presentation only: the plants
-## were chosen and are cut by the simulation.
-func _shot(tool: String, kind: String, from: Vector2, to: Vector2, r: float, dur: float) -> void:
+## were chosen and are cut by the simulation. `due` is the tick it lands on, `ticks` how long it flies, `after` how many seconds of it are
+## seen once it has landed. On its way it is where the simulation's clock says (WorldView.strike), so it lands with the cut and not near it.
+func _shot(tool: String, kind: String, from: Vector2, to: Vector2, r: float, due: int, after: float, ticks: int = Defs.HARVEST_HIT_DELAY_TICKS) -> void:
+	shots = shots.filter(func(o: Dictionary) -> bool: return not (o["kind"] == "line" and float(o["w"]) >= 0.0))      # one beam: the machine has turned
 	if shots.size() >= 4:
 		stats["dropped"] += 1
 		return
-	shots.append({"tool": tool, "kind": kind, "from": from, "to": to, "r": r, "t": 0.0, "dur": dur})
+	var feet: Vector2 = view._to_view(from)
+	var d: Vector2 = view._to_view(to) - feet
+	var mz: Vector2 = feet + (ToolLook.muzzle(atlas, tool, d.normalized(), signf(d.x) if absf(d.normalized().x) > 0.35 else float(view._tool_side)) if d.length() > 0.5 else Vector2(0.0, -30.0))
+	shots.append({"tool": tool, "kind": kind, "from": from, "to": to, "mz": mz, "r": r, "due": due, "ticks": ticks, "after": after, "w": -1.0})
 	stats["started"] += 1
 
 
-func _pull(tool: String, from: Vector2, to: Vector2) -> void:
-	if pulls.size() >= 6:
+const BACK_TICKS := 9                    # Defs.TOOLS, the boomerang's back_ticks (test_tool_look holds them equal)
+const GIFT_ART := {"pitchfork": "tool/pitchfork", "rake": "tool/rake", "knife": "tool/knife", "boomerang": "tool/boomerang", "vacuum": "tool/vacuum",
+	"grenade": "tool/grenade", "cannon": "tool/cannon", "laser": "tool/laser", "airstrike": "fx/plane", "giant_bomb": "fx/bomb"}
+
+
+## Golden ears on their way to her: found, but not in the basket's count yet (Hud).
+func golden_coming() -> int:
+	return flights.filter(func(f: Dictionary) -> bool: return f["kind"] == "golden").size()
+
+
+## Whether a shot of this tool is in the air.
+func airborne(tool: String) -> bool:
+	return shots.any(func(o: Dictionary) -> bool: return o["tool"] == tool and float(o["w"]) < 0.0)
+
+
+## The moment a golden ear shows itself: a shape and a colour nothing else in the game has (white rays that turn, no ring).
+func _glint(at: Vector2) -> void:
+	if glints.size() >= 2:
 		stats["dropped"] += 1
 		return
-	pulls.append({"tool": tool, "from": from, "to": to, "t": 0.0, "dur": 0.32 if tool == "rake" else 0.4})
+	glints.append({"at": at + Vector2(0.0, -26.0), "t": 0.0, "dur": 1.0})
+	stats["started"] += 1
+
+
+## One action of the rake or the vacuum: one tool, whatever it brings in. The simulation tells every ear by itself; the ears of one action
+## come in one tick, before a frame has shown the tool, and join it.
+func _pull(tool: String, from: Vector2, to: Vector2) -> void:
+	for p: Dictionary in pulls:
+		if p["tool"] == tool and float(p["t"]) == 0.0:
+			if (p["ears"] as Array).size() < 6:
+				(p["ears"] as Array).append(to)
+			var sum := Vector2.ZERO
+			for e: Vector2 in p["ears"]:
+				sum += e
+			p["to"] = sum / float((p["ears"] as Array).size())
+			return
+	pulls = [{"tool": tool, "from": from, "to": to, "ears": [to], "t": 0.0, "dur": 0.32 if tool == "rake" else 0.4}]        # she has one of each: the next action takes it over
 	stats["started"] += 1
 
 
@@ -227,10 +273,10 @@ func _wobble(ev: Dictionary, at: Vector2) -> void:
 	stats["started"] += 1
 
 
-func _key() -> void:
+func _key(sprite: String) -> void:
 	if keys.size() >= 1:
 		return
-	keys.append({"t": 0.0, "dur": 0.9})
+	keys.append({"t": 0.0, "dur": 0.9, "sprite": sprite})
 	stats["started"] += 1
 
 
@@ -284,7 +330,7 @@ var hints_shown: int = 0            # how many times a hint began to show (the 2
 
 func update(dt: float) -> void:
 	_mach_t += dt
-	if view != null and (view.sim.processor_active() or not view.sim.robots.bots.is_empty()):
+	if view != null and (view.sim.processor_active() or not view.sim.robots.bots.is_empty() or not view.sim.golden_drops.is_empty()):
 		queue_redraw()
 	# the 20 s hint: a pulsing ring on the next thing to do, wordless. Asked of the sim a few times a second.
 	_hint_t += dt
@@ -316,6 +362,8 @@ func update(dt: float) -> void:
 	for kind in arrived:
 		stats["landed"] += 1
 		landed.emit(kind)
+		if kind == "golden":
+			_popup("+1", view.player_view() + Vector2(-34.0, -96.0), "golden")
 	for b: Dictionary in bounces:
 		b["t"] = float(b["t"]) + dt / float(b["dur"])
 		if float(b["t"]) >= 1.0 and int(b["id"]) >= 0:
@@ -328,8 +376,14 @@ func update(dt: float) -> void:
 		pl["t"] = float(pl["t"]) + dt / float(pl["dur"])
 	pulls = pulls.filter(func(pl): return float(pl["t"]) < 1.0)
 	for sh: Dictionary in shots:
-		sh["t"] = float(sh["t"]) + dt / float(sh["dur"])
-	shots = shots.filter(func(sh): return float(sh["t"]) < 1.0)
+		if float(sh["w"]) >= 0.0:
+			sh["w"] = float(sh["w"]) + dt / maxf(float(sh["after"]), 0.001)
+		elif int(view.sim.tick) >= int(sh["due"]):
+			sh["w"] = 0.0                    # this frame shows the tick of the blow
+	shots = shots.filter(func(sh): return float(sh["w"]) < (1.0 if float(sh["after"]) > 0.0 else 0.0))
+	var beams: Array = shots.filter(func(sh): return sh["kind"] == "line" and float(sh["w"]) >= 0.0)
+	if beams.size() > 1:                         # several ticks in one frame: only the last beam is still lit
+		shots = shots.filter(func(sh): return not (sh["kind"] == "line" and float(sh["w"]) >= 0.0) or is_same(sh, beams[-1]))
 	for w: Dictionary in wobbles:
 		w["t"] = float(w["t"]) + dt / float(w["dur"])
 		var n: Node2D = w["node"]
@@ -348,6 +402,9 @@ func update(dt: float) -> void:
 	for g: Dictionary in gates:
 		g["t"] = float(g["t"]) + dt / float(g["dur"])
 	gates = gates.filter(func(g): return float(g["t"]) < 1.0)
+	for gl: Dictionary in glints:
+		gl["t"] = float(gl["t"]) + dt / float(gl["dur"])
+	glints = glints.filter(func(gl): return float(gl["t"]) < 1.0)
 	queue_redraw()
 
 
@@ -358,6 +415,7 @@ func _draw() -> void:
 		return
 	_draw_machine()
 	_draw_automation()
+	_draw_golden_marks()
 	if hint_kind != "":
 		var pulse: float = 0.5 + 0.5 * sin(_hint_t * 5.0)
 		var rr: float = 20.0 + 8.0 * pulse
@@ -383,23 +441,28 @@ func _draw() -> void:
 		var dirv: Vector2 = (to - fr).normalized()
 		var nrm := Vector2(-dirv.y, dirv.x)
 		if pl["tool"] == "rake":
-			# the rake reaches out to the ear, then drags it back: a long handle and a row of tines
+			# the rake reaches out to the ear, then drags it back; the handle runs on to the hands
 			var head: Vector2 = fr.lerp(to, 1.0 - absf(1.0 - 2.0 * u3))
-			draw_line(fr, head, Color(0.45, 0.28, 0.12, 0.95), 4.0)
-			draw_line(head - nrm * 9.0, head + nrm * 9.0, Color(0.55, 0.55, 0.6, 0.95), 4.0)
-			for q in 4:
-				var o: float = (float(q) / 3.0 - 0.5) * 16.0
-				draw_line(head + nrm * o, head + nrm * o + dirv * 6.0, Color(0.85, 0.88, 0.92, 0.95), 2.0)
+			var xr: Transform2D = atlas.along("tool/rake", head, dirv)
+			var end: Vector2 = atlas.placed("tool/rake", xr, "tail")
+			if (fr - end).dot(dirv) < 0.0:
+				draw_line(fr, end, Color(0.32, 0.18, 0.08, 0.95), 5.0)
+				draw_line(fr, end, Color(0.60, 0.36, 0.17, 0.95), 3.0)
+			atlas.draw_placed(self, "tool/rake", xr)
 		else:
 			# the vacuum: a wide nozzle, a cone of suction, and ears streaming into it
-			var nozzle: Vector2 = fr + dirv * 16.0
+			var nozzle: Vector2 = fr + dirv * 24.0
 			var tip: Vector2 = fr.lerp(to, 0.8)
-			draw_colored_polygon(PackedVector2Array([nozzle + nrm * 7.0, nozzle - nrm * 7.0, tip - nrm * 22.0, tip + nrm * 22.0]), Color(0.4, 0.75, 0.95, 0.30 * (1.0 - u3)))
-			draw_line(fr, nozzle, Color(0.35, 0.37, 0.42, 0.95), 11.0)
-			for q in 7:
-				var phase: float = fposmod(u3 * 3.0 + float(q) / 7.0, 1.0)
-				var ptn: Vector2 = tip.lerp(nozzle, phase) + nrm * (float(q % 3) - 1.0) * 9.0 * (1.0 - phase)
-				draw_circle(ptn, 2.6, Color(1.0, 0.9, 0.35, 0.85))
+			if (tip - nozzle).dot(dirv) > 2.0:
+				draw_colored_polygon(PackedVector2Array([nozzle + nrm * 7.0, nozzle - nrm * 7.0, tip - nrm * 22.0, tip + nrm * 22.0]), Color(0.4, 0.75, 0.95, 0.30 * (1.0 - u3)))
+			var xv: Transform2D = atlas.along("tool/vacuum", nozzle, dirv)
+			draw_line(fr, atlas.placed("tool/vacuum", xv, "tail"), Color(0.28, 0.22, 0.20, 0.95), 8.0)
+			draw_line(fr, atlas.placed("tool/vacuum", xv, "tail"), Color(0.45, 0.36, 0.33, 0.95), 4.0)
+			atlas.draw_placed(self, "tool/vacuum", xv)
+			for ear: Vector2 in pl["ears"]:
+				for q in 3:
+					var phase: float = fposmod(u3 * 3.0 + float(q) / 3.0, 1.0)
+					draw_circle(ear.lerp(nozzle, phase), 2.6, Color(1.0, 0.9, 0.35, 0.85))
 	for pp: Dictionary in pops:
 		var pu: float = float(pp["t"])
 		_sprite_scaled("corn/pop", pp["at"], 1.0 + 0.25 * pu, Color(1, 1, 1, 1.0 - pu))
@@ -417,8 +480,10 @@ func _draw() -> void:
 		for k in 6:
 			var a: float = float(k) / 6.0 * TAU + gu
 			draw_line(g["at"] + Vector2(0, -10) + Vector2.from_angle(a) * (r + 4.0), g["at"] + Vector2(0, -10) + Vector2.from_angle(a) * (r + 10.0 + 8.0 * gu), Color(1, 0.95, 0.6, 1.0 - gu), 2.0)
+	for gl: Dictionary in glints:
+		_draw_glint(gl["at"], float(gl["t"]))
 	for k: Dictionary in keys:
-		_draw_key(float(k["t"]), basket)
+		_draw_key(float(k["t"]), basket, k["sprite"])
 	for p: Dictionary in popups:
 		var pu: float = float(p["t"])
 		var rise: float = Anim.ease_out_cubic(pu) * 30.0
@@ -445,66 +510,115 @@ func _ground_ring(centre: Vector2, r_world: float, col: Color, width: float) -> 
 	draw_polyline(pts, Color(col.r, col.g, col.b, minf(col.a * 1.5, 1.0)), width, true)
 
 
+## `v` = 0..1 the way to the target, there on the contact tick; `w` = 0..1 what is seen after it.
 func _draw_shot(sh: Dictionary) -> void:
-	var u: float = float(sh["t"])
-	var a: float = clampf(1.3 - u, 0.0, 1.0)
-	var from: Vector2 = view._to_view(sh["from"]) + Vector2(0.0, -30.0)
+	var landed: bool = float(sh["w"]) >= 0.0
+	var v: float = 1.0 if landed else view.strike(int(sh["due"]), int(sh["ticks"]))
+	var w: float = clampf(float(sh["w"]), 0.0, 1.0)
+	var open: float = 0.25 + 0.75 * Anim.ease_out_cubic(w)       # a ring is there on the frame of the blow, and opens from there
+	var from: Vector2 = sh["mz"]
 	var to: Vector2 = view._to_view(sh["to"])
-	var kind: String = String(sh["kind"])
-	var orange := Color(1.0, 0.62, 0.2, a)
-	var gold := Color(1.0, 0.86, 0.35, a)
-	match kind:
+	match String(sh["kind"]):
 		"boomerang":
-			# out along a curve, a spinning wooden crescent
-			var p: Vector2 = Anim.arc(from, to + Vector2(0.0, -10.0), 26.0, Anim.ease_out_cubic(u))
-			draw_arc(p, 9.0, u * 22.0, u * 22.0 + 2.6, 10, Color(0.62, 0.4, 0.18, 1.0), 5.0, true)
-			draw_arc(p, 9.0, u * 22.0, u * 22.0 + 2.6, 10, Color(0.9, 0.7, 0.4, 1.0), 2.0, true)
+			_spin("tool/boomerang", Anim.arc(from, to + Vector2(0.0, -10.0), 26.0, Anim.ease_out_cubic(v)), v * 9.0)
 		"back":
-			var p2: Vector2 = Anim.arc(view._to_view(sh["from"]) + Vector2(0.0, -10.0), view._to_view(sh["to"]) + Vector2(0.0, -30.0), -22.0, u)
-			draw_arc(p2, 9.0, -u * 22.0, -u * 22.0 + 2.6, 10, Color(0.62, 0.4, 0.18, 1.0), 5.0, true)
-			draw_arc(p2, 9.0, -u * 22.0, -u * 22.0 + 2.6, 10, Color(0.9, 0.7, 0.4, 1.0), 2.0, true)
+			_spin("tool/boomerang", Anim.arc(view._to_view(sh["from"]) + Vector2(0.0, -10.0), view._to_view(sh["to"]) + Vector2(0.0, -30.0), -22.0, v), 9.0 + v * 14.0)
 		"burst":
 			var big: bool = String(sh["tool"]) == "cannon"
-			var flight: float = minf(u * 2.0, 1.0)
-			if u < 0.5:
-				# the orb (grenade) / oversized ball (cannon) arcs in, a cartoon bounce
-				var bp: Vector2 = Anim.arc(from, to, 38.0 if not big else 56.0, Anim.ease_in_out(flight))
-				draw_circle(bp, 6.0 if not big else 11.0, Color(0.25, 0.3, 0.2, 1.0))
-				draw_circle(bp + Vector2(-1.5, -2.0), 2.5 if not big else 4.0, Color(0.7, 0.85, 0.55, 1.0))
+			if not landed:
+				# the seed grenade / the cannonball: in the air exactly as long as the swing
+				var bp: Vector2 = Anim.arc(from, to + Vector2(0.0, -8.0), 38.0 if not big else 56.0, v)
+				_shadow(view._to_view((sh["from"] as Vector2).lerp(sh["to"], v)), 6.0 if not big else 9.0, 0.25)
+				draw_circle(bp, 6.5 if not big else 10.0, Color(0.10, 0.12, 0.08))
+				draw_circle(bp, 5.5 if not big else 9.0, Color(0.30, 0.55, 0.25) if not big else Color(0.27, 0.25, 0.27))
+				draw_circle(bp + Vector2(-1.5, -2.0), 2.0 if not big else 3.4, Color(0.75, 0.90, 0.60) if not big else Color(0.62, 0.58, 0.60))
+				if v < 0.5:
+					_puff(from, v * 2.0, 5 if big else 3, 12.0 if big else 7.0)
 			else:
-				var k: float = (u - 0.5) * 2.0
-				_ground_ring(sh["to"], float(sh["r"]) * Anim.ease_out_cubic(k), gold, 4.0)
-				_ground_ring(sh["to"], float(sh["r"]) * 0.6 * Anim.ease_out_cubic(k), orange, 3.0)
+				var a: float = 1.0 - w
+				_ground_ring(sh["to"], float(sh["r"]) * open, Color(0.97, 0.94, 0.86, a), 4.0)
+				_puff(to, w, 7 if big else 5, 20.0 if big else 14.0)
 		"line":
-			var beam_to: Vector2 = view._to_view((sh["from"] as Vector2) + ((sh["to"] as Vector2) - (sh["from"] as Vector2)).normalized() * 6.0)
-			var w: float = 8.0 * Anim.envelope(u, 0.1, 0.5)
-			draw_line(from, beam_to, Color(1.0, 0.2, 0.3, 0.35 * a), w + 6.0, true)
-			draw_line(from, beam_to, Color(1.0, 0.55, 0.6, 0.9 * a), w, true)
-			draw_line(from, beam_to, Color(1.0, 1.0, 1.0, a), maxf(w * 0.35, 1.0), true)
-		"strike":
-			var sp: float = 1.5
-			for off in [Vector2.ZERO, Vector2(sp, 0.0), Vector2(-sp, 0.0), Vector2(0.0, sp), Vector2(0.0, -sp)]:
-				var c0: Vector2 = (sh["to"] as Vector2) + off
-				if u < 0.45:
-					# the tiny farm plane passes over; its shadow runs along the ground
-					var sx: float = lerpf(-1.0, 1.0, u / 0.45)
-					var sp2: Vector2 = view._to_view(c0 + Vector2(sx * 2.4, 0.0))
-					_shadow(sp2, 9.0, 0.3)
-					if off == Vector2.ZERO:
-						draw_colored_polygon(PackedVector2Array([sp2 + Vector2(-14, -52), sp2 + Vector2(12, -52), sp2 + Vector2(18, -46), sp2 + Vector2(-14, -46)]), Color(0.85, 0.2, 0.15, 1.0))
-						draw_line(sp2 + Vector2(-4, -52), sp2 + Vector2(-4, -60), Color(0.3, 0.3, 0.35, 1.0), 3.0)
-				else:
-					_ground_ring(c0, float(sh["r"]) * Anim.ease_out_cubic((u - 0.45) / 0.55), orange, 3.0)
-		"wave":
-			if u < 0.3:
-				# a huge cartoon seed drops in, with a wind-up wobble before it lands
-				var sp3: Vector2 = view._to_view(sh["to"]) + Vector2(0.0, -150.0 * (1.0 - Anim.ease_in_out(u / 0.3)))
-				draw_circle(sp3, 20.0, Color(0.55, 0.35, 0.15, 1.0))
-				draw_circle(sp3 + Vector2(-5, -6), 7.0, Color(0.85, 0.65, 0.35, 1.0))
+			var far: Vector2 = view._to_view((sh["from"] as Vector2) + ((sh["to"] as Vector2) - (sh["from"] as Vector2)).normalized() * 2.0 * float(view.sim.stat("harvest_range")))
+			if not landed:
+				# it charges while the swing runs; the light is there on the tick that cuts
+				draw_circle(from, 3.0 + 7.0 * v, Color(1.0, 0.45, 0.35, 0.45))
+				draw_circle(from, 1.5 + 3.5 * v, Color(1.0, 0.95, 0.9, 0.95))
 			else:
-				var k2: float = (u - 0.3) / 0.7
+				var a2: float = 1.0 - w * w
+				var bw: float = 9.0 * (1.0 - 0.6 * w)
+				draw_line(from, far, Color(1.0, 0.2, 0.3, 0.40 * a2), bw + 6.0, true)
+				draw_line(from, far, Color(1.0, 0.5, 0.55, 0.95 * a2), bw, true)
+				draw_line(from, far, Color(1.0, 1.0, 1.0, a2), maxf(bw * 0.4, 1.0), true)
+		"strike":
+			# the little farm plane is over the target on the contact tick, and flies on
+			var along: float = lerpf(-5.0, 0.0, v) if not landed else 9.0 * w
+			var ground: Vector2 = view._to_view((sh["to"] as Vector2) + Vector2(along, 0.0))
+			var fade: float = 1.0 if not landed else 1.0 - Anim.ease_in_cubic(w)
+			_shadow(ground, 16.0, 0.28 * fade)
+			for c0: Vector2 in strike_places(String(sh["tool"]), sh["to"]):
+				if landed:
+					_ground_ring(c0, float(sh["r"]) * open, Color(0.97, 0.94, 0.86, 1.0 - w), 3.0)
+				elif v > 0.4:
+					# five seed sacks fall from it
+					var fall: float = (v - 0.4) / 0.6
+					var pv: Vector2 = view._to_view(c0) + Vector2(0.0, -64.0 * (1.0 - fall * fall))
+					draw_circle(pv, 4.5, Color(0.25, 0.15, 0.08))
+					draw_circle(pv, 3.4, Color(0.80, 0.58, 0.32))
+			atlas.draw_placed(self, "fx/plane", atlas.along("fx/plane", ground + Vector2(0.0, -70.0), Iso.to_screen(Vector2(1.0, 0.0))), Color(1.0, 1.0, 1.0, fade))
+		"wave":
+			if not landed:
+				var bv: Vector2 = Anim.arc(from, to, 60.0, v)
+				_shadow(view._to_view((sh["from"] as Vector2).lerp(sh["to"], v)), 14.0, 0.3)
+				atlas.draw_placed(self, "fx/bomb", atlas.standing("fx/bomb", bv, to - from))
+			else:
 				for q in 3:
-					_ground_ring(sh["to"], float(sh["r"]) * clampf(k2 * (1.0 - 0.18 * q), 0.0, 1.0), Color(1.0, 0.75 - 0.15 * q, 0.25, a), 5.0 - q)
+					_ground_ring(sh["to"], float(sh["r"]) * clampf(0.2 + w * 1.05 - 0.16 * q, 0.0, 1.0), Color(1.0, 0.42 - 0.08 * q, 0.22, 1.0 - w), 5.0 - q)
+				_puff(to, w, 9, 34.0)
+
+
+const STRIKE_AT := [Vector2.ZERO, Vector2(1.0, 0.0), Vector2(-1.0, 0.0), Vector2(0.0, 1.0), Vector2(0.0, -1.0)]
+
+
+## Where the five blows of a strike fall: the rule's own spread (Defs.TOOLS), so the rings stand where it hits.
+static func strike_places(tool: String, at: Vector2) -> Array:
+	var sp: float = 0.0
+	for t: Dictionary in Defs.TOOLS:
+		if t["id"] == tool:
+			sp = float(t["pattern"].get("spread", 0.0))
+	return STRIKE_AT.map(func(o: Vector2) -> Vector2: return at + o * sp)
+
+
+func _spin(sname: String, at: Vector2, ang: float) -> void:
+	draw_set_transform(at, ang, Vector2.ONE)
+	atlas.draw(self, sname, Vector2.ZERO)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## Smoke: a few pale balls that open and thin out.
+func _puff(at: Vector2, u: float, n: int, spread: float) -> void:
+	for q in n:
+		var a: float = float(q) * 2.4
+		var p: Vector2 = at + Vector2(cos(a), sin(a) * 0.55) * spread * Anim.ease_out_cubic(u) * (0.55 + 0.15 * float(q % 4)) + Vector2(0.0, -10.0 * u)
+		draw_circle(p, 3.0 + 4.0 * u, Color(0.95, 0.93, 0.90, 0.55 * (1.0 - u)))
+
+
+## Eight white rays turning round the place a golden ear came out of, and four sparks that rise. No ring: rings belong to blows and gates.
+func _draw_glint(at: Vector2, t: float) -> void:
+	var a: float = Anim.envelope(t, 0.08, 0.55)
+	var grow: float = Anim.ease_out_back(minf(t * 3.0, 1.0))
+	for q in 8:
+		var ang: float = float(q) / 8.0 * TAU + t * 1.2
+		var d := Vector2.from_angle(ang)
+		var n := Vector2(-d.y, d.x)
+		var r1: float = (46.0 if q % 2 == 0 else 30.0) * grow
+		draw_colored_polygon(PackedVector2Array([at + d * 9.0 + n * 3.2, at + d * r1, at + d * 9.0 - n * 3.2]), Color(1.0, 1.0, 0.92, 0.85 * a))
+	for q in 4:
+		var x: float = (float(q) - 1.5) * 13.0
+		var p: Vector2 = at + Vector2(x, 10.0 - (34.0 + 9.0 * float(q % 2)) * Anim.ease_out_cubic(t))
+		var z: float = 4.5 * (1.0 - t)
+		if z > 0.4:
+			draw_colored_polygon(PackedVector2Array([p + Vector2(0, -z * 1.6), p + Vector2(z * 0.6, 0), p + Vector2(0, z * 1.6), p + Vector2(-z * 0.6, 0)]), Color(1.0, 0.97, 0.75, a))
 
 
 func _shadow(at: Vector2, rx: float, alpha: float) -> void:
@@ -522,107 +636,193 @@ func _sprite_scaled(sname: String, at: Vector2, sc: float, mod: Color) -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
-## The key: a LABELLED PLACEHOLDER drawn with primitives (the supplied sheets have
-## no key). pop -> hover -> absorb: rises from the feet with a back-ease, bobs over
-## the head, then shrinks into the basket.
 var _mach_t: float = 0.0
-const ROBOT_SCALE := 1.35
 var flip_of: Dictionary = {}       # robot id -> last facing (sprite mirrored = moving right; the pack art faces left), so a stopped robot keeps its facing
 
-## The depot (a pile of loose ears and a rack of counted crates) and the robots, drawn from the simulation every frame. A robot is a small
-## coloured body with a role mark (harvester: a blade that swings; collector: a basket; hauler: a cart with its crates), a shadow, and a
-## STATUS DOT over its head: green = working, grey = idle because there is nothing to do (depleted / no input), amber = waiting (loading /
-## wallet), red = blocked (depot full). The reason is in the debug window; the colour is the only cue the player needs.
-func _draw_automation() -> void:
+
+## What stands in the world and moves or changes: the machines with their two bins, the depot and the robots, read from the simulation.
+## The view draws each at the depth of its feet (WorldView.set_actors), so corn and the farmer in front of a robot cover it.
+func actors() -> Array:
+	var out: Array = []
+	_machine_actors(out)
+	_depot_actors(out)
+	_robot_actors(out)
+	return out
+
+
+func _put(out: Array, sname: String, at: Vector2, extra: Dictionary = {}, size: float = 1.0) -> void:
+	var k: float = atlas.scale * size
+	var an: Array = atlas.manifest["sprites"][sname]["anchor"]
+	var xf := Transform2D(0.0, Vector2(k, k), 0.0, at - Vector2(float(an[0]), float(an[1])) * k)
+	var a: Dictionary = {"sprite": sname, "at": at, "xf": xf}
+	a.merge(extra, true)
+	out.append(a)
+
+
+func machine_on() -> bool:
+	var sim = view.sim
+	return sim.processor_active() and Defs.AREAS[sim.area].has("sell") and sim.area != "tutorial" and sim.area != "test_plot"
+
+
+func popping(pr: Dictionary) -> bool:
+	return int(pr["in"]) >= 1 and int(pr["pop"]) < int(Defs.PROCESSOR["cap_pop"])
+
+
+## The machine shows whether it works (one picture for each, never one over the other); the bin on its west side how much corn waits,
+## the bin on its east side what is ready.
+func _machine_actors(out: Array) -> void:
+	var sim = view.sim
+	if not machine_on():
+		if Defs.AREAS[sim.area].has("sell") and sim.area != "tutorial" and sim.area != "test_plot":
+			_put(out, "machine/popcorn", view._to_view(Defs.processor_site(sim.area)), {"mod": Color(0.42, 0.44, 0.50)})      # not yet: a dark shape behind its padlock
+		return
+	var pr: Dictionary = sim.processor_of(sim.area)
+	var site: Vector2 = Defs.processor_site(sim.area)
+	var c: Vector2 = view._to_view(site)
+	_put(out, "machine/popcorn_on" if popping(pr) else "machine/popcorn", c)
+	var east: Vector2 = c + Vector2(88.0, 6.0)
+	if sim.seasoning_on():
+		_put(out, "machine/seasoner_on" if int(pr["t2"]) > 0 else "machine/seasoner", view._to_view(site + Vector2(1.9, 0.0)))
+		east = c + Vector2(156.0, 34.0)
+	_put(out, _crate(int(pr["in"]), int(Defs.PROCESSOR["cap_in"])), c + Vector2(-84.0, 4.0), {}, BIN)
+	_put(out, "depot/crate_empty", east, {}, BIN)
+	if int(pr["pop"]) > 0:
+		_put(out, "item/popcorn", east + Vector2(-7.0, -15.0), {"y": east.y})
+	if int(pr["sea"]) > 0:
+		_put(out, "item/seasoned", east + Vector2(8.0, -15.0), {"y": east.y})
+
+
+const BIN := 1.6                    # the machine's two bins are bigger than a crate at the depot
+
+
+func _crate(n: int, full: int) -> String:
+	return "depot/crate_empty" if n <= 0 else ("depot/crate_full" if n >= full else "depot/crate_part")
+
+
+## The depot: loose ears in a pile that grows, and one crate for every crate that is packed, full or not as it is.
+func _depot_actors(out: Array) -> void:
 	var sim = view.sim
 	var an: String = sim.area
 	if not sim.robots.available(an):
 		return
 	var dp: Dictionary = sim.robots.depot_of(an)
-	var any: bool = not sim.robots.bots.is_empty() or int(dp["loose"]) > 0 or not (dp["crates"] as Array).is_empty()
-	if not any:
+	var crates: Array = dp["crates"]
+	var loose: int = int(dp["loose"])
+	if sim.robots.bots.is_empty() and loose == 0 and crates.is_empty():
 		return
 	var site: Vector2 = view._to_view(sim.robots.depot_site(an))
-	draw_circle(site + Vector2(0.0, 4.0), 30.0, Color(0.25, 0.18, 0.1, 0.35))
-	var loose: int = int(dp["loose"])
-	for q in mini(loose, 24):
-		var a: float = float(q) * 2.4
-		draw_circle(site + Vector2(cos(a) * (3.0 + float(q % 5) * 2.0) - 14.0, sin(a) * 4.0 + 2.0 - float(q / 6) * 3.0), 3.2, Color(0.98, 0.82, 0.2))
-	var crates: Array = dp["crates"]
+	_put(out, "depot/pallet", site + Vector2(-26.0, 6.0))
+	_put(out, "depot/pallet", site + Vector2(26.0, 6.0))
+	if loose > 0:
+		_put(out, "corn/drop" if loose < 3 else ("corn/pile_small" if loose < 12 else "corn/pile_large"), site + Vector2(-26.0, -4.0), {"y": site.y + 6.0})
 	for q in crates.size():
-		var cx: float = site.x + 4.0 + float(q % 5) * 11.0
-		var cy: float = site.y - 2.0 - float(q / 5) * 10.0
-		draw_rect(Rect2(cx, cy, 10.0, 9.0), Color(0.62, 0.42, 0.2))
-		draw_rect(Rect2(cx, cy, 10.0, 9.0), Color(0.3, 0.18, 0.08), false, 1.0)
-		if int(crates[q]) < Defs.CRATE_SIZE:
-			draw_rect(Rect2(cx + 2.0, cy + 2.0, 6.0, 2.0), Color(0.9, 0.4, 0.2))           # a PARTIAL crate carries an orange stripe
-	if crates.size() >= Defs.DEPOT_MAX_CRATES:
-		draw_circle(site + Vector2(0.0, -26.0), 6.0, Color(0.85, 0.15, 0.12))
+		# two rows of two on the pallet, then the next layer
+		var col: int = q % 4
+		var at: Vector2 = site + Vector2(26.0 + [0.0, -12.0, 12.0, 0.0][col], -13.0 + [0.0, 6.0, 6.0, 12.0][col] - 15.0 * float(q / 4))
+		_put(out, _crate(int(crates[q]), Defs.CRATE_SIZE), at, {"y": site.y + 6.0})
+
+
+func _robot_actors(out: Array) -> void:
+	var sim = view.sim
+	if not sim.robots.available(sim.area):
+		return
+	for b: Dictionary in sim.robots.bots:
+		if b["area"] != sim.area:
+			continue
+		var p: Vector2 = _robot_at(b)
+		var dxr: float = (b["pos"] as Vector2).x - (b["prev"] as Vector2).x
+		var flip: bool = dxr > 0.0005 or (dxr >= -0.0005 and bool(flip_of.get(int(b["id"]), false)))
+		flip_of[int(b["id"])] = flip
+		var role: String = b["role"]
+		var loaded: bool = (role == "collector" and int(b["inv"]) > 0) or (role == "hauler" and not (b["crates"] as Array).is_empty())
+		var spr: String = "robot/%s%s" % [role, "_load" if loaded else ""]
+		# at work: the harvester throws itself at the plant, the collector dips its hose, the hauler sinks under each crate; moving: a bob
+		var ph: float = _mach_t * 14.0 + float(b["id"])
+		var off := Vector2(0.0, 2.0 * sin(_mach_t * 9.0 + float(b["id"]))) if b["st"] in MOVING else Vector2.ZERO
+		var lean: float = 0.0
+		var ahead: float = 1.0 if flip else -1.0
+		match String(b["st"]):
+			"swing":
+				off = Vector2(ahead * 5.0 * maxf(sin(ph), 0.0), 0.0)
+				lean = ahead * 0.10 * sin(ph)
+			"pick":
+				lean = ahead * 0.08 * (0.5 + 0.5 * sin(ph))
+			"load":
+				off = Vector2(0.0, 1.5 * absf(sin(ph * 0.5)))
+		var k: float = atlas.scale
+		var an: Array = atlas.manifest["sprites"][spr]["anchor"]
+		var xf := Transform2D(lean, Vector2(-k if flip else k, k), 0.0, p + off)
+		xf.origin = p + off - xf.basis_xform(Vector2(float(an[0]), float(an[1])))
+		out.append({"sprite": spr, "at": p, "xf": xf, "shadow": 17.0})
+
+
+const MOVING := ["move", "to_depot", "to_machine", "to_sell", "seek"]
+
+
+func _robot_at(b: Dictionary) -> Vector2:
+	return view._to_view((b["prev"] as Vector2).lerp(b["pos"], view.robot_alpha))
+
+
+## What must be read through the corn: the STATUS DOT over each robot (green = working, grey = idle because there is nothing to do,
+## amber = waiting (loading / wallet), red = blocked (depot full)), the bits a harvester throws up, and the full depot's red mark. The
+## reason is in the debug window; the colour is the only cue the player needs.
+func _draw_automation() -> void:
+	var sim = view.sim
+	var an: String = sim.area
+	if not sim.robots.available(an):
+		return
+	if (sim.robots.depot_of(an)["crates"] as Array).size() >= Defs.DEPOT_MAX_CRATES:
+		draw_circle(view._to_view(sim.robots.depot_site(an)) + Vector2(26.0, -62.0), 6.0, Color(0.85, 0.15, 0.12))
 	for b: Dictionary in sim.robots.bots:
 		if b["area"] != an:
 			continue
-		var wp: Vector2 = (b["prev"] as Vector2).lerp(b["pos"], view.robot_alpha)
-		var p: Vector2 = view._to_view(wp)
-		var role: String = b["role"]
-		var col: Color = Defs.ROBOT_COLORS[role]
-		var loaded: bool = (role == "harvester" and b["st"] == "swing") or (role == "collector" and int(b["inv"]) > 0) or (role == "hauler" and not (b["crates"] as Array).is_empty())
-		var spr: String = "robot/%s%s" % [role, "_load" if loaded else ""]
-		var use_sprite: bool = view.atlas.has(spr)      # Step 20: the v02 pack art; the primitive body below is the fallback only
-		var rs: float = 1.0 if use_sprite else ROBOT_SCALE
-		draw_set_transform(p * (1.0 - rs), 0.0, Vector2(rs, rs))      # primitive robots are drawn 1.35x so they read next to the farmer; undone below
-		var bob: float = 2.0 * sin(_mach_t * 9.0 + float(b["id"])) if b["st"] in ["move", "to_depot", "to_machine", "to_sell", "seek"] else 0.0
-		_shadow(p + Vector2(0.0, 4.0), 13.0 if use_sprite else 11.0, 0.3)
-		if use_sprite:
-			var dxr: float = (b["pos"] as Vector2).x - (b["prev"] as Vector2).x
-			var flip: bool = dxr > 0.0005 or (dxr >= -0.0005 and bool(flip_of.get(int(b["id"]), false)))
-			flip_of[int(b["id"])] = flip
-			view.atlas.draw(self, spr, p + Vector2(0.0, bob), flip)
-		else:
-			var body := Rect2(p.x - 9.0, p.y - 24.0 + bob, 18.0, 20.0)
-			draw_rect(body, col.darkened(0.25))
-			draw_rect(Rect2(body.position.x + 1.5, body.position.y + 1.5, body.size.x - 3.0, body.size.y - 3.0), col)
-			draw_rect(Rect2(p.x - 6.0, p.y - 20.0 + bob, 12.0, 6.0), Color(0.12, 0.12, 0.15))      # the visor
-			draw_circle(Vector2(p.x - 3.0, p.y - 17.0 + bob), 1.6, Color(0.7, 0.95, 1.0))
-			draw_circle(Vector2(p.x + 3.0, p.y - 17.0 + bob), 1.6, Color(0.7, 0.95, 1.0))
-			match role:
-				"harvester":
-					var sw: float = sin(_mach_t * 14.0) * 0.9 if b["st"] == "swing" else -0.6
-					var tip: Vector2 = Vector2(p.x + 8.0, p.y - 12.0 + bob) + Vector2(cos(sw), sin(sw)) * 14.0
-					draw_line(Vector2(p.x + 8.0, p.y - 12.0 + bob), tip, Color(0.85, 0.85, 0.9), 3.0)
-				"collector":
-					draw_rect(Rect2(p.x + 7.0, p.y - 14.0 + bob, 9.0, 8.0), Color(0.55, 0.36, 0.16))
-					for q in mini(int(b["inv"]), 5):
-						draw_circle(Vector2(p.x + 9.5 + float(q) * 1.4, p.y - 16.0 + bob - float(q % 2)), 2.0, Color(0.98, 0.82, 0.2))
-				"hauler":
-					draw_rect(Rect2(p.x - 14.0, p.y - 8.0, 28.0, 6.0), Color(0.4, 0.28, 0.12))
-					draw_circle(Vector2(p.x - 9.0, p.y - 1.0), 3.0, Color(0.15, 0.15, 0.15))
-					draw_circle(Vector2(p.x + 9.0, p.y - 1.0), 3.0, Color(0.15, 0.15, 0.15))
-					for q in mini((b["crates"] as Array).size(), 4):
-						draw_rect(Rect2(p.x - 12.0 + float(q) * 7.0, p.y - 17.0, 7.0, 8.0), Color(0.62, 0.42, 0.2))
-						draw_rect(Rect2(p.x - 12.0 + float(q) * 7.0, p.y - 17.0, 7.0, 8.0), Color(0.3, 0.18, 0.08), false, 1.0)
+		var p: Vector2 = _robot_at(b)
+		if b["st"] == "swing":
+			var ahead: float = 1.0 if bool(flip_of.get(int(b["id"]), false)) else -1.0
+			for q in 4:
+				var ph: float = fposmod(_mach_t * 2.2 + float(q) * 0.25, 1.0)
+				var bit: Vector2 = p + Vector2(ahead * (24.0 + 10.0 * ph + 3.0 * float(q % 2)), -8.0 - 26.0 * sin(ph * PI))
+				draw_circle(bit, 2.0, Color(0.55, 0.75, 0.25, 1.0 - ph) if q % 2 == 0 else Color(1.0, 0.85, 0.3, 1.0 - ph))
 		var dot: Color = Color(0.3, 0.9, 0.35)
 		match String(b["st"]):
 			"idle":
 				dot = Color(0.85, 0.15, 0.12) if b["why"] in ["depot_full"] else (Color(0.95, 0.75, 0.2) if b["why"] in ["wallet_full", "ground_full"] else Color(0.6, 0.6, 0.62))
 			"load":
 				dot = Color(0.95, 0.75, 0.2)
-		var dot_y: float = (-58.0 if use_sprite else -32.0)
-		draw_circle(Vector2(p.x, p.y + dot_y + bob), 4.2, Color(0.08, 0.08, 0.08, 0.8))
-		draw_circle(Vector2(p.x, p.y + dot_y + bob), 3.0, dot)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		draw_circle(p + Vector2(0.0, -58.0), 4.2, Color(0.08, 0.08, 0.08, 0.8))
+		draw_circle(p + Vector2(0.0, -58.0), 3.0, dot)
 
-## The machine's live parts: three small fill gauges (corn waiting / popcorn / seasoned), kernels popping out of the glass while it
-## works, orange seasoning sparks, and a blinking red mark when its output is full (the machine is BLOCKED -- collect to resume). The
-## gauges turn red when full. No text.
+## A golden ear that lies on the ground stays findable behind the corn: a small white twinkle over it, from the moment it has landed until it
+## is picked up. Never before the cut (#189): only ears that exist are read here.
+func golden_marks() -> Array:
+	return view.sim.golden_drops.filter(func(g: Dictionary) -> bool: return g["area"] == view.sim.area and not view.hidden_ears.has(int(g["id"])))
+
+
+func _draw_golden_marks() -> void:
+	for g: Dictionary in golden_marks():
+		var p: Vector2 = view._to_view(g["pos"]) + Vector2(0.0, -34.0 + 2.5 * sin(_mach_t * 3.0 + float(g["id"])))
+		var z: float = 6.5 + 1.8 * sin(_mach_t * 5.0 + float(g["id"]))
+		for k in 2:
+			var r: float = z + (2.5 if k == 0 else 0.0)
+			var w: float = r * (0.42 if k == 0 else 0.28)
+			var pts := PackedVector2Array()
+			for q in 8:
+				pts.append(p + Vector2.from_angle(float(q) / 8.0 * TAU) * (r if q % 2 == 0 else w))
+			draw_colored_polygon(pts, Color(0.35, 0.22, 0.05, 0.75) if k == 0 else Color(1.0, 0.98, 0.80))
+
+
+## The machine's live parts, read through whatever stands in front: three small fill gauges (corn waiting / popcorn / seasoned), steam and
+## kernels popping out while it works, orange seasoning sparks, and a blinking red mark when its output is full (the machine is BLOCKED --
+## collect to resume). The gauges turn red when full. No text.
 func _draw_machine() -> void:
-	var sim = view.sim
-	if not sim.processor_active() or not Defs.AREAS[sim.area].has("sell") or sim.area == "tutorial" or sim.area == "test_plot":
+	if not machine_on():
 		return
+	var sim = view.sim
 	var P: Dictionary = Defs.PROCESSOR
 	var pr: Dictionary = sim.processor_of(sim.area)
 	var c: Vector2 = view._to_view(Defs.processor_site(sim.area))
 	var gx: float = c.x - 30.0
-	var gy: float = c.y - 118.0
+	var gy: float = c.y - 138.0
 	var specs: Array = [["in", "cap_in", Color(0.9, 0.78, 0.2)], ["pop", "cap_pop", Color(1.0, 0.97, 0.85)]]
 	if sim.seasoning_on():
 		specs.append(["sea", "cap_sea", Color(1.0, 0.55, 0.12)])
@@ -634,26 +834,29 @@ func _draw_machine() -> void:
 		draw_rect(Rect2(x, gy, 14.0, 36.0), Color(0.1, 0.1, 0.1, 0.75))
 		var col: Color = Color(0.9, 0.2, 0.15) if frac >= 1.0 else sp[2]
 		draw_rect(Rect2(x + 2.0, gy + 34.0 - 32.0 * frac, 10.0, 32.0 * frac), col)
-	if int(pr["in"]) >= 1 and int(pr["pop"]) < int(P["cap_pop"]) and atlas.has("machine/popcorn_on"):
-		atlas.draw(self, "machine/popcorn_on", c)      # Step 20: the working frame over the static body
-	if int(pr["in"]) >= 1 and int(pr["pop"]) < int(P["cap_pop"]):
+	if popping(pr):
+		var vent: Vector2 = c + Vector2(0.0, -76.0)
+		for q in 4:
+			var ps: float = fposmod(_mach_t * 0.8 + float(q) * 0.25, 1.0)
+			draw_circle(vent + Vector2(8.0 * ps + 3.0 * sin(float(q) * 2.0 + ps * 5.0), -24.0 * ps), 4.0 + 6.0 * ps, Color(0.96, 0.95, 0.94, 0.55 * (1.0 - ps)))
 		for q in 5:
 			var ph: float = fposmod(_mach_t * 1.6 + float(q) * 0.2, 1.0)
-			var kx: float = c.x - 16.0 + float(q) * 8.0 + sin(ph * 9.0 + float(q)) * 4.0
-			var ky: float = c.y - 52.0 - 38.0 * sin(ph * PI)
-			draw_circle(Vector2(kx, ky), 5.0, Color(1.0, 0.98, 0.88, 0.9 * (1.0 - ph * 0.5)))
+			var kn: Vector2 = vent + Vector2((float(q) - 2.0) * 11.0 * ph, 4.0 - 30.0 * sin(ph * PI))
+			draw_circle(kn, 3.2, Color(1.0, 0.98, 0.88, 1.0 - ph * 0.6))
 	if sim.seasoning_on() and int(pr["t2"]) > 0:
+		var sm: Vector2 = view._to_view(Defs.processor_site(sim.area) + Vector2(1.9, 0.0))
 		for q in 4:
 			var ph2: float = fposmod(_mach_t * 2.0 + float(q) * 0.25, 1.0)
-			draw_circle(Vector2(c.x + 98.0 + sin(float(q) * 2.0) * 9.0, c.y - 30.0 - 30.0 * ph2), 3.4, Color(1.0, 0.55, 0.12, 1.0 - ph2))
+			draw_circle(sm + Vector2(-14.0 + sin(float(q) * 2.0) * 9.0, -46.0 - 30.0 * ph2), 3.0, Color(1.0, 0.55, 0.12, 1.0 - ph2))
 	if blocked and int(_mach_t * 2.5) % 2 == 0:
-		var m: Vector2 = Vector2(c.x + 10.0, c.y - 134.0)
+		var m: Vector2 = Vector2(c.x + 10.0, c.y - 150.0)
 		draw_circle(m, 9.0, Color(0.85, 0.15, 0.12))
 		draw_rect(Rect2(m.x - 1.5, m.y - 5.0, 3.0, 6.0), Color.WHITE)
 		draw_rect(Rect2(m.x - 1.5, m.y + 2.5, 3.0, 2.5), Color.WHITE)
 
 
-func _draw_key(t: float, basket: Vector2) -> void:
+## The key, or a tool that was given: pop -> hover -> absorb: rises from the feet with a back-ease, bobs over the head, then shrinks into the basket.
+func _draw_key(t: float, basket: Vector2, sprite: String) -> void:
 	var feet: Vector2 = view.player_view()
 	var head: Vector2 = feet + Vector2(0.0, -118.0)
 	var at: Vector2
@@ -668,16 +871,4 @@ func _draw_key(t: float, basket: Vector2) -> void:
 		var u2: float = Anim.ease_in_cubic((t - 0.62) / 0.38)
 		at = head.lerp(basket, u2)
 		sc = 1.0 - 0.7 * u2
-	var gold := Color("#ffd23f")
-	var edge := Color("#9a6a12")
-	draw_set_transform(at, 0.0, Vector2(sc, sc))
-	draw_circle(Vector2(-7, 0), 6.0, edge)
-	draw_circle(Vector2(-7, 0), 4.2, gold)
-	draw_circle(Vector2(-7, 0), 1.6, edge)
-	draw_rect(Rect2(-2, -1.6, 15, 3.2), edge)
-	draw_rect(Rect2(-1.5, -0.9, 14, 1.8), gold)
-	draw_rect(Rect2(8, 0, 2.6, 5), edge)
-	draw_rect(Rect2(8.6, 0.6, 1.4, 3.6), gold)
-	draw_rect(Rect2(4, 0, 2.6, 4), edge)
-	draw_rect(Rect2(4.6, 0.6, 1.4, 2.6), gold)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	_sprite_scaled(sprite, at, sc * 1.5, Color.WHITE)

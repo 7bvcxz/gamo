@@ -1,7 +1,7 @@
 {
   "format": "gamo-qa-requirements",
   "format_version": 1,
-  "_why": "What Quadrillion Corn must do for a release (Step 36, #233). The gate runs 35 of the game's 36 test files; the one left out measures speed (test_perf), which a busy machine fails: the game's own rule runs it (quadrillion-corn/tests/run.sh). The team gate of Step 28 (#224) is another matter: this one does not speak for it. What nothing here covers is listed so that qa.discover shows it: the browser is the game's own suite's (its tests/e2e, by its own tools).",
+  "_why": "What Quadrillion Corn must do for a release (Step 36, #233). The gate runs 36 of the game's 37 test files; the one left out measures speed (test_perf), which a busy machine fails: the game's own rule runs it (quadrillion-corn/tests/run.sh). The team gate of Step 28 (#224) is another matter: this one does not speak for it. What nothing here covers is listed so that qa.discover shows it: the browser is the game's own suite's (its tests/e2e, by its own tools).",
   "requirements": [
     {
       "id": "REQ-FIRST-PLAY",

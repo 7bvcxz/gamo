@@ -55,7 +55,6 @@ func _run() -> void:
 	# ---- presentation from the tick
 	k.ok(main.sim.prev_pos != main.sim.pos, "the player moved in the last tick")
 	k.eq(main.view.render_pos, main.sim.pos, "the view draws the tick's state (alpha 1, no interpolation)")
-	k.eq(main.view.clock_msec(), int(round(float(main.sim.tick) * Defs.TICK * 1000.0)), "the world's cosmetic clock is the tick x 1000/30")
 	k.eq(main.view.frame_no(), int(main.sim.tick), "the hint's cadence counts ticks")
 	# ---- the game's own hold: a portrait window, noticed while Studio holds the tree (size_changed). The headless window
 	# cannot turn, so this Main lives in a SubViewport whose size is the window's

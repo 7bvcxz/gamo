@@ -77,7 +77,7 @@ try {
   // reads that write nothing. A script error ends a function early, so all five checks and no SCRIPT ERROR are required
   const st0 = spawnSync(process.env.GODOT || 'godot', ['--headless', '--path', path.join(copy, GAME), '--script', path.join(STUDIO, 'adapters', GAME, 'tools', 'adapter_selftest.gd')], { encoding: 'utf8', timeout: 600000, env: { ...process.env, QC_NO_SAVE: '1', ...XDG, CORN_ADAPTER: ADAPTER } });
   const stText = `${st0.stdout}\n${st0.stderr}`; fs.writeFileSync(path.join(out, 'adapter-selftest.log'), stText);
-  check('the adapter\'s self-test on the game: 8/8, no script error', st0.status === 0 && /^SELFTEST 8\/8 of 8/m.test(stText) && !/SCRIPT ERROR/.test(stText), stText.split('\n').filter((l) => /^(ok|FAIL|SELFTEST)|SCRIPT ERROR/.test(l)));
+  check('the adapter\'s self-test on the game: 9/9, no script error', st0.status === 0 && /^SELFTEST 9\/9 of 9/m.test(stText) && !/SCRIPT ERROR/.test(stText), stText.split('\n').filter((l) => /^(ok|FAIL|SELFTEST)|SCRIPT ERROR/.test(l)));
   // ---- 1. the walk, four times
   const W = { AB_FRAMES: '1800', AB_SCRIPT: 'walk' };
   const runs = { 'walk-plain-1': ab('walk-plain-1', W), 'walk-adapter-1': ab('walk-adapter-1', { ...W, AB_ADAPTER: ADAPTER }), 'walk-plain-2': ab('walk-plain-2', W), 'walk-adapter-2': ab('walk-adapter-2', { ...W, AB_ADAPTER: ADAPTER }) };

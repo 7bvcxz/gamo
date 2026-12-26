@@ -3,6 +3,7 @@ extends SceneTree
 ## atlases validate against tools/art/spec.json, the manifest is complete and
 ## honest about what is placeholder, and the keying code does what it says.
 const Kit = preload("res://tests/kit.gd")
+const Gate = preload("res://tools/art/pack_gate.gd")
 const Validate = preload("res://tools/art/validate.gd")
 const Keying = preload("res://tools/art/keying.gd")
 
@@ -107,21 +108,38 @@ func _initialize() -> void:
 	rgba[(17 * 20 + 17) * 4 + 3] = 255
 	var kept: Dictionary = Keying.keep_bodies(rgba, 20, 20, 0.05)
 	k.eq(int(kept["kept"]), 1, "the speck is dropped, the body is kept")
-	# Step 20: the v02 pack atlas (robots, machines): provenance, bounds, anchors, and that the runtime Atlas serves them
-	var p2: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/pack2.json"))
-	var p2img := Image.load_from_file(ProjectSettings.globalize_path("res://" + String(p2["atlas"]["file"])))
-	k.ok(p2img != null and p2img.get_width() == int(p2["atlas"]["size"][0]) and p2img.get_height() == int(p2["atlas"]["size"][1]), "pack2 atlas file matches its declared size")
-	k.ok((p2["sprites"] as Dictionary).size() >= 10, "pack2 lists the robots and machines (%d)" % (p2["sprites"] as Dictionary).size())
+	# the two Drive packs (tools/art/pack3.gd): provenance, bounds, anchors, and what a keyed sprite must be
+	var p3: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/pack3.json"))
+	var p3img := Image.load_from_file(ProjectSettings.globalize_path("res://" + String(p3["atlas"]["file"])))
+	k.ok(p3img != null and p3img.get_width() == int(p3["atlas"]["size"][0]) and p3img.get_height() == int(p3["atlas"]["size"][1]), "pack3 atlas file matches its declared size")
+	k.ok(p3img.get_width() <= 1024 and p3img.get_height() <= 1024, "one page of at most 1024 px")
+	var imp3: String = FileAccess.get_file_as_string("res://assets/art/pack3.png.import")
+	k.ok(imp3.contains("mipmaps/generate=true") and imp3.contains("compress/mode=0"), "pack3: mipmaps generated, lossless")
+	var picked: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/art/pack3_spec.json"))
+	k.eq((p3["sprites"] as Dictionary).size(), (picked["sprites"] as Array).size(), "the atlas holds what the selection lists")
+	k.ok((picked["rejected"] as Array).size() >= 20 and (picked["rejected"] as Array).all(func(q: Dictionary) -> bool: return String(q["reason"]).length() > 10), "what was not taken is listed with its reason")
 	var at: RefCounted = load("res://scripts/Atlas.gd").new()
-	for sn: String in p2["sprites"]:
-		var sp: Dictionary = p2["sprites"][sn]
+	for sn: String in p3["sprites"]:
+		var sp: Dictionary = p3["sprites"][sn]
 		var r: Array = sp["rect"]
 		var an: Array = sp["anchor"]
-		k.ok(int(r[0]) >= 0 and int(r[1]) >= 0 and int(r[0]) + int(r[2]) <= p2img.get_width() and int(r[1]) + int(r[3]) <= p2img.get_height(), sn + ": cell inside the atlas")
-		k.ok(int(an[0]) >= 0 and int(an[0]) < int(r[2]) and int(an[1]) > 0 and int(an[1]) <= int(r[3]), sn + ": anchor inside the cell")
-		k.ok(String(sp["source"]["sha256"]).length() == 64 and sp["source"].has("cell"), sn + ": source sheet hash and cell id recorded")
+		k.ok(int(r[0]) >= 0 and int(r[1]) >= 0 and int(r[0]) + int(r[2]) <= p3img.get_width() and int(r[1]) + int(r[3]) <= p3img.get_height(), sn + ": cell inside the atlas")
+		k.ok(float(an[0]) >= 0.0 and float(an[0]) <= float(r[2]) and float(an[1]) > 0.0 and float(an[1]) <= float(r[3]) + 1.0, sn + ": anchor inside the cell")
+		k.ok(String(sp["source"]["sha256"]).length() == 64 and sp["source"].has("cell"), sn + ": source sheet hash and cell recorded")
 		k.ok(at.has(sn), sn + ": served by the runtime Atlas")
-		# opaque content really is in the cell (not an empty cut)
-		var used: Rect2i = p2img.get_region(Rect2i(int(r[0]), int(r[1]), int(r[2]), int(r[3]))).get_used_rect()
-		k.ok(used.size.x > 30 and used.size.y > 30, sn + ": has opaque content (%dx%d)" % [used.size.x, used.size.y])
+		var im: Image = p3img.get_region(Rect2i(int(r[0]), int(r[1]), int(r[2]), int(r[3])))
+		var used: Rect2i = im.get_used_rect()
+		k.ok(used.size.x > 10 and used.size.y > 10, sn + ": has content (%dx%d)" % [used.size.x, used.size.y])
+		var laid: bool = sn in ["fence/rail", "gate/door"]            # laid edge to edge along the boundary: no margin wanted
+		k.ok(laid or Gate.margin(im) >= Gate.MARGIN, sn + ": a transparent margin of %d px" % Gate.margin(im))
+		if String(sp["source"]["sheet"]).contains("_v02_"):          # keyed here from opaque paper; v03 comes with the artist's own alpha
+			k.ok(Gate.holes(im) <= 6, sn + ": nothing shows through its body (%d px)" % Gate.holes(im))
+		k.ok(Gate.pale_edge(im) < 0.20, sn + ": no paper left on its edge (%.2f)" % Gate.pale_edge(im))
+	# the gate itself: a solid body passes, the same body with a speckled patch does not
+	var body := Image.create(40, 40, false, Image.FORMAT_RGBA8)
+	body.fill_rect(Rect2i(4, 4, 32, 32), Color(0.3, 0.25, 0.2))
+	k.eq(Gate.holes(body), 0, "the hole gate passes a solid body")
+	for q in 30:
+		body.set_pixel(10 + q % 6 * 2, 10 + q / 6 * 2, Color(0, 0, 0, 0))
+	k.ok(Gate.holes(body) >= 30, "and sees a key that ate into it (%d)" % Gate.holes(body))
 	quit(k.finish())

@@ -6,7 +6,8 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import { chromium, snap, sleep, canvasBox } from './play.mjs';
-import { check, open, dev, tap, BASE } from './lib.mjs';
+import { check, open, dev, tap, clock, browserHasIt, BASE } from './lib.mjs';
+const SETTINGS = 'quadrillion_corn_settings.cfg';
 import { installCapture, record, consecutive, savePngs } from './visual_lib.mjs';
 
 const out = process.argv[2] || '';
@@ -201,21 +202,28 @@ async function detailed(page, cdp, ctx, click, touch, tag, shot, send) {
   check(results, !s.hud.settings_open, `${tag} a tap outside the modal closes it`);
 
   // ---- sound survives both directions, with the language kept --------------------------------------------------------
-  const reload = async () => { await sleep(1800); await page.goto(BASE + '?qa=fixture&debug=telemetry'); await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 }); await sleep(1800); return snap(page); };
+  // screen shake: a switch of its own, kept with the language and the sound
   Hh = await H(); await click(Hh.gear); Hh = await H();
-  await click(Hh.set_ko); Hh = await H();
+  check(results, Hh.shake === true && Hh.set_shake[2] > 0, `${tag} the screen shake switch is there, and on`);
+  await click(Hh.set_shake, 500); Hh = await H();
+  check(results, Hh.shake === false, `${tag} a tap turns the shake off`);
+  await click(Hh.gear); await sleep(200);
+  const reload = async (since) => { check(results, await browserHasIt(page, since, 30000, SETTINGS) !== null, `${tag} the browser holds the settings`); await page.goto(BASE + '?qa=fixture&debug=telemetry'); await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 }); await sleep(1800); return snap(page); };
+  Hh = await H(); await click(Hh.gear); Hh = await H();
+  await click(Hh.set_ko); Hh = await H(); let last = await clock(page);
   await click(Hh.sound, 500);
   s = await snap(page);
   check(results, s.audio.muted && s.hud.locale === 'ko', `${tag} muted from the modal while Korean`);
-  s = await reload();
+  s = await reload(last);
+  check(results, s.hud.shake === false, `${tag} after a reload the shake is still off`);
   check(results, s.audio.muted && s.hud.locale === 'ko', `${tag} after a reload: still muted AND still Korean (explicit choice beats the browser's en-US)`, `${s.audio.muted} ${s.hud.locale}`);
   await shot('ko', '50-after-reload');
   await send(page, { settings: true }); await sleep(500);
   Hh = await H();
   await click(Hh.sound, 500); s = await snap(page);
   check(results, !s.audio.muted && s.hud.locale === 'ko', `${tag} unmuted from the modal`);
-  Hh = await H(); await click(Hh.set_en, 500);
-  s = await reload();
+  Hh = await H(); last = await clock(page); await click(Hh.set_en, 500);
+  s = await reload(last);
   check(results, !s.audio.muted && s.hud.locale === 'en', `${tag} after a reload: sound on AND English (both directions)`, `${s.audio.muted} ${s.hud.locale}`);
 }
 
@@ -238,8 +246,8 @@ async function localeRun() {
       const cdp = await ctx.newCDPSession(page);
       const b = await canvasBox(page);
       const click = async (r) => { await tap(cdp, { x: b.x + (r[0] + r[2] / 2) * b.w, y: b.y + (r[1] + r[3] / 2) * b.h }); await sleep(450); };
-      await click(s.hud.gear); let H = (await snap(page)).hud; await click(H.set_en);
-      await sleep(1800);
+      await click(s.hud.gear); let H = (await snap(page)).hud; const chosen = await clock(page); await click(H.set_en);
+      check(results, await browserHasIt(page, chosen, 30000, SETTINGS) !== null, '[first run] the browser holds the settings');
       await page.goto(BASE + '?qa=fixture&debug=telemetry');
       await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 }); await sleep(1500);
       const s2 = await snap(page);

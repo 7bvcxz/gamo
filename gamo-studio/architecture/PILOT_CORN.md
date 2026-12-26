@@ -137,8 +137,8 @@ switches the seam's physics step off (`set_physics_process(false)`), so in a bro
   stays as the fallback (a game without the seam, or `ctx.event_tap: "telemetry"`), with `upstream_gaps`.
 - **Presentation (CLOCK §7).** Under the seam a frame shows the state after its tick in the world layer:
   - the interpolation `alpha` is 1 for the player and the robots (`render_pos == pos`);
-  - the world's cosmetic motion reads `WorldView.clock_msec()`, which is the tick × 1000/30 there and wall milliseconds as
-    shipped: the golden ear's star (a ±2 px offset frozen at each band redraw) and the bomb's fuse spark;
+  - the world's cosmetic motion runs on the summed frame delta (up to 0.1.13 two pictures, the golden ear's star and the bomb's
+    fuse, read `WorldView.clock_msec()`, the tick × 1000/30 there; 0.1.14 has neither, and the function is gone);
   - FxLayer's hint poll counts `WorldView.frame_no()`, the tick there and engine frames as shipped (engine frames keep
     counting while Studio holds the tree);
   - frame-delta consumers (the turn blend `_turn_comp`, gait, idle cycle, FX, machines, robot bob, the hint ring) run once
@@ -183,7 +183,7 @@ every clock site, and every defect they raised verified at its line. No class wa
 | game | 0 | no wall read, frame counter or timer is in a game-time function. The ticking functions (`_physics_process`, `_tick`, `_dispatch`, `_process`, `Sim.step`, `Robots.step`, `Frontier.step`) are declared `game` with no site in them |
 | wall-operational | 18 | the pacer (`_realtime_ticks`, `_pacer_rebase`: never run under Studio's clock), frame and rebuild metrics, telemetry timestamps, the quarantined save's file name, audio playback |
 | wall-guard | 9 | notices, the synthetic-mouse guard, the confirmation's arming |
-| presentation-free | 14 | HUD flashes and bob, and `WorldView.clock_msec` / `frame_no` (the tick under Studio's clock) |
+| presentation-free | 14 | HUD flashes and bob, and `WorldView.frame_no` (the tick under Studio's clock) |
 | (tooling) | 34 | the game's tests and QA tool: settle waits and timings, never shipped |
 
 Two draw functions are classed `rule` on purpose: `FxLayer._draw_automation` and `_draw_machine` call
@@ -634,7 +634,7 @@ mouse event in a session that has had a touch, and a press into the open confirm
 be, counted (`wall_guarded_inputs`, an `input_wall_guarded` event) and fails `session.verdict` with the reason
 (`corn-clock-28` section 6: touch then mouse → 2 counted, FAIL; mouse only, touch only → 0, PASS). Studio's Corn replays are
 therefore single-pointer: the movement keys for walking, the game's own handlers (action commands) for cards, and the
-`reset` fixture for a reset. The adapter self-test checks that exactly these two paths are named (8/8). The guard is
+`reset` fixture for a reset. The adapter self-test checks that exactly these two paths are named (9/9). The guard is
 conservative (part-2 review P11, stated at part 3): any mouse gesture after any touch is counted, even 100,000 ticks later —
 loud, never silent. No lint ties a game's wall-guard input site to `wall_guarded_input`: a future adapter that forgets the
 hook would be silent; for Corn both paths are complete (`Hud.handle` and `Hud._press`; the keyboard cannot confirm a reset;
@@ -1087,7 +1087,7 @@ What is left, by name:
 - the developer's panel (F3) shows wall time: a checkpoint taken with it open says that it has no picture;
 - the sound that was playing.
 
-**A defect of the game, found by this comparison and not changed here.** When she cuts a golden plant two ears fall, a plain and a golden one, and
-`Sim.cut_plant` tells the `drop` of the plain one with the golden one's number (`next_drop_id - 1`, after that was raised for the golden ear). The view knows the number
+**A defect of the game, found by this comparison (mended in Corn 0.1.14).** When she cut a golden plant two ears fell, a plain and a golden one, and
+`Sim.cut_plant` told the `drop` of the plain one with the golden one's number (`next_drop_id - 1`, after that was raised for the golden ear). The view knows the number
 already and draws one ear: the plain one lies there unseen until the area is loaded again. It can be picked up and is counted, so nothing is lost but the
 picture. The number noted before it is raised would do (`Sim.gd:189-204`). A restored session draws what the run drew: one ear.

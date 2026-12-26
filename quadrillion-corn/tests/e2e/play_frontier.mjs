@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import { chromium, snap, fresh, sleep, canvasBox } from './play.mjs';
-import { check, open, dev, BASE } from './lib.mjs';
+import { check, open, dev, background, BASE } from './lib.mjs';
 
 const out = process.argv[2] || '';
 if (out) fs.mkdirSync(out, { recursive: true });
@@ -84,7 +84,7 @@ check(results, (await snap(page)).debug.golden.earned >= gearn, 'no reward is pa
 
 // ---- reload in the middle of the run
 const pre = F(await snap(page));
-await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await sleep(1700);
+await background(page, results);
 await page.goto(BASE + '?qa=fixture&debug=telemetry');
 await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 }); await sleep(1500);
 s = await snap(page);
@@ -109,7 +109,7 @@ await sleep(500); await shot('84-world-complete');
 H2 = (await snap(page)).hud; await click(H2.close);
 await sleep(8000);
 check(results, F(await snap(page)).completed_at_tick === completeTick, 'completion happened exactly once (the completion tick never changes)');
-await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await sleep(1700);
+await background(page, results);
 await page.goto(BASE + '?qa=fixture&debug=telemetry');
 await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 }); await sleep(1500);
 s = await snap(page);

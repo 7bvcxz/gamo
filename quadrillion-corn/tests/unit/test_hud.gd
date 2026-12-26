@@ -252,6 +252,15 @@ func _run() -> void:
 		hud.set_settings(false)
 		au.set_muted(was)
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(au.SETTINGS_PATH))
+	# --- a bought card shines, and then the HUD rests (it went on drawing every 60 ms for the rest of the game) ------------
+	hud._card_flash[0] = Time.get_ticks_msec()
+	hud._tool_flash[3] = Time.get_ticks_msec()
+	hud.refresh(Vector2(400, 300))
+	k.ok(hud._card_flash.has(0) and hud._tool_flash.has(3), "a bought card's flash is kept while it lasts")
+	hud._card_flash[0] = Time.get_ticks_msec() - hud.FLASH_MSEC
+	hud._tool_flash[3] = Time.get_ticks_msec() - hud.FLASH_MSEC
+	hud.refresh(Vector2(400, 300))
+	k.ok(hud._card_flash.is_empty() and hud._tool_flash.is_empty(), "and forgotten when it is over: nothing asks for another drawing")
 	# --- the carry bubble ------------------------------------------------------------------------
 	sim.carried = 0
 	k.ok(not hud.carry_visible(), "nothing carried: no bubble by the player")

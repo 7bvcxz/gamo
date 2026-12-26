@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { chromium, snap, fresh, sleep, MouseStick, toScreenDir, canvasBox, walkTo } from './play.mjs';
-import { check, open, dev, BASE } from './lib.mjs';
+import { check, open, dev, background, BASE } from './lib.mjs';
 
 const out = process.argv[2] || '';
 if (out) fs.mkdirSync(out, { recursive: true });
@@ -67,7 +67,7 @@ await shot('30-tools-tab-before-buying');
 const idx = { pitchfork: 0, rake: 1, knife: 2, boomerang: 3, vacuum: 4, grenade: 5, cannon: 6, laser: 7, airstrike: 8, giant_bomb: 9 };
 const money = async () => Number((await snap(page)).debug.economy.money_cents);
 const cardTap = async (id) => { const h = (await snap(page)).hud; await click(h.tool_cards[idx[id]]); return snap(page); };
-const prices = { pitchfork: 15000, rake: 20000, knife: 60000, vacuum: 250000, grenade: 600000 };
+const prices = { pitchfork: 10000, rake: 15000, knife: 45000, vacuum: 150000, grenade: 300000 };
 
 // ---- 1. the Pitchfork: exact price, equipped at once, the pickup slot untouched
 let m0 = await money();
@@ -79,7 +79,7 @@ await shot('31-pitchfork-bought');
 // ---- 2. the Rake: pickup slot only
 m0 = await money();
 s = await cardTap('rake');
-check(results, m0 - Number(s.debug.economy.money_cents) === prices.rake, 'tapping the Rake card paid exactly $700');
+check(results, m0 - Number(s.debug.economy.money_cents) === prices.rake, 'tapping the Rake card paid exactly the Rake price');
 check(results, s.debug.equipment.equipped.harvest === 'pitchfork' && s.debug.equipment.equipped.pickup === 'rake', 'the Rake went to the pickup slot and left the Pitchfork where it was', JSON.stringify(s.debug.equipment.equipped));
 // ---- 3. the Knife: a higher harvest tier equips itself, the Pitchfork stays owned
 s = await cardTap('knife');
@@ -173,7 +173,7 @@ for (const pk of ['rake', 'vacuum']) {
 // ---- save and restore
 await setSlots('knife', 'rake');
 const before = await eq();
-await page.evaluate(() => window.dispatchEvent(new Event('blur'))); await sleep(4500);
+await background(page, results);
 await page.goto(BASE + '?qa=fixture&debug=telemetry');
 await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 }); await sleep(1300);
 const after = await snap(page);

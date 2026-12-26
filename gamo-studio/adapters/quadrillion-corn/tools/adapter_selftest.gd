@@ -17,10 +17,10 @@ extends SceneTree
 ##   CORN_ADAPTER=/abs/adapter.gd QC_NO_SAVE=1 XDG_DATA_HOME=<scratch> godot --headless --path <copy> --script /abs/adapter_selftest.gd
 ## Step 28 part 2: the wall-guarded input paths are named for the runner (a mouse after a touch, a press into the reset
 ## confirmation), and nothing else is.
-## Prints `ok`/`FAIL` lines and `SELFTEST <passed>/<total> of 8`; exits with the number of failures. A script error ends a
+## Prints `ok`/`FAIL` lines and `SELFTEST <passed>/<total> of 9`; exits with the number of failures. A script error ends a
 ## function early, so a caller must also require all 8 checks and no SCRIPT ERROR line.
 
-const EXPECTED := 8
+const EXPECTED := 9
 var main: Node
 var frame := 0
 var passed := 0
@@ -49,7 +49,7 @@ func _key(id: String) -> Array:
 	var kind := id.get_slice(":", 0)
 	var rest := id.get_slice(":", 1) if id.contains(":") else ""
 	# after the things of the field the HUD's buttons, in the order the adapter names them (Step 35)
-	return [["player", "drop", "golden", "robot", "ui"].find(kind), ["upgrade", "gear", "close", "settings_done", "world", "settings_en", "settings_ko", "settings_sound", "settings_reset"].find(rest) if kind == "ui" else (int(rest) if rest != "" else -1)]
+	return [["player", "drop", "golden", "robot", "ui"].find(kind), ["upgrade", "gear", "close", "settings_done", "world", "settings_en", "settings_ko", "settings_sound", "settings_shake", "settings_reset", "confirm_reset", "confirm_cancel"].find(rest) if kind == "ui" else (int(rest) if rest != "" else -1)]
 
 func _payload_hash() -> String:
 	return JSON.stringify((load("res://scripts/SaveStore.gd") as GDScript).call("payload", main.sim), "", true).sha256_text()
@@ -139,6 +139,8 @@ func _run() -> void:
 			prev = k
 			after = id
 	var total_ids: int = int(adapter.entities("", 0, 1)["total"])
+	var unknown: Array = seen.keys().filter(func(id: String) -> bool: return _key(id)[0] < 0 or (id.begins_with("ui:") and _key(id)[1] < 0))
+	ok(unknown.is_empty(), "every id that the adapter pages is one this test knows the place of %s" % str(unknown))
 	ok(dup == 0 and seen.size() == total_ids and order_ok, "paging seven at a time: %d ids, %d duplicates, all %d reached, in order %s" % [seen.size(), dup, total_ids, str(order_ok)])
 	for i in 150:
 		sim.drops.pop_back()
@@ -148,8 +150,10 @@ func _run() -> void:
 	sim.golden_earned = 5
 	var a: Dictionary = adapter.command("talent", {"id": "overkill"})
 	var b: Dictionary = adapter.command("talent", {"id": "magnet"})
+	var learned: Array = sim.talents.keys()
 	var c: Dictionary = adapter.command("talent", {"id": "no_such_talent"})
-	ok(bool(a["done"]) and bool(b["done"]) and not bool(c["done"]), "talent: overkill, then magnet, done; an unknown talent changes nothing and says so (done %s)" % str(c["done"]))
+	ok(bool(a["done"]) and bool(b["done"]) and String(c.get("error", "")) == "E_SCHEMA" and not c.has("done") and sim.talents.keys() == learned,
+		"talent: overkill, then magnet, done; an unknown talent is refused by name and changes nothing (%s)" % str(c.get("error", c)))
 
 	# ---- the wall-guarded input paths (Step 28 part 2): a mouse after a touch, a press into the reset confirmation
 	var tap := {"kind": "touch", "pressed": true}

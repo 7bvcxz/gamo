@@ -1,0 +1,1536 @@
+{
+ "atlas": {
+  "file": "assets/art/pack3.png",
+  "size": [
+   1024,
+   576
+  ]
+ },
+ "sprites": {
+  "char/back_idle_0": {
+   "anchor": [
+    37.6,
+    125.4
+   ],
+   "atlas": "pack3",
+   "chest": [
+    56.4,
+    73.3
+   ],
+   "chest_canonical": [
+    56.4,
+    73.3
+   ],
+   "content": [
+    701,
+    5,
+    79,
+    124
+   ],
+   "mag": 1.6667,
+   "rect": [
+    698,
+    3,
+    86,
+    128
+   ],
+   "source": {
+    "cell": "pose_group3_row1_1",
+    "resize": 0.6,
+    "sha256": "d6890fec317b2c58096448aea5a7733daf8707a89cb644497c3ad11cdb94625c",
+    "sheet": "01_character_group_3.png"
+   }
+  },
+  "char/back_idle_1": {
+   "anchor": [
+    37.6,
+    124.4
+   ],
+   "atlas": "pack3",
+   "chest": [
+    55.6,
+    72.1
+   ],
+   "chest_canonical": [
+    56.4,
+    72.3
+   ],
+   "content": [
+    789,
+    5,
+    82,
+    122
+   ],
+   "mag": 1.6667,
+   "rect": [
+    787,
+    3,
+    86,
+    127
+   ],
+   "source": {
+    "cell": "pose_group3_row1_3",
+    "resize": 0.6,
+    "sha256": "d6890fec317b2c58096448aea5a7733daf8707a89cb644497c3ad11cdb94625c",
+    "sheet": "01_character_group_3.png"
+   }
+  },
+  "char/back_walk_0": {
+   "anchor": [
+    38.1,
+    121.4
+   ],
+   "atlas": "pack3",
+   "chest": [
+    59.9,
+    73.0
+   ],
+   "chest_canonical": [
+    56.9,
+    69.3
+   ],
+   "content": [
+    878,
+    5,
+    83,
+    120
+   ],
+   "mag": 1.6667,
+   "rect": [
+    876,
+    3,
+    87,
+    124
+   ],
+   "source": {
+    "cell": "pose_group3_row2_1",
+    "resize": 0.6,
+    "sha256": "d6890fec317b2c58096448aea5a7733daf8707a89cb644497c3ad11cdb94625c",
+    "sheet": "01_character_group_3.png"
+   }
+  },
+  "char/back_walk_1": {
+   "anchor": [
+    36.1,
+    121.4
+   ],
+   "atlas": "pack3",
+   "chest": [
+    57.6,
+    70.1
+   ],
+   "chest_canonical": [
+    54.9,
+    69.3
+   ],
+   "content": [
+    5,
+    187,
+    78,
+    119
+   ],
+   "mag": 1.6667,
+   "rect": [
+    3,
+    185,
+    83,
+    124
+   ],
+   "source": {
+    "cell": "pose_group3_row2_2",
+    "resize": 0.6,
+    "sha256": "d6890fec317b2c58096448aea5a7733daf8707a89cb644497c3ad11cdb94625c",
+    "sheet": "01_character_group_3.png"
+   }
+  },
+  "char/back_walk_2": {
+   "anchor": [
+    36.6,
+    117.4
+   ],
+   "atlas": "pack3",
+   "chest": [
+    57.8,
+    69.5
+   ],
+   "chest_canonical": [
+    55.4,
+    65.3
+   ],
+   "content": [
+    294,
+    187,
+    80,
+    116
+   ],
+   "mag": 1.6667,
+   "rect": [
+    292,
+    185,
+    84,
+    120
+   ],
+   "source": {
+    "cell": "pose_group3_row2_3",
+    "resize": 0.6,
+    "sha256": "d6890fec317b2c58096448aea5a7733daf8707a89cb644497c3ad11cdb94625c",
+    "sheet": "01_character_group_3.png"
+   }
+  },
+  "char/back_walk_3": {
+   "anchor": [
+    36.1,
+    120.4
+   ],
+   "atlas": "pack3",
+   "chest": [
+    54.0,
+    70.1
+   ],
+   "chest_canonical": [
+    54.9,
+    68.3
+   ],
+   "content": [
+    91,
+    187,
+    79,
+    119
+   ],
+   "mag": 1.6667,
+   "rect": [
+    89,
+    185,
+    83,
+    123
+   ],
+   "source": {
+    "cell": "pose_group3_row3_4",
+    "resize": 0.6,
+    "sha256": "d6890fec317b2c58096448aea5a7733daf8707a89cb644497c3ad11cdb94625c",
+    "sheet": "01_character_group_3.png"
+   }
+  },
+  "corn/golden": {
+   "anchor": [
+    28.5,
+    55.2
+   ],
+   "atlas": "pack3",
+   "content": [
+    626,
+    414,
+    53,
+    58
+   ],
+   "rect": [
+    624,
+    412,
+    57,
+    62
+   ],
+   "source": {
+    "cell": "golden_ear_revealed",
+    "resize": 0.8,
+    "sha256": "81c0caf4de2c5c362902b1d2b92590e3a98481881aa9f4be9fca80b7cca62cc2",
+    "sheet": "06_corn_items.png",
+    "why": "drawn only after the cut: nothing marks a golden plant before it (#189, #192)"
+   }
+  },
+  "corn/pile_large": {
+   "anchor": [
+    36.5,
+    37.5
+   ],
+   "atlas": "pack3",
+   "content": [
+    489,
+    495,
+    69,
+    37
+   ],
+   "rect": [
+    487,
+    492,
+    73,
+    42
+   ],
+   "source": {
+    "cell": "large_pile",
+    "resize": 0.62,
+    "sha256": "81c0caf4de2c5c362902b1d2b92590e3a98481881aa9f4be9fca80b7cca62cc2",
+    "sheet": "06_corn_items.png"
+   }
+  },
+  "corn/pile_small": {
+   "anchor": [
+    31.8,
+    33.5
+   ],
+   "atlas": "pack3",
+   "content": [
+    618,
+    494,
+    59,
+    33
+   ],
+   "rect": [
+    616,
+    492,
+    63,
+    38
+   ],
+   "source": {
+    "cell": "small_pile",
+    "resize": 0.62,
+    "sha256": "81c0caf4de2c5c362902b1d2b92590e3a98481881aa9f4be9fca80b7cca62cc2",
+    "sheet": "06_corn_items.png"
+   }
+  },
+  "deco/bush_berries": {
+   "anchor": [
+    38.8,
+    52.8
+   ],
+   "atlas": "pack3",
+   "content": [
+    770,
+    414,
+    71,
+    53
+   ],
+   "rect": [
+    767,
+    412,
+    76,
+    58
+   ],
+   "source": {
+    "cell": "bush_berries",
+    "resize": 0.8,
+    "sha256": "c78c3354bde97c83cb82356e74eafa96581c1325d6b7b1f84e329de45b4bfed8",
+    "sheet": "09_fence_and_small_props.png"
+   }
+  },
+  "deco/bush_green": {
+   "anchor": [
+    40.4,
+    59.8
+   ],
+   "atlas": "pack3",
+   "content": [
+    392,
+    415,
+    76,
+    59
+   ],
+   "rect": [
+    390,
+    412,
+    80,
+    65
+   ],
+   "source": {
+    "cell": "bush_green",
+    "resize": 0.8,
+    "sha256": "c78c3354bde97c83cb82356e74eafa96581c1325d6b7b1f84e329de45b4bfed8",
+    "sheet": "09_fence_and_small_props.png"
+   }
+  },
+  "deco/bush_orange": {
+   "anchor": [
+    38.8,
+    54.8
+   ],
+   "atlas": "pack3",
+   "content": [
+    686,
+    414,
+    75,
+    55
+   ],
+   "rect": [
+    684,
+    412,
+    80,
+    60
+   ],
+   "source": {
+    "cell": "bush_orange",
+    "resize": 0.8,
+    "sha256": "c78c3354bde97c83cb82356e74eafa96581c1325d6b7b1f84e329de45b4bfed8",
+    "sheet": "09_fence_and_small_props.png"
+   }
+  },
+  "deco/bush_yellow": {
+   "anchor": [
+    40.5,
+    57.8
+   ],
+   "atlas": "pack3",
+   "content": [
+    543,
+    414,
+    76,
+    59
+   ],
+   "rect": [
+    540,
+    412,
+    81,
+    63
+   ],
+   "source": {
+    "cell": "bush_yellow",
+    "resize": 0.8,
+    "sha256": "c78c3354bde97c83cb82356e74eafa96581c1325d6b7b1f84e329de45b4bfed8",
+    "sheet": "09_fence_and_small_props.png"
+   }
+  },
+  "deco/flowers_pink": {
+   "anchor": [
+    28.6,
+    43.6
+   ],
+   "atlas": "pack3",
+   "content": [
+    364,
+    494,
+    54,
+    43
+   ],
+   "rect": [
+    362,
+    492,
+    58,
+    47
+   ],
+   "source": {
+    "cell": "flowers_pink",
+    "resize": 0.7,
+    "sha256": "c78c3354bde97c83cb82356e74eafa96581c1325d6b7b1f84e329de45b4bfed8",
+    "sheet": "09_fence_and_small_props.png"
+   }
+  },
+  "deco/flowers_white": {
+   "anchor": [
+    29.8,
+    40.9
+   ],
+   "atlas": "pack3",
+   "content": [
+    425,
+    494,
+    56,
+    41
+   ],
+   "rect": [
+    423,
+    492,
+    61,
+    45
+   ],
+   "source": {
+    "cell": "flowers_white",
+    "resize": 0.7,
+    "sha256": "c78c3354bde97c83cb82356e74eafa96581c1325d6b7b1f84e329de45b4bfed8",
+    "sheet": "09_fence_and_small_props.png"
+   }
+  },
+  "deco/flowers_yellow": {
+   "anchor": [
+    24.6,
+    35.6
+   ],
+   "atlas": "pack3",
+   "content": [
+    565,
+    494,
+    45,
+    35
+   ],
+   "rect": [
+    563,
+    492,
+    50,
+    39
+   ],
+   "source": {
+    "cell": "flowers_yellow",
+    "resize": 0.7,
+    "sha256": "c78c3354bde97c83cb82356e74eafa96581c1325d6b7b1f84e329de45b4bfed8",
+    "sheet": "09_fence_and_small_props.png"
+   }
+  },
+  "deco/pebbles": {
+   "anchor": [
+    17.8,
+    21.9
+   ],
+   "atlas": "pack3",
+   "content": [
+    773,
+    494,
+    29,
+    22
+   ],
+   "rect": [
+    770,
+    492,
+    35,
+    26
+   ],
+   "source": {
+    "cell": "pebbles",
+    "resize": 0.7,
+    "sha256": "c78c3354bde97c83cb82356e74eafa96581c1325d6b7b1f84e329de45b4bfed8",
+    "sheet": "09_fence_and_small_props.png"
+   }
+  },
+  "deco/rock_a": {
+   "anchor": [
+    54.9,
+    71.8
+   ],
+   "atlas": "pack3",
+   "content": [
+    5,
+    414,
+    105,
+    73
+   ],
+   "rect": [
+    3,
+    412,
+    109,
+    77
+   ],
+   "source": {
+    "cell": "rock_large",
+    "resize": 0.8,
+    "sha256": "c78c3354bde97c83cb82356e74eafa96581c1325d6b7b1f84e329de45b4bfed8",
+    "sheet": "09_fence_and_small_props.png"
+   }
+  },
+  "deco/rock_b": {
+   "anchor": [
+    39.4,
+    49.8
+   ],
+   "atlas": "pack3",
+   "content": [
+    848,
+    414,
+    74,
+    50
+   ],
+   "rect": [
+    846,
+    412,
+    78,
+    55
+   ],
+   "source": {
+    "cell": "rock_medium",
+    "resize": 0.8,
+    "sha256": "c78c3354bde97c83cb82356e74eafa96581c1325d6b7b1f84e329de45b4bfed8",
+    "sheet": "09_fence_and_small_props.png"
+   }
+  },
+  "deco/sunflowers": {
+   "anchor": [
+    42.2,
+    61.8
+   ],
+   "atlas": "pack3",
+   "content": [
+    223,
+    415,
+    82,
+    62
+   ],
+   "rect": [
+    221,
+    412,
+    86,
+    67
+   ],
+   "source": {
+    "cell": "sunflowers",
+    "resize": 0.8,
+    "sha256": "c78c3354bde97c83cb82356e74eafa96581c1325d6b7b1f84e329de45b4bfed8",
+    "sheet": "09_fence_and_small_props.png"
+   }
+  },
+  "deco/tree_red": {
+   "anchor": [
+    79.2,
+    141.6
+   ],
+   "atlas": "pack3",
+   "content": [
+    543,
+    5,
+    148,
+    144
+   ],
+   "rect": [
+    541,
+    3,
+    154,
+    149
+   ],
+   "source": {
+    "cell": "tree_2",
+    "resize": 0.9,
+    "sha256": "8a348879bc725e8e5598452141935181f4716f20044d39150442eef5decbd9d1",
+    "sheet": "10_trees.png"
+   }
+  },
+  "deco/tree_yellow": {
+   "anchor": [
+    57.0,
+    116.4
+   ],
+   "atlas": "pack3",
+   "content": [
+    177,
+    187,
+    110,
+    118
+   ],
+   "rect": [
+    175,
+    185,
+    114,
+    122
+   ],
+   "source": {
+    "cell": "tree_6",
+    "resize": 0.9,
+    "sha256": "8a348879bc725e8e5598452141935181f4716f20044d39150442eef5decbd9d1",
+    "sheet": "10_trees.png"
+   }
+  },
+  "depot/crate_empty": {
+   "anchor": [
+    22.0,
+    45.3
+   ],
+   "atlas": "pack3",
+   "content": [
+    222,
+    494,
+    40,
+    44
+   ],
+   "rect": [
+    220,
+    492,
+    44,
+    48
+   ],
+   "source": {
+    "cell": [
+     529.0,
+     866.0,
+     61.0,
+     66.0
+    ],
+    "resize": 0.72,
+    "sha256": "d148fbb3fad3e7ddeb03aadfd08963327191f477038b656aea22fd617d25a963",
+    "sheet": "QC_AssetPack_v02_A.png"
+   }
+  },
+  "depot/crate_full": {
+   "anchor": [
+    22.1,
+    43.6
+   ],
+   "atlas": "pack3",
+   "content": [
+    316,
+    494,
+    41,
+    43
+   ],
+   "rect": [
+    314,
+    492,
+    45,
+    47
+   ],
+   "source": {
+    "cell": [
+     649.0,
+     866.0,
+     60.0,
+     66.0
+    ],
+    "resize": 0.72,
+    "sha256": "d148fbb3fad3e7ddeb03aadfd08963327191f477038b656aea22fd617d25a963",
+    "sheet": "QC_AssetPack_v02_A.png"
+   }
+  },
+  "depot/crate_part": {
+   "anchor": [
+    21.6,
+    43.6
+   ],
+   "atlas": "pack3",
+   "content": [
+    269,
+    494,
+    40,
+    43
+   ],
+   "rect": [
+    267,
+    492,
+    44,
+    47
+   ],
+   "source": {
+    "cell": [
+     590.0,
+     866.0,
+     59.0,
+     66.0
+    ],
+    "resize": 0.72,
+    "sha256": "d148fbb3fad3e7ddeb03aadfd08963327191f477038b656aea22fd617d25a963",
+    "sheet": "QC_AssetPack_v02_A.png"
+   }
+  },
+  "depot/pallet": {
+   "anchor": [
+    51.5,
+    69.8
+   ],
+   "atlas": "pack3",
+   "content": [
+    117,
+    414,
+    99,
+    69
+   ],
+   "rect": [
+    115,
+    412,
+    103,
+    73
+   ],
+   "source": {
+    "cell": "pallet_single",
+    "resize": 0.62,
+    "sha256": "030800ba6dfb297558e6257a48e6abc822dc221cfd6d0aae27b1f9032ab1d630",
+    "sheet": "13_logistics.png"
+   }
+  },
+  "fence/post": {
+   "anchor": [
+    22.6,
+    70.8
+   ],
+   "atlas": "pack3",
+   "content": [
+    877,
+    314,
+    42,
+    75
+   ],
+   "rect": [
+    875,
+    312,
+    46,
+    80
+   ],
+   "source": {
+    "cell": "fence_post",
+    "resize": 0.8,
+    "sha256": "c78c3354bde97c83cb82356e74eafa96581c1325d6b7b1f84e329de45b4bfed8",
+    "sheet": "09_fence_and_small_props.png"
+   }
+  },
+  "fence/rail": {
+   "anchor": [
+    0.0,
+    36.2
+   ],
+   "atlas": "pack3",
+   "content": [
+    682,
+    492,
+    85,
+    37
+   ],
+   "rect": [
+    682,
+    492,
+    85,
+    37
+   ],
+   "source": {
+    "cell": [
+     76.0,
+     172.0,
+     106.0,
+     46.0
+    ],
+    "resize": 0.8,
+    "sha256": "c78c3354bde97c83cb82356e74eafa96581c1325d6b7b1f84e329de45b4bfed8",
+    "sheet": "09_fence_and_small_props.png",
+    "why": "between the posts of fence_short, sheared to the two slopes of the boundary"
+   }
+  },
+  "fx/bomb": {
+   "anchor": [
+    45.6,
+    113.3
+   ],
+   "atlas": "pack3",
+   "content": [
+    381,
+    188,
+    99,
+    113
+   ],
+   "rect": [
+    379,
+    185,
+    104,
+    118
+   ],
+   "source": {
+    "cell": "giant_bomb",
+    "resize": 0.44,
+    "sha256": "0b9e4bc67912308a428e17bce47c73f4d3ae1c85b9a01db475d72cc14aaafb5a",
+    "sheet": "04_large_tools.png",
+    "why": "the leaves lying round its foot are cut: the bomb is carried and falls from the sky"
+   },
+   "to": [
+    87.5,
+    17.0
+   ]
+  },
+  "fx/plane": {
+   "anchor": [
+    46.5,
+    46.9
+   ],
+   "atlas": "pack3",
+   "content": [
+    665,
+    314,
+    99,
+    80
+   ],
+   "rect": [
+    662,
+    312,
+    104,
+    85
+   ],
+   "source": {
+    "cell": "airstrike",
+    "resize": 0.55,
+    "sha256": "0b9e4bc67912308a428e17bce47c73f4d3ae1c85b9a01db475d72cc14aaafb5a",
+    "sheet": "04_large_tools.png",
+    "why": "the painted exhaust is cut: it trails downwards while the plane flies level"
+   },
+   "to": [
+    21.8,
+    60.6
+   ]
+  },
+  "gate/door": {
+   "anchor": [
+    0.0,
+    88.0
+   ],
+   "atlas": "pack3",
+   "content": [
+    571,
+    312,
+    88,
+    88
+   ],
+   "rect": [
+    571,
+    312,
+    88,
+    88
+   ],
+   "source": {
+    "cell": [
+     724.0,
+     883.0,
+     88.0,
+     89.0
+    ],
+    "resize": 1.0,
+    "sha256": "c4cdc61ed1ab57ecdf32368c3bcdfce05eb0e55528d54c8ed106b025b27a1999",
+    "sheet": "08_buildings.png",
+    "why": "only the door of gate_locked: its roof cannot be sheared"
+   }
+  },
+  "gate/leaf": {
+   "anchor": [
+    3.0,
+    79.0
+   ],
+   "atlas": "pack3",
+   "content": [
+    771,
+    314,
+    26,
+    80
+   ],
+   "rect": [
+    769,
+    312,
+    30,
+    84
+   ],
+   "source": {
+    "cell": [
+     207.0,
+     1405.0,
+     27.0,
+     80.0
+    ],
+    "resize": 1.0,
+    "sha256": "c4cdc61ed1ab57ecdf32368c3bcdfce05eb0e55528d54c8ed106b025b27a1999",
+    "sheet": "08_buildings.png",
+    "why": "one open leaf of gate_open"
+   },
+   "to": [
+    26.0,
+    65.0
+   ]
+  },
+  "item/key": {
+   "anchor": [
+    24.4,
+    25.0
+   ],
+   "atlas": "pack3",
+   "content": [
+    97,
+    494,
+    44,
+    46
+   ],
+   "rect": [
+    95,
+    492,
+    48,
+    50
+   ],
+   "source": {
+    "cell": "key",
+    "resize": 0.72,
+    "sha256": "c78c3354bde97c83cb82356e74eafa96581c1325d6b7b1f84e329de45b4bfed8",
+    "sheet": "09_fence_and_small_props.png"
+   },
+   "to": [
+    9.2,
+    43.7
+   ]
+  },
+  "item/popcorn": {
+   "anchor": [
+    22.6,
+    49.4
+   ],
+   "atlas": "pack3",
+   "content": [
+    929,
+    414,
+    43,
+    48
+   ],
+   "rect": [
+    927,
+    412,
+    47,
+    52
+   ],
+   "source": {
+    "cell": "plain_tub",
+    "resize": 0.62,
+    "sha256": "dde0239d1fe5d267476124b927ea9d8c225ee1fb53d43d773a95840f088c5fc8",
+    "sheet": "15_factory_products.png"
+   }
+  },
+  "item/seasoned": {
+   "anchor": [
+    23.1,
+    49.4
+   ],
+   "atlas": "pack3",
+   "content": [
+    5,
+    494,
+    44,
+    48
+   ],
+   "rect": [
+    3,
+    492,
+    48,
+    52
+   ],
+   "source": {
+    "cell": "spicy_tub",
+    "resize": 0.62,
+    "sha256": "dde0239d1fe5d267476124b927ea9d8c225ee1fb53d43d773a95840f088c5fc8",
+    "sheet": "15_factory_products.png"
+   }
+  },
+  "machine/popcorn": {
+   "anchor": [
+    64.4,
+    177.0
+   ],
+   "atlas": "pack3",
+   "content": [
+    5,
+    5,
+    126,
+    175
+   ],
+   "rect": [
+    3,
+    3,
+    130,
+    179
+   ],
+   "source": {
+    "cell": [
+     1044.0,
+     540.0,
+     110.0,
+     150.0
+    ],
+    "resize": 1.25,
+    "sha256": "d148fbb3fad3e7ddeb03aadfd08963327191f477038b656aea22fd617d25a963",
+    "sheet": "QC_AssetPack_v02_A.png"
+   }
+  },
+  "machine/popcorn_on": {
+   "anchor": [
+    64.4,
+    153.0
+   ],
+   "atlas": "pack3",
+   "content": [
+    278,
+    5,
+    126,
+    151
+   ],
+   "rect": [
+    276,
+    3,
+    130,
+    155
+   ],
+   "source": {
+    "cell": [
+     1167.0,
+     560.0,
+     110.0,
+     130.0
+    ],
+    "resize": 1.25,
+    "sha256": "d148fbb3fad3e7ddeb03aadfd08963327191f477038b656aea22fd617d25a963",
+    "sheet": "QC_AssetPack_v02_A.png",
+    "why": "the painted steam is cut (the engine draws steam only while it pops) and the rim it hid is painted in"
+   }
+  },
+  "machine/seasoner": {
+   "anchor": [
+    64.5,
+    149.2
+   ],
+   "atlas": "pack3",
+   "content": [
+    411,
+    5,
+    125,
+    146
+   ],
+   "rect": [
+    409,
+    3,
+    129,
+    150
+   ],
+   "source": {
+    "cell": [
+     1286.0,
+     556.0,
+     111.0,
+     128.0
+    ],
+    "resize": 1.25,
+    "sha256": "d148fbb3fad3e7ddeb03aadfd08963327191f477038b656aea22fd617d25a963",
+    "sheet": "QC_AssetPack_v02_A.png"
+   }
+  },
+  "machine/seasoner_on": {
+   "anchor": [
+    68.5,
+    159.2
+   ],
+   "atlas": "pack3",
+   "content": [
+    138,
+    5,
+    133,
+    156
+   ],
+   "rect": [
+    136,
+    3,
+    137,
+    160
+   ],
+   "source": {
+    "cell": [
+     1407.0,
+     549.0,
+     116.0,
+     135.0
+    ],
+    "resize": 1.25,
+    "sha256": "d148fbb3fad3e7ddeb03aadfd08963327191f477038b656aea22fd617d25a963",
+    "sheet": "QC_AssetPack_v02_A.png"
+   }
+  },
+  "robot/collector": {
+   "anchor": [
+    55.5,
+    92.2
+   ],
+   "atlas": "pack3",
+   "content": [
+    233,
+    314,
+    107,
+    91
+   ],
+   "rect": [
+    231,
+    312,
+    111,
+    95
+   ],
+   "source": {
+    "cell": [
+     684.0,
+     542.0,
+     145.0,
+     124.0
+    ],
+    "resize": 0.8,
+    "sha256": "d148fbb3fad3e7ddeb03aadfd08963327191f477038b656aea22fd617d25a963",
+    "sheet": "QC_AssetPack_v02_A.png"
+   }
+  },
+  "robot/collector_load": {
+   "anchor": [
+    57.4,
+    92.2
+   ],
+   "atlas": "pack3",
+   "content": [
+    347,
+    314,
+    110,
+    91
+   ],
+   "rect": [
+    345,
+    312,
+    114,
+    95
+   ],
+   "source": {
+    "cell": [
+     684.0,
+     674.0,
+     148.0,
+     124.0
+    ],
+    "resize": 0.8,
+    "sha256": "d148fbb3fad3e7ddeb03aadfd08963327191f477038b656aea22fd617d25a963",
+    "sheet": "QC_AssetPack_v02_A.png"
+   }
+  },
+  "robot/harvester": {
+   "anchor": [
+    53.0,
+    91.2
+   ],
+   "atlas": "pack3",
+   "content": [
+    464,
+    314,
+    102,
+    90
+   ],
+   "rect": [
+    462,
+    312,
+    106,
+    94
+   ],
+   "source": {
+    "cell": [
+     530.0,
+     542.0,
+     138.0,
+     124.0
+    ],
+    "resize": 0.8,
+    "sha256": "d148fbb3fad3e7ddeb03aadfd08963327191f477038b656aea22fd617d25a963",
+    "sheet": "QC_AssetPack_v02_A.png"
+   }
+  },
+  "robot/harvester_load": {
+   "anchor": [
+    52.2,
+    93.2
+   ],
+   "atlas": "pack3",
+   "content": [
+    124,
+    314,
+    102,
+    92
+   ],
+   "rect": [
+    122,
+    312,
+    106,
+    96
+   ],
+   "source": {
+    "cell": [
+     530.0,
+     675.0,
+     140.0,
+     125.0
+    ],
+    "resize": 0.8,
+    "sha256": "d148fbb3fad3e7ddeb03aadfd08963327191f477038b656aea22fd617d25a963",
+    "sheet": "QC_AssetPack_v02_A.png"
+   }
+  },
+  "robot/hauler": {
+   "anchor": [
+    58.0,
+    95.2
+   ],
+   "atlas": "pack3",
+   "content": [
+    726,
+    187,
+    112,
+    94
+   ],
+   "rect": [
+    724,
+    185,
+    116,
+    98
+   ],
+   "source": {
+    "cell": [
+     848.0,
+     543.0,
+     150.0,
+     128.0
+    ],
+    "resize": 0.8,
+    "sha256": "d148fbb3fad3e7ddeb03aadfd08963327191f477038b656aea22fd617d25a963",
+    "sheet": "QC_AssetPack_v02_A.png"
+   }
+  },
+  "robot/hauler_load": {
+   "anchor": [
+    58.0,
+    94.2
+   ],
+   "atlas": "pack3",
+   "content": [
+    5,
+    314,
+    112,
+    93
+   ],
+   "rect": [
+    3,
+    312,
+    116,
+    97
+   ],
+   "source": {
+    "cell": [
+     849.0,
+     677.0,
+     151.0,
+     127.0
+    ],
+    "resize": 0.8,
+    "sha256": "d148fbb3fad3e7ddeb03aadfd08963327191f477038b656aea22fd617d25a963",
+    "sheet": "QC_AssetPack_v02_A.png"
+   }
+  },
+  "tool/boomerang": {
+   "anchor": [
+    39.4,
+    18.2
+   ],
+   "atlas": "pack3",
+   "content": [
+    148,
+    494,
+    67,
+    44
+   ],
+   "rect": [
+    146,
+    492,
+    71,
+    48
+   ],
+   "source": {
+    "cell": "boomerang",
+    "resize": 0.32,
+    "sha256": "de4aa9150c25b795e60efa40404a20cc6632e25b0e08fb7fd6dcf5c5b53ba05d",
+    "sheet": "03_handheld_tools.png",
+    "why": "the painted star trail is cut: it points one way while the boomerang spins"
+   },
+   "to": [
+    39.4,
+    2.0
+   ]
+  },
+  "tool/cannon": {
+   "anchor": [
+    46.2,
+    104.0
+   ],
+   "atlas": "pack3",
+   "content": [
+    617,
+    187,
+    102,
+    105
+   ],
+   "rect": [
+    615,
+    185,
+    106,
+    109
+   ],
+   "source": {
+    "cell": "cannon",
+    "resize": 0.5,
+    "sha256": "0b9e4bc67912308a428e17bce47c73f4d3ae1c85b9a01db475d72cc14aaafb5a",
+    "sheet": "04_large_tools.png",
+    "why": "the tray of cannonballs is cut: a painted stock of ammunition the game does not count"
+   },
+   "to": [
+    14.1,
+    43.0
+   ]
+  },
+  "tool/grenade": {
+   "anchor": [
+    44.7,
+    43.3
+   ],
+   "atlas": "pack3",
+   "content": [
+    312,
+    414,
+    73,
+    62
+   ],
+   "rect": [
+    310,
+    412,
+    77,
+    66
+   ],
+   "source": {
+    "cell": "grenade_launcher",
+    "resize": 0.4,
+    "sha256": "de4aa9150c25b795e60efa40404a20cc6632e25b0e08fb7fd6dcf5c5b53ba05d",
+    "sheet": "03_handheld_tools.png"
+   },
+   "to": [
+    11.6,
+    28.2
+   ]
+  },
+  "tool/knife": {
+   "anchor": [
+    15.7,
+    48.2
+   ],
+   "atlas": "pack3",
+   "content": [
+    475,
+    414,
+    60,
+    59
+   ],
+   "rect": [
+    473,
+    412,
+    64,
+    63
+   ],
+   "source": {
+    "cell": "knife",
+    "resize": 0.4,
+    "sha256": "de4aa9150c25b795e60efa40404a20cc6632e25b0e08fb7fd6dcf5c5b53ba05d",
+    "sheet": "03_handheld_tools.png"
+   },
+   "to": [
+    57.2,
+    5.2
+   ]
+  },
+  "tool/laser": {
+   "anchor": [
+    73.8,
+    110.1
+   ],
+   "atlas": "pack3",
+   "content": [
+    488,
+    187,
+    122,
+    111
+   ],
+   "rect": [
+    486,
+    185,
+    126,
+    115
+   ],
+   "source": {
+    "cell": "laser_cannon",
+    "resize": 0.48,
+    "sha256": "0b9e4bc67912308a428e17bce47c73f4d3ae1c85b9a01db475d72cc14aaafb5a",
+    "sheet": "04_large_tools.png"
+   },
+   "to": [
+    15.4,
+    55.6
+   ]
+  },
+  "tool/pitchfork": {
+   "anchor": [
+    18.5,
+    58.9
+   ],
+   "atlas": "pack3",
+   "content": [
+    804,
+    314,
+    66,
+    78
+   ],
+   "rect": [
+    802,
+    312,
+    70,
+    82
+   ],
+   "source": {
+    "cell": "pitchfork",
+    "resize": 0.42,
+    "sha256": "de4aa9150c25b795e60efa40404a20cc6632e25b0e08fb7fd6dcf5c5b53ba05d",
+    "sheet": "03_handheld_tools.png"
+   },
+   "to": [
+    53.6,
+    16.8
+   ]
+  },
+  "tool/rake": {
+   "anchor": [
+    26.7,
+    80.9
+   ],
+   "atlas": "pack3",
+   "content": [
+    845,
+    187,
+    67,
+    93
+   ],
+   "rect": [
+    843,
+    185,
+    71,
+    97
+   ],
+   "source": {
+    "cell": "rake",
+    "resize": 0.5,
+    "sha256": "de4aa9150c25b795e60efa40404a20cc6632e25b0e08fb7fd6dcf5c5b53ba05d",
+    "sheet": "03_handheld_tools.png"
+   },
+   "tail": [
+    53.9,
+    4.5
+   ],
+   "to": [
+    28.7,
+    90.0
+   ]
+  },
+  "tool/vacuum": {
+   "anchor": [
+    18.6,
+    37.1
+   ],
+   "atlas": "pack3",
+   "content": [
+    56,
+    494,
+    34,
+    46
+   ],
+   "rect": [
+    54,
+    492,
+    38,
+    50
+   ],
+   "source": {
+    "cell": "vacuum_cleaner",
+    "resize": 0.42,
+    "sha256": "de4aa9150c25b795e60efa40404a20cc6632e25b0e08fb7fd6dcf5c5b53ba05d",
+    "sheet": "03_handheld_tools.png",
+    "why": "only the nozzle and its pipe: the canister is painted full of corn, which would be a false count"
+   },
+   "tail": [
+    31.9,
+    4.5
+   ],
+   "to": [
+    15.3,
+    48.0
+   ]
+  }
+ }
+}

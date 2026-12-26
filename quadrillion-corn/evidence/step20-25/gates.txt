@@ -1,0 +1,47 @@
+# 0.1.14, the build game-a33740500a79, 2026-12-26 (UTC)
+
+Foundation Gate  2026-12-26T02:24:15+00:00  base=http://127.0.0.1:8871/quadrillion-corn/
+environment: Linux 6.8.0-138-generic x86_64 | 16 cores | load 1.45 1.90 2.47 | 4.7.stable.official.5b4e0cb0f
+PASS  unit  (103s)  ---- 38/38 passed
+PASS  runner_selftest  (9s)  
+PASS  art_validate  (1s)  
+PASS  audio_audit  (0s)  
+PASS  e2e_smoke  (24s)  39/39 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+PASS  e2e_art  (64s)  36/36 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+PASS  e2e_audio  (52s)  24/24 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+PASS  e2e_fx  (21s)  13/13 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+PASS  e2e_save  (71s)  25/25 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+PASS  e2e_world  (134s)  78/78 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+PASS  e2e_hud  (162s)  121/121 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+PASS  e2e_soak  (159s)  13/13 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+PASS  budgets  (0s)  
+----
+FOUNDATION GATE: PASS
+exit 0 2026-12-26T02:37:35Z 14.25 12.96 8.37
+
+Playability Gate  2026-12-26T02:37:35+00:00  base=http://127.0.0.1:8871/quadrillion-corn/
+environment: Linux 6.8.0-138-generic x86_64 | 16 cores | load 14.25 12.96 8.37 | 4.7.stable.official.5b4e0cb0f | headless Chromium, software GL (not a phone)
+PASS  unit  (104s)  ---- 38/38 passed
+PASS  deploy  (0s)  
+FAIL  step07star  (203s)  -> artifacts/corn-0.1.14/final/playability/step07star.log
+PASS  visual_fixture  (885s)  82/82 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+PASS  visual_phone  (1100s)  88/88 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+FAIL  visual_natural  (843s)  -> artifacts/corn-0.1.14/final/playability/visual_natural.log
+PASS  play_equipment  (173s)  38/38 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+PASS  play_facing  (296s)  21/21 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+PASS  play_farm  (728s)  13/13 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+PASS  play_frontier  (205s)  20/20 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+PASS  play_golden  (108s)  23/23 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+PASS  play_harvest  (100s)  42/42 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+PASS  play_processor  (124s)  20/20 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+PASS  play_progression  (104s)  22/22 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+PASS  play_reset  (433s)  339/339 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+PASS  play_robots  (493s)  20/20 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+PASS  play_settings  (308s)  84/84 passed
+PASS  play_talents  (202s)  38/38 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+PASS  play_tools  (383s)  63/63 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+PASS  play_tutorial  (166s)  23/23 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+PASS  play_upgrades  (602s)  62/62 passed  (http://127.0.0.1:8871/quadrillion-corn/)
+----
+PLAYABILITY GATE: 2 suite(s) failed
+exit 2 2026-12-26T04:43:35Z 14.56 13.54 13.20

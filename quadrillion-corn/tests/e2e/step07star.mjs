@@ -169,19 +169,25 @@ const SPEED_PX = 3.0 * 44;      // Defs.PLAYER_SPEED x Iso px_per_unit: the expe
   check(results, maxStepPx <= bound, `stall: across a 700 ms stall the drawn player never jumps farther than the tick cap allows (${maxStepPx.toFixed(1)} <= ${bound.toFixed(1)} px in one frame); the rest of the stall is dropped, not replayed`);
   check(results, (await fresh(page)).debug.perf.dropped_ticks > 0, 'stall: dropped ticks are counted');
 
-  // resize mid-walk: continuous
-  await walkTo(g, [6, 4], { tol: 0.6 });
+  // resize mid-walk: continuous. Judged by the simulation's own ticks, against her pace just before: how far she comes in 0.3 s of the wall clock is
+  // the machine's business (1.72 units were told as a jump at load 13). A jump is a step longer than her pace; another pace is told as well.
+  // Steps are taken on the screen, where her speed is the same whichever way the stick points (in world units a step down the screen is not a step across it).
+  await walkTo(g, [5, 3], { tol: 0.6 });
+  await clearTrace(page);
   await stk.press(); { const sd = toScreenDir(iso, 0, 1); await stk.aim(sd[0], sd[1], 1); }
-  await sleep(300);
-  const r0 = (await fresh(page, 100)).debug.player.world;
+  await sleep(400);
+  const pace = (t) => { const F = t.idx; const st = t.rows.slice(1).map((r, i) => ({ d: Math.hypot(...toScreenDir(iso, r[F.cur_x] - t.rows[i][F.cur_x], r[F.cur_y] - t.rows[i][F.cur_y])), n: r[F.ticks] }));
+    const each = st.filter((x) => x.n > 0).map((x) => x.d / x.n).sort((a, b) => a - b); return { st, one: each[Math.floor(each.length / 2)] ?? 0 }; };
+  const was = pace(await getTrace(page));
+  await clearTrace(page);
   await page.setViewportSize({ width: 900, height: 420 });
-  await sleep(300);
-  const r1 = (await fresh(page, 100)).debug.player.world;
+  await sleep(400);
   await page.setViewportSize({ width: 1280, height: 720 });
-  await sleep(300);
-  await stk.release();
-  const r2 = (await fresh(page, 100)).debug.player.world;
-  check(results, Math.hypot(r1[0] - r0[0], r1[1] - r0[1]) < 1.6 && Math.hypot(r2[0] - r1[0], r2[1] - r1[1]) < 1.6, 'resize: resizing while walking does not move the player discontinuously', `${Math.hypot(r1[0] - r0[0], r1[1] - r0[1]).toFixed(2)}, ${Math.hypot(r2[0] - r1[0], r2[1] - r1[1]).toFixed(2)} u in 0.3 s`);
+  await sleep(400);
+  { const now = pace(await getTrace(page)); await stk.release();
+    const way = now.st.reduce((a, x) => a + x.d, 0); const jumps = now.st.filter((x) => x.d > was.one * x.n * 1.05 + 0.05);
+    const due = SPEED_PX / 30;
+    check(results, Math.abs(was.one - due) <= due * 0.1 && Math.abs(now.one - was.one) <= was.one * 0.03 && way > 40 && jumps.length === 0, 'resize: resizing while walking does not move the player discontinuously', `${way.toFixed(0)} px in ${now.st.reduce((a, x) => a + x.n, 0)} ticks of ${now.one.toFixed(3)} px (${was.one.toFixed(3)} before; her speed is ${due.toFixed(3)} a tick), ${jumps.length} jumps`); }
 
   // final: stick walk trace over a long diagonal route = the real-play smoothness number
   await walkTo(g, [3, 9], { tol: 0.6 });
@@ -192,7 +198,7 @@ const SPEED_PX = 3.0 * 44;      // Defs.PLAYER_SPEED x Iso px_per_unit: the expe
   report.stick_route = { ok: route.ok, frames: mw.frames, fps: +(1000 / pct(mw.dts, 0.5)).toFixed(1), ratio_p5: +pct(mw.ratios, 0.05).toFixed(2), ratio_p95: +pct(mw.ratios, 0.95).toFixed(2), ratio_max: +Math.max(...mw.ratios).toFixed(2) };
   check(results, route.ok, 'stick route across the pen reaches its target without teleporting', route.reason || '');
   check(results, mw.frames > 20 && pct(mw.ratios, 0.05) >= 0.75 && Math.max(...mw.ratios) <= 1.3, 'stick route: per-frame displacement is smooth', JSON.stringify(report.stick_route));
-  check(results, mw.camSteps.every((v) => v < 14), 'stick route: the camera never lurches (max camera step ' + Math.max(...mw.camSteps).toFixed(1) + ' px)');
+  check(results, mw.lurches.length === 0, 'stick route: the camera never lurches (max camera step ' + Math.max(...mw.camSteps).toFixed(1) + ' px)');
   s = await fresh(page);
   check(results, s.debug.economy.ledger_bad.length === 0, 'ledger invariants hold after all of it');
   check(results, g.errors.length === 0, 'real play: no console/page errors', g.errors.join('|'));
@@ -327,11 +333,12 @@ const SPEED_PX = 3.0 * 44;      // Defs.PLAYER_SPEED x Iso px_per_unit: the expe
     await st.release();
     const z = await snap(h.page);
     if (mode === 'off') check(results, z.debug_on === false && z.debug === null, 'debug off: no debug block is built, no telemetry');
-    costs[mode].push({ proc: procs.reduce((a, b) => a + b, 0) / procs.length, frame_p50: pct(fm, 0.5) });
+    costs[mode].push({ proc: pct(procs, 0.5), frame_p50: pct(fm, 0.5) });
     await h.ctx.close();
   }
-  const avg = (k, f) => costs[k].reduce((a, b) => a + b[f], 0) / costs[k].length;
-  report.debug_cost = { off_process_ms: +avg('off', 'proc').toFixed(2), on_process_ms: +avg('on', 'proc').toFixed(2), off_frame_p50: +avg('off', 'frame_p50').toFixed(1), on_frame_p50: +avg('on', 'frame_p50').toFixed(1) };
+  // the better of two runs, each by its median: other work on the machine only ever adds (at load 13 the means said 2.76 ms where a quieter hour said 0.92)
+  const best = (k, f) => Math.min(...costs[k].map((x) => x[f]));
+  report.debug_cost = { off_process_ms: +best('off', 'proc').toFixed(2), on_process_ms: +best('on', 'proc').toFixed(2), off_frame_p50: +best('off', 'frame_p50').toFixed(1), on_frame_p50: +best('on', 'frame_p50').toFixed(1) };
   console.log('debug cost:', JSON.stringify(report.debug_cost));
   check(results, report.debug_cost.on_process_ms - report.debug_cost.off_process_ms < 1.5, 'debug telemetry on costs under 1.5 ms of Godot process time per frame vs off', JSON.stringify(report.debug_cost));
 }

@@ -3,7 +3,7 @@
   "game": "quadrillion-corn",
   "adapter_version": "0.2.0",
   "sdk_range": "^0.2.0",
-  "verified_game_commit": "6112cc23a25cbd575e46c83db47fe31033656b2f",
+  "verified_game_commit": "f08991078f59fc333919683642c8f1bc238bc456",
   "quantum": {
     "unit": "tick",
     "value": {
@@ -46,7 +46,7 @@
     "presentation_binding": {
       "level": "tolerance",
       "metric": "pixels of the HUD's wall-time consumers",
-      "reason": "under Studio's clock a frame shows the state after its tick: alpha is 1 (player and robots), the world's cosmetic motion (the golden ear's star, the bomb's fuse) reads the tick (WorldView.clock_msec), the hint poll counts ticks (WorldView.frame_no), and frame-delta consumers (turn blend, gait, FX, machines) run once per tick frame. Wall time stays in the HUD (450 ms card flashes, the key's bob, redraw buckets) and in notices and confirmations (wall-guard), and in audio playback: a capture near a tap or a notice can differ there"
+      "reason": "under Studio's clock a frame shows the state after its tick: alpha is 1 (player and robots), the hint poll counts ticks (WorldView.frame_no), and frame-delta consumers (turn blend, gait, FX, machines) run once per tick frame. Wall time stays in the HUD (450 ms card flashes, the key's bob, redraw buckets) and in notices and confirmations (wall-guard), and in audio playback: a capture near a tap or a notice can differ there"
     },
     "snapshot": {
       "level": "exact",
@@ -210,24 +210,9 @@
       "domain": "wall-operational"
     },
     {
-      "consumer": "the world's cosmetic clock: wall milliseconds as shipped; under Studio's clock (tick_clock, set by Main.studio_seam) the tick x 1000/30, so its consumers are presentation-game there",
-      "where": "scripts/WorldView.gd:clock_msec",
-      "domain": "presentation-free"
-    },
-    {
       "consumer": "a cadence's frame count: engine process frames as shipped (they keep counting while Studio holds the tree); the tick under Studio's clock",
       "where": "scripts/WorldView.gd:frame_no",
       "domain": "presentation-free"
-    },
-    {
-      "consumer": "the golden ear's star offset, from WorldView.clock_msec: the tick under Studio's clock (wall time as shipped)",
-      "where": "scripts/WorldView.gd:BandNode._draw",
-      "domain": "presentation-game"
-    },
-    {
-      "consumer": "the bomb's fuse spark, from WorldView.clock_msec: the tick under Studio's clock (wall time as shipped)",
-      "where": "scripts/WorldView.gd:HandNode._draw",
-      "domain": "presentation-game"
     },
     {
       "consumer": "interpolation alpha (1 under Studio's clock: the tick's state), the turn blend, gait and idle cycle on frame delta (one quantum per tick frame under Studio's clock)",
@@ -312,6 +297,21 @@
     {
       "consumer": "test tooling (export-excluded, never shipped): a test checks that the pacer restarted from the wall clock's now when the seam lets go",
       "where": "tests/unit/test_studio_seam.gd:*",
+      "domain": "wall-operational"
+    },
+    {
+      "consumer": "test tooling (export-excluded, never shipped): a test's 0.35 s settle before exit",
+      "where": "tests/unit/test_tool_look.gd:*",
+      "domain": "wall-operational"
+    },
+    {
+      "consumer": "test tooling (export-excluded, never shipped): a balance tool's wall time per run",
+      "where": "tools/balance/pace.gd:*",
+      "domain": "wall-operational"
+    },
+    {
+      "consumer": "test tooling (export-excluded, never shipped): a contact-sheet tool that ticks the game itself and waits for each frame to be drawn",
+      "where": "tools/qa/look.gd:*",
       "domain": "wall-operational"
     }
   ],
@@ -488,7 +488,7 @@
       "id": "settings",
       "level": "action",
       "side_effect": "input",
-      "summary": "The settings panel: the language (en or ko) and the sound, as its buttons do; it answers what both are, and with neither named it only says",
+      "summary": "The settings panel: the language (en or ko), the sound and the screen shake, as its buttons do; it answers what all three are, and with none named it only says",
       "input": {
         "properties": {
           "session": {
@@ -502,6 +502,9 @@
             ]
           },
           "sound": {
+            "type": "boolean"
+          },
+          "shake": {
             "type": "boolean"
           }
         },
@@ -518,7 +521,7 @@
         }
       ],
       "ui_equivalent": "Settings (gear) panel",
-      "calls": "Loc.set_locale, Audio.set_muted"
+      "calls": "Loc.set_locale, Audio.set_muted, Settings.set_shake"
     },
     {
       "id": "load_save",
@@ -1310,6 +1313,11 @@
       "note": "JSON parse that returns an error code instead of printing engine errors for a damaged file"
     },
     {
+      "where": "scripts/SaveStore.gd:_envelope",
+      "class": "io",
+      "note": "the file around the state: its form, schema, generator and checksum; only a file that fits becomes the previous save"
+    },
+    {
       "where": "scripts/SaveStore.gd:_err",
       "class": "io",
       "note": "a refused decode's result"
@@ -1383,11 +1391,6 @@
       "where": "scripts/Settings.gd:write",
       "class": "io",
       "note": "merge-writes one value of the settings file atomically (every other key kept)"
-    },
-    {
-      "where": "scripts/WorldView.gd:clock_msec",
-      "class": "presentation",
-      "note": "the world's cosmetic clock: wall milliseconds as shipped; the tick x 1000/30 under Studio's clock (tick_clock, set by Main.studio_seam)"
     },
     {
       "where": "scripts/WorldView.gd:frame_no",
@@ -2476,7 +2479,7 @@
     {
       "where": "scripts/Hud.gd:_paint_golden",
       "class": "presentation",
-      "note": "Draws the products row, then the golden-corn star and count (skipped while the panel is open)."
+      "note": "Draws the products row, then the golden ear and count (skipped while the panel is open)."
     },
     {
       "where": "scripts/HudStyle.gd:draw_box",
@@ -3091,7 +3094,7 @@
     {
       "where": "scripts/WorldView.gd:BandNode._draw",
       "class": "presentation",
-      "note": "Draws a band's ground ears (golden star offset from view.clock_msec at redraw: the tick under Studio's clock), then plants, props, fences."
+      "note": "Draws a band's ground ears, then plants, props, fences, then the actors that stand in it."
     },
     {
       "where": "scripts/WorldView.gd:GroundNode._draw",
@@ -3106,7 +3109,7 @@
     {
       "where": "scripts/WorldView.gd:HandNode._draw",
       "class": "presentation",
-      "note": "Draws the reaching arm and equipped harvest tool (reads sim.equipped/stat); the bomb's fuse flickers on view.clock_msec."
+      "note": "Draws the reaching arm and the equipped harvest tool in the pose ToolLook gives for this moment (reads sim.equipped/stat)."
     },
     {
       "where": "scripts/WorldView.gd:player_view",
@@ -3286,17 +3289,12 @@
     {
       "where": "scripts/WorldView.gd:_fence",
       "class": "presentation",
-      "note": "Adds plank/post line items along an enclosed area's boundary; gate segments go to _gate."
+      "note": "Adds one rail for two units and its post along an enclosed area's boundary; the gate's stretch goes to _gate."
     },
     {
       "where": "scripts/WorldView.gd:GroundNode.set_tiles",
       "class": "presentation",
       "note": "Stores the ground tile list and texture; requests a redraw."
-    },
-    {
-      "where": "scripts/WorldView.gd:_box",
-      "class": "presentation",
-      "note": "Adds a three-face placeholder box (polygons) to the static items."
     },
     {
       "where": "scripts/WorldView.gd:_reward_badge",
@@ -3442,6 +3440,236 @@
       "where": "scripts/CameraRig.gd:clamp_to",
       "class": "presentation",
       "note": "Clamps a camera centre so the view stays inside the area, or centres it when the area is smaller."
+    },
+    {
+      "where": "scripts/Atlas.gd:scale_of",
+      "class": "presentation",
+      "note": "Game px per texel of one sprite."
+    },
+    {
+      "where": "scripts/Atlas.gd:along",
+      "class": "presentation",
+      "note": "Placement of a sprite that points along a direction with its grip at a point."
+    },
+    {
+      "where": "scripts/Atlas.gd:standing",
+      "class": "presentation",
+      "note": "Placement of an upright sprite mirrored to one side."
+    },
+    {
+      "where": "scripts/Atlas.gd:placed",
+      "class": "presentation",
+      "note": "Where a measured point of a placed sprite is."
+    },
+    {
+      "where": "scripts/Atlas.gd:draw_placed",
+      "class": "presentation",
+      "note": "Draws a sprite through a placement."
+    },
+    {
+      "where": "scripts/Decor.gd:of",
+      "class": "presentation",
+      "note": "The scenery outside an area's fence: a function of the area's name and bounds, never read by World."
+    },
+    {
+      "where": "scripts/Decor.gd:_blocked",
+      "class": "presentation",
+      "note": "Whether a piece of scenery would stand in a gate or on a prop."
+    },
+    {
+      "where": "scripts/Decor.gd:_mix",
+      "class": "presentation",
+      "note": "An integer hash (no engine randomness)."
+    },
+    {
+      "where": "scripts/FxLayer.gd:actors",
+      "class": "presentation",
+      "note": "What stands in the world and changes (machines, bins, depot, robots), listed every frame for WorldView.set_actors."
+    },
+    {
+      "where": "scripts/FxLayer.gd:_put",
+      "class": "presentation",
+      "note": "Adds one upright sprite to that list."
+    },
+    {
+      "where": "scripts/FxLayer.gd:_crate",
+      "class": "presentation",
+      "note": "Which of three crates shows a count."
+    },
+    {
+      "where": "scripts/FxLayer.gd:machine_on",
+      "class": "presentation",
+      "note": "Whether the popcorn machine works in this area."
+    },
+    {
+      "where": "scripts/FxLayer.gd:popping",
+      "class": "presentation",
+      "note": "Whether it has corn and room."
+    },
+    {
+      "where": "scripts/FxLayer.gd:_robot_at",
+      "class": "presentation",
+      "note": "A robot's place between two ticks (robot_alpha: 1 under Studio's clock)."
+    },
+    {
+      "where": "scripts/FxLayer.gd:_draw_golden_marks",
+      "class": "presentation",
+      "note": "A twinkle over each golden ear that lies in the area (_mach_t)."
+    },
+    {
+      "where": "scripts/FxLayer.gd:_glint",
+      "class": "presentation",
+      "note": "Starts the reveal of a golden ear."
+    },
+    {
+      "where": "scripts/FxLayer.gd:_draw_glint",
+      "class": "presentation",
+      "note": "Draws it."
+    },
+    {
+      "where": "scripts/FxLayer.gd:_puff",
+      "class": "presentation",
+      "note": "Draws smoke."
+    },
+    {
+      "where": "scripts/FxLayer.gd:_spin",
+      "class": "presentation",
+      "note": "Draws a turning sprite."
+    },
+    {
+      "where": "scripts/FxLayer.gd:strike_places",
+      "class": "presentation",
+      "note": "Where the five blows of a strike fall, from Defs.TOOLS."
+    },
+    {
+      "where": "scripts/Hud.gd:_paint_item",
+      "class": "presentation",
+      "note": "Draws a world sprite as a small icon."
+    },
+    {
+      "where": "scripts/Main.gd:sounds_of",
+      "class": "presentation",
+      "note": "The sounds of an event."
+    },
+    {
+      "where": "scripts/ToolLook.gd:of",
+      "class": "presentation",
+      "note": "The look of a tool."
+    },
+    {
+      "where": "scripts/ToolLook.gd:swing_seconds",
+      "class": "presentation",
+      "note": "Contact plus recovery."
+    },
+    {
+      "where": "scripts/ToolLook.gd:reach_at",
+      "class": "presentation",
+      "note": "How far the hand is out at a moment of the swing."
+    },
+    {
+      "where": "scripts/ToolLook.gd:pose",
+      "class": "presentation",
+      "note": "The farmer's arm and tool at a moment: a function of wind-up and time since the swing."
+    },
+    {
+      "where": "scripts/ToolLook.gd:muzzle",
+      "class": "presentation",
+      "note": "Where a shot leaves the tool."
+    },
+    {
+      "where": "scripts/WorldView.gd:BandNode.set_actors",
+      "class": "presentation",
+      "note": "Takes the list of what stands in the band; draws again only when it differs."
+    },
+    {
+      "where": "scripts/WorldView.gd:BandNode._shade",
+      "class": "presentation",
+      "note": "A ground shadow."
+    },
+    {
+      "where": "scripts/WorldView.gd:set_actors",
+      "class": "presentation",
+      "note": "Sorts the actors into the depth bands."
+    },
+    {
+      "where": "scripts/WorldView.gd:_laid",
+      "class": "presentation",
+      "note": "A flat sprite laid along a slanted ground line."
+    },
+    {
+      "where": "scripts/WorldView.gd:_post",
+      "class": "presentation",
+      "note": "A fence post."
+    },
+    {
+      "where": "scripts/WorldView.gd:_quake",
+      "class": "presentation",
+      "note": "The picture's shake after a heavy blow, on the summed frame delta; nothing the state sees."
+    },
+    {
+      "where": "scripts/WorldView.gd:_wind_up",
+      "class": "presentation",
+      "note": "How far the tool is drawn back, read from sim.harvest_cd and the target; writes nothing in the simulation."
+    },
+    {
+      "where": "scripts/FxLayer.gd:_machine_actors",
+      "class": "rule",
+      "note": "Lists the machines and their bins. FLAG: sim.processor_of() CREATES Sim.proc[area] (saved), as _draw_machine did."
+    },
+    {
+      "where": "scripts/FxLayer.gd:_depot_actors",
+      "class": "rule",
+      "note": "Lists the depot. FLAG: robots.depot_of() CREATES Robots.depot[area] (saved), as _draw_automation does."
+    },
+    {
+      "where": "scripts/FxLayer.gd:_robot_actors",
+      "class": "presentation",
+      "note": "Lists the robots; keeps each one's facing in flip_of (presentation)."
+    },
+    {
+      "where": "scripts/Atlas.gd:get_instance",
+      "class": "presentation",
+      "note": "The one atlas, loaded once at the view's setup."
+    },
+    {
+      "where": "scripts/Settings.gd:set_shake",
+      "class": "io",
+      "note": "the Settings panel's shake switch: a static variable and one value of the settings file"
+    },
+    {
+      "where": "scripts/FxLayer.gd:airborne",
+      "class": "presentation",
+      "note": "Whether a shot of a tool is in the air."
+    },
+    {
+      "where": "scripts/FxLayer.gd:golden_marks",
+      "class": "presentation",
+      "note": "The golden ears that lie in the area."
+    },
+    {
+      "where": "scripts/ToolLook.gd:_stand",
+      "class": "presentation",
+      "note": "The placement of a cannon beside the farmer."
+    },
+    {
+      "where": "scripts/WorldView.gd:strike",
+      "class": "presentation",
+      "note": "How far a swing or a shot is on its way, from the simulation's tick and alpha."
+    },
+    {
+      "where": "scripts/WorldView.gd:new_game",
+      "class": "presentation",
+      "note": "Clears what the picture kept of the game before a reset."
+    },
+    {
+      "where": "scripts/Settings.gd:shake_for",
+      "class": "presentation",
+      "note": "The shake setting, or what the system asks for before one was chosen."
+    },
+    {
+      "where": "scripts/FxLayer.gd:golden_coming",
+      "class": "presentation",
+      "note": "How many golden ears are on their way to her: the HUD counts them when they arrive."
     }
   ],
   "projection": {
@@ -3470,7 +3698,7 @@
       },
       {
         "kind": "ui",
-        "id_pattern": "^ui:(upgrade|gear|close|settings_done|world|settings_en|settings_ko|settings_sound|settings_reset|confirm_reset|confirm_cancel)$",
+        "id_pattern": "^ui:(upgrade|gear|close|settings_done|world|settings_en|settings_ko|settings_sound|settings_shake|settings_reset|confirm_reset|confirm_cancel)$",
         "space": "screen"
       }
     ],
@@ -3663,6 +3891,14 @@
         ],
         "how": "constant",
         "why": "where the player's settings are; only a test points it elsewhere"
+      },
+      {
+        "in": "scripts/Settings.gd",
+        "names": [
+          "shake"
+        ],
+        "how": "picture",
+        "why": "whether a heavy blow moves the picture, the player's setting, which no rule reads: put back with the picture of a checkpoint, and not written into the player's settings"
       }
     ]
   },
@@ -3691,7 +3927,7 @@
     "dir": "qa",
     "note": "the game's gate: data, functional, release, save, time, unit"
   },
-  "verified_source_tree_sha256": "b9041b0cbd4b3f95e1fbca34f007da9633bcb87a7a07666ff8376dd3552a01c3",
-  "verified_adapter_sha256": "692e249b5edb7058beed97f4348dfd31acaef6759b53dac743b1ffb466c5d59a",
+  "verified_source_tree_sha256": "31c80d88f6073142fa2d6308ddbf85cb09a45470cb2719d64a66655f44b514d7",
+  "verified_adapter_sha256": "1c2faccc5f0d4c4dd68e0e86f30ce9b7e0242ecb716faaed5919cef2390c7839",
   "verified_sdk_sha256": "c4d674a687d200fd09c79925117bc7558f0df78ec38c827f5473f2f37849ac54"
 }

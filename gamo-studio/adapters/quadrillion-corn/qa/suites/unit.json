@@ -259,6 +259,31 @@
       }
     },
     {
+      "id": "tool-look",
+      "type": "godot-script",
+      "title": "The tools in the hand, depth, the golden ear, the shake and which way she looks",
+      "requirements": [
+        "REQ-ECONOMY"
+      ],
+      "paths": [
+        "scripts/**",
+        "scenes/**",
+        "project.godot",
+        "tests/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "data",
+        "balance"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/unit/test_tool_look.gd"
+      }
+    },
+    {
       "id": "equipment",
       "type": "godot-script",
       "title": "The equipment, its prices and what it does",

@@ -7,7 +7,7 @@
 //   - mute (from the Settings modal) silences the output and survives a reload;
 //   - a suspended context is running again after the next tap.
 // BASE=http://localhost:8861/quadrillion-corn/ node tests/e2e/audio.mjs
-import { chromium, state, sleep, canvasBox, check, dev, BASE } from './lib.mjs';
+import { chromium, state, sleep, canvasBox, check, dev, clock, browserHasIt, BASE } from './lib.mjs';
 import { AUDIO_TAP, listen, states } from './audio_tap.mjs';
 
 const results = [];
@@ -65,6 +65,21 @@ const loud = await shot(900);
 check(results, loud.peak > bed.peak * 3, 'one-shots are clearly louder than the bed', `peak ${loud.peak.toFixed(3)} vs bed ${bed.peak.toFixed(3)}`);
 check(results, loud.peak < 0.98, 'a one-shot never clips', `peak ${loud.peak.toFixed(3)}`);
 
+// every tool has a voice of its own, and so has a golden ear (#192): each is measured on the output, one at a time
+const voices = {};
+for (const [name, ev] of Object.entries({
+  hand: { t: 'swing', tool: 'hand' }, pitchfork: { t: 'swing', tool: 'pitchfork' }, knife: { t: 'swing', tool: 'knife' }, boomerang: { t: 'swing', tool: 'boomerang' },
+  grenade: { t: 'swing', tool: 'grenade' }, cannon: { t: 'swing', tool: 'cannon' }, laser: { t: 'swing', tool: 'laser' }, airstrike: { t: 'swing', tool: 'airstrike' },
+  giant_bomb: { t: 'swing', tool: 'giant_bomb' }, rake: { t: 'pickup', tool: 'rake', id: -1 }, vacuum: { t: 'pickup', tool: 'vacuum', id: -1 }, golden: { t: 'golden_drop' } })) {
+  const l = await listen(page);
+  await send({ events: [{ ...ev, at_player: true }] });
+  voices[name] = await l(1100);
+  await sleep(250);
+}
+const heard = Object.entries(voices).map(([k, v]) => `${k} ${v.peak.toFixed(3)}/${db(v.rms).toFixed(0)}`).join('  ');
+check(results, Object.values(voices).every((v) => v.peak > bed.peak * 1.8), 'the bare hand, all eight harvest tools, the rake, the vacuum and a golden ear are heard over the bed (peak/rms dB)', heard);
+check(results, Object.values(voices).every((v) => v.peak < 0.98), 'none of them clips');
+
 // stress: thousands of events in bursts
 const burst = await listen(page);
 let worstActive = 0;
@@ -86,14 +101,14 @@ check(results, s.fx.alive < 60, 'and the visual effects stayed within their budg
 await send({ settings: true });
 await sleep(500);
 s = await state(page);
-const chip = s.hud.sound;
+const chip = s.hud.sound; const tapped = await clock(page);
 await tap(chip[0] + chip[2] / 2, chip[1] + chip[3] / 2);
 await sleep(500);
 s = await state(page);
 check(results, s.audio.muted, 'tapping the Sound chip mutes');
 const muted = await (await listen(page))(1500);
 check(results, db(muted.rms) < -70, 'muted: the output is silent', `${db(muted.rms).toFixed(0)} dBFS`);
-await sleep(1500);   // let the settings file reach IndexedDB before the page goes away
+check(results, await browserHasIt(page, tapped, 30000, 'quadrillion_corn_settings.cfg') !== null, 'the browser holds the settings');
 await page.goto(BASE + '?qa=fixture&debug=telemetry');   // not page.reload(): the runner tidies the address bar, so a reload would drop ?qa=fixture
 await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 });
 await sleep(1500);

@@ -157,5 +157,20 @@ func _initialize() -> void:
 	for oldid in Defs.LEGACY_TOOLS:
 		var nt: Dictionary = Stats.tool_of(Defs.LEGACY_TOOLS[oldid])
 		k.ok(not nt.is_empty(), "%s -> %s exists" % [oldid, nt.get("id", "?")])
-	k.eq(Defs.TOOLS[0]["price"], 15000, "the pitchfork is the cheapest step (Step 24 draft price)")
+	for i in range(1, Defs.TOOLS.size()):
+		k.ok(int(Defs.TOOLS[i]["price"]) > int(Defs.TOOLS[i - 1]["price"]), "%s costs more than the tool before it" % Defs.TOOLS[i]["id"])
+	# every step of the ladder brings in more than the one before (the laser and the airstrike once collected less than the cannon)
+	var Curve: GDScript = load("res://tools/throughput_curve.gd")
+	var last: int = 0
+	for st: Array in Curve.STEPS:
+		var ears: int = int(Curve.measure(st)["ears"])
+		k.ok(float(ears) >= 1.08 * float(last), "%s with %s: %d ears a minute, after %d" % [st[0], st[1], ears, last])
+		last = ears
+	# farm_2 gives the rake; whoever has it already gets the next tool they lack, never nothing
+	for has: Array in [[[], "rake"], [["rake"], "pitchfork"], [["pitchfork", "rake", "knife"], "boomerang"]]:
+		var gf := Sim.new()
+		for id in has[0]:
+			gf.owned[id] = true
+		gf._grant({"kind": "tool", "id": "rake"})
+		k.ok(gf.owned.has(has[1]) and gf.owned.size() == (has[0] as Array).size() + 1, "with %s the gift is the %s" % [has[0], has[1]])
 	quit(k.finish())

@@ -14,6 +14,8 @@ const Areas = preload("res://scripts/Areas.gd")
 const Frontier = preload("res://scripts/Frontier.gd")
 const Stats = preload("res://scripts/Stats.gd")
 const HudStyle = preload("res://scripts/HudStyle.gd")
+const AtlasLib = preload("res://scripts/Atlas.gd")
+const Settings = preload("res://scripts/Settings.gd")
 const StickLib = preload("res://scripts/Stick.gd")
 
 signal upgrade_toggled(open: bool)
@@ -34,6 +36,7 @@ var stick_visible: bool = false            # touch device, or a finger has been 
 var forced: bool = false                   # the browser tests / a tester showed it by hand
 var last_touch_msec: int = -100000
 var carry_at: Vector2 = Vector2(-1000, -1000)
+var golden_coming: int = 0           # golden ears still in the air: counted when they arrive (Main, from FxLayer)
 
 var r_area: Rect2
 var r_money: Rect2
@@ -56,6 +59,8 @@ var r_set_en_hit: Rect2
 var r_set_ko_hit: Rect2
 var r_set_sound: Rect2
 var r_set_sound_hit: Rect2
+var r_set_shake: Rect2
+var r_set_shake_hit: Rect2
 var r_set_done: Rect2
 var r_set_done_hit: Rect2
 var r_set_reset: Rect2              # Step 27: "Reset Game", the last row of Settings, below a rule
@@ -268,15 +273,17 @@ func _layout_settings() -> void:
 	var head: float = 40.0
 	var w: float = minf(view_size.x - HudStyle.MARGIN * 2.0, 400.0)
 	var rule_gap: float = 16.0
-	var h: float = head + row_h * 2.0 + hh * 0.5 + 10.0 + hh + 6.0 + rule_gap + hh + 8.0
+	var h: float = head + row_h * 3.0 + hh * 0.5 + 10.0 + hh + 6.0 + rule_gap + hh + 8.0
 	r_set = Rect2((view_size.x - w) * 0.5, maxf(HudStyle.MARGIN + insets.x, (view_size.y - h) * 0.5), w, h)
 	var bw: float = 104.0
 	var c1: float = r_set.position.y + head + row_h * 0.5
 	var c2: float = c1 + row_h
-	var c3: float = c2 + row_h * 0.5 + hh * 0.5 + 6.0
+	var c2b: float = c2 + row_h
+	var c3: float = c2b + row_h * 0.5 + hh * 0.5 + 6.0
 	r_set_ko = Rect2(r_set.end.x - 14.0 - bw, c1 - 18.0, bw, 36.0)
 	r_set_en = Rect2(r_set_ko.position.x - 8.0 - bw, c1 - 18.0, bw, 36.0)
 	r_set_sound = Rect2(r_set.end.x - 14.0 - bw, c2 - 18.0, bw, 36.0)
+	r_set_shake = Rect2(r_set.end.x - 14.0 - bw, c2b - 18.0, bw, 36.0)
 	r_set_done = Rect2(r_set.position.x + (w - 140.0) * 0.5, c3 - 18.0, 140.0, 36.0)
 	# Reset Game: the last row, under a rule, with a clear gap to the ordinary controls above it
 	r_set_rule = r_set_done_hit_bottom(c3, hh) + rule_gap * 0.5
@@ -287,6 +294,7 @@ func _layout_settings() -> void:
 	r_set_en_hit = _hit_pad(r_set_en)
 	r_set_ko_hit = _hit_pad(r_set_ko)
 	r_set_sound_hit = _hit_pad(r_set_sound)
+	r_set_shake_hit = _hit_pad(r_set_shake)
 	r_set_done_hit = _hit_pad(r_set_done)
 
 
@@ -451,7 +459,11 @@ func refresh(player_screen: Vector2) -> void:
 	if _notice != "" and Time.get_ticks_msec() > _notice_until_msec:
 		_notice = ""
 		_redraw()
-	var sig: int = hash([sim.area_picked(), sim.area_total(), sim.money, sim.carried, sim.capacity, panel_open, stick.finger, stick.knob, stick_visible, int(player_screen.x / 2.0), int(player_screen.y / 2.0), sim.area, sim.has_key, int(Time.get_ticks_msec() / 40) if sim.has_key else 0, sim.levels, int(Time.get_ticks_msec() / 60) if (not _card_flash.is_empty() or not _tool_flash.is_empty()) else 0, panel_tab, sim.owned, sim.equipped, sim.golden, sim.talents, settings_open, confirm_open, Loc.locale, sim.held_pop, sim.held_sea, sim.robots.levels, sim.robots.bots.size(), sim.frontier.signature() if panel_tab == 4 else 0, int(Time.get_ticks_msec() / 500) if panel_tab == 4 else 0])
+	for flashes: Dictionary in [_card_flash, _tool_flash]:
+		for k in flashes.keys():
+			if Time.get_ticks_msec() - int(flashes[k]) >= FLASH_MSEC:
+				flashes.erase(k)
+	var sig: int = hash([sim.golden, golden_coming, sim.area_picked(), sim.area_total(), sim.money, sim.carried, sim.capacity, panel_open, stick.finger, stick.knob, stick_visible, int(player_screen.x / 2.0), int(player_screen.y / 2.0), sim.area, sim.has_key, int(Time.get_ticks_msec() / 40) if sim.has_key else 0, sim.levels, int(Time.get_ticks_msec() / 60) if (not _card_flash.is_empty() or not _tool_flash.is_empty()) else 0, panel_tab, sim.owned, sim.equipped, sim.golden, sim.talents, settings_open, confirm_open, Loc.locale, sim.held_pop, sim.held_sea, sim.robots.levels, sim.robots.bots.size(), sim.frontier.signature() if panel_tab == 4 else 0, int(Time.get_ticks_msec() / 500) if panel_tab == 4 else 0])
 	carry_at = player_screen
 	if sig != _sig:
 		_sig = sig
@@ -462,6 +474,10 @@ func refresh(player_screen: Vector2) -> void:
 		_money_key = sim.money
 		_canvas.queue_redraw()
 
+
+## A bought card shines for this long. While one does the HUD is drawn again every 60 ms; a flash that is over is forgotten, or the
+## first card ever bought would keep the HUD drawing for the rest of the game (Studio's gameplay QA found it as wall time in the picture).
+const FLASH_MSEC := 450
 
 var _sig: int = 0
 var _area_key: String = ""
@@ -550,6 +566,8 @@ func _press(index: int, pos: Vector2) -> bool:
 			_owned[index] = "set:ko"
 		elif r_set_sound_hit.has_point(pos):
 			_owned[index] = "set:sound"
+		elif r_set_shake_hit.has_point(pos):
+			_owned[index] = "set:shake"
 		elif r_set_reset_hit.has_point(pos):
 			_owned[index] = "set:reset"
 		elif not r_set.has_point(pos):
@@ -768,6 +786,10 @@ func _release_settings(what: String, pos: Vector2) -> void:
 				if au != null:
 					au.set_muted(not au.muted)
 					_sfx("ui_tap")
+		"shake":
+			if r_set_shake_hit.has_point(pos):
+				Settings.set_shake(not Settings.shake)
+				_sfx("ui_tap")
 	_redraw()
 
 
@@ -832,6 +854,9 @@ func _paint_settings(c: Node2D) -> void:
 	HudStyle.draw_text(c, _font, Vector2(x0, r_set_sound.position.y + 24.0), Loc.t("settings.sound"), HudStyle.FONT_NORMAL, HudStyle.INK)
 	HudStyle.draw_box(c, r_set_sound, HudStyle.BUTTON_OFF_BOX if is_muted else HudStyle.BUTTON_BOX)
 	HudStyle.draw_text(c, _font, Vector2(r_set_sound.position.x, r_set_sound.position.y + 24.0), Loc.t("settings.off") if is_muted else Loc.t("settings.on"), HudStyle.FONT_NORMAL, HudStyle.INK if is_muted else Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r_set_sound.size.x)
+	HudStyle.draw_text(c, _font, Vector2(x0, r_set_shake.position.y + 24.0), Loc.t("settings.shake"), HudStyle.FONT_NORMAL, HudStyle.INK)
+	HudStyle.draw_box(c, r_set_shake, HudStyle.BUTTON_BOX if Settings.shake else HudStyle.BUTTON_OFF_BOX)
+	HudStyle.draw_text(c, _font, Vector2(r_set_shake.position.x, r_set_shake.position.y + 24.0), Loc.t("settings.on") if Settings.shake else Loc.t("settings.off"), HudStyle.FONT_NORMAL, Color.WHITE if Settings.shake else HudStyle.INK, HORIZONTAL_ALIGNMENT_CENTER, r_set_shake.size.x)
 	HudStyle.draw_box(c, r_set_done, HudStyle.BUTTON_BOX)
 	HudStyle.draw_text(c, _font, Vector2(r_set_done.position.x, r_set_done.position.y + 24.0), Loc.t("settings.close"), HudStyle.FONT_NORMAL, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, r_set_done.size.x)
 	c.draw_line(Vector2(x0, r_set_rule), Vector2(r_set.end.x - 14.0, r_set_rule), HudStyle.PANEL_EDGE, 2.0)
@@ -869,18 +894,17 @@ func _paint_key(c: Node2D) -> void:
 	if sim == null or not sim.has_key:
 		return
 	var at := Vector2(r_area.position.x + 22.0, r_area.end.y + 22.0 + 2.0 * sin(float(Time.get_ticks_msec()) * 0.006))
-	var gold := Color("#ffd23f")
-	var edge := Color("#7a4e0a")
-	c.draw_circle(at, 12.0, Color(0, 0, 0, 0.25))
-	c.draw_circle(at + Vector2(-5, 0), 6.5, edge)
-	c.draw_circle(at + Vector2(-5, 0), 4.6, gold)
-	c.draw_circle(at + Vector2(-5, 0), 1.7, edge)
-	c.draw_rect(Rect2(at + Vector2(0, -1.8), Vector2(15, 3.6)), edge)
-	c.draw_rect(Rect2(at + Vector2(0.4, -1.1), Vector2(14, 2.2)), gold)
-	c.draw_rect(Rect2(at + Vector2(9, 0), Vector2(2.8, 5.5)), edge)
-	c.draw_rect(Rect2(at + Vector2(9.5, 0.5), Vector2(1.8, 4.2)), gold)
-	c.draw_rect(Rect2(at + Vector2(5, 0), Vector2(2.8, 4.2)), edge)
-	c.draw_rect(Rect2(at + Vector2(5.5, 0.5), Vector2(1.8, 3.0)), gold)
+	c.draw_circle(at, 13.0, Color(0, 0, 0, 0.25))
+	_paint_item(c, "item/key", at, 24.0)
+
+
+## A sprite of the world's atlas as a small icon: its drawn pixels, centred on `at`, `h` tall.
+func _paint_item(c: Node2D, sname: String, at: Vector2, h: float) -> void:
+	var atlas: RefCounted = AtlasLib.get_instance()
+	var b: Array = atlas.manifest["sprites"][sname]["content"]
+	var src := Rect2(float(b[0]), float(b[1]), float(b[2]), float(b[3]))
+	var size := Vector2(h * src.size.x / src.size.y, h)
+	c.draw_texture_rect_region(atlas.texture(sname), Rect2(at - size * 0.5, size), src)
 
 
 ## The carry count, near the player, only when there is something carried.
@@ -969,7 +993,7 @@ func _paint_world(c: Node2D) -> void:
 		var fl: float = 0.0
 		var fk: int = 300 if is_team else 301
 		if _tool_flash.has(fk):
-			fl = clampf(1.0 - float(Time.get_ticks_msec() - int(_tool_flash[fk])) / 450.0, 0.0, 1.0)
+			fl = clampf(1.0 - float(Time.get_ticks_msec() - int(_tool_flash[fk])) / float(FLASH_MSEC), 0.0, 1.0)
 		HudStyle.draw_box(c, r.grow(2.0 * fl), HudStyle.PANEL_BOX)
 		var title: String = Loc.t("world.crews", {"a": f.teams, "b": int(Defs.FRONTIER["teams_max"])}) if is_team else Loc.t("world.fleet", {"a": f.fleet, "m": Fmt.compact(f.fleet_mult())})
 		HudStyle.draw_text(c, _font, Vector2(r.position.x + 10.0, r.position.y + 20.0), title, HudStyle.FONT_NORMAL, HudStyle.INK)
@@ -1008,7 +1032,7 @@ func _paint_robot(c: Node2D, k: int) -> void:
 	var id: String = cd["id"]
 	var flash: float = 0.0
 	if _tool_flash.has(200 + k):
-		flash = clampf(1.0 - float(Time.get_ticks_msec() - int(_tool_flash[200 + k])) / 450.0, 0.0, 1.0)
+		flash = clampf(1.0 - float(Time.get_ticks_msec() - int(_tool_flash[200 + k])) / float(FLASH_MSEC), 0.0, 1.0)
 	var cost: int = 0
 	var title: String = ""
 	var right: String = ""
@@ -1057,7 +1081,7 @@ func _paint_talent(c: Node2D, k: int) -> void:
 	var can: bool = sim.can_learn(String(t["id"]))
 	var flash: float = 0.0
 	if _tool_flash.has(100 + k):
-		flash = clampf(1.0 - float(Time.get_ticks_msec() - int(_tool_flash[100 + k])) / 450.0, 0.0, 1.0)
+		flash = clampf(1.0 - float(Time.get_ticks_msec() - int(_tool_flash[100 + k])) / float(FLASH_MSEC), 0.0, 1.0)
 	HudStyle.draw_box(c, r.grow(2.0 * flash), HudStyle.BUTTON_BOX if on else HudStyle.PANEL_BOX)
 	var ink: Color = Color.WHITE if on else (Color(HudStyle.INK, 0.45) if locked else HudStyle.INK)
 	var fs: int = HudStyle.FONT_SMALL - 2
@@ -1115,14 +1139,12 @@ func _paint_products(c: Node2D) -> void:
 		return
 	var y: float = r_area.end.y + (46.0 if sim.golden_earned > 0 else 24.0)
 	var x: float = r_area.position.x + 8.0
-	# popcorn = a cream puff; seasoned = an orange one. Counts beside them; the bag is bounded, so a full bag turns red.
+	# a tub of popcorn, a tub of the seasoned kind. Counts beside them; the bag is bounded, so a full bag turns red.
 	var full: bool = sim.held_pop + sim.held_sea >= int(Defs.PROCESSOR["hold_cap"])
-	c.draw_circle(Vector2(x + 6.0, y), 8.0, Color("#fff6d8"))
-	c.draw_circle(Vector2(x + 2.0, y - 3.0), 4.5, Color("#fffdf0"))
+	_paint_item(c, "item/popcorn", Vector2(x + 5.0, y - 1.0), 22.0)
 	HudStyle.draw_text(c, _font, Vector2(x + 18.0, y + 5.0), "x %d" % sim.held_pop, HudStyle.FONT_SMALL, Color("#c0302a") if full else HudStyle.INK)
 	if sim.seasoning_on():
-		c.draw_circle(Vector2(x + 76.0, y), 8.0, Color("#f08c28"))
-		c.draw_circle(Vector2(x + 72.0, y - 3.0), 4.5, Color("#ffc070"))
+		_paint_item(c, "item/seasoned", Vector2(x + 74.0, y - 1.0), 22.0)
 		HudStyle.draw_text(c, _font, Vector2(x + 88.0, y + 5.0), "x %d" % sim.held_sea, HudStyle.FONT_SMALL, Color("#c0302a") if full else HudStyle.INK)
 
 
@@ -1131,8 +1153,8 @@ func _paint_golden(c: Node2D) -> void:
 	if sim == null or sim.golden_earned <= 0 or panel_open:         # the open Talents tab already shows the counts (the chip would sit on its footer)
 		return
 	var at := Vector2(r_area.position.x + 72.0, r_area.end.y + 24.0)
-	_paint_star(c, at, 9.0)
-	HudStyle.draw_text(c, _font, Vector2(at.x + 13.0, at.y + 5.0), "x %d" % sim.golden, HudStyle.FONT_SMALL, Color("#ffd23f"))
+	_paint_item(c, "corn/golden", at + Vector2(-1.0, 0.0), 24.0)
+	HudStyle.draw_text(c, _font, Vector2(at.x + 13.0, at.y + 5.0), "x %d" % maxi(sim.golden - golden_coming, 0), HudStyle.FONT_SMALL, Color("#ffd23f"))
 
 
 ## Step 23: the two roles are labelled and the active tool of each slot is shown, so a collection tool is never read as a harvest one.
@@ -1206,7 +1228,7 @@ func _paint_tool(c: Node2D, k: int) -> void:
 	var can: bool = sim.can_buy_tool(t["id"])
 	var flash: float = 0.0
 	if _tool_flash.has(k):
-		flash = clampf(1.0 - float(Time.get_ticks_msec() - int(_tool_flash[k])) / 450.0, 0.0, 1.0)
+		flash = clampf(1.0 - float(Time.get_ticks_msec() - int(_tool_flash[k])) / float(FLASH_MSEC), 0.0, 1.0)
 	HudStyle.draw_box(c, r.grow(2.0 * flash), HudStyle.BUTTON_BOX if on else (HudStyle.BUTTON_OFF_BOX if owned else HudStyle.PANEL_BOX))
 	var ink: Color = Color.WHITE if on else HudStyle.INK
 	var dim: Color = Color(1, 1, 1, 0.85) if on else HudStyle.INK_DIM
@@ -1244,7 +1266,7 @@ func _paint_card(c: Node2D, k: int) -> void:
 	var maxed: bool = cost < 0
 	var flash: float = 0.0
 	if _card_flash.has(k):
-		flash = clampf(1.0 - float(Time.get_ticks_msec() - int(_card_flash[k])) / 450.0, 0.0, 1.0)
+		flash = clampf(1.0 - float(Time.get_ticks_msec() - int(_card_flash[k])) / float(FLASH_MSEC), 0.0, 1.0)
 	HudStyle.draw_box(c, r.grow(2.0 * flash), HudStyle.BUTTON_BOX if affordable else HudStyle.PANEL_BOX)
 	var ink: Color = Color.WHITE if affordable else HudStyle.INK
 	var dim: Color = Color(1, 1, 1, 0.85) if affordable else HudStyle.INK_DIM
@@ -1269,7 +1291,7 @@ func rects() -> Dictionary:
 	return {"area": n.call(r_area), "money": n.call(r_money) if show_money else null, "upgrade": n.call(r_upgrade_hit) if show_upgrade else null,
 		"upgrade_visual": n.call(r_upgrade) if show_upgrade else null,
 		"stick_zone": n.call(stick.zone), "stick": [stick.home.x / view_size.x, stick.home.y / view_size.y, stick.radius / view_size.x],
-		"panel": n.call(r_panel), "close": n.call(r_close_hit), "gear": n.call(r_gear_hit), "gear_visual": n.call(r_gear), "settings_open": settings_open, "locale": Loc.locale, "set_panel": n.call(r_set), "set_close": n.call(r_set_done_hit), "set_en": n.call(r_set_en_hit), "set_ko": n.call(r_set_ko_hit), "sound": n.call(r_set_sound_hit), "set_reset": n.call(r_set_reset_hit), "set_reset_visual": n.call(r_set_reset), "confirm_open": confirm_open, "conf": n.call(r_conf), "conf_cancel": n.call(r_conf_cancel_hit), "conf_reset": n.call(r_conf_reset_hit), "notice": _notice, "stick_visible": stick_visible or forced, "panel_open": panel_open,
+		"panel": n.call(r_panel), "close": n.call(r_close_hit), "gear": n.call(r_gear_hit), "gear_visual": n.call(r_gear), "settings_open": settings_open, "locale": Loc.locale, "set_panel": n.call(r_set), "set_close": n.call(r_set_done_hit), "set_en": n.call(r_set_en_hit), "set_ko": n.call(r_set_ko_hit), "sound": n.call(r_set_sound_hit), "set_reset": n.call(r_set_reset_hit), "set_shake": n.call(r_set_shake_hit), "shake": Settings.shake, "set_reset_visual": n.call(r_set_reset), "confirm_open": confirm_open, "conf": n.call(r_conf), "conf_cancel": n.call(r_conf_cancel_hit), "conf_reset": n.call(r_conf_reset_hit), "notice": _notice, "stick_visible": stick_visible or forced, "panel_open": panel_open,
 		"stick_vec": [stick.vector.x, stick.vector.y], "stick_active": stick.active(), "css_per_px": css_per_px,
 		"cards": r_cards.map(func(r: Rect2) -> Array: return n.call(r)), "tool_cards": r_tool_cards.map(func(r: Rect2) -> Array: return n.call(r)),
 		"tab_up": n.call(r_tab_up_hit), "tab_tools": n.call(r_tab_tools_hit), "tab_talents": n.call(r_tab_talents_hit), "tab_robots": n.call(r_tab_robots_hit), "tab_world": n.call(r_tab_world_hit), "world_team": n.call(r_world_team), "world_fleet": n.call(r_world_fleet), "robot_cards": r_robot_cards.map(func(rc: Dictionary) -> Dictionary: return {"role": rc["role"], "id": rc["id"], "rect": n.call(rc["rect"])}), "talent_cards": r_talent_cards.map(func(r: Rect2) -> Array: return n.call(r)), "respec": n.call(r_respec), "panel_tab": panel_tab}

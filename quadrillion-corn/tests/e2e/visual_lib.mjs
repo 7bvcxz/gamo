@@ -68,10 +68,13 @@ export async function savePngs(page, dir, prefix = 'f') {
 // Source pocket patches (processed atlas texels) for the template match, from the manifest + character.png.
 export function sourceInfo() {
   const man = JSON.parse(fs.readFileSync(ROOT + 'assets/art/manifest.json', 'utf8'));
-  const png = 'data:image/png;base64,' + fs.readFileSync(ROOT + 'assets/art/character.png').toString('base64');
+  // the farmer from behind lives in the packs' atlas: what is pinned there is the corn in her basket, stored smaller than it is drawn ("mag")
+  const pack = JSON.parse(fs.readFileSync(ROOT + 'assets/art/pack3.json', 'utf8'));
+  const url = (f) => 'data:image/png;base64,' + fs.readFileSync(ROOT + f).toString('base64');
+  const pngs = { character: url('assets/art/character.png'), pack3: url('assets/art/pack3.png') };
   const sprites = {};
-  for (const [k, v] of Object.entries(man.sprites)) if (k.startsWith('char/') && v.chest) sprites[k] = { rect: v.rect, chest: v.chest, anchor: v.anchor };
-  return { png, sprites, scale: man.runtime.draw_scale, canonical: man.runtime.chest_canonical };
+  for (const [k, v] of [...Object.entries(man.sprites), ...Object.entries(pack.sprites)]) if (k.startsWith('char/') && v.chest) sprites[k] = { sheet: v.atlas, mag: v.mag ?? 1, rect: v.rect, chest: v.chest, anchor: v.anchor };
+  return { pngs, sprites, scale: man.runtime.draw_scale, canonical: man.runtime.chest_canonical };
 }
 
 // Measure the chest pocket on the rendered pixels of every recorded frame. rows: the per-frame trace rows joined by frame id
@@ -80,8 +83,11 @@ export function sourceInfo() {
 export async function measurePocket(page, rows, viewSize, win = 9) {
   const info = sourceInfo();
   return page.evaluate(async ([info, rows, view, win]) => {
-    const im = new Image(); im.src = info.png; await im.decode();
-    const sc = document.createElement('canvas'); sc.width = im.width; sc.height = im.height; const sg = sc.getContext('2d'); sg.drawImage(im, 0, 0);
+    const sheets = {};
+    for (const [n, src] of Object.entries(info.pngs)) {
+      const im = new Image(); im.src = src; await im.decode();
+      sheets[n] = document.createElement('canvas'); sheets[n].width = im.width; sheets[n].height = im.height; sheets[n].getContext('2d').drawImage(im, 0, 0);
+    }
     const out = [];
     const grey = (d, n) => { const a = new Float32Array(n); for (let i = 0; i < n; i++) a[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11; return a; };
     const rec = window.__qc_rec.frames;
@@ -91,8 +97,9 @@ export async function measurePocket(page, rows, viewSize, win = 9) {
       const s = info.sprites[row.anim];
       const cvs = rec[i].cv; const k = cvs.width / view[0];          // device px per game px
       const tex = info.scale * k;                                    // device px per texel
-      const tw = 24, th = 18;
-      const tx = Math.round(tw * tex), ty = Math.round(th * tex);
+      const sc = sheets[s.sheet];
+      const tx = Math.round(24 * tex), ty = Math.round(18 * tex);
+      const tw = 24 / s.mag, th = 18 / s.mag;
       const ex = row.chest_sx * k, ey = row.chest_sy * k, w = Math.round(win * k);
       const x0 = Math.round(ex - tx / 2 - w), y0 = Math.round(ey - ty / 2 - w), sw = tx + 2 * w, sh = ty + 2 * w;
       const fd = cvs.getContext('2d').getImageData(Math.max(0, x0), Math.max(0, y0), sw, sh);

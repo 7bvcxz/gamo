@@ -186,7 +186,8 @@ func cut_plant(i: int, an: String = "") -> bool:
 	var lo: Vector2 = b.position + Vector2(Defs.PLAYER_RADIUS + 0.001, Defs.PLAYER_RADIUS + 0.001)
 	var hi: Vector2 = b.end - Vector2(Defs.PLAYER_RADIUS + 0.001, Defs.PLAYER_RADIUS + 0.001)
 	var landed := Vector2(clampf(at.x + 0.18, lo.x, hi.x), clampf(at.y + 0.22, lo.y, hi.y))
-	_add_drop({"id": next_drop_id, "area": area, "uid": uid, "pos": landed})
+	var ear_id: int = next_drop_id
+	_add_drop({"id": ear_id, "area": area, "uid": uid, "pos": landed})
 	next_drop_id += 1
 	if AreaGen.is_golden(inf, i) and not golden_sources.has("plant:%d" % uid):
 		# the golden ear is a BONUS beside the normal one: area accounting (cut/picked/capacity) never sees it
@@ -197,11 +198,11 @@ func cut_plant(i: int, an: String = "") -> bool:
 			if _grant_golden("plant:%d" % uid, 1):
 				golden_robot_notes = mini(golden_robot_notes + 1, 15)
 				emit({"t": "golden_found_by_robot", "area": area, "uid": uid})
-			emit({"t": "drop", "pos": at, "uid": uid, "id": next_drop_id - 1, "ear": landed, "area": area})
+			emit({"t": "drop", "pos": at, "uid": uid, "id": ear_id, "ear": landed, "area": area})
 			return true
 		emit({"t": "golden_drop", "pos": at, "uid": uid, "id": next_drop_id, "ear": landed + Vector2(-0.14, -0.12), "area": area})
 		next_drop_id += 1
-	emit({"t": "drop", "pos": at, "uid": uid, "id": next_drop_id - 1, "ear": landed, "area": area})
+	emit({"t": "drop", "pos": at, "uid": uid, "id": ear_id, "ear": landed, "area": area})
 	return true
 
 
@@ -708,6 +709,8 @@ func _check_cleared(name: String) -> void:
 		var rw2: Dictionary = rw.duplicate()
 		rw2["_area"] = name
 		_grant(rw2)
+		if String(rw2.get("kind", "")) == "tool":
+			rw = {"kind": "tool", "id": rw2["id"], "new": bool(rw2.get("new", false))}      # what was given, not what the list says
 	_apply_levels()
 	emit({"t": "area_cleared", "area": name, "reward": rw, "pos": pos})
 
@@ -718,8 +721,15 @@ func _grant(rw: Dictionary) -> void:
 			keys += int(rw.get("n", 1))
 		"tool":
 			var id: String = String(rw["id"])
+			if owned.has(id):
+				for t2: Dictionary in Defs.TOOLS:           # a gift is not a thing the player has: then it is the next tool of the ladder (with all ten there is none left to give)
+					if not owned.has(t2["id"]):
+						id = String(t2["id"])
+						break
 			if tool_index(id) >= 0 and not owned.has(id):
 				owned[id] = true                    # a gift: owned, and equipped if it beats what its slot holds
+				rw["id"] = id
+				rw["new"] = true
 				var t: Dictionary = Defs.TOOLS[tool_index(id)]
 				var cur: Dictionary = Stats.tool_of(String(equipped[t["slot"]]))
 				if cur.is_empty() or int(t["tier"]) > int(cur["tier"]):

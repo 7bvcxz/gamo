@@ -231,9 +231,9 @@ func _run() -> void:
 			k.ok(hud.r_gear_hit.size.x * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01 and hud.r_gear_hit.size.y * cps >= Defs.MIN_TOUCH_CSS_PX - 0.01, "%s: the gear's hit area is >= %d css px (%.0f x %.0f)" % [tag, int(Defs.MIN_TOUCH_CSS_PX), hud.r_gear_hit.size.x * cps, hud.r_gear_hit.size.y * cps])
 			k.ok(not hud.r_gear_hit.intersects(hud.r_money) and not hud.r_gear_hit.intersects(hud.r_upgrade_hit), "%s: the gear's hit area does not overlap the wallet or the Upgrade button" % tag)
 			k.ok(screen.encloses(hud.r_set) and screen.encloses(hud.r_set_en_hit) and screen.encloses(hud.r_set_done_hit), "%s: the Settings modal fits the screen" % tag)
-			var btns: Array = [hud.r_set_en_hit, hud.r_set_ko_hit, hud.r_set_sound_hit, hud.r_set_done_hit, hud.r_set_reset_hit, hud.r_conf_cancel_hit, hud.r_conf_reset_hit]
+			var btns: Array = [hud.r_set_en_hit, hud.r_set_ko_hit, hud.r_set_sound_hit, hud.r_set_shake_hit, hud.r_set_done_hit, hud.r_set_reset_hit, hud.r_conf_cancel_hit, hud.r_conf_reset_hit]
 			var clash: Array = []
-			btns.remove_at(5); btns.remove_at(5)      # the confirmation is a different modal on top: test_reset checks its buttons
+			btns.remove_at(6); btns.remove_at(6)      # the confirmation is a different modal on top: test_reset checks its buttons
 			for i in btns.size():
 				for j in range(i + 1, btns.size()):
 					if (btns[i] as Rect2).intersects(btns[j]):
@@ -304,6 +304,13 @@ func _run() -> void:
 		_tap(hud, hud.r_set_sound_hit.get_center())
 		k.eq(au.muted, was, "and unmutes")
 		k.eq(String(Settings.read("ui", "locale", "")), "en", "sound changes never erase the language")
+	# the shake: a switch that is kept
+	var shook: bool = Settings.shake
+	_tap(hud, hud.r_set_shake_hit.get_center())
+	k.ok(Settings.shake != shook and bool(Settings.read("view", "shake", shook)) != shook, "the shake switch turns it over, and that is kept")
+	_tap(hud, hud.r_set_shake_hit.get_center())
+	k.eq(Settings.shake, shook, "and back")
+	k.eq(String(Settings.read("ui", "locale", "")), "en", "without touching the language")
 	# an outside tap and Esc close it
 	_tap(hud, Vector2(2.0, v2.y - 2.0))
 	k.ok(not hud.settings_open, "a tap outside closes Settings")

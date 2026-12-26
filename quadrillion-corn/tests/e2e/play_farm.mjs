@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import { chromium, launchReal, snap, fresh, sleep, MouseStick, toScreenDir } from './play.mjs';
-import { check, BASE } from './lib.mjs';
+import { check, clock, browserHasIt, AT_ONCE, BASE } from './lib.mjs';
 
 const out = process.argv[2] || '';
 const FARM_MIN = Number(process.env.FARM_MINUTES || 10);
@@ -51,9 +51,10 @@ while (!bad) {
   if (inFarm && farmS >= 150 && !reloaded && d.counts.carried > 0) {
     // a real "tab to the background" save, then a new page load: money, sold, basket and the ears on the ground come back exactly
     reloaded = true; await stk.release();
+    const left = await clock(page);
     await page.evaluate(() => window.dispatchEvent(new Event('blur')));
     const a = await snap(page); // taken right at the save: the game keeps harvesting during a later wait, which is not a save defect
-    await sleep(1700);
+    const late = await browserHasIt(page, left); check(results, late !== null && late < AT_ONCE, 'the tab went to the background: the game saved at once, and the browser holds that save', `${late} ms after it`);
     await page.goto(BASE + '?debug=telemetry'); await page.waitForFunction(() => !!window.__qc, null, { timeout: 90000 }); await sleep(1300);
     const b = await snap(page);
     const pick = (x) => ({ money: x.debug.economy.money_cents, sold: x.debug.economy.sold, carried: x.debug.counts.carried, ground: x.debug.counts.on_ground, cut: x.debug.counts.cut_in_area, picked: x.debug.counts.picked_in_area, area: x.area });

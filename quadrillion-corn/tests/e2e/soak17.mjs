@@ -26,7 +26,8 @@ console.log(` baseline (cleared first farm, no robots) process_ms p95 ${baseline
 for (const an of ['farm_1', 'farm_2', 'farm_3', 'farm_4']) {
   await dev(page, { area: an, robots: { hire: ['harvester', 'harvester', 'collector', 'collector', 'hauler'] }, move: null }); await sleep(500);
 }
-await dev(page, { area: 'farm_1', frontier: { teams: 8, fleet: 8 }, move: null }); await sleep(1500);
+// the heaviest hands of the game with it (#192): the giant bomb and the vacuum, in a farm that still has corn, so its rings, sounds and drops run too
+await dev(page, { area: process.env.SOAK_AREA || 'farm_4', frontier: { teams: 8, fleet: 8 }, tools: { own: ['giant_bomb', 'vacuum'], equip: { harvest: 'giant_bomb', pickup: 'vacuum' } }, levels: { carry_capacity: 30 }, move: null }); await sleep(1500);
 let s = await snap(page);
 check(results, s.debug.robots.count === 20 && s.debug.frontier.teams === 8, '[fixture] 20 robots (a team in each farm) and the Frontier at 8 crews / fleet 8', `${s.debug.robots.count}`);
 const samples = []; const begin = Date.now(); let k = 0;
@@ -34,7 +35,7 @@ const cdp = await ctx.newCDPSession(page);
 // the JS heap is sampled AFTER a forced garbage collection: V8 collects lazily, so an uncollected heap shows allocation, not a leak
 const heap = async () => { await cdp.send('HeapProfiler.collectGarbage'); return page.evaluate(() => (performance.memory ? performance.memory.usedJSHeapSize : 0)); };
 while ((Date.now() - begin) / 1000 < SECONDS) {
-  await walkTo(gf, [222 + (k % 7) * 3.1, 24 + (k % 5) * 4.2], { tol: 1.2, timeout: 9000 }); k++;
+  { const a = (await snap(page)).debug.area.bounds; await walkTo(gf, [a[0] + a[2] * (0.25 + 0.08 * (k % 7)), a[1] + a[3] * (0.2 + 0.12 * (k % 5))], { tol: 1.2, timeout: 9000 }); k++; }
   await sleep(2500);
   if (k % 4 === 0) {
     const z = await snap(page); const d = z.debug;

@@ -58,7 +58,8 @@ var load_status: String = "none"
 var load_error: String = ""
 var _saved_area: String = ""
 ## What each simulation event sounds like (the speakers answer events, never state).
-const EVENT_SOUND := {"step": "step", "hit": "hit", "swing": "swing", "drop": "drop", "pickup": "pickup", "sale": "sale", "key": "key", "gate_open": "gate", "upgrade": "upgrade", "area_cleared": "gate", "golden_pickup": "key", "robot_hired": "upgrade", "frontier_team": "upgrade", "frontier_fleet": "upgrade", "world_complete": "gate", "robot_upgrade": "upgrade", "crate": "drop", "robot_swing": "swing", "robot_pick": "pickup", "robot_unload": "drop", "proc_in": "pickup", "proc_out": "pickup", "proc_pop": "pop", "golden_drop": "upgrade", "golden_found_by_robot": "key", "talent": "upgrade", "respec": "ui_tap", "talent_fx": "pop", "tool": "upgrade", "equip": "ui_tap", "process": "pop"}
+const TOOL_SOUND := {"pitchfork": "tool_pitchfork", "knife": "tool_knife", "boomerang": "tool_boomerang", "grenade": "tool_grenade", "cannon": "tool_cannon", "laser": "tool_laser", "airstrike": "tool_airstrike", "giant_bomb": "tool_giant_bomb"}
+const EVENT_SOUND := {"step": "step", "hit": "hit", "swing": "swing", "drop": "drop", "pickup": "pickup", "sale": "sale", "key": "key", "gate_open": "gate", "upgrade": "upgrade", "area_cleared": "gate", "robot_hired": "upgrade", "frontier_team": "upgrade", "frontier_fleet": "upgrade", "world_complete": "gate", "robot_upgrade": "upgrade", "crate": "drop", "robot_swing": "swing", "robot_pick": "pickup", "robot_unload": "drop", "proc_in": "pickup", "proc_out": "pickup", "proc_pop": "pop", "golden_drop": "golden_found", "golden_found_by_robot": "golden_pickup", "boomerang_back": "tool_boomerang", "talent": "upgrade", "respec": "ui_tap", "talent_fx": "pop", "tool": "upgrade", "equip": "ui_tap", "process": "pop"}
 var _dev_rng := RandomNumberGenerator.new()
 var hud: CanvasLayer
 var _cancel_seen: int = 0
@@ -125,6 +126,7 @@ func _ready() -> void:
 	_place_label()
 	_install_web_hooks()
 	_load_game()
+	_poll_dev()                     # a fixture's first command holds from the first tick (a slow first frame runs several before it is read again)
 
 
 func _process(_delta: float) -> void:
@@ -152,6 +154,7 @@ func _process(_delta: float) -> void:
 	if _fade_t > 0.0:
 		_fade_t = maxf(_fade_t - _delta, 0.0)
 		_fade_rect.color.a = Anim.ease_out_cubic(_fade_t / FADE_SECONDS) * 0.96
+	hud.golden_coming = view.fx.golden_coming()
 	hud.refresh(view.player_screen())
 	_poll_web(_delta)
 	_poll_reset(_delta)
@@ -236,7 +239,7 @@ func studio_seam(clock_on: bool, sink: Callable) -> void:
 	if clock_on == studio_clock:
 		return
 	studio_clock = clock_on
-	view.tick_clock = clock_on                # the world's cosmetic motion reads the tick, not the wall (WorldView.clock_msec)
+	view.tick_clock = clock_on                # the hint's cadence counts ticks (WorldView.frame_no)
 	set_physics_process(clock_on)
 	if clock_on:
 		get_viewport().size_changed.connect(_update_portrait)    # between Studio's ticks the tree is paused: a turned window still ends the hold
@@ -280,12 +283,22 @@ func _dispatch(events: Array) -> void:
 			_save_t = Defs.AUTOSAVE_SECONDS          # an important thing happened: save now
 		view.on_event(ev)
 		view.fx.handle(ev)
-		var sname: String = EVENT_SOUND.get(ev["t"], "")
-		if sname != "" and audio != null:
-			if ev.has("pos"):
-				audio.play_at(sname, ev["pos"])
-			else:
-				audio.play(sname)
+		if audio != null:
+			for sname: String in sounds_of(ev):
+				if ev.has("pos"):
+					audio.play_at(sname, ev["pos"])
+				else:
+					audio.play(sname)
+
+
+## The sounds of an event: a swing sounds like the tool that swings; a rake and a vacuum are heard as well as the ear they bring.
+static func sounds_of(ev: Dictionary) -> Array:
+	if ev["t"] == "swing" and TOOL_SOUND.has(ev.get("tool", "")):
+		return [TOOL_SOUND[ev["tool"]]]
+	var one: String = EVENT_SOUND.get(ev["t"], "")
+	if ev["t"] == "pickup" and String(ev.get("tool", "")) in ["rake", "vacuum"]:
+		return [one, String(ev["tool"])]
+	return [one] if one != "" else []
 
 
 func _audio() -> Node:
@@ -338,6 +351,8 @@ func _on_talent(id: String) -> void:
 
 
 func _on_landed(kind: String) -> void:
+	if kind == "golden" and _audio() != null:
+		_audio().play("golden_pickup")          # when it reaches her: in play she picks it up on the tick it falls, and the find would drown it
 	if kind == "sale":
 		hud.pulse_money()
 	else:
@@ -358,6 +373,7 @@ func _load_game() -> void:
 			sim.adopt(r["sim"])
 			hud.notify_key("notice.loaded")
 		"recovered":
+			Store.quarantine(save_path)              # the next save takes its place, and it may be the newer of the two
 			sim.adopt(r["sim"])
 			hud.notify_key("notice.recovered")
 		"corrupt":
@@ -399,7 +415,7 @@ func _reset_game() -> void:
 	_fade_t = 0.0
 	_fade_rect.color.a = 0.0
 	_dev_move = null
-	view.enter_area(sim.area)
+	view.new_game()
 	hud.layout()
 	_saved_area = sim.area
 	var a: Node = _audio()
@@ -743,7 +759,7 @@ func _apply_dev(json: String) -> void:
 		sim._apply_levels()
 	if d.has("fx_demo"):                                 # fixture only: {"tool": "cannon", "kind": "burst", "r": 1.6, "dur": 0.5} plays one tool shape at the player's feet (visual evidence; changes no simulation state)
 		var fd: Dictionary = d["fx_demo"]
-		view.fx._shot(String(fd["tool"]), String(fd["kind"]), sim.pos, sim.pos + Vector2(2.2, 0.4), float(fd.get("r", 1.0)), float(fd.get("dur", 0.5)))
+		view.fx._shot(String(fd["tool"]), String(fd["kind"]), sim.pos, sim.pos + Vector2(2.2, 0.4), float(fd.get("r", 1.0)), int(sim.tick) + Defs.HARVEST_HIT_DELAY_TICKS, float(fd.get("dur", 0.5)))
 	if d.has("tools"):                                   # fixture only: {"own": ["pitchfork", ...], "equip": {"harvest": "pitchfork", "pickup": "rake"}} puts owned/equipped tools in place (no payment)
 		var tl: Dictionary = d["tools"]
 		for tid in tl.get("own", []):

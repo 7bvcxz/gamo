@@ -1608,7 +1608,7 @@ Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
 
 ### `game.quadrillion-corn.settings` (v0.2.0)
 
-The settings panel: the language (en or ko) and the sound, as its buttons do; it answers what both are, and with neither named it only says.
+The settings panel: the language (en or ko), the sound and the screen shake, as its buttons do; it answers what all three are, and with none named it only says.
 
 side effect **input** · timeout 30000 ms · runs in the daemon · session required
 
@@ -1617,6 +1617,7 @@ side effect **input** · timeout 30000 ms · runs in the daemon · session requi
 | `--session` | string | yes |  |
 | `--locale` | "en" \| "ko" |  |  |
 | `--sound` | boolean |  |  |
+| `--shake` | boolean |  |  |
 
 Errors: `E_SESSION`, `E_SCHEMA`, `E_UNSUPPORTED`, `E_RUNTIME`.
 
