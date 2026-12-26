@@ -45,3 +45,27 @@ PASS  play_upgrades  (602s)  62/62 passed  (http://127.0.0.1:8871/quadrillion-co
 ----
 PLAYABILITY GATE: 2 suite(s) failed
 exit 2 2026-12-26T04:43:35Z 14.56 13.54 13.20
+
+# The two suites again, after their checks were mended (same build)
+pack {"page":"runner-v2.html","pack":"game-a33740500a79.pck","packSize":4002128} commit 3de814af 2026-12-26T05:42:05Z load 1.54 2.69 5.15
+step07star.1 exit 0 95/95 passed  (http://127.0.0.1:8871/quadrillion-corn/) | 05:45:27 load 9.16 7.38 6.62
+visual_natural.1 exit 0 48/48 passed  (http://127.0.0.1:8871/quadrillion-corn/) | 05:59:27 load 12.34 12.26 10.25
+step07star.2 exit 0 95/95 passed  (http://127.0.0.1:8871/quadrillion-corn/) | 06:02:49 load 13.03 12.76 10.84
+visual_natural.2 exit 0 48/48 passed  (http://127.0.0.1:8871/quadrillion-corn/) | 06:16:50 load 13.35 13.16 12.06
+
+# The resize check on the screen (step07star, twice)
+pack {"page":"runner-v2.html","pack":"game-a33740500a79.pck","packSize":4002128} commit f0899107 2026-12-26T06:16:55Z load 12.28 12.94 12.00
+step07star.1 exit 0 95/95 passed  (http://127.0.0.1:8871/quadrillion-corn/) | 06:20:17 load 12.44 12.99 12.24
+step07star.2 exit 0 95/95 passed  (http://127.0.0.1:8871/quadrillion-corn/) | 06:23:40 load 14.28 13.21 12.43
+
+# GAMO Studio on the commit that was pushed
+start | 0a4ff14b dirty 0 | 1.28 2.61 5.49 | 2026-12-26T06:57:08Z | avail 28548 | 153G
+unit exit 0 ℹ pass 431 ℹ fail 0  | 0a4ff14b dirty 0 | 2.64 2.62 4.87 | 2026-12-26T07:00:52Z | avail 29004 | 153G
+corn's gate exit 0 {"ok":true,"c":{"passed":42},"eligible":true} | 0a4ff14b dirty 0 | 1.38 1.54 3.34 | 2026-12-26T07:09:13Z | avail 28574 | 153G
+corn-ab-1x exit 0 19/19 ALL PASS | 0a4ff14b dirty 0 | 11.66 8.14 5.69 | 2026-12-26T07:14:53Z | avail 28782 | 153G
+corn-picture-35 exit 0 65/65 PASS — artifacts/corn-0.1.14/studio3/corn-picture-35/results.json | 0a4ff14b dirty 0 | 5.20 6.58 6.10 | 2026-12-26T07:28:23Z | avail 28740 | 153G
+corn-clock-28 exit 0 46/46 ALL PASS | 0a4ff14b dirty 0 | 1.77 2.38 4.03 | 2026-12-26T07:37:51Z | avail 28733 | 153G
+corn28r5 exit 0 ℹ pass 6 ℹ fail 0  | 0a4ff14b dirty 0 | 1.12 1.95 3.46 | 2026-12-26T07:42:22Z | avail 28613 | 153G
+corn35 exit 0 ℹ pass 4 ℹ fail 0  | 0a4ff14b dirty 0 | 2.59 2.24 3.48 | 2026-12-26T07:43:11Z | avail 28360 | 153G
+data36 exit 0 ℹ pass 7 ℹ fail 0  | 0a4ff14b dirty 0 | 1.73 2.04 3.00 | 2026-12-26T07:48:47Z | avail 28871 | 153G
+end | 0a4ff14b dirty 0 | 1.73 2.04 3.00 | 2026-12-26T07:48:47Z | avail 28866 | 153G
