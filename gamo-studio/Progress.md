@@ -53,7 +53,15 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
 - **24 findings (D28 to D51), 9 minor and 15 trivial.** They are answered in Step 36 (#233).
 - Evidence: `~/Workspace/gamo-studio-artifacts/step28/qa/` (a review and its record for each role in `<role>/r5/`; `gate-final-r5.json`).
 
-## Step 32 — the final audit (#228) — 2026-12-25, **open**
+## Step 32 — the final audit (#228) — 2026-12-25, **closed** 2026-12-26
+
+- **Closed on the last whole runs, on `2fb96324` on a quiet machine** (2026-12-26 08:09 to 11:07 UTC, load 0.6 to 2.4 at each start, one run at a time; `~/Workspace/gamo-studio-artifacts/tip8/`): from nothing to a verified build **15 of 15**
+  (`tools/acceptance/final-32.mjs`, 81 commands, 315 s); **the eight whole matrices on SDK 0.2.3 all pass**, every cell equal at every tick, both planted faults of each caught, each release-eligible; unit 436/436; the static conformance of the sandbox and the eight adapters (no adapter stale).
+  Five speeds fall short and none is advertised: Corn 20x on the Web 1.84x, Motorio drawn 20x 17.72x, Bubble Wrap Empire drawn 20x 16.78x, the Fun Lab 20x with every tick recorded 18.76x, Popcorn 4x 3.29x.
+- **The last look** (`~/Workspace/gamo-studio-review/step32/FINAL.md`): no critical or high finding open; its four conditions are met: this run on the new `main`, the comparison with the start (FINAL_AUDIT §2.3: of ROADMAP §5's eleven goals three met, eight met with a limit),
+  the untrue sentences of the documents corrected, and the eight whole matrices on SDK 0.2.3. Five tests hold what the last answers had left unheld; six removals, six noticed. What was written in answer to that look was not looked at again.
+- **Told and not hidden**: `corn-ab-1x` did not run on Step 36's commits, and Corn's adapter self-test was stale since Step 36's first commit (`f2f51104`; on `main` from the push of `31362151`) until `0a4ff14b` (mended there, 19/19). CI has never run on GitHub. No phone and no person was part of any run.
+- **Left to the owner** (FINAL_AUDIT §6, `doc/16-final-report.md`): the numbers that stand in code, Motorio 1.0.47's publication, Motorio's debug keys on the public page and `?dev=1` of three games, who approves a game's change that Studio needs, starting CI on GitHub. Not done: a real phone, another browser, an Android export, a person's play.
 
 - **#228 stayed open** for Step 28's team gate (#224), which said `fail`. It passes since 2026-12-25 (the entry above).
 - What was asked and what proves it: `architecture/TRACEABILITY.md`, generated and held by T-TRACE. What was measured on one commit, what was found and what is left:
@@ -62,15 +70,15 @@ Order, dependencies and gates: `architecture/ROADMAP.md`.
 - **A command line call takes 0.4 s, not 1.0 s** (it compiles its own schema and no longer loads the browser library).
 - **The audit** (a fresh context, `~/Workspace/gamo-studio-review/step32/`): no critical finding, five high, eight medium, eight low; then two rechecks. The high ones had one shape: the
   word "verified" covered more than had been looked at (a changed adapter or SDK, a gate of one check, a gate weakened on disk or mended while it ran), and a fixture could name the player's real
-  folder. All closed; the last four answers (two medium, two low) were not looked at again. Registry 0.2.0. Forty-five answers taken out one by one, forty-five noticed.
-- **The last whole run** found six more in Studio, none in a game: a recording's rows showed how a dictionary had ended and not how it was in their tick (Popcorn's matrix, T-VALUES-THEN), four
+  folder. All closed; the last four answers (two medium, two low) were looked at by the last look (above). Registry 0.2.0. Forty-five answers taken out one by one, forty-five noticed.
+- **The whole run before the last** found six more in Studio, none in a game: a recording's rows showed how a dictionary had ended and not how it was in their tick (Popcorn's matrix, T-VALUES-THEN), four
   undeclared parts of Popcorn's checkpoint (T-TS-WHOLE), a planted fault of Windup's that moved nothing it was said to move, three tests with a stale premise, and three matrices that asked for what
   their game cannot do: Popcorn for 4x, the Fun Lab for 20x with every tick recorded, and Momonium for its whole state in a tick in which the money swells. They ask for what fits now; the claims that do not hold stand as limitations.
   (Momonium's 10x with every tick recorded was taken back too, after a run at load 5 to 6.5. That was wrong: on a quiet machine it does 9.986x.)
   And Corn's own acceptance wanted two checkpoints equal in every leaf, three of which can hold wall time since Step 35: five times and ages (her last touch, the opening of the reset's question, the notice, the flashes of cards and of tools),
   the notice's text and the HUD's redraw key. The first two of the five can decide a press.
-- **Verified**: FINAL_AUDIT §2, which says of every run which commit it is of. Unit 416/416; integration 326 of 331 on `08bbd7f0`, the five passed after the mends; from nothing to a verified build
-  14 of 15 (`tools/acceptance/final-32.mjs` asked Popcorn & Glory for speeds that it does not have; asked rightly it passes on `a8218a24`) on `81f7d467`, the last commit with code in it at the time (Step 36 changed code after it). Not passed whole beside other work, and tried again when the machine is quiet: the matrices of Momonium, Motorio and Bubble Wrap Empire (every cell equal, every planted fault caught, too slow at load 8 to 14).
+- **Verified at that time** (2026-12-25; the closing runs above came after): FINAL_AUDIT §2, which says of every run which commit it is of. Unit 416/416; integration 326 of 331 on `08bbd7f0`, the five passed after the mends; from nothing to a verified build
+  14 of 15 (`tools/acceptance/final-32.mjs` asked Popcorn & Glory for speeds that it does not have; asked rightly it passes on `a8218a24`) on `81f7d467`, the last commit with code in it at the time (Step 36 changed code after it). Not passed whole beside other work: the matrices of Momonium, Motorio and Bubble Wrap Empire (every cell equal, every planted fault caught, too slow at load 8 to 14); they passed whole on a quiet machine afterwards (`tip6/`, and again in `tip8/`).
 - New issue: #233 (Step 36), data, settings and a quality gate by command for the remaining games.
 
 ## Step 35 — Corn's picture after a restore (#232) — 2026-12-25

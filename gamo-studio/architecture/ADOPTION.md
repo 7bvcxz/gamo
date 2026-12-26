@@ -120,7 +120,7 @@ Columns 1 to 5 and 7 to 9 are of commit `2153688d` (`last/`), column 6 of `2cafa
 two reads, and where a captured picture says the world lies in it; Windup's planted fault, what the manifests declare, the matrices, tests. No file of a game.
 
 **All of this table is of SDK 0.2.2.** Step 36 made 0.2.3 of it (`runner.gd`, `carry.gd`) and gave these six adapters a `settings` command. Each was conformed live again, and its gate ran the first minutes, a checkpoint (not the Lab) and four headless cells of its matrix on that code, equal at every tick
-(`step36/`). Which whole matrix ran on which commit: `FINAL_AUDIT.md` §2.
+(`step36/`). **The whole matrices of all eight games ran on SDK 0.2.3 on 2026-12-26** (`2fb96324`, `tip8/`, a quiet machine): every cell equal, both planted faults of each caught, each release-eligible; the speeds that fall short of a matrix's unadvertised claims are in `FINAL_AUDIT.md` §2, which also says which whole matrix ran on which commit.
 
 **The matrices of Bubble Wrap Empire and Momonium passed whole on a quiet machine** (2026-12-25, `81f7d467`, load 1 to 3 before each; release-eligible), Motorio's with them. The runs before had every cell equal and both
 faults caught too, but beside another session's video rendering (load 8 to 14) they were slower than the matrices claim; they are kept beside the new ones (`tip4/`, `tip6/*.before-*`). Drawn and with every tick

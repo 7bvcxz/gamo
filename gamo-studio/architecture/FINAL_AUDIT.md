@@ -12,22 +12,26 @@ proof is. That it holds is said by the runs of §2, each of the commit it names.
 ## 2. Measured, and on which commit
 
 Host: AMD Ryzen 7 H 255 (16 threads), 57 GB, Linux 6.8, Godot 4.7 stable, Node 24, Chromium of Playwright 1.64, software GL. **No physical phone and no person was
-part of any run.** Evidence, under `~/Workspace/gamo-studio-artifacts/`: `tip4/` (the runs on `2cafa97f`), `tip5/` (`eb0dedd5`), `tip6/` (`81f7d467`), `tip7/` (`a8218a24`), `tip2/` (`08bbd7f0`), `last/` (`2153688d`), `step36/` (one folder a commit), and `step32/` (the mutations, the editor's modules).
+part of any run.** Evidence, under `~/Workspace/gamo-studio-artifacts/`: `tip4/` (the runs on `2cafa97f`), `tip5/` (`eb0dedd5`), `tip6/` (`81f7d467`), `tip7/` (`a8218a24`), `tip8/` (`2fb96324`), `tip2/` (`08bbd7f0`), `last/` (`2153688d`), `step36/` (one folder a commit), `corn-0.1.14/` (`studio/` of `470b4909`, `studio3/` of `0a4ff14b`), and `step32/` (the mutations, the editor's modules).
 
-Not everything ran on one commit: each whole run found something in Studio's tests or suites (§5), and only what the mend touched ran again. **The last commit that changed Studio's code is `83862b6b`** (Step 36, SDK 0.2.3); what came after it
-is documents and tests. An older run is of an older commit and says nothing by itself of a later one: between `81f7d467` and `83862b6b` lie changes of the SDK (`runner.gd`, `carry.gd`), of `src/`, of seven of the eight adapters' scripts, and the gates.
+Not everything ran on one commit: each whole run before the last found something in Studio's tests or suites (§5), and only what the mend touched ran again. **The SDK and `src/` last changed in `83862b6b`** (Step 36, SDK 0.2.3). After it `0a4ff14b` (Corn 0.1.14) changed Corn's adapter (`adapter.gd`: the screen-shake setting of 0.1.14; `studio.json`: what conforming on 0.1.14 wrote, the `settings` command with `shake` among it; its self-test), Corn's gate (one more unit file of the game), `corn-ab-1x.mjs` (it asks for the self-test's nine checks) and `corn28.test.mjs` (two anchors and an assertion);
+the rest since is documents and tests. **`2fb96324` is all of that with this step's five new tests, and the last whole runs are of it** (first rows below); the commit that carries this sentence differs from it by documents only. An older run is of an older commit and says nothing by itself of a later one: between `81f7d467` and `83862b6b` lie changes of the SDK (`runner.gd`, `carry.gd`), of `src/`, of seven of the eight adapters' scripts, and the gates.
 What a run is of is in its `loads.txt` or `runs.txt`, with the load of the machine, which another session's video rendering and our own browser gates shared for most of the time.
 
 | Commit | What ran on it | Result |
 |---|---|---|
-| @@228-runs@@ | the whole of §2.1 and the eight whole matrices, on SDK 0.2.3 | |
+| `2fb96324` (SDK 0.2.3; `tip8/`, a quiet machine: load 0.6 to 2.4 at each start, 2026-12-26 08:09 to 11:07 UTC, one run at a time) | the whole of §2.1 | **15 of 15** |
+| | **the eight whole matrices** (`timescale.run`, every cell and both planted faults) | all pass and are release-eligible: 13, 13, 11, 10, 10, 11, 11, 11 cells (Corn, Motorio, Momonium, the Fun Lab, Popcorn & Glory, Windup, Bubble Wrap Empire, Snowball Relay), every cell equal at every tick, both planted faults of each caught. Speeds not reached, none of them advertised, each a limitation in its matrix: Corn 20x on the Web (1.84x), Motorio drawn 20x (17.72x), Bubble Wrap Empire drawn 20x (16.78x), the Fun Lab 20x with every tick recorded (18.76x), Popcorn 4x (3.29x) |
+| | unit tests | 436/436 |
+| | the static conformance of the sandbox and the eight adapters (13 checks each, the verified source tree among them: no adapter is stale; `tip8/conformance-full.ndjson`) | 9 of 9. Each adapter was conformed live when it last changed (Corn on `0a4ff14b`, the others in Step 36), not again here |
+| `0a4ff14b` (Corn 0.1.14; `corn-0.1.14/studio3/`) | unit tests; Corn's gate; `corn-ab-1x`; `corn-picture-35`; `corn-clock-28`; `corn28r5`, `corn35`, `data36` | 431/431; 42/42; 19/19; 65/65; 46/46; 6/6, 4/4, 7/7. **`corn-ab-1x` did not run on Step 36's commits.** On `470b4909` it was 18 of 19: the adapter's self-test was stale since Step 36's first commit, `f2f51104` (it gave a talent that is refused since then, and did not know two names of the interface; a third name is 0.1.14's own), so `main` carried a failing self-test from the push of Step 36 (`31362151`) to `0a4ff14b`, where it was mended |
 | `83862b6b` (SDK 0.2.3) | unit tests | 431/431 |
 | | what the last answers of Step 36 touch, and what measures a speed: `qa21`, `review30`, `team20`, `adopt30`, `present10`, `observe11`, `timescale19`, `evidence14` | all pass |
 | | the gates of the seven games of Step 36, in two runs | 35 of 35. In the first, at load 15, 32: the Fun Lab's 20x was equal at every tick and reached 9.96x; its gate passed whole alone (load 3.4) |
 | | Motorio's gate | 41/41. Started once before without a gateway, and `blocked` |
 | | Corn's earned route (`corn-earned-28`) and its later segment (`corn-speed-28` B, C) | 18/18; 13/13 |
 | | the editor's modules | 66/66 |
-| | **the games' matrices: four headless cells of each, in its gate** (stepped, 1x, the game's own speed, max) | equal at every tick. Speed changes, overload, save and resume, the drawn cells and the planted faults of the matrices below are of SDK 0.2.2 |
+| | **the games' matrices: four headless cells of each, in its gate** (stepped, 1x, the game's own speed, max) | equal at every tick. The matrices of the rows below are of SDK 0.2.2; the whole matrices on SDK 0.2.3 are of `2fb96324`, above |
 | `f2f51104` | the other 27 integration files; the editor (`editor-e2e`) | all pass; 44/44. `present10` and `observe11` failed there by a speed, beside other work, and pass above |
 | `81f7d467` | the whole of §2.1 | 14 of 15; the fifteenth, a question of the run itself, passes on `a8218a24` (§2.1) |
 | | Corn's later segment, checkpoint and reloaded save (`corn-speed-28` B, C) | 13/13 |
@@ -47,18 +51,18 @@ What a run is of is in its `loads.txt` or `runs.txt`, with the load of the machi
 
 ### 2.1 From nothing to a verified build (`tools/acceptance/final-32.mjs`)
 
-One run, in a clone of the commit with a home of its own, in 81 commands and seven minutes from nothing to the verified build. 14 of 15 checks passed on `81f7d467`. The fifteenth, step 8, failed by its own question: it wanted three
+One run, in a clone of the commit with a home of its own, in 81 commands and five minutes (315 s; 401 s beside other work) from nothing to the verified build. **15 of 15 checks pass on `2fb96324`**, on a quiet machine (load 2.4 at its start, 1.8 at its end). On `81f7d467` it was 14 of 15: the fifteenth, step 8, failed by its own question: it wanted three
 speeds at least of every game and asked Popcorn & Glory, whose matrix goes to 2x, for 10x and 20x; what had been asked was equal in all eight games. It asks for every speed of the game's matrix since `a8218a24`, and passed
 there for the two games to which that asks more. What a person or an agent goes through:
 
-1. the clone is bootstrapped from its lockfile in 2 seconds, and the doctor passes;
+1. the clone is bootstrapped from its lockfile in 1 to 2 seconds, and the doctor passes;
 2. a game is made from nothing, a second thing is added to it by data, a picture is brought in with its origin on record, and its adapter conforms live;
-3. it is played by touch, stepped and at 1x, 10x and 20x: one state in every variable, 10x at 9.997x and 20x at 19.993x;
+3. it is played by touch, stepped and at 1x, 10x and 20x: one state in every variable, 10x at 9.998x and 20x at 19.994x;
 4. it is paused and goes on; its recording plays back equal at 20x; ten consecutive ticks are drawn and fetched by their hashes;
 5. a bug is planted: the gate refuses the build and names the check, and a defect is recorded with its build, tick and inputs;
 6. the bug is taken out: the gate passes, and only who found it, not who fixed it, may verify it;
 7. a build stands alone and draws in Chromium on desktop and mobile;
-8. each of the eight adopted games goes along its own route stepped and at every speed of its matrix, equal at every tick (the speeds were taken as they came beside other work);
+8. each of the eight adopted games goes along its own route stepped and at every speed of its matrix, equal at every tick (on `2fb96324` at load 0.5 to 1.4: every asked speed reached but the Fun Lab's 20x with every tick recorded, 18.77x);
 9. what it costs is measured (§2.2);
 10. the game is taken away: the clone has the games it had, and this checkout and the players' folders are as they were.
 
@@ -66,16 +70,16 @@ there for the two games to which that asks more. What a person or an agent goes 
 
 | | A command line call of its own, median / 95th | Over the daemon, median / 95th |
 |---|---|---|
-| read the state | 615 / 669 ms | 2.5 / 4.5 ms |
-| one tick | 634 / 662 ms | 2.5 / 3.8 ms |
-| a tap | 610 / 657 ms | 2.3 / 3.7 ms |
-| list the games | 725 / 884 ms | 84 / 96 ms |
+| read the state | 422 / 437 ms | 2.3 / 2.8 ms |
+| one tick | 428 / 447 ms | 2.4 / 2.8 ms |
+| a tap | 419 / 436 ms | 2.2 / 2.6 ms |
+| list the games | 484 / 507 ms | 57 / 62 ms |
 
-Measured in the clone of §2.1 beside other work (load 12 to 14). Memory: the daemon 400 MB after the matrices of eight games, a session of the new game 124 MB (Corn's endgame peaked at 469 MB). Disk: 19 MB of
-installed packages; the run's own home had grown to 751 MB.
+Measured in the clone of §2.1 on `2fb96324`, on a quiet machine (load 2.4 at the run's start, 1.8 at its end; 20 calls of a process of its own, 100 over the daemon). Memory: the daemon 350 MB after the cells of eight games, a session of the new game 126 MB (Corn's endgame peaked at 469 MB). Disk: 19 MB of
+installed packages; the run's own home had grown to 816 MB. Beside other work (load 12 to 14, `81f7d467`, `tip6/`) a call of its own took 610 to 725 ms at the median, one over the daemon 2.3 to 2.5 ms (84 ms for the list), with 400 MB and 124 MB.
 
 Before this step a command line call took about 1.0 s, whatever it asked: every call compiled the schemas of all commands and loaded the browser library. It compiles
-its own now, and takes 0.4 s alone (**T-CLI-LIGHT** holds what is loaded, not the time; no run of either time is kept). An agent that asks many questions keeps one connection (the daemon, MCP): a few milliseconds each.
+its own now, and takes 0.42 s alone (the table above; **T-CLI-LIGHT** holds what is loaded, not the time; no run of the 1.0 s is kept). An agent that asks many questions keeps one connection (the daemon, MCP): a few milliseconds each.
 
 ### 2.3 Against the start: the eleven goals
 
@@ -145,11 +149,11 @@ The auditor looked at the answers twice (on `dee14447` and `feb81f03`) and said 
 adapter swapped within one check; warnings that never reached an agent) and two low, was answered on `08bbd7f0`. Forty-five answers were taken out
 once each: three were missed by their tests, which were sharpened, and all forty-five are noticed (`step32/mutations.log`).
 
-**The last look** went over what nobody had seen till then: those four answers, what the last whole run found (below) and the last points of Step 36. All are right, and no real fault was excused by asking for less. Four parts of the answers
+**The last look** went over what nobody had seen till then: those four answers, what the whole run before the last found (below) and the last points of Step 36. All are right, and no real fault was excused by asking for less. Four parts of the answers
 were held by no test: they are now, and each was taken out once and its test seen to fail (`step32/mutations-final.log`; T-QA-FIRST-LOOK, T-QA-WATCHED, T-QA-EACH-WRONG, T-SNAP-PROVE-WARNS, T-SNAP-OLD-WORDS). The other findings were about these documents and
 about runs that were missing. What was written in answer to that look is the author's, and nobody has looked at it since.
 
-**The last whole run found six more**, all in Studio and none in a game: every row of a recording showed how a dictionary of the game had ended and not how it was in that tick
+**The whole run before the last found six more** (the last, on `2fb96324`, found nothing new), all in Studio and none in a game: every row of a recording showed how a dictionary of the game had ended and not how it was in that tick
 (Popcorn's matrix called a resumed run "not equal" while every state hash agreed; T-VALUES-THEN); that matrix did not declare four things that its checkpoint holds
 (T-TS-WHOLE); Windup's planted fault did not move what it was said to move, and went by; three tests asked for something that was no longer so; two matrices asked for more than their game can do:
 Popcorn for 4x, and the Fun Lab for 20x while every tick is recorded, both with every cell equal; Momonium's asked at first for its whole state in a tick in which it cannot
