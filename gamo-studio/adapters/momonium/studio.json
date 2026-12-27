@@ -3,7 +3,7 @@
   "game": "momonium",
   "adapter_version": "0.1.0",
   "sdk_range": "^0.2.2",
-  "verified_game_commit": "da60a79e44a56e2133935f111b32b8693791982d",
+  "verified_game_commit": "167ed4d1348cb4f0031b797ca7496142be35ec04",
   "quantum": {
     "unit": "dt",
     "value": {
@@ -8110,7 +8110,7 @@
     "dir": "qa",
     "note": "the game's gate: data, functional, release, save, time, unit"
   },
-  "verified_source_tree_sha256": "aee48aa6af59829ff6c6d51382bda5f6218c02a03161ec890fe7ce305ea2151f",
+  "verified_source_tree_sha256": "73429b15da6f08584d1a7bce386db97f62e59c7a125b318c5a08bcf56b0fb404",
   "verified_adapter_sha256": "331a4b900b9a81abd951841cd702790c5e81d0743c7cd1d54ff600dfb32540b5",
   "verified_sdk_sha256": "c4d674a687d200fd09c79925117bc7558f0df78ec38c827f5473f2f37849ac54"
 }
