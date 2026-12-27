@@ -3,7 +3,7 @@
   "game": "motorio",
   "adapter_version": "0.1.0",
   "sdk_range": "^0.2.1",
-  "verified_game_commit": "e6e59ad9e58c948e1154c18083adc0484979145f",
+  "verified_game_commit": "da60a79e44a56e2133935f111b32b8693791982d",
   "quantum": {
     "unit": "dt",
     "value": {
@@ -6951,7 +6951,7 @@
     "dir": "qa",
     "note": "Step 29: Motorio's quality gate: its requirements and eight suites (unit, functional, real play, time, save, regression, performance, release)"
   },
-  "verified_source_tree_sha256": "a53097741897117976efb02c3da081c791302bb1d7461374d1d7eb87e242a56b",
+  "verified_source_tree_sha256": "518017b51c46b9ba7c14e042bbf412653f556f93f107df94305c648c45b88de7",
   "verified_adapter_sha256": "0779b35188b3fa22075e80670d80d18b71e8daf47d870d24ec4fc952b9ca92f6",
   "verified_sdk_sha256": "c4d674a687d200fd09c79925117bc7558f0df78ec38c827f5473f2f37849ac54"
 }
