@@ -1,0 +1,3 @@
+name = "Motorio"
+blurb = "얼어붙은 고원에서 고양이 작업자와 공장을 세웁니다. 하루가 끝나면 그날 모은 열이 정산되고, 공장과 온기는 다음 날로 이어집니다."
+timeline = "design/VERTICAL_SLICE.md"

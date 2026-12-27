@@ -1,0 +1,718 @@
+{
+  "belts": [
+    {
+      "copper": 3,
+      "items_per_minute": 52.9411764705882,
+      "multiplier": 1.0,
+      "name": "벨트",
+      "seconds_per_tile": 3.33333333333333,
+      "ten_tile_seconds": 33.3333333333333,
+      "tiles_per_second": 0.3
+    },
+    {
+      "copper": 9,
+      "items_per_minute": 158.823529411765,
+      "multiplier": 3.0,
+      "name": "고속 벨트",
+      "seconds_per_tile": 1.11111111111111,
+      "ten_tile_seconds": 11.1111111111111,
+      "tiles_per_second": 0.9
+    },
+    {
+      "copper": 30,
+      "items_per_minute": 529.411764705882,
+      "multiplier": 10.0,
+      "name": "초고속 벨트",
+      "seconds_per_tile": 0.333333333333333,
+      "ten_tile_seconds": 3.33333333333333,
+      "tiles_per_second": 3.0
+    }
+  ],
+  "cats": {
+    "carry_speed": 0.5,
+    "food_start": 200,
+    "speed": 46.0,
+    "starter_frozen": 1,
+    "thaw_radius": 2.0,
+    "thaw_seconds": 12.0,
+    "tiles_per_frozen": 200.1
+  },
+  "day": {
+    "dusk_seconds": 360.0,
+    "night_seconds": 240.0,
+    "seconds": 2160.0
+  },
+  "debris": {
+    "core_one": 0.2,
+    "core_two": 0.05,
+    "first_ring": 16.0,
+    "high": [
+      2,
+      5
+    ],
+    "high_item": "철광석",
+    "low": [
+      5,
+      10
+    ],
+    "low_item": "구리광석",
+    "per_tiles": 200.0,
+    "search_seconds": 5.0,
+    "shapes": 5,
+    "start_ring": 17.0
+  },
+  "gate_to_copper": {
+    "days_two_miners": 1.0625,
+    "stones": 51.0
+  },
+  "generated_by": "motorio/tools/dump_balance.gd",
+  "items": {
+    "fuel": "열석",
+    "names": [
+      "수정조각",
+      "구리광석",
+      "열석",
+      "돌",
+      "에너지 코어",
+      "철광석",
+      "철판",
+      "전선",
+      "전동기"
+    ]
+  },
+  "machines": [
+    {
+      "cost": [
+        {
+          "count": 5,
+          "item": "열석"
+        },
+        {
+          "count": 1,
+          "item": "구리광석"
+        }
+      ],
+      "hint": "채굴을 더 빠르게 할 수 있는 장치",
+      "name": "채굴장",
+      "short": "채굴장",
+      "throughput": "광맥의 자원 12/분 · 고양이 또는 전력 0.5",
+      "unlock": []
+    },
+    {
+      "cost": [
+        {
+          "count": 3,
+          "item": "구리광석"
+        }
+      ],
+      "hint": "자원을 기지까지 끊김 없이 나릅니다",
+      "name": "컨테이너 벨트",
+      "short": "벨트",
+      "throughput": "53/분 · 칸당 3.3초",
+      "unlock": []
+    },
+    {
+      "cost": [
+        {
+          "count": 2,
+          "item": "구리광석"
+        }
+      ],
+      "hint": "한 줄로 들어온 자원을 여러 줄로 균등하게 나눕니다",
+      "name": "분배기",
+      "short": "분배기",
+      "throughput": "한 줄을 두 줄로",
+      "unlock": []
+    },
+    {
+      "cost": [
+        {
+          "count": 5,
+          "item": "구리광석"
+        },
+        {
+          "count": 1,
+          "item": "에너지 코어"
+        }
+      ],
+      "hint": "열석을 태워 전력 1.0을 공급합니다",
+      "name": "발전기",
+      "short": "발전기",
+      "throughput": "열석 6/분 → 전력 1.0",
+      "unlock": [
+        "구리광석",
+        "에너지 코어"
+      ]
+    },
+    {
+      "cost": [
+        {
+          "count": 10,
+          "item": "철광석"
+        },
+        {
+          "count": 5,
+          "item": "구리광석"
+        },
+        {
+          "count": 3,
+          "item": "열석"
+        }
+      ],
+      "hint": "광석을 가공해 부품을 만듭니다 · 전력 필요 · Z로 품목 선택",
+      "name": "제조기",
+      "short": "제조기",
+      "throughput": "철광석 1 → 철판 1 · 3초",
+      "unlock": [
+        "철광석"
+      ]
+    },
+    {
+      "cost": [
+        {
+          "count": 10,
+          "item": "철판"
+        },
+        {
+          "count": 8,
+          "item": "전선"
+        }
+      ],
+      "hint": "부품 두 가지를 한꺼번에 받아 조립합니다 · 전력 필요",
+      "name": "조립기",
+      "short": "조립기",
+      "throughput": "철판 2 · 전선 4 → 전동기 1 · 6초",
+      "unlock": [
+        "철판",
+        "전선"
+      ]
+    },
+    {
+      "cost": [
+        {
+          "count": 8,
+          "item": "철판"
+        },
+        {
+          "count": 6,
+          "item": "전선"
+        },
+        {
+          "count": 2,
+          "item": "전동기"
+        }
+      ],
+      "hint": "같은 광맥에서 두 배로 캡니다 · 고양이 1마리 또는 전력",
+      "name": "채굴장 Mk.2",
+      "short": "Mk.2",
+      "throughput": "광맥의 자원 24/분 · 고양이 또는 전력 1.0",
+      "unlock": [
+        "전동기"
+      ]
+    }
+  ],
+  "missions": [
+    {
+      "id": "M1",
+      "line": "춥다.  눈 위에 상자가 하나 있다.",
+      "why": "게임의 첫 문장. 처지와 목표물만 말하고 동사는 말하지 않는다. 상자는 맥박치며 빛나고, 3칸 시야 안에 그것 말고는 아무것도 없다."
+    },
+    {
+      "id": "M2",
+      "line": "밤이 오면 이대로는 안 된다.  불이 무언가 만들어 줄 수 있을 것 같다.",
+      "why": "왜 더 필요한지(밤)와 어디를 봐야 하는지(불)를 한 줄에. 상자는 기지가 되며 끝났고, 이제부터 모든 도구는 불에서 나온다."
+    },
+    {
+      "id": "M2-HOLD",
+      "line": "불에서 조금 떨어진 곳에 세운다.",
+      "why": "거처가 기지에 붙으면 설치가 거부되는데, 그 규칙을 거부당하기 전에 한 번 말해 둔다. 몇 칸인지는 말하지 않는다."
+    },
+    {
+      "id": "COLD-NOBASE",
+      "line": "몸이 얼고 있다.  불이 필요하다.",
+      "why": "기지가 서기 전의 동결 경고. 돌아갈 온기 반경이 아직 없으므로 '반경 안으로'라고 말할 수 없다."
+    }
+  ],
+  "power": {
+    "generator_output": 1.0,
+    "miner_draw": 0.5,
+    "miners_per_generator": 2.0
+  },
+  "prompts": [
+    {
+      "hold": true,
+      "id": "KIT",
+      "keys": [
+        "Z"
+      ],
+      "verb": "조사하기",
+      "why": "상자 옆에 섰을 때. 게임에서 처음 누르는 키이고, 누르고 있어야 한다는 것은 화면의 고리가 말해준다."
+    },
+    {
+      "id": "PLACE",
+      "keys": [
+        "Z"
+      ],
+      "verb": "내려놓기",
+      "why": "긴급기지나 긴급거처를 들고 있을 때. 같은 키가 든 것을 내려놓는다는 규칙을 여기서 한 번 배우면 얼어붙은 고양이에서 다시 배울 필요가 없다."
+    },
+    {
+      "id": "THAW",
+      "keys": [
+        "Z"
+      ],
+      "verb": "내려놓기",
+      "why": "얼어붙은 고양이를 안고 있을 때. PLACE와 같은 동작이지만 그때는 이미 배운 뒤라 대개 뜨지 않는다."
+    },
+    {
+      "hold": true,
+      "id": "DEBRIS",
+      "keys": [
+        "Z"
+      ],
+      "verb": "뜯어보기",
+      "why": "로켓잔해를 마주했을 때. 상자와 같은 동작이라 처음 보는 물건 앞에서도 무엇을 해야 하는지는 이미 안다. 한 번 뜯어 보면 다시 뜨지 않는다."
+    },
+    {
+      "hold": true,
+      "id": "MELT",
+      "keys": [
+        "Z"
+      ],
+      "verb": "녹이기",
+      "why": "횃불을 든 채 온기 밖의 들 수 있는 것을 마주했을 때. 횃불이 손에 있으면 만질 수는 있지만 드는 것은 땅이 놓아준 다음이고, 그 5초를 누르고 있어야 한다는 것은 화면의 고리가 말해준다."
+    },
+    {
+      "id": "FROZEN",
+      "keys": [
+        "Z"
+      ],
+      "verb": "안기",
+      "why": "얼어붙은 고양이 옆에 섰을 때. 이 게임에서 가장 중요한 한 번이고, 첫 고양이가 생기면 다시 뜨지 않는다."
+    },
+    {
+      "id": "CATPLACE",
+      "keys": [
+        "Z"
+      ],
+      "verb": "앉히기",
+      "why": "고양이를 안고 있을 때. 어디에 놓을 수 있는지는 목표 카드가 말한다."
+    },
+    {
+      "id": "CATLIFT",
+      "keys": [
+        "Z"
+      ],
+      "verb": "안기",
+      "why": "일 없는 고양이 옆에 섰을 때. 고양이를 옮길 수 있다는 것을 아무도 알려주지 않으면 평생 숙소 앞에 서 있는다."
+    },
+    {
+      "id": "RECIPE",
+      "keys": [
+        "Z"
+      ],
+      "verb": "열기",
+      "why": "제조기·조립기를 바라볼 때. 밖에서 보면 철판을 뽑는 기계와 전선을 뽑는 기계가 같은 상자이고, 재료를 손으로 넣고 만든 것을 꺼내는 곳도 그 창이라, 창이 있다는 것은 그 앞에서 키를 한 번 들어야만 알 수 있다(Factory Interaction Pass 01에서 '고르기'가 '열기'가 됐다 — 창이 고르는 것만 하지 않게 됐으므로)."
+    },
+    {
+      "id": "HANDFEED",
+      "keys": [
+        "Z"
+      ],
+      "verb": "넣기",
+      "why": "열석을 가진 채 발전기를 바라볼 때. 벨트 없이도 손으로 연료를 넣을 수 있다는 것은 말해 주지 않으면 모른다 — 첫 발전기가 벨트를 기다리며 서 있게 된다. 한 번 넣으면 다시 뜨지 않는다. 동사가 한 마디인 것은 이 표의 규칙이고, 무엇을 넣는지는 바라보는 발전기가 말한다."
+    },
+    {
+      "id": "FUEL",
+      "keys": [
+        "Z"
+      ],
+      "verb": "불살피기",
+      "why": "연료를 들고 기지를 바라볼 때. 캔 열석이 불에 들어가지 않으면 오프닝이 끝나지 않는다."
+    },
+    {
+      "id": "ROTATE",
+      "keys": [
+        "R"
+      ],
+      "verb": "돌리기",
+      "why": "건물건설총에 방향이 있는 기계를 장전하고 아직 한 번도 돌려 보지 않았을 때. 홀드 회전이 있던 시절에는 우연히 배웠는데, 그 우연을 없앴으므로 이제 말해 준다."
+    },
+    {
+      "id": "SIGN",
+      "keys": [
+        "Z"
+      ],
+      "verb": "읽기",
+      "why": "표지판을 바라볼 때. 눈밭 한가운데의 판자는 그냥 지나칠 수 있는 물건이고, 한 번 읽으면 다시 뜨지 않는다."
+    },
+    {
+      "hold": true,
+      "id": "MINE",
+      "keys": [
+        "Z"
+      ],
+      "verb": "캐기",
+      "why": "곡괭이를 들고 광맥을 바라볼 때. 누르는 것이 아니라 누르고 있어야 한다."
+    },
+    {
+      "id": "TORCH",
+      "keys": [
+        "3"
+      ],
+      "verb": "횃불",
+      "why": "횃불을 만들어 두고 아직 꺼내지 않았을 때. 만들어만 두고 쓰지 않는 물건이 되기 쉽다."
+    },
+    {
+      "id": "LIGHT",
+      "keys": [
+        "Z"
+      ],
+      "verb": "불붙이기",
+      "why": "횃불을 꺼내 들었는데 아직 불이 붙지 않았을 때. 고르는 것과 붙이는 것을 갈랐으므로(1.0.25) 붙이는 쪽을 한 번은 말해 줘야 한다."
+    },
+    {
+      "id": "TOOL",
+      "keys": [
+        "1",
+        "2",
+        "3"
+      ],
+      "verb": "도구",
+      "why": "곡괭이가 생긴 뒤 아직 도구를 바꿔 본 적이 없을 때. 숫자 키가 손에 든 것을 바꾼다는 규칙 하나."
+    },
+    {
+      "id": "BUILD",
+      "keys": [
+        "B"
+      ],
+      "verb": "짓기",
+      "why": "설비가 해금됐는데 아직 아무것도 짓지 않았을 때."
+    },
+    {
+      "id": "RUN",
+      "keys": [
+        "Shift"
+      ],
+      "verb": "달리기",
+      "why": "조금 걸어 본 뒤에. 처음부터 알려주면 이동과 달리기 두 가지를 한 번에 배우게 된다."
+    },
+    {
+      "id": "MOVE",
+      "keys": [
+        "←",
+        "↑",
+        "→",
+        "↓"
+      ],
+      "verb": "이동",
+      "why": "맨 처음. 그녀는 방금 다른 행성에 떨어졌고 조작키를 하나도 모른다. 목록의 맨 뒤에 있는 이유는 우선순위가 낮아서가 아니라, 시작 순간에는 다른 어떤 것도 해당되지 않기 때문이다."
+    }
+  ],
+  "purity": [
+    {
+      "crystal_per_minute": 12.0,
+      "multiplier": 1.0,
+      "name": "보통"
+    },
+    {
+      "crystal_per_minute": 18.0,
+      "multiplier": 1.5,
+      "name": "풍부"
+    },
+    {
+      "crystal_per_minute": 24.0,
+      "multiplier": 2.0,
+      "name": "순수"
+    }
+  ],
+  "rates": {
+    "copper_seconds": 20.0,
+    "generator_seconds": 10.0,
+    "hand_mine_seconds": 10.0,
+    "miner_seconds": 5.0,
+    "ratio_hint": "발전기 1대 = 열석 채굴장 2대"
+  },
+  "recipes": [
+    {
+      "inputs": [
+        {
+          "amount": 1,
+          "item": "철광석"
+        }
+      ],
+      "key": "iron_plate",
+      "machine": "제조기",
+      "name": "철판",
+      "outputs": [
+        {
+          "amount": 1,
+          "item": "철판"
+        }
+      ],
+      "seconds": 3.0
+    },
+    {
+      "inputs": [
+        {
+          "amount": 1,
+          "item": "구리광석"
+        }
+      ],
+      "key": "copper_wire",
+      "machine": "제조기",
+      "name": "전선",
+      "outputs": [
+        {
+          "amount": 2,
+          "item": "전선"
+        }
+      ],
+      "seconds": 2.5
+    },
+    {
+      "inputs": [
+        {
+          "amount": 2,
+          "item": "철판"
+        },
+        {
+          "amount": 4,
+          "item": "전선"
+        }
+      ],
+      "key": "electric_motor",
+      "machine": "조립기",
+      "name": "전동기",
+      "outputs": [
+        {
+          "amount": 1,
+          "item": "전동기"
+        }
+      ],
+      "seconds": 6.0
+    }
+  ],
+  "rings": {
+    "copper": [
+      15.0,
+      19.0
+    ],
+    "crystal_shard_count": 0,
+    "crystal_shards": [
+      8.0,
+      26.0
+    ],
+    "heatstone": [
+      3.0,
+      99.0
+    ],
+    "heatstone_bands": [
+      {
+        "from": 3.0,
+        "radius": 7.0,
+        "seams": 6,
+        "stones": 0,
+        "to": 6.0
+      },
+      {
+        "from": 7.5,
+        "radius": 9.0,
+        "seams": 4,
+        "stones": 3,
+        "to": 8.8
+      },
+      {
+        "from": 9.5,
+        "radius": 11.0,
+        "seams": 4,
+        "stones": 9,
+        "to": 10.8
+      },
+      {
+        "from": 11.5,
+        "radius": 13.0,
+        "seams": 4,
+        "stones": 24,
+        "to": 12.8
+      },
+      {
+        "from": 13.5,
+        "radius": 15.0,
+        "seams": 6,
+        "stones": 51,
+        "to": 14.8
+      },
+      {
+        "from": 15.5,
+        "radius": 17.0,
+        "seams": 6,
+        "stones": 102,
+        "to": 16.8
+      },
+      {
+        "from": 17.5,
+        "radius": 19.0,
+        "seams": 6,
+        "stones": 189,
+        "to": 18.8
+      },
+      {
+        "from": 19.5,
+        "radius": 22.0,
+        "seams": 6,
+        "stones": 324,
+        "to": 21.5
+      },
+      {
+        "from": 22.5,
+        "radius": 26.0,
+        "seams": 12,
+        "stones": 534,
+        "to": 25.5
+      },
+      {
+        "from": 27.0,
+        "radius": 31.0,
+        "seams": 12,
+        "stones": 854,
+        "to": 30.5
+      },
+      {
+        "from": 32.0,
+        "radius": 37.0,
+        "seams": 15,
+        "stones": 1334,
+        "to": 36.5
+      },
+      {
+        "from": 38.0,
+        "radius": 44.0,
+        "seams": 15,
+        "stones": 2034,
+        "to": 43.5
+      },
+      {
+        "from": 45.0,
+        "radius": 52.0,
+        "seams": 24,
+        "stones": 3034,
+        "to": 51.5
+      },
+      {
+        "from": 53.0,
+        "radius": 61.0,
+        "seams": 24,
+        "stones": 4434,
+        "to": 60.5
+      },
+      {
+        "from": 62.0,
+        "radius": 71.0,
+        "seams": 28,
+        "stones": 6434,
+        "to": 70.5
+      },
+      {
+        "from": 72.0,
+        "radius": 82.0,
+        "seams": 28,
+        "stones": 9234,
+        "to": 81.5
+      },
+      {
+        "from": 83.0,
+        "radius": 100.0,
+        "seams": 40,
+        "stones": 13234,
+        "to": 99.0
+      }
+    ],
+    "purity_pure": 17.0,
+    "purity_rich": 11.0
+  },
+  "torch": {
+    "seconds": 30.0,
+    "sight": 2.0,
+    "thaw_seconds": 5.0
+  },
+  "version": "1.0.47",
+  "warmth": {
+    "base_radius": 7.0,
+    "cold_drain": 13.0,
+    "collapse_grace": 5.0,
+    "levels": [
+      {
+        "radius": 7.0,
+        "stones": 0
+      },
+      {
+        "radius": 9.0,
+        "stones": 3
+      },
+      {
+        "radius": 11.0,
+        "stones": 9
+      },
+      {
+        "radius": 13.0,
+        "stones": 24
+      },
+      {
+        "radius": 15.0,
+        "stones": 51
+      },
+      {
+        "radius": 17.0,
+        "stones": 102
+      },
+      {
+        "radius": 19.0,
+        "stones": 189
+      },
+      {
+        "radius": 22.0,
+        "stones": 324
+      },
+      {
+        "radius": 26.0,
+        "stones": 534
+      },
+      {
+        "radius": 31.0,
+        "stones": 854
+      },
+      {
+        "radius": 37.0,
+        "stones": 1334
+      },
+      {
+        "radius": 44.0,
+        "stones": 2034
+      },
+      {
+        "radius": 52.0,
+        "stones": 3034
+      },
+      {
+        "radius": 61.0,
+        "stones": 4434
+      },
+      {
+        "radius": 71.0,
+        "stones": 6434
+      },
+      {
+        "radius": 82.0,
+        "stones": 9234
+      },
+      {
+        "radius": 100.0,
+        "stones": 13234
+      }
+    ],
+    "max_radius": 100.0,
+    "night_drain": 7.5,
+    "outside_speed": 0.45
+  }
+}

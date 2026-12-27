@@ -1,0 +1,1009 @@
+{
+ "subjects": [
+  {
+   "id": "base",
+   "candidates": [
+    {
+     "id": "base1",
+     "number": 1,
+     "sizes": {
+      "128": "objects/base1-128-ed83ef4e3733.png",
+      "64": "objects/base1-64-5f27b6283355.png"
+     },
+     "source": [
+      999,
+      997
+     ]
+    },
+    {
+     "id": "base2",
+     "number": 2,
+     "sizes": {
+      "128": "objects/base2-128-bfbd48131284.png",
+      "64": "objects/base2-64-91f3db2fa59c.png"
+     },
+     "source": [
+      983,
+      865
+     ]
+    },
+    {
+     "id": "base3",
+     "number": 3,
+     "sizes": {
+      "128": "objects/base3-128-39d89d3939fa.png",
+      "64": "objects/base3-64-82ea151e378a.png"
+     },
+     "source": [
+      961,
+      868
+     ]
+    },
+    {
+     "id": "base4",
+     "number": 4,
+     "sizes": {
+      "128": "objects/base4-128-e60188b20e93.png",
+      "64": "objects/base4-64-9cde88824c66.png"
+     },
+     "source": [
+      980,
+      1005
+     ]
+    },
+    {
+     "id": "base5",
+     "number": 5,
+     "sizes": {
+      "128": "objects/base5-128-8e91860c3670.png",
+      "64": "objects/base5-64-5443646bf386.png"
+     },
+     "source": [
+      985,
+      978
+     ]
+    },
+    {
+     "id": "base6",
+     "number": 6,
+     "sizes": {
+      "128": "objects/base6-128-a6f359c2f0b4.png",
+      "64": "objects/base6-64-491dce646a00.png"
+     },
+     "source": [
+      1004,
+      1008
+     ]
+    }
+   ]
+  },
+  {
+   "id": "belt_gen",
+   "candidates": [
+    {
+     "id": "belt_gen1",
+     "number": 1,
+     "sizes": {
+      "128": "objects/belt_gen1-128-f7505ce16e5b.png",
+      "64": "objects/belt_gen1-64-6168ede65543.png"
+     },
+     "source": [
+      318,
+      1010
+     ]
+    }
+   ]
+  },
+  {
+   "id": "build_gun_gen",
+   "candidates": [
+    {
+     "id": "build_gun_gen1",
+     "number": 1,
+     "sizes": {
+      "128": "objects/build_gun_gen1-128-692aa581c6e9.png",
+      "64": "objects/build_gun_gen1-64-175527570527.png"
+     },
+     "source": [
+      745,
+      845
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cat_tool_gen",
+   "candidates": [
+    {
+     "id": "cat_tool_gen1",
+     "number": 1,
+     "sizes": {
+      "128": "objects/cat_tool_gen1-128-f3a9d138204d.png",
+      "64": "objects/cat_tool_gen1-64-671c66e538a4.png"
+     },
+     "source": [
+      754,
+      734
+     ]
+    },
+    {
+     "id": "cat_tool_gen2",
+     "number": 2,
+     "sizes": {
+      "128": "objects/cat_tool_gen2-128-2f5976e34356.png",
+      "64": "objects/cat_tool_gen2-64-950ae9d437b3.png"
+     },
+     "source": [
+      414,
+      816
+     ]
+    }
+   ]
+  },
+  {
+   "id": "core_gen",
+   "candidates": [
+    {
+     "id": "core_gen1",
+     "number": 1,
+     "sizes": {
+      "128": "objects/core_gen1-128-50636c8b57a7.png",
+      "64": "objects/core_gen1-64-2eeb3acc2c8c.png"
+     },
+     "source": [
+      817,
+      862
+     ]
+    },
+    {
+     "id": "core_gen2",
+     "number": 2,
+     "sizes": {
+      "128": "objects/core_gen2-128-9ce5354e195e.png",
+      "64": "objects/core_gen2-64-38edb0f833f9.png"
+     },
+     "source": [
+      981,
+      996
+     ]
+    },
+    {
+     "id": "core_gen3",
+     "number": 3,
+     "sizes": {
+      "128": "objects/core_gen3-128-609346b46428.png",
+      "64": "objects/core_gen3-64-9ac99d44506e.png"
+     },
+     "source": [
+      818,
+      886
+     ]
+    }
+   ]
+  },
+  {
+   "id": "exchanger_gen",
+   "candidates": [
+    {
+     "id": "exchanger_gen1",
+     "number": 1,
+     "sizes": {
+      "128": "objects/exchanger_gen1-128-740b7e8d6559.png",
+      "64": "objects/exchanger_gen1-64-818fd5767e0a.png"
+     },
+     "source": [
+      687,
+      941
+     ]
+    }
+   ]
+  },
+  {
+   "id": "feedbox",
+   "candidates": [
+    {
+     "id": "feedbox1",
+     "number": 1,
+     "sizes": {
+      "128": "objects/feedbox1-128-f969629f1584.png",
+      "64": "objects/feedbox1-64-dbb8f9df885b.png"
+     },
+     "source": [
+      820,
+      855
+     ]
+    },
+    {
+     "id": "feedbox2",
+     "number": 2,
+     "sizes": {
+      "128": "objects/feedbox2-128-f7fca727c2b7.png",
+      "64": "objects/feedbox2-64-e93c8bcd2532.png"
+     },
+     "source": [
+      955,
+      897
+     ]
+    },
+    {
+     "id": "feedbox3",
+     "number": 3,
+     "sizes": {
+      "128": "objects/feedbox3-128-7da3c76afe9a.png",
+      "64": "objects/feedbox3-64-e25a0defc92b.png"
+     },
+     "source": [
+      697,
+      868
+     ]
+    },
+    {
+     "id": "feedbox4",
+     "number": 4,
+     "sizes": {
+      "128": "objects/feedbox4-128-4e0e3bfcf059.png",
+      "64": "objects/feedbox4-64-9928da701de5.png"
+     },
+     "source": [
+      1283,
+      891
+     ]
+    },
+    {
+     "id": "feedbox5",
+     "number": 5,
+     "sizes": {
+      "128": "objects/feedbox5-128-c2a20d4f186e.png",
+      "64": "objects/feedbox5-64-526608dd4136.png"
+     },
+     "source": [
+      1141,
+      1155
+     ]
+    },
+    {
+     "id": "feedbox6",
+     "number": 6,
+     "sizes": {
+      "128": "objects/feedbox6-128-2cad42efbcd6.png",
+      "64": "objects/feedbox6-64-4f00fd0125ac.png"
+     },
+     "source": [
+      1092,
+      1189
+     ]
+    }
+   ]
+  },
+  {
+   "id": "food_bin_gen",
+   "candidates": [
+    {
+     "id": "food_bin_gen1",
+     "number": 1,
+     "sizes": {
+      "128": "objects/food_bin_gen1-128-419bef836433.png",
+      "64": "objects/food_bin_gen1-64-c49e4c10a117.png"
+     },
+     "source": [
+      888,
+      702
+     ]
+    }
+   ]
+  },
+  {
+   "id": "generator_gen",
+   "candidates": [
+    {
+     "id": "generator_gen1",
+     "number": 1,
+     "sizes": {
+      "128": "objects/generator_gen1-128-f113b5a0f553.png",
+      "64": "objects/generator_gen1-64-712763c03358.png"
+     },
+     "source": [
+      612,
+      862
+     ]
+    }
+   ]
+  },
+  {
+   "id": "home",
+   "candidates": [
+    {
+     "id": "home1",
+     "number": 1,
+     "sizes": {
+      "128": "objects/home1-128-832e80d6e00b.png",
+      "64": "objects/home1-64-19994404e0c3.png"
+     },
+     "source": [
+      863,
+      938
+     ]
+    },
+    {
+     "id": "home2",
+     "number": 2,
+     "sizes": {
+      "128": "objects/home2-128-b6333494ddaf.png",
+      "64": "objects/home2-64-a1cbb78212be.png"
+     },
+     "source": [
+      941,
+      1082
+     ]
+    },
+    {
+     "id": "home3",
+     "number": 3,
+     "sizes": {
+      "128": "objects/home3-128-3f4b4a5255f8.png",
+      "64": "objects/home3-64-d2cb4a112fb8.png"
+     },
+     "source": [
+      961,
+      958
+     ]
+    },
+    {
+     "id": "home4",
+     "number": 4,
+     "sizes": {
+      "128": "objects/home4-128-184e6dd52a6f.png",
+      "64": "objects/home4-64-9b298ad359e5.png"
+     },
+     "source": [
+      1322,
+      1014
+     ]
+    },
+    {
+     "id": "home5",
+     "number": 5,
+     "sizes": {
+      "128": "objects/home5-128-09f738566092.png",
+      "64": "objects/home5-64-a3976e2e614e.png"
+     },
+     "source": [
+      1314,
+      1003
+     ]
+    },
+    {
+     "id": "home6",
+     "number": 6,
+     "sizes": {
+      "128": "objects/home6-128-c9a17188773b.png",
+      "64": "objects/home6-64-391b8c95d2b6.png"
+     },
+     "source": [
+      1180,
+      996
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kit_base_gen",
+   "candidates": [
+    {
+     "id": "kit_base_gen1",
+     "number": 1,
+     "sizes": {
+      "128": "objects/kit_base_gen1-128-9e6f1eceb858.png",
+      "64": "objects/kit_base_gen1-64-e7f098a75812.png"
+     },
+     "source": [
+      583,
+      884
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kit_gen",
+   "candidates": [
+    {
+     "id": "kit_gen1",
+     "number": 1,
+     "sizes": {
+      "128": "objects/kit_gen1-128-7ada5ba077b0.png",
+      "64": "objects/kit_gen1-64-84f8a89cb629.png"
+     },
+     "source": [
+      911,
+      713
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kit_shelter_gen",
+   "candidates": [
+    {
+     "id": "kit_shelter_gen1",
+     "number": 1,
+     "sizes": {
+      "128": "objects/kit_shelter_gen1-128-8b568265a28c.png",
+      "64": "objects/kit_shelter_gen1-64-0694ce607592.png"
+     },
+     "source": [
+      677,
+      864
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mine",
+   "candidates": [
+    {
+     "id": "mine1",
+     "number": 1,
+     "sizes": {
+      "128": "objects/mine1-128-64aa7643a649.png",
+      "64": "objects/mine1-64-86fc7f033407.png"
+     },
+     "source": [
+      982,
+      1096
+     ]
+    },
+    {
+     "id": "mine2",
+     "number": 2,
+     "sizes": {
+      "128": "objects/mine2-128-9dd881df87bf.png",
+      "64": "objects/mine2-64-ffb0ba0eb5f1.png"
+     },
+     "source": [
+      1038,
+      979
+     ]
+    },
+    {
+     "id": "mine3",
+     "number": 3,
+     "sizes": {
+      "128": "objects/mine3-128-88ba3bbe650e.png",
+      "64": "objects/mine3-64-93b8817bbca0.png"
+     },
+     "source": [
+      990,
+      914
+     ]
+    }
+   ]
+  },
+  {
+   "id": "miner",
+   "candidates": [
+    {
+     "id": "miner1",
+     "number": 1,
+     "sizes": {
+      "128": "objects/miner1-128-a501294e0aa7.png",
+      "64": "objects/miner1-64-926476530ad3.png"
+     },
+     "source": [
+      392,
+      909
+     ]
+    },
+    {
+     "id": "miner2",
+     "number": 2,
+     "sizes": {
+      "128": "objects/miner2-128-8170a5fd690e.png",
+      "64": "objects/miner2-64-f12f6b1963e8.png"
+     },
+     "source": [
+      521,
+      992
+     ]
+    },
+    {
+     "id": "miner3",
+     "number": 3,
+     "sizes": {
+      "128": "objects/miner3-128-515314369cde.png",
+      "64": "objects/miner3-64-6966872d5942.png"
+     },
+     "source": [
+      452,
+      925
+     ]
+    },
+    {
+     "id": "miner4",
+     "number": 4,
+     "sizes": {
+      "128": "objects/miner4-128-ab9153884e71.png",
+      "64": "objects/miner4-64-40aca38a02c5.png"
+     },
+     "source": [
+      987,
+      997
+     ]
+    },
+    {
+     "id": "miner5",
+     "number": 5,
+     "sizes": {
+      "128": "objects/miner5-128-fd6f4d682b26.png",
+      "64": "objects/miner5-64-dbbc42710049.png"
+     },
+     "source": [
+      937,
+      944
+     ]
+    },
+    {
+     "id": "miner6",
+     "number": 6,
+     "sizes": {
+      "128": "objects/miner6-128-453e3769a9c9.png",
+      "64": "objects/miner6-64-4c22216a238c.png"
+     },
+     "source": [
+      1234,
+      943
+     ]
+    }
+   ]
+  },
+  {
+   "id": "miner_gen",
+   "candidates": [
+    {
+     "id": "miner_gen1",
+     "number": 1,
+     "sizes": {
+      "128": "objects/miner_gen1-128-138f4a251e35.png",
+      "64": "objects/miner_gen1-64-ddaac21aa85f.png"
+     },
+     "source": [
+      797,
+      753
+     ]
+    },
+    {
+     "id": "miner_gen2",
+     "number": 2,
+     "sizes": {
+      "128": "objects/miner_gen2-128-92988939eb12.png",
+      "64": "objects/miner_gen2-64-0db5827abdb1.png"
+     },
+     "source": [
+      759,
+      761
+     ]
+    },
+    {
+     "id": "miner_gen3",
+     "number": 3,
+     "sizes": {
+      "128": "objects/miner_gen3-128-b2c6d46e8831.png",
+      "64": "objects/miner_gen3-64-9150c74baa7f.png"
+     },
+     "source": [
+      750,
+      836
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pickaxe_gen",
+   "candidates": [
+    {
+     "id": "pickaxe_gen1",
+     "number": 1,
+     "sizes": {
+      "128": "objects/pickaxe_gen1-128-90f706a3aaaa.png",
+      "64": "objects/pickaxe_gen1-64-d214384faf91.png"
+     },
+     "source": [
+      817,
+      778
+     ]
+    }
+   ]
+  },
+  {
+   "id": "shelter_gen",
+   "candidates": [
+    {
+     "id": "shelter_gen1",
+     "number": 1,
+     "sizes": {
+      "128": "objects/shelter_gen1-128-29111c9e5a9e.png",
+      "64": "objects/shelter_gen1-64-df42a7570013.png"
+     },
+     "source": [
+      948,
+      889
+     ]
+    },
+    {
+     "id": "shelter_gen2",
+     "number": 2,
+     "sizes": {
+      "128": "objects/shelter_gen2-128-45e1ab9f5659.png",
+      "64": "objects/shelter_gen2-64-1b432e928665.png"
+     },
+     "source": [
+      773,
+      775
+     ]
+    }
+   ]
+  },
+  {
+   "id": "signpost_gen",
+   "candidates": [
+    {
+     "id": "signpost_gen1",
+     "number": 1,
+     "sizes": {
+      "128": "objects/signpost_gen1-128-23aa888d0b51.png",
+      "64": "objects/signpost_gen1-64-4f9f5788f1c8.png"
+     },
+     "source": [
+      794,
+      828
+     ]
+    }
+   ]
+  },
+  {
+   "id": "village_fire_gen",
+   "candidates": [
+    {
+     "id": "village_fire_gen1",
+     "number": 1,
+     "sizes": {
+      "128": "objects/village_fire_gen1-128-940d0b76a68e.png",
+      "64": "objects/village_fire_gen1-64-08ae33560af4.png"
+     },
+     "source": [
+      894,
+      888
+     ]
+    }
+   ]
+  },
+  {
+   "id": "village_gate_gen",
+   "candidates": [
+    {
+     "id": "village_gate_gen1",
+     "number": 1,
+     "sizes": {
+      "128": "objects/village_gate_gen1-128-86eafd6cb672.png",
+      "64": "objects/village_gate_gen1-64-68441cd27c7a.png"
+     },
+     "source": [
+      959,
+      647
+     ]
+    }
+   ]
+  },
+  {
+   "id": "village_house_gen",
+   "candidates": [
+    {
+     "id": "village_house_gen1",
+     "number": 1,
+     "sizes": {
+      "128": "objects/village_house_gen1-128-47ca118f89ec.png",
+      "64": "objects/village_house_gen1-64-cde1f20328d6.png"
+     },
+     "source": [
+      713,
+      781
+     ]
+    }
+   ]
+  },
+  {
+   "id": "village_well_gen",
+   "candidates": [
+    {
+     "id": "village_well_gen1",
+     "number": 1,
+     "sizes": {
+      "128": "objects/village_well_gen1-128-facc509f915b.png",
+      "64": "objects/village_well_gen1-64-df437f84b3df.png"
+     },
+     "source": [
+      644,
+      926
+     ]
+    }
+   ]
+  }
+ ],
+ "adopted": [
+  {
+   "role": "belt_corner",
+   "name": "컨베이어 벨트 · 코너",
+   "from": "build_belt.py",
+   "draw": 32.0,
+   "stored": 96,
+   "sizes": {
+    "128": "objects/shipped-belt_corner-128-3af33d8a42a9.png",
+    "32": "objects/shipped-belt_corner-32-12572904a731.png"
+   }
+  },
+  {
+   "role": "belt_straight",
+   "name": "컨베이어 벨트 · 직선",
+   "from": "build_belt.py",
+   "draw": 32.0,
+   "stored": 96,
+   "sizes": {
+    "128": "objects/shipped-belt_straight-128-d86c72fdcdc3.png",
+    "32": "objects/shipped-belt_straight-32-a1c51ab7b093.png"
+   }
+  },
+  {
+   "role": "build_gun",
+   "name": "건물건설총",
+   "from": "build_gun_gen1",
+   "draw": 26,
+   "stored": 52,
+   "sizes": {
+    "128": "objects/shipped-build_gun-128-73036b46357c.png",
+    "26": "objects/shipped-build_gun-26-2eb7c3ad3785.png"
+   }
+  },
+  {
+   "role": "cat_tool",
+   "name": "고양이 채굴 도구",
+   "from": "cat_tool_gen2",
+   "draw": 21,
+   "stored": 42,
+   "sizes": {
+    "128": "objects/shipped-cat_tool-128-4499a2ff4203.png",
+    "21": "objects/shipped-cat_tool-21-19ce0bf7ee0c.png"
+   }
+  },
+  {
+   "role": "core",
+   "name": "기지 코어",
+   "from": "core_gen3",
+   "draw": 32,
+   "stored": 64,
+   "sizes": {
+    "128": "objects/shipped-core-128-1684d65901fc.png",
+    "32": "objects/shipped-core-32-2ed6e2ac231a.png"
+   }
+  },
+  {
+   "role": "debris1",
+   "name": "로켓잔해 · 노즈콘",
+   "from": "debris1_gen1",
+   "draw": 30,
+   "stored": 60,
+   "sizes": {
+    "128": "objects/shipped-debris1-128-356e8a5bbd87.png",
+    "30": "objects/shipped-debris1-30-f8847e6d469b.png"
+   }
+  },
+  {
+   "role": "debris2",
+   "name": "로켓잔해 · 연료탱크",
+   "from": "debris2_gen1",
+   "draw": 30,
+   "stored": 60,
+   "sizes": {
+    "128": "objects/shipped-debris2-128-b58354743d88.png",
+    "30": "objects/shipped-debris2-30-761fe46fba9f.png"
+   }
+  },
+  {
+   "role": "debris3",
+   "name": "로켓잔해 · 엔진노즐",
+   "from": "debris3_gen1",
+   "draw": 30,
+   "stored": 60,
+   "sizes": {
+    "128": "objects/shipped-debris3-128-983771b4c5c5.png",
+    "30": "objects/shipped-debris3-30-26c80e9c226f.png"
+   }
+  },
+  {
+   "role": "debris4",
+   "name": "로켓잔해 · 선체판",
+   "from": "debris4_gen1",
+   "draw": 30,
+   "stored": 60,
+   "sizes": {
+    "128": "objects/shipped-debris4-128-3f9d3b7e30ee.png",
+    "30": "objects/shipped-debris4-30-ff7c1096a386.png"
+   }
+  },
+  {
+   "role": "debris5",
+   "name": "로켓잔해 · 안테나",
+   "from": "debris5_gen1",
+   "draw": 30,
+   "stored": 60,
+   "sizes": {
+    "128": "objects/shipped-debris5-128-a2afb5f17c03.png",
+    "30": "objects/shipped-debris5-30-cbcf3aaf25f0.png"
+   }
+  },
+  {
+   "role": "food_bin",
+   "name": "밥통",
+   "from": "food_bin_gen1",
+   "draw": 36,
+   "stored": 72,
+   "sizes": {
+    "128": "objects/shipped-food_bin-128-75420a5b5127.png",
+    "36": "objects/shipped-food_bin-36-c12cb88524ec.png"
+   }
+  },
+  {
+   "role": "generator",
+   "name": "발전기",
+   "from": "generator_gen1",
+   "draw": 36,
+   "stored": 72,
+   "sizes": {
+    "128": "objects/shipped-generator-128-73277be8c119.png",
+    "36": "objects/shipped-generator-36-502b2e25be61.png"
+   }
+  },
+  {
+   "role": "kit",
+   "name": "긴급 키트",
+   "from": "kit_gen1",
+   "draw": 32,
+   "stored": 64,
+   "sizes": {
+    "128": "objects/shipped-kit-128-eaf65a36d5da.png",
+    "32": "objects/shipped-kit-32-c1a8088d4992.png"
+   }
+  },
+  {
+   "role": "kit_base",
+   "name": "긴급기지키트",
+   "from": "kit_base_gen1",
+   "draw": 26,
+   "stored": 52,
+   "sizes": {
+    "128": "objects/shipped-kit_base-128-359521e04545.png",
+    "26": "objects/shipped-kit_base-26-e94ff90642e3.png"
+   }
+  },
+  {
+   "role": "kit_shelter",
+   "name": "긴급생존키트",
+   "from": "kit_shelter_gen1",
+   "draw": 26,
+   "stored": 52,
+   "sizes": {
+    "128": "objects/shipped-kit_shelter-128-1b1b350ede9b.png",
+    "26": "objects/shipped-kit_shelter-26-7e69519c206f.png"
+   }
+  },
+  {
+   "role": "manufacturer",
+   "name": "제조기",
+   "from": "exchanger_gen1",
+   "draw": 36,
+   "stored": 72,
+   "sizes": {
+    "128": "objects/shipped-manufacturer-128-88e864e035dc.png",
+    "36": "objects/shipped-manufacturer-36-7c66d64413a2.png"
+   }
+  },
+  {
+   "role": "miner",
+   "name": "채굴기",
+   "from": "miner_gen2",
+   "draw": 36,
+   "stored": 72,
+   "sizes": {
+    "128": "objects/shipped-miner-128-cce9cb9e592f.png",
+    "36": "objects/shipped-miner-36-7d97e8060509.png"
+   }
+  },
+  {
+   "role": "pickaxe",
+   "name": "곡괭이",
+   "from": "pickaxe_gen1",
+   "draw": 26,
+   "stored": 52,
+   "sizes": {
+    "128": "objects/shipped-pickaxe-128-9649c9f435f2.png",
+    "26": "objects/shipped-pickaxe-26-bdefb62b27f6.png"
+   }
+  },
+  {
+   "role": "shelter",
+   "name": "숙소",
+   "from": "shelter_gen2",
+   "draw": 32,
+   "stored": 64,
+   "sizes": {
+    "128": "objects/shipped-shelter-128-7783a907a568.png",
+    "32": "objects/shipped-shelter-32-e637c90088be.png"
+   }
+  },
+  {
+   "role": "signpost",
+   "name": "표지판",
+   "from": "signpost_gen1",
+   "draw": 30,
+   "stored": 60,
+   "sizes": {
+    "128": "objects/shipped-signpost-128-3563e831e23b.png",
+    "30": "objects/shipped-signpost-30-b811a0560d4c.png"
+   }
+  },
+  {
+   "role": "splitter",
+   "name": "분배기",
+   "from": "build_belt.py",
+   "draw": 32.0,
+   "stored": 96,
+   "sizes": {
+    "128": "objects/shipped-splitter-128-4032ac1647b9.png",
+    "32": "objects/shipped-splitter-32-11f6b2ed72a3.png"
+   }
+  },
+  {
+   "role": "village_fire",
+   "name": "냥마을 · 화롯불",
+   "from": "village_fire_gen1",
+   "draw": 32,
+   "stored": 64,
+   "sizes": {
+    "128": "objects/shipped-village_fire-128-5d82baca280d.png",
+    "32": "objects/shipped-village_fire-32-49781dc86a14.png"
+   }
+  },
+  {
+   "role": "village_gate",
+   "name": "냥마을 · 입구",
+   "from": "village_gate_gen1",
+   "draw": 40,
+   "stored": 80,
+   "sizes": {
+    "128": "objects/shipped-village_gate-128-f89acca35b5d.png",
+    "40": "objects/shipped-village_gate-40-50e953b83c17.png"
+   }
+  },
+  {
+   "role": "village_house",
+   "name": "냥마을 · 집",
+   "from": "village_house_gen1",
+   "draw": 38,
+   "stored": 76,
+   "sizes": {
+    "128": "objects/shipped-village_house-128-1b0871d51cd7.png",
+    "38": "objects/shipped-village_house-38-27089b6c3b6e.png"
+   }
+  },
+  {
+   "role": "village_well",
+   "name": "냥마을 · 우물",
+   "from": "village_well_gen1",
+   "draw": 30,
+   "stored": 60,
+   "sizes": {
+    "128": "objects/shipped-village_well-128-66bd7c6e20aa.png",
+    "30": "objects/shipped-village_well-30-4dda96305786.png"
+   }
+  }
+ ],
+ "belt_loop": "objects/shipped-belt-loop-aba624a17dad.png"
+}

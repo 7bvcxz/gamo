@@ -11,42 +11,52 @@
 
 - 작업을 시작하기 전에 이 파일과 루트의 `Progress.md`를 확인한다.
 - **`motorio`의 장기 설계는 `motorio/design/`의 여섯 문서가 단일 원본이다** (`VISION` · `CORE_LOOP` · `PROGRESSION` · `WORLD_AND_STORY` · `VERTICAL_SLICE` · `CURRENT_STATE`). 기능을 만들기 전에 `VISION.md`와 `CURRENT_STATE.md`를 먼저 읽고, 새 시스템은 `CORE_LOOP.md` 끝의 체크리스트 네 문항에 답한 뒤에 만든다. 설계가 바뀌면 코드보다 문서를 먼저 고친다.
-- 이 문서들은 `/motorio/doc`의 **Vision** 절에서 조회한다. 사이트는 마크다운 원본을 `web/scripts/design-to-json.mjs`로 읽어 렌더하므로 **JSX에 옮겨 적지 않는다** — 옮겨 적은 사본은 반드시 낡는다. `design/`에 파일을 추가하면 네비게이션에 자동으로 나타난다.
-- **의사결정은 `server/`의 Decisions API에 남긴다** (`/motorio/decisions`). 무엇이 정해졌고 무엇이 열려 있는지, 그리고 거기까지 오간 의견이 여기 모인다. 작성자는 `HUMAN`과 `CLAUDE` 둘뿐이며 그 외는 400이다. 띄우는 법과 사용법은 `server/README.md`.
-- 사용자와 결정이 오간 대화는 그때그때 해당 Decision에 댓글로 남기고, 커밋 전에 `node web/scripts/decisions-snapshot.mjs`로 스냅샷을 갱신한다 — 공개 페이지는 그 스냅샷을 읽어 읽기 전용으로 보여준다. 갱신하지 않으면 사이트가 옛 결정을 말한다.
-- 설계 문서를 `docs/`에 두지 않는다. `docs/`는 Pages 빌드 산출물이고 `to-docs.mjs`가 다음 사이트 빌드에서 지운다.
+- **저장소의 마크다운은 HeyDive에서 읽는다**(소유자만). `main`에 올라온 `.md`를 10분마다 읽어 가므로 따로 올리거나 빌드할 것이 없고, 파일을 추가하면 목록에 저절로 나타난다. 다른 곳에 옮겨 적지 않는다 — 옮겨 적은 사본은 반드시 낡는다. 소유자가 HeyDive에서 글을 고치면 그 글이 저장소의 것보다 먼저 보이므로, 설계 문서를 고치기 전에 `heydive docs --state edited`로 확인하고 `heydive doc gamo/<경로> > <경로>.md`로 가져온다.
+- **의사결정은 HeyDive에 남긴다.** 무엇이 정해졌고 무엇이 열려 있는지, 거기까지 오간 의견이 모두 거기에 모인다. 이 저장소에서 `heydive` 명령으로 읽고 적는다: `heydive decisions --all --game motorio`(거르기 `--status` `--category` `--find`), `heydive decision gamo-18`, `heydive propose "정할 것" --proposal "권하는 방법" --why "배경" --game motorio --category ux`. AI는 권하고 의견을 달 뿐이고 **정하는 것은 소유자**다. 옛 번호 18은 `gamo-18`이다. 종료 코드 4면 아직 이어져 있지 않은 것이다: `heydive connect`가 내는 링크를 소유자에게 전한다. 허락할 때 "Gamo의 결정과 문서도 열어 주기"를 켜야 이 저장소의 결정이 보인다. `server/`의 옛 API에는 새로 적지 않는다.
+- 사용자와 결정이 오간 대화는 그때그때 해당 결정에 `heydive comment gamo-18 "…"`로 남긴다. 저장소에 결정의 사본(스냅샷)을 만들지 않는다.
+- 설계 문서를 `docs/`에 두지 않는다. `docs/`는 GitHub Pages가 누구에게나 보여 주는 게임 빌드 자리다.
 - 설계 문서의 각 항목은 `[확정]`·`[초안]`·`[질문]` 상태를 갖는다. `[질문]`으로 표시된 항목은 사용자 결정 없이 임의로 구현하지 않는다.
-- 설계 문서는 `https://7bvcxz.github.io/gamo/design/`에서 조회한다. 이 뷰어는 Pages CDN 캐시를 피해 GitHub 저장소 API로 원문을 직접 읽으므로, 문서를 push하면 새로고침만으로 반영된다.
 - 기능 작업이 끝날 때마다 `Progress.md`에 완료 내용, 검증 방법, 다음 작업을 갱신한다.
 - 작업 중 실제로 발생한 실수나 재발 가능성이 있는 함정을 발견하면 아래 "실수와 교훈"에 원인과 예방책을 추가한다.
-- **게임을 가리지 않고 재사용할 결함·품질 개선이면 공유 QA에도 올린다.** 공유 QA 문서는 `qa-docs/`, GAMO Studio 문서는 `gamo-studio/doc/`의 Markdown이며 사이트 `/doc/`의 QA·GAMO STUDIO 묶음으로 게시된다(`web/scripts/doc-groups.mjs`가 빌드 때 목록을 만든다 — JSX를 고치지 않는다). 절차(중복 확인, 결함 카탈로그 `gamo-studio/architecture/audit/defect-history.md`의 다음 H-번호, 되돌리면 실패하는 회귀 검사, 상태 표기)는 `qa-docs/02-lessons.md`에 있다. Studio의 명령이나 능력이 바뀌면 `gamo-studio/doc/`의 해당 페이지도 함께 고친다. 사이트는 공개이므로 로컬 경로·비밀·개인 저장 파일을 올리지 않는다(빌드가 로컬 경로와 이메일을 지우고 세는 것은 안전망일 뿐이다).
+- **게임을 가리지 않고 재사용할 결함·품질 개선이면 공유 QA에도 올린다.** 공유 QA 문서는 `qa-docs/`, GAMO Studio 문서는 `gamo-studio/doc/`의 Markdown이다. 절차(중복 확인, 결함 카탈로그 `gamo-studio/architecture/audit/defect-history.md`의 다음 H-번호, 되돌리면 실패하는 회귀 검사, 상태 표기)는 `qa-docs/02-lessons.md`에 있다. Studio의 명령이나 능력이 바뀌면 `gamo-studio/doc/`의 해당 페이지도 함께 고친다. 저장소가 공개이므로 로컬 경로·비밀·개인 저장 파일을 올리지 않는다.
 - 기존 사용자의 변경은 덮어쓰거나 되돌리지 않는다.
 - Godot 프로젝트는 가능하면 외부 에셋 없이도 처음 clone한 상태에서 실행되어야 한다.
 - `motorio`의 테스트 목록은 `motorio/TESTS.md`가 단일 원본이다. 자동 테스트가 각각 무엇을 막고 있는지와, 사용자가 이름으로 부를 수 있는 브라우저 검사(`real test`, `play test`, `mobile test`, `deep test`, `night test`, `perf test`, `deploy test`)가 적혀 있다. 테스트를 추가하면 이 파일에도 한 줄 넣는다.
 - 완료 전 `godot --headless --path <게임 폴더> --editor --quit`로 로드 오류를 확인하고, 가능하면 Web export도 검증한다.
 - Web 배포 로더나 runner를 변경하면 정적 검사만으로 완료하지 않는다. 실제 브라우저에서 공개 또는 로컬 HTTP URL을 열어 Godot 캔버스가 초기화되고 오류 화면이 없으며 게임 프레임이 실행되는지 자동 브라우저 테스트로 확인한다.
 - 기능 작업은 관련 자동 테스트와 실제 실행 검증이 모두 통과하기 전에는 완료로 보고하거나 push하지 않는다. 실행 환경을 준비할 수 없다면 완료라고 하지 말고 차단 상태와 필요한 검증을 보고한다.
-- 새 게임은 폴더를 손으로 만들지 않고 GAMO Studio의 템플릿으로 시작한다(`gstudio game.init`, 순서는 `gamo-studio/doc/15-new-game.md`). 소유자가 승인하기 전의 실험은 push하지 않는다. 아래의 '새 게임을 추가하면'은 승인된 게임을 `main`에 올리는 때를 말하고, 그 커밋의 사이트 편집은 `gstudio game.register`가 만든다.
-- 새 게임을 추가하면 사이트에도 같은 커밋에서 등록한다. 네 곳이며 하나라도 빠지면 게임이 있는데 아무도 찾을 수 없다: `web/app/page.jsx`의 게임 목록, `web/app/doc/page.jsx`의 게임별 문서 네비게이션, `web/components/content/WhatIsGamo.jsx`의 카드, `web/vercel.json`의 리다이렉트. 그리고 `web/app/<게임>/doc/page.jsx`로 문서 페이지를 만든다 — 프로토타입이면 무엇을 확인하려는 게임인지와 그 답을 적는다.
-- 새 게임을 추가하면 Web 배포 후 HeyDive 관리자 화면/API에도 게임명, 설명, 태그, `Release` 상태, 배포된 절대 `embedUrl`을 등록하고 실제 목록 노출과 실행을 확인한다.
-- HeyDive 등록에 인증이나 서버 접근 권한이 필요해 자동 완료할 수 없다면, 정적 배포 완료와 HeyDive 등록 미완료를 명확히 구분해 보고하고 사용자에게 필요한 최소 작업을 요청한다.
+- 새 게임은 폴더를 손으로 만들지 않고 GAMO Studio의 템플릿으로 시작한다(`gstudio game.init`, 순서는 `gamo-studio/doc/15-new-game.md`). 소유자가 승인하기 전의 실험은 push하지 않는다. 아래의 '새 게임을 추가하면'은 승인된 게임을 `main`에 올리는 때를 말하고, 그때 넣을 `game.toml`과 `ABOUT.md`는 `gstudio game.register`가 만든다.
+- **게임의 이름과 소개는 그 게임 폴더의 `game.toml`에 적는다.** 새 게임이면 같은 커밋에 넣는다. HeyDive의 게임 화면이 이것을 읽는다. 모르는 게임이 없게 하는 목록은 따로 없다 — `docs/<게임>/version.json`이 있으면 공개된 게임이다.
+
+  ```toml
+  name = "Paper Boat"
+  blurb = "물을 누르면 배가 갑니다."      # 한두 문장
+  open = "#factory"                     # 없어도 된다: 처음 여는 자리
+  timeline = "design/VERTICAL_SLICE.md" # 없어도 된다: 시간표가 있는 문서
+
+  [[pages]]                             # 없어도 된다: 게임 옆의 다른 화면. docs/<게임>/의 .html은 저절로 나온다
+  href = "#stand"
+  label = "가게부터"
+  ```
+
+- 게임마다 `ABOUT.md`를 둔다. 프로토타입이면 무엇을 확인하려는 게임인지와 그 답을 적는다.
+- 배포를 push하면 HeyDive의 게임 목록에는 10분 안에 `Hold`(소유자만 보임)로 저절로 들어간다. 손으로 등록하지 않는다 — 같은 게임이 둘이 된다. 누구에게 보일지와 태그는 소유자가 HeyDive에서 정한다.
 - 완료된 변경은 관련 파일만 커밋하고 `main` 브랜치를 원격에 push한다.
 - `motorio`를 push하기 직전에 `motorio/project.godot`의 `application/config/version` patch 값을 `0.0.1` 올리고, 타이틀 화면 우측 아래 표시가 같은 버전인지 확인한다. `0.5.0`이 최초로 기록된 버전이다.
 - minor 또는 major 버전은 사용자가 명시적으로 요청할 때만 올린다. 사용자 요청 없이 patch 증가를 minor/major 증가로 대체하지 않는다.
-- `motorio`의 변경 사항은 `web/components/content/MotorioReleases.jsx`에 버전별로 추가하고, 끝난 작업은 `MotorioTodo.jsx`에서 지운다. 두 문서는 `https://7bvcxz.github.io/gamo/doc/`의 Motorio 문서에서 조회한다.
+- `motorio`의 변경 사항은 `motorio/RELEASES.md`의 맨 위에 버전별로 추가하고, 끝난 작업은 `motorio/TODO.md`에서 지운다.
 
 ## 배포
 
-- `./deploy-web.sh <게임명>`은 게임을 `docs/<게임명>/`에 Web export한다.
-- 저장소 웹사이트는 `web/`의 Next.js(App Router, 정적 export) 소스다. 서버 코드는 없으며 `output: 'export'`라 Vercel·GitHub Pages·`deploy/`의 nginx 어디서든 같은 파일이 동작한다.
-- 사이트 빌드는 대상이 둘이다. `npm run build`는 base가 `/`인 Vercel용이고, `npm run build:pages`는 base가 `/gamo`인 Pages용으로 `docs/`에 넣는다. 게임과 사이트는 호스트가 갈렸다 — 게임 150MB는 Vercel Hobby의 100MB 업로드 한도를 넘어 Pages에 남고, 사이트는 초 단위로 재배포되는 쪽으로 간다.
-- 경로를 소스에 통째로 적지 않는다. 사이트 내부 링크는 `site()`, 게임 링크는 `game()`을 쓴다(`web/lib/links.js`). 호스트가 갈렸기 때문에 이 둘은 서로 다른 값이 된다.
-- 스프라이트 후보는 `web/public/sprite-candidates/`에 발행된다. 사이트와 함께 배포되는 자주 바뀌는 콘텐츠이기 때문이며, 게임 바이너리가 `docs/`에 남는 것과 정확히 반대 이유다.
-- `web/scripts/to-docs.mjs`는 `docs/` 안에서 게임 디렉터리와 `engine`을 남기고 사이트 파일을 교체한다. 남길 대상은 손으로 적은 목록이 아니라 **저장소 루트에서 `project.godot`이 있는 디렉터리**로 유도한다 — `deploy-web.sh`가 게임이라고 부르는 것과 같은 기준이라 둘이 어긋날 수 없다. 손으로 적던 시절 이 목록이 `sprite-ref`·`engine`·`gunslinger`를 차례로 삼켰고, 매번 조용히 커밋됐다. 새 게임을 추가할 때 이 파일에 손댈 필요는 없지만, 디렉터리를 통째로 비우는 변경은 여전히 게임 Web export 150MB를 지운다. (Vite 시절 `emptyOutDir: false`가 막던 것과 같은 함정이다.)
-- 게임 폴더 안에 중첩된 Godot 프로젝트(`momonium/experiments/`, Fun Lab)는 그 게임의 곁가지이며 `docs/<게임>-<폴더>/`(`docs/momonium-experiments/`)에 자기 `tools/deploy.sh`로 배포한다. `deploy-web.sh`는 루트의 게임만 다루고, 사이트 빌드는 같은 규칙으로 그 폴더를 남긴다(`web/scripts/kept-dirs.mjs`). Godot은 다른 `project.godot`이 있는 폴더를 건너뛰므로 게임 export에는 들어가지 않는다.
+- `./deploy-web.sh <게임명>`은 게임을 `docs/<게임명>/`에 Web export한다. 자기 `tools/deploy.sh`가 있는 게임은 그것을 쓴다. 이름 없이 부르면 모든 게임을 내보내므로 늘 이름을 붙인다.
+- **배포한 뒤, 커밋하기 전에 `node tools/pages/check.mjs <게임명>`을 돌린다.** 공개된 모든 게임의 팩·엔진·페이지가 이름대로 있는지 보고, 이번에 배포한 게임 말고 다른 것이 바뀌거나 지워졌으면 실패한다. 게임을 삼킨 빌드가 두 번 조용히 커밋됐다.
+- `docs/`에 남길 것을 손으로 적은 목록으로 두지 않는다. **저장소 루트에서 `project.godot`이 있는 디렉터리**로 유도한다(`tools/pages/kept-dirs.mjs`) — `deploy-web.sh`가 게임이라고 부르는 것과 같은 기준이라 둘이 어긋날 수 없다. 손으로 적던 시절 이 목록이 `sprite-ref`·`engine`·`gunslinger`를 차례로 삼켰다.
+- `web/`(옛 사이트)와 `server/`(옛 결정 서버)는 HeyDive로 옮겼고 걷어낼 것이다. **새로 고치거나 빌드하지 않는다.** 게임의 빌드와 배포는 둘 중 어느 것도 쓰지 않는다.
+- `motorio`의 그림판은 `motorio/graphic/`에 있다. `tools/sprite/`의 `publish_art.py`·`build_objects.py`·`build_freeze.py`·`sprite_tool.py publish`가 그림과 목록을 쓰고 `sheet.json`을 다시 묶으며, HeyDive의 게임 화면이 그것을 읽는다. 이름과 설명은 `labels.json`, 코드로 그리는 사물은 `things.js`에 있다. `.gdignore`를 지우지 않는다 — 지우면 그림 31MB가 게임에 들어간다.
+- 게임 폴더 안에 중첩된 Godot 프로젝트(`momonium/experiments/`, Fun Lab)는 그 게임의 곁가지이며 `docs/<게임>-<폴더>/`(`docs/momonium-experiments/`)에 자기 `tools/deploy.sh`로 배포한다. `deploy-web.sh`는 루트의 게임만 다루고, `tools/pages/`는 그 폴더도 게임으로 본다. Godot은 다른 `project.godot`이 있는 폴더를 건너뛰므로 게임 export에는 들어가지 않는다.
 - GitHub Pages는 `main` 브랜치의 `docs/`를 서비스한다.
 - 새 게임을 추가할 때 `export_presets.cfg`의 Web preset을 반드시 포함한다.
-- 새 게임의 배포 URL은 `https://7bvcxz.github.io/gamo/<게임명>/index.html` 형식이며, 이 절대 URL을 HeyDive의 `embedUrl`로 사용한다.
+- 새 게임의 배포 URL은 `https://7bvcxz.github.io/gamo/<게임명>/`이다. 로그인 없이 누구에게나 열린다.
 - Web export 후 `deploy-web.sh`가 엔진/PCK/게임 HTML에 내용 해시를 붙인다. 고정 `index.html`에는 배포 시점의 PCK 이름·크기가 직접 기록되고, 추가 요청 없이 즉시 runner로 넘긴다. runner는 PCK를 Pages → raw.githubusercontent → 같은 디렉터리의 `version.json` → 자기 빌드의 mainPack 순으로 해결한다. 생성된 해시 파일명, manifest, 로더, runner를 수동으로 되돌리지 않는다.
 - **게임 로딩 경로에 `api.github.com`을 쓰지 않는다.** 비인증 GitHub API는 IP당 시간당 60회이고, 모바일 캐리어 NAT처럼 IP를 공유하면 쉽게 소진되며, 소진되면 403이라 게임이 아예 열리지 않는다. Pages CDN의 10분 캐시로 인한 지연은 플레이어에게 보이지 않지만, 열리지 않는 게임은 보인다. 최신 빌드를 즉시 확인해야 하면 API가 아니라 해시가 붙은 `game-*.html`을 직접 연다.
 - runner는 쿼리스트링을 상수로 읽은 직후 `history.replaceState`로 주소를 게임 디렉터리(`/gamo/<게임명>/`)로 되돌린다. 플레이어와 HeyDive `embedUrl`이 항상 같은 주소를 쓰게 하기 위한 것이며, index와 runner가 같은 디렉터리에 있으므로 상대 경로 해석은 바뀌지 않는다. runner 위치를 다른 디렉터리로 옮기면 이 처리를 함께 재검토한다.
@@ -124,7 +134,7 @@
 
 ## 자체 호스팅
 
-- `deploy/`의 nginx 컨테이너가 이 머신에서 `docs/` 빌드를 서빙한다. `docker compose -f deploy/docker-compose.yml up -d`로 띄우고 배포는 `./deploy/publish.sh`이며, 초 단위로 끝나고 반환 시점에 이미 live다. GitHub Pages는 그대로 두며 둘은 같은 파일을 서빙한다.
+- **새 배포에 쓰지 않는다. 걷어낼 것이다.** `deploy/`의 nginx 컨테이너가 이 머신에서 `docs/`의 사본을 서빙한다. 게임은 GitHub Pages로 충분하고, 문서와 결정은 HeyDive에 있다.
 - 서빙 루트는 저장소의 `docs/`가 아니라 `~/srv/gamo`다. 작업 트리를 직접 마운트하면 빌드 중간 상태가 공개되고 `.gz`가 소스에 흩어진다.
 - 공개 호스트명은 Cloudflare 대시보드에 있다(터널이 토큰 방식이라 저장소에 넣을 수 없다). 자세한 절차는 `deploy/README.md`.
 - 사이트는 `/gamo/` base를 유지한다. 두 호스트가 바이트 단위로 같은 파일을 주고, 어느 쪽이든 재빌드 없이 끌 수 있다.
@@ -582,8 +592,8 @@ Playwright가 함께 받는 `ffmpeg-1011`은 **답이 아니다.** 녹화용 빌
 - 2026-08-03: 전력 소비를 붙일 때는 그 설비가 발전기보다 먼저 해금되는지 확인한다. 벨트(첫 구리)에 소비를 붙였더니 발전기가 없는 동안 `capacity / draw = 0 / 0.1 = 0`이 되어 속도가 0이 됐다. 비율로 감속시키는 설계에서 분자가 0이 될 수 있으면 감속이 아니라 정지다.
 - 2026-08-03: 모바일 첫 접속이 몇 분 걸리는 원인이 `NotoSansCJK-Regular.ttc` 19MB였다. Godot은 폰트를 통째로 export에 넣으므로 PCK 18.2MB 중 16.3MB(90%)가 이 게임이 한 번도 그리지 않는 일본어·중국어 글리프였다. 한글 UI 게임에는 전체 CJK 폰트를 넣지 말고 소스에서 문자 집합을 추출해 서브셋한다(`motorio/tools/build_font.cjs`, 19MB→90KB). 원본은 export에서 제외되는 `tools/`에 두고 저장소에는 남긴다. 손으로 문자 목록을 적으면 반드시 낡으므로, 소스의 모든 비ASCII 문자가 폰트에 있는지 검사하는 테스트(`test_font.gd`)를 함께 둔다.
 - Web 용량은 추측하지 말고 실제로 잰다. `ls -la docs/<게임>/`로 파일 크기, `curl -sI -H 'Accept-Encoding: gzip'`로 전송 크기와 `content-encoding`, Playwright `requestfinished` + `request.sizes()`로 요청별 시각과 바이트를 확인한다. Godot Web의 엔진 wasm 약 10MB(gzip)는 템플릿 고정값이라 저장소에서 줄일 수 없고, ETag 재검증으로 재방문 시 0바이트다 — 줄일 수 있는 것은 PCK뿐이다.
-- 게임 문서는 게임별로 `web/app/{게임}/doc/`에 독립적으로 둔다. `/gamo/doc/`은 저장소 수준 문서와 레퍼런스만 담고, 각 게임 문서로 링크만 한다. 문서 레이아웃은 `web/components/DocShell.jsx`를 공유한다.
-- `motorio`의 밸런스 수치는 문서에 손으로 적지 않는다. `godot --headless --path motorio --script res://tools/dump_balance.gd`로 `web/lib/generated/balance.json`을 생성하고 문서 페이지가 그것을 읽는다. 수치를 바꾸면 같은 커밋에서 반드시 다시 생성한다. 손으로 적은 수치는 반드시 낡는다 — 벨트 속도가 10배 바뀌었는데 레벨 디자인 페이지가 세 버전 동안 옛 값을 말하고 있었다.
+- 게임 문서는 그 게임 폴더의 마크다운이다. 저장소 수준의 글은 루트에 둔다.
+- `motorio`의 밸런스 수치는 문서에 손으로 적지 않는다. `godot --headless --path motorio --script res://tools/dump_balance.gd`로 `motorio/design/balance.json`을 뽑고 `python3 motorio/tools/balance_docs.py`로 문서의 자리(`<!--=경로-->값<!--/-->`)를 채운다. 자리 안의 값은 손으로 고치지 않는다. `--check`는 문서가 뒤처졌으면 1로 끝난다. 수치를 바꾸면 같은 커밋에서 반드시 다시 생성한다. 손으로 적은 수치는 반드시 낡는다 — 벨트 속도가 10배 바뀌었는데 레벨 디자인 페이지가 세 버전 동안 옛 값을 말하고 있었다.
 - 2026-08-10: `pkill -f realtest.cjs`가 자기 자신을 죽였다. Bash 도구가 실행하는 셸의 명령줄에 그 문자열이 들어 있으므로 패턴이 대상과 자신에 동시에 매칭되고, 뒤에 이어 붙인 `sed`·export가 통째로 실행되지 않은 채 종료 코드 144만 남는다. 증상은 "명령이 실패했다"가 아니라 **"아무 일도 안 일어났는데 성공처럼 보인다"**이며, 실제로 버전이 안 오른 채 이전 빌드로 검증을 시작할 뻔했다. 프로세스를 죽일 때는 자기 자신과 매칭되지 않는 패턴(`node realtes[t]`)을 쓰고, kill 뒤에 이어지는 작업은 별도 명령으로 실행한다.
 - 2026-08-10: 게임 폴더에 로컬 서버를 띄우면 공유 엔진을 못 찾는다. 엔진은 `docs/engine/`에 하나뿐이고 게임 HTML은 `../engine/`을 참조하므로, 서버 루트는 게임 폴더가 아니라 **`docs/`**여야 하고 URL은 `/<게임>/index.html`이다. 게임 폴더에서 띄우면 `/engine/...`이 404가 되고 `Engine is not defined`로 캔버스가 영원히 비어 있어, 브라우저 테스트의 준비 대기가 90초 타임아웃으로만 나타난다.
 - 2026-08-11: 브라우저 시나리오를 타이밍 키 홀드로 조립하면 **검사 도구가 게임 버그와 똑같이 실패한다.** `real test` 배치를 "왼쪽 1250ms, Z, 오른쪽 850ms, 위 보고 Z"로 열두 번 만들다가 고양이 하나가 채굴기가 아니라 옆 광맥에 섰고, 그 회차는 아무것도 생산하지 않았다 — 화면만 보면 게임이 고장난 것과 구별되지 않는다. 같은 배치를 열 번 만들어야 한다면 게임 안에 디버그 키(`F4` = `debug_scenario`)로 넣고 실제 API(`place_cat`)를 통과시킨다. 그리고 도구가 만든 상태 자체를 자동 테스트로 고정한다(`test_debug`).

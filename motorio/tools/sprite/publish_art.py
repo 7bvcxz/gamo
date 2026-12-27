@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Puts the source artwork on the graphics page.
+"""Puts the source artwork on the picture sheet.
 
     python3 tools/sprite/publish_art.py
 
 Everything in tiles/ and every cat in refs/, downscaled for the web, written to
-web/public/art/ with a manifest the page reads. The output is committed.
+graphic/art/ with a manifest the sheet is built from. The output is committed.
 
 Why this exists: the repository holds about 39 MB of bought artwork that is not
 in the game, and until now the only way to see it was to open the files locally.
-Deciding what to use next is a looking problem, and the graphics page is where
-looking happens.
+Deciding what to use next is a looking problem, and the picture sheet on HeyDive
+is where looking happens.
 
 Two things it refuses to do by hand. The captions come from art.py, which is
 also what the portrait builder reads, so a grade cannot be reassigned in one
@@ -29,14 +29,15 @@ from pathlib import Path
 
 from PIL import Image
 
+import sheet
 from art import CAT_NOTES, TILE_SHEETS, grade_of
 
 GAME = Path(__file__).resolve().parent.parent.parent
 REPO = GAME.parent
 TILES = GAME / "tools" / "sprite" / "tiles"
 REFS = GAME / "tools" / "sprite" / "refs"
-PUBLISH_DIR = REPO / "web" / "public" / "art"
-MANIFEST = REPO / "web" / "lib" / "generated" / "art.json"
+PUBLISH_DIR = sheet.GRAPHIC / "art"
+MANIFEST = sheet.GRAPHIC / "art.json"
 
 LONG_EDGE = 512
 COLOURS = 128
@@ -68,12 +69,13 @@ def publish(image: Image.Image, name: str) -> str:
         if old.name != filename:
             old.unlink()
     (PUBLISH_DIR / filename).write_bytes(payload)
-    return "/art/" + filename
+    return "art/" + filename
 
 
 def main() -> None:
-    PUBLISH_DIR.mkdir(parents=True, exist_ok=True)
-    MANIFEST.parent.mkdir(parents=True, exist_ok=True)
+    if not sheet.ready():
+        raise SystemExit(1)
+    PUBLISH_DIR.mkdir(exist_ok=True)
     notes = {name: (label, note) for name, label, note in
              [(n, l, t) for n, l, t in TILE_SHEETS]}
 
@@ -121,6 +123,7 @@ def main() -> None:
     print("ART: %d tiles + %d cats -> %s  (%.1f MB -> %.1f MB)"
           % (len(tiles), len(cats), PUBLISH_DIR.relative_to(REPO),
              original / 1e6, published / 1e6))
+    sheet.rebuild()
 
 
 if __name__ == "__main__":

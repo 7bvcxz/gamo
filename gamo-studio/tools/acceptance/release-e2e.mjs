@@ -193,12 +193,12 @@ try {
   const p2 = plain('independent-excluded', true);
   check('and without the export-excluded files (as Studio\'s copy has it), the pack is byte-identical to Studio\'s', p2.ok && sha(fs.readFileSync(p2.file)) === A.result.manifest.pack.sha256, { independent: p2.ok ? sha(fs.readFileSync(p2.file)) : null, studio: A.result.manifest.pack.sha256, with_tests: p1.ok ? sha(fs.readFileSync(p1.file)) : null });
   check('every Godot started outside Studio wrote only its own scratch folders, never the person\'s (F13)', fs.existsSync(path.join(genv.XDG_DATA_HOME, 'godot', 'app_userdata', 'GAMO Studio Reference Sandbox')) && REAL.map(snap).every((s, i) => s === realBefore[i]), { scratch_userdata: fs.existsSync(path.join(genv.XDG_DATA_HOME, 'godot', 'app_userdata')) ? fs.readdirSync(path.join(genv.XDG_DATA_HOME, 'godot', 'app_userdata')) : null, real_changed: REAL.filter((d, i) => snap(d) !== realBefore[i]) });
-  // ---- the deploy script, the site's discovery and the public catalogue: unchanged
-  check('deploy-web.sh, the site\'s kept-dirs and to-docs are unchanged since before Steps 20–26', git('-C', W, 'diff', '--quiet', BASE, head, '--', 'deploy-web.sh', 'web/scripts/kept-dirs.mjs', 'web/scripts/to-docs.mjs').status === 0);
-  const { keptDirs } = await import(pathToFileURL(path.join(W, 'web', 'scripts', 'kept-dirs.mjs')).href);
+  // ---- the deploy script and the list of published folders: as they were, and nothing of Studio among them
+  check('deploy-web.sh is unchanged since before Steps 20–26', git('-C', W, 'diff', '--quiet', BASE, head, '--', 'deploy-web.sh').status === 0);
+  const { keptDirs } = await import(pathToFileURL(path.join(W, 'tools', 'pages', 'kept-dirs.mjs')).href);
   const kept = [...keptDirs(W)].sort(); const tops = fs.readdirSync(W, { withFileTypes: true }).filter((e) => e.isDirectory() && fs.existsSync(path.join(W, e.name, 'project.godot'))).map((e) => e.name);
-  check('the site\'s game discovery holds every top-level game and nothing of Studio', !kept.includes('gamo-studio') && tops.every((t) => kept.includes(t)) && !fs.existsSync(path.join(W, 'gamo-studio', 'project.godot')), kept);
-  check('no Studio folder among the deployed games, no Studio game in the site\'s catalogue', !fs.existsSync(path.join(W, 'docs', 'gamo-studio')) && !/game\(['"]gamo-studio/.test(fs.readFileSync(path.join(W, 'web', 'app', 'page.jsx'), 'utf8')));
+  check('the list of published folders holds every top-level game and nothing of Studio', !kept.includes('gamo-studio') && tops.every((t) => kept.includes(t)) && !fs.existsSync(path.join(W, 'gamo-studio', 'project.godot')), kept);
+  check('no Studio folder among the deployed games, and none that says it is a game', !fs.existsSync(path.join(W, 'docs', 'gamo-studio')) && !fs.existsSync(path.join(W, 'gamo-studio', 'game.toml')));
   check('the repository\'s own docs/ was not written (the deploys went to the scratch clone)', git('-C', REPO, 'status', '--porcelain', '--', 'docs').stdout.trim() === '');
 } catch (e) { check(`the run did not crash: ${e.message}`, false, String(e.stack).slice(0, 800)); }
 finally {

@@ -1,5 +1,7 @@
 # gamo-server
 
+> 2026-12-27: 결정은 HeyDive로 옮겼다. 새로 적지 않는다(`AGENTS.md`). 걷어낼 폴더다. 아래는 그때까지의 설명이다.
+
 Decisions about the games, and the comments that produced them.
 
 Kotlin · Spring Boot 3.5.3 · Java 21 · Postgres 16, all in Docker. The same

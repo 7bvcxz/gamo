@@ -1849,7 +1849,7 @@ gstudio game.init --id paper-boat --name "Paper Boat" --expected-revision <sha25
 
 ### `game.register` (v1.0.0)
 
-Register an approved game on the repository's site: the list, the documents, the card, the redirects and its page; run it dry first for the revision.
+Register an approved game: game.toml (its name and one sentence, which HeyDive shows) and ABOUT.md (what it is there to find out), in its own folder; run it dry first for the revision.
 
 side effect **authoring** · timeout 60000 ms · revisioned · dry run
 
@@ -1870,7 +1870,7 @@ gstudio game.register --game paper-boat … --allow authoring --dry-run
 
 ### `game.remove` (v1.0.0)
 
-Take a throwaway game away again (its folder, its adapter, its page): moved into the Studio home, never deleted; refused for a game that a remote branch has or had, or that was deployed or registered.
+Take a throwaway game away again (its folder, its adapter): moved into the Studio home, never deleted; refused for a game that a remote branch has or had, or that was deployed or registered.
 
 side effect **destructive** · timeout 60000 ms · dry run
 

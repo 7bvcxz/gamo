@@ -38,13 +38,13 @@ data homes and artifacts go there.
 
 ## Rules of this folder
 
-1. **No `project.godot` at `gamo-studio/project.godot`, ever.** `deploy-web.sh` and the site build
+1. **No `project.godot` at `gamo-studio/project.godot`, ever.** `deploy-web.sh` and `tools/pages/`
    treat a top-level folder holding that file as a game. While that file does not exist, Godot
    projects anywhere below this folder are invisible to both. Studio-owned projects (reference
    game, fixtures) still go at depth 3, `gamo-studio/<group>/<name>/project.godot`, as a margin:
-   the site build's keep list also looks one level below a game, so depth 2 would start to
+   the list of published folders also looks one level below a game, so depth 2 would start to
    matter the day rule 1 were broken.
-2. Studio writes nothing into `docs/`, `web/public/` or any game folder unless a step issue says
+2. Studio writes nothing into `docs/` or any game folder unless a step issue says
    so and the game's own checks still pass.
 3. Every run that starts a game uses a private `XDG_DATA_HOME`/`XDG_CONFIG_HOME`, so no real
    `user://` save or settings file is touched, and checks the real folders afterwards (Corn's is

@@ -45,7 +45,7 @@
       "gamo-studio/src/features/**",
       "gamo-studio/tools/**",
       "gamo-studio/tests/**",
-      "web/scripts/**"
+      "tools/pages/**"
     ]
   },
   "selected_when": {

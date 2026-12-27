@@ -691,3 +691,15 @@ GridPack v03에서 도구 아이콘(02_tool_icons) 10종을 Tools 탭에 통합(
 - 2026-12-25 Step 34(#231): 세션이 폰일 수 있다(터치, 폰의 화면). 에뮬레이션이며 실제 폰은 쓰지 않았다.
 - 2026-12-25 Step 35(#232): Corn의 체크포인트를 복원하면 화면도 돌아온다. 게임은 바꾸지 않았다. 비교하다 찾은 게임의 결함 하나(황금 작물의 두 이삭 중 하나가
   구역을 다시 부르기 전까지 그려지지 않음)는 `gamo-studio/architecture/PILOT_CORN.md` §10에 적었다.
+
+## 문서·결정·게임 정보를 HeyDive로 (2026-12-27)
+
+옛 사이트(`web/`)와 결정 서버(`server/`)가 하던 일을 HeyDive가 한다. 게임의 소스, 빌드, 공개 주소(`https://7bvcxz.github.io/gamo/<게임>/`)는 그대로다.
+
+- **글**: 화면(JSX·HTML)에만 있던 글 19편이 마크다운이 됐다. 게임마다 `ABOUT.md`, Motorio는 `design/{IDENTITY,LEVEL_DESIGN,AUTOMATION,ECONOMY,GRAPHICS}.md`와 `RELEASES.md`·`TODO.md`·`DEBUG_TOOLS.md`. 옛 화면이 값 없이 "개", "칸당 1개"로 보이던 고양이 표 두 줄은 지금 게임에 있는 수치로 바꿨다.
+- **게임 정보**: 공개된 게임 11개의 폴더에 `game.toml`(이름, 소개). 새 게임의 등록은 `gstudio game.register`가 이 파일과 `ABOUT.md`를 만드는 것으로 바뀌었다. 옛 사이트의 다섯 자리는 쓰지 않는다.
+- **수치**: `dump_balance.gd` → `motorio/design/balance.json` → `balance_docs.py`가 문서의 52자리를 채운다.
+- **그림판**: `motorio/graphic/`. 그림 도구 넷이 여기에 쓰고 `sheet.json`을 다시 묶는다. 원본 그림 둘(`cat_org_freeze`, `tile_heatstone_6`)은 옛 목록에도 없었다. `publish_art.py`를 돌리면 들어온다.
+- **배포 확인**: `tools/pages/check.mjs <게임>`. 공개된 게임이 모두 온전하고 다른 게임이 바뀌지 않았는지 본다.
+- **검증**: `web/`과 `server/`가 없는 사본에서 게임 11개를 처음부터 내보냈다. 새 파일은 어느 팩에도 들어가지 않는다(파일 목록과 내용이 같다). 7개는 팩이 바이트까지 같고, 4개(bubble-wrap-empire·nowhere·quadrillion-corn·snowball-relay)는 장면에 노드 번호가 저장돼 있지 않아 내보낼 때마다 해시가 다르다(전부터 그랬다). 11개와 옛 링크(지난 빌드, 이미 치운 빌드)를 Chromium에서 열어 게임까지 갔다. 게임은 하나도 다시 배포하지 않았다.
+- **다음 작업**: 옛 사이트와 서버, nginx 미러를 멈추고 걷어낸다(HeyDive Step-51~53). 그때까지 `web/`·`server/`·`deploy/`는 그대로 두고 고치지 않는다.

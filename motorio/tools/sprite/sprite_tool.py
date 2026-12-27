@@ -33,6 +33,8 @@ from pathlib import Path
 
 from PIL import Image
 
+import sheet as picture_sheet
+
 SPEC_PATH = Path(__file__).with_name("spec.json")
 
 
@@ -137,7 +139,7 @@ def sequence_scale(images: list, cell: dict, spec: dict, source_body: float = 0.
     Measured on the first real clip: the generator was consistent to within 4%
     across eight frames, and one frame whose box was 11% taller came out with a
     character 10% smaller than its neighbours. A person spotted it on the
-    proposals page immediately. The pipeline had manufactured the exact defect
+    picture sheet immediately. The pipeline had manufactured the exact defect
     it exists to catch.
 
     Median rather than mean or max: one frame reaching upward should not set the
@@ -599,22 +601,12 @@ def cmd_sheet(args, spec, palette) -> int:
     return 0
 
 
-# The repository root, four levels up from tools/sprite/sprite_tool.py. Counted
-# rather than assumed: parents[2] is the game folder, and the first run of
-# publish quietly created motorio/docs and motorio/web instead of
-# writing into the real ones.
-REPO = Path(__file__).resolve().parents[3]
-# Under the site's own public/ rather than docs/, because a candidate is site
-# content: it changes several times an hour while a decision is being made, and
-# it belongs on whichever host redeploys in seconds. The games stayed in docs/
-# for the opposite reason -- 150MB that changes rarely.
-PUBLISH_DIR = REPO / "web" / "public" / "sprite-candidates"
-# Where the site reads it. This lagged behind the move to Next.js by a day: the
-# sheets were being published to the new location while the manifest naming them
-# kept going to the old one, so every PNG deployed correctly and the page went on
-# asking for the previous build's filenames -- which had just been deleted. The
-# symptom was "sheet failed to load" on a site whose files were all present.
-MANIFEST = REPO / "web" / "lib" / "generated" / "sprites.json"
+# In the picture sheet's folder, and the manifest beside it. The two once lived
+# apart and one of them lagged behind a move by a day: every PNG was published
+# correctly while the page went on asking for the previous build's filenames,
+# which had just been deleted. Keeping them in one folder is the fix.
+PUBLISH_DIR = picture_sheet.GRAPHIC / "sprites"
+MANIFEST = picture_sheet.GRAPHIC / "sprites.json"
 
 
 def cmd_mirror(args, spec, palette) -> int:
@@ -660,16 +652,15 @@ def cmd_mirror(args, spec, palette) -> int:
 
 
 def cmd_publish(args, spec, palette) -> int:
-    """Put a validated sequence where the proposals page can play it.
+    """Put a validated sequence where the picture sheet can play it.
 
     Validation runs again here rather than being trusted from an earlier
     invocation. Publishing is the step that puts something in front of a person
-    to choose from, and a candidate that reaches that page has, by being there,
+    to choose from, and a candidate that reaches that sheet has, by being there,
     made a claim about itself. Re-checking costs milliseconds.
 
-    The sheet goes to docs/, which this repository already publishes, so a
-    candidate is reachable at a URL the moment it is pushed -- no upload, no
-    second host, and the same mechanism that serves the game serves its parts.
+    It goes to graphic/sprites/, and HeyDive picks it up from the pushed commit
+    within ten minutes -- no upload and no second host.
     """
     cell = spec["cells"][args.cell]
     frames = load_frames(args.dir)
@@ -680,14 +671,16 @@ def cmd_publish(args, spec, palette) -> int:
         print("PUBLISH: refused -- a candidate has to pass before anyone is asked about it")
         return 1
 
-    PUBLISH_DIR.mkdir(parents=True, exist_ok=True)
+    if not picture_sheet.ready():
+        return 1
+    PUBLISH_DIR.mkdir(exist_ok=True)
     width, height = frames[0][1].size
     sheet = Image.new("RGBA", (width * len(frames), height), (0, 0, 0, 0))
     for index, (_, image) in enumerate(frames):
         sheet.paste(image, (index * width, 0))
 
     # The filename carries a hash of the contents, the same way the game's packs
-    # do, and for the same reason. Pages serves these with max-age=600, so a
+    # do, and for the same reason. A picture is cached by its address, so a
     # sheet republished under its old name keeps showing the old picture to
     # anyone who already loaded it -- which is exactly what happened the first
     # time a candidate was corrected: the fix was pushed, the page still showed
@@ -704,17 +697,6 @@ def cmd_publish(args, spec, palette) -> int:
             old.unlink()
     (PUBLISH_DIR / name).write_bytes(buffer.getvalue())
 
-    # Required to exist rather than created. mkdir(parents=True) is what made the
-    # path bug silent: when the site moved from Vite to Next and generated/ moved
-    # with it, this happily created the old directory again and wrote a manifest
-    # nothing imports, while the sheets went to the right place. Everything looked
-    # published and the page asked for the previous build's filenames.
-    if not MANIFEST.parent.is_dir():
-        print(f"PUBLISH: {MANIFEST.parent} does not exist. The site reads the "
-              f"manifest from there, so this is the path being stale, not a "
-              f"missing directory -- check where the app imports it from.",
-              file=sys.stderr)
-        return 1
     data = {"requests": []}
     if MANIFEST.exists():
         data = json.loads(MANIFEST.read_text(encoding="utf-8"))
@@ -735,7 +717,7 @@ def cmd_publish(args, spec, palette) -> int:
         video_bytes = args.source_video.read_bytes()
         video_name = "source-" + hashlib.sha256(video_bytes).hexdigest()[:12] + ".mp4"
         (PUBLISH_DIR / video_name).write_bytes(video_bytes)
-        request["source_video"] = f"/sprite-candidates/{video_name}"
+        request["source_video"] = f"sprites/{video_name}"
         print(f"PUBLISH: source {video_name} ({len(video_bytes)} bytes)")
 
     # Which direction this one covers by reflection. Recorded rather than
@@ -749,7 +731,7 @@ def cmd_publish(args, spec, palette) -> int:
     request["candidates"] = [c for c in request["candidates"] if c["id"] != args.candidate]
     request["candidates"].append({
         "id": args.candidate,
-        "sheet": f"/sprite-candidates/{name}",
+        "sheet": f"sprites/{name}",
         "frames": len(frames),
         "fps": int(spec["animations"].get(args.motion, {}).get("fps", 10)),
         "closure": round(args.closure, 4),
@@ -769,11 +751,12 @@ def cmd_publish(args, spec, palette) -> int:
             print(f"PUBLISH: dropped unreferenced {stale.name}")
 
     print(f"PUBLISH: {args.request}/{args.candidate} -- {len(frames)} frames -> {name}")
+    picture_sheet.rebuild()
     return 0
 
 
 def cmd_unpublish(args, spec, palette) -> int:
-    """Take a request off the page, and take its files with it.
+    """Take a request off the sheet, and take its files with it.
 
     The manifest accumulates -- every publish appends to what is already there --
     so there is no regenerate step that would drop a retired request on its own.
@@ -803,6 +786,7 @@ def cmd_unpublish(args, spec, palette) -> int:
             stale.unlink()
             print(f"UNPUBLISH: dropped unreferenced {stale.name}")
     print(f"UNPUBLISH: {args.request} removed, {len(data['requests'])} requests left")
+    picture_sheet.rebuild()
     return 0
 
 

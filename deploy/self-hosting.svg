@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 400" width="940" height="400" font-family="'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif"><style></style><rect x="0" y="0" width="940" height="400" fill="#ffffff"/>
+        <defs>
+          <marker id="ember" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto">
+            <path d="M0,0 L7,3.2 L0,6.4 Z" fill="#c4720f"/>
+          </marker>
+          <marker id="ice" markerWidth="9" markerHeight="9" refX="7" refY="3.2" orient="auto">
+            <path d="M0,0 L7,3.2 L0,6.4 Z" fill="#2a7fa4"/>
+          </marker>
+        </defs>
+
+        
+        <text x="0" y="16" fill="#58646f" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="12"
+              letter-spacing="1.4">BEFORE — GITHUB PAGES</text>
+
+        <g font-family="ui-sans-serif, system-ui, 'Segoe UI', 'Noto Sans KR', sans-serif" font-size="13">
+          <rect x="0" y="30" width="150" height="52" rx="3" fill="#e4e9f0" stroke="#ccd5e0"/>
+          <text x="12" y="52" fill="#101519">내 컴퓨터</text>
+          <text x="12" y="70" fill="#58646f" font-size="11">git push</text>
+
+          <rect x="205" y="30" width="150" height="52" rx="3" fill="#e4e9f0" stroke="#ccd5e0"/>
+          <text x="217" y="52" fill="#101519">GitHub 저장소</text>
+          <text x="217" y="70" fill="#58646f" font-size="11">파일 도착 — 즉시</text>
+
+          <rect x="410" y="30" width="170" height="52" rx="3" fill="rgba(42, 127, 164, 0.10)" stroke="#2a7fa4"/>
+          <text x="422" y="52" fill="#101519">Pages 빌드</text>
+          <text x="422" y="70" fill="#b93a3a" font-size="11">언제 끝날지 모름</text>
+
+          <rect x="635" y="30" width="150" height="52" rx="3" fill="rgba(42, 127, 164, 0.10)" stroke="#2a7fa4"/>
+          <text x="647" y="52" fill="#101519">CDN 캐시</text>
+          <text x="647" y="70" fill="#b93a3a" font-size="11">max-age 10분 고정</text>
+
+          <rect x="840" y="30" width="100" height="52" rx="3" fill="#e4e9f0" stroke="#ccd5e0"/>
+          <text x="852" y="60" fill="#101519">플레이어</text>
+        </g>
+
+        <g stroke="#2a7fa4" stroke-width="2" fill="none" marker-end="url(#ice)">
+          <line x1="152" y1="56" x2="200" y2="56"/>
+          <line x1="357" y1="56" x2="405" y2="56"/>
+          <line x1="582" y1="56" x2="630" y2="56"/>
+          <line x1="787" y1="56" x2="835" y2="56"/>
+        </g>
+        <text x="410" y="102" fill="#b93a3a" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11">
+          8월 6일: 이 구간에서 4시간 넘게 멈춤 — 그동안 옛 파일이 계속 200으로 응답
+        </text>
+
+        <line x1="0" y1="128" x2="940" y2="128" stroke="#ccd5e0" stroke-width="1"/>
+
+        
+        <text x="0" y="156" fill="#58646f" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="12"
+              letter-spacing="1.4">AFTER — 이 컴퓨터에서 직접</text>
+
+        
+        <rect x="0" y="172" width="405" height="185" rx="4"
+              fill="none" stroke="#ccd5e0" stroke-dasharray="4 3"/>
+        <text x="12" y="190" fill="#58646f" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11">
+          집 · 공유기 뒤 (NAT) · 열린 포트 없음
+        </text>
+
+        <g font-family="ui-sans-serif, system-ui, 'Segoe UI', 'Noto Sans KR', sans-serif" font-size="13">
+          <rect x="16" y="202" width="170" height="56" rx="3" fill="#e4e9f0" stroke="#ccd5e0"/>
+          <text x="28" y="224" fill="#101519">publish.sh</text>
+          <text x="28" y="242" fill="#58646f" font-size="11">빌드 → 복사 → 압축</text>
+
+          <rect x="16" y="278" width="170" height="60" rx="3" fill="#e4e9f0" stroke="#ccd5e0"/>
+          <text x="28" y="300" fill="#101519">~/srv/gamo</text>
+          <text x="28" y="318" fill="#58646f" font-size="11">정적 파일 77개 · 161MB</text>
+
+          <rect x="222" y="240" width="165" height="60" rx="3" fill="rgba(196, 114, 15, 0.12)" stroke="#c4720f"/>
+          <text x="234" y="262" fill="#101519">nginx</text>
+          <text x="234" y="280" fill="#58646f" font-size="11">gamo-web:80</text>
+        </g>
+
+        <g stroke="#58646f" stroke-width="2" fill="none" marker-end="url(#ember)">
+          <line x1="101" y1="260" x2="101" y2="273"/>
+        </g>
+        <g stroke="#c4720f" stroke-width="2" fill="none" marker-end="url(#ember)">
+          <line x1="188" y1="300" x2="217" y2="285"/>
+        </g>
+
+        
+        <g font-family="ui-sans-serif, system-ui, 'Segoe UI', 'Noto Sans KR', sans-serif" font-size="13">
+          <rect x="222" y="172" width="165" height="52" rx="3" fill="rgba(196, 114, 15, 0.12)" stroke="#c4720f"/>
+          <text x="234" y="194" fill="#101519">cloudflared</text>
+          <text x="234" y="212" fill="#58646f" font-size="11">heydive-tunnel</text>
+
+          <rect x="470" y="215" width="180" height="66" rx="3" fill="#e4e9f0" stroke="#ccd5e0"/>
+          <text x="482" y="239" fill="#101519">Cloudflare 엣지</text>
+          <text x="482" y="257" fill="#58646f" font-size="11">gamo.heydive.in</text>
+          <text x="482" y="273" fill="#58646f" font-size="11">TLS 종료</text>
+
+          <rect x="740" y="215" width="150" height="66" rx="3" fill="#e4e9f0" stroke="#ccd5e0"/>
+          <text x="752" y="248" fill="#101519">플레이어</text>
+          <text x="752" y="266" fill="#58646f" font-size="11">브라우저</text>
+        </g>
+
+        
+        <g stroke="#c4720f" stroke-width="2" fill="none" marker-end="url(#ember)">
+          <line x1="304" y1="238" x2="304" y2="226"/>
+        </g>
+        <text x="312" y="236" fill="#58646f" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="10">
+          도커 네트워크
+        </text>
+
+        
+        <path d="M389 198 C 430 198, 440 232, 466 240" stroke="#c4720f" stroke-width="2.5"
+              fill="none" marker-end="url(#ember)"/>
+        <text x="398" y="188" fill="#c4720f" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11" font-weight="600">
+          바깥으로 거는 연결
+        </text>
+
+        
+        <path d="M466 262 C 440 270, 430 262, 391 258" stroke="#c4720f" stroke-width="1.5"
+              fill="none" stroke-dasharray="5 3" marker-end="url(#ember)"/>
+        <text x="398" y="290" fill="#58646f" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="10">
+          요청은 이 통로를 되돌아 들어옴
+        </text>
+
+        <g stroke="#c4720f" stroke-width="2" fill="none" marker-end="url(#ember)">
+          <line x1="652" y1="248" x2="735" y2="248"/>
+        </g>
+
+        <text x="470" y="308" fill="#58646f" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11">
+          캐시 헤더는 nginx가 정함 — 해시 파일 1년, HTML no-cache
+        </text>
+        <text x="470" y="326" fill="#1c7f57" font-family="ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace" font-size="11">
+          publish.sh가 끝나면 이미 live
+        </text>
+      </svg>

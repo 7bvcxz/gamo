@@ -1,4 +1,4 @@
-// game.* (Step 31, doc/15-new-game.md): a new game from the template, what a game still lacks, its registration on the site, and a
+// game.* (Step 31, doc/15-new-game.md): a new game from the template, what a game still lacks, its registration (game.toml, ABOUT.md), and a
 // throwaway taken away again. These commands write into the checkout and into nothing else: they do not commit, push, deploy or register
 // anywhere outside it. What is written is planned first; a dry run shows the plan.
 import fs from 'node:fs';
@@ -13,7 +13,7 @@ import { studioHome } from '../../workspace/home.mjs';
 import { staticConformance, adapterPaths, drift, sameTree } from '../../workspace/conformance.mjs';
 import { readManifest, commandDefs, registrationProblem } from '../../registry/manifests.mjs';
 import { planGame, describe, templateInfo, sdkVersion, sdkInRange, endpointsIn, keysIn } from '../../workspace/template.mjs';
-import { planRegistration, registeredIn } from '../../workspace/siteregister.mjs';
+import { INFO_FILES, planRegistration, registeredIn } from '../../workspace/gameinfo.mjs';
 import { planScaffold } from '../../workspace/scaffold.mjs';
 import { makeSessionCopy } from '../../workspace/sessioncopy.mjs';
 
@@ -37,7 +37,7 @@ function changedSince(repo, commit, dir) {
 /** Why a game may not be made under this id and name, or null. */
 function taken(repo, id, name, projects) {
   const top = fs.readdirSync(repo).find((x) => x.toLowerCase() === id); if (top) return `the checkout already has ${top}/`;
-  for (const f of [`gamo-studio/adapters/${id}`, `docs/${id}`, `web/app/${id}`]) if (fs.existsSync(path.join(repo, f))) return `${f}/ is there already: a game of that id was here`;
+  for (const f of [`gamo-studio/adapters/${id}`, `docs/${id}`]) if (fs.existsSync(path.join(repo, f))) return `${f}/ is there already: a game of that id was here`;
   const same = projects.find((p) => (p.name ?? '').toLowerCase() === name.toLowerCase()); return same ? `${same.id} is called ${same.name}: two games of one name share the folder of the player's saves` : null;
 }
 
@@ -63,7 +63,7 @@ function writeNew(repo, plan, roots) {
   } catch (e) { for (const m of moved) fs.rmSync(m, { recursive: true, force: true }); throw e; } finally { fs.rmSync(stage, { recursive: true, force: true }); }
 }
 
-/** The site's files, all of them or none: written beside their places first, then moved in; what was moved is put back when one cannot be. */
+/** A plan of files, all of them or none: written beside their places first, then moved in; what was moved is put back when one cannot be. */
 function writeAll(repo, plan) {
   const tmp = (f) => `${path.join(repo, f.path)}.tmp-${process.pid}`; const made = []; const done = [];
   try {
@@ -71,7 +71,7 @@ function writeAll(repo, plan) {
     for (const f of plan) { fs.renameSync(tmp(f), path.join(repo, f.path)); done.push(f); }
   } catch (e) {
     for (const f of done) { if (f.before === null) fs.rmSync(path.join(repo, f.path), { force: true }); else fs.writeFileSync(path.join(repo, f.path), f.before); } for (const f of plan) try { fs.rmSync(tmp(f), { force: true }); } catch {} for (const d of made) fs.rmSync(d, { recursive: true, force: true });
-    throw new StudioError('E_PATH', `the site could not be written (${e.code ?? ''} ${e.path ?? e.message}): nothing was changed`, { path: e.path ?? null });
+    throw new StudioError('E_PATH', `the files could not be written (${e.code ?? ''} ${e.path ?? e.message}): nothing was changed`, { path: e.path ?? null });
   }
 }
 
@@ -125,7 +125,7 @@ export function register(reg) {
         const qa = m.qa?.dir ? count(`${m.qa.dir}/suites`) : 0; say('gate', qa ? 'ok' : 'missing', qa ? `${qa} suites of a quality gate (gstudio qa.discover)` : 'no quality gate', 'adapters/<game>/qa/');
       }
     }
-    const registered = registeredIn(repo, p.path); const n = Object.values(registered).filter(Boolean).length; say('registration', n === 5 ? 'ok' : 'note', n === 5 ? 'the site knows it in all five places' : n ? `the site knows it in ${n} of five places: ${Object.entries(registered).filter(([, x]) => !x).map(([k]) => k).join(', ')} missing` : 'the site does not know it; that is right until the owner approves it', 'gstudio game.register');
+    const registered = registeredIn(repo, p.path); const n = Object.values(registered).filter(Boolean).length; say('registration', n === 2 ? 'ok' : 'note', n === 2 ? 'game.toml and ABOUT.md say what it is' : n ? `${Object.entries(INFO_FILES).filter(([k]) => !registered[k]).map(([, f]) => f).join(', ')} missing` : 'it has no game.toml and no ABOUT.md: HeyDive shows it on hold, under its folder\'s name; that is right until the owner approves it', 'gstudio game.register');
     if (!has('FUN_FIRST.md') && has('README.md') && /GAMO Studio의 템플릿/.test(fs.readFileSync(path.join(dir, 'README.md'), 'utf8'))) say('fun-first', 'missing', 'FUN_FIRST.md is gone: what the player does, what happens and why again is written nowhere', 'templates/game/FUN_FIRST.md.tmpl');
     if (has('FUN_FIRST.md')) { const empty = (fs.readFileSync(path.join(dir, 'FUN_FIRST.md'), 'utf8').match(/^- (플레이어가|그때|그래서).*: *$/gm) ?? []).length; say('fun-first', empty ? 'missing' : 'ok', empty ? `${empty} of the three sentences of FUN_FIRST.md are empty` : 'what the player does, what happens and why again: written', 'FUN_FIRST.md §1'); }
     return { game: p.id, status: checks.some((c) => c.status === 'broken') ? 'broken' : checks.some((c) => c.status === 'missing') ? 'unfinished' : 'ready', checks, registered, sdk: sdkVersion() };
@@ -133,28 +133,28 @@ export function register(reg) {
 
   // of what is there and of what would be written: another text is another revision
   const siteRev = (plan) => sha(JSON.stringify(plan.map((f) => [f.path, f.before === null ? null : sha(f.before), sha(f.after)])));
-  reg.register({ ...AUTH, id: 'game.register', version: '1.0.0', summary: 'Register an approved game on the repository\'s site: the list, the documents, the card, the redirects and its page; run it dry first for the revision', input: obj({ game: ID, name: NAME, blurb: LINE, question: { ...LINE, description: 'what this game is there to find out: the first line of its page' }, approved: { type: 'string', maxLength: 500, pattern: '^(https?://[^\\s]+|(#|결정 #|Decision #)[0-9]+)( [^\\r\\n\\u2028\\u2029]*)?$', description: 'where the owner approved it: the address of an issue or a comment, #<issue>, or Decision #<number>. It is written into the game\'s page. Studio does not approve games, and does not look whether the place says so' }, expected_revision: { ...REV, description: 'revision of the dry run; any 64 zeros for the dry run itself' } }, ['game', 'name', 'blurb', 'question', 'approved', 'expected_revision']),
+  reg.register({ ...AUTH, id: 'game.register', version: '1.0.0', summary: 'Register an approved game: game.toml (its name and one sentence, which HeyDive shows) and ABOUT.md (what it is there to find out), in its own folder; run it dry first for the revision', input: obj({ game: ID, name: NAME, blurb: LINE, question: { ...LINE, description: 'what this game is there to find out: the first line of its page' }, approved: { type: 'string', maxLength: 500, pattern: '^(https?://[^\\s]+|(#|결정 #|Decision #)[0-9]+)( [^\\r\\n\\u2028\\u2029]*)?$', description: 'where the owner approved it: the address of an issue or a comment, #<issue>, or Decision #<number>. It is written into the game\'s page. Studio does not approve games, and does not look whether the place says so' }, expected_revision: { ...REV, description: 'revision of the dry run; any 64 zeros for the dry run itself' } }, ['game', 'name', 'blurb', 'question', 'approved', 'expected_revision']),
     output: obj({ game: { type: 'string' }, revision: REV, changes: { type: 'array', items: obj({ path: { type: 'string' }, new_file: { type: 'boolean' }, added: { type: 'array', items: { type: 'string' } } }, ['path', 'new_file', 'added']) }, written: { type: 'boolean' }, approved: { type: 'string' }, next: { type: 'array', items: { type: 'string' } } }, ['game', 'revision', 'changes', 'written']),
     examples: [{ input: { game: 'paper-boat', name: 'Paper Boat', blurb: '물을 누르면 배가 갑니다.', question: '누르는 것이 즐거운가?', approved: 'https://github.com/owner/repo/issues/1#issuecomment-1', expected_revision: '0'.repeat(64) }, cli: 'gstudio game.register --game paper-boat … --allow authoring --dry-run' }],
   }, (inp, ctx) => {
-    const repo = repoOf(ctx); const p = gameOf(repo, inp.game); if (p.kind !== 'game') throw new StudioError('E_UNSUPPORTED', `${p.id} is a part of ${p.path.split('/')[0]}: it has no place of its own on the site`);
+    const repo = repoOf(ctx); const p = gameOf(repo, inp.game); if (p.kind !== 'game') throw new StudioError('E_UNSUPPORTED', `${p.id} is a part of ${p.path.split('/')[0]}: its game.toml is written by hand`);
     const plan = planRegistration(repo, { id: p.id, name: inp.name, blurb: inp.blurb, question: inp.question, approved: inp.approved }); const revision = siteRev(plan); const out = plan.find((f) => !inside(repo, f.path)); if (out) throw new StudioError('E_PATH', `${out.path} leads out of the checkout: nothing was written`, { path: out.path });
-    if (!ctx.dryRun) alone(repo, () => { const now = siteRev(planRegistration(repo, { id: p.id, name: inp.name, blurb: inp.blurb, question: inp.question, approved: inp.approved })); if (now !== inp.expected_revision) throw new StudioError('E_REVISION', `the site's files are at ${now}, not ${inp.expected_revision}`, { revision: now }); writeAll(repo, plan); });
+    if (!ctx.dryRun) alone(repo, () => { const now = siteRev(planRegistration(repo, { id: p.id, name: inp.name, blurb: inp.blurb, question: inp.question, approved: inp.approved })); if (now !== inp.expected_revision) throw new StudioError('E_REVISION', `the files are at ${now}, not ${inp.expected_revision}`, { revision: now }); writeAll(repo, plan); });
     const added = (f) => { const old = new Set((f.before ?? '').split('\n')); return f.after.split('\n').filter((l) => l.trim() && !old.has(l)).slice(0, 40); };
-    return { game: p.id, revision, changes: plan.map((f) => ({ path: f.path, new_file: f.before === null, added: added(f) })), written: !ctx.dryRun, approved: inp.approved, next: plan.length === 0 ? ['nothing to do: the site has it in all five places. Its words are changed there by hand'] : ['npm --prefix web run build   (the site still builds)', 'commit it with the game; the deploy and any registration outside this repository are the owner\'s'] };
+    return { game: p.id, revision, changes: plan.map((f) => ({ path: f.path, new_file: f.before === null, added: added(f) })), written: !ctx.dryRun, approved: inp.approved, next: plan.length === 0 ? ['nothing to do: it has both files. Their words are changed there by hand'] : ['commit it with the game: HeyDive reads it from main within ten minutes', 'the deploy is the owner\'s: ./deploy-web.sh <game>, then node tools/pages/check.mjs <game>'] };
   });
 
-  reg.register({ ...common, id: 'game.remove', version: '1.0.0', summary: 'Take a throwaway game away again (its folder, its adapter, its page): moved into the Studio home, never deleted; refused for a game that a remote branch has or had, or that was deployed or registered', side_effect: 'destructive', dry_run: true, idempotent: false, timeout_ms: 60000,
+  reg.register({ ...common, id: 'game.remove', version: '1.0.0', summary: 'Take a throwaway game away again (its folder, its adapter): moved into the Studio home, never deleted; refused for a game that a remote branch has or had, or that was deployed or registered', side_effect: 'destructive', dry_run: true, idempotent: false, timeout_ms: 60000,
     input: obj({ game: ID, confirm: { type: 'string', description: 'the game\'s id again' } }, ['game', 'confirm']), output: obj({ game: { type: 'string' }, moved: { type: 'array', items: { type: 'string' } }, to: { type: 'string' }, written: { type: 'boolean' } }, ['game', 'moved', 'to', 'written']),
     examples: [{ input: { game: 'paper-boat', confirm: 'paper-boat' }, cli: 'gstudio game.remove --game paper-boat --confirm paper-boat --allow destructive --dry-run' }],
   }, (inp, ctx) => {
-    // what a removal that died between its folders has left is finished: an adapter of a game that is nowhere, or the page this Studio made for one
-    const repo = repoOf(ctx); const known = discover(repo).projects.find((x) => x.id === inp.game); const page = path.join(repo, 'web', 'app', inp.game, 'doc', 'page.jsx');
-    const rests = !known && (fs.existsSync(path.join(repo, 'gamo-studio', 'adapters', inp.game, 'studio.json')) || (fs.existsSync(page) && fs.readFileSync(page, 'utf8').includes(`game('/${inp.game}/')`))); const p = rests ? { id: inp.game, path: inp.game, kind: 'game' } : gameOf(repo, inp.game);
+    // what a removal that died between its folders has left is finished: an adapter of a game that is nowhere
+    const repo = repoOf(ctx); const known = discover(repo).projects.find((x) => x.id === inp.game);
+    const rests = !known && fs.existsSync(path.join(repo, 'gamo-studio', 'adapters', inp.game, 'studio.json')); const p = rests ? { id: inp.game, path: inp.game, kind: 'game' } : gameOf(repo, inp.game);
     if (inp.confirm !== inp.game) throw new StudioError('E_SCHEMA', `confirm says ${inp.confirm}, not ${inp.game}`); if (p.kind !== 'game') throw new StudioError('E_UNSUPPORTED', `${p.id} is a part of another game`);
-    const places = [p.path, `gamo-studio/adapters/${p.id}`, `web/app/${p.id}`]; for (const ref of git(repo, 'for-each-ref', '--format=%(refname)', 'refs/remotes').stdout.split('\n').filter((r) => r && !r.endsWith('/HEAD'))) if (git(repo, 'ls-tree', '-d', ref, '--', ...places).stdout.trim()) throw new StudioError('E_UNSUPPORTED', `${p.id} is in ${ref}: a game that was pushed is not Studio's to take away`, { ref });
+    const places = [p.path, `gamo-studio/adapters/${p.id}`]; for (const ref of git(repo, 'for-each-ref', '--format=%(refname)', 'refs/remotes').stdout.split('\n').filter((r) => r && !r.endsWith('/HEAD'))) if (git(repo, 'ls-tree', '-d', ref, '--', ...places).stdout.trim()) throw new StudioError('E_UNSUPPORTED', `${p.id} is in ${ref}: a game that was pushed is not Studio's to take away`, { ref });
     const was = git(repo, 'log', '--remotes', '-1', '--format=%h', '--', ...places).stdout.trim(); if (was) throw new StudioError('E_UNSUPPORTED', `${p.id} was pushed (commit ${was} of a remote branch): not Studio's to take away`, { commit: was });
-    if (fs.existsSync(path.join(repo, 'docs', p.id))) throw new StudioError('E_UNSUPPORTED', `${p.id} was deployed (docs/${p.id})`); const reg5 = registeredIn(repo, p.id); const still = ['list', 'docs', 'card', 'redirects'].filter((k) => reg5[k]); if (still.length) throw new StudioError('E_UNSUPPORTED', `${p.id} is registered on the site (${still.join(', ')}): take that back first`, { registered: reg5 });
+    if (fs.existsSync(path.join(repo, 'docs', p.id))) throw new StudioError('E_UNSUPPORTED', `${p.id} was deployed (docs/${p.id})`); const is = registeredIn(repo, p.path); if (is.facts) throw new StudioError('E_UNSUPPORTED', `${p.id} is registered (${p.path}/${INFO_FILES.facts}): take that back first`, { registered: is });
     const what = places.filter((f) => fs.existsSync(path.join(repo, f))); const to = path.join(ctx.home ?? studioHome(), 'removed-games', `${p.id}-${new Date().toISOString().replace(/[-:.]/g, '')}`);
     // all copies first: what dies in between leaves a game, or a rest that is asked to be removed again
     if (!ctx.dryRun) { for (const f of what) { const t = path.join(to, f); fs.mkdirSync(path.dirname(t), { recursive: true }); fs.cpSync(path.join(repo, f), t, { recursive: true, errorOnExist: true, verbatimSymlinks: true }); } for (const f of what) fs.rmSync(path.join(repo, f), { recursive: true }); }

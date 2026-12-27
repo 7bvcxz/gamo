@@ -1,5 +1,7 @@
 # gamo web
 
+> 2026-12-27: 글과 게임 정보는 저장소의 마크다운과 `game.toml`로, 보여 주는 일은 HeyDive로 옮겼다. 걷어낼 폴더라 고치거나 빌드하지 않는다. 아래는 그때까지의 설명이다.
+
 The repository's site: landing, docs, object gallery, graphic proposals. Next.js
 App Router, static export, no server code — there is not one `fetch` or `/api`
 call in it.

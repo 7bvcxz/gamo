@@ -11,10 +11,10 @@ extends SceneTree
 ##
 ##   godot --headless --path motorio --script res://tools/dump_balance.gd
 ##
-## Output: web/lib/generated/balance.json, committed alongside the change that
+## Output: motorio/design/balance.json, committed alongside the change that
 ## moved the number.
 
-const OUT := "res://../web/lib/generated/balance.json"
+const OUT := "res://design/balance.json"
 
 func _initialize() -> void:
 	var machines: Array = []

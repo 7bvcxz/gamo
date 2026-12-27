@@ -67,7 +67,7 @@
 - 실행마다 새로 시작한다. 다시 시작이나 뒤로를 누르면 그 실행의 실험·기록을 버리고 새로 만든다.
   기록 요약만 이번 방문 동안 메모리에 남는다.
 - 배포는 `docs/momonium-experiments/`만 쓴다. 엔진은 `docs/engine/`의 공유 엔진을 그대로 가리킨다(같은 Godot이면 같은 파일).
-  사이트 빌드(`web/scripts/to-docs.mjs`)는 게임 안에 중첩된 프로젝트를 `docs/<게임>-<폴더>/`로 보고 지우지 않는다(`kept-dirs.mjs`).
+  `tools/pages/check.mjs`는 게임 안에 중첩된 프로젝트를 `docs/<게임>-<폴더>/`로 보고 함께 확인한다.
 
 ```
 experiments/

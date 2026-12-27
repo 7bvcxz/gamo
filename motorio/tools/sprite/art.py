@@ -1,10 +1,10 @@
 """What the source artwork is, and where each piece ended up.
 
 One table, imported by everything that needs it: the portrait builder that cuts
-game assets out of these files, and the publisher that puts them on the graphics
-page. Written down once because the alternative is writing "cat_pink is the SR"
+game assets out of these files, and the publisher that puts them on the picture
+sheet. Written down once because the alternative is writing "cat_pink is the SR"
 in two places and having them disagree the first time a grade is reassigned --
-and the page would be the one that lied, because nothing tests a caption.
+and the sheet would be the one that lied, because nothing tests a caption.
 """
 
 ## Which reference art each cat grade is cut from. SSR is absent on purpose: the

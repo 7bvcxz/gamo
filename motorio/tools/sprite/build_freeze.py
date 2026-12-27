@@ -53,6 +53,7 @@ from pathlib import Path
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import sheet as picture_sheet  # noqa: E402
 from sprite_tool import despeckle  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
@@ -62,8 +63,8 @@ REPO = HERE.parent.parent.parent
 ## publisher deletes everything in its directory that its own manifest does not
 ## name, so anything else written there disappears on its next run -- which is
 ## the shape of a bug this repository has already had twice.
-PUBLISH_DIR = REPO / "web" / "public" / "freeze"
-MANIFEST = REPO / "web" / "lib" / "generated" / "freeze.json"
+PUBLISH_DIR = picture_sheet.GRAPHIC / "freeze"
+MANIFEST = picture_sheet.GRAPHIC / "freeze.json"
 
 ## The character cell every sheet in this game uses.
 CELL = 128
@@ -158,19 +159,19 @@ def measure(art: Image.Image) -> tuple[float, int]:
 
 
 def _publish_one(image: Image.Image, name: str) -> str:
-    """One cell, under a content-hashed name. Returns the path the page uses."""
+    """One cell, under a content-hashed name. Returns the path the sheet uses."""
     payload = io.BytesIO()
     image.save(payload, format="PNG", optimize=True)
     data = payload.getvalue()
     digest = hashlib.sha256(data).hexdigest()[:12]
     filename = f"{name}-{digest}.png"
-    PUBLISH_DIR.mkdir(parents=True, exist_ok=True)
+    PUBLISH_DIR.mkdir(exist_ok=True)
     (PUBLISH_DIR / filename).write_bytes(data)
-    return f"/freeze/{filename}"
+    return f"freeze/{filename}"
 
 
 def publish() -> int:
-    """The four stages onto the graphics page, beside the cat they turn into.
+    """The four stages onto the picture sheet, beside the cat they turn into.
 
     Read off the shipped sheet rather than off the frames, so this runs without
     the clip and can only ever show what the game actually loads. The live cat
@@ -178,9 +179,7 @@ def publish() -> int:
     here is whether the animal is in the same place before and after the ice
     goes, and that judgement is impossible if the two are on different pages.
     """
-    if not MANIFEST.parent.is_dir():
-        print(f"{MANIFEST.parent}가 없습니다. 사이트가 매니페스트를 읽는 곳이므로 "
-              f"디렉터리를 만들 것이 아니라 경로가 낡은 것입니다.", file=sys.stderr)
+    if not picture_sheet.ready():
         return 1
     sheet_path = GAME_ART / "cat_freeze_4.png"
     if not sheet_path.exists():
@@ -218,6 +217,7 @@ def publish() -> int:
             print("정리: %s" % stale.name)
     print("발행: %d단계 + 살아있는 고양이 -> %s"
           % (stages, MANIFEST.relative_to(REPO)))
+    picture_sheet.rebuild()
     return 0
 
 

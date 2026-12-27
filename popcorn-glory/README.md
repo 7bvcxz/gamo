@@ -88,7 +88,7 @@ tools/    test.sh check.sh deploy.sh e2e.sh capture.gd(--steps p,w1600,r) selfte
 | 가게의 저장(Step 12) | Web: localStorage `popcorn-glory.stand.v1` · 그 밖: `user://popcorn_glory_stand.v1.json` | 저장하는 곳은 `app/save_store.gd` 하나(`test_isolation`이 지킨다). 동기식이라 숨은 탭이 죽기 전에 써진다. 문서 `schema` 1, 게임·실험 이름을 확인하고, 깨졌거나 범위를 벗어난 값이면 새 가게로 시작한다. 실험 A·B·C와 `?trial=1`은 저장하지 않는다 |
 | localStorage | `popcorn-glory.*` 키만 | 가게의 저장과 비교 점수표(`popcorn-glory.scorecard.v1`). 다른 키를 읽거나 지우지 않는다 |
 | 배포 경로 | `docs/popcorn-glory/` → `https://7bvcxz.github.io/gamo/popcorn-glory/` | `deploy-web.sh`의 규칙 그대로. 해시 PCK·공유 엔진 `docs/engine/` |
-| 사이트 | `web/app/popcorn-glory/doc/`, Vercel 리다이렉트 `/popcorn-glory` | 새 게임 등록 네 곳 + 문서 페이지(AGENTS.md) |
+| 소개 | `game.toml`, `ABOUT.md` | HeyDive의 게임 화면이 읽는다(AGENTS.md) |
 | 테스트 브리지 | `window.popcorn` (테스트 표지가 있을 때만) | E2E가 상태를 묻는 유일한 길 |
 
 ## 폴더와 export

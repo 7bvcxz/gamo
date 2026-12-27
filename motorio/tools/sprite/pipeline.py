@@ -12,7 +12,7 @@ of another. The stages are unchanged -- this only removes the chance to run them
 in the wrong order or with mismatched arguments.
 
 It stops at the first stage that fails and says which one. A candidate that never
-reaches the proposals page is the pipeline working; the whole point is to reject
+reaches the picture sheet is the pipeline working; the whole point is to reject
 sequences before a person is asked to judge them.
 """
 

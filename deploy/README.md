@@ -1,5 +1,7 @@
 # Serving gamo from this machine
 
+> 2026-12-27: 새 배포에 쓰지 않는다. 게임은 GitHub Pages에서 열린다. 걷어낼 폴더다. 아래는 그때까지의 설명이다.
+
 GitHub Pages still works and nothing here replaces it. This exists because Pages
 decides two things we cannot: when a push becomes visible, and how long a file
 stays cached. On 2026-08-06 a push took over four hours to appear while the file

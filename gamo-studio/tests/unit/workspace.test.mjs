@@ -19,9 +19,9 @@ function tree(spec) {
     fs.mkdirSync(path.join(root, rel), { recursive: true });
     fs.writeFileSync(path.join(root, rel, 'project.godot'), `[application]\nconfig/name="${name}"\n`);
   }
-  // a copy of the repository's real keep-list rule, so invariant I2 can run on the synthetic tree
-  fs.mkdirSync(path.join(root, 'web', 'scripts'), { recursive: true });
-  fs.copyFileSync(path.resolve(import.meta.dirname, '../../../web/scripts/kept-dirs.mjs'), path.join(root, 'web', 'scripts', 'kept-dirs.mjs'));
+  // a copy of the repository's real rule of the published folders, so invariant I2 can run on the synthetic tree
+  fs.mkdirSync(path.join(root, 'tools', 'pages'), { recursive: true });
+  fs.copyFileSync(path.resolve(import.meta.dirname, '../../../tools/pages/kept-dirs.mjs'), path.join(root, 'tools', 'pages', 'kept-dirs.mjs'));
   fs.copyFileSync(path.resolve(import.meta.dirname, '../../../deploy-web.sh'), path.join(root, 'deploy-web.sh'));   // for I3b
   return root;
 }
@@ -47,12 +47,12 @@ test('inventory is deterministic and invariants pass on a well-formed tree', asy
 test('NEGATIVE: a gamo-studio/project.godot is caught by the invariants (Studio would become a game)', async () => {
   const root = tree({ alpha: 'Alpha', 'gamo-studio': 'GAMO Studio Oops' });
   const bad = (await checkInvariants(root, discover(root))).filter((c) => !c.ok).map((c) => c.id.split(' ')[0]);
-  for (const id of ['I1', 'I2', 'I3', 'I4']) assert.ok(bad.includes(id), `${id} in ${bad.join(',')}`);   // deploy and the site build would both take it for a game
+  for (const id of ['I1', 'I2', 'I3', 'I4']) assert.ok(bad.includes(id), `${id} in ${bad.join(',')}`);   // the deploy and the list of published folders would both take it for a game
 });
 
-test('NEGATIVE (F-H3): I2 fails when the site build keep-list drifts from discovery', async () => {
+test('NEGATIVE (F-H3): I2 fails when the list of published folders drifts from discovery', async () => {
   const root = tree({ alpha: 'Alpha', 'alpha/lab': 'Alpha Lab' });
-  const kd = path.join(root, 'web', 'scripts', 'kept-dirs.mjs');
+  const kd = path.join(root, 'tools', 'pages', 'kept-dirs.mjs');
   fs.writeFileSync(kd, fs.readFileSync(kd, 'utf8').replace('return new Set([...games, ...nested, \'engine\']);', 'return new Set([...games, \'engine\']);'));
   const bad = (await checkInvariants(root, discover(root))).filter((c) => !c.ok).map((c) => c.id);
   assert.deepEqual(bad.filter((id) => /^I[23]/.test(id)).map((id) => id.split(' ')[0]), ['I2']);

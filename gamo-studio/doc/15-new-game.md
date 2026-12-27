@@ -20,7 +20,7 @@ node bin/gstudio game.init --id paper-boat --name "Paper Boat" --blurb "물을 �
      --expected-revision <sha256> --allow authoring --dry-run      # 무엇을 쓸지 먼저 본다. --dry-run을 떼면 쓴다
 ```
 
-- 게임은 `paper-boat/`에, 어댑터는 `gamo-studio/adapters/paper-boat/`에 생긴다. 다른 곳에는 아무것도 쓰지 않는다. 커밋·배포·사이트 등록도 하지 않는다.
+- 게임은 `paper-boat/`에, 어댑터는 `gamo-studio/adapters/paper-boat/`에 생긴다. 다른 곳에는 아무것도 쓰지 않는다. 커밋·배포·등록도 하지 않는다.
 - 이미 있는 폴더, 지운 게임의 배포(`docs/<id>`), 같은 이름의 게임이 있으면 거절한다. 이름이 같은 두 게임은 플레이어의 저장 폴더를 함께 쓰게 되기 때문이다.
 
 커밋한 다음 살아 있는 세션으로 한 번 확인한다. **세션은 커밋된 것으로 시작한다** — 커밋하지 않은 변경은 세션에 없다(보려면 `session.start --include-dirty`).
@@ -124,16 +124,18 @@ node bin/gstudio build.verify --project paper-boat --build <build>           # S
 - **push.** 저장소가 공개라 폴더를 push하면 그것으로 공개다. 승인되지 않은 실험은 push하지 않는다.
 - **`./deploy-web.sh`를 이름 없이 부르는 것.** 저장소의 모든 게임을 내보내므로 승인되지 않은 게임도 함께 나간다. 배포는 늘 이름을 붙여 한다: `./deploy-web.sh <게임>`.
 
-## 5. 사이트에 올리기: 소유자가 승인한 게임만
+## 5. 등록하기: 소유자가 승인한 게임만
 
-Studio는 게임을 승인하지 않고, 승인이 정말 있는지 확인하지도 못한다. 소유자의 승인이 적힌 곳의 주소나 번호(`https://…`, `#230`, `Decision #33`)를 `--approved`에 적어야 등록 명령이 돌고, 그 값은 게임의 문서 페이지에 남는다.
+Studio는 게임을 승인하지 않고, 승인이 정말 있는지 확인하지도 못한다. 소유자의 승인이 적힌 곳의 주소나 번호(`https://…`, `#230`, `Decision #33`)를 `--approved`에 적어야 등록 명령이 돌고, 그 값은 게임의 `ABOUT.md`에 남는다.
 
 ```bash
 node bin/gstudio game.register --game paper-boat --name "Paper Boat" --blurb "…" --question "…" --approved "Decision #33" \
-     --expected-revision <64개의 0> --allow authoring --dry-run            # 다섯 곳에 무엇이 들어가나, 그리고 revision
+     --expected-revision <64개의 0> --allow authoring --dry-run            # 두 파일에 무엇이 들어가나, 그리고 revision
 ```
 
-다섯 곳(게임 목록, 문서 목록, 소개 카드, 리다이렉트, 문서 페이지)을 한 번에 고친다. 하나라도 쓸 수 없으면 아무것도 바꾸지 않는다. revision은 쓸 글까지 포함하므로, 미리 본 것과 다른 글로는 쓸 수 없다. 배포(`./deploy-web.sh`)와 HeyDive 등록은 루트 `AGENTS.md`의 절차대로 사람이, 또는 그 권한을 받은 세션이 한다.
+게임 폴더에 두 파일을 한 번에 만든다. `game.toml`은 이름과 한 문장 소개이고, `ABOUT.md`는 무엇을 확인하려는 게임인지 적는 글이다. 둘 중 하나라도 쓸 수 없으면 아무것도 만들지 않는다. revision은 쓸 글까지 포함하므로, 미리 본 것과 다른 글로는 쓸 수 없다. 두 파일은 게임이 읽는 것이 아니라서 등록해도 `adapter.conform`을 다시 하지 않는다.
+
+`main`에 push하면 HeyDive가 10분 안에 읽어 이름과 소개를 바꾼다. 이 파일이 없는 게임도 HeyDive에는 폴더 이름으로, 보류 상태로 보인다. 배포는 루트 `AGENTS.md`의 절차대로 사람이, 또는 그 권한을 받은 세션이 한다: `./deploy-web.sh <게임>`, 그다음 `node tools/pages/check.mjs <게임>`.
 
 ## 6. 버리기
 
@@ -141,7 +143,7 @@ node bin/gstudio game.register --game paper-boat --name "Paper Boat" --blurb "�
 node bin/gstudio game.remove --game paper-boat --confirm paper-boat --allow destructive --dry-run
 ```
 
-지우지 않고 Studio 홈의 `removed-games/`로 옮긴다. 배포했거나(`docs/<id>`), 사이트에 등록했거나, 폴더 중 하나라도 이 체크아웃이 아는 원격 브랜치의 역사에 있었던 게임은 거절한다. 주소로 직접 push해서 이 체크아웃에 흔적이 없는 것은 알 수 없다.
+지우지 않고 Studio 홈의 `removed-games/`로 옮긴다. 배포했거나(`docs/<id>`), 등록했거나(`game.toml`), 폴더 중 하나라도 이 체크아웃이 아는 원격 브랜치의 역사에 있었던 게임은 거절한다. 주소로 직접 push해서 이 체크아웃에 흔적이 없는 것은 알 수 없다.
 
 ## 7. 템플릿과 SDK가 바뀌면
 

@@ -2,7 +2,7 @@
   "_why": [
     "The single source of truth for what a sprite in this game is. Everything in",
     "the pipeline reads this file: the generator prompts, the normaliser, the",
-    "validator, the proposals page and the Godot importer. Hand-copied numbers",
+    "validator, the picture sheet and the Godot importer. Hand-copied numbers",
     "rot -- the belt speed changed by a factor of ten while three doc pages went",
     "on quoting the old value -- and a sprite spec that has drifted produces art",
     "that is subtly wrong in a way nobody can point at.",
@@ -272,7 +272,7 @@
       "individually fine but do not belong to the same walk cycle, so the",
       "character's mass jumps around between them. The area limit was 0.25 and",
       "let a 21% jump through -- a frame the eye caught at a glance on the",
-      "proposals page. With one shared scale across a sequence the real spread",
+      "picture sheet. With one shared scale across a sequence the real spread",
       "is a few percent, so 0.12 is loose enough for a pose and tight enough to",
       "catch a character resizing. Numbers are per adjacent",
       "frame pair, not against the first frame -- a cycle is allowed to travel,",

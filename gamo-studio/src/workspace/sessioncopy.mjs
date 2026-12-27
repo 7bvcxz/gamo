@@ -2,7 +2,7 @@
 // A session runs a copy materialised from a NAMED COMMIT with `git archive` — never a live worktree.
 // Uncommitted changes are included only on request, as an explicit patch plus listed untracked
 // files, both part of the identity. Files the game's Web export excludes are removed (they are not
-// in a shipped build either). Skipped entries (symlinks) are listed, never silently dropped. The
+// in a shipped build either), and so are game.toml and ABOUT.md, which are about the game and not of it. Skipped entries (symlinks) are listed, never silently dropped. The
 // source manifest is written NEXT TO the copy, outside its res://.
 // `git archive` is not a clone (Step 26 re-review N7): it applies `export-ignore` and `export-subst`
 // attributes, has no submodule content and (here) no links. Each such difference from a clean clone
@@ -16,6 +16,8 @@ import { canonicalJSON } from '../core/canonical.mjs';
 
 const git = (repo, args, opts = {}) => execFileSync('git', ['-C', repo, ...args], { maxBuffer: 1 << 30, ...opts });
 const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
+/** What HeyDive shows a game with (gameinfo.mjs), beside its project.godot. */
+const ABOUT_THE_GAME = ['game.toml', 'ABOUT.md'];
 const statKey = (p) => { try { const st = fs.statSync(p); return `${st.size}:${st.mtimeMs}:${st.ino}`; } catch { return 'absent'; } };
 
 /**
@@ -134,7 +136,9 @@ function copyInto({ repo, gamePath, rev, dest, stage, includeDirty, importCache,
   // the page a preset names is no part of the pack, and the export reads it from the project all the same: without it a game with a
   // page of its own has no Web build (Step 30: Momonium's web/shell.html, under a filter that leaves web/* out)
   const page = pageOf(dest, p.name);
-  const removed = keepExcluded ? [] : files.filter((r) => excluded(r) && r !== page);
+  // game.toml and ABOUT.md say what a game is to a person; no game reads them, and a game that got them is still the game that was verified
+  const about = (r) => ABOUT_THE_GAME.includes(path.basename(r)) && fs.existsSync(path.join(dest, path.dirname(r), 'project.godot'));   // a side project's own too
+  const removed = keepExcluded ? [] : files.filter((r) => (excluded(r) && r !== page) || about(r));
   for (const r of removed) fs.rmSync(path.join(dest, r));
   for (const l of links) fs.rmSync(path.join(dest, l));          // listed below, never followed
   // a data variant (Step 22, balance simulation): JSON-pointer changes to the copy's data files, applied before the tree

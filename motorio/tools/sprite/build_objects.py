@@ -1,4 +1,4 @@
-"""Object art: cutouts in, square candidates out, published for the proposals page.
+"""Object art: cutouts in, square candidates out, published on the picture sheet.
 
 The subjects here are buildings and machines rather than characters -- the base,
 the food bin, the shelter, an ore seam, a miner -- so they do not go through the
@@ -21,8 +21,8 @@ premultiplied for the resize and unpremultiplied after.
 
     python3 motorio/tools/sprite/build_objects.py
 
-Writes web/public/object-candidates/ and web/lib/generated/objects.json, which
-is what /motorio/graphic/proposals reads.
+Writes graphic/objects/ and graphic/objects.json, then rebuilds the picture
+sheet (graphic/sheet.json) that HeyDive reads.
 """
 from __future__ import annotations
 
@@ -36,18 +36,17 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
+import sheet as picture_sheet
+
 REPO = Path(__file__).resolve().parents[3]
 INBOX = Path.home() / "Workspace" / "Download"
 # Beside refs/ and tiles/, which hold the other two kinds of source art. Inside
 # tools/, so the originals stay in the repository without riding along in a Web
 # export.
 OBJECTS = REPO / "motorio" / "tools" / "sprite" / "objects"
-# Published beside the sprite candidates, because that is where the page that
-# shows them reads from. The first version of this wrote a graphic/proposals/
-# directory at the repository root, which nothing serves -- the name refers to
-# the page at /motorio/graphic/proposals, not to a folder.
-PUBLISH_DIR = REPO / "web" / "public" / "object-candidates"
-MANIFEST = REPO / "web" / "lib" / "generated" / "objects.json"
+# Beside the sprite candidates, where the sheet that shows them is built from.
+PUBLISH_DIR = picture_sheet.GRAPHIC / "objects"
+MANIFEST = picture_sheet.GRAPHIC / "objects.json"
 
 ## The candidates that were chosen, and the size the game draws each at.
 ##
@@ -271,7 +270,7 @@ def publish(image: Image.Image, name: str) -> str:
         if old.name != filename:
             old.unlink()
     (PUBLISH_DIR / filename).write_bytes(payload)
-    return "/object-candidates/" + filename
+    return "objects/" + filename
 
 
 def shipped(role: str) -> Image.Image:
@@ -357,11 +356,9 @@ def _quarters(art: Image.Image, turns: int) -> Image.Image:
 
 def main() -> int:
     OBJECTS.mkdir(parents=True, exist_ok=True)
-    PUBLISH_DIR.mkdir(parents=True, exist_ok=True)
-    if not MANIFEST.parent.is_dir():
-        print(f"{MANIFEST.parent}가 없습니다. 사이트가 매니페스트를 읽는 곳이므로 "
-              f"디렉터리를 만들 것이 아니라 경로가 낡은 것입니다.", file=sys.stderr)
+    if not picture_sheet.ready():
         return 1
+    PUBLISH_DIR.mkdir(exist_ok=True)
 
     incoming = sorted(path for path in INBOX.glob("*.png") if INCOMING.match(path.stem))
     for source in incoming:
@@ -456,6 +453,7 @@ def main() -> int:
             stale.unlink()
             print("정리: %s" % stale.name)
     print("매니페스트: %s" % MANIFEST.relative_to(REPO))
+    picture_sheet.rebuild()
     return 0
 
 

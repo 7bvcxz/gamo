@@ -1,6 +1,6 @@
 // Discovery invariants (AUDIT F12, infrastructure appendix B11 I1-I4, I19). Each returns
-// {id, ok, detail}. The repository's own discovery is consulted, not re-modelled: the site build's
-// keepDirs is imported, and deploy-web.sh's loop is executed by bash with ROOT pointing at the
+// {id, ok, detail}. The repository's own discovery is consulted, not re-modelled: keptDirs of
+// tools/pages/ is imported, and deploy-web.sh's loop is executed by bash with ROOT pointing at the
 // checkout (so a symlinked folder, which the bash glob follows, cannot hide — review F-L5).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,13 +31,13 @@ export async function checkInvariants(repoRoot, inv) {
   const deployText = fs.existsSync(deployFile) ? fs.readFileSync(deployFile, 'utf8') : '';
   add('I3b deploy-web.sh still discovers games with the loop Studio runs', DEPLOY_LOOP.every((l) => deployText.includes(l)), { file: deployFile, required: DEPLOY_LOOP });
 
-  const keptFile = path.join(repoRoot, 'web', 'scripts', 'kept-dirs.mjs');
+  const keptFile = path.join(repoRoot, 'tools', 'pages', 'kept-dirs.mjs');
   if (fs.existsSync(keptFile)) {
     const { keptDirs } = await import(pathToFileURL(keptFile).href + `?t=${fs.statSync(keptFile).mtimeMs}`);
     const kept = [...keptDirs(repoRoot)].sort();
     const expected = [...games, ...nested, 'engine'].sort();
-    add('I2 site build keep-list equals games + nested + engine', JSON.stringify(kept) === JSON.stringify(expected), { kept, expected });
-  } else add('I2 site build keep-list equals games + nested + engine', false, { missing: keptFile });
+    add('I2 published folders (tools/pages) equal games + nested + engine', JSON.stringify(kept) === JSON.stringify(expected), { kept, expected });
+  } else add('I2 published folders (tools/pages) equal games + nested + engine', false, { missing: keptFile });
 
   const unexpected = inv.projects.filter((p) => p.kind === 'unexpected').map((p) => p.path);
   add('I4 no project.godot at an unexpected depth', unexpected.length === 0, { unexpected });
