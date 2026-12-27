@@ -1514,26 +1514,20 @@
    "clauses": [
     {
      "asks": "two groups in the site's documents, in its style; the menu and the games as they were",
-     "runs": [
-      "doc-groups-browser.cjs"
-     ],
      "docs": [
-      "architecture/REVIEW_STEP11s.md"
+      "architecture/REVIEW_STEP11s.md (the site and its checks were retired on 2026-12-28; HeyDive shows these documents and tests the list)"
      ]
     },
     {
      "asks": "a Markdown file added, changed or taken away changes the menu without code; order, double ids, Korean, links",
      "docs": [
-      "../web/scripts/test/doc-groups.test.mjs"
+      "architecture/REVIEW_STEP11s.md (the site and its checks were retired on 2026-12-28; HeyDive shows these documents and tests the list)"
      ]
     },
     {
      "asks": "both builds in a browser: clicks, reloads, back, a phone; nothing private in them; the public address",
-     "runs": [
-      "doc-groups-browser.cjs"
-     ],
      "docs": [
-      "architecture/REVIEW_STEP11s.md",
+      "architecture/REVIEW_STEP11s.md (the site and its checks were retired on 2026-12-28; HeyDive shows these documents and tests the list)",
       "Progress.md"
      ]
     },

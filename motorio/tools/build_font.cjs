@@ -144,8 +144,8 @@ async function main() {
   }
 }
 
-// Also a library: web/scripts/mermaid-render.mjs lifts a face out of the same
-// collection to draw Korean diagram labels, and one TTC reader is enough.
+// Also a library: one TTC reader is enough for anything else that needs a face
+// out of the same collection.
 module.exports = { faceCount, extractFace };
 
 if (require.main === module) {

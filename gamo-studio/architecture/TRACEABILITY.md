@@ -312,9 +312,9 @@ The owner's requirements, the contract of every step (#196) and every clause of 
 
 | Asked | Tests | Runs and documents | Open |
 |---|---|---|---|
-| two groups in the site's documents, in its style; the menu and the games as they were | — | `doc-groups-browser.cjs`, `architecture/REVIEW_STEP11s.md` |  |
-| a Markdown file added, changed or taken away changes the menu without code; order, double ids, Korean, links | — | `../web/scripts/test/doc-groups.test.mjs` |  |
-| both builds in a browser: clicks, reloads, back, a phone; nothing private in them; the public address | — | `doc-groups-browser.cjs`, `architecture/REVIEW_STEP11s.md`, `Progress.md` |  |
+| two groups in the site's documents, in its style; the menu and the games as they were | — | `architecture/REVIEW_STEP11s.md (the site and its checks were retired on 2026-12-28; HeyDive shows these documents and tests the list)` |  |
+| a Markdown file added, changed or taken away changes the menu without code; order, double ids, Korean, links | — | `architecture/REVIEW_STEP11s.md (the site and its checks were retired on 2026-12-28; HeyDive shows these documents and tests the list)` |  |
+| both builds in a browser: clicks, reloads, back, a phone; nothing private in them; the public address | — | `architecture/REVIEW_STEP11s.md (the site and its checks were retired on 2026-12-28; HeyDive shows these documents and tests the list)`, `Progress.md` |  |
 | a real defect with its source and its check; the command reference is the registry's | T-ANIM-OBSERVE-MIRROR, T-CLI-DOCS | `../qa-docs/02-lessons.md` |  |
 | no server, no writing from the public side, no game changed | — | `architecture/REVIEW_STEP11s.md` |  |
 

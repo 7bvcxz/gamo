@@ -12,7 +12,7 @@
 | 렌더 캡처 | `xvfb-run -a -s "-screen 0 800x900x24" godot --path <p> --audio-driver Dummy --script <cap.gd> -- out.png` (SubViewport → `save_png`) | 360×640 PNG 저장, 가운데 픽셀이 그린 색 그대로 (0.96, 0.77, 0.26) |
 | 헤드리스 캡처 | 같은 스크립트를 `--headless`로 | **60초 뒤 강제 종료** — 더미 렌더러는 텍스처를 주지 않는다(AGENTS.md 2026-07-22 교훈 재확인). 헤드리스는 로직 테스트에만 |
 | 공유 배포 | `deploy-web.sh` 읽음 | 루트의 `project.godot` 폴더를 Web export → 엔진은 `docs/engine/` 하나, PCK·HTML에 내용 해시, 고정 `index.html` + `runner-v2.html` + `version.json` |
-| 사이트 | `web/package.json` 읽음 | Next 16.2.11, `npm run build:pages`가 `docs/`에 넣는다. 게임 등록 네 곳: `web/app/page.jsx`, `web/app/doc/page.jsx`, `web/components/content/WhatIsGamo.jsx`, `web/vercel.json` + `web/app/<게임>/doc/page.jsx` |
+| 게임 목록과 문서 | `game.toml` · `ABOUT.md` 읽음 | 저장소에 사이트가 없다. HeyDive가 `main`의 이 파일들과 마크다운을 10분마다 읽는다 |
 
 ## 브라우저·증거
 
@@ -79,7 +79,6 @@
 | 실기기 | Galaxy S23 (`coordination/resources/s23.md`) | 설치됨, 시험 안 함 | AVAILABLE이지만 이 게임은 Web 우선이라 쓰지 않음. 쓸 때는 조정 파일로 점유 |
 | 모바일 UI 자동화 | adb 1.0.41 · Maestro(+MCP) | 설치됨, 시험 안 함 | 에뮬레이터·실기기를 안 쓰므로 |
 | 빌드 서빙 | `python3 -m http.server` (루트 `docs/`) | 시험함 | e2e의 webServer |
-| 빌드 서빙(자체 호스팅) | `deploy/` nginx 컨테이너 | 설치됨, 시험 안 함 | 이 게임은 Pages로 충분 |
 | 공개 | GitHub Pages | 시험함 | Step 03·04 공개 URL에서 E2E |
 
 ## 게임 하나를 더하는 지도 — 무엇이 누구 것인가
@@ -89,13 +88,11 @@
 | `popcorn-glory/**` | 이 게임 | 예 — 소스·문서·도구·증거 |
 | `docs/popcorn-glory/**` | 이 게임의 **생성물** | `tools/deploy.sh`만 쓴다. 손으로 고치지 않는다 |
 | `docs/engine/*` | 모든 게임이 공유 | 같은 Godot이면 같은 파일 — 새로 생기면 deploy가 멈추지 않지만 diff로 보인다 |
-| `web/app/page.jsx`, `web/app/doc/page.jsx`, `web/components/content/WhatIsGamo.jsx`, `web/vercel.json` | 사이트(공유) | 한 줄씩 등록만 |
-| `web/app/popcorn-glory/doc/page.jsx`, `web/components/content/PopcornDoc.jsx` | 이 게임 | 예 |
-| `docs/` 의 사이트 파일(`_next`, `index.html`, `<게임>/doc/` …) | 사이트 **생성물** | `cd web && npm run build:pages`만 쓴다 |
-| `deploy-web.sh`, `web-index-loader.html`, `web/scripts/*` | 공유 도구 | **아니오** (자체 deploy를 쓰는 이유는 README) |
+| `docs/` 의 사이트 파일(`_next`, `index.html`, `<게임>/doc/` …) | 옛 사이트의 마지막 **생성물** | 고치지 않는다. 다시 만드는 도구는 2026-12-28에 걷어냈다 |
+| `deploy-web.sh`, `web-index-loader.html`, `tools/pages/*` | 공유 도구 | **아니오** (자체 deploy를 쓰는 이유는 README) |
 | 다른 게임 폴더·`docs/<다른 게임>` | 그 게임 | 아니오 — deploy가 `docs/popcorn-glory/`·`docs/engine/` 밖의 변화를 보면 실패한다 |
 
-회귀 확인: `git status --short docs` 에 `docs/popcorn-glory/`·사이트 파일 말고 다른 게임 폴더의 **게임 파일**이 보이면 멈춘다.
+회귀 확인: `git status --short docs` 에 `docs/popcorn-glory/` 말고 다른 게임 폴더의 **게임 파일**이 보이면 멈춘다.
 
 ## AI가 실제 화면으로 이 게임을 할 수 있는가
 

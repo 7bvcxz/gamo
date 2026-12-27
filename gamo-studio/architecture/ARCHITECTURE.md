@@ -137,7 +137,7 @@ fails on any edge not allowed above; it is the proof of "no cycle", the diagram 
 | Command definitions, schemas | `gamo-studio/src/registry` | Single source for CLI/Editor/MCP and generated docs |
 | Capability manifests | `gamo-studio/adapters/<game>/studio.json` | Declares what the adapter supports, with levels |
 | Evidence and run artifacts | Artifact store outside the repo (`$GAMO_STUDIO_HOME/runs/<run-id>/`) | Content-addressed (SHA-256), retained by policy; small reviewed evidence may be committed |
-| Decisions | `architecture/adr/` (Studio), root `server/` Decisions API (games, unchanged) | — |
+| Decisions | `architecture/adr/` (Studio), HeyDive through its `heydive` command (games; the root `server/` API was retired on 2026-12-28) | — |
 
 ## 4. Runtime model
 

@@ -37,7 +37,7 @@
 3. `momonium/tools/test.sh`로 unit+integration 전체 실행. 새 E2E 케이스는 **그 케이스만** 단독 확인.
    **전체 E2E 스위트는 10 step마다(Step 10·20·…·60·70) 완료 시에만 한 번** (`cd momonium/tests/e2e && npx playwright test`).
 4. 리뷰 후 버전 올림: `project.godot`의 `config/version` = `0.<step>.<재배포 횟수>`.
-5. `momonium/tools/deploy.sh` → (사이트 변경 시) `cd web && npm run build:pages` → 관련 파일만 커밋 → `main` push.
+5. `momonium/tools/deploy.sh` → `node tools/pages/check.mjs momonium` → 관련 파일만 커밋 → `main` push.
 6. push 후 `momonium/tools/verify_pages.sh`(Pages 반영 대기 → 공개 URL 스모크).
 7. 이슈에 한국어 완료 코멘트(구현·변경 파일·추가 테스트·결과·E2E(해당 시)·배포 URL·문제와 해결·제한) → 검증 후 close.
 8. 이 파일 갱신 후 다음 step.

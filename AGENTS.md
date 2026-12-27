@@ -12,7 +12,7 @@
 - 작업을 시작하기 전에 이 파일과 루트의 `Progress.md`를 확인한다.
 - **`motorio`의 장기 설계는 `motorio/design/`의 여섯 문서가 단일 원본이다** (`VISION` · `CORE_LOOP` · `PROGRESSION` · `WORLD_AND_STORY` · `VERTICAL_SLICE` · `CURRENT_STATE`). 기능을 만들기 전에 `VISION.md`와 `CURRENT_STATE.md`를 먼저 읽고, 새 시스템은 `CORE_LOOP.md` 끝의 체크리스트 네 문항에 답한 뒤에 만든다. 설계가 바뀌면 코드보다 문서를 먼저 고친다.
 - **저장소의 마크다운은 HeyDive에서 읽는다**(소유자만). `main`에 올라온 `.md`를 10분마다 읽어 가므로 따로 올리거나 빌드할 것이 없고, 파일을 추가하면 목록에 저절로 나타난다. 다른 곳에 옮겨 적지 않는다 — 옮겨 적은 사본은 반드시 낡는다. 소유자가 HeyDive에서 글을 고치면 그 글이 저장소의 것보다 먼저 보이므로, 설계 문서를 고치기 전에 `heydive docs --state edited`로 확인하고 `heydive doc gamo/<경로> > <경로>.md`로 가져온다.
-- **의사결정은 HeyDive에 남긴다.** 무엇이 정해졌고 무엇이 열려 있는지, 거기까지 오간 의견이 모두 거기에 모인다. 이 저장소에서 `heydive` 명령으로 읽고 적는다: `heydive decisions --all --game motorio`(거르기 `--status` `--category` `--find`), `heydive decision gamo-18`, `heydive propose "정할 것" --proposal "권하는 방법" --why "배경" --game motorio --category ux`. AI는 권하고 의견을 달 뿐이고 **정하는 것은 소유자**다. 옛 번호 18은 `gamo-18`이다. 종료 코드 4면 아직 이어져 있지 않은 것이다: `heydive connect`가 내는 링크를 소유자에게 전한다. 허락할 때 "Gamo의 결정과 문서도 열어 주기"를 켜야 이 저장소의 결정이 보인다. `server/`의 옛 API에는 새로 적지 않는다.
+- **의사결정은 HeyDive에 남긴다.** 무엇이 정해졌고 무엇이 열려 있는지, 거기까지 오간 의견이 모두 거기에 모인다. 이 저장소에서 `heydive` 명령으로 읽고 적는다: `heydive decisions --all --game motorio`(거르기 `--status` `--category` `--find`), `heydive decision gamo-18`, `heydive propose "정할 것" --proposal "권하는 방법" --why "배경" --game motorio --category ux`. AI는 권하고 의견을 달 뿐이고 **정하는 것은 소유자**다. 옛 번호 18은 `gamo-18`이다. 종료 코드 4면 아직 이어져 있지 않은 것이다: `heydive connect`가 내는 링크를 소유자에게 전한다. 허락할 때 "Gamo의 결정과 문서도 열어 주기"를 켜야 이 저장소의 결정이 보인다.
 - 사용자와 결정이 오간 대화는 그때그때 해당 결정에 `heydive comment gamo-18 "…"`로 남긴다. 저장소에 결정의 사본(스냅샷)을 만들지 않는다.
 - 설계 문서를 `docs/`에 두지 않는다. `docs/`는 GitHub Pages가 누구에게나 보여 주는 게임 빌드 자리다.
 - 설계 문서의 각 항목은 `[확정]`·`[초안]`·`[질문]` 상태를 갖는다. `[질문]`으로 표시된 항목은 사용자 결정 없이 임의로 구현하지 않는다.
@@ -51,7 +51,9 @@
 - `./deploy-web.sh <게임명>`은 게임을 `docs/<게임명>/`에 Web export한다. 자기 `tools/deploy.sh`가 있는 게임은 그것을 쓴다. 이름 없이 부르면 모든 게임을 내보내므로 늘 이름을 붙인다.
 - **배포한 뒤, 커밋하기 전에 `node tools/pages/check.mjs <게임명>`을 돌린다.** 공개된 모든 게임의 팩·엔진·페이지가 이름대로 있는지 보고, 이번에 배포한 게임 말고 다른 것이 바뀌거나 지워졌으면 실패한다. 게임을 삼킨 빌드가 두 번 조용히 커밋됐다.
 - `docs/`에 남길 것을 손으로 적은 목록으로 두지 않는다. **저장소 루트에서 `project.godot`이 있는 디렉터리**로 유도한다(`tools/pages/kept-dirs.mjs`) — `deploy-web.sh`가 게임이라고 부르는 것과 같은 기준이라 둘이 어긋날 수 없다. 손으로 적던 시절 이 목록이 `sprite-ref`·`engine`·`gunslinger`를 차례로 삼켰다.
-- `web/`(옛 사이트)와 `server/`(옛 결정 서버)는 HeyDive로 옮겼고 걷어낼 것이다. **새로 고치거나 빌드하지 않는다.** 게임의 빌드와 배포는 둘 중 어느 것도 쓰지 않는다.
+- **웹사이트와 서버를 이 저장소에 다시 만들지 않는다.** 옛 사이트(`web/`), 결정 서버(`server/`, 포트 8790), nginx 미러(`deploy/`)는 하던 일을 HeyDive로 옮기고 2026-12-28에 걷어냈다. 마지막 모습은 태그 `before-heydive-cutover`에 있다(`git archive before-heydive-cutover web server deploy | tar -x -C <빈 폴더>`). 아래 "실수와 교훈"에서 그 폴더들을 부르는 줄은 그때의 기록이다.
+- `web/vercel.json` 하나는 일부러 남겼다. 옛 Vercel 프로젝트가 push마다 없는 폴더를 빌드하다 실패하지 않게 건너뛰게 한다. 그 프로젝트를 지우면 함께 지운다.
+- `docs/`에 남은 옛 사이트의 쪽(`docs/index.html`, `docs/doc/`, `docs/<게임>/doc/`, `docs/motorio/{decisions,graphic}/`, `docs/_next/`)은 마지막으로 구운 그대로다. 다시 굽는 도구는 없고, 고치지 않는다.
 - `motorio`의 그림판은 `motorio/graphic/`에 있다. `tools/sprite/`의 `publish_art.py`·`build_objects.py`·`build_freeze.py`·`sprite_tool.py publish`가 그림과 목록을 쓰고 `sheet.json`을 다시 묶으며, HeyDive의 게임 화면이 그것을 읽는다. 이름과 설명은 `labels.json`, 코드로 그리는 사물은 `things.js`에 있다. `.gdignore`를 지우지 않는다 — 지우면 그림 31MB가 게임에 들어간다.
 - 게임 폴더 안에 중첩된 Godot 프로젝트(`momonium/experiments/`, Fun Lab)는 그 게임의 곁가지이며 `docs/<게임>-<폴더>/`(`docs/momonium-experiments/`)에 자기 `tools/deploy.sh`로 배포한다. `deploy-web.sh`는 루트의 게임만 다루고, `tools/pages/`는 그 폴더도 게임으로 본다. Godot은 다른 `project.godot`이 있는 폴더를 건너뛰므로 게임 export에는 들어가지 않는다.
 - GitHub Pages는 `main` 브랜치의 `docs/`를 서비스한다.
@@ -131,13 +133,6 @@
 - 벨트와 손은 **같은 용량 규칙**(`Sim.machine_room_for`)을 쓴다. 손으로 넣기·꺼내기는 가방과 기계 사이의 이동이며 만들거나 잃지 않는다. 꺼내기는 수입이 아니다(`collected`·수입률을 건드리지 않는다 — 만들 때 이미 셌다).
 - R은 바라보는 기계(방향 있는 것)가 있으면 **그 기계**를, 없으면 고스트를 돌린다(`Main.rotate_pressed`). 네모가 아닌 발자국은 새로 덮는 칸을 설치와 같은 질문으로 묻고, 하나라도 거부하면 아무것도 움직이지 않는다(`Sim.rotate_machine`).
 - 화면의 이름은 **채굴장**이다(2026-09-29). 코드의 `M_MINER`·`miner`는 그대로다.
-
-## 자체 호스팅
-
-- **새 배포에 쓰지 않는다. 걷어낼 것이다.** `deploy/`의 nginx 컨테이너가 이 머신에서 `docs/`의 사본을 서빙한다. 게임은 GitHub Pages로 충분하고, 문서와 결정은 HeyDive에 있다.
-- 서빙 루트는 저장소의 `docs/`가 아니라 `~/srv/gamo`다. 작업 트리를 직접 마운트하면 빌드 중간 상태가 공개되고 `.gz`가 소스에 흩어진다.
-- 공개 호스트명은 Cloudflare 대시보드에 있다(터널이 토큰 방식이라 저장소에 넣을 수 없다). 자세한 절차는 `deploy/README.md`.
-- 사이트는 `/gamo/` base를 유지한다. 두 호스트가 바이트 단위로 같은 파일을 주고, 어느 쪽이든 재빌드 없이 끌 수 있다.
 
 ## 이름
 

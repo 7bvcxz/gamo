@@ -306,6 +306,8 @@ SPRITE_NODE_PATH=<playwright node_modules> python3 tools/sprite/pipeline.py <cli
 
 ### 웹 호스팅 재편 (2026-08-07)
 
+> 2026-12-28에 끝난 구성이다. 게임은 그대로 GitHub Pages에 있고, 사이트와 미러는 걷어냈다(맨 아래 절). 아래는 그때의 기록이다.
+
 게임과 사이트가 호스트를 나눴다. 이유는 종류가 아니라 **크기와 변경 빈도**다.
 
 | 대상 | 호스트 | 이유 |
@@ -528,7 +530,7 @@ GitHub 이슈 `[incre] [Step-NN]`(#162~#166). 독립된 두 Godot 프로젝트�
 ## motorio 장기 설계
 
 2026-08-13에 게임 비전을 확정하고 `motorio/design/`에 여섯 문서로 정리했다.
-앞으로 모든 기능 개발의 기준이며 `/motorio/doc`의 Vision 절에서 읽는다.
+앞으로 모든 기능 개발의 기준이며 HeyDive의 문서에서도 읽는다.
 
 - **한 문장**: 얼어붙은 고양이 행성에 불시착한 Grim이 난로 하나에서 시작해 고양이를 구하고
   자동화 문명을 세워 행성 전체에 열을 퍼뜨린다. 그리고 마지막에는 복수조차 자동화한다.
@@ -536,19 +538,11 @@ GitHub 이슈 `[incre] [Step-NN]`(#162~#166). 독립된 두 Godot 프로젝트�
 - **답을 기다리는 질문 둘** (`CURRENT_STATE.md`): 하루 3분·정산 카드라는 점수 어택 형태를
   장기 진행형으로 바꿀 것인가(`S-1`), 그리고 가챠를 어떻게 할 것인가(`C-2`). 둘 다
   `[질문]`이므로 사용자 결정 없이 구현하지 않는다.
-- 문서는 마크다운이 원본이고 사이트가 그것을 읽는다. JSX에 옮겨 적지 않는다.
+- 문서는 마크다운이 원본이고 HeyDive가 그것을 읽는다. 다른 곳에 옮겨 적지 않는다.
 
-## gamo-server (2026-08-14)
+## gamo-server (2026-08-14 ~ 2026-12-28)
 
-`server/`에 Kotlin + Spring Boot 3.5.3 + Postgres 16을 Docker로 세웠다. 게임 결정과 그
-의견을 담는다. `docker compose -f server/docker-compose.yml up -d --build`, 포트 8790.
-자세한 것은 `server/README.md`.
-
-- 사이트는 여전히 서버 코드가 0인 정적 export다. 이 서버는 **옆에** 있고, 사이트는 이것
-  없이도 렌더된다 — localhost에서 열면 편집되고, 그 외에서는 커밋된 스냅샷을 읽는다.
-- compose 프로젝트 이름을 `gamo`로 못박았다. 기본값이 디렉터리명 `server`라 이 머신의 다른
-  프로젝트와 이름공간을 공유하고 있었다.
-- 페이지: `/motorio/decisions`.
+결정과 의견을 담던 Kotlin + Spring Boot + Postgres 서버. 하던 일은 HeyDive가 하고 서버는 걷어냈다(맨 아래 절).
 
 ## windup — 태엽 공방 (2026-11-03~)
 
@@ -600,9 +594,8 @@ GitHub 이슈 "Windup Step NN"(#94~)으로 진행하는 새 게임. 잊힌 양�
 
 ## 운영 규칙
 
-- 게임별 진행 기록은 각 게임의 문서 사이트로 옮겼다. Motorio는 `/gamo/motorio/doc/`의
-  Releases·Todo·개발 도구가 단일 원본이며(소스는 `web/components/content/Motorio*.jsx`,
-  `web/components/content/motorio/`), 이 파일에는 저장소 전체에 걸친 사항만 남긴다.
+- 게임별 진행 기록은 각 게임 폴더의 마크다운에 있다. Motorio는 `motorio/RELEASES.md`·`TODO.md`·
+  `DEBUG_TOOLS.md`가 단일 원본이며, 이 파일에는 저장소 전체에 걸친 사항만 남긴다.
 - 공동 작업 규칙의 단일 원본은 `AGENTS.md`이며, Claude Code용 `CLAUDE.md`는 `@AGENTS.md` import만 두고 본문을 복사하지 않는다.
 - 앞으로 새 게임의 완료 범위에는 Godot 구현, Web export, GitHub push, HeyDive 게임 등록 및 실행 확인을 모두 포함한다.
 - Web 배포는 고정 runner와 해시 PCK를 사용한다. GitHub Contents API는 게임 로딩 경로에서 제거했다(비인증 시간당 60회 제한으로 403이 나면 게임이 아예 열리지 않는다).
@@ -673,7 +666,7 @@ GridPack v03에서 도구 아이콘(02_tool_icons) 10종을 Tools 탭에 통합(
 ## GAMO Studio
 
 게임 전체를 위한 개발·시뮬레이션·QA 플랫폼. 산출물은 전부 `gamo-studio/` 아래에 있고(그 최상위에는
-`project.godot`을 두지 않는다 — 배포 스크립트와 사이트 빌드가 게임으로 인식한다), 단계별 기록은
+`project.godot`을 두지 않는다 — 배포 스크립트가 게임으로 인식한다), 단계별 기록은
 `gamo-studio/Progress.md`, 순서와 게이트는 `gamo-studio/architecture/ROADMAP.md`(이슈 #196–#228)에 있다.
 
 - 2026-12-14 Step 00(#196): 저장소 감사와 기준선. 게임·`docs/`·배포는 바꾸지 않았다. 요약은
@@ -702,4 +695,11 @@ GridPack v03에서 도구 아이콘(02_tool_icons) 10종을 Tools 탭에 통합(
 - **그림판**: `motorio/graphic/`. 그림 도구 넷이 여기에 쓰고 `sheet.json`을 다시 묶는다. 원본 그림 둘(`cat_org_freeze`, `tile_heatstone_6`)은 옛 목록에도 없었다. `publish_art.py`를 돌리면 들어온다.
 - **배포 확인**: `tools/pages/check.mjs <게임>`. 공개된 게임이 모두 온전하고 다른 게임이 바뀌지 않았는지 본다.
 - **검증**: `web/`과 `server/`가 없는 사본에서 게임 11개를 처음부터 내보냈다. 새 파일은 어느 팩에도 들어가지 않는다(파일 목록과 내용이 같다). 7개는 팩이 바이트까지 같고, 4개(bubble-wrap-empire·nowhere·quadrillion-corn·snowball-relay)는 장면에 노드 번호가 저장돼 있지 않아 내보낼 때마다 해시가 다르다(전부터 그랬다). 11개와 옛 링크(지난 빌드, 이미 치운 빌드)를 Chromium에서 열어 게임까지 갔다. 게임은 하나도 다시 배포하지 않았다.
-- **다음 작업**: 옛 사이트와 서버, nginx 미러를 멈추고 걷어낸다(HeyDive Step-51~53). 그때까지 `web/`·`server/`·`deploy/`는 그대로 두고 고치지 않는다.
+
+### 옛 사이트와 서버를 걷어냈다 (2026-12-28)
+
+- **지운 것**: `web/`(Next.js 사이트와 도구), `server/`(결정 API), `deploy/`의 nginx 미러와 `publish.sh`, 옛 사이트를 보던 Studio의 `doc-groups-browser.cjs`. 도커 컨테이너 셋과 볼륨도 그날 치웠다. 결정 29건과 의견 73개는 HeyDive에 있다.
+- **되찾는 법**: 태그 `before-heydive-cutover`(`80057024`). `git archive before-heydive-cutover web server deploy | tar -x -C <빈 폴더>`.
+- **일부러 남긴 것**: `web/vercel.json`(옛 Vercel 프로젝트가 push마다 빌드하지 않게 한다. 그 프로젝트를 지우면 함께 지운다), `deploy/SELF_HOSTING.md`와 그림(읽을거리), `docs/`에 이미 구워진 옛 사이트의 쪽(공개 주소라 내릴지 소유자가 정한다).
+- **검증**: 새로 받은 사본 셋(옛 폴더 없음)에서 게임 11개를 처음부터 내보냈다. 7개는 걷어내기 전에 만든 팩과 바이트까지 같고, 4개는 전처럼 노드 번호 때문에 해시만 다르다. 11개와 `popcorn-glory/#factory`를 Chromium에서 열어 게임까지 갔고 오류와 404가 없다. `tools/pages/check.mjs`는 11개가 온전하다고 한다. Studio 단위 시험 436개, `check.test.mjs` 13개, `balance_docs.py --check` 52자리 통과. 게임은 하나도 다시 배포하지 않았다
+- **다음 작업**: 소유자가 정하면 `docs/`의 옛 사이트 쪽과 `web/vercel.json`을 지운다.

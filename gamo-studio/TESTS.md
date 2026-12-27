@@ -466,14 +466,9 @@ Run: `node --test --test-concurrency=1 tests/integration/timescale19.test.mjs` (
 
 ## Step 11\* (#229) — The shared QA and GAMO STUDIO documentation groups
 
-Run: `cd web && npm test` (the generator, on a fixture repository), then build both targets (`npm run build`,
-`npm run build:pages`), serve each over HTTP, and run `node gamo-studio/tools/acceptance/doc-groups-browser.cjs <base> <out>`.
-Evidence: `~/Workspace/gamo-studio-artifacts/step11s/`.
-
-| Test | Protects | Fails when |
-|---|---|---|
-| `web/scripts/test/doc-groups.test.mjs` (9; run by every site build) | adding, editing, renaming and removing a Markdown file changes the manifest (the menu) with no JSX edit; review corrections: CRLF, comments, empty and repeated keys, links inside code kept, dead anchors, linked pages out of the folder and folders named `*.md`, failing generators and sources, stale pictures removed, the label tie-break, the requirement column, the 13 counter-examples, the link rule (`lib/link-target.mjs`: no `javascript:`, `data:` or `//` links); order and stable ids; duplicate ids, bad front matter and bad ids refused with nothing written; Korean UTF-8 with a BOM; empty and missing groups; relative links (a sibling or another group's page → its deep link, a repository file → GitHub, a picture beside the page → copied) and refusals (out of the repository, `javascript:`, missing, a picture elsewhere); opted-in sources with provenance, refused outside the repository or through a symlink; redaction of local paths and e-mail; the repository's own groups build (all 70 catalogued cases indexed); `page.jsx` names no page | a page needs a JSX edit; a duplicate id or an unsafe link is published; a local path reaches the public site |
-| `doc-groups-browser.cjs` (25 checks, recorded one by one, on each target: the Vercel and Pages builds and the live sites) | desktop and mobile: the groups in order, 7 and 10 pages and the 9 game links; clicking into a Korean page, **on screen** on a phone; the generated command index; back and forward; a reloaded deep link (70 cases, 13 counter-examples); a cross-group link; links to sources; **every** page free of local paths, e-mail and sideways scroll; the mobile sidebar; **all nine** game doc sites open, switch a section and go back; no console error, page error or failed request | a deep link, history or rendering breaks; a tapped page is off screen; an existing doc site is lost |
+Retired on 2026-12-28 with the site that showed them. `qa-docs/` and `gamo-studio/doc/` are read by HeyDive, whose own tests cover the list,
+the links and who may read them. The checks this step ran are recorded in `architecture/REVIEW_STEP11s.md`; their code is in the tag
+`before-heydive-cutover` (`web/scripts/test/doc-groups.test.mjs`, `gamo-studio/tools/acceptance/doc-groups-browser.cjs`).
 
 ## Step 20 — The AI development team: roles, independent QA and orchestration
 
