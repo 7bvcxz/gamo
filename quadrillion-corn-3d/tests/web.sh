@@ -13,4 +13,5 @@ if [ "${REBUILD:-0}" = 1 ] || [ ! -f "$W/index.pck" ]; then
   echo "export: pack $(stat -c %s "$W/index.pck") bytes"
 fi
 OUT="${PLAY_OUT:-$SCRATCH/web-$spec}"; mkdir -p "$OUT"
-timeout -s KILL "${PLAY_TIMEOUT:-300}" node "tests/e2e/$spec.mjs" "$W" "$OUT" "$@"
+# an X display in the environment (this machine has :99) makes Chromium try it, and then there is no WebGL at all
+env -u DISPLAY -u WAYLAND_DISPLAY timeout -s KILL "${PLAY_TIMEOUT:-300}" node "tests/e2e/$spec.mjs" "$W" "$OUT" "$@"
