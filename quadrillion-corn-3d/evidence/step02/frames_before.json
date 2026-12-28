@@ -1,0 +1,72 @@
+{
+  "gpu": "llvmpipe (LLVM 20.1.2, 256 bits)",
+  "rows": [
+    {
+      "draw_calls": 73.0,
+      "frames": 100,
+      "nodes": 274.0,
+      "p50_ms": 24.5,
+      "p95_ms": 29.6,
+      "triangles": 94780.0,
+      "video_mb": 17.7,
+      "what": "hub, looking at the field",
+      "worst_tick_ms": 0.5
+    },
+    {
+      "draw_calls": 63.0,
+      "frames": 97,
+      "nodes": 274.0,
+      "p50_ms": 24.9,
+      "p95_ms": 30.8,
+      "triangles": 94412.0,
+      "video_mb": 17.6,
+      "what": "at the edge of the corn",
+      "worst_tick_ms": 1.26
+    },
+    {
+      "draw_calls": 80.0,
+      "frames": 102,
+      "nodes": 274.0,
+      "p50_ms": 24.1,
+      "p95_ms": 29.5,
+      "triangles": 91382.0,
+      "video_mb": 17.6,
+      "what": "at the edge, turning",
+      "worst_tick_ms": 0.83
+    },
+    {
+      "draw_calls": 80.0,
+      "frames": 83,
+      "nodes": 274.0,
+      "p50_ms": 29.6,
+      "p95_ms": 34.2,
+      "triangles": 102734.0,
+      "video_mb": 17.6,
+      "what": "hub, looking at the house",
+      "worst_tick_ms": 7.98
+    },
+    {
+      "draw_calls": 137.0,
+      "frames": 46,
+      "nodes": 329.0,
+      "p50_ms": 53.4,
+      "p95_ms": 64.5,
+      "triangles": 163572.0,
+      "video_mb": 17.9,
+      "what": "in the middle of a field of 10,000, turning",
+      "worst_tick_ms": 1.76
+    },
+    {
+      "draw_calls": 96.0,
+      "frames": 76,
+      "nodes": 375.0,
+      "p50_ms": 27.6,
+      "p95_ms": 54.1,
+      "triangles": 161974.0,
+      "video_mb": 18.2,
+      "what": "where three fields meet, turning",
+      "worst_tick_ms": 1.22
+    }
+  ],
+  "size": "(1280, 720)"
+}

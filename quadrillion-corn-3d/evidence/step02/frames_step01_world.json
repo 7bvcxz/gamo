@@ -1,0 +1,50 @@
+{
+  "gpu": "llvmpipe (LLVM 20.1.2, 256 bits)",
+  "rows": [
+    {
+      "draw_calls": 24.0,
+      "frames": 161,
+      "nodes": 87.0,
+      "p50_ms": 15.3,
+      "p95_ms": 18.2,
+      "triangles": 42550.0,
+      "video_mb": 15.8,
+      "what": "hub, looking at the field",
+      "worst_tick_ms": 0.37
+    },
+    {
+      "draw_calls": 19.0,
+      "frames": 144,
+      "nodes": 87.0,
+      "p50_ms": 17.0,
+      "p95_ms": 20.2,
+      "triangles": 51534.0,
+      "video_mb": 15.7,
+      "what": "at the edge of the corn",
+      "worst_tick_ms": 1.33
+    },
+    {
+      "draw_calls": 20.0,
+      "frames": 154,
+      "nodes": 87.0,
+      "p50_ms": 16.2,
+      "p95_ms": 18.9,
+      "triangles": 42812.0,
+      "video_mb": 15.7,
+      "what": "at the edge, turning",
+      "worst_tick_ms": 0.7
+    },
+    {
+      "draw_calls": 18.0,
+      "frames": 184,
+      "nodes": 87.0,
+      "p50_ms": 12.5,
+      "p95_ms": 20.9,
+      "triangles": 27228.0,
+      "video_mb": 15.7,
+      "what": "hub, looking at the house",
+      "worst_tick_ms": 1.05
+    }
+  ],
+  "size": "(1280, 720)"
+}
