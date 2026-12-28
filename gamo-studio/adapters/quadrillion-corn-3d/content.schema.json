@@ -161,7 +161,8 @@
      "required": [
       "damage",
       "cooldown_ticks",
-      "reach_m"
+      "reach_m",
+      "touch_m"
      ],
      "properties": {
       "damage": {
@@ -182,6 +183,13 @@
        "type": "number",
        "minimum": 0.5,
        "maximum": 10,
+       "x-role": "balance",
+       "x-unit": "m"
+      },
+      "touch_m": {
+       "type": "number",
+       "minimum": 0,
+       "maximum": 1,
        "x-role": "balance",
        "x-unit": "m"
       }

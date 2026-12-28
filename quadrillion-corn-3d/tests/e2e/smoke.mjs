@@ -9,10 +9,11 @@ let s = await flush(g.page);
 ok(s && s.tick > 0 && s.harvested === 0, `a new game runs (tick ${s?.tick})`);
 await g.page.mouse.move(640, 360);
 await g.page.keyboard.down('KeyW'); await g.page.mouse.down();
-let first = null;
+let first = null; const seen = [];                       // [seconds, tick, pointer held]: a run that stands still and one that is slow look the same without it
 const pitch = async () => num((await flush(g.page)).pitch);
-for (const from = Date.now(); Date.now() - from < 60000;) { await g.page.waitForTimeout(500); s = await flush(g.page); if (s.struck_at > 0 && first === null) { first = s.struck_at; await g.page.keyboard.up('KeyW'); } if (s.harvested >= 1) break; }
-ok(s.harvested >= 1 && s.corn === s.harvested, `a corn is cut with the mouse button held (tick ${s.tick}, first blow ${first})`);
+// fifteen seconds of the game's clock are plenty; how long they take on a busy machine says nothing (two software renderers at once: a minute for five)
+for (const from = Date.now(); s.tick < 900 && Date.now() - from < 150000;) { await g.page.waitForTimeout(500); s = await flush(g.page); seen.push([Math.round((Date.now() - from) / 1000), s.tick, await g.page.evaluate(() => document.pointerLockElement !== null)]); if (s.struck_at > 0 && first === null) { first = s.struck_at; await g.page.keyboard.up('KeyW'); } if (s.harvested >= 1) break; }
+ok(s.harvested >= 1 && s.corn === s.harvested, `a corn is cut with the mouse button held (tick ${s.tick}, first blow ${first}${s.harvested ? '' : ' ' + JSON.stringify(seen)})`);
 ok(await g.page.evaluate(() => document.pointerLockElement !== null), 'the pointer is taken by the first click');
 ok(Math.abs(await pitch()) < 0.03, `taking the pointer does not turn the head (pitch ${(await pitch()).toFixed(3)})`);
 await g.page.screenshot({ path: `${out}/02_first_corn.png` });
