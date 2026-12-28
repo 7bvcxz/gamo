@@ -222,6 +222,11 @@
     },
     {
       "file": "src/main.gd",
+      "symbol": "touch",
+      "purpose": "what each finger on the glass has as its job: in a checkpoint, so that a run by thumbs goes on"
+    },
+    {
+      "file": "src/main.gd",
       "symbol": "smooth",
       "purpose": "turned off: the eye stands where the tick has it"
     },
