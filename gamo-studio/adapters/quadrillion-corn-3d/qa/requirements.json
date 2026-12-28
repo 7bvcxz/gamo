@@ -22,6 +22,24 @@
    "source": "#234; tests/test_loop.gd sale"
   },
   {
+   "id": "REQ-QUEUE",
+   "risk": "high",
+   "text": "Corn is put in by whole batches, waits its turn and pops with nobody there; a pause stops it; every corn is in one place at every tick",
+   "source": "#237; tests/test_economy.gd queue, feet; tests/test_hub.gd standing"
+  },
+  {
+   "id": "REQ-WHERE",
+   "risk": "medium",
+   "text": "The count at the top names a field only when the player is in it or has a plant of it in reach; the hub and the outside are shown as such",
+   "source": "#237; tests/test_economy.gd places"
+  },
+  {
+   "id": "REQ-SOUND",
+   "risk": "medium",
+   "text": "A batch and a sale are heard, all sounds together never clip, and turned off nothing is sent",
+   "source": "#237; tests/test_hub.gd sounds; tests/e2e/sound.mjs"
+  },
+  {
    "id": "REQ-BODY",
    "risk": "high",
    "text": "Nobody walks or jumps through standing corn or a wall; where it is cut one walks",

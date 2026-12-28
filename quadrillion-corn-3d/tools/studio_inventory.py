@@ -25,6 +25,8 @@ MAIN = {
     '_fit': ('presentation', 'the size of the canvas, on its side or upright'),
     '_settings_changed': ('io', "the player's keys and the speed of the head: into the engine's table and into their file"),
     '_go_on': ('hold', "the pause screen's button: the game goes on and the pointer is taken again"),
+    '_show_page': ('presentation', 'which page lies over the world while it stands'),
+    '_press': ('hold', 'a button over the world: its page opens and the game stands'),
     'set_paused': ('hold', 'the game stands, or goes on: no tick passes while it stands'),
 }
 out, unknown = [], []

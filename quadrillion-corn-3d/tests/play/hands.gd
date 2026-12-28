@@ -96,6 +96,38 @@ func walk_to(at: Vector2, near := 0.5, most := 1200) -> bool:
 	key(KEY_W, false)
 	return false
 
+## Walk there by open ground: out of the corn by the way that was cut, and around the buildings, as a person who sees them would.
+func go(at: Vector2, near := 0.5, most := 2400) -> bool:
+	var f: RefCounted = rules().field
+	var goal := -1
+	var from: int = f.at(rules().place())
+	var before := {from: from}
+	var todo: Array[int] = [from]
+	var i := 0
+	while i < todo.size() and goal < 0:
+		var c := todo[i]
+		i += 1
+		if f.centre(c).distance_to(at) <= maxf(near - 0.3, 0.6):
+			goal = c
+			break
+		for d: int in [1, -1, f.grid, -f.grid]:
+			var n := c + d
+			if before.has(n) or f.blocked(n % f.grid, n / f.grid) or rules().solids.any(func(b: Rect2) -> bool: return b.grow(0.3).has_point(f.centre(n)) and not b.grow(0.3).has_point(f.centre(c))):
+				continue
+			before[n] = c
+			todo.append(n)
+	if goal < 0:
+		return false
+	var way: Array[int] = [goal]
+	while way[0] != from:
+		way.push_front(before[way[0]])
+	# only the corners matter
+	for k in range(1, way.size()):
+		if k == way.size() - 1 or way[k + 1] - way[k] != way[k] - way[k - 1]:
+			if k < way.size() - 1 and not await walk_to(f.centre(way[k]), 0.3, most):
+				return false
+	return await walk_to(at, near, most)
+
 func nearest_plant(from: Vector2) -> int:
 	var f: RefCounted = rules().field
 	var best := -1

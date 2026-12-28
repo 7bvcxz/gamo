@@ -9,13 +9,14 @@ const MOVES := ["move_forward", "move_left", "move_back", "move_right"]
 const LOOKS := ["look_up", "look_left", "look_down", "look_right"]
 ## The keys of a new player, by the place of the key and not by its letter: WASD is where it is on every keyboard.
 const KEYS := {
-	"move_forward": KEY_W, "move_left": KEY_A, "move_back": KEY_S, "move_right": KEY_D, "jump": KEY_SPACE, "harvest": KEY_F,
+	"move_forward": KEY_W, "move_left": KEY_A, "move_back": KEY_S, "move_right": KEY_D, "jump": KEY_SPACE, "harvest": KEY_F, "upgrade": KEY_TAB,
 	"look_up": KEY_I, "look_left": KEY_J, "look_down": KEY_K, "look_right": KEY_L,
 }
 const ARROWS := [KEY_UP, KEY_LEFT, KEY_DOWN, KEY_RIGHT]
 
 var look := 1.0                            # times the ordinary speed of the mouse and the finger
 var keys: Dictionary = KEYS.duplicate()    # action -> key
+var sound := true
 var swapped := false                       # for whoever has no mouse: the keys of walking turn the head, and the arrows walk
 
 func read() -> void:
@@ -26,6 +27,7 @@ func read() -> void:
 	if got.get("look") is float:
 		look = clampf(got["look"], LOOK_LEAST, LOOK_MOST)
 	swapped = got.get("swapped") == true
+	sound = got.get("sound", true) == true
 	if got.get("keys") is Dictionary:
 		var mine := KEYS.duplicate()
 		for a in KEYS:
@@ -38,7 +40,7 @@ func read() -> void:
 			keys = mine
 
 func write() -> void:
-	Save._keep(PATH, JSON.stringify({"look": look, "swapped": swapped, "keys": keys}))
+	Save._keep(PATH, JSON.stringify({"look": look, "swapped": swapped, "sound": sound, "keys": keys}))
 
 ## A key for an action. What had that key gets the one this action had: no key ever does two things, and none is lost.
 func bind(action: String, key: Key) -> void:
@@ -52,6 +54,8 @@ func bind(action: String, key: Key) -> void:
 ## The engine's own table of keys, made from this.
 func apply() -> void:
 	for action in keys:
+		if not InputMap.has_action(action):
+			InputMap.add_action(action)
 		InputMap.action_erase_events(action)
 	for i in 4:
 		_add(MOVES[i], ARROWS[i] if swapped else keys[MOVES[i]])
@@ -59,6 +63,7 @@ func apply() -> void:
 		_add(LOOKS[i], keys[MOVES[i]] if swapped else ARROWS[i])
 	_add("jump", keys["jump"])
 	_add("harvest", keys["harvest"])
+	_add("upgrade", keys["upgrade"])
 
 static func _add(action: String, key: Key) -> void:
 	var e := InputEventKey.new()

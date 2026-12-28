@@ -10,6 +10,7 @@
 | 입력을 규칙으로, 규칙을 그림으로 | `src/main.gd` |
 | 손가락, 멈춘 화면, 플레이어의 설정 | `src/view/touch.gd`, `src/view/pause.gd`, `src/settings.gd` |
 | 그림 | `src/view/` (모양은 모두 `shapes.gd`가 수로 만든다. 남의 모델이나 그림은 없다) |
+| 소리 | `assets/sounds/`, `tools/build_sfx.py`가 만든다(남의 소리는 없다). 무엇이 언제 나는지는 `src/view/sound.gd` |
 | 진행 기록 | `PROGRESS.md` |
 | 시험 | `TESTS.md` |
 

@@ -21,6 +21,12 @@ var hint: TextureRect = null
 var _click: Texture2D = preload("res://assets/icons/click.svg")
 var _hand: Texture2D = preload("res://assets/icons/hand.svg")
 var bags: Control = null
+var machine_box: Control = null           # what the machine is doing, for whoever is not looking at it
+var machine_bar: ColorRect = null
+var machine_text: Label = null
+var upgrade: Button = null                # under the money, which it spends
+var upgrade_key: Label = null
+var gain: Label = null                    # what the last sale brought
 
 func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -32,6 +38,17 @@ func build() -> void:
 	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	cash = _text(40, right)
 	cash.add_theme_color_override("font_color", Color("ffe680"))
+	gain = _text(28, self)
+	gain.add_theme_color_override("font_color", Color("b8f28a"))
+	upgrade = Button.new()
+	upgrade.icon = load("res://assets/icons/up.svg")
+	upgrade.expand_icon = true
+	upgrade.flat = true
+	upgrade.focus_mode = Control.FOCUS_NONE
+	upgrade.size = Vector2(72, 72)
+	add_child(upgrade)
+	upgrade_key = _text(20, upgrade)
+	upgrade_key.position = Vector2(-2, 56)
 	bags = _row(Control.PRESET_BOTTOM_LEFT, Vector2(20, -76))
 	corn_icon = _icon("corn", 52, bags)
 	corn_icon.pivot_offset = Vector2(26, 26)
@@ -55,6 +72,24 @@ func build() -> void:
 	bags.add_child(popcorn_box)
 	_icon("popcorn", 52, popcorn_box)
 	popcorn_text = _text(30, popcorn_box)
+	machine_box = HBoxContainer.new()
+	machine_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bags.add_child(machine_box)
+	_icon("machine", 52, machine_box)
+	var state := VBoxContainer.new()
+	state.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	state.alignment = BoxContainer.ALIGNMENT_CENTER
+	machine_box.add_child(state)
+	machine_text = _text(24, state)
+	var under := ColorRect.new()
+	under.custom_minimum_size = Vector2(72, 9)
+	under.color = Color(0, 0, 0, 0.45)
+	under.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	state.add_child(under)
+	machine_bar = ColorRect.new()
+	machine_bar.color = Color("ffcf3f")
+	machine_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	under.add_child(machine_bar)
 	dot = ColorRect.new()
 	dot.size = Vector2(6, 6)
 	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -107,16 +142,17 @@ static func money(cents: int) -> String:
 func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	for_fingers(fingers)
 	var c: int = rules.here()
-	var icon := "field" if c >= 0 else "home"
+	var icon: String = {"field": "field", "hub": "home", "outside": "outside"}[rules.where()]
 	if field_icon.get_meta("is", "") != icon:
 		field_icon.set_meta("is", icon)
 		field_icon.texture = load("res://assets/icons/%s.svg" % icon)
 	_say(field_text, "%s / %s" % [number(rules.field.cut[c]), number(int(rules.field.clusters[c]["size"]))] if c >= 0 else "")
-	_say(cash, money(rules.cents))
+	_show_money(rules)
 	_say(corn_text, number(rules.corn))
 	_say(popcorn_text, number(rules.popcorn))
-	popcorn_box.visible = rules.popcorn > 0
-	var batch := int(rules.data["machine"]["corn"])
+	popcorn_box.visible = rules.made > 0          # from the first batch on, also when it is empty again
+	_show_machine(rules)
+	var batch: int = rules.value("machine.corn")
 	for i in pips.size():
 		pips[i].color = Color("ffcf3f") if rules.corn * pips.size() >= (i + 1) * batch else Color(0, 0, 0, 0.45)
 	dot.position = size * 0.5 - dot.size * 0.5
@@ -131,9 +167,40 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	hint.texture = _hand if fingers else _click
 	hint.position = size * 0.5 + Vector2(-42, 60 + 8.0 * sin(rules.tick * 0.1))
 
+## After a sale the sum that is written runs up to the real one, and what came in stands beside it for a moment.
+func _show_money(rules: RefCounted) -> void:
+	var paid := 0
+	var age := 1000
+	for i in range(rules.news.size() - 1, -1, -1):
+		if String(rules.news[i]["kind"]) == "sold":
+			paid = int(rules.news[i]["cents"])
+			age = rules.tick - int(rules.news[i]["tick"])
+			break
+	var runs := smoothstep(14.0, 44.0, age)                 # the coins come over the counter first
+	_say(cash, money(rules.cents if runs >= 1.0 else rules.cents - paid + int(paid * runs) / 100 * 100))
+	cash.pivot_offset = Vector2(cash.size.x, cash.size.y * 0.5)
+	cash.scale = Vector2.ONE * (1.0 + 0.22 * sin(PI * clampf((age - 14) / 34.0, 0.0, 1.0)))
+	gain.visible = age < 90
+	if gain.visible:
+		_say(gain, "+" + money(paid))
+		gain.position = Vector2(size.x - 52.0 - cash.size.x * 1.2 - gain.size.x, 24.0 - 10.0 * minf(1.0, age / 30.0))
+		gain.modulate.a = 1.0 - smoothstep(60.0, 90.0, age)
+
+func _show_machine(rules: RefCounted) -> void:
+	var pops: bool = rules.popping_until != 0
+	machine_box.visible = pops or rules.tray > 0 or rules.hopper > 0
+	if not machine_box.visible:
+		return
+	machine_bar.size = Vector2(72.0 * (1.0 - float(rules.popping_until - rules.tick) / rules.value("machine.ticks") if pops else 1.0), 9)
+	machine_bar.color = Color("ffcf3f") if pops else Color("b8f28a")
+	_say(machine_text, number(rules.tray) if rules.tray > 0 else "")
+
 ## The left thumb has the lower corner: then the bags are under the field's count.
 func for_fingers(yes: bool) -> void:
 	bags.position = Vector2(20, 76) if yes else Vector2(20, size.y - 76)
+	upgrade.size = Vector2.ONE * (92.0 if yes else 72.0)
+	upgrade.position = Vector2(size.x - upgrade.size.x - 14.0, 72.0)
+	upgrade_key.visible = not yes
 
 func _say(l: Label, words: String) -> void:
 	if l.text != words:                                # a label that is told the same lays itself out again all the same

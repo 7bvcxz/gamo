@@ -30,11 +30,15 @@ var holding := false                 # whether the player wants to strike in thi
 var corn := 0                        # in the bag
 var popcorn := 0                     # in the other bag
 var cents := 0                       # money, in hundredths
-var popping_until := 0               # the tick the batch in the machine is done; 0: the machine is empty
+var hopper := 0                      # corn that waits in the machine for its turn, in whole batches
+var popping_until := 0               # the tick the batch in the machine is done; 0: nothing pops
 var tray := 0                        # popcorn that waits in the machine
 var harvested := 0                   # plants cut in this run
 var sold := 0                        # popcorn sold in this run
 
+var made := 0                        # popcorn made in this run
+
+var extra: Dictionary = {}           # what upgrades add to a number of the data, by its key ("hand.damage" -> 10). Not saved: it follows from what is owned
 var luck := RandomNumberGenerator.new()
 var news: Array = []                 # what happened, for the screen and for Studio: {kind, tick, ...}; the last 256
 var news_count := 0
@@ -61,10 +65,13 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	corn = 0
 	popcorn = 0
 	cents = 0
+	hopper = 0
 	popping_until = 0
 	tray = 0
 	harvested = 0
 	sold = 0
+	made = 0
+	extra = {}
 	news = []
 	news_count = 0
 	luck.seed = luck_seed
@@ -80,6 +87,10 @@ func step(want: Dictionary = NOTHING) -> void:
 		strike()
 	_pop()
 	_sell()
+
+## A number of the data as it is for this player now: "machine.ticks", "hand.damage", … Every rule that an upgrade may change asks here.
+func value(key: String) -> int:
+	return int(data[key.get_slice(".", 0)][key.get_slice(".", 1)]) + int(extra.get(key, 0))
 
 # ---- the body ----------------------------------------------------------------------------------------------------------------
 
@@ -237,9 +248,9 @@ func strike() -> bool:
 	var id := aimed()
 	if id < 0:
 		return false
-	ready_at = tick + int(data["hand"]["cooldown_ticks"])
+	ready_at = tick + value("hand.cooldown_ticks")
 	struck_at = tick
-	if field.hit(id, int(data["hand"]["damage"])):
+	if field.hit(id, value("hand.damage")):
 		corn += 1
 		harvested += 1
 		_tell("harvested", {"plant": id})
@@ -253,31 +264,45 @@ func at_building(id: String) -> bool:
 	var b: Dictionary = data[id]
 	return place().distance_to(Vector2(float(b["x"]), float(b["z"]))) <= float(b["zone_m"])
 
+## The machine works by itself, near or far: a batch at a time, from what waits in it. Whoever comes by puts in every whole batch from the bag (less
+## than one stays in the bag) and takes what is done.
 func _pop() -> void:
-	var m: Dictionary = data["machine"]
+	var batch := value("machine.corn")
 	if popping_until != 0 and tick >= popping_until:
 		popping_until = 0
-		tray += int(m["popcorn"])
-		_tell("popped", {"count": int(m["popcorn"])})
-	if not at_building("machine"):
-		return
-	if tray > 0:
-		popcorn += tray
-		_tell("collected", {"count": tray})
-		tray = 0
-	if popping_until == 0 and corn >= int(m["corn"]):
-		corn -= int(m["corn"])
-		popping_until = tick + int(m["ticks"])
-		_tell("popping", {"corn": int(m["corn"])})
+		tray += value("machine.popcorn")
+		made += value("machine.popcorn")
+		_tell("popped", {"count": value("machine.popcorn")})
+	if at_building("machine"):
+		if tray > 0:
+			popcorn += tray
+			_tell("collected", {"count": tray})
+			tray = 0
+		var whole := corn / batch * batch
+		if whole > 0:
+			corn -= whole
+			hopper += whole
+			_tell("loaded", {"corn": whole})
+	if popping_until == 0 and hopper >= batch:
+		hopper -= batch
+		popping_until = tick + value("machine.ticks")
+		_tell("popping", {"corn": batch})
 
 func _sell() -> void:
 	if popcorn == 0 or not at_building("stall"):
 		return
-	var paid := popcorn * int(data["stall"]["cents"])
+	var paid := popcorn * value("stall.cents")
 	cents += paid
 	sold += popcorn
 	_tell("sold", {"count": popcorn, "cents": paid})
 	popcorn = 0
+
+## Where the player is, for the count at the top: "hub", "field" (in one, or with a plant of one in reach) or "outside" (beyond the fields, or on ground
+## between them that is nobody's). A field that is only near is not named.
+func where() -> String:
+	if here() >= 0:
+		return "field"
+	return "hub" if field.in_hub(data["world"]["hub"], place()) else "outside"
 
 ## The cluster the player is in or has a plant of in reach, by its place in field.clusters; -1 in the hub or between fields.
 func here() -> int:
@@ -301,7 +326,7 @@ func _tell(kind: String, what: Dictionary) -> void:
 ## The variables of a run, by name. A new variable of the rules is added here and is saved: tests/test_rules.gd names the one that is not.
 ## A save from before it was there keeps what a new game gives it.
 const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "holding", "corn", "popcorn", "cents",
-	"popping_until", "tray", "harvested", "sold"]
+	"hopper", "popping_until", "tray", "harvested", "sold", "made"]
 
 func to_save() -> Dictionary:
 	var out := {"luck_seed": str(luck.seed), "luck_state": str(luck.state), "field_hp": field.hp, "map": field.mark()}

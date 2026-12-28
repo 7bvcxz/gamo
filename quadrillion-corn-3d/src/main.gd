@@ -8,6 +8,8 @@ const WorldView := preload("res://src/view/world_view.gd")
 const Hud := preload("res://src/view/hud.gd")
 const Touch := preload("res://src/view/touch.gd")
 const Pause := preload("res://src/view/pause.gd")
+const Upgrades := preload("res://src/view/upgrades.gd")
+const Sound := preload("res://src/view/sound.gd")
 const Settings := preload("res://src/settings.gd")
 const SAVE_EVERY := 600                   # ticks between two saves
 const TURN_PER_PIXEL := 0.0022            # radians for one pixel of the mouse
@@ -23,6 +25,9 @@ var hud: Control = null                   # view/hud.gd
 var settings := Settings.new()            # the player's own: how fast the head turns, and the keys
 var touch: Control = null                 # view/touch.gd
 var sheet: Control = null                 # view/pause.gd
+var tree: Control = null                  # view/upgrades.gd
+var sound: Node = null                    # view/sound.gd
+var page := ""                            # what lies over the world while it stands: "" is the pause screen, "upgrades" the tree
 var _turned := Vector2.ZERO               # what the mouse has turned since the last tick, in radians, before the player's own speed
 var _holds := false                       # the mouse button is down on the world
 var _jumps := false                       # a jump was asked for since the last tick
@@ -49,8 +54,18 @@ func _ready() -> void:
 	touch = Touch.new()
 	over.add_child(touch)
 	touch.build()
+	touch.buttons = {"upgrades": hud.upgrade}
+	touch.button_wanted.connect(_press)
+	hud.upgrade.pressed.connect(_press.bind("upgrades"))
 	touch.pause_wanted.connect(set_paused.bind(true))
 	touch.wide_wanted.connect(DisplayServer.window_set_mode.bind(DisplayServer.WINDOW_MODE_FULLSCREEN))
+	sound = Sound.new()
+	add_child(sound)
+	sound.build()
+	tree = Upgrades.new()
+	over.add_child(tree)
+	tree.build()
+	tree.closed.connect(_go_on)
 	sheet = Pause.new()
 	over.add_child(sheet)
 	settings.read()
@@ -58,6 +73,8 @@ func _ready() -> void:
 	sheet.build(settings)
 	sheet.go_on.connect(_go_on)
 	sheet.changed.connect(_settings_changed)
+	sound.on = settings.sound
+	hud.upgrade_key.text = settings.name_of(settings.keys["upgrade"])
 	get_window().size_changed.connect(_fit)
 	_fit()
 	new_game(false)
@@ -65,6 +82,8 @@ func _ready() -> void:
 func _settings_changed() -> void:
 	settings.apply()
 	settings.write()
+	sound.on = settings.sound
+	hud.upgrade_key.text = settings.name_of(settings.keys["upgrade"])
 
 ## A canvas as wide as the picture needs, on its side or upright, so that a thumb's button is a thumb wide on both.
 func _fit() -> void:
@@ -87,6 +106,7 @@ func new_game(fresh: bool) -> void:
 	if not saved.is_empty():
 		rules.from_save(saved)
 	_turned = Vector2.ZERO
+	sound.forget(rules)
 	view.build(rules)
 	show_now()
 
@@ -95,7 +115,12 @@ func show_now() -> void:
 	view.resync()
 	view.look(1.0, Vector2.ZERO)
 	hud.show_tick(rules, paused, touch.visible)
-	sheet.visible = paused
+	_show_page()
+
+## The page over the world: the pause screen or the tree, and none while it runs.
+func _show_page() -> void:
+	sheet.visible = paused and page == ""
+	tree.visible = paused and page == "upgrades"
 
 func _physics_process(_delta: float) -> void:
 	if _caught and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -107,6 +132,8 @@ func _physics_process(_delta: float) -> void:
 	if rules.tick % SAVE_EVERY == 0:
 		save()
 	view.show_tick()
+	if smooth:
+		sound.show_tick(rules)            # Studio runs many times faster than anyone could listen
 	hud.show_tick(rules, paused, touch.visible)
 	if not smooth:
 		_look()
@@ -149,8 +176,8 @@ func _input(event: InputEvent) -> void:
 	if paused:
 		if sheet.take(event):
 			get_viewport().set_input_as_handled()
-	elif touch.take(event):
-		get_viewport().set_input_as_handled()
+	elif touch.take(event) or (event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION):
+		get_viewport().set_input_as_handled()       # the engine makes a mouse out of every touch: a button would hear each finger twice
 
 func _unhandled_input(event: InputEvent) -> void:
 	var press := event as InputEventMouseButton
@@ -169,6 +196,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		_jumps = true
 	elif event.is_action_pressed("pause"):
 		set_paused(not paused)
+	elif event.is_action_pressed("upgrade"):
+		if paused and page == "upgrades":
+			_go_on()
+		elif not paused:
+			_press("upgrades")
+
+## A button that lies over the world: the world stands while its page is open.
+func _press(what: String) -> void:
+	set_paused(true, what)
 
 ## The pause screen's button. The click that ends the pause also takes the pointer again; it strikes nothing.
 func _go_on() -> void:
@@ -185,15 +221,17 @@ func catch_mouse() -> void:
 	_deaf_until = rules.tick + DEAF_AFTER_CATCH
 	_caught = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 
-func set_paused(on: bool) -> void:
+func set_paused(on: bool, what := "") -> void:
 	paused = on
-	sheet.visible = on
+	page = what if on else ""
+	_show_page()
 	if on:
 		_holds = false
 		_taps = false
 		touch.let_go()
 		sheet.for_fingers(touch.visible)
 		sheet.show_now()
+		sheet.asks = ""
 		_caught = false
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

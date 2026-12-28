@@ -56,6 +56,55 @@
       }
     },
     {
+      "id": "hub",
+      "type": "godot-script",
+      "title": "The machine while the game stands, the upgrade button, all sounds together (tests/test_hub.gd)",
+      "requirements": [
+        "REQ-QUEUE",
+        "REQ-FINGERS",
+        "REQ-SOUND"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_hub.gd"
+      }
+    },
+    {
+      "id": "economy",
+      "type": "godot-script",
+      "title": "Corn into popcorn into money: the edge at ten, the queue, twenty thousand ticks of running to and fro, the first sale (tests/test_economy.gd)",
+      "requirements": [
+        "REQ-BATCH",
+        "REQ-SALE",
+        "REQ-QUEUE",
+        "REQ-WHERE"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_economy.gd"
+      }
+    },
+    {
       "id": "field",
       "type": "godot-script",
       "title": "The fields: exact sizes, one closed sea, borders, first and last plant, a way through, the picture (tests/test_field.gd)",

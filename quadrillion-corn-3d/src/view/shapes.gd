@@ -132,6 +132,14 @@ func mesh(material: Material = null) -> ArrayMesh:
 	return m
 
 ## The one material of everything that is not corn: the corner's colour in the light.
+## The same without light: small bright things (popcorn, coins, signs) would be grey on the side away from the sun.
+static func bright() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return m
+
 static func paint() -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true

@@ -4,7 +4,7 @@ extends Control
 signal go_on
 signal changed
 
-const ROWS := [["move_forward", "jump"], ["move_left", "harvest"], ["move_back", "look_up"], ["move_right", "look_left"], ["", "look_down"], ["", "look_right"]]
+const ROWS := [["move_forward", "jump"], ["move_left", "harvest"], ["move_back", "upgrade"], ["move_right", "look_up"], ["", "look_left"], ["", "look_down"], ["", "look_right"]]
 var settings: RefCounted = null
 var asks := ""                              # the action whose key the next key press will be
 var slider: HSlider = null
@@ -12,6 +12,7 @@ var _keys: Dictionary = {}                  # action -> its button
 var _grid: Control = null
 var _swap: Button = null
 var _speed: TextureRect = null
+var _sound: Button = null
 
 func build(of: RefCounted) -> void:
 	settings = of
@@ -45,6 +46,9 @@ func build(of: RefCounted) -> void:
 	slider.step = 0.05
 	slider.value_changed.connect(_slide)
 	line.add_child(slider)
+	_sound = _button("sound", 64)
+	_sound.pressed.connect(_change_sound)
+	line.add_child(_sound)
 	_grid = VBoxContainer.new()
 	_grid.add_theme_constant_override("separation", 6)
 	all.add_child(_grid)
@@ -77,7 +81,7 @@ func _button(id: String, side: float) -> Button:
 	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	return b
 
-const PICTURE := {"move_forward": ["walk", 0.0], "move_left": ["walk", -90.0], "move_back": ["walk", 180.0], "move_right": ["walk", 90.0], "jump": ["jump", 0.0], "harvest": ["hand", 0.0],
+const PICTURE := {"move_forward": ["walk", 0.0], "move_left": ["walk", -90.0], "move_back": ["walk", 180.0], "move_right": ["walk", 90.0], "jump": ["jump", 0.0], "harvest": ["hand", 0.0], "upgrade": ["up", 0.0],
 	"look_up": ["eye", 0.0], "look_left": ["eye", -90.0], "look_down": ["eye", 180.0], "look_right": ["eye", 90.0]}
 
 func _key_row(action: String, parent: Node) -> void:
@@ -117,6 +121,11 @@ func _slide(v: float) -> void:
 	settings.look = clampf(pow(settings.LOOK_MOST, v), settings.LOOK_LEAST, settings.LOOK_MOST)
 	changed.emit()
 
+func _change_sound() -> void:
+	settings.sound = not settings.sound
+	show_now()
+	changed.emit()
+
 func _swap_hands() -> void:
 	settings.swapped = not settings.swapped
 	show_now()
@@ -136,6 +145,7 @@ func take(event: InputEvent) -> bool:
 
 func show_now() -> void:
 	slider.set_value_no_signal(log(settings.look) / log(settings.LOOK_MOST))
+	_sound.icon = load("res://assets/icons/%s.svg" % ("sound" if settings.sound else "mute"))
 	_swap.modulate = Color("ffd23f") if settings.swapped else Color.WHITE
 	for a in _keys:
 		(_keys[a] as Button).text = "…" if asks == a else settings.name_of(settings.keys[a])

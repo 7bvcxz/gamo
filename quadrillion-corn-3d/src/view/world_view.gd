@@ -4,6 +4,7 @@ extends Node3D
 
 const Shapes := preload("res://src/view/shapes.gd")
 const CornView := preload("res://src/view/corn_view.gd")
+const Goods := preload("res://src/view/goods.gd")
 const MOST_FALLING := 64                  # plants and cobs in the air at once, never more
 const FALL_TICKS := 34
 const MOST_BITS := 160                    # leaf and kernel in the air at once
@@ -26,6 +27,7 @@ var _kick := 0.0
 var _kettle: Node3D = null                # what jumps while it pops
 var _lamps: Array[MeshInstance3D] = []
 var _tray: MeshInstance3D = null
+var _goods: Node3D = null                 # goods.gd
 var _arrow: MeshInstance3D = null
 var _rings: Dictionary = {}               # building -> its ring on the ground
 var _seen := 0                            # the news already shown
@@ -55,6 +57,9 @@ func build(rules: RefCounted) -> void:
 	camera.make_current()
 	_make_hand(paint)
 	_make_falling(paint)
+	_goods = Goods.new()
+	add_child(_goods)
+	_goods.build(rules, paint, _many, _tray)
 	_make_signs(paint)
 	resync()
 
@@ -209,6 +214,10 @@ func _machine(paint: Material) -> void:
 			s.box(Vector3(x, 1.7, z), Vector3(0.12, 1.5, 0.12), Color("f3dfae"))
 	s.box(Vector3(0, 2.52, 0), Vector3(2.1, 0.16, 2.1), red)
 	s.bar(Vector3(0, 2.6, 0), Vector3(0, 3.1, 0), 0.95, 0.12, 4, Color("f3dfae"), red)
+	for z: float in [-0.72, 0.72]:                    # the trough towards the middle of the hub: what waits is seen in it from the corn and from the house
+		s.box(Vector3(1.24, 0.82, z), Vector3(0.52, 0.46, 0.06), Color("7c838b"))
+	s.box(Vector3(1.49, 0.82, 0), Vector3(0.06, 0.46, 1.5), Color("8c9299"))
+	s.box(Vector3(1.24, 0.62, 0), Vector3(0.52, 0.06, 1.44), Color("5e646b"))
 	s.bar(Vector3(0, 1.75, 0), Vector3(0, 2.1, 0), 0.34, 0.42, 8, Color("8c9299"))
 	_piece(s.mesh(paint)).position = at
 	_kettle = Node3D.new()
@@ -216,7 +225,7 @@ func _machine(paint: Material) -> void:
 	add_child(_kettle)
 	var pop := Shapes.new()
 	popcorn_piece(pop, Vector3.ZERO, 0.11)
-	var pop_mesh := pop.mesh(paint)
+	var pop_mesh := pop.mesh(Shapes.bright())
 	for i in 14:
 		_piece(pop_mesh, _kettle)
 	var heap := Shapes.new()
@@ -224,7 +233,7 @@ func _machine(paint: Material) -> void:
 		var a := i * 2.4
 		var r := 0.72 * sqrt(i / 40.0)
 		popcorn_piece(heap, Vector3(cos(a) * r, 0.30 * (1.0 - r), sin(a) * r), 0.13)
-	_tray = _piece(heap.mesh(paint))
+	_tray = _piece(heap.mesh(Shapes.bright()))
 	_tray.position = at + Vector3(0, 1.0, 0)
 	_lamps = []
 	for i in 3:                                       # one lights up for each third of the batch
@@ -234,13 +243,13 @@ func _machine(paint: Material) -> void:
 		var m := StandardMaterial3D.new()
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		node.material_override = m
-		node.position = at + Vector3(1.02, 0.6, -0.5 + i * 0.5)
+		node.position = at + Vector3(1.08, 2.52, -0.5 + i * 0.5)
 		_lamps.append(node)
 
 static func popcorn_piece(s: RefCounted, at: Vector3, size: float) -> void:
 	for i in 4:
 		var a := i * 2.1 + at.x * 7.0
-		s.lump(at + Vector3(cos(a), 0.4 * sin(a * 1.7), sin(a)) * size * 0.45, Vector3.ONE * size * 0.55, 5, 3, Color("fff6dc") if i < 3 else Color("ffd77a"))
+		s.lump(at + Vector3(cos(a), 0.4 * sin(a * 1.7), sin(a)) * size * 0.45, Vector3.ONE * size * 0.55, 5, 3, [Color("fffaf0"), Color("fff0d2"), Color("f0dcb4"), Color("ffd77a")][i])
 
 func _stall(paint: Material) -> void:
 	var at := _spot("stall")
@@ -307,10 +316,7 @@ func _make_signs(_paint: Material) -> void:
 	var s := Shapes.new()
 	s.bar(Vector3(0, 0.45, 0), Vector3(0, 0.0, 0), 0.32, 0.0, 4, Color("ffd23f"))
 	s.box(Vector3(0, 0.72, 0), Vector3(0.2, 0.5, 0.2), Color("ffd23f"))
-	var bright := StandardMaterial3D.new()
-	bright.vertex_color_use_as_albedo = true
-	bright.vertex_color_is_srgb = true
-	bright.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var bright := Shapes.bright()
 	_arrow = _piece(s.mesh(bright))
 	for id: String in ["machine", "stall"]:
 		var ring := Shapes.new()
@@ -326,7 +332,7 @@ func _make_signs(_paint: Material) -> void:
 func wanted() -> String:
 	if _rules.popcorn > 0:
 		return "stall"
-	if _rules.tray > 0 or (_rules.corn >= int(_rules.data["machine"]["corn"]) and _rules.popping_until == 0):
+	if _rules.tray > 0 or _rules.corn >= _rules.value("machine.corn"):
 		return "machine"
 	return ""
 
@@ -428,9 +434,8 @@ func _show_bits() -> void:
 	_bits.visible_instance_count = count
 
 func _show_hub() -> void:
-	var m: Dictionary = _rules.data["machine"]
 	var pops: bool = _rules.popping_until != 0
-	var left := float(_rules.popping_until - _rules.tick) / float(m["ticks"]) if pops else 0.0
+	var left := float(_rules.popping_until - _rules.tick) / float(_rules.value("machine.ticks")) if pops else 0.0
 	_kettle.visible = pops
 	if pops:
 		for i in _kettle.get_child_count():
@@ -442,7 +447,7 @@ func _show_hub() -> void:
 	for i in 3:
 		var on: bool = pops and (1.0 - left) * 3.0 >= i or _rules.tray > 0
 		(_lamps[i].material_override as StandardMaterial3D).albedo_color = Color("ffe066") if on else Color("6b4a3a")
-	_tray.visible = _rules.tray > 0
+	_goods.show_tick()
 	var to := wanted()
 	_arrow.visible = to != ""
 	if to != "":

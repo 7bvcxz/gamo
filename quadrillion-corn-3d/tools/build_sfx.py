@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Every sound of Quadrillion Corn (3D), made from nothing but the Python standard library: no samples and no downloads, so there is nothing to license.
+Each sound has its own seed, so a rerun writes the same bytes.
+  python3 quadrillion-corn-3d/tools/build_sfx.py [folder]
+Every file peaks at PEAK; how loud each is played, and that all together never clip, is src/view/sound.gd's.
+"""
+import math, os, random, struct, sys, wave
+SR = 44100
+PEAK = 0.5
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "sounds")
+
+def n_of(s): return int(s * SR)
+def fall(n, attack, decay):
+    a = max(1, n_of(attack))
+    return [(i / a if i < a else math.exp(-(i - a) / SR / decay)) for i in range(n)]
+def tone(f0, f1, n, curve=1.0):
+    out, ph = [], 0.0
+    for i in range(n):
+        ph += 2 * math.pi * (f0 + (f1 - f0) * (i / n) ** curve) / SR
+        out.append(math.sin(ph))
+    return out
+def noise(rng, n): return [rng.uniform(-1, 1) for _ in range(n)]
+def low(x, hz):
+    a, s, out = 1 - math.exp(-2 * math.pi * hz / SR), 0.0, []
+    for v in x: s += a * (v - s); out.append(s)
+    return out
+def band(x, lo, hi):
+    y = low(low(x, hi), hi); z = low(y, lo)
+    return [a - b for a, b in zip(y, z)]
+def mul(x, e, g=1.0): return [a * b * g for a, b in zip(x, e)]
+def mix(length, *parts):                     # parts: (start in seconds, samples)
+    out = [0.0] * n_of(length)
+    for at, x in parts:
+        k = n_of(at)
+        for i, v in enumerate(x):
+            if k + i < len(out): out[k + i] += v
+    return out
+def save(name, x):
+    top = max(abs(v) for v in x); tail = n_of(0.008)
+    x = [v / top * PEAK * min(1.0, (len(x) - i) / tail) for i, v in enumerate(x)]
+    with wave.open(os.path.join(OUT, name + ".wav"), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+        w.writeframes(b"".join(struct.pack("<h", int(v * 32767)) for v in x))
+
+def rustle(rng, length, lo, hi, grains):     # dry leaves: many short ticks of coloured noise
+    parts = []
+    for _ in range(grains):
+        d = rng.uniform(0.008, 0.03); n = n_of(d)
+        parts.append((rng.uniform(0, 1) ** 1.6 * (length - d), mul(band(noise(rng, n), lo, hi), fall(n, 0.002, d / 3), rng.uniform(0.3, 1))))
+    return mix(length, *parts)
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    for k in range(3):                       # the hand on the stalk: a dull knock and leaves
+        r = random.Random(100 + k); n = n_of(0.10)
+        save(f"blow_{k + 1}", mix(0.24, (0, mul(tone(190 - 14 * k, 95, n, 0.5), fall(n, 0.002, 0.028), 0.9)), (0.0, [0.9 * v for v in rustle(r, 0.22, 1400, 5200, 34)])))
+    for k in range(2):                       # the third blow: a crisp snap, a pop, leaves coming down
+        r = random.Random(200 + k); s = n_of(0.03); p = n_of(0.12)
+        save(f"cut_{k + 1}", mix(0.42, (0, mul(band(noise(r, s), 900, 7000), fall(s, 0.0008, 0.007), 2.2)), (0.018, mul(tone(330 + 30 * k, 720 + 40 * k, p, 0.6), fall(p, 0.003, 0.032), 0.75)), (0.05, [0.7 * v for v in rustle(r, 0.36, 1100, 4300, 46)])))
+    r = random.Random(300)                   # cobs into the hopper: wood, one after another
+    save("load", mix(0.34, *[(0.045 * i + r.uniform(0, 0.012), mul(tone(r.uniform(230, 330), 170, n_of(0.07), 0.5), fall(n_of(0.07), 0.001, 0.016), r.uniform(0.6, 1))) for i in range(6)]))
+    for k in range(4):                       # one kernel
+        r = random.Random(400 + k); p = n_of(0.055); f = 420 + 95 * k
+        save(f"pop_{k + 1}", mix(0.09, (0, mul(tone(f, f * 2.1, p, 0.5), fall(p, 0.0012, 0.012), 1.0)), (0, mul(band(noise(r, p), 700, 6000), fall(p, 0.0005, 0.004), 1.1))))
+    bell = lambda f, d: mix(d, (0, mul(tone(f, f, n_of(d)), fall(n_of(d), 0.002, d / 4.5))), (0, mul(tone(2.76 * f, 2.76 * f, n_of(d)), fall(n_of(d), 0.001, d / 14), 0.28)))
+    save("done", mix(0.75, (0, bell(784, 0.5)), (0.12, bell(1047, 0.6))))                       # a batch is ready
+    r = random.Random(600)
+    save("collect", mix(0.30, (0, rustle(r, 0.26, 700, 3200, 60)), (0.02, mul(tone(300, 560, n_of(0.16)), fall(n_of(0.16), 0.02, 0.05), 0.35))))
+    coins = [(0.0, 1568), (0.055, 2093), (0.11, 1760), (0.165, 2637)]
+    save("sale", mix(0.85, *[(t, [0.7 * v for v in bell(f, 0.42)]) for t, f in coins], (0.0, mul(tone(196, 196, n_of(0.12)), fall(n_of(0.12), 0.002, 0.03), 0.5))))
+    save("tap", mix(0.05, (0, mul(tone(880, 700, n_of(0.045)), fall(n_of(0.045), 0.001, 0.010)))))
+if __name__ == "__main__": main()

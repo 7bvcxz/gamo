@@ -6,12 +6,14 @@
 |---|---|
 | `tests/run.sh` | 헤드리스 시험 전부를 동시에: 모든 스크립트의 컴파일, 실제 장면 띄우기, 규칙. 엔진 오류가 한 줄이라도 있으면 실패 |
 | `tests/play.sh first_sale` | 렌더된 화면에서 실제 입력 이벤트로 새 게임부터 첫 판매까지. `PLAY_FULL=1`이면 90초를 채운다 |
+| `tests/play.sh hub` | 22개를 손으로 거두어 넣고, 떠나 있다가 꺼내고, 판다. 장면마다 그림 |
 | `tests/play.sh frames` | 같은 네 장면의 프레임 시간, 드로 콜, 삼각형. 소프트웨어 GL이라 서로 비교할 때만 쓴다 |
 | `tests/play.sh fields` | 손으로 길을 내고 되돌아온다. 그다음은 표시된 QA 고정 상황: 10,000그루 밭을 한꺼번에 비우며 프레임마다 시간을 잰다 |
 | `tests/web.sh fields` | 폰 크기 화면. 브라우저의 지도가 리눅스와 같은가, 허브와 10,000그루 밭 가운데의 프레임 시간(게임 자신의 몫은 `own_…`) |
 | `tests/play.sh feel` | 한 번의 타격을 틱마다 그린 그림, 멈춘 화면. `SIZE=1266x585`나 `SIZE=585x1266`이면 폰 모양에서 엄지 두 개로 |
 | `tests/web.sh smoke` | Web 빌드를 실제 브라우저에서 키보드와 마우스로. `REBUILD=1`이면 새로 내보낸다 |
 | `tests/web.sh phone [upright]` | 폰 모양의 화면에서 손가락 여럿으로. 데스크톱 브라우저의 흉내이고 폰이 아니다 |
+| `tests/web.sh sound` | 스피커로 실제로 나가는 신호를 잰다: 들리는가, 넘치지 않는가, 끄면 정말 0인가. 표시된 QA 고정 상황 |
 | `MAP=<web fields가 만든 map.json> RELEASE=1 tests/web.sh handset` | USB로 이은 실제 안드로이드 폰의 Chrome에서. 이 컴퓨터의 빌드를 열 뿐 아무 데도 올리지 않는다. 폰을 깨우고 눕히고 되돌리는 일은 부르는 쪽이 한다 |
 | `tools/conformance.sh [live]` | Studio 어댑터가 게임과 맞는가 |
 | `tools/gate.sh [suite …]` | Studio 품질 게이트 |

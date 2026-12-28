@@ -23,6 +23,8 @@ const LEFT := {
 	"main.gd:settings": "the player's own keys and speed of the head: not part of a run, in a file of their own",
 	"main.gd:touch": "the fingers on the glass: they are where they are, whatever is loaded",
 	"main.gd:sheet": "the pause screen: shown from main.paused (show_now)",
+	"main.gd:tree": "the upgrades' page: shown from main.page (show_now)",
+	"main.gd:sound": "what is heard: Studio listens to nothing",
 }
 
 func capabilities() -> Dictionary:
@@ -116,8 +118,8 @@ func project(select: String) -> Dictionary:
 	if select == "game" or select.begins_with("game."):
 		return carry.pick({"game": {"fingerprint": carry.fingerprint([game], _opts()), "version": str(ProjectSettings.get_setting("application/config/version", ""))}}, select)
 	var all := {"tick": clock(), "paused": game.paused, "corn": r.corn, "popcorn": r.popcorn, "cents": str(r.cents), "harvested": r.harvested, "sold": r.sold,
-		"machine": {"left": maxi(0, r.popping_until - r.tick), "tray": r.tray},
-		"player": {"x": r.pos.x, "y": r.pos.y, "z": r.pos.z, "yaw": r.yaw, "pitch": r.pitch, "aimed": r.aimed(), "cluster": r.here()},
+		"machine": {"left": maxi(0, r.popping_until - r.tick), "tray": r.tray, "waiting": r.hopper, "made": r.made},
+		"player": {"x": r.pos.x, "y": r.pos.y, "z": r.pos.z, "yaw": r.yaw, "pitch": r.pitch, "aimed": r.aimed(), "cluster": r.here(), "where": r.where()},
 		"clusters": _clusters(), "rest": {"rules": carry.rest(r, ["news", "data", "field"]), "field": carry.rest(r.field), "luck": str(r.luck.state)}}
 	return all if select == "" or select == "all" else carry.pick(all, select)
 

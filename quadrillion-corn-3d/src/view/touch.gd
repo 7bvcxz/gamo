@@ -4,6 +4,7 @@ extends Control
 ## can also turn the head once it has moved a little: it is the same thumb, and corn is not always straight ahead.
 
 signal pause_wanted
+signal button_wanted(what: String)        # a button of the page above: main.gd names them in `buttons`
 signal wide_wanted                         # the whole glass, without the browser's bars
 
 const REACH := 95.0                        # from the middle of the stick to full speed
@@ -11,6 +12,7 @@ const DEAD := 0.14                         # of that, in which nothing moves
 const SLIP := 16.0                         # how far the striking thumb moves before it turns the head
 const TURN := 0.0042                       # radians for one unit of the canvas
 
+var buttons: Dictionary = {}               # name -> Control: what lies over the world and is pressed, not played
 var move := Vector2.ZERO                   # x to the right, y forward
 var harvest := false
 var _turned := Vector2.ZERO                # radians to the left and up since the last tick
@@ -88,6 +90,9 @@ static func _on(t: TextureRect, at: Vector2, more := 1.15) -> bool:
 
 ## Which job a finger gets where it lands; "" when there is none left for it.
 func job_at(at: Vector2) -> String:
+	for id: String in buttons:
+		if (buttons[id] as Control).is_visible_in_tree() and (buttons[id] as Control).get_global_rect().grow(8.0).has_point(at):
+			return "button:" + id
 	if _on(_stop, at, 1.4):
 		return "pause"
 	if _wide.visible and _on(_wide, at, 1.4):
@@ -109,9 +114,13 @@ func take(event: InputEvent) -> bool:
 		if touch.pressed and not touch.canceled:
 			_land(touch.index, touch.position)
 		else:
-			if _job.get(touch.index, "") == "wide" and not touch.canceled:
-				wide_wanted.emit()              # as the finger leaves: a browser gives nothing for one that only lands
+			var job := String(_job.get(touch.index, ""))
 			_leave(touch.index)
+			if not touch.canceled and job != "" and job_at(touch.position) == job:      # as the finger leaves, and only where it landed
+				if job == "wide":
+					wide_wanted.emit()          # a browser gives nothing for a finger that only lands
+				elif job.begins_with("button:"):
+					button_wanted.emit(job.trim_prefix("button:"))
 		return true
 	if drag != null:
 		_drag(drag.index, drag.position, drag.relative)

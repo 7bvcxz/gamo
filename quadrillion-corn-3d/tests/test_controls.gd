@@ -216,7 +216,7 @@ func upright() -> void:
 		root.size = size
 		await ticks(3)
 		var room := Rect2(Vector2.ZERO, t.size)
-		var all: Array = [t._hand, t._jump, t._stop, t._wide, t._base]
+		var all: Array = [t._hand, t._jump, t._stop, t._wide, t._base, main.hud.upgrade]
 		var inside: bool = all.all(func(c: Control) -> bool: return room.encloses(c.get_rect()))
 		var apart := true
 		for a in all.size():

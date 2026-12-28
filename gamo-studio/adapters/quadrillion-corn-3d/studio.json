@@ -75,6 +75,16 @@
       "where": "tests/play/hands.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/play/hub.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/test_hub.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
     }
   ],
   "commands": [
@@ -325,6 +335,11 @@
       "note": "the picture of the rules as they are, whatever they were before"
     },
     {
+      "where": "src/main.gd:_show_page",
+      "class": "presentation",
+      "note": "which page lies over the world while it stands"
+    },
+    {
       "where": "src/main.gd:_physics_process",
       "class": "rule",
       "note": "one tick: what the hands say goes to the rules, the picture of the tick is made, every ten seconds the game is saved; a pointer the browser took back pauses"
@@ -360,6 +375,14 @@
       "note": "the mouse and the keys: turning, the button, a jump and the pause"
     },
     {
+      "where": "src/main.gd:_press",
+      "class": "hold",
+      "note": "a button over the world: its page opens and the game stands",
+      "hold_reasons": [
+        "paused"
+      ]
+    },
+    {
       "where": "src/main.gd:_go_on",
       "class": "hold",
       "note": "the pause screen's button: the game goes on and the pointer is taken again",
@@ -389,6 +412,11 @@
       "where": "src/rules.gd:step",
       "class": "rule",
       "note": "step"
+    },
+    {
+      "where": "src/rules.gd:value",
+      "class": "rule",
+      "note": "A number of the data as it is for this player now"
     },
     {
       "where": "src/rules.gd:place",
@@ -463,12 +491,17 @@
     {
       "where": "src/rules.gd:_pop",
       "class": "rule",
-      "note": "pop"
+      "note": "The machine works by itself, near or far"
     },
     {
       "where": "src/rules.gd:_sell",
       "class": "rule",
       "note": "sell"
+    },
+    {
+      "where": "src/rules.gd:where",
+      "class": "rule",
+      "note": "Where the player is, for the count at the top"
     },
     {
       "where": "src/rules.gd:here",
@@ -686,6 +719,31 @@
       "note": "How many plants the picture stands for"
     },
     {
+      "where": "src/view/goods.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/goods.gd:spot",
+      "class": "presentation",
+      "note": "spot"
+    },
+    {
+      "where": "src/view/goods.gd:_of",
+      "class": "presentation",
+      "note": "of"
+    },
+    {
+      "where": "src/view/goods.gd:show_tick",
+      "class": "presentation",
+      "note": "show tick"
+    },
+    {
+      "where": "src/view/goods.gd:_show_waiting",
+      "class": "presentation",
+      "note": "As many cobs as wait, up to what the trough holds"
+    },
+    {
       "where": "src/view/hud.gd:build",
       "class": "presentation",
       "note": "build"
@@ -719,6 +777,16 @@
       "where": "src/view/hud.gd:show_tick",
       "class": "presentation",
       "note": "show tick"
+    },
+    {
+      "where": "src/view/hud.gd:_show_money",
+      "class": "presentation",
+      "note": "After a sale the sum that is written runs up to the real one, and what came in stands beside it for a moment"
+    },
+    {
+      "where": "src/view/hud.gd:_show_machine",
+      "class": "presentation",
+      "note": "show machine"
     },
     {
       "where": "src/view/hud.gd:for_fingers",
@@ -764,6 +832,11 @@
       "where": "src/view/pause.gd:_slide",
       "class": "presentation",
       "note": "slide"
+    },
+    {
+      "where": "src/view/pause.gd:_change_sound",
+      "class": "presentation",
+      "note": "change sound"
     },
     {
       "where": "src/view/pause.gd:_swap_hands",
@@ -841,9 +914,44 @@
       "note": "mesh"
     },
     {
-      "where": "src/view/shapes.gd:paint",
+      "where": "src/view/shapes.gd:bright",
       "class": "presentation",
       "note": "The one material of everything that is not corn"
+    },
+    {
+      "where": "src/view/shapes.gd:paint",
+      "class": "presentation",
+      "note": "paint"
+    },
+    {
+      "where": "src/view/sound.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/sound.gd:forget",
+      "class": "presentation",
+      "note": "Nothing that has been is told again"
+    },
+    {
+      "where": "src/view/sound.gd:show_tick",
+      "class": "presentation",
+      "note": "show tick"
+    },
+    {
+      "where": "src/view/sound.gd:_near",
+      "class": "presentation",
+      "note": "near"
+    },
+    {
+      "where": "src/view/sound.gd:peak",
+      "class": "presentation",
+      "note": "What all voices together can reach now, of full scale"
+    },
+    {
+      "where": "src/view/sound.gd:play",
+      "class": "presentation",
+      "note": "play"
     },
     {
       "where": "src/view/touch.gd:build",
@@ -929,6 +1037,11 @@
       "where": "src/view/touch.gd:jumps",
       "class": "environment",
       "note": "jumps"
+    },
+    {
+      "where": "src/view/upgrades.gd:build",
+      "class": "presentation",
+      "note": "build"
     },
     {
       "where": "src/view/world_view.gd:build",
