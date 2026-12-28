@@ -39,7 +39,7 @@ func run() -> void:
 		f.store_string(JSON.stringify({"gpu": RenderingServer.get_video_adapter_name(), "size": str(root.size), "rows": rows}, "  "))
 	print("play OK")
 	main.queue_free()
-	await process_frame
+	await create_timer(0.4).timeout
 	quit(0)
 
 func shot(id: String) -> void:

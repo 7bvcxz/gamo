@@ -75,6 +75,4 @@ func run() -> void:
 	h.note("end", {"corn": r.corn, "harvested": r.harvested, "failures": failures})
 	h.write(out + "/play.json", {"failures": failures}) if out != "" else null
 	print("play %s" % ("OK" if failures == 0 else "FAILED %d" % failures))
-	main.queue_free()
-	await process_frame
-	quit(failures)
+	await h.end(failures)

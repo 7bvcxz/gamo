@@ -82,11 +82,6 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
-      "where": "tests/play/hub.gd:*",
-      "domain": "wall-operational",
-      "consumer": "a test of the game: never shipped, the export leaves it out"
-    },
-    {
       "where": "tests/test_hub.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"

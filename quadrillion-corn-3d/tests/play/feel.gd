@@ -41,9 +41,7 @@ func run() -> void:
 	await h.ticks(2)
 	await h.shot("pause")
 	print("play %s" % ("OK" if failures == 0 else "FAILED"))
-	main.queue_free()
-	await process_frame
-	quit(failures)
+	await h.end(failures)
 
 func blows(r: RefCounted) -> void:
 	h.key(KEY_W, true)

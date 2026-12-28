@@ -89,6 +89,4 @@ func run() -> void:
 	await h.shot("07_upgrades")
 	print("play %s" % ("OK" if failures == 0 else "FAILED"))
 	h.write(OS.get_environment("PLAY_OUT") + "/play.json", {"failures": failures})
-	main.queue_free()
-	await create_timer(0.4).timeout
-	quit(failures)
+	await h.end(failures)

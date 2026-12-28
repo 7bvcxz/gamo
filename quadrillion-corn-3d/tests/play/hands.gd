@@ -173,3 +173,9 @@ func write(file: String, more := {}) -> void:
 	all.merge(more)
 	f.store_string(JSON.stringify(all, "  "))
 	f.close()
+
+## The end of a run. The audio thread lets go of what it played in its next mix: a run that ends sooner reports a resource still in use.
+func end(failures: int) -> void:
+	main.queue_free()
+	await tree.create_timer(0.4).timeout
+	tree.quit(failures)

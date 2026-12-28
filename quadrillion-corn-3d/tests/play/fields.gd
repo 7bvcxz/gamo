@@ -52,9 +52,7 @@ func run() -> void:
 	h.note("end", {"failures": failures})
 	h.write(out + "/play.json", {"failures": failures, "traces": traces, "gpu": RenderingServer.get_video_adapter_name(), "size": str(root.size)})
 	print("play %s" % ("OK" if failures == 0 else "FAILED %d" % failures))
-	main.queue_free()
-	await process_frame
-	quit(failures)
+	await h.end(failures)
 
 ## FIXTURE, not play: the player is put before the field of 10,000 and it is cut by the test, not earned.
 func fixture() -> void:
