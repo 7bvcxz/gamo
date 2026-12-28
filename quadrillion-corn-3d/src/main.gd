@@ -8,7 +8,8 @@ const WorldView := preload("res://src/view/world_view.gd")
 const Hud := preload("res://src/view/hud.gd")
 const SAVE_EVERY := 600                   # ticks between two saves
 const TURN_PER_PIXEL := 0.0022            # radians for one pixel of the mouse
-const DEAF_AFTER_CATCH := 6               # ticks after the pointer is taken in which its motion is not the hand's: a browser tells one big jump there
+const DEAF_AFTER_CATCH := 6               # ticks after the pointer is taken in which its motion is not the hand's
+const NO_HAND := 400.0                    # pixels in one event no hand makes: Chromium tells the way to the window's middle as one, some time after
 
 var rules := Rules.new()
 var paused := false
@@ -117,7 +118,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_paused(false)
 			catch_mouse()
 	elif motion != null and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		if rules.tick < _deaf_until:
+		if rules.tick < _deaf_until or motion.screen_relative.length() > NO_HAND:
 			return
 		_turned -= motion.screen_relative * TURN_PER_PIXEL
 	elif event.is_action_pressed("jump"):

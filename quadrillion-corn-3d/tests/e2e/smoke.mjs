@@ -16,8 +16,10 @@ ok(s.harvested >= 1 && s.corn === s.harvested, `a corn is cut with the mouse but
 ok(await g.page.evaluate(() => document.pointerLockElement !== null), 'the pointer is taken by the first click');
 ok(Math.abs(await pitch()) < 0.03, `taking the pointer does not turn the head (pitch ${(await pitch()).toFixed(3)})`);
 await g.page.screenshot({ path: `${out}/02_first_corn.png` });
-await g.page.mouse.move(700, 330, { steps: 6 });
-ok(Math.abs(await pitch()) > 0.02, `and the mouse turns it (pitch ${(await pitch()).toFixed(3)})`);
+// in a headless browser a taken pointer tells each move as a jump there and one back, so the motion itself is handed to the page here
+await g.page.evaluate(() => { for (let i = 0; i < 10; i++) document.querySelector('canvas').dispatchEvent(new PointerEvent('pointermove', { bubbles: true, movementX: 0, movementY: -10 })); });
+await g.page.waitForTimeout(900);                       // the save is written before the tick that takes the motion in
+ok(Math.abs(await pitch() - 0.22) < 0.01, `and a motion of 100 pixels up turns it by 0.22 (pitch ${(await pitch()).toFixed(3)})`);
 await g.page.mouse.up();
 const was = s.tick;
 await g.page.reload(); await g.page.waitForTimeout(4500);
