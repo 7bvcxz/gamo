@@ -83,8 +83,8 @@ func run() -> void:
 	await pointer()
 	main.queue_free()
 	await process_frame
-	print("%s controls (%d checks)" % ["PASS" if failures == 0 and checks >= 36 else "FAILED", checks])
-	quit(mini(failures, 100) if checks >= 36 else 99)
+	print("%s controls (%d checks)" % ["PASS" if failures == 0 and checks >= 44 else "FAILED", checks])
+	quit(mini(failures, 100) if checks >= 44 else 99)
 
 func fingers() -> void:
 	var r: RefCounted = main.rules
@@ -155,7 +155,22 @@ func fingers() -> void:
 	await ticks(3)
 	ok(r.pos.y > 0.1 and r.yaw == yaw and blows() == before, "the jumping thumb jumps, and does nothing else")
 	finger(3, middle(t._jump), false)
+	var asked := [0]
+	t.wide_wanted.disconnect(t.wide_wanted.get_connections()[0]["callable"])
+	t.wide_wanted.connect(func() -> void: asked[0] += 1)
+	ok(t.job_at(middle(t._wide)) == "look", "where a page cannot have the whole glass, no button takes a finger")
+	t.widens = true
+	await process_frame
+	await process_frame
+	finger(3, middle(t._wide), true)
+	await ticks(2)
+	ok(asked[0] == 0, "the button for the whole glass asks nothing while a finger lands")
+	finger(3, middle(t._wide), false)
+	await ticks(2)
+	finger(3, middle(t._wide), true)
+	finger(3, middle(t._wide), false, true)
 	await ticks(60)
+	ok(asked[0] == 1 and r.yaw == yaw, "but once when it leaves, and not when it is taken away")
 	ok(r.pos.y == 0.0, "once")
 
 func cancelled() -> void:
@@ -201,7 +216,7 @@ func upright() -> void:
 		root.size = size
 		await ticks(3)
 		var room := Rect2(Vector2.ZERO, t.size)
-		var all: Array = [t._hand, t._jump, t._stop, t._base]
+		var all: Array = [t._hand, t._jump, t._stop, t._wide, t._base]
 		var inside: bool = all.all(func(c: Control) -> bool: return room.encloses(c.get_rect()))
 		var apart := true
 		for a in all.size():

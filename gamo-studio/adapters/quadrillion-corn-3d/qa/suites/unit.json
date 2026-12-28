@@ -31,6 +31,31 @@
       }
     },
     {
+      "id": "controls",
+      "type": "godot-script",
+      "title": "Fingers, keys and a mouse through the engine's own input: one job a finger, letting go, own keys, the hold (tests/test_controls.gd)",
+      "requirements": [
+        "REQ-FINGERS",
+        "REQ-LETGO",
+        "REQ-KEYS",
+        "REQ-HOLD"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_controls.gd"
+      }
+    },
+    {
       "id": "field",
       "type": "godot-script",
       "title": "The fields: exact sizes, one closed sea, borders, first and last plant, a way through, the picture (tests/test_field.gd)",

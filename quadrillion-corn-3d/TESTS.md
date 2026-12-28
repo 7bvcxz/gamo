@@ -9,13 +9,18 @@
 | `tests/play.sh frames` | 같은 네 장면의 프레임 시간, 드로 콜, 삼각형. 소프트웨어 GL이라 서로 비교할 때만 쓴다 |
 | `tests/play.sh fields` | 손으로 길을 내고 되돌아온다. 그다음은 표시된 QA 고정 상황: 10,000그루 밭을 한꺼번에 비우며 프레임마다 시간을 잰다 |
 | `tests/web.sh fields` | 폰 크기 화면. 브라우저의 지도가 리눅스와 같은가, 허브와 10,000그루 밭 가운데의 프레임 시간(게임 자신의 몫은 `own_…`) |
+| `tests/play.sh feel` | 한 번의 타격을 틱마다 그린 그림, 멈춘 화면. `SIZE=1266x585`나 `SIZE=585x1266`이면 폰 모양에서 엄지 두 개로 |
 | `tests/web.sh smoke` | Web 빌드를 실제 브라우저에서 키보드와 마우스로. `REBUILD=1`이면 새로 내보낸다 |
+| `tests/web.sh phone [upright]` | 폰 모양의 화면에서 손가락 여럿으로. 데스크톱 브라우저의 흉내이고 폰이 아니다 |
+| `MAP=<web fields가 만든 map.json> RELEASE=1 tests/web.sh handset` | USB로 이은 실제 안드로이드 폰의 Chrome에서. 이 컴퓨터의 빌드를 열 뿐 아무 데도 올리지 않는다. 폰을 깨우고 눕히고 되돌리는 일은 부르는 쪽이 한다 |
 | `tools/conformance.sh [live]` | Studio 어댑터가 게임과 맞는가 |
 | `tools/gate.sh [suite …]` | Studio 품질 게이트 |
 
 게임의 함수를 더하거나 지우면 `python3 tools/studio_inventory.py`, 규칙이나 자리를 바꾸면 `tests/play/plan_keys.gd`로 시나리오를 다시 만든다.
 
 자동 실행이 말해 주는 것은 "이렇게 할 수 있고 이만큼 걸린다"까지다. 재미와 이해는 사람이 해 봐야 안다.
+
+브라우저 시험은 디버그로 내보낸 빌드에서 돈다. 릴리스 빌드는 스크립트 오류를 콘솔에 적지 않아서 "오류 없음"이 아무것도 말해 주지 않는다. 릴리스는 `RELEASE=1`로, 속도를 잴 때와 마지막 확인에 쓴다.
 
 그리는 시험(`play.sh`, `web.sh`)은 한 번에 하나만 돌린다. 둘이 함께 돌면 CPU로 그리는 일이 서로를 굶겨서, 게임이 멈춘 것처럼 보인다.
 

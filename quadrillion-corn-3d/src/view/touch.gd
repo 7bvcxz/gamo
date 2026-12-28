@@ -4,6 +4,7 @@ extends Control
 ## can also turn the head once it has moved a little: it is the same thumb, and corn is not always straight ahead.
 
 signal pause_wanted
+signal wide_wanted                         # the whole glass, without the browser's bars
 
 const REACH := 95.0                        # from the middle of the stick to full speed
 const DEAD := 0.14                         # of that, in which nothing moves
@@ -23,6 +24,8 @@ var _knob: TextureRect = null
 var _hand: TextureRect = null
 var _jump: TextureRect = null
 var _stop: TextureRect = null
+var _wide: TextureRect = null
+var widens := false                        # whether this page may have the whole glass: an iPhone's may not
 
 func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -32,9 +35,14 @@ func build() -> void:
 	_hand = _picture("hand", 176.0)
 	_jump = _picture("jump", 124.0)
 	_stop = _picture("pause", 64.0)
+	_wide = _picture("wide", 64.0)
+	widens = OS.has_feature("web") and bool(JavaScriptBridge.eval("document.fullscreenEnabled === true"))      # what comes is a whole number
 	visible = OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile")
 	resized.connect(_place)
 	_place()
+
+func _process(_delta: float) -> void:
+	_wide.visible = widens and not DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
 
 func _picture(id: String, side: float) -> TextureRect:
 	var t := TextureRect.new()
@@ -61,6 +69,7 @@ func _place() -> void:
 	_middle(_hand, Vector2(r.end.x - 130.0, r.end.y - 140.0))
 	_middle(_jump, Vector2(r.end.x - 108.0, r.end.y - 312.0))
 	_middle(_stop, Vector2(r.position.x + r.size.x * 0.5, r.position.y + 48.0))
+	_middle(_wide, Vector2(r.position.x + r.size.x * 0.5 + 100.0, r.position.y + 48.0))
 	if not "stick" in _job.values():
 		_rest_stick()
 
@@ -81,6 +90,8 @@ static func _on(t: TextureRect, at: Vector2, more := 1.15) -> bool:
 func job_at(at: Vector2) -> String:
 	if _on(_stop, at, 1.4):
 		return "pause"
+	if _wide.visible and _on(_wide, at, 1.4):
+		return "wide"
 	if _on(_hand, at) and not "harvest" in _job.values():
 		return "harvest"
 	if _on(_jump, at) and not "jump" in _job.values():
@@ -98,6 +109,8 @@ func take(event: InputEvent) -> bool:
 		if touch.pressed and not touch.canceled:
 			_land(touch.index, touch.position)
 		else:
+			if _job.get(touch.index, "") == "wide" and not touch.canceled:
+				wide_wanted.emit()              # as the finger leaves: a browser gives nothing for one that only lands
 			_leave(touch.index)
 		return true
 	if drag != null:

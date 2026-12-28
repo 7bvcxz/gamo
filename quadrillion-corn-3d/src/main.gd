@@ -50,6 +50,7 @@ func _ready() -> void:
 	over.add_child(touch)
 	touch.build()
 	touch.pause_wanted.connect(set_paused.bind(true))
+	touch.wide_wanted.connect(DisplayServer.window_set_mode.bind(DisplayServer.WINDOW_MODE_FULLSCREEN))
 	sheet = Pause.new()
 	over.add_child(sheet)
 	settings.read()

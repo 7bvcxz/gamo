@@ -3,7 +3,7 @@
   "game": "quadrillion-corn-3d",
   "adapter_version": "0.1.0",
   "sdk_range": "^0.2.3",
-  "verified_game_commit": "5c82fead7802b970440a540718dce81c49e905ed",
+  "verified_game_commit": "217eca133c993fc17568d523e93c1f928e77355c",
   "quantum": {
     "unit": "tick",
     "value": {
@@ -851,6 +851,11 @@
       "note": "build"
     },
     {
+      "where": "src/view/touch.gd:_process",
+      "class": "environment",
+      "note": "process"
+    },
+    {
       "where": "src/view/touch.gd:_picture",
       "class": "environment",
       "note": "picture"
@@ -1206,7 +1211,7 @@
     "dir": "qa",
     "note": "the quality gate: requirements and six suites"
   },
-  "verified_source_tree_sha256": "9ac38e3fedcedb50d24962626aad176ad174dd08c190b438161ae14c5b875c3b",
-  "verified_adapter_sha256": "2ae71f3f48c12f726edc31cb053bd2d4f6475a67e99bb0082696a5f49dc273cb",
+  "verified_source_tree_sha256": "d3b976c2c108241d3ef3409149b4c87c8131cf4c14d86a75baba43b782124749",
+  "verified_adapter_sha256": "ef69bec2ea10e77d5fa9e1b2e5e6f219dbc38f344fa54d6a66bf713d86938fc8",
   "verified_sdk_sha256": "c4d674a687d200fd09c79925117bc7558f0df78ec38c827f5473f2f37849ac54"
 }

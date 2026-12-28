@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # The Web build in a real browser, from a local address:  tests/web.sh <spec> [arguments]     (tests/e2e/<spec>.mjs)
-# The build goes to $SCRATCH/web and is kept between runs; REBUILD=1 makes it anew. Nothing of docs/ is touched.
+# The build goes to $SCRATCH/web-debug and is kept between runs; REBUILD=1 makes it anew. Nothing of docs/ is touched.
+# It is a debug export: a release one says nothing of a script's error, so "no error in the console" is only worth something with this one.
+# RELEASE=1 takes the export that players get ($SCRATCH/web): for measuring, and once for the smoke.
 set -u
 cd "$(dirname "$0")/.."
 spec="$1"; shift
-SCRATCH="${SCRATCH:-$(mktemp -d)}"; W="$SCRATCH/web"; mkdir -p "$SCRATCH"
+SCRATCH="${SCRATCH:-$(mktemp -d)}"; W="$SCRATCH/web-debug"; how=--export-debug; [ "${RELEASE:-0}" = 1 ] && { W="$SCRATCH/web"; how=--export-release; }; mkdir -p "$SCRATCH"
 if [ "${REBUILD:-0}" = 1 ] || [ ! -f "$W/index.pck" ]; then
   rm -rf "$W"; mkdir -p "$W" "$SCRATCH/web-home/godot"
   ln -sfn "${GODOT_TEMPLATES:-$HOME/.local/share/godot/export_templates}" "$SCRATCH/web-home/godot/export_templates"
-  XDG_DATA_HOME="$SCRATCH/web-home" timeout 300 godot --headless --path . --export-release Web "$W/index.html" >"$W/export.log" 2>&1
+  XDG_DATA_HOME="$SCRATCH/web-home" timeout 300 godot --headless --path . "$how" Web "$W/index.html" >"$W/export.log" 2>&1
   if [ ! -f "$W/index.pck" ] || grep -qE 'SCRIPT ERROR|^ERROR' "$W/export.log"; then grep -E 'ERROR' -A2 "$W/export.log" | head; echo "EXPORT FAILED"; exit 1; fi
   echo "export: pack $(stat -c %s "$W/index.pck") bytes"
 fi

@@ -8,6 +8,7 @@
 | 수치 | `data/rules.json` |
 | 규칙(화면을 모른다. 시간은 틱으로만 센다) | `src/rules.gd`, 옥수수는 `src/field.gd` |
 | 입력을 규칙으로, 규칙을 그림으로 | `src/main.gd` |
+| 손가락, 멈춘 화면, 플레이어의 설정 | `src/view/touch.gd`, `src/view/pause.gd`, `src/settings.gd` |
 | 그림 | `src/view/` (모양은 모두 `shapes.gd`가 수로 만든다. 남의 모델이나 그림은 없다) |
 | 진행 기록 | `PROGRESS.md` |
 | 시험 | `TESTS.md` |
@@ -17,6 +18,6 @@ godot --path quadrillion-corn-3d            # 플레이. 저장은 진짜 저장
 quadrillion-corn-3d/tests/run.sh            # 규칙 시험
 ```
 
-조작: WASD로 걷고 마우스로 본다. 화살표나 IJKL로도 볼 수 있다. 왼쪽 버튼이나 F를 누르고 있으면 수확, Space로 뛰고, Esc로 멈춘다.
+조작: WASD로 걷고 마우스로 본다. 화살표나 IJKL로도 볼 수 있다. 왼쪽 버튼이나 F를 누르고 있으면 수확, Space로 뛰고, Esc로 멈춘다. 멈춘 화면에서 보는 속도와 키를 바꾼다. 폰에서는 왼쪽 엄지로 걷고 오른쪽을 끌어서 본다.
 
 아이콘(`assets/icons/*.svg`, `icon.svg`)은 이 게임을 위해 손으로 썼다.

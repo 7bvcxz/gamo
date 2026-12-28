@@ -1,0 +1,122 @@
+// The Web build on a real Android phone over USB: Chrome there opens this computer's own copy, nothing is published.
+//   tests/web.sh handset            (ANDROID_SERIAL when there is more than one phone)
+// It opens one tab of its own and closes it; the other tabs are never attached to. Turning and unlocking the phone, and putting it back, are the caller's.
+// Fingers: the many-fingered play goes in through Chrome's own touch input; one long press comes from Android itself (adb shell input).
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { judge, num } from './lib.mjs';
+const [folder, out] = process.argv.slice(2);
+const { ok, end } = judge();
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8' }).trim();
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.pck': 'application/octet-stream', '.png': 'image/png' };
+const server = http.createServer((q, a) => {
+  const f = path.join(folder, path.normalize(new URL(q.url, 'http://x').pathname));
+  if (!f.startsWith(folder) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { a.writeHead(404); return a.end(); }
+  a.writeHead(200, { 'content-type': TYPES[path.extname(f)] ?? 'application/octet-stream', 'cache-control': 'no-store' }); fs.createReadStream(f).pipe(a);
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const port = server.address().port, dev = port + 1 > 65535 ? port - 1 : port + 1;
+adb('reverse', `tcp:${port}`, `tcp:${port}`);
+adb('forward', `tcp:${dev}`, 'localabstract:chrome_devtools_remote');
+let ws = null, target = null, session = null;
+const KEY = 'user://quadrillion-corn-3d_save.json';
+try {
+  const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${dev}/json/version`)).json();
+  ws = new WebSocket(webSocketDebuggerUrl);
+  await new Promise((r, j) => { ws.onopen = r; ws.onerror = () => j(new Error('no DevTools')); });
+  let last = 0; const open = new Map(), errors = [];
+  ws.onmessage = (m) => {
+    const d = JSON.parse(m.data);
+    if (d.id) { const p = open.get(d.id); open.delete(d.id); if (!p) return; d.error ? p[1](new Error(JSON.stringify(d.error))) : p[0](d.result); }
+    else if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.text);
+    else if (d.method === 'Runtime.consoleAPICalled') { const t = d.params.args.map((x) => x.value).join(' '); if (d.params.type === 'error' || /SCRIPT ERROR|^ERROR/.test(t)) errors.push(t); }
+  };
+  const cdp = (method, params = {}, own = true) => new Promise((r, j) => { const id = ++last; open.set(id, [r, j]); ws.send(JSON.stringify({ id, method, params, ...(own && session ? { sessionId: session } : {}) })); });
+  const run = async (expression) => { const r = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.text); return r.result.value; };
+  target = (await cdp('Target.createTarget', { url: 'about:blank' }, false)).targetId;
+  session = (await cdp('Target.attachToTarget', { targetId: target, flatten: true }, false)).sessionId;
+  await cdp('Runtime.enable'); await cdp('Page.enable');
+  const url = `http://localhost:${port}/index.html`;
+  const shot = (name) => { fs.writeFileSync(`${out}/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 })); };
+  const flush = async () => { await run(`document.dispatchEvent(new Event('visibilitychange'))`); await wait(200); return run(`JSON.parse(localStorage.getItem('${KEY}') ?? 'null')?.rules ?? null`); };
+  const boot = async (after = 0) => { const from = Date.now(); await cdp('Page.navigate', { url });      // after: the tick the save has, or the page would seem to play while it loads
+    for (;;) { await wait(250); const s = await flush().catch(() => null); if (s?.tick > after + 5) return Date.now() - from; if (Date.now() - from > 60000) throw new Error('the game did not start: ' + errors.join(' | ')); } };
+  const first = await boot();
+  const look = () => run(`(() => { const g = document.createElement('canvas').getContext('webgl2'); const x = g.getExtension('WEBGL_debug_renderer_info'); const c = document.querySelector('canvas'); return { w: innerWidth, h: innerHeight, dpr: devicePixelRatio, canvas: [c.width, c.height], card: x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '' }; })()`);
+  let page = await look();
+  console.log(`PHONE ${adb('shell', 'getprop', 'ro.product.model')}, Android ${adb('shell', 'getprop', 'ro.build.version.release')}, ${JSON.stringify(page)}, playing after ${first} ms`);
+  let upright, unit, W, H; const measure = () => { upright = page.h > page.w; unit = upright ? page.w / 720 : Math.min(page.h / 720, page.w / 1280); W = page.w / unit; H = page.h / unit; }; measure();
+  const down = new Map();
+  const send = (type) => cdp('Input.dispatchTouchEvent', { type, touchPoints: [...down].map(([id, [x, y]]) => ({ id, x: x * unit, y: y * unit })) });
+  const put = async (id, x, y) => { const had = down.has(id); down.set(id, [x, y]); await send(had ? 'touchMove' : 'touchStart'); };
+  const lift = async (id) => { down.delete(id); await send(down.size ? 'touchMove' : 'touchEnd'); };
+  const spot = { strike: () => [W - 130, H - 140], stick: () => [190, H - 200], stop: () => [W / 2, 48], wide: () => [W / 2 + 100, 48] };
+  const rows = [];
+  const frames = async (what, meanwhile = null) => {
+    const counting = run(`new Promise((done) => { const all = []; let last = performance.now(); const from = last; const f = (t) => { all.push(t - last); last = t; t - from < 6000 ? requestAnimationFrame(f) : done(all.slice(2)); }; requestAnimationFrame(f); })`);
+    let going = true; counting.finally(() => { going = false; });
+    for (let i = 0; meanwhile && going; i++) await meanwhile(i);
+    const ms = (await counting).sort((a, b) => a - b);
+    const row = { what, fps: +(1000 * ms.length / ms.reduce((a, b) => a + b, 0)).toFixed(1), p50_ms: +ms[ms.length >> 1].toFixed(1), p95_ms: +ms[Math.floor(ms.length * 0.95)].toFixed(1), max_ms: +ms.at(-1).toFixed(1) };
+    rows.push(row); console.log('PHONE', JSON.stringify(row));
+  };
+  // a finger that turns the head to and fro, so that something moves: a still page is drawn less often on this kind of display
+  const turning = async (i) => { const x = W * 0.6 + 70 * Math.sin(i / 9); await put(9, x, H * 0.28); await wait(12); };
+  let s = await flush();
+  await frames('hub, the first seconds, turning', turning); await lift(9);
+  shot('01_hub');
+  // where the page is on the glass: one touch from Android tells. The glass is as large as Android says, turned with the page
+  const glass = adb('shell', 'wm', 'size').match(/(\d+)x(\d+)$/).slice(1).map(Number); if (!upright) glass.reverse();
+  let k = 1, off = [0, 0];
+  const locate = async () => {
+    await run(`(() => { window.__at = null; window.__see ??= (addEventListener('touchstart', (e) => { const t = e.touches[0]; window.__at ??= [t.clientX, t.clientY]; }, { capture: true }), 1); })()`);
+    adb('shell', 'input', 'tap', String(Math.round(glass[0] * 0.6)), String(Math.round(glass[1] * 0.45))); await wait(500);
+    const at = await run('window.__at'); if (!at) return false;
+    k = page.dpr; off = [glass[0] * 0.6 - at[0] * k, glass[1] * 0.45 - at[1] * k]; return true;
+  };
+  const real = (at) => [Math.round(at[0] * unit * k + off[0]), Math.round(at[1] * unit * k + off[1])].map(String);
+  ok(await locate(), `a touch of Android's own arrives in the page (its corner is at ${off.map(Math.round)})`);
+  // the whole glass: the button works only for a true touch
+  const widen = async () => { adb('shell', 'input', 'tap', ...real(spot.wide())); await wait(2500); page = await look(); measure(); };
+  const was_tall = page.h; await widen();
+  ok(await run('document.fullscreenElement !== null') && page.h > was_tall, `the button gives the whole glass (${was_tall} -> ${page.h} high, drawn at ${page.canvas})`);
+  ok(await locate(), `and touches arrive there (its corner is at ${off.map(Math.round)})`);
+  shot('01_whole');
+  await frames('hub, whole glass, turning', turning); await lift(9);
+  // walk to the corn and cut two plants with both thumbs. The head is turned back by hand
+  for (let i = 0; i < 12 && Math.abs(num((s = await flush()).yaw)) > 0.004; i++) { const by = num(s.yaw) / 0.0042; await put(9, W * 0.6, H * 0.3); await put(9, W * 0.6 + Math.max(-300, Math.min(300, by)), H * 0.3); await lift(9); await wait(250); }
+  const straight = num(s.yaw);
+  { const [x, y] = spot.stick(); await put(1, x, y); await put(1, x, y - 90); await put(2, ...spot.strike()); }
+  for (const from = Date.now(); (s = await flush()).harvested < 2 && Date.now() - from < 30000;) await wait(200);
+  shot('02_two_thumbs');
+  ok(s.harvested >= 2, `two thumbs walk and cut on the phone (tick ${s.tick}, ${s.harvested} plants)`);
+  ok(Math.abs(num(s.yaw) - straight) < 0.001, 'and the head has not turned by itself');
+  await lift(1); await frames('at the edge of the field, cutting'); await lift(2); await wait(1200);
+  const was = (await flush()).struck_at;
+  const [sx, sy] = real(spot.strike());
+  adb('shell', 'input', 'swipe', sx, sy, sx, sy, '2500'); s = await flush();
+  ok(s.struck_at > was + 60, `a press of Android's own on the hand strikes on and on (${s.struck_at - was} ticks later)`);
+  const [px, py] = real(spot.stop()); adb('shell', 'input', 'tap', px, py); await wait(400);
+  const held = (await flush()).tick; await wait(700);
+  ok((await flush()).tick === held, 'and one on the pause button pauses'); shot('03_pause');
+  // FIXTURE: into the middle of the field of 10,000 by a changed save, to measure there
+  const big = JSON.parse(fs.readFileSync(process.env.MAP)).fields.find((f) => f.size === 10000);
+  const place = Buffer.alloc(16); place.writeInt32LE(9, 0); place.writeFloatLE(big.x, 4); place.writeFloatLE(0, 8); place.writeFloatLE(big.z, 12);
+  const save = JSON.parse(await run(`localStorage.getItem('${KEY}')`)); save.rules.pos = { is: 'fixture', bytes: place.toString('base64') };
+  const fix = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(save))})` });
+  await boot(save.rules.tick); await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: fix.identifier });
+  page = await look(); measure(); await frames('middle of 10,000, the first seconds, turning', turning); await lift(9);
+  await locate(); await widen(); ok(await run('document.fullscreenElement !== null'), `the whole glass again there (${page.canvas})`); shot('04_middle_of_10000');
+  await frames('middle of 10,000, turning', turning); await lift(9);
+  await put(2, ...spot.strike()); await frames('middle of 10,000, cutting'); await lift(2);
+  ok(errors.length === 0, `no error in the console ${JSON.stringify(errors.slice(0, 3))}`);
+  fs.writeFileSync(`${out}/phone.json`, JSON.stringify({ page, first_ms: first, rows }, null, 2));
+} catch (e) { ok(false, String(e.stack ?? e)); } finally {
+  if (session) await new Promise((r) => { ws.send(JSON.stringify({ id: 1e6, sessionId: session, method: 'Storage.clearDataForOrigin', params: { origin: `http://localhost:${port}`, storageTypes: 'all' } })); setTimeout(r, 600); });
+  if (target) { ws.send(JSON.stringify({ id: 1e6 + 1, method: 'Target.closeTarget', params: { targetId: target } })); await wait(600); }
+  ws?.close(); adb('reverse', '--remove', `tcp:${port}`); adb('forward', '--remove', `tcp:${dev}`); server.close();
+}
+end();

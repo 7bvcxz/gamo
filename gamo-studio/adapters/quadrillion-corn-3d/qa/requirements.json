@@ -52,6 +52,30 @@
    "source": "src/main.gd _want; scenarios/first-minute.json"
   },
   {
+   "id": "REQ-FINGERS",
+   "risk": "high",
+   "text": "Each finger has one job from landing to leaving: walking, turning, striking and jumping at once, a button never turns or strikes the world, and no touch counts again as a mouse",
+   "source": "#236; tests/test_controls.gd fingers; tests/e2e/phone.mjs, handset.mjs"
+  },
+  {
+   "id": "REQ-LETGO",
+   "risk": "high",
+   "text": "A pause, a lost window or a touch the system takes away lets go of everything: nothing walks, turns or strikes by itself afterwards",
+   "source": "#236; tests/test_controls.gd cancelled, pointer"
+  },
+  {
+   "id": "REQ-KEYS",
+   "risk": "medium",
+   "text": "Keys can be changed and none ever does two things; the player's own settings outlive a new game",
+   "source": "#236; tests/test_controls.gd keyboard"
+  },
+  {
+   "id": "REQ-HOLD",
+   "risk": "high",
+   "text": "Holding strikes every sixty ticks exactly, and tapping fast is no faster",
+   "source": "#234, #236; tests/test_controls.gd fingers; tests/test_loop.gd blows"
+  },
+  {
    "id": "REQ-DATA",
    "risk": "medium",
    "text": "The data passes its schema, and the numbers of design/DESIGN.md are those of the data",
