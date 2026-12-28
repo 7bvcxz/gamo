@@ -251,6 +251,7 @@ func show_tick() -> void:
 			corn.fell(int(n["plant"]))
 	_seen = _rules.news_count
 	corn.refresh()
+	corn.near(_rules.place())
 	_was = _is
 	_is = _rules.eye()
 	_show_blows()

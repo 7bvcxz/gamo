@@ -57,6 +57,11 @@
       "consumer": "rules.tick"
     },
     {
+      "where": "tests/play/frames.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/play/hands.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -488,9 +493,19 @@
       "note": "corn mesh"
     },
     {
+      "where": "src/view/corn_view.gd:plain_mesh",
+      "class": "presentation",
+      "note": "The same plant from afar"
+    },
+    {
       "where": "src/view/corn_view.gd:grow",
       "class": "presentation",
       "note": "grow"
+    },
+    {
+      "where": "src/view/corn_view.gd:near",
+      "class": "presentation",
+      "note": "Which squares are near enough to be drawn whole"
     },
     {
       "where": "src/view/corn_view.gd:fell",
@@ -576,6 +591,11 @@
       "where": "src/view/shapes.gd:bar",
       "class": "presentation",
       "note": "A round bar from one place to another, thick `r0` where it begins and `r1` where it ends; closed at both"
+    },
+    {
+      "where": "src/view/shapes.gd:pipe",
+      "class": "presentation",
+      "note": "A bar open at both ends, for what is seen only from the side"
     },
     {
       "where": "src/view/shapes.gd:_corners",

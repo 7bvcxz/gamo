@@ -51,6 +51,18 @@ func bar(from: Vector3, to: Vector3, r0: float, r1: float, sides: int, colour: C
 			tri(to, to + a * r1, to + b * r1, last, along)
 		tri(from, from + b * r0, from + a * r0, colour, -along)
 
+## A bar open at both ends, for what is seen only from the side.
+func pipe(from: Vector3, to: Vector3, r0: float, r1: float, sides: int, colour: Color) -> void:
+	var along := (to - from).normalized()
+	var x := along.cross(Vector3.RIGHT if absf(along.x) < 0.9 else Vector3.UP).normalized()
+	var z := x.cross(along)
+	for i in sides:
+		var a := x * cos(TAU * i / sides) + z * sin(TAU * i / sides)
+		var b := x * cos(TAU * (i + 1) / sides) + z * sin(TAU * (i + 1) / sides)
+		var n := (a + b).normalized() if sides > 2 else z * (1.0 if i == 0 else -1.0)
+		_corners([from + a * r0, from + b * r0, to + b * r1], [colour, colour, colour], n)
+		_corners([from + a * r0, to + b * r1, to + a * r1], [colour, colour, colour], n)
+
 func _corners(places: Array, colours: Array, normal: Vector3) -> void:
 	var flip: bool = ((places[2] - places[0]) as Vector3).cross(places[1] - places[0]).dot(normal) < 0.0
 	for i: int in ([0, 2, 1] if flip else [0, 1, 2]):
