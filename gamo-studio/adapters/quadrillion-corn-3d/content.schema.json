@@ -16,7 +16,8 @@
     "machine",
     "stall",
     "walls",
-    "world"
+    "world",
+    "upgrades"
    ],
    "properties": {
     "format": {
@@ -38,7 +39,8 @@
       "jump_mps",
       "gravity_mps2",
       "look_key_dps",
-      "pitch_max_deg"
+      "pitch_max_deg",
+      "walk_pct"
      ],
      "properties": {
       "walk_mps": {
@@ -96,6 +98,13 @@
        "maximum": 89,
        "x-role": "balance",
        "x-unit": "deg"
+      },
+      "walk_pct": {
+       "type": "integer",
+       "minimum": 10,
+       "maximum": 1000,
+       "x-role": "balance",
+       "x-unit": "percent"
       }
      }
     },
@@ -162,7 +171,8 @@
       "damage",
       "cooldown_ticks",
       "reach_m",
-      "touch_m"
+      "touch_m",
+      "targets"
      ],
      "properties": {
       "damage": {
@@ -192,6 +202,13 @@
        "maximum": 1,
        "x-role": "balance",
        "x-unit": "m"
+      },
+      "targets": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 100,
+       "x-role": "balance",
+       "x-unit": "plants"
       }
      }
     },
@@ -206,7 +223,8 @@
       "z",
       "half_x",
       "half_z",
-      "zone_m"
+      "zone_m",
+      "pots"
      ],
      "properties": {
       "corn": {
@@ -264,6 +282,13 @@
        "maximum": 20,
        "x-role": "area",
        "x-unit": "m"
+      },
+      "pots": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000,
+       "x-role": "balance",
+       "x-unit": "batches"
       }
      }
     },
@@ -519,6 +544,80 @@
             "x-role": "area"
            }
           }
+         }
+        }
+       }
+      }
+     }
+    },
+    "upgrades": {
+     "type": "array",
+     "minItems": 1,
+     "maxItems": 200,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "icon",
+       "at",
+       "needs",
+       "cents",
+       "adds"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$",
+        "x-role": "id"
+       },
+       "icon": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+       },
+       "at": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+         "type": "number",
+         "minimum": -50,
+         "maximum": 50
+        }
+       },
+       "needs": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 100
+        }
+       },
+       "cents": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 100,
+        "items": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 1000000000000000,
+         "x-role": "balance",
+         "x-unit": "hundredths of a dollar"
+        }
+       },
+       "adds": {
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": {
+         "type": "array",
+         "minItems": 1,
+         "maxItems": 100,
+         "items": {
+          "type": "integer",
+          "minimum": -1000000,
+          "maximum": 1000000,
+          "x-role": "balance",
+          "x-unit": "added to the number of this key"
          }
         }
        }

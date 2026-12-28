@@ -27,11 +27,12 @@ var touch: Control = null                 # view/touch.gd
 var sheet: Control = null                 # view/pause.gd
 var tree: Control = null                  # view/upgrades.gd
 var sound: Node = null                    # view/sound.gd
-var page := ""                            # what lies over the world while it stands: "" is the pause screen, "upgrades" the tree
+var page := ""                            # what lies over the world while it goes on: "" or "upgrades". The hands rest, the machine does not
 var _turned := Vector2.ZERO               # what the mouse has turned since the last tick, in radians, before the player's own speed
 var _holds := false                       # the mouse button is down on the world
 var _jumps := false                       # a jump was asked for since the last tick
 var _taps := false                        # and a blow: a button that went down and up between two ticks was pressed all the same
+var _buys := ""                           # an upgrade was pressed since the last tick
 var _deaf_until := 0                      # the tick from which the mouse turns the head again
 var _caught := false                      # the mouse was taken: when it is free again without us, the player pressed Escape
 
@@ -66,6 +67,7 @@ func _ready() -> void:
 	over.add_child(tree)
 	tree.build()
 	tree.closed.connect(_go_on)
+	tree.wanted.connect(func(id: String) -> void: _buys = id)
 	sheet = Pause.new()
 	over.add_child(sheet)
 	settings.read()
@@ -115,12 +117,19 @@ func show_now() -> void:
 	view.resync()
 	view.look(1.0, Vector2.ZERO)
 	hud.show_tick(rules, paused, touch.visible)
+	tree.begin(rules)
 	_show_page()
 
-## The page over the world: the pause screen or the tree, and none while it runs.
+## What lies over the world: the pause screen, the tree, or nothing.
 func _show_page() -> void:
-	sheet.visible = paused and page == ""
-	tree.visible = paused and page == "upgrades"
+	sheet.visible = paused
+	if page == "upgrades" and not paused:
+		if not tree.visible:
+			tree.open()
+	else:
+		tree.visible = false
+	hud.visible = not tree.visible
+	touch.modulate.a = 0.0 if tree.visible else 1.0      # not `visible`: that says whether there are fingers at all
 
 func _physics_process(_delta: float) -> void:
 	if _caught and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -135,6 +144,7 @@ func _physics_process(_delta: float) -> void:
 	if smooth:
 		sound.show_tick(rules)            # Studio runs many times faster than anyone could listen
 	hud.show_tick(rules, paused, touch.visible)
+	tree.show_tick()
 	if not smooth:
 		_look()
 
@@ -149,17 +159,31 @@ func _look() -> void:
 
 ## What the hands say in this tick.
 func _want() -> Dictionary:
+	if page != "":                        # hands on a page: they neither walk nor strike
+		var only := Rules.NOTHING.duplicate()
+		only["buy"] = _buys
+		_let_go()
+		return only
 	var keys := Input.get_vector("look_right", "look_left", "look_down", "look_up")
 	var out := {
 		"move": (Input.get_vector("move_left", "move_right", "move_back", "move_forward") + touch.move).limit_length(1.0),
 		"look": (_turned + touch.turned()) * settings.look + keys * deg_to_rad(float(rules.data["player"]["look_key_dps"])) / Rules.TICKS_PER_SECOND,
 		"jump": _jumps or touch.jumps() or Input.is_action_pressed("jump"),
 		"harvest": _holds or _taps or touch.strikes() or Input.is_action_pressed("harvest"),
+		"buy": "",
 	}
 	_turned = Vector2.ZERO
 	_jumps = false
 	_taps = false
 	return out
+
+## Whatever the hands held or had asked for is over.
+func _let_go() -> void:
+	_holds = false
+	_taps = false
+	_jumps = false
+	_turned = Vector2.ZERO
+	_buys = ""
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
@@ -176,6 +200,11 @@ func _input(event: InputEvent) -> void:
 	if paused:
 		if sheet.take(event):
 			get_viewport().set_input_as_handled()
+	elif page != "":
+		if event.is_action_pressed("upgrade"):      # Tab would walk through the buttons before it got to _unhandled_input
+			_go_on()
+			get_viewport().set_input_as_handled()
+		return                            # its buttons hear the finger as the mouse the engine makes of it
 	elif touch.take(event) or (event is InputEventMouse and event.device == InputEvent.DEVICE_ID_EMULATION):
 		get_viewport().set_input_as_handled()       # the engine makes a mouse out of every touch: a button would hear each finger twice
 
@@ -183,9 +212,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	var press := event as InputEventMouseButton
 	var motion := event as InputEventMouseMotion
 	if press != null and press.button_index == MOUSE_BUTTON_LEFT and press.device != InputEvent.DEVICE_ID_EMULATION:
-		_holds = press.pressed and not paused
+		var plays := not paused and page == ""
+		_holds = press.pressed and plays
 		_taps = _taps or _holds
-		if press.pressed and not paused:
+		if press.pressed and plays:
 			touch.visible = false             # a real mouse: there are no thumbs on the glass
 			catch_mouse()
 	elif motion != null and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -193,21 +223,24 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		_turned -= motion.screen_relative * TURN_PER_PIXEL
 	elif event.is_action_pressed("jump"):
-		_jumps = true
+		_jumps = page == ""
 	elif event.is_action_pressed("pause"):
-		set_paused(not paused)
-	elif event.is_action_pressed("upgrade"):
-		if paused and page == "upgrades":
+		if page != "":
 			_go_on()
-		elif not paused:
-			_press("upgrades")
+		else:
+			set_paused(not paused)
+	elif event.is_action_pressed("upgrade") and not paused:
+		_press("upgrades")
 
-## A button that lies over the world: the world stands while its page is open.
+## A button that lies over the world opens its page: the world goes on, the hands are on the page.
 func _press(what: String) -> void:
-	set_paused(true, what)
+	page = what
+	_rest()
+	_show_page()
 
-## The pause screen's button. The click that ends the pause also takes the pointer again; it strikes nothing.
+## The pause screen's button, and a page's. The click that ends it also takes the pointer again; it strikes nothing.
 func _go_on() -> void:
+	page = ""
 	set_paused(false)
 	if not touch.visible:
 		catch_mouse()
@@ -221,18 +254,21 @@ func catch_mouse() -> void:
 	_deaf_until = rules.tick + DEAF_AFTER_CATCH
 	_caught = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 
-func set_paused(on: bool, what := "") -> void:
+func set_paused(on: bool) -> void:
 	paused = on
-	page = what if on else ""
+	page = "" if on else page
 	_show_page()
 	if on:
-		_holds = false
-		_taps = false
-		touch.let_go()
+		_rest()
 		sheet.for_fingers(touch.visible)
 		sheet.show_now()
 		sheet.asks = ""
-		_caught = false
-		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	hud.show_tick(rules, paused, touch.visible)
+
+## The hands leave the world: the pointer is free and nothing is held any more.
+func _rest() -> void:
+	_let_go()
+	touch.let_go()
+	_caught = false
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

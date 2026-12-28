@@ -65,6 +65,38 @@ func mouse(by: Vector2) -> void:
 	e.screen_relative = by
 	Input.parse_input_event(e)
 
+## A click on something that lies over the world, at a place of the canvas.
+func click(at: Vector2) -> void:
+	var there: Vector2 = tree.root.get_final_transform() * at
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.position = there
+		e.global_position = there
+		e.pressed = down
+		Input.parse_input_event(e)
+		await ticks(2)
+
+## Open the tree, buy one, and leave it open.
+func buy(id: String) -> bool:
+	if main.page != "upgrades":
+		key(KEY_TAB, true)
+		key(KEY_TAB, false)
+		await ticks(40)
+	for i in 90:                                      # it has grown and stands still: a player waits for what moves
+		if main.tree._born.has(id) and main.tree._out(id) >= 1.0:
+			break
+		await ticks(1)
+	var had: int = rules().level(id)
+	await click(main.tree._nodes[id].get_global_rect().get_center())
+	await ticks(2)
+	return rules().level(id) == had + 1
+
+func close_page() -> void:
+	key(KEY_ESCAPE, true)
+	key(KEY_ESCAPE, false)
+	await ticks(3)
+
 func let_go() -> void:
 	for c in _down.keys():
 		if c is String:
@@ -117,6 +149,7 @@ func go(at: Vector2, near := 0.5, most := 2400) -> bool:
 			before[n] = c
 			todo.append(n)
 	if goal < 0:
+		note("no way", {"from": str(rules().place()), "to": str(at), "cells": todo.size()})
 		return false
 	var way: Array[int] = [goal]
 	while way[0] != from:
@@ -124,7 +157,8 @@ func go(at: Vector2, near := 0.5, most := 2400) -> bool:
 	# only the corners matter
 	for k in range(1, way.size()):
 		if k == way.size() - 1 or way[k + 1] - way[k] != way[k] - way[k - 1]:
-			if k < way.size() - 1 and not await walk_to(f.centre(way[k]), 0.3, most):
+			if not await walk_to(f.centre(way[k]), 0.3, most):
+				note("stuck", {"at": str(rules().place()), "to": str(f.centre(way[k])), "corner": k, "of": way.size()})
 				return false
 	return await walk_to(at, near, most)
 
@@ -177,5 +211,7 @@ func write(file: String, more := {}) -> void:
 ## The end of a run. The audio thread lets go of what it played in its next mix: a run that ends sooner reports a resource still in use.
 func end(failures: int) -> void:
 	main.queue_free()
-	await tree.create_timer(0.4).timeout
+	var from := Time.get_ticks_msec()                # by the wall: a run may be faster than that
+	while Time.get_ticks_msec() - from < 400:
+		await tree.process_frame
 	tree.quit(failures)

@@ -15,6 +15,7 @@ const HEARD := {
 	"popped": [["done"], 0.36, "machine"],
 	"collected": [["collect"], 0.5, "machine"],
 	"sold": [["sale"], 0.5, "stall"],
+	"bought": [["buy"], 0.5, ""],
 }
 const POPS := ["pop_1", "pop_2", "pop_3", "pop_4"]
 const POP_EVERY := 5                       # ticks; about three of four are heard, so that it never ticks like a clock

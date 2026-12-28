@@ -47,6 +47,8 @@ func _save_and_back() -> void:
 	r.made = 7
 	r.pos = Vector3(-8.6, 0.0, -3.7)
 	r.luck.randi()
+	r.cents += 500 + 3000
+	ok(r.buy("hand") and r.buy("quick"), "two upgrades are bought")
 	steps(r, 9, {"move": Vector2(0.4, -0.9)})
 	r.tray = 3
 	steps(r, 1, {"jump": true, "harvest": true})

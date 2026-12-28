@@ -24,6 +24,7 @@ const LEFT := {
 	"main.gd:touch": "the fingers on the glass: they are where they are, whatever is loaded",
 	"main.gd:sheet": "the pause screen: shown from main.paused (show_now)",
 	"main.gd:tree": "the upgrades' page: shown from main.page (show_now)",
+	"main.gd:_buys": "a press on the tree that no tick has seen yet",
 	"main.gd:sound": "what is heard: Studio listens to nothing",
 }
 
@@ -120,6 +121,7 @@ func project(select: String) -> Dictionary:
 	var all := {"tick": clock(), "paused": game.paused, "corn": r.corn, "popcorn": r.popcorn, "cents": str(r.cents), "harvested": r.harvested, "sold": r.sold,
 		"machine": {"left": maxi(0, r.popping_until - r.tick), "tray": r.tray, "waiting": r.hopper, "made": r.made},
 		"player": {"x": r.pos.x, "y": r.pos.y, "z": r.pos.z, "yaw": r.yaw, "pitch": r.pitch, "aimed": r.aimed(), "cluster": r.here(), "where": r.where()},
+		"upgrades": {"page": game.page, "owned": r.owned.duplicate(), "shown": _shown()},
 		"clusters": _clusters(), "rest": {"rules": carry.rest(r, ["news", "data", "field"]), "field": carry.rest(r.field), "luck": str(r.luck.state)}}
 	return all if select == "" or select == "all" else carry.pick(all, select)
 
@@ -130,22 +132,38 @@ func _clusters() -> Dictionary:
 		out[c["id"]] = {"size": c["size"], "cut": game.rules.field.cut[i]}
 	return out
 
+## The upgrades the player can see, and what the next one of each costs in hundredths (-1: bought out).
+func _shown() -> Dictionary:
+	var out := {}
+	for u in game.rules.data["upgrades"]:
+		if game.rules.shown(u["id"]):
+			out[u["id"]] = game.rules.price(u["id"])
+	return out
+
 func state_hash() -> String:
 	return JSON.stringify(project("all"), "", true, true).sha256_text()
 
-## The two buildings and the plant in reach, where they are on the screen.
+## The two buildings, the plant in reach and, while the tree is open, its nodes: where they are on the screen.
 func entities(kind: String, offset: int, limit: int) -> Dictionary:
-	if not kind in ["", "building", "plant"]:        # no kind asks for every kind
+	if not kind in ["", "building", "plant", "upgrade"]:        # no kind asks for every kind
 		return {"error": "no kind %s" % kind}
 	var ids: Array = []
-	if kind != "plant":
+	if kind in ["", "building"]:
 		ids.append_array(["building:machine", "building:stall"])
-	if kind != "building" and game.rules.aimed() >= 0:
+	if kind in ["", "upgrade"] and game.page == "upgrades":
+		ids.append_array(_shown().keys().map(func(n: String) -> String: return "upgrade:" + n))
+	if kind in ["", "plant"] and game.rules.aimed() >= 0:
 		ids.append("plant:%d" % game.rules.aimed())
 	return {"items": ids.slice(offset, offset + limit).map(entity), "total": ids.size()}
 
 func entity(id: String) -> Dictionary:
 	var name := id.get_slice(":", 1)
+	if id.begins_with("upgrade:"):
+		var node: Control = game.tree._nodes.get(name)
+		if game.page != "upgrades" or node == null or not node.is_visible_in_tree():
+			return {}
+		var mid := node.get_global_rect().get_center()
+		return {"id": id, "kind": "upgrade", "x": mid.x, "y": mid.y, "r": node.size.x * 0.5, "level": game.rules.level(name), "price": game.rules.price(name)}
 	var at := Vector3.ZERO
 	if id.begins_with("building:") and name in ["machine", "stall"]:
 		at = Vector3(game.rules.data[name]["x"], 1.2, game.rules.data[name]["z"])

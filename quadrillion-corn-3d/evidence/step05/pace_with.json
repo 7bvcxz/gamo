@@ -1,0 +1,280 @@
+{
+  "buys": true,
+  "corn": 390,
+  "earned_dollars": 5424,
+  "note": "a projection by a scripted player, not a person",
+  "rows": [
+    {
+      "corn": 10,
+      "earned_dollars": 100,
+      "game_s": 40.68,
+      "n": 1,
+      "wall_s": 7.62,
+      "what": "round"
+    },
+    {
+      "dollars": 5,
+      "game_s": 41.45,
+      "id": "hand",
+      "level": 1,
+      "wall_s": 7.89,
+      "what": "bought"
+    },
+    {
+      "dollars": 30,
+      "game_s": 42.05,
+      "id": "quick",
+      "level": 1,
+      "wall_s": 8.12,
+      "what": "bought"
+    },
+    {
+      "dollars": 40,
+      "game_s": 42.15,
+      "id": "kettle",
+      "level": 1,
+      "wall_s": 8.19,
+      "what": "bought"
+    },
+    {
+      "corn": 30,
+      "earned_dollars": 300,
+      "game_s": 91.5,
+      "n": 2,
+      "wall_s": 17.98,
+      "what": "round"
+    },
+    {
+      "dollars": 60,
+      "game_s": 92.27,
+      "id": "purse",
+      "level": 1,
+      "wall_s": 18.44,
+      "what": "bought"
+    },
+    {
+      "dollars": 80,
+      "game_s": 92.37,
+      "id": "quick",
+      "level": 2,
+      "wall_s": 18.51,
+      "what": "bought"
+    },
+    {
+      "corn": 60,
+      "earned_dollars": 630,
+      "game_s": 159.6,
+      "n": 3,
+      "wall_s": 30.93,
+      "what": "round"
+    },
+    {
+      "dollars": 100,
+      "game_s": 160.37,
+      "id": "feet",
+      "level": 1,
+      "wall_s": 31.38,
+      "what": "bought"
+    },
+    {
+      "dollars": 120,
+      "game_s": 160.47,
+      "id": "kettle",
+      "level": 2,
+      "wall_s": 31.44,
+      "what": "bought"
+    },
+    {
+      "dollars": 120,
+      "game_s": 160.57,
+      "id": "yield",
+      "level": 1,
+      "wall_s": 31.5,
+      "what": "bought"
+    },
+    {
+      "corn": 90,
+      "earned_dollars": 993,
+      "game_s": 225.43,
+      "n": 4,
+      "wall_s": 45.51,
+      "what": "round"
+    },
+    {
+      "dollars": 150,
+      "game_s": 226.2,
+      "id": "purse",
+      "level": 2,
+      "wall_s": 45.99,
+      "what": "bought"
+    },
+    {
+      "dollars": 200,
+      "game_s": 226.3,
+      "id": "quick",
+      "level": 3,
+      "wall_s": 46.05,
+      "what": "bought"
+    },
+    {
+      "corn": 120,
+      "earned_dollars": 1389,
+      "game_s": 286.43,
+      "n": 5,
+      "wall_s": 58.12,
+      "what": "round"
+    },
+    {
+      "dollars": 200,
+      "game_s": 287.2,
+      "id": "pots",
+      "level": 1,
+      "wall_s": 58.49,
+      "what": "bought"
+    },
+    {
+      "dollars": 250,
+      "game_s": 287.3,
+      "id": "wide",
+      "level": 1,
+      "wall_s": 58.55,
+      "what": "bought"
+    },
+    {
+      "corn": 151,
+      "earned_dollars": 1785,
+      "game_s": 327.12,
+      "n": 6,
+      "wall_s": 65.29,
+      "what": "round"
+    },
+    {
+      "dollars": 250,
+      "game_s": 327.88,
+      "id": "feet",
+      "level": 2,
+      "wall_s": 65.75,
+      "what": "bought"
+    },
+    {
+      "corn": 181,
+      "earned_dollars": 2181,
+      "game_s": 363.35,
+      "n": 7,
+      "wall_s": 71.73,
+      "what": "round"
+    },
+    {
+      "dollars": 300,
+      "game_s": 364.12,
+      "id": "yield",
+      "level": 2,
+      "wall_s": 72.18,
+      "what": "bought"
+    },
+    {
+      "corn": 211,
+      "earned_dollars": 2613,
+      "game_s": 398.88,
+      "n": 8,
+      "wall_s": 77.28,
+      "what": "round"
+    },
+    {
+      "dollars": 350,
+      "game_s": 399.65,
+      "id": "kettle",
+      "level": 3,
+      "wall_s": 77.64,
+      "what": "bought"
+    },
+    {
+      "corn": 240,
+      "earned_dollars": 3045,
+      "game_s": 434.37,
+      "n": 9,
+      "wall_s": 81.39,
+      "what": "round"
+    },
+    {
+      "dollars": 400,
+      "game_s": 435.13,
+      "id": "purse",
+      "level": 3,
+      "wall_s": 81.68,
+      "what": "bought"
+    },
+    {
+      "corn": 270,
+      "earned_dollars": 3513,
+      "game_s": 470.93,
+      "n": 10,
+      "wall_s": 85.52,
+      "what": "round"
+    },
+    {
+      "dollars": 500,
+      "game_s": 471.7,
+      "id": "quick",
+      "level": 4,
+      "wall_s": 85.77,
+      "what": "bought"
+    },
+    {
+      "corn": 300,
+      "earned_dollars": 3981,
+      "game_s": 506.33,
+      "n": 11,
+      "wall_s": 89.51,
+      "what": "round"
+    },
+    {
+      "dollars": 600,
+      "game_s": 507.1,
+      "id": "feet",
+      "level": 3,
+      "wall_s": 89.77,
+      "what": "bought"
+    },
+    {
+      "corn": 330,
+      "earned_dollars": 4449,
+      "game_s": 539.58,
+      "n": 12,
+      "wall_s": 93.25,
+      "what": "round"
+    },
+    {
+      "corn": 360,
+      "earned_dollars": 4917,
+      "game_s": 568.52,
+      "n": 13,
+      "wall_s": 96.36,
+      "what": "round"
+    },
+    {
+      "dollars": 700,
+      "game_s": 569.28,
+      "id": "yield",
+      "level": 3,
+      "wall_s": 96.62,
+      "what": "bought"
+    },
+    {
+      "corn": 390,
+      "earned_dollars": 5424,
+      "game_s": 603.87,
+      "n": 14,
+      "wall_s": 100.47,
+      "what": "round"
+    },
+    {
+      "dollars": 800,
+      "game_s": 604.63,
+      "id": "pots",
+      "level": 2,
+      "wall_s": 100.71,
+      "what": "bought"
+    }
+  ]
+}

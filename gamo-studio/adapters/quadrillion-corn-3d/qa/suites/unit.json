@@ -105,6 +105,30 @@
       }
     },
     {
+      "id": "upgrades",
+      "type": "godot-script",
+      "title": "Upgrades: exact prices, what is hidden, every step does something, the page on every screen (tests/test_upgrades.gd)",
+      "requirements": [
+        "REQ-BUY",
+        "REQ-TREE",
+        "REQ-PAGE"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_upgrades.gd"
+      }
+    },
+    {
       "id": "field",
       "type": "godot-script",
       "title": "The fields: exact sizes, one closed sea, borders, first and last plant, a way through, the picture (tests/test_field.gd)",

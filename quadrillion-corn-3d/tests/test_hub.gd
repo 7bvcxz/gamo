@@ -50,16 +50,16 @@ func button() -> void:
 	(up as Button).button_down.connect(func() -> void: heard[0] += 1)
 	finger(0, there, true)
 	await ticks(3)
-	ok(not main.paused, "a finger that lands on it opens nothing yet")
+	ok(main.page == "", "a finger that lands on it opens nothing yet")
 	finger(0, there, false)
 	await ticks(3)
-	ok(main.paused and main.tree.visible and not main.sheet.visible, "when it leaves the tree is open and the world stands")
+	ok(main.page == "upgrades" and main.tree.visible and not main.sheet.visible and not main.paused, "when it leaves the tree is open and the world goes on")
 	ok(heard[0] == 0, "it was opened once: the mouse the engine makes of a finger is not heard as well")
 	ok(blows() == before and r.yaw == yaw, "the finger struck nothing and turned nothing")
 	key(KEY_TAB, true)
 	key(KEY_TAB, false)
 	await ticks(3)
-	ok(not main.paused and not main.tree.visible, "its key closes it")
+	ok(main.page == "" and not main.tree.visible, "its key closes it")
 	key(KEY_TAB, true)
 	key(KEY_TAB, false)
 	await ticks(3)
@@ -74,7 +74,7 @@ func button() -> void:
 	await ticks(1)
 	finger(0, there + Vector2(-300, 200), false)
 	await ticks(3)
-	ok(not main.paused, "a finger that slides off it changes its mind")
+	ok(main.page == "", "a finger that slides off it changes its mind")
 
 func sounds() -> void:
 	var s: Node = main.sound

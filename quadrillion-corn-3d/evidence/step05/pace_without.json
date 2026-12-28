@@ -1,0 +1,64 @@
+{
+  "buys": false,
+  "corn": 180,
+  "earned_dollars": 1800,
+  "note": "a projection by a scripted player, not a person",
+  "rows": [
+    {
+      "corn": 10,
+      "earned_dollars": 100,
+      "game_s": 40.68,
+      "n": 1,
+      "wall_s": 24.56,
+      "what": "round"
+    },
+    {
+      "corn": 30,
+      "earned_dollars": 300,
+      "game_s": 114.83,
+      "n": 2,
+      "wall_s": 56.65,
+      "what": "round"
+    },
+    {
+      "corn": 60,
+      "earned_dollars": 600,
+      "game_s": 225.28,
+      "n": 3,
+      "wall_s": 78.12,
+      "what": "round"
+    },
+    {
+      "corn": 90,
+      "earned_dollars": 900,
+      "game_s": 334.95,
+      "n": 4,
+      "wall_s": 92.68,
+      "what": "round"
+    },
+    {
+      "corn": 120,
+      "earned_dollars": 1200,
+      "game_s": 446.02,
+      "n": 5,
+      "wall_s": 108.38,
+      "what": "round"
+    },
+    {
+      "corn": 150,
+      "earned_dollars": 1500,
+      "game_s": 558.02,
+      "n": 6,
+      "wall_s": 120.94,
+      "what": "round"
+    },
+    {
+      "corn": 180,
+      "earned_dollars": 1800,
+      "game_s": 667.85,
+      "n": 7,
+      "wall_s": 135.84,
+      "what": "round"
+    }
+  ]
+}

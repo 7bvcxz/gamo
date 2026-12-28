@@ -85,6 +85,11 @@
       "where": "tests/test_hub.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/test_upgrades.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
     }
   ],
   "commands": [
@@ -207,6 +212,29 @@
       "symbol": "where",
       "purpose": "the hub, a field or outside",
       "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "shown",
+      "purpose": "whether an upgrade is there for the player at all",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "price",
+      "purpose": "what the next one costs",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "level",
+      "purpose": "how many of an upgrade are owned",
+      "query": true
+    },
+    {
+      "file": "src/view/upgrades.gd",
+      "symbol": "_nodes",
+      "purpose": "where an upgrade is on the screen, for a click"
     },
     {
       "file": "src/field.gd",
@@ -343,7 +371,7 @@
     {
       "where": "src/main.gd:_show_page",
       "class": "presentation",
-      "note": "which page lies over the world while it stands"
+      "note": "what lies over the world: the pause screen, the tree of upgrades, or nothing"
     },
     {
       "where": "src/main.gd:_physics_process",
@@ -366,6 +394,11 @@
       "note": "what the hands say in this tick, as an intent"
     },
     {
+      "where": "src/main.gd:_let_go",
+      "class": "environment",
+      "note": "whatever the hands held or had asked for is over"
+    },
+    {
       "where": "src/main.gd:_notification",
       "class": "io",
       "note": "saves when the window is asked to close, loses the focus or is put away"
@@ -382,11 +415,8 @@
     },
     {
       "where": "src/main.gd:_press",
-      "class": "hold",
-      "note": "a button over the world: its page opens and the game stands",
-      "hold_reasons": [
-        "paused"
-      ]
+      "class": "environment",
+      "note": "a button over the world: its page opens, the hands rest and the world goes on"
     },
     {
       "where": "src/main.gd:_go_on",
@@ -410,6 +440,11 @@
       ]
     },
     {
+      "where": "src/main.gd:_rest",
+      "class": "environment",
+      "note": "the hands leave the world: the pointer is free and nothing is held"
+    },
+    {
       "where": "src/rules.gd:begin",
       "class": "rule",
       "note": "begin"
@@ -423,6 +458,41 @@
       "where": "src/rules.gd:value",
       "class": "rule",
       "note": "A number of the data as it is for this player now"
+    },
+    {
+      "where": "src/rules.gd:upgrade",
+      "class": "rule",
+      "note": "upgrade"
+    },
+    {
+      "where": "src/rules.gd:level",
+      "class": "rule",
+      "note": "level"
+    },
+    {
+      "where": "src/rules.gd:shown",
+      "class": "rule",
+      "note": "Whether the player has come so far that it is there at all"
+    },
+    {
+      "where": "src/rules.gd:price",
+      "class": "rule",
+      "note": "What the next one costs, in hundredths; -1 when there is no next one"
+    },
+    {
+      "where": "src/rules.gd:can_buy",
+      "class": "rule",
+      "note": "can buy"
+    },
+    {
+      "where": "src/rules.gd:buy",
+      "class": "rule",
+      "note": "buy"
+    },
+    {
+      "where": "src/rules.gd:_add_up",
+      "class": "rule",
+      "note": "add up"
     },
     {
       "where": "src/rules.gd:place",
@@ -488,6 +558,16 @@
       "where": "src/rules.gd:strike",
       "class": "rule",
       "note": "One strike of the hand, if it is ready and something is in reach"
+    },
+    {
+      "where": "src/rules.gd:_blow",
+      "class": "rule",
+      "note": "blow"
+    },
+    {
+      "where": "src/rules.gd:_beside",
+      "class": "rule",
+      "note": "The standing plants next to one, those nearest to the player first"
     },
     {
       "where": "src/rules.gd:at_building",
@@ -1048,6 +1128,96 @@
       "where": "src/view/upgrades.gd:build",
       "class": "presentation",
       "note": "build"
+    },
+    {
+      "where": "src/view/upgrades.gd:begin",
+      "class": "presentation",
+      "note": "Another game, or a save that was read"
+    },
+    {
+      "where": "src/view/upgrades.gd:open",
+      "class": "presentation",
+      "note": "Open, with the keys on something that can be bought"
+    },
+    {
+      "where": "src/view/upgrades.gd:_at",
+      "class": "presentation",
+      "note": "at"
+    },
+    {
+      "where": "src/view/upgrades.gd:_fit",
+      "class": "presentation",
+      "note": "Everything that is shown, as large as it fits"
+    },
+    {
+      "where": "src/view/upgrades.gd:show_tick",
+      "class": "presentation",
+      "note": "show tick"
+    },
+    {
+      "where": "src/view/upgrades.gd:_place",
+      "class": "presentation",
+      "note": "place"
+    },
+    {
+      "where": "src/view/upgrades.gd:_grown",
+      "class": "presentation",
+      "note": "How far a branch has grown, 0 to 1; its node opens in the last third"
+    },
+    {
+      "where": "src/view/upgrades.gd:_out",
+      "class": "presentation",
+      "note": "out"
+    },
+    {
+      "where": "src/view/upgrades.gd:_struck",
+      "class": "presentation",
+      "note": "1 in the tick of the last purchase of it, 0 a third of a second later"
+    },
+    {
+      "where": "src/view/upgrades.gd:_draw",
+      "class": "presentation",
+      "note": "draw"
+    },
+    {
+      "where": "src/view/upgrades.gd:_draw_node",
+      "class": "presentation",
+      "note": "draw node"
+    },
+    {
+      "where": "src/view/upgrades.gd:_keys",
+      "class": "presentation",
+      "note": "The keys lead, not a pointer or a finger"
+    },
+    {
+      "where": "src/view/upgrades.gd:_write_change",
+      "class": "presentation",
+      "note": "\"now\", or \"now\" and \"then\" with a small arrow between them"
+    },
+    {
+      "where": "src/view/upgrades.gd:_write",
+      "class": "presentation",
+      "note": "write"
+    },
+    {
+      "where": "src/view/upgrades.gd:_what_of",
+      "class": "presentation",
+      "note": "The words of a node in another game's rules"
+    },
+    {
+      "where": "src/view/upgrades.gd:_what",
+      "class": "presentation",
+      "note": "What it is now, and what the next one makes of it"
+    },
+    {
+      "where": "src/view/upgrades.gd:_say",
+      "class": "presentation",
+      "note": "say"
+    },
+    {
+      "where": "src/view/upgrades.gd:_input",
+      "class": "presentation",
+      "note": "input"
     },
     {
       "where": "src/view/world_view.gd:build",

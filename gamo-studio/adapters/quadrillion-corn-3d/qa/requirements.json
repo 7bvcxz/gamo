@@ -118,6 +118,24 @@
    "source": "qa/suites/performance.json"
   },
   {
+   "id": "REQ-BUY",
+   "risk": "high",
+   "text": "An upgrade costs exactly its price, once for a press; what is not shown, not affordable or bought out is not sold",
+   "source": "#238; tests/test_upgrades.gd money_rules, page"
+  },
+  {
+   "id": "REQ-TREE",
+   "risk": "high",
+   "text": "A new game shows the hand alone for $5; buying reveals what is behind; everything can be reached and each step changes a number of the game",
+   "source": "#238; tests/test_upgrades.gd whole_tree, effects"
+  },
+  {
+   "id": "REQ-PAGE",
+   "risk": "medium",
+   "text": "The whole tree is on the glass of every screen, its nodes apart and large enough for a thumb; nothing pressed on it walks or strikes",
+   "source": "#238; tests/test_upgrades.gd page, fits"
+  },
+  {
    "id": "REQ-EXPORT",
    "risk": "high",
    "text": "A build stands alone: nothing of Studio, no test, no tool, no document in it",

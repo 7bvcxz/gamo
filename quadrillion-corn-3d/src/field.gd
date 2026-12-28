@@ -197,7 +197,7 @@ func centre(id: int) -> Vector2:
 	return Vector2((id % grid - grid / 2 + 0.5) * cell, (id / grid - grid / 2 + 0.5) * cell)
 
 func standing(id: int) -> bool:
-	return id >= 0 and hp[id] > 0
+	return id >= 0 and id < hp.size() and hp[id] > 0
 
 ## Whether nobody can walk there: a plant stands there, or the world ends. An empty cell is open whatever stood in it before.
 func blocked(cx: int, cz: int) -> bool:

@@ -85,7 +85,7 @@ func run() -> void:
 	h.key(KEY_TAB, true)
 	h.key(KEY_TAB, false)
 	await h.ticks(3)
-	ok(main.paused and main.tree.visible, "the upgrade key opens its page")
+	ok(main.page == "upgrades" and main.tree.visible, "the upgrade key opens its page")
 	await h.shot("07_upgrades")
 	print("play %s" % ("OK" if failures == 0 else "FAILED"))
 	h.write(OS.get_environment("PLAY_OUT") + "/play.json", {"failures": failures})

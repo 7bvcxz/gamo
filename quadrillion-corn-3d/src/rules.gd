@@ -10,7 +10,8 @@ const TICKS_PER_SECOND := 60
 const DT := 1.0 / TICKS_PER_SECOND
 
 ## What a player can want in one tick. `move`: x to the right, y forward, at most 1 long. `look`: radians to the left and up.
-const NOTHING := {"move": Vector2.ZERO, "look": Vector2.ZERO, "jump": false, "harvest": false}
+## `buy`: the name of an upgrade, or "".
+const NOTHING := {"move": Vector2.ZERO, "look": Vector2.ZERO, "jump": false, "harvest": false, "buy": ""}
 
 var data: Dictionary = {}            # data/rules.json
 var field := Field.new()             # the corn
@@ -31,14 +32,16 @@ var corn := 0                        # in the bag
 var popcorn := 0                     # in the other bag
 var cents := 0                       # money, in hundredths
 var hopper := 0                      # corn that waits in the machine for its turn, in whole batches
-var popping_until := 0               # the tick the batch in the machine is done; 0: nothing pops
+var popping_until := 0               # the tick what pops in the machine is done; 0: nothing pops
+var popping := 0                     # batches that pop together
 var tray := 0                        # popcorn that waits in the machine
 var harvested := 0                   # plants cut in this run
 var sold := 0                        # popcorn sold in this run
 
 var made := 0                        # popcorn made in this run
 
-var extra: Dictionary = {}           # what upgrades add to a number of the data, by its key ("hand.damage" -> 10). Not saved: it follows from what is owned
+var owned: Dictionary = {}           # upgrade -> how many times it was bought
+var extra: Dictionary = {}           # what they add to a number of the data, by its key ("hand.damage" -> 10). Not saved: it follows from `owned`
 var luck := RandomNumberGenerator.new()
 var news: Array = []                 # what happened, for the screen and for Studio: {kind, tick, ...}; the last 256
 var news_count := 0
@@ -71,6 +74,8 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	harvested = 0
 	sold = 0
 	made = 0
+	popping = 0
+	owned = {}
 	extra = {}
 	news = []
 	news_count = 0
@@ -79,6 +84,8 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 
 func step(want: Dictionary = NOTHING) -> void:
 	tick += 1
+	if want["buy"] != "":
+		buy(want["buy"])
 	_turn(want["look"])
 	_walk(want["move"])
 	_jump(want["jump"])
@@ -91,6 +98,52 @@ func step(want: Dictionary = NOTHING) -> void:
 ## A number of the data as it is for this player now: "machine.ticks", "hand.damage", … Every rule that an upgrade may change asks here.
 func value(key: String) -> int:
 	return int(data[key.get_slice(".", 0)][key.get_slice(".", 1)]) + int(extra.get(key, 0))
+
+# ---- upgrades: money makes a number of the data better, for good ------------------------------------------------------------------
+
+func upgrade(id: String) -> Dictionary:
+	for u in data["upgrades"]:
+		if u["id"] == id:
+			return u
+	return {}
+
+func level(id: String) -> int:
+	return int(owned.get(id, 0))
+
+## Whether the player has come so far that it is there at all. What is not shown cannot be bought.
+func shown(id: String) -> bool:
+	var u := upgrade(id)
+	if u.is_empty():
+		return false
+	for n in u["needs"]:
+		if level(n) < int(u["needs"][n]):
+			return false
+	return true
+
+## What the next one costs, in hundredths; -1 when there is no next one.
+func price(id: String) -> int:
+	var all: Array = upgrade(id).get("cents", [])
+	return int(all[level(id)]) if level(id) < all.size() else -1
+
+func can_buy(id: String) -> bool:
+	return shown(id) and price(id) >= 0 and cents >= price(id)
+
+func buy(id: String) -> bool:
+	if not can_buy(id):
+		return false
+	var paid := price(id)
+	cents -= paid
+	owned[id] = level(id) + 1
+	_add_up()
+	_tell("bought", {"id": id, "level": level(id), "cents": paid})
+	return true
+
+func _add_up() -> void:
+	extra = {}
+	for u in data["upgrades"]:
+		for key in u["adds"]:
+			for i in level(u["id"]):
+				extra[key] = int(extra.get(key, 0)) + int(u["adds"][key][i])
 
 # ---- the body ----------------------------------------------------------------------------------------------------------------
 
@@ -111,7 +164,7 @@ func _turn(by: Vector2) -> void:
 func _walk(move: Vector2) -> void:
 	var p: Dictionary = data["player"]
 	var f := ahead()
-	var aim_for := (Vector2(-f.y, f.x) * move.x + f * move.y).limit_length(1.0) * float(p["walk_mps"])
+	var aim_for := (Vector2(-f.y, f.x) * move.x + f * move.y).limit_length(1.0) * float(p["walk_mps"]) * value("player.walk_pct") / 100.0
 	going = going.move_toward(aim_for, float(p["accel_mps2"]) * DT)
 	if going == Vector2.ZERO:
 		return
@@ -250,13 +303,31 @@ func strike() -> bool:
 		return false
 	ready_at = tick + value("hand.cooldown_ticks")
 	struck_at = tick
+	_blow(id)
+	for other in _beside(id, value("hand.targets") - 1):
+		_blow(other)
+	return true
+
+func _blow(id: int) -> void:
 	if field.hit(id, value("hand.damage")):
 		corn += 1
 		harvested += 1
 		_tell("harvested", {"plant": id})
 	else:
 		_tell("hit", {"plant": id})
-	return true
+
+## The standing plants next to one, those nearest to the player first: what a wider hand takes along.
+func _beside(id: int, most: int) -> Array:
+	var near: Array = []
+	if most <= 0:
+		return near
+	for dz: int in [-1, 0, 1]:
+		for dx: int in [-1, 0, 1]:
+			var other := id + dz * field.grid + dx
+			if (dx != 0 or dz != 0) and field.standing(other):
+				near.append([place().distance_squared_to(field.centre(other)), other])
+	near.sort()
+	return near.slice(0, most).map(func(n: Array) -> int: return n[1])
 
 # ---- the hub: nobody presses anything, being there is enough ---------------------------------------------------------------------
 
@@ -270,9 +341,11 @@ func _pop() -> void:
 	var batch := value("machine.corn")
 	if popping_until != 0 and tick >= popping_until:
 		popping_until = 0
-		tray += value("machine.popcorn")
-		made += value("machine.popcorn")
-		_tell("popped", {"count": value("machine.popcorn")})
+		var out := popping * value("machine.popcorn")
+		popping = 0
+		tray += out
+		made += out
+		_tell("popped", {"count": out})
 	if at_building("machine"):
 		if tray > 0:
 			popcorn += tray
@@ -284,9 +357,10 @@ func _pop() -> void:
 			hopper += whole
 			_tell("loaded", {"corn": whole})
 	if popping_until == 0 and hopper >= batch:
-		hopper -= batch
+		popping = mini(hopper / batch, value("machine.pots"))
+		hopper -= popping * batch
 		popping_until = tick + value("machine.ticks")
-		_tell("popping", {"corn": batch})
+		_tell("popping", {"corn": popping * batch})
 
 func _sell() -> void:
 	if popcorn == 0 or not at_building("stall"):
@@ -326,7 +400,7 @@ func _tell(kind: String, what: Dictionary) -> void:
 ## The variables of a run, by name. A new variable of the rules is added here and is saved: tests/test_rules.gd names the one that is not.
 ## A save from before it was there keeps what a new game gives it.
 const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "holding", "corn", "popcorn", "cents",
-	"hopper", "popping_until", "tray", "harvested", "sold", "made"]
+	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned"]
 
 func to_save() -> Dictionary:
 	var out := {"luck_seed": str(luck.seed), "luck_state": str(luck.state), "field_hp": field.hp, "map": field.mark()}
@@ -339,6 +413,14 @@ func from_save(s: Dictionary) -> void:
 	for k in SAVED:
 		if s.has(k):
 			set(k, _like(s[k], get(k)))
+	var had: Dictionary = owned                    # a save may have an upgrade that is no more, or more of one than there are
+	owned = {}
+	for u in data["upgrades"]:
+		if had.get(u["id"]) is int or had.get(u["id"]) is float:
+			owned[u["id"]] = clampi(int(had[u["id"]]), 0, u["cents"].size())
+	_add_up()
+	if popping_until != 0 and popping == 0:
+		popping = 1                                # a save from before there were pots
 	if s.get("field_hp") is PackedByteArray and s["field_hp"].size() == field.hp.size():
 		_regrow(s["field_hp"])
 	if s.get("luck_seed") is String and s.get("luck_state") is String:

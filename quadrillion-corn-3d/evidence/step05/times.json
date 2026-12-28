@@ -1,0 +1,29 @@
+{
+  "failures": 0,
+  "rows": [
+    {
+      "cents": 10000,
+      "game_s": 41.77,
+      "nine_more_corn_s": 27.0,
+      "wall_s": 41.97,
+      "what": "first sale"
+    },
+    {
+      "game_s": 42.17,
+      "wall_s": 42.42,
+      "what": "first upgrade"
+    },
+    {
+      "game_s": 61.47,
+      "nine_more_corn_s": 16.2,
+      "wall_s": 61.91,
+      "what": "ten corn again"
+    },
+    {
+      "cents": 12500,
+      "game_s": 73.1,
+      "wall_s": 73.53,
+      "what": "second sale"
+    }
+  ]
+}

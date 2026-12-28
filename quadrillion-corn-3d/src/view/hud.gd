@@ -152,6 +152,10 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	_say(popcorn_text, number(rules.popcorn))
 	popcorn_box.visible = rules.made > 0          # from the first batch on, also when it is empty again
 	_show_machine(rules)
+	upgrade.pivot_offset = upgrade.size * 0.5
+	var call_out: bool = rules.data["upgrades"].any(func(u: Dictionary) -> bool: return rules.can_buy(u["id"]))
+	upgrade.scale = Vector2.ONE * (1.05 + 0.07 * sin(rules.tick * 0.11) if call_out else 1.0)      # it breathes while there is something in it for this money
+	upgrade.modulate = Color.WHITE if call_out else Color(0.86, 0.90, 0.88)
 	var batch: int = rules.value("machine.corn")
 	for i in pips.size():
 		pips[i].color = Color("ffcf3f") if rules.corn * pips.size() >= (i + 1) * batch else Color(0, 0, 0, 0.45)
@@ -177,7 +181,7 @@ func _show_money(rules: RefCounted) -> void:
 			age = rules.tick - int(rules.news[i]["tick"])
 			break
 	var runs := smoothstep(14.0, 44.0, age)                 # the coins come over the counter first
-	_say(cash, money(rules.cents if runs >= 1.0 else rules.cents - paid + int(paid * runs) / 100 * 100))
+	_say(cash, money(rules.cents if runs >= 1.0 else maxi(0, rules.cents - paid + int(paid * runs) / 100 * 100)))
 	cash.pivot_offset = Vector2(cash.size.x, cash.size.y * 0.5)
 	cash.scale = Vector2.ONE * (1.0 + 0.22 * sin(PI * clampf((age - 14) / 34.0, 0.0, 1.0)))
 	gain.visible = age < 90
@@ -191,7 +195,7 @@ func _show_machine(rules: RefCounted) -> void:
 	machine_box.visible = pops or rules.tray > 0 or rules.hopper > 0
 	if not machine_box.visible:
 		return
-	machine_bar.size = Vector2(72.0 * (1.0 - float(rules.popping_until - rules.tick) / rules.value("machine.ticks") if pops else 1.0), 9)
+	machine_bar.size = Vector2(72.0 * clampf(1.0 - float(rules.popping_until - rules.tick) / rules.value("machine.ticks"), 0.0, 1.0), 9)
 	machine_bar.color = Color("ffcf3f") if pops else Color("b8f28a")
 	_say(machine_text, number(rules.tray) if rules.tray > 0 else "")
 
