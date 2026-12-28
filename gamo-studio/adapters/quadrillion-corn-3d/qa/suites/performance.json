@@ -8,7 +8,7 @@
     {
       "id": "frame-time",
       "type": "perf",
-      "title": "Frame times, memory and nodes at 1x, then 3,000 ticks at max",
+      "title": "Frame times, memory and nodes at 1x, then 3,000 ticks at max (software GL: the cores are the rasterizer's, so frames are the budget and cores only catch a runaway)",
       "requirements": [
         "REQ-PERF"
       ],
@@ -36,7 +36,7 @@
           "frame_ms_p95": 50,
           "frame_ms_p99": 100,
           "fps_p50_min": 45,
-          "cpu_cores_max": 2.5,
+          "cpu_cores_max": 8,
           "rss_mb_max": 1024,
           "nodes_max": 400,
           "draw_calls_p95_max": 200,
