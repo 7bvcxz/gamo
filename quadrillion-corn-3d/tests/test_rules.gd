@@ -22,7 +22,7 @@ func _confirmed() -> void:
 		for k in String(cells[1]).trim_prefix("`").trim_suffix("`").split("."):
 			at = at[k.to_int()] if at is Array else (at as Dictionary).get(k)
 		found += 1
-		if var_to_str(at if not at is float or at != floorf(at) else int(at)) != String(cells[2]) and JSON.stringify(at) != String(cells[2]):
+		if var_to_str(at if not at is float or at != floorf(at) else int(at)) != String(cells[2]) and JSON.stringify(at) != String(cells[2]) and not (at is Array and at == JSON.parse_string(String(cells[2]))):
 			ok(false, "%s is %s in the data and %s in DESIGN.md" % [cells[1], JSON.stringify(at), cells[2]])
 	ok(found >= 10, "the %d numbers of DESIGN.md are those of the data" % found)
 	part("confirmed")

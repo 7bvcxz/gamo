@@ -199,7 +199,7 @@ func qa() -> void:
 	r.held = "rake"
 	r.cents = 4321
 	r.tick = 90000                                  # an old run: its ticks are far beyond those of the next
-	r._tell("harvested", {"plant": r.field.hp.find(100)})
+	r._tell("harvested", {"plant": r.field.hp.find(100), "first": r.field.hp.find(100), "of": 1, "by": "hand", "yaw": 0.0})
 	await ticks(3)
 	main.save()
 	var mine := Save._text(Save.PATH)

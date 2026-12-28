@@ -153,6 +153,29 @@
       }
     },
     {
+      "id": "tools",
+      "type": "godot-script",
+      "title": "Rake and vacuum: exact footprints at every heading, 300 seeded strikes compared over the whole field, cooldowns, walls (tests/test_tools.gd)",
+      "requirements": [
+        "REQ-ROWS",
+        "REQ-MANY"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_tools.gd"
+      }
+    },
+    {
       "id": "field",
       "type": "godot-script",
       "title": "The fields: exact sizes, one closed sea, borders, first and last plant, a way through, the picture (tests/test_field.gd)",

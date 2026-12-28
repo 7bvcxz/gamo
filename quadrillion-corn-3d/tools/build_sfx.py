@@ -71,5 +71,9 @@ def main():
     notes = [(0.0, 523), (0.07, 659), (0.14, 784), (0.21, 1047)]
     save("buy", mix(0.80, *[(t, [0.8 * v for v in bell(f, 0.45)]) for t, f in notes]))         # an upgrade: a small run upwards
     save("no", mix(0.26, *[(t, mul(tone(f, f * 0.8, n_of(0.11)), fall(n_of(0.11), 0.003, 0.03))) for t, f in [(0.0, 210), (0.11, 165)]]))      # not enough money: two low knocks
+    r = random.Random(700); p = n_of(0.34)   # a rake through many stalks: a broad rustle that comes and goes
+    save("rake", mix(0.36, (0, [v * math.sin(math.pi * min(1.0, i / p)) ** 0.7 for i, v in enumerate(rustle(r, 0.34, 500, 3800, 150))]), (0, mul(band(noise(r, p), 240, 900), [math.sin(math.pi * i / p) ** 2 for i in range(p)], 0.8))))
+    r = random.Random(800); p = n_of(0.42)   # a gulp of the vacuum: air that rises, and a hum under it
+    save("suck", mix(0.44, (0, mul(band(noise(r, p), 500, 2600), [min(1.0, i / p * 3.0) * (1.0 - i / p) for i in range(p)], 1.0)), (0, mul(tone(120, 210, p, 0.5), [min(1.0, i / p * 5.0) * (1.0 - i / p) for i in range(p)], 0.35))))
     save("tap", mix(0.05, (0, mul(tone(880, 700, n_of(0.045)), fall(n_of(0.045), 0.001, 0.010)))))
 if __name__ == "__main__": main()

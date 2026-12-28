@@ -20,6 +20,8 @@ const HEARD := {
 	"refused": [["no"], 0.5, ""],
 	"held": [["tap"], 0.4, ""],
 }
+## What a blow of a tool adds to the sound of the plants.
+const TOOLS := {"rake": ["rake", 0.5], "vacuum": ["suck", 0.42]}
 const POPS := ["pop_1", "pop_2", "pop_3", "pop_4"]
 const POP_EVERY := 5                       # ticks; about three of four are heard, so that it never ticks like a clock
 
@@ -36,6 +38,8 @@ func build() -> void:
 	for kind in HEARD:
 		for id: String in HEARD[kind][0]:
 			_files[id] = load("res://assets/sounds/%s.wav" % id)
+	for id: String in TOOLS:
+		_files[TOOLS[id][0]] = load("res://assets/sounds/%s.wav" % TOOLS[id][0])
 	for i in VOICES:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
@@ -49,11 +53,18 @@ func forget(rules: RefCounted) -> void:
 func show_tick(rules: RefCounted) -> void:
 	if rules.news_count < _heard:
 		_heard = 0
+	var told: Dictionary = {}                 # kind -> how many of it are heard in this tick: twenty plants cut together are a few sounds, not twenty
 	for n in rules.news:
 		if int(n["seq"]) > _heard and HEARD.has(String(n["kind"])):
-			var row: Array = HEARD[String(n["kind"])]
+			var kind := String(n["kind"])
+			var row: Array = HEARD[kind]
 			var files: Array = row[0]
-			play(files[int(n["seq"]) % files.size()], float(row[1]) * _near(rules, row[2]))
+			var struck: bool = n.has("by")
+			if struck and told.is_empty() and TOOLS.has(String(n["by"])):
+				play(TOOLS[String(n["by"])][0], float(TOOLS[String(n["by"])][1]))
+			told[kind] = int(told.get(kind, 0)) + 1
+			if told[kind] <= files.size():
+				play(files[int(n["seq"]) % files.size()], float(row[1]) * _near(rules, row[2]) * (1.0 if not struck or int(n["of"]) == 1 else 0.6))
 	_heard = rules.news_count
 	if rules.popping_until != 0 and rules.tick % POP_EVERY == 0:
 		var h := hash(int(rules.tick))

@@ -19,7 +19,9 @@
     "world",
     "upgrades",
     "tools",
-    "house"
+    "house",
+    "rake",
+    "vacuum"
    ],
    "properties": {
     "format": {
@@ -659,7 +661,8 @@
        "act": {
         "enum": [
          "",
-         "blow"
+         "blow",
+         "rows"
         ]
        },
        "stand": {
@@ -752,6 +755,94 @@
        "maximum": 120,
        "x-role": "balance",
        "x-unit": "ticks"
+      }
+     }
+    },
+    "rake": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "rows",
+      "damage",
+      "cooldown_ticks",
+      "reach_m"
+     ],
+     "properties": {
+      "rows": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 9,
+       "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 15
+       },
+       "description": "plants side by side in each row, from the aimed one away from the player"
+      },
+      "damage": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000,
+       "x-role": "balance"
+      },
+      "cooldown_ticks": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 600,
+       "x-role": "balance",
+       "x-unit": "ticks"
+      },
+      "reach_m": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 3.4,
+       "x-role": "balance",
+       "x-unit": "m",
+       "description": "to the aimed plant; the house is 3.7 m from the corn, and nothing is struck through its wall"
+      }
+     }
+    },
+    "vacuum": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "rows",
+      "damage",
+      "cooldown_ticks",
+      "reach_m"
+     ],
+     "properties": {
+      "rows": {
+       "type": "array",
+       "minItems": 1,
+       "maxItems": 9,
+       "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 15
+       },
+       "description": "plants side by side in each row, from the aimed one away from the player"
+      },
+      "damage": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 1000,
+       "x-role": "balance"
+      },
+      "cooldown_ticks": {
+       "type": "integer",
+       "minimum": 1,
+       "maximum": 600,
+       "x-role": "balance",
+       "x-unit": "ticks"
+      },
+      "reach_m": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 3.4,
+       "x-role": "balance",
+       "x-unit": "m",
+       "description": "to the aimed plant; the house is 3.7 m from the corn, and nothing is struck through its wall"
       }
      }
     }

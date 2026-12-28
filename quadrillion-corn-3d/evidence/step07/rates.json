@@ -1,0 +1,91 @@
+{
+ "what": "15 s straight into whole corn with the button held, by the same scripted hands; qa_* with QA access, earned_* with the player's own money",
+ "runs": [
+  {
+   "qa_hand": {
+    "best_second": 1,
+    "blows": 15,
+    "corn": 4,
+    "corn_per_s": 0.27,
+    "metres": 4.1,
+    "seconds": 15.0
+   },
+   "qa_rake": {
+    "best_second": 9,
+    "blows": 15,
+    "corn": 42,
+    "corn_per_s": 2.8,
+    "metres": 12.9,
+    "seconds": 15.0
+   },
+   "qa_vacuum": {
+    "best_second": 25,
+    "blows": 30,
+    "corn": 249,
+    "corn_per_s": 16.6,
+    "metres": 37.0,
+    "seconds": 15.0
+   }
+  },
+  {
+   "earned_rake": {
+    "best_second": 9,
+    "blows": 15,
+    "corn": 39,
+    "corn_per_s": 2.6,
+    "metres": 12.9,
+    "seconds": 15.0
+   },
+   "qa_hand": {
+    "best_second": 1,
+    "blows": 15,
+    "corn": 5,
+    "corn_per_s": 0.33,
+    "metres": 4.9,
+    "seconds": 15.0
+   },
+   "qa_rake": {
+    "best_second": 9,
+    "blows": 15,
+    "corn": 42,
+    "corn_per_s": 2.8,
+    "metres": 12.9,
+    "seconds": 15.0
+   },
+   "qa_vacuum": {
+    "best_second": 25,
+    "blows": 30,
+    "corn": 150,
+    "corn_per_s": 10.0,
+    "metres": 24.9,
+    "seconds": 15.0
+   }
+  },
+  {
+   "qa_hand": {
+    "best_second": 1,
+    "blows": 15,
+    "corn": 5,
+    "corn_per_s": 0.33,
+    "metres": 4.9,
+    "seconds": 15.0
+   },
+   "qa_rake": {
+    "best_second": 9,
+    "blows": 15,
+    "corn": 36,
+    "corn_per_s": 2.4,
+    "metres": 12.9,
+    "seconds": 15.0
+   },
+   "qa_vacuum": {
+    "best_second": 25,
+    "blows": 30,
+    "corn": 150,
+    "corn_per_s": 10.0,
+    "metres": 24.9,
+    "seconds": 15.0
+   }
+  }
+ ]
+}

@@ -10,7 +10,8 @@ uniform float now = 0.0;            // seconds of the game's own clock
 uniform float wind = 1.0;
 uniform vec4 gust[4];               // a blow: x, z, its age in seconds, how far it reaches in metres
 uniform vec4 gust_to[4];            // the way it pushes: x, z, how hard
-uniform vec3 aimed;                 // the plant in reach: x, z, and 1 when there is one
+uniform sampler2D aims : filter_nearest, repeat_disable;       // a texel a cell round the aimed plant: white for each plant the next blow strikes
+uniform ivec2 aims_at = ivec2(-99999);                         // the cell of its first texel
 
 uniform vec2 body;                  // where the player stands: leaves give way, and none goes through the eye
 
@@ -38,7 +39,10 @@ void vertex() {
 #endif
 	float lit = 0.0;
 #ifdef NEAR
-	lit = aimed.z * (1.0 - smoothstep(0.02, 0.10, distance(root.xz, aimed.xy)));
+	ivec2 on = ivec2(floor(root.xz / cell)) - aims_at;
+	if (all(greaterThanEqual(on, ivec2(0))) && all(lessThan(on, textureSize(aims, 0)))) {
+		lit = texelFetch(aims, on, 0).r;
+	}
 #endif
 	ivec2 grid = textureSize(tints, 0);
 	vec3 of_field = texelFetch(tints, clamp(ivec2(floor(root.xz / cell)) + grid / 2, ivec2(0), grid - 1), 0).rgb * 2.0;

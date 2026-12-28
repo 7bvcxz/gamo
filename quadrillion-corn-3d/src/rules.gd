@@ -318,10 +318,10 @@ func _deeper(out: Vector2, p: Vector2, box: Rect2, r: float) -> Vector2:
 
 # ---- the hand ----------------------------------------------------------------------------------------------------------------
 
-## The plant a strike would hit, or -1: the one that is looked at, else the one the body stands against and looks towards. Without the second, who
+## The plant a strike would hit first, or -1: the one that is looked at, else the one the body stands against and looks towards. Without the second, who
 ## walks on with the button held is stopped by a plant half beside the way, and the hand finds nothing to do.
 func aimed() -> int:
-	var id := sighted()
+	var id := sighted(float(data[held]["reach_m"]) if data.has(held) else 0.0)
 	return id if id >= 0 else _in_the_way()
 
 ## The standing plant that touches the body, or nearly, in front of it; the nearest one.
@@ -387,7 +387,36 @@ func targets() -> Array:
 		"blow":
 			var id := aimed()
 			return [] if id < 0 else [id] + _beside(id, value("hand.targets") - 1)
+		"rows":
+			var id := aimed()
+			return [] if id < 0 else footprint(id, data[held]["rows"]).filter(field.standing)
 	return []
+
+## The cells a tool with `rows` covers from the aimed plant on: row after row away from the player, each as many cells wide as the data says, laid
+## the way the player looks and not the way the grid lies. A cell is covered when its middle is, so there is no hole in it and no cell twice, and
+## never more cells than the rows have: turned askew a few more middles may lie inside, and then the farthest are left out.
+func footprint(first: int, rows: Array) -> Array:
+	var most := 0
+	var wide := 0
+	for w in rows:
+		most += int(w)
+		wide = maxi(wide, int(w))
+	var f := ahead()
+	var span := ceili(Vector2(rows.size(), wide * 0.5 + 0.5).length())
+	var cx := first % field.grid
+	var cz := first / field.grid
+	var found: Array = []
+	for dz in range(-span, span + 1):
+		for dx in range(-span, span + 1):
+			if (dx == 0 and dz == 0) or cx + dx < 0 or cz + dz < 0 or cx + dx >= field.grid or cz + dz >= field.grid:
+				continue
+			var deep := dx * f.x + dz * f.y                 # in cells, from the aimed plant away from the player
+			var side := absf(dz * f.x - dx * f.y)
+			var row := floori(deep + 0.5)
+			if row >= 0 and row < rows.size() and side <= int(rows[row]) * 0.5:
+				found.append([roundi(deep * 1024.0), roundi(side * 1024.0), first + dz * field.grid + dx])
+	found.sort()
+	return [first] + found.slice(0, most - 1).map(func(c: Array) -> int: return c[2])
 
 ## One use of the held tool, if it is ready and something is in reach. With nothing in reach it stays ready: walking up to a plant with the button
 ## held strikes at the moment it can be reached.
@@ -400,16 +429,17 @@ func strike() -> bool:
 	ready_at = tick + value(held + ".cooldown_ticks")
 	struck_at = tick
 	for id: int in all:
-		_blow(id)
+		_blow(id, {"plant": id, "first": all[0], "of": all.size(), "by": held, "yaw": yaw})
 	return true
 
-func _blow(id: int) -> void:
+## The one way in which a plant is struck, whatever strikes it. `what` is for the screen: the plant, the first and the number of those struck together.
+func _blow(id: int, what: Dictionary) -> void:
 	if field.hit(id, value(held + ".damage")):
 		corn += 1
 		harvested += 1
-		_tell("harvested", {"plant": id})
+		_tell("harvested", what)
 	else:
-		_tell("hit", {"plant": id})
+		_tell("hit", what)
 
 ## The standing plants next to one, those nearest to the player first: what a wider hand takes along.
 func _beside(id: int, most: int) -> Array:

@@ -686,7 +686,7 @@
     {
       "where": "src/rules.gd:aimed",
       "class": "rule",
-      "note": "The plant a strike would hit, or -1"
+      "note": "The plant a strike would hit first, or -1"
     },
     {
       "where": "src/rules.gd:_in_the_way",
@@ -704,6 +704,11 @@
       "note": "The plants that one use of the held tool strikes now, the one that is aimed at first"
     },
     {
+      "where": "src/rules.gd:footprint",
+      "class": "rule",
+      "note": "The cells a tool with `rows` covers from the aimed plant on"
+    },
+    {
       "where": "src/rules.gd:strike",
       "class": "rule",
       "note": "One use of the held tool, if it is ready and something is in reach"
@@ -711,7 +716,7 @@
     {
       "where": "src/rules.gd:_blow",
       "class": "rule",
-      "note": "blow"
+      "note": "The one way in which a plant is struck, whatever strikes it"
     },
     {
       "where": "src/rules.gd:_beside",
@@ -1554,6 +1559,11 @@
       "note": "show blows"
     },
     {
+      "where": "src/view/world_view.gd:_show_aims",
+      "class": "presentation",
+      "note": "The plants that the next blow strikes are lit"
+    },
+    {
       "where": "src/view/world_view.gd:_show_falling",
       "class": "presentation",
       "note": "show falling"
@@ -1562,6 +1572,16 @@
       "where": "src/view/world_view.gd:_show_bits",
       "class": "presentation",
       "note": "Leaf flies at every blow, and kernels when the plant falls"
+    },
+    {
+      "where": "src/view/world_view.gd:_show_pull",
+      "class": "presentation",
+      "note": "While the vacuum runs, leaves leave the plants it will strike next and fly into its mouth, turning as they go"
+    },
+    {
+      "where": "src/view/world_view.gd:_mouth",
+      "class": "presentation",
+      "note": "Where the mouth of the vacuum is in the world, a little before the eye"
     },
     {
       "where": "src/view/world_view.gd:_show_hub",
@@ -1576,7 +1596,7 @@
     {
       "where": "src/view/world_view.gd:_last_blow",
       "class": "presentation",
-      "note": "The plant of the last blow, while the news still has it"
+      "note": "The plant that the last blow was aimed at, while the news still has it"
     },
     {
       "where": "src/view/world_view.gd:look",
