@@ -643,7 +643,7 @@
        "id": {
         "type": "string",
         "pattern": "^[a-z][a-z0-9_]*$",
-        "x-role": "id"
+        "description": "its own list: the hand is a tool and an upgrade; tests/test_shop.gd holds the five ids and their order"
        },
        "icon": {
         "type": "string",

@@ -7,11 +7,11 @@ python3 "$here/tools/studio_inventory.py" --check || exit 1
 T="$(mktemp)"; trap 'rm -f "$T"' EXIT
 say() { python3 -I - "$T" <<'P'
 import json,sys
-d=json.load(open(sys.argv[1])); r=d.get('result') or d.get('error') or {}
+d=json.load(open(sys.argv[1])); e=d.get('error') or {}; r=d.get('result') or e.get('details') or e
 bad=[c for c in r.get('checks',[]) if not c.get('ok')]
 for c in bad: print('FAIL',c['id'],json.dumps(c.get('detail'),ensure_ascii=False)[:1500])
 ok=bool(d.get('ok')) and r.get('ok',True) and not bad
-print('conformance','OK' if ok else 'FAILED '+json.dumps(d.get('error') or '',ensure_ascii=False)[:600], r.get('manifest_sha256',''))
+print('conformance','OK' if ok else 'FAILED '+' '.join(str(e.get(k,'')) for k in ('code','message')), r.get('manifest_sha256',''))
 sys.exit(0 if ok else 1)
 P
 }
