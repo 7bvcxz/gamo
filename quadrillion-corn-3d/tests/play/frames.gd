@@ -20,6 +20,17 @@ func run() -> void:
 	await measure("at the edge of the corn", edge, 0.0, 0.0)
 	await measure("at the edge, turning", edge, 0.0, 1.5)
 	await measure("hub, looking at the house", gate, PI, 0.0)
+	var big: Dictionary = r.field.clusters.filter(func(c: Dictionary) -> bool: return int(c["size"]) == 10000)[0]
+	var middle := Vector2(big["x"], big["z"])
+	await measure("in the middle of a field of 10,000, turning", middle, 0.0, 1.5)
+	await shot("middle_of_10000")
+	var three := _meeting(r.field)
+	await measure("where three fields meet, turning", three, 0.0, 1.5)
+	await shot("three_fields")
+	r.pos.y = 14.0                                     # not a place a player gets to: to look over the squares' joints
+	r.pitch = -0.35
+	main.view.show_tick()
+	await shot("from_above")
 	for row in rows:
 		print("PLAY %s" % JSON.stringify(row))
 	var out := OS.get_environment("PLAY_OUT")
@@ -30,6 +41,22 @@ func run() -> void:
 	main.queue_free()
 	await process_frame
 	quit(0)
+
+func shot(id: String) -> void:
+	await process_frame
+	await RenderingServer.frame_post_draw
+	if OS.get_environment("PLAY_OUT") != "":
+		root.get_texture().get_image().save_jpg("%s/%s.jpg" % [OS.get_environment("PLAY_OUT"), id], 0.88)
+
+## A place where plants of three fields stand within a few steps.
+func _meeting(f: RefCounted) -> Vector2:
+	for id in range(f.grid * 8, f.hp.size() - f.grid * 8):
+		var seen := {}
+		for to: int in [id, id + 6, id - 6, id + 6 * f.grid, id - 6 * f.grid]:
+			seen[f.cluster_of[to]] = true
+		if not seen.has(0) and seen.size() >= 3:
+			return f.centre(id)
+	return Vector2.ZERO
 
 func _front(r: RefCounted) -> int:
 	var c: int = r.field.at(r.place())

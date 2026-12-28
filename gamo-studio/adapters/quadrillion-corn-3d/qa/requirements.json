@@ -28,6 +28,24 @@
    "source": "#234; tests/test_loop.gd body"
   },
   {
+   "id": "REQ-FIELDS",
+   "risk": "high",
+   "text": "Every field has exactly 3,000, 5,000, 7,000 or 10,000 plants, a name and a box that stay, and the larger are the rarer; a plant counts once, for its own field",
+   "source": "#235; tests/test_field.gd sizes, border, whole field"
+  },
+  {
+   "id": "REQ-SHUT",
+   "risk": "high",
+   "text": "A new game is shut in by corn on every side, and a way that is cut stays open from the hub to the ground outside",
+   "source": "#235; tests/test_field.gd closed, route"
+  },
+  {
+   "id": "REQ-PICTURE",
+   "risk": "high",
+   "text": "What is drawn is what stands, near and far, also after thousands fall at once",
+   "source": "#235; tests/test_field.gd drawn; tests/play/fields.gd"
+  },
+  {
    "id": "REQ-HANDS",
    "risk": "high",
    "text": "The mouse button and a key strike alike; keys alone can play the whole loop",

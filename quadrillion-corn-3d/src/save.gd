@@ -8,7 +8,7 @@ extends RefCounted
 ## then the file is what there is.
 
 const PATH := "user://quadrillion-corn-3d_save.json"
-const SCHEMA := 1
+const SCHEMA := 2                          # 2: the fields of Step 02; a plant of the test plot is not a plant of theirs
 
 static func write(rules: Dictionary, path := PATH) -> bool:
 	return _keep(path, JSON.stringify({"schema": SCHEMA, "rules": plain(rules)}, "", true, true))

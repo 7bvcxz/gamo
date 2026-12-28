@@ -121,8 +121,12 @@ func mesh(material: Material = null) -> ArrayMesh:
 	a[Mesh.ARRAY_VERTEX] = _at
 	a[Mesh.ARRAY_NORMAL] = _normal
 	a[Mesh.ARRAY_COLOR] = _colour
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	var loose := ArrayMesh.new()
+	loose.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	var tool := SurfaceTool.new()                  # corners that are the same are sent once
+	tool.create_from(loose, 0)
+	tool.index()
+	var m := tool.commit()
 	if material != null:
 		m.surface_set_material(0, material)
 	return m

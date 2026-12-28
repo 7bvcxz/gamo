@@ -164,8 +164,33 @@ func _deeper(out: Vector2, p: Vector2, box: Rect2, r: float) -> Vector2:
 
 # ---- the hand ----------------------------------------------------------------------------------------------------------------
 
-## The plant the player looks at within reach, or -1: the first standing one that the line of sight enters, at a height where there is plant.
-func aimed(reach := 0.0) -> int:
+## The plant a strike would hit, or -1: the one that is looked at, else the one the body stands against and looks towards. Without the second, who
+## walks on with the button held is stopped by a plant half beside the way, and the hand finds nothing to do.
+func aimed() -> int:
+	var id := sighted()
+	return id if id >= 0 else _in_the_way()
+
+## The standing plant that touches the body, or nearly, in front of it; the nearest one.
+func _in_the_way() -> int:
+	var from := place()
+	var most := float(data["player"]["radius_m"]) + float(data["hand"]["touch_m"])
+	var high := pos.y + float(data["player"]["eye_m"]) + tan(pitch) * most
+	if high < 0.0 or high > float(data["plant"]["height_m"]):      # who looks at the sky or at the own feet strikes nothing
+		return -1
+	var best := -1
+	for cz in range(field.column(from.y - most), field.column(from.y + most) + 1):
+		for cx in range(field.column(from.x - most), field.column(from.x + most) + 1):
+			if cx < 0 or cz < 0 or cx >= field.grid or cz >= field.grid or field.hp[cz * field.grid + cx] == 0:
+				continue
+			var corner := Vector2(cx - field.grid / 2, cz - field.grid / 2) * field.cell
+			var to := from.clamp(corner, corner + Vector2.ONE * field.cell) - from
+			if to.length() < most and to.normalized().dot(ahead()) > 0.5:
+				most = to.length()
+				best = cz * field.grid + cx
+	return best
+
+## The first standing plant that the line of sight enters within reach, at a height where there is plant, or -1.
+func sighted(reach := 0.0) -> int:
 	if reach == 0.0:
 		reach = float(data["hand"]["reach_m"])
 	var dir := ahead()
@@ -276,7 +301,7 @@ const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", 
 	"popping_until", "tray", "harvested", "sold"]
 
 func to_save() -> Dictionary:
-	var out := {"luck_seed": str(luck.seed), "luck_state": str(luck.state), "field_hp": field.hp}
+	var out := {"luck_seed": str(luck.seed), "luck_state": str(luck.state), "field_hp": field.hp, "map": field.mark()}
 	for k in SAVED:
 		out[k] = get(k)
 	return out

@@ -30,6 +30,8 @@ func build(rules: RefCounted) -> void:
 	var paint := Shapes.paint()
 	_sky()
 	_ground()
+	_fence(paint)
+	_flags(paint)
 	_house(paint)
 	_machine(paint)
 	_stall(paint)
@@ -50,6 +52,8 @@ func build(rules: RefCounted) -> void:
 ## Everything anew from the rules: after a save or a checkpoint was read.
 func resync() -> void:
 	corn.all_changed()
+	corn.near(_rules.place(), true)
+	corn.refresh(true)
 	_seen = _rules.news_count
 	_is = _rules.eye()
 	_was = _is
@@ -73,7 +77,7 @@ func _sky() -> void:
 	env.ambient_light_energy = 0.55
 	env.fog_enabled = true
 	env.fog_light_color = Color("bcdcea")
-	env.fog_density = 0.006
+	env.fog_density = 0.008
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
@@ -83,13 +87,64 @@ func _sky() -> void:
 	sun.rotation = Vector3(deg_to_rad(-52.0), deg_to_rad(-34.0), 0.0)
 	add_child(sun)
 
+## One plane with a texel a cell: earth where corn was planted, grass where it was not.
 func _ground() -> void:
-	var s := Shapes.new()
+	var f: RefCounted = _rules.field
+	var g: int = f.grid
+	var earth := Color("8a6a43")
+	var grass := Color("86ad58")
+	var out := PackedByteArray()
+	out.resize(g * g * 3)
+	for id in g * g:
+		var c := grass if f.cluster_of[id] == 0 else earth
+		var much := 0.93 + 0.14 * (hash(id) & 255) / 255.0
+		out[id * 3] = int(c.r * much * 255.0)
+		out[id * 3 + 1] = int(c.g * much * 255.0)
+		out[id * 3 + 2] = int(c.b * much * 255.0)
+	var m := StandardMaterial3D.new()
+	m.albedo_texture = ImageTexture.create_from_image(Image.create_from_data(g, g, false, Image.FORMAT_RGB8, out))
+	m.roughness = 1.0
+	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	var plane := PlaneMesh.new()
+	plane.size = Vector2.ONE * g * f.cell
+	plane.material = m
+	_piece(plane)
+
+## The world ends at a fence, and the fence is where one is stopped.
+func _fence(paint: Material) -> void:
+	const LONG := 3.2
 	var half: float = _rules.field.grid * _rules.field.cell * 0.5
-	var hub: Dictionary = _rules.data["world"]["hub"]
-	s.quad(Vector3(-half, 0, half), Vector3(half, 0, half), Vector3(half, 0, -half), Vector3(-half, 0, -half), Color("8a6a43"), Vector3.UP)
-	s.quad(Vector3(hub["x0"], 0.01, hub["z1"]), Vector3(hub["x1"], 0.01, hub["z1"]), Vector3(hub["x1"], 0.01, hub["z0"]), Vector3(hub["x0"], 0.01, hub["z0"]), Color("86ad58"), Vector3.UP)
-	_piece(s.mesh(Shapes.paint()))
+	var s := Shapes.new()
+	var wood := Color("a9713f")
+	s.box(Vector3(0, 0.6, 0), Vector3(0.14, 1.2, 0.14), wood.darkened(0.2))
+	for y: float in [0.5, 0.95]:
+		s.box(Vector3(LONG * 0.5, y, 0), Vector3(LONG, 0.12, 0.05), wood)
+	var mesh := s.mesh(paint)
+	var count := ceili(half * 2.0 / LONG)
+	for side in 4:
+		var turn := Basis(Vector3.UP, PI * 0.5 * side)
+		var many := MultiMesh.new()
+		many.transform_format = MultiMesh.TRANSFORM_3D
+		many.mesh = mesh
+		many.instance_count = count
+		for i in count:
+			many.set_instance_transform(i, Transform3D(turn, turn * Vector3(-half + i * LONG, 0, half + 0.1)))
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = many
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
+
+## A flag in the middle of every field, over the corn: the larger the field, the higher and larger. It is what one steers by.
+func _flags(paint: Material) -> void:
+	for k in _rules.field.clusters.size():
+		var c: Dictionary = _rules.field.clusters[k]
+		var big := sqrt(int(c["size"]) / 3000.0)
+		var s := Shapes.new()
+		s.bar(Vector3.ZERO, Vector3(0, 7.0 * big, 0), 0.09, 0.06, 6, Color("7c4f2a"))
+		var cloth: Color = {3000: Color("fff3d8"), 5000: Color("36a394"), 7000: Color("7a64c8"), 10000: Color("ffb32e")}.get(int(c["size"]), Color.WHITE)
+		for side: float in [-1.0, 1.0]:
+			s.tri(Vector3(0.05, 7.0 * big, 0), Vector3(0.05, 5.2 * big, 0), Vector3(2.8 * big, 6.1 * big, 0), cloth, Vector3(0, 0, side))
+		_piece(s.mesh(paint)).position = Vector3(float(c["x"]), 0.0, float(c["z"]))
 
 func _house(paint: Material) -> void:
 	var s := Shapes.new()
@@ -250,8 +305,8 @@ func show_tick() -> void:
 		if int(n["seq"]) > _seen and String(n["kind"]) == "harvested":
 			corn.fell(int(n["plant"]))
 	_seen = _rules.news_count
-	corn.refresh()
 	corn.near(_rules.place())
+	corn.refresh()
 	_was = _is
 	_is = _rules.eye()
 	_show_blows()
@@ -277,6 +332,7 @@ func _show_blows() -> void:
 		to.append(Vector4.ZERO)
 	var m: ShaderMaterial = corn.material
 	m.set_shader_parameter("now", _rules.tick / 60.0)
+	(corn.far as ShaderMaterial).set_shader_parameter("now", _rules.tick / 60.0)
 	m.set_shader_parameter("gust", gust)
 	m.set_shader_parameter("gust_to", to)
 	var id: int = _rules.aimed()

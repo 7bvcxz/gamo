@@ -40,15 +40,6 @@
    "tick": 1,
    "gesture": {
     "device": "key",
-    "key": "Left"
-   },
-   "kind": "hold",
-   "hold_ticks": 1
-  },
-  {
-   "tick": 1,
-   "gesture": {
-    "device": "key",
     "key": "W"
    },
    "kind": "hold",
@@ -68,7 +59,7 @@
    "tick": 231,
    "gesture": {
     "device": "key",
-    "key": "Right"
+    "key": "Left"
    },
    "kind": "hold",
    "hold_ticks": 6
@@ -96,7 +87,7 @@
    "tick": 411,
    "gesture": {
     "device": "key",
-    "key": "Left"
+    "key": "Right"
    },
    "kind": "hold",
    "hold_ticks": 11
@@ -124,63 +115,35 @@
    "tick": 591,
    "gesture": {
     "device": "key",
-    "key": "W"
+    "key": "Right"
    },
    "kind": "hold",
-   "hold_ticks": 1
+   "hold_ticks": 2
   },
   {
    "tick": 591,
    "gesture": {
     "device": "key",
-    "key": "Left"
-   },
-   "kind": "hold",
-   "hold_ticks": 1
-  },
-  {
-   "tick": 592,
-   "gesture": {
-    "device": "mouse",
-    "x": 640,
-    "y": 360
-   },
-   "kind": "hold",
-   "hold_ticks": 179
-  },
-  {
-   "tick": 771,
-   "gesture": {
-    "device": "key",
-    "key": "Left"
-   },
-   "kind": "hold",
-   "hold_ticks": 1
-  },
-  {
-   "tick": 771,
-   "gesture": {
-    "device": "key",
     "key": "W"
    },
    "kind": "hold",
-   "hold_ticks": 1
+   "hold_ticks": 2
   },
   {
-   "tick": 772,
+   "tick": 593,
    "gesture": {
     "device": "mouse",
     "x": 640,
     "y": 360
    },
    "kind": "hold",
-   "hold_ticks": 179
+   "hold_ticks": 358
   },
   {
    "tick": 951,
    "gesture": {
     "device": "key",
-    "key": "Right"
+    "key": "Left"
    },
    "kind": "hold",
    "hold_ticks": 13
@@ -199,7 +162,7 @@
    "tick": 1131,
    "gesture": {
     "device": "key",
-    "key": "Right"
+    "key": "Left"
    },
    "kind": "hold",
    "hold_ticks": 11
@@ -227,13 +190,13 @@
    "tick": 1491,
    "gesture": {
     "device": "key",
-    "key": "Left"
+    "key": "Right"
    },
    "kind": "hold",
-   "hold_ticks": 38
+   "hold_ticks": 39
   },
   {
-   "tick": 1524,
+   "tick": 1525,
    "gesture": {
     "device": "key",
     "key": "W"
@@ -242,23 +205,23 @@
    "hold_ticks": 5
   },
   {
-   "tick": 1529,
+   "tick": 1530,
    "gesture": {
     "device": "mouse",
     "x": 640,
     "y": 360
    },
    "kind": "hold",
-   "hold_ticks": 142
+   "hold_ticks": 141
   },
   {
    "tick": 1671,
    "gesture": {
     "device": "key",
-    "key": "Left"
+    "key": "Right"
    },
    "kind": "hold",
-   "hold_ticks": 2
+   "hold_ticks": 1
   },
   {
    "tick": 1671,
@@ -267,17 +230,17 @@
     "key": "W"
    },
    "kind": "hold",
-   "hold_ticks": 2
+   "hold_ticks": 1
   },
   {
-   "tick": 1673,
+   "tick": 1672,
    "gesture": {
     "device": "mouse",
     "x": 640,
     "y": 360
    },
    "kind": "hold",
-   "hold_ticks": 178
+   "hold_ticks": 179
   },
   {
    "tick": 1852,
@@ -286,37 +249,28 @@
     "key": "Left"
    },
    "kind": "hold",
-   "hold_ticks": 29
+   "hold_ticks": 76
   },
   {
-   "tick": 1869,
+   "tick": 1915,
    "gesture": {
     "device": "key",
     "key": "W"
    },
    "kind": "hold",
-   "hold_ticks": 91
+   "hold_ticks": 100
   },
   {
-   "tick": 1887,
+   "tick": 2193,
    "gesture": {
     "device": "key",
     "key": "Left"
    },
    "kind": "hold",
-   "hold_ticks": 1
+   "hold_ticks": 70
   },
   {
-   "tick": 2139,
-   "gesture": {
-    "device": "key",
-    "key": "Left"
-   },
-   "kind": "hold",
-   "hold_ticks": 69
-  },
-  {
-   "tick": 2195,
+   "tick": 2250,
    "gesture": {
     "device": "key",
     "key": "W"
@@ -325,7 +279,7 @@
    "hold_ticks": 166
   },
   {
-   "tick": 2338,
+   "tick": 2362,
    "gesture": {
     "device": "key",
     "key": "Left"
@@ -334,7 +288,7 @@
    "hold_ticks": 1
   },
   {
-   "tick": 2362,
+   "tick": 2417,
    "gesture": {
     "device": "key",
     "key": "Left"
@@ -343,7 +297,7 @@
    "hold_ticks": 43
   },
   {
-   "tick": 2392,
+   "tick": 2447,
    "gesture": {
     "device": "key",
     "key": "W"
@@ -352,7 +306,7 @@
    "hold_ticks": 32
   },
   {
-   "tick": 2424,
+   "tick": 2479,
    "gesture": {
     "device": "key",
     "key": "F"
@@ -361,7 +315,7 @@
    "hold_ticks": 121
   },
   {
-   "tick": 2545,
+   "tick": 2600,
    "gesture": {
     "device": "key",
     "key": "Right"
@@ -370,7 +324,7 @@
    "hold_ticks": 5
   },
   {
-   "tick": 2545,
+   "tick": 2600,
    "gesture": {
     "device": "key",
     "key": "W"
@@ -379,13 +333,13 @@
    "hold_ticks": 5
   },
   {
-   "tick": 2550,
+   "tick": 2605,
    "gesture": {
     "device": "key",
     "key": "F"
    },
    "kind": "hold",
-   "hold_ticks": 111
+   "hold_ticks": 56
   }
  ],
  "assertions": [

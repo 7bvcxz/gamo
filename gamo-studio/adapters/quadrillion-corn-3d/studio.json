@@ -57,6 +57,16 @@
       "consumer": "rules.tick"
     },
     {
+      "where": "tests/play/draw_map.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/play/fields.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/play/frames.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -220,9 +230,34 @@
       "note": "plant"
     },
     {
-      "where": "src/field.gd:_test_plot",
+      "where": "src/field.gd:shares",
       "class": "rule",
-      "note": "Step 01's fixture, not the map"
+      "note": "How many fields of each size there are among `count`"
+    },
+    {
+      "where": "src/field.gd:_sites",
+      "class": "rule",
+      "note": "Every field's size and middle"
+    },
+    {
+      "where": "src/field.gd:_radius",
+      "class": "rule",
+      "note": "How far a round field of so many plants reaches from its middle, in metres"
+    },
+    {
+      "where": "src/field.gd:_ring",
+      "class": "rule",
+      "note": "ring"
+    },
+    {
+      "where": "src/field.gd:_spread",
+      "class": "rule",
+      "note": "spread"
+    },
+    {
+      "where": "src/field.gd:mark",
+      "class": "rule",
+      "note": "One number for the whole map"
     },
     {
       "where": "src/field.gd:in_hub",
@@ -380,7 +415,17 @@
     {
       "where": "src/rules.gd:aimed",
       "class": "rule",
-      "note": "The plant the player looks at within reach, or -1"
+      "note": "The plant a strike would hit, or -1"
+    },
+    {
+      "where": "src/rules.gd:_in_the_way",
+      "class": "rule",
+      "note": "The standing plant that touches the body, or nearly, in front of it; the nearest one"
+    },
+    {
+      "where": "src/rules.gd:sighted",
+      "class": "rule",
+      "note": "The first standing plant that the line of sight enters within reach, at a height where there is plant, or -1"
     },
     {
       "where": "src/rules.gd:strike",
@@ -478,9 +523,14 @@
       "note": "exact"
     },
     {
-      "where": "src/view/corn_view.gd:number_of",
+      "where": "src/view/corn_view.gd:small_of",
       "class": "presentation",
-      "note": "number of"
+      "note": "small of"
+    },
+    {
+      "where": "src/view/corn_view.gd:big_of",
+      "class": "presentation",
+      "note": "big of"
     },
     {
       "where": "src/view/corn_view.gd:stand",
@@ -498,14 +548,54 @@
       "note": "The same plant from afar"
     },
     {
+      "where": "src/view/corn_view.gd:clump_mesh",
+      "class": "presentation",
+      "note": "Four plants of a block from far away"
+    },
+    {
+      "where": "src/view/corn_view.gd:tint",
+      "class": "presentation",
+      "note": "What a field looks like"
+    },
+    {
       "where": "src/view/corn_view.gd:grow",
       "class": "presentation",
       "note": "grow"
     },
     {
+      "where": "src/view/corn_view.gd:_box",
+      "class": "presentation",
+      "note": "The ground a square of `side` cells with this cell in it covers"
+    },
+    {
+      "where": "src/view/corn_view.gd:_tints",
+      "class": "presentation",
+      "note": "tints"
+    },
+    {
+      "where": "src/view/corn_view.gd:_many",
+      "class": "presentation",
+      "note": "many"
+    },
+    {
+      "where": "src/view/corn_view.gd:_row",
+      "class": "presentation",
+      "note": "row"
+    },
+    {
+      "where": "src/view/corn_view.gd:_make",
+      "class": "presentation",
+      "note": "make"
+    },
+    {
+      "where": "src/view/corn_view.gd:_away",
+      "class": "presentation",
+      "note": "away"
+    },
+    {
       "where": "src/view/corn_view.gd:near",
       "class": "presentation",
-      "note": "Which squares are near enough to be drawn whole"
+      "note": "Choose what is near"
     },
     {
       "where": "src/view/corn_view.gd:fell",
@@ -520,12 +610,27 @@
     {
       "where": "src/view/corn_view.gd:refresh",
       "class": "presentation",
-      "note": "Write the squares that changed"
+      "note": "Write squares that changed, the nearest first; `all` of them for a new picture"
+    },
+    {
+      "where": "src/view/corn_view.gd:_write",
+      "class": "presentation",
+      "note": "write"
+    },
+    {
+      "where": "src/view/corn_view.gd:_write_big",
+      "class": "presentation",
+      "note": "write big"
+    },
+    {
+      "where": "src/view/corn_view.gd:_put",
+      "class": "presentation",
+      "note": "put"
     },
     {
       "where": "src/view/corn_view.gd:drawn",
       "class": "presentation",
-      "note": "How many plants are drawn"
+      "note": "How many plants the picture stands for"
     },
     {
       "where": "src/view/hud.gd:build",
@@ -655,7 +760,17 @@
     {
       "where": "src/view/world_view.gd:_ground",
       "class": "presentation",
-      "note": "ground"
+      "note": "One plane with a texel a cell"
+    },
+    {
+      "where": "src/view/world_view.gd:_fence",
+      "class": "presentation",
+      "note": "The world ends at a fence, and the fence is where one is stopped"
+    },
+    {
+      "where": "src/view/world_view.gd:_flags",
+      "class": "presentation",
+      "note": "A flag in the middle of every field, over the corn"
     },
     {
       "where": "src/view/world_view.gd:_house",
