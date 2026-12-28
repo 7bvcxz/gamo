@@ -3,7 +3,7 @@
 set -u
 cd "$(dirname "$0")/../../gamo-studio"
 # frame times measure the machine when others use it: wait for a quiet one, ten minutes at most, and say what it was
-case " $* " in *" performance "*)
+case " ${*:-performance} " in *" performance "*|*" time "*)
   for i in $(seq 60); do l=$(cut -d' ' -f1 /proc/loadavg); [ "${l%.*}" -lt "${QUIET:-7}" ] && break; sleep 10; done; echo "load before: $(cut -d' ' -f1-3 /proc/loadavg)";;
 esac
 T="$(mktemp)"; trap 'rm -f "$T"' EXIT
