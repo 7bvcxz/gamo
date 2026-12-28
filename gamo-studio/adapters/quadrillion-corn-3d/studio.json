@@ -1969,6 +1969,16 @@
     ],
     "preferences": [
       "user://quadrillion-corn-3d_settings.json"
+    ],
+    "outside": [
+      {
+        "in": "src/save.gd",
+        "names": [
+          "_stuck"
+        ],
+        "how": "cache",
+        "why": "which of the player's own save files could be neither read nor put aside, so that they are not written over: it is about the disk and not about the run, and a checkpoint of the run neither reads nor writes those files"
+      }
     ]
   },
   "content": {
