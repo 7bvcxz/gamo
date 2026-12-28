@@ -2,6 +2,10 @@
 # The quality gate of the game (GAMO Studio qa.run), said shortly:  tools/gate.sh [suite ...]      default: every suite
 set -u
 cd "$(dirname "$0")/../../gamo-studio"
+# frame times measure the machine when others use it: wait for a quiet one, ten minutes at most, and say what it was
+case " $* " in *" performance "*)
+  for i in $(seq 60); do l=$(cut -d' ' -f1 /proc/loadavg); [ "${l%.*}" -lt "${QUIET:-7}" ] && break; sleep 10; done; echo "load before: $(cut -d' ' -f1-3 /proc/loadavg)";;
+esac
 T="$(mktemp)"; trap 'rm -f "$T"' EXIT
 args=(--project quadrillion-corn-3d --allow capture,input,control,fixture); [ $# -gt 0 ] && args+=(--suites "$(IFS=,; echo "$*")")
 node bin/gstudio qa.run "${args[@]}" >"$T"
