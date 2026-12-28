@@ -8,7 +8,7 @@ here by hand, and one that is not named stops the tool: that is the question the
 import json, pathlib, re, sys
 here = pathlib.Path(__file__).resolve().parent.parent
 manifest = here.parent / 'gamo-studio/adapters/quadrillion-corn-3d/studio.json'
-BY_FILE = {'src/rules.gd': 'rule', 'src/field.gd': 'rule', 'src/save.gd': 'io'}      # src/view/* is presentation
+BY_FILE = {'src/rules.gd': 'rule', 'src/field.gd': 'rule', 'src/save.gd': 'io', 'src/settings.gd': 'io', 'src/view/touch.gd': 'environment'}      # src/view/* is presentation
 MAIN = {
     '_ready': ('environment', 'takes the quit into its own hands (to save first), asks the web page to say when it goes, makes the view and begins a game'),
     '_physics_process': ('rule', 'one tick: what the hands say goes to the rules, the picture of the tick is made, every ten seconds the game is saved; a pointer the browser took back pauses'),
@@ -21,6 +21,10 @@ MAIN = {
     'new_game': ('rule', 'reads the data, begins the rules with luck_seed or a seed of their own, and goes on from the save when there is one'),
     'save': ('io', "the run into the player's file"),
     'show_now': ('presentation', 'the picture of the rules as they are, whatever they were before'),
+    '_input': ('environment', "fingers, and a key that is being chosen on the pause screen"),
+    '_fit': ('presentation', 'the size of the canvas, on its side or upright'),
+    '_settings_changed': ('io', "the player's keys and the speed of the head: into the engine's table and into their file"),
+    '_go_on': ('hold', "the pause screen's button: the game goes on and the pointer is taken again"),
     'set_paused': ('hold', 'the game stands, or goes on: no tick passes while it stands'),
 }
 out, unknown = [], []

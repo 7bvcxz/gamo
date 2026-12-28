@@ -300,6 +300,16 @@
       "note": "takes the quit into its own hands (to save first), asks the web page to say when it goes, makes the view and begins a game"
     },
     {
+      "where": "src/main.gd:_settings_changed",
+      "class": "io",
+      "note": "the player's keys and the speed of the head: into the engine's table and into their file"
+    },
+    {
+      "where": "src/main.gd:_fit",
+      "class": "presentation",
+      "note": "the size of the canvas, on its side or upright"
+    },
+    {
       "where": "src/main.gd:save",
       "class": "io",
       "note": "the run into the player's file"
@@ -340,9 +350,22 @@
       "note": "saves when the window is asked to close, loses the focus or is put away"
     },
     {
+      "where": "src/main.gd:_input",
+      "class": "environment",
+      "note": "fingers, and a key that is being chosen on the pause screen"
+    },
+    {
       "where": "src/main.gd:_unhandled_input",
       "class": "environment",
       "note": "the mouse and the keys: turning, the button, a jump and the pause"
+    },
+    {
+      "where": "src/main.gd:_go_on",
+      "class": "hold",
+      "note": "the pause screen's button: the game goes on and the pointer is taken again",
+      "hold_reasons": [
+        "paused"
+      ]
     },
     {
       "where": "src/main.gd:catch_mouse",
@@ -523,6 +546,36 @@
       "note": "exact"
     },
     {
+      "where": "src/settings.gd:read",
+      "class": "io",
+      "note": "read"
+    },
+    {
+      "where": "src/settings.gd:write",
+      "class": "io",
+      "note": "write"
+    },
+    {
+      "where": "src/settings.gd:bind",
+      "class": "io",
+      "note": "A key for an action"
+    },
+    {
+      "where": "src/settings.gd:apply",
+      "class": "io",
+      "note": "The engine's own table of keys, made from this"
+    },
+    {
+      "where": "src/settings.gd:_add",
+      "class": "io",
+      "note": "add"
+    },
+    {
+      "where": "src/settings.gd:name_of",
+      "class": "io",
+      "note": "What is written on that key of this keyboard"
+    },
+    {
       "where": "src/view/corn_view.gd:small_of",
       "class": "presentation",
       "note": "small of"
@@ -668,6 +721,11 @@
       "note": "show tick"
     },
     {
+      "where": "src/view/hud.gd:for_fingers",
+      "class": "presentation",
+      "note": "The left thumb has the lower corner"
+    },
+    {
       "where": "src/view/hud.gd:_say",
       "class": "presentation",
       "note": "say"
@@ -676,6 +734,56 @@
       "where": "src/view/hud.gd:point",
       "class": "presentation",
       "note": "The arrow at the rim"
+    },
+    {
+      "where": "src/view/pause.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/pause.gd:_icon",
+      "class": "presentation",
+      "note": "icon"
+    },
+    {
+      "where": "src/view/pause.gd:_button",
+      "class": "presentation",
+      "note": "button"
+    },
+    {
+      "where": "src/view/pause.gd:_key_row",
+      "class": "presentation",
+      "note": "key row"
+    },
+    {
+      "where": "src/view/pause.gd:_ask",
+      "class": "presentation",
+      "note": "ask"
+    },
+    {
+      "where": "src/view/pause.gd:_slide",
+      "class": "presentation",
+      "note": "slide"
+    },
+    {
+      "where": "src/view/pause.gd:_swap_hands",
+      "class": "presentation",
+      "note": "swap hands"
+    },
+    {
+      "where": "src/view/pause.gd:take",
+      "class": "presentation",
+      "note": "A key while an action waits for one"
+    },
+    {
+      "where": "src/view/pause.gd:show_now",
+      "class": "presentation",
+      "note": "show now"
+    },
+    {
+      "where": "src/view/pause.gd:for_fingers",
+      "class": "presentation",
+      "note": "The keys are for who has a keyboard"
     },
     {
       "where": "src/view/shapes.gd:tri",
@@ -738,6 +846,86 @@
       "note": "The one material of everything that is not corn"
     },
     {
+      "where": "src/view/touch.gd:build",
+      "class": "environment",
+      "note": "build"
+    },
+    {
+      "where": "src/view/touch.gd:_picture",
+      "class": "environment",
+      "note": "picture"
+    },
+    {
+      "where": "src/view/touch.gd:room",
+      "class": "environment",
+      "note": "The part of the canvas that no notch or rounded corner covers"
+    },
+    {
+      "where": "src/view/touch.gd:_place",
+      "class": "environment",
+      "note": "place"
+    },
+    {
+      "where": "src/view/touch.gd:_rest_stick",
+      "class": "environment",
+      "note": "rest stick"
+    },
+    {
+      "where": "src/view/touch.gd:_middle",
+      "class": "environment",
+      "note": "middle"
+    },
+    {
+      "where": "src/view/touch.gd:_on",
+      "class": "environment",
+      "note": "on"
+    },
+    {
+      "where": "src/view/touch.gd:job_at",
+      "class": "environment",
+      "note": "Which job a finger gets where it lands; \"\" when there is none left for it"
+    },
+    {
+      "where": "src/view/touch.gd:take",
+      "class": "environment",
+      "note": "A finger's event"
+    },
+    {
+      "where": "src/view/touch.gd:_land",
+      "class": "environment",
+      "note": "land"
+    },
+    {
+      "where": "src/view/touch.gd:_drag",
+      "class": "environment",
+      "note": "drag"
+    },
+    {
+      "where": "src/view/touch.gd:_leave",
+      "class": "environment",
+      "note": "leave"
+    },
+    {
+      "where": "src/view/touch.gd:let_go",
+      "class": "environment",
+      "note": "Every finger is forgotten"
+    },
+    {
+      "where": "src/view/touch.gd:turned",
+      "class": "environment",
+      "note": "turned"
+    },
+    {
+      "where": "src/view/touch.gd:strikes",
+      "class": "environment",
+      "note": "Whether to strike in this tick"
+    },
+    {
+      "where": "src/view/touch.gd:jumps",
+      "class": "environment",
+      "note": "jumps"
+    },
+    {
       "where": "src/view/world_view.gd:build",
       "class": "presentation",
       "note": "build"
@@ -761,6 +949,11 @@
       "where": "src/view/world_view.gd:_ground",
       "class": "presentation",
       "note": "One plane with a texel a cell"
+    },
+    {
+      "where": "src/view/world_view.gd:_show_straw",
+      "class": "presentation",
+      "note": "Where corn was cut lies straw"
     },
     {
       "where": "src/view/world_view.gd:_fence",
@@ -838,6 +1031,11 @@
       "note": "show falling"
     },
     {
+      "where": "src/view/world_view.gd:_show_bits",
+      "class": "presentation",
+      "note": "Leaf flies at every blow, and kernels when the plant falls"
+    },
+    {
       "where": "src/view/world_view.gd:_show_hub",
       "class": "presentation",
       "note": "show hub"
@@ -845,7 +1043,12 @@
     {
       "where": "src/view/world_view.gd:_show_hand",
       "class": "presentation",
-      "note": "show hand"
+      "note": "The hand goes back a moment before the next blow, is at the plant in the tick of the blow, and comes home"
+    },
+    {
+      "where": "src/view/world_view.gd:_last_blow",
+      "class": "presentation",
+      "note": "The plant of the last blow, while the news still has it"
     },
     {
       "where": "src/view/world_view.gd:look",
@@ -979,7 +1182,9 @@
     "gameplay_saves": [
       "user://quadrillion-corn-3d_save.json"
     ],
-    "preferences": []
+    "preferences": [
+      "user://quadrillion-corn-3d_settings.json"
+    ]
   },
   "content": {
     "files": {

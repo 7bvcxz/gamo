@@ -12,10 +12,15 @@ var corn_text: Label = null
 var popcorn_box: Control = null
 var popcorn_text: Label = null
 var pips: Array[ColorRect] = []
+var corn_icon: TextureRect = null
+var _had := -1                            # plants cut when last looked at
+var _got_at := -1000                      # and the tick at which it grew
 var dot: ColorRect = null
 var way: TextureRect = null
 var hint: TextureRect = null
-var held: TextureRect = null
+var _click: Texture2D = preload("res://assets/icons/click.svg")
+var _hand: Texture2D = preload("res://assets/icons/hand.svg")
+var bags: Control = null
 
 func build() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -27,8 +32,9 @@ func build() -> void:
 	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	cash = _text(40, right)
 	cash.add_theme_color_override("font_color", Color("ffe680"))
-	var bags := _row(Control.PRESET_BOTTOM_LEFT, Vector2(20, -76))
-	_icon("corn", 52, bags)
+	bags = _row(Control.PRESET_BOTTOM_LEFT, Vector2(20, -76))
+	corn_icon = _icon("corn", 52, bags)
+	corn_icon.pivot_offset = Vector2(26, 26)
 	var stack := VBoxContainer.new()
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stack.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -56,7 +62,6 @@ func build() -> void:
 	way = _icon("arrow", 56, self)
 	way.pivot_offset = Vector2(28, 28)
 	hint = _icon("click", 84, self)
-	held = _icon("play", 160, self)
 
 func _row(corner: int, at: Vector2) -> HBoxContainer:
 	var row := HBoxContainer.new()
@@ -99,7 +104,8 @@ static func number(n: int) -> String:
 static func money(cents: int) -> String:
 	return "$" + number(cents / 100) + ("" if cents % 100 == 0 else ".%02d" % (cents % 100))
 
-func show_tick(rules: RefCounted, paused: bool) -> void:
+func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
+	for_fingers(fingers)
 	var c: int = rules.here()
 	var icon := "field" if c >= 0 else "home"
 	if field_icon.get_meta("is", "") != icon:
@@ -115,10 +121,19 @@ func show_tick(rules: RefCounted, paused: bool) -> void:
 		pips[i].color = Color("ffcf3f") if rules.corn * pips.size() >= (i + 1) * batch else Color(0, 0, 0, 0.45)
 	dot.position = size * 0.5 - dot.size * 0.5
 	dot.color = Color("ffe066") if rules.aimed() >= 0 else Color(1, 1, 1, 0.75)
+	var bump: float = maxf(0.0, 1.0 - (rules.tick - _got_at) / 12.0)      # a corn that came in jumps
+	if rules.harvested != _had:
+		if _had >= 0 and rules.harvested > _had:
+			_got_at = rules.tick
+		_had = rules.harvested
+	corn_icon.scale = Vector2.ONE * (1.0 + 0.35 * bump)
 	hint.visible = rules.harvested == 0 and rules.struck_at < 0 and rules.tick > HINT_AFTER and not paused
+	hint.texture = _hand if fingers else _click
 	hint.position = size * 0.5 + Vector2(-42, 60 + 8.0 * sin(rules.tick * 0.1))
-	held.visible = paused
-	held.position = size * 0.5 - Vector2(80, 80)
+
+## The left thumb has the lower corner: then the bags are under the field's count.
+func for_fingers(yes: bool) -> void:
+	bags.position = Vector2(20, 76) if yes else Vector2(20, size.y - 76)
 
 func _say(l: Label, words: String) -> void:
 	if l.text != words:                                # a label that is told the same lays itself out again all the same

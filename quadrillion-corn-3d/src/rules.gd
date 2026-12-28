@@ -25,6 +25,7 @@ var pitch := 0.0                     # up is positive
 var walked := 0.0                    # metres walked: the step of the feet
 var ready_at := 0                    # the tick from which the hand can strike again
 var struck_at := -1000               # the tick of the last strike
+var holding := false                 # whether the player wants to strike in this tick: the hand draws back before the next blow
 
 var corn := 0                        # in the bag
 var popcorn := 0                     # in the other bag
@@ -56,6 +57,7 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	walked = 0.0
 	ready_at = 0
 	struck_at = -1000
+	holding = false
 	corn = 0
 	popcorn = 0
 	cents = 0
@@ -73,7 +75,8 @@ func step(want: Dictionary = NOTHING) -> void:
 	_turn(want["look"])
 	_walk(want["move"])
 	_jump(want["jump"])
-	if want["harvest"]:
+	holding = want["harvest"]
+	if holding:
 		strike()
 	_pop()
 	_sell()
@@ -297,7 +300,7 @@ func _tell(kind: String, what: Dictionary) -> void:
 
 ## The variables of a run, by name. A new variable of the rules is added here and is saved: tests/test_rules.gd names the one that is not.
 ## A save from before it was there keeps what a new game gives it.
-const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "corn", "popcorn", "cents",
+const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "holding", "corn", "popcorn", "cents",
 	"popping_until", "tray", "harvested", "sold"]
 
 func to_save() -> Dictionary:

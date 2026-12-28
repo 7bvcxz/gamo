@@ -1,0 +1,325 @@
+extends SceneTree
+## Hands on the real scene: fingers, keys and a mouse sent through the engine's own input, as a browser or a phone sends them. No screen is needed:
+## what is asked is what the rules are told, never how it looks.
+var main: Node = null
+var failures := 0
+var checks := 0
+
+func ok(condition: bool, what: String) -> void:
+	checks += 1
+	failures += 0 if condition else 1
+	print("%s %s" % ["ok" if condition else "FAIL", what])
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func ticks(n: int) -> void:
+	for i in n:
+		await physics_frame
+
+func finger(id: int, at: Vector2, down: bool, canceled := false) -> void:
+	var e := InputEventScreenTouch.new()
+	e.index = id
+	e.position = at * root.get_final_transform().get_scale() + root.get_final_transform().origin
+	e.pressed = down
+	e.canceled = canceled
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()                  # now, and not with the next drawn frame: several ticks may pass before that
+
+func drag(id: int, at: Vector2, by: Vector2) -> void:
+	var e := InputEventScreenDrag.new()
+	var much: Vector2 = root.get_final_transform().get_scale()
+	e.index = id
+	e.position = at * much + root.get_final_transform().origin
+	e.relative = by * much
+	e.screen_relative = by * much
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+func key(code: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	e.keycode = code
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+func mouse(down: bool, at := Vector2(640, 200)) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.position = at
+	e.global_position = at
+	e.pressed = down
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()
+
+func middle(t: Control) -> Vector2:
+	return t.position + t.size * 0.5
+
+func blows() -> int:
+	return main.rules.news.filter(func(n: Dictionary) -> bool: return n["kind"] in ["hit", "harvested"]).size()
+
+## Before the plant straight ahead, a step away.
+func to_corn() -> void:
+	var r: RefCounted = main.rules
+	var id: int = r.field.at(Vector2(0.4, 0.4))
+	while not r.field.standing(id):
+		id -= r.field.grid
+	var at: Vector2 = r.field.centre(id)
+	r.pos = Vector3(at.x, 0, at.y + 1.1)
+	r.going = Vector2.ZERO
+	r.yaw = 0.0
+	r.pitch = 0.0
+	r.ready_at = 0
+
+func run() -> void:
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await ticks(3)
+	await fingers()
+	await cancelled()
+	await upright()
+	await keyboard()
+	await pointer()
+	main.queue_free()
+	await process_frame
+	print("%s controls (%d checks)" % ["PASS" if failures == 0 and checks >= 36 else "FAILED", checks])
+	quit(mini(failures, 100) if checks >= 36 else 99)
+
+func fingers() -> void:
+	var r: RefCounted = main.rules
+	var t: Control = main.touch
+	to_corn()
+	r.pos.z += 3.0
+	finger(0, Vector2(200, 500), true)
+	drag(0, Vector2(200, 420), Vector2(0, -80))
+	await ticks(30)
+	ok(r.going.y < -3.0 and absf(r.going.x) < 0.01, "a thumb pushed up walks forward")
+	ok(t.visible, "the first touch brings the thumbs' buttons")
+	finger(1, Vector2(900, 200), true)
+	drag(1, Vector2(800, 200), Vector2(-100, 0))
+	await ticks(2)
+	ok(absf(r.yaw - 0.42) < 0.02 and r.going.length() > 3.0, "the other turns the head meanwhile (%.3f), and the walk goes on" % r.yaw)
+	drag(0, Vector2(700, 420), Vector2(500, 0))
+	await ticks(2)
+	ok(absf(r.yaw - 0.42) < 0.02 and t.move.x > 0.5, "the walking thumb stays the walking thumb wherever it slides")
+	finger(2, Vector2(1000, 250), true)
+	drag(2, Vector2(1100, 250), Vector2(100, 0))
+	await ticks(2)
+	ok(absf(r.yaw - 0.42) < 0.02, "a third finger on the glass turns nothing")
+	for i in 3:
+		finger(i, Vector2.ZERO, false)
+	await ticks(20)
+	ok(r.going == Vector2.ZERO and t.move == Vector2.ZERO, "with the thumb gone one stands")
+	# the striking thumb
+	to_corn()
+	var before := blows()
+	var yaw: float = r.yaw
+	finger(5, middle(t._hand), true)
+	drag(5, middle(t._hand) + Vector2(9, 0), Vector2(9, 0))
+	await ticks(62)
+	ok(blows() - before == 2, "a held thumb strikes at once and again after exactly a second: %d" % (blows() - before))
+	ok(r.yaw == yaw, "and a thumb that only trembles turns nothing")
+	drag(5, middle(t._hand) + Vector2(30, 0), Vector2(21, 0))
+	await ticks(2)                                 # the engine makes one event of what moves within a frame
+	drag(5, middle(t._hand) + Vector2(60, 0), Vector2(30, 0))
+	await ticks(2)
+	ok(r.yaw < yaw - 0.1 and t.harvest, "one that moves on turns the head and goes on striking")
+	finger(5, Vector2.ZERO, false)
+	# many taps
+	to_corn()
+	await ticks(1)
+	before = blows()
+	for i in 90:
+		finger(5, middle(t._hand), i % 2 == 0)
+		await ticks(1)
+	finger(5, Vector2.ZERO, false)
+	ok(blows() - before == 2, "forty-five taps in a second and a half are two blows: %d" % (blows() - before))
+	to_corn()
+	before = blows()
+	finger(5, middle(t._hand), true)
+	finger(5, middle(t._hand), false)
+	await ticks(3)
+	ok(blows() - before == 1 and not t.harvest, "a tap shorter than a tick is one blow")
+	# the engine makes a mouse out of every touch: it must do nothing
+	to_corn()
+	before = blows()
+	yaw = r.yaw
+	finger(0, Vector2(900, 250), true)
+	await ticks(5)
+	finger(0, Vector2(900, 250), false)
+	await ticks(2)
+	ok(blows() == before and not main._holds and r.yaw == yaw, "a tap on the world strikes nothing and turns nothing")
+	# jump
+	finger(3, middle(t._jump), true)
+	await ticks(3)
+	ok(r.pos.y > 0.1 and r.yaw == yaw and blows() == before, "the jumping thumb jumps, and does nothing else")
+	finger(3, middle(t._jump), false)
+	await ticks(60)
+	ok(r.pos.y == 0.0, "once")
+
+func cancelled() -> void:
+	var r: RefCounted = main.rules
+	var t: Control = main.touch
+	to_corn()
+	finger(0, Vector2(200, 500), true)
+	drag(0, Vector2(200, 420), Vector2(0, -80))
+	finger(1, middle(t._hand), true)
+	await ticks(3)
+	finger(0, Vector2(200, 420), false, true)
+	finger(1, middle(t._hand), false, true)
+	await ticks(2)
+	ok(t.move == Vector2.ZERO and not t.harvest and t._job.is_empty(), "a touch the system takes away ends like any other")
+	finger(0, Vector2(200, 500), true)
+	drag(0, Vector2(200, 420), Vector2(0, -80))
+	finger(1, middle(t._hand), true)
+	await ticks(3)
+	finger(2, middle(t._stop), true)
+	await ticks(2)
+	var at: int = r.tick
+	ok(main.paused and main.sheet.visible and t._job.is_empty() and not t.harvest, "the pause button pauses and lets every finger go")
+	drag(0, Vector2(200, 300), Vector2(0, -80))
+	drag(1, Vector2(700, 300), Vector2(-200, 0))
+	await ticks(20)
+	ok(r.tick == at and t.move == Vector2.ZERO and t._turned == Vector2.ZERO, "no tick passes, and fingers still on the glass gather nothing")
+	for i in 3:
+		finger(i, Vector2.ZERO, false)
+	main.sheet.go_on.emit()
+	await ticks(5)
+	ok(not main.paused and r.tick > at and t.move == Vector2.ZERO, "it goes on, standing still")
+	finger(0, Vector2(200, 500), true)
+	drag(0, Vector2(200, 420), Vector2(0, -80))
+	await ticks(2)
+	main.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	await ticks(2)
+	ok(t.move == Vector2.ZERO, "a phone that is put away forgets the fingers")
+	finger(0, Vector2.ZERO, false)
+
+func upright() -> void:
+	var t: Control = main.touch
+	for size: Vector2i in [Vector2i(844, 390), Vector2i(390, 844), Vector2i(1280, 720), Vector2i(1024, 768)]:
+		root.size = size
+		await ticks(3)
+		var room := Rect2(Vector2.ZERO, t.size)
+		var all: Array = [t._hand, t._jump, t._stop, t._base]
+		var inside: bool = all.all(func(c: Control) -> bool: return room.encloses(c.get_rect()))
+		var apart := true
+		for a in all.size():
+			for b in a:
+				apart = apart and middle(all[a]).distance_to(middle(all[b])) > (all[a].size.x + all[b].size.x) * 0.5
+		var thumb: float = t._hand.size.x * root.get_final_transform().get_scale().x
+		ok(inside and apart and thumb > 70.0, "%s: every button is on the glass, none on another, and the striking one is %d px wide" % [size, thumb])
+	root.size = Vector2i(1280, 720)
+	await ticks(3)
+
+func keyboard() -> void:
+	var r: RefCounted = main.rules
+	to_corn()
+	r.pos.z += 3.0
+	key(KEY_W, true)
+	key(KEY_J, true)
+	await ticks(30)
+	key(KEY_W, false)
+	key(KEY_J, false)
+	ok(r.going.length() > 3.0 and absf(r.yaw - deg_to_rad(130.0) * 0.5) < 0.1, "W walks and J turns, 65 degrees in half a second")
+	await ticks(20)
+	var s: RefCounted = main.settings
+	s.bind("harvest", KEY_E)
+	main.sheet.changed.emit()
+	to_corn()
+	var before := blows()
+	key(KEY_F, true)
+	await ticks(3)
+	key(KEY_F, false)
+	ok(blows() == before, "a key that was given up does nothing")
+	key(KEY_E, true)
+	await ticks(3)
+	key(KEY_E, false)
+	ok(blows() == before + 1, "the new one strikes")
+	s.bind("harvest", KEY_W)
+	ok(s.keys["harvest"] == KEY_W and s.keys["move_forward"] == KEY_E, "a key that was in use changes places: none does two things")
+	s.bind("jump", KEY_UP)
+	s.bind("jump", KEY_ESCAPE)
+	ok(s.keys["jump"] == KEY_SPACE, "the arrows and Escape cannot be given away")
+	s.keys = s.KEYS.duplicate()
+	s.swapped = true
+	s.look = 2.0
+	main.sheet.changed.emit()
+	to_corn()
+	r.pos.z += 3.0
+	var z: float = r.pos.z
+	key(KEY_W, true)
+	key(KEY_A, true)
+	await ticks(20)
+	key(KEY_W, false)
+	key(KEY_A, false)
+	ok(r.pitch > 0.3 and r.yaw > 0.3 and r.pos.z == z, "changed over, W and A turn the head and do not walk")
+	r.yaw = 0.0
+	key(KEY_UP, true)
+	await ticks(20)
+	key(KEY_UP, false)
+	ok(r.pos.z < z - 0.5 and r.yaw == 0.0, "and the arrow walks")
+	var used := {}
+	var twice := 0
+	for a in s.KEYS:
+		for e in InputMap.action_get_events(a):
+			twice += 1 if used.has(e.physical_keycode) else 0
+			used[e.physical_keycode] = true
+	ok(twice == 0, "no key is in two actions")
+	var again: RefCounted = main.Settings.new()
+	again.read()
+	ok(again.swapped and again.look == 2.0 and again.keys == s.keys, "the player's own settings are there the next time")
+	main.new_game(true)
+	again = main.Settings.new()
+	again.read()
+	ok(again.swapped, "also after a new game")
+	s.swapped = false
+	s.look = 1.0
+	main.sheet.changed.emit()
+	# the pause screen's own keys
+	key(KEY_ESCAPE, true)
+	key(KEY_ESCAPE, false)
+	await ticks(2)
+	ok(main.paused, "Escape pauses")
+	main.sheet._ask("jump")
+	key(KEY_G, true)
+	key(KEY_G, false)
+	await ticks(2)
+	ok(s.keys["jump"] == KEY_G and main.paused, "a key is chosen on the pause screen by pressing it")
+	main.sheet._ask("jump")
+	key(KEY_ESCAPE, true)
+	key(KEY_ESCAPE, false)
+	await ticks(2)
+	ok(s.keys["jump"] == KEY_G and main.paused and main.sheet.asks == "", "Escape there only gives up choosing")
+	s.keys = s.KEYS.duplicate()
+	main.sheet.changed.emit()
+	key(KEY_ESCAPE, true)
+	key(KEY_ESCAPE, false)
+	await ticks(2)
+	ok(not main.paused, "and Escape goes on")
+
+func pointer() -> void:
+	var r: RefCounted = main.rules
+	to_corn()
+	var before := blows()
+	mouse(true)
+	await ticks(62)
+	ok(blows() - before == 2, "the mouse button held strikes twice in a second and a tick")
+	ok(not main.touch.visible, "and the thumbs' buttons are gone")
+	main.set_paused(true)
+	await ticks(1)
+	mouse(false)
+	main.set_paused(false)
+	await ticks(1)
+	before = blows()
+	r.ready_at = 0
+	await ticks(30)
+	ok(blows() == before, "a button that was down when the game paused does not strike after it")
+	main.set_paused(true)
+	await ticks(1)
+	mouse(true, Vector2(640, 700))
+	await ticks(1)
+	mouse(false, Vector2(640, 700))
+	await ticks(2)
+	ok(main.paused and blows() == before, "a click beside the pause screen's buttons does nothing to the world")
+	main.set_paused(false)

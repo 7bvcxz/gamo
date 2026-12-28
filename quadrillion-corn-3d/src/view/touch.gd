@@ -1,0 +1,183 @@
+extends Control
+## A phone's hands. The left thumb has a stick that comes to where it lands; the right one turns the head by dragging anywhere; two buttons strike
+## and jump. Every finger has one job from the moment it lands until it leaves, so none does two things, whatever the others do. The striking thumb
+## can also turn the head once it has moved a little: it is the same thumb, and corn is not always straight ahead.
+
+signal pause_wanted
+
+const REACH := 95.0                        # from the middle of the stick to full speed
+const DEAD := 0.14                         # of that, in which nothing moves
+const SLIP := 16.0                         # how far the striking thumb moves before it turns the head
+const TURN := 0.0042                       # radians for one unit of the canvas
+
+var move := Vector2.ZERO                   # x to the right, y forward
+var harvest := false
+var _turned := Vector2.ZERO                # radians to the left and up since the last tick
+var _jumps := false
+var _taps := false
+var _job: Dictionary = {}                  # finger -> "stick", "look", "harvest" or "jump"
+var _from: Dictionary = {}                 # finger -> where it landed
+var _slipped: Dictionary = {}              # the striking finger that has begun to turn
+var _base: TextureRect = null
+var _knob: TextureRect = null
+var _hand: TextureRect = null
+var _jump: TextureRect = null
+var _stop: TextureRect = null
+
+func build() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_base = _picture("stick", REACH * 2.0)
+	_knob = _picture("knob", 92.0)
+	_hand = _picture("hand", 176.0)
+	_jump = _picture("jump", 124.0)
+	_stop = _picture("pause", 64.0)
+	visible = OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile")
+	resized.connect(_place)
+	_place()
+
+func _picture(id: String, side: float) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = load("res://assets/icons/%s.svg" % id)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.size = Vector2(side, side)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(t)
+	return t
+
+## The part of the canvas that no notch or rounded corner covers.
+func room() -> Rect2:
+	var all := Rect2(Vector2.ZERO, size)
+	if not OS.has_feature("mobile"):
+		return all                          # a browser has already kept its page out of them
+	var window := Vector2(DisplayServer.window_get_size())
+	var safe := DisplayServer.get_display_safe_area()
+	if window.x <= 0.0 or window.y <= 0.0 or safe.size.x <= 0:
+		return all
+	return Rect2(Vector2(safe.position) / window * size, Vector2(safe.size) / window * size).intersection(all)
+
+func _place() -> void:
+	var r := room()
+	_middle(_hand, Vector2(r.end.x - 130.0, r.end.y - 140.0))
+	_middle(_jump, Vector2(r.end.x - 108.0, r.end.y - 312.0))
+	_middle(_stop, Vector2(r.position.x + r.size.x * 0.5, r.position.y + 48.0))
+	if not "stick" in _job.values():
+		_rest_stick()
+
+func _rest_stick() -> void:
+	var at := Vector2(room().position.x + 170.0, room().end.y - 170.0)
+	_middle(_base, at)
+	_middle(_knob, at)
+	_base.modulate.a = 0.45
+	_knob.modulate.a = 0.55
+
+static func _middle(t: TextureRect, at: Vector2) -> void:
+	t.position = at - t.size * 0.5
+
+static func _on(t: TextureRect, at: Vector2, more := 1.15) -> bool:
+	return at.distance_to(t.position + t.size * 0.5) <= t.size.x * 0.5 * more
+
+## Which job a finger gets where it lands; "" when there is none left for it.
+func job_at(at: Vector2) -> String:
+	if _on(_stop, at, 1.4):
+		return "pause"
+	if _on(_hand, at) and not "harvest" in _job.values():
+		return "harvest"
+	if _on(_jump, at) and not "jump" in _job.values():
+		return "jump"
+	if at.x < size.x * 0.45:
+		return "stick" if not "stick" in _job.values() else ""
+	return "look" if not "look" in _job.values() else ""
+
+## A finger's event. True when it was one and this took it.
+func take(event: InputEvent) -> bool:
+	var touch := event as InputEventScreenTouch
+	var drag := event as InputEventScreenDrag
+	if touch != null:
+		visible = true
+		if touch.pressed and not touch.canceled:
+			_land(touch.index, touch.position)
+		else:
+			_leave(touch.index)
+		return true
+	if drag != null:
+		_drag(drag.index, drag.position, drag.relative)
+		return true
+	return false
+
+func _land(finger: int, at: Vector2) -> void:
+	_leave(finger)                          # a finger that was never told to have left
+	var job := job_at(at)
+	if job == "":
+		return
+	if job == "pause":
+		pause_wanted.emit()
+		return
+	_job[finger] = job
+	_from[finger] = at
+	match job:
+		"stick":
+			_middle(_base, at)
+			_middle(_knob, at)
+			_base.modulate.a = 0.9
+			_knob.modulate.a = 1.0
+		"harvest":
+			harvest = true
+			_taps = true
+			_hand.modulate = Color(1.0, 0.9, 0.55)
+		"jump":
+			_jumps = true
+			_jump.modulate = Color(1.0, 0.9, 0.55)
+
+func _drag(finger: int, at: Vector2, by: Vector2) -> void:
+	match _job.get(finger, ""):
+		"stick":
+			var off := (at - (_from[finger] as Vector2)).limit_length(REACH)
+			_middle(_knob, (_from[finger] as Vector2) + off)
+			var much := off.length() / REACH
+			move = Vector2.ZERO if much < DEAD else Vector2(off.x, -off.y).normalized() * minf(1.0, (much - DEAD) / (0.9 - DEAD))
+		"look":
+			_turned -= by * TURN
+		"harvest":
+			if _slipped.has(finger):
+				_turned -= by * TURN
+			elif at.distance_to(_from[finger]) > SLIP:
+				_slipped[finger] = true
+
+func _leave(finger: int) -> void:
+	match _job.get(finger, ""):
+		"stick":
+			move = Vector2.ZERO
+			_rest_stick()
+		"harvest":
+			harvest = false
+			_hand.modulate = Color.WHITE
+		"jump":
+			_jump.modulate = Color.WHITE
+	_job.erase(finger)
+	_from.erase(finger)
+	_slipped.erase(finger)
+
+## Every finger is forgotten: the game was paused, or put away in the middle of a touch, and nobody will tell when they leave.
+func let_go() -> void:
+	for f in _job.keys():
+		_leave(f)
+	_turned = Vector2.ZERO
+	_jumps = false
+	_taps = false
+
+func turned() -> Vector2:
+	var t := _turned
+	_turned = Vector2.ZERO
+	return t
+
+## Whether to strike in this tick: also for a tap that came and went between two.
+func strikes() -> bool:
+	var s := harvest or _taps
+	_taps = false
+	return s
+
+func jumps() -> bool:
+	var j := _jumps or "jump" in _job.values()
+	_jumps = false
+	return j

@@ -6,6 +6,9 @@ const Rules := preload("res://src/rules.gd")
 const Save := preload("res://src/save.gd")
 const WorldView := preload("res://src/view/world_view.gd")
 const Hud := preload("res://src/view/hud.gd")
+const Touch := preload("res://src/view/touch.gd")
+const Pause := preload("res://src/view/pause.gd")
+const Settings := preload("res://src/settings.gd")
 const SAVE_EVERY := 600                   # ticks between two saves
 const TURN_PER_PIXEL := 0.0022            # radians for one pixel of the mouse
 const DEAF_AFTER_CATCH := 6               # ticks after the pointer is taken in which its motion is not the hand's
@@ -17,9 +20,13 @@ var luck_seed := 0                        # 0: each new game draws its own luck.
 var smooth := true                        # the eye glides between two ticks. In Studio it stands where the tick has it
 var view: Node3D = null                   # view/world_view.gd
 var hud: Control = null                   # view/hud.gd
-var _turned := Vector2.ZERO               # what the mouse has turned since the last tick, in radians
+var settings := Settings.new()            # the player's own: how fast the head turns, and the keys
+var touch: Control = null                 # view/touch.gd
+var sheet: Control = null                 # view/pause.gd
+var _turned := Vector2.ZERO               # what the mouse has turned since the last tick, in radians, before the player's own speed
 var _holds := false                       # the mouse button is down on the world
 var _jumps := false                       # a jump was asked for since the last tick
+var _taps := false                        # and a blow: a button that went down and up between two ticks was pressed all the same
 var _deaf_until := 0                      # the tick from which the mouse turns the head again
 var _caught := false                      # the mouse was taken: when it is free again without us, the player pressed Escape
 
@@ -39,7 +46,32 @@ func _ready() -> void:
 	hud = Hud.new()
 	over.add_child(hud)
 	hud.build()
+	touch = Touch.new()
+	over.add_child(touch)
+	touch.build()
+	touch.pause_wanted.connect(set_paused.bind(true))
+	sheet = Pause.new()
+	over.add_child(sheet)
+	settings.read()
+	settings.apply()
+	sheet.build(settings)
+	sheet.go_on.connect(_go_on)
+	sheet.changed.connect(_settings_changed)
+	get_window().size_changed.connect(_fit)
+	_fit()
 	new_game(false)
+
+func _settings_changed() -> void:
+	settings.apply()
+	settings.write()
+
+## A canvas as wide as the picture needs, on its side or upright, so that a thumb's button is a thumb wide on both.
+func _fit() -> void:
+	var w := get_window()
+	var upright := w.size.y > w.size.x
+	var side := Vector2i(720, 1280) if upright else Vector2i(1280, 720)
+	if w.content_scale_size != side:
+		w.content_scale_size = side
 
 func save() -> void:
 	Save.write(rules.to_save())
@@ -61,7 +93,8 @@ func new_game(fresh: bool) -> void:
 func show_now() -> void:
 	view.resync()
 	view.look(1.0, Vector2.ZERO)
-	hud.show_tick(rules, paused)
+	hud.show_tick(rules, paused, touch.visible)
+	sheet.visible = paused
 
 func _physics_process(_delta: float) -> void:
 	if _caught and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
@@ -73,7 +106,7 @@ func _physics_process(_delta: float) -> void:
 	if rules.tick % SAVE_EVERY == 0:
 		save()
 	view.show_tick()
-	hud.show_tick(rules, paused)
+	hud.show_tick(rules, paused, touch.visible)
 	if not smooth:
 		_look()
 
@@ -82,7 +115,7 @@ func _process(_delta: float) -> void:
 		_look()
 
 func _look() -> void:
-	view.look(Engine.get_physics_interpolation_fraction() if smooth else 1.0, _turned)
+	view.look(Engine.get_physics_interpolation_fraction() if smooth else 1.0, (_turned + touch._turned) * settings.look)
 	var to: String = view.wanted()
 	hud.point(view.camera, null if to == "" else Vector3(rules.data[to]["x"], 1.6, rules.data[to]["z"]))
 
@@ -90,13 +123,14 @@ func _look() -> void:
 func _want() -> Dictionary:
 	var keys := Input.get_vector("look_right", "look_left", "look_down", "look_up")
 	var out := {
-		"move": Input.get_vector("move_left", "move_right", "move_back", "move_forward"),
-		"look": _turned + keys * deg_to_rad(float(rules.data["player"]["look_key_dps"])) / Rules.TICKS_PER_SECOND,
-		"jump": _jumps or Input.is_action_pressed("jump"),
-		"harvest": _holds or Input.is_action_pressed("harvest"),
+		"move": (Input.get_vector("move_left", "move_right", "move_back", "move_forward") + touch.move).limit_length(1.0),
+		"look": (_turned + touch.turned()) * settings.look + keys * deg_to_rad(float(rules.data["player"]["look_key_dps"])) / Rules.TICKS_PER_SECOND,
+		"jump": _jumps or touch.jumps() or Input.is_action_pressed("jump"),
+		"harvest": _holds or _taps or touch.strikes() or Input.is_action_pressed("harvest"),
 	}
 	_turned = Vector2.ZERO
 	_jumps = false
+	_taps = false
 	return out
 
 func _notification(what: int) -> void:
@@ -106,16 +140,25 @@ func _notification(what: int) -> void:
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		if is_node_ready():
 			_holds = false
+			touch.let_go()
 			save()                        # a phone puts the game away and may never bring it back
+
+## Fingers and a key that is being chosen come before everything else; what the pause screen's own buttons take never reaches the world.
+func _input(event: InputEvent) -> void:
+	if paused:
+		if sheet.take(event):
+			get_viewport().set_input_as_handled()
+	elif touch.take(event):
+		get_viewport().set_input_as_handled()
 
 func _unhandled_input(event: InputEvent) -> void:
 	var press := event as InputEventMouseButton
 	var motion := event as InputEventMouseMotion
 	if press != null and press.button_index == MOUSE_BUTTON_LEFT and press.device != InputEvent.DEVICE_ID_EMULATION:
-		_holds = press.pressed
-		if press.pressed:
-			if paused:
-				set_paused(false)
+		_holds = press.pressed and not paused
+		_taps = _taps or _holds
+		if press.pressed and not paused:
+			touch.visible = false             # a real mouse: there are no thumbs on the glass
 			catch_mouse()
 	elif motion != null and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		if rules.tick < _deaf_until or motion.screen_relative.length() > NO_HAND:
@@ -126,9 +169,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("pause"):
 		set_paused(not paused)
 
+## The pause screen's button. The click that ends the pause also takes the pointer again; it strikes nothing.
+func _go_on() -> void:
+	set_paused(false)
+	if not touch.visible:
+		catch_mouse()
+
 func catch_mouse() -> void:
-	if not smooth or DisplayServer.is_touchscreen_available():
-		return                            # Studio's hands have no pointer to catch, and a finger has none either
+	if not smooth:
+		return                            # Studio's hands have no pointer to catch
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		return
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -137,9 +186,14 @@ func catch_mouse() -> void:
 
 func set_paused(on: bool) -> void:
 	paused = on
+	sheet.visible = on
 	if on:
 		_holds = false
+		_taps = false
+		touch.let_go()
+		sheet.for_fingers(touch.visible)
+		sheet.show_now()
 		_caught = false
 		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	hud.show_tick(rules, paused)
+	hud.show_tick(rules, paused, touch.visible)

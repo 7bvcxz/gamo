@@ -1,0 +1,146 @@
+extends Control
+## The game stands: go on, how fast the head turns, and the keys. Pictures and the names of keys, no sentences.
+
+signal go_on
+signal changed
+
+const ROWS := [["move_forward", "jump"], ["move_left", "harvest"], ["move_back", "look_up"], ["move_right", "look_left"], ["", "look_down"], ["", "look_right"]]
+var settings: RefCounted = null
+var asks := ""                              # the action whose key the next key press will be
+var slider: HSlider = null
+var _keys: Dictionary = {}                  # action -> its button
+var _grid: Control = null
+var _swap: Button = null
+var _speed: TextureRect = null
+
+func build(of: RefCounted) -> void:
+	settings = of
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	var shade := ColorRect.new()
+	shade.color = Color(0.08, 0.11, 0.09, 0.62)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shade)
+	var middle := CenterContainer.new()
+	middle.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(middle)
+	var all := VBoxContainer.new()
+	all.add_theme_constant_override("separation", 26)
+	middle.add_child(all)
+	var play := _button("play", 132)
+	play.pressed.connect(func() -> void: go_on.emit())
+	all.add_child(play)
+	var line := HBoxContainer.new()
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_theme_constant_override("separation", 18)
+	all.add_child(line)
+	_speed = _icon("look", 56, line)
+	slider = HSlider.new()
+	slider.custom_minimum_size = Vector2(380, 56)
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	slider.min_value = -1.0                 # as many times faster to the right as slower to the left
+	slider.max_value = 1.0
+	slider.step = 0.05
+	slider.value_changed.connect(_slide)
+	line.add_child(slider)
+	_grid = VBoxContainer.new()
+	_grid.add_theme_constant_override("separation", 6)
+	all.add_child(_grid)
+	for row: Array in ROWS:
+		var h := HBoxContainer.new()
+		h.alignment = BoxContainer.ALIGNMENT_CENTER
+		h.add_theme_constant_override("separation", 40)
+		_grid.add_child(h)
+		for action: String in row:
+			_key_row(action, h)
+	show_now()
+
+func _icon(id: String, side: float, parent: Node) -> TextureRect:
+	var t := TextureRect.new()
+	t.texture = load("res://assets/icons/%s.svg" % id)
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	t.custom_minimum_size = Vector2(side, side)
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(t)
+	return t
+
+func _button(id: String, side: float) -> Button:
+	var b := Button.new()
+	b.icon = load("res://assets/icons/%s.svg" % id)
+	b.expand_icon = true
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(side, side)
+	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	return b
+
+const PICTURE := {"move_forward": ["walk", 0.0], "move_left": ["walk", -90.0], "move_back": ["walk", 180.0], "move_right": ["walk", 90.0], "jump": ["jump", 0.0], "harvest": ["hand", 0.0],
+	"look_up": ["eye", 0.0], "look_left": ["eye", -90.0], "look_down": ["eye", 180.0], "look_right": ["eye", 90.0]}
+
+func _key_row(action: String, parent: Node) -> void:
+	var h := HBoxContainer.new()
+	h.custom_minimum_size = Vector2(230, 48)
+	h.add_theme_constant_override("separation", 14)
+	parent.add_child(h)
+	if action == "":
+		if _swap == null:                   # the empty places at the end of the walking keys: walking and looking change hands
+			_swap = _button("swap", 48)
+			_swap.pressed.connect(_swap_hands)
+			h.alignment = BoxContainer.ALIGNMENT_CENTER
+			h.add_child(_swap)
+		return
+	var place := Control.new()              # a container puts the turn of its children back to none: the picture turns inside a place of its own
+	place.custom_minimum_size = Vector2(44, 44)
+	place.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	place.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(place)
+	var icon := _icon(PICTURE[action][0], 44, place)
+	icon.size = Vector2(44, 44)
+	icon.pivot_offset = Vector2(22, 22)
+	icon.rotation_degrees = PICTURE[action][1]
+	var b := Button.new()
+	b.custom_minimum_size = Vector2(150, 46)
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", 24)
+	b.pressed.connect(_ask.bind(action))
+	h.add_child(b)
+	_keys[action] = b
+
+func _ask(action: String) -> void:
+	asks = "" if asks == action else action
+	show_now()
+
+func _slide(v: float) -> void:
+	settings.look = clampf(pow(settings.LOOK_MOST, v), settings.LOOK_LEAST, settings.LOOK_MOST)
+	changed.emit()
+
+func _swap_hands() -> void:
+	settings.swapped = not settings.swapped
+	show_now()
+	changed.emit()
+
+## A key while an action waits for one. True when it was taken: Escape gives up.
+func take(event: InputEvent) -> bool:
+	var key := event as InputEventKey
+	if asks == "" or key == null or not key.pressed or key.echo:
+		return false
+	if key.physical_keycode != KEY_ESCAPE:
+		settings.bind(asks, key.physical_keycode)
+		changed.emit()
+	asks = ""
+	show_now()
+	return true
+
+func show_now() -> void:
+	slider.set_value_no_signal(log(settings.look) / log(settings.LOOK_MOST))
+	_swap.modulate = Color("ffd23f") if settings.swapped else Color.WHITE
+	for a in _keys:
+		(_keys[a] as Button).text = "…" if asks == a else settings.name_of(settings.keys[a])
+
+## The keys are for who has a keyboard.
+func for_fingers(yes: bool) -> void:
+	_grid.visible = not yes
+	_speed.texture = load("res://assets/icons/%s.svg" % ("eye" if yes else "look"))

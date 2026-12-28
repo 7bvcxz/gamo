@@ -11,7 +11,7 @@ export PLAY_OUT="${PLAY_OUT:-$SCRATCH/$name}"; mkdir -p "$PLAY_OUT"
 SIZE="${SIZE:-1280x720}"
 args=(--path . --rendering-driver opengl3 --audio-driver Dummy --resolution "$SIZE" --script "res://tests/play/$name.gd")
 [ "${1:-}" = "--movie" ] && args+=(--write-movie "$PLAY_OUT/$name.avi" --fixed-fps 60)
-[ -d .godot ] || godot --headless --path . --import >/dev/null 2>&1
+godot --headless --path . --import >/dev/null 2>&1      # always: a changed picture is drawn as it was until it is imported again
 timeout -s KILL "${PLAY_TIMEOUT:-600}" xvfb-run -a -s "-screen 0 ${SIZE}x24" godot "${args[@]}" >"$PLAY_OUT/log.txt" 2>&1
 rc=$?
 grep -E '^(ok|FAIL|PLAY|play)' "$PLAY_OUT/log.txt"

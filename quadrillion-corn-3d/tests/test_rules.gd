@@ -48,7 +48,7 @@ func _save_and_back() -> void:
 	r.luck.randi()
 	steps(r, 9, {"move": Vector2(0.4, -0.9)})
 	r.tray = 3
-	steps(r, 1, {"jump": true})
+	steps(r, 1, {"jump": true, "harvest": true})
 	r.tray = 3
 	var other := variables(fresh(2))
 	var now := variables(r)

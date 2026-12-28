@@ -1,0 +1,72 @@
+extends RefCounted
+## What a player has set for their own hands: how fast the head turns and which key does what. It is not part of a run: a new game keeps it.
+
+const Save := preload("res://src/save.gd")
+const PATH := "user://quadrillion-corn-3d_settings.json"
+const LOOK_LEAST := 0.3
+const LOOK_MOST := 3.0
+const MOVES := ["move_forward", "move_left", "move_back", "move_right"]
+const LOOKS := ["look_up", "look_left", "look_down", "look_right"]
+## The keys of a new player, by the place of the key and not by its letter: WASD is where it is on every keyboard.
+const KEYS := {
+	"move_forward": KEY_W, "move_left": KEY_A, "move_back": KEY_S, "move_right": KEY_D, "jump": KEY_SPACE, "harvest": KEY_F,
+	"look_up": KEY_I, "look_left": KEY_J, "look_down": KEY_K, "look_right": KEY_L,
+}
+const ARROWS := [KEY_UP, KEY_LEFT, KEY_DOWN, KEY_RIGHT]
+
+var look := 1.0                            # times the ordinary speed of the mouse and the finger
+var keys: Dictionary = KEYS.duplicate()    # action -> key
+var swapped := false                       # for whoever has no mouse: the keys of walking turn the head, and the arrows walk
+
+func read() -> void:
+	var json := JSON.new()
+	if json.parse(Save._text(PATH)) != OK or not json.data is Dictionary:
+		return
+	var got: Dictionary = json.data
+	if got.get("look") is float:
+		look = clampf(got["look"], LOOK_LEAST, LOOK_MOST)
+	swapped = got.get("swapped") == true
+	if got.get("keys") is Dictionary:
+		var mine := KEYS.duplicate()
+		for a in KEYS:
+			if got["keys"].get(a) is float and int(got["keys"][a]) > 0:
+				mine[a] = int(got["keys"][a])
+		var each := {}
+		for a in mine:
+			each[mine[a]] = true
+		if each.size() == mine.size():     # a file with one key for two things is not believed
+			keys = mine
+
+func write() -> void:
+	Save._keep(PATH, JSON.stringify({"look": look, "swapped": swapped, "keys": keys}))
+
+## A key for an action. What had that key gets the one this action had: no key ever does two things, and none is lost.
+func bind(action: String, key: Key) -> void:
+	if key in ARROWS or key == KEY_ESCAPE or not keys.has(action):
+		return                             # the arrows and Escape always do what they do
+	for other in keys:
+		if keys[other] == key:
+			keys[other] = keys[action]
+	keys[action] = key
+
+## The engine's own table of keys, made from this.
+func apply() -> void:
+	for action in keys:
+		InputMap.action_erase_events(action)
+	for i in 4:
+		_add(MOVES[i], ARROWS[i] if swapped else keys[MOVES[i]])
+		_add(LOOKS[i], keys[LOOKS[i]])
+		_add(LOOKS[i], keys[MOVES[i]] if swapped else ARROWS[i])
+	_add("jump", keys["jump"])
+	_add("harvest", keys["harvest"])
+
+static func _add(action: String, key: Key) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = key
+	InputMap.action_add_event(action, e)
+
+## What is written on that key of this keyboard.
+static func name_of(key: Key) -> String:
+	var knows := not DisplayServer.get_name() in ["headless", "web"]      # these two have no such call, and say so as an error
+	var here := DisplayServer.keyboard_get_keycode_from_physical(key) if knows else key
+	return OS.get_keycode_string(here if here != KEY_NONE else key)

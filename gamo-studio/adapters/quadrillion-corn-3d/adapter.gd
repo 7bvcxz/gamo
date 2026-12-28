@@ -20,6 +20,9 @@ const LEFT := {
 	"main.gd:smooth": "whether the eye glides between two ticks: this adapter turns it off in every session",
 	"main.gd:_on_leave": "the browser's",
 	"main.gd:_caught": "the window's pointer: Studio has none",
+	"main.gd:settings": "the player's own keys and speed of the head: not part of a run, in a file of their own",
+	"main.gd:touch": "the fingers on the glass: they are where they are, whatever is loaded",
+	"main.gd:sheet": "the pause screen: shown from main.paused (show_now)",
 }
 
 func capabilities() -> Dictionary:

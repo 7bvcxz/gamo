@@ -12,6 +12,8 @@ uniform vec4 gust[4];               // a blow: x, z, its age in seconds, how far
 uniform vec4 gust_to[4];            // the way it pushes: x, z, how hard
 uniform vec3 aimed;                 // the plant in reach: x, z, and 1 when there is one
 
+uniform vec2 body;                  // where the player stands: leaves give way, and none goes through the eye
+
 varying vec3 shade;
 
 void vertex() {
@@ -29,6 +31,11 @@ void vertex() {
 #endif
 	VERTEX.xz += push * bend;
 	VERTEX.y -= dot(push, push) * bend * 0.12;
+#ifdef NEAR
+	vec2 away = VERTEX.xz - body;
+	float off = length(away);
+	VERTEX.xz += away / max(off, 0.01) * max(0.0, 0.62 - off) * smoothstep(0.1, 0.6, high);
+#endif
 	float lit = 0.0;
 #ifdef NEAR
 	lit = aimed.z * (1.0 - smoothstep(0.02, 0.10, distance(root.xz, aimed.xy)));

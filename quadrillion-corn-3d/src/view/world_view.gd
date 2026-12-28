@@ -6,6 +6,10 @@ const Shapes := preload("res://src/view/shapes.gd")
 const CornView := preload("res://src/view/corn_view.gd")
 const MOST_FALLING := 64                  # plants and cobs in the air at once, never more
 const FALL_TICKS := 34
+const MOST_BITS := 160                    # leaf and kernel in the air at once
+const BIT_TICKS := 32
+const DRAW_BACK := 14                     # ticks before a blow in which the hand goes back for it
+const KICK := 0.007                       # radians the eye nods at a blow, twice that when the plant falls; the aim does not move
 const NEAR := 0.2                         # the hand is drawn this much smaller and nearer, so it is before the corn and never in it
 
 var camera: Camera3D = null
@@ -14,6 +18,11 @@ var _rules: RefCounted = null
 var _hand: Node3D = null
 var _cobs: MultiMesh = null
 var _stems: MultiMesh = null
+var _bits: MultiMesh = null
+var _earth: Image = null                  # the ground, a texel a cell
+var _ground_of: ImageTexture = null
+var _straw: PackedInt32Array = []         # cells cut since the ground was last sent to the card
+var _kick := 0.0
 var _kettle: Node3D = null                # what jumps while it pops
 var _lamps: Array[MeshInstance3D] = []
 var _tray: MeshInstance3D = null
@@ -54,6 +63,11 @@ func resync() -> void:
 	corn.all_changed()
 	corn.near(_rules.place(), true)
 	corn.refresh(true)
+	_straw = []
+	for id in _rules.field.cluster_of.size():
+		if _rules.field.cluster_of[id] != 0 and _rules.field.hp[id] == 0:
+			_straw.append(id)
+	_show_straw(true)
 	_seen = _rules.news_count
 	_is = _rules.eye()
 	_was = _is
@@ -102,13 +116,25 @@ func _ground() -> void:
 		out[id * 3 + 1] = int(c.g * much * 255.0)
 		out[id * 3 + 2] = int(c.b * much * 255.0)
 	var m := StandardMaterial3D.new()
-	m.albedo_texture = ImageTexture.create_from_image(Image.create_from_data(g, g, false, Image.FORMAT_RGB8, out))
+	_earth = Image.create_from_data(g, g, false, Image.FORMAT_RGB8, out)
+	_ground_of = ImageTexture.create_from_image(_earth)
+	m.albedo_texture = _ground_of
 	m.roughness = 1.0
 	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE * g * f.cell
 	plane.material = m
 	_piece(plane)
+
+## Where corn was cut lies straw: the way one has made is seen from afar. The card gets it a few times a second, not for every plant.
+func _show_straw(now := false) -> void:
+	if _straw.is_empty() or (not now and _rules.tick % 10 != 0):
+		return
+	var g: int = _rules.field.grid
+	for id in _straw:
+		_earth.set_pixel(id % g, id / g, Color("d9bd74").darkened(0.12 * (hash(id) & 255) / 255.0))
+	_straw = []
+	_ground_of.update(_earth)
 
 ## The world ends at a fence, and the fence is where one is stopped.
 func _fence(paint: Material) -> void:
@@ -258,12 +284,17 @@ func _make_falling(paint: Material) -> void:
 	cob.leaf(Vector3(0.0, -0.14, 0.0), Vector3(-1, 0, 0), 0.10, 0.05, 0.16, 0.0, 2, Color("5f9a3a"), Color("9ccb57"))
 	_cobs = _many(cob.mesh(paint))
 	_stems = _many(CornView.corn_mesh(paint))
+	var bit := Shapes.new()
+	bit.quad(Vector3(-0.035, 0, -0.07), Vector3(0.035, 0, -0.05), Vector3(0.03, 0.012, 0.07), Vector3(-0.03, 0.012, 0.05), Color.WHITE, Vector3.UP)
+	bit.quad(Vector3(-0.035, 0, -0.07), Vector3(0.035, 0, -0.05), Vector3(0.03, 0.012, 0.07), Vector3(-0.03, 0.012, 0.05), Color.WHITE, Vector3.DOWN)
+	_bits = _many(bit.mesh(paint), MOST_BITS, true)
 
-func _many(mesh: Mesh) -> MultiMesh:
+func _many(mesh: Mesh, most := MOST_FALLING, coloured := false) -> MultiMesh:
 	var m := MultiMesh.new()
 	m.transform_format = MultiMesh.TRANSFORM_3D
+	m.use_colors = coloured
 	m.mesh = mesh
-	m.instance_count = MOST_FALLING
+	m.instance_count = most
 	m.visible_instance_count = 0
 	m.custom_aabb = AABB(Vector3(-400, -10, -400), Vector3(800, 40, 800))
 	var node := MultiMeshInstance3D.new()
@@ -304,6 +335,7 @@ func show_tick() -> void:
 	for n in _rules.news:
 		if int(n["seq"]) > _seen and String(n["kind"]) == "harvested":
 			corn.fell(int(n["plant"]))
+			_straw.append(int(n["plant"]))
 	_seen = _rules.news_count
 	corn.near(_rules.place())
 	corn.refresh()
@@ -311,6 +343,8 @@ func show_tick() -> void:
 	_is = _rules.eye()
 	_show_blows()
 	_show_falling()
+	_show_bits()
+	_show_straw()
 	_show_hub()
 	_show_hand()
 
@@ -333,6 +367,7 @@ func _show_blows() -> void:
 	var m: ShaderMaterial = corn.material
 	m.set_shader_parameter("now", _rules.tick / 60.0)
 	(corn.far as ShaderMaterial).set_shader_parameter("now", _rules.tick / 60.0)
+	m.set_shader_parameter("body", _rules.place())
 	m.set_shader_parameter("gust", gust)
 	m.set_shader_parameter("gust_to", to)
 	var id: int = _rules.aimed()
@@ -341,7 +376,8 @@ func _show_blows() -> void:
 
 func _show_falling() -> void:
 	var count := 0
-	var bag: Vector3 = _rules.eye() + Vector3(0, -0.75, 0)
+	var f: Vector2 = _rules.ahead()
+	var bag: Vector3 = _rules.eye() + Vector3(f.x * 0.42 - f.y * 0.16, -0.62, f.y * 0.42 + f.x * 0.16)      # below the hand: no cob flies through the eye
 	for i in range(_rules.news.size() - 1, -1, -1):
 		var n: Dictionary = _rules.news[i]
 		var age: int = _rules.tick - int(n["tick"])
@@ -357,11 +393,39 @@ func _show_falling() -> void:
 		var over := Basis(way.cross(Vector3.UP).normalized(), -1.5 * minf(1.0, t * 1.6) * minf(1.0, t * 1.6))
 		_stems.set_instance_transform(count, Transform3D((over * stood.basis).scaled(Vector3.ONE * (1.0 - smoothstep(0.7, 1.0, t))), stood.origin))
 		var from := stood.origin + Vector3(0, 1.25, 0)
-		var place := from.lerp(bag, smoothstep(0.25, 1.0, t)) + Vector3(0, 0.9 * sin(PI * minf(1.0, t * 1.15)), 0)
-		_cobs.set_instance_transform(count, Transform3D(Basis(Vector3(0.6, 0.0, 0.8), t * 9.0).scaled(Vector3.ONE * (1.35 - 0.8 * t)), place))
+		var place := from.lerp(bag, smoothstep(0.25, 1.0, t)) + Vector3(0, 0.42 * sin(PI * minf(1.0, t * 1.15)), 0)
+		_cobs.set_instance_transform(count, Transform3D(Basis(Vector3(0.6, 0.0, 0.8), t * 9.0).scaled(Vector3.ONE * lerpf(1.15, 0.30, smoothstep(0.2, 0.9, t)) * clampf((place.distance_to(_rules.eye()) - 0.15) / 0.95, 0.12, 1.0)), place))
 		count += 1
 	_stems.visible_instance_count = count
 	_cobs.visible_instance_count = count
+
+## Leaf flies at every blow, and kernels when the plant falls. Where each bit is follows from the plant, its own number and its age.
+func _show_bits() -> void:
+	var count := 0
+	for i in range(_rules.news.size() - 1, -1, -1):
+		var n: Dictionary = _rules.news[i]
+		var age: int = _rules.tick - int(n["tick"])
+		if age >= BIT_TICKS or count >= MOST_BITS:
+			break
+		var falls := String(n["kind"]) == "harvested"
+		if not falls and String(n["kind"]) != "hit":
+			continue
+		var t := age / 60.0
+		var at: Vector2 = _rules.field.centre(int(n["plant"]))
+		var way: Vector2 = (at - _rules.place()).normalized()
+		for b in mini(18 if falls else 7, MOST_BITS - count):
+			var h := hash(int(n["plant"]) * 97 + b * 13 + int(n["tick"]))
+			var x := (h & 255) / 255.0 - 0.5
+			var y := ((h >> 8) & 255) / 255.0
+			var z := ((h >> 16) & 255) / 255.0 - 0.5
+			var go := Vector3(way.x * 1.1 + x * 1.9, 0.8 + 1.7 * y, way.y * 1.1 + z * 1.9)      # away from the player more than to them
+			var here := Vector3(at.x + x * 0.2, 1.05 + 0.45 * y, at.y + z * 0.2) + go * t + Vector3(0, -4.2 * t * t, 0)
+			here.y = maxf(here.y, 0.03)
+			var small := 1.0 - smoothstep(0.6, 1.0, float(age) / BIT_TICKS)
+			_bits.set_instance_transform(count, Transform3D(Basis(Vector3(x, 0.4, z).normalized(), t * (9.0 + 14.0 * y) + b).scaled(Vector3.ONE * small * (0.45 + 0.5 * y)), here))
+			_bits.set_instance_color(count, Color("ffcf3f") if falls and b % 3 == 0 else Color("6fae3d").lightened(0.25 * y))
+			count += 1
+	_bits.visible_instance_count = count
 
 func _show_hub() -> void:
 	var m: Dictionary = _rules.data["machine"]
@@ -387,17 +451,40 @@ func _show_hub() -> void:
 	for id in _rings:
 		_rings[id].visible = id == to
 
+## The hand goes back a moment before the next blow, is at the plant in the tick of the blow, and comes home. It goes to where that plant is, also
+## when it stands beside the middle of the picture.
 func _show_hand() -> void:
-	var hand_ticks := float(_rules.data["hand"]["cooldown_ticks"])
-	var t: float = (_rules.tick - _rules.struck_at) / hand_ticks
-	var reach := 0.0                                   # 1 at the blow, back to 0
-	if t < 1.0:
-		reach = 1.0 - smoothstep(0.0, 0.45, t)
+	var since: int = _rules.tick - _rules.struck_at
+	var till: int = _rules.ready_at - _rules.tick
+	var out := 1.0 - smoothstep(0.0, 16.0, since) if since >= 0 and since < 16 else 0.0
+	var back := 0.0
+	if _rules.holding and since > 16 and till >= 0 and till < DRAW_BACK and _rules.aimed() >= 0:
+		back = smoothstep(0.0, 1.0, 1.0 - till / float(DRAW_BACK))
 	var bob := Vector3(sin(_rules.walked * 2.6) * 0.012, -absf(cos(_rules.walked * 2.6)) * 0.016, 0.0)
-	_hand.position = (Vector3(0.24, -0.23, -0.52) + bob + reach * Vector3(-0.16, 0.10, -0.24)) * NEAR
-	_hand.rotation = Vector3(0.10 + 0.25 * reach, 0.18 + 0.55 * reach, -0.15 - 0.9 * reach)
+	var rest := Vector3(0.24, -0.23, -0.52) + bob
+	var to := Vector3(0.06, -0.10, -0.80)
+	var hit := _last_blow()
+	if hit >= 0 and out > 0.0:
+		var at: Vector2 = _rules.field.centre(hit)
+		var seen: Vector3 = Basis.from_euler(Vector3(_rules.pitch, _rules.yaw, 0.0)).inverse() * (Vector3(at.x, clampf(_rules.eye().y + tan(_rules.pitch) * at.distance_to(_rules.place()), 0.8, 1.7), at.y) - _rules.eye())
+		if seen.z < -0.1:
+			to = (seen.normalized() * 0.80).clamp(Vector3(-0.42, -0.34, -0.80), Vector3(0.42, 0.24, -0.55)) + Vector3(0.03, -0.05, 0.0)
+	_hand.position = (rest.lerp(to, out) + back * Vector3(0.05, 0.03, 0.13)) * NEAR
+	_hand.rotation = Vector3(0.10 + 0.25 * out + 0.30 * back, 0.18 + 0.45 * out - 0.25 * back, -0.15 - 0.9 * out + 0.15 * back)
+	var fell: bool = hit >= 0 and _rules.field.hp[hit] == 0
+	_kick = KICK * (2.0 if fell else 1.0) * sin(PI * minf(1.0, since / 9.0)) if since >= 0 and since < 9 else 0.0
+
+## The plant of the last blow, while the news still has it.
+func _last_blow() -> int:
+	for i in range(_rules.news.size() - 1, maxi(-1, _rules.news.size() - 9), -1):
+		if String(_rules.news[i]["kind"]) in ["hit", "harvested"]:
+			return int(_rules.news[i]["plant"])
+	return -1
 
 ## The eye between two ticks. `part` is how far the next one is, `turn` what the player has turned since the last one.
 func look(part: float, turn: Vector2) -> void:
 	camera.position = _was.lerp(_is, part)
-	camera.rotation = Vector3(clampf(_rules.pitch + turn.y, -1.5, 1.5), _rules.yaw + turn.x, 0.0)
+	camera.rotation = Vector3(clampf(_rules.pitch + turn.y - _kick, -1.5, 1.5), _rules.yaw + turn.x, 0.0)
+	var shape := get_viewport().get_visible_rect().size      # upright, the width is what one needs to see
+	camera.keep_aspect = Camera3D.KEEP_WIDTH if shape.y > shape.x else Camera3D.KEEP_HEIGHT
+	camera.fov = 64.0 if shape.y > shape.x else 74.0
