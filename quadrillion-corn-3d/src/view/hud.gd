@@ -3,6 +3,7 @@ extends Control
 ## numbers, no sentences. A plant's health and a tool's damage are never shown.
 
 const Hotbar := preload("res://src/view/hotbar.gd")
+const Bonuses := preload("res://src/view/bonuses.gd")
 const HINT_AFTER := 20 * 60               # ticks without a first blow before the mouse is drawn (the repository's rule: help comes late, or never)
 
 var field_box: Control = null
@@ -26,6 +27,7 @@ var machine_text: Label = null
 var upgrade: Button = null                # under the money, which it spends
 var upgrade_key: Label = null
 var bar: Control = null                   # hotbar.gd: the tools
+var bonuses: Control = null               # bonuses.gd: what the field here gives, what is given for good, and the feast when one is done
 var deal: Control = null                  # before a stand: a press takes what is on it, for this much
 var deal_text: Label = null
 var gain: Label = null                    # what the last sale brought
@@ -104,6 +106,9 @@ func build() -> void:
 	add_child(deal)
 	_icon("coin", 56, deal)
 	deal_text = _text(34, deal)
+	bonuses = Bonuses.new()
+	add_child(bonuses)
+	bonuses.build()
 	bar = Hotbar.new()
 	add_child(bar)
 	bar.build(JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))["tools"])
@@ -156,12 +161,14 @@ static func money(cents: int) -> String:
 
 func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	for_fingers(fingers)
-	var c: int = rules.here()
+	var c: int = rules.zone
 	var icon: String = {"field": "field", "hub": "home", "outside": "outside"}[rules.where()]
 	if field_icon.get_meta("is", "") != icon:
 		field_icon.set_meta("is", icon)
 		field_icon.texture = load("res://assets/icons/%s.svg" % icon)
 	_say(field_text, "%s / %s" % [number(rules.field.cut[c]), number(int(rules.field.clusters[c]["size"]))] if c >= 0 else "")
+	field_text.modulate = Color("ffd23f") if c >= 0 and rules.cleared(c) else Color.WHITE
+	bonuses.show_tick(rules, field_box, paused)
 	_show_money(rules)
 	_say(corn_text, number(rules.corn))
 	_say(popcorn_text, number(rules.popcorn))

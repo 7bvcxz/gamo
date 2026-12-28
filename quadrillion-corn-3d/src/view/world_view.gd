@@ -6,6 +6,7 @@ const Shapes := preload("res://src/view/shapes.gd")
 const CornView := preload("res://src/view/corn_view.gd")
 const Goods := preload("res://src/view/goods.gd")
 const Gear := preload("res://src/view/gear.gd")
+const Bonuses := preload("res://src/view/bonuses.gd")
 const Flights := preload("res://src/view/flights.gd")
 const MOST_FALLING := 64                  # plants and cobs in the air at once, never more
 const FALL_TICKS := 34
@@ -43,6 +44,7 @@ var _kettle: MultiMesh = null             # what jumps while it pops
 var _lamps: Array[MeshInstance3D] = []
 var _tray: MeshInstance3D = null
 var _goods: Node3D = null                 # goods.gd
+var _badges: MultiMesh = null             # what each field gives, over its flag
 var _flights: Node3D = null                 # flights.gd: what flies and what it is shot at
 var _arrow: MeshInstance3D = null
 var _rings: Dictionary = {}               # building -> its ring on the ground
@@ -196,6 +198,38 @@ func _flags(paint: Material) -> void:
 		for side: float in [-1.0, 1.0]:
 			s.tri(Vector3(0.05, 7.0 * big, 0), Vector3(0.05, 5.2 * big, 0), Vector3(2.8 * big, 6.1 * big, 0), cloth, Vector3(0, 0, side))
 		_piece(s.mesh(paint)).position = Vector3(float(c["x"]), 0.0, float(c["z"]))
+	var quad := QuadMesh.new()                        # over each flag, what the field gives; on gold when it was given
+	var badge := ShaderMaterial.new()
+	badge.shader = preload("res://src/view/badge.gdshader")
+	var icons: Array[Image] = []
+	for stat: String in Bonuses.ICONS:
+		var image := (load("res://assets/icons/%s.svg" % Bonuses.ICONS[stat]) as Texture2D).get_image()
+		image.convert(Image.FORMAT_RGBA8)
+		image.generate_mipmaps()
+		icons.append(image)
+	var layers := Texture2DArray.new()
+	layers.create_from_images(icons)
+	badge.set_shader_parameter("icons", layers)
+	quad.material = badge
+	_badges = MultiMesh.new()
+	_badges.transform_format = MultiMesh.TRANSFORM_3D
+	_badges.use_custom_data = true
+	_badges.mesh = quad
+	_badges.instance_count = _rules.field.clusters.size()
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = _badges
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+
+func _show_badges() -> void:
+	for k in _rules.field.clusters.size():
+		var c: Dictionary = _rules.field.clusters[k]
+		var big := sqrt(int(c["size"]) / 3000.0)
+		var given: bool = _rules.cleared(k)
+		var age: int = _rules.tick - int(_rules.cleared_at.get(c["id"], -1000))
+		var wide := 2.6 * big * (1.25 if given else 1.0) * (1.0 + (0.8 * sin(PI * age / 40.0) if given and age < 40 else 0.0))
+		_badges.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * wide), Vector3(float(c["x"]), 7.0 * big + 1.5 * big, float(c["z"]))))
+		_badges.set_instance_custom_data(k, Color(maxi(0, Bonuses.ICONS.keys().find(_rules.buff(k)["stat"])), 1.0 if given else 0.0, 0.0, 0.0))
 
 func _house(paint: Material) -> void:
 	var s := Shapes.new()
@@ -443,6 +477,7 @@ func show_tick() -> void:
 	_show_bits()
 	_show_straw()
 	_show_hub()
+	_show_badges()
 	_flights.show_tick()
 	_show_hand()
 

@@ -53,12 +53,21 @@ func _save_and_back() -> void:
 	r.looked = 10000
 	ok(r.hold("rake"), "a tool is in the hand")
 	r.ammo = 4
+	r.data["stall"]["cents"] = 1111                      # a price with a bonus that leaves parts of a cent
+	var cut: PackedByteArray = r.field.hp.duplicate()    # and a field that is wholly cut
+	for i in cut.size():
+		cut[i] = 0 if r.field.cluster_of[i] == 2 else cut[i]
+	r._regrow(cut)
+	r._count_up()
+	r.cleared_at = {"f02": r.tick - 5}
+	r._pay(1111)
 	r.shots = [[1.5, 1.25, -2.0, 0.5, 2.0, -20.0, r.tick + 60]]
 	r.flying = {"to": r.field.hp.find(100), "yaw": 0.25, "from": [0.5, 1.5, 0.25], "fired": r.tick, "lands": r.tick + 30}
 	steps(r, 9, {"move": Vector2(0.4, -0.9)})
 	r.tray = 3
 	steps(r, 1, {"jump": true, "harvest": true})
 	r.tray = 3
+	r.zone = 1
 	var other := variables(fresh(2))
 	var now := variables(r)
 	for k in now:

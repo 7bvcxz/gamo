@@ -184,6 +184,24 @@
    "source": "#241; tests/test_range.gd blast, many, edges"
   },
   {
+   "id": "REQ-LOCAL",
+   "risk": "medium",
+   "text": "A field's bonus counts while the player is in it and it stands, and not a tick longer",
+   "source": "#242; tests/test_buffs.gd entering"
+  },
+  {
+   "id": "REQ-LASTING",
+   "risk": "high",
+   "text": "When the last plant of a field falls, its bonus is given for good, once: not twice for who stands in it, not again after a reload, a crossing or a blast over several fields",
+   "source": "#242; tests/test_buffs.gd sizes, together, saved, whole"
+  },
+  {
+   "id": "REQ-EXACT",
+   "risk": "high",
+   "text": "0.3% is 0.3%: blows, steps and sales are as much faster or dearer as the sum of the bonuses says, and no part of a tick or of a cent is lost",
+   "source": "#242; tests/test_buffs.gd pace, walking, price"
+  },
+  {
    "id": "REQ-EXPORT",
    "risk": "high",
    "text": "A build stands alone: nothing of Studio, no test, no tool, no document in it",

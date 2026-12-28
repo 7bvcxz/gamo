@@ -25,6 +25,7 @@ const HEARD := {
 	"bonk": [["bonk"], 0.6, ""],
 	"fired": [["launch"], 0.6, ""],
 	"blast": [["boom"], 1.0, ""],
+	"cleared": [["feast"], 0.9, ""],
 }
 ## What a blow of a tool adds to the sound of the plants.
 const TOOLS := {"rake": ["rake", 0.5], "vacuum": ["suck", 0.42]}

@@ -124,14 +124,14 @@ func project(select: String) -> Dictionary:
 		"player": {"x": r.pos.x, "y": r.pos.y, "z": r.pos.z, "yaw": r.yaw, "pitch": r.pitch, "aimed": r.aimed(), "cluster": r.here(), "where": r.where()},
 		"tools": {"held": r.held, "owned": r.tools.keys(), "offered": r.offered(), "qa": r.qa, "ammo": r.ammo, "in_the_air": r.shots.size() + (0 if r.flying.is_empty() else 1)},
 		"upgrades": {"page": game.page, "owned": r.owned.duplicate(), "shown": _shown()},
-		"clusters": _clusters(), "rest": {"rules": carry.rest(r, ["news", "data", "field"]), "field": carry.rest(r.field), "luck": str(r.luck.state)}}
+		"clusters": _clusters(), "bonus": {"harvest": r.bonus("harvest"), "price": r.bonus("price"), "walk": r.bonus("walk"), "lasting": r.lasting.duplicate()}, "rest": {"rules": carry.rest(r, ["news", "data", "field"]), "field": carry.rest(r.field), "luck": str(r.luck.state)}}
 	return all if select == "" or select == "all" else carry.pick(all, select)
 
 func _clusters() -> Dictionary:
 	var out := {}
 	for i in game.rules.field.clusters.size():
 		var c: Dictionary = game.rules.field.clusters[i]
-		out[c["id"]] = {"size": c["size"], "cut": game.rules.field.cut[i]}
+		out[c["id"]] = {"size": c["size"], "cut": game.rules.field.cut[i], "gives": game.rules.buff(i)["stat"], "bp": int(game.rules.buff(i)["bp"])}
 	return out
 
 ## The upgrades the player can see, and what the next one of each costs in hundredths (-1: bought out).

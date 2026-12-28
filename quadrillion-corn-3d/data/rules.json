@@ -30,6 +30,21 @@
     { "id": "rocket", "icon": "rocket", "cents": 500000, "act": "blast", "stand": [4.2, 8.6] }
   ],
   "house": { "x0": -5.7, "z0": 2.7, "x1": 5.7, "z1": 10.7, "x": 0.0, "z": 1.6, "stand_half": 0.45, "reach_m": 2.3, "draw_ticks": 12 },
+  "buffs": [
+    { "field": "f01", "stat": "harvest", "bp": 30 },
+    { "field": "f02", "stat": "price", "bp": 30 },
+    { "field": "f03", "stat": "walk", "bp": 30 },
+    { "field": "f04", "stat": "harvest", "bp": 30 },
+    { "field": "f05", "stat": "price", "bp": 30 },
+    { "field": "f06", "stat": "walk", "bp": 30 },
+    { "field": "f07", "stat": "harvest", "bp": 30 },
+    { "field": "f08", "stat": "price", "bp": 30 },
+    { "field": "f09", "stat": "walk", "bp": 30 },
+    { "field": "f10", "stat": "harvest", "bp": 30 },
+    { "field": "f11", "stat": "price", "bp": 30 },
+    { "field": "f12", "stat": "walk", "bp": 30 },
+    { "field": "f13", "stat": "harvest", "bp": 30 }
+  ],
   "dummies": [
     { "id": "left", "x": 9.6, "z": 7.4, "half_m": 0.34, "height_m": 1.5 },
     { "id": "middle", "x": 11.2, "z": 9.0, "half_m": 0.34, "height_m": 1.5 },

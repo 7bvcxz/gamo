@@ -265,6 +265,18 @@
     },
     {
       "file": "src/rules.gd",
+      "symbol": "bonus",
+      "purpose": "what the fields add to a stat now",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "buff",
+      "purpose": "what a field gives",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
       "symbol": "shown",
       "purpose": "whether an upgrade is there for the player at all",
       "query": true
@@ -562,6 +574,46 @@
       "where": "src/rules.gd:value",
       "class": "rule",
       "note": "A number of the data as it is for this player now"
+    },
+    {
+      "where": "src/rules.gd:buff",
+      "class": "rule",
+      "note": "What a field gives"
+    },
+    {
+      "where": "src/rules.gd:cleared",
+      "class": "rule",
+      "note": "cleared"
+    },
+    {
+      "where": "src/rules.gd:local",
+      "class": "rule",
+      "note": "What the field the player is in adds while it stands"
+    },
+    {
+      "where": "src/rules.gd:bonus",
+      "class": "rule",
+      "note": "All of a stat's basis points that count now"
+    },
+    {
+      "where": "src/rules.gd:_count_up",
+      "class": "rule",
+      "note": "count up"
+    },
+    {
+      "where": "src/rules.gd:_enter",
+      "class": "rule",
+      "note": "enter"
+    },
+    {
+      "where": "src/rules.gd:_wait",
+      "class": "rule",
+      "note": "Until the next blow"
+    },
+    {
+      "where": "src/rules.gd:_pay",
+      "class": "rule",
+      "note": "A price with its bonus, in whole cents"
     },
     {
       "where": "src/rules.gd:upgrade",
@@ -887,6 +939,41 @@
       "where": "src/settings.gd:name_of",
       "class": "io",
       "note": "What is written on that key of this keyboard"
+    },
+    {
+      "where": "src/view/bonuses.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/bonuses.gd:percent",
+      "class": "presentation",
+      "note": "30 -> +0.3%, 125 -> +1.25%"
+    },
+    {
+      "where": "src/view/bonuses.gd:show_tick",
+      "class": "presentation",
+      "note": "show tick"
+    },
+    {
+      "where": "src/view/bonuses.gd:_feasts",
+      "class": "presentation",
+      "note": "The fields whose feast is on"
+    },
+    {
+      "where": "src/view/bonuses.gd:_chip",
+      "class": "presentation",
+      "note": "chip"
+    },
+    {
+      "where": "src/view/bonuses.gd:_draw",
+      "class": "presentation",
+      "note": "draw"
+    },
+    {
+      "where": "src/view/bonuses.gd:_feast",
+      "class": "presentation",
+      "note": "feast"
     },
     {
       "where": "src/view/corn_view.gd:small_of",
@@ -1572,6 +1659,11 @@
       "where": "src/view/world_view.gd:_flags",
       "class": "presentation",
       "note": "A flag in the middle of every field, over the corn"
+    },
+    {
+      "where": "src/view/world_view.gd:_show_badges",
+      "class": "presentation",
+      "note": "show badges"
     },
     {
       "where": "src/view/world_view.gd:_house",

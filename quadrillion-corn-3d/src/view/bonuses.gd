@@ -1,0 +1,131 @@
+extends Control
+## What the fields give: beside the count, what this one gives while one is in it; at the top, what is given for good; and the feast when the last plant of
+## a field falls. All of it follows from the rules and their clock, so a game that is read again in the middle of a feast goes on with it.
+
+const ICONS := {"harvest": "quick", "price": "coin", "walk": "feet"}
+const RISES := 26                          # ticks until the badge stands
+const LEAVES := 130                        # until it leaves for the top
+const LANDS := 160                         # until it is there, and counts
+const FEAST := 190                         # and all is over
+
+var _rules: RefCounted = null
+var _icons: Dictionary = {}
+var _pop: Texture2D = preload("res://assets/icons/one_pop.svg")
+var _font: Font = ThemeDB.fallback_font
+var _beside := Vector2.ZERO                # where the count of the field ends
+var _high := 38.0                          # where the row of what is given for good is: under the count and the bags on an upright glass
+var _shown := ""                           # what was drawn last: nothing is drawn again that is the same
+
+func build() -> void:
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for stat in ICONS:
+		_icons[stat] = load("res://assets/icons/%s.svg" % ICONS[stat])
+
+## 30 -> +0.3%, 125 -> +1.25%
+static func percent(bp: int) -> String:
+	return "+%d.%s%%" % [bp / 100, ("%02d" % (bp % 100)).trim_suffix("0") if bp % 100 != 0 else "0"]
+
+func show_tick(rules: RefCounted, count: Control, paused: bool) -> void:
+	_rules = rules
+	visible = not paused
+	_high = 38.0 if size.x > size.y else 176.0
+	_beside = count.position + Vector2(count.size.x + 18.0, count.size.y * 0.5)
+	var moves: bool = rules.tick - rules.zone_since <= 16 or not _feasts().is_empty()
+	var now := "%d %s %s %s %s" % [rules.zone, rules.lasting, _beside, size, rules.zone >= 0 and rules.cleared(rules.zone)]
+	if moves or now != _shown:
+		_shown = now if not moves else ""
+		queue_redraw()
+
+## The fields whose feast is on: [place in field.clusters, its age], the oldest first.
+func _feasts() -> Array:
+	var out: Array = []
+	for k in _rules.field.clusters.size():
+		var age: int = _rules.tick - int(_rules.cleared_at.get(_rules.field.clusters[k]["id"], -100000))
+		if age >= 0 and age < FEAST and _rules.cleared(k):
+			out.append([age, k])
+	out.sort()
+	out.reverse()
+	return out.map(func(a: Array) -> Array: return [a[1], a[0]])
+
+func _chip(at: Vector2, stat: String, words: String, up: float, gold: bool) -> float:
+	var text := 24
+	var wide := 46.0 + _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, text).x + 14.0
+	draw_set_transform(at + Vector2(wide * 0.5, 0), 0.0, Vector2.ONE * up)
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.36, 0.23, 0.03, 0.86) if gold else Color(0.09, 0.15, 0.11, 0.78)
+	box.set_corner_radius_all(21)
+	box.set_border_width_all(2)
+	box.border_color = Color("ffd23f") if gold else Color(0.72, 0.95, 0.54, 0.9)
+	draw_style_box(box, Rect2(-wide * 0.5, -21, wide, 42))
+	draw_texture_rect(_icons[stat], Rect2(-wide * 0.5 + 8, -16, 32, 32), false)
+	draw_string(_font, Vector2(-wide * 0.5 + 46, 9), words, HORIZONTAL_ALIGNMENT_LEFT, -1, text, Color("ffe680") if gold else Color("c8f7a0"))
+	draw_set_transform(Vector2.ZERO)
+	return wide
+
+func _draw() -> void:
+	if _rules == null:
+		return
+	if _rules.zone >= 0 and not _rules.cleared(_rules.zone):
+		var here: Dictionary = _rules.buff(_rules.zone)
+		if here["stat"] != "":
+			var since: int = _rules.tick - _rules.zone_since
+			_chip(_beside, here["stat"], percent(int(here["bp"])), 1.0 + 0.3 * sin(PI * clampf(since / 16.0, 0.0, 1.0)), false)
+	var feasts := _feasts()
+	var on_the_way: Dictionary = {}                # what has not landed yet is not in the sum that is shown
+	var landed: Dictionary = {}
+	for f: Array in feasts:
+		var b: Dictionary = _rules.buff(f[0])
+		if int(f[1]) < LANDS:
+			on_the_way[b["stat"]] = int(on_the_way.get(b["stat"], 0)) + int(b["bp"])
+		else:
+			landed[b["stat"]] = int(f[1]) - LANDS
+	var all: Array = ICONS.keys().filter(func(s: String) -> bool: return int(_rules.lasting.get(s, 0)) > 0)
+	var each := 134.0
+	var at: Dictionary = {}
+	for i in all.size():
+		at[all[i]] = Vector2(size.x * 0.5 + (i - (all.size() - 1) * 0.5) * each, _high)
+		var sum: int = int(_rules.lasting[all[i]]) - int(on_the_way.get(all[i], 0))
+		if sum > 0:
+			var up: float = 1.0 + 0.4 * sin(PI * clampf(int(landed.get(all[i], 1000)) / 24.0, 0.0, 1.0))
+			_chip(at[all[i]] - Vector2(60, 0), all[i], percent(sum), up, true)
+	for i in feasts.size():
+		if int(feasts[i][1]) < LANDS:
+			_feast(feasts[i][0], feasts[i][1], (i - (feasts.size() - 1) * 0.5) * 330.0, at.get(_rules.buff(feasts[i][0])["stat"], Vector2(size.x * 0.5, _high)))
+
+func _feast(k: int, age: int, aside: float, to: Vector2) -> void:
+	var b: Dictionary = _rules.buff(k)
+	if b["stat"] == "":
+		return
+	var middle := Vector2(size.x * 0.5 + aside * minf(1.0, size.x / 1100.0), size.y * 0.31)
+	var way := smoothstep(LEAVES, LANDS, age)
+	var up := minf(1.0, age / float(RISES))
+	var wide := 1.0 + 0.45 * sin(PI * up) * (1.0 - up) if up >= 0.35 else up / 0.35 * 1.3
+	var at := middle.lerp(to, way * way)
+	var big := wide * lerpf(1.0, 0.3, way)
+	if way == 0.0:
+		for i in 14:                               # rays that turn behind it
+			var a := TAU * i / 14.0 + age * 0.012
+			var far := 150.0 * minf(1.0, age / 14.0)
+			draw_colored_polygon(PackedVector2Array([at, at + Vector2.from_angle(a - 0.085) * far, at + Vector2.from_angle(a + 0.085) * far]), Color(1.0, 0.86, 0.32, 0.42 * (1.0 - smoothstep(LEAVES - 30, LEAVES, age))))
+	for i in 46:                                   # popcorn that is thrown up and comes down
+		var h := hash(Vector2i(k, i))
+		var t := (age - (h & 7)) / 60.0
+		if t <= 0.0 or t > 2.0:
+			continue
+		var p := middle + Vector2((((h >> 4) & 255) / 255.0 - 0.5) * 760.0 * t, -(260.0 + ((h >> 12) & 255) * 1.7) * t + 420.0 * t * t)
+		var s := 20.0 + ((h >> 20) & 15)
+		draw_set_transform(p, t * (((h >> 24) & 7) - 3.5))
+		draw_texture_rect(_pop, Rect2(-s * 0.5, -s * 0.5, s, s), false, Color(1, 1, 1, 1.0 - smoothstep(1.4, 2.0, t)))
+	draw_set_transform(at, 0.0, Vector2.ONE * big)
+	draw_circle(Vector2.ZERO, 78.0, Color("fff3d8"))
+	draw_circle(Vector2.ZERO, 70.0, Color("ffb31a"))
+	draw_texture_rect(_icons[b["stat"]], Rect2(-50, -50, 100, 100), false)
+	draw_set_transform(Vector2.ZERO)
+	if way == 0.0:
+		var words := percent(int(b["bp"]))
+		var w := _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 58).x
+		var under := middle + Vector2(-w * 0.5, 146.0)
+		var seen := smoothstep(10.0, 22.0, age) * (1.0 - smoothstep(LEAVES - 14, LEAVES, age))
+		draw_string_outline(_font, under, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 58, 14, Color(0.10, 0.08, 0.05, 0.9 * seen))
+		draw_string(_font, under, words, HORIZONTAL_ALIGNMENT_LEFT, -1, 58, Color(1.0, 0.92, 0.5, seen))

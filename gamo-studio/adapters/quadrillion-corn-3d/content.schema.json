@@ -24,7 +24,8 @@
     "vacuum",
     "gun",
     "rocket",
-    "dummies"
+    "dummies",
+    "buffs"
    ],
    "properties": {
     "format": {
@@ -1002,6 +1003,42 @@
         "maximum": 4,
         "x-role": "area",
         "x-unit": "m"
+       }
+      }
+     }
+    },
+    "buffs": {
+     "type": "array",
+     "minItems": 1,
+     "maxItems": 40,
+     "description": "what each field gives: while one is in it, and for good once it is wholly cut",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "field",
+       "stat",
+       "bp"
+      ],
+      "properties": {
+       "field": {
+        "type": "string",
+        "pattern": "^f[0-9]{2}$"
+       },
+       "stat": {
+        "type": "string",
+        "enum": [
+         "harvest",
+         "price",
+         "walk"
+        ]
+       },
+       "bp": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 10000,
+        "x-role": "balance",
+        "description": "ten-thousandths: 30 is 0.3%"
        }
       }
      }

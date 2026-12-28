@@ -81,5 +81,9 @@ def main():
     r = random.Random(950); p = n_of(0.90)   # and lands: low and soft at first, then a rain of popcorn
     pops = [(r.uniform(0.05, 0.75), mul(tone(r.uniform(420, 800), 1500, n_of(0.05), 0.5), fall(n_of(0.05), 0.001, 0.010), r.uniform(0.12, 0.35))) for _ in range(34)]
     save("boom", mix(0.95, (0, mul(tone(105, 38, n_of(0.45), 0.4), fall(n_of(0.45), 0.003, 0.13), 1.2)), (0, mul(band(noise(r, p), 60, 900), fall(p, 0.002, 0.10), 1.6)), *pops))
+    run = [(0.0, 523), (0.11, 659), (0.22, 784), (0.33, 1047), (0.55, 784), (0.66, 1047), (0.66, 1319), (0.66, 1568)]
+    r = random.Random(970)                   # a whole field is done: a run up, once more, and a chord with popcorn over it
+    pops = [(r.uniform(0.7, 1.7), mul(tone(r.uniform(420, 800), 1500, n_of(0.05), 0.5), fall(n_of(0.05), 0.001, 0.010), r.uniform(0.1, 0.25))) for _ in range(26)]
+    save("feast", mix(2.1, *[(t, [0.6 * v for v in bell(f, 0.5 if t < 0.6 else 1.4)]) for t, f in run], *pops))
     save("tap", mix(0.05, (0, mul(tone(880, 700, n_of(0.045)), fall(n_of(0.045), 0.001, 0.010)))))
 if __name__ == "__main__": main()

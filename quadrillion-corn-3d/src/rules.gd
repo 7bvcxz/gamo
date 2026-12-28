@@ -8,6 +8,8 @@ extends RefCounted
 const Field := preload("res://src/field.gd")
 const TICKS_PER_SECOND := 60
 const DT := 1.0 / TICKS_PER_SECOND
+const WHOLE := 10000                 # a bonus is counted in basis points, ten-thousandths: 0.3% is 30
+const PARTS := 1000000000            # of a tick, in which what is left of a wait is counted
 
 ## What a player can want in one tick. `move`: x to the right, y forward, at most 1 long. `look`: radians to the left and up.
 ## `buy`: the name of an upgrade, or "". `tool`: the name of the one to take into the hand, or "".
@@ -48,6 +50,13 @@ var ammo := 0                        # popcorn in the gun, ready to fly
 var shots: Array = []                # popcorn in the air: [x, y, z, and the metres a second along each, the tick it is gone]
 var flying: Dictionary = {}          # the rocket in the air: {to: plant, yaw, from: [x, y, z], fired, lands}, or nothing. There is never more than one
 var qa := false                      # QA access: every tool can be held, none is owned by it. Never in a release (main.gd set_qa), never in the player's save
+
+var zone := -1                       # the field the player is in, by its place in field.clusters; -1 in none. As of the end of the last tick
+var zone_since := 0                  # the tick it became that
+var lasting: Dictionary = {}         # stat -> basis points from every field that is wholly cut. Not saved: it follows from the corn, so it cannot be given twice
+var cleared_at: Dictionary = {}      # field -> the tick its last plant fell: for the show, and in which order. No rule asks it
+var early := 0                       # parts of a tick (of PARTS) by which the last wait was longer than it had to be: the next is that much shorter
+var small := 0                       # ten-thousandths of a cent that were earned and are not yet paid: the next sale pays them
 
 var owned: Dictionary = {}           # upgrade -> how many times it was bought
 var extra: Dictionary = {}           # what they add to a number of the data, by its key ("hand.damage" -> 10). Not saved: it follows from `owned`
@@ -98,6 +107,12 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	flying = {}
 	owned = {}
 	extra = {}
+	cleared_at = {}
+	early = 0
+	small = 0
+	_count_up()
+	zone = here()
+	zone_since = 0
 	news = []
 	news_count = 0
 	luck.seed = luck_seed
@@ -116,6 +131,7 @@ func step(want: Dictionary = NOTHING) -> void:
 	_turn(want["look"])
 	_walk(want["move"])
 	_jump(want["jump"])
+	_enter()
 	var pressed: bool = want["harvest"] and not holding
 	holding = want["harvest"]
 	_shop(pressed)
@@ -128,6 +144,54 @@ func step(want: Dictionary = NOTHING) -> void:
 ## A number of the data as it is for this player now: "machine.ticks", "hand.damage", … Every rule that an upgrade may change asks here.
 func value(key: String) -> int:
 	return int(data[key.get_slice(".", 0)][key.get_slice(".", 1)]) + int(extra.get(key, 0))
+
+# ---- the fields' bonuses: in a field its own, and for good once it is wholly cut ----------------------------------------------------
+
+## What a field gives: {field, stat, bp}.
+func buff(k: int) -> Dictionary:
+	for b in data["buffs"]:
+		if b["field"] == field.clusters[k]["id"]:
+			return b
+	return {"field": field.clusters[k]["id"], "stat": "", "bp": 0}
+
+func cleared(k: int) -> bool:
+	return field.cut[k] >= int(field.clusters[k]["size"])
+
+## What the field the player is in adds while it stands. A cleared one adds nothing here: what it gave is in `lasting`.
+func local(stat: String) -> int:
+	return int(buff(zone)["bp"]) if zone >= 0 and not cleared(zone) and buff(zone)["stat"] == stat else 0
+
+## All of a stat's basis points that count now: "harvest", "price" or "walk".
+func bonus(stat: String) -> int:
+	return int(lasting.get(stat, 0)) + local(stat)
+
+func _count_up() -> void:
+	lasting = {}
+	for k in field.clusters.size():
+		if cleared(k) and buff(k)["stat"] != "":
+			lasting[buff(k)["stat"]] = int(lasting.get(buff(k)["stat"], 0)) + int(buff(k)["bp"])
+
+func _enter() -> void:
+	var now := here()
+	if now != zone:
+		zone = now
+		zone_since = tick
+
+## Until the next blow: so many ticks at the harvest speed there is now. 0.3% of a second is a fifth of a tick, so what a whole tick is too long is
+## kept and taken off the next wait. Blow after blow is as fast as the bonus says to the tick, and never faster.
+func _wait(ticks: int) -> void:
+	if tick > ready_at:
+		early = 0                                  # the hand rested: nothing is saved up by that
+	var exact := ticks * PARTS * WHOLE / (WHOLE + bonus("harvest")) - early
+	var whole := (exact + PARTS - 1) / PARTS
+	early = whole * PARTS - exact
+	ready_at = tick + whole
+
+## A price with its bonus, in whole cents. What is less than a cent is kept for the next sale: selling one by one or all at once pays the same.
+func _pay(plain: int) -> int:
+	var parts := plain % WHOLE * bonus("price") + small
+	small = parts % WHOLE
+	return plain + plain / WHOLE * bonus("price") + parts / WHOLE
 
 # ---- upgrades: money makes a number of the data better, for good ------------------------------------------------------------------
 
@@ -266,7 +330,7 @@ func _turn(by: Vector2) -> void:
 func _walk(move: Vector2) -> void:
 	var p: Dictionary = data["player"]
 	var f := ahead()
-	var aim_for := (Vector2(-f.y, f.x) * move.x + f * move.y).limit_length(1.0) * float(p["walk_mps"]) * value("player.walk_pct") / 100.0
+	var aim_for := (Vector2(-f.y, f.x) * move.x + f * move.y).limit_length(1.0) * float(p["walk_mps"]) * value("player.walk_pct") / 100.0 * (WHOLE + bonus("walk")) / WHOLE
 	going = going.move_toward(aim_for, float(p["accel_mps2"]) * DT)
 	if going == Vector2.ZERO:
 		return
@@ -465,7 +529,7 @@ func strike(pressed := true) -> bool:
 	var all := targets()
 	if all.is_empty():
 		return false
-	ready_at = tick + value(held + ".cooldown_ticks")
+	_wait(value(held + ".cooldown_ticks"))
 	struck_at = tick
 	for id: int in all:
 		_blow(id, {"plant": id, "first": all[0], "of": all.size(), "by": held, "yaw": yaw})
@@ -477,6 +541,11 @@ func _blow(id: int, what: Dictionary) -> void:
 		corn += 1
 		harvested += 1
 		_tell("harvested", what)
+		var k := field.cluster_of[id] - 1
+		if cleared(k):                             # that was its last plant: no other can be, so this is once
+			_count_up()
+			cleared_at[field.clusters[k]["id"]] = tick
+			_tell("cleared", {"field": field.clusters[k]["id"], "stat": buff(k)["stat"], "bp": int(buff(k)["bp"])})
 	else:
 		_tell("hit", what)
 
@@ -517,7 +586,7 @@ func _launch() -> bool:
 	var from := eye() + Basis.from_euler(Vector3(pitch, yaw, 0.0)) * Vector3(0.16, -0.12, -0.8)
 	var ticks := maxi(6, roundi(place().distance_to(field.centre(to)) / float(data["rocket"]["speed_mps"]) * TICKS_PER_SECOND))
 	flying = {"to": to, "yaw": yaw, "from": [from.x, from.y, from.z], "fired": tick, "lands": tick + ticks}
-	ready_at = tick + value("rocket.cooldown_ticks")
+	_wait(value("rocket.cooldown_ticks"))
 	struck_at = tick
 	_tell("fired", {"plant": to})
 	return true
@@ -613,7 +682,7 @@ func _pop() -> void:
 func _sell() -> void:
 	if popcorn == 0 or not at_building("stall"):
 		return
-	var paid := popcorn * value("stall.cents")
+	var paid := _pay(popcorn * value("stall.cents"))
 	cents += paid
 	sold += popcorn
 	_tell("sold", {"count": popcorn, "cents": paid})
@@ -650,7 +719,8 @@ func _tell(kind: String, what: Dictionary) -> void:
 ## The variables of a run, by name. A new variable of the rules is added here and is saved: tests/test_rules.gd names the one that is not.
 ## A save from before it was there keeps what a new game gives it.
 const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "holding", "corn", "popcorn", "cents",
-	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "held", "looked", "ammo", "shots", "flying"]
+	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "held", "looked", "ammo", "shots", "flying",
+	"zone", "zone_since", "cleared_at", "early", "small"]
 
 func to_save() -> Dictionary:
 	var out := {"luck_seed": str(luck.seed), "luck_state": str(luck.state), "field_hp": field.hp, "map": field.mark()}
@@ -689,6 +759,16 @@ func from_save(s: Dictionary) -> void:
 	if s.get("luck_seed") is String and s.get("luck_state") is String:
 		luck.seed = String(s["luck_seed"]).to_int()
 		luck.state = String(s["luck_state"]).to_int()
+	early = clampi(early, 0, PARTS - 1)
+	small = clampi(small, 0, WHOLE - 1)
+	_count_up()
+	var when: Dictionary = cleared_at
+	cleared_at = {}
+	for k in field.clusters.size():
+		var id: String = field.clusters[k]["id"]
+		if cleared(k):
+			cleared_at[id] = int(when[id]) if when.get(id) is int or when.get(id) is float else 0
+	zone = clampi(zone, -1, field.clusters.size() - 1)       # as it was, though it may have changed since: the next tick sees that, in both games
 
 ## The corn as it was, and the counts from it: they are never read from a file, so they cannot disagree with the plants.
 func _regrow(hp: PackedByteArray) -> void:

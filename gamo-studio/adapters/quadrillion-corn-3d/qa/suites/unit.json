@@ -200,6 +200,30 @@
       }
     },
     {
+      "id": "buffs",
+      "type": "godot-script",
+      "title": "The fields' bonuses: local and lasting, exact to a part of a tick and of a cent, 3,000 plants cut by a player's inputs; fixtures for the ends of the larger fields (tests/test_buffs.gd)",
+      "requirements": [
+        "REQ-LOCAL",
+        "REQ-LASTING",
+        "REQ-EXACT"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_buffs.gd"
+      }
+    },
+    {
       "id": "field",
       "type": "godot-script",
       "title": "The fields: exact sizes, one closed sea, borders, first and last plant, a way through, the picture (tests/test_field.gd)",
