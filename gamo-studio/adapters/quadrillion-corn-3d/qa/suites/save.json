@@ -1,0 +1,35 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "save",
+  "kind": "save",
+  "title": "Save: a checkpoint goes on as the run did",
+  "checks": [
+    {
+      "id": "checkpoint",
+      "type": "save",
+      "title": "Checkpoints while cutting and while it pops, gone on with to 2,300",
+      "requirements": [
+        "REQ-SAVE"
+      ],
+      "paths": [
+        "src/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "save"
+      ],
+      "risk": "medium",
+      "timeout_s": 1200,
+      "with": {
+        "scenario": "first-minute",
+        "checkpoints": [
+          905,
+          2010
+        ],
+        "until": 2300
+      }
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# A rendered run with real input events, in real time, in a throw-away home:  tests/play.sh <name> [--movie]
+# Pictures and the timeline go to $PLAY_OUT (default: a new folder under $SCRATCH). Software GL under Xvfb: it shows the picture and the
+# clock of the rules, and says nothing about a real graphics card.
+set -u
+cd "$(dirname "$0")/.."
+name="$1"; shift
+SCRATCH="${SCRATCH:-$(mktemp -d)}"; mkdir -p "$SCRATCH"
+export XDG_DATA_HOME="$(mktemp -d "$SCRATCH/home.XXXX")"
+export PLAY_OUT="${PLAY_OUT:-$SCRATCH/$name}"; mkdir -p "$PLAY_OUT"
+SIZE="${SIZE:-1280x720}"
+args=(--path . --rendering-driver opengl3 --audio-driver Dummy --resolution "$SIZE" --script "res://tests/play/$name.gd")
+[ "${1:-}" = "--movie" ] && args+=(--write-movie "$PLAY_OUT/$name.avi" --fixed-fps 60)
+[ -d .godot ] || godot --headless --path . --import >/dev/null 2>&1
+timeout -s KILL "${PLAY_TIMEOUT:-600}" xvfb-run -a -s "-screen 0 ${SIZE}x24" godot "${args[@]}" >"$PLAY_OUT/log.txt" 2>&1
+rc=$?
+grep -E '^(ok|FAIL|PLAY|play)' "$PLAY_OUT/log.txt"
+if [ $rc -ne 0 ] || grep -qE 'SCRIPT ERROR|^\s*ERROR:' "$PLAY_OUT/log.txt"; then
+  grep -E 'SCRIPT ERROR|ERROR:' -A3 "$PLAY_OUT/log.txt" | head -20; echo "PLAY FAILED ($rc) $PLAY_OUT"; exit 1
+fi
+echo "PLAY PASSED $PLAY_OUT"

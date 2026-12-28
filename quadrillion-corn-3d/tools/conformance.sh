@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# The adapter against the game, said shortly:  tools/conformance.sh          static
+#                                              tools/conformance.sh live     and the live sessions, written into studio.json (after a commit)
+set -u
+here="$(cd "$(dirname "$0")/.." && pwd)"; cd "$here/../gamo-studio"
+python3 "$here/tools/studio_inventory.py" --check || exit 1
+T="$(mktemp)"; trap 'rm -f "$T"' EXIT
+say() { python3 -I - "$T" <<'P'
+import json,sys
+d=json.load(open(sys.argv[1])); r=d.get('result') or d.get('error') or {}
+bad=[c for c in r.get('checks',[]) if not c.get('ok')]
+for c in bad: print('FAIL',c['id'],json.dumps(c.get('detail'),ensure_ascii=False)[:1500])
+ok=bool(d.get('ok')) and r.get('ok',True) and not bad
+print('conformance','OK' if ok else 'FAILED '+json.dumps(d.get('error') or '',ensure_ascii=False)[:600], r.get('manifest_sha256',''))
+sys.exit(0 if ok else 1)
+P
+}
+node bin/gstudio adapter.conformance --project quadrillion-corn-3d >"$T"; say || exit 1
+[ "${1:-}" = live ] || exit 0
+rev="$(python3 -I -c "import json,sys;print(json.load(open(sys.argv[1]))['result']['manifest_sha256'])" "$T")"
+node bin/gstudio adapter.conform --project quadrillion-corn-3d --expected-revision "$rev" --allow authoring >"$T"; say

@@ -1,0 +1,87 @@
+extends "res://tests/kit.gd"
+## The save, and the numbers the owner has confirmed. Every variable of the rules comes back, through the player's own kind of file.
+
+## Every variable that is not in the save by its own name, and why.
+const NOT_SAVED := {"data": "the data", "solids": "made from the data", "field": "its plants are saved as field_hp, the rest is made from the data", "luck": "saved as its seed and its state",
+	"news": "what the screen has shown already", "news_count": "the count of it"}
+
+func _init() -> void:
+	_confirmed()
+	_save_and_back()
+	done("rules", ["confirmed", "save"])
+
+## design/DESIGN.md has a table of the numbers with who decided them. Each row is a key of data/rules.json: they cannot tell two things.
+func _confirmed() -> void:
+	var data := rows()
+	var found := 0
+	for line in FileAccess.get_file_as_string("res://design/DESIGN.md").split("\n"):
+		var cells := Array(line.split("|")).map(func(c: String) -> String: return c.strip_edges())
+		if cells.size() < 5 or not String(cells[1]).begins_with("`"):
+			continue
+		var at: Variant = data
+		for k in String(cells[1]).trim_prefix("`").trim_suffix("`").split("."):
+			at = at[k.to_int()] if at is Array else (at as Dictionary).get(k)
+		found += 1
+		if var_to_str(at if not at is float or at != floorf(at) else int(at)) != String(cells[2]) and JSON.stringify(at) != String(cells[2]):
+			ok(false, "%s is %s in the data and %s in DESIGN.md" % [cells[1], JSON.stringify(at), cells[2]])
+	ok(found >= 10, "the %d numbers of DESIGN.md are those of the data" % found)
+	part("confirmed")
+
+func variables(r: RefCounted) -> Dictionary:
+	var out := {"luck.state": str(r.luck.state), "field.hp": var_to_str(r.field.hp).sha256_text(), "field.cut": var_to_str(r.field.cut)}
+	for p in r.get_property_list():
+		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE and not NOT_SAVED.has(p["name"]):
+			out[p["name"]] = var_to_str(r.get(p["name"]))
+	return out
+
+func _save_and_back() -> void:
+	# a run in the middle of everything: in the air, a batch on, popcorn waiting, plants half cut
+	var r := fresh()
+	stand_before(r, front(r))
+	steps(r, 200, {"harvest": true, "look": Vector2(0.001, 0.0002)})
+	r.corn += 23
+	r.popcorn = 4
+	r.cents = 9007199254740993
+	r.tray = 3
+	r.sold = 7
+	r.pos = Vector3(-8.6, 0.0, -3.7)
+	r.luck.randi()
+	steps(r, 9, {"move": Vector2(0.4, -0.9)})
+	r.tray = 3
+	steps(r, 1, {"jump": true})
+	r.tray = 3
+	var other := variables(fresh(2))
+	var now := variables(r)
+	for k in now:
+		if now[k] == other[k]:
+			ok(false, "at the save %s is the same as in a new game: play on until it changes, or it is not tested here" % k)
+	const FILE := "user://test_rules_save.json"
+	ok(Save.write(r.to_save(), FILE), "the save is written")
+	var again := fresh(2)
+	again.from_save(Save.read(FILE))
+	var back := variables(again)
+	for k in now:
+		if back[k] != now[k]:
+			ok(false, "%s comes back as %s, and was %s (is it in SAVED?)" % [k, back[k], now[k]])
+	ok(back == now, "all %d variables come back" % now.size())
+	for one in [r, again]:
+		steps(one, 400, {"move": Vector2(0.3, 1.0).limit_length(1.0), "harvest": true, "look": Vector2(0.01, 0.0)})
+	ok(variables(r) == variables(again), "four hundred ticks on, the run read back is the run that went on")
+	# nonsense in it
+	var old := fresh()
+	old.from_save({"tick": 5000, "corn": "many", "field_hp": PackedByteArray([1, 2, 3])})
+	ok(old.tick == 5000 and old.corn == 0 and old.field.cut[0] == 0, "an old save keeps what it has, and the rest begins as in a new game")
+	old = fresh()
+	var hp: PackedByteArray = old.field.hp.duplicate()
+	hp[old.field.cluster_of.find(0)] = 100
+	old.from_save({"field_hp": hp})
+	ok(old.field.hp[old.field.cluster_of.find(0)] == 0, "a plant where no field is does not come from a file")
+	for text in ["{\"schema\": 999, \"rules\": {\"tick\": 1}}", "{\"schema\": null, \"rules\": {}}", "{\"schema\": 1, \"ru"]:
+		var f := FileAccess.open(FILE, FileAccess.WRITE)
+		f.store_string(text)
+		f.close()
+		ok(Save.read(FILE).is_empty() and Save.read(FILE).is_empty(), "a save that is not this game's is not read: %s" % text.left(16))
+	ok(not FileAccess.file_exists(FILE + ".kept-4") and FileAccess.file_exists(FILE + ".kept-3"), "each of them is kept once")
+	for x in ["", ".kept", ".kept-2", ".kept-3"]:
+		Save.clear(FILE + x)
+	part("save")

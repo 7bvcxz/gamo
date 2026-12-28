@@ -1,0 +1,346 @@
+extends Node3D
+## The world as it is seen. It reads the rules and changes nothing in them. All of it is a picture of one tick: what moves (the hand's swing, a
+## falling plant, a flying cob) is worked out from the tick at which it began, so a game that is read back shows what it showed.
+
+const Shapes := preload("res://src/view/shapes.gd")
+const CornView := preload("res://src/view/corn_view.gd")
+const MOST_FALLING := 64                  # plants and cobs in the air at once, never more
+const FALL_TICKS := 34
+const NEAR := 0.2                         # the hand is drawn this much smaller and nearer, so it is before the corn and never in it
+
+var camera: Camera3D = null
+var corn: Node3D = null                   # corn_view.gd
+var _rules: RefCounted = null
+var _hand: Node3D = null
+var _cobs: MultiMesh = null
+var _stems: MultiMesh = null
+var _kettle: Node3D = null                # what jumps while it pops
+var _lamps: Array[MeshInstance3D] = []
+var _tray: MeshInstance3D = null
+var _arrow: MeshInstance3D = null
+var _rings: Dictionary = {}               # building -> its ring on the ground
+var _seen := 0                            # the news already shown
+var _was := Vector3.ZERO                  # where the eye was a tick ago
+var _is := Vector3.ZERO
+
+func build(rules: RefCounted) -> void:
+	_rules = rules
+	for c in get_children():
+		c.queue_free()
+	var paint := Shapes.paint()
+	_sky()
+	_ground()
+	_house(paint)
+	_machine(paint)
+	_stall(paint)
+	corn = CornView.new()
+	add_child(corn)
+	corn.grow(rules.field)
+	camera = Camera3D.new()
+	camera.fov = 74.0
+	camera.near = 0.05
+	camera.far = 220.0
+	add_child(camera)
+	camera.make_current()
+	_make_hand(paint)
+	_make_falling(paint)
+	_make_signs(paint)
+	resync()
+
+## Everything anew from the rules: after a save or a checkpoint was read.
+func resync() -> void:
+	corn.all_changed()
+	_seen = _rules.news_count
+	_is = _rules.eye()
+	_was = _is
+	show_tick()
+
+func _piece(mesh: Mesh, parent: Node = self) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(node)
+	return node
+
+# ---- what stands still -------------------------------------------------------------------------------------------------------
+
+func _sky() -> void:
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("a9d6ee")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("cfe3f2")
+	env.ambient_light_energy = 0.55
+	env.fog_enabled = true
+	env.fog_light_color = Color("bcdcea")
+	env.fog_density = 0.006
+	var world := WorldEnvironment.new()
+	world.environment = env
+	add_child(world)
+	var sun := DirectionalLight3D.new()
+	sun.light_color = Color("fff1d6")
+	sun.light_energy = 1.15
+	sun.rotation = Vector3(deg_to_rad(-52.0), deg_to_rad(-34.0), 0.0)
+	add_child(sun)
+
+func _ground() -> void:
+	var s := Shapes.new()
+	var half: float = _rules.field.grid * _rules.field.cell * 0.5
+	var hub: Dictionary = _rules.data["world"]["hub"]
+	s.quad(Vector3(-half, 0, half), Vector3(half, 0, half), Vector3(half, 0, -half), Vector3(-half, 0, -half), Color("8a6a43"), Vector3.UP)
+	s.quad(Vector3(hub["x0"], 0.01, hub["z1"]), Vector3(hub["x1"], 0.01, hub["z1"]), Vector3(hub["x1"], 0.01, hub["z0"]), Vector3(hub["x0"], 0.01, hub["z0"]), Color("86ad58"), Vector3.UP)
+	_piece(s.mesh(Shapes.paint()))
+
+func _house(paint: Material) -> void:
+	var s := Shapes.new()
+	var wood := Color("a9713f")
+	var beam := Color("7c4f2a")
+	for w in _rules.data["walls"]:
+		var a := Vector2(w["x0"], w["z0"])
+		var b := Vector2(w["x1"], w["z1"])
+		var along_x := b.x - a.x > b.y - a.y
+		for i in 6:                                   # planks
+			s.box(Vector3((a.x + b.x) / 2.0, 0.3 + i * 0.6, (a.y + b.y) / 2.0), Vector3(b.x - a.x + (0.0 if along_x else 0.04 * (i % 2)), 0.57, b.y - a.y + (0.04 * (i % 2) if along_x else 0.0)), wood.darkened(0.05 * (i % 3)))
+	s.box(Vector3(0.0, 0.03, 6.7), Vector3(11.6, 0.06, 8.4), Color("b98a58"))
+	for x: float in [-6.0, -2.2, 2.2, 6.0]:
+		s.box(Vector3(x, 1.85, 2.5), Vector3(0.36, 3.7, 0.42), beam)
+	s.box(Vector3(0.0, 3.35, 2.5), Vector3(12.4, 0.5, 0.36), beam)
+	var ridge := 6.4
+	for side: float in [-1.0, 1.0]:                   # two slopes of the roof, and the triangles under them
+		s.quad(Vector3(side * 7.0, 3.35, 1.4), Vector3(side * 7.0, 3.35, 11.8), Vector3(0.0, ridge, 11.8), Vector3(0.0, ridge, 1.4), Color("b5533c"), Vector3(side * 0.42, 0.9, 0.0).normalized())
+		s.quad(Vector3(side * 7.0, 3.35, 1.4), Vector3(0.0, ridge, 1.4), Vector3(0.0, ridge, 11.8), Vector3(side * 7.0, 3.35, 11.8), Color("6d4326"), Vector3(-side * 0.42, -0.9, 0.0).normalized())
+	s.tri(Vector3(-6.2, 3.6, 2.45), Vector3(0.0, 6.2, 2.45), Vector3(6.2, 3.6, 2.45), wood.lightened(0.08), Vector3(0, 0, -1))
+	s.tri(Vector3(-6.2, 3.6, 10.9), Vector3(6.2, 3.6, 10.9), Vector3(0.0, 6.2, 10.9), wood, Vector3(0, 0, 1))
+	var m := s.mesh(paint)
+	_piece(m)
+
+func _spot(id: String) -> Vector3:
+	return Vector3(_rules.data[id]["x"], 0.0, _rules.data[id]["z"])
+
+func _machine(paint: Material) -> void:
+	var at := _spot("machine")
+	var s := Shapes.new()
+	var red := Color("d8412f")
+	s.box(Vector3(0, 0.45, 0), Vector3(1.9, 0.9, 1.9), red)
+	s.box(Vector3(0, 0.94, 0), Vector3(2.0, 0.08, 2.0), Color("f3dfae"))
+	for x: float in [-0.88, 0.88]:
+		for z: float in [-0.88, 0.88]:
+			s.box(Vector3(x, 1.7, z), Vector3(0.12, 1.5, 0.12), Color("f3dfae"))
+	s.box(Vector3(0, 2.52, 0), Vector3(2.1, 0.16, 2.1), red)
+	s.bar(Vector3(0, 2.6, 0), Vector3(0, 3.1, 0), 0.95, 0.12, 4, Color("f3dfae"), red)
+	s.bar(Vector3(0, 1.75, 0), Vector3(0, 2.1, 0), 0.34, 0.42, 8, Color("8c9299"))
+	_piece(s.mesh(paint)).position = at
+	_kettle = Node3D.new()
+	_kettle.position = at + Vector3(0, 1.25, 0)
+	add_child(_kettle)
+	var pop := Shapes.new()
+	popcorn_piece(pop, Vector3.ZERO, 0.11)
+	var pop_mesh := pop.mesh(paint)
+	for i in 14:
+		_piece(pop_mesh, _kettle)
+	var heap := Shapes.new()
+	for i in 40:
+		var a := i * 2.4
+		var r := 0.72 * sqrt(i / 40.0)
+		popcorn_piece(heap, Vector3(cos(a) * r, 0.30 * (1.0 - r), sin(a) * r), 0.13)
+	_tray = _piece(heap.mesh(paint))
+	_tray.position = at + Vector3(0, 1.0, 0)
+	_lamps = []
+	for i in 3:                                       # one lights up for each third of the batch
+		var lamp := Shapes.new()
+		lamp.lump(Vector3.ZERO, Vector3(0.12, 0.12, 0.12), 8, 5, Color.WHITE)
+		var node := _piece(lamp.mesh())
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		node.material_override = m
+		node.position = at + Vector3(1.02, 0.6, -0.5 + i * 0.5)
+		_lamps.append(node)
+
+static func popcorn_piece(s: RefCounted, at: Vector3, size: float) -> void:
+	for i in 4:
+		var a := i * 2.1 + at.x * 7.0
+		s.lump(at + Vector3(cos(a), 0.4 * sin(a * 1.7), sin(a)) * size * 0.45, Vector3.ONE * size * 0.55, 5, 3, Color("fff6dc") if i < 3 else Color("ffd77a"))
+
+func _stall(paint: Material) -> void:
+	var at := _spot("stall")
+	var s := Shapes.new()
+	s.box(Vector3(0, 0.5, 0), Vector3(2.7, 1.0, 1.5), Color("c98d4e"))
+	s.box(Vector3(0, 1.04, 0), Vector3(2.9, 0.1, 1.8), Color("e8c287"))
+	for x: float in [-1.3, 1.3]:
+		s.box(Vector3(x, 1.7, 0.0), Vector3(0.12, 1.5, 0.12), Color("7c4f2a"))
+	for i in 7:                                       # the striped roof
+		var x := -1.65 + i * 0.47
+		var c := Color("2f8f83") if i % 2 == 0 else Color("fff3d8")
+		s.quad(Vector3(x, 2.35, -1.25), Vector3(x + 0.47, 2.35, -1.25), Vector3(x + 0.47, 2.85, 0.0), Vector3(x, 2.85, 0.0), c, Vector3(0, 0.93, -0.37))
+		s.quad(Vector3(x, 2.85, 0.0), Vector3(x + 0.47, 2.85, 0.0), Vector3(x + 0.47, 2.35, 1.25), Vector3(x, 2.35, 1.25), c, Vector3(0, 0.93, 0.37))
+		s.quad(Vector3(x, 2.1, -1.26), Vector3(x + 0.47, 2.1, -1.26), Vector3(x + 0.47, 2.36, -1.26), Vector3(x, 2.36, -1.26), c, Vector3(0, 0, -1))
+		s.quad(Vector3(x, 2.1, 1.26), Vector3(x + 0.47, 2.1, 1.26), Vector3(x + 0.47, 2.36, 1.26), Vector3(x, 2.36, 1.26), c, Vector3(0, 0, 1))
+	for i in 3:                                       # coins on the counter: this is where money is
+		s.bar(Vector3(-0.8 + i * 0.22, 1.09, -0.45), Vector3(-0.8 + i * 0.22, 1.13 + 0.05 * i, -0.45), 0.1, 0.1, 10, Color("ffcf3f"))
+	_piece(s.mesh(paint)).position = at
+
+# ---- what moves --------------------------------------------------------------------------------------------------------------
+
+func _make_hand(paint: Material) -> void:
+	_hand = Node3D.new()
+	_hand.scale = Vector3.ONE * NEAR
+	camera.add_child(_hand)
+	var s := Shapes.new()
+	var skin := Color("eab68b")
+	s.bar(Vector3(0.05, -0.12, 0.62), Vector3(0.0, 0.0, 0.10), 0.095, 0.07, 8, Color("3e74b8"))
+	s.bar(Vector3(0.0, 0.0, 0.12), Vector3(0.0, 0.01, 0.0), 0.058, 0.06, 8, skin)
+	s.lump(Vector3(0.0, 0.01, -0.07), Vector3(0.075, 0.04, 0.10), 8, 5, skin)
+	for i in 4:
+		var x := -0.055 + i * 0.037
+		s.bar(Vector3(x, 0.012, -0.14), Vector3(x * 1.1, 0.002, -0.215 - 0.012 * (1.5 - absf(i - 1.5))), 0.019, 0.015, 6, skin)
+	s.bar(Vector3(-0.065, 0.0, -0.04), Vector3(-0.12, 0.02, -0.12), 0.022, 0.017, 6, skin)
+	_piece(s.mesh(paint), _hand)
+
+func _make_falling(paint: Material) -> void:
+	var cob := Shapes.new()
+	cob.lump(Vector3.ZERO, Vector3(0.06, 0.17, 0.06), 8, 6, Color("ffcf3f"))
+	cob.leaf(Vector3(0.0, -0.14, 0.0), Vector3(1, 0, 0), 0.10, 0.05, 0.16, 0.0, 2, Color("5f9a3a"), Color("9ccb57"))
+	cob.leaf(Vector3(0.0, -0.14, 0.0), Vector3(-1, 0, 0), 0.10, 0.05, 0.16, 0.0, 2, Color("5f9a3a"), Color("9ccb57"))
+	_cobs = _many(cob.mesh(paint))
+	_stems = _many(CornView.corn_mesh(paint))
+
+func _many(mesh: Mesh) -> MultiMesh:
+	var m := MultiMesh.new()
+	m.transform_format = MultiMesh.TRANSFORM_3D
+	m.mesh = mesh
+	m.instance_count = MOST_FALLING
+	m.visible_instance_count = 0
+	m.custom_aabb = AABB(Vector3(-400, -10, -400), Vector3(800, 40, 800))
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = m
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	return m
+
+func _make_signs(_paint: Material) -> void:
+	var s := Shapes.new()
+	s.bar(Vector3(0, 0.45, 0), Vector3(0, 0.0, 0), 0.32, 0.0, 4, Color("ffd23f"))
+	s.box(Vector3(0, 0.72, 0), Vector3(0.2, 0.5, 0.2), Color("ffd23f"))
+	var bright := StandardMaterial3D.new()
+	bright.vertex_color_use_as_albedo = true
+	bright.vertex_color_is_srgb = true
+	bright.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_arrow = _piece(s.mesh(bright))
+	for id: String in ["machine", "stall"]:
+		var ring := Shapes.new()
+		var r := float(_rules.data[id]["zone_m"])
+		for i in 48:
+			var a := Vector3(cos(TAU * i / 48.0), 0, sin(TAU * i / 48.0))
+			var b := Vector3(cos(TAU * (i + 1) / 48.0), 0, sin(TAU * (i + 1) / 48.0))
+			ring.quad(a * (r - 0.12), b * (r - 0.12), b * r, a * r, Color("fff3c4"), Vector3.UP)
+		_rings[id] = _piece(ring.mesh(bright))
+		_rings[id].position = _spot(id) + Vector3(0, 0.03, 0)
+
+## Which building has something to do for the player now, or "".
+func wanted() -> String:
+	if _rules.popcorn > 0:
+		return "stall"
+	if _rules.tray > 0 or (_rules.corn >= int(_rules.data["machine"]["corn"]) and _rules.popping_until == 0):
+		return "machine"
+	return ""
+
+## The picture of the tick that has just been.
+func show_tick() -> void:
+	for n in _rules.news:
+		if int(n["seq"]) > _seen and String(n["kind"]) == "harvested":
+			corn.fell(int(n["plant"]))
+	_seen = _rules.news_count
+	corn.refresh()
+	_was = _is
+	_is = _rules.eye()
+	_show_blows()
+	_show_falling()
+	_show_hub()
+	_show_hand()
+
+func _show_blows() -> void:
+	var gust := PackedVector4Array()
+	var to := PackedVector4Array()
+	for i in range(_rules.news.size() - 1, -1, -1):
+		var n: Dictionary = _rules.news[i]
+		var age: int = _rules.tick - int(n["tick"])
+		if age > 60 or gust.size() == 4:
+			break
+		if String(n["kind"]) in ["hit", "harvested"]:
+			var at: Vector2 = _rules.field.centre(int(n["plant"]))
+			var way: Vector2 = (at - _rules.place()).normalized()
+			gust.append(Vector4(at.x, at.y, age / 60.0, 1.3))
+			to.append(Vector4(way.x, way.y, 0.9, 0.0))
+	while gust.size() < 4:
+		gust.append(Vector4(0, 0, 99, 1))
+		to.append(Vector4.ZERO)
+	var m: ShaderMaterial = corn.material
+	m.set_shader_parameter("now", _rules.tick / 60.0)
+	m.set_shader_parameter("gust", gust)
+	m.set_shader_parameter("gust_to", to)
+	var id: int = _rules.aimed()
+	var root: Vector3 = CornView.stand(_rules.field, id).origin if id >= 0 else Vector3.ZERO
+	m.set_shader_parameter("aimed", Vector3(root.x, root.z, 1.0 if id >= 0 else 0.0))
+
+func _show_falling() -> void:
+	var count := 0
+	var bag: Vector3 = _rules.eye() + Vector3(0, -0.75, 0)
+	for i in range(_rules.news.size() - 1, -1, -1):
+		var n: Dictionary = _rules.news[i]
+		var age: int = _rules.tick - int(n["tick"])
+		if age >= FALL_TICKS or count == MOST_FALLING:
+			break
+		if String(n["kind"]) != "harvested":
+			continue
+		var t := float(age) / FALL_TICKS
+		var stood := CornView.stand(_rules.field, int(n["plant"]))
+		var way: Vector3 = stood.origin - Vector3(_rules.pos.x, 0, _rules.pos.z)
+		way.y = 0.0
+		way = way.normalized() if way.length() > 0.01 else Vector3.FORWARD
+		var over := Basis(way.cross(Vector3.UP).normalized(), -1.5 * minf(1.0, t * 1.6) * minf(1.0, t * 1.6))
+		_stems.set_instance_transform(count, Transform3D((over * stood.basis).scaled(Vector3.ONE * (1.0 - smoothstep(0.7, 1.0, t))), stood.origin))
+		var from := stood.origin + Vector3(0, 1.25, 0)
+		var place := from.lerp(bag, smoothstep(0.25, 1.0, t)) + Vector3(0, 0.9 * sin(PI * minf(1.0, t * 1.15)), 0)
+		_cobs.set_instance_transform(count, Transform3D(Basis(Vector3(0.6, 0.0, 0.8), t * 9.0).scaled(Vector3.ONE * (1.35 - 0.8 * t)), place))
+		count += 1
+	_stems.visible_instance_count = count
+	_cobs.visible_instance_count = count
+
+func _show_hub() -> void:
+	var m: Dictionary = _rules.data["machine"]
+	var pops: bool = _rules.popping_until != 0
+	var left := float(_rules.popping_until - _rules.tick) / float(m["ticks"]) if pops else 0.0
+	_kettle.visible = pops
+	if pops:
+		for i in _kettle.get_child_count():
+			var t := fposmod(_rules.tick / 60.0 * (1.6 + 0.13 * i) + i * 0.37, 1.0)
+			var a := i * 2.4
+			var piece: Node3D = _kettle.get_child(i)
+			piece.position = Vector3(cos(a) * (0.15 + 0.5 * t), 0.75 * 4.0 * t * (1.0 - t), sin(a) * (0.15 + 0.5 * t))
+			piece.visible = float(i) / 14.0 < (1.0 - left) * 1.4
+	for i in 3:
+		var on: bool = pops and (1.0 - left) * 3.0 >= i or _rules.tray > 0
+		(_lamps[i].material_override as StandardMaterial3D).albedo_color = Color("ffe066") if on else Color("6b4a3a")
+	_tray.visible = _rules.tray > 0
+	var to := wanted()
+	_arrow.visible = to != ""
+	if to != "":
+		_arrow.position = _spot(to) + Vector3(0, 3.5 + 0.18 * sin(_rules.tick / 60.0 * 5.0), 0)
+		_arrow.rotation.y = _rules.tick / 60.0 * 1.5
+	for id in _rings:
+		_rings[id].visible = id == to
+
+func _show_hand() -> void:
+	var hand_ticks := float(_rules.data["hand"]["cooldown_ticks"])
+	var t: float = (_rules.tick - _rules.struck_at) / hand_ticks
+	var reach := 0.0                                   # 1 at the blow, back to 0
+	if t < 1.0:
+		reach = 1.0 - smoothstep(0.0, 0.45, t)
+	var bob := Vector3(sin(_rules.walked * 2.6) * 0.012, -absf(cos(_rules.walked * 2.6)) * 0.016, 0.0)
+	_hand.position = (Vector3(0.24, -0.23, -0.52) + bob + reach * Vector3(-0.16, 0.10, -0.24)) * NEAR
+	_hand.rotation = Vector3(0.10 + 0.25 * reach, 0.18 + 0.55 * reach, -0.15 - 0.9 * reach)
+
+## The eye between two ticks. `part` is how far the next one is, `turn` what the player has turned since the last one.
+func look(part: float, turn: Vector2) -> void:
+	camera.position = _was.lerp(_is, part)
+	camera.rotation = Vector3(clampf(_rules.pitch + turn.y, -1.5, 1.5), _rules.yaw + turn.x, 0.0)

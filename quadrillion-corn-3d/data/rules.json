@@ -1,0 +1,18 @@
+{
+  "format": "game-rules",
+  "format_version": 1,
+  "player": { "walk_mps": 4.6, "accel_mps2": 45.0, "radius_m": 0.28, "eye_m": 1.62, "jump_mps": 5.6, "gravity_mps2": 18.0, "look_key_dps": 130.0, "pitch_max_deg": 85.0 },
+  "spawn": { "x": 0.0, "z": 0.4, "yaw_deg": 0.0 },
+  "plant": { "hp": 100, "height_m": 2.3 },
+  "hand": { "damage": 40, "cooldown_ticks": 60, "reach_m": 1.9 },
+  "machine": { "corn": 10, "ticks": 180, "popcorn": 10, "x": -8.6, "z": -5.4, "half_x": 1.0, "half_z": 1.0, "zone_m": 2.6 },
+  "stall": { "cents": 1000, "x": 8.6, "z": -5.4, "half_x": 1.4, "half_z": 0.9, "zone_m": 2.8 },
+  "walls": [
+    { "id": "house_left", "x0": -6.0, "z0": 2.4, "x1": -5.7, "z1": 11.0 },
+    { "id": "house_right", "x0": 5.7, "z0": 2.4, "x1": 6.0, "z1": 11.0 },
+    { "id": "house_back", "x0": -6.0, "z0": 10.7, "x1": 6.0, "z1": 11.0 },
+    { "id": "house_front_left", "x0": -6.0, "z0": 2.4, "x1": -2.2, "z1": 2.7 },
+    { "id": "house_front_right", "x0": 2.2, "z0": 2.4, "x1": 6.0, "z1": 2.7 }
+  ],
+  "world": { "cell_m": 0.8, "grid": 64, "layout": "test_plot", "hub": { "x0": -12.8, "z0": -9.6, "x1": 12.8, "z1": 13.6 }, "test_plot": { "id": "test-plot", "half_cells": 28 } }
+}

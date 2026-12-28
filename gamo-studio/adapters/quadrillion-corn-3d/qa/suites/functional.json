@@ -1,0 +1,24 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "functional",
+  "kind": "functional",
+  "title": "Functional: from a new game to the first sale by keys and the mouse, stepped and headless",
+  "checks": [
+    {
+      "id": "first-minute",
+      "type": "scenario",
+      "title": "Ten corn cut by hand, popped and sold, and back to the corn",
+      "requirements": [
+        "REQ-BLOWS",
+        "REQ-BATCH",
+        "REQ-SALE",
+        "REQ-HANDS"
+      ],
+      "always": true,
+      "with": {
+        "scenario": "first-minute"
+      }
+    }
+  ]
+}

@@ -1,0 +1,313 @@
+extends RefCounted
+## The rules, with no screen in them. One call of step() is one tick (a sixtieth of a second); what a player does arrives as an intent.
+## Everything a rule needs is a variable of this object (and of `field`, the corn), so a save, a test and Studio see the player's game.
+##
+## Rules here never ask for the time of day, a frame's length or the global random generator. Every number is data (data/rules.json),
+## and which of them the owner has confirmed is written in design/DESIGN.md.
+
+const Field := preload("res://src/field.gd")
+const TICKS_PER_SECOND := 60
+const DT := 1.0 / TICKS_PER_SECOND
+
+## What a player can want in one tick. `move`: x to the right, y forward, at most 1 long. `look`: radians to the left and up.
+const NOTHING := {"move": Vector2.ZERO, "look": Vector2.ZERO, "jump": false, "harvest": false}
+
+var data: Dictionary = {}            # data/rules.json
+var field := Field.new()             # the corn
+var solids: Array[Rect2] = []        # what never moves out of the way: walls, the machine, the stall
+
+var tick := 0                        # ticks since the run began: the game's one clock
+var pos := Vector3.ZERO              # the player's feet
+var going := Vector2.ZERO            # metres a second over the ground
+var rising := 0.0                    # metres a second upwards
+var yaw := 0.0                       # 0 looks to -z, growing to the left
+var pitch := 0.0                     # up is positive
+var walked := 0.0                    # metres walked: the step of the feet
+var ready_at := 0                    # the tick from which the hand can strike again
+var struck_at := -1000               # the tick of the last strike
+
+var corn := 0                        # in the bag
+var popcorn := 0                     # in the other bag
+var cents := 0                       # money, in hundredths
+var popping_until := 0               # the tick the batch in the machine is done; 0: the machine is empty
+var tray := 0                        # popcorn that waits in the machine
+var harvested := 0                   # plants cut in this run
+var sold := 0                        # popcorn sold in this run
+
+var luck := RandomNumberGenerator.new()
+var news: Array = []                 # what happened, for the screen and for Studio: {kind, tick, ...}; the last 256
+var news_count := 0
+
+func begin(rows: Dictionary, luck_seed: int) -> void:
+	data = rows
+	field.plant(data["world"], int(data["plant"]["hp"]))
+	solids = []
+	for w in data["walls"]:
+		solids.append(Rect2(float(w["x0"]), float(w["z0"]), float(w["x1"]) - float(w["x0"]), float(w["z1"]) - float(w["z0"])))
+	for id in ["machine", "stall"]:
+		var b: Dictionary = data[id]
+		solids.append(Rect2(float(b["x"]) - float(b["half_x"]), float(b["z"]) - float(b["half_z"]), 2.0 * float(b["half_x"]), 2.0 * float(b["half_z"])))
+	tick = 0
+	pos = Vector3(float(data["spawn"]["x"]), 0.0, float(data["spawn"]["z"]))
+	going = Vector2.ZERO
+	rising = 0.0
+	yaw = deg_to_rad(float(data["spawn"]["yaw_deg"]))
+	pitch = 0.0
+	walked = 0.0
+	ready_at = 0
+	struck_at = -1000
+	corn = 0
+	popcorn = 0
+	cents = 0
+	popping_until = 0
+	tray = 0
+	harvested = 0
+	sold = 0
+	news = []
+	news_count = 0
+	luck.seed = luck_seed
+	_tell("begun", {})
+
+func step(want: Dictionary = NOTHING) -> void:
+	tick += 1
+	_turn(want["look"])
+	_walk(want["move"])
+	_jump(want["jump"])
+	if want["harvest"]:
+		strike()
+	_pop()
+	_sell()
+
+# ---- the body ----------------------------------------------------------------------------------------------------------------
+
+func place() -> Vector2:
+	return Vector2(pos.x, pos.z)
+
+func ahead() -> Vector2:
+	return Vector2(-sin(yaw), -cos(yaw))
+
+func eye() -> Vector3:
+	return pos + Vector3(0.0, float(data["player"]["eye_m"]), 0.0)
+
+func _turn(by: Vector2) -> void:
+	yaw = wrapf(yaw + by.x, -PI, PI)
+	var most := deg_to_rad(float(data["player"]["pitch_max_deg"]))
+	pitch = clampf(pitch + by.y, -most, most)
+
+func _walk(move: Vector2) -> void:
+	var p: Dictionary = data["player"]
+	var f := ahead()
+	var aim_for := (Vector2(-f.y, f.x) * move.x + f * move.y).limit_length(1.0) * float(p["walk_mps"])
+	going = going.move_toward(aim_for, float(p["accel_mps2"]) * DT)
+	if going == Vector2.ZERO:
+		return
+	var was := place()
+	var now := _slide(was, was + going * DT)
+	walked += was.distance_to(now)
+	going = (now - was) / DT                       # what a wall stopped is gone, or it would push again when the wall is
+	pos.x = now.x
+	pos.z = now.y
+
+func _jump(wants: bool) -> void:
+	var p: Dictionary = data["player"]
+	if pos.y <= 0.0 and rising <= 0.0:
+		if not wants:
+			return
+		rising = float(p["jump_mps"])
+		_tell("jumped", {})
+	rising -= float(p["gravity_mps2"]) * DT
+	pos.y += rising * DT
+	if pos.y <= 0.0:
+		pos.y = 0.0
+		rising = 0.0
+		_tell("landed", {})
+
+## Where a body that wants to go to `to` ends. Standing corn fills its cell from the ground to the sky: nobody jumps over it, and where it is
+## cut the cell is open to its edges. The deepest contact is answered first, so a row of plants is a flat wall and its joints cannot be felt.
+func _slide(from: Vector2, to: Vector2) -> Vector2:
+	var p := to
+	for i in 4:
+		var out := _deepest(p)
+		if out == Vector2.ZERO:
+			return p
+		p += out
+	if _deepest(p).length() < 0.001:
+		return p
+	for q: Vector2 in [Vector2(to.x, from.y), Vector2(from.x, to.y)]:
+		if _deepest(q) == Vector2.ZERO:
+			return q
+	return from
+
+## The way out of the thing the body is deepest in, or nothing.
+func _deepest(p: Vector2) -> Vector2:
+	var r := float(data["player"]["radius_m"])
+	var out := Vector2.ZERO
+	for cz in range(field.column(p.y - r), field.column(p.y + r) + 1):
+		for cx in range(field.column(p.x - r), field.column(p.x + r) + 1):
+			if field.blocked(cx, cz):
+				out = _deeper(out, p, Rect2((cx - field.grid / 2) * field.cell, (cz - field.grid / 2) * field.cell, field.cell, field.cell), r)
+	for s in solids:
+		out = _deeper(out, p, s, r)
+	return out
+
+func _deeper(out: Vector2, p: Vector2, box: Rect2, r: float) -> Vector2:
+	var near := p.clamp(box.position, box.end)
+	var away := p - near
+	var d := away.length()
+	if d >= r:
+		return out
+	if d < 0.00001:                                # the middle is inside: out by the nearest side
+		var sides := [Vector2(box.position.x - r - p.x, 0.0), Vector2(box.end.x + r - p.x, 0.0), Vector2(0.0, box.position.y - r - p.y), Vector2(0.0, box.end.y + r - p.y)]
+		sides.sort_custom(func(a: Vector2, b: Vector2) -> bool: return a.length_squared() < b.length_squared())
+		return sides[0] if (sides[0] as Vector2).length_squared() > out.length_squared() else out
+	return away / d * (r - d) if r - d > out.length() else out
+
+# ---- the hand ----------------------------------------------------------------------------------------------------------------
+
+## The plant the player looks at within reach, or -1: the first standing one that the line of sight enters, at a height where there is plant.
+func aimed(reach := 0.0) -> int:
+	if reach == 0.0:
+		reach = float(data["hand"]["reach_m"])
+	var dir := ahead()
+	var from := place()
+	var slope := tan(pitch)
+	var high := pos.y + float(data["player"]["eye_m"])
+	var tall := float(data["plant"]["height_m"])
+	var cx := field.column(from.x)
+	var cz := field.column(from.y)
+	var sx := 1 if dir.x > 0.0 else -1
+	var sz := 1 if dir.y > 0.0 else -1
+	var edge := func(c: int, s: int) -> float: return (c - field.grid / 2 + (1 if s > 0 else 0)) * field.cell
+	var tx: float = (edge.call(cx, sx) - from.x) / dir.x if absf(dir.x) > 0.000001 else INF
+	var tz: float = (edge.call(cz, sz) - from.y) / dir.y if absf(dir.y) > 0.000001 else INF
+	var into := 0.0
+	while into <= reach:
+		var leaves := minf(tx, tz)
+		if cx < 0 or cz < 0 or cx >= field.grid or cz >= field.grid:
+			return -1
+		if field.hp[cz * field.grid + cx] > 0:
+			var a := high + slope * into
+			var b := high + slope * leaves
+			if minf(a, b) <= tall and maxf(a, b) >= 0.0:
+				return cz * field.grid + cx
+		if high + slope * leaves < 0.0:            # the ground ends the line of sight
+			return -1
+		into = leaves
+		if tx < tz:
+			cx += sx
+			tx += field.cell / absf(dir.x)
+		else:
+			cz += sz
+			tz += field.cell / absf(dir.y)
+	return -1
+
+## One strike of the hand, if it is ready and something is in reach. With nothing in reach the hand stays ready: walking up to a plant with the
+## button held strikes at the moment it can be reached.
+func strike() -> bool:
+	if tick < ready_at:
+		return false
+	var id := aimed()
+	if id < 0:
+		return false
+	ready_at = tick + int(data["hand"]["cooldown_ticks"])
+	struck_at = tick
+	if field.hit(id, int(data["hand"]["damage"])):
+		corn += 1
+		harvested += 1
+		_tell("harvested", {"plant": id})
+	else:
+		_tell("hit", {"plant": id})
+	return true
+
+# ---- the hub: nobody presses anything, being there is enough ---------------------------------------------------------------------
+
+func at_building(id: String) -> bool:
+	var b: Dictionary = data[id]
+	return place().distance_to(Vector2(float(b["x"]), float(b["z"]))) <= float(b["zone_m"])
+
+func _pop() -> void:
+	var m: Dictionary = data["machine"]
+	if popping_until != 0 and tick >= popping_until:
+		popping_until = 0
+		tray += int(m["popcorn"])
+		_tell("popped", {"count": int(m["popcorn"])})
+	if not at_building("machine"):
+		return
+	if tray > 0:
+		popcorn += tray
+		_tell("collected", {"count": tray})
+		tray = 0
+	if popping_until == 0 and corn >= int(m["corn"]):
+		corn -= int(m["corn"])
+		popping_until = tick + int(m["ticks"])
+		_tell("popping", {"corn": int(m["corn"])})
+
+func _sell() -> void:
+	if popcorn == 0 or not at_building("stall"):
+		return
+	var paid := popcorn * int(data["stall"]["cents"])
+	cents += paid
+	sold += popcorn
+	_tell("sold", {"count": popcorn, "cents": paid})
+	popcorn = 0
+
+## The cluster the player is in or has a plant of in reach, by its place in field.clusters; -1 in the hub or between fields.
+func here() -> int:
+	var id := field.at(place())
+	if id >= 0 and field.cluster_of[id] != 0:
+		return field.cluster_of[id] - 1
+	id = aimed()
+	return field.cluster_of[id] - 1 if id >= 0 else -1
+
+func _tell(kind: String, what: Dictionary) -> void:
+	news_count += 1
+	what["kind"] = kind
+	what["tick"] = tick
+	what["seq"] = news_count
+	news.append(what)
+	if news.size() > 256:
+		news.pop_front()
+
+# ---- the save: every variable that is not data -------------------------------------------------------------------------------
+
+## The variables of a run, by name. A new variable of the rules is added here and is saved: tests/test_rules.gd names the one that is not.
+## A save from before it was there keeps what a new game gives it.
+const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "corn", "popcorn", "cents",
+	"popping_until", "tray", "harvested", "sold"]
+
+func to_save() -> Dictionary:
+	var out := {"luck_seed": str(luck.seed), "luck_state": str(luck.state), "field_hp": field.hp}
+	for k in SAVED:
+		out[k] = get(k)
+	return out
+
+## Called on a run that has just begun. What the save does not have, or has as another kind of value, stays as it began: it is never half read.
+func from_save(s: Dictionary) -> void:
+	for k in SAVED:
+		if s.has(k):
+			set(k, _like(s[k], get(k)))
+	if s.get("field_hp") is PackedByteArray and s["field_hp"].size() == field.hp.size():
+		_regrow(s["field_hp"])
+	if s.get("luck_seed") is String and s.get("luck_state") is String:
+		luck.seed = String(s["luck_seed"]).to_int()
+		luck.state = String(s["luck_state"]).to_int()
+
+## The corn as it was, and the counts from it: they are never read from a file, so they cannot disagree with the plants.
+func _regrow(hp: PackedByteArray) -> void:
+	field.hp = hp.duplicate()
+	field.cut.fill(0)
+	for i in hp.size():
+		var c := field.cluster_of[i]
+		if c == 0:
+			field.hp[i] = 0
+		elif hp[i] == 0:
+			field.cut[c - 1] += 1
+
+## The saved value where it is of the kind the game has there, else what the game began with. A number is a number: one that was whole when it was
+## saved and is a fraction in the game now (or the other way round) is still the player's.
+func _like(got: Variant, mine: Variant) -> Variant:
+	if got is int and mine is float:
+		return float(got)
+	if got is float and mine is int:
+		return int(got)
+	return got if mine == null or typeof(got) == typeof(mine) else mine

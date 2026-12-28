@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Writes the adapter's list of the game's functions (studio.json `frame_loop_inventory`) from the code: every function of src/, its class and
+what it does. The words are the function's own `##` comment. main.gd's functions touch the engine, the save and the hold, so each is classed
+here by hand, and one that is not named stops the tool: that is the question the list is there to ask.
+
+  python3 tools/studio_inventory.py            writes        --check   only says whether the file is what this would write
+"""
+import json, pathlib, re, sys
+here = pathlib.Path(__file__).resolve().parent.parent
+manifest = here.parent / 'gamo-studio/adapters/quadrillion-corn-3d/studio.json'
+BY_FILE = {'src/rules.gd': 'rule', 'src/field.gd': 'rule', 'src/save.gd': 'io'}      # src/view/* is presentation
+MAIN = {
+    '_ready': ('environment', 'takes the quit into its own hands (to save first), asks the web page to say when it goes, makes the view and begins a game'),
+    '_physics_process': ('rule', 'one tick: what the hands say goes to the rules, the picture of the tick is made, every ten seconds the game is saved; a pointer the browser took back pauses'),
+    '_process': ('presentation', 'the eye between two ticks'),
+    '_look': ('presentation', 'the eye, and the arrow at the rim'),
+    '_want': ('rule', 'what the hands say in this tick, as an intent'),
+    '_notification': ('io', 'saves when the window is asked to close, loses the focus or is put away'),
+    '_unhandled_input': ('environment', 'the mouse and the keys: turning, the button, a jump and the pause'),
+    'catch_mouse': ('environment', 'the pointer is taken for looking around'),
+    'new_game': ('rule', 'reads the data, begins the rules with luck_seed or a seed of their own, and goes on from the save when there is one'),
+    'save': ('io', "the run into the player's file"),
+    'show_now': ('presentation', 'the picture of the rules as they are, whatever they were before'),
+    'set_paused': ('hold', 'the game stands, or goes on: no tick passes while it stands'),
+}
+out, unknown = [], []
+for f in sorted((here / 'src').rglob('*.gd')):
+    rel = str(f.relative_to(here)); lines = f.read_text(encoding='utf-8').split('\n')
+    for i, line in enumerate(lines):
+        m = re.match(r'(?:static )?func (\w+)\(', line)
+        if not m:
+            continue
+        name, k, words = m[1], i - 1, []
+        while k >= 0 and lines[k].startswith('##'):
+            words.insert(0, lines[k].lstrip('#').strip()); k -= 1
+        note = ' '.join(words)
+        note = re.split(r'(?<=[.:])\s', note)[0].rstrip('.:') if note else name.strip('_').replace('_', ' ')
+        kind = BY_FILE.get(rel, 'presentation')
+        if rel == 'src/main.gd':
+            if name not in MAIN:
+                unknown.append(name); continue
+            kind, note = MAIN[name]
+        row = {'where': f'{rel}:{name}', 'class': kind, 'note': note[:300]}
+        if kind == 'hold':
+            row['hold_reasons'] = ['paused']
+        out.append(row)
+if unknown:
+    sys.exit('main.gd: say here what these are: ' + ', '.join(unknown))
+d = json.loads(manifest.read_text(encoding='utf-8'))
+# the rendered runs read the wall clock to say how long a player took: tests, never shipped
+domains = [c for c in d['clock_domains'] if not c['where'].startswith('tests/')]
+for f in sorted((here / 'tests').rglob('*.gd')):
+    text = f.read_text(encoding='utf-8')
+    if re.search(r'Time\.get_|frame_post_draw|create_timer', text):
+        domains.append({'where': f'{f.relative_to(here)}:*', 'domain': 'wall-operational', 'consumer': 'a test of the game: never shipped, the export leaves it out'})
+same = d['frame_loop_inventory'] == out and d['clock_domains'] == domains
+d['clock_domains'] = domains
+if '--check' in sys.argv:
+    print('inventory', 'current' if same else 'STALE'); sys.exit(0 if same else 1)
+d['frame_loop_inventory'] = out
+manifest.write_text(json.dumps(d, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+print(f'{len(out)} functions')

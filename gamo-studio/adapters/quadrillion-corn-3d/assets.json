@@ -1,0 +1,23 @@
+{
+ "_why": "The game has no sprites: every shape is made from numbers (src/view/shapes.gd), and the icons are SVG written for it (assets/icons).",
+ "version": 1,
+ "density": 1,
+ "draw_scale": 1,
+ "viewport": [
+  1280,
+  720
+ ],
+ "camera": {
+  "projection": "perspective",
+  "view": "first person"
+ },
+ "light": {
+  "direction": "from the upper right behind",
+  "shadow": "none"
+ },
+ "gates": {
+  "min_margin": 0,
+  "max_fringe": 0.04
+ },
+ "cells": {}
+}

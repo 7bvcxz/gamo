@@ -1,0 +1,442 @@
+{
+ "format": "gamo-scenario",
+ "format_version": 1.0,
+ "id": "first-minute",
+ "title": "Quadrillion Corn (3D), a new game by keys and the mouse button: to the corn, ten cut by hand, popped, sold, and back to the corn",
+ "kind": "play",
+ "tags": [
+  "timescale",
+  "equivalence",
+  "natural"
+ ],
+ "session": {
+  "runtime": "native-headless",
+  "mode": "step",
+  "viewport": "1280x720"
+ },
+ "start": {
+  "fresh": true
+ },
+ "preconditions": [
+  {
+   "path": "tick",
+   "op": "==",
+   "value": 0
+  },
+  {
+   "path": "cents",
+   "op": "==",
+   "value": "0"
+  },
+  {
+   "path": "harvested",
+   "op": "==",
+   "value": 0
+  }
+ ],
+ "fixtures": [],
+ "inputs": [
+  {
+   "tick": 1,
+   "gesture": {
+    "device": "key",
+    "key": "Left"
+   },
+   "kind": "hold",
+   "hold_ticks": 1
+  },
+  {
+   "tick": 1,
+   "gesture": {
+    "device": "key",
+    "key": "W"
+   },
+   "kind": "hold",
+   "hold_ticks": 109
+  },
+  {
+   "tick": 110,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 360
+   },
+   "kind": "hold",
+   "hold_ticks": 121
+  },
+  {
+   "tick": 231,
+   "gesture": {
+    "device": "key",
+    "key": "Right"
+   },
+   "kind": "hold",
+   "hold_ticks": 6
+  },
+  {
+   "tick": 231,
+   "gesture": {
+    "device": "key",
+    "key": "W"
+   },
+   "kind": "hold",
+   "hold_ticks": 6
+  },
+  {
+   "tick": 237,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 360
+   },
+   "kind": "hold",
+   "hold_ticks": 174
+  },
+  {
+   "tick": 411,
+   "gesture": {
+    "device": "key",
+    "key": "Left"
+   },
+   "kind": "hold",
+   "hold_ticks": 11
+  },
+  {
+   "tick": 417,
+   "gesture": {
+    "device": "key",
+    "key": "W"
+   },
+   "kind": "hold",
+   "hold_ticks": 5
+  },
+  {
+   "tick": 422,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 360
+   },
+   "kind": "hold",
+   "hold_ticks": 169
+  },
+  {
+   "tick": 591,
+   "gesture": {
+    "device": "key",
+    "key": "W"
+   },
+   "kind": "hold",
+   "hold_ticks": 1
+  },
+  {
+   "tick": 591,
+   "gesture": {
+    "device": "key",
+    "key": "Left"
+   },
+   "kind": "hold",
+   "hold_ticks": 1
+  },
+  {
+   "tick": 592,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 360
+   },
+   "kind": "hold",
+   "hold_ticks": 179
+  },
+  {
+   "tick": 771,
+   "gesture": {
+    "device": "key",
+    "key": "Left"
+   },
+   "kind": "hold",
+   "hold_ticks": 1
+  },
+  {
+   "tick": 771,
+   "gesture": {
+    "device": "key",
+    "key": "W"
+   },
+   "kind": "hold",
+   "hold_ticks": 1
+  },
+  {
+   "tick": 772,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 360
+   },
+   "kind": "hold",
+   "hold_ticks": 179
+  },
+  {
+   "tick": 951,
+   "gesture": {
+    "device": "key",
+    "key": "Right"
+   },
+   "kind": "hold",
+   "hold_ticks": 13
+  },
+  {
+   "tick": 964,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 360
+   },
+   "kind": "hold",
+   "hold_ticks": 167
+  },
+  {
+   "tick": 1131,
+   "gesture": {
+    "device": "key",
+    "key": "Right"
+   },
+   "kind": "hold",
+   "hold_ticks": 11
+  },
+  {
+   "tick": 1136,
+   "gesture": {
+    "device": "key",
+    "key": "W"
+   },
+   "kind": "hold",
+   "hold_ticks": 6
+  },
+  {
+   "tick": 1142,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 360
+   },
+   "kind": "hold",
+   "hold_ticks": 349
+  },
+  {
+   "tick": 1491,
+   "gesture": {
+    "device": "key",
+    "key": "Left"
+   },
+   "kind": "hold",
+   "hold_ticks": 38
+  },
+  {
+   "tick": 1524,
+   "gesture": {
+    "device": "key",
+    "key": "W"
+   },
+   "kind": "hold",
+   "hold_ticks": 5
+  },
+  {
+   "tick": 1529,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 360
+   },
+   "kind": "hold",
+   "hold_ticks": 142
+  },
+  {
+   "tick": 1671,
+   "gesture": {
+    "device": "key",
+    "key": "Left"
+   },
+   "kind": "hold",
+   "hold_ticks": 2
+  },
+  {
+   "tick": 1671,
+   "gesture": {
+    "device": "key",
+    "key": "W"
+   },
+   "kind": "hold",
+   "hold_ticks": 2
+  },
+  {
+   "tick": 1673,
+   "gesture": {
+    "device": "mouse",
+    "x": 640,
+    "y": 360
+   },
+   "kind": "hold",
+   "hold_ticks": 178
+  },
+  {
+   "tick": 1852,
+   "gesture": {
+    "device": "key",
+    "key": "Left"
+   },
+   "kind": "hold",
+   "hold_ticks": 29
+  },
+  {
+   "tick": 1869,
+   "gesture": {
+    "device": "key",
+    "key": "W"
+   },
+   "kind": "hold",
+   "hold_ticks": 91
+  },
+  {
+   "tick": 1887,
+   "gesture": {
+    "device": "key",
+    "key": "Left"
+   },
+   "kind": "hold",
+   "hold_ticks": 1
+  },
+  {
+   "tick": 2139,
+   "gesture": {
+    "device": "key",
+    "key": "Left"
+   },
+   "kind": "hold",
+   "hold_ticks": 69
+  },
+  {
+   "tick": 2195,
+   "gesture": {
+    "device": "key",
+    "key": "W"
+   },
+   "kind": "hold",
+   "hold_ticks": 166
+  },
+  {
+   "tick": 2338,
+   "gesture": {
+    "device": "key",
+    "key": "Left"
+   },
+   "kind": "hold",
+   "hold_ticks": 1
+  },
+  {
+   "tick": 2362,
+   "gesture": {
+    "device": "key",
+    "key": "Left"
+   },
+   "kind": "hold",
+   "hold_ticks": 43
+  },
+  {
+   "tick": 2392,
+   "gesture": {
+    "device": "key",
+    "key": "W"
+   },
+   "kind": "hold",
+   "hold_ticks": 32
+  },
+  {
+   "tick": 2424,
+   "gesture": {
+    "device": "key",
+    "key": "F"
+   },
+   "kind": "hold",
+   "hold_ticks": 121
+  },
+  {
+   "tick": 2545,
+   "gesture": {
+    "device": "key",
+    "key": "Right"
+   },
+   "kind": "hold",
+   "hold_ticks": 5
+  },
+  {
+   "tick": 2545,
+   "gesture": {
+    "device": "key",
+    "key": "W"
+   },
+   "kind": "hold",
+   "hold_ticks": 5
+  },
+  {
+   "tick": 2550,
+   "gesture": {
+    "device": "key",
+    "key": "F"
+   },
+   "kind": "hold",
+   "hold_ticks": 111
+  }
+ ],
+ "assertions": [
+  {
+   "at": "end",
+   "path": "cents",
+   "op": "==",
+   "value": "10000"
+  },
+  {
+   "at": "end",
+   "path": "harvested",
+   "op": "==",
+   "value": 11
+  },
+  {
+   "at": "end",
+   "path": "corn",
+   "op": "==",
+   "value": 1
+  },
+  {
+   "event": "harvested",
+   "count": 11
+  },
+  {
+   "event": "hit",
+   "count": 23
+  },
+  {
+   "event": "popping",
+   "count": 1
+  },
+  {
+   "event": "sold",
+   "count": 1
+  }
+ ],
+ "end": {
+  "max_ticks": 2700,
+  "until": {
+   "path": "tick",
+   "op": ">=",
+   "value": 2700
+  },
+  "stall_ms": 60000.0,
+  "wall_deadline_ms": 600000.0
+ },
+ "artifacts": {
+  "replay": "on_failure",
+  "checkpoint_on_failure": true,
+  "screenshot_on_failure": false
+ }
+}

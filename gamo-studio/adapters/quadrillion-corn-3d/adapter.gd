@@ -1,0 +1,193 @@
+extends RefCounted
+## GAMO Studio adapter for Quadrillion Corn (3D): how Studio reads the game and sends it what a player's hands would. The game knows nothing of
+## this file and a build does not contain it. Contract: gamo-studio/architecture/ADAPTER_CONTRACT.md.
+##
+## The whole game is in the rules (src/rules.gd) and the corn they hold (src/field.gd). The world on the screen is made from them and
+## holds nothing of its own, so a checkpoint carries the rules and the few variables of main.gd, and the picture is made again from them.
+
+var game: Node = null
+var bypass := {}
+var carry: RefCounted = null         # the SDK's helper (sdk/godot/studio/carry.gd)
+var ring: RefCounted = null
+var canvas_open := true
+var _said := 0                       # the news already in the ring
+var _reload_pending := false
+
+## What a checkpoint leaves to the rebuilt scene, and why.
+const LEFT := {
+	"main.gd:view": "the picture: made again from the rules (show_now)",
+	"main.gd:hud": "the picture: made again from the rules (show_now)",
+	"main.gd:smooth": "whether the eye glides between two ticks: this adapter turns it off in every session",
+	"main.gd:_on_leave": "the browser's",
+	"main.gd:_caught": "the window's pointer: Studio has none",
+}
+
+func capabilities() -> Dictionary:
+	return {"modes": ["realtime", "engine-fixed-step", "step"], "exact_step": false, "engine_fixed_step": true, "snapshot": true, "hold_reasons": ["paused"],
+		"hold_actions": ["pause"], "projection": true, "events": true, "draw_gate": true, "presentation_binding": "exact"}
+
+func attach(scene: Node, ctx: Dictionary) -> void:
+	if game == scene and attached():
+		return
+	if carry == null:
+		carry = ctx["carry"].new()
+		ring = carry.Ring.new()
+	game = scene
+	_reload_pending = false
+	canvas_open = true
+	_said = 0
+	game.smooth = false
+	_same_luck()
+	pull()
+
+## A player's luck is their own (main.gd new_game). Here every run begins with the same, or no two could be compared. The run that began before
+## the adapter was there is begun again with it: what the rules drew in begin() was drawn with another.
+func _same_luck() -> void:
+	game.luck_seed = 1
+	if clock() == 0:                     # a run read from a save has its luck in it
+		game.new_game(false)
+
+func attached() -> bool:
+	return game != null and is_instance_valid(game) and not game.is_queued_for_deletion()
+
+## The game's own count of its ticks. Studio compares it with its own at every one.
+func clock() -> int:
+	return int(game.rules.tick)
+
+func hold() -> Array:
+	return ["paused"] if game.paused else []
+
+func barrier() -> String:
+	return "scene_change_pending" if _reload_pending else ""
+
+func before_inputs(_tick: int) -> void:
+	pull()
+
+func before_tick() -> void:
+	if bool(bypass.get("wall_points", false)):
+		# a planted fault: money by the wall clock, another number at every speed. The time-equivalence matrix must catch it
+		var now := Time.get_ticks_msec()
+		game.rules.cents += now - int(bypass.get("_wall_last", now))
+		bypass["_wall_last"] = now
+
+## The picture is drawn from the state and writes nothing: held back while nobody can see it.
+func draw_gate(open: bool) -> void:
+	canvas_open = open
+	if attached():
+		game.view.visible = open
+		game.hud.visible = open
+
+func seed_bypass(rule: String, on: bool, _args := {}) -> void:
+	bypass[rule] = on
+
+# ---- events: the game's own news -----------------------------------------------------------------------------------------------
+
+func pull() -> void:
+	if not attached():
+		return
+	if int(game.rules.news_count) < _said:
+		_said = 0                        # a new game tells its news from the beginning
+	for n in game.rules.news:
+		if int(n["seq"]) > _said:
+			var what: Dictionary = n.duplicate()
+			var kind := String(what["kind"])
+			for k in ["kind", "tick", "seq"]:
+				what.erase(k)
+			ring.add(kind, int(n["tick"]), what)
+	_said = int(game.rules.news_count)
+
+func event_window() -> Dictionary:
+	pull()
+	return ring.window()
+
+func events_since(seq: int) -> Array:
+	pull()
+	return ring.since(seq)
+
+# ---- state -------------------------------------------------------------------------------------------------------------------
+
+func project(select: String) -> Dictionary:
+	var r: Object = game.rules
+	if select == "presentation" or select.begins_with("presentation."):
+		return carry.pick({"presentation": {"canvas_open": canvas_open, "plants_drawn": game.view.corn.drawn(), "wanted": game.view.wanted()}}, select)
+	if select == "game" or select.begins_with("game."):
+		return carry.pick({"game": {"fingerprint": carry.fingerprint([game], _opts()), "version": str(ProjectSettings.get_setting("application/config/version", ""))}}, select)
+	var all := {"tick": clock(), "paused": game.paused, "corn": r.corn, "popcorn": r.popcorn, "cents": str(r.cents), "harvested": r.harvested, "sold": r.sold,
+		"machine": {"left": maxi(0, r.popping_until - r.tick), "tray": r.tray},
+		"player": {"x": r.pos.x, "y": r.pos.y, "z": r.pos.z, "yaw": r.yaw, "pitch": r.pitch, "aimed": r.aimed(), "cluster": r.here()},
+		"clusters": _clusters(), "rest": {"rules": carry.rest(r, ["news", "data", "field"]), "field": carry.rest(r.field), "luck": str(r.luck.state)}}
+	return all if select == "" or select == "all" else carry.pick(all, select)
+
+func _clusters() -> Dictionary:
+	var out := {}
+	for i in game.rules.field.clusters.size():
+		var c: Dictionary = game.rules.field.clusters[i]
+		out[c["id"]] = {"size": c["size"], "cut": game.rules.field.cut[i]}
+	return out
+
+func state_hash() -> String:
+	return JSON.stringify(project("all"), "", true, true).sha256_text()
+
+## The two buildings and the plant in reach, where they are on the screen.
+func entities(kind: String, offset: int, limit: int) -> Dictionary:
+	if not kind in ["", "building", "plant"]:        # no kind asks for every kind
+		return {"error": "no kind %s" % kind}
+	var ids: Array = []
+	if kind != "plant":
+		ids.append_array(["building:machine", "building:stall"])
+	if kind != "building" and game.rules.aimed() >= 0:
+		ids.append("plant:%d" % game.rules.aimed())
+	return {"items": ids.slice(offset, offset + limit).map(entity), "total": ids.size()}
+
+func entity(id: String) -> Dictionary:
+	var name := id.get_slice(":", 1)
+	var at := Vector3.ZERO
+	if id.begins_with("building:") and name in ["machine", "stall"]:
+		at = Vector3(game.rules.data[name]["x"], 1.2, game.rules.data[name]["z"])
+	elif id.begins_with("plant:") and name.is_valid_int() and game.rules.field.standing(name.to_int()):
+		var c: Vector2 = game.rules.field.centre(name.to_int())
+		at = Vector3(c.x, 1.2, c.y)
+	else:
+		return {}
+	var camera: Camera3D = game.view.camera
+	var on := camera.unproject_position(at) if not camera.is_position_behind(at) else Vector2(-1, -1)
+	return {"id": id, "kind": id.get_slice(":", 0), "x": on.x, "y": on.y, "r": 40, "world_x": at.x, "world_z": at.z}
+
+# ---- checkpoints: the rules and the corn whole, to the bit (carry.gd) ---------------------------------------------------------------
+
+func _opts() -> Dictionary:
+	return {"only": true, "leave": LEFT}
+
+func snapshot(_o := {}) -> Dictionary:
+	var out: Dictionary = carry.pack([game], _opts())
+	if not out.has("error"):
+		out["tick"] = clock()
+	return out
+
+func restore(data: Dictionary, opts := {}) -> Dictionary:
+	if not data.has("tree") or not data.has("tick"):
+		return {"error": "not a checkpoint of this adapter"}
+	if not bool(opts.get("rebuilt", false)):
+		_reload_pending = true
+		return {"reload": String(game.scene_file_path)}
+	var why: String = carry.unpack([game], data, _opts())
+	if why != "":
+		return {"error": why}
+	game.show_now()
+	_said = int(game.rules.news_count)
+	if clock() != int(data["tick"]):
+		return {"error": "restored at tick %d, not the checkpoint's %d" % [clock(), int(data["tick"])]}
+	return {"ok": true, "picture": true}
+
+# ---- commands: what the hands and the keys call -----------------------------------------------------------------------------------
+
+func command(name: String, args: Dictionary) -> Dictionary:
+	match name:
+		"pause":
+			game.set_paused(bool(args.get("on", true)))
+			return {"done": true, "paused": game.paused}
+		"new_game":
+			game.new_game(true)          # with the luck _same_luck named
+			_said = 0
+			return {"done": true, "clock_rebase": "a new game", "clock_rebase_to": 0}
+	return {"error": "E_UNKNOWN_COMMAND", "message": "no command %s" % name}

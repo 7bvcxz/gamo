@@ -1,0 +1,869 @@
+{
+  "schema": "gamo-studio.adapter/1",
+  "game": "quadrillion-corn-3d",
+  "adapter_version": "0.1.0",
+  "sdk_range": "^0.2.3",
+  "verified_game_commit": "0000000000000000000000000000000000000000",
+  "quantum": {
+    "unit": "tick",
+    "value": {
+      "num": 1,
+      "den": 60
+    },
+    "rate_hz": 60
+  },
+  "modes": [
+    "realtime",
+    "engine-fixed-step",
+    "step"
+  ],
+  "speeds": [
+    "1",
+    "10",
+    "20",
+    "max"
+  ],
+  "speeds_by_runtime": {
+    "native-headless": [],
+    "native-rendered": [],
+    "web": []
+  },
+  "capabilities": {
+    "engine_fixed_step": {
+      "level": "exact",
+      "reason": "the rules step once in every physics step of 1/60 s and count their ticks; luck is a seeded generator of theirs"
+    },
+    "exact_step": {
+      "level": "unsupported",
+      "reason": "the adapter-stepped exact mode is not built (CLOCK_CONTRACT §7)"
+    },
+    "time_scale": {
+      "level": "unsupported",
+      "reason": "20x is more ticks, never longer ones"
+    },
+    "presentation_binding": {
+      "level": "exact",
+      "reason": "the picture follows the tick; the glide of the eye between two ticks is turned off"
+    },
+    "snapshot": {
+      "level": "exact",
+      "reason": "every variable of the rules, of the corn and of main.gd to the bit (carry.gd); the picture is made again from them"
+    }
+  },
+  "clock_domains": [
+    {
+      "where": "src/main.gd:_physics_process",
+      "domain": "game",
+      "consumer": "rules.tick"
+    },
+    {
+      "where": "tests/play/hands.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    }
+  ],
+  "commands": [
+    {
+      "id": "pause",
+      "level": "action",
+      "side_effect": "input",
+      "summary": "Let the game stand, or go on",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          },
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "session",
+          "on"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef",
+            "on": true
+          }
+        }
+      ],
+      "ui_equivalent": "Escape",
+      "calls": "Main.set_paused"
+    },
+    {
+      "id": "new_game",
+      "level": "fixture",
+      "side_effect": "fixture",
+      "summary": "Begin again from nothing: the save is removed",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef"
+          }
+        }
+      ]
+    }
+  ],
+  "seams": [
+    {
+      "file": "src/main.gd",
+      "symbol": "rules",
+      "purpose": "the rules: the clock, the player, the bags, the money, the news, and the corn in `field`"
+    },
+    {
+      "file": "src/main.gd",
+      "symbol": "luck_seed",
+      "purpose": "one luck for every run in Studio, named before the run begins"
+    },
+    {
+      "file": "src/main.gd",
+      "symbol": "paused",
+      "purpose": "whether the game stands: the hold"
+    },
+    {
+      "file": "src/main.gd",
+      "symbol": "smooth",
+      "purpose": "turned off: the eye stands where the tick has it"
+    },
+    {
+      "file": "src/main.gd",
+      "symbol": "view",
+      "purpose": "the world on the screen: hidden while no frame can be seen; where the eye is; how many plants are drawn"
+    },
+    {
+      "file": "src/main.gd",
+      "symbol": "hud",
+      "purpose": "the numbers over it: hidden with it"
+    },
+    {
+      "file": "src/main.gd",
+      "symbol": "set_paused",
+      "purpose": "stand or go on (pause command)"
+    },
+    {
+      "file": "src/main.gd",
+      "symbol": "show_now",
+      "purpose": "the picture made again after a checkpoint"
+    },
+    {
+      "file": "src/main.gd",
+      "symbol": "new_game",
+      "purpose": "a new run (new_game fixture)"
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "aimed",
+      "purpose": "the plant in reach",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "here",
+      "purpose": "the field the player is in",
+      "query": true
+    },
+    {
+      "file": "src/field.gd",
+      "symbol": "standing",
+      "purpose": "whether a plant stands",
+      "query": true
+    },
+    {
+      "file": "src/field.gd",
+      "symbol": "centre",
+      "purpose": "where a plant is",
+      "query": true
+    },
+    {
+      "file": "src/view/corn_view.gd",
+      "symbol": "drawn",
+      "purpose": "how many plants are drawn",
+      "query": true
+    },
+    {
+      "file": "src/view/world_view.gd",
+      "symbol": "wanted",
+      "purpose": "the building the arrow is over",
+      "query": true
+    }
+  ],
+  "hold_reasons": [
+    "paused"
+  ],
+  "user_dirs": [
+    "~/.local/share/godot/app_userdata/Quadrillion Corn (3D)"
+  ],
+  "frame_loop_inventory": [
+    {
+      "where": "src/field.gd:plant",
+      "class": "rule",
+      "note": "plant"
+    },
+    {
+      "where": "src/field.gd:_test_plot",
+      "class": "rule",
+      "note": "Step 01's fixture, not the map"
+    },
+    {
+      "where": "src/field.gd:in_hub",
+      "class": "rule",
+      "note": "in hub"
+    },
+    {
+      "where": "src/field.gd:column",
+      "class": "rule",
+      "note": "column"
+    },
+    {
+      "where": "src/field.gd:at",
+      "class": "rule",
+      "note": "The cell a place is in, or -1 outside the world"
+    },
+    {
+      "where": "src/field.gd:centre",
+      "class": "rule",
+      "note": "centre"
+    },
+    {
+      "where": "src/field.gd:standing",
+      "class": "rule",
+      "note": "standing"
+    },
+    {
+      "where": "src/field.gd:blocked",
+      "class": "rule",
+      "note": "Whether nobody can walk there"
+    },
+    {
+      "where": "src/field.gd:hit",
+      "class": "rule",
+      "note": "One blow on one plant"
+    },
+    {
+      "where": "src/main.gd:_ready",
+      "class": "environment",
+      "note": "takes the quit into its own hands (to save first), asks the web page to say when it goes, makes the view and begins a game"
+    },
+    {
+      "where": "src/main.gd:save",
+      "class": "io",
+      "note": "the run into the player's file"
+    },
+    {
+      "where": "src/main.gd:new_game",
+      "class": "rule",
+      "note": "reads the data, begins the rules with luck_seed or a seed of their own, and goes on from the save when there is one"
+    },
+    {
+      "where": "src/main.gd:show_now",
+      "class": "presentation",
+      "note": "the picture of the rules as they are, whatever they were before"
+    },
+    {
+      "where": "src/main.gd:_physics_process",
+      "class": "rule",
+      "note": "one tick: what the hands say goes to the rules, the picture of the tick is made, every ten seconds the game is saved; a pointer the browser took back pauses"
+    },
+    {
+      "where": "src/main.gd:_process",
+      "class": "presentation",
+      "note": "the eye between two ticks"
+    },
+    {
+      "where": "src/main.gd:_look",
+      "class": "presentation",
+      "note": "the eye, and the arrow at the rim"
+    },
+    {
+      "where": "src/main.gd:_want",
+      "class": "rule",
+      "note": "what the hands say in this tick, as an intent"
+    },
+    {
+      "where": "src/main.gd:_notification",
+      "class": "io",
+      "note": "saves when the window is asked to close, loses the focus or is put away"
+    },
+    {
+      "where": "src/main.gd:_unhandled_input",
+      "class": "environment",
+      "note": "the mouse and the keys: turning, the button, a jump and the pause"
+    },
+    {
+      "where": "src/main.gd:catch_mouse",
+      "class": "environment",
+      "note": "the pointer is taken for looking around"
+    },
+    {
+      "where": "src/main.gd:set_paused",
+      "class": "hold",
+      "note": "the game stands, or goes on: no tick passes while it stands",
+      "hold_reasons": [
+        "paused"
+      ]
+    },
+    {
+      "where": "src/rules.gd:begin",
+      "class": "rule",
+      "note": "begin"
+    },
+    {
+      "where": "src/rules.gd:step",
+      "class": "rule",
+      "note": "step"
+    },
+    {
+      "where": "src/rules.gd:place",
+      "class": "rule",
+      "note": "place"
+    },
+    {
+      "where": "src/rules.gd:ahead",
+      "class": "rule",
+      "note": "ahead"
+    },
+    {
+      "where": "src/rules.gd:eye",
+      "class": "rule",
+      "note": "eye"
+    },
+    {
+      "where": "src/rules.gd:_turn",
+      "class": "rule",
+      "note": "turn"
+    },
+    {
+      "where": "src/rules.gd:_walk",
+      "class": "rule",
+      "note": "walk"
+    },
+    {
+      "where": "src/rules.gd:_jump",
+      "class": "rule",
+      "note": "jump"
+    },
+    {
+      "where": "src/rules.gd:_slide",
+      "class": "rule",
+      "note": "Where a body that wants to go to `to` ends"
+    },
+    {
+      "where": "src/rules.gd:_deepest",
+      "class": "rule",
+      "note": "The way out of the thing the body is deepest in, or nothing"
+    },
+    {
+      "where": "src/rules.gd:_deeper",
+      "class": "rule",
+      "note": "deeper"
+    },
+    {
+      "where": "src/rules.gd:aimed",
+      "class": "rule",
+      "note": "The plant the player looks at within reach, or -1"
+    },
+    {
+      "where": "src/rules.gd:strike",
+      "class": "rule",
+      "note": "One strike of the hand, if it is ready and something is in reach"
+    },
+    {
+      "where": "src/rules.gd:at_building",
+      "class": "rule",
+      "note": "at building"
+    },
+    {
+      "where": "src/rules.gd:_pop",
+      "class": "rule",
+      "note": "pop"
+    },
+    {
+      "where": "src/rules.gd:_sell",
+      "class": "rule",
+      "note": "sell"
+    },
+    {
+      "where": "src/rules.gd:here",
+      "class": "rule",
+      "note": "The cluster the player is in or has a plant of in reach, by its place in field.clusters; -1 in the hub or between fields"
+    },
+    {
+      "where": "src/rules.gd:_tell",
+      "class": "rule",
+      "note": "tell"
+    },
+    {
+      "where": "src/rules.gd:to_save",
+      "class": "rule",
+      "note": "to save"
+    },
+    {
+      "where": "src/rules.gd:from_save",
+      "class": "rule",
+      "note": "Called on a run that has just begun"
+    },
+    {
+      "where": "src/rules.gd:_regrow",
+      "class": "rule",
+      "note": "The corn as it was, and the counts from it"
+    },
+    {
+      "where": "src/rules.gd:_like",
+      "class": "rule",
+      "note": "The saved value where it is of the kind the game has there, else what the game began with"
+    },
+    {
+      "where": "src/save.gd:write",
+      "class": "io",
+      "note": "write"
+    },
+    {
+      "where": "src/save.gd:read",
+      "class": "io",
+      "note": "read"
+    },
+    {
+      "where": "src/save.gd:clear",
+      "class": "io",
+      "note": "clear"
+    },
+    {
+      "where": "src/save.gd:_kept",
+      "class": "io",
+      "note": "kept"
+    },
+    {
+      "where": "src/save.gd:_browser",
+      "class": "io",
+      "note": "Asked of the page's window, and not by its own name"
+    },
+    {
+      "where": "src/save.gd:_text",
+      "class": "io",
+      "note": "text"
+    },
+    {
+      "where": "src/save.gd:_keep",
+      "class": "io",
+      "note": "A file is written beside its place and moved into it"
+    },
+    {
+      "where": "src/save.gd:plain",
+      "class": "io",
+      "note": "plain"
+    },
+    {
+      "where": "src/save.gd:exact",
+      "class": "io",
+      "note": "exact"
+    },
+    {
+      "where": "src/view/corn_view.gd:number_of",
+      "class": "presentation",
+      "note": "number of"
+    },
+    {
+      "where": "src/view/corn_view.gd:stand",
+      "class": "presentation",
+      "note": "How one plant stands"
+    },
+    {
+      "where": "src/view/corn_view.gd:corn_mesh",
+      "class": "presentation",
+      "note": "corn mesh"
+    },
+    {
+      "where": "src/view/corn_view.gd:grow",
+      "class": "presentation",
+      "note": "grow"
+    },
+    {
+      "where": "src/view/corn_view.gd:fell",
+      "class": "presentation",
+      "note": "fell"
+    },
+    {
+      "where": "src/view/corn_view.gd:all_changed",
+      "class": "presentation",
+      "note": "all changed"
+    },
+    {
+      "where": "src/view/corn_view.gd:refresh",
+      "class": "presentation",
+      "note": "Write the squares that changed"
+    },
+    {
+      "where": "src/view/corn_view.gd:drawn",
+      "class": "presentation",
+      "note": "How many plants are drawn"
+    },
+    {
+      "where": "src/view/hud.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/hud.gd:_row",
+      "class": "presentation",
+      "note": "row"
+    },
+    {
+      "where": "src/view/hud.gd:_icon",
+      "class": "presentation",
+      "note": "icon"
+    },
+    {
+      "where": "src/view/hud.gd:_text",
+      "class": "presentation",
+      "note": "text"
+    },
+    {
+      "where": "src/view/hud.gd:number",
+      "class": "presentation",
+      "note": "1234567 -> 1,234,567"
+    },
+    {
+      "where": "src/view/hud.gd:money",
+      "class": "presentation",
+      "note": "money"
+    },
+    {
+      "where": "src/view/hud.gd:show_tick",
+      "class": "presentation",
+      "note": "show tick"
+    },
+    {
+      "where": "src/view/hud.gd:_say",
+      "class": "presentation",
+      "note": "say"
+    },
+    {
+      "where": "src/view/hud.gd:point",
+      "class": "presentation",
+      "note": "The arrow at the rim"
+    },
+    {
+      "where": "src/view/shapes.gd:tri",
+      "class": "presentation",
+      "note": "tri"
+    },
+    {
+      "where": "src/view/shapes.gd:quad",
+      "class": "presentation",
+      "note": "quad"
+    },
+    {
+      "where": "src/view/shapes.gd:box",
+      "class": "presentation",
+      "note": "box"
+    },
+    {
+      "where": "src/view/shapes.gd:bar",
+      "class": "presentation",
+      "note": "A round bar from one place to another, thick `r0` where it begins and `r1` where it ends; closed at both"
+    },
+    {
+      "where": "src/view/shapes.gd:_corners",
+      "class": "presentation",
+      "note": "corners"
+    },
+    {
+      "where": "src/view/shapes.gd:lump",
+      "class": "presentation",
+      "note": "A lump"
+    },
+    {
+      "where": "src/view/shapes.gd:leaf",
+      "class": "presentation",
+      "note": "A leaf that bends over"
+    },
+    {
+      "where": "src/view/shapes.gd:_leaf_part",
+      "class": "presentation",
+      "note": "leaf part"
+    },
+    {
+      "where": "src/view/shapes.gd:corners",
+      "class": "presentation",
+      "note": "corners"
+    },
+    {
+      "where": "src/view/shapes.gd:mesh",
+      "class": "presentation",
+      "note": "mesh"
+    },
+    {
+      "where": "src/view/shapes.gd:paint",
+      "class": "presentation",
+      "note": "The one material of everything that is not corn"
+    },
+    {
+      "where": "src/view/world_view.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/world_view.gd:resync",
+      "class": "presentation",
+      "note": "Everything anew from the rules"
+    },
+    {
+      "where": "src/view/world_view.gd:_piece",
+      "class": "presentation",
+      "note": "piece"
+    },
+    {
+      "where": "src/view/world_view.gd:_sky",
+      "class": "presentation",
+      "note": "sky"
+    },
+    {
+      "where": "src/view/world_view.gd:_ground",
+      "class": "presentation",
+      "note": "ground"
+    },
+    {
+      "where": "src/view/world_view.gd:_house",
+      "class": "presentation",
+      "note": "house"
+    },
+    {
+      "where": "src/view/world_view.gd:_spot",
+      "class": "presentation",
+      "note": "spot"
+    },
+    {
+      "where": "src/view/world_view.gd:_machine",
+      "class": "presentation",
+      "note": "machine"
+    },
+    {
+      "where": "src/view/world_view.gd:popcorn_piece",
+      "class": "presentation",
+      "note": "popcorn piece"
+    },
+    {
+      "where": "src/view/world_view.gd:_stall",
+      "class": "presentation",
+      "note": "stall"
+    },
+    {
+      "where": "src/view/world_view.gd:_make_hand",
+      "class": "presentation",
+      "note": "make hand"
+    },
+    {
+      "where": "src/view/world_view.gd:_make_falling",
+      "class": "presentation",
+      "note": "make falling"
+    },
+    {
+      "where": "src/view/world_view.gd:_many",
+      "class": "presentation",
+      "note": "many"
+    },
+    {
+      "where": "src/view/world_view.gd:_make_signs",
+      "class": "presentation",
+      "note": "make signs"
+    },
+    {
+      "where": "src/view/world_view.gd:wanted",
+      "class": "presentation",
+      "note": "Which building has something to do for the player now, or \"\""
+    },
+    {
+      "where": "src/view/world_view.gd:show_tick",
+      "class": "presentation",
+      "note": "The picture of the tick that has just been"
+    },
+    {
+      "where": "src/view/world_view.gd:_show_blows",
+      "class": "presentation",
+      "note": "show blows"
+    },
+    {
+      "where": "src/view/world_view.gd:_show_falling",
+      "class": "presentation",
+      "note": "show falling"
+    },
+    {
+      "where": "src/view/world_view.gd:_show_hub",
+      "class": "presentation",
+      "note": "show hub"
+    },
+    {
+      "where": "src/view/world_view.gd:_show_hand",
+      "class": "presentation",
+      "note": "show hand"
+    },
+    {
+      "where": "src/view/world_view.gd:look",
+      "class": "presentation",
+      "note": "The eye between two ticks"
+    }
+  ],
+  "projection": {
+    "version": "1.0.0",
+    "note": "state.get reads declared paths; all is the canonical projection and the input of state.hash (rest: a digest of every other variable of the rules and of the corn)",
+    "fields": [
+      {
+        "path": "tick",
+        "type": "integer",
+        "class": "canonical",
+        "unit": "ticks"
+      },
+      {
+        "path": "paused",
+        "type": "boolean",
+        "class": "canonical"
+      },
+      {
+        "path": "corn",
+        "type": "integer",
+        "class": "canonical",
+        "unit": "corn"
+      },
+      {
+        "path": "popcorn",
+        "type": "integer",
+        "class": "canonical",
+        "unit": "popcorn"
+      },
+      {
+        "path": "cents",
+        "type": "string",
+        "class": "canonical",
+        "unit": "cents"
+      },
+      {
+        "path": "harvested",
+        "type": "integer",
+        "class": "canonical",
+        "unit": "plants"
+      },
+      {
+        "path": "sold",
+        "type": "integer",
+        "class": "canonical",
+        "unit": "popcorn"
+      },
+      {
+        "path": "machine",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "machine.*",
+        "type": "integer",
+        "class": "canonical"
+      },
+      {
+        "path": "player",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "player.*",
+        "type": "number",
+        "class": "canonical"
+      },
+      {
+        "path": "clusters",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "clusters.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "rest",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "rest.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "presentation.*",
+        "type": "object",
+        "class": "presentation"
+      },
+      {
+        "path": "game.*",
+        "type": "object",
+        "class": "diagnostic"
+      }
+    ],
+    "entities": [
+      {
+        "kind": "building",
+        "id_pattern": "^building:(machine|stall)$"
+      },
+      {
+        "kind": "plant",
+        "id_pattern": "^plant:[0-9]+$"
+      }
+    ],
+    "events": {
+      "ring": 2048,
+      "kinds": [
+        "begun",
+        "hit",
+        "harvested",
+        "jumped",
+        "landed",
+        "popping",
+        "popped",
+        "collected",
+        "sold"
+      ]
+    }
+  },
+  "persistence": {
+    "note": "saved every ten seconds of play, when the window closes or loses the focus, and when the web page goes away",
+    "gameplay_saves": [
+      "user://quadrillion-corn-3d_save.json"
+    ],
+    "preferences": []
+  },
+  "content": {
+    "files": {
+      "rules": "data/rules.json"
+    },
+    "schema": "content.schema.json",
+    "reload": "restart",
+    "note": "main.gd reads data/rules.json when a run begins; a running session keeps what it began with"
+  },
+  "scenarios": {
+    "dir": "scenarios",
+    "note": "the first half minute by hand; add one for every rule that can go wrong"
+  },
+  "timescale": {
+    "dir": "timescale",
+    "note": "that half minute at every speed against its stepped run"
+  },
+  "qa": {
+    "dir": "qa",
+    "note": "the quality gate: requirements and six suites"
+  }
+}

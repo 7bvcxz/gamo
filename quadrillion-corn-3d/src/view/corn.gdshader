@@ -1,0 +1,34 @@
+shader_type spatial;
+render_mode world_vertex_coords, cull_disabled, diffuse_lambert, specular_disabled;
+// Corn: every plant of a chunk is one instance of one mesh. The wind and what a blow does to the plants around it are here, so a field that
+// moves costs nothing on the processor. What the wind and a blow need is said once a tick for all plants (world_view.gd).
+
+uniform float now = 0.0;            // seconds of the game's own clock
+uniform float wind = 1.0;
+uniform vec4 gust[4];               // a blow: x, z, its age in seconds, how far it reaches in metres
+uniform vec4 gust_to[4];            // the way it pushes: x, z, how hard
+uniform vec3 aimed;                 // the plant in reach: x, z, and 1 when there is one
+
+varying vec3 shade;
+
+void vertex() {
+	vec3 root = MODEL_MATRIX[3].xyz;
+	float high = max(0.0, VERTEX.y - root.y);
+	float bend = high * high * 0.18;
+	float own = fract(sin(dot(root.xz, vec2(12.9898, 78.233))) * 43758.5453);
+	vec2 push = wind * vec2(sin(now * 1.3 + root.x * 0.35 + root.z * 0.2) + 0.5 * sin(now * 2.9 + own * 6.28), 0.6 * sin(now * 1.1 + root.z * 0.4 + own * 3.0)) * 0.10;
+	for (int i = 0; i < 4; i++) {
+		float near = 1.0 - clamp(distance(root.xz, gust[i].xy) / max(gust[i].w, 0.01), 0.0, 1.0);
+		float age = gust[i].z;
+		push += gust_to[i].xy * gust_to[i].z * near * exp(-age * 6.0) * cos(age * 26.0);
+	}
+	VERTEX.xz += push * bend;
+	VERTEX.y -= dot(push, push) * bend * 0.12;
+	float lit = aimed.z * (1.0 - smoothstep(0.02, 0.10, distance(root.xz, aimed.xy)));
+	shade = mix(vec3(0.95, 1.02, 0.86), vec3(1.30, 1.18, 0.98), own) * (0.50 + 0.65 * smoothstep(0.0, 1.7, high)) * (1.0 + 0.45 * lit);
+}
+
+void fragment() {
+	ALBEDO = pow(COLOR.rgb, vec3(2.2)) * shade;
+	ROUGHNESS = 1.0;
+}

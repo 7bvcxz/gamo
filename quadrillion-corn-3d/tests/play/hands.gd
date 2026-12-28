@@ -1,0 +1,143 @@
+extends RefCounted
+## A pair of hands for a rendered run: it presses keys, moves the mouse and holds its button through the engine's own input, as a player's
+## events arrive. It reads the rules only to know where to look, never writes them. What it shows is that the game can be played this way and
+## how long that takes; it says nothing about whether a person has fun or understands.
+
+var tree: SceneTree = null
+var main: Node = null
+var out := ""                                 # where pictures go; "" takes none
+var log_rows: Array = []
+var began_ms := 0
+var turn_speed := deg_to_rad(260.0)           # how fast this player's mouse turns, radians a second
+var _down: Dictionary = {}
+
+func _init(of: SceneTree, scene: Node, folder: String) -> void:
+	tree = of
+	main = scene
+	out = folder
+	began_ms = Time.get_ticks_msec()
+
+func rules() -> RefCounted:
+	return main.rules
+
+func note(what: String, more := {}) -> void:
+	var row := {"what": what, "game_s": snappedf(rules().tick / 60.0, 0.01), "wall_s": snappedf((Time.get_ticks_msec() - began_ms) / 1000.0, 0.01)}
+	row.merge(more)
+	log_rows.append(row)
+	print("PLAY %s" % JSON.stringify(row))
+
+func ticks(n: int) -> void:
+	for i in n:
+		await tree.physics_frame
+
+func shot(id: String) -> void:
+	if out == "" or DisplayServer.get_name() == "headless":
+		return
+	await tree.process_frame
+	await RenderingServer.frame_post_draw
+	tree.root.get_texture().get_image().save_jpg("%s/%s.jpg" % [out, id], 0.88)
+
+func key(code: Key, down: bool) -> void:
+	if bool(_down.get(code, false)) == down:
+		return
+	_down[code] = down
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	e.keycode = code
+	e.pressed = down
+	Input.parse_input_event(e)
+
+func button(down: bool) -> void:
+	if bool(_down.get("mouse", false)) == down:
+		return
+	_down["mouse"] = down
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.position = tree.root.get_visible_rect().size * 0.5
+	e.global_position = e.position
+	e.pressed = down
+	Input.parse_input_event(e)
+
+func mouse(by: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = tree.root.get_visible_rect().size * 0.5
+	e.relative = by
+	e.screen_relative = by
+	Input.parse_input_event(e)
+
+func let_go() -> void:
+	for c in _down.keys():
+		if c is String:
+			button(false)
+		else:
+			key(c, false)
+
+## One tick of turning towards a place on the ground (and a height). True when it is looked at.
+func turn_to(at: Vector2, height := 1.2) -> bool:
+	var r := rules()
+	var to: Vector2 = at - r.place()
+	var yaw := atan2(-to.x, -to.y)
+	var pitch := atan2(height - r.eye().y, maxf(to.length(), 0.3))
+	var off := Vector2(wrapf(yaw - r.yaw, -PI, PI), pitch - r.pitch)
+	var step := off.limit_length(turn_speed / 60.0)
+	mouse(-step / main.TURN_PER_PIXEL)
+	return off.length() < 0.04
+
+## Walk to a place with the forward key, looking where one goes. False when it takes longer than `most` ticks.
+func walk_to(at: Vector2, near := 0.5, most := 1200) -> bool:
+	for i in most:
+		if rules().place().distance_to(at) <= near:
+			key(KEY_W, false)
+			return true
+		var looking := turn_to(at, 1.5)
+		var to: Vector2 = at - rules().place()
+		key(KEY_W, looking or absf(wrapf(atan2(-to.x, -to.y) - rules().yaw, -PI, PI)) < 0.6)
+		await tree.physics_frame
+	key(KEY_W, false)
+	return false
+
+func nearest_plant(from: Vector2) -> int:
+	var f: RefCounted = rules().field
+	var best := -1
+	var least := INF
+	var mid := Vector2i(f.column(from.x), f.column(from.y))
+	for ring in range(0, 40):
+		for cz in range(mid.y - ring, mid.y + ring + 1):
+			for cx in range(mid.x - ring, mid.x + ring + 1):
+				if maxi(absi(cx - mid.x), absi(cz - mid.y)) != ring or cx < 0 or cz < 0 or cx >= f.grid or cz >= f.grid:
+					continue
+				var id: int = cz * f.grid + cx
+				if f.hp[id] > 0 and f.centre(id).distance_to(from) < least:
+					least = f.centre(id).distance_to(from)
+					best = id
+		if best >= 0 and least < ring * f.cell:
+			break
+	return best
+
+## Cut corn until the bag holds `count`, with the button held down: look at the nearest plant, walk up to it, let the hand work.
+func cut_until(count: int, most := 6000) -> bool:
+	button(true)
+	for i in most:
+		if rules().corn >= count:
+			button(false)
+			key(KEY_W, false)
+			return true
+		if rules().aimed() < 0 or rules().field.hp[rules().aimed()] <= 0:
+			var id := nearest_plant(rules().place())
+			if id < 0:
+				break
+			turn_to(rules().field.centre(id), 1.2)
+			key(KEY_W, rules().place().distance_to(rules().field.centre(id)) > 1.3)
+		else:
+			key(KEY_W, false)
+		await tree.physics_frame
+	button(false)
+	key(KEY_W, false)
+	return false
+
+func write(file: String, more := {}) -> void:
+	var f := FileAccess.open(file, FileAccess.WRITE)
+	var all := {"rows": log_rows}
+	all.merge(more)
+	f.store_string(JSON.stringify(all, "  "))
+	f.close()

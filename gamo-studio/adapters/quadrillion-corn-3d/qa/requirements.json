@@ -1,0 +1,67 @@
+{
+ "format": "gamo-qa-requirements",
+ "format_version": 1,
+ "_why": "What Quadrillion Corn (3D) must do. Each requirement is covered by the checks that cite it in suites/*.json; qa.discover shows any that no check covers. Write the next one here before the code.",
+ "requirements": [
+  {
+   "id": "REQ-BLOWS",
+   "risk": "high",
+   "text": "One strike a second, 40 of 100, one plant a strike; the third fells it and gives one corn, once",
+   "source": "#234; tests/test_loop.gd blows"
+  },
+  {
+   "id": "REQ-BATCH",
+   "risk": "high",
+   "text": "Ten corn become popcorn in three seconds, taken once; nine do nothing",
+   "source": "#234; tests/test_loop.gd batch"
+  },
+  {
+   "id": "REQ-SALE",
+   "risk": "high",
+   "text": "A popcorn is sold for ten dollars, once",
+   "source": "#234; tests/test_loop.gd sale"
+  },
+  {
+   "id": "REQ-BODY",
+   "risk": "high",
+   "text": "Nobody walks or jumps through standing corn or a wall; where it is cut one walks",
+   "source": "#234; tests/test_loop.gd body"
+  },
+  {
+   "id": "REQ-HANDS",
+   "risk": "high",
+   "text": "The mouse button and a key strike alike; keys alone can play the whole loop",
+   "source": "src/main.gd _want; scenarios/first-minute.json"
+  },
+  {
+   "id": "REQ-DATA",
+   "risk": "medium",
+   "text": "The data passes its schema, and the numbers of design/DESIGN.md are those of the data",
+   "source": "content.schema.json; tests/test_rules.gd confirmed"
+  },
+  {
+   "id": "REQ-TIME",
+   "risk": "high",
+   "text": "The same inputs at the same ticks give the same game at every speed",
+   "source": "src/rules.gd step; timescale/quadrillion-corn-3d-matrix.json"
+  },
+  {
+   "id": "REQ-SAVE",
+   "risk": "high",
+   "text": "A checkpoint, and the game's own save, go on as the run did",
+   "source": "src/rules.gd SAVED; tests/test_rules.gd save; qa/suites/save.json"
+  },
+  {
+   "id": "REQ-PERF",
+   "risk": "medium",
+   "text": "It runs at its frame rate on this machine and does not grow",
+   "source": "qa/suites/performance.json"
+  },
+  {
+   "id": "REQ-EXPORT",
+   "risk": "high",
+   "text": "A build stands alone: nothing of Studio, no test, no tool, no document in it",
+   "source": "export_presets.cfg"
+  }
+ ]
+}

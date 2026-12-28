@@ -1,0 +1,96 @@
+{
+  "format": "gamo-qa-suite",
+  "format_version": 1,
+  "id": "unit",
+  "kind": "unit",
+  "title": "Unit: the rules without a screen, the data against its schema, the adapter against the game",
+  "checks": [
+    {
+      "id": "loop",
+      "type": "godot-script",
+      "title": "Blows, the batch, the sale, the body and the line of sight (tests/test_loop.gd)",
+      "requirements": [
+        "REQ-BLOWS",
+        "REQ-BATCH",
+        "REQ-SALE",
+        "REQ-BODY"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_loop.gd"
+      }
+    },
+    {
+      "id": "rules",
+      "type": "godot-script",
+      "title": "The save, and the confirmed numbers (tests/test_rules.gd)",
+      "requirements": [
+        "REQ-SAVE",
+        "REQ-DATA"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_rules.gd"
+      }
+    },
+    {
+      "id": "conformance",
+      "type": "command",
+      "title": "No rule reads wall time, every function is classified, every command can be called (adapter.conformance)",
+      "requirements": [
+        "REQ-TIME"
+      ],
+      "paths": [
+        "src/**",
+        "scenes/**",
+        "project.godot"
+      ],
+      "kinds": [
+        "code",
+        "clock"
+      ],
+      "risk": "medium",
+      "with": {
+        "command": "adapter.conformance",
+        "input": {
+          "project": "quadrillion-corn-3d"
+        },
+        "expect": {
+          "ok": true
+        }
+      }
+    },
+    {
+      "id": "data",
+      "type": "content",
+      "title": "The data passes its schema",
+      "requirements": [
+        "REQ-DATA"
+      ],
+      "always": true,
+      "with": {
+        "validate": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+extends SceneTree
+## What every test of the rules begins with. A test extends this, calls ok() and ends with done(); an error in the middle ends a function and
+## not the script, so done() also asks that every part said it had run to its end.
+const Rules := preload("res://src/rules.gd")
+const Save := preload("res://src/save.gd")
+var failures := 0
+var checks := 0
+var _parts: Array[String] = []
+
+func ok(condition: bool, what: String) -> void:
+	checks += 1
+	failures += 0 if condition else 1
+	print("%s %s" % ["ok" if condition else "FAIL", what])
+
+func rows() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
+
+func fresh(luck_seed := 1, change := Callable()) -> RefCounted:
+	var r := Rules.new()
+	var data := rows()
+	if change.is_valid():
+		change.call(data)
+	r.begin(data, luck_seed)
+	return r
+
+func want(more := {}) -> Dictionary:
+	var w: Dictionary = Rules.NOTHING.duplicate()
+	w.merge(more, true)
+	return w
+
+func steps(r: RefCounted, n: int, more := {}) -> void:
+	var w := want(more)
+	for i in n:
+		r.step(w)
+
+## The kinds of the news since a count, in order.
+func told(r: RefCounted, since := 0) -> Array:
+	return r.news.filter(func(n: Dictionary) -> bool: return int(n["seq"]) > since).map(func(n: Dictionary) -> String: return n["kind"])
+
+## Put the player before one plant, looking at it from the south.
+func stand_before(r: RefCounted, id: int, gap := 0.9) -> void:
+	var at: Vector2 = r.field.centre(id)
+	r.pos = Vector3(at.x, 0.0, at.y + gap)
+	r.going = Vector2.ZERO
+	r.yaw = 0.0
+	r.pitch = 0.0
+
+## The plant at the edge of the hub that is straight ahead of where a game begins.
+func front(r: RefCounted) -> int:
+	var c: int = r.field.at(r.place())
+	while not r.field.standing(c):
+		c -= r.field.grid
+	return c
+
+func part(name: String) -> void:
+	_parts.append(name)
+
+func done(name: String, parts: Array) -> void:
+	for p in parts:
+		ok(p in _parts, "the part '%s' ran to its end" % p)
+	print("%s %s (%d checks)" % ["PASS" if failures == 0 else "FAILED", name, checks])
+	quit(mini(failures, 100))
