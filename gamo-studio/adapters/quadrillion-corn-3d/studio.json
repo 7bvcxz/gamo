@@ -196,6 +196,16 @@
       "purpose": "a new run (new_game fixture)"
     },
     {
+      "file": "src/main.gd",
+      "symbol": "page",
+      "purpose": "what lies over the world: nothing or the tree of upgrades"
+    },
+    {
+      "file": "src/main.gd",
+      "symbol": "tree",
+      "purpose": "the page of the upgrades, for where its nodes are"
+    },
+    {
       "file": "src/rules.gd",
       "symbol": "aimed",
       "purpose": "the plant in reach",
