@@ -9,6 +9,7 @@ var full := 100                            # what a plant that nobody touched ha
 var cluster_of := PackedByteArray()        # by plant id: 0 for none, else the cluster's number (its place in `clusters` plus one)
 var hp := PackedByteArray()                # by plant id: 0 where nothing stands
 var clusters: Array = []                   # {id, size, ring, x, z, box: [first column, first row, last column, last row]}: what was planted. Never changes in a run
+var _mark := 0                             # once it was asked for
 var cut := PackedInt32Array()              # by the cluster's place: how many of its plants are harvested
 
 func plant(world: Dictionary, plant_hp: int) -> void:
@@ -19,6 +20,7 @@ func plant(world: Dictionary, plant_hp: int) -> void:
 	cluster_of.resize(grid * grid)
 	hp = PackedByteArray()
 	hp.resize(grid * grid)
+	_mark = 0
 	clusters = _sites(world)
 	_spread(world)
 	cut = PackedInt32Array()
@@ -176,7 +178,9 @@ func _spread(world: Dictionary) -> void:
 
 ## One number for the whole map: which cell belongs to which field. Two maps with the same number are the same map.
 func mark() -> int:
-	return hash(cluster_of)
+	if _mark == 0:
+		_mark = hash(cluster_of)
+	return _mark
 
 static func in_hub(hub: Dictionary, at: Vector2) -> bool:
 	return at.x > float(hub["x0"]) and at.x < float(hub["x1"]) and at.y > float(hub["z0"]) and at.y < float(hub["z1"])

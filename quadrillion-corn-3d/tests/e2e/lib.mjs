@@ -30,9 +30,10 @@ export async function open(folder, { size = { width: 1280, height: 720 }, phone 
   await page.waitForTimeout(1500);
   return { page, context, browser, server, log, errors, url, started_ms: Date.now() - from, close: async () => { await browser.close(); server.close(); } };
 }
+export const KEY = 'user://quadrillion-corn-3d_save.json';
 /** The save the game keeps in the browser, as it is read back by the game. */
 export async function saved(page) {
-  return page.evaluate(() => { const t = localStorage.getItem('user://quadrillion-corn-3d_save.json'); return t ? JSON.parse(t).rules : null; });
+  return page.evaluate((key) => { const t = localStorage.getItem(key); return t ? JSON.parse(t).rules : null; }, KEY);
 }
 /** A number of the save: JSON's own, or the engine's bytes (a kind, then four or eight bytes). */
 export function num(v) { if (typeof v === 'number') return v; const b = Buffer.from(v.bytes, 'base64'); return b.length >= 12 ? b.readDoubleLE(4) : b.readFloatLE(4); }

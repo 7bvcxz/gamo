@@ -1,0 +1,151 @@
+extends SceneTree
+## Step 10: what the large world costs, by QA access and FIXTURE places: standing, walking and mowing through several fields, a rocket every two seconds,
+## turning in the middle of 10,000, all 62,000 cut; and what a save costs in the running game. Rendered, by software GL: compare runs with each other.
+##   tests/play.sh profile
+const Hands := preload("res://tests/play/hands.gd")
+const Save := preload("res://src/save.gd")
+var failures := 0
+var main: Node = null
+var h: RefCounted = null
+var rows: Array = []
+
+func ok(condition: bool, what: String) -> void:
+	print("%s %s" % ["ok" if condition else "FAIL", what])
+	failures += 0 if condition else 1
+
+func _initialize() -> void:
+	run.call_deferred()
+
+func at(list: Array, part: float) -> float:
+	return snappedf(list[mini(list.size() - 1, int(list.size() * part))], 0.01)
+
+func measure(what: String, seconds: float, each := Callable()) -> Dictionary:
+	var r: RefCounted = main.rules
+	var had: int = r.harvested
+	var ms: Array = []
+	var tick_ms: Array = []
+	var calls := 0.0
+	var triangles := 0.0
+	var nodes := 0.0
+	var fields: Dictionary = {}
+	var from := Time.get_ticks_usec()
+	var last := from
+	while last - from < seconds * 1000000.0:
+		if each.is_valid():
+			each.call()
+		await process_frame
+		var now := Time.get_ticks_usec()
+		ms.append((now - last) / 1000.0)
+		last = now
+		tick_ms.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0)
+		calls = maxf(calls, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+		triangles = maxf(triangles, Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME))
+		nodes = maxf(nodes, Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+		fields[r.zone] = true
+	ms.sort()
+	tick_ms.sort()
+	var row := {"what": what, "frames": ms.size(), "frame_p50_ms": at(ms, 0.5), "frame_p95_ms": at(ms, 0.95), "frame_max_ms": at(ms, 1.0), "tick_p50_ms": at(tick_ms, 0.5), "tick_p95_ms": at(tick_ms, 0.95), "tick_max_ms": at(tick_ms, 1.0),
+		"draw_calls": calls, "triangles": triangles, "nodes": nodes, "static_mb": snappedf(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, 0.1), "video_mb": snappedf(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0, 0.1),
+		"cut": r.harvested - had, "fields": fields.keys().filter(func(k: int) -> bool: return k >= 0).size()}
+	rows.append(row)
+	print("PLAY %s" % JSON.stringify(row))
+	return row
+
+func saves(what: String) -> void:
+	var r: RefCounted = main.rules
+	var ms: Array = []
+	for i in 40:
+		var from := Time.get_ticks_usec()
+		main.save()
+		ms.append((Time.get_ticks_usec() - from) / 1000.0)
+	ms.sort()
+	var letters := Save._text(main._path()).length()
+	var from := Time.get_ticks_usec()
+	var got := Save.read(main._path())
+	var read := (Time.get_ticks_usec() - from) / 1000.0
+	from = Time.get_ticks_usec()
+	r.from_save(got)
+	var into := (Time.get_ticks_usec() - from) / 1000.0
+	from = Time.get_ticks_usec()
+	main.view.resync()
+	var drawn := (Time.get_ticks_usec() - from) / 1000.0
+	var row := {"what": what, "letters": letters, "save_p50_ms": at(ms, 0.5), "save_max_ms": at(ms, 1.0), "read_ms": snappedf(read, 0.1), "into_the_rules_ms": snappedf(into, 0.1), "into_the_picture_ms": snappedf(drawn, 0.1)}
+	rows.append(row)
+	print("PLAY %s" % JSON.stringify(row))
+	ok(letters < 65536, "a save is small: %d letters" % letters)
+
+func place(to: Vector2, yaw: float, clear := 3.0) -> void:         # FIXTURE: there, in a clearing
+	var r: RefCounted = main.rules
+	for id in r.field.hp.size():
+		if r.field.hp[id] > 0 and r.field.centre(id).distance_to(to) < clear:
+			r.field.hit(id, 100)
+	r.pos = Vector3(to.x, 0, to.y)
+	r.going = Vector2.ZERO
+	r.yaw = yaw
+	r.pitch = -0.1
+	main.show_now()
+	await h.ticks(20)
+
+func run() -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await process_frame
+	h = Hands.new(self, main, OS.get_environment("PLAY_OUT"))
+	main.set_qa(true)
+	var r: RefCounted = main.rules
+	var f: RefCounted = r.field
+	await h.ticks(30)
+	await measure("a new game, standing", 4.0)
+	saves("a new game's save")
+	await place(Vector2(0.4, -48.0), 0.0)
+	r.hold("vacuum")
+	h.button(true)
+	h.key(KEY_W, true)
+	var all := await measure("through several fields with the vacuum on, 20 s", 20.0, func() -> void: r.yaw = 0.9 * sin(r.tick / 220.0) + 0.5)
+	h.key(KEY_W, false)
+	h.button(false)
+	await h.shot("1_mown")
+	ok(all["cut"] > 100 and all["fields"] >= 2, "%d plants of %d fields" % [all["cut"], all["fields"]])
+	await place(Vector2(59.0, -63.0), 0.0)
+	r.hold("rocket")
+	h.button(true)
+	all = await measure("a rocket every two seconds, 12 s", 12.0, func() -> void: r.yaw = r.tick / 120 * 0.9)
+	h.button(false)
+	await h.shot("2_rockets")
+	ok(all["cut"] >= 5 * 40, "%d plants by rockets" % all["cut"])
+	var big: Dictionary = f.clusters.filter(func(c: Dictionary) -> bool: return int(c["size"]) == 10000)[0]
+	await place(Vector2(big["x"], big["z"]), 0.0)
+	await measure("in the middle of 10,000, turning", 6.0, func() -> void: r.yaw = wrapf(r.yaw + 0.03, -PI, PI))
+	saves("a save after 600 plants")
+	var hp: PackedByteArray = f.hp.duplicate()                # FIXTURE: most of the world is cut, at random, and what stands is hurt
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 2
+	for id in hp.size():
+		if hp[id] > 0:
+			hp[id] = [0, 0, 100, 60, 20][dice.randi() % 5]
+	r._regrow(hp)
+	r._count_up()
+	main.show_now()
+	await h.ticks(20)
+	await measure("a world full of holes, turning", 6.0, func() -> void: r.yaw = wrapf(r.yaw + 0.03, -PI, PI))
+	await h.shot("3_holes")
+	saves("a save of a world full of holes")
+	hp.fill(0)
+	r._regrow(hp)
+	r._count_up()
+	main.show_now()
+	await h.ticks(20)
+	await measure("all 62,000 cut, turning", 6.0, func() -> void: r.yaw = wrapf(r.yaw + 0.03, -PI, PI))
+	await h.shot("4_all_cut")
+	var most := 0.0
+	for row: Dictionary in rows:
+		if row.has("nodes"):
+			most = maxf(most, row["nodes"])
+			ok(row["draw_calls"] <= 200 and row["triangles"] <= 200000, "%s: %d draw calls, %d triangles" % [row["what"], row["draw_calls"], row["triangles"]])
+	ok(most <= 400, "never more than %d nodes" % most)
+	print("play %s" % ("OK" if failures == 0 else "FAILED"))
+	var out := FileAccess.open(OS.get_environment("PLAY_OUT") + "/profile.json", FileAccess.WRITE)
+	out.store_string(JSON.stringify({"card": RenderingServer.get_video_adapter_name(), "size": str(root.size), "rows": rows}, "  "))
+	out.close()
+	await h.end(failures)

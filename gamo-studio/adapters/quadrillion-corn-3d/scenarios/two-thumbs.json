@@ -1,0 +1,159 @@
+{
+ "format": "gamo-scenario",
+ "format_version": 1.0,
+ "id": "two-thumbs",
+ "title": "Quadrillion Corn (3D) by two thumbs: the stick to the corn, the hand on it, a third finger that turns the head, and further in",
+ "kind": "play",
+ "tags": [
+  "natural",
+  "touch"
+ ],
+ "session": {
+  "runtime": "native-headless",
+  "mode": "step",
+  "viewport": "1280x720"
+ },
+ "start": {
+  "fresh": true
+ },
+ "preconditions": [
+  {
+   "path": "tick",
+   "op": "==",
+   "value": 0
+  },
+  {
+   "path": "cents",
+   "op": "==",
+   "value": "0"
+  },
+  {
+   "path": "harvested",
+   "op": "==",
+   "value": 0
+  }
+ ],
+ "fixtures": [],
+ "inputs": [
+  {
+   "tick": 5,
+   "gesture": {
+    "device": "touch",
+    "index": 0,
+    "x": 190,
+    "y": 520,
+    "to": {
+     "x": 190,
+     "y": 390
+    }
+   },
+   "kind": "drag",
+   "hold_ticks": 150
+  },
+  {
+   "tick": 120,
+   "gesture": {
+    "device": "touch",
+    "index": 1,
+    "x": 1150,
+    "y": 580
+   },
+   "kind": "hold",
+   "hold_ticks": 200
+  },
+  {
+   "tick": 330,
+   "gesture": {
+    "device": "touch",
+    "index": 0,
+    "x": 190,
+    "y": 520,
+    "to": {
+     "x": 190,
+     "y": 400
+    }
+   },
+   "kind": "drag",
+   "hold_ticks": 60
+  },
+  {
+   "tick": 360,
+   "gesture": {
+    "device": "touch",
+    "index": 1,
+    "x": 1150,
+    "y": 580
+   },
+   "kind": "hold",
+   "hold_ticks": 190
+  },
+  {
+   "tick": 560,
+   "gesture": {
+    "device": "touch",
+    "index": 2,
+    "x": 760,
+    "y": 220,
+    "to": {
+     "x": 670,
+     "y": 220
+    }
+   },
+   "kind": "drag",
+   "hold_ticks": 20
+  },
+  {
+   "tick": 590,
+   "gesture": {
+    "device": "touch",
+    "index": 1,
+    "x": 1150,
+    "y": 580
+   },
+   "kind": "hold",
+   "hold_ticks": 250
+  },
+  {
+   "tick": 850,
+   "gesture": {
+    "device": "touch",
+    "index": 0,
+    "x": 190,
+    "y": 520,
+    "to": {
+     "x": 190,
+     "y": 410
+    }
+   },
+   "kind": "drag",
+   "hold_ticks": 40
+  },
+  {
+   "tick": 870,
+   "gesture": {
+    "device": "touch",
+    "index": 1,
+    "x": 1150,
+    "y": 580
+   },
+   "kind": "hold",
+   "hold_ticks": 120
+  }
+ ],
+ "assertions": [],
+ "end": {
+  "max_ticks": 1000,
+  "until": {
+   "path": "tick",
+   "op": ">=",
+   "value": 1000
+  },
+  "stall_ms": 60000.0,
+  "wall_deadline_ms": 600000.0
+ },
+ "artifacts": {
+  "replay": "on_failure",
+  "checkpoint_on_failure": true,
+  "screenshot_on_failure": false
+ }
+}

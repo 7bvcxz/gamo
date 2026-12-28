@@ -30,6 +30,34 @@
         ],
         "until": 2300
       }
+    },
+    {
+      "id": "two-thumbs",
+      "type": "save",
+      "title": "Checkpoints of a run by fingers: walking, with a plant half cut, after the turn",
+      "requirements": [
+        "REQ-SAVE",
+        "REQ-FINGERS"
+      ],
+      "paths": [
+        "src/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "save"
+      ],
+      "risk": "medium",
+      "timeout_s": 1200,
+      "with": {
+        "scenario": "two-thumbs",
+        "checkpoints": [
+          100,
+          420,
+          700
+        ],
+        "until": 1000
+      }
     }
   ]
 }

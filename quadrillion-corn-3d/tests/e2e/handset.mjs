@@ -105,13 +105,38 @@ try {
   // FIXTURE: into the middle of the field of 10,000 by a changed save, to measure there
   const big = JSON.parse(fs.readFileSync(process.env.MAP)).fields.find((f) => f.size === 10000);
   const place = Buffer.alloc(16); place.writeInt32LE(9, 0); place.writeFloatLE(big.x, 4); place.writeFloatLE(0, 8); place.writeFloatLE(big.z, 12);
-  const save = JSON.parse(await run(`localStorage.getItem('${KEY}')`)); save.rules.pos = { is: 'fixture', bytes: place.toString('base64') };
+  const save = JSON.parse(await run(`localStorage.getItem('${KEY}')`)); save.rules.pos = { is: 'fixture', bytes: place.toString('base64') }; delete save.sum;
   const fix = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(save))})` });
   await boot(save.rules.tick); await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: fix.identifier });
   page = await look(); measure(); await frames('middle of 10,000, the first seconds, turning', turning); await lift(9);
   await locate(); await widen(); ok(await run('document.fullscreenElement !== null'), `the whole glass again there (${page.canvas})`); shot('04_middle_of_10000');
   await frames('middle of 10,000, turning', turning); await lift(9);
   await put(2, ...spot.strike()); await frames('middle of 10,000, cutting'); await lift(2);
+  // FIXTURE: with every tool, at the edge of the first field: the vacuum through whole corn, then rockets into it
+  const cost = await run(`(() => { const ms = []; for (let i = 0; i < 30; i++) { const t = performance.now(); document.dispatchEvent(new Event('visibilitychange')); ms.push(performance.now() - t); } ms.sort((a, b) => a - b); return { letters: localStorage.getItem('${KEY}').length, p50_ms: +ms[15].toFixed(1), max_ms: +ms[29].toFixed(1) }; })()`);
+  rows.push({ what: 'a save, written', ...cost }); console.log('PHONE', JSON.stringify(rows.at(-1)));
+  for (const [held, what] of [['vacuum', 'mowing whole corn with the vacuum'], ['rocket', 'rockets into whole corn']]) {
+    const tooled = JSON.parse(await run(`localStorage.getItem('${KEY}')`)); delete tooled.sum;
+    const edge = Buffer.alloc(16); edge.writeInt32LE(9, 0); edge.writeFloatLE(held === 'vacuum' ? 2.4 : -4.0, 4); edge.writeFloatLE(-8.6, 12);
+    Object.assign(tooled.rules, { pos: { is: 'fixture', bytes: edge.toString('base64') }, yaw: { is: 'fixture', bytes: Buffer.concat([Buffer.from([3, 0, 1, 0]), Buffer.alloc(8)]).toString('base64') }, tools: { rake: true, vacuum: true, gun: true, rocket: true }, held });
+    const more = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(tooled))})` });
+    const back = await boot(tooled.rules.tick); await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: more.identifier }); page = await look(); measure();
+    s = await flush(); const had = s.harvested; ok(s.held === held, `FIXTURE the ${held} is in the hand (playing again after ${back} ms)`);
+    { const [x, y] = spot.stick(); await put(1, x, y); if (held === 'vacuum') await put(1, x, y - 90); await put(2, ...spot.strike()); }
+    await frames(what); shot(`05_${held}`); await lift(1); await lift(2); await wait(800); s = await flush();
+    ok(s.harvested > had + 40, `${s.harvested - had} plants in six seconds`); rows.at(-1).cut = s.harvested - had;
+  }
+  // the phone's own Home button in the middle of play, eight seconds elsewhere, and back. Nothing here asks the game to save: it has to by itself
+  const kept = () => run(`(() => { const r = JSON.parse(localStorage.getItem('${KEY}')).rules; return { tick: r.tick, harvested: r.harvested, corn: r.corn, state: document.visibilityState }; })()`);
+  s = await flush(); await wait(1500);
+  { const [x, y] = spot.stick(); await put(1, x, y); await put(1, x + 90, y); } await wait(600);
+  adb('shell', 'input', 'keyevent', 'KEYCODE_HOME'); await wait(3000); const gone = await kept(); await wait(5000); const still = await kept();
+  adb('shell', 'monkey', '-p', 'com.android.chrome', '-c', 'android.intent.category.LAUNCHER', '1'); await wait(2500); down.clear();
+  const seen = await run('document.visibilityState'); const woke = await flush(); await wait(1000); const later = await flush(); shot('06_back');
+  rows.push({ what: 'Home and back', saved_by_itself_ticks_later: gone.tick - s.tick, ticks_while_away: still.tick - gone.tick, ticks_on_the_way_back: woke.tick - still.tick, ticks_in_the_next_second: later.tick - woke.tick }); console.log('PHONE', JSON.stringify(rows.at(-1)));
+  ok(gone.state === 'hidden' && gone.tick > s.tick + 60, 'the game saved by itself when the phone went Home');
+  ok(seen === 'visible' && still.tick === gone.tick && woke.tick - still.tick < 60 * 4, 'no time passed while it was away');
+  ok(woke.harvested === gone.harvested && woke.corn === gone.corn, 'and everything is there');
   ok(errors.length === 0, `no error in the console ${JSON.stringify(errors.slice(0, 3))}`);
   fs.writeFileSync(`${out}/phone.json`, JSON.stringify({ page, first_ms: first, rows }, null, 2));
 } catch (e) { ok(false, String(e.stack ?? e)); } finally {

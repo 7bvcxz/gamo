@@ -78,6 +78,7 @@ func _ready() -> void:
 	sheet.build(settings)
 	sheet.go_on.connect(_go_on)
 	sheet.changed.connect(_settings_changed)
+	sheet.again_wanted.connect(_begin_again)
 	sheet.qa_wanted.connect(func() -> void: set_qa(not rules.qa))
 	sound.on = settings.sound
 	hud.name_keys(settings)
@@ -122,12 +123,19 @@ func set_qa(on: bool) -> void:
 	rules.qa = on
 	new_game(false)
 
+## Asked for on the pause page by a press of three seconds. The game that was is put away beside the save, not thrown away.
+func _begin_again() -> void:
+	save()
+	new_game(true)
+	save()
+	_go_on()
+
 ## A new run, or the saved one.
 func new_game(fresh: bool) -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
 	rules.begin(data, luck_seed if luck_seed != 0 else randi())
 	if fresh:
-		Save.clear(_path())
+		Save.put_away(_path())
 	var saved := {} if fresh else Save.read(_path())
 	if not saved.is_empty():
 		rules.from_save(saved)

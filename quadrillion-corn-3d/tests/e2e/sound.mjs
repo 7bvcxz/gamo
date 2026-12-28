@@ -23,7 +23,7 @@ const run = async (name, sound) => {
   const init = `(${TAP})(); if (!sessionStorage.getItem('f')) { sessionStorage.setItem('f', '1'); localStorage.setItem('${SET}', '${JSON.stringify({ look: 1, sound })}'); }`;
   const g = await open(folder, { size: { width: 640, height: 360 }, init });
   await flush(g.page);
-  const save = JSON.parse(await g.page.evaluate((k) => localStorage.getItem(k), SAVE));
+  const save = JSON.parse(await g.page.evaluate((k) => localStorage.getItem(k), SAVE)); delete save.sum;
   Object.assign(save.rules, { corn: 10, pos: place(-8.6, -2.2) });
   await g.context.addInitScript(([k, t]) => { if (!sessionStorage.getItem('g')) { sessionStorage.setItem('g', '1'); localStorage.setItem(k, t); } }, [SAVE, JSON.stringify(save)]);
   await g.page.reload(); await g.page.waitForTimeout(3500);

@@ -1,7 +1,10 @@
 extends RefCounted
-## One save, with its schema's number. What a save does not have begins as in a new game (rules.gd from_save), so a new variable needs no new
-## number. SCHEMA goes up only when an old value would mean something else now; a save of another number, or a broken one, begins a new game
-## and is kept beside it (.kept, .kept-2, …), never written over.
+## One save, with its schema's number and the sum of what is in it. What a save does not have begins as in a new game (rules.gd from_save), so a new
+## variable needs no new number. SCHEMA goes up when an old build would misread a new save or a new build an old one; READS are those that are read.
+##
+## Nothing of a player's is thrown away. The save before the last one stays beside it (.before) and is what a broken one falls back to. A broken save, one of
+## a build that is newer than this, and a game that was begun anew are each put aside under a name of their own (.kept, .kept-2, …), never written over;
+## and what cannot be put aside is not written over either: then this run is not saved.
 ##
 ## In a browser the save is in localStorage: what is written there is there. A file is not: the engine copies user:// to the browser's
 ## disk some frames later, and a tab that is closed has no later frame. A browser may refuse localStorage (a page inside another site's page);
@@ -9,33 +12,68 @@ extends RefCounted
 
 const PATH := "user://quadrillion-corn-3d_save.json"
 const QA_PATH := "user://quadrillion-corn-3d_qa.json"      # what is done with QA access is not the player's and never comes near their save
-const SCHEMA := 2                          # 2: the fields of Step 02; a plant of the test plot is not a plant of theirs
+const SCHEMA := 3                          # 3: the corn is packed and the text has a sum. 2: the fields of Step 02, a byte for every cell
+const READS: Array[int] = [2, 3]
+const BEFORE := ".before"
+const RULES := "\"rules\":"                # what comes after it, but for the last bracket, is what the sum is of
+
+static var _stuck: Dictionary = {}         # path -> true: what is there could not be read and not be put aside
 
 static func write(rules: Dictionary, path := PATH) -> bool:
-	return _keep(path, JSON.stringify({"schema": SCHEMA, "rules": plain(rules)}, "", true, true))
+	if _stuck.has(path):
+		return false
+	var body := JSON.stringify(plain(rules), "", true, true)
+	_move(path, path + BEFORE)
+	return _keep(path, "{\"schema\":" + str(SCHEMA) + ",\"sum\":\"" + body.md5_text() + "\"," + RULES + body + "}")
 
 static func read(path := PATH) -> Dictionary:
+	for place: String in [path, path + BEFORE]:
+		var text := _text(place)
+		if text == "":
+			continue
+		var got := _open(text)
+		if got["is"] == "good":
+			return got["rules"]
+		if not _put_aside(path, text):
+			_stuck[path] = true
+			return {}
+		_drop(place)
+		if got["is"] == "other":           # of another build: the one before it is older than what the player last saw, and is not passed off as theirs
+			return {}
+	return {}
+
+## A game that is begun anew leaves the old one beside it.
+static func put_away(path := PATH) -> void:
 	var text := _text(path)
-	if text == "":
-		return {}
+	if text != "" and not _put_aside(path, text):
+		_stuck[path] = true
+		return
+	clear(path)
+
+static func clear(path := PATH) -> void:
+	_stuck.erase(path)
+	_drop(path)
+	_drop(path + BEFORE)
+
+## "good" with what is in it, "broken", or "other": whole, and of a schema that is not read here.
+static func _open(text: String) -> Dictionary:
 	var json := JSON.new()
-	if json.parse(text) == OK and json.data is Dictionary:
-		var got: Dictionary = json.data
-		var schema: Variant = got.get("schema")
-		if (schema is int or schema is float) and int(schema) == SCHEMA and got.get("rules") is Dictionary:
-			return exact(got["rules"])
+	if json.parse(text) != OK or not json.data is Dictionary:
+		return {"is": "broken"}
+	var got: Dictionary = json.data
+	var schema: Variant = got.get("schema")
+	if not (schema is int or schema is float) or not got.get("rules") is Dictionary:
+		return {"is": "broken"}
+	if got.get("sum") is String and text.substr(text.find(RULES) + RULES.length()).trim_suffix("}").md5_text() != got["sum"]:
+		return {"is": "broken"}
+	return {"is": "good", "rules": exact(got["rules"])} if int(schema) in READS else {"is": "other"}
+
+## Beside the save, under the first name that is free; once, if the same is there already.
+static func _put_aside(path: String, text: String) -> bool:
 	var n := 1
 	while _text(_kept(path, n)) != "" and _text(_kept(path, n)) != text:
 		n += 1
-	_keep(_kept(path, n), text)
-	return {}
-
-static func clear(path := PATH) -> void:
-	var browser := _browser()
-	if browser != null:
-		browser.removeItem(path)
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(path)
+	return _keep(_kept(path, n), text)
 
 static func _kept(path: String, n: int) -> String:
 	return "%s.kept%s" % [path, "" if n == 1 else "-%d" % n]
@@ -66,6 +104,22 @@ static func _keep(path: String, text: String) -> bool:
 	f.close()
 	return DirAccess.rename_absolute(path + ".new", path) == OK
 
+static func _move(from: String, to: String) -> void:
+	var browser := _browser()
+	if browser != null:
+		var text := _text(from)
+		if text != "":
+			_keep(to, text)
+	elif FileAccess.file_exists(from):
+		DirAccess.rename_absolute(from, to)
+
+static func _drop(path: String) -> void:
+	var browser := _browser()
+	if browser != null:
+		browser.removeItem(path)
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+
 # ---- every kind of value, exactly ------------------------------------------------------------------------------------------------
 # JSON knows no whole numbers (above 2^53 it rounds them), no vectors and not every float. Smaller whole numbers, texts, yes and no, and lists and tables of them are written as
 # they are, to be read by a person; anything else as its bytes, with what it is beside them.
@@ -80,7 +134,7 @@ static func plain(v: Variant) -> Variant:
 		for k in v:
 			out[k] = plain(v[k])
 		return out
-	return {"is": str(v).left(60), "bytes": Marshalls.variant_to_base64(v)}
+	return {"is": type_string(typeof(v)) if typeof(v) >= TYPE_PACKED_BYTE_ARRAY else str(v).left(60), "bytes": Marshalls.variant_to_base64(v)}
 
 static func exact(v: Variant) -> Variant:
 	if v is float:

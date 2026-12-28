@@ -44,6 +44,7 @@ var _kettle: MultiMesh = null             # what jumps while it pops
 var _lamps: Array[MeshInstance3D] = []
 var _tray: MeshInstance3D = null
 var _goods: Node3D = null                 # goods.gd
+var _badged: Variant = null                # what was given for good when they were drawn last
 var _badges: MultiMesh = null             # what each field gives, over its flag
 var _flights: Node3D = null                 # flights.gd: what flies and what it is shot at
 var _arrow: MeshInstance3D = null
@@ -87,6 +88,7 @@ func build(rules: RefCounted) -> void:
 
 ## Everything anew from the rules: after a save or a checkpoint was read.
 func resync() -> void:
+	_badged = null
 	corn.all_changed()
 	corn.near(_rules.place(), true)
 	corn.refresh(true)
@@ -189,15 +191,16 @@ func _fence(paint: Material) -> void:
 
 ## A flag in the middle of every field, over the corn: the larger the field, the higher and larger. It is what one steers by.
 func _flags(paint: Material) -> void:
+	var s := Shapes.new()                             # all of them in one mesh
 	for k in _rules.field.clusters.size():
 		var c: Dictionary = _rules.field.clusters[k]
 		var big := sqrt(int(c["size"]) / 3000.0)
-		var s := Shapes.new()
-		s.bar(Vector3.ZERO, Vector3(0, 7.0 * big, 0), 0.09, 0.06, 6, Color("7c4f2a"))
+		var at := Vector3(float(c["x"]), 0.0, float(c["z"]))
+		s.bar(at, at + Vector3(0, 7.0 * big, 0), 0.09, 0.06, 6, Color("7c4f2a"))
 		var cloth: Color = {3000: Color("fff3d8"), 5000: Color("36a394"), 7000: Color("7a64c8"), 10000: Color("ffb32e")}.get(int(c["size"]), Color.WHITE)
 		for side: float in [-1.0, 1.0]:
-			s.tri(Vector3(0.05, 7.0 * big, 0), Vector3(0.05, 5.2 * big, 0), Vector3(2.8 * big, 6.1 * big, 0), cloth, Vector3(0, 0, side))
-		_piece(s.mesh(paint)).position = Vector3(float(c["x"]), 0.0, float(c["z"]))
+			s.tri(at + Vector3(0.05, 7.0 * big, 0), at + Vector3(0.05, 5.2 * big, 0), at + Vector3(2.8 * big, 6.1 * big, 0), cloth, Vector3(0, 0, side))
+	_piece(s.mesh(paint))
 	var quad := QuadMesh.new()                        # over each flag, what the field gives; on gold when it was given
 	var badge := ShaderMaterial.new()
 	badge.shader = preload("res://src/view/badge.gdshader")
@@ -222,6 +225,12 @@ func _flags(paint: Material) -> void:
 	add_child(node)
 
 func _show_badges() -> void:
+	var newest := -1000                               # they change when a field is done, and stand still otherwise
+	for id in _rules.cleared_at:
+		newest = maxi(newest, int(_rules.cleared_at[id]))
+	if _badged == _rules.lasting and _rules.tick - newest > 41:
+		return
+	_badged = _rules.lasting.duplicate()
 	for k in _rules.field.clusters.size():
 		var c: Dictionary = _rules.field.clusters[k]
 		var big := sqrt(int(c["size"]) / 3000.0)

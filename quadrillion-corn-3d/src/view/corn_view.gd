@@ -13,7 +13,7 @@ const WHOLE_WITHIN := 6.0                 # metres to a small square in which it
 const CLUMPS_BEYOND := 16.0               # metres to a big square from which its corn is clumps
 const BARE_BEYOND := 34.0                 # and from which a clump is one triangle a plant
 const AHEAD := 8.0                        # metres before that at which its small squares are made
-const GONE_BEYOND := 34.0                 # and from which they are given up again: however far one walks, there are never more than those around
+const GONE_BEYOND := 28.0                 # and from which they are given up again: however far one walks, there are never more than those around
 const MAKE_A_TICK := 1                    # small squares made in one tick
 const WRITE_A_TICK := 12                  # squares written anew in one tick, the nearest first
 

@@ -20,6 +20,7 @@ MAIN = {
     'catch_mouse': ('environment', 'the pointer is taken for looking around'),
     'new_game': ('rule', 'reads the data, begins the rules with luck_seed or a seed of their own, and goes on from the save when there is one'),
     'save': ('io', "the run into the player's file"),
+    '_begin_again': ('rule', 'a new farm, asked for by a press of three seconds: the old one is put away beside the save'),
     'show_now': ('presentation', 'the picture of the rules as they are, whatever they were before'),
     '_input': ('environment', "fingers, and a key that is being chosen on the pause screen"),
     '_fit': ('presentation', 'the size of the canvas, on its side or upright'),

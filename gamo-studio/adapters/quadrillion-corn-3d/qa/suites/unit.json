@@ -248,6 +248,54 @@
       }
     },
     {
+      "id": "save",
+      "type": "godot-script",
+      "title": "The save: 24 games put away in the middle of anything, broken, old, newer and unmovable saves, a quadrillion and one (tests/test_save.gd)",
+      "requirements": [
+        "REQ-SAVE",
+        "REQ-KEPT",
+        "REQ-MIDWAY",
+        "REQ-GREAT"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_save.gd"
+      }
+    },
+    {
+      "id": "again",
+      "type": "godot-script",
+      "title": "A new farm by three seconds of holding, the old one kept (tests/test_again.gd)",
+      "requirements": [
+        "REQ-ANEW",
+        "REQ-KEPT"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_again.gd"
+      }
+    },
+    {
       "id": "rules",
       "type": "godot-script",
       "title": "The save, and the confirmed numbers (tests/test_rules.gd)",

@@ -4,6 +4,9 @@ extends Control
 signal go_on
 signal changed
 signal qa_wanted
+signal again_wanted
+
+const AGAIN_AFTER := 3.0                    # seconds that the seedling is held down before the farm begins anew: nobody does that by mistake
 
 const ROWS := [["move_forward", "jump"], ["move_left", "harvest"], ["move_back", "upgrade"], ["move_right", "look_up"], ["", "look_left"], ["", "look_down"], ["", "look_right"]]
 var settings: RefCounted = null
@@ -11,6 +14,8 @@ var asks := ""                              # the action whose key the next key 
 var slider: HSlider = null
 var _keys: Dictionary = {}                  # action -> its button
 var _grid: Control = null
+var _again: Button = null                   # a new farm
+var _held := 0.0                            # how long it has been held down
 var _swap: Button = null
 var _speed: TextureRect = null
 var _sound: Button = null
@@ -41,7 +46,7 @@ func build(of: RefCounted) -> void:
 	all.add_child(line)
 	_speed = _icon("look", 56, line)
 	slider = HSlider.new()
-	slider.custom_minimum_size = Vector2(380, 56)
+	slider.custom_minimum_size = Vector2(270, 56)      # with every button beside it the row stays on an upright glass, 720 wide
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	slider.min_value = -1.0                 # as many times faster to the right as slower to the left
 	slider.max_value = 1.0
@@ -59,6 +64,9 @@ func build(of: RefCounted) -> void:
 	_qa.pressed.connect(func() -> void: qa_wanted.emit())
 	_qa.visible = false
 	line.add_child(_qa)
+	_again = _button("again", 64)
+	_again.draw.connect(_draw_held)
+	line.add_child(_again)
 	_grid = VBoxContainer.new()
 	_grid.add_theme_constant_override("separation", 6)
 	all.add_child(_grid)
@@ -106,15 +114,15 @@ func _key_row(action: String, parent: Node) -> void:
 			h.alignment = BoxContainer.ALIGNMENT_CENTER
 			h.add_child(_swap)
 		return
-	var place := Control.new()              # a container puts the turn of its children back to none: the picture turns inside a place of its own
+	var place := Control.new()              # a container puts the turn of its children back to none: a place that draws its picture turned is left as it is
 	place.custom_minimum_size = Vector2(44, 44)
 	place.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	place.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(place)
-	var icon := _icon(PICTURE[action][0], 44, place)
-	icon.size = Vector2(44, 44)
-	icon.pivot_offset = Vector2(22, 22)
-	icon.rotation_degrees = PICTURE[action][1]
+	var picture: Texture2D = load("res://assets/icons/%s.svg" % PICTURE[action][0])
+	place.draw.connect(func() -> void:
+		place.draw_set_transform(Vector2(22, 22), deg_to_rad(PICTURE[action][1]))
+		place.draw_texture_rect(picture, Rect2(-22, -22, 44, 44), false))
 	var b := Button.new()
 	b.custom_minimum_size = Vector2(150, 46)
 	b.focus_mode = Control.FOCUS_NONE
@@ -126,6 +134,21 @@ func _key_row(action: String, parent: Node) -> void:
 func _ask(action: String) -> void:
 	asks = "" if asks == action else action
 	show_now()
+
+func _process(delta: float) -> void:
+	if _again == null:
+		return
+	var was := _held
+	_held = _held + delta if _again.button_pressed and is_visible_in_tree() else 0.0
+	if _held != was:
+		_again.queue_redraw()
+	if _held >= AGAIN_AFTER:
+		_held = -INF                        # once for one press
+		again_wanted.emit()
+
+func _draw_held() -> void:
+	if _held > 0.0:
+		_again.draw_arc(_again.size * 0.5, _again.size.x * 0.56, -PI * 0.5, -PI * 0.5 + TAU * minf(1.0, _held / AGAIN_AFTER), 40, Color("ff7a5c"), 7.0, true)
 
 func _slide(v: float) -> void:
 	settings.look = clampf(pow(settings.LOOK_MOST, v), settings.LOOK_LEAST, settings.LOOK_MOST)

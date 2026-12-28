@@ -723,7 +723,7 @@ const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", 
 	"zone", "zone_since", "cleared_at", "early", "small"]
 
 func to_save() -> Dictionary:
-	var out := {"luck_seed": str(luck.seed), "luck_state": str(luck.state), "field_hp": field.hp, "map": field.mark()}
+	var out := {"luck_seed": str(luck.seed), "luck_state": str(luck.state), "corn_now": field.hp.compress(FileAccess.COMPRESSION_ZSTD), "map": field.mark()}
 	for k in SAVED:
 		out[k] = get(k)
 	return out
@@ -754,11 +754,16 @@ func from_save(s: Dictionary) -> void:
 		flying = {"to": int(air["to"]), "yaw": float(air["yaw"]), "from": air["from"], "fired": int(air["fired"]), "lands": int(air["lands"])}
 	if popping_until != 0 and popping == 0:
 		popping = 1                                # a save from before there were pots
-	if s.get("field_hp") is PackedByteArray and s["field_hp"].size() == field.hp.size():
-		_regrow(s["field_hp"])
+	var plants: Variant = s.get("field_hp")        # a byte for every cell: a save of schema 2
+	if s.get("corn_now") is PackedByteArray and not s["corn_now"].is_empty():
+		plants = s["corn_now"].decompress(field.hp.size(), FileAccess.COMPRESSION_ZSTD)
+	if plants is PackedByteArray and plants.size() == field.hp.size() and s.get("map", field.mark()) == field.mark():
+		_regrow(plants)                            # else it is the corn of another map, and that of this one stands as in a new game
 	if s.get("luck_seed") is String and s.get("luck_state") is String:
 		luck.seed = String(s["luck_seed"]).to_int()
 		luck.state = String(s["luck_state"]).to_int()
+	for k: String in ["tick", "corn", "popcorn", "cents", "hopper", "popping", "popping_until", "tray", "harvested", "sold", "made"]:
+		set(k, maxi(0, int(get(k))))
 	early = clampi(early, 0, PARTS - 1)
 	small = clampi(small, 0, WHOLE - 1)
 	_count_up()

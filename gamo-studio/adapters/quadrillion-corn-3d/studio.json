@@ -82,12 +82,27 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/play/profile.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/play/range.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/test_again.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/test_hub.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/test_save.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
@@ -138,7 +153,7 @@
       "id": "new_game",
       "level": "fixture",
       "side_effect": "fixture",
-      "summary": "Begin again from nothing: the save is removed",
+      "summary": "Begin again from nothing: the save is put aside (.kept) and a new one begins",
       "input": {
         "properties": {
           "session": {
@@ -463,6 +478,11 @@
       "where": "src/main.gd:set_qa",
       "class": "rule",
       "note": "into the QA run, or back to the player's own: each with its own save"
+    },
+    {
+      "where": "src/main.gd:_begin_again",
+      "class": "rule",
+      "note": "a new farm, asked for by a press of three seconds: the old one is put away beside the save"
     },
     {
       "where": "src/main.gd:new_game",
@@ -876,9 +896,24 @@
       "note": "read"
     },
     {
+      "where": "src/save.gd:put_away",
+      "class": "io",
+      "note": "A game that is begun anew leaves the old one beside it"
+    },
+    {
       "where": "src/save.gd:clear",
       "class": "io",
       "note": "clear"
+    },
+    {
+      "where": "src/save.gd:_open",
+      "class": "io",
+      "note": "\"good\" with what is in it, \"broken\", or \"other\""
+    },
+    {
+      "where": "src/save.gd:_put_aside",
+      "class": "io",
+      "note": "Beside the save, under the first name that is free; once, if the same is there already"
     },
     {
       "where": "src/save.gd:_kept",
@@ -899,6 +934,16 @@
       "where": "src/save.gd:_keep",
       "class": "io",
       "note": "A file is written beside its place and moved into it"
+    },
+    {
+      "where": "src/save.gd:_move",
+      "class": "io",
+      "note": "move"
+    },
+    {
+      "where": "src/save.gd:_drop",
+      "class": "io",
+      "note": "drop"
     },
     {
       "where": "src/save.gd:plain",
@@ -1238,7 +1283,7 @@
     {
       "where": "src/view/hud.gd:number",
       "class": "presentation",
-      "note": "1234567 -> 1,234,567"
+      "note": "1234567 -> 1,234,567; 12345678 -> 12.3M; 10^15 -> 1.00Qa"
     },
     {
       "where": "src/view/hud.gd:money",
@@ -1309,6 +1354,16 @@
       "where": "src/view/pause.gd:_ask",
       "class": "presentation",
       "note": "ask"
+    },
+    {
+      "where": "src/view/pause.gd:_process",
+      "class": "presentation",
+      "note": "process"
+    },
+    {
+      "where": "src/view/pause.gd:_draw_held",
+      "class": "presentation",
+      "note": "draw held"
     },
     {
       "where": "src/view/pause.gd:_slide",

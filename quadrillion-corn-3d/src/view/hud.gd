@@ -13,7 +13,8 @@ var cash: Label = null
 var corn_text: Label = null
 var popcorn_box: Control = null
 var popcorn_text: Label = null
-var pips: Array[ColorRect] = []
+var pips: Control = null                  # ten small squares: how much of a batch is in the bag
+var _full := -1
 var corn_icon: TextureRect = null
 var dot: ColorRect = null
 var way: TextureRect = null
@@ -61,16 +62,13 @@ func build() -> void:
 	stack.alignment = BoxContainer.ALIGNMENT_CENTER
 	bags.add_child(stack)
 	corn_text = _text(30, stack)
-	var line := HBoxContainer.new()
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_theme_constant_override("separation", 3)
-	stack.add_child(line)
-	for i in 10:                                       # one for each corn of a batch
-		var pip := ColorRect.new()
-		pip.custom_minimum_size = Vector2(9, 9)
-		pip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		line.add_child(pip)
-		pips.append(pip)
+	pips = Control.new()
+	pips.custom_minimum_size = Vector2(117, 9)
+	pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pips.draw.connect(func() -> void:
+		for i in 10:
+			pips.draw_rect(Rect2(i * 12.0, 0, 9, 9), Color("ffcf3f") if i < _full else Color(0, 0, 0, 0.45)))
+	stack.add_child(pips)
 	popcorn_box = HBoxContainer.new()
 	popcorn_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bags.add_child(popcorn_box)
@@ -147,8 +145,19 @@ func _text(size_px: int, parent: Control) -> Label:
 	parent.add_child(l)
 	return l
 
-## 1234567 -> 1,234,567. Beyond a million millions it is shortened by its own steps later (Step 10).
+const SHORT_FROM := 10000000              # from ten millions on, three digits and a letter
+const STEPS := [["Qi", 1000000000000000000], ["Qa", 1000000000000000], ["T", 1000000000000], ["B", 1000000000], ["M", 1000000]]
+
+## 1234567 -> 1,234,567; 12345678 -> 12.3M; 10^15 -> 1.00Qa. What is cut off is never rounded up: nobody is told they have what they have not.
 static func number(n: int) -> String:
+	if n >= SHORT_FROM or n <= -SHORT_FROM:
+		var much := absi(n)
+		for step: Array in STEPS:
+			var one: int = step[1]
+			if much >= one:
+				var whole := much / one
+				var part := much % one / (one / 1000)                 # thousandths of it
+				return ("-" if n < 0 else "") + ("%d" % whole if whole >= 100 else ("%d.%d" % [whole, part / 100] if whole >= 10 else "%d.%02d" % [whole, part / 10])) + String(step[0])
 	var s := str(absi(n))
 	var out := ""
 	while s.length() > 3:
@@ -157,7 +166,7 @@ static func number(n: int) -> String:
 	return ("-" if n < 0 else "") + s + out
 
 static func money(cents: int) -> String:
-	return "$" + number(cents / 100) + ("" if cents % 100 == 0 else ".%02d" % (cents % 100))
+	return "$" + number(cents / 100) + ("" if cents % 100 == 0 or cents / 100 >= SHORT_FROM else ".%02d" % (cents % 100))
 
 func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	for_fingers(fingers)
@@ -179,8 +188,10 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	upgrade.scale = Vector2.ONE * (1.05 + 0.07 * sin(rules.tick * 0.11) if call_out else 1.0)      # it breathes while there is something in it for this money
 	upgrade.modulate = Color.WHITE if call_out else Color(0.86, 0.90, 0.88)
 	var batch: int = rules.value("machine.corn")
-	for i in pips.size():
-		pips[i].color = Color("ffcf3f") if rules.corn * pips.size() >= (i + 1) * batch else Color(0, 0, 0, 0.45)
+	var full: int = 10 if rules.corn >= batch else rules.corn * 10 / batch
+	if full != _full:
+		_full = full
+		pips.queue_redraw()
 	dot.position = size * 0.5 - dot.size * 0.5
 	dot.color = Color("ffe066") if not rules.targets().is_empty() or (rules.held == "gun" and rules.ammo + rules.corn > 0) else Color(1, 1, 1, 0.75)
 	_show_deal(rules)

@@ -202,6 +202,30 @@
    "source": "#242; tests/test_buffs.gd pace, walking, price"
   },
   {
+   "id": "REQ-KEPT",
+   "risk": "high",
+   "text": "Nothing of a player's is thrown away or written over: a broken save falls back to the one before it, an older schema is read, a newer one and a farm begun anew are kept beside",
+   "source": "#243; tests/test_save.gd old, broken, others, stuck, anew; tests/e2e/save.mjs"
+  },
+  {
+   "id": "REQ-MIDWAY",
+   "risk": "high",
+   "text": "A game put away in the middle of anything goes on as if it had not been: hurt plants, a batch that pops, a rocket and popcorn in the air, a loaded gun, a wait",
+   "source": "#243; tests/test_save.gd midway"
+  },
+  {
+   "id": "REQ-GREAT",
+   "risk": "high",
+   "text": "Counts and money are exact to a quadrillion and beyond, and are shown short without ever being rounded up",
+   "source": "#243; tests/test_save.gd great, words"
+  },
+  {
+   "id": "REQ-ANEW",
+   "risk": "medium",
+   "text": "A farm is begun anew only by a press of three seconds, once for a press",
+   "source": "#243; tests/test_again.gd"
+  },
+  {
    "id": "REQ-EXPORT",
    "risk": "high",
    "text": "A build stands alone: nothing of Studio, no test, no tool, no document in it",

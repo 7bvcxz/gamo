@@ -25,7 +25,7 @@ const place = (ids) => {
 };
 const KEY = 'user://quadrillion-corn-3d_save.json';
 await flush(g.page);
-const save = JSON.parse(await g.page.evaluate((k) => localStorage.getItem(k), KEY)); save.rules.cents = 10000;
+const save = JSON.parse(await g.page.evaluate((k) => localStorage.getItem(k), KEY)); save.rules.cents = 10000; delete save.sum;      // a changed save has no sum: one that is wrong is a broken save
 await g.context.addInitScript(([k, t]) => { if (!sessionStorage.getItem('fixture')) { sessionStorage.setItem('fixture', '1'); localStorage.setItem(k, t); } }, [KEY, JSON.stringify(save)]);
 await g.page.reload(); await g.page.waitForTimeout(4000);
 let s = await flush(g.page);
