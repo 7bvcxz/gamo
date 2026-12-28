@@ -3,7 +3,7 @@ extends "res://tests/kit.gd"
 
 ## Every variable that is not in the save by its own name, and why.
 const NOT_SAVED := {"data": "the data", "solids": "made from the data", "field": "its plants are saved as field_hp, the rest is made from the data", "luck": "saved as its seed and its state",
-	"extra": "follows from what is owned", "news": "what the screen has shown already", "news_count": "the count of it"}
+	"extra": "follows from what is owned", "qa": "how the game was opened: a QA run has a file of its own", "news": "what the screen has shown already", "news_count": "the count of it"}
 
 func _init() -> void:
 	_confirmed()
@@ -49,6 +49,9 @@ func _save_and_back() -> void:
 	r.luck.randi()
 	r.cents += 500 + 3000
 	ok(r.buy("hand") and r.buy("quick"), "two upgrades are bought")
+	r.tools = {"rake": true}
+	r.looked = 10000
+	ok(r.hold("rake"), "a tool is in the hand")
 	steps(r, 9, {"move": Vector2(0.4, -0.9)})
 	r.tray = 3
 	steps(r, 1, {"jump": true, "harvest": true})

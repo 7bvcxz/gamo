@@ -3,6 +3,7 @@ extends Control
 
 signal go_on
 signal changed
+signal qa_wanted
 
 const ROWS := [["move_forward", "jump"], ["move_left", "harvest"], ["move_back", "upgrade"], ["move_right", "look_up"], ["", "look_left"], ["", "look_down"], ["", "look_right"]]
 var settings: RefCounted = null
@@ -13,6 +14,7 @@ var _grid: Control = null
 var _swap: Button = null
 var _speed: TextureRect = null
 var _sound: Button = null
+var _qa: Button = null                      # only in builds under test: into the QA run and back
 
 func build(of: RefCounted) -> void:
 	settings = of
@@ -49,6 +51,14 @@ func build(of: RefCounted) -> void:
 	_sound = _button("sound", 64)
 	_sound.pressed.connect(_change_sound)
 	line.add_child(_sound)
+	_qa = Button.new()
+	_qa.text = "QA"
+	_qa.focus_mode = Control.FOCUS_NONE
+	_qa.custom_minimum_size = Vector2(72, 56)
+	_qa.add_theme_font_size_override("font_size", 26)
+	_qa.pressed.connect(func() -> void: qa_wanted.emit())
+	_qa.visible = false
+	line.add_child(_qa)
 	_grid = VBoxContainer.new()
 	_grid.add_theme_constant_override("separation", 6)
 	all.add_child(_grid)
@@ -149,6 +159,10 @@ func show_now() -> void:
 	_swap.modulate = Color("ffd23f") if settings.swapped else Color.WHITE
 	for a in _keys:
 		(_keys[a] as Button).text = "…" if asks == a else settings.name_of(settings.keys[a])
+
+func show_qa(may: bool, on: bool) -> void:
+	_qa.visible = may
+	_qa.modulate = Color("ff9a3c") if on else Color.WHITE
 
 ## The keys are for who has a keyboard.
 func for_fingers(yes: bool) -> void:

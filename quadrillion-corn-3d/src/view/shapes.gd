@@ -52,14 +52,15 @@ func bar(from: Vector3, to: Vector3, r0: float, r1: float, sides: int, colour: C
 		tri(from, from + b * r0, from + a * r0, colour, -along)
 
 ## A bar open at both ends, for what is seen only from the side.
-func pipe(from: Vector3, to: Vector3, r0: float, r1: float, sides: int, colour: Color) -> void:
+## `inside`: its wall is seen from within, as the hollow of a tube is.
+func pipe(from: Vector3, to: Vector3, r0: float, r1: float, sides: int, colour: Color, inside := false) -> void:
 	var along := (to - from).normalized()
 	var x := along.cross(Vector3.RIGHT if absf(along.x) < 0.9 else Vector3.UP).normalized()
 	var z := x.cross(along)
 	for i in sides:
 		var a := x * cos(TAU * i / sides) + z * sin(TAU * i / sides)
 		var b := x * cos(TAU * (i + 1) / sides) + z * sin(TAU * (i + 1) / sides)
-		var n := (a + b).normalized() if sides > 2 else z * (1.0 if i == 0 else -1.0)
+		var n := (a + b).normalized() * (-1.0 if inside else 1.0) if sides > 2 else z * (1.0 if i == 0 else -1.0)
 		_corners([from + a * r0, from + b * r0, to + b * r1], [colour, colour, colour], n)
 		_corners([from + a * r0, to + b * r1, to + a * r1], [colour, colour, colour], n)
 

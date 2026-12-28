@@ -10,8 +10,8 @@ const TICKS_PER_SECOND := 60
 const DT := 1.0 / TICKS_PER_SECOND
 
 ## What a player can want in one tick. `move`: x to the right, y forward, at most 1 long. `look`: radians to the left and up.
-## `buy`: the name of an upgrade, or "".
-const NOTHING := {"move": Vector2.ZERO, "look": Vector2.ZERO, "jump": false, "harvest": false, "buy": ""}
+## `buy`: the name of an upgrade, or "". `tool`: the name of the one to take into the hand, or "".
+const NOTHING := {"move": Vector2.ZERO, "look": Vector2.ZERO, "jump": false, "harvest": false, "buy": "", "tool": ""}
 
 var data: Dictionary = {}            # data/rules.json
 var field := Field.new()             # the corn
@@ -40,6 +40,11 @@ var sold := 0                        # popcorn sold in this run
 
 var made := 0                        # popcorn made in this run
 
+var tools: Dictionary = {}           # tool -> true, for each that was paid. The hand is not in it: everyone has one
+var held := "hand"                   # the tool in the hand
+var looked := 0                      # the dearest tool the player has stood before with the money for it, by its price
+var qa := false                      # QA access: every tool can be held, none is owned by it. Never in a release (main.gd set_qa), never in the player's save
+
 var owned: Dictionary = {}           # upgrade -> how many times it was bought
 var extra: Dictionary = {}           # what they add to a number of the data, by its key ("hand.damage" -> 10). Not saved: it follows from `owned`
 var luck := RandomNumberGenerator.new()
@@ -55,6 +60,9 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	for id in ["machine", "stall"]:
 		var b: Dictionary = data[id]
 		solids.append(Rect2(float(b["x"]) - float(b["half_x"]), float(b["z"]) - float(b["half_z"]), 2.0 * float(b["half_x"]), 2.0 * float(b["half_z"])))
+	for t in data["tools"]:
+		if t.has("stand"):
+			solids.append(Rect2(stand(t) - Vector2.ONE * float(data["house"]["stand_half"]), Vector2.ONE * 2.0 * float(data["house"]["stand_half"])))
 	tick = 0
 	pos = Vector3(float(data["spawn"]["x"]), 0.0, float(data["spawn"]["z"]))
 	going = Vector2.ZERO
@@ -75,6 +83,9 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	sold = 0
 	made = 0
 	popping = 0
+	tools = {}
+	held = "hand"
+	looked = 0
 	owned = {}
 	extra = {}
 	news = []
@@ -86,10 +97,14 @@ func step(want: Dictionary = NOTHING) -> void:
 	tick += 1
 	if want["buy"] != "":
 		buy(want["buy"])
+	if want["tool"] != "":
+		hold(want["tool"])
 	_turn(want["look"])
 	_walk(want["move"])
 	_jump(want["jump"])
+	var pressed: bool = want["harvest"] and not holding
 	holding = want["harvest"]
+	_shop(pressed)
 	if holding:
 		strike()
 	_pop()
@@ -144,6 +159,78 @@ func _add_up() -> void:
 		for key in u["adds"]:
 			for i in level(u["id"]):
 				extra[key] = int(extra.get(key, 0)) + int(u["adds"][key][i])
+
+# ---- tools: paid once in the house, for good -----------------------------------------------------------------------------------
+
+func tool(id: String) -> Dictionary:
+	for t in data["tools"]:
+		if t["id"] == id:
+			return t
+	return {}
+
+func stand(t: Dictionary) -> Vector2:
+	return Vector2(float(t["stand"][0]), float(t["stand"][1]))
+
+func owns(id: String) -> bool:
+	return id == "hand" or tools.has(id)
+
+## Whether it can be taken into the hand: it is the player's, or this is a QA run.
+func usable(id: String) -> bool:
+	return owns(id) or (qa and not tool(id).is_empty())
+
+func hold(id: String) -> bool:
+	if id == held or not usable(id):
+		return false
+	held = id
+	ready_at = maxi(ready_at, tick + int(data["house"]["draw_ticks"]))      # nothing is gained by changing in the middle of a blow
+	_tell("held", {"id": id})
+	return true
+
+## The next usable tool in the order of the slots, or the one before it: for a wheel.
+func next_tool(way: int) -> String:
+	var all: Array = data["tools"].map(func(t: Dictionary) -> String: return t["id"]).filter(usable)
+	return all[posmod(all.find(held) + way, all.size())]
+
+func in_house() -> bool:
+	var h: Dictionary = data["house"]
+	return Rect2(float(h["x0"]), float(h["z0"]), float(h["x1"]) - float(h["x0"]), float(h["z1"]) - float(h["z0"])).has_point(place())
+
+## The tool whose stand the player is before and looks at, or "".
+func offered() -> String:
+	var best := ""
+	if not in_house():
+		return best
+	var most := 0.8
+	for t in data["tools"]:
+		if t.has("stand"):
+			var to := stand(t) - place()
+			if to.length() <= float(data["house"]["reach_m"]) and to.normalized().dot(ahead()) > most:
+				most = to.normalized().dot(ahead())
+				best = t["id"]
+	return best
+
+## A press before a stand takes what is on it, if there is the money. A button that was already down when the player came there buys nothing.
+func _shop(pressed: bool) -> void:
+	if not in_house():
+		return
+	for t in data["tools"]:
+		if cents >= int(t["cents"]):
+			looked = maxi(looked, int(t["cents"]))
+	var id := offered() if pressed else ""
+	if id == "" or owns(id):
+		return
+	var cost := int(tool(id)["cents"])
+	if cents < cost:
+		_tell("refused", {"id": id, "cents": cost})
+		return
+	cents -= cost
+	tools[id] = true
+	_tell("got", {"id": id, "cents": cost})
+	hold(id)
+
+## Whether there is a tool in the house that can be paid and has not been looked at since it could.
+func tempts() -> bool:
+	return data["tools"].any(func(t: Dictionary) -> bool: return not owns(t["id"]) and cents >= int(t["cents"]) and int(t["cents"]) > looked)
 
 # ---- the body ----------------------------------------------------------------------------------------------------------------
 
@@ -293,23 +380,31 @@ func sighted(reach := 0.0) -> int:
 			tz += field.cell / absf(dir.y)
 	return -1
 
-## One strike of the hand, if it is ready and something is in reach. With nothing in reach the hand stays ready: walking up to a plant with the
-## button held strikes at the moment it can be reached.
+## The plants that one use of the held tool strikes now, the one that is aimed at first. Each kind of tool (`act` in the data) has its own way to
+## find them; what happens to them is the same for all (strike). A tool whose way is not made yet finds none.
+func targets() -> Array:
+	match String(tool(held).get("act", "")):
+		"blow":
+			var id := aimed()
+			return [] if id < 0 else [id] + _beside(id, value("hand.targets") - 1)
+	return []
+
+## One use of the held tool, if it is ready and something is in reach. With nothing in reach it stays ready: walking up to a plant with the button
+## held strikes at the moment it can be reached.
 func strike() -> bool:
 	if tick < ready_at:
 		return false
-	var id := aimed()
-	if id < 0:
+	var all := targets()
+	if all.is_empty():
 		return false
-	ready_at = tick + value("hand.cooldown_ticks")
+	ready_at = tick + value(held + ".cooldown_ticks")
 	struck_at = tick
-	_blow(id)
-	for other in _beside(id, value("hand.targets") - 1):
-		_blow(other)
+	for id: int in all:
+		_blow(id)
 	return true
 
 func _blow(id: int) -> void:
-	if field.hit(id, value("hand.damage")):
+	if field.hit(id, value(held + ".damage")):
 		corn += 1
 		harvested += 1
 		_tell("harvested", {"plant": id})
@@ -400,7 +495,7 @@ func _tell(kind: String, what: Dictionary) -> void:
 ## The variables of a run, by name. A new variable of the rules is added here and is saved: tests/test_rules.gd names the one that is not.
 ## A save from before it was there keeps what a new game gives it.
 const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "holding", "corn", "popcorn", "cents",
-	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned"]
+	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "held", "looked"]
 
 func to_save() -> Dictionary:
 	var out := {"luck_seed": str(luck.seed), "luck_state": str(luck.state), "field_hp": field.hp, "map": field.mark()}
@@ -419,6 +514,13 @@ func from_save(s: Dictionary) -> void:
 		if had.get(u["id"]) is int or had.get(u["id"]) is float:
 			owned[u["id"]] = clampi(int(had[u["id"]]), 0, u["cents"].size())
 	_add_up()
+	var paid: Dictionary = tools
+	tools = {}
+	for t in data["tools"]:
+		if t["id"] != "hand" and paid.get(t["id"]) is bool and paid[t["id"]]:
+			tools[t["id"]] = true
+	if not usable(held):
+		held = "hand"
 	if popping_until != 0 and popping == 0:
 		popping = 1                                # a save from before there were pots
 	if s.get("field_hp") is PackedByteArray and s["field_hp"].size() == field.hp.size():

@@ -1,0 +1,16 @@
+{
+  "failures": 0,
+  "rows": [
+    {
+      "game_s": 42.65,
+      "wall_s": 42.93,
+      "what": "off to the house"
+    },
+    {
+      "cents": 0,
+      "game_s": 50.18,
+      "wall_s": 50.53,
+      "what": "the rake is bought"
+    }
+  ]
+}

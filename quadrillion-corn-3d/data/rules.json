@@ -18,6 +18,14 @@
     { "id": "pots", "icon": "pots", "at": [3, 0], "needs": { "kettle": 1 }, "cents": [20000, 80000, 300000, 900000], "adds": { "machine.pots": [1, 2, 4, 8] } },
     { "id": "grip", "icon": "grip", "at": [-4.5, -0.8], "needs": { "wide": 1 }, "cents": [150000], "adds": { "hand.damage": [50] } }
   ],
+  "tools": [
+    { "id": "hand", "icon": "palm", "cents": 0, "act": "blow" },
+    { "id": "rake", "icon": "rake", "cents": 10000, "act": "", "stand": [-4.2, 8.6] },
+    { "id": "vacuum", "icon": "vacuum", "cents": 50000, "act": "", "stand": [-1.4, 8.6] },
+    { "id": "gun", "icon": "gun", "cents": 150000, "act": "", "stand": [1.4, 8.6] },
+    { "id": "rocket", "icon": "rocket", "cents": 500000, "act": "", "stand": [4.2, 8.6] }
+  ],
+  "house": { "x0": -5.7, "z0": 2.7, "x1": 5.7, "z1": 10.7, "x": 0.0, "z": 1.6, "stand_half": 0.45, "reach_m": 2.3, "draw_ticks": 12 },
   "walls": [
     { "id": "house_left", "x0": -6.0, "z0": 2.4, "x1": -5.7, "z1": 11.0 },
     { "id": "house_right", "x0": 5.7, "z0": 2.4, "x1": 6.0, "z1": 11.0 },

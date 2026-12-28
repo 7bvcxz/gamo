@@ -32,6 +32,7 @@ var _turned := Vector2.ZERO               # what the mouse has turned since the 
 var _holds := false                       # the mouse button is down on the world
 var _jumps := false                       # a jump was asked for since the last tick
 var _taps := false                        # and a blow: a button that went down and up between two ticks was pressed all the same
+var _picks := ""                          # and a tool that was picked
 var _buys := ""                           # an upgrade was pressed since the last tick
 var _deaf_until := 0                      # the tick from which the mouse turns the head again
 var _caught := false                      # the mouse was taken: when it is free again without us, the player pressed Escape
@@ -56,6 +57,8 @@ func _ready() -> void:
 	over.add_child(touch)
 	touch.build()
 	touch.buttons = {"upgrades": hud.upgrade}
+	for id: String in hud.bar.slots:
+		touch.buttons["tool:" + id] = hud.bar.slots[id]
 	touch.button_wanted.connect(_press)
 	hud.upgrade.pressed.connect(_press.bind("upgrades"))
 	touch.pause_wanted.connect(set_paused.bind(true))
@@ -75,17 +78,19 @@ func _ready() -> void:
 	sheet.build(settings)
 	sheet.go_on.connect(_go_on)
 	sheet.changed.connect(_settings_changed)
+	sheet.qa_wanted.connect(func() -> void: set_qa(not rules.qa))
 	sound.on = settings.sound
-	hud.upgrade_key.text = settings.name_of(settings.keys["upgrade"])
+	hud.name_keys(settings)
 	get_window().size_changed.connect(_fit)
 	_fit()
+	rules.qa = _asks_for_qa() and may_qa()
 	new_game(false)
 
 func _settings_changed() -> void:
 	settings.apply()
 	settings.write()
 	sound.on = settings.sound
-	hud.upgrade_key.text = settings.name_of(settings.keys["upgrade"])
+	hud.name_keys(settings)
 
 ## A canvas as wide as the picture needs, on its side or upright, so that a thumb's button is a thumb wide on both.
 func _fit() -> void:
@@ -96,15 +101,34 @@ func _fit() -> void:
 		w.content_scale_size = side
 
 func save() -> void:
-	Save.write(rules.to_save())
+	Save.write(rules.to_save(), _path())
+
+func _path() -> String:
+	return Save.QA_PATH if rules.qa else Save.PATH
+
+## QA access to every tool is for builds under test. A release has none, however it is asked.
+static func may_qa() -> bool:
+	return OS.is_debug_build()
+
+## `-- --qa-tools` behind the command, or ?qa=tools behind the page's address.
+static func _asks_for_qa() -> bool:
+	return "--qa-tools" in OS.get_cmdline_user_args() or (OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(location.search).get('qa') === 'tools'")))
+
+## Into the QA run, or back to the player's own. Each has its own save, and neither sees the other's.
+func set_qa(on: bool) -> void:
+	if on == rules.qa or (on and not may_qa()):
+		return
+	save()
+	rules.qa = on
+	new_game(false)
 
 ## A new run, or the saved one.
 func new_game(fresh: bool) -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
 	rules.begin(data, luck_seed if luck_seed != 0 else randi())
 	if fresh:
-		Save.clear()
-	var saved := {} if fresh else Save.read()
+		Save.clear(_path())
+	var saved := {} if fresh else Save.read(_path())
 	if not saved.is_empty():
 		rules.from_save(saved)
 	_turned = Vector2.ZERO
@@ -171,7 +195,9 @@ func _want() -> Dictionary:
 		"jump": _jumps or touch.jumps() or Input.is_action_pressed("jump"),
 		"harvest": _holds or _taps or touch.strikes() or Input.is_action_pressed("harvest"),
 		"buy": "",
+		"tool": _picks,
 	}
+	_picks = ""
 	_turned = Vector2.ZERO
 	_jumps = false
 	_taps = false
@@ -184,6 +210,7 @@ func _let_go() -> void:
 	_jumps = false
 	_turned = Vector2.ZERO
 	_buys = ""
+	_picks = ""
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
@@ -222,6 +249,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		if rules.tick < _deaf_until or motion.screen_relative.length() > NO_HAND:
 			return
 		_turned -= motion.screen_relative * TURN_PER_PIXEL
+	elif press != null and press.pressed and press.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if not paused and page == "":
+			_picks = rules.next_tool(-1 if press.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+	elif event is InputEventKey and _tool_of(event) != "":
+		_picks = _tool_of(event) if not paused and page == "" else ""
 	elif event.is_action_pressed("jump"):
 		_jumps = page == ""
 	elif event.is_action_pressed("pause"):
@@ -232,8 +264,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("upgrade") and not paused:
 		_press("upgrades")
 
-## A button that lies over the world opens its page: the world goes on, the hands are on the page.
+## The tool whose key this is, or "".
+func _tool_of(event: InputEvent) -> String:
+	for i in rules.data["tools"].size():
+		if event.is_action_pressed("tool_%d" % (i + 1)):
+			return rules.data["tools"][i]["id"]
+	return ""
+
+## A button that lies over the world: a tool, or a page. The world goes on behind a page, the hands are on it.
 func _press(what: String) -> void:
+	if what.begins_with("tool:"):
+		_picks = what.trim_prefix("tool:")
+		return
 	page = what
 	_rest()
 	_show_page()
@@ -261,6 +303,7 @@ func set_paused(on: bool) -> void:
 	if on:
 		_rest()
 		sheet.for_fingers(touch.visible)
+		sheet.show_qa(may_qa(), rules.qa)
 		sheet.show_now()
 		sheet.asks = ""
 	hud.show_tick(rules, paused, touch.visible)

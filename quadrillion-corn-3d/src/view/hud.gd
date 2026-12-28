@@ -2,6 +2,7 @@ extends Control
 ## What lies over the world: how much of this field is cut, the money, what is in the bags, and where to go when it is not in sight. Pictures and
 ## numbers, no sentences. A plant's health and a tool's damage are never shown.
 
+const Hotbar := preload("res://src/view/hotbar.gd")
 const HINT_AFTER := 20 * 60               # ticks without a first blow before the mouse is drawn (the repository's rule: help comes late, or never)
 
 var field_box: Control = null
@@ -13,8 +14,6 @@ var popcorn_box: Control = null
 var popcorn_text: Label = null
 var pips: Array[ColorRect] = []
 var corn_icon: TextureRect = null
-var _had := -1                            # plants cut when last looked at
-var _got_at := -1000                      # and the tick at which it grew
 var dot: ColorRect = null
 var way: TextureRect = null
 var hint: TextureRect = null
@@ -26,6 +25,9 @@ var machine_bar: ColorRect = null
 var machine_text: Label = null
 var upgrade: Button = null                # under the money, which it spends
 var upgrade_key: Label = null
+var bar: Control = null                   # hotbar.gd: the tools
+var deal: Control = null                  # before a stand: a press takes what is on it, for this much
+var deal_text: Label = null
 var gain: Label = null                    # what the last sale brought
 
 func build() -> void:
@@ -97,6 +99,19 @@ func build() -> void:
 	way = _icon("arrow", 56, self)
 	way.pivot_offset = Vector2(28, 28)
 	hint = _icon("click", 84, self)
+	deal = HBoxContainer.new()
+	deal.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(deal)
+	_icon("coin", 56, deal)
+	deal_text = _text(34, deal)
+	bar = Hotbar.new()
+	add_child(bar)
+	bar.build(JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))["tools"])
+
+## What is written on the keys that are shown here.
+func name_keys(settings: RefCounted) -> void:
+	upgrade_key.text = settings.name_of(settings.keys["upgrade"])
+	bar.keys = range(bar.slots.size()).map(func(i: int) -> String: return settings.name_of(settings.keys["tool_%d" % (i + 1)]))
 
 func _row(corner: int, at: Vector2) -> HBoxContainer:
 	var row := HBoxContainer.new()
@@ -160,16 +175,21 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	for i in pips.size():
 		pips[i].color = Color("ffcf3f") if rules.corn * pips.size() >= (i + 1) * batch else Color(0, 0, 0, 0.45)
 	dot.position = size * 0.5 - dot.size * 0.5
-	dot.color = Color("ffe066") if rules.aimed() >= 0 else Color(1, 1, 1, 0.75)
-	var bump: float = maxf(0.0, 1.0 - (rules.tick - _got_at) / 12.0)      # a corn that came in jumps
-	if rules.harvested != _had:
-		if _had >= 0 and rules.harvested > _had:
-			_got_at = rules.tick
-		_had = rules.harvested
-	corn_icon.scale = Vector2.ONE * (1.0 + 0.35 * bump)
+	dot.color = Color("ffe066") if not rules.targets().is_empty() else Color(1, 1, 1, 0.75)
+	_show_deal(rules)
+	bar.visible = not paused
+	bar.show_tick(rules)
+	corn_icon.scale = Vector2.ONE * (1.0 + 0.35 * maxf(0.0, 1.0 - _since(rules, "harvested") / 12.0))      # a corn that came in jumps
 	hint.visible = rules.harvested == 0 and rules.struck_at < 0 and rules.tick > HINT_AFTER and not paused
 	hint.texture = _hand if fingers else _click
 	hint.position = size * 0.5 + Vector2(-42, 60 + 8.0 * sin(rules.tick * 0.1))
+
+## Ticks since the last news of a kind; many when there was none lately.
+static func _since(rules: RefCounted, kind: String) -> int:
+	for i in range(rules.news.size() - 1, -1, -1):
+		if String(rules.news[i]["kind"]) == kind:
+			return rules.tick - int(rules.news[i]["tick"])
+	return 100000
 
 ## After a sale the sum that is written runs up to the real one, and what came in stands beside it for a moment.
 func _show_money(rules: RefCounted) -> void:
@@ -190,6 +210,20 @@ func _show_money(rules: RefCounted) -> void:
 		gain.position = Vector2(size.x - 52.0 - cash.size.x * 1.2 - gain.size.x, 24.0 - 10.0 * minf(1.0, age / 30.0))
 		gain.modulate.a = 1.0 - smoothstep(60.0, 90.0, age)
 
+## Before a stand with something on it: a coin under the aim, bright when there is the money for it. What was refused shakes it.
+func _show_deal(rules: RefCounted) -> void:
+	var id: String = rules.offered()
+	deal.visible = id != "" and not rules.owns(id)
+	if not deal.visible:
+		return
+	var can: bool = rules.cents >= int(rules.tool(id)["cents"])
+	var since := _since(rules, "refused")
+	_say(deal_text, money(int(rules.tool(id)["cents"])))
+	deal_text.modulate = Color("ffe680") if can else Color.WHITE
+	deal.modulate = Color.WHITE if can else Color(0.62, 0.64, 0.63, 0.9)
+	deal.size = Vector2.ZERO
+	deal.position = size * 0.5 + Vector2(-deal.size.x * 0.5 + (9.0 * sin(since * 1.1) * (1.0 - since / 24.0) if since < 24 else 0.0), 26.0 - (5.0 * absf(sin(rules.tick * 0.09)) if can else 0.0))
+
 func _show_machine(rules: RefCounted) -> void:
 	var pops: bool = rules.popping_until != 0
 	machine_box.visible = pops or rules.tray > 0 or rules.hopper > 0
@@ -205,6 +239,7 @@ func for_fingers(yes: bool) -> void:
 	upgrade.size = Vector2.ONE * (92.0 if yes else 72.0)
 	upgrade.position = Vector2(size.x - upgrade.size.x - 14.0, 72.0)
 	upgrade_key.visible = not yes
+	bar.place(size, yes)
 
 func _say(l: Label, words: String) -> void:
 	if l.text != words:                                # a label that is told the same lays itself out again all the same

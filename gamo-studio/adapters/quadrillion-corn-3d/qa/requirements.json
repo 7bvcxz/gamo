@@ -136,6 +136,24 @@
    "source": "#238; tests/test_upgrades.gd page, fits"
   },
   {
+   "id": "REQ-SHOP",
+   "risk": "high",
+   "text": "Rake $100, vacuum $500, gun $1,500, rocket $5,000: paid exactly, once, for good, by a new press before the stand and by nothing else",
+   "source": "#239; tests/test_shop.gd buying"
+  },
+  {
+   "id": "REQ-TOOLS",
+   "risk": "high",
+   "text": "Only what is owned comes into the hand; changing loses nothing and makes no blow quicker; the slots are clear of every other button on every screen",
+   "source": "#239; tests/test_shop.gd holding, slots"
+  },
+  {
+   "id": "REQ-QA",
+   "risk": "high",
+   "text": "QA access is labelled, is not ownership, has a save of its own and is not in a release",
+   "source": "#239; tests/test_shop.gd qa; tests/e2e/qa.mjs"
+  },
+  {
    "id": "REQ-EXPORT",
    "risk": "high",
    "text": "A build stands alone: nothing of Studio, no test, no tool, no document in it",

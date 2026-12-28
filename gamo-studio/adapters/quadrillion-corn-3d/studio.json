@@ -87,6 +87,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/test_shop.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/test_upgrades.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -147,6 +152,36 @@
           }
         }
       ]
+    },
+    {
+      "id": "qa_tools",
+      "level": "fixture",
+      "side_effect": "fixture",
+      "summary": "QA access: every tool can be held, none is owned or paid by it",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          },
+          "on": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "session",
+          "on"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef",
+            "on": true
+          }
+        }
+      ],
+      "calls": "Rules.qa"
     }
   ],
   "seams": [
@@ -239,6 +274,30 @@
       "file": "src/rules.gd",
       "symbol": "level",
       "purpose": "how many of an upgrade are owned",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "offered",
+      "purpose": "the tool whose stand the player is before",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "tool",
+      "purpose": "the row of a tool in the data",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "stand",
+      "purpose": "where a tool stands in the house",
+      "query": true
+    },
+    {
+      "file": "src/main.gd",
+      "symbol": "may_qa",
+      "purpose": "whether this build may give QA access at all",
       "query": true
     },
     {
@@ -369,6 +428,26 @@
       "note": "the run into the player's file"
     },
     {
+      "where": "src/main.gd:_path",
+      "class": "io",
+      "note": "the player's save, or the QA run's"
+    },
+    {
+      "where": "src/main.gd:may_qa",
+      "class": "environment",
+      "note": "whether this build may give QA access: a release may not"
+    },
+    {
+      "where": "src/main.gd:_asks_for_qa",
+      "class": "environment",
+      "note": "whether the command or the address asks for QA access"
+    },
+    {
+      "where": "src/main.gd:set_qa",
+      "class": "rule",
+      "note": "into the QA run, or back to the player's own: each with its own save"
+    },
+    {
       "where": "src/main.gd:new_game",
       "class": "rule",
       "note": "reads the data, begins the rules with luck_seed or a seed of their own, and goes on from the save when there is one"
@@ -422,6 +501,11 @@
       "where": "src/main.gd:_unhandled_input",
       "class": "environment",
       "note": "the mouse and the keys: turning, the button, a jump and the pause"
+    },
+    {
+      "where": "src/main.gd:_tool_of",
+      "class": "environment",
+      "note": "the tool whose key this is"
     },
     {
       "where": "src/main.gd:_press",
@@ -505,6 +589,56 @@
       "note": "add up"
     },
     {
+      "where": "src/rules.gd:tool",
+      "class": "rule",
+      "note": "tool"
+    },
+    {
+      "where": "src/rules.gd:stand",
+      "class": "rule",
+      "note": "stand"
+    },
+    {
+      "where": "src/rules.gd:owns",
+      "class": "rule",
+      "note": "owns"
+    },
+    {
+      "where": "src/rules.gd:usable",
+      "class": "rule",
+      "note": "Whether it can be taken into the hand"
+    },
+    {
+      "where": "src/rules.gd:hold",
+      "class": "rule",
+      "note": "hold"
+    },
+    {
+      "where": "src/rules.gd:next_tool",
+      "class": "rule",
+      "note": "The next usable tool in the order of the slots, or the one before it"
+    },
+    {
+      "where": "src/rules.gd:in_house",
+      "class": "rule",
+      "note": "in house"
+    },
+    {
+      "where": "src/rules.gd:offered",
+      "class": "rule",
+      "note": "The tool whose stand the player is before and looks at, or \"\""
+    },
+    {
+      "where": "src/rules.gd:_shop",
+      "class": "rule",
+      "note": "A press before a stand takes what is on it, if there is the money"
+    },
+    {
+      "where": "src/rules.gd:tempts",
+      "class": "rule",
+      "note": "Whether there is a tool in the house that can be paid and has not been looked at since it could"
+    },
+    {
       "where": "src/rules.gd:place",
       "class": "rule",
       "note": "place"
@@ -565,9 +699,14 @@
       "note": "The first standing plant that the line of sight enters within reach, at a height where there is plant, or -1"
     },
     {
+      "where": "src/rules.gd:targets",
+      "class": "rule",
+      "note": "The plants that one use of the held tool strikes now, the one that is aimed at first"
+    },
+    {
       "where": "src/rules.gd:strike",
       "class": "rule",
-      "note": "One strike of the hand, if it is ready and something is in reach"
+      "note": "One use of the held tool, if it is ready and something is in reach"
     },
     {
       "where": "src/rules.gd:_blow",
@@ -815,6 +954,31 @@
       "note": "How many plants the picture stands for"
     },
     {
+      "where": "src/view/gear.gd:mesh",
+      "class": "presentation",
+      "note": "mesh"
+    },
+    {
+      "where": "src/view/gear.gd:_rake",
+      "class": "presentation",
+      "note": "rake"
+    },
+    {
+      "where": "src/view/gear.gd:_vacuum",
+      "class": "presentation",
+      "note": "vacuum"
+    },
+    {
+      "where": "src/view/gear.gd:_gun",
+      "class": "presentation",
+      "note": "gun"
+    },
+    {
+      "where": "src/view/gear.gd:_rocket",
+      "class": "presentation",
+      "note": "rocket"
+    },
+    {
       "where": "src/view/goods.gd:build",
       "class": "presentation",
       "note": "build"
@@ -840,9 +1004,39 @@
       "note": "As many cobs as wait, up to what the trough holds"
     },
     {
+      "where": "src/view/hotbar.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/hotbar.gd:place",
+      "class": "presentation",
+      "note": "Between the thumbs on a wide glass, over them on an upright one"
+    },
+    {
+      "where": "src/view/hotbar.gd:show_tick",
+      "class": "presentation",
+      "note": "show tick"
+    },
+    {
+      "where": "src/view/hotbar.gd:_since",
+      "class": "presentation",
+      "note": "The age of the last news of a kind about a tool, in ticks"
+    },
+    {
+      "where": "src/view/hotbar.gd:_draw",
+      "class": "presentation",
+      "note": "draw"
+    },
+    {
       "where": "src/view/hud.gd:build",
       "class": "presentation",
       "note": "build"
+    },
+    {
+      "where": "src/view/hud.gd:name_keys",
+      "class": "presentation",
+      "note": "What is written on the keys that are shown here"
     },
     {
       "where": "src/view/hud.gd:_row",
@@ -875,9 +1069,19 @@
       "note": "show tick"
     },
     {
+      "where": "src/view/hud.gd:_since",
+      "class": "presentation",
+      "note": "Ticks since the last news of a kind; many when there was none lately"
+    },
+    {
       "where": "src/view/hud.gd:_show_money",
       "class": "presentation",
       "note": "After a sale the sum that is written runs up to the real one, and what came in stands beside it for a moment"
+    },
+    {
+      "where": "src/view/hud.gd:_show_deal",
+      "class": "presentation",
+      "note": "Before a stand with something on it"
     },
     {
       "where": "src/view/hud.gd:_show_machine",
@@ -948,6 +1152,11 @@
       "where": "src/view/pause.gd:show_now",
       "class": "presentation",
       "note": "show now"
+    },
+    {
+      "where": "src/view/pause.gd:show_qa",
+      "class": "presentation",
+      "note": "show qa"
     },
     {
       "where": "src/view/pause.gd:for_fingers",
@@ -1293,6 +1502,16 @@
       "where": "src/view/world_view.gd:_stall",
       "class": "presentation",
       "note": "stall"
+    },
+    {
+      "where": "src/view/world_view.gd:_shop",
+      "class": "presentation",
+      "note": "A stand for each tool, before the back wall of the house"
+    },
+    {
+      "where": "src/view/world_view.gd:_show_shop",
+      "class": "presentation",
+      "note": "What can be paid is bright, what is looked at turns to the player and grows, what is owned is gone from its stand"
     },
     {
       "where": "src/view/world_view.gd:_make_hand",

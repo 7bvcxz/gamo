@@ -10,6 +10,7 @@ const LOOKS := ["look_up", "look_left", "look_down", "look_right"]
 ## The keys of a new player, by the place of the key and not by its letter: WASD is where it is on every keyboard.
 const KEYS := {
 	"move_forward": KEY_W, "move_left": KEY_A, "move_back": KEY_S, "move_right": KEY_D, "jump": KEY_SPACE, "harvest": KEY_F, "upgrade": KEY_TAB,
+	"tool_1": KEY_1, "tool_2": KEY_2, "tool_3": KEY_3, "tool_4": KEY_4, "tool_5": KEY_5,
 	"look_up": KEY_I, "look_left": KEY_J, "look_down": KEY_K, "look_right": KEY_L,
 }
 const ARROWS := [KEY_UP, KEY_LEFT, KEY_DOWN, KEY_RIGHT]
@@ -61,9 +62,9 @@ func apply() -> void:
 		_add(MOVES[i], ARROWS[i] if swapped else keys[MOVES[i]])
 		_add(LOOKS[i], keys[LOOKS[i]])
 		_add(LOOKS[i], keys[MOVES[i]] if swapped else ARROWS[i])
-	_add("jump", keys["jump"])
-	_add("harvest", keys["harvest"])
-	_add("upgrade", keys["upgrade"])
+	for action in keys:
+		if not action in MOVES and not action in LOOKS:
+			_add(action, keys[action])
 
 static func _add(action: String, key: Key) -> void:
 	var e := InputEventKey.new()

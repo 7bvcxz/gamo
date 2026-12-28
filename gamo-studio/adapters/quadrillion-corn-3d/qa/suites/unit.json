@@ -129,6 +129,30 @@
       }
     },
     {
+      "id": "shop",
+      "type": "godot-script",
+      "title": "The tools: exact prices, ownership, slots, saves, QA access apart from the player's game (tests/test_shop.gd)",
+      "requirements": [
+        "REQ-SHOP",
+        "REQ-TOOLS",
+        "REQ-QA"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_shop.gd"
+      }
+    },
+    {
       "id": "field",
       "type": "godot-script",
       "title": "The fields: exact sizes, one closed sea, borders, first and last plant, a way through, the picture (tests/test_field.gd)",

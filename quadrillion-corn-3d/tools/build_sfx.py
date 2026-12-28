@@ -70,5 +70,6 @@ def main():
     save("sale", mix(0.85, *[(t, [0.7 * v for v in bell(f, 0.42)]) for t, f in coins], (0.0, mul(tone(196, 196, n_of(0.12)), fall(n_of(0.12), 0.002, 0.03), 0.5))))
     notes = [(0.0, 523), (0.07, 659), (0.14, 784), (0.21, 1047)]
     save("buy", mix(0.80, *[(t, [0.8 * v for v in bell(f, 0.45)]) for t, f in notes]))         # an upgrade: a small run upwards
+    save("no", mix(0.26, *[(t, mul(tone(f, f * 0.8, n_of(0.11)), fall(n_of(0.11), 0.003, 0.03))) for t, f in [(0.0, 210), (0.11, 165)]]))      # not enough money: two low knocks
     save("tap", mix(0.05, (0, mul(tone(880, 700, n_of(0.045)), fall(n_of(0.045), 0.001, 0.010)))))
 if __name__ == "__main__": main()

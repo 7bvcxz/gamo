@@ -5,6 +5,7 @@ extends Node3D
 const Shapes := preload("res://src/view/shapes.gd")
 const CornView := preload("res://src/view/corn_view.gd")
 const Goods := preload("res://src/view/goods.gd")
+const Gear := preload("res://src/view/gear.gd")
 const MOST_FALLING := 64                  # plants and cobs in the air at once, never more
 const FALL_TICKS := 34
 const MOST_BITS := 160                    # leaf and kernel in the air at once
@@ -17,6 +18,10 @@ var camera: Camera3D = null
 var corn: Node3D = null                   # corn_view.gd
 var _rules: RefCounted = null
 var _hand: Node3D = null
+var _open_hand: Node3D = null             # the hand with nothing in it
+var _fist: Node3D = null                  # and closed round a grip
+var _gear: Dictionary = {}                # tool -> its shape in the hand
+var _stands: Dictionary = {}              # tool -> what is seen of it in the house: {tool, price, ring, done}
 var _cobs: MultiMesh = null
 var _stems: MultiMesh = null
 var _bits: MultiMesh = null
@@ -46,6 +51,7 @@ func build(rules: RefCounted) -> void:
 	_house(paint)
 	_machine(paint)
 	_stall(paint)
+	_shop(paint)
 	corn = CornView.new()
 	add_child(corn)
 	corn.grow(rules.field)
@@ -185,6 +191,7 @@ func _house(paint: Material) -> void:
 		var a := Vector2(w["x0"], w["z0"])
 		var b := Vector2(w["x1"], w["z1"])
 		var along_x := b.x - a.x > b.y - a.y
+		s.box(Vector3((a.x + b.x) / 2.0, 1.75, (a.y + b.y) / 2.0), Vector3((b.x - a.x) * (1.0 if along_x else 0.5), 3.5, (b.y - a.y) * (0.5 if along_x else 1.0)), beam)      # behind the joints of the planks
 		for i in 6:                                   # planks
 			s.box(Vector3((a.x + b.x) / 2.0, 0.3 + i * 0.6, (a.y + b.y) / 2.0), Vector3(b.x - a.x + (0.0 if along_x else 0.04 * (i % 2)), 0.57, b.y - a.y + (0.04 * (i % 2) if along_x else 0.0)), wood.darkened(0.05 * (i % 3)))
 	s.box(Vector3(0.0, 0.03, 6.7), Vector3(11.6, 0.06, 8.4), Color("b98a58"))
@@ -196,7 +203,8 @@ func _house(paint: Material) -> void:
 		s.quad(Vector3(side * 7.0, 3.35, 1.4), Vector3(side * 7.0, 3.35, 11.8), Vector3(0.0, ridge, 11.8), Vector3(0.0, ridge, 1.4), Color("b5533c"), Vector3(side * 0.42, 0.9, 0.0).normalized())
 		s.quad(Vector3(side * 7.0, 3.35, 1.4), Vector3(0.0, ridge, 1.4), Vector3(0.0, ridge, 11.8), Vector3(side * 7.0, 3.35, 11.8), Color("6d4326"), Vector3(-side * 0.42, -0.9, 0.0).normalized())
 	s.tri(Vector3(-6.2, 3.6, 2.45), Vector3(0.0, 6.2, 2.45), Vector3(6.2, 3.6, 2.45), wood.lightened(0.08), Vector3(0, 0, -1))
-	s.tri(Vector3(-6.2, 3.6, 10.9), Vector3(6.2, 3.6, 10.9), Vector3(0.0, 6.2, 10.9), wood, Vector3(0, 0, 1))
+	for side: float in [-1.0, 1.0]:                   # the back gable is seen from within too
+		s.tri(Vector3(-6.2, 3.5, 10.85), Vector3(6.2, 3.5, 10.85), Vector3(0.0, 6.35, 10.85), wood, Vector3(0, 0, side))
 	var m := s.mesh(paint)
 	_piece(m)
 
@@ -269,6 +277,64 @@ func _stall(paint: Material) -> void:
 		s.bar(Vector3(-0.8 + i * 0.22, 1.09, -0.45), Vector3(-0.8 + i * 0.22, 1.13 + 0.05 * i, -0.45), 0.1, 0.1, 10, Color("ffcf3f"))
 	_piece(s.mesh(paint)).position = at
 
+## A stand for each tool, before the back wall of the house: seen from the middle of the hub through the open front.
+func _shop(paint: Material) -> void:
+	_stands = {}
+	var lamp := OmniLight3D.new()                     # the one lamp of the world: under the roof, on what is for sale
+	lamp.position = Vector3(0, 3.3, 6.2)
+	lamp.omni_range = 10.0
+	lamp.omni_attenuation = 0.7
+	lamp.light_color = Color("ffe2b0")
+	lamp.light_energy = 1.7
+	add_child(lamp)
+	for t: Dictionary in _rules.data["tools"]:
+		if not t.has("stand"):
+			continue
+		var at := Vector3(_rules.stand(t).x, 0.06, _rules.stand(t).y)
+		var s := Shapes.new()
+		s.box(Vector3(0, 0.28, 0), Vector3(0.86, 0.56, 0.86), Color("7c4f2a"))
+		s.box(Vector3(0, 0.60, 0), Vector3(0.96, 0.08, 0.96), Color("e8c287"))
+		_piece(s.mesh(paint)).position = at
+		var ring := Shapes.new()
+		for i in 32:
+			var a := Vector3(cos(TAU * i / 32.0), 0, sin(TAU * i / 32.0))
+			var b := Vector3(cos(TAU * (i + 1) / 32.0), 0, sin(TAU * (i + 1) / 32.0))
+			ring.quad(a * 0.74, b * 0.74, b * 0.84, a * 0.84, Color("ffd23f"), Vector3.UP)
+		var done := Shapes.new()                      # a tick: it is yours
+		done.box(Vector3(-0.13, 0.0, 0), Vector3(0.10, 0.28, 0.06), Color("8ed66b"), Basis(Vector3.BACK, 0.75))
+		done.box(Vector3(0.10, 0.08, 0), Vector3(0.10, 0.50, 0.06), Color("8ed66b"), Basis(Vector3.BACK, -0.65))
+		var price := Label3D.new()
+		price.text = preload("res://src/view/hud.gd").money(int(t["cents"]))
+		price.font_size = 96
+		price.outline_size = 26
+		price.pixel_size = 0.0042
+		price.outline_modulate = Color(0.12, 0.09, 0.05)
+		price.rotation.y = PI
+		price.position = at + Vector3(0, 0.30, -0.45)
+		add_child(price)
+		var parts := {"tool": _piece(Gear.mesh(t["id"], paint)), "price": price, "ring": _piece(ring.mesh(Shapes.bright())), "done": _piece(done.mesh(Shapes.bright()))}
+		parts["tool"].position = at + Vector3(0, 1.30, 0)
+		parts["ring"].position = at + Vector3(0, 0.02, 0)
+		parts["done"].position = at + Vector3(0, 0.98, 0)
+		parts["done"].rotation.y = PI
+		_stands[t["id"]] = parts
+
+## What can be paid is bright, what is looked at turns to the player and grows, what is owned is gone from its stand.
+func _show_shop() -> void:
+	var near: bool = _rules.place().y > -4.0
+	var before: String = _rules.offered()
+	for id: String in _stands:
+		var p: Dictionary = _stands[id]
+		var mine: bool = _rules.owns(id)
+		var can: bool = not mine and _rules.cents >= int(_rules.tool(id)["cents"])
+		(p["tool"] as Node3D).visible = not mine
+		(p["done"] as Node3D).visible = mine
+		(p["price"] as Label3D).visible = not mine and near and before != id      # from close by it is under the aim (hud.gd)
+		(p["price"] as Label3D).modulate = Color("ffd23f") if can else Color(0.80, 0.80, 0.76)
+		(p["ring"] as Node3D).visible = not mine and before == id
+		var big := 1.0 + (0.18 if before == id else 0.0) + (0.04 * sin(_rules.tick * 0.09) if can else 0.0)
+		(p["tool"] as Node3D).transform.basis = (Basis(Vector3.UP, _rules.tick / 60.0 * (1.1 if can else 0.35) + 0.9) * Basis(Vector3.RIGHT, float(Gear.ON_STAND[id][1]))).scaled(Vector3.ONE * big * float(Gear.ON_STAND[id][0]))
+
 # ---- what moves --------------------------------------------------------------------------------------------------------------
 
 func _make_hand(paint: Material) -> void:
@@ -284,7 +350,21 @@ func _make_hand(paint: Material) -> void:
 		var x := -0.055 + i * 0.037
 		s.bar(Vector3(x, 0.012, -0.14), Vector3(x * 1.1, 0.002, -0.215 - 0.012 * (1.5 - absf(i - 1.5))), 0.019, 0.015, 6, skin)
 	s.bar(Vector3(-0.065, 0.0, -0.04), Vector3(-0.12, 0.02, -0.12), 0.022, 0.017, 6, skin)
-	_piece(s.mesh(paint), _hand)
+	_open_hand = _piece(s.mesh(paint), _hand)
+	var f := Shapes.new()
+	f.bar(Vector3(0.05, -0.14, 0.62), Vector3(0.0, -0.03, 0.10), 0.095, 0.07, 8, Color("3e74b8"))
+	f.bar(Vector3(0.0, -0.03, 0.12), Vector3(0.0, -0.02, 0.03), 0.058, 0.06, 8, skin)
+	f.lump(Vector3(0.0, -0.02, -0.02), Vector3(0.07, 0.065, 0.075), 8, 6, skin)
+	for i in 4:                                       # the fingers round the grip
+		f.lump(Vector3(-0.045, 0.015 - i * 0.026, -0.075 + i * 0.004), Vector3(0.042, 0.017, 0.026), 6, 4, skin.darkened(0.06))
+	_fist = _piece(f.mesh(paint), _hand)
+	_gear = {}
+	for t: Dictionary in _rules.data["tools"]:
+		var m := Gear.mesh(t["id"], paint)
+		if m != null:
+			_gear[t["id"]] = _piece(m, _hand)
+			_gear[t["id"]].scale = Vector3.ONE * float(Gear.IN_HAND[t["id"]][0])
+			_gear[t["id"]].position = Gear.IN_HAND[t["id"]][1]
 
 func _make_falling(paint: Material) -> void:
 	var cob := Shapes.new()
@@ -334,7 +414,7 @@ func wanted() -> String:
 		return "stall"
 	if _rules.tray > 0 or _rules.corn >= _rules.value("machine.corn"):
 		return "machine"
-	return ""
+	return "house" if _rules.tempts() else ""
 
 ## The picture of the tick that has just been.
 func show_tick() -> void:
@@ -448,10 +528,11 @@ func _show_hub() -> void:
 		var on: bool = pops and (1.0 - left) * 3.0 >= i or _rules.tray > 0
 		(_lamps[i].material_override as StandardMaterial3D).albedo_color = Color("ffe066") if on else Color("6b4a3a")
 	_goods.show_tick()
+	_show_shop()
 	var to := wanted()
 	_arrow.visible = to != ""
 	if to != "":
-		_arrow.position = _spot(to) + Vector3(0, 3.5 + 0.18 * sin(_rules.tick / 60.0 * 5.0), 0)
+		_arrow.position = _spot(to) + Vector3(0, (4.1 if to == "house" else 3.5) + 0.18 * sin(_rules.tick / 60.0 * 5.0), 0)
 		_arrow.rotation.y = _rules.tick / 60.0 * 1.5
 	for id in _rings:
 		_rings[id].visible = id == to
@@ -459,6 +540,10 @@ func _show_hub() -> void:
 ## The hand goes back a moment before the next blow, is at the plant in the tick of the blow, and comes home. It goes to where that plant is, also
 ## when it stands beside the middle of the picture.
 func _show_hand() -> void:
+	_open_hand.visible = _rules.held == "hand"
+	_fist.visible = not _open_hand.visible
+	for id: String in _gear:
+		_gear[id].visible = _rules.held == id
 	var since: int = _rules.tick - _rules.struck_at
 	var till: int = _rules.ready_at - _rules.tick
 	var out := 1.0 - smoothstep(0.0, 16.0, since) if since >= 0 and since < 16 else 0.0
@@ -474,7 +559,12 @@ func _show_hand() -> void:
 		var seen: Vector3 = Basis.from_euler(Vector3(_rules.pitch, _rules.yaw, 0.0)).inverse() * (Vector3(at.x, clampf(_rules.eye().y + tan(_rules.pitch) * at.distance_to(_rules.place()), 0.8, 1.7), at.y) - _rules.eye())
 		if seen.z < -0.1:
 			to = (seen.normalized() * 0.80).clamp(Vector3(-0.42, -0.34, -0.80), Vector3(0.42, 0.24, -0.55)) + Vector3(0.03, -0.05, 0.0)
-	_hand.position = (rest.lerp(to, out) + back * Vector3(0.05, 0.03, 0.13)) * NEAR
+	var drawn := 1.0                                  # a tool that was just taken comes up from below
+	for i in range(_rules.news.size() - 1, maxi(-1, _rules.news.size() - 12), -1):
+		if String(_rules.news[i]["kind"]) == "held":
+			drawn = smoothstep(0.0, float(_rules.data["house"]["draw_ticks"]) + 4.0, _rules.tick - int(_rules.news[i]["tick"]))
+			break
+	_hand.position = (rest.lerp(to, out) + back * Vector3(0.05, 0.03, 0.13) + Vector3(0.04, -0.42, 0.05) * (1.0 - drawn)) * NEAR
 	_hand.rotation = Vector3(0.10 + 0.25 * out + 0.30 * back, 0.18 + 0.45 * out - 0.25 * back, -0.15 - 0.9 * out + 0.15 * back)
 	var fell: bool = hit >= 0 and _rules.field.hp[hit] == 0
 	_kick = KICK * (2.0 if fell else 1.0) * sin(PI * minf(1.0, since / 9.0)) if since >= 0 and since < 9 else 0.0

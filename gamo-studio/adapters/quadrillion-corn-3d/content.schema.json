@@ -17,7 +17,9 @@
     "stall",
     "walls",
     "world",
-    "upgrades"
+    "upgrades",
+    "tools",
+    "house"
    ],
    "properties": {
     "format": {
@@ -621,6 +623,135 @@
          }
         }
        }
+      }
+     }
+    },
+    "tools": {
+     "type": "array",
+     "minItems": 1,
+     "maxItems": 20,
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "id",
+       "icon",
+       "cents",
+       "act"
+      ],
+      "properties": {
+       "id": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$",
+        "x-role": "id"
+       },
+       "icon": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9_]*$"
+       },
+       "cents": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000000000000000,
+        "x-role": "balance",
+        "x-unit": "hundredths of a dollar"
+       },
+       "act": {
+        "enum": [
+         "",
+         "blow"
+        ]
+       },
+       "stand": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+         "type": "number",
+         "minimum": -50,
+         "maximum": 50
+        }
+       }
+      }
+     }
+    },
+    "house": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "x0",
+      "z0",
+      "x1",
+      "z1",
+      "x",
+      "z",
+      "stand_half",
+      "reach_m",
+      "draw_ticks"
+     ],
+     "properties": {
+      "x0": {
+       "type": "number",
+       "minimum": -50,
+       "maximum": 50,
+       "x-role": "area",
+       "x-unit": "m"
+      },
+      "z0": {
+       "type": "number",
+       "minimum": -50,
+       "maximum": 50,
+       "x-role": "area",
+       "x-unit": "m"
+      },
+      "x1": {
+       "type": "number",
+       "minimum": -50,
+       "maximum": 50,
+       "x-role": "area",
+       "x-unit": "m"
+      },
+      "z1": {
+       "type": "number",
+       "minimum": -50,
+       "maximum": 50,
+       "x-role": "area",
+       "x-unit": "m"
+      },
+      "x": {
+       "type": "number",
+       "minimum": -50,
+       "maximum": 50,
+       "x-role": "area",
+       "x-unit": "m"
+      },
+      "z": {
+       "type": "number",
+       "minimum": -50,
+       "maximum": 50,
+       "x-role": "area",
+       "x-unit": "m"
+      },
+      "stand_half": {
+       "type": "number",
+       "minimum": 0.1,
+       "maximum": 2,
+       "x-role": "area",
+       "x-unit": "m"
+      },
+      "reach_m": {
+       "type": "number",
+       "minimum": 0.5,
+       "maximum": 6,
+       "x-role": "balance",
+       "x-unit": "m"
+      },
+      "draw_ticks": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 120,
+       "x-role": "balance",
+       "x-unit": "ticks"
       }
      }
     }

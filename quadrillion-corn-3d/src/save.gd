@@ -8,6 +8,7 @@ extends RefCounted
 ## then the file is what there is.
 
 const PATH := "user://quadrillion-corn-3d_save.json"
+const QA_PATH := "user://quadrillion-corn-3d_qa.json"      # what is done with QA access is not the player's and never comes near their save
 const SCHEMA := 2                          # 2: the fields of Step 02; a plant of the test plot is not a plant of theirs
 
 static func write(rules: Dictionary, path := PATH) -> bool:

@@ -25,6 +25,7 @@ const LEFT := {
 	"main.gd:sheet": "the pause screen: shown from main.paused (show_now)",
 	"main.gd:tree": "the upgrades' page: shown from main.page (show_now)",
 	"main.gd:_buys": "a press on the tree that no tick has seen yet",
+	"main.gd:_picks": "a tool picked that no tick has seen yet",
 	"main.gd:sound": "what is heard: Studio listens to nothing",
 }
 
@@ -121,6 +122,7 @@ func project(select: String) -> Dictionary:
 	var all := {"tick": clock(), "paused": game.paused, "corn": r.corn, "popcorn": r.popcorn, "cents": str(r.cents), "harvested": r.harvested, "sold": r.sold,
 		"machine": {"left": maxi(0, r.popping_until - r.tick), "tray": r.tray, "waiting": r.hopper, "made": r.made},
 		"player": {"x": r.pos.x, "y": r.pos.y, "z": r.pos.z, "yaw": r.yaw, "pitch": r.pitch, "aimed": r.aimed(), "cluster": r.here(), "where": r.where()},
+		"tools": {"held": r.held, "owned": r.tools.keys(), "offered": r.offered(), "qa": r.qa},
 		"upgrades": {"page": game.page, "owned": r.owned.duplicate(), "shown": _shown()},
 		"clusters": _clusters(), "rest": {"rules": carry.rest(r, ["news", "data", "field"]), "field": carry.rest(r.field), "luck": str(r.luck.state)}}
 	return all if select == "" or select == "all" else carry.pick(all, select)
@@ -145,11 +147,15 @@ func state_hash() -> String:
 
 ## The two buildings, the plant in reach and, while the tree is open, its nodes: where they are on the screen.
 func entities(kind: String, offset: int, limit: int) -> Dictionary:
-	if not kind in ["", "building", "plant", "upgrade"]:        # no kind asks for every kind
+	if not kind in ["", "building", "plant", "upgrade", "stand"]:        # no kind asks for every kind
 		return {"error": "no kind %s" % kind}
 	var ids: Array = []
 	if kind in ["", "building"]:
 		ids.append_array(["building:machine", "building:stall"])
+	if kind in ["", "stand"]:
+		for t in game.rules.data["tools"]:
+			if t.has("stand"):
+				ids.append("stand:" + String(t["id"]))
 	if kind in ["", "upgrade"] and game.page == "upgrades":
 		ids.append_array(_shown().keys().map(func(n: String) -> String: return "upgrade:" + n))
 	if kind in ["", "plant"] and game.rules.aimed() >= 0:
@@ -167,6 +173,8 @@ func entity(id: String) -> Dictionary:
 	var at := Vector3.ZERO
 	if id.begins_with("building:") and name in ["machine", "stall"]:
 		at = Vector3(game.rules.data[name]["x"], 1.2, game.rules.data[name]["z"])
+	elif id.begins_with("stand:") and game.rules.tool(name).has("stand"):
+		at = Vector3(game.rules.stand(game.rules.tool(name)).x, 1.2, game.rules.stand(game.rules.tool(name)).y)
 	elif id.begins_with("plant:") and name.is_valid_int() and game.rules.field.standing(name.to_int()):
 		var c: Vector2 = game.rules.field.centre(name.to_int())
 		at = Vector3(c.x, 1.2, c.y)
@@ -209,6 +217,9 @@ func command(name: String, args: Dictionary) -> Dictionary:
 		"pause":
 			game.set_paused(bool(args.get("on", true)))
 			return {"done": true, "paused": game.paused}
+		"qa_tools":
+			game.rules.qa = bool(args.get("on", true)) and game.may_qa()      # the session's own throw-away home: no save of a player is near
+			return {"done": true, "qa": game.rules.qa}
 		"new_game":
 			game.new_game(true)          # with the luck _same_luck named
 			_said = 0
