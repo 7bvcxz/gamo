@@ -180,6 +180,19 @@ func _leave(finger: int) -> void:
 	_from.erase(finger)
 	_slipped.erase(finger)
 
+## The pictures where the fingers are, whatever they were before.
+func show_now() -> void:
+	visible = visible or not _job.is_empty()
+	_hand.modulate = Color(1.0, 0.9, 0.55) if harvest else Color.WHITE
+	_jump.modulate = Color(1.0, 0.9, 0.55) if "jump" in _job.values() else Color.WHITE
+	_place()
+	var thumb: Variant = _job.find_key("stick")
+	if thumb != null:
+		_middle(_base, _from[thumb])
+		_middle(_knob, (_from[thumb] as Vector2) + Vector2(move.x, -move.y) * REACH)
+		_base.modulate.a = 0.9
+		_knob.modulate.a = 1.0
+
 ## Every finger is forgotten: the game was paused, or put away in the middle of a touch, and nobody will tell when they leave.
 func let_go() -> void:
 	for f in _job.keys():

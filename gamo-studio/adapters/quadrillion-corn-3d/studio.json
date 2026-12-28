@@ -1561,6 +1561,11 @@
       "note": "leave"
     },
     {
+      "where": "src/view/touch.gd:show_now",
+      "class": "environment",
+      "note": "The pictures where the fingers are, whatever they were before"
+    },
+    {
       "where": "src/view/touch.gd:let_go",
       "class": "environment",
       "note": "Every finger is forgotten"

@@ -21,7 +21,14 @@ const LEFT := {
 	"main.gd:_on_leave": "the browser's",
 	"main.gd:_caught": "the window's pointer: Studio has none",
 	"main.gd:settings": "the player's own keys and speed of the head: not part of a run, in a file of their own",
-	"main.gd:touch": "the fingers on the glass: they are where they are, whatever is loaded",
+	"touch.gd:buttons": "the controls that lie over the world: made with the scene",
+	"touch.gd:_base": "a picture: put where the fingers say (touch.show_now)",
+	"touch.gd:_knob": "a picture: put where the fingers say (touch.show_now)",
+	"touch.gd:_hand": "a picture: put where the fingers say (touch.show_now)",
+	"touch.gd:_jump": "a picture: put where the fingers say (touch.show_now)",
+	"touch.gd:_stop": "a picture, always in its place",
+	"touch.gd:_wide": "a picture, always in its place",
+	"touch.gd:widens": "whether this browser may give the whole glass",
 	"main.gd:sheet": "the pause screen: shown from main.paused (show_now)",
 	"main.gd:tree": "the upgrades' page: shown from main.page (show_now)",
 	"main.gd:_buys": "a press on the tree that no tick has seen yet",
@@ -118,7 +125,7 @@ func project(select: String) -> Dictionary:
 	if select == "presentation" or select.begins_with("presentation."):
 		return carry.pick({"presentation": {"canvas_open": canvas_open, "plants_drawn": game.view.corn.drawn(), "wanted": game.view.wanted()}}, select)
 	if select == "game" or select.begins_with("game."):
-		return carry.pick({"game": {"fingerprint": carry.fingerprint([game], _opts()), "version": str(ProjectSettings.get_setting("application/config/version", ""))}}, select)
+		return carry.pick({"game": {"fingerprint": carry.fingerprint(_run(), _opts()), "version": str(ProjectSettings.get_setting("application/config/version", ""))}}, select)
 	var all := {"tick": clock(), "paused": game.paused, "corn": r.corn, "popcorn": r.popcorn, "cents": str(r.cents), "harvested": r.harvested, "sold": r.sold,
 		"machine": {"left": maxi(0, r.popping_until - r.tick), "tray": r.tray, "waiting": r.hopper, "made": r.made},
 		"player": {"x": r.pos.x, "y": r.pos.y, "z": r.pos.z, "yaw": r.yaw, "pitch": r.pitch, "aimed": r.aimed(), "cluster": r.here(), "where": r.where()},
@@ -186,11 +193,16 @@ func entity(id: String) -> Dictionary:
 
 # ---- checkpoints: the rules and the corn whole, to the bit (carry.gd) ---------------------------------------------------------------
 
+## The run, and what each finger on the glass has as its job: Studio puts a finger down again where it landed and the game is not told (runner.gd
+## _hold_again), so a thumb that holds the stick at a checkpoint walks on only if the checkpoint knows it. A player's own save knows no fingers.
+func _run() -> Array:
+	return [game, game.touch]
+
 func _opts() -> Dictionary:
 	return {"only": true, "leave": LEFT}
 
 func snapshot(_o := {}) -> Dictionary:
-	var out: Dictionary = carry.pack([game], _opts())
+	var out: Dictionary = carry.pack(_run(), _opts())
 	if not out.has("error"):
 		out["tick"] = clock()
 	return out
@@ -201,10 +213,11 @@ func restore(data: Dictionary, opts := {}) -> Dictionary:
 	if not bool(opts.get("rebuilt", false)):
 		_reload_pending = true
 		return {"reload": String(game.scene_file_path)}
-	var why: String = carry.unpack([game], data, _opts())
+	var why: String = carry.unpack(_run(), data, _opts())
 	if why != "":
 		return {"error": why}
 	game.show_now()
+	game.touch.show_now()
 	_said = int(game.rules.news_count)
 	if clock() != int(data["tick"]):
 		return {"error": "restored at tick %d, not the checkpoint's %d" % [clock(), int(data["tick"])]}
