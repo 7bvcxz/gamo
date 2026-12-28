@@ -166,6 +166,24 @@
    "source": "#240; tests/test_tools.gd strikes"
   },
   {
+   "id": "REQ-SEVEN",
+   "risk": "high",
+   "text": "One raw corn loads seven popcorn: paid once, when it goes in, whatever is interrupted or changed; none without corn; finished popcorn is never used",
+   "source": "#241; tests/test_range.gd seven, mash"
+  },
+  {
+   "id": "REQ-HARMLESS",
+   "risk": "medium",
+   "text": "Popcorn ends at the first wall, dummy, plant or ground and harms nothing; none stays in the air",
+   "source": "#241; tests/test_range.gd air"
+  },
+  {
+   "id": "REQ-ROCKET",
+   "risk": "high",
+   "text": "One rocket, one blast: a hundred to each standing plant of 7 by 7 cells, never more than 49, and nothing else in the world, whatever is in the hand when it lands",
+   "source": "#241; tests/test_range.gd blast, many, edges"
+  },
+  {
    "id": "REQ-EXPORT",
    "risk": "high",
    "text": "A build stands alone: nothing of Studio, no test, no tool, no document in it",

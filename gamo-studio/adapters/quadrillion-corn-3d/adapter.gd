@@ -122,7 +122,7 @@ func project(select: String) -> Dictionary:
 	var all := {"tick": clock(), "paused": game.paused, "corn": r.corn, "popcorn": r.popcorn, "cents": str(r.cents), "harvested": r.harvested, "sold": r.sold,
 		"machine": {"left": maxi(0, r.popping_until - r.tick), "tray": r.tray, "waiting": r.hopper, "made": r.made},
 		"player": {"x": r.pos.x, "y": r.pos.y, "z": r.pos.z, "yaw": r.yaw, "pitch": r.pitch, "aimed": r.aimed(), "cluster": r.here(), "where": r.where()},
-		"tools": {"held": r.held, "owned": r.tools.keys(), "offered": r.offered(), "qa": r.qa},
+		"tools": {"held": r.held, "owned": r.tools.keys(), "offered": r.offered(), "qa": r.qa, "ammo": r.ammo, "in_the_air": r.shots.size() + (0 if r.flying.is_empty() else 1)},
 		"upgrades": {"page": game.page, "owned": r.owned.duplicate(), "shown": _shown()},
 		"clusters": _clusters(), "rest": {"rules": carry.rest(r, ["news", "data", "field"]), "field": carry.rest(r.field), "luck": str(r.luck.state)}}
 	return all if select == "" or select == "all" else carry.pick(all, select)

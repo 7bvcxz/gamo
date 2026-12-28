@@ -54,7 +54,7 @@ func shapes() -> void:
 				for j in range(-(int(ROWS[tool][k]) / 2), int(ROWS[tool][k]) / 2 + 1):
 					var c: Vector2i = ahead * k + Vector2i(ahead.y, ahead.x) * j
 					want.append(id + c.y * g + c.x)
-			var got: Array = r.footprint(id, r.data[tool]["rows"])
+			var got: Array = r.footprint(id, r.data[tool]["rows"], r.ahead())
 			ok(got[0] == id and got.size() == want.size() and as_set(got) == as_set(want), "%s, looking to %s: exactly the %d cells of its rows" % [tool, ahead, want.size()])
 	part("shapes")
 
@@ -72,7 +72,7 @@ func askew() -> void:
 		var sizes := {}
 		for turn in 360:
 			r.yaw = deg_to_rad(turn + 0.37)
-			var got: Array = r.footprint(id, r.data[tool]["rows"])
+			var got: Array = r.footprint(id, r.data[tool]["rows"], r.ahead())
 			sizes[got.size()] = int(sizes.get(got.size(), 0)) + 1
 			var mine := as_set(got)
 			if got.size() > most or mine.size() != got.size() or got[0] != id:
@@ -146,7 +146,7 @@ func strikes() -> void:
 			var hit := 0
 			var fell := 0
 			var of := {}
-			for id: int in r.footprint(first, r.data[tool]["rows"]):
+			for id: int in r.footprint(first, r.data[tool]["rows"], r.ahead()):
 				if before[id] > 0:
 					hit += 1
 					of[f.cluster_of[id]] = true
@@ -156,7 +156,7 @@ func strikes() -> void:
 						cut[f.cluster_of[id] - 1] += 1
 			most = maxi(most, hit)
 			borders += 1 if of.size() > 1 else 0
-			partial += 1 if hit < r.footprint(first, r.data[tool]["rows"]).size() else 0
+			partial += 1 if hit < r.footprint(first, r.data[tool]["rows"], r.ahead()).size() else 0
 			if not struck or f.hp != before or f.cut != cut or r.corn != corn + fell or r.news[-1]["of"] != hit:
 				wrong = "%d: %d hit, %d fell, %d corn" % [n, hit, fell, r.corn - corn]
 		ok(wrong == "", "%s: %d seeded strikes, each compared over the whole field %s" % [tool, used, wrong])

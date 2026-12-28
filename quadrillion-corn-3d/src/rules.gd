@@ -15,7 +15,8 @@ const NOTHING := {"move": Vector2.ZERO, "look": Vector2.ZERO, "jump": false, "ha
 
 var data: Dictionary = {}            # data/rules.json
 var field := Field.new()             # the corn
-var solids: Array[Rect2] = []        # what never moves out of the way: walls, the machine, the stall
+var solids: Array[Rect2] = []        # what never moves out of the way: walls, the machine, the stall, the stands, the dummies
+var heights: PackedFloat32Array = [] # and how high each is: what is looked or thrown over it does not meet it
 
 var tick := 0                        # ticks since the run began: the game's one clock
 var pos := Vector3.ZERO              # the player's feet
@@ -43,6 +44,9 @@ var made := 0                        # popcorn made in this run
 var tools: Dictionary = {}           # tool -> true, for each that was paid. The hand is not in it: everyone has one
 var held := "hand"                   # the tool in the hand
 var looked := 0                      # the dearest tool the player has stood before with the money for it, by its price
+var ammo := 0                        # popcorn in the gun, ready to fly
+var shots: Array = []                # popcorn in the air: [x, y, z, and the metres a second along each, the tick it is gone]
+var flying: Dictionary = {}          # the rocket in the air: {to: plant, yaw, from: [x, y, z], fired, lands}, or nothing. There is never more than one
 var qa := false                      # QA access: every tool can be held, none is owned by it. Never in a release (main.gd set_qa), never in the player's save
 
 var owned: Dictionary = {}           # upgrade -> how many times it was bought
@@ -55,14 +59,17 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	data = rows
 	field.plant(data["world"], int(data["plant"]["hp"]))
 	solids = []
+	heights = []
 	for w in data["walls"]:
-		solids.append(Rect2(float(w["x0"]), float(w["z0"]), float(w["x1"]) - float(w["x0"]), float(w["z1"]) - float(w["z0"])))
+		_solid(Rect2(float(w["x0"]), float(w["z0"]), float(w["x1"]) - float(w["x0"]), float(w["z1"]) - float(w["z0"])), 3.5)
 	for id in ["machine", "stall"]:
 		var b: Dictionary = data[id]
-		solids.append(Rect2(float(b["x"]) - float(b["half_x"]), float(b["z"]) - float(b["half_z"]), 2.0 * float(b["half_x"]), 2.0 * float(b["half_z"])))
+		_solid(Rect2(float(b["x"]) - float(b["half_x"]), float(b["z"]) - float(b["half_z"]), 2.0 * float(b["half_x"]), 2.0 * float(b["half_z"])), 2.4)
 	for t in data["tools"]:
 		if t.has("stand"):
-			solids.append(Rect2(stand(t) - Vector2.ONE * float(data["house"]["stand_half"]), Vector2.ONE * 2.0 * float(data["house"]["stand_half"])))
+			_solid(Rect2(stand(t) - Vector2.ONE * float(data["house"]["stand_half"]), Vector2.ONE * 2.0 * float(data["house"]["stand_half"])), 0.64)
+	for d in data["dummies"]:
+		_solid(Rect2(float(d["x"]) - float(d["half_m"]), float(d["z"]) - float(d["half_m"]), 2.0 * float(d["half_m"]), 2.0 * float(d["half_m"])), float(d["height_m"]))
 	tick = 0
 	pos = Vector3(float(data["spawn"]["x"]), 0.0, float(data["spawn"]["z"]))
 	going = Vector2.ZERO
@@ -86,12 +93,19 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	tools = {}
 	held = "hand"
 	looked = 0
+	ammo = 0
+	shots = []
+	flying = {}
 	owned = {}
 	extra = {}
 	news = []
 	news_count = 0
 	luck.seed = luck_seed
 	_tell("begun", {})
+
+func _solid(box: Rect2, high: float) -> void:
+	solids.append(box)
+	heights.append(high)
 
 func step(want: Dictionary = NOTHING) -> void:
 	tick += 1
@@ -106,7 +120,8 @@ func step(want: Dictionary = NOTHING) -> void:
 	holding = want["harvest"]
 	_shop(pressed)
 	if holding:
-		strike()
+		strike(pressed)
+	_fly()
 	_pop()
 	_sell()
 
@@ -321,8 +336,28 @@ func _deeper(out: Vector2, p: Vector2, box: Rect2, r: float) -> Vector2:
 ## The plant a strike would hit first, or -1: the one that is looked at, else the one the body stands against and looks towards. Without the second, who
 ## walks on with the button held is stopped by a plant half beside the way, and the hand finds nothing to do.
 func aimed() -> int:
-	var id := sighted(float(data[held]["reach_m"]) if data.has(held) else 0.0)
+	var id := sighted(float(data[held].get("reach_m", 0.0)))
+	if id >= 0 and _behind(id):
+		id = -1
 	return id if id >= 0 else _in_the_way()
+
+## Whether something solid stands between the eye and a plant that is looked at.
+func _behind(id: int) -> bool:
+	var far := place().distance_to(field.centre(id))
+	var at := eye() + Vector3(ahead().x, tan(pitch), ahead().y) * far
+	return not _meets(eye(), at).is_empty()
+
+## The first solid thing on the way from one point to another: {i: which of `solids`, at: where}, or nothing.
+func _meets(from: Vector3, to: Vector3) -> Dictionary:
+	var out := {}
+	var least := INF
+	for i in solids.size():
+		var box := AABB(Vector3(solids[i].position.x, 0.0, solids[i].position.y), Vector3(solids[i].size.x, heights[i], solids[i].size.y))
+		var at: Variant = from if box.has_point(from) else box.intersects_segment(from, to)
+		if at != null and from.distance_to(at) < least:
+			least = from.distance_to(at)
+			out = {"i": i, "at": at}
+	return out
 
 ## The standing plant that touches the body, or nearly, in front of it; the nearest one.
 func _in_the_way() -> int:
@@ -387,21 +422,20 @@ func targets() -> Array:
 		"blow":
 			var id := aimed()
 			return [] if id < 0 else [id] + _beside(id, value("hand.targets") - 1)
-		"rows":
+		"rows", "blast":
 			var id := aimed()
-			return [] if id < 0 else footprint(id, data[held]["rows"]).filter(field.standing)
+			return [] if id < 0 else footprint(id, data[held]["rows"], ahead()).filter(field.standing)
 	return []
 
 ## The cells a tool with `rows` covers from the aimed plant on: row after row away from the player, each as many cells wide as the data says, laid
-## the way the player looks and not the way the grid lies. A cell is covered when its middle is, so there is no hole in it and no cell twice, and
+## the way that is looked, `f`, and not the way the grid lies. A cell is covered when its middle is, so there is no hole in it and no cell twice, and
 ## never more cells than the rows have: turned askew a few more middles may lie inside, and then the farthest are left out.
-func footprint(first: int, rows: Array) -> Array:
+func footprint(first: int, rows: Array, f: Vector2) -> Array:
 	var most := 0
 	var wide := 0
 	for w in rows:
 		most += int(w)
 		wide = maxi(wide, int(w))
-	var f := ahead()
 	var span := ceili(Vector2(rows.size(), wide * 0.5 + 0.5).length())
 	var cx := first % field.grid
 	var cz := first / field.grid
@@ -420,9 +454,14 @@ func footprint(first: int, rows: Array) -> Array:
 
 ## One use of the held tool, if it is ready and something is in reach. With nothing in reach it stays ready: walking up to a plant with the button
 ## held strikes at the moment it can be reached.
-func strike() -> bool:
+func strike(pressed := true) -> bool:
 	if tick < ready_at:
 		return false
+	match String(tool(held).get("act", "")):
+		"shoot":
+			return _shoot(pressed)
+		"blast":
+			return _launch()
 	var all := targets()
 	if all.is_empty():
 		return false
@@ -434,12 +473,96 @@ func strike() -> bool:
 
 ## The one way in which a plant is struck, whatever strikes it. `what` is for the screen: the plant, the first and the number of those struck together.
 func _blow(id: int, what: Dictionary) -> void:
-	if field.hit(id, value(held + ".damage")):
+	if field.hit(id, value(String(what["by"]) + ".damage")):
 		corn += 1
 		harvested += 1
 		_tell("harvested", what)
 	else:
 		_tell("hit", what)
+
+# ---- popcorn and rockets -----------------------------------------------------------------------------------------------------
+
+## The gun. It is loaded with one corn out of the bag, and that corn is so many popcorn and not one more: a corn is paid when it goes in, and none
+## goes in while there is popcorn left. What is loaded stays loaded, whatever is in the hand meanwhile. Finished popcorn is never touched.
+func _shoot(pressed: bool) -> bool:
+	if ammo == 0:
+		if corn == 0:
+			if pressed:
+				_tell("empty", {})
+			return false
+		corn -= 1
+		ammo = value("gun.shots")
+		ready_at = tick + value("gun.load_ticks")
+		_tell("armed", {"ammo": ammo})
+		return true
+	ammo -= 1
+	ready_at = tick + value("gun.cooldown_ticks")
+	struck_at = tick
+	var look := Basis.from_euler(Vector3(pitch, yaw, 0.0))
+	var from := eye() + look * Vector3(0.12, -0.14, -0.70)
+	var end := eye() + look * Vector3(0.0, 0.0, -20.0)
+	end = _meets(eye(), end).get("at", end)          # to what is in the middle of the picture, and a little up for what it drops on the way
+	var way := (end - from).normalized() * float(data["gun"]["speed_mps"])
+	way.y += float(data["gun"]["drop_mps2"]) * 0.5 * from.distance_to(end) / float(data["gun"]["speed_mps"])
+	_tell("shot", {"ammo": ammo})
+	if not _ends(eye(), from):
+		shots.append([from.x, from.y, from.z, way.x, way.y, way.z, tick + int(data["gun"]["life_ticks"])])
+	return true
+
+## The rocket: it flies to the plant that is aimed at now, and what it strikes there is decided when it lands.
+func _launch() -> bool:
+	var to := aimed()
+	if to < 0 or not flying.is_empty():
+		return false
+	var from := eye() + Basis.from_euler(Vector3(pitch, yaw, 0.0)) * Vector3(0.16, -0.12, -0.8)
+	var ticks := maxi(6, roundi(place().distance_to(field.centre(to)) / float(data["rocket"]["speed_mps"]) * TICKS_PER_SECOND))
+	flying = {"to": to, "yaw": yaw, "from": [from.x, from.y, from.z], "fired": tick, "lands": tick + ticks}
+	ready_at = tick + value("rocket.cooldown_ticks")
+	struck_at = tick
+	_tell("fired", {"plant": to})
+	return true
+
+## What is in the air goes on by one tick.
+func _fly() -> void:
+	if not flying.is_empty() and tick >= int(flying["lands"]):
+		var to := int(flying["to"])
+		var way := float(flying["yaw"])
+		flying = {}                                # it is gone before it strikes: nothing can strike with it twice
+		var all := footprint(to, data["rocket"]["rows"], Vector2(-sin(way), -cos(way))).filter(field.standing)
+		_tell("blast", {"plant": to, "yaw": way, "of": all.size()})
+		for id: int in all:
+			_blow(id, {"plant": id, "first": to, "of": all.size(), "by": "rocket", "yaw": way})
+	var left: Array = []
+	for s: Array in shots:
+		var from := Vector3(s[0], s[1], s[2])
+		var to := from + Vector3(s[3], s[4], s[5]) * DT
+		if not _ends(from, to) and tick < int(s[6]):
+			left.append([to.x, to.y, to.z, s[3], float(s[4]) - float(data["gun"]["drop_mps2"]) * DT, s[5], s[6]])
+	shots = left
+
+## Whether a popcorn that flies from one point to the next is stopped on the way: by a wall, a dummy, corn or the ground. It harms nothing.
+func _ends(from: Vector3, to: Vector3) -> bool:
+	var met := _meets(from, to)
+	var at: Vector3 = met.get("at", to)
+	var by := ""
+	for part: float in [0.0, 0.5, 1.0]:              # a tick is half a cell long: no plant is jumped over
+		var p := from.lerp(at, part)
+		if p.y < float(data["plant"]["height_m"]) and field.standing(field.at(Vector2(p.x, p.z))):
+			at = p
+			by = "corn"
+			break
+	if by == "" and not met.is_empty():
+		var dummy: int = int(met["i"]) - (solids.size() - data["dummies"].size())
+		by = "wall" if dummy < 0 else "dummy"
+		if dummy >= 0:
+			_tell("bonk", {"id": data["dummies"][dummy]["id"], "at": [at.x, at.y, at.z], "yaw": atan2(from.x - to.x, from.z - to.z)})
+	if by == "" and to.y <= 0.0:
+		by = "ground"
+		at = from.lerp(to, clampf(from.y / maxf(from.y - to.y, 0.0001), 0.0, 1.0))
+	if by == "":
+		return false
+	_tell("spent", {"at": [at.x, at.y, at.z], "by": by, "way": [to.x - from.x, to.y - from.y, to.z - from.z]})
+	return true
 
 ## The standing plants next to one, those nearest to the player first: what a wider hand takes along.
 func _beside(id: int, most: int) -> Array:
@@ -508,7 +631,9 @@ func here() -> int:
 	var id := field.at(place())
 	if id >= 0 and field.cluster_of[id] != 0:
 		return field.cluster_of[id] - 1
-	id = aimed()
+	id = sighted()                                 # as far as a hand reaches, whatever is in it
+	if id < 0:
+		id = _in_the_way()
 	return field.cluster_of[id] - 1 if id >= 0 else -1
 
 func _tell(kind: String, what: Dictionary) -> void:
@@ -525,7 +650,7 @@ func _tell(kind: String, what: Dictionary) -> void:
 ## The variables of a run, by name. A new variable of the rules is added here and is saved: tests/test_rules.gd names the one that is not.
 ## A save from before it was there keeps what a new game gives it.
 const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "holding", "corn", "popcorn", "cents",
-	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "held", "looked"]
+	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "held", "looked", "ammo", "shots", "flying"]
 
 func to_save() -> Dictionary:
 	var out := {"luck_seed": str(luck.seed), "luck_state": str(luck.state), "field_hp": field.hp, "map": field.mark()}
@@ -551,6 +676,12 @@ func from_save(s: Dictionary) -> void:
 			tools[t["id"]] = true
 	if not usable(held):
 		held = "hand"
+	ammo = clampi(ammo, 0, value("gun.shots"))
+	shots = shots.filter(func(p: Variant) -> bool: return p is Array and p.size() == 7 and p.all(func(n: Variant) -> bool: return n is float or n is int))
+	var air: Dictionary = flying
+	flying = {}
+	if ["to", "yaw", "fired", "lands"].all(func(k: String) -> bool: return air.get(k) is int or air.get(k) is float) and air.get("from") is Array and air["from"].size() == 3 and int(air["to"]) >= 0 and int(air["to"]) < field.hp.size():
+		flying = {"to": int(air["to"]), "yaw": float(air["yaw"]), "from": air["from"], "fired": int(air["fired"]), "lands": int(air["lands"])}
 	if popping_until != 0 and popping == 0:
 		popping = 1                                # a save from before there were pots
 	if s.get("field_hp") is PackedByteArray and s["field_hp"].size() == field.hp.size():

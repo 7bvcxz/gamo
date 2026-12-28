@@ -82,6 +82,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/play/range.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/test_hub.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -544,6 +549,11 @@
       "note": "begin"
     },
     {
+      "where": "src/rules.gd:_solid",
+      "class": "rule",
+      "note": "solid"
+    },
+    {
       "where": "src/rules.gd:step",
       "class": "rule",
       "note": "step"
@@ -689,6 +699,16 @@
       "note": "The plant a strike would hit first, or -1"
     },
     {
+      "where": "src/rules.gd:_behind",
+      "class": "rule",
+      "note": "Whether something solid stands between the eye and a plant that is looked at"
+    },
+    {
+      "where": "src/rules.gd:_meets",
+      "class": "rule",
+      "note": "The first solid thing on the way from one point to another"
+    },
+    {
       "where": "src/rules.gd:_in_the_way",
       "class": "rule",
       "note": "The standing plant that touches the body, or nearly, in front of it; the nearest one"
@@ -717,6 +737,26 @@
       "where": "src/rules.gd:_blow",
       "class": "rule",
       "note": "The one way in which a plant is struck, whatever strikes it"
+    },
+    {
+      "where": "src/rules.gd:_shoot",
+      "class": "rule",
+      "note": "The gun"
+    },
+    {
+      "where": "src/rules.gd:_launch",
+      "class": "rule",
+      "note": "The rocket"
+    },
+    {
+      "where": "src/rules.gd:_fly",
+      "class": "rule",
+      "note": "What is in the air goes on by one tick"
+    },
+    {
+      "where": "src/rules.gd:_ends",
+      "class": "rule",
+      "note": "Whether a popcorn that flies from one point to the next is stopped on the way"
     },
     {
       "where": "src/rules.gd:_beside",
@@ -962,6 +1002,51 @@
       "where": "src/view/corn_view.gd:drawn",
       "class": "presentation",
       "note": "How many plants the picture stands for"
+    },
+    {
+      "where": "src/view/flights.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/flights.gd:_piece",
+      "class": "presentation",
+      "note": "piece"
+    },
+    {
+      "where": "src/view/flights.gd:_dummy",
+      "class": "presentation",
+      "note": "A straw fellow on a round foot, with a bucket for a hat and rings on its belly"
+    },
+    {
+      "where": "src/view/flights.gd:show_tick",
+      "class": "presentation",
+      "note": "show tick"
+    },
+    {
+      "where": "src/view/flights.gd:_show_shots",
+      "class": "presentation",
+      "note": "show shots"
+    },
+    {
+      "where": "src/view/flights.gd:_on_the_way",
+      "class": "presentation",
+      "note": "Where the rocket is at a part of its way"
+    },
+    {
+      "where": "src/view/flights.gd:_middle",
+      "class": "presentation",
+      "note": "middle"
+    },
+    {
+      "where": "src/view/flights.gd:_show_rocket",
+      "class": "presentation",
+      "note": "show rocket"
+    },
+    {
+      "where": "src/view/flights.gd:_show_frame",
+      "class": "presentation",
+      "note": "The corners of the piece of field that the rocket would strike now, over the tops of the corn"
     },
     {
       "where": "src/view/gear.gd:mesh",
@@ -1592,6 +1677,11 @@
       "where": "src/view/world_view.gd:_show_hand",
       "class": "presentation",
       "note": "The hand goes back a moment before the next blow, is at the plant in the tick of the blow, and comes home"
+    },
+    {
+      "where": "src/view/world_view.gd:_last",
+      "class": "presentation",
+      "note": "Ticks since the last news of a kind, as far as the news of the last second go"
     },
     {
       "where": "src/view/world_view.gd:_last_blow",

@@ -75,5 +75,11 @@ def main():
     save("rake", mix(0.36, (0, [v * math.sin(math.pi * min(1.0, i / p)) ** 0.7 for i, v in enumerate(rustle(r, 0.34, 500, 3800, 150))]), (0, mul(band(noise(r, p), 240, 900), [math.sin(math.pi * i / p) ** 2 for i in range(p)], 0.8))))
     r = random.Random(800); p = n_of(0.42)   # a gulp of the vacuum: air that rises, and a hum under it
     save("suck", mix(0.44, (0, mul(band(noise(r, p), 500, 2600), [min(1.0, i / p * 3.0) * (1.0 - i / p) for i in range(p)], 1.0)), (0, mul(tone(120, 210, p, 0.5), [min(1.0, i / p * 5.0) * (1.0 - i / p) for i in range(p)], 0.35))))
+    save("bonk", mix(0.30, (0, mul(tone(330, 250, n_of(0.10), 0.5), fall(n_of(0.10), 0.001, 0.025))), (0, mul(tone(905, 890, n_of(0.26)), fall(n_of(0.26), 0.001, 0.06), 0.35))))      # a bucket
+    r = random.Random(900); p = n_of(0.50)   # the rocket leaves: a cork, and air that goes away
+    save("launch", mix(0.55, (0, mul(tone(150, 60, n_of(0.12), 0.5), fall(n_of(0.12), 0.002, 0.04))), (0.01, mul(band(noise(r, p), 400, 3000), [min(1.0, i / p * 8.0) * (1.0 - i / p) ** 1.5 for i in range(p)], 0.9))))
+    r = random.Random(950); p = n_of(0.90)   # and lands: low and soft at first, then a rain of popcorn
+    pops = [(r.uniform(0.05, 0.75), mul(tone(r.uniform(420, 800), 1500, n_of(0.05), 0.5), fall(n_of(0.05), 0.001, 0.010), r.uniform(0.12, 0.35))) for _ in range(34)]
+    save("boom", mix(0.95, (0, mul(tone(105, 38, n_of(0.45), 0.4), fall(n_of(0.45), 0.003, 0.13), 1.2)), (0, mul(band(noise(r, p), 60, 900), fall(p, 0.002, 0.10), 1.6)), *pops))
     save("tap", mix(0.05, (0, mul(tone(880, 700, n_of(0.045)), fall(n_of(0.045), 0.001, 0.010)))))
 if __name__ == "__main__": main()

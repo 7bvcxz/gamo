@@ -6,6 +6,7 @@ const Shapes := preload("res://src/view/shapes.gd")
 const CornView := preload("res://src/view/corn_view.gd")
 const Goods := preload("res://src/view/goods.gd")
 const Gear := preload("res://src/view/gear.gd")
+const Flights := preload("res://src/view/flights.gd")
 const MOST_FALLING := 64                  # plants and cobs in the air at once, never more
 const FALL_TICKS := 34
 const MOST_BITS := 160                    # leaf and kernel in the air at once
@@ -38,10 +39,11 @@ var _aims: ImageTexture = null            # which plants the next blow strikes, 
 var _next: Array = []                     # and the same as their numbers
 var _straw: PackedInt32Array = []         # cells cut since the ground was last sent to the card
 var _kick := 0.0
-var _kettle: Node3D = null                # what jumps while it pops
+var _kettle: MultiMesh = null             # what jumps while it pops
 var _lamps: Array[MeshInstance3D] = []
 var _tray: MeshInstance3D = null
 var _goods: Node3D = null                 # goods.gd
+var _flights: Node3D = null                 # flights.gd: what flies and what it is shot at
 var _arrow: MeshInstance3D = null
 var _rings: Dictionary = {}               # building -> its ring on the ground
 var _seen := 0                            # the news already shown
@@ -75,6 +77,9 @@ func build(rules: RefCounted) -> void:
 	_goods = Goods.new()
 	add_child(_goods)
 	_goods.build(rules, paint, _many, _tray)
+	_flights = Flights.new()
+	add_child(_flights)
+	_flights.build(rules, paint, _many)
 	_make_signs(paint)
 	resync()
 
@@ -237,14 +242,9 @@ func _machine(paint: Material) -> void:
 	s.box(Vector3(1.24, 0.62, 0), Vector3(0.52, 0.06, 1.44), Color("5e646b"))
 	s.bar(Vector3(0, 1.75, 0), Vector3(0, 2.1, 0), 0.34, 0.42, 8, Color("8c9299"))
 	_piece(s.mesh(paint)).position = at
-	_kettle = Node3D.new()
-	_kettle.position = at + Vector3(0, 1.25, 0)
-	add_child(_kettle)
 	var pop := Shapes.new()
 	popcorn_piece(pop, Vector3.ZERO, 0.11)
-	var pop_mesh := pop.mesh(Shapes.bright())
-	for i in 14:
-		_piece(pop_mesh, _kettle)
+	_kettle = _many(pop.mesh(Shapes.bright()), 14)
 	var heap := Shapes.new()
 	for i in 40:
 		var a := i * 2.4
@@ -443,6 +443,7 @@ func show_tick() -> void:
 	_show_bits()
 	_show_straw()
 	_show_hub()
+	_flights.show_tick()
 	_show_hand()
 
 func _show_blows() -> void:
@@ -467,6 +468,10 @@ func _show_blows() -> void:
 					at += way * 1.8
 					gust.append(Vector4(at.x, at.y, age / 60.0, 4.4))
 					to.append(Vector4(-way.x, -way.y, 1.1, 0.0))
+				"rocket":
+					at += way * 2.4
+					gust.append(Vector4(at.x, at.y, age / 60.0, 8.0))
+					to.append(Vector4(way.x, way.y, 1.7, 0.0))
 				_:
 					way = (at - _rules.place()).normalized()
 					gust.append(Vector4(at.x, at.y, age / 60.0, 1.3))
@@ -525,7 +530,7 @@ func _show_falling() -> void:
 		_stems.set_instance_transform(count, Transform3D((over * stood.basis).scaled(Vector3.ONE * (1.0 - smoothstep(0.7, 1.0, t))), stood.origin))
 		var from := stood.origin + Vector3(0, 1.25, 0)
 		var pulled := String(n["by"]) == "vacuum"
-		var place := from.lerp(mouth if pulled else bag, t * t if pulled else smoothstep(0.25, 1.0, t)) + Vector3(0, (0.12 if pulled else 0.42) * sin(PI * minf(1.0, t * 1.15)), 0)
+		var place := from.lerp(mouth if pulled else bag, t * t if pulled else smoothstep(0.25, 1.0, t)) + Vector3(0, (0.12 if pulled else (2.6 if String(n["by"]) == "rocket" else 0.42)) * sin(PI * minf(1.0, t * 1.15)), 0)
 		_cobs.set_instance_transform(count, Transform3D(Basis(Vector3(0.6, 0.0, 0.8), t * 9.0).scaled(Vector3.ONE * lerpf(1.15, 0.30, smoothstep(0.2, 0.9, t)) * clampf((place.distance_to(_rules.eye()) - 0.15) / 0.95, 0.12, 1.0)), place))
 		count += 1
 	_stems.visible_instance_count = count
@@ -588,14 +593,16 @@ func _mouth() -> Vector3:
 func _show_hub() -> void:
 	var pops: bool = _rules.popping_until != 0
 	var left := float(_rules.popping_until - _rules.tick) / float(_rules.value("machine.ticks")) if pops else 0.0
-	_kettle.visible = pops
+	var jumps := 0
 	if pops:
-		for i in _kettle.get_child_count():
+		for i in 14:
 			var t := fposmod(_rules.tick / 60.0 * (1.6 + 0.13 * i) + i * 0.37, 1.0)
 			var a := i * 2.4
-			var piece: Node3D = _kettle.get_child(i)
-			piece.position = Vector3(cos(a) * (0.15 + 0.5 * t), 0.75 * 4.0 * t * (1.0 - t), sin(a) * (0.15 + 0.5 * t))
-			piece.visible = float(i) / 14.0 < (1.0 - left) * 1.4
+			if float(i) / 14.0 >= (1.0 - left) * 1.4:
+				break
+			_kettle.set_instance_transform(i, Transform3D(Basis(), _spot("machine") + Vector3(0, 1.25, 0) + Vector3(cos(a) * (0.15 + 0.5 * t), 0.75 * 4.0 * t * (1.0 - t), sin(a) * (0.15 + 0.5 * t))))
+			jumps += 1
+	_kettle.visible_instance_count = jumps
 	for i in 3:
 		var on: bool = pops and (1.0 - left) * 3.0 >= i or _rules.tray > 0
 		(_lamps[i].material_override as StandardMaterial3D).albedo_color = Color("ffe066") if on else Color("6b4a3a")
@@ -653,8 +660,23 @@ func _show_hand() -> void:
 		var shake := Vector3(sin(_rules.tick * 2.1), cos(_rules.tick * 2.7), 0.0) * (0.006 if runs else 0.0)
 		_hand.position = (rest + Vector3(-0.05, 0.01, 0.05 * out) + shake + Vector3(0.04, -0.42, 0.05) * (1.0 - drawn)) * NEAR
 		_hand.rotation = Vector3(0.06 + 0.10 * out, 0.10, -0.06)
+	elif _rules.held in ["gun", "rocket"]:                      # a jolt back and up, and the gun goes down while it is loaded
+		var jolt := 0.0 if since < 0 else exp(-since / (3.0 if _rules.held == "gun" else 9.0)) * (0.5 if _rules.held == "gun" else 1.0)
+		var fills := sin(PI * clampf(till / float(_rules.value("gun.load_ticks")), 0.0, 1.0)) if _rules.held == "gun" and since > till and _last("armed") < 60 else 0.0
+		_hand.position = (rest + Vector3(-0.03, 0.03 * jolt - 0.16 * fills, 0.16 * jolt) + Vector3(0.04, -0.42, 0.05) * (1.0 - drawn)) * NEAR
+		_hand.rotation = Vector3(0.05 + 0.30 * jolt - 0.55 * fills, 0.10, -0.04 + 0.25 * fills)
 	var fell: bool = hit >= 0 and _rules.field.hp[hit] == 0
 	_kick = KICK * (2.0 if fell else 1.0) * sin(PI * minf(1.0, since / 9.0)) if since >= 0 and since < 9 else 0.0
+
+## Ticks since the last news of a kind, as far as the news of the last second go.
+func _last(kind: String) -> int:
+	for i in range(_rules.news.size() - 1, -1, -1):
+		var age: int = _rules.tick - int(_rules.news[i]["tick"])
+		if age > 60:
+			break
+		if String(_rules.news[i]["kind"]) == kind:
+			return age
+	return 1000
 
 ## The plant that the last blow was aimed at, while the news still has it.
 func _last_blow() -> int:
@@ -666,7 +688,8 @@ func _last_blow() -> int:
 ## The eye between two ticks. `part` is how far the next one is, `turn` what the player has turned since the last one.
 func look(part: float, turn: Vector2) -> void:
 	camera.position = _was.lerp(_is, part)
-	camera.rotation = Vector3(clampf(_rules.pitch + turn.y - _kick, -1.5, 1.5), _rules.yaw + turn.x, 0.0)
+	var shaken: float = _flights.shake                  # the picture only: where one aims stays where it was
+	camera.rotation = Vector3(clampf(_rules.pitch + turn.y - _kick + shaken * sin(_rules.tick * 1.9), -1.5, 1.5), _rules.yaw + turn.x, shaken * 0.8 * sin(_rules.tick * 2.3))
 	var shape := get_viewport().get_visible_rect().size      # upright, the width is what one needs to see
 	camera.keep_aspect = Camera3D.KEEP_WIDTH if shape.y > shape.x else Camera3D.KEEP_HEIGHT
 	camera.fov = 64.0 if shape.y > shape.x else 74.0

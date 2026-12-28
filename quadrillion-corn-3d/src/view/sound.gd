@@ -19,6 +19,12 @@ const HEARD := {
 	"got": [["buy"], 0.7, ""],
 	"refused": [["no"], 0.5, ""],
 	"held": [["tap"], 0.4, ""],
+	"shot": [["pop_1", "pop_2", "pop_3", "pop_4"], 0.7, ""],
+	"armed": [["load"], 0.5, ""],
+	"empty": [["no"], 0.45, ""],
+	"bonk": [["bonk"], 0.6, ""],
+	"fired": [["launch"], 0.6, ""],
+	"blast": [["boom"], 1.0, ""],
 }
 ## What a blow of a tool adds to the sound of the plants.
 const TOOLS := {"rake": ["rake", 0.5], "vacuum": ["suck", 0.42]}

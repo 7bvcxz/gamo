@@ -2,7 +2,7 @@ extends "res://tests/kit.gd"
 ## The save, and the numbers the owner has confirmed. Every variable of the rules comes back, through the player's own kind of file.
 
 ## Every variable that is not in the save by its own name, and why.
-const NOT_SAVED := {"data": "the data", "solids": "made from the data", "field": "its plants are saved as field_hp, the rest is made from the data", "luck": "saved as its seed and its state",
+const NOT_SAVED := {"data": "the data", "solids": "made from the data", "heights": "with them", "field": "its plants are saved as field_hp, the rest is made from the data", "luck": "saved as its seed and its state",
 	"extra": "follows from what is owned", "qa": "how the game was opened: a QA run has a file of its own", "news": "what the screen has shown already", "news_count": "the count of it"}
 
 func _init() -> void:
@@ -52,6 +52,9 @@ func _save_and_back() -> void:
 	r.tools = {"rake": true}
 	r.looked = 10000
 	ok(r.hold("rake"), "a tool is in the hand")
+	r.ammo = 4
+	r.shots = [[1.5, 1.25, -2.0, 0.5, 2.0, -20.0, r.tick + 60]]
+	r.flying = {"to": r.field.hp.find(100), "yaw": 0.25, "from": [0.5, 1.5, 0.25], "fired": r.tick, "lands": r.tick + 30}
 	steps(r, 9, {"move": Vector2(0.4, -0.9)})
 	r.tray = 3
 	steps(r, 1, {"jump": true, "harvest": true})

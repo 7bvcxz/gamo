@@ -5,6 +5,7 @@ extends Control
 var slots: Dictionary = {}                 # tool -> its place on the glass, for fingers
 var keys: Array = []                       # what is written on the key of each
 var _icons: Dictionary = {}
+var _pop: Texture2D = preload("res://assets/icons/one_pop.svg")
 var _lock: Texture2D = preload("res://assets/icons/lock.svg")
 var _rules: RefCounted = null
 var _side := 62.0
@@ -74,6 +75,17 @@ func _draw() -> void:
 			draw_string_outline(_font, box.position + Vector2(6, 18), keys[n], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, 6, Color(0.08, 0.10, 0.08, 0.9))
 			draw_string(_font, box.position + Vector2(6, 18), keys[n], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color.WHITE)
 		n += 1
+	if _rules.held == "gun":                          # what is loaded: that many popcorn, over the slots
+		var full: int = _rules.value("gun.shots")
+		var loads: bool = _rules.ready_at - _rules.tick > _rules.value("gun.cooldown_ticks")
+		var there: float = _rules.ammo if not loads else floorf(_rules.ammo * (1.0 - float(_rules.ready_at - _rules.tick) / _rules.value("gun.load_ticks")))
+		for i in full:
+			var at := Vector2(size.x * 0.5 + (i - (full - 1) * 0.5) * 30.0 - 13.0, -40.0)
+			draw_texture_rect(_pop, Rect2(at, Vector2(26, 26)), false, Color.WHITE if i < there else Color(0, 0, 0, 0.35))
+	elif _rules.held == "rocket" and _rules.tick < _rules.ready_at:      # and how far the next rocket is
+		var part: float = 1.0 - float(_rules.ready_at - _rules.tick) / _rules.value("rocket.cooldown_ticks")
+		draw_rect(Rect2(size.x * 0.5 - 90, -26, 180, 10), Color(0, 0, 0, 0.4))
+		draw_rect(Rect2(size.x * 0.5 - 90, -26, 180 * clampf(part, 0.0, 1.0), 10), Color("ffd23f"))
 	if _rules.qa:
 		var tag := Rect2(-64, _side * 0.5 - 19, 54, 38)
 		var orange := StyleBoxFlat.new()
