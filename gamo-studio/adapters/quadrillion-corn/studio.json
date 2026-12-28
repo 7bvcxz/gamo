@@ -3,7 +3,7 @@
   "game": "quadrillion-corn",
   "adapter_version": "0.2.0",
   "sdk_range": "^0.2.0",
-  "verified_game_commit": "f08991078f59fc333919683642c8f1bc238bc456",
+  "verified_game_commit": "5e4ba5352a308b86b58240a4bf8afbc6503333c8",
   "quantum": {
     "unit": "tick",
     "value": {
@@ -3927,7 +3927,7 @@
     "dir": "qa",
     "note": "the game's gate: data, functional, release, save, time, unit"
   },
-  "verified_source_tree_sha256": "31c80d88f6073142fa2d6308ddbf85cb09a45470cb2719d64a66655f44b514d7",
+  "verified_source_tree_sha256": "67312c3ea06b2b06dedebebcf9d1d00bd49da22e7e2aa92b63525cb4480aaa98",
   "verified_adapter_sha256": "1c2faccc5f0d4c4dd68e0e86f30ce9b7e0242ecb716faaed5919cef2390c7839",
   "verified_sdk_sha256": "c4d674a687d200fd09c79925117bc7558f0df78ec38c827f5473f2f37849ac54"
 }

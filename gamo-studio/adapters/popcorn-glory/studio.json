@@ -3,7 +3,7 @@
   "game": "popcorn-glory",
   "adapter_version": "0.1.0",
   "sdk_range": "^0.2.2",
-  "verified_game_commit": "167ed4d1348cb4f0031b797ca7496142be35ec04",
+  "verified_game_commit": "5e4ba5352a308b86b58240a4bf8afbc6503333c8",
   "quantum": {
     "unit": "dt",
     "value": {
@@ -5563,7 +5563,7 @@
     "dir": "qa",
     "note": "the game's gate: data, functional, release, save, time, unit"
   },
-  "verified_source_tree_sha256": "fbae82b59ab09a321b9274a9ac2e53cf492c893e61d53b570bfce3f0375fdabc",
+  "verified_source_tree_sha256": "86def48ab2eac8c24ca62fddb6e2f149fd6a51edcb1b356a6247440f6729d0c1",
   "verified_adapter_sha256": "33b8f33c1e7ad4101b6e3c4fbf42429f4bbc020e985e9da93aa219b38e6251ce",
   "verified_sdk_sha256": "c4d674a687d200fd09c79925117bc7558f0df78ec38c827f5473f2f37849ac54"
 }

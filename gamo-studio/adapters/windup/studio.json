@@ -3,7 +3,7 @@
   "game": "windup",
   "adapter_version": "0.1.0",
   "sdk_range": "^0.2.2",
-  "verified_game_commit": "167ed4d1348cb4f0031b797ca7496142be35ec04",
+  "verified_game_commit": "5e4ba5352a308b86b58240a4bf8afbc6503333c8",
   "quantum": {
     "unit": "dt",
     "value": {
@@ -1582,7 +1582,7 @@
     "dir": "qa",
     "note": "the game's gate: data, functional, release, save, time, unit"
   },
-  "verified_source_tree_sha256": "35438c293b01048b4a9a287a0c132ce5e43db3c9636944a1bd10679cfa446a71",
+  "verified_source_tree_sha256": "ca1390704b18272015f119914f2ce74e6337be790f62c74050ac76de02f6798a",
   "verified_adapter_sha256": "884dc2ce0554e3d2128dcf23a843d2a64c92a470ac0fa77ba661c26fa3f9b79d",
   "verified_sdk_sha256": "c4d674a687d200fd09c79925117bc7558f0df78ec38c827f5473f2f37849ac54"
 }
