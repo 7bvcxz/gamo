@@ -8,6 +8,7 @@ const WorldView := preload("res://src/view/world_view.gd")
 const Hud := preload("res://src/view/hud.gd")
 const SAVE_EVERY := 600                   # ticks between two saves
 const TURN_PER_PIXEL := 0.0022            # radians for one pixel of the mouse
+const DEAF_AFTER_CATCH := 6               # ticks after the pointer is taken in which its motion is not the hand's: a browser tells one big jump there
 
 var rules := Rules.new()
 var paused := false
@@ -18,6 +19,7 @@ var hud: Control = null                   # view/hud.gd
 var _turned := Vector2.ZERO               # what the mouse has turned since the last tick, in radians
 var _holds := false                       # the mouse button is down on the world
 var _jumps := false                       # a jump was asked for since the last tick
+var _deaf_until := 0                      # the tick from which the mouse turns the head again
 var _caught := false                      # the mouse was taken: when it is free again without us, the player pressed Escape
 
 var _on_leave: JavaScriptObject           # the page's own word that it is going away: kept, or it is never called
@@ -115,6 +117,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				set_paused(false)
 			catch_mouse()
 	elif motion != null and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		if rules.tick < _deaf_until:
+			return
 		_turned -= motion.screen_relative * TURN_PER_PIXEL
 	elif event.is_action_pressed("jump"):
 		_jumps = true
@@ -124,7 +128,10 @@ func _unhandled_input(event: InputEvent) -> void:
 func catch_mouse() -> void:
 	if not smooth or DisplayServer.is_touchscreen_available():
 		return                            # Studio's hands have no pointer to catch, and a finger has none either
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		return
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_deaf_until = rules.tick + DEAF_AFTER_CATCH
 	_caught = Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 
 func set_paused(on: bool) -> void:

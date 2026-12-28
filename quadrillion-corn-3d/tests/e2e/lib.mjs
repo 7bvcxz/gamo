@@ -34,6 +34,8 @@ export async function open(folder, { size = { width: 1280, height: 720 }, phone 
 export async function saved(page) {
   return page.evaluate(() => { const t = localStorage.getItem('user://quadrillion-corn-3d_save.json'); return t ? JSON.parse(t).rules : null; });
 }
+/** A number of the save: JSON's own, or the engine's bytes (a kind, then four or eight bytes). */
+export function num(v) { if (typeof v === 'number') return v; const b = Buffer.from(v.bytes, 'base64'); return b.length >= 12 ? b.readDoubleLE(4) : b.readFloatLE(4); }
 /** Make the game write its save now: it does so when the page is hidden or left. */
 export async function flush(page) { await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(250); return saved(page); }
 export function judge() { let bad = 0; const ok = (c, w) => { if (!c) bad++; console.log(`${c ? 'ok' : 'FAIL'} ${w}`); }; return { ok, end: () => { console.log(bad ? `web FAILED ${bad}` : 'web OK'); process.exitCode = bad ? 1 : 0; } }; }
