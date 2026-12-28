@@ -251,5 +251,12 @@ func _drawn() -> void:
 		v.near(at)
 		v.refresh()
 	ok(v.drawn() == 62000 - cut, "after a walk through them with %d cut the picture is the field still (%d)" % [cut, v.drawn()])
+	var most := 0
+	for i in 2600:                                 # from one end of the world to the other: what is behind is given up
+		v.near(Vector2(-130.0 + i * 0.1, 22.0))
+		v.refresh()
+		if i % 20 == 0:
+			most = maxi(most, v._small.values().filter(func(s: Dictionary) -> bool: return s["node"] != null).size())
+	ok(most <= 100 and v.drawn() == 62000 - cut, "across the whole world there are never more than %d small squares, and nothing is missing" % most)
 	v.free()
 	part("drawn")

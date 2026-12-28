@@ -909,6 +909,11 @@
       "note": "make"
     },
     {
+      "where": "src/view/corn_view.gd:_give_up",
+      "class": "presentation",
+      "note": "give up"
+    },
+    {
       "where": "src/view/corn_view.gd:_away",
       "class": "presentation",
       "note": "away"

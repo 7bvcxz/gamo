@@ -12,6 +12,7 @@ const MOST_BITS := 160                    # leaf and kernel in the air at once
 const BIT_TICKS := 32
 const DRAW_BACK := 14                     # ticks before a blow in which the hand goes back for it
 const KICK := 0.007                       # radians the eye nods at a blow, twice that when the plant falls; the aim does not move
+const INDOORS := 2                        # the layer of what the lamp in the house shines on
 const NEAR := 0.2                         # the hand is drawn this much smaller and nearer, so it is before the corn and never in it
 
 var camera: Camera3D = null
@@ -20,8 +21,11 @@ var _rules: RefCounted = null
 var _hand: Node3D = null
 var _open_hand: Node3D = null             # the hand with nothing in it
 var _fist: Node3D = null                  # and closed round a grip
-var _gear: Dictionary = {}                # tool -> its shape in the hand
-var _stands: Dictionary = {}              # tool -> what is seen of it in the house: {tool, price, ring, done}
+var _gear: MeshInstance3D = null          # the tool in the hand
+var _gears: Dictionary = {}               # tool -> its shape
+var _stands: Dictionary = {}              # tool -> what is seen of it in the house: {tool, shape, price, at}
+var _stand_ring: MeshInstance3D = null
+var _done: Mesh = null                    # what is on a stand whose tool is the player's
 var _cobs: MultiMesh = null
 var _stems: MultiMesh = null
 var _bits: MultiMesh = null
@@ -206,7 +210,7 @@ func _house(paint: Material) -> void:
 	for side: float in [-1.0, 1.0]:                   # the back gable is seen from within too
 		s.tri(Vector3(-6.2, 3.5, 10.85), Vector3(6.2, 3.5, 10.85), Vector3(0.0, 6.35, 10.85), wood, Vector3(0, 0, side))
 	var m := s.mesh(paint)
-	_piece(m)
+	_piece(m).layers |= INDOORS
 
 func _spot(id: String) -> Vector3:
 	return Vector3(_rules.data[id]["x"], 0.0, _rules.data[id]["z"])
@@ -286,23 +290,25 @@ func _shop(paint: Material) -> void:
 	lamp.omni_attenuation = 0.7
 	lamp.light_color = Color("ffe2b0")
 	lamp.light_energy = 1.7
+	lamp.light_cull_mask = INDOORS                    # not on the grass outside, through the walls
 	add_child(lamp)
+	var bases := Shapes.new()
+	var ring := Shapes.new()                          # one, before the stand that is looked at
+	for i in 32:
+		var a := Vector3(cos(TAU * i / 32.0), 0, sin(TAU * i / 32.0))
+		var b := Vector3(cos(TAU * (i + 1) / 32.0), 0, sin(TAU * (i + 1) / 32.0))
+		ring.quad(a * 0.74, b * 0.74, b * 0.84, a * 0.84, Color("ffd23f"), Vector3.UP)
+	_stand_ring = _piece(ring.mesh(Shapes.bright()))
+	var tick := Shapes.new()                          # it is yours
+	tick.box(Vector3(-0.13, 0.0, 0), Vector3(0.10, 0.28, 0.06), Color("8ed66b"), Basis(Vector3.BACK, 0.75))
+	tick.box(Vector3(0.10, 0.08, 0), Vector3(0.10, 0.50, 0.06), Color("8ed66b"), Basis(Vector3.BACK, -0.65))
+	_done = tick.mesh(Shapes.bright())
 	for t: Dictionary in _rules.data["tools"]:
 		if not t.has("stand"):
 			continue
 		var at := Vector3(_rules.stand(t).x, 0.06, _rules.stand(t).y)
-		var s := Shapes.new()
-		s.box(Vector3(0, 0.28, 0), Vector3(0.86, 0.56, 0.86), Color("7c4f2a"))
-		s.box(Vector3(0, 0.60, 0), Vector3(0.96, 0.08, 0.96), Color("e8c287"))
-		_piece(s.mesh(paint)).position = at
-		var ring := Shapes.new()
-		for i in 32:
-			var a := Vector3(cos(TAU * i / 32.0), 0, sin(TAU * i / 32.0))
-			var b := Vector3(cos(TAU * (i + 1) / 32.0), 0, sin(TAU * (i + 1) / 32.0))
-			ring.quad(a * 0.74, b * 0.74, b * 0.84, a * 0.84, Color("ffd23f"), Vector3.UP)
-		var done := Shapes.new()                      # a tick: it is yours
-		done.box(Vector3(-0.13, 0.0, 0), Vector3(0.10, 0.28, 0.06), Color("8ed66b"), Basis(Vector3.BACK, 0.75))
-		done.box(Vector3(0.10, 0.08, 0), Vector3(0.10, 0.50, 0.06), Color("8ed66b"), Basis(Vector3.BACK, -0.65))
+		bases.box(at + Vector3(0, 0.28, 0), Vector3(0.86, 0.56, 0.86), Color("7c4f2a"))
+		bases.box(at + Vector3(0, 0.60, 0), Vector3(0.96, 0.08, 0.96), Color("e8c287"))
 		var price := Label3D.new()
 		price.text = preload("res://src/view/hud.gd").money(int(t["cents"]))
 		price.font_size = 96
@@ -312,28 +318,29 @@ func _shop(paint: Material) -> void:
 		price.rotation.y = PI
 		price.position = at + Vector3(0, 0.30, -0.45)
 		add_child(price)
-		var parts := {"tool": _piece(Gear.mesh(t["id"], paint)), "price": price, "ring": _piece(ring.mesh(Shapes.bright())), "done": _piece(done.mesh(Shapes.bright()))}
-		parts["tool"].position = at + Vector3(0, 1.30, 0)
-		parts["ring"].position = at + Vector3(0, 0.02, 0)
-		parts["done"].position = at + Vector3(0, 0.98, 0)
-		parts["done"].rotation.y = PI
-		_stands[t["id"]] = parts
+		var shape: Mesh = Gear.mesh(t["id"], paint)
+		_stands[t["id"]] = {"tool": _piece(shape), "shape": shape, "price": price, "at": at}
+		_stands[t["id"]]["tool"].layers |= INDOORS
+	_piece(bases.mesh(paint)).layers |= INDOORS
 
 ## What can be paid is bright, what is looked at turns to the player and grows, what is owned is gone from its stand.
 func _show_shop() -> void:
 	var near: bool = _rules.place().y > -4.0
 	var before: String = _rules.offered()
+	_stand_ring.visible = before != "" and not _rules.owns(before)
+	if before != "":
+		_stand_ring.position = _stands[before]["at"] + Vector3(0, 0.02, 0)
 	for id: String in _stands:
 		var p: Dictionary = _stands[id]
 		var mine: bool = _rules.owns(id)
 		var can: bool = not mine and _rules.cents >= int(_rules.tool(id)["cents"])
-		(p["tool"] as Node3D).visible = not mine
-		(p["done"] as Node3D).visible = mine
+		var it: MeshInstance3D = p["tool"]
+		it.position = p["at"] + Vector3(0, 0.98 if mine else 1.30, 0)
+		it.mesh = _done if mine else p["shape"]
 		(p["price"] as Label3D).visible = not mine and near and before != id      # from close by it is under the aim (hud.gd)
 		(p["price"] as Label3D).modulate = Color("ffd23f") if can else Color(0.80, 0.80, 0.76)
-		(p["ring"] as Node3D).visible = not mine and before == id
 		var big := 1.0 + (0.18 if before == id else 0.0) + (0.04 * sin(_rules.tick * 0.09) if can else 0.0)
-		(p["tool"] as Node3D).transform.basis = (Basis(Vector3.UP, _rules.tick / 60.0 * (1.1 if can else 0.35) + 0.9) * Basis(Vector3.RIGHT, float(Gear.ON_STAND[id][1]))).scaled(Vector3.ONE * big * float(Gear.ON_STAND[id][0]))
+		it.basis = Basis(Vector3.UP, PI) if mine else (Basis(Vector3.UP, _rules.tick / 60.0 * (1.1 if can else 0.35) + 0.9) * Basis(Vector3.RIGHT, float(Gear.ON_STAND[id][1]))).scaled(Vector3.ONE * big * float(Gear.ON_STAND[id][0]))
 
 # ---- what moves --------------------------------------------------------------------------------------------------------------
 
@@ -358,13 +365,12 @@ func _make_hand(paint: Material) -> void:
 	for i in 4:                                       # the fingers round the grip
 		f.lump(Vector3(-0.045, 0.015 - i * 0.026, -0.075 + i * 0.004), Vector3(0.042, 0.017, 0.026), 6, 4, skin.darkened(0.06))
 	_fist = _piece(f.mesh(paint), _hand)
-	_gear = {}
-	for t: Dictionary in _rules.data["tools"]:
-		var m := Gear.mesh(t["id"], paint)
-		if m != null:
-			_gear[t["id"]] = _piece(m, _hand)
-			_gear[t["id"]].scale = Vector3.ONE * float(Gear.IN_HAND[t["id"]][0])
-			_gear[t["id"]].position = Gear.IN_HAND[t["id"]][1]
+	_gears = {}
+	for id: String in _stands:
+		_gears[id] = _stands[id]["shape"]
+	_gear = _piece(null, _hand)
+	for part: MeshInstance3D in [_open_hand, _fist, _gear]:
+		part.layers |= INDOORS
 
 func _make_falling(paint: Material) -> void:
 	var cob := Shapes.new()
@@ -542,8 +548,11 @@ func _show_hub() -> void:
 func _show_hand() -> void:
 	_open_hand.visible = _rules.held == "hand"
 	_fist.visible = not _open_hand.visible
-	for id: String in _gear:
-		_gear[id].visible = _rules.held == id
+	_gear.visible = _gears.has(_rules.held)
+	if _gear.visible:
+		_gear.mesh = _gears[_rules.held]
+		_gear.scale = Vector3.ONE * float(Gear.IN_HAND[_rules.held][0])
+		_gear.position = Gear.IN_HAND[_rules.held][1]
 	var since: int = _rules.tick - _rules.struck_at
 	var till: int = _rules.ready_at - _rules.tick
 	var out := 1.0 - smoothstep(0.0, 16.0, since) if since >= 0 and since < 16 else 0.0

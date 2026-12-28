@@ -12,7 +12,8 @@ const BLOCK := 2                          # and of a clump: fields are made of s
 const WHOLE_WITHIN := 6.0                 # metres to a small square in which its plants are drawn whole
 const CLUMPS_BEYOND := 16.0               # metres to a big square from which its corn is clumps
 const BARE_BEYOND := 34.0                 # and from which a clump is one triangle a plant
-const AHEAD := 14.0                       # metres before that at which its small squares are made
+const AHEAD := 8.0                        # metres before that at which its small squares are made
+const GONE_BEYOND := 34.0                 # and from which they are given up again: however far one walks, there are never more than those around
 const MAKE_A_TICK := 1                    # small squares made in one tick
 const WRITE_A_TICK := 12                  # squares written anew in one tick, the nearest first
 
@@ -187,6 +188,13 @@ func _make(n: int) -> void:
 	(s["node"] as Node3D).visible = false
 	_old[n] = true
 
+func _give_up(n: int) -> void:
+	if _small[n]["node"] != null:
+		(_small[n]["node"] as Node).queue_free()
+		_small[n]["node"] = null
+		_small[n].erase("rows")
+		_old.erase(n)
+
 static func _away(box: Rect2, from: Vector2) -> float:
 	return from.distance_to(from.clamp(box.position, box.end))
 
@@ -202,6 +210,9 @@ func near(eye: Vector2, now := false) -> void:
 				for n in big["small"]:
 					if _small[n]["node"] == null:
 						_to_make.append([away, n])
+			elif away > GONE_BEYOND and not big["near"]:
+				for n in big["small"]:
+					_give_up(n)
 			var close: bool = away < CLUMPS_BEYOND + (2.0 if big["near"] else 0.0)      # who stands at the line does not see it flicker
 			big["wants"] = close
 			var clump := _bare if away > BARE_BEYOND else _clump
