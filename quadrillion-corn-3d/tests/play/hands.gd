@@ -26,8 +26,12 @@ func note(what: String, more := {}) -> void:
 	log_rows.append(row)
 	print("PLAY %s" % JSON.stringify(row))
 
+## At least so many ticks, and two frames: what the hands do reaches the game with the next frame, and a slow frame has several ticks in it.
 func ticks(n: int) -> void:
+	var from := Engine.get_process_frames()
 	for i in n:
+		await tree.physics_frame
+	while Engine.get_process_frames() < from + 2:
 		await tree.physics_frame
 
 func shot(id: String) -> void:
