@@ -146,10 +146,10 @@ That question is why the POC exists; a summary that dodges it is worth nothing.
 
 When something bites you — a Godot API that does not exist, a type inference
 error, a wrong assumption about the engine — write it down where the next run
-will read it before starting. That is `CLAUDE.md`. **In this repository
-`CLAUDE.md` only imports `AGENTS.md`, so the lesson goes in `AGENTS.md` under
-"실수와 교훈"**; splitting rules across both files is what that import exists to
-prevent.
+will read it before starting. **In this repository that is `lessons/`**: put it
+at the top of the file for its topic (`lessons/README.md` says which). Read the
+file for the work you are about to do before you start. `AGENTS.md` holds rules
+only, and `CLAUDE.md` only imports it.
 
 Write the cause and the prevention, not the symptom. "It failed" helps nobody;
 "`Rect2` has no `translated()`, construct `Rect2(pos + offset, size)` instead"

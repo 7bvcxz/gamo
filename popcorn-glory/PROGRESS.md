@@ -8,14 +8,14 @@
 - **2026-11-16: 3층 공장 로드맵(Step 13–48, #126–#161) 시작.** 소유자가 로드맵 구현을 승인했다(유료 서비스·외부 상업 출시·파괴적 작업·다른 게임 변경은 제외).
   설계 원본은 `design/VISION.md`부터 아홉 문서. 결정 기록 `design/DECISIONS.md`(소유자 질문: D-07 옛 가게 가져오기, D-15).
 - 살아 있는 빌드: 공개 **0.48.1**(3층 공장 `#factory`가 선택 화면의 첫 칸, 출시 후보, 소유자 Go/No-Go 대기 — `OWNER_REVIEW.md`, `RELEASE_CHECKLIST.md`). 0.12.x 가게 `#stand`와 A·B·C도 선택 화면에 남아 있다.
-- 작업 위치: `/home/merti/Workspace/gamo-popcorn`(브랜치 `popcorn-work`), `git fetch && git rebase origin/main && git push origin popcorn-work:main`. 메인 체크아웃에서는 git을 쓰지 않는다.
+- 작업 위치: 저장소의 체크아웃에서 `main`으로 일한다. worktree는 만들지 않는다(전에 쓰던 `popcorn-work`는 없어졌다).
 - 유료 그림 도구는 쓰지 않는다(D-08). 그림은 SVG·도형, 소리는 합성.
 - K12: 긴 묶음 전후로 `uptime`·`free -m`을 적는다. 공유 S23은 조정 파일로 빌리고 기본 상태로 돌려준다.
 
 ## 작업 방식
 
 `design/WORKFLOW.md`가 원본이다. 요약: 이슈 읽기 → `popcorn-glory/`만 구현 → 실제 검증 → 관련 경로만
-`git commit -- <경로>` → `git pull --rebase` → push → 이 파일과 루트 `Progress.md` 갱신 → 이슈에 한국어 완료
+`git commit -- <경로>` → `git pull --rebase` → push → 이 파일 갱신(상태가 바뀌면 루트 `Progress.md`의 줄도) → 이슈에 한국어 완료
 보고 → close.
 
 ## Step 기록

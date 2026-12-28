@@ -355,7 +355,7 @@ Z, 오른쪽으로 850ms 걷고 위를 보고 Z" 같은 타이밍 홀드가 열�
 > 나온다. 같은 질문을 `test_crowd`가 정확히 답한다 — 화면은 그것이 이상해 *보이는지*를,
 > 테스트는 그것이 실제로 어긋나는지를 본다.
 
-브라우저 검사 준비물은 `AGENTS.md`의 "실수와 교훈"과
+브라우저 검사 준비물은 루트의 `lessons/testing.md`와
 `~/.claude` 메모리의 browser-test-setup에 있다. 요약: Playwright를 스크래치패드에
 설치하고 `--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader`로 띄운다.
 **준비 완료 판정은 "캔버스가 있다"가 아니라 "캔버스에 색이 두 가지 이상 그려졌다"이다.**

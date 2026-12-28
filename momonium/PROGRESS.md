@@ -28,7 +28,7 @@
   게임 결과를 바꾸지 않는 최적화만 한다 — 해시가 바뀌면 최적화가 아니라 규칙 변경이다.
 - 밸런스(Step 42): 숫자는 `data/`에만, 테스트는 데이터에서 읽는다. 목표와 도구는 `design/BALANCE.md`,
   플레이 봇은 `tools/playtest/`(`run.gd` 보고서·`tune.gd` 후보 비교). 데이터를 바꾸면 `budgets.json` 해시를 새로 적는다.
-- 보류: HeyDive 등록(AGENTS.md의 새 게임 규칙) — `heydive-server`(다른 프로젝트)의 시드 코드 + 운영 서버 재빌드가 필요해 **사용자 확인 대기**. Step 43 코멘트와 `design/RELEASE.md`에 필요한 값·절차
+- HeyDive 등록: 됐다. push하면 게임 목록에 저절로 들어간다(2026-12-27부터). `design/RELEASE.md`의 손 등록 절차는 쓰지 않는다
 
 ## 작업 방식 (재개할 때 지킬 것)
 

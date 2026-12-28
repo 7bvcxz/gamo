@@ -8,7 +8,7 @@
 4. 관련 경로만 커밋한다: `git commit -- popcorn-glory <등록 파일들>`. 이 작업 트리는 여러 gamo 세션이 함께 쓰므로
    `git add -A`·`git commit -a`를 쓰지 않고, 커밋 직전에 `git diff --cached --stat`을 읽는다.
 5. `git pull --rebase` 뒤 `main`에 push. 사이트 산출물(`docs/_next` 등)이 충돌하면 rebase 뒤 사이트를 다시 빌드한다.
-6. 이 폴더의 `PROGRESS.md`와 루트 `Progress.md`의 `## popcorn-glory`를 갱신한다.
+6. 이 폴더의 `PROGRESS.md`를 갱신한다. 상태가 바뀌면 루트 `Progress.md`의 줄도 고친다.
 7. 이슈에 **한국어 완료 보고**(구현·변경 파일·결정·URL·테스트 실측·증거·문제·커밋 SHA·인계)를 코멘트로 남기고,
    수락 조건을 확인한 뒤 close한다. 막히면 열어 두고 막힌 이유를 쓴다.
 
