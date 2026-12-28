@@ -57,6 +57,11 @@
       "consumer": "rules.tick"
     },
     {
+      "where": "src/view/sound.gd:*",
+      "domain": "presentation-free",
+      "consumer": "the voices: which sound at which tick follows from the rules' news, how long it sounds is wall time; no rule asks"
+    },
+    {
       "where": "tests/play/draw_map.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -200,6 +205,12 @@
       "file": "src/rules.gd",
       "symbol": "here",
       "purpose": "the field the player is in",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "where",
+      "purpose": "the hub, a field or outside",
       "query": true
     },
     {
