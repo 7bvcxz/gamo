@@ -140,7 +140,40 @@
    "hold_ticks": 120
   }
  ],
- "assertions": [],
+ "assertions": [
+  {
+   "at": "end",
+   "path": "harvested",
+   "op": "==",
+   "value": 3
+  },
+  {
+   "at": "end",
+   "path": "corn",
+   "op": "==",
+   "value": 3
+  },
+  {
+   "event": "hit",
+   "count": 7
+  },
+  {
+   "event": "harvested",
+   "count": 3
+  },
+  {
+   "at": "end",
+   "path": "player.where",
+   "op": "==",
+   "value": "field"
+  },
+  {
+   "at": "end",
+   "path": "player.yaw",
+   "op": ">",
+   "value": 0.377
+  }
+ ],
  "end": {
   "max_ticks": 1000,
   "until": {
