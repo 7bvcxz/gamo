@@ -545,12 +545,12 @@
     {
       "where": "src/view/corn_view.gd:plain_mesh",
       "class": "presentation",
-      "note": "The same plant from afar"
+      "note": "The same plant from a few steps away"
     },
     {
       "where": "src/view/corn_view.gd:clump_mesh",
       "class": "presentation",
-      "note": "Four plants of a block from far away"
+      "note": "Four plants of a block from far away, three triangles each"
     },
     {
       "where": "src/view/corn_view.gd:tint",

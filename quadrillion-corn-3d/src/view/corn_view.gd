@@ -11,7 +11,7 @@ const BIG := 24                           # and of a big one
 const BLOCK := 2                          # and of a clump: fields are made of such blocks (field.gd), so a clump is of one field
 const WHOLE_WITHIN := 6.0                 # metres to a small square in which its plants are drawn whole
 const CLUMPS_BEYOND := 16.0               # metres to a big square from which its corn is clumps
-const BARE_BEYOND := 45.0                 # and from which a clump has only its leaves' outline: half the corners, for the most of the plants
+const BARE_BEYOND := 34.0                 # and from which a clump is one triangle a plant
 const AHEAD := 14.0                       # metres before that at which its small squares are made
 const MAKE_A_TICK := 1                    # small squares made in one tick
 const WRITE_A_TICK := 12                  # squares written anew in one tick, the nearest first
@@ -61,35 +61,37 @@ static func corn_mesh(of: Material) -> ArrayMesh:
 	s.leaf(Vector3(0.03, 1.03, 0.02), Vector3(0.6, 0.0, 0.8), 0.12, 0.05, 0.26, 0.06, 2, dark, light)
 	return s.mesh(of)
 
-## The same plant from afar: the leaves in two pieces, the cob a diamond.
+## The same plant from a few steps away: four leaves in two pieces, the cob a diamond.
 static func plain_mesh(of: Material) -> ArrayMesh:
 	var s := Shapes.new()
 	var dark := Color("3f7a2c")
 	var light := Color("8fbf4a")
 	s.pipe(Vector3.ZERO, Vector3(0.0, 2.05, 0.0), 0.045, 0.02, 2, Color("7d9b3c"))
-	for i in 5:
+	for i in 4:
 		var a := i * 2.4
-		var up := i / 4.0
-		s.leaf(Vector3(0.0, 0.25 + 1.5 * up, 0.0), Vector3(cos(a), 0.0, sin(a)), 0.62, 0.13, 0.50, 0.55, 2, dark, light)
+		var up := i / 3.0
+		s.leaf(Vector3(0.0, 0.30 + 1.45 * up, 0.0), Vector3(cos(a), 0.0, sin(a)), 0.64, 0.14, 0.50, 0.55, 2, dark, light)
+	var side := Vector3(0.10, 0.0, 0.0)
+	s.tri(Vector3(0.0, 1.95, 0.0), Vector3(0.0, 2.32, 0.0) + side, Vector3(0.0, 2.30, 0.0) - side, Color("e0c26a"), Vector3.UP)
 	for i in 2:
-		var side := Vector3(cos(i * 1.57), 0.0, sin(i * 1.57)) * 0.10
-		s.tri(Vector3(0.0, 2.02, 0.0), Vector3(0.0, 2.32, 0.0) + side, Vector3(0.0, 2.30, 0.0) - side, Color("e0c26a"), Vector3.UP)
-		s.quad(Vector3(0.075, 1.07, 0.02), Vector3(0.075, 1.22, 0.02) + side * 0.55, Vector3(0.075, 1.38, 0.02), Vector3(0.075, 1.22, 0.02) - side * 0.55, Color("ffcf3f"), Vector3(0.3, 0.8, 0.3).normalized())
+		side = Vector3(cos(i * 1.57), 0.0, sin(i * 1.57)) * 0.055
+		s.tri(Vector3(0.075, 1.40, 0.02), Vector3(0.075, 1.12, 0.02) + side, Vector3(0.075, 1.12, 0.02) - side, Color("ffcf3f"), Vector3(0.3, 0.8, 0.3).normalized())
 	return s.mesh(of)
 
-## Four plants of a block from far away: each a pointed mass of leaves, a tassel and a spot of yellow.
+## Four plants of a block from far away, three triangles each: the leaves, broad and pointed, the tassel and a spot of yellow. `bare`: one each, for
+## what is so far that only its outline and colour are left. What a frame costs goes by the triangles in it (evidence/step02), and most plants are far.
 static func clump_mesh(of: Material, cell: float, bare := false) -> ArrayMesh:
 	var s := Shapes.new()
 	var up := Vector3(0.3, 0.85, 0.3).normalized()
 	for i in 4:
 		var at := Vector3((i % 2 - 0.5) * cell, 0.0, (i / 2 - 0.5) * cell)
 		var side := Vector3(cos(i * 0.785 + 0.3), 0.0, sin(i * 0.785 + 0.3))
-		s.tri(at + Vector3(0, 0.05, 0), at + Vector3(0, 1.25, 0) - side * 0.42, at + Vector3(0, 1.0, 0) + side * 0.42, Color("4d8433"), up)
-		s.tri(at + Vector3(0, 2.05, 0), at + Vector3(0, 1.0, 0) + side * 0.42, at + Vector3(0, 1.25, 0) - side * 0.42, Color("79ab42") if not bare else Color("93ae48"), up)
+		s.tri(at + Vector3(0, 2.25 if bare else 2.1, 0), at + Vector3(0, 0.35, 0) - side * 0.52, at + Vector3(0, 0.15, 0) + side * 0.52, Color("7f9f43") if bare else Color("649a3b"), up)
 		if bare:
 			continue
-		s.tri(at + Vector3(0, 1.9, 0), at + Vector3(0, 2.32, 0) + side * 0.10, at + Vector3(0, 2.28, 0) - side * 0.10, Color("e0c26a"), Vector3.UP)
-		s.tri(at + side.cross(Vector3.UP) * 0.05 + Vector3(0, 1.38, 0), at + side.cross(Vector3.UP) * 0.05 + Vector3(0, 1.06, 0) + side * 0.09, at + side.cross(Vector3.UP) * 0.05 + Vector3(0, 1.12, 0) - side * 0.09, Color("ffcf3f"), up)
+		s.tri(at + Vector3(0, 1.85, 0), at + Vector3(0, 2.32, 0) + side * 0.12, at + Vector3(0, 2.28, 0) - side * 0.12, Color("e0c26a"), Vector3.UP)
+		var out := side.cross(Vector3.UP) * 0.05
+		s.tri(at + out + Vector3(0, 1.38, 0), at + out + Vector3(0, 1.04, 0) + side * 0.10, at + out + Vector3(0, 1.10, 0) - side * 0.10, Color("ffcf3f"), up)
 	return s.mesh(of)
 
 ## What a field looks like: its size gives the hue, its place among the others how bright, so that a border is seen.
