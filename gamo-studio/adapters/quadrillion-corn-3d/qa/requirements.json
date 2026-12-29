@@ -254,6 +254,24 @@
    "risk": "high",
    "text": "A build stands alone: nothing of Studio, no test, no tool, no document in it",
    "source": "export_presets.cfg"
+  },
+  {
+   "id": "REQ-GUIDE",
+   "risk": "high",
+   "text": "The first run shows six things one at a time under the upgrade button (hit a plant, one corn, ten corn, make and take a popcorn, sell one, buy the $5 hand), each done only by what really happened, in any order of play, told once, kept by a save, gone when done",
+   "source": "#251; tests/test_guide.gd"
+  },
+  {
+   "id": "REQ-DEMO",
+   "risk": "high",
+   "text": "Under the demo's rule (data policy.tools = demo) each tool is the player's for a new press before its stand, whatever the money, once, with its price still shown; any other word and it is sold at its price to the cent; QA access is neither",
+   "source": "#250; tests/test_shop.gd demo, buying"
+  },
+  {
+   "id": "REQ-STARTER",
+   "risk": "high",
+   "text": "A starter field of exactly a hundred plants stands before the door as a real field, f00, the fourteenth; the thirteen others and every cell keep their numbers; a save of the older map keeps its corn",
+   "source": "#249; tests/test_field.gd first field, older land"
   }
  ]
 }

@@ -112,6 +112,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/test_guide.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/test_hub.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -719,6 +724,21 @@
       "where": "src/rules.gd:_add_up",
       "class": "rule",
       "note": "add up"
+    },
+    {
+      "where": "src/rules.gd:guide_done",
+      "class": "rule",
+      "note": "Whether one of the six is done"
+    },
+    {
+      "where": "src/rules.gd:_guide",
+      "class": "rule",
+      "note": "How many of the six are behind the player"
+    },
+    {
+      "where": "src/rules.gd:guide_now",
+      "class": "rule",
+      "note": "What the first run asks for now"
     },
     {
       "where": "src/rules.gd:tool",
@@ -1439,6 +1459,26 @@
       "where": "src/view/goods.gd:_show_waiting",
       "class": "presentation",
       "note": "As many cobs as wait, up to what the trough holds"
+    },
+    {
+      "where": "src/view/guide.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/guide.gd:say",
+      "class": "presentation",
+      "note": "What is asked for now, in words"
+    },
+    {
+      "where": "src/view/guide.gd:show_tick",
+      "class": "presentation",
+      "note": "`under`"
+    },
+    {
+      "where": "src/view/guide.gd:_draw",
+      "class": "presentation",
+      "note": "draw"
     },
     {
       "where": "src/view/hotbar.gd:build",

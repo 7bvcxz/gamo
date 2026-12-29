@@ -49,6 +49,8 @@ var made := 0                        # popcorn made in this run
 
 var tools: Dictionary = {}           # tool -> true, for each that was paid. The hand is not in it: everyone has one
 var held := "hand"                   # the tool in the hand
+var guide := 0                       # how many of the first run's six things are done (GUIDE)
+var guide_at := -100000              # the tick at which the last of them was done: the screen says so for a moment
 var gifts: Dictionary = {}           # tool -> true: taken for nothing under the demo's rule. Saved; no rule reads it yet (RELEASE.md says what a paid game will do with it)
 var looked := 0                      # the dearest tool the player has stood before with the money for it, by its price
 var ammo := 0                        # popcorn in the gun, ready to fly
@@ -124,6 +126,8 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	news = []
 	news_count = 0
 	luck.seed = luck_seed
+	guide = 0
+	guide_at = -100000
 	_tell("begun", {})
 
 func _solid(box: Rect2, high: float) -> void:
@@ -148,6 +152,7 @@ func step(want: Dictionary = NOTHING) -> void:
 	_fly()
 	_pop()
 	_sell()
+	_guide()
 
 ## A number of the data as it is for this player now: "machine.ticks", "hand.damage", … Every rule that an upgrade may change asks here.
 func value(key: String) -> int:
@@ -247,6 +252,41 @@ func _add_up() -> void:
 			for i in level(u["id"]):
 				extra[key] = int(extra.get(key, 0)) + int(u["adds"][key][i])
 
+# ---- the first run: six things, one at a time ---------------------------------------------------------------------------------------
+
+const GUIDE := ["hit", "one", "ten", "pop", "sell", "hand"]      # what the first run asks for, in this order
+const GUIDE_TEN := 10
+
+## Whether one of the six is done. Each is read from what has really happened in this farm, never from a press or an open page: a blow that
+## reached a plant, a plant that fell, ten of them, a popcorn that was made here and taken out, one that was sold, the first hand that was paid.
+func guide_done(what: String) -> bool:
+	match what:
+		"hit":
+			return struck_at >= 0 or harvested > 0
+		"one":
+			return harvested >= 1
+		"ten":
+			return harvested >= GUIDE_TEN
+		"pop":
+			return made - tray >= 1 or sold >= 1
+		"sell":
+			return sold >= 1
+		"hand":
+			return level("hand") >= 1
+	return true
+
+## How many of the six are behind the player. It only ever grows; several at once in one tick are one step each, and the tick of the last is kept
+## for the screen. Whatever order things are done in, and with whatever tool, the next one shown is the first that is not done.
+func _guide() -> void:
+	while guide < GUIDE.size() and guide_done(GUIDE[guide]):
+		guide += 1
+		guide_at = tick
+		_tell("guided", {"done": GUIDE[guide - 1], "step": guide})
+
+## What the first run asks for now: "" when all six are done.
+func guide_now() -> String:
+	return GUIDE[guide] if guide < GUIDE.size() else ""
+
 # ---- tools: paid once in the house, for good -----------------------------------------------------------------------------------
 
 func tool(id: String) -> Dictionary:
@@ -303,7 +343,7 @@ func _shop(pressed: bool) -> void:
 	for t in data["tools"]:
 		if cents >= int(t["cents"]):
 			looked = maxi(looked, int(t["cents"]))
-	if free_tools() and sold > 0:                    # all of them can be taken: once one has been in the house since the first sale, the arrow rests
+	if free_tools() and guide >= GUIDE.size():       # all of them can be taken: once one has been in the house since the first run was done, the arrow rests
 		looked = data["tools"].map(func(t: Dictionary) -> int: return int(t["cents"])).max()
 	var id := offered() if pressed else ""
 	if id == "" or owns(id):
@@ -328,7 +368,7 @@ func free_tools() -> bool:
 ## Whether there is a tool in the house that can be paid and has not been looked at since it could.
 func tempts() -> bool:
 	if free_tools():                                 # after the first sale, until one has been there
-		return sold > 0 and data["tools"].any(func(t: Dictionary) -> bool: return not owns(t["id"]) and int(t["cents"]) > looked)
+		return guide >= GUIDE.size() and data["tools"].any(func(t: Dictionary) -> bool: return not owns(t["id"]) and int(t["cents"]) > looked)
 	return data["tools"].any(func(t: Dictionary) -> bool: return not owns(t["id"]) and cents >= int(t["cents"]) and int(t["cents"]) > looked)
 
 # ---- the body ----------------------------------------------------------------------------------------------------------------
@@ -744,7 +784,7 @@ func _tell(kind: String, what: Dictionary) -> void:
 ## A save from before it was there keeps what a new game gives it.
 const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "holding", "corn", "popcorn", "cents",
 	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "gifts", "held", "looked", "ammo", "shots", "flying",
-	"zone", "zone_since", "cleared_at", "early", "small", "econ"]
+	"zone", "zone_since", "cleared_at", "early", "small", "econ", "guide", "guide_at"]
 
 func to_save() -> Dictionary:
 	var out := {"luck_seed": str(luck.seed), "luck_state": str(luck.state), "corn_now": field.hp.compress(FileAccess.COMPRESSION_ZSTD), "map": field.mark()}
@@ -783,6 +823,12 @@ func from_save(s: Dictionary) -> void:
 		flying = {"to": int(air["to"]), "yaw": float(air["yaw"]), "from": air["from"], "fired": int(air["fired"]), "lands": int(air["lands"])}
 	if popping_until != 0 and popping == 0:
 		popping = 1                                # a save from before there were pots
+	if not s.has("guide"):                         # a save from before there was a first run: what is done is done, and nothing is said about it
+		guide = 0
+		while guide < GUIDE.size() and guide_done(GUIDE[guide]):
+			guide += 1
+		guide_at = -100000
+	guide = clampi(guide, 0, GUIDE.size())
 	came_from = clampi(econ, 1, ECON) if s.has("econ") else 1
 	if came_from < 2:                              # begun when a batch was ten popcorn, and one more for each "yield": what was already in the pot is
 		var out := popping * (10 + level("yield"))    # finished as it was promised. Corn that only waits is corn, and popcorn that is done stays done

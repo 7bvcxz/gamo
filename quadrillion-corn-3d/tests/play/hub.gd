@@ -54,7 +54,7 @@ func run() -> void:
 	await after("loaded", 120)
 	await still("02_popping")
 	# off to the stall side and back: the machine works alone
-	ok(await h.go(Vector2(-4.0, 1.2), 0.6), "away from it")
+	ok(await h.go(Vector2(-10.6, -2.4), 0.6), "away from it")
 	for i in 40:
 		h.turn_to(m, 1.6)
 		await physics_frame

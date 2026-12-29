@@ -8,6 +8,14 @@ const WORDS := {
 	"price": {"en": "Sale Price", "ko": "판매 값"},
 	"walk": {"en": "Walk Speed", "ko": "걷는 속도"},
 	"demo_free": {"en": "DEMO  FREE", "ko": "체험판 무료"},
+	"guide_hit": {"en": "Hit a corn plant", "ko": "옥수수를 치세요"},
+	"guide_one": {"en": "Harvest a corn", "ko": "옥수수 하나 거두기"},
+	"guide_ten": {"en": "Harvest corn", "ko": "옥수수 거두기"},
+	"guide_pop": {"en": "Make popcorn", "ko": "팝콘 만들기"},
+	"guide_popping": {"en": "Popping…", "ko": "튀기는 중…"},
+	"guide_take": {"en": "Take the popcorn", "ko": "팝콘 꺼내기"},
+	"guide_sell": {"en": "Sell popcorn", "ko": "팝콘 팔기"},
+	"guide_hand": {"en": "Upgrade your hand", "ko": "손 업그레이드"},
 }
 
 static var lang := ""                      # "en" or "ko"; "" until it is asked for the first time. A test sets it

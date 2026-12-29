@@ -135,7 +135,8 @@
       "requirements": [
         "REQ-SHOP",
         "REQ-TOOLS",
-        "REQ-QA"
+        "REQ-QA",
+        "REQ-DEMO"
       ],
       "paths": [
         "src/**",
@@ -230,7 +231,8 @@
       "requirements": [
         "REQ-FIELDS",
         "REQ-SHUT",
-        "REQ-PICTURE"
+        "REQ-PICTURE",
+        "REQ-STARTER"
       ],
       "paths": [
         "src/**",
@@ -402,6 +404,28 @@
       "always": true,
       "with": {
         "validate": true
+      }
+    },
+    {
+      "id": "guide",
+      "type": "godot-script",
+      "title": "The first run's six things: what counts as done, any order, saves, by keys from nothing, and where the panel is (tests/test_guide.gd)",
+      "requirements": [
+        "REQ-GUIDE"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_guide.gd"
       }
     }
   ]

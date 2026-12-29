@@ -5,6 +5,7 @@ extends Control
 const Hotbar := preload("res://src/view/hotbar.gd")
 const Bonuses := preload("res://src/view/bonuses.gd")
 const Words := preload("res://src/words.gd")
+const Guide := preload("res://src/view/guide.gd")
 const HINT_AFTER := 20 * 60               # ticks without a first blow before the mouse is drawn (the repository's rule: help comes late, or never)
 
 var field_box: Control = null
@@ -32,6 +33,7 @@ var bar: Control = null                   # hotbar.gd: the tools
 var bonuses: Control = null               # bonuses.gd: what the field here gives, what is given for good, and the feast when one is done
 var deal: Control = null                  # before a stand: a press takes what is on it, for this much
 var deal_text: Label = null
+var guide: Control = null                 # guide.gd: the first run's six things, under the upgrade button
 var deal_free: Label = null                # beside the price while the demo gives the tools away
 var gain: Label = null                    # what the last sale brought
 
@@ -110,6 +112,9 @@ func build() -> void:
 	deal_free.add_theme_color_override("font_color", Color("9be870"))
 	bonuses = Bonuses.new()
 	add_child(bonuses)
+	guide = Guide.new()
+	add_child(guide)
+	guide.build()
 	bonuses.build()
 	bar = Hotbar.new()
 	add_child(bar)
@@ -182,6 +187,7 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	_say(field_text, "%s / %s" % [number(rules.field.cut[c]), number(int(rules.field.clusters[c]["size"]))] if c >= 0 else "")
 	field_text.modulate = Color("ffd23f") if c >= 0 and rules.cleared(c) else Color.WHITE
 	bonuses.show_tick(rules, field_box, paused, fingers)
+	guide.show_tick(rules, Rect2(upgrade.position, upgrade.size), paused)
 	_show_money(rules)
 	_say(corn_text, number(rules.corn))
 	_say(popcorn_text, number(rules.popcorn))
