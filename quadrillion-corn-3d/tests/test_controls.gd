@@ -312,6 +312,13 @@ func keyboard() -> void:
 	key(KEY_ESCAPE, false)
 	await ticks(2)
 	ok(not main.paused, "and Escape goes on")
+	# Android's Back. A third one would end the game: tests/android.sh does that on a phone
+	main._press("upgrades")
+	main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	ok(main.page == "" and not main.paused, "Back on the upgrade page closes the page and nothing else")
+	main.notification(Node.NOTIFICATION_WM_GO_BACK_REQUEST)
+	ok(main.paused and not quit_on_go_back, "Back in the field pauses, and the engine does not end the game by itself")
+	main._go_on()
 
 func pointer() -> void:
 	var r: RefCounted = main.rules

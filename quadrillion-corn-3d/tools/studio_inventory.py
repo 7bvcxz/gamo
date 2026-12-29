@@ -22,6 +22,7 @@ MAIN = {
     'save': ('io', "the run into the player's file"),
     '_begin_again': ('rule', 'a new farm, asked for by a press of three seconds: the old one is put away beside the save'),
     'show_now': ('presentation', 'the picture of the rules as they are, whatever they were before'),
+    'go_back': ('hold', "Android's Back: closes the tree, then pauses, and on the pause screen saves and leaves"),
     '_input': ('environment', "fingers, and a key that is being chosen on the pause screen"),
     '_fit': ('presentation', 'the size of the canvas, on its side or upright'),
     '_settings_changed': ('io', "the player's keys and the speed of the head: into the engine's table and into their file"),

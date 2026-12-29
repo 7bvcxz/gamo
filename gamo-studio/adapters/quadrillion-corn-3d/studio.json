@@ -557,6 +557,14 @@
       "note": "saves when the window is asked to close, loses the focus or is put away"
     },
     {
+      "where": "src/main.gd:go_back",
+      "class": "hold",
+      "note": "Android's Back: closes the tree, then pauses, and on the pause screen saves and leaves",
+      "hold_reasons": [
+        "paused"
+      ]
+    },
+    {
       "where": "src/main.gd:_input",
       "class": "environment",
       "note": "fingers, and a key that is being chosen on the pause screen"

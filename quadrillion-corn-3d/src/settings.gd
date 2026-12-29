@@ -82,6 +82,6 @@ static func _add(action: String, key: Key) -> void:
 
 ## What is written on that key of this keyboard.
 static func name_of(key: Key) -> String:
-	var knows := not DisplayServer.get_name() in ["headless", "web"]      # these two have no such call, and say so as an error
+	var knows := DisplayServer.get_name() in ["X11", "Wayland", "Windows", "macOS"]      # the others (a page, a phone) have no such call, and say so as an error
 	var here := DisplayServer.keyboard_get_keycode_from_physical(key) if knows else key
 	return OS.get_keycode_string(here if here != KEY_NONE else key)

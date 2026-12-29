@@ -13,6 +13,8 @@
 | 소리 | `assets/sounds/`, `tools/build_sfx.py`가 만든다(남의 소리는 없다). 무엇이 언제 나는지는 `src/view/sound.gd` |
 | 진행 기록 | `PROGRESS.md` |
 | 시험 | `TESTS.md` |
+| 직접 해 볼 때 볼 것 | `PLAYTEST.md` |
+| 공개하기 전에: 등록 제안, 순서, 알고 있는 것 | `RELEASE.md` |
 
 ```bash
 godot --path quadrillion-corn-3d            # 플레이. 저장은 진짜 저장 폴더에 남는다

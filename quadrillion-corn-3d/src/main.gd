@@ -229,11 +229,23 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		save()
 		get_tree().quit()
+	elif what == NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
+		go_back()
 	elif what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		if is_node_ready():
 			_holds = false
 			touch.let_go()
 			save()                        # a phone puts the game away and may never bring it back
+
+## Android's Back: out of the tree, then to the pause screen, and only from there out of the game.
+func go_back() -> void:
+	if page != "" and not paused:
+		_go_on()
+	elif not paused:
+		set_paused(true)
+	else:
+		save()
+		get_tree().quit()
 
 ## Fingers and a key that is being chosen come before everything else; what the pause screen's own buttons take never reaches the world.
 func _input(event: InputEvent) -> void:
