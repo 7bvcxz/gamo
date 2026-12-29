@@ -46,7 +46,7 @@ func run() -> void:
 	h.note("ten corn", {"walked_m": snappedf(r.walked, 0.1)})
 	await h.shot("05_ten")
 	var m := Vector2(r.data["machine"]["x"], r.data["machine"]["z"])
-	ok(await h.walk_to(m, 2.3), "at the machine")
+	ok(await h.go(m, 2.3), "at the machine")
 	await h.ticks(2)
 	ok(r.corn == 0 and r.popping_until != 0, "the machine took exactly ten and pops")
 	h.note("popping")
@@ -59,10 +59,10 @@ func run() -> void:
 	var when := {}
 	for n in r.news:
 		when[n["kind"]] = int(n["tick"])
-	ok(when["popped"] - when["popping"] == 180 and r.popcorn == 1, "three seconds after the machine took the ten corn there is one popcorn")
+	ok(int(when.get("popped", -1)) - int(when.get("popping", 0)) == 180 and r.popcorn == 1, "three seconds after the machine took the ten corn there is one popcorn")
 	await h.shot("07_popped")
 	var s := Vector2(r.data["stall"]["x"], r.data["stall"]["z"])
-	ok(await h.walk_to(s, 2.5), "at the stall")
+	ok(await h.go(s, 2.5), "at the stall")
 	await h.ticks(2)
 	h.note("first sale", {"cents": r.cents})
 	ok(r.cents == 1000 and r.popcorn == 0, "one popcorn is 10 dollars")

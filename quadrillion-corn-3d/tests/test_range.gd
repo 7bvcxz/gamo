@@ -94,7 +94,7 @@ func air() -> void:
 		var there: Array = r.news.filter(func(n: Dictionary) -> bool: return int(n["seq"]) > since and n["kind"] == "bonk")[0]["at"]
 		var seen: Vector3 = Vector3(there[0], there[1], there[2]) - r.eye()
 		ok(seen.normalized().angle_to(Vector3(0, -0.12, 1).normalized()) < 0.03, "and hits it where the middle of the picture is: %.3f rad off" % seen.normalized().angle_to(Vector3(0, -0.12, 1).normalized()))
-	for row: Array in [["wall", Vector3(0, 0, 8.0), PI * 0.5, 0.1], ["corn", Vector3(0.4, 0, -8.6), 0.0, -0.1], ["ground", Vector3(0.4, 0, 0.4), PI * 0.5, -0.6]]:
+	for row: Array in [["wall", Vector3(0, 0, 8.0), PI * 0.5, 0.1], ["corn", Vector3(0.4, 0, -8.6), 0.0, -0.1], ["ground", Vector3(9.0, 0, 0.4), PI * 0.5, -0.6]]:
 		r.pos = row[1]
 		r.yaw = row[2]
 		r.pitch = row[3]
@@ -105,7 +105,7 @@ func air() -> void:
 		steps(r, 80)
 		var by: Array = r.news.filter(func(n: Dictionary) -> bool: return int(n["seq"]) > since and n["kind"] == "spent").map(func(n: Dictionary) -> String: return n["by"])
 		ok(by == [row[0]], "it ends at the %s: %s" % [row[0], by])
-	r.pos = Vector3(0.4, 0, 0.4)
+	r.pos = Vector3(9.0, 0, 0.4)
 	r.pitch = 1.4
 	r.ammo = 7
 	steps(r, 65, {"harvest": true})
@@ -207,7 +207,7 @@ func many() -> void:
 func edges() -> void:
 	var r := holding("rocket")
 	r.pitch = -0.02
-	r.pos = Vector3(0.4, 0, 0.4)
+	r.pos = Vector3(9.0, 0, 0.4)
 	r.yaw = 0.0
 	ok(r.aimed() >= 0 and r.targets().size() >= 28, "from the middle of the hub it reaches the first field")
 	ok(r.here() == -1 and r.where() == "hub", "which does not make the hub a field")
@@ -216,7 +216,7 @@ func edges() -> void:
 	r.pos = beside(r, "machine", 2.8)
 	r.yaw = 0.0
 	ok(r.aimed() < 0, "nor through the machine")
-	r.pos = beside(r, "machine", 2.8) + Vector3(3.6, 0, 0)
+	r.pos = beside(r, "machine", 2.8) + Vector3(1.8, 0, 0)
 	ok(r.aimed() >= 0, "beside it, it does")
 	r.pitch = 0.6
 	var since: int = r.news_count
@@ -235,7 +235,7 @@ func edges() -> void:
 	ok(at.size() == 2 and at[1] - at[0] == 120, "one every two seconds, and none when the corn is out of reach: %s" % [at])
 	r = holding("rocket")
 	r.data["rocket"]["cooldown_ticks"] = 1
-	r.pos = Vector3(0.4, 0, 0.4)
+	r.pos = Vector3(9.0, 0, 0.4)
 	r.pitch = -0.02
 	since = r.news_count
 	steps(r, 12, {"harvest": true})
@@ -246,7 +246,7 @@ func edges() -> void:
 func saved() -> void:
 	for tool: String in ["gun", "rocket"]:
 		var r := holding(tool, 3)
-		r.pos = Vector3(0.4, 0, 0.4)
+		r.pos = Vector3(9.0, 0, 0.4)
 		r.pitch = 0.05 if tool == "gun" else -0.02
 		steps(r, 60 if tool == "gun" else 8, {"harvest": true})
 		ok(not r.shots.is_empty() if tool == "gun" else not r.flying.is_empty(), "%s: something is in the air" % tool)

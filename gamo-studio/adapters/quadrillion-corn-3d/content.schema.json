@@ -579,6 +579,51 @@
          }
         }
        }
+      },
+      "starter": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "id",
+        "col0",
+        "row0",
+        "cols",
+        "rows"
+       ],
+       "properties": {
+        "id": {
+         "type": "string",
+         "x-role": "id"
+        },
+        "col0": {
+         "type": "integer",
+         "minimum": -200,
+         "maximum": 200,
+         "x-role": "area",
+         "x-unit": "cells"
+        },
+        "row0": {
+         "type": "integer",
+         "minimum": -200,
+         "maximum": 200,
+         "x-role": "area",
+         "x-unit": "cells"
+        },
+        "cols": {
+         "type": "integer",
+         "minimum": 2,
+         "maximum": 100,
+         "x-role": "area",
+         "x-unit": "cells"
+        },
+        "rows": {
+         "type": "integer",
+         "minimum": 2,
+         "maximum": 100,
+         "x-role": "area",
+         "x-unit": "cells"
+        }
+       }
       }
      }
     },

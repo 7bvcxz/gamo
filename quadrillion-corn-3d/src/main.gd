@@ -11,6 +11,7 @@ const Pause := preload("res://src/view/pause.gd")
 const Upgrades := preload("res://src/view/upgrades.gd")
 const Sound := preload("res://src/view/sound.gd")
 const Settings := preload("res://src/settings.gd")
+const Words := preload("res://src/words.gd")
 const SAVE_EVERY := 600                   # ticks between two saves
 const TURN_PER_PIXEL := 0.0022            # radians for one pixel of the mouse
 const DEAF_AFTER_CATCH := 6               # ticks after the pointer is taken in which its motion is not the hand's
@@ -50,6 +51,7 @@ func _ready() -> void:
 			save())
 		JavaScriptBridge.get_interface("window").addEventListener("pagehide", _on_leave)
 		JavaScriptBridge.get_interface("document").addEventListener("visibilitychange", _on_leave)
+	Words.add_font()
 	view = WorldView.new()
 	add_child(view)
 	var over := CanvasLayer.new()
@@ -146,7 +148,7 @@ func new_game(fresh: bool) -> void:
 	var saved := {} if fresh else Save.read(_path())
 	if not saved.is_empty():
 		rules.from_save(saved)
-		if rules.came_from < rules.ECON:
+		if rules.came_from < rules.ECON or rules.old_land:
 			Save.copy_aside(_path())          # the game as the older build left it
 	_turned = Vector2.ZERO
 	sound.forget(rules)
@@ -197,7 +199,7 @@ func _process(_delta: float) -> void:
 func _look() -> void:
 	view.look(Engine.get_physics_interpolation_fraction() if smooth else 1.0, (_turned + touch._turned) * settings.look)
 	var to: String = view.wanted()
-	hud.point(view.camera, null if to == "" else Vector3(rules.data[to]["x"], 1.6, rules.data[to]["z"]))
+	hud.point(view.camera, view.next_field() if to == "" else Vector3(rules.data[to]["x"], 1.6, rules.data[to]["z"]))
 
 ## What the hands say in this tick.
 func _want() -> Dictionary:

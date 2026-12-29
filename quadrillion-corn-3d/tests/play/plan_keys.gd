@@ -4,12 +4,16 @@ extends SceneTree
 ## rules or the map change:  godot --headless --path . --script res://tests/play/plan_keys.gd
 const Rules := preload("res://src/rules.gd")
 const SCENARIO := "res://../gamo-studio/adapters/quadrillion-corn-3d/scenarios/first-minute.json"
-const LAST := 2700
+const LAST := 4200
 const KEYS := {"W": Vector2(0, 1), "S": Vector2(0, -1), "A": Vector2(-1, 0), "D": Vector2(1, 0)}
 
 var r := Rules.new()
 var down: Dictionary = {}              # what is held -> since when
 var inputs: Array = []
+var route: Array = []                  # the way round the starter field: before the house, then up the lane beside it
+const YARD := 0.9                      # between the starter field and the house
+const WEST := -5.5                     # between it and the machine
+const EAST := 4.4                      # and between it and the stall
 
 func _initialize() -> void:
 	r.begin(JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json")), 1)
@@ -17,10 +21,15 @@ func _initialize() -> void:
 	var stage := "cut"
 	while r.tick < LAST - 40:
 		var hold := {}
+		while not route.is_empty() and r.place().distance_to(route[0]) < 0.45:
+			route.pop_front()
 		match stage:
 			"cut":
 				if r.corn >= 10:
 					stage = "machine"
+					route = [Vector2(r.pos.x, YARD), Vector2(WEST, YARD), Vector2(WEST, float(r.data["machine"]["z"]) + 1.6)]
+				elif not route.is_empty():
+					_go(hold, route[0], 0.2)
 				elif r.aimed() >= 0:
 					hold["Mouse" if sales == 0 else "F"] = true
 				else:
@@ -28,14 +37,16 @@ func _initialize() -> void:
 			"machine":
 				if r.at_building("machine") and r.popcorn >= 1:
 					stage = "stall"
-				elif not _near("machine", 2.4):
-					_go(hold, _spot("machine"), 2.3)
+					route = [Vector2(WEST, YARD), Vector2(EAST, YARD), Vector2(EAST, float(r.data["stall"]["z"]) + 1.2)]
+				elif not route.is_empty():
+					_go(hold, route[0], 0.2)
 			"stall":
 				if r.popcorn == 0:
 					sales += 1
 					stage = "cut"
-				else:
-					_go(hold, _spot("stall"), 2.5)
+					route = [Vector2(EAST, YARD), Vector2(float(r.data["spawn"]["x"]), YARD)]
+				elif not route.is_empty():
+					_go(hold, route[0], 0.2)
 		_tick(hold)
 	_tick({})
 	while r.tick < LAST:
@@ -58,7 +69,7 @@ func _initialize() -> void:
 	var f := FileAccess.open(file, FileAccess.WRITE)
 	f.store_string(JSON.stringify(s, " ", false) + "\n")
 	f.close()
-	print("plan: %d inputs, %d harvested, $%d, corn %d, %d of news" % [inputs.size(), r.harvested, r.cents / 100, r.corn, r.news_count])
+	print("plan: %d inputs, %d harvested, $%d, corn %d, %d of news; at the end at %s with %d popcorn, %d in the tray, %d in the hopper, route %s" % [inputs.size(), r.harvested, r.cents / 100, r.corn, r.news_count, r.place(), r.popcorn, r.tray, r.hopper, route])
 	quit(0 if r.cents > 0 and r.news_count <= 256 else 1)
 
 func _tick(hold: Dictionary) -> void:

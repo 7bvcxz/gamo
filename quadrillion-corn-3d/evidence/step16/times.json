@@ -1,0 +1,62 @@
+{
+ "first_field_seconds_to_clear": {
+  "what": "tests/test_pacing.gd first field: from the spawn, always the nearest plant, button held, headless. Tools given (QA access)",
+  "bare hand": 298.2,
+  "hand, first upgrade": 198.5,
+  "hand, wide x2 and quick x1": 58.2,
+  "rake": 59.5,
+  "vacuum": 16.4,
+  "rocket": 6.6
+ },
+ "sittings_on_the_new_yard": [
+  {
+   "hands": "quick",
+   "minutes": 15,
+   "firsts_s": {
+    "corn": 2.1,
+    "popcorn": 34.7,
+    "rake": 497.8,
+    "sale": 38.8,
+    "upgrade": 39.5
+   },
+   "corn": 1202,
+   "earned_dollars": 1381,
+   "purchases": 21,
+   "share_of_the_time": {
+    "cut": 0.57,
+    "page": 0.02,
+    "shop": 0.01,
+    "wait": 0.11,
+    "walk": 0.29
+   },
+   "longest_without_a_purchase_s": 110
+  },
+  {
+   "hands": "slow",
+   "minutes": 15,
+   "firsts_s": {
+    "corn": 2.1,
+    "popcorn": 36.2,
+    "rake": 626.0,
+    "sale": 42.6,
+    "upgrade": 44.4
+   },
+   "corn": 792,
+   "earned_dollars": 770,
+   "purchases": 18,
+   "share_of_the_time": {
+    "cut": 0.47,
+    "page": 0.03,
+    "shop": 0.01,
+    "wait": 0.09,
+    "walk": 0.39
+   },
+   "longest_without_a_purchase_s": 127
+  }
+ ],
+ "before_the_starter_field_quick_hands": {
+  "first corn s": 3.8,
+  "first sale s": 38,
+  "rake s": 453
+ }
+}

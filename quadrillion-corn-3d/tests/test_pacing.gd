@@ -16,7 +16,8 @@ func _init() -> void:
 	every_tool()
 	faster()
 	prices()
-	done("pacing", ["order", "every_tool", "faster", "prices"])
+	first_field()
+	done("pacing", ["order", "every_tool", "faster", "prices", "first field"])
 
 func whole_tree() -> Dictionary:
 	var all := {}
@@ -29,12 +30,14 @@ func given(id: String, tree: Dictionary) -> RefCounted:
 	r.qa = true
 	r.owned = tree.duplicate()
 	r._add_up()
+	r.pos = Vector3(0.4, 0, -8.8)                 # between the starter field and the first large one, looking at the large one
 	steps(r, 1, {"tool": id})
 	return r
 
-## Cut the field before the house for so many ticks or until it is done: always at the closest plant, walking up to it, the button held.
-func work(r: RefCounted, most: int) -> void:
-	var k: int = r.field.cluster_of[front(r)] - 1
+## Cut the first large field for so many ticks or until it is done: always at the closest plant, walking up to it, the button held.
+func work(r: RefCounted, most: int, k := -1) -> void:
+	if k < 0:
+		k = r.field.cluster_of[front(r)] - 1
 	var left := {}
 	for id in r.field.hp.size():
 		if r.field.cluster_of[id] == k + 1:
@@ -56,6 +59,19 @@ func work(r: RefCounted, most: int) -> void:
 		w["look"] = Vector2(clampf(turn, -TURN, TURN), clampf(-0.12 - r.pitch, -0.05, 0.05))
 		w["move"] = Vector2(0, 1) if absf(turn) < 0.6 and (r.held != "rocket" or r.aimed() < 0) else Vector2.ZERO
 		r.step(w)
+
+## Step 16: how long the hundred plants before the door take, from the first step. QA access for the tools: they are given, as the next step gives them.
+func first_field() -> void:
+	var took := {}
+	for row: Array in [["hand", {}], ["hand", {"hand": 1}], ["hand", {"hand": 1, "wide": 2, "quick": 1}], ["rake", {}], ["vacuum", {}], ["rocket", {}]]:
+		var r := given(row[0], row[1])
+		r.pos = Vector3(float(r.data["spawn"]["x"]), 0, float(r.data["spawn"]["z"]))
+		var k: int = r.field.starter()
+		work(r, 60 * 60 * 20, k)
+		took["%s%s" % [row[0], "" if row[1].is_empty() else " +%d" % row[1].size()]] = snappedf(r.tick / 60.0, 0.1) if r.cleared(k) else -1.0
+	print("FIRST FIELD %s" % JSON.stringify(took))
+	ok(took.values().all(func(t: float) -> bool: return t > 0.0) and took["hand"] < 420.0 and took["rake"] < took["hand"] and took["vacuum"] < took["rake"] and took["rocket"] <= took["vacuum"], "the hundred plants before the door: by bare hand in %.0f s, with the first upgrades in %.0f, by rake %.0f, vacuum %.0f, rocket %.0f" % [took["hand"], took["hand +3"], took["rake"], took["vacuum"], took["rocket"]])
+	part("first field")
 
 func report(seconds: int, whole: bool) -> void:
 	for tree: Dictionary in [{}, whole_tree()]:

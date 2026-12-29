@@ -23,6 +23,7 @@ func plant(world: Dictionary, plant_hp: int) -> void:
 	_mark = 0
 	clusters = _sites(world)
 	_spread(world)
+	_starter(world)
 	cut = PackedInt32Array()
 	cut.resize(clusters.size())
 
@@ -175,6 +176,42 @@ func _spread(world: Dictionary) -> void:
 			for at in [id, id + 1, id + grid, id + grid + 1]:
 				cluster_of[at] = k
 				hp[at] = full
+
+## The first field: a hundred plants in the yard, before the door. A field like the others, with a number and a count of its own. It is planted
+## last and comes last in `clusters`, so every other field and every cell keeps the number it had before there was one (0.1.3).
+func _starter(world: Dictionary) -> void:
+	if not world.has("starter"):
+		return
+	var s: Dictionary = world["starter"]
+	var c0 := int(s["col0"]) + grid / 2
+	var r0 := int(s["row0"]) + grid / 2
+	var k := clusters.size()
+	if [c0, r0, int(s["cols"]), int(s["rows"])].any(func(n: int) -> bool: return n % BLOCK != 0):
+		push_error("the starter field does not lie on whole blocks: far away its corn is drawn block by block")
+	for dz in int(s["rows"]):
+		for dx in int(s["cols"]):
+			var id := (r0 + dz) * grid + c0 + dx
+			if cluster_of[id] != 0:
+				push_error("the starter field lies on %s" % clusters[cluster_of[id] - 1]["id"])
+			cluster_of[id] = k + 1
+			hp[id] = full
+	clusters.append({"id": s["id"], "size": int(s["cols"]) * int(s["rows"]), "ring": -1, "x": (int(s["col0"]) + int(s["cols"]) * 0.5) * cell, "z": (int(s["row0"]) + int(s["rows"]) * 0.5) * cell,
+		"box": [c0, r0, c0 + int(s["cols"]) - 1, r0 + int(s["rows"]) - 1], "starter": true})
+
+## The place in `clusters` of the starter field, or -1.
+func starter() -> int:
+	return clusters.size() - 1 if not clusters.is_empty() and clusters[-1].has("starter") else -1
+
+## The map's number as it was before there was a starter field: what a save of 0.1.2 or older has.
+func mark_before_starter() -> int:
+	var k := starter()
+	if k < 0:
+		return mark()
+	var was := cluster_of.duplicate()
+	for i in was.size():
+		if was[i] == k + 1:
+			was[i] = 0
+	return hash(was)
 
 ## One number for the whole map: which cell belongs to which field. Two maps with the same number are the same map.
 func mark() -> int:

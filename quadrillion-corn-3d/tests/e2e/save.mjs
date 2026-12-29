@@ -25,13 +25,13 @@ ok(n.harvested === s.harvested && n.tick > s.tick, 'after a reload the game goes
 const good = rich(await text(), 111), rules = JSON.parse(good).rules;
 await next(put({ [KEY]: good.slice(0, good.length / 2), [KEY + '.before']: good })); n = await flush(g.page);
 ok(n.cents === 111 && n.harvested === rules.harvested && n.tick > rules.tick && await text(KEY + '.kept') === good.slice(0, good.length / 2), 'half a save: the one before it is read, and the half is kept');
-const newer = good.replace('{"schema":3,', '{"schema":9,');
+const newer = good.replace('{"schema":4,', '{"schema":9,');
 await next(put({ [KEY]: newer })); n = await flush(g.page);
 ok(n.cents === 0 && n.harvested === 0 && n.tick < 2000 && await text(KEY + '.kept-2') === newer, 'a save of a newer build: a new game, and that save is kept to the letter');
 const old = structuredClone(rules); delete old.corn_now; const hp = Buffer.alloc(8 + 352 * 352); hp.writeInt32LE(29, 0); hp.writeInt32LE(352 * 352, 4); hp.fill(100, 8); hp[8 + 135 * 352 + 176] = 0;
 old.cents = 222; old.field_hp = { is: 'an old save', bytes: hp.toString('base64') };
 await next(put({ [KEY]: JSON.stringify({ schema: 2, rules: old }) })); n = await flush(g.page);
-ok(n.cents === 222 && n.harvested === rules.harvested && n.tick > rules.tick && JSON.parse(await text()).schema === 3, 'a save of schema 2 is read, and written as schema 3 from then on');
+ok(n.cents === 222 && n.harvested === rules.harvested && n.tick > rules.tick && JSON.parse(await text()).schema === 4, 'a save of schema 2 is read, and written as schema 4 from then on');
 await g.page.screenshot({ path: `${out}/01_from_schema_2.png` });
 ok(g.errors.length === 0, `no error in the console ${JSON.stringify(g.errors.slice(0, 3))}`);
 await g.close(); end();

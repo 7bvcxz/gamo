@@ -36,6 +36,7 @@ var popcorn := 0                     # in the other bag
 const ECON := 2                      # 2: ten corn are one popcorn (0.1.2). 1: they were ten, and "yield" added to them
 var econ := ECON                     # the rules of money this run was last saved under
 var came_from := ECON                # and those of the save it was read from: not saved. main.gd keeps a copy of an older one
+var old_land := false                # the save was of the map before the starter field: not saved, and main.gd keeps a copy of it too
 var cents := 0                       # money, in hundredths
 var hopper := 0                      # corn that waits in the machine for its turn, in whole batches
 var popping_until := 0               # the tick what pops in the machine is done; 0: nothing pops
@@ -774,8 +775,20 @@ func from_save(s: Dictionary) -> void:
 	var plants: Variant = s.get("field_hp")        # a byte for every cell: a save of schema 2
 	if s.get("corn_now") is PackedByteArray and not s["corn_now"].is_empty():
 		plants = s["corn_now"].decompress(field.hp.size(), FileAccess.COMPRESSION_ZSTD)
+	old_land = false
 	if plants is PackedByteArray and plants.size() == field.hp.size() and s.get("map", field.mark()) == field.mark():
 		_regrow(plants)                            # else it is the corn of another map, and that of this one stands as in a new game
+	elif plants is PackedByteArray and plants.size() == field.hp.size() and field.starter() >= 0 and s.get("map") == field.mark_before_starter():
+		old_land = true                            # the map of 0.1.2 and before: every field is where it was, and the starter field is new and whole
+		var grown: PackedByteArray = plants.duplicate()
+		for i in grown.size():
+			if field.cluster_of[i] == field.starter() + 1:
+				grown[i] = field.full
+		_regrow(grown)
+	if old_land and field.cluster_of[maxi(0, field.at(place()))] == field.starter() + 1:      # where the player stood, the starter field stands now: back before the door
+		pos = Vector3(float(data["spawn"]["x"]), 0.0, float(data["spawn"]["z"]))
+		going = Vector2.ZERO
+		rising = 0.0
 	if s.get("luck_seed") is String and s.get("luck_state") is String:
 		luck.seed = String(s["luck_seed"]).to_int()
 		luck.state = String(s["luck_state"]).to_int()

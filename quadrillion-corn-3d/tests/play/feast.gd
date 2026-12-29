@@ -56,9 +56,10 @@ func run() -> void:
 	await look_at(Vector2(0.4, -60.0), 6.0)
 	await still("01_from_the_hub")
 	ok(r.zone == -1 and r.bonus("harvest") == 0, "in the hub nothing is added")
-	ok(await h.go(Vector2(0.4, -8.4), 0.4), "to the corn")
+	ok(await h.go(Vector2(0.4, -8.6), 0.4), "round the starter field to the first large one")
+	await look_at(Vector2(0.4, -60.0), 6.0)
 	await still("02_its_own_bonus")
-	ok(r.bonus("harvest") == 30, "beside the corn of the first field: +0.3%")
+	ok(r.zone == 0 and r.bonus("harvest") == 30, "beside the corn of the first large field: +0.3%")
 	await tap(KEY_3)
 	h.button(true)
 	h.key(KEY_W, true)
@@ -79,8 +80,11 @@ func run() -> void:
 	var left := 900
 	while not r.cleared(0) and left > 0:
 		if r.targets().is_empty():
-			var id: int = h.nearest_plant(r.place())
-			h.turn_to(f.centre(id), 1.0)
+			var id := -1                              # the nearest of this field: the starter field behind is nearer at times
+			for c: int in near:
+				if f.hp[c] > 0 and (id < 0 or f.centre(c).distance_squared_to(r.place()) < f.centre(id).distance_squared_to(r.place())):
+					id = c
+			h.turn_to(f.centre(maxi(id, 0)), 1.0)
 			h.key(KEY_W, true)
 		else:
 			h.key(KEY_W, false)
@@ -94,8 +98,8 @@ func run() -> void:
 		while r.tick < from + t:
 			await physics_frame
 		await still("05_feast_%03d" % (r.tick - from))
-	ok(await h.go(Vector2(0.4, -4.0), 0.6), "back to the hub")
-	await look_at(Vector2(0.4, -60.0), 6.0)
+	ok(await h.go(Vector2(10.0, -4.0), 0.6), "back to the hub")
+	await look_at(Vector2(10.0, -60.0), 6.0)
 	await still("06_hub_after")
 	ok(r.zone == -1 and r.bonus("harvest") == 30, "in the hub it is still +0.3%")
 	strip(3, [])                                     # FIXTURE: a second one of harvest, one of price, one of walk

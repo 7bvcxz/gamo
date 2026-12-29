@@ -267,6 +267,10 @@ func _flags(paint: Material) -> void:
 		var c: Dictionary = _rules.field.clusters[k]
 		var big := sqrt(int(c["size"]) / 3000.0)
 		var at := Vector3(float(c["x"]), 0.0, float(c["z"]))
+		if c.has("starter"):                              # small, so its flag is its own: as high as a large field's, a pennant in the colour of the door
+			Farm.flag(s, at, 4.6, 0.62, Color("ff7043"))
+			_edge(s, c)
+			continue
 		Farm.flag(s, at, 7.0 * big, big, {3000: Color("fff3d8"), 5000: Color("36a394"), 7000: Color("7a64c8"), 10000: Color("ffb32e")}.get(int(c["size"]), Color.WHITE))
 	s.join(Farm.stall(), _spot("stall"))
 	_piece(s.mesh(paint))
@@ -292,6 +296,24 @@ func _flags(paint: Material) -> void:
 	node.multimesh = _badges
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
+
+## The starter field's edge: a pale line on the ground round it and a stake with a pennant at each corner. One sees where it ends when it stands
+## and where it stood when it is cut. Nothing of it is in the way.
+func _edge(s: RefCounted, c: Dictionary) -> void:
+	var f: RefCounted = _rules.field
+	var box: Array = c["box"]
+	var a: Vector2 = Vector2(int(box[0]) - f.grid / 2, int(box[1]) - f.grid / 2) * float(f.cell) - Vector2.ONE * 0.16
+	var b: Vector2 = Vector2(int(box[2]) + 1 - f.grid / 2, int(box[3]) + 1 - f.grid / 2) * float(f.cell) + Vector2.ONE * 0.16
+	var corners: Array[Vector3] = [Vector3(a.x, 0.035, a.y), Vector3(b.x, 0.035, a.y), Vector3(b.x, 0.035, b.y), Vector3(a.x, 0.035, b.y)]
+	for i in 4:
+		var p: Vector3 = corners[i]
+		var q: Vector3 = corners[(i + 1) % 4]
+		var out: Vector3 = (q - p).normalized().cross(Vector3.UP) * 0.14
+		s.quad(p + out, q + out, q - out, p - out, Color("fff3c4"), Vector3.UP)
+		s.bar(Vector3(p.x, 0.0, p.z), Vector3(p.x, 1.15, p.z), 0.05, 0.04, 6, Color("8a5a32"))
+		var to: Vector3 = (Vector3(float(c["x"]), 0, float(c["z"])) - p).normalized()
+		s.tri(Vector3(p.x, 1.12, p.z), Vector3(p.x, 0.86, p.z), Vector3(p.x, 0.99, p.z) - to * 0.42, Color("ff7043"), to.cross(Vector3.UP))
+		s.tri(Vector3(p.x, 0.86, p.z), Vector3(p.x, 1.12, p.z), Vector3(p.x, 0.99, p.z) - to * 0.42, Color("ff7043"), -to.cross(Vector3.UP))
 
 func _show_badges() -> void:
 	var newest := -1000                               # they change when a field is done, and stand still otherwise
@@ -539,6 +561,24 @@ func _make_signs(_paint: Material) -> void:
 			ring.quad(a * (r - 0.12), b * (r - 0.12), b * r, a * r, Color("fff3c4"), Vector3.UP)
 		_rings[id] = _piece(ring.mesh(bright))
 		_rings[id].position = _spot(id) + Vector3(0, 0.03, 0)
+
+## Where to next: for a quarter of a minute after a field's feast, the flag of the nearest field that still stands. Else null.
+func next_field() -> Variant:
+	var newest := -100000
+	for id in _rules.cleared_at:
+		newest = maxi(newest, int(_rules.cleared_at[id]))
+	var since: int = _rules.tick - newest
+	if since < Bonuses.FEAST or since > Bonuses.FEAST + 900 or (_rules.zone >= 0 and not _rules.cleared(_rules.zone)):
+		return null
+	var best: Variant = null
+	var least := INF
+	for k in _rules.field.clusters.size():
+		var c: Dictionary = _rules.field.clusters[k]
+		var far: float = _rules.place().distance_to(Vector2(float(c["x"]), float(c["z"]))) - sqrt(int(c["size"]) / PI) * float(_rules.field.cell)
+		if not _rules.cleared(k) and far < least:
+			least = far
+			best = Vector3(float(c["x"]), 2.6, float(c["z"]))
+	return best
 
 ## Which building has something to do for the player now, or "".
 func wanted() -> String:

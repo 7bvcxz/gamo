@@ -21,10 +21,10 @@ func _blows() -> void:
 	r.step(want({"harvest": true}))
 	ok(r.field.hp[id] == 20 and r.tick == 61, "exactly a second after the first comes the second")
 	steps(r, 60, {"harvest": true})
-	ok(r.field.hp[id] == 0 and r.corn == 1 and r.harvested == 1 and r.field.cut[0] == 1, "the third fells it: one corn, counted once")
+	ok(r.field.hp[id] == 0 and r.corn == 1 and r.harvested == 1 and r.field.cut[r.field.cluster_of[id] - 1] == 1, "the third fells it: one corn, counted once")
 	ok(not r.field.blocked(id % r.field.grid, id / r.field.grid), "its cell is open")
 	ok(told(r).count("hit") == 2 and told(r).count("harvested") == 1, "two hits and one harvest are told")
-	ok(not r.field.hit(id, 40) and r.field.cut[0] == 1, "a plant that is gone cannot be harvested again")
+	ok(not r.field.hit(id, 40) and r.field.cut[r.field.cluster_of[id] - 1] == 1, "a plant that is gone cannot be harvested again")
 	# many presses are no faster than one long one
 	var a := fresh()
 	var b := fresh()
@@ -69,7 +69,7 @@ func _batch() -> void:
 	_at(r, "machine")
 	r.corn = 10
 	r.step()
-	r.pos = Vector3(0, 0, 0)
+	r.pos = Vector3(9.0, 0, 0.4)
 	steps(r, 300)
 	ok(r.tray == 1 and r.popcorn == 0, "who leaves finds the popcorn in the machine")
 	_at(r, "machine")

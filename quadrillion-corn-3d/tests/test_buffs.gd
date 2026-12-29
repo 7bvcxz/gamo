@@ -48,7 +48,7 @@ func table() -> void:
 		seen[b["field"]] = int(seen.get(b["field"], 0)) + 1
 		if not ["harvest", "price", "walk"].has(b["stat"]) or int(b["bp"]) != 30:
 			seen["wrong"] = b
-	ok(seen.size() == 13 and range(13).all(func(k: int) -> bool: return seen.get(r.field.clusters[k]["id"]) == 1), "each of the 13 fields gives one thing, 0.3%% of it: %s" % [seen])
+	ok(seen.size() == 14 and r.field.clusters.size() == 14 and range(14).all(func(k: int) -> bool: return seen.get(r.field.clusters[k]["id"]) == 1), "each of the 14 fields, the starter among them, gives one thing, 0.3%% of it: %s" % [seen])
 	part("table")
 
 func entering() -> void:
@@ -56,12 +56,12 @@ func entering() -> void:
 	for row: Array in [["f01", "harvest"], ["f02", "price"], ["f03", "walk"]]:
 		var k := field_of(r, row[0])
 		var middle := Vector2(r.field.clusters[k]["x"], r.field.clusters[k]["z"])
-		r.pos = Vector3(0.4, 0, 0.4)
+		r.pos = Vector3(9.0, 0, 0.4)
 		steps(r, 1)
 		ok(r.zone == -1 and ["harvest", "price", "walk"].all(func(s: String) -> bool: return r.bonus(s) == 0), "in the hub nothing is added")
 		var wrong := 0
 		for i in 60:
-			r.pos = Vector3(middle.x, 0, middle.y) if i % 2 == 0 else Vector3(0.4, 0, 0.4)
+			r.pos = Vector3(middle.x, 0, middle.y) if i % 2 == 0 else Vector3(9.0, 0, 0.4)
 			steps(r, 1)
 			for s: String in ["harvest", "price", "walk"]:
 				wrong += 0 if r.bonus(s) == (30 if i % 2 == 0 and s == row[1] else 0) else 1
@@ -171,7 +171,7 @@ func sizes() -> void:
 		ok(told(r, since).count("cleared") == 1 and r.field.cut[k] == size and r.lasting == sum and r.bonus(stat) == sum[stat], "the last plant, by hand: once, for good, and not twice for who stands in it: %s" % r.lasting)
 		var wrong := 0
 		for i in 40:
-			r.pos = Vector3(0.4, 0, 0.4) if i % 2 == 0 else Vector3(r.field.centre(last).x, 0, r.field.centre(last).y)
+			r.pos = Vector3(9.0, 0, 0.4) if i % 2 == 0 else Vector3(r.field.centre(last).x, 0, r.field.centre(last).y)
 			steps(r, 1, {"harvest": true})
 			wrong += 0 if r.bonus(stat) == sum[stat] else 1
 		ok(wrong == 0 and told(r, since).count("cleared") == 1 and r.lasting == sum, "20 times to the hub and back: the same")

@@ -427,6 +427,21 @@
       "note": "spread"
     },
     {
+      "where": "src/field.gd:_starter",
+      "class": "rule",
+      "note": "The first field"
+    },
+    {
+      "where": "src/field.gd:starter",
+      "class": "rule",
+      "note": "The place in `clusters` of the starter field, or -1"
+    },
+    {
+      "where": "src/field.gd:mark_before_starter",
+      "class": "rule",
+      "note": "The map's number as it was before there was a starter field"
+    },
+    {
       "where": "src/field.gd:mark",
       "class": "rule",
       "note": "One number for the whole map"
@@ -1058,7 +1073,7 @@
     {
       "where": "src/view/bonuses.gd:_chip",
       "class": "presentation",
-      "note": "chip"
+      "note": "`from`"
     },
     {
       "where": "src/view/bonuses.gd:_draw",
@@ -2021,6 +2036,11 @@
       "note": "A flag in the middle of every field, over the corn"
     },
     {
+      "where": "src/view/world_view.gd:_edge",
+      "class": "presentation",
+      "note": "The starter field's edge"
+    },
+    {
       "where": "src/view/world_view.gd:_show_badges",
       "class": "presentation",
       "note": "show badges"
@@ -2089,6 +2109,11 @@
       "where": "src/view/world_view.gd:_make_signs",
       "class": "presentation",
       "note": "make signs"
+    },
+    {
+      "where": "src/view/world_view.gd:next_field",
+      "class": "presentation",
+      "note": "Where to next"
     },
     {
       "where": "src/view/world_view.gd:wanted",
@@ -2179,6 +2204,16 @@
       "where": "src/view/world_view.gd:look",
       "class": "presentation",
       "note": "The eye between two ticks"
+    },
+    {
+      "where": "src/words.gd:say",
+      "class": "presentation",
+      "note": "say"
+    },
+    {
+      "where": "src/words.gd:add_font",
+      "class": "presentation",
+      "note": "The Korean letters come after the engine's own font, once"
     }
   ],
   "projection": {
@@ -2318,6 +2353,14 @@
         ],
         "how": "cache",
         "why": "which of the player's own save files could be neither read nor put aside, so that they are not written over: it is about the disk and not about the run, and a checkpoint of the run neither reads nor writes those files"
+      },
+      {
+        "in": "src/words.gd",
+        "names": [
+          "lang"
+        ],
+        "how": "cache",
+        "why": "the language of the few words on the glass, asked of the device once: it is about the device and not about the run, and no rule reads it"
       }
     ]
   },

@@ -342,6 +342,30 @@ func upright() -> void:
 				apart = apart and middle(all[a]).distance_to(middle(all[b])) > (all[a].size.x + all[b].size.x) * 0.5
 		var thumb: float = t._hand.size.x * root.get_final_transform().get_scale().x
 		ok(inside and apart and thumb > 70.0, "%s: every button is on the glass, none on another, and the striking one is %d px wide" % [size, thumb])
+		# Step 16: what the field gives is under the count, in both languages, cut or not, and on nothing else
+		var r: RefCounted = main.rules
+		var k: int = r.field.starter()
+		var was: Vector3 = r.pos
+		var over := ""
+		for lang: String in ["en", "ko"]:
+			for cut: bool in [false, true]:
+				main.Words.lang = lang
+				r.field.cut[k] = 100 if cut else 0
+				r.pos = Vector3(r.field.clusters[k]["x"], 0, r.field.clusters[k]["z"])      # in it: that is the field one is in, whatever was cut there before
+				r.going = Vector2.ZERO
+				if main.paused:
+					main.set_paused(false)
+				await ticks(2)
+				await process_frame
+				await process_frame
+				var box: Rect2 = main.hud.bonuses.here_box
+				var count: Rect2 = main.hud.field_box.get_rect()
+				var others: Array = [t._stop.get_rect(), t._wide.get_rect(), main.hud.upgrade.get_rect(), main.hud.bags.get_rect(), main.hud.bar.get_rect(), t._base.get_rect(), t._hand.get_rect(), t._jump.get_rect()]
+				if box.size.x < 100.0 or absf(box.position.x - count.position.x) > 1.0 or box.position.y < count.end.y or box.position.y > count.end.y + 12.0 or not room.encloses(box) or others.any(func(o: Rect2) -> bool: return o.intersects(box)):
+					over += " %s %s %s" % [lang, "cut" if cut else "standing", box]
+		r.field.cut[k] = 0
+		r.pos = was
+		ok(over == "", "%s: what the field gives is written right under the count and touches nothing else%s" % [size, over])
 	root.size = Vector2i(1280, 720)
 	await ticks(3)
 

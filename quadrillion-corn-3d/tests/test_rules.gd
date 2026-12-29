@@ -4,7 +4,7 @@ extends "res://tests/kit.gd"
 ## Every variable that is not in the save by its own name, and why.
 const NOT_SAVED := {"data": "the data", "solids": "made from the data", "heights": "with them", "field": "its plants are saved as field_hp, the rest is made from the data", "luck": "saved as its seed and its state",
 	"extra": "follows from what is owned", "qa": "how the game was opened: a QA run has a file of its own", "news": "what the screen has shown already", "news_count": "the count of it",
-	"came_from": "which rules of money the save was written under: read, never written", "econ": "saved, and always the newest in a running game: tests/test_save.gd reads a save from before it"}
+	"old_land": "whether the save was of the map before the starter field: read, never written", "came_from": "which rules of money the save was written under: read, never written", "econ": "saved, and always the newest in a running game: tests/test_save.gd reads a save from before it"}
 
 func _init() -> void:
 	_confirmed()
@@ -62,7 +62,7 @@ func _save_and_back() -> void:
 	r._count_up()
 	r.cleared_at = {"f02": r.tick - 5}
 	r._pay(1111)
-	r.shots = [[1.5, 1.25, -2.0, 0.5, 2.0, -20.0, r.tick + 60]]
+	r.shots = [[9.5, 1.25, -2.0, 0.5, 2.0, -20.0, r.tick + 60]]
 	r.flying = {"to": r.field.hp.find(100), "yaw": 0.25, "from": [0.5, 1.5, 0.25], "fired": r.tick, "lands": r.tick + 30}
 	steps(r, 9, {"move": Vector2(0.4, -0.9)})
 	r.tray = 3

@@ -177,7 +177,7 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 		field_icon.texture = load("res://assets/icons/%s.svg" % icon)
 	_say(field_text, "%s / %s" % [number(rules.field.cut[c]), number(int(rules.field.clusters[c]["size"]))] if c >= 0 else "")
 	field_text.modulate = Color("ffd23f") if c >= 0 and rules.cleared(c) else Color.WHITE
-	bonuses.show_tick(rules, field_box, paused)
+	bonuses.show_tick(rules, field_box, paused, fingers)
 	_show_money(rules)
 	_say(corn_text, number(rules.corn))
 	_say(popcorn_text, number(rules.popcorn))
@@ -254,7 +254,7 @@ func _show_machine(rules: RefCounted) -> void:
 
 ## The left thumb has the lower corner: then the bags are under the field's count.
 func for_fingers(yes: bool) -> void:
-	bags.position = Vector2(20, 76) if yes else Vector2(20, size.y - 76)
+	bags.position = Vector2(20, 76 + Bonuses.UNDER) if yes else Vector2(20, size.y - 76)      # a thumb's glass: under the count and what the field gives
 	upgrade.size = Vector2.ONE * (92.0 if yes else 72.0)
 	upgrade.position = Vector2(size.x - upgrade.size.x - 14.0, 72.0)
 	upgrade_key.visible = not yes

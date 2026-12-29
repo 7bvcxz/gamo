@@ -2,7 +2,9 @@ extends Control
 ## What the fields give: beside the count, what this one gives while one is in it; at the top, what is given for good; and the feast when the last plant of
 ## a field falls. All of it follows from the rules and their clock, so a game that is read again in the middle of a feast goes on with it.
 
+const Words := preload("res://src/words.gd")
 const ICONS := {"harvest": "quick", "price": "coin", "walk": "feet"}
+const UNDER := 54.0                        # the room under the count that the field's own bonus takes: the bags of a thumb's glass begin below it
 const RISES := 26                          # ticks until the badge stands
 const LEAVES := 130                        # until it leaves for the top
 const LANDS := 160                         # until it is there, and counts
@@ -14,6 +16,8 @@ var _pop: Texture2D = preload("res://assets/icons/one_pop.svg")
 var _font: Font = ThemeDB.fallback_font
 var _beside := Vector2.ZERO                # where the field's own bonus begins: after the count, or under it
 var _high := 38.0                          # where the row of what is given for good is: under the count and the bags on an upright glass
+var _small := false                        # an upright glass: the words a size smaller, so that they end before the pause button
+var here_box := Rect2()                    # where what this field gives was drawn last, for a test: empty when there is none
 var _shown := ""                           # what was drawn last: nothing is drawn again that is the same
 
 func build() -> void:
@@ -26,13 +30,19 @@ func build() -> void:
 static func percent(bp: int) -> String:
 	return "+%d.%s%%" % [bp / 100, ("%02d" % (bp % 100)).trim_suffix("0") if bp % 100 != 0 else "0"]
 
-func show_tick(rules: RefCounted, count: Control, paused: bool) -> void:
+func show_tick(rules: RefCounted, count: Control, paused: bool, fingers := false) -> void:
 	_rules = rules
 	visible = not paused
-	_high = 38.0 if size.x > size.y else 228.0
-	_beside = count.position + Vector2(count.size.x + 18.0, count.size.y * 0.5) if size.x > size.y else Vector2(20.0, 176.0)      # upright, the pause button is where a long count ends
+	_high = (112.0 if fingers else 38.0) if size.x > size.y else 282.0      # a thumb's glass has the pause button at the top in the middle
+	_small = size.x < size.y
+	_beside = count.position + Vector2(0.0, count.size.y + 27.0)      # under the count, on every glass (#249): beside it there is the pause button on a narrow one
+	here_box = Rect2()                             # worked out here and not while drawing: without a screen nothing is drawn
+	if rules.zone >= 0 and rules.buff(rules.zone)["stat"] != "":
+		var b: Dictionary = rules.buff(rules.zone)
+		var words := "%s %s" % [Words.say(b["stat"]), percent(int(b["bp"]))]
+		here_box = Rect2(_beside.x, _beside.y - 21.0, 60.0 + _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 20 if _small else 24).x + (40.0 if rules.cleared(rules.zone) else 0.0), 42.0)
 	var moves: bool = rules.tick - rules.zone_since <= 16 or not _feasts().is_empty()
-	var now := "%d %s %s %s %s" % [rules.zone, rules.lasting, _beside, size, rules.zone >= 0 and rules.cleared(rules.zone)]
+	var now := "%d %s %s %s %s %s" % [rules.zone, rules.lasting, _beside, size, rules.zone >= 0 and rules.cleared(rules.zone), Words.lang]
 	if moves or now != _shown:
 		_shown = now if not moves else ""
 		queue_redraw()
@@ -48,10 +58,11 @@ func _feasts() -> Array:
 	out.reverse()
 	return out.map(func(a: Array) -> Array: return [a[1], a[0]])
 
-func _chip(at: Vector2, stat: String, words: String, up: float, gold: bool) -> float:
-	var text := 24
+## `from`: 0.5 swells from its middle, less from nearer its left end (one that hangs under the count swells to the right, into the glass).
+func _chip(at: Vector2, stat: String, words: String, up: float, gold: bool, from := 0.5) -> float:
+	var text := 20 if _small and from != 0.5 else 24
 	var wide := 46.0 + _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, text).x + 14.0
-	draw_set_transform(at + Vector2(wide * 0.5, 0), 0.0, Vector2.ONE * up)
+	draw_set_transform(at + Vector2(wide * 0.5, 0) + Vector2(wide * (0.5 - from) * (up - 1.0), 0), 0.0, Vector2.ONE * up)
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(0.36, 0.23, 0.03, 0.86) if gold else Color(0.09, 0.15, 0.11, 0.78)
 	box.set_corner_radius_all(21)
@@ -66,11 +77,16 @@ func _chip(at: Vector2, stat: String, words: String, up: float, gold: bool) -> f
 func _draw() -> void:
 	if _rules == null:
 		return
-	if _rules.zone >= 0 and not _rules.cleared(_rules.zone):
+	if _rules.zone >= 0:                               # what this field gives: green while it stands and counts here; gold with a tick when it is cut and counts everywhere
 		var here: Dictionary = _rules.buff(_rules.zone)
 		if here["stat"] != "":
 			var since: int = _rules.tick - _rules.zone_since
-			_chip(_beside, here["stat"], percent(int(here["bp"])), 1.0 + 0.3 * sin(PI * clampf(since / 16.0, 0.0, 1.0)), false)
+			var done: bool = _rules.cleared(_rules.zone)
+			var wide := _chip(_beside, here["stat"], "%s %s" % [Words.say(here["stat"]), percent(int(here["bp"]))], 1.0 + 0.3 * sin(PI * clampf(since / 16.0, 0.0, 1.0)), done, 0.2)
+			if done:
+				var at := _beside + Vector2(wide + 20.0, 0.0)
+				draw_circle(at, 15.0, Color("ffd23f"))
+				draw_polyline(PackedVector2Array([at + Vector2(-7, 0), at + Vector2(-2, 6), at + Vector2(8, -6)]), Color("3a2a05"), 4.0, true)
 	var feasts := _feasts()
 	var on_the_way: Dictionary = {}                # what has not landed yet is not in the sum that is shown
 	var landed: Dictionary = {}

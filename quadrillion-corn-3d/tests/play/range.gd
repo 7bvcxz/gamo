@@ -87,9 +87,9 @@ func gun() -> void:
 
 func rocket() -> void:
 	var r: RefCounted = main.rules
-	ok(await h.go(Vector2(2.4, -3.2), 0.5), "in the hub, six metres before the corn")
+	ok(await h.go(Vector2(-10.6, -3.2), 0.5), "in the hub, six metres before the corn")
 	await tap(KEY_5)
-	await look_at(Vector2(2.4, -80.0), -2.0)
+	await look_at(Vector2(-10.6, -80.0), -2.0)
 	for shot in 3:
 		while r.tick < r.ready_at:
 			await physics_frame

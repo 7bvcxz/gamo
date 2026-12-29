@@ -1,0 +1,27 @@
+extends RefCounted
+## The few words the game writes. English, and Korean where the player's device says Korean. Every word is here and nowhere else:
+## tools/build_font.cjs cuts the Korean font down to the letters of this file, and tests/test_art.gd fails when a letter is missing from it.
+## Rule of the house: a picture first, a word only where the owner asked for one (#249: what a field gives is named).
+
+const WORDS := {
+	"harvest": {"en": "Harvest Speed", "ko": "수확 속도"},
+	"price": {"en": "Sale Price", "ko": "판매 값"},
+	"walk": {"en": "Walk Speed", "ko": "걷는 속도"},
+}
+
+static var lang := ""                      # "en" or "ko"; "" until it is asked for the first time. A test sets it
+
+static func say(key: String) -> String:
+	if lang == "":
+		lang = "ko" if OS.get_locale_language() == "ko" else "en"
+	return String(WORDS[key][lang])
+
+## The Korean letters come after the engine's own font, once.
+static func add_font() -> void:
+	var base: Font = ThemeDB.fallback_font
+	var mine: Font = load("res://assets/fonts/NotoSansKR-subset.ttf")
+	if base == null or mine == null or base.fallbacks.has(mine):
+		return
+	var list: Array[Font] = base.fallbacks.duplicate()
+	list.append(mine)
+	base.fallbacks = list

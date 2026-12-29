@@ -24,6 +24,16 @@ func run() -> void:
 	var half := atan(tan(deg_to_rad(74.0) * 0.5) * 16.0 / 9.0)
 	var beside_it := ["machine", "stall"].map(func(id: String) -> float: return absf(atan2(float(r.data[id]["x"]) - spawn.x, spawn.y - float(r.data[id]["z"]))))
 	ok(v.camera.fov == 74.0 and beside_it.all(func(a: float) -> bool: return a < half - 0.1), "the first picture of a wide screen has the machine and the stall in it: %d and %d of %d degrees" % (beside_it + [half]).map(func(a: float) -> int: return int(rad_to_deg(a))))
+	var words: GDScript = load("res://src/words.gd")
+	var korean: Font = load("res://assets/fonts/NotoSansKR-subset.ttf")
+	var missing := ""
+	for key: String in words.WORDS:
+		for letter: String in String(words.WORDS[key]["ko"]):
+			if letter.unicode_at(0) > 127 and not korean.has_char(letter.unicode_at(0)):
+				missing += letter
+		if not (words.WORDS[key] as Dictionary).has_all(["en", "ko"]):
+			missing += " " + key
+	ok(missing == "" and ThemeDB.fallback_font.fallbacks.has(korean), "every Korean letter of the words is in the font, and the font is behind the engine's own (missing: '%s'; if not: tools/build_font.cjs)" % missing)
 	var drawn := {}
 	for t: Dictionary in r.data["tools"].filter(func(t: Dictionary) -> bool: return t.has("stand")):
 		var s := Shapes.new()

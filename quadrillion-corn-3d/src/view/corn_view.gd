@@ -136,7 +136,7 @@ static func hedge_mesh(of: Material, cell: float) -> ArrayMesh:
 
 ## What a field looks like: its size gives the hue, its place among the others how bright, so that a border is seen.
 static func tint(size: int, k: int) -> Color:
-	var hue: Color = {3000: Color(0.96, 1.06, 0.86), 5000: Color(1.12, 1.08, 0.76), 7000: Color(0.82, 1.02, 1.04), 10000: Color(1.30, 1.06, 0.66)}.get(size, Color.WHITE)
+	var hue: Color = {3000: Color(0.96, 1.06, 0.86), 5000: Color(1.12, 1.08, 0.76), 7000: Color(0.82, 1.02, 1.04), 10000: Color(1.30, 1.06, 0.66), 100: Color(0.86, 1.18, 0.74)}.get(size, Color.WHITE)
 	var much := 0.92 + 0.08 * (k % 3)
 	return Color(hue.r * much, hue.g * much, hue.b * much)
 

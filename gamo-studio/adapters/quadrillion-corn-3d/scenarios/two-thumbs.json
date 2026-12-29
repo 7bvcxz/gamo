@@ -145,21 +145,21 @@
    "at": "end",
    "path": "harvested",
    "op": "==",
-   "value": 3
+   "value": 4
   },
   {
    "at": "end",
    "path": "corn",
    "op": "==",
-   "value": 3
+   "value": 4
   },
   {
    "event": "hit",
-   "count": 7
+   "count": 11
   },
   {
    "event": "harvested",
-   "count": 3
+   "count": 4
   },
   {
    "at": "end",

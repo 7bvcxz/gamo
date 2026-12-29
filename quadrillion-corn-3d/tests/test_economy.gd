@@ -16,7 +16,7 @@ func at(r: RefCounted, id: String) -> void:
 	r.going = Vector2.ZERO
 
 func away(r: RefCounted) -> void:
-	r.pos = Vector3(0, 0, 0)
+	r.pos = Vector3(9.0, 0, 0.4)
 	r.going = Vector2.ZERO
 
 ## Every corn there ever was: in the bag, in the funnel, in the pot, or made into popcorn, which is in the tray, in the other bag, or sold.
@@ -126,13 +126,15 @@ func _walked() -> void:
 	ok(r.corn == 10, "ten corn by walking on with the button held, at %.1f s" % (r.tick / 60.0))
 	for id: String in ["machine", "stall"]:
 		var to := Vector2(r.data[id]["x"], r.data[id]["z"])
-		var home := Vector2(0.4, -8.0)
-		while r.tick < 9000 and not r.at_building(id):
-			var goal := to if r.pos.z > -8.6 else home      # out of the corn by the way that was cut, then across
-			var way: Vector2 = (goal - r.place()).normalized()
+		var lane: float = -5.5 if to.x < 0.0 else 4.2      # between the starter field and the building
+		var route: Array = [Vector2(r.pos.x, 0.9), Vector2(lane, 0.9), Vector2(lane, to.y + 1.6)] if id == "machine" else [Vector2(-5.5, 0.9), Vector2(lane, 0.9), Vector2(lane, to.y + 1.6)]
+		while r.tick < 12000 and not r.at_building(id):      # out of the corn by the way that was cut, round the field, and up to it
+			if r.place().distance_to(route[0]) < 0.3 and route.size() > 1:
+				route.pop_front()
+			var way: Vector2 = (route[0] - r.place()).normalized()
 			r.step(want({"move": Vector2(way.x * cos(r.yaw) - way.y * sin(r.yaw), -way.x * sin(r.yaw) - way.y * cos(r.yaw)).limit_length(1.0)}))
 		if id == "machine":
-			while r.popcorn == 0 and r.tick < 9000:
+			while r.popcorn == 0 and r.tick < 12000:
 				r.step()
 		steps(r, 2)
 	ok(r.cents == 1000 and r.sold == 1 and r.corn == 0 and r.popcorn == 0, "the first sale is exactly $10.00, at %.1f s" % (r.tick / 60.0))
