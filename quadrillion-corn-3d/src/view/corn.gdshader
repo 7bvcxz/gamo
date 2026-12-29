@@ -9,8 +9,9 @@ uniform sampler2D tints : filter_nearest, repeat_disable;      // a texel a cell
 uniform float cell = 0.8;
 uniform float now = 0.0;            // seconds of the game's own clock
 uniform float wind = 1.0;
-uniform vec4 gust[4];               // a blow: x, z, its age in seconds, how far it reaches in metres
-uniform vec4 gust_to[4];            // the way it pushes: x, z, how hard
+uniform int gusts = 0;              // how many blows are still felt; how each fades is the same for all plants and is worked out once (world_view.gd)
+uniform vec3 gust[4];               // a blow: x, z, one over how far it reaches
+uniform vec2 gust_to[4];            // the way it pushes now, and how hard
 uniform sampler2D aims : filter_nearest, repeat_disable;       // a texel a cell round the aimed plant: white for each plant the next blow strikes
 uniform ivec2 aims_at = ivec2(-99999);                         // the cell of its first texel
 
@@ -25,10 +26,8 @@ void vertex() {
 	float own = fract(sin(dot(root.xz, vec2(12.9898, 78.233))) * 43758.5453);
 	vec2 push = wind * vec2(sin(now * 1.3 + root.x * 0.35 + root.z * 0.2) + 0.5 * sin(now * 2.9 + own * 6.28), 0.6 * sin(now * 1.1 + root.z * 0.4 + own * 3.0)) * 0.10;
 #ifdef NEAR
-	for (int i = 0; i < 4; i++) {
-		float near = 1.0 - clamp(distance(root.xz, gust[i].xy) / max(gust[i].w, 0.01), 0.0, 1.0);
-		float age = gust[i].z;
-		push += gust_to[i].xy * gust_to[i].z * near * exp(-age * 6.0) * cos(age * 26.0);
+	for (int i = 0; i < gusts; i++) {
+		push += gust_to[i] * max(0.0, 1.0 - distance(root.xz, gust[i].xy) * gust[i].z);
 	}
 #endif
 	VERTEX.xz += push * bend;

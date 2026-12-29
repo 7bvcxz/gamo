@@ -21,12 +21,14 @@ const run = async (name, set) => {
   const begun = () => g.page.evaluate(() => window.__begun), from = await begun();
   await read(); await g.page.waitForTimeout(700); const quiet = await read(); await g.page.waitForTimeout(2300); const begins = (await begun()) - from;
   ok(begins <= 4, `${name}: who stands still hears few sounds begin (${begins} in three seconds)`);
-  await g.page.keyboard.down('KeyW'); let s = await flush(g.page);
-  for (let i = 0; i < 40 && !s.popping_until; i++) { await g.page.waitForTimeout(200); s = await flush(g.page); }
+  // by the game's own time: on a machine that others use, a second of the clock may be a few ticks
+  let s = await flush(g.page);
+  const until = async (done) => { for (const t = Date.now(); !done() && Date.now() - t < 90000;) { await g.page.waitForTimeout(200); s = await flush(g.page); } };
+  const ticks = async (n) => { const t = s.tick; await until(() => s.tick >= t + n); };
+  await g.page.keyboard.down('KeyW'); await until(() => s.popping_until);
   await g.page.keyboard.up('KeyW');
-  await g.page.waitForTimeout(1200); const popping = await read();
-  for (let i = 0; i < 60 && s.popcorn === 0; i++) { await g.page.waitForTimeout(200); s = await flush(g.page); }
-  await g.page.waitForTimeout(500); const done = await read();
+  await ticks(70); const popping = await read();
+  await until(() => s.popcorn > 0); await ticks(30); const done = await read();
   console.log('SOUND', name, JSON.stringify({ quiet, popping, done, popcorn: s.popcorn }));
   ok(s.popcorn === 10, `${name}: the batch is made`);
   ok(g.errors.length === 0, `no error in the console ${JSON.stringify(g.errors.slice(0, 3))}`);
@@ -36,9 +38,10 @@ const run = async (name, set) => {
   await g.close(); return { quiet, popping, done, paused };
 };
 const on = await run('sound on', { sound: true }), half = await run('half way', { sound: true, loud: 0.5 }), off = await run('sound off', { sound: false });
-ok(on.popping[0] > 0.004 && on.done[0] > 0.004, `the popping and the bell are heard (rms ${on.popping[0].toFixed(4)}, ${on.done[0].toFixed(4)})`);
+// peaks and not the mean: when the game is slow there is more silence between two pops, and each is as loud as ever
+ok(on.popping[1] > 0.08 && on.done[1] > 0.08, `the popping and the bell are heard (peak ${on.popping[1].toFixed(3)}, ${on.done[1].toFixed(3)})`);
 ok(Math.max(on.popping[1], on.done[1]) < 0.9, `and nothing clips (peak ${Math.max(on.popping[1], on.done[1]).toFixed(3)})`);
-ok(on.quiet[0] > 0.0008 && on.quiet[0] < on.popping[0], `the wind is heard, softer than the machine (rms ${on.quiet[0].toFixed(4)})`);
+ok(on.quiet[0] > 0.0008 && on.quiet[1] < on.popping[1] / 2, `the wind is heard, softer than the machine (rms ${on.quiet[0].toFixed(4)}, peak ${on.quiet[1].toFixed(3)})`);
 ok(on.paused[1] === 0, `and nothing at all while the game stands (peak ${on.paused[1]})`);
 ok(half.quiet[0] > 0 && Math.abs(half.quiet[0] / on.quiet[0] - 0.25) < 0.10, `the slider in the middle is a quarter (${(half.quiet[0] / on.quiet[0]).toFixed(2)})`);
 ok(off.popping[1] === 0 && off.done[1] === 0 && off.quiet[1] === 0, 'turned off, not a sample is sent');

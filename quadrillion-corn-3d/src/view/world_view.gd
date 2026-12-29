@@ -571,8 +571,8 @@ func show_tick() -> void:
 	_show_hand()
 
 func _show_blows() -> void:
-	var gust := PackedVector4Array()
-	var to := PackedVector4Array()
+	var gust := PackedVector3Array()
+	var to := PackedVector2Array()
 	var done := -1
 	for i in range(_rules.news.size() - 1, -1, -1):
 		var n: Dictionary = _rules.news[i]
@@ -583,27 +583,28 @@ func _show_blows() -> void:
 			done = int(n["tick"])
 			var at: Vector2 = _rules.field.centre(int(n["first"]))
 			var way := Vector2(-sin(float(n["yaw"])), -cos(float(n["yaw"])))
+			var felt := exp(-age / 10.0) * cos(age * 26.0 / 60.0)      # to and fro, and less each time
 			match String(n["by"]):
 				"rake":                               # sideways, the way the rake goes
 					at += way * 0.8
-					gust.append(Vector4(at.x, at.y, age / 60.0, 2.6))
-					to.append(Vector4(way.y, -way.x, 1.2, 0.0))
+					gust.append(Vector3(at.x, at.y, 1.0 / 2.6))
+					to.append(Vector2(way.y, -way.x) * 1.2 * felt)
 				"vacuum":                             # and towards the mouth
 					at += way * 1.8
-					gust.append(Vector4(at.x, at.y, age / 60.0, 4.4))
-					to.append(Vector4(-way.x, -way.y, 1.1, 0.0))
+					gust.append(Vector3(at.x, at.y, 1.0 / 4.4))
+					to.append(way * -1.1 * felt)
 				"rocket":
 					at += way * 2.4
-					gust.append(Vector4(at.x, at.y, age / 60.0, 8.0))
-					to.append(Vector4(way.x, way.y, 1.7, 0.0))
+					gust.append(Vector3(at.x, at.y, 1.0 / 8.0))
+					to.append(way * 1.7 * felt)
 				_:
 					way = (at - _rules.place()).normalized()
-					gust.append(Vector4(at.x, at.y, age / 60.0, 1.3))
-					to.append(Vector4(way.x, way.y, 0.9, 0.0))
-	while gust.size() < 4:
-		gust.append(Vector4(0, 0, 99, 1))
-		to.append(Vector4.ZERO)
+					gust.append(Vector3(at.x, at.y, 1.0 / 1.3))
+					to.append(way * 0.9 * felt)
 	var m: ShaderMaterial = corn.material
+	m.set_shader_parameter("gusts", gust.size())
+	gust.resize(4)
+	to.resize(4)
 	m.set_shader_parameter("now", _rules.tick / 60.0)
 	(corn.far as ShaderMaterial).set_shader_parameter("now", _rules.tick / 60.0)
 	m.set_shader_parameter("body", _rules.place())

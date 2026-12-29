@@ -16,4 +16,4 @@ if [ "${REBUILD:-0}" = 1 ] || [ ! -f "$W/index.pck" ]; then
 fi
 OUT="${PLAY_OUT:-$SCRATCH/web-$spec}"; mkdir -p "$OUT"
 # an X display in the environment (this machine has :99) makes Chromium try it, and then there is no WebGL at all
-env -u DISPLAY -u WAYLAND_DISPLAY timeout -s KILL "${PLAY_TIMEOUT:-300}" node "tests/e2e/$spec.mjs" "$W" "$OUT" "$@"
+env -u DISPLAY -u WAYLAND_DISPLAY timeout -s KILL "${PLAY_TIMEOUT:-600}" node "tests/e2e/$spec.mjs" "$W" "$OUT" "$@" || { rc=$?; echo "web FAILED (exit $rc)"; exit $rc; }      # one that was killed has said nothing itself
