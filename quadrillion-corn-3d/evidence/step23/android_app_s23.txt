@@ -1,0 +1,20 @@
+ANDROID SM-S911N, Android 15
+ok before the app: the phone is held upright, its turning locked (1080x2340)
+ok opened while held upright: the app lies from its first picture, the title (2340x1080)
+ok opened for the first time, the title: nothing is saved
+ok New Game and the first save, by two taps: the farm is saved from its first moment (tick 0, then 127)
+ANDROID the hub, looking round: the last 126 frames (the phone keeps no more, about a second), middle 8.3 ms, 95th 8.3, longest 8.3
+ANDROID at the corn, striking: the last 124 frames (the phone keeps no more, about a second), middle 8.3 ms, 95th 8.3, longest 8.3
+ok corn is cut by a finger, and the game saves by itself on the way Home (3 plants, tick 1580)
+ok brought back from Home while held upright: it lies (2340x1080)
+ok the phone turned on its side and stood up again: the app stays lying (2340x1080)
+ok Back pauses, and the game is still there
+ok Back on the pause screen leaves
+ok and the game was saved then (tick 1580, then 2311)
+ok no time passed while it was away
+ok opened again, the title with Continue; Back on the three saves leads to the menu, and the game is still there
+ok opened again, the same farm goes on (3 plants, tick 2432)
+ok no error in the app's log (6 lines)
+ok Exit on the title ends the app
+ok and the save is there as it was left, in the first slot and no other (tick 2670)
+android OK

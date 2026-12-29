@@ -303,12 +303,12 @@ func _say(l: Label, words: String) -> void:
 		l.text = words
 
 ## The arrow at the rim: where the wanted building is when it is not in sight.
-func point(camera: Camera3D, to: Variant) -> void:
+func point(view: Node3D, to: Variant) -> void:
 	if to == null:
 		way.visible = false
 		return
-	var seen: Vector3 = camera.global_transform.affine_inverse() * (to as Vector3)
-	var at := camera.unproject_position(to) if seen.z < -0.1 else Vector2.ZERO
+	var seen: Vector3 = (view.camera as Camera3D).global_transform.affine_inverse() * (to as Vector3)
+	var at: Vector2 = view.on_glass(to) if seen.z < -0.1 else Vector2.ZERO      # on the glass as the player sees it, also where it shows the game on its side
 	var room := Rect2(Vector2.ZERO, size).grow(-90.0)
 	way.visible = seen.z >= -0.1 or not room.has_point(at)
 	if not way.visible:

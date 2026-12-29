@@ -18,6 +18,7 @@ const BIT_TICKS := 32
 const DRAW_BACK := 14                     # ticks before a blow in which the hand goes back for it
 const KICK := 0.007                       # radians the eye nods at a blow, twice that when the plant falls; the aim does not move
 const MISTS := 40                        # soft clouds in the air
+const ROLL := PI * 0.5                    # the rolled eye: the top of the picture at the right edge of an upright glass (a phone turned to the left)
 const WARM := 4                          # frames in which what is not seen yet is drawn all the same
 const TUFTS := 760                      # of grass in the yard
 const FLOWERS := 110
@@ -35,6 +36,9 @@ const NEAR := 0.2                         # the hand is drawn this much smaller 
 const YARD_EDGE := 0.03                    # the part of the yard's picture, on each side, in which it goes over into the fields (ground.gdshader)
 
 var camera: Camera3D = null
+var lens: Camera3D = null                 # the same eye rolled a quarter, for a glass that is held upright and shows the game on its side (turn())
+var sideways := false                     # the picture is drawn on its side: main.gd says so
+var to_glass := Transform2D.IDENTITY      # from a place of the screen to the same place of the glass the player sees (main.gd: the inverse of its layer's)
 var corn: Node3D = null                   # corn_view.gd
 var _rules: RefCounted = null
 var _hand: Node3D = null
@@ -107,6 +111,13 @@ func build(rules: RefCounted) -> void:
 	camera.far = 220.0
 	add_child(camera)
 	camera.make_current()
+	lens = Camera3D.new()
+	lens.near = camera.near
+	lens.far = camera.far
+	lens.rotation.z = ROLL
+	camera.add_child(lens)
+	if sideways:
+		lens.make_current()
 	_make_hand(paint)
 	_make_falling(paint)
 	_goods = Goods.new()
@@ -594,6 +605,34 @@ func hold_still(on: bool) -> void:
 	if not on:
 		resync()
 
+## A glass that is held upright shows the game on its side (#256): the picture is seen through the same eye rolled a quarter, so that what is up in the
+## world is to the glass's right, where the top of the picture is for who holds it on its side. Everything else of the eye stays as it is: where it is,
+## where it looks, what hangs on it. `from_screen` leads from a place of the screen to the same place of the picture as the player sees it.
+func turn(on: bool, from_screen: Transform2D) -> void:
+	sideways = on
+	to_glass = from_screen
+	if camera == null:
+		return                              # before the picture is built: build() looks at what was said here
+	if on:
+		lens.make_current()
+	else:
+		camera.make_current()
+	_roll()
+
+## The rolled eye sees as wide as the other: what was its height is the screen's width now.
+func _roll() -> void:
+	lens.fov = camera.fov
+	lens.keep_aspect = Camera3D.KEEP_WIDTH if camera.keep_aspect == Camera3D.KEEP_HEIGHT else Camera3D.KEEP_HEIGHT
+
+## The glass as the player sees it: of one that shows the game on its side, the long side is the width.
+func glass() -> Vector2:
+	var s := get_viewport().get_visible_rect().size
+	return Vector2(s.y, s.x) if sideways else s
+
+## Where something of the world is on the glass the player sees.
+func on_glass(at: Vector3) -> Vector2:
+	return to_glass * (lens if sideways else camera).unproject_position(at)
+
 ## The farm from above, turning slowly round the yard.
 func vista(delta: float) -> void:
 	_round += delta
@@ -601,9 +640,10 @@ func vista(delta: float) -> void:
 	var from := Vector3(sin(a) * 25.0, 8.6, 1.5 - cos(a) * 25.0)
 	camera.position = from
 	camera.look_at(Vector3(0.0, 2.4, 3.0), Vector3.UP)
-	var shape := get_viewport().get_visible_rect().size
+	var shape := glass()
 	camera.keep_aspect = Camera3D.KEEP_WIDTH if shape.y > shape.x else Camera3D.KEEP_HEIGHT
 	camera.fov = 58.0 if shape.y > shape.x else 52.0
+	_roll()
 
 ## Where to next: for a quarter of a minute after a field's feast, the flag of the nearest field that still stands. Else null.
 func next_field() -> Variant:
@@ -983,9 +1023,10 @@ func look(part: float, turn: Vector2) -> void:
 	camera.position = _was.lerp(_is, part)
 	var shaken: float = _flights.shake                  # the picture only: where one aims stays where it was
 	camera.rotation = Vector3(clampf(_rules.pitch + turn.y - _kick + shaken * sin(_rules.tick * 1.9), -1.5, 1.5), _rules.yaw + turn.x, shaken * 0.8 * sin(_rules.tick * 2.3))
-	var shape := get_viewport().get_visible_rect().size      # upright, the width is what one needs to see
+	var shape := glass()                                    # upright, the width is what one needs to see
 	_upright = shape.y > shape.x
 	camera.keep_aspect = Camera3D.KEEP_WIDTH if _upright else Camera3D.KEEP_HEIGHT
 	camera.fov = 64.0 if _upright else 74.0
+	_roll()
 	if _warm > 0:
 		_warm_up()

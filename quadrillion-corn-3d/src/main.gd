@@ -25,6 +25,10 @@ var title_first := true                   # the game opens on its title. A test 
 var read_a_save := false                  # the game that runs was read from a save
 var left := false                         # Exit was pressed
 var quits := true                         # and the program ends then. A test that goes on after it says false, and says so
+var over: CanvasLayer = null               # what lies over the world
+var glass: Control = null                 # and what all of it lies in: the picture as the player sees it
+var sideways := false                     # a phone held upright shows the game on its side, a quarter turned, without being asked (#256): no game is played upright on a phone
+var held_upright := -1                    # -1: the device is asked whether it is a phone. A test says 1 or 0 before the scene is in the tree, and says so
 var slot := 0                             # which of the three saves is played; 0 while none is chosen: nothing is written then
 var titled := false                       # the title is up: no tick passes, nothing is saved, no hand reaches the world
 var title: Control = null                 # view/title.gd
@@ -45,6 +49,7 @@ var _taps := false                        # and a blow: a button that went down 
 var _picks := ""                          # and a tool that was picked
 var _buys := ""                           # an upgrade was pressed since the last tick
 var _deaf_until := 0                      # the tick from which the mouse turns the head again
+var _handheld := -1                        # 1: fingers are what this device is used with (asked once)
 var _caught := false                      # the mouse was taken: when it is free again without us, the player pressed Escape
 
 var _on_leave: JavaScriptObject           # the page's own word that it is going away: kept, or it is never called
@@ -63,13 +68,16 @@ func _ready() -> void:
 	Words.add_font()
 	view = WorldView.new()
 	add_child(view)
-	var over := CanvasLayer.new()
+	over = CanvasLayer.new()
 	add_child(over)
+	glass = Control.new()                 # the children lie in it, and it is as large as the picture: on a glass that shows the game on its side, the long side is its width
+	glass.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	over.add_child(glass)
 	hud = Hud.new()
-	over.add_child(hud)
+	glass.add_child(hud)
 	hud.build()
 	touch = Touch.new()
-	over.add_child(touch)
+	glass.add_child(touch)
 	touch.build()
 	touch.tracing = may_qa()
 	touch.buttons = {"upgrades": hud.upgrade}
@@ -78,17 +86,17 @@ func _ready() -> void:
 	touch.button_wanted.connect(_press)
 	hud.upgrade.pressed.connect(_press.bind("upgrades"))
 	touch.pause_wanted.connect(set_paused.bind(true))
-	touch.wide_wanted.connect(DisplayServer.window_set_mode.bind(DisplayServer.WINDOW_MODE_FULLSCREEN))
+	touch.wide_wanted.connect(_whole_glass)
 	sound = Sound.new()
 	add_child(sound)
 	sound.build()
 	tree = Upgrades.new()
-	over.add_child(tree)
+	glass.add_child(tree)
 	tree.build()
 	tree.closed.connect(_go_on)
 	tree.wanted.connect(func(id: String) -> void: _buys = id)
 	sheet = Pause.new()
-	over.add_child(sheet)
+	glass.add_child(sheet)
 	settings.read()
 	settings.apply()
 	sheet.build(settings)
@@ -103,14 +111,14 @@ func _ready() -> void:
 	_fit()
 	rules.qa = _asks_for_qa() and may_qa()
 	title = Title.new()
-	over.add_child(title)
+	glass.add_child(title)
 	title.build()
 	title.visible = false
 	title.slot_wanted.connect(func(n: int, fresh: bool) -> void: choose(n, fresh))
 	title.settings_wanted.connect(set_paused.bind(true))
 	title.exit_wanted.connect(leave)
 	title.changed.connect(_tell_title)
-	over.move_child(title, sheet.get_index())      # the settings lie over it
+	glass.move_child(title, sheet.get_index())      # the settings lie over it
 	Save.move_in(false)                            # the one save of the builds before 0.1.9, into a slot: once
 	Save.move_in(true)
 	if title_first and not "--no-title" in OS.get_cmdline_user_args():
@@ -161,6 +169,8 @@ func choose(n: int, fresh: bool, by_key := false) -> void:
 	if not titled or n < 1 or n > Save.SLOTS:
 		return
 	slot = n
+	if sideways and title.by_touch:
+		_whole_glass()                    # the finger that chose the save is the one a browser lets ask: the whole glass, lying
 	new_game(fresh)
 	_into_the_game(by_key or title.by_key)
 	if fresh:
@@ -223,6 +233,51 @@ func _fit() -> void:
 	var side := Vector2i(720, 1280) if upright else Vector2i(1280, 720)
 	if w.content_scale_size != side:
 		w.content_scale_size = side
+	# A phone that is held upright: the game on its side. The layer of everything over the world is turned a quarter about the glass's upper right corner,
+	# so that the picture's top is at the glass's right edge; what lies in it is laid out for the long side as its width, as on a glass that lies.
+	# A window on a desk that is higher than wide keeps its own upright layout: nobody turns a monitor.
+	var on := upright and handheld()
+	var all := Vector2(w.size) / minf(float(w.size.x) / side.x, float(w.size.y) / side.y)      # what the stretch makes of the window: get_visible_rect() says it a frame later
+	over.transform = Transform2D(PI * 0.5, Vector2(all.x, 0.0)) if on else Transform2D.IDENTITY
+	glass.position = Vector2.ZERO
+	glass.size = Vector2(all.y, all.x) if on else all
+	if view != null:
+		view.turn(on, over.transform.affine_inverse())
+	if on != sideways:
+		sideways = on
+		if is_node_ready():
+			_let_go()                     # a finger that was down when the glass turned is where it was no more: it has left
+			touch.let_go()
+	_tell_glass()
+
+## The whole glass, and where the game is on its side, the glass itself laid down: a browser turns it only when it has the whole of it, and only when a
+## finger has just asked (here: the save that was chosen, or the button for the whole glass). Where it does, the page becomes a lying one and nothing
+## is drawn on its side any more (_fit). Where it refuses (an iPhone has no whole glass; a page inside another's page may not), the game stays on its
+## side, which is as good to play. What the browser said is kept for whoever asks (window.__landscape).
+func _whole_glass() -> void:
+	if not OS.has_feature("web"):
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		return
+	if not sideways:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+		return
+	JavaScriptBridge.eval("""(async () => { const c = document.querySelector('canvas'); try {
+		if (!document.fullscreenElement) await c.requestFullscreen({ navigationUI: 'hide' });
+		await screen.orientation.lock('landscape'); window.__landscape = 'lying'; }
+	catch (e) { window.__landscape = 'refused: ' + (e && e.name ? e.name : e); } })()""")
+
+## Whether this is a phone or a tablet, held in the hands: a browser on a device of fingers, or the app.
+func handheld() -> bool:
+	if held_upright >= 0:
+		return held_upright == 1
+	if _handheld < 0:
+		_handheld = 1 if OS.has_feature("mobile") or (OS.has_feature("web") and bool(JavaScriptBridge.eval("navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches === true"))) else 0
+	return _handheld == 1
+
+## A build under test tells the page how the glass lies, so that a finger of the test finds what it looks for.
+func _tell_glass() -> void:
+	if OS.has_feature("web") and may_qa():
+		JavaScriptBridge.eval("window.__glass = %s" % JSON.stringify({"sideways": sideways, "size": [glass.size.x, glass.size.y]}))
 
 func save() -> void:
 	if titled or slot == 0:
@@ -331,7 +386,7 @@ func _process(delta: float) -> void:
 func _look() -> void:
 	view.look(Engine.get_physics_interpolation_fraction() if smooth else 1.0, (_turned + touch._turned) * settings.look)
 	var to: String = view.wanted()
-	hud.point(view.camera, view.next_field() if to == "" else Vector3(rules.data[to]["x"], 1.6, rules.data[to]["z"]))
+	hud.point(view, view.next_field() if to == "" else Vector3(rules.data[to]["x"], 1.6, rules.data[to]["z"]))
 
 ## What the hands say in this tick.
 func _want() -> Dictionary:
@@ -393,6 +448,8 @@ func go_back() -> void:
 
 ## Fingers and a key that is being chosen come before everything else; what the pause screen's own buttons take never reaches the world.
 func _input(event: InputEvent) -> void:
+	if sideways and (event is InputEventScreenTouch or event is InputEventScreenDrag):
+		event = event.xformed_by(over.transform.affine_inverse())      # a finger is where it is on the picture as the player sees it: once, here, for all that follows
 	if titled and not paused:
 		if title.key(event):
 			get_viewport().set_input_as_handled()

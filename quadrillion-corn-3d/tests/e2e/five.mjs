@@ -2,15 +2,15 @@
 // renderer, not a phone; the same play on a real one is tests/e2e/handset.mjs with FIVE=1.     tests/web.sh five [seconds] [tool]
 import fs from 'node:fs';
 import path from 'node:path';
-import { open, flush, judge, fingers } from './lib.mjs';
+import { open, flush, judge, fingers, glassOf } from './lib.mjs';
 import { five } from './five_play.mjs';
-const [folder, out, seconds = '300', tool = 'rocket'] = process.argv.slice(2);
+const [folder, out, seconds = '300', tool = 'rocket', way = ''] = process.argv.slice(2);      // way: 'upright' is a phone held upright, with the game on its side (#256)
 const { ok, end } = judge();
-const size = { width: 844, height: 390 };
+const size = way === 'upright' ? { width: 390, height: 844 } : { width: 844, height: 390 };
 const g = await open(folder, { size, phone: true, scale: 1 });      // through the title by fingers: New Game, the first save
 const cdp = await g.context.newCDPSession(g.page);
-const unit = size.height / 720, W = size.width / unit, H = size.height / unit;
-const { put, lift } = fingers((type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints }), () => unit);
+const { unit, W, H, turn } = glassOf(size);
+const { put, lift } = fingers((type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints }), () => unit, turn);
 const data = JSON.parse(fs.readFileSync(path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../data/rules.json')));
 const got = await five({ put, lift, flush: () => flush(g.page), wait: (ms) => g.page.waitForTimeout(ms), W, H, data, ok, shot: (name) => g.page.screenshot({ path: `${out}/${name}.png` }) }, { seconds: +seconds, tool });
 console.log('FIVE', JSON.stringify({ what: 'the end', kind: 'EMULATED: a desktop browser with touch, 844x390, software renderer', ...got }));

@@ -37,7 +37,10 @@ echo "ANDROID $(adb shell getprop ro.product.model), Android $(adb shell getprop
 adb shell pm list packages | grep -q "$P" && { echo "android FAILED ($P is on this phone already)"; exit 1; }
 trap 'adb uninstall $P >/dev/null 2>&1; adb shell wm user-rotation free' EXIT
 adb install "$A" | grep -qi success || { echo "android FAILED (not installed)"; exit 1; }
-adb logcat -c; adb shell wm user-rotation lock 1; open 9; front; shot 01_start
+# Step 23 (#256): the phone is held upright and its own turning is locked there. The app must come up lying all the same, and stay so.
+lies() { adb exec-out screencap -p | python3 -I -c 'import sys,struct; w,h=struct.unpack(">II",sys.stdin.buffer.read(24)[16:24]); print("%dx%d" % (w,h)); sys.exit(0 if w > h else 1)'; }
+adb logcat -c; adb shell wm user-rotation lock 0; sleep 1; ok "$(is eval '! lies >/dev/null')" "before the app: the phone is held upright, its turning locked ($(lies))"
+open 9; front; shot 01_start; ok "$(is eval 'lies >/dev/null')" "opened while held upright: the app lies from its first picture, the title ($(lies))"
 read -r W H < <(adb exec-out screencap -p | python3 -I -c 'import sys,struct; print(*struct.unpack(">II",sys.stdin.buffer.read(24)[16:24]))')
 x() { echo $((W * $1 / 1000)); }; y() { echo $((H * $1 / 1000)); }
 # through the title by fingers: the first of the menu (New Game, or Continue where there is a save), then the first save. The places are view/title.gd's.
@@ -49,7 +52,8 @@ front; pace "the hub, looking round" adb shell input swipe $(x 620) $(y 420) $(x
 front; adb shell "input swipe $(x 640) $(y 420) $(x 620) $(y 420) 2500; input motionevent DOWN $(x 141) $(y 760); input motionevent MOVE $(x 141) $(y 690); input motionevent MOVE $(x 141) $(y 555); sleep 1.9; input motionevent UP $(x 141) $(y 555)"; sleep 0.5; shot 02_at_the_corn
 front; pace "at the corn, striking" adb shell "input motionevent DOWN $(x 910) $(y 805); sleep 10; input motionevent UP $(x 910) $(y 805)"; shot 03_cut
 adb shell input keyevent KEYCODE_HOME; sleep 2; h=$(save harvested); t=$(save tick); ok "$(is [ "$h" -ge 1 ])" "corn is cut by a finger, and the game saves by itself on the way Home ($h plants, tick $t)"
-sleep 20; open 3; adb shell wm user-rotation lock 0; sleep 3; shot 04_upright; adb shell wm user-rotation lock 1; sleep 2
+sleep 20; open 3; ok "$(is eval 'lies >/dev/null')" "brought back from Home while held upright: it lies ($(lies))"
+adb shell wm user-rotation lock 1; sleep 2; adb shell wm user-rotation lock 0; sleep 3; shot 04_still_lying; ok "$(is eval 'lies >/dev/null')" "the phone turned on its side and stood up again: the app stays lying ($(lies))"
 front; adb shell input keyevent KEYCODE_BACK; sleep 2; shot 05_back; ok "$(is focus)" "Back pauses, and the game is still there"
 front; adb shell input keyevent KEYCODE_BACK; sleep 3; ok "$(is eval '! focus')" "Back on the pause screen leaves"
 t2=$(save tick); ok "$(is [ "$t2" -gt "$t" ])" "and the game was saved then (tick $t, then $t2)"; ok "$(is [ $((t2 - t)) -lt 1000 ])" "no time passed while it was away"

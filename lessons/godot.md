@@ -2,6 +2,13 @@
 
 GDScript, 그리기, 셰이더, 입력 이벤트, 물리, 글꼴, UI 배치를 고칠 때. 새 교훈은 맨 위에 적는다. 적는 법은 [README](README.md)에 있다.
 
+- 2026-12-29: **화면을 통째로 옆으로 돌릴 때 뷰포트를 하나 더 두지 않는다. 세 군데면 된다.** quadrillion-corn-3d는 세로로 든 폰에서 게임을 옆으로 눕혀 그린다(#256). 게임 전체를 SubViewport에 넣고 돌린 그림으로 내보내는 길은 화면을 한 번 더 그리고, 창의 크기와 안전 영역을 묻는 모든 곳을 고쳐야 한다. 대신:
+  - **화면 위의 것**: 모두가 든 `CanvasLayer`의 `transform`을 90도로(`Transform2D(PI/2, Vector2(화면 너비, 0))`). 그 안의 것들은 크기를 손으로 준 `Control` 하나(긴 쪽이 너비) 안에 둔다. `PRESET_FULL_RECT`로 층에 바로 붙인 `Control`은 돌린 층에서도 선 화면의 크기를 받는다.
+  - **세계**: 카메라를 굴리지 않는다. 카메라의 **자식**으로 굴린 카메라를 하나 두고 그것을 `current`로 한다. 원래 카메라의 변환이 그대로라 손에 든 것, 가장자리의 화살표, "앞·위·오른쪽"의 셈이 모두 플레이어의 틀에 남는다. `keep_aspect`는 반대로 준다(굴린 눈의 높이는 화면의 너비다).
+  - **손가락**: `_input`에서 한 번 `event.xformed_by(layer.transform.affine_inverse())`. 단추 같은 `Control`의 누름은 엔진이 층의 변환을 스스로 거치므로 손대지 않는다. `unproject_position`이 주는 것은 화면의 자리라 같은 역변환을 한 번 건다.
+  - 굴리는 쪽은 그려 봐야 안다. 처음에는 화면 위의 것은 맞고 세계만 거꾸로였다. "위에 있는 것이 그림에서도 위에 있는가"를 묻는 헤드리스 시험도 잡지만, 그린 그림을 되돌려 가로 그림 위에 놓고 보는 것이 먼저 잡았다.
+  - `content_scale_size`를 바꾼 직후의 `get_visible_rect()`는 한 프레임 늦다. 창의 크기에서 셈한다.
+  - 시험은 "같은 몸짓을 그림의 자리로 말해, 선 유리와 누운 유리에서 똑같이 되는가"로 쓴다(`tests/test_sideways.gd`). 손가락 변환을 빼면 옆으로 걷는다.
 - 2026-12-29: **`Array`에 든 Packed 배열을 `as`로 꺼내 `append_array`하면 사본에 덧붙는다.** `(got[0] as PackedVector3Array).append_array(more)`를 했더니 색인만 늘고 꼭짓점은 늘지 않아, 덧붙인 조각(소매)이 그려지지 않고 화면이 비쳐 보였다. 먼저 타입 있는 지역 변수로 받고(`var at: PackedVector3Array = got[0]`), 거기에 덧붙이고, 그 변수를 쓴다.
 - 2026-12-29: **`_draw()` 안에서 정한 값을 헤드리스 시험이 읽으면 늘 비어 있다.** quadrillion-corn-3d에서 화면의 표가 어디에 그려졌는지를 `_draw()`에서 변수에 적고 시험이 읽었더니 네 화면 모두 `Rect2()`였다. 헤드리스는 그리지 않는다. 자리와 크기는 틱마다 도는 함수에서 정하고 `_draw()`는 그 값을 쓰기만 한다. `Font.get_string_size`는 화면 없이도 된다.
 - 2026-12-29: **안드로이드의 뒤로 가기는 기본값이 저장 없는 종료다.** Web과 리눅스에서는 보이지 않는다. `application/config/quit_on_go_back=false`로 두고 `NOTIFICATION_WM_GO_BACK_REQUEST`를 받아 창을 닫고, 멈추고, 멈춘 화면에서는 저장하고 끝낸다. 같은 앱에서 `DisplayServer.keyboard_get_keycode_from_physical()`은 부를 때마다 엔진 오류를 낸다: 못 하는 화면을 빼는 목록이 아니라 할 수 있는 화면(X11, Wayland, Windows, macOS)의 목록으로 가른다. 옆으로도 세워서도 되는 게임은 `window/handheld/orientation=6`이어야 폰을 돌릴 때 돈다.

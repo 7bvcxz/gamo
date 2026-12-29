@@ -37,29 +37,38 @@ export async function open(folder, { size = { width: 1280, height: 720 }, phone 
   // the title: left by a real input, now and after every load of the page
   const banners = () => log.filter((l) => /Godot Engine v/.test(l)).length;
   const title = () => page.evaluate(() => window.__title ?? null);
-  const at = ([x, y]) => { const v = page.viewportSize(); return [v.width * x, v.height * y]; };
-  const press = async (how, where) => { if (how === 'tap') await page.touchscreen.tap(...at(where)); else await page.mouse.click(...at(where)); await page.waitForTimeout(450); };
+  // A phone held upright shows the game on its side (#256): a place of the picture, in parts of it, is then at (1 - y, x) of the page. A build under test
+  // says how its glass lies (window.__glass); a release does not, and there a page of fingers that is higher than wide is taken to be on its side
+  const sideways = () => page.evaluate(() => window.__glass ? window.__glass.sideways : (navigator.maxTouchPoints > 0 && matchMedia('(pointer: coarse)').matches && innerHeight > innerWidth));
+  const at = ([x, y], turned = false) => { const v = page.viewportSize(); return turned ? [v.width * (1 - y), v.height * x] : [v.width * x, v.height * y]; };
+  const press = async (how, where) => { const p = at(where, await sideways()); if (how === 'tap') await page.touchscreen.tap(...p); else await page.mouse.click(...p); await page.waitForTimeout(450); };
   const leave = async (how = enter) => { if (how === 'none') return; await page.waitForTimeout(600);
     if (how === 'key') { await page.keyboard.press('Enter'); await page.waitForTimeout(450); await page.keyboard.press('Enter'); await page.waitForTimeout(500); return; }
     let t = await title(); await press(how, t?.continue ?? t?.new_game ?? [0.5, 0.5]);
     t = await title(); const v = page.viewportSize(); const n = !t ? 1 : t.state === 'continue' ? t.recent : t.slots.indexOf('empty') + 1;
-    await press(how, t?.[`slot${n}`] ?? (v.height > v.width ? [0.5, 0.36] : [0.2, 0.56])); await page.waitForTimeout(100); };
+    await press(how, t?.[`slot${n}`] ?? (v.height > v.width && !(await sideways()) ? [0.5, 0.36] : [0.2, 0.56])); await page.waitForTimeout(100); };
   for (const name of ['reload', 'goto']) { const plain = page[name].bind(page); page[name] = async (...a) => { const had = banners(); const r = await plain(...a); for (const t = Date.now(); banners() === had && Date.now() - t < 60000;) await page.waitForTimeout(100); await page.waitForTimeout(900); await leave(); return r; }; }
   await leave();
-  return { leave, title, press, at, page, context, browser, server, log, errors, url, started_ms: Date.now() - from, close: async () => { await browser.close(); server.close(); } };
+  return { leave, title, press, at, sideways, page, context, browser, server, log, errors, url, started_ms: Date.now() - from, close: async () => { await browser.close(); server.close(); } };
 }
 /** Fingers on the glass, through the browser's own touch input (the debugger's Input.dispatchTouchEvent). `send(type, points)` hands it on, `unit()`
  *  tells the CSS pixels for one unit of the game's canvas. put(id, x, y) lands or moves one finger, all([[id, x, y], …]) moves several in one event.
  *  One of several fingers leaves by a touchEnd that names it (lessons/testing.md 2026-12-12). Leaving it out of a touchMove does NOT lift it: until
  *  Step 14 the tests here did that, and their "lifted" fingers stayed down in the game. */
-export function fingers(send, unit) {
+export function fingers(send, unit, turn = 0) {
   const down = new Map();
-  const points = (of = [...down]) => of.map(([id, [x, y]]) => ({ id, x: x * unit(), y: y * unit() }));
+  // turn: how high the glass is, in its units, where a phone held upright shows the game on its side (glassOf): a place of the picture is then at (turn - y, x) of the page
+  const high = () => (typeof turn === 'function' ? turn() : turn);      // a phone may be turned while a test runs: then it is asked each time
+  const points = (of = [...down]) => of.map(([id, [x, y]]) => (high() ? { id, x: (high() - y) * unit(), y: x * unit() } : { id, x: x * unit(), y: y * unit() }));
   const put = async (id, x, y) => { const had = down.has(id); down.set(id, [x, y]); await send(had ? 'touchMove' : 'touchStart', points()); };
   const all = async (moves) => { for (const [id, x, y] of moves) down.set(id, [x, y]); await send('touchMove', points()); };
   const lift = async (id) => { const at = down.get(id); if (!at) return; down.delete(id); await send('touchEnd', points([[id, at]])); };
   return { put, all, lift, down };
 }
+/** The glass of a phone-shaped page in the game's own units: at least 1280 by 720, and more along the side that is left over (a phone is longer, a tablet
+ *  higher). Held upright (higher than wide) the game is on its side (#256), and the glass is the lying one's: W along the page's long side. `turn` goes to fingers(). */
+export function glassOf(size) { const held = size.height > size.width, long = Math.max(size.width, size.height), short = Math.min(size.width, size.height), unit = Math.min(long / 1280, short / 720);
+  return { held, unit, W: long / unit, H: short / unit, turn: held ? short / unit : 0 }; }
 export const slot = (n, qa = false) => `user://quadrillion-corn-3d_${qa ? 'qa' : 'slot'}${n}.json`;
 export const OLD_KEY = 'user://quadrillion-corn-3d_save.json';      // the one save of 0.1.0–0.1.8
 export const KEY = slot(1);      // the save a test plays in, unless it says another

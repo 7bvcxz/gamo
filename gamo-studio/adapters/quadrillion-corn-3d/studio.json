@@ -142,6 +142,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/test_sideways.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/test_title.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -579,6 +584,21 @@
       "where": "src/main.gd:_fit",
       "class": "presentation",
       "note": "the size of the canvas, on its side or upright"
+    },
+    {
+      "where": "src/main.gd:_whole_glass",
+      "class": "environment",
+      "note": "the whole glass, and where the game is on its side the browser is asked to lay the glass down"
+    },
+    {
+      "where": "src/main.gd:handheld",
+      "class": "environment",
+      "note": "whether this is a device of fingers held in the hands: asked of the device once"
+    },
+    {
+      "where": "src/main.gd:_tell_glass",
+      "class": "environment",
+      "note": "a build under test tells the page how its glass lies, for a test's finger"
     },
     {
       "where": "src/main.gd:save",
@@ -2378,6 +2398,26 @@
       "where": "src/view/world_view.gd:hold_still",
       "class": "presentation",
       "note": "The title's picture"
+    },
+    {
+      "where": "src/view/world_view.gd:turn",
+      "class": "presentation",
+      "note": "A glass that is held upright shows the game on its side (#256)"
+    },
+    {
+      "where": "src/view/world_view.gd:_roll",
+      "class": "presentation",
+      "note": "The rolled eye sees as wide as the other"
+    },
+    {
+      "where": "src/view/world_view.gd:glass",
+      "class": "presentation",
+      "note": "The glass as the player sees it"
+    },
+    {
+      "where": "src/view/world_view.gd:on_glass",
+      "class": "presentation",
+      "note": "Where something of the world is on the glass the player sees"
     },
     {
       "where": "src/view/world_view.gd:vista",

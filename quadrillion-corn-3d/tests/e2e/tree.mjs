@@ -1,6 +1,6 @@
 // The tree of upgrades under a thumb (emulated: a desktop browser with touch, not a phone):  tests/web.sh tree            tests/web.sh tree upright
 // FIXTURE: $15 are put into the save, not earned. tests/play.sh upgrades earns them.
-import { open, flush, judge, num } from './lib.mjs';
+import { glassOf, open, flush, judge, num } from './lib.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 const [folder, out, way] = process.argv.slice(2);
@@ -9,14 +9,15 @@ const upright = way === 'upright', size = upright ? { width: 390, height: 844 } 
 const all = JSON.parse(fs.readFileSync(path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../data/rules.json'))).upgrades;
 const g = await open(folder, { size, phone: true, scale: 1 });
 const cdp = await g.context.newCDPSession(g.page);
-const unit = upright ? size.width / 720 : size.height / 720, W = size.width / unit, H = size.height / unit;
+const { unit, W, H, turn } = glassOf(size);      // held upright, the game is on its side (#256): every place below is a place of the picture
+const spot = ([x, y]) => (turn ? { x: (turn - y) * unit, y: x * unit } : { x: x * unit, y: y * unit });
 const tap = async ([x, y], ms = 60) => {
-  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, x: x * unit, y: y * unit }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ id: 1, ...spot([x, y]) }] });
   await g.page.waitForTimeout(ms);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
 };
 // where src/view/upgrades.gd puts them (_fit)
-const at = (u) => { const [x, y] = u.at; return upright ? [y * 172, x * 190] : [x * 172, y * 190]; };
+const at = (u) => { const [x, y] = u.at; return [x * 172, y * 190]; };      // held upright the tree is the lying one's too: the game is on its side (#256)
 const place = (ids) => {
   const p = all.filter((u) => ids.includes(u.id)).map(at);
   const x0 = Math.min(...p.map((q) => q[0])) - 80, x1 = Math.max(...p.map((q) => q[0])) + 80, y0 = Math.min(...p.map((q) => q[1])) - 66, y1 = Math.max(...p.map((q) => q[1])) + 110;

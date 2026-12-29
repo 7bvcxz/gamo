@@ -6,7 +6,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { judge, num, TAP, fingers } from './lib.mjs';
+import { judge, num, TAP, fingers, glassOf } from './lib.mjs';
 const [folder, out] = process.argv.slice(2);
 const { ok, end } = judge();
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8' }).trim();
@@ -47,6 +47,8 @@ try {
   await cdp('Runtime.enable'); await cdp('Page.enable');
   // the phone lies beside somebody: what it is asked to shake is written down and not done. And the page's own signal is listened to, however low the phone is turned
   await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(${TAP})(); window.__felt = []; Navigator.prototype.vibrate = function (ms) { window.__felt.push([].concat(ms)[0]); return true; };` });
+  // FIXTURE: a browser that refuses the whole glass, as an iPhone's does and a page inside another's page that was not given it
+  if (process.env.REFUSE) await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `Element.prototype.requestFullscreen = function () { return Promise.reject(new DOMException('refused: a fixture of the test', 'NotAllowedError')); };` });
   if (process.env.MUTE) await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('user://quadrillion-corn-3d_settings.json', '{"look":1,"sound":false}')` });      // to tell whether a long frame is the sound's
   const heard = () => run(`Promise.race([window.__read(), new Promise((r) => setTimeout(() => r(null), 1500))])`).then((all) => all && all.reduce((a, b) => (b[1] > a[1] ? b : a), [0, 0]).map((v) => +v.toFixed(4)));      // null: the speakers' thread sleeps
   const felt = () => run('window.__felt.splice(0)');
@@ -59,15 +61,16 @@ try {
     const tap = async (x, y) => { const p = [{ id: 77, x, y }]; await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: p }).catch(() => null); await wait(80); await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: p }).catch(() => null); };
     for (;;) { await wait(700);
       const v = await run('[innerWidth, innerHeight]').catch(() => null);
-      if (v) { await tap(...(v[1] > v[0] ? [v[0] * 0.5, v[1] * 0.36] : [v[0] * 0.2, v[1] * 0.56])); }
+      if (v) { await tap(...(v[1] > v[0] ? [v[0] * (1 - 0.56), v[1] * 0.2] : [v[0] * 0.2, v[1] * 0.56])); }      // held upright the game is on its side: a place (x, y) of the picture is at (1 - y, x) of the page
       await wait(250); const s = await flush().catch(() => null); if (s?.tick > after + 5) return Date.now() - from; if (Date.now() - from > 60000) throw new Error('the game did not start: ' + errors.join(' | '));
       if (v) await tap(v[0] * 0.5, v[1] * 0.5); } };
   const first = await boot();
   const look = () => run(`(() => { const g = document.createElement('canvas').getContext('webgl2'); const x = g.getExtension('WEBGL_debug_renderer_info'); const c = document.querySelector('canvas'); return { w: innerWidth, h: innerHeight, dpr: devicePixelRatio, canvas: [c.width, c.height], card: x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '' }; })()`);
   let page = await look();
   console.log(`PHONE ${adb('shell', 'getprop', 'ro.product.model')}, Android ${adb('shell', 'getprop', 'ro.build.version.release')}, ${JSON.stringify(page)}, playing after ${first} ms`);
-  let upright, unit, W, H; const measure = () => { upright = page.h > page.w; unit = upright ? page.w / 720 : Math.min(page.h / 720, page.w / 1280); W = page.w / unit; H = page.h / unit; }; measure();
-  const { put, lift, down } = fingers((type, touchPoints) => cdp('Input.dispatchTouchEvent', { type, touchPoints }), () => unit);
+  // a phone held upright shows the game on its side (#256): the glass is the lying one's, and every place below is a place of the picture (lib.mjs glassOf)
+  let upright, unit, W, H, turn; const measure = () => { const m = glassOf({ width: page.w, height: page.h }); upright = m.held; unit = m.unit; W = m.W; H = m.H; turn = m.turn; }; measure();
+  const { put, lift, down } = fingers((type, touchPoints) => cdp('Input.dispatchTouchEvent', { type, touchPoints }), () => unit, () => turn);
   const spot = { strike: () => [W - 130, H - 140], stick: () => [190, H - 200], stop: () => [W / 2, 48], wide: () => [W / 2 + 100, 48] };
   const rows = [];
   const frames = async (what, meanwhile = null) => {
@@ -109,7 +112,46 @@ try {
     ok(locked.grew_mb_a_second < 3 && locked.fps > 50, `with the pointer taken Chrome does not grow: ${locked.grew_mb_a_second} MB a second over 25 s at ${locked.fps} fps (free: ${free.grew_mb_a_second} MB a second at ${free.fps} fps)`);
     shot('lock_01'); fs.writeFileSync(`${out}/lock.json`, JSON.stringify({ kind: 'REAL PHONE, Chrome, a mouse through Chrome\'s own mouse input', free, locked }, null, 1));
   }
-  if (!process.env.FIVE && !process.env.LOCK) {
+  if (process.env.HELD) {      // Step 23 (#256): the phone is held upright, its own turning locked there (the caller did that). REFUSE=1: the browser refuses the whole glass
+    const state = () => run(`({ page: [innerWidth, innerHeight], lies: screen.orientation ? screen.orientation.type : null, whole: document.fullscreenElement !== null, said: window.__landscape ?? null })`);
+    const head = async () => { await wait(250); const v = await flush(); return [num(v.yaw), num(v.pitch)]; };
+    const drag100 = async () => { const y0 = (await head())[0]; await put(7, W * 0.62, H * 0.3); for (let i = 1; i <= 10; i++) { await put(7, W * 0.62 - i * 10, H * 0.3); await wait(16); } await lift(7); return +((await head())[0] - y0).toFixed(3); };
+    let st = await state(); rows.push({ what: 'held upright: after a finger chose the save', refuses: !!process.env.REFUSE, ...st }); console.log('PHONE', JSON.stringify(rows.at(-1)));
+    if (process.env.REFUSE) {
+      ok(st.page[1] > st.page[0] && /^refused/.test(st.said ?? '') && upright, `the browser refused the whole glass (${st.said}): the page stays upright (${st.page}) and the game is on its side`);
+      shot('held_01_on_its_side');
+      const a0 = await head(); { const [x, y] = spot.stick(); await put(1, x, y); await put(1, x, y - 90); await put(2, ...spot.strike()); }
+      for (const from = Date.now(); s.harvested < 1 && Date.now() - from < 60000;) { await wait(300); s = await flush(); }
+      const a1 = await head(); ok(s.harvested >= 1 && Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) < 0.001, `two thumbs on the turned glass walk to the corn and cut it; the head does not turn (${s.harvested} plants)`);
+      await frames('held upright, the game on its side: two thumbs, cutting'); shot('held_02_two_thumbs');
+      // the phone is laid down with both thumbs down
+      adb('shell', 'wm', 'user-rotation', 'lock', '1'); await wait(3000); page = await look(); measure(); const a2 = await head(); st = await state();
+      ok(!upright && Math.hypot(a2[0] - a1[0], a2[1] - a1[1]) < 0.001, `laid down with both thumbs on it (page ${st.page}, ${st.lies}): nothing is on its side any more, and the head did not jump`);
+      const stood = await flush(); await wait(900); const still = await flush(); ok(still.struck_at === stood.struck_at && still.harvested === stood.harvested && still.tick > stood.tick, 'the thumbs that were down hold nothing, and time goes on');
+      await lift(1); await lift(2); const lying = await drag100(); ok(Math.abs(lying - 0.42) < 0.03, `lying, a finger dragged by 100 turns the head by ${lying}`); shot('held_03_laid_down');
+      await frames('laid down: turning', turning); await lift(9);
+      { const [x, y] = spot.stick(); await put(3, x, y); await put(3, x, y - 90); await wait(300); } const a3 = await head();
+      adb('shell', 'wm', 'user-rotation', 'lock', '0'); await wait(3000); page = await look(); measure(); const a4 = await head();
+      ok(upright && Math.hypot(a4[0] - a3[0], a4[1] - a3[1]) < 0.001, `stood up again with a thumb on the stick: on its side again, and the head did not jump`);
+      await lift(3); const held = await drag100(); ok(Math.abs(held - lying) < 0.02, `held upright, the same drag along the picture turns the head by the same (${held})`); shot('held_04_stood_up_again');
+      const end_ = await flush(); ok(end_.harvested >= s.harvested && end_.tick > s.tick, 'nothing was begun anew by any of it');
+    } else {
+      ok(st.said === 'lying' && st.whole && st.page[0] > st.page[1] && /landscape/.test(st.lies ?? ''), `the finger that chose the save laid the whole glass down: the browser turned it (${JSON.stringify(st)})`);
+      ok(!upright, 'and nothing is drawn on its side: the page itself lies');
+      shot('held_05_laid_down_by_the_browser');
+      const a0 = await head(); { const [x, y] = spot.stick(); await put(1, x, y); await put(1, x, y - 90); await put(2, ...spot.strike()); }
+      for (const from = Date.now(); s.harvested < 1 && Date.now() - from < 60000;) { await wait(300); s = await flush(); }
+      const a1 = await head(); ok(s.harvested >= 1 && Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) < 0.001, `two thumbs walk to the corn and cut it; the head does not turn (${s.harvested} plants)`);
+      await frames('the whole glass, laid down by the browser: two thumbs, cutting'); await lift(1); await lift(2);
+      // the whole glass is left: the browser stands the page up again, and the game goes on its side without a word
+      await run('document.exitFullscreen()'); await wait(3000); page = await look(); measure(); st = await state(); const a2 = await head();
+      ok(upright && !st.whole && Math.hypot(a2[0] - a1[0], a2[1] - a1[1]) < 0.001, `the whole glass left: the page stands again (${st.page}), the game is on its side, and the head did not jump`);
+      const t = await drag100(); ok(Math.abs(t - 0.42) < 0.03, `there a finger dragged by 100 turns the head by ${t}`); shot('held_06_after_the_whole_glass');
+      const end_ = await flush(); ok(end_.harvested >= s.harvested && end_.tick > s.tick, 'nothing was begun anew by any of it');
+    }
+    fs.writeFileSync(`${out}/held.json`, JSON.stringify({ kind: `REAL PHONE held upright (its turning locked): ${adb('shell', 'getprop', 'ro.product.model')}, Chrome${process.env.REFUSE ? '; FIXTURE: the whole glass refused' : ''}`, rows }, null, 1));
+  }
+  if (!process.env.FIVE && !process.env.LOCK && !process.env.HELD) {
   await frames('hub, the first seconds, turning', turning); await lift(9);
   shot('01_hub');
   // where the page is on the glass: one touch from Android tells. The glass is as large as Android says, turned with the page
@@ -121,7 +163,7 @@ try {
     const at = await run('window.__at'); if (!at) return false;
     k = page.dpr; off = [glass[0] * 0.6 - at[0] * k, glass[1] * 0.45 - at[1] * k]; return true;
   };
-  const real = (at) => [Math.round(at[0] * unit * k + off[0]), Math.round(at[1] * unit * k + off[1])].map(String);
+  const real = (at) => { const [x, y] = turn ? [turn - at[1], at[0]] : at; return [Math.round(x * unit * k + off[0]), Math.round(y * unit * k + off[1])].map(String); };
   ok(await locate(), `a touch of Android's own arrives in the page (its corner is at ${off.map(Math.round)})`);
   // the whole glass: the button works only for a true touch
   const widen = async () => { adb('shell', 'input', 'tap', ...real(spot.wide())); await wait(2500); page = await look(); measure(); };

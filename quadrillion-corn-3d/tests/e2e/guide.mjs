@@ -3,15 +3,15 @@
 //   tests/web.sh guide            tests/web.sh guide upright
 import fs from 'node:fs';
 import path from 'node:path';
-import { open, flush, judge, num, fingers } from './lib.mjs';
+import { open, flush, judge, num, fingers, glassOf } from './lib.mjs';
 const [folder, out, way] = process.argv.slice(2);
 const { ok, end } = judge();
 const upright = way === 'upright';
 const size = upright ? { width: 390, height: 844 } : { width: 844, height: 390 };
 const g = await open(folder, { size, phone: true, scale: 1 });
 const cdp = await g.context.newCDPSession(g.page);
-const unit = upright ? size.width / 720 : size.height / 720, W = size.width / unit, H = size.height / unit;
-const { put, lift } = fingers((type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints }), () => unit);
+const { unit, W, H, turn } = glassOf(size);      // held upright, the game is on its side (#256): the same glass, and every place below is a place of the picture
+const { put, lift } = fingers((type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints }), () => unit, turn);
 const data = JSON.parse(fs.readFileSync(path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../data/rules.json')));
 const strike = [W - 130, H - 140], stick = [190, H - 200];
 const where = (s) => { const b = Buffer.from(s.pos.bytes, 'base64'); return [b.readFloatLE(4), b.readFloatLE(12)]; };
