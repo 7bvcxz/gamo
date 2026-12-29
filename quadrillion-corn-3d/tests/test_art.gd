@@ -35,6 +35,32 @@ func run() -> void:
 		if not (words.WORDS[key] as Dictionary).has_all(["en", "ko"]):
 			missing += " " + key
 	ok(missing == "" and ThemeDB.fallback_font.fallbacks.has(korean), "every Korean letter of the words is in the font, and the font is behind the engine's own (missing: '%s'; if not: tools/build_font.cjs)" % missing)
+	# Step 20: the hand is one skin in each of its poses. Whole: every edge of the skin is the edge of exactly two triangles, so there is no open
+	# end, no hole and no part that is only stuck into another. Smooth: a normal of length one in every corner. And not too much to draw.
+	var gear: GDScript = load("res://src/view/gear.gd")
+	var hands := {}
+	for pose: String in ["open", "grip", "pole"]:
+		var m: ArrayMesh = load("res://assets/hand/%s.res" % pose)
+		var a: Array = m.surface_get_arrays(0)
+		var index: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var cloth := 280 * 3                              # the sleeve and the cuffs come last (tools/build_hand.gd)
+		var edges := {}
+		for i in range(0, index.size() - cloth, 3):
+			for k in 3:
+				var p := index[i + k]
+				var q := index[i + (k + 1) % 3]
+				var key := mini(p, q) * 100000 + maxi(p, q)
+				edges[key] = int(edges.get(key, 0)) + 1
+		var open_edges: int = edges.values().filter(func(n: int) -> bool: return n == 1).size()      # an edge of one triangle is an open end. Where two fingers touch, an edge can be that of four: a fold, not a hole
+		var folds: int = edges.values().filter(func(n: int) -> bool: return n > 2).size()
+		var unit: bool = Array(a[Mesh.ARRAY_NORMAL]).all(func(n: Vector3) -> bool: return absf(n.length() - 1.0) < 0.02)
+		var box := AABB(at[0], Vector3.ZERO)
+		for p: Vector3 in at:
+			box = box.expand(p)
+		hands[pose] = [index.size() / 3, open_edges, unit, at.size(), folds]
+	ok(hands.values().all(func(h: Array) -> bool: return h[1] == 0 and h[2] and h[0] <= 6000 and h[0] >= 3000 and h[4] < 80), "the hand's three poses are each one closed skin with a smooth normal in every corner, of 3,000 to 6,000 triangles: %s (triangles, open edges, unit normals, corners, folds where fingers touch; if not: tools/build_hand.gd)" % [hands])
+	ok(r.data["tools"].all(func(t: Dictionary) -> bool: return gear.HOLDS.has(t["id"]) and hands.has(gear.HOLDS[t["id"]])), "every tool is held in one of them")
 	var drawn := {}
 	for t: Dictionary in r.data["tools"].filter(func(t: Dictionary) -> bool: return t.has("stand")):
 		var s := Shapes.new()

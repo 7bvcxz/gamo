@@ -2,6 +2,7 @@
 
 GDScript, 그리기, 셰이더, 입력 이벤트, 물리, 글꼴, UI 배치를 고칠 때. 새 교훈은 맨 위에 적는다. 적는 법은 [README](README.md)에 있다.
 
+- 2026-12-29: **`Array`에 든 Packed 배열을 `as`로 꺼내 `append_array`하면 사본에 덧붙는다.** `(got[0] as PackedVector3Array).append_array(more)`를 했더니 색인만 늘고 꼭짓점은 늘지 않아, 덧붙인 조각(소매)이 그려지지 않고 화면이 비쳐 보였다. 먼저 타입 있는 지역 변수로 받고(`var at: PackedVector3Array = got[0]`), 거기에 덧붙이고, 그 변수를 쓴다.
 - 2026-12-29: **`_draw()` 안에서 정한 값을 헤드리스 시험이 읽으면 늘 비어 있다.** quadrillion-corn-3d에서 화면의 표가 어디에 그려졌는지를 `_draw()`에서 변수에 적고 시험이 읽었더니 네 화면 모두 `Rect2()`였다. 헤드리스는 그리지 않는다. 자리와 크기는 틱마다 도는 함수에서 정하고 `_draw()`는 그 값을 쓰기만 한다. `Font.get_string_size`는 화면 없이도 된다.
 - 2026-12-29: **안드로이드의 뒤로 가기는 기본값이 저장 없는 종료다.** Web과 리눅스에서는 보이지 않는다. `application/config/quit_on_go_back=false`로 두고 `NOTIFICATION_WM_GO_BACK_REQUEST`를 받아 창을 닫고, 멈추고, 멈춘 화면에서는 저장하고 끝낸다. 같은 앱에서 `DisplayServer.keyboard_get_keycode_from_physical()`은 부를 때마다 엔진 오류를 낸다: 못 하는 화면을 빼는 목록이 아니라 할 수 있는 화면(X11, Wayland, Windows, macOS)의 목록으로 가른다. 옆으로도 세워서도 되는 게임은 `window/handheld/orientation=6`이어야 폰을 돌릴 때 돈다.
 - 2026-12-29: **렌더러의 빛을 꼭짓점에서 흉내 낼 때는 카드에 그려 색을 읽고 맞춘다.** quadrillion-corn-3d의 기계와 판매대를 싸게 그리려고 `unshaded`로 바꾸자 밝은 곳은 타고 그늘은 검어졌다. 해의 세기에 한 배수(0.56)를 곱해 보니 비스듬한 면에서 또 어긋났다. Compatibility는 `ALBEDO`와 `EMISSION`의 값은 화면 값 그대로 내보내면서 **해와 안개는 빛(선형)으로 바꿔 더한 뒤** 다시 화면 값으로 돌린다. 꼭짓점에서도 똑같이 하니 배수 없이 255단계 가운데 3 안으로 맞았다(`tests/play/paints.gd`). 큰 면은 꼭짓점의 안개가 가운데의 안개와 다르니 카드는 작게 만든다.

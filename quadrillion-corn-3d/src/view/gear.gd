@@ -14,7 +14,7 @@ const CUFF := Color("a86a3a")
 const SLEEVE := Color("4478b5")
 
 ## How each lies in the hand: smaller and further out than on its stand, so that its end is before the eye and never behind it.
-const IN_HAND := {"rake": [1.0, Vector3.ZERO], "vacuum": [0.62, Vector3(-0.02, 0.05, -0.16)], "gun": [0.66, Vector3(-0.01, 0.06, -0.12)], "rocket": [0.60, Vector3(-0.01, 0.085, -0.17)]}
+const IN_HAND := {"rake": [1.0, Vector3.ZERO], "vacuum": [0.62, Vector3(-0.012, 0.055, -0.098)], "gun": [0.66, Vector3(-0.01, 0.06, -0.12)], "rocket": [0.60, Vector3(-0.01, 0.085, -0.17)]}
 
 ## And on its stand: how large, and how far its nose is up.
 const ON_STAND := {"rake": [1.05, 1.25], "vacuum": [1.5, 0.35], "gun": [1.6, 0.25], "rocket": [1.45, 0.45]}
@@ -34,50 +34,17 @@ static func mesh(id: String, paint: Material) -> Mesh:
 			return null
 	return s.mesh(paint)
 
-# ---- the hands: a leather glove, its cuff, and the sleeve ----------------------------------------------------------------------
+# ---- the hand: a leather glove as one skin, its cuff, and the sleeve --------------------------------------------------------------
 
-static func _finger(s: RefCounted, at: Vector3, way: Vector3, bend: Vector3, long: Array, thick: float, c: Color) -> void:
-	var p := at
-	var d := way.normalized()
-	var r := thick
-	s.lump(p, Vector3.ONE * r * 1.04, 7, 4, c)
-	for l: float in long:
-		var to := p + d * l
-		s.pipe(p, to, r, r * 0.92, 7, c)
-		r *= 0.92
-		s.lump(to, Vector3.ONE * r * 1.03, 7, 4, c.lightened(0.04))
-		p = to
-		d = (d + bend).normalized()
+## The player's hand in one of its poses: "open" (nothing in it), "grip" (round a grip that stands upright in it), "pole" (round the rake's handle).
+## The meshes are made by tools/build_hand.gd and read here: one skin without a seam, with its own normals and colours.
+static func hand(pose: String, paint: Material) -> Mesh:
+	var m: ArrayMesh = (load("res://assets/hand/%s.res" % pose) as ArrayMesh).duplicate()
+	m.surface_set_material(0, paint)
+	return m
 
-static func _arm(s: RefCounted, elbow: Vector3, wrist: Vector3, r: float) -> void:
-	var way := (wrist - elbow).normalized()
-	s.pipe(elbow, wrist - way * 0.05, r * 1.75, r * 1.16, 12, SLEEVE)
-	s.bar(wrist - way * 0.085, wrist - way * 0.045, r * 1.34, r * 1.34, 12, SLEEVE.lightened(0.22))      # the sleeve is turned up
-	s.bar(wrist - way * 0.05, wrist + way * 0.035, r * 1.10, r * 1.02, 12, CUFF)
-	s.bar(wrist - way * 0.012, wrist + way * 0.006, r * 1.14, r * 1.14, 12, CUFF.lightened(0.30))
-
-static func open_hand() -> RefCounted:
-	var s := Shapes.new()
-	_arm(s, Vector3(0.06, -0.15, 0.66), Vector3(0.0, 0.0, 0.07), 0.056)
-	s.lump(Vector3(0.0, 0.006, -0.045), Vector3(0.078, 0.040, 0.105), 11, 6, GLOVE)
-	s.lump(Vector3(-0.045, 0.0, -0.01), Vector3(0.042, 0.036, 0.062), 9, 6, GLOVE.darkened(0.04))
-	for i in 4:
-		var x := -0.057 + i * 0.038
-		_finger(s, Vector3(x, 0.012, -0.130 - 0.010 * (1.5 - absf(i - 1.5))), Vector3(x * 0.9, 0.03, -1.0), Vector3(0, -0.24, 0), [0.042, 0.032, 0.024], 0.0195 - 0.0015 * absf(i - 1.5), GLOVE)
-	_finger(s, Vector3(-0.070, 0.0, -0.045), Vector3(-0.75, 0.10, -0.80), Vector3(0.28, -0.05, -0.2), [0.044, 0.036], 0.022, GLOVE)
-	for i in 3:                                       # the seams on its back
-		s.bar(Vector3(-0.032 + i * 0.032, 0.040, -0.085), Vector3(-0.028 + i * 0.028, 0.044, -0.02), 0.0045, 0.0045, 6, CUFF)
-	return s
-
-static func fist() -> RefCounted:
-	var s := Shapes.new()
-	_arm(s, Vector3(0.13, -0.39, 1.48), Vector3(0.0, -0.03, 0.075), 0.060)      # long: at the end of a sweep its end is not seen
-	s.lump(Vector3(0.006, -0.020, -0.015), Vector3(0.068, 0.066, 0.080), 11, 6, GLOVE)
-	for i in 4:                                       # the fingers round the grip
-		var y := 0.026 - i * 0.030
-		_finger(s, Vector3(0.030, y, -0.080 + i * 0.004), Vector3(-1.0, 0.0, -0.25), Vector3(-0.10, 0.0, 0.75), [0.050, 0.034], 0.0185, GLOVE.lightened(0.03 * (i % 2)))
-	_finger(s, Vector3(0.030, 0.040, -0.030), Vector3(-0.55, 0.42, -0.75), Vector3(-0.35, -0.25, 0.0), [0.042, 0.032], 0.021, GLOVE.lightened(0.05))
-	return s
+## Which pose holds a tool.
+const HOLDS := {"hand": "open", "rake": "pole", "vacuum": "grip", "gun": "grip", "rocket": "grip"}
 
 # ---- the tools -----------------------------------------------------------------------------------------------------------------
 

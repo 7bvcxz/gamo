@@ -39,8 +39,7 @@ var corn: Node3D = null                   # corn_view.gd
 var _rules: RefCounted = null
 var _hand: Node3D = null
 var _glove: MeshInstance3D = null         # the player's hand: one of these two
-var _open_hand: Mesh = null               # with nothing in it
-var _fist: Mesh = null                  # and closed round a grip
+var _hands: Dictionary = {}               # pose -> its mesh (gear.gd `hand`)
 var _gear: MeshInstance3D = null          # the tool in the hand
 var _gears: Dictionary = {}               # tool -> its shape
 var _stands: Dictionary = {}              # tool -> what is seen of it in the house: {tool, shape, price, at}
@@ -453,9 +452,9 @@ func _make_hand(paint: Material) -> void:
 	_hand = Node3D.new()
 	_hand.scale = Vector3.ONE * NEAR
 	camera.add_child(_hand)
-	_open_hand = Gear.open_hand().mesh(paint)
-	_fist = Gear.fist().mesh(paint)
-	_glove = _piece(_open_hand, _hand)
+	for pose: String in ["open", "grip", "pole"]:
+		_hands[pose] = Gear.hand(pose, paint)
+	_glove = _piece(_hands["open"], _hand)
 	_gears = {}
 	for id: String in _stands:
 		_gears[id] = _stands[id]["shape"]
@@ -905,7 +904,7 @@ func _show_hub() -> void:
 ## The hand goes back a moment before the next blow, is at the plant in the tick of the blow, and comes home. It goes to where that plant is, also
 ## when it stands beside the middle of the picture.
 func _show_hand() -> void:
-	_glove.mesh = _open_hand if _rules.held == "hand" else _fist
+	_glove.mesh = _hands[Gear.HOLDS[_rules.held]]
 	_gear.visible = _gears.has(_rules.held)
 	if _gear.visible:
 		_gear.mesh = _gears[_rules.held]

@@ -1,0 +1,273 @@
+{
+  "page": {
+    "w": 587,
+    "h": 233,
+    "dpr": 3.6000001430511475,
+    "canvas": [
+      2113,
+      838
+    ],
+    "card": "ANGLE (Qualcomm, Adreno (TM) 740, OpenGL ES 3.2)"
+  },
+  "first_ms": 8552,
+  "rows": [
+    {
+      "what": "hub, the first seconds, turning",
+      "fps": 71.1,
+      "p50_ms": 16.7,
+      "p95_ms": 16.8,
+      "max_ms": 25.1,
+      "longest_at_ms": [
+        [
+          142,
+          25.1
+        ],
+        [
+          242,
+          16.8
+        ],
+        [
+          342,
+          16.8
+        ],
+        [
+          392,
+          16.8
+        ]
+      ],
+      "phone_free_mb": 2561,
+      "sounds_begun": 3
+    },
+    {
+      "what": "hub, whole glass, turning",
+      "fps": 119.7,
+      "p50_ms": 8.3,
+      "p95_ms": 8.4,
+      "max_ms": 16.7,
+      "longest_at_ms": [
+        [
+          3488,
+          16.7
+        ],
+        [
+          676,
+          8.5
+        ],
+        [
+          1093,
+          8.5
+        ],
+        [
+          1652,
+          8.5
+        ]
+      ],
+      "phone_free_mb": 2498,
+      "sounds_begun": 5
+    },
+    {
+      "what": "at the edge of the field, cutting",
+      "fps": 61,
+      "p50_ms": 16.7,
+      "p95_ms": 16.8,
+      "max_ms": 33.4,
+      "longest_at_ms": [
+        [
+          134,
+          33.4
+        ],
+        [
+          409,
+          16.9
+        ],
+        [
+          526,
+          16.8
+        ],
+        [
+          626,
+          16.8
+        ]
+      ],
+      "phone_free_mb": 2505,
+      "sounds_begun": 51
+    },
+    {
+      "what": "middle of 10,000, the first seconds, turning",
+      "fps": 64,
+      "p50_ms": 16.7,
+      "p95_ms": 16.8,
+      "max_ms": 41.7,
+      "longest_at_ms": [
+        [
+          3087,
+          41.7
+        ],
+        [
+          284,
+          16.8
+        ],
+        [
+          551,
+          16.8
+        ],
+        [
+          634,
+          16.8
+        ]
+      ],
+      "phone_free_mb": 2639,
+      "sounds_begun": 3
+    },
+    {
+      "what": "middle of 10,000, turning",
+      "fps": 114.3,
+      "p50_ms": 8.3,
+      "p95_ms": 8.5,
+      "max_ms": 50,
+      "longest_at_ms": [
+        [
+          3146,
+          50
+        ],
+        [
+          150,
+          33.4
+        ],
+        [
+          67,
+          16.9
+        ],
+        [
+          267,
+          16.8
+        ]
+      ],
+      "phone_free_mb": 2621,
+      "sounds_begun": 7
+    },
+    {
+      "what": "middle of 10,000, cutting",
+      "fps": 62.3,
+      "p50_ms": 16.7,
+      "p95_ms": 16.8,
+      "max_ms": 16.9,
+      "longest_at_ms": [
+        [
+          392,
+          16.9
+        ],
+        [
+          509,
+          16.8
+        ],
+        [
+          542,
+          16.8
+        ],
+        [
+          742,
+          16.8
+        ]
+      ],
+      "phone_free_mb": 2612,
+      "sounds_begun": 14
+    },
+    {
+      "what": "a save, written",
+      "letters": 2547,
+      "p50_ms": 1,
+      "max_ms": 1.8
+    },
+    {
+      "what": "mowing whole corn with the vacuum",
+      "fps": 59.8,
+      "p50_ms": 16.7,
+      "p95_ms": 16.8,
+      "max_ms": 25.1,
+      "longest_at_ms": [
+        [
+          42,
+          25.1
+        ],
+        [
+          17,
+          16.8
+        ],
+        [
+          109,
+          16.8
+        ],
+        [
+          225,
+          16.8
+        ]
+      ],
+      "phone_free_mb": 2637,
+      "sounds_begun": 58,
+      "cut": 60
+    },
+    {
+      "what": "rockets into whole corn",
+      "fps": 59.8,
+      "p50_ms": 16.7,
+      "p95_ms": 16.8,
+      "max_ms": 25.1,
+      "longest_at_ms": [
+        [
+          100,
+          25.1
+        ],
+        [
+          59,
+          25
+        ],
+        [
+          401,
+          16.9
+        ],
+        [
+          17,
+          16.8
+        ]
+      ],
+      "phone_free_mb": 2641,
+      "sounds_begun": 10,
+      "cut": 96
+    },
+    {
+      "what": "the upgrade screen, every upgrade bought",
+      "fps": 60.1,
+      "p50_ms": 16.7,
+      "p95_ms": 16.8,
+      "max_ms": 25,
+      "longest_at_ms": [
+        [
+          142,
+          25
+        ],
+        [
+          267,
+          25
+        ],
+        [
+          292,
+          24.9
+        ],
+        [
+          225,
+          16.9
+        ]
+      ],
+      "phone_free_mb": 2635,
+      "sounds_begun": 15
+    },
+    {
+      "what": "Home and back",
+      "saved_by_itself_ticks_later": 214,
+      "ticks_while_away": 0,
+      "ticks_on_the_way_back": 154,
+      "ticks_in_the_next_second": 72
+    }
+  ]
+}

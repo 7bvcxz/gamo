@@ -1419,24 +1419,9 @@
       "note": "mesh"
     },
     {
-      "where": "src/view/gear.gd:_finger",
+      "where": "src/view/gear.gd:hand",
       "class": "presentation",
-      "note": "finger"
-    },
-    {
-      "where": "src/view/gear.gd:_arm",
-      "class": "presentation",
-      "note": "arm"
-    },
-    {
-      "where": "src/view/gear.gd:open_hand",
-      "class": "presentation",
-      "note": "open hand"
-    },
-    {
-      "where": "src/view/gear.gd:fist",
-      "class": "presentation",
-      "note": "fist"
+      "note": "The player's hand in one of its poses"
     },
     {
       "where": "src/view/gear.gd:_rake",
