@@ -1519,6 +1519,11 @@
       "note": "build"
     },
     {
+      "where": "src/view/hud.gd:_draw",
+      "class": "presentation",
+      "note": "A dark, round plate behind each group of numbers"
+    },
+    {
       "where": "src/view/hud.gd:name_keys",
       "class": "presentation",
       "note": "What is written on the keys that are shown here"

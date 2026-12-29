@@ -1,0 +1,285 @@
+{
+ "what": "tests/play.sh views, QA access, 1280x720: [before, after] of one frame. Before is 0.1.7 (with the new hand), after is this step",
+ "views": {
+  "spawn": {
+   "draw_calls": [
+    117,
+    119
+   ],
+   "triangles": [
+    97052,
+    97480
+   ],
+   "nodes": [
+    367,
+    371
+   ]
+  },
+  "yard_and_house": {
+   "draw_calls": [
+    138,
+    141
+   ],
+   "triangles": [
+    116480,
+    117014
+   ],
+   "nodes": [
+    379,
+    383
+   ]
+  },
+  "popcorn_maker": {
+   "draw_calls": [
+    111,
+    114
+   ],
+   "triangles": [
+    103254,
+    103788
+   ],
+   "nodes": [
+    387,
+    391
+   ]
+  },
+  "stall": {
+   "draw_calls": [
+    110,
+    112
+   ],
+   "triangles": [
+    99490,
+    99918
+   ],
+   "nodes": [
+    379,
+    383
+   ]
+  },
+  "stall_sale": {
+   "draw_calls": [
+    110,
+    112
+   ],
+   "triangles": [
+    99584,
+    100012
+   ],
+   "nodes": [
+    379,
+    383
+   ]
+  },
+  "shop": {
+   "draw_calls": [
+    132,
+    138
+   ],
+   "triangles": [
+    89812,
+    90720
+   ],
+   "nodes": [
+    367,
+    371
+   ]
+  },
+  "dense_field": {
+   "draw_calls": [
+    201,
+    208
+   ],
+   "triangles": [
+    129031,
+    130045
+   ],
+   "nodes": [
+    411,
+    415
+   ]
+  },
+  "dense_field_to_the_sun": {
+   "draw_calls": [
+    78,
+    81
+   ],
+   "triangles": [
+    109385,
+    109919
+   ],
+   "nodes": [
+    378,
+    382
+   ]
+  },
+  "hand_strikes": {
+   "draw_calls": [
+    108,
+    111
+   ],
+   "triangles": [
+    88710,
+    89244
+   ],
+   "nodes": [
+    399,
+    403
+   ]
+  },
+  "cleared_path": {
+   "draw_calls": [
+    107,
+    110
+   ],
+   "triangles": [
+    83066,
+    83600
+   ],
+   "nodes": [
+    375,
+    379
+   ]
+  },
+  "cleared_path_back": {
+   "draw_calls": [
+    163,
+    166
+   ],
+   "triangles": [
+    150237,
+    150771
+   ],
+   "nodes": [
+    379,
+    383
+   ]
+  },
+  "rake": {
+   "draw_calls": [
+    114,
+    117
+   ],
+   "triangles": [
+    88110,
+    88644
+   ],
+   "nodes": [
+    383,
+    387
+   ]
+  },
+  "vacuum": {
+   "draw_calls": [
+    108,
+    111
+   ],
+   "triangles": [
+    93290,
+    94018
+   ],
+   "nodes": [
+    383,
+    387
+   ]
+  },
+  "gun": {
+   "draw_calls": [
+    124,
+    126
+   ],
+   "triangles": [
+    83738,
+    84166
+   ],
+   "nodes": [
+    371,
+    375
+   ]
+  },
+  "rocket_ready": {
+   "draw_calls": [
+    106,
+    108
+   ],
+   "triangles": [
+    114340,
+    114768
+   ],
+   "nodes": [
+    387,
+    391
+   ]
+  },
+  "rocket_burst": {
+   "draw_calls": [
+    113,
+    115
+   ],
+   "triangles": [
+    126025,
+    126453
+   ],
+   "nodes": [
+    387,
+    391
+   ]
+  },
+  "rocket_after": {
+   "draw_calls": [
+    112,
+    114
+   ],
+   "triangles": [
+    125945,
+    126373
+   ],
+   "nodes": [
+    387,
+    391
+   ]
+  },
+  "rocket_near": {
+   "draw_calls": [
+    111,
+    113
+   ],
+   "triangles": [
+    101549,
+    101977
+   ],
+   "nodes": [
+    395,
+    399
+   ]
+  },
+  "upgrades": {
+   "draw_calls": [
+    225,
+    225
+   ],
+   "triangles": [
+    89968,
+    89968
+   ],
+   "nodes": [
+    395,
+    399
+   ]
+  },
+  "paused": {
+   "draw_calls": [
+    116,
+    118
+   ],
+   "triangles": [
+    83547,
+    83975
+   ],
+   "nodes": [
+    387,
+    391
+   ]
+  }
+ }
+}

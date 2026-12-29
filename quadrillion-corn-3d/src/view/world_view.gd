@@ -404,7 +404,7 @@ func _shop(paint: Material) -> void:
 		var at := Vector3(_rules.stand(t).x, 0.06, _rules.stand(t).y)
 		var price := Label3D.new()
 		price.text = preload("res://src/view/hud.gd").money(int(t["cents"]))
-		price.font_size = 96
+		price.font_size = 84
 		price.outline_size = 26
 		price.pixel_size = 0.0042
 		price.outline_modulate = Color(0.12, 0.09, 0.05)
@@ -413,16 +413,24 @@ func _shop(paint: Material) -> void:
 		add_child(price)
 		var free := Label3D.new()                         # under the price, while the demo gives it away
 		free.text = Words.say("demo_free")
-		free.font_size = 56
+		free.font_size = 46
 		free.outline_size = 18
 		free.pixel_size = 0.0042
 		free.modulate = Color("9be870")
 		free.outline_modulate = Color(0.08, 0.14, 0.06)
 		free.rotation.y = PI
-		free.position = price.position + Vector3(0, -0.27, 0)
+		free.position = price.position + Vector3(0, -0.30, 0)
 		add_child(free)
+		var tag := Shapes.new()                           # a wooden tag behind the two: over the stand's edge they were written into each other
+		tag.block(Vector3(0, -0.13, 0.035), Vector3(1.10, 0.66, 0.035), Color("d9b98a"), 0.02)
+		tag.block(Vector3(0, -0.13, 0.05), Vector3(1.18, 0.74, 0.02), Color("8a5a32"), 0.02)
+		for side: float in [-1.0, 1.0]:
+			tag.bar(Vector3(side * 0.42, -0.50, 0.045), Vector3(side * 0.42, -0.86, 0.045), 0.022, 0.022, 6, Color("8a5a32"))
+		var board := _piece(tag.mesh(paint))
+		board.position = price.position
+		board.layers |= INDOORS
 		var shape: Mesh = Gear.mesh(t["id"], paint)
-		_stands[t["id"]] = {"tool": _piece(shape), "shape": shape, "price": price, "free": free, "at": at}
+		_stands[t["id"]] = {"tool": _piece(shape), "shape": shape, "price": price, "free": free, "board": board, "at": at}
 		_stands[t["id"]]["tool"].layers |= INDOORS
 
 ## What can be paid is bright, what is looked at turns to the player and grows, what is owned is gone from its stand.
@@ -441,6 +449,7 @@ func _show_shop() -> void:
 		it.mesh = _done if mine else p["shape"]
 		(p["price"] as Label3D).visible = not mine and near and before != id      # from close by it is under the aim (hud.gd)
 		(p["free"] as Label3D).visible = (p["price"] as Label3D).visible and _rules.free_tools()
+		(p["board"] as MeshInstance3D).visible = (p["price"] as Label3D).visible
 		(p["free"] as Label3D).text = Words.say("demo_free")
 		(p["price"] as Label3D).modulate = Color("ffd23f") if can else Color(0.80, 0.80, 0.76)
 		var big := 1.0 + (0.18 if before == id else 0.0) + (0.04 * sin(_rules.tick * 0.09) if can else 0.0)

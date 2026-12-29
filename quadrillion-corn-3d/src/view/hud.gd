@@ -33,6 +33,8 @@ var bar: Control = null                   # hotbar.gd: the tools
 var bonuses: Control = null               # bonuses.gd: what the field here gives, what is given for good, and the feast when one is done
 var deal: Control = null                  # before a stand: a press takes what is on it, for this much
 var deal_text: Label = null
+var purse: Control = null                 # the row the money is in
+var _plates := ""                         # where the plates behind the numbers were drawn last
 var guide: Control = null                 # guide.gd: the first run's six things, under the upgrade button
 var deal_free: Label = null                # beside the price while the demo gives the tools away
 var gain: Label = null                    # what the last sale brought
@@ -44,6 +46,7 @@ func build() -> void:
 	field_icon = _icon("field", 44, field_box)
 	field_text = _text(30, field_box)
 	var right := _row(Control.PRESET_TOP_RIGHT, Vector2(-20, 16))
+	purse = right
 	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	cash = _text(40, right)
 	cash.add_theme_color_override("font_color", Color("ffe680"))
@@ -120,6 +123,24 @@ func build() -> void:
 	add_child(bar)
 	bar.build(JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))["tools"])
 
+## A dark, round plate behind each group of numbers: the same as behind what a field gives and what the first run asks for, so that all of it
+## is one glass. The numbers stay where they were; over bright corn and a bright sky they are read as easily as over dark wood.
+func _draw() -> void:
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(0.09, 0.13, 0.11, 0.52)
+	plate.set_corner_radius_all(20)
+	if field_text.text != "":
+		draw_style_box(plate, field_box.get_rect().grow_individual(8, 2, 14, 2))
+	var held := Rect2()                              # what is in the row and seen: the row itself is as wide as all it may ever hold
+	for c: Control in bags.get_children():
+		if c.visible:
+			held = Rect2(bags.position + c.position, c.size) if held.size == Vector2.ZERO else held.merge(Rect2(bags.position + c.position, c.size))
+	draw_style_box(plate, held.grow_individual(8, 4, 14, 4))
+	var gold := plate.duplicate() as StyleBoxFlat
+	gold.set_border_width_all(2)
+	gold.border_color = Color(1.0, 0.82, 0.25, 0.55)
+	draw_style_box(gold, purse.get_rect().grow_individual(14, 0, 10, 0))
+
 ## What is written on the keys that are shown here.
 func name_keys(settings: RefCounted) -> void:
 	upgrade_key.text = settings.name_of(settings.keys["upgrade"])
@@ -187,6 +208,10 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	_say(field_text, "%s / %s" % [number(rules.field.cut[c]), number(int(rules.field.clusters[c]["size"]))] if c >= 0 else "")
 	field_text.modulate = Color("ffd23f") if c >= 0 and rules.cleared(c) else Color.WHITE
 	bonuses.show_tick(rules, field_box, paused, fingers)
+	var plates := "%s %s %s %s %s %s %s %s" % [field_box.get_rect(), field_text.text != "", purse.get_rect(), bags.get_rect(), size, popcorn_box.visible, machine_box.visible, corn_text.size]
+	if plates != _plates:
+		_plates = plates
+		queue_redraw()
 	guide.show_tick(rules, Rect2(upgrade.position, upgrade.size), paused)
 	_show_money(rules)
 	_say(corn_text, number(rules.corn))

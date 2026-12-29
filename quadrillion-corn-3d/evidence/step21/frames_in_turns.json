@@ -1,0 +1,51 @@
+{
+ "what": "tests/play.sh frames: the same scenes on 0.1.7 (old) and this step (new), in turns on the same machine at a load of about 12; median frame in ms, software GL",
+ "hub, looking at the field": {
+  "old": [
+   25.4,
+   26.8
+  ],
+  "new": [
+   24.9,
+   25.1
+  ]
+ },
+ "at the edge of the corn": {
+  "old": [
+   24.8,
+   26.7
+  ],
+  "new": [
+   24.3,
+   24.6
+  ]
+ },
+ "hub, looking at the house": {
+  "old": [
+   28.0,
+   28.8
+  ],
+  "new": [
+   26.6,
+   25.9
+  ]
+ },
+ "in the middle of 10,000, turning": {
+  "old": [
+   48.8,
+   44.0
+  ],
+  "new": [
+   36.3,
+   45.9
+  ]
+ },
+ "draw_calls hub": [
+  115,
+  117
+ ],
+ "triangles hub": [
+  96694,
+  97122
+ ]
+}
