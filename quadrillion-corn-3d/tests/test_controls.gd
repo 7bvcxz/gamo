@@ -77,14 +77,15 @@ func run() -> void:
 	root.add_child(main)
 	await ticks(3)
 	await fingers()
+	await thumbs()
 	await cancelled()
 	await upright()
 	await keyboard()
 	await pointer()
 	main.queue_free()
 	await process_frame
-	print("%s controls (%d checks)" % ["PASS" if failures == 0 and checks >= 44 else "FAILED", checks])
-	quit(mini(failures, 100) if checks >= 44 else 99)
+	print("%s controls (%d checks)" % ["PASS" if failures == 0 and checks >= 62 else "FAILED", checks])
+	quit(mini(failures, 100) if checks >= 62 else 99)
 
 func fingers() -> void:
 	var r: RefCounted = main.rules
@@ -172,6 +173,123 @@ func fingers() -> void:
 	await ticks(60)
 	ok(asked[0] == 1 and r.yaw == yaw, "but once when it leaves, and not when it is taken away")
 	ok(r.pos.y == 0.0, "once")
+
+## Step 14: several fingers at once. The engine's `relative` is given wrong on purpose throughout, as a phone's browser gives it when only
+## one of several fingers moves: measured from another finger's place. Only where a finger was itself may turn the head.
+func thumbs() -> void:
+	var r: RefCounted = main.rules
+	var t: Control = main.touch
+	var wrong := Vector2(-1160, -40)
+	var stick := Vector2(200, 500)
+	var hand := middle(t._hand)
+	var jump := middle(t._jump)
+	to_corn()
+	r.pos.z += 3.0
+	var yaw: float = r.yaw
+	var pitch: float = r.pitch
+	# the walking thumb moves, the striking one rests: each event of the one carries the distance to the other
+	finger(0, stick, true)
+	finger(1, hand, true)
+	for i in 30:
+		drag(0, stick + Vector2(80, 0).rotated(i / 4.0), wrong)
+		drag(1, hand + Vector2(i % 2 * 3, 0), -wrong)
+		await ticks(1)
+	ok(r.yaw == yaw and r.pitch == pitch and t.harvest and t.move != Vector2.ZERO, "stick and a resting striking thumb, with relatives from each other: the head stays (%.3f, %.3f)" % [r.yaw - yaw, r.pitch - pitch])
+	# a third finger: jump, resting
+	finger(2, jump, true)
+	for i in 20:
+		drag(0, stick + Vector2(80, 0).rotated(i / 4.0), wrong)
+		drag(2, jump + Vector2(0, i % 2 * 3), -wrong)
+		drag(1, hand + Vector2(i % 2 * 3, 0), -wrong)
+		await ticks(1)
+	ok(r.yaw == yaw and r.pitch == pitch, "three fingers, two resting on their buttons: the head stays")
+	finger(2, jump, false)
+	# the striking thumb turns on purpose while the other walks: as much as one finger alone would
+	for i in 21:
+		drag(0, stick + Vector2(80, 0).rotated(i / 4.0), wrong)
+		drag(1, hand + Vector2(-5 * i, 0), -wrong)
+		await ticks(1)
+	ok(absf(r.yaw - yaw - 80.0 * t.TURN) < 0.002 and r.pitch == pitch and t.harvest, "walking, striking and turning with the striking thumb: 100 to the left, less its slip of 20, turn by %.3f (%.3f)" % [80.0 * t.TURN, r.yaw - yaw])
+	# the walking thumb crosses the whole glass, over the other one
+	yaw = r.yaw
+	for i in 12:
+		drag(0, stick + Vector2(100 * i, -10 * i), wrong)
+		await ticks(1)
+	ok(r.yaw == yaw and t.move.x > 0.9, "the walking thumb turns nothing wherever it goes")
+	# the striking thumb leaves, the other stays and moves
+	finger(1, hand + Vector2(-100, 0), false)
+	drag(0, stick, -wrong)
+	await ticks(2)
+	ok(r.yaw == yaw and not t.harvest and t._job.get(0, "") == "stick", "one leaves, the other is what it was")
+	finger(0, stick, false)
+	# reversed: the right thumb lands first
+	finger(4, hand, true)
+	finger(3, stick, true)
+	for i in 20:
+		drag(3, stick + Vector2(80, 0).rotated(i / 4.0), wrong)
+		drag(4, hand, -wrong)
+		await ticks(1)
+	ok(r.yaw == yaw and r.pitch == pitch, "landed the other way round: the same")
+	finger(3, stick, false)
+	finger(4, hand, false)
+	# the same number again and again, each time somewhere else: nothing of the last touch is left in the next
+	for i in 12:
+		var at := Vector2(700 + 40 * (i % 5), 150 + 30 * (i % 3))
+		finger(0, at, true)
+		drag(0, at, wrong)
+		finger(0, at, false)
+		finger(0, stick, true)
+		drag(0, stick + Vector2(0, -60), wrong)
+		finger(0, stick, false)
+		await ticks(1)
+	ok(r.yaw == yaw and r.pitch == pitch, "a finger's number used again and again, here to look and there to walk: the head stays")
+	# two fingers that may both turn: the one that began does, until it leaves; the other takes over from where it is then
+	finger(5, Vector2(800, 200), true)
+	drag(5, Vector2(790, 200), wrong)
+	finger(6, hand, true)
+	drag(6, hand + Vector2(-40, 0), wrong)
+	drag(6, hand + Vector2(-140, 0), wrong)
+	await ticks(2)
+	ok(absf(r.yaw - yaw - 10.0 * t.TURN) < 0.002, "while a finger looks, the striking thumb's own drag turns nothing more (%.3f)" % (r.yaw - yaw))
+	finger(5, Vector2(790, 200), false)
+	await ticks(2)
+	ok(absf(r.yaw - yaw - 10.0 * t.TURN) < 0.002, "the looking finger leaves: nothing snaps")
+	drag(6, hand + Vector2(-190, 0), wrong)
+	await ticks(2)
+	ok(absf(r.yaw - yaw - 60.0 * t.TURN) < 0.002 and t.harvest, "and the thumb turns from where it is, by what it moves from then on (%.3f)" % (r.yaw - yaw))
+	finger(6, hand, false)
+	# a place that cannot be the finger's next one
+	yaw = r.yaw
+	finger(7, Vector2(800, 200), true)
+	drag(7, Vector2(1250, 600), wrong)
+	await ticks(2)
+	ok(r.yaw == yaw and r.pitch == pitch, "a finger that is suddenly far away turns nothing")
+	drag(7, Vector2(1240, 600), wrong)
+	await ticks(2)
+	ok(absf(r.yaw - yaw - 10.0 * t.TURN) < 0.002, "and goes on from there")
+	# the glass changes under a finger, then the game is put away under it
+	yaw = r.yaw
+	t.resized.emit()
+	drag(7, Vector2(900, 300), wrong)
+	await ticks(2)
+	ok(r.yaw == yaw, "after the glass changed, a finger begins from where it is")
+	main.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	drag(7, Vector2(700, 300), wrong)
+	await ticks(2)
+	ok(r.yaw == yaw and t._job.is_empty(), "and after the game was put away it is no finger at all")
+	finger(7, Vector2.ZERO, false)
+	# the jumping thumb, like the striking one
+	finger(8, jump, true)
+	await ticks(1)
+	drag(8, jump + Vector2(-10, 0), wrong)
+	await ticks(1)
+	ok(r.yaw == yaw and r.pos.y > 0.0, "the jumping thumb jumps and, resting, turns nothing")
+	drag(8, jump + Vector2(-20, 0), wrong)
+	drag(8, jump + Vector2(-70, 0), wrong)
+	await ticks(2)
+	ok(absf(r.yaw - yaw - 50.0 * t.TURN) < 0.002, "dragged on purpose it turns the head as the striking one does (%.3f)" % (r.yaw - yaw))
+	finger(8, jump, false)
+	await ticks(40)
 
 func cancelled() -> void:
 	var r: RefCounted = main.rules

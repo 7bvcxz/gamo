@@ -1,0 +1,5 @@
+{"what": "Galaxy S23 (SM-S911N, Android 15, Chrome), debug Web build with the fix, touches put in through Chrome's own touch input over USB (not human thumbs). Rows: [finger, job, landed at, was at, is at, the engine's relative, head turned by], in units of the game's canvas",
+ "events": 101, "relative_not_the_fingers_own": 98, "largest_such": 1268,
+ "examples": [[1, "stick", [189.75, 520], [189.75, 520], [269.64, 520], [-1103.33, -60], [0, 0]], [2, "harvest", [1372.97, 580], [1372.97, 580], [1375.97, 580], [1108.81, 40.21], [0, 0]]],
+ "head_while_walking_thumb_circles_and_striking_thumb_rests": [0.0, 0.0],
+ "head_while_striking_thumb_drags_100_left": 0.3356, "wanted": 0.3528, "note": "wanted is 84 units; the browser's own first move event ate 4 more of the slip"}

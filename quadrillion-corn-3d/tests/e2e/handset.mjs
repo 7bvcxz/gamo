@@ -6,7 +6,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { judge, num, TAP } from './lib.mjs';
+import { judge, num, TAP, fingers } from './lib.mjs';
 const [folder, out] = process.argv.slice(2);
 const { ok, end } = judge();
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8' }).trim();
@@ -55,10 +55,7 @@ try {
   let page = await look();
   console.log(`PHONE ${adb('shell', 'getprop', 'ro.product.model')}, Android ${adb('shell', 'getprop', 'ro.build.version.release')}, ${JSON.stringify(page)}, playing after ${first} ms`);
   let upright, unit, W, H; const measure = () => { upright = page.h > page.w; unit = upright ? page.w / 720 : Math.min(page.h / 720, page.w / 1280); W = page.w / unit; H = page.h / unit; }; measure();
-  const down = new Map();
-  const send = (type) => cdp('Input.dispatchTouchEvent', { type, touchPoints: [...down].map(([id, [x, y]]) => ({ id, x: x * unit, y: y * unit })) });
-  const put = async (id, x, y) => { const had = down.has(id); down.set(id, [x, y]); await send(had ? 'touchMove' : 'touchStart'); };
-  const lift = async (id) => { down.delete(id); await send(down.size ? 'touchMove' : 'touchEnd'); };
+  const { put, lift, down } = fingers((type, touchPoints) => cdp('Input.dispatchTouchEvent', { type, touchPoints }), () => unit);
   const spot = { strike: () => [W - 130, H - 140], stick: () => [190, H - 200], stop: () => [W / 2, 48], wide: () => [W / 2 + 100, 48] };
   const rows = [];
   const frames = async (what, meanwhile = null) => {
@@ -109,6 +106,20 @@ try {
   const [sx, sy] = real(spot.strike());
   adb('shell', 'input', 'swipe', sx, sy, sx, sy, '2500'); s = await flush();
   ok(s.struck_at > was + 60, `a press of Android's own on the hand strikes on and on (${s.struck_at - was} ticks later)`);
+  { // Step 14 (after the press above: this walks away from the corn): both thumbs at work, each event of the browser telling only the finger that moved. A debug build also tells what each event said
+    const [x, y] = spot.stick(), [hx, hy] = spot.strike(); const y0 = num((await flush()).yaw), p0 = num((await flush()).pitch); const rows0 = await run('window.__touch_traced ?? 0');
+    await put(1, x, y); await put(2, hx, hy);
+    for (let i = 0; i < 30; i++) { await put(1, x + 80 * Math.cos(i / 4), y + 80 * Math.sin(i / 4)); await put(2, hx + (i % 2) * 3, hy); }
+    await wait(300); s = await flush(); const rest = [num(s.yaw) - y0, num(s.pitch) - p0];
+    ok(Math.abs(rest[0]) < 0.002 && Math.abs(rest[1]) < 0.002, `walking thumb circling, striking thumb resting: the head stays (${rest.map((v) => v.toFixed(3))})`);
+    for (let i = 1; i <= 20; i++) { await put(1, x + 80 * Math.cos(i / 4), y + 80 * Math.sin(i / 4)); await put(2, hx - i * 5, hy); }
+    await wait(300); s = await flush(); const turn = [num(s.yaw) - y0 - rest[0], num(s.pitch) - p0 - rest[1]];
+    ok(Math.abs(turn[0] - 0.0042 * 84) < 0.04 && Math.abs(turn[1]) < 0.01, `striking thumb dragged by 100 while walking: the head turns as for one finger, less the slip (${turn.map((v) => v.toFixed(3))}, wanted ${(0.0042 * 84).toFixed(3)})`);
+    await lift(2); await lift(1); await wait(300); await flush();
+    const n = (await run('window.__touch_traced ?? 0')) - rows0, rows = n ? (await run(`(window.__touch_trace ?? []).slice(-${n})`)).filter((r) => r[1] !== '') : [];
+    const wrong = rows.filter((r) => Math.hypot(r[5][0] - (r[4][0] - r[3][0]), r[5][1] - (r[4][1] - r[3][1])) > 1.5);
+    console.log('PHONE', JSON.stringify({ what: 'two thumbs, traced', events: rows.length, relative_not_the_fingers_own: wrong.length, largest_such: Math.round(wrong.reduce((a, r) => Math.max(a, Math.hypot(r[5][0], r[5][1])), 0)), examples: wrong.slice(0, 2), yaw_resting: +rest[0].toFixed(4), yaw_dragging: +turn[0].toFixed(4) }));
+  }
   const [px, py] = real(spot.stop()); adb('shell', 'input', 'tap', px, py); await wait(400);
   const held = (await flush()).tick; await wait(700);
   ok((await flush()).tick === held, 'and one on the pause button pauses'); shot('03_pause');

@@ -1,6 +1,6 @@
 // The Web build on a phone-shaped page (emulated: a desktop browser with touch, not a phone), played with several fingers at once through the
 // browser's own touch input:  tests/web.sh phone            tests/web.sh phone upright
-import { open, flush, judge, num } from './lib.mjs';
+import { open, flush, judge, num, fingers } from './lib.mjs';
 const [folder, out, way] = process.argv.slice(2);
 const { ok, end } = judge();
 const size = way === 'upright' ? { width: 390, height: 844 } : { width: 844, height: 390 };
@@ -8,10 +8,7 @@ const g = await open(folder, { size, phone: true, scale: 1 });
 const cdp = await g.context.newCDPSession(g.page);
 const unit = way === 'upright' ? size.width / 720 : size.height / 720;              // CSS pixels of one unit of the game's canvas
 const W = size.width / unit, H = size.height / unit;
-const down = new Map();                                                            // finger -> where it is, in units of the canvas
-const send = (type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...down].map(([id, [x, y]]) => ({ id, x: x * unit, y: y * unit })) });
-const put = async (id, x, y) => { const had = down.has(id); down.set(id, [x, y]); await send(had ? 'touchMove' : 'touchStart'); };
-const lift = async (id) => { down.delete(id); await send(down.size ? 'touchMove' : 'touchEnd'); };
+const { put, all: both, lift, down } = fingers((type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints }), () => unit);
 const strike = [W - 130, H - 140], jump = [W - 108, H - 312], stop = [W / 2, 48], stick = [190, H - 200];
 let s = await flush(g.page);
 ok(s && s.harvested === 0, `a new game runs at ${size.width}x${size.height}`);

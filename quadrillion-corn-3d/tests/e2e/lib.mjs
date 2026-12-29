@@ -31,6 +31,18 @@ export async function open(folder, { size = { width: 1280, height: 720 }, phone 
   await page.waitForTimeout(1500);
   return { page, context, browser, server, log, errors, url, started_ms: Date.now() - from, close: async () => { await browser.close(); server.close(); } };
 }
+/** Fingers on the glass, through the browser's own touch input (the debugger's Input.dispatchTouchEvent). `send(type, points)` hands it on, `unit()`
+ *  tells the CSS pixels for one unit of the game's canvas. put(id, x, y) lands or moves one finger, all([[id, x, y], …]) moves several in one event.
+ *  One of several fingers leaves by a touchEnd that names it (lessons/testing.md 2026-12-12). Leaving it out of a touchMove does NOT lift it: until
+ *  Step 14 the tests here did that, and their "lifted" fingers stayed down in the game. */
+export function fingers(send, unit) {
+  const down = new Map();
+  const points = (of = [...down]) => of.map(([id, [x, y]]) => ({ id, x: x * unit(), y: y * unit() }));
+  const put = async (id, x, y) => { const had = down.has(id); down.set(id, [x, y]); await send(had ? 'touchMove' : 'touchStart', points()); };
+  const all = async (moves) => { for (const [id, x, y] of moves) down.set(id, [x, y]); await send('touchMove', points()); };
+  const lift = async (id) => { const at = down.get(id); if (!at) return; down.delete(id); await send('touchEnd', points([[id, at]])); };
+  return { put, all, lift, down };
+}
 export const KEY = 'user://quadrillion-corn-3d_save.json';
 /** The save the game keeps in the browser, as it is read back by the game. */
 export async function saved(page) {

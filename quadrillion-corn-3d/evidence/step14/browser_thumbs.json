@@ -1,0 +1,129 @@
+{
+ "what": "tests/web.sh thumbs on the fixed debug build: desktop Chromium with touch emulation (not a phone), fingers through the browser's own touch input. relative_not_the_fingers_own counts events whose engine relative differs from the finger's own two places by more than 1.5 units",
+ "before_the_fix": {
+  "stick circling, striking thumb dragged by 100": {
+   "yaw": 0.235,
+   "pitch": -1.484,
+   "wanted_yaw": 0.3528
+  },
+  "both in one event": {
+   "yaw": 0.705,
+   "pitch": 0.0
+  },
+  "stick, jump held, a free finger dragged by 100": {
+   "yaw": 0.657,
+   "pitch": 2.967,
+   "wanted_yaw": 0.42
+  }
+ },
+ "after": [
+  {
+   "what": "one finger dragged by 100",
+   "events": 11,
+   "relative_not_the_fingers_own": 0,
+   "largest_such": 0,
+   "yaw": 0.42,
+   "pitch": 0,
+   "wanted_yaw": 0.42
+  },
+  {
+   "what": "stick circling, striking thumb still",
+   "events": 40,
+   "relative_not_the_fingers_own": 1,
+   "largest_such": 1160,
+   "yaw": 0,
+   "pitch": 0,
+   "wanted_yaw": 0
+  },
+  {
+   "what": "stick circling, striking thumb trembling",
+   "events": 79,
+   "relative_not_the_fingers_own": 77,
+   "largest_such": 1322,
+   "yaw": 0,
+   "pitch": 0,
+   "wanted_yaw": 0
+  },
+  {
+   "what": "stick circling, striking thumb dragged by 100",
+   "events": 40,
+   "relative_not_the_fingers_own": 40,
+   "largest_such": 1263,
+   "yaw": 0.336,
+   "pitch": 0,
+   "wanted_yaw": 0.3528
+  },
+  {
+   "what": "both in one event",
+   "events": 40,
+   "relative_not_the_fingers_own": 2,
+   "largest_such": 1537,
+   "yaw": 0.336,
+   "pitch": 0,
+   "wanted_yaw": 0.3528
+  },
+  {
+   "what": "stick, jump held, a free finger dragged by 100",
+   "events": 40,
+   "relative_not_the_fingers_own": 40,
+   "largest_such": 869,
+   "yaw": 0.42,
+   "pitch": 0,
+   "wanted_yaw": 0.42
+  },
+  {
+   "what": "striking thumb landed first, stick circling",
+   "events": 40,
+   "relative_not_the_fingers_own": 0,
+   "largest_such": 0,
+   "yaw": 0,
+   "pitch": 0,
+   "wanted_yaw": 0
+  },
+  {
+   "what": "the first of two leaves, the other moves",
+   "events": 20,
+   "relative_not_the_fingers_own": 1,
+   "largest_such": 1160,
+   "yaw": 0,
+   "pitch": 0,
+   "wanted_yaw": 0
+  },
+  {
+   "what": "a looking finger owns the head; the striking thumb drags by 100 beside it",
+   "events": 20,
+   "relative_not_the_fingers_own": 0,
+   "largest_such": 0,
+   "yaw": 0,
+   "pitch": 0,
+   "wanted_yaw": 0
+  },
+  {
+   "what": "the looking finger leaves",
+   "events": 0,
+   "relative_not_the_fingers_own": 0,
+   "largest_such": 0,
+   "yaw": 0,
+   "pitch": 0,
+   "wanted_yaw": 0
+  },
+  {
+   "what": "then the striking thumb turns by what it moves from there",
+   "events": 20,
+   "relative_not_the_fingers_own": 1,
+   "largest_such": 517,
+   "yaw": 0.42,
+   "pitch": 0,
+   "wanted_yaw": 0.42
+  },
+  {
+   "what": "stick, striking thumb held, jumping thumb held",
+   "events": 30,
+   "relative_not_the_fingers_own": 1,
+   "largest_such": 1185,
+   "yaw": 0,
+   "pitch": 0,
+   "wanted_yaw": 0
+  }
+ ]
+}

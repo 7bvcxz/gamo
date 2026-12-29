@@ -1821,9 +1821,24 @@
       "note": "land"
     },
     {
+      "where": "src/view/touch.gd:_note",
+      "class": "environment",
+      "note": "note"
+    },
+    {
+      "where": "src/view/touch.gd:trace_text",
+      "class": "environment",
+      "note": "The last events as JSON, places to a hundredth of a unit"
+    },
+    {
       "where": "src/view/touch.gd:_drag",
       "class": "environment",
-      "note": "drag"
+      "note": "A finger that moved"
+    },
+    {
+      "where": "src/view/touch.gd:_owns",
+      "class": "environment",
+      "note": "One finger turns the head at a time"
     },
     {
       "where": "src/view/touch.gd:_leave",

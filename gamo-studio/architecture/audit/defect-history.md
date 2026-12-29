@@ -305,6 +305,9 @@ Each block: what happened → how detected → root cause → fix → evidence.
 - **H-072** · 2026-12-29 · quadrillion-corn-3d — A warm-up that draws every effect once at the start did not reach one of them: the effect's own update set its visible count back to 0 in the same tick. Its shader was linked at the first harvest instead: one frame of 150 ms on a Galaxy S23.
   Detected: longest frame per phase on the phone, then a CPU profile of that frame (`getProgramParameter`). Fix: warm up with copies the game never touches. Regression: `tests/e2e/ready.mjs` counts `linkProgram` after loading (5 before, 0 after, with four tools).
   Evidence: #244; lessons/web.md 2026-12-29.
+- **H-073** · 2026-12-29 · quadrillion-corn-3d — On a phone, walking with the left thumb while the right thumb struck made the head jump by half a turn. The Web build's `InputEventScreenDrag.relative` is measured from another finger's place whenever only one of several fingers moved; the game turned the head by it. Single-finger tests, a headless test that passed its own `relative`, and a two-thumb browser test whose striking thumb never moved all passed. A second defect hid the first in the browser tests: fingers "lifted" by leaving them out of a CDP `touchMove` stayed down.
+  Detected: the owner's five minutes on a phone. Reproduced with a per-finger trace: 98 of 101 events wrong on a real Galaxy S23 (largest 1,268 canvas units), head off by −1.48 rad pitch in desktop Chromium. Fix: turn the head by each finger's own consecutive positions, one finger owning the head at a time. Regression: `tests/test_controls.gd` `thumbs()` feeds a wrong `relative` throughout (12 of 16 checks fail on the old code); `tests/e2e/thumbs.mjs` moves fingers in turn.
+  Evidence: #247; lessons/web.md and lessons/testing.md 2026-12-29.
 
 ---
 

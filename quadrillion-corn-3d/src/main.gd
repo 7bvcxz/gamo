@@ -45,6 +45,8 @@ func _ready() -> void:
 		# a tab that is closed tells the game nothing: the page does, just before
 		_on_leave = JavaScriptBridge.create_callback(func(_args: Array) -> void:
 			sound.hush()                      # the page's speakers go on without the game; the next tick lets the wind in again
+			if touch.tracing:
+				JavaScriptBridge.eval("window.__touch_traced = %d; window.__touch_trace = %s" % [touch.traced, touch.trace_text()])
 			save())
 		JavaScriptBridge.get_interface("window").addEventListener("pagehide", _on_leave)
 		JavaScriptBridge.get_interface("document").addEventListener("visibilitychange", _on_leave)
@@ -58,6 +60,7 @@ func _ready() -> void:
 	touch = Touch.new()
 	over.add_child(touch)
 	touch.build()
+	touch.tracing = may_qa()
 	touch.buttons = {"upgrades": hud.upgrade}
 	for id: String in hud.bar.slots:
 		touch.buttons["tool:" + id] = hud.bar.slots[id]

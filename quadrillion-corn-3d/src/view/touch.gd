@@ -1,7 +1,8 @@
 extends Control
 ## A phone's hands. The left thumb has a stick that comes to where it lands; the right one turns the head by dragging anywhere; two buttons strike
 ## and jump. Every finger has one job from the moment it lands until it leaves, so none does two things, whatever the others do. The striking thumb
-## can also turn the head once it has moved a little: it is the same thumb, and corn is not always straight ahead.
+## can also turn the head once it has moved a little: it is the same thumb, and corn is not always straight ahead. So can the jumping one.
+## The walking thumb never turns the head, wherever it goes.
 
 signal pause_wanted
 signal button_wanted(what: String)        # a button of the page above: main.gd names them in `buttons`
@@ -11,6 +12,7 @@ const REACH := 95.0                        # from the middle of the stick to ful
 const DEAD := 0.14                         # of that, in which nothing moves
 const SLIP := 16.0                         # how far the striking thumb moves before it turns the head
 const TURN := 0.0042                       # radians for one unit of the canvas
+const LEAP := 300.0                        # farther than this in one event no finger moves: the place is taken, the head is not turned
 
 var buttons: Dictionary = {}               # name -> Control: what lies over the world and is pressed, not played
 var move := Vector2.ZERO                   # x to the right, y forward
@@ -20,7 +22,13 @@ var _jumps := false
 var _taps := false
 var _job: Dictionary = {}                  # finger -> "stick", "look", "harvest" or "jump"
 var _from: Dictionary = {}                 # finger -> where it landed
-var _slipped: Dictionary = {}              # the striking finger that has begun to turn
+var _slipped: Dictionary = {}              # the striking or jumping finger that has begun to turn
+var _last: Dictionary = {}                 # finger -> where it was at its last event
+var _looker := -1                          # the finger that turns the head now
+var tracing := false                       # builds under test only: main.gd says
+var trace: Array = []                      # the last events of the fingers: [finger, job, landed at, was at, is at, the engine's relative, turned by]
+const TRACE_MAX := 400
+var traced := 0                            # how many there were in all
 var _base: TextureRect = null
 var _knob: TextureRect = null
 var _hand: TextureRect = null
@@ -41,6 +49,7 @@ func build() -> void:
 	widens = OS.has_feature("web") and bool(JavaScriptBridge.eval("document.fullscreenEnabled === true"))      # what comes is a whole number
 	visible = OS.has_feature("web_android") or OS.has_feature("web_ios") or OS.has_feature("mobile")
 	resized.connect(_place)
+	resized.connect(func() -> void: _last.clear())         # the glass changed under the fingers: each begins from where it is next
 	_place()
 
 func _process(_delta: float) -> void:
@@ -137,6 +146,8 @@ func _land(finger: int, at: Vector2) -> void:
 		return
 	_job[finger] = job
 	_from[finger] = at
+	_last[finger] = at
+	_note(finger, at, at, Vector2.ZERO, Vector2.ZERO)
 	match job:
 		"stick":
 			_middle(_base, at)
@@ -151,20 +162,46 @@ func _land(finger: int, at: Vector2) -> void:
 			_jumps = true
 			_jump.modulate = Color(1.0, 0.9, 0.55)
 
+func _note(finger: int, was: Vector2, at: Vector2, by: Vector2, took: Vector2) -> void:
+	if tracing:
+		traced += 1
+		trace.append([finger, _job.get(finger, ""), _from.get(finger, at), was, at, by, took])
+		if trace.size() > TRACE_MAX:
+			trace = trace.slice(TRACE_MAX / 2)
+
+## The last events as JSON, places to a hundredth of a unit. Nothing of the player is in it: numbers of fingers and places on the glass.
+func trace_text() -> String:
+	return JSON.stringify(trace.map(func(r: Array) -> Array: return [r[0], r[1]] + r.slice(2).map(func(v: Vector2) -> Array: return [snappedf(v.x, 0.01), snappedf(v.y, 0.01)])))
+
+## A finger that moved. Where it is now against where it was itself: the engine's `relative` is not asked. On the Web it is measured from
+## another finger's place whenever only one of several moves (traced in Step 14: 1,100 to 1,500 units in one event, half a turn of the head).
 func _drag(finger: int, at: Vector2, by: Vector2) -> void:
-	match _job.get(finger, ""):
+	var job := String(_job.get(finger, ""))
+	if job == "":
+		return
+	var was: Vector2 = _last.get(finger, at)        # a finger without a last place only gets one now
+	_last[finger] = at
+	var took := Vector2.ZERO
+	match job:
 		"stick":
 			var off := (at - (_from[finger] as Vector2)).limit_length(REACH)
 			_middle(_knob, (_from[finger] as Vector2) + off)
 			var much := off.length() / REACH
 			move = Vector2.ZERO if much < DEAD else Vector2(off.x, -off.y).normalized() * minf(1.0, (much - DEAD) / (0.9 - DEAD))
-		"look":
-			_turned -= by * TURN
-		"harvest":
-			if _slipped.has(finger):
-				_turned -= by * TURN
-			elif at.distance_to(_from[finger]) > SLIP:
-				_slipped[finger] = true
+		"look", "harvest", "jump":
+			if job != "look" and not _slipped.has(finger):
+				if at.distance_to(_from[finger]) > SLIP:
+					_slipped[finger] = true         # from here on it turns; the way up to here is not made up for
+			elif (at - was).length() <= LEAP and _owns(finger):
+				took = -(at - was) * TURN
+				_turned += took
+	_note(finger, was, at, by, took)
+
+## One finger turns the head at a time: the one that began first, until it leaves. Then the next one that moves, from where it is.
+func _owns(finger: int) -> bool:
+	if _looker == -1:
+		_looker = finger
+	return _looker == finger
 
 func _leave(finger: int) -> void:
 	match _job.get(finger, ""):
@@ -178,7 +215,10 @@ func _leave(finger: int) -> void:
 			_jump.modulate = Color.WHITE
 	_job.erase(finger)
 	_from.erase(finger)
+	_last.erase(finger)
 	_slipped.erase(finger)
+	if _looker == finger:
+		_looker = -1
 
 ## The pictures where the fingers are, whatever they were before.
 func show_now() -> void:
