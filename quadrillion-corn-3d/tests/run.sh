@@ -3,7 +3,7 @@
 #   tests/run.sh            everything        tests/run.sh loop       those whose name has the word
 set -u
 cd "$(dirname "$0")/.."
-T="$(mktemp -d "${SCRATCH:-/tmp}/corn3d-tests.XXXX")"; trap 'rm -rf "$T"' EXIT
+mkdir -p "${SCRATCH:-/tmp}"; T="$(mktemp -d "${SCRATCH:-/tmp}/corn3d-tests.XXXX")" || { echo "FAIL no folder to work in"; exit 1; }; trap 'rm -rf "$T"' EXIT
 XDG_DATA_HOME="$T/import" timeout 180 godot --headless --path . --import >"$T/import.log" 2>&1
 one() {
   name="$1"; mkdir -p "$T/$name"

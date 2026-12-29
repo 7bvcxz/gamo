@@ -1,10 +1,10 @@
-# 공개하기 전에
+# 공개
 
-**공개하지 않았다.** push, 배포, 등록은 소유자가 승인한 뒤에 한다(#246). 저장소가 공개라 push만 해도 공개다. 지금은 로컬 브랜치 `quadrillion-corn-3d`에만 있다.
+**0.1.0을 2026-12-29에 공개했다.** 소유자가 승인한 곳: <https://github.com/7bvcxz/gamo/issues/246#issuecomment-8179762993>. 게임은 <https://7bvcxz.github.io/gamo/quadrillion-corn-3d/>에서 로그인 없이 열리고, HeyDive의 자리는 <https://www.heydive.in/game/gamo/quadrillion-corn-3d>(소유자만)이다.
 
-## 등록 제안 `[초안]`
+## 등록한 것
 
-| 칸 | 제안 |
+| 칸 | 값 |
 |---|---|
 | 폴더, 주소, Studio id | `quadrillion-corn-3d` |
 | 이름 (저장 폴더의 이름이기도 하다) | `Quadrillion Corn (3D)` |
@@ -12,9 +12,9 @@
 | 확인하려는 것 | 눈앞을 막은 옥수수를 베어 길을 여는 일이, 도구가 커지는 동안 계속 하고 싶은가 |
 | 저장 | 브라우저 `user://quadrillion-corn-3d_save.json`. 2D 게임 `quadrillion-corn`과 이름도 자리도 다르다 |
 
-이름을 바꾸면 저장 폴더도 바뀐다. 공개한 뒤에는 바꾸지 않는 편이 낫다.
+이름을 바꾸면 저장 폴더도 바뀐다. 공개했으므로 바꾸지 않는다: 플레이어의 저장이 사라진다.
 
-## 승인한 다음의 순서
+## 올린 순서
 
 승인이 적힌 곳(이슈 댓글의 주소나 결정 번호)이 `<승인>`이다.
 
@@ -26,6 +26,8 @@ cd .. && ./deploy-web.sh quadrillion-corn-3d
 node tools/pages/check.mjs quadrillion-corn-3d
 git switch main && git merge quadrillion-corn-3d && git push origin main                # docs/quadrillion-corn-3d, 게임 폴더, 어댑터
 ```
+
+다음 판부터는 `game.register`를 빼고 `./deploy-web.sh`부터 한다.
 
 그다음 공개 주소에서 게임이 켜지는지 실제 브라우저로 보고, 10분 뒤 HeyDive의 목록에 `Hold`로 나타나는지 본다. 손으로 등록하지 않는다.
 

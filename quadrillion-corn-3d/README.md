@@ -14,7 +14,7 @@
 | 진행 기록 | `PROGRESS.md` |
 | 시험 | `TESTS.md` |
 | 직접 해 볼 때 볼 것 | `PLAYTEST.md` |
-| 공개하기 전에: 등록 제안, 순서, 알고 있는 것 | `RELEASE.md` |
+| 공개: 등록한 것, 올리는 순서, 알고 있는 것 | `RELEASE.md` |
 
 ```bash
 godot --path quadrillion-corn-3d            # 플레이. 저장은 진짜 저장 폴더에 남는다

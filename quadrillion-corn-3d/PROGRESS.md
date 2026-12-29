@@ -1,6 +1,6 @@
 # Quadrillion Corn (3D) 진행 기록
 
-지금: `0.1.0`, Step 13. 사람이 해 볼 차례다(`PLAYTEST.md`). 로컬 브랜치 `quadrillion-corn-3d`에만 있다. 소유자가 승인하기 전에는 push, 배포, 등록을 하지 않는다(#234의 계약).
+지금: `0.1.0`을 2026-12-29에 공개했다(<https://7bvcxz.github.io/gamo/quadrillion-corn-3d/>). 사람이 해 볼 차례다(`PLAYTEST.md`). 정할 것 셋은 HeyDive의 `gamo-44`, `gamo-45`, `gamo-46`.
 
 ## Step 01 — 첫 90초 (#234, 2026-12-28)
 
@@ -124,4 +124,4 @@
 - 정하신 수와 그것을 지키는 검사의 표를 `TESTS.md`에, 등록 제안과 공개 순서와 알고 있는 것을 `RELEASE.md`에, 직접 해 볼 때 볼 것을 `PLAYTEST.md`에 두었다. `tools/local_web.sh`는 Web 빌드를 이 컴퓨터에서만 연다.
 - 검증: 깨끗한 clone에서 시험 22묶음 모두, 실제 S23의 Chrome과 앱, Studio 게이트 24가지 모두 통과(프레임 시간 47.0 fps, 기준 45). 수와 그림은 `evidence/step13/`.
 - 자동 손의 판은 화면 없이 돌린 것과 창에서 돌린 것이 3%까지 다르다. 같은 방법끼리만 견준다.
-- 공개하지 않았다. 공개 게이트는 소유자의 것이다.
+- 소유자가 같은 날 승인해 공개했다(#246). 올린 순서와 알고 있는 것은 `RELEASE.md`.
