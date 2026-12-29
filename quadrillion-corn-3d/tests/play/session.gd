@@ -4,6 +4,9 @@ extends SceneTree
 ## knows where the corn is and does not get tired, so it says what the numbers allow and nothing about whether a person has fun.
 ##   MINUTES=15 BUYS=all|upgrades|tools|none HANDS=quick|slow GUN=1  PLAY_ARGS="--fixed-fps 60" tests/play.sh session
 ##   DRAW=1 MINUTES=15 PLAY_TIMEOUT=1200 tests/play.sh session      in real time, with a picture of every first and every minute
+## Step 22: ONLY=hand|rake|vacuum|rocket is a player of the demo who takes that one tool and no other. POLICY=paid is the game as it would be sold (the tools
+## cost what their tags say): a PROFILE, not the demo that is published. FIRST=tools saves for the next tool before any upgrade but the first of the hand.
+## What there is at 90 seconds and at 5, 15 and 30 minutes is written down in passing (marks), so that one long sitting answers for the short ones.
 ## `slow` turns at under half the speed and stands still for a moment before everything it does. GUN=1 also buys the gun, which cuts nothing.
 const Hands := preload("res://tests/play/hands.gd")
 var TAKES: String = OS.get_environment("TAKES") if OS.get_environment("TAKES") != "" else "best"      # under the demo's rule: "best" takes the dearest tool first, "order" the cheapest first, "never" none
@@ -28,6 +31,14 @@ var goal := -1
 var look_again := 0
 var plants: Dictionary = {}
 var cleared: Array = []
+var ONLY: String = OS.get_environment("ONLY")
+var FIRST: String = OS.get_environment("FIRST")
+var marks: Array = []
+var visits := 0                        # walks to the stall that sold something
+var longest_wait := 0                  # ticks, of one stay at the machine
+var _door := Vector2.ZERO              # where a new game begins: the first field this player works on is the one before it. Until Step 22 a place north of the hub stood here, from before
+                                       # there was a first field of a hundred, and the hands walked through that field to the 3,000 behind it and never finished it
+const MARKS: Array[int] = [90, 300, 900, 1800]      # seconds
 
 func _initialize() -> void:
 	run.call_deferred()
@@ -52,6 +63,14 @@ func account(name: String, from: int) -> void:
 func _physics_process(_dt: float) -> bool:
 	if r != null and r.tick > 0:
 		held_down += 1 if r.holding else 0
+		if r.struck_at == r.tick and r.aimed() >= 0:
+			first("hit")                             # the first blow that lands on a plant
+		if r.tick % 60 == 0 and marks.size() < MARKS.size() and r.tick / 60 >= MARKS[marks.size()]:
+			var levels: int = r.owned.values().reduce(func(a: int, b: int) -> int: return a + b, 0)
+			marks.append({"at_s": MARKS[marks.size()], "corn_cut": r.harvested, "popcorn_made": r.made, "popcorn_sold": r.sold, "sale_visits": visits, "dollars_now": r.cents / 100.0, "dollars_earned": earned() / 100.0, "upgrade_levels": levels,
+				"tools": r.tools.keys(), "held": r.held, "fields_cleared": cleared.size(), "queued_corn": r.corn + r.hopper + r.popping * r.value("machine.corn"), "finished_unsold_popcorn": r.tray + r.popcorn,
+				"share": {"cut": snappedf(float(spent["cut"]) / r.tick, 0.01), "walk": snappedf(float(spent["walk"]) / r.tick, 0.01), "wait": snappedf(float(spent["wait"]) / r.tick, 0.01), "page": snappedf(float(spent["page"]) / r.tick, 0.01), "shop": snappedf(float(spent["shop"]) / r.tick, 0.01)},
+				"walked_m": snappedf(r.walked, 1.0), "longest_without_a_purchase_s": maxi(longest_gap, r.tick - idle_since) / 60, "longest_wait_s": longest_wait / 60, "guide": r.guide})
 		if r.tick % 3600 == 0 and (minutes_log.is_empty() or minutes_log[-1]["minute"] != r.tick / 3600):
 			minutes_log.append({"minute": r.tick / 3600, "corn": r.harvested, "earned_dollars": earned() / 100, "held": r.held, "upgrades": r.owned.values().reduce(func(a: int, b: int) -> int: return a + b, 0), "tools": r.tools.keys(), "cleared": range(r.field.clusters.size()).filter(r.cleared).size(), "waiting_corn": r.corn + r.hopper + r.popping * r.value("machine.corn"), "unsold_popcorn": r.tray + r.popcorn, "cents": r.cents})
 			h.shot("%04d_minute" % (r.tick / 60))
@@ -69,12 +88,15 @@ func earned() -> int:
 ## The next thing to save for: the cheapest that is on offer, among what this sitting buys. The gun is left out: it cuts nothing.
 func wanted() -> Dictionary:
 	var all: Array = []
-	if buys in ["all", "upgrades"]:
+	var saving: bool = FIRST == "tools" and r.level("hand") >= 1 and ["rake", "vacuum", "rocket"].any(func(id: String) -> bool: return not r.owns(id))
+	if buys in ["all", "upgrades"] and not saving:
 		for u in r.data["upgrades"]:
-			if r.shown(u["id"]) and r.price(u["id"]) >= 0:
+			if r.shown(u["id"]) and r.price(u["id"]) >= 0 and (FIRST != "tools" or r.level("hand") >= 1 or u["id"] == "hand"):
 				all.append({"kind": "upgrade", "id": u["id"], "cents": r.price(u["id"])})
 	if buys in ["all", "tools"]:
 		for t in r.data["tools"]:
+			if ONLY != "" and t["id"] != ONLY:
+				continue                              # this player takes one tool and no other
 			if not r.owns(t["id"]) and (t["id"] != "gun" or OS.get_environment("GUN") == "1"):
 				if r.free_tools():                    # the demo: each is there for the taking. This player goes for them after the first sale, the dearest first
 					if r.sold > 0 and TAKES != "never":
@@ -132,7 +154,7 @@ func plant() -> int:
 		var least := INF
 		for id in range(0, r.field.hp.size()):
 			if r.field.hp[id] > 0 and not r.cleared(r.field.cluster_of[id] - 1):
-				var far: float = r.field.centre(id).distance_squared_to(Vector2(0, -9.0) if cleared.is_empty() else r.place())
+				var far: float = r.field.centre(id).distance_squared_to(_door if cleared.is_empty() else r.place())
 				if far < least:
 					least = far
 					goal_field = r.field.cluster_of[id] - 1
@@ -217,6 +239,9 @@ func run() -> void:
 	if not await h.play():                           # in by the title's own button, as a player
 		print("FAIL the title did not let the hands in")
 		failures += 1
+	_door = Vector2(float(r.data["spawn"]["x"]), float(r.data["spawn"]["z"]))
+	if OS.get_environment("POLICY") == "paid":
+		r.data["policy"]["tools"] = "paid"             # PROFILE: the game as it would be sold. The demo that is published gives the tools away
 	var minutes := float(OS.get_environment("MINUTES")) if OS.get_environment("MINUTES") != "" else 5.0
 	buys = OS.get_environment("BUYS") if OS.get_environment("BUYS") != "" else "all"
 	last = int(minutes * 3600)
@@ -225,6 +250,14 @@ func run() -> void:
 		h.turn_speed = deg_to_rad(110.0)
 	var m := Vector2(r.data["machine"]["x"], r.data["machine"]["z"])
 	var s := Vector2(r.data["stall"]["x"], r.data["stall"]["z"])
+	if OS.get_environment("EARLY") == "1" and ONLY != "" and ONLY != "hand" and r.free_tools():
+		var from0: int = r.tick                         # a player of the demo who goes into the house before anything else
+		if not await shop(ONLY):
+			failures += 1
+			print("FAIL %s was not taken before anything else" % ONLY)
+		account("shop", from0)
+		first(ONLY)
+		h.note("taken first", {"id": ONLY, "guide": r.guide, "cents": r.cents})
 	while not over() and failures == 0:
 		await cut()
 		if over() or not await walk(m, 2.3):
@@ -234,6 +267,7 @@ func run() -> void:
 		while (r.popping_until != 0 or r.tray > 0 or r.hopper >= r.value("machine.corn")) and r.tick < from + 720 and not over():
 			await physics_frame                          # up to twelve seconds: longer, and it takes what there is and comes back for the rest
 		account("wait", from)
+		longest_wait = maxi(longest_wait, r.tick - from)
 		if r.popcorn == 0:
 			continue
 		first("popcorn")
@@ -241,6 +275,7 @@ func run() -> void:
 			break
 		await h.ticks(3)
 		first("sale")
+		visits += 1
 		while not over():
 			var w := wanted()
 			if w.is_empty() or w["cents"] > r.cents:
@@ -267,12 +302,13 @@ func run() -> void:
 			await h.close_page()
 	h.let_go()
 	longest_gap = maxi(longest_gap, r.tick - idle_since)
-	var all := {"kind": "scripted hands, a normal start, nothing given", "minutes": minutes, "buys": buys, "hands": "slow" if slow else "quick", "firsts_s": firsts, "bought": bought, "by_minute": minutes_log, "cleared": cleared,
+	var all := {"kind": "scripted hands, a normal start, nothing given", "minutes": minutes, "buys": buys, "hands": "slow" if slow else "quick", "only": ONLY, "first": FIRST, "tools_cost": "as tagged (PROFILE of a paid release)" if not r.free_tools() else "nothing (the demo)", "marks": marks, "sale_visits": visits, "longest_wait_s": longest_wait / 60, "popcorn_made": r.made, "popcorn_sold": r.sold, "firsts_s": firsts, "bought": bought, "by_minute": minutes_log, "cleared": cleared,
 		"share": spent, "walked_m": snappedf(r.walked, 1.0), "presses": pressed, "button_down_share": snappedf(float(held_down) / r.tick, 0.01), "longest_without_a_purchase_s": longest_gap / 60, "corn": r.harvested, "earned_dollars": earned() / 100,
 		"left": {"bag": r.corn, "hopper": r.hopper, "in_the_pots": r.popping * r.value("machine.corn"), "tray": r.tray, "popcorn": r.popcorn, "cents": r.cents}}
 	for k: String in spent:
 		spent[k] = snappedf(float(spent[k]) / r.tick, 0.01)
-	h.write(OS.get_environment("PLAY_OUT") + "/session_%s_%s.json" % [buys, str(minutes).replace(".", "_")], all)
+	var tag: String = OS.get_environment("TAG")
+	h.write(OS.get_environment("PLAY_OUT") + "/session_%s.json" % (tag if tag != "" else "%s_%s" % [buys, str(minutes).replace(".", "_")]), all)
 	h.note("the end", {"share": spent, "corn": r.harvested, "earned_dollars": earned() / 100, "presses": pressed, "longest_gap_s": longest_gap / 60})
 	print("play %s" % ("OK" if failures == 0 else "FAILED"))
 	await h.end(failures)

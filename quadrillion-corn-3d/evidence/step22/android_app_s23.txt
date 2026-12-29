@@ -1,0 +1,16 @@
+ANDROID SM-S911N, Android 15
+ok opened for the first time, the title: nothing is saved
+ok New Game and the first save, by two taps: the farm is saved from its first moment (tick 0, then 126)
+ANDROID the hub, looking round: the last 125 frames (the phone keeps no more, about a second), middle 8.3 ms, 95th 8.3, longest 8.3
+ANDROID at the corn, striking: the last 125 frames (the phone keeps no more, about a second), middle 8.3 ms, 95th 8.3, longest 8.3
+ok corn is cut by a finger, and the game saves by itself on the way Home (3 plants, tick 1577)
+ok Back pauses, and the game is still there
+ok Back on the pause screen leaves
+ok and the game was saved then (tick 1577, then 2152)
+ok no time passed while it was away
+ok opened again, the title with Continue; Back on the three saves leads to the menu, and the game is still there
+ok opened again, the same farm goes on (3 plants, tick 2273)
+ok no error in the app's log (6 lines)
+ok Exit on the title ends the app
+ok and the save is there as it was left, in the first slot and no other (tick 2503)
+android OK

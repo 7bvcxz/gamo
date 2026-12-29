@@ -4,7 +4,7 @@
 set -u
 cd "$(dirname "$0")/.."
 mkdir -p "${SCRATCH:-/tmp}"; T="$(mktemp -d "${SCRATCH:-/tmp}/corn3d-tests.XXXX")" || { echo "FAIL no folder to work in"; exit 1; }; trap 'rm -rf "$T"' EXIT
-XDG_DATA_HOME="$T/import" timeout 180 godot --headless --path . --import >"$T/import.log" 2>&1
+XDG_CONFIG_HOME="$(tests/godot_cfg.sh)" XDG_DATA_HOME="$T/import" timeout 180 godot --headless --path . --import >"$T/import.log" 2>&1      # godot_cfg.sh: an import must not stop the machine's adb server
 one() {
   name="$1"; mkdir -p "$T/$name"
   if [ "$name" = boot ]; then set -- --quit-after 300; pass='Godot Engine'; elif [ "$name" = compile ]; then set -- --script res://tests/compile.gd; pass='^compile OK'; else set -- --script "res://tests/$name.gd"; pass='^PASS '; fi

@@ -23,7 +23,7 @@ const place = (ids) => {
   const big = Math.min(1.25, (W - 32) / (x1 - x0), (H - 122) / (y1 - y0));
   return (id) => { const [x, y] = at(all.find((u) => u.id === id)); return [W / 2 + (x - (x0 + x1) / 2) * big, 106 + (H - 122) / 2 + (y - (y0 + y1) / 2) * big]; };
 };
-const KEY = 'user://quadrillion-corn-3d_save.json';
+const KEY = 'user://quadrillion-corn-3d_slot1.json';
 await flush(g.page);
 const save = JSON.parse(await g.page.evaluate((k) => localStorage.getItem(k), KEY)); save.rules.cents = 1500; delete save.sum;      // a changed save has no sum: one that is wrong is a broken save
 await g.context.addInitScript(([k, t]) => { if (!sessionStorage.getItem('fixture')) { sessionStorage.setItem('fixture', '1'); localStorage.setItem(k, t); } }, [KEY, JSON.stringify(save)]);

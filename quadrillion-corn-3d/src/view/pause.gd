@@ -5,6 +5,7 @@ signal go_on
 signal changed
 signal qa_wanted
 signal again_wanted
+signal title_wanted                         # out of the game, to the title: main.gd saves first
 
 const AGAIN_AFTER := 3.0                    # seconds that the seedling is held down before the farm begins anew: nobody does that by mistake
 
@@ -16,6 +17,7 @@ var loud: HSlider = null                    # and how loud it all is
 var _keys: Dictionary = {}                  # action -> its button
 var _grid: Control = null
 var _again: Button = null                   # a new farm
+var _out: Button = null                     # to the title
 var _held := 0.0                            # how long it has been held down
 var _swap: Button = null
 var _speed: TextureRect = null
@@ -56,6 +58,9 @@ func build(of: RefCounted) -> void:
 	_again = _button("again", 64)
 	_again.draw.connect(_draw_held)
 	line.add_child(_again)
+	_out = _button("door", 64)
+	_out.pressed.connect(func() -> void: title_wanted.emit())
+	line.add_child(_out)
 	line = _line(all)
 	_sound = _button("sound", 64)
 	_sound.pressed.connect(_change_sound)
@@ -217,6 +222,11 @@ func show_now() -> void:
 func show_qa(may: bool, on: bool) -> void:
 	_qa.visible = may
 	_qa.modulate = Color("ff9a3c") if on else Color.WHITE
+
+## Over the title these are the settings and no more: there is no farm to begin anew and none to leave.
+func over_title(yes: bool) -> void:
+	_again.visible = not yes
+	_out.visible = not yes
 
 ## The keys are for who has a keyboard.
 func for_fingers(yes: bool) -> void:

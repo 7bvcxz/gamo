@@ -4,7 +4,7 @@ import fs from 'fs';
 import { open, flush, judge, TAP } from './lib.mjs';
 const [folder] = process.argv.slice(2);
 const { ok, end } = judge();
-const SAVE = 'user://quadrillion-corn-3d_save.json', SET = 'user://quadrillion-corn-3d_settings.json';
+const SAVE = 'user://quadrillion-corn-3d_slot1.json', SET = 'user://quadrillion-corn-3d_settings.json';
 const place = (x, z) => { const b = Buffer.alloc(16); b.writeInt32LE(9, 0); b.writeFloatLE(x, 4); b.writeFloatLE(z, 12); return { is: 'fixture', bytes: b.toString('base64') }; };
 const machine = JSON.parse(fs.readFileSync(new URL('../../data/rules.json', import.meta.url))).machine;
 const run = async (name, set) => {
@@ -16,7 +16,7 @@ const run = async (name, set) => {
   Object.assign(save.rules, { corn: 10, pos: place(machine.x, machine.z + 3.2) });
   await g.context.addInitScript(([k, t]) => { if (!sessionStorage.getItem('g')) { sessionStorage.setItem('g', '1'); localStorage.setItem(k, t); } }, [SAVE, JSON.stringify(save)]);
   await g.page.reload(); await g.page.waitForTimeout(3500);
-  await g.page.mouse.click(320, 180); await g.page.waitForTimeout(800);
+  await g.page.keyboard.press('ShiftLeft'); await g.page.waitForTimeout(800);      // what lets the sound out: a key and not a click, which would take the pointer (a headless browser that holds it draws one frame a second)
   const read = async () => { const all = await g.page.evaluate(() => window.__read()); return all.reduce((a, b) => (b[1] > a[1] ? b : a), [0, 0]); };
   const begun = () => g.page.evaluate(() => window.__begun), from = await begun();
   await read(); await g.page.waitForTimeout(700); const quiet = await read(); await g.page.waitForTimeout(2300); const begins = (await begun()) - from;

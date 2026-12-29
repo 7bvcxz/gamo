@@ -18,6 +18,7 @@ const LEFT := {
 	"main.gd:view": "the picture: made again from the rules (show_now)",
 	"main.gd:hud": "the picture: made again from the rules (show_now)",
 	"main.gd:smooth": "whether the eye glides between two ticks: this adapter turns it off in every session",
+	"main.gd:stamps": "whether a save says when it was written: this adapter turns it off in every session",
 	"main.gd:title": "the title's page: shown from main.titled, and a session of Studio is never on it (attach)",
 	"main.gd:read_a_save": "whether the game was read from a save when it was opened: for the title's word, not part of a run",
 	"main.gd:titled": "whether the title is up: this adapter leaves it in attach, and no run has it",
@@ -55,16 +56,13 @@ func attach(scene: Node, ctx: Dictionary) -> void:
 	canvas_open = true
 	_said = 0
 	game.smooth = false
-	game.enter()                         # a session of Studio begins in the game: the title is how a player comes in (tests/test_title.gd, tests/play/first_sale.gd)
-	_same_luck()
-	pull()
-
-## A player's luck is their own (main.gd new_game). Here every run begins with the same, or no two could be compared. The run that began before
-## the adapter was there is begun again with it: what the rules drew in begin() was drawn with another.
-func _same_luck() -> void:
+	game.stamps = false                  # a save that says when it was written differs from run to run (the time matrix found it: the file of the save at every probe)
+	# A player's luck is their own (main.gd new_game). Here every run begins with the same, or no two could be compared: it is named before the game is
+	# entered, for the farm begins there (since 0.1.9 a new farm is written into its save at once: named afterwards, the save had another luck in it, and
+	# the run that was read back from it differed from the next at its first tick). A run that is read from a save has its luck in it.
 	game.luck_seed = 1
-	if clock() == 0:                     # a run read from a save has its luck in it
-		game.new_game(false)
+	game.enter()                         # a session of Studio begins in the game: the title is how a player comes in (tests/test_title.gd, tests/play/first_sale.gd)
+	pull()
 
 func attached() -> bool:
 	return game != null and is_instance_valid(game) and not game.is_queued_for_deletion()
@@ -239,7 +237,7 @@ func command(name: String, args: Dictionary) -> Dictionary:
 			game.rules.qa = bool(args.get("on", true)) and game.may_qa()      # the session's own throw-away home: no save of a player is near
 			return {"done": true, "qa": game.rules.qa}
 		"new_game":
-			game.new_game(true)          # with the luck _same_luck named
+			game.new_game(true)          # with the luck attach named
 			_said = 0
 			return {"done": true, "clock_rebase": "a new game", "clock_rebase_to": 0}
 	return {"error": "E_UNKNOWN_COMMAND", "message": "no command %s" % name}

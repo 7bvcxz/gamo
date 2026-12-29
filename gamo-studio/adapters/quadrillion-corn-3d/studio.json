@@ -57,6 +57,16 @@
       "consumer": "rules.tick"
     },
     {
+      "where": "src/save.gd:now",
+      "domain": "wall-operational",
+      "consumer": "when a save was written, for the title's list of saves: it is written beside the rules, never into them, and no rule reads it"
+    },
+    {
+      "where": "src/view/title.gd:*",
+      "domain": "wall-operational",
+      "consumer": "the device's time zone, to say on the title when a save was written"
+    },
+    {
       "where": "src/view/sound.gd:*",
       "domain": "presentation-free",
       "consumer": "the voices: which sound at which tick follows from the rules' news, how long it sounds is wall time; no rule asks"
@@ -261,6 +271,11 @@
       "file": "src/main.gd",
       "symbol": "smooth",
       "purpose": "turned off: the eye stands where the tick has it"
+    },
+    {
+      "file": "src/main.gd",
+      "symbol": "stamps",
+      "purpose": "whether a save says when it was written: off in every session, so that two runs of the same inputs write the same letters"
     },
     {
       "file": "src/main.gd",
@@ -502,14 +517,55 @@
       "note": "takes the quit into its own hands (to save first), asks the web page to say when it goes, makes the view and begins a game"
     },
     {
+      "where": "src/main.gd:saves",
+      "class": "environment",
+      "note": "what each of the three saves is, for the title: read, and nothing is changed"
+    },
+    {
+      "where": "src/main.gd:usual_slot",
+      "class": "environment",
+      "note": "the save a run takes that does not choose: the one played last, or the first empty one"
+    },
+    {
       "where": "src/main.gd:_show_title",
       "class": "environment",
       "note": "the title is put up: time stands, the glass of the game is put away, the eye leaves the player"
     },
     {
+      "where": "src/main.gd:_tell_title",
+      "class": "environment",
+      "note": "a build under test tells the page where the title's buttons are, for a test's finger"
+    },
+    {
+      "where": "src/main.gd:choose",
+      "class": "hold",
+      "note": "a save was chosen on the title, to go on with or to begin in: into the game, by the hand that pressed",
+      "hold_reasons": [
+        "paused"
+      ]
+    },
+    {
       "where": "src/main.gd:enter",
       "class": "hold",
-      "note": "the title's large button, or Enter: into the game, by the hand that pressed",
+      "note": "into the game without choosing a save: on with the one played last, or a new farm in the first empty one (Studio's adapter, tests)",
+      "hold_reasons": [
+        "paused"
+      ]
+    },
+    {
+      "where": "src/main.gd:leave",
+      "class": "environment",
+      "note": "Exit: the program ends; in a browser the game says that the page may be closed"
+    },
+    {
+      "where": "src/main.gd:to_title",
+      "class": "environment",
+      "note": "out of the game to the title: the save is written first"
+    },
+    {
+      "where": "src/main.gd:_into_the_game",
+      "class": "hold",
+      "note": "the title is put away and the game's glass is put up; the pointer is taken where a mouse pressed",
       "hold_reasons": [
         "paused"
       ]
@@ -989,9 +1045,29 @@
       "note": "The saved value where it is of the kind the game has there, else what the game began with"
     },
     {
+      "where": "src/save.gd:slot_path",
+      "class": "io",
+      "note": "slot path"
+    },
+    {
       "where": "src/save.gd:write",
       "class": "io",
-      "note": "write"
+      "note": "`at` is when it is written, in seconds since 1970"
+    },
+    {
+      "where": "src/save.gd:now",
+      "class": "io",
+      "note": "The device's clock, in seconds since 1970"
+    },
+    {
+      "where": "src/save.gd:peek",
+      "class": "io",
+      "note": "What is in a place, for the list of saves"
+    },
+    {
+      "where": "src/save.gd:move_in",
+      "class": "io",
+      "note": "The one save of the builds before there were slots goes into the first slot that is empty, as it is, with the save before it"
     },
     {
       "where": "src/save.gd:read",
@@ -1679,6 +1755,11 @@
       "note": "show qa"
     },
     {
+      "where": "src/view/pause.gd:over_title",
+      "class": "presentation",
+      "note": "Over the title these are the settings and no more"
+    },
+    {
       "where": "src/view/pause.gd:for_fingers",
       "class": "presentation",
       "note": "The keys are for who has a keyboard"
@@ -1854,14 +1935,44 @@
       "note": "build"
     },
     {
-      "where": "src/view/title.gd:_small",
+      "where": "src/view/title.gd:_button",
       "class": "presentation",
-      "note": "small"
+      "note": "button"
     },
     {
-      "where": "src/view/title.gd:place",
+      "where": "src/view/title.gd:_wide",
       "class": "presentation",
-      "note": "Where everything is, on a glass of any shape"
+      "note": "wide"
+    },
+    {
+      "where": "src/view/title.gd:menu",
+      "class": "presentation",
+      "note": "The menu's words, in their order"
+    },
+    {
+      "where": "src/view/title.gd:good",
+      "class": "presentation",
+      "note": "good"
+    },
+    {
+      "where": "src/view/title.gd:empty",
+      "class": "presentation",
+      "note": "empty"
+    },
+    {
+      "where": "src/view/title.gd:recent",
+      "class": "presentation",
+      "note": "The save that was played last, of those that can be gone on with; 0 where there is none"
+    },
+    {
+      "where": "src/view/title.gd:first_empty",
+      "class": "presentation",
+      "note": "first empty"
+    },
+    {
+      "where": "src/view/title.gd:usual",
+      "class": "presentation",
+      "note": "What Enter takes on the page of saves"
     },
     {
       "where": "src/view/title.gd:begin",
@@ -1869,24 +1980,79 @@
       "note": "begin"
     },
     {
+      "where": "src/view/title.gd:_to",
+      "class": "presentation",
+      "note": "to"
+    },
+    {
+      "where": "src/view/title.gd:_menu",
+      "class": "presentation",
+      "note": "menu"
+    },
+    {
+      "where": "src/view/title.gd:pick",
+      "class": "presentation",
+      "note": "A save is pressed"
+    },
+    {
+      "where": "src/view/title.gd:stop",
+      "class": "presentation",
+      "note": "The page may be closed now (a browser's tab can not be closed by the game)"
+    },
+    {
+      "where": "src/view/title.gd:step_back",
+      "class": "presentation",
+      "note": "Android's Back and Escape"
+    },
+    {
+      "where": "src/view/title.gd:key",
+      "class": "presentation",
+      "note": "Enter, Escape and the numbers of the saves"
+    },
+    {
+      "where": "src/view/title.gd:place",
+      "class": "presentation",
+      "note": "Where everything is, on a glass of any shape, in parts of the glass"
+    },
+    {
+      "where": "src/view/title.gd:where",
+      "class": "presentation",
+      "note": "The middle of each thing that can be pressed now, in parts of the glass"
+    },
+    {
       "where": "src/view/title.gd:_process",
       "class": "presentation",
       "note": "process"
     },
     {
-      "where": "src/view/title.gd:words",
+      "where": "src/view/title.gd:_draw_wide",
       "class": "presentation",
-      "note": "words"
+      "note": "draw wide"
     },
     {
-      "where": "src/view/title.gd:_draw_play",
+      "where": "src/view/title.gd:_draw_back",
       "class": "presentation",
-      "note": "draw play"
+      "note": "draw back"
+    },
+    {
+      "where": "src/view/title.gd:_draw_card",
+      "class": "presentation",
+      "note": "A save"
+    },
+    {
+      "where": "src/view/title.gd:_row",
+      "class": "presentation",
+      "note": "A small picture and a number beside it; with no picture's name, a clock"
+    },
+    {
+      "where": "src/view/title.gd:_when",
+      "class": "presentation",
+      "note": "When a save was written, by the device's own clock"
     },
     {
       "where": "src/view/title.gd:_draw",
       "class": "presentation",
-      "note": "The name"
+      "note": "The name, and on the other pages what is asked"
     },
     {
       "where": "src/view/touch.gd:build",
@@ -2448,6 +2614,9 @@
   "persistence": {
     "note": "saved every ten seconds of play, when the window closes or loses the focus, and when the web page goes away",
     "gameplay_saves": [
+      "user://quadrillion-corn-3d_slot1.json",
+      "user://quadrillion-corn-3d_slot2.json",
+      "user://quadrillion-corn-3d_slot3.json",
       "user://quadrillion-corn-3d_save.json"
     ],
     "preferences": [

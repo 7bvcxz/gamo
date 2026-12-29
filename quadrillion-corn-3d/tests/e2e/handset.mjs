@@ -21,10 +21,14 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const port = server.address().port, dev = port + 1 > 65535 ? port - 1 : port + 1;
 adb('reverse', `tcp:${port}`, `tcp:${port}`);
 adb('forward', `tcp:${dev}`, 'localabstract:chrome_devtools_remote');
-let ws = null, target = null, session = null;
-const KEY = 'user://quadrillion-corn-3d_save.json';
+const tabs = async () => (await fetch(`http://127.0.0.1:${dev}/json`, { signal: AbortSignal.timeout(8000) })).json();      // Chrome's own list, by a line of its own: it answers when the page's does not
+const mine = (t) => t.type === 'page' && t.title === 'Quadrillion Corn (3D)' && /^http:\/\/localhost:\d+\/index\.html$/.test(t.url ?? '');
+let ws = null, target = null, session = null, ask = null;      // ask: the page is asked something, for the end of a run that failed
+const KEY = 'user://quadrillion-corn-3d_slot1.json';
 try {
   const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${dev}/json/version`)).json();
+  // a run whose line to the phone was cut could not close its tab, and the game in it went on running (2026-12-29: five such tabs slowed the phone down). They are closed here
+  for (const t of await tabs()) if (mine(t)) { await fetch(`http://127.0.0.1:${dev}/json/close/${t.id}`).catch(() => null); console.log(`PHONE a tab that an earlier run left open was closed: ${t.url}`); }
   ws = new WebSocket(webSocketDebuggerUrl);
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = () => j(new Error('no DevTools')); });
   let last = 0; const open = new Map(), errors = [];
@@ -37,6 +41,7 @@ try {
   // a page that hangs must end the test, and not leave its tab and its ports behind
   const cdp = (method, params = {}, own = true) => new Promise((r, j) => { const id = ++last; const late = setTimeout(() => { open.delete(id); j(new Error(`the page does not answer: ${method} ${params.expression?.slice(0, 80) ?? ''}`)); }, 20000); open.set(id, [(v) => { clearTimeout(late); r(v); }, (e) => { clearTimeout(late); j(e); }]); ws.send(JSON.stringify({ id, method, params, ...(own && session ? { sessionId: session } : {}) })); });
   const run = async (expression) => { const r = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.text); return r.result.value; };
+  ask = run;
   target = (await cdp('Target.createTarget', { url: 'about:blank' }, false)).targetId;
   session = (await cdp('Target.attachToTarget', { targetId: target, flatten: true }, false)).sessionId;
   await cdp('Runtime.enable'); await cdp('Page.enable');
@@ -49,9 +54,14 @@ try {
   const shot = (name) => { fs.writeFileSync(`${out}/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 })); };
   const flush = async () => { await run(`document.dispatchEvent(new Event('visibilitychange'))`); await wait(200); return run(`JSON.parse(localStorage.getItem('${KEY}') ?? 'null')?.rules ?? null`); };
   const boot = async (after = 0) => { const from = Date.now(); await cdp('Page.navigate', { url });      // after: the tick the save has, or the page would seem to play while it loads
-    for (;;) { await wait(700);      // the title: a finger on its large button, through Chrome's own touch input, until the game runs
-      const v = await run('[innerWidth, innerHeight]').catch(() => null); if (v) { const p = [{ id: 77, x: v[0] / 2, y: v[1] * 0.66 }]; await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: p }).catch(() => null); await wait(80); await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: p }).catch(() => null); }
-      await wait(250); const s = await flush().catch(() => null); if (s?.tick > after + 5) return Date.now() - from; if (Date.now() - from > 60000) throw new Error('the game did not start: ' + errors.join(' | ')); } };
+    // the title: fingers through Chrome's own touch input, until the game runs. A release does not say where its buttons are: the places are view/title.gd's.
+    // First where the first save is, then on the first of the menu: in this order a finger never lands on the second save, which lies where the menu's first is.
+    const tap = async (x, y) => { const p = [{ id: 77, x, y }]; await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: p }).catch(() => null); await wait(80); await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: p }).catch(() => null); };
+    for (;;) { await wait(700);
+      const v = await run('[innerWidth, innerHeight]').catch(() => null);
+      if (v) { await tap(...(v[1] > v[0] ? [v[0] * 0.5, v[1] * 0.36] : [v[0] * 0.2, v[1] * 0.56])); }
+      await wait(250); const s = await flush().catch(() => null); if (s?.tick > after + 5) return Date.now() - from; if (Date.now() - from > 60000) throw new Error('the game did not start: ' + errors.join(' | '));
+      if (v) await tap(v[0] * 0.5, v[1] * 0.5); } };
   const first = await boot();
   const look = () => run(`(() => { const g = document.createElement('canvas').getContext('webgl2'); const x = g.getExtension('WEBGL_debug_renderer_info'); const c = document.querySelector('canvas'); return { w: innerWidth, h: innerHeight, dpr: devicePixelRatio, canvas: [c.width, c.height], card: x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '' }; })()`);
   let page = await look();
@@ -74,6 +84,32 @@ try {
   // a finger that turns the head to and fro, so that something moves: a still page is drawn less often on this kind of display
   const turning = async (i) => { const x = W * 0.6 + 70 * Math.sin(i / 9); await put(9, x, H * 0.28); await wait(12); };
   let s = await flush();
+  if (process.env.FIVE) {      // Step 22 (#255): five minutes from a new farm by two thumbs (tests/e2e/five_play.mjs), every frame of them timed, and nothing else in this run
+    const { five } = await import('./five_play.mjs');
+    const data = JSON.parse(fs.readFileSync(new URL('../../data/rules.json', import.meta.url)));
+    await run(`(() => { window.__ft = []; let last = performance.now(); const f = (t) => { window.__ft.push(t - last); last = t; requestAnimationFrame(f); }; requestAnimationFrame(f); })()`);
+    const got = await five({ put, lift, flush, wait, W, H, data, ok, shot: async (name) => shot(name) }, { seconds: +process.env.FIVE > 1 ? +process.env.FIVE : 300, tool: process.env.TOOL ?? 'rocket' });
+    const ms = (await run('window.__ft')).slice(5).sort((a, b) => a - b); const q = (f) => +ms[Math.min(ms.length - 1, Math.floor(ms.length * f))].toFixed(1);
+    const timed = { frames: ms.length, fps: +(1000 * ms.length / ms.reduce((a, b) => a + b, 0)).toFixed(1), p50_ms: q(0.5), p95_ms: q(0.95), p99_ms: q(0.99), max_ms: +ms.at(-1).toFixed(1), over_34_ms: ms.filter((d) => d > 34).length, over_100_ms: ms.filter((d) => d > 100).length };
+    console.log('PHONE', JSON.stringify({ what: 'five minutes by two thumbs, every frame of them', ...timed }));
+    fs.writeFileSync(`${out}/five.json`, JSON.stringify({ kind: `REAL PHONE: ${adb('shell', 'getprop', 'ro.product.model')}, Android ${adb('shell', 'getprop', 'ro.build.version.release')}, Chrome, touches through Chrome's own touch input; scripted thumbs, not a person`, page, first_ms: first, frames: timed, ...got }, null, 1));
+  }
+  if (process.env.LOCK) {      // Step 22: does the page grow while a mouse holds the pointer, on a real phone's graphics? (a headless desktop browser does: lessons/testing.md 2026-12-29)
+    // what all of Chrome's processes hold, in MB: the tab's own can not be told from the others by name, and the others stand still meanwhile
+    const held = () => adb('shell', 'ps', '-A', '-o', 'RSS,NAME').split('\n').filter((l) => /com\.android\.chrome/.test(l)).reduce((a, l) => a + (+l.trim().split(/\s+/)[0] || 0), 0) / 1024;
+    const span = async (what, seconds) => { const from = held(); const t0 = Date.now(); const f0 = await run('window.__n ?? (window.__n = 0, (function f() { window.__n++; requestAnimationFrame(f); })(), 0)'); await wait(seconds * 1000); const f1 = await run('window.__n'); const to = held();
+      const row = { what, seconds, chrome_mb_from: Math.round(from), chrome_mb_to: Math.round(to), grew_mb_a_second: +((to - from) / seconds).toFixed(1), fps: +((f1 - f0) / ((Date.now() - t0) / 1000)).toFixed(1), pointer_taken: await run('document.pointerLockElement !== null') }; console.log('PHONE', JSON.stringify(row)); return row; };
+    await lift(9); const free = await span('in the game by fingers, the pointer free', 15);
+    const v = await run('[innerWidth / 2, innerHeight / 2]');      // a mouse: Chrome's own mouse input, as a mouse joined to the phone would give it
+    for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await cdp('Input.dispatchMouseEvent', { type, x: v[0], y: v[1], button: type === 'mouseMoved' ? 'none' : 'left', buttons: type === 'mousePressed' ? 1 : 0, clickCount: type === 'mouseMoved' ? 0 : 1, pointerType: 'mouse' });
+    await wait(800); const took = await run('document.pointerLockElement !== null');
+    for (let i = 0; i < 20; i++) { await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: v[0] + 6 * Math.sin(i), y: v[1], button: 'none', pointerType: 'mouse' }); await wait(40); }      // it turns the head a little, as a hand would
+    const locked = await span('after a mouse click on the world', 25);
+    ok(took, `the mouse click took the pointer on this phone (${took}): without that this says nothing about a taken pointer`);
+    ok(locked.grew_mb_a_second < 3 && locked.fps > 50, `with the pointer taken Chrome does not grow: ${locked.grew_mb_a_second} MB a second over 25 s at ${locked.fps} fps (free: ${free.grew_mb_a_second} MB a second at ${free.fps} fps)`);
+    shot('lock_01'); fs.writeFileSync(`${out}/lock.json`, JSON.stringify({ kind: 'REAL PHONE, Chrome, a mouse through Chrome\'s own mouse input', free, locked }, null, 1));
+  }
+  if (!process.env.FIVE && !process.env.LOCK) {
   await frames('hub, the first seconds, turning', turning); await lift(9);
   shot('01_hub');
   // where the page is on the glass: one touch from Android tells. The glass is as large as Android says, turned with the page
@@ -176,11 +212,24 @@ try {
   ok(seen === 'visible' && still.tick === gone.tick && woke.tick - still.tick < 60 * 4, 'no time passed while it was away');
   ok(before !== null && before[1] > 0 && (away === null || away[1] === 0), `the farm is heard until then, and not from Home (peak ${before?.[1]}, then ${away === null ? 'the speakers sleep' : away[1]})`);
   ok(woke.harvested === gone.harvested && woke.corn === gone.corn, 'and everything is there');
+  }
   ok(errors.length === 0, `no error in the console ${JSON.stringify(errors.slice(0, 3))}`);
   fs.writeFileSync(`${out}/phone.json`, JSON.stringify({ page, first_ms: first, rows }, null, 2));
-} catch (e) { ok(false, String(e.stack ?? e)); } finally {
+} catch (e) { ok(false, String(e.stack ?? e));
+  try { fs.writeFileSync(`${out}/99_when_it_failed.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 })); console.log('PHONE in front then:', adb('shell', 'dumpsys', 'window').match(/mCurrentFocus=.*/)?.[0]); } catch {}      // what was on the glass, and whose it was
+  // a page that hangs in a loop of its own keeps one processor busy; one that the phone has put to sleep, or whose line to this computer is cut, does not
+  try { console.log('PHONE busiest then:', adb('shell', 'top', '-b', '-n', '1', '-m', '12').split('\n').filter((l) => /chrome|sandboxed|CPU/i.test(l)).slice(0, 7).map((l) => l.trim().replace(/\s+/g, ' ')).join(' | ')); } catch {}
+  // the phone writes a line for every frame it puts on the glass: whether the game went on drawing while the page said nothing (2026-12-29: it did, at 60 a second)
+  try { const drawn = adb('shell', 'logcat', '-d', '-t', '3000', '-v', 'time').split('\n').filter((l) => /gatherBufferInfo/.test(l)); console.log(`PHONE frames put on the glass lately: ${drawn.length}, from ${drawn[0]?.slice(6, 18)} to ${drawn.at(-1)?.slice(6, 18)}`); } catch {}
+  try { console.log('PHONE asked again:', await Promise.race([ask('[1 + 1, document.visibilityState, performance.now() | 0]').then(JSON.stringify), new Promise((r) => setTimeout(() => r('still no answer after 8 s'), 8000))])); } catch (e2) { console.log('PHONE asked again:', String(e2)); }
+} finally {
   if (session) await new Promise((r) => { ws.send(JSON.stringify({ id: 1e6, sessionId: session, method: 'Storage.clearDataForOrigin', params: { origin: `http://localhost:${port}`, storageTypes: 'all' } })); setTimeout(r, 600); });
   if (target) { ws.send(JSON.stringify({ id: 1e6 + 1, method: 'Target.closeTarget', params: { targetId: target } })); await wait(600); }
+  // and once more by Chrome's own list, over a line that is laid anew: the first one may be the one that was cut. What is still open is said, so that no note claims otherwise
+  try { adb('forward', `tcp:${dev}`, 'localabstract:chrome_devtools_remote'); const open_still = (await tabs()).filter(mine);
+    for (const t of open_still) await fetch(`http://127.0.0.1:${dev}/json/close/${t.id}`).catch(() => null);
+    await wait(500); const left = (await tabs()).filter(mine); console.log(left.length ? `PHONE TAB LEFT OPEN: ${left.map((t) => t.url).join(' ')}` : `PHONE no tab of this game is left open${open_still.length ? ` (${open_still.length} had to be closed by Chrome's own list)` : ''}`);
+  } catch (e) { console.log(`PHONE TAB LEFT OPEN, perhaps: Chrome's list could not be read (${String(e).slice(0, 80)})`); }
   ws?.close(); adb('reverse', '--remove', `tcp:${port}`); adb('forward', '--remove', `tcp:${dev}`); server.close();
 }
 end();

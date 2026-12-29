@@ -10,7 +10,10 @@ extends RefCounted
 ## disk some frames later, and a tab that is closed has no later frame. A browser may refuse localStorage (a page inside another site's page);
 ## then the file is what there is.
 
-const PATH := "user://quadrillion-corn-3d_save.json"
+## There are three saves, each a farm of its own (#252, #255): slot_path(1..3). One of them is played at a time, and only that one is written. The one save of
+## the builds before (0.1.0–0.1.8) is moved into the first slot that is empty, once (move_in), and stays beside its old place as .kept.
+const SLOTS := 3
+const PATH := "user://quadrillion-corn-3d_save.json"       # the one save of the builds before there were slots
 const QA_PATH := "user://quadrillion-corn-3d_qa.json"      # what is done with QA access is not the player's and never comes near their save
 const SCHEMA := 4                          # 4: the starter field (0.1.3): a build before it would take the corn for another map's. 3: the corn is packed and the text has a sum. 2: the fields of Step 02, a byte for every cell
 const READS: Array[int] = [2, 3, 4]
@@ -19,12 +22,69 @@ const RULES := "\"rules\":"                # what comes after it, but for the la
 
 static var _stuck: Dictionary = {}         # path -> true: what is there could not be read and not be put aside
 
-static func write(rules: Dictionary, path := PATH) -> bool:
+static func slot_path(n: int, qa := false) -> String:
+	return "user://quadrillion-corn-3d_%s%d.json" % ["qa" if qa else "slot", n]
+
+## `at` is when it is written, in seconds since 1970: for the list of saves only, and no rule ever sees it.
+static func write(rules: Dictionary, path := PATH, at := 0) -> bool:
 	if _stuck.has(path):
 		return false
 	var body := JSON.stringify(plain(rules), "", true, true)
 	_move(path, path + BEFORE)
-	return _keep(path, "{\"schema\":" + str(SCHEMA) + ",\"sum\":\"" + body.md5_text() + "\"," + RULES + body + "}")
+	return _keep(path, "{\"schema\":" + str(SCHEMA) + ",\"sum\":\"" + body.md5_text() + "\",\"at\":" + str(at) + "," + RULES + body + "}")
+
+## The device's clock, in seconds since 1970: only ever to say when a save was written.
+static func now() -> int:
+	return int(Time.get_unix_time_from_system())
+
+## What is in a place, for the list of saves. Nothing on the disk is changed by asking. "empty"; "good" with the rules, when it was written and whether it is
+## the save before the last (what read() falls back to); "broken"; or "other": of a build that is newer than this. The last two can not be gone on with.
+static func peek(path: String) -> Dictionary:
+	var first := ""
+	for place: String in [path, path + BEFORE]:
+		var text := _text(place)
+		if text == "":
+			continue
+		var got := _open(text)
+		if got["is"] == "good":
+			return {"is": "good", "rules": got["rules"], "at": got["at"], "before": place != path}
+		if first == "":
+			first = got["is"]
+		if got["is"] == "other":
+			break
+	return {"is": "empty" if first == "" else first}
+
+## The one save of the builds before there were slots goes into the first slot that is empty, as it is, with the save before it. Once: after that it lies
+## beside its old place as .kept and its old place is empty. Where all three slots are taken it stays where it is, untouched. The slot, or 0.
+static func move_in(qa := false) -> int:
+	var old := QA_PATH if qa else PATH
+	var text := _text(old)
+	var before := _text(old + BEFORE)
+	var one := text if text != "" else before
+	if one == "":
+		return 0
+	var to := 0
+	for n in range(1, SLOTS + 1):          # was it copied, and the game ended before the old one left its place? Then it is not copied a second time
+		var there := slot_path(n, qa)
+		if _text(there) == one or (_text(there) == "" and _text(there + BEFORE) == one):
+			to = n
+	if to == 0:
+		for n in range(1, SLOTS + 1):
+			if _text(slot_path(n, qa)) == "" and _text(slot_path(n, qa) + BEFORE) == "":
+				to = n
+				break
+		if to == 0:
+			return 0
+		if text != "" and not _keep(slot_path(to, qa), text):
+			return 0
+		if before != "" and not _keep(slot_path(to, qa) + BEFORE, before):
+			if text == "":
+				return 0
+	if not _put_aside(old, one):           # only when it lies beside its old place does it leave it
+		return to
+	_drop(old)
+	_drop(old + BEFORE)
+	return to
 
 static func read(path := PATH) -> Dictionary:
 	for place: String in [path, path + BEFORE]:
@@ -66,7 +126,8 @@ static func _open(text: String) -> Dictionary:
 		return {"is": "broken"}
 	if got.get("sum") is String and text.substr(text.find(RULES) + RULES.length()).trim_suffix("}").md5_text() != got["sum"]:
 		return {"is": "broken"}
-	return {"is": "good", "rules": exact(got["rules"])} if int(schema) in READS else {"is": "other"}
+	var at: Variant = got.get("at")
+	return {"is": "good", "rules": exact(got["rules"]), "at": int(at) if at is int or at is float else 0} if int(schema) in READS else {"is": "other"}
 
 ## A copy of the save as it is, beside it: before a newer build changes what is in it.
 static func copy_aside(path := PATH) -> void:

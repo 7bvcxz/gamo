@@ -8,8 +8,11 @@ const require = createRequire(path.resolve(here, '../../../gamo-studio/package.j
 const { chromium } = require('playwright');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.pck': 'application/octet-stream', '.png': 'image/png' };
 
-/** `enter`: how the title is left, each time the page is loaded: 'tap' (a finger on the large button; the default on a phone), 'key' (Enter; the default
- *  elsewhere: it takes no pointer, as before there was a title), 'click' (the mouse on the button, which takes the pointer), or 'none' (stay on the title). */
+/** `enter`: how the title is left, each time the page is loaded: 'tap' (a finger on the first of the menu and then on the save it offers; the default on
+ *  a phone), 'key' (Enter twice; the default elsewhere: it takes no pointer, as before there was a title), 'click' (the mouse on the two, which takes the
+ *  pointer), or 'none' (stay on the title). The first of the menu is New Game, or Continue where there is a save; the save is the first empty one, or the
+ *  one played last. A build under test says where its buttons are (window.__title, in parts of the glass); a release does not, and there the first save's
+ *  place is taken from view/title.gd's place(). */
 export async function open(folder, { size = { width: 1280, height: 720 }, phone = false, scale = 1, init = null, enter = phone ? 'tap' : 'key' } = {}) {
   const server = http.createServer((q, a) => {
     const f = path.join(folder, path.normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)).replace(/\/$/, '/index.html'));
@@ -33,11 +36,17 @@ export async function open(folder, { size = { width: 1280, height: 720 }, phone 
   await page.waitForTimeout(1500);
   // the title: left by a real input, now and after every load of the page
   const banners = () => log.filter((l) => /Godot Engine v/.test(l)).length;
-  const play = () => { const v = page.viewportSize(); return [v.width / 2, v.height * 0.66]; };
-  const leave = async (how = enter) => { if (how === 'none') return; await page.waitForTimeout(600); if (how === 'tap') await page.touchscreen.tap(...play()); else if (how === 'click') await page.mouse.click(...play()); else await page.keyboard.press('Enter'); await page.waitForTimeout(500); };
+  const title = () => page.evaluate(() => window.__title ?? null);
+  const at = ([x, y]) => { const v = page.viewportSize(); return [v.width * x, v.height * y]; };
+  const press = async (how, where) => { if (how === 'tap') await page.touchscreen.tap(...at(where)); else await page.mouse.click(...at(where)); await page.waitForTimeout(450); };
+  const leave = async (how = enter) => { if (how === 'none') return; await page.waitForTimeout(600);
+    if (how === 'key') { await page.keyboard.press('Enter'); await page.waitForTimeout(450); await page.keyboard.press('Enter'); await page.waitForTimeout(500); return; }
+    let t = await title(); await press(how, t?.continue ?? t?.new_game ?? [0.5, 0.5]);
+    t = await title(); const v = page.viewportSize(); const n = !t ? 1 : t.state === 'continue' ? t.recent : t.slots.indexOf('empty') + 1;
+    await press(how, t?.[`slot${n}`] ?? (v.height > v.width ? [0.5, 0.36] : [0.2, 0.56])); await page.waitForTimeout(100); };
   for (const name of ['reload', 'goto']) { const plain = page[name].bind(page); page[name] = async (...a) => { const had = banners(); const r = await plain(...a); for (const t = Date.now(); banners() === had && Date.now() - t < 60000;) await page.waitForTimeout(100); await page.waitForTimeout(900); await leave(); return r; }; }
   await leave();
-  return { leave, page, context, browser, server, log, errors, url, started_ms: Date.now() - from, close: async () => { await browser.close(); server.close(); } };
+  return { leave, title, press, at, page, context, browser, server, log, errors, url, started_ms: Date.now() - from, close: async () => { await browser.close(); server.close(); } };
 }
 /** Fingers on the glass, through the browser's own touch input (the debugger's Input.dispatchTouchEvent). `send(type, points)` hands it on, `unit()`
  *  tells the CSS pixels for one unit of the game's canvas. put(id, x, y) lands or moves one finger, all([[id, x, y], …]) moves several in one event.
@@ -51,7 +60,9 @@ export function fingers(send, unit) {
   const lift = async (id) => { const at = down.get(id); if (!at) return; down.delete(id); await send('touchEnd', points([[id, at]])); };
   return { put, all, lift, down };
 }
-export const KEY = 'user://quadrillion-corn-3d_save.json';
+export const slot = (n, qa = false) => `user://quadrillion-corn-3d_${qa ? 'qa' : 'slot'}${n}.json`;
+export const OLD_KEY = 'user://quadrillion-corn-3d_save.json';      // the one save of 0.1.0–0.1.8
+export const KEY = slot(1);      // the save a test plays in, unless it says another
 /** The save the game keeps in the browser, as it is read back by the game. */
 export async function saved(page) {
   return page.evaluate((key) => { const t = localStorage.getItem(key); return t ? JSON.parse(t).rules : null; }, KEY);

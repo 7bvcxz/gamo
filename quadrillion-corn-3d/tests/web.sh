@@ -10,10 +10,22 @@ SCRATCH="${SCRATCH:-$(mktemp -d)}"; W="$SCRATCH/web-debug"; how=--export-debug; 
 if [ "${REBUILD:-0}" = 1 ] || [ ! -f "$W/index.pck" ]; then
   rm -rf "$W"; mkdir -p "$W" "$SCRATCH/web-home/godot"
   ln -sfn "${GODOT_TEMPLATES:-$HOME/.local/share/godot/export_templates}" "$SCRATCH/web-home/godot/export_templates"
-  XDG_DATA_HOME="$SCRATCH/web-home" timeout 300 godot --headless --path . "$how" Web "$W/index.html" >"$W/export.log" 2>&1
+  XDG_CONFIG_HOME="$(tests/godot_cfg.sh)" XDG_DATA_HOME="$SCRATCH/web-home" timeout 300 godot --headless --path . "$how" Web "$W/index.html" >"$W/export.log" 2>&1      # godot_cfg.sh: an export must not stop the machine's adb server
   if [ ! -f "$W/index.pck" ] || grep -qE 'SCRIPT ERROR|^ERROR' "$W/export.log"; then grep -E 'ERROR' -A2 "$W/export.log" | head; echo "EXPORT FAILED"; exit 1; fi
   echo "export: pack $(stat -c %s "$W/index.pck") bytes"
 fi
 OUT="${PLAY_OUT:-$SCRATCH/web-$spec}"; mkdir -p "$OUT"
 # an X display in the environment (this machine has :99) makes Chromium try it, and then there is no WebGL at all
-env -u DISPLAY -u WAYLAND_DISPLAY timeout -s KILL "${PLAY_TIMEOUT:-600}" node "tests/e2e/$spec.mjs" "$W" "$OUT" "$@" || { rc=$?; echo "web FAILED (exit $rc)"; exit $rc; }      # one that was killed has said nothing itself
+env -u DISPLAY -u WAYLAND_DISPLAY timeout -s KILL "${PLAY_TIMEOUT:-600}" node "tests/e2e/$spec.mjs" "$W" "$OUT" "$@" &
+run=$!
+# A browser that goes wrong can take the machine with it: on 2026-12-29 one held 13 GB after twelve minutes and the machine's load was 257 (lessons/testing.md).
+# What this run's processes hold is added up every few seconds; past WEB_MEM_GB (5) they are stopped, by their own ids, and the run has failed.
+( while kill -0 "$run" 2>/dev/null; do
+    sleep 5
+    read -r kb ids < <(python3 -I tests/tree_kb.py "$run")
+    if [ "${kb:-0}" -gt $(( ${WEB_MEM_GB:-5} * 1048576 )) ]; then echo "web FAILED: its browser held $(( kb / 1048576 )) GB and was stopped"; kill $ids 2>/dev/null; break; fi
+  done ) &
+watch=$!
+wait "$run"; rc=$?
+kill "$watch" 2>/dev/null; wait "$watch" 2>/dev/null
+[ "$rc" = 0 ] || { echo "web FAILED (exit $rc)"; exit $rc; }      # one that was killed has said nothing itself

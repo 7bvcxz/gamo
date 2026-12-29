@@ -13,7 +13,7 @@ func run() -> void:
 	main.set_qa(true)
 	main.rules.cents = 55
 	main.set_qa(false)
-	var other := Save._text(Save.QA_PATH)
+	var other := Save._text(Save.slot_path(1, true))
 	main.save()
 	main.set_paused(true)
 	await ticks(3)
@@ -46,14 +46,15 @@ func run() -> void:
 	await seconds(1.0)
 	ok(r.cents == 777, "so another second is not the rest of the three")
 	main.save()
-	var was := Save._text(Save.PATH)
+	var was := Save._text(Save.slot_path(1))
 	await seconds(2.4)
 	ok(main.rules.cents == 0 and main.rules.corn == 0 and main.rules.tick < 200 and not main.paused, "three seconds begin the farm anew")
 	await seconds(3.5)
 	ok(main.rules.tick > 100, "once, and not again while it is still held")
 	mouse(false, at)
-	ok(Save._text(Save._kept(Save.PATH, 1)) == was, "the old farm is kept beside the new one")
-	ok(Save._text(Save.QA_PATH) == other, "and the QA run is as it was")
+	var when := RegEx.create_from_string("\"at\":\\d+,")      # it was saved once more on the way out, seconds later: the farm in it is the same
+	ok(when.sub(Save._text(Save._kept(Save.slot_path(1), 1)), "") == when.sub(was, "") and was != "", "the old farm is kept beside the new one")
+	ok(Save._text(Save.slot_path(1, true)) == other, "and the QA run is as it was")
 	main.queue_free()
 	await process_frame
 	print("%s again (%d checks)" % ["PASS" if failures == 0 else "FAILED", checks])

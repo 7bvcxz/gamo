@@ -12,7 +12,7 @@ SIZE="${SIZE:-1280x720}"
 # PLAY_ARGS="--fixed-fps 60" with a play that draws nothing: the same ticks and the same inputs, as fast as the machine goes
 args=(${PLAY_ARGS:-} --path . --rendering-driver opengl3 --audio-driver Dummy --resolution "$SIZE" --script "res://tests/play/$name.gd")
 [ "${1:-}" = "--movie" ] && args+=(--write-movie "$PLAY_OUT/$name.avi" --fixed-fps 60)
-godot --headless --path . --import >/dev/null 2>&1      # always: a changed picture is drawn as it was until it is imported again
+XDG_CONFIG_HOME="$(tests/godot_cfg.sh)" godot --headless --path . --import >/dev/null 2>&1      # (godot_cfg.sh: an import must not stop the machine's adb server) always: a changed picture is drawn as it was until it is imported again
 timeout -s KILL "${PLAY_TIMEOUT:-600}" xvfb-run -a -s "-screen 0 ${SIZE}x24" godot "${args[@]}" >"$PLAY_OUT/log.txt" 2>&1
 rc=$?
 grep -E '^(ok|FAIL|PLAY|play)' "$PLAY_OUT/log.txt"

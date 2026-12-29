@@ -8,6 +8,8 @@ var main: Node = null
 var out := ""                                 # where pictures go; "" takes none
 var log_rows: Array = []
 var began_ms := 0
+var _round := 0.0                              # which way round the head is turning to something behind it: -1, 1, or 0 when it is before the eyes
+var _lately: Array = []                         # the head in the last frames of a walk, for the note of a slow one
 var turn_speed := deg_to_rad(260.0)           # how fast this player's mouse turns, radians a second
 var _down: Dictionary = {}
 
@@ -84,12 +86,18 @@ func click(at: Vector2) -> void:
 		Input.parse_input_event(e)
 		await ticks(2)
 
-## The title's large button, by a real click on it: how every player comes into the game. True when the game runs after it.
+## Through the title by real clicks, as every player comes into the game: the first of the menu (New Game, or Continue where there is a save), then the
+## save it offers (the first empty one, or the one played last). True when the game runs after it.
 func play() -> bool:
 	if not main.titled:
 		return true
 	await ticks(4)
-	await click(main.title.play.get_global_rect().get_center())
+	var t: Control = main.title
+	await click((t.buttons[t.menu()[0]] as Button).get_global_rect().get_center())
+	await ticks(4)
+	if t.usual() == 0:
+		return false
+	await click((t.cards[t.usual() - 1] as Button).get_global_rect().get_center())
 	await ticks(2)
 	return not main.titled and not main.paused
 
@@ -127,6 +135,15 @@ func turn_to(at: Vector2, height := 1.2) -> bool:
 	var yaw := atan2(-to.x, -to.y)
 	var pitch := atan2(height - r.eye().y, maxf(to.length(), 0.3))
 	var off := Vector2(wrapf(yaw - r.yaw, -PI, PI), pitch - r.pitch)
+	# A turn takes a frame to arrive. With the shorter way round chosen anew each frame, a head that looked almost exactly away went left and right in turn
+	# for ever (Step 22: a sitting stood still for 40 s at 13:55, the same in every run). The way round is chosen once and kept until the goal is before the eyes.
+	if absf(off.x) < PI * 0.5:
+		_round = 0.0
+	else:
+		if _round == 0.0:
+			_round = signf(off.x) if off.x != 0.0 else 1.0
+		if signf(off.x) != _round:
+			off.x = _round * (TAU - absf(off.x))
 	var step := off.limit_length(turn_speed / 60.0)
 	mouse(-step / main.TURN_PER_PIXEL)
 	return off.length() < 0.04
@@ -140,6 +157,15 @@ func walk_to(at: Vector2, near := 0.5, most := 1200) -> bool:
 		var looking := turn_to(at, 1.5)
 		var to: Vector2 = at - rules().place()
 		key(KEY_W, looking or absf(wrapf(atan2(-to.x, -to.y) - rules().yaw, -PI, PI)) < 0.6)
+		_lately.append("%.3f %s%.3f" % [rules().yaw, "W " if bool(_down.get(KEY_W, false)) else "", wrapf(atan2(-to.x, -to.y) - rules().yaw, -PI, PI)])
+		if _lately.size() > 14:
+			_lately.pop_front()
+		if i % 600 == 599:                     # ten seconds on one stretch: what the hands see is written down, for whoever has to find out why (lessons/testing.md 2026-12-29)
+			var r := rules()
+			var over: Control = tree.root.gui_get_hovered_control()
+			note("slow", {"to": str(at), "at": str(r.place()), "yaw": snappedf(r.yaw, 0.01), "wants_yaw": snappedf(atan2(-to.x, -to.y), 0.01), "going": str(r.going), "tick": r.tick, "held": r.held, "blocked_ahead": r._deepest(r.place() + r.ahead() * 0.1) != Vector2.ZERO,
+				"mouse": Input.mouse_mode, "deaf_until": main._deaf_until, "paused": main.paused, "page": main.page, "under_the_pointer": str(over.get_path()) if over != null else "", "focus": tree.root.has_focus(), "pitch": snappedf(r.pitch, 0.001), "buttons_down": Input.get_mouse_button_mask(), "dragging": tree.root.gui_is_dragging(),
+				"yaw_and_what_is_left_to_turn_in_the_last_frames": _lately.duplicate(), "keys_focus": str(tree.root.gui_get_focus_owner().get_path()) if tree.root.gui_get_focus_owner() != null else "", "holds": main._holds, "turned_now": str(main._turned), "touch": main.touch.visible, "look_speed": main.settings.look})
 		await tree.physics_frame
 	key(KEY_W, false)
 	return false
@@ -147,7 +173,10 @@ func walk_to(at: Vector2, near := 0.5, most := 1200) -> bool:
 ## Whether a wall or a building stands on the straight way from one place to the next: a wall is thinner than a cell.
 func _walled(from: Vector2, to: Vector2) -> bool:
 	return rules().solids.any(func(b: Rect2) -> bool:
-		return not b.grow(0.3).has_point(from) and [0.25, 0.5, 0.75, 1.0].any(func(t: float) -> bool: return b.grow(0.3).has_point(from.lerp(to, t))))
+		var near := b.grow(0.3)
+		if near.has_point(from):               # from beside a wall the way leads out of it, and not along it: a way that began in a doorway ran inside the house's front wall to its end and out through it (Step 22)
+			return near.has_point(to)
+		return [0.25, 0.5, 0.75, 1.0].any(func(t: float) -> bool: return near.has_point(from.lerp(to, t))))
 
 ## Walk there by open ground: out of the corn by the way that was cut, and around the buildings, as a person who sees them would. With `closest`,
 ## where no open way leads there, as close to it as one does.
@@ -186,7 +215,8 @@ func go(at: Vector2, near := 0.5, most := 2400, closest := false) -> bool:
 	for k in range(1, way.size()):
 		if k == way.size() - 1 or way[k + 1] - way[k] != way[k] - way[k - 1]:
 			if not await walk_to(f.centre(way[k]), 0.3, most):
-				note("stuck", {"at": str(rules().place()), "to": str(f.centre(way[k])), "corner": k, "of": way.size()})
+				note("stuck", {"at": str(rules().place()), "to": str(f.centre(way[k])), "corner": k, "of": way.size(), "paused": main.paused, "page": main.page, "titled": main.titled,
+					"mouse": Input.mouse_mode, "yaw": snappedf(rules().yaw, 0.01), "w_down_before_this_frame": Input.is_physical_key_pressed(KEY_W), "focus": tree.root.has_focus(), "way": way.map(func(c: int) -> String: return "%.1f,%.1f" % [f.centre(c).x, f.centre(c).y])})
 				return false
 	return await walk_to(at, near, most)
 

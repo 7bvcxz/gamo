@@ -1,0 +1,190 @@
+{
+ "kind": "EMULATED: a desktop browser with touch, 844x390, software renderer; scripted thumbs",
+ "firsts_game_s": {
+  "blow": 2,
+  "corn": 9.7,
+  "ten corn": 34.6,
+  "popcorn": 51.7,
+  "sale": 65.5,
+  "hand": 70.1,
+  "rocket": 99.8,
+  "large harvest": 133.4
+ },
+ "marks": [
+  {
+   "wall_s": 39,
+   "game_s": 30,
+   "harvested": 9,
+   "made": 0,
+   "sold": 0,
+   "dollars": 0,
+   "corn_waiting": 9,
+   "popcorn_unsold": 0,
+   "tools": [],
+   "held": "hand",
+   "guide": 2
+  },
+  {
+   "wall_s": 73,
+   "game_s": 60,
+   "harvested": 10,
+   "made": 1,
+   "sold": 0,
+   "dollars": 0,
+   "corn_waiting": 0,
+   "popcorn_unsold": 1,
+   "tools": [],
+   "held": "hand",
+   "guide": 4
+  },
+  {
+   "wall_s": 111,
+   "game_s": 92,
+   "harvested": 10,
+   "made": 1,
+   "sold": 1,
+   "dollars": 5,
+   "corn_waiting": 0,
+   "popcorn_unsold": 0,
+   "tools": [],
+   "held": "hand",
+   "guide": 6
+  },
+  {
+   "wall_s": 151,
+   "game_s": 121,
+   "harvested": 45,
+   "made": 1,
+   "sold": 1,
+   "dollars": 5,
+   "corn_waiting": 35,
+   "popcorn_unsold": 0,
+   "tools": [
+    "rocket"
+   ],
+   "held": "rocket",
+   "guide": 6
+  },
+  {
+   "wall_s": 182,
+   "game_s": 151,
+   "harvested": 94,
+   "made": 2,
+   "sold": 1,
+   "dollars": 5,
+   "corn_waiting": 64,
+   "popcorn_unsold": 1,
+   "tools": [
+    "rocket"
+   ],
+   "held": "rocket",
+   "guide": 6
+  },
+  {
+   "wall_s": 219,
+   "game_s": 180,
+   "harvested": 94,
+   "made": 9,
+   "sold": 6,
+   "dollars": 55,
+   "corn_waiting": 4,
+   "popcorn_unsold": 3,
+   "tools": [
+    "rocket"
+   ],
+   "held": "rocket",
+   "guide": 6
+  },
+  {
+   "wall_s": 263,
+   "game_s": 211,
+   "harvested": 135,
+   "made": 9,
+   "sold": 6,
+   "dollars": 55,
+   "corn_waiting": 35,
+   "popcorn_unsold": 3,
+   "tools": [
+    "rocket"
+   ],
+   "held": "rocket",
+   "guide": 6
+  },
+  {
+   "wall_s": 298,
+   "game_s": 240,
+   "harvested": 135,
+   "made": 13,
+   "sold": 13,
+   "dollars": 125,
+   "corn_waiting": 5,
+   "popcorn_unsold": 0,
+   "tools": [
+    "rocket"
+   ],
+   "held": "rocket",
+   "guide": 6
+  },
+  {
+   "wall_s": 330,
+   "game_s": 270,
+   "harvested": 199,
+   "made": 13,
+   "sold": 13,
+   "dollars": 125,
+   "corn_waiting": 69,
+   "popcorn_unsold": 0,
+   "tools": [
+    "rocket"
+   ],
+   "held": "rocket",
+   "guide": 6
+  },
+  {
+   "wall_s": 363,
+   "game_s": 301,
+   "harvested": 199,
+   "made": 19,
+   "sold": 15,
+   "dollars": 145,
+   "corn_waiting": 9,
+   "popcorn_unsold": 4,
+   "tools": [
+    "rocket"
+   ],
+   "held": "rocket",
+   "guide": 6
+  },
+  {
+   "wall_s": 364,
+   "game_s": 301,
+   "harvested": 199,
+   "made": 19,
+   "sold": 15,
+   "dollars": 145,
+   "corn_waiting": 9,
+   "popcorn_unsold": 4,
+   "tools": [
+    "rocket"
+   ],
+   "held": "rocket",
+   "guide": 6
+  }
+ ],
+ "rounds": 3,
+ "radians_per_unit": 0.0042,
+ "end": {
+  "harvested": 199,
+  "made": 19,
+  "sold": 15,
+  "dollars": 145,
+  "corn_waiting": 9,
+  "popcorn_unsold": 4,
+  "tools": [
+   "rocket"
+  ],
+  "yaw": 0,
+  "game_s": 303,
+  "wall_s": 365
+ }
+}

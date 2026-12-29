@@ -1,0 +1,21 @@
+{
+ "kind": "REAL PHONE, Chrome, a mouse through Chrome's own mouse input",
+ "free": {
+  "what": "in the game by fingers, the pointer free",
+  "seconds": 15,
+  "chrome_mb_from": 1071,
+  "chrome_mb_to": 1026,
+  "grew_mb_a_second": -3,
+  "fps": 59.5,
+  "pointer_taken": false
+ },
+ "locked": {
+  "what": "after a mouse click on the world",
+  "seconds": 25,
+  "chrome_mb_from": 1037,
+  "chrome_mb_to": 1040,
+  "grew_mb_a_second": 0.1,
+  "fps": 60.1,
+  "pointer_taken": true
+ }
+}

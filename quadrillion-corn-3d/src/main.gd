@@ -22,10 +22,14 @@ var rules := Rules.new()
 var paused := false
 var luck_seed := 0                        # 0: each new game draws its own luck. In Studio the adapter names one, so that two runs can be compared
 var title_first := true                   # the game opens on its title. A test that is not about the title says false before the scene is in the tree, and says so
-var read_a_save := false                  # the game that runs was read from a save: the title says Continue then
+var read_a_save := false                  # the game that runs was read from a save
+var left := false                         # Exit was pressed
+var quits := true                         # and the program ends then. A test that goes on after it says false, and says so
+var slot := 0                             # which of the three saves is played; 0 while none is chosen: nothing is written then
 var titled := false                       # the title is up: no tick passes, nothing is saved, no hand reaches the world
 var title: Control = null                 # view/title.gd
 var smooth := true                        # the eye glides between two ticks. In Studio it stands where the tick has it
+var stamps := true                        # a save says when it was written. In Studio it does not: two runs of the same inputs write the same letters
 var view: Node3D = null                   # view/world_view.gd
 var hud: Control = null                   # view/hud.gd
 var settings := Settings.new()            # the player's own: how fast the head turns, and the keys
@@ -91,6 +95,7 @@ func _ready() -> void:
 	sheet.go_on.connect(_go_on)
 	sheet.changed.connect(_settings_changed)
 	sheet.again_wanted.connect(_begin_again)
+	sheet.title_wanted.connect(to_title)
 	sheet.qa_wanted.connect(func() -> void: set_qa(not rules.qa))
 	sound.gain = settings.gain()
 	hud.name_keys(settings)
@@ -101,29 +106,97 @@ func _ready() -> void:
 	over.add_child(title)
 	title.build()
 	title.visible = false
-	title.play_wanted.connect(enter)
+	title.slot_wanted.connect(func(n: int, fresh: bool) -> void: choose(n, fresh))
 	title.settings_wanted.connect(set_paused.bind(true))
-	title.again_wanted.connect(_begin_again)
+	title.exit_wanted.connect(leave)
+	title.changed.connect(_tell_title)
 	over.move_child(title, sheet.get_index())      # the settings lie over it
-	new_game(false)
+	Save.move_in(false)                            # the one save of the builds before 0.1.9, into a slot: once
+	Save.move_in(true)
 	if title_first and not "--no-title" in OS.get_cmdline_user_args():
-		_show_title(read_a_save)
+		new_game(false)
+		_show_title()
+	else:
+		slot = usual_slot()
+		new_game(false)
 
-## The title: the farm as it was saved, seen from above. Time stands, and whatever is done here writes nothing.
-func _show_title(has_save: bool) -> void:
+## What each of the three saves is, for the title. Asking changes nothing.
+func saves() -> Array:
+	var out := []
+	for n in range(1, Save.SLOTS + 1):
+		out.append(Save.peek(Save.slot_path(n, rules.qa)))
+	return out
+
+## The save a run takes that does not choose: the one played last, or the first that is empty.
+func usual_slot() -> int:
+	var all := saves()
+	var best := 0
+	for n in range(1, all.size() + 1):
+		if all[n - 1]["is"] == "good" and (best == 0 or int(all[n - 1]["at"]) > int(all[best - 1]["at"])):
+			best = n
+	if best == 0:
+		for n in range(1, all.size() + 1):
+			if all[n - 1]["is"] == "empty":
+				return n
+	return maxi(best, 1)
+
+## The title: the farm that was played last, seen from above. Time stands, no save is chosen, and whatever is done here writes nothing.
+func _show_title() -> void:
 	titled = true
-	title.begin(has_save)
+	slot = 0
+	title.begin(saves())
 	hud.visible = false
 	touch.visible = false
 	touch.let_go()
 	view.hold_still(true)
 	_rest()
 
-## The large button: into the game, by the hand that pressed it. The press itself strikes nothing.
+## In a build under test the page says where the title's buttons are, so that a finger of the test finds them.
+func _tell_title() -> void:
+	if OS.has_feature("web") and may_qa():
+		JavaScriptBridge.eval("window.__title = %s" % JSON.stringify(title.where()))
+
+## A save was chosen on the title: to go on with, or to begin in. Beginning in one that is taken puts what was there beside it (Save.put_away), never away.
+func choose(n: int, fresh: bool, by_key := false) -> void:
+	if not titled or n < 1 or n > Save.SLOTS:
+		return
+	slot = n
+	new_game(fresh)
+	_into_the_game(by_key or title.by_key)
+	if fresh:
+		save()                            # from its first moment the save is this farm's
+
+## For a run that does not choose (Studio's adapter, a test that is not about the title): on with the save played last, or a new farm in the first empty one.
 func enter(by_key := false) -> void:
 	if not titled:
 		return
+	var n := usual_slot()
+	title.by_touch = title.by_touch and not by_key
+	choose(n, Save.peek(Save.slot_path(n, rules.qa))["is"] != "good", by_key)
+
+## Exit. The game was saved when it was left for the title. A browser's page can not be closed by what is in it: there the game says that it may be closed.
+func leave() -> void:
+	left = true
+	if OS.has_feature("web"):
+		sound.hush()
+		title.stop()
+	elif quits:
+		get_tree().quit()
+
+## Out of the game to the title: saved first.
+func to_title() -> void:
+	if titled:
+		return
+	save()
+	set_paused(false)
+	_show_title()                         # the farm that was just written stays behind it
+	_show_page()
+
+## Into the game, by the hand that pressed. The press itself strikes nothing.
+func _into_the_game(by_key := false) -> void:
 	titled = false
+	if OS.has_feature("web") and may_qa():
+		JavaScriptBridge.eval("window.__title = null")
 	title.visible = false
 	view.hold_still(false)
 	hud.visible = true
@@ -152,12 +225,13 @@ func _fit() -> void:
 		w.content_scale_size = side
 
 func save() -> void:
-	if titled:
-		return                            # nothing has happened yet: the farm on the disk is the farm
-	Save.write(rules.to_save(), _path())
+	if titled or slot == 0:
+		return                            # nothing has happened yet: the farms on the disk are the farms
+	Save.write(rules.to_save(), _path(), Save.now() if stamps else 0)
 
+## The save that is played, and no other: the player's, or the same number's among those of QA access.
 func _path() -> String:
-	return Save.QA_PATH if rules.qa else Save.PATH
+	return Save.slot_path(slot, rules.qa)
 
 ## QA access to every tool is for builds under test. A release has none, however it is asked.
 static func may_qa() -> bool:
@@ -177,29 +251,34 @@ func set_qa(on: bool) -> void:
 
 ## Asked for on the pause page by a press of three seconds. The game that was is put away beside the save, not thrown away.
 func _begin_again() -> void:
-	var from_title := titled
+	if titled:
+		return
 	save()
 	new_game(true)
-	if from_title:
-		set_paused(false)
-		enter()
 	save()
-	if not from_title:
-		_go_on()
+	_go_on()
 
 ## A new run, or the saved one.
 func new_game(fresh: bool) -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
 	rules.begin(data, luck_seed if luck_seed != 0 else randi())
-	if fresh:
+	var saved := {}
+	if slot == 0:                         # behind the title: the farm that was played last, as it is on the disk, and nothing on the disk is touched
+		var all := saves()
+		var last := usual_slot()
+		if all[last - 1]["is"] == "good":
+			saved = all[last - 1]["rules"]
+	elif fresh:
 		Save.put_away(_path())
-	var saved := {} if fresh else Save.read(_path())      # once: a second reading would take the save before a newer build's for the player's (seen in Step 19)
+	else:
+		saved = Save.read(_path())        # once: a second reading would take the save before a newer build's for the player's (seen in Step 19)
 	read_a_save = not saved.is_empty()
 	if not saved.is_empty():
 		rules.from_save(saved)
-		if rules.came_from < rules.ECON or rules.old_land:
+		if slot != 0 and (rules.came_from < rules.ECON or rules.old_land):
 			Save.copy_aside(_path())          # the game as the older build left it
 	_turned = Vector2.ZERO
+	_deaf_until = 0                       # it was counted in the ticks of the game before: a new game begins at 0, and the mouse would not turn the head for as long as the last game was (H-074)
 	sound.forget(rules)
 	view.build(rules)
 	show_now()
@@ -302,8 +381,8 @@ func go_back() -> void:
 	if titled:
 		if paused:
 			_go_on()                      # out of the settings
-		else:
-			get_tree().quit()              # nothing to save: nothing was played
+		elif not title.step_back():
+			get_tree().quit()              # nothing to save: no save is being played
 	elif page != "" and not paused:
 		_go_on()
 	elif not paused:
@@ -315,8 +394,7 @@ func go_back() -> void:
 ## Fingers and a key that is being chosen come before everything else; what the pause screen's own buttons take never reaches the world.
 func _input(event: InputEvent) -> void:
 	if titled and not paused:
-		if event.is_action_pressed("ui_accept"):
-			enter(true)
+		if title.key(event):
 			get_viewport().set_input_as_handled()
 		return                            # the title's own buttons hear the rest: no finger and no key reaches the world
 	if paused:
@@ -405,7 +483,8 @@ func set_paused(on: bool) -> void:
 		_rest()
 		sound.hush()
 		sheet.for_fingers(touch.visible)
-		sheet.show_qa(may_qa(), rules.qa)
+		sheet.show_qa(may_qa() and not titled, rules.qa)
+		sheet.over_title(titled)
 		sheet.show_now()
 		sheet.asks = ""
 	hud.show_tick(rules, paused, touch.visible)

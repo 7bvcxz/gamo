@@ -19,9 +19,9 @@ func run() -> void:
 	var h := Hands.new(self, main, out)
 	var r: RefCounted = main.rules
 	await h.ticks(30)
-	ok(main.titled and r.tick == 0 and main.title.words() == "Play", "the game opens on its title, and no tick has passed in half a second")
+	ok(main.titled and r.tick == 0 and main.title.menu()[0] == "new_game" and main.slot == 0, "the game opens on its title, with New Game first, and no tick has passed in half a second")
 	await h.shot("00_title")
-	ok(await h.play() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "a click on Play leads into the game, with the pointer caught")
+	ok(await h.play() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED and main.slot == 1, "clicks on New Game and on the first save lead into the game, with the pointer caught")
 	ok(r.tick < 40 and r.corn == 0 and r.cents == 0 and r.struck_at < 0, "a new game, and that click struck nothing (tick %d)" % r.tick)
 	h.note("begin")
 	await h.ticks(20)

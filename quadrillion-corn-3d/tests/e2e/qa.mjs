@@ -5,7 +5,7 @@ const [folder, out] = process.argv.slice(2);
 const release = process.env.RELEASE === '1';
 const { ok, end } = judge();
 const g = await open(folder, { size: { width: 1280, height: 720 } });
-const qa = () => g.page.evaluate(() => localStorage.getItem('user://quadrillion-corn-3d_qa.json'));
+const qa = () => g.page.evaluate(() => localStorage.getItem('user://quadrillion-corn-3d_qa1.json'));
 let s = await flush(g.page);
 ok(s.held === 'hand' && (await qa()) === null, 'without asking, the hand alone and no QA save');
 await g.page.keyboard.press('Digit5'); await g.page.waitForTimeout(500);
