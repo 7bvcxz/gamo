@@ -139,6 +139,17 @@ try {
     if (held === 'rocket') { const [h, f] = [await heard(), await felt()]; ok(f.includes(80), `a blast is felt (${f})`); ok(h !== null && h[1] > 0.05 && h[1] < 0.95, `and heard, without clipping (rms and peak ${h})`); } await lift(1); await lift(2); await wait(800); s = await flush();
     ok(s.harvested > had + 40, `${s.harvested - had} plants in six seconds`); rows.at(-1).cut = s.harvested - had;
   }
+  { // FIXTURE: every upgrade bought, so that the whole tree is on the glass: the most draw calls of any screen, and nothing else moves there
+    const full = JSON.parse(await run(`localStorage.getItem('${KEY}')`)); delete full.sum;
+    full.rules.owned = Object.fromEntries(JSON.parse(fs.readFileSync(new URL('../../data/rules.json', import.meta.url))).upgrades.map((u) => [u.id, u.cents.length]));
+    const more = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(full))})` });
+    await boot(full.rules.tick); await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: more.identifier }); page = await look(); measure();
+    await put(9, W * 0.6, H * 0.3); await lift(9); await wait(300);
+    await put(1, W - 60, 118); await wait(60); await lift(1); await wait(2500); const was = JSON.stringify((await flush()).walked);
+    await frames('the upgrade screen, every upgrade bought', async (i) => { await put(1, 190 + 60 * Math.sin(i / 9), H - 200); await wait(12); }); await lift(1); shot('05_upgrades');
+    s = await flush(); ok(Object.keys(s.owned).length === Object.keys(full.rules.owned).length && JSON.stringify(s.walked) === was, `FIXTURE the whole tree is open (${Object.keys(s.owned).length} upgrades; a thumb on the stick walks nowhere: ${was})`);
+    await put(1, W - 58, 58); await wait(60); await lift(1); await wait(800);
+  }
   // the phone's own Home button in the middle of play, eight seconds elsewhere, and back. Nothing here asks the game to save: it has to by itself
   const kept = () => run(`(() => { const r = JSON.parse(localStorage.getItem('${KEY}')).rules; return { tick: r.tick, harvested: r.harvested, corn: r.corn, state: document.visibilityState }; })()`);
   s = await flush(); await wait(1500);
