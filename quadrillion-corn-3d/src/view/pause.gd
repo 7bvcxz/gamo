@@ -11,7 +11,8 @@ const AGAIN_AFTER := 3.0                    # seconds that the seedling is held 
 const ROWS := [["move_forward", "jump"], ["move_left", "harvest"], ["move_back", "upgrade"], ["move_right", "look_up"], ["", "look_left"], ["", "look_down"], ["", "look_right"]]
 var settings: RefCounted = null
 var asks := ""                              # the action whose key the next key press will be
-var slider: HSlider = null
+var slider: HSlider = null                  # how fast the head turns
+var loud: HSlider = null                    # and how loud it all is
 var _keys: Dictionary = {}                  # action -> its button
 var _grid: Control = null
 var _again: Button = null                   # a new farm
@@ -19,6 +20,7 @@ var _held := 0.0                            # how long it has been held down
 var _swap: Button = null
 var _speed: TextureRect = null
 var _sound: Button = null
+var _buzz: Button = null                    # a phone shakes at a blow, or it does not
 var _qa: Button = null                      # only in builds under test: into the QA run and back
 
 func build(of: RefCounted) -> void:
@@ -35,27 +37,14 @@ func build(of: RefCounted) -> void:
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(middle)
 	var all := VBoxContainer.new()
-	all.add_theme_constant_override("separation", 26)
+	all.add_theme_constant_override("separation", 20)
 	middle.add_child(all)
-	var play := _button("play", 132)
+	var play := _button("play", 112)
 	play.pressed.connect(func() -> void: go_on.emit())
 	all.add_child(play)
-	var line := HBoxContainer.new()
-	line.alignment = BoxContainer.ALIGNMENT_CENTER
-	line.add_theme_constant_override("separation", 18)
-	all.add_child(line)
+	var line := _line(all)
 	_speed = _icon("look", 56, line)
-	slider = HSlider.new()
-	slider.custom_minimum_size = Vector2(270, 56)      # with every button beside it the row stays on an upright glass, 720 wide
-	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	slider.min_value = -1.0                 # as many times faster to the right as slower to the left
-	slider.max_value = 1.0
-	slider.step = 0.05
-	slider.value_changed.connect(_slide)
-	line.add_child(slider)
-	_sound = _button("sound", 64)
-	_sound.pressed.connect(_change_sound)
-	line.add_child(_sound)
+	slider = _slider(line, -1.0, _slide)    # as many times faster to the right as slower to the left
 	_qa = Button.new()
 	_qa.text = "QA"
 	_qa.focus_mode = Control.FOCUS_NONE
@@ -67,8 +56,16 @@ func build(of: RefCounted) -> void:
 	_again = _button("again", 64)
 	_again.draw.connect(_draw_held)
 	line.add_child(_again)
+	line = _line(all)
+	_sound = _button("sound", 64)
+	_sound.pressed.connect(_change_sound)
+	line.add_child(_sound)
+	loud = _slider(line, 0.0, _louder)
+	_buzz = _button("buzz", 64)
+	_buzz.pressed.connect(_change_buzz)
+	line.add_child(_buzz)
 	_grid = VBoxContainer.new()
-	_grid.add_theme_constant_override("separation", 6)
+	_grid.add_theme_constant_override("separation", 4)
 	all.add_child(_grid)
 	for row: Array in ROWS:
 		var h := HBoxContainer.new()
@@ -78,6 +75,24 @@ func build(of: RefCounted) -> void:
 		for action: String in row:
 			_key_row(action, h)
 	show_now()
+
+func _line(parent: Node) -> HBoxContainer:
+	var line := HBoxContainer.new()
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_theme_constant_override("separation", 18)
+	parent.add_child(line)
+	return line
+
+func _slider(parent: Node, least: float, slides: Callable) -> HSlider:
+	var s := HSlider.new()
+	s.custom_minimum_size = Vector2(270, 56)          # with every button beside it the row stays on an upright glass, 720 wide
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	s.min_value = least
+	s.max_value = 1.0
+	s.step = 0.05
+	s.value_changed.connect(slides)
+	parent.add_child(s)
+	return s
 
 func _icon(id: String, side: float, parent: Node) -> TextureRect:
 	var t := TextureRect.new()
@@ -104,12 +119,12 @@ const PICTURE := {"move_forward": ["walk", 0.0], "move_left": ["walk", -90.0], "
 
 func _key_row(action: String, parent: Node) -> void:
 	var h := HBoxContainer.new()
-	h.custom_minimum_size = Vector2(230, 48)
+	h.custom_minimum_size = Vector2(230, 46)
 	h.add_theme_constant_override("separation", 14)
 	parent.add_child(h)
 	if action == "":
 		if _swap == null:                   # the empty places at the end of the walking keys: walking and looking change hands
-			_swap = _button("swap", 48)
+			_swap = _button("swap", 46)
 			_swap.pressed.connect(_swap_hands)
 			h.alignment = BoxContainer.ALIGNMENT_CENTER
 			h.add_child(_swap)
@@ -154,8 +169,22 @@ func _slide(v: float) -> void:
 	settings.look = clampf(pow(settings.LOOK_MOST, v), settings.LOOK_LEAST, settings.LOOK_MOST)
 	changed.emit()
 
+## All the way to the left is no sound, and any other place is sound again.
+func _louder(v: float) -> void:
+	settings.sound = v > 0.0
+	settings.loud = v
+	show_now()
+	changed.emit()
+
 func _change_sound() -> void:
 	settings.sound = not settings.sound
+	if settings.sound and settings.loud == 0.0:
+		settings.loud = 0.5
+	show_now()
+	changed.emit()
+
+func _change_buzz() -> void:
+	settings.buzz = not settings.buzz
 	show_now()
 	changed.emit()
 
@@ -179,6 +208,8 @@ func take(event: InputEvent) -> bool:
 func show_now() -> void:
 	slider.set_value_no_signal(log(settings.look) / log(settings.LOOK_MOST))
 	_sound.icon = load("res://assets/icons/%s.svg" % ("sound" if settings.sound else "mute"))
+	loud.set_value_no_signal(settings.loud if settings.sound else 0.0)
+	_buzz.modulate = Color.WHITE if settings.buzz else Color(1, 1, 1, 0.35)
 	_swap.modulate = Color("ffd23f") if settings.swapped else Color.WHITE
 	for a in _keys:
 		(_keys[a] as Button).text = "…" if asks == a else settings.name_of(settings.keys[a])
@@ -190,4 +221,5 @@ func show_qa(may: bool, on: bool) -> void:
 ## The keys are for who has a keyboard.
 func for_fingers(yes: bool) -> void:
 	_grid.visible = not yes
+	_buzz.visible = yes
 	_speed.texture = load("res://assets/icons/%s.svg" % ("eye" if yes else "look"))

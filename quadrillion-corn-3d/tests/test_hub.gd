@@ -88,11 +88,11 @@ func sounds() -> void:
 		worst = maxf(worst, s.peak())
 		await physics_frame
 	ok(worst > 0.5 and worst <= s.MOST + 0.0001, "everything at once reaches %.3f of full scale and never more than %.2f" % [worst, s.MOST])
-	s.on = false
+	s.gain = 0.0
 	var was: Dictionary = s.played.duplicate()
 	s.play("sale", 0.5)
 	ok(s.played == was, "turned off, nothing is played")
-	s.on = true
+	s.gain = 1.0
 	await ticks(90)
 	s.played.clear()
 	var r: RefCounted = main.rules

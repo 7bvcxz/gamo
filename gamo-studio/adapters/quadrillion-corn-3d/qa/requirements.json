@@ -226,6 +226,24 @@
    "source": "#243; tests/test_again.gd"
   },
   {
+   "id": "REQ-ART",
+   "risk": "medium",
+   "text": "The picture belongs to the rules: every building is drawn where it stands and its baked shade with it, the corn's own light is the world's, and no mesh is dearer than its budget",
+   "source": "#244; tests/test_art.gd"
+  },
+  {
+   "id": "REQ-HEARD",
+   "risk": "medium",
+   "text": "The player's loudness is what is heard, all voices together never overflow, and paused, hidden or muted is silence",
+   "source": "#244; tests/test_art.gd; tests/e2e/sound.mjs"
+  },
+  {
+   "id": "REQ-FELT",
+   "risk": "low",
+   "text": "A phone shakes only for fingers, only when it may, and never without a pause between",
+   "source": "#244; tests/test_art.gd"
+  },
+  {
    "id": "REQ-EXPORT",
    "risk": "high",
    "text": "A build stands alone: nothing of Studio, no test, no tool, no document in it",

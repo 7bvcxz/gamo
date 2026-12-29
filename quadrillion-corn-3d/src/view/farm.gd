@@ -1,0 +1,403 @@
+extends RefCounted
+## What stands in the yard and never moves, as shapes: the house, the popcorn maker, the stall, the fence, the flags; and where the paths are. Every number
+## of where a building is comes from data/rules.json. tools/build_ground.gd draws the yard's ground from the same functions.
+
+const Shapes := preload("res://src/view/shapes.gd")
+const SUN := Vector3(-52.0, -34.0, 0.0)              # degrees: how the sun is turned. It stands behind the house: the corn one looks at is lit from the front
+const WOOD := Color("b9814c")
+const BEAM := Color("7a5031")
+const CREAM := Color("f4e6c6")
+const RED := Color("c94a35")
+const TEAL := Color("2f8f83")
+const GOLD := Color(1.0, 0.79, 0.28, 0.55)
+const IRON := Color(0.55, 0.58, 0.61, 0.45)
+const PANE := Color(0.62, 0.80, 0.88, 0.15)
+
+static func to_sun() -> Vector3:
+	return Basis.from_euler(Vector3(deg_to_rad(SUN.x), deg_to_rad(SUN.y), 0.0)).z
+
+static func _of(rules_data: Dictionary, id: String) -> Vector3:
+	return Vector3(float(rules_data[id]["x"]), 0.0, float(rules_data[id]["z"]))
+
+static func some(n: int) -> float:                        # 0 to 1, always the same for the same number
+	return (hash(n * 7919 + 31) & 1023) / 1023.0
+
+static func _aged(c: Color, n: int, much := 0.16) -> Color:
+	var out := c.darkened(much * some(n)) if n % 2 == 0 else c.lightened(much * 0.45 * some(n))
+	out.a = c.a
+	return out
+
+static func _dim(c: Color, by: float) -> Color:
+	return Color(c.r * by, c.g * by, c.b * by, c.a)
+
+# ---- the paths ---------------------------------------------------------------------------------------------------------------
+
+## Metres from here to the nearest path's edge; less than nothing is on it.
+static func path(data: Dictionary, at: Vector2) -> float:
+	var hub: Dictionary = data["world"]["hub"]
+	var m := _of(data, "machine")
+	var s := _of(data, "stall")
+	var out := 1e9
+	for line: Array in [[Vector2(0, 3.0), Vector2(0, -1.6), 1.25], [Vector2(0, -1.6), Vector2(0, float(hub["z0"]) - 1.0), 0.95],
+			[Vector2(0, -1.8), Vector2(m.x + 1.6, m.z + 0.2), 0.85], [Vector2(0, -1.8), Vector2(s.x - 1.8, s.z + 0.2), 0.85],
+			[Vector2(m.x, m.z), Vector2(m.x, m.z), 2.1], [Vector2(s.x, s.z), Vector2(s.x, s.z), 2.4]]:
+		out = minf(out, at.distance_to(Geometry2D.get_closest_point_to_segment(at, line[0], line[1])) - float(line[2]))
+	return out
+
+## Whether something is built here: no grass grows through it.
+static func built(data: Dictionary, at: Vector2, more := 0.0) -> bool:
+	for id: String in ["machine", "stall"]:
+		var p := _of(data, id)
+		if absf(at.x - p.x) < float(data[id]["half_x"]) + 0.3 + more and absf(at.y - p.z) < float(data[id]["half_z"]) + 0.3 + more:
+			return true
+	var h: Dictionary = data["house"]
+	return at.x > float(h["x0"]) - 0.5 - more and at.x < float(h["x1"]) + 0.5 + more and at.y > float(h["z0"]) - 0.6 - more and at.y < float(h["z1"]) + 0.5 + more
+
+# ---- the house ---------------------------------------------------------------------------------------------------------------
+
+static func house(data: Dictionary) -> RefCounted:
+	var s := Shapes.new()
+	var n := 0
+	for w: Dictionary in data["walls"]:
+		var a := Vector2(w["x0"], w["z0"])
+		var b := Vector2(w["x1"], w["z1"])
+		var along_x := b.x - a.x > b.y - a.y
+		var long := b.x - a.x if along_x else b.y - a.y
+		var mid := (a + b) * 0.5
+		var hidden: int = Shapes.BOTTOM | Shapes.ENDS[0 if along_x else 2]      # a plank ends at the next one
+		var put := func(from: float, to: float, y: float, high: float, thick: float, c: Color) -> void:
+			var at := (from + to) * 0.5
+			s.box(Vector3(a.x + at if along_x else mid.x, y, mid.y if along_x else a.y + at), Vector3(to - from if along_x else thick, high, thick if along_x else to - from), c, Basis.IDENTITY, hidden)
+		put.call(0.0, long, 1.9, 3.2, 0.16, BEAM)               # behind the joints of the planks
+		var x := 0.0
+		while x < long - 0.01:                                  # stones to stand on
+			var to := minf(long, x + 0.42 + 0.5 * some(n))
+			put.call(x, to if long - to > 0.25 else long, 0.16, 0.30 + 0.05 * some(n + 1), 0.42, _aged(Color("a59c8d"), n, 0.28))
+			x = to if long - to > 0.25 else long
+			n += 1
+		for row in 8:                                         # planks, each of its own wood, none as long as the wall
+			var y := 0.53 + row * 0.40
+			x = 0.0
+			while x < long - 0.01:
+				var to := minf(long, x + 1.5 + 1.7 * some(n * 3))
+				if long - to < 0.7:
+					to = long
+				put.call(x, to - (0.015 if to < long else 0.0), y, 0.385, 0.27 + 0.03 * some(n * 5), _aged(WOOD, n))
+				x = to
+				n += 1
+	var inside := func(p: Vector3, out: Vector3, c: Color) -> Color:      # the sun does not come in, and it is darker towards the floor and the back
+		var in_room := absf(p.x) < 5.86 and p.z > 2.55 and p.z < 10.86
+		var faces := out.x * p.x < -0.1 or out.z * (p.z - 6.7) < -0.1
+		if in_room and faces:
+			return _dim(c, 0.50 + 0.07 * p.y)
+		return _dim(c, 0.80 + 0.20 * smoothstep(0.0, 1.4, p.y) - 0.22 * smoothstep(2.7, 3.5, p.y))      # near the ground, and under the eaves
+	s.shade(0, inside)
+	var from: int = s.corners()
+	s.box(Vector3(0, 0.008, 6.7), Vector3(11.4, 0.016, 8.4), _dim(BEAM, 0.35), Basis.IDENTITY, 63 - 8)      # no grass between the boards of the floor
+	for i in 12:                                              # the floor
+		var x := -5.7 + i * 0.95
+		s.box(Vector3(x + 0.475, 0.03, 6.7), Vector3(0.93, 0.06, 8.4), _dim(_aged(Color("c4935c"), 400 + i, 0.14), 0.72), Basis.IDENTITY, 63 - 8)
+	for i in 5:                                               # and a step before it
+		s.block(Vector3(-1.76 + i * 0.88, 0.04, 2.18), Vector3(0.85, 0.09, 0.62), _aged(Color("c4935c"), 440 + i, 0.14), 0.02)
+	for x: float in [-6.0, -2.2, 2.2, 6.0]:                   # posts before the open front, and what they carry
+		s.block(Vector3(x, 1.80, 2.5), Vector3(0.34, 3.6, 0.42), BEAM.lightened(0.05), 0.04)
+	s.block(Vector3(0.0, 3.35, 2.42), Vector3(12.5, 0.42, 0.40), BEAM.lightened(0.05), 0.04)
+	for side: float in [-1.0, 1.0]:                           # braces: the opening is a gate and not a hole
+		s.block(Vector3(side * 1.72, 2.78, 2.42), Vector3(0.16, 1.25, 0.20), BEAM.lightened(0.10), 0.03, Basis(Vector3.BACK, side * 0.80))
+	for x: float in [-3.7, 3.7]:                              # rafters within
+		s.box(Vector3(x, 3.42, 6.7), Vector3(0.18, 0.22, 8.2), _dim(BEAM, 0.72))
+	for z: float in [4.6, 7.0, 9.4]:
+		s.box(Vector3(0, 3.62, z), Vector3(11.6, 0.20, 0.18), _dim(BEAM, 0.72))
+	_windows(s)
+	_roof(s)
+	_gable(s)
+	from = s.corners()
+	s.bar(Vector3(0, 3.55, 6.2), Vector3(0, 3.10, 6.2), 0.012, 0.012, 6, IRON)      # the lamp over what is for sale
+	s.bar(Vector3(0, 3.12, 6.2), Vector3(0, 2.94, 6.2), 0.05, 0.26, 12, Color(TEAL, 0.6))
+	s.lump(Vector3(0, 2.93, 6.2), Vector3(0.10, 0.10, 0.10), 10, 6, Color("fff3c0"))
+	return s
+
+static func _windows(s: RefCounted) -> void:
+	for x: float in [-4.1, 4.1]:
+		var at := Vector3(x, 1.95, 2.385)
+		s.box(at, Vector3(1.24, 1.14, 0.06), Color(CREAM, 0.9))
+		for i in 2:
+			for j in 2:                                      # four panes, the upper ones with the sky in them
+				var p := at + Vector3(-0.275 + 0.55 * i, -0.25 + 0.5 * j, -0.02)
+				s.box(p, Vector3(0.47, 0.42, 0.06), PANE.lightened(0.18 * j))
+				s.quad(p + Vector3(-0.17, -0.16, -0.032), p + Vector3(-0.08, -0.16, -0.032), p + Vector3(0.14, 0.16, -0.032), p + Vector3(0.05, 0.16, -0.032), PANE.lightened(0.55), Vector3(0, 0, -1))
+		s.box(at + Vector3(0, 0.62, -0.05), Vector3(1.44, 0.11, 0.18), Color(CREAM, 0.9))
+		for side: float in [-1.0, 1.0]:                       # shutters
+			s.block(at + Vector3(side * 0.88, 0, -0.03), Vector3(0.44, 1.16, 0.07), TEAL, 0.02)
+			for i in 6:
+				s.box(at + Vector3(side * 0.88, -0.42 + 0.168 * i, -0.075), Vector3(0.32, 0.075, 0.03), TEAL.lightened(0.14))
+		s.block(at + Vector3(0, -0.74, -0.13), Vector3(1.30, 0.24, 0.28), BEAM.lightened(0.12), 0.03)      # and flowers under them
+		for i in 11:
+			var a := at + Vector3(-0.56 + 0.112 * i, -0.60 + 0.07 * some(i + 90), -0.14 + 0.05 * (some(i * 3) - 0.5))
+			s.lump(a, Vector3(0.075, 0.075, 0.075), 5, 3, Color("5d9440").lightened(0.18 * some(i)))
+			if i % 2 == 0:
+				s.lump(a + Vector3(0, 0.08, -0.03), Vector3(0.048, 0.040, 0.048), 5, 3, [Color("ffd23f"), Color("ff7a5c"), Color("fff3d8")][i / 2 % 3])
+
+## Two slopes of shingles, each row a little over the one below it, no two of quite the same red.
+static func _roof(s: RefCounted) -> void:
+	const RIDGE := 6.4
+	const EAVE := 3.30
+	const ROWS := 9
+	for side: float in [-1.0, 1.0]:
+		var up := Vector3(-side * 7.05, RIDGE - EAVE, 0.0)
+		var out := Vector3(side * (RIDGE - EAVE), 7.05, 0.0).normalized()
+		for row in ROWS:
+			var low := Vector3(side * 7.05, EAVE, 0) + up * (row / float(ROWS))
+			var top := Vector3(side * 7.05, EAVE, 0) + up * ((row + 1.12) / float(ROWS)) - out * 0.02
+			low += out * 0.07
+			var z := 1.35 - 0.30 * (row % 2)
+			while z < 11.85:
+				var a := maxf(z, 1.35)
+				var b := minf(z + 0.60, 11.85)
+				var c := _aged(Color("b8523d"), int(z * 100.0) + row * 977 + int(side), 0.30)
+				s.quad(low + Vector3(0, 0, a), low + Vector3(0, 0, b - 0.012), top + Vector3(0, 0, b - 0.012), top + Vector3(0, 0, a), c, out)
+				s.quad(low + Vector3(0, 0, a), low + Vector3(0, 0, b - 0.012), low - out * 0.08 + Vector3(0, 0, b - 0.012), low - out * 0.08 + Vector3(0, 0, a), _dim(c, 0.55), -up.normalized())
+				z += 0.60
+		s.quad(Vector3(side * 7.0, EAVE, 1.4), Vector3(0.0, RIDGE - 0.02, 1.4), Vector3(0.0, RIDGE - 0.02, 11.8), Vector3(side * 7.0, EAVE, 11.8), _dim(BEAM, 0.62), -out)
+		for z: float in [1.36, 11.84]:                         # the boards at its ends
+			s.box(Vector3(side * 3.52, (RIDGE + EAVE) * 0.5 - 0.05, z), Vector3(7.72, 0.24, 0.10), CREAM.darkened(0.06), Basis(Vector3.BACK, -side * atan2(RIDGE - EAVE, 7.05)))
+	s.bar(Vector3(0, RIDGE + 0.06, 1.32), Vector3(0, RIDGE + 0.06, 11.88), 0.12, 0.12, 6, Color("9a4030"))
+	for row in 9:                                             # the chimney
+		for i in 2:
+			var c := _aged(Color("a8624c"), 700 + row * 2 + i, 0.22)
+			s.box(Vector3(3.3, 4.55 + row * 0.24, 8.7 + (-0.20 if i == 0 else 0.20) * (1.0 if row % 2 == 0 else 0.6)), Vector3(0.62, 0.225, 0.40), c)
+	s.block(Vector3(3.3, 6.68, 8.7), Vector3(0.80, 0.14, 0.94), Color("8d8478"), 0.03)
+
+## The triangle over the front: upright boards, and a corncob for whoever wonders what is done here.
+static func _gable(s: RefCounted) -> void:
+	for i in 25:
+		var x := -6.0 + i * 0.5
+		var high := (6.30 - 3.30) * (1.0 - absf(x) / 6.7)
+		if high > 0.1:
+			var c := _aged(WOOD.lightened(0.08), 800 + i, 0.14)
+			var left := (6.30 - 3.30) * (1.0 - absf(x - 0.24) / 6.7)
+			var right := (6.30 - 3.30) * (1.0 - absf(x + 0.24) / 6.7)
+			for z: float in [2.30, 10.90]:
+				var out := Vector3(0, 0, -1 if z < 5.0 else 1)
+				s.quad(Vector3(x - 0.24, 3.4, z), Vector3(x + 0.24, 3.4, z), Vector3(x + 0.24, 3.4 + right, z), Vector3(x - 0.24, 3.4 + left, z), c, out)
+	for z: float in [2.42, 10.78]:                             # behind the boards, and seen from within
+		for side: float in [-1.0, 1.0]:
+			s.tri(Vector3(-6.2, 3.4, z), Vector3(6.2, 3.4, z), Vector3(0.0, 6.35, z), _dim(BEAM, 0.60), Vector3(0, 0, side))
+	var at := Vector3(0, 4.62, 2.22)
+	s.bar(at + Vector3(0, 0, 0.06), at - Vector3(0, 0, 0.03), 0.92, 0.92, 28, BEAM.lightened(0.05))
+	s.bar(at - Vector3(0, 0, 0.03), at - Vector3(0, 0, 0.05), 0.80, 0.80, 28, CREAM)
+	cob(s, at - Vector3(0, 0.02, 0.12), 0.21, 0.55, Basis(Vector3.BACK, -0.28))
+
+## A corncob as a sign: rows of kernels, and its leaves.
+static func cob(s: RefCounted, at: Vector3, thick: float, high: float, turn := Basis.IDENTITY) -> void:
+	s.lump(at, Vector3(thick * 0.92, high * 0.98, thick * 0.92), 10, 8, Color("eda91f"), turn)
+	for row in 9:
+		var y := -0.80 + row * 0.20
+		var r := thick * sqrt(1.0 - y * y * 0.80)
+		for i in 9:
+			var a := TAU * (i + 0.5 * (row % 2)) / 9.0
+			s.lump(at + turn * Vector3(cos(a) * r, y * high, sin(a) * r), Vector3(thick * 0.30, high * 0.105, thick * 0.30), 6, 4, Color("ffcf3f").lightened(0.12 * some(row * 9 + i)))
+	for side: float in [-1.0, 1.0]:
+		var out := turn * Vector3(side, 0, -0.25).normalized()
+		s.leaf(at + turn * Vector3(side * thick * 0.35, -high * 0.95, -thick * 0.5), out, thick * 2.1, thick * 0.62, high * 1.5, high * 0.45, 5, Color("4f8a34"), Color("9ccb57"))
+
+# ---- the popcorn maker -------------------------------------------------------------------------------------------------------
+
+## A cart with a glass box on it, a kettle in the box and a striped roof over it. Around its own middle.
+static func machine() -> RefCounted:
+	var s := Shapes.new()
+	var red := Color(RED, 0.55)
+	s.block(Vector3(0, 0.56, 0), Vector3(1.84, 0.62, 1.84), red, 0.05)
+	s.block(Vector3(0, 0.92, 0), Vector3(2.04, 0.12, 2.04), Color(CREAM, 0.7), 0.03)
+	s.block(Vector3(0, 0.27, 0), Vector3(1.92, 0.09, 1.92), GOLD, 0.03)
+	for side: float in [-1.0, 1.0]:                           # wheels, and a panel with a popcorn on each side one walks past
+		for x: float in [-0.56, 0.56]:
+			var hub := Vector3(x, 0.36, side * 0.99)
+			var out := Vector3(0, 0, side)
+			_ring(s, hub, out, 0.36, 0.29, 0.07, Color(0.27, 0.24, 0.22, 0.8), 15)
+			s.bar(hub, hub + out * 0.07, 0.085, 0.07, 10, GOLD)
+			for i in 6:
+				var a := Basis(Vector3.BACK, TAU * i / 6.0) * Vector3.UP
+				s.pipe(hub + out * 0.03 + a * 0.06, hub + out * 0.03 + a * 0.31, 0.020, 0.020, 4, CREAM)
+		_medal(s, Vector3(0, 0.62, side * 0.925), Vector3(0, 0, side), 0.24)
+	_medal(s, Vector3(-0.925, 0.62, 0), Vector3(-1, 0, 0), 0.24)
+	for x: float in [-0.90, 0.90]:                            # posts of brass, and the bars of the glass
+		for z: float in [-0.90, 0.90]:
+			s.pipe(Vector3(x, 0.96, z), Vector3(x, 2.46, z), 0.050, 0.050, 8, GOLD)
+			s.lump(Vector3(x, 0.99, z), Vector3(0.085, 0.05, 0.085), 7, 4, GOLD)
+			s.lump(Vector3(x, 2.42, z), Vector3(0.085, 0.05, 0.085), 7, 4, GOLD)
+	for side: float in [-1.0, 1.0]:
+		s.bar(Vector3(-0.90, 1.0, side * 0.90), Vector3(0.90, 1.0, side * 0.90), 0.026, 0.026, 6, GOLD)
+		s.bar(Vector3(side * 0.90, 1.0, -0.90), Vector3(side * 0.90, 1.0, 0.90), 0.026, 0.026, 6, GOLD)
+	# the roof: a striped cloth in twelve pieces, its hem in scallops
+	var top := Vector3(0, 3.16, 0)
+	for i in 16:
+		var a := TAU * i / 16.0
+		var b := TAU * (i + 1) / 16.0
+		var c := RED if i % 2 == 0 else CREAM
+		var at := func(t: float, r: float, y: float) -> Vector3:      # round above, square at the hem
+			var v := Vector2(cos(t), sin(t))
+			var sq := v / maxf(absf(v.x), absf(v.y))
+			var w := v.lerp(sq, 0.72) * r
+			return Vector3(w.x, y, w.y)
+		var ring := [[1.14, 2.56], [0.86, 2.80], [0.44, 3.02]]
+		for k in 2:
+			var p: Vector3 = at.call(a, ring[k][0], ring[k][1])
+			var q: Vector3 = at.call(b, ring[k][0], ring[k][1])
+			var q1: Vector3 = at.call(b, ring[k + 1][0], ring[k + 1][1])
+			var p1: Vector3 = at.call(a, ring[k + 1][0], ring[k + 1][1])
+			s.quad(p, q, q1, p1, c, ((p + q) * Vector3(1, 0, 1)).normalized() * 0.55 + Vector3.UP * 0.8)
+		s.tri(at.call(a, ring[2][0], ring[2][1]), at.call(b, ring[2][0], ring[2][1]), top, c, Vector3.UP)
+		var h0: Vector3 = at.call(a, 1.14, 2.56)
+		var h1: Vector3 = at.call(b, 1.14, 2.56)
+		var face := ((h0 + h1) * Vector3(1, 0, 1)).normalized()
+		s.quad(h0, h1, h1 - Vector3(0, 0.13, 0), h0 - Vector3(0, 0.13, 0), c, face)
+		s.tri(h0 - Vector3(0, 0.13, 0), h1 - Vector3(0, 0.13, 0), (h0 + h1) * 0.5 - Vector3(0, 0.24, 0), c, face)
+	s.box(Vector3(0, 2.49, 0), Vector3(1.94, 0.05, 1.94), Color("f7e9c8"))
+	for i in 5:                                               # and a popcorn on the top
+		var a := i * 2.4
+		s.lump(top + Vector3(cos(a) * 0.10, 0.06 + 0.05 * (i % 3), sin(a) * 0.10), Vector3.ONE * 0.115, 8, 5, [Color("fffaf0"), Color("fff0d2"), Color("ffe39a")][i % 3])
+	# the kettle hangs from the roof and tips over the tray
+	for side: float in [-1.0, 1.0]:
+		s.bar(Vector3(side * 0.46, 2.46, 0), Vector3(side * 0.46, 1.92, 0), 0.022, 0.022, 6, IRON)
+	s.bar(Vector3(-0.50, 1.92, 0), Vector3(0.50, 1.92, 0), 0.020, 0.020, 6, IRON)
+	s.bar(Vector3(0, 1.74, 0), Vector3(0, 2.06, 0), 0.27, 0.37, 16, IRON)
+	_ring(s, Vector3(0, 2.05, 0), Vector3.UP, 0.40, 0.34, 0.05, Color(0.80, 0.82, 0.84, 0.35), 16)
+	# the trough towards the middle of the yard: what waits is seen in it from the corn and from the house
+	for z: float in [-0.74, 0.74]:
+		s.block(Vector3(1.24, 0.82, z), Vector3(0.54, 0.48, 0.07), IRON, 0.02)
+	s.block(Vector3(1.50, 0.82, 0), Vector3(0.07, 0.48, 1.55), IRON.lightened(0.10), 0.02)
+	s.box(Vector3(1.24, 0.62, 0), Vector3(0.52, 0.06, 1.44), IRON.darkened(0.3))
+	for z: float in [-0.62, 0.62]:
+		s.bar(Vector3(1.42, 0.60, z), Vector3(1.05, 0.30, z), 0.03, 0.03, 6, BEAM)
+	s.shade(0, func(p: Vector3, out: Vector3, c: Color) -> Color:
+		var by := 0.62 + 0.38 * smoothstep(0.0, 0.75, p.y)
+		if out.y < -0.3:
+			by *= 0.6
+		return _dim(c, by))
+	return s
+
+## The panes, and the streaks of light on them.
+static func glass() -> RefCounted:
+	var s := Shapes.new()
+	for i in 4:
+		var turn := Basis(Vector3.UP, PI * 0.5 * i)
+		var at := func(x: float, y: float) -> Vector3: return turn * Vector3(x, y, 0.905)
+		s.quad(at.call(-0.86, 1.02), at.call(0.86, 1.02), at.call(0.86, 2.44), at.call(-0.86, 2.44), Color(0.78, 0.92, 1.0, 0.10), turn * Vector3.BACK)
+		for k in 2:
+			var x := -0.55 + 0.34 * k
+			var w := 0.20 - 0.11 * k
+			s.quad(at.call(x, 1.10), at.call(x + w, 1.10), at.call(x + w + 0.62, 2.36), at.call(x + 0.62, 2.36), Color(1, 1, 1, 0.20), turn * Vector3.BACK)
+	return s
+
+static func _ring(s: RefCounted, at: Vector3, way: Vector3, r_out: float, r_in: float, deep: float, c: Color, sides: int) -> void:
+	var x := way.cross(Vector3.RIGHT if absf(way.x) < 0.9 else Vector3.UP).normalized()
+	var y := x.cross(way)
+	s.pipe(at, at + way * deep, r_out, r_out, sides, c)
+	s.pipe(at, at + way * deep, r_in, r_in, sides, c, true)
+	for i in sides:
+		var a := x * cos(TAU * i / sides) + y * sin(TAU * i / sides)
+		var b := x * cos(TAU * (i + 1) / sides) + y * sin(TAU * (i + 1) / sides)
+		s.quad(at + way * deep + a * r_in, at + way * deep + b * r_in, at + way * deep + b * r_out, at + way * deep + a * r_out, c, way)
+
+static func _medal(s: RefCounted, at: Vector3, way: Vector3, r: float) -> void:
+	s.bar(at, at + way * 0.02, r, r, 16, GOLD)
+	s.bar(at + way * 0.02, at + way * 0.032, r * 0.84, r * 0.84, 16, CREAM)
+	var x := way.cross(Vector3.UP).normalized()
+	for i in 5:
+		var a := i * TAU / 5.0 + 0.3
+		s.lump(at + way * 0.05 + (x * cos(a) + Vector3.UP * sin(a)) * r * 0.32, Vector3.ONE * r * 0.30, 6, 4, [Color("fffdf4"), Color("fff0d2"), Color("ffd977")][i % 3])
+
+# ---- the stall ---------------------------------------------------------------------------------------------------------------
+
+static func stall() -> RefCounted:
+	var s := Shapes.new()
+	for i in 9:                                               # the counter: upright boards all round
+		var x := -1.2 + i * 0.30
+		for side: float in [-1.0, 1.0]:
+			s.box(Vector3(x, 0.50, side * 0.72), Vector3(0.285, 0.96, 0.06), _aged(Color("cf9656"), 900 + i * 2 + int(side), 0.16))
+	for i in 5:
+		for side: float in [-1.0, 1.0]:
+			s.box(Vector3(side * 1.33, 0.50, -0.56 + i * 0.28), Vector3(0.06, 0.96, 0.265), _aged(Color("cf9656"), 940 + i * 2 + int(side), 0.16))
+	s.block(Vector3(0, 0.09, 0), Vector3(2.76, 0.16, 1.56), BEAM, 0.03)
+	s.block(Vector3(0, 1.03, 0), Vector3(2.96, 0.10, 1.84), Color("ecca92"), 0.03)
+	for x: float in [-1.34, 1.34]:
+		for z: float in [-0.74, 0.74]:
+			s.block(Vector3(x, 1.72, z), Vector3(0.11, 1.40, 0.11), BEAM.lightened(0.08), 0.02)
+	const PARTS := 11
+	var wide := 3.40 / PARTS
+	for i in PARTS:                                           # the striped roof, hanging a little between its beams, and its scallops
+		var x := -1.70 + i * wide
+		var c := TEAL if i % 2 == 0 else CREAM
+		for side: float in [-1.0, 1.0]:
+			var ridge := Vector3(0, 2.94, 0)
+			var half := Vector3(0, 2.62, side * 0.68)
+			var hem := Vector3(0, 2.42, side * 1.32)
+			var to := Vector3(wide, 0, 0)
+			var at := Vector3(x, 0, 0)
+			s.quad(at + hem, at + hem + to, at + half + to, at + half, c, Vector3(0, 0.95, side * 0.30))
+			s.quad(at + half, at + half + to, at + ridge + to, at + ridge, c.lightened(0.05), Vector3(0, 0.90, side * 0.43))
+			var low := Vector3(0, 0.16, 0)
+			s.quad(at + hem - low, at + hem + to - low, at + hem + to, at + hem, _dim(c, 0.94), Vector3(0, 0, side))
+			for k in 4:
+				var a := PI * k / 4.0
+				var b := PI * (k + 1) / 4.0
+				var mid := at + hem + to * 0.5 - low
+				s.tri(mid, mid + Vector3(-cos(a) * wide * 0.5, -sin(a) * 0.12, 0), mid + Vector3(-cos(b) * wide * 0.5, -sin(b) * 0.12, 0), _dim(c, 0.94), Vector3(0, 0, side))
+			s.quad(at + hem, at + hem + to, at + ridge + to, at + ridge, _dim(c, 0.55), Vector3(0, -0.93, -side * 0.37))      # from below
+	s.bar(Vector3(-1.72, 2.95, 0), Vector3(1.72, 2.95, 0), 0.045, 0.045, 8, BEAM)
+	# over it a coin as large as a wheel: this is where money is
+	s.bar(Vector3(0, 2.95, 0), Vector3(0, 3.30, 0), 0.05, 0.05, 8, BEAM)
+	for side: float in [-1.0, 1.0]:
+		s.bar(Vector3(0, 3.62, 0), Vector3(0, 3.62, side * 0.06), 0.40, 0.38, 24, GOLD)
+		_ring(s, Vector3(0, 3.62, side * 0.06), Vector3(0, 0, side), 0.36, 0.29, 0.03, GOLD.lightened(0.2), 24)
+		s.lump(Vector3(0, 3.62, side * 0.07), Vector3(0.10, 0.20, 0.035), 10, 6, GOLD.lightened(0.35))
+	for i in 3:                                               # on the counter: bags of popcorn, and money
+		bag(s, Vector3(0.36 + i * 0.36, 1.08, 0.12 * (i % 2) - 0.12), 0.16, 0.34)
+	for i in 3:
+		for k in 2 + i * 2:
+			var on := Vector3(-1.02 + i * 0.23, 1.08 + k * 0.032, -0.42 + 0.05 * i)
+			if k == 1 + i * 2:                        # the uppermost has a face, the others only an edge
+				s.bar(on, on + Vector3(0, 0.028, 0), 0.095, 0.095, 12, _aged(GOLD, k + i * 7, 0.10))
+			else:
+				s.pipe(on, on + Vector3(0, 0.028, 0), 0.095, 0.095, 12, _aged(GOLD, k + i * 7, 0.30))
+	s.shade(0, func(p: Vector3, _out: Vector3, c: Color) -> Color: return _dim(c, (0.66 + 0.34 * smoothstep(0.0, 0.8, p.y)) * (0.86 if p.y > 0.9 and p.y < 2.3 else 1.0)))
+	return s
+
+## A paper bag in stripes, full to the top and over it.
+static func bag(s: RefCounted, at: Vector3, wide: float, high: float) -> void:
+	for i in 12:
+		var a := TAU * i / 12.0
+		var b := TAU * (i + 1) / 12.0
+		var low := func(t: float) -> Vector3: return at + Vector3(cos(t) * wide * 0.66, 0, sin(t) * wide * 0.66)
+		var top := func(t: float) -> Vector3: return at + Vector3(cos(t) * wide, high, sin(t) * wide)
+		s.quad(low.call(a), low.call(b), top.call(b), top.call(a), RED if i % 2 == 0 else CREAM.lightened(0.3), Vector3(cos((a + b) * 0.5), -0.1, sin((a + b) * 0.5)).normalized())
+	for i in 9:
+		var a := i * 2.4
+		var r := wide * 0.72 * sqrt(i / 9.0)
+		s.lump(at + Vector3(cos(a) * r, high + 0.05 * (1.0 - r / wide) + 0.02, sin(a) * r), Vector3.ONE * wide * 0.40, 5, 3, [Color("fffdf4"), Color("fff0d2"), Color("ffe39a")][i % 3])
+
+# ---- the edge of the world, and the flags --------------------------------------------------------------------------------------
+
+static func fence(long: float) -> RefCounted:
+	var s := Shapes.new()
+	s.bar(Vector3(0, 0, 0), Vector3(0, 1.28, 0), 0.10, 0.085, 7, BEAM.lightened(0.06), BEAM.lightened(0.20))
+	for i in 3:
+		var y := 0.38 + i * 0.36
+		s.box(Vector3(long * 0.5, y + 0.02 * (i % 2), 0.03), Vector3(long, 0.13, 0.05), _aged(WOOD, 960 + i, 0.2), Basis(Vector3.BACK, 0.008 * (i - 1)))
+	return s
+
+static func flag(s: RefCounted, at: Vector3, high: float, big: float, cloth: Color) -> void:
+	s.pipe(at, at + Vector3(0, high, 0), 0.09, 0.055, 6, BEAM.lightened(0.30))
+	s.lump(at + Vector3(0, high + 0.06, 0), Vector3(0.13, 0.13, 0.13), 6, 4, GOLD)
+	var long := 2.8 * big
+	var tall := 1.8 * big
+	var was := [at + Vector3(0.05, high, 0), at + Vector3(0.05, high - tall, 0)]
+	for i in range(1, 6):                                    # it hangs in the wind: five pieces in a wave
+		var t := i / 5.0
+		var z := 0.22 * big * sin(t * 5.2) * t
+		var now := [at + Vector3(0.05 + long * t, high - tall * 0.5 * t, z), at + Vector3(0.05 + long * t, high - tall + tall * 0.5 * t, z)]
+		var c := cloth if i % 2 == 1 else cloth.lightened(0.18)
+		for side: float in [-1.0, 1.0]:
+			s.quad(was[1], now[1], now[0], was[0], c, Vector3(0.25 * cos(t * 5.2) * side, 0.1, side).normalized())
+		was = now

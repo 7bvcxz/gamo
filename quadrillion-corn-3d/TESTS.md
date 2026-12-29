@@ -15,6 +15,7 @@
 | `PLAY_ARGS="--fixed-fps 60" tests/play.sh pace` | 예측이다. 자동으로 움직이는 손이 10분을 돌며 살 수 있는 가장 싼 것을 산다. 그리지 않는다. `BUY=0`이면 사지 않는다. `MINUTES` |
 | `tests/play.sh frames` | 같은 네 장면의 프레임 시간, 드로 콜, 삼각형. 소프트웨어 GL이라 서로 비교할 때만 쓴다 |
 | `tests/play.sh profile` | 표시된 QA와 FIXTURE: 여러 밭을 지나며 베기, 로켓, 10,000그루 한가운데, 구멍투성이 세상, 다 벤 세상의 프레임·틱·드로 콜·노드·메모리와 저장에 걸리는 시간 |
+| `[SIZE=…] tests/play.sh views` | 표시된 QA: 정해진 열아홉 자리(시작, 집, 기계, 판매대, 밭, 낸 길, 가게, 나무, 도구마다)의 그림과 그 자리의 드로 콜, 삼각형, 노드. 바꾸기 전과 뒤를 나란히 볼 때 쓴다 |
 | `tests/web.sh save` | 브라우저의 저장: 새로 고침, 반쪽 저장, 더 새 판, 옛 판. 화면이 잠드는 것은 `handset`에서 본다(화면 없는 브라우저는 잠들지 않는다) |
 | `tests/play.sh fields` | 손으로 길을 내고 되돌아온다. 그다음은 표시된 QA 고정 상황: 10,000그루 밭을 한꺼번에 비우며 프레임마다 시간을 잰다 |
 | `tests/web.sh fields` | 폰 크기 화면. 브라우저의 지도가 리눅스와 같은가, 허브와 10,000그루 밭 가운데의 프레임 시간(게임 자신의 몫은 `own_…`) |
@@ -23,8 +24,9 @@
 | `tests/web.sh phone [upright]` | 폰 모양의 화면에서 손가락 여럿으로. 데스크톱 브라우저의 흉내이고 폰이 아니다 |
 | `tests/web.sh tree [upright]` | 업그레이드 나무를 엄지로 산다. 표시된 QA 고정 상황($100을 저장에 넣는다) |
 | `[RELEASE=1] tests/web.sh qa` | 주소로 QA 접근을 청한다. 디버그 빌드는 따로 된 판을 주고, 릴리스는 주지 않는다 |
-| `tests/web.sh sound` | 스피커로 실제로 나가는 신호를 잰다: 들리는가, 넘치지 않는가, 끄면 정말 0인가. 표시된 QA 고정 상황 |
-| `MAP=<web fields가 만든 map.json> RELEASE=1 tests/web.sh handset` | USB로 이은 실제 안드로이드 폰의 Chrome에서. 이 컴퓨터의 빌드를 열 뿐 아무 데도 올리지 않는다. 폰을 깨우고 눕히고 되돌리는 일은 부르는 쪽이 한다 |
+| `[RELEASE=1] tests/web.sh ready` | 놀이 중에 만들어지는 셰이더가 하나도 없는가. 하나라도 있으면 폰에서 0.1초짜리 멈춤이 된다. 도구는 표시된 고정 상황 |
+| `tests/web.sh sound` | 스피커로 실제로 나가는 신호를 잰다: 들리는가, 넘치지 않는가, 막대가 듣는가, 멈추거나 끄면 정말 0인가, 서 있는 동안 소리가 거듭 새로 시작하지 않는가. 표시된 QA 고정 상황 |
+| `MAP=<web fields가 만든 map.json> RELEASE=1 tests/web.sh handset` | USB로 이은 실제 안드로이드 폰의 Chrome에서. 이 컴퓨터의 빌드를 열 뿐 아무 데도 올리지 않는다. 진동은 울리지 않고 청한 것만 적는다. 폰의 남은 메모리가 1 GB 아래면 멈춘다. `MUTE=1`은 소리 없이. 폰을 깨우고 눕히고 되돌리는 일은 부르는 쪽이 한다 |
 | `tools/conformance.sh [live]` | Studio 어댑터가 게임과 맞는가 |
 | `tools/gate.sh [suite …]` | Studio 품질 게이트 |
 

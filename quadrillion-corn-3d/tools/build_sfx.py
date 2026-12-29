@@ -49,6 +49,27 @@ def rustle(rng, length, lo, hi, grains):     # dry leaves: many short ticks of c
         parts.append((rng.uniform(0, 1) ** 1.6 * (length - d), mul(band(noise(rng, n), lo, hi), fall(n, 0.002, d / 3), rng.uniform(0.3, 1))))
     return mix(length, *parts)
 
+def wind():
+    """Eight seconds that close: air that swells and falls, and dry leaves that answer it. At half the rate, for there is nothing high in it."""
+    global SR
+    full, SR = SR, 22050
+    r = random.Random(1100); long, over = 8.0, 1.0
+    n, m = n_of(long), n_of(over)
+    air = band(noise(r, n + m), 120, 620); leaves = band(noise(r, n + m), 1500, 4200)
+    out = []
+    for i in range(n + m):
+        t = 2 * math.pi * i / n              # whole waves in the loop, so that the swell closes too
+        swell = 0.62 + 0.26 * math.sin(t + 0.6) + 0.12 * math.sin(3 * t + 2.0)
+        out.append(air[i] * swell + 0.45 * leaves[i] * swell * swell * (0.75 + 0.25 * math.sin(11 * t)))
+    for i in range(m):                       # the end runs into the beginning
+        k = i / m
+        out[i] = out[i] * math.sqrt(k) + out[n + i] * math.sqrt(1 - k)
+    out = out[:n]; top = max(abs(v) for v in out)
+    with wave.open(os.path.join(OUT, "wind.wav"), "wb") as w:      # not through save(): that lets the end die away
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+        w.writeframes(b"".join(struct.pack("<h", int(v / top * PEAK * 32767)) for v in out))
+    SR = full
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for k in range(3):                       # the hand on the stalk: a dull knock and leaves
@@ -85,5 +106,21 @@ def main():
     r = random.Random(970)                   # a whole field is done: a run up, once more, and a chord with popcorn over it
     pops = [(r.uniform(0.7, 1.7), mul(tone(r.uniform(420, 800), 1500, n_of(0.05), 0.5), fall(n_of(0.05), 0.001, 0.010), r.uniform(0.1, 0.25))) for _ in range(26)]
     save("feast", mix(2.1, *[(t, [0.6 * v for v in bell(f, 0.5 if t < 0.6 else 1.4)]) for t, f in run], *pops))
+    for k in range(2):                       # leaves along a sleeve, a stride long
+        r = random.Random(1000 + k)
+        save(f"brush_{k + 1}", mix(0.36, (0, [v * math.sin(math.pi * min(1.0, i / n_of(0.34))) for i, v in enumerate(rustle(r, 0.34, 900, 4200, 80))])))
+    r = random.Random(1010); n = n_of(0.09)  # a boot on grass and earth
+    save("step", mix(0.16, (0, mul(low(noise(r, n), 260), fall(n, 0.006, 0.020), 3.0)), (0.01, [0.10 * v for v in rustle(r, 0.12, 900, 3000, 14)])))
+    songs = [[(0.0, 3100, 3700, 0.07), (0.12, 3700, 3000, 0.09), (0.26, 3200, 3900, 0.07)],
+             [(0.0, 2500, 2380, 0.16), (0.24, 2100, 2020, 0.24)],
+             [(0.075 * i, 4000 - 110 * i, 3500 - 110 * i, 0.045) for i in range(7)]]
+    for k, song in enumerate(songs):         # a bird over there: three small calls that are nobody's
+        r = random.Random(1020 + k); parts = []
+        for at, a, b, d in song:
+            n = n_of(d); w = [math.sin(math.pi * i / n) ** 1.4 for i in range(n)]
+            parts.append((at, mul(tone(a, b, n), w)))
+            parts.append((at + 0.09, mul(tone(a, b, n), w, 0.16)))      # and its echo at the edge of the wood
+        save(f"bird_{k + 1}", mix(0.95, *parts))
+    wind()
     save("tap", mix(0.05, (0, mul(tone(880, 700, n_of(0.045)), fall(n_of(0.045), 0.001, 0.010)))))
 if __name__ == "__main__": main()

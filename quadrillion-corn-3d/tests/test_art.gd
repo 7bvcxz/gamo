@@ -1,0 +1,139 @@
+extends "res://tests/test_controls.gd"
+## What is seen and heard, as far as it can be counted without a glass: that the picture follows the rules' places, that nothing in the air grows with what
+## is cut, that what is warmed up at the start is gone again, and that the player's own loudness and shaking are kept. How it looks is for tests/play.sh views.
+const Farm := preload("res://src/view/farm.gd")
+const Build := preload("res://tools/build_ground.gd")
+const CornView := preload("res://src/view/corn_view.gd")
+const Settings := preload("res://src/settings.gd")
+const Sound := preload("res://src/view/sound.gd")
+
+func triangles(m: Mesh) -> int:
+	return (m.surface_get_arrays(0)[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+
+func run() -> void:
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await ticks(2)
+	var v: Node3D = main.view
+	var r: RefCounted = main.rules
+	var tells: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/ground/yard.json"))
+	ok(tells["drawn_from"] == Build.drawn_from(r.data), "the yard's ground was drawn from where the buildings are now (if not: tools/build_ground.gd)")
+	var air := FileAccess.get_file_as_string("res://src/view/air.gdshaderinc")
+	var says := func(what: String) -> Vector3:
+		var n := air.get_slice("const vec3 %s = vec3(" % what, 1).get_slice(")", 0).split_floats(",")
+		return Vector3(n[0], n[1], n[2])
+	var light := func(c: Color, much: float) -> Vector3:
+		var l := c.srgb_to_linear() * much
+		return Vector3(l.r, l.g, l.b)
+	var env: Environment = v._day.filter(func(n: Node) -> bool: return n is WorldEnvironment)[0].environment
+	var sun: DirectionalLight3D = v._day.filter(func(n: Node) -> bool: return n is DirectionalLight3D)[0]
+	var off: float = [says.call("TO_SUN").distance_to(Farm.to_sun()), says.call("SUN").distance_to(light.call(sun.light_color, sun.light_energy)), says.call("AROUND").distance_to(light.call(env.ambient_light_color, env.ambient_light_energy)),
+		says.call("AIR").distance_to(light.call(env.fog_light_color, 1.0)), absf(float(air.get_slice("THICK = ", 1).get_slice(";", 0)) - env.fog_density) * 100.0].max()
+	ok(off < 0.002 and sun.basis.z.distance_to(Farm.to_sun()) < 0.001, "the corn's own light and air are those of the world (%.4f off at the most)" % off)
+	var sizes := [triangles(CornView.corn_mesh(null)), triangles(CornView.plain_mesh(null)), triangles(CornView.thin_mesh(null)), triangles(CornView.clump_mesh(null, 0.8)), triangles(CornView.clump_mesh(null, 0.8, true)), triangles(CornView.hedge_mesh(null, 0.8))]
+	ok(sizes[0] <= 120 and sizes[1] <= 24 and sizes[2] <= 8 and sizes[3] <= 12 and sizes[4] <= 4 and sizes[5] <= 2, "a plant is %d triangles before the eye, %d a few steps off and then %d, four of them %d, %d and %d far away" % sizes)
+
+	await seconds(0.4)
+	ok(v._warm == 0 and v._copies.is_empty() and [v._cobs, v._stems, v._bits, v._mist].all(func(m: MultiMesh) -> bool: return m.visible_instance_count == 0), "what was drawn once to be ready is gone again")
+
+	var wrong := 0
+	var grass: Array = v.sown(r.data, v.TUFTS, 0.25)
+	for t: Transform3D in grass:
+		wrong += 1 if Farm.path(r.data, Vector2(t.origin.x, t.origin.z)) < 0.2 or Farm.built(r.data, Vector2(t.origin.x, t.origin.z)) else 0
+	ok(grass.size() == v.TUFTS and wrong == 0, "%d tufts of grass, none on a path or in a building" % grass.size())
+
+	ok(v._stubble.visible_instance_count == 0, "no stubble where nothing was cut")
+	var f: RefCounted = r.field
+	var plant: int = f.at(r.place())
+	while not f.standing(plant):
+		plant -= f.grid
+	var row: Array = []
+	for i in 9:
+		row.append(plant - i * f.grid)
+	r.pos = Vector3(f.centre(plant).x, 0, f.centre(plant).y + 1.0)
+	for id: int in row:
+		f.hit(id, 100)
+		r.harvested += 1
+		r._tell("harvested", {"plant": id, "first": row[0], "of": 9, "by": "rocket", "yaw": 0.0})
+	await ticks(2)
+	ok(v._stubble.visible_instance_count > 0 and v._stubble.visible_instance_count <= 9, "stubs stand where it was (%d)" % v._stubble.visible_instance_count)
+
+	var s: Node = main.sound
+	ok(s._wind.stream is AudioStreamWAV and s._wind.stream.loop_mode == AudioStreamWAV.LOOP_FORWARD and s._wind.stream.loop_end > 170000, "the wind closes on itself")
+	for voice: AudioStreamPlayer in s._voices:
+		voice.stop()
+	ok(is_equal_approx(s.peak(), Sound.WIND[1] * Sound.PEAK) and s.get_child_count() == Sound.VOICES + 1, "it has its place among %d voices, whatever is heard" % Sound.VOICES)
+	main.set_paused(true)
+	var sheet: Control = main.sheet
+	sheet.loud.value = 0.5
+	ok(is_equal_approx(s.gain, 0.25) and main.settings.sound, "the slider in the middle is a quarter")
+	sheet.loud.value = 0.0
+	ok(s.gain == 0.0 and not main.settings.sound, "all the way to the left is silence")
+	sheet._sound.pressed.emit()
+	ok(s.gain > 0.0 and main.settings.sound and sheet.loud.value == 0.5, "and its button brings the sound back")
+	sheet.loud.value = 0.75
+	sheet._buzz.pressed.emit()
+	var again := Settings.new()
+	again.read()
+	ok(is_equal_approx(again.loud, 0.75) and again.sound and not again.buzz, "both are kept for the next time")
+	sheet._buzz.pressed.emit()
+	main._go_on()
+
+	main.touch.visible = true
+	for size: Vector2i in [Vector2i(585, 1266), Vector2i(1266, 585)]:
+		root.size = size
+		var big: Dictionary = f.clusters.filter(func(c: Dictionary) -> bool: return int(c["size"]) == 10000)[0]
+		r.pos = Vector3(big["x"], 0, big["z"])
+		main.show_now()
+		await ticks(3)
+		var chip := Rect2(main.hud.bonuses._beside + Vector2(0, -21), Vector2(150, 42))      # as wide as +12.25% makes it
+		var stop: Rect2 = main.touch._stop.get_global_rect()
+		var bags: Rect2 = main.hud.bags.get_global_rect()
+		ok(r.zone >= 0 and not chip.intersects(stop) and not chip.intersects(bags) and Rect2(Vector2.ZERO, main.hud.size).encloses(chip), "at %s a field's bonus lies on nothing else" % size)
+	root.size = Vector2i(1280, 720)
+
+	s.felt = 0
+	main.touch.visible = false
+	await strike(r)
+	ok(s.felt == 0, "no phone in the hand, nothing shakes")
+	main.touch.visible = true
+	main.show_now()
+	await strike(r)
+	ok(s.felt == 1, "with thumbs on the glass a blow is felt (%d)" % s.felt)
+	s.felt = 0
+	var from: int = r.tick
+	for i in 30:                                # a refusal in every tick for half a second
+		r._tell("refused", {})
+		await ticks(1)
+	var most: int = ceili((r.tick - from + 1) / float(Sound.BUZZ_GAP))
+	ok(s.felt >= 2 and s.felt <= most, "whatever happens, there is a pause between two (%d in %d ticks)" % [s.felt, r.tick - from])
+	main.settings.buzz = false
+	s.felt = 0
+	await strike(r)
+	ok(s.felt == 0, "and not when the player turned it off")
+	main.queue_free()
+	await seconds(0.3)                          # the speakers' own thread lets go of what was playing
+	print("%s art (%d checks)" % ["PASS" if failures == 0 else "FAILED", checks])
+	quit(mini(failures, 100))
+
+func seconds(s: float) -> void:
+	var from := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - from < s * 1000.0:
+		await process_frame
+
+func strike(r: RefCounted) -> void:
+	var p: int = r.field.at(r.place())
+	while not r.field.standing(p):
+		p -= r.field.grid
+	r.pos = Vector3(r.field.centre(p).x, 0, r.field.centre(p).y + 0.9)
+	r.yaw = 0.0
+	r.pitch = 0.0
+	var was: int = r.struck_at
+	main._holds = true
+	for i in 100:
+		await ticks(1)
+		if r.struck_at != was:
+			break
+	main._holds = false
+	await ticks(2)
+	ok(r.struck_at != was, "a blow is struck")

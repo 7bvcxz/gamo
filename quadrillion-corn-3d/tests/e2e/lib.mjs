@@ -40,3 +40,19 @@ export function num(v) { if (typeof v === 'number') return v; const b = Buffer.f
 /** Make the game write its save now: it does so when the page is hidden or left. */
 export async function flush(page) { await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(250); return saved(page); }
 export function judge() { let bad = 0; const ok = (c, w) => { if (!c) bad++; console.log(`${c ? 'ok' : 'FAIL'} ${w}`); }; return { ok, end: () => { console.log(bad ? `web FAILED ${bad}` : 'web OK'); process.exitCode = bad ? 1 : 0; } }; }
+/** Put into a page before the game: it listens to what goes to the speakers. __read() tells [rms, peak] since the last time, for each context; __begun counts the sounds that began. */
+export const TAP = () => {
+  const code = `registerProcessor('meter', class extends AudioWorkletProcessor { constructor() { super(); this.zero(); this.port.onmessage = () => { this.port.postMessage([Math.sqrt(this.sum / Math.max(1, this.n)), this.top]); this.zero(); }; }
+    zero() { this.sum = 0; this.n = 0; this.top = 0; }
+    process(i) { const c = i[0]?.[0]; if (c) for (const v of c) { this.sum += v * v; this.n++; const a = Math.abs(v); if (a > this.top) this.top = a; } return true; } });`;
+  const begin = AudioBufferSourceNode.prototype.start; window.__begun = 0;      // each beginning of a sound copies all of it: one that begins anew in every tick eats a phone
+  AudioBufferSourceNode.prototype.start = function (...a) { window.__begun++; return begin.apply(this, a); };
+  const real = AudioNode.prototype.connect; window.__meters = [];
+  AudioNode.prototype.connect = function (to, ...more) {
+    if (!(to instanceof AudioDestinationNode)) return real.call(this, to, ...more);
+    const c = this.context;
+    if (!c.__tap) { c.__tap = c.createGain(); real.call(c.__tap, to); c.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))).then(() => { const m = new AudioWorkletNode(c, 'meter'); real.call(c.__tap, m); window.__meters.push(m); }); }
+    return real.call(this, c.__tap);
+  };
+  window.__read = () => Promise.all(window.__meters.map((m) => new Promise((r) => { m.port.onmessage = (e) => r(e.data); m.port.postMessage(0); })));
+};

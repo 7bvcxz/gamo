@@ -6,7 +6,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { judge, num } from './lib.mjs';
+import { judge, num, TAP } from './lib.mjs';
 const [folder, out] = process.argv.slice(2);
 const { ok, end } = judge();
 const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8' }).trim();
@@ -34,11 +34,17 @@ try {
     else if (d.method === 'Runtime.exceptionThrown') errors.push(d.params.exceptionDetails.text);
     else if (d.method === 'Runtime.consoleAPICalled') { const t = d.params.args.map((x) => x.value).join(' '); if (d.params.type === 'error' || /SCRIPT ERROR|^ERROR/.test(t)) errors.push(t); }
   };
-  const cdp = (method, params = {}, own = true) => new Promise((r, j) => { const id = ++last; open.set(id, [r, j]); ws.send(JSON.stringify({ id, method, params, ...(own && session ? { sessionId: session } : {}) })); });
+  // a page that hangs must end the test, and not leave its tab and its ports behind
+  const cdp = (method, params = {}, own = true) => new Promise((r, j) => { const id = ++last; const late = setTimeout(() => { open.delete(id); j(new Error(`the page does not answer: ${method} ${params.expression?.slice(0, 80) ?? ''}`)); }, 20000); open.set(id, [(v) => { clearTimeout(late); r(v); }, (e) => { clearTimeout(late); j(e); }]); ws.send(JSON.stringify({ id, method, params, ...(own && session ? { sessionId: session } : {}) })); });
   const run = async (expression) => { const r = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.text); return r.result.value; };
   target = (await cdp('Target.createTarget', { url: 'about:blank' }, false)).targetId;
   session = (await cdp('Target.attachToTarget', { targetId: target, flatten: true }, false)).sessionId;
   await cdp('Runtime.enable'); await cdp('Page.enable');
+  // the phone lies beside somebody: what it is asked to shake is written down and not done. And the page's own signal is listened to, however low the phone is turned
+  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(${TAP})(); window.__felt = []; Navigator.prototype.vibrate = function (ms) { window.__felt.push([].concat(ms)[0]); return true; };` });
+  if (process.env.MUTE) await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('user://quadrillion-corn-3d_settings.json', '{"look":1,"sound":false}')` });      // to tell whether a long frame is the sound's
+  const heard = () => run(`Promise.race([window.__read(), new Promise((r) => setTimeout(() => r(null), 1500))])`).then((all) => all && all.reduce((a, b) => (b[1] > a[1] ? b : a), [0, 0]).map((v) => +v.toFixed(4)));      // null: the speakers' thread sleeps
+  const felt = () => run('window.__felt.splice(0)');
   const url = `http://localhost:${port}/index.html`;
   const shot = (name) => { fs.writeFileSync(`${out}/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 })); };
   const flush = async () => { await run(`document.dispatchEvent(new Event('visibilitychange'))`); await wait(200); return run(`JSON.parse(localStorage.getItem('${KEY}') ?? 'null')?.rules ?? null`); };
@@ -59,9 +65,12 @@ try {
     const counting = run(`new Promise((done) => { const all = []; let last = performance.now(); const from = last; const f = (t) => { all.push(t - last); last = t; t - from < 6000 ? requestAnimationFrame(f) : done(all.slice(2)); }; requestAnimationFrame(f); })`);
     let going = true; counting.finally(() => { going = false; });
     for (let i = 0; meanwhile && going; i++) await meanwhile(i);
-    const ms = (await counting).sort((a, b) => a - b);
-    const row = { what, fps: +(1000 * ms.length / ms.reduce((a, b) => a + b, 0)).toFixed(1), p50_ms: +ms[ms.length >> 1].toFixed(1), p95_ms: +ms[Math.floor(ms.length * 0.95)].toFixed(1), max_ms: +ms.at(-1).toFixed(1) };
+    const all = await counting; let t = 0; const at = all.map((d) => [+(t += d).toFixed(0), +d.toFixed(1)]).sort((a, b) => b[1] - a[1]).slice(0, 4);
+    const ms = [...all].sort((a, b) => a - b);
+    const row = { what, fps: +(1000 * ms.length / ms.reduce((a, b) => a + b, 0)).toFixed(1), p50_ms: +ms[ms.length >> 1].toFixed(1), p95_ms: +ms[Math.floor(ms.length * 0.95)].toFixed(1), max_ms: +ms.at(-1).toFixed(1), longest_at_ms: at };
+    row.phone_free_mb = Math.round(+adb('shell', 'grep', 'MemAvailable', '/proc/meminfo').match(/\d+/)[0] / 1024); row.sounds_begun = await run('window.__begun');
     rows.push(row); console.log('PHONE', JSON.stringify(row));
+    if (row.phone_free_mb < 1000) throw new Error(`the phone runs out of memory (${row.phone_free_mb} MB left): stopped before it closes what else is open`);
   };
   // a finger that turns the head to and fro, so that something moves: a still page is drawn less often on this kind of display
   const turning = async (i) => { const x = W * 0.6 + 70 * Math.sin(i / 9); await put(9, x, H * 0.28); await wait(12); };
@@ -94,6 +103,7 @@ try {
   shot('02_two_thumbs');
   ok(s.harvested >= 2, `two thumbs walk and cut on the phone (tick ${s.tick}, ${s.harvested} plants)`);
   ok(Math.abs(num(s.yaw) - straight) < 0.001, 'and the head has not turned by itself');
+  { const f = await felt(); ok(f.includes(9) && f.includes(16), `each blow and each plant asks the phone to shake (${f})`); }
   await lift(1); await frames('at the edge of the field, cutting'); await lift(2); await wait(1200);
   const was = (await flush()).struck_at;
   const [sx, sy] = real(spot.strike());
@@ -122,20 +132,25 @@ try {
     const more = await cdp('Page.addScriptToEvaluateOnNewDocument', { source: `localStorage.setItem('${KEY}', ${JSON.stringify(JSON.stringify(tooled))})` });
     const back = await boot(tooled.rules.tick); await cdp('Page.removeScriptToEvaluateOnNewDocument', { identifier: more.identifier }); page = await look(); measure();
     s = await flush(); const had = s.harvested; ok(s.held === held, `FIXTURE the ${held} is in the hand (playing again after ${back} ms)`);
+    await put(9, W * 0.6, H * 0.3); await lift(9); await wait(300);      // a browser lets sound out when the first finger is lifted, and not before
+    await heard(); await felt();
     { const [x, y] = spot.stick(); await put(1, x, y); if (held === 'vacuum') await put(1, x, y - 90); await put(2, ...spot.strike()); }
-    await frames(what); shot(`05_${held}`); await lift(1); await lift(2); await wait(800); s = await flush();
+    await frames(what); shot(`05_${held}`);
+    if (held === 'rocket') { const [h, f] = [await heard(), await felt()]; ok(f.includes(80), `a blast is felt (${f})`); ok(h !== null && h[1] > 0.05 && h[1] < 0.95, `and heard, without clipping (rms and peak ${h})`); } await lift(1); await lift(2); await wait(800); s = await flush();
     ok(s.harvested > had + 40, `${s.harvested - had} plants in six seconds`); rows.at(-1).cut = s.harvested - had;
   }
   // the phone's own Home button in the middle of play, eight seconds elsewhere, and back. Nothing here asks the game to save: it has to by itself
   const kept = () => run(`(() => { const r = JSON.parse(localStorage.getItem('${KEY}')).rules; return { tick: r.tick, harvested: r.harvested, corn: r.corn, state: document.visibilityState }; })()`);
   s = await flush(); await wait(1500);
   { const [x, y] = spot.stick(); await put(1, x, y); await put(1, x + 90, y); } await wait(600);
-  adb('shell', 'input', 'keyevent', 'KEYCODE_HOME'); await wait(3000); const gone = await kept(); await wait(5000); const still = await kept();
+  await heard(); await wait(400); const before = await heard();
+  adb('shell', 'input', 'keyevent', 'KEYCODE_HOME'); await wait(3000); const gone = await kept(); await heard(); await wait(5000); const still = await kept(); const away = await heard();
   adb('shell', 'monkey', '-p', 'com.android.chrome', '-c', 'android.intent.category.LAUNCHER', '1'); await wait(2500); down.clear();
   const seen = await run('document.visibilityState'); const woke = await flush(); await wait(1000); const later = await flush(); shot('06_back');
   rows.push({ what: 'Home and back', saved_by_itself_ticks_later: gone.tick - s.tick, ticks_while_away: still.tick - gone.tick, ticks_on_the_way_back: woke.tick - still.tick, ticks_in_the_next_second: later.tick - woke.tick }); console.log('PHONE', JSON.stringify(rows.at(-1)));
   ok(gone.state === 'hidden' && gone.tick > s.tick + 60, 'the game saved by itself when the phone went Home');
   ok(seen === 'visible' && still.tick === gone.tick && woke.tick - still.tick < 60 * 4, 'no time passed while it was away');
+  ok(before !== null && before[1] > 0 && (away === null || away[1] === 0), `the farm is heard until then, and not from Home (peak ${before?.[1]}, then ${away === null ? 'the speakers sleep' : away[1]})`);
   ok(woke.harvested === gone.harvested && woke.corn === gone.corn, 'and everything is there');
   ok(errors.length === 0, `no error in the console ${JSON.stringify(errors.slice(0, 3))}`);
   fs.writeFileSync(`${out}/phone.json`, JSON.stringify({ page, first_ms: first, rows }, null, 2));

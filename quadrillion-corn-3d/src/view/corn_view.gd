@@ -1,7 +1,7 @@
 extends Node3D
-## The corn as it is seen, in three ways by how far it is:
-## - near, a plant as it is; a few steps away the same plant with a fifth of the corners. Both in small squares of cells, one multimesh each;
-## - far, two plants by two as one clump of a few triangles, in big squares of four small ones.
+## The corn as it is seen, by how far it is. What a frame costs goes by its triangles, and most corn is far and behind other corn:
+## - near, a plant as it is; a few steps away the same plant with a fifth of the corners, and then with a few. In small squares of cells, one multimesh each;
+## - far, two plants by two as one clump of a few triangles, in big squares of four small ones; the farther, the fewer.
 ## A plant that falls leaves its squares' lists, and a square is written anew once a tick, however many fell in it. The small squares are made when
 ## the player comes near, a few a tick, and the clumps stay until they are ready: neither a walk nor a cleared field costs one long frame.
 
@@ -10,8 +10,10 @@ const SIDE := 12                          # cells along one side of a small squa
 const BIG := 24                           # and of a big one
 const BLOCK := 2                          # and of a clump: fields are made of such blocks (field.gd), so a clump is of one field
 const WHOLE_WITHIN := 6.0                 # metres to a small square in which its plants are drawn whole
+const THIN_BEYOND := 13.0                 # and from which a plant is a few triangles
 const CLUMPS_BEYOND := 16.0               # metres to a big square from which its corn is clumps
 const BARE_BEYOND := 34.0                 # and from which a clump is one triangle a plant
+const HEDGE_BEYOND := 58.0                # and from which it is two for all four
 const AHEAD := 8.0                        # metres before that at which its small squares are made
 const GONE_BEYOND := 28.0                 # and from which they are given up again: however far one walks, there are never more than those around
 const MAKE_A_TICK := 1                    # small squares made in one tick
@@ -28,8 +30,10 @@ var _old_big: Dictionary = {}             # and big ones
 var _to_make: Array = []                  # small squares wanted soon, the nearest last
 var _whole: ArrayMesh = null
 var _plain: ArrayMesh = null
+var _thin: ArrayMesh = null
 var _clump: ArrayMesh = null
 var _bare: ArrayMesh = null
+var _hedge: ArrayMesh = null
 var _eye := Vector2(INF, INF)             # where the last choice of what is near was made
 
 func small_of(id: int) -> int:
@@ -42,57 +46,92 @@ func big_of(id: int) -> int:
 static func stand(field: RefCounted, id: int) -> Transform3D:
 	var h := hash(id * 7919 + 17)
 	var at: Vector2 = field.centre(id) + Vector2((h & 255) / 255.0 - 0.5, ((h >> 8) & 255) / 255.0 - 0.5) * 0.16
-	var tall := 0.88 + 0.24 * ((h >> 16) & 255) / 255.0
-	return Transform3D(Basis(Vector3.UP, TAU * ((h >> 24) & 255) / 256.0).scaled(Vector3(1.0, tall, 1.0)), Vector3(at.x, 0.0, at.y))
+	var tall := 0.84 + 0.30 * ((h >> 16) & 255) / 255.0
+	var lean := Vector3(((h >> 4) & 31) / 31.0 - 0.5, 0.0, ((h >> 12) & 31) / 31.0 - 0.5) * 0.13      # none stands quite straight
+	return Transform3D(Basis.from_euler(lean) * Basis(Vector3.UP, TAU * ((h >> 24) & 255) / 256.0).scaled(Vector3(1.0, tall, 1.0)), Vector3(at.x, 0.0, at.y))
+
+const STEM := Color("6f8c3a")
+const DARK := Color("2f6b2a")
+const LIGHT := Color("7fb046")
+const RIB := Color("a3c26a")
+const TASSEL := Color("d9b56a")
+const KERNEL := Color("ffc935")
 
 static func corn_mesh(of: Material) -> ArrayMesh:
 	var s := Shapes.new()
-	var stem := Color("7d9b3c")
-	var dark := Color("3f7a2c")
-	var light := Color("8fbf4a")
-	s.pipe(Vector3.ZERO, Vector3(0.0, 2.05, 0.0), 0.036, 0.018, 4, stem)
-	for i in 9:
+	s.pipe(Vector3.ZERO, Vector3(0.0, 2.05, 0.0), 0.034, 0.016, 4, STEM)
+	for i in 7:
 		var a := i * 2.4
-		var up := i / 8.0
-		s.leaf(Vector3(0.0, 0.18 + 1.62 * up, 0.0), Vector3(cos(a), 0.0, sin(a)), 0.60 + 0.16 * sin(PI * up), 0.075 - 0.02 * up, 0.50, 0.58, 3, dark, light)
-	for i in 4:
-		var a := i * TAU / 4.0 + 0.4
-		s.tri(Vector3(0.0, 1.98, 0.0), Vector3(cos(a) * 0.13, 2.32, sin(a) * 0.13), Vector3(cos(a + 0.5) * 0.05, 2.12, sin(a + 0.5) * 0.05), Color("e0c26a"), Vector3.UP)
-	s.lump(Vector3(0.075, 1.22, 0.02), Vector3(0.05, 0.155, 0.05), 5, 4, Color("ffcf3f"), Basis(Vector3.FORWARD, 0.28))
-	s.leaf(Vector3(0.03, 1.03, 0.02), Vector3(0.6, 0.0, 0.8), 0.12, 0.05, 0.26, 0.06, 2, dark, light)
+		var up := i / 6.0
+		s.blade(Vector3(0.0, 0.20 + 1.62 * up, 0.0), Vector3(cos(a), 0.0, sin(a)), 0.62 + 0.18 * sin(PI * up), 0.062 - 0.016 * up, 0.56 + 0.10 * up, 0.66 - 0.12 * up, 3 if i in [1, 2, 3, 4] else 2, DARK, LIGHT, RIB)
+	for i in 6:                                       # the tassel: a feather and not a crown
+		var a := i * TAU / 6.0 + 0.4
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var far := 0.05 + 0.09 * (i % 3) / 2.0
+		s.tri(Vector3(0.0, 1.97, 0.0) + out * 0.004, Vector3(0.0, 2.38 - 0.10 * (i % 3) / 2.0, 0.0) + out * far, Vector3(0.0, 2.16, 0.0) + out * far * 0.7 + out.cross(Vector3.UP) * 0.022, TASSEL.lightened(0.10 * (i % 2)), Vector3.UP)
+	var turn := Basis(Vector3.FORWARD, 0.30)
+	s.lump(Vector3(0.080, 1.22, 0.02), Vector3(0.047, 0.150, 0.047), 5, 4, KERNEL, turn)
+	for i in 2:                                       # its husk, opened, and the silk at its tip
+		var a := i * PI + 0.9
+		var out := turn * Vector3(cos(a), 0.0, sin(a))
+		s.leaf(Vector3(0.045, 1.05, 0.02) + out * 0.022, (out + Vector3(0.25, 0, 0)).normalized(), 0.085, 0.052, 0.25, 0.05, 2, DARK, LIGHT)
+	s.tri(Vector3(0.120, 1.35, 0.02), Vector3(0.175, 1.45, 0.035), Vector3(0.150, 1.40, -0.01), Color("b5763a"), Vector3.UP)
 	return s.mesh(of)
 
 ## The same plant from a few steps away: four leaves in two pieces, the cob a diamond.
 static func plain_mesh(of: Material) -> ArrayMesh:
 	var s := Shapes.new()
-	var dark := Color("3f7a2c")
-	var light := Color("8fbf4a")
-	s.pipe(Vector3.ZERO, Vector3(0.0, 2.05, 0.0), 0.045, 0.02, 2, Color("7d9b3c"))
+	s.pipe(Vector3.ZERO, Vector3(0.0, 2.05, 0.0), 0.040, 0.018, 2, STEM)
 	for i in 4:
 		var a := i * 2.4
 		var up := i / 3.0
-		s.leaf(Vector3(0.0, 0.30 + 1.45 * up, 0.0), Vector3(cos(a), 0.0, sin(a)), 0.64, 0.14, 0.50, 0.55, 2, dark, light)
-	var side := Vector3(0.10, 0.0, 0.0)
-	s.tri(Vector3(0.0, 1.95, 0.0), Vector3(0.0, 2.32, 0.0) + side, Vector3(0.0, 2.30, 0.0) - side, Color("e0c26a"), Vector3.UP)
+		s.leaf(Vector3(0.0, 0.26 + 1.52 * up, 0.0), Vector3(cos(a), 0.0, sin(a)), 0.66, 0.115, 0.56, 0.62, 2, DARK, LIGHT)
 	for i in 2:
-		side = Vector3(cos(i * 1.57), 0.0, sin(i * 1.57)) * 0.055
-		s.tri(Vector3(0.075, 1.40, 0.02), Vector3(0.075, 1.12, 0.02) + side, Vector3(0.075, 1.12, 0.02) - side, Color("ffcf3f"), Vector3(0.3, 0.8, 0.3).normalized())
+		var side := Vector3(cos(i * 1.57 + 0.4), 0.0, sin(i * 1.57 + 0.4)) * 0.11
+		s.tri(Vector3(0.0, 1.95, 0.0), Vector3(0.0, 2.36, 0.0) + side, Vector3(0.0, 2.26, 0.0) - side, TASSEL, Vector3.UP)
+	for i in 2:
+		var side := Vector3(cos(i * 1.57), 0.0, sin(i * 1.57)) * 0.055
+		s.tri(Vector3(0.075, 1.40, 0.02), Vector3(0.075, 1.10, 0.02) + side, Vector3(0.075, 1.10, 0.02) - side, KERNEL, Vector3(0.3, 0.8, 0.3).normalized())
+	return s.mesh(of)
+
+## The same plant when it is a finger high: a stem of two blades, four leaves that rise and hang, the tassel and the cob, a triangle each.
+static func thin_mesh(of: Material) -> ArrayMesh:
+	var s := Shapes.new()
+	for i in 2:
+		var side := Vector3(cos(i * 1.57), 0.0, sin(i * 1.57)) * 0.042
+		s.tri(Vector3(0.0, 2.05, 0.0), -side, side, STEM, Vector3(0.3, 0.8, 0.3).normalized())
+	for i in 4:
+		var a := i * 2.4
+		var out := Vector3(cos(a), 0.0, sin(a))
+		var root := Vector3(0.0, 0.26 + 1.52 * i / 3.0, 0.0)
+		s.tri(root, root + out * 0.36 + Vector3(0, 0.31, 0), root + out * 0.68 + Vector3(0, 0.14, 0), DARK.lerp(LIGHT, 0.36), (Vector3.UP + out * 0.3).normalized())
+	var over := Vector3(cos(0.4), 0.0, sin(0.4)) * 0.11
+	s.tri(Vector3(0.0, 1.95, 0.0), Vector3(0.0, 2.36, 0.0) + over, Vector3(0.0, 2.26, 0.0) - over, TASSEL, Vector3.UP)
+	s.tri(Vector3(0.075, 1.40, 0.02), Vector3(0.115, 1.10, 0.06), Vector3(0.035, 1.10, -0.02), KERNEL, Vector3(0.3, 0.8, 0.3).normalized())
 	return s.mesh(of)
 
 ## Four plants of a block from far away, three triangles each: the leaves, broad and pointed, the tassel and a spot of yellow. `bare`: one each, for
-## what is so far that only its outline and colour are left. What a frame costs goes by the triangles in it (evidence/step02), and most plants are far.
+## what is so far that only its outline and colour are left.
 static func clump_mesh(of: Material, cell: float, bare := false) -> ArrayMesh:
 	var s := Shapes.new()
 	var up := Vector3(0.3, 0.85, 0.3).normalized()
 	for i in 4:
 		var at := Vector3((i % 2 - 0.5) * cell, 0.0, (i / 2 - 0.5) * cell)
 		var side := Vector3(cos(i * 0.785 + 0.3), 0.0, sin(i * 0.785 + 0.3))
-		s.tri(at + Vector3(0, 2.25 if bare else 2.1, 0), at + Vector3(0, 0.35, 0) - side * 0.52, at + Vector3(0, 0.15, 0) + side * 0.52, Color("7f9f43") if bare else Color("649a3b"), up)
+		s.tri(at + Vector3(0, 2.25 if bare else 2.1, 0), at + Vector3(0, 0.35, 0) - side * 0.52, at + Vector3(0, 0.15, 0) + side * 0.52, Color("86a548") if bare else Color("6da03f"), up)
 		if bare:
 			continue
-		s.tri(at + Vector3(0, 1.85, 0), at + Vector3(0, 2.32, 0) + side * 0.12, at + Vector3(0, 2.28, 0) - side * 0.12, Color("e0c26a"), Vector3.UP)
+		s.tri(at + Vector3(0, 1.80, 0), at + Vector3(0, 2.40, 0) + side * 0.055, at + Vector3(0, 2.30, 0) - side * 0.065, TASSEL.darkened(0.06), Vector3.UP)
 		var out := side.cross(Vector3.UP) * 0.05
-		s.tri(at + out + Vector3(0, 1.38, 0), at + out + Vector3(0, 1.04, 0) + side * 0.10, at + out + Vector3(0, 1.10, 0) - side * 0.10, Color("ffcf3f"), up)
+		s.tri(at + out + Vector3(0, 1.38, 0), at + out + Vector3(0, 1.06, 0) + side * 0.065, at + out + Vector3(0, 1.10, 0) - side * 0.065, KERNEL.darkened(0.08), up)
+	return s.mesh(of)
+
+## And from where a plant is no higher than a letter: the block as two blades across each other.
+static func hedge_mesh(of: Material, cell: float) -> ArrayMesh:
+	var s := Shapes.new()
+	for i in 2:
+		var side := Vector3(cos(i * 1.57 + 0.4), 0.0, sin(i * 1.57 + 0.4)) * cell
+		s.tri(Vector3(0, 2.25, 0) + side * (0.45 - 0.9 * i), Vector3(0, 0.35, 0) - side, Vector3(0, 0.15, 0) + side, Color("86a548"), Vector3(0.3, 0.85, 0.3).normalized())
 	return s.mesh(of)
 
 ## What a field looks like: its size gives the hue, its place among the others how bright, so that a border is seen.
@@ -123,8 +162,10 @@ func grow(field: RefCounted) -> void:
 		m.set_shader_parameter("cell", field.cell)
 	_whole = corn_mesh(material)
 	_plain = plain_mesh(material)
+	_thin = thin_mesh(material)
 	_clump = clump_mesh(far, field.cell)
 	_bare = clump_mesh(far, field.cell, true)
+	_hedge = hedge_mesh(far, field.cell)
 	for id in field.cluster_of.size():
 		if field.cluster_of[id] == 0:
 			continue
@@ -215,7 +256,7 @@ func near(eye: Vector2, now := false) -> void:
 					_give_up(n)
 			var close: bool = away < CLUMPS_BEYOND + (2.0 if big["near"] else 0.0)      # who stands at the line does not see it flicker
 			big["wants"] = close
-			var clump := _bare if away > BARE_BEYOND else _clump
+			var clump := _hedge if away > HEDGE_BEYOND else _bare if away > BARE_BEYOND else _clump
 			if (big["node"] as MultiMeshInstance3D).multimesh.mesh != clump:
 				(big["node"] as MultiMeshInstance3D).multimesh.mesh = clump
 		_to_make.sort_custom(func(x: Array, y: Array) -> bool: return x[0] > y[0])
@@ -232,7 +273,8 @@ func near(eye: Vector2, now := false) -> void:
 		if big["near"]:
 			for n in big["small"]:
 				var many: MultiMesh = _small[n]["node"].multimesh
-				var mesh := _whole if _away(_small[n]["box"], eye) < WHOLE_WITHIN else _plain
+				var far_off := _away(_small[n]["box"], eye)
+				var mesh := _whole if far_off < WHOLE_WITHIN else _plain if far_off < THIN_BEYOND else _thin
 				if many.mesh != mesh:
 					many.mesh = mesh
 

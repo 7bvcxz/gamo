@@ -18,6 +18,8 @@ const ARROWS := [KEY_UP, KEY_LEFT, KEY_DOWN, KEY_RIGHT]
 var look := 1.0                            # times the ordinary speed of the mouse and the finger
 var keys: Dictionary = KEYS.duplicate()    # action -> key
 var sound := true
+var loud := 1.0                            # how far the slider beside it is to the right
+var buzz := true                           # a phone may shake a little at a blow
 var swapped := false                       # for whoever has no mouse: the keys of walking turn the head, and the arrows walk
 
 func read() -> void:
@@ -29,6 +31,9 @@ func read() -> void:
 		look = clampf(got["look"], LOOK_LEAST, LOOK_MOST)
 	swapped = got.get("swapped") == true
 	sound = got.get("sound", true) == true
+	buzz = got.get("buzz", true) == true
+	if got.get("loud") is float:
+		loud = clampf(got["loud"], 0.0, 1.0)
 	if got.get("keys") is Dictionary:
 		var mine := KEYS.duplicate()
 		for a in KEYS:
@@ -41,7 +46,7 @@ func read() -> void:
 			keys = mine
 
 func write() -> void:
-	Save._keep(PATH, JSON.stringify({"look": look, "swapped": swapped, "sound": sound, "keys": keys}))
+	Save._keep(PATH, JSON.stringify({"look": look, "swapped": swapped, "sound": sound, "loud": loud, "buzz": buzz, "keys": keys}))
 
 ## A key for an action. What had that key gets the one this action had: no key ever does two things, and none is lost.
 func bind(action: String, key: Key) -> void:
@@ -51,6 +56,10 @@ func bind(action: String, key: Key) -> void:
 		if keys[other] == key:
 			keys[other] = keys[action]
 	keys[action] = key
+
+## What the slider means to the ear: the middle is a quarter of the power.
+func gain() -> float:
+	return loud * loud if sound else 0.0
 
 ## The engine's own table of keys, made from this.
 func apply() -> void:

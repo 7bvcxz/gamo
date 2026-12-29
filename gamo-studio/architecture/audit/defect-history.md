@@ -299,6 +299,12 @@ Each block: what happened → how detected → root cause → fix → evidence.
 - **H-070** · 2026-11-20 (and 2026-08-31) · popcorn-glory, motorio — CI was red for four pushes from Step 43 (suite 540–560 s locally vs a 600 s SIGKILL on slower runners; nobody looked) and the "full" browser bundle used a hand-written list that ran none of the specs added after Step 43. In motorio, with no CI, `test_pickaxe` stayed red for nine days and four releases after an intentional `MINE_FPS` 5 → 10 change.
   Fix: `gh run list` after push; time limit ≈3× current; spec list generated from the folder, omissions named with reasons.
   Evidence: #159 report; AGENTS 2026-11-20 g:"push한 뒤 CI의 결과를 본다"; 2026-08-31 g:"아흐레·네 릴리스 동안".
+- **H-071** · 2026-12-29 · quadrillion-corn-3d — A looping sound was told `stream_paused = false` in every tick. With the Web's sample playback each such call copies the whole sound into a new `AudioBuffer` and starts it over: 60 copies a second, up to 2 GB in desktop Chromium; on a real Galaxy S23 the page died some ten seconds after the first touch and Android closed the apps behind it. Headless, Linux and a browser test that measured loudness all passed.
+  Detected: the handset run hung, twice; `Inspector.targetCrashed` and the phone's `am_proc_died` list named it. Fix: write the flag only when it changes. Regression: `tests/e2e/sound.mjs` counts `AudioBufferSourceNode.start` while the player stands still (72 and 96 in three seconds before, 0 after); `handset.mjs` records the phone's free memory and stops itself below 1 GB.
+  Evidence: #244; lessons/web.md 2026-12-29.
+- **H-072** · 2026-12-29 · quadrillion-corn-3d — A warm-up that draws every effect once at the start did not reach one of them: the effect's own update set its visible count back to 0 in the same tick. Its shader was linked at the first harvest instead: one frame of 150 ms on a Galaxy S23.
+  Detected: longest frame per phase on the phone, then a CPU profile of that frame (`getProgramParameter`). Fix: warm up with copies the game never touches. Regression: `tests/e2e/ready.mjs` counts `linkProgram` after loading (5 before, 0 after, with four tools).
+  Evidence: #244; lessons/web.md 2026-12-29.
 
 ---
 

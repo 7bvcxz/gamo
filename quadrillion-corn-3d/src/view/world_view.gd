@@ -3,6 +3,8 @@ extends Node3D
 ## falling plant, a flying cob) is worked out from the tick at which it began, so a game that is read back shows what it showed.
 
 const Shapes := preload("res://src/view/shapes.gd")
+const Farm := preload("res://src/view/farm.gd")
+const Heaven := preload("res://src/view/sky.gd")
 const CornView := preload("res://src/view/corn_view.gd")
 const Goods := preload("res://src/view/goods.gd")
 const Gear := preload("res://src/view/gear.gd")
@@ -14,9 +16,19 @@ const MOST_BITS := 160                    # leaf and kernel in the air at once
 const BIT_TICKS := 32
 const DRAW_BACK := 14                     # ticks before a blow in which the hand goes back for it
 const KICK := 0.007                       # radians the eye nods at a blow, twice that when the plant falls; the aim does not move
+const MISTS := 40                        # soft clouds in the air
+const WARM := 4                          # frames in which what is not seen yet is drawn all the same
+const TUFTS := 760                      # of grass in the yard
+const FLOWERS := 110
+const GRASS_TO := 48.0                   # metres from the middle of the yard at which nobody can tell it any more
+const STUBS := 256                        # cut stalks that are drawn, round the player
+const STUB_CELLS := 9
 const AIMS := 16                          # cells along one side of the picture that tells the shader which plants the next blow strikes
 const PULLED := 26                        # leaves in the air on their way into the vacuum
 const PULL_TICKS := 22
+const GRASS := Color("86ab50")
+const EARTH := Color("7d5b3a")
+const STRAW := Color("e6cb80")
 const INDOORS := 2                        # the layer of what the lamp in the house shines on
 const NEAR := 0.2                         # the hand is drawn this much smaller and nearer, so it is before the corn and never in it
 
@@ -24,8 +36,9 @@ var camera: Camera3D = null
 var corn: Node3D = null                   # corn_view.gd
 var _rules: RefCounted = null
 var _hand: Node3D = null
-var _open_hand: Node3D = null             # the hand with nothing in it
-var _fist: Node3D = null                  # and closed round a grip
+var _glove: MeshInstance3D = null         # the player's hand: one of these two
+var _open_hand: Mesh = null               # with nothing in it
+var _fist: Mesh = null                  # and closed round a grip
 var _gear: MeshInstance3D = null          # the tool in the hand
 var _gears: Dictionary = {}               # tool -> its shape
 var _stands: Dictionary = {}              # tool -> what is seen of it in the house: {tool, shape, price, at}
@@ -41,13 +54,24 @@ var _next: Array = []                     # and the same as their numbers
 var _straw: PackedInt32Array = []         # cells cut since the ground was last sent to the card
 var _kick := 0.0
 var _kettle: MultiMesh = null             # what jumps while it pops
-var _lamps: Array[MeshInstance3D] = []
+var _lamps: MultiMesh = null
+var _maker: MeshInstance3D = null         # the popcorn maker: it shakes while it pops
 var _tray: MeshInstance3D = null
 var _goods: Node3D = null                 # goods.gd
 var _badged: Variant = null                # what was given for good when they were drawn last
 var _badges: MultiMesh = null             # what each field gives, over its flag
 var _flights: Node3D = null                 # flights.gd: what flies and what it is shot at
 var _arrow: MeshInstance3D = null
+var _day: Array[Node] = []                # the sky and the sun
+var _upright := false                     # the glass is higher than wide
+var _mist: MultiMesh = null
+var _all_many: Array[MultiMesh] = []      # every mesh that is drawn many times
+var _warm := 0                            # frames of the warming up that are left
+var _copies: Array[Node3D] = []
+var _grass: ShaderMaterial = null
+var _stubble: MultiMesh = null
+var _stood := Vector2i(-1, -1)            # the cell for which the stubble was laid
+var _stubbed := -1                        # and how much had been cut then
 var _rings: Dictionary = {}               # building -> its ring on the ground
 var _seen := 0                            # the news already shown
 var _was := Vector3.ZERO                  # where the eye was a tick ago
@@ -56,15 +80,20 @@ var _is := Vector3.ZERO
 func build(rules: RefCounted) -> void:
 	_rules = rules
 	for c in get_children():
-		c.queue_free()
+		if not c in _day:
+			c.queue_free()
+	_all_many = []
+	_copies = []
+	_warm = WARM
 	var paint := Shapes.paint()
-	_sky()
+	paint.render_priority = -10           # what hides other things is drawn before them, and what others hide after: buildings, corn, the ground, the sky
+	if _day.is_empty():
+		_sky()                             # once: it knows nothing of the rules
 	_ground()
 	_fence(paint)
 	_flags(paint)
 	_house(paint)
 	_machine(paint)
-	_stall(paint)
 	_shop(paint)
 	corn = CornView.new()
 	add_child(corn)
@@ -80,15 +109,18 @@ func build(rules: RefCounted) -> void:
 	_goods = Goods.new()
 	add_child(_goods)
 	_goods.build(rules, paint, _many, _tray)
+	_make_mist()
 	_flights = Flights.new()
 	add_child(_flights)
 	_flights.build(rules, paint, _many)
 	_make_signs(paint)
+	_make_grass()
 	resync()
 
 ## Everything anew from the rules: after a save or a checkpoint was read.
 func resync() -> void:
 	_badged = null
+	_stubbed = -1
 	corn.all_changed()
 	corn.near(_rules.place(), true)
 	corn.refresh(true)
@@ -114,44 +146,61 @@ func _piece(mesh: Mesh, parent: Node = self) -> MeshInstance3D:
 func _sky() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("a9d6ee")
+	env.background_color = Heaven.MEADOW
+	var day := ShaderMaterial.new()
+	day.shader = preload("res://src/view/sky.gdshader")
+	day.set_shader_parameter("clouds", preload("res://assets/ground/clouds.png"))
+	day.render_priority = Material.RENDER_PRIORITY_MAX            # last of what is solid: only where nothing stands before it
+	var shell := _piece(Heaven.mesh(Farm.to_sun(), day))
+	shell.custom_aabb = AABB(Vector3.ONE * -1000.0, Vector3.ONE * 2000.0)
+	shell.layers |= INDOORS
+	_day.append(shell)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("cfe3f2")
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 0.60
 	env.fog_enabled = true
-	env.fog_light_color = Color("bcdcea")
-	env.fog_density = 0.008
+	env.fog_light_color = Color("cfe4e6")
+	env.fog_density = 0.0062
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
+	_day.append(world)
 	var sun := DirectionalLight3D.new()
-	sun.light_color = Color("fff1d6")
-	sun.light_energy = 1.15
-	sun.rotation = Vector3(deg_to_rad(-52.0), deg_to_rad(-34.0), 0.0)
+	sun.light_color = Color("ffefcf")
+	sun.light_energy = 1.18
+	sun.rotation_degrees = Farm.SUN
 	add_child(sun)
+	_day.append(sun)
 
-## One plane with a texel a cell: earth where corn was planted, grass where it was not.
+## One plane with a texel a cell: what lies there, and in the alpha what kind it is (ground.gdshader).
 func _ground() -> void:
 	var f: RefCounted = _rules.field
 	var g: int = f.grid
-	var earth := Color("8a6a43")
-	var grass := Color("86ad58")
 	var out := PackedByteArray()
-	out.resize(g * g * 3)
+	out.resize(g * g * 4)
 	for id in g * g:
-		var c := grass if f.cluster_of[id] == 0 else earth
-		var much := 0.93 + 0.14 * (hash(id) & 255) / 255.0
-		out[id * 3] = int(c.r * much * 255.0)
-		out[id * 3 + 1] = int(c.g * much * 255.0)
-		out[id * 3 + 2] = int(c.b * much * 255.0)
-	var m := StandardMaterial3D.new()
-	_earth = Image.create_from_data(g, g, false, Image.FORMAT_RGB8, out)
+		var grass: bool = f.cluster_of[id] == 0
+		var c := GRASS if grass else EARTH
+		var much := 0.94 + 0.12 * (hash(id) & 255) / 255.0
+		out[id * 4] = int(c.r * much * 255.0)
+		out[id * 4 + 1] = int(c.g * much * 255.0)
+		out[id * 4 + 2] = int(c.b * much * 255.0)
+		out[id * 4 + 3] = 0 if grass else 128
+	_earth = Image.create_from_data(g, g, false, Image.FORMAT_RGBA8, out)
 	_ground_of = ImageTexture.create_from_image(_earth)
-	m.albedo_texture = _ground_of
-	m.roughness = 1.0
-	m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://src/view/ground.gdshader")
+	m.set_shader_parameter("cells", _ground_of)
+	m.set_shader_parameter("grain", preload("res://assets/ground/grain.png"))
+	m.set_shader_parameter("yard", preload("res://assets/ground/yard.png"))
+	var hub: Dictionary = _rules.data["world"]["hub"]
+	m.set_shader_parameter("yard_box", Vector4(float(hub["x0"]) - 0.8, float(hub["z0"]) - 0.8, float(hub["x1"]) - float(hub["x0"]) + 1.6, float(hub["z1"]) - float(hub["z0"]) + 1.6))
+	m.set_shader_parameter("wide", g * f.cell)
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE * g * f.cell
+	plane.subdivide_width = 24                        # the air between is worked out at its corners
+	plane.subdivide_depth = 24
+	m.render_priority = 100                           # after the corn that stands on it
 	plane.material = m
 	_piece(plane)
 
@@ -161,7 +210,7 @@ func _show_straw(now := false) -> void:
 		return
 	var g: int = _rules.field.grid
 	for id in _straw:
-		_earth.set_pixel(id % g, id / g, Color("d9bd74").darkened(0.12 * (hash(id) & 255) / 255.0))
+		_earth.set_pixel(id % g, id / g, Color(STRAW.darkened(0.10 * (hash(id) & 255) / 255.0), 1.0))
 	_straw = []
 	_ground_of.update(_earth)
 
@@ -169,12 +218,7 @@ func _show_straw(now := false) -> void:
 func _fence(paint: Material) -> void:
 	const LONG := 3.2
 	var half: float = _rules.field.grid * _rules.field.cell * 0.5
-	var s := Shapes.new()
-	var wood := Color("a9713f")
-	s.box(Vector3(0, 0.6, 0), Vector3(0.14, 1.2, 0.14), wood.darkened(0.2))
-	for y: float in [0.5, 0.95]:
-		s.box(Vector3(LONG * 0.5, y, 0), Vector3(LONG, 0.12, 0.05), wood)
-	var mesh := s.mesh(paint)
+	var mesh: Mesh = Farm.fence(LONG).mesh(paint)
 	var count := ceili(half * 2.0 / LONG)
 	for side in 4:
 		var turn := Basis(Vector3.UP, PI * 0.5 * side)
@@ -191,15 +235,13 @@ func _fence(paint: Material) -> void:
 
 ## A flag in the middle of every field, over the corn: the larger the field, the higher and larger. It is what one steers by.
 func _flags(paint: Material) -> void:
-	var s := Shapes.new()                             # all of them in one mesh
+	var s := Shapes.new()                             # all of them in one mesh, and the stall with them
 	for k in _rules.field.clusters.size():
 		var c: Dictionary = _rules.field.clusters[k]
 		var big := sqrt(int(c["size"]) / 3000.0)
 		var at := Vector3(float(c["x"]), 0.0, float(c["z"]))
-		s.bar(at, at + Vector3(0, 7.0 * big, 0), 0.09, 0.06, 6, Color("7c4f2a"))
-		var cloth: Color = {3000: Color("fff3d8"), 5000: Color("36a394"), 7000: Color("7a64c8"), 10000: Color("ffb32e")}.get(int(c["size"]), Color.WHITE)
-		for side: float in [-1.0, 1.0]:
-			s.tri(at + Vector3(0.05, 7.0 * big, 0), at + Vector3(0.05, 5.2 * big, 0), at + Vector3(2.8 * big, 6.1 * big, 0), cloth, Vector3(0, 0, side))
+		Farm.flag(s, at, 7.0 * big, big, {3000: Color("fff3d8"), 5000: Color("36a394"), 7000: Color("7a64c8"), 10000: Color("ffb32e")}.get(int(c["size"]), Color.WHITE))
+	s.join(Farm.stall(), _spot("stall"))
 	_piece(s.mesh(paint))
 	var quad := QuadMesh.new()                        # over each flag, what the field gives; on gold when it was given
 	var badge := ShaderMaterial.new()
@@ -241,50 +283,27 @@ func _show_badges() -> void:
 		_badges.set_instance_custom_data(k, Color(maxi(0, Bonuses.ICONS.keys().find(_rules.buff(k)["stat"])), 1.0 if given else 0.0, 0.0, 0.0))
 
 func _house(paint: Material) -> void:
-	var s := Shapes.new()
-	var wood := Color("a9713f")
-	var beam := Color("7c4f2a")
-	for w in _rules.data["walls"]:
-		var a := Vector2(w["x0"], w["z0"])
-		var b := Vector2(w["x1"], w["z1"])
-		var along_x := b.x - a.x > b.y - a.y
-		s.box(Vector3((a.x + b.x) / 2.0, 1.75, (a.y + b.y) / 2.0), Vector3((b.x - a.x) * (1.0 if along_x else 0.5), 3.5, (b.y - a.y) * (0.5 if along_x else 1.0)), beam)      # behind the joints of the planks
-		for i in 6:                                   # planks
-			s.box(Vector3((a.x + b.x) / 2.0, 0.3 + i * 0.6, (a.y + b.y) / 2.0), Vector3(b.x - a.x + (0.0 if along_x else 0.04 * (i % 2)), 0.57, b.y - a.y + (0.04 * (i % 2) if along_x else 0.0)), wood.darkened(0.05 * (i % 3)))
-	s.box(Vector3(0.0, 0.03, 6.7), Vector3(11.6, 0.06, 8.4), Color("b98a58"))
-	for x: float in [-6.0, -2.2, 2.2, 6.0]:
-		s.box(Vector3(x, 1.85, 2.5), Vector3(0.36, 3.7, 0.42), beam)
-	s.box(Vector3(0.0, 3.35, 2.5), Vector3(12.4, 0.5, 0.36), beam)
-	var ridge := 6.4
-	for side: float in [-1.0, 1.0]:                   # two slopes of the roof, and the triangles under them
-		s.quad(Vector3(side * 7.0, 3.35, 1.4), Vector3(side * 7.0, 3.35, 11.8), Vector3(0.0, ridge, 11.8), Vector3(0.0, ridge, 1.4), Color("b5533c"), Vector3(side * 0.42, 0.9, 0.0).normalized())
-		s.quad(Vector3(side * 7.0, 3.35, 1.4), Vector3(0.0, ridge, 1.4), Vector3(0.0, ridge, 11.8), Vector3(side * 7.0, 3.35, 11.8), Color("6d4326"), Vector3(-side * 0.42, -0.9, 0.0).normalized())
-	s.tri(Vector3(-6.2, 3.6, 2.45), Vector3(0.0, 6.2, 2.45), Vector3(6.2, 3.6, 2.45), wood.lightened(0.08), Vector3(0, 0, -1))
-	for side: float in [-1.0, 1.0]:                   # the back gable is seen from within too
-		s.tri(Vector3(-6.2, 3.5, 10.85), Vector3(6.2, 3.5, 10.85), Vector3(0.0, 6.35, 10.85), wood, Vector3(0, 0, side))
-	var m := s.mesh(paint)
-	_piece(m).layers |= INDOORS
+	var house: RefCounted = Farm.house(_rules.data)
+	for t: Dictionary in _rules.data["tools"]:                 # the stands of the shop are of one piece with it
+		if t.has("stand"):
+			var at := Vector3(_rules.stand(t).x, 0.06, _rules.stand(t).y)
+			house.box(at + Vector3(0, 0.28, 0), Vector3(0.86, 0.56, 0.86), Color("7c4f2a"))
+			house.box(at + Vector3(0, 0.60, 0), Vector3(0.96, 0.08, 0.96), Color("e8c287"))
+	_piece(house.mesh(paint)).layers |= INDOORS
 
 func _spot(id: String) -> Vector3:
 	return Vector3(_rules.data[id]["x"], 0.0, _rules.data[id]["z"])
 
 func _machine(paint: Material) -> void:
 	var at := _spot("machine")
-	var s := Shapes.new()
-	var red := Color("d8412f")
-	s.box(Vector3(0, 0.45, 0), Vector3(1.9, 0.9, 1.9), red)
-	s.box(Vector3(0, 0.94, 0), Vector3(2.0, 0.08, 2.0), Color("f3dfae"))
-	for x: float in [-0.88, 0.88]:
-		for z: float in [-0.88, 0.88]:
-			s.box(Vector3(x, 1.7, z), Vector3(0.12, 1.5, 0.12), Color("f3dfae"))
-	s.box(Vector3(0, 2.52, 0), Vector3(2.1, 0.16, 2.1), red)
-	s.bar(Vector3(0, 2.6, 0), Vector3(0, 3.1, 0), 0.95, 0.12, 4, Color("f3dfae"), red)
-	for z: float in [-0.72, 0.72]:                    # the trough towards the middle of the hub: what waits is seen in it from the corn and from the house
-		s.box(Vector3(1.24, 0.82, z), Vector3(0.52, 0.46, 0.06), Color("7c838b"))
-	s.box(Vector3(1.49, 0.82, 0), Vector3(0.06, 0.46, 1.5), Color("8c9299"))
-	s.box(Vector3(1.24, 0.62, 0), Vector3(0.52, 0.06, 1.44), Color("5e646b"))
-	s.bar(Vector3(0, 1.75, 0), Vector3(0, 2.1, 0), 0.34, 0.42, 8, Color("8c9299"))
-	_piece(s.mesh(paint)).position = at
+	_maker = _piece(Farm.machine().mesh(paint))
+	_maker.position = at
+	var pane := StandardMaterial3D.new()
+	pane.vertex_color_use_as_albedo = true
+	pane.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	pane.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pane.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_piece(Farm.glass().mesh(pane), _maker)
 	var pop := Shapes.new()
 	popcorn_piece(pop, Vector3.ZERO, 0.11)
 	_kettle = _many(pop.mesh(Shapes.bright()), 14)
@@ -295,39 +314,18 @@ func _machine(paint: Material) -> void:
 		popcorn_piece(heap, Vector3(cos(a) * r, 0.30 * (1.0 - r), sin(a) * r), 0.13)
 	_tray = _piece(heap.mesh(Shapes.bright()))
 	_tray.position = at + Vector3(0, 1.0, 0)
-	_lamps = []
+	var lamp := Shapes.new()
+	lamp.lump(Vector3.ZERO, Vector3(0.12, 0.12, 0.12), 8, 5, Color.WHITE)
+	_lamps = _many(lamp.mesh(Shapes.bright()), 3, true)
 	for i in 3:                                       # one lights up for each third of the batch
-		var lamp := Shapes.new()
-		lamp.lump(Vector3.ZERO, Vector3(0.12, 0.12, 0.12), 8, 5, Color.WHITE)
-		var node := _piece(lamp.mesh())
-		var m := StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		node.material_override = m
-		node.position = at + Vector3(1.08, 2.52, -0.5 + i * 0.5)
-		_lamps.append(node)
+		_lamps.set_instance_transform(i, Transform3D(Basis(), at + Vector3(1.08, 2.52, -0.5 + i * 0.5)))
+		_lamps.set_instance_color(i, Color("6b4a3a"))
+	_lamps.visible_instance_count = 3
 
 static func popcorn_piece(s: RefCounted, at: Vector3, size: float) -> void:
 	for i in 4:
 		var a := i * 2.1 + at.x * 7.0
 		s.lump(at + Vector3(cos(a), 0.4 * sin(a * 1.7), sin(a)) * size * 0.45, Vector3.ONE * size * 0.55, 5, 3, [Color("fffaf0"), Color("fff0d2"), Color("f0dcb4"), Color("ffd77a")][i])
-
-func _stall(paint: Material) -> void:
-	var at := _spot("stall")
-	var s := Shapes.new()
-	s.box(Vector3(0, 0.5, 0), Vector3(2.7, 1.0, 1.5), Color("c98d4e"))
-	s.box(Vector3(0, 1.04, 0), Vector3(2.9, 0.1, 1.8), Color("e8c287"))
-	for x: float in [-1.3, 1.3]:
-		s.box(Vector3(x, 1.7, 0.0), Vector3(0.12, 1.5, 0.12), Color("7c4f2a"))
-	for i in 7:                                       # the striped roof
-		var x := -1.65 + i * 0.47
-		var c := Color("2f8f83") if i % 2 == 0 else Color("fff3d8")
-		s.quad(Vector3(x, 2.35, -1.25), Vector3(x + 0.47, 2.35, -1.25), Vector3(x + 0.47, 2.85, 0.0), Vector3(x, 2.85, 0.0), c, Vector3(0, 0.93, -0.37))
-		s.quad(Vector3(x, 2.85, 0.0), Vector3(x + 0.47, 2.85, 0.0), Vector3(x + 0.47, 2.35, 1.25), Vector3(x, 2.35, 1.25), c, Vector3(0, 0.93, 0.37))
-		s.quad(Vector3(x, 2.1, -1.26), Vector3(x + 0.47, 2.1, -1.26), Vector3(x + 0.47, 2.36, -1.26), Vector3(x, 2.36, -1.26), c, Vector3(0, 0, -1))
-		s.quad(Vector3(x, 2.1, 1.26), Vector3(x + 0.47, 2.1, 1.26), Vector3(x + 0.47, 2.36, 1.26), Vector3(x, 2.36, 1.26), c, Vector3(0, 0, 1))
-	for i in 3:                                       # coins on the counter: this is where money is
-		s.bar(Vector3(-0.8 + i * 0.22, 1.09, -0.45), Vector3(-0.8 + i * 0.22, 1.13 + 0.05 * i, -0.45), 0.1, 0.1, 10, Color("ffcf3f"))
-	_piece(s.mesh(paint)).position = at
 
 ## A stand for each tool, before the back wall of the house: seen from the middle of the hub through the open front.
 func _shop(paint: Material) -> void:
@@ -340,7 +338,6 @@ func _shop(paint: Material) -> void:
 	lamp.light_energy = 1.7
 	lamp.light_cull_mask = INDOORS                    # not on the grass outside, through the walls
 	add_child(lamp)
-	var bases := Shapes.new()
 	var ring := Shapes.new()                          # one, before the stand that is looked at
 	for i in 32:
 		var a := Vector3(cos(TAU * i / 32.0), 0, sin(TAU * i / 32.0))
@@ -355,8 +352,6 @@ func _shop(paint: Material) -> void:
 		if not t.has("stand"):
 			continue
 		var at := Vector3(_rules.stand(t).x, 0.06, _rules.stand(t).y)
-		bases.box(at + Vector3(0, 0.28, 0), Vector3(0.86, 0.56, 0.86), Color("7c4f2a"))
-		bases.box(at + Vector3(0, 0.60, 0), Vector3(0.96, 0.08, 0.96), Color("e8c287"))
 		var price := Label3D.new()
 		price.text = preload("res://src/view/hud.gd").money(int(t["cents"]))
 		price.font_size = 96
@@ -369,7 +364,6 @@ func _shop(paint: Material) -> void:
 		var shape: Mesh = Gear.mesh(t["id"], paint)
 		_stands[t["id"]] = {"tool": _piece(shape), "shape": shape, "price": price, "at": at}
 		_stands[t["id"]]["tool"].layers |= INDOORS
-	_piece(bases.mesh(paint)).layers |= INDOORS
 
 ## What can be paid is bright, what is looked at turns to the player and grows, what is owned is gone from its stand.
 func _show_shop() -> void:
@@ -396,28 +390,14 @@ func _make_hand(paint: Material) -> void:
 	_hand = Node3D.new()
 	_hand.scale = Vector3.ONE * NEAR
 	camera.add_child(_hand)
-	var s := Shapes.new()
-	var skin := Color("eab68b")
-	s.bar(Vector3(0.05, -0.12, 0.62), Vector3(0.0, 0.0, 0.10), 0.095, 0.07, 8, Color("3e74b8"))
-	s.bar(Vector3(0.0, 0.0, 0.12), Vector3(0.0, 0.01, 0.0), 0.058, 0.06, 8, skin)
-	s.lump(Vector3(0.0, 0.01, -0.07), Vector3(0.075, 0.04, 0.10), 8, 5, skin)
-	for i in 4:
-		var x := -0.055 + i * 0.037
-		s.bar(Vector3(x, 0.012, -0.14), Vector3(x * 1.1, 0.002, -0.215 - 0.012 * (1.5 - absf(i - 1.5))), 0.019, 0.015, 6, skin)
-	s.bar(Vector3(-0.065, 0.0, -0.04), Vector3(-0.12, 0.02, -0.12), 0.022, 0.017, 6, skin)
-	_open_hand = _piece(s.mesh(paint), _hand)
-	var f := Shapes.new()
-	f.bar(Vector3(0.12, -0.36, 1.45), Vector3(0.0, -0.03, 0.10), 0.13, 0.07, 8, Color("3e74b8"))      # long: at the end of a sweep its end is not seen
-	f.bar(Vector3(0.0, -0.03, 0.12), Vector3(0.0, -0.02, 0.03), 0.058, 0.06, 8, skin)
-	f.lump(Vector3(0.0, -0.02, -0.02), Vector3(0.07, 0.065, 0.075), 8, 6, skin)
-	for i in 4:                                       # the fingers round the grip
-		f.lump(Vector3(-0.045, 0.015 - i * 0.026, -0.075 + i * 0.004), Vector3(0.042, 0.017, 0.026), 6, 4, skin.darkened(0.06))
-	_fist = _piece(f.mesh(paint), _hand)
+	_open_hand = Gear.open_hand().mesh(paint)
+	_fist = Gear.fist().mesh(paint)
+	_glove = _piece(_open_hand, _hand)
 	_gears = {}
 	for id: String in _stands:
 		_gears[id] = _stands[id]["shape"]
 	_gear = _piece(null, _hand)
-	for part: MeshInstance3D in [_open_hand, _fist, _gear]:
+	for part: MeshInstance3D in [_glove, _gear]:
 		part.layers |= INDOORS
 
 func _make_falling(paint: Material) -> void:
@@ -428,8 +408,9 @@ func _make_falling(paint: Material) -> void:
 	_cobs = _many(cob.mesh(paint))
 	_stems = _many(CornView.corn_mesh(paint))
 	var bit := Shapes.new()
-	bit.quad(Vector3(-0.035, 0, -0.07), Vector3(0.035, 0, -0.05), Vector3(0.03, 0.012, 0.07), Vector3(-0.03, 0.012, 0.05), Color.WHITE, Vector3.UP)
-	bit.quad(Vector3(-0.035, 0, -0.07), Vector3(0.035, 0, -0.05), Vector3(0.03, 0.012, 0.07), Vector3(-0.03, 0.012, 0.05), Color.WHITE, Vector3.DOWN)
+	for face: Vector3 in [Vector3.UP, Vector3.DOWN]:                   # a torn piece of leaf: folded, with a point at either end
+		bit.tri(Vector3(0, 0, 0.085), Vector3(-0.036, 0.014, 0.01), Vector3(0, -0.004, -0.10), Color(0.90, 0.90, 0.90), face)
+		bit.tri(Vector3(0, 0, 0.085), Vector3(0.036, 0.014, 0.01), Vector3(0, -0.004, -0.10), Color.WHITE, face)
 	_bits = _many(bit.mesh(paint), MOST_BITS + PULLED, true)
 
 func _many(mesh: Mesh, most := MOST_FALLING, coloured := false) -> MultiMesh:
@@ -444,7 +425,76 @@ func _many(mesh: Mesh, most := MOST_FALLING, coloured := false) -> MultiMesh:
 	node.multimesh = m
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
+	_all_many.append(m)
 	return m
+
+## Where so many of a kind grow: always the same places, none nearer to a path than `gap` and none in a building.
+static func sown(data: Dictionary, count: int, gap: float) -> Array[Transform3D]:
+	var hub: Dictionary = data["world"]["hub"]
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 21 + count
+	var rows: Array[Transform3D] = []
+	for i in count * 3:
+		var at := Vector2(dice.randf_range(float(hub["x0"]) + 0.2, float(hub["x1"]) - 0.2), dice.randf_range(float(hub["z0"]) + 0.2, float(hub["z1"]) - 0.2))
+		var big := dice.randf_range(0.45, 1.05)
+		var turn := dice.randf() * TAU
+		if rows.size() < count and Farm.path(data, at) > gap and not Farm.built(data, at):
+			rows.append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3.ONE * big), Vector3(at.x, 0.0, at.y)))
+	return rows
+
+## Tufts and a few flowers in the yard, where neither a path nor a building is; and one mesh for the stubble round the player where corn was cut.
+func _make_grass() -> void:
+	_grass = ShaderMaterial.new()
+	_grass.shader = preload("res://src/view/grass.gdshader")
+	var tuft := Shapes.new()
+	for i in 4:
+		var a := i * 2.4
+		var out := Vector3(cos(a), 0, sin(a))
+		var side := out.cross(Vector3.UP) * 0.028
+		var c := Color("7fae48") if i % 2 == 0 else Color("a6cb62")
+		tuft.tri(out * 0.03 - side, out * 0.03 + side, out * (0.09 + 0.03 * (i % 3)) + Vector3(0, 0.17 + 0.05 * (i % 3), 0), c, Vector3.UP)
+	var flower := Shapes.new()
+	flower.tri(Vector3(-0.008, 0, 0), Vector3(0.008, 0, 0), Vector3(0, 0.20, 0), Color("6f9c3f"), Vector3.UP)
+	for i in 5:
+		var a := TAU * i / 5.0
+		var b := a + 0.95
+		flower.tri(Vector3(0, 0.20, 0), Vector3(cos(a) * 0.045, 0.215, sin(a) * 0.045), Vector3(cos(b) * 0.045, 0.215, sin(b) * 0.045), Color("fffaf0"), Vector3.UP)
+	flower.tri(Vector3(-0.014, 0.212, -0.010), Vector3(0.014, 0.212, -0.010), Vector3(0, 0.212, 0.016), Color("ffcf3f"), Vector3.UP)
+	var hub: Dictionary = _rules.data["world"]["hub"]
+	for kind: Array in [[tuft, TUFTS, 0.25], [flower, FLOWERS, 0.7]]:
+		var rows := sown(_rules.data, kind[1], kind[2])
+		var many := _many((kind[0] as Shapes).mesh(_grass), rows.size())
+		for i in rows.size():
+			many.set_instance_transform(i, rows[i])
+		many.visible_instance_count = rows.size()
+		(get_child(-1) as GeometryInstance3D).visibility_range_end = GRASS_TO
+		many.custom_aabb = AABB(Vector3(float(hub["x0"]), 0, float(hub["z0"])), Vector3(float(hub["x1"]) - float(hub["x0"]), 0.6, float(hub["z1"]) - float(hub["z0"])))
+	var stub := Shapes.new()
+	stub.bar(Vector3.ZERO, Vector3(0.012, 0.13, 0.0), 0.024, 0.021, 5, Color("a88f4a"), Color("d8c27a"))
+	for i in 3:
+		var a := i * 2.1 + 0.4
+		var out := Vector3(cos(a), 0, sin(a))
+		stub.tri(out * 0.02 + Vector3(0, 0.02, 0), out * 0.30 + Vector3(0, 0.02, 0) + out.cross(Vector3.UP) * 0.03, out * 0.36 + Vector3(0, 0.035, 0), Color("ecd58e") if i != 1 else Color("b9b45c"), Vector3.UP)
+	_stubble = _many(stub.mesh(_grass), STUBS)
+
+## Only what is near is worth a stub: the list is made anew when the player stands on another cell or something near was cut.
+func _show_stubble() -> void:
+	_grass.set_shader_parameter("now", _rules.tick / 60.0)
+	var f: RefCounted = _rules.field
+	var g: int = f.grid
+	var here := Vector2i((_rules.place() / f.cell).floor()) + Vector2i.ONE * (g / 2)
+	if here == _stood and _rules.harvested == _stubbed:
+		return
+	_stood = here
+	_stubbed = _rules.harvested
+	var count := 0
+	for y in range(maxi(0, here.y - STUB_CELLS), mini(g, here.y + STUB_CELLS + 1)):
+		for x in range(maxi(0, here.x - STUB_CELLS), mini(g, here.x + STUB_CELLS + 1)):
+			var id := y * g + x
+			if f.hp[id] == 0 and f.cluster_of[id] != 0 and count < STUBS and Vector2i(x, y).distance_squared_to(here) <= STUB_CELLS * STUB_CELLS:
+				_stubble.set_instance_transform(count, CornView.stand(f, id))
+				count += 1
+	_stubble.visible_instance_count = count
 
 func _make_signs(_paint: Material) -> void:
 	var s := Shapes.new()
@@ -485,9 +535,11 @@ func show_tick() -> void:
 	_show_falling()
 	_show_bits()
 	_show_straw()
+	_show_stubble()
 	_show_hub()
 	_show_badges()
 	_flights.show_tick()
+	_show_mist()
 	_show_hand()
 
 func _show_blows() -> void:
@@ -575,10 +627,15 @@ func _show_falling() -> void:
 		var from := stood.origin + Vector3(0, 1.25, 0)
 		var pulled := String(n["by"]) == "vacuum"
 		var place := from.lerp(mouth if pulled else bag, t * t if pulled else smoothstep(0.25, 1.0, t)) + Vector3(0, (0.12 if pulled else (2.6 if String(n["by"]) == "rocket" else 0.42)) * sin(PI * minf(1.0, t * 1.15)), 0)
-		_cobs.set_instance_transform(count, Transform3D(Basis(Vector3(0.6, 0.0, 0.8), t * 9.0).scaled(Vector3.ONE * lerpf(1.15, 0.30, smoothstep(0.2, 0.9, t)) * clampf((place.distance_to(_rules.eye()) - 0.15) / 0.95, 0.12, 1.0)), place))
+		_cobs.set_instance_transform(count, Transform3D(Basis(_way_of(int(n["plant"])), t * (6.0 + n["plant"] % 7) + n["plant"] % 6).scaled(Vector3.ONE * lerpf(1.15, 0.30, smoothstep(0.2, 0.9, t)) * clampf((place.distance_to(_rules.eye()) - 0.15) / 2.2, 0.10, 1.0)), place))
 		count += 1
 	_stems.visible_instance_count = count
 	_cobs.visible_instance_count = count
+
+## A direction of its own for each plant: what flies from many at once does not turn like one.
+static func _way_of(plant: int) -> Vector3:
+	var h := hash(plant * 37 + 5)
+	return Vector3((h & 255) - 127.4, ((h >> 8) & 255) - 127.4, ((h >> 16) & 255) - 127.4).normalized()
 
 ## Leaf flies at every blow, and kernels when the plant falls. Where each bit is follows from the plant, its own number and its age.
 func _show_bits() -> void:
@@ -630,6 +687,84 @@ func _show_pull(count: int) -> int:
 		count += 1
 	return count
 
+## Dust where a plant falls, steam over the popcorn, and what a shot and a burst leave in the air: soft round clouds that always face the eye, in one mesh
+## and never more than MISTS of them.
+func _make_mist() -> void:
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://src/view/mist.gdshader")
+	var quad := QuadMesh.new()
+	quad.material = m
+	_mist = _many(quad, MISTS, true)
+
+func _cloud(count: int, at: Vector3, wide: float, c: Color, thick: float) -> int:
+	var near := clampf((at.distance_to(_is) - 0.6 - wide * 0.5) / 1.4, 0.0, 1.0)      # none lies on the eye
+	if count >= MISTS or thick * near < 0.01:
+		return count
+	_mist.set_instance_transform(count, Transform3D(Basis().scaled(Vector3.ONE * wide), at))
+	_mist.set_instance_color(count, Color(c, thick * near))
+	return count + 1
+
+func _show_mist() -> void:
+	var count := 0
+	if _rules.popping_until != 0 or _last("popped") < 60:
+		var over := _spot("machine") + Vector3(0, 3.05, 0)
+		for i in 7:
+			var t := fposmod(_rules.tick / 150.0 + i / 7.0, 1.0)
+			var rises := 1.0 if _rules.popping_until != 0 else 1.0 - _last("popped") / 60.0
+			count = _cloud(count, over + Vector3(0.22 * sin(t * 5.0 + i), 1.5 * t, 0.18 * cos(t * 4.0 + i * 2.0)), 0.35 + 0.75 * t, Color("fffaf0"), 0.42 * sin(PI * t) * rises)
+	var plants := 0
+	for i in range(_rules.news.size() - 1, -1, -1):
+		var n: Dictionary = _rules.news[i]
+		var age: int = _rules.tick - int(n["tick"])
+		if age >= 50 or count >= MISTS:
+			break
+		match String(n["kind"]):
+			"harvested":
+				plants += 1
+				if age < 34 and plants <= 14:
+					var t := age / 34.0
+					var at: Vector2 = _rules.field.centre(int(n["plant"]))
+					count = _cloud(count, Vector3(at.x, 0.18 + 0.35 * t, at.y), 0.45 + 0.9 * t, Color("cdb083"), 0.40 * (1.0 - t) * minf(1.0, age / 3.0))
+			"shot":
+				if age < 12:
+					count = _cloud(count, _mouth() + Vector3(0, 0.05 + 0.02 * age, 0), 0.10 + 0.03 * age, Color("fffdf4"), 0.5 * (1.0 - age / 12.0))
+			"blast":
+				var t := age / 50.0
+				var mid: Vector3 = _flights._middle(int(n["plant"]), float(n["yaw"]))
+				var far := 1.0 - (1.0 - t) * (1.0 - t)
+				for k in 12:
+					var a := TAU * k / 12.0 + 0.3 * (k % 3)
+					count = _cloud(count, Vector3(mid.x + cos(a) * (0.8 + 4.2 * far), 0.35 + 0.7 * t, mid.z + sin(a) * (0.8 + 4.2 * far)), 1.1 + 1.9 * far, Color("dcc79c"), 0.55 * (1.0 - t) * (1.0 - t))
+	_mist.visible_instance_count = count
+
+## Everything that will first be seen in the middle of a burst is drawn once at the start, as small as a grain of dust before the eye: the graphics card has then
+## made ready what it needs, and the first rocket costs no more than the second.
+func _warm_up() -> void:
+	_warm -= 1
+	var grain := Transform3D(Basis().scaled(Vector3.ONE * 0.0002), camera.position - camera.basis.z * 0.5)
+	if _warm == WARM - 1:
+		for of: MultiMesh in _all_many:                          # a copy of its own: what shows the news sets the true one back to none in the same tick
+			var one := MultiMesh.new()
+			one.transform_format = MultiMesh.TRANSFORM_3D
+			one.use_colors = of.use_colors
+			one.mesh = of.mesh
+			one.instance_count = 1
+			one.set_instance_transform(0, grain)
+			var node := MultiMeshInstance3D.new()
+			node.multimesh = one
+			add_child(node)
+			_copies.append(node)
+		for id: Node3D in _flights.get_children() + [_arrow, _tray]:
+			var still := id as MeshInstance3D
+			if still != null and not still.visible:
+				var copy := _piece(still.mesh)
+				copy.transform = grain
+				_copies.append(copy)
+	elif _warm == 0:
+		for copy in _copies:
+			copy.queue_free()
+		_copies = []
+
 ## Where the mouth of the vacuum is in the world, a little before the eye.
 func _mouth() -> Vector3:
 	return _rules.eye() + Basis.from_euler(Vector3(_rules.pitch, _rules.yaw, 0.0)) * Vector3(0.16, -0.22, -0.95)
@@ -649,13 +784,14 @@ func _show_hub() -> void:
 	_kettle.visible_instance_count = jumps
 	for i in 3:
 		var on: bool = pops and (1.0 - left) * 3.0 >= i or _rules.tray > 0
-		(_lamps[i].material_override as StandardMaterial3D).albedo_color = Color("ffe066") if on else Color("6b4a3a")
+		_lamps.set_instance_color(i, Color("ffe066") if on else Color("6b4a3a"))
+	_maker.position = _spot("machine") + (Vector3(0.007 * sin(_rules.tick * 1.7), 0.006 * absf(sin(_rules.tick * 1.1)), 0.0) if pops else Vector3.ZERO)
 	_goods.show_tick()
 	_show_shop()
 	var to := wanted()
 	_arrow.visible = to != ""
 	if to != "":
-		_arrow.position = _spot(to) + Vector3(0, (4.1 if to == "house" else 3.5) + 0.18 * sin(_rules.tick / 60.0 * 5.0), 0)
+		_arrow.position = _spot(to) + Vector3(0, {"house": 4.1, "stall": 5.1}.get(to, 4.2) + 0.18 * sin(_rules.tick / 60.0 * 5.0), 0)
 		_arrow.rotation.y = _rules.tick / 60.0 * 1.5
 	for id in _rings:
 		_rings[id].visible = id == to
@@ -663,8 +799,7 @@ func _show_hub() -> void:
 ## The hand goes back a moment before the next blow, is at the plant in the tick of the blow, and comes home. It goes to where that plant is, also
 ## when it stands beside the middle of the picture.
 func _show_hand() -> void:
-	_open_hand.visible = _rules.held == "hand"
-	_fist.visible = not _open_hand.visible
+	_glove.mesh = _open_hand if _rules.held == "hand" else _fist
 	_gear.visible = _gears.has(_rules.held)
 	if _gear.visible:
 		_gear.mesh = _gears[_rules.held]
@@ -677,7 +812,7 @@ func _show_hand() -> void:
 	if _rules.holding and since > 16 and till >= 0 and till < DRAW_BACK and not _next.is_empty():
 		back = smoothstep(0.0, 1.0, 1.0 - till / float(DRAW_BACK))
 	var bob := Vector3(sin(_rules.walked * 2.6) * 0.012, -absf(cos(_rules.walked * 2.6)) * 0.016, 0.0)
-	var rest := Vector3(0.24, -0.23, -0.52) + bob
+	var rest := Vector3(0.15 if _upright and _rules.held in ["vacuum", "gun", "rocket"] else 0.24, -0.23, -0.52) + bob      # what is broad is nearer to the middle where the glass is narrow
 	var to := Vector3(0.06, -0.10, -0.80)
 	var hit := _last_blow()
 	if hit >= 0 and out > 0.0:
@@ -735,5 +870,8 @@ func look(part: float, turn: Vector2) -> void:
 	var shaken: float = _flights.shake                  # the picture only: where one aims stays where it was
 	camera.rotation = Vector3(clampf(_rules.pitch + turn.y - _kick + shaken * sin(_rules.tick * 1.9), -1.5, 1.5), _rules.yaw + turn.x, shaken * 0.8 * sin(_rules.tick * 2.3))
 	var shape := get_viewport().get_visible_rect().size      # upright, the width is what one needs to see
-	camera.keep_aspect = Camera3D.KEEP_WIDTH if shape.y > shape.x else Camera3D.KEEP_HEIGHT
-	camera.fov = 64.0 if shape.y > shape.x else 74.0
+	_upright = shape.y > shape.x
+	camera.keep_aspect = Camera3D.KEEP_WIDTH if _upright else Camera3D.KEEP_HEIGHT
+	camera.fov = 64.0 if _upright else 74.0
+	if _warm > 0:
+		_warm_up()

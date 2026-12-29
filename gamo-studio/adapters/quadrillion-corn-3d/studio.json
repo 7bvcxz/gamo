@@ -92,7 +92,17 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/play/views.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/test_again.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/test_art.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
@@ -115,6 +125,13 @@
       "where": "tests/test_upgrades.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
+    }
+  ],
+  "time_exceptions": [
+    {
+      "where": "src/view/sound.gd:_exit_tree",
+      "rule": "os_delay",
+      "reason": "once, when the game leaves the tree and no tick follows: the speakers' own thread needs a moment to let go of a sound that was still playing, or the engine reports it as leaked at exit; never in a browser"
     }
   ],
   "commands": [
@@ -976,6 +993,11 @@
       "note": "A key for an action"
     },
     {
+      "where": "src/settings.gd:gain",
+      "class": "io",
+      "note": "What the slider means to the ear"
+    },
+    {
       "where": "src/settings.gd:apply",
       "class": "io",
       "note": "The engine's own table of keys, made from this"
@@ -1051,9 +1073,19 @@
       "note": "The same plant from a few steps away"
     },
     {
+      "where": "src/view/corn_view.gd:thin_mesh",
+      "class": "presentation",
+      "note": "The same plant when it is a finger high"
+    },
+    {
       "where": "src/view/corn_view.gd:clump_mesh",
       "class": "presentation",
       "note": "Four plants of a block from far away, three triangles each"
+    },
+    {
+      "where": "src/view/corn_view.gd:hedge_mesh",
+      "class": "presentation",
+      "note": "And from where a plant is no higher than a letter"
     },
     {
       "where": "src/view/corn_view.gd:tint",
@@ -1141,6 +1173,106 @@
       "note": "How many plants the picture stands for"
     },
     {
+      "where": "src/view/farm.gd:to_sun",
+      "class": "presentation",
+      "note": "to sun"
+    },
+    {
+      "where": "src/view/farm.gd:_of",
+      "class": "presentation",
+      "note": "of"
+    },
+    {
+      "where": "src/view/farm.gd:some",
+      "class": "presentation",
+      "note": "some"
+    },
+    {
+      "where": "src/view/farm.gd:_aged",
+      "class": "presentation",
+      "note": "aged"
+    },
+    {
+      "where": "src/view/farm.gd:_dim",
+      "class": "presentation",
+      "note": "dim"
+    },
+    {
+      "where": "src/view/farm.gd:path",
+      "class": "presentation",
+      "note": "Metres from here to the nearest path's edge; less than nothing is on it"
+    },
+    {
+      "where": "src/view/farm.gd:built",
+      "class": "presentation",
+      "note": "Whether something is built here"
+    },
+    {
+      "where": "src/view/farm.gd:house",
+      "class": "presentation",
+      "note": "house"
+    },
+    {
+      "where": "src/view/farm.gd:_windows",
+      "class": "presentation",
+      "note": "windows"
+    },
+    {
+      "where": "src/view/farm.gd:_roof",
+      "class": "presentation",
+      "note": "Two slopes of shingles, each row a little over the one below it, no two of quite the same red"
+    },
+    {
+      "where": "src/view/farm.gd:_gable",
+      "class": "presentation",
+      "note": "The triangle over the front"
+    },
+    {
+      "where": "src/view/farm.gd:cob",
+      "class": "presentation",
+      "note": "A corncob as a sign"
+    },
+    {
+      "where": "src/view/farm.gd:machine",
+      "class": "presentation",
+      "note": "A cart with a glass box on it, a kettle in the box and a striped roof over it"
+    },
+    {
+      "where": "src/view/farm.gd:glass",
+      "class": "presentation",
+      "note": "The panes, and the streaks of light on them"
+    },
+    {
+      "where": "src/view/farm.gd:_ring",
+      "class": "presentation",
+      "note": "ring"
+    },
+    {
+      "where": "src/view/farm.gd:_medal",
+      "class": "presentation",
+      "note": "medal"
+    },
+    {
+      "where": "src/view/farm.gd:stall",
+      "class": "presentation",
+      "note": "stall"
+    },
+    {
+      "where": "src/view/farm.gd:bag",
+      "class": "presentation",
+      "note": "A paper bag in stripes, full to the top and over it"
+    },
+    {
+      "where": "src/view/farm.gd:fence",
+      "class": "presentation",
+      "note": "fence"
+    },
+    {
+      "where": "src/view/farm.gd:flag",
+      "class": "presentation",
+      "note": "flag"
+    },
+    {
       "where": "src/view/flights.gd:build",
       "class": "presentation",
       "note": "build"
@@ -1189,6 +1321,26 @@
       "where": "src/view/gear.gd:mesh",
       "class": "presentation",
       "note": "mesh"
+    },
+    {
+      "where": "src/view/gear.gd:_finger",
+      "class": "presentation",
+      "note": "finger"
+    },
+    {
+      "where": "src/view/gear.gd:_arm",
+      "class": "presentation",
+      "note": "arm"
+    },
+    {
+      "where": "src/view/gear.gd:open_hand",
+      "class": "presentation",
+      "note": "open hand"
+    },
+    {
+      "where": "src/view/gear.gd:fist",
+      "class": "presentation",
+      "note": "fist"
     },
     {
       "where": "src/view/gear.gd:_rake",
@@ -1341,6 +1493,16 @@
       "note": "build"
     },
     {
+      "where": "src/view/pause.gd:_line",
+      "class": "presentation",
+      "note": "line"
+    },
+    {
+      "where": "src/view/pause.gd:_slider",
+      "class": "presentation",
+      "note": "slider"
+    },
+    {
       "where": "src/view/pause.gd:_icon",
       "class": "presentation",
       "note": "icon"
@@ -1376,9 +1538,19 @@
       "note": "slide"
     },
     {
+      "where": "src/view/pause.gd:_louder",
+      "class": "presentation",
+      "note": "All the way to the left is no sound, and any other place is sound again"
+    },
+    {
       "where": "src/view/pause.gd:_change_sound",
       "class": "presentation",
       "note": "change sound"
+    },
+    {
+      "where": "src/view/pause.gd:_change_buzz",
+      "class": "presentation",
+      "note": "change buzz"
     },
     {
       "where": "src/view/pause.gd:_swap_hands",
@@ -1446,14 +1618,34 @@
       "note": "A leaf that bends over"
     },
     {
+      "where": "src/view/shapes.gd:blade",
+      "class": "presentation",
+      "note": "A long leaf as corn has them"
+    },
+    {
       "where": "src/view/shapes.gd:_leaf_part",
       "class": "presentation",
       "note": "leaf part"
     },
     {
+      "where": "src/view/shapes.gd:join",
+      "class": "presentation",
+      "note": "All of another shape, moved"
+    },
+    {
       "where": "src/view/shapes.gd:corners",
       "class": "presentation",
       "note": "corners"
+    },
+    {
+      "where": "src/view/shapes.gd:shade",
+      "class": "presentation",
+      "note": "The light that never moves, put into the colours of what was added since corner `from`"
+    },
+    {
+      "where": "src/view/shapes.gd:block",
+      "class": "presentation",
+      "note": "A box with its edges cut off"
     },
     {
       "where": "src/view/shapes.gd:mesh",
@@ -1471,9 +1663,39 @@
       "note": "paint"
     },
     {
+      "where": "src/view/sky.gd:_way",
+      "class": "presentation",
+      "note": "way"
+    },
+    {
+      "where": "src/view/sky.gd:colour",
+      "class": "presentation",
+      "note": "colour"
+    },
+    {
+      "where": "src/view/sky.gd:_rise",
+      "class": "presentation",
+      "note": "rise"
+    },
+    {
+      "where": "src/view/sky.gd:_trees",
+      "class": "presentation",
+      "note": "trees"
+    },
+    {
+      "where": "src/view/sky.gd:mesh",
+      "class": "presentation",
+      "note": "mesh"
+    },
+    {
       "where": "src/view/sound.gd:build",
       "class": "presentation",
       "note": "build"
+    },
+    {
+      "where": "src/view/sound.gd:_exit_tree",
+      "class": "presentation",
+      "note": "exit tree"
     },
     {
       "where": "src/view/sound.gd:forget",
@@ -1481,9 +1703,29 @@
       "note": "Nothing that has been is told again"
     },
     {
+      "where": "src/view/sound.gd:hush",
+      "class": "presentation",
+      "note": "The world stands, or nobody looks at it"
+    },
+    {
+      "where": "src/view/sound.gd:_let_wind",
+      "class": "presentation",
+      "note": "Said only when it changes"
+    },
+    {
       "where": "src/view/sound.gd:show_tick",
       "class": "presentation",
       "note": "show tick"
+    },
+    {
+      "where": "src/view/sound.gd:_show_air",
+      "class": "presentation",
+      "note": "The wind, louder among leaves; a footfall for every stride, which there is a brush of leaves; and now and then a bird"
+    },
+    {
+      "where": "src/view/sound.gd:_in_leaves",
+      "class": "presentation",
+      "note": "Whether corn stands within an arm of the player"
     },
     {
       "where": "src/view/sound.gd:_near",
@@ -1751,11 +1993,6 @@
       "note": "popcorn piece"
     },
     {
-      "where": "src/view/world_view.gd:_stall",
-      "class": "presentation",
-      "note": "stall"
-    },
-    {
       "where": "src/view/world_view.gd:_shop",
       "class": "presentation",
       "note": "A stand for each tool, before the back wall of the house"
@@ -1779,6 +2016,21 @@
       "where": "src/view/world_view.gd:_many",
       "class": "presentation",
       "note": "many"
+    },
+    {
+      "where": "src/view/world_view.gd:sown",
+      "class": "presentation",
+      "note": "Where so many of a kind grow"
+    },
+    {
+      "where": "src/view/world_view.gd:_make_grass",
+      "class": "presentation",
+      "note": "Tufts and a few flowers in the yard, where neither a path nor a building is; and one mesh for the stubble round the player where corn was cut"
+    },
+    {
+      "where": "src/view/world_view.gd:_show_stubble",
+      "class": "presentation",
+      "note": "Only what is near is worth a stub"
     },
     {
       "where": "src/view/world_view.gd:_make_signs",
@@ -1811,6 +2063,11 @@
       "note": "show falling"
     },
     {
+      "where": "src/view/world_view.gd:_way_of",
+      "class": "presentation",
+      "note": "A direction of its own for each plant"
+    },
+    {
       "where": "src/view/world_view.gd:_show_bits",
       "class": "presentation",
       "note": "Leaf flies at every blow, and kernels when the plant falls"
@@ -1819,6 +2076,26 @@
       "where": "src/view/world_view.gd:_show_pull",
       "class": "presentation",
       "note": "While the vacuum runs, leaves leave the plants it will strike next and fly into its mouth, turning as they go"
+    },
+    {
+      "where": "src/view/world_view.gd:_make_mist",
+      "class": "presentation",
+      "note": "Dust where a plant falls, steam over the popcorn, and what a shot and a burst leave in the air"
+    },
+    {
+      "where": "src/view/world_view.gd:_cloud",
+      "class": "presentation",
+      "note": "cloud"
+    },
+    {
+      "where": "src/view/world_view.gd:_show_mist",
+      "class": "presentation",
+      "note": "show mist"
+    },
+    {
+      "where": "src/view/world_view.gd:_warm_up",
+      "class": "presentation",
+      "note": "Everything that will first be seen in the middle of a burst is drawn once at the start, as small as a grain of dust before the eye"
     },
     {
       "where": "src/view/world_view.gd:_mouth",

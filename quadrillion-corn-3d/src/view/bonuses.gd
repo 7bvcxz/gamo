@@ -12,7 +12,7 @@ var _rules: RefCounted = null
 var _icons: Dictionary = {}
 var _pop: Texture2D = preload("res://assets/icons/one_pop.svg")
 var _font: Font = ThemeDB.fallback_font
-var _beside := Vector2.ZERO                # where the count of the field ends
+var _beside := Vector2.ZERO                # where the field's own bonus begins: after the count, or under it
 var _high := 38.0                          # where the row of what is given for good is: under the count and the bags on an upright glass
 var _shown := ""                           # what was drawn last: nothing is drawn again that is the same
 
@@ -29,8 +29,8 @@ static func percent(bp: int) -> String:
 func show_tick(rules: RefCounted, count: Control, paused: bool) -> void:
 	_rules = rules
 	visible = not paused
-	_high = 38.0 if size.x > size.y else 176.0
-	_beside = count.position + Vector2(count.size.x + 18.0, count.size.y * 0.5)
+	_high = 38.0 if size.x > size.y else 228.0
+	_beside = count.position + Vector2(count.size.x + 18.0, count.size.y * 0.5) if size.x > size.y else Vector2(20.0, 176.0)      # upright, the pause button is where a long count ends
 	var moves: bool = rules.tick - rules.zone_since <= 16 or not _feasts().is_empty()
 	var now := "%d %s %s %s %s" % [rules.zone, rules.lasting, _beside, size, rules.zone >= 0 and rules.cleared(rules.zone)]
 	if moves or now != _shown:

@@ -296,6 +296,31 @@
       }
     },
     {
+      "id": "art",
+      "type": "godot-script",
+      "title": "The picture, the sound and the shaking of the phone (tests/test_art.gd)",
+      "requirements": [
+        "REQ-ART",
+        "REQ-HEARD",
+        "REQ-FELT"
+      ],
+      "paths": [
+        "src/**",
+        "assets/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_art.gd"
+      }
+    },
+    {
       "id": "rules",
       "type": "godot-script",
       "title": "The save, and the confirmed numbers (tests/test_rules.gd)",

@@ -43,7 +43,9 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	if OS.has_feature("web"):
 		# a tab that is closed tells the game nothing: the page does, just before
-		_on_leave = JavaScriptBridge.create_callback(func(_args: Array) -> void: save())
+		_on_leave = JavaScriptBridge.create_callback(func(_args: Array) -> void:
+			sound.hush()                      # the page's speakers go on without the game; the next tick lets the wind in again
+			save())
 		JavaScriptBridge.get_interface("window").addEventListener("pagehide", _on_leave)
 		JavaScriptBridge.get_interface("document").addEventListener("visibilitychange", _on_leave)
 	view = WorldView.new()
@@ -80,7 +82,7 @@ func _ready() -> void:
 	sheet.changed.connect(_settings_changed)
 	sheet.again_wanted.connect(_begin_again)
 	sheet.qa_wanted.connect(func() -> void: set_qa(not rules.qa))
-	sound.on = settings.sound
+	sound.gain = settings.gain()
 	hud.name_keys(settings)
 	get_window().size_changed.connect(_fit)
 	_fit()
@@ -90,7 +92,9 @@ func _ready() -> void:
 func _settings_changed() -> void:
 	settings.apply()
 	settings.write()
-	sound.on = settings.sound
+	if sound.gain != settings.gain():
+		sound.gain = settings.gain()
+		sound.play("pop_2", 0.7)          # so loud it is now
 	hud.name_keys(settings)
 
 ## A canvas as wide as the picture needs, on its side or upright, so that a thumb's button is a thumb wide on both.
@@ -174,6 +178,7 @@ func _physics_process(_delta: float) -> void:
 		save()
 	view.show_tick()
 	if smooth:
+		sound.buzz = settings.buzz and touch.visible
 		sound.show_tick(rules)            # Studio runs many times faster than anyone could listen
 	hud.show_tick(rules, paused, touch.visible)
 	tree.show_tick()
@@ -310,6 +315,7 @@ func set_paused(on: bool) -> void:
 	_show_page()
 	if on:
 		_rest()
+		sound.hush()
 		sheet.for_fingers(touch.visible)
 		sheet.show_qa(may_qa(), rules.qa)
 		sheet.show_now()

@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode world_vertex_coords, cull_disabled, diffuse_lambert, specular_disabled;
+render_mode world_vertex_coords, cull_disabled, unshaded, fog_disabled;
+#include "res://src/view/air.gdshaderinc"
 #define NEAR
 // Corn: every plant of a chunk is one instance of one mesh. The wind and what a blow does to the plants around it are here, so a field that
 // moves costs nothing on the processor. NEAR is taken out for the clumps (corn_view.gd): no blow reaches them. What the wind and a blow need is said once a tick for all plants (world_view.gd).
@@ -15,7 +16,7 @@ uniform ivec2 aims_at = ivec2(-99999);                         // the cell of it
 
 uniform vec2 body;                  // where the player stands: leaves give way, and none goes through the eye
 
-varying vec3 shade;
+varying vec3 shade;                 // the colour of the side that is seen, with the light and the air in it
 
 void vertex() {
 	vec3 root = MODEL_MATRIX[3].xyz;
@@ -46,10 +47,17 @@ void vertex() {
 #endif
 	ivec2 grid = textureSize(tints, 0);
 	vec3 of_field = texelFetch(tints, clamp(ivec2(floor(root.xz / cell)) + grid / 2, ivec2(0), grid - 1), 0).rgb * 2.0;
-	shade = of_field * mix(vec3(0.95, 1.02, 0.86), vec3(1.30, 1.18, 0.98), own) * (0.50 + 0.65 * smoothstep(0.0, 1.7, high)) * (1.0 + 0.45 * lit);
+	// each plant a green of its own; dark at the foot, where little light comes; and a leaf between the eye and the sun lets it through
+	vec3 look = VERTEX - CAMERA_POSITION_WORLD;
+	float far = length(look);
+	float through = max(0.0, dot(look, TO_SUN) / far);
+	through *= through * smoothstep(0.5, 1.8, high);
+	vec3 of_plant = mix(vec3(0.80, 0.94, 0.80), vec3(1.14, 1.06, 0.90), own);
+	shade = COLOR.rgb * of_field * of_plant * (0.34 + 0.70 * smoothstep(0.0, 1.8, high)) * (1.0 + 0.38 * lit) * (vec3(1.0) + vec3(0.42, 0.34, 0.05) * through);
+	vec3 way = normalize(NORMAL);
+	shade = through_the_air(in_the_light(shade, dot(way, look) > 0.0 ? -way : way), far);      // a leaf is flat: which side is seen is known at its corners
 }
 
 void fragment() {
-	ALBEDO = pow(COLOR.rgb, vec3(2.2)) * shade;
-	ROUGHNESS = 1.0;
+	ALBEDO = shade;
 }

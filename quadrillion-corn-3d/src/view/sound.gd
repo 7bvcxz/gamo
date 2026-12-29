@@ -1,5 +1,5 @@
 extends Node
-## What is heard. Each sound follows from the rules' news, as the picture does; nothing here is asked by a rule.
+## What is heard, and what a phone lets the hand feel. Each sound follows from the rules' news, as the picture does; nothing here is asked by a rule.
 ## Every file peaks at PEAK (tools/build_sfx.py), so the loudest moment is known before it is played: a sound that would take all that sound together
 ## over MOST is played softer, or not at all. A browser plays them past the engine's buses, where no limiter can help.
 
@@ -29,13 +29,26 @@ const HEARD := {
 }
 ## What a blow of a tool adds to the sound of the plants.
 const TOOLS := {"rake": ["rake", 0.5], "vacuum": ["suck", 0.42]}
+## What a phone does at it, in thousandths of a second: the longest of a tick, and not again before BUZZ_GAP. [초안]
+const FELT := {"hit": 9, "harvested": 16, "bonk": 14, "shot": 12, "refused": 28, "sold": 24, "bought": 24, "got": 40, "fired": 36, "blast": 80, "cleared": 140}
+const BUZZ_GAP := 6                        # ticks
+const WIND := [0.07, 0.15]                 # how loud the wind is: in the yard, and in the leaves
+const STRIDE := 1.75                       # metres between two footfalls that are heard
+const BIRDS := ["bird_1", "bird_2", "bird_3"]
+const BIRD_EVERY := 420                    # ticks; in two of three such times one bird is heard somewhere
 const POPS := ["pop_1", "pop_2", "pop_3", "pop_4"]
 const POP_EVERY := 5                       # ticks; about three of four are heard, so that it never ticks like a clock
 
-var on := true
+var gain := 1.0                            # the player's own: 0 is silence
+var buzz := false                          # whether there is a phone in the hand, and it may
+var felt := 0                              # how often it did: for tests
 var _files: Dictionary = {}
 var _voices: Array[AudioStreamPlayer] = []
 var _loud: PackedFloat32Array = []
+var _wind: AudioStreamPlayer = null
+var _breeze := 0.0                         # how loud the wind is now
+var _stride := 0                           # footfalls so far
+var _felt_at := -1000                      # the tick of the last buzz
 var _heard := 0                            # the news already heard
 var played: Dictionary = {}                # file -> how often: for tests
 
@@ -47,21 +60,50 @@ func build() -> void:
 			_files[id] = load("res://assets/sounds/%s.wav" % id)
 	for id: String in TOOLS:
 		_files[TOOLS[id][0]] = load("res://assets/sounds/%s.wav" % TOOLS[id][0])
+	for id: String in BIRDS + ["step", "brush_1", "brush_2"]:
+		_files[id] = load("res://assets/sounds/%s.wav" % id)
+	if OS.has_feature("web"):                 # a page has to unpack a sound before it can play it: now, and not in the middle of the first burst
+		for id: String in _files:
+			AudioServer.register_stream_as_sample(_files[id])
+	_wind = AudioStreamPlayer.new()
+	_wind.stream = load("res://assets/sounds/wind.wav")
+	add_child(_wind)
 	for i in VOICES:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_voices.append(p)
 		_loud.append(0.0)
 
+func _exit_tree() -> void:
+	for p: AudioStreamPlayer in [_wind] + _voices:
+		p.stop()                          # what still plays when the game ends is never given back, and the speakers' own thread needs a moment for it
+	if not OS.has_feature("web"):
+		OS.delay_msec(60)
+
 ## Nothing that has been is told again: after a save was read, or a new game begun.
 func forget(rules: RefCounted) -> void:
 	_heard = rules.news_count
+	_stride = int(rules.walked / STRIDE)
+	_felt_at = -1000
+
+## The world stands, or nobody looks at it: the wind stops with it.
+func hush() -> void:
+	_let_wind(false)
+
+## Said only when it changes: a browser begins a sound anew, with a copy of all of it, each time it is told to go on, even when it does. Told in every tick,
+## the wind took two gigabytes, and a phone closed the page and all that was open beside it.
+func _let_wind(blows: bool) -> void:
+	if _wind.stream_paused == blows:
+		_wind.stream_paused = not blows
 
 func show_tick(rules: RefCounted) -> void:
 	if rules.news_count < _heard:
 		_heard = 0
+	var shakes := 0
 	var told: Dictionary = {}                 # kind -> how many of it are heard in this tick: twenty plants cut together are a few sounds, not twenty
 	for n in rules.news:
+		if int(n["seq"]) > _heard and FELT.has(String(n["kind"])):
+			shakes = maxi(shakes, FELT[String(n["kind"])])
 		if int(n["seq"]) > _heard and HEARD.has(String(n["kind"])):
 			var kind := String(n["kind"])
 			var row: Array = HEARD[kind]
@@ -73,10 +115,45 @@ func show_tick(rules: RefCounted) -> void:
 			if told[kind] <= files.size():
 				play(files[int(n["seq"]) % files.size()], float(row[1]) * _near(rules, row[2]) * (1.0 if not struck or int(n["of"]) == 1 else 0.6))
 	_heard = rules.news_count
+	if shakes > 0 and buzz and rules.tick - _felt_at >= BUZZ_GAP:
+		_felt_at = rules.tick
+		felt += 1
+		Input.vibrate_handheld(shakes)
+	_show_air(rules)
 	if rules.popping_until != 0 and rules.tick % POP_EVERY == 0:
 		var h := hash(int(rules.tick))
 		if h & 3 != 0:
 			play(POPS[(h >> 4) & 3], (0.16 + 0.02 * ((h >> 8) & 7)) * _near(rules, "machine"))
+
+## The wind, louder among leaves; a footfall for every stride, which there is a brush of leaves; and now and then a bird.
+func _show_air(rules: RefCounted) -> void:
+	var leaves := _in_leaves(rules)
+	_breeze = move_toward(_breeze, float(WIND[1 if leaves else 0]), 0.002)
+	if gain > 0.0:
+		if not _wind.playing and DisplayServer.get_name() != "headless":      # without a screen there are no speakers either, and a run that ends would leave it behind
+			_wind.play()
+		_let_wind(true)
+		_wind.volume_db = linear_to_db(_breeze * gain)
+	else:
+		_wind.stop()
+	var stride := int(rules.walked / STRIDE)
+	if stride != _stride:
+		_stride = stride
+		play(["brush_1", "brush_2"][stride & 1] if leaves else "step", 0.20 if leaves else 0.13)
+	if rules.tick % BIRD_EVERY == 0:
+		var h := hash(int(rules.tick) + 11)
+		if h % 3 != 0:
+			play(BIRDS[(h >> 4) % BIRDS.size()], 0.07 + 0.02 * ((h >> 9) & 3))
+
+## Whether corn stands within an arm of the player.
+func _in_leaves(rules: RefCounted) -> bool:
+	var g: int = rules.field.grid
+	var on := Vector2i((rules.place() / float(rules.field.cell)).floor()) + Vector2i.ONE * (g / 2)
+	for y in range(maxi(0, on.y - 1), mini(g, on.y + 2)):
+		for x in range(maxi(0, on.x - 1), mini(g, on.x + 2)):
+			if rules.field.hp[y * g + x] > 0:
+				return true
+	return false
 
 func _near(rules: RefCounted, building: String) -> float:
 	if building == "":
@@ -86,13 +163,13 @@ func _near(rules: RefCounted, building: String) -> float:
 
 ## What all voices together can reach now, of full scale.
 func peak() -> float:
-	var sum := 0.0
+	var sum := float(WIND[1]) * PEAK          # the wind always has its place
 	for i in _voices.size():
 		sum += _loud[i] * PEAK if _voices[i].playing else 0.0
 	return sum
 
 func play(id: String, loud: float) -> void:
-	if not on or loud < 0.02:
+	if gain <= 0.0 or loud < 0.02:
 		return
 	var room := (MOST - peak()) / PEAK
 	loud = minf(loud, room)
@@ -102,7 +179,7 @@ func play(id: String, loud: float) -> void:
 		if not _voices[i].playing:
 			_loud[i] = loud
 			_voices[i].stream = _files[id]
-			_voices[i].volume_db = linear_to_db(loud)
+			_voices[i].volume_db = linear_to_db(loud * gain)
 			_voices[i].play()
 			played[id] = int(played.get(id, 0)) + 1
 			return
