@@ -3,7 +3,7 @@
   "game": "quadrillion-corn-3d",
   "adapter_version": "0.1.0",
   "sdk_range": "^0.2.3",
-  "verified_game_commit": "5cac3f679b03bdfeb9e9350174e941f0d734503f",
+  "verified_game_commit": "1e6ff89b5fc7efe42e555e262383acb6ed27a4e8",
   "quantum": {
     "unit": "tick",
     "value": {
@@ -2492,7 +2492,7 @@
     "dir": "qa",
     "note": "the quality gate: requirements and six suites"
   },
-  "verified_source_tree_sha256": "f9004f5df0e10e997b1d9674664e980e0039ef4b49ba67987965670a36cbe450",
-  "verified_adapter_sha256": "49877a38278ff1eda7d038cc04ba1d7f376c9ff6365283d86079a7b8d3937c60",
+  "verified_source_tree_sha256": "f1503eab4aa60c115ed28c631a7dfeb50dd176304d212e897a0e59e5f74e3de1",
+  "verified_adapter_sha256": "4abf0f2ac6aefe6d71f6a314969845be82a347dc9f1a67cc75e3a1aa8d114e36",
   "verified_sdk_sha256": "c4d674a687d200fd09c79925117bc7558f0df78ec38c827f5473f2f37849ac54"
 }
