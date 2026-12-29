@@ -9,20 +9,145 @@ func run() -> void:
 	root.add_child(main)
 	await ticks(3)
 	buying()
+	demo()
+	await demo_seen()
 	holding()
 	saving()
 	await slots()
 	await qa()
 	main.queue_free()
 	await create_timer(0.4).timeout
-	print("%s shop (%d checks)" % ["PASS" if failures == 0 and checks >= 54 else "FAILED", checks])
-	quit(mini(failures, 100) if checks >= 54 else 99)
+	print("%s shop (%d checks)" % ["PASS" if failures == 0 and checks >= 80 else "FAILED", checks])
+	quit(mini(failures, 100) if checks >= 80 else 99)
 
-func fresh(cents := 0) -> RefCounted:
+## A run under the paid rule (what a game that is sold will have), or under the demo's.
+func fresh(cents := 0, policy := "paid") -> RefCounted:
 	var r: RefCounted = load("res://src/rules.gd").new()
-	r.begin(JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json")), 1)
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
+	data["policy"]["tools"] = policy
+	r.begin(data, 1)
 	r.cents = cents
 	return r
+
+## Step 17: the demo gives the tools away. The prices stand; a press before a stand makes the tool the player's, whatever is in the purse.
+func demo() -> void:
+	var shipped: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
+	ok(shipped["policy"]["tools"] == "demo", "the game as it is published has the demo's rule")
+	for cents: int in [0, 7, 123456]:
+		for id: String in ["rake", "vacuum", "gun", "rocket"]:
+			var r := fresh(cents, "demo")
+			ok(r.free_tools() and int(r.tool(id)["cents"]) == PRICES[id] and r.data["tools"].map(func(t: Dictionary) -> String: return t["id"]).filter(r.usable) == ["hand"], "%s with %s: the price is what it was, and before the pickup nothing but the hand can be held" % [id, main.hud.money(cents)]) if cents == 0 else null
+			step(r, {"tool": id})
+			var none: bool = r.held == "hand"
+			before(r, id)
+			press(r)
+			var once: Array = [r.owns(id), r.held, r.cents, r.gifts, said(r, "got"), said(r, "refused"), r.sold, r.made]
+			for i in 30:
+				press(r)
+			ok(none and once == [true, id, cents, {id: true}, 1, 0, 0, 0] and said(r, "got") == 1 and r.cents == cents and r.news.filter(func(n: Dictionary) -> bool: return n["kind"] == "got")[0]["cents"] == 0, "%s with %s in the purse: not in the hand before; one press and it is the player's and in the hand, for nothing, told once, and thirty more presses change nothing" % [id, main.hud.money(cents)])
+	var r := fresh(0, "demo")
+	before(r, "rocket")
+	press(r)
+	before(r, "rake")
+	press(r)
+	ok(r.tools == {"rocket": true, "rake": true} and r.held == "rake" and r.next_tool(1) == "rocket", "in any order, the rocket first")
+	r = fresh(0, "demo")
+	r.pos = Vector3(-4.2, 0.0, 5.0)
+	r.yaw = PI
+	step(r, {"harvest": true, "move": Vector2(0, 1)}, 240)
+	ok(r.offered() == "rake" and r.tools.is_empty(), "walking up with the button held takes nothing")
+	step(r, {"harvest": true}, 120)
+	ok(r.tools.is_empty(), "nor does holding it on before the stand")
+	step(r)
+	step(r, {"harvest": true, "move": Vector2(1, 0), "jump": true, "tool": "rake"})
+	ok(r.tools == {"rake": true} and said(r, "got") == 1, "a new press does, also in the same tick as a step, a jump and a key for its slot")
+	r = fresh(0, "demo")
+	before(r, "vacuum")
+	r.yaw = 0.0
+	press(r)
+	before(r, "gun", 3.2)
+	press(r)
+	r.pos = Vector3(0.4, 0, 2.0)
+	r.yaw = 0.0
+	press(r)
+	ok(r.tools.is_empty() and r.gifts.is_empty(), "with the back to it, from the other end of the room, or out of the house: nothing")
+	r = fresh(0, "demo")
+	before(r, "gun")
+	press(r)
+	step(r, {}, 30)
+	step(r, {"harvest": true}, 3)
+	ok(r.held == "gun" and r.ammo == 0 and r.shots.is_empty() and said(r, "empty") >= 1, "the gun that was taken for nothing shoots nothing without a corn")
+	r.corn = 1
+	step(r)
+	step(r, {"harvest": true}, 60)
+	ok(r.corn == 0 and r.ammo + said(r, "shot") == int(r.data["gun"]["shots"]), "and one corn is seven shots, as ever")
+	var again := fresh(0, "demo")
+	again.from_save(Save.exact(Save.plain(r.to_save())))
+	ok(again.owns("gun") and again.gifts == {"gun": true} and again.held == "gun", "saved and read again it is the player's, and known as taken in the demo")
+	var paid := fresh(0, "paid")
+	paid.from_save(Save.exact(Save.plain(r.to_save())))
+	ok(paid.owns("gun") and paid.gifts == {"gun": true} and not paid.free_tools(), "a paid game that reads this save takes nothing away, and knows which tool was a gift")
+	before(paid, "rocket")
+	paid.qa = true
+	press(paid)
+	ok(not paid.owns("rocket") and said(paid, "refused") == 1, "but gives nothing more, QA run or not")
+	var q := fresh(0, "demo")
+	q.qa = true
+	step(q, {"tool": "vacuum"})
+	ok(q.held == "vacuum" and q.tools.is_empty() and q.gifts.is_empty(), "a QA run under the demo's rule holds what it likes and owns nothing by it")
+	for missing: Variant in [null, {}, {"tools": "free"}, {"tools": ""}]:
+		var odd: RefCounted = load("res://src/rules.gd").new()
+		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
+		if missing == null:
+			data.erase("policy")
+		else:
+			data["policy"] = missing
+		odd.begin(data, 1)
+		before(odd, "rake")
+		press(odd)
+		ok(not odd.free_tools() and not odd.owns("rake"), "data without the word 'demo' (%s) is a paid game" % [missing])
+
+## The same by the screen: the stands say what they are, and a key and a thumb take a tool.
+func demo_seen() -> void:
+	main.new_game(true)
+	var r: RefCounted = main.rules
+	main.Words.lang = "en"
+	before(r, "rake")
+	await ticks(3)
+	ok(main.hud.deal.visible and main.hud.deal_text.text == "$100" and main.hud.deal_free.visible and main.hud.deal_free.text == "DEMO  FREE", "before the rake the glass says $100 and, beside it, DEMO FREE")
+	var tags: Dictionary = main.view._stands
+	before(r, "rake", 2.6)
+	r.yaw = 0.0
+	await ticks(3)
+	ok(["rake", "vacuum", "gun", "rocket"].all(func(id: String) -> bool: return (tags[id]["price"] as Label3D).visible and (tags[id]["price"] as Label3D).text == main.hud.money(PRICES[id]) and (tags[id]["free"] as Label3D).visible and (tags[id]["free"] as Label3D).text == "DEMO  FREE"), "every stand has its price and DEMO FREE under it")
+	main.Words.lang = "ko"
+	before(r, "vacuum")
+	await ticks(3)
+	ok(main.hud.deal_free.text == "체험판 무료" and main.hud.deal_text.text == "$500", "in Korean: 체험판 무료")
+	main.touch.visible = false
+	key(KEY_F, true)
+	await ticks(2)
+	key(KEY_F, false)
+	await ticks(2)
+	ok(r.owns("vacuum") and r.held == "vacuum" and r.cents == 0 and not main.hud.deal.visible, "the F key takes the vacuum, and the price is gone from the glass")
+	before(r, "rocket")
+	await ticks(2)
+	finger(4, middle(main.touch._hand), true)
+	await ticks(2)
+	finger(4, middle(main.touch._hand), false)
+	await ticks(2)
+	ok(r.owns("rocket") and r.held == "rocket" and r.gifts == {"vacuum": true, "rocket": true}, "a thumb on the striking button takes the rocket")
+	finger(5, main.hud.bar.slots["gun"].get_global_rect().get_center(), true)
+	finger(5, main.hud.bar.slots["gun"].get_global_rect().get_center(), false)
+	await ticks(3)
+	ok(r.held == "rocket" and not r.owns("gun"), "a thumb on the slot of a tool that was not picked up takes nothing")
+	main.save()
+	main.new_game(false)
+	await ticks(2)
+	ok(main.rules.owns("vacuum") and main.rules.owns("rocket") and main.rules.gifts.size() == 2 and not main.rules.qa, "after the game is read again they are there, in the player's own save")
+	main.new_game(true)
+	main.touch.visible = false
+	await ticks(2)
 
 func step(r: RefCounted, more := {}, times := 1) -> void:
 	var want: Dictionary = r.NOTHING.duplicate()
@@ -214,7 +339,7 @@ func qa() -> void:
 	r.cents = 200000
 	await ticks(1)
 	press(r)
-	ok(r.owns("gun") and r.cents == 50000, "what is bought in it is bought at its price")
+	ok(r.owns("gun") and r.cents == 200000 and r.gifts == {"gun": true}, "what is picked up in it is picked up as in the demo: for nothing, and its money is its own")
 	main.save()
 	ok(Save._text(Save.PATH) == mine and Save._text(Save.QA_PATH) != "", "it is saved beside the player's game, which has not changed by a letter")
 	main.set_qa(false)

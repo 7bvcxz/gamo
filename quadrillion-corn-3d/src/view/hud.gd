@@ -4,6 +4,7 @@ extends Control
 
 const Hotbar := preload("res://src/view/hotbar.gd")
 const Bonuses := preload("res://src/view/bonuses.gd")
+const Words := preload("res://src/words.gd")
 const HINT_AFTER := 20 * 60               # ticks without a first blow before the mouse is drawn (the repository's rule: help comes late, or never)
 
 var field_box: Control = null
@@ -31,6 +32,7 @@ var bar: Control = null                   # hotbar.gd: the tools
 var bonuses: Control = null               # bonuses.gd: what the field here gives, what is given for good, and the feast when one is done
 var deal: Control = null                  # before a stand: a press takes what is on it, for this much
 var deal_text: Label = null
+var deal_free: Label = null                # beside the price while the demo gives the tools away
 var gain: Label = null                    # what the last sale brought
 
 func build() -> void:
@@ -104,6 +106,8 @@ func build() -> void:
 	add_child(deal)
 	_icon("coin", 56, deal)
 	deal_text = _text(34, deal)
+	deal_free = _text(26, deal)
+	deal_free.add_theme_color_override("font_color", Color("9be870"))
 	bonuses = Bonuses.new()
 	add_child(bonuses)
 	bonuses.build()
@@ -235,9 +239,12 @@ func _show_deal(rules: RefCounted) -> void:
 	deal.visible = id != "" and not rules.owns(id)
 	if not deal.visible:
 		return
-	var can: bool = rules.cents >= int(rules.tool(id)["cents"])
+	var free: bool = rules.free_tools()
+	var can: bool = free or rules.cents >= int(rules.tool(id)["cents"])
 	var since := _since(rules, "refused")
 	_say(deal_text, money(int(rules.tool(id)["cents"])))
+	deal_free.visible = free                       # the price is what it will cost; here and now it is the player's for a press
+	_say(deal_free, Words.say("demo_free"))
 	deal_text.modulate = Color("ffe680") if can else Color.WHITE
 	deal.modulate = Color.WHITE if can else Color(0.62, 0.64, 0.63, 0.9)
 	deal.size = Vector2.ZERO

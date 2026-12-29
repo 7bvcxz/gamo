@@ -49,6 +49,7 @@ var made := 0                        # popcorn made in this run
 
 var tools: Dictionary = {}           # tool -> true, for each that was paid. The hand is not in it: everyone has one
 var held := "hand"                   # the tool in the hand
+var gifts: Dictionary = {}           # tool -> true: taken for nothing under the demo's rule. Saved; no rule reads it yet (RELEASE.md says what a paid game will do with it)
 var looked := 0                      # the dearest tool the player has stood before with the money for it, by its price
 var ammo := 0                        # popcorn in the gun, ready to fly
 var shots: Array = []                # popcorn in the air: [x, y, z, and the metres a second along each, the tick it is gone]
@@ -106,6 +107,7 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	made = 0
 	popping = 0
 	tools = {}
+	gifts = {}
 	held = "hand"
 	looked = 0
 	ammo = 0
@@ -301,20 +303,32 @@ func _shop(pressed: bool) -> void:
 	for t in data["tools"]:
 		if cents >= int(t["cents"]):
 			looked = maxi(looked, int(t["cents"]))
+	if free_tools() and sold > 0:                    # all of them can be taken: once one has been in the house since the first sale, the arrow rests
+		looked = data["tools"].map(func(t: Dictionary) -> int: return int(t["cents"])).max()
 	var id := offered() if pressed else ""
 	if id == "" or owns(id):
 		return
-	var cost := int(tool(id)["cents"])
+	var cost := 0 if free_tools() else int(tool(id)["cents"])
 	if cents < cost:
 		_tell("refused", {"id": id, "cents": cost})
 		return
 	cents -= cost
 	tools[id] = true
+	if free_tools():
+		gifts[id] = true                             # taken in the demo, for nothing: a paid game to come can tell them from those that were paid
 	_tell("got", {"id": id, "cents": cost})
 	hold(id)
 
+## The demo's rule (data `policy.tools`): "demo" and every tool on a stand is the player's for a press before it, whatever is in the purse. The price
+## stays written on it. "paid", or anything else, and it costs what is written. Nothing but this function asks, and nothing but the data answers:
+## a QA run, a debug build or a save cannot make a paid game give tools away.
+func free_tools() -> bool:
+	return data.get("policy", {}).get("tools", "paid") == "demo"
+
 ## Whether there is a tool in the house that can be paid and has not been looked at since it could.
 func tempts() -> bool:
+	if free_tools():                                 # after the first sale, until one has been there
+		return sold > 0 and data["tools"].any(func(t: Dictionary) -> bool: return not owns(t["id"]) and int(t["cents"]) > looked)
 	return data["tools"].any(func(t: Dictionary) -> bool: return not owns(t["id"]) and cents >= int(t["cents"]) and int(t["cents"]) > looked)
 
 # ---- the body ----------------------------------------------------------------------------------------------------------------
@@ -729,7 +743,7 @@ func _tell(kind: String, what: Dictionary) -> void:
 ## The variables of a run, by name. A new variable of the rules is added here and is saved: tests/test_rules.gd names the one that is not.
 ## A save from before it was there keeps what a new game gives it.
 const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "holding", "corn", "popcorn", "cents",
-	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "held", "looked", "ammo", "shots", "flying",
+	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "gifts", "held", "looked", "ammo", "shots", "flying",
 	"zone", "zone_since", "cleared_at", "early", "small", "econ"]
 
 func to_save() -> Dictionary:
@@ -754,6 +768,11 @@ func from_save(s: Dictionary) -> void:
 	for t in data["tools"]:
 		if t["id"] != "hand" and paid.get(t["id"]) is bool and paid[t["id"]]:
 			tools[t["id"]] = true
+	var given: Dictionary = gifts
+	gifts = {}
+	for id: String in tools:
+		if given.get(id) is bool and given[id]:
+			gifts[id] = true
 	if not usable(held):
 		held = "hand"
 	ammo = clampi(ammo, 0, value("gun.shots"))

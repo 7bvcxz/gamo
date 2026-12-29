@@ -766,6 +766,11 @@
       "note": "A press before a stand takes what is on it, if there is the money"
     },
     {
+      "where": "src/rules.gd:free_tools",
+      "class": "rule",
+      "note": "The demo's rule (data `policy.tools`)"
+    },
+    {
       "where": "src/rules.gd:tempts",
       "class": "rule",
       "note": "Whether there is a tool in the house that can be paid and has not been looked at since it could"

@@ -6,6 +6,7 @@ extends SceneTree
 ##   DRAW=1 MINUTES=15 PLAY_TIMEOUT=1200 tests/play.sh session      in real time, with a picture of every first and every minute
 ## `slow` turns at under half the speed and stands still for a moment before everything it does. GUN=1 also buys the gun, which cuts nothing.
 const Hands := preload("res://tests/play/hands.gd")
+var TAKES: String = OS.get_environment("TAKES") if OS.get_environment("TAKES") != "" else "best"      # under the demo's rule: "best" takes the dearest tool first, "order" the cheapest first, "never" none
 const BEST: Array[String] = ["rocket", "vacuum", "rake", "hand"]       # what it cuts with, of what it has
 var main: Node = null
 var h: RefCounted = null
@@ -62,7 +63,7 @@ func earned() -> int:
 		for i in r.level(id):
 			all += int(r.upgrade(id)["cents"][i])
 	for id: String in r.tools:
-		all += int(r.tool(id)["cents"])
+		all += 0 if r.gifts.has(id) else int(r.tool(id)["cents"])      # what the demo gave was not earned
 	return all
 
 ## The next thing to save for: the cheapest that is on offer, among what this sitting buys. The gun is left out: it cuts nothing.
@@ -75,14 +76,18 @@ func wanted() -> Dictionary:
 	if buys in ["all", "tools"]:
 		for t in r.data["tools"]:
 			if not r.owns(t["id"]) and (t["id"] != "gun" or OS.get_environment("GUN") == "1"):
-				all.append({"kind": "tool", "id": t["id"], "cents": int(t["cents"])})
+				if r.free_tools():                    # the demo: each is there for the taking. This player goes for them after the first sale, the dearest first
+					if r.sold > 0 and TAKES != "never":
+						all.append({"kind": "tool", "id": t["id"], "cents": -int(t["cents"]) if TAKES == "best" else int(t["cents"]) - 100000000})
+				else:
+					all.append({"kind": "tool", "id": t["id"], "cents": int(t["cents"])})
 	all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["cents"] < b["cents"])
 	return {} if all.is_empty() else all[0]
 
 func got(what: Dictionary) -> void:
 	longest_gap = maxi(longest_gap, r.tick - idle_since)
 	idle_since = r.tick
-	bought.append({"id": what["id"], "level": r.level(what["id"]) if what["kind"] == "upgrade" else 1, "dollars": what["cents"] / 100, "at_s": snappedf(r.tick / 60.0, 0.1), "corn": r.harvested})
+	bought.append({"id": what["id"], "level": r.level(what["id"]) if what["kind"] == "upgrade" else 1, "dollars": (0 if what["kind"] == "tool" and r.free_tools() else what["cents"] / 100), "at_s": snappedf(r.tick / 60.0, 0.1), "corn": r.harvested})
 	h.note("bought", bought[-1])
 	first("upgrade" if what["kind"] == "upgrade" else String(what["id"]))
 

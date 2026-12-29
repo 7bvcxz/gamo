@@ -25,7 +25,8 @@
     "gun",
     "rocket",
     "dummies",
-    "buffs"
+    "buffs",
+    "policy"
    ],
    "properties": {
     "format": {
@@ -1109,6 +1110,23 @@
         "x-role": "balance",
         "description": "ten-thousandths: 30 is 0.3%"
        }
+      }
+     }
+    },
+    "policy": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "tools"
+     ],
+     "properties": {
+      "tools": {
+       "type": "string",
+       "enum": [
+        "demo",
+        "paid"
+       ],
+       "x-role": "balance"
       }
      }
     }

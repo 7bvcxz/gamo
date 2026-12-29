@@ -7,6 +7,7 @@ const WORDS := {
 	"harvest": {"en": "Harvest Speed", "ko": "수확 속도"},
 	"price": {"en": "Sale Price", "ko": "판매 값"},
 	"walk": {"en": "Walk Speed", "ko": "걷는 속도"},
+	"demo_free": {"en": "DEMO  FREE", "ko": "체험판 무료"},
 }
 
 static var lang := ""                      # "en" or "ko"; "" until it is asked for the first time. A test sets it

@@ -1,5 +1,5 @@
 extends SceneTree
-## Step 06: the first $10 are earned by hand; with $90 more, given and marked as a FIXTURE, the rake is bought in the house. Then, marked as QA and with no money, every tool in the hand. Rendered:
+## Step 06: the first $10 are earned by hand; then the rake is picked up in the house (the demo gives the tools away: Step 17). Then, marked as QA and with no money, every tool in the hand. Rendered:
 ##   tests/play.sh shop          FAST=1 leaves out the earning and begins with the QA part
 const Hands := preload("res://tests/play/hands.gd")
 var failures := 0
@@ -52,9 +52,6 @@ func earned() -> void:
 	ok(await h.go(Vector2(r.data["stall"]["x"], r.data["stall"]["z"]), 2.5), "at the stall")
 	await h.ticks(60)
 	ok(r.cents == 1000, "the first $10 are earned")
-	r.cents = 10000                                 # FIXTURE: ninety more corn by hand are five minutes of the same
-	h.note("FIXTURE: $90 given", {"cents": r.cents})
-	await h.ticks(2)
 	ok(main.view.wanted() == "house", "and the arrow is over the house")
 	await look_at(Vector2(0, 1.6), 3.0)
 	await still("01_something_in_the_house")
@@ -69,7 +66,7 @@ func earned() -> void:
 	h.button(true)
 	await h.ticks(2)
 	h.button(false)
-	ok(r.owns("rake") and r.cents == 0 and r.held == "rake", "one press buys it for all of the $100 (FIXTURE: 90 of them given)")
+	ok(r.owns("rake") and r.cents == 1000 and r.gifts == {"rake": true} and r.held == "rake", "one press takes it, under the demo's rule: the $10 are still there")
 	h.note("the rake is bought", {"cents": r.cents})
 	for t in [6, 16]:
 		await h.ticks(t)

@@ -9,6 +9,7 @@ const CornView := preload("res://src/view/corn_view.gd")
 const Goods := preload("res://src/view/goods.gd")
 const Gear := preload("res://src/view/gear.gd")
 const Bonuses := preload("res://src/view/bonuses.gd")
+const Words := preload("res://src/words.gd")
 const Flights := preload("res://src/view/flights.gd")
 const MOST_FALLING := 64                  # plants and cobs in the air at once, never more
 const FALL_TICKS := 34
@@ -411,8 +412,18 @@ func _shop(paint: Material) -> void:
 		price.rotation.y = PI
 		price.position = at + Vector3(0, 0.92, -0.50)          # over the stand's edge: lower down the player's own hand covers it
 		add_child(price)
+		var free := Label3D.new()                         # under the price, while the demo gives it away
+		free.text = Words.say("demo_free")
+		free.font_size = 56
+		free.outline_size = 18
+		free.pixel_size = 0.0042
+		free.modulate = Color("9be870")
+		free.outline_modulate = Color(0.08, 0.14, 0.06)
+		free.rotation.y = PI
+		free.position = price.position + Vector3(0, -0.27, 0)
+		add_child(free)
 		var shape: Mesh = Gear.mesh(t["id"], paint)
-		_stands[t["id"]] = {"tool": _piece(shape), "shape": shape, "price": price, "at": at}
+		_stands[t["id"]] = {"tool": _piece(shape), "shape": shape, "price": price, "free": free, "at": at}
 		_stands[t["id"]]["tool"].layers |= INDOORS
 
 ## What can be paid is bright, what is looked at turns to the player and grows, what is owned is gone from its stand.
@@ -425,11 +436,13 @@ func _show_shop() -> void:
 	for id: String in _stands:
 		var p: Dictionary = _stands[id]
 		var mine: bool = _rules.owns(id)
-		var can: bool = not mine and _rules.cents >= int(_rules.tool(id)["cents"])
+		var can: bool = not mine and (_rules.free_tools() or _rules.cents >= int(_rules.tool(id)["cents"]))
 		var it: MeshInstance3D = p["tool"]
 		it.position = p["at"] + Vector3(0, 0.98 if mine else 1.30, 0)
 		it.mesh = _done if mine else p["shape"]
 		(p["price"] as Label3D).visible = not mine and near and before != id      # from close by it is under the aim (hud.gd)
+		(p["free"] as Label3D).visible = (p["price"] as Label3D).visible and _rules.free_tools()
+		(p["free"] as Label3D).text = Words.say("demo_free")
 		(p["price"] as Label3D).modulate = Color("ffd23f") if can else Color(0.80, 0.80, 0.76)
 		var big := 1.0 + (0.18 if before == id else 0.0) + (0.04 * sin(_rules.tick * 0.09) if can else 0.0)
 		it.basis = Basis(Vector3.UP, PI) if mine else (Basis(Vector3.UP, _rules.tick / 60.0 * (1.1 if can else 0.35) + 0.9) * Basis(Vector3.RIGHT, float(Gear.ON_STAND[id][1]))).scaled(Vector3.ONE * big * float(Gear.ON_STAND[id][0]))

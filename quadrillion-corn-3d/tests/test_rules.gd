@@ -51,6 +51,7 @@ func _save_and_back() -> void:
 	r.cents += 500 + 3000
 	ok(r.buy("hand") and r.buy("quick"), "two upgrades are bought")
 	r.tools = {"rake": true}
+	r.gifts = {"rake": true}
 	r.looked = 10000
 	ok(r.hold("rake"), "a tool is in the hand")
 	r.ammo = 4
