@@ -1,0 +1,183 @@
+{
+ "earned": {
+  "what": "a new game, scripted hands, nothing given: only what was earned was bought. Not a person.",
+  "sittings": [
+   {
+    "how": "headless, the head turned by the script (as in Step 12)",
+    "hands": "quick",
+    "minutes": 15,
+    "corn": 5549,
+    "earned_dollars": 85619,
+    "firsts_s": {
+     "corn": 3.8,
+     "popcorn": 36.2,
+     "rake": 94.3,
+     "rocket": 527.1,
+     "sale": 38.2,
+     "upgrade": 39.0,
+     "vacuum": 253.0
+    },
+    "cleared": [
+     {
+      "at_s": 782,
+      "field": "f01",
+      "size": 3000
+     }
+    ],
+    "presses": 61,
+    "longest_without_a_purchase_s": 71,
+    "share": {
+     "cut": 0.43,
+     "page": 0.02,
+     "shop": 0.02,
+     "wait": 0.16,
+     "walk": 0.36
+    },
+    "walked_m": 1775.0
+   },
+   {
+    "how": "in a window, the head turned by the mouse",
+    "hands": "quick",
+    "minutes": 15,
+    "corn": 5547,
+    "earned_dollars": 105826,
+    "firsts_s": {
+     "corn": 3.8,
+     "popcorn": 36.3,
+     "rake": 96.5,
+     "rocket": 542.4,
+     "sale": 38.3,
+     "upgrade": 39.1,
+     "vacuum": 262.6
+    },
+    "cleared": [
+     {
+      "at_s": 773,
+      "field": "f01",
+      "size": 3000
+     }
+    ],
+    "presses": 63,
+    "longest_without_a_purchase_s": 66,
+    "share": {
+     "cut": 0.41,
+     "page": 0.02,
+     "shop": 0.02,
+     "wait": 0.17,
+     "walk": 0.38
+    },
+    "walked_m": 1822.0
+   },
+   {
+    "how": "in a window, the head turned by the mouse",
+    "hands": "slow",
+    "minutes": 15,
+    "corn": 2895,
+    "earned_dollars": 39757,
+    "firsts_s": {
+     "corn": 3.8,
+     "popcorn": 38.8,
+     "rake": 123.8,
+     "rocket": 747.5,
+     "sale": 42.0,
+     "upgrade": 43.8,
+     "vacuum": 347.6
+    },
+    "cleared": [],
+    "presses": 55,
+    "longest_without_a_purchase_s": 66,
+    "share": {
+     "cut": 0.34,
+     "page": 0.05,
+     "shop": 0.03,
+     "wait": 0.12,
+     "walk": 0.46
+    },
+    "walked_m": 1542.0
+   }
+  ]
+ },
+ "fixture": {
+  "what": "QA access and labelled FIXTURE places: given, not earned. Software GL on a machine that others used at the time: the milliseconds compare with each other only",
+  "views": [
+   {
+    "what": "a new game, standing",
+    "cut": 0,
+    "fields": 0,
+    "draw_calls": 103.0,
+    "triangles": 70722.0,
+    "nodes": 355.0,
+    "frame_p50_ms": 42.56,
+    "frame_p95_ms": 69.26,
+    "tick_p50_ms": 4.04,
+    "static_mb": 53.5,
+    "video_mb": 30.6
+   },
+   {
+    "what": "through several fields with the vacuum on, 20 s",
+    "cut": 197,
+    "fields": 2,
+    "draw_calls": 101.0,
+    "triangles": 130781.0,
+    "nodes": 387.0,
+    "frame_p50_ms": 50.1,
+    "frame_p95_ms": 71.4,
+    "tick_p50_ms": 5.97,
+    "static_mb": 54.4,
+    "video_mb": 30.6
+   },
+   {
+    "what": "a rocket every two seconds, 12 s",
+    "cut": 261,
+    "fields": 1,
+    "draw_calls": 186.0,
+    "triangles": 146552.0,
+    "nodes": 392.0,
+    "frame_p50_ms": 42.66,
+    "frame_p95_ms": 91.85,
+    "tick_p50_ms": 4.4,
+    "static_mb": 55.0,
+    "video_mb": 30.8
+   },
+   {
+    "what": "in the middle of 10,000, turning",
+    "cut": 0,
+    "fields": 1,
+    "draw_calls": 189.0,
+    "triangles": 144545.0,
+    "nodes": 391.0,
+    "frame_p50_ms": 53.77,
+    "frame_p95_ms": 84.86,
+    "tick_p50_ms": 4.02,
+    "static_mb": 55.0,
+    "video_mb": 30.8
+   },
+   {
+    "what": "a world full of holes, turning",
+    "cut": 0,
+    "fields": 1,
+    "draw_calls": 188.0,
+    "triangles": 122874.0,
+    "nodes": 367.0,
+    "frame_p50_ms": 42.58,
+    "frame_p95_ms": 55.78,
+    "tick_p50_ms": 4.01,
+    "static_mb": 54.4,
+    "video_mb": 30.6
+   },
+   {
+    "what": "all 62,000 cut, turning",
+    "cut": 0,
+    "fields": 1,
+    "draw_calls": 80.0,
+    "triangles": 56979.0,
+    "nodes": 367.0,
+    "frame_p50_ms": 21.05,
+    "frame_p95_ms": 38.12,
+    "tick_p50_ms": 3.1,
+    "static_mb": 54.4,
+    "video_mb": 30.6
+   }
+  ]
+ }
+}

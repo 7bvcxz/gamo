@@ -1,0 +1,246 @@
+{
+  "page": {
+    "w": 627,
+    "h": 193,
+    "dpr": 3.6000001430511475,
+    "canvas": [
+      2257,
+      694
+    ],
+    "card": "ANGLE (Qualcomm, Adreno (TM) 740, OpenGL ES 3.2)"
+  },
+  "first_ms": 7419,
+  "rows": [
+    {
+      "what": "hub, the first seconds, turning",
+      "fps": 62.6,
+      "p50_ms": 16.7,
+      "p95_ms": 16.8,
+      "max_ms": 25.1,
+      "longest_at_ms": [
+        [
+          142,
+          25.1
+        ],
+        [
+          200,
+          16.8
+        ],
+        [
+          367,
+          16.8
+        ],
+        [
+          417,
+          16.8
+        ]
+      ],
+      "phone_free_mb": 2574,
+      "sounds_begun": 3
+    },
+    {
+      "what": "hub, whole glass, turning",
+      "fps": 119.9,
+      "p50_ms": 8.3,
+      "p95_ms": 8.4,
+      "max_ms": 8.5,
+      "longest_at_ms": [
+        [
+          292,
+          8.5
+        ],
+        [
+          1101,
+          8.5
+        ],
+        [
+          1585,
+          8.5
+        ],
+        [
+          1710,
+          8.5
+        ]
+      ],
+      "phone_free_mb": 2510,
+      "sounds_begun": 8
+    },
+    {
+      "what": "at the edge of the field, cutting",
+      "fps": 59.9,
+      "p50_ms": 16.7,
+      "p95_ms": 16.8,
+      "max_ms": 16.8,
+      "longest_at_ms": [
+        [
+          33,
+          16.8
+        ],
+        [
+          134,
+          16.8
+        ],
+        [
+          184,
+          16.8
+        ],
+        [
+          417,
+          16.8
+        ]
+      ],
+      "phone_free_mb": 2479,
+      "sounds_begun": 64
+    },
+    {
+      "what": "middle of 10,000, the first seconds, turning",
+      "fps": 61.2,
+      "p50_ms": 16.7,
+      "p95_ms": 16.8,
+      "max_ms": 50,
+      "longest_at_ms": [
+        [
+          4556,
+          50
+        ],
+        [
+          150,
+          33.5
+        ],
+        [
+          50,
+          16.8
+        ],
+        [
+          209,
+          16.8
+        ]
+      ],
+      "phone_free_mb": 2613,
+      "sounds_begun": 3
+    },
+    {
+      "what": "middle of 10,000, turning",
+      "fps": 117.2,
+      "p50_ms": 8.3,
+      "p95_ms": 8.4,
+      "max_ms": 33.5,
+      "longest_at_ms": [
+        [
+          167,
+          33.5
+        ],
+        [
+          67,
+          16.8
+        ],
+        [
+          117,
+          16.8
+        ],
+        [
+          17,
+          16.7
+        ]
+      ],
+      "phone_free_mb": 2549,
+      "sounds_begun": 7
+    },
+    {
+      "what": "middle of 10,000, cutting",
+      "fps": 62.7,
+      "p50_ms": 16.7,
+      "p95_ms": 16.8,
+      "max_ms": 16.9,
+      "longest_at_ms": [
+        [
+          392,
+          16.9
+        ],
+        [
+          492,
+          16.8
+        ],
+        [
+          559,
+          16.8
+        ],
+        [
+          609,
+          16.8
+        ]
+      ],
+      "phone_free_mb": 2529,
+      "sounds_begun": 15
+    },
+    {
+      "what": "a save, written",
+      "letters": 2777,
+      "p50_ms": 1,
+      "max_ms": 2.3
+    },
+    {
+      "what": "mowing whole corn with the vacuum",
+      "fps": 59.9,
+      "p50_ms": 16.7,
+      "p95_ms": 16.8,
+      "max_ms": 16.9,
+      "longest_at_ms": [
+        [
+          367,
+          16.9
+        ],
+        [
+          50,
+          16.8
+        ],
+        [
+          184,
+          16.8
+        ],
+        [
+          434,
+          16.8
+        ]
+      ],
+      "phone_free_mb": 2525,
+      "sounds_begun": 58,
+      "cut": 57
+    },
+    {
+      "what": "rockets into whole corn",
+      "fps": 59.9,
+      "p50_ms": 16.7,
+      "p95_ms": 16.8,
+      "max_ms": 25,
+      "longest_at_ms": [
+        [
+          75,
+          25
+        ],
+        [
+          400,
+          16.9
+        ],
+        [
+          134,
+          16.8
+        ],
+        [
+          234,
+          16.8
+        ]
+      ],
+      "phone_free_mb": 2538,
+      "sounds_begun": 10,
+      "cut": 96
+    },
+    {
+      "what": "Home and back",
+      "saved_by_itself_ticks_later": 210,
+      "ticks_while_away": 0,
+      "ticks_on_the_way_back": 154,
+      "ticks_in_the_next_second": 73
+    }
+  ]
+}
