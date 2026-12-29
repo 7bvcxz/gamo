@@ -220,7 +220,7 @@ static func bright() -> StandardMaterial3D:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return m
 
-static func paint() -> ShaderMaterial:
+static func paint(outside := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
-	m.shader = preload("res://src/view/paint.gdshader")
+	m.shader = preload("res://src/view/paint_out.gdshader") if outside else preload("res://src/view/paint.gdshader")
 	return m

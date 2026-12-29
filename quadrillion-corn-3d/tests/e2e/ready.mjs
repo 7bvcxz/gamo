@@ -20,9 +20,12 @@ for (const [held, at, long, did] of [['hand', [2.4, -8.6], 7000, (s, w) => s.har
   await g.page.reload(); await g.page.waitForTimeout(4500);
   const was = await flush(g.page), before = await g.page.evaluate(() => window.__links.length);
   await g.page.mouse.click(320, 180); await g.page.waitForTimeout(300);
-  await g.page.keyboard.down('KeyF'); await g.page.waitForTimeout(long); await g.page.keyboard.up('KeyF'); await g.page.waitForTimeout(500);
-  const s = await flush(g.page), late = await g.page.evaluate((k) => window.__links.slice(k), before);
-  ok(s.held === held && did(s, was), `FIXTURE the ${held} does its work (${s.harvested - was.harvested} plants, ${s.corn} corn)`);
+  // held for so much of the game's own time: on a machine that others use, seven seconds of the clock may be one of the game
+  await g.page.keyboard.down('KeyF'); let s = was;
+  for (const from = Date.now(); s.tick - was.tick < long * 0.06 && Date.now() - from < 120000;) { await g.page.waitForTimeout(400); s = await flush(g.page); }
+  await g.page.keyboard.up('KeyF'); await g.page.waitForTimeout(500);
+  s = await flush(g.page); const late = await g.page.evaluate((k) => window.__links.slice(k), before);
+  ok(s.held === held && did(s, was), `FIXTURE the ${held} does its work (${s.harvested - was.harvested} plants, ${s.corn} corn, ${s.tick - was.tick} ticks)`);
   ok(before > 20 && late.length === 0, `and nothing is linked meanwhile (${before} while loading, then ${late.length}${late.length ? ': ' + late[0] : ''})`);
   ok(g.errors.length === 0, `no error in the console ${JSON.stringify(g.errors.slice(0, 3))}`);
   await g.close();

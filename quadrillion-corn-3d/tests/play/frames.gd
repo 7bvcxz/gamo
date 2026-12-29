@@ -39,7 +39,9 @@ func run() -> void:
 		f.store_string(JSON.stringify({"gpu": RenderingServer.get_video_adapter_name(), "size": str(root.size), "rows": rows}, "  "))
 	print("play OK")
 	main.queue_free()
-	await process_frame
+	var from := Time.get_ticks_msec()                 # the wind is heard: the sound's own thread lets go of its file a little later
+	while Time.get_ticks_msec() - from < 400:
+		await process_frame
 	quit(0)
 
 func shot(id: String) -> void:

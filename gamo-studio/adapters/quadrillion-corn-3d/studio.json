@@ -82,6 +82,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/play/paints.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/play/profile.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -1961,6 +1966,11 @@
       "where": "src/view/world_view.gd:_ground",
       "class": "presentation",
       "note": "One plane with a texel a cell"
+    },
+    {
+      "where": "src/view/world_view.gd:ground_mesh",
+      "class": "presentation",
+      "note": "The ground"
     },
     {
       "where": "src/view/world_view.gd:_show_straw",

@@ -31,6 +31,7 @@ const EARTH := Color("7d5b3a")
 const STRAW := Color("e6cb80")
 const INDOORS := 2                        # the layer of what the lamp in the house shines on
 const NEAR := 0.2                         # the hand is drawn this much smaller and nearer, so it is before the corn and never in it
+const YARD_EDGE := 0.03                    # the part of the yard's picture, on each side, in which it goes over into the fields (ground.gdshader)
 
 var camera: Camera3D = null
 var corn: Node3D = null                   # corn_view.gd
@@ -86,14 +87,16 @@ func build(rules: RefCounted) -> void:
 	_copies = []
 	_warm = WARM
 	var paint := Shapes.paint()
+	var outside := Shapes.paint(true)     # cheaper: the machine and the stall fill much of the first picture
+	outside.render_priority = -10
 	paint.render_priority = -10           # what hides other things is drawn before them, and what others hide after: buildings, corn, the ground, the sky
 	if _day.is_empty():
 		_sky()                             # once: it knows nothing of the rules
 	_ground()
-	_fence(paint)
-	_flags(paint)
+	_fence(outside)
+	_flags(outside)
 	_house(paint)
-	_machine(paint)
+	_machine(outside)
 	_shop(paint)
 	corn = CornView.new()
 	add_child(corn)
@@ -196,13 +199,37 @@ func _ground() -> void:
 	var hub: Dictionary = _rules.data["world"]["hub"]
 	m.set_shader_parameter("yard_box", Vector4(float(hub["x0"]) - 0.8, float(hub["z0"]) - 0.8, float(hub["x1"]) - float(hub["x0"]) + 1.6, float(hub["z1"]) - float(hub["z0"]) + 1.6))
 	m.set_shader_parameter("wide", g * f.cell)
-	var plane := PlaneMesh.new()
-	plane.size = Vector2.ONE * g * f.cell
-	plane.subdivide_width = 24                        # the air between is worked out at its corners
-	plane.subdivide_depth = 24
 	m.render_priority = 100                           # after the corn that stands on it
-	plane.material = m
-	_piece(plane)
+	var inner: ShaderMaterial = m.duplicate()         # well inside the yard nothing of the fields shows: a dot there costs less than half
+	inner.shader = Shader.new()
+	inner.shader.code = m.shader.code.replace("#define FIELDS\n", "")
+	var box: Vector4 = m.get_shader_parameter("yard_box")
+	_piece(ground_mesh(g * f.cell, Rect2(box.x + box.z * YARD_EDGE, box.y + box.w * YARD_EDGE, box.z * (1.0 - 2.0 * YARD_EDGE), box.w * (1.0 - 2.0 * YARD_EDGE)), m, inner))
+
+## The ground: squares of some 11 m, because the air between is worked out at their corners, cut along the yard's edges, so that the yard is a surface of its own.
+static func ground_mesh(wide: float, yard: Rect2, outer: Material, inner: Material) -> ArrayMesh:
+	var lines: Array = []                             # where the squares are cut: along x, along z
+	for ends: Array in [[yard.position.x, yard.end.x], [yard.position.y, yard.end.y]]:
+		var cuts: Array = range(26).map(func(i: int) -> float: return wide * (i / 25.0 - 0.5)) + ends
+		cuts.sort()
+		lines.append(cuts)
+	var mesh := ArrayMesh.new()
+	for within: bool in [false, true]:
+		var s := SurfaceTool.new()
+		s.begin(Mesh.PRIMITIVE_TRIANGLES)
+		s.set_normal(Vector3.UP)
+		for i in lines[0].size() - 1:
+			for j in lines[1].size() - 1:
+				var a := Vector3(lines[0][i], 0, lines[1][j])
+				var b := Vector3(lines[0][i + 1], 0, lines[1][j + 1])
+				if yard.has_point(Vector2(a.x + b.x, a.z + b.z) * 0.5) == within:
+					for p: Vector3 in [a, Vector3(b.x, 0, a.z), b, a, b, Vector3(a.x, 0, b.z)]:
+						s.add_vertex(p)
+		s.index()
+		s.commit(mesh)
+	mesh.surface_set_material(0, outer)
+	mesh.surface_set_material(1, inner)
+	return mesh
 
 ## Where corn was cut lies straw: the way one has made is seen from afar. The card gets it a few times a second, not for every plant.
 func _show_straw(now := false) -> void:
