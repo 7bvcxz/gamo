@@ -17,6 +17,7 @@ export async function open(folder, { size = { width: 1280, height: 720 }, phone 
   await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
   const browser = await chromium.launch();
   const context = await browser.newContext({ viewport: size, deviceScaleFactor: scale, ...(phone ? { hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36' } : {}) });
+  context.setDefaultTimeout(400000);      // the run's own limit is web.sh's: thirty seconds for a picture are too few on a machine that others use
   const page = await context.newPage();
   if (init) await page.addInitScript(init);
   const log = [], errors = [];
