@@ -26,7 +26,7 @@ func _initialize() -> void:
 				else:
 					_go(hold, r.field.centre(_nearest()), 1.0)
 			"machine":
-				if r.at_building("machine") and r.popcorn >= 10:
+				if r.at_building("machine") and r.popcorn >= 1:
 					stage = "stall"
 				elif not _near("machine", 2.4):
 					_go(hold, _spot("machine"), 2.3)

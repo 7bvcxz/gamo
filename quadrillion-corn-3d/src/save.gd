@@ -68,6 +68,12 @@ static func _open(text: String) -> Dictionary:
 		return {"is": "broken"}
 	return {"is": "good", "rules": exact(got["rules"])} if int(schema) in READS else {"is": "other"}
 
+## A copy of the save as it is, beside it: before a newer build changes what is in it.
+static func copy_aside(path := PATH) -> void:
+	var text := _text(path)
+	if text != "":
+		_put_aside(path, text)
+
 ## Beside the save, under the first name that is free; once, if the same is there already.
 static func _put_aside(path: String, text: String) -> bool:
 	var n := 1

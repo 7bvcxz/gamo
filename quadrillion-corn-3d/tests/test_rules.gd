@@ -3,7 +3,8 @@ extends "res://tests/kit.gd"
 
 ## Every variable that is not in the save by its own name, and why.
 const NOT_SAVED := {"data": "the data", "solids": "made from the data", "heights": "with them", "field": "its plants are saved as field_hp, the rest is made from the data", "luck": "saved as its seed and its state",
-	"extra": "follows from what is owned", "qa": "how the game was opened: a QA run has a file of its own", "news": "what the screen has shown already", "news_count": "the count of it"}
+	"extra": "follows from what is owned", "qa": "how the game was opened: a QA run has a file of its own", "news": "what the screen has shown already", "news_count": "the count of it",
+	"came_from": "which rules of money the save was written under: read, never written", "econ": "saved, and always the newest in a running game: tests/test_save.gd reads a save from before it"}
 
 func _init() -> void:
 	_confirmed()

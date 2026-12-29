@@ -824,6 +824,8 @@ func _show_hub() -> void:
 		_arrow.rotation.y = _rules.tick / 60.0 * 1.5
 	for id in _rings:
 		_rings[id].visible = id == to
+		var wide: float = _rules.zone_of(id) / float(_rules.data[id]["zone_m"])
+		_rings[id].scale = Vector3(wide, 1.0, wide)
 
 ## The hand goes back a moment before the next blow, is at the plant in the tick of the blow, and comes home. It goes to where that plant is, also
 ## when it stands beside the middle of the picture.

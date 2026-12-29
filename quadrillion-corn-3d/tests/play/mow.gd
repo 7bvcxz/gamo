@@ -68,13 +68,16 @@ func earned() -> void:
 		await physics_frame
 	ok(await h.go(Vector2(r.data["stall"]["x"], r.data["stall"]["z"]), 2.5), "at the stall")
 	await h.ticks(30)
+	ok(r.cents == 1000, "the first $10 are earned")
+	r.cents = 10000                                 # FIXTURE: ninety more corn by hand are five minutes of the same
+	h.note("FIXTURE: $90 given")
 	var s: Vector2 = r.stand(r.tool("rake"))
 	ok(await h.go(s + Vector2(0, -1.6), 0.4), "before the rake")
 	await look_at(s, 1.2)
 	h.button(true)
 	await h.ticks(2)
 	h.button(false)
-	ok(r.owns("rake") and r.held == "rake" and r.cents == 0 and not r.qa, "the rake is bought with the first $100")
+	ok(r.owns("rake") and r.held == "rake" and r.cents == 0 and not r.qa, "the rake is bought for $100 (FIXTURE: 90 of them given)")
 	h.note("the rake is bought")
 	await mow("earned_rake", 4.4)
 	h.let_go()

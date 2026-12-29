@@ -229,6 +229,8 @@ func _say(key: String, n: int) -> String:
 			return "×%d" % ceili(float(_rules.data["plant"]["hp"]) / n)
 		"machine.ticks":
 			return "%.1fs" % (n / 60.0)
+		"machine.reach_cm":
+			return "%.1fm" % (float(_rules.data["machine"]["zone_m"]) + n / 100.0)
 		"stall.cents":
 			return preload("res://src/view/hud.gd").money(n)
 		"player.walk_pct", "player.harvest_pct":

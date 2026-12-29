@@ -146,6 +146,8 @@ func new_game(fresh: bool) -> void:
 	var saved := {} if fresh else Save.read(_path())
 	if not saved.is_empty():
 		rules.from_save(saved)
+		if rules.came_from < rules.ECON:
+			Save.copy_aside(_path())          # the game as the older build left it
 	_turned = Vector2.ZERO
 	sound.forget(rules)
 	view.build(rules)

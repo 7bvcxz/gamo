@@ -6,6 +6,7 @@ const FILE := "user://test_save.json"
 func _init() -> void:
 	small()
 	old()
+	old_money()
 	broken()
 	others()
 	stuck()
@@ -13,7 +14,7 @@ func _init() -> void:
 	midway()
 	great()
 	words()
-	done("save", ["small", "old", "broken", "others", "stuck", "anew", "midway", "great", "words"])
+	done("save", ["small", "old", "old money", "broken", "others", "stuck", "anew", "midway", "great", "words"])
 
 func sweep() -> void:
 	Save.clear(FILE)
@@ -85,6 +86,44 @@ func old() -> void:
 	Save.write(again.to_save(), FILE)
 	ok(Save._text(FILE + Save.BEFORE) == text and Save._text(FILE).begins_with("{\"schema\":3,"), "and stays beside the first save of schema 3")
 	part("old")
+
+## Step 15: a save from when ten corn were ten popcorn, and "yield" one more each. Nothing the player had is taken: money, corn, popcorn that is
+## done, upgrades. A batch that was already in the pot ends as it was promised; corn that only waited is corn under today's rules.
+func old_money() -> void:
+	sweep()
+	var was := fresh()
+	was.pos = beside(was, "machine", 2.0)
+	was.owned = {"hand": 1, "kettle": 1, "yield": 2, "pots": 1}
+	was._add_up()
+	was.cents = 123456
+	was.popcorn = 30
+	was.tray = 12
+	was.corn = 47
+	steps(was, 1)                                    # two pots take twenty, twenty wait, seven stay; the twelve are taken
+	was.pos = Vector3(0, 0, 3)
+	var saved: Dictionary = was.to_save()
+	saved.erase("econ")                              # as a build before 0.1.2 wrote it
+	ok(saved["popping"] == 2 and saved["hopper"] == 20 and saved["corn"] == 7, "the old save has two batches in the pots, twenty corn waiting and seven in the bag")
+	Save.write(saved, FILE)
+	var now := fresh()
+	now.from_save(Save.read(FILE))
+	ok(now.came_from == 1 and now.econ == 2, "it is known as an older one")
+	Save.copy_aside(FILE)                            # what main.gd does then
+	Save.write(now.to_save(), FILE)
+	ok(Save._text(Save._kept(FILE, 1)) != "" and Save.read(Save._kept(FILE, 1)).get("popping") == 2 and not Save.read(Save._kept(FILE, 1)).has("econ"), "and the save as the older build left it is kept beside the new one")
+	ok([now.cents, now.popcorn, now.corn, now.hopper] == [123456, 42, 7, 20] and now.owned == was.owned, "money, finished popcorn, corn and upgrades are what they were")
+	ok(now.tray == 2 * 12 and now.popping == 0 and now.popping_until == 0, "the two batches in the pots end as they were promised: twelve popcorn each, at once (%d wait)" % now.tray)
+	steps(now, 400)
+	ok(now.made == 2 * 12 + 2 and now.hopper == 0, "the twenty that waited are two popcorn, by today's rules")
+	now.pos = beside(now, "machine", 2.0)
+	steps(now, 2)
+	now.pos = beside(now, "stall")
+	steps(now, 2)
+	ok(now.cents == 123456 + (30 + 12 + 24 + 2) * 1000, "and every old popcorn is sold for $10 like a new one")
+	var again := fresh()
+	again.from_save(now.to_save())
+	ok(again.came_from == 2 and again.tray == now.tray and again.made == now.made, "saved again, it is not changed a second time")
+	part("old money")
 
 func broken() -> void:
 	var r := played()
@@ -255,7 +294,7 @@ func great() -> void:
 	ok(again.cents == had + Q * int(again.data["stall"]["cents"]) and again.popcorn == 0 and again.sold == Q * 2, "a quadrillion popcorn are sold in one tick, to the cent")
 	again.pos = beside(again, "machine", 2.0)
 	steps(again, 400)
-	ok(again.corn + again.hopper + again.popping * 10 + again.made - Q == Q + 2, "and in the machine no corn is lost or won")
+	ok(again.corn + again.hopper + again.popping * 10 + (again.made - Q) * 10 == Q + 2, "and in the machine no corn is lost or won")
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 1
 	r = fresh()

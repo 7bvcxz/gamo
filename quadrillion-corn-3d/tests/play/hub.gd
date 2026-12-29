@@ -61,7 +61,7 @@ func run() -> void:
 	await after("popped", 40)
 	h.note("first batch done, nobody there", {"tray": r.tray, "popping": r.popping_until != 0})
 	await still("03_from_afar")
-	ok(r.tray == 10 and r.popcorn == 0 and r.popping_until != 0, "ten wait and the next ten pop, with nobody there")
+	ok(r.tray == 1 and r.popcorn == 0 and r.popping_until != 0, "one popcorn waits and the next ten corn pop, with nobody there")
 	for i in 600:
 		if r.tray < 20:
 			await physics_frame
@@ -72,7 +72,7 @@ func run() -> void:
 	ok(await h.go(m, 2.5), "back at the machine")
 	await after("collected", 12)
 	await still("05_collecting")
-	ok(r.popcorn == 20, "all twenty are taken")
+	ok(r.popcorn == 2, "both are taken")
 	var left: int = r.tick
 	ok(await h.go(s, 2.6), "at the stall")
 	h.note("across the hub", {"seconds": snappedf((r.tick - left) / 60.0, 0.1)})
@@ -80,7 +80,7 @@ func run() -> void:
 		h.turn_to(s, 1.3)
 		await after("sold", t)
 		await still("06_sale_%02d" % t)
-	ok(r.cents == 20000 and r.popcorn == 0 and r.sold == 20, "twenty popcorn are $200, once")
+	ok(r.cents == 2000 and r.popcorn == 0 and r.sold == 2, "two popcorn are $20, once")
 	h.note("sold", {"cents": r.cents})
 	h.key(KEY_TAB, true)
 	h.key(KEY_TAB, false)

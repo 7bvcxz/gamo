@@ -1,5 +1,5 @@
 extends SceneTree
-## Step 05: the first $100 earned by hand, the first three upgrades bought with it, and the same ten corn again. Rendered, with real inputs:
+## Step 05: the first $10 earned by hand, the first two upgrades bought with it, and the same ten corn again. Rendered, with real inputs:
 ##   tests/play.sh upgrades
 const Hands := preload("res://tests/play/hands.gd")
 var failures := 0
@@ -47,18 +47,18 @@ func run() -> void:
 	var slow: float = await ten()
 	await sell()
 	h.note("first sale", {"cents": r.cents, "nine_more_corn_s": slow})
-	ok(r.cents == 10000, "the first $100 are earned")
+	ok(r.cents == 1000, "the first $10 are earned")
 	await still("01_something_to_buy")
 	h.key(KEY_TAB, true)
 	h.key(KEY_TAB, false)
 	await h.ticks(20)
 	await still("02_the_hand_alone")
-	ok(await h.buy("hand") and r.cents == 9500, "the hand for $5")
+	ok(await h.buy("hand") and r.cents == 500, "the hand for $5")
 	h.note("first upgrade")
 	for t in [8, 14, 12]:
 		await h.ticks(t)
 		await still("03_growing_%02d" % (r.tick - int(r.news[-1]["tick"])))
-	ok(await h.buy("quick") and await h.buy("kettle") and r.cents == 2500, "a quick hand and a hot kettle from the same money")
+	ok(await h.buy("quick") and r.cents == 0 and r.price("kettle") > 0, "and a quick hand from the $5 that are left")
 	await h.ticks(45)
 	await still("04_more_behind_them")
 	await h.close_page()

@@ -29,13 +29,13 @@ func standing() -> void:
 	main.set_paused(false)
 	while r.popcorn == 0 and r.tick < 2000:
 		await physics_frame
-	ok(r.popping_until - r.tick == 180 and r.popcorn == 10, "then the batch ends and the next begins")
+	ok(r.popping_until - r.tick == 180 and r.popcorn == 1, "then the batch ends and the next begins")
 	ok(main.hud.machine_box.visible and main.hud.popcorn_box.visible, "the machine and the popcorn are shown")
 	at("stall")
 	await ticks(2)
-	ok(r.cents == 10000 and main.hud.gain.visible and main.hud.gain.text == "+$100", "a sale is shown beside the money: %s" % main.hud.gain.text)
+	ok(r.cents == 1000 and main.hud.gain.visible and main.hud.gain.text == "+$10", "a sale is shown beside the money: %s" % main.hud.gain.text)
 	await ticks(100)
-	ok(main.hud.cash.text == "$100" and not main.hud.gain.visible, "and then the money is what it is: %s" % main.hud.cash.text)
+	ok(main.hud.cash.text == "$10" and not main.hud.gain.visible, "and then the money is what it is: %s" % main.hud.cash.text)
 
 func button() -> void:
 	var r: RefCounted = main.rules

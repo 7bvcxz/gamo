@@ -12,8 +12,8 @@
   {
    "id": "REQ-BATCH",
    "risk": "high",
-   "text": "Ten corn become popcorn in three seconds, taken once; nine do nothing",
-   "source": "#234; tests/test_loop.gd batch"
+   "text": "Ten corn become ONE popcorn in three seconds, taken once; nine do nothing; a hundred are ten popcorn and $100; no upgrade changes the ten to one (#248)",
+   "source": "#234, #248; tests/test_loop.gd batch; tests/test_economy.gd ten to one"
   },
   {
    "id": "REQ-SALE",

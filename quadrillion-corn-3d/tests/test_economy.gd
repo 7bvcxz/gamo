@@ -3,6 +3,7 @@ extends "res://tests/kit.gd"
 
 func _init() -> void:
 	_edges()
+	_ten_to_one()
 	_queue()
 	_feet()
 	_walked()
@@ -20,7 +21,7 @@ func away(r: RefCounted) -> void:
 
 ## Every corn there ever was: in the bag, in the funnel, in the pot, or made into popcorn, which is in the tray, in the other bag, or sold.
 func corn_seen(r: RefCounted) -> int:
-	return r.corn + r.hopper + (10 if r.popping_until != 0 else 0) + r.made
+	return r.corn + r.hopper + (10 if r.popping_until != 0 else 0) + r.made * 10
 func popcorn_seen(r: RefCounted) -> int:
 	return r.tray + r.popcorn + r.sold
 
@@ -38,6 +39,33 @@ func _edges() -> void:
 	ok(r.corn == 1000 and r.made == 0, "away from the machine nothing happens to the corn")
 	part("edges")
 
+## The owner's numbers (#248): ten corn are one popcorn in three seconds, and a popcorn is $10. Nothing the player can buy changes the ten to one.
+func _ten_to_one() -> void:
+	var r := fresh()
+	ok([int(r.data["machine"]["corn"]), int(r.data["machine"]["popcorn"]), int(r.data["machine"]["ticks"]), int(r.data["stall"]["cents"])] == [10, 1, 180, 1000], "the data says ten corn, one popcorn, 180 ticks, $10.00")
+	at(r, "machine")
+	r.corn = 9
+	steps(r, 400)
+	ok(r.made == 0 and r.corn == 9 and r.popping_until == 0, "nine corn make nothing, however long")
+	r.corn = 109
+	steps(r, 1801)
+	ok(r.popcorn == 10 and r.corn == 9 and r.hopper == 0, "a hundred corn are ten popcorn after ten batches, and the nine stay")
+	at(r, "stall")
+	r.step()
+	ok(r.cents == 10000 and r.sold == 10, "which are $100.00")
+	var most := fresh()
+	for u: Dictionary in most.data["upgrades"]:
+		most.owned[u["id"]] = u["cents"].size()
+		ok(not u["adds"].has("machine.popcorn") and not u["adds"].has("machine.corn"), "the upgrade `%s` changes neither side of the ten to one" % u["id"])
+	most._add_up()
+	at(most, "machine")
+	most.corn = 1000
+	steps(most, 2000)
+	at(most, "stall")
+	steps(most, 2)
+	ok(most.made == 100 and most.sold == 100 and most.cents == 100 * most.value("stall.cents"), "with every upgrade bought a thousand corn are still a hundred popcorn, sold at the price the tree shows ($%.2f)" % (most.value("stall.cents") / 100.0))
+	part("ten to one")
+
 func _queue() -> void:
 	var r := fresh()
 	at(r, "machine")
@@ -53,10 +81,10 @@ func _queue() -> void:
 		if r.made != was:
 			ends.append(r.tick - from)
 	ok(ends == [180, 360, 540, 720, 900], "the machine goes on alone: a batch every 180 ticks to the tick %s" % [ends])
-	ok(r.tray == 50 and r.popcorn == 0 and r.hopper == 0 and r.popping_until == 0, "and all fifty wait in it")
+	ok(r.tray == 5 and r.popcorn == 0 and r.hopper == 0 and r.popping_until == 0, "and all five popcorn wait in it")
 	at(r, "machine")
 	r.step()
-	ok(r.popcorn == 50 and r.tray == 0 and r.corn == 7, "one step back takes them all")
+	ok(r.popcorn == 5 and r.tray == 0 and r.corn == 7, "one step back takes them all")
 	# more corn while it pops
 	r = fresh()
 	at(r, "machine")
@@ -66,7 +94,7 @@ func _queue() -> void:
 	r.step()
 	ok(r.hopper == 10 and r.popping_until == 181, "a second ten waits and does not touch the batch that pops")
 	steps(r, 260)
-	ok(r.popcorn == 20 and told(r).count("popping") == 2, "both are done six seconds after the first began")
+	ok(r.popcorn == 2 and told(r).count("popping") == 2, "both are done six seconds after the first began")
 	part("queue")
 
 ## A player who walks in and out of both places on every tick, with corn coming in: the counts always agree.
@@ -87,7 +115,7 @@ func _feet() -> void:
 			2: away(r)
 		r.step(want({"harvest": dice.randi() % 2 == 0, "jump": dice.randi() % 5 == 0}))
 		wrong += 1 if corn_seen(r) != given or popcorn_seen(r) != r.made or r.cents != r.sold * 1000 or r.corn < 0 or r.hopper < 0 or r.hopper % 10 != 0 else 0
-	ok(wrong == 0 and r.sold > 200 and r.harvested == 0, "twenty thousand ticks of running to and fro: every one of %d corn is accounted for, %d popcorn sold for %d cents" % [given, r.sold, r.cents])
+	ok(wrong == 0 and r.sold > 100 and r.harvested == 0, "twenty thousand ticks of running to and fro: every one of %d corn is accounted for, %d popcorn sold for %d cents" % [given, r.sold, r.cents])
 	part("feet")
 
 ## The whole of it by feet and hand, with intents a player can send: ten plants, the machine, the stall.
@@ -107,22 +135,22 @@ func _walked() -> void:
 			while r.popcorn == 0 and r.tick < 9000:
 				r.step()
 		steps(r, 2)
-	ok(r.cents == 10000 and r.sold == 10 and r.corn == 0 and r.popcorn == 0, "the first sale is exactly $100.00, at %.1f s" % (r.tick / 60.0))
+	ok(r.cents == 1000 and r.sold == 1 and r.corn == 0 and r.popcorn == 0, "the first sale is exactly $10.00, at %.1f s" % (r.tick / 60.0))
 	ok(told(r).filter(func(k: String) -> bool: return k in ["loaded", "popping", "popped", "collected", "sold"]) == ["loaded", "popping", "popped", "collected", "sold"], "each part of it once, in order")
 	part("walked")
 
 ## What upgrades will change is asked in one place.
 func _tuned() -> void:
 	var r := fresh()
-	r.extra = {"machine.ticks": -60, "machine.popcorn": 5, "stall.cents": 3, "hand.damage": 10}
+	r.extra = {"machine.ticks": -60, "stall.cents": 3, "hand.damage": 10}
 	at(r, "machine")
 	r.corn = 10
 	r.step()
 	steps(r, 120)
-	ok(r.popcorn == 15 and r.tick == 121, "a faster machine that makes more")
+	ok(r.popcorn == 1 and r.tick == 121, "a faster machine makes the same one popcorn sooner")
 	at(r, "stall")
 	r.step()
-	ok(r.cents == 15 * 1003, "and a price three hundredths higher, exactly")
+	ok(r.cents == 1003, "and a price three hundredths higher, exactly")
 	var id := front(fresh())
 	r = fresh()
 	r.extra = {"hand.damage": 10}

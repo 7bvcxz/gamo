@@ -1,0 +1,2867 @@
+{
+ "what": "Step 15: sittings from a new game under the corrected rule (ten corn, one popcorn, $10), one for each price policy of the upgrade tree. Scripted hands, real key and button events, headless; nothing given; it buys the cheapest thing it can see first. Not a person. Tools still cost money here (Step 17 changes that).",
+ "dollars_by_policy": {
+  "old": {
+   "hand": [
+    5
+   ],
+   "quick": [
+    30,
+    120,
+    600,
+    3000,
+    25000,
+    60000
+   ],
+   "wide": [
+    20,
+    50
+   ],
+   "kettle": [
+    40,
+    150,
+    600,
+    2500
+   ],
+   "purse": [
+    60,
+    200,
+    800,
+    4000,
+    16000
+   ],
+   "grip": [
+    1500
+   ],
+   "feet": [
+    100,
+    500,
+    2000,
+    10000,
+    30000
+   ],
+   "yield": [
+    120,
+    400,
+    1800,
+    8000,
+    20000
+   ],
+   "pots": [
+    250,
+    1000,
+    6000,
+    20000
+   ]
+  },
+  "tiered (chosen)": {
+   "hand": [
+    5
+   ],
+   "wide": [
+    4,
+    12
+   ],
+   "quick": [
+    5,
+    20,
+    90,
+    400,
+    2500,
+    9000
+   ],
+   "kettle": [
+    8,
+    30,
+    120,
+    500
+   ],
+   "pots": [
+    30,
+    150,
+    800,
+    3000
+   ],
+   "purse": [
+    10,
+    40,
+    160,
+    800,
+    3200
+   ],
+   "feet": [
+    15,
+    60,
+    250,
+    1200,
+    4500
+   ],
+   "grip": [
+    250
+   ],
+   "yield": [
+    15,
+    50,
+    200,
+    800,
+    2500
+   ]
+  },
+  "tiered2 (dearer end)": {
+   "hand": [
+    5
+   ],
+   "wide": [
+    4,
+    12
+   ],
+   "quick": [
+    5,
+    20,
+    90,
+    500,
+    4000,
+    15000
+   ],
+   "kettle": [
+    8,
+    30,
+    150,
+    700
+   ],
+   "pots": [
+    30,
+    150,
+    1000,
+    5000
+   ],
+   "purse": [
+    10,
+    40,
+    200,
+    1200,
+    5000
+   ],
+   "feet": [
+    15,
+    60,
+    300,
+    2000,
+    8000
+   ],
+   "grip": [
+    400
+   ],
+   "yield": [
+    15,
+    50,
+    250,
+    1200,
+    5000
+   ]
+  },
+  "x010": {
+   "hand": [
+    5
+   ],
+   "quick": [
+    3,
+    12,
+    60,
+    300,
+    2500,
+    6000
+   ],
+   "wide": [
+    2,
+    5
+   ],
+   "kettle": [
+    4,
+    15,
+    60,
+    250
+   ],
+   "purse": [
+    6,
+    20,
+    80,
+    400,
+    1600
+   ],
+   "grip": [
+    150
+   ],
+   "feet": [
+    10,
+    50,
+    200,
+    1000,
+    3000
+   ],
+   "yield": [
+    12,
+    40,
+    180,
+    800,
+    2000
+   ],
+   "pots": [
+    25,
+    100,
+    600,
+    2000
+   ]
+  },
+  "x020": {
+   "hand": [
+    5
+   ],
+   "quick": [
+    6,
+    24,
+    120,
+    600,
+    5000,
+    12000
+   ],
+   "wide": [
+    4,
+    10
+   ],
+   "kettle": [
+    8,
+    30,
+    120,
+    500
+   ],
+   "purse": [
+    12,
+    40,
+    160,
+    800,
+    3200
+   ],
+   "grip": [
+    300
+   ],
+   "feet": [
+    20,
+    100,
+    400,
+    2000,
+    6000
+   ],
+   "yield": [
+    24,
+    80,
+    360,
+    1600,
+    4000
+   ],
+   "pots": [
+    50,
+    200,
+    1200,
+    4000
+   ]
+  },
+  "x035": {
+   "hand": [
+    5
+   ],
+   "quick": [
+    10,
+    42,
+    210,
+    1050,
+    8750,
+    21000
+   ],
+   "wide": [
+    7,
+    18
+   ],
+   "kettle": [
+    14,
+    52,
+    210,
+    875
+   ],
+   "purse": [
+    21,
+    70,
+    280,
+    1400,
+    5600
+   ],
+   "grip": [
+    525
+   ],
+   "feet": [
+    35,
+    175,
+    700,
+    3500,
+    10500
+   ],
+   "yield": [
+    42,
+    140,
+    630,
+    2800,
+    7000
+   ],
+   "pots": [
+    88,
+    350,
+    2100,
+    7000
+   ]
+  },
+  "x050": {
+   "hand": [
+    5
+   ],
+   "quick": [
+    15,
+    60,
+    300,
+    1500,
+    12500,
+    30000
+   ],
+   "wide": [
+    10,
+    25
+   ],
+   "kettle": [
+    20,
+    75,
+    300,
+    1250
+   ],
+   "purse": [
+    30,
+    100,
+    400,
+    2000,
+    8000
+   ],
+   "grip": [
+    750
+   ],
+   "feet": [
+    50,
+    250,
+    1000,
+    5000,
+    15000
+   ],
+   "yield": [
+    60,
+    200,
+    900,
+    4000,
+    10000
+   ],
+   "pots": [
+    125,
+    500,
+    3000,
+    10000
+   ]
+  }
+ },
+ "total_dollars": {
+  "old": 214845,
+  "tiered (chosen)": 30724,
+  "tiered2 (dearer end)": 50444,
+  "x010": 21489,
+  "x020": 42973,
+  "x035": 75199,
+  "x050": 107425
+ },
+ "runs": [
+  {
+   "policy": "old",
+   "run": "q1.5",
+   "hands": "quick",
+   "buys": "all",
+   "minutes": 1.5,
+   "firsts_s": {
+    "corn": 3.8,
+    "popcorn": 36.2,
+    "sale": 38.2,
+    "upgrade": 39.0
+   },
+   "corn": 30,
+   "earned_dollars": 30,
+   "purchases": 1,
+   "last_upgrade_s": 39.0,
+   "longest_without_a_purchase_s": 51,
+   "share_of_the_time": {
+    "cut": 0.77,
+    "page": 0.01,
+    "shop": 0.0,
+    "wait": 0.09,
+    "walk": 0.13
+   },
+   "left_at_the_end": {
+    "bag": 0,
+    "cents": 2500,
+    "hopper": 0,
+    "in_the_pots": 0,
+    "popcorn": 0,
+    "tray": 0
+   },
+   "at_minute": {
+    "1": {
+     "corn": 20,
+     "earned_dollars": 10,
+     "waiting_corn": 10,
+     "unsold_popcorn": 0,
+     "upgrades": 1,
+     "tools": []
+    }
+   },
+   "most_corn_waiting_for_the_machine": 10,
+   "bought": [
+    [
+     "hand",
+     1,
+     5,
+     39.0
+    ]
+   ]
+  },
+  {
+   "policy": "old",
+   "run": "q30",
+   "hands": "quick",
+   "buys": "all",
+   "minutes": 30.0,
+   "firsts_s": {
+    "corn": 3.8,
+    "popcorn": 36.2,
+    "rake": 513.3,
+    "sale": 38.2,
+    "upgrade": 39.0,
+    "vacuum": 1760.7
+   },
+   "corn": 2591,
+   "earned_dollars": 2668,
+   "purchases": 16,
+   "last_upgrade_s": 1487.2,
+   "longest_without_a_purchase_s": 273,
+   "share_of_the_time": {
+    "cut": 0.59,
+    "page": 0.01,
+    "shop": 0.01,
+    "wait": 0.15,
+    "walk": 0.24
+   },
+   "left_at_the_end": {
+    "bag": 271,
+    "cents": 2300,
+    "hopper": 0,
+    "in_the_pots": 0,
+    "popcorn": 0,
+    "tray": 0
+   },
+   "at_minute": {
+    "1": {
+     "corn": 20,
+     "earned_dollars": 10,
+     "waiting_corn": 10,
+     "unsold_popcorn": 0,
+     "upgrades": 1,
+     "tools": []
+    },
+    "5": {
+     "corn": 211,
+     "earned_dollars": 150,
+     "waiting_corn": 61,
+     "unsold_popcorn": 0,
+     "upgrades": 5,
+     "tools": []
+    },
+    "15": {
+     "corn": 954,
+     "earned_dollars": 1012,
+     "waiting_corn": 14,
+     "unsold_popcorn": 0,
+     "upgrades": 11,
+     "tools": [
+      "rake"
+     ]
+    },
+    "30": {
+     "corn": 2591,
+     "earned_dollars": 2668,
+     "waiting_corn": 271,
+     "unsold_popcorn": 0,
+     "upgrades": 14,
+     "tools": [
+      "rake",
+      "vacuum"
+     ]
+    }
+   },
+   "most_corn_waiting_for_the_machine": 271,
+   "bought": [
+    [
+     "hand",
+     1,
+     5,
+     39.0
+    ],
+    [
+     "wide",
+     1,
+     20,
+     91.5
+    ],
+    [
+     "quick",
+     1,
+     30,
+     138.8
+    ],
+    [
+     "kettle",
+     1,
+     40,
+     193.9
+    ],
+    [
+     "wide",
+     2,
+     50,
+     255.7
+    ],
+    [
+     "purse",
+     1,
+     60,
+     331.9
+    ],
+    [
+     "feet",
+     1,
+     100,
+     416.1
+    ],
+    [
+     "rake",
+     1,
+     100,
+     513.3
+    ],
+    [
+     "quick",
+     2,
+     120,
+     598.6
+    ],
+    [
+     "yield",
+     1,
+     120,
+     678.4
+    ],
+    [
+     "kettle",
+     2,
+     150,
+     780.2
+    ],
+    [
+     "purse",
+     2,
+     200,
+     887.8
+    ],
+    [
+     "pots",
+     1,
+     250,
+     1018.0
+    ],
+    [
+     "yield",
+     2,
+     400,
+     1228.7
+    ],
+    [
+     "feet",
+     2,
+     500,
+     1487.2
+    ],
+    [
+     "vacuum",
+     1,
+     500,
+     1760.7
+    ]
+   ]
+  },
+  {
+   "policy": "old",
+   "run": "s30",
+   "hands": "slow",
+   "buys": "all",
+   "minutes": 30.0,
+   "firsts_s": {
+    "corn": 3.8,
+    "popcorn": 38.4,
+    "rake": 582.7,
+    "sale": 41.6,
+    "upgrade": 43.4
+   },
+   "corn": 1851,
+   "earned_dollars": 1936,
+   "purchases": 14,
+   "last_upgrade_s": 1534.8,
+   "longest_without_a_purchase_s": 265,
+   "share_of_the_time": {
+    "cut": 0.57,
+    "page": 0.01,
+    "shop": 0.0,
+    "wait": 0.13,
+    "walk": 0.28
+   },
+   "left_at_the_end": {
+    "bag": 141,
+    "cents": 29100,
+    "hopper": 0,
+    "in_the_pots": 0,
+    "popcorn": 0,
+    "tray": 0
+   },
+   "at_minute": {
+    "1": {
+     "corn": 17,
+     "earned_dollars": 10,
+     "waiting_corn": 7,
+     "unsold_popcorn": 0,
+     "upgrades": 1,
+     "tools": []
+    },
+    "5": {
+     "corn": 153,
+     "earned_dollars": 150,
+     "waiting_corn": 3,
+     "unsold_popcorn": 0,
+     "upgrades": 5,
+     "tools": []
+    },
+    "15": {
+     "corn": 756,
+     "earned_dollars": 715,
+     "waiting_corn": 56,
+     "unsold_popcorn": 3,
+     "upgrades": 9,
+     "tools": [
+      "rake"
+     ]
+    },
+    "30": {
+     "corn": 1851,
+     "earned_dollars": 1936,
+     "waiting_corn": 141,
+     "unsold_popcorn": 0,
+     "upgrades": 13,
+     "tools": [
+      "rake"
+     ]
+    }
+   },
+   "most_corn_waiting_for_the_machine": 141,
+   "bought": [
+    [
+     "hand",
+     1,
+     5,
+     43.4
+    ],
+    [
+     "wide",
+     1,
+     20,
+     101.6
+    ],
+    [
+     "quick",
+     1,
+     30,
+     155.3
+    ],
+    [
+     "kettle",
+     1,
+     40,
+     218.4
+    ],
+    [
+     "wide",
+     2,
+     50,
+     293.6
+    ],
+    [
+     "purse",
+     1,
+     60,
+     375.3
+    ],
+    [
+     "feet",
+     1,
+     100,
+     477.9
+    ],
+    [
+     "rake",
+     1,
+     100,
+     582.7
+    ],
+    [
+     "quick",
+     2,
+     120,
+     706.8
+    ],
+    [
+     "yield",
+     1,
+     120,
+     805.0
+    ],
+    [
+     "kettle",
+     2,
+     150,
+     917.6
+    ],
+    [
+     "purse",
+     2,
+     200,
+     1066.2
+    ],
+    [
+     "pots",
+     1,
+     250,
+     1285.3
+    ],
+    [
+     "yield",
+     2,
+     400,
+     1534.8
+    ]
+   ]
+  },
+  {
+   "policy": "tiered",
+   "run": "q1.5",
+   "hands": "quick",
+   "buys": "all",
+   "minutes": 1.5,
+   "firsts_s": {
+    "corn": 3.8,
+    "popcorn": 36.2,
+    "sale": 38.2,
+    "upgrade": 39.0
+   },
+   "corn": 40,
+   "earned_dollars": 30,
+   "purchases": 4,
+   "last_upgrade_s": 76.1,
+   "longest_without_a_purchase_s": 38,
+   "share_of_the_time": {
+    "cut": 0.62,
+    "page": 0.03,
+    "shop": 0.0,
+    "wait": 0.1,
+    "walk": 0.25
+   },
+   "left_at_the_end": {
+    "bag": 0,
+    "cents": 800,
+    "hopper": 0,
+    "in_the_pots": 10,
+    "popcorn": 0,
+    "tray": 0
+   },
+   "at_minute": {
+    "1": {
+     "corn": 22,
+     "earned_dollars": 20,
+     "waiting_corn": 2,
+     "unsold_popcorn": 0,
+     "upgrades": 3,
+     "tools": []
+    }
+   },
+   "most_corn_waiting_for_the_machine": 2,
+   "bought": [
+    [
+     "hand",
+     1,
+     5,
+     39.0
+    ],
+    [
+     "wide",
+     1,
+     4,
+     39.6
+    ],
+    [
+     "quick",
+     1,
+     5,
+     57.5
+    ],
+    [
+     "kettle",
+     1,
+     8,
+     76.1
+    ]
+   ]
+  },
+  {
+   "policy": "tiered",
+   "run": "q30",
+   "hands": "quick",
+   "buys": "all",
+   "minutes": 30.0,
+   "firsts_s": {
+    "corn": 3.8,
+    "popcorn": 36.2,
+    "rake": 453.9,
+    "sale": 38.2,
+    "upgrade": 39.0,
+    "vacuum": 1295.1
+   },
+   "corn": 5954,
+   "earned_dollars": 6635,
+   "purchases": 29,
+   "last_upgrade_s": 1733.0,
+   "longest_without_a_purchase_s": 138,
+   "share_of_the_time": {
+    "cut": 0.54,
+    "page": 0.01,
+    "shop": 0.01,
+    "wait": 0.11,
+    "walk": 0.34
+   },
+   "left_at_the_end": {
+    "bag": 924,
+    "cents": 1100,
+    "hopper": 0,
+    "in_the_pots": 0,
+    "popcorn": 0,
+    "tray": 0
+   },
+   "at_minute": {
+    "1": {
+     "corn": 22,
+     "earned_dollars": 20,
+     "waiting_corn": 2,
+     "unsold_popcorn": 0,
+     "upgrades": 3,
+     "tools": []
+    },
+    "5": {
+     "corn": 234,
+     "earned_dollars": 254,
+     "waiting_corn": 4,
+     "unsold_popcorn": 0,
+     "upgrades": 13,
+     "tools": []
+    },
+    "15": {
+     "corn": 1333,
+     "earned_dollars": 1381,
+     "waiting_corn": 113,
+     "unsold_popcorn": 8,
+     "upgrades": 20,
+     "tools": [
+      "rake"
+     ]
+    },
+    "30": {
+     "corn": 5954,
+     "earned_dollars": 6635,
+     "waiting_corn": 924,
+     "unsold_popcorn": 0,
+     "upgrades": 27,
+     "tools": [
+      "rake",
+      "vacuum"
+     ]
+    }
+   },
+   "most_corn_waiting_for_the_machine": 924,
+   "bought": [
+    [
+     "hand",
+     1,
+     5,
+     39.0
+    ],
+    [
+     "wide",
+     1,
+     4,
+     39.6
+    ],
+    [
+     "quick",
+     1,
+     5,
+     57.5
+    ],
+    [
+     "kettle",
+     1,
+     8,
+     76.1
+    ],
+    [
+     "purse",
+     1,
+     10,
+     94.5
+    ],
+    [
+     "wide",
+     2,
+     12,
+     112.0
+    ],
+    [
+     "feet",
+     1,
+     15,
+     128.6
+    ],
+    [
+     "yield",
+     1,
+     15,
+     152.0
+    ],
+    [
+     "quick",
+     2,
+     20,
+     168.1
+    ],
+    [
+     "kettle",
+     2,
+     30,
+     196.5
+    ],
+    [
+     "pots",
+     1,
+     30,
+     226.9
+    ],
+    [
+     "purse",
+     2,
+     40,
+     254.3
+    ],
+    [
+     "yield",
+     2,
+     50,
+     295.9
+    ],
+    [
+     "feet",
+     2,
+     60,
+     340.5
+    ],
+    [
+     "quick",
+     3,
+     90,
+     392.9
+    ],
+    [
+     "rake",
+     1,
+     100,
+     453.9
+    ],
+    [
+     "kettle",
+     3,
+     120,
+     511.3
+    ],
+    [
+     "pots",
+     2,
+     150,
+     578.0
+    ],
+    [
+     "purse",
+     3,
+     160,
+     642.5
+    ],
+    [
+     "yield",
+     3,
+     200,
+     719.7
+    ],
+    [
+     "grip",
+     1,
+     250,
+     838.2
+    ],
+    [
+     "feet",
+     3,
+     250,
+     907.0
+    ],
+    [
+     "quick",
+     4,
+     400,
+     1025.0
+    ],
+    [
+     "kettle",
+     4,
+     500,
+     1157.0
+    ],
+    [
+     "vacuum",
+     1,
+     500,
+     1295.1
+    ],
+    [
+     "purse",
+     4,
+     800,
+     1402.4
+    ],
+    [
+     "yield",
+     4,
+     800,
+     1517.9
+    ],
+    [
+     "pots",
+     3,
+     800,
+     1635.3
+    ],
+    [
+     "feet",
+     4,
+     1200,
+     1733.0
+    ]
+   ]
+  },
+  {
+   "policy": "tiered",
+   "run": "s1.5",
+   "hands": "slow",
+   "buys": "all",
+   "minutes": 1.5,
+   "firsts_s": {
+    "corn": 3.8,
+    "popcorn": 38.4,
+    "sale": 41.6,
+    "upgrade": 43.4
+   },
+   "corn": 30,
+   "earned_dollars": 30,
+   "purchases": 3,
+   "last_upgrade_s": 68.7,
+   "longest_without_a_purchase_s": 43,
+   "share_of_the_time": {
+    "cut": 0.52,
+    "page": 0.05,
+    "shop": 0.0,
+    "wait": 0.09,
+    "walk": 0.34
+   },
+   "left_at_the_end": {
+    "bag": 0,
+    "cents": 1600,
+    "hopper": 0,
+    "in_the_pots": 0,
+    "popcorn": 0,
+    "tray": 0
+   },
+   "at_minute": {
+    "1": {
+     "corn": 20,
+     "earned_dollars": 10,
+     "waiting_corn": 10,
+     "unsold_popcorn": 0,
+     "upgrades": 2,
+     "tools": []
+    }
+   },
+   "most_corn_waiting_for_the_machine": 10,
+   "bought": [
+    [
+     "hand",
+     1,
+     5,
+     43.4
+    ],
+    [
+     "wide",
+     1,
+     4,
+     44.5
+    ],
+    [
+     "quick",
+     1,
+     5,
+     68.7
+    ]
+   ]
+  },
+  {
+   "policy": "tiered",
+   "run": "s30",
+   "hands": "slow",
+   "buys": "all",
+   "minutes": 30.0,
+   "firsts_s": {
+    "corn": 3.8,
+    "popcorn": 38.4,
+    "rake": 584.9,
+    "sale": 41.6,
+    "upgrade": 43.4,
+    "vacuum": 1664.1
+   },
+   "corn": 3150,
+   "earned_dollars": 3838,
+   "purchases": 26,
+   "last_upgrade_s": 1783.5,
+   "longest_without_a_purchase_s": 198,
+   "share_of_the_time": {
+    "cut": 0.54,
+    "page": 0.02,
+    "shop": 0.01,
+    "wait": 0.09,
+    "walk": 0.34
+   },
+   "left_at_the_end": {
+    "bag": 120,
+    "cents": 1400,
+    "hopper": 0,
+    "in_the_pots": 0,
+    "popcorn": 0,
+    "tray": 0
+   },
+   "at_minute": {
+    "1": {
+     "corn": 20,
+     "earned_dollars": 10,
+     "waiting_corn": 10,
+     "unsold_popcorn": 0,
+     "upgrades": 2,
+     "tools": []
+    },
+    "5": {
+     "corn": 160,
+     "earned_dollars": 161,
+     "waiting_corn": 10,
+     "unsold_popcorn": 0,
+     "upgrades": 11,
+     "tools": []
+    },
+    "15": {
+     "corn": 950,
+     "earned_dollars": 1134,
+     "waiting_corn": 0,
+     "unsold_popcorn": 0,
+     "upgrades": 19,
+     "tools": [
+      "rake"
+     ]
+    },
+    "30": {
+     "corn": 3150,
+     "earned_dollars": 3838,
+     "waiting_corn": 120,
+     "unsold_popcorn": 0,
+     "upgrades": 24,
+     "tools": [
+      "rake",
+      "vacuum"
+     ]
+    }
+   },
+   "most_corn_waiting_for_the_machine": 610,
+   "bought": [
+    [
+     "hand",
+     1,
+     5,
+     43.4
+    ],
+    [
+     "wide",
+     1,
+     4,
+     44.5
+    ],
+    [
+     "quick",
+     1,
+     5,
+     68.7
+    ],
+    [
+     "kettle",
+     1,
+     8,
+     93.8
+    ],
+    [
+     "purse",
+     1,
+     10,
+     118.5
+    ],
+    [
+     "wide",
+     2,
+     12,
+     143.6
+    ],
+    [
+     "feet",
+     1,
+     15,
+     167.5
+    ],
+    [
+     "yield",
+     1,
+     15,
+     193.9
+    ],
+    [
+     "quick",
+     2,
+     20,
+     216.1
+    ],
+    [
+     "kettle",
+     2,
+     30,
+     257.4
+    ],
+    [
+     "pots",
+     1,
+     30,
+     290.1
+    ],
+    [
+     "purse",
+     2,
+     40,
+     328.7
+    ],
+    [
+     "yield",
+     2,
+     50,
+     379.8
+    ],
+    [
+     "feet",
+     2,
+     60,
+     433.6
+    ],
+    [
+     "quick",
+     3,
+     90,
+     500.7
+    ],
+    [
+     "rake",
+     1,
+     100,
+     584.9
+    ],
+    [
+     "kettle",
+     3,
+     120,
+     654.8
+    ],
+    [
+     "pots",
+     2,
+     150,
+     727.4
+    ],
+    [
+     "purse",
+     3,
+     160,
+     806.8
+    ],
+    [
+     "yield",
+     3,
+     200,
+     899.0
+    ],
+    [
+     "grip",
+     1,
+     250,
+     1018.0
+    ],
+    [
+     "feet",
+     3,
+     250,
+     1136.3
+    ],
+    [
+     "quick",
+     4,
+     400,
+     1276.2
+    ],
+    [
+     "kettle",
+     4,
+     500,
+     1465.2
+    ],
+    [
+     "vacuum",
+     1,
+     500,
+     1664.1
+    ],
+    [
+     "purse",
+     4,
+     800,
+     1783.5
+    ]
+   ]
+  },
+  {
+   "policy": "tiered",
+   "run": "tools30",
+   "hands": "quick",
+   "buys": "tools",
+   "minutes": 30.0,
+   "firsts_s": {
+    "corn": 3.8,
+    "popcorn": 36.2,
+    "rake": 376.6,
+    "sale": 38.2,
+    "vacuum": 751.3
+   },
+   "corn": 5648,
+   "earned_dollars": 3800,
+   "purchases": 2,
+   "last_upgrade_s": null,
+   "longest_without_a_purchase_s": 449,
+   "share_of_the_time": {
+    "cut": 0.65,
+    "page": 0.0,
+    "shop": 0.01,
+    "wait": 0.13,
+    "walk": 0.22
+   },
+   "left_at_the_end": {
+    "bag": 8,
+    "cents": 320000,
+    "hopper": 1770,
+    "in_the_pots": 10,
+    "popcorn": 6,
+    "tray": 0
+   },
+   "at_minute": {
+    "1": {
+     "corn": 17,
+     "earned_dollars": 10,
+     "waiting_corn": 7,
+     "unsold_popcorn": 0,
+     "upgrades": 0,
+     "tools": []
+    },
+    "5": {
+     "corn": 83,
+     "earned_dollars": 70,
+     "waiting_corn": 13,
+     "unsold_popcorn": 0,
+     "upgrades": 0,
+     "tools": []
+    },
+    "15": {
+     "corn": 1590,
+     "earned_dollars": 660,
+     "waiting_corn": 730,
+     "unsold_popcorn": 20,
+     "upgrades": 0,
+     "tools": [
+      "rake",
+      "vacuum"
+     ]
+    },
+    "30": {
+     "corn": 5648,
+     "earned_dollars": 3800,
+     "waiting_corn": 1788,
+     "unsold_popcorn": 6,
+     "upgrades": 0,
+     "tools": [
+      "rake",
+      "vacuum"
+     ]
+    }
+   },
+   "most_corn_waiting_for_the_machine": 2057,
+   "bought": [
+    [
+     "rake",
+     1,
+     100,
+     376.6
+    ],
+    [
+     "vacuum",
+     1,
+     500,
+     751.3
+    ]
+   ]
+  },
+  {
+   "policy": "tiered",
+   "run": "ups30",
+   "hands": "quick",
+   "buys": "upgrades",
+   "minutes": 30.0,
+   "firsts_s": {
+    "corn": 3.8,
+    "popcorn": 36.2,
+    "sale": 38.2,
+    "upgrade": 39.0
+   },
+   "corn": 3533,
+   "earned_dollars": 4397,
+   "purchases": 25,
+   "last_upgrade_s": 1661.7,
+   "longest_without_a_purchase_s": 231,
+   "share_of_the_time": {
+    "cut": 0.61,
+    "page": 0.01,
+    "shop": 0.0,
+    "wait": 0.09,
+    "walk": 0.29
+   },
+   "left_at_the_end": {
+    "bag": 143,
+    "cents": 37300,
+    "hopper": 0,
+    "in_the_pots": 0,
+    "popcorn": 0,
+    "tray": 0
+   },
+   "at_minute": {
+    "1": {
+     "corn": 22,
+     "earned_dollars": 20,
+     "waiting_corn": 2,
+     "unsold_popcorn": 0,
+     "upgrades": 3,
+     "tools": []
+    },
+    "5": {
+     "corn": 234,
+     "earned_dollars": 254,
+     "waiting_corn": 4,
+     "unsold_popcorn": 0,
+     "upgrades": 13,
+     "tools": []
+    },
+    "15": {
+     "corn": 1156,
+     "earned_dollars": 1285,
+     "waiting_corn": 96,
+     "unsold_popcorn": 0,
+     "upgrades": 20,
+     "tools": []
+    },
+    "30": {
+     "corn": 3533,
+     "earned_dollars": 4397,
+     "waiting_corn": 143,
+     "unsold_popcorn": 0,
+     "upgrades": 25,
+     "tools": []
+    }
+   },
+   "most_corn_waiting_for_the_machine": 283,
+   "bought": [
+    [
+     "hand",
+     1,
+     5,
+     39.0
+    ],
+    [
+     "wide",
+     1,
+     4,
+     39.6
+    ],
+    [
+     "quick",
+     1,
+     5,
+     57.5
+    ],
+    [
+     "kettle",
+     1,
+     8,
+     76.1
+    ],
+    [
+     "purse",
+     1,
+     10,
+     94.5
+    ],
+    [
+     "wide",
+     2,
+     12,
+     112.0
+    ],
+    [
+     "feet",
+     1,
+     15,
+     128.6
+    ],
+    [
+     "yield",
+     1,
+     15,
+     152.0
+    ],
+    [
+     "quick",
+     2,
+     20,
+     168.1
+    ],
+    [
+     "kettle",
+     2,
+     30,
+     196.5
+    ],
+    [
+     "pots",
+     1,
+     30,
+     226.9
+    ],
+    [
+     "purse",
+     2,
+     40,
+     254.3
+    ],
+    [
+     "yield",
+     2,
+     50,
+     295.9
+    ],
+    [
+     "feet",
+     2,
+     60,
+     340.5
+    ],
+    [
+     "quick",
+     3,
+     90,
+     392.9
+    ],
+    [
+     "kettle",
+     3,
+     120,
+     461.0
+    ],
+    [
+     "pots",
+     2,
+     150,
+     552.8
+    ],
+    [
+     "purse",
+     3,
+     160,
+     630.9
+    ],
+    [
+     "yield",
+     3,
+     200,
+     732.5
+    ],
+    [
+     "grip",
+     1,
+     250,
+     872.8
+    ],
+    [
+     "feet",
+     3,
+     250,
+     944.6
+    ],
+    [
+     "quick",
+     4,
+     400,
+     1071.2
+    ],
+    [
+     "kettle",
+     4,
+     500,
+     1214.6
+    ],
+    [
+     "purse",
+     4,
+     800,
+     1429.7
+    ],
+    [
+     "yield",
+     4,
+     800,
+     1661.7
+    ]
+   ]
+  },
+  {
+   "policy": "tiered2",
+   "run": "q30",
+   "hands": "quick",
+   "buys": "all",
+   "minutes": 30.0,
+   "firsts_s": {
+    "corn": 3.8,
+    "popcorn": 36.2,
+    "rake": 453.9,
+    "sale": 38.2,
+    "upgrade": 39.0,
+    "vacuum": 1363.0
+   },
+   "corn": 6536,
+   "earned_dollars": 8451,
+   "purchases": 28,
+   "last_upgrade_s": 1691.2,
+   "longest_without_a_purchase_s": 150,
+   "share_of_the_time": {
+    "cut": 0.58,
+    "page": 0.01,
+    "shop": 0.01,
+    "wait": 0.12,
+    "walk": 0.28
+   },
+   "left_at_the_end": {
+    "bag": 96,
+    "cents": 140700,
+    "hopper": 0,
+    "in_the_pots": 0,
+    "popcorn": 0,
+    "tray": 0
+   },
+   "at_minute": {
+    "1": {
+     "corn": 22,
+     "earned_dollars": 20,
+     "waiting_corn": 2,
+     "unsold_popcorn": 0,
+     "upgrades": 3,
+     "tools": []
+    },
+    "5": {
+     "corn": 234,
+     "earned_dollars": 254,
+     "waiting_corn": 4,
+     "unsold_popcorn": 0,
+     "upgrades": 13,
+     "tools": []
+    },
+    "15": {
+     "corn": 1242,
+     "earned_dollars": 1479,
+     "waiting_corn": 22,
+     "unsold_popcorn": 0,
+     "upgrades": 19,
+     "tools": [
+      "rake"
+     ]
+    },
+    "30": {
+     "corn": 6536,
+     "earned_dollars": 8451,
+     "waiting_corn": 96,
+     "unsold_popcorn": 0,
+     "upgrades": 26,
+     "tools": [
+      "rake",
+      "vacuum"
+     ]
+    }
+   },
+   "most_corn_waiting_for_the_machine": 706,
+   "bought": [
+    [
+     "hand",
+     1,
+     5,
+     39.0
+    ],
+    [
+     "wide",
+     1,
+     4,
+     39.6
+    ],
+    [
+     "quick",
+     1,
+     5,
+     57.5
+    ],
+    [
+     "kettle",
+     1,
+     8,
+     76.1
+    ],
+    [
+     "purse",
+     1,
+     10,
+     94.5
+    ],
+    [
+     "wide",
+     2,
+     12,
+     112.0
+    ],
+    [
+     "feet",
+     1,
+     15,
+     128.6
+    ],
+    [
+     "yield",
+     1,
+     15,
+     152.0
+    ],
+    [
+     "quick",
+     2,
+     20,
+     168.1
+    ],
+    [
+     "kettle",
+     2,
+     30,
+     196.5
+    ],
+    [
+     "pots",
+     1,
+     30,
+     226.9
+    ],
+    [
+     "purse",
+     2,
+     40,
+     254.3
+    ],
+    [
+     "yield",
+     2,
+     50,
+     295.9
+    ],
+    [
+     "feet",
+     2,
+     60,
+     340.5
+    ],
+    [
+     "quick",
+     3,
+     90,
+     392.9
+    ],
+    [
+     "rake",
+     1,
+     100,
+     453.9
+    ],
+    [
+     "kettle",
+     3,
+     150,
+     533.4
+    ],
+    [
+     "pots",
+     2,
+     150,
+     594.9
+    ],
+    [
+     "purse",
+     3,
+     200,
+     689.7
+    ],
+    [
+     "yield",
+     3,
+     250,
+     801.1
+    ],
+    [
+     "feet",
+     3,
+     300,
+     921.2
+    ],
+    [
+     "grip",
+     1,
+     400,
+     1067.7
+    ],
+    [
+     "quick",
+     4,
+     500,
+     1217.9
+    ],
+    [
+     "vacuum",
+     1,
+     500,
+     1363.0
+    ],
+    [
+     "kettle",
+     4,
+     700,
+     1454.8
+    ],
+    [
+     "pots",
+     3,
+     1000,
+     1545.1
+    ],
+    [
+     "purse",
+     4,
+     1200,
+     1613.4
+    ],
+    [
+     "yield",
+     4,
+     1200,
+     1691.2
+    ]
+   ]
+  },
+  {
+   "policy": "x010",
+   "run": "q30",
+   "hands": "quick",
+   "buys": "all",
+   "minutes": 30.0,
+   "firsts_s": {
+    "corn": 3.8,
+    "popcorn": 36.2,
+    "rake": 471.6,
+    "sale": 38.2,
+    "upgrade": 39.0,
+    "vacuum": 993.2
+   },
+   "corn": 7904,
+   "earned_dollars": 10608,
+   "purchases": 32,
+   "last_upgrade_s": 1767.0,
+   "longest_without_a_purchase_s": 189,
+   "share_of_the_time": {
+    "cut": 0.53,
+    "page": 0.01,
+    "shop": 0.01,
+    "wait": 0.09,
+    "walk": 0.36
+   },
+   "left_at_the_end": {
+    "bag": 364,
+    "cents": 1900,
+    "hopper": 0,
+    "in_the_pots": 0,
+    "popcorn": 0,
+    "tray": 0
+   },
+   "at_minute": {
+    "1": {
+     "corn": 23,
+     "earned_dollars": 20,
+     "waiting_corn": 3,
+     "unsold_popcorn": 0,
+     "upgrades": 5,
+     "tools": []
+    },
+    "5": {
+     "corn": 282,
+     "earned_dollars": 276,
+     "waiting_corn": 42,
+     "unsold_popcorn": 0,
+     "upgrades": 15,
+     "tools": []
+    },
+    "15": {
+     "corn": 1755,
+     "earned_dollars": 2097,
+     "waiting_corn": 105,
+     "unsold_popcorn": 0,
+     "upgrades": 24,
+     "tools": [
+      "rake"
+     ]
+    },
+    "30": {
+     "corn": 7904,
+     "earned_dollars": 10608,
+     "waiting_corn": 364,
+     "unsold_popcorn": 0,
+     "upgrades": 30,
+     "tools": [
+      "rake",
+      "vacuum"
+     ]
+    }
+   },
+   "most_corn_waiting_for_the_machine": 1071,
+   "bought": [
+    [
+     "hand",
+     1,
+     5,
+     39.0
+    ],
+    [
+     "wide",
+     1,
+     2,
+     39.6
+    ],
+    [
+     "quick",
+     1,
+     3,
+     39.7
+    ],
+    [
+     "kettle",
+     1,
+     4,
+     56.4
+    ],
+    [
+     "wide",
+     2,
+     5,
+     56.5
+    ],
+    [
+     "purse",
+     1,
+     6,
+     72.8
+    ],
+    [
+     "feet",
+     1,
+     10,
+     88.6
+    ],
+    [
+     "quick",
+     2,
+     12,
+     102.4
+    ],
+    [
+     "yield",
+     1,
+     12,
+     118.8
+    ],
+    [
+     "kettle",
+     2,
+     15,
+     133.4
+    ],
+    [
+     "purse",
+     2,
+     20,
+     156.9
+    ],
+    [
+     "pots",
+     1,
+     25,
+     175.3
+    ],
+    [
+     "yield",
+     2,
+     40,
+     207.1
+    ],
+    [
+     "feet",
+     2,
+     50,
+     238.6
+    ],
+    [
+     "quick",
+     3,
+     60,
+     279.2
+    ],
+    [
+     "kettle",
+     3,
+     60,
+     318.2
+    ],
+    [
+     "purse",
+     3,
+     80,
+     366.4
+    ],
+    [
+     "pots",
+     2,
+     100,
+     413.9
+    ],
+    [
+     "rake",
+     1,
+     100,
+     471.6
+    ],
+    [
+     "grip",
+     1,
+     150,
+     534.9
+    ],
+    [
+     "yield",
+     3,
+     180,
+     586.6
+    ],
+    [
+     "feet",
+     3,
+     200,
+     644.8
+    ],
+    [
+     "kettle",
+     4,
+     250,
+     704.3
+    ],
+    [
+     "quick",
+     4,
+     300,
+     783.5
+    ],
+    [
+     "purse",
+     4,
+     400,
+     870.3
+    ],
+    [
+     "vacuum",
+     1,
+     500,
+     993.2
+    ],
+    [
+     "pots",
+     3,
+     600,
+     1053.4
+    ],
+    [
+     "yield",
+     4,
+     800,
+     1115.4
+    ],
+    [
+     "feet",
+     4,
+     1000,
+     1196.2
+    ],
+    [
+     "purse",
+     5,
+     1600,
+     1345.3
+    ],
+    [
+     "yield",
+     5,
+     2000,
+     1534.8
+    ],
+    [
+     "pots",
+     4,
+     2000,
+     1767.0
+    ]
+   ]
+  },
+  {
+   "policy": "x020",
+   "run": "q30",
+   "hands": "quick",
+   "buys": "all",
+   "minutes": 30.0,
+   "firsts_s": {
+    "corn": 3.8,
+    "popcorn": 36.2,
+    "rake": 462.6,
+    "sale": 38.2,
+    "upgrade": 39.0,
+    "vacuum": 1376.0
+   },
+   "corn": 6623,
+   "earned_dollars": 7416,
+   "purchases": 28,
+   "last_upgrade_s": 1716.3,
+   "longest_without_a_purchase_s": 149,
+   "share_of_the_time": {
+    "cut": 0.59,
+    "page": 0.01,
+    "shop": 0.01,
+    "wait": 0.13,
+    "walk": 0.27
+   },
+   "left_at_the_end": {
+    "bag": 3,
+    "cents": 4300,
+    "hopper": 270,
+    "in_the_pots": 80,
+    "popcorn": 64,
+    "tray": 0
+   },
+   "at_minute": {
+    "1": {
+     "corn": 22,
+     "earned_dollars": 20,
+     "waiting_corn": 2,
+     "unsold_popcorn": 0,
+     "upgrades": 3,
+     "tools": []
+    },
+    "5": {
+     "corn": 245,
+     "earned_dollars": 241,
+     "waiting_corn": 25,
+     "unsold_popcorn": 0,
+     "upgrades": 12,
+     "tools": []
+    },
+    "15": {
+     "corn": 1373,
+     "earned_dollars": 1420,
+     "waiting_corn": 203,
+     "unsold_popcorn": 0,
+     "upgrades": 19,
+     "tools": [
+      "rake"
+     ]
+    },
+    "30": {
+     "corn": 6623,
+     "earned_dollars": 7416,
+     "waiting_corn": 353,
+     "unsold_popcorn": 64,
+     "upgrades": 26,
+     "tools": [
+      "rake",
+      "vacuum"
+     ]
+    }
+   },
+   "most_corn_waiting_for_the_machine": 1111,
+   "bought": [
+    [
+     "hand",
+     1,
+     5,
+     39.0
+    ],
+    [
+     "wide",
+     1,
+     4,
+     39.6
+    ],
+    [
+     "quick",
+     1,
+     6,
+     57.5
+    ],
+    [
+     "kettle",
+     1,
+     8,
+     76.1
+    ],
+    [
+     "wide",
+     2,
+     10,
+     94.5
+    ],
+    [
+     "purse",
+     1,
+     12,
+     110.3
+    ],
+    [
+     "feet",
+     1,
+     20,
+     133.6
+    ],
+    [
+     "quick",
+     2,
+     24,
+     158.7
+    ],
+    [
+     "yield",
+     1,
+     24,
+     182.4
+    ],
+    [
+     "kettle",
+     2,
+     30,
+     210.9
+    ],
+    [
+     "purse",
+     2,
+     40,
+     248.0
+    ],
+    [
+     "pots",
+     1,
+     50,
+     283.5
+    ],
+    [
+     "yield",
+     2,
+     80,
+     329.5
+    ],
+    [
+     "feet",
+     2,
+     100,
+     397.7
+    ],
+    [
+     "rake",
+     1,
+     100,
+     462.6
+    ],
+    [
+     "quick",
+     3,
+     120,
+     522.9
+    ],
+    [
+     "kettle",
+     3,
+     120,
+     580.9
+    ],
+    [
+     "purse",
+     3,
+     160,
+     642.7
+    ],
+    [
+     "pots",
+     2,
+     200,
+     725.1
+    ],
+    [
+     "grip",
+     1,
+     300,
+     848.9
+    ],
+    [
+     "yield",
+     3,
+     360,
+     958.1
+    ],
+    [
+     "feet",
+     3,
+     400,
+     1077.6
+    ],
+    [
+     "kettle",
+     4,
+     500,
+     1226.6
+    ],
+    [
+     "vacuum",
+     1,
+     500,
+     1376.0
+    ],
+    [
+     "quick",
+     4,
+     600,
+     1442.4
+    ],
+    [
+     "purse",
+     4,
+     800,
+     1525.9
+    ],
+    [
+     "pots",
+     3,
+     1200,
+     1611.3
+    ],
+    [
+     "yield",
+     4,
+     1600,
+     1716.3
+    ]
+   ]
+  },
+  {
+   "policy": "x035",
+   "run": "q30",
+   "hands": "quick",
+   "buys": "all",
+   "minutes": 30.0,
+   "firsts_s": {
+    "corn": 3.8,
+    "popcorn": 36.2,
+    "rake": 519.1,
+    "sale": 38.2,
+    "upgrade": 39.0,
+    "vacuum": 1377.8
+   },
+   "corn": 4345,
+   "earned_dollars": 5162,
+   "purchases": 24,
+   "last_upgrade_s": 1781.7,
+   "longest_without_a_purchase_s": 201,
+   "share_of_the_time": {
+    "cut": 0.54,
+    "page": 0.01,
+    "shop": 0.01,
+    "wait": 0.14,
+    "walk": 0.3
+   },
+   "left_at_the_end": {
+    "bag": 245,
+    "cents": 6300,
+    "hopper": 0,
+    "in_the_pots": 0,
+    "popcorn": 0,
+    "tray": 0
+   },
+   "at_minute": {
+    "1": {
+     "corn": 20,
+     "earned_dollars": 10,
+     "waiting_corn": 10,
+     "unsold_popcorn": 0,
+     "upgrades": 1,
+     "tools": []
+    },
+    "5": {
+     "corn": 232,
+     "earned_dollars": 201,
+     "waiting_corn": 42,
+     "unsold_popcorn": 0,
+     "upgrades": 9,
+     "tools": []
+    },
+    "15": {
+     "corn": 1090,
+     "earned_dollars": 1186,
+     "waiting_corn": 20,
+     "unsold_popcorn": 5,
+     "upgrades": 15,
+     "tools": [
+      "rake"
+     ]
+    },
+    "30": {
+     "corn": 4345,
+     "earned_dollars": 5162,
+     "waiting_corn": 245,
+     "unsold_popcorn": 0,
+     "upgrades": 22,
+     "tools": [
+      "rake",
+      "vacuum"
+     ]
+    }
+   },
+   "most_corn_waiting_for_the_machine": 642,
+   "bought": [
+    [
+     "hand",
+     1,
+     5,
+     39.0
+    ],
+    [
+     "wide",
+     1,
+     7,
+     67.9
+    ],
+    [
+     "quick",
+     1,
+     10,
+     87.8
+    ],
+    [
+     "kettle",
+     1,
+     14,
+     106.3
+    ],
+    [
+     "wide",
+     2,
+     18,
+     135.5
+    ],
+    [
+     "purse",
+     1,
+     21,
+     161.0
+    ],
+    [
+     "feet",
+     1,
+     35,
+     194.0
+    ],
+    [
+     "quick",
+     2,
+     42,
+     236.7
+    ],
+    [
+     "yield",
+     1,
+     42,
+     274.9
+    ],
+    [
+     "kettle",
+     2,
+     52,
+     322.1
+    ],
+    [
+     "purse",
+     2,
+     70,
+     376.6
+    ],
+    [
+     "pots",
+     1,
+     88,
+     449.3
+    ],
+    [
+     "rake",
+     1,
+     100,
+     519.1
+    ],
+    [
+     "yield",
+     2,
+     140,
+     582.1
+    ],
+    [
+     "feet",
+     2,
+     175,
+     683.4
+    ],
+    [
+     "quick",
+     3,
+     210,
+     791.9
+    ],
+    [
+     "kettle",
+     3,
+     210,
+     902.7
+    ],
+    [
+     "purse",
+     3,
+     280,
+     1030.6
+    ],
+    [
+     "pots",
+     2,
+     350,
+     1176.5
+    ],
+    [
+     "vacuum",
+     1,
+     500,
+     1377.8
+    ],
+    [
+     "grip",
+     1,
+     525,
+     1477.8
+    ],
+    [
+     "yield",
+     3,
+     630,
+     1565.1
+    ],
+    [
+     "feet",
+     3,
+     700,
+     1676.9
+    ],
+    [
+     "kettle",
+     4,
+     875,
+     1781.7
+    ]
+   ]
+  },
+  {
+   "policy": "x050",
+   "run": "q30",
+   "hands": "quick",
+   "buys": "all",
+   "minutes": 30.0,
+   "firsts_s": {
+    "corn": 3.8,
+    "popcorn": 36.2,
+    "rake": 591.2,
+    "sale": 38.2,
+    "upgrade": 39.0
+   },
+   "corn": 2554,
+   "earned_dollars": 3079,
+   "purchases": 19,
+   "last_upgrade_s": 1607.9,
+   "longest_without_a_purchase_s": 226,
+   "share_of_the_time": {
+    "cut": 0.59,
+    "page": 0.01,
+    "shop": 0.0,
+    "wait": 0.14,
+    "walk": 0.26
+   },
+   "left_at_the_end": {
+    "bag": 4,
+    "cents": 45400,
+    "hopper": 0,
+    "in_the_pots": 0,
+    "popcorn": 0,
+    "tray": 0
+   },
+   "at_minute": {
+    "1": {
+     "corn": 20,
+     "earned_dollars": 10,
+     "waiting_corn": 10,
+     "unsold_popcorn": 0,
+     "upgrades": 1,
+     "tools": []
+    },
+    "5": {
+     "corn": 210,
+     "earned_dollars": 220,
+     "waiting_corn": 0,
+     "unsold_popcorn": 0,
+     "upgrades": 8,
+     "tools": []
+    },
+    "15": {
+     "corn": 1003,
+     "earned_dollars": 1146,
+     "waiting_corn": 3,
+     "unsold_popcorn": 0,
+     "upgrades": 14,
+     "tools": [
+      "rake"
+     ]
+    },
+    "30": {
+     "corn": 2554,
+     "earned_dollars": 3079,
+     "waiting_corn": 4,
+     "unsold_popcorn": 0,
+     "upgrades": 18,
+     "tools": [
+      "rake"
+     ]
+    }
+   },
+   "most_corn_waiting_for_the_machine": 187,
+   "bought": [
+    [
+     "hand",
+     1,
+     5,
+     39.0
+    ],
+    [
+     "wide",
+     1,
+     10,
+     67.9
+    ],
+    [
+     "quick",
+     1,
+     15,
+     87.8
+    ],
+    [
+     "kettle",
+     1,
+     20,
+     117.8
+    ],
+    [
+     "wide",
+     2,
+     25,
+     158.6
+    ],
+    [
+     "purse",
+     1,
+     30,
+     193.5
+    ],
+    [
+     "feet",
+     1,
+     50,
+     247.3
+    ],
+    [
+     "quick",
+     2,
+     60,
+     299.4
+    ],
+    [
+     "yield",
+     1,
+     60,
+     345.5
+    ],
+    [
+     "kettle",
+     2,
+     75,
+     418.5
+    ],
+    [
+     "purse",
+     2,
+     100,
+     502.1
+    ],
+    [
+     "rake",
+     1,
+     100,
+     591.2
+    ],
+    [
+     "pots",
+     1,
+     125,
+     668.3
+    ],
+    [
+     "yield",
+     2,
+     200,
+     773.3
+    ],
+    [
+     "feet",
+     2,
+     250,
+     896.1
+    ],
+    [
+     "quick",
+     3,
+     300,
+     1045.0
+    ],
+    [
+     "kettle",
+     3,
+     300,
+     1197.8
+    ],
+    [
+     "purse",
+     3,
+     400,
+     1381.4
+    ],
+    [
+     "pots",
+     2,
+     500,
+     1607.9
+    ]
+   ]
+  }
+ ]
+}

@@ -33,6 +33,9 @@ var holding := false                 # whether the player wants to strike in thi
 
 var corn := 0                        # in the bag
 var popcorn := 0                     # in the other bag
+const ECON := 2                      # 2: ten corn are one popcorn (0.1.2). 1: they were ten, and "yield" added to them
+var econ := ECON                     # the rules of money this run was last saved under
+var came_from := ECON                # and those of the save it was read from: not saved. main.gd keeps a copy of an older one
 var cents := 0                       # money, in hundredths
 var hopper := 0                      # corn that waits in the machine for its turn, in whole batches
 var popping_until := 0               # the tick what pops in the machine is done; 0: nothing pops
@@ -66,6 +69,8 @@ var news_count := 0
 
 func begin(rows: Dictionary, luck_seed: int) -> void:
 	data = rows
+	econ = ECON
+	came_from = ECON
 	field.plant(data["world"], int(data["plant"]["hp"]))
 	solids = []
 	heights = []
@@ -650,7 +655,11 @@ func _beside(id: int, most: int) -> Array:
 
 func at_building(id: String) -> bool:
 	var b: Dictionary = data[id]
-	return place().distance_to(Vector2(float(b["x"]), float(b["z"]))) <= float(b["zone_m"])
+	return place().distance_to(Vector2(float(b["x"]), float(b["z"]))) <= zone_of(id)
+
+## How near is near enough to a building: its own ring, and what the player has bought on top of it.
+func zone_of(id: String) -> float:
+	return float(data[id]["zone_m"]) + value(id + ".reach_cm") / 100.0
 
 ## The machine works by itself, near or far: a batch at a time, from what waits in it. Whoever comes by puts in every whole batch from the bag (less
 ## than one stays in the bag) and takes what is done.
@@ -720,7 +729,7 @@ func _tell(kind: String, what: Dictionary) -> void:
 ## A save from before it was there keeps what a new game gives it.
 const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "holding", "corn", "popcorn", "cents",
 	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "held", "looked", "ammo", "shots", "flying",
-	"zone", "zone_since", "cleared_at", "early", "small"]
+	"zone", "zone_since", "cleared_at", "early", "small", "econ"]
 
 func to_save() -> Dictionary:
 	var out := {"luck_seed": str(luck.seed), "luck_state": str(luck.state), "corn_now": field.hp.compress(FileAccess.COMPRESSION_ZSTD), "map": field.mark()}
@@ -754,6 +763,14 @@ func from_save(s: Dictionary) -> void:
 		flying = {"to": int(air["to"]), "yaw": float(air["yaw"]), "from": air["from"], "fired": int(air["fired"]), "lands": int(air["lands"])}
 	if popping_until != 0 and popping == 0:
 		popping = 1                                # a save from before there were pots
+	came_from = clampi(econ, 1, ECON) if s.has("econ") else 1
+	if came_from < 2:                              # begun when a batch was ten popcorn, and one more for each "yield": what was already in the pot is
+		var out := popping * (10 + level("yield"))    # finished as it was promised. Corn that only waits is corn, and popcorn that is done stays done
+		tray += out
+		made += out
+		popping = 0
+		popping_until = 0
+	econ = ECON
 	var plants: Variant = s.get("field_hp")        # a byte for every cell: a save of schema 2
 	if s.get("corn_now") is PackedByteArray and not s["corn_now"].is_empty():
 		plants = s["corn_now"].decompress(field.hp.size(), FileAccess.COMPRESSION_ZSTD)

@@ -59,22 +59,22 @@ func _batch() -> void:
 	steps(r, 179)
 	ok(r.popcorn == 0 and r.tray == 0, "a tick before the end there is nothing")
 	r.step()
-	ok(r.popcorn == 10 and r.tick == began + 180, "at three seconds there are ten popcorn")
+	ok(r.popcorn == 1 and r.tick == began + 180, "at three seconds there is one popcorn")
 	r = fresh()
 	_at(r, "machine")
 	r.corn = 25
 	steps(r, 400)
-	ok(r.corn == 5 and r.popcorn == 20, "of 25 corn two batches are made, one after the other, and 5 stay")
+	ok(r.corn == 5 and r.popcorn == 2, "of 25 corn two batches are made, one after the other, and 5 stay")
 	r = fresh()
 	_at(r, "machine")
 	r.corn = 10
 	r.step()
 	r.pos = Vector3(0, 0, 0)
 	steps(r, 300)
-	ok(r.tray == 10 and r.popcorn == 0, "who leaves finds the popcorn in the machine")
+	ok(r.tray == 1 and r.popcorn == 0, "who leaves finds the popcorn in the machine")
 	_at(r, "machine")
 	r.step()
-	ok(r.tray == 0 and r.popcorn == 10, "and takes it with the first step back")
+	ok(r.tray == 0 and r.popcorn == 1, "and takes it with the first step back")
 	part("batch")
 
 func _sale() -> void:

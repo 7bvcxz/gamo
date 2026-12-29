@@ -374,7 +374,7 @@
    "at": "end",
    "path": "cents",
    "op": "==",
-   "value": "10000"
+   "value": "1000"
   },
   {
    "at": "end",

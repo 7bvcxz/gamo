@@ -59,13 +59,13 @@ func run() -> void:
 	var when := {}
 	for n in r.news:
 		when[n["kind"]] = int(n["tick"])
-	ok(when["popped"] - when["popping"] == 180 and r.popcorn == 10, "three seconds after the machine took the corn there are ten popcorn")
+	ok(when["popped"] - when["popping"] == 180 and r.popcorn == 1, "three seconds after the machine took the ten corn there is one popcorn")
 	await h.shot("07_popped")
 	var s := Vector2(r.data["stall"]["x"], r.data["stall"]["z"])
 	ok(await h.walk_to(s, 2.5), "at the stall")
 	await h.ticks(2)
 	h.note("first sale", {"cents": r.cents})
-	ok(r.cents == 10000 and r.popcorn == 0, "ten popcorn are 100 dollars")
+	ok(r.cents == 1000 and r.popcorn == 0, "one popcorn is 10 dollars")
 	ok(r.tick <= 90 * 60, "the first sale comes within 90 s: %.1f s" % (r.tick / 60.0))
 	await h.shot("08_sold")
 	h.let_go()

@@ -82,7 +82,7 @@
     {
       "id": "economy",
       "type": "godot-script",
-      "title": "Corn into popcorn into money: the edge at ten, the queue, twenty thousand ticks of running to and fro, the first sale (tests/test_economy.gd)",
+      "title": "Corn into popcorn into money: ten to one whatever is bought, the edge at ten, the queue, twenty thousand ticks of running to and fro, the first sale (tests/test_economy.gd)",
       "requirements": [
         "REQ-BATCH",
         "REQ-SALE",

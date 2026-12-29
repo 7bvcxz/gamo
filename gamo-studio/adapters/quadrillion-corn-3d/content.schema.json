@@ -240,7 +240,8 @@
       "half_x",
       "half_z",
       "zone_m",
-      "pots"
+      "pots",
+      "reach_cm"
      ],
      "properties": {
       "corn": {
@@ -305,6 +306,13 @@
        "maximum": 1000,
        "x-role": "balance",
        "x-unit": "batches"
+      },
+      "reach_cm": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 2000,
+       "x-role": "balance",
+       "x-unit": "cm"
       }
      }
     },
@@ -317,7 +325,8 @@
       "z",
       "half_x",
       "half_z",
-      "zone_m"
+      "zone_m",
+      "reach_cm"
      ],
      "properties": {
       "cents": {
@@ -361,6 +370,13 @@
        "maximum": 20,
        "x-role": "area",
        "x-unit": "m"
+      },
+      "reach_cm": {
+       "type": "integer",
+       "minimum": 0,
+       "maximum": 2000,
+       "x-role": "balance",
+       "x-unit": "cm"
       }
      }
     },

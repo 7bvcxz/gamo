@@ -876,6 +876,11 @@
       "note": "at building"
     },
     {
+      "where": "src/rules.gd:zone_of",
+      "class": "rule",
+      "note": "How near is near enough to a building"
+    },
+    {
       "where": "src/rules.gd:_pop",
       "class": "rule",
       "note": "The machine works by itself, near or far"
@@ -944,6 +949,11 @@
       "where": "src/save.gd:_open",
       "class": "io",
       "note": "\"good\" with what is in it, \"broken\", or \"other\""
+    },
+    {
+      "where": "src/save.gd:copy_aside",
+      "class": "io",
+      "note": "A copy of the save as it is, beside it"
     },
     {
       "where": "src/save.gd:_put_aside",

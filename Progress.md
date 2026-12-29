@@ -10,7 +10,7 @@
 |---|---|---|---|
 | `motorio` | 개발 중. 공개 빌드는 1.0.45, 소스는 1.0.47(결함 수정, 배포 전) | 소유자의 결정 `gamo-33`(공개 페이지의 디버그 키)·`gamo-32`(옛 세이브의 옆·앞 먹이기). 정해졌는지는 HeyDive에서 본다 | `RELEASES.md`, `TODO.md`, `design/PROGRESS.md` |
 | `quadrillion-corn` | 0.1.14 공개. 시작부터 끝까지 플레이할 수 있다 | 최종 이름, 실제 폰, 사람의 플레이 | `PROGRESS.md`, `ABOUT.md` |
-| `quadrillion-corn-3d` | 0.1.1 공개. 1인칭 3D. 소유자의 폰 플레이 뒤 Step 14–22(#247–#255) 진행 중 | 결정 `gamo-44`·`gamo-45`·`gamo-46` | `PROGRESS.md`, `RELEASE.md` |
+| `quadrillion-corn-3d` | 0.1.2 공개. 1인칭 3D. 소유자의 폰 플레이 뒤 Step 14–22(#247–#255) 진행 중 | 결정 `gamo-44`·`gamo-45`·`gamo-46` | `PROGRESS.md`, `RELEASE.md` |
 | `popcorn-glory` | 0.48.1 공개. 출시 후보 | 소유자의 Go/No-Go(`OWNER_REVIEW.md`) | `PROGRESS.md` |
 | `windup` | 0.12.1 공개. 후보 C | 사람 플레이테스트, 확장 여부(`design/RELEASE_CANDIDATE.md`) | `PROGRESS.md` |
 | `momonium` | 본 게임은 0.85.0에서 멈춤. Fun Lab(`experiments/`)의 C+·E+가 마지막 작업 | 소유자의 트랙 점수(`experiments/TRACKS.md`) | `PROGRESS.md` |
