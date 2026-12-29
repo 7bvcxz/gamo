@@ -8,4 +8,4 @@ Step 12 (#245), 2026-12-29.
 - `shop_and_tree.jpg`: 가게의 판, 바로 앞에 떨어진 로켓, 새 나무, 판매. **QA 접근이거나 고정 상황이고 번 것이 아니다.**
 - `phone_upright.jpg`: 폰을 세운 모양(585×1266)의 시작, 가게, 나무. 리눅스에서 그린 것이고 폰이 아니다. QA 접근.
 - `views_before_after.json`: 정해진 스무 자리의 드로 콜, 삼각형, 노드를 앞뒤로.
-- `s23_chrome.json`: 실제 Galaxy S23의 Chrome에서 잰 것.
+- `s23_chrome.json`, `s23_yard_and_fixture_rocket.jpg`: 실제 Galaxy S23의 Chrome에서 릴리스 빌드로 잰 것과 그 화면. 로켓은 준 것이다(FIXTURE).
