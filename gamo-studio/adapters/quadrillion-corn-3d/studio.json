@@ -132,6 +132,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/test_title.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/test_upgrades.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -281,6 +286,11 @@
       "file": "src/main.gd",
       "symbol": "new_game",
       "purpose": "a new run (new_game fixture)"
+    },
+    {
+      "file": "src/main.gd",
+      "symbol": "enter",
+      "purpose": "out of the title into the game, once, when the adapter attaches: a session of Studio is never on the title"
     },
     {
       "file": "src/main.gd",
@@ -490,6 +500,19 @@
       "where": "src/main.gd:_ready",
       "class": "environment",
       "note": "takes the quit into its own hands (to save first), asks the web page to say when it goes, makes the view and begins a game"
+    },
+    {
+      "where": "src/main.gd:_show_title",
+      "class": "environment",
+      "note": "the title is put up: time stands, the glass of the game is put away, the eye leaves the player"
+    },
+    {
+      "where": "src/main.gd:enter",
+      "class": "hold",
+      "note": "the title's large button, or Enter: into the game, by the hand that pressed",
+      "hold_reasons": [
+        "paused"
+      ]
     },
     {
       "where": "src/main.gd:_settings_changed",
@@ -1836,6 +1859,46 @@
       "note": "play"
     },
     {
+      "where": "src/view/title.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/title.gd:_small",
+      "class": "presentation",
+      "note": "small"
+    },
+    {
+      "where": "src/view/title.gd:place",
+      "class": "presentation",
+      "note": "Where everything is, on a glass of any shape"
+    },
+    {
+      "where": "src/view/title.gd:begin",
+      "class": "presentation",
+      "note": "begin"
+    },
+    {
+      "where": "src/view/title.gd:_process",
+      "class": "presentation",
+      "note": "process"
+    },
+    {
+      "where": "src/view/title.gd:words",
+      "class": "presentation",
+      "note": "words"
+    },
+    {
+      "where": "src/view/title.gd:_draw_play",
+      "class": "presentation",
+      "note": "draw play"
+    },
+    {
+      "where": "src/view/title.gd:_draw",
+      "class": "presentation",
+      "note": "The name"
+    },
+    {
       "where": "src/view/touch.gd:build",
       "class": "environment",
       "note": "build"
@@ -2154,6 +2217,16 @@
       "where": "src/view/world_view.gd:_make_signs",
       "class": "presentation",
       "note": "make signs"
+    },
+    {
+      "where": "src/view/world_view.gd:hold_still",
+      "class": "presentation",
+      "note": "The title's picture"
+    },
+    {
+      "where": "src/view/world_view.gd:vista",
+      "class": "presentation",
+      "note": "The farm from above, turning slowly round the yard"
     },
     {
       "where": "src/view/world_view.gd:next_field",

@@ -272,6 +272,12 @@
    "risk": "high",
    "text": "A starter field of exactly a hundred plants stands before the door as a real field, f00, the fourteenth; the thirteen others and every cell keep their numbers; a save of the older map keeps its corn",
    "source": "#249; tests/test_field.gd first field, older land"
+  },
+  {
+   "id": "REQ-TITLE",
+   "risk": "high",
+   "text": "Each launch opens on a title: no tick, no save and no input to the world until Play or Continue is pressed; Continue restores the farm exactly; a new farm from there needs the button held for three seconds and keeps the old one beside it",
+   "source": "#252; tests/test_title.gd; tests/play/first_sale.gd"
   }
  ]
 }

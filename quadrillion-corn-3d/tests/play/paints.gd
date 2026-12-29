@@ -9,6 +9,7 @@ func _initialize() -> void:
 
 func run() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
+	main.title_first = false                    # FIXTURE: straight into the game. The title has tests/test_title.gd, and first_sale and session press Play
 	root.add_child(main)
 	for i in 5:
 		await process_frame

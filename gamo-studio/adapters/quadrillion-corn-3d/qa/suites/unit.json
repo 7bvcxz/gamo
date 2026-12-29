@@ -427,6 +427,28 @@
       "with": {
         "script": "res://tests/test_guide.gd"
       }
+    },
+    {
+      "id": "title",
+      "type": "godot-script",
+      "title": "The title: nothing runs and nothing is written on it, Play and Continue lead in, a saved farm is what it was, a new one needs the button held (tests/test_title.gd)",
+      "requirements": [
+        "REQ-TITLE"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_title.gd"
+      }
     }
   ]
 }

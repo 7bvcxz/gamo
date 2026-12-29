@@ -214,6 +214,9 @@ func run() -> void:
 	root.disable_3d = not draw
 	h = Hands.new(self, main, OS.get_environment("PLAY_OUT") if draw else "")
 	r = main.rules
+	if not await h.play():                           # in by the title's own button, as a player
+		print("FAIL the title did not let the hands in")
+		failures += 1
 	var minutes := float(OS.get_environment("MINUTES")) if OS.get_environment("MINUTES") != "" else 5.0
 	buys = OS.get_environment("BUYS") if OS.get_environment("BUYS") != "" else "all"
 	last = int(minutes * 3600)

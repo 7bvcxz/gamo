@@ -12,6 +12,7 @@ const Upgrades := preload("res://src/view/upgrades.gd")
 const Sound := preload("res://src/view/sound.gd")
 const Settings := preload("res://src/settings.gd")
 const Words := preload("res://src/words.gd")
+const Title := preload("res://src/view/title.gd")
 const SAVE_EVERY := 600                   # ticks between two saves
 const TURN_PER_PIXEL := 0.0022            # radians for one pixel of the mouse
 const DEAF_AFTER_CATCH := 6               # ticks after the pointer is taken in which its motion is not the hand's
@@ -20,6 +21,10 @@ const NO_HAND := 400.0                    # pixels in one event no hand makes: C
 var rules := Rules.new()
 var paused := false
 var luck_seed := 0                        # 0: each new game draws its own luck. In Studio the adapter names one, so that two runs can be compared
+var title_first := true                   # the game opens on its title. A test that is not about the title says false before the scene is in the tree, and says so
+var read_a_save := false                  # the game that runs was read from a save: the title says Continue then
+var titled := false                       # the title is up: no tick passes, nothing is saved, no hand reaches the world
+var title: Control = null                 # view/title.gd
 var smooth := true                        # the eye glides between two ticks. In Studio it stands where the tick has it
 var view: Node3D = null                   # view/world_view.gd
 var hud: Control = null                   # view/hud.gd
@@ -92,7 +97,43 @@ func _ready() -> void:
 	get_window().size_changed.connect(_fit)
 	_fit()
 	rules.qa = _asks_for_qa() and may_qa()
+	title = Title.new()
+	over.add_child(title)
+	title.build()
+	title.visible = false
+	title.play_wanted.connect(enter)
+	title.settings_wanted.connect(set_paused.bind(true))
+	title.again_wanted.connect(_begin_again)
+	over.move_child(title, sheet.get_index())      # the settings lie over it
 	new_game(false)
+	if title_first and not "--no-title" in OS.get_cmdline_user_args():
+		_show_title(read_a_save)
+
+## The title: the farm as it was saved, seen from above. Time stands, and whatever is done here writes nothing.
+func _show_title(has_save: bool) -> void:
+	titled = true
+	title.begin(has_save)
+	hud.visible = false
+	touch.visible = false
+	touch.let_go()
+	view.hold_still(true)
+	_rest()
+
+## The large button: into the game, by the hand that pressed it. The press itself strikes nothing.
+func enter(by_key := false) -> void:
+	if not titled:
+		return
+	titled = false
+	title.visible = false
+	view.hold_still(false)
+	hud.visible = true
+	_let_go()
+	touch.let_go()
+	touch.visible = title.by_touch
+	set_paused(false)
+	show_now()
+	if not touch.visible and not by_key:
+		catch_mouse()                     # a click on the button is the click that takes the pointer. After Enter the first click on the world takes it, as ever
 
 func _settings_changed() -> void:
 	settings.apply()
@@ -111,6 +152,8 @@ func _fit() -> void:
 		w.content_scale_size = side
 
 func save() -> void:
+	if titled:
+		return                            # nothing has happened yet: the farm on the disk is the farm
 	Save.write(rules.to_save(), _path())
 
 func _path() -> String:
@@ -134,10 +177,15 @@ func set_qa(on: bool) -> void:
 
 ## Asked for on the pause page by a press of three seconds. The game that was is put away beside the save, not thrown away.
 func _begin_again() -> void:
+	var from_title := titled
 	save()
 	new_game(true)
+	if from_title:
+		set_paused(false)
+		enter()
 	save()
-	_go_on()
+	if not from_title:
+		_go_on()
 
 ## A new run, or the saved one.
 func new_game(fresh: bool) -> void:
@@ -145,7 +193,8 @@ func new_game(fresh: bool) -> void:
 	rules.begin(data, luck_seed if luck_seed != 0 else randi())
 	if fresh:
 		Save.put_away(_path())
-	var saved := {} if fresh else Save.read(_path())
+	var saved := {} if fresh else Save.read(_path())      # once: a second reading would take the save before a newer build's for the player's (seen in Step 19)
+	read_a_save = not saved.is_empty()
 	if not saved.is_empty():
 		rules.from_save(saved)
 		if rules.came_from < rules.ECON or rules.old_land:
@@ -171,10 +220,12 @@ func _show_page() -> void:
 			tree.open()
 	else:
 		tree.visible = false
-	hud.visible = not tree.visible
+	hud.visible = not tree.visible and not titled
 	touch.modulate.a = 0.0 if tree.visible else 1.0      # not `visible`: that says whether there are fingers at all
 
 func _physics_process(_delta: float) -> void:
+	if titled:
+		return
 	if _caught and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		_caught = false
 		set_paused(true)
@@ -192,8 +243,10 @@ func _physics_process(_delta: float) -> void:
 	if not smooth:
 		_look()
 
-func _process(_delta: float) -> void:
-	if smooth and not paused:
+func _process(delta: float) -> void:
+	if titled:
+		view.vista(delta)
+	elif smooth and not paused:
 		_look()
 
 func _look() -> void:
@@ -246,7 +299,12 @@ func _notification(what: int) -> void:
 
 ## Android's Back: out of the tree, then to the pause screen, and only from there out of the game.
 func go_back() -> void:
-	if page != "" and not paused:
+	if titled:
+		if paused:
+			_go_on()                      # out of the settings
+		else:
+			get_tree().quit()              # nothing to save: nothing was played
+	elif page != "" and not paused:
 		_go_on()
 	elif not paused:
 		set_paused(true)
@@ -256,6 +314,11 @@ func go_back() -> void:
 
 ## Fingers and a key that is being chosen come before everything else; what the pause screen's own buttons take never reaches the world.
 func _input(event: InputEvent) -> void:
+	if titled and not paused:
+		if event.is_action_pressed("ui_accept"):
+			enter(true)
+			get_viewport().set_input_as_handled()
+		return                            # the title's own buttons hear the rest: no finger and no key reaches the world
 	if paused:
 		if sheet.take(event):
 			get_viewport().set_input_as_handled()
@@ -268,6 +331,10 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()       # the engine makes a mouse out of every touch: a button would hear each finger twice
 
 func _unhandled_input(event: InputEvent) -> void:
+	if titled:
+		if paused and event.is_action_pressed("pause"):
+			_go_on()                      # Escape closes the settings, back to the title
+		return
 	var press := event as InputEventMouseButton
 	var motion := event as InputEventMouseMotion
 	if press != null and press.button_index == MOUSE_BUTTON_LEFT and press.device != InputEvent.DEVICE_ID_EMULATION:
@@ -316,6 +383,8 @@ func _press(what: String) -> void:
 func _go_on() -> void:
 	page = ""
 	set_paused(false)
+	if titled:
+		return                            # the settings were open over the title: back to it
 	if not touch.visible:
 		catch_mouse()
 

@@ -74,6 +74,7 @@ func to_corn() -> void:
 
 func run() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
+	main.title_first = false                    # FIXTURE: straight into the game. The title has tests/test_title.gd, and first_sale and session press Play
 	root.add_child(main)
 	await ticks(3)
 	await fingers()

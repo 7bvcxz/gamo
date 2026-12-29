@@ -18,7 +18,11 @@ func run() -> void:
 	await process_frame
 	var h := Hands.new(self, main, out)
 	var r: RefCounted = main.rules
-	ok(r.tick < 5 and r.corn == 0 and r.cents == 0, "a new game")
+	await h.ticks(30)
+	ok(main.titled and r.tick == 0 and main.title.words() == "Play", "the game opens on its title, and no tick has passed in half a second")
+	await h.shot("00_title")
+	ok(await h.play() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "a click on Play leads into the game, with the pointer caught")
+	ok(r.tick < 40 and r.corn == 0 and r.cents == 0 and r.struck_at < 0, "a new game, and that click struck nothing (tick %d)" % r.tick)
 	h.note("begin")
 	await h.ticks(20)
 	await h.shot("01_spawn")

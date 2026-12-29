@@ -18,6 +18,10 @@ const LEFT := {
 	"main.gd:view": "the picture: made again from the rules (show_now)",
 	"main.gd:hud": "the picture: made again from the rules (show_now)",
 	"main.gd:smooth": "whether the eye glides between two ticks: this adapter turns it off in every session",
+	"main.gd:title": "the title's page: shown from main.titled, and a session of Studio is never on it (attach)",
+	"main.gd:read_a_save": "whether the game was read from a save when it was opened: for the title's word, not part of a run",
+	"main.gd:titled": "whether the title is up: this adapter leaves it in attach, and no run has it",
+	"main.gd:title_first": "whether the game opens on its title: how it was launched, not part of a run",
 	"main.gd:_on_leave": "the browser's",
 	"main.gd:_caught": "the window's pointer: Studio has none",
 	"main.gd:settings": "the player's own keys and speed of the head: not part of a run, in a file of their own",
@@ -51,6 +55,7 @@ func attach(scene: Node, ctx: Dictionary) -> void:
 	canvas_open = true
 	_said = 0
 	game.smooth = false
+	game.enter()                         # a session of Studio begins in the game: the title is how a player comes in (tests/test_title.gd, tests/play/first_sale.gd)
 	_same_luck()
 	pull()
 

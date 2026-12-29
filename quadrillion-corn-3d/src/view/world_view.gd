@@ -575,6 +575,28 @@ func _make_signs(_paint: Material) -> void:
 		_rings[id] = _piece(ring.mesh(bright))
 		_rings[id].position = _spot(id) + Vector3(0, 0.03, 0)
 
+var _still := false                       # the title is up: the eye is not the player's
+var _round := 0.0
+
+## The title's picture: the hand is put away and the eye leaves the player; or all of it comes back.
+func hold_still(on: bool) -> void:
+	_still = on
+	_hand.visible = not on
+	_round = 0.0
+	if not on:
+		resync()
+
+## The farm from above, turning slowly round the yard.
+func vista(delta: float) -> void:
+	_round += delta
+	var a := -0.62 + 0.20 * sin(_round * 0.11)
+	var from := Vector3(sin(a) * 25.0, 8.6, 1.5 - cos(a) * 25.0)
+	camera.position = from
+	camera.look_at(Vector3(0.0, 2.4, 3.0), Vector3.UP)
+	var shape := get_viewport().get_visible_rect().size
+	camera.keep_aspect = Camera3D.KEEP_WIDTH if shape.y > shape.x else Camera3D.KEEP_HEIGHT
+	camera.fov = 58.0 if shape.y > shape.x else 52.0
+
 ## Where to next: for a quarter of a minute after a field's feast, the flag of the nearest field that still stands. Else null.
 func next_field() -> Variant:
 	var newest := -100000

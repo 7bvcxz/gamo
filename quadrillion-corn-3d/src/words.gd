@@ -8,6 +8,8 @@ const WORDS := {
 	"price": {"en": "Sale Price", "ko": "판매 값"},
 	"walk": {"en": "Walk Speed", "ko": "걷는 속도"},
 	"demo_free": {"en": "DEMO  FREE", "ko": "체험판 무료"},
+	"play": {"en": "Play", "ko": "시작"},
+	"continue": {"en": "Continue", "ko": "이어하기"},
 	"guide_hit": {"en": "Hit a corn plant", "ko": "옥수수를 치세요"},
 	"guide_one": {"en": "Harvest a corn", "ko": "옥수수 하나 거두기"},
 	"guide_ten": {"en": "Harvest corn", "ko": "옥수수 거두기"},

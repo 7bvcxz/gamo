@@ -34,6 +34,8 @@ MAIN = {
     '_asks_for_qa': ('environment', 'whether the command or the address asks for QA access'),
     'set_qa': ('rule', "into the QA run, or back to the player's own: each with its own save"),
     '_tool_of': ('environment', 'the tool whose key this is'),
+    '_show_title': ('environment', 'the title is put up: time stands, the glass of the game is put away, the eye leaves the player'),
+    'enter': ('hold', "the title's large button, or Enter: into the game, by the hand that pressed"),
     '_let_go': ('environment', 'whatever the hands held or had asked for is over'),
     '_rest': ('environment', 'the hands leave the world: the pointer is free and nothing is held'),
     'set_paused': ('hold', 'the game stands, or goes on: no tick passes while it stands'),

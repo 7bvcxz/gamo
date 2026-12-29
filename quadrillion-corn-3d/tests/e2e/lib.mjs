@@ -8,7 +8,9 @@ const require = createRequire(path.resolve(here, '../../../gamo-studio/package.j
 const { chromium } = require('playwright');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.pck': 'application/octet-stream', '.png': 'image/png' };
 
-export async function open(folder, { size = { width: 1280, height: 720 }, phone = false, scale = 1, init = null } = {}) {
+/** `enter`: how the title is left, each time the page is loaded: 'tap' (a finger on the large button; the default on a phone), 'key' (Enter; the default
+ *  elsewhere: it takes no pointer, as before there was a title), 'click' (the mouse on the button, which takes the pointer), or 'none' (stay on the title). */
+export async function open(folder, { size = { width: 1280, height: 720 }, phone = false, scale = 1, init = null, enter = phone ? 'tap' : 'key' } = {}) {
   const server = http.createServer((q, a) => {
     const f = path.join(folder, path.normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)).replace(/\/$/, '/index.html'));
     if (!f.startsWith(folder) || !fs.existsSync(f)) { a.writeHead(404); return a.end(); }
@@ -29,7 +31,13 @@ export async function open(folder, { size = { width: 1280, height: 720 }, phone 
   // the engine says its name when it runs; the loading screen says nothing
   while (!log.some((l) => /Godot Engine v/.test(l))) { if (Date.now() - from > 60000 || errors.some((e) => /missing|WebGL2/.test(e))) throw new Error('the engine did not start: ' + errors.join(' | ')); await page.waitForTimeout(100); }
   await page.waitForTimeout(1500);
-  return { page, context, browser, server, log, errors, url, started_ms: Date.now() - from, close: async () => { await browser.close(); server.close(); } };
+  // the title: left by a real input, now and after every load of the page
+  const banners = () => log.filter((l) => /Godot Engine v/.test(l)).length;
+  const play = () => { const v = page.viewportSize(); return [v.width / 2, v.height * 0.66]; };
+  const leave = async (how = enter) => { if (how === 'none') return; await page.waitForTimeout(600); if (how === 'tap') await page.touchscreen.tap(...play()); else if (how === 'click') await page.mouse.click(...play()); else await page.keyboard.press('Enter'); await page.waitForTimeout(500); };
+  for (const name of ['reload', 'goto']) { const plain = page[name].bind(page); page[name] = async (...a) => { const had = banners(); const r = await plain(...a); for (const t = Date.now(); banners() === had && Date.now() - t < 60000;) await page.waitForTimeout(100); await page.waitForTimeout(900); await leave(); return r; }; }
+  await leave();
+  return { leave, page, context, browser, server, log, errors, url, started_ms: Date.now() - from, close: async () => { await browser.close(); server.close(); } };
 }
 /** Fingers on the glass, through the browser's own touch input (the debugger's Input.dispatchTouchEvent). `send(type, points)` hands it on, `unit()`
  *  tells the CSS pixels for one unit of the game's canvas. put(id, x, y) lands or moves one finger, all([[id, x, y], …]) moves several in one event.

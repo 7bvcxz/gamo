@@ -2,11 +2,11 @@
 import { open, flush, judge, num } from './lib.mjs';
 const [folder, out] = process.argv.slice(2);
 const { ok, end } = judge();
-const g = await open(folder);
+const g = await open(folder, { enter: 'click' });      // the mouse on the title's Play, as a player with a mouse comes in
 console.log(`started in ${g.started_ms} ms`);
 await g.page.screenshot({ path: `${out}/01_start.png` });
 let s = await flush(g.page);
-ok(s && s.tick > 0 && s.harvested === 0, `a new game runs (tick ${s?.tick})`);
+ok(s && s.tick > 0 && s.harvested === 0, `a click on the title's Play leads into a new game (tick ${s?.tick})`);
 await g.page.mouse.move(640, 360);
 await g.page.keyboard.down('KeyW'); await g.page.mouse.down();
 let first = null; const seen = [];                       // [seconds, tick, pointer held]: a run that stands still and one that is slow look the same without it

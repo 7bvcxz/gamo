@@ -49,7 +49,9 @@ try {
   const shot = (name) => { fs.writeFileSync(`${out}/${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 })); };
   const flush = async () => { await run(`document.dispatchEvent(new Event('visibilitychange'))`); await wait(200); return run(`JSON.parse(localStorage.getItem('${KEY}') ?? 'null')?.rules ?? null`); };
   const boot = async (after = 0) => { const from = Date.now(); await cdp('Page.navigate', { url });      // after: the tick the save has, or the page would seem to play while it loads
-    for (;;) { await wait(250); const s = await flush().catch(() => null); if (s?.tick > after + 5) return Date.now() - from; if (Date.now() - from > 60000) throw new Error('the game did not start: ' + errors.join(' | ')); } };
+    for (;;) { await wait(700);      // the title: a finger on its large button, through Chrome's own touch input, until the game runs
+      const v = await run('[innerWidth, innerHeight]').catch(() => null); if (v) { const p = [{ id: 77, x: v[0] / 2, y: v[1] * 0.66 }]; await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: p }).catch(() => null); await wait(80); await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: p }).catch(() => null); }
+      await wait(250); const s = await flush().catch(() => null); if (s?.tick > after + 5) return Date.now() - from; if (Date.now() - from > 60000) throw new Error('the game did not start: ' + errors.join(' | ')); } };
   const first = await boot();
   const look = () => run(`(() => { const g = document.createElement('canvas').getContext('webgl2'); const x = g.getExtension('WEBGL_debug_renderer_info'); const c = document.querySelector('canvas'); return { w: innerWidth, h: innerHeight, dpr: devicePixelRatio, canvas: [c.width, c.height], card: x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '' }; })()`);
   let page = await look();

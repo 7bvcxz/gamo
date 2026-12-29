@@ -84,6 +84,15 @@ func click(at: Vector2) -> void:
 		Input.parse_input_event(e)
 		await ticks(2)
 
+## The title's large button, by a real click on it: how every player comes into the game. True when the game runs after it.
+func play() -> bool:
+	if not main.titled:
+		return true
+	await ticks(4)
+	await click(main.title.play.get_global_rect().get_center())
+	await ticks(2)
+	return not main.titled and not main.paused
+
 ## Open the tree, buy one, and leave it open.
 func buy(id: String) -> bool:
 	if main.page != "upgrades":

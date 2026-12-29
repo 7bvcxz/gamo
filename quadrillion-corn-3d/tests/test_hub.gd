@@ -2,6 +2,7 @@ extends "res://tests/test_controls.gd"
 ## Step 04 in the real scene: the machine while the game stands, the upgrade button, and that all sounds together never clip.
 func run() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
+	main.title_first = false                    # FIXTURE: straight into the game. The title has tests/test_title.gd, and first_sale and session press Play
 	root.add_child(main)
 	await ticks(3)
 	await standing()
