@@ -117,7 +117,7 @@ func walking() -> void:
 
 func price() -> void:
 	var r := fresh()
-	r.pos = Vector3(8.6, 0, -3.6)
+	r.pos = beside(r, "stall")
 	for row: Array in [[0, 1000], [30, 1003], [60, 1006]]:
 		r.lasting = {"price": row[0]}
 		r.cents = 0
@@ -142,7 +142,7 @@ func price() -> void:
 		var exact: int = one.sold * 1111 * (10000 + bp)
 		ok(one.cents == all.cents and one.cents * 10000 + one.small == exact and one.small < 10000, "+%d: %d popcorn in 700 sales or in one bring the same %d, and nothing is lost" % [bp, one.sold, one.cents])
 	r = fresh()
-	r.pos = Vector3(8.6, 0, -3.6)
+	r.pos = beside(r, "stall")
 	r.lasting = {"price": 120}
 	r.popcorn = 1000000000000000
 	r._sell()
@@ -239,7 +239,7 @@ func saved() -> void:
 		steps(r, 60, {"harvest": true})
 		ok(told(r, since).count("cleared") == 0 and r.lasting == {"harvest": 30} and r.bonus("harvest") == 30 and r.cleared_at == when, "read again, %d: 30 and not more" % (i + 1))
 	r.lasting = {"price": 90}
-	r.pos = Vector3(8.6, 0, -3.6)
+	r.pos = beside(r, "stall")
 	r.data["stall"]["cents"] = 1111
 	r.popcorn = 7
 	r._sell()

@@ -184,7 +184,7 @@ func midway() -> void:
 		r.cents = 100000
 		r.ammo = run % 8
 		r.lasting = {}
-		r.pos = Vector3(-8.6, 0, -3.4) if run % 4 == 0 else Vector3(dice.randf_range(-6, 6), 0, -8.6)
+		r.pos = beside(r, "machine", 2.0) if run % 4 == 0 else Vector3(dice.randf_range(-6, 6), 0, -8.6)
 		var plan: Array = []
 		var w := want()
 		for i in 420:
@@ -249,17 +249,17 @@ func great() -> void:
 	stand_before(again, front(again))
 	steps(again, 130, {"harvest": true})
 	ok(again.corn == Q + 2 and again.harvested == Q + 1, "and one more corn is one more")
-	again.pos = Vector3(8.6, 0, -3.6)
+	again.pos = beside(again, "stall")
 	var had: int = again.cents
 	steps(again, 1)
 	ok(again.cents == had + Q * int(again.data["stall"]["cents"]) and again.popcorn == 0 and again.sold == Q * 2, "a quadrillion popcorn are sold in one tick, to the cent")
-	again.pos = Vector3(-8.6, 0, -3.4)
+	again.pos = beside(again, "machine", 2.0)
 	steps(again, 400)
 	ok(again.corn + again.hopper + again.popping * 10 + again.made - Q == Q + 2, "and in the machine no corn is lost or won")
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 1
 	r = fresh()
-	r.pos = Vector3(8.6, 0, -3.6)
+	r.pos = beside(r, "stall")
 	r.lasting = {"price": 30}
 	var all := 0
 	for i in 20000:                                # growth in twenty thousand steps, each larger than the last

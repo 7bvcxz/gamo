@@ -63,6 +63,9 @@ func button(down: bool) -> void:
 	Input.parse_input_event(e)
 
 func mouse(by: Vector2) -> void:
+	if DisplayServer.get_name() == "headless":        # there is no pointer to catch: a projection turns the head itself, everything else is pressed
+		main._turned -= by * main.TURN_PER_PIXEL
+		return
 	var e := InputEventMouseMotion.new()
 	e.position = tree.root.get_visible_rect().size * 0.5
 	e.relative = by
@@ -132,8 +135,14 @@ func walk_to(at: Vector2, near := 0.5, most := 1200) -> bool:
 	key(KEY_W, false)
 	return false
 
-## Walk there by open ground: out of the corn by the way that was cut, and around the buildings, as a person who sees them would.
-func go(at: Vector2, near := 0.5, most := 2400) -> bool:
+## Whether a wall or a building stands on the straight way from one place to the next: a wall is thinner than a cell.
+func _walled(from: Vector2, to: Vector2) -> bool:
+	return rules().solids.any(func(b: Rect2) -> bool:
+		return not b.grow(0.3).has_point(from) and [0.25, 0.5, 0.75, 1.0].any(func(t: float) -> bool: return b.grow(0.3).has_point(from.lerp(to, t))))
+
+## Walk there by open ground: out of the corn by the way that was cut, and around the buildings, as a person who sees them would. With `closest`,
+## where no open way leads there, as close to it as one does.
+func go(at: Vector2, near := 0.5, most := 2400, closest := false) -> bool:
 	var f: RefCounted = rules().field
 	var goal := -1
 	var from: int = f.at(rules().place())
@@ -148,10 +157,16 @@ func go(at: Vector2, near := 0.5, most := 2400) -> bool:
 			break
 		for d: int in [1, -1, f.grid, -f.grid]:
 			var n := c + d
-			if before.has(n) or f.blocked(n % f.grid, n / f.grid) or rules().solids.any(func(b: Rect2) -> bool: return b.grow(0.3).has_point(f.centre(n)) and not b.grow(0.3).has_point(f.centre(c))):
+			if before.has(n) or f.blocked(n % f.grid, n / f.grid) or _walled(f.centre(c), f.centre(n)):
 				continue
 			before[n] = c
 			todo.append(n)
+	if goal < 0 and closest:
+		for c: int in todo:
+			if goal < 0 or f.centre(c).distance_squared_to(at) < f.centre(goal).distance_squared_to(at):
+				goal = c
+		at = f.centre(goal)
+		near = 0.5
 	if goal < 0:
 		note("no way", {"from": str(rules().place()), "to": str(at), "cells": todo.size()})
 		return false

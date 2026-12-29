@@ -177,12 +177,12 @@ func _enter() -> void:
 		zone = now
 		zone_since = tick
 
-## Until the next blow: so many ticks at the harvest speed there is now. 0.3% of a second is a fifth of a tick, so what a whole tick is too long is
+## Until the next blow: so many ticks at the harvest speed there is now, which the tree and the fields add to, whatever is in the hand. 0.3% of a second is a fifth of a tick, so what a whole tick is too long is
 ## kept and taken off the next wait. Blow after blow is as fast as the bonus says to the tick, and never faster.
 func _wait(ticks: int) -> void:
 	if tick > ready_at:
 		early = 0                                  # the hand rested: nothing is saved up by that
-	var exact := ticks * PARTS * WHOLE / (WHOLE + bonus("harvest")) - early
+	var exact := ticks * PARTS * WHOLE / (WHOLE + bonus("harvest") + (value("player.harvest_pct") - 100) * 100) - early
 	var whole := (exact + PARTS - 1) / PARTS
 	early = whole * PARTS - exact
 	ready_at = tick + whole

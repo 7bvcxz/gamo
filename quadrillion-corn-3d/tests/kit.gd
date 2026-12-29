@@ -52,6 +52,10 @@ func front(r: RefCounted) -> int:
 		c -= r.field.grid
 	return c
 
+## A place before a building of the hub, so far from its middle: where it stands is the data's to say, and it has moved before.
+func beside(r: RefCounted, id: String, gap := 1.8) -> Vector3:
+	return Vector3(float(r.data[id]["x"]), 0.0, float(r.data[id]["z"]) + gap)
+
 func part(name: String) -> void:
 	_parts.append(name)
 

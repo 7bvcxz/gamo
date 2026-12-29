@@ -1,7 +1,7 @@
 {
   "format": "game-rules",
   "format_version": 1,
-  "player": { "walk_mps": 4.6, "walk_pct": 100, "accel_mps2": 45.0, "radius_m": 0.28, "eye_m": 1.62, "jump_mps": 5.6, "gravity_mps2": 18.0, "look_key_dps": 130.0, "pitch_max_deg": 85.0 },
+  "player": { "walk_mps": 4.6, "walk_pct": 100, "harvest_pct": 100, "accel_mps2": 45.0, "radius_m": 0.28, "eye_m": 1.62, "jump_mps": 5.6, "gravity_mps2": 18.0, "look_key_dps": 130.0, "pitch_max_deg": 85.0 },
   "spawn": { "x": 0.4, "z": 0.4, "yaw_deg": 0.0 },
   "plant": { "hp": 100, "height_m": 2.3 },
   "hand": { "targets": 1, "damage": 40, "cooldown_ticks": 60, "reach_m": 1.9, "touch_m": 0.25 },
@@ -9,18 +9,18 @@
   "vacuum": { "rows": [1, 3, 5, 7, 9], "damage": 40, "cooldown_ticks": 30, "reach_m": 2.8 },
   "gun": { "shots": 7, "cooldown_ticks": 9, "load_ticks": 36, "speed_mps": 24.0, "drop_mps2": 6.0, "life_ticks": 90 },
   "rocket": { "rows": [7, 7, 7, 7, 7, 7, 7], "damage": 100, "cooldown_ticks": 120, "reach_m": 12.0, "speed_mps": 20.0 },
-  "machine": { "pots": 1, "corn": 10, "ticks": 180, "popcorn": 10, "x": -8.6, "z": -5.4, "half_x": 1.0, "half_z": 1.0, "zone_m": 2.6 },
-  "stall": { "cents": 1000, "x": 8.6, "z": -5.4, "half_x": 1.4, "half_z": 0.9, "zone_m": 2.8 },
+  "machine": { "pots": 1, "corn": 10, "ticks": 180, "popcorn": 10, "x": -5.2, "z": -5.4, "half_x": 1.0, "half_z": 1.0, "zone_m": 2.6 },
+  "stall": { "cents": 1000, "x": 5.2, "z": -5.4, "half_x": 1.4, "half_z": 0.9, "zone_m": 2.8 },
   "upgrades": [
     { "id": "hand", "icon": "palm", "at": [0, 0], "needs": {}, "cents": [500], "adds": { "hand.damage": [10] } },
-    { "id": "quick", "icon": "quick", "at": [-1.5, 0], "needs": { "hand": 1 }, "cents": [3000, 8000, 20000, 50000], "adds": { "hand.cooldown_ticks": [-6, -6, -6, -6] } },
-    { "id": "kettle", "icon": "machine", "at": [1.5, -0.8], "needs": { "hand": 1 }, "cents": [4000, 12000, 35000, 90000], "adds": { "machine.ticks": [-30, -30, -30, -30] } },
-    { "id": "purse", "icon": "coin", "at": [1.5, 0.8], "needs": { "hand": 1 }, "cents": [6000, 15000, 40000, 100000, 250000], "adds": { "stall.cents": [100, 100, 100, 100, 100] } },
-    { "id": "wide", "icon": "wide_hand", "at": [-3, -0.8], "needs": { "quick": 1 }, "cents": [25000, 90000], "adds": { "hand.targets": [1, 1] } },
-    { "id": "feet", "icon": "feet", "at": [-3, 0.8], "needs": { "quick": 1 }, "cents": [10000, 25000, 60000], "adds": { "player.walk_pct": [8, 8, 8] } },
-    { "id": "yield", "icon": "popcorn", "at": [3, -1.6], "needs": { "kettle": 1 }, "cents": [12000, 30000, 70000, 160000, 350000], "adds": { "machine.popcorn": [1, 1, 1, 1, 1] } },
-    { "id": "pots", "icon": "pots", "at": [3, 0], "needs": { "kettle": 1 }, "cents": [20000, 80000, 300000, 900000], "adds": { "machine.pots": [1, 2, 4, 8] } },
-    { "id": "grip", "icon": "grip", "at": [-4.5, -0.8], "needs": { "wide": 1 }, "cents": [150000], "adds": { "hand.damage": [50] } }
+    { "id": "quick", "icon": "quick", "at": [-1.5, -0.8], "needs": { "hand": 1 }, "cents": [3000, 12000, 60000, 300000, 2500000, 6000000], "adds": { "player.harvest_pct": [15, 15, 15, 15, 15, 15] } },
+    { "id": "wide", "icon": "wide_hand", "at": [-1.5, 0.8], "needs": { "hand": 1 }, "cents": [2000, 5000], "adds": { "hand.targets": [1, 1] } },
+    { "id": "kettle", "icon": "machine", "at": [1.5, -0.8], "needs": { "hand": 1 }, "cents": [4000, 15000, 60000, 250000], "adds": { "machine.ticks": [-30, -30, -30, -30] } },
+    { "id": "purse", "icon": "coin", "at": [1.5, 0.8], "needs": { "hand": 1 }, "cents": [6000, 20000, 80000, 400000, 1600000], "adds": { "stall.cents": [100, 100, 100, 100, 100] } },
+    { "id": "grip", "icon": "grip", "at": [-3, -1.6], "needs": { "quick": 2 }, "cents": [150000], "adds": { "rake.damage": [10], "vacuum.damage": [10], "hand.damage": [50] } },
+    { "id": "feet", "icon": "feet", "at": [-3, 0], "needs": { "quick": 1 }, "cents": [10000, 50000, 200000, 1000000, 3000000], "adds": { "player.walk_pct": [8, 8, 8, 8, 8] } },
+    { "id": "yield", "icon": "popcorn", "at": [3, -1.6], "needs": { "kettle": 1 }, "cents": [12000, 40000, 180000, 800000, 2000000], "adds": { "machine.popcorn": [1, 1, 1, 1, 1] } },
+    { "id": "pots", "icon": "pots", "at": [3, 0], "needs": { "kettle": 1 }, "cents": [25000, 100000, 600000, 2000000], "adds": { "machine.pots": [1, 2, 4, 8] } }
   ],
   "tools": [
     { "id": "hand", "icon": "palm", "cents": 0, "act": "blow" },

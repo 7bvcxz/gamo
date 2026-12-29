@@ -296,6 +296,28 @@
       }
     },
     {
+      "id": "pacing",
+      "type": "godot-script",
+      "title": "What costs more cuts more, before the tree and after it, and the tree's gifts to cutting are for whatever is held; fixtures (tests/test_pacing.gd)",
+      "requirements": [
+        "REQ-PACE"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_pacing.gd"
+      }
+    },
+    {
       "id": "art",
       "type": "godot-script",
       "title": "The picture, the sound and the shaking of the phone (tests/test_art.gd)",

@@ -244,6 +244,12 @@
    "source": "#244; tests/test_art.gd"
   },
   {
+   "id": "REQ-PACE",
+   "risk": "medium",
+   "text": "Every tool cuts more than the cheaper one before it, with nothing bought and with the whole tree, and what the tree adds to cutting it adds to whatever is held; the owner's numbers stay",
+   "source": "#245; tests/test_pacing.gd; tests/play/session.gd"
+  },
+  {
    "id": "REQ-EXPORT",
    "risk": "high",
    "text": "A build stands alone: nothing of Studio, no test, no tool, no document in it",

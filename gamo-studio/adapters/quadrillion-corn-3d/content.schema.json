@@ -48,7 +48,8 @@
       "gravity_mps2",
       "look_key_dps",
       "pitch_max_deg",
-      "walk_pct"
+      "walk_pct",
+      "harvest_pct"
      ],
      "properties": {
       "walk_mps": {
@@ -108,6 +109,13 @@
        "x-unit": "deg"
       },
       "walk_pct": {
+       "type": "integer",
+       "minimum": 10,
+       "maximum": 1000,
+       "x-role": "balance",
+       "x-unit": "percent"
+      },
+      "harvest_pct": {
        "type": "integer",
        "minimum": 10,
        "maximum": 1000,

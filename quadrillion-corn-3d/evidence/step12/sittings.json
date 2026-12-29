@@ -1,0 +1,99 @@
+{
+ "what": "one sitting after another from a new game by a scripted pair of hands, nothing given; real key and button events, the head turned by the script (tests/play/session.gd). Not a person: it says what the numbers allow, not what is fun.",
+ "corn_per_second_FIXTURE": {
+  "what": "tests/test_pacing.gd -- 60 whole: the tool and the tree are given; the closest plant always, over 60 s",
+  "before": [
+   {
+    "tool": "hand",
+    "bare": 0.32,
+    "whole_tree": 4.9
+   },
+   {
+    "tool": "rake",
+    "bare": 2.52,
+    "whole_tree": 2.52
+   },
+   {
+    "tool": "vacuum",
+    "bare": 11.47,
+    "whole_tree": 11.38
+   },
+   {
+    "tool": "rocket",
+    "bare": 18.47,
+    "whole_tree": 18.47
+   }
+  ],
+  "after": [
+   {
+    "tool": "hand",
+    "bare": 0.32,
+    "whole_tree": 5.6
+   },
+   {
+    "tool": "rake",
+    "bare": 2.52,
+    "whole_tree": 7.42
+   },
+   {
+    "tool": "vacuum",
+    "bare": 11.47,
+    "whole_tree": 26.95
+   },
+   {
+    "tool": "rocket",
+    "bare": 17.72,
+    "whole_tree": 33.82
+   }
+  ]
+ },
+ "minutes_for_3000_plants_FIXTURE": {
+  "before": {
+   "vacuum": [
+    6.0,
+    6.0
+   ],
+   "rocket": [
+    3.5,
+    3.4
+   ]
+  },
+  "after": {
+   "rake": [
+    25.6,
+    9.4
+   ],
+   "vacuum": [
+    6.0,
+    2.4
+   ],
+   "rocket": [
+    3.5,
+    1.8
+   ]
+  },
+  "what": "bare, whole tree"
+ },
+ "sittings": [
+  {"numbers": "before (Step 11, dd624744)", "minutes": 1.5, "hands": "quick", "corn": 30, "earned_dollars": 200, "purchases": 4, "first_s": {"corn": 3.8, "popcorn": 36.9, "sale": 40.5, "upgrade": 41.3}, "share_of_the_time": {"cut": 0.68, "page": 0.02, "shop": 0.0, "wait": 0.05, "walk": 0.23}, "button_down": 0.68, "presses": 7, "walked_m": 100.0, "longest_without_a_purchase_or_a_field_s": 41, "fields_cleared": [], "bought": [["hand", 1, 41.3], ["quick", 1, 41.9], ["kettle", 1, 42.0], ["purse", 1, 71.2]]},
+  {"numbers": "before (Step 11, dd624744)", "minutes": 1.5, "hands": "slow", "corn": 22, "earned_dollars": 200, "purchases": 4, "first_s": {"corn": 3.8, "popcorn": 39.1, "sale": 43.8, "upgrade": 45.6}, "share_of_the_time": {"cut": 0.58, "page": 0.06, "shop": 0.0, "wait": 0.06, "walk": 0.3}, "button_down": 0.58, "presses": 7, "walked_m": 82.0, "longest_without_a_purchase_or_a_field_s": 45, "fields_cleared": [], "bought": [["hand", 1, 45.6], ["quick", 1, 46.7], ["kettle", 1, 47.8], ["purse", 1, 83.5]]},
+  {"numbers": "before (Step 11, dd624744)", "minutes": 5.0, "hands": "quick", "corn": 171, "earned_dollars": 2059, "purchases": 14, "first_s": {"corn": 3.8, "popcorn": 36.9, "rake": 136.1, "sale": 40.5, "upgrade": 41.3}, "share_of_the_time": {"cut": 0.45, "page": 0.03, "shop": 0.02, "wait": 0.1, "walk": 0.4}, "button_down": 0.45, "presses": 26, "walked_m": 522.0, "longest_without_a_purchase_or_a_field_s": 41, "fields_cleared": [], "bought": [["hand", 1, 41.3], ["quick", 1, 41.9], ["kettle", 1, 42.0], ["purse", 1, 71.2], ["quick", 2, 101.5], ["feet", 1, 129.1], ["rake", 1, 136.1], ["kettle", 2, 163.5], ["yield", 1, 177.7], ["purse", 2, 191.7], ["quick", 3, 216.9], ["pots", 1, 232.1], ["wide", 1, 254.3], ["feet", 2, 277.3]]},
+  {"numbers": "before (Step 11, dd624744)", "minutes": 5.0, "hands": "slow", "corn": 120, "earned_dollars": 1267, "purchases": 12, "first_s": {"corn": 3.8, "popcorn": 39.1, "rake": 163.2, "sale": 43.8, "upgrade": 45.6}, "share_of_the_time": {"cut": 0.37, "page": 0.06, "shop": 0.03, "wait": 0.08, "walk": 0.46}, "button_down": 0.37, "presses": 22, "walked_m": 405.0, "longest_without_a_purchase_or_a_field_s": 45, "fields_cleared": [], "bought": [["hand", 1, 45.6], ["quick", 1, 46.7], ["kettle", 1, 47.8], ["purse", 1, 83.5], ["quick", 2, 119.7], ["feet", 1, 153.4], ["rake", 1, 163.2], ["kettle", 2, 198.0], ["yield", 1, 218.6], ["purse", 2, 240.6], ["quick", 3, 266.0], ["pots", 1, 291.4]]},
+  {"numbers": "before (Step 11, dd624744)", "minutes": 15.0, "hands": "quick", "corn": 2247, "earned_dollars": 34756, "purchases": 32, "first_s": {"corn": 3.8, "popcorn": 36.9, "rake": 136.1, "rocket": 800.4, "sale": 40.5, "upgrade": 41.3, "vacuum": 427.1}, "share_of_the_time": {"cut": 0.46, "page": 0.02, "shop": 0.02, "wait": 0.09, "walk": 0.41}, "button_down": 0.46, "presses": 62, "walked_m": 1749.0, "longest_without_a_purchase_or_a_field_s": 59, "fields_cleared": [], "bought": [["hand", 1, 41.3], ["quick", 1, 41.9], ["kettle", 1, 42.0], ["purse", 1, 71.2], ["quick", 2, 101.5], ["feet", 1, 129.1], ["rake", 1, 136.1], ["kettle", 2, 163.5], ["yield", 1, 177.7], ["purse", 2, 191.7], ["quick", 3, 216.9], ["pots", 1, 232.1], ["wide", 1, 254.3], ["feet", 2, 277.3], ["yield", 2, 302.1], ["kettle", 3, 330.9], ["purse", 3, 357.2], ["quick", 4, 391.9], ["vacuum", 1, 427.1], ["feet", 3, 447.4], ["yield", 3, 467.6], ["pots", 2, 494.8], ["kettle", 4, 517.9], ["wide", 2, 540.5], ["purse", 4, 565.5], ["grip", 1, 601.9], ["yield", 4, 626.5], ["purse", 5, 663.3], ["pots", 3, 703.3], ["yield", 5, 741.1], ["rocket", 1, 800.4], ["pots", 4, 858.1]]},
+  {"numbers": "before (Step 11, dd624744)", "minutes": 15.0, "hands": "slow", "corn": 1033, "earned_dollars": 17433, "purchases": 28, "first_s": {"corn": 3.8, "popcorn": 39.1, "rake": 163.2, "sale": 43.8, "upgrade": 45.6, "vacuum": 558.7}, "share_of_the_time": {"cut": 0.33, "page": 0.05, "shop": 0.02, "wait": 0.08, "walk": 0.51}, "button_down": 0.34, "presses": 54, "walked_m": 1497.0, "longest_without_a_purchase_or_a_field_s": 48, "fields_cleared": [], "bought": [["hand", 1, 45.6], ["quick", 1, 46.7], ["kettle", 1, 47.8], ["purse", 1, 83.5], ["quick", 2, 119.7], ["feet", 1, 153.4], ["rake", 1, 163.2], ["kettle", 2, 198.0], ["yield", 1, 218.6], ["purse", 2, 240.6], ["quick", 3, 266.0], ["pots", 1, 291.4], ["wide", 1, 322.7], ["feet", 2, 356.1], ["yield", 2, 387.0], ["kettle", 3, 428.6], ["purse", 3, 464.3], ["quick", 4, 512.5], ["vacuum", 1, 558.7], ["feet", 3, 583.5], ["yield", 3, 612.9], ["pots", 2, 646.4], ["kettle", 4, 678.1], ["wide", 2, 711.6], ["purse", 4, 744.2], ["grip", 1, 783.2], ["yield", 4, 819.3], ["purse", 5, 861.9]]},
+  {"numbers": "before (Step 11, dd624744)", "minutes": 60.0, "hands": "quick", "corn": 41260, "purchases": 32, "first_s": {"corn": 3.8, "popcorn": 36.9, "rake": 136.1, "rocket": 800.4, "sale": 40.5, "upgrade": 41.3, "vacuum": 427.1}, "share_of_the_time": {"cut": 0.86, "page": 0.01, "shop": 0.01, "wait": 0.02, "walk": 0.1}, "button_down": 0.86, "presses": 62, "walked_m": 3382.0, "longest_without_a_purchase_or_a_field_s": 329, "fields_cleared": [["f01", 3000, 16.4], ["f09", 5000, 22.6], ["f08", 5000, 28.6], ["f07", 3000, 31.9], ["f05", 3000, 35.2], ["f06", 3000, 38.7], ["f13", 7000, 47.1], ["f04", 3000, 50.8], ["f03", 3000, 54.5]], "bought": [["hand", 1, 41.3], ["quick", 1, 41.9], ["kettle", 1, 42.0], ["purse", 1, 71.2], ["quick", 2, 101.5], ["feet", 1, 129.1], ["rake", 1, 136.1], ["kettle", 2, 163.5], ["yield", 1, 177.7], ["purse", 2, 191.7], ["quick", 3, 216.9], ["pots", 1, 232.1], ["wide", 1, 254.3], ["feet", 2, 277.3], ["yield", 2, 302.1], ["kettle", 3, 330.9], ["purse", 3, 357.2], ["quick", 4, 391.9], ["vacuum", 1, 427.1], ["feet", 3, 447.4], ["yield", 3, 467.6], ["pots", 2, 494.8], ["kettle", 4, 517.9], ["wide", 2, 540.5], ["purse", 4, 565.5], ["grip", 1, 601.9], ["yield", 4, 626.5], ["purse", 5, 663.3], ["pots", 3, 703.3], ["yield", 5, 741.1], ["rocket", 1, 800.4], ["pots", 4, 858.1]]},
+  {"numbers": "before (Step 11, dd624744)", "minutes": 60.0, "hands": "slow", "corn": 26267, "purchases": 32, "first_s": {"corn": 3.8, "popcorn": 39.1, "rake": 163.2, "rocket": 1041.8, "sale": 43.8, "upgrade": 45.6, "vacuum": 558.7}, "share_of_the_time": {"cut": 0.8, "page": 0.01, "shop": 0.01, "wait": 0.02, "walk": 0.15}, "button_down": 0.8, "presses": 62, "walked_m": 3257.0, "longest_without_a_purchase_or_a_field_s": 79, "fields_cleared": [["f01", 3000, 22.8], ["f05", 3000, 28.2], ["f06", 3000, 34.2], ["f13", 7000, 46.1], ["f12", 7000, 58.9]], "bought": [["hand", 1, 45.6], ["quick", 1, 46.7], ["kettle", 1, 47.8], ["purse", 1, 83.5], ["quick", 2, 119.7], ["feet", 1, 153.4], ["rake", 1, 163.2], ["kettle", 2, 198.0], ["yield", 1, 218.6], ["purse", 2, 240.6], ["quick", 3, 266.0], ["pots", 1, 291.4], ["wide", 1, 322.7], ["feet", 2, 356.1], ["yield", 2, 387.0], ["kettle", 3, 428.6], ["purse", 3, 464.3], ["quick", 4, 512.5], ["vacuum", 1, 558.7], ["feet", 3, 583.5], ["yield", 3, 612.9], ["pots", 2, 646.4], ["kettle", 4, 678.1], ["wide", 2, 711.6], ["purse", 4, 744.2], ["grip", 1, 783.2], ["yield", 4, 819.3], ["purse", 5, 861.9], ["pots", 3, 903.3], ["yield", 5, 969.7], ["rocket", 1, 1041.8], ["pots", 4, 1121.0]]},
+  {"numbers": "after (Step 12)", "minutes": 1.5, "hands": "quick", "corn": 42, "earned_dollars": 410, "purchases": 8, "first_s": {"corn": 3.8, "popcorn": 36.2, "rake": 94.3, "sale": 38.2, "upgrade": 39.0}, "share_of_the_time": {"cut": 0.53, "page": 0.04, "shop": 0.07, "wait": 0.1, "walk": 0.26}, "button_down": 0.53, "presses": 12, "walked_m": 125.0, "longest_without_a_purchase_or_a_field_s": 38, "fields_cleared": [], "bought": [["hand", 1, 39.0], ["wide", 1, 39.6], ["quick", 1, 39.7], ["kettle", 1, 39.8], ["wide", 2, 56.0], ["purse", 1, 72.3], ["feet", 1, 88.1], ["rake", 1, 94.3]]},
+  {"numbers": "after (Step 12)", "minutes": 1.5, "hands": "slow", "corn": 32, "earned_dollars": 300, "purchases": 5, "first_s": {"corn": 3.8, "popcorn": 38.4, "sale": 41.6, "upgrade": 43.4}, "share_of_the_time": {"cut": 0.5, "page": 0.08, "shop": 0.0, "wait": 0.08, "walk": 0.34}, "button_down": 0.5, "presses": 8, "walked_m": 77.0, "longest_without_a_purchase_or_a_field_s": 43, "fields_cleared": [], "bought": [["hand", 1, 43.4], ["wide", 1, 44.5], ["quick", 1, 45.6], ["kettle", 1, 46.7], ["wide", 2, 69.3]]},
+  {"numbers": "after (Step 12)", "minutes": 5.0, "hands": "quick", "corn": 363, "earned_dollars": 4067, "purchases": 18, "first_s": {"corn": 3.8, "popcorn": 36.2, "rake": 94.3, "sale": 38.2, "upgrade": 39.0, "vacuum": 253.0}, "share_of_the_time": {"cut": 0.41, "page": 0.04, "shop": 0.04, "wait": 0.16, "walk": 0.36}, "button_down": 0.41, "presses": 33, "walked_m": 515.0, "longest_without_a_purchase_or_a_field_s": 38, "fields_cleared": [], "bought": [["hand", 1, 39.0], ["wide", 1, 39.6], ["quick", 1, 39.7], ["kettle", 1, 39.8], ["wide", 2, 56.0], ["purse", 1, 72.3], ["feet", 1, 88.1], ["rake", 1, 94.3], ["quick", 2, 115.5], ["yield", 1, 128.6], ["kettle", 2, 140.2], ["purse", 2, 158.6], ["pots", 1, 179.4], ["yield", 2, 200.1], ["feet", 2, 223.9], ["vacuum", 1, 253.0], ["quick", 3, 269.9], ["kettle", 3, 289.4]]},
+  {"numbers": "after (Step 12)", "minutes": 5.0, "hands": "slow", "corn": 182, "earned_dollars": 1763, "purchases": 14, "first_s": {"corn": 3.8, "popcorn": 38.4, "rake": 122.3, "sale": 41.6, "upgrade": 43.4}, "share_of_the_time": {"cut": 0.35, "page": 0.07, "shop": 0.03, "wait": 0.11, "walk": 0.44}, "button_down": 0.35, "presses": 25, "walked_m": 334.0, "longest_without_a_purchase_or_a_field_s": 43, "fields_cleared": [], "bought": [["hand", 1, 43.4], ["wide", 1, 44.5], ["quick", 1, 45.6], ["kettle", 1, 46.7], ["wide", 2, 69.3], ["purse", 1, 92.0], ["feet", 1, 113.3], ["rake", 1, 122.3], ["quick", 2, 150.2], ["yield", 1, 171.3], ["kettle", 2, 188.1], ["purse", 2, 215.3], ["pots", 1, 240.1], ["yield", 2, 274.6]]},
+  {"numbers": "after (Step 12)", "minutes": 15.0, "hands": "quick", "corn": 5549, "earned_dollars": 85619, "purchases": 32, "first_s": {"corn": 3.8, "popcorn": 36.2, "rake": 94.3, "rocket": 527.1, "sale": 38.2, "upgrade": 39.0, "vacuum": 253.0}, "share_of_the_time": {"cut": 0.43, "page": 0.02, "shop": 0.02, "wait": 0.16, "walk": 0.36}, "button_down": 0.44, "presses": 61, "walked_m": 1775.0, "longest_without_a_purchase_or_a_field_s": 71, "fields_cleared": [["f01", 3000, 13.0]], "bought": [["hand", 1, 39.0], ["wide", 1, 39.6], ["quick", 1, 39.7], ["kettle", 1, 39.8], ["wide", 2, 56.0], ["purse", 1, 72.3], ["feet", 1, 88.1], ["rake", 1, 94.3], ["quick", 2, 115.5], ["yield", 1, 128.6], ["kettle", 2, 140.2], ["purse", 2, 158.6], ["pots", 1, 179.4], ["yield", 2, 200.1], ["feet", 2, 223.9], ["vacuum", 1, 253.0], ["quick", 3, 269.9], ["kettle", 3, 289.4], ["purse", 3, 309.4], ["pots", 2, 326.1], ["grip", 1, 348.0], ["yield", 3, 370.4], ["feet", 3, 396.1], ["kettle", 4, 421.5], ["quick", 4, 448.9], ["purse", 4, 484.9], ["rocket", 1, 527.1], ["pots", 3, 571.2], ["yield", 4, 617.7], ["feet", 4, 678.1], ["purse", 5, 750.1], ["yield", 5, 833.4]]},
+  {"numbers": "after (Step 12)", "minutes": 15.0, "hands": "slow", "corn": 2872, "earned_dollars": 39575, "purchases": 29, "first_s": {"corn": 3.8, "popcorn": 38.4, "rake": 122.3, "rocket": 729.5, "sale": 41.6, "upgrade": 43.4, "vacuum": 348.9}, "share_of_the_time": {"cut": 0.32, "page": 0.05, "shop": 0.03, "wait": 0.12, "walk": 0.48}, "button_down": 0.32, "presses": 55, "walked_m": 1469.0, "longest_without_a_purchase_or_a_field_s": 62, "fields_cleared": [], "bought": [["hand", 1, 43.4], ["wide", 1, 44.5], ["quick", 1, 45.6], ["kettle", 1, 46.7], ["wide", 2, 69.3], ["purse", 1, 92.0], ["feet", 1, 113.3], ["rake", 1, 122.3], ["quick", 2, 150.2], ["yield", 1, 171.3], ["kettle", 2, 188.1], ["purse", 2, 215.3], ["pots", 1, 240.1], ["yield", 2, 274.6], ["feet", 2, 305.8], ["vacuum", 1, 348.9], ["quick", 3, 371.9], ["kettle", 3, 393.7], ["purse", 3, 419.7], ["pots", 2, 444.3], ["grip", 1, 472.0], ["yield", 3, 501.4], ["feet", 3, 534.4], ["kettle", 4, 581.6], ["quick", 4, 632.0], ["purse", 4, 677.9], ["rocket", 1, 729.5], ["pots", 3, 791.5], ["yield", 4, 844.7]]},
+  {"numbers": "after (Step 12)", "minutes": 60.0, "hands": "quick", "corn": 62000, "earned_dollars": 610315, "purchases": 36, "first_s": {"corn": 3.8, "popcorn": 36.2, "rake": 94.3, "rocket": 527.1, "sale": 38.2, "upgrade": 39.0, "vacuum": 253.0}, "share_of_the_time": {"cut": 0.74, "page": 0.01, "shop": 0.0, "wait": 0.07, "walk": 0.17}, "button_down": 0.74, "presses": 79, "walked_m": 6094.0, "longest_without_a_purchase_or_a_field_s": 150, "fields_cleared": [["f01", 3000, 13.0], ["f08", 5000, 21.4], ["f07", 3000, 24.9], ["f06", 3000, 26.9], ["f13", 7000, 31.9], ["f12", 7000, 36.5], ["f04", 3000, 38.4], ["f05", 3000, 40.0], ["f03", 3000, 41.8], ["f11", 10000, 48.1], ["f10", 5000, 51.6], ["f02", 5000, 54.9], ["f09", 5000, 57.7]], "bought": [["hand", 1, 39.0], ["wide", 1, 39.6], ["quick", 1, 39.7], ["kettle", 1, 39.8], ["wide", 2, 56.0], ["purse", 1, 72.3], ["feet", 1, 88.1], ["rake", 1, 94.3], ["quick", 2, 115.5], ["yield", 1, 128.6], ["kettle", 2, 140.2], ["purse", 2, 158.6], ["pots", 1, 179.4], ["yield", 2, 200.1], ["feet", 2, 223.9], ["vacuum", 1, 253.0], ["quick", 3, 269.9], ["kettle", 3, 289.4], ["purse", 3, 309.4], ["pots", 2, 326.1], ["grip", 1, 348.0], ["yield", 3, 370.4], ["feet", 3, 396.1], ["kettle", 4, 421.5], ["quick", 4, 448.9], ["purse", 4, 484.9], ["rocket", 1, 527.1], ["pots", 3, 571.2], ["yield", 4, 617.7], ["feet", 4, 678.1], ["purse", 5, 750.1], ["yield", 5, 833.4], ["pots", 4, 909.1], ["quick", 5, 987.0], ["feet", 5, 1137.1], ["quick", 6, 1411.0]]},
+  {"numbers": "after (Step 12)", "minutes": 60.0, "hands": "slow", "corn": 38823, "earned_dollars": 220728, "purchases": 36, "first_s": {"corn": 3.8, "popcorn": 38.4, "rake": 122.3, "rocket": 729.5, "sale": 41.6, "upgrade": 43.4, "vacuum": 348.9}, "share_of_the_time": {"cut": 0.66, "page": 0.02, "shop": 0.01, "wait": 0.05, "walk": 0.27}, "button_down": 0.66, "presses": 74, "walked_m": 5198.0, "longest_without_a_purchase_or_a_field_s": 195, "fields_cleared": [["f01", 3000, 17.5], ["f08", 5000, 30.3], ["f09", 5000, 37.6], ["f02", 5000, 42.1], ["f03", 3000, 45.2], ["f12", 7000, 52.2], ["f13", 7000, 59.1]], "bought": [["hand", 1, 43.4], ["wide", 1, 44.5], ["quick", 1, 45.6], ["kettle", 1, 46.7], ["wide", 2, 69.3], ["purse", 1, 92.0], ["feet", 1, 113.3], ["rake", 1, 122.3], ["quick", 2, 150.2], ["yield", 1, 171.3], ["kettle", 2, 188.1], ["purse", 2, 215.3], ["pots", 1, 240.1], ["yield", 2, 274.6], ["feet", 2, 305.8], ["vacuum", 1, 348.9], ["quick", 3, 371.9], ["kettle", 3, 393.7], ["purse", 3, 419.7], ["pots", 2, 444.3], ["grip", 1, 472.0], ["yield", 3, 501.4], ["feet", 3, 534.4], ["kettle", 4, 581.6], ["quick", 4, 632.0], ["purse", 4, 677.9], ["rocket", 1, 729.5], ["pots", 3, 791.5], ["yield", 4, 844.7], ["feet", 4, 909.0], ["purse", 5, 1002.4], ["yield", 5, 1164.1], ["pots", 4, 1285.3], ["quick", 5, 1437.7], ["feet", 5, 1633.1], ["quick", 6, 2011.2]]},
+  {"numbers": "after (Step 12)", "minutes": 15.0, "hands": "quick, tools only", "corn": 9613, "earned_dollars": 5600, "purchases": 3, "first_s": {"corn": 3.8, "popcorn": 36.2, "rake": 44.6, "rocket": 330.7, "sale": 38.2, "vacuum": 108.3}, "share_of_the_time": {"cut": 0.77, "page": 0.0, "shop": 0.02, "wait": 0.11, "walk": 0.1}, "button_down": 0.77, "presses": 14, "walked_m": 750.0, "longest_without_a_purchase_or_a_field_s": 222, "fields_cleared": [["f01", 3000, 8.8], ["f02", 5000, 14.7]], "bought": [["rake", 1, 44.6], ["vacuum", 1, 108.3], ["rocket", 1, 330.7]]},
+  {"numbers": "after (Step 12)", "minutes": 15.0, "hands": "quick, upgrades only", "corn": 1805, "earned_dollars": 25967, "purchases": 25, "first_s": {"corn": 3.8, "popcorn": 36.2, "sale": 38.2, "upgrade": 39.0}, "share_of_the_time": {"cut": 0.6, "page": 0.02, "shop": 0.0, "wait": 0.1, "walk": 0.27}, "button_down": 0.6, "presses": 49, "walked_m": 1371.0, "longest_without_a_purchase_or_a_field_s": 115, "fields_cleared": [], "bought": [["hand", 1, 39.0], ["wide", 1, 39.6], ["quick", 1, 39.7], ["kettle", 1, 39.8], ["wide", 2, 56.0], ["purse", 1, 72.3], ["feet", 1, 88.1], ["quick", 2, 101.9], ["yield", 1, 118.3], ["kettle", 2, 133.1], ["purse", 2, 156.7], ["pots", 1, 175.3], ["yield", 2, 202.0], ["feet", 2, 227.7], ["quick", 3, 263.2], ["kettle", 3, 303.3], ["purse", 3, 340.1], ["pots", 2, 387.9], ["grip", 1, 446.4], ["yield", 3, 490.8], ["feet", 3, 541.6], ["kettle", 4, 593.5], ["quick", 4, 662.4], ["purse", 4, 734.8], ["pots", 3, 850.6]]},
+  {"numbers": "after (Step 12)", "minutes": 15.0, "hands": "quick, buys nothing", "corn": 300, "earned_dollars": 0, "purchases": 0, "first_s": {"corn": 3.8}, "share_of_the_time": {"cut": 1.0, "page": 0.0, "shop": 0.0, "wait": 0.0, "walk": 0.0}, "button_down": 1.0, "presses": 1, "walked_m": 75.0, "longest_without_a_purchase_or_a_field_s": 900, "fields_cleared": [], "bought": []},
+  {"numbers": "after (Step 12)", "minutes": 15.0, "hands": "quick, the gun as well", "corn": 5236, "earned_dollars": 87153, "purchases": 33, "first_s": {"corn": 3.8, "gun": 371.9, "popcorn": 36.2, "rake": 94.3, "rocket": 560.8, "sale": 38.2, "upgrade": 39.0, "vacuum": 253.0}, "share_of_the_time": {"cut": 0.43, "page": 0.02, "shop": 0.02, "wait": 0.16, "walk": 0.37}, "button_down": 0.43, "presses": 64, "walked_m": 1764.0, "longest_without_a_purchase_or_a_field_s": 68, "fields_cleared": [["f01", 3000, 13.4]], "bought": [["hand", 1, 39.0], ["wide", 1, 39.6], ["quick", 1, 39.7], ["kettle", 1, 39.8], ["wide", 2, 56.0], ["purse", 1, 72.3], ["feet", 1, 88.1], ["rake", 1, 94.3], ["quick", 2, 115.5], ["yield", 1, 128.6], ["kettle", 2, 140.2], ["purse", 2, 158.6], ["pots", 1, 179.4], ["yield", 2, 200.1], ["feet", 2, 223.9], ["vacuum", 1, 253.0], ["quick", 3, 269.9], ["kettle", 3, 289.4], ["purse", 3, 309.4], ["pots", 2, 326.1], ["grip", 1, 348.0], ["gun", 1, 371.9], ["yield", 3, 400.6], ["feet", 3, 427.1], ["kettle", 4, 450.8], ["quick", 4, 484.1], ["purse", 4, 519.9], ["rocket", 1, 560.8], ["pots", 3, 606.8], ["yield", 4, 655.3], ["feet", 4, 710.3], ["purse", 5, 779.1], ["yield", 5, 866.9]]}
+ ]
+}

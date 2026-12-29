@@ -67,10 +67,10 @@ func run() -> void:
 	await view("spawn", 40)
 	at(0.4, -8.4, PI, 0.02)
 	await view("yard_and_house")
-	at(-5.3, -3.6, 1.05, -0.05)
+	at(float(r.data["machine"]["x"]) + 3.3, float(r.data["machine"]["z"]) + 1.8, 1.05, -0.05)
 	r.corn = 30
 	await view("popcorn_maker", 100)
-	at(5.6, -3.2, -0.93, -0.03)
+	at(float(r.data["stall"]["x"]) - 3.0, float(r.data["stall"]["z"]) + 2.2, -0.93, -0.03)
 	await view("stall")
 	r.popcorn = 40
 	await view("stall_sale", 22)
@@ -130,6 +130,15 @@ func run() -> void:
 	await snap("rocket_burst")
 	await h.ticks(12)
 	await snap("rocket_after")
+	at(9.6, -8.6, 0.0)
+	await h.ticks(110)
+	h.button(true)
+	await h.ticks(4)
+	h.button(false)
+	while r.flying.is_empty() == false:
+		await physics_frame
+	await h.ticks(14)
+	await snap("rocket_near")
 	r.owned = {}
 	for u: Dictionary in r.data["upgrades"]:
 		r.owned[u["id"]] = maxi(1, u["cents"].size() - 1)

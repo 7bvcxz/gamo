@@ -1213,6 +1213,11 @@
       "note": "house"
     },
     {
+      "where": "src/view/farm.gd:board",
+      "class": "presentation",
+      "note": "What a tool takes with one blow, as cells of a field on a board behind its stand, the player at the lower edge"
+    },
+    {
       "where": "src/view/farm.gd:_windows",
       "class": "presentation",
       "note": "windows"
@@ -1311,6 +1316,11 @@
       "where": "src/view/flights.gd:_show_rocket",
       "class": "presentation",
       "note": "show rocket"
+    },
+    {
+      "where": "src/view/flights.gd:near",
+      "class": "presentation",
+      "note": "How much of its size a piece of the burst keeps so far from the eye"
     },
     {
       "where": "src/view/flights.gd:_show_frame",

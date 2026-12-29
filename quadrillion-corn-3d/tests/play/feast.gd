@@ -110,7 +110,7 @@ func run() -> void:
 	await still("08_all_three")
 	r.popcorn += 100                                 # FIXTURE: a hundred popcorn to sell
 	var had: int = r.cents
-	ok(await h.go(Vector2(8.6, -3.4), 0.6), "to the stall")
+	ok(await h.go(Vector2(float(r.data["stall"]["x"]), float(r.data["stall"]["z"]) + 2.0), 0.6), "to the stall")
 	await h.ticks(70)
 	ok(r.cents - had == 100300, "a hundred popcorn bring $1,003: %d" % (r.cents - had))
 	await still("09_sold")

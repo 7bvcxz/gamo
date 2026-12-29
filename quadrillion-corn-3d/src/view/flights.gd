@@ -171,9 +171,14 @@ func _show_rocket() -> void:
 		var a := TAU * (h & 1023) / 1023.0
 		var fast := 1.0 + 7.5 * ((h >> 10) & 255) / 255.0
 		var at := mid + Vector3(cos(a) * fast * t, 0.2 + (4.0 + 7.5 * ((h >> 18) & 255) / 255.0) * t - 11.0 * t * t, sin(a) * fast * t)
-		_puffs.set_instance_transform(count, Transform3D(Basis(Vector3(0.6, 0.0, 0.8), t * 9.0 + k).scaled(Vector3.ONE * (1.0 + 1.3 * ((h >> 4) & 63) / 63.0) * (1.0 - smoothstep(0.65, 1.0, float(age) / BURST))), Vector3(at.x, maxf(0.06, at.y), at.z)))
+		at.y = maxf(0.06, at.y)
+		_puffs.set_instance_transform(count, Transform3D(Basis(Vector3(0.6, 0.0, 0.8), t * 9.0 + k).scaled(Vector3.ONE * (1.0 + 1.3 * ((h >> 4) & 63) / 63.0) * near(at.distance_to(_rules.eye())) * (1.0 - smoothstep(0.65, 1.0, float(age) / BURST))), at))
 		count += 1
 	_puffs.visible_instance_count = count
+
+## How much of its size a piece of the burst keeps so far from the eye. A rocket may land two steps away, and what comes after it must still be seen.
+static func near(metres: float) -> float:
+	return clampf((metres - 0.8) / 4.2, 0.0, 1.0)
 
 ## The corners of the piece of field that the rocket would strike now, over the tops of the corn.
 func _show_frame() -> void:

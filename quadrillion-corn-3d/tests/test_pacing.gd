@@ -1,0 +1,124 @@
+extends "res://tests/kit.gd"
+## Step 12: a thing that costs more cuts more, before the tree and after it, and what the tree adds to cutting it adds to whatever is in the hand.
+## FIXTURE: tools and upgrades are given here, nothing is earned. How long a sitting takes from nothing is tests/play/session.gd.
+##   godot --headless --path . --script res://tests/test_pacing.gd -- 60 whole      prints corn a second over 60 s and the minutes a field of 3,000 takes
+const SWUNG: Array[String] = ["hand", "rake", "vacuum"]
+const CUTS: Array[String] = ["hand", "rake", "vacuum", "rocket"]
+const TURN := 0.075                     # radians a tick: 260 degrees a second, as tests/play/hands.gd
+
+func _init() -> void:
+	var args := OS.get_cmdline_user_args()
+	if not args.is_empty():
+		report(int(args[0]), args.has("whole"))
+		quit()
+		return
+	order()
+	every_tool()
+	faster()
+	prices()
+	done("pacing", ["order", "every_tool", "faster", "prices"])
+
+func whole_tree() -> Dictionary:
+	var all := {}
+	for u: Dictionary in rows()["upgrades"]:
+		all[u["id"]] = u["cents"].size()
+	return all
+
+func given(id: String, tree: Dictionary) -> RefCounted:
+	var r := fresh()
+	r.qa = true
+	r.owned = tree.duplicate()
+	r._add_up()
+	steps(r, 1, {"tool": id})
+	return r
+
+## Cut the field before the house for so many ticks or until it is done: always at the closest plant, walking up to it, the button held.
+func work(r: RefCounted, most: int) -> void:
+	var k: int = r.field.cluster_of[front(r)] - 1
+	var left := {}
+	for id in r.field.hp.size():
+		if r.field.cluster_of[id] == k + 1:
+			left[id] = true
+	var to := -1
+	while r.tick < most and not r.cleared(k):
+		if to < 0 or r.field.hp[to] == 0 or r.tick % 120 == 0:
+			var least := INF
+			for id: int in left.keys():
+				var far: float = r.place().distance_squared_to(r.field.centre(id))
+				if r.field.hp[id] == 0:
+					left.erase(id)
+				elif far < least:
+					least = far
+					to = id
+		var d: Vector2 = r.field.centre(to) - r.place()
+		var turn := wrapf(atan2(-d.x, -d.y) - r.yaw, -PI, PI)
+		var w := want({"harvest": true})
+		w["look"] = Vector2(clampf(turn, -TURN, TURN), clampf(-0.12 - r.pitch, -0.05, 0.05))
+		w["move"] = Vector2(0, 1) if absf(turn) < 0.6 and (r.held != "rocket" or r.aimed() < 0) else Vector2.ZERO
+		r.step(w)
+
+func report(seconds: int, whole: bool) -> void:
+	for tree: Dictionary in [{}, whole_tree()]:
+		for id in CUTS:
+			var r := given(id, tree)
+			work(r, seconds * 60)
+			var row := {"tree": "none" if tree.is_empty() else "whole", "tool": id, "corn_per_s": snappedf(float(r.harvested) / seconds, 0.01)}
+			if whole and (id != "hand" or not tree.is_empty()):
+				r = given(id, tree)
+				work(r, 60 * 60 * 40)
+				row["minutes_for_3000"] = snappedf(r.tick / 3600.0, 0.1) if r.harvested >= 3000 else -1.0
+			print("RATE %s" % JSON.stringify(row))
+
+func order() -> void:
+	for tree: Dictionary in [{}, whole_tree()]:
+		var got: Array = CUTS.map(func(id: String) -> int:
+			var r := given(id, tree)
+			work(r, 15 * 60)
+			return r.harvested)
+		ok(got[0] > 0 and got[1] > got[0] and got[2] > got[1] and got[3] > got[2], "%s: each tool cuts more than the one before it in the same 15 seconds %s" % ["with nothing bought" if tree.is_empty() else "with the whole tree", got])
+	part("order")
+
+## Of the steps that make cutting better, only the two that show hands are the hand's own; and those cost less than the rake.
+func every_tool() -> void:
+	var data := rows()
+	for u: Dictionary in data["upgrades"]:
+		var keys: Array = u["adds"].keys()
+		if keys.any(func(k: String) -> bool: return k.begins_with("hand.")) and not keys.any(func(k: String) -> bool: return k.begins_with("rake.")):
+			ok(u["cents"].all(func(c: float) -> bool: return c < data["tools"][1]["cents"]), "%s is for the bare hand, and costs less than the rake that follows it" % u["id"])
+	var blows := func(id: String, tree: Dictionary) -> int:
+		return ceili(float(data["plant"]["hp"]) / given(id, tree).value(id + ".damage"))
+	ok(SWUNG.map(func(id: String) -> int: return blows.call(id, {})) == [3, 3, 3], "with nothing bought a plant takes three blows of each")
+	ok(SWUNG.map(func(id: String) -> int: return blows.call(id, {"hand": 1, "quick": 2, "grip": 1})) == [1, 2, 2], "and with the strong grip one of the hand, two of the rake and the vacuum")
+	part("every_tool")
+
+## The ticks between two uses, in which a plant is always there to be struck.
+func between(id: String, tree: Dictionary) -> int:
+	var r := given(id, tree)
+	stand_before(r, front(r))
+	var at: Array = []
+	var was: int = r.struck_at
+	for i in 2000:
+		r.field.hp.fill(100)
+		r.step(want({"harvest": true}))
+		if r.struck_at != was:
+			was = r.struck_at
+			at.append(was)
+		if at.size() == 5:
+			break
+	return roundi((at[4] - at[0]) / 4.0) if at.size() == 5 else -1
+
+func faster() -> void:
+	var before: Array = CUTS.map(func(id: String) -> int: return between(id, {}))
+	ok(before == [60, 60, 30, 120], "with nothing bought: %s ticks between two uses" % [before])
+	for n in [1, 4]:
+		var then: Array = CUTS.map(func(id: String) -> int: return between(id, {"hand": 1, "quick": n}))
+		ok(range(4).all(func(i: int) -> bool: return absf(then[i] - before[i] / (1.0 + 0.15 * n)) <= 1.0), "%d of the quick hand make every tool %d%% as fast: %s" % [n, 100 + 15 * n, then])
+	part("faster")
+
+## What the owner decided stays as it is; a further step of the same kind is never cheaper than the one before.
+func prices() -> void:
+	var data := rows()
+	ok(data["upgrades"][0]["id"] == "hand" and data["upgrades"][0]["cents"] == [500.0] and data["upgrades"][0]["needs"].is_empty(), "the root is the hand, and costs exactly $5")
+	ok(data["tools"].map(func(t: Dictionary) -> int: return int(t["cents"])) == [0, 10000, 50000, 150000, 500000], "the tools cost $100, $500, $1,500 and $5,000")
+	ok(data["upgrades"].all(func(u: Dictionary) -> bool: return range(1, u["cents"].size()).all(func(i: int) -> bool: return u["cents"][i] > u["cents"][i - 1])), "every step costs more than the one before it")
+	part("prices")

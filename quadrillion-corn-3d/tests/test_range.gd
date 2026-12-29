@@ -213,10 +213,10 @@ func edges() -> void:
 	ok(r.here() == -1 and r.where() == "hub", "which does not make the hub a field")
 	r.yaw = PI
 	ok(r.aimed() < 0, "through the house it does not")
-	r.pos = Vector3(-8.6, 0, -2.6)
+	r.pos = beside(r, "machine", 2.8)
 	r.yaw = 0.0
 	ok(r.aimed() < 0, "nor through the machine")
-	r.pos = Vector3(-5.0, 0, -2.6)
+	r.pos = beside(r, "machine", 2.8) + Vector3(3.6, 0, 0)
 	ok(r.aimed() >= 0, "beside it, it does")
 	r.pitch = 0.6
 	var since: int = r.news_count

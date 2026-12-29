@@ -117,6 +117,29 @@ static func house(data: Dictionary) -> RefCounted:
 	s.lump(Vector3(0, 2.93, 6.2), Vector3(0.10, 0.10, 0.10), 10, 6, Color("fff3c0"))
 	return s
 
+## What a tool takes with one blow, as cells of a field on a board behind its stand, the player at the lower edge. No word says what a tool is for, so
+## this does: nine cells, a fan, a great square; and for the one that takes no corn, what it is for instead. The cells are the ones of the data.
+static func board(s: RefCounted, data: Dictionary, id: String, at: Vector3) -> void:
+	const CELL := 0.112
+	const FRONT := 63 - 16                                    # only the side that is seen
+	s.block(at, Vector3(1.24, 1.12, 0.06), _dim(BEAM.lightened(0.12), 0.95), 0.02)
+	s.box(at + Vector3(0, 0, -0.032), Vector3(1.12, 1.00, 0.01), Color("1f4a34"), Basis.IDENTITY, FRONT)
+	var rows: Array = data[id].get("rows", [])
+	var foot := at + Vector3(0, -0.29, -0.042)
+	s.lump(foot + Vector3(0, -0.13, 0), Vector3(0.045, 0.045, 0.012), 10, 4, Color("fff6e0"))      # who holds it
+	if rows.is_empty():
+		var straw := Color("e0b45a")
+		s.box(foot + Vector3(0, 0.26, 0), Vector3(0.07, 0.56, 0.01), straw, Basis.IDENTITY, FRONT)
+		s.box(foot + Vector3(0, 0.36, 0), Vector3(0.52, 0.09, 0.01), straw, Basis.IDENTITY, FRONT)
+		s.lump(foot + Vector3(0, 0.60, 0), Vector3(0.12, 0.12, 0.012), 12, 4, straw)
+		for p: Vector3 in [Vector3(-0.30, 0.12, 0), Vector3(0.24, 0.20, 0), Vector3(0.05, 0.40, -0.01), Vector3(-0.12, 0.52, -0.01)]:
+			s.lump(foot + p, Vector3(0.045, 0.045, 0.014), 8, 4, Color("fffaf0"))
+		return
+	for row in 7:
+		for i in range(-4, 5):
+			var takes: bool = row < rows.size() and absi(i) * 2 < int(rows[row])
+			s.box(foot + Vector3(i * CELL, row * CELL, 0), Vector3(CELL - 0.018, CELL - 0.018, 0.01), Color("ffd23f") if takes else Color("2f6446"), Basis.IDENTITY, FRONT)
+
 static func _windows(s: RefCounted) -> void:
 	for x: float in [-4.1, 4.1]:
 		var at := Vector3(x, 1.95, 2.385)

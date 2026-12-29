@@ -45,7 +45,7 @@ func _save_and_back() -> void:
 	r.tray = 3
 	r.sold = 7
 	r.made = 7
-	r.pos = Vector3(-8.6, 0.0, -3.7)
+	r.pos = beside(r, "machine", 1.7)
 	r.luck.randi()
 	r.cents += 500 + 3000
 	ok(r.buy("hand") and r.buy("quick"), "two upgrades are bought")

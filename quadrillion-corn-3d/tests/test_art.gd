@@ -2,6 +2,8 @@ extends "res://tests/test_controls.gd"
 ## What is seen and heard, as far as it can be counted without a glass: that the picture follows the rules' places, that nothing in the air grows with what
 ## is cut, that what is warmed up at the start is gone again, and that the player's own loudness and shaking are kept. How it looks is for tests/play.sh views.
 const Farm := preload("res://src/view/farm.gd")
+const Shapes := preload("res://src/view/shapes.gd")
+const Flights := preload("res://src/view/flights.gd")
 const Build := preload("res://tools/build_ground.gd")
 const CornView := preload("res://src/view/corn_view.gd")
 const Settings := preload("res://src/settings.gd")
@@ -18,6 +20,16 @@ func run() -> void:
 	var r: RefCounted = main.rules
 	var tells: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/ground/yard.json"))
 	ok(tells["drawn_from"] == Build.drawn_from(r.data), "the yard's ground was drawn from where the buildings are now (if not: tools/build_ground.gd)")
+	var spawn := Vector2(r.data["spawn"]["x"], r.data["spawn"]["z"])
+	var half := atan(tan(deg_to_rad(74.0) * 0.5) * 16.0 / 9.0)
+	var beside_it := ["machine", "stall"].map(func(id: String) -> float: return absf(atan2(float(r.data[id]["x"]) - spawn.x, spawn.y - float(r.data[id]["z"]))))
+	ok(v.camera.fov == 74.0 and beside_it.all(func(a: float) -> bool: return a < half - 0.1), "the first picture of a wide screen has the machine and the stall in it: %d and %d of %d degrees" % (beside_it + [half]).map(func(a: float) -> int: return int(rad_to_deg(a))))
+	var drawn := {}
+	for t: Dictionary in r.data["tools"].filter(func(t: Dictionary) -> bool: return t.has("stand")):
+		var s := Shapes.new()
+		Farm.board(s, r.data, t["id"], Vector3.ZERO)
+		drawn[t["id"]] = Array(s._colour).count(Color("ffd23f")) / 6
+	ok(drawn == {"rake": 9, "vacuum": 25, "gun": 0, "rocket": 49}, "the boards in the house show the cells that each tool takes: %s" % drawn)
 	var air := FileAccess.get_file_as_string("res://src/view/air.gdshaderinc")
 	var says := func(what: String) -> Vector3:
 		var n := air.get_slice("const vec3 %s = vec3(" % what, 1).get_slice(")", 0).split_floats(",")
@@ -41,6 +53,11 @@ func run() -> void:
 	for t: Transform3D in grass:
 		wrong += 1 if Farm.path(r.data, Vector2(t.origin.x, t.origin.z)) < 0.2 or Farm.built(r.data, Vector2(t.origin.x, t.origin.z)) else 0
 	ok(grass.size() == v.TUFTS and wrong == 0, "%d tufts of grass, none on a path or in a building" % grass.size())
+
+	var widest := 0.0
+	for i in range(1, 400):
+		widest = maxf(widest, rad_to_deg(2.0 * atan(0.16 * 2.3 * Flights.near(i * 0.05) / (i * 0.05))))
+	ok(widest < 9.0 and Flights.near(8.0) == 1.0, "no popcorn of the rocket's burst is wider than %.1f of the picture's 74 degrees, however near it lands" % widest)
 
 	ok(v._stubble.visible_instance_count == 0, "no stubble where nothing was cut")
 	var f: RefCounted = r.field

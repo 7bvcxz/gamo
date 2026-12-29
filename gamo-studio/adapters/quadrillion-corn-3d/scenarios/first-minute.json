@@ -115,7 +115,7 @@
    "tick": 590,
    "gesture": {
     "device": "key",
-    "key": "Right"
+    "key": "W"
    },
    "kind": "hold",
    "hold_ticks": 2
@@ -124,7 +124,7 @@
    "tick": 590,
    "gesture": {
     "device": "key",
-    "key": "W"
+    "key": "Right"
    },
    "kind": "hold",
    "hold_ticks": 2
@@ -249,37 +249,19 @@
     "key": "Left"
    },
    "kind": "hold",
-   "hold_ticks": 76
+   "hold_ticks": 81
   },
   {
-   "tick": 1910,
+   "tick": 1915,
    "gesture": {
     "device": "key",
     "key": "W"
    },
    "kind": "hold",
-   "hold_ticks": 100
+   "hold_ticks": 61
   },
   {
-   "tick": 2188,
-   "gesture": {
-    "device": "key",
-    "key": "Left"
-   },
-   "kind": "hold",
-   "hold_ticks": 70
-  },
-  {
-   "tick": 2245,
-   "gesture": {
-    "device": "key",
-    "key": "W"
-   },
-   "kind": "hold",
-   "hold_ticks": 166
-  },
-  {
-   "tick": 2357,
+   "tick": 1956,
    "gesture": {
     "device": "key",
     "key": "Left"
@@ -288,25 +270,43 @@
    "hold_ticks": 1
   },
   {
-   "tick": 2412,
+   "tick": 2154,
    "gesture": {
     "device": "key",
     "key": "Left"
    },
    "kind": "hold",
-   "hold_ticks": 43
+   "hold_ticks": 62
   },
   {
-   "tick": 2442,
+   "tick": 2203,
    "gesture": {
     "device": "key",
     "key": "W"
    },
    "kind": "hold",
-   "hold_ticks": 32
+   "hold_ticks": 81
   },
   {
-   "tick": 2474,
+   "tick": 2285,
+   "gesture": {
+    "device": "key",
+    "key": "Left"
+   },
+   "kind": "hold",
+   "hold_ticks": 45
+  },
+  {
+   "tick": 2316,
+   "gesture": {
+    "device": "key",
+    "key": "W"
+   },
+   "kind": "hold",
+   "hold_ticks": 29
+  },
+  {
+   "tick": 2345,
    "gesture": {
     "device": "key",
     "key": "F"
@@ -315,7 +315,7 @@
    "hold_ticks": 121
   },
   {
-   "tick": 2595,
+   "tick": 2466,
    "gesture": {
     "device": "key",
     "key": "Right"
@@ -324,7 +324,7 @@
    "hold_ticks": 5
   },
   {
-   "tick": 2595,
+   "tick": 2466,
    "gesture": {
     "device": "key",
     "key": "W"
@@ -333,13 +333,40 @@
    "hold_ticks": 5
   },
   {
-   "tick": 2600,
+   "tick": 2471,
    "gesture": {
     "device": "key",
     "key": "F"
    },
    "kind": "hold",
-   "hold_ticks": 61
+   "hold_ticks": 175
+  },
+  {
+   "tick": 2646,
+   "gesture": {
+    "device": "key",
+    "key": "Right"
+   },
+   "kind": "hold",
+   "hold_ticks": 9
+  },
+  {
+   "tick": 2647,
+   "gesture": {
+    "device": "key",
+    "key": "W"
+   },
+   "kind": "hold",
+   "hold_ticks": 8
+  },
+  {
+   "tick": 2655,
+   "gesture": {
+    "device": "key",
+    "key": "F"
+   },
+   "kind": "hold",
+   "hold_ticks": 6
   }
  ],
  "assertions": [
@@ -353,21 +380,21 @@
    "at": "end",
    "path": "harvested",
    "op": "==",
-   "value": 11
+   "value": 12
   },
   {
    "at": "end",
    "path": "corn",
    "op": "==",
-   "value": 1
+   "value": 2
   },
   {
    "event": "harvested",
-   "count": 11
+   "count": 12
   },
   {
    "event": "hit",
-   "count": 23
+   "count": 24
   },
   {
    "event": "popping",

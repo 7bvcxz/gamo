@@ -289,6 +289,7 @@ func _house(paint: Material) -> void:
 			var at := Vector3(_rules.stand(t).x, 0.06, _rules.stand(t).y)
 			house.box(at + Vector3(0, 0.28, 0), Vector3(0.86, 0.56, 0.86), Color("7c4f2a"))
 			house.box(at + Vector3(0, 0.60, 0), Vector3(0.96, 0.08, 0.96), Color("e8c287"))
+			Farm.board(house, _rules.data, t["id"], Vector3(at.x, 2.42, float(_rules.data["house"]["z1"]) - 0.06))
 	_piece(house.mesh(paint)).layers |= INDOORS
 
 func _spot(id: String) -> Vector3:
@@ -359,7 +360,7 @@ func _shop(paint: Material) -> void:
 		price.pixel_size = 0.0042
 		price.outline_modulate = Color(0.12, 0.09, 0.05)
 		price.rotation.y = PI
-		price.position = at + Vector3(0, 0.30, -0.45)
+		price.position = at + Vector3(0, 0.92, -0.50)          # over the stand's edge: lower down the player's own hand covers it
 		add_child(price)
 		var shape: Mesh = Gear.mesh(t["id"], paint)
 		_stands[t["id"]] = {"tool": _piece(shape), "shape": shape, "price": price, "at": at}

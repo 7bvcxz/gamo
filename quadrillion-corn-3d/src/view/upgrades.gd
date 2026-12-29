@@ -225,13 +225,13 @@ func _what(u: Dictionary, has: int, full: bool) -> Array:
 
 func _say(key: String, n: int) -> String:
 	match key:
-		"hand.damage":
+		"hand.damage", "rake.damage":
 			return "×%d" % ceili(float(_rules.data["plant"]["hp"]) / n)
-		"hand.cooldown_ticks", "machine.ticks":
+		"machine.ticks":
 			return "%.1fs" % (n / 60.0)
 		"stall.cents":
 			return preload("res://src/view/hud.gd").money(n)
-		"player.walk_pct":
+		"player.walk_pct", "player.harvest_pct":
 			return "%d%%" % n
 	return str(n)
 

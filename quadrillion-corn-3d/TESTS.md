@@ -12,7 +12,8 @@
 | `tests/play.sh mow` | 번 돈으로 산 갈퀴로 15초 동안 길을 낸다. 그다음은 표시된 QA: 손, 갈퀴, 청소기를 같은 손놀림으로 15초씩. 초당 옥수수, 위에서 본 길. `FAST=1`이면 QA만 |
 | `tests/play.sh range` | 표시된 QA: 손으로 딴 옥수수 하나로 허수아비에 일곱 발, 허브에서 밭으로 로켓 셋. 터지는 순간의 그림 |
 | `tests/play.sh feast` | 표시된 QA와 FIXTURE: 밭의 마지막 옥수수들을 청소기로 베고 축하를 본다. 허브로 돌아와도 남는 보너스, 둘이 함께 끝날 때, +0.3%로 판 값 |
-| `PLAY_ARGS="--fixed-fps 60" tests/play.sh pace` | 예측이다. 자동으로 움직이는 손이 10분을 돌며 살 수 있는 가장 싼 것을 산다. 그리지 않는다. `BUY=0`이면 사지 않는다. `MINUTES` |
+| `PLAY_ARGS="--fixed-fps 60" tests/play.sh session` | 새 게임부터 산 것만으로 `MINUTES`분. 무엇을 언제 샀고 시간이 어디에 들었는지 적는다. `HANDS=slow`, `BUYS=tools\|upgrades\|none`, `GUN=1`. `DRAW=1`이면 실제 시간으로 그리며 그림을 남긴다(`PLAY_ARGS` 없이). 자동으로 움직이는 손이고 사람이 아니다 |
+| `godot --headless --path . --script res://tests/test_pacing.gd -- 60 whole` | FIXTURE: 도구마다 초당 옥수수와 3,000그루에 드는 시간, 맨 나무와 다 산 나무. 인자가 없으면 시험이다 |
 | `tests/play.sh frames` | 같은 네 장면의 프레임 시간, 드로 콜, 삼각형. 소프트웨어 GL이라 서로 비교할 때만 쓴다 |
 | `tests/play.sh profile` | 표시된 QA와 FIXTURE: 여러 밭을 지나며 베기, 로켓, 10,000그루 한가운데, 구멍투성이 세상, 다 벤 세상의 프레임·틱·드로 콜·노드·메모리와 저장에 걸리는 시간 |
 | `[SIZE=…] tests/play.sh views` | 표시된 QA: 정해진 열아홉 자리(시작, 집, 기계, 판매대, 밭, 낸 길, 가게, 나무, 도구마다)의 그림과 그 자리의 드로 콜, 삼각형, 노드. 바꾸기 전과 뒤를 나란히 볼 때 쓴다 |

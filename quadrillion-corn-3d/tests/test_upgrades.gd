@@ -47,12 +47,14 @@ func money_rules() -> void:
 		step(r, {"buy": id})
 	ok(r.cents == 1000000 and r.owned.is_empty(), "what is not shown is not for sale, not even for one who knows its name")
 	step(r, {"buy": "hand"})
-	ok(shown(r) == ["hand", "quick", "kettle", "purse"], "the hand opens three: %s" % [shown(r)])
+	ok(shown(r) == ["hand", "quick", "wide", "kettle", "purse"], "the hand opens four: %s" % [shown(r)])
 	step(r, {"buy": "quick"})
-	ok(shown(r).size() == 6 and not r.shown("grip"), "the next one opens two more, and not what lies behind them")
+	ok(shown(r).size() == 6 and r.shown("feet") and not r.shown("grip"), "the next one opens one more, and not what wants two of it")
+	step(r, {"buy": "quick"})
+	ok(r.shown("grip"), "and the second of it opens that as well")
 	var again := fresh()
 	again.from_save(r.to_save())
-	ok(again.owned == r.owned and again.extra == r.extra and again.value("hand.cooldown_ticks") == r.value("hand.cooldown_ticks"), "a save brings them back with what they do")
+	ok(again.owned == r.owned and again.extra == r.extra and again.value("player.harvest_pct") == 130, "a save brings them back with what they do")
 	var odd: Dictionary = r.to_save()
 	odd["owned"] = {"hand": 99, "quick": -3, "gone": 2, "kettle": "x"}
 	again = fresh()
@@ -97,7 +99,7 @@ func whole_tree() -> void:
 					if not font.has_char(c.unicode_at(0)):
 						foreign[c] = true
 	ok(foreign.is_empty(), "every sign on it is in the game's own font: a browser has no other %s" % [foreign.keys()])
-	ok(r.value("hand.cooldown_ticks") >= 6 and r.value("machine.ticks") >= 30, "and nothing becomes instant")
+	ok(r.value("player.harvest_pct") <= 200 and r.value("machine.ticks") >= 30, "and nothing becomes instant")
 
 func own(r: RefCounted, some: Dictionary) -> RefCounted:
 	r.owned = some
@@ -199,7 +201,7 @@ func page() -> void:
 	await ticks(2)
 	ok(r.level("hand") == 1 and r.cents == 9500, "one click buys once: %s are left" % main.hud.money(r.cents))
 	await ticks(50)
-	ok(on_page() == ["hand", "quick", "kettle", "purse"], "three branches have grown: %s" % [on_page()])
+	ok(on_page() == ["hand", "quick", "wide", "kettle", "purse"], "four branches have grown: %s" % [on_page()])
 	finger(0, node_at("kettle"), true)
 	await ticks(2)
 	finger(0, node_at("kettle"), false)
