@@ -72,6 +72,7 @@ var early := 0                       # parts of a tick (of PARTS) by which the l
 var small := 0                       # ten-thousandths of a cent that were earned and are not yet paid: the next sale pays them
 
 var ledger: Dictionary = {"done": [], "opened": [], "crossed": []}      # keys and gates (#258, #259): the fields that were wholly cut, each once and in their order; the gates a key was spent on; the gates that were then walked through. All else of keys and fences follows from these
+var landmarks: Array = []            # the trees and large rocks of the world of regions (world_plan.landmarks), each a solid of `solids`. Not saved: they follow from the plan and the map
 var fences: Array = []               # the pieces of fence and the gates' openings (world_plan.fences), as the plan lays them. Not saved
 var fence_high := PackedFloat32Array()      # how high each stands now: tall, low, or nothing (an open gate). Not saved: it follows from the ledger
 var owned: Dictionary = {}           # upgrade -> how many times it was bought
@@ -100,6 +101,9 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	for t in data["tools"]:
 		if t.has("stand"):
 			_solid(Rect2(stand(t) - Vector2.ONE * float(data["house"]["stand_half"]), Vector2.ONE * 2.0 * float(data["house"]["stand_half"])), 0.64)
+	landmarks = plan.landmarks(field) if plan != null else []      # trees and large rocks (#262): each is a solid, as high as it stands over its own ground. Before the dummies, which are the last of the list (_ends)
+	for l: Dictionary in landmarks:
+		_solid(l["solid"], float(l["high"]) + ground((l["solid"] as Rect2).get_center()))
 	for d in data["dummies"]:
 		_solid(Rect2(float(d["x"]) - float(d["half_m"]), float(d["z"]) - float(d["half_m"]), 2.0 * float(d["half_m"]), 2.0 * float(d["half_m"])), float(d["height_m"]))
 	tick = 0
@@ -579,8 +583,9 @@ func _behind(id: int) -> bool:
 func _meets(from: Vector3, to: Vector3) -> Dictionary:
 	var out := {}
 	var least := INF
+	var under := 0.0 if plan == null or plan.flat else 12.0      # where the ground has a height a solid may stand lower than 0 (a rock on the sand): it reaches down that far
 	for i in solids.size():
-		var box := AABB(Vector3(solids[i].position.x, 0.0, solids[i].position.y), Vector3(solids[i].size.x, heights[i], solids[i].size.y))
+		var box := AABB(Vector3(solids[i].position.x, -under, solids[i].position.y), Vector3(solids[i].size.x, heights[i] + under, solids[i].size.y))
 		var at: Variant = from if box.has_point(from) else box.intersects_segment(from, to)
 		if at != null and from.distance_to(at) < least:
 			least = from.distance_to(at)

@@ -72,6 +72,11 @@
       "consumer": "the voices: which sound at which tick follows from the rules' news, how long it sounds is wall time; no rule asks"
     },
     {
+      "where": "tests/play/art_frames.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/play/draw_map.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -153,6 +158,11 @@
     },
     {
       "where": "tests/test_keys.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/test_landmarks.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
@@ -2099,6 +2109,36 @@
       "note": "draw"
     },
     {
+      "where": "src/view/landmarks.gd:oak",
+      "class": "presentation",
+      "note": "oak"
+    },
+    {
+      "where": "src/view/landmarks.gd:great_oak",
+      "class": "presentation",
+      "note": "great oak"
+    },
+    {
+      "where": "src/view/landmarks.gd:pine",
+      "class": "presentation",
+      "note": "pine"
+    },
+    {
+      "where": "src/view/landmarks.gd:palm",
+      "class": "presentation",
+      "note": "palm"
+    },
+    {
+      "where": "src/view/landmarks.gd:boulder",
+      "class": "presentation",
+      "note": "A rock of two lumps, wider than it is high, grey with a little moss on top"
+    },
+    {
+      "where": "src/view/landmarks.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
       "where": "src/view/pause.gd:build",
       "class": "presentation",
       "note": "build"
@@ -2684,6 +2724,16 @@
       "note": "input"
     },
     {
+      "where": "src/view/water.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/water.gd:show_tick",
+      "class": "presentation",
+      "note": "show tick"
+    },
+    {
       "where": "src/view/world_view.gd:build",
       "class": "presentation",
       "note": "build"
@@ -3062,6 +3112,16 @@
       "where": "src/world_plan.gd:_ground_problems",
       "class": "presentation",
       "note": "What is wrong with the ground"
+    },
+    {
+      "where": "src/world_plan.gd:dice",
+      "class": "presentation",
+      "note": "A number from three, the same everywhere and always"
+    },
+    {
+      "where": "src/world_plan.gd:landmarks",
+      "class": "presentation",
+      "note": "Every landmark"
     },
     {
       "where": "src/world_plan.gd:ground_mark",

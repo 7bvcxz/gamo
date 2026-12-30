@@ -1,0 +1,183 @@
+{
+  "gpu": "llvmpipe (LLVM 20.1.2, 256 bits)",
+  "landmarks": {
+    "boulder": 33,
+    "great_oak": 2,
+    "oak": 63,
+    "palm": 16,
+    "pine": 22
+  },
+  "note": "the same views with the trees, rocks and water drawn and not drawn, five rounds in turns, the middle of the rounds' middles. Software GL unless a card is named: not a phone.",
+  "rows": [
+    {
+      "cost_ms": 1.13,
+      "draw_calls_with": 256.0,
+      "draw_calls_without": 250.0,
+      "triangles_with": 108852.0,
+      "triangles_without": 84468.0,
+      "what": "spawn",
+      "with_p50_ms": 23.92,
+      "with_p95_ms": 27.07,
+      "without_p50_ms": 22.79,
+      "without_p95_ms": 24.35
+    },
+    {
+      "cost_ms": 0.51,
+      "draw_calls_with": 60.0,
+      "draw_calls_without": 58.0,
+      "triangles_with": 25594.0,
+      "triangles_without": 19924.0,
+      "what": "the grove of Homestead",
+      "with_p50_ms": 7.13,
+      "with_p95_ms": 8.18,
+      "without_p50_ms": 6.62,
+      "without_p95_ms": 7.87
+    },
+    {
+      "cost_ms": 1.35,
+      "draw_calls_with": 209.0,
+      "draw_calls_without": 203.0,
+      "triangles_with": 74698.0,
+      "triangles_without": 46750.0,
+      "what": "the great oak at the crossroads",
+      "with_p50_ms": 15.46,
+      "with_p95_ms": 16.47,
+      "without_p50_ms": 14.11,
+      "without_p95_ms": 15.3
+    },
+    {
+      "cost_ms": 1.39,
+      "draw_calls_with": 181.0,
+      "draw_calls_without": 175.0,
+      "triangles_with": 67552.0,
+      "triangles_without": 39604.0,
+      "what": "the crossroads: a passed gate, a low fence, two open gates",
+      "with_p50_ms": 13.98,
+      "with_p95_ms": 15.49,
+      "without_p50_ms": 12.59,
+      "without_p95_ms": 13.42
+    },
+    {
+      "cost_ms": 1.0,
+      "draw_calls_with": 244.0,
+      "draw_calls_without": 236.0,
+      "triangles_with": 74984.0,
+      "triangles_without": 65028.0,
+      "what": "the Hills: a clearing, turning",
+      "with_p50_ms": 20.31,
+      "with_p95_ms": 22.57,
+      "without_p50_ms": 19.31,
+      "without_p95_ms": 21.12
+    },
+    {
+      "cost_ms": 0.31,
+      "draw_calls_with": 105.0,
+      "draw_calls_without": 102.0,
+      "triangles_with": 45936.0,
+      "triangles_without": 39138.0,
+      "what": "the tree on the hill",
+      "with_p50_ms": 13.42,
+      "with_p95_ms": 14.63,
+      "without_p50_ms": 13.11,
+      "without_p95_ms": 14.06
+    },
+    {
+      "cost_ms": 0.29,
+      "draw_calls_with": 111.0,
+      "draw_calls_without": 109.0,
+      "triangles_with": 35654.0,
+      "triangles_without": 32816.0,
+      "what": "the Ridge: pines, boulders and the pass",
+      "with_p50_ms": 12.34,
+      "with_p95_ms": 13.52,
+      "without_p50_ms": 12.05,
+      "without_p95_ms": 13.24
+    },
+    {
+      "cost_ms": 1.16,
+      "draw_calls_with": 239.0,
+      "draw_calls_without": 233.0,
+      "triangles_with": 74510.0,
+      "triangles_without": 64656.0,
+      "what": "the top of the pass, looking back",
+      "with_p50_ms": 19.11,
+      "with_p95_ms": 20.08,
+      "without_p50_ms": 17.95,
+      "without_p95_ms": 19.01
+    },
+    {
+      "cost_ms": 0.97,
+      "draw_calls_with": 177.0,
+      "draw_calls_without": 173.0,
+      "triangles_with": 67232.0,
+      "triangles_without": 55506.0,
+      "what": "the Coast from the third gate",
+      "with_p50_ms": 17.67,
+      "with_p95_ms": 18.75,
+      "without_p50_ms": 16.7,
+      "without_p95_ms": 17.91
+    },
+    {
+      "cost_ms": 1.17,
+      "draw_calls_with": 152.0,
+      "draw_calls_without": 148.0,
+      "triangles_with": 56108.0,
+      "triangles_without": 42766.0,
+      "what": "the bridge ahead",
+      "with_p50_ms": 14.81,
+      "with_p95_ms": 16.18,
+      "without_p50_ms": 13.64,
+      "without_p95_ms": 14.82
+    },
+    {
+      "cost_ms": 0.56,
+      "draw_calls_with": 176.0,
+      "draw_calls_without": 172.0,
+      "triangles_with": 62762.0,
+      "triangles_without": 53220.0,
+      "what": "on the bridge, the creek underfoot",
+      "with_p50_ms": 17.21,
+      "with_p95_ms": 18.58,
+      "without_p50_ms": 16.65,
+      "without_p95_ms": 17.42
+    },
+    {
+      "cost_ms": 0.51,
+      "draw_calls_with": 140.0,
+      "draw_calls_without": 143.0,
+      "triangles_with": 45828.0,
+      "triangles_without": 36912.0,
+      "what": "the creek from its bank, turning",
+      "with_p50_ms": 12.29,
+      "with_p95_ms": 13.77,
+      "without_p50_ms": 11.78,
+      "without_p95_ms": 13.37
+    },
+    {
+      "cost_ms": 0.46,
+      "draw_calls_with": 78.0,
+      "draw_calls_without": 75.0,
+      "triangles_with": 57132.0,
+      "triangles_without": 51638.0,
+      "what": "the beach and the sea",
+      "with_p50_ms": 11.72,
+      "with_p95_ms": 12.77,
+      "without_p50_ms": 11.26,
+      "without_p95_ms": 12.32
+    },
+    {
+      "cost_ms": 0.28,
+      "draw_calls_with": 147.0,
+      "draw_calls_without": 143.0,
+      "triangles_with": 43656.0,
+      "triangles_without": 39294.0,
+      "what": "palms and rocks on the sand",
+      "with_p50_ms": 13.4,
+      "with_p95_ms": 14.43,
+      "without_p50_ms": 13.12,
+      "without_p95_ms": 14.17
+    }
+  ],
+  "size": "(1280, 720)",
+  "water_triangles": 1452
+}

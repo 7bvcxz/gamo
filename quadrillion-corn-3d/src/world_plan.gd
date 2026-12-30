@@ -138,7 +138,7 @@ func gate_place(g: Dictionary) -> Dictionary:
 # ground is, and the picture is made of the same triangles: nobody's feet are above or below what is drawn. The heights are worked out from the
 # plan's `terrain` with sums, products and square roots only, and rounded to 1/1024 m, so they are the same in a browser and on a desk.
 
-const GROUND := {"lattice": 4, "step_m": 0.45, "snap_m": 0.3, "walk_slope": 0.62, "plant_slope": 0.5, "bridge_m": 0.0}
+const GROUND := {"lattice": 4, "step_m": 0.45, "snap_m": 0.3, "walk_slope": 0.62, "plant_slope": 0.5, "bridge_m": 0.0, "water_m": -0.6}
 
 ## A number of the ground.
 func ground_is(key: String) -> float:
@@ -199,7 +199,7 @@ func _height_of(terrain: Array, col: int, row: int) -> float:
 			"bed":                                     # the floor of water: every corner in it lies that deep, and its banks are the lattice's own next step
 				var r: Array = t["rect"]
 				if col >= int(r[0]) and col <= int(r[2]) and row >= int(r[1]) and row <= int(r[3]):
-					h = minf(h, 0.0) + float(t["height_m"])
+					h = minf(h, float(t["east_m"] if t.has("east_m") and col == int(r[2]) and int(r[2]) > int(r[0]) else t["height_m"]))      # at least that deep: where two beds or a bed and the shore meet, the deeper one. (Its east edge may lie at another depth: a bank at the water's own level)
 	return maxf(h, -3.0)
 
 ## How high the ground itself is at a place, in metres: on the triangle that is drawn there.
@@ -292,6 +292,79 @@ func _ground_problems() -> Array[String]:
 				var p: Vector2 = (where["at"] as Vector2) + (where["through"] as Vector2) * far + Vector2(-(where["through"] as Vector2).y, (where["through"] as Vector2).x) * side
 				if height(p) != 0.0:
 					out.append("gate %s does not stand on level ground" % g["id"])
+	return out
+
+# ---- trees and large rocks (#262) -----------------------------------------------------------------------------------------------------
+# One list of what stands in the world besides corn, buildings and fences: each tree and each large rock, with the square of ground it takes
+# and how high it is. The rules make a solid of each and the picture draws each where it is: none is seen that is not there, and none is
+# there that is not seen. The list follows from the plan and from where the corn was planted, by whole numbers only.
+
+## A number from three, the same everywhere and always: 0 to 2^31 - 1.
+static func dice(a: int, b: int, c: int) -> int:
+	var x := (a * 73856093) ^ (b * 19349663) ^ (c * 83492791)
+	x = (x ^ (x >> 13)) * 1274126177
+	return (x ^ (x >> 16)) & 0x7fffffff
+
+## Every landmark: [{kind, x, z, size, turn, solid: Rect2, high}], in an order that is always the same. `field`: the corn as it was planted here;
+## nothing stands on a field's cell or within `clear` cells of one.
+func landmarks(field: RefCounted) -> Array:
+	var out: Array = []
+	var spec: Dictionary = data.get("landmarks", {})
+	if spec.is_empty():
+		return out
+	var clear := int(spec.get("clear", 3))
+	var taken := {}                                    # cells that a landmark keeps others away from
+	var put := func(kind: String, col: int, row: int, n: int) -> void:
+		var k: Dictionary = spec["kinds"][kind]
+		var size := 0.85 + 0.3 * float(dice(col, row, n) % 1000) / 1000.0
+		var at := Vector2((col + 0.5) * cell, (row + 0.5) * cell)
+		var side := float(k["solid_m"]) * size
+		out.append({"kind": kind, "x": at.x, "z": at.y, "size": size, "turn": float(dice(row, col, n + 7) % 628) / 100.0, "solid": Rect2(at - Vector2.ONE * side * 0.5, Vector2.ONE * side), "high": float(k["high_m"]) * size})
+		for dz in range(-clear - 1, clear + 2):
+			for dx in range(-clear - 1, clear + 2):
+				taken[id(col + dx, row + dz)] = true
+	var free := func(col: int, row: int, on: int) -> bool:
+		var c := id(col, row)
+		if c < 0 or c >= ground.size() or region_of[c] == 0 or ground[c] != on or taken.has(c):
+			return false
+		for dz in range(-clear, clear + 1):               # nothing near it that it would be in the way of: corn, a lane, water, a bridge, the yard
+			for dx in range(-clear, clear + 1):
+				var n := id(col + dx, row + dz)
+				if field.cluster_of[n] != 0 or (ground[n] != on and ground[n] != OPEN and ground[n] != SAND and ground[n] != TREES) or region_of[n] != region_of[c]:
+					return false
+		for g: Dictionary in gates:
+			if (gate_place(g)["at"] as Vector2).distance_to(Vector2((col + 0.5) * cell, (row + 0.5) * cell)) < 12.0:
+				return false
+		return slope(Vector2((col + 0.5) * cell, (row + 0.5) * cell)) <= 0.4
+	for one: Dictionary in spec.get("one", []):
+		for r: Dictionary in data["reserved"]:
+			if r["id"] == one["in"]:
+				put.call(one["kind"], (int(r["rect"][0]) + int(r["rect"][2])) / 2, (int(r["rect"][1]) + int(r["rect"][3])) / 2, 0)
+	for g: Dictionary in spec.get("groves", []):
+		for r: Dictionary in data["reserved"]:
+			if r["id"] != g["in"]:
+				continue
+			var every := int(g["every"])
+			var n := 0
+			for row in range(int(r["rect"][1]) + 2, int(r["rect"][3]) - 1, every):
+				for col in range(int(r["rect"][0]) + 2, int(r["rect"][2]) - 1, every):
+					n += 1
+					var c := col + dice(col, row, int(g["seed"])) % 3 - 1
+					var w := row + dice(row, col, int(g["seed"]) + 1) % 3 - 1
+					if free.call(c, w, TREES):
+						put.call(g["kind"], c, w, n)
+	for s: Dictionary in spec.get("scatter", []):
+		var rect: Array = regions[place(s["region"])]["rect"]
+		var on := SAND if s.get("on", "open") == "sand" else OPEN
+		var found := 0
+		for attempt in int(s["count"]) * 60:
+			if found >= int(s["count"]):
+				break
+			var col := int(rect[0]) + dice(attempt, int(s["seed"]), 1) % (int(rect[2]) - int(rect[0]))
+			var row := int(rect[1]) + dice(attempt, int(s["seed"]), 2) % (int(rect[3]) - int(rect[1]))
+			if free.call(col, row, on):
+				put.call(s["kind"], col, row, attempt)
+				found += 1
 	return out
 
 ## One number for the heights: two plans with the same number have the same ground.

@@ -5,7 +5,7 @@ extends "res://tests/kit.gd"
 ## Places in metres. The Hills: hill c is 4 m high at (-89.6, -22.4), with the field f04 on it. The Ridge: a wall of rock at z -169.6..-150.4,
 ## 22 m high, with a pass at x -128..-124.8. The Coast: a creek at x 8..12.8 with a bridge at z -73.6..-70.4, and the sea from x 124.8 on.
 const Plan := preload("res://src/world_plan.gd")
-const GROUND_MARK := 2180700751            # the heights of the plan regions-1 as they are drawn: it changes when the terrain does, and then on purpose
+const GROUND_MARK := 381736673             # the heights of the plan regions-1 as they are drawn: it changes when the terrain does, and then on purpose
 const WEST := PI * 0.5
 const NORTH := 0.0
 const EAST := -PI * 0.5
@@ -77,7 +77,7 @@ func the_ground() -> void:
 		if i < -133 or i > -120:
 			low = minf(low, at.call(float(i), -160.0))
 	ok(top > 20.0 and top <= 24.5 and at.call(-126.4, -160.0) < 4.5 and at.call(-126.4, -160.0) > 2.0 and low > 12.0, "the ridge is up to %.1f m high along its middle, and its pass %.1f m" % [top, at.call(-126.4, -160.0)])
-	ok(absf(at.call(11.2, -120.0) + 1.2) < 0.001 and p.floor_at(Vector2(11.2, -72.0)) == 0.0 and absf(at.call(11.2, -72.0) + 1.2) < 0.001 and at.call(140.0, -120.0) < -1.5, "the creek's bed lies 1.2 m down, the bridge's deck over it at 0, and the sea's floor deeper")
+	ok(absf(at.call(9.6, -120.0) + 1.2) < 0.001 and p.floor_at(Vector2(9.6, -72.0)) == 0.0 and absf(at.call(9.6, -72.0) + 1.2) < 0.001 and at.call(140.0, -120.0) < -1.5, "the creek's bed lies 1.2 m down, the bridge's deck over it at 0, and the sea's floor deeper")
 	# one surface: no step where two triangles meet
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 11

@@ -12,6 +12,8 @@ const Bonuses := preload("res://src/view/bonuses.gd")
 const Words := preload("res://src/words.gd")
 const Flights := preload("res://src/view/flights.gd")
 const Fences := preload("res://src/view/fences.gd")
+const Landmarks := preload("res://src/view/landmarks.gd")
+const Water := preload("res://src/view/water.gd")
 const MOST_FALLING := 64                  # plants and cobs in the air at once, never more
 const FALL_TICKS := 34
 const MOST_BITS := 160                    # leaf and kernel in the air at once
@@ -29,6 +31,7 @@ const STUB_CELLS := 9
 const AIMS := 16                          # cells along one side of the picture that tells the shader which plants the next blow strikes
 const PULLED := 26                        # leaves in the air on their way into the vacuum
 const PULL_TICKS := 22
+const REGION_GRASS := [Color("86ab50"), Color("8aad4e"), Color("74ad52"), Color("97a257"), Color("9db458")]      # outside the world, Homestead (warm), the Hills (lush), the Ridge (dry), the Coast (sunny)
 const ROCK := Color("8f8b80")
 const SAND := Color("dcc793")
 const BED := Color("9aa58a")
@@ -83,6 +86,8 @@ var _stubble: MultiMesh = null
 var _stood := Vector2i(-1, -1)            # the cell for which the stubble was laid
 var _stubbed := -1                        # and how much had been cut then
 var _rings: Dictionary = {}               # building -> its ring on the ground
+var landmarks: Node3D = null              # landmarks.gd: the trees and large rocks of the world of regions (#262)
+var water: MeshInstance3D = null          # water.gd: the sea and the creek
 var fences: Node3D = null                 # fences.gd: the fences and gates of the world of regions (#259); null in the world of two rings
 var _key_sign: Sprite3D = null            # a key over the gate that the key in the pocket opens (the world of regions, #258)
 var decks := 0                            # triangles of the bridges' decks: for a test
@@ -213,19 +218,27 @@ func _ground() -> void:
 	for id in g * g:
 		var grass: bool = f.cluster_of[id] == 0
 		var c := GRASS if grass else EARTH
-		if plan != null and grass:                        # what the plan keeps for something else has its own colour: rock, sand, the floor of water
+		var bare := false
+		if plan != null and grass:                        # each region has its own green (#262), and what the plan keeps for something else its own colour: rock, sand, the floor of water
+			c = REGION_GRASS[clampi(plan.region_at(id) + 1, 0, 4)]
 			match int(plan.ground[id]):
 				plan.ROCK:
 					c = ROCK
+					bare = true
 				plan.SAND:
 					c = SAND
+					bare = true
 				plan.WATER:
 					c = BED
+					bare = true
+			if not bare and f.base(id) < -0.02:               # ground that goes down to water is sand before it is wet
+				c = c.lerp(SAND, clampf(-f.base(id) / 0.35, 0.0, 1.0))
+				bare = f.base(id) < -0.2
 		var much := 0.94 + 0.12 * (hash(id) & 255) / 255.0
 		out[id * 4] = int(c.r * much * 255.0)
 		out[id * 4 + 1] = int(c.g * much * 255.0)
 		out[id * 4 + 2] = int(c.b * much * 255.0)
-		out[id * 4 + 3] = 0 if grass else 128
+		out[id * 4 + 3] = (64 if bare else 0) if grass else 128      # (a quarter: neither blades nor furrows: bare ground)
 	_earth = Image.create_from_data(g, g, false, Image.FORMAT_RGBA8, out)
 	_ground_of = ImageTexture.create_from_image(_earth)
 	var m := ShaderMaterial.new()
@@ -244,9 +257,17 @@ func _ground() -> void:
 	ground_pieces = 0
 	ground_triangles = 0
 	decks = 0
+	landmarks = null
+	water = null
 	if plan != null and not plan.flat:                # the ground has a height (#261): the very triangles the rules stand on
 		_terrain(plan, m)
 		_decks(plan)
+		water = Water.new()
+		add_child(water)
+		water.build(plan)
+		landmarks = Landmarks.new()
+		add_child(landmarks)
+		landmarks.build(_rules, Shapes.paint(true))
 		return
 	_piece(ground_mesh(g * f.cell, Rect2(box.x + box.z * YARD_EDGE, box.y + box.w * YARD_EDGE, box.z * (1.0 - 2.0 * YARD_EDGE), box.w * (1.0 - 2.0 * YARD_EDGE)), m, inner))
 
@@ -275,6 +296,26 @@ func _decks(plan: RefCounted) -> void:
 			for end: float in [-0.5, -0.17, 0.17, 0.5]:
 				var at: Vector3 = mid + turn * Vector3(end * (long - 0.4), 0, side * (wide * 0.5 - 0.2))
 				s.bar(Vector3(at.x, plan.height(Vector2(at.x, at.z)) - 0.3, at.z), Vector3(at.x, top + 0.12, at.z), 0.13, 0.11, 6, Farm.BEAM.lightened(0.08))
+		# rails, where there is water beside the deck: there nobody steps off it (the water's cells are closed), and a rail says so
+		for side: float in [-1.0, 1.0]:
+			var first := INF
+			var last := -INF
+			for i in planks:
+				var x := -long * 0.5 + long * (i + 0.5) / planks
+				var beside: Vector3 = mid + turn * Vector3(x, 0, side * (wide * 0.5 + plan.cell * 0.5))
+				var c: int = plan.id(floori(beside.x / plan.cell), floori(beside.z / plan.cell))
+				if plan.ground[c] == plan.WATER:
+					first = minf(first, x - long / planks * 0.5)
+					last = maxf(last, x + long / planks * 0.5)
+			if last > first:
+				var z := side * (wide * 0.5 - 0.12)
+				s.box(mid + turn * Vector3((first + last) * 0.5, 0.92, z), Vector3(last - first + 0.3, 0.10, 0.12), Farm._aged(Farm.WOOD.lightened(0.06), 1300, 0.15), turn)
+				s.box(mid + turn * Vector3((first + last) * 0.5, 0.52, z), Vector3(last - first, 0.08, 0.08), Farm._aged(Farm.WOOD, 1301, 0.15), turn)
+				var posts := maxi(2, roundi((last - first) / 1.6) + 1)
+				for i in posts:
+					var x := first + (last - first) * i / (posts - 1)
+					var foot: Vector3 = mid + turn * Vector3(x, 0, z)
+					s.bar(foot, foot + Vector3(0, 1.02, 0), 0.07, 0.06, 5, Farm.BEAM.lightened(0.1))
 	if s.corners() > 0:
 		_piece(s.mesh(Shapes.paint(true)))
 		decks = s.corners() / 3
@@ -839,6 +880,8 @@ func show_tick() -> void:
 		_show_key_sign()
 	if fences != null:
 		fences.show_tick()
+	if water != null:
+		water.show_tick(_rules.tick)
 	for n in _rules.news:
 		if int(n["seq"]) > _seen and String(n["kind"]) == "harvested":
 			corn.fell(int(n["plant"]))
