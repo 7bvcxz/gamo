@@ -30,6 +30,14 @@ var _small: Dictionary = {}               # number -> {box: Rect2, cells: Packed
 var _old: Dictionary = {}                 # small squares to write anew
 var _old_big: Dictionary = {}             # and big ones
 var _to_make: Array = []                  # small squares wanted soon, the nearest last
+const WHOLE := [1.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0]        # what a plant says that nobody struck
+const ROW := 20                            # numbers a plant: twelve of where it stands, and those eight
+const SWINGS := 50                         # ticks a struck plant takes to stand still again
+var _tick := 0
+var _was_hp := PackedByteArray()           # the health of every plant as it was last shown: from where one swings to where it is now
+var _swings: Dictionary = {}               # plant -> [the harm it had before the last blow, the tick of that blow], for as long as it swings
+var _fell: Dictionary = {}                 # plant -> the harm it had before the blow that felled it, while it falls (world_view.gd, _show_falling)
+var _settles: Dictionary = {}              # small square -> the last tick at which something in it was struck
 var _whole: ArrayMesh = null
 var _plain: ArrayMesh = null
 var _thin: ArrayMesh = null
@@ -61,58 +69,68 @@ const RIB := Color("a3c26a")
 const TASSEL := Color("d9b56a")
 const KERNEL := Color("ffc935")
 
-static func corn_mesh(of: Material) -> ArrayMesh:
+const COB := 11
+const REED := 13                           # a stem without a joint, for far away: where the others break it only gets shorter
+const BREAKS := 1.60                       # metres up the stem: over the cob. A plant that has lost most of its health is broken over there (corn.gdshader)
+## A colour that says what of the plant it is on, in its alpha: a leaf by its number (corn.gdshader, as_hurt), the cob or a REED.
+static func of(c: Color, part: int) -> Color:
+	return Color(c, (part + 1) / 16.0)
+
+static func corn_mesh(paint: Material) -> ArrayMesh:
 	var s := Shapes.new()
-	s.pipe(Vector3.ZERO, Vector3(0.0, 2.05, 0.0), 0.034, 0.016, 4, STEM)
+	s.pipe(Vector3.ZERO, Vector3(0.0, BREAKS, 0.0), 0.034, 0.021, 4, STEM)
+	s.pipe(Vector3(0.0, BREAKS, 0.0), Vector3(0.0, 2.05, 0.0), 0.021, 0.016, 4, STEM)
 	for i in 7:
 		var a := i * 2.4
 		var up := i / 6.0
-		s.blade(Vector3(0.0, 0.20 + 1.62 * up, 0.0), Vector3(cos(a), 0.0, sin(a)), 0.62 + 0.18 * sin(PI * up), 0.062 - 0.016 * up, 0.56 + 0.10 * up, 0.66 - 0.12 * up, 3 if i in [1, 2, 3, 4] else 2, DARK, LIGHT, RIB)
+		s.blade(Vector3(0.0, 0.20 + 1.62 * up, 0.0), Vector3(cos(a), 0.0, sin(a)), 0.62 + 0.18 * sin(PI * up), 0.062 - 0.016 * up, 0.56 + 0.10 * up, 0.66 - 0.12 * up, 3 if i in [1, 2, 3, 4] else 2, of(DARK, i), of(LIGHT, i), of(RIB, i))
 	for i in 6:                                       # the tassel: a feather and not a crown
 		var a := i * TAU / 6.0 + 0.4
 		var out := Vector3(cos(a), 0.0, sin(a))
 		var far := 0.05 + 0.09 * (i % 3) / 2.0
 		s.tri(Vector3(0.0, 1.97, 0.0) + out * 0.004, Vector3(0.0, 2.38 - 0.10 * (i % 3) / 2.0, 0.0) + out * far, Vector3(0.0, 2.16, 0.0) + out * far * 0.7 + out.cross(Vector3.UP) * 0.022, TASSEL.lightened(0.10 * (i % 2)), Vector3.UP)
 	var turn := Basis(Vector3.FORWARD, 0.30)
-	s.lump(Vector3(0.080, 1.22, 0.02), Vector3(0.047, 0.150, 0.047), 5, 4, KERNEL, turn)
+	s.lump(Vector3(0.080, 1.22, 0.02), Vector3(0.047, 0.150, 0.047), 5, 4, of(KERNEL, COB), turn)
 	for i in 2:                                       # its husk, opened, and the silk at its tip
 		var a := i * PI + 0.9
 		var out := turn * Vector3(cos(a), 0.0, sin(a))
-		s.leaf(Vector3(0.045, 1.05, 0.02) + out * 0.022, (out + Vector3(0.25, 0, 0)).normalized(), 0.085, 0.052, 0.25, 0.05, 2, DARK, LIGHT)
-	s.tri(Vector3(0.120, 1.35, 0.02), Vector3(0.175, 1.45, 0.035), Vector3(0.150, 1.40, -0.01), Color("b5763a"), Vector3.UP)
-	return s.mesh(of)
+		s.leaf(Vector3(0.045, 1.05, 0.02) + out * 0.022, (out + Vector3(0.25, 0, 0)).normalized(), 0.085, 0.052, 0.25, 0.05, 2, of(DARK, COB), of(LIGHT, COB))
+	s.tri(Vector3(0.120, 1.35, 0.02), Vector3(0.175, 1.45, 0.035), Vector3(0.150, 1.40, -0.01), of(Color("b5763a"), COB), Vector3.UP)
+	return s.mesh(paint)
 
 ## The same plant from a few steps away: four leaves in two pieces, the cob a diamond.
-static func plain_mesh(of: Material) -> ArrayMesh:
+static func plain_mesh(paint: Material) -> ArrayMesh:
 	var s := Shapes.new()
-	s.pipe(Vector3.ZERO, Vector3(0.0, 2.05, 0.0), 0.040, 0.018, 2, STEM)
+	var joint := Vector3(0.0, BREAKS, 0.0)
+	s.quad(Vector3(0, 0, -0.040), Vector3(0, 0, 0.040), joint + Vector3(0, 0, 0.024), joint - Vector3(0, 0, 0.024), STEM, Vector3.RIGHT)      # a flat stem is one: the shader lights the side that is seen
+	s.quad(joint - Vector3(0, 0, 0.024), joint + Vector3(0, 0, 0.024), Vector3(0, 2.05, 0.018), Vector3(0, 2.05, -0.018), STEM, Vector3.RIGHT)
 	for i in 4:
 		var a := i * 2.4
 		var up := i / 3.0
-		s.leaf(Vector3(0.0, 0.26 + 1.52 * up, 0.0), Vector3(cos(a), 0.0, sin(a)), 0.66, 0.115, 0.56, 0.62, 2, DARK, LIGHT)
+		s.leaf(Vector3(0.0, 0.26 + 1.52 * up, 0.0), Vector3(cos(a), 0.0, sin(a)), 0.66, 0.115, 0.56, 0.62, 2, of(DARK, i), of(LIGHT, i))
 	for i in 2:
 		var side := Vector3(cos(i * 1.57 + 0.4), 0.0, sin(i * 1.57 + 0.4)) * 0.11
 		s.tri(Vector3(0.0, 1.95, 0.0), Vector3(0.0, 2.36, 0.0) + side, Vector3(0.0, 2.26, 0.0) - side, TASSEL, Vector3.UP)
 	for i in 2:
 		var side := Vector3(cos(i * 1.57), 0.0, sin(i * 1.57)) * 0.055
-		s.tri(Vector3(0.075, 1.40, 0.02), Vector3(0.075, 1.10, 0.02) + side, Vector3(0.075, 1.10, 0.02) - side, KERNEL, Vector3(0.3, 0.8, 0.3).normalized())
-	return s.mesh(of)
+		s.tri(Vector3(0.075, 1.40, 0.02), Vector3(0.075, 1.10, 0.02) + side, Vector3(0.075, 1.10, 0.02) - side, of(KERNEL, COB), Vector3(0.3, 0.8, 0.3).normalized())
+	return s.mesh(paint)
 
 ## The same plant when it is a finger high: a stem of two blades, four leaves that rise and hang, the tassel and the cob, a triangle each.
-static func thin_mesh(of: Material) -> ArrayMesh:
+static func thin_mesh(paint: Material) -> ArrayMesh:
 	var s := Shapes.new()
 	for i in 2:
 		var side := Vector3(cos(i * 1.57), 0.0, sin(i * 1.57)) * 0.042
-		s.tri(Vector3(0.0, 2.05, 0.0), -side, side, STEM, Vector3(0.3, 0.8, 0.3).normalized())
+		s.tri(Vector3(0.0, 2.05, 0.0), -side, side, of(STEM, REED), Vector3(0.3, 0.8, 0.3).normalized())
 	for i in 4:
 		var a := i * 2.4
 		var out := Vector3(cos(a), 0.0, sin(a))
 		var root := Vector3(0.0, 0.26 + 1.52 * i / 3.0, 0.0)
-		s.tri(root, root + out * 0.36 + Vector3(0, 0.31, 0), root + out * 0.68 + Vector3(0, 0.14, 0), DARK.lerp(LIGHT, 0.36), (Vector3.UP + out * 0.3).normalized())
+		s.tri(root, root + out * 0.36 + Vector3(0, 0.31, 0), root + out * 0.68 + Vector3(0, 0.14, 0), of(DARK.lerp(LIGHT, 0.36), i), (Vector3.UP + out * 0.3).normalized())
 	var over := Vector3(cos(0.4), 0.0, sin(0.4)) * 0.11
 	s.tri(Vector3(0.0, 1.95, 0.0), Vector3(0.0, 2.36, 0.0) + over, Vector3(0.0, 2.26, 0.0) - over, TASSEL, Vector3.UP)
-	s.tri(Vector3(0.075, 1.40, 0.02), Vector3(0.115, 1.10, 0.06), Vector3(0.035, 1.10, -0.02), KERNEL, Vector3(0.3, 0.8, 0.3).normalized())
-	return s.mesh(of)
+	s.tri(Vector3(0.075, 1.40, 0.02), Vector3(0.115, 1.10, 0.06), Vector3(0.035, 1.10, -0.02), of(KERNEL, COB), Vector3(0.3, 0.8, 0.3).normalized())
+	return s.mesh(paint)
 
 ## Four plants of a block from far away, three triangles each: the leaves, broad and pointed, the tassel and a spot of yellow. `bare`: one each, for
 ## what is so far that only its outline and colour are left.
@@ -153,6 +171,10 @@ func grow(field: RefCounted) -> void:
 	_old = {}
 	_old_big = {}
 	_to_make = []
+	_was_hp = field.hp.duplicate()
+	_swings = {}
+	_settles = {}
+	_fell = {}
 	_eye = Vector2(INF, INF)
 	_across = ceili(float(field.grid) / BIG)
 	material = ShaderMaterial.new()
@@ -209,9 +231,11 @@ func _tints() -> ImageTexture:
 		out[id * 3 + 2] = all[k + 2]
 	return ImageTexture.create_from_image(Image.create_from_data(g, g, false, Image.FORMAT_RGB8, out))
 
-func _many(mesh: Mesh, count: int, box: Rect2) -> MultiMeshInstance3D:
+func _many(mesh: Mesh, count: int, box: Rect2, says := false) -> MultiMeshInstance3D:
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_custom_data = says
+	many.use_colors = true                             # of a clump: how fresh it is, in the alpha. Of a plant white: without one the compatibility renderer takes what an instance says for its colour
 	many.mesh = mesh
 	many.instance_count = count
 	many.visible_instance_count = 0
@@ -236,8 +260,9 @@ func _make(n: int) -> void:
 	var rows := PackedFloat32Array()
 	for id in s["cells"]:
 		rows.append_array(_row(stand(_field, id)))
+		rows.append_array(WHOLE)
 	s["rows"] = rows
-	s["node"] = _many(_plain, s["cells"].size(), s["box"])
+	s["node"] = _many(_plain, s["cells"].size(), s["box"], true)
 	(s["node"] as Node3D).visible = false
 	_old[n] = true
 
@@ -290,6 +315,9 @@ func near(eye: Vector2, now := false) -> void:
 		var big: Dictionary = _big[b]
 		if big["wants"] != big["near"] and (not big["wants"] or big["small"].all(func(n: int) -> bool: return _small[n]["node"] != null)):
 			big["near"] = big["wants"]
+			if not big["near"] and big.get("stale", false):
+				big["stale"] = false
+				_write_big(b)
 			(big["node"] as Node3D).visible = not big["near"] and not big["hid"]
 			for n in big["small"]:
 				if _small[n]["node"] != null:
@@ -302,12 +330,36 @@ func near(eye: Vector2, now := false) -> void:
 				if many.mesh != mesh:
 					many.mesh = mesh
 
+## A plant was struck and stands (#271): it leans more from now on. What it was is remembered for a moment, so that it swings there.
+func struck(id: int, tick: int) -> void:
+	var was := harm(_was_hp[id])
+	_was_hp[id] = _field.hp[id]
+	var b := big_of(id)
+	if _big[b]["near"]:
+		_big[b]["stale"] = true                # its clumps are not seen now: they are written when they are
+	else:
+		_old_big[b] = true
+	if _small[small_of(id)]["node"] != null:
+		_swings[id] = [was, tick]
+		_old[small_of(id)] = true
+
+## The part of its health that a plant has lost, for so much of it that is left.
+func harm(left: int) -> float:
+	return 1.0 - clampf(float(left) / _field.full, 0.0, 1.0)
+
 func fell(id: int) -> void:
+	if _fell.size() >= 256:                        # (a vacuum may go on for minutes with something always in the air)
+		_fell.erase(_fell.keys()[0])
+	_fell[id] = harm(_was_hp[id])
+	_was_hp[id] = 0
 	_old_big[big_of(id)] = true
 	if _small[small_of(id)]["node"] != null:
 		_old[small_of(id)] = true
 
 func all_changed() -> void:
+	_was_hp = _field.hp.duplicate()
+	_swings = {}
+	_settles = {}
 	for n in _small:
 		if _small[n]["node"] != null:
 			_old[n] = true
@@ -315,7 +367,13 @@ func all_changed() -> void:
 		_old_big[b] = true
 
 ## Write squares that changed, the nearest first; `all` of them for a new picture. What is drawn is what stands in the field's own table.
-func refresh(all := false) -> void:
+func refresh(all := false, tick := 0) -> void:
+	_tick = tick
+	for n: int in _settles.keys():                 # what swung a second ago stands still: its square says so, and no more when it was
+		if tick - int(_settles[n]) > SWINGS:
+			_settles.erase(n)
+			if _small[n]["node"] != null:
+				_old[n] = true
 	if _old.is_empty() and _old_big.is_empty():
 		return
 	var turn: Array = []
@@ -339,9 +397,27 @@ func _write(n: int) -> void:
 	var rows: PackedFloat32Array = _small[n]["rows"]
 	var out := PackedFloat32Array()
 	for i in cells.size():
-		if _field.hp[cells[i]] > 0:
-			out.append_array(rows.slice(i * 12, i * 12 + 12))
-	_put(_small[n]["node"], out, rows.size())
+		var id := cells[i]
+		var left: int = _field.hp[id]
+		if left > 0:
+			out.append_array(rows.slice(i * ROW, i * ROW + ROW))
+			if left == _field.full:
+				continue
+			var says := out.size() - 4             # the last four numbers of its row: what the shader reads as INSTANCE_CUSTOM
+			var is_now := harm(left)
+			var swing: Variant = _swings.get(id)
+			if swing != null and _tick - int(swing[1]) > SWINGS:
+				_swings.erase(id)
+				swing = null
+			if swing == null:
+				out[says] = is_now
+				out[says + 1] = is_now
+			else:
+				out[says] = is_now
+				out[says + 1] = swing[0]
+				out[says + 2] = (int(swing[1]) % 512) / 512.0
+				_settles[n] = maxi(int(_settles.get(n, 0)), int(swing[1]))
+	_put(_small[n]["node"], out, cells.size() * ROW, ROW)
 
 func _write_big(b: int) -> void:
 	var out := PackedFloat32Array()
@@ -349,20 +425,52 @@ func _write_big(b: int) -> void:
 	var sum := 0
 	for id in _big[b]["blocks"]:
 		var here := 0
+		var left := 0
 		for at: int in [id, id + 1, id + g, id + g + 1]:
 			here += 1 if _field.hp[at] > 0 else 0
+			left += _field.hp[at]
 		if here > 0:
 			var h := hash(id * 31 + 5)
 			var at: Vector2 = _field.centre(id) + Vector2.ONE * _field.cell * 0.5
-			out.append_array(_row(Transform3D(Basis(Vector3.UP, PI * 0.5 * (h & 3)).scaled(Vector3(1.0, 0.94 + 0.14 * ((h >> 8) & 255) / 255.0, 1.0)), Vector3(at.x, _field.high(at), at.y))))
+			var turn := Basis(Vector3.UP, PI * 0.5 * (h & 3)).scaled(Vector3(1.0, 0.94 + 0.14 * ((h >> 8) & 255) / 255.0, 1.0))
+			var fresh := 1.0
+			if left < here * _field.full:          # far away it is the lean of the four together: they stand lower, and over to one side
+				var hurt: float = 1.0 - float(left) / (here * _field.full)
+				turn.y = turn.y * (1.0 - 0.32 * hurt) + turn.x * (0.60 * hurt * (0.5 + 0.5 * hurt))
+				fresh = 1.0 - 0.85 * clampf((hurt - 0.12) / 0.68, 0.0, 1.0)
+			out.append_array(_row(Transform3D(turn, Vector3(at.x, _field.high(at), at.y))))
+			out.append_array([1.0, 1.0, 1.0, fresh])
 		sum += here
 	_big[b]["stand"] = sum
-	_put(_big[b]["node"], out, _big[b]["blocks"].size() * 12)
+	_put(_big[b]["node"], out, _big[b]["blocks"].size() * 16, 16)
 
-func _put(node: MultiMeshInstance3D, rows: PackedFloat32Array, room: int) -> void:
-	node.multimesh.visible_instance_count = rows.size() / 12
+func _put(node: MultiMeshInstance3D, rows: PackedFloat32Array, room: int, each: int) -> void:
+	node.multimesh.visible_instance_count = rows.size() / each
 	rows.resize(room)
 	node.multimesh.buffer = rows
+
+## What the picture says of the health of one plant, read back from what the card was given: [the part it has lost, the part it swings from, when], and
+## from far away [how much of its green its block of four has lost]. [] when it is not in the picture. For the tests and the Studio.
+func says(id: int) -> Array:
+	if _field.hp[id] == 0:
+		return []
+	var row := 0
+	var b: Dictionary = _big[big_of(id)]
+	if not b["near"]:
+		var g: int = _field.grid
+		var mine := id / g / BLOCK * BLOCK * g + id % g / BLOCK * BLOCK
+		for first: int in b["blocks"]:
+			if first == mine:
+				return [snappedf(1.0 - (b["node"] as MultiMeshInstance3D).multimesh.buffer[row * 16 + 15], 0.001)]
+			row += 1 if maxi(maxi(_field.hp[first], _field.hp[first + 1]), maxi(_field.hp[first + g], _field.hp[first + g + 1])) > 0 else 0
+		return []
+	var s: Dictionary = _small[small_of(id)]
+	for one: int in s["cells"]:
+		if one == id:
+			var all: PackedFloat32Array = (s["node"] as MultiMeshInstance3D).multimesh.buffer
+			return [snappedf(all[row * ROW + 16], 0.001), snappedf(all[row * ROW + 17], 0.001), all[row * ROW + 18]]
+		row += 1 if _field.hp[one] > 0 else 0
+	return []
 
 ## How many plants the picture stands for: a test compares it with how many stand.
 func drawn() -> int:

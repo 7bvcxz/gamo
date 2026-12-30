@@ -117,6 +117,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/play/hurt_frames.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/play/paints.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -163,6 +168,11 @@
     },
     {
       "where": "tests/test_hub.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
+      "where": "tests/test_hurt.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
@@ -564,6 +574,12 @@
       "file": "src/view/corn_view.gd",
       "symbol": "drawn",
       "purpose": "how many plants are drawn",
+      "query": true
+    },
+    {
+      "file": "src/view/corn_view.gd",
+      "symbol": "says",
+      "purpose": "how hurt a plant is shown (#271)",
       "query": true
     },
     {
@@ -1874,6 +1890,11 @@
       "note": "How one plant stands"
     },
     {
+      "where": "src/view/corn_view.gd:of",
+      "class": "presentation",
+      "note": "A colour that says what of the plant it is on, in its alpha"
+    },
+    {
       "where": "src/view/corn_view.gd:corn_mesh",
       "class": "presentation",
       "note": "corn mesh"
@@ -1954,6 +1975,16 @@
       "note": "Choose what is near"
     },
     {
+      "where": "src/view/corn_view.gd:struck",
+      "class": "presentation",
+      "note": "A plant was struck and stands (#271)"
+    },
+    {
+      "where": "src/view/corn_view.gd:harm",
+      "class": "presentation",
+      "note": "The part of its health that a plant has lost, for so much of it that is left"
+    },
+    {
       "where": "src/view/corn_view.gd:fell",
       "class": "presentation",
       "note": "fell"
@@ -1982,6 +2013,11 @@
       "where": "src/view/corn_view.gd:_put",
       "class": "presentation",
       "note": "put"
+    },
+    {
+      "where": "src/view/corn_view.gd:says",
+      "class": "presentation",
+      "note": "What the picture says of the health of one plant, read back from what the card was given"
     },
     {
       "where": "src/view/corn_view.gd:drawn",

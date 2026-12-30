@@ -317,6 +317,9 @@ Each block: what happened → how detected → root cause → fix → evidence.
 - **H-076** · 2026-12-30 · quadrillion-corn-3d — Who came down on the top of a low fence was thrown up to 6.67 m over the ground at 24 m/s, with the hands off. The overlap of body and fence was resolved in one tick (0.40 m), and the velocity was then worked out again as "place after less place before, over the tick", which is right for what a wall takes away and wrong for a push: the correction became speed.
   Detected: by the owner, playing. The fence tests of the step that built the fences asked who gets over it and who does not, and never how fast one leaves it. Measured before the fix by 136 landings at three speeds and three angles.
   Evidence: #270; lessons/gameplay.md 2026-12-30; regression `quadrillion-corn-3d/tests/test_walk.gd` (tops, everywhere), which fails with 6.19 m when the old rules are put back.
+- **H-077** · 2026-12-30 · quadrillion-corn-3d — Every plant of a field was drawn in glowing green, magenta or black as soon as each was given numbers of its own (`MultiMesh.use_custom_data`) to say how hurt it is. In the Compatibility renderer of Godot 4.7 an instance's custom data was taken for its colour where the instances had no colours. With `use_colors` on as well, and white sent, the numbers and the colours are both right.
+  Detected: by looking at the first rendered picture, before it was committed. The headless tests passed: they read back the numbers that were sent, and those were right.
+  Evidence: #271; lessons/godot.md 2026-12-30; regression `quadrillion-corn-3d/tests/play/hurt_frames.gd` (how yellow a plant is in each state, from four distances) and the browser's pictures of `tests/e2e/hurt.mjs`.
 
 ---
 

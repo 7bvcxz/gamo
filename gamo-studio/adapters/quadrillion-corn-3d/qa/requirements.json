@@ -302,6 +302,12 @@
    "risk": "high",
    "text": "Shift held, or the walking thumb far outside its ring, runs half as fast again as one walks with whatever makes one faster; it is never used up, changes nothing else the hands do, never turns the head, and ends when it is let go and with a page, the pause, another window or a touch that is taken away. Who comes down on a low fence slips off its top to the nearest free side: hands off, half a metre at the most, never faster than one came; nobody is thrown, left on it, inside anything or behind what is shut",
    "source": "#270; tests/test_walk.gd; tests/test_controls.gd running, far_out; tests/e2e/running.mjs"
+  },
+  {
+   "id": "REQ-HURT",
+   "risk": "medium",
+   "text": "How much of its health a plant has left is seen on it and stays seen: upright when whole, leaning with leaves that hang after a blow, broken over and dry when little is left, and always standing in its place until the blow that fells it. It follows from the share of health alone and not from a count of blows, so it holds for every damage and every tool; it is the same near and far, after walking off and coming back, and after a save is read again, also an old one. The shake of a blow is over within a second and changes nothing of it. A full bag changes neither a plant nor its look. No number, no bar, no node for a plant.",
+   "source": "#271; tests/test_hurt.gd; tests/play/hurt_frames.gd; tests/e2e/hurt.mjs"
   }
  ]
 }

@@ -97,6 +97,13 @@ func one(n: int, old: Dictionary, all: Array) -> void:
 	var r: RefCounted = main.rules
 	ok(not main.titled and r.plan != null and r.carried == "rings", "save %d is gone on with: in the world of regions, carried from the world of two rings" % n)
 	ok(hist(r) == hist(was) and r.field.hp.count(0) == r.field.hp.size() - (62100 - Array(was.field.cut).reduce(func(a: int, b: int) -> int: return a + b, 0)), "  every field has as many plants standing, struck and cut as it had (%d cut in all), and no plant is anywhere else" % Array(was.field.cut).reduce(func(a: int, b: int) -> int: return a + b, 0))
+	var worn: Array = range(r.field.hp.size()).filter(func(c: int) -> bool: return r.field.hp[c] > 0 and r.field.hp[c] < 100)
+	var one_of: int = worn[worn.find_custom(func(c: int) -> bool: return r.field.hp[c] == 20)]
+	main.view.corn.near(r.field.centre(one_of), true)
+	main.view.corn.refresh(true, r.tick)
+	ok(worn.size() > 100 and main.view.corn.says(one_of).slice(0, 2) == [0.8, 0.8], "  its %d worn plants look as worn as they are (#271)" % worn.size())
+	main.view.corn.near(r.place(), true)
+	main.view.corn.refresh(true, r.tick)
 	var bought: Dictionary = r.owned.duplicate()
 	ok(int(bought.get("fist", 0)) == int(was.owned.get("grip", 0)) and int(bought.get("nozzle", 0)) == int(was.owned.get("grip", 0)) and r.value("hand.damage") == (100 if was.owned.has("grip") else 50) and r.value("rake.damage") == r.value("vacuum.damage") and r.value("rake.damage") == (50 if was.owned.has("grip") else 40), "slot %d: the strong grip is a strong hand, rake and vacuum, for who had it" % n)
 	bought.erase("fist")

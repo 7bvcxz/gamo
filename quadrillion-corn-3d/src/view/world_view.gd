@@ -159,7 +159,7 @@ func resync() -> void:
 	_stubbed = -1
 	corn.all_changed()
 	corn.near(_rules.place(), true)
-	corn.refresh(true)
+	corn.refresh(true, _rules.tick)
 	_straw = []
 	for id in _rules.field.cluster_of.size():
 		if _rules.field.cluster_of[id] != 0 and _rules.field.hp[id] == 0:
@@ -682,17 +682,18 @@ func _make_falling(paint: Material) -> void:
 	cob.leaf(Vector3(0.0, -0.14, 0.0), Vector3(1, 0, 0), 0.10, 0.05, 0.16, 0.0, 2, Color("5f9a3a"), Color("9ccb57"))
 	cob.leaf(Vector3(0.0, -0.14, 0.0), Vector3(-1, 0, 0), 0.10, 0.05, 0.16, 0.0, 2, Color("5f9a3a"), Color("9ccb57"))
 	_cobs = _many(cob.mesh(paint))
-	_stems = _many(CornView.corn_mesh(paint))
+	_stems = _many(CornView.corn_mesh(corn.material), MOST_FALLING, true, true)      # with what the plant had lost before: it falls from the way it stood (#271)
 	var bit := Shapes.new()
 	for face: Vector3 in [Vector3.UP, Vector3.DOWN]:                   # a torn piece of leaf: folded, with a point at either end
 		bit.tri(Vector3(0, 0, 0.085), Vector3(-0.036, 0.014, 0.01), Vector3(0, -0.004, -0.10), Color(0.90, 0.90, 0.90), face)
 		bit.tri(Vector3(0, 0, 0.085), Vector3(0.036, 0.014, 0.01), Vector3(0, -0.004, -0.10), Color.WHITE, face)
 	_bits = _many(bit.mesh(paint), MOST_BITS + PULLED, true)
 
-func _many(mesh: Mesh, most := MOST_FALLING, coloured := false) -> MultiMesh:
+func _many(mesh: Mesh, most := MOST_FALLING, coloured := false, says := false) -> MultiMesh:
 	var m := MultiMesh.new()
 	m.transform_format = MultiMesh.TRANSFORM_3D
 	m.use_colors = coloured
+	m.use_custom_data = says
 	m.mesh = mesh
 	m.instance_count = most
 	m.visible_instance_count = 0
@@ -918,6 +919,8 @@ func show_tick() -> void:
 		if int(n["seq"]) > _seen and String(n["kind"]) == "harvested":
 			corn.fell(int(n["plant"]))
 			_straw.append(int(n["plant"]))
+		elif int(n["seq"]) > _seen and String(n["kind"]) == "hit":
+			corn.struck(int(n["plant"]), _rules.tick)
 		elif int(n["seq"]) > _seen and String(n["kind"]) == "found":
 			_found_at[n["field"]] = int(n["tick"])
 	_seen = _rules.news_count
@@ -925,7 +928,7 @@ func show_tick() -> void:
 	corn.near(_rules.place())
 	if landmarks != null:
 		landmarks.near(_rules.place())
-	corn.refresh()
+	corn.refresh(false, _rules.tick)
 	_was = _is
 	_is = _rules.eye()
 	_show_blows()
@@ -1004,6 +1007,7 @@ func _show_blows() -> void:
 	gust.resize(4)
 	to.resize(4)
 	m.set_shader_parameter("now", _rules.tick / 60.0)
+	m.set_shader_parameter("beat", (_rules.tick % 512) / 512.0)
 	(corn.far as ShaderMaterial).set_shader_parameter("now", _rules.tick / 60.0)
 	m.set_shader_parameter("body", _rules.place())
 	m.set_shader_parameter("gust", gust)
@@ -1049,13 +1053,19 @@ func _show_falling() -> void:
 		var way: Vector3 = stood.origin - Vector3(_rules.pos.x, 0, _rules.pos.z)
 		way.y = 0.0
 		way = way.normalized() if way.length() > 0.01 else Vector3.FORWARD
-		var over := Basis(way.cross(Vector3.UP).normalized(), -1.5 * minf(1.0, t * 1.6) * minf(1.0, t * 1.6))
-		_stems.set_instance_transform(count, Transform3D((over * stood.basis).scaled(Vector3.ONE * (1.0 - smoothstep(0.7, 1.0, t))), stood.origin))
+		var down := minf(1.0, t * 1.75)               # a breath, then faster and faster, and once up again from the ground
+		var tips := 1.50 * down * down * down - 0.16 * sin(PI * clampf((t - 0.571) / 0.22, 0.0, 1.0))
+		var over := Basis(way.cross(Vector3.UP).normalized(), -tips)
+		_stems.set_instance_transform(count, Transform3D((over * stood.basis).scaled(Vector3.ONE * (1.0 - smoothstep(0.82, 1.0, t))), stood.origin))
+		_stems.set_instance_color(count, Color.WHITE)
+		_stems.set_instance_custom_data(count, Color(1.0, float(corn._fell.get(int(n["plant"]), 0.0)), (int(n["tick"]) % 512) / 512.0, 0.0))
 		var from := stood.origin + Vector3(0, 1.25, 0)
 		var pulled := String(n["by"]) == "vacuum"
 		var place := from.lerp(mouth if pulled else bag, t * t if pulled else smoothstep(0.25, 1.0, t)) + Vector3(0, (0.12 if pulled else (2.6 if String(n["by"]) == "rocket" else 0.42)) * sin(PI * minf(1.0, t * 1.15)), 0)
 		_cobs.set_instance_transform(count, Transform3D(Basis(_way_of(int(n["plant"])), t * (6.0 + n["plant"] % 7) + n["plant"] % 6).scaled(Vector3.ONE * lerpf(1.15, 0.30, smoothstep(0.2, 0.9, t)) * clampf((place.distance_to(_rules.eye()) - 0.15) / 2.2, 0.10, 1.0)), place))
 		count += 1
+	if count == 0 and not corn._fell.is_empty():
+		corn._fell.clear()
 	_stems.visible_instance_count = count
 	_cobs.visible_instance_count = count
 
@@ -1183,6 +1193,7 @@ func _warm_up() -> void:
 			var one := MultiMesh.new()
 			one.transform_format = MultiMesh.TRANSFORM_3D
 			one.use_colors = of.use_colors
+			one.use_custom_data = of.use_custom_data
 			one.mesh = of.mesh
 			one.instance_count = 1
 			one.set_instance_transform(0, grain)

@@ -15,6 +15,12 @@ print('conformance','OK' if ok else 'FAILED '+' '.join(str(e.get(k,'')) for k in
 sys.exit(0 if ok else 1)
 P
 }
+# the data against its schema: a tenth of a second, and otherwise only the whole unit suite asks it (#271: two steps had added what the schema did not know)
+node bin/gstudio content.validate --project quadrillion-corn-3d >"$T"; python3 -I - "$T" <<'P' || exit 1
+import json,sys
+d=json.load(open(sys.argv[1])); r=d.get('result') or {}
+if not (d.get('ok') and r.get('ok')): print('conformance FAILED: the data:', json.dumps(r.get('problems') or d.get('error'),ensure_ascii=False)[:1500]); sys.exit(1)
+P
 node bin/gstudio adapter.conformance --project quadrillion-corn-3d >"$T"; say || exit 1
 [ "${1:-}" = live ] || exit 0
 rev="$(python3 -I -c "import json,sys;print(json.load(open(sys.argv[1]))['result']['manifest_sha256'])" "$T")"

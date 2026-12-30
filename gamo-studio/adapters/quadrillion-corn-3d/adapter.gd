@@ -147,7 +147,7 @@ func events_since(seq: int) -> Array:
 func project(select: String) -> Dictionary:
 	var r: Object = game.rules
 	if select == "presentation" or select.begins_with("presentation."):
-		return carry.pick({"presentation": {"canvas_open": canvas_open, "plants_drawn": game.view.corn.drawn(), "wanted": game.view.wanted()}}, select)
+		return carry.pick({"presentation": {"canvas_open": canvas_open, "plants_drawn": game.view.corn.drawn(), "wanted": game.view.wanted(), "aimed_has": r.field.hp[r.aimed()] if r.aimed() >= 0 else 0, "aimed_looks": game.view.corn.says(r.aimed()) if r.aimed() >= 0 else []}}, select)
 	if select == "game" or select.begins_with("game."):
 		return carry.pick({"game": {"fingerprint": carry.fingerprint(_run(), _opts()), "version": str(ProjectSettings.get_setting("application/config/version", ""))}}, select)
 	var all := {"tick": clock(), "paused": game.paused, "corn": r.corn, "popcorn": r.popcorn, "cents": str(r.cents), "harvested": r.harvested, "sold": r.sold,

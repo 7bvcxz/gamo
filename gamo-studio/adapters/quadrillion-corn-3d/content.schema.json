@@ -52,7 +52,8 @@
       "pitch_max_deg",
       "walk_pct",
       "harvest_pct",
-      "carry"
+      "carry",
+      "sprint_pct"
      ],
      "properties": {
       "carry": {
@@ -131,6 +132,13 @@
        "maximum": 1000,
        "x-role": "balance",
        "x-unit": "percent"
+      },
+      "sprint_pct": {
+       "type": "integer",
+       "minimum": 100,
+       "maximum": 400,
+       "x-role": "balance",
+       "x-unit": "percent of a walk"
       }
      }
     },
@@ -1215,7 +1223,9 @@
        "id": {
         "type": "string",
         "pattern": "^[a-z][a-z0-9_]*$",
-        "x-role": "id"
+        "x-role": "id",
+        "x-from-data": true,
+        "description": "a page has the name of its tool, so it names its record in this list and not in the file"
        },
        "icon": {
         "type": "string",

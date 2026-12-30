@@ -131,6 +131,18 @@ func run() -> void:
 	await place(Vector2(big["x"], big["z"]), 0.0)
 	await measure("in the middle of 10,000, turning", 6.0, func() -> void: r.yaw = wrapf(r.yaw + 0.03, -PI, PI))
 	saves("a save after 600 plants")
+	var was: PackedByteArray = f.hp.duplicate()               # FIXTURE: every plant of the world hurt, each to another health (#271)
+	for id in was.size():
+		if was[id] > 0:
+			f.hp[id] = 1 + id * 37 % 99
+	main.show_now()
+	await h.ticks(20)
+	await measure("in the middle of 10,000 and all 62,000 of the world hurt, turning", 6.0, func() -> void: r.yaw = wrapf(r.yaw + 0.03, -PI, PI))
+	await h.shot("5_all_hurt")
+	r._regrow(was)
+	r._count_up()
+	main.show_now()
+	await h.ticks(20)
 	var hp: PackedByteArray = f.hp.duplicate()                # FIXTURE: most of the world is cut, at random, and what stands is hurt
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 2
@@ -156,7 +168,7 @@ func run() -> void:
 		if row.has("nodes"):
 			most = maxf(most, row["nodes"])
 			ok(row["draw_calls"] <= 220 and row["triangles"] <= 200000, "%s: %d draw calls, %d triangles" % [row["what"], row["draw_calls"], row["triangles"]])      # 220 since Step 31 (#264): 0.1.10 itself drew 199 to 214 in the three dense scenes here, and the S23 holds 60 frames a second at these counts
-	ok(most <= 650, "never more than %d nodes" % most)      # 650 since Step 31: the world is 2.7 times the area, and what is not in the picture is a node that is not drawn (0.1.10: 429)
+	ok(most <= 670, "never more than %d nodes" % most)      # 670 since #271, which added none: 661 was measured before and after it, the first enclosure and what came with it (#265 to #270) are the rest. 650 since Step 31: the world is 2.7 times the area, and what is not in the picture is a node that is not drawn (0.1.10: 429)
 	print("play %s" % ("OK" if failures == 0 else "FAILED"))
 	var out := FileAccess.open(OS.get_environment("PLAY_OUT") + "/profile.json", FileAccess.WRITE)
 	out.store_string(JSON.stringify({"card": RenderingServer.get_video_adapter_name(), "size": str(root.size), "rows": rows}, "  "))

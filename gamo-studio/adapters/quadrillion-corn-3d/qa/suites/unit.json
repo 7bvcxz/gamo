@@ -537,6 +537,28 @@
       "with": {
         "script": "res://tests/test_walk.gd"
       }
+    },
+    {
+      "id": "hurt",
+      "type": "godot-script",
+      "title": "The look of a plant that lost health: every health, every damage and tool, a full bag, near and far, after a save (tests/test_hurt.gd)",
+      "requirements": [
+        "REQ-HURT"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_hurt.gd"
+      }
     }
   ]
 }
