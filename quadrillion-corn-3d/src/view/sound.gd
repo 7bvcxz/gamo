@@ -26,7 +26,9 @@ const HEARD := {
 	"fired": [["launch"], 0.6, ""],
 	"blast": [["boom"], 1.0, ""],
 	"cleared": [["feast"], 0.9, ""],
+	"gate": [["buy"], 0.8, ""],
 }
+const KEY_AFTER := 150                    # ticks from a key being made to its sound: with its show (keys.gd WAITS), after the field's feast
 ## What a blow of a tool adds to the sound of the plants.
 const TOOLS := {"rake": ["rake", 0.5], "vacuum": ["suck", 0.42]}
 ## What a phone does at it, in thousandths of a second: the longest of a tick, and not again before BUZZ_GAP. [초안]
@@ -114,6 +116,14 @@ func show_tick(rules: RefCounted) -> void:
 			told[kind] = int(told.get(kind, 0)) + 1
 			if told[kind] <= files.size():
 				play(files[int(n["seq"]) % files.size()], float(row[1]) * _near(rules, row[2]) * (1.0 if not struck or int(n["of"]) == 1 else 0.6))
+	for i in range(rules.news.size() - 1, -1, -1):      # a key is heard when it is seen, and that is later than when it was made
+		var age: int = rules.tick - int(rules.news[i]["tick"])
+		if age > KEY_AFTER:
+			break
+		if age == KEY_AFTER and String(rules.news[i]["kind"]) == "key":
+			play("done", 0.9)
+			play("collect", 0.6)
+			shakes = maxi(shakes, 60)
 	_heard = rules.news_count
 	if shakes > 0 and buzz and rules.tick - _felt_at >= BUZZ_GAP:
 		_felt_at = rules.tick

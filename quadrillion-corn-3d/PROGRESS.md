@@ -1,6 +1,6 @@
 # Quadrillion Corn (3D) 진행 기록
 
-지금: `0.1.10`(2026-12-29 공개, <https://7bvcxz.github.io/gamo/quadrillion-corn-3d/>). Step 24(#257)까지 마쳤다. Step 24–31(#257–#264)은 큰 구역의 세계를 만드는 일이고, 문과 열쇠가 될 때까지 공개된 게임에는 넣지 않는다. 정할 것 셋은 HeyDive의 `gamo-44`, `gamo-45`, `gamo-46`.
+지금: `0.1.10`(2026-12-29 공개, <https://7bvcxz.github.io/gamo/quadrillion-corn-3d/>). Step 25(#258)까지 마쳤다. Step 24–31(#257–#264)은 큰 구역의 세계를 만드는 일이고, 문과 열쇠가 될 때까지 공개된 게임에는 넣지 않는다. 정할 것 셋은 HeyDive의 `gamo-44`, `gamo-45`, `gamo-46`.
 
 ## Step 01 — 첫 90초 (#234, 2026-12-28)
 
@@ -242,4 +242,15 @@
 - `tests/test_world.gd` 40가지. 옮기는 것을 옛 칸 번호로 바꿔 놓으면 다섯 가지가 실패한다.
 - 그림: `design/world_plan.svg`(계획과 생성기에서 그린다), `evidence/step24/`(게임의 렌더러로 위와 땅에서).
 - 다음: 열쇠(#258), 울타리와 문(#259). 그때 세계를 바꿔 켠다.
+
+## Step 25 — 열쇠: 다 벤 밭의 점수, 게이지, 문 하나에 열쇠 하나 (#258, 2026-12-30, 공개된 게임은 그대로 0.1.10)
+
+- **공개된 게임은 바뀌지 않았다.** 열쇠는 큰 구역의 세계(개발 스위치 뒤)에만 있다. 두 겹의 세계에서는 장부가 늘 비어 있고 화면에 아무것도 나오지 않는다.
+- 규칙(`src/rules.gd`): 장부 하나(`ledger`: 다 벤 밭의 이름, 연 문의 이름). `points / keys_made / keys_spent / keys_held / gauge / next_gate / open_gate`는 거기서 센다. 세이브를 읽을 때 `_reconcile`이 옥수수와 맞춘다.
+- 계획(`data/world_regions.json`의 `keys`): 값 2·3·3, 밭 하나 1점. `world_plan.gd`가 "문 앞에서 얻을 수 있는 점수 ≥ 드는 점수"를 검사한다.
+- 화면: `src/view/keys.gd`(돈의 왼쪽), `assets/icons/key.svg`, 문 위의 열쇠와 화살표(`world_view.gd gate_spot`), 열쇠가 보일 때의 소리(`sound.gd`). 다 받은 것의 줄과 판 값이 열쇠를 비킨다.
+- `tests/test_keys.gd` 60가지. 설계 14절. Studio 어댑터에 `keys.*`.
+- 잰 것(`evidence/step25/sittings.json`, 스크립트 플레이 열두 판): 첫 점 2–5분. **첫 열쇠는 로켓 10분, 청소기 12분, 손 27분, 갈퀴 26분, 도구를 사는 판 20–28분.** 천천히 하는 손·갈퀴는 30분 안에 못 얻는다. 둘째 열쇠는 어느 판도 30분 안에 못 얻었다. → `gamo-48`. 이슈가 정한 대로 값은 Step 31에서 다시 재고 고친다.
+- 문을 여는 것은 아직 규칙의 함수뿐이다(`open_gate`). 울타리와 열쇠 구멍은 Step 26.
+- 다음: 울타리와 문(#259).
 

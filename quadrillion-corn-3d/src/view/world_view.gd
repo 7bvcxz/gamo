@@ -78,6 +78,7 @@ var _stubble: MultiMesh = null
 var _stood := Vector2i(-1, -1)            # the cell for which the stubble was laid
 var _stubbed := -1                        # and how much had been cut then
 var _rings: Dictionary = {}               # building -> its ring on the ground
+var _key_sign: Sprite3D = null            # a key over the gate that the key in the pocket opens (the world of regions, #258)
 var _seen := 0                            # the news already shown
 var _was := Vector3.ZERO                  # where the eye was a tick ago
 var _is := Vector3.ZERO
@@ -671,8 +672,36 @@ func wanted() -> String:
 		return "machine"
 	return "house" if _rules.tempts() else ""
 
+## Where the gate is that the key in the pocket opens, at the height of the eye; nothing without a key, or with no gate left.
+func gate_spot() -> Variant:
+	if _rules.keys_held() < 1 or _rules.next_gate() < 0:
+		return null
+	var at: Vector2 = _rules.plan.gate_place(_rules.plan.gates[_rules.next_gate()])["at"]
+	return Vector3(at.x, 1.6, at.y)
+
+## A key turns over that gate, high enough to be seen over the corn from far.
+func _show_key_sign() -> void:
+	var at: Variant = gate_spot()
+	if at == null:
+		if _key_sign != null:
+			_key_sign.visible = false
+		return
+	if _key_sign == null:
+		_key_sign = Sprite3D.new()
+		_key_sign.texture = preload("res://assets/icons/key.svg")
+		_key_sign.pixel_size = 3.4 / 128.0
+		_key_sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_key_sign.shaded = false
+		_key_sign.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_key_sign)
+	_key_sign.visible = true
+	_key_sign.position = (at as Vector3) + Vector3(0, 4.4 + 0.35 * sin(_rules.tick * 0.07), 0)
+	_key_sign.scale = Vector3.ONE * (1.0 + 0.08 * sin(_rules.tick * 0.14))
+
 ## The picture of the tick that has just been.
 func show_tick() -> void:
+	if _rules.keyed():
+		_show_key_sign()
 	for n in _rules.news:
 		if int(n["seq"]) > _seen and String(n["kind"]) == "harvested":
 			corn.fell(int(n["plant"]))

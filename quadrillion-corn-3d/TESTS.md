@@ -68,6 +68,7 @@
 | 로켓은 7×7에 100씩, 많아야 49그루 (#241) | `test_range`, `play.sh range` |
 | 밭마다 +0.3%, 안에 있는 동안만, 다 베면 영원히, 두 밭이면 +0.6% (#242) | `test_buffs`, `play.sh feast` |
 | 벤 자리와 반쯤 상한 옥수수까지 저장, 10^15까지 정확 (#243) | `test_save`, `test_again`, `web.sh save` |
+| (만드는 중, #258) 열쇠: 다 벤 밭마다 한 점씩 한 번만, 2·3·3점에 열쇠, 문 하나에 열쇠 하나, 세이브·옛 농장·아무 차례, 화면의 자리 | `test_keys`(60가지) |
 | (만드는 중, #257) 세계의 큰 구역: 같은 밭 열넷 62,100그루가 제 구역 안에, 문이 아니면 구역을 나갈 수 없고, 옛 농장이 밭별로 그루 대 그루로 옮겨진다 | `test_world`(40가지) |
 | 제목은 새 게임 / 설정 / 종료, 세이브가 있으면 이어하기가 앞에. 세이브는 셋이고 고른 하나만 쓴다. 찬 슬롯은 묻고 나서, 옛 세이브는 한 번 옮긴다 (#252의 추가 요구, #255) | `test_title`(99가지), `web.sh slots`, `web.sh save` |
 | 위의 수가 성장 조정에도 그대로인가 (#245) | `test_pacing`, `test_rules`(설계 문서의 표와 비교) |
@@ -98,5 +99,6 @@
 - 켜기: `godot --path quadrillion-corn-3d -- --world=regions`(디버그 빌드만. 브라우저의 디버그 빌드는 주소 뒤에 `?world=regions`). 릴리스는 어떻게 청해도 공개된 세계다.
 - 그 안의 세이브는 `…-regions.json`으로 따로 쓴다. 플레이어의 세이브를 건드리지 않는다.
 - 시험은 `main.world_layout = "regions"`라고 적고, 규칙만 볼 때는 자료에 `world.layout = "regions"`과 계획을 넣는다(`tests/test_world.gd`의 `regions()`).
+- 큰 구역에서의 한 판(열쇠가 언제 오는가): `WORLD=regions ONLY=hand MINUTES=30 PLAY_ARGS="--fixed-fps 60" tests/play.sh session`. 손은 문이 열린 구역의 밭만 베고, 열쇠가 생기면 문까지 걸어간다. **문은 스크립트가 연다**(누를 열쇠 구멍은 Step 26에서 생긴다). 결과의 `keys`에 점·열쇠·문의 시각이 적힌다.
 - 계획의 그림을 다시 그리기: `godot --headless --path quadrillion-corn-3d --script res://tools/world_map.gd` → `design/world_plan.svg`.
 

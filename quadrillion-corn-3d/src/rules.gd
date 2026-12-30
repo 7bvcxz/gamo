@@ -68,6 +68,7 @@ var cleared_at: Dictionary = {}      # field -> the tick its last plant fell: fo
 var early := 0                       # parts of a tick (of PARTS) by which the last wait was longer than it had to be: the next is that much shorter
 var small := 0                       # ten-thousandths of a cent that were earned and are not yet paid: the next sale pays them
 
+var ledger: Dictionary = {"done": [], "opened": []}      # keys (#258): the fields that were wholly cut, each once and in their order, and the gates a key was spent on. All else of keys follows from these two
 var owned: Dictionary = {}           # upgrade -> how many times it was bought
 var extra: Dictionary = {}           # what they add to a number of the data, by its key ("hand.damage" -> 10). Not saved: it follows from `owned`
 var luck := RandomNumberGenerator.new()
@@ -126,6 +127,7 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	owned = {}
 	extra = {}
 	cleared_at = {}
+	ledger = {"done": [], "opened": []}
 	early = 0
 	small = 0
 	_count_up()
@@ -614,8 +616,112 @@ func _blow(id: int, what: Dictionary) -> void:
 			_count_up()
 			cleared_at[field.clusters[k]["id"]] = tick
 			_tell("cleared", {"field": field.clusters[k]["id"], "stat": buff(k)["stat"], "bp": int(buff(k)["bp"])})
+			_done(k)
 	else:
 		_tell("hit", what)
+
+# ---- keys (#258) -------------------------------------------------------------------------------------------------------------
+# In the world of regions a gate is opened with a key, and a key is had for fields that are wholly cut. There is one ledger: the fields that were
+# done, each once, and the gates that were opened. Points, the keys made, the keys spent and the keys in the pocket are counted from it and are
+# written nowhere, so none of them can be had twice: not by coming back, not by reading a save again, not by a last blow that is struck twice.
+# A key is not money: nothing sells one and nothing buys one, luck has no part in it, and QA access gives none.
+
+## Whether there are keys in this world at all.
+func keyed() -> bool:
+	return plan != null and not plan.key_needs().is_empty()
+
+## The field is wholly cut: it is written down, once. `quiet`: read from a save and not seen happening.
+func _done(k: int, quiet := false) -> void:
+	var id: String = field.clusters[k]["id"]
+	if not keyed() or id in ledger["done"]:
+		return
+	var had := keys_made()
+	(ledger["done"] as Array).append(id)
+	if plan.key_points(id) > 0 and not quiet:
+		var g := gauge()
+		_tell("point", {"field": id, "points": points(), "have": g["have"], "need": g["need"], "key": keys_made() > had})
+	for n in range(had, keys_made()):
+		if not quiet:
+			_tell("key", {"nth": n + 1, "keys": keys_held(), "gate": plan.gates[n]["id"]})
+
+## The points of all fields that were done.
+func points() -> int:
+	var sum := 0
+	if keyed():
+		for id: String in ledger["done"]:
+			sum += plan.key_points(id)
+	return sum
+
+## The keys that were ever made: one each time the points reach what the next one costs. What is over counts for the one after it.
+func keys_made() -> int:
+	var made := 0
+	if keyed():
+		var left := points()
+		for need: int in plan.key_needs():
+			if left < need:
+				break
+			left -= need
+			made += 1
+	return made
+
+func keys_spent() -> int:
+	return (ledger["opened"] as Array).size()
+
+## The keys in the pocket.
+func keys_held() -> int:
+	return maxi(0, keys_made() - keys_spent())
+
+## How far the next key is: {have, need, nth}. When every key was made: {have 0, need 0, nth 0}; what is cut after that counts for nothing.
+func gauge() -> Dictionary:
+	if keyed():
+		var left := points()
+		var needs: Array[int] = plan.key_needs()
+		for n in needs.size():
+			if left < needs[n]:
+				return {"have": left, "need": needs[n], "nth": n + 1}
+			left -= needs[n]
+	return {"have": 0, "need": 0, "nth": 0}
+
+## The gate that is opened next: its place in plan.gates, or -1 when all are open. The gates are opened in their order and in no other.
+func next_gate() -> int:
+	return keys_spent() if keyed() and keys_spent() < plan.gates.size() else -1
+
+func gate_open(id: String) -> bool:
+	return id in ledger["opened"]
+
+## A key is turned in a gate. Only the next gate takes one, and only once: true when this call opened it.
+func open_gate(id: String) -> bool:
+	var n := next_gate()
+	if n < 0 or plan.gates[n]["id"] != id or keys_held() < 1:
+		return false
+	(ledger["opened"] as Array).append(id)
+	_tell("gate", {"gate": id, "to": plan.gates[n]["to"], "keys": keys_held()})
+	return true
+
+## After a save was read: the ledger is made to agree with the corn and with the plan. A field that stands cut and is not written down is written
+## down now (a farm that is older than the keys, or one that was carried from another map): once, and without a show. Nothing is taken away: a
+## field that was done stays done, a gate that was opened stays open, also where the plan asks for more today than it did.
+func _reconcile() -> void:
+	var done: Array = []
+	var opened: Array = []
+	if keyed():
+		var had: Variant = ledger.get("done")
+		var were: Variant = ledger.get("opened")
+		for id: Variant in (had if had is Array else []):
+			if id is String and not id in done and field.clusters.any(func(c: Dictionary) -> bool: return c["id"] == id):
+				done.append(id)
+		for g: Dictionary in plan.gates:               # the gates in their order: one that is open behind one that is not was never opened
+			if not (were is Array and g["id"] in were):
+				break
+			opened.append(g["id"])
+	ledger = {"done": done, "opened": opened}
+	var late: Array = range(field.clusters.size()).filter(cleared)
+	late.sort_custom(func(a: int, b: int) -> bool:      # in the order in which they fell, as far as that is known
+		var at_a := int(cleared_at.get(field.clusters[a]["id"], 0))
+		var at_b := int(cleared_at.get(field.clusters[b]["id"], 0))
+		return at_a < at_b or (at_a == at_b and a < b))
+	for k: int in late:
+		_done(k, true)
 
 # ---- popcorn and rockets -----------------------------------------------------------------------------------------------------
 
@@ -792,7 +898,7 @@ func _tell(kind: String, what: Dictionary) -> void:
 ## A save from before it was there keeps what a new game gives it.
 const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "holding", "corn", "popcorn", "cents",
 	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "gifts", "held", "looked", "ammo", "shots", "flying",
-	"zone", "zone_since", "cleared_at", "early", "small", "econ", "guide", "guide_at"]
+	"zone", "zone_since", "cleared_at", "early", "small", "econ", "guide", "guide_at", "ledger"]
 
 func to_save() -> Dictionary:
 	var out := {"luck_seed": str(luck.seed), "luck_state": str(luck.state), "map": field.mark()}
@@ -888,6 +994,7 @@ func from_save(s: Dictionary) -> void:
 		var id: String = field.clusters[k]["id"]
 		if cleared(k):
 			cleared_at[id] = int(when[id]) if when.get(id) is int or when.get(id) is float else 0
+	_reconcile()
 	zone = clampi(zone, -1, field.clusters.size() - 1)       # as it was, though it may have changed since: the next tick sees that, in both games
 
 ## The corn as it was, and the counts from it: they are never read from a file, so they cannot disagree with the plants.

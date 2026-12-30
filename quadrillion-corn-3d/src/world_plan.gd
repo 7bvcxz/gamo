@@ -127,6 +127,33 @@ func gate_place(g: Dictionary) -> Dictionary:
 		inward = Vector2(0, -1) if int(from[1]) == int(g["at"]) else Vector2(0, 1)
 	return {"at": here, "through": inward, "wide_m": (float(g["after"]) - float(g["first"])) * cell}
 
+# ---- keys (#258): what a cleared field counts for, and how much a key costs -----------------------------------------------------------
+
+## The points for one more key, key by key: the n-th opens the n-th gate. No more keys than gates.
+func key_needs() -> Array[int]:
+	var out: Array[int] = []
+	var keys: Dictionary = data.get("keys", {})
+	for n: Variant in keys.get("need", []):
+		if out.size() < gates.size():
+			out.append(maxi(1, int(n)))
+	return out
+
+## What a field counts for once it is wholly cut.
+func key_points(field: String) -> int:
+	var keys: Dictionary = data.get("keys", {})
+	if field in keys.get("none", []):
+		return 0
+	return maxi(0, int((keys.get("points", {}) as Dictionary).get(field, keys.get("each", 1))))
+
+## The points that can be had with so many gates open: those of every field in the regions up to there.
+func points_within(gates_open: int) -> int:
+	var sum := 0
+	var chain: Array = data["chain"]
+	for c: Dictionary in data["clusters"]:
+		if chain.find(c["region"]) >= 0 and chain.find(c["region"]) <= gates_open:
+			sum += key_points(c["id"])
+	return sum
+
 ## One number for the whole plan: two plans with the same number lay the same world.
 func mark() -> int:
 	return hash([region_of, ground, JSON.stringify(data["clusters"]), JSON.stringify(gates), int(data["seed"])])
@@ -203,6 +230,19 @@ func problems() -> Array[String]:
 			var s: Array = c["site"]
 			if region_at(id(int(s[0]), int(s[1]))) != place(c["region"]) or not plantable(id(int(s[0]), int(s[1]))):
 				out.append("cluster %s begins outside its region or on kept ground" % c["id"])
+	if data.has("keys"):                           # every key can be had before the gate it opens: never a gate that waits for a field behind it
+		var keys: Dictionary = data["keys"]
+		if (keys.get("need", []) as Array).size() != gates.size():
+			out.append("the keys: %d are priced, and there are %d gates" % [(keys.get("need", []) as Array).size(), gates.size()])
+		for id: String in (keys.get("none", []) as Array) + (keys.get("points", {}) as Dictionary).keys():
+			if not data["clusters"].any(func(c: Dictionary) -> bool: return c["id"] == id):
+				out.append("the keys name a field that is not there: %s" % id)
+		var needed := 0
+		var needs := key_needs()
+		for i in needs.size():
+			needed += needs[i]
+			if points_within(i) < needed:
+				out.append("the keys: gate %s wants %d points in all, and only %d can be had before it" % [gates[i]["id"], needed, points_within(i)])
 	if data.has("plants") and total != int(data["plants"]):
 		out.append("the clusters have %d plants, and not %d" % [total, int(data["plants"])])
 	return out

@@ -132,6 +132,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/test_keys.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/test_save.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -333,6 +338,47 @@
       "symbol": "here",
       "purpose": "the field the player is in",
       "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "points",
+      "purpose": "keys: the points of the fields that were done",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "keys_made",
+      "purpose": "keys: how many were ever made",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "keys_spent",
+      "purpose": "keys: how many gates were opened",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "keys_held",
+      "purpose": "keys: how many are in the pocket",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "gauge",
+      "purpose": "keys: how far the next one is",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "region",
+      "purpose": "the region the player stands in",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "ledger",
+      "purpose": "keys: the fields done and the gates opened, from which all else of keys is counted"
     },
     {
       "file": "src/rules.gd",
@@ -1005,6 +1051,61 @@
       "note": "The one way in which a plant is struck, whatever strikes it"
     },
     {
+      "where": "src/rules.gd:keyed",
+      "class": "rule",
+      "note": "Whether there are keys in this world at all"
+    },
+    {
+      "where": "src/rules.gd:_done",
+      "class": "rule",
+      "note": "The field is wholly cut"
+    },
+    {
+      "where": "src/rules.gd:points",
+      "class": "rule",
+      "note": "The points of all fields that were done"
+    },
+    {
+      "where": "src/rules.gd:keys_made",
+      "class": "rule",
+      "note": "The keys that were ever made"
+    },
+    {
+      "where": "src/rules.gd:keys_spent",
+      "class": "rule",
+      "note": "keys spent"
+    },
+    {
+      "where": "src/rules.gd:keys_held",
+      "class": "rule",
+      "note": "The keys in the pocket"
+    },
+    {
+      "where": "src/rules.gd:gauge",
+      "class": "rule",
+      "note": "How far the next key is"
+    },
+    {
+      "where": "src/rules.gd:next_gate",
+      "class": "rule",
+      "note": "The gate that is opened next"
+    },
+    {
+      "where": "src/rules.gd:gate_open",
+      "class": "rule",
+      "note": "gate open"
+    },
+    {
+      "where": "src/rules.gd:open_gate",
+      "class": "rule",
+      "note": "A key is turned in a gate"
+    },
+    {
+      "where": "src/rules.gd:_reconcile",
+      "class": "rule",
+      "note": "After a save was read"
+    },
+    {
       "where": "src/rules.gd:_shoot",
       "class": "rule",
       "note": "The gun"
@@ -1245,9 +1346,19 @@
       "note": "30 -> +0.3%, 125 -> +1.25%"
     },
     {
+      "where": "src/view/bonuses.gd:row",
+      "class": "presentation",
+      "note": "The height of the row of what is given for good, as it will be laid in this tick"
+    },
+    {
       "where": "src/view/bonuses.gd:show_tick",
       "class": "presentation",
       "note": "show tick"
+    },
+    {
+      "where": "src/view/bonuses.gd:_middle",
+      "class": "presentation",
+      "note": "The middle of the row of what is given for good"
     },
     {
       "where": "src/view/bonuses.gd:_feasts",
@@ -1728,6 +1839,51 @@
       "where": "src/view/hud.gd:point",
       "class": "presentation",
       "note": "The arrow at the rim"
+    },
+    {
+      "where": "src/view/keys.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/keys.gd:state",
+      "class": "presentation",
+      "note": "What is written now"
+    },
+    {
+      "where": "src/view/keys.gd:show_tick",
+      "class": "presentation",
+      "note": "show tick"
+    },
+    {
+      "where": "src/view/keys.gd:left",
+      "class": "presentation",
+      "note": "Where the keys begin, from the left; the whole glass's width when there are none"
+    },
+    {
+      "where": "src/view/keys.gd:row",
+      "class": "presentation",
+      "note": "The height of the middle of their row"
+    },
+    {
+      "where": "src/view/keys.gd:_gauge_wide",
+      "class": "presentation",
+      "note": "gauge wide"
+    },
+    {
+      "where": "src/view/keys.gd:_since",
+      "class": "presentation",
+      "note": "since"
+    },
+    {
+      "where": "src/view/keys.gd:_plate",
+      "class": "presentation",
+      "note": "plate"
+    },
+    {
+      "where": "src/view/keys.gd:_draw",
+      "class": "presentation",
+      "note": "draw"
     },
     {
       "where": "src/view/pause.gd:build",
@@ -2475,6 +2631,16 @@
       "note": "Which building has something to do for the player now, or \"\""
     },
     {
+      "where": "src/view/world_view.gd:gate_spot",
+      "class": "presentation",
+      "note": "Where the gate is that the key in the pocket opens, at the height of the eye; nothing without a key, or with no gate left"
+    },
+    {
+      "where": "src/view/world_view.gd:_show_key_sign",
+      "class": "presentation",
+      "note": "A key turns over that gate, high enough to be seen over the corn from far"
+    },
+    {
       "where": "src/view/world_view.gd:show_tick",
       "class": "presentation",
       "note": "The picture of the tick that has just been"
@@ -2625,6 +2791,21 @@
       "note": "The middle of a gate, in metres, and the way through it from its `from` side"
     },
     {
+      "where": "src/world_plan.gd:key_needs",
+      "class": "presentation",
+      "note": "The points for one more key, key by key"
+    },
+    {
+      "where": "src/world_plan.gd:key_points",
+      "class": "presentation",
+      "note": "What a field counts for once it is wholly cut"
+    },
+    {
+      "where": "src/world_plan.gd:points_within",
+      "class": "presentation",
+      "note": "The points that can be had with so many gates open"
+    },
+    {
       "where": "src/world_plan.gd:mark",
       "class": "presentation",
       "note": "One number for the whole plan"
@@ -2707,6 +2888,16 @@
       },
       {
         "path": "clusters.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "keys",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "keys.*",
         "type": "object",
         "class": "canonical"
       },

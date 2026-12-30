@@ -73,7 +73,7 @@ func _save_and_back() -> void:
 	var other := variables(fresh(2))
 	var now := variables(r)
 	for k in now:
-		if now[k] == other[k]:
+		if now[k] == other[k] and k != "ledger":      # the ledger of keys is empty in the published world of two rings, which this run is in: tests/test_keys.gd saves it and reads it in the world of regions
 			ok(false, "at the save %s is the same as in a new game: play on until it changes, or it is not tested here" % k)
 	const FILE := "user://test_rules_save.json"
 	ok(Save.write(r.to_save(), FILE), "the save is written")

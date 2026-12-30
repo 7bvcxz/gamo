@@ -404,7 +404,8 @@ func _process(delta: float) -> void:
 func _look() -> void:
 	view.look(Engine.get_physics_interpolation_fraction() if smooth else 1.0, (_turned + touch._turned) * settings.look)
 	var to: String = view.wanted()
-	hud.point(view, view.next_field() if to == "" else Vector3(rules.data[to]["x"], 1.6, rules.data[to]["z"]))
+	var gate: Variant = view.gate_spot() if to == "" else null      # a key in the pocket: the gate it opens, unless something waits at a building
+	hud.point(view, gate if gate != null else (view.next_field() if to == "" else Vector3(rules.data[to]["x"], 1.6, rules.data[to]["z"])), gate != null)
 
 ## What the hands say in this tick.
 func _want() -> Dictionary:

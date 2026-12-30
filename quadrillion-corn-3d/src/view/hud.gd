@@ -6,6 +6,7 @@ const Hotbar := preload("res://src/view/hotbar.gd")
 const Bonuses := preload("res://src/view/bonuses.gd")
 const Words := preload("res://src/words.gd")
 const Guide := preload("res://src/view/guide.gd")
+const Keys := preload("res://src/view/keys.gd")
 const HINT_AFTER := 20 * 60               # ticks without a first blow before the mouse is drawn (the repository's rule: help comes late, or never)
 
 var field_box: Control = null
@@ -37,6 +38,7 @@ var purse: Control = null                 # the row the money is in
 var _plates := ""                         # where the plates behind the numbers were drawn last
 var guide: Control = null                 # guide.gd: the first run's six things, under the upgrade button
 var deal_free: Label = null                # beside the price while the demo gives the tools away
+var keys: Control = null                  # keys.gd: how far the next key is and the keys in the pocket, left of the money (the world of regions, #258)
 var gain: Label = null                    # what the last sale brought
 
 func build() -> void:
@@ -119,6 +121,9 @@ func build() -> void:
 	add_child(guide)
 	guide.build()
 	bonuses.build()
+	keys = Keys.new()
+	add_child(keys)
+	keys.build()
 	bar = Hotbar.new()
 	add_child(bar)
 	bar.build(JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))["tools"])
@@ -207,6 +212,8 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 		field_icon.texture = load("res://assets/icons/%s.svg" % icon)
 	_say(field_text, "%s / %s" % [number(rules.field.cut[c]), number(int(rules.field.clusters[c]["size"]))] if c >= 0 else "")
 	field_text.modulate = Color("ffd23f") if c >= 0 and rules.cleared(c) else Color.WHITE
+	keys.show_tick(rules, purse, paused, fingers)
+	bonuses.room_right = keys.left() if absf(keys.row() - bonuses.row(fingers)) < 42.0 else INF      # on the same row: what is given for good ends where the keys begin
 	bonuses.show_tick(rules, field_box, paused, fingers)
 	var plates := "%s %s %s %s %s %s %s %s" % [field_box.get_rect(), field_text.text != "", purse.get_rect(), bags.get_rect(), size, popcorn_box.visible, machine_box.visible, corn_text.size]
 	if plates != _plates:
@@ -261,7 +268,7 @@ func _show_money(rules: RefCounted) -> void:
 	gain.visible = age < 90
 	if gain.visible:
 		_say(gain, "+" + money(paid))
-		gain.position = Vector2(size.x - 52.0 - cash.size.x * 1.2 - gain.size.x, 24.0 - 10.0 * minf(1.0, age / 30.0))
+		gain.position = Vector2(minf(size.x - 52.0 - cash.size.x * 1.2, keys.left() - 12.0) - gain.size.x, 24.0 - 10.0 * minf(1.0, age / 30.0))      # left of the money, and of the keys where there are keys
 		gain.modulate.a = 1.0 - smoothstep(60.0, 90.0, age)
 
 ## Before a stand with something on it: a coin under the aim, bright when there is the money for it. What was refused shakes it.
@@ -303,7 +310,8 @@ func _say(l: Label, words: String) -> void:
 		l.text = words
 
 ## The arrow at the rim: where the wanted building is when it is not in sight.
-func point(view: Node3D, to: Variant) -> void:
+func point(view: Node3D, to: Variant, gold := false) -> void:
+	way.modulate = Color("ffd23f") if gold else Color.WHITE      # gold: to the gate the key in the pocket opens
 	if to == null:
 		way.visible = false
 		return

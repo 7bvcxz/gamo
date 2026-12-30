@@ -4,6 +4,7 @@ extends Control
 
 const Words := preload("res://src/words.gd")
 const ICONS := {"harvest": "quick", "price": "coin", "walk": "feet"}
+const EACH := 134.0                        # the room of one sum in the row of what is given for good
 const UNDER := 54.0                        # the room under the count that the field's own bonus takes: the bags of a thumb's glass begin below it
 const RISES := 26                          # ticks until the badge stands
 const LEAVES := 130                        # until it leaves for the top
@@ -17,6 +18,8 @@ var _font: Font = ThemeDB.fallback_font
 var _beside := Vector2.ZERO                # where the field's own bonus begins: after the count, or under it
 var _high := 38.0                          # where the row of what is given for good is: under the count and the bags on an upright glass
 var _small := false                        # an upright glass: the words a size smaller, so that they end before the pause button
+var room_right := INF                      # the row of what is given for good ends before this: the keys beside the money begin there (hud.gd)
+var row_box := Rect2()                     # where that row was laid last, for a test: empty when nothing is given yet
 var here_box := Rect2()                    # where what this field gives was drawn last, for a test: empty when there is none
 var _shown := ""                           # what was drawn last: nothing is drawn again that is the same
 
@@ -30,10 +33,14 @@ func build() -> void:
 static func percent(bp: int) -> String:
 	return "+%d.%s%%" % [bp / 100, ("%02d" % (bp % 100)).trim_suffix("0") if bp % 100 != 0 else "0"]
 
+## The height of the row of what is given for good, as it will be laid in this tick.
+func row(fingers := false) -> float:
+	return (112.0 if fingers else 38.0) if size.x > size.y else 282.0      # a thumb's glass has the pause button at the top in the middle
+
 func show_tick(rules: RefCounted, count: Control, paused: bool, fingers := false) -> void:
 	_rules = rules
 	visible = not paused
-	_high = (112.0 if fingers else 38.0) if size.x > size.y else 282.0      # a thumb's glass has the pause button at the top in the middle
+	_high = row(fingers)
 	_small = size.x < size.y
 	_beside = count.position + Vector2(0.0, count.size.y + 27.0)      # under the count, on every glass (#249): beside it there is the pause button on a narrow one
 	here_box = Rect2()                             # worked out here and not while drawing: without a screen nothing is drawn
@@ -41,11 +48,17 @@ func show_tick(rules: RefCounted, count: Control, paused: bool, fingers := false
 		var b: Dictionary = rules.buff(rules.zone)
 		var words := "%s %s" % [Words.say(b["stat"]), percent(int(b["bp"]))]
 		here_box = Rect2(_beside.x, _beside.y - 21.0, 60.0 + _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 20 if _small else 24).x + (40.0 if rules.cleared(rules.zone) else 0.0), 42.0)
+	var given: int = ICONS.keys().filter(func(s: String) -> bool: return int(rules.lasting.get(s, 0)) > 0).size()
+	row_box = Rect2(_middle(given) - given * EACH * 0.5, _high - 21.0, given * EACH, 42.0) if given > 0 else Rect2()
 	var moves: bool = rules.tick - rules.zone_since <= 16 or not _feasts().is_empty()
-	var now := "%d %s %s %s %s %s" % [rules.zone, rules.lasting, _beside, size, rules.zone >= 0 and rules.cleared(rules.zone), Words.lang]
+	var now := "%d %s %s %s %s %s %s" % [rules.zone, rules.lasting, _beside, size, rules.zone >= 0 and rules.cleared(rules.zone), Words.lang, row_box]
 	if moves or now != _shown:
 		_shown = now if not moves else ""
 		queue_redraw()
+
+## The middle of the row of what is given for good: the middle of the glass, or as far to the left of it as the keys beside the money ask.
+func _middle(given: int) -> float:
+	return minf(size.x * 0.5, room_right - 8.0 - given * EACH * 0.5)
 
 ## The fields whose feast is on: [place in field.clusters, its age], the oldest first.
 func _feasts() -> Array:
@@ -97,10 +110,9 @@ func _draw() -> void:
 		else:
 			landed[b["stat"]] = int(f[1]) - LANDS
 	var all: Array = ICONS.keys().filter(func(s: String) -> bool: return int(_rules.lasting.get(s, 0)) > 0)
-	var each := 134.0
 	var at: Dictionary = {}
 	for i in all.size():
-		at[all[i]] = Vector2(size.x * 0.5 + (i - (all.size() - 1) * 0.5) * each, _high)
+		at[all[i]] = Vector2(_middle(all.size()) + (i - (all.size() - 1) * 0.5) * EACH, _high)
 		var sum: int = int(_rules.lasting[all[i]]) - int(on_the_way.get(all[i], 0))
 		if sum > 0:
 			var up: float = 1.0 + 0.4 * sin(PI * clampf(int(landed.get(all[i], 1000)) / 24.0, 0.0, 1.0))

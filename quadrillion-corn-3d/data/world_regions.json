@@ -21,6 +21,13 @@
     { "id": "g2", "from": "hills", "to": "ridge", "along": "x", "at": -80, "first": -76, "after": -70 },
     { "id": "g3", "from": "ridge", "to": "coast", "along": "z", "at": -60, "first": -94, "after": -88 }
   ],
+  "keys": {
+    "note": "Step 25 (#258), a DRAFT. A field that is wholly cut is a point, whatever its size; the first field of a hundred too. `need` is the points for one more key, gate by gate: the first key after two fields, the second after three more, the third after three more. A field named in `none` gives no point; one in `points` gives that many.",
+    "need": [2, 3, 3],
+    "each": 1,
+    "points": {},
+    "none": []
+  },
   "clusters": [
     { "id": "f01", "region": "homestead", "size": 3000, "site": [0, -46] },
     { "id": "f02", "region": "homestead", "size": 5000, "site": [88, -24] },
