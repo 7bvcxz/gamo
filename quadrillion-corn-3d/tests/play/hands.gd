@@ -112,14 +112,25 @@ func buy(id: String) -> bool:
 			break
 		await ticks(1)
 	var had: int = rules().level(id)
-	await click(main.tree._nodes[id].get_global_rect().get_center())
+	await choose(id)
+	if not main.tree.card.button.is_visible_in_tree():
+		return false
+	await click(main.tree.card.button.get_global_rect().get_center())
 	await ticks(2)
 	return rules().level(id) == had + 1
 
-func close_page() -> void:
-	key(KEY_ESCAPE, true)
-	key(KEY_ESCAPE, false)
+## A click on a node: its card comes, and nothing is bought.
+func choose(id: String) -> void:
+	await click(main.tree._nodes[id].get_global_rect().get_center())
 	await ticks(3)
+
+## Escape leads out of a chosen node first, and then out of the page (#267).
+func close_page() -> void:
+	for i in 2:
+		if main.page != "":
+			key(KEY_ESCAPE, true)
+			key(KEY_ESCAPE, false)
+			await ticks(3)
 
 func let_go() -> void:
 	for c in _down.keys():

@@ -479,7 +479,8 @@ func go_back() -> void:
 		elif not title.step_back():
 			get_tree().quit()              # nothing to save: no save is being played
 	elif page != "" and not paused:
-		_go_on()
+		if page != "upgrades" or not tree.step_back():
+			_go_on()
 	elif not paused:
 		set_paused(true)
 	else:
@@ -531,10 +532,10 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("jump"):
 		_jumps = page == ""
 	elif event.is_action_pressed("pause"):
-		if page != "":
-			_go_on()
-		else:
+		if page == "":
 			set_paused(not paused)
+		elif page != "upgrades" or not tree.step_back():      # out of a chosen node first, then out of the page
+			_go_on()
 	elif event.is_action_pressed("upgrade") and not paused:
 		_press("upgrades")
 	elif event.is_action_pressed("map") and not paused:

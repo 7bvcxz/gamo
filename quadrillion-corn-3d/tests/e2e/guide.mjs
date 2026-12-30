@@ -1,6 +1,7 @@
 // Step 18: the first run by two thumbs on a phone-shaped page (emulated: a desktop browser with touch, not a phone), from a new game with nothing to
 // the bought hand: every step is done by touches through the browser's own touch input, and where the thumbs walk is read from the game's save.
 //   tests/web.sh guide            tests/web.sh guide upright
+import { page } from './page.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { open, flush, judge, num, fingers, glassOf } from './lib.mjs';
@@ -47,7 +48,8 @@ await g.page.waitForTimeout(1500); await g.page.screenshot({ path: `${out}/05_up
 const tap = async (x, y) => { const f = id++; await put(f, x, y); await g.page.waitForTimeout(70); await lift(f); };
 await tap(W - 14 - 46, 72 + 46); await g.page.waitForTimeout(900); s = await flush(g.page);
 ok(s.guide === 5, 'the upgrade page is open: that alone is not the sixth');
-await tap(W / 2, 106 + (H - 122) / 2 + 130 * Math.min(1.25, (H - 122) / 480)); await g.page.waitForTimeout(1200); s = await flush(g.page);      // the hand, under the bag (upgrades.gd _fit)
+{ const p = page(data, W, H), two = ['hand', 'bag']; await tap(...p.node('hand', two)); await g.page.waitForTimeout(700); await g.page.screenshot({ path: `${out}/06_the_hand_is_chosen.png` }); await tap(...p.button('hand', two)); }
+await g.page.waitForTimeout(1200); s = await flush(g.page);      // chosen by one touch, bought by another
 note('hand bought'); ok(s.owned.hand === 1 && num(s.cents) === 500 && s.guide === 6, `a thumb buys the hand for $5: all six (${JSON.stringify(s.owned)}, step ${s.guide})`);
 await g.page.screenshot({ path: `${out}/06_all_six.png` });
 await tap(W - 58, 58); await g.page.waitForTimeout(2500); await g.page.screenshot({ path: `${out}/07_gone.png` });

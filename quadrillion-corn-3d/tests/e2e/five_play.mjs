@@ -10,6 +10,7 @@
 //    and walk out over the fence when it is down. In a build under test '?pen=open' leaves it out (a fixture), and then this is left out too.
 // 3. The house: a tool is taken for nothing at the price that is written on it (the demo's rule).
 // 4. A large harvest with it, the machine, the stall; again until the five minutes are over.
+import { page } from './page.mjs';
 import zlib from 'node:zlib';
 import { num } from './lib.mjs';
 
@@ -99,11 +100,11 @@ export async function five(io, { seconds = 300, tool = 'rocket', until = '' } = 
   { const off = await to_stall(); ok(off < 1.6, `and round to the stall (${off.toFixed(1)} m off)`); }
   await tick(); note('sale'); ok(num(s.cents) === 1000 && s.guide === 5 && s.sold === 1, `one popcorn sold for exactly $10 (${num(s.cents) / 100})`);
   await wait(1200); await tap(W - 14 - 46, 72 + 46); await wait(900);
-  // the page has two nodes, the bag above the hand: where they are is upgrades.gd _fit. The bag first: with the hand the page grows, and the nodes move
-  { const big = Math.min(1.25, (H - 122) / (304 + 176)), y = 106 + (H - 122) / 2 + 130 * big; await shot('five_02a_two_to_buy');
-    await tap(W / 2, y - 304 * big); await wait(700); await tick(); ok(s.owned.bag === 1 && num(s.cents) === 500 && holds() === 25, `the bag for $5: it holds ${holds()} (${JSON.stringify(s.owned)})`);
-    await tap(W / 2, y); await wait(1200); await tick(); }
-  note('hand'); ok(s.owned.hand === 1 && num(s.cents) === 0 && s.guide === 6, `the hand is bought with the other $5: all six of the first run are done (${JSON.stringify(s.owned)})`);
+  // two nodes, the bag above the hand. A touch chooses, another one on the card's button buys (#267). The bag first: with the hand the page grows, and the nodes move
+  { const p = page(data, W, H), two = ['hand', 'bag']; await tap(...p.node('bag', two)); await wait(600); await tick(); ok(!s.owned.bag && num(s.cents) === 1000, 'a touch on the bag buys nothing'); await shot('five_02a_the_bag_is_chosen');
+    await tap(...p.button('bag', two)); await wait(700); await tick(); ok(s.owned.bag === 1 && num(s.cents) === 500 && holds() === 25, `its button buys it for $5: it holds ${holds()} (${JSON.stringify(s.owned)})`);
+    await tap(...p.node('hand', two)); await wait(600); await tap(...p.button('hand', two)); await wait(1200); await tick(); }
+  note('hand'); ok(s.owned.hand === 1 && num(s.cents) === 0 && s.guide === (s.pen_at === -1 ? 6 : 8), `the hand is bought with the other $5: all six of the first run are done (${JSON.stringify(s.owned)})`);
   await shot('five_02_hand_bought'); await tap(W - 58, 58); await wait(700);
 
   // ---- 2b. the enclosure (Step 32) -------------------------------------------------------------------------------------------------------------

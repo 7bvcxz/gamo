@@ -120,7 +120,7 @@
   {
    "id": "REQ-BUY",
    "risk": "high",
-   "text": "An upgrade costs exactly its price, once for a press; what is not shown, not affordable or bought out is not sold",
+   "text": "A node of the tree never spends money: a pointer over it, a click, a tap, an arrow key or Enter only shows and chooses it (#267). The button on its card buys, exactly at its price and once for a press; what is not shown, not affordable or bought out is not sold",
    "source": "#238; tests/test_upgrades.gd money_rules, page"
   },
   {

@@ -2987,6 +2987,51 @@
       "note": "jumps"
     },
     {
+      "where": "src/view/upgrade_card.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/upgrade_card.gd:press",
+      "class": "presentation",
+      "note": "Exactly one purchase for one press, and none that cannot be paid"
+    },
+    {
+      "where": "src/view/upgrade_card.gd:show_for",
+      "class": "presentation",
+      "note": "show for"
+    },
+    {
+      "where": "src/view/upgrade_card.gd:leave",
+      "class": "presentation",
+      "note": "leave"
+    },
+    {
+      "where": "src/view/upgrade_card.gd:beside",
+      "class": "presentation",
+      "note": "Where it goes"
+    },
+    {
+      "where": "src/view/upgrade_card.gd:_draw",
+      "class": "presentation",
+      "note": "draw"
+    },
+    {
+      "where": "src/view/upgrade_card.gd:_draw_button",
+      "class": "presentation",
+      "note": "The button"
+    },
+    {
+      "where": "src/view/upgrade_card.gd:_wide",
+      "class": "presentation",
+      "note": "wide"
+    },
+    {
+      "where": "src/view/upgrade_card.gd:_write",
+      "class": "presentation",
+      "note": "write"
+    },
+    {
       "where": "src/view/upgrades.gd:build",
       "class": "presentation",
       "note": "build"
@@ -3000,6 +3045,41 @@
       "where": "src/view/upgrades.gd:open",
       "class": "presentation",
       "note": "Open, with the keys on something that can be bought"
+    },
+    {
+      "where": "src/view/upgrades.gd:choose",
+      "class": "presentation",
+      "note": "This one"
+    },
+    {
+      "where": "src/view/upgrades.gd:_looked_at",
+      "class": "presentation",
+      "note": "The node under the mouse, or the one the keys have come to; \"\" under a finger, which does not hover"
+    },
+    {
+      "where": "src/view/upgrades.gd:let_go",
+      "class": "presentation",
+      "note": "No card"
+    },
+    {
+      "where": "src/view/upgrades.gd:step_back",
+      "class": "presentation",
+      "note": "Back, once"
+    },
+    {
+      "where": "src/view/upgrades.gd:_gui_input",
+      "class": "presentation",
+      "note": "A press beside everything"
+    },
+    {
+      "where": "src/view/upgrades.gd:_room",
+      "class": "presentation",
+      "note": "room"
+    },
+    {
+      "where": "src/view/upgrades.gd:_show_card",
+      "class": "presentation",
+      "note": "show card"
     },
     {
       "where": "src/view/upgrades.gd:_at",
@@ -3680,6 +3760,14 @@
       {
         "kind": "gate",
         "id_pattern": "^gate:enclosure$"
+      },
+      {
+        "kind": "upgrade",
+        "id_pattern": "^upgrade:[a-z][a-z0-9_]*$"
+      },
+      {
+        "kind": "buy",
+        "id_pattern": "^buy:[a-z][a-z0-9_]*$"
       }
     ],
     "events": {

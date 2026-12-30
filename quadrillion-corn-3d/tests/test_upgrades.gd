@@ -208,27 +208,29 @@ func page() -> void:
 	r.cents = costs[0] + costs[1] + costs[2] + 300
 	main.show_now()
 	await ticks(2)
-	await click(node_at("hand"))
+	await looking(r)
+	await click(card().button.get_global_rect().get_center())
 	await ticks(2)
-	ok(r.level("hand") == 1 and r.cents == costs[1] + costs[2] + 300, "one click buys once: %s are left" % main.hud.money(r.cents))
+	ok(r.level("hand") == 1 and r.cents == costs[1] + costs[2] + 300, "one click on its button buys once: %s are left" % main.hud.money(r.cents))
 	await ticks(50)
 	ok(on_page() == ["hand", "bag", "quick", "wide", "kettle", "purse"], "four branches have grown: %s" % [on_page()])
-	finger(0, node_at("kettle"), true)
+	ok(card().chosen and card().id == "hand" and not card().button.visible, "the hand is still chosen, all of it is bought, and there is nothing more to press")
+	await tap("kettle")
+	ok(r.level("kettle") == 0 and card().id == "kettle" and card().chosen and card().button.visible, "a finger on another node chooses that one, and buys nothing")
+	var spot: Vector2 = card().button.get_global_rect().get_center()
+	finger(0, spot, true)
 	await ticks(2)
-	finger(0, node_at("kettle"), false)
+	finger(0, spot, false)
 	await ticks(3)
-	ok(r.level("kettle") == 1 and r.cents == costs[2] + 300, "a finger buys once as well: %s" % main.hud.money(r.cents))
+	ok(r.level("kettle") == 1 and r.cents == costs[2] + 300, "a finger on the button buys once as well: %s" % main.hud.money(r.cents))
 	await click(node_at("purse"))
 	await ticks(2)
-	ok(r.level("purse") == 0 and r.cents == costs[2] + 300 and r.price("purse") > r.cents, "what costs more than there is stays")
-	(main.tree._nodes["hand"] as Button).grab_focus()
-	key(KEY_LEFT, true)
-	key(KEY_LEFT, false)
-	await ticks(1)
-	key(KEY_ENTER, true)
-	key(KEY_ENTER, false)
-	await ticks(3)
-	ok(r.level("quick") == 1 and r.cents == 300, "the arrow keys and Enter buy too")
+	ok(card().id == "purse" and card().button.visible and card().button.disabled, "what costs more than there is can be looked at, and its button is dull")
+	await click(card().button.get_global_rect().get_center())
+	await ticks(2)
+	ok(r.level("purse") == 0 and r.cents == costs[2] + 300 and r.price("purse") > r.cents, "and does nothing")
+	await fast(r)
+	await keys(r)
 	await ticks(50)
 	var there := on_page()
 	key(KEY_ESCAPE, true)
@@ -239,8 +241,125 @@ func page() -> void:
 	ok(r.pos.distance_to(place) < 0.01 and blows() == before, "and nothing that was pressed on the page happens there")
 	main._press("upgrades")
 	await ticks(1)
-	ok(on_page() == there and there.size() == 9 and there.all(func(id: String) -> bool: return main.tree._out(id) == 1.0), "opened again it is as it was, grown: %d" % there.size())
+	ok(on_page() == there and there.size() == 10 and there.all(func(id: String) -> bool: return main.tree._out(id) == 1.0), "opened again it is as it was, grown: %d" % there.size())
 	main._go_on()
+
+func card() -> Control:
+	return main.tree.card
+
+func tap(id: String) -> void:
+	finger(0, node_at(id), true)
+	await ticks(2)
+	finger(0, node_at(id), false)
+	await ticks(3)
+
+func move(at: Vector2, held := 0) -> void:
+	var e := InputEventMouseMotion.new()
+	e.position = root.get_final_transform() * at
+	e.global_position = e.position
+	e.relative = Vector2(3, 1)
+	e.button_mask = held
+	Input.parse_input_event(e)
+	Input.flush_buffered_events()                            # now: a movement waits for the next drawn frame, and several ticks may pass before that
+	await ticks(3)
+
+## Looking at a node, choosing it, choosing it again and leaving it: none of it costs anything (#267: until 0.1.11 the first click bought).
+func looking(r: RefCounted) -> void:
+	var had: int = r.cents
+	ok(not card().visible, "a page that was opened has nothing chosen")
+	await move(node_at("hand"))
+	ok(card().visible and card().id == "hand" and not card().chosen and not card().button.visible, "the mouse over a node shows its card, without a button")
+	await move(node_at("bag"))
+	ok(card().id == "bag", "over another, the other's")
+	await move(Vector2(200, 600))
+	ok(not card().visible, "and beside them none")
+	for i in 6:
+		await click(node_at("bag"))
+	ok(r.cents == had and r.owned.values().all(func(n: int) -> bool: return n == 0), "six clicks on a node buy nothing")
+	ok(card().chosen and card().id == "bag" and card().button.is_visible_in_tree() and not card().button.disabled, "it is chosen, and its card has a button")
+	await move(Vector2(200, 600))
+	ok(card().visible and card().id == "bag", "which stays when the mouse goes")
+	await move(node_at("hand"))
+	ok(card().id == "hand" and not card().chosen, "over another node that one is looked at")
+	await move(Vector2(200, 600))
+	ok(card().id == "bag" and card().chosen, "and then it is the chosen one again")
+	await click(Vector2(200, 600))
+	await ticks(2)
+	ok(not card().visible and main.page == "upgrades", "a click beside everything: none is chosen, and the page stays")
+	await click(node_at("hand"))
+	await move(Vector2(200, 600))
+	key(KEY_ESCAPE, true)
+	key(KEY_ESCAPE, false)
+	await ticks(2)
+	ok(not card().visible and main.page == "upgrades", "Escape from a chosen node leads back to the tree")
+	await click(node_at("hand"))
+	await ticks(2)
+	mouse(true, root.get_final_transform() * card().button.get_global_rect().get_center())
+	await ticks(2)
+	await move(Vector2(200, 600), MOUSE_BUTTON_MASK_LEFT)
+	mouse(false, root.get_final_transform() * Vector2(200, 600))
+	await ticks(3)
+	ok(r.cents == had and r.level("hand") == 0, "a press that slides off the button has changed its mind")
+
+## A finger that bounces, and one more finger.
+func fast(r: RefCounted) -> void:
+	var had: int = r.cents
+	r.cents = 1000000
+	await click(node_at("bag"))
+	await ticks(20)
+	var at: Vector2 = card().button.get_global_rect().get_center()
+	var was: int = r.level("bag")
+	for i in 3:
+		await click(at)
+	ok(r.level("bag") == was + 1, "three clicks within a quarter of a second buy one step")
+	await ticks(20)
+	await click(card().button.get_global_rect().get_center())
+	await ticks(2)
+	ok(r.level("bag") == was + 2, "the next one, when it is meant, the next")
+	await ticks(20)
+	var spare: int = r.cents
+	finger(0, node_at("quick"), true)                       # one finger rests on a node, a second one comes down on its button (the engine lets it press)
+	await ticks(3)
+	ok(card().id == "quick" and r.cents == spare, "the first finger chooses, and pays nothing")
+	var spot: Vector2 = card().button.get_global_rect().get_center()
+	finger(1, spot, true)
+	await ticks(2)
+	finger(1, spot, false)
+	await ticks(2)
+	finger(0, node_at("quick"), false)
+	await ticks(3)
+	ok(r.level("quick") == 1 and r.cents == spare - 500, "the second one buys, once")
+	await ticks(40)
+	spot = card().button.get_global_rect().get_center()
+	finger(0, spot, true)
+	finger(1, spot + Vector2(30, 0), true)
+	await ticks(2)
+	finger(0, spot, false)
+	finger(1, spot + Vector2(30, 0), false)
+	await ticks(4)
+	ok(r.level("quick") == 2, "two fingers on the button together buy one: %d" % r.level("quick"))
+	r.owned.erase("quick")
+	r.owned.erase("bag")
+	r._add_up()
+	r.cents = had
+	await ticks(2)
+
+func strike(code: Key) -> void:
+	key(code, true)
+	key(code, false)
+	await ticks(3)
+
+func keys(r: RefCounted) -> void:
+	main.tree.let_go()
+	(main.tree._nodes["hand"] as Button).grab_focus()
+	await strike(KEY_LEFT)
+	ok(card().id == "quick" and not card().chosen, "the arrow keys look at one after another: %s" % card().id)
+	await strike(KEY_ENTER)
+	ok(card().chosen and r.level("quick") == 0 and card().button.has_focus(), "Enter chooses it, and the keys are on its button")
+	await strike(KEY_ENTER)
+	ok(r.level("quick") == 1 and r.cents == 300, "Enter again buys it")
+	await strike(KEY_ESCAPE)
+	ok(main.page == "upgrades" and not card().chosen and main.tree._nodes["quick"].has_focus(), "Escape leads back to its node")
 
 ## Everything on the screen at once, on every kind of screen, large enough for a thumb, no node on another's words.
 func fits() -> void:
@@ -269,5 +388,23 @@ func fits() -> void:
 		var pixels: float = main.tree.NODE * main.tree._big * s.y / glass.size.y
 		ok(boxes.all(func(b: Rect2) -> bool: return glass.encloses(b) and not b.intersects(close)) and apart, "%s: all %d are on the glass, apart from each other and from the way out" % [s, boxes.size()])
 		ok(pixels >= 40.0, "%s: each is %.0f pixels wide" % [s, pixels])
+		var bad: Array = []
+		var least := INF
+		for u: Dictionary in r.data["upgrades"]:
+			var full: int = r.level(u["id"])
+			for n in ([full] if u["cents"].size() == 1 else [full, full + 1]):      # with its button, and with all of it bought
+				r.owned[u["id"]] = n
+				main.tree.choose(u["id"])
+				await ticks(1)
+				var c := Rect2(card().position, card().size)
+				var node: Vector2 = main.tree._place(u)
+				var ring: float = main.tree.NODE * main.tree._big * 0.5
+				if not glass.grow(-8.0).encloses(c) or c.grow(ring - 1.0).has_point(node) or c.intersects(close) or c.intersects(main.tree._money.get_global_rect()) or card()._wide(preload("res://src/words.gd").say("up_" + u["id"]), 30) > 210.0:
+					bad.append([u["id"], n, c, node])
+				if card().button.visible:
+					least = minf(least, card().button.size.y * s.y / glass.size.y)
+			r.owned[u["id"]] = full
+		main.tree.let_go()
+		ok(bad.is_empty() and least >= 40.0, "%s: every card is whole on the glass, off its own node, the money and the way out; its button is %.0f pixels high %s" % [s, least, bad.slice(0, 3)])
 		main._go_on()
 	root.size = Vector2i(1280, 720)

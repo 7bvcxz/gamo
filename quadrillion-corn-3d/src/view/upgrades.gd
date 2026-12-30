@@ -1,9 +1,12 @@
 extends Control
 ## What money makes better: a tree that grows out of the hand. A node is a picture, what it does now and would do next, and its price. What is not
-## reached yet is not there at all. One press buys. The world goes on behind it and the machine works; only the player's hands rest.
+## reached yet is not there at all. The world goes on behind it and the machine works; only the player's hands rest.
+## A node never spends money (#267). A pointer over it shows its card; a click, a tap or Enter chooses it, and then the card has a button: that buys.
 
 signal closed
 signal wanted(id: String)
+
+const Card := preload("res://src/view/upgrade_card.gd")
 
 const NODE := 104.0                        # a node's circle at full size
 const UNIT := Vector2(172, 190)            # between two places of the data's `at`
@@ -16,6 +19,10 @@ var _rules: RefCounted = null
 var _nodes: Dictionary = {}                # id -> Button
 var _born: Dictionary = {}                 # id -> the tick at which it was first seen here
 var _money: Label = null
+var card: Control = null                   # upgrade_card.gd: of the node that is chosen, or of the one that is looked at
+var _chosen := ""                          # the node whose card stays
+var _finger := false                       # what moved last was a finger: a finger does not hover
+var _slide := Vector2.INF                  # where the card is on its way to its place: the tree moves while it grows
 var _big := 1.0                            # the scale at which all that is shown fits
 var _mid := Vector2.ZERO
 var _upright := false
@@ -42,6 +49,10 @@ func build() -> void:
 	back.position += Vector2(-102, 14)
 	back.pressed.connect(func() -> void: closed.emit())
 	add_child(back)
+	card = Card.new()
+	card.build()
+	card.buys.connect(func(id: String) -> void: wanted.emit(id))
+	add_child(card)
 	visible = false
 
 ## Another game, or a save that was read: what is there now was there before.
@@ -51,6 +62,7 @@ func begin(rules: RefCounted) -> void:
 		n.queue_free()
 	_nodes = {}
 	_born = {}
+	let_go()
 	_mid = Vector2.ZERO
 	for u: Dictionary in rules.data["upgrades"]:
 		var b := Button.new()
@@ -61,23 +73,82 @@ func begin(rules: RefCounted) -> void:
 		b.add_theme_stylebox_override("focus", StyleBoxEmpty.new())      # the ring is drawn round the circle (_draw_node)
 		b.add_theme_color_override("icon_disabled_color", Color.WHITE)    # bought out is finished, not switched off
 		b.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS      # the tree moves while it grows: what is under the finger when it lands is meant
-		b.pressed.connect(func() -> void: wanted.emit(String(u["id"])))
+		b.pressed.connect(choose.bind(String(u["id"])))
+		b.set_meta("id", String(u["id"]))
 		add_child(b)
 		_nodes[u["id"]] = b
 		if rules.shown(u["id"]):
 			_born[u["id"]] = -1000
 		b.visible = false
+	move_child(card, -1)                       # over the nodes
 
 ## Open, with the keys on something that can be bought.
 func open() -> void:
 	visible = true
 	_mid = Vector2.ZERO
+	let_go()
 	show_tick()
 	for u: Dictionary in _rules.data["upgrades"]:
 		if _rules.can_buy(u["id"]):
 			_nodes[u["id"]].grab_focus()
 			return
 	(_nodes[_rules.data["upgrades"][0]["id"]] as Button).grab_focus()
+
+## This one: its card stays, with the button. Nothing is spent.
+func choose(id: String) -> void:
+	_chosen = id
+	_slide = Vector2.INF
+	show_tick()
+	if _keys() and card.button.visible:
+		card.button.grab_focus()
+
+## The node under the mouse, or the one the keys have come to; "" under a finger, which does not hover.
+func _looked_at() -> String:
+	var on: Control = get_viewport().gui_get_focus_owner() if _keys() else (null if _finger else get_viewport().gui_get_hovered_control())
+	return String(on.get_meta("id")) if on != null and on.has_meta("id") else ""
+
+## No card.
+func let_go() -> void:
+	_chosen = ""
+	_slide = Vector2.INF
+	card.leave()
+
+## Back, once: from a chosen node to the tree. False when nothing is chosen: then it is the page that is left.
+func step_back() -> bool:
+	if _chosen == "":
+		return false
+	var was := _chosen
+	let_go()
+	if _keys():
+		(_nodes[was] as Button).grab_focus()
+	return true
+
+## A press beside everything: nothing is chosen any more.
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		let_go()
+
+func _room() -> Rect2:
+	return Rect2(Vector2(16, 106), size - Vector2(32, 122))      # under the money and the way out
+
+func _show_card() -> void:
+	var id := _looked_at()
+	if id != "" and _keys():
+		_chosen = _chosen if _chosen == id else ""      # the keys went on to another one
+	id = _chosen if id == "" else id
+	if id == "" or not _born.has(id) or _out(id) < 1.0:
+		card.leave()
+		_slide = Vector2.INF
+		return
+	var u: Dictionary = _rules.upgrade(id)
+	if card.id != id:
+		_slide = Vector2.INF
+	card.show_for(_rules, u, id == _chosen, _what(u, _rules.level(id), _rules.price(id) < 0))
+	var to: Vector2 = Card.beside(_place(u), Vector2(maxf(NODE * 0.5 * _big + 16.0, 92.0 * _big), NODE * 0.3 * _big), card.size, _room())
+	if card.button.is_pressed() and _slide != Vector2.INF:
+		to = _slide                              # it does not slip away from under a finger
+	_slide = to if _slide == Vector2.INF else _slide.lerp(to, 0.2)
+	card.position = _slide
 
 func _at(u: Dictionary) -> Vector2:
 	var p := Vector2(float(u["at"][0]), float(u["at"][1]))
@@ -93,7 +164,7 @@ func _fit() -> void:
 			var r := Rect2(_at(u) - Vector2(80, 66), Vector2(160, 176))
 			box = r if first else box.merge(r)
 			first = false
-	var room := Rect2(Vector2(16, 106), size - Vector2(32, 122))      # under the money and the way out
+	var room := _room()
 	var big := minf(1.25, minf(room.size.x / box.size.x, room.size.y / box.size.y))
 	var mid := room.get_center() - box.get_center() * big
 	var soft := 1.0 if _mid == Vector2.ZERO else 0.14            # the tree draws back a little as it grows
@@ -117,8 +188,9 @@ func show_tick() -> void:
 		var side := NODE * _big * (out if out < 1.0 else 1.0 + 0.16 * _struck(u["id"]))
 		b.size = Vector2(side, side) * 0.74
 		b.position = _place(u) - b.size * 0.5
-		b.disabled = _rules.price(u["id"]) < 0 or out < 1.0       # and a branch that is still growing is under no finger on purpose
+		b.disabled = out < 1.0                                    # a branch that is still growing is under no finger on purpose
 		b.modulate = Color.WHITE if _rules.can_buy(u["id"]) or _rules.level(u["id"]) > 0 else Color(0.72, 0.74, 0.72)
+	_show_card()
 	queue_redraw()
 
 func _place(u: Dictionary) -> Vector2:
@@ -168,7 +240,7 @@ func _draw_node(u: Dictionary) -> void:
 		draw_arc(at, r + 70.0 * _big * (1.0 - _struck(id)), 0.0, TAU, 40, Color(WARM, _struck(id)), 6.0 * _big, true)
 	draw_circle(at, r, Color("24483a") if can or has > 0 else Color("22302a"))
 	draw_arc(at, r, 0.0, TAU, 48, rim, 5.0 * _big, true)
-	if (_nodes[id] as Button).has_focus() and _keys():
+	if id == _chosen or ((_nodes[id] as Button).has_focus() and _keys()):
 		draw_arc(at, r + 9.0 * _big, 0.0, TAU, 48, Color.WHITE, 3.0 * _big, true)
 	if _out(id) < 1.0:
 		return
@@ -240,6 +312,12 @@ func _say(key: String, n: int) -> String:
 func _input(event: InputEvent) -> void:
 	if visible:
 		if event is InputEventKey:
-			set_meta("keys", true)
+			set_meta("keys", get_meta("keys", false) or not event.is_action("pause"))      # Escape alone does not take the lead from the mouse
 		elif event is InputEventMouseButton or event is InputEventScreenTouch:
 			set_meta("keys", false)
+		if event is InputEventScreenTouch or event is InputEventScreenDrag:
+			_finger = true
+		elif event is InputEventMouseMotion and event.device != InputEvent.DEVICE_ID_EMULATION:
+			_finger = false
+			if event.relative != Vector2.ZERO:
+				set_meta("keys", false)            # the mouse again
