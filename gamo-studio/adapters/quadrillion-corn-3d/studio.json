@@ -575,6 +575,18 @@
     },
     {
       "file": "src/rules.gd",
+      "symbol": "mission",
+      "purpose": "the mission on the screen",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "stuck",
+      "purpose": "whether nothing has moved towards it for twenty seconds",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
       "symbol": "upgrade",
       "purpose": "one upgrade of the data",
       "query": true
@@ -1155,6 +1167,26 @@
       "where": "src/rules.gd:guide_now",
       "class": "rule",
       "note": "What the first run asks for now"
+    },
+    {
+      "where": "src/rules.gd:mission",
+      "class": "rule",
+      "note": "The mission on the screen"
+    },
+    {
+      "where": "src/rules.gd:_so_far",
+      "class": "rule",
+      "note": "What moves towards the mission of now, in numbers"
+    },
+    {
+      "where": "src/rules.gd:stuck",
+      "class": "rule",
+      "note": "stuck"
+    },
+    {
+      "where": "src/rules.gd:nearest_left",
+      "class": "rule",
+      "note": "The standing plant nearest to the player in the field a farm begins with, or -1"
     },
     {
       "where": "src/rules.gd:tool",
@@ -2199,7 +2231,12 @@
     {
       "where": "src/view/guide.gd:say",
       "class": "presentation",
-      "note": "What is asked for now, in words"
+      "note": "What is asked for now"
+    },
+    {
+      "where": "src/view/guide.gd:_help",
+      "class": "presentation",
+      "note": "The line for who is stuck"
     },
     {
       "where": "src/view/guide.gd:show_tick",
@@ -2207,14 +2244,34 @@
       "note": "`under`"
     },
     {
+      "where": "src/view/guide.gd:high",
+      "class": "presentation",
+      "note": "high"
+    },
+    {
+      "where": "src/view/guide.gd:_long",
+      "class": "presentation",
+      "note": "long"
+    },
+    {
       "where": "src/view/guide.gd:needs",
       "class": "presentation",
-      "note": "How wide the panel has to be for these words"
+      "note": "How wide the panel has to be for these lines"
     },
     {
       "where": "src/view/guide.gd:_draw",
       "class": "presentation",
       "note": "draw"
+    },
+    {
+      "where": "src/view/guide.gd:_draw_done",
+      "class": "presentation",
+      "note": "Done"
+    },
+    {
+      "where": "src/view/guide.gd:_plate",
+      "class": "presentation",
+      "note": "plate"
     },
     {
       "where": "src/view/hotbar.gd:build",
@@ -3352,6 +3409,11 @@
       "note": "house"
     },
     {
+      "where": "src/view/world_view.gd:_over",
+      "class": "presentation",
+      "note": "over"
+    },
+    {
       "where": "src/view/world_view.gd:_spot",
       "class": "presentation",
       "note": "spot"
@@ -3450,6 +3512,11 @@
       "where": "src/view/world_view.gd:wanted",
       "class": "presentation",
       "note": "Which building has something to do for the player now, or \"\""
+    },
+    {
+      "where": "src/view/world_view.gd:place_of",
+      "class": "presentation",
+      "note": "Where that is, at the height of the eye"
     },
     {
       "where": "src/view/world_view.gd:gate_spot",

@@ -148,3 +148,10 @@
 - 브라우저의 엄지: `page.mjs`의 `tab(id)`. 노드의 자리는 **그 장에 지금 보이는 것들**로 정해진다: `node('kettle', ['bag', 'quick', 'kettle', 'purse'])`.
 - 앉은 판(`session`)은 공통의 것과 지금 쓰는 도구의 것만 산다.
 - 고정 저장을 만들 때: 0.1.11과 그 전의 저장은 `econ`이 2다. 지금 규칙의 `to_save()`는 3을 쓰므로 옛 저장을 흉내 내려면 2로 바꿔 적는다. 안 그러면 옮기는 일이 일어나지 않은 채 통과한다.
+
+## 임무 (#269)
+
+- `tests/run.sh guide`(72가지): 규칙만으로 차례·거꾸로 한 순서·저장, 가방의 권함(40초, 돈이 없을 때, 밭을 먼저 끝냈을 때), 20초의 도움, 키로 처음부터 문까지, 흐려짐, 네 가지 화면에서 두 언어의 모든 임무가 다른 것 위에 놓이지 않음.
+- `SIZE=… HANDS=touch SPEAKS=en tests/play.sh mission_frames`: 모든 얼굴의 그림.
+- Studio: 관찰 `presentation`의 울타리 묶음에 `mission`과 `stuck`이 있다.
+- 화면의 단추가 숨 쉬는 동안(`scale`)에는 `get_rect()`가 함께 커진다. 자리를 견줄 때는 `position`과 `size`로 만든다.

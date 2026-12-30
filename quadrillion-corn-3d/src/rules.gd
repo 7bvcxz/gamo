@@ -55,6 +55,9 @@ var tools: Dictionary = {}           # tool -> true, for each that was paid. The
 var held := "hand"                   # the tool in the hand
 var guide := 0                       # how many of the first run's things are done (asks)
 var asks: Array[String] = []         # what the first run asks for, in this order: GUIDE, and where the farm begins in an enclosure GUIDE_PEN after it. Not saved: it follows from the plan
+var guide_last := ""                 # what was done last, for the screen; "" after a save was read. Not saved
+var moved_at := 0                    # the tick of the last move towards what is asked, and
+var _seen := 0                       # what it was known by. Not saved: who comes back has twenty seconds again
 var guide_at := -100000              # the tick at which the last of them was done: the screen says so for a moment
 var gifts: Dictionary = {}           # tool -> true: taken for nothing under the demo's rule. Saved; no rule reads it yet (RELEASE.md says what a paid game will do with it)
 var looked := 0                      # the dearest tool the player has stood before with the money for it, by its price
@@ -168,6 +171,9 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	luck.seed = luck_seed
 	guide = 0
 	guide_at = -100000
+	guide_last = ""
+	moved_at = 0
+	_seen = 0
 	_tell("begun", {})
 
 func _solid(box: Rect2, high: float) -> void:
@@ -346,10 +352,15 @@ func buy(id: String) -> bool:
 	if not can_buy(id):
 		return false
 	var paid := price(id)
+	var offered := id == "bag" and mission() == "bag"
 	cents -= paid
 	owned[id] = level(id) + 1
 	_add_up()
 	_tell("bought", {"id": id, "level": level(id), "cents": paid})
+	if offered:                                    # said as done, like a step; it is none
+		guide_last = "bag"
+		guide_at = tick
+		_tell("guided", {"done": "bag", "step": guide})
 	return true
 
 func _add_up() -> void:
@@ -412,11 +423,52 @@ func _guide() -> void:
 	while guide < asks.size() and guide_done(asks[guide]):
 		guide += 1
 		guide_at = tick
-		_tell("guided", {"done": asks[guide - 1], "step": guide})
+		guide_last = asks[guide - 1]
+		_tell("guided", {"done": guide_last, "step": guide})
+	if guide < asks.size():
+		var seen := hash(_so_far())
+		if seen != _seen:
+			_seen = seen
+			moved_at = tick
 
 ## What the first run asks for now: "" when all of them are done.
 func guide_now() -> String:
 	return asks[guide] if guide < asks.size() else ""
+
+const HELP_AFTER := 20 * TICKS_PER_SECOND                            # without a move towards what is asked: then there is more help (the repository's rule)
+const BAG_FOR := 40 * TICKS_PER_SECOND                               # so long is the first bag offered
+
+## The mission on the screen: the step — or the first bag (#269), for a while, once the hand is bought and the money for it is there. That one is an
+## offer and no step: the field goes on being counted under it, and it goes by itself when it is not taken.
+func mission() -> String:
+	var now := guide_now()
+	return "bag" if now == "field" and level("bag") == 0 and tick - guide_at < BAG_FOR and can_buy("bag") else now
+
+## What moves towards the mission of now, in numbers. When none of them has changed for twenty seconds the player is stuck.
+func _so_far() -> Array:
+	var now := mission()
+	match now:
+		"hit", "one", "ten", "field":
+			return [now, harvested, struck_at]
+		"pop":
+			return [now, corn / 10, hopper, tray, popping_until]
+	return [now]
+
+func stuck() -> bool:
+	return guide < asks.size() and tick - moved_at >= HELP_AFTER
+
+## The standing plant nearest to the player in the field a farm begins with, or -1: where a player who is stuck is led.
+func nearest_left() -> int:
+	var k := pen_field() if plan != null else field.starter()
+	var best := -1
+	var least := INF
+	for id: int in (field.cells_of(k) if k >= 0 else PackedInt32Array()):
+		if field.standing(id):
+			var far: float = place().distance_squared_to(field.centre(id))
+			if far < least:
+				least = far
+				best = id
+	return best
 
 # ---- tools: paid once in the house, for good -----------------------------------------------------------------------------------
 
@@ -1446,6 +1498,7 @@ func from_save(s: Dictionary) -> void:
 			guide += 1
 		guide_at = -100000
 	guide = clampi(guide, 0, asks.size())
+	moved_at = tick
 	came_from = clampi(econ, 1, ECON) if s.has("econ") else 1
 	if came_from < 2:                              # begun when a batch was ten popcorn, and one more for each "yield": what was already in the pot is
 		var out := popping * (10 + level("yield"))    # finished as it was promised. Corn that only waits is corn, and popcorn that is done stays done

@@ -258,7 +258,7 @@
   {
    "id": "REQ-GUIDE",
    "risk": "high",
-   "text": "The first run shows six things one at a time under the upgrade button (hit a plant, one corn, ten corn, make and take a popcorn, sell one, buy the $5 hand), each done only by what really happened, in any order of play, told once, kept by a save, gone when done",
+   "text": "The first run asks for one thing at a time under the upgrade button, with a title, one short line and how far it is: hit a plant, one corn, ten corn, make and take a popcorn, sell one, buy the $5 hand, and in a farm that begins in an enclosure the whole first field and its gate. Each is done only by what really happened, in any order of play, told once, kept by a save. The first bag is offered for a while and never stands in the way. Who does not get on for twenty seconds, and nobody earlier, gets one more line and an arrow. When the last is done all of it fades for good",
    "source": "#251; tests/test_guide.gd"
   },
   {

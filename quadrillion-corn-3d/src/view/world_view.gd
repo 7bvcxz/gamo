@@ -541,6 +541,10 @@ func _house(paint: Material) -> void:
 	stands.layers |= INDOORS
 	stands.position.z = back
 
+func _over(plant: int) -> Vector3:
+	var c: Vector2 = _rules.field.centre(plant)
+	return Vector3(c.x, _rules.field.base(plant), c.y)
+
 func _spot(id: String) -> Vector3:
 	return Vector3(_rules.data[id]["x"], 0.0, _rules.data[id]["z"])
 
@@ -860,7 +864,13 @@ func wanted() -> String:
 		return "stall"
 	if _rules.tray > 0 or _rules.corn >= _rules.value("machine.corn"):
 		return "machine"
+	if _rules.stuck() and _rules.mission() in ["hit", "one", "ten", "field"] and _rules.nearest_left() >= 0:
+		return "plant"                             # twenty seconds without one: the nearest that is left (#269)
 	return "house" if _rules.tempts() else ""
+
+## Where that is, at the height of the eye.
+func place_of(what: String) -> Vector3:
+	return (_over(_rules.nearest_left()) if what == "plant" else _spot(what)) + Vector3(0, 1.6, 0)
 
 ## Where the gate is that the key in the pocket opens, at the height of the eye; nothing without a key, or with no gate left. While the farm's first
 ## enclosure stands it is that one's gate and no other.
@@ -1185,7 +1195,8 @@ func _show_hub() -> void:
 	var to := wanted()
 	_arrow.visible = to != ""
 	if to != "":
-		_arrow.position = _spot(to) + Vector3(0, {"house": 4.1, "stall": 5.1}.get(to, 4.2) + 0.18 * sin(_rules.tick / 60.0 * 5.0), 0)
+		var at := _spot(to) if to != "plant" else _over(_rules.nearest_left())
+		_arrow.position = at + Vector3(0, {"house": 4.1, "stall": 5.1, "plant": 3.2}.get(to, 4.2) + 0.18 * sin(_rules.tick / 60.0 * 5.0), 0)
 		_arrow.rotation.y = _rules.tick / 60.0 * 1.5
 	for id in _rings:
 		_rings[id].visible = id == to

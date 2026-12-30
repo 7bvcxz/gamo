@@ -163,7 +163,7 @@ func project(select: String) -> Dictionary:
 ## The enclosure a new farm begins in (#265): whether it stands, whether its key is in the pocket, whether its gate is faced, and what still stops a body.
 func _enclosure() -> Dictionary:
 	var r: Object = game.rules
-	return {"stands": r.penned(), "falls": r.shut_in() and not r.penned(), "key": r.pen_key(), "faced": r.pen_faced(), "asks": r.guide_now(),
+	return {"stands": r.penned(), "falls": r.shut_in() and not r.penned(), "key": r.pen_key(), "faced": r.pen_faced(), "asks": r.guide_now(), "mission": r.mission(), "stuck": r.stuck(),
 		"pieces": 0 if r.pen.is_empty() or r.pen_at == r.PEN_GONE else r.pen["pieces"].filter(r._pen_stops).size()}
 
 func _clusters() -> Dictionary:

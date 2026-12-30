@@ -191,6 +191,7 @@ func _draw() -> void:
 ## What is written on the keys that are shown here.
 func name_keys(settings: RefCounted) -> void:
 	upgrade_key.text = settings.name_of(settings.keys["upgrade"])
+	guide.keys = {"hit": settings.name_of(settings.keys["harvest"]), "hand": upgrade_key.text}
 	map_key.text = settings.name_of(settings.keys["map"])
 	bar.keys = range(bar.slots.size()).map(func(i: int) -> String: return settings.name_of(settings.keys["tool_%d" % (i + 1)]))
 
@@ -263,7 +264,7 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	if plates != _plates:
 		_plates = plates
 		queue_redraw()
-	guide.show_tick(rules, Rect2(upgrade.position, upgrade.size), paused)
+	guide.show_tick(rules, Rect2(upgrade.position, upgrade.size), paused, fingers)
 	_show_money(rules)
 	_say(corn_text, number(rules.corn))
 	_say(carry_text, "/" + number(rules.carry()))
