@@ -88,15 +88,15 @@ try {
   // a finger that turns the head to and fro, so that something moves: a still page is drawn less often on this kind of display
   const turning = async (i) => { const x = W * 0.6 + 70 * Math.sin(i / 9); await put(9, x, H * 0.28); await wait(12); };
   let s = await flush();
-  if (process.env.FIVE) {      // Step 22 (#255): five minutes from a new farm by two thumbs (tests/e2e/five_play.mjs), every frame of them timed, and nothing else in this run
+  if (process.env.FIVE || process.env.PEN) {      // Step 22 (#255): five minutes from a new farm by two thumbs (tests/e2e/five_play.mjs), every frame of them timed, and nothing else in this run
     const { five } = await import('./five_play.mjs');
     const data = JSON.parse(fs.readFileSync(new URL('../../data/rules.json', import.meta.url)));
     await run(`(() => { window.__ft = []; let last = performance.now(); const f = (t) => { window.__ft.push(t - last); last = t; requestAnimationFrame(f); }; requestAnimationFrame(f); })()`);
-    const got = await five({ put, lift, flush, wait, W, H, data, ok, shot: async (name) => shot(name) }, { seconds: +process.env.FIVE > 1 ? +process.env.FIVE : 300, tool: process.env.TOOL ?? 'rocket' });
+    const got = await five({ put, lift, flush, wait, W, H, data, ok, shot: async (name) => shot(name) }, { seconds: +process.env.FIVE > 1 ? +process.env.FIVE : 300, tool: process.env.TOOL ?? 'rocket', until: process.env.PEN ? 'out' : '' });      // PEN=1 (Step 32, #265): from the title to where the thumbs walk out over the fallen fence, and no further
     const ms = (await run('window.__ft')).slice(5).sort((a, b) => a - b); const q = (f) => +ms[Math.min(ms.length - 1, Math.floor(ms.length * f))].toFixed(1);
     const timed = { frames: ms.length, fps: +(1000 * ms.length / ms.reduce((a, b) => a + b, 0)).toFixed(1), p50_ms: q(0.5), p95_ms: q(0.95), p99_ms: q(0.99), max_ms: +ms.at(-1).toFixed(1), over_34_ms: ms.filter((d) => d > 34).length, over_100_ms: ms.filter((d) => d > 100).length };
-    console.log('PHONE', JSON.stringify({ what: 'five minutes by two thumbs, every frame of them', ...timed }));
-    fs.writeFileSync(`${out}/five.json`, JSON.stringify({ kind: `REAL PHONE: ${adb('shell', 'getprop', 'ro.product.model')}, Android ${adb('shell', 'getprop', 'ro.build.version.release')}, Chrome, touches through Chrome's own touch input; scripted thumbs, not a person`, page, first_ms: first, frames: timed, ...got }, null, 1));
+    console.log('PHONE', JSON.stringify({ what: process.env.PEN ? 'the first enclosure by two thumbs, from the title to outside, every frame of it' : 'five minutes by two thumbs, every frame of them', ...timed }));
+    fs.writeFileSync(`${out}/${process.env.PEN ? 'pen' : 'five'}.json`, JSON.stringify({ kind: `REAL PHONE: ${adb('shell', 'getprop', 'ro.product.model')}, Android ${adb('shell', 'getprop', 'ro.build.version.release')}, Chrome, touches through Chrome's own touch input; scripted thumbs, not a person`, page, first_ms: first, frames: timed, ...got }, null, 1));
   }
   if (process.env.LOCK) {      // Step 22: does the page grow while a mouse holds the pointer, on a real phone's graphics? (a headless desktop browser does: lessons/testing.md 2026-12-29)
     // what all of Chrome's processes hold, in MB: the tab's own can not be told from the others by name, and the others stand still meanwhile
@@ -202,7 +202,7 @@ try {
     ok(Math.hypot(at(s)[0] - before[0], at(s)[1] - before[1]) > 2.0, `a tap on the map's own button shuts it, and the stick walks again (${Math.hypot(at(s)[0] - before[0], at(s)[1] - before[1]).toFixed(1)} m)`);
     fs.writeFileSync(`${out}/world.json`, JSON.stringify({ kind: `REAL PHONE: ${adb('shell', 'getprop', 'ro.product.model')}, Chrome, touches through Chrome's own touch input; scripted thumbs, not a person. FIXTURE save: the key was not earned in this run`, page, rows }, null, 1));
   }
-  if (!process.env.FIVE && !process.env.LOCK && !process.env.HELD && !process.env.WORLD) {
+  if (!process.env.FIVE && !process.env.PEN && !process.env.LOCK && !process.env.HELD && !process.env.WORLD) {
   await frames('hub, the first seconds, turning', turning); await lift(9);
   shot('01_hub');
   // where the page is on the glass: one touch from Android tells. The glass is as large as Android says, turned with the page

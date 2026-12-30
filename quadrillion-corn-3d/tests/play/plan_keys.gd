@@ -4,7 +4,10 @@ extends SceneTree
 ## rules or the map change:  godot --headless --path . --script res://tests/play/plan_keys.gd
 const Rules := preload("res://src/rules.gd")
 const SCENARIO := "res://../gamo-studio/adapters/quadrillion-corn-3d/scenarios/first-minute.json"
-const LAST := 4200
+## PLAN=enclosure writes the other one, first-enclosure: the same beginning, and then the whole hundred, the key, the gate, and out (#265).
+const PEN := "res://../gamo-studio/adapters/quadrillion-corn-3d/scenarios/first-enclosure.json"
+var all_of_it := OS.get_environment("PLAN") == "enclosure"
+var LAST := 20000 if all_of_it else 4200
 const KEYS := {"W": Vector2(0, 1), "S": Vector2(0, -1), "A": Vector2(-1, 0), "D": Vector2(1, 0)}
 
 var r := Rules.new()
@@ -16,14 +19,38 @@ const WEST := -5.5                     # between it and the machine
 const EAST := 4.4                      # and between it and the stall
 
 func _initialize() -> void:
-	r.begin(JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json")), 1)
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/rules.json"))
+	data["world"]["layout"] = "regions"                  # the world that is published (main.gd _ready): until Step 32 the route was planned in the one before it
+	data["world_plan"] = JSON.parse_string(FileAccess.get_file_as_string("res://data/world_regions.json"))
+	r.begin(data, 1)
 	var sales := 0
 	var stage := "cut"
-	while r.tick < LAST - 40:
+	var out := 0
+	while r.tick < LAST - 40 and not (all_of_it and out > 0 and r.tick > out + 130):
 		var hold := {}
 		while not route.is_empty() and r.place().distance_to(route[0]) < 0.45:
 			route.pop_front()
 		match stage:
+			"cut" when all_of_it and sales > 0:
+				if r.pen_key():
+					stage = "gate"
+					route = [r.pen["gate"]["at"] + Vector2(0, 1.7)]
+				elif not route.is_empty():
+					_go(hold, route[0], 0.2)
+				elif r.aimed() >= 0:
+					hold["F"] = true
+				else:
+					_go(hold, r.field.centre(_nearest()), 1.0)
+			"gate":
+				if not route.is_empty():
+					_go(hold, route[0], 0.2)
+				elif not r.shut_in():
+					out = r.tick if out == 0 else out
+					hold["W"] = true                  # and out, over the fence
+				elif not r.pen_faced():
+					_go(hold, r.pen["gate"]["at"], 3.0)
+				elif r.penned():
+					hold["F"] = true
 			"cut":
 				if r.corn >= 10:
 					stage = "machine"
@@ -49,12 +76,15 @@ func _initialize() -> void:
 					_go(hold, route[0], 0.2)
 		_tick(hold)
 	_tick({})
+	if all_of_it:
+		LAST = r.tick + 20
 	while r.tick < LAST:
 		_tick({})
-	var file := ProjectSettings.globalize_path(SCENARIO).simplify_path()
-	var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(file))
+	var file := ProjectSettings.globalize_path(PEN if all_of_it else SCENARIO).simplify_path()
+	var s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(ProjectSettings.globalize_path(SCENARIO).simplify_path()))
 	inputs.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["tick"] < b["tick"])
-	s["title"] = "Quadrillion Corn (3D), a new game by keys and the mouse button: to the corn, ten cut by hand, popped, sold, and back to the corn"
+	s["id"] = "first-enclosure" if all_of_it else "first-minute"
+	s["title"] = "Quadrillion Corn (3D), the first enclosure by keys: a popcorn sold, the hundred of the first field, its key, the gate, and out over the fallen fence" if all_of_it else "Quadrillion Corn (3D), a new game by keys and the mouse button: to the corn, ten cut by hand, popped, sold, and back to the corn"
 	s["session"]["viewport"] = "1280x720"
 	s["preconditions"] = [{"path": "tick", "op": "==", "value": 0}, {"path": "cents", "op": "==", "value": "0"}, {"path": "harvested", "op": "==", "value": 0}]
 	s["inputs"] = inputs
@@ -62,7 +92,9 @@ func _initialize() -> void:
 	for n in r.news:
 		kinds[n["kind"]] = int(kinds.get(n["kind"], 0)) + 1
 	s["assertions"] = [{"at": "end", "path": "cents", "op": "==", "value": str(r.cents)}, {"at": "end", "path": "harvested", "op": "==", "value": r.harvested}, {"at": "end", "path": "corn", "op": "==", "value": r.corn}]
-	for k in ["harvested", "hit", "popping", "sold"]:
+	if all_of_it:
+		s["assertions"].append_array([{"at": "end", "path": "enclosure.stands", "op": "==", "value": false}, {"at": "end", "path": "enclosure.pieces", "op": "==", "value": 0}, {"at": "end", "path": "keys.held", "op": "==", "value": 1}])
+	for k in (["pen_key", "pen_turned", "pen_down"] if all_of_it else ["harvested", "hit", "popping", "sold"]):
 		s["assertions"].append({"event": k, "count": kinds.get(k, 0)})
 	s["end"]["max_ticks"] = LAST
 	s["end"]["until"]["value"] = LAST
@@ -70,7 +102,7 @@ func _initialize() -> void:
 	f.store_string(JSON.stringify(s, " ", false) + "\n")
 	f.close()
 	print("plan: %d inputs, %d harvested, $%d, corn %d, %d of news; at the end at %s with %d popcorn, %d in the tray, %d in the hopper, route %s" % [inputs.size(), r.harvested, r.cents / 100, r.corn, r.news_count, r.place(), r.popcorn, r.tray, r.hopper, route])
-	quit(0 if r.cents > 0 and r.news_count <= 256 else 1)
+	quit(0 if r.cents > 0 and (not r.shut_in() and not r.in_pen(r.place()) if all_of_it else r.news_count <= 256) else 1)
 
 func _tick(hold: Dictionary) -> void:
 	var at: int = r.tick + 1
@@ -113,8 +145,8 @@ func _go(hold: Dictionary, to: Vector2, near: float) -> void:
 func _nearest() -> int:
 	var best := -1
 	var least := INF
-	for id in r.field.hp.size():
-		if r.field.hp[id] > 0:
+	for id in r.field.cells_of(r.pen_field()):              # neither route leaves the first enclosure before its field is done
+		if r.strikeable(id):
 			var d: float = r.field.centre(id).distance_squared_to(r.place()) + (0.0 if r.field.hp[id] == 100 else -0.5)
 			if d < least:
 				least = d

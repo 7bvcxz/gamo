@@ -32,13 +32,20 @@ static func _dim(c: Color, by: float) -> Color:
 
 # ---- the paths ---------------------------------------------------------------------------------------------------------------
 
+## How far the house stands behind where its shape is drawn: its front wall is at 2.4 in the numbers below, and where the data has it in the yard.
+static func set_back(data: Dictionary) -> float:
+	for w: Dictionary in data["walls"]:
+		if w["id"] == "house_front_left":
+			return float(w["z0"]) - 2.4
+	return 0.0
+
 ## Metres from here to the nearest path's edge; less than nothing is on it.
 static func path(data: Dictionary, at: Vector2) -> float:
 	var hub: Dictionary = data["world"]["hub"]
 	var m := _of(data, "machine")
 	var s := _of(data, "stall")
 	var out := 1e9
-	for line: Array in [[Vector2(0, 3.0), Vector2(0, -1.6), 1.25], [Vector2(0, -1.6), Vector2(0, float(hub["z0"]) - 1.0), 0.95],
+	for line: Array in [[Vector2(0, 3.0 + set_back(data)), Vector2(0, -1.6), 1.25], [Vector2(0, -1.6), Vector2(0, float(hub["z0"]) - 1.0), 0.95],
 			[Vector2(0, -1.8), Vector2(m.x + 1.6, m.z + 0.2), 0.85], [Vector2(0, -1.8), Vector2(s.x - 1.8, s.z + 0.2), 0.85],
 			[Vector2(m.x, m.z), Vector2(m.x, m.z), 2.1], [Vector2(s.x, s.z), Vector2(s.x, s.z), 2.4]]:
 		out = minf(out, at.distance_to(Geometry2D.get_closest_point_to_segment(at, line[0], line[1])) - float(line[2]))
@@ -55,12 +62,14 @@ static func built(data: Dictionary, at: Vector2, more := 0.0) -> bool:
 
 # ---- the house ---------------------------------------------------------------------------------------------------------------
 
+## The house, as if its front wall stood at 2.4: whoever draws it puts it back by set_back().
 static func house(data: Dictionary) -> RefCounted:
 	var s := Shapes.new()
 	var n := 0
+	var back := Vector2(0, set_back(data))
 	for w: Dictionary in data["walls"]:
-		var a := Vector2(w["x0"], w["z0"])
-		var b := Vector2(w["x1"], w["z1"])
+		var a := Vector2(w["x0"], w["z0"]) - back
+		var b := Vector2(w["x1"], w["z1"]) - back
 		var along_x := b.x - a.x > b.y - a.y
 		var long := b.x - a.x if along_x else b.y - a.y
 		var mid := (a + b) * 0.5

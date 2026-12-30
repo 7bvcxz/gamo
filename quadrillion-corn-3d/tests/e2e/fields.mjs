@@ -32,7 +32,8 @@ const door = map.doors[big.id];      // a place before that field, all its corn 
 const place = Buffer.alloc(16); place.writeInt32LE(9, 0); place.writeFloatLE(door[0], 4); place.writeFloatLE(0, 8); place.writeFloatLE(door[1], 12);   // a Vector3 as the engine writes it
 // the page writes its own save when it is left: the changed one goes in before the game of the next page begins
 const text = await g.page.evaluate(() => localStorage.getItem('user://quadrillion-corn-3d_slot1.json'));
-const save = JSON.parse(text); save.rules.pos = { is: 'fixture', bytes: place.toString('base64') }; delete save.sum;
+const save = JSON.parse(text); save.rules.pos = { is: 'fixture', bytes: place.toString('base64') }; save.rules.pen_at = -100000;      // and out of the first enclosure, which is gone (rules.gd PEN_GONE)
+  delete save.sum;
 await g.context.addInitScript((t) => { if (!sessionStorage.getItem('fixture')) { sessionStorage.setItem('fixture', '1'); localStorage.setItem('user://quadrillion-corn-3d_slot1.json', t); } }, JSON.stringify(save));
 await g.page.reload(); await g.page.waitForTimeout(4000);
 s = await flush(g.page);

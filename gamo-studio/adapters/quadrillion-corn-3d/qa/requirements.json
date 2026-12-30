@@ -278,6 +278,12 @@
    "risk": "high",
    "text": "Each launch opens on a title: no tick, no save and no input to the world until Play or Continue is pressed; Continue restores the farm exactly; a new farm from there needs the button held for three seconds and keeps the old one beside it",
    "source": "#252; tests/test_title.gd; tests/play/first_sale.gd"
+  },
+  {
+   "id": "REQ-PEN",
+   "risk": "high",
+   "text": "A new farm begins in an enclosure with the hundred of the first field, the machine and the stall in it: nothing of the body gets over, through or round it; the hundredth plant gives one key of its own, which is none of the regions' keys; one press before the gate opens it, the fence falls and lets the body through in step with what is seen, and is gone for good; a save older than it, or of who has been outside, has none",
+   "source": "#265; tests/test_pen.gd; tests/play/pen.gd"
   }
  ]
 }

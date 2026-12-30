@@ -106,6 +106,19 @@ def main():
     r = random.Random(970)                   # a whole field is done: a run up, once more, and a chord with popcorn over it
     pops = [(r.uniform(0.7, 1.7), mul(tone(r.uniform(420, 800), 1500, n_of(0.05), 0.5), fall(n_of(0.05), 0.001, 0.010), r.uniform(0.1, 0.25))) for _ in range(26)]
     save("feast", mix(2.1, *[(t, [0.6 * v for v in bell(f, 0.5 if t < 0.6 else 1.4)]) for t, f in run], *pops))
+    r = random.Random(1200)                  # the enclosure's key comes out of the ground: crumbs of earth, and steel that rings
+    save("key_up", mix(0.95, (0, [0.7 * v for v in rustle(r, 0.22, 500, 2600, 40)]), *[(t, [g * v for v in bell(f, 0.62)]) for t, f, g in [(0.10, 880, 0.5), (0.19, 1319, 0.6), (0.30, 1760, 0.45)]]))
+    r = random.Random(1210)                  # it goes in, turns, and the bolt falls: a scrape, a click, and something heavy that lets go
+    click = lambda f, d: mul(band(noise(r, n_of(d)), f * 0.6, f * 1.8), fall(n_of(d), 0.0006, d / 6), 1.6)
+    save("unlock", mix(0.95, (0.0, [0.5 * v for v in rustle(r, 0.20, 2200, 6000, 40)]), (0.22, click(2400, 0.05)), (0.36, [0.45 * v for v in rustle(r, 0.18, 1500, 4200, 50)]),
+        (0.60, click(1500, 0.07)), (0.60, mul(tone(180, 82, n_of(0.26), 0.5), fall(n_of(0.26), 0.002, 0.06), 1.5)), (0.60, [0.3 * v for v in bell(612, 0.30)])))
+    for k in range(3):                       # a broad piece of fence flat on the ground: a slap of boards, and the ground under it
+        r = random.Random(1220 + k); n = n_of(0.30); s = n_of(0.05)
+        rattle = [(0.03 + 0.028 * i + r.uniform(0, 0.012), mul(tone(r.uniform(240, 420), 190, n_of(0.05), 0.5), fall(n_of(0.05), 0.001, 0.010), r.uniform(0.12, 0.34))) for i in range(6)]
+        save(f"plank_{k + 1}", mix(0.46, (0, mul(tone(112 - 9 * k, 48, n, 0.45), fall(n, 0.002, 0.070), 1.25)), (0, mul(band(noise(r, s), 300, 2600), fall(s, 0.0008, 0.012), 1.5)), (0.01, mul(band(noise(r, n), 120, 700), fall(n, 0.004, 0.06), 1.1)), *rattle))
+    open_air = [(0.0, 392), (0.12, 523), (0.24, 659), (0.40, 784), (0.40, 1047), (0.40, 1319)]
+    r = random.Random(1230); p = n_of(1.1)   # the last piece lies and the farm is open: a chord that rises, and air
+    save("free", mix(1.9, *[(t, [0.55 * v for v in bell(f, 0.5 if t < 0.4 else 1.4)]) for t, f in open_air], (0.1, mul(band(noise(r, p), 500, 2600), [math.sin(math.pi * i / p) ** 2 for i in range(p)], 0.30))))
     for k in range(2):                       # leaves along a sleeve, a stride long
         r = random.Random(1000 + k)
         save(f"brush_{k + 1}", mix(0.36, (0, [v * math.sin(math.pi * min(1.0, i / n_of(0.34))) for i, v in enumerate(rustle(r, 0.34, 900, 4200, 80))])))

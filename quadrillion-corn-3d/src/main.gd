@@ -32,6 +32,7 @@ var sideways := false                     # a phone held upright shows the game 
 var held_upright := -1                    # -1: the device is asked whether it is a phone. A test says 1 or 0 before the scene is in the tree, and says so
 var world_layout := ""                     # "": the world that is published, or what the command or the address says (regions()). A test says "regions" or "rings" before the scene is in the tree
 var world_level := false                   # a test's own word: the world of regions without its heights, to compare what they cost (tests/play/ground_frames.gd)
+var world_open := false                    # a test's own word: a farm whose first enclosure (#265) was opened long ago, for what is not about it
 var _asked_regions := -1
 var slot := 0                             # which of the three saves is played; 0 while none is chosen: nothing is written then
 var titled := false                       # the title is up: no tick passes, nothing is saved, no hand reaches the world
@@ -359,8 +360,10 @@ func new_game(fresh: bool) -> void:
 	read_a_save = not saved.is_empty()
 	if not saved.is_empty():
 		rules.from_save(saved)
-		if slot != 0 and (rules.came_from < rules.ECON or rules.old_land or rules.carried != ""):
+		if slot != 0 and (rules.came_from < rules.ECON or rules.old_land or rules.carried != "" or rules.before_pen):
 			Save.copy_aside(_path())          # the game as the older build left it
+	if world_open or (may_qa() and ("--pen=open" in OS.get_cmdline_user_args() or (OS.has_feature("web") and bool(JavaScriptBridge.eval("new URLSearchParams(location.search).get('pen') === 'open'"))))):
+		rules.pen_at = rules.PEN_GONE     # `-- --pen=open` or ?pen=open: a build under test only, as with the world above
 	_turned = Vector2.ZERO
 	_deaf_until = 0                       # it was counted in the ticks of the game before: a new game begins at 0, and the mouse would not turn the head for as long as the last game was (H-074)
 	sound.forget(rules)
@@ -384,7 +387,7 @@ func _show_page() -> void:
 			tree.open()
 	else:
 		tree.visible = false
-	if page == "map" and not paused and rules.keyed():
+	if page == "map" and not paused and rules.keyed() and not rules.shut_in():
 		if not map.visible:
 			map.open()
 	else:
@@ -549,8 +552,8 @@ func _press(what: String) -> void:
 	if what.begins_with("tool:"):
 		_picks = what.trim_prefix("tool:")
 		return
-	if what == "map" and not rules.keyed():
-		return                            # the published world of two rings has no map
+	if what == "map" and (not rules.keyed() or rules.shut_in()):
+		return                            # the world of two rings has no map, and a farm that is still in its enclosure none yet
 	page = what
 	_rest()
 	_show_page()

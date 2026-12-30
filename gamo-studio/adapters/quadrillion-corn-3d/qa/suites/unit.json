@@ -449,6 +449,28 @@
       "with": {
         "script": "res://tests/test_title.gd"
       }
+    },
+    {
+      "id": "pen",
+      "type": "godot-script",
+      "title": "The first enclosure: what it holds, that nothing gets out of it, its key and its gate, the fall in step with the body, saves of every age (tests/test_pen.gd)",
+      "requirements": [
+        "REQ-PEN"
+      ],
+      "paths": [
+        "src/**",
+        "data/**",
+        "tests/**"
+      ],
+      "kinds": [
+        "code",
+        "data"
+      ],
+      "risk": "medium",
+      "timeout_s": 600,
+      "with": {
+        "script": "res://tests/test_pen.gd"
+      }
     }
   ]
 }

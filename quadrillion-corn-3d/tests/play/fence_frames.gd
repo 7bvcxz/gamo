@@ -36,6 +36,7 @@ func run() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	main.title_first = false                    # FIXTURE: straight into the game
 	main.world_layout = "regions"
+	main.world_open = true                              # the enclosure a farm begins in (#265) was opened long ago: tests/play/pen.gd is about it
 	main.luck_seed = 7
 	root.add_child(main)
 	await process_frame

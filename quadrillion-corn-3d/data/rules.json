@@ -25,12 +25,12 @@
   ],
   "tools": [
     { "id": "hand", "icon": "palm", "cents": 0, "act": "blow" },
-    { "id": "rake", "icon": "rake", "cents": 10000, "act": "rows", "stand": [-4.2, 8.6] },
-    { "id": "vacuum", "icon": "vacuum", "cents": 50000, "act": "rows", "stand": [-1.4, 8.6] },
-    { "id": "gun", "icon": "gun", "cents": 150000, "act": "shoot", "stand": [1.4, 8.6] },
-    { "id": "rocket", "icon": "rocket", "cents": 500000, "act": "blast", "stand": [4.2, 8.6] }
+    { "id": "rake", "icon": "rake", "cents": 10000, "act": "rows", "stand": [-4.2, 11.0] },
+    { "id": "vacuum", "icon": "vacuum", "cents": 50000, "act": "rows", "stand": [-1.4, 11.0] },
+    { "id": "gun", "icon": "gun", "cents": 150000, "act": "shoot", "stand": [1.4, 11.0] },
+    { "id": "rocket", "icon": "rocket", "cents": 500000, "act": "blast", "stand": [4.2, 11.0] }
   ],
-  "house": { "x0": -5.7, "z0": 2.7, "x1": 5.7, "z1": 10.7, "x": 0.0, "z": 1.6, "stand_half": 0.45, "reach_m": 2.3, "draw_ticks": 12 },
+  "house": { "x0": -5.7, "z0": 5.1, "x1": 5.7, "z1": 13.1, "x": 0.0, "z": 4.0, "stand_half": 0.45, "reach_m": 2.3, "draw_ticks": 12 },
   "buffs": [
     { "field": "f00", "stat": "harvest", "bp": 30 },
     { "field": "f01", "stat": "harvest", "bp": 30 },
@@ -53,11 +53,11 @@
     { "id": "right", "x": 12.8, "z": 7.4, "half_m": 0.34, "height_m": 1.5 }
   ],
   "walls": [
-    { "id": "house_left", "x0": -6.0, "z0": 2.4, "x1": -5.7, "z1": 11.0 },
-    { "id": "house_right", "x0": 5.7, "z0": 2.4, "x1": 6.0, "z1": 11.0 },
-    { "id": "house_back", "x0": -6.0, "z0": 10.7, "x1": 6.0, "z1": 11.0 },
-    { "id": "house_front_left", "x0": -6.0, "z0": 2.4, "x1": -2.2, "z1": 2.7 },
-    { "id": "house_front_right", "x0": 2.2, "z0": 2.4, "x1": 6.0, "z1": 2.7 }
+    { "id": "house_left", "x0": -6.0, "z0": 4.8, "x1": -5.7, "z1": 13.4 },
+    { "id": "house_right", "x0": 5.7, "z0": 4.8, "x1": 6.0, "z1": 13.4 },
+    { "id": "house_back", "x0": -6.0, "z0": 13.1, "x1": 6.0, "z1": 13.4 },
+    { "id": "house_front_left", "x0": -6.0, "z0": 4.8, "x1": -2.2, "z1": 5.1 },
+    { "id": "house_front_right", "x0": 2.2, "z0": 4.8, "x1": 6.0, "z1": 5.1 }
   ],
   "world": { "cell_m": 0.8, "grid": 352, "seed": 7, "hub": { "x0": -14.4, "z0": -9.6, "x1": 14.4, "z1": 14.4 },
     "starter": { "id": "f00", "col0": -6, "row0": -10, "cols": 10, "rows": 10 },

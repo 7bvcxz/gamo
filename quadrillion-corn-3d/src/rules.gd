@@ -52,7 +52,8 @@ var made := 0                        # popcorn made in this run
 
 var tools: Dictionary = {}           # tool -> true, for each that was paid. The hand is not in it: everyone has one
 var held := "hand"                   # the tool in the hand
-var guide := 0                       # how many of the first run's six things are done (GUIDE)
+var guide := 0                       # how many of the first run's things are done (asks)
+var asks: Array[String] = []         # what the first run asks for, in this order: GUIDE, and where the farm begins in an enclosure GUIDE_PEN after it. Not saved: it follows from the plan
 var guide_at := -100000              # the tick at which the last of them was done: the screen says so for a moment
 var gifts: Dictionary = {}           # tool -> true: taken for nothing under the demo's rule. Saved; no rule reads it yet (RELEASE.md says what a paid game will do with it)
 var looked := 0                      # the dearest tool the player has stood before with the money for it, by its price
@@ -75,6 +76,9 @@ var ledger: Dictionary = {"done": [], "opened": [], "crossed": []}      # keys a
 var landmarks: Array = []            # the trees and large rocks of the world of regions (world_plan.landmarks), each a solid of `solids`. Not saved: they follow from the plan and the map
 var fences: Array = []               # the pieces of fence and the gates' openings (world_plan.fences), as the plan lays them. Not saved
 var fence_high := PackedFloat32Array()      # how high each stands now: tall, low, or nothing (an open gate). Not saved: it follows from the ledger
+var pen: Dictionary = {}             # the enclosure a new farm begins in (world_plan.enclosure, #265); empty in the world of two rings. Not saved: it follows from the plan
+var before_pen := false              # whether the save that was read is older than the enclosure: read, never written. main.gd keeps a copy of it
+var pen_at := PEN_STANDS             # the tick the enclosure's key was turned; PEN_STANDS before that, PEN_GONE in a farm that is older than the enclosure
 var owned: Dictionary = {}           # upgrade -> how many times it was bought
 var extra: Dictionary = {}           # what they add to a number of the data, by its key ("hand.damage" -> 10). Not saved: it follows from `owned`
 var luck := RandomNumberGenerator.new()
@@ -141,6 +145,10 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	_deal(luck_seed)
 	fences = plan.fences() if plan != null else []
 	_fence_up()
+	pen = plan.enclosure() if plan != null else {}
+	pen_at = PEN_STANDS
+	before_pen = false
+	asks.assign(GUIDE + (GUIDE_PEN if not pen.is_empty() else []))
 	early = 0
 	small = 0
 	_count_up()
@@ -170,8 +178,9 @@ func step(want: Dictionary = NOTHING) -> void:
 	var pressed: bool = want["harvest"] and not holding
 	holding = want["harvest"]
 	_shop(pressed)
-	if holding and not _gate(pressed):             # before a locked gate the hand has the gate to do, and nothing else
+	if holding and not _pen_gate(pressed) and not _gate(pressed):             # before a locked gate the hand has the gate to do, and nothing else
 		strike(pressed)
+	_pen_falls()
 	_fly()
 	_pop()
 	_sell()
@@ -330,6 +339,7 @@ func _add_up() -> void:
 
 const GUIDE := ["hit", "one", "ten", "pop", "sell", "hand"]      # what the first run asks for, in this order
 const GUIDE_TEN := 10
+const GUIDE_PEN := ["field", "gate"]                                 # and, where the farm begins in an enclosure (#265): the whole first field, and its gate
 
 ## Whether one of the six is done. Each is read from what has really happened in this farm, never from a press or an open page: a blow that
 ## reached a plant, a plant that fell, ten of them, a popcorn that was made here and taken out, one that was sold, the first hand that was paid.
@@ -347,19 +357,23 @@ func guide_done(what: String) -> bool:
 			return sold >= 1
 		"hand":
 			return level("hand") >= 1
+		"field":
+			return pen_key() or not penned()
+		"gate":
+			return not penned()
 	return true
 
 ## How many of the six are behind the player. It only ever grows; several at once in one tick are one step each, and the tick of the last is kept
 ## for the screen. Whatever order things are done in, and with whatever tool, the next one shown is the first that is not done.
 func _guide() -> void:
-	while guide < GUIDE.size() and guide_done(GUIDE[guide]):
+	while guide < asks.size() and guide_done(asks[guide]):
 		guide += 1
 		guide_at = tick
-		_tell("guided", {"done": GUIDE[guide - 1], "step": guide})
+		_tell("guided", {"done": asks[guide - 1], "step": guide})
 
-## What the first run asks for now: "" when all six are done.
+## What the first run asks for now: "" when all of them are done.
 func guide_now() -> String:
-	return GUIDE[guide] if guide < GUIDE.size() else ""
+	return asks[guide] if guide < asks.size() else ""
 
 # ---- tools: paid once in the house, for good -----------------------------------------------------------------------------------
 
@@ -417,7 +431,7 @@ func _shop(pressed: bool) -> void:
 	for t in data["tools"]:
 		if cents >= int(t["cents"]):
 			looked = maxi(looked, int(t["cents"]))
-	if free_tools() and guide >= GUIDE.size():       # all of them can be taken: once one has been in the house since the first run was done, the arrow rests
+	if free_tools() and guide >= asks.size():       # all of them can be taken: once one has been in the house since the first run was done, the arrow rests
 		looked = data["tools"].map(func(t: Dictionary) -> int: return int(t["cents"])).max()
 	var id := offered() if pressed else ""
 	if id == "" or owns(id):
@@ -442,7 +456,7 @@ func free_tools() -> bool:
 ## Whether there is a tool in the house that can be paid and has not been looked at since it could.
 func tempts() -> bool:
 	if free_tools():                                 # after the first sale, until one has been there
-		return guide >= GUIDE.size() and data["tools"].any(func(t: Dictionary) -> bool: return not owns(t["id"]) and int(t["cents"]) > looked)
+		return guide >= asks.size() and data["tools"].any(func(t: Dictionary) -> bool: return not owns(t["id"]) and int(t["cents"]) > looked)
 	return data["tools"].any(func(t: Dictionary) -> bool: return not owns(t["id"]) and cents >= int(t["cents"]) and int(t["cents"]) > looked)
 
 # ---- the body ----------------------------------------------------------------------------------------------------------------
@@ -484,7 +498,7 @@ func _walk(move: Vector2) -> void:
 		return
 	var was := place()
 	var now := _slide(was, was + going * DT)
-	if plan != null and not _passes(was, now):     # the fences are solid and stop the body themselves; this asks the regions, whatever the body did
+	if plan != null and (not _passes(was, now) or (penned() and not in_pen(now) and in_pen(was))):     # the fences are solid and stop the body themselves; this asks the regions, whatever the body did
 		now = was
 	if plan != null and not plan.flat:             # the ground has a height (#261): `pos.y` is how high the feet are in the world, not over the ground
 		var on_it := pos.y <= ground(was) + ON and rising <= 0.0
@@ -549,6 +563,10 @@ func _deepest(p: Vector2) -> Vector2:
 		var rect: Rect2 = fences[i]["rect"]
 		if fence_high[i] > low or (fence_high[i] > 0.0 and rect.grow(r).has_point(p) and pos.y - ground(p.clamp(rect.position, rect.end)) < fence_high[i]):
 			out = _deeper(out, p, rect, r)
+	if pen_at != PEN_GONE:                             # the enclosure's fence: whoever jumps is stopped by it as well as who walks
+		for piece: Dictionary in pen.get("pieces", []):
+			if _pen_stops(piece):
+				out = _deeper(out, p, piece["rect"], r)
 	return out
 
 func _deeper(out: Vector2, p: Vector2, box: Rect2, r: float) -> Vector2:
@@ -603,6 +621,15 @@ func _meets(from: Vector3, to: Vector3) -> Dictionary:
 		if at != null and from.distance_to(at) < least:
 			least = from.distance_to(at)
 			out = {"i": -1, "fence": i, "at": at}
+	if pen_at != PEN_GONE:
+		for piece: Dictionary in pen.get("pieces", []):
+			if _pen_stops(piece):
+				var r: Rect2 = piece["rect"]
+				var box := AABB(Vector3(r.position.x, 0.0, r.position.y), Vector3(r.size.x, float(pen["tall"]), r.size.y))
+				var at: Variant = from if box.has_point(from) else box.intersects_segment(from, to)
+				if at != null and from.distance_to(at) < least:
+					least = from.distance_to(at)
+					out = {"i": -1, "at": at}
 	return out
 
 ## The standing plant that touches the body, or nearly, in front of it; the nearest one.
@@ -736,6 +763,8 @@ func _blow(id: int, what: Dictionary) -> void:
 			cleared_at[field.clusters[k]["id"]] = tick
 			_tell("cleared", {"field": field.clusters[k]["id"], "stat": buff(k)["stat"], "bp": int(buff(k)["bp"])})
 			_done(k)
+			if pen_key() and k == pen_field():     # the enclosure's own key, and no other's: it is had once, for this field, and is gone when it was turned
+				_tell("pen_key", {"plant": id})
 	else:
 		_tell("hit", what)
 
@@ -790,7 +819,7 @@ func _done(k: int, quiet := false) -> void:
 		var g := gauge()
 		_tell("point", {"field": id, "points": points(), "have": g["have"], "need": g["need"], "key": keys_made() > had})
 	for n in range(had, keys_made()):
-		if not quiet:
+		if not quiet and not shut_in():            # in the enclosure nobody is shown a key for a gate they cannot get to: it is shown when the enclosure is down (_pen_falls)
 			_tell("key", {"nth": n + 1, "keys": keys_held(), "gate": plan.gates[n]["id"]})
 
 ## The points of all fields that were done.
@@ -867,9 +896,10 @@ func _fence_up() -> void:
 func unlocked(region: int) -> bool:
 	return plan == null or (plan.chain_place(region) >= 0 and plan.chain_place(region) <= keys_spent())
 
-## Whether a cell's corn can be aimed at and struck: everywhere in the world of two rings; in the world of regions not in a region that is locked.
+## Whether a cell's corn can be aimed at and struck: everywhere in the world of two rings; in the world of regions not in a region that is locked,
+## and while the enclosure stands nothing outside it.
 func open_land(id: int) -> bool:
-	return plan == null or unlocked(plan.region_at(id))
+	return plan == null or (unlocked(plan.region_at(id)) and (not penned() or in_pen(field.centre(id))))
 
 func strikeable(id: int) -> bool:
 	return field.standing(id) and open_land(id)
@@ -923,6 +953,102 @@ func _gate(pressed: bool) -> bool:
 			_tell("locked", {"gate": id, "keys": keys_held(), "have": need["have"], "need": need["need"], "next": g == next_gate()})
 	return true
 
+# ---- the enclosure a new farm begins in (#265) -------------------------------------------------------------------------------------
+# A high fence round the first field, the machine and the stall. Nothing breaks it and nobody gets over it. Its key is the player's when the first
+# field is wholly cut: that is read off the field and written nowhere, so it cannot be had twice, and it is no key of the regions' (ledger). It is
+# turned with a press before the gate, never by itself; from that tick the pieces fall one after the other, and what has fallen is gone for good.
+# The tick is all that is saved of it: a farm that is left in the middle of the fall goes on with it.
+const PEN_STANDS := -1
+const PEN_GONE := -100000
+
+## Whether the enclosure stands: its key was not turned yet.
+func penned() -> bool:
+	return pen_at == PEN_STANDS and not pen.is_empty()
+
+## Whether it stands or is still falling: until then nothing of the world outside is shown on the glass.
+func shut_in() -> bool:
+	return not pen.is_empty() and pen_at != PEN_GONE and (penned() or tick < pen_down())
+
+func in_pen(p: Vector2) -> bool:
+	return not pen.is_empty() and (pen["rect"] as Rect2).has_point(p)
+
+func pen_field() -> int:
+	return field.clusters.find_custom(func(c: Dictionary) -> bool: return c["id"] == pen.get("field", ""))
+
+## Whether the enclosure's key is in the pocket.
+func pen_key() -> bool:
+	return penned() and cleared(pen_field())
+
+## The tick a piece begins to fall, and the one in which the last lies.
+func pen_falls_at(piece: Dictionary) -> int:
+	return pen_at + int(pen["turn"]) + int(piece["order"]) * int(pen["step"])
+
+func pen_down() -> int:
+	return pen_falls_at({"order": int(pen["pieces"].size()) / 2}) + int(pen["fall"])
+
+func _pen_stops(piece: Dictionary) -> bool:
+	return pen_at == PEN_STANDS or tick < pen_falls_at(piece) + int(pen["safe"])
+
+## Whether the player stands before the enclosure's gate and looks at it, with no corn to strike there.
+func pen_faced() -> bool:
+	if not penned():
+		return false
+	var r: Rect2 = pen["pieces"][0]["rect"]
+	var to := place().clamp(r.position, r.end) - place()
+	return to.length() <= float(pen["reach"]) and (to.length() < 0.4 or to.normalized().dot(ahead()) > 0.6) and aimed() < 0
+
+## A press before the enclosure's gate turns its key, or says that there is none. True before it: the hand does nothing else there.
+func _pen_gate(pressed: bool) -> bool:
+	if not pen_faced():
+		return false
+	if pressed and not open_pen():
+		_tell("pen_locked", {"left": int(field.clusters[pen_field()]["size"]) - field.cut[pen_field()]})
+	return true
+
+## The enclosure's key is turned in its gate: true when this call did it. Once in a farm.
+func open_pen() -> bool:
+	if not pen_key():
+		return false
+	pen_at = tick
+	_tell("pen_turned", {})
+	return true
+
+## What falls in this tick. When the last piece lies the enclosure is gone, and the keys of the regions that were made meanwhile are shown.
+func _pen_falls() -> void:
+	if pen_at < 0 or pen.is_empty():
+		return
+	for i in pen["pieces"].size():
+		if tick == pen_falls_at(pen["pieces"][i]) + int(pen["fall"]):
+			_tell("pen_fell", {"piece": i})
+	if tick == pen_down():
+		_tell("pen_down", {})
+		if keyed():
+			for n in range(keys_spent(), keys_made()):
+				_tell("key", {"nth": n + 1, "keys": keys_held(), "gate": plan.gates[n]["id"]})
+
+## After a save was read. One that is older than the enclosure has none, but for a farm in which nothing was done yet: that is a new one. Nobody
+## who has been outside is shut in, and nobody who is shut in stands outside.
+func _read_pen(s: Dictionary) -> void:
+	if pen.is_empty():
+		return
+	before_pen = not s.has("pen_at")
+	if before_pen:
+		pen_at = PEN_STANDS if harvested == 0 and made == 0 and cents == 0 and tools.is_empty() else PEN_GONE
+		if pen_at == PEN_GONE and guide >= GUIDE.size():      # its first run was over before there was an enclosure: nothing is said about that
+			guide = asks.size()
+			guide_at = -100000
+	elif pen_at < PEN_STANDS or pen_at > tick or (pen_at == PEN_STANDS and (not tools.is_empty() or not (ledger["opened"] as Array).is_empty() or range(field.cut.size()).any(func(k: int) -> bool: return field.cut[k] > 0 and k != pen_field()))):
+		pen_at = PEN_GONE
+	if penned() and (not in_pen(place()) or _deepest(place()) != Vector2.ZERO):
+		_to_spawn()
+
+func _to_spawn() -> void:
+	pos = Vector3(float(data["spawn"]["x"]), 0.0, float(data["spawn"]["z"]))
+	yaw = deg_to_rad(float(data["spawn"].get("yaw_deg", 0.0)))
+	pitch = 0.0
+	going = Vector2.ZERO
+	rising = 0.0
+
 ## A key is turned in a gate. Only the next gate takes one, and only once: true when this call opened it.
 func open_gate(id: String) -> bool:
 	var n := next_gate()
@@ -936,7 +1062,7 @@ func open_gate(id: String) -> bool:
 ## After a save was read: the ledger is made to agree with the corn and with the plan. A field that stands cut and is not written down is written
 ## down now (a farm that is older than the keys, or one that was carried from another map): once, and without a show. Nothing is taken away: a
 ## field that was done stays done, a gate that was opened stays open, also where the plan asks for more today than it did.
-func _reconcile() -> void:
+func _reconcile(s: Dictionary) -> void:
 	var done: Array = []
 	var opened: Array = []
 	if keyed():
@@ -970,6 +1096,9 @@ func _reconcile() -> void:
 		return at_a < at_b or (at_a == at_b and a < b))
 	for k: int in late:
 		_done(k, true)
+	_read_pen(s)
+	if plan != null and solids.any(func(b: Rect2) -> bool: return b.has_point(place())):      # a building stands now where the player stood (the house was moved back, #265)
+		_to_spawn()
 
 # ---- popcorn and rockets -----------------------------------------------------------------------------------------------------
 
@@ -1153,7 +1282,7 @@ func _tell(kind: String, what: Dictionary) -> void:
 ## A save from before it was there keeps what a new game gives it.
 const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "holding", "corn", "popcorn", "cents",
 	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "gifts", "held", "looked", "ammo", "shots", "flying",
-	"zone", "zone_since", "cleared_at", "early", "small", "econ", "guide", "guide_at", "ledger", "found", "gives"]
+	"zone", "zone_since", "cleared_at", "early", "small", "econ", "guide", "guide_at", "ledger", "found", "gives", "pen_at"]
 
 func to_save() -> Dictionary:
 	var out := {"luck_seed": str(luck.seed), "luck_state": str(luck.state), "map": field.mark()}
@@ -1206,7 +1335,7 @@ func from_save(s: Dictionary) -> void:
 		while guide < GUIDE.size() and guide_done(GUIDE[guide]):
 			guide += 1
 		guide_at = -100000
-	guide = clampi(guide, 0, GUIDE.size())
+	guide = clampi(guide, 0, asks.size())
 	came_from = clampi(econ, 1, ECON) if s.has("econ") else 1
 	if came_from < 2:                              # begun when a batch was ten popcorn, and one more for each "yield": what was already in the pot is
 		var out := popping * (10 + level("yield"))    # finished as it was promised. Corn that only waits is corn, and popcorn that is done stays done
@@ -1250,7 +1379,7 @@ func from_save(s: Dictionary) -> void:
 		var id: String = field.clusters[k]["id"]
 		if cleared(k):
 			cleared_at[id] = int(when[id]) if when.get(id) is int or when.get(id) is float else 0
-	_reconcile()
+	_reconcile(s)
 	zone = clampi(zone, -1, field.clusters.size() - 1)       # as it was, though it may have changed since: the next tick sees that, in both games
 
 ## The corn as it was, and the counts from it: they are never read from a file, so they cannot disagree with the plants.

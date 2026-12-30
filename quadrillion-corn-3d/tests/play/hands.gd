@@ -181,6 +181,8 @@ func _walled(from: Vector2, to: Vector2) -> bool:
 ## Whether a fence of the world of regions stands between two neighbouring cells (#259): another region, unless it is through a gate that is open.
 ## The hands walk through gates; they do not plan a way over a fence.
 func _fenced(a: int, b: int) -> bool:
+	if rules().shut_in() and rules().in_pen(rules().field.centre(a)) != rules().in_pen(rules().field.centre(b)):
+		return true                            # the enclosure a farm begins in (#265), until it is down
 	var plan: RefCounted = rules().plan
 	if plan != null and (not plan.walkable(b) or absf(plan.floor_at(rules().field.centre(a)) - plan.floor_at(rules().field.centre(b))) > plan.ground_is("step_m")):
 		return true                            # rock, water, or a step that nobody takes (#261)
@@ -242,7 +244,7 @@ func nearest_plant(from: Vector2) -> int:
 				if maxi(absi(cx - mid.x), absi(cz - mid.y)) != ring or cx < 0 or cz < 0 or cx >= f.grid or cz >= f.grid:
 					continue
 				var id: int = cz * f.grid + cx
-				if f.hp[id] > 0 and f.centre(id).distance_to(from) < least:
+				if f.hp[id] > 0 and f.centre(id).distance_to(from) < least and (not rules().penned() or rules().open_land(id)):
 					least = f.centre(id).distance_to(from)
 					best = id
 		if best >= 0 and least < ring * f.cell:
@@ -262,7 +264,8 @@ func cut_until(count: int, most := 6000) -> bool:
 			if id < 0:
 				break
 			turn_to(rules().field.centre(id), 1.2)
-			key(KEY_W, rules().place().distance_to(rules().field.centre(id)) > 1.3)
+			var to: Vector2 = rules().field.centre(id) - rules().place()      # forward only when it is before the eyes: who walks while a slow head still turns goes round a plant for ever (Step 32)
+			key(KEY_W, to.length() > 1.3 and absf(wrapf(atan2(-to.x, -to.y) - rules().yaw, -PI, PI)) < 0.6)
 		else:
 			key(KEY_W, false)
 		await tree.physics_frame

@@ -33,6 +33,7 @@ func run() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	main.title_first = false                    # FIXTURE: straight into the game
 	main.world_layout = "regions"
+	main.world_open = true                              # the enclosure a farm begins in (#265) was opened long ago: tests/play/pen.gd is about it
 	main.luck_seed = 3
 	root.add_child(main)
 	await process_frame
@@ -40,7 +41,7 @@ func run() -> void:
 	for i in 20:
 		await process_frame
 	var r: RefCounted = main.rules
-	r.guide = r.GUIDE.size()
+	r.guide = r.asks.size()
 	r.ledger = {"done": [], "opened": ["g1", "g2", "g3"], "crossed": ["g1"]}      # FIXTURE: the first gate passed (its fence low), the second and third open
 	r._fence_up()
 	main.view.resync()

@@ -212,11 +212,24 @@ func by_hand() -> void:
 	await ticks(3)
 	ok(r.level("hand") == 1 and r.cents == 500 and r.guide == 6 and g.visible and r.tick < 90 * 60 + 400, "the hand is bought for $5: all six, and the panel says so once more")
 	await ticks(g.SAYS + 5)
-	ok(not g.visible and g.box == Rect2() and main.view.wanted() == "house", "then it is gone, and the arrow shows the house with the free tools")
+	ok(g.visible and g.words == "Cut the whole field %d/100" % r.harvested and main.view.wanted() == "", "then the rest of the first field, counted (%s), and no arrow over the house that nobody gets to" % g.words)
+	for id: int in r.field.cells_of(r.pen_field()):         # FIXTURE: the rule itself cuts it. tests/play/pen.gd plays it
+		while r.field.standing(id):
+			r._blow(id, {"plant": id, "first": id, "of": 1, "by": "hand", "yaw": 0.0})
+	await ticks(g.SAYS + 5)
+	ok(r.guide == 7 and g.words == "Open the gate" and main.view.gate_spot() == null and not main.hud.map_button.visible, "all of it cut: Open the gate, while the key is still where the last plant stood")
+	await ticks(150)
+	ok(main.view.gate_spot() is Vector3 and main.hud.keys.held_box.size.x > 0.0, "the key is in the pocket and on the glass, and the way to the gate is shown")
+	r.corn = 0                                             # (with corn in the bag the arrow would be over the machine)
+	r.open_pen()
+	await ticks(g.SAYS + 5)
+	ok(r.guide == 8 and not g.visible and g.box == Rect2() and main.view.wanted() == "house", "it is turned: the panel is gone, and the arrow shows the house with the free tools")
+	await ticks(120)
+	ok(not r.shut_in() and main.hud.map_button.visible, "the fence is down, and the map is there")
 	main.save()
 	main.new_game(false)
 	await ticks(3)
-	ok(main.rules.guide == 6 and not main.hud.guide.visible, "after the game is read again it is still gone")
+	ok(main.rules.guide == 8 and not main.hud.guide.visible, "after the game is read again it is still gone")
 	main.Words.lang = "ko"
 	main.new_game(true)
 	await ticks(2)
@@ -234,7 +247,7 @@ func places() -> void:
 		var over := ""
 		for lang: String in ["en", "ko"]:
 			main.Words.lang = lang
-			for stage: int in 6:
+			for stage: int in r.asks.size():
 				r.guide = stage
 				r.guide_at = -100000
 				r.pos = Vector3(r.field.clusters[r.field.starter()]["x"], 0, r.field.clusters[r.field.starter()]["z"])
@@ -242,9 +255,9 @@ func places() -> void:
 				var room := Rect2(Vector2.ZERO, t.size)
 				var up: Rect2 = main.hud.upgrade.get_rect()
 				var others: Array = [t._stop.get_rect(), t._wide.get_rect() if t._wide.visible else Rect2(), up, main.hud.bags.get_rect(), main.hud.bar.get_rect(), t._hand.get_rect(), t._jump.get_rect(), t._base.get_rect(), main.hud.bonuses.here_box, main.hud.field_box.get_rect(), Rect2(t.size * 0.5 - Vector2(40, 40), Vector2(80, 80))]
-				if g.box.size.x < 100.0 or not room.encloses(g.box) or g.box.position.y < up.end.y or g.box.position.y > up.end.y + 40.0 or absf(g.box.end.x - up.end.x) > 1.0 or others.any(func(o: Rect2) -> bool: return o.size.x > 0.0 and o.intersects(g.box)):
+				if g.box.size.x < 100.0 or g.needs(g.words) > g.box.size.x + 0.5 or not room.encloses(g.box) or g.box.position.y < up.end.y or g.box.position.y > up.end.y + 40.0 or absf(g.box.end.x - up.end.x) > 1.0 or others.any(func(o: Rect2) -> bool: return o.size.x > 0.0 and o.intersects(g.box)):
 					over += " %s %d %s" % [lang, stage, g.box]
-		ok(over == "", "%s: the panel hangs under the upgrade button, and is on nothing: not the thumbs' buttons, the aim, the bags, the tools or what the field gives%s" % [size, over])
+		ok(over == "", "%s: the panel hangs under the upgrade button, holds all its words, and is on nothing: not the thumbs' buttons, the aim, the bags, the tools or what the field gives%s" % [size, over])
 	root.size = Vector2i(1280, 720)
 	r.guide = 0
 	await ticks(3)

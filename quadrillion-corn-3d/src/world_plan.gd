@@ -445,6 +445,41 @@ func _pieces(out: Array, along: String, at: int, first: int, after: int, a: int,
 		var rect := Rect2(at * cell - thick * 0.5, from, thick, long) if along == "z" else Rect2(from, at * cell - thick * 0.5, long, thick)
 		out.append({"along": along, "at": at, "first": int(c[0]), "after": int(c[1]), "a": a, "b": b, "gate": g, "opening": c[2], "rect": rect})
 
+# ---- the enclosure a new farm begins in (#265) ----------------------------------------------------------------------------------------
+
+## The enclosure's fence, piece by piece, or {} in a plan without one: {field, rect, tall, reach, turn, step, fall, safe, gate: {at, out}, pieces}. A piece:
+## {rect: where it stands, from: the corner its shape begins at, way: along it, out: away from the inside, long, order: how many fall before it on its
+## side, gate: the piece with the keyhole, the first of the list}. The pieces go round the way that `way` turned up from the ground gives `out`.
+func enclosure() -> Dictionary:
+	var e: Dictionary = data.get("enclosure", {})
+	if e.is_empty():
+		return {}
+	var b: Array = e["rect_m"]
+	var rect := Rect2(float(b[0]), float(b[1]), float(b[2]) - float(b[0]), float(b[3]) - float(b[1]))
+	var thick := float(e["thick_m"])
+	var out := {"field": e["field"], "rect": rect, "tall": float(e["tall_m"]), "reach": float(e["reach_m"]), "turn": int(e["turn_ticks"]), "step": int(e["step_ticks"]),
+		"fall": int(e["fall_ticks"]), "safe": int(e["safe_ticks"]), "pieces": []}
+	var nw := rect.position
+	var ne := Vector2(rect.end.x, rect.position.y)
+	var sw := Vector2(rect.position.x, rect.end.y)
+	var east := Vector2(float(e["gate"]["to_m"]), nw.y)      # the gate is in the north side
+	var west := Vector2(float(e["gate"]["from_m"]), nw.y)
+	var lines: Array = [[east, west], [west, nw], [nw, sw], [sw, rect.end], [rect.end, ne], [ne, east]]
+	for l: Array in lines:
+		var way: Vector2 = (l[1] - l[0]).normalized()
+		var whole: float = (l[1] as Vector2).distance_to(l[0])
+		var n := 1 if l == lines[0] else maxi(1, roundi(whole / float(e["panel_m"])))
+		for i in n:
+			var a: Vector2 = l[0] + way * whole * i / n
+			var z: Vector2 = l[0] + way * whole * (i + 1) / n
+			var box := Rect2(a, Vector2.ZERO).expand(z).grow(thick * 0.5)
+			out["pieces"].append({"rect": box, "from": a, "way": way, "out": Vector2(-way.y, way.x), "long": whole / n, "gate": l == lines[0], "order": 0})
+	var all: Array = out["pieces"]
+	for i in range(1, all.size()):
+		all[i]["order"] = mini(i, all.size() - i)
+	out["gate"] = {"at": (east + west) * 0.5, "out": Vector2(0, -1), "wide": east.x - west.x}
+	return out
+
 # ---- keys (#258): what a cleared field counts for, and how much a key costs -----------------------------------------------------------
 
 ## The points for one more key, key by key: the n-th opens the n-th gate. No more keys than gates.

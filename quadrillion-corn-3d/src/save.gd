@@ -15,8 +15,8 @@ extends RefCounted
 const SLOTS := 3
 const PATH := "user://quadrillion-corn-3d_save.json"       # the one save of the builds before there were slots
 const QA_PATH := "user://quadrillion-corn-3d_qa.json"      # what is done with QA access is not the player's and never comes near their save
-const SCHEMA := 5                          # 5: the world of regions (0.1.11, #264): the corn is written field by field and no longer cell by cell: a build before it would find no corn in it. 4: the starter field (0.1.3): a build before it would take the corn for another map's. 3: the corn is packed and the text has a sum. 2: the fields of Step 02, a byte for every cell
-const READS: Array[int] = [2, 3, 4, 5]
+const SCHEMA := 6                          # 6: a farm begins in an enclosure (#265): a build before it would let the player out of it, and lose that it stood. 5: the world of regions (0.1.11, #264): the corn is written field by field and no longer cell by cell: a build before it would find no corn in it. 4: the starter field (0.1.3): a build before it would take the corn for another map's. 3: the corn is packed and the text has a sum. 2: the fields of Step 02, a byte for every cell
+const READS: Array[int] = [2, 3, 4, 5, 6]
 const BEFORE := ".before"
 const RULES := "\"rules\":"                # what comes after it, but for the last bracket, is what the sum is of
 

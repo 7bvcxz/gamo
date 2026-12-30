@@ -28,6 +28,20 @@
     "thick_m": 0.24,
     "reach_m": 2.6
   },
+  "enclosure": {
+    "note": "Step 32 (#265), a DRAFT but for what the owner fixed: a new farm begins inside a high wooden fence that holds the first field, the machine and the stall. `field`: when it is wholly cut the player has the enclosure's own key, once; it is no key of `keys` and counts for none. `rect_m`: where the fence stands, in metres [west, north, east, south]. `gate`: the piece with the keyhole. It is turned with a press from within `reach_m`, never by itself. Then the pieces fall one after the other from the gate both ways round: the gate `turn_ticks` after the key was turned, each next one `step_ticks` later, on the ground after `fall_ticks`; `safe_ticks` after a piece began to fall nobody is stopped by it any more. The fence never comes back in that farm. A farm that was begun before there was one, and in which anything was done, has none.",
+    "field": "f00",
+    "rect_m": [-9.6, -9.4, 9.6, 3.2],
+    "gate": { "side": "north", "from_m": -1.6, "to_m": 1.6 },
+    "tall_m": 2.7,
+    "thick_m": 0.24,
+    "panel_m": 2.4,
+    "reach_m": 2.0,
+    "turn_ticks": 48,
+    "step_ticks": 6,
+    "fall_ticks": 28,
+    "safe_ticks": 16
+  },
   "keys": {
     "note": "Step 25 (#258), a DRAFT. A field that is wholly cut is a point, whatever its size; the first field of a hundred too. `need` is the points for one more key, gate by gate: the first key after one field (the first field of a hundred is enough), the second after two more, the third after three more (Step 31, #264: with 2, 3, 3 the first key took 10 to 27 minutes and nobody had the second in half an hour). A field named in `none` gives no point; one in `points` gives that many.",
     "need": [1, 2, 3],

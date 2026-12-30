@@ -44,6 +44,7 @@ const LEFT := {
 	# and what was cut of each field, is carried to the bit.
 	"rules.gd:plan": "the plan of the world of regions: from the data, the same in the rebuilt scene",
 	"rules.gd:fences": "where the plan lays the fences: from the plan; which of them is up follows from the ledger, which is carried",
+	"rules.gd:pen": "the pieces of the enclosure a farm begins in (#265): from the plan; whether it stands, falls or is gone follows from pen_at, which is carried",
 	"rules.gd:landmarks": "the trees and large rocks: from the plan and the map",
 	"field.gd:land": "the same plan, for the ground's height",
 	"field.gd:cluster_of": "which field a cell is of: from the world's seed",
@@ -56,7 +57,7 @@ const LEFT := {
 
 ## What no tick changes and so is not in the digest that is taken every tick: the map of the world as the data and the seed lay it (LEFT says the
 ## same of a checkpoint). With the world of regions these were more than half of what a tick's digest cost, and twenty times real time ran at 4.6 (#264).
-const STILL_RULES := ["fences", "landmarks"]
+const STILL_RULES := ["fences", "landmarks", "pen"]
 ## Every plant (field.gd:hp, 331,776 bytes in the world of regions) is in the tick's digest by the engine's own hash of the bytes ("plants"): written
 ## out as the other variables are, it alone was 0.8 ms of a tick. At the probes it is compared to the bit with all else (the matrix's `whole`).
 const STILL_FIELD := ["cluster_of", "_cells", "_runs", "hp"]
@@ -155,8 +156,15 @@ func project(select: String) -> Dictionary:
 		"tools": {"held": r.held, "owned": r.tools.keys(), "offered": r.offered(), "qa": r.qa, "ammo": r.ammo, "in_the_air": r.shots.size() + (0 if r.flying.is_empty() else 1)},
 		"upgrades": {"page": game.page, "owned": r.owned.duplicate(), "shown": _shown()},
 		"keys": {"points": r.points(), "made": r.keys_made(), "spent": r.keys_spent(), "held": r.keys_held(), "have": int(r.gauge()["have"]), "need": int(r.gauge()["need"]), "done": (r.ledger["done"] as Array).duplicate(), "opened": (r.ledger["opened"] as Array).duplicate(), "crossed": (r.ledger["crossed"] as Array).duplicate(), "region": r.region(), "gate_faced": r.gate_faced(), "fences": r.fences.size()},
+		"enclosure": _enclosure(),
 		"clusters": _clusters(), "bonus": {"harvest": r.bonus("harvest"), "price": r.bonus("price"), "walk": r.bonus("walk"), "lasting": r.lasting.duplicate()}, "rest": {"rules": carry.rest(r, ["news", "data", "field"] + STILL_RULES), "field": carry.rest(r.field, STILL_FIELD), "plants": hash(r.field.hp), "luck": str(r.luck.state)}}
 	return all if select == "" or select == "all" else carry.pick(all, select)
+
+## The enclosure a new farm begins in (#265): whether it stands, whether its key is in the pocket, whether its gate is faced, and what still stops a body.
+func _enclosure() -> Dictionary:
+	var r: Object = game.rules
+	return {"stands": r.penned(), "falls": r.shut_in() and not r.penned(), "key": r.pen_key(), "faced": r.pen_faced(), "asks": r.guide_now(),
+		"pieces": 0 if r.pen.is_empty() or r.pen_at == r.PEN_GONE else r.pen["pieces"].filter(r._pen_stops).size()}
 
 func _clusters() -> Dictionary:
 	var out := {}
@@ -178,11 +186,13 @@ func state_hash() -> String:
 
 ## The two buildings, the plant in reach and, while the tree is open, its nodes: where they are on the screen.
 func entities(kind: String, offset: int, limit: int) -> Dictionary:
-	if not kind in ["", "building", "plant", "upgrade", "stand"]:        # no kind asks for every kind
+	if not kind in ["", "building", "gate", "plant", "upgrade", "stand"]:        # no kind asks for every kind
 		return {"error": "no kind %s" % kind}
 	var ids: Array = []
 	if kind in ["", "building"]:
 		ids.append_array(["building:machine", "building:stall"])
+	if kind in ["", "gate"] and game.rules.penned():
+		ids.append("gate:enclosure")
 	if kind in ["", "stand"]:
 		for t in game.rules.data["tools"]:
 			if t.has("stand"):
@@ -204,6 +214,8 @@ func entity(id: String) -> Dictionary:
 	var at := Vector3.ZERO
 	if id.begins_with("building:") and name in ["machine", "stall"]:
 		at = Vector3(game.rules.data[name]["x"], 1.2, game.rules.data[name]["z"])
+	elif id == "gate:enclosure" and game.rules.penned():
+		at = Vector3(game.rules.pen["gate"]["at"].x, 1.18, game.rules.pen["gate"]["at"].y)
 	elif id.begins_with("stand:") and game.rules.tool(name).has("stand"):
 		at = Vector3(game.rules.stand(game.rules.tool(name)).x, 1.2, game.rules.stand(game.rules.tool(name)).y)
 	elif id.begins_with("plant:") and name.is_valid_int() and game.rules.field.standing(name.to_int()):
@@ -257,6 +269,10 @@ func command(name: String, args: Dictionary) -> Dictionary:
 		"qa_tools":
 			game.rules.qa = bool(args.get("on", true)) and game.may_qa()      # the session's own throw-away home: no save of a player is near
 			return {"done": true, "qa": game.rules.qa}
+		"open_enclosure":                    # FIXTURE, as qa_tools is: a session that is not about the first enclosure begins outside it
+			game.rules.pen_at = game.rules.PEN_GONE
+			game.show_now()
+			return {"done": true, "stands": game.rules.penned()}
 		"new_game":
 			game.new_game(true)          # with the luck attach named
 			_said = 0

@@ -23,6 +23,15 @@ func fresh(luck_seed := 1, change := Callable()) -> RefCounted:
 	r.begin(data, luck_seed)
 	return r
 
+## The world that is published, for fresh(): the regions with their fences. `let_out` after it: as if the enclosure a farm begins in (#265) had been opened long ago.
+func regions_world(d: Dictionary) -> void:
+	d["world"]["layout"] = "regions"
+	d["world_plan"] = JSON.parse_string(FileAccess.get_file_as_string("res://data/world_regions.json"))
+
+func let_out(r: RefCounted) -> RefCounted:
+	r.pen_at = r.PEN_GONE
+	return r
+
 func want(more := {}) -> Dictionary:
 	var w: Dictionary = Rules.NOTHING.duplicate()
 	w.merge(more, true)

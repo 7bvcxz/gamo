@@ -304,6 +304,31 @@
         }
       ],
       "calls": "Rules.qa"
+    },
+    {
+      "id": "open_enclosure",
+      "level": "fixture",
+      "side_effect": "fixture",
+      "summary": "The first enclosure is gone, as a farm that has been out of it has it: for a session about something else",
+      "input": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "pattern": "^session-[0-9]{8}T[0-9]{9}Z-[0-9a-f]{6}$"
+          }
+        },
+        "required": [
+          "session"
+        ]
+      },
+      "examples": [
+        {
+          "input": {
+            "session": "session-20261223T000000000Z-abcdef"
+          }
+        }
+      ],
+      "calls": "Rules.pen_at"
     }
   ],
   "seams": [
@@ -540,6 +565,42 @@
       "file": "src/view/world_view.gd",
       "symbol": "wanted",
       "purpose": "the building the arrow is over",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "penned",
+      "purpose": "whether the first enclosure stands",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "pen_key",
+      "purpose": "whether its key is in the pocket",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "pen_faced",
+      "purpose": "whether its gate is before the player",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "shut_in",
+      "purpose": "whether it still holds the player",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "guide_now",
+      "purpose": "what the first run asks for now",
+      "query": true
+    },
+    {
+      "file": "src/rules.gd",
+      "symbol": "_pen_stops",
+      "purpose": "whether a piece of it still stops the body",
       "query": true
     }
   ],
@@ -1274,6 +1335,76 @@
       "note": "Before a locked gate the hand does nothing but this"
     },
     {
+      "where": "src/rules.gd:penned",
+      "class": "rule",
+      "note": "Whether the enclosure stands"
+    },
+    {
+      "where": "src/rules.gd:shut_in",
+      "class": "rule",
+      "note": "Whether it stands or is still falling"
+    },
+    {
+      "where": "src/rules.gd:in_pen",
+      "class": "rule",
+      "note": "in pen"
+    },
+    {
+      "where": "src/rules.gd:pen_field",
+      "class": "rule",
+      "note": "pen field"
+    },
+    {
+      "where": "src/rules.gd:pen_key",
+      "class": "rule",
+      "note": "Whether the enclosure's key is in the pocket"
+    },
+    {
+      "where": "src/rules.gd:pen_falls_at",
+      "class": "rule",
+      "note": "The tick a piece begins to fall, and the one in which the last lies"
+    },
+    {
+      "where": "src/rules.gd:pen_down",
+      "class": "rule",
+      "note": "pen down"
+    },
+    {
+      "where": "src/rules.gd:_pen_stops",
+      "class": "rule",
+      "note": "pen stops"
+    },
+    {
+      "where": "src/rules.gd:pen_faced",
+      "class": "rule",
+      "note": "Whether the player stands before the enclosure's gate and looks at it, with no corn to strike there"
+    },
+    {
+      "where": "src/rules.gd:_pen_gate",
+      "class": "rule",
+      "note": "A press before the enclosure's gate turns its key, or says that there is none"
+    },
+    {
+      "where": "src/rules.gd:open_pen",
+      "class": "rule",
+      "note": "The enclosure's key is turned in its gate"
+    },
+    {
+      "where": "src/rules.gd:_pen_falls",
+      "class": "rule",
+      "note": "What falls in this tick"
+    },
+    {
+      "where": "src/rules.gd:_read_pen",
+      "class": "rule",
+      "note": "After a save was read"
+    },
+    {
+      "where": "src/rules.gd:_to_spawn",
+      "class": "rule",
+      "note": "to spawn"
+    },
+    {
       "where": "src/rules.gd:open_gate",
       "class": "rule",
       "note": "A key is turned in a gate"
@@ -1714,6 +1845,11 @@
       "note": "dim"
     },
     {
+      "where": "src/view/farm.gd:set_back",
+      "class": "presentation",
+      "note": "How far the house stands behind where its shape is drawn"
+    },
+    {
       "where": "src/view/farm.gd:path",
       "class": "presentation",
       "note": "Metres from here to the nearest path's edge; less than nothing is on it"
@@ -1726,7 +1862,7 @@
     {
       "where": "src/view/farm.gd:house",
       "class": "presentation",
-      "note": "house"
+      "note": "The house, as if its front wall stood at 2.4"
     },
     {
       "where": "src/view/farm.gd:board",
@@ -1969,6 +2105,11 @@
       "note": "`under`"
     },
     {
+      "where": "src/view/guide.gd:needs",
+      "class": "presentation",
+      "note": "How wide the panel has to be for these words"
+    },
+    {
       "where": "src/view/guide.gd:_draw",
       "class": "presentation",
       "note": "draw"
@@ -2057,6 +2198,11 @@
       "where": "src/view/hud.gd:_show_deal",
       "class": "presentation",
       "note": "Before a stand with something on it"
+    },
+    {
+      "where": "src/view/hud.gd:_show_turn",
+      "class": "presentation",
+      "note": "Before the enclosure's gate"
     },
     {
       "where": "src/view/hud.gd:_show_machine",
@@ -2337,6 +2483,71 @@
       "where": "src/view/pause.gd:for_fingers",
       "class": "presentation",
       "note": "The keys are for who has a keyboard"
+    },
+    {
+      "where": "src/view/pen.gd:panel",
+      "class": "presentation",
+      "note": "A panel along +x from 0, its outer side to +z"
+    },
+    {
+      "where": "src/view/pen.gd:gate",
+      "class": "presentation",
+      "note": "The gate, along +x from 0 to `wide`, its outer side to +z"
+    },
+    {
+      "where": "src/view/pen.gd:key",
+      "class": "presentation",
+      "note": "The key"
+    },
+    {
+      "where": "src/view/pen.gd:build",
+      "class": "presentation",
+      "note": "build"
+    },
+    {
+      "where": "src/view/pen.gd:_part",
+      "class": "presentation",
+      "note": "part"
+    },
+    {
+      "where": "src/view/pen.gd:resync",
+      "class": "presentation",
+      "note": "resync"
+    },
+    {
+      "where": "src/view/pen.gd:way_of",
+      "class": "presentation",
+      "note": "Which way a piece topples"
+    },
+    {
+      "where": "src/view/pen.gd:_free",
+      "class": "presentation",
+      "note": "free"
+    },
+    {
+      "where": "src/view/pen.gd:lean",
+      "class": "presentation",
+      "note": "How a piece lies now, out of its upright place"
+    },
+    {
+      "where": "src/view/pen.gd:show_tick",
+      "class": "presentation",
+      "note": "show tick"
+    },
+    {
+      "where": "src/view/pen.gd:_since",
+      "class": "presentation",
+      "note": "since"
+    },
+    {
+      "where": "src/view/pen.gd:on_its_way",
+      "class": "presentation",
+      "note": "Whether the key is on its way to the pocket"
+    },
+    {
+      "where": "src/view/pen.gd:_show_key",
+      "class": "presentation",
+      "note": "The key"
     },
     {
       "where": "src/view/shapes.gd:tri",
@@ -3259,6 +3470,11 @@
       "note": "pieces"
     },
     {
+      "where": "src/world_plan.gd:enclosure",
+      "class": "presentation",
+      "note": "The enclosure's fence, piece by piece, or {} in a plan without one"
+    },
+    {
       "where": "src/world_plan.gd:key_needs",
       "class": "presentation",
       "note": "The points for one more key, key by key"
@@ -3370,6 +3586,16 @@
         "class": "canonical"
       },
       {
+        "path": "enclosure",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
+        "path": "enclosure.*",
+        "type": "object",
+        "class": "canonical"
+      },
+      {
         "path": "rest",
         "type": "object",
         "class": "canonical"
@@ -3398,6 +3624,10 @@
       {
         "kind": "plant",
         "id_pattern": "^plant:[0-9]+$"
+      },
+      {
+        "kind": "gate",
+        "id_pattern": "^gate:enclosure$"
       }
     ],
     "events": {

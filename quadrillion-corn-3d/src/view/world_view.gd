@@ -12,6 +12,7 @@ const Bonuses := preload("res://src/view/bonuses.gd")
 const Words := preload("res://src/words.gd")
 const Flights := preload("res://src/view/flights.gd")
 const Fences := preload("res://src/view/fences.gd")
+const Pen := preload("res://src/view/pen.gd")
 const Landmarks := preload("res://src/view/landmarks.gd")
 const Water := preload("res://src/view/water.gd")
 const MOST_FALLING := 64                  # plants and cobs in the air at once, never more
@@ -89,6 +90,7 @@ var _rings: Dictionary = {}               # building -> its ring on the ground
 var landmarks: Node3D = null              # landmarks.gd: the trees and large rocks of the world of regions (#262)
 var water: MeshInstance3D = null          # water.gd: the sea and the creek
 var fences: Node3D = null                 # fences.gd: the fences and gates of the world of regions (#259); null in the world of two rings
+var pen: Node3D = null                    # pen.gd: the enclosure a new farm begins in (#265); null where there is none
 var _key_sign: Sprite3D = null            # a key over the gate that the key in the pocket opens (the world of regions, #258)
 var decks := 0                            # triangles of the bridges' decks: for a test
 var ground_pieces := 0                    # of the ground of the world of regions: how many are drawn, and of how many triangles: for a test and the profile
@@ -168,6 +170,8 @@ func resync() -> void:
 	_was = _is
 	if fences != null:
 		fences.resync()
+	if pen != null:
+		pen.resync()
 	show_tick()
 
 func _piece(mesh: Mesh, parent: Node = self) -> MeshInstance3D:
@@ -410,11 +414,16 @@ func _show_straw(now := false) -> void:
 ## The world ends at a fence, and the fence is where one is stopped.
 func _fence(paint: Material) -> void:
 	fences = null
+	pen = null
 	_key_sign = null
 	if _rules.plan != null:                           # the world of regions: a fence on every boundary of a region, and the gates in them
 		fences = Fences.new()
 		add_child(fences)
 		fences.build(_rules, paint)
+		if not _rules.pen.is_empty() and _rules.pen_at != _rules.PEN_GONE:
+			pen = Pen.new()
+			add_child(pen)
+			pen.build(_rules, paint)
 		return
 	const LONG := 3.2
 	var half: float = _rules.field.grid * _rules.field.cell * 0.5
@@ -521,13 +530,16 @@ func _show_badges() -> void:
 
 func _house(paint: Material) -> void:
 	var house: RefCounted = Farm.house(_rules.data)
+	var back := Farm.set_back(_rules.data)
 	for t: Dictionary in _rules.data["tools"]:                 # the stands of the shop are of one piece with it
 		if t.has("stand"):
-			var at := Vector3(_rules.stand(t).x, 0.06, _rules.stand(t).y)
+			var at := Vector3(_rules.stand(t).x, 0.06, _rules.stand(t).y - back)
 			house.box(at + Vector3(0, 0.28, 0), Vector3(0.86, 0.56, 0.86), Color("7c4f2a"))
 			house.box(at + Vector3(0, 0.60, 0), Vector3(0.96, 0.08, 0.96), Color("e8c287"))
-			Farm.board(house, _rules.data, t["id"], Vector3(at.x, 2.42, float(_rules.data["house"]["z1"]) - 0.06))
-	_piece(house.mesh(paint)).layers |= INDOORS
+			Farm.board(house, _rules.data, t["id"], Vector3(at.x, 2.42, float(_rules.data["house"]["z1"]) - back - 0.06))
+	var stands := _piece(house.mesh(paint))
+	stands.layers |= INDOORS
+	stands.position.z = back
 
 func _spot(id: String) -> Vector3:
 	return Vector3(_rules.data[id]["x"], 0.0, _rules.data[id]["z"])
@@ -569,7 +581,7 @@ static func popcorn_piece(s: RefCounted, at: Vector3, size: float) -> void:
 func _shop(paint: Material) -> void:
 	_stands = {}
 	var lamp := OmniLight3D.new()                     # the one lamp of the world: under the roof, on what is for sale
-	lamp.position = Vector3(0, 3.3, 6.2)
+	lamp.position = Vector3(0, 3.3, 6.2 + Farm.set_back(_rules.data))
 	lamp.omni_range = 10.0
 	lamp.omni_attenuation = 0.7
 	lamp.light_color = Color("ffe2b0")
@@ -824,6 +836,8 @@ func vista(delta: float) -> void:
 
 ## Where to next: for a quarter of a minute after a field's feast, the flag of the nearest field that still stands. Else null.
 func next_field() -> Variant:
+	if _rules.shut_in():
+		return null                                # nobody can get to another field yet
 	var newest := -100000
 	for id in _rules.cleared_at:
 		newest = maxi(newest, int(_rules.cleared_at[id]))
@@ -848,8 +862,12 @@ func wanted() -> String:
 		return "machine"
 	return "house" if _rules.tempts() else ""
 
-## Where the gate is that the key in the pocket opens, at the height of the eye; nothing without a key, or with no gate left.
+## Where the gate is that the key in the pocket opens, at the height of the eye; nothing without a key, or with no gate left. While the farm's first
+## enclosure stands it is that one's gate and no other.
 func gate_spot() -> Variant:
+	if _rules.shut_in():
+		var own: Vector2 = _rules.pen["gate"]["at"]
+		return Vector3(own.x, 1.2, own.y) if _rules.pen_key() and not Pen.on_its_way(_rules) else null
 	if _rules.keys_held() < 1 or _rules.next_gate() < 0:
 		return null
 	var at: Vector2 = _rules.plan.gate_place(_rules.plan.gates[_rules.next_gate()])["at"]
@@ -857,7 +875,7 @@ func gate_spot() -> Variant:
 
 ## A key turns over that gate, high enough to be seen over the corn from far.
 func _show_key_sign() -> void:
-	var at: Variant = gate_spot()
+	var at: Variant = gate_spot() if not _rules.shut_in() else null
 	if at == null:
 		if _key_sign != null:
 			_key_sign.visible = false
@@ -880,6 +898,8 @@ func show_tick() -> void:
 		_show_key_sign()
 	if fences != null:
 		fences.show_tick()
+	if pen != null:
+		pen.show_tick()
 	if water != null:
 		water.show_tick(_rules.tick)
 	for n in _rules.news:
@@ -1094,6 +1114,14 @@ func _show_mist() -> void:
 			"shot":
 				if age < 12:
 					count = _cloud(count, _mouth() + Vector3(0, 0.05 + 0.02 * age, 0), 0.10 + 0.03 * age, Color("fffdf4"), 0.5 * (1.0 - age / 12.0))
+			"pen_fell":                                # a piece of the enclosure's fence: the ground answers along its far edge
+				if age < 38 and pen != null and pen.way_of(int(n["piece"])) != 0:
+					var p: Dictionary = _rules.pen["pieces"][int(n["piece"])]
+					var t := age / 38.0
+					var out: Vector2 = p["out"] * float(pen.way_of(int(n["piece"])))
+					for k in 3:
+						var at: Vector2 = p["from"] + p["way"] * float(p["long"]) * (k + 0.5) / 3.0 + out * (float(_rules.pen["tall"]) * 0.75 + 0.9 * t)
+						count = _cloud(count, Vector3(at.x, 0.22 + 0.55 * t, at.y), 0.8 + 1.5 * t, Color("d8c39a"), 0.46 * (1.0 - t) * minf(1.0, age / 3.0))
 			"blast":
 				var t := age / 50.0
 				var mid: Vector3 = _flights._middle(int(n["plant"]), float(n["yaw"]))
@@ -1235,7 +1263,7 @@ func _last_blow() -> int:
 ## The eye between two ticks. `part` is how far the next one is, `turn` what the player has turned since the last one.
 func look(part: float, turn: Vector2) -> void:
 	camera.position = _was.lerp(_is, part)
-	var shaken: float = _flights.shake                  # the picture only: where one aims stays where it was
+	var shaken: float = _flights.shake + (pen.shake if pen != null else 0.0)                  # the picture only: where one aims stays where it was
 	camera.rotation = Vector3(clampf(_rules.pitch + turn.y - _kick + shaken * sin(_rules.tick * 1.9), -1.5, 1.5), _rules.yaw + turn.x, shaken * 0.8 * sin(_rules.tick * 2.3))
 	var shape := glass()                                    # upright, the width is what one needs to see
 	_upright = shape.y > shape.x

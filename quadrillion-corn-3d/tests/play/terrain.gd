@@ -39,13 +39,14 @@ func off_the_ground() -> float:
 func run() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
 	main.world_layout = "regions"                       # DEVELOPMENT (#257)
+	main.world_open = true                              # the enclosure a farm begins in (#265) was opened long ago: tests/play/pen.gd is about it
 	main.luck_seed = 7
 	root.add_child(main)
 	await process_frame
 	h = Hands.new(self, main, OS.get_environment("PLAY_OUT"))
 	ok(await h.play(), "into the game by the title's own buttons")
 	r = main.rules
-	r.guide = r.GUIDE.size()                            # FIXTURE: the first run is over
+	r.guide = r.asks.size()                            # FIXTURE: the first run is over
 	r.ledger = {"done": [], "opened": ["g1", "g2", "g3"], "crossed": ["g1", "g2", "g3"]}      # FIXTURE: every gate is open
 	r._fence_up()
 	main.view.resync()

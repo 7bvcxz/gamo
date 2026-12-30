@@ -14,9 +14,9 @@ func plan_data() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string("res://data/world_regions.json"))
 
 func regions(luck_seed := 1) -> RefCounted:
-	return fresh(luck_seed, func(d: Dictionary) -> void:
+	return let_out(fresh(luck_seed, func(d: Dictionary) -> void:
 		d["world"]["layout"] = "regions"
-		d["world_plan"] = plan_data())
+		d["world_plan"] = plan_data()))      # (what is asked here is not about the enclosure a farm begins in: tests/test_pen.gd)
 
 ## Every cell one comes to from `from`, going from a cell to its four neighbours. `through` says whether a cell can be stood on; `open` which gates are.
 func flood(p: RefCounted, from: int, through: Callable, open: Array) -> PackedByteArray:

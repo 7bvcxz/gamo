@@ -30,12 +30,17 @@ const HEARD := {
 	"locked": [["no"], 0.45, ""],
 	"found": [["collect"], 0.42, ""],
 	"crossed": [["collect"], 0.8, ""],
+	"pen_key": [["key_up"], 0.8, ""],
+	"pen_locked": [["no"], 0.45, ""],
+	"pen_turned": [["unlock"], 0.95, ""],
+	"pen_fell": [["plank_1", "plank_2", "plank_3"], 0.72, ""],
+	"pen_down": [["free"], 0.85, ""],
 }
 const KEY_AFTER := 150                    # ticks from a key being made to its sound: with its show (keys.gd WAITS), after the field's feast
 ## What a blow of a tool adds to the sound of the plants.
 const TOOLS := {"rake": ["rake", 0.5], "vacuum": ["suck", 0.42]}
 ## What a phone does at it, in thousandths of a second: the longest of a tick, and not again before BUZZ_GAP. [초안]
-const FELT := {"hit": 9, "harvested": 16, "bonk": 14, "shot": 12, "refused": 28, "sold": 24, "bought": 24, "got": 40, "fired": 36, "blast": 80, "cleared": 140, "locked": 24, "gate": 60, "crossed": 40}
+const FELT := {"hit": 9, "harvested": 16, "bonk": 14, "shot": 12, "refused": 28, "sold": 24, "bought": 24, "got": 40, "fired": 36, "blast": 80, "cleared": 140, "locked": 24, "gate": 60, "crossed": 40, "pen_key": 60, "pen_locked": 24, "pen_turned": 50, "pen_fell": 22}
 const BUZZ_GAP := 6                        # ticks
 const WIND := [0.07, 0.15]                 # how loud the wind is: in the yard, and in the leaves
 const STRIDE := 1.75                       # metres between two footfalls that are heard

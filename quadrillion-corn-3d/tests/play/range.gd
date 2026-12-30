@@ -36,6 +36,7 @@ func told(kind: String) -> int:
 
 func run() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
+	main.world_open = true                              # the enclosure a farm begins in (#265) was opened long ago: tests/play/pen.gd is about it
 	main.world_layout = "rings"               # the world before 0.1.11, where the places and the fields' gifts of this script are (#264). What it shows, the tools' reach, is the same in the world of regions; there tests/test_gifts.gd and tests/play/terrain.gd ask for it
 	main.title_first = false                    # FIXTURE: straight into the game. The title has tests/test_title.gd, and first_sale and session press Play
 	root.add_child(main)

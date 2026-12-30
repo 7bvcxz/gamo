@@ -58,6 +58,33 @@
         ],
         "until": 1000
       }
+    },
+    {
+      "id": "first-enclosure",
+      "type": "save",
+      "title": "Checkpoints with the key in the pocket and while the fence falls",
+      "requirements": [
+        "REQ-SAVE",
+        "REQ-PEN"
+      ],
+      "paths": [
+        "src/**",
+        "data/**"
+      ],
+      "kinds": [
+        "code",
+        "save"
+      ],
+      "risk": "medium",
+      "timeout_s": 1200,
+      "with": {
+        "scenario": "first-enclosure",
+        "checkpoints": [
+          18900,
+          19060
+        ],
+        "until": 19250
+      }
     }
   ]
 }

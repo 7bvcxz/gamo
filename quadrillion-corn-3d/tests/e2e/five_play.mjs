@@ -6,11 +6,19 @@
 // 1. The owner's failure (#247): the left thumb on the stick, the right on the strike button, both down, and then every way the two can move, land and
 //    leave. The head may turn only while the right thumb is dragged, and by what it is dragged.
 // 2. The first run: ten corn, the machine, the stall ($10), the hand ($5).
+// 2b. Since Step 32 (#265) a farm begins in an enclosure: the thumbs finish the hundred of the first field, take the key to the gate, tap once before it
+//    and walk out over the fence when it is down. In a build under test '?pen=open' leaves it out (a fixture), and then this is left out too.
 // 3. The house: a tool is taken for nothing at the price that is written on it (the demo's rule).
 // 4. A large harvest with it, the machine, the stall; again until the five minutes are over.
+import zlib from 'node:zlib';
 import { num } from './lib.mjs';
 
-export async function five(io, { seconds = 300, tool = 'rocket' } = {}) {
+const GATE = -9.4;                                                      // data/world_regions.json enclosure: the gate is in the middle of the north side
+const PLANT = (i) => [-4.4 + 0.8 * (i % 10), Z0 + 0.8 * Math.floor(i / 10)];      // the first field's cells in their order: ten rows of ten
+const Z0 = -7.6;
+/** The save says -1 while the enclosure stands and the tick in which its key was turned after that (or less than -1 where there never was one). All of it lies 154 ticks later. */
+export const down = (s) => s.pen_at !== -1 && s.tick > s.pen_at + 154;
+export async function five(io, { seconds = 300, tool = 'rocket', until = '' } = {}) {
   const { put, lift, flush, wait, W, H, shot, data, ok } = io;
   const say = (what, o) => console.log('FIVE', JSON.stringify({ what, ...o }));
   const strike = [W - 130, H - 140], stick = [190, H - 200], jump = [W - 108, H - 312], open = [W * 0.58, H * 0.30];
@@ -92,6 +100,40 @@ export async function five(io, { seconds = 300, tool = 'rocket' } = {}) {
   await tap(W / 2, 106 + (H - 122) / 2); await wait(1200); await tick();      // the hand alone is in the middle of the page (upgrades.gd _fit)
   note('hand'); ok(s.owned.hand === 1 && num(s.cents) === 500 && s.guide === 6, `the hand is bought for $5: all six of the first run are done (${JSON.stringify(s.owned)})`);
   await shot('five_02_hand_bought'); await tap(W - 58, 58); await wait(700);
+
+  // ---- 2b. the enclosure (Step 32) -------------------------------------------------------------------------------------------------------------
+  // which of the hundred stand yet is read from the save (the field's own bytes, packed by the engine); the thumbs go up column after column from the south,
+  // a step on whenever the plant before the eyes is gone
+  const stands = () => { const b = Buffer.from(s.fields.f00.bytes, 'base64'); return [...zlib.zstdDecompressSync(b.subarray(8, 8 + b.readUInt32LE(4)))].map((hp, i) => [hp, PLANT(i)]).filter(([hp]) => hp > 0).map(([, p]) => p); };
+  if (s.pen_at === -1) {
+    await turn(0); let thin = false;
+    for (const from = Date.now(); s.harvested < 100 && Date.now() - from < 900000;) {
+      const up = stands(); if (!up.length) break;
+      const x = up.reduce((a, p) => (Math.abs(p[0] - where(s)[0]) < Math.abs(a - where(s)[0]) ? p[0] : a), 99);
+      const column = up.filter((p) => p[0] === x).sort((a, b) => b[1] - a[1]), south = column[0][1];
+      await walk([where(s)[0], lanes.yard]); await walk([x, lanes.yard], 0.25);
+      const b = id++; await put(b, ...strike);                       // the striking thumb rests on its button for the whole column; the other one steps on when a plant is gone
+      for (const [, z] of column) {
+        await walk([x, z + 1.05], 0.22, 8000);
+        for (const t = Date.now(); Date.now() - t < 20000 && stands().some((p) => p[0] === x && p[1] === z);) { await wait(120); await tick(); }
+      }
+      await lift(b); await tick();
+      if (!thin && s.harvested >= 60) { thin = true; await shot('five_02b_the_field_grows_thin'); }
+      say('column', { x, from: south, cut: s.harvested, left_of_the_field: stands().length, game_s: +((s.tick - t0) / 60).toFixed(1) });
+    }
+    note('field done'); ok(s.harvested === 100 && s.pen_at === -1 && stands().length === 0, `the whole hundred by two thumbs, and the enclosure stands (${s.harvested})`);
+    await wait(1100); await shot('five_02c_the_key'); await wait(2200);
+    await walk([where(s)[0], lanes.yard]); await walk([0, lanes.yard]); const off = await walk([0, GATE + 1.6], 0.4); await turn(0);
+    await wait(300); await shot('five_02d_before_the_gate'); note('at the gate'); ok(off < 1.0 && s.pen_at === -1, `before the gate, which waits for a press (${off.toFixed(2)} m off)`);
+    await tap(...strike); await wait(450); await shot('five_02e_the_key_turns'); await wait(500); await shot('five_02f_it_falls'); await tick();
+    note('turned'); ok(s.pen_at !== -1, 'one tap of the strike button turns the key');
+    for (const from = Date.now(); !down(s) && Date.now() - from < 20000;) { await wait(200); await tick(); }
+    note('down'); await shot('five_02g_down');
+    await walk([0, GATE - 2.0], 0.6); ok(where(s)[1] < GATE - 0.6 && down(s), `and the thumbs walk out over it (${where(s).map((v) => v.toFixed(1))}): it is gone for good`);
+    await shot('five_02h_outside');
+    if (until === 'out') { mark(); return { firsts_game_s: at, marks, end: { harvested: s.harvested, dollars: num(s.cents) / 100, corn: s.corn } }; }
+    await walk([0, lanes.yard]);
+  }
 
   // ---- 3. the house --------------------------------------------------------------------------------------------------------------------------
   const t = data.tools.find((x) => x.id === tool); const money = num(s.cents);

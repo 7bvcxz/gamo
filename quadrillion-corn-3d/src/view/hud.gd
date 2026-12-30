@@ -41,6 +41,13 @@ var deal_free: Label = null                # beside the price while the demo giv
 var map_button: Button = null             # under the money, left of the upgrades: the map of the whole world (#263). Only where there is a world of regions
 var map_key: Label = null
 var keys: Control = null                  # keys.gd: how far the next key is and the keys in the pocket, left of the money (the world of regions, #258)
+var turn: PanelContainer = null            # before the enclosure's gate (#265): the key and a press, or what is still to be cut for it
+var turn_icon: TextureRect = null
+var turn_hand: TextureRect = null
+var turn_text: Label = null
+var _own_key: Texture2D = preload("res://assets/icons/pen_key.svg")
+var _lock: Texture2D = preload("res://assets/icons/lock.svg")
+var _corn: Texture2D = preload("res://assets/icons/corn.svg")
 var gain: Label = null                    # what the last sale brought
 
 func build() -> void:
@@ -126,6 +133,23 @@ func build() -> void:
 	deal_text = _text(34, deal)
 	deal_free = _text(26, deal)
 	deal_free.add_theme_color_override("font_color", Color("9be870"))
+	turn = PanelContainer.new()
+	turn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var behind := StyleBoxFlat.new()
+	behind.bg_color = Color(0.09, 0.13, 0.11, 0.80)
+	behind.set_corner_radius_all(20)
+	behind.set_content_margin_all(8)
+	behind.content_margin_left = 16
+	behind.content_margin_right = 16
+	turn.add_theme_stylebox_override("panel", behind)
+	add_child(turn)
+	var in_it := HBoxContainer.new()
+	in_it.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	in_it.add_theme_constant_override("separation", 8)
+	turn.add_child(in_it)
+	turn_icon = _icon("pen_key", 54, in_it)
+	turn_hand = _icon("click", 54, in_it)
+	turn_text = _text(32, in_it)
 	bonuses = Bonuses.new()
 	add_child(bonuses)
 	guide = Guide.new()
@@ -225,7 +249,7 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	_say(field_text, "%s / %s" % [number(rules.field.cut[c]), number(int(rules.field.clusters[c]["size"]))] if c >= 0 else "")
 	field_text.modulate = Color("ffd23f") if c >= 0 and rules.cleared(c) else Color.WHITE
 	keys.show_tick(rules, purse, paused, fingers)
-	map_button.visible = rules.keyed()             # the published world of two rings has no map
+	map_button.visible = rules.keyed() and not rules.shut_in()      # the world of two rings has no map, and in the enclosure a farm begins in there is nothing yet to look up
 	bonuses.room_right = keys.left() if absf(keys.row() - bonuses.row(fingers)) < 42.0 else INF      # on the same row: what is given for good ends where the keys begin
 	bonuses.show_tick(rules, field_box, paused, fingers)
 	var plates := "%s %s %s %s %s %s %s %s" % [field_box.get_rect(), field_text.text != "", purse.get_rect(), bags.get_rect(), size, popcorn_box.visible, machine_box.visible, corn_text.size]
@@ -250,6 +274,7 @@ func show_tick(rules: RefCounted, paused: bool, fingers := false) -> void:
 	dot.position = size * 0.5 - dot.size * 0.5
 	dot.color = Color("ffe066") if not rules.targets().is_empty() or (rules.held == "gun" and rules.ammo + rules.corn > 0) else Color(1, 1, 1, 0.75)
 	_show_deal(rules)
+	_show_turn(rules, fingers)
 	bar.visible = not paused
 	bar.show_tick(rules)
 	corn_icon.modulate = Color.WHITE if _since(rules, "empty") > 20 else Color(1.0, 0.35, 0.3)      # the gun wants a corn and there is none
@@ -300,6 +325,21 @@ func _show_deal(rules: RefCounted) -> void:
 	deal.modulate = Color.WHITE if can else Color(0.62, 0.64, 0.63, 0.9)
 	deal.size = Vector2.ZERO
 	deal.position = size * 0.5 + Vector2(-deal.size.x * 0.5 + (9.0 * sin(since * 1.1) * (1.0 - since / 24.0) if since < 24 else 0.0), 26.0 - (5.0 * absf(sin(rules.tick * 0.09)) if can else 0.0))
+
+## Before the enclosure's gate: with the key, the key and a press; without it, a lock and how much of the field is cut. A press without the key shakes it.
+func _show_turn(rules: RefCounted, fingers: bool) -> void:
+	turn.visible = rules.pen_faced()
+	if not turn.visible:
+		return
+	var has: bool = rules.pen_key()
+	var k: int = rules.pen_field()
+	turn_icon.texture = _own_key if has else _lock
+	turn_hand.texture = (_hand if fingers else _click) if has else _corn
+	turn_text.visible = not has
+	_say(turn_text, "%d/%d" % [rules.field.cut[k], int(rules.field.clusters[k]["size"])])
+	var since := _since(rules, "pen_locked")
+	turn.size = Vector2.ZERO
+	turn.position = size * 0.5 + Vector2(-turn.size.x * 0.5 + (9.0 * sin(since * 1.1) * (1.0 - since / 24.0) if since < 24 else 0.0), -130.0 - turn.size.y - (6.0 * absf(sin(rules.tick * 0.09)) if has else 0.0))      # above the lock: it is lower than the eyes, so that nothing it says is ever drawn over the keyhole
 
 func _show_machine(rules: RefCounted) -> void:
 	var pops: bool = rules.popping_until != 0

@@ -43,6 +43,7 @@ func _initialize() -> void:
 
 func run() -> void:
 	main = load("res://scenes/main.tscn").instantiate()
+	main.world_open = true                         # what is asked here is not about the enclosure a farm begins in (tests/test_pen.gd)
 	main.title_first = false                       # FIXTURE: straight into the game
 	main.world_layout = "regions"
 	main.luck_seed = 3

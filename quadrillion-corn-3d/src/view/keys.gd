@@ -10,10 +10,12 @@ const STANDS := 78                         # until it leaves for the pocket
 const LANDS := 104                         # until it is there, and counts
 const NO := 30                             # ticks the gauge shakes when a gate was tried without a key
 const OVER := 210                          # ticks the sign of the jump stands after a gate was passed for the first time (#259)
+const Pen := preload("res://src/view/pen.gd")
 const MOST_PIPS := 6                       # a key that costs more is a number alone
 
 var _rules: RefCounted = null
 var _icon: Texture2D = preload("res://assets/icons/key.svg")
+var _own: Texture2D = preload("res://assets/icons/pen_key.svg")      # the key of the enclosure a farm begins in (#265)
 var _jump: Texture2D = preload("res://assets/icons/jump.svg")
 var over_box := Rect2()                    # where the sign of the jump was laid last, for a test; empty when there is none
 var _font: Font = ThemeDB.fallback_font
@@ -57,9 +59,15 @@ func show_tick(rules: RefCounted, purse: Control, paused: bool, _fingers := fals
 	showing = false
 	if not rules.keyed():
 		return
+	_right = Vector2(purse.position.x - 22.0, purse.position.y + purse.size.y * 0.5)
+	if rules.shut_in():                            # in the enclosure there is one key, its own: nothing is said yet of those of the regions
+		over_box = Rect2()
+		if rules.pen_key() and not Pen.on_its_way(rules):
+			held_box = Rect2(_right.x - 56.0, _right.y - 21.0, 56.0, 42.0)
+		queue_redraw()
+		return
 	var s := state()
 	showing = int(s["age"]) >= 0
-	_right = Vector2(purse.position.x - 22.0, purse.position.y + purse.size.y * 0.5)
 	var x := _right.x
 	if int(s["need"]) > 0:
 		var wide := _gauge_wide(s)
@@ -115,6 +123,14 @@ func _ring(colour: Color) -> StyleBoxFlat:
 
 func _draw() -> void:
 	if _rules == null or not _rules.keyed():
+		return
+	if _rules.shut_in():
+		if held_box.size.x > 0.0:
+			var landed := _since("pen_key") - Pen.KEY_WAITS - Pen.KEY_FLIES
+			draw_set_transform(held_box.get_center(), 0.0, Vector2.ONE * (1.0 + 0.45 * sin(PI * clampf(landed / 26.0, 0.0, 1.0))))
+			_plate(Rect2(-held_box.size * 0.5, held_box.size), false)
+			draw_texture_rect(_own, Rect2(-18, -18, 36, 36), false)
+			draw_set_transform(Vector2.ZERO)
 		return
 	var s := state()
 	var no := _since("locked")

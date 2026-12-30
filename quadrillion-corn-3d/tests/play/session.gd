@@ -7,6 +7,8 @@ extends SceneTree
 ## Step 22: ONLY=hand|rake|vacuum|rocket is a player of the demo who takes that one tool and no other. POLICY=paid is the game as it would be sold (the tools
 ## cost what their tags say): a PROFILE, not the demo that is published. FIRST=tools saves for the next tool before any upgrade but the first of the hand.
 ## What there is at 90 seconds and at 5, 15 and 30 minutes is written down in passing (marks), so that one long sitting answers for the short ones.
+## Step 32: a farm begins in its enclosure: the hands finish the hundred of the first field, turn the key and wait for the fence to fall; the house and its tools are after that.
+## EARLY=1 is a player who then goes into the house before anything else.
 ## `slow` turns at under half the speed and stands still for a moment before everything it does. GUN=1 also buys the gun, which cuts nothing.
 ## Step 25, 31: the world of regions is what is published since 0.1.11 (WORLD=rings is the world before it). The hands cut only the fields of the regions whose gates are open,
 ## and with a key in the pocket they walk to the next gate, look at it, press the button before it and walk through (Step 26: until then the script
@@ -105,7 +107,7 @@ func wanted() -> Dictionary:
 		for u in r.data["upgrades"]:
 			if r.shown(u["id"]) and r.price(u["id"]) >= 0 and (FIRST != "tools" or r.level("hand") >= 1 or u["id"] == "hand"):
 				all.append({"kind": "upgrade", "id": u["id"], "cents": r.price(u["id"])})
-	if buys in ["all", "tools"]:
+	if buys in ["all", "tools"] and not r.shut_in():      # the house is outside the first enclosure (Step 32)
 		for t in r.data["tools"]:
 			if ONLY != "" and t["id"] != ONLY:
 				continue                              # this player takes one tool and no other
@@ -191,10 +193,14 @@ func plant() -> int:
 
 ## Whether a field is in a region whose gate is open. In the world of two rings every field is.
 func reached(k: int) -> bool:
+	if r.shut_in():
+		return k == r.pen_field()
 	return not r.keyed() or (r.plan.data["chain"] as Array).find(r.field.clusters[k]["region"]) <= r.keys_spent()
 
 ## With a key in the pocket: to the gate it opens, on foot; a press before it, looking at it; and through it.
 func to_the_gate() -> void:
+	if r.pen_key():
+		await out_of_the_pen()
 	while r.keyed() and r.keys_held() > 0 and r.next_gate() >= 0 and not over():
 		var n: int = r.next_gate()
 		var g: Dictionary = r.plan.gates[n]
@@ -228,6 +234,40 @@ func to_the_gate() -> void:
 		h.note("through the gate", {"gate": g["id"], "region": r.region()})
 		await over_the_fence(where, g["id"])
 		await the_map(g["id"])
+
+## Step 32: with the key of the first enclosure: to its gate, one press before it, and out when the fence is down.
+func out_of_the_pen() -> void:
+	var from: int = r.tick
+	var gate: Vector2 = r.pen["gate"]["at"]
+	first("pen_key")
+	await think()
+	var there: bool = await h.go(gate + Vector2(0, 1.5), 0.6)
+	for i in 300:
+		if h.turn_to(gate, 1.1):
+			break
+		await physics_frame
+	await h.ticks(2)
+	h.button(true)
+	pressed += 1
+	await h.ticks(4)
+	h.button(false)
+	first("pen_turned")
+	while r.shut_in() and r.tick < from + 3600 and not over():
+		await physics_frame
+	if not over() and (not there or r.shut_in()):
+		print("FAIL the first enclosure did not open")
+		failures += 1
+		return
+	first("pen_down")
+	account("walk", from)
+	if OS.get_environment("EARLY") == "1" and ONLY != "" and ONLY != "hand" and r.free_tools():
+		from = r.tick                                   # a player of the demo who goes into the house before anything else
+		if not await shop(ONLY):
+			failures += 1
+			print("FAIL %s was not taken before anything else" % ONLY)
+		account("shop", from)
+		first(ONLY)
+		h.note("taken first", {"id": ONLY, "guide": r.guide, "cents": r.cents})
 
 ## Step 31: the fence of the gate that was just passed is jumped, back and forth, by Space, six metres along it from the gate. Written down, and a
 ## failure of the run if it does not carry over: this is the route's own claim (#264).
@@ -308,7 +348,7 @@ func cut() -> void:
 	pressed += 1
 	var until: int = last if w.is_empty() else mini(last, r.tick + 60 * 60)
 	while r.corn < need and r.tick < until:
-		if r.keyed() and r.keys_held() > 0 and r.next_gate() >= 0:
+		if r.pen_key() or (r.keyed() and r.keys_held() > 0 and r.next_gate() >= 0):
 			break                                    # a key: the gate first
 		var at: int = r.aimed()
 		if at < 0 or r.field.hp[at] <= 0:
@@ -361,14 +401,6 @@ func run() -> void:
 		h.turn_speed = deg_to_rad(110.0)
 	var m := Vector2(r.data["machine"]["x"], r.data["machine"]["z"])
 	var s := Vector2(r.data["stall"]["x"], r.data["stall"]["z"])
-	if OS.get_environment("EARLY") == "1" and ONLY != "" and ONLY != "hand" and r.free_tools():
-		var from0: int = r.tick                         # a player of the demo who goes into the house before anything else
-		if not await shop(ONLY):
-			failures += 1
-			print("FAIL %s was not taken before anything else" % ONLY)
-		account("shop", from0)
-		first(ONLY)
-		h.note("taken first", {"id": ONLY, "guide": r.guide, "cents": r.cents})
 	while not over() and failures == 0:
 		await cut()
 		await to_the_gate()

@@ -114,3 +114,13 @@
 - 울타리를 그리는 값: `tests/play.sh fence_frames`(같은 화면을 울타리가 있을 때와 없을 때 번갈아 다섯 번).
 - 계획의 그림을 다시 그리기: `godot --headless --path quadrillion-corn-3d --script res://tools/world_map.gd` → `design/world_plan.svg`.
 
+## 첫 울타리 (#265)
+
+새 농장은 높은 울타리 안에서 시작한다. 집·도구·다른 밭에 관한 시험은 울타리가 이미 없는 농장에서 해야 한다.
+
+- 규칙 시험: `tests/kit.gd`의 `let_out(r)`. 장면 시험: `main.world_open = true`(장면을 트리에 넣기 전). 브라우저의 디버그 빌드: 주소 뒤에 `?pen=open`. 데스크톱의 디버그 빌드: `-- --pen=open`. Studio: 명령 `open_enclosure`. 모두 **고정 상황**이다. 릴리스 빌드에는 그런 길이 없다.
+- 규칙: `tests/run.sh 'pen$'`(79가지). 안에 정확히 100그루, 모든 그루에 닿음, 벽마다 걷기·뛰기·모서리·빠른 걸음으로 밀기, 로켓과 손이 밖의 것을 베지 못함, 열쇠와 문, 조각마다 넘어지는 때와 지나갈 수 있는 때, 세이브의 모든 상태(새것, 하던 것, 다 벤 것, 이미 연 것, 무너지는 도중), 옛 판의 세이브.
+- 처음부터 끝까지, 키와 마우스: `tests/play.sh pen`(제목 → 옥수수 열 → 판매 → 손 → 100그루 → 열쇠 → 문 → 밖 → 제목 → 이어 하기). 그림 없이 빠르게: `DRAW=0 PLAY_ARGS="--fixed-fps 60"`. 느린 손: `HANDS=slow`.
+- 처음부터 끝까지, 두 엄지: `tests/web.sh pen`(폰 **모양의** 페이지). 실시간이라 8분쯤 걸린다. 실제 폰은 `PEN=1 RELEASE=1 tests/web.sh handset`.
+- 화면마다 한 장: `tests/play.sh pen_frames`(고정 상황. 벽 네 면, 문, 구멍, 열쇠, 무너지는 열한 순간, 뒤).
+- Studio: 시나리오 `first-enclosure`(키만으로 100그루와 문까지). 규칙이나 자리가 바뀌면 다시 짠다: `PLAN=enclosure godot --headless --path . --script res://tests/play/plan_keys.gd`. 체크포인트는 열쇠를 든 때와 울타리가 무너지는 도중에 하나씩.

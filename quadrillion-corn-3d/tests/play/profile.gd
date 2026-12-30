@@ -99,13 +99,21 @@ func run() -> void:
 	var r: RefCounted = main.rules
 	var f: RefCounted = r.field
 	await h.ticks(30)
+	if r.penned():                              # Step 32 (#265): the enclosure a farm begins in, and its fall. FIXTURE: the gate is opened here, not by play (tests/play/pen.gd plays it)
+		await measure("in the first enclosure, turning", 4.0, func() -> void: r.yaw = wrapf(r.yaw + 0.03, -PI, PI))
+		r.yaw = 0.0
+		r.pen_at = r.tick
+		await measure("the enclosure falls", 3.5)
+		ok(not r.shut_in(), "and is down")
+		main.set_qa(true)
 	await measure("a new game, standing", 4.0)
 	saves("a new game's save")
 	await place(Vector2(0.4, -48.0), 0.0)
 	r.hold("vacuum")
 	h.button(true)
 	h.key(KEY_W, true)
-	var all := await measure("through several fields with the vacuum on, 20 s", 20.0, func() -> void: r.yaw = 0.9 * sin(r.tick / 220.0) + 0.5)
+	var began: int = r.tick
+	var all := await measure("through several fields with the vacuum on, 20 s", 20.0, func() -> void: r.yaw = 0.9 * sin((r.tick - began + 290) / 220.0) + 0.5)      # (the same swing whatever was measured before it: 290 is the tick it began at until Step 32)
 	h.key(KEY_W, false)
 	h.button(false)
 	await h.shot("1_mown")

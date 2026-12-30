@@ -18,7 +18,8 @@ func _initialize() -> void:
 				r.field.hp[c] = 0
 			r.field.cut[k] = int(r.field.clusters[k]["size"])
 			r._done(k)
-	r.guide = r.GUIDE.size()                           # the first run is over
+	r.pen_at = r.PEN_GONE                              # and the enclosure it began in (#265) is down
+	r.guide = r.asks.size()                            # the first run is over
 	r.harvested = 3100 if r.keys_held() > 0 else 12
 	r.corn = 4
 	r.tick = 60000

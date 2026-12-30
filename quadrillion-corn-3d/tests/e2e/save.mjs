@@ -32,7 +32,7 @@ const old = structuredClone(rules); delete old.corn_now; const hp = Buffer.alloc
 old.cents = 222; old.field_hp = { is: 'an old save', bytes: hp.toString('base64') };
 // the second save, in which the last step's new game is, goes: it was written last, and Enter would go on with it and not with the old one
 await next(put({ [KEY]: JSON.stringify({ schema: 2, rules: old }) }) + `localStorage.removeItem(${JSON.stringify(slot(2))}); localStorage.removeItem(${JSON.stringify(slot(2) + '.before')});`); n = await flush(g.page);
-ok(n.cents === 222 && n.harvested === rules.harvested && n.tick > rules.tick && JSON.parse(await text()).schema === 5, 'a save of schema 2 is read, and written as schema 5 (this build\'s) from then on');
+ok(n.cents === 222 && n.harvested === rules.harvested && n.tick > rules.tick && JSON.parse(await text()).schema === 6, 'a save of schema 2 is read, and written as schema 6 (this build\'s) from then on');
 await g.page.screenshot({ path: `${out}/01_from_schema_2.png` });
 ok(g.errors.length === 0, `no error in the console ${JSON.stringify(g.errors.slice(0, 3))}`);
 await g.close(); end();

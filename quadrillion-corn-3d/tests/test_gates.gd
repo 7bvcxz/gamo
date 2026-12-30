@@ -14,12 +14,12 @@ func plan_data() -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string("res://data/world_regions.json"))
 
 func regions(change := Callable()) -> RefCounted:
-	return fresh(1, func(d: Dictionary) -> void:
+	return let_out(fresh(1, func(d: Dictionary) -> void:
 		d["world"]["layout"] = "regions"
 		d["world_plan"] = plan_data()
 		d["world_plan"]["keys"]["need"] = [2, 3, 3]     # the prices these checks were written with (Step 25): what is asked here is how keys work, not what they cost today
 		if change.is_valid():
-			change.call(d))
+			change.call(d)))      # (what is asked here is not about the enclosure a farm begins in: tests/test_pen.gd)
 
 func place_of(r: RefCounted, id: String) -> int:
 	return r.field.clusters.find_custom(func(c: Dictionary) -> bool: return c["id"] == id)
@@ -441,6 +441,7 @@ func in_the_scene() -> void:
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	main.title_first = false                       # FIXTURE: straight into the game
 	main.world_layout = "regions"
+	main.world_open = true
 	main.luck_seed = 3
 	root.add_child(main)
 	await ticks(4)

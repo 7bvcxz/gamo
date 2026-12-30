@@ -28,6 +28,8 @@ const WORDS := {
 	"guide_take": {"en": "Take the popcorn", "ko": "팝콘 꺼내기"},
 	"guide_sell": {"en": "Sell popcorn", "ko": "팝콘 팔기"},
 	"guide_hand": {"en": "Upgrade your hand", "ko": "손 업그레이드"},
+	"guide_field": {"en": "Cut the whole field", "ko": "밭 모두 거두기"},
+	"guide_gate": {"en": "Open the gate", "ko": "열쇠로 문 열기"},
 }
 
 static var lang := ""                      # "en" or "ko"; "" until it is asked for the first time. A test sets it

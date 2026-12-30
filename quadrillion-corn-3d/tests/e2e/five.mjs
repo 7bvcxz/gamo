@@ -4,10 +4,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { open, flush, judge, fingers, glassOf } from './lib.mjs';
 import { five } from './five_play.mjs';
-const [folder, out, seconds = '300', tool = 'rocket', way = ''] = process.argv.slice(2);      // way: 'upright' is a phone held upright, with the game on its side (#256)
+const [folder, out, seconds = '300', tool = 'rocket', way = '', pen = 'open'] = process.argv.slice(2);      // way: 'upright' is a phone held upright, with the game on its side (#256)
 const { ok, end } = judge();
 const size = way === 'upright' ? { width: 390, height: 844 } : { width: 844, height: 390 };
-const g = await open(folder, { size, phone: true, scale: 1 });      // through the title by fingers: New Game, the first save
+const g = await open(folder, { size, phone: true, scale: 1, query: pen === 'open' ? '?pen=open' : '' });      // FIXTURE by default (Step 32): the farm begins outside its first enclosure, which tests/e2e/pen.mjs plays; a last word 'pen' (and some 540 seconds) plays all of it in one      // through the title by fingers: New Game, the first save
 const cdp = await g.context.newCDPSession(g.page);
 const { unit, W, H, turn } = glassOf(size);
 const { put, lift } = fingers((type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints }), () => unit, turn);

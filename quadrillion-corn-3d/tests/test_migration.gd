@@ -54,7 +54,7 @@ func old_farm(n: int) -> Dictionary:
 	r.harvested = 100 * n * n
 	r.pos = [Vector3(1.0, 0, -6.0), Vector3(60.0, 0, -70.0), Vector3(-90.0, 0, 80.0)][n - 1]      # where the third stood there is a locked region now, where the second stood a fence
 	var save: Dictionary = Save.plain(r.to_save())
-	for newer: String in ["ledger", "found", "gives"]:
+	for newer: String in ["ledger", "found", "gives", "pen_at"]:
 		save.erase(newer)                              # 0.1.10 wrote none of these
 	var body := JSON.stringify(save, "", true, true)
 	return {"rules": r, "text": "{\"schema\":4,\"sum\":\"" + body.md5_text() + "\",\"at\":" + str(1766000000 + n) + ",\"rules\":" + body + "}", "whole": whole, "half": half}
@@ -66,7 +66,7 @@ func run() -> void:
 	var old: Array = [old_farm(1), old_farm(2), old_farm(3)]
 	for n in 3:
 		Save._keep(Save.slot_path(n + 1), old[n]["text"])
-	ok(Save.peek(Save.slot_path(2))["is"] == "good" and Save.SCHEMA == 5 and Save.READS.has(4), "three saves as 0.1.10 left them (schema 4) lie in the three places; this build writes schema %d and reads 4" % Save.SCHEMA)
+	ok(Save.peek(Save.slot_path(2))["is"] == "good" and Save.SCHEMA == 6 and Save.READS.has(4), "three saves as 0.1.10 left them (schema 4) lie in the three places; this build writes schema %d and reads 4" % Save.SCHEMA)
 	main = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)                           # through the title, as a player comes
 	await ticks(6)
@@ -80,7 +80,7 @@ func run() -> void:
 	back.from_save(kept["rules"])
 	ok(kept["is"] == "good" and back.field.hp == was.field.hp and back.cents == was.cents and back.pos == was.pos and back.plan == null, "the copy that lies beside the second save is read by the old world as the farm it was, to the plant and to the place: nothing is lost by the move")
 	var newer := Save._text(Save.slot_path(2))
-	ok(newer.begins_with("{\"schema\":5,") and not [2, 3, 4].has(5), "what this build wrote there is schema 5, which 0.1.10 (it reads 2, 3 and 4) does not take for a save of its own: it offers no farm there, and writes over nothing")
+	ok(newer.begins_with("{\"schema\":6,") and not [2, 3, 4].has(6), "what this build wrote there is schema 6, which 0.1.10 (it reads 2, 3 and 4) does not take for a save of its own: it offers no farm there, and writes over nothing")
 	main.queue_free()
 	await create_timer(0.3).timeout
 	done("migration", ["slot 1", "slot 2", "slot 3"])
@@ -96,7 +96,7 @@ func one(n: int, old: Dictionary, all: Array) -> void:
 	var r: RefCounted = main.rules
 	ok(not main.titled and r.plan != null and r.carried == "rings", "save %d is gone on with: in the world of regions, carried from the world of two rings" % n)
 	ok(hist(r) == hist(was) and r.field.hp.count(0) == r.field.hp.size() - (62100 - Array(was.field.cut).reduce(func(a: int, b: int) -> int: return a + b, 0)), "  every field has as many plants standing, struck and cut as it had (%d cut in all), and no plant is anywhere else" % Array(was.field.cut).reduce(func(a: int, b: int) -> int: return a + b, 0))
-	ok(r.cents == was.cents and r.corn == was.corn and r.popcorn == was.popcorn and r.tools == was.tools and r.gifts == was.gifts and r.held == was.held and r.owned == was.owned and r.guide == was.guide and r.tick >= was.tick and r.tick <= was.tick + 12 and r.harvested == was.harvested, "  money ($%d), the bags, the tools (%s), the upgrades, the first run (%d of 6), the clock and the count are what they were" % [was.cents / 100, was.tools.keys(), was.guide])
+	ok(r.cents == was.cents and r.corn == was.corn and r.popcorn == was.popcorn and r.tools == was.tools and r.gifts == was.gifts and r.held == was.held and r.owned == was.owned and r.guide == (was.guide if was.guide < 6 else r.asks.size()) and not r.shut_in() and r.tick >= was.tick and r.tick <= was.tick + 12 and r.harvested == was.harvested, "  money ($%d), the bags, the tools (%s), the upgrades, the first run (%d of 6), the clock and the count are what they were" % [was.cents / 100, was.tools.keys(), was.guide])
 	ok(r.lasting == was.lasting and r.gives == was.gives, "  what was given for good is given, once (%s), and every field gives what it gave: an old farm is not dealt anew" % [r.lasting])
 	var done_now: Array = range(r.field.clusters.size()).filter(r.cleared).map(func(k: int) -> String: return r.field.clusters[k]["id"])
 	var points: int = (old["whole"] as Array).size()
@@ -126,7 +126,7 @@ func one(n: int, old: Dictionary, all: Array) -> void:
 	main.to_title()
 	await ticks(4)
 	var text := Save._text(Save.slot_path(n))
-	ok(main.titled and text.begins_with("{\"schema\":5,") and text.contains("\"fields\"") and not text.contains("\"corn_now\""), "  left for the title: the save is this build's now, its corn written field by field")
+	ok(main.titled and text.begins_with("{\"schema\":6,") and text.contains("\"fields\"") and not text.contains("\"corn_now\""), "  left for the title: the save is this build's now, its corn written field by field")
 	main.choose(n, false)
 	await ticks(4)
 	r = main.rules

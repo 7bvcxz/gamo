@@ -32,6 +32,19 @@
       "with": {
         "scenario": "two-thumbs"
       }
+    },
+    {
+      "id": "first-enclosure",
+      "type": "scenario",
+      "title": "The first enclosure by keys: the hundred, the key, the gate, and out over the fallen fence",
+      "requirements": [
+        "REQ-PEN",
+        "REQ-HANDS"
+      ],
+      "always": true,
+      "with": {
+        "scenario": "first-enclosure"
+      }
     }
   ]
 }
