@@ -63,6 +63,9 @@ var qa := false                      # QA access: every tool can be held, none i
 
 var zone := -1                       # the field the player is in, by its place in field.clusters; -1 in none. As of the end of the last tick
 var zone_since := 0                  # the tick it became that
+var found: Array = []                # the fields whose gift is known (#260), by their ids, in the order in which they were found. A gift is known when the player has stood in the field or within a hand's reach of its corn, or when the field was wholly cut from afar
+var gives: Dictionary = {}           # field -> the stat it gives, as it was dealt when this farm began. Saved: reading a farm again deals nothing anew
+var gifts_now: Array = []            # what each field gives, by its place in field.clusters: {field, stat, bp}. Not saved: it follows from `gives` and the data
 var lasting: Dictionary = {}         # stat -> basis points from every field that is wholly cut. Not saved: it follows from the corn, so it cannot be given twice
 var cleared_at: Dictionary = {}      # field -> the tick its last plant fell: for the show, and in which order. No rule asks it
 var early := 0                       # parts of a tick (of PARTS) by which the last wait was longer than it had to be: the next is that much shorter
@@ -130,6 +133,8 @@ func begin(rows: Dictionary, luck_seed: int) -> void:
 	extra = {}
 	cleared_at = {}
 	ledger = {"done": [], "opened": [], "crossed": []}
+	found = []
+	_deal(luck_seed)
 	fences = plan.fences() if plan != null else []
 	_fence_up()
 	early = 0
@@ -174,12 +179,61 @@ func value(key: String) -> int:
 
 # ---- the fields' bonuses: in a field its own, and for good once it is wholly cut ----------------------------------------------------
 
-## What a field gives: {field, stat, bp}.
+## What a field gives: {field, stat, bp}. The truth, for the rules. What a player may see of it is shown().
 func buff(k: int) -> Dictionary:
-	for b in data["buffs"]:
-		if b["field"] == field.clusters[k]["id"]:
-			return b
-	return {"field": field.clusters[k]["id"], "stat": "", "bp": 0}
+	return gifts_now[k]
+
+## What each field gives is dealt, once, when a farm begins (#260). In the world of two rings, as the data has it. In the world of regions the same
+## gifts are shuffled over the fields (as many of each as the data has, and the first field keeps its own), so that a field's name, place or size
+## says nothing about its gift. The shuffle has its own dice, made from the farm's seed: the rules' luck is not touched by it.
+func _deal(luck_seed: int) -> void:
+	gives = {}
+	var stats: Array = []
+	var ids: Array = []
+	for b: Dictionary in data["buffs"]:
+		gives[b["field"]] = b["stat"]
+		if plan != null and not _starter(b["field"]):
+			ids.append(b["field"])
+			stats.append(b["stat"])
+	if plan != null:
+		var dice := RandomNumberGenerator.new()
+		dice.seed = hash([luck_seed, "gifts"])
+		for i in range(stats.size() - 1, 0, -1):          # Fisher and Yates
+			var j := dice.randi_range(0, i)
+			var t: String = stats[i]
+			stats[i] = stats[j]
+			stats[j] = t
+		for i in ids.size():
+			gives[ids[i]] = stats[i]
+	_gifts()
+
+func _starter(id: String) -> bool:
+	return field.starter() >= 0 and field.clusters[field.starter()]["id"] == id
+
+## What each field gives, from `gives`; a field the deal does not know gives what the data says.
+func _gifts() -> void:
+	gifts_now = []
+	for c: Dictionary in field.clusters:
+		var gift := {"field": c["id"], "stat": "", "bp": 0}
+		for b: Dictionary in data["buffs"]:
+			if b["field"] == c["id"]:
+				gift = {"field": c["id"], "stat": String(gives.get(c["id"], b["stat"])), "bp": int(b["bp"])}
+		gifts_now.append(gift)
+
+## Whether the gift of a field is known to the player.
+func known(k: int) -> bool:
+	return field.clusters[k]["id"] in found
+
+## What a player may be shown of a field's gift: the gift once it is known, and until then nothing. Everything on the glass and on a map asks here.
+func shown_gift(k: int) -> Dictionary:
+	return buff(k) if known(k) else {"field": field.clusters[k]["id"], "stat": "", "bp": 0}
+
+## A field's gift becomes known, once. `how`: "contact" (the player is in it, or at its corn) or "done" (its last plant fell, from wherever).
+func _find(k: int, how: String) -> void:
+	if known(k):
+		return
+	found.append(field.clusters[k]["id"])
+	_tell("found", {"field": field.clusters[k]["id"], "stat": buff(k)["stat"], "bp": int(buff(k)["bp"]), "how": how})
 
 func cleared(k: int) -> bool:
 	return field.cut[k] >= int(field.clusters[k]["size"])
@@ -203,6 +257,8 @@ func _enter() -> void:
 	if now != zone:
 		zone = now
 		zone_since = tick
+	if zone >= 0:
+		_find(zone, "contact")
 
 ## Until the next blow: so many ticks at the harvest speed there is now, which the tree and the fields add to, whatever is in the hand. 0.3% of a second is a fifth of a tick, so what a whole tick is too long is
 ## kept and taken off the next wait. Blow after blow is as fast as the bonus says to the tick, and never faster.
@@ -634,6 +690,7 @@ func _blow(id: int, what: Dictionary) -> void:
 		_tell("harvested", what)
 		var k := field.cluster_of[id] - 1
 		if cleared(k):                             # that was its last plant: no other can be, so this is once
+			_find(k, "done")                           # cut from afar and never stood in: what it gave is known now, and not before
 			_count_up()
 			cleared_at[field.clusters[k]["id"]] = tick
 			_tell("cleared", {"field": field.clusters[k]["id"], "stat": buff(k)["stat"], "bp": int(buff(k)["bp"])})
@@ -646,6 +703,36 @@ func _blow(id: int, what: Dictionary) -> void:
 # done, each once, and the gates that were opened. Points, the keys made, the keys spent and the keys in the pocket are counted from it and are
 # written nowhere, so none of them can be had twice: not by coming back, not by reading a save again, not by a last blow that is struck twice.
 # A key is not money: nothing sells one and nothing buys one, luck has no part in it, and QA access gives none.
+
+## After a save was read (#260): the deal and what is known of it. A farm that was saved with its deal keeps it, whatever the dice would say today.
+## A farm from before there was a deal has what the data says, as it always had. What is known: the save's own list, of fields that are there, each
+## once. A farm from before gifts were hidden has no list: there every field that the player has cut in is known (they stood in it, and at that
+## time saw its gift from afar anyway), and the others are for finding. A field that stands wholly cut is known in any case.
+func _read_gifts(s: Dictionary) -> void:
+	var dealt: Variant = s.get("gives")
+	var ok: bool = dealt is Dictionary
+	var want := {}
+	var got := {}
+	for b: Dictionary in data["buffs"]:
+		want[b["stat"]] = int(want.get(b["stat"], 0)) + 1
+		if ok and not (dealt.get(b["field"]) is String):
+			ok = false
+		elif ok:
+			got[dealt[b["field"]]] = int(got.get(dealt[b["field"]], 0)) + 1
+	gives = {}
+	for b: Dictionary in data["buffs"]:                 # a deal that is no deal (a stat that is none, more of one than there are) is not taken
+		gives[b["field"]] = String(dealt[b["field"]]) if ok and got == want else String(b["stat"])
+	_gifts()
+	var had: Variant = s.get("found")
+	var all: Array = []
+	for id: Variant in (had if had is Array else []):
+		if id is String and not id in all and field.clusters.any(func(c: Dictionary) -> bool: return c["id"] == id):
+			all.append(id)
+	for k in field.clusters.size():
+		var id: String = field.clusters[k]["id"]
+		if not id in all and (cleared(k) or (not had is Array and field.cut[k] > 0)):
+			all.append(id)
+	found = all
 
 ## Whether there are keys in this world at all.
 func keyed() -> bool:
@@ -991,12 +1078,17 @@ func where() -> String:
 		return "field"
 	return "hub" if field.in_hub(data["world"]["hub"], place()) else "outside"
 
-## The cluster the player is in or has a plant of in reach, by its place in field.clusters; -1 in the hub or between fields.
+## The cluster the player is in or has a plant of within a hand's reach, by its place in field.clusters; -1 in the hub or between fields. It is the
+## body that is asked, not the eye: standing on the field's ground, or a plant of it that the bare hand could strike from here (1.9 m, looked at,
+## with nothing solid between: no wall, no fence), or one that touches the body. Never a field of a region that is locked. A tool that reaches
+## further does not make this reach further: what a field gives while one is "in" it, and that its gift becomes known (#260), hang on this.
 func here() -> int:
 	var id := field.at(place())
-	if id >= 0 and field.cluster_of[id] != 0:
+	if id >= 0 and field.cluster_of[id] != 0 and open_land(id):
 		return field.cluster_of[id] - 1
 	id = sighted()                                 # as far as a hand reaches, whatever is in it
+	if id >= 0 and _behind(id):
+		id = -1
 	if id < 0:
 		id = _in_the_way()
 	return field.cluster_of[id] - 1 if id >= 0 else -1
@@ -1016,7 +1108,7 @@ func _tell(kind: String, what: Dictionary) -> void:
 ## A save from before it was there keeps what a new game gives it.
 const SAVED: Array[String] = ["tick", "pos", "going", "rising", "yaw", "pitch", "walked", "ready_at", "struck_at", "holding", "corn", "popcorn", "cents",
 	"hopper", "popping_until", "popping", "tray", "harvested", "sold", "made", "owned", "tools", "gifts", "held", "looked", "ammo", "shots", "flying",
-	"zone", "zone_since", "cleared_at", "early", "small", "econ", "guide", "guide_at", "ledger"]
+	"zone", "zone_since", "cleared_at", "early", "small", "econ", "guide", "guide_at", "ledger", "found", "gives"]
 
 func to_save() -> Dictionary:
 	var out := {"luck_seed": str(luck.seed), "luck_state": str(luck.state), "map": field.mark()}
@@ -1105,6 +1197,7 @@ func from_save(s: Dictionary) -> void:
 		set(k, maxi(0, int(get(k))))
 	early = clampi(early, 0, PARTS - 1)
 	small = clampi(small, 0, WHOLE - 1)
+	_read_gifts(s)
 	_count_up()
 	var when: Dictionary = cleared_at
 	cleared_at = {}

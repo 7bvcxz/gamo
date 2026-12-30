@@ -132,6 +132,11 @@
       "consumer": "a test of the game: never shipped, the export leaves it out"
     },
     {
+      "where": "tests/test_gifts.gd:*",
+      "domain": "wall-operational",
+      "consumer": "a test of the game: never shipped, the export leaves it out"
+    },
+    {
       "where": "tests/test_guide.gd:*",
       "domain": "wall-operational",
       "consumer": "a test of the game: never shipped, the export leaves it out"
@@ -842,6 +847,36 @@
       "note": "What a field gives"
     },
     {
+      "where": "src/rules.gd:_deal",
+      "class": "rule",
+      "note": "What each field gives is dealt, once, when a farm begins (#260)"
+    },
+    {
+      "where": "src/rules.gd:_starter",
+      "class": "rule",
+      "note": "starter"
+    },
+    {
+      "where": "src/rules.gd:_gifts",
+      "class": "rule",
+      "note": "What each field gives, from `gives`; a field the deal does not know gives what the data says"
+    },
+    {
+      "where": "src/rules.gd:known",
+      "class": "rule",
+      "note": "Whether the gift of a field is known to the player"
+    },
+    {
+      "where": "src/rules.gd:shown_gift",
+      "class": "rule",
+      "note": "What a player may be shown of a field's gift"
+    },
+    {
+      "where": "src/rules.gd:_find",
+      "class": "rule",
+      "note": "A field's gift becomes known, once"
+    },
+    {
       "where": "src/rules.gd:cleared",
       "class": "rule",
       "note": "cleared"
@@ -1072,6 +1107,11 @@
       "note": "The one way in which a plant is struck, whatever strikes it"
     },
     {
+      "where": "src/rules.gd:_read_gifts",
+      "class": "rule",
+      "note": "After a save was read (#260)"
+    },
+    {
       "where": "src/rules.gd:keyed",
       "class": "rule",
       "note": "Whether there are keys in this world at all"
@@ -1219,7 +1259,7 @@
     {
       "where": "src/rules.gd:here",
       "class": "rule",
-      "note": "The cluster the player is in or has a plant of in reach, by its place in field.clusters; -1 in the hub or between fields"
+      "note": "The cluster the player is in or has a plant of within a hand's reach, by its place in field.clusters; -1 in the hub or between fields"
     },
     {
       "where": "src/rules.gd:_tell",
@@ -1420,6 +1460,11 @@
       "where": "src/view/bonuses.gd:_middle",
       "class": "presentation",
       "note": "The middle of the row of what is given for good"
+    },
+    {
+      "where": "src/view/bonuses.gd:_found_since",
+      "class": "presentation",
+      "note": "Ticks since the gift of the field the player is at became known by coming to it; many when that was not lately"
     },
     {
       "where": "src/view/bonuses.gd:_feasts",

@@ -28,6 +28,7 @@ const HEARD := {
 	"cleared": [["feast"], 0.9, ""],
 	"gate": [["buy"], 0.8, ""],
 	"locked": [["no"], 0.45, ""],
+	"found": [["collect"], 0.42, ""],
 	"crossed": [["collect"], 0.8, ""],
 }
 const KEY_AFTER := 150                    # ticks from a key being made to its sound: with its show (keys.gd WAITS), after the field's feast

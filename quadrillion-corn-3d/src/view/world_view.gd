@@ -81,6 +81,10 @@ var _stubbed := -1                        # and how much had been cut then
 var _rings: Dictionary = {}               # building -> its ring on the ground
 var fences: Node3D = null                 # fences.gd: the fences and gates of the world of regions (#259); null in the world of two rings
 var _key_sign: Sprite3D = null            # a key over the gate that the key in the pocket opens (the world of regions, #258)
+var badges_shown: Array = []              # which picture is over each flag, and whether on gold, as it was last sent to the card: for a test
+var flags_mark := 0                       # one number for every corner and colour of the flags, for the same test
+var flags_mesh: Mesh = null               # the flags of all fields (and the stall): for a test that asks whether anything of a gift is in them
+var _found_at: Dictionary = {}            # field -> the tick its gift became known, while the news has it: for the badge's nod
 var _seen := 0                            # the news already shown
 var _was := Vector3.ZERO                  # where the eye was a tick ago
 var _is := Vector3.ZERO
@@ -137,6 +141,7 @@ func build(rules: RefCounted) -> void:
 ## Everything anew from the rules: after a save or a checkpoint was read.
 func resync() -> void:
 	_badged = null
+	_found_at = {}
 	_stubbed = -1
 	corn.all_changed()
 	corn.near(_rules.place(), true)
@@ -296,8 +301,10 @@ func _flags(paint: Material) -> void:
 			continue
 		Farm.flag(s, at, 7.0 * big, big, {3000: Color("fff3d8"), 5000: Color("36a394"), 7000: Color("7a64c8"), 10000: Color("ffb32e")}.get(int(c["size"]), Color.WHITE))
 	s.join(Farm.stall(), _spot("stall"))
-	_piece(s.mesh(paint))
-	var quad := QuadMesh.new()                        # over each flag, what the field gives; on gold when it was given
+	flags_mark = hash([s._at, s._colour])
+	flags_mesh = s.mesh(paint)
+	_piece(flags_mesh)
+	var quad := QuadMesh.new()                        # over each flag, what the field gives once that is known (#260), and a question mark until then; on gold when it was given
 	var badge := ShaderMaterial.new()
 	badge.shader = preload("res://src/view/badge.gdshader")
 	var icons: Array[Image] = []
@@ -306,6 +313,10 @@ func _flags(paint: Material) -> void:
 		image.convert(Image.FORMAT_RGBA8)
 		image.generate_mipmaps()
 		icons.append(image)
+	var unknown := (preload("res://assets/icons/unknown.svg") as Texture2D).get_image()      # the last picture: a field whose gift nobody has found yet. The same for all of them
+	unknown.convert(Image.FORMAT_RGBA8)
+	unknown.generate_mipmaps()
+	icons.append(unknown)
 	var layers := Texture2DArray.new()
 	layers.create_from_images(icons)
 	badge.set_shader_parameter("icons", layers)
@@ -342,17 +353,26 @@ func _show_badges() -> void:
 	var newest := -1000                               # they change when a field is done, and stand still otherwise
 	for id in _rules.cleared_at:
 		newest = maxi(newest, int(_rules.cleared_at[id]))
-	if _badged == _rules.lasting and _rules.tick - newest > 41:
+	for id in _found_at:
+		newest = maxi(newest, int(_found_at[id]))
+	var now := [_rules.lasting, _rules.found.size()]
+	if _badged == now and _rules.tick - newest > 41:
 		return
-	_badged = _rules.lasting.duplicate()
+	_badged = now.duplicate(true)
 	for k in _rules.field.clusters.size():
 		var c: Dictionary = _rules.field.clusters[k]
 		var big := sqrt(int(c["size"]) / 3000.0)
 		var given: bool = _rules.cleared(k)
 		var age: int = _rules.tick - int(_rules.cleared_at.get(c["id"], -1000))
-		var wide := 2.6 * big * (1.25 if given else 1.0) * (1.0 + (0.8 * sin(PI * age / 40.0) if given and age < 40 else 0.0))
+		var learnt: int = _rules.tick - int(_found_at.get(c["id"], -1000))      # the question mark turns into what it is, with a nod
+		var wide := 2.6 * big * (1.25 if given else 1.0) * (1.0 + (0.8 * sin(PI * age / 40.0) if given and age < 40 else (0.5 * sin(PI * learnt / 40.0) if learnt >= 0 and learnt < 40 else 0.0)))
 		_badges.set_instance_transform(k, Transform3D(Basis.from_scale(Vector3.ONE * wide), Vector3(float(c["x"]), 7.0 * big + 1.5 * big, float(c["z"]))))
-		_badges.set_instance_custom_data(k, Color(maxi(0, Bonuses.ICONS.keys().find(_rules.buff(k)["stat"])), 1.0 if given else 0.0, 0.0, 0.0))
+		var gift: String = _rules.shown_gift(k)["stat"]      # nothing of a gift that is not known reaches the picture: every such field has the same badge
+		var which: int = Bonuses.ICONS.keys().find(gift) if gift != "" else Bonuses.ICONS.size()
+		_badges.set_instance_custom_data(k, Color(which, 1.0 if given else 0.0, 0.0, 0.0))
+		if badges_shown.size() <= k:
+			badges_shown.resize(k + 1)
+		badges_shown[k] = [which, 1 if given else 0]
 
 func _house(paint: Material) -> void:
 	var house: RefCounted = Farm.house(_rules.data)
@@ -719,6 +739,8 @@ func show_tick() -> void:
 		if int(n["seq"]) > _seen and String(n["kind"]) == "harvested":
 			corn.fell(int(n["plant"]))
 			_straw.append(int(n["plant"]))
+		elif int(n["seq"]) > _seen and String(n["kind"]) == "found":
+			_found_at[n["field"]] = int(n["tick"])
 	_seen = _rules.news_count
 	corn.near(_rules.place())
 	corn.refresh()

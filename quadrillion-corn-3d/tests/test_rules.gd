@@ -4,7 +4,7 @@ extends "res://tests/kit.gd"
 ## Every variable that is not in the save by its own name, and why.
 const NOT_SAVED := {"data": "the data", "solids": "made from the data", "heights": "with them", "field": "its plants are saved as field_hp, the rest is made from the data", "luck": "saved as its seed and its state",
 	"extra": "follows from what is owned", "qa": "how the game was opened: a QA run has a file of its own", "news": "what the screen has shown already", "news_count": "the count of it",
-	"old_land": "whether the save was of the map before the starter field: read, never written", "fences": "the pieces of fence, from the plan: made in begin(), never saved; tests/test_gates.gd", "fence_high": "how high each piece stands now: it follows from the ledger; tests/test_gates.gd", "plan": "the world of regions, where the data asks for it (#257): made in begin() from the data, never saved; tests/test_world.gd", "carried": "whether the save was of another world and carried over field by field: read, never written; tests/test_world.gd", "came_from": "which rules of money the save was written under: read, never written", "econ": "saved, and always the newest in a running game: tests/test_save.gd reads a save from before it"}
+	"old_land": "whether the save was of the map before the starter field: read, never written", "fences": "the pieces of fence, from the plan: made in begin(), never saved; tests/test_gates.gd", "fence_high": "how high each piece stands now: it follows from the ledger; tests/test_gates.gd", "gifts_now": "what each field gives, by its place: it follows from `gives` and the data; tests/test_gifts.gd", "plan": "the world of regions, where the data asks for it (#257): made in begin() from the data, never saved; tests/test_world.gd", "carried": "whether the save was of another world and carried over field by field: read, never written; tests/test_world.gd", "came_from": "which rules of money the save was written under: read, never written", "econ": "saved, and always the newest in a running game: tests/test_save.gd reads a save from before it"}
 
 func _init() -> void:
 	_confirmed()
@@ -61,6 +61,7 @@ func _save_and_back() -> void:
 		cut[i] = 0 if r.field.cluster_of[i] == 2 else cut[i]
 	r._regrow(cut)
 	r._count_up()
+	r._find(1, "done")                                   # as the rules do when a field's last plant falls: what it gave is known (#260)
 	r.cleared_at = {"f02": r.tick - 5}
 	r._pay(1111)
 	r.shots = [[9.5, 1.25, -2.0, 0.5, 2.0, -20.0, r.tick + 60]]
@@ -73,7 +74,7 @@ func _save_and_back() -> void:
 	var other := variables(fresh(2))
 	var now := variables(r)
 	for k in now:
-		if now[k] == other[k] and k != "ledger":      # the ledger of keys is empty in the published world of two rings, which this run is in: tests/test_keys.gd saves it and reads it in the world of regions
+		if now[k] == other[k] and k != "ledger" and k != "gives":      # (and what each field gives is dealt as the data has it in that world: tests/test_gifts.gd saves a deal and reads it in the world of regions)      # the ledger of keys is empty in the published world of two rings, which this run is in: tests/test_keys.gd saves it and reads it in the world of regions
 			ok(false, "at the save %s is the same as in a new game: play on until it changes, or it is not tested here" % k)
 	const FILE := "user://test_rules_save.json"
 	ok(Save.write(r.to_save(), FILE), "the save is written")

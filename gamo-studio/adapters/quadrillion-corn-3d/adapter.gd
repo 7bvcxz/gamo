@@ -142,7 +142,7 @@ func _clusters() -> Dictionary:
 	var out := {}
 	for i in game.rules.field.clusters.size():
 		var c: Dictionary = game.rules.field.clusters[i]
-		out[c["id"]] = {"size": c["size"], "cut": game.rules.field.cut[i], "gives": game.rules.buff(i)["stat"], "bp": int(game.rules.buff(i)["bp"])}
+		out[c["id"]] = {"size": c["size"], "cut": game.rules.field.cut[i], "gives": game.rules.buff(i)["stat"], "bp": int(game.rules.buff(i)["bp"]), "known": game.rules.known(i), "shown": game.rules.shown_gift(i)["stat"]}      # gives: the truth, for QA; shown: what a player may see (#260)
 	return out
 
 ## The upgrades the player can see, and what the next one of each costs in hundredths (-1: bought out).

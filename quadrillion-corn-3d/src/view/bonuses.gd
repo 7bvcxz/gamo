@@ -9,6 +9,7 @@ const UNDER := 54.0                        # the room under the count that the f
 const RISES := 26                          # ticks until the badge stands
 const LEAVES := 130                        # until it leaves for the top
 const LANDS := 160                         # until it is there, and counts
+const REVEAL := 44                         # ticks of the ring round a gift that was just found (#260)
 const FEAST := 190                         # and all is over
 
 var _rules: RefCounted = null
@@ -44,13 +45,13 @@ func show_tick(rules: RefCounted, count: Control, paused: bool, fingers := false
 	_small = size.x < size.y
 	_beside = count.position + Vector2(0.0, count.size.y + 27.0)      # under the count, on every glass (#249): beside it there is the pause button on a narrow one
 	here_box = Rect2()                             # worked out here and not while drawing: without a screen nothing is drawn
-	if rules.zone >= 0 and rules.buff(rules.zone)["stat"] != "":
-		var b: Dictionary = rules.buff(rules.zone)
+	if rules.zone >= 0 and rules.shown_gift(rules.zone)["stat"] != "":      # what is shown of a gift, and never the gift itself (#260)
+		var b: Dictionary = rules.shown_gift(rules.zone)
 		var words := "%s %s" % [Words.say(b["stat"]), percent(int(b["bp"]))]
 		here_box = Rect2(_beside.x, _beside.y - 21.0, 60.0 + _font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 20 if _small else 24).x + (40.0 if rules.cleared(rules.zone) else 0.0), 42.0)
 	var given: int = ICONS.keys().filter(func(s: String) -> bool: return int(rules.lasting.get(s, 0)) > 0).size()
 	row_box = Rect2(_middle(given) - given * EACH * 0.5, _high - 21.0, given * EACH, 42.0) if given > 0 else Rect2()
-	var moves: bool = rules.tick - rules.zone_since <= 16 or not _feasts().is_empty()
+	var moves: bool = rules.tick - rules.zone_since <= 16 or not _feasts().is_empty() or _found_since() < REVEAL + 2
 	var now := "%d %s %s %s %s %s %s" % [rules.zone, rules.lasting, _beside, size, rules.zone >= 0 and rules.cleared(rules.zone), Words.lang, row_box]
 	if moves or now != _shown:
 		_shown = now if not moves else ""
@@ -59,6 +60,17 @@ func show_tick(rules: RefCounted, count: Control, paused: bool, fingers := false
 ## The middle of the row of what is given for good: the middle of the glass, or as far to the left of it as the keys beside the money ask.
 func _middle(given: int) -> float:
 	return minf(size.x * 0.5, room_right - 8.0 - given * EACH * 0.5)
+
+## Ticks since the gift of the field the player is at became known by coming to it; many when that was not lately.
+func _found_since() -> int:
+	if _rules == null or _rules.zone < 0:
+		return 100000
+	var id: String = _rules.field.clusters[_rules.zone]["id"]
+	for i in range(_rules.news.size() - 1, maxi(-1, _rules.news.size() - 80), -1):
+		var n: Dictionary = _rules.news[i]
+		if String(n["kind"]) == "found" and n["field"] == id and n["how"] == "contact":
+			return _rules.tick - int(n["tick"])
+	return 100000
 
 ## The fields whose feast is on: [place in field.clusters, its age], the oldest first.
 func _feasts() -> Array:
@@ -91,11 +103,17 @@ func _draw() -> void:
 	if _rules == null:
 		return
 	if _rules.zone >= 0:                               # what this field gives: green while it stands and counts here; gold with a tick when it is cut and counts everywhere
-		var here: Dictionary = _rules.buff(_rules.zone)
+		var here: Dictionary = _rules.shown_gift(_rules.zone)
 		if here["stat"] != "":
 			var since: int = _rules.tick - _rules.zone_since
 			var done: bool = _rules.cleared(_rules.zone)
-			var wide := _chip(_beside, here["stat"], "%s %s" % [Words.say(here["stat"]), percent(int(here["bp"]))], 1.0 + 0.3 * sin(PI * clampf(since / 16.0, 0.0, 1.0)), done, 0.2)
+			var fresh := _found_since()                    # found just now: the chip comes with a ring that widens and is gone, once
+			var up := 1.0 + 0.3 * sin(PI * clampf(since / 16.0, 0.0, 1.0))
+			if fresh < REVEAL:
+				up = 1.0 + 0.55 * sin(PI * clampf(fresh / 26.0, 0.0, 1.0))
+				var part := fresh / float(REVEAL)
+				draw_arc(_beside + Vector2(96.0, 0.0), 30.0 + 150.0 * part, 0.0, TAU, 40, Color(1.0, 0.93, 0.55, 0.85 * (1.0 - part)), 5.0 * (1.0 - part) + 1.0, true)
+			var wide := _chip(_beside, here["stat"], "%s %s" % [Words.say(here["stat"]), percent(int(here["bp"]))], up, done, 0.2)
 			if done:
 				var at := _beside + Vector2(wide + 20.0, 0.0)
 				draw_circle(at, 15.0, Color("ffd23f"))
